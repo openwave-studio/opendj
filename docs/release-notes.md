@@ -46,6 +46,7 @@ openDJ 0.9.6 is another test release on the way to 1.0. Instrument decks get a n
 **Phone remote**
 
 - A new **Deck** tab turns an iPad or phone into any deck (deck 3 at first) with a scrolling waveform, hot cue, loop and beat jump pads, pitch and the channel strip, over Wi-Fi with nothing to map.
+- The Deck page looks like an openDJ deck: a top bar, a deck header with key shift, waveforms in your chosen colours that scroll smoothly, tap-to-load with harmonic key highlights and quick filters, and a mixer-style channel strip.
 
 **Fixes and checks**
 
