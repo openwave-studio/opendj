@@ -14,6 +14,7 @@ openDJ 0.9.6 is another test release on the way to 1.0. Instrument decks get a n
 **Decks**
 
 - **Scratch with the on-screen jog**: drag its top, or move two fingers anywhere over it on a trackpad (up or left forward, down or right back, circles follow your fingers). The rim still bends the speed.
+- **Ask before quitting**: closing the window, Quit or ⌘Q / Ctrl+Q while a deck plays (or while recording or on air) asks first, with Cancel as the default (thanks @sulac1).
 - **Ableton Link**: the Link session's bar stays with the master deck after a beat jump or a hot cue a beat away, so OSC and the beat counter stay in step.
 - **Mixer**: the EQ / STEMS / SCULPT knob mode button opens a working drop-down again, now with an icon per mode and a check on the current one.
 
@@ -64,7 +65,7 @@ openDJ 0.9.6 is another test release on the way to 1.0. Instrument decks get a n
 - `openDJ-…-windows-x64-setup.exe`: installs for your user, no administrator needed, and updates itself from now on.
 - `opendj-…-windows-x64.zip`: portable. Unzip anywhere and run `openDJ.exe`.
 
-The Windows build isn't signed yet, so on first run SmartScreen says "Windows protected your PC": click More info, then Run anyway. ASIO drivers show next to Windows Audio devices in Settings › Audio. Windows on ARM runs it through emulation.
+The Windows build is signed with a test certificate only for now, so on first run SmartScreen still says "Windows protected your PC": click More info, then Run anyway. ASIO drivers show next to Windows Audio devices in Settings › Audio. Windows on ARM runs it through emulation.
 
 **Linux** (x86_64, glibc 2.35 or newer, e.g. Ubuntu 22.04+, Fedora 36+, Debian 12+):
 
@@ -78,7 +79,7 @@ Add your music folders in Settings › Collection, or let the guided tour do it 
 
 ## Known limits
 
-- Windows is a preview: unsigned, and less tested than macOS and Linux.
+- Windows is a preview: not yet signed with a trusted certificate, and less tested than macOS and Linux.
 - Streaming services are browse only, except rows a playing add-on loads. Buying from stores opens the store's page; openDJ doesn't check out for you.
 - Automix uses decks 1 and 2 only.
 - Controllers marked Beta, including the Reloop, DDJ-1000 and Komplete Kontrol M32 mappings, haven't all been tried on the hardware yet. The S5 and S8 mappings are partial, and the FLX10 jog screens need a tester.
