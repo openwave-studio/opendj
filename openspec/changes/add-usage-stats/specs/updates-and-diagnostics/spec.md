@@ -1,7 +1,7 @@
 ## ADDED Requirements
 
 ### Requirement: Usage stats
-openDJ SHALL send weekly usage totals to opendj.app at most once a week while Settings › Help "Share usage stats" is on, which it is by default. The totals SHALL be counts and buckets only: version, OS, CPU architecture, channel, weeks since install, minutes played, layouts, decks, controller models from the bundled list, features, imports, sources, plugin formats, audio setup, dropouts, crashes, graphics backend, library size and UI language. They SHALL never include track titles, file paths, search text, unlisted device or plugin names, or an install or machine ID. Counting SHALL never run on the audio thread, and sending SHALL never happen while a deck plays. `DO_NOT_TRACK=1` or `OPENDJ_NO_STATS=1` SHALL turn it off, as SHALL a build without the `usage-stats` feature.
+openDJ SHALL send weekly usage totals to opendj.app at most once a week while Settings › Privacy "Share usage stats" is on, which it is by default. The totals SHALL be counts and buckets only: version, channel, OS, CPU architecture, weeks since first use, minutes played, long sets, layouts, controller models from the bundled mappings, features from a fixed list, buffer size, sample rate, graphics backend, dropouts and crashes. They SHALL never include track titles, file paths, search text, unlisted device or plugin names, or an install or machine ID. Counting SHALL never run on the audio thread, and sending SHALL never happen while a deck plays. `DO_NOT_TRACK=1` or `OPENDJ_NO_STATS=1` SHALL turn it off, as SHALL a build without the `usage-stats` feature.
 
 #### Scenario: Weekly send
 - **WHEN** a week has passed since the last send and no deck plays
