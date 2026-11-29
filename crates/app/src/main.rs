@@ -1463,9 +1463,7 @@ fn run(graphics: Rc<graphics::Choice>) -> Result<(), Box<dyn std::error::Error>>
         let registry = registry.clone();
         let controllers = controllers.as_ref().map(Rc::downgrade);
         let sample = move || {
-            let Some(app) = weak.upgrade() else {
-                return None;
-            };
+            let app = weak.upgrade()?;
             let on =
                 |group: &str, key: &str| registry.get(group, key).is_some_and(|c| c.get() > 0.5);
             let decks = (0..opendj_engine::NUM_DECKS).map(opendj_engine::deck_group);
