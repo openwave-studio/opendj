@@ -2,7 +2,8 @@ import { BrowserFocus, BrowserPane } from "browser_focus.slint";
 import { Palette } from "std-widgets.slint";
 import { Theme, KeyNotation, CloseIcon } from "theme.slint";
 import { SectionTitle } from "pills.slint";
-import { DownbeatIcon, GridEditorBar, GridEditorUi } from "grid_editor.slint";
+import { DownbeatIcon, GridEditIcon, GridEditorBar, GridEditorUi, StemsIcon, StemsUi } from "grid_editor.slint";
+import { StemsBar } from "stems_bar.slint";
 import { TourMark } from "tourmark.slint";
 import { Controls, ControlButton, VuMeter, ControlKnob, HoverTipView, HoverTip, KnobTipView, ViewSegment, SegmentLine, SegmentPill } from "controls.slint";
 import { Deck, DeckInfo, GridModePicker, PadsUi, KeyItem, EffectList, FxRow, FxTag, FxGroup, DeckActions, PhraseView, PhraseTip, BeatCounter, BeatCount, GrooveUi, GrooveKit, GrooveGenre, GrooveName } from "deck.slint";
@@ -1408,19 +1409,11 @@ component FxButton inherits ViewSegment {
     in property <bool> folded;
     callback unfold();
     callback changed-to(on: bool);
-    // Lit while the FX bar shows: not while the grid editor has its place.
-    lit: on && !folded && !GridEditorUi.shown;
+    lit: on && !folded;
     tip: "FX bar";
     clicked => {
         if folded {
             unfold();
-        } else if GridEditorUi.shown {
-            // From the grid editor back to the effects.
-            GridEditorUi.shown = false;
-            if !on {
-                on = true;
-                changed-to(true);
-            }
         } else {
             on = !on;
             changed-to(on);
@@ -1432,8 +1425,28 @@ component FxButton inherits ViewSegment {
     TourMark { id: "ui,fx_button"; }
 }
 
-// Shows or hides the grid editor in the FX bar's place: beat lines with
-// the waveform's pencil, lit while it shows. Off, the FX bar comes back
+// Shows or hides the Stems bar under the FX bar (2-Deck): four lines, lit
+// while it shows. It shares that slot with the grid editor, so a press
+// while the grid editor shows swaps to the stems.
+component StemsButton inherits ViewSegment {
+    lit: StemsUi.shown && !GridEditorUi.shown;
+    tip: "Stems bar";
+    clicked => {
+        if GridEditorUi.shown {
+            GridEditorUi.shown = false;
+            StemsUi.shown = true;
+        } else {
+            StemsUi.shown = !StemsUi.shown;
+        }
+    }
+    VerticalLayout {
+        alignment: center;
+        StemsIcon { ink: root.ink; }
+    }
+}
+
+// Shows or hides the grid editor under the FX bar: beat lines with the
+// waveform's pencil, lit while it shows. Off, the Stems bar comes back
 // (if it was on).
 component GridButton inherits ViewSegment {
     lit: GridEditorUi.shown;
@@ -1441,17 +1454,7 @@ component GridButton inherits ViewSegment {
     clicked => { GridEditorUi.shown = !GridEditorUi.shown; }
     VerticalLayout {
         alignment: center;
-        Path {
-            width: 16px;
-            height: 14px;
-            viewbox-width: 16;
-            viewbox-height: 14;
-            fill: transparent;
-            stroke: root.ink;
-            stroke-width: 1.4px;
-            stroke-line-cap: round;
-            commands: "M 2 3 L 2 13 M 6 3 L 6 13 M 10 3 L 10 13 M 9.5 9.5 L 14 1.5 L 15.3 2.3 L 10.8 10.3 L 9.3 10.9 Z";
-        }
+        GridEditIcon { ink: root.ink; }
     }
 }
 
@@ -1730,10 +1733,12 @@ export component AppWindow inherits Window {
         : lite ? lite-row + (PadsUi.visible ? 1px + LiteUi.bar-height : 0px)
         : four ? (four-pads ? 330px : 247px) + 1px + 48px
         : prep ? 280px : 0px;
-    // The FX bar's row: two rows of effects in 2-Deck, or the grid editor's
-    // three in its place.
-    property <length> fx-bar-height: four ? 96px : GridEditorUi.shown ? 100px : 72px;
-    property <length> other-rows: 52px + 1px + 1px + deck-rows + 1px + (fx-bar-shown ? fx-bar-height + 1px : 0px) + 1px + 36px;
+    // The FX bar's row: two rows of effects in 2-Deck.
+    property <length> fx-bar-height: four ? 96px : 72px;
+    // The slot under it: the grid editor, or the Stems bar (2-Deck).
+    property <bool> slot-shown: (GridEditorUi.shown || (StemsUi.shown && !four)) && !prep && !player && !library-expanded;
+    property <length> slot-height: GridEditorUi.shown ? (four ? 96px : 100px) : 58px;
+    property <length> other-rows: 52px + 1px + 1px + deck-rows + 1px + (fx-bar-shown ? fx-bar-height + 1px : 0px) + (slot-shown ? slot-height + 1px : 0px) + 1px + 36px;
     // A short window gives way in order: the waveforms step down first
     // (wave-level), keeping about five tracks in the library. When even the
     // lowest step leaves fewer than about three, 4-Deck's pads fold, then
@@ -1756,7 +1761,7 @@ export component AppWindow inherits Window {
     changed fx-short => { if !fx-short { fx-unfold = false; } }
     property <bool> fx-unfold;
     property <bool> fx-folded: fx-short && !fx-unfold;
-    property <bool> fx-bar-shown: (fx-bar-visible || GridEditorUi.shown) && !prep && !fx-folded;
+    property <bool> fx-bar-shown: fx-bar-visible && !prep && !fx-folded;
     // The library keeps room for about five tracks under its header: a
     // step with less shows the highest one that fits, but never below 3
     // unless the DJ chose less. The chosen one comes back
@@ -2301,6 +2306,8 @@ export component AppWindow inherits Window {
                         SegmentLine { }
                         FxButton { on <=> root.fx-bar-visible; folded: fx-folded; unfold => { fx-unfold = true; } changed-to(on) => { fx-bar-visible-changed(on); } }
                         SegmentLine { }
+                        if layout != 2: StemsButton { }
+                        if layout != 2: SegmentLine { }
                         GridButton { }
                         if layout == 2 || layout == 4: SegmentLine { }
                         if layout == 2 || layout == 4: PadsButton { on <=> root.pads-visible; folded: pads-folded; unfold => { pads-unfold = true; } changed-to(on) => { pads-visible-changed(on); } }
@@ -2510,18 +2517,25 @@ export component AppWindow inherits Window {
             // bar hides it.
             FxBar {
                 four: four;
-                height: library-expanded || !fx-bar-shown || player || GridEditorUi.shown ? 0px : fx-bar-height;
-                visible: !library-expanded && fx-bar-shown && !player && !GridEditorUi.shown;
+                height: library-expanded || !fx-bar-shown || player ? 0px : fx-bar-height;
+                visible: !library-expanded && fx-bar-shown && !player;
             }
-            // The grid editor takes the FX bar's place while shown.
+            Rectangle { height: !library-expanded && fx-bar-shown && !player ? 1px : 0px; }
+
+            // Under the FX bar, one or the other: the grid editor, or the
+            // Stems bar (2-Deck).
             GridEditorBar {
                 decks: root.decks;
                 one: four;
-                height: library-expanded || !fx-bar-shown || player || !GridEditorUi.shown ? 0px : four ? 96px : 100px;
-                visible: !library-expanded && fx-bar-shown && !player && GridEditorUi.shown;
+                height: slot-shown && GridEditorUi.shown ? slot-height : 0px;
+                visible: slot-shown && GridEditorUi.shown;
             }
-
-            Rectangle { height: !library-expanded && fx-bar-shown && !player ? 1px : 0px; }
+            StemsBar {
+                decks: root.decks;
+                height: slot-shown && !GridEditorUi.shown ? slot-height : 0px;
+                visible: slot-shown && !GridEditorUi.shown;
+            }
+            Rectangle { height: slot-shown ? 1px : 0px; }
 
             browser := Browser {
                 narrow: browser-narrow;
