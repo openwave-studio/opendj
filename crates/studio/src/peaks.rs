@@ -99,7 +99,7 @@ fn read(path: &Path) -> Result<Peaks, String> {
         if per == 0 {
             per = ((rate as f64 / RATE) as usize).max(1);
         }
-        for f in stereo.chunks_exact(2) {
+        for f in stereo.as_chunks::<2>().0 {
             loudest = loudest.max(f[0].abs()).max(f[1].abs());
             n += 1;
             if n == per {
