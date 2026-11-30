@@ -54,6 +54,7 @@ mod cover_scan;
 mod coverart;
 mod diagnostics;
 mod dupe_scan;
+mod edition;
 mod file_drop;
 mod files;
 mod graphics;
@@ -106,6 +107,7 @@ mod remote;
 mod remote_deck;
 mod room_eq;
 mod sampler;
+mod sandbox;
 mod scrobble;
 mod session;
 mod settings;
@@ -627,6 +629,9 @@ const LAST_LAYOUT: i32 = LITE_LAYOUT;
 /// Whether `layout` is one the menu and controllers offer: Prep and
 /// 2-Deck Basic only while they are offered.
 fn layout_offered(layout: i32) -> bool {
+    if edition::LITE {
+        return layout == 0;
+    }
     (0..=LAST_LAYOUT).contains(&layout)
         && (layout != PREP_LAYOUT || PREP_OFFERED)
         && (layout != LITE_LAYOUT || LITE_OFFERED)
@@ -691,7 +696,7 @@ fn main() {
     // before the single-instance check, so they work beside a running app.
     if let Some(command) = std::env::args()
         .nth(1)
-        .filter(|a| opendj_mcp::is_command(a))
+        .filter(|a| !edition::LITE && opendj_mcp::is_command(a))
     {
         std::process::exit(library_command(&command));
     }
@@ -743,6 +748,8 @@ fn library_command(command: &str) -> i32 {
 }
 
 fn run(graphics: Rc<graphics::Choice>) -> Result<(), Box<dyn std::error::Error>> {
+    // openDJ Lite: the folders picked in earlier runs, readable again.
+    sandbox::open_saved();
     // Before any thread starts: Beat This! takes a few cores, not all.
     opendj_engine::background::configure();
     // Windows wakes sleeping threads only every 15.6 ms unless asked for
