@@ -748,6 +748,50 @@ impl Controls {
             .unwrap_or_default()
     }
 
+    /// The mixed set's songs in the order they come in, with their clips
+    /// (see [`crate::tracklist`]).
+    pub fn songs(&self) -> Vec<(crate::tracklist::Entry, Placed)> {
+        self.set.lock().map_or_else(
+            |_| Vec::new(),
+            |s| {
+                crate::tracklist::entries(&s)
+                    .into_iter()
+                    .map(|e| {
+                        let p = s[e.track].arrangement[e.index].clone();
+                        (e, p)
+                    })
+                    .collect()
+            },
+        )
+    }
+
+    /// Reorders, adds or swaps a song in the tracklist (an undo step),
+    /// laying the set out again. The song's place afterwards; None (and
+    /// nothing changes) when the edit's place isn't in the list.
+    pub fn edit_tracklist(&self, edit: crate::tracklist::Edit) -> Option<usize> {
+        use crate::tracklist::Edit as E;
+        let (n, has_deck) = self.set.lock().ok().map(|s| {
+            (
+                crate::tracklist::entries(&s).len(),
+                s.iter().any(|t| t.name != crate::tracklist::REFERENCE),
+            )
+        })?;
+        let fits = has_deck
+            && match &edit {
+                E::Move { from, to } => *from < n && *to <= n && *to != *from && *to != *from + 1,
+                E::Insert { at, .. } => *at <= n,
+                E::Swap { at, .. } => *at < n,
+            };
+        if !fits {
+            return None;
+        }
+        let mut at = None;
+        self.edit_arrangements(|tracks, timeline| {
+            at = crate::tracklist::apply(tracks, timeline, edit);
+        });
+        at
+    }
+
     /// Changes `track`'s Arrangement clips and lanes (an undo step), then
     /// tidies them (sorted, overlaps cut) and sends the set to the audio
     /// thread. False for a track that isn't there.
@@ -1678,6 +1722,50 @@ mod tests {
         assert_eq!(c.timeline().locators.len(), 1);
         assert!(c.undo(true));
         assert_eq!(c.timeline().locators.len(), 2);
+    }
+
+    #[test]
+    fn a_tracklist_edit_is_one_undo_step() {
+        use crate::arrangement::Placed;
+        use crate::tracklist::Edit;
+        let set = crate::clip::demo_set();
+        let (_studio, c) = live(&set);
+        let song = |name: &str, length: f64| {
+            let mut clip = crate::clip::Clip::new(name, length, vec![]);
+            clip.audio = Some(crate::clip::AudioClip {
+                path: format!("{name}.wav").into(),
+                data: None,
+                stream: None,
+                warp: Vec::new(),
+                start: 0.0,
+                gain: 1.0,
+            });
+            Placed::new(0.0, length, clip)
+        };
+        assert_eq!(
+            c.edit_tracklist(Edit::Insert {
+                at: 0,
+                placed: song("a", 64.0)
+            }),
+            Some(0)
+        );
+        assert_eq!(
+            c.edit_tracklist(Edit::Insert {
+                at: 1,
+                placed: song("b", 64.0)
+            }),
+            Some(1)
+        );
+        let names = |c: &Controls| -> Vec<String> {
+            c.songs().into_iter().map(|(_, p)| p.clip.name).collect()
+        };
+        assert_eq!(names(&c), ["a", "b"]);
+        // Nowhere to go: no change, no undo step.
+        assert_eq!(c.edit_tracklist(Edit::Move { from: 0, to: 1 }), None);
+        assert_eq!(c.edit_tracklist(Edit::Move { from: 1, to: 0 }), Some(0));
+        assert_eq!(names(&c), ["b", "a"]);
+        assert!(c.undo(false));
+        assert_eq!(names(&c), ["a", "b"]);
     }
 
     #[test]

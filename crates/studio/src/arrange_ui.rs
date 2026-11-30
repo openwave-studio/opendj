@@ -442,6 +442,8 @@ pub fn refresh(
                 fade_out: p.fade_out as f32,
                 selected: v.selected == Some((t, i)),
                 audio: p.clip.audio.is_some(),
+                song: p.clip.audio.is_some()
+                    && td.name.as_str() != opendj_studio_engine::tracklist::REFERENCE,
                 off,
             });
         }

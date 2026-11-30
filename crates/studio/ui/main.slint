@@ -7,6 +7,8 @@ export { PushScreen, PushTrack, PushKnob, PushMenu }
 import { Theme, Pill, Picker } from "theme.slint";
 import { ArrangementView, ArrTrack, ArrClip, ArrLane, ArrTick, ArrMark } from "arrangement.slint";
 export { ArrTrack, ArrClip, ArrLane, ArrTick, ArrMark }
+import { TracklistPanel, TlRow, ColRow, SongDrag } from "tracklist.slint";
+export { TlRow, ColRow, SongDrag }
 export { Theme }
 import { Piano, PianoRoll, PianoWindow, PianoRow, PianoNote, PianoGhost, PianoMark, PianoLegend, PianoLane, PianoMenuItem } from "piano_roll.slint";
 export { Piano, PianoWindow, PianoRow, PianoNote, PianoGhost, PianoMark, PianoLegend, PianoLane, PianoMenuItem }
@@ -2215,6 +2217,30 @@ export component AppWindow inherits Window {
     // The top bar: the browser shown, the metronome, the key and the
     // launch quantize as pickers, the song time.
     in-out property <bool> browser-shown: true;
+    // The left panel's tab: 0 the Browser, 1 the Tracklist.
+    in-out property <int> left-tab: 0;
+
+    // The Tracklist and its Collection pane (see tracklist.slint).
+    in property <[TlRow]> tl-rows;
+    in property <string> tl-summary;
+    // A song being read before it goes in, or why it couldn't.
+    in property <string> tl-busy;
+    in property <[ColRow]> col-songs;
+    in property <string> col-count;
+    in property <string> col-note;
+    in property <string> col-bpm-chip;
+    in property <bool> col-bpm-on;
+    in property <string> col-key-chip;
+    in property <bool> col-key-on;
+    in property <string> col-genre-chip;
+    in property <[string]> col-genres;
+    callback tl-row-clicked(int);
+    // A tracklist edit landed: its clip (track, index), to select.
+    callback tl-edited(int, int);
+    callback col-search(string);
+    callback col-toggle-bpm();
+    callback col-toggle-key();
+    callback col-pick-genre(int);
     in property <bool> metronome;
     callback toggle-metronome();
     callback tap();
@@ -2450,14 +2476,57 @@ export component AppWindow inherits Window {
 
         HorizontalLayout {
             vertical-stretch: 1;
-            if root.browser-shown: Browser {
-                width: 310px;
-                instruments: root.browser-instruments;
-                effects: root.browser-effects;
-                midi-effects: root.browser-midi-effects;
-                all: root.browser-all;
-                samples: root.browser-samples;
-                plugins: root.browser-plugins;
+            if root.browser-shown: VerticalLayout {
+                width: 330px;
+                // Browser | Tracklist.
+                Rectangle {
+                    height: 34px;
+                    background: Theme.panel;
+                    HorizontalLayout {
+                        padding: 5px;
+                        padding-left: 8px;
+                        spacing: 4px;
+                        alignment: start;
+                        Pill { label: "Browser"; on: root.left-tab == 0; clicked => { root.left-tab = 0; } }
+                        Pill { label: "Tracklist"; on: root.left-tab == 1; clicked => { root.left-tab = 1; } }
+                        if root.tl-busy != "": Text {
+                            text: root.tl-busy;
+                            color: Theme.dim;
+                            font-size: 11px;
+                            vertical-alignment: center;
+                            overflow: elide;
+                            horizontal-stretch: 1;
+                        }
+                    }
+                }
+                if root.left-tab == 0: Browser {
+                    vertical-stretch: 1;
+                    instruments: root.browser-instruments;
+                    effects: root.browser-effects;
+                    midi-effects: root.browser-midi-effects;
+                    all: root.browser-all;
+                    samples: root.browser-samples;
+                    plugins: root.browser-plugins;
+                }
+                if root.left-tab == 1: TracklistPanel {
+                    vertical-stretch: 1;
+                    rows: root.tl-rows;
+                    summary: root.tl-summary;
+                    songs: root.col-songs;
+                    col-count: root.col-count;
+                    col-note: root.col-note;
+                    bpm-chip: root.col-bpm-chip;
+                    bpm-on: root.col-bpm-on;
+                    key-chip: root.col-key-chip;
+                    key-on: root.col-key-on;
+                    genre-chip: root.col-genre-chip;
+                    genres: root.col-genres;
+                    row-clicked(i) => { root.tl-row-clicked(i); }
+                    search(t) => { root.col-search(t); }
+                    toggle-bpm => { root.col-toggle-bpm(); }
+                    toggle-key => { root.col-toggle-key(); }
+                    pick-genre(i) => { root.col-pick-genre(i); }
+                }
             }
             if root.browser-shown: Rectangle { width: 1px; background: Theme.line; }
 
@@ -3025,6 +3094,31 @@ export component AppWindow inherits Window {
             color: #101112;
             font-size: 12px;
             font-weight: 700;
+        }
+    }
+
+    // The song being dragged, and what letting go does.
+    if SongDrag.active: Rectangle {
+        x: SongDrag.x + 12px;
+        y: SongDrag.y + 6px;
+        width: song-ghost.preferred-width + 20px;
+        height: 36px;
+        border-radius: 3px;
+        background: Theme.accent;
+        drop-shadow-blur: 8px;
+        drop-shadow-color: #00000080;
+        song-ghost := VerticalLayout {
+            padding-left: 10px;
+            padding-right: 10px;
+            alignment: center;
+            Text { text: SongDrag.label; color: #101112; font-size: 12px; font-weight: 700; }
+            Text {
+                text: SongDrag.mode == 1 ? (SongDrag.from-row >= 0 ? "drop: moves here" : "drop: plays here")
+                    : SongDrag.mode >= 2 ? "drop: takes its place"
+                    : SongDrag.from-row >= 0 ? "drag between songs to move" : "drop between songs to add, on one to swap";
+                color: #101112cc;
+                font-size: 10.5px;
+            }
         }
     }
 

@@ -280,15 +280,24 @@ https://claude.ai/artifact/APBnGUCygEqYYnbLzvmDbY
   position. Each edit is one undo step, locators included. The view
   follows the song while it plays; a track playing a Session clip greys
   its clips and Back to Arrangement shows.
-- **Tracklist (decided, next).** A Tracklist tab beside the Browser: a
-  row per track (cover, title and artist, when it comes in and its
-  length, BPM, key, the style it mixes in with, warnings from Check my
-  mix), a click jumps there. Under it a Collection pane, styled like
-  openDJ's Sidelist with its filter chips (BPM and Key set from the
-  selected row, Genre). Tracks are dragged in: between rows adds one,
-  onto a row or a clip swaps it (on its deck, on the beat, keeping the
-  mix in and out), and rows drag to reorder. Every change is one undo
-  step; times after it update.
+- **Tracklist (built).** A Tracklist tab beside the Browser: a row per
+  song (cover, title and artist, when it comes in and its length, BPM,
+  key), a click selects its clip and jumps there. A song is every audio
+  clip on a track other than the Reference, in the order they come in.
+  Under it a Collection pane, styled like openDJ's Sidelist, reads
+  openDJ's library on a thread of its own, with filter chips: BPM (within
+  3 of the selected song, else the last), Key (keys that mix with it,
+  by openDJ's mixing rule) and Genre. Songs are dragged in: between rows
+  adds one, onto a row or a clip swaps it, and rows drag to reorder. A
+  song dropped in is warped to its beat grid from its first beat, and
+  read (streamed from disk when long) before it goes in. Every change
+  lays the set out again: each song keeps its length and how long it
+  overlaps the one before (32 beats for one added, with a crossfade on
+  its volume lane), the decks take turns in order, and its lane points
+  and locator go with it. A swap plays on the same beat, as long as the
+  old song or the new one if shorter, and pulls the rest in. Every
+  change is one undo step. The style each song mixes in with and Check
+  my mix's warnings join the rows with Check my mix.
 - **Recordings.** `opendj-engine`'s `set_timeline` reads the control log
   into deck clips, lanes, transitions, loops and hard moves; the studio
   turns those into tracks. Clips use the original files (the default

@@ -9,6 +9,7 @@
 // once a drag ends; while it lasts the clip moves here.
 
 import { Theme, Pill, Picker } from "theme.slint";
+import { SongDrag } from "tracklist.slint";
 
 export struct ArrTrack {
     index: int,
@@ -54,6 +55,9 @@ export struct ArrClip {
     fade-out: float,
     selected: bool,
     audio: bool,
+    // A song in the tracklist: one dragged from the Collection onto it
+    // takes its place.
+    song: bool,
     off: bool,
 }
 
@@ -418,9 +422,18 @@ export component ArrangementView inherits Rectangle {
             width: max(3px, c.w + (mode == 1 ? -d * root.ppb * 1px : (mode == 2 ? d * root.ppb * 1px : 0)));
             height: c.h;
             border-radius: 2px;
-            background: c.off ? #2a2b2e : c.color.darker(0.55);
+            // A song dragged over it from the Collection: lit, to take its
+            // place.
+            background: SongDrag.owner == 9000 + c.track * 1000 + c.index ? Theme.accent.with-alpha(0.55)
+                : c.off ? #2a2b2e : c.color.darker(0.55);
             clip: true;
             opacity: c.off ? 0.6 : 1;
+            property <bool> song-over: SongDrag.active && c.song && SongDrag.from-row < 0
+                && SongDrag.x >= self.absolute-position.x && SongDrag.x < self.absolute-position.x + self.width
+                && SongDrag.y >= self.absolute-position.y && SongDrag.y < self.absolute-position.y + self.height;
+            changed song-over => {
+                SongDrag.target(9000 + c.track * 1000 + c.index, self.song-over, 3, -1, c.track, c.index);
+            }
             Rectangle {
                 y: 0;
                 height: 15px;

@@ -20,6 +20,7 @@ pub use opendj_studio_engine::{
 mod arrange_ui;
 mod audio;
 mod check;
+mod collection;
 mod dialog;
 mod midi;
 mod peaks;
@@ -29,6 +30,7 @@ mod rack_ui;
 mod samples;
 mod scanned;
 mod settings;
+mod tracklist_ui;
 
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
@@ -763,6 +765,56 @@ fn ui(
     }
     // The Arrangement: shown at the start when the set has one.
     let view = Rc::new(RefCell::new(arrange_ui::View::default()));
+    // The Tracklist and the Collection, read from openDJ's library early.
+    let panel = Rc::new(RefCell::new(tracklist_ui::Panel::default()));
+    let _ = collection::songs();
+    {
+        let (c, v, wk) = (controls.clone(), view.clone(), window.as_weak());
+        window.on_tl_row_clicked(move |row| {
+            if let (Some(w), Ok(row)) = (wk.upgrade(), usize::try_from(row)) {
+                tracklist_ui::select_row(&w, &c, &mut v.borrow_mut(), row);
+            }
+        });
+        let v = view.clone();
+        window.on_tl_edited(move |t, i| {
+            let mut v = v.borrow_mut();
+            v.selected = Some((t.max(0) as usize, i.max(0) as usize));
+            v.dirty();
+        });
+        let pn = panel.clone();
+        window.on_col_search(move |t| {
+            let mut p = pn.borrow_mut();
+            p.words = t.to_string();
+        });
+        let pn = panel.clone();
+        window.on_col_toggle_bpm(move || {
+            let mut p = pn.borrow_mut();
+            p.bpm_on = !p.bpm_on;
+        });
+        let pn = panel.clone();
+        window.on_col_toggle_key(move || {
+            let mut p = pn.borrow_mut();
+            p.key_on = !p.key_on;
+        });
+        let pn = panel.clone();
+        window.on_col_pick_genre(move |i| {
+            let genre = usize::try_from(i)
+                .ok()
+                .and_then(|i| collection::songs().and_then(|s| s.genres().into_iter().nth(i)));
+            pn.borrow_mut().genre = genre;
+        });
+        let (c, pn, m, wk) = (
+            controls.clone(),
+            panel.clone(),
+            monitor.clone(),
+            window.as_weak(),
+        );
+        window.global::<SongDrag>().on_dropped(move || {
+            if let Some(w) = wk.upgrade() {
+                tracklist_ui::dropped(&w, &c, &pn.borrow(), m.tempo());
+            }
+        });
+    }
     window.set_arrangement_shown((0..n).any(|t| !controls.arrangement(t).is_empty()));
     {
         let (c, v) = (controls.clone(), view.clone());
@@ -1387,6 +1439,15 @@ fn ui(
                 )
                 .into(),
             );
+            if w.get_browser_shown() && w.get_left_tab() == 1 {
+                tracklist_ui::refresh(
+                    &w,
+                    &controls,
+                    &view.borrow(),
+                    &mut panel.borrow_mut(),
+                    tempo,
+                );
+            }
             if w.get_arrangement_shown() {
                 w.set_arr_off(!monitor.all_arranged(n));
                 arrange_ui::refresh(
