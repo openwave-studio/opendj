@@ -160,7 +160,7 @@ component JogMenuSwitch inherits Rectangle {
     in property <string> group;
     in property <string> key;
     in property <string> text;
-    // What it does, shown at the menu's foot while hovered.
+    // What it does, in the menu's tooltip.
     in property <string> detail;
     out property <bool> hovered: hover.has-hover;
     property <int> index: Controls.resolve(group, key);
@@ -474,14 +474,14 @@ export component Jog inherits Rectangle {
         background: tint;
     }
     // Right-click: how the jog behaves, then Matching (the automatic
-    // helpers, for every deck). One line each; what the hovered one does
-    // shows at the foot.
+    // helpers, for every deck). One line each; a tooltip says what each
+    // does.
     jog-menu := PopupWindow {
         x: (parent.width - 200px) / 2;
         y: parent.height / 2;
         width: 200px;
         close-policy: close-on-click-outside;
-        TitledList {
+        list := TitledList {
             title: "Jog";
             j1 := JogMenuSwitch { group: group; key: "vinyl_mode"; text: "Vinyl"; detail: "The top holds the track."; }
             j2 := JogMenuSwitch { group: group; key: "slip_enabled"; text: "Slip"; detail: "Tricks keep the track in time."; }
@@ -491,13 +491,48 @@ export component Jog inherits Rectangle {
             m2 := DeckAutoSwitch { id: "key_match_on_load"; text: "Match Key"; detail: "A track loaded while another deck plays is shifted to mix in key."; on: DeckAuto.key; }
             m3 := DeckAutoSwitch { id: "sync_on_play"; text: "Sync on Play"; detail: "PLAY lines the beats up with the other deck once."; on: DeckAuto.sync; }
             m4 := DeckAutoSwitch { id: "keylock_default"; text: "Key Lock"; detail: "Tracks load with key lock on."; on: DeckAuto.pitch; }
-            property <string> hint: j1.hovered ? j1.detail : j2.hovered ? j2.detail : m1.hovered ? m1.detail : m2.hovered ? m2.detail : m3.hovered ? m3.detail : m4.hovered ? m4.detail : "";
-            if hint != "": HorizontalLayout {
-                padding-left: 8px;
-                padding-right: 8px;
-                padding-top: 4px;
-                padding-bottom: 2px;
-                Text { text: hint; color: Theme.text-dim; font-size: 11px; wrap: word-wrap; }
+        }
+        // The window's tooltip layer sits under popups, so the menu draws
+        // its own tooltip under the hovered line, after the usual pause.
+        property <int> hovered: j1.hovered ? 1 : j2.hovered ? 2 : m1.hovered ? 3 : m2.hovered ? 4 : m3.hovered ? 5 : m4.hovered ? 6 : 0;
+        property <bool> tip-shown;
+        changed hovered => { self.tip-shown = false; }
+        Timer {
+            interval: 600ms;
+            running: jog-menu.hovered > 0 && !jog-menu.tip-shown;
+            triggered => { jog-menu.tip-shown = true; }
+        }
+        if tip-shown && hovered > 0: Rectangle {
+            property <length> row-bottom: (hovered == 1 ? j1.absolute-position.y + j1.height
+                : hovered == 2 ? j2.absolute-position.y + j2.height
+                : hovered == 3 ? m1.absolute-position.y + m1.height
+                : hovered == 4 ? m2.absolute-position.y + m2.height
+                : hovered == 5 ? m3.absolute-position.y + m3.height
+                : m4.absolute-position.y + m4.height) - list.absolute-position.y;
+            x: 16px;
+            y: row-bottom + 6px;
+            width: tip.preferred-width;
+            height: tip.preferred-height;
+            background: Theme.n-0b0b0c;
+            border-radius: 4px;
+            border-width: 1px;
+            border-color: Theme.n-6a6a70;
+            drop-shadow-blur: 8px;
+            drop-shadow-color: Theme.s-000000a0;
+            tip := VerticalLayout {
+                padding: 8px;
+                spacing: 2px;
+                Text {
+                    text: hovered == 1 ? j1.text : hovered == 2 ? j2.text : hovered == 3 ? m1.text : hovered == 4 ? m2.text : hovered == 5 ? m3.text : m4.text;
+                    color: Theme.text;
+                    font-size: 12px;
+                    font-weight: 700;
+                }
+                Text {
+                    text: hovered == 1 ? j1.detail : hovered == 2 ? j2.detail : hovered == 3 ? m1.detail : hovered == 4 ? m2.detail : hovered == 5 ? m3.detail : m4.detail;
+                    color: Theme.text-dim;
+                    font-size: 11px;
+                }
             }
         }
     }
