@@ -160,20 +160,20 @@ component JogMenuSwitch inherits Rectangle {
     in property <string> group;
     in property <string> key;
     in property <string> text;
+    // What it does, shown at the menu's foot while hovered.
     in property <string> detail;
+    out property <bool> hovered: hover.has-hover;
     property <int> index: Controls.resolve(group, key);
     property <bool> on: Controls.value(index, Controls.tick) > 0;
-    height: 40px;
+    height: 30px;
+    border-radius: 6px;
+    background: hover.has-hover ? Theme.pill-hover : transparent;
+    hover := TouchArea { clicked => { Controls.set-value(root.index, root.on ? 0 : 1); } }
     HorizontalLayout {
         padding-left: 8px;
         padding-right: 4px;
         spacing: 8px;
-        VerticalLayout {
-            alignment: center;
-            horizontal-stretch: 1;
-            Text { text: root.text; color: on ? Theme.lilac-text : Theme.text; font-size: 12px; font-weight: 500; }
-            Text { text: root.detail; color: Theme.text-dim; font-size: 10px; }
-        }
+        Text { text: root.text; color: on ? Theme.lilac-text : Theme.text; font-size: 12px; font-weight: 500; vertical-alignment: center; horizontal-stretch: 1; }
         VerticalLayout {
             alignment: center;
             Switch { on: root.on; toggled(v) => { Controls.set-value(root.index, v ? 1 : 0); } }
@@ -181,24 +181,23 @@ component JogMenuSwitch inherits Rectangle {
     }
 }
 
-// A line of the jog menu's deck options: one automatic helper, switched
-// for every deck (Settings › Decks has the same).
+// A line of the jog menu's Matching: one automatic helper, switched for
+// every deck (Settings › Decks has the same).
 component DeckAutoSwitch inherits Rectangle {
     in property <string> id;
     in property <string> text;
     in property <string> detail;
     in property <bool> on;
-    height: 40px;
+    out property <bool> hovered: hover.has-hover;
+    height: 30px;
+    border-radius: 6px;
+    background: hover.has-hover ? Theme.pill-hover : transparent;
+    hover := TouchArea { clicked => { DeckAuto.toggle(root.id, !root.on); } }
     HorizontalLayout {
         padding-left: 8px;
         padding-right: 4px;
         spacing: 8px;
-        VerticalLayout {
-            alignment: center;
-            horizontal-stretch: 1;
-            Text { text: root.text; color: on ? Theme.lilac-text : Theme.text; font-size: 12px; font-weight: 500; }
-            Text { text: root.detail; color: Theme.text-dim; font-size: 10px; }
-        }
+        Text { text: root.text; color: on ? Theme.lilac-text : Theme.text; font-size: 12px; font-weight: 500; vertical-alignment: center; horizontal-stretch: 1; }
         VerticalLayout {
             alignment: center;
             Switch { on: root.on; toggled(v) => { DeckAuto.toggle(root.id, v); } }
@@ -474,23 +473,32 @@ export component Jog inherits Rectangle {
         border-radius: 2px * scale;
         background: tint;
     }
-    // Right-click: how the jog behaves, then the deck options (the
-    // automatic helpers, for every deck).
+    // Right-click: how the jog behaves, then Matching (the automatic
+    // helpers, for every deck). One line each; what the hovered one does
+    // shows at the foot.
     jog-menu := PopupWindow {
-        x: (parent.width - 220px) / 2;
+        x: (parent.width - 200px) / 2;
         y: parent.height / 2;
-        width: 220px;
+        width: 200px;
         close-policy: close-on-click-outside;
         TitledList {
             title: "Jog";
-            JogMenuSwitch { group: group; key: "vinyl_mode"; text: "Vinyl"; detail: "The top holds the track"; }
-            JogMenuSwitch { group: group; key: "slip_enabled"; text: "Slip"; detail: "Tricks keep the track in time"; }
+            j1 := JogMenuSwitch { group: group; key: "vinyl_mode"; text: "Vinyl"; detail: "The top holds the track."; }
+            j2 := JogMenuSwitch { group: group; key: "slip_enabled"; text: "Slip"; detail: "Tricks keep the track in time."; }
             Rectangle { height: 9px; Rectangle { height: 1px; background: Theme.border; } }
-            MenuTitle { text: "Deck options"; }
-            DeckAutoSwitch { id: "bpm_match_on_load"; text: "Match BPM"; detail: "A loaded track takes the tempo"; on: DeckAuto.bpm; }
-            DeckAutoSwitch { id: "key_match_on_load"; text: "Match Key"; detail: "A loaded track mixes in key"; on: DeckAuto.key; }
-            DeckAutoSwitch { id: "sync_on_play"; text: "Sync on Play"; detail: "PLAY lines the beats up once"; on: DeckAuto.sync; }
-            DeckAutoSwitch { id: "keylock_default"; text: "Key Lock"; detail: "Tracks load with key lock on"; on: DeckAuto.pitch; }
+            Text { text: "Matching"; color: Theme.text; font-size: 13px; font-weight: 700; height: 24px; vertical-alignment: top; x: 8px; }
+            m1 := DeckAutoSwitch { id: "bpm_match_on_load"; text: "Match BPM"; detail: "A track loaded while another deck plays takes its tempo."; on: DeckAuto.bpm; }
+            m2 := DeckAutoSwitch { id: "key_match_on_load"; text: "Match Key"; detail: "A track loaded while another deck plays is shifted to mix in key."; on: DeckAuto.key; }
+            m3 := DeckAutoSwitch { id: "sync_on_play"; text: "Sync on Play"; detail: "PLAY lines the beats up with the other deck once."; on: DeckAuto.sync; }
+            m4 := DeckAutoSwitch { id: "keylock_default"; text: "Key Lock"; detail: "Tracks load with key lock on."; on: DeckAuto.pitch; }
+            property <string> hint: j1.hovered ? j1.detail : j2.hovered ? j2.detail : m1.hovered ? m1.detail : m2.hovered ? m2.detail : m3.hovered ? m3.detail : m4.hovered ? m4.detail : "";
+            if hint != "": HorizontalLayout {
+                padding-left: 8px;
+                padding-right: 8px;
+                padding-top: 4px;
+                padding-bottom: 2px;
+                Text { text: hint; color: Theme.text-dim; font-size: 11px; wrap: word-wrap; }
+            }
         }
     }
     // Elapsed over remaining, right-aligned to each other so the digits
@@ -3578,21 +3586,24 @@ export component TempoPanelMenu inherits Rectangle {
     in property <color> tint;
     // Deck B: the panel opens leftwards.
     in property <bool> mirrored;
+    // Just the % as text, no pill or caret (2-Deck, over its fader); a
+    // faint backdrop under the pointer says it opens.
+    in property <bool> plain;
     property <int> rate-index: Controls.resolve(group, "rate");
     // A small value pill, as the kit's: the tempo % and its caret.
     height: 18px;
     min-width: rate-row.preferred-width;
     border-radius: 6px;
-    background: ta.has-hover ? Theme.pill-hover : Theme.pill;
-    border-width: 1px;
+    background: ta.has-hover ? Theme.pill-hover : plain ? transparent : Theme.pill;
+    border-width: plain ? 0px : 1px;
     border-color: ta.has-hover ? Theme.n-6e58a8 : Theme.n-2c2c31;
     rate-row := HorizontalLayout {
         alignment: center;
         padding-left: 6px;
         padding-right: 6px;
         spacing: 4px;
-        Text { text: info.rate; color: ta.has-hover ? Theme.text : Theme.text-dim; font-size: 10px; font-family: "Inter Tabular"; vertical-alignment: center; }
-        VerticalLayout { alignment: center; PillCaret { } }
+        Text { text: info.rate; color: ta.has-hover || plain ? Theme.text : Theme.text-dim; font-size: plain ? 12px : 10px; font-family: "Inter Tabular"; vertical-alignment: center; }
+        if !plain: VerticalLayout { alignment: center; PillCaret { } }
     }
     ta := TouchArea { mouse-cursor: pointer; clicked => { panel.show(); } }
     panel := PopupWindow {
@@ -3669,7 +3680,7 @@ component Pitch inherits VerticalLayout {
     spacing: 3px;
     // The tempo % on top; SYNC at the bottom, in line with the deck's bar
     // (Play, CUE and the loop) and as tall.
-    HorizontalLayout { alignment: center; TempoPanelMenu { group: group; info: info; tint: tint; mirrored: mirrored; } }
+    HorizontalLayout { alignment: center; TempoPanelMenu { group: group; info: info; tint: tint; mirrored: mirrored; plain: true; } }
     Rectangle {
         vertical-stretch: 1;
         // The handle's half at each end reaches into the gaps above and
@@ -3698,7 +3709,7 @@ component Pitch inherits VerticalLayout {
         }
     }
     Rectangle { height: 5px; }
-    SyncButton { group: group; tint: tint; font-size: 13px; height: 32px; menu-right-aligned: mirrored; tour-id: group + ",sync_enabled"; }
+    SyncButton { group: group; tint: tint; font-size: 12px; height: 32px; menu-right-aligned: mirrored; tour-id: group + ",sync_enabled"; }
     // Level with the deck's bar's buttons (Play, CUE, the loop).
     Rectangle { height: 2px; }
 }

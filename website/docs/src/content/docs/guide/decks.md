@@ -24,7 +24,7 @@ In 2-Deck each deck runs, from the outer edge in:
   Drag round its rim to bend the tempo, and scroll over it to nudge. It
   shows the tempo %, the BPM, and the time played and left.
   Right-click it for **Vinyl**, **Slip** (see
-  [Slip, bend and censor](#slip-bend-and-censor)) and the deck options
+  [Slip, bend and censor](#slip-bend-and-censor)) and the Matching helpers
   (see [Sync and quantize](#sync-and-quantize)); while Slip is on, its
   word shows in the jog's top right corner.
 
@@ -368,7 +368,7 @@ for it:
   or to a deck that starts or loads a track.
 
 **Right-click the jog** for **Vinyl** and **Slip**, and under them the
-**Deck options**, helpers that switch for every deck:
+**Matching** helpers, which switch for every deck:
 
 - **Match BPM** matches a new track's tempo to the playing deck when it loads.
 - **Match Key** matches its key on load.
