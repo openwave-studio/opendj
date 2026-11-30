@@ -271,7 +271,7 @@ enum Drop {
 }
 
 /// A song let go over the Tracklist or a clip.
-pub fn dropped(w: &AppWindow, c: &Arc<Controls>, p: &Panel, tempo: f64) {
+pub fn dropped(w: &AppWindow, c: &Arc<Controls>, p: &Panel, tempo: f64, playing: bool) {
     let d = w.global::<SongDrag>();
     let (mode, place) = (d.get_mode(), d.get_place());
     let list = c.songs();
@@ -303,7 +303,7 @@ pub fn dropped(w: &AppWindow, c: &Arc<Controls>, p: &Panel, tempo: f64) {
     match drop {
         Some(Drop::Move { from, to }) => {
             if let Some(at) = c.edit_tracklist(Edit::Move { from, to }) {
-                after_edit(w, c, at);
+                after_edit(w, c, at, playing);
             }
         }
         Some(Drop::Add { song, at, swap }) => {
@@ -329,7 +329,7 @@ pub fn dropped(w: &AppWindow, c: &Arc<Controls>, p: &Panel, tempo: f64) {
                         };
                         if let Some(at) = c.edit_tracklist(edit) {
                             w.set_arrangement_shown(true);
-                            after_edit(&w, &c, at);
+                            after_edit(&w, &c, at, playing);
                         }
                     });
                 });
@@ -339,7 +339,12 @@ pub fn dropped(w: &AppWindow, c: &Arc<Controls>, p: &Panel, tempo: f64) {
 }
 
 /// The song an edit was about, selected; asks the Arrangement to show it.
-fn after_edit(w: &AppWindow, c: &Controls, at: usize) {
+fn after_edit(w: &AppWindow, c: &Controls, at: usize, playing: bool) {
+    // Stopped, every track plays the Arrangement again, so the edit is
+    // heard (and its clips aren't greyed).
+    if !playing {
+        c.back_to_arrangement();
+    }
     if let Some((e, _)) = c.songs().into_iter().nth(at) {
         w.invoke_tl_edited(e.track as i32, e.index as i32);
         w.set_arr_view_start((e.start - MIX_BEATS).max(0.0) as f32);

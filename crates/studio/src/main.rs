@@ -811,7 +811,7 @@ fn ui(
         );
         window.global::<SongDrag>().on_dropped(move || {
             if let Some(w) = wk.upgrade() {
-                tracklist_ui::dropped(&w, &c, &pn.borrow(), m.tempo());
+                tracklist_ui::dropped(&w, &c, &pn.borrow(), m.tempo(), m.playing());
             }
         });
     }
