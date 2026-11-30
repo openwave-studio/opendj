@@ -24,6 +24,18 @@ fn listed() -> Vec<String> {
         .collect()
 }
 
+/// Words that mark a file as built on Mixxx's mappings: their credits, or
+/// a note that the file comes from them.
+const MIXXX_MARKS: [&str; 7] = [
+    "Mixxx's",
+    "Mixxx mapping",
+    "Robert904",
+    "Warker",
+    "nschloe",
+    "jusko",
+    "dj3730",
+];
+
 fn stand_in() -> String {
     std::fs::read_to_string(repo().join("res/macos/lite-common-controller-scripts.js")).unwrap()
 }
@@ -55,6 +67,12 @@ fn lite_mappings_are_opendjs_own_and_complete() {
     for file in &list {
         let text =
             std::fs::read_to_string(dir.join(file)).unwrap_or_else(|e| panic!("{file}: {e}"));
+        for mark in MIXXX_MARKS {
+            assert!(
+                !text.contains(mark),
+                "{file} says it comes from Mixxx code ({mark})"
+            );
+        }
         if file.ends_with(".xml") {
             assert!(file.ends_with(".midi.xml"), "{file}: Lite has no HID");
             assert!(
