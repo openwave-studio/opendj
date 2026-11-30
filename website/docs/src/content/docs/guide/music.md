@@ -353,8 +353,8 @@ in lilac, and the pencil lights up. While you edit:
   (the beats stay where they are).
 - **Reset** goes back to the detected grid.
 - **Show Editor** opens the grid editor; **Hide Editor** closes it. The
-  grid icon (beat lines with a pencil) in the top bar's view pill does the
-  same.
+  last button in the top bar's view pill does the same (its caret picks
+  Stems or Grid Editor in 2-Deck).
 
 ### Grid editor
 

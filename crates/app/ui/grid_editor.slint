@@ -19,6 +19,9 @@ export global GridEditorUi {
 // bar with the grid editor, which wins while shown.
 export global StemsUi {
     in-out property <bool> shown;
+    // The slot was last showing the grid editor (what the top bar's
+    // button brings back).
+    in-out property <bool> last-grid;
 }
 
 // Four lines: the stems.
@@ -93,12 +96,16 @@ export component SlotSwitch inherits Rectangle {
                 clicked => {
                     GridEditorUi.shown = false;
                     StemsUi.shown = true;
+                    StemsUi.last-grid = false;
                 }
             }
             SlotChoice {
                 text: "Grid";
                 picked: GridEditorUi.shown;
-                clicked => { GridEditorUi.shown = true; }
+                clicked => {
+                    GridEditorUi.shown = true;
+                    StemsUi.last-grid = true;
+                }
             }
         }
     }

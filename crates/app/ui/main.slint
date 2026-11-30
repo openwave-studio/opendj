@@ -1,13 +1,13 @@
 import { BrowserFocus, BrowserPane } from "browser_focus.slint";
 import { Palette } from "std-widgets.slint";
 import { Theme, KeyNotation, CloseIcon } from "theme.slint";
-import { SectionTitle } from "pills.slint";
+import { ListRow, SectionTitle, TitledList } from "pills.slint";
 import { DownbeatIcon, GridEditIcon, GridEditorBar, GridEditorUi, StemsIcon, StemsUi } from "grid_editor.slint";
 import { StemsBar } from "stems_bar.slint";
 import { TourMark } from "tourmark.slint";
 import { Controls, ControlButton, VuMeter, ControlKnob, HoverTipView, HoverTip, KnobTipView, ViewSegment, SegmentLine, SegmentPill } from "controls.slint";
 import { Deck, DeckInfo, GridModePicker, PadsUi, KeyItem, EffectList, FxRow, FxTag, FxGroup, DeckActions, PhraseView, PhraseTip, BeatCounter, BeatCount, GrooveUi, GrooveKit, GrooveGenre, GrooveName } from "deck.slint";
-import { Mixer, ExternalMixer, AudioSettings, OutputRow, MixerMode, InputSettings, InputRow } from "mixer.slint";
+import { Mixer, ExternalMixer, AudioSettings, OutputRow, MixerMode, InputSettings, InputRow, ModeIcon } from "mixer.slint";
 import { MasterPanel, MicPanel, OnAirPanel, BroadcastState, BroadcastStation, AirTime } from "toppanels.slint";
 import { PlayerBar, PlayerDeck, PlayerMixer, TopSearch, QuickResults, QuickSearch, QuickRow } from "player.slint";
 export { QuickSearch, QuickRow, SleepUi } from "player.slint";
@@ -1425,36 +1425,91 @@ component FxButton inherits ViewSegment {
     TourMark { id: "ui,fx_button"; }
 }
 
-// Shows or hides the Stems bar under the FX bar (2-Deck): four lines, lit
-// while it shows. It shares that slot with the grid editor, so a press
-// while the grid editor shows swaps to the stems.
-component StemsButton inherits ViewSegment {
-    lit: StemsUi.shown && !GridEditorUi.shown;
-    tip: "Stems bar";
-    clicked => {
-        if GridEditorUi.shown {
+// Shows or hides the slot under the FX bar: the Stems bar (2-Deck) or the
+// grid editor. The icon is the bar it holds (the mixer's stems drum, or
+// beat lines with the pencil), lit while it shows; the caret picks one
+// from a short list. Closed, it remembers the last pick. In 4-Deck
+// (`grid-only`) it is only the grid editor, with no caret.
+component SlotButton inherits ViewSegment {
+    in property <bool> grid-only;
+    property <bool> grid: grid-only || GridEditorUi.shown || (!StemsUi.shown && StemsUi.last-grid);
+    lit: GridEditorUi.shown || (StemsUi.shown && !grid-only);
+    tip: grid ? "Grid editor" : "Stems bar";
+    pad: grid-only ? 10px : 8px;
+    function open(pick-grid: bool) {
+        StemsUi.last-grid = pick-grid;
+        if pick-grid {
+            GridEditorUi.shown = true;
+        } else {
             GridEditorUi.shown = false;
             StemsUi.shown = true;
-        } else {
-            StemsUi.shown = !StemsUi.shown;
         }
     }
-    VerticalLayout {
-        alignment: center;
-        StemsIcon { ink: root.ink; }
+    clicked => {
+        if grid-only {
+            GridEditorUi.shown = !GridEditorUi.shown;
+        } else if root.lit {
+            StemsUi.last-grid = GridEditorUi.shown;
+            GridEditorUi.shown = false;
+            StemsUi.shown = false;
+        } else {
+            open(StemsUi.last-grid);
+        }
     }
-}
-
-// Shows or hides the grid editor under the FX bar: beat lines with the
-// waveform's pencil, lit while it shows. Off, the Stems bar comes back
-// (if it was on).
-component GridButton inherits ViewSegment {
-    lit: GridEditorUi.shown;
-    tip: "Grid editor";
-    clicked => { GridEditorUi.shown = !GridEditorUi.shown; }
+    right-clicked => { if !grid-only { menu.show(); } }
     VerticalLayout {
         alignment: center;
-        GridEditIcon { ink: root.ink; }
+        if grid: GridEditIcon { ink: root.ink; }
+        if !grid: ModeIcon { mode: 1; ink: root.ink; width: 16px; height: 16px; }
+    }
+    // The caret: a short list of the two bars.
+    if !grid-only: Rectangle {
+        width: 10px;
+        Path {
+            width: 7px;
+            height: 4px;
+            viewbox-width: 7;
+            viewbox-height: 4;
+            commands: "M 0.5 0.5 L 3.5 3.5 L 6.5 0.5";
+            stroke: caret-ta.has-hover ? Theme.text : root.ink;
+            stroke-width: 1.3px;
+            stroke-line-cap: round;
+            fill: transparent;
+        }
+        caret-ta := TouchArea {
+            x: -4px;
+            width: parent.width + 12px;
+            mouse-cursor: pointer;
+            clicked => { menu.show(); }
+        }
+    }
+    menu := PopupWindow {
+        x: 0;
+        y: root.height + 6px;
+        width: 180px;
+        TitledList {
+            title: "Show";
+            stems-row := ListRow {
+                selected: !root.grid;
+                clicked => { root.open(false); menu.close(); }
+                HorizontalLayout {
+                    padding-left: 8px;
+                    spacing: 9px;
+                    VerticalLayout { alignment: center; ModeIcon { mode: 1; ink: stems-row.ink; width: 16px; height: 16px; } }
+                    Text { text: "Stems"; color: stems-row.ink; font-size: 13px; vertical-alignment: center; }
+                }
+            }
+            grid-row := ListRow {
+                selected: root.grid;
+                clicked => { root.open(true); menu.close(); }
+                HorizontalLayout {
+                    padding-left: 8px;
+                    spacing: 9px;
+                    VerticalLayout { alignment: center; GridEditIcon { ink: grid-row.ink; } }
+                    Text { text: "Grid Editor"; color: grid-row.ink; font-size: 13px; vertical-alignment: center; }
+                }
+            }
+        }
     }
 }
 
@@ -2306,9 +2361,7 @@ export component AppWindow inherits Window {
                         SegmentLine { }
                         FxButton { on <=> root.fx-bar-visible; folded: fx-folded; unfold => { fx-unfold = true; } changed-to(on) => { fx-bar-visible-changed(on); } }
                         SegmentLine { }
-                        if layout != 2: StemsButton { }
-                        if layout != 2: SegmentLine { }
-                        GridButton { }
+                        SlotButton { grid-only: layout == 2; }
                         if layout == 2 || layout == 4: SegmentLine { }
                         if layout == 2 || layout == 4: PadsButton { on <=> root.pads-visible; folded: pads-folded; unfold => { pads-unfold = true; } changed-to(on) => { pads-visible-changed(on); } }
                         if layout == 4: SegmentLine { }

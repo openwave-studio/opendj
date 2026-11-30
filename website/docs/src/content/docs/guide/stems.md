@@ -13,8 +13,11 @@ part of the track isn't separated yet, the original plays.
 
 ## Stems bar
 
-In 2-Deck, the **Stems** button (four lines) in the top bar's view pill shows
-the Stems bar under the FX bar. Each deck has, from its outer edge:
+In 2-Deck, the last button in the top bar's view pill shows the bar under the
+FX bar: the Stems bar or the grid editor, whichever was there last. Its icon
+says which (a drum for stems, beat lines with a pencil for the grid), and its
+caret (or a right-click) picks one from a short list. Each deck's side of
+the Stems bar has, from its outer edge:
 
 - the **HQ** ring (see [High quality stems](#high-quality-stems)),
 - **Vocals**, **Melody**, **Bass** and **Drums**, each a button and a level
