@@ -389,6 +389,12 @@ pub struct Track {
     pub io: Io,
     /// A Drum Rack's pads, played in place of the built-in kit.
     pub kit: Option<Arc<Kit>>,
+    /// Its clips on the Arrangement, sorted by start, not overlapping.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub arrangement: Vec<crate::arrangement::Placed>,
+    /// Its automation lanes on the Arrangement.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub automation: Vec<crate::arrangement::Lane>,
 }
 
 impl Track {
@@ -407,6 +413,8 @@ impl Track {
             devices: Vec::new(),
             io: Io::new(sound == Sound::Audio),
             kit: None,
+            arrangement: Vec::new(),
+            automation: Vec::new(),
         }
     }
 }

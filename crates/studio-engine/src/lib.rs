@@ -7,6 +7,7 @@
 //! the UI's end: commands in, the [`engine::Monitor`] to read.
 
 pub mod als;
+pub mod arrangement;
 pub mod autofilter;
 pub mod clip;
 pub mod control;

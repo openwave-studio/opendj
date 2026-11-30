@@ -1521,7 +1521,12 @@ fn audio_clip(c: Node, tempo: f64, folder: &Path) -> Option<Clip> {
 pub fn decode_audio(tracks: &mut [Track]) -> Vec<String> {
     let mut jobs: Vec<&mut AudioClip> = tracks
         .iter_mut()
-        .flat_map(|t| t.slots.iter_mut().flatten())
+        .flat_map(|t| {
+            t.slots
+                .iter_mut()
+                .flatten()
+                .chain(t.arrangement.iter_mut().map(|p| &mut p.clip))
+        })
         .filter_map(|c| c.audio.as_mut())
         .collect();
     let threads = std::thread::available_parallelism().map_or(2, |n| n.get().min(6));
