@@ -15,7 +15,7 @@ beat grid: a gate opens on the beat, and a roll starts on it.
 
 ## The FX bar
 
-The **FX** button in the top bar, beside **WAVEFORMS**, shows or hides the
+**FX** in the top bar, beside the waveform icon, shows or hides the
 FX bar. It runs the width of the window, under the decks and above the
 browser: each deck's three effects across that deck's width, and the Beat
 FX in the middle, under the mixer. Each effect takes two rows, and its

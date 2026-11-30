@@ -42,9 +42,10 @@ cover has **Unload deck** too, and <kbd>⇧</kbd> <kbd>⌥</kbd> <kbd>←</kbd> 
 
 ### Waveform look
 
-Click the arrow on the right of the waveforms button in the top bar. At the
-top are two sliders: the waveforms' **Height** and their **Zoom** (how many
-seconds show across them); double-click one to go back to its default.
+Right-click the waveform icon in the top bar, or pick **View › Waveform
+Look…**. At the top are two sliders: the waveforms' **Height** and their
+**Zoom** (how many seconds show across them); double-click one to go back to
+its default.
 Under them, each row's choices sit side by side, one click each:
 
 - **Size**: **Full** (the default) mirrors the waveforms about their middle;
@@ -59,9 +60,9 @@ Under them, each row's choices sit side by side, one click each:
     **Blue-Orange** (rekordbox's colors) or **Lilac-Cyan**.
   - **Stems**: each stem (kick, hi-hats, bass, instruments, vocals) in the
     color of its stem pad, so you can see where the vocals come in or the
-    bass drops out. A **Layout** row under it picks **Stacked** (the
+    bass drops out. A **Layout** row under it picks **Layered** (the
     default: the track's own waveform cut into a layer per stem, kick and
-    bass at the middle, vocals and hi-hats on the outside) or **3 Lanes**
+    bass at the middle, vocals and hi-hats on the outside) or **Split**
     (three small waveforms on the large ones: drums, music and vocals; the
     overviews stay stacked). A track shows RGB until its stems are ready.
 - **Needle**: where the play line sits on the large waveforms. **Center**
@@ -118,7 +119,7 @@ make 4-Deck taller.
   on it. The waveforms stretch with the pointer and settle on the nearest
   height when you let go, with the number in the middle. Double-click the
   line to go back to 3.
-- Click the arrow on the right of the waveforms button in the top bar and
+- Right-click the waveform icon in the top bar and
   drag the **Waveform height** slider: the waveforms resize as you drag and
   settle on the nearest height when you let go. The arrow keys move it a
   height at a time.

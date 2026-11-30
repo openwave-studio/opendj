@@ -10,39 +10,11 @@
 // tooltip. The FX button in the top bar shows and hides the bar.
 import { Theme } from "theme.slint";
 import { TourMark } from "tourmark.slint";
-import { ControlButton, Controls, HoverTip, PickupDot, PickupGhost } from "controls.slint";
+import { ControlButton, Controls, HoverTip, PickupDot, PickupGhost, TipWatch } from "controls.slint";
 import { EffectList, EffectMenu } from "deck.slint";
 import { MapMark } from "mapmark.slint";
 import { FxDisplay } from "plugin_display.slint";
 import { ArcKnob, BandIcon, ListRow, PillCaret, PowerButton, StepperPill, TitledList, ValuePill } from "pills.slint";
-
-// Names the control it covers in a tooltip after a moment's hover, as the
-// labels it replaces did. It fills its parent, which must not be a layout.
-component TipWatch inherits Rectangle {
-    in property <bool> hovered;
-    in property <string> title;
-    in property <string> body;
-    property <bool> mine;
-    changed hovered => {
-        if !self.hovered && self.mine {
-            self.mine = false;
-            HoverTip.shown = false;
-        }
-    }
-    Timer {
-        interval: 600ms;
-        running: root.title != "" && root.hovered && !root.mine;
-        triggered => {
-            root.mine = true;
-            HoverTip.title = root.title;
-            HoverTip.body = root.body;
-            HoverTip.right-aligned = false;
-            HoverTip.x = root.absolute-position.x;
-            HoverTip.y = root.absolute-position.y + root.height + 6px;
-            HoverTip.shown = true;
-        }
-    }
-}
 
 // ‹ 1/8 › in a stepper pill: an effect's length, halved and doubled from
 // 1/16 to 4 beats.
