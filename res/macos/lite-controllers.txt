@@ -5,7 +5,9 @@
 # out (Lite has no HID), and so is every mapping whose script is built on
 # Mixxx's DDJ-400/DDJ-FLX4 scripts: the FLX4, FLX2, FLX6, REV5, XP1, XP2 and
 # the XDJ/OMNIS units on Pioneer-all-in-one-script.js. Lite's own DDJ-FLX4
-# mapping (task 1.4 of add-mac-app-store-lite) replaces the FLX4's.
+# mapping, res/macos/lite/Pioneer-DDJ-FLX4-Lite.midi.xml (task 1.4 of
+# add-mac-app-store-lite), replaces the FLX4's; the bundle script copies
+# everything in res/macos/lite/ as well as this list.
 # crates/controllers/tests/lite.rs checks this list.
 AlphaTheta-euphonia.midi.xml
 Hercules DJControl Mix Ultra.midi.xml
