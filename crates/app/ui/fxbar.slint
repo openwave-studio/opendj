@@ -14,7 +14,7 @@ import { ControlButton, Controls, HoverTip, PickupDot, PickupGhost, TipWatch } f
 import { EffectList, EffectMenu } from "deck.slint";
 import { MapMark } from "mapmark.slint";
 import { FxDisplay } from "plugin_display.slint";
-import { ArcKnob, BandIcon, ListRow, PillCaret, PowerButton, StepperPill, TitledList, ValuePill } from "pills.slint";
+import { ArcKnob, BandIcon, ListRow, PillCaret, PowerButton, StepperPill, TitledList } from "pills.slint";
 
 // ‹ 1/8 › in a stepper pill: an effect's length, halved and doubled from
 // 1/16 to 4 beats.
@@ -145,7 +145,8 @@ component DwKnob inherits Rectangle {
 // One effect: the effect chooser on top, ON, beats or slider and D/W under it.
 
 // Band: three bare bars, high over mid over low, for the bands an effect
-// works on. Grey on the whole signal; a chosen band lights in its colour
+// works on. Dark grey on the whole signal, lighter under the pointer; a
+// chosen band lights in its colour
 // and the others go dark. A click opens a titled list of Whole signal,
 // Low, Mid and High. The effect plays on the bands chosen and the others
 // pass by it, as on the RMX's band levers.
@@ -166,7 +167,7 @@ component BandBars inherits Rectangle {
         width: 18px;
         height: 3px;
         border-radius: 1px;
-        background: root.whole ? (ta.has-hover ? Theme.text : Theme.n-6e6e73)
+        background: root.whole ? (ta.has-hover ? Theme.n-8e8e93 : Theme.n-48484c)
             : !lit ? Theme.n-2e2e33
             : i == 0 ? Theme.band-high : i == 1 ? Theme.band-mid : Theme.band-low;
     }
@@ -480,12 +481,18 @@ component FxControls inherits HorizontalLayout {
     VerticalLayout {
         alignment: center;
         horizontal-stretch: 0;
-        Rectangle {
-            width: root.with-name ? 20px : 24px;
-            height: self.width;
-            DwKnob { index: Controls.resolve(fx, "meta"); tint: tint; size: parent.width; }
-            MapMark { key: root.fx + ",meta"; }
-            TourMark { id: root.fx + ",meta"; }
+        // D and W either side of the ring, in the label grey.
+        HorizontalLayout {
+            spacing: 2px;
+            Text { text: "D"; color: Theme.n-6e6e73; font-size: 8.5px; font-weight: 700; vertical-alignment: center; }
+            Rectangle {
+                width: root.with-name ? 20px : 24px;
+                height: self.width;
+                DwKnob { index: Controls.resolve(fx, "meta"); tint: tint; size: parent.width; }
+                MapMark { key: root.fx + ",meta"; }
+                TourMark { id: root.fx + ",meta"; }
+            }
+            Text { text: "W"; color: Theme.n-6e6e73; font-size: 8.5px; font-weight: 700; vertical-alignment: center; }
         }
     }
 }
@@ -540,62 +547,6 @@ component FxStack inherits Rectangle {
     }
 }
 
-// Where the Beat FX goes, in a value pill with a titled list: deck 1, deck
-// 2, both or the main mix; on 4-Deck any one deck or the main mix.
-component RoutePill inherits VerticalLayout {
-    in property <bool> four;
-    in property <string> unit;
-    // 0 off, 1 to 4 a deck, 5 decks 1 and 2, 6 the main mix (MST).
-    property <int> route-index: Controls.resolve(unit, "route");
-    property <int> route: Controls.value(route-index, Controls.tick);
-    property <[int]> values: four ? [1, 2, 3, 4, 6] : [1, 2, 5, 6];
-    alignment: center;
-    horizontal-stretch: 0;
-    pill := ValuePill {
-        width: route-row.preferred-width;
-        clicked => { list.show(); }
-        route-row := HorizontalLayout {
-            padding-left: 9px;
-            padding-right: 9px;
-            spacing: 5px;
-            Text {
-                text: route == 5 ? "1+2" : route == 6 ? "MST" : route >= 1 ? route : "Off";
-                color: Theme.lilac-text;
-                font-size: 12px;
-                font-weight: 600;
-                vertical-alignment: center;
-            }
-        }
-        TipWatch { hovered: pill.hovered; title: "Send to"; body: "Where the Beat FX plays: a deck, decks 1 and 2, or the main mix"; }
-        MapMark { key: root.unit + ",route"; }
-    }
-    list := PopupWindow {
-        x: pill.x + pill.width - 160px;
-        y: pill.y + pill.height + 4px;
-        width: 160px;
-        close-policy: close-on-click-outside;
-        TitledList {
-            title: "Send to";
-            for v in root.values: ink-row := ListRow {
-                selected: root.route == v;
-                clicked => {
-                    Controls.set-value(root.route-index, v);
-                    list.close();
-                }
-                HorizontalLayout {
-                    padding-left: 8px;
-                    Text {
-                        text: v == 5 ? "Decks 1 and 2" : v == 6 ? "Main mix" : "Deck " + v;
-                        color: ink-row.ink;
-                        font-size: 13px;
-                        vertical-alignment: center;
-                    }
-                }
-            }
-        }
-    }
-}
-
 // Release: one button that lets go of every effect while held
 // (`[Master],fx_release`); its tooltip names how (`fx_release_mode`), and a
 // right-click picks that from a list of Echo, Brake, Spin and Cut.
@@ -611,9 +562,10 @@ component ReleaseButton inherits Rectangle {
     height: 22px;
     width: row.preferred-width;
     border-radius: 7px;
-    background: held ? Theme.n-ff6b70.with-alpha(0.3) : ta.has-hover ? Theme.n-ff6b70.with-alpha(0.15) : Theme.n-ff6b70.with-alpha(0.08);
+    // A grey pill like the others; lilac only while held.
+    background: held ? Theme.accent : ta.has-hover ? Theme.pill-hover : Theme.pill;
     border-width: 1px;
-    border-color: held || ta.has-hover ? Theme.n-ff6b70 : Theme.n-ff6b70.with-alpha(0.45);
+    border-color: held ? Theme.accent : Theme.n-2c2c31;
     row := HorizontalLayout {
         padding-left: 7px;
         padding-right: 8px;
@@ -626,7 +578,7 @@ component ReleaseButton inherits Rectangle {
                 viewbox-width: 10;
                 viewbox-height: 11;
                 commands: "M 5 1 L 5 7 M 2 4.5 L 5 7.5 L 8 4.5 M 1.5 10 L 8.5 10";
-                stroke: Theme.n-ff6b70;
+                stroke: held ? Theme.automix-ink : Theme.n-8e8e93;
                 stroke-width: 1.5px;
                 stroke-line-cap: round;
                 fill: transparent;
@@ -634,7 +586,7 @@ component ReleaseButton inherits Rectangle {
         }
         Text {
             text: "Release";
-            color: Theme.text;
+            color: held ? Theme.automix-ink : Theme.text;
             font-size: 12px;
             font-weight: 500;
             vertical-alignment: center;
@@ -683,9 +635,11 @@ component ReleaseButton inherits Rectangle {
     }
 }
 
-// The middle, as wide as the mixer, in a faint lilac with BEAT FX on a tab
-// centred on its top edge: the power button, the effect in its pill and
-// where it goes, over its bands, beats, Release and LEVEL as D/W. The BEAT
+// The middle, as wide as the mixer, in a grey outline with BEAT FX on a tab
+// centred on its top edge: the power button and the effect in its pill,
+// over its bands, beats, Release and LEVEL as D/W. There is no route
+// button: the unit's `route` follows a controller's CH SELECT, and stays on
+// decks 1 and 2 without one. The BEAT
 // FX sections of Pioneer controllers drive the same controls.
 component BeatFxSection inherits Rectangle {
     in property <bool> four;
@@ -700,9 +654,8 @@ component BeatFxSection inherits Rectangle {
     Rectangle {
         y: root.edge;
         height: root.height - root.edge;
-        background: Theme.accent.with-alpha(0.07);
         border-width: 1px;
-        border-color: Theme.accent.with-alpha(0.3);
+        border-color: Theme.n-2c2c31;
     }
     VerticalLayout {
         alignment: center;
@@ -716,7 +669,6 @@ component BeatFxSection inherits Rectangle {
             spacing: 8px;
             VerticalLayout { alignment: center; FxPower { fx: root.fx; size: four ? 22px : 26px; } }
             VerticalLayout { alignment: center; NamePill { fx: root.fx; title: "Beat FX"; tint: Theme.accent; strip: true; } }
-            RoutePill { four: root.four; unit: root.unit; }
         }
         FxControls {
             height: four ? 30px : 31px;

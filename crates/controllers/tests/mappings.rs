@@ -3555,3 +3555,37 @@ fn reloop_djay_mappings_pad_modes_stems_and_fx() {
     assert_eq!(c.errors(), Vec::<String>::new());
     c.shutdown();
 }
+
+#[test]
+fn ddj_flx4_ch_select_sends_the_beat_fx_to_one_deck() {
+    let reg = ControlRegistry::new();
+    let (mut engine, _) = opendj_engine::engine::Engine::new(&reg, 44_100.0);
+    let path = default_mappings_dir()
+        .unwrap()
+        .join("Pioneer-DDJ-FLX4.midi.xml");
+    let mut c = Controller::new("test", Mapping::load(&path).unwrap(), reg.clone()).unwrap();
+    let unit = "[EffectRack1_EffectUnit5]";
+    // Each position routes the Beat FX there alone; the note off for the
+    // position left behind changes nothing. With SHIFT held the switch
+    // sends on the next status byte and does the same.
+    for status in [0x94, 0x95] {
+        for (from, to, route, target) in [
+            (0x11, 0x10, 1.0, "Channel1"),
+            (0x10, 0x11, 2.0, "Channel2"),
+            (0x11, 0x14, 6.0, "Master"),
+            (0x14, 0x10, 1.0, "Channel1"),
+        ] {
+            c.receive(&[status, from, 0x00]);
+            c.receive(&[status, to, 0x7f]);
+            engine.process(&mut [0.0; 128], 2);
+            assert_eq!(get(&reg, unit, "route"), route);
+            for t in ["Channel1", "Channel2", "Master"] {
+                assert_eq!(
+                    get(&reg, unit, &format!("group_[{t}]_enable")),
+                    if t == target { 1.0 } else { 0.0 },
+                    "{t} after moving to {target}"
+                );
+            }
+        }
+    }
+}
