@@ -187,8 +187,10 @@ const OPEN_LENGTH: f64 = 1024.0;
 
 #[derive(Default)]
 struct History {
-    undo: Vec<Vec<Track>>,
-    redo: Vec<Vec<Track>>,
+    /// The set and the song's timeline (locators, tempo lane) before each
+    /// step.
+    undo: Vec<(Vec<Track>, Timeline)>,
+    redo: Vec<(Vec<Track>, Timeline)>,
     /// What the last checkpoint was for and when: edits to the same thing
     /// close together are one step (a knob drag, notes being drawn).
     last: Option<(Edit, std::time::Instant)>,
@@ -774,6 +776,34 @@ impl Controls {
         true
     }
 
+    /// Changes the Arrangement on any tracks and the song's timeline as one
+    /// undo step that never joins another (a clip moved, split, deleted;
+    /// a locator added), then tidies every track and sends the set and
+    /// the timeline to the audio thread.
+    pub fn edit_arrangements(&self, f: impl FnOnce(&mut [Track], &mut Timeline)) {
+        let Ok(mut set) = self.set.lock() else {
+            return;
+        };
+        self.checkpoint(&set, Edit::Other);
+        let Ok(mut timeline) = self.timeline.lock() else {
+            return;
+        };
+        f(&mut set, &mut timeline);
+        timeline.tidy();
+        for t in set.iter_mut() {
+            crate::arrangement::tidy(&mut t.arrangement);
+            for lane in &mut t.automation {
+                lane.points.sort_by(|a, b| a.beat.total_cmp(&b.beat));
+            }
+            t.automation.retain(|l| !l.points.is_empty());
+        }
+        self.send(Command::Timeline(Box::new(timeline.clone())));
+        drop(timeline);
+        self.send(Command::Program(Program::compile(&set)));
+        drop(set);
+        self.bump();
+    }
+
     /// Where the Arrangement's last clip ends, in beats (0 when empty).
     pub fn song_end(&self) -> f64 {
         self.set.lock().map_or(0.0, |s| {
@@ -845,7 +875,8 @@ impl Controls {
         if joined {
             return;
         }
-        h.undo.push(set.to_vec());
+        let timeline = self.timeline();
+        h.undo.push((set.to_vec(), timeline));
         if h.undo.len() > UNDO_STEPS {
             h.undo.remove(0);
         }
@@ -871,14 +902,22 @@ impl Controls {
         let Ok(mut h) = self.undo.lock() else {
             return false;
         };
-        let Some(back) = (if redo { h.redo.pop() } else { h.undo.pop() }) else {
+        let Some((back, timeline)) = (if redo { h.redo.pop() } else { h.undo.pop() }) else {
             return false;
         };
         let now = std::mem::replace(&mut *set, back);
+        let now_timeline = match self.timeline.lock() {
+            Ok(mut t) => {
+                let before = std::mem::replace(&mut *t, timeline);
+                self.send(Command::Timeline(Box::new(t.clone())));
+                before
+            }
+            Err(_) => Timeline::default(),
+        };
         if redo {
-            h.undo.push(now);
+            h.undo.push((now, now_timeline));
         } else {
-            h.redo.push(now);
+            h.redo.push((now, now_timeline));
         }
         h.last = None;
         drop(h);
@@ -1614,6 +1653,31 @@ mod tests {
         assert!(c.undo(false), "the three edits, as one");
         assert_eq!(c.notes(0, 0).map(|n| n.1.len()), before);
         assert!(!c.undo(false));
+    }
+
+    #[test]
+    fn arrangement_edits_undo_one_at_a_time_with_their_locators() {
+        use crate::arrangement::{Locator, Placed};
+        let set = crate::clip::demo_set();
+        let (_studio, c) = live(&set);
+        let clip = crate::clip::Clip::new("c", 4.0, vec![]);
+        for k in 0..2 {
+            c.edit_arrangements(|tracks, t| {
+                tracks[0]
+                    .arrangement
+                    .push(Placed::new(k as f64 * 8.0, 8.0, clip.clone()));
+                t.locators.push(Locator {
+                    name: format!("{k}"),
+                    beat: k as f64 * 8.0,
+                });
+            });
+        }
+        assert_eq!(c.arrangement(0).len(), 2);
+        assert!(c.undo(false), "the second edit alone");
+        assert_eq!(c.arrangement(0).len(), 1);
+        assert_eq!(c.timeline().locators.len(), 1);
+        assert!(c.undo(true));
+        assert_eq!(c.timeline().locators.len(), 2);
     }
 
     #[test]
