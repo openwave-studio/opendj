@@ -1299,62 +1299,6 @@ export component SyncButton inherits Rectangle {
     TourMark { id: root.tour-id; }
 }
 
-// MASTER: lit on the deck the synced decks follow, filled while it is
-// pinned there. A click pins this deck as the master (rekordbox's MASTER
-// button); another click lets the app pick again.
-export component MasterBadge inherits Rectangle {
-    in property <string> group;
-    in property <length> font-size: 10px;
-    // Just "M", in a square (the row of letters under a deck's key).
-    in property <bool> letter: false;
-    property <int> index: Controls.resolve(group, "sync_leader");
-    property <float> state: Controls.value(index, Controls.tick);
-    property <bool> leading: state > 0.5;
-    property <bool> pinned: state > 1.5;
-    property <bool> tip-mine;
-    height: 18px;
-    preferred-width: letter ? root.height : label.preferred-width + (root.font-size >= 10px ? 12px : 10px);
-    // A switch pill: lilac while this deck leads, with a lilac fill too
-    // while it is pinned there.
-    border-radius: min(7px, self.height / 2);
-    border-width: 1px;
-    border-color: leading ? Theme.n-6e58a8 : touch.has-hover ? Theme.n-48484c : Theme.n-2c2c31;
-    background: pinned ? Theme.accent.with-alpha(0.28) : leading ? Theme.accent.with-alpha(0.12) : Theme.pill;
-    label := Text {
-        text: letter ? "M" : "Master";
-        font-weight: letter ? 600 : 500;
-        color: leading ? Theme.lilac-text : touch.has-hover ? Theme.text : Theme.pill-off-text;
-        font-size: root.font-size + 1px;
-        horizontal-alignment: center;
-        vertical-alignment: center;
-    }
-    touch := TouchArea {
-        mouse-cursor: pointer;
-        clicked => { Controls.set-value(index, pinned ? 0 : 2); }
-        changed has-hover => {
-            if !self.has-hover && tip-mine {
-                tip-mine = false;
-                HoverTip.shown = false;
-            }
-        }
-    }
-    Timer {
-        interval: 600ms;
-        running: touch.has-hover && !tip-mine;
-        triggered => {
-            tip-mine = true;
-            HoverTip.title = "Master";
-            HoverTip.body = pinned ? "Synced decks follow this deck. Click to let openDJ pick the master again"
-                : leading ? "Synced decks follow this deck. Click to keep it the master"
-                : "Click to make this deck the master that synced decks follow";
-            HoverTip.right-aligned = true;
-            HoverTip.x = root.absolute-position.x + root.width;
-            HoverTip.y = root.absolute-position.y + root.height + 6px;
-            HoverTip.shown = true;
-        }
-    }
-}
-
 // A switch.
 export component Switch inherits Rectangle {
     in property <bool> on;

@@ -6,10 +6,10 @@
 import { LibraryEdit, TrackDrag } from "library.slint";
 import { SamplerPanel } from "sampler.slint";
 import { Theme, KeyNotation, EdgeLine, EdgeVLine, CloseIcon } from "theme.slint";
-import { Caption, ControlButton, ControlFader, ControlKnob, Controls, HoverTip, KnobTip, MasterBadge, PitchReset, Switch, SyncButton, TipWatch, VuMeter } from "controls.slint";
+import { Caption, ControlButton, ControlFader, ControlKnob, Controls, HoverTip, KnobTip, PitchReset, Switch, SyncButton, TipWatch, VuMeter } from "controls.slint";
 import { TourMark } from "tourmark.slint";
 import { MapMark } from "mapmark.slint";
-import { ArcKnob, ListRow, MenuTitle, PillCaret, SectionTitle, StepperPill, SwitchPill, TitledList, ValuePill } from "pills.slint";
+import { ArcKnob, ListRow, MenuTitle, PillCaret, SectionTitle, StepArrow, StepperPill, SwitchPill, TitledList, ValuePill } from "pills.slint";
 import { RemixMode, RemixPanel, RemixSource } from "remix.slint";
 import { DeckAuto } from "deck_auto.slint";
 import { PresetBox } from "preset_picker.slint";
@@ -177,6 +177,31 @@ component JogMenuSwitch inherits Rectangle {
         VerticalLayout {
             alignment: center;
             Switch { on: root.on; toggled(v) => { Controls.set-value(root.index, v ? 1 : 0); } }
+        }
+    }
+}
+
+// A line of the jog menu's deck options: one automatic helper, switched
+// for every deck (Settings › Decks has the same).
+component DeckAutoSwitch inherits Rectangle {
+    in property <string> id;
+    in property <string> text;
+    in property <string> detail;
+    in property <bool> on;
+    height: 40px;
+    HorizontalLayout {
+        padding-left: 8px;
+        padding-right: 4px;
+        spacing: 8px;
+        VerticalLayout {
+            alignment: center;
+            horizontal-stretch: 1;
+            Text { text: root.text; color: on ? Theme.lilac-text : Theme.text; font-size: 12px; font-weight: 500; }
+            Text { text: root.detail; color: Theme.text-dim; font-size: 10px; }
+        }
+        VerticalLayout {
+            alignment: center;
+            Switch { on: root.on; toggled(v) => { DeckAuto.toggle(root.id, v); } }
         }
     }
 }
@@ -449,16 +474,23 @@ export component Jog inherits Rectangle {
         border-radius: 2px * scale;
         background: tint;
     }
-    // Right-click: how the jog behaves.
+    // Right-click: how the jog behaves, then the deck options (the
+    // automatic helpers, for every deck).
     jog-menu := PopupWindow {
-        x: (parent.width - 190px) / 2;
+        x: (parent.width - 220px) / 2;
         y: parent.height / 2;
-        width: 190px;
+        width: 220px;
         close-policy: close-on-click-outside;
         TitledList {
             title: "Jog";
             JogMenuSwitch { group: group; key: "vinyl_mode"; text: "Vinyl"; detail: "The top holds the track"; }
             JogMenuSwitch { group: group; key: "slip_enabled"; text: "Slip"; detail: "Tricks keep the track in time"; }
+            Rectangle { height: 9px; Rectangle { height: 1px; background: Theme.border; } }
+            MenuTitle { text: "Deck options"; }
+            DeckAutoSwitch { id: "bpm_match_on_load"; text: "Match BPM"; detail: "A loaded track takes the tempo"; on: DeckAuto.bpm; }
+            DeckAutoSwitch { id: "key_match_on_load"; text: "Match Key"; detail: "A loaded track mixes in key"; on: DeckAuto.key; }
+            DeckAutoSwitch { id: "sync_on_play"; text: "Sync on Play"; detail: "PLAY lines the beats up once"; on: DeckAuto.sync; }
+            DeckAutoSwitch { id: "keylock_default"; text: "Key Lock"; detail: "Tracks load with key lock on"; on: DeckAuto.pitch; }
         }
     }
     // Elapsed over remaining, right-aligned to each other so the digits
@@ -684,89 +716,7 @@ component DeckCover inherits TouchArea {
     }
 }
 
-// The key as a stepper pill, with the master badge under it.
-// One of the automatic helpers in the deck options panel: its name and a
-// switch. While hovered, the panel shows what it does under the list.
-component DeckOptionRow inherits Rectangle {
-    in property <string> id;
-    in property <string> title;
-    in property <string> tip;
-    in property <bool> on;
-    out property <bool> hovered: ta.has-hover;
-    height: 32px;
-    border-radius: 6px;
-    background: ta.has-hover ? Theme.pill-hover : transparent;
-    ta := TouchArea {
-        mouse-cursor: pointer;
-        clicked => { DeckAuto.toggle(root.id, !root.on); }
-    }
-    HorizontalLayout {
-        padding-left: 8px;
-        padding-right: 6px;
-        spacing: 8px;
-        Text { text: root.title; color: Theme.text; font-size: 13px; font-weight: 500; vertical-alignment: center; horizontal-stretch: 1; }
-        VerticalLayout {
-            alignment: center;
-            Switch { on: root.on; toggled(v) => { DeckAuto.toggle(root.id, v); } }
-        }
-    }
-}
-
-// A bolt for the deck options pill.
-component BoltIcon inherits Path {
-    in property <color> tint;
-    viewbox-width: 16;
-    viewbox-height: 16;
-    commands: "M 9.5 1.5 L 3.5 9 L 7.5 9 L 6.5 14.5 L 12.5 7 L 8.5 7 Z";
-    stroke: tint;
-    stroke-width: 1.4px;
-    fill: transparent;
-}
-
-// The bolt pill next to Master: lilac while any automatic helper is on; a
-// press opens the deck options panel with a switch for each.
-component DeckOptionsButton inherits Rectangle {
-    in property <length> size: 20px;
-    property <bool> any: DeckAuto.bpm || DeckAuto.key || DeckAuto.sync || DeckAuto.pitch;
-    width: size * 1.6;
-    height: size;
-    border-radius: 4px;
-    border-width: 1px;
-    border-color: any ? Theme.n-6e58a8 : ta.has-hover ? Theme.n-48484c : Theme.n-2c2c31;
-    background: any ? Theme.accent.with-alpha(0.12) : Theme.pill;
-    BoltIcon {
-        width: size * 0.7;
-        height: size * 0.7;
-        tint: any ? Theme.lilac-text : ta.has-hover ? Theme.text : Theme.pill-off-text;
-    }
-    ta := TouchArea {
-        mouse-cursor: pointer;
-        clicked => { panel.show(); }
-    }
-    panel := PopupWindow {
-        x: (root.width - 210px) / 2;
-        y: root.height + 4px;
-        width: 210px;
-        close-policy: close-on-click-outside;
-        TitledList {
-            title: "Deck options";
-            r1 := DeckOptionRow { id: "bpm_match_on_load"; title: "Match BPM"; on: DeckAuto.bpm; tip: "A track loaded while another deck plays takes its tempo, without syncing."; }
-            r2 := DeckOptionRow { id: "key_match_on_load"; title: "Match Key"; on: DeckAuto.key; tip: "A track loaded while another deck plays is shifted to mix with its key."; }
-            r3 := DeckOptionRow { id: "sync_on_play"; title: "Sync on Play"; on: DeckAuto.sync; tip: "PLAY lines the beats up with the other deck once."; }
-            r4 := DeckOptionRow { id: "keylock_default"; title: "Key Lock"; on: DeckAuto.pitch; tip: "Decks start with key lock on, so tempo changes keep the key."; }
-            // What the hovered helper does.
-            property <string> hint: r1.hovered ? r1.tip : r2.hovered ? r2.tip : r3.hovered ? r3.tip : r4.hovered ? r4.tip : "";
-            if hint != "": HorizontalLayout {
-                padding-left: 8px;
-                padding-right: 8px;
-                padding-top: 4px;
-                padding-bottom: 2px;
-                Text { text: hint; color: Theme.text-dim; font-size: 11px; wrap: word-wrap; }
-            }
-        }
-    }
-}
-
+// The key as a stepper pill.
 component KeyBox inherits VerticalLayout {
     in property <string> group;
     in property <DeckInfo> info;
@@ -782,52 +732,67 @@ component KeyBox inherits VerticalLayout {
     spacing: compact || slim ? 1px : 2px;
     // ‹ key ›: the arrows shift the key a semitone down or up; a press on
     // the key opens the key menu.
-    StepperPill {
+    // No box: the arrows sit either side of the key, and only the key
+    // under the pointer gets a faint backdrop. A shifted key keeps its
+    // white and gains a filled tag, orange up and blue down.
+    HorizontalLayout {
         height: slim ? 24px : 26px;
-        prev-key: group + ",pitch_down";
-        next-key: group + ",pitch_up";
-        prev => {
-            Controls.set-value(down-index, 1);
-            Controls.set-value(down-index, 0);
-        }
-        next => {
-            Controls.set-value(up-index, 1);
-            Controls.set-value(up-index, 0);
+        StepArrow {
+            map-key: group + ",pitch_down";
+            clicked => {
+                Controls.set-value(down-index, 1);
+                Controls.set-value(down-index, 0);
+            }
         }
         Rectangle {
-          horizontal-stretch: 1;
-          HorizontalLayout {
-            alignment: center;
-            spacing: 1px;
-            Text {
-                text: info.loaded ? info.key : "--";
-                // A shifted key is shown in the accent color.
-                color: info.key-shift != "" ? Theme.lilac-text : kta.has-hover ? Theme.n-ffffff : Theme.key;
-                font-size: 15px;
-                font-weight: 600;
-                vertical-alignment: center;
+            horizontal-stretch: 1;
+            border-radius: 6px;
+            background: kta.has-hover ? Theme.pill-hover : transparent;
+            HorizontalLayout {
+                alignment: center;
+                spacing: 5px;
+                Text {
+                    text: info.loaded ? info.key : "--";
+                    color: Theme.text;
+                    font-size: 15px;
+                    font-weight: 600;
+                    vertical-alignment: center;
+                }
+                if info.key-shift != "": VerticalLayout {
+                    alignment: center;
+                    Rectangle {
+                        property <bool> up: info.key-shift.to-float() > 0;
+                        height: 15px;
+                        width: shift-text.preferred-width + 8px;
+                        border-radius: 4px;
+                        background: up ? Theme.key-up : Theme.key-down;
+                        shift-text := Text {
+                            text: info.key-shift;
+                            color: Theme.f-000000;
+                            font-size: 11px;
+                            font-weight: 800;
+                            horizontal-alignment: center;
+                            vertical-alignment: center;
+                        }
+                    }
+                }
             }
-            if info.key-shift != "": Text { text: info.key-shift; color: Theme.lilac-text; font-size: 9px; font-weight: 600; vertical-alignment: top; y: 3px; }
-          }
-          kta := TouchArea {
-            mouse-cursor: pointer;
-            clicked => {
-                more = false;
-                menu.show();
+            kta := TouchArea {
+                mouse-cursor: pointer;
+                clicked => {
+                    more = false;
+                    menu.show();
+                }
             }
-          }
         }
-    }
-    // Under the key: Master (the sync master) and the deck options pill
-    // for the automatic helpers, all decks alike (Settings › Decks). Kept
-    // out of sight (but their room kept) on an empty deck.
-    // Master takes the width the bolt leaves, so the two span the key pill.
-    HorizontalLayout {
-        spacing: compact ? 3px : 4px;
-        visible: info.loaded;
-        property <length> side: compact || slim ? 14px : 19px;
-        MasterBadge { group: group; font-size: compact || slim ? 7px : 9px; height: parent.side; horizontal-stretch: 1; border-radius: 4px; }
-        DeckOptionsButton { size: parent.side; }
+        StepArrow {
+            next: true;
+            map-key: group + ",pitch_up";
+            clicked => {
+                Controls.set-value(up-index, 1);
+                Controls.set-value(up-index, 0);
+            }
+        }
     }
     // Key shifts with the key each gives, matching, and how keys show.
     menu := PopupWindow {

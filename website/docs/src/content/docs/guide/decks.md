@@ -23,8 +23,9 @@ In 2-Deck each deck runs, from the outer edge in:
 - **The jog wheel**, with **CUE** and **PLAY** under it, next to the mixer.
   Drag round its rim to bend the tempo, and scroll over it to nudge. It
   shows the tempo %, the BPM, and the time played and left.
-  Right-click it for **Vinyl** and **Slip** (see
-  [Slip, bend and censor](#slip-bend-and-censor)); while Slip is on, its
+  Right-click it for **Vinyl**, **Slip** (see
+  [Slip, bend and censor](#slip-bend-and-censor)) and the deck options
+  (see [Sync and quantize](#sync-and-quantize)); while Slip is on, its
   word shows in the jog's top right corner.
 
 Above them, the deck's header shows the cover, title and artist, the time
@@ -167,8 +168,7 @@ goes away and the overview gets the room.
 
 The phase meter is off by default: switch it on under **Settings › Decks ›
 Phase meter**. The same strip, on its outer side, then shows how well the deck's beats line up
-with the master deck's (the deck with the **MASTER** badge, or else the
-other playing deck), like the phase meter on a club player:
+with the master deck's (see **SYNC** below for which deck that is), like the phase meter on a club player:
 
 - The line runs from half a beat **EARLY** to half a beat **LATE**, with a
   marker at this deck's beats: right of centre when they land late (nudge
@@ -356,18 +356,24 @@ double tempo when that's closer. Press it again to let go. **Shift-click**
 SYNC to match the tempo and beat once, without staying synced, as SYNC does
 in VirtualDJ.
 
-The deck that synced decks follow shows a lit **M** under its key.
-openDJ picks it by itself, the deck that has been playing longest, and hands
-over when it stops. Click **M** on a deck to keep that deck the master
-(it fills in), and click it again to let openDJ pick.
+openDJ picks the master deck that synced decks follow; there is no button
+for it:
 
-Beside **M** sit four letters that light while their setting is on. Click
-one to switch it for every deck:
+- **One deck playing:** that deck is the master. SYNC on another deck
+  locks it to the playing one.
+- **Two decks playing:** the deck you press SYNC on follows, and the other
+  becomes the master.
+- **No deck playing:** pressing SYNC on one deck makes the other the master.
+- **The master stops:** the master moves to a deck that is still playing,
+  or to a deck that starts or loads a track.
 
-- **B** matches a new track's tempo to the playing deck when it loads.
-- **K** matches its key on load (**Settings › Decks › Match key on load**).
-- **S** syncs a deck once when you press play, if it isn't synced already.
-- **P** turns key lock on for each track you load.
+**Right-click the jog** for **Vinyl** and **Slip**, and under them the
+**Deck options**, helpers that switch for every deck:
+
+- **Match BPM** matches a new track's tempo to the playing deck when it loads.
+- **Match Key** matches its key on load.
+- **Sync on Play** syncs a deck once when you press play, if it isn't synced already.
+- **Key Lock** turns key lock on for each track you load.
 
 The same switches live under **Settings › Decks**.
 
@@ -402,6 +408,10 @@ lilac. With **Match key on load** (Off, ±1 or ±2 semitones, ±1 by default), a
 track loaded while another deck plays is shifted by that much, with key lock
 on, so it mixes. At ±2, keys two semitones away are marked **+2** or **−2**
 in grey.
+
+A deck playing in a shifted key shows a filled tag beside its key: orange
+**+1** or **+2** when shifted up, blue **−1** or **−2** when shifted down.
+The arrows either side of the key shift it a semitone at a time.
 
 ## Auto reset on load
 

@@ -106,6 +106,9 @@ export global Theme {
     // The library's key marks: a dimmer lilac for tracks one semitone from
     // mixing with the track playing, grey for two.
     out property <color> lilac-dim: root.light ? #6a4bd499 : #b69cff99;
+    // A deck's key shifted up or down (the filled tag beside the key).
+    out property <color> key-up: root.light ? #c76a00 : #ff9f0a;
+    out property <color> key-down: root.light ? #1a7fb8 : #5ac8fa;
     out property <color> key-far: root.light ? #7a7885 : #8e8e93;
     // The collection's prep stages, at the lilac's lightness and chroma
     // (OKLCH ~0.77 / 0.12) so they sit beside it: Wanted pink-red, Inbox
