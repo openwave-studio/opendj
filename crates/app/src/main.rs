@@ -1912,6 +1912,7 @@ fn run(graphics: Rc<graphics::Choice>) -> Result<(), Box<dyn std::error::Error>>
         let play = play_controls.clone();
         let recorder = recorder.clone();
         let broadcast = broadcast.clone();
+        usage::ask_consent(&app);
         quit_prompt::install(&app, move || quit_prompt::Busy {
             decks: play
                 .iter()
