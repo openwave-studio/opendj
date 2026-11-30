@@ -251,6 +251,15 @@ https://claude.ai/artifact/APBnGUCygEqYYnbLzvmDbY
   clock's tempo each block (with Link or a leader their tempo wins). A
   track's fader now glides across each block, so automation and fader
   moves don't step. Stopping goes back to where play started.
+- **Streaming (built).** An Arrangement audio clip whose file is over a
+  minute plays from disk (`stream.rs`): the file is cut into chunks of
+  65,536 frames and eight buffers per file hold the chunk under the
+  playhead, one behind, four ahead and two where the clip comes in. A
+  loader thread decodes the nearest missing chunk across all files,
+  reading on without seeking while playback runs forward. Buffers are
+  atomics and a read checks its buffer still holds its chunk, so the
+  audio thread never waits; a chunk not loaded yet (just after a jump)
+  plays as silence. About 4 MB a file instead of the whole decode.
 - **Recordings.** `opendj-engine`'s `set_timeline` reads the control log
   into deck clips, lanes, transitions, loops and hard moves; the studio
   turns those into tracks. Clips use the original files (the default

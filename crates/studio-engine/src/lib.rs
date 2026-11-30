@@ -50,4 +50,5 @@ pub mod set_file;
 pub mod simpler;
 pub mod sound;
 pub mod steps;
+pub mod stream;
 pub mod synth_profile;

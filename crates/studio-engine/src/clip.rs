@@ -77,6 +77,9 @@ pub struct AudioClip {
     /// Decoded before the set plays; None when the file is missing.
     #[serde(skip)]
     pub data: Option<Arc<Audio>>,
+    /// Played from disk instead, for a long recording on the Arrangement.
+    #[serde(skip)]
+    pub stream: Option<Arc<crate::stream::Stream>>,
     /// Warp markers: (beat in the clip, second in the file), sorted. With
     /// fewer than two, the file plays at its own speed.
     pub warp: Vec<(f64, f64)>,

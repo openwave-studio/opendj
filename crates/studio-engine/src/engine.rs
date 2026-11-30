@@ -2231,8 +2231,11 @@ impl Engine {
         let (Some(a), true) = (clip.audio.as_ref(), clip.beats > 0.0) else {
             return;
         };
-        let Some(audio) = a.data.as_deref() else {
-            return;
+        let (audio, stream) = (a.data.as_deref(), a.stream.as_deref());
+        let rate = match (audio, stream) {
+            (Some(d), _) => d.sample_rate as f64,
+            (None, Some(s)) => s.sample_rate as f64,
+            (None, None) => return,
         };
         if f1 <= f0 {
             return;
@@ -2241,7 +2244,6 @@ impl Engine {
             stretch.stop();
             c.audio_scene = Some(scene);
         }
-        let rate = audio.sample_rate as f64;
         let pos = (from - launched).max(0.0).rem_euclid(clip.beats);
         let (sec, per) = a.seconds(a.start + pos, tempo);
         let (lo, _) = a.seconds(a.start, tempo);
@@ -2249,15 +2251,18 @@ impl Engine {
         let speed = (per * tempo / 60.0).clamp(0.25, 4.0);
         let buf = &mut c.audio_buf[f0..f1];
         buf.fill([0.0; 2]);
-        stretch.render(
-            audio,
-            sec * rate,
-            speed,
-            rate / self.rate,
-            1.0,
-            Some((lo * rate, hi * rate)),
-            buf,
-        );
+        let looping = Some((lo * rate, hi * rate));
+        match (audio, stream) {
+            (Some(d), _) => {
+                stretch.render(d, sec * rate, speed, rate / self.rate, 1.0, looping, buf)
+            }
+            (None, Some(s)) => {
+                // The loader keeps the stretch from here on decoded.
+                s.play_from(sec * rate);
+                stretch.render(s, sec * rate, speed, rate / self.rate, 1.0, looping, buf);
+            }
+            (None, None) => {}
+        }
         let n = buf.len();
         let ramp = FADE.min(n);
         for (i, f) in buf.iter_mut().enumerate() {
@@ -3009,6 +3014,7 @@ mod tests {
         let mut clip = Clip::new("take", 8.0, Vec::new());
         clip.audio = Some(AudioClip {
             path: "take.wav".into(),
+            stream: None,
             data: Some(Arc::new(opendj_engine::track::Audio::from_frames(
                 48_000, frames,
             ))),
@@ -3917,6 +3923,7 @@ mod tests {
         let mut clip = Clip::new("take", 4.0, Vec::new());
         clip.audio = Some(AudioClip {
             path: "take.wav".into(),
+            stream: None,
             data: Some(Arc::new(opendj_engine::track::Audio::from_frames(
                 48_000, frames,
             ))),
@@ -3946,5 +3953,63 @@ mod tests {
         assert!(full > 0.1, "full {full}");
         assert!((half / full - 0.5).abs() < 0.1, "{half} vs {full}");
         assert!(at(4.5) < 1e-4, "after: {}", at(4.5));
+    }
+
+    #[test]
+    fn a_long_recording_on_the_arrangement_plays_from_disk() {
+        use crate::arrangement::Placed;
+        use crate::clip::AudioClip;
+        // 70 seconds of 440 Hz: long enough to stream.
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("set.wav");
+        let spec = hound::WavSpec {
+            channels: 1,
+            sample_rate: 48_000,
+            bits_per_sample: 16,
+            sample_format: hound::SampleFormat::Int,
+        };
+        let mut w = hound::WavWriter::create(&path, spec).unwrap();
+        for i in 0..70 * 48_000 {
+            let v = (i as f32 * 440.0 * std::f32::consts::TAU / 48_000.0).sin() * 0.5;
+            w.write_sample((v * 32767.0) as i16).unwrap();
+        }
+        w.finalize().unwrap();
+        let mut clip = Clip::new("set", 140.0, Vec::new());
+        clip.audio = Some(AudioClip {
+            path: path.clone(),
+            data: None,
+            stream: None,
+            warp: vec![(0.0, 0.0), (1.0, 0.5)],
+            start: 0.0,
+            gain: 1.0,
+        });
+        let mut t = Track::new("Set", Sound::Audio, vec![None; SCENES]);
+        t.arrangement = vec![Placed::new(0.0, 140.0, clip)];
+        let mut set = vec![t];
+        assert!(crate::als::decode_audio(&mut set).is_empty());
+        let a = set[0].arrangement[0].clip.audio.as_ref().unwrap();
+        assert!(a.data.is_none() && a.stream.is_some());
+        let (mut studio, mut r) = Studio::new(&set, RATE, 120.0);
+        // Into the middle: beat 80 is 40 s in.
+        r.commands.push(Command::Locate(80.0)).ok();
+        r.commands.push(Command::Play(true)).ok();
+        let mut out = vec![[0.0f32; 2]; BLOCK];
+        let mut heard = Vec::new();
+        // Played in time, as a sound card would ask for it.
+        let per_block = Duration::from_secs_f64(BLOCK as f64 / RATE);
+        for _ in 0..(RATE as usize / BLOCK) {
+            studio.process(&mut out);
+            heard.extend(out.iter().map(|f| f[0]));
+            std::thread::sleep(per_block);
+        }
+        // After a short wait for the loader, a steady 440 Hz.
+        let late = &heard[heard.len() / 2..];
+        let ups = late
+            .windows(2)
+            .filter(|w| w[0] < 0.0 && w[1] >= 0.0)
+            .count() as f64
+            / (late.len() as f64 / RATE);
+        assert!((425.0..=455.0).contains(&ups), "{ups} Hz");
+        assert!(late.iter().fold(0.0f32, |m, v| m.max(v.abs())) > 0.2);
     }
 }
