@@ -246,7 +246,6 @@ component EffectPicker inherits Rectangle {
         }
         if root.caret: VerticalLayout { alignment: center; PillCaret { } }
     }
-    property <int> menu-tab;
     changed loaded => {
         if own-pick {
             own-pick = false;
@@ -323,15 +322,42 @@ component EffectPicker inherits Rectangle {
             }
         }
     }
+    // Right-click: Remove effect, to empty the slot (and free a plugin's
+    // CPU); the picker itself has no None.
     ta := TouchArea {
         mouse-cursor: pointer;
         clicked => {
-            menu-tab = loaded > EffectList.builtin-count ? 1 : 0;
             menu.show();
+        }
+        pointer-event(e) => {
+            if e.button == PointerEventButton.right && e.kind == PointerEventKind.down && has-effect {
+                remove-menu.show();
+            }
+        }
+    }
+    remove-menu := PopupWindow {
+        x: 0px;
+        y: root.height + 2px;
+        width: 160px;
+        close-policy: close-on-click-outside;
+        TitledList {
+            title: root.title;
+            ink-row := ListRow {
+                clicked => {
+                    Controls.set-value(enabled-index, 0);
+                    Controls.set-value(loaded-index, 0);
+                    remove-menu.close();
+                }
+                HorizontalLayout {
+                    padding-left: 8px;
+                    Text { text: "Remove effect"; color: ink-row.ink; font-size: 13px; vertical-alignment: center; }
+                }
+            }
         }
     }
     menu := PopupWindow {
-        x: centred ? (root.width - 324px) / 2 : 0px;
+        x: centred ? (root.width - 300px) / 2 : 0px;
+        width: 300px;
         y: root.height + 2px;
         close-policy: close-on-click-outside;
         Rectangle {
@@ -346,7 +372,6 @@ component EffectPicker inherits Rectangle {
             loaded: loaded;
             tint: tint;
             title: root.title;
-            tab <=> root.menu-tab;
             picked(i) => {
                 if i < 0 {
                     Controls.set-value(enabled-index, 0);

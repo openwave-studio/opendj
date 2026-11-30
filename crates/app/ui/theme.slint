@@ -341,6 +341,20 @@ export global Theme {
     out property <color> c-ff9f0a: root.light ? #b35900 : #ff9f0a;
     out property <color> c-ffd60a: root.light ? #a67c00 : #ffd60a;
 
+    // An effect kind's colour (KINDS in audio_plugins.rs): Delay & Echo,
+    // Reverb, Filter & EQ, Modulation, Distortion, Dynamics, Rhythm, Other.
+    // Only the kind's icon takes it; names stay in the text colour.
+    public pure function kind-color(kind: int) -> color {
+        kind == 0 ? (root.light ? #0a84c6 : #5ac8fa)
+            : kind == 1 ? (root.light ? #4c5bd4 : #7d8bff)
+            : kind == 2 ? (root.light ? #b06f00 : #f5a524)
+            : kind == 3 ? (root.light ? #d0408a : #ff7ab6)
+            : kind == 4 ? (root.light ? #d0402e : #ff6b5a)
+            : kind == 5 ? (root.light ? #1f9580 : #40c8b0)
+            : kind == 6 ? (root.light ? #1e9e46 : #30d158)
+            : (root.light ? #7c7c80 : #8e8e93)
+    }
+
     public pure function deck-color(deck: int) -> color {
         deck == 0 ? root.deck1 : deck == 1 ? root.deck2 : deck == 2 ? root.deck3 : root.deck4
     }
