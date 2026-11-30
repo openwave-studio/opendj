@@ -3565,27 +3565,23 @@ fn ddj_flx4_ch_select_sends_the_beat_fx_to_one_deck() {
         .join("Pioneer-DDJ-FLX4.midi.xml");
     let mut c = Controller::new("test", Mapping::load(&path).unwrap(), reg.clone()).unwrap();
     let unit = "[EffectRack1_EffectUnit5]";
-    // Each position routes the Beat FX there alone; the note off for the
-    // position left behind changes nothing. With SHIFT held the switch
-    // sends on the next status byte and does the same.
-    for status in [0x94, 0x95] {
-        for (from, to, route, target) in [
-            (0x11, 0x10, 1.0, "Channel1"),
-            (0x10, 0x11, 2.0, "Channel2"),
-            (0x11, 0x14, 6.0, "Master"),
-            (0x14, 0x10, 1.0, "Channel1"),
-        ] {
-            c.receive(&[status, from, 0x00]);
-            c.receive(&[status, to, 0x7f]);
-            engine.process(&mut [0.0; 128], 2);
-            assert_eq!(get(&reg, unit, "route"), route);
-            for t in ["Channel1", "Channel2", "Master"] {
-                assert_eq!(
-                    get(&reg, unit, &format!("group_[{t}]_enable")),
-                    if t == target { 1.0 } else { 0.0 },
-                    "{t} after moving to {target}"
-                );
-            }
+    // Each position (CH1 on 0x94, CH2 on 0x95) routes the Beat FX there
+    // alone; the note off for the position left behind changes nothing.
+    for (off, on, route, target) in [
+        ([0x95, 0x11, 0x00], [0x94, 0x10, 0x7f], 1.0, "Channel1"),
+        ([0x94, 0x10, 0x00], [0x95, 0x11, 0x7f], 2.0, "Channel2"),
+        ([0x95, 0x11, 0x00], [0x94, 0x10, 0x7f], 1.0, "Channel1"),
+    ] {
+        c.receive(&off);
+        c.receive(&on);
+        engine.process(&mut [0.0; 128], 2);
+        assert_eq!(get(&reg, unit, "route"), route);
+        for t in ["Channel1", "Channel2", "Master"] {
+            assert_eq!(
+                get(&reg, unit, &format!("group_[{t}]_enable")),
+                if t == target { 1.0 } else { 0.0 },
+                "{t} after moving to {target}"
+            );
         }
     }
 }

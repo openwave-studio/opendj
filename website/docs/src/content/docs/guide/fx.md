@@ -107,9 +107,9 @@ name, then use **ON**, its beats and **D/W** as on a deck effect. It plays
 on decks 1 and 2 until a controller picks where it goes.
 
 A Pioneer controller's BEAT FX section plays it: DDJ-FLX4, DDJ-FLX6,
-DDJ-FLX10, DDJ-400, DDJ-800, XDJ-RX3 and XDJ-AZ. CH SELECT picks the deck,
-and on **MASTER** the main mix: the effect plays only where the switch
-points.
+DDJ-FLX10, DDJ-400, DDJ-800, XDJ-RX3 and XDJ-AZ. CH SELECT picks the deck
+(and, where the switch has it, **MASTER** the main mix): the effect plays
+only where the switch points.
 
 When an effect changes from anywhere but its own list (a controller's FX
 SELECT, the arrows, OSC), its name glows for a moment. On the Beat FX a

@@ -1091,7 +1091,8 @@
                 </options>
             </control>
 
-            <!-- Beat FX CH SELECT: the switch position sets where the Beat FX goes -->
+            <!-- Beat FX CH SELECT: the switch position sets where the Beat FX goes.
+                 The FLX4 sends CH1 on 0x94 and CH2 on 0x95. -->
             <control>
                 <description>BEAT FX CH SELECT CH1 - slide - Send the Beat FX to deck 1 only</description>
                 <group>[EffectRack1_EffectUnit5]</group>
@@ -1106,48 +1107,8 @@
                 <description>BEAT FX CH SELECT CH2 - slide - Send the Beat FX to deck 2 only</description>
                 <group>[EffectRack1_EffectUnit5]</group>
                 <key>PioneerDDJFLX4.beatFxChannel</key>
-                <status>0x94</status>
-                <midino>0x11</midino>
-                <options>
-                    <Script-Binding/>
-                </options>
-            </control>
-            <control>
-                <description>BEAT FX CH SELECT MASTER - slide - Send the Beat FX to the main mix only</description>
-                <group>[EffectRack1_EffectUnit5]</group>
-                <key>PioneerDDJFLX4.beatFxChannel</key>
-                <status>0x94</status>
-                <midino>0x14</midino>
-                <options>
-                    <Script-Binding/>
-                </options>
-            </control>
-            <control>
-                <description>BEAT FX CH SELECT CH1 (SHIFT) - slide - Send the Beat FX to deck 1 only</description>
-                <group>[EffectRack1_EffectUnit5]</group>
-                <key>PioneerDDJFLX4.beatFxChannel</key>
-                <status>0x95</status>
-                <midino>0x10</midino>
-                <options>
-                    <Script-Binding/>
-                </options>
-            </control>
-            <control>
-                <description>BEAT FX CH SELECT CH2 (SHIFT) - slide - Send the Beat FX to deck 2 only</description>
-                <group>[EffectRack1_EffectUnit5]</group>
-                <key>PioneerDDJFLX4.beatFxChannel</key>
                 <status>0x95</status>
                 <midino>0x11</midino>
-                <options>
-                    <Script-Binding/>
-                </options>
-            </control>
-            <control>
-                <description>BEAT FX CH SELECT MASTER (SHIFT) - slide - Send the Beat FX to the main mix only</description>
-                <group>[EffectRack1_EffectUnit5]</group>
-                <key>PioneerDDJFLX4.beatFxChannel</key>
-                <status>0x95</status>
-                <midino>0x14</midino>
                 <options>
                     <Script-Binding/>
                 </options>
