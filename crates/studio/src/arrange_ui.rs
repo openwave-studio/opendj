@@ -132,10 +132,21 @@ fn lane_name(c: &Controls, track: usize, target: Target) -> String {
     }
 }
 
-fn lane_value(target: Target, v: f32) -> String {
+fn lane_value(c: &Controls, track: usize, target: Target, v: f32) -> String {
     match target {
         Target::Volume => fader_text(v),
         Target::Pan => opendj_studio_engine::control::pan_text(v),
+        // A device's setting, as its knob reads it.
+        Target::Device { device, index } => c
+            .builtin(track, device)
+            .and_then(|s| s.params().get(index).cloned())
+            .map_or_else(
+                || format!("{v:.2}"),
+                |mut p| {
+                    p.value = v;
+                    p.text()
+                },
+            ),
         _ => format!("{:.0}%", v * 100.0),
     }
 }
@@ -504,7 +515,7 @@ pub fn refresh(
                     y: ly,
                     h: lane_h,
                     name: lane_name(c, t, lane.target).into(),
-                    value: lane_value(lane.target, value).into(),
+                    value: lane_value(c, t, lane.target, value).into(),
                     color: td.color,
                     curve: draw_lane(&lane.points, b0, 1.0 / (ppb * scale as f64), pw, ph, color),
                 });
