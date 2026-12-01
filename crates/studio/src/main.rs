@@ -817,10 +817,16 @@ fn ui(
     let panel = Rc::new(RefCell::new(tracklist_ui::Panel::default()));
     let _ = collection::songs();
     {
-        let (c, v, wk) = (controls.clone(), view.clone(), window.as_weak());
+        let (c, v) = (controls.clone(), view.clone());
         window.on_tl_row_clicked(move |row| {
-            if let (Some(w), Ok(row)) = (wk.upgrade(), usize::try_from(row)) {
-                tracklist_ui::select_row(&w, &c, &mut v.borrow_mut(), row);
+            if let Ok(row) = usize::try_from(row) {
+                tracklist_ui::select_row(&c, &mut v.borrow_mut(), row);
+            }
+        });
+        let (c, v) = (controls.clone(), view.clone());
+        window.on_tl_row_double_clicked(move |row| {
+            if let Ok(row) = usize::try_from(row) {
+                tracklist_ui::locate_row(&c, &mut v.borrow_mut(), row);
             }
         });
         let v = view.clone();

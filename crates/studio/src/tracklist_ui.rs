@@ -335,15 +335,25 @@ fn sync<T: Clone + PartialEq + 'static>(model: ModelRc<T>, rows: Vec<T>, set: im
     set(ModelRc::new(VecModel::from(rows)));
 }
 
-/// A Tracklist row clicked: its clip selected, the playhead and the view
-/// on it.
-pub fn select_row(w: &AppWindow, c: &Controls, v: &mut View, row: usize) {
+/// A Tracklist row clicked: its clip selected, the view left where it is.
+pub fn select_row(c: &Controls, v: &mut View, row: usize) {
+    let Some((e, _)) = c.songs().into_iter().nth(row) else {
+        return;
+    };
+    v.selected = Some((e.track, e.index));
+    v.dirty();
+}
+
+/// A Tracklist row double-clicked: the playhead to the song's start, the
+/// view left where it is.
+pub fn locate_row(c: &Controls, v: &mut View, row: usize) {
     let Some((e, _)) = c.songs().into_iter().nth(row) else {
         return;
     };
     v.selected = Some((e.track, e.index));
     c.locate(e.start);
-    w.set_arr_view_start((e.start - 8.0).max(0.0) as f32);
+    // Not followed off screen either: the view moves only when asked.
+    v.follow = false;
     v.dirty();
 }
 

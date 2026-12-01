@@ -2240,6 +2240,7 @@ export component AppWindow inherits Window {
     in property <string> col-genre-chip;
     in property <[string]> col-genres;
     callback tl-row-clicked(int);
+    callback tl-row-double-clicked(int);
     // A tracklist edit landed: its clip (track, index), to select.
     callback tl-edited(int, int);
     callback col-search(string);
@@ -2532,6 +2533,7 @@ export component AppWindow inherits Window {
                     genre-chip: root.col-genre-chip;
                     genres: root.col-genres;
                     row-clicked(i) => { root.tl-row-clicked(i); }
+                    row-double-clicked(i) => { root.tl-row-double-clicked(i); }
                     search(t) => { root.col-search(t); }
                     toggle-bpm => { root.col-toggle-bpm(); }
                     toggle-key => { root.col-toggle-key(); }

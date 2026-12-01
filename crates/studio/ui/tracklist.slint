@@ -197,8 +197,10 @@ export component TracklistPanel inherits Rectangle {
     in property <bool> key-on;
     in property <string> genre-chip;
     in property <[string]> genres;
-    // A Tracklist row clicked: the view goes to it.
+    // A Tracklist row clicked: its clip selected. Double-clicked: the
+    // playhead goes to it, the view stays.
     callback row-clicked(int);
+    callback row-double-clicked(int);
     callback search(string);
     callback toggle-bpm();
     callback toggle-key();
@@ -332,6 +334,7 @@ export component TracklistPanel inherits Rectangle {
                     }
                     ta := SongSource {
                         clicked => { root.row-clicked(i); }
+                        double-clicked => { root.row-double-clicked(i); }
                         begin => { SongDrag.start(r.title, -1, i); }
                     }
                 }
