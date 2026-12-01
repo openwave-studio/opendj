@@ -11,6 +11,7 @@
 //! - [`effects`]: what a helper can run. For now only test effects (gain,
 //!   crash, hang, slow) that prove the isolation; CLAP, VST3 and AU plugins
 //!   follow, as planned in the `add-audio-plugin-hosting` change.
+//! - [`fm`]: openDJ FM, the built-in FM synth.
 //! - [`pd_patch`]: what a Pure Data patch offers, read from its text;
 //!   `pd` (feature `pd`, experimental) runs it in libpd, and `pd_display`
 //!   draws its Lua displays.
@@ -26,6 +27,7 @@ pub mod client;
 pub mod descriptor;
 pub mod display;
 pub mod effects;
+pub mod fm;
 #[cfg(feature = "pd")]
 pub mod pd;
 #[cfg(feature = "pd")]

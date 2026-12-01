@@ -519,13 +519,17 @@ impl AudioPlugins {
             .collect()
     }
 
-    /// The ticked instruments, in the instrument picker's order.
+    /// The ticked instruments, in the instrument picker's order, after
+    /// openDJ's own (always there, so not in Settings' list).
     pub fn chosen_instruments(&self) -> Vec<Found> {
         let shown = self.shown();
-        self.instruments()
-            .into_iter()
-            .filter(|f| shown.contains(&f.key))
-            .collect()
+        let mut out = builtins(Descriptor::is_instrument);
+        out.extend(
+            self.instruments()
+                .into_iter()
+                .filter(|f| shown.contains(&f.key)),
+        );
+        out
     }
 
     /// Hands the ticked effects to the engine and the FX lists, after the
@@ -941,6 +945,29 @@ fn pd_patches(folder: &Path, keep: fn(&Descriptor) -> bool) -> Vec<Found> {
         }
     }
     out
+}
+
+/// openDJ's own instruments that `keep` accepts: openDJ FM.
+fn builtins(keep: fn(&Descriptor) -> bool) -> Vec<Found> {
+    use opendj_engine::plugins::fm;
+    let d = Descriptor {
+        id: fm::ID.into(),
+        name: fm::NAME.into(),
+        vendor: "openDJ".into(),
+        version: String::new(),
+        features: vec!["instrument".into(), "synthesizer".into()],
+    };
+    if !keep(&d) {
+        return Vec::new();
+    }
+    vec![Found {
+        key: format!("builtin:{}", fm::ID),
+        name: d.name,
+        vendor: d.vendor,
+        format: "openDJ",
+        plugin: Plugin::Builtin { id: fm::ID.into() },
+        features: d.features,
+    }]
 }
 
 /// The names to show in a chooser: a plugin ticked in more than one format
