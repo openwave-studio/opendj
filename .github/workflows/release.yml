@@ -38,6 +38,10 @@ on:
         description: Publish as the nightly pre-release (main only)
         type: boolean
         default: true
+      testflight:
+        description: Also send openDJ Lite to TestFlight (App Store Connect)
+        type: boolean
+        default: false
 
 # A new push to a pull request cancels the packaging run for the push before it.
 concurrency:
@@ -226,6 +230,12 @@ jobs:
           lipo -create -output dist/opendj-lite \
             target/aarch64-apple-darwin/release/opendj \
             target/x86_64-apple-darwin/release/opendj
+          # Lite can't carry Ableton Link's GPL code (opendj-engine's
+          # `no-link`): fail if any of it was linked in.
+          if nm dist/opendj-lite 2>/dev/null | grep -qi 'abl_link\|ableton'; then
+            echo "::error::Ableton Link code is in the openDJ Lite binary"
+            exit 1
+          fi
         env:
           MACOSX_DEPLOYMENT_TARGET: "11.0"
       - name: Import signing certificate
@@ -257,11 +267,12 @@ jobs:
   macos-appstore:
     # openDJ Lite for the Mac App Store (OpenSpec add-mac-app-store-lite):
     # built with `--features lite`, signed for the App Store and uploaded to
-    # App Store Connect, where it shows in TestFlight. Release tags only, and
-    # only once the App Store secrets are set (see docs/macos-signing.md).
+    # App Store Connect, where it shows in TestFlight. Release tags, or a
+    # manual run with "testflight" ticked (a test build between releases),
+    # and only once the App Store secrets are set (see docs/macos-signing.md).
     # Nothing here is attached to the GitHub release.
     needs: version
-    if: startsWith(github.ref, 'refs/tags/v')
+    if: startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && inputs.testflight)
     runs-on: macos-15
     env:
       APPSTORE_CERTIFICATES: ${{ secrets.APPSTORE_CERTIFICATES }}
@@ -298,6 +309,12 @@ jobs:
           lipo -create -output dist/opendj-lite \
             target/aarch64-apple-darwin/release/opendj \
             target/x86_64-apple-darwin/release/opendj
+          # Lite can't carry Ableton Link's GPL code (opendj-engine's
+          # `no-link`): fail if any of it was linked in.
+          if nm dist/opendj-lite 2>/dev/null | grep -qi 'abl_link\|ableton'; then
+            echo "::error::Ableton Link code is in the openDJ Lite binary"
+            exit 1
+          fi
         env:
           MACOSX_DEPLOYMENT_TARGET: "11.0"
       - name: Import App Store certificates and profile
@@ -317,7 +334,11 @@ jobs:
           echo "$APPSTORE_PROFILE_BASE64" | base64 --decode > "$RUNNER_TEMP/appstore.provisionprofile"
           echo "APPSTORE_PROFILE=$RUNNER_TEMP/appstore.provisionprofile" >> "$GITHUB_ENV"
       - if: steps.ready.outputs.ready == 'true'
-        run: scripts/bundle-macos-appstore.sh dist/opendj-lite "${{ needs.version.outputs.version }}" "${{ github.run_number }}"
+        # App Store Connect takes plain numbers only, so a manual run from main
+        # (0.9.7-dev) uploads as 0.9.7; the tag's later, higher build wins.
+        env:
+          VERSION: ${{ needs.version.outputs.version }}
+        run: scripts/bundle-macos-appstore.sh dist/opendj-lite "${VERSION%%-*}" "${{ github.run_number }}"
       - name: Upload to App Store Connect
         if: steps.ready.outputs.ready == 'true'
         run: |
