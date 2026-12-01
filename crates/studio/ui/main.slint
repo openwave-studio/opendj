@@ -4,7 +4,7 @@ export { PushScreen, PushTrack, PushKnob, PushMenu }
 // the middle, returns A and B and Main on the right, and the selected
 // track's devices along the bottom.
 
-import { Theme, Pill, Picker } from "theme.slint";
+import { Theme, Pill, Picker, SearchBox } from "theme.slint";
 import { ArrangementView, ArrTrack, ArrClip, ArrLane, ArrTick, ArrMark } from "arrangement.slint";
 export { ArrTrack, ArrClip, ArrLane, ArrTick, ArrMark }
 import { TracklistPanel, TlRow, ColRow, SongDrag } from "tracklist.slint";
@@ -1058,31 +1058,7 @@ component Browser inherits Rectangle {
         padding: 8px;
         spacing: 8px;
         // Search.
-        Rectangle {
-            height: 26px;
-            border-radius: 3px;
-            background: Theme.bg;
-            border-width: 1px;
-            border-color: search.has-focus ? Theme.accent-dark : Theme.line;
-            HorizontalLayout {
-                padding-left: 8px;
-                padding-right: 8px;
-                spacing: 6px;
-                Text { text: "⌕"; color: Theme.dim; vertical-alignment: center; }
-                search := TextInput {
-                    color: Theme.text;
-                    font-size: 12px;
-                    vertical-alignment: center;
-                    single-line: true;
-                }
-            }
-            if search.text == "": Text {
-                x: 26px;
-                text: "Search";
-                color: Theme.faint;
-                font-size: 12px;
-            }
-        }
+        search := SearchBox { }
         HorizontalLayout {
             spacing: 6px;
             vertical-stretch: 1;

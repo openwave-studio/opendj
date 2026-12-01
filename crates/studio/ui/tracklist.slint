@@ -3,7 +3,7 @@
 // dropped between two rows plays there, one dropped on a row (or on a
 // clip in the Arrangement) takes its place, and rows drag to reorder.
 
-import { Theme } from "theme.slint";
+import { Theme, SearchBox } from "theme.slint";
 
 export struct TlRow {
     number: int,
@@ -407,30 +407,9 @@ export component TracklistPanel inherits Rectangle {
                 HorizontalLayout {
                     padding-left: 10px;
                     padding-right: 10px;
-                    Rectangle {
-                        border-radius: 3px;
-                        background: Theme.bg;
-                        border-width: 1px;
-                        border-color: find.has-focus ? Theme.accent-dark : Theme.line;
-                        HorizontalLayout {
-                            padding-left: 8px;
-                            padding-right: 8px;
-                            spacing: 6px;
-                            Text { text: "⌕"; color: Theme.dim; vertical-alignment: center; }
-                            find := TextInput {
-                                color: Theme.text;
-                                font-size: 12px;
-                                vertical-alignment: center;
-                                single-line: true;
-                                edited => { root.search(self.text); }
-                            }
-                        }
-                        if find.text == "": Text {
-                            x: 26px;
-                            text: "Search tracks";
-                            color: Theme.faint;
-                            font-size: 12px;
-                        }
+                    SearchBox {
+                        placeholder: "Search tracks";
+                        edited(t) => { root.search(t); }
                     }
                 }
             }
