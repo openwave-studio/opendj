@@ -20,7 +20,7 @@ use opendj_control::{ControlHandle, ControlRegistry};
 use opendj_engine::analysis::WaveformMaker;
 use opendj_engine::decode::Decoder;
 use opendj_engine::preview::PREVIEW_GROUP;
-use opendj_engine::set_chapters::{self, clock, Chapter, YoutubeNote};
+use opendj_engine::set_chapters::{self, clock, Chapter};
 use opendj_engine::set_checks::{self, Finding, Severity, Stretch, TrackGrid};
 use opendj_engine::set_fixes::{self, Edits, Fix, Rendered, LOUDNESS_PRESETS};
 use opendj_engine::set_render::{self, Swap, Target, TransitionEdit};
@@ -1220,20 +1220,7 @@ impl Browser {
             ),
             1 => {
                 let (text, notes) = set_chapters::youtube(&chapters, kept);
-                let note = notes
-                    .iter()
-                    .map(|n| match n {
-                        YoutubeNote::TooFew => {
-                            " YouTube shows chapters only when there are three or more.".to_string()
-                        }
-                        YoutubeNote::Joined(1) => {
-                            " One track under 10 seconds was joined to the one before.".to_string()
-                        }
-                        YoutubeNote::Joined(n) => {
-                            format!(" {n} tracks under 10 seconds were joined to the one before.")
-                        }
-                    })
-                    .collect::<String>();
+                let note = super::youtube_chapters::youtube_note(&notes);
                 (
                     with_name(&o.audio, &format!("{base}{ending} - YouTube chapters.txt")),
                     text,
