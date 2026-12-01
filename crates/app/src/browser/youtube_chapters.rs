@@ -4,9 +4,8 @@
 //!
 //! A history session gets its times from when each track was played, so a
 //! set streamed or filmed without openDJ recording it still gets chapters;
-//! the file is saved where the DJ picks. A recording in Recordings gets
-//! them from the `.cue` beside it, and the file is written next to it. The
-//! Mixed Set Editor's Export ▾ does the same with the fixes applied.
+//! the file is saved where the DJ picks. A recording in Mixed Sets gets
+//! them from the `.cue` beside it, and the file is written next to it.
 
 use std::path::{Path, PathBuf};
 use std::sync::mpsc::{self, Receiver, Sender};
@@ -95,7 +94,7 @@ impl Browser {
             }
             _ => {
                 if let Some(app) = self.app.upgrade() {
-                    app.set_alert("Pick a set in History or Recordings first.".into());
+                    app.set_alert("Pick a set in History or Mixed Sets first.".into());
                 }
             }
         }
@@ -155,7 +154,7 @@ impl Browser {
             .collect()
     }
 
-    /// The recording at row `row` of Recordings: its chapters go beside it.
+    /// The recording at row `row` of Mixed Sets: its chapters go beside it.
     fn recording_chapters(&mut self, row: i32) {
         let picked = usize::try_from(row)
             .ok()
@@ -166,7 +165,7 @@ impl Browser {
             });
         let Some((path, title)) = picked else {
             if let Some(app) = self.app.upgrade() {
-                app.set_alert("Pick a mixed set in Recordings first.".into());
+                app.set_alert("Pick a mixed set in Mixed Sets first.".into());
             }
             return;
         };

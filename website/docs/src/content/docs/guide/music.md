@@ -782,7 +782,7 @@ streamed or filmed: one `0:00 Artist - Title` line per track, timed from
 when each was played, the first at 0:00. openDJ follows YouTube's rules:
 a track played for under 10 seconds joins the one before, and the
 message under the list's header says when a set has fewer than the three
-chapters YouTube needs. A recording picked in **Recordings** gets its
+chapters YouTube needs. A recording picked in **Mixed Sets** gets its
 chapters from its tracklist instead, saved beside it.
 
 ### Playlist files
