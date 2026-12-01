@@ -2246,6 +2246,10 @@ export component AppWindow inherits Window {
     callback col-toggle-bpm();
     callback col-toggle-key();
     callback col-pick-genre(int);
+    callback col-song-pressed(int, bool, bool);
+    callback col-song-picked(int);
+    callback col-song-double-clicked(int);
+    in property <int> col-picked-count;
     in property <bool> metronome;
     callback toggle-metronome();
     callback tap();
@@ -2532,6 +2536,10 @@ export component AppWindow inherits Window {
                     toggle-bpm => { root.col-toggle-bpm(); }
                     toggle-key => { root.col-toggle-key(); }
                     pick-genre(i) => { root.col-pick-genre(i); }
+                    picked-count: root.col-picked-count;
+                    song-pressed(i, toggle, run) => { root.col-song-pressed(i, toggle, run); }
+                    song-picked(i) => { root.col-song-picked(i); }
+                    song-double-clicked(i) => { root.col-song-double-clicked(i); }
                 }
             }
             if root.browser-shown: Rectangle { width: 1px; background: Theme.line; }

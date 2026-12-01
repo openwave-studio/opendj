@@ -851,6 +851,29 @@ fn ui(
                 .and_then(|i| collection::songs().and_then(|s| s.genres().into_iter().nth(i)));
             pn.borrow_mut().genre = genre;
         });
+        let pn = panel.clone();
+        window.on_col_song_pressed(move |row, toggle, run| {
+            if let Ok(row) = usize::try_from(row) {
+                tracklist_ui::press(&mut pn.borrow_mut(), row, toggle, run);
+            }
+        });
+        let pn = panel.clone();
+        window.on_col_song_picked(move |row| {
+            if let Ok(row) = usize::try_from(row) {
+                tracklist_ui::pick(&mut pn.borrow_mut(), row);
+            }
+        });
+        let (c, pn, m, wk) = (
+            controls.clone(),
+            panel.clone(),
+            monitor.clone(),
+            window.as_weak(),
+        );
+        window.on_col_song_double_clicked(move |row| {
+            if let (Some(w), Ok(row)) = (wk.upgrade(), usize::try_from(row)) {
+                tracklist_ui::double_clicked(&w, &c, &pn.borrow(), row, m.tempo(), m.playing());
+            }
+        });
         let (c, pn, m, wk) = (
             controls.clone(),
             panel.clone(),

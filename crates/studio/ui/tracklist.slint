@@ -27,6 +27,7 @@ export struct ColRow {
     bpm: string,
     key: string,
     length: string,
+    selected: bool,
 }
 
 // A song being dragged: from the Collection (`song`) or a Tracklist row
@@ -89,11 +90,23 @@ export global SongDrag {
 component SongSource inherits TouchArea {
     property <length> px;
     property <length> py;
+    property <bool> dragged;
     callback begin();
+    // Pressed, with Cmd / Ctrl (add or take away) or Shift (a run).
+    callback pressed-with(bool, bool);
+    // Let go without dragging.
+    callback picked();
     pointer-event(e) => {
         if e.kind == PointerEventKind.down {
             self.px = self.mouse-x;
             self.py = self.mouse-y;
+            self.dragged = false;
+            if e.button == PointerEventButton.left {
+                self.pressed-with(e.modifiers.control || e.modifiers.meta, e.modifiers.shift);
+            }
+        }
+        if e.kind == PointerEventKind.up && !SongDrag.active && !self.dragged && e.button == PointerEventButton.left {
+            self.picked();
         }
         if e.kind == PointerEventKind.up && SongDrag.active {
             SongDrag.finish();
@@ -102,6 +115,7 @@ component SongSource inherits TouchArea {
     moved => {
         if self.pressed {
             if !SongDrag.active && abs(self.mouse-x - self.px) + abs(self.mouse-y - self.py) > 5px {
+                self.dragged = true;
                 self.begin();
             }
             if SongDrag.active {
@@ -189,6 +203,13 @@ export component TracklistPanel inherits Rectangle {
     callback toggle-bpm();
     callback toggle-key();
     callback pick-genre(int);
+    // Collection rows: pressed (with Cmd / Ctrl, with Shift), let go
+    // without a drag, double-clicked (adds the selected songs at the end).
+    callback song-pressed(int, bool, bool);
+    callback song-picked(int);
+    callback song-double-clicked(int);
+    // How many Collection rows are selected.
+    in property <int> picked-count;
     // How tall the Collection is, dragged by the line above it.
     in-out property <float> col-share: 0.46;
     property <length> col-height: root.height * root.col-share;
@@ -446,7 +467,7 @@ export component TracklistPanel inherits Rectangle {
                     y: i * 60px;
                     height: 60px;
                     width: parent.width;
-                    background: SongDrag.active && SongDrag.song == i ? Theme.accent-dark
+                    background: s.selected || (SongDrag.active && SongDrag.song == i) ? Theme.accent-dark
                         : sa.has-hover ? Theme.slot-hover
                         : Math.mod(i, 2) == 0 ? #161819 : #101112;
                     HorizontalLayout {
@@ -482,7 +503,12 @@ export component TracklistPanel inherits Rectangle {
                         }
                     }
                     sa := SongSource {
-                        begin => { SongDrag.start(s.title, i, -1); }
+                        begin => {
+                            SongDrag.start(s.selected && root.picked-count > 1 ? root.picked-count + " songs" : s.title, i, -1);
+                        }
+                        pressed-with(toggle, run) => { root.song-pressed(i, toggle, run); }
+                        picked => { root.song-picked(i); }
+                        double-clicked => { root.song-double-clicked(i); }
                     }
                 }
                 if songs.length == 0: Text {
