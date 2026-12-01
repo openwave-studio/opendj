@@ -44,6 +44,7 @@ pub mod plugins;
 #[cfg(test)]
 mod quality;
 pub mod rack;
+pub mod recording;
 pub mod saturator;
 pub mod scale;
 pub mod session;

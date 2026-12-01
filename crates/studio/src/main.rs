@@ -260,9 +260,49 @@ fn open_studio_set(path: &Path) -> Result<Opened, String> {
     })
 }
 
+/// A recording openDJ made (its first audio file): the decks as tracks,
+/// from its control log (see `opendj_studio_engine::recording`).
+fn is_recording(path: &Path) -> bool {
+    path.extension().is_some_and(|e| {
+        ["wav", "flac", "mp3", "aiff", "aif"]
+            .iter()
+            .any(|x| e.eq_ignore_ascii_case(x))
+    })
+}
+
+fn open_recording(path: &Path) -> Result<Opened, String> {
+    if !path.is_file() {
+        return Err(format!("{}: not found", path.display()));
+    }
+    let mut r = opendj_studio_engine::recording::open(path, true, SCENES);
+    let missing = als::decode_audio(&mut r.tracks);
+    for m in &missing {
+        eprintln!("not found: {m}");
+    }
+    let name = set_name(path);
+    let mut note = name.clone();
+    if r.cue_only {
+        note += " · no control log: the mix on one track, a locator per track";
+    }
+    if !missing.is_empty() {
+        note += &format!(" · {} songs not found", missing.len());
+    }
+    Ok(Opened {
+        tracks: r.tracks,
+        tempo: r.tempo,
+        returns: vec![("A Return".into(), 0), ("B Return".into(), 0)],
+        note,
+        doc: Doc::new(name, None),
+        timeline: r.timeline,
+    })
+}
+
 fn open_set(path: &Path) -> Result<Opened, String> {
     if is_studio_set(path) {
         return open_studio_set(path);
+    }
+    if is_recording(path) {
+        return open_recording(path);
     }
     let mut set = als::read(path)?;
     if let Some(folder) = path.parent() {
