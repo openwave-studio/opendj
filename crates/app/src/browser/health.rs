@@ -423,7 +423,7 @@ pub(super) enum RelinkFiles {
     Unread,
     /// Being read on a thread of its own.
     Reading(std::sync::mpsc::Receiver<relocate::Index>),
-    Ready(relocate::Index),
+    Ready(Box<relocate::Index>),
 }
 
 /// Every audio file under `roots`, by its file name in lower case.
@@ -683,7 +683,7 @@ impl Browser {
             _ => None,
         };
         let Some(index) = index else { return };
-        *self.relink_files.borrow_mut() = RelinkFiles::Ready(index);
+        *self.relink_files.borrow_mut() = RelinkFiles::Ready(Box::new(index));
         if self.health_view {
             self.refresh_health_ui();
             self.refresh_rows_keeping_current();
