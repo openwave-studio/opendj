@@ -1,8 +1,8 @@
 //! The order of the sources in the library rail, which the DJ drags in the
 //! rail's "•••" menu (library.slint, `RailOrder`).
 //!
-//! Collection stays first, with Collection Health under it. The others move
-//! within their section: openDJ's own (Built-in), then the services,
+//! Collection stays first. The others move within their section, Collection
+//! Health among the built-in ones: openDJ's own (Built-in), then the services,
 //! servers and add-ons (External). Kept in settings.json under
 //! `rail_order`, by name, so add-ons can come and go.
 
@@ -13,8 +13,15 @@ use slint::{ComponentHandle, Model, VecModel};
 
 use crate::{AppWindow, HealthUi, RailOrder};
 
-/// openDJ's own sources after Collection, in their first order.
-const BUILT_IN: [&str; 4] = ["Files", "Albums", "Recordings", "Jam"];
+/// openDJ's own sources after Collection, in their first order. Collection
+/// Health isn't a source of its own: it shows as entry -1.
+const BUILT_IN: [&str; 5] = [
+    super::HEALTH_RAIL_NAME,
+    "Files",
+    "Albums",
+    "Recordings",
+    "Jam",
+];
 
 /// The services in their first order; add-ons' sources follow.
 const EXTERNAL: [&str; 5] = ["Spotify", "TIDAL", "Apple Music", "SoundCloud", "Mixcloud"];
@@ -50,7 +57,13 @@ fn sections(saved: &[String], addons: &[String]) -> (Vec<String>, Vec<String>) {
         }
         out
     };
-    let built_in = pick(BUILT_IN.iter().map(|n| n.to_string()).collect());
+    let mut built_in = pick(BUILT_IN.iter().map(|n| n.to_string()).collect());
+    // Orders saved before Collection Health could move keep it on top,
+    // where it always was.
+    if !saved.iter().any(|n| n == super::HEALTH_RAIL_NAME) {
+        built_in.retain(|n| n != super::HEALTH_RAIL_NAME);
+        built_in.insert(0, super::HEALTH_RAIL_NAME.to_string());
+    }
     let external = pick(
         EXTERNAL
             .iter()
@@ -92,7 +105,12 @@ fn publish(app: &AppWindow) {
     let names = super::all_source_names();
     let index = |list: &[String]| -> Vec<i32> {
         list.iter()
-            .filter_map(|n| names.iter().position(|m| m == n).map(|i| i as i32))
+            .filter_map(|n| {
+                if n == super::HEALTH_RAIL_NAME {
+                    return Some(-1);
+                }
+                names.iter().position(|m| m == n).map(|i| i as i32)
+            })
             .collect()
     };
     let (built_in, external) = ORDER.with(|o| {
@@ -118,15 +136,16 @@ fn publish(app: &AppWindow) {
 fn visible_entries(app: &AppWindow) -> Vec<i32> {
     let ui = app.global::<RailOrder>();
     let shown = app.get_sources_shown();
+    let health = app.global::<HealthUi>().get_rail_shown();
     let mut entries = vec![0];
-    if app.global::<HealthUi>().get_rail_shown() {
-        entries.push(-1);
-    }
     entries.extend(
         ui.get_built_in()
             .iter()
             .chain(ui.get_external().iter())
             .filter(|&i| {
+                if i == -1 {
+                    return health;
+                }
                 usize::try_from(i)
                     .ok()
                     .and_then(|i| shown.row_data(i))
@@ -192,11 +211,16 @@ pub(super) fn install(app: &AppWindow) {
     let weak = app.as_weak();
     app.global::<RailOrder>().on_moved(move |source, steps| {
         let Some(app) = weak.upgrade() else { return };
-        let Some(name) = super::all_source_names()
-            .get(source.max(0) as usize)
-            .cloned()
-        else {
-            return;
+        let name = if source == -1 {
+            super::HEALTH_RAIL_NAME.to_string()
+        } else {
+            let Some(name) = super::all_source_names()
+                .get(source.max(0) as usize)
+                .cloned()
+            else {
+                return;
+            };
+            name
         };
         // The menu's External list leaves some sources out, so its steps
         // count along that list: move to where the source landing there is.
@@ -252,7 +276,11 @@ mod tests {
     fn saved_order_kept_and_new_sources_added_at_the_end() {
         let saved = s(&["Jam", "Plex", "Files", "TIDAL", "Gone"]);
         let (b, e) = sections(&saved, &s(&["Plex", "Soulseek"]));
-        assert_eq!(b, s(&["Jam", "Files", "Albums", "Recordings"]));
+        // An order saved before Collection Health could move keeps it on top.
+        assert_eq!(
+            b,
+            s(&["Collection Health", "Jam", "Files", "Albums", "Recordings"])
+        );
         assert_eq!(&e[..2], &s(&["Plex", "TIDAL"])[..]);
         assert_eq!(e.last().map(String::as_str), Some("Soulseek"));
         assert!(!e.contains(&"Gone".to_string()));
@@ -276,6 +304,16 @@ mod tests {
     }
 
     #[test]
+    fn collection_health_moves_like_a_built_in_source() {
+        let saved = s(&["Files", "Collection Health", "Jam"]);
+        let (b, _) = sections(&saved, &[]);
+        assert_eq!(
+            b,
+            s(&["Files", "Collection Health", "Jam", "Albums", "Recordings"])
+        );
+    }
+
+    #[test]
     fn moves_stay_in_their_section() {
         let mut o = sections(&[], &[]);
         moved(&mut o, "Jam", -10);
@@ -285,6 +323,6 @@ mod tests {
             o.1,
             s(&["TIDAL", "Apple Music", "Spotify", "SoundCloud", "Mixcloud"])
         );
-        assert_eq!(o.0.len(), 4);
+        assert_eq!(o.0.len(), 5);
     }
 }
