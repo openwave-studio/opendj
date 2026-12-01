@@ -188,6 +188,10 @@ export global ListText {
 export global RailOrder {
     in property <[int]> built-in: [1, 9, 10, 12];
     in property <[int]> external: [2, 3, 4, 8, 11];
+    // The External sources the "•••" menu lists: set up, or already shown.
+    in property <[int]> menu-external: [2, 3, 4, 8, 11];
+    // Looks again at which sources are set up, as the menu opens.
+    callback refresh();
     // Moves source `source` this many places along its section.
     callback adjacent(source: int, health: bool, steps: int) -> int;
     callback position(source: int, health: bool) -> int;
@@ -2450,21 +2454,21 @@ component SourceIcon inherits Rectangle {
     // with their colour.
     width: 30px;
     height: 30px;
-    border-radius: kind == 2 ? 15px : 7px;
-    clip: kind == 3 || kind == 4 || kind == 6 || kind == 8;
+    border-radius: 7px;
+    clip: kind == 2 || kind == 3 || kind == 4 || kind == 6 || kind == 8;
     background: kind == 0 ? transparent
         : kind == 1 ? Theme.f-b59aff1f
         : kind == 9 ? Theme.f-f3bd671f
         : kind == 10 ? Theme.f-ff686f1f
         : kind == 12 ? Theme.f-62d6cd1f
         : kind == 11 ? Theme.f-314359
-        : kind == 2 ? transparent
+        : kind == 2 ? Theme.n-000000
         : kind == 3 ? Theme.n-000000
         : kind == 5 || kind == 6 ? transparent
         : kind == 7 ? Theme.n-000000
         : kind == 8 ? Theme.f-ff5500
         : @linear-gradient(180deg, Theme.f-fc5c7d 0%, Theme.f-fa2d48 100%);
-    border-width: kind == 3 || kind == 7 ? 1px : 0px;
+    border-width: kind == 2 || kind == 3 || kind == 7 ? 1px : 0px;
     border-color: Theme.border;
     // Collection: openDJ's own logo.
     if kind == 0: Image { width: 30px; height: 30px; source: @image-url("icons/opendj.svg"); }
@@ -2963,7 +2967,7 @@ component SourceRail inherits Rectangle {
             border-radius: 8px;
             background: mta.has-hover ? Theme.n-262629 : transparent;
             Text { text: "•••"; color: mta.has-hover ? Theme.text : Theme.text-dim; font-size: 11px; letter-spacing: 1px; }
-            mta := TouchArea { mouse-cursor: pointer; clicked => { menu.show(); } }
+            mta := TouchArea { mouse-cursor: pointer; clicked => { RailOrder.refresh(); menu.show(); } }
         }
     }
     menu := PopupWindow {
@@ -3015,12 +3019,32 @@ component SourceRail inherits Rectangle {
             }
             SourceMenuTitle { text: "External"; }
             SourceDragList {
-                items: RailOrder.external;
+                items: RailOrder.menu-external;
                 names: names;
                 shown: shown;
                 toggled(i) => {
                     shown[i] = !shown[i];
                     shown-changed(i, shown[i]);
+                }
+            }
+            // Everything not set up waits on Settings › Sources.
+            Rectangle {
+                height: 36px;
+                border-radius: 8px;
+                background: msa.has-hover ? Theme.n-262629 : transparent;
+                Text {
+                    x: 24px;
+                    text: "More sources…";
+                    color: msa.has-hover ? Theme.text : Theme.text-dim;
+                    font-size: 14px;
+                    vertical-alignment: center;
+                }
+                msa := TouchArea {
+                    mouse-cursor: pointer;
+                    clicked => {
+                        menu.close();
+                        SourceUi.open-settings();
+                    }
                 }
             }
         }
@@ -6463,7 +6487,7 @@ component Dropdown inherits Rectangle {
             fill: transparent;
         }
     }
-    ta := TouchArea { clicked => { menu.show(); } }
+    ta := TouchArea { clicked => { RailOrder.refresh(); menu.show(); } }
     TourMark { id: root.tour-id; }
     menu := PopupWindow {
         x: 0px;

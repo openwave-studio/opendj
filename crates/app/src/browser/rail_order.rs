@@ -22,6 +22,18 @@ const EXTERNAL: [&str; 5] = ["Spotify", "TIDAL", "Apple Music", "SoundCloud", "M
 thread_local! {
     /// Each section's sources, by name, in the DJ's order.
     static ORDER: RefCell<(Vec<String>, Vec<String>)> = RefCell::default();
+    /// The external sources the "•••" menu lists, by name, in order.
+    static MENU: RefCell<Vec<String>> = RefCell::default();
+}
+
+/// The external sources the menu offers: those set up or already in the
+/// rail, so the menu doesn't fill with every service openDJ knows.
+fn offered(external: &[String], ready: &[String], shown: &[String]) -> Vec<String> {
+    external
+        .iter()
+        .filter(|n| ready.contains(n) || shown.contains(n))
+        .cloned()
+        .collect()
 }
 
 /// The two sections in the saved order; sources the save doesn't name (new,
@@ -49,7 +61,22 @@ fn sections(saved: &[String], addons: &[String]) -> (Vec<String>, Vec<String>) {
     (built_in, external)
 }
 
+/// Moves source `name` to where `target` is in its section.
+fn moved_to(order: &mut (Vec<String>, Vec<String>), name: &str, target: &str) {
+    for list in [&mut order.0, &mut order.1] {
+        if let (Some(from), Some(to)) = (
+            list.iter().position(|n| n == name),
+            list.iter().position(|n| n == target),
+        ) {
+            let item = list.remove(from);
+            list.insert(to, item);
+            return;
+        }
+    }
+}
+
 /// Moves source `name` `steps` places along its section.
+#[cfg(test)]
 fn moved(order: &mut (Vec<String>, Vec<String>), name: &str, steps: i32) {
     for list in [&mut order.0, &mut order.1] {
         if let Some(from) = list.iter().position(|n| n == name) {
@@ -72,9 +99,20 @@ fn publish(app: &AppWindow) {
         let o = o.borrow();
         (index(&o.0), index(&o.1))
     });
+    let shown_flags = app.get_sources_shown();
+    let shown: Vec<String> = names
+        .iter()
+        .enumerate()
+        .filter(|&(i, _)| shown_flags.row_data(i).unwrap_or(false))
+        .map(|(_, n)| n.clone())
+        .collect();
+    let menu = ORDER.with(|o| offered(&o.borrow().1, &super::set_up_sources(), &shown));
+    let menu_external = index(&menu);
+    MENU.with(|m| *m.borrow_mut() = menu);
     let ui = app.global::<RailOrder>();
     ui.set_built_in(Rc::new(VecModel::from(built_in)).into());
     ui.set_external(Rc::new(VecModel::from(external)).into());
+    ui.set_menu_external(Rc::new(VecModel::from(menu_external)).into());
 }
 
 fn visible_entries(app: &AppWindow) -> Vec<i32> {
@@ -143,6 +181,14 @@ pub(super) fn install(app: &AppWindow) {
     let saved = crate::settings::rail_order().unwrap_or_default();
     ORDER.with(|o| *o.borrow_mut() = sections(&saved, &addons));
     publish(app);
+    // Sign-ins and settings change while the app runs: the menu looks
+    // again each time it opens.
+    let weak = app.as_weak();
+    app.global::<RailOrder>().on_refresh(move || {
+        if let Some(app) = weak.upgrade() {
+            publish(&app);
+        }
+    });
     let weak = app.as_weak();
     app.global::<RailOrder>().on_moved(move |source, steps| {
         let Some(app) = weak.upgrade() else { return };
@@ -152,9 +198,23 @@ pub(super) fn install(app: &AppWindow) {
         else {
             return;
         };
+        // The menu's External list leaves some sources out, so its steps
+        // count along that list: move to where the source landing there is.
+        let target = ORDER.with(|o| {
+            let o = o.borrow();
+            let list = if o.0.contains(&name) {
+                o.0.clone()
+            } else {
+                MENU.with(|m| m.borrow().clone())
+            };
+            let from = list.iter().position(|n| *n == name)?;
+            let to = (from as i32 + steps).clamp(0, list.len() as i32 - 1) as usize;
+            list.get(to).cloned()
+        });
+        let Some(target) = target else { return };
         let all = ORDER.with(|o| {
             let mut o = o.borrow_mut();
-            moved(&mut o, &name, steps);
+            moved_to(&mut o, &name, &target);
             o.0.iter().chain(o.1.iter()).cloned().collect::<Vec<_>>()
         });
         crate::settings::set_rail_order(&all);
@@ -196,6 +256,23 @@ mod tests {
         assert_eq!(&e[..2], &s(&["Plex", "TIDAL"])[..]);
         assert_eq!(e.last().map(String::as_str), Some("Soulseek"));
         assert!(!e.contains(&"Gone".to_string()));
+    }
+
+    #[test]
+    fn menu_offers_set_up_or_shown_sources_only() {
+        let external = s(&["Spotify", "TIDAL", "SoundCloud", "Plex", "Jellyfin"]);
+        let menu = offered(&external, &s(&["TIDAL", "Plex"]), &s(&["Spotify", "TIDAL"]));
+        assert_eq!(menu, s(&["Spotify", "TIDAL", "Plex"]));
+    }
+
+    #[test]
+    fn moving_to_a_menu_neighbour_skips_sources_left_out() {
+        let mut o = sections(&[], &s(&["Plex"]));
+        // Spotify, TIDAL, Apple Music, SoundCloud, Mixcloud, Plex: the menu
+        // shows Spotify and Plex, so one step down lands after Plex.
+        moved_to(&mut o, "Spotify", "Plex");
+        assert_eq!(o.1.last().map(String::as_str), Some("Spotify"));
+        assert_eq!(o.1[0], "TIDAL");
     }
 
     #[test]
