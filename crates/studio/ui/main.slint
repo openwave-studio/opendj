@@ -2260,6 +2260,7 @@ export component AppWindow inherits Window {
     // Some track plays a Session clip instead of the Arrangement.
     in property <bool> arr-off;
     out property <length> arr-timeline-width: arr.timeline-width;
+    out property <length> arr-body-height: arr.body-height;
     callback arr-locate(float);
     callback arr-select-clip(int, int);
     callback arr-clip-edit(int, int, int, float);

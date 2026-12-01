@@ -20,9 +20,13 @@ pub const SNAPS: [(&str, f64); 5] = [
     ("8 Bars", 32.0),
 ];
 
-/// A track's clip row and each lane's height, in pixels.
+/// A track's clip row and each lane's height, in pixels, at the least:
+/// a few tracks grow (up to `GROW` times) to fill the view's height.
 const CLIP_H: f32 = 64.0;
 const LANE_H: f32 = 30.0;
+const GROW: f32 = 2.2;
+/// Room kept below the last track, for the note on dropping files.
+const BELOW: f32 = 70.0;
 /// The clip's title bar.
 const TITLE_H: f32 = 15.0;
 
@@ -53,6 +57,7 @@ struct Drawn {
     snap: usize,
     tracks: usize,
     off: u64,
+    height: i32,
 }
 
 impl Default for View {
@@ -390,6 +395,7 @@ pub fn refresh(
             .fold(0, |a, b| a | b),
         snap: v.snap,
         tracks: n,
+        height: w.get_arr_body_height().round() as i32,
         off: (0..n)
             .filter(|&t| !following(t))
             .fold(0, |a, t| a | 1u64 << (t % 64)),
@@ -413,6 +419,19 @@ pub fn refresh(
     let mut clips = Vec::new();
     let mut lanes_out = Vec::new();
     let mut overview = Vec::with_capacity(n);
+    // The heights: grown to fill the view when the tracks are few.
+    let natural: f32 = (0..n)
+        .map(|t| {
+            let lanes = if v.folded.contains(&t) {
+                0
+            } else {
+                moving(&c.automation(t)).len()
+            };
+            CLIP_H + lanes as f32 * LANE_H
+        })
+        .sum();
+    let grow = ((w.get_arr_body_height() - BELOW) / natural.max(1.0)).clamp(1.0, GROW);
+    let (clip_h, lane_h) = ((CLIP_H * grow).floor(), (LANE_H * grow).floor());
     let mut y = 0.0f32;
     for t in 0..n {
         let td: TrackData = tracks_model.row_data(t).unwrap_or_default();
@@ -424,7 +443,7 @@ pub fn refresh(
         let lanes_h = if folded {
             0.0
         } else {
-            shown.len() as f32 * LANE_H
+            shown.len() as f32 * lane_h
         };
         let off = !following(t);
         for (i, p) in placed.iter().enumerate() {
@@ -437,7 +456,7 @@ pub fn refresh(
             let vx1 = (width - x).min(cw).max(vx0);
             let (pw, ph) = (
                 ((vx1 - vx0) * scale).round() as usize,
-                ((CLIP_H - 2.0 - TITLE_H) * scale) as usize,
+                ((clip_h - 2.0 - TITLE_H) * scale) as usize,
             );
             let wave = if pw > 0 {
                 draw_clip(
@@ -458,7 +477,7 @@ pub fn refresh(
                 x,
                 w: cw,
                 y: y + 1.0,
-                h: CLIP_H - 2.0,
+                h: clip_h - 2.0,
                 name: p.clip.name.as_str().into(),
                 color: td.color,
                 wave,
@@ -477,13 +496,13 @@ pub fn refresh(
         }
         if !folded {
             for (k, lane) in shown.iter().enumerate() {
-                let ly = y + CLIP_H + k as f32 * LANE_H;
-                let (pw, ph) = ((width * scale) as usize, (LANE_H * scale) as usize);
+                let ly = y + clip_h + k as f32 * lane_h;
+                let (pw, ph) = ((width * scale) as usize, (lane_h * scale) as usize);
                 let value = lane.value_at(playhead).unwrap_or(0.0);
                 lanes_out.push(ArrLane {
                     track: t as i32,
                     y: ly,
-                    h: LANE_H,
+                    h: lane_h,
                     name: lane_name(c, t, lane.target).into(),
                     value: lane_value(lane.target, value).into(),
                     color: td.color,
@@ -494,8 +513,8 @@ pub fn refresh(
         rows.push(ArrTrack {
             index: t as i32,
             y,
-            h: CLIP_H + lanes_h,
-            clip_h: CLIP_H,
+            h: clip_h + lanes_h,
+            clip_h,
             name: td.name.clone(),
             color: td.color,
             muted: td.muted,
@@ -508,7 +527,7 @@ pub fn refresh(
             off,
         });
         overview.push((placed, color));
-        y += CLIP_H + lanes_h;
+        y += clip_h + lanes_h;
     }
 
     let song = c
