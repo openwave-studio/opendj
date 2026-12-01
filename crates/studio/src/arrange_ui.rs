@@ -361,8 +361,18 @@ pub fn refresh(
         start = (playhead - visible * 0.05).max(0.0) as f32;
         w.set_arr_view_start(start);
     }
-    v.shown = (start, playing);
     let scale = w.window().scale_factor().max(1.0);
+    // On whole screen pixels of the song, so each pixel column of a
+    // waveform always covers the same stretch: a view moved by an odd
+    // amount (dragging the overview) otherwise redraws every peak a little
+    // differently, and the waveforms shimmer.
+    let px = (ppb * scale) as f64;
+    let snapped = ((start as f64 * px).round() / px) as f32;
+    if snapped != start {
+        start = snapped;
+        w.set_arr_view_start(start);
+    }
+    v.shown = (start, playing);
     let tracks_model = w.get_tracks();
     let n = tracks_model.row_count();
     let now = Drawn {

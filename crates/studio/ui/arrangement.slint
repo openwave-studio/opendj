@@ -178,6 +178,14 @@ export component ArrangementView inherits Rectangle {
             border-color: Theme.accent;
             border-radius: 2px;
         }
+        // Where the song is.
+        Rectangle {
+            x: 4px + (parent.width - 8px) * clamp(playhead / max(1, song-beats), 0, 1) - 1px;
+            y: 2px;
+            width: 2px;
+            height: parent.height - 4px;
+            background: #ffffff;
+        }
         TouchArea {
             function go() {
                 show-from((self.mouse-x - 4px) / (parent.width - 8px) * song-beats - visible-beats / 2);
@@ -340,6 +348,17 @@ export component ArrangementView inherits Rectangle {
     }
 
     // ------------------------------------------------------ tracks
+    // A trackpad pinch zooms out, spreading two fingers zooms in, about
+    // the pointer.
+    ScaleRotateGestureHandler {
+        property <float> ppb-at-start;
+        started => { self.ppb-at-start = root.ppb; }
+        updated => {
+            if self.center.x < root.timeline-width {
+                root.zoom(self.ppb-at-start * self.scale / root.ppb, self.center.x);
+            }
+        }
+
     body := Flickable {
         x: 0;
         y: top-h;
@@ -475,20 +494,22 @@ export component ArrangementView inherits Rectangle {
                 y: 15px;
                 width: fin;
                 height: parent.height - 15px;
-                viewbox-width: 100;
-                viewbox-height: 100;
+                // In pixels: a 100 x 100 box keeps its shape and would
+                // centre the triangle once the fade is wider than tall.
+                viewbox-width: self.width / 1px;
+                viewbox-height: self.height / 1px;
                 fill: #000000a0;
-                commands: "M 0 0 L 100 0 L 0 100 Z";
+                commands: "M 0 0 L \{self.width / 1px} 0 L 0 \{self.height / 1px} Z";
             }
             if fout > 1px: Path {
                 x: parent.width - fout;
                 y: 15px;
                 width: fout;
                 height: parent.height - 15px;
-                viewbox-width: 100;
-                viewbox-height: 100;
+                viewbox-width: self.width / 1px;
+                viewbox-height: self.height / 1px;
                 fill: #000000a0;
-                commands: "M 0 0 L 100 0 L 100 100 Z";
+                commands: "M 0 0 L \{self.width / 1px} 0 L \{self.width / 1px} \{self.height / 1px} Z";
             }
             if c.audio: Rectangle {
                 x: max(0, fin - 4px);
@@ -719,6 +740,7 @@ export component ArrangementView inherits Rectangle {
             font-size: 12px;
             horizontal-alignment: center;
         }
+    }
     }
 
     // ------------------------------------------------------ playhead
