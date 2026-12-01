@@ -633,6 +633,19 @@ pub fn delete(c: &Controls, track: usize, index: usize, close_gap: bool) {
     let Some(p) = c.arrangement(track).get(index).cloned() else {
         return;
     };
+    // A song in a mixed set: out of the tracklist, the songs after it
+    // laid out again (taking the time out of every track would cut into
+    // the song it overlaps).
+    if close_gap {
+        let songs = c.songs();
+        if let Some(at) = songs
+            .iter()
+            .position(|(e, _)| e.track == track && e.index == index)
+        {
+            c.edit_tracklist(opendj_studio_engine::tracklist::Edit::Remove { at });
+            return;
+        }
+    }
     c.edit_arrangements(|tracks, timeline| {
         if close_gap {
             let mut all: Vec<(&mut Vec<Placed>, &mut Vec<Lane>)> = tracks

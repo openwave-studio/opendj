@@ -100,6 +100,9 @@ pub enum Edit {
     /// Play another song at place `at`: on the same beat, keeping the mix
     /// in and out, as long as the old one or the new one's length if less.
     Swap { at: usize, placed: Placed },
+    /// Take song `at` out, its lane points and locator with it; the songs
+    /// after it come in sooner.
+    Remove { at: usize },
 }
 
 /// Applies `edit` to the set's songs and lays them out again. Returns the
@@ -126,7 +129,7 @@ pub fn apply(tracks: &mut [Track], timeline: &mut Timeline, edit: Edit) -> Optio
     match &edit {
         Edit::Move { from, to } if *from >= list.len() || *to > list.len() => return None,
         Edit::Insert { at, .. } if *at > list.len() => return None,
-        Edit::Swap { at, .. } if *at >= list.len() => return None,
+        Edit::Swap { at, .. } | Edit::Remove { at } if *at >= list.len() => return None,
         _ => {}
     }
     let origin = list.first().map_or(0.0, |e| e.start);
@@ -151,6 +154,10 @@ pub fn apply(tracks: &mut [Track], timeline: &mut Timeline, edit: Edit) -> Optio
             let next_mix = items.get(at).map_or(0.0, |i| i.mix_in);
             let mix_in = if at == 0 { 0.0 } else { MIX_BEATS };
             items.insert(at, Item::new(placed, mix_in, next_mix));
+            at
+        }
+        Edit::Remove { at } => {
+            items.remove(at);
             at
         }
         Edit::Swap { at, mut placed } => {
@@ -559,6 +566,21 @@ mod tests {
             .find(|t| t.arrangement.iter().any(|p| p.clip.name == "one"));
         let pts = lane(one.expect("one"));
         assert_eq!((pts[0].1, pts[1].1), (0.0, full));
+    }
+
+    #[test]
+    fn a_song_taken_out_brings_the_next_in() {
+        let (mut tracks, mut t) = set();
+        apply(&mut tracks, &mut t, Edit::Remove { at: 1 });
+        // "three" follows "one", overlapping it as it did "two", on the
+        // other deck; the recording stays.
+        assert_eq!(
+            order(&tracks),
+            [("one".into(), 0.0, 0), ("three".into(), 48.0, 1)]
+        );
+        let marks: Vec<&str> = t.locators.iter().map(|l| l.name.as_str()).collect();
+        assert_eq!(marks, ["one", "three"]);
+        assert_eq!(tracks[2].arrangement.len(), 1);
     }
 
     #[test]

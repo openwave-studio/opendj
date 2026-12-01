@@ -276,7 +276,8 @@ https://claude.ai/artifact/APBnGUCygEqYYnbLzvmDbY
   Alt or Cmd-drag slips its content, the dots at its top corners set the
   fades; all snap to the grid picked (Off, 1/16, 1/4, 1 Bar, 8 Bars).
   Delete removes a clip, Shift+Delete also takes its time out of the
-  whole song; Cmd+E splits the selected clip (or every clip) at the song
+  whole song (a song in the tracklist comes out of it instead, the songs
+  after it laid out again); Cmd+E splits the selected clip (or every clip) at the song
   position. Each edit is one undo step, locators included. The view
   follows the song while it plays; a track playing a Session clip greys
   its clips and Back to Arrangement shows.
