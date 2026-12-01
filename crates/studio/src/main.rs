@@ -871,7 +871,9 @@ fn ui(
         let (c, v) = (controls.clone(), view.clone());
         window.on_arr_locate(move |b| {
             c.locate(b as f64);
-            v.borrow_mut().dirty();
+            let mut v = v.borrow_mut();
+            v.follow = true;
+            v.dirty();
         });
         let v = view.clone();
         window.on_arr_select_clip(move |t, i| {

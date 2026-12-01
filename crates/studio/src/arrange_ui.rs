@@ -31,6 +31,12 @@ pub struct View {
     pub selected: Option<(usize, usize)>,
     pub folded: HashSet<usize>,
     pub snap: usize,
+    /// The view pages along with the song while it plays, until the view
+    /// is scrolled by hand.
+    pub follow: bool,
+    /// Where the view started when it was last drawn, and whether the song
+    /// was playing then: to tell a scroll by hand.
+    shown: (f32, bool),
     drawn: Option<Drawn>,
 }
 
@@ -55,6 +61,8 @@ impl Default for View {
             selected: None,
             folded: HashSet::new(),
             snap: 3,
+            follow: true,
+            shown: (0.0, false),
             drawn: None,
         }
     }
@@ -338,12 +346,22 @@ pub fn refresh(
     let ppb = w.get_arr_ppb().max(0.05);
     let width = w.get_arr_timeline_width().max(1.0);
     let mut start = w.get_arr_view_start().max(0.0);
-    // Follow the song while it plays.
+    // Follow the song while it plays. A scroll by hand stops that until
+    // the playhead comes back into view, the song is located, or played
+    // again.
     let visible = width as f64 / ppb as f64;
-    if playing && (playhead > start as f64 + visible * 0.97 || playhead < start as f64) {
+    let in_view = playhead >= start as f64 && playhead <= start as f64 + visible * 0.97;
+    if playing && v.shown.1 && (start - v.shown.0).abs() > 1e-4 {
+        v.follow = false;
+    }
+    if !playing || (!v.follow && in_view && playhead <= start as f64 + visible * 0.5) {
+        v.follow = true;
+    }
+    if playing && v.follow && !in_view {
         start = (playhead - visible * 0.05).max(0.0) as f32;
         w.set_arr_view_start(start);
     }
+    v.shown = (start, playing);
     let scale = w.window().scale_factor().max(1.0);
     let tracks_model = w.get_tracks();
     let n = tracks_model.row_count();
