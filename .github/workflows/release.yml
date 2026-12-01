@@ -347,8 +347,7 @@ jobs:
       - name: Add swap
         # The runner was shut down mid-build without it: compiling the app
         # (its Slint UI is one generated module of over 800,000 lines) needs
-        # more than the runner's memory. As in ci.yml. The container shares
-        # the host's memory and swap.
+        # more than the runner's memory. As in ci.yml.
         run: |
           sudo swapoff -a
           sudo rm -f /mnt/swapfile
@@ -365,8 +364,11 @@ jobs:
           key: linux-release-debian12-${{ hashFiles('Cargo.lock') }}
           restore-keys: linux-release-debian12-
       - name: Build in Debian 12
+        # The container is capped at 12 GB of memory, with the rest in swap,
+        # so the runner's own agent stays resident while rustc swaps (a run
+        # without the cap lost the runner), as ci.yml's app-build cgroup.
         run: |
-          docker run --rm -v "$PWD:/src" -w /src \
+          docker run --rm --memory 12g --memory-swap -1 -v "$PWD:/src" -w /src \
             -e CARGO_HOME=/src/.cargo-home -e RUSTUP_HOME=/src/.rustup \
             -e HOST_UID="$(id -u)" -e HOST_GID="$(id -g)" \
             debian:12 bash -euc '
