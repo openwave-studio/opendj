@@ -1896,7 +1896,9 @@ export component Header inherits Rectangle {
             // counter, which shows and hides with the phrases.
             if beat-strip && PhraseView.visible && info.loaded: Rectangle {
                 height: 17px;
-                PhraseBar { y: 3px; deck: deck; }
+                // In the overview's black well, under the waveform.
+                background: Theme.well;
+                PhraseBar { y: 1px; deck: deck; }
             }
             if beat-strip && BeatCounter.phase-meter: BeatStrip {
                 count: BeatCounter.decks[deck];
@@ -10051,9 +10053,10 @@ export component Deck inherits Rectangle {
                     JogColumn { vertical-stretch: 1; group: group; info: info; tint: tint; spin: spin; }
                 }
             }
-            // A groove between the header and the deck's controls.
-            if !groove && !looper && !remix && live == 0: Rectangle { y: 0px; height: 2px; background: Theme.key-groove; }
-            if !groove && !looper && !remix && live == 0: Rectangle { y: 2px; height: 1px; background: Theme.key-hi; }
+            // The header and the controls are split by the deck's own 1px
+            // line, as everything else is; the controls' top edge catches
+            // the light.
+            if !groove && !looper && !remix && live == 0: Rectangle { y: 0px; height: 1px; background: Theme.key-hi; }
         }
     }
 
