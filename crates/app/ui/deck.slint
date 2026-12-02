@@ -3401,7 +3401,7 @@ component PadPage inherits VerticalLayout {
     property <[float]> key-steps: [1, 2, 3, 4, -4, -3, -2, -1];
     // KEYBOARD pads take the color of the hot cue they play.
     property <int> cue-focus: Controls.value(Controls.resolve(group, "hotcue_focus"), Controls.tick);
-    property <color> keyboard-tint: cue-focus >= 1 && cue-focus <= 8 ? Theme.hotcues[cue-focus - 1] : tint;
+    property <color> keyboard-tint: cue-focus >= 1 && cue-focus <= 16 ? Theme.hotcues[cue-focus - 1] : tint;
     // The tabs sit right on the grid.
     spacing: 0px;
     PadTabs {
@@ -3443,7 +3443,7 @@ component PadPage inherits VerticalLayout {
                         group: group;
                         flush: root.flush;
                         number: cue-bank * 8 + row * 4 + i + 1;
-                        tint: Theme.hotcues[row * 4 + i];
+                        tint: Theme.hotcues[cue-bank * 8 + row * 4 + i];
                         horizontal-stretch: 1; min-width: 0px; preferred-width: 0px; max-width: grid.cell-w; max-height: grid.cell;
                     }
                 }
