@@ -24,6 +24,8 @@ export struct MapEntry {
     key: string,
     // Learned just now: it flashes.
     fresh: bool,
+    // The control's light follows something.
+    light: bool,
 }
 
 // A target chip over the table, with how many rows it has.
@@ -90,6 +92,10 @@ export global MapMode {
     // The row chosen, in `entries`; -1 for none.
     in property <int> selected: -1;
     callback select(index: int);
+    // Opens the light popover for the row at `index`; and what it asks
+    // for: 0 apply, 1 turn off, 2 back to the mapping.
+    callback light-menu(index: int);
+    callback light-action(kind: int);
     // The chips, the layer switch or the search changed.
     callback filter();
     // Learn turned on or off.

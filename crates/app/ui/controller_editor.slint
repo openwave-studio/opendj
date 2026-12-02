@@ -50,6 +50,8 @@ export struct EditorRow {
     ch: int,
     note: string,
     chip: string,
+    // The control's light follows something.
+    light: bool,
 }
 
 // A control on the picture, in the layout's units.
@@ -239,6 +241,8 @@ export global ControllerEditor {
     callback set-buttons(index: int);
     callback set-encoder(index: int);
     callback set-invert(on: bool);
+    // Opens the light popover for the row at `index` of the table.
+    callback light-menu(index: int);
     callback set-smooth(index: int);
     callback set-speed(index: int);
     callback set-range(min: int, max: int);
@@ -466,6 +470,35 @@ component FunctionRow inherits Rectangle {
     }
 }
 
+// The Light column: a dot when the control's light follows something,
+// a dash when it has none. A click turns it on (following the control's
+// own function) or off.
+export component LightSwatch inherits Rectangle {
+    in property <bool> lit;
+    in property <bool> can-light;
+    callback toggled();
+    width: 26px;
+    if lit: Rectangle {
+        width: 10px;
+        height: 10px;
+        border-radius: 5px;
+        background: Theme.c-30d158;
+        border-width: sta.has-hover ? 2px : 0px;
+        border-color: Theme.n-ffffff;
+    }
+    if !lit: Text {
+        text: sta.has-hover && can-light ? "○" : "–";
+        color: sta.has-hover ? Theme.text : Theme.n-6a6a70;
+        font-size: 12px;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+    }
+    sta := TouchArea {
+        mouse-cursor: can-light || lit ? pointer : default;
+        clicked => { if can-light || lit { root.toggled(); } }
+    }
+}
+
 // The Controls table's columns, as in Map mode's: the kind, Ch, Control,
 // Target and Action.
 global EditorCols {
@@ -480,6 +513,7 @@ component TableRow inherits Rectangle {
     in property <EditorRow> item;
     in property <bool> alt;
     callback clicked();
+    callback light-toggled();
     height: 32px;
     background: item.selected ? Theme.selection : ta.has-hover ? Theme.n-2a2a2e : alt ? Theme.row-alt : Theme.row;
     ta := TouchArea {
@@ -538,12 +572,18 @@ component TableRow inherits Rectangle {
             vertical-alignment: center;
             overflow: elide;
         }
-        if item.edited: VerticalLayout {
-            alignment: center;
-            Rectangle { width: 6px; height: 6px; border-radius: 3px; background: Theme.lilac; }
+        LightSwatch {
+            lit: item.light;
+            can-light: !item.off;
+            toggled => { root.light-toggled(); }
+        }
+        Rectangle {
+            width: 8px;
+            if item.edited: Rectangle { width: 6px; height: 6px; border-radius: 3px; background: Theme.lilac; }
         }
     }
 }
+
 
 // Normal | SHIFT over the Controls table.
 component LayerSwitch inherits Rectangle {
@@ -1002,6 +1042,138 @@ export component RowEditor inherits Rectangle {
     }
 }
 
+// The light popover's state: what the light follows and its colour. Map
+// mode's table and the Controller Editor's share it.
+export global LightEdit {
+    in-out property <bool> open;
+    // Opened from Map mode's table (else from the Controller Editor).
+    in-out property <bool> for-map;
+    // The control it is for: "C0 · Sync".
+    in property <string> control;
+    // The colours the light can show; empty when it is only on or off.
+    in property <[string]> colors;
+    in-out property <string> color;
+    // 0 the control's own function, 1 a level meter.
+    in-out property <int> follow;
+    in property <bool> has-function;
+    in property <[string]> sources;
+    in-out property <int> source;
+    in property <[string]> levels;
+    in-out property <int> level: 4;
+    callback apply();
+    callback turn-off();
+    callback reset();
+}
+
+// A colour name's swatch.
+global LightColors {
+    public pure function of(name: string) -> color {
+        if name == "red" { return #ff453a; }
+        if name == "amber" || name == "orange" { return #ff9f0a; }
+        if name == "yellow" { return #ffd60a; }
+        if name == "green" { return #30d158; }
+        if name == "blue" { return #0a84ff; }
+        if name == "cyan" { return #64d2ff; }
+        if name == "pink" { return #ff375f; }
+        if name == "purple" { return #bf5af2; }
+        return #e5e5ea;
+    }
+}
+
+// The light popover's panel: Follows (its function or a level meter), the
+// colour, and Off / Back to mapping / Apply.
+export component LightPanel inherits Rectangle {
+    background: Theme.n-19191c;
+    border-radius: 8px;
+    border-width: 1px;
+    border-color: Theme.border;
+    height: lp.preferred-height;
+    lp := VerticalLayout {
+        padding: 12px;
+        spacing: 10px;
+        HorizontalLayout {
+            spacing: 8px;
+            Text { text: "Light"; color: Theme.text; font-size: 13px; font-weight: 600; vertical-alignment: center; }
+            Text { text: LightEdit.control; color: Theme.text-dim; font-size: 11px; vertical-alignment: center; overflow: elide; horizontal-stretch: 1; }
+            CloseButton { clicked => { LightEdit.open = false; } }
+        }
+        HorizontalLayout {
+            spacing: 10px;
+            Text { width: 70px; text: "Follows"; color: Theme.text-dim; font-size: 11px; vertical-alignment: center; }
+            for name[i] in LightEdit.has-function ? ["Its function", "Level meter"] : ["Level meter"]: Rectangle {
+                property <int> mode: LightEdit.has-function ? i : 1;
+                height: 26px;
+                width: ft.preferred-width + 20px;
+                border-radius: 13px;
+                background: LightEdit.follow == mode ? Theme.accent : fta.has-hover ? Theme.n-3a3a3e : Theme.n-2a2a2e;
+                ft := Text { text: name; color: LightEdit.follow == mode ? Theme.n-141416 : Theme.text; font-size: 11px; font-weight: 600; }
+                fta := TouchArea { mouse-cursor: pointer; clicked => { LightEdit.follow = mode; } }
+            }
+            Rectangle { horizontal-stretch: 1; }
+        }
+        if LightEdit.follow == 1: HorizontalLayout {
+            spacing: 10px;
+            Text { width: 70px; text: "Meter"; color: Theme.text-dim; font-size: 11px; vertical-alignment: center; }
+            MenuField {
+                title: "Meter";
+                width: 110px;
+                text: LightEdit.sources[LightEdit.source];
+                choices: LightEdit.sources;
+                chosen: LightEdit.source;
+                picked(i) => { LightEdit.source = i; }
+            }
+            Text { text: "above"; color: Theme.text-dim; font-size: 11px; vertical-alignment: center; }
+            MenuField {
+                title: "Level";
+                width: 80px;
+                text: LightEdit.levels[LightEdit.level];
+                choices: LightEdit.levels;
+                chosen: LightEdit.level;
+                picked(i) => { LightEdit.level = i; }
+            }
+            Rectangle { horizontal-stretch: 1; }
+        }
+        if LightEdit.colors.length > 0: HorizontalLayout {
+            spacing: 8px;
+            Text { width: 70px; text: "Colour"; color: Theme.text-dim; font-size: 11px; vertical-alignment: center; }
+            for c in LightEdit.colors: Rectangle {
+                width: 22px;
+                height: 22px;
+                border-radius: 11px;
+                background: LightColors.of(c);
+                border-width: LightEdit.color == c ? 2px : 0px;
+                border-color: Theme.n-ffffff;
+                TouchArea { mouse-cursor: pointer; clicked => { LightEdit.color = c; } }
+            }
+            Text { text: LightEdit.color; color: Theme.text-dim; font-size: 11px; vertical-alignment: center; }
+            Rectangle { horizontal-stretch: 1; }
+        }
+        if LightEdit.colors.length == 0: Text {
+            text: "This light is only on or off.";
+            color: Theme.text-dim;
+            font-size: 11px;
+        }
+        HorizontalLayout {
+            spacing: 8px;
+            SmallButton { text: "Turn off"; clicked => { LightEdit.turn-off(); } }
+            SmallButton { text: "Back to mapping"; clicked => { LightEdit.reset(); } }
+            Rectangle { horizontal-stretch: 1; }
+            Rectangle {
+                height: 24px;
+                width: al.preferred-width;
+                border-radius: Theme.radius;
+                background: ata.has-hover ? Theme.accent.darker(0.15) : Theme.accent;
+                al := HorizontalLayout {
+                    padding-left: 12px;
+                    padding-right: 12px;
+                    Text { text: "Apply"; color: Theme.n-141416; font-size: 11px; font-weight: 700; vertical-alignment: center; }
+                }
+                ata := TouchArea { mouse-cursor: pointer; clicked => { LightEdit.apply(); } }
+            }
+        }
+    }
+}
+
 // Choosing what a control does: every function by category, searchable.
 export component FunctionPicker inherits Rectangle {
     background: Theme.s-00000060;
@@ -1358,6 +1530,7 @@ export component ControllerEditorOverlay inherits Rectangle {
                             Text { width: EditorCols.control; text: "Control"; color: Theme.text-dim; font-size: 11px; font-weight: 600; vertical-alignment: center; }
                             Text { width: EditorCols.target; text: "Target"; color: Theme.text-dim; font-size: 11px; font-weight: 600; vertical-alignment: center; }
                             Text { horizontal-stretch: 1; text: "Action"; color: Theme.text-dim; font-size: 11px; font-weight: 600; vertical-alignment: center; }
+                            Text { width: 34px; text: "Light"; color: Theme.text-dim; font-size: 11px; font-weight: 600; vertical-alignment: center; }
                         }
                         Rectangle { y: parent.height - 1px; height: 1px; background: Theme.border; }
                     }
@@ -1373,6 +1546,7 @@ export component ControllerEditorOverlay inherits Rectangle {
                             item: r;
                             alt: mod(i, 2) == 1;
                             clicked => { ControllerEditor.row-clicked(0, i); }
+                            light-toggled => { ControllerEditor.light-menu(i); }
                         }
                     }
                     if ControllerEditor.tab == 1: ListView {
@@ -1441,7 +1615,8 @@ export component ControllerEditorOverlay inherits Rectangle {
                             }
                         }
                     }
-                    if ControllerEditor.tab == 0 && ControllerEditor.editing: RowEditor { }
+                    if ControllerEditor.tab == 0 && LightEdit.open && !LightEdit.for-map: LightPanel { }
+                    if ControllerEditor.tab == 0 && ControllerEditor.editing && !(LightEdit.open && !LightEdit.for-map): RowEditor { }
                     Rectangle { height: 2px; }
                 }
             }

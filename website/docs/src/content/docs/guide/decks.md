@@ -66,6 +66,19 @@ Under them, each row's choices sit side by side, one click each:
     bass at the middle, vocals and hi-hats on the outside) or **Split**
     (three small waveforms on the large ones: drums, music and vocals; the
     overviews stay stacked). A track shows RGB until its stems are ready.
+  - **Mono**: one color, dim where the bass leads and near white where the
+    highs do, so you read the sound by brightness alone. A **Color** row
+    under it picks **Accent** (the default: your accent color, from
+    Settings › Appearance), **White** (grey to white) or **Custom** (one of
+    the accent swatches, picked in a row of dots under it).
+- **Shape**: **Mirrored** (the default) draws each moment's level the
+  same above and below the middle. **Real wave** draws the track's own
+  samples at every zoom, from the lowest to the highest in each pixel
+  column, so each kick and hat gets its own stripe and its own color, a
+  sound that leans to one side shows it, and zoomed right in you see a
+  thin line through the cycles. It applies to the large waveforms; the
+  overviews stay mirrored, and very wide zooms (about 32 bars and more)
+  show the mirrored look. Not with 3-Band.
 - **Needle**: where the play line sits on the large waveforms. **Center**
   (the default) shows as much of what has played as what is coming;
   **Left** puts it a quarter of the way in, so three quarters of the
@@ -165,6 +178,9 @@ phrases (**Show/Hide** on the phrase colors).
 Under each 2-Deck overview, the phrase bar names each phrase (INTRO, DROP,
 BREAK…) in its color where the name fits; hover the overview for the
 others. The phrase playing now is filled, and the ones already played fade.
+Point at a phrase to light it up, and click it to jump to its start. On a
+paused deck, press and hold a phrase to hear it from its start: it plays
+until you let go, then goes back to the start, like holding a hot cue.
 
 ### Phase meter
 
