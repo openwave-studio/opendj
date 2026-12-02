@@ -3,7 +3,7 @@
 //! the plugins openDJ can load them into.
 //!
 //! Where they are comes from the keyboard software's own browser database
-//! (the newest one found), plus the user's own folder; what each one is
+//! (the newest one that lists any), plus the user's own folder; what each one is
 //! comes from the file itself. A file is a RIFF form `NIKS` of four
 //! chunks, each starting with a version (1): `NISI` (its name, maker,
 //! bank, types and characters, in MessagePack), `NICA` (knob pages),
@@ -90,15 +90,14 @@ fn user_folder() -> Option<PathBuf> {
 
 /// When what lists the presets last changed, to read them again only then.
 pub fn changed() -> Option<std::time::SystemTime> {
-    let db = databases().into_iter().next();
-    [db, user_folder()]
+    databases()
         .into_iter()
-        .flatten()
+        .chain(user_folder())
         .filter_map(|p| std::fs::metadata(p).ok()?.modified().ok())
         .max()
 }
 
-/// Every instrument preset file the newest database lists, except
+/// Every instrument preset file database `db` lists, except
 /// Arturia's.
 fn listed_files(db: &Path) -> Result<Vec<PathBuf>, String> {
     let db = Connection::open_with_flags(
@@ -151,10 +150,15 @@ fn is_nksf(path: &Path) -> bool {
 /// Every instrument preset found, but Arturia's, once each (a product
 /// can ship the same files in two folders).
 pub fn read() -> Vec<Found> {
+    // The newest database that lists anything: one can be newer and empty.
     let mut files = Vec::new();
-    if let Some(db) = databases().first() {
-        match listed_files(db) {
-            Ok(f) => files = f,
+    for db in databases() {
+        match listed_files(&db) {
+            Ok(f) if !f.is_empty() => {
+                files = f;
+                break;
+            }
+            Ok(_) => {}
             Err(e) => eprintln!("NKS presets: {}: {e}", db.display()),
         }
     }
