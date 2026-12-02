@@ -15,7 +15,8 @@
 //!   for "Trip Stage") or its place (`tag1:`, `tag2:`…), and grouping goes
 //!   by its own name too; see [`set_field_names`]. A tag group matches when
 //!   one of the track's tags in it does.
-//!   `field:=value` matches the whole field, `field:""` an empty one.
+//!   `field:=value` matches the whole field, `field:""` an empty one,
+//!   `field:^value` the start of it and `field:value$` the end.
 //! - Numbers: `bpm:`, `rating:`, `played:`, `year:` and `duration:` take a value,
 //!   `>`, `>=`, `<`, `<=` or a range `a-b`; durations as `3:30`, `5m` or seconds.
 //!   `added:` takes days or weeks ago (`added:<7d`, `added:<2w`) or a date
@@ -233,6 +234,9 @@ enum Test {
     Near(String),
     Contains(TextField, String),
     Exactly(TextField, String),
+    /// `field:^value`, `field:value$`: the field starts or ends with it.
+    StartsWith(TextField, String),
+    EndsWith(TextField, String),
     Empty(TextField),
     Number(NumberField, Compare),
     KeyIs(Key),
@@ -632,6 +636,18 @@ fn parse_test(word: &str) -> Option<Test> {
         if let Some(exact) = value.strip_prefix('=') {
             return Some(Test::Exactly(field, text(&unquote(exact))));
         }
+        let plain = !matches!(
+            field,
+            TextField::Key | TextField::Tag | TextField::UserTag(_)
+        );
+        if let Some(start) = value.strip_prefix('^').filter(|_| plain) {
+            let v = text(&unquote(start));
+            return (!v.is_empty()).then_some(Test::StartsWith(field, v));
+        }
+        if let Some(end) = value.strip_suffix('$').filter(|_| plain) {
+            let v = text(&unquote(end));
+            return (!v.is_empty()).then_some(Test::EndsWith(field, v));
+        }
         let v = text(&unquote(value));
         return (!v.is_empty()).then_some(Test::Contains(field, v));
     }
@@ -920,6 +936,8 @@ impl Term {
             Test::Exactly(TextField::Tag, s) => has_tag(text, None, s, true),
             Test::Exactly(TextField::UserTag(g), s) => has_tag(text, Some(*g), s, true),
             Test::Exactly(f, s) => field(*f) == s,
+            Test::StartsWith(f, s) => field(*f).starts_with(s.as_str()),
+            Test::EndsWith(f, s) => field(*f).ends_with(s.as_str()),
             Test::Empty(TextField::Key) => t.key.trim().is_empty(),
             Test::Empty(TextField::Tag) => text.user.is_empty(),
             Test::Empty(TextField::UserTag(g)) => !text.user.iter().any(|(t, _)| t == g),
@@ -1346,6 +1364,9 @@ mod tests {
         assert_eq!(find(&lib, "\"one more\""), [1]);
         assert_eq!(find(&lib, "title:=glue"), [3]);
         assert_eq!(find(&lib, "title:=glu"), Vec::<usize>::new());
+        assert_eq!(find(&lib, "title:^gl"), [3]);
+        assert_eq!(find(&lib, "title:ue$"), [3]);
+        assert_eq!(find(&lib, "title:^ue"), Vec::<usize>::new());
         assert_eq!(find(&lib, "album:\"\""), [3]);
         assert_eq!(find(&lib, "-album:\"\""), [1, 2, 4]);
         assert_eq!(find(&lib, "warm"), [2]);
