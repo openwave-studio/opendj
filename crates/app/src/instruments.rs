@@ -75,6 +75,8 @@ struct State {
     starred: HashSet<String>,
     /// Only starred items show.
     starred_only: bool,
+    /// Only what went onto a deck lately shows, newest first.
+    recent_only: bool,
     /// What went onto a deck lately, newest first (see [`recent_key`]).
     recent: Vec<String>,
     /// The hardware synths: id, name, maker, and whether its MIDI port is
@@ -154,6 +156,8 @@ thread_local! {
             .as_array()
             .map(|a| a.iter().filter_map(|k| k.as_str().map(String::from)).collect())
             .unwrap_or_default(),
+        // A long preset list opens on the instruments; Presets is a click away.
+        view: INSTRUMENTS,
         ..State::default()
     });
 }
@@ -298,7 +302,19 @@ pub fn install(app: &AppWindow) {
         })
     });
     let weak = app.as_weak();
-    ui.on_toggle_starred_only(move || update(&weak, |s| s.starred_only = !s.starred_only));
+    ui.on_toggle_starred_only(move || {
+        update(&weak, |s| {
+            s.starred_only = !s.starred_only;
+            s.recent_only &= !s.starred_only;
+        })
+    });
+    let weak = app.as_weak();
+    ui.on_toggle_recent_only(move || {
+        update(&weak, |s| {
+            s.recent_only = !s.recent_only;
+            s.starred_only &= !s.recent_only;
+        })
+    });
     let weak = app.as_weak();
     ui.on_toggle_facet(move |facet| {
         update(&weak, |s| {
@@ -649,6 +665,8 @@ fn plugin_tint(p: &Plugin) -> i32 {
 struct Entry {
     item: LiveItem,
     facets: Vec<Vec<String>>,
+    /// Its place in Recent, newest 0, if it went onto a deck lately.
+    recent: Option<usize>,
 }
 
 /// Everything the side shown can list, before search and filters.
@@ -665,6 +683,7 @@ fn entries(s: &State) -> Vec<Entry> {
             ..LiveItem::default()
         },
         facets: vec![vec![KINDS[tint as usize].into()], vec!["openDJ".into()]],
+        recent: None,
     };
     let plugin_by_key = |key: &str| s.plugins.iter().find(|p| p.key == key);
     let mut out: Vec<Entry> = if s.view == INSTRUMENTS {
@@ -704,6 +723,7 @@ fn entries(s: &State) -> Vec<Entry> {
                         vec![KINDS[plugin_tint(p) as usize].into()],
                         vec![maker(p).into()],
                     ],
+                    recent: None,
                 }),
         );
         out.extend(s.synths.iter().enumerate().map(|(i, h)| Entry {
@@ -722,6 +742,7 @@ fn entries(s: &State) -> Vec<Entry> {
                 vec![KINDS[TINT_HARDWARE as usize].into()],
                 vec![h.maker.clone()],
             ],
+            recent: None,
         }));
         out.extend(live_inputs().map(|&(kind, index, input, name)| {
             let route = s.routes.get(input).cloned().unwrap_or_default();
@@ -742,6 +763,7 @@ fn entries(s: &State) -> Vec<Entry> {
                     ..LiveItem::default()
                 },
                 facets: vec![vec![KINDS[TINT_INPUTS as usize].into()], Vec::new()],
+                recent: None,
             }
         }));
         out
@@ -816,13 +838,15 @@ fn entries(s: &State) -> Vec<Entry> {
                             vec![maker_name.to_string()]
                         },
                     ],
+                    recent: None,
                 }
             })
             .collect()
     };
     for e in &mut out {
-        e.item.starred =
-            recent_key(s, e.item.kind, e.item.index).is_some_and(|k| s.starred.contains(&k));
+        let key = recent_key(s, e.item.kind, e.item.index);
+        e.item.starred = key.as_ref().is_some_and(|k| s.starred.contains(k));
+        e.recent = key.and_then(|k| s.recent.iter().position(|r| *r == k));
     }
     out
 }
@@ -856,7 +880,7 @@ fn filtered(s: &State) -> (Vec<LiveItem>, Vec<Facet>) {
     let pick = |f: usize| s.picks.get(f).filter(|p| !p.is_empty());
     let words: Vec<String> = s.search.split_whitespace().map(str::to_lowercase).collect();
     let base = |e: &Entry| {
-        if s.starred_only && !e.item.starred {
+        if (s.starred_only && !e.item.starred) || (s.recent_only && e.recent.is_none()) {
             return false;
         }
         let text = format!(
@@ -871,14 +895,13 @@ fn filtered(s: &State) -> (Vec<LiveItem>, Vec<Facet>) {
             Some(f) == skip || pick(f).is_none_or(|p| e.facets[f].iter().any(|v| p.contains(v)))
         })
     };
-    let mut rows: Vec<LiveItem> = all
-        .iter()
-        .filter(|e| base(e) && fits(e, None))
-        .map(|e| e.item.clone())
-        .collect();
-    if s.view == PRESETS {
-        rows.sort_by_cached_key(|r| (r.name.to_lowercase(), r.maker.to_lowercase()));
+    let mut kept: Vec<&Entry> = all.iter().filter(|e| base(e) && fits(e, None)).collect();
+    if s.recent_only {
+        kept.sort_by_key(|e| e.recent);
+    } else if s.view == PRESETS {
+        kept.sort_by_cached_key(|e| (e.item.name.to_lowercase(), e.item.maker.to_lowercase()));
     }
+    let rows: Vec<LiveItem> = kept.into_iter().map(|e| e.item.clone()).collect();
     let facets = names
         .iter()
         .enumerate()
@@ -1007,6 +1030,8 @@ pub(crate) fn refresh(app: &AppWindow) {
             ("Nothing matches the search.", -1, 0)
         } else if s.starred_only {
             ("Nothing starred yet. Click ☆ on a row.", -1, 0)
+        } else if s.recent_only {
+            ("Nothing played yet. What goes onto a deck shows here.", -1, 0)
         } else if s.view == PRESETS {
             (
                 "No presets yet. Save one from an instrument deck, or tick instruments in Settings › Plugins…",
@@ -1061,6 +1086,7 @@ pub(crate) fn refresh(app: &AppWindow) {
         ui.set_facets(ModelRc::new(VecModel::from(facets)));
         ui.set_view(s.view);
         ui.set_starred_only(s.starred_only);
+        ui.set_recent_only(s.recent_only);
         ui.set_count_text(
             match (s.view, count) {
                 (PRESETS, 1) => "1 preset".to_string(),
@@ -1487,6 +1513,19 @@ mod tests {
         assert_eq!(shown_of(&s, vital, "AU"), 1, "else the first");
         s.formats.insert("Vital".into(), "CLAP".into());
         assert_eq!(shown_of(&s, vital, "VST3"), 1, "the one picked on its row");
+    }
+
+    #[test]
+    fn recent_lists_what_went_onto_a_deck_newest_first() {
+        let mut s = state(PRESETS);
+        for i in [3, 1] {
+            let key = recent_key(&s, PRESET, i).unwrap();
+            remember(&mut s.recent, key);
+        }
+        s.recent_only = true;
+        assert_eq!(names(&s), ["Ambient Ebow", "Factory Brass"]);
+        s.view = INSTRUMENTS;
+        assert!(names(&s).is_empty(), "no instrument went onto a deck yet");
     }
 
     #[test]

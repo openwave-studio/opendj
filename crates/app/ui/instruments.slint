@@ -143,6 +143,9 @@ export global PresetUi {
     callback rename(deck: int, name: string);
     // Plays preset `index` (a browser row's) on deck `deck`.
     callback load(deck: int, index: int);
+    // Preset `index` was selected in the Jam list: it loads on the deck
+    // already playing its instrument, if one is, to hear it right away.
+    callback audition(index: int);
     // The tags a preset can have, group after group (types, genres,
     // styles, characters), and the groups as the tagger lays them out.
     // Set by the app.
@@ -302,6 +305,8 @@ export global InstrumentsUi {
     in-out property <int> current-item: -1;
     in property <[JamFacet]> facets;
     in property <bool> starred-only;
+    // Only what went onto a deck lately shows, newest first.
+    in property <bool> recent-only;
     in property <string> count-text;
     in property <bool> filtered;
     // Text for an empty list, and the Settings page that fills it: 7 Plugins,
@@ -312,6 +317,7 @@ export global InstrumentsUi {
     callback set-view(view: int);
     callback search(text: string);
     callback toggle-starred-only();
+    callback toggle-recent-only();
     // Opens menu `facet` (closing the open one), or closes it.
     callback toggle-facet(facet: int);
     // Picks `value` in menu `facet`, or takes it off.
@@ -942,6 +948,9 @@ export component JamColumn inherits Rectangle {
     }
     property <int> current <=> InstrumentsUi.current-item;
     changed current => {
+        if current >= 0 && current < InstrumentsUi.rows.length && InstrumentsUi.rows[current].kind == 5 {
+            PresetUi.audition(InstrumentsUi.rows[current].index);
+        }
         if current >= 0 {
             if current * 24px + rows-scroll.content-y < 0 { rows-scroll.content-y = -current * 24px; }
             else if (current + 1) * 24px + rows-scroll.content-y > rows-scroll.visible-height {
@@ -1026,6 +1035,29 @@ export component JamColumn inherits Rectangle {
                 star-ta := TouchArea {
                     mouse-cursor: pointer;
                     clicked => { InstrumentsUi.toggle-starred-only(); }
+                }
+            }
+            // Recent: what went onto a deck lately.
+            Rectangle {
+                width: 28px;
+                border-radius: Theme.radius;
+                background: InstrumentsUi.recent-only ? Theme.accent : recent-ta.has-hover ? Theme.n-232326 : Theme.panel;
+                border-width: 1px;
+                border-color: InstrumentsUi.recent-only ? Theme.accent : Theme.border;
+                Path {
+                    width: 13px;
+                    height: 13px;
+                    viewbox-width: 30;
+                    viewbox-height: 30;
+                    stroke: InstrumentsUi.recent-only ? Theme.on-selection : Theme.lilac-text;
+                    stroke-width: 1.4px;
+                    stroke-line-cap: round;
+                    fill: transparent;
+                    commands: "M 15 3 A 12 12 0 1 1 14.99 3 Z M 15 8 L 15 15 L 20 18";
+                }
+                recent-ta := TouchArea {
+                    mouse-cursor: pointer;
+                    clicked => { InstrumentsUi.toggle-recent-only(); }
                 }
             }
         }
