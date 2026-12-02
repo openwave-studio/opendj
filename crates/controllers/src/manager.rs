@@ -1683,10 +1683,32 @@ mod tests {
             ("Reloop Beatpad", "Reloop Beatpad.midi.xml"),
             ("Terminal Mix 2", "Reloop Terminal Mix 2-4.midi.xml"),
             ("Terminal Mix 4", "Reloop Terminal Mix 2-4.midi.xml"),
+            // The APCs' Control ports on macOS, Linux and Windows.
+            ("APC Key 25 mk2 Control", "Akai APC Key 25 mk2.midi.xml"),
+            (
+                "APC Key 25 mk2:APC Key 25 mk2 APC Key 25 mk2 C 24:1",
+                "Akai APC Key 25 mk2.midi.xml",
+            ),
+            ("MIDIIN2 (APC Key 25 mk2)", "Akai APC Key 25 mk2.midi.xml"),
+            ("APC mini mk2 Control", "Akai APC mini mk2.midi.xml"),
+            (
+                "APC mini mk2:APC mini mk2 APC mini mk2 Contr 24:0",
+                "Akai APC mini mk2.midi.xml",
+            ),
+            ("MIDIIN2 (APC mini mk2)", "Akai APC mini mk2.midi.xml"),
         ] {
             assert_eq!(name(port).as_deref(), Some(file), "{port}");
         }
         assert_eq!(name("Generic USB MIDI 1"), None);
+        // Their Keys / Notes ports take no mapping: they play instruments.
+        for port in [
+            "APC Key 25 mk2 Keys",
+            "APC Key 25 mk2:APC Key 25 mk2 APC Key 25 mk2 K 24:0",
+            "APC mini mk2 Notes",
+            "APC mini mk2:APC mini mk2 APC mini mk2 Notes 24:1",
+        ] {
+            assert_eq!(name(port), None, "{port}");
+        }
     }
 
     #[test]
