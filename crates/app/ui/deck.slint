@@ -1681,15 +1681,24 @@ export component Header inherits Rectangle {
     // The header's fixed height. A deck that hides the header sets its own
     // height from this, never from preferred-height: that follows the
     // overview image's pixel size, so the header grew with each render.
-    out property <length> fixed-height: compact ? 92px : 108px;
+    // The deck's raised top edge, lit from above like its keys.
+    property <length> top-edge: 4px;
+    out property <length> fixed-height: (compact ? 92px : 108px) + top-edge;
     height: fixed-height;
-    // Cover, title, info and overview share one panel, lit from above like
-    // the deck's keys below it, so it sits on the same level as them.
-    background: @linear-gradient(180deg, Theme.panel.brighter(0.06) 0%, Theme.panel.darker(0.12) 100%);
-    Rectangle { y: 0px; height: 1px; background: Theme.key-hi; }
+    // Cover, title, info and overview share one black box, set into the
+    // deck under its raised top edge.
+    background: Theme.well;
+    Rectangle {
+        y: 0px;
+        height: top-edge;
+        background: @linear-gradient(180deg, Theme.panel.brighter(0.08) 0%, Theme.panel.darker(0.06) 100%);
+        Rectangle { y: 0px; height: 1px; background: Theme.key-hi; }
+    }
+    Rectangle { y: top-edge; height: 1px; background: Theme.key-bed; }
 
     HorizontalLayout {
         padding: 6px;
+        padding-top: 6px + top-edge;
         spacing: compact ? 8px : 10px;
         if compact: VerticalLayout {
             alignment: start;
