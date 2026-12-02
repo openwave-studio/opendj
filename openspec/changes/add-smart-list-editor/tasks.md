@@ -30,9 +30,9 @@
 
 ## 5. USB export and tools
 
-- [ ] 5.1 Pioneer: smart lists as snapshots, said in the summary; deck-following lists left out with a note
+- [x] 5.1 Pioneer: smart lists as snapshots, said in the summary; deck-following lists left out with a note
 - [ ] 5.2 Engine DJ: real smart lists when every rule fits, else a snapshot
-- [ ] 5.3 MCP and `opendj` command line: create and edit smart lists by search text, scope, limit and sort
+- [x] 5.3 MCP and `opendj` command line: create and edit smart lists by search text, scope, limit and sort
 
 ## 6. Docs
 
