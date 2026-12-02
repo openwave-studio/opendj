@@ -32,7 +32,9 @@ pub mod pair_mixes;
 pub mod playlist_files;
 pub mod query;
 pub mod relocate;
+pub mod rules;
 pub mod sets;
+pub mod smart;
 pub mod stages;
 pub mod tags;
 
@@ -335,6 +337,8 @@ pub struct Playlist {
     /// The icon the DJ picked for it by name (see [`LIST_ICONS`]); None for
     /// its kind's own.
     pub icon: Option<String>,
+    /// How many of its tracks a smart list keeps, and which; None for all.
+    pub limit: Option<smart::Limit>,
 }
 
 /// Icons a crate can wear in the sidebar, by the name the library keeps.
@@ -606,8 +610,14 @@ impl Library {
         // Tracks once hidden from the Inbox (a stage since retired) go back
         // to it; quarantine is the way to put a track aside now.
         db.execute_batch("UPDATE tracks SET stage = 'inbox' WHERE stage = 'dismissed'")?;
-        // A list's colour and icon, which the DJ picks in the sidebar.
-        for (name, definition) in [("color", "color INTEGER"), ("icon", "icon TEXT")] {
+        // A list's colour and icon, which the DJ picks in the sidebar, and a
+        // smart list's limit.
+        for (name, definition) in [
+            ("color", "color INTEGER"),
+            ("icon", "icon TEXT"),
+            ("limit_count", "limit_count INTEGER"),
+            ("limit_by", "limit_by TEXT"),
+        ] {
             let has = db
                 .prepare("SELECT 1 FROM pragma_table_info('playlists') WHERE name = ?1")?
                 .exists([name])?;
@@ -1376,7 +1386,8 @@ impl Library {
     /// children, siblings in order.
     pub fn playlists(&self) -> Result<Vec<Playlist>, Error> {
         let mut q = self.db.prepare(
-            "SELECT id, parent, name, kind, query, created, source, color, icon
+            "SELECT id, parent, name, kind, query, created, source, color, icon,
+                    limit_count, limit_by
                  FROM playlists ORDER BY position, id",
         )?;
         let all: Vec<Playlist> = q
@@ -1391,6 +1402,15 @@ impl Library {
                     source: r.get(6)?,
                     color: r.get::<_, Option<i64>>(7)?.map(|c| c as u32 & 0xff_ffff),
                     icon: r.get(8)?,
+                    limit: match (r.get::<_, Option<i64>>(9)?, r.get::<_, Option<String>>(10)?) {
+                        (Some(n), Some(by)) if n > 0 => {
+                            smart::LimitBy::from_name(&by).map(|by| smart::Limit {
+                                count: n as u32,
+                                by,
+                            })
+                        }
+                        _ => None,
+                    },
                 })
             })?
             .collect::<Result<_, _>>()?;
@@ -1443,6 +1463,19 @@ impl Library {
         self.db.execute(
             "UPDATE playlists SET query = ?2 WHERE id = ?1",
             params![id, query.trim()],
+        )?;
+        Ok(())
+    }
+
+    /// Changes how many of its tracks a smart list keeps; None keeps all.
+    pub fn set_limit(&self, id: i64, limit: Option<smart::Limit>) -> Result<(), Error> {
+        self.db.execute(
+            "UPDATE playlists SET limit_count = ?2, limit_by = ?3 WHERE id = ?1",
+            params![
+                id,
+                limit.map(|l| l.count as i64),
+                limit.map(|l| l.by.name())
+            ],
         )?;
         Ok(())
     }
@@ -3791,6 +3824,27 @@ mod tests {
         for end in ["", "-wal", "-shm"] {
             let _ = std::fs::remove_file(format!("{}{end}", path.display()));
         }
+    }
+
+    #[test]
+    fn a_smart_list_keeps_its_limit() {
+        let lib = Library::in_memory().unwrap();
+        let id = lib.create_smart_list("Peak", None, "bpm:124-128").unwrap();
+        let limit = smart::Limit {
+            count: 50,
+            by: smart::LimitBy::Random(9),
+        };
+        lib.set_limit(id, Some(limit)).unwrap();
+        let get = || {
+            lib.playlists()
+                .unwrap()
+                .into_iter()
+                .find(|p| p.id == id)
+                .unwrap()
+        };
+        assert_eq!(get().limit, Some(limit));
+        lib.set_limit(id, None).unwrap();
+        assert_eq!(get().limit, None);
     }
 
     #[test]

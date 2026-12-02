@@ -769,6 +769,11 @@ pub struct Browser {
     menu_lists: Vec<track_menu::MenuList>,
     /// The crates each track is in, by track id.
     crates: HashMap<usize, Vec<String>>,
+    /// The DJ's playlists and crates each track is in, by track id, for
+    /// `list:`.
+    lists: HashMap<usize, Vec<String>>,
+    /// How many tracks each limited smart list keeps, by its id.
+    smart_limits: HashMap<i64, opendj_library::smart::Limit>,
     /// Empty crates and entries for removed tracks.
     list_report: opendj_library::sets::ListReport,
     /// Hot cue controls per deck: enabled and position.
@@ -1508,6 +1513,8 @@ impl Browser {
             played: played::Played::new(registry),
             menu_lists: Vec::new(),
             crates: HashMap::new(),
+            lists: HashMap::new(),
+            smart_limits: HashMap::new(),
             list_report: Default::default(),
             hotcues: std::array::from_fn(|d| {
                 (1..=NUM_HOTCUES)
@@ -5822,6 +5829,7 @@ impl Browser {
             duplicates: Some(&self.duplicates),
             health: Some(&self.health),
             crates: Some(&self.crates),
+            lists: Some(&self.lists),
         }
     }
 
@@ -5958,7 +5966,7 @@ impl Browser {
                 .into_iter()
                 .filter(|&t| self.at_stage(&self.library[t], *stage, dir.as_deref()))
                 .collect(),
-            Contents::Query(q) => self.search(&Query::parse(q), None),
+            Contents::Query(q) => self.smart_tracks(i, q),
             Contents::Health(Some(Check::Duplicate)) => self.dupe_rows(None),
             Contents::Dupes(case) => self.dupe_rows(Some(*case)),
             Contents::Health(Some(check)) => self.health_tracks(*check),
@@ -5981,22 +5989,62 @@ impl Browser {
                         .any(|x| opendj_engine::same_tag(&x.name, l))
                 })
                 .collect(),
-            Contents::Folder => {
-                let depth = self.nodes[i].depth;
-                let mut ids = Vec::new();
-                for j in i + 1..self.nodes.len() {
-                    if self.nodes[j].depth <= depth || self.nodes[j].history != node.history {
-                        break;
-                    }
-                    for t in self.node_tracks(j) {
-                        if !ids.contains(&t) {
-                            ids.push(t);
-                        }
-                    }
+            Contents::Folder => self.folder_tracks(i, false),
+        }
+    }
+
+    /// The tracks in the lists below folder node `i`, each once; with
+    /// `lists_only`, smart lists' tracks left out (a smart list scoped to
+    /// its folder looks through the folder's other lists).
+    fn folder_tracks(&self, i: usize, lists_only: bool) -> Vec<usize> {
+        let node = &self.nodes[i];
+        let mut ids = Vec::new();
+        let mut seen = HashSet::new();
+        for j in i + 1..self.nodes.len() {
+            let n = &self.nodes[j];
+            if n.depth <= node.depth || n.history != node.history {
+                break;
+            }
+            if lists_only && matches!(n.contents, Contents::Query(_) | Contents::Folder) {
+                continue;
+            }
+            for t in self.node_tracks(j) {
+                if seen.insert(t) {
+                    ids.push(t);
                 }
-                ids
             }
         }
+        ids
+    }
+
+    /// The tracks of the smart list at node `i` with search `q`: what it
+    /// finds (in its folder's lists, when scoped to them), then its limit.
+    fn smart_tracks(&self, i: usize, q: &str) -> Vec<usize> {
+        let query = Query::parse(q);
+        let mut found = if query.in_parent() {
+            let depth = self.nodes[i].depth;
+            let parent = (0..i)
+                .rev()
+                .find(|&j| self.nodes[j].depth < depth)
+                .filter(|&j| {
+                    matches!(self.nodes[j].contents, Contents::Folder)
+                        && self.nodes[j].kind != KIND_SECTION
+                });
+            match parent {
+                Some(p) => self.search(&query, Some(&self.folder_tracks(p, true))),
+                // At the top level: the whole collection.
+                None => self.search(&query, None),
+            }
+        } else {
+            self.search(&query, None)
+        };
+        let limit = self.nodes[i]
+            .playlist
+            .and_then(|id| self.smart_limits.get(&id));
+        if let Some(limit) = limit {
+            limit.apply(&mut found, |t| &self.library[t]);
+        }
+        found
     }
 
     /// The tracks of the selected node, with Spotify tracks matched to the

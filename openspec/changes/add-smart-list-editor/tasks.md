@@ -2,9 +2,9 @@
 
 ## 1. Search language and storage
 
-- [ ] 1.1 Brackets group terms in the search; `list:` matches tracks in a playlist or crate by name (`list:=name` for that one only)
-- [ ] 1.2 Operators the chips need (is not, none of, not in the last, dates before / after) and a rules model that reads from and writes to search text; terms it can't show become a Search text chip
-- [ ] 1.3 Scope (whole collection, parent folder, picked lists or crates, a stage), limit and sort stored with the smart list
+- [x] 1.1 Brackets group terms in the search; `list:` matches tracks in a playlist or crate by name (`list:=name` for that one only)
+- [x] 1.2 Operators the chips need (is not, none of, not in the last, dates before / after) and a rules model that reads from and writes to search text; terms it can't show become a Search text chip
+- [x] 1.3 Scope (whole collection, parent folder, picked lists or crates, a stage), limit and sort stored with the smart list
 
 ## 2. Rule chips
 
