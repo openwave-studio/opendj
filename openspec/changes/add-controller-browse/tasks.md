@@ -1,10 +1,16 @@
 # Tasks
 
+## 0. Categories
+
+- [ ] 0.1 Controller category (DJ, Pad, Keyboard, Synth, Groove box, General) from the mapping's `category` attribute or a guess, with tests
+- [ ] 0.2 Settings › Controllers: list grouped by category, category menu per device (saved)
+- [ ] 0.3 Bundled mappings state their category
+
 ## 1. Browse actions
 
-- [ ] 1.1 `[Browse]` move, enter, back, column, load, load_deck, target; per-controller target (Library, Instrument, Focus) from the mapping's `browse` attribute, with tests
+- [ ] 1.1 `[Browse]` move, step, enter, back, column, load, load_deck, target; per-controller target (Library, Instrument, Focus) starting from the category, with tests
 - [ ] 1.2 Library and Jam answer the Library target with the keyboard browsing rules; `[Library]` controls become aliases
-- [ ] 1.3 Instrument presets answer the Instrument target: groups column, step without sounding, load on enter; `[Instrument1]` preset controls become aliases
+- [ ] 1.3 Instrument presets answer the Instrument target: groups column, knob turns show names and load on enter, next/previous buttons load at once; `[Instrument1]` preset controls become aliases
 - [ ] 1.4 Focus target follows the last clicked or typed-in pane or preset picker (deck and plugin panel)
 
 ## 2. Feedback
