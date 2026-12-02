@@ -112,10 +112,7 @@ pub fn read_syx(bytes: &[u8]) -> Result<Vec<Voice>, String> {
         b if b.len() == 4096 => b,
         _ => return Err("not a DX7 cartridge or voice".into()),
     };
-    Ok(body
-        .chunks_exact(SYX_SIZE)
-        .map(|c| c.try_into().unwrap_or([0; SYX_SIZE]))
-        .collect())
+    Ok(body.as_chunks::<SYX_SIZE>().0.to_vec())
 }
 
 /// Packs a single voice from the DX7's 155-byte unpacked form into the
