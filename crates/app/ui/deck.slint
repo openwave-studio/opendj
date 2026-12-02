@@ -1650,8 +1650,10 @@ export component Header inherits Rectangle {
     // overview image's pixel size, so the header grew with each render.
     out property <length> fixed-height: compact ? 92px : 108px;
     height: fixed-height;
-    // Cover, title, info and overview share one black box.
-    background: Theme.well;
+    // Cover, title, info and overview share one panel, lit from above like
+    // the deck's keys below it, so it sits on the same level as them.
+    background: @linear-gradient(180deg, Theme.panel.brighter(0.06) 0%, Theme.panel.darker(0.12) 100%);
+    Rectangle { y: 0px; height: 1px; background: Theme.key-hi; }
 
     HorizontalLayout {
         padding: 6px;
