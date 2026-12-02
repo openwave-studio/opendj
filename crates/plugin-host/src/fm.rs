@@ -83,9 +83,9 @@ const FACTORY_TYPES: [&str; 96] = [
     "Bass", "Bass", "Bass", "Bass", "Bass", "Bass", "Bass", "Bass", "Bass", "Bass", "Bass", "Pluck",
     "Lead", "Lead", "Lead", "Lead", "Brass", "FX", "FX", "Lead", "FX", "FX", "FX", "Pad", "Pad",
     "Pad", "Pad", "Pad", "Pad", "Pad", "Arp", "Pluck", // Keys and Mallets.
-    "Keys", "Keys", "Keys", "Keys", "Keys", "Keys", "Keys", "Keys", "Keys", "Keys", "Keys", "Pluck",
-    "Pluck", "Pluck", "Keys", "Keys", "Pluck", "Pluck", "Pluck", "Pluck", "Pluck", "Pluck",
-    "Pluck", "FX", "Drums", "Drums", "Drums", "Drums", "Drums", "Drums", "Drums", "Drums",
+    "Keys", "Keys", "Keys", "Keys", "Keys", "Keys", "Keys", "Keys", "Keys", "Keys", "Keys",
+    "Pluck", "Pluck", "Pluck", "Keys", "Keys", "Pluck", "Pluck", "Pluck", "Pluck", "Pluck",
+    "Pluck", "Pluck", "FX", "Drums", "Drums", "Drums", "Drums", "Drums", "Drums", "Drums", "Drums",
     // Organ, Pad and Orchestra.
     "Keys", "Keys", "Keys", "Keys", "Keys", "Keys", "Keys", "Keys", "Pad", "Pad", "Pad", "Pad",
     "Pad", "Pad", "Pad", "Pad", "Pad", "Pad", "Pad", "Pad", "Pad", "Pad", "Pad", "Strings",
