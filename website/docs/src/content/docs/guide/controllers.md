@@ -172,8 +172,14 @@ how many controls each has; **Normal | SHIFT** switches to what the controls
 do with SHIFT held; the search finds a control by any of its columns. Point
 at a row and its control lights up on screen, and the other way round; ×
 takes a mapping away. The **Light** column has a green dot when the
-control's light shows something and a dash when it has none: click it to
-turn the light off, or on, lit while the control's own function is on. The column folds away with ›, and the tab on the
+control's light shows something and a dash when it has none. Click it for
+the light's panel: **Follows** its function (lit while the function is on)
+or a **Level meter** (a deck or Main, above a level such as 75%), the
+**Colour** from what the controller's lights can show (red, amber and green
+on a Xone K2, the ring colours on a Midi Fighter Twister; plain on and off
+on a DDJ-FLX4), **Turn off**, or **Back to mapping**. Give a column of three
+or four buttons meter lights at rising levels, green at the bottom and red at
+the top, and they make a level meter on any controller. The column folds away with ›, and the tab on the
 window's edge brings it back. When the window is wide enough the column sits
 beside everything else; otherwise it covers the right side.
 
@@ -258,6 +264,8 @@ in the Controller Editor and a guide page:
   DJ2GO2 Touch, Party Mix (and MKII), Scratch and V7.
 - **Hercules:** DJControl Inpulse 200, 200 MK2, 300, 300 MK2 and 500, Jogvision, Mix and Mix Ultra.
 - **Reloop:** Mixtour, Mixtour Pro, Ready, Buddy, Mixon 4, Mixon 8 Pro, Beatpad, Beatpad 2, Beatmix, Beatmix 2/4, Terminal Mix 2/4, Mixage, Elite, Digital Jockey 2, Jockey 3 ME, RP-8000 and RP-8000 MK2.
+- **Akai Professional:** APC Key 25 mk2 and APC mini mk2, for the instrument
+  deck and Groove Box.
 - **Others:** Allen & Heath Xone:K2 and DJ TechTools Midi Fighter Twister.
 
 The DDJ-REV1 and DDJ-REV7 are coming.
