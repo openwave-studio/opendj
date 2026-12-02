@@ -73,6 +73,7 @@ mod keep_going;
 mod knob_label;
 mod lastfm;
 mod layouts;
+mod light_edit;
 mod list_picker;
 mod list_text;
 mod live_trace;
@@ -107,6 +108,7 @@ mod quit_prompt;
 mod remote;
 mod remote_deck;
 mod room_eq;
+mod sample_store;
 mod sampler;
 mod sandbox;
 mod scrobble;
@@ -3411,6 +3413,10 @@ impl Gpu {
             let vocals = wave_look::show_vocals();
             let needle = wave_look::needle();
             let stem_layout = wave_look::stem_layout();
+            let real_wave = wave_look::real_wave();
+            for v in self.scrolling.iter_mut() {
+                v.set_real_wave(real_wave);
+            }
             for v in self.scrolling.iter_mut().chain(self.overview.iter_mut()) {
                 v.set_style(style);
                 v.set_stem_layout(stem_layout);
