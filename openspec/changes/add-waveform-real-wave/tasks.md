@@ -2,14 +2,14 @@
 
 ## 1. Real wave shape
 
-- [ ] 1.1 Waveform crate: the column cache (detail.rs) used at every zoom up to about 32 bars across when Shape is Real wave, within the per-frame budget; summary beyond that and while columns wait
-- [ ] 1.2 Shader: signed fill at all zooms with per-slice band colour (no smoothing), a thin line from about half a millisecond a pixel; half waveforms from the bottom edge
-- [ ] 1.3 Wave panel: SHAPE row (Mirrored | Real wave), hidden with 3-Band, saved as `waveform_shape`; user guide
+- [x] 1.1 Waveform crate: the column cache (detail.rs) used at every zoom up to about 32 bars across when Shape is Real wave, within the per-frame budget; summary beyond that and while columns wait
+- [x] 1.2 Shader: signed fill at all zooms with per-slice band colour (no smoothing); neighbouring columns share a sample, so zoomed right in the wave reads as a thin line; half waveforms from the bottom edge
+- [x] 1.3 Wave panel: SHAPE row (Mirrored | Real wave), hidden with 3-Band, saved as `waveform_shape`; user guide
 
 ## 2. Mono style
 
-- [ ] 2.1 Mono style: one tint shaded dim to near white by the band shares, on large waveforms and overviews; saved as `waveform_color` 4
-- [ ] 2.2 Color row for Mono: Accent (default, follows the accent), White, Custom (accent picker swatches and custom colour), saved as `waveform_mono_tint`
+- [x] 2.1 Mono style: one tint shaded dim to near white by the band shares, on large waveforms and overviews; saved as `waveform_color` 4
+- [x] 2.2 Color row for Mono: Accent (default, follows the accent), White, Custom (accent picker swatches and custom colour), saved as `waveform_mono_tint`
 
 ## 3. Trace texture
 
