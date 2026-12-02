@@ -382,6 +382,16 @@ export component Jog inherits Rectangle {
             }
         }
     }
+    // The platter: lit from above, a soft shadow under it.
+    Rectangle {
+        border-radius: self.width / 2;
+        background: @linear-gradient(180deg, Theme.platter-top 0%, Theme.platter-bottom 100%);
+        border-width: 1px;
+        border-color: Theme.key-hi;
+        drop-shadow-blur: 10px;
+        drop-shadow-offset-y: 3px;
+        drop-shadow-color: Theme.s-000000a0;
+    }
     // A thin track round a matte centre, as on the mixer's knobs: the
     // progress lilac, the sticker a short tick across the track.
     Arc { width: parent.width; height: parent.height; r: 45; from: 0deg; to: 359.9deg; stroke: Theme.n-3a3a3f; stroke-width: max(2px, 2px * scale); }
@@ -2531,10 +2541,13 @@ component PadFace inherits Rectangle {
     in property <bool> flush;
     property <bool> narrow: root.width < 72px;
     border-radius: flush ? 0px : Theme.pad-radius;
-    background: pressed && !empty && !off ? Theme.control-pressed
+    property <color> fill: pressed && !empty && !off ? Theme.control-pressed
         : lit ? Theme.pad-fill-lit
         : empty || off ? Theme.pad-fill-empty
         : hover ? Theme.pad-fill-hover : Theme.pad-fill;
+    // Flush: lit from above like the knobs (a pressed pad sits flat).
+    background: flush && !(pressed && !empty && !off) ? @linear-gradient(180deg, fill.brighter(0.2) 0%, fill.darker(0.08) 100%) : fill;
+    if flush && !(pressed && !empty && !off): Rectangle { y: 0px; height: 1px; background: Theme.key-hi; }
     property <length> margin: root.narrow ? 7px : 10px;
     // The name and the line, 24 px together, centred.
     Text {
@@ -3098,7 +3111,7 @@ component StemMixButtons inherits Rectangle {
                 }
             }
         }
-        Rectangle { width: 1px; background: Theme.n-2c2c31; }
+        Rectangle { width: 1px; background: root.flat ? Theme.key-bed : Theme.n-2c2c31; }
         // Acapella: a handheld mic.
         Rectangle {
             width: flat ? 36px : 43px;
@@ -3159,9 +3172,9 @@ export component LoopUnit inherits Rectangle {
         // A loop of any length: IN on the nearest beat lights while the
         // waveform marks the loop out; OUT closes it, and it turns lilac.
         StepperPart { width: 34px; index: in-index; text: "IN"; font-size: 11px; fill: pending ? Theme.pill-hover : transparent; label-color: pending ? Theme.text : Theme.text-dim; tour-id: group + ",loop_in"; }
-        Rectangle { width: 1px; background: Theme.n-2c2c31; }
+        Rectangle { width: 1px; background: root.flat ? Theme.key-bed : Theme.n-2c2c31; }
         StepperPart { width: 33px; index: out-index; text: "OUT"; font-size: 11px; fill: looping ? Theme.lit-fill : transparent; label-color: looping ? Theme.lilac-text : Theme.text-dim; tour-id: group + ",loop_out"; }
-        Rectangle { width: 1px; background: Theme.n-2c2c31; }
+        Rectangle { width: 1px; background: root.flat ? Theme.key-bed : Theme.n-2c2c31; }
         StepperPart { width: 20px; index: Controls.resolve(group, "loop_halve"); text: "‹"; font-size: 15px; label-color: Theme.text-dim; tour-id: group + ",loop_halve"; }
         StepperPart { horizontal-stretch: 1; index: Controls.resolve(group, "beatloop_activate"); text: info.loop-size; font-size: 12px; label-color: looping ? Theme.loop : Theme.text; tour-id: group + ",beatloop_activate"; }
         StepperPart { width: 20px; index: Controls.resolve(group, "loop_double"); text: "›"; font-size: 15px; label-color: Theme.text-dim; tour-id: group + ",loop_double"; }
@@ -3177,18 +3190,18 @@ export component PadTab inherits Rectangle {
     in property <bool> on;
     callback clicked(shift: bool);
     callback menu();
-    // Text on the block's top line, the open one underlined in lilac.
+    // In the flush block: keys over the pad columns, the closed ones like
+    // empty pads, the open one lighter and joined to its pads, a folder tab.
     in property <bool> flush;
     property <bool> shift;
+    property <color> key: on ? Theme.pad-fill-lit : ta.has-hover ? Theme.pad-fill-hover : Theme.pad-fill-empty;
     height: 20px;
     border-radius: flush ? 0px : Theme.pad-radius;
-    background: flush ? (ta.has-hover && !on ? Theme.pill-hover : transparent)
+    border-top-left-radius: flush ? 2px : Theme.pad-radius;
+    border-top-right-radius: flush ? 2px : Theme.pad-radius;
+    background: flush ? @linear-gradient(180deg, key.brighter(on ? 0.12 : 0.15) 0%, on ? Theme.pad-fill.brighter(0.2) : key.darker(0.08) 100%)
         : on ? Theme.tab-on : ta.has-hover ? Theme.pill-hover : transparent;
-    if flush && on: Rectangle {
-        y: parent.height - 2px;
-        height: 2px;
-        background: Theme.accent;
-    }
+    if flush: Rectangle { x: 2px; y: 0px; width: parent.width - 4px; height: 1px; background: Theme.key-hi; }
     Text {
         x: 4px;
         width: parent.width - 8px;
@@ -3232,7 +3245,7 @@ component PadTabs inherits Rectangle {
     // between), a line under them.
     in property <bool> flush;
     property <int> menu-tab;
-    height: flush ? 23px : 24px;
+    height: flush ? 25px : 24px;
     // The pads' width: four of at most 120px with 5px between, centred.
     property <length> grid-w: flush ? root.width : min(root.width, 4 * 120px + 15px);
     property <length> tab-w: flush ? (grid-w - 3px) / 4 : (grid-w - 4px - 6px) / 4;
@@ -3242,19 +3255,16 @@ component PadTabs inherits Rectangle {
         border-radius: Theme.small-radius;
         background: Theme.tab-strip;
     }
+    // Flush: a recessed strip, the line under it the block's bed.
     if flush: Rectangle {
-        background: Theme.tab-strip;
-    }
-    if flush: Rectangle {
-        y: root.height - 1px;
-        height: 1px;
-        background: Theme.n-2c2c31;
+        background: Theme.key-bed;
     }
     for i in 4: PadTab {
         x: flush ? i * (tab-w + 1px) : (root.width - grid-w) / 2 + 2px + i * (tab-w + 2px);
         y: flush ? 0px : 2px;
+        // The open one runs over the line under the row, into its pads.
         width: tab-w;
-        height: flush ? 22px : 20px;
+        height: flush ? (root.selected == first + i ? 25px : 24px) : 20px;
         flush: root.flush;
         text: names[slots[first + i]];
         on: root.selected == first + i;
@@ -3419,7 +3429,7 @@ component PadPage inherits VerticalLayout {
     if page != 3: grid := Rectangle {
         vertical-stretch: 1;
         // Flush: the block's lines show between the pads.
-        background: root.flush ? Theme.n-2c2c31 : transparent;
+        background: root.flush ? Theme.key-bed : transparent;
         property <length> gap: root.flush ? 1px : 5px;
         // The largest a pad gets either way: square where the deck is
         // tall enough, a little wide where it is short. (Sizing them
@@ -3598,7 +3608,9 @@ component SideCell inherits Rectangle {
     in property <bool> on;
     in property <string> tip;
     callback clicked();
-    background: on ? Theme.lit-fill : ta.has-hover && text != "" ? Theme.pill-hover : Theme.tab-strip;
+    property <color> fill: on ? Theme.lit-fill : ta.has-hover && text != "" ? Theme.pad-fill-hover : Theme.pad-fill-empty;
+    background: @linear-gradient(180deg, fill.brighter(0.15) 0%, fill.darker(0.08) 100%);
+    Rectangle { y: 0px; height: 1px; background: Theme.key-hi; }
     Text {
         text: root.text;
         color: root.on ? Theme.lilac-text : ta.has-hover ? Theme.text : Theme.text-dim;
@@ -3649,8 +3661,8 @@ component PadSideColumn inherits VerticalLayout {
     width: 34px;
     spacing: 0px;
     corner := Rectangle {
-        height: 22px;
-        background: Theme.tab-strip;
+        height: 24px;
+        background: Theme.key-bed;
         property <bool> on: fx-page ? hold : quantize;
         Text {
             x: fx-page ? 0px : 8px;
@@ -3752,7 +3764,7 @@ component PadSideColumn inherits VerticalLayout {
             }
         }
     }
-    Rectangle { height: 1px; background: Theme.n-2c2c31; }
+    Rectangle { height: 1px; background: Theme.key-bed; }
     SideCell {
         vertical-stretch: 1;
         text: banks ? "A" : page == 2 ? (jump-scale == 1 ? "×1" : jump-scale == 0.5 ? "×½" : "×¼")
@@ -3775,7 +3787,7 @@ component PadSideColumn inherits VerticalLayout {
             }
         }
     }
-    Rectangle { height: 1px; background: Theme.n-2c2c31; }
+    Rectangle { height: 1px; background: Theme.key-bed; }
     SideCell {
         vertical-stretch: 1;
         text: banks ? "B" : "";
@@ -3896,8 +3908,6 @@ export component Pads inherits HorizontalLayout {
     // Beat Jump's pads at full size (1), halved or quartered, page by page.
     property <float> jump-scale: 1;
     property <float> jump-scale2: 1;
-    // 2-Deck: the loop goes under the pads too, in the deck's bar.
-    in property <bool> bar: false;
     // 2-Deck's flush block: the pads edge to edge, the tabs on its top
     // line, a side column on the outer side with the banks or the page's
     // option, and a corner over it (Q, or H on Pad FX). The loop and the
@@ -3921,11 +3931,12 @@ export component Pads inherits HorizontalLayout {
         if flush: HorizontalLayout {
             vertical-stretch: 1;
             spacing: 0px;
-            if !mirrored: PadSideColumn {
+            // The side column on the pads' left on both decks.
+            PadSideColumn {
                 group: group; page: page; cue-bank: root.cue-bank; jump-scale <=> root.jump-scale; hold <=> root.hold;
                 set-panel(p) => { Controls.set-value(slot-index[tab], p); }
             }
-            if !mirrored: Rectangle { width: 1px; background: Theme.n-2c2c31; }
+            Rectangle { width: 1px; background: Theme.key-bed; }
             PadPage {
                 horizontal-stretch: 1;
                 deck: deck; group: group; info: info; slots: slots; slot-index: slot-index;
@@ -3937,17 +3948,12 @@ export component Pads inherits HorizontalLayout {
                 cue-bank: root.cue-bank;
                 hold: root.hold;
             }
-            if mirrored: Rectangle { width: 1px; background: Theme.n-2c2c31; }
-            if mirrored: PadSideColumn {
-                group: group; page: page; cue-bank: root.cue-bank; jump-scale <=> root.jump-scale; hold <=> root.hold;
-                set-panel(p) => { Controls.set-value(slot-index[tab], p); }
-            }
-            if two: Rectangle { width: 1px; background: Theme.n-2c2c31; }
-            if two && !mirrored: PadSideColumn {
+            if two: Rectangle { width: 1px; background: Theme.key-bed; }
+            if two: PadSideColumn {
                 group: group; page: page2; cue-bank: root.cue-bank; jump-scale <=> root.jump-scale2; hold <=> root.hold2;
                 set-panel(p) => { Controls.set-value(slot-index[tab2], p); }
             }
-            if two && !mirrored: Rectangle { width: 1px; background: Theme.n-2c2c31; }
+            if two: Rectangle { width: 1px; background: Theme.key-bed; }
             if two: PadPage {
                 horizontal-stretch: 1;
                 deck: deck; group: group; info: info; slots: slots; slot-index: slot-index;
@@ -3958,11 +3964,6 @@ export component Pads inherits HorizontalLayout {
                 flush: true;
                 cue-bank: root.cue-bank;
                 hold: root.hold2;
-            }
-            if two && mirrored: Rectangle { width: 1px; background: Theme.n-2c2c31; }
-            if two && mirrored: PadSideColumn {
-                group: group; page: page2; cue-bank: root.cue-bank; jump-scale <=> root.jump-scale2; hold <=> root.hold2;
-                set-panel(p) => { Controls.set-value(slot-index[tab2], p); }
             }
         }
         if !flush: HorizontalLayout {
@@ -3993,39 +3994,18 @@ export component Pads inherits HorizontalLayout {
                 jump-scale: root.jump-scale2;
             }
         }
-        // Under the pads: on 2-Deck the deck's bar, the loop unit under the
-        // middle of the pads and the open page's setting at their right
-        // edge (with two pages, each page's under its own right edge);
-        // elsewhere a slim row with the setting alone.
-        if bar && !flush: Rectangle { height: 8px; }
-        if !flush && (bar || has-setting): Rectangle {
-            height: bar ? 42px : 28px;
+        // Under the pads (not on 2-Deck, whose block has a side column):
+        // the open page's setting at the pads' right edge, with two pages
+        // each page's under its own right edge.
+        if !flush && has-setting: Rectangle {
+            height: 28px;
             // One page's width, and the pads' width in it.
             property <length> page-w: two ? (self.width - 24px) / 2 : self.width;
             property <length> gw: min(page-w, 4 * 120px + 15px);
             property <length> left: (page-w - gw) / 2;
-            // Centred under all the pads where it has room, else as far left
-            // as the setting needs.
-            // The loop unit and Instrumental | Acapella on its inner side,
-            // as one group.
-            property <length> group-w: 136px + 10px + 89px;
-            property <length> group-x: two ? (self.width - group-w) / 2
-                : left + max(0px, min((gw - group-w) / 2, gw - setting.preferred-width - 8px - group-w));
-            if bar: LoopUnit {
-                x: root.mirrored ? parent.group-x + 89px + 10px : parent.group-x;
-                y: 5px;
-                height: 32px;
-                group: group;
-                info: info;
-            }
-            if bar: StemMixButtons {
-                x: root.mirrored ? parent.group-x : parent.group-x + 136px + 10px;
-                y: 5px;
-                deck: deck;
-            }
             setting := PadSetting {
                 x: parent.left + parent.gw - self.preferred-width;
-                y: bar ? 9px : 4px;
+                y: 4px;
                 height: 24px;
                 group: group;
                 page: page;
@@ -4034,7 +4014,7 @@ export component Pads inherits HorizontalLayout {
             }
             if two: PadSetting {
                 x: parent.page-w + 24px + parent.left + parent.gw - self.preferred-width;
-                y: bar ? 9px : 4px;
+                y: 4px;
                 height: 24px;
                 group: group;
                 page: page2;
@@ -4682,8 +4662,15 @@ component DeckBar inherits Rectangle {
     property <length> auto-w: compact ? 30px : 80px;
     property <length> right-w: 136px + 1px + 73px;
     height: 30px;
-    background: Theme.tab-strip;
-    Rectangle { y: 0px; height: 1px; background: Theme.n-2c2c31; }
+    // Raised keys lit from above; the space between the two groups sunk.
+    background: @linear-gradient(180deg, Theme.pad-fill.brighter(0.12) 0%, Theme.pad-fill-empty 100%);
+    Rectangle {
+        x: root.mirrored ? root.right-w + 1px : root.sync-w + 1px + (root.hotcues ? root.auto-w + 1px : 0px);
+        width: root.width - root.right-w - 1px - root.sync-w - 1px - (root.hotcues ? root.auto-w + 1px : 0px);
+        background: Theme.key-bed;
+    }
+    Rectangle { y: 1px; height: 1px; background: Theme.key-hi; }
+    Rectangle { y: 0px; height: 1px; background: Theme.key-bed; }
     // SYNC and Auto cues from the outer edge in.
     SyncButton {
         x: mirrored ? root.width - root.sync-w : 0px;
@@ -4697,7 +4684,7 @@ component DeckBar inherits Rectangle {
         menu-right-aligned: mirrored;
         tour-id: group + ",sync_enabled";
     }
-    Rectangle { x: mirrored ? root.width - root.sync-w - 1px : root.sync-w; y: 1px; width: 1px; background: Theme.n-2c2c31; }
+    Rectangle { x: mirrored ? root.width - root.sync-w - 1px : root.sync-w; y: 1px; width: 1px; background: Theme.key-bed; }
     if hotcues: BarSegment {
         x: mirrored ? root.width - root.sync-w - 1px - root.auto-w : root.sync-w + 1px;
         y: 1px;
@@ -4709,9 +4696,9 @@ component DeckBar inherits Rectangle {
         tip: "Auto cues";
         tip-body: "Fill the pads from the track's phrases. (Not hooked up yet.)";
     }
-    if hotcues: Rectangle { x: mirrored ? root.width - root.sync-w - 2px - root.auto-w : root.sync-w + 1px + root.auto-w; y: 1px; width: 1px; background: Theme.n-2c2c31; }
+    if hotcues: Rectangle { x: mirrored ? root.width - root.sync-w - 2px - root.auto-w : root.sync-w + 1px + root.auto-w; y: 1px; width: 1px; background: Theme.key-bed; }
     // The loop and the stem buttons on the inner side.
-    Rectangle { x: mirrored ? root.right-w : root.width - root.right-w - 1px; y: 1px; width: 1px; background: Theme.n-2c2c31; }
+    Rectangle { x: mirrored ? root.right-w : root.width - root.right-w - 1px; y: 1px; width: 1px; background: Theme.key-bed; }
     LoopUnit {
         x: mirrored ? 74px : root.width - root.right-w;
         y: 1px;
@@ -4720,7 +4707,7 @@ component DeckBar inherits Rectangle {
         group: group;
         info: info;
     }
-    Rectangle { x: mirrored ? 73px : root.width - 74px; y: 1px; width: 1px; background: Theme.n-2c2c31; }
+    Rectangle { x: mirrored ? 73px : root.width - 74px; y: 1px; width: 1px; background: Theme.key-bed; }
     StemMixButtons {
         x: mirrored ? 0px : root.width - 73px;
         y: 1px;
@@ -10028,7 +10015,7 @@ export component Deck inherits Rectangle {
                     padding-top: 6px;
                     JogColumn { vertical-stretch: 1; group: group; info: info; tint: tint; spin: spin; mirrored: true; }
                 }
-                if mirrored: Rectangle { width: 1px; background: Theme.n-2c2c31; }
+                if mirrored: Rectangle { width: 1px; background: Theme.key-bed; }
                 VerticalLayout {
                     horizontal-stretch: 1;
                     spacing: 0px;
@@ -10042,9 +10029,9 @@ export component Deck inherits Rectangle {
                             alignment: stretch;
                             HorizontalLayout { alignment: center; vertical-stretch: 1; Pitch { group: group; info: info; tint: tint; sync: false; } }
                         }
-                        if !mirrored: Rectangle { width: 1px; background: Theme.n-2c2c31; }
+                        if !mirrored: Rectangle { width: 1px; background: Theme.key-bed; }
                         pads := Pads { deck: deck; group: group; info: info; flush: true; mirrored: mirrored; two: LibraryEdit.window-width >= 2000px; horizontal-stretch: 1; }
-                        if mirrored: Rectangle { width: 1px; background: Theme.n-2c2c31; }
+                        if mirrored: Rectangle { width: 1px; background: Theme.key-bed; }
                         if mirrored: VerticalLayout {
                             width: 82px;
                             padding-top: 7px;
@@ -10054,7 +10041,7 @@ export component Deck inherits Rectangle {
                     }
                     DeckBar { deck: deck; group: group; info: info; tint: tint; mirrored: mirrored; hotcues: pads.on-hotcues; }
                 }
-                if !mirrored: Rectangle { width: 1px; background: Theme.n-2c2c31; }
+                if !mirrored: Rectangle { width: 1px; background: Theme.key-bed; }
                 if !mirrored: VerticalLayout {
                     padding-left: 8px;
                     padding-right: 8px;
@@ -10062,6 +10049,9 @@ export component Deck inherits Rectangle {
                     JogColumn { vertical-stretch: 1; group: group; info: info; tint: tint; spin: spin; }
                 }
             }
+            // A groove between the header and the deck's controls.
+            if !groove && !looper && !remix && live == 0: Rectangle { y: 0px; height: 2px; background: Theme.key-groove; }
+            if !groove && !looper && !remix && live == 0: Rectangle { y: 2px; height: 1px; background: Theme.key-hi; }
         }
     }
 
