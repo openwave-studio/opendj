@@ -88,17 +88,19 @@ presets, with its screen showing what plays. See its page under
 
 To see what every control does, press **Edit** next to a controller in
 **Settings › Controllers**. The editor opens on that controller's mapping;
-pick another at the top. Its controls are listed in three columns: the control
-you press (with the layer it works in, such as SHIFT, a pad mode or a bank),
-what it does, and the MIDI message it sends. They're grouped into sections
-(Deck, Pads, Mixer, Effects, Browser, More) with smaller sections inside, such
-as Hot cues and Loops under Pads. Click a heading to open or close it. Search
-the list by any of those words.
+pick another at the top. Its controls are in the same table as in Map mode:
+**Ch** (the MIDI channel), **Control** (the note, such as D#2, or CC 21, with
+a chip for SHIFT or another layer), **Target** (Deck 1, Mixer, Library…) and
+**Action**, sorted by channel. **Normal | SHIFT** switches to what the
+controls do with SHIFT held, the chips over the table pick a target, with
+how many controls each has, and the search finds a row by any of its words.
 
 - **Picture.** For the [popular controllers](../controllers/index.md#popular-controllers),
   a drawing of the controller is on the left, with every control in about the
-  place it sits. Point at a part to name it, and click it to list only what
-  it does, with the messages it sends and the lights it shows.
+  place it sits: filled lilac when the mapping uses it, only outlined when it
+  doesn't, glowing when its row is selected. Point at a part to name it, and
+  click it to list only what it does, with the messages it sends and the
+  lights it shows.
 - **Press to find.** With the controller plugged in, press or turn a control
   and the list jumps to it.
 - **Lights** lists what each LED shows, and **Options** how the controller
@@ -120,7 +122,10 @@ the list by any of those words.
 - **Advanced**, folded under the function, sets when the row acts (press,
   release, long press, tap or double press, so one button can do more than one
   thing), how a button is read, the knob type (absolute, or one of the endless
-  kinds), pick-up for knobs and faders, and invert. Each has a short hint.
+  kinds) and invert. A knob or fader also has **Range** (the part of the
+  control it covers, such as 0% to 50% for a filter that should only go half
+  way) and **Smoothing** for one that jitters; an endless encoder has
+  **Speed**, how far each click moves. Each has a short hint.
   A row run by the mapping's script can be given a plain function too; the
   script keeps running the other controls.
 - **Scripts, shift and modes.** **Does**, at the top of the panel, picks
@@ -185,7 +190,9 @@ for the row you click: what it **Does** (a function, a line of openDJscript,
 or a shift or mode switch), the function and the deck it acts on, **Only
 when** (the modifiers that must be held), and under Advanced when it acts
 (press, release, long press…), how a button behaves (toggle, hold…), the
-knob type (absolute or one of the endless kinds) and **Invert**. Changes are
+knob type (absolute or one of the endless kinds), **Range** and
+**Smoothing** for knobs and faders, **Speed** for endless encoders, and
+**Invert**. Changes are
 saved as you make them and the table updates.
 
 Starting Map mode keeps a copy of the mapping in use: **Restore backup** in
