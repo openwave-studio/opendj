@@ -91,7 +91,8 @@ To see what every control does, press **Edit** next to a controller in
 pick another at the top. Its controls are in the same table as in Map mode:
 **Ch** (the MIDI channel), **Control** (the note, such as D#2, or CC 21, with
 a chip for SHIFT or another layer), **Target** (Deck 1, Mixer, Library…) and
-**Action**, sorted by channel. **Normal | SHIFT** switches to what the
+**Action**, sorted by channel, and the **Light** column as in Map mode.
+**Normal | SHIFT** switches to what the
 controls do with SHIFT held, the chips over the table pick a target, with
 how many controls each has, and the search finds a row by any of its words.
 
@@ -122,7 +123,10 @@ how many controls each has, and the search finds a row by any of its words.
 - **Advanced**, folded under the function, sets when the row acts (press,
   release, long press, tap or double press, so one button can do more than one
   thing), how a button is read, the knob type (absolute, or one of the endless
-  kinds), pick-up for knobs and faders, and invert. Each has a short hint.
+  kinds) and invert. A knob or fader also has **Range** (the part of the
+  control it covers, such as 0% to 50% for a filter that should only go half
+  way) and **Smoothing** for one that jitters; an endless encoder has
+  **Speed**, how far each click moves. Each has a short hint.
   A row run by the mapping's script can be given a plain function too; the
   script keeps running the other controls.
 - **Scripts, shift and modes.** **Does**, at the top of the panel, picks
@@ -167,7 +171,9 @@ most DJ controllers groups it by deck. The chips over it pick a target, with
 how many controls each has; **Normal | SHIFT** switches to what the controls
 do with SHIFT held; the search finds a control by any of its columns. Point
 at a row and its control lights up on screen, and the other way round; ×
-takes a mapping away. The column folds away with ›, and the tab on the
+takes a mapping away. The **Light** column has a green dot when the
+control's light shows something and a dash when it has none: click it to
+turn the light off, or on, lit while the control's own function is on. The column folds away with ›, and the tab on the
 window's edge brings it back. When the window is wide enough the column sits
 beside everything else; otherwise it covers the right side.
 
@@ -187,7 +193,9 @@ for the row you click: what it **Does** (a function, a line of openDJscript,
 or a shift or mode switch), the function and the deck it acts on, **Only
 when** (the modifiers that must be held), and under Advanced when it acts
 (press, release, long press…), how a button behaves (toggle, hold…), the
-knob type (absolute or one of the endless kinds) and **Invert**. Changes are
+knob type (absolute or one of the endless kinds), **Range** and
+**Smoothing** for knobs and faders, **Speed** for endless encoders, and
+**Invert**. Changes are
 saved as you make them and the table updates.
 
 Starting Map mode keeps a copy of the mapping in use: **Restore backup** in
