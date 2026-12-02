@@ -78,7 +78,7 @@ pub fn databases() -> Vec<PathBuf> {
     .map(|d| base.join(d).join("komplete.db3"))
     .filter_map(|p| Some((std::fs::metadata(&p).ok()?.modified().ok()?, p)))
     .collect();
-    found.sort_by(|a, b| b.0.cmp(&a.0));
+    found.sort_by_key(|a| std::cmp::Reverse(a.0));
     found.into_iter().map(|(_, p)| p).collect()
 }
 
@@ -223,7 +223,7 @@ pub fn read_file(path: &Path) -> Result<Found, String> {
             f.seek(SeekFrom::Current(skip)).map_err(|e| e.to_string())?;
             continue;
         }
-        if size > MAX_CHUNK || size < 4 {
+        if !(4..=MAX_CHUNK).contains(&size) {
             return Err("it is damaged".into());
         }
         let mut data = vec![0u8; size as usize + (size & 1) as usize];
