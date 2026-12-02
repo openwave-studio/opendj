@@ -988,6 +988,10 @@ during a set: **Slow down** (one core, resting between tracks; high
 quality stems rest between parts of a track, unless a deck is waiting for
 them), **Pause** (it waits until the decks stop) or **Keep going**.
 
-The track list's **Stems** column (right-click the header to show it) says
-where each track's high quality stems are: **Waiting**, the percent done,
+In the track list, a small **HQ** ring left of the title shows a track's
+high quality stems: grey and filling while they are made, closed once they
+are ready (the gray analysis dot takes its place while the track waits to
+be analysed). A track not analysed yet shows a faint dashed line where its
+mini waveform will be. The **Stems** column (right-click the header to show
+it) says where each track's high quality stems are in words: **Waiting**, the percent done,
 **Paused**, **Ready** or **Failed**.
