@@ -8,18 +8,18 @@
 
 ## 2. Rule chips
 
-- [ ] 2.1 One rule chip and popover (operator menu, value picker, Remove Rule) shared by the filter bar and smart lists
-- [ ] 2.2 Clicking a smart list loads its rules into the filter bar (titled Rules); chips, + any field, Match all / any; the list and count follow each change
-- [ ] 2.3 Save overwrites the smart list, ▾ Save as New Smart List…, Revert; leaving with unsaved changes asks Save / Discard
-- [ ] 2.4 Scope chip first in the row; New Smart Playlist on a folder or crate starts scoped to it
-- [ ] 2.5 Save on the filter bar: asks for a name (suggested from the chips) and a folder before saving; no raw search in the header
-- [ ] 2.6 Limit chip: N tracks by most played, least played, newest, highest rated, last played or random, with Reshuffle
+- [x] 2.1 One rule chip and popover (operator menu, value picker, Remove Rule) shared by the filter bar and smart lists
+- [x] 2.2 Clicking a smart list loads its rules into the filter bar (titled Rules); chips, + any field, Match all / any; the list and count follow each change
+- [x] 2.3 Save overwrites the smart list, ▾ Save as New Smart List…, Revert; leaving with unsaved changes asks Save / Discard
+- [x] 2.4 Scope chip first in the row; New Smart Playlist on a folder or crate starts scoped to it
+- [x] 2.5 Save on the filter bar: asks for a name (suggested from the chips) and a folder before saving; no raw search in the header
+- [x] 2.6 Limit chip: N tracks by most played, least played, newest, highest rated, last played or random, with Reshuffle
 
 ## 3. Sidebar
 
-- [ ] 3.1 New Smart Playlist in any folder; smart lists move like other lists; the Smart Lists folder becomes an ordinary folder
-- [ ] 3.2 Smart list icon, live count, green dot for lists that follow the playing deck
-- [ ] 3.3 Duplicate, Make a Playlist and Edit as search text on the list menu
+- [x] 3.1 New Smart Playlist in any folder; smart lists move like other lists; the Smart Lists folder becomes an ordinary folder
+- [x] 3.2 Smart list icon, live count, green dot for lists that follow the playing deck
+- [x] 3.3 Duplicate, Make a Playlist and Edit as search text on the list menu
 
 ## 4. Imports
 

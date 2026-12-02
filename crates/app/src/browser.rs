@@ -60,6 +60,7 @@ mod prep;
 mod rail_order;
 mod recordings;
 mod rekordbox_xml;
+mod rules;
 mod sets;
 mod side_tabs;
 mod sidelist;
@@ -532,6 +533,8 @@ fn smart_node(p: &opendj_library::Playlist, depth: i32) -> Node {
 
 /// Folder kinds the tree draws (see `Folder` in library.slint).
 const KIND_FOLDER: i32 = 1;
+/// Green, in `COLOR_NAMES`: a smart list that follows the playing deck.
+const GREEN: usize = 3;
 const KIND_LIST: i32 = 2;
 const KIND_SMART: i32 = 3;
 const KIND_WANTED: i32 = 4;
@@ -774,6 +777,10 @@ pub struct Browser {
     lists: HashMap<usize, Vec<String>>,
     /// How many tracks each limited smart list keeps, by its id.
     smart_limits: HashMap<i64, opendj_library::smart::Limit>,
+    /// The selected smart list's rules, while they are on the filter bar.
+    rules: Option<rules::RuleEdit>,
+    /// A smart list left with changes, waiting for Save or Discard.
+    leaving: Option<rules::Leaving>,
     /// Empty crates and entries for removed tracks.
     list_report: opendj_library::sets::ListReport,
     /// Hot cue controls per deck: enabled and position.
@@ -1515,6 +1522,8 @@ impl Browser {
             crates: HashMap::new(),
             lists: HashMap::new(),
             smart_limits: HashMap::new(),
+            rules: None,
+            leaving: None,
             list_report: Default::default(),
             hotcues: std::array::from_fn(|d| {
                 (1..=NUM_HOTCUES)
@@ -2293,6 +2302,12 @@ impl Browser {
         let w = with.clone();
         edit.on_start_smart_list(move || w(&|b| b.start_smart_list()));
         let w = with.clone();
+        edit.on_copy_smart_list(move |i, fixed| {
+            let row = std::cell::Cell::new(-1);
+            w(&|b| row.set(b.copy_smart_list(i.max(0) as usize, fixed)));
+            row.get()
+        });
+        let w = with.clone();
         edit.on_rule_at(move |i| {
             let rule = RefCell::new(String::new());
             w(&|b| *rule.borrow_mut() = b.rule_at(i as usize));
@@ -2370,6 +2385,7 @@ impl Browser {
         {
             self.current_node = n;
         }
+        self.sync_rules();
         self.health_status.clear();
         self.close_cleanup();
         self.search.clear();
@@ -2383,6 +2399,69 @@ impl Browser {
         self.refresh_tree();
         self.refresh_filter_ui();
         self.refresh_rows();
+    }
+
+    /// Copies the smart list at `row` of the tree beside it: as another
+    /// smart list with its rules and limit, or (`fixed`) as a playlist of
+    /// the tracks it has now. Returns the copy's row, to name it.
+    fn copy_smart_list(&mut self, row: usize, fixed: bool) -> i32 {
+        let Some(&i) = self.visible_nodes.get(row) else {
+            return -1;
+        };
+        let n = &self.nodes[i];
+        let (Contents::Query(q), Some(id)) = (&n.contents, n.playlist) else {
+            return -1;
+        };
+        let Some(parent) = self
+            .db
+            .as_ref()
+            .and_then(|db| db.playlists().ok())
+            .and_then(|all| all.into_iter().find(|p| p.id == id))
+            .map(|p| p.parent)
+        else {
+            return -1;
+        };
+        let taken: Vec<&str> = self
+            .nodes
+            .iter()
+            .filter(|n| n.playlist.is_some())
+            .map(|n| n.name.as_str())
+            .collect();
+        let name = untaken_name(&format!("{} copy", n.name), &taken);
+        let tracks: Vec<usize> = if fixed {
+            self.smart_tracks(i, q)
+                .into_iter()
+                .map(|t| self.library[t].id)
+                .collect()
+        } else {
+            Vec::new()
+        };
+        let limit = self.smart_limits.get(&id).copied();
+        let q = q.clone();
+        let Some(db) = &mut self.db else { return -1 };
+        let made = if fixed {
+            match parent {
+                Some(p) => db.create_playlist(&name, Some(p), PlaylistKind::List),
+                None => db.create_top_playlist(&name),
+            }
+            .and_then(|copy| db.add_to_playlist(copy, &tracks).map(|_| copy))
+        } else {
+            db.create_smart_list(&name, parent, &q)
+                .and_then(|copy| db.set_limit(copy, limit).map(|_| copy))
+        };
+        match made {
+            Ok(copy) => {
+                self.reload_tree(Some(copy));
+                self.visible_nodes
+                    .iter()
+                    .position(|&n| n == self.current_node)
+                    .map_or(-1, |p| p as i32)
+            }
+            Err(e) => {
+                eprintln!("can't copy the smart list: {e}");
+                -1
+            }
+        }
     }
 
     /// The search of the smart list at `row` of the tree.
@@ -3950,7 +4029,6 @@ impl Browser {
         let mut locked: HashMap<i64, Option<String>> = HashMap::new();
         let mut in_crates: HashSet<i64> = HashSet::new();
         let mut sessions = Vec::new();
-        let mut smart = Vec::new();
         // The DJ's crates and crate folders, their playlists and folders,
         // and other apps' lists (with the DJ's own made inside them before
         // they were read-only), each under its heading.
@@ -3979,11 +4057,6 @@ impl Browser {
                 in_crates.insert(p.id);
             }
             let node = match p.kind {
-                // Smart lists at the top level go under "Smart Lists".
-                PlaylistKind::Smart if p.parent.is_none() && !lock => {
-                    smart.push(p);
-                    continue;
-                }
                 PlaylistKind::Smart => smart_node(p, d),
                 PlaylistKind::History if p.parent.is_some() => {
                     sessions.push(p);
@@ -4027,10 +4100,6 @@ impl Browser {
         sections.extend(crate_rows);
         sections.push(Node::new("Playlists", 0, KIND_SECTION, Contents::Folder));
         sections.extend(playlist_rows);
-        if !smart.is_empty() {
-            sections.push(Node::new("Smart Lists", 1, KIND_FOLDER, Contents::Folder));
-            sections.extend(smart.into_iter().map(|p| smart_node(p, 2)));
-        }
         // What other apps and the files' own tags bring, kept apart from the
         // DJ's lists: read-only, as the next import makes it again.
         let generated = imported_tree(&self.library);
@@ -4186,6 +4255,7 @@ impl Browser {
                 depth = self.nodes[i].depth;
             }
         }
+        self.sync_rules();
         self.refresh_tree();
         self.refresh_rows();
     }
@@ -4214,7 +4284,32 @@ impl Browser {
             .map(|n| n.name.as_str())
             .collect();
         let name = |base: &str| untaken_name(base, &taken);
+        // A smart playlist from a crate's menu goes beside it, looking in it.
+        let at_crate = usize::try_from(at)
+            .ok()
+            .and_then(|row| self.visible_nodes.get(row))
+            .filter(|&&n| self.nodes[n].kind == KIND_CRATE && !self.nodes[n].locked)
+            .copied();
         let made = match (what, parent) {
+            (4, _) if at_crate.is_some() => {
+                let n = at_crate.unwrap();
+                let depth = self.nodes[n].depth;
+                let beside = (0..n)
+                    .rev()
+                    .find(|&j| self.nodes[j].depth < depth)
+                    .and_then(|j| self.nodes[j].playlist);
+                let name_of = &self.nodes[n].name;
+                db.create_smart_list(
+                    &name(&format!("{name_of} smart playlist")),
+                    beside,
+                    &format!("crate:=\"{}\"", name_of.replace('"', "")),
+                )
+            }
+            // In a folder, it looks in the folder's lists.
+            (4, Some(parent)) => {
+                db.create_smart_list(&name("New smart playlist"), Some(parent), "in:parent")
+            }
+            (4, None) => db.create_smart_list(&name("New smart playlist"), None, ""),
             (0, parent) => db.create_crate(&name("New crate"), parent),
             (1, parent) => db.create_playlist(&name("New folder"), parent, PlaylistKind::Folder),
             (3, _) => db.create_crate_folder(&name("New folder")),
@@ -5526,6 +5621,7 @@ impl Browser {
         self.health_status.clear();
         self.close_cleanup();
         self.close_page();
+        self.sync_rules();
         self.refresh_tree();
         self.refresh_rows();
         self.fetch_current_playlist();
@@ -5677,7 +5773,11 @@ impl Browser {
                     bundle: matches!(n.contents, Contents::InboxAlbum(_)),
                     picked: n.playlist.is_some_and(|p| self.list_picks.contains(&p)),
                     separator: n.separator,
-                    color: n.color.map_or(-1, |c| c as i32),
+                    color: match &n.contents {
+                        // A smart list that follows the playing deck: green.
+                        Contents::Query(q) if Query::parse(q).uses_deck() => GREEN as i32,
+                        _ => n.color.map_or(-1, |c| c as i32),
+                    },
                     icon: match n.contents {
                         Contents::Health(Some(c)) if n.kind == KIND_AREA => {
                             self.check_state(c) as i32
@@ -5717,6 +5817,9 @@ impl Browser {
                         Contents::Dupes(case) => self.dupe_tracks(Some(*case)).len() as i32,
                         Contents::Ignored => self.ignored_tracks().len() as i32,
                         Contents::Quarantine => self.removed as i32,
+                        Contents::Query(q) if self.saved() && self.tree == COLLECTION => {
+                            self.smart_tracks(i, q).len() as i32
+                        }
                         Contents::Tags if n.kind == KIND_AREA => tags_to_roll_up as i32,
                         Contents::Lists => {
                             (self.list_report.lists - self.list_report.tidy()) as i32
@@ -6017,30 +6120,42 @@ impl Browser {
         ids
     }
 
+    /// The tracks of the lists in the folder node `i` sits in, for a smart
+    /// list scoped to its folder; None at the top level (the whole
+    /// collection).
+    fn parent_tracks(&self, i: usize) -> Option<Vec<usize>> {
+        let depth = self.nodes[i].depth;
+        let parent = (0..i)
+            .rev()
+            .find(|&j| self.nodes[j].depth < depth)
+            .filter(|&j| {
+                matches!(self.nodes[j].contents, Contents::Folder)
+                    && self.nodes[j].kind != KIND_SECTION
+            })?;
+        Some(self.folder_tracks(parent, true))
+    }
+
     /// The tracks of the smart list at node `i` with search `q`: what it
     /// finds (in its folder's lists, when scoped to them), then its limit.
     fn smart_tracks(&self, i: usize, q: &str) -> Vec<usize> {
-        let query = Query::parse(q);
-        let mut found = if query.in_parent() {
-            let depth = self.nodes[i].depth;
-            let parent = (0..i)
-                .rev()
-                .find(|&j| self.nodes[j].depth < depth)
-                .filter(|&j| {
-                    matches!(self.nodes[j].contents, Contents::Folder)
-                        && self.nodes[j].kind != KIND_SECTION
-                });
-            match parent {
-                Some(p) => self.search(&query, Some(&self.folder_tracks(p, true))),
-                // At the top level: the whole collection.
-                None => self.search(&query, None),
-            }
-        } else {
-            self.search(&query, None)
+        // The list whose rules are on the bar follows the chips.
+        let editing = self
+            .rules
+            .as_ref()
+            .filter(|r| i == self.current_node && self.nodes[i].playlist == Some(r.id));
+        let text = match editing {
+            Some(_) => self.rules_text(),
+            None => q.to_string(),
         };
-        let limit = self.nodes[i]
-            .playlist
-            .and_then(|id| self.smart_limits.get(&id));
+        let query = Query::parse(&text);
+        let scope = query.in_parent().then(|| self.parent_tracks(i)).flatten();
+        let mut found = self.search(&query, scope.as_deref());
+        let limit = match editing {
+            Some(r) => r.limit,
+            None => self.nodes[i]
+                .playlist
+                .and_then(|id| self.smart_limits.get(&id).copied()),
+        };
         if let Some(limit) = limit {
             limit.apply(&mut found, |t| &self.library[t]);
         }
