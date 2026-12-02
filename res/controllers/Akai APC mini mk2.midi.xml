@@ -1,18 +1,25 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  Akai APC mini mk2 (Control, Contr, MIDIIN2): openDJ's instrument deck and Groove Box from the APC, not the DJ
-  decks. The keys or note pads play the instrument over the APC's other
-  MIDI port (Keys / Notes), which has no mapping. What each control does is
-  in Akai-APC-mk2-scripts.js. Messages and colours from Akai's published
-  communication protocol.
+  Akai APC mini mk2: openDJ's instrument deck and Groove Box from the APC, not
+  the DJ decks. The keys or note pads play the instrument over the APC's
+  other MIDI port (Keys / Notes), which has no mapping. What each control
+  does is in Akai-APC-mk2-scripts.js. Messages and colours from Akai's
+  published communication protocol.
 -->
 <MixxxControllerPreset mixxxVersion="2.4.0" schemaVersion="1">
     <info>
-        <name>Akai APC mini mk2 (Control, Contr, MIDIIN2)</name>
+        <name>Akai APC mini mk2</name>
         <author>openDJ</author>
         <description>Plays openDJ's instrument deck and Groove Box: the 8 faders set the instrument's knobs, the grid holds the Groove Box's pads, its rows and mutes, the instrument's step sequencer and its pads.</description>
+        <!-- openDJ: the Control port only (macOS, Linux, Windows); the
+             Keys / Notes port is left to play the instrument deck. -->
+        <ports>
+            <port>APC mini mk2 Control</port>
+            <port>APC mini mk2 Contr</port>
+            <port>MIDIIN2 (APC mini mk2)</port>
+        </ports>
     </info>
-    <controller id="APCminimk2">
+    <controller id="APCminimk2" category="pads">
         <scriptfiles>
             <file filename="Keyboard-Instrument.js" functionprefix="" />
             <file filename="Akai-APC-mk2-scripts.js" functionprefix="APCminimk2" />

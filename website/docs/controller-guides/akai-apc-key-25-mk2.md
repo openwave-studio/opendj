@@ -7,11 +7,6 @@ the instrument deck, as any keyboard does, and its **Control** port runs
 this mapping for the pads, knobs and buttons. Put an instrument on a deck,
 and a Groove Box on another, and play.
 
-On Windows the two ports are named "APC Key 25 mk2" and "MIDIIN2 (APC Key
-25 mk2)", and openDJ can't tell from the names which is which. Set the
-first one to **Play instruments** in **Settings › Controllers** and leave
-this mapping on the second.
-
 Nobody has tried it on the hardware yet, so it's marked Beta. If you have
 one, [tell us how it goes](https://github.com/openwave-studio/opendj/issues/new?template=controller.yml).
 
