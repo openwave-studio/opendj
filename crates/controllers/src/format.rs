@@ -79,7 +79,7 @@ impl Midi {
         }
     }
 
-    fn key(&self) -> (u8, u8) {
+    pub fn key(&self) -> (u8, u8) {
         (self.status, self.number)
     }
 }
@@ -114,6 +114,10 @@ pub struct Row {
     pub takeover: Option<String>,
     /// The part of the control's range the hardware covers, 0 to 1.
     pub range: Option<(f64, f64)>,
+    /// How much a knob or fader's moves are smoothed, 0 to 0.9.
+    pub smooth: f64,
+    /// An encoder's steps times this; 0 for as sent.
+    pub speed: f64,
     /// Kept but doing nothing, greyed in the editor.
     pub off: bool,
     /// The action as the other app wrote it.
@@ -143,6 +147,8 @@ impl Row {
             action,
             takeover: None,
             range: None,
+            smooth: 0.0,
+            speed: 0.0,
             off: false,
             original: String::new(),
             note: String::new(),
@@ -374,6 +380,8 @@ impl Row {
             action,
             takeover,
             range,
+            smooth: o.remove("smooth").and_then(|v| v.as_f64()).unwrap_or(0.0),
+            speed: o.remove("speed").and_then(|v| v.as_f64()).unwrap_or(0.0),
             off: take_bool(&mut o, "off"),
             original: take_str(&mut o, "original"),
             note: take_str(&mut o, "note"),
@@ -414,6 +422,12 @@ impl Row {
         }
         if let Some((a, b)) = self.range {
             o.insert("range".into(), json!([a, b]));
+        }
+        if self.smooth > 0.0 {
+            o.insert("smooth".into(), json!(self.smooth));
+        }
+        if self.speed > 0.0 {
+            o.insert("speed".into(), json!(self.speed));
         }
         if self.off {
             o.insert("off".into(), json!(true));
@@ -1120,6 +1134,11 @@ impl OpenDjMapping {
                 when: row.when,
                 name: row.name.clone(),
                 description: row.description.clone(),
+                feel: crate::mapping::Feel {
+                    range: row.range,
+                    smooth: row.smooth.clamp(0.0, 0.9),
+                    speed: row.speed.max(0.0),
+                },
                 ..Default::default()
             };
             match &row.action {
@@ -1155,14 +1174,28 @@ impl OpenDjMapping {
                                 },
                             );
                         }
-                        None => push(
-                            &mut m,
-                            row.midi.key(),
-                            Input {
+                        None => {
+                            let input = Input {
                                 options: Options::new(bits),
                                 ..input
-                            },
-                        ),
+                            };
+                            // A controller that lets go with a Note Off
+                            // sends it on its own status: the row hears it
+                            // as the release, so CUE, bend and hot cues
+                            // learned on a pad let go. Over a base, the
+                            // note-on row took the base's own note-off
+                            // binding away above. A file standing alone
+                            // (a Mixxx mapping read in) says its note-offs
+                            // itself.
+                            let off = (0x80 | (row.midi.status & 0x0F), row.midi.number);
+                            if base.is_some()
+                                && row.midi.status & 0xF0 == 0x90
+                                && !own_messages.contains(&off)
+                            {
+                                push(&mut m, off, input.clone());
+                            }
+                            push(&mut m, row.midi.key(), input)
+                        }
                     }
                 }
                 Action::Js { function, group } => push(
@@ -1223,7 +1256,8 @@ impl OpenDjMapping {
 
         for light in lights.iter().filter(|l| !l.off) {
             let key = light.midi.key();
-            if !matches!(light.source, LightSource::Js(_) | LightSource::Nothing) {
+            // `Nothing` turns the base's light on this message off.
+            if !matches!(light.source, LightSource::Js(_)) {
                 m.outputs.retain(|o| (o.status, o.control) != key);
             }
         }
@@ -1285,6 +1319,21 @@ mod tests {
     use super::*;
 
     #[test]
+    fn a_rows_feel_round_trips_and_reaches_its_input() {
+        let v = json!({ "midi": "B0 13", "bind": "[Channel1],volume", "range": [0.2, 0.8], "smooth": 0.5, "speed": 2.0 });
+        let row = Row::from_json(&v).unwrap();
+        assert_eq!(row.range, Some((0.2, 0.8)));
+        assert_eq!((row.smooth, row.speed), (0.5, 2.0));
+        let back = row.to_json();
+        assert_eq!(back["smooth"], json!(0.5));
+        assert_eq!(back["speed"], json!(2.0));
+        assert_eq!(back["range"], json!([0.2, 0.8]));
+        let plain =
+            Row::from_json(&json!({ "midi": "B0 13", "bind": "[Channel1],volume" })).unwrap();
+        assert!(plain.to_json().get("smooth").is_none());
+    }
+
+    #[test]
     fn midi_text_round_trips() {
         for t in ["90 0B", "B0 00+B0 20", "E1"] {
             assert_eq!(Midi::parse(t).unwrap().text(), t);
@@ -1306,6 +1355,27 @@ mod tests {
         let built = m.build(None, Path::new("."));
         assert_eq!(built.inputs[&(0x9E, 0x0F)].len(), 2);
         assert_eq!(built.inputs[&(0x8E, 0x0F)].len(), 2);
+    }
+
+    /// Over a base, a control bound to a note hears that note's Note Off
+    /// too, so a pad learned for CUE lets go of the preview when released.
+    #[test]
+    fn bound_notes_hear_their_note_off() {
+        let dir = crate::default_mappings_dir().expect("bundled mappings");
+        let base = Mapping::load(&dir.join("Pioneer-DDJ-FLX4.midi.xml")).unwrap();
+        let mut m = OpenDjMapping::new("Pads");
+        m.rows = vec![Row::bind(
+            Midi::new(0x9F, 0x7E),
+            "[Channel1],cue_default",
+            &[],
+        )];
+        let built = m.build(Some(&base), &dir);
+        let off = &built.inputs[&(0x8F, 0x7E)];
+        assert_eq!(off.len(), 1);
+        assert_eq!(
+            (off[0].group.as_str(), off[0].key.as_str()),
+            ("[Channel1]", "cue_default")
+        );
     }
 
     #[test]

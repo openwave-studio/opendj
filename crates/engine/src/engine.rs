@@ -100,6 +100,9 @@ impl EngineInput {
 
 /// Track seconds one unit of `jog_search` moves the play position by.
 const JOG_SECONDS: f64 = 0.01;
+
+/// How far the KEY button shifts a deck's key, in semitones either way.
+const KEY_MATCH_RANGE: i32 = 2;
 /// `jog` works as in Mixxx (RateControl::getJogFactor): each unit adds a
 /// tenth of itself to the speed for one engine block, averaged over the
 /// last 25 blocks. Counted in 10 ms blocks, as `jog_bend` is, that is this
@@ -298,6 +301,8 @@ struct Deck {
     eject_edge: Edge,
     sync_edge: Edge,
     was_synced: bool,
+    /// The key shift the KEY button set, while it holds.
+    key_matched_pitch: Option<f64>,
     /// Playing when sync last looked, so `sync_on_play` sees PLAY pressed.
     played_for_sync: bool,
     /// Followed a synced leader last buffer.
@@ -2157,6 +2162,7 @@ impl Engine {
             eject_edge: Edge::default(),
             sync_edge: Edge::default(),
             was_synced: false,
+            key_matched_pitch: None,
             played_for_sync: false,
             following: false,
             sync_speed: None,
@@ -2538,6 +2544,7 @@ impl Engine {
                     if held_bpm.is_none() {
                         self.match_bpm_on_load(deck, &track);
                     }
+                    self.decks[deck].key_matched_pitch = None;
                     self.match_key_on_load(deck, &track);
                     // The headphones follow the deck the DJ just loaded, as
                     // VirtualDJ's pflOnSelect does. The cue never reaches
@@ -2777,7 +2784,7 @@ impl Engine {
 
     /// The Link instance, to turn on and off off the audio thread (see
     /// [`crate::link::watch`]).
-    pub(crate) fn link_handle(&self) -> Arc<rusty_link::AblLink> {
+    pub(crate) fn link_handle(&self) -> Arc<crate::ablink::AblLink> {
         self.link.handle()
     }
 
@@ -2816,6 +2823,35 @@ impl Engine {
                     d.c.pitch.set(unshifted.shift_to_match(theirs) as f64);
                 }
             }
+            // key_match: the KEY button, up to two semitones; again, back.
+            let d = &mut self.decks[i];
+            if d.c.key_match_edge.pressed(&d.c.key_match) {
+                if d.key_matched_pitch.take().is_some() {
+                    d.c.pitch.set(0.0);
+                } else {
+                    let theirs =
+                        other.and_then(|o| Key::from_mixxx_number(self.decks[o].c.key.get()));
+                    let d = &mut self.decks[i];
+                    if let (Some(mine), Some(theirs)) = (d.file_key, theirs) {
+                        let unshifted = mine.playing(0.0, d.speed(), d.c.keylock.get_bool());
+                        if let Some(shift) = unshifted.shift_to_key_match(theirs, KEY_MATCH_RANGE) {
+                            d.c.pitch.set(shift as f64);
+                            if shift != 0 {
+                                d.c.keylock.set_bool(true);
+                            }
+                            d.key_matched_pitch = Some(shift as f64);
+                        }
+                    }
+                }
+            }
+            let d = &mut self.decks[i];
+            // Any other key change, or a new track, ends the match.
+            if d.key_matched_pitch
+                .is_some_and(|p| p != d.c.pitch.get() || d.file_key.is_none())
+            {
+                d.key_matched_pitch = None;
+            }
+            d.c.key_matched.set_bool(d.key_matched_pitch.is_some());
             let just_synced = synced[i] && !self.decks[i].was_synced;
             let following = synced[i] && self.sync_leader != Some(i);
             let d = &mut self.decks[i];
@@ -4914,6 +4950,7 @@ mod tests {
     }
 
     /// Runs the engine in real time, as Link's clock does.
+    #[cfg_attr(any(feature = "no-link", not(feature = "link")), allow(dead_code))]
     fn run_live(engine: &mut Engine, seconds: f64) {
         let mut buf = vec![0.0f32; 512 * 2];
         let start = Instant::now();
@@ -4971,6 +5008,8 @@ mod tests {
         assert!(link_off_beat(8.1, 8.0, 4.0, Some(2.0)));
     }
 
+    // Needs the real Link (the `no-link` stand-in never joins a session).
+    #[cfg(all(feature = "link", not(feature = "no-link")))]
     #[test]
     fn ableton_link_follows_the_master_deck() {
         let (reg, mut engine, mut input) = setup();
@@ -6120,6 +6159,37 @@ mod tests {
     }
 
     #[test]
+    fn key_button_matches_and_undoes() {
+        let (reg, mut engine, mut input) = setup();
+        let c = |k: &str| reg.get("[Channel2]", k).unwrap();
+        load(&mut input, 0, tone_track(440.0, "Am"));
+        load(&mut input, 1, tone_track(440.0, "Ab"));
+        run(&mut engine, 0.05);
+        // Ab (4B) against Am (8A): one down to G (9B), with key lock.
+        c("key_match").set_bool(true);
+        run(&mut engine, 0.02);
+        c("key_match").set_bool(false);
+        assert_eq!(c("pitch").get(), -1.0);
+        assert!(c("keylock").get_bool());
+        assert!(c("key_matched").get_bool());
+        assert_eq!(Key::from_mixxx_number(c("key").get()), Key::parse("G"));
+        // Pressed again: back to its own key.
+        c("key_match").set_bool(true);
+        run(&mut engine, 0.02);
+        c("key_match").set_bool(false);
+        run(&mut engine, 0.02);
+        assert_eq!(c("pitch").get(), 0.0);
+        assert!(!c("key_matched").get_bool());
+        // A shift by hand ends the match.
+        c("key_match").set_bool(true);
+        run(&mut engine, 0.02);
+        c("key_match").set_bool(false);
+        c("pitch").set(1.0);
+        run(&mut engine, 0.02);
+        assert!(!c("key_matched").get_bool());
+    }
+
+    #[test]
     fn matches_keys_on_load() {
         let (reg, mut engine, mut input) = setup();
         let c = |k: &str| reg.get("[Channel2]", k).unwrap();
@@ -7206,6 +7276,36 @@ mod tests {
         press("hotcue_5_activate");
         run(&mut engine, 0.02);
         assert!(c("loop_enabled").get_bool());
+    }
+
+    /// Hot cues 9 to 16 (bank B) load with the track and play like 1 to 8.
+    #[test]
+    fn hot_cues_nine_to_sixteen() {
+        let (reg, mut engine, mut input) = setup();
+        let c = |k: &str| reg.get("[Channel1]", k).unwrap();
+        let mut t = (*short_track(120.0, 10.0)).clone();
+        t.info.hotcues = vec![Hotcue {
+            number: 11,
+            seconds: 6.0,
+            name: "Vocal".into(),
+            end: None,
+            color: None,
+        }];
+        load(&mut input, 0, Arc::new(t));
+        run(&mut engine, 0.02);
+        assert!(c("hotcue_12_enabled").get_bool());
+        assert_eq!(c("hotcue_12_position").get(), 6.0);
+        assert_eq!(c("hotcue_page").get(), 0.0);
+        c("hotcue_12_activate").set_bool(true);
+        c("hotcue_12_activate").set_bool(false);
+        run(&mut engine, 0.1);
+        let at = engine.decks[0].seconds();
+        assert!((6.0..6.5).contains(&at), "at {at}");
+        // An empty pad in bank B sets its cue at the play position.
+        c("hotcue_16_activate").set_bool(true);
+        c("hotcue_16_activate").set_bool(false);
+        run(&mut engine, 0.02);
+        assert!(c("hotcue_16_enabled").get_bool());
     }
 
     #[test]
