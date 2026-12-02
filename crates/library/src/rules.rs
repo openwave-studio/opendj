@@ -122,6 +122,11 @@ const NUMBERS: [&str; 5] = ["bpm", "rating", "played", "year", "duration"];
 const DATES: [&str; 2] = ["added", "lastplayed"];
 
 /// A word as a rule of its own, or None when it isn't one.
+/// A word that says where a smart list looks: `in:parent`, `stage:x`.
+fn is_scope(word: &str) -> bool {
+    word.starts_with("in:") || word.starts_with("stage:")
+}
+
 fn word_rule(word: &str) -> Option<Rule> {
     if word.eq_ignore_ascii_case("~deck") {
         return Some(Rule {
@@ -233,6 +238,32 @@ impl Rules {
     /// Reads a search as rules; what they can't show goes in `rest`.
     pub fn parse(text: &str) -> Rules {
         let alts = alternatives(text);
+        // `in:parent (a | b)`: the scope always holds, any of the rest.
+        if let [units] = alts.as_slice() {
+            let (scope, others): (Vec<&Unit>, Vec<&Unit>) = units
+                .iter()
+                .partition(|u| matches!(u, Unit::Word(w) if is_scope(w)));
+            if let (
+                [_, ..],
+                [Unit::Group {
+                    negated: false,
+                    words,
+                }],
+            ) = (scope.as_slice(), others.as_slice())
+            {
+                let inner = Rules::parse(&words.join(" "));
+                if inner.any {
+                    let mut rules: Vec<Rule> =
+                        scope.iter().filter_map(|u| word_rule(&u.text())).collect();
+                    rules.extend(inner.rules);
+                    return Rules {
+                        any: true,
+                        rules,
+                        rest: inner.rest,
+                    };
+                }
+            }
+        }
         let any = alts.len() > 1;
         if any && alts.iter().any(|a| a.len() > 1) {
             // `a b | c`: rules can't say that; keep it as text.
@@ -276,8 +307,33 @@ impl Rules {
         }
     }
 
-    /// The search the rules stand for.
+    /// The search the rules stand for. With any of them enough, the scope
+    /// still always holds: `in:parent (a | b)`.
     pub fn text(&self) -> String {
+        let scoped = |r: &&Rule| r.field == "in" || r.field == "stage";
+        if self.any && self.rules.iter().any(|r| scoped(&r)) {
+            let scope: Vec<String> = self
+                .rules
+                .iter()
+                .filter(scoped)
+                .filter_map(|r| r.text(false))
+                .collect();
+            let rest = Rules {
+                any: true,
+                rules: self.rules.iter().filter(|r| !scoped(r)).cloned().collect(),
+                rest: self.rest.clone(),
+            }
+            .text();
+            if rest.is_empty() {
+                return scope.join(" ");
+            }
+            let rest = if rest.contains(" | ") && !rest.starts_with('(') {
+                format!("({rest})")
+            } else {
+                rest
+            };
+            return format!("{} {rest}", scope.join(" "));
+        }
         let mut parts: Vec<String> = self.rules.iter().filter_map(|r| r.text(self.any)).collect();
         let joiner = if self.any { " | " } else { " " };
         let rest = self.rest.trim();
@@ -325,6 +381,16 @@ impl Rule {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_scope_holds_with_any_rule() {
+        let r = Rules::parse("in:parent (genre:house | bpm:120-124)");
+        assert!(r.any);
+        assert_eq!(r.rules.len(), 3);
+        assert_eq!(r.rules[0].field, "in");
+        assert!(r.rest.is_empty());
+        assert_eq!(r.text(), "in:parent (genre:house | bpm:120-124)");
+    }
 
     fn round(text: &str) -> Rules {
         let r = Rules::parse(text);

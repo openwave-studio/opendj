@@ -1178,6 +1178,10 @@ impl Browser {
 
     /// A chip changed: list again and show it.
     fn filters_changed(&mut self) {
+        if self.rules.is_some() {
+            // A smart list's count in the tree follows its rules.
+            self.refresh_tree();
+        }
         self.refresh_rows();
         self.refresh_filter_ui();
     }

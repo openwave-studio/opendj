@@ -171,7 +171,18 @@ impl Browser {
         let follows = bar.follows_deck();
         bar.bpm_follow = false;
         bar.key_follow = false;
-        let mut text = bar.text(fields, None);
+        // The scope always holds, whether all rules or any are needed.
+        let scope_fields: Vec<Field> = fields
+            .iter()
+            .filter(|f| f.kind == Kind::Scope)
+            .cloned()
+            .collect();
+        let scope = Filters {
+            any: false,
+            ..bar.clone()
+        }
+        .text(&scope_fields, None);
+        let mut text = bar.text_except(fields, None, "in");
         if follows {
             text = if bar.any && !text.is_empty() {
                 format!("{text} | ~deck")
@@ -179,6 +190,10 @@ impl Browser {
                 and_text(&text, "~deck")
             };
         }
+        if bar.any && text.contains(" | ") {
+            text = format!("({text})");
+        }
+        let text = and_text(&scope, &text);
         let rest = r.rest.trim();
         if rest.is_empty() {
             text
@@ -192,9 +207,7 @@ impl Browser {
     /// The rules differ from what the smart list keeps.
     fn rules_dirty(&self) -> bool {
         self.rules.as_ref().is_some_and(|r| {
-            r.limit != r.saved_limit
-                || opendj_library::rules::Rules::parse(&self.rules_text())
-                    != opendj_library::rules::Rules::parse(&r.saved_text)
+            r.limit != r.saved_limit || !same_rules(&self.rules_text(), &r.saved_text)
         })
     }
 
@@ -212,12 +225,15 @@ impl Browser {
             return None;
         }
         let id = node.playlist?;
-        Some((
-            id,
-            node.name.clone(),
-            q.clone(),
-            self.smart_limits.get(&id).copied(),
-        ))
+        // Read afresh: the limits kept in the browser may not be loaded yet.
+        let limit = self
+            .db
+            .as_ref()
+            .and_then(|db| db.playlists().ok())
+            .and_then(|all| all.into_iter().find(|p| p.id == id))
+            .and_then(|p| p.limit)
+            .or_else(|| self.smart_limits.get(&id).copied());
+        Some((id, node.name.clone(), q.clone(), limit))
     }
 
     /// Puts the selected smart list's rules on the bar, or takes them off
@@ -379,6 +395,8 @@ impl Browser {
 
     /// The chips changed one of the rules.
     pub(super) fn rules_changed(&mut self) {
+        // The list's count in the tree follows too.
+        self.refresh_tree();
         self.refresh_rows();
         self.refresh_filter_ui();
     }
@@ -604,6 +622,18 @@ impl Browser {
         self.refresh_rows();
         self.refresh_filter_ui();
     }
+}
+
+/// Whether two searches hold the same rules, in any order (the chips
+/// write them in the bar's order, which needn't be the saved one).
+fn same_rules(a: &str, b: &str) -> bool {
+    let (a, b) = (Rules::parse(a), Rules::parse(b));
+    let texts = |r: &Rules| {
+        let mut t: Vec<String> = r.rules.iter().filter_map(|x| x.text(r.any)).collect();
+        t.sort();
+        t
+    };
+    a.any == b.any && a.rest.trim() == b.rest.trim() && texts(&a) == texts(&b)
 }
 
 /// A seed for a random pick that differs each time.
