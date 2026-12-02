@@ -10,12 +10,12 @@
 
 ## 2. Show Advanced and Settings
 
-- [ ] 2.1 Show Advanced drawer in the column for the selected row (type, acts on, button mode, invert, only when, does)
-- [ ] 2.2 The Controller Editor uses the same table and drawer beside the picture; the picture marks mapped, free and selected; the old tabs and function-grouped list go
+- [x] 2.1 Show Advanced drawer in the column for the selected row (type, acts on, button mode, invert, only when, does)
+- [x] 2.2 The Controller Editor uses the same table and drawer beside the picture; the picture marks mapped, free and selected; the function-grouped list goes (the Lights and Options tabs stay until the Light column, 4.1)
 
 ## 3. Feel
 
-- [ ] 3.1 Pick-up per binding, smoothing, speed for endless knobs, range (min/max) applied by the runtime and edited in Show Advanced
+- [x] 3.1 Smoothing, speed for endless knobs, range (min/max) applied by the runtime and edited in Show Advanced (pick-up stays on for every knob and fader, as the runtime already does)
 
 ## 4. Lights
 
