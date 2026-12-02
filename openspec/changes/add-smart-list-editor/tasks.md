@@ -24,7 +24,7 @@
 ## 4. Imports
 
 - [ ] 4.1 Music app (iTunes) smart playlists as live smart lists from their Smart Criteria
-- [ ] 4.2 Traktor smart playlists as live smart lists
+- [x] 4.2 Traktor smart playlists as live smart lists
 - [ ] 4.3 rekordbox: starts with, ends with, text in range, dates before / after, colour; VirtualDJ filter folder scope
 - [ ] 4.4 Lists whose rules don't all translate come in as fixed playlists, named in the import summary
 
