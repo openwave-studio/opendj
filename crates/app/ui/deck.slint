@@ -3600,7 +3600,7 @@ component SideCell inherits Rectangle {
 component PadSideColumn inherits VerticalLayout {
     in property <string> group;
     in property <int> page;
-    in-out property <int> cue-bank;
+    in property <int> cue-bank;
     in-out property <float> jump-scale;
     in-out property <bool> hold;
     // Puts `panel` in the page's tab.
@@ -3729,7 +3729,7 @@ component PadSideColumn inherits VerticalLayout {
             : page == 8 ? "Match the other deck's key" : page == 5 || page == 9 ? "Loop roll" : "";
         clicked => {
             if page == 0 {
-                root.cue-bank = 0;
+                Controls.set-value(Controls.resolve(group, "hotcue_page"), 0);
             } else if page == 3 {
                 Controls.set-value(sampler-page-index, 0);
             } else if page == 2 {
@@ -3750,7 +3750,7 @@ component PadSideColumn inherits VerticalLayout {
         tip: page == 0 ? "Hot cues 9–16" : page == 3 ? "Samples 9–16" : "";
         clicked => {
             if page == 0 {
-                root.cue-bank = 1;
+                Controls.set-value(Controls.resolve(group, "hotcue_page"), 1);
             } else if page == 3 {
                 Controls.set-value(sampler-page-index, 1);
             }
@@ -3870,9 +3870,10 @@ export component Pads inherits HorizontalLayout {
     // option, and a corner over it (Q, or H on Pad FX). The loop and the
     // stems go in the deck's bar (DeckBar).
     in property <bool> flush: false;
-    // Hot cues bank (0 = A, 1 = B) and Pad FX HOLD, page by page.
-    property <int> cue-bank: 0;
-    property <int> cue-bank2: 0;
+    // Hot cues bank (0 = A, 1 = B): the deck's `hotcue_page`, which a
+    // controller's pads follow too. Pad FX HOLD, page by page.
+    property <int> hotcue-page-index: Controls.resolve(group, "hotcue_page");
+    property <int> cue-bank: Controls.value(hotcue-page-index, Controls.tick);
     property <bool> hold: false;
     property <bool> hold2: false;
     // A Hot cues page is open (the bar shows ✦ Auto cues).
@@ -3888,7 +3889,7 @@ export component Pads inherits HorizontalLayout {
             vertical-stretch: 1;
             spacing: 0px;
             if !mirrored: PadSideColumn {
-                group: group; page: page; cue-bank <=> root.cue-bank; jump-scale <=> root.jump-scale; hold <=> root.hold;
+                group: group; page: page; cue-bank: root.cue-bank; jump-scale <=> root.jump-scale; hold <=> root.hold;
                 set-panel(p) => { Controls.set-value(slot-index[tab], p); }
             }
             if !mirrored: Rectangle { width: 1px; background: Theme.n-2c2c31; }
@@ -3905,12 +3906,12 @@ export component Pads inherits HorizontalLayout {
             }
             if mirrored: Rectangle { width: 1px; background: Theme.n-2c2c31; }
             if mirrored: PadSideColumn {
-                group: group; page: page; cue-bank <=> root.cue-bank; jump-scale <=> root.jump-scale; hold <=> root.hold;
+                group: group; page: page; cue-bank: root.cue-bank; jump-scale <=> root.jump-scale; hold <=> root.hold;
                 set-panel(p) => { Controls.set-value(slot-index[tab], p); }
             }
             if two: Rectangle { width: 1px; background: Theme.n-2c2c31; }
             if two && !mirrored: PadSideColumn {
-                group: group; page: page2; cue-bank <=> root.cue-bank2; jump-scale <=> root.jump-scale2; hold <=> root.hold2;
+                group: group; page: page2; cue-bank: root.cue-bank; jump-scale <=> root.jump-scale2; hold <=> root.hold2;
                 set-panel(p) => { Controls.set-value(slot-index[tab2], p); }
             }
             if two && !mirrored: Rectangle { width: 1px; background: Theme.n-2c2c31; }
@@ -3922,12 +3923,12 @@ export component Pads inherits HorizontalLayout {
                 fixed: true;
                 jump-scale: root.jump-scale2;
                 flush: true;
-                cue-bank: root.cue-bank2;
+                cue-bank: root.cue-bank;
                 hold: root.hold2;
             }
             if two && mirrored: Rectangle { width: 1px; background: Theme.n-2c2c31; }
             if two && mirrored: PadSideColumn {
-                group: group; page: page2; cue-bank <=> root.cue-bank2; jump-scale <=> root.jump-scale2; hold <=> root.hold2;
+                group: group; page: page2; cue-bank: root.cue-bank; jump-scale <=> root.jump-scale2; hold <=> root.hold2;
                 set-panel(p) => { Controls.set-value(slot-index[tab2], p); }
             }
         }
@@ -4631,7 +4632,7 @@ component BarSegment inherits Rectangle {
 }
 
 // The 2-Deck deck's bar along its foot, from the tempo column to the jog:
-// SYNC under the tempo fader, the looper, ✦ Auto cues (Hot cues only), then
+// SYNC under the tempo fader, ✦ Auto cues (Hot cues only), then
 // the loop and Instrumental | Acapella on the inner side. Segments keep
 // their widths; the space between them takes the rest, and labels go when
 // it runs out. Deck B is the mirror image.
@@ -4644,14 +4645,13 @@ component DeckBar inherits Rectangle {
     in property <bool> hotcues;
     // The tempo column's width, so SYNC sits under the fader.
     in property <length> sync-w: 82px;
-    property <bool> compact: root.width < 480px;
-    property <length> looper-w: compact ? 30px : 70px;
+    property <bool> compact: root.width < 410px;
     property <length> auto-w: compact ? 30px : 80px;
     property <length> right-w: 136px + 1px + 73px;
     height: 30px;
     background: Theme.tab-strip;
     Rectangle { y: 0px; height: 1px; background: Theme.n-2c2c31; }
-    // SYNC, the looper and Auto cues from the outer edge in.
+    // SYNC and Auto cues from the outer edge in.
     SyncButton {
         x: mirrored ? root.width - root.sync-w : 0px;
         y: 1px;
@@ -4665,20 +4665,8 @@ component DeckBar inherits Rectangle {
         tour-id: group + ",sync_enabled";
     }
     Rectangle { x: mirrored ? root.width - root.sync-w - 1px : root.sync-w; y: 1px; width: 1px; background: Theme.n-2c2c31; }
-    BarSegment {
-        x: mirrored ? root.width - root.sync-w - 1px - root.looper-w : root.sync-w + 1px;
-        y: 1px;
-        width: root.looper-w;
-        height: root.height - 1px;
-        dot: true;
-        text: "Looper";
-        compact: root.compact;
-        tip: "Looper";
-        tip-body: "Record loops over the mix. (Not hooked up yet.)";
-    }
-    Rectangle { x: mirrored ? root.width - root.sync-w - 2px - root.looper-w : root.sync-w + 1px + root.looper-w; y: 1px; width: 1px; background: Theme.n-2c2c31; }
     if hotcues: BarSegment {
-        x: mirrored ? root.width - root.sync-w - 2px - root.looper-w - root.auto-w : root.sync-w + 2px + root.looper-w;
+        x: mirrored ? root.width - root.sync-w - 1px - root.auto-w : root.sync-w + 1px;
         y: 1px;
         width: root.auto-w;
         height: root.height - 1px;
@@ -4688,7 +4676,7 @@ component DeckBar inherits Rectangle {
         tip: "Auto cues";
         tip-body: "Fill the pads from the track's phrases. (Not hooked up yet.)";
     }
-    if hotcues: Rectangle { x: mirrored ? root.width - root.sync-w - 3px - root.looper-w - root.auto-w : root.sync-w + 2px + root.looper-w + root.auto-w; y: 1px; width: 1px; background: Theme.n-2c2c31; }
+    if hotcues: Rectangle { x: mirrored ? root.width - root.sync-w - 2px - root.auto-w : root.sync-w + 1px + root.auto-w; y: 1px; width: 1px; background: Theme.n-2c2c31; }
     // The loop and the stem buttons on the inner side.
     Rectangle { x: mirrored ? root.right-w : root.width - root.right-w - 1px; y: 1px; width: 1px; background: Theme.n-2c2c31; }
     LoopUnit {
