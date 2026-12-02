@@ -13,8 +13,24 @@ Using the same controllers for DJing and for playing sounds needs one browsing m
 ## What Changes
 
 - A `[Browse]` group of actions, the same on every controller: `move` (signed steps from a knob), `step` (signed, from next/previous buttons), `enter`, `back`, `column` (signed: ◀ ▶), `load` (and `load_deck` 1-4) and `target` (cycle, or set by value).
-- Every controller gets a **category**: DJ controller, Pad controller (Launchpad, Maschine Mikro, Push, APC), Keyboard, Synth, Groove box (Circuit Tracks and the like) or General. A mapping states it (`category="dj|pad|keyboard|synth|groovebox|general"` on the controller); without one, openDJ guesses (a mapping with deck controls = DJ, a HID or MIDI keyboard = Keyboard, a profile in synths/ = Synth, else General), and the DJ can change it in Settings › Controllers. The Controllers list groups devices by category. The category only sets defaults; it doesn't limit what a mapping can do.
-- Each controller has its own **browse target**: Library, Instrument or Focus. Library always moves the library browser; Instrument always moves the instrument deck's preset list; Focus follows what the DJ last clicked or typed in (library panes, Jam column, the deck or plugin panel preset picker). The category sets the starting target: DJ controllers Library, Keyboards and Synths Instrument, Pad controllers, Groove boxes and General Focus. Any controller can change its own target with `target`. Two controllers browse different things at once.
+- Every controller gets a **category**, stated by its mapping (`category="keys|pads|assignable|surfaces|decks|mixers|standalone|sequencers|grooveboxes|synths|pedals|wind"` on the controller). Without one, openDJ guesses: a mapping with deck controls = Decks, a keyboard mapping or a device whose notes play instruments = Keys, a device with a synth profile = Synths, anything else = Assignable. The DJ can change it in Settings › Controllers, which groups devices by category. The category only sets defaults; it doesn't limit what a mapping can do.
+
+| Category | What belongs there | Examples | Starts browsing |
+| --- | --- | --- | --- |
+| Keys | Keyboard-first MIDI controllers | Arturia KeyLab, Novation Launchkey, Native Instruments Kontrol S | Instrument |
+| Pads | Finger-drumming and grid controllers | Novation Launchpad X, Akai MPD218, Ableton Push | Focus |
+| Assignable | General-purpose knobs, faders and buttons | Novation Launch Control XL, Akai MIDImix, Allen & Heath Xone:K2 | Focus |
+| Surfaces | DAW mixer, automation and transport controls | PreSonus FaderPort, Mackie Control Universal Pro, Behringer X-Touch | Focus |
+| Decks | Software DJ controllers with deck controls | Pioneer DJ DDJ-FLX4, Numark Mixtrack Platinum FX, Hercules DJControl Inpulse 500 | Library |
+| Mixers | DJ mixers with MIDI or software control | Pioneer DJ DJM-S11, Rane SEVENTY-TWO MKII | Library |
+| Standalone | All-in-one DJ systems with onboard playback | Denon DJ PRIME 4+, AlphaTheta OPUS-QUAD, Pioneer DJ XDJ-RX3 | Library |
+| Sequencers | Hardware for sequencing external instruments | Arturia KeyStep Pro, Arturia BeatStep Pro, Korg SQ-64 | Focus |
+| Grooveboxes | Pattern-based instruments with onboard sounds or samples | Akai MPC One+, Novation Circuit Tracks, Roland MC-707 | Focus |
+| Synths | Synthesizers that can double as MIDI inputs | Arturia MicroFreak, Moog Messenger, Korg minilogue xd | Instrument |
+| Pedals | Hands-free control and expression | Behringer FCB1010, BOSS FC-300 | Focus |
+| Wind | Breath-controlled MIDI instruments | Akai EWI USB, Roland Aerophone AE-20 | Instrument |
+
+- Each controller has its own **browse target**: Library, Instrument or Focus. Library always moves the library browser; Instrument always moves the instrument deck's preset list; Focus follows what the DJ last clicked or typed in (library panes, Jam column, the deck or plugin panel preset picker). The category sets the starting target (last column above). Any controller can change its own target with `target`. Two controllers browse different things at once.
 - What each action does per target:
   - Library and Jam: the same rules as keyboard browsing (add-keyboard-browsing): `move` in the pane with the keys, `enter` steps right, `back` steps left (closes a folder, else jumps to the rail), `column` moves between rail, tree and list (in Jam, between its sections), `load` loads to a free deck (Jam: the instrument to a free deck), `load_deck` loads to that deck.
   - Instrument presets: turning (`move`) walks the presets in the current group showing names only, and `enter` or `load` loads the one under the cursor, so turning past presets doesn't make every one sound; a next/previous button (`step`) loads the next or previous preset at once, as preset buttons do today. `back` and `column` go to the groups (All, Starred, Mine, sound types or a hardware synth's banks/categories) and back.

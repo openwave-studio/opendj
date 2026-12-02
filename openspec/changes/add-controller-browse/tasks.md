@@ -2,7 +2,7 @@
 
 ## 0. Categories
 
-- [ ] 0.1 Controller category (DJ, Pad, Keyboard, Synth, Groove box, General) from the mapping's `category` attribute or a guess, with tests
+- [ ] 0.1 Controller category (Keys, Pads, Assignable, Surfaces, Decks, Mixers, Standalone, Sequencers, Grooveboxes, Synths, Pedals, Wind) from the mapping's `category` attribute or a guess, with tests
 - [ ] 0.2 Settings › Controllers: list grouped by category, category menu per device (saved)
 - [ ] 0.3 Bundled mappings state their category
 
