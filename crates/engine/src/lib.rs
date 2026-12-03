@@ -39,6 +39,7 @@ pub mod hardware_synth;
 pub mod import;
 pub mod inputs;
 pub mod key;
+pub mod key_changes;
 pub mod keynet;
 /// Time-stretching a source to any speed and key (Signalsmith Stretch);
 /// openDJ Studio's audio clips play through it too.
@@ -120,7 +121,8 @@ pub use recorder::{RecordFormat, RecordSettings, Recorder};
 pub use synth::sample_library;
 pub use track::{
     hashtags, same_tag, split_tags, tag_name, Audio, Hotcue, LibraryInfo, Marker, MarkerKind,
-    OverviewSlice, Source, Track, TrackTag, Waveform, WaveformBin, MEMORY_CUE, WAVEFORM_RATE,
+    KeyTimeline, OverviewSlice, Source, Track, TrackTag, Waveform, WaveformBin, MEMORY_CUE,
+    WAVEFORM_RATE,
 };
 pub use visual::VisualPositions;
 
