@@ -178,6 +178,12 @@ impl Spectrogram {
     }
 }
 
+/// The network's 24 scores (see [`class_key`]) for part of a spectrogram
+/// from [`Spectrogram::frames`], or None when it is too short.
+pub fn scores_of(frames: &[[f32; BINS]]) -> Option<[f32; 24]> {
+    (frames.len() >= MIN_FRAMES).then(|| network().scores(frames))
+}
+
 /// A convolution with its batch norm folded in, followed by an ELU.
 struct Conv {
     out: usize,
