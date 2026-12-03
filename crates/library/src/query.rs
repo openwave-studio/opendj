@@ -791,6 +791,8 @@ impl Term {
             Test::Empty(f) => field(*f).trim().is_empty(),
             Test::Number(f, c) => {
                 let x = match f {
+                    // No steady beat: no tempo to match.
+                    NumberField::Bpm if t.info.no_beat => return false,
                     NumberField::Bpm => t.bpm,
                     NumberField::Rating => t.rating as f64,
                     NumberField::Played => t.info.play_count as f64,
@@ -827,7 +829,7 @@ impl Term {
             Test::KeyIs(k) => key() == Some(*k),
             Test::KeyMixes(k) => key().is_some_and(|own| own.compatible(*k)),
             Test::KeyMixesBy(k, m) => key().is_some_and(|own| own.mixes(*k, *m)),
-            Test::BpmNear(b) => tempos_mix(t.bpm, *b),
+            Test::BpmNear(b) => !t.info.no_beat && tempos_mix(t.bpm, *b),
             Test::MixesWithDeck => match cx.deck {
                 _ if cx.deck_track == Some(t.id) => false,
                 Some((bpm, k)) => {
@@ -836,7 +838,8 @@ impl Term {
                         // Without keys, tempo alone decides.
                         _ => true,
                     };
-                    key_ok && (bpm <= 0.0 || tempos_mix(t.bpm, bpm))
+                    // Music with no steady beat has no tempo to clash.
+                    key_ok && (bpm <= 0.0 || t.info.no_beat || tempos_mix(t.bpm, bpm))
                 }
                 None => false,
             },
@@ -1098,6 +1101,9 @@ mod tests {
         tracks[1].info.no_beat = true;
         assert_eq!(find(&tracks, "is:nobeat"), [2]);
         assert_eq!(find(&tracks, "-is:nobeat").len(), tracks.len() - 1);
+        // Its hidden tempo matches no tempo search.
+        let bpm = tracks[1].bpm;
+        assert!(!find(&tracks, &format!("bpm:{bpm}")).contains(&2));
     }
 
     fn find(tracks: &[Track], q: &str) -> Vec<usize> {

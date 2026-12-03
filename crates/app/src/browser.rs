@@ -6761,7 +6761,15 @@ impl Browser {
                     columns::TITLE_ID => a.title.cmp(b.title),
                     columns::ALBUM => a.album.cmp(b.album),
                     columns::GENRE => a.genre.cmp(b.genre),
-                    columns::BPM => a.bpm.total_cmp(&b.bpm),
+                    // Music with no steady beat sorts as one group below
+                    // every tempo, not by a tempo nobody sees.
+                    columns::BPM => {
+                        let tempo = |r: &RowData| match r.local {
+                            Some(i) if library[i].info.no_beat => -1.0,
+                            _ => r.bpm,
+                        };
+                        tempo(a).total_cmp(&tempo(b))
+                    }
                     columns::KEY_ID => columns::key_order(a.key, self.camelot)
                         .cmp(&columns::key_order(b.key, self.camelot)),
                     columns::LENGTH => a.duration.total_cmp(&b.duration),

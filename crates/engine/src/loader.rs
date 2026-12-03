@@ -286,23 +286,7 @@ impl Shared {
         Self::send_locked(&mut self.input.lock().unwrap(), cmd, &self.loaded);
     }
 
-    fn send_locked(input: &mut EngineInput, cmd: Command, loaded: &LoadedTracks) {
-        // Decks play a track that keeps no steady beat without its tempo
-        // and grid; the list the UI shows keeps them.
-        let mut cmd = match cmd {
-            Command::Load { deck, track } => Command::Load {
-                deck,
-                track: Track::for_deck(track),
-            },
-            Command::Analysed { deck, track } => Command::Analysed {
-                deck,
-                track: Track::for_deck(track),
-            },
-            Command::Regrid { deck, track } => Command::Regrid {
-                deck,
-                track: Track::for_deck(track),
-            },
-        };
+    fn send_locked(input: &mut EngineInput, mut cmd: Command, loaded: &LoadedTracks) {
         // The queue only fills if the audio callback has stalled; wait it out.
         while let Err(c) = input.send(cmd) {
             cmd = c;
@@ -971,21 +955,20 @@ mod tests {
     }
 
     #[test]
-    fn decks_play_a_track_with_no_steady_beat_without_its_grid() {
+    fn the_dj_says_a_track_keeps_no_steady_beat() {
         let loaded: LoadedTracks = Default::default();
         let mut t = (*synth::sample_library()[0]).clone();
         t.set_grid(BeatGrid::constant(90.0, 0.2));
         t.audio = Some(Arc::new(Audio::from_frames(44_100, vec![[0.0; 2]; 44_100])));
         let t = Arc::new(t);
-        assert!(Arc::ptr_eq(&Track::for_deck(t.clone()), &t));
+        assert!(t.keeps_tempo());
         loaded.write().unwrap()[1] = Some(t.clone());
         let marked = edit_grid(&loaded, 1, &t, GridEdit::NoBeat(true), 0.0).unwrap();
         assert!(marked.info.no_beat);
         assert_eq!(marked.info.grid_from, "user");
-        // The library keeps the tempo; the deck plays without it.
-        assert!(marked.bpm > 0.0);
-        let on_deck = Track::for_deck(marked.clone());
-        assert!(on_deck.bpm == 0.0 && on_deck.grid.is_empty());
+        // The grid stays for quantizing cues; nothing syncs to it.
+        assert!(marked.bpm > 0.0 && !marked.grid.is_empty());
+        assert!(!marked.keeps_tempo());
         assert!(edit_grid(&loaded, 1, &marked, GridEdit::NoBeat(true), 0.0).is_none());
         // Editing the grid says the track has a beat.
         let edited = edit_grid(&loaded, 1, &marked, GridEdit::Shift(0.01), 0.0).unwrap();
