@@ -117,7 +117,7 @@ openDJ remembers what you chose. The web page starts with the same choice,
 and has the same buttons for whoever is watching it, which change only that
 page.
 
-**Settings → Appearance → Karaoke** has three more choices for the screen
+**Settings → Appearance → Decks → Karaoke** has three more choices for the screen
 and its web page:
 
 - **Sung words**: the color the words fill with: Lilac, Ocean, Mint,
