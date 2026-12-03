@@ -10,6 +10,8 @@
 //! colour every lilac shade follows, from the saved `accent` (`"#rrggbb"`;
 //! lilac when unset or unreadable), and keeps the DJ's own picked colour in
 //! `accent_custom` so it stays offered after a swatch is picked.
+//!
+//! Also Settings › Appearance › Buttons: Raised or Flat (`Theme.flat`).
 
 use std::sync::atomic::{AtomicU32, AtomicU8, Ordering};
 use std::time::Duration;
@@ -50,6 +52,25 @@ const SYSTEM: u8 = 2;
 
 static MODE: AtomicU8 = AtomicU8::new(DARK);
 
+/// Settings › Appearance › Buttons: the deck's keys Raised (lit from above,
+/// a platter under the jog) or Flat. Saved as the index into the labels.
+pub const BUTTONS_KEY: &str = "buttons";
+pub const BUTTON_LABELS: [&str; 2] = ["Raised", "Flat"];
+static FLAT: AtomicU8 = AtomicU8::new(0);
+
+/// The saved Buttons choice, as an index into [`BUTTON_LABELS`].
+pub fn buttons() -> usize {
+    FLAT.load(Ordering::Relaxed) as usize
+}
+
+/// Picked in Settings.
+pub fn choose_buttons(app: &AppWindow, index: usize) {
+    let flat = index.min(1) as u8;
+    FLAT.store(flat, Ordering::Relaxed);
+    settings::set(BUTTONS_KEY, json!(flat));
+    app.global::<Theme>().set_flat(flat == 1);
+}
+
 /// The saved choice, as an index into [`LABELS`].
 pub fn mode() -> usize {
     MODE.load(Ordering::Relaxed) as usize
@@ -62,6 +83,9 @@ pub fn install(app: &AppWindow) {
     MODE.store(saved, Ordering::Relaxed);
     apply(app);
     install_accent(app);
+    let flat = settings::number(BUTTONS_KEY, 0.0).clamp(0.0, 1.0) as u8;
+    FLAT.store(flat, Ordering::Relaxed);
+    app.global::<Theme>().set_flat(flat == 1);
     let weak = app.as_weak();
     slint::Timer::single_shot(Duration::ZERO, move || {
         if let Some(app) = weak.upgrade() {

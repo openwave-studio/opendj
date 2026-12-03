@@ -1760,6 +1760,17 @@ impl Prefs {
                      the row.",
                 ));
                 items.extend([PrefItem {
+                    choices: strings(&crate::appearance::BUTTON_LABELS),
+                    chosen: crate::appearance::buttons() as i32,
+                    ..item(
+                        crate::appearance::BUTTONS_KEY,
+                        SEGMENTED,
+                        "Buttons",
+                        "Raised lights the deck's pads, tabs and bars from above, with \
+                         a platter under the jog. Flat draws them as plain fills.",
+                    )
+                }]);
+                items.extend([PrefItem {
                     choices: strings(&crate::ui_scale::LABELS),
                     chosen: crate::ui_scale::step() as i32,
                     ..item(
@@ -3350,6 +3361,11 @@ impl Prefs {
             crate::appearance::KEY => {
                 if let Some(app) = self.app.upgrade() {
                     crate::appearance::choose(&app, index);
+                }
+            }
+            crate::appearance::BUTTONS_KEY => {
+                if let Some(app) = self.app.upgrade() {
+                    crate::appearance::choose_buttons(&app, index);
                 }
             }
             crate::list_text::KEY => {

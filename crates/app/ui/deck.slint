@@ -390,7 +390,7 @@ export component Jog inherits Rectangle {
         border-color: Theme.key-hi;
         drop-shadow-blur: 10px;
         drop-shadow-offset-y: 3px;
-        drop-shadow-color: Theme.s-000000a0;
+        drop-shadow-color: Theme.flat ? transparent : Theme.s-000000a0;
     }
     // A thin track round a matte centre, as on the mixer's knobs: the
     // progress lilac, the sticker a short tick across the track.
@@ -1691,7 +1691,7 @@ export component Header inherits Rectangle {
     Rectangle {
         y: 0px;
         height: top-edge;
-        background: @linear-gradient(180deg, Theme.panel.brighter(0.08) 0%, Theme.panel.darker(0.06) 100%);
+        background: @linear-gradient(180deg, Theme.panel.brighter(0.08 * Theme.depth) 0%, Theme.panel.darker(0.06 * Theme.depth) 100%);
         Rectangle { y: 0px; height: 1px; background: Theme.key-hi; }
     }
     Rectangle { y: top-edge; height: 1px; background: Theme.key-bed; }
@@ -2592,7 +2592,7 @@ component PadFace inherits Rectangle {
         : empty || off ? Theme.pad-fill-empty
         : hover ? Theme.pad-fill-hover : Theme.pad-fill;
     // Flush: lit from above like the knobs (a pressed pad sits flat).
-    background: flush && !(pressed && !empty && !off) ? @linear-gradient(180deg, fill.brighter(0.2) 0%, fill.darker(0.08) 100%) : fill;
+    background: flush && !(pressed && !empty && !off) ? @linear-gradient(180deg, fill.brighter(0.2 * Theme.depth) 0%, fill.darker(0.08 * Theme.depth) 100%) : fill;
     if flush && !(pressed && !empty && !off): Rectangle { y: 0px; height: 1px; background: Theme.key-hi; }
     property <length> margin: root.narrow ? 7px : 10px;
     // The name and the line, 24 px together, centred.
@@ -3245,7 +3245,8 @@ export component PadTab inherits Rectangle {
     border-radius: flush ? 0px : Theme.pad-radius;
     border-top-left-radius: flush ? 2px : Theme.pad-radius;
     border-top-right-radius: flush ? 2px : Theme.pad-radius;
-    background: flush ? @linear-gradient(180deg, key.brighter(on ? 0.12 : 0.15) 0%, on ? Theme.pad-fill.brighter(0.2) : key.darker(0.08) 100%)
+    background: flush && Theme.flat ? (on ? Theme.pad-fill : key)
+        : flush ? @linear-gradient(180deg, key.brighter(on ? 0.12 : 0.15) 0%, on ? Theme.pad-fill.brighter(0.2) : key.darker(0.08) 100%)
         : on ? Theme.tab-on : ta.has-hover ? Theme.pill-hover : transparent;
     if flush: Rectangle { x: 2px; y: 0px; width: parent.width - 4px; height: 1px; background: Theme.key-hi; }
     Text {
@@ -3655,7 +3656,7 @@ component SideCell inherits Rectangle {
     in property <string> tip;
     callback clicked();
     property <color> fill: on ? Theme.lit-fill : ta.has-hover && text != "" ? Theme.pad-fill-hover : Theme.pad-fill-empty;
-    background: @linear-gradient(180deg, fill.brighter(0.15) 0%, fill.darker(0.08) 100%);
+    background: @linear-gradient(180deg, fill.brighter(0.15 * Theme.depth) 0%, fill.darker(0.08 * Theme.depth) 100%);
     Rectangle { y: 0px; height: 1px; background: Theme.key-hi; }
     Text {
         text: root.text;
@@ -4709,7 +4710,7 @@ component DeckBar inherits Rectangle {
     property <length> right-w: 136px + 1px + 73px;
     height: 30px;
     // Raised keys lit from above; the space between the two groups sunk.
-    background: @linear-gradient(180deg, Theme.pad-fill.brighter(0.12) 0%, Theme.pad-fill-empty 100%);
+    background: Theme.flat ? Theme.pad-fill-empty : @linear-gradient(180deg, Theme.pad-fill.brighter(0.12) 0%, Theme.pad-fill-empty 100%);
     Rectangle {
         x: root.mirrored ? root.right-w + 1px : root.sync-w + 1px + (root.hotcues ? root.auto-w + 1px : 0px);
         width: root.width - root.right-w - 1px - root.sync-w - 1px - (root.hotcues ? root.auto-w + 1px : 0px);
