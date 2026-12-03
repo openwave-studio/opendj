@@ -56,6 +56,13 @@ impl Prefs {
         let row = |i: i32, title: &str, status: i32, detail: &str, arrow: &str| PrefItem {
             on: shown(i),
             chosen: status,
+            chosen2: source_icon(title),
+            value: title
+                .chars()
+                .next()
+                .map(String::from)
+                .unwrap_or_default()
+                .into(),
             action: arrow.into(),
             ..item(&format!("source:{i}"), SOURCE_ROW, title, detail)
         };
@@ -220,5 +227,25 @@ impl Prefs {
         }
         slint::Model::set_row_data(&shown, i as usize, on);
         app.invoke_source_shown_changed(i, on);
+    }
+}
+
+/// A source's icon in the rail's numbering (SourceIcon), by its name; -1
+/// for one without its own, shown as its initial.
+fn source_icon(name: &str) -> i32 {
+    match name {
+        "Library" => 0,
+        "Files" => 1,
+        "Spotify" => 2,
+        "TIDAL" => 3,
+        "Apple Music" => 4,
+        "Bandcamp" => 5,
+        "Beatport" => 6,
+        "SoundCloud" => 8,
+        "Albums" => 9,
+        "Recordings" => 10,
+        "Mixcloud" => 11,
+        "Jam" => 12,
+        _ => -1,
     }
 }

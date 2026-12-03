@@ -9,6 +9,7 @@ export { Switch }
 import { AudioSettings, MenuField, OutputsTable, ExternalOutputsTable, InputsTable } from "mixer.slint";
 import { RoomEqEditor } from "room_eq.slint";
 import { SectionTitle, SegmentBar } from "pills.slint";
+import { SourceIcon } from "source_icon.slint";
 import { AccentSwatches, AccentPicker, AccentUi } from "accent.slint";
 
 // One row of a settings page. The app builds the rows for the page shown,
@@ -1045,13 +1046,36 @@ export component PrefRow inherits Rectangle {
                     horizontal-alignment: center;
                 }
             }
+            // The source's logo (or its initial), with its state as a dot
+            // on the corner: green signed in, amber needs a look.
             VerticalLayout {
                 alignment: center;
                 Rectangle {
-                    width: 8px;
-                    height: 8px;
-                    border-radius: 4px;
-                    background: item.chosen == 1 ? Theme.f-30c158 : item.chosen == 2 ? Theme.f-ff9f0a : Theme.n-4a4a4f;
+                    width: 30px;
+                    height: 30px;
+                    if item.chosen2 >= 0: SourceIcon { kind: item.chosen2; }
+                    if item.chosen2 < 0: Rectangle {
+                        border-radius: 7px;
+                        background: Theme.n-3a3a3d;
+                        Text {
+                            text: item.value;
+                            color: Theme.text;
+                            font-size: 14px;
+                            font-weight: 700;
+                            horizontal-alignment: center;
+                            vertical-alignment: center;
+                        }
+                    }
+                    if item.chosen != 0: Rectangle {
+                        x: parent.width - 8px;
+                        y: parent.height - 8px;
+                        width: 10px;
+                        height: 10px;
+                        border-radius: 5px;
+                        border-width: 2px;
+                        border-color: Theme.card;
+                        background: item.chosen == 1 ? Theme.f-30c158 : Theme.f-ff9f0a;
+                    }
                 }
             }
             Text {
