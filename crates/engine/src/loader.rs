@@ -238,6 +238,11 @@ fn grid_replaceable(track: &Track) -> bool {
 /// kept as the DJ left it, the synthesiser knows exactly where its beats
 /// are, and anything else takes the analysis.
 fn with_grid(t: &mut Track, base: &Track, analysis: &Analysis) {
+    // A grid the analysis found before keeps the analysis's word on the
+    // beat too, from beats kept since (not the DJ's, not an import's).
+    if base.info.grid_analysed && !base.info.grid_locked && analysis.neural_beats {
+        t.info.no_beat = analysis.no_beat;
+    }
     if base.info.fixed_grid || base.info.grid_locked {
         return;
     }

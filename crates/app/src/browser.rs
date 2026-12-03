@@ -5524,11 +5524,15 @@ impl Browser {
             let mode_changed = entry.info.grid_mode != t.info.grid_mode;
             // The DJ said on the deck whether the track keeps a steady beat.
             let said_no_beat = entry.info.no_beat != t.info.no_beat && t.info.grid_from == "user";
+            // Or the analysis found it, on a grid it found before.
+            let found_no_beat = entry.info.no_beat != t.info.no_beat
+                && matches!(t.info.grid_from.as_str(), "" | "analysis");
             if !(analysed
                 || edited
                 || lock_changed
                 || mode_changed
                 || said_no_beat
+                || found_no_beat
                 || entry.bpm != t.bpm
                 || key_changed)
             {
@@ -5546,6 +5550,9 @@ impl Browser {
             if said_no_beat {
                 e.info.no_beat = t.info.no_beat;
                 e.info.grid_from = "user".into();
+            }
+            if found_no_beat {
+                e.info.no_beat = t.info.no_beat;
             }
             if analysed || edited {
                 e.set_grid(t.grid.clone());
