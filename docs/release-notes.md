@@ -1,4 +1,4 @@
-openDJ 0.9.7 is another test release on the way to 1.0. openDJ Studio now comes with every download and opens your recorded sets as an arrangement, which replaces the Mixed Set Editor. The 2-Deck screen gets a cleaner top bar, a labelled phrase bar you can click, a stems bar, flush pads with 16 hot cues in two banks, and a new tempo column. Waveforms can draw the real wave shape or a single Mono colour, and every lilac follows an accent colour you pick. Map mode lists what a controller maps in a table with lights you can set. Stems on Macs are accurate again and HQ stems are made for you in the background. Linux plays through PipeWire, and "Collection" is now called Library.
+openDJ 0.9.7 is another test release on the way to 1.0. openDJ Studio now comes with every download and opens your recorded sets as an arrangement, which replaces the Mixed Set Editor. The 2-Deck screen gets a cleaner top bar, a labelled phrase bar you can click, a stems bar, flush pads with 16 hot cues in two banks, and a new tempo column. Waveforms can draw the real wave shape or a single Mono colour, and every lilac follows an accent colour you pick. Map mode lists what a controller maps in a table with lights you can set. Tracks that change key are followed on the deck. Stems on Macs are accurate again and HQ stems are made for you in the background. Linux plays through PipeWire, and "Collection" is now called Library.
 
 ## What's new
 
@@ -11,6 +11,7 @@ openDJ 0.9.7 is another test release on the way to 1.0. openDJ Studio now comes 
 - **Stems bar** under the FX bar: a button and level slider per stem, Acapella and Instrumental, and a ring that fills while HQ stems are made. It shares its place with the grid editor through a Stems | Grid switch. The Stems pad page has Vocals, Melody, Bass, Drums, Acapella, Instrumental, Vocal Echo and Drum Echo.
 - **Top bar**: one view pill (waveform, FX, grid editor, pads, jogs) and one status pill whose remote, mic and record icons colour only while live. Right-click the waveform icon, or View › Waveform Look…, for the waveform panel.
 - **Phase meter** is off by default; turn it on in Settings › Decks › Phase meter.
+- **Key changes within a track**: analysis finds where a track changes key. The deck's key, KEY match and harmonic matching follow the part that plays, and the waveforms mark each change with a chip in its key colour. The track list shows the first key.
 - **Master deck**: Ableton Link and MIDI clock now follow the sync leader, so pressing SYNC on the first deck playing hands the master to the other deck.
 
 **Waveforms and look**
@@ -20,6 +21,7 @@ openDJ 0.9.7 is another test release on the way to 1.0. openDJ Studio now comes 
 - **Overviews** outline each column's peak with the highs held down, with deeper shading at the edges and kicks that glow.
 - **Accent color**: Settings › Appearance › Accent color picks one of eight colours or your own, and every lilac in the app follows.
 - **Cue marks on the track list**: the Waveform column shows hot cues, memory cues and saved loops on each mini waveform.
+- **Settings › Appearance** has tabs (Waveform, Phrases, Decks, Library, Karaoke), with a **Phrases** switch and a choice of phrase bar labels: type, type and length, or length.
 - **New logo**: the Lilac Satin twin rings in the app icon, top bar and website.
 
 **openDJ Studio (preview)**
@@ -44,6 +46,7 @@ openDJ 0.9.7 is another test release on the way to 1.0. openDJ Studio now comes 
 - **Learned pads let go**: pads learned in Map MIDI on controllers that send Note Off no longer stay held (thanks to the SMAYKDJ fork).
 - **Shared Browse actions** and a category for every controller, so a controller browses the library, instrument presets or what has focus.
 - **New Beta mappings**: Akai APC Key 25 mk2 and APC mini mk2 for the instrument deck and Groove Box.
+- **DDJ-FLX10**: BEAT FX ON/OFF works, and Windows ASIO drivers that only offer 24-bit audio (such as the FLX10's) now open.
 - **Mapping downloads**: every MIDI mapping is a download on opendj.app, and Settings › Controllers can add one from a file.
 
 **Library and sources**
@@ -56,6 +59,8 @@ openDJ 0.9.7 is another test release on the way to 1.0. openDJ Studio now comes 
 - **Faster start on slow drives**: the window opens before library files are checked, and scans hold the database only briefly.
 - **Analyze** on tracks picked in Folders adds them to the library first (thanks to the SMAYKDJ fork).
 - **Traktor import**: MP3 cues, loops and grids no longer land about 51 ms late.
+- **djay import**: keys are no longer a semitone high.
+- **Removing an import** unlocks the grids it clears, so analysis gives those tracks a new grid.
 - **Command line and MCP**: `opendj history` and the `play_history` tool list sets, most played and not played tracks.
 
 **Instruments and Jam**
