@@ -1165,4 +1165,3 @@ mod tests {
         assert!((c.steps.len() as f64 / c.per_second - 32.0 * bar).abs() < 2.0);
     }
 }
-
