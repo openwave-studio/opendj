@@ -182,7 +182,15 @@ jobs:
       - run: cargo test --workspace --exclude opendj
       # Pure Data in the plugin helper, as the Windows download has it.
       - run: cargo test -p opendj-plugin-host --features pd
-      - run: cargo test -p opendj
+      # The app's test binary needs more memory to compile than the runner
+      # has (rustc ran out of memory there): a larger page file to overflow
+      # into, and one crate at a time so nothing compiles beside it.
+      - uses: al-cheb/configure-pagefile-action@v1.4
+        with:
+          minimum-size: 16GB
+          maximum-size: 32GB
+          disk-root: "D:"
+      - run: cargo test -p opendj -j1
 
   dependencies:
     # Known vulnerabilities in dependencies, and licences that can't ship in a
