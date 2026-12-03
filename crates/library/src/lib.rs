@@ -3145,7 +3145,9 @@ mod tests {
         assert_eq!(tracks.len(), 2);
         assert!(tracks.iter().all(|t| t.info.hotcues.is_empty()));
         // Its grids go, and so do their locks: analysis gives them new ones.
-        assert!(tracks.iter().all(|t| t.grid.is_empty() && !t.info.grid_locked));
+        assert!(tracks
+            .iter()
+            .all(|t| t.grid.is_empty() && !t.info.grid_locked));
         // The import can come back in.
         assert!(lib.import("vdj", "VirtualDJ", "1", read).unwrap().is_some());
     }
