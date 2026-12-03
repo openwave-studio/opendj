@@ -242,6 +242,8 @@ struct Deck {
     bpmlock_seen: u32,
     /// The `beats_mode` version last seen, likewise.
     beats_mode_seen: u32,
+    /// The `beats_none` version last seen, likewise.
+    beats_none_seen: u32,
     /// The metronome: the last grid beat it passed, and the click playing
     /// (samples into it, and its pitch).
     metronome_beat: f64,
@@ -693,13 +695,16 @@ impl Deck {
         self.bpmlock_seen = self.c.bpmlock.version();
     }
 
-    /// Shows the loaded track's grid mode on `beats_mode`, as
+    /// Shows the loaded track's grid mode on `beats_mode` and whether it
+    /// keeps no steady beat on `beats_none`, as
     /// [`Self::show_grid_lock`] shows the lock.
     fn show_grid_mode(&mut self, track: &Track) {
         self.c
             .beats_mode
             .set(f64::from(track.info.grid_mode().id()));
         self.beats_mode_seen = self.c.beats_mode.version();
+        self.c.beats_none.set_bool(track.info.no_beat);
+        self.beats_none_seen = self.c.beats_none.version();
     }
 
     fn handle_controls(&mut self) {
@@ -749,6 +754,13 @@ impl Deck {
             let mode = GridMode::from_id(self.c.beats_mode.get().round() as u8);
             if let Some(mode) = mode.filter(|&m| track.info.grid_mode != Some(m)) {
                 self.grid_edit = Some((GridEdit::Mode(mode), self.seconds()));
+            }
+        }
+        if self.c.beats_none.version() != self.beats_none_seen {
+            self.beats_none_seen = self.c.beats_none.version();
+            let on = self.c.beats_none.get_bool();
+            if on != track.info.no_beat {
+                self.grid_edit = Some((GridEdit::NoBeat(on), self.seconds()));
             }
         }
 
@@ -2144,6 +2156,7 @@ impl Engine {
             tapped: None,
             bpmlock_seen: 0,
             beats_mode_seen: 0,
+            beats_none_seen: 0,
             metronome_beat: f64::NAN,
             click: None,
             velocity: 0.0,

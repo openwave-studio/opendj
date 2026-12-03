@@ -55,9 +55,10 @@ pub const ID_BASE: usize = 1_000_000;
 /// 10 added `tracks.grid_locked` and `grid_unsure`; imported grids start
 /// locked.
 /// 14 added `tracks.grid_mode`.
+/// 15 added `tracks.no_beat`.
 /// 12 takes off the wanted list the streamed tracks imports used to put
 /// there: only the DJ puts tracks on it now.
-const VERSION: i32 = 14;
+const VERSION: i32 = 15;
 
 /// The `source` of grids, keys and markers found by this app's analysis.
 const ANALYSIS: &str = "analysis";
@@ -172,7 +173,7 @@ CREATE TABLE IF NOT EXISTS inbox_log (
 ";
 
 /// Columns added to `tracks` after version 1: name and definition.
-const ADDED_COLUMNS: [(&str, &str); 19] = [
+const ADDED_COLUMNS: [(&str, &str); 20] = [
     ("store", "store TEXT NOT NULL DEFAULT ''"),
     ("store_url", "store_url TEXT"),
     // Where the key came from: 'analysis', 'tags', or another app's name;
@@ -206,6 +207,8 @@ const ADDED_COLUMNS: [(&str, &str); 19] = [
     // How the grid follows the tempo, as `GridMode::name`; empty for the
     // mode set in Settings (version 14).
     ("grid_mode", "grid_mode TEXT NOT NULL DEFAULT ''"),
+    // The music keeps no steady beat, by the analysis or the DJ (version 15).
+    ("no_beat", "no_beat INTEGER NOT NULL DEFAULT 0"),
 ];
 
 /// Tracks the DJ linked as going well together: `track` links to `linked`. Created on every open rather than by
@@ -776,7 +779,7 @@ impl Library {
                     comment, grouping, labels, play_count, grid, added, key_source,
                     remix, year, track_number, user1, user2, gain, last_played,
                     disc_number, label, composer, remixer, isrc, user_more, stage, grid_source,
-                    grid_locked, grid_unsure, grid_mode
+                    grid_locked, grid_unsure, grid_mode, no_beat
              FROM tracks WHERE id NOT IN (SELECT track_id FROM removed) ORDER BY id",
         )?;
         let rows = q.query_map([], |r| {
@@ -818,6 +821,7 @@ impl Library {
                         grid_from: grid_source.unwrap_or_default(),
                         grid_locked: r.get(33)?,
                         grid_unsure: r.get(34)?,
+                        no_beat: r.get(36)?,
                         grid_mode: opendj_engine::GridMode::from_name(&r.get::<_, String>(35)?),
                         added: r.get(16)?,
                         missing: false,
@@ -1143,6 +1147,8 @@ impl Library {
                                 THEN ?5 ELSE grid END,
                     grid_unsure = CASE WHEN grid_source IS NULL OR grid_source = 'analysis'
                                        THEN ?7 ELSE grid_unsure END,
+                    no_beat = CASE WHEN grid_source IS NULL OR grid_source = 'analysis'
+                                   THEN ?8 ELSE no_beat END,
                     grid_source = COALESCE(grid_source, 'analysis')
              WHERE id = ?1",
             params![
@@ -1152,7 +1158,8 @@ impl Library {
                 track.duration,
                 (!grid.is_empty()).then(|| grid.to_text()),
                 key_source,
-                track.info.grid_unsure
+                track.info.grid_unsure,
+                track.info.no_beat
             ],
         )?;
         Ok(())
@@ -1197,6 +1204,17 @@ impl Library {
         Ok(())
     }
 
+    /// Says whether a track keeps no steady beat. The DJ's word: analysis
+    /// leaves it (and the grid) alone from now on, as it does an edit.
+    pub fn set_no_beat(&self, id: usize, no_beat: bool) -> Result<(), Error> {
+        let Some(row) = row_id(id) else { return Ok(()) };
+        self.db.execute(
+            "UPDATE tracks SET no_beat = ?2, grid_source = 'user' WHERE id = ?1",
+            params![row, no_beat],
+        )?;
+        Ok(())
+    }
+
     /// Keeps how a track's grid follows its tempo; None for the mode set in
     /// Settings.
     pub fn set_grid_mode(
@@ -1217,7 +1235,8 @@ impl Library {
     pub fn clear_grid(&self, id: usize) -> Result<(), Error> {
         let Some(row) = row_id(id) else { return Ok(()) };
         self.db.execute(
-            "UPDATE tracks SET grid = NULL, grid_source = NULL, grid_unsure = 0 WHERE id = ?1",
+            "UPDATE tracks SET grid = NULL, grid_source = NULL, grid_unsure = 0, no_beat = 0
+             WHERE id = ?1",
             [row],
         )?;
         Ok(())
@@ -1227,7 +1246,7 @@ impl Library {
     pub fn save_grid(&self, id: usize, grid: &BeatGrid, bpm: f64) -> Result<(), Error> {
         let Some(row) = row_id(id) else { return Ok(()) };
         self.db.execute(
-            "UPDATE tracks SET grid = ?2, bpm = ?3, grid_source = 'user' WHERE id = ?1",
+            "UPDATE tracks SET grid = ?2, bpm = ?3, grid_source = 'user', no_beat = 0 WHERE id = ?1",
             params![row, grid.to_text(), bpm],
         )?;
         Ok(())
@@ -3649,6 +3668,29 @@ mod tests {
         assert_eq!(t.grid, BeatGrid::constant(126.0, 0.1));
         assert!(!t.info.grid_unsure);
         assert!(t.info.grid_locked, "the lock stays");
+    }
+
+    #[test]
+    fn no_steady_beat_is_kept_and_the_djs_word_stands() {
+        let mut lib = Library::in_memory().unwrap();
+        lib.sync(&[file_track("/m/a.mp3", "A")]).unwrap();
+        let mut a = lib.tracks(|_| true).unwrap().remove(0);
+        a.set_grid(BeatGrid::constant(90.0, 0.0));
+        a.info.no_beat = true;
+        lib.save_analysis(a.id, &a).unwrap();
+        assert!(lib.tracks(|_| true).unwrap()[0].info.no_beat);
+
+        // The DJ hears a beat: analysis doesn't take that back.
+        lib.set_no_beat(a.id, false).unwrap();
+        lib.save_analysis(a.id, &a).unwrap();
+        let t = lib.tracks(|_| true).unwrap().remove(0);
+        assert!(!t.info.no_beat);
+        assert_eq!(t.info.grid_from, "user");
+
+        // Back to the analysis: its word again.
+        lib.clear_grid(a.id).unwrap();
+        lib.save_analysis(a.id, &a).unwrap();
+        assert!(lib.tracks(|_| true).unwrap()[0].info.no_beat);
     }
 
     #[test]

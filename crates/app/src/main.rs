@@ -3059,7 +3059,7 @@ impl Decks {
             // Filled in by the caller, which keeps the decoded images.
             cover: Default::default(),
             has_cover: false,
-            bpm: if t.bpm > 0.0 {
+            bpm: if t.bpm > 0.0 && !t.info.no_beat {
                 format!("{:.1}", h.bpm.get())
             } else {
                 "--".into()
@@ -3187,7 +3187,10 @@ impl Decks {
             visible_seconds: seconds * speed(&h.rate, &h.rate_range, &h.rate_dir),
             duration: t.duration,
             first_bar_beat: first_bar_beat(t),
-            grid: if t.grid.is_empty() {
+            // Music with no steady beat shows no grid: it would be a guess.
+            grid: if t.info.no_beat {
+                Default::default()
+            } else if t.grid.is_empty() {
                 steady_grid(t.bpm, t.first_beat)
             } else {
                 let half = seconds.max(VISIBLE_SECONDS) * 2.0;
