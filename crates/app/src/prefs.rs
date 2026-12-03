@@ -68,7 +68,7 @@ const DECK_TABS: [&str; 3] = ["Playing", "Tempo and key", "Header"];
 /// Settings › Appearance: light or dark, waveforms and track colors.
 const LAYOUTS: i32 = 3;
 /// Settings › Appearance's tabs.
-const APPEARANCE_TABS: [&str; 4] = ["Waveform", "Phrases", "Decks", "Library"];
+const APPEARANCE_TABS: [&str; 5] = ["Waveform", "Phrases", "Decks", "Library", "Karaoke"];
 const CONTROLLERS: i32 = 4;
 /// Settings › Controllers' tabs.
 const CONTROLLER_TABS: [&str; 3] = ["Controllers", "MIDI clock", "OSC"];
@@ -1864,7 +1864,6 @@ impl Prefs {
                              uses the largest that fits.",
                         )
                     }]);
-                    items.extend(self.karaoke_items());
                 }
                 if shows(3) {
                     items.extend([PrefItem {
@@ -1897,6 +1896,9 @@ impl Prefs {
                             )
                         },
                     ]);
+                }
+                if shows(4) {
+                    items.extend(self.karaoke_items());
                 }
                 items
             }
