@@ -221,6 +221,10 @@ impl Prefs {
         let Some(app) = self.app.upgrade() else {
             return;
         };
+        // The Library always shows.
+        if i == 0 && !on {
+            return;
+        }
         let shown = app.get_sources_shown();
         if i < 0 || i as usize >= slint::Model::row_count(&shown) {
             return;

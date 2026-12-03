@@ -1095,7 +1095,8 @@ export component PrefRow inherits Rectangle {
                 overflow: elide;
                 horizontal-stretch: 1;
             }
-            VerticalLayout {
+            // A source that always shows (the Library) has no switch.
+            if item.chosen2 != 0: VerticalLayout {
                 alignment: center;
                 Switch { on: item.on; toggled(on) => { Preferences.toggled(item.id, on); } }
             }

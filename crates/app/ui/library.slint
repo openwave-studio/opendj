@@ -2796,7 +2796,8 @@ component SourceDragList inherits Rectangle {
             Text { text: name-of(i); color: Theme.text; font-size: 15px; vertical-alignment: center; horizontal-stretch: 1; }
             VerticalLayout {
                 alignment: center;
-                Switch {
+                // The Library always shows: it has no switch.
+                if i != 0: Switch {
                     on: i == -1 ? HealthUi.rail-shown : shown[i];
                     toggled => { root.toggled(i); }
                 }
