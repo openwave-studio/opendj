@@ -19,6 +19,16 @@ use crate::track::{KeyTimeline, Marker, MarkerKind, Track};
 pub const MIN_BARS: usize = 8;
 /// The price of a change, in the network's score units summed over bars.
 const PENALTY: f64 = 3.0;
+/// The price of a move to a key a fifth away (a neighbour on the Camelot
+/// wheel): never taken, as a long stretch on a loop's fourth or fifth chord
+/// looks just like one, and the two keys mix anyway.
+const FIFTH_PENALTY: f64 = f64::INFINITY;
+/// How much better, on average over its bars, a part's key must score than
+/// the key before it to count as a change (the network's score units; a
+/// real change scores about twice the old key).
+const SURE_MARGIN: f64 = 4.0;
+/// How strong, next to the track's typical bar, a part's key must sound.
+const SURE_STRENGTH: f64 = 0.6;
 /// How far, in bars, a change moves to a phrase start.
 const SNAP_BARS: f64 = 2.0;
 
@@ -56,15 +66,8 @@ pub fn detect(track: &Track) -> Vec<KeyPart> {
     if bars.len() < 2 * MIN_BARS {
         return Vec::new();
     }
-    let sigs = signatures(&bars, MIN_BARS, PENALTY);
-    // Each run of one signature, as (first bar, end bar).
-    let mut runs: Vec<(usize, usize)> = Vec::new();
-    for (i, s) in sigs.iter().enumerate() {
-        match runs.last_mut() {
-            Some(r) if sigs[r.0] == *s => r.1 = i + 1,
-            _ => runs.push((i, i + 1)),
-        }
-    }
+    let mut sigs = signatures(&bars, MIN_BARS, PENALTY);
+    let runs = sure_runs(&bars, &mut sigs);
     if runs.len() < 2 {
         return Vec::new();
     }
@@ -90,6 +93,53 @@ pub fn detect(track: &Track) -> Vec<KeyPart> {
             KeyPart { start, key }
         })
         .collect()
+}
+
+/// The runs of one signature in `sigs` (first bar, end bar), after folding
+/// each run that isn't clearly in its own key into the run before it (the
+/// first into the one after): its signature must beat its neighbour's by
+/// [`SURE_MARGIN`] on average over its bars, and score at least
+/// [`SURE_STRENGTH`] of the track's typical best. Drum-only stretches and
+/// loops that lean between two keys fail one or the other.
+fn sure_runs(bars: &[[f64; 24]], sigs: &mut [usize]) -> Vec<(usize, usize)> {
+    let sig = |s: &[f64; 24], k: usize| s[k] + s[relative_minor(k)];
+    let mut best: Vec<f64> = bars
+        .iter()
+        .map(|s| (0..12).map(|k| sig(s, k)).fold(f64::MIN, f64::max))
+        .collect();
+    best.sort_by(f64::total_cmp);
+    let typical = best[best.len() / 2];
+    loop {
+        let mut runs: Vec<(usize, usize)> = Vec::new();
+        for (i, s) in sigs.iter().enumerate() {
+            match runs.last_mut() {
+                Some(r) if sigs[r.0] == *s => r.1 = i + 1,
+                _ => runs.push((i, i + 1)),
+            }
+        }
+        if runs.len() < 2 {
+            return runs;
+        }
+        let mean = |(a, b): (usize, usize), k: usize| {
+            bars[a..b].iter().map(|s| sig(s, k)).sum::<f64>() / (b - a) as f64
+        };
+        // The weakest run that isn't sure, folded into its neighbour.
+        let weakest = runs
+            .iter()
+            .enumerate()
+            .map(|(i, &r)| {
+                let other = sigs[if i == 0 { runs[1].0 } else { runs[i - 1].0 }];
+                let own = mean(r, sigs[r.0]);
+                (i, own - mean(r, other), own, other)
+            })
+            .filter(|&(_, margin, own, _)| margin < SURE_MARGIN || own < SURE_STRENGTH * typical)
+            .min_by(|a, b| a.1.total_cmp(&b.1));
+        let Some((i, _, _, other)) = weakest else {
+            return runs;
+        };
+        let (a, b) = runs[i];
+        sigs[a..b].fill(other);
+    }
 }
 
 /// The key at `seconds` into a track with `parts`, if it has any.
@@ -213,6 +263,18 @@ fn snap(seconds: f64, targets: &[f64], reach: f64) -> f64 {
         .map_or(seconds, |(t, _)| t)
 }
 
+/// The price of moving from signature `from` to `to` (major key indices):
+/// `penalty`, or [`FIFTH_PENALTY`] a fifth apart, as a loop that sits on its
+/// fourth or fifth chord for a while reads like that move.
+fn price(from: usize, to: usize, penalty: f64) -> f64 {
+    let steps = ((to + 12 - from) * 7) % 12;
+    if steps == 1 || steps == 11 {
+        FIFTH_PENALTY
+    } else {
+        penalty
+    }
+}
+
 /// One major key index per bar, standing for its key signature (it and its
 /// relative minor score together): the best total score less `penalty` per
 /// change, staying at least `min_bars` bars in each.
@@ -229,24 +291,26 @@ fn signatures(bars: &[[f64; 24]], min_bars: usize, penalty: f64) -> Vec<usize> {
     }
     let mut back = vec![vec![0usize; 12 * m]; n];
     for t in 1..n {
-        // The two best states that may change key (lasted min_bars), so a
-        // change never comes from its own signature.
-        let mut ranked: Vec<usize> = (0..12).map(|k| idx(k, m)).collect();
-        ranked.sort_by(|a, b| best[*b].total_cmp(&best[*a]));
         let mut next = vec![none; 12 * m];
         for k in 0..12 {
             let s = sig(&bars[t], k);
             for d in 1..=m {
-                let from = if d == 1 {
-                    *ranked.iter().find(|&&i| i / m != k).expect("12 signatures")
+                // A change comes from another signature that has lasted
+                // min_bars, less the price of that move.
+                let (from, price) = if d == 1 {
+                    (0..12)
+                        .filter(|&j| j != k)
+                        .map(|j| (idx(j, m), price(j, k, penalty)))
+                        .max_by(|a, b| (best[a.0] - a.1).total_cmp(&(best[b.0] - b.1)))
+                        .expect("12 signatures")
                 } else if d < m {
-                    idx(k, d - 1)
+                    (idx(k, d - 1), 0.0)
                 } else if best[idx(k, m - 1)] >= best[idx(k, m)] {
-                    idx(k, m - 1)
+                    (idx(k, m - 1), 0.0)
                 } else {
-                    idx(k, m)
+                    (idx(k, m), 0.0)
                 };
-                let v = best[from] - if d == 1 { penalty } else { 0.0 };
+                let v = best[from] - price;
                 if v > none {
                     next[idx(k, d)] = v + s;
                     back[t][idx(k, d)] = from;
@@ -283,7 +347,8 @@ mod tests {
             // 1.6 s steps: five steps for every four bars.
             for _ in 0..bars * 5 / 4 {
                 let mut s = [0.0f32; 24];
-                s[k] = 1.0;
+                // About what the network gives a clear key.
+                s[k] = 10.0;
                 steps.push(s);
             }
         }
@@ -340,15 +405,40 @@ mod tests {
     }
 
     #[test]
+    fn a_move_to_a_neighbouring_key_is_no_change() {
+        // A long stretch on a loop's fourth chord reads like this.
+        assert!(detect(&track(&[("9A", 64), ("8A", 24), ("9A", 64)])).is_empty());
+    }
+
+    #[test]
+    fn weak_or_close_parts_are_no_change() {
+        // A part that barely leans to another key, or sounds faint.
+        let mut t = track(&[("8B", 64), ("3B", 32)]);
+        let mut w = (*t.waveform).clone();
+        for s in w.keys.steps.iter_mut().skip(80) {
+            s[Key::parse("8B").unwrap().index() as usize] = 8.0;
+        }
+        t.waveform = std::sync::Arc::new(w);
+        assert!(detect(&t).is_empty(), "3B by 2 is too close");
+        let mut t = track(&[("8B", 64), ("3B", 32)]);
+        let mut w = (*t.waveform).clone();
+        for s in w.keys.steps.iter_mut().skip(80) {
+            s.iter_mut().for_each(|v| *v *= 0.4);
+        }
+        t.waveform = std::sync::Arc::new(w);
+        assert!(detect(&t).is_empty(), "a faint part");
+    }
+
+    #[test]
     fn short_passages_elsewhere_are_ignored() {
         assert!(detect(&track(&[("8B", 40), ("2B", 4), ("8B", 40)])).is_empty());
     }
 
     #[test]
     fn a_part_takes_the_mode_it_leans_to() {
-        let parts = detect(&track(&[("8A", 48), ("9A", 48)]));
+        let parts = detect(&track(&[("8A", 48), ("3A", 48)]));
         let keys: Vec<String> = parts.iter().map(|p| p.key.camelot()).collect();
-        assert_eq!(keys, ["8A", "9A"]);
+        assert_eq!(keys, ["8A", "3A"]);
     }
 
     #[test]

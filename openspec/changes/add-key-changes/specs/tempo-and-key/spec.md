@@ -1,7 +1,7 @@
 ## ADDED Requirements
 
 ### Requirement: Key changes within a track
-Analysis SHALL find where a track moves to another key: one key signature per bar, a key and its relative minor counting as one, at least 8 bars in each key, and a change within 2 bars of a phrase start moved onto it. A track that stays in one key (or moves only between a key and its relative minor) SHALL have no key changes. When analysis found the track's key, the key the library lists SHALL be the first part's.
+Analysis SHALL find where a track moves to another key: one key signature per bar, a key and its relative minor counting as one, at least 8 bars in each key, and a change within 2 bars of a phrase start moved onto it. A move to a neighbouring key on the Camelot wheel (a fifth away) SHALL NOT count, nor a part whose key only narrowly beats the key before it or sounds faint next to the rest of the track (a drum-only stretch). A track that stays in one key, or moves only in those ways, SHALL have no key changes. When analysis found the track's key, the key the library lists SHALL be the first part's.
 
 #### Scenario: A last chorus a semitone up
 - **WHEN** a track in C major moves to D♭ major at bar 73
@@ -9,6 +9,10 @@ Analysis SHALL find where a track moves to another key: one key signature per ba
 
 #### Scenario: Relative minor
 - **WHEN** a track moves between C major and A minor
+- **THEN** it has no key changes
+
+#### Scenario: A loop that sits on its fourth chord
+- **WHEN** a track in E minor spends 24 bars on an A minor chord
 - **THEN** it has no key changes
 
 #### Scenario: A key from tags
