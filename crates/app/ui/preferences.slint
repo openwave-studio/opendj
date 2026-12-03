@@ -83,6 +83,10 @@ export global Preferences {
     in property <int> audio-page;
     in property <int> plugins-page;
     in property <int> broadcast-page;
+    in property <int> broadcast-tab;
+    // The heading above each page in the sidebar ("" for none): the
+    // page starts a group.
+    in property <[string]> groups;
     // The page or the search changed: the app fills `items` again.
     callback changed();
     callback toggled(id: string, on: bool);
@@ -177,38 +181,37 @@ export global StorageUi {
     in property <string> note;
 }
 
-// Line icons on a 24-unit grid.
-component PageIcon inherits Path {
+// A page's icon in the sidebar: a white line glyph on a tile of the
+// page's color.
+component PageIcon inherits Rectangle {
     in property <int> kind;
-    in property <color> color;
-    width: 20px;
-    height: 20px;
-    viewbox-width: 24;
-    viewbox-height: 24;
-    fill: transparent;
-    stroke: color;
-    stroke-width: 1.7px;
-    // Audio: a speaker. Controllers: a two-deck controller. Library: a
-    // list with a note. Analysis: a waveform. Decks:
-    // a platter. Mixer: three faders. Sources: stacked discs, as in the
-    // rail. Plugins: a rack unit with a knob. Broadcast: a mast. Keyboard:
-    // keys. Layouts: a window split in panes. Help: a speech bubble. Privacy:
-    // a shield with a tick.
-    commands: kind == 0 ? "M 3 9 L 7 9 L 12 5 L 12 19 L 7 15 L 3 15 Z M 15.5 9 Q 17.5 12 15.5 15 M 18 6.5 Q 21.5 12 18 17.5"
-        : kind == 1 ? "M 2 7 L 22 7 L 22 17 L 2 17 Z M 4.5 12 A 2.5 2.5 0 1 0 9.5 12 A 2.5 2.5 0 1 0 4.5 12 M 14.5 12 A 2.5 2.5 0 1 0 19.5 12 A 2.5 2.5 0 1 0 14.5 12 M 12 9.5 L 12 14.5"
-        : kind == 2 ? "M 3 5 L 15 5 M 3 10 L 15 10 M 3 15 L 10 15 M 18 18 L 18 7 L 22 8.5 M 18 18 A 2 2 0 1 1 17.99 18"
-        : kind == 3 ? "M 3 10 L 3 14 M 6 7 L 6 17 M 9 4 L 9 20 M 12 8 L 12 16 M 15 5 L 15 19 M 18 9 L 18 15 M 21 11 L 21 13"
-        : kind == 4 ? "M 3 12 A 9 9 0 1 0 21 12 A 9 9 0 1 0 3 12 M 9.5 12 A 2.5 2.5 0 1 0 14.5 12 A 2.5 2.5 0 1 0 9.5 12"
-        : kind == 6 ? "M 3 7 A 9 3 0 1 0 21 7 A 9 3 0 1 0 3 7 M 3 7 L 3 12 A 9 3 0 0 0 21 12 L 21 7 M 3 12 L 3 17 A 9 3 0 0 0 21 17 L 21 12"
-        : kind == 7 ? "M 3 4 L 21 4 L 21 20 L 3 20 Z M 3 9 L 21 9 M 7.5 13 A 2 2 0 1 0 11.5 13 A 2 2 0 1 0 7.5 13 M 9.5 15 L 9.5 17 M 14 13 L 18 13 M 14 16.5 L 18 16.5 M 6 6.5 L 6.5 6.5 M 9 6.5 L 9.5 6.5"
-        : kind == 8 ? "M 10.5 9 A 1.5 1.5 0 1 0 13.5 9 A 1.5 1.5 0 1 0 10.5 9 M 12 10.5 L 12 21 M 8.5 5.5 A 5 5 0 0 0 8.5 12.5 M 15.5 5.5 A 5 5 0 0 1 15.5 12.5 M 5.5 3 A 8.5 8.5 0 0 0 5.5 15 M 18.5 3 A 8.5 8.5 0 0 1 18.5 15"
-        : kind == 9 ? "M 2 6 L 22 6 L 22 18 L 2 18 Z M 6 10 L 6.5 10 M 10 10 L 10.5 10 M 14 10 L 14.5 10 M 18 10 L 18.5 10 M 7 14 L 17 14"
-        : kind == 10 ? "M 3 4 L 21 4 L 21 20 L 3 20 Z M 3 9 L 21 9 M 12 9 L 12 14 M 3 14 L 21 14"
-        : kind == 11 ? "M 4 5 L 20 5 L 20 16 L 11 16 L 6 20 L 6 16 L 4 16 Z M 8 9 L 16 9 M 8 12 L 13 12"
-        : kind == 12 ? "M 12 3 L 20 6 L 20 12 Q 20 18 12 21 Q 4 18 4 12 L 4 6 Z M 8.5 12 L 11 14.5 L 15.5 9.5"
-        : "M 6 3 L 6 12 M 6 16 L 6 21 M 12 3 L 12 6 M 12 10 L 12 21 M 18 3 L 18 9 M 18 13 L 18 21 M 4 12 L 8 12 L 8 16 L 4 16 Z M 10 6 L 14 6 L 14 10 L 10 10 Z M 16 9 L 20 9 L 20 13 L 16 13 Z";
+    width: 24px;
+    height: 24px;
+    border-radius: 7px;
+    background: kind < Theme.page-icons.length ? Theme.page-icons[kind] : Theme.n-3a3a3d;
+    Path {
+        width: 16px;
+        height: 16px;
+        viewbox-width: 24;
+        viewbox-height: 24;
+        fill: transparent;
+        stroke: white;
+        stroke-width: 2.2px;
+        // General: a sun of settings. Decks: play. Mixer: three faders.
+        // Appearance: a waveform. Library: notes. Sources: a signal.
+        // Audio: a speaker. Controllers: a controller. Instruments &
+        // plugins: keys.
+        commands: kind == 0 ? "M 9 12 A 3 3 0 1 0 15 12 A 3 3 0 1 0 9 12 M 12 2 L 12 5 M 12 19 L 12 22 M 2 12 L 5 12 M 19 12 L 22 12 M 5 5 L 7 7 M 17 17 L 19 19 M 5 19 L 7 17 M 17 7 L 19 5"
+            : kind == 1 ? "M 8 5 L 19 12 L 8 19 Z"
+            : kind == 2 ? "M 6 4 L 6 20 M 12 4 L 12 20 M 18 4 L 18 20 M 4 9 L 8 9 M 10 15 L 14 15 M 16 7 L 20 7"
+            : kind == 3 ? "M 3 12 L 5 12 L 7 6 L 10 18 L 13 9 L 15 14 L 17 12 L 21 12"
+            : kind == 4 ? "M 9 18 L 9 5 L 20 3 L 20 16 M 3 18 A 3 3 0 1 0 9 18 A 3 3 0 1 0 3 18 M 14 16 A 3 3 0 1 0 20 16 A 3 3 0 1 0 14 16"
+            : kind == 5 ? "M 5 12 A 7 7 0 0 1 19 12 M 8.5 12 A 3.5 3.5 0 0 1 15.5 12 M 10.5 16 A 1.5 1.5 0 1 0 13.5 16 A 1.5 1.5 0 1 0 10.5 16"
+            : kind == 6 ? "M 4 9 L 4 15 L 8 15 L 13 19 L 13 5 L 8 9 Z M 17 9 A 4 4 0 0 1 17 15"
+            : kind == 7 ? "M 5 6 L 19 6 Q 21 6 21 8 L 21 16 Q 21 18 19 18 L 5 18 Q 3 18 3 16 L 3 8 Q 3 6 5 6 Z M 6 12 A 2 2 0 1 0 10 12 A 2 2 0 1 0 6 12 M 14 10 L 18 10 M 14 14 L 18 14"
+            : "M 5 5 L 19 5 Q 21 5 21 7 L 21 17 Q 21 19 19 19 L 5 19 Q 3 19 3 17 L 3 7 Q 3 5 5 5 Z M 8 5 L 8 14 M 12 5 L 12 14 M 16 5 L 16 14";
+    }
 }
-
 
 export component Button inherits Rectangle {
     in property <string> text;
@@ -1537,24 +1540,36 @@ export component PreferencesOverlay inherits Rectangle {
                     }
                     Rectangle { height: 10px; }
                     // A page this build doesn't have has no name and takes no room.
-                    for name[i] in Preferences.pages: Rectangle {
-                        property <bool> selected: !searching && i == Preferences.page;
+                    // A group's first page has the group's name above it.
+                    for name[i] in Preferences.pages: VerticalLayout {
+                        property <string> group: i < Preferences.groups.length ? Preferences.groups[i] : "";
                         visible: name != "";
-                        height: name == "" ? 0px : 36px;
-                        border-radius: 8px;
-                        background: selected ? Theme.n-3a3a3d : pta.has-hover ? Theme.n-222225 : transparent;
-                        HorizontalLayout {
-                            padding-left: 10px;
-                            spacing: 12px;
-                            VerticalLayout {
-                                alignment: center;
-                                PageIcon { kind: i; color: selected ? Theme.lilac-text : Theme.text-dim; }
-                            }
-                            Text { text: name; color: selected ? Theme.lilac-text : Theme.text; font-size: 14px; font-weight: selected ? 600 : 400; vertical-alignment: center; }
+                        if name != "" && group != "": Text {
+                            height: 30px;
+                            text: group;
+                            color: Theme.text-dim;
+                            font-size: 11px;
+                            font-weight: 600;
+                            vertical-alignment: bottom;
                         }
-                        pta := TouchArea {
-                            mouse-cursor: pointer;
-                            clicked => { Preferences.show(i); }
+                        Rectangle {
+                            property <bool> selected: !searching && i == Preferences.page;
+                            height: name == "" ? 0px : 34px;
+                            border-radius: 8px;
+                            background: selected ? Theme.n-3a3a3d : pta.has-hover ? Theme.n-222225 : transparent;
+                            HorizontalLayout {
+                                padding-left: 8px;
+                                spacing: 10px;
+                                VerticalLayout {
+                                    alignment: center;
+                                    PageIcon { kind: i; }
+                                }
+                                Text { text: name; color: Theme.text; font-size: 13.5px; font-weight: selected ? 600 : 400; vertical-alignment: center; overflow: elide; }
+                            }
+                            pta := TouchArea {
+                                mouse-cursor: pointer;
+                                clicked => { Preferences.show(i); }
+                            }
                         }
                     }
                     Rectangle { vertical-stretch: 1; }

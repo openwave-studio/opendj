@@ -1009,7 +1009,7 @@ pub(crate) fn refresh(app: &AppWindow) {
             ("Nothing starred yet. Click ☆ on a row.", -1, 0)
         } else if s.view == PRESETS {
             (
-                "No presets yet. Save one from an instrument deck, or tick instruments in Settings › Plugins…",
+                "No presets yet. Save one from an instrument deck, or tick instruments in Settings › Instruments & plugins…",
                 7,
                 1,
             )

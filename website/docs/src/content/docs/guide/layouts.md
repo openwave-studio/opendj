@@ -79,7 +79,7 @@ The menu at the top left of the window switches layouts:
   macOS, the media overlay on Windows, the desktop's media controls on
   Linux) work Player as its buttons do, and show the track with its art.
   The DJ layouts leave them alone unless **Media keys in every layout** is
-  on in **Settings › Player**, so a headphone button can't stop a deck
+  on in **Settings › Controllers › Keyboard**, so a headphone button can't stop a deck
   in the middle of a set.
   The top bar keeps to search. The search box (**⌘F**) is Player's only
   search box: it filters the track list and shows the best matches as you

@@ -226,7 +226,7 @@ the rail at the far left (the keyboard icon) and drag one onto a deck:
 
 - A **Groove Box** kit: a drum machine in time with the mix (see
   [Groove Box](groove-box.md)).
-- An **instrument plugin** you ticked in **Settings › Plugins**, played with
+- An **instrument plugin** you ticked in **Settings › Instruments & plugins**, played with
   a MIDI keyboard or the **KEYBOARD** pads. **OPEN** on the deck opens its
   own window for its sounds and presets (see
   [Instruments](fx.md#instruments)).

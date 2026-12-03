@@ -55,36 +55,23 @@ use crate::{
     Preferences, StoragePart, StorageUi, Tour,
 };
 
-// Settings' pages, in the order of the page list (PAGE_NAMES).
+// The parts Settings' pages are made of. A page shows one or more of
+// them on each of its tabs (see `page_tabs`).
 const AUDIO: i32 = 0;
-/// Settings › Audio, for opening it from elsewhere.
-pub const AUDIO_PAGE: i32 = AUDIO;
-/// Settings › Audio's tabs.
-const AUDIO_TABS: [&str; 3] = ["Devices", "Recording", "Room EQ"];
 const MIXER: i32 = 1;
 const DECKS: i32 = 2;
-/// Settings › Decks' tabs.
-const DECK_TABS: [&str; 3] = ["Playing", "Tempo and key", "Header"];
-/// Settings › Appearance: light or dark, waveforms and track colors.
+/// Light or dark, waveforms and track colors.
 const LAYOUTS: i32 = 3;
-/// Settings › Appearance's tabs.
+/// The Appearance page's tabs.
 const APPEARANCE_TABS: [&str; 5] = ["Waveform", "Phrases", "Decks", "Library", "Karaoke"];
 const CONTROLLERS: i32 = 4;
-/// Settings › Controllers' tabs.
-const CONTROLLER_TABS: [&str; 3] = ["Controllers", "MIDI clock", "OSC"];
 const KEYBOARD: i32 = 5;
 const LIBRARY: i32 = 6;
-/// Settings › Library, for opening it from elsewhere.
-pub const LIBRARY_PAGE: i32 = LIBRARY;
-/// Settings › Library's tabs.
-const LIBRARY_TABS: [&str; 6] = ["General", "Stages", "Tags", "Import", "Health", "Storage"];
-/// The Stages tab's place in LIBRARY_TABS.
-pub const STAGES_TAB: usize = 1;
-/// The Import tab's place in LIBRARY_TABS.
+/// The library part's Import tab.
 const IMPORT_TAB: usize = 3;
-/// The Health tab's place in LIBRARY_TABS: online lookup and clean-up.
+/// The library part's Health tab: online lookup and clean-up.
 const HEALTH_TAB: usize = 4;
-/// The Storage tab's place in LIBRARY_TABS: the storage bar and backups.
+/// The library part's Storage tab: the storage bar and backups.
 const STORAGE_TAB: usize = 5;
 /// Other DJ apps whose libraries openDJ can't bring in yet, listed on the
 /// Import tab so the DJ sees what's coming.
@@ -93,44 +80,133 @@ const ANALYSIS: i32 = 7;
 /// Where music comes from: the rail's sources, their sign-ins, download
 /// folders and the cache they share.
 const SOURCES: i32 = 8;
-/// Settings › Sources, for opening it from elsewhere.
-pub const SOURCES_PAGE: i32 = SOURCES;
-/// Listening: scrobbling and the media keys.
+/// Scrobbling, shown with the sources.
 const PLAYER: i32 = 9;
 /// CLAP, VST3 and AU plugins.
 const AUDIO_PLUGINS: i32 = 10;
-/// Settings › Plugins, for opening it from elsewhere.
-pub const PLUGINS_PAGE: i32 = AUDIO_PLUGINS;
-/// Settings › Plugins' tabs.
+/// The plugins part's tabs.
 const PLUGIN_TABS: [&str; 3] = ["Effects", "Instruments", "Folders"];
 /// The Folders tab's place in PLUGIN_TABS.
 const FOLDERS_TAB: usize = 2;
 const BROADCAST: i32 = 11;
-/// Settings › Broadcast's tabs.
-const BROADCAST_TABS: [&str; 2] = ["Stations", "Now playing"];
 /// The update check and usage stats.
 const PRIVACY: i32 = 12;
-/// The page list's names, by page number.
-const PAGE_NAMES: [&str; 13] = [
-    "Audio",
-    "Mixer",
-    "Decks",
-    "Appearance",
-    "Controllers",
-    "Keyboard",
-    "Library",
-    "Analysis",
-    "Sources",
-    "Player",
-    "Plugins",
-    "Broadcast",
-    "Privacy",
-];
+/// The media keys, shown on Controllers › Keyboard.
+const MEDIA_KEYS: i32 = 13;
+/// How many parts there are.
+const PARTS: i32 = 14;
 
-/// Whether this build has Settings page `p`: openDJ Lite has no Sources,
-/// Player (scrobbling), Plugins or Broadcast.
-fn page_offered(p: i32) -> bool {
+// Settings' pages, in the order of the sidebar (PAGE_NAMES).
+const GENERAL_PAGE: i32 = 0;
+const DECKS_PAGE: i32 = 1;
+const MIXER_PAGE: i32 = 2;
+const APPEARANCE_PAGE: i32 = 3;
+/// Settings › Library, for opening it from elsewhere.
+pub const LIBRARY_PAGE: i32 = 4;
+/// Settings › Sources, for opening it from elsewhere.
+pub const SOURCES_PAGE: i32 = 5;
+/// Settings › Audio, for opening it from elsewhere.
+pub const AUDIO_PAGE: i32 = 6;
+const CONTROLLERS_PAGE: i32 = 7;
+/// Settings › Instruments & plugins, for opening it from elsewhere.
+pub const PLUGINS_PAGE: i32 = 8;
+/// The sidebar's names, by page number.
+const PAGE_NAMES: [&str; 9] = [
+    "General",
+    "Decks",
+    "Mixer",
+    "Appearance",
+    "Library",
+    "Sources",
+    "Audio",
+    "Controllers",
+    "Instruments & plugins",
+];
+/// The group heading above a page in the sidebar ("" for none).
+const PAGE_GROUPS: [&str; 9] = ["", "Play", "", "", "Music", "", "Gear", "", ""];
+/// Library › General: the library's folders and its stages.
+pub const STAGES_TAB: usize = 0;
+/// Audio › Broadcast.
+const BROADCAST_TAB: usize = 3;
+
+/// Whether this build has part `p`: openDJ Lite has no Sources, scrobbling,
+/// Plugins or Broadcast.
+fn part_offered(p: i32) -> bool {
     !crate::edition::LITE || !matches!(p, SOURCES | PLAYER | AUDIO_PLUGINS | BROADCAST)
+}
+
+/// A page's tabs, each with the parts it shows and the part's own tab. A
+/// page without tabs has one, unnamed. Parts this build doesn't have are
+/// left out, and so are tabs left empty.
+fn page_tabs(page: i32) -> Vec<(&'static str, Vec<(i32, usize)>)> {
+    let tabs: Vec<(&str, Vec<(i32, usize)>)> = match page {
+        GENERAL_PAGE => vec![("", vec![(PRIVACY, 0)])],
+        DECKS_PAGE => vec![
+            ("Playing", vec![(DECKS, 0)]),
+            ("Tempo and key", vec![(DECKS, 1)]),
+        ],
+        MIXER_PAGE => vec![("", vec![(MIXER, 0)])],
+        // The decks' header joins the decks' looks.
+        APPEARANCE_PAGE => APPEARANCE_TABS
+            .iter()
+            .enumerate()
+            .map(|(t, &name)| {
+                let mut parts = vec![(LAYOUTS, t)];
+                if t == 2 {
+                    parts.push((DECKS, 2));
+                }
+                (name, parts)
+            })
+            .collect(),
+        LIBRARY_PAGE => vec![
+            ("General", vec![(LIBRARY, 0), (LIBRARY, 1)]),
+            ("Analysis", vec![(ANALYSIS, 0)]),
+            ("Tags", vec![(LIBRARY, 2)]),
+            ("Import", vec![(LIBRARY, IMPORT_TAB)]),
+            ("Health", vec![(LIBRARY, HEALTH_TAB)]),
+            ("Storage", vec![(LIBRARY, STORAGE_TAB)]),
+        ],
+        SOURCES_PAGE => vec![("", vec![(SOURCES, 0), (PLAYER, 0)])],
+        AUDIO_PAGE => vec![
+            ("Devices", vec![(AUDIO, 0)]),
+            ("Recording", vec![(AUDIO, 1)]),
+            ("Room EQ", vec![(AUDIO, 2)]),
+            ("Broadcast", vec![(BROADCAST, 0), (BROADCAST, 1)]),
+        ],
+        CONTROLLERS_PAGE => vec![
+            ("Controllers", vec![(CONTROLLERS, 0)]),
+            ("Keyboard", vec![(KEYBOARD, 0), (MEDIA_KEYS, 0)]),
+            ("MIDI clock", vec![(CONTROLLERS, 1)]),
+            ("OSC", vec![(CONTROLLERS, 2)]),
+        ],
+        PLUGINS_PAGE => PLUGIN_TABS
+            .iter()
+            .enumerate()
+            .map(|(t, &name)| (name, vec![(AUDIO_PLUGINS, t)]))
+            .collect(),
+        _ => Vec::new(),
+    };
+    tabs.into_iter()
+        .map(|(name, parts)| {
+            let parts: Vec<_> = parts
+                .into_iter()
+                .filter(|&(p, _)| part_offered(p))
+                .collect();
+            (name, parts)
+        })
+        .filter(|(_, parts)| !parts.is_empty())
+        .collect()
+}
+
+/// The page a part is shown on (its first, for a search's page name).
+fn page_of(part: i32) -> i32 {
+    (0..PAGE_NAMES.len() as i32)
+        .find(|&p| {
+            page_tabs(p)
+                .iter()
+                .any(|(_, parts)| parts.iter().any(|&(q, _)| q == part))
+        })
+        .unwrap_or(GENERAL_PAGE)
 }
 
 /// The page list as shown: a page this build doesn't have keeps its place,
@@ -138,10 +214,10 @@ fn page_offered(p: i32) -> bool {
 fn page_names() -> Vec<&'static str> {
     (0..PAGE_NAMES.len() as i32)
         .map(|p| {
-            if page_offered(p) {
-                PAGE_NAMES[p as usize]
-            } else {
+            if page_tabs(p).is_empty() {
                 ""
+            } else {
+                PAGE_NAMES[p as usize]
             }
         })
         .collect()
@@ -740,9 +816,11 @@ impl Prefs {
             .collect();
         let g = app.global::<Preferences>();
         g.set_pages(strings(&page_names()));
-        g.set_audio_page(AUDIO);
-        g.set_plugins_page(AUDIO_PLUGINS);
-        g.set_broadcast_page(BROADCAST);
+        g.set_groups(strings(&PAGE_GROUPS));
+        g.set_audio_page(AUDIO_PAGE);
+        g.set_plugins_page(PLUGINS_PAGE);
+        g.set_broadcast_page(AUDIO_PAGE);
+        g.set_broadcast_tab(BROADCAST_TAB as i32);
         let prefs = Rc::new(RefCell::new(Prefs {
             app: app.as_weak(),
             registry,
@@ -1020,7 +1098,7 @@ impl Prefs {
             return;
         };
         let g = app.global::<Preferences>();
-        if self.audio_plugins.borrow_mut().poll() && g.get_open() && g.get_page() == AUDIO_PLUGINS {
+        if self.audio_plugins.borrow_mut().poll() && g.get_open() && g.get_page() == PLUGINS_PAGE {
             self.refresh();
         }
         // A device scan finished: the output menus and table, and the
@@ -1031,12 +1109,12 @@ impl Prefs {
             self.devices_shown = devices;
             self.devices_scanning = scanning;
             app.global::<AudioSettings>().invoke_refresh();
-            if g.get_open() && g.get_page() == AUDIO {
+            if g.get_open() && g.get_page() == AUDIO_PAGE {
                 self.refresh();
             }
         }
         // The controller list follows what is plugged in.
-        if g.get_open() && g.get_page() == CONTROLLERS && g.get_query().is_empty() {
+        if g.get_open() && g.get_page() == CONTROLLERS_PAGE && g.get_query().is_empty() {
             let ports = self
                 .controllers
                 .as_ref()
@@ -1171,7 +1249,7 @@ impl Prefs {
             // `poll`). ASIO drivers are left alone until Refresh devices:
             // loading them takes seconds and can interrupt the sound.
             let g = app.global::<Preferences>();
-            if g.get_open() && g.get_page() == AUDIO {
+            if g.get_open() && g.get_page() == AUDIO_PAGE {
                 opendj_engine::rescan_devices(DeviceScan::System);
             }
         }
@@ -1201,14 +1279,15 @@ impl Prefs {
         g.set_tab(tab as i32);
         g.set_tabs(strings(&tabs));
         let items: Vec<PrefItem> = if !searching {
-            self.page(&app, g.get_page(), Some(tab))
+            self.page(&app, g.get_page(), tab)
         } else {
             let words: Vec<&str> = query.split_whitespace().collect();
-            (0..PAGE_NAMES.len() as i32)
-                .filter(|&p| page_offered(p))
+            (0..PARTS)
+                .filter(|&p| part_offered(p))
                 .flat_map(|p| {
-                    let name = slint::Model::row_data(&pages, p as usize).unwrap_or_default();
-                    self.page(&app, p, None).into_iter().map(move |mut item| {
+                    let name =
+                        slint::Model::row_data(&pages, page_of(p) as usize).unwrap_or_default();
+                    self.part(&app, p, None).into_iter().map(move |mut item| {
                         item.page_name = name.to_uppercase().into();
                         item
                     })
@@ -1226,7 +1305,7 @@ impl Prefs {
         // again: change them in place so the box isn't made anew.
         let in_place = view.is_some()
             && view == self.filled
-            && matches!(view, Some((AUDIO_PLUGINS, t)) if t != FOLDERS_TAB);
+            && matches!(view, Some((PLUGINS_PAGE, t)) if t != FOLDERS_TAB);
         if !in_place || !patch_rows(&g.get_items(), &items) {
             g.set_items(ModelRc::new(VecModel::from(items)));
         }
@@ -1245,7 +1324,7 @@ impl Prefs {
         match part {
             Part::Audio => {
                 let mut items: Vec<PrefItem> = self
-                    .page(&app, AUDIO, None)
+                    .part(&app, AUDIO, None)
                     .into_iter()
                     .filter(|i| i.id == "outputs" || i.id == "levels")
                     .collect();
@@ -1362,9 +1441,23 @@ impl Prefs {
         }
     }
 
-    /// A page's rows: of one of its tabs, or of all of them for a search
+    /// A page's rows on its tab `tab`: those of each part the tab shows.
+    fn page(&mut self, app: &AppWindow, page: i32, tab: usize) -> Vec<PrefItem> {
+        let mut items = Vec::new();
+        for (part, t) in page_tabs(page)
+            .into_iter()
+            .nth(tab)
+            .map(|(_, parts)| parts)
+            .unwrap_or_default()
+        {
+            items.extend(self.part(app, part, Some(t)));
+        }
+        items
+    }
+
+    /// A part's rows: of one of its tabs, or of all of them for a search
     /// (`tab` None).
-    fn page(&mut self, app: &AppWindow, page: i32, tab: Option<usize>) -> Vec<PrefItem> {
+    fn part(&mut self, app: &AppWindow, page: i32, tab: Option<usize>) -> Vec<PrefItem> {
         // `tab` None is every tab, for a search.
         let shows = |t: usize| tab.is_none_or(|x| x == t);
         match page {
@@ -1735,9 +1828,9 @@ impl Prefs {
             PLAYER => {
                 let mut items = scrobble_items();
                 items.extend(lastfm_items());
-                items.extend(keyboard::media_key_items());
                 items
             }
+            MEDIA_KEYS => keyboard::media_key_items(),
             KEYBOARD => self.keyboard_page(),
             LAYOUTS => {
                 use crate::wave_look as wl;
@@ -2660,19 +2753,13 @@ impl Prefs {
         items
     }
 
-    /// The tabs a page has; most have none.
+    /// The tabs a page has; a page with one shows none.
     fn tabs(&self, page: i32) -> Vec<String> {
-        let tabs: &[&str] = match page {
-            AUDIO => &AUDIO_TABS,
-            DECKS => &DECK_TABS,
-            LAYOUTS => &APPEARANCE_TABS,
-            CONTROLLERS => &CONTROLLER_TABS,
-            LIBRARY => &LIBRARY_TABS,
-            AUDIO_PLUGINS => &PLUGIN_TABS,
-            BROADCAST => &BROADCAST_TABS,
-            _ => &[],
-        };
-        tabs.iter().map(|t| t.to_string()).collect()
+        let tabs = page_tabs(page);
+        if tabs.len() < 2 {
+            return Vec::new();
+        }
+        tabs.iter().map(|(name, _)| name.to_string()).collect()
     }
 
     /// Settings › Library: General, Stages, Tags, Health and Import. `tab` None
