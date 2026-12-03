@@ -66,6 +66,10 @@ export struct PrefItem {
     chosen2: int,
     // While searching: the page the row is on.
     page-name: string,
+    // Settings' section cards: 0 none; 8 a section's heading (written in
+    // sentence case); otherwise 4 in a card, plus 1 its first row and 2
+    // its last.
+    card: int,
 }
 
 export global Preferences {
@@ -848,9 +852,18 @@ export component PrefRow inherits Rectangle {
     // A switch's, menu's, choice's or text field's help longer than its one
     // line holds goes in an ⓘ beside the name instead of being cut short or
     // wrapping into the rows below (not in the tour's dialog).
-    property <bool> info: !bright && item.detail.character-count > 64
+    property <bool> info: !bright && (item.detail.character-count > 64 || item.card > 0) && item.detail != ""
         && (item.kind == 0 || item.kind == 1 || item.kind == 8 || item.kind == 9 || item.kind == 25);
-    min-height: item.kind == 7 ? 34px : item.kind == 12 ? 30px : item.kind == 16 || item.kind == 17 ? 44px : 52px;
+    min-height: item.kind == 7 ? 34px : item.kind == 12 ? 30px : item.kind == 16 || item.kind == 17 || carded ? 44px : 52px;
+    // In a section card: a rounded panel shared with the rows round it.
+    property <bool> carded: !searching && !bright && item.card >= 4 && item.card < 8;
+    property <bool> card-first: carded && mod(item.card, 2) == 1;
+    property <bool> card-last: carded && mod(floor(item.card / 2), 2) == 1;
+    background: carded ? Theme.card : transparent;
+    border-top-left-radius: card-first ? 10px : 0px;
+    border-top-right-radius: card-first ? 10px : 0px;
+    border-bottom-left-radius: card-last ? 10px : 0px;
+    border-bottom-right-radius: card-last ? 10px : 0px;
     // A source with settings opens and closes with a click on its row;
     // its switch, drawn over this, still works.
     if item.kind == 17 && item.action != "": TouchArea {
@@ -862,7 +875,9 @@ export component PrefRow inherits Rectangle {
         clicked => { Preferences.pressed(item.id); }
     }
     VerticalLayout {
-        padding-top: item.kind == 7 ? 14px : item.kind == 12 ? 4px : 10px;
+        padding-left: carded ? 14px : 0px;
+        padding-right: carded ? 14px : 0px;
+        padding-top: item.kind == 7 ? (item.card == 8 ? 18px : 14px) : item.kind == 12 ? 4px : 10px;
         padding-bottom: item.kind == 7 ? 4px : item.kind == 12 ? 4px : 10px;
         spacing: 8px;
         // A heading; one with `action` "open" or "closed" folds what's
@@ -880,8 +895,16 @@ export component PrefRow inherits Rectangle {
                 fill: transparent;
                 commands: item.action == "open" ? "M 1.5 3.5 L 5 7 L 8.5 3.5" : "M 3.5 1.5 L 7 5 L 3.5 8.5";
             }
-            SectionTitle {
+            if item.card != 8: SectionTitle {
                 title: item.title;
+                horizontal-stretch: 1;
+            }
+            if item.card == 8: Text {
+                text: item.title;
+                color: Theme.text;
+                font-size: 13px;
+                font-weight: 600;
+                vertical-alignment: center;
                 horizontal-stretch: 1;
             }
         }
@@ -1114,7 +1137,7 @@ export component PrefRow inherits Rectangle {
                 alignment: center;
                 MenuField {
                     title: item.title;
-                    width: 260px;
+                    width: 200px;
                     text: item.value != "" ? item.value : item.choices[item.chosen];
                     choices: item.choices;
                     chosen: item.chosen;
@@ -1334,7 +1357,8 @@ export component PrefRow inherits Rectangle {
         }
     }
     // A thin line under each row, as between rows of a settings list.
-    if item.kind != 7: Rectangle { y: parent.height - 1px; height: 1px; background: Theme.separator; }
+    if item.kind != 7 && !carded: Rectangle { y: parent.height - 1px; height: 1px; background: Theme.separator; }
+    if carded && !card-last: Rectangle { x: 14px; width: parent.width - 28px; y: parent.height - 1px; height: 1px; background: Theme.separator; }
 }
 
 // Close button, top right of the window.

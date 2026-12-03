@@ -1279,7 +1279,9 @@ impl Prefs {
         g.set_tab(tab as i32);
         g.set_tabs(strings(&tabs));
         let items: Vec<PrefItem> = if !searching {
-            self.page(&app, g.get_page(), tab)
+            let mut items = self.page(&app, g.get_page(), tab);
+            into_cards(&mut items);
+            items
         } else {
             let words: Vec<&str> = query.split_whitespace().collect();
             (0..PARTS)
@@ -4339,6 +4341,60 @@ fn record_source_item() -> PrefItem {
     }
 }
 
+/// A row's place in Settings' section cards (PrefItem::card).
+const IN_CARD: i32 = 4;
+const CARD_FIRST: i32 = 1;
+const CARD_LAST: i32 = 2;
+const CARD_HEADING: i32 = 8;
+
+/// Puts a page's rows in section cards: each run of rows between headings
+/// shares a rounded panel, with its heading above in sentence case.
+fn into_cards(items: &mut [PrefItem]) {
+    let heading = |i: &PrefItem| i.kind == HEADING;
+    for i in 0..items.len() {
+        if heading(&items[i]) {
+            items[i].card = CARD_HEADING;
+            items[i].title = sentence_case(&items[i].title).into();
+            continue;
+        }
+        let first = i == 0 || heading(&items[i - 1]);
+        let last = i + 1 == items.len() || heading(&items[i + 1]);
+        items[i].card =
+            IN_CARD | if first { CARD_FIRST } else { 0 } | if last { CARD_LAST } else { 0 };
+    }
+}
+
+/// "NOW PLAYING FEED" as "Now playing feed", keeping acronyms such as MIDI
+/// and BPM. A title already in mixed case is left alone.
+fn sentence_case(title: &str) -> String {
+    const KEEP: [&str; 24] = [
+        "MIDI", "OSC", "HID", "EQ", "BPM", "USB", "MCP", "VST3", "AU", "CLAP", "DJ", "AI", "CPU",
+        "GPU", "HQ", "FX", "ID", "URL", "LUFS", "TIDAL", "DVS", "MP3", "FLAC", "WAV",
+    ];
+    if title.chars().any(char::is_lowercase) {
+        return title.to_string();
+    }
+    title
+        .split(' ')
+        .enumerate()
+        .map(|(n, word)| {
+            if KEEP.contains(&word.trim_matches(|c: char| !c.is_alphanumeric())) {
+                return word.to_string();
+            }
+            let lower = word.to_lowercase();
+            if n > 0 {
+                return lower;
+            }
+            let mut chars = lower.chars();
+            chars
+                .next()
+                .map(|c| c.to_uppercase().chain(chars).collect())
+                .unwrap_or_default()
+        })
+        .collect::<Vec<_>>()
+        .join(" ")
+}
+
 fn item(id: &str, kind: i32, title: &str, detail: &str) -> PrefItem {
     PrefItem {
         id: id.into(),
@@ -4830,6 +4886,13 @@ fn capitalized(s: &str) -> String {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn headings_in_sentence_case() {
+        assert_eq!(super::sentence_case("NOW PLAYING FEED"), "Now playing feed");
+        assert_eq!(super::sentence_case("MIDI CLOCK"), "MIDI clock");
+        assert_eq!(super::sentence_case("Inbox"), "Inbox");
+    }
+
     use super::*;
     use opendj_engine::plugins::Plugin;
 

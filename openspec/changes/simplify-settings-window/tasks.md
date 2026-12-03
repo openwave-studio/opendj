@@ -5,7 +5,7 @@
 
 ## 2. Pages
 
-- [ ] 2.1 Section cards with sentence-case titles; help text only behind ⓘ
+- [x] 2.1 Section cards with sentence-case titles; help text only behind ⓘ
 - [ ] 2.2 Standard widgets and widths: switch, segments (2–4), 170 px menu (5+), chips, stepper
 - [ ] 2.3 Decks › Loading tab; Mixer tabs Mixer · Crossfader · Mic
 - [ ] 2.4 Sources: one card per source in a single column, with its logo, sign-in and options
