@@ -12,8 +12,8 @@
 
 ## 3. Showing it
 
-- [ ] 3.1 Key labels above the deck overviews at each change, in key colours and the key notation
-- [ ] 3.2 The key on the large waveforms' phrase flags at a change, or a tab of its own
+- [x] 3.1 Key labels above the deck overviews at each change, in key colours and the key notation
+- [x] 3.2 The key on the large waveforms' phrase flags at a change, or a tab of its own
 
 ## 4. Later
 

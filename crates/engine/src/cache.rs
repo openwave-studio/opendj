@@ -542,7 +542,7 @@ fn decode_chroma(data: &[u8]) -> Option<(Chroma, &[u8])> {
 
 /// The beats and downbeats stored after the chroma; None for entries from
 /// before.
-fn decode_beats(data: &[u8]) -> Option<((Vec<f64>, Vec<f64>), &[u8])> {
+fn decode_beats(data: &[u8]) -> Option<(Beats, &[u8])> {
     let mut rest = data;
     let mut times = || -> Option<Vec<f64>> {
         let (len, r) = rest.split_first_chunk::<8>()?;
@@ -564,6 +564,9 @@ fn decode_beats(data: &[u8]) -> Option<((Vec<f64>, Vec<f64>), &[u8])> {
     Some(((beats, downbeats), rest))
 }
 
+/// Beat This!'s beats and downbeats, in seconds.
+type Beats = (Vec<f64>, Vec<f64>);
+
 /// The key over time stored after the beats; None for entries from before.
 fn decode_keys(data: &[u8]) -> Option<KeyTimeline> {
     let (rate, rest) = data.split_first_chunk::<8>()?;
@@ -575,7 +578,9 @@ fn decode_keys(data: &[u8]) -> Option<KeyTimeline> {
         .as_chunks::<{ 24 * 4 }>()
         .0
         .iter()
-        .map(|c| std::array::from_fn(|k| f32::from_le_bytes(c[k * 4..k * 4 + 4].try_into().unwrap())))
+        .map(|c| {
+            std::array::from_fn(|k| f32::from_le_bytes(c[k * 4..k * 4 + 4].try_into().unwrap()))
+        })
         .collect();
     Some(KeyTimeline {
         per_second: f64::from_le_bytes(*rate),

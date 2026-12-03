@@ -58,7 +58,8 @@ fn main() {
         }
         for (i, p) in parts.iter().enumerate() {
             let end = parts.get(i + 1).map_or(t.duration, |n| n.start);
-            let bar_of = |s: f64| ((t.beat_at(s) - t.beat_at(0.0).max(0.0)) / 4.0).round() as i64 + 1;
+            let bar_of =
+                |s: f64| ((t.beat_at(s) - t.beat_at(0.0).max(0.0)) / 4.0).round() as i64 + 1;
             println!(
                 "  {:>6} - {:>6}  bar {:>3}  {:<4} {}  ({:.0} bars)",
                 clock(p.start),

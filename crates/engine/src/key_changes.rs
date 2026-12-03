@@ -80,8 +80,8 @@ pub fn detect(track: &Track) -> Vec<KeyPart> {
                 maj += s[sig];
                 min += s[minor];
             }
-            let key = Key::from_index(if min > maj { minor } else { sig } as u8)
-                .expect("a key index");
+            let key =
+                Key::from_index(if min > maj { minor } else { sig } as u8).expect("a key index");
             let start = if i == 0 {
                 0.0
             } else {
@@ -94,7 +94,12 @@ pub fn detect(track: &Track) -> Vec<KeyPart> {
 
 /// The key at `seconds` into a track with `parts`, if it has any.
 pub fn key_at(parts: &[KeyPart], seconds: f64) -> Option<Key> {
-    parts.iter().rev().find(|p| p.start <= seconds).or(parts.first()).map(|p| p.key)
+    parts
+        .iter()
+        .rev()
+        .find(|p| p.start <= seconds)
+        .or(parts.first())
+        .map(|p| p.key)
 }
 
 /// `parts` as markers of kind [`MarkerKind::Key`], each lasting until the
@@ -139,7 +144,10 @@ pub fn apply(track: &mut Track, key_detected: bool) {
     if let (Some(first), true) = (parts.first(), key_detected) {
         track.key = first.key.camelot();
     }
-    track.info.markers.extend(to_markers(&parts, track.duration));
+    track
+        .info
+        .markers
+        .extend(to_markers(&parts, track.duration));
     track
         .info
         .markers
@@ -150,14 +158,19 @@ pub fn apply(track: &mut Track, key_detected: bool) {
 /// nearest step when none is); None past the timeline's end.
 fn bar_scores(t: &KeyTimeline, a: f64, b: f64) -> Option<[f64; 24]> {
     let at = |s: f64| (s - t.offset) * t.per_second;
-    let (lo, hi) = (at(a).ceil().max(0.0) as usize, at(b).ceil().max(0.0) as usize);
+    let (lo, hi) = (
+        at(a).ceil().max(0.0) as usize,
+        at(b).ceil().max(0.0) as usize,
+    );
     if lo >= t.steps.len() {
         return None;
     }
     let range = if hi > lo {
         lo..hi.min(t.steps.len())
     } else {
-        let near = at((a + b) * 0.5).round().clamp(0.0, (t.steps.len() - 1) as f64) as usize;
+        let near = at((a + b) * 0.5)
+            .round()
+            .clamp(0.0, (t.steps.len() - 1) as f64) as usize;
         near..near + 1
     };
     let n = range.len() as f64;
@@ -243,7 +256,10 @@ fn signatures(bars: &[[f64; 24]], min_bars: usize, penalty: f64) -> Vec<usize> {
         best = next;
     }
     // The last key lasts min_bars too.
-    let mut state = (0..12).map(|k| idx(k, m)).fold(idx(0, m), |b, i| if best[i] > best[b] { i } else { b });
+    let mut state =
+        (0..12)
+            .map(|k| idx(k, m))
+            .fold(idx(0, m), |b, i| if best[i] > best[b] { i } else { b });
     let mut out = vec![0; n];
     for t in (0..n).rev() {
         out[t] = state / m;
@@ -281,7 +297,7 @@ mod tests {
             rating: 0,
             bpm: 120.0,
             key: String::new(),
-            duration: duration,
+            duration,
             first_beat: 0.0,
             grid: Default::default(),
             source: Source::Synth { seed: 0 },
@@ -292,11 +308,13 @@ mod tests {
         };
         t.set_grid(BeatGrid::constant(120.0, 0.0));
         t.duration = duration;
-        let mut w = crate::track::Waveform::default();
-        w.keys = KeyTimeline {
-            per_second: 1.0 / 1.6,
-            offset: 0.7,
-            steps,
+        let w = crate::track::Waveform {
+            keys: KeyTimeline {
+                per_second: 1.0 / 1.6,
+                offset: 0.7,
+                steps,
+            },
+            ..Default::default()
         };
         t.waveform = std::sync::Arc::new(w);
         t
