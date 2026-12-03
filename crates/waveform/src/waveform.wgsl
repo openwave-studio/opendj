@@ -1438,10 +1438,10 @@ fn fs_main(@builtin(position) frag: vec4<f32>) -> @location(0) vec4<f32> {
         }
     }
 
-    // Key labels (overview): a faint line in the key's colour at the
-    // change and the key along the top just after it, on a dark backing.
+    // Key labels (overview): the key along the top, starting at the change,
+    // on a dark backing; a short tick in its colour where there's no room.
     if (p.mode == 1u && p.key_count.x > 0u) {
-        // Text 7 points tall where the overview has room, else ticks only.
+        // Text 7 points tall where the overview has room.
         let t = 7.0 / 8.0 * k;
         let text = p.size.y >= 24.0 * k;
         for (var i = 0u; i < min(p.key_count.x, 16u); i = i + 1u) {
@@ -1449,10 +1449,11 @@ fn fs_main(@builtin(position) frag: vec4<f32>) -> @location(0) vec4<f32> {
             if (x < sx - 2.0 * k || x > sx + 40.0 * k) { continue; }
             let value = p.key_value[i / 4u][i % 4u];
             let c = key_color(value);
-            let tick = select(0.45, 1.0, y < 4.0 * k);
-            color = over(color, c, line(x, sx, 0.75 * k) * tick);
+            if (!text && y < 4.0 * k) {
+                color = over(color, c, line(x, sx, 0.75 * k));
+            }
             if (text && y < 9.0 * t) {
-                let left = sx + 2.5 * k;
+                let left = sx + 1.0 * k;
                 let w = key_width(value, t);
                 let back = clamp(min(x + 0.5, left + w + 1.5 * k) - max(x - 0.5, left - 1.0 * k), 0.0, 1.0);
                 color = over(color, vec3<f32>(0.0), 0.55 * back);
