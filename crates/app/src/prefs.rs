@@ -98,32 +98,32 @@ const PARTS: i32 = 14;
 
 // Settings' pages, in the order of the sidebar (PAGE_NAMES).
 const GENERAL_PAGE: i32 = 0;
-const DECKS_PAGE: i32 = 1;
-const MIXER_PAGE: i32 = 2;
-const APPEARANCE_PAGE: i32 = 3;
-/// Settings › Library, for opening it from elsewhere.
-pub const LIBRARY_PAGE: i32 = 4;
-/// Settings › Sources, for opening it from elsewhere.
-pub const SOURCES_PAGE: i32 = 5;
 /// Settings › Audio, for opening it from elsewhere.
-pub const AUDIO_PAGE: i32 = 6;
+pub const AUDIO_PAGE: i32 = 1;
+const DECKS_PAGE: i32 = 2;
+const MIXER_PAGE: i32 = 3;
+const APPEARANCE_PAGE: i32 = 4;
+/// Settings › Library, for opening it from elsewhere.
+pub const LIBRARY_PAGE: i32 = 5;
+/// Settings › Sources, for opening it from elsewhere.
+pub const SOURCES_PAGE: i32 = 6;
 const CONTROLLERS_PAGE: i32 = 7;
 /// Settings › Instruments & plugins, for opening it from elsewhere.
 pub const PLUGINS_PAGE: i32 = 8;
 /// The sidebar's names, by page number.
 const PAGE_NAMES: [&str; 9] = [
     "General",
+    "Audio",
     "Decks",
     "Mixer",
     "Appearance",
     "Library",
     "Sources",
-    "Audio",
     "Controllers",
     "Instruments & plugins",
 ];
 /// The group heading above a page in the sidebar ("" for none).
-const PAGE_GROUPS: [&str; 9] = ["", "Play", "", "", "Music", "", "Gear", "", ""];
+const PAGE_GROUPS: [&str; 9] = ["", "Play", "", "", "", "Music", "", "Gear", ""];
 /// Library › General: the library's folders and its stages.
 pub const STAGES_TAB: usize = 0;
 /// Audio › Broadcast.

@@ -197,17 +197,17 @@ component PageIcon inherits Rectangle {
         fill: transparent;
         stroke: white;
         stroke-width: 2.2px;
-        // General: a sun of settings. Decks: play. Mixer: three faders.
-        // Appearance: a waveform. Library: notes. Sources: a signal.
-        // Audio: a speaker. Controllers: a controller. Instruments &
+        // General: a sun of settings. Audio: a speaker. Decks: play. Mixer:
+        // three faders. Appearance: a waveform. Library: notes. Sources: a
+        // signal. Controllers: a controller. Instruments &
         // plugins: keys.
         commands: kind == 0 ? "M 9 12 A 3 3 0 1 0 15 12 A 3 3 0 1 0 9 12 M 12 2 L 12 5 M 12 19 L 12 22 M 2 12 L 5 12 M 19 12 L 22 12 M 5 5 L 7 7 M 17 17 L 19 19 M 5 19 L 7 17 M 17 7 L 19 5"
-            : kind == 1 ? "M 8 5 L 19 12 L 8 19 Z"
-            : kind == 2 ? "M 6 4 L 6 20 M 12 4 L 12 20 M 18 4 L 18 20 M 4 9 L 8 9 M 10 15 L 14 15 M 16 7 L 20 7"
-            : kind == 3 ? "M 3 12 L 5 12 L 7 6 L 10 18 L 13 9 L 15 14 L 17 12 L 21 12"
-            : kind == 4 ? "M 9 18 L 9 5 L 20 3 L 20 16 M 3 18 A 3 3 0 1 0 9 18 A 3 3 0 1 0 3 18 M 14 16 A 3 3 0 1 0 20 16 A 3 3 0 1 0 14 16"
-            : kind == 5 ? "M 5 12 A 7 7 0 0 1 19 12 M 8.5 12 A 3.5 3.5 0 0 1 15.5 12 M 10.5 16 A 1.5 1.5 0 1 0 13.5 16 A 1.5 1.5 0 1 0 10.5 16"
-            : kind == 6 ? "M 4 9 L 4 15 L 8 15 L 13 19 L 13 5 L 8 9 Z M 17 9 A 4 4 0 0 1 17 15"
+            : kind == 1 ? "M 4 9 L 4 15 L 8 15 L 13 19 L 13 5 L 8 9 Z M 17 9 A 4 4 0 0 1 17 15"
+            : kind == 2 ? "M 8 5 L 19 12 L 8 19 Z"
+            : kind == 3 ? "M 6 4 L 6 20 M 12 4 L 12 20 M 18 4 L 18 20 M 4 9 L 8 9 M 10 15 L 14 15 M 16 7 L 20 7"
+            : kind == 4 ? "M 3 12 L 5 12 L 7 6 L 10 18 L 13 9 L 15 14 L 17 12 L 21 12"
+            : kind == 5 ? "M 9 18 L 9 5 L 20 3 L 20 16 M 3 18 A 3 3 0 1 0 9 18 A 3 3 0 1 0 3 18 M 14 16 A 3 3 0 1 0 20 16 A 3 3 0 1 0 14 16"
+            : kind == 6 ? "M 5 12 A 7 7 0 0 1 19 12 M 8.5 12 A 3.5 3.5 0 0 1 15.5 12 M 10.5 16 A 1.5 1.5 0 1 0 13.5 16 A 1.5 1.5 0 1 0 10.5 16"
             : kind == 7 ? "M 5 6 L 19 6 Q 21 6 21 8 L 21 16 Q 21 18 19 18 L 5 18 Q 3 18 3 16 L 3 8 Q 3 6 5 6 Z M 6 12 A 2 2 0 1 0 10 12 A 2 2 0 1 0 6 12 M 14 10 L 18 10 M 14 14 L 18 14"
             : "M 5 5 L 19 5 Q 21 5 21 7 L 21 17 Q 21 19 19 19 L 5 19 Q 3 19 3 17 L 3 7 Q 3 5 5 5 Z M 8 5 L 8 14 M 12 5 L 12 14 M 16 5 L 16 14";
     }

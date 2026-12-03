@@ -9,7 +9,7 @@ line icons with no grouping, and long help text under every row. Finding a setti
 
 ## What Changes
 
-- **Nine pages in groups.** General; Play: Decks, Mixer, Appearance; Music: Library, Sources; Gear: Audio, Controllers,
+- **Nine pages in groups.** General; Play: Audio, Decks, Mixer, Appearance; Music: Library, Sources; Gear: Controllers,
   Instruments & plugins. Each page has a coloured tile icon.
 - **Small pages become tabs of a neighbour.** Analysis → Library › Analysis; Stages join Library › General; Broadcast →
   Audio › Broadcast; Keyboard → Controllers › Keyboard (with the media keys); the deck header → Appearance › Decks;
