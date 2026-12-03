@@ -26,9 +26,10 @@ export global Theme {
     // The Player layout is showing: in Light it takes the calm look of
     // music apps, with no striped rows.
     in-out property <bool> player: false;
-    // Settings › Appearance › Buttons, set from Rust: Raised keys lit from
-    // above with a highlight line and a platter under the jog, or Flat.
-    in-out property <bool> flat: false;
+    // Settings › Appearance › Buttons, set from Rust: Flat (the default),
+    // or Raised keys lit from above with a highlight line and a platter
+    // under the jog.
+    in-out property <bool> flat: true;
     // How much the keys are lit from above: 1 Raised, 0 Flat.
     out property <float> depth: root.flat ? 0 : 1;
     out property <color> background: root.light ? #e4e3ea : #0e0e10;

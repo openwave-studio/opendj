@@ -167,10 +167,10 @@ and the karaoke screen's colors keep their own.
 ### Buttons
 
 **Settings › Appearance › Buttons** sets how the deck's pads, page tabs and
-bottom bar are drawn. **Raised** (the default) lights them from above, with
-a thin highlight on each key and a platter under the jog, so they look like
-keys you press. **Flat** draws them as plain fills. The layout is the same
-in both.
+bottom bar are drawn. **Flat** (the default) draws them as plain fills.
+**Raised** lights them from above, with a thin highlight on each key and a
+platter under the jog, so they look like keys you press. The layout is the
+same in both.
 
 ## Prep
 

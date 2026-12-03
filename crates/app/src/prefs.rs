@@ -1766,8 +1766,8 @@ impl Prefs {
                         crate::appearance::BUTTONS_KEY,
                         SEGMENTED,
                         "Buttons",
-                        "Raised lights the deck's pads, tabs and bars from above, with \
-                         a platter under the jog. Flat draws them as plain fills.",
+                        "Flat draws the deck's pads, tabs and bars as plain fills. Raised \
+                         lights them from above, with a platter under the jog.",
                     )
                 }]);
                 items.extend([PrefItem {
