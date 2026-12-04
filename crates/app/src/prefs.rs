@@ -90,7 +90,7 @@ const PLAYER: i32 = 9;
 /// CLAP, VST3 and AU plugins.
 const AUDIO_PLUGINS: i32 = 10;
 /// The plugins part's tabs.
-const PLUGIN_TABS: [&str; 3] = ["Effects", "Instruments", "Folders"];
+const PLUGIN_TABS: [&str; 3] = ["Effects", "Instruments", "Setup"];
 /// The Folders tab's place in PLUGIN_TABS.
 const FOLDERS_TAB: usize = 2;
 const BROADCAST: i32 = 11;
@@ -117,8 +117,13 @@ pub const SOURCES_PAGE: i32 = 5;
 const CONTROLLERS_PAGE: i32 = 6;
 /// Settings › Instruments & plugins, for opening it from elsewhere.
 pub const PLUGINS_PAGE: i32 = 7;
-/// Settings › Instruments & plugins › Hardware synths (its first tab).
+/// Settings › Instruments & plugins, whose Hardware tab sets up hardware
+/// synths.
 pub const INSTRUMENTS_PAGE: i32 = PLUGINS_PAGE;
+/// The Hardware tab's place on that page.
+pub const HARDWARE_TAB: i32 = 3;
+/// The plugin instruments' tab on that page; the effects' is next.
+pub const PLUGIN_INSTRUMENTS_TAB: i32 = 1;
 /// Help & Privacy: about openDJ, reporting a bug, the logs, the update
 /// check and usage stats; last in the sidebar.
 const GENERAL_PAGE: i32 = 8;
@@ -190,14 +195,14 @@ fn page_tabs(page: i32) -> Vec<(&'static str, Vec<(i32, usize)>)> {
             ("MIDI clock", vec![(CONTROLLERS, 1)]),
             ("OSC", vec![(CONTROLLERS, 2)]),
         ],
-        PLUGINS_PAGE => std::iter::once(("Hardware synths", vec![(INSTRUMENTS, 0)]))
-            .chain(
-                PLUGIN_TABS
-                    .iter()
-                    .enumerate()
-                    .map(|(t, &name)| (name, vec![(AUDIO_PLUGINS, t)])),
-            )
-            .collect(),
+        // Setup (formats, folders, scan), plugin instruments, plugin
+        // effects, then hardware synths.
+        PLUGINS_PAGE => vec![
+            (PLUGIN_TABS[FOLDERS_TAB], vec![(AUDIO_PLUGINS, FOLDERS_TAB)]),
+            (PLUGIN_TABS[1], vec![(AUDIO_PLUGINS, 1)]),
+            (PLUGIN_TABS[0], vec![(AUDIO_PLUGINS, 0)]),
+            ("Hardware", vec![(INSTRUMENTS, 0)]),
+        ],
         _ => Vec::new(),
     };
     tabs.into_iter()
@@ -1359,11 +1364,14 @@ impl Prefs {
         let view = (!searching).then_some((g.get_page(), tab));
         // On the plugin list, typing in its search box fills the rows
         // again: change them in place so the box isn't made anew.
-        let in_place = view.is_some()
-            && view == self.filled
-            && matches!(view, Some((PLUGINS_PAGE, t)) if t != FOLDERS_TAB);
+        let in_place =
+            view.is_some() && view == self.filled && matches!(view, Some((PLUGINS_PAGE, 1 | 2)));
         if !in_place || !patch_rows(&g.get_items(), &items) {
             g.set_items(ModelRc::new(VecModel::from(items)));
+        }
+        {
+            let p = self.audio_plugins.borrow();
+            g.set_plugins_found(!p.effects().is_empty() || !p.instruments().is_empty());
         }
         self.filled = view;
         show_wizard(&app, self.wizard.as_ref());
@@ -1530,13 +1538,21 @@ impl Prefs {
                     g.set_buffers(buffer.choices.clone());
                     g.set_buffer(buffer.chosen);
                     items.push(mixer_mode_item());
+                    // With an external mixer the outputs are fixed rows.
+                    let external = settings::audio_setup().external_mixer;
                     items.extend([
-                        item("", HEADING, "Outputs", ""),
+                        PrefItem {
+                            value: if external { "" } else { "add-output" }.into(),
+                            ..item("", HEADING, "Outputs", "")
+                        },
                         item("outputs", OUTPUTS, "", ""),
                     ]);
                     items.extend(deck_output_items());
                     items.extend([
-                        item("inputs", HEADING, "Inputs", ""),
+                        PrefItem {
+                            value: "add-input".into(),
+                            ..item("inputs", HEADING, "Inputs", "")
+                        },
                         self.inputs_item(),
                         item("", HEADING, "Timing", ""),
                         rate,
@@ -3225,6 +3241,11 @@ impl Prefs {
             self.refresh();
             return;
         }
+        if id == plugins::SCAN_ON_START {
+            settings::set(plugins::SCAN_ON_START, json!(on));
+            self.refresh();
+            return;
+        }
         if let Some(key) = id.strip_prefix("audio_plugin_show:") {
             self.audio_plugins.borrow_mut().set_shown(key, on);
             self.refresh();
@@ -3233,7 +3254,8 @@ impl Prefs {
         if let Some(maker) = id.strip_prefix("audio_plugin_maker:") {
             let list = self.plugin_list();
             let v = &self.plugin_view;
-            let keys: Vec<String> = plugin_groups(&list, &v.formats, &v.search)
+            let list = plugins::one_each(&list, &plugins::formats_on());
+            let keys: Vec<String> = plugin_groups(&list, &[], &v.search)
                 .into_iter()
                 .filter(|(m, _)| m == maker)
                 .flat_map(|(_, fs)| fs.into_iter().map(|f| f.key))
@@ -3407,6 +3429,16 @@ impl Prefs {
             .and_then(|g| g.parse::<i64>().ok())
         {
             with_library(|db| db.set_tag_group_single(group, index == 1));
+            self.refresh();
+            return;
+        }
+        if id == plugins::FORMATS_ON {
+            if let Some(f) = plugins::offered_formats().get(index) {
+                plugins::toggle_format(f);
+                if let Some(app) = self.app.upgrade() {
+                    crate::instruments::refresh(&app);
+                }
+            }
             self.refresh();
             return;
         }

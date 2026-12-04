@@ -16,6 +16,10 @@
 - [x] 2.7 Drawings for shape choices: waveform style, crossfader curve, CUE button, track color
 - [x] 2.8 Folder lists as rows (Library folders, Stages); Broadcast and Room EQ help behind ⓘ; standard text fields;
   General renamed Help & Privacy and moved last; Sources "Streaming" section
+- [x] 2.9 Round grey + on section titles for adding (outputs, inputs, folders); grey Choose…/Change… buttons
+- [x] 2.10 Instruments & plugins tabs Setup · Instruments · Effects · Hardware, opening on Instruments once plugins
+  are found; format chips on Setup (one or more), plugin lists as a compact tree showing one row per plugin in the
+  chosen formats; Scan when openDJ starts
 
 ## 3. Docs
 

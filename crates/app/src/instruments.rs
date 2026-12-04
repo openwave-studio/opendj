@@ -1080,7 +1080,7 @@ pub(crate) fn refresh(app: &AppWindow) {
             (
                 "No presets yet. Save one from an instrument deck, or tick instruments in Settings › Instruments & plugins…",
                 crate::prefs::PLUGINS_PAGE,
-                1,
+                crate::prefs::PLUGIN_INSTRUMENTS_TAB,
             )
         } else {
             ("", -1, 0)

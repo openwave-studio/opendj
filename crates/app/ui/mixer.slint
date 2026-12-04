@@ -455,18 +455,6 @@ component RowLine inherits Rectangle {
     background: Theme.separator;
 }
 
-// "+ Add output" under a Settings list.
-component AddLink inherits Rectangle {
-    in property <string> text;
-    callback clicked();
-    height: 36px;
-    HorizontalLayout {
-        alignment: start;
-        Text { text: root.text; color: lta.has-hover ? Theme.text : Theme.lilac-text; font-size: 12px; vertical-alignment: center; }
-    }
-    lta := TouchArea { mouse-cursor: pointer; clicked => { root.clicked(); } }
-}
-
 // A row's × that takes it away, shown while the row is hovered.
 component RowRemove inherits Rectangle {
     in property <bool> shown;
@@ -546,8 +534,6 @@ export component OutputList inherits VerticalLayout {
             }
         }
     }
-    RowLine { }
-    AddLink { text: "+ Add output"; clicked => { AudioSettings.add(); } }
 }
 
 // With an external mixer: a fixed row for each deck, the headphones and
@@ -678,8 +664,6 @@ export component InputList inherits VerticalLayout {
             }
         }
     }
-    if InputSettings.can-add: RowLine { }
-    if InputSettings.can-add: AddLink { text: "+ Add input"; clicked => { InputSettings.add(); } }
 }
 
 // The Color FX list a right click on a deck's filter knob opens, to pick
