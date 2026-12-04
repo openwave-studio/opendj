@@ -6,7 +6,7 @@
 import { Theme, CloseIcon } from "theme.slint";
 import { ControlKnob, Switch } from "controls.slint";
 export { Switch }
-import { AudioSettings, MenuField, OutputsTable, ExternalOutputsTable, InputsTable } from "mixer.slint";
+import { AudioSettings, MenuField, OutputsTable, ExternalOutputsTable, InputsTable, OutputList, ExternalOutputList, InputList } from "mixer.slint";
 import { RoomEqEditor } from "room_eq.slint";
 import { SectionTitle, SegmentBar } from "pills.slint";
 import { SourceIcon } from "source_icon.slint";
@@ -238,6 +238,145 @@ export component Button inherits Rectangle {
     ta := TouchArea {
         mouse-cursor: pointer;
         clicked => { root.clicked(); }
+    }
+}
+
+// A drawing of one choice of a shape: "pics:xfader" (Smooth, Linear,
+// Scratch: how the two sides fade across), "pics:wave" (RGB, 3-Band,
+// Stems, Mono) or "pics:cue" (Hold to preview, Set and return).
+component ChoicePicture inherits Rectangle {
+    in property <string> pic;
+    in property <int> index;
+    in property <bool> lit;
+    property <color> ink: lit ? Theme.text : Theme.text-dim;
+    opacity: lit ? 1 : 0.55;
+    width: 44px;
+    height: 26px;
+    if pic == "pics:xfader": Path {
+        viewbox-width: 44;
+        viewbox-height: 26;
+        fill: transparent;
+        stroke: root.ink;
+        stroke-width: 1.6px;
+        commands: index == 0 ? "M 2 4 C 24 4 32 12 42 22 M 2 22 C 12 12 20 4 42 4"
+            : index == 1 ? "M 2 4 L 42 22 M 2 22 L 42 4"
+            : "M 2 4 L 38 4 L 42 22 M 2 22 L 6 4 L 42 4";
+    }
+    if pic == "pics:wave" && index == 0: Path {
+        viewbox-width: 44;
+        viewbox-height: 26;
+        fill: Theme.c-ff6b6b.with-alpha(0.85);
+        commands: "M 2 13 L 6 9 L 9 13 L 12 5 L 15 13 L 18 8 L 21 13 L 24 3 L 27 13 L 30 7 L 33 13 L 36 10 L 39 13 L 42 11 L 42 15 L 39 13 L 36 16 L 33 13 L 30 19 L 27 13 L 24 23 L 21 13 L 18 18 L 15 13 L 12 21 L 9 13 L 6 17 Z";
+    }
+    if pic == "pics:wave" && index == 0: Path {
+        viewbox-width: 44;
+        viewbox-height: 26;
+        fill: Theme.f-30c158.with-alpha(0.9);
+        commands: "M 2 13 L 9 10 L 15 13 L 21 8 L 27 13 L 33 10 L 42 13 L 33 16 L 27 13 L 21 18 L 15 13 L 9 16 Z";
+    }
+    if pic == "pics:wave" && index == 0: Path {
+        viewbox-width: 44;
+        viewbox-height: 26;
+        fill: #4a90e2;
+        commands: "M 2 13 L 9 11.5 L 15 13 L 21 11 L 27 13 L 33 11.5 L 42 13 L 33 14.5 L 27 13 L 21 15 L 15 13 L 9 14.5 Z";
+    }
+    if pic == "pics:wave" && index == 1: Path {
+        viewbox-width: 44;
+        viewbox-height: 26;
+        fill: Theme.band-low;
+        commands: "M 2 13 L 6 9 L 9 13 L 12 5 L 15 13 L 18 8 L 21 13 L 24 3 L 27 13 L 30 7 L 33 13 L 36 10 L 39 13 L 42 11 L 42 15 L 39 13 L 36 16 L 33 13 L 30 19 L 27 13 L 24 23 L 21 13 L 18 18 L 15 13 L 12 21 L 9 13 L 6 17 Z";
+    }
+    if pic == "pics:wave" && index == 1: Path {
+        viewbox-width: 44;
+        viewbox-height: 26;
+        fill: Theme.band-mid;
+        commands: "M 2 13 L 9 10 L 15 13 L 21 8 L 27 13 L 33 10 L 42 13 L 33 16 L 27 13 L 21 18 L 15 13 L 9 16 Z";
+    }
+    if pic == "pics:wave" && index == 1: Path {
+        viewbox-width: 44;
+        viewbox-height: 26;
+        fill: Theme.band-high;
+        commands: "M 2 13 L 9 11.5 L 15 13 L 21 11 L 27 13 L 33 11.5 L 42 13 L 33 14.5 L 27 13 L 21 15 L 15 13 L 9 14.5 Z";
+    }
+    if pic == "pics:wave" && index == 2: Path {
+        viewbox-width: 44;
+        viewbox-height: 26;
+        fill: Theme.stem-kick;
+        commands: "M 2 4 L 8 2 L 14 4 L 20 1.5 L 26 4 L 32 2.5 L 42 4 L 32 5.5 L 26 4 L 20 6.5 L 14 4 L 8 6 Z";
+    }
+    if pic == "pics:wave" && index == 2: Path {
+        viewbox-width: 44;
+        viewbox-height: 26;
+        fill: Theme.stem-bass;
+        commands: "M 2 10 L 8 8 L 14 10 L 20 7.5 L 26 10 L 32 8.5 L 42 10 L 32 11.5 L 26 10 L 20 12.5 L 14 10 L 8 12 Z";
+    }
+    if pic == "pics:wave" && index == 2: Path {
+        viewbox-width: 44;
+        viewbox-height: 26;
+        fill: Theme.stem-instru;
+        commands: "M 2 16 L 8 14 L 14 16 L 20 13.5 L 26 16 L 32 14.5 L 42 16 L 32 17.5 L 26 16 L 20 18.5 L 14 16 L 8 18 Z";
+    }
+    if pic == "pics:wave" && index == 2: Path {
+        viewbox-width: 44;
+        viewbox-height: 26;
+        fill: Theme.stem-vocal;
+        commands: "M 2 22 L 8 20 L 14 22 L 20 19.5 L 26 22 L 32 20.5 L 42 22 L 32 23.5 L 26 22 L 20 24.5 L 14 22 L 8 24 Z";
+    }
+    if pic == "pics:wave" && index == 3: Path {
+        viewbox-width: 44;
+        viewbox-height: 26;
+        fill: Theme.accent;
+        commands: "M 2 13 L 6 9 L 9 13 L 12 5 L 15 13 L 18 8 L 21 13 L 24 3 L 27 13 L 30 7 L 33 13 L 36 10 L 39 13 L 42 11 L 42 15 L 39 13 L 36 16 L 33 13 L 30 19 L 27 13 L 24 23 L 21 13 L 18 18 L 15 13 L 12 21 L 9 13 L 6 17 Z";
+    }
+    if pic == "pics:cue": Path {
+        viewbox-width: 44;
+        viewbox-height: 26;
+        fill: transparent;
+        stroke: root.ink;
+        stroke-width: 1.6px;
+        // Hold: a play arrow over a held key. Return: an arrow going on
+        // and coming back to its mark.
+        commands: index == 0 ? "M 17 4 L 17 15 L 27 9.5 Z M 12 20 L 32 20 M 12 23 L 32 23"
+            : "M 8 4 L 8 22 M 8 9 L 34 9 M 30 5 L 34 9 L 30 13 M 34 17 L 8 17 M 12 13 L 8 17 L 12 21";
+    }
+}
+
+// A choice between shapes: a tile for each, its drawing over its word,
+// the chosen one filled grey.
+component ChoiceTiles inherits Rectangle {
+    in property <string> pic;
+    in property <[string]> choices;
+    in property <int> chosen;
+    callback picked(index: int);
+    border-radius: 8px;
+    background: Theme.segment-track;
+    border-width: 1px;
+    border-color: Theme.n-2c2c31;
+    HorizontalLayout {
+        padding: 2px;
+        spacing: 2px;
+        for c[i] in choices: Rectangle {
+            width: 100px;
+            height: 60px;
+            border-radius: 6px;
+            background: i == root.chosen ? Theme.segment-pick : tta.has-hover ? Theme.n-ffffff10 : transparent;
+            VerticalLayout {
+                padding-top: 7px;
+                padding-bottom: 6px;
+                spacing: 5px;
+                alignment: center;
+                HorizontalLayout { alignment: center; ChoicePicture { pic: root.pic; index: i; lit: i == root.chosen; } }
+                Text {
+                    text: c;
+                    color: i == root.chosen ? Theme.text : Theme.text-dim;
+                    font-size: 11px;
+                    font-weight: i == root.chosen ? 600 : 500;
+                    horizontal-alignment: center;
+                    overflow: elide;
+                }
+            }
+            tta := TouchArea { mouse-cursor: pointer; clicked => { root.picked(i); } }
+        }
     }
 }
 
@@ -855,8 +994,10 @@ export component PrefRow inherits Rectangle {
     // wrapping into the rows below (not in the tour's dialog).
     property <bool> info: !bright && (item.detail.character-count > 64 || item.card > 0) && item.detail != ""
         && (item.kind == 0 || item.kind == 1 || item.kind == 8 || item.kind == 9 || item.kind == 25);
-    min-height: item.kind == 7 ? 34px : item.kind == 12 ? 30px : item.kind == 16 || item.kind == 17 || carded ? 44px : 52px;
+    min-height: pics ? 84px : item.kind == 7 ? 34px : item.kind == 12 ? 30px : item.kind == 16 || item.kind == 17 || carded ? 44px : 52px;
     // In a section card: a rounded panel shared with the rows round it.
+    // A choice of shapes: a small drawing over each word.
+    property <bool> pics: carded && item.kind == 8 && item.action.character-count > 5;
     property <bool> carded: !searching && !bright && item.card >= 4 && item.card < 8;
     property <bool> card-first: carded && mod(item.card, 2) == 1;
     property <bool> card-last: carded && mod(floor(item.card / 2), 2) == 1;
@@ -1162,7 +1303,8 @@ export component PrefRow inherits Rectangle {
                 alignment: center;
                 MenuField {
                     title: item.title;
-                    width: 200px;
+                    plain: carded;
+                    width: carded ? self.min-width : 200px;
                     text: item.value != "" ? item.value : item.choices[item.chosen];
                     choices: item.choices;
                     chosen: item.chosen;
@@ -1334,9 +1476,13 @@ export component PrefRow inherits Rectangle {
                 alignment: center;
                 TextField { item: item; }
             }
-            if item.kind == 8: VerticalLayout {
+            if item.kind == 8 && !pics: VerticalLayout {
                 alignment: center;
                 Segmented { choices: item.choices; chosen: item.chosen; picked(i) => { Preferences.picked(item.id, i); } }
+            }
+            if item.kind == 8 && pics: VerticalLayout {
+                alignment: center;
+                ChoiceTiles { pic: item.action; choices: item.choices; chosen: item.chosen; picked(i) => { Preferences.picked(item.id, i); } }
             }
             if item.kind == 25: VerticalLayout {
                 alignment: center;
@@ -1368,9 +1514,14 @@ export component PrefRow inherits Rectangle {
             }
             if item.action != "": Button { text: item.action; clicked => { Preferences.pressed(item.id); } }
         }
-        if item.kind == 4 && !AudioSettings.external: OutputsTable { roomy: true; bright: bright; }
-        if item.kind == 4 && AudioSettings.external: ExternalOutputsTable { bright: bright; }
-        if item.kind == 13: InputsTable { }
+        // On Settings' page: a row for each output and input; in the tour's
+        // dialog, the tables.
+        if item.kind == 4 && carded && !AudioSettings.external: OutputList { }
+        if item.kind == 4 && carded && AudioSettings.external: ExternalOutputList { }
+        if item.kind == 13 && carded: InputList { }
+        if item.kind == 4 && !carded && !AudioSettings.external: OutputsTable { roomy: true; bright: bright; }
+        if item.kind == 4 && !carded && AudioSettings.external: ExternalOutputsTable { bright: bright; }
+        if item.kind == 13 && !carded: InputsTable { }
         if item.kind == 24: RoomEqEditor { }
         if item.kind == 5: HorizontalLayout {
             alignment: start;
@@ -1650,7 +1801,7 @@ export component PreferencesOverlay inherits Rectangle {
                 if !searching && Preferences.tabs.length > 0: HorizontalLayout {
                     alignment: start;
                     padding-top: 6px;
-                    padding-bottom: 4px;
+                    padding-bottom: 12px;
                     Segmented {
                         choices: Preferences.tabs;
                         chosen: Preferences.tab;
@@ -1660,6 +1811,7 @@ export component PreferencesOverlay inherits Rectangle {
                         }
                     }
                 }
+                if searching || Preferences.tabs.length == 0: Rectangle { height: 12px; }
                 Flickable {
                     vertical-stretch: 1;
                     content-height: rows.preferred-height;

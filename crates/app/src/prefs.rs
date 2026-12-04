@@ -62,8 +62,12 @@ const MIXER: i32 = 1;
 const DECKS: i32 = 2;
 /// Light or dark, waveforms and track colors.
 const LAYOUTS: i32 = 3;
-/// The Appearance page's tabs.
+/// The Appearance part's tabs, after Theme (THEME_TAB), which comes first
+/// on the page.
 const APPEARANCE_TABS: [&str; 5] = ["Waveform", "Phrases", "Decks", "Library", "Karaoke"];
+/// The Appearance part's Theme tab: Light or Dark, the accent color and
+/// the interface scale.
+const THEME_TAB: usize = 5;
 const CONTROLLERS: i32 = 4;
 const KEYBOARD: i32 = 5;
 const LIBRARY: i32 = 6;
@@ -147,16 +151,14 @@ fn page_tabs(page: i32) -> Vec<(&'static str, Vec<(i32, usize)>)> {
         ],
         MIXER_PAGE => vec![("", vec![(MIXER, 0)])],
         // The decks' header joins the decks' looks.
-        APPEARANCE_PAGE => APPEARANCE_TABS
-            .iter()
-            .enumerate()
-            .map(|(t, &name)| {
+        APPEARANCE_PAGE => std::iter::once(("Theme", vec![(LAYOUTS, THEME_TAB)]))
+            .chain(APPEARANCE_TABS.iter().enumerate().map(|(t, &name)| {
                 let mut parts = vec![(LAYOUTS, t)];
                 if t == 2 {
                     parts.push((DECKS, 2));
                 }
                 (name, parts)
-            })
+            }))
             .collect(),
         LIBRARY_PAGE => vec![
             ("General", vec![(LIBRARY, 0), (LIBRARY, 1)]),
@@ -934,6 +936,19 @@ impl Prefs {
         inputs.on_add(move || p.borrow_mut().input_added());
         let p = prefs.clone();
         inputs.on_remove(move |row| p.borrow_mut().input_removed(row.max(0) as usize));
+        let p = prefs.clone();
+        inputs.on_rename(move |row, name| {
+            // An auxiliary input's name is its Mixer strip's: "" goes back
+            // to the default.
+            let p = p.borrow();
+            if let Some(aux) = p
+                .input_menus
+                .get(row.max(0) as usize)
+                .and_then(|(role, _, _)| role.aux_number())
+            {
+                settings::set_mixer_name(aux - 1, &name);
+            }
+        });
         prefs
     }
 
@@ -1466,26 +1481,30 @@ impl Prefs {
             AUDIO => {
                 let mut items = Vec::new();
                 if shows(0) {
-                    items.push({
-                        // Sample rate and buffer show as columns of the outputs
-                        // table; their notes go under it.
-                        let rate = self.sample_rate_item();
-                        let buffer = self.buffer_item();
-                        let g = app.global::<AudioSettings>();
-                        g.set_rates(rate.choices.clone());
-                        g.set_rate(rate.chosen);
-                        g.set_buffers(buffer.choices.clone());
-                        g.set_buffer(buffer.chosen);
-                        item(
-                            "outputs",
-                            OUTPUTS,
-                            "Outputs",
-                            &format!("{} {}", rate.detail, self.audio_health()),
-                        )
-                    });
+                    // Sample rate and buffer feed the tour's outputs table
+                    // too; on this page they have rows of their own.
+                    let rate = self.sample_rate_item();
+                    let buffer = self.buffer_item();
+                    let g = app.global::<AudioSettings>();
+                    g.set_rates(rate.choices.clone());
+                    g.set_rate(rate.chosen);
+                    g.set_buffers(buffer.choices.clone());
+                    g.set_buffer(buffer.chosen);
+                    items.push(mixer_mode_item());
+                    items.extend([
+                        item("", HEADING, "Outputs", ""),
+                        item("outputs", OUTPUTS, "", ""),
+                    ]);
                     items.extend(deck_output_items());
-                    items.push(self.refresh_devices_item());
-                    items.extend([item("inputs", HEADING, "INPUTS", ""), self.inputs_item()]);
+                    items.extend([
+                        item("inputs", HEADING, "Inputs", ""),
+                        self.inputs_item(),
+                        item("", HEADING, "Timing", ""),
+                        rate,
+                        buffer,
+                        item("", NOTE, "", &self.audio_health()),
+                        self.refresh_devices_item(),
+                    ]);
                 }
                 if shows(1) {
                     items.extend([
@@ -1615,7 +1634,8 @@ impl Prefs {
                         PrefItem {
                             choices: strings(&["Hold to preview", "Set and return"]),
                             chosen: CUE_MODES.iter().position(|&m| m == cue).unwrap_or(0) as i32,
-                            ..item(
+                            action: "pics:cue".into(),
+                ..item(
                                 "cue_mode",
                                 SEGMENTED,
                                 "CUE button",
@@ -1642,18 +1662,6 @@ impl Prefs {
                             "A track can't be loaded onto a deck while it plays.",
                             settings::flag("protect_playing", true),
                         ),
-                        PrefItem {
-                            choices: strings(&crate::quit_prompt::LABELS),
-                            chosen: crate::quit_prompt::chosen() as i32,
-                            ..item(
-                                crate::quit_prompt::KEY,
-                                MENU,
-                                "Ask before quitting",
-                                "Closing openDJ or picking Quit asks first, naming the decks \
-                                 playing and any recording or broadcast that would stop. \
-                                 Cancel is the default, so a stray Return keeps playing.",
-                            )
-                        },
                         switch(
                             "pfl_on_load",
                             "Headphones follow the loaded deck",
@@ -1842,7 +1850,8 @@ impl Prefs {
                         PrefItem {
                             choices: strings(&wl::COLOR_LABELS),
                             chosen: wl::color() as i32,
-                            ..item(
+                            action: "pics:wave".into(),
+                ..item(
                                 wl::COLOR_KEY,
                                 SEGMENTED,
                                 "Style",
@@ -1915,7 +1924,7 @@ impl Prefs {
                         });
                     }
                 }
-                if shows(2) {
+                if shows(THEME_TAB) {
                     items.extend([PrefItem {
                         choices: strings(&crate::appearance::LABELS),
                         chosen: crate::appearance::mode() as i32,
@@ -1937,17 +1946,6 @@ impl Prefs {
                          the row.",
                     ));
                     items.extend([PrefItem {
-                        choices: strings(&crate::appearance::BUTTON_LABELS),
-                        chosen: crate::appearance::buttons() as i32,
-                        ..item(
-                            crate::appearance::BUTTONS_KEY,
-                            SEGMENTED,
-                            "Buttons",
-                            "Flat draws the deck's pads, tabs and bars as plain fills. Raised \
-                             lights them from above, with a platter under the jog.",
-                        )
-                    }]);
-                    items.extend([PrefItem {
                         choices: strings(&crate::ui_scale::LABELS),
                         chosen: crate::ui_scale::step() as i32,
                         ..item(
@@ -1957,6 +1955,19 @@ impl Prefs {
                             "Makes everything smaller to fit a small screen, or larger to \
                              read from further away. A step too large for this screen \
                              uses the largest that fits.",
+                        )
+                    }]);
+                }
+                if shows(2) {
+                    items.extend([PrefItem {
+                        choices: strings(&crate::appearance::BUTTON_LABELS),
+                        chosen: crate::appearance::buttons() as i32,
+                        ..item(
+                            crate::appearance::BUTTONS_KEY,
+                            SEGMENTED,
+                            "Buttons",
+                            "Flat draws the deck's pads, tabs and bars as plain fills. Raised \
+                             lights them from above, with a platter under the jog.",
                         )
                     }]);
                 }
@@ -2016,7 +2027,7 @@ impl Prefs {
             })
             .collect();
         let mut items = vec![
-            mixer_mode_item(),
+            item("", HEADING, "Gain", ""),
             switch(
                 "auto_gain",
                 "Auto gain",
@@ -2036,9 +2047,19 @@ impl Prefs {
                     "Louder levels leave less headroom before the master limiter.",
                 )
             },
+        ];
+        items.extend([
+            item("", HEADING, "Crossfader", ""),
+            switch(
+                "xfader_enabled",
+                "Use crossfader",
+                "Off: the crossfader does nothing and every deck plays through. Right-click the crossfader to switch it too.",
+                settings::flag("xfader_enabled", true),
+            ),
             PrefItem {
                 choices: strings(&["Smooth", "Linear", "Scratch"]),
                 chosen: settings::number("xfader_shape", 0.0) as i32,
+                action: "pics:xfader".into(),
                 ..item(
                     "xfader_shape",
                     SEGMENTED,
@@ -2046,7 +2067,7 @@ impl Prefs {
                     "Smooth for blends; Scratch cuts in sharply at the ends.",
                 )
             },
-        ];
+        ]);
         // Only the Scratch curve has a cut-in.
         if settings::number("xfader_shape", 0.0) as i32 == 2 {
             let cut_in = xfader_cut_in();
@@ -2066,12 +2087,6 @@ impl Prefs {
             });
         }
         items.extend([
-            switch(
-                "xfader_enabled",
-                "Crossfader",
-                "Off: the crossfader does nothing and every deck plays through. Right-click the crossfader to switch it too.",
-                settings::flag("xfader_enabled", true),
-            ),
             switch(
                 "xfader_reverse",
                 "Reverse crossfader",
@@ -2235,9 +2250,15 @@ impl Prefs {
             };
             let state = status.get(role.index()).cloned().unwrap_or_default();
             self.input_menus.push((role, names, starts));
+            // An auxiliary input's own name, as on its Mixer strip.
+            let own = role
+                .aux_number()
+                .and_then(|a| settings::mixer_names().get(a - 1).cloned())
+                .filter(|name| !name.is_empty());
             rows.push(InputRow {
                 name: match n {
                     0 => "Microphone".to_string(),
+                    _ if own.is_some() => own.unwrap_or_default(),
                     _ if extra == 0 => "Auxiliary".to_string(),
                     _ => format!("Auxiliary {n}"),
                 }
@@ -2261,12 +2282,7 @@ impl Prefs {
             g.set_rows(ModelRc::new(VecModel::from(rows)));
             g.set_can_add(extra < MAX_EXTRA_AUX);
         }
-        item(
-            "inputs_table",
-            INPUTS_TABLE,
-            "Microphone and auxiliary",
-            "The microphone turns on with MIC; auxiliary inputs mix in with the decks.",
-        )
+        item("inputs_table", INPUTS_TABLE, "", "")
     }
 
     /// An input's device (`device`) or channels (`channel`) picked in the
@@ -4214,7 +4230,7 @@ fn patch_rows(model: &ModelRc<PrefItem>, items: &[PrefItem]) -> bool {
 /// follows the choice.
 fn mixer_mode_item() -> PrefItem {
     PrefItem {
-        choices: strings(&["openDJ", "External"]),
+        choices: strings(&["Internal", "External"]),
         chosen: i32::from(settings::flag("external_mixer", false)),
         ..item(
             "external_mixer",
