@@ -8433,7 +8433,7 @@ dependencies = [
 
 [[package]]
 name = "opendj-push"
-version = "0.9.7-dev"
+version = "0.9.7"
 dependencies = [
  "midir",
  "opendj-studio-engine",
