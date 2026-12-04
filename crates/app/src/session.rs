@@ -21,7 +21,7 @@ use opendj_studio_engine::engine::{Command, Remote, SlotState, Studio};
 use opendj_studio_engine::session::{self, SessionThread};
 use slint::{Color, ComponentHandle, Model, ModelRc, SharedString, VecModel};
 
-use crate::{AppWindow, SessionSlot, SessionTrack, SessionUi};
+use crate::{AppWindow, SessionRecent, SessionSlot, SessionTrack, SessionUi};
 
 /// How often the grid reads the studio's states and meters.
 const TICK: Duration = Duration::from_millis(33);
@@ -33,6 +33,9 @@ struct Opened {
     scenes: usize,
     name: String,
     note: String,
+    /// Returns A and B (a new Session has them; a Live set's own returns
+    /// don't come in yet).
+    returns: bool,
 }
 
 /// A set that plays.
@@ -44,10 +47,33 @@ struct Running {
     scenes: usize,
     slots: Rc<VecModel<SessionSlot>>,
     lanes: Rc<VecModel<SessionTrack>>,
+    /// Returns A and B, when the set has them.
+    returns: Rc<VecModel<SessionTrack>>,
     _timer: slint::Timer,
 }
 
 impl Running {
+    /// Changes a return's strip and sends its gain (none while muted).
+    fn return_strip(&mut self, bus: i32, change: impl FnOnce(&mut SessionTrack)) {
+        let Some(mut lane) = usize::try_from(bus)
+            .ok()
+            .and_then(|b| self.returns.row_data(b))
+        else {
+            return;
+        };
+        change(&mut lane);
+        let gain = if lane.mute {
+            0.0
+        } else {
+            fader_gain(lane.volume)
+        };
+        self.returns.set_row_data(bus as usize, lane);
+        self.send(Command::ReturnVolume {
+            bus: bus as usize,
+            gain,
+        });
+    }
+
     fn send(&mut self, cmd: Command) {
         let _ = self.remote.commands.push(cmd);
     }
@@ -63,7 +89,15 @@ impl Running {
         };
         change(&mut lane);
         lane.pan_text = pan_text(lane.pan).into();
+        let sends = [lane.send_a, lane.send_b];
         self.lanes.set_row_data(track as usize, lane);
+        for (bus, level) in sends.into_iter().enumerate() {
+            self.send(Command::Send {
+                track: track as usize,
+                bus,
+                level,
+            });
+        }
         let soloing = self.lanes.iter().any(|l| l.solo);
         for t in 0..self.tracks {
             let Some(l) = self.lanes.row_data(t) else {
@@ -80,6 +114,8 @@ impl Running {
 
 thread_local! {
     static RUNNING: RefCell<Option<Running>> = const { RefCell::new(None) };
+    /// The Live set open now; none for a new Session.
+    static CURRENT: RefCell<Option<PathBuf>> = const { RefCell::new(None) };
     static ENGINE: RefCell<Option<(Rc<AudioEngine>, Arc<ControlRegistry>)>> = const { RefCell::new(None) };
 }
 
@@ -91,6 +127,38 @@ pub fn install(app: &AppWindow, engine: Rc<AudioEngine>, registry: Arc<ControlRe
     ui.on_open_set(move || {
         if let Some(app) = weak.upgrade() {
             open_dialog(&app);
+        }
+    });
+    let weak = app.as_weak();
+    ui.on_open_recent(move |index| {
+        let path = usize::try_from(index)
+            .ok()
+            .and_then(|i| recent_sets().into_iter().nth(i));
+        if let (Some(app), Some(path)) = (weak.upgrade(), path) {
+            open(&app, path);
+        }
+    });
+    show_recent(app);
+    let weak = app.as_weak();
+    ui.on_new_session(move || {
+        if let Some(app) = weak.upgrade() {
+            new_session(&app);
+        }
+    });
+    let weak = app.as_weak();
+    ui.on_start_default(move || {
+        if let Some(app) = weak.upgrade() {
+            start_default(&app);
+        }
+    });
+    // The app may come up on the Jam view, before the hooks above were set.
+    let weak = app.as_weak();
+    slint::Timer::single_shot(Duration::ZERO, move || {
+        if let Some(app) = weak.upgrade() {
+            let ui = app.global::<SessionUi>();
+            if ui.get_shown() && !ui.get_open() && !ui.get_loading() {
+                start_default(&app);
+            }
         }
     });
     let weak = app.as_weak();
@@ -134,6 +202,22 @@ pub fn install(app: &AppWindow, engine: Rc<AudioEngine>, registry: Arc<ControlRe
             });
         })
     });
+    ui.on_set_send(|track, bus, level| {
+        with_running(|r| {
+            r.strip(track, |l| {
+                let level = level.clamp(0.0, 1.0);
+                if bus == 0 {
+                    l.send_a = level;
+                } else {
+                    l.send_b = level;
+                }
+            })
+        })
+    });
+    ui.on_set_return_volume(|bus, position| {
+        with_running(|r| r.return_strip(bus, |l| l.volume = position.clamp(0.0, 1.0)))
+    });
+    ui.on_toggle_return_mute(|bus| with_running(|r| r.return_strip(bus, |l| l.mute = !l.mute)));
     ui.on_toggle_mute(|track| with_running(|r| r.strip(track, |l| l.mute = !l.mute)));
     ui.on_toggle_solo(|track| with_running(|r| r.strip(track, |l| l.solo = !l.solo)));
 }
@@ -183,7 +267,9 @@ pub fn open(app: &AppWindow, path: PathBuf) {
             match opened {
                 Ok(o) => {
                     start(&app, o, rate);
+                    CURRENT.with(|c| *c.borrow_mut() = Some(path.clone()));
                     remember_set(&app, &path);
+                    crate::settings::set(LAST_SET, serde_json::json!(path.to_string_lossy()));
                 }
                 Err(e) => {
                     eprintln!("can't open {}: {e}", path.display());
@@ -194,9 +280,66 @@ pub fn open(app: &AppWindow, path: PathBuf) {
     });
 }
 
+/// Settings key: the set open when the app last ran, or "" for a new one.
+const LAST_SET: &str = "session_last";
+
+/// Opens the set open last time, or a new Session when there was none (or
+/// it was a new one, or its file is gone).
+pub fn start_default(app: &AppWindow) {
+    // openDJ Lite has no Live sets, so no Session starts on its own.
+    if crate::edition::LITE {
+        return;
+    }
+    let last = PathBuf::from(crate::settings::string(LAST_SET));
+    if last.as_os_str().is_empty() || !last.is_file() {
+        new_session(app);
+    } else {
+        open(app, last);
+    }
+}
+
+/// The tracks a new Session starts with: two MIDI tracks and two audio
+/// tracks, their clip slots empty.
+fn blank_tracks() -> Vec<Track> {
+    [
+        ("MIDI", Sound::Lead),
+        ("MIDI", Sound::Lead),
+        ("Audio", Sound::Audio),
+        ("Audio", Sound::Audio),
+    ]
+    .into_iter()
+    .map(|(name, sound)| Track::new(name, sound, vec![None; SCENES]))
+    .collect()
+}
+
+/// Plays a new, empty Session in place of the one open.
+pub fn new_session(app: &AppWindow) {
+    let Some(rate) = ENGINE.with(|e| e.borrow().as_ref().map(|(a, _)| a.sample_rate())) else {
+        return;
+    };
+    let ui = app.global::<SessionUi>();
+    ui.set_error(SharedString::new());
+    start(
+        app,
+        Opened {
+            tracks: blank_tracks(),
+            tempo: 120.0,
+            scenes: SCENES,
+            name: "New Session".into(),
+            note: String::new(),
+            returns: true,
+        },
+        rate,
+    );
+    crate::settings::set(LAST_SET, serde_json::json!(""));
+    CURRENT.with(|c| *c.borrow_mut() = None);
+    show_recent(app);
+    show(app);
+}
+
 /// Settings key: the Live sets opened lately, newest first.
 const RECENT_SETS: &str = "session_recent";
-/// How many the Jam column's Sessions list keeps.
+/// How many are kept (the Session menu shows the first few).
 const RECENT_SETS_KEPT: usize = 30;
 
 /// The Live sets opened lately that are still there, newest first.
@@ -218,7 +361,33 @@ fn remember_set(app: &AppWindow, path: &Path) {
         .map(|p| p.to_string_lossy().into_owned())
         .collect();
     crate::settings::set(RECENT_SETS, serde_json::json!(list));
-    crate::instruments::show_sessions(app, recent_sets());
+    show_recent(app);
+}
+
+/// How many sets the Session menu lists.
+const RECENT_SHOWN: usize = 8;
+
+/// Fills the Session menu's Recent list, the set open now marked.
+fn show_recent(app: &AppWindow) {
+    let current = CURRENT.with(|c| c.borrow().clone());
+    let rows: Vec<SessionRecent> = recent_sets()
+        .into_iter()
+        .take(RECENT_SHOWN)
+        .map(|p| SessionRecent {
+            name: p
+                .file_stem()
+                .map_or(String::new(), |n| n.to_string_lossy().into())
+                .into(),
+            detail: p
+                .parent()
+                .and_then(|d| d.file_name())
+                .map_or(String::new(), |n| n.to_string_lossy().into())
+                .into(),
+            current: current.as_ref() == Some(&p),
+        })
+        .collect();
+    app.global::<SessionUi>()
+        .set_recent(ModelRc::new(VecModel::from(rows)));
 }
 
 /// Brings the Jam source up, where the clips are.
@@ -276,6 +445,7 @@ fn read(path: &Path, rate: f64) -> Result<Opened, String> {
             .file_stem()
             .map_or(String::new(), |n| n.to_string_lossy().into()),
         note: notes.join(" · "),
+        returns: false,
     })
 }
 
@@ -306,6 +476,7 @@ fn start(app: &AppWindow, opened: Opened, rate: f64) {
         scenes,
         name,
         note,
+        returns,
     } = opened;
     let lanes: Vec<SessionTrack> = tracks
         .iter()
@@ -327,8 +498,24 @@ fn start(app: &AppWindow, opened: Opened, rate: f64) {
             pan_text: pan_text(t.pan).into(),
             mute: false,
             solo: false,
+            send_a: t.sends[0],
+            send_b: t.sends[1],
         })
         .collect();
+    let return_lanes: Vec<SessionTrack> = if returns {
+        ["A Reverb", "B Delay"]
+            .into_iter()
+            .map(|name| SessionTrack {
+                name: name.into(),
+                color: color(0x8e8e93),
+                volume: UNITY,
+                pan: 0.5,
+                ..SessionTrack::default()
+            })
+            .collect()
+    } else {
+        Vec::new()
+    };
     let mut slots = Vec::with_capacity(scenes * tracks.len());
     for s in 0..scenes {
         for t in &tracks {
@@ -340,7 +527,10 @@ fn start(app: &AppWindow, opened: Opened, rate: f64) {
         }
     }
     let count = tracks.len();
-    let (studio, remote) = Studio::new(&tracks, rate, tempo);
+    let (mut studio, remote) = Studio::new(&tracks, rate, tempo);
+    if returns {
+        studio.engine.add_returns();
+    }
     drop(tracks);
     let (feed, thread) = match session::start(studio, engine.beat_clock()) {
         Ok(started) => started,
@@ -359,6 +549,7 @@ fn start(app: &AppWindow, opened: Opened, rate: f64) {
     let ui = app.global::<SessionUi>();
     let slots = Rc::new(VecModel::from(slots));
     let lanes = Rc::new(VecModel::from(lanes));
+    let return_lanes = Rc::new(VecModel::from(return_lanes));
     ui.set_name(name.into());
     ui.set_note(note.into());
     ui.set_scenes(scenes as i32);
@@ -366,6 +557,7 @@ fn start(app: &AppWindow, opened: Opened, rate: f64) {
     ui.set_main_level(0.0);
     ui.set_tracks(ModelRc::from(lanes.clone()));
     ui.set_slots(ModelRc::from(slots.clone()));
+    ui.set_returns(ModelRc::from(return_lanes.clone()));
     ui.set_open(true);
     let timer = slint::Timer::default();
     let weak = app.as_weak();
@@ -382,6 +574,7 @@ fn start(app: &AppWindow, opened: Opened, rate: f64) {
             scenes,
             slots,
             lanes,
+            returns: return_lanes,
             _timer: timer,
         })
     });
@@ -429,6 +622,16 @@ fn tick(app: &AppWindow) {
                 r.lanes.set_row_data(t, lane);
             }
         }
+        for b in 0..r.returns.row_count() {
+            let Some(mut lane) = r.returns.row_data(b) else {
+                continue;
+            };
+            let level = meter(lane.level, m.take_return_peak(b));
+            if (lane.level - level).abs() > 0.002 {
+                lane.level = level;
+                r.returns.set_row_data(b, lane);
+            }
+        }
         let ui = app.global::<SessionUi>();
         ui.set_playing(m.playing());
         ui.set_blink(m.beat().rem_euclid(1.0) < 0.5);
@@ -454,4 +657,21 @@ fn closed(app: &AppWindow) {
     ui.set_playing(false);
     ui.set_tracks(ModelRc::default());
     ui.set_slots(ModelRc::default());
+    ui.set_returns(ModelRc::default());
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_new_session_has_two_midi_and_two_audio_tracks() {
+        let tracks = blank_tracks();
+        let kinds: Vec<_> = tracks.iter().map(|t| t.sound == Sound::Audio).collect();
+        assert_eq!(kinds, [false, false, true, true]);
+        assert!(tracks
+            .iter()
+            .all(|t| t.slots.len() == SCENES && t.slots.iter().all(Option::is_none)));
+        assert_eq!(tracks[2].name, "Audio");
+    }
 }

@@ -174,6 +174,18 @@ pub enum Command {
     },
     /// The main fader, as a linear gain.
     MainVolume(f32),
+    /// How much of a track goes to return `bus` (0 A, 1 B), 0..1, after
+    /// its fader.
+    Send {
+        track: usize,
+        bus: usize,
+        level: f32,
+    },
+    /// A return's fader, as a linear gain.
+    ReturnVolume {
+        bus: usize,
+        gain: f32,
+    },
     /// The tracks that sound (by bit), after their activators and solos.
     Audible(u32),
     /// The metronome clicks on each beat while the song plays.
@@ -437,6 +449,8 @@ pub struct Monitor {
     peaks: [AtomicU32; MAX_TRACKS],
     /// The main output's peak since the UI last read it.
     main_peak: AtomicU32,
+    /// Each return's peak since the UI last read it.
+    return_peaks: [AtomicU32; RETURNS],
     /// Time spent rendering over the block's length, smoothed.
     load: AtomicU32,
 }
@@ -454,6 +468,7 @@ impl Monitor {
             stages: std::array::from_fn(|_| AtomicU8::new(255)),
             peaks: std::array::from_fn(|_| AtomicU32::new(0)),
             main_peak: AtomicU32::new(0),
+            return_peaks: std::array::from_fn(|_| AtomicU32::new(0)),
             load: AtomicU32::new(0),
         }
     }
@@ -515,6 +530,13 @@ impl Monitor {
     /// The main output's peak since the last call.
     pub fn take_main_peak(&self) -> f32 {
         f32::from_bits(self.main_peak.swap(0, Ordering::Relaxed))
+    }
+
+    /// Return `bus`'s peak since the last call.
+    pub fn take_return_peak(&self, bus: usize) -> f32 {
+        self.return_peaks
+            .get(bus)
+            .map_or(0.0, |p| f32::from_bits(p.swap(0, Ordering::Relaxed)))
     }
 
     pub fn load(&self) -> f32 {
@@ -626,6 +648,8 @@ struct Column {
     level: f32,
     /// Left and right gains from the pan knob.
     pan: [f32; 2],
+    /// Its sends to the returns, 0..1.
+    sends: [f32; RETURNS],
     /// The instrument's knobs as the track has them, under any lock.
     base: [f32; PARAMS],
     /// Knobs a stage clip has locked away from `base`, by bit.
@@ -867,6 +891,39 @@ pub struct Engine {
     budget: f64,
     /// The song's tempo lane, locators and loop brace.
     timeline: Box<Timeline>,
+    /// Returns A and B, when the set has them.
+    returns: Option<Box<Returns>>,
+}
+
+/// How many returns a set has: A and B.
+pub const RETURNS: usize = 2;
+
+/// The return tracks: what the tracks send, through A's reverb and B's
+/// delay (all wet), onto the main mix at their faders.
+struct Returns {
+    reverb: crate::fx::Reverb,
+    delay: crate::fx::Delay,
+    bufs: [Vec<[f32; 2]>; RETURNS],
+    gain: [f32; RETURNS],
+}
+
+impl Returns {
+    fn new(rate: f64) -> Returns {
+        let reverb = crate::fx::ReverbSettings {
+            dry_wet: 1.0,
+            ..Default::default()
+        };
+        let delay = crate::fx::DelaySettings {
+            dry_wet: 1.0,
+            ..Default::default()
+        };
+        Returns {
+            reverb: crate::fx::Reverb::new(&reverb, rate),
+            delay: crate::fx::Delay::new(&delay, rate),
+            bufs: std::array::from_fn(|_| vec![[0.0; 2]; MAX_BLOCK]),
+            gain: [1.0; RETURNS],
+        }
+    }
 }
 
 /// The metronome's click: a short sine that dies away, higher on the bar.
@@ -955,6 +1012,7 @@ impl Engine {
                     0.0
                 },
                 pan: pan_gains(t.pan),
+                sends: t.sends,
                 base: sound::default_params(t.sound),
                 locked: 0,
                 stretch: (t.sound == Sound::Audio).then(|| Box::new(KeyShifter::new(rate))),
@@ -1030,7 +1088,14 @@ impl Engine {
             ext: Vec::new(),
             out_channels: 0,
             midi_out: None,
+            returns: None,
         }
+    }
+
+    /// Gives the set returns A (reverb) and B (delay), which the tracks'
+    /// sends feed (before the audio starts).
+    pub fn add_returns(&mut self) {
+        self.returns = Some(Box::new(Returns::new(self.rate)));
     }
 
     /// Takes `channels` of sound card input per block (before the audio
@@ -1186,6 +1251,22 @@ impl Engine {
             }
             Command::MainVolume(gain) => {
                 self.main_gain = gain.max(0.0);
+                None
+            }
+            Command::Send { track, bus, level } => {
+                if let Some(send) = self
+                    .columns
+                    .get_mut(track)
+                    .and_then(|c| c.sends.get_mut(bus))
+                {
+                    *send = level.clamp(0.0, 1.0);
+                }
+                None
+            }
+            Command::ReturnVolume { bus, gain } => {
+                if let Some(g) = self.returns.as_mut().and_then(|r| r.gain.get_mut(bus)) {
+                    *g = gain.max(0.0);
+                }
                 None
             }
             Command::Audible(bits) => {
@@ -1547,6 +1628,11 @@ impl Engine {
             playing: self.playing,
         };
         self.ext.fill(0.0);
+        if let Some(r) = self.returns.as_mut() {
+            for b in &mut r.bufs {
+                b[..frames].fill([0.0; 2]);
+            }
+        }
         for t in 0..self.columns.len() {
             let routing = self.columns[t].routing;
             // Notes going out over MIDI leave the track's own sound quiet,
@@ -1735,6 +1821,8 @@ impl Engine {
                 _ => None,
             };
             let ch = self.out_channels;
+            let sends = self.columns[t].sends;
+            let mut returns = self.returns.as_deref_mut();
             for (i, (o, s)) in out
                 .iter_mut()
                 .zip(self.scratch[..frames].iter())
@@ -1754,6 +1842,14 @@ impl Engine {
                     (AudioTo::Main, _) => {
                         o[0] += l;
                         o[1] += r;
+                        if let Some(ret) = returns.as_deref_mut() {
+                            for (b, send) in ret.bufs.iter_mut().zip(sends) {
+                                if send > 0.0 {
+                                    b[i][0] += l * send;
+                                    b[i][1] += r * send;
+                                }
+                            }
+                        }
                     }
                     (_, Some((a, b))) => {
                         self.ext[i * ch + a] += l;
@@ -1765,6 +1861,22 @@ impl Engine {
             self.columns[t].level = level;
             // Positive floats order like their bits.
             self.monitor.peaks[t].fetch_max(peak.to_bits(), Ordering::Relaxed);
+        }
+        if let Some(r) = self.returns.as_deref_mut() {
+            let [a, b] = &mut r.bufs;
+            r.reverb.process(&mut a[..frames]);
+            r.delay.process(&mut b[..frames], span.tempo);
+            for (bus, buf) in r.bufs.iter().enumerate() {
+                let g = r.gain[bus];
+                let mut peak = 0.0f32;
+                for (o, x) in out.iter_mut().zip(&buf[..frames]) {
+                    let (l, rr) = (x[0] * g, x[1] * g);
+                    o[0] += l;
+                    o[1] += rr;
+                    peak = peak.max(l.abs()).max(rr.abs());
+                }
+                self.monitor.return_peaks[bus].fetch_max(peak.to_bits(), Ordering::Relaxed);
+            }
         }
         if self.metronome && self.playing && end > start {
             self.metronome_clicks(start, beats_per_frame, out);
@@ -3365,6 +3477,44 @@ mod tests {
         r.commands.push(Command::Audible(audible(&set))).ok();
         run(&mut studio, 2);
         assert!(loudest(&mut studio, 40) < 1e-6);
+    }
+
+    #[test]
+    fn sends_feed_the_returns_onto_the_main_mix() {
+        let set = one_note_set();
+        let (mut studio, mut r) = Studio::new(&set, RATE, 120.0);
+        studio.engine.add_returns();
+        r.commands.push(Command::Launch { track: 0, scene: 0 }).ok();
+        run(&mut studio, 40);
+        assert_eq!(r.monitor.take_return_peak(0), 0.0, "nothing sent yet");
+        r.commands
+            .push(Command::Send {
+                track: 0,
+                bus: 0,
+                level: 1.0,
+            })
+            .ok();
+        r.commands
+            .push(Command::Send {
+                track: 0,
+                bus: 1,
+                level: 1.0,
+            })
+            .ok();
+        r.commands.push(Command::Launch { track: 0, scene: 0 }).ok();
+        run(&mut studio, 200);
+        assert!(r.monitor.take_return_peak(0) > 1e-4, "the reverb sounds");
+        assert!(r.monitor.take_return_peak(1) > 1e-4, "the delay sounds");
+        // A return's fader down: it goes quiet.
+        for bus in 0..RETURNS {
+            r.commands
+                .push(Command::ReturnVolume { bus, gain: 0.0 })
+                .ok();
+        }
+        run(&mut studio, 2);
+        r.monitor.take_return_peak(0);
+        run(&mut studio, 10);
+        assert_eq!(r.monitor.take_return_peak(0), 0.0);
     }
 
     #[test]

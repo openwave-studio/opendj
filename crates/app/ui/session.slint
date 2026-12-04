@@ -4,9 +4,11 @@
 //
 // It looks as openDJ Studio's session view does (crates/studio/ui): the
 // same columns, clip slots, stop row, strips and Main column, so a set
-// reads the same in both. Studio's sends and returns aren't here.
+// reads the same in both. A new Session has returns A (reverb) and B
+// (delay), with a send knob for each on every track; a Live set's own
+// returns don't come in yet.
 
-import { Theme, CloseIcon } from "theme.slint";
+import { Theme } from "theme.slint";
 import { SwitchPill } from "pills.slint";
 
 export struct SessionTrack {
@@ -27,6 +29,18 @@ export struct SessionTrack {
     pan-text: string,
     mute: bool,
     solo: bool,
+    // Sends to returns A and B, 0..1.
+    send-a: float,
+    send-b: float,
+}
+
+// A Live set in the Session menu's Recent list.
+export struct SessionRecent {
+    name: string,
+    // Its folder.
+    detail: string,
+    // The set open now.
+    current: bool,
 }
 
 // One clip slot. state: 0 empty, 1 a clip, 2 queued to start, 3 playing.
@@ -55,7 +69,19 @@ export global SessionUi {
     in property <float> main-level;
     // Goes up to bring the Jam source up.
     in-out property <int> show-request;
+    // The Jam view shows the Session.
+    in-out property <bool> shown;
+    // Returns A and B (name, colour, level, volume and mute count), or none.
+    in property <[SessionTrack]> returns;
+    // The Live sets opened lately, newest first (8 at most).
+    in property <[SessionRecent]> recent;
+    callback open-recent(index: int);
     callback open-set();
+    // A blank Session: 2 MIDI tracks and 2 audio tracks.
+    callback new-session();
+    // The Session last open (or a new one the first time), when the Jam
+    // view shows with none open.
+    callback start-default();
     callback close-set();
     callback launch(track: int, scene: int);
     callback stop(track: int);
@@ -66,6 +92,10 @@ export global SessionUi {
     callback toggle-mute(track: int);
     callback toggle-solo(track: int);
     callback set-main-volume(position: float);
+    // A track's send to return `bus` (0 A, 1 B), 0..1.
+    callback set-send(track: int, bus: int, level: float);
+    callback set-return-volume(bus: int, position: float);
+    callback toggle-return-mute(bus: int);
 }
 
 // Studio's colours, from openDJ's theme where it has them.
@@ -256,9 +286,14 @@ component SmallButton inherits Rectangle {
     ta := TouchArea { clicked => { root.clicked(); } }
 }
 
-// A mixer strip as Studio's, without its sends and arm: pan, the fader
-// with its meter, and the track activator (its number: off mutes) and solo.
+// A mixer strip as Studio's, without its arm: sends A and B (when the
+// set has returns), pan, the fader with its meter, and the track
+// activator (its number: off mutes) and solo.
 component Strip inherits Rectangle {
+    in property <bool> has-sends;
+    in property <float> send-a;
+    in property <float> send-b;
+    callback send-changed(int, float);
     in property <color> tint;
     in property <string> number;
     in property <float> level;
@@ -277,7 +312,36 @@ component Strip inherits Rectangle {
     VerticalLayout {
         padding: 4px;
         spacing: 2px;
-        if has-pan: HorizontalLayout {
+        // Sends A and B beside the pan knob, on one row.
+        if has-sends: HorizontalLayout {
+            alignment: center;
+            spacing: -10px;
+            Knob {
+                size: 20px;
+                value: root.send-a;
+                label: "A";
+                display: round(root.send-a * 100) + "%";
+                tint: Theme.lilac;
+                changed(v) => { root.send-changed(0, v); }
+            }
+            Knob {
+                size: 20px;
+                value: root.send-b;
+                label: "B";
+                display: round(root.send-b * 100) + "%";
+                tint: Theme.lilac;
+                changed(v) => { root.send-changed(1, v); }
+            }
+            if has-pan: Knob {
+                size: 20px;
+                bipolar: true;
+                value: root.pan;
+                display: root.pan-text;
+                label: "Pan";
+                changed(v) => { root.pan-changed(v); }
+            }
+        }
+        if has-pan && !has-sends: HorizontalLayout {
             alignment: center;
             Knob {
                 size: 22px;
@@ -385,7 +449,11 @@ export component SessionGrid inherits Rectangle {
     property <length> gap: 2px;
     property <length> head: 24px;
     property <length> row-h: 22px;
-    property <length> title: 30px;
+    // What didn't come in from a Live set, over the grid (the name and the
+    // menu are on the Jam view's header).
+    property <length> title: SessionUi.note != "" ? 24px : 0px;
+    property <int> returns: SessionUi.returns.length;
+    property <length> ret-w: 96px;
     // At least about four scenes, the strips taking the rest.
     property <length> mixer: clamp(self.height - title - head - 6 * (row-h + gap), 112px, 186px);
     property <length> mixer-y: self.height - mixer;
@@ -394,51 +462,25 @@ export component SessionGrid inherits Rectangle {
     property <length> clips-h: stop-y - gap - clips-y;
     property <length> tracks-end: count * (col-w + gap);
     property <length> main-x: self.width - main;
+    // Returns A and B, left of Main.
+    property <length> returns-x: main-x - returns * (ret-w + gap);
     background: Look.bg;
-    // The set's name, what didn't come in, and opening and closing.
-    HorizontalLayout {
+    if title > 0: Text {
+        x: 8px;
         y: 0;
+        width: parent.width - 16px;
         height: title;
-        padding-left: 8px;
-        padding-right: 6px;
-        padding-top: 3px;
-        padding-bottom: 3px;
-        spacing: 8px;
-        Text {
-            text: SessionUi.name;
-            color: Theme.text;
-            font-size: 13px;
-            font-weight: 600;
-            vertical-alignment: center;
-            overflow: elide;
-        }
-        Text {
-            text: SessionUi.note;
-            color: Look.dim;
-            font-size: 11px;
-            vertical-alignment: center;
-            overflow: elide;
-            horizontal-stretch: 1;
-        }
-        SwitchPill {
-            text: "Open…";
-            font-size: 11px;
-            on: false;
-            clicked => { SessionUi.open-set(); }
-        }
-        Rectangle {
-            width: 24px;
-            border-radius: 6px;
-            background: cta.has-hover ? Theme.control : transparent;
-            CloseIcon { size: 11px; color: cta.has-hover ? Theme.text : Look.dim; }
-            cta := TouchArea { mouse-cursor: pointer; clicked => { SessionUi.close-set(); } }
-        }
+        text: SessionUi.note;
+        color: Look.dim;
+        font-size: 11px;
+        vertical-alignment: center;
+        overflow: elide;
     }
     // Tracks, scrolling sideways when there are more than fit.
     tracks := Flickable {
         x: 0;
         y: title;
-        width: main-x - gap;
+        width: returns-x - gap;
         height: root.height - title;
         content-width: max(self.width, tracks-end);
         interactive: false;
@@ -494,6 +536,10 @@ export component SessionGrid inherits Rectangle {
                 pan-text: t.pan-text;
                 active: !t.mute;
                 solo: t.solo;
+                has-sends: returns > 0;
+                send-a: t.send-a;
+                send-b: t.send-b;
+                send-changed(bus, v) => { SessionUi.set-send(i, bus, v); }
                 volume-changed(v) => { SessionUi.set-volume(i, v); }
                 pan-changed(v) => { SessionUi.set-pan(i, v); }
                 activator => { SessionUi.toggle-mute(i); }
@@ -528,6 +574,42 @@ export component SessionGrid inherits Rectangle {
                 launch => { SessionUi.launch(i, s); }
             }
         }
+    }
+    // Returns: a header, no clips, and a strip each.
+    for r[b] in SessionUi.returns: Rectangle {
+        x: returns-x + b * (ret-w + gap);
+        y: title;
+        width: ret-w;
+        height: root.height - title;
+        background: Look.panel.with-alpha(0.35);
+        Rectangle {
+            y: 0;
+            height: head;
+            background: Look.select;
+            Text {
+                x: 6px;
+                width: parent.width - 12px;
+                text: r.name;
+                color: Theme.text;
+                font-size: 12px;
+                font-weight: 700;
+                overflow: elide;
+            }
+        }
+        Strip {
+            y: mixer-y - title;
+            height: mixer;
+            tint: r.color;
+            number: b == 0 ? "A" : "B";
+            level: r.level;
+            volume: r.volume;
+            has-pan: false;
+            has-solo: false;
+            active: !r.mute;
+            volume-changed(v) => { SessionUi.set-return-volume(b, v); }
+            activator => { SessionUi.toggle-return-mute(b); }
+        }
+        Rectangle { y: mixer-y - title; height: 1px; background: Look.select; }
     }
     // Main: scene launch buttons, Stop all and the set's main fader.
     Rectangle {
@@ -623,6 +705,12 @@ export component SessionHint inherits HorizontalLayout {
         vertical-alignment: center;
     }
     if !SessionUi.loading: SwitchPill {
+        text: "New Session";
+        font-size: 11px;
+        on: false;
+        clicked => { SessionUi.new-session(); }
+    }
+    if !SessionUi.loading: SwitchPill {
         text: "Open Live set…";
         font-size: 11px;
         on: false;
@@ -661,6 +749,115 @@ export component SessionEmpty inherits Rectangle {
             color: Look.faint;
             font-size: 11px;
             horizontal-alignment: center;
+        }
+    }
+}
+
+// A line of the Session menu.
+component SessionMenuItem inherits Rectangle {
+    in property <string> text;
+    in property <string> detail;
+    in property <string> key;
+    in property <bool> current;
+    in property <bool> strong;
+    callback clicked();
+    height: 24px;
+    border-radius: 4px;
+    background: ta.has-hover ? Theme.panel-raised.brighter(0.3) : current ? Look.select : transparent;
+    HorizontalLayout {
+        padding-left: 8px;
+        padding-right: 8px;
+        spacing: 7px;
+        Rectangle {
+            width: 6px;
+            Rectangle { width: 6px; height: 6px; border-radius: 3px; background: current ? Theme.lilac : transparent; }
+        }
+        Text {
+            text: root.text;
+            color: strong ? Theme.lilac-text : Theme.text;
+            font-size: 12px;
+            font-weight: strong ? 600 : 400;
+            vertical-alignment: center;
+            overflow: elide;
+        }
+        Text {
+            text: root.detail;
+            color: Look.faint;
+            font-size: 10px;
+            vertical-alignment: center;
+            overflow: elide;
+            horizontal-stretch: 1;
+        }
+        if key != "": Text { text: key; color: Theme.text-dim; font-size: 10px; vertical-alignment: center; }
+    }
+    ta := TouchArea { mouse-cursor: pointer; clicked => { root.clicked(); } }
+}
+
+// The Session's name on its header: a menu with New Session, Open… and the
+// sets opened lately.
+export component SessionMenu inherits Rectangle {
+    property <string> label: SessionUi.loading ? "Opening…" : SessionUi.open ? SessionUi.name : "No Session";
+    width: row.preferred-width;
+    height: 24px;
+    border-radius: 5px;
+    border-width: 1px;
+    border-color: ta.has-hover ? Theme.lilac : Theme.lilac.with-alpha(0.55);
+    background: ta.has-hover ? Theme.lilac.with-alpha(0.12) : transparent;
+    row := HorizontalLayout {
+        padding-left: 9px;
+        padding-right: 9px;
+        spacing: 6px;
+        VerticalLayout {
+            alignment: center;
+            Rectangle { width: 8px; height: 8px; border-radius: 2px; background: Theme.lilac; }
+        }
+        Text {
+            text: label;
+            color: Theme.text;
+            font-size: 12px;
+            font-weight: 600;
+            vertical-alignment: center;
+            overflow: elide;
+            max-width: 220px;
+        }
+        Text { text: "▼"; color: Theme.text-dim; font-size: 8px; vertical-alignment: center; }
+    }
+    ta := TouchArea { mouse-cursor: pointer; clicked => { menu.show(); } }
+    menu := PopupWindow {
+        x: 0;
+        y: root.height + 4px;
+        width: 300px;
+        Rectangle {
+            background: Theme.panel-raised;
+            border-radius: Theme.radius;
+            border-width: 1px;
+            border-color: Theme.border;
+            drop-shadow-blur: 10px;
+            drop-shadow-color: Theme.s-00000080;
+        }
+        VerticalLayout {
+            padding: 5px;
+            SessionMenuItem { text: "+ New Session"; strong: true; clicked => { SessionUi.new-session(); } }
+            SessionMenuItem { text: "Open Live set…"; clicked => { SessionUi.open-set(); } }
+            if SessionUi.recent.length > 0: Rectangle {
+                height: 9px;
+                Rectangle { height: 1px; background: Theme.border; }
+            }
+            if SessionUi.recent.length > 0: Text {
+                height: 20px;
+                x: 8px;
+                text: "RECENT";
+                color: Theme.text-dim;
+                font-size: 10px;
+                letter-spacing: 0.6px;
+                vertical-alignment: center;
+            }
+            for r[i] in SessionUi.recent: SessionMenuItem {
+                text: r.name;
+                detail: r.detail;
+                current: r.current;
+                clicked => { SessionUi.open-recent(i); }
+            }
         }
     }
 }

@@ -303,7 +303,7 @@ export struct KnobLabel {
 
 export global InstrumentsUi {
     // The Jam column, set by the app: the category shown (0 Favorites,
-    // 1 Recent, 2 All, 3 Sessions, 4 Instruments, 5 Drums, 6 Audio FX,
+    // 1 Recent, 2 All, 4 Instruments, 5 Drums, 6 Audio FX,
     // 7 MIDI FX) and how many things each holds, the rows it leaves, the
     // filter menus, the count ("26 instruments") and whether anything is
     // picked.
@@ -323,8 +323,6 @@ export global InstrumentsUi {
     callback search(text: string);
     // Shows an instrument's presets under its row, or hides them.
     callback toggle-expand(kind: int, index: int);
-    // Opens Live set `index` of the Sessions list in the Session.
-    callback open-session(index: int);
     // Puts Favorites back to Groove Box, Looper and the added instruments.
     callback reset-favorites();
     // The line under the Instruments list that opens Settings ›
@@ -896,7 +894,6 @@ component JamRow inherits Rectangle {
                     : item.tint == 6 ? Theme.c-ff9f0a
                     : item.tint == 7 ? Theme.c-64d2ff
                     : item.tint == 8 ? Theme.c-ff375f
-                    : item.tint == 9 ? Theme.stage-ready
                     : Theme.lilac;
             }
         }
@@ -1081,12 +1078,9 @@ export component JamColumn inherits Rectangle {
     background: Theme.browser;
     width: 410px;
 
-    // Double-click or Return: a Live set opens in the Session; anything a
-    // deck plays goes onto a free deck.
+    // Double-click or Return: anything a deck plays goes onto a free deck.
     function load(item: LiveItem) {
-        if item.kind == 13 {
-            InstrumentsUi.open-session(item.index);
-        } else if item.kind <= 9 && InstrumentsUi.free-deck(decks) >= 0 {
+        if item.kind <= 9 && InstrumentsUi.free-deck(decks) >= 0 {
             InstrumentsUi.drop(InstrumentsUi.free-deck(decks), item.kind * 1000 + item.index);
         }
     }
@@ -1143,7 +1137,7 @@ export component JamColumn inherits Rectangle {
             }
             if query == "": Text {
                 x: 8px;
-                text: "Search instruments, presets, effects, sets";
+                text: "Search instruments, presets, effects";
                 color: Theme.text-dim;
                 font-size: 12px;
                 vertical-alignment: center;
@@ -1220,13 +1214,6 @@ export component JamColumn inherits Rectangle {
                     icon: "M 3 3 L 3 13 M 6 3 L 6 13 M 9 3 L 9 13 M 12 3 L 14 13";
                     tint: Theme.text.with-alpha(0.82);
                     clicked => { column-keys.focus(); InstrumentsUi.set-category(2); }
-                }
-                JamCategory {
-                    category: 3;
-                    label: "Sessions";
-                    icon: "M 2 5 L 14 5 L 14 13 L 2 13 Z M 4 2.5 L 12 2.5 M 6 5 L 6 13 M 10 5 L 10 13";
-                    tint: Theme.stage-ready;
-                    clicked => { column-keys.focus(); InstrumentsUi.set-category(3); }
                 }
                 JamCategory {
                     category: 4;

@@ -51,8 +51,6 @@ const FX: i32 = 10;
 const FX_PLUGIN: i32 = 11;
 /// One of the Session's MIDI effects, by its place in [`midi_effects`].
 const MIDI_FX: i32 = 12;
-/// A Live set opened lately, by its place in `State::sessions`.
-const SESSION: i32 = 13;
 
 fn payload(kind: i32, index: i32) -> String {
     format!("{LIVE_PAYLOAD}{kind}:{index}")
@@ -87,8 +85,6 @@ struct State {
     expanded: HashSet<String>,
     /// The effect plugins ticked in Settings › Instruments & plugins, and Pd effects.
     effects: Vec<Effect>,
-    /// The Live sets opened lately, newest first.
-    sessions: Vec<std::path::PathBuf>,
     /// Starred items, by [`recent_key`], kept in settings.
     starred: HashSet<String>,
     /// What went onto a deck lately, newest first (see [`recent_key`]).
@@ -126,10 +122,6 @@ fn recent_key(s: &State, kind: i32, index: i32) -> Option<String> {
         FX => session_effects().get(i).map(|n| format!("fx:{n}")),
         FX_PLUGIN => s.effects.get(i).map(|f| format!("fx-plugin:{}", f.key)),
         MIDI_FX => midi_effects().get(i).map(|n| format!("midi-fx:{n}")),
-        SESSION => s
-            .sessions
-            .get(i)
-            .map(|p| format!("session:{}", p.display())),
         PRESET => s
             .presets
             .get(i)
@@ -185,7 +177,6 @@ thread_local! {
             .unwrap_or_default(),
         // Opens on the instruments (Favorites once anything is starred).
         category: CAT_INSTRUMENTS,
-        sessions: crate::session::recent_sets(),
         ..State::default()
     });
 }
@@ -362,17 +353,6 @@ pub fn install(app: &AppWindow) {
             if let Some(c) = current {
                 app.global::<InstrumentsUi>().set_current_item(c);
             }
-        }
-    });
-    let weak = app.as_weak();
-    ui.on_open_session(move |index| {
-        let path = STATE.with_borrow(|s| {
-            usize::try_from(index)
-                .ok()
-                .and_then(|i| s.sessions.get(i).cloned())
-        });
-        if let (Some(app), Some(path)) = (weak.upgrade(), path) {
-            crate::session::open(&app, path);
         }
     });
     let weak = app.as_weak();
@@ -712,12 +692,6 @@ pub fn show_effects(app: &AppWindow, effects: Vec<Effect>) {
     refresh(app);
 }
 
-/// The Live sets opened lately, newest first, for the Sessions list.
-pub fn show_sessions(app: &AppWindow, sessions: Vec<std::path::PathBuf>) {
-    STATE.with_borrow_mut(|s| s.sessions = sessions);
-    refresh(app);
-}
-
 /// What an instrument plugin says it is, in a word.
 fn plugin_kind(features: &[String]) -> &'static str {
     let has = |word: &str| features.iter().any(|f| f.to_lowercase().contains(word));
@@ -750,7 +724,7 @@ fn live_inputs() -> impl Iterator<Item = &'static (i32, i32, usize, &'static str
 const CAT_FAVORITES: i32 = 0;
 const CAT_RECENT: i32 = 1;
 const CAT_ALL: i32 = 2;
-const CAT_SESSIONS: i32 = 3;
+// 3 was Sessions, which moved to the Session's own menu.
 const CAT_INSTRUMENTS: i32 = 4;
 const CAT_DRUMS: i32 = 5;
 const CAT_AUDIO_FX: i32 = 6;
@@ -789,10 +763,9 @@ const TINT_TOOLS: i32 = 3;
 const TINT_PD: i32 = 4;
 const TINT_INPUTS: i32 = 5;
 const TINT_HARDWARE: i32 = 6;
-/// Effects' and Live sets' squares.
+/// Effects' squares.
 const TINT_EFFECT: i32 = 7;
 const TINT_MIDI: i32 = 8;
-const TINT_SESSION: i32 = 9;
 const KINDS: [&str; 7] = [
     "Synths",
     "Drums",
@@ -1055,29 +1028,6 @@ fn entries(s: &State) -> Vec<Entry> {
             },
             CAT_MIDI_FX,
             vec![Vec::new(), vec!["openDJ".into()], vec!["Built in".into()]],
-        )
-    }));
-    out.extend(s.sessions.iter().enumerate().map(|(i, path)| {
-        Entry::new(
-            LiveItem {
-                kind: SESSION,
-                index: i as i32,
-                name: path
-                    .file_stem()
-                    .map_or(String::new(), |n| n.to_string_lossy().into())
-                    .into(),
-                r#type: "Live set".into(),
-                maker: path
-                    .parent()
-                    .and_then(|p| p.file_name())
-                    .map_or(String::new(), |n| n.to_string_lossy().into())
-                    .into(),
-                format: "Live set".into(),
-                tint: TINT_SESSION,
-                ..LiveItem::default()
-            },
-            CAT_SESSIONS,
-            Vec::new(),
         )
     }));
     // Each preset after everything, under its instrument: a plugin's own
@@ -1481,7 +1431,6 @@ fn keep_subtypes(s: &mut State) {
 /// What the count line calls `n` of what a category lists.
 fn count_text(category: i32, n: usize, presets: usize) -> String {
     let (one, many) = match category {
-        CAT_SESSIONS => ("set", "sets"),
         CAT_INSTRUMENTS => ("instrument", "instruments"),
         CAT_DRUMS => ("drum instrument", "drum instruments"),
         CAT_AUDIO_FX | CAT_MIDI_FX => ("effect", "effects"),
@@ -1524,7 +1473,6 @@ pub(crate) fn refresh(app: &AppWindow) {
                     -1,
                     0,
                 ),
-                CAT_SESSIONS => ("Live sets you open show here: File › Open Live Set…", -1, 0),
                 CAT_DRUMS => (
                     "No drum plugins yet. Tick them in Settings › Instruments & plugins…",
                     crate::prefs::PLUGINS_PAGE,
@@ -1822,7 +1770,6 @@ mod tests {
                 maker: "Valhalla".into(),
                 format: "CLAP".into(),
             }],
-            sessions: vec!["/sets/Club Jam Project/Club Jam.als".into()],
             category,
             ..State::default()
         }
@@ -1891,7 +1838,7 @@ mod tests {
     }
 
     #[test]
-    fn effects_and_sessions_have_categories_of_their_own() {
+    fn effects_have_categories_of_their_own() {
         let s = state(CAT_AUDIO_FX);
         let list = names(&s);
         assert!(list.contains(&"Reverb".to_string()));
@@ -1903,19 +1850,10 @@ mod tests {
         assert_eq!(filtered(&s).rows.last().unwrap().format, "CLAP");
         let s = state(CAT_MIDI_FX);
         assert!(names(&s).contains(&"Arpeggiator".to_string()));
-        let s = state(CAT_SESSIONS);
-        let rows = filtered(&s).rows;
-        assert_eq!(rows[0].name, "Club Jam");
-        assert_eq!(rows[0].maker, "Club Jam Project");
-        assert_eq!(
-            recent_key(&s, SESSION, 0).unwrap(),
-            "session:/sets/Club Jam Project/Club Jam.als"
-        );
         // Decks take none of them.
         assert_eq!(parse(&payload(FX, 0)), None);
-        assert_eq!(parse(&payload(SESSION, 0)), None);
+        assert_eq!(parse(&payload(MIDI_FX, 0)), None);
         let counts = filtered(&s).counts;
-        assert_eq!(counts[CAT_SESSIONS as usize], 1);
         assert_eq!(counts[CAT_DRUMS as usize], 2);
         assert_eq!(
             counts[CAT_ALL as usize],

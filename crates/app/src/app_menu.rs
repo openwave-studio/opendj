@@ -67,6 +67,8 @@ pub enum Action {
     MidiMap,
     /// Plays a Live set's clips on the Session channel.
     OpenLiveSet,
+    /// Starts a blank Session: two MIDI tracks and two audio tracks.
+    NewSession,
 }
 
 /// The tour's parts and the tutorials, in Help's order.
@@ -94,7 +96,7 @@ pub const UPDATE_CHECK: &str = "update_check";
 const USER_GUIDE: &str = "https://opendj.app/docs";
 
 impl Action {
-    const ALL: [Action; 39] = [
+    const ALL: [Action; 40] = [
         Action::Settings,
         Action::Quit,
         Action::Undo,
@@ -135,6 +137,7 @@ impl Action {
         Action::WaveformLook,
         Action::ExportYoutubeChapters,
         Action::MidiMap,
+        Action::NewSession,
     ];
 
     /// Its number, as the ☰ menu and the macOS menu items carry it.
@@ -172,6 +175,7 @@ impl Action {
                 | Action::ShowLogs
                 | Action::CheckForUpdates
                 | Action::OpenLiveSet
+                | Action::NewSession
                 | Action::RecordMix
                 | Action::Remote
                 | Action::MidiMap
@@ -212,6 +216,11 @@ pub const MENUS: &[Menu] = &[
     Menu {
         title: "File",
         entries: &[
+            Entry::Item {
+                action: Action::NewSession,
+                title: "New Session",
+                key: None,
+            },
             Entry::Item {
                 action: Action::OpenLiveSet,
                 title: "Open Live Set…",
@@ -477,6 +486,7 @@ fn in_edition(action: Action) -> bool {
         || !matches!(
             action,
             Action::OpenLiveSet
+                | Action::NewSession
                 | Action::Remote
                 | Action::ExportUsb
                 | Action::ExportSpotify
@@ -740,6 +750,7 @@ pub fn run(app: &AppWindow, action: Action) {
             remote.set_open_requests(remote.get_open_requests() + 1);
         }
         Action::OpenLiveSet => crate::session::open_dialog(app),
+        Action::NewSession => crate::session::new_session(app),
         Action::RecordMix => {
             let controls = app.global::<crate::Controls>();
             let index = controls.invoke_resolve("[Recording]".into(), "toggle_recording".into());

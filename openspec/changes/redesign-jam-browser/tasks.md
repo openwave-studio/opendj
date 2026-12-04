@@ -12,10 +12,10 @@
 
 ## 1b. A category column (Session view)
 
-- [x] 1.8 Categories down the column's left (Collections: Favorites, Recent; Library: All, Sessions, Instruments, Drums, Audio FX, MIDI FX) with counts, beside the list, in place of the Favorites | Recent | All and Presets | Instruments switches; search covers everything
+- [x] 1.8 Categories down the column's left (Collections: Favorites, Recent; Library: All, Instruments, Drums, Audio FX, MIDI FX) with counts, beside the list, in place of the Favorites | Recent | All and Presets | Instruments switches; search covers everything
 - [x] 1.9 22 px rows with a format badge; an instrument's presets open under its row (▸), searching or picking a preset menu opens the rows with presets that fit; Favorites and Recent list everything flat
 - [x] 1.10 One set of filter menus (Kind, Maker, Format, then the preset menus), several open at once; the picked row's tags in a bar under the list
-- [x] 1.11 Sessions lists the Live sets opened lately (double-click opens one); Audio FX lists the Session's own effects and the ticked effect plugins and Pd effects; MIDI FX the Session's MIDI effects
+- [x] 1.11 Audio FX lists the Session's own effects and the ticked effect plugins and Pd effects; MIDI FX the Session's MIDI effects (Sessions live in the Session's own menu, add-session-view 2.8)
 - [ ] 1.12 Places (Samples, the user's folders) and the open Live set's devices as a collection
 - [ ] 1.13 Effects, MIDI effects and instruments dragged onto a Session track (with the Session's devices bar)
 
