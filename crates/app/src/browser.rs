@@ -238,32 +238,6 @@ pub(crate) fn all_source_names() -> Vec<String> {
         .collect()
 }
 
-/// The external sources ready to use: a streaming service signed in or
-/// behind an add-on, and add-on sources with their settings filled in. The
-/// rail's "•••" menu offers only these (and any already shown); the rest
-/// wait on Settings › Sources.
-pub(crate) fn set_up_sources() -> Vec<String> {
-    let mut ready = Vec::new();
-    let mut behind = Vec::new();
-    for (mut plugin, info) in crate::sources::source_plugins() {
-        if let Some(service) = plugin.source().and_then(|s| s.catalog()) {
-            behind.push(service);
-        }
-        let config = crate::settings::plugin_config(plugin.manifest().id);
-        if !crate::sources::needs_setup(&plugin.settings(), &config) {
-            ready.push(info.name.to_string());
-        }
-    }
-    for &(_, name, id) in STREAMS.iter() {
-        let signed_in = crate::spotify::Saved::load(&format!("{id}.json"))
-            .is_some_and(|s| !s.refresh_token.is_empty());
-        if signed_in || behind.contains(&id) {
-            ready.push(name.to_string());
-        }
-    }
-    ready
-}
-
 /// The rail sources hidden on a fresh install: the streaming services not
 /// signed in, the stores (v0.6), OneLibrary, and add-on sources that still
 /// need setting up. Settings › Sources switches any of them on.
@@ -667,6 +641,11 @@ pub struct Browser {
     lib: LibraryControls,
     /// Moving the selection with a controller goes through folders instead of tracks.
     folders_focused: bool,
+    /// The browser focus request last seen: when it moves, the DJ is
+    /// back in the library, so controllers following the focus browse it.
+    focus_request: i32,
+    /// The item text last given to controller screens.
+    browse_item: String,
     /// The rail entry the knob or ↑ ↓ moved to (-1 Library Health), and
     /// when: it opens once the moves stop (see `navigation::RAIL_SETTLE`).
     rail_pending: Option<(i32, std::time::Instant)>,
@@ -1043,6 +1022,8 @@ pub(crate) struct LibraryControls {
     /// of those browsing what was last clicked (the library too, until a
     /// preset list can have the focus).
     browse: [BrowseActions; 2],
+    /// Set while the preset picker has the focus (see presets.rs).
+    focus_on_presets: ControlHandle,
 }
 
 /// One browse target's actions (see `opendj_controllers::browse`).
@@ -1128,6 +1109,10 @@ impl LibraryControls {
                     BrowseActions::create(reg, browse::Target::Focus.group()),
                 ]
             },
+            focus_on_presets: reg.free(
+                opendj_controllers::browse::Target::Focus.group(),
+                crate::presets::FOCUS_ON_PRESETS,
+            ),
         }
     }
 }
@@ -1470,6 +1455,8 @@ impl Browser {
             key_rules: (key::Mixing::Harmonic, 1),
             lib: LibraryControls::create(registry),
             folders_focused: false,
+            focus_request: 0,
+            browse_item: String::new(),
             rail_pending: None,
             play_when_loaded: [None; NUM_DECKS],
             streams: STREAMS
@@ -5102,8 +5089,20 @@ impl Browser {
             app.set_side_panel_visible(true);
             app.set_side_tab(LINKED_TAB as i32);
         }
-        for i in 0..self.lib.browse.len() {
-            self.browse_library(app, i);
+        {
+            let request = app.global::<BrowserFocus>().get_request();
+            let on_presets = self.lib.focus_on_presets.clone();
+            if request != self.focus_request {
+                self.focus_request = request;
+                on_presets.set(0.0);
+            }
+            self.browse_library(app, 0);
+            // Controllers following the focus browse the library unless
+            // the preset picker has it.
+            if on_presets.get() < 0.5 {
+                self.browse_library(app, 1);
+            }
+            self.show_browse_item(app, on_presets.get() < 0.5);
         }
         // Preserve direction: forward and backward have the same meaning as
         // Right and Left in the keyboard scopes, including leaf-to-content.
@@ -5364,6 +5363,34 @@ impl Browser {
         }
     }
 
+    /// Gives controller screens the library item under the cursor: the
+    /// picked track in the track list, the picked folder in the tree.
+    fn show_browse_item(&mut self, app: &AppWindow, focus_too: bool) {
+        use opendj_controllers::browse::Target;
+        use opendj_controllers::texts::set_text;
+        let item = match app.global::<BrowserFocus>().get_pane() {
+            BrowserPane::Content => usize::try_from(app.get_current_track())
+                .ok()
+                .and_then(|r| self.rows.get(r).copied().flatten())
+                .and_then(|id| self.library.get(id))
+                .map(|t| t.title.clone())
+                .unwrap_or_default(),
+            BrowserPane::Folders => self
+                .nodes
+                .get(self.current_node)
+                .map(|n| n.name.clone())
+                .unwrap_or_default(),
+            BrowserPane::Sources => String::new(),
+        };
+        if item != self.browse_item {
+            set_text(Target::Library.group(), "item", &item);
+            if focus_too {
+                set_text(Target::Focus.group(), "item", &item);
+            }
+            self.browse_item = item;
+        }
+    }
+
     fn load_to_free_deck(&self, id: usize) {
         if !self.playable(id) {
             return;
@@ -5455,6 +5482,7 @@ impl Browser {
                 if let Some(app) = self.app.upgrade() {
                     self.fill_info_wave(&app);
                 }
+                crate::ui_load::lap("browser.learn_analysis (waveforms)");
             }
             // A deck's track only changes when it loads, is analysed or the
             // DJ edits it; the same one again is not an edit, though the
@@ -5534,6 +5562,7 @@ impl Browser {
                 if let Err(err) = result {
                     eprintln!("can't save the analysis: {err}");
                 }
+                crate::ui_load::lap("browser.learn_analysis (saving)");
             }
             self.library[i] = Arc::new(e);
             changed.insert(i);
@@ -5543,8 +5572,10 @@ impl Browser {
         }
         if self.rows_stay_put() {
             self.refresh_track_rows(&changed);
+            crate::ui_load::lap("browser.learn_analysis (rows)");
         } else {
             self.refresh_rows();
+            crate::ui_load::lap("browser.learn_analysis (whole list)");
         }
     }
 
