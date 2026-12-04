@@ -67,6 +67,7 @@ openDJ 0.9.7 is another test release on the way to 1.0. openDJ Studio now comes 
 
 **Instruments and Jam**
 
+- **Settings › Instruments**: add the hardware synths and MIDI instruments you own, each with its MIDI port, channel, audio input, gain, limiter, latency and clock. A known synth that is plugged in offers an Add button, and **Other MIDI instrument** covers synths without a profile. The Jam list shows only added instruments, with Favorites | All tabs. Synths set up before carry over.
 - **Jam tags** use Arturia's sound types and sub-types, genres, styles and characters, so Arturia and openDJ presets share one set.
 - A plugin ticked in several formats shows as one row, in the format set in Settings › Plugins › Instruments › Preferred format.
 - Presets follow the shared Browse actions: step loads the next preset, move walks a cursor without loading.
