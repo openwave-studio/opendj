@@ -46,7 +46,7 @@ const LAST_KIND: i32 = 9;
 /// One of the Session's built-in audio effects, by its place in
 /// [`session_effects`].
 const FX: i32 = 10;
-/// An effect plugin ticked in Settings › Plugins (or a Pd effect), by its
+/// An effect plugin ticked in Settings › Instruments & plugins (or a Pd effect), by its
 /// place in `State::effects`.
 const FX_PLUGIN: i32 = 11;
 /// One of the Session's MIDI effects, by its place in [`midi_effects`].
@@ -85,7 +85,7 @@ struct State {
     /// The rows opened (or, while a search or preset pick opens them all,
     /// closed) to show their presets, by `Entry::open_key`.
     expanded: HashSet<String>,
-    /// The effect plugins ticked in Settings › Plugins, and Pd effects.
+    /// The effect plugins ticked in Settings › Instruments & plugins, and Pd effects.
     effects: Vec<Effect>,
     /// The Live sets opened lately, newest first.
     sessions: Vec<std::path::PathBuf>,
@@ -464,7 +464,7 @@ pub fn install(app: &AppWindow) {
 }
 
 /// Favorites as they start, and after a reset: Groove Box, Looper and
-/// every instrument added in Settings › Instruments.
+/// every instrument added in Settings › Instruments & plugins › Hardware synths.
 fn default_starred() -> HashSet<String> {
     ["groove".to_string(), "looper".to_string()]
         .into_iter()
@@ -499,7 +499,7 @@ fn hardware_key(id: &str) -> String {
     format!("hardware:{id}")
 }
 
-/// Whether instrument `id` (Settings › Instruments) is a favorite.
+/// Whether instrument `id` (Settings › Instruments & plugins › Hardware synths) is a favorite.
 pub fn hardware_starred(id: &str) -> bool {
     STATE.with_borrow(|s| s.starred.contains(&hardware_key(id)))
 }
@@ -696,7 +696,7 @@ pub fn presets_changed(app: &AppWindow) {
     refresh(app);
 }
 
-/// The effect plugins ticked in Settings › Plugins (and Pd effects), for
+/// The effect plugins ticked in Settings › Instruments & plugins (and Pd effects), for
 /// the Audio FX list.
 pub fn show_effects(app: &AppWindow, effects: Vec<Effect>) {
     STATE.with_borrow_mut(|s| s.effects = effects);
@@ -1484,9 +1484,9 @@ pub(crate) fn refresh(app: &AppWindow) {
                 CAT_RECENT => ("Nothing played yet. What goes onto a deck shows here.", -1, 0),
                 CAT_SESSIONS => ("Live sets you open show here: File › Open Live Set…", -1, 0),
                 CAT_DRUMS => (
-                    "No drum plugins yet. Tick them in Settings › Plugins…",
+                    "No drum plugins yet. Tick them in Settings › Instruments & plugins…",
                     crate::prefs::PLUGINS_PAGE,
-                    1,
+                    crate::prefs::PLUGIN_INSTRUMENTS_TAB,
                 ),
                 _ => ("", -1, 0),
             }
