@@ -42,7 +42,7 @@ on BEAT LOOP. In 2-Deck it shares that row with the loop box. Quantize is on
 | **KEYBOARD** | Play from a hot cue at another key |
 | **KEY SHIFT** | Shift the track's key |
 | **LOOP ROLL** | Loops while held, from 1/16 to 8 beats (see [Looping](looping.md#loop-rolls)) |
-| **SLICER** | Eight beats of the track, one on each pad (see [Slicer](#slicer)) |
+| **SLICER** | Four or eight beats of the track, cut across the pads (see [Slicer](#slicer)) |
 | **FREEZE** | Eighths of the playing beat, repeating while held (see [Freeze](#freeze)) |
 
 ## Hot cues
@@ -64,15 +64,27 @@ to the stick as memory cues.
 ## Slicer
 
 Open **SLICER** and the eight beats from the beat playing loop, one beat on
-each pad. The pad of the beat playing is lit, so you can watch the section go
+each pad. The pad of the slice playing is lit, so you can watch the section go
 round.
 
-- **Hold a pad** to play its beat. It keeps time: it starts at the same place
+- **Hold a pad** to play its slice. It keeps time: it starts at the same place
   in the beat as the track was, and repeats while you hold it.
 - **Let go** and the section carries on from where it would have been, so you
   never lose the phrase.
 - **Open another page** to leave the slicer. The track plays on from where it
   is.
+
+The slicer's settings sit left of the pads (under the pads when they have
+gaps between them):
+
+- **Repeat length** (**½ ▾**): how much of the slice a held pad repeats, from
+  ⅛ of a beat to 1 beat. It is ½ to start with. Click it for the other
+  settings too.
+- **Range**: a section of **8 beats** (a beat on each pad) or **4 beats**
+  (half a beat on each pad).
+- **Loop**: lit, the section loops. Off (**Ongoing**), the section moves on
+  with the track: once the track plays past it, the next section is on the
+  pads.
 
 A slicer pad also works from a controller or in Map mode without opening the
 page: the first press starts the section.

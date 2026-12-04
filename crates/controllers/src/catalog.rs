@@ -249,10 +249,10 @@ fn deck_function(key: &str, target: &str) -> Function {
         return f("Hot cues", &format!("Go to hot cue {n}"));
     }
     if let Some(n) = middle(key, "slicer_", "_activate") {
-        return f("Pads", &format!("Slicer beat {n}"));
+        return f("Pads", &format!("Slicer slice {n}"));
     }
     if let Some(n) = middle(key, "slicer_", "_status") {
-        return f("Pads", &format!("Slicer beat {n} playing"));
+        return f("Pads", &format!("Slicer slice {n} playing"));
     }
     if let Some(n) = middle(key, "freeze_", "_activate") {
         return f("Pads", &format!("Freeze slice {n}"));
@@ -395,6 +395,9 @@ fn deck_function(key: &str, target: &str) -> Function {
         "hotcue_page" => ("Pads", "Hot cue bank"),
         "sampler_page" => ("Pads", "Sampler bank"),
         "slicer_enabled" => ("Pads", "Slicer on"),
+        "slicer_loop" => ("Pads", "Slicer loop"),
+        "slicer_beats" => ("Pads", "Slicer range"),
+        "slicer_repeat" => ("Pads", "Slicer repeat length"),
         k if k.starts_with("pad_slot_") => ("Pads", "Pad tab page"),
         "waveform_zoom" => ("View", "Waveform zoom"),
         "waveform_zoom_up" => ("View", "Zoom waveform in"),
