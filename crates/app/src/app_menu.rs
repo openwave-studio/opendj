@@ -67,6 +67,9 @@ pub enum Action {
     MidiMap,
     /// Plays a Live set's clips on the Session channel.
     OpenLiveSet,
+    /// Fills the screen with the window, or gives the screen back; F11.
+    /// Windows and Linux only: macOS has its own item and green button.
+    FullScreen,
     /// Starts a blank Session: two MIDI tracks and two audio tracks.
     NewSession,
 }
@@ -92,11 +95,15 @@ const _: () = assert!(TUTORIALS.len() == crate::tutorials::TUTORIALS.len());
 /// The setting Check for Updates ticks.
 pub const UPDATE_CHECK: &str = "update_check";
 
+/// View › Full Screen's titles, as the window is and isn't.
+const FULL_SCREEN: &str = "Enter Full Screen";
+const EXIT_FULL_SCREEN: &str = "Exit Full Screen";
+
 /// Where the user guide is.
 const USER_GUIDE: &str = "https://opendj.app/docs";
 
 impl Action {
-    const ALL: [Action; 40] = [
+    const ALL: [Action; 41] = [
         Action::Settings,
         Action::Quit,
         Action::Undo,
@@ -137,6 +144,7 @@ impl Action {
         Action::WaveformLook,
         Action::ExportYoutubeChapters,
         Action::MidiMap,
+        Action::FullScreen,
         Action::NewSession,
     ];
 
@@ -181,6 +189,7 @@ impl Action {
                 | Action::MidiMap
                 | Action::MiniPlayer
                 | Action::KaraokeScreen
+                | Action::FullScreen
                 | Action::ZoomIn
                 | Action::ZoomOut
                 | Action::ResetZoom
@@ -323,6 +332,12 @@ pub const MENUS: &[Menu] = &[
             Entry::Item {
                 action: Action::KaraokeScreen,
                 title: "Karaoke Screen",
+                key: None,
+            },
+            // F11, the window's key; the line shows it (see entries).
+            Entry::Item {
+                action: Action::FullScreen,
+                title: FULL_SCREEN,
                 key: None,
             },
             Entry::Separator,
@@ -507,6 +522,11 @@ pub fn shown(entries: &'static [Entry]) -> Vec<&'static Entry> {
         match e {
             Entry::Submenu { entries, .. } if shown(entries).is_empty() => {}
             Entry::Item { action, .. } if !in_edition(*action) => {}
+            // macOS adds Enter Full Screen to View itself (⌃⌘F).
+            Entry::Item {
+                action: Action::FullScreen,
+                ..
+            } if cfg!(target_os = "macos") => {}
             Entry::Separator if out.last().is_none_or(|l| matches!(l, Entry::Separator)) => {}
             _ => out.push(e),
         }
@@ -554,6 +574,7 @@ pub fn entries() -> Vec<MenuEntry> {
                         // A tutorial: ticked once done, else how long it takes.
                         (_, Some(t)) if crate::tutorials::done(t.id) => "✓".into(),
                         (_, Some(t)) => format!("{} min", t.minutes).into(),
+                        _ if *action == Action::FullScreen => "F11".into(),
                         _ => key.map(shortcut_text).unwrap_or_default().into(),
                     };
                     line.enabled = enabled;
@@ -636,6 +657,7 @@ pub fn install(app: &AppWindow) {
     ui.set_entries(ModelRc::from(lines.clone()));
     ui.set_shown(!cfg!(target_os = "macos"));
     ui.set_quit_action(Action::Quit.id());
+    ui.set_full_screen_action(Action::FullScreen.id());
     LINES.with(|l| *l.borrow_mut() = Some(lines));
     let weak = app.as_weak();
     ui.on_activated(move |id| {
@@ -688,6 +710,13 @@ pub fn run(app: &AppWindow, action: Action) {
             .invoke_export_youtube_chapters(app.get_current_folder(), app.get_current_track()),
         // [Recording],toggle_recording, as the REC button and controllers.
         Action::MiniPlayer => app.invoke_mini_player(),
+        Action::FullScreen => {
+            let window = app.window();
+            let full = !window.is_fullscreen();
+            window.set_fullscreen(full);
+            let title = if full { EXIT_FULL_SCREEN } else { FULL_SCREEN };
+            set_item(action, Some(title), true);
+        }
         Action::MidiMap => {
             let map = app.global::<crate::MapMode>();
             if map.get_active() {
@@ -895,6 +924,22 @@ mod tests {
         }
         assert_eq!(Action::from_id(-1), None);
         assert_eq!(Action::from_id(99), None);
+    }
+
+    #[test]
+    fn full_screen_is_in_view_with_f11_off_macos() {
+        let lines = entries();
+        let line = lines.iter().find(|l| l.action == Action::FullScreen.id());
+        if cfg!(target_os = "macos") {
+            assert!(line.is_none());
+        } else {
+            let line = line.unwrap();
+            assert_eq!(
+                (line.text.as_str(), line.hint.as_str()),
+                (FULL_SCREEN, "F11")
+            );
+            assert_eq!(MENUS[line.menu as usize].title, "View");
+        }
     }
 
     #[test]

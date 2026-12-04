@@ -31,6 +31,8 @@ export global AppMenu {
     in property <[MenuEntry]> entries;
     // File › Quit's action, for Ctrl+Q.
     in property <int> quit-action;
+    // View › Full Screen's action, for F11.
+    in property <int> full-screen-action;
     callback activated(action: int);
 }
 

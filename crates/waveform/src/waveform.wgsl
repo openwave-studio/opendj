@@ -1009,22 +1009,30 @@ fn detail_wave(base: vec3<f32>, s: Slice, bin: f32, x: f32, yy: f32, d: f32, spa
         let edge = max(-lo, hi);
         return over(base, shaded(ink, d / max(edge, 1.0), bass_glare(s)), fill(edge, d));
     }
+    // A round brush along the trace: each column's span from its lowest to
+    // its highest sample, and its neighbours', widened by `r` in every
+    // direction, so a flat stretch and a steep one draw equally thick.
     let thick = smoothstep(0.15, 0.6, p.bins_per_pixel);
-    let pad = 1.0 + 0.6 * thick;
-    var cover = clamp(hi - yy + pad, 0.0, 1.0) * clamp(yy - lo + pad, 0.0, 1.0);
-    if (thick > 0.0) {
-        for (var o = -1; o <= 1; o = o + 2) {
-            let nb = detail_at(x + f32(o));
-            if (nb.x <= nb.y) {
-                let nlo = sample_height(nb.x) * span;
-                let nhi = sample_height(nb.y) * span;
-                let c = clamp(nhi - yy + 1.0, 0.0, 1.0) * clamp(yy - nlo + 1.0, 0.0, 1.0);
-                cover = max(cover, 0.8 * thick * c);
-            }
+    let r = 0.5 + 1.0 * thick;
+    var dist = span_dist(0.0, yy, lo, hi);
+    let reach_cols = i32(ceil(r));
+    for (var o = -reach_cols; o <= reach_cols; o = o + 1) {
+        if (o == 0) { continue; }
+        let nb = detail_at(x + f32(o));
+        if (nb.x <= nb.y) {
+            dist = min(dist, span_dist(f32(o), yy, sample_height(nb.x) * span, sample_height(nb.y) * span));
         }
     }
-    let reach = max(select(-lo, hi, yy > 0.0), 1.0);
-    return over(base, shaded(ink, abs(yy) / reach, bass_glare(s)), cover);
+    let cover = clamp(r + 0.5 - dist, 0.0, 1.0);
+    // Shaded by height against the whole waveform's, not the column's own
+    // swing, so a stroke keeps one shade across steep and flat stretches.
+    return over(base, shaded(ink, abs(yy) / max(span, 1.0), bass_glare(s)), cover);
+}
+
+// Distance from a pixel `dx` columns and `yy` pixels up to a column's span
+// from `lo` to `hi`.
+fn span_dist(dx: f32, yy: f32, lo: f32, hi: f32) -> f32 {
+    return length(vec2<f32>(dx, max(max(lo - yy, yy - hi), 0.0)));
 }
 
 // Distance from `q` to the segment from `a` to `b`.
