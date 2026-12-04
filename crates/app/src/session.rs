@@ -181,7 +181,10 @@ pub fn open(app: &AppWindow, path: PathBuf) {
         let _ = weak.upgrade_in_event_loop(move |app| {
             app.global::<SessionUi>().set_loading(false);
             match opened {
-                Ok(o) => start(&app, o, rate),
+                Ok(o) => {
+                    start(&app, o, rate);
+                    remember_set(&app, &path);
+                }
                 Err(e) => {
                     eprintln!("can't open {}: {e}", path.display());
                     app.global::<SessionUi>().set_error(e.into());
@@ -189,6 +192,30 @@ pub fn open(app: &AppWindow, path: PathBuf) {
             }
         });
     });
+}
+
+/// Settings key: the Live sets opened lately, newest first.
+const RECENT_SETS: &str = "session_recent";
+/// How many the Jam column's Sessions list keeps.
+const RECENT_SETS_KEPT: usize = 30;
+
+/// The Live sets opened lately that are still there, newest first.
+pub fn recent_sets() -> Vec<PathBuf> {
+    crate::settings::paths(RECENT_SETS)
+        .into_iter()
+        .filter(|p| p.is_file())
+        .collect()
+}
+
+/// Puts `path` first among the sets opened lately.
+fn remember_set(app: &AppWindow, path: &Path) {
+    let mut sets = crate::settings::paths(RECENT_SETS);
+    sets.retain(|p| p != path);
+    sets.insert(0, path.to_path_buf());
+    sets.truncate(RECENT_SETS_KEPT);
+    let list: Vec<String> = sets.iter().map(|p| p.to_string_lossy().into_owned()).collect();
+    crate::settings::set(RECENT_SETS, serde_json::json!(list));
+    crate::instruments::show_sessions(app, recent_sets());
 }
 
 /// Brings the Jam source up, where the clips are.

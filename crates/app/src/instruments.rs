@@ -41,7 +41,18 @@ const REMIX: i32 = 8;
 /// A hardware synth (see `crate::hardware_synths`), by its place in the
 /// bundled profiles.
 const HARDWARE: i32 = 9;
+/// The last kind a deck takes; the ones after go onto Session tracks.
 const LAST_KIND: i32 = 9;
+/// One of the Session's built-in audio effects, by its place in
+/// [`session_effects`].
+const FX: i32 = 10;
+/// An effect plugin ticked in Settings › Plugins (or a Pd effect), by its
+/// place in `State::effects`.
+const FX_PLUGIN: i32 = 11;
+/// One of the Session's MIDI effects, by its place in [`midi_effects`].
+const MIDI_FX: i32 = 12;
+/// A Live set opened lately, by its place in `State::sessions`.
+const SESSION: i32 = 13;
 
 fn payload(kind: i32, index: i32) -> String {
     format!("{LIVE_PAYLOAD}{kind}:{index}")
@@ -62,21 +73,24 @@ struct State {
     plugins: Vec<Plugin>,
     /// Each input's device and channels, by the engine's input index.
     routes: Vec<String>,
-    /// The side the column shows: [`PRESETS`] or [`INSTRUMENTS`].
-    view: i32,
+    /// The category the column shows (`CAT_…`).
+    category: i32,
     search: String,
     /// The presets, as `crate::presets::all` lists them.
     presets: Vec<Preset>,
     /// The values picked in each of the side's filter menus.
     picks: Vec<HashSet<String>>,
-    /// The filter menu open, if any: one at a time.
-    open_facet: Option<usize>,
+    /// The filter menus open.
+    open_facets: HashSet<usize>,
+    /// The rows opened (or, while a search or preset pick opens them all,
+    /// closed) to show their presets, by `Entry::open_key`.
+    expanded: HashSet<String>,
+    /// The effect plugins ticked in Settings › Plugins, and Pd effects.
+    effects: Vec<Effect>,
+    /// The Live sets opened lately, newest first.
+    sessions: Vec<std::path::PathBuf>,
     /// Starred items, by [`recent_key`], kept in settings.
     starred: HashSet<String>,
-    /// Only starred items show.
-    starred_only: bool,
-    /// Only what went onto a deck lately shows, newest first.
-    recent_only: bool,
     /// What went onto a deck lately, newest first (see [`recent_key`]).
     recent: Vec<String>,
     /// The hardware synths: id, name, maker, and whether its MIDI port is
@@ -109,6 +123,10 @@ fn recent_key(s: &State, kind: i32, index: i32) -> Option<String> {
         REMIX => Some("remix".into()),
         PLUGIN => s.plugins.get(i).map(|p| format!("plugin:{}", p.key)),
         HARDWARE => s.synths.get(i).map(|h| hardware_key(&h.id)),
+        FX => session_effects().get(i).map(|n| format!("fx:{n}")),
+        FX_PLUGIN => s.effects.get(i).map(|f| format!("fx-plugin:{}", f.key)),
+        MIDI_FX => midi_effects().get(i).map(|n| format!("midi-fx:{n}")),
+        SESSION => s.sessions.get(i).map(|p| format!("session:{}", p.display())),
         PRESET => s
             .presets
             .get(i)
@@ -126,6 +144,15 @@ fn remember(recent: &mut Vec<String>, key: String) {
     recent.retain(|k| *k != key);
     recent.insert(0, key);
     recent.truncate(RECENT);
+}
+
+/// An effect plugin as the Audio FX list shows it.
+pub struct Effect {
+    pub key: String,
+    pub name: String,
+    pub maker: String,
+    /// "CLAP", "VST3", "AU" or "Pd".
+    pub format: String,
 }
 
 struct Plugin {
@@ -153,8 +180,9 @@ thread_local! {
             .as_array()
             .map(|a| a.iter().filter_map(|k| k.as_str().map(String::from)).collect())
             .unwrap_or_default(),
-        // A long preset list opens on the instruments; Presets is a click away.
-        view: INSTRUMENTS,
+        // Opens on the instruments (Favorites once anything is starred).
+        category: CAT_INSTRUMENTS,
+        sessions: crate::session::recent_sets(),
         ..State::default()
     });
 }
@@ -268,7 +296,11 @@ pub fn install(app: &AppWindow) {
     ui.set_plugins_page(crate::prefs::PLUGINS_PAGE);
     ui.set_instruments_page(crate::prefs::INSTRUMENTS_PAGE);
     // Favorites opens first once anything is starred.
-    STATE.with_borrow_mut(|s| s.starred_only = !s.starred.is_empty());
+    STATE.with_borrow_mut(|s| {
+        if !s.starred.is_empty() {
+            s.category = CAT_FAVORITES;
+        }
+    });
     ui.on_payload(|kind, index| DataTransfer::from(SharedString::from(payload(kind, index))));
     ui.on_item(|data| data.plain_text().ok().and_then(|t| parse(&t)).unwrap_or(-1));
     let weak = app.as_weak();
@@ -292,28 +324,47 @@ pub fn install(app: &AppWindow) {
     let weak = app.as_weak();
     ui.on_search(move |text| update(&weak, |s| s.search = text.to_string()));
     let weak = app.as_weak();
-    ui.on_set_view(move |view| {
+    ui.on_set_category(move |category| {
         update(&weak, |s| {
-            if s.view != view {
-                s.view = view;
+            if s.category != category {
+                s.category = category;
                 s.picks.clear();
-                s.open_facet = None;
+                s.expanded.clear();
             }
         })
     });
     let weak = app.as_weak();
-    ui.on_toggle_starred_only(move || {
-        update(&weak, |s| {
-            s.starred_only = !s.starred_only;
-            s.recent_only &= !s.starred_only;
-        })
+    ui.on_toggle_expand(move |kind, index| {
+        // The row stays selected where it is.
+        let current = weak.upgrade().map(|a| a.global::<InstrumentsUi>().get_current_item());
+        STATE.with_borrow_mut(|s| {
+            let key = match kind {
+                KIT => Some(GROOVE.to_string()),
+                PLUGIN => usize::try_from(index)
+                    .ok()
+                    .and_then(|i| s.plugins.get(i))
+                    .map(|p| p.key.clone()),
+                _ => None,
+            };
+            if let Some(key) = key {
+                if !s.expanded.remove(&key) {
+                    s.expanded.insert(key);
+                }
+            }
+        });
+        if let Some(app) = weak.upgrade() {
+            refresh(&app);
+            if let Some(c) = current {
+                app.global::<InstrumentsUi>().set_current_item(c);
+            }
+        }
     });
     let weak = app.as_weak();
-    ui.on_show_only(move |which| {
-        update(&weak, |s| {
-            s.starred_only = which == 0;
-            s.recent_only = which == 1;
-        })
+    ui.on_open_session(move |index| {
+        let path = STATE.with_borrow(|s| usize::try_from(index).ok().and_then(|i| s.sessions.get(i).cloned()));
+        if let (Some(app), Some(path)) = (weak.upgrade(), path) {
+            crate::session::open(&app, path);
+        }
     });
     let weak = app.as_weak();
     ui.on_reset_favorites(move || {
@@ -326,19 +377,21 @@ pub fn install(app: &AppWindow) {
     ui.on_toggle_facet(move |facet| {
         update(&weak, |s| {
             let f = facet as usize;
-            s.open_facet = (s.open_facet != Some(f)).then_some(f);
+            if !s.open_facets.remove(&f) {
+                s.open_facets.insert(f);
+            }
         })
     });
     let weak = app.as_weak();
     ui.on_toggle_value(move |facet, value| {
         update(&weak, |s| {
-            s.picks.resize(facet_names(s.view).len(), HashSet::new());
+            s.picks.resize(FACETS.len(), HashSet::new());
             if let Some(p) = s.picks.get_mut(facet as usize) {
                 if !p.remove(value.as_str()) {
                     p.insert(value.to_string());
                 }
             }
-            if s.view == PRESETS && facet == 0 {
+            if facet as usize == F_TYPE {
                 keep_subtypes(s);
             }
         })
@@ -643,6 +696,19 @@ pub fn presets_changed(app: &AppWindow) {
     refresh(app);
 }
 
+/// The effect plugins ticked in Settings › Plugins (and Pd effects), for
+/// the Audio FX list.
+pub fn show_effects(app: &AppWindow, effects: Vec<Effect>) {
+    STATE.with_borrow_mut(|s| s.effects = effects);
+    refresh(app);
+}
+
+/// The Live sets opened lately, newest first, for the Sessions list.
+pub fn show_sessions(app: &AppWindow, sessions: Vec<std::path::PathBuf>) {
+    STATE.with_borrow_mut(|s| s.sessions = sessions);
+    refresh(app);
+}
+
 /// What an instrument plugin says it is, in a word.
 fn plugin_kind(features: &[String]) -> &'static str {
     let has = |word: &str| features.iter().any(|f| f.to_lowercase().contains(word));
@@ -670,35 +736,41 @@ fn live_inputs() -> impl Iterator<Item = &'static (i32, i32, usize, &'static str
     INPUTS.iter()
 }
 
-/// The column's two sides: every preset, or one row per instrument.
-const PRESETS: i32 = 0;
-const INSTRUMENTS: i32 = 1;
+/// The column's categories, down its left side (`InstrumentsUi.category`):
+/// two collections, then the library's kinds of thing.
+const CAT_FAVORITES: i32 = 0;
+const CAT_RECENT: i32 = 1;
+const CAT_ALL: i32 = 2;
+const CAT_SESSIONS: i32 = 3;
+const CAT_INSTRUMENTS: i32 = 4;
+const CAT_DRUMS: i32 = 5;
+const CAT_AUDIO_FX: i32 = 6;
+const CAT_MIDI_FX: i32 = 7;
+const CATEGORIES: usize = 8;
 
-/// Each side's filter menus, in order. Genre and Style join Presets once
-/// presets carry them (`redesign-jam-browser` step 2).
-/// Genre and Style come from makers' libraries (Arturia's) and show only
-/// when some preset has one.
-const PRESET_FACETS: [&str; 7] = [
+/// The filter menus, in order. The first [`ITEM_FACETS`] sort out the
+/// list's rows (instruments, effects); the rest its presets, which a row
+/// opens to. A menu shows only while some row has a value for it.
+const FACETS: [&str; 8] = [
+    "Kind",
+    "Maker",
+    "Format",
     "Sound type",
     "Subtype",
     "Genre",
     "Style",
     "Character",
-    "Instrument",
-    "Maker",
 ];
+const ITEM_FACETS: usize = 3;
+const F_KIND: usize = 0;
+const F_FORMAT: usize = 2;
+const F_TYPE: usize = 3;
 /// The Subtype menu: its chips show inside Sound type's, under the
 /// types picked, rather than as a menu of its own.
-const SUBTYPE: usize = 1;
-const INSTRUMENT_FACETS: [&str; 2] = ["Kind", "Maker"];
-
-fn facet_names(view: i32) -> &'static [&'static str] {
-    if view == INSTRUMENTS {
-        &INSTRUMENT_FACETS
-    } else {
-        &PRESET_FACETS
-    }
-}
+const SUBTYPE: usize = 4;
+const F_GENRE: usize = 5;
+const F_STYLE: usize = 6;
+const F_CHARACTER: usize = 7;
 
 /// A row's colour square, as `LiveItem.tint`, and its Kind: what plays.
 const TINT_SYNTH: i32 = 0;
@@ -708,6 +780,10 @@ const TINT_TOOLS: i32 = 3;
 const TINT_PD: i32 = 4;
 const TINT_INPUTS: i32 = 5;
 const TINT_HARDWARE: i32 = 6;
+/// Effects' and Live sets' squares.
+const TINT_EFFECT: i32 = 7;
+const TINT_MIDI: i32 = 8;
+const TINT_SESSION: i32 = 9;
 const KINDS: [&str; 7] = [
     "Synths",
     "Drums",
@@ -717,6 +793,8 @@ const KINDS: [&str; 7] = [
     "Inputs",
     "Hardware synths",
 ];
+/// Audio effects' kinds, after the instruments' in the Kind menu.
+const FX_KINDS: [&str; 3] = ["Built in", "Plug-ins", "Pd effects"];
 
 fn plugin_tint(p: &Plugin) -> i32 {
     if p.format == "Pd" {
@@ -730,73 +808,126 @@ fn plugin_tint(p: &Plugin) -> i32 {
     }
 }
 
-/// A row, and its values in each of its side's filter menus.
+/// The Session's own audio effects, by name: what its devices bar takes.
+fn session_effects() -> Vec<&'static str> {
+    const INSTRUMENTS: [&str; 4] = ["External Instrument", "Simpler", "Instrument Rack", "Drum Rack"];
+    opendj_studio_engine::devices::catalog()
+        .into_iter()
+        .map(|(name, _)| name)
+        .filter(|name| !INSTRUMENTS.contains(name))
+        .collect()
+}
+
+/// The Session's MIDI effects, by name.
+fn midi_effects() -> Vec<&'static str> {
+    opendj_studio_engine::midifx::MidiSettings::catalog()
+        .into_iter()
+        .map(|(name, _)| name)
+        .collect()
+}
+
+/// A row, and its values in each filter menu.
 struct Entry {
     item: LiveItem,
     facets: Vec<Vec<String>>,
     /// Its place in Recent, newest 0, if it went onto a deck lately.
     recent: Option<usize>,
+    /// The category it lists under (a preset under its instrument's).
+    cat: i32,
+    /// A preset: the place of its instrument's entry.
+    parent: Option<usize>,
+    /// What the search looks through, in lower case.
+    text: String,
+    /// What opens it to show its presets (see `State::expanded`).
+    open_key: String,
 }
 
-/// Everything the side shown can list, before search and filters.
+impl Entry {
+    fn new(item: LiveItem, cat: i32, facets: Vec<Vec<String>>) -> Entry {
+        let mut facets = facets;
+        facets.resize(FACETS.len(), Vec::new());
+        let text = format!(
+            "{} {} {} {}",
+            item.name, item.r#type, item.maker, item.format
+        )
+        .to_lowercase();
+        Entry {
+            item,
+            facets,
+            recent: None,
+            cat,
+            parent: None,
+            text,
+            open_key: String::new(),
+        }
+    }
+}
+
+/// Everything the column can list, in every category, before search and
+/// filters: each instrument followed by nothing (its presets come at the
+/// end, pointing back at it).
 fn entries(s: &State) -> Vec<Entry> {
-    let built_in = |kind: i32, name: &str, what: &str, tint: i32| Entry {
-        item: LiveItem {
-            kind,
-            index: 0,
-            name: name.into(),
-            r#type: what.into(),
-            maker: "openDJ".into(),
-            format: "Built in".into(),
-            tint,
-            ..LiveItem::default()
-        },
-        facets: vec![vec![KINDS[tint as usize].into()], vec!["openDJ".into()]],
-        recent: None,
-    };
-    let plugin_by_key = |key: &str| s.plugins.iter().find(|p| p.key == key);
-    let mut out: Vec<Entry> = if s.view == INSTRUMENTS {
-        let mut out = vec![
-            built_in(KIT, "Groove Box", "Drum machine", TINT_DRUMS),
-            built_in(LOOPER, "Looper", "Looper", TINT_TOOLS),
-            built_in(REMIX, "Remix", "Remix effects", TINT_TOOLS),
-        ];
-        let preferred = preferred_format();
-        let groups = plugin_groups(s);
-        out.extend(
-            groups
-                .iter()
-                .map(|g| {
-                    let i = shown_of(s, g, &preferred);
-                    (i, &s.plugins[i], g)
-                })
-                .map(|(i, p, g)| Entry {
-                    item: LiveItem {
-                        kind: PLUGIN,
-                        index: i as i32,
-                        name: p.base.as_str().into(),
-                        formats: ModelRc::new(VecModel::from(if g.len() > 1 {
-                            g.iter()
-                                .map(|&j| SharedString::from(s.plugins[j].format))
-                                .collect::<Vec<_>>()
-                        } else {
-                            Vec::new()
-                        })),
-                        r#type: p.kind.into(),
-                        maker: p.maker.as_str().into(),
-                        format: p.format.into(),
-                        tint: plugin_tint(p),
-                        ..LiveItem::default()
-                    },
-                    facets: vec![
-                        vec![KINDS[plugin_tint(p) as usize].into()],
-                        vec![maker(p).into()],
-                    ],
-                    recent: None,
-                }),
+    let built_in = |kind: i32, name: &str, what: &str, tint: i32| {
+        let mut e = Entry::new(
+            LiveItem {
+                kind,
+                index: 0,
+                name: name.into(),
+                r#type: what.into(),
+                maker: "openDJ".into(),
+                format: "Built in".into(),
+                tint,
+                ..LiveItem::default()
+            },
+            if tint == TINT_DRUMS { CAT_DRUMS } else { CAT_INSTRUMENTS },
+            vec![vec![KINDS[tint as usize].into()], vec!["openDJ".into()], vec!["Built in".into()]],
         );
-        out.extend(s.synths.iter().enumerate().map(|(i, h)| Entry {
-            item: LiveItem {
+        if kind == KIT {
+            e.open_key = GROOVE.into();
+        }
+        e
+    };
+    let mut out = vec![
+        built_in(KIT, "Groove Box", "Drum machine", TINT_DRUMS),
+        built_in(LOOPER, "Looper", "Looper", TINT_TOOLS),
+        built_in(REMIX, "Remix", "Remix effects", TINT_TOOLS),
+    ];
+    let preferred = preferred_format();
+    for g in plugin_groups(s) {
+        let i = shown_of(s, &g, &preferred);
+        let p = &s.plugins[i];
+        let tint = plugin_tint(p);
+        let mut e = Entry::new(
+            LiveItem {
+                kind: PLUGIN,
+                index: i as i32,
+                name: p.base.as_str().into(),
+                formats: ModelRc::new(VecModel::from(if g.len() > 1 {
+                    g.iter()
+                        .map(|&j| SharedString::from(s.plugins[j].format))
+                        .collect::<Vec<_>>()
+                } else {
+                    Vec::new()
+                })),
+                r#type: p.kind.into(),
+                maker: p.maker.as_str().into(),
+                format: p.format.into(),
+                tint,
+                ..LiveItem::default()
+            },
+            if tint == TINT_DRUMS { CAT_DRUMS } else { CAT_INSTRUMENTS },
+            vec![
+                vec![KINDS[tint as usize].into()],
+                vec![maker(p).into()],
+                vec![p.format.into()],
+            ],
+        );
+        e.open_key = p.key.clone();
+        out.push(e);
+    }
+    out.extend(s.synths.iter().enumerate().map(|(i, h)| {
+        Entry::new(
+            LiveItem {
                 kind: HARDWARE,
                 index: i as i32,
                 name: h.name.as_str().into(),
@@ -807,176 +938,378 @@ fn entries(s: &State) -> Vec<Entry> {
                 tint: TINT_HARDWARE,
                 ..LiveItem::default()
             },
-            facets: vec![
+            CAT_INSTRUMENTS,
+            vec![
                 vec![KINDS[TINT_HARDWARE as usize].into()],
                 vec![h.maker.clone()],
+                vec!["MIDI".into()],
             ],
-            recent: None,
-        }));
-        out.extend(live_inputs().map(|&(kind, index, input, name)| {
-            let route = s.routes.get(input).cloned().unwrap_or_default();
-            Entry {
-                item: LiveItem {
-                    kind,
-                    index,
-                    name: name.into(),
-                    r#type: if kind == MIC { "Microphone" } else { "Mixer" }.into(),
-                    problem: match (route.is_empty(), kind) {
-                        (false, _) => "",
-                        (true, MIC) => "No input picked",
-                        (true, _) => "No inputs picked",
-                    }
-                    .into(),
-                    maker: route.into(),
-                    tint: TINT_INPUTS,
-                    ..LiveItem::default()
-                },
-                facets: vec![vec![KINDS[TINT_INPUTS as usize].into()], Vec::new()],
-                recent: None,
-            }
-        }));
-        out
-    } else {
-        // A plugin's own presets once, from the format shown.
-        let hidden: HashSet<&str> = hidden_plugins(s)
-            .into_iter()
-            .map(|i| s.plugins[i].key.as_str())
-            .collect();
-        s.presets
-            .iter()
-            .enumerate()
-            .filter(|(_, p)| !(p.from_plugin && hidden.contains(p.instrument.as_str())))
-            .map(|(i, p)| {
-                let plugin = plugin_by_key(&p.instrument);
-                let (maker_name, tint) = if p.instrument == GROOVE {
-                    ("openDJ", TINT_DRUMS)
-                } else {
-                    plugin.map_or(("", TINT_SYNTH), |pl| (maker(pl), plugin_tint(pl)))
-                };
-                let tagged = |set: &[&str]| -> Vec<String> {
-                    p.tags
-                        .iter()
-                        .filter(|t| set.contains(&t.as_str()))
-                        .cloned()
-                        .collect()
-                };
-                // The library's tags, then the user's not among them.
-                let with = |from: &[String], more: Vec<String>| -> Vec<String> {
-                    let mut out = from.to_vec();
-                    out.extend(more.into_iter().filter(|t| !from.contains(t)));
-                    out
-                };
-                Entry {
-                    item: LiveItem {
-                        kind: PRESET,
-                        index: i as i32,
-                        name: p.name.as_str().into(),
-                        r#type: if p.from_plugin {
-                            "Plugin preset"
-                        } else {
-                            "Preset"
-                        }
-                        .into(),
-                        maker: p.instrument_name.as_str().into(),
-                        tint,
-                        ..LiveItem::default()
-                    },
-                    facets: vec![
-                        tagged(&presets::TYPES),
-                        if p.arturia_subtype.is_empty() {
-                            Vec::new()
-                        } else {
-                            vec![p.arturia_subtype.clone()]
-                        },
-                        with(&p.genres, tagged(&presets::GENRES)),
-                        with(&p.styles, tagged(&presets::STYLES)),
-                        // Characters, and any tag no group names.
-                        p.tags
-                            .iter()
-                            .filter(|t| {
-                                ![&presets::TYPES[..], &presets::GENRES, &presets::STYLES]
-                                    .iter()
-                                    .any(|g| g.contains(&t.as_str()))
-                            })
-                            .cloned()
-                            .collect(),
-                        vec![p.instrument_name.clone()],
-                        if maker_name.is_empty() {
-                            Vec::new()
-                        } else {
-                            vec![maker_name.to_string()]
-                        },
-                    ],
-                    recent: None,
+        )
+    }));
+    out.extend(live_inputs().map(|&(kind, index, input, name)| {
+        let route = s.routes.get(input).cloned().unwrap_or_default();
+        Entry::new(
+            LiveItem {
+                kind,
+                index,
+                name: name.into(),
+                r#type: if kind == MIC { "Microphone" } else { "Mixer" }.into(),
+                problem: match (route.is_empty(), kind) {
+                    (false, _) => "",
+                    (true, MIC) => "No input picked",
+                    (true, _) => "No inputs picked",
                 }
-            })
-            .collect()
+                .into(),
+                maker: route.into(),
+                tint: TINT_INPUTS,
+                ..LiveItem::default()
+            },
+            CAT_INSTRUMENTS,
+            vec![vec![KINDS[TINT_INPUTS as usize].into()]],
+        )
+    }));
+    // The Session's effects, then the plugins' and Pd's.
+    out.extend(session_effects().into_iter().enumerate().map(|(i, name)| {
+        Entry::new(
+            LiveItem {
+                kind: FX,
+                index: i as i32,
+                name: name.into(),
+                r#type: "Audio effect".into(),
+                maker: "openDJ".into(),
+                format: "Built in".into(),
+                tint: TINT_EFFECT,
+                ..LiveItem::default()
+            },
+            CAT_AUDIO_FX,
+            vec![vec![FX_KINDS[0].into()], vec!["openDJ".into()], vec!["Built in".into()]],
+        )
+    }));
+    out.extend(s.effects.iter().enumerate().map(|(i, f)| {
+        let pd = f.format == "Pd";
+        let made_by = if f.maker.is_empty() { "Other" } else { f.maker.as_str() };
+        Entry::new(
+            LiveItem {
+                kind: FX_PLUGIN,
+                index: i as i32,
+                name: f.name.as_str().into(),
+                r#type: "Audio effect".into(),
+                maker: f.maker.as_str().into(),
+                format: f.format.as_str().into(),
+                tint: if pd { TINT_PD } else { TINT_EFFECT },
+                ..LiveItem::default()
+            },
+            CAT_AUDIO_FX,
+            vec![
+                vec![FX_KINDS[if pd { 2 } else { 1 }].into()],
+                vec![made_by.into()],
+                vec![f.format.clone()],
+            ],
+        )
+    }));
+    out.extend(midi_effects().into_iter().enumerate().map(|(i, name)| {
+        Entry::new(
+            LiveItem {
+                kind: MIDI_FX,
+                index: i as i32,
+                name: name.into(),
+                r#type: "MIDI effect".into(),
+                maker: "openDJ".into(),
+                format: "Built in".into(),
+                tint: TINT_MIDI,
+                ..LiveItem::default()
+            },
+            CAT_MIDI_FX,
+            vec![Vec::new(), vec!["openDJ".into()], vec!["Built in".into()]],
+        )
+    }));
+    out.extend(s.sessions.iter().enumerate().map(|(i, path)| {
+        Entry::new(
+            LiveItem {
+                kind: SESSION,
+                index: i as i32,
+                name: path
+                    .file_stem()
+                    .map_or(String::new(), |n| n.to_string_lossy().into())
+                    .into(),
+                r#type: "Live set".into(),
+                maker: path
+                    .parent()
+                    .and_then(|p| p.file_name())
+                    .map_or(String::new(), |n| n.to_string_lossy().into())
+                    .into(),
+                format: "Live set".into(),
+                tint: TINT_SESSION,
+                ..LiveItem::default()
+            },
+            CAT_SESSIONS,
+            Vec::new(),
+        )
+    }));
+    // Each preset after everything, under its instrument: a plugin's own
+    // presets once, from the format shown.
+    let hidden: HashSet<&str> = hidden_plugins(s)
+        .into_iter()
+        .map(|i| s.plugins[i].key.as_str())
+        .collect();
+    let groups = plugin_groups(s);
+    let parent_of = |instrument: &str| -> Option<usize> {
+        if instrument == GROOVE {
+            return out.iter().position(|e| e.item.kind == KIT);
+        }
+        // The shown format of the plugin the preset was saved with.
+        let i = s.plugins.iter().position(|p| p.key == instrument)?;
+        let group = groups.iter().find(|g| g.contains(&i))?;
+        let shown = shown_of(s, group, &preferred);
+        out.iter()
+            .position(|e| e.item.kind == PLUGIN && e.item.index == shown as i32)
     };
+    let mut presets = Vec::new();
+    for (i, p) in s.presets.iter().enumerate() {
+        if p.from_plugin && hidden.contains(p.instrument.as_str()) {
+            continue;
+        }
+        let parent = parent_of(&p.instrument);
+        let (tint, cat, item_facets) = match parent.map(|j| &out[j]) {
+            Some(e) => (e.item.tint, e.cat, e.facets[..ITEM_FACETS].to_vec()),
+            None => (TINT_SYNTH, CAT_INSTRUMENTS, Vec::new()),
+        };
+        let tagged = |set: &[&str]| -> Vec<String> {
+            p.tags
+                .iter()
+                .filter(|t| set.contains(&t.as_str()))
+                .cloned()
+                .collect()
+        };
+        // The library's tags, then the user's not among them.
+        let with = |from: &[String], more: Vec<String>| -> Vec<String> {
+            let mut out = from.to_vec();
+            out.extend(more.into_iter().filter(|t| !from.contains(t)));
+            out
+        };
+        let mut facets = item_facets;
+        facets.resize(ITEM_FACETS, Vec::new());
+        facets.extend([
+            tagged(&presets::TYPES),
+            if p.arturia_subtype.is_empty() {
+                Vec::new()
+            } else {
+                vec![p.arturia_subtype.clone()]
+            },
+            with(&p.genres, tagged(&presets::GENRES)),
+            with(&p.styles, tagged(&presets::STYLES)),
+            // Characters, and any tag no group names.
+            p.tags
+                .iter()
+                .filter(|t| {
+                    ![&presets::TYPES[..], &presets::GENRES, &presets::STYLES]
+                        .iter()
+                        .any(|g| g.contains(&t.as_str()))
+                })
+                .cloned()
+                .collect(),
+        ]);
+        let mut e = Entry::new(
+            LiveItem {
+                kind: PRESET,
+                index: i as i32,
+                name: p.name.as_str().into(),
+                r#type: if p.from_plugin {
+                    "Plugin preset"
+                } else {
+                    "Preset"
+                }
+                .into(),
+                maker: p.instrument_name.as_str().into(),
+                tint,
+                ..LiveItem::default()
+            },
+            cat,
+            facets,
+        );
+        // Its own name and tags: a search for its instrument finds the
+        // instrument, not every preset under it.
+        e.text = format!("{} {}", p.name, p.tags.join(" ")).to_lowercase();
+        e.parent = parent;
+        presets.push(e);
+    }
+    out.extend(presets);
     for e in &mut out {
         let key = recent_key(s, e.item.kind, e.item.index);
         e.item.starred = key.as_ref().is_some_and(|k| s.starred.contains(k));
         e.recent = key.and_then(|k| s.recent.iter().position(|r| *r == k));
+        // The row's tags, for the bar under the list: its kind and maker,
+        // then a preset's sound types, genres, styles and characters.
+        let mut tags: Vec<SharedString> = Vec::new();
+        for (f, values) in e.facets.iter().enumerate() {
+            if f == F_FORMAT || (e.item.kind == PRESET && f < ITEM_FACETS) {
+                continue;
+            }
+            for v in values {
+                if !tags.iter().any(|t| t.as_str() == v) {
+                    tags.push(v.as_str().into());
+                }
+            }
+        }
+        e.item.tags = ModelRc::new(VecModel::from(tags));
     }
     out
 }
 
 /// The order a menu's values come in: the tag lists' own for tags and
 /// kinds, name order for the rest.
-fn value_order(view: i32, facet: usize) -> Vec<&'static str> {
-    match (view, facet) {
-        (PRESETS, 0) => presets::TYPES.to_vec(),
-        (PRESETS, SUBTYPE) => presets::subtypes().collect(),
-        (PRESETS, 2) => presets::GENRES.to_vec(),
-        (PRESETS, 3) => presets::STYLES.to_vec(),
-        (PRESETS, 4) => presets::CHARACTERS.to_vec(),
-        (INSTRUMENTS, 0) => KINDS.to_vec(),
+fn value_order(facet: usize) -> Vec<&'static str> {
+    match facet {
+        F_KIND => KINDS.iter().chain(FX_KINDS.iter()).copied().collect(),
+        F_TYPE => presets::TYPES.to_vec(),
+        SUBTYPE => presets::subtypes().collect(),
+        F_GENRE => presets::GENRES.to_vec(),
+        F_STYLE => presets::STYLES.to_vec(),
+        F_CHARACTER => presets::CHARACTERS.to_vec(),
         _ => Vec::new(),
     }
 }
 
 /// One menu: its values with how many rows have each, given the search,
-/// the star and every other menu's picks, and whether each is picked.
+/// the category and every other menu's picks, and whether each is picked.
 struct Facet {
     name: &'static str,
     values: Vec<(String, usize, bool)>,
 }
 
+/// What the column shows: its rows (an instrument's presets under it while
+/// open), the menus over them, how many presets show, and how many things
+/// each category holds.
+struct Listing {
+    rows: Vec<LiveItem>,
+    facets: Vec<Facet>,
+    presets: usize,
+    counts: [usize; CATEGORIES],
+}
+
+/// Whether a collection lists things flat (presets beside instruments)
+/// rather than presets under their instrument.
+fn flat(category: i32) -> bool {
+    category == CAT_FAVORITES || category == CAT_RECENT
+}
+
 /// The rows to list and the menus over them. Picks in one menu are any-of;
-/// menus narrow each other.
-fn filtered(s: &State) -> (Vec<LiveItem>, Vec<Facet>) {
+/// menus narrow each other. The item menus narrow the rows; the preset
+/// menus narrow the presets, and a row only shows with a preset that fits.
+/// Searching or picking a preset menu opens the rows with presets that fit.
+fn filtered(s: &State) -> Listing {
     let all = entries(s);
-    let names = facet_names(s.view);
     let pick = |f: usize| s.picks.get(f).filter(|p| !p.is_empty());
     let words: Vec<String> = s.search.split_whitespace().map(str::to_lowercase).collect();
-    let base = |e: &Entry| {
-        if (s.starred_only && !e.item.starred) || (s.recent_only && e.recent.is_none()) {
-            return false;
-        }
-        let text = format!(
-            "{} {} {} {}",
-            e.item.name, e.item.r#type, e.item.maker, e.item.format
-        )
-        .to_lowercase();
-        words.iter().all(|w| text.contains(w.as_str()))
-    };
-    let fits = |e: &Entry, skip: Option<usize>| {
-        (0..names.len()).all(|f| {
+    let text_ok = |e: &Entry| words.iter().all(|w| e.text.contains(w.as_str()));
+    let fits = |e: &Entry, from: usize, to: usize, skip: Option<usize>| {
+        (from..to).all(|f| {
             Some(f) == skip || pick(f).is_none_or(|p| e.facets[f].iter().any(|v| p.contains(v)))
         })
     };
-    let mut kept: Vec<&Entry> = all.iter().filter(|e| base(e) && fits(e, None)).collect();
-    if s.recent_only {
-        kept.sort_by_key(|e| e.recent);
-    } else if s.view == PRESETS {
-        kept.sort_by_cached_key(|e| (e.item.name.to_lowercase(), e.item.maker.to_lowercase()));
+    let in_cat = |e: &Entry| match s.category {
+        CAT_FAVORITES => e.item.starred,
+        CAT_RECENT => e.recent.is_some(),
+        CAT_ALL => true,
+        c => e.cat == c,
+    };
+    let mut counts = [0; CATEGORIES];
+    for e in &all {
+        if e.item.starred {
+            counts[CAT_FAVORITES as usize] += 1;
+        }
+        if e.recent.is_some() {
+            counts[CAT_RECENT as usize] += 1;
+        }
+        if e.parent.is_none() && e.item.kind != PRESET {
+            counts[CAT_ALL as usize] += 1;
+            counts[e.cat as usize] += 1;
+        }
     }
-    let rows: Vec<LiveItem> = kept.into_iter().map(|e| e.item.clone()).collect();
-    let facets = names
+    let mut children: Vec<Vec<usize>> = vec![Vec::new(); all.len()];
+    for (i, e) in all.iter().enumerate() {
+        if let Some(p) = e.parent {
+            children[p].push(i);
+        }
+    }
+    for list in &mut children {
+        list.sort_by_cached_key(|&c| all[c].item.name.to_lowercase());
+    }
+    let preset_filter = (ITEM_FACETS..FACETS.len()).any(|f| pick(f).is_some());
+    let narrowing = preset_filter || !words.is_empty();
+    let child_ok = |c: &Entry, skip: Option<usize>| {
+        fits(c, ITEM_FACETS, FACETS.len(), skip) && text_ok(c)
+    };
+    let parent_ok = |i: usize, skip: Option<usize>| {
+        let e = &all[i];
+        fits(e, 0, ITEM_FACETS, skip)
+            && (!narrowing
+                || (!preset_filter && text_ok(e))
+                || children[i].iter().any(|&c| child_ok(&all[c], skip)))
+    };
+    let mut rows = Vec::new();
+    let mut shown_presets = 0;
+    let mut facet_rows: Vec<(usize, bool)> = Vec::new();
+    if flat(s.category) {
+        let mut kept: Vec<&Entry> = all
+            .iter()
+            .filter(|e| in_cat(e) && text_ok(e) && fits(e, 0, FACETS.len(), None))
+            .collect();
+        if s.category == CAT_RECENT {
+            kept.sort_by_key(|e| e.recent);
+        }
+        rows = kept.into_iter().map(|e| e.item.clone()).collect();
+    } else {
+        for i in 0..all.len() {
+            let e = &all[i];
+            if e.parent.is_some() || e.item.kind == PRESET || !in_cat(e) || !parent_ok(i, None) {
+                continue;
+            }
+            let mut item = e.item.clone();
+            let fitting: Vec<usize> = children[i]
+                .iter()
+                .copied()
+                .filter(|&c| {
+                    let c = &all[c];
+                    fits(c, ITEM_FACETS, FACETS.len(), None)
+                        && (words.is_empty() || text_ok(c) || (!preset_filter && text_ok(e)))
+                })
+                .collect();
+            let auto_open = narrowing && children[i].iter().any(|&c| child_ok(&all[c], None));
+            let open = !fitting.is_empty() && (s.expanded.contains(&e.open_key) != auto_open);
+            item.expand = if children[i].is_empty() {
+                0
+            } else if open {
+                2
+            } else {
+                1
+            };
+            rows.push(item);
+            if open {
+                shown_presets += fitting.len();
+                rows.extend(fitting.into_iter().map(|c| LiveItem {
+                    depth: 1,
+                    ..all[c].item.clone()
+                }));
+            }
+        }
+    }
+    // The menus' counts: the rows for the item menus, the presets for the
+    // preset menus.
+    if flat(s.category) {
+        facet_rows.extend(
+            all.iter()
+                .enumerate()
+                .filter(|(_, e)| in_cat(e) && text_ok(e))
+                .map(|(i, _)| (i, true)),
+        );
+    }
+    let facets = FACETS
         .iter()
         .enumerate()
         .map(|(f, &name)| {
             let mut counts: Vec<(String, usize)> = Vec::new();
-            for e in all.iter().filter(|e| base(e) && fits(e, Some(f))) {
+            let mut add = |e: &Entry| {
                 let mut seen: Vec<&String> = Vec::new();
                 for v in &e.facets[f] {
                     if seen.contains(&v) {
@@ -988,6 +1321,27 @@ fn filtered(s: &State) -> (Vec<LiveItem>, Vec<Facet>) {
                         None => counts.push((v.clone(), 1)),
                     }
                 }
+            };
+            if flat(s.category) {
+                for &(i, _) in &facet_rows {
+                    if fits(&all[i], 0, FACETS.len(), Some(f)) {
+                        add(&all[i]);
+                    }
+                }
+            } else if f < ITEM_FACETS {
+                for (i, e) in all.iter().enumerate() {
+                    if e.parent.is_none() && e.item.kind != PRESET && in_cat(e) && parent_ok(i, Some(f)) {
+                        add(e);
+                    }
+                }
+            } else {
+                for e in &all {
+                    let Some(p) = e.parent else { continue };
+                    let parent = &all[p];
+                    if in_cat(parent) && fits(parent, 0, ITEM_FACETS, None) && child_ok(e, Some(f)) {
+                        add(e);
+                    }
+                }
             }
             // A pick that matches nothing now stays, to be unpicked.
             for p in s.picks.get(f).into_iter().flatten() {
@@ -995,7 +1349,7 @@ fn filtered(s: &State) -> (Vec<LiveItem>, Vec<Facet>) {
                     counts.push((p.clone(), 0));
                 }
             }
-            let order = value_order(s.view, f);
+            let order = value_order(f);
             counts.sort_by_cached_key(|(v, _)| {
                 (
                     order.iter().position(|o| o == v).unwrap_or(order.len()),
@@ -1015,17 +1369,22 @@ fn filtered(s: &State) -> (Vec<LiveItem>, Vec<Facet>) {
             }
         })
         .collect();
-    (rows, facets)
+    Listing {
+        rows,
+        facets,
+        presets: shown_presets,
+        counts,
+    }
 }
 
-/// How wide the column's chips may run before the next line: the column
-/// less its padding.
-const CHIP_LINE: f32 = 232.0;
+/// How wide the column's chips may run before the next line: the list
+/// beside the categories, less its padding.
+const CHIP_LINE: f32 = 236.0;
 
-/// A chip's width as the column draws it: 11 px text, 8 px each side, 4 px
+/// A chip's width as the column draws it: 11 px text, 6 px each side, 3 px
 /// apart. An estimate, so a line breaks a little early rather than late.
 fn chip_width(text: &str) -> f32 {
-    text.chars().count() as f32 * 6.2 + 16.0 + 4.0
+    text.chars().count() as f32 * 6.2 + 12.0 + 3.0
 }
 
 /// Breaks menu `facet`'s chips into lines that fit the column; `sub`
@@ -1069,7 +1428,7 @@ const SUB_INDENT: f32 = 12.0;
 /// Takes off picked sub-types whose type is no longer picked (one no type
 /// lists, a user's own, stays while any type is picked).
 fn keep_subtypes(s: &mut State) {
-    let types = s.picks.first().cloned().unwrap_or_default();
+    let types = s.picks.get(F_TYPE).cloned().unwrap_or_default();
     if let Some(subs) = s.picks.get_mut(SUBTYPE) {
         subs.retain(|sub| {
             !types.is_empty()
@@ -1081,6 +1440,23 @@ fn keep_subtypes(s: &mut State) {
     }
 }
 
+/// What the count line calls `n` of what a category lists.
+fn count_text(category: i32, n: usize, presets: usize) -> String {
+    let (one, many) = match category {
+        CAT_SESSIONS => ("set", "sets"),
+        CAT_INSTRUMENTS => ("instrument", "instruments"),
+        CAT_DRUMS => ("drum instrument", "drum instruments"),
+        CAT_AUDIO_FX | CAT_MIDI_FX => ("effect", "effects"),
+        _ => ("item", "items"),
+    };
+    let rows = n - presets;
+    let mut text = format!("{rows} {}", if rows == 1 { one } else { many });
+    if presets > 0 {
+        text += &format!(" · {presets} preset{}", if presets == 1 { "" } else { "s" });
+    }
+    text
+}
+
 /// Shows the column and the list again from the state.
 pub(crate) fn refresh(app: &AppWindow) {
     let ui = app.global::<InstrumentsUi>();
@@ -1088,8 +1464,13 @@ pub(crate) fn refresh(app: &AppWindow) {
     STATE.with_borrow_mut(|s| {
         s.presets = found;
         star_liked(s);
-        s.picks.resize(facet_names(s.view).len(), HashSet::new());
-        let (rows, facets) = filtered(s);
+        s.picks.resize(FACETS.len(), HashSet::new());
+        let Listing {
+            rows,
+            facets,
+            presets,
+            counts,
+        } = filtered(s);
         let picked = s.picks.iter().any(|p| !p.is_empty());
         let (empty, page, tab) = if !rows.is_empty() {
             ("", -1, 0)
@@ -1097,18 +1478,18 @@ pub(crate) fn refresh(app: &AppWindow) {
             ("Nothing has every pick. Clear some filters.", -1, 0)
         } else if !s.search.is_empty() {
             ("Nothing matches the search.", -1, 0)
-        } else if s.starred_only {
-            ("Nothing starred yet. Click ☆ on a row.", -1, 0)
-        } else if s.recent_only {
-            ("Nothing played yet. What goes onto a deck shows here.", -1, 0)
-        } else if s.view == PRESETS {
-            (
-                "No presets yet. Save one from an instrument deck, or tick instruments in Settings › Plugins…",
-                crate::prefs::PLUGINS_PAGE,
-                1,
-            )
         } else {
-            ("", -1, 0)
+            match s.category {
+                CAT_FAVORITES => ("Nothing starred yet. Click ☆ on a row.", -1, 0),
+                CAT_RECENT => ("Nothing played yet. What goes onto a deck shows here.", -1, 0),
+                CAT_SESSIONS => ("Live sets you open show here: File › Open Live Set…", -1, 0),
+                CAT_DRUMS => (
+                    "No drum plugins yet. Tick them in Settings › Plugins…",
+                    crate::prefs::PLUGINS_PAGE,
+                    1,
+                ),
+                _ => ("", -1, 0),
+            }
         };
         let count = rows.len();
         let chip = |f: usize, (name, count, on): &(String, usize, bool)| JamChip {
@@ -1117,12 +1498,9 @@ pub(crate) fn refresh(app: &AppWindow) {
             on: *on,
             facet: f as i32,
         };
-        let subs: Vec<(String, usize, bool)> = if s.view == PRESETS {
-            facets.get(SUBTYPE).map(|f| f.values.clone()).unwrap_or_default()
-        } else {
-            Vec::new()
-        };
-        let types_picked = s.picks.first().is_some_and(|p| !p.is_empty());
+        let subs: Vec<(String, usize, bool)> =
+            facets.get(SUBTYPE).map(|f| f.values.clone()).unwrap_or_default();
+        let types_picked = s.picks.get(F_TYPE).is_some_and(|p| !p.is_empty());
         let facets: Vec<JamFacet> = facets
             .iter()
             .enumerate()
@@ -1134,8 +1512,7 @@ pub(crate) fn refresh(app: &AppWindow) {
                     .map(|v| chip(f, v))
                     .collect();
                 let mut lines = chip_lines(&facet.values, f, false);
-                let nested = s.view == PRESETS && f == 0;
-                if nested {
+                if f == F_TYPE {
                     picks.extend(subs.iter().filter(|v| v.2).map(|v| chip(SUBTYPE, v)));
                     if types_picked {
                         lines.extend(chip_lines(&subs, SUBTYPE, true));
@@ -1143,8 +1520,8 @@ pub(crate) fn refresh(app: &AppWindow) {
                 }
                 JamFacet {
                     name: facet.name.into(),
-                    shown: !facet.values.is_empty() && !(s.view == PRESETS && f == SUBTYPE),
-                    open: s.open_facet == Some(f),
+                    shown: !facet.values.is_empty() && f != SUBTYPE,
+                    open: s.open_facets.contains(&f),
                     picked: picks.len() as i32,
                     picks: ModelRc::new(VecModel::from(picks)),
                     lines: ModelRc::new(VecModel::from(lines)),
@@ -1153,24 +1530,17 @@ pub(crate) fn refresh(app: &AppWindow) {
             .collect();
         ui.set_rows(ModelRc::new(VecModel::from(rows)));
         ui.set_facets(ModelRc::new(VecModel::from(facets)));
-        ui.set_view(s.view);
-        ui.set_starred_only(s.starred_only);
-        ui.set_recent_only(s.recent_only);
-        ui.set_count_text(
-            match (s.view, count) {
-                (PRESETS, 1) => "1 preset".to_string(),
-                (PRESETS, n) => format!("{n} presets"),
-                (_, 1) => "1 instrument".to_string(),
-                (_, n) => format!("{n} instruments"),
-            }
-            .into(),
-        );
+        ui.set_category(s.category);
+        ui.set_category_counts(ModelRc::new(VecModel::from(
+            counts.iter().map(|&n| n as i32).collect::<Vec<_>>(),
+        )));
+        ui.set_count_text(count_text(s.category, count, presets).into());
         ui.set_filtered(picked);
         ui.set_empty_text(empty.into());
         ui.set_empty_page(page);
         ui.set_empty_tab(tab);
         // Hardware synths are added in Settings, from under the list.
-        let add_synth = s.view == INSTRUMENTS && !s.starred_only && !s.recent_only && s.search.trim().is_empty();
+        let add_synth = s.category == CAT_INSTRUMENTS && s.search.trim().is_empty();
         ui.set_add_synth_text(if add_synth { "+ Add a hardware synth" } else { "" }.into());
     });
 }
@@ -1341,7 +1711,7 @@ mod tests {
         assert_eq!(parse("opendj-live:1:x"), None);
     }
 
-    fn state(view: i32) -> State {
+    fn state(category: i32) -> State {
         let plugin = |name: &str, maker: &str, kind: &'static str| Plugin {
             key: format!("clap:{name}"),
             base: name.into(),
@@ -1395,13 +1765,20 @@ mod tests {
                     )
                 },
             ],
-            view,
+            effects: vec![Effect {
+                key: "clap:Room".into(),
+                name: "Room".into(),
+                maker: "Valhalla".into(),
+                format: "CLAP".into(),
+            }],
+            sessions: vec!["/sets/Club Jam Project/Club Jam.als".into()],
+            category,
             ..State::default()
         }
     }
 
     fn names(s: &State) -> Vec<String> {
-        filtered(s).0.iter().map(|r| r.name.to_string()).collect()
+        filtered(s).rows.iter().map(|r| r.name.to_string()).collect()
     }
 
     fn facet<'a>(facets: &'a [Facet], name: &str) -> &'a Facet {
@@ -1409,56 +1786,78 @@ mod tests {
     }
 
     fn pick(s: &mut State, facet: &str, value: &str) {
-        let f = facet_names(s.view)
-            .iter()
-            .position(|n| *n == facet)
-            .unwrap();
-        s.picks.resize(facet_names(s.view).len(), HashSet::new());
+        let f = FACETS.iter().position(|n| *n == facet).unwrap();
+        s.picks.resize(FACETS.len(), HashSet::new());
         s.picks[f].insert(value.into());
+    }
+
+    fn open(s: &mut State, key: &str) {
+        s.expanded.insert(key.into());
     }
 
     #[test]
     fn instruments_list_built_in_plugins_and_inputs() {
-        let mut s = state(INSTRUMENTS);
+        let mut s = state(CAT_INSTRUMENTS);
         assert_eq!(
             names(&s),
-            [
-                "Groove Box",
-                "Looper",
-                "Remix",
-                "Acid V",
-                "Vital",
-                "Jun-6 V",
-                "Drumlab",
-                "Microphone",
-                "Mixer"
-            ]
+            ["Looper", "Remix", "Acid V", "Vital", "Jun-6 V", "Microphone", "Mixer"]
         );
-        let rows = filtered(&s).0;
-        assert_eq!(rows[7].problem, "No input picked");
-        assert_eq!(rows[8].problem, "No inputs picked");
-        assert_eq!(rows[6].tint, TINT_DRUMS);
-        // Makers match whatever their case; "Other" for none.
-        let (_, facets) = filtered(&s);
-        let makers: Vec<&str> = facet(&facets, "Maker")
+        let rows = filtered(&s).rows;
+        assert_eq!(rows[5].problem, "No input picked");
+        assert_eq!(rows[6].problem, "No inputs picked");
+        // Makers match whatever their case.
+        let listing = filtered(&s);
+        let makers: Vec<&str> = facet(&listing.facets, "Maker")
             .values
             .iter()
             .map(|(v, _, _)| v.as_str())
             .collect();
-        assert_eq!(
-            makers,
-            ["Arturia", "arturia", "openDJ", "Other", "Vital Audio"]
-        );
-        pick(&mut s, "Kind", "Drums");
-        assert_eq!(names(&s), ["Groove Box", "Drumlab"]);
-        s.picks.clear();
+        assert_eq!(makers, ["Arturia", "arturia", "openDJ", "Vital Audio"]);
         s.search = "vital".into();
         assert_eq!(names(&s), ["Vital"]);
     }
 
     #[test]
+    fn drums_list_the_groove_box_and_drum_plugins() {
+        let s = state(CAT_DRUMS);
+        assert_eq!(names(&s), ["Groove Box", "Drumlab"]);
+        let rows = filtered(&s).rows;
+        assert_eq!(rows[1].tint, TINT_DRUMS);
+        // The Groove Box has a preset to open; Drumlab none.
+        assert_eq!((rows[0].expand, rows[1].expand), (1, 0));
+    }
+
+    #[test]
+    fn effects_and_sessions_have_categories_of_their_own() {
+        let s = state(CAT_AUDIO_FX);
+        let list = names(&s);
+        assert!(list.contains(&"Reverb".to_string()));
+        assert!(list.contains(&"Room".to_string()));
+        assert!(!list.contains(&"Simpler".to_string()), "an instrument, not an effect");
+        assert_eq!(filtered(&s).rows.last().unwrap().format, "CLAP");
+        let s = state(CAT_MIDI_FX);
+        assert!(names(&s).contains(&"Arpeggiator".to_string()));
+        let s = state(CAT_SESSIONS);
+        let rows = filtered(&s).rows;
+        assert_eq!(rows[0].name, "Club Jam");
+        assert_eq!(rows[0].maker, "Club Jam Project");
+        assert_eq!(recent_key(&s, SESSION, 0).unwrap(), "session:/sets/Club Jam Project/Club Jam.als");
+        // Decks take none of them.
+        assert_eq!(parse(&payload(FX, 0)), None);
+        assert_eq!(parse(&payload(SESSION, 0)), None);
+        let counts = filtered(&s).counts;
+        assert_eq!(counts[CAT_SESSIONS as usize], 1);
+        assert_eq!(counts[CAT_DRUMS as usize], 2);
+        assert_eq!(
+            counts[CAT_ALL as usize],
+            counts[2..].iter().skip(1).sum::<usize>(),
+            "All holds every category"
+        );
+    }
+
+    #[test]
     fn hardware_synths_list_with_the_instruments_under_their_own_kind() {
-        let mut s = state(INSTRUMENTS);
+        let mut s = state(CAT_INSTRUMENTS);
         s.synths = vec![
             Synth {
                 id: "arturia-microfreak".into(),
@@ -1475,7 +1874,7 @@ mod tests {
         ];
         pick(&mut s, "Kind", "Hardware synths");
         assert_eq!(names(&s), ["MicroFreak", "Messenger"]);
-        let rows = filtered(&s).0;
+        let rows = filtered(&s).rows;
         assert_eq!(rows[0].problem, "");
         assert_eq!(rows[1].problem, "Not plugged in");
         assert_eq!(rows[0].kind * 1000 + rows[0].index, 9000);
@@ -1487,23 +1886,40 @@ mod tests {
     }
 
     #[test]
-    fn presets_list_every_instruments_presets_by_name() {
-        let s = state(PRESETS);
-        assert_eq!(
-            names(&s),
-            ["Ambient Ebow", "Factory Brass", "Four Floor", "Warm Glass"]
-        );
-        let rows = filtered(&s).0;
-        assert_eq!(rows[0].maker, "Jun-6 V");
-        assert_eq!(rows[2].tint, TINT_DRUMS);
-        assert_eq!(parse(&payload(PRESET, 1)), Some(5001));
+    fn presets_open_under_their_instrument_by_name() {
+        let mut s = state(CAT_INSTRUMENTS);
+        let rows = filtered(&s).rows;
+        let jun = rows.iter().position(|r| r.name == "Jun-6 V").unwrap();
+        assert_eq!(rows[jun].expand, 1);
+        open(&mut s, "clap:Jun-6 V");
+        let listing = filtered(&s);
+        let rows = &listing.rows;
+        assert_eq!(rows[jun].expand, 2);
+        assert_eq!(rows[jun + 1].name, "Ambient Ebow");
+        assert_eq!(rows[jun + 2].name, "Factory Brass");
+        assert_eq!((rows[jun + 1].depth, rows[jun + 1].kind), (1, PRESET));
+        assert_eq!(listing.presets, 2);
+        assert_eq!(count_text(CAT_INSTRUMENTS, rows.len(), 2), "7 instruments · 2 presets");
+        // A preset's tags for the bar: its own, not its instrument's.
+        let tags: Vec<String> = rows[jun + 1].tags.iter().map(|t| t.to_string()).collect();
+        assert_eq!(tags, ["Pad", "Evolving"]);
+    }
+
+    #[test]
+    fn searching_opens_the_instruments_with_presets_that_match() {
+        let mut s = state(CAT_INSTRUMENTS);
+        s.search = "glass".into();
+        assert_eq!(names(&s), ["Vital", "Warm Glass"]);
+        // Closed by hand, it stays shut while the search lasts.
+        open(&mut s, "clap:Vital");
+        assert_eq!(names(&s), ["Vital"]);
     }
 
     #[test]
     fn filter_menus_narrow_each_other_and_keep_their_tag_order() {
-        let mut s = state(PRESETS);
-        let (_, facets) = filtered(&s);
-        let types: Vec<(&str, usize)> = facet(&facets, "Sound type")
+        let mut s = state(CAT_ALL);
+        let listing = filtered(&s);
+        let types: Vec<(&str, usize)> = facet(&listing.facets, "Sound type")
             .values
             .iter()
             .map(|(v, n, _)| (v.as_str(), *n))
@@ -1511,20 +1927,17 @@ mod tests {
         // TYPES' order, not name order.
         assert_eq!(types, [("Pad", 2), ("Brass & Winds", 1), ("Drums", 1)]);
         pick(&mut s, "Sound type", "Pad");
-        assert_eq!(names(&s), ["Ambient Ebow", "Warm Glass"]);
+        assert_eq!(names(&s), ["Vital", "Warm Glass", "Jun-6 V", "Ambient Ebow"]);
         // Two picks in one menu: either.
         pick(&mut s, "Sound type", "Drums");
-        assert_eq!(names(&s), ["Ambient Ebow", "Four Floor", "Warm Glass"]);
+        assert_eq!(
+            names(&s),
+            ["Groove Box", "Four Floor", "Vital", "Warm Glass", "Jun-6 V", "Ambient Ebow"]
+        );
         // Another menu narrows, and its own counts follow the first menu.
         pick(&mut s, "Style", "Warm");
-        assert_eq!(names(&s), ["Warm Glass"]);
-        let (_, facets) = filtered(&s);
-        let instruments: Vec<(&str, usize)> = facet(&facets, "Instrument")
-            .values
-            .iter()
-            .map(|(v, n, _)| (v.as_str(), *n))
-            .collect();
-        assert_eq!(instruments, [("Vital", 1)]);
+        assert_eq!(names(&s), ["Vital", "Warm Glass"]);
+        let facets = filtered(&s).facets;
         // The Sound type menu counts as if nothing were picked in it.
         let pad = facet(&facets, "Sound type")
             .values
@@ -1539,13 +1952,16 @@ mod tests {
             .find(|(v, _, _)| v == "Drums")
             .unwrap();
         assert_eq!((drums.1, drums.2), (0, true));
+        // An instrument menu narrows the rows the presets show under.
+        pick(&mut s, "Maker", "Arturia");
+        assert!(names(&s).is_empty());
     }
 
     #[test]
     fn subtypes_show_under_the_picked_types_and_go_with_them() {
-        let mut s = state(PRESETS);
-        let (_, facets) = filtered(&s);
-        let evolving: Vec<&str> = facet(&facets, "Character")
+        let mut s = state(CAT_ALL);
+        let listing = filtered(&s);
+        let evolving: Vec<&str> = facet(&listing.facets, "Character")
             .values
             .iter()
             .map(|(v, _, _)| v.as_str())
@@ -1553,20 +1969,20 @@ mod tests {
         assert_eq!(evolving, ["Evolving"], "Warm is a style now");
         pick(&mut s, "Sound type", "Pad");
         pick(&mut s, "Subtype", "Bright Pad");
-        assert_eq!(names(&s), ["Warm Glass"]);
+        assert_eq!(names(&s), ["Vital", "Warm Glass"]);
         // Another type picked keeps it; Pad taken off takes it off too.
         pick(&mut s, "Sound type", "Drums");
         keep_subtypes(&mut s);
         assert!(s.picks[SUBTYPE].contains("Bright Pad"));
-        s.picks[0].remove("Pad");
+        s.picks[F_TYPE].remove("Pad");
         keep_subtypes(&mut s);
         assert!(s.picks[SUBTYPE].is_empty());
-        assert_eq!(names(&s), ["Four Floor"]);
+        assert_eq!(names(&s), ["Groove Box", "Four Floor"]);
     }
 
     #[test]
     fn a_plugin_in_two_formats_shows_once_in_the_format_picked() {
-        let mut s = state(INSTRUMENTS);
+        let mut s = state(CAT_INSTRUMENTS);
         s.plugins.push(Plugin {
             key: "vst3:Vital".into(),
             format: "VST3",
@@ -1589,30 +2005,27 @@ mod tests {
 
     #[test]
     fn recent_lists_what_went_onto_a_deck_newest_first() {
-        let mut s = state(PRESETS);
-        for i in [3, 1] {
-            let key = recent_key(&s, PRESET, i).unwrap();
+        let mut s = state(CAT_RECENT);
+        assert!(names(&s).is_empty(), "nothing went onto a deck yet");
+        for (kind, i) in [(PRESET, 3), (PLUGIN, 1), (PRESET, 1)] {
+            let key = recent_key(&s, kind, i).unwrap();
             remember(&mut s.recent, key);
         }
-        s.recent_only = true;
-        assert_eq!(names(&s), ["Ambient Ebow", "Factory Brass"]);
-        s.view = INSTRUMENTS;
-        assert!(names(&s).is_empty(), "no instrument went onto a deck yet");
+        assert_eq!(names(&s), ["Ambient Ebow", "Vital", "Factory Brass"]);
+        assert!(filtered(&s).rows.iter().all(|r| r.depth == 0), "flat");
     }
 
     #[test]
-    fn stars_narrow_the_list() {
-        let mut s = state(PRESETS);
+    fn favorites_list_starred_things_of_every_kind() {
+        let mut s = state(CAT_FAVORITES);
         s.starred.insert(recent_key(&s, PRESET, 2).unwrap());
-        let rows = filtered(&s).0;
-        assert!(
-            rows.iter()
-                .find(|r| r.name == "Warm Glass")
-                .unwrap()
-                .starred
-        );
-        s.starred_only = true;
-        assert_eq!(names(&s), ["Warm Glass"]);
+        s.starred.insert(recent_key(&s, FX_PLUGIN, 0).unwrap());
+        assert_eq!(names(&s), ["Room", "Warm Glass"]);
+        assert_eq!(filtered(&s).counts[CAT_FAVORITES as usize], 2);
+        s.category = CAT_INSTRUMENTS;
+        open(&mut s, "clap:Vital");
+        let rows = filtered(&s).rows;
+        assert!(rows.iter().find(|r| r.name == "Warm Glass").unwrap().starred);
     }
 
     #[test]
@@ -1647,13 +2060,13 @@ mod tests {
         routes[inputs::AUXILIARIES[7]] = "iPhone · In 1".into();
         assert_eq!(mixer_route(&routes), "M4, iPhone · 3 inputs");
         // Its line sits where a deck's `live_input` less one finds it.
-        let mut s = state(INSTRUMENTS);
+        let mut s = state(CAT_INSTRUMENTS);
         s.routes = routes;
         let mixer = mixer_route(&s.routes);
         s.routes.resize(MIXER_ROUTE, String::new());
         s.routes.push(mixer);
         assert_eq!(s.routes.len(), inputs::MIXER);
-        let rows = filtered(&s).0;
+        let rows = filtered(&s).rows;
         let row = rows.iter().find(|r| r.name == "Mixer").unwrap();
         assert_eq!(
             (row.maker.as_str(), row.problem.as_str()),
@@ -1708,7 +2121,7 @@ mod tests {
 
     #[test]
     fn recently_played_keeps_what_went_on_a_deck_newest_first() {
-        let mut s = state(INSTRUMENTS);
+        let mut s = state(CAT_INSTRUMENTS);
         for (kind, index) in [(PLUGIN, 1), (KIT, 0), (MIC, 0), (PLUGIN, 1)] {
             let key = recent_key(&s, kind, index).unwrap();
             remember(&mut s.recent, key);
