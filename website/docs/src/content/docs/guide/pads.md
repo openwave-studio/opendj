@@ -77,11 +77,11 @@ round.
 The slicer's settings sit left of the pads (under the pads when they have
 gaps between them):
 
-- **Repeat length** (**½ ▾**): how much of the slice a held pad repeats, from
-  ⅛ of a beat to 1 beat. It is ½ to start with. Click it for the other
-  settings too.
-- **Range**: a section of **8 beats** (a beat on each pad) or **4 beats**
-  (half a beat on each pad).
+- **½ ▾** opens the slicer's menu:
+  - **Repeat length**: how much of the slice a held pad repeats, from ⅛ of a
+    beat to 1 beat. It is ½ to start with.
+  - **Range**: a section of **8 beats** (a beat on each pad) or **4 beats**
+    (half a beat on each pad).
 - **Loop**: lit, the section loops. Off (**Ongoing**), the section moves on
   with the track: once the track plays past it, the next section is on the
   pads.

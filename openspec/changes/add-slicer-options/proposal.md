@@ -11,7 +11,7 @@ The SLICER page always loops 8 beats and a held pad always repeats its whole bea
 - **Repeat length** (`[ChannelN],slicer_repeat`, 1/8 to 1 beat, 1/2 by default): a held pad repeats this much from its slice's start, in time, cut to the slice when the slice is shorter.
 - **Range** (`slicer_beats`, 4 or 8, 8 by default): the section is 4 or 8 beats, an eighth of it on each pad.
 - **Loop / Ongoing** (`slicer_loop`, on by default): on, the section loops as today; off (Ongoing), the section is not looped and the next one takes the pads once the track plays past it. Letting go of a pad goes back to where the track would be, in the next section if it got there.
-- The settings sit in the pad side column under the Quantize corner: the top cell shows the repeat length and opens a menu with all three, the bottom cell turns Loop on and off. With gapped pads they are pills under the pads.
+- The settings sit in the pad side column under the Quantize corner: the top cell shows the repeat length and opens a menu with a repeat length slider and the 4 | 8 beats range, the bottom cell turns Loop on and off. With gapped pads they are pills under the pads.
 - No quantize setting of its own: slices already start on the grid and held pads keep time.
 
 ## Capabilities

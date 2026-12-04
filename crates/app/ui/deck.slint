@@ -3619,16 +3619,14 @@ component PadPage inherits VerticalLayout {
     }
 }
 
-// SLICER's settings: what a held pad repeats, the section's length, and
-// whether the section loops or moves on with the track (Ongoing).
+// SLICER's settings: what a held pad repeats and the section's length
+// (Loop or Ongoing is the side column's Loop switch).
 component SlicerMenu inherits PopupWindow {
     in property <string> group;
     property <int> repeat-index: Controls.resolve(group, "slicer_repeat");
     property <int> beats-index: Controls.resolve(group, "slicer_beats");
-    property <int> loop-index: Controls.resolve(group, "slicer_loop");
     property <float> repeat: Controls.value(repeat-index, Controls.tick);
     property <float> beats: Controls.value(beats-index, Controls.tick);
-    property <bool> looping: Controls.value(loop-index, Controls.tick) > 0;
     width: 220px;
     close-policy: close-on-click-outside;
     Rectangle {
@@ -3643,13 +3641,52 @@ component SlicerMenu inherits PopupWindow {
         padding: 10px;
         spacing: 8px;
         Text { text: "Repeat length"; color: Theme.text-dim; font-size: 11px; }
-        StepperPill {
-            height: 26px;
-            prev-enabled: repeat > 0.125;
-            next-enabled: repeat < 1;
-            prev => { Controls.set-value(repeat-index, repeat / 2); }
-            next => { Controls.set-value(repeat-index, repeat * 2); }
-            Text { horizontal-stretch: 1; text: SlicerText.repeat(repeat) + (repeat == 1 ? " beat" : ""); color: Theme.text; font-size: 12px; font-weight: 500; horizontal-alignment: center; vertical-alignment: center; }
+        // A slider in four steps: 1/8, 1/4, 1/2 and 1 beat.
+        HorizontalLayout {
+            spacing: 10px;
+            track := Rectangle {
+                height: 24px;
+                horizontal-stretch: 1;
+                property <length> span: self.width - 16px;
+                // 0 to 3: the step shown (while dragging, where the finger is).
+                property <int> step: ta.pressed ? ta.drag-step : (repeat <= 0.125 ? 0 : repeat <= 0.25 ? 1 : repeat <= 0.5 ? 2 : 3);
+                Rectangle { x: 8px; y: 11px; width: track.span; height: 2px; border-radius: 1px; background: Theme.panel-raised.brighter(0.3); }
+                Rectangle { x: 8px; y: 11px; width: track.span * track.step / 3; height: 2px; border-radius: 1px; background: Theme.accent; }
+                for i in 4: Rectangle {
+                    x: 8px + track.span * i / 3 - 2px;
+                    y: 10px;
+                    width: 4px;
+                    height: 4px;
+                    border-radius: 2px;
+                    background: i <= track.step ? Theme.accent : Theme.panel-raised.brighter(0.5);
+                }
+                Rectangle {
+                    x: 8px + track.span * track.step / 3 - 6px;
+                    y: 6px;
+                    width: 12px;
+                    height: 12px;
+                    border-radius: 6px;
+                    background: Theme.accent;
+                }
+                ta := TouchArea {
+                    mouse-cursor: pointer;
+                    property <int> drag-step: round(clamp((self.mouse-x - 8px) / max(track.span, 1px), 0, 1) * 3);
+                    pointer-event(e) => {
+                        if e.button == PointerEventButton.left && e.kind == PointerEventKind.up {
+                            Controls.set-value(repeat-index, [0.125, 0.25, 0.5, 1][self.drag-step]);
+                        }
+                    }
+                }
+            }
+            Text {
+                width: 44px;
+                text: SlicerText.repeat(repeat) + (repeat >= 1 ? " beat" : "");
+                color: Theme.text;
+                font-size: 12px;
+                font-weight: 500;
+                horizontal-alignment: right;
+                vertical-alignment: center;
+            }
         }
         Text { text: "Range"; color: Theme.text-dim; font-size: 11px; }
         SegmentBar {
@@ -3657,13 +3694,6 @@ component SlicerMenu inherits PopupWindow {
             chosen: beats < 6 ? 0 : 1;
             even: true;
             picked(i) => { Controls.set-value(beats-index, i == 0 ? 4 : 8); }
-        }
-        Text { text: "Section"; color: Theme.text-dim; font-size: 11px; }
-        SegmentBar {
-            choices: ["Loop", "Ongoing"];
-            chosen: looping ? 0 : 1;
-            even: true;
-            picked(i) => { Controls.set-value(loop-index, i == 0 ? 1 : 0); }
         }
     }
 }

@@ -26,7 +26,7 @@ A SLICER page SHALL take the 4 or 8 beats (`[ChannelN],slicer_beats`, 8 by defau
 ## ADDED Requirements
 
 ### Requirement: Slicer settings on the deck
-The pad side column SHALL show the slicer's repeat length in the cell beside the top row of pads, opening a menu with Repeat length, Range (4 or 8 beats) and Loop or Ongoing, and a Loop switch beside the bottom row. With gapped pads the same settings SHALL show under the pads.
+The pad side column SHALL show the slicer's repeat length in the cell beside the top row of pads, opening a menu with a Repeat length slider and Range (4 or 8 beats), and a Loop switch (Loop or Ongoing) beside the bottom row. With gapped pads the same settings SHALL show under the pads.
 
 #### Scenario: Pick a range
 - **WHEN** 4 beats is picked in the slicer menu
