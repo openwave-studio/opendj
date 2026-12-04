@@ -144,6 +144,11 @@ pub(crate) struct DeckControls {
     /// `1 + rate * rateRange * rate_dir`. -1, the app's default, slows the
     /// deck down as the fader goes up, as on Pioneer players.
     pub(crate) rate_dir: ControlHandle,
+    /// `speed`: how fast the deck plays now, 1 at normal speed. Usually
+    /// what the tempo fader says, but a synced deck can play faster or
+    /// slower than its fader's range reaches, with the fader at its end.
+    /// Read-only; the app's waveforms, tempo and phase readouts use it.
+    pub(crate) speed: ControlHandle,
     /// Pitch reset: while on, the tempo glides back to 0% and the control
     /// turns itself off when it gets there.
     pub(crate) rate_reset: ControlHandle,
@@ -444,6 +449,7 @@ impl DeckControls {
             rate_range: reg.create(g, "rateRange", 0.08, 0.01, 1.0, Behavior::Linear),
             rate_range_set: reg.create(g, "rate_range_set", 0.0, 0.0, 1.0, Behavior::Free),
             rate_dir: reg.create(g, "rate_dir", 1.0, -1.0, 1.0, Behavior::Free),
+            speed: reg.create(g, "speed", 1.0, 0.0, 4.0, Behavior::Indicator),
             rate_reset: reg.toggle(g, "rate_reset"),
             rate_set_zero: reg.push(g, "rate_set_zero"),
             playposition: reg.create(g, "playposition", 0.0, 0.0, 1.0, Behavior::Linear),

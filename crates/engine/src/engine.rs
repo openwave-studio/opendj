@@ -3550,6 +3550,7 @@ impl Engine {
             d.clock = clock;
             d.reset_rate(dt);
             d.handle_controls();
+            d.c.speed.set(d.speed());
             if let (Some((edit, seconds)), Some(track)) = (d.grid_edit.take(), &d.track) {
                 let _ = self.returned.push(Returned::GridEdit {
                     deck,
@@ -7088,6 +7089,34 @@ mod tests {
         c("[Channel2]", "rate").set(0.0);
         run(&mut engine, 0.05);
         assert!((c("[Channel1]", "bpm").get() - 120.0).abs() < 0.01);
+    }
+
+    #[test]
+    fn speed_shows_a_synced_deck_past_its_fader_range() {
+        let (reg, mut engine, mut input) = setup();
+        load(&mut input, 0, short_track(90.0, 30.0));
+        load(&mut input, 1, short_track(116.0, 30.0));
+        run(&mut engine, 0.02);
+        let c = |d: &str, k: &str| reg.get(d, k).unwrap();
+        assert_eq!(c("[Channel2]", "speed").get(), 1.0);
+        c("[Channel1]", "play").set_bool(true);
+        run(&mut engine, 0.1);
+        c("[Channel2]", "play").set_bool(true);
+        c("[Channel2]", "sync_enabled").set_bool(true);
+        run(&mut engine, 0.1);
+        // 116 down to 90 is past the ±8% fader: it stops at its end, while
+        // the deck plays at the leader's tempo and `speed` says so.
+        assert_eq!(c("[Channel2]", "rate").get(), -1.0);
+        let speed = c("[Channel2]", "speed").get();
+        assert!((speed - 90.0 / 116.0).abs() < 1e-6, "{speed}");
+        assert!((c("[Channel2]", "bpm").get() - 90.0).abs() < 0.01);
+        assert_eq!(c("[Channel1]", "speed").get(), 1.0);
+        // Unsynced, it follows the fader again.
+        c("[Channel2]", "sync_enabled").set_bool(false);
+        c("[Channel2]", "rate").set(0.5);
+        run(&mut engine, 0.05);
+        let speed = c("[Channel2]", "speed").get();
+        assert!((speed - 1.04).abs() < 1e-9, "{speed}");
     }
 
     #[test]

@@ -598,6 +598,7 @@
 [Channel1],slicer_enabled
 [Channel1],slip_enabled
 [Channel1],slip_position
+[Channel1],speed
 [Channel1],start
 [Channel1],start_play
 [Channel1],start_stop
@@ -1003,6 +1004,7 @@
 [Channel2],slicer_enabled
 [Channel2],slip_enabled
 [Channel2],slip_position
+[Channel2],speed
 [Channel2],start
 [Channel2],start_play
 [Channel2],start_stop
@@ -1408,6 +1410,7 @@
 [Channel3],slicer_enabled
 [Channel3],slip_enabled
 [Channel3],slip_position
+[Channel3],speed
 [Channel3],start
 [Channel3],start_play
 [Channel3],start_stop
@@ -1813,6 +1816,7 @@
 [Channel4],slicer_enabled
 [Channel4],slip_enabled
 [Channel4],slip_position
+[Channel4],speed
 [Channel4],start
 [Channel4],start_play
 [Channel4],start_stop
