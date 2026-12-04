@@ -3863,7 +3863,7 @@ component PadSideColumn inherits VerticalLayout {
                 }
             }
         }
-        slicer-menu := SlicerMenu { group: root.group; x: 4px; y: parent.height * 2 + 3px; }
+        slicer-menu := SlicerMenu { group: root.group; x: parent.width + 4px; y: parent.height + 1px; }
         grid-menu := PopupWindow {
             x: 4px;
             y: parent.height + 3px;
