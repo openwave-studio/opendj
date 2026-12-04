@@ -8,6 +8,7 @@
 
 mod backups;
 mod broadcasting;
+mod instruments;
 mod karaoke;
 mod keyboard;
 mod plugins;
@@ -67,6 +68,8 @@ const DECKS: i32 = 2;
 const DECK_TABS: [&str; 3] = ["Playing", "Tempo and key", "Header"];
 /// Settings › Appearance: light or dark, waveforms and track colors.
 const LAYOUTS: i32 = 3;
+/// Settings › Appearance's tabs.
+const APPEARANCE_TABS: [&str; 5] = ["Waveform", "Phrases", "Decks", "Library", "Karaoke"];
 const CONTROLLERS: i32 = 4;
 /// Settings › Controllers' tabs.
 const CONTROLLER_TABS: [&str; 3] = ["Controllers", "MIDI clock", "OSC"];
@@ -108,8 +111,12 @@ const BROADCAST: i32 = 11;
 const BROADCAST_TABS: [&str; 2] = ["Stations", "Now playing"];
 /// The update check and usage stats.
 const PRIVACY: i32 = 12;
+/// Settings › Instruments: hardware synths and other MIDI instruments.
+const INSTRUMENTS: i32 = 13;
+/// Settings › Instruments, for opening it from elsewhere.
+pub const INSTRUMENTS_PAGE: i32 = INSTRUMENTS;
 /// The page list's names, by page number.
-const PAGE_NAMES: [&str; 13] = [
+const PAGE_NAMES: [&str; 14] = [
     "Audio",
     "Mixer",
     "Decks",
@@ -123,6 +130,26 @@ const PAGE_NAMES: [&str; 13] = [
     "Plugins",
     "Broadcast",
     "Privacy",
+    "Instruments",
+];
+
+/// The order the page list shows the pages in, by page number: a page
+/// added later sits where it belongs without renumbering the others.
+const PAGE_ORDER: [i32; 14] = [
+    AUDIO,
+    MIXER,
+    DECKS,
+    LAYOUTS,
+    CONTROLLERS,
+    INSTRUMENTS,
+    KEYBOARD,
+    LIBRARY,
+    ANALYSIS,
+    SOURCES,
+    PLAYER,
+    AUDIO_PLUGINS,
+    BROADCAST,
+    PRIVACY,
 ];
 
 /// Whether this build has Settings page `p`: openDJ Lite has no Sources,
@@ -173,6 +200,10 @@ const FILTER_BAR: i32 = 16;
 /// grey, 1 green, 2 orange), what it's doing, and its In rail switch
 /// (`on`). `action` is its fold arrow, empty when there's nothing to open.
 const SOURCE_ROW: i32 = 17;
+/// A + at the end of a row, pressing its id.
+const ADD_ROW: i32 = 14;
+/// A menu of `choices` to pick from and × (id + "#remove").
+const PICK_ROW: i32 = 15;
 /// A tag group on Settings › Library › Tags: its name in `title`, how
 /// much it's used in `detail`, a text field to rename it (`value`; typing
 /// sends id), Several/One per track (`chosen`; picks send id) and ×
@@ -636,6 +667,15 @@ pub struct Prefs {
     behind_services: Vec<&'static str>,
     /// The source open on Settings › Sources, by its place in the rail.
     open_source: Option<i32>,
+    /// The instrument open on Settings › Instruments, by its id; + was
+    /// pressed and the pick row shows; the instrument whose Remove was
+    /// pressed, waiting for a second press.
+    open_instrument: Option<String>,
+    adding_instrument: bool,
+    removing_instrument: Option<String>,
+    /// The MIDI ports as last shown there (see
+    /// [`crate::hardware_synths::ports_generation`]).
+    instrument_ports: u64,
     /// What the last Clear or Sign out on Settings › Sources did.
     sources_note: String,
     /// The rail's sources by name, in its order (see
@@ -738,6 +778,7 @@ impl Prefs {
             .collect();
         let g = app.global::<Preferences>();
         g.set_pages(strings(&page_names()));
+        g.set_order(ModelRc::new(VecModel::from(PAGE_ORDER.to_vec())));
         g.set_audio_page(AUDIO);
         g.set_plugins_page(AUDIO_PLUGINS);
         g.set_broadcast_page(BROADCAST);
@@ -768,6 +809,10 @@ impl Prefs {
             plugin_plays,
             behind_services,
             open_source: None,
+            open_instrument: None,
+            adding_instrument: false,
+            removing_instrument: None,
+            instrument_ports: 0,
             sources_note: String::new(),
             rail_names: crate::browser::all_source_names(),
             plugin_changed,
@@ -859,6 +904,18 @@ impl Prefs {
 
     /// Called every frame: picks up chosen paths and plugged-in devices.
     pub fn poll(&mut self) {
+        // Synths plugged in or out show on Settings › Instruments.
+        let ports = crate::hardware_synths::ports_generation();
+        if ports != self.instrument_ports {
+            self.instrument_ports = ports;
+            let shown = self.app.upgrade().is_some_and(|app| {
+                let g = app.global::<Preferences>();
+                g.get_open() && g.get_page() == INSTRUMENTS
+            });
+            if shown {
+                self.refresh();
+            }
+        }
         let mut tested = crate::storage::take_fresh() | crate::lastfm::take_fresh();
         while let Ok((id, note)) = self.tested_rx.try_recv() {
             self.station_notes.insert(id, note);
@@ -1714,6 +1771,7 @@ impl Prefs {
             }
             MIXER => self.mixer_general(),
             SOURCES => self.sources_page(tab.is_none()),
+            INSTRUMENTS => self.instruments_page(tab.is_none()),
             AUDIO_PLUGINS => self.audio_plugin_page(tab),
             BROADCAST => {
                 let mut items = Vec::new();
@@ -1738,76 +1796,166 @@ impl Prefs {
             }
             KEYBOARD => self.keyboard_page(),
             LAYOUTS => {
+                use crate::wave_look as wl;
                 let mut items = Vec::new();
-                items.extend([PrefItem {
-                    choices: strings(&crate::appearance::LABELS),
-                    chosen: crate::appearance::mode() as i32,
-                    ..item(
-                        crate::appearance::KEY,
-                        SEGMENTED,
-                        "Appearance",
-                        "Light is easier to read in daylight and at outdoor gigs; the \
-                             waveforms stay on black in both. Match system follows your \
-                             computer's light or dark setting.",
-                    )
-                }]);
-                items.push(item(
-                    crate::appearance::ACCENT_KEY,
-                    ACCENT,
-                    "Accent color",
-                    "The color of lit buttons, selected rows and highlights, in Dark \
-                     and Light. + picks any color; the last one you picked stays in \
-                     the row.",
-                ));
-                items.extend([PrefItem {
-                    choices: strings(&crate::ui_scale::LABELS),
-                    chosen: crate::ui_scale::step() as i32,
-                    ..item(
-                        crate::ui_scale::KEY,
-                        SEGMENTED,
-                        "Interface scale",
-                        "Makes everything smaller to fit a small screen, or larger to \
-                         read from further away. A step too large for this screen \
-                         uses the largest that fits.",
-                    )
-                }]);
-                items.extend([PrefItem {
-                    choices: strings(&crate::list_text::LABELS),
-                    chosen: crate::list_text::size() as i32,
-                    ..item(
-                        crate::list_text::KEY,
-                        SEGMENTED,
-                        "List text",
-                        "Larger text in the track list, the lists and the side panel, \
-                         with taller rows to match.",
-                    )
-                }]);
-                items.extend([
-                    switch(
-                        crate::wave_look::GAIN_KEY,
-                        "Size follows gain",
-                        "A deck's gain knob makes its large waveform taller or shorter.",
-                        settings::flag(crate::wave_look::GAIN_KEY, true),
-                    ),
-                    PrefItem {
-                        choices: strings(&["Dot", "Strip", "Tint", "Off"]),
-                        chosen: settings::track_color().unwrap_or(0) as i32,
-                        ..item("track_color", TRACK_COLOR, "Track color", "")
-                    },
-                    PrefItem {
-                        choices: strings(&crate::waves::STYLES),
-                        chosen: crate::waves::style() as i32,
+                if shows(0) {
+                    items.extend([
+                        PrefItem {
+                            choices: strings(&wl::COLOR_LABELS),
+                            chosen: wl::color() as i32,
+                            ..item(
+                                wl::COLOR_KEY,
+                                SEGMENTED,
+                                "Style",
+                                "How the deck waveforms are colored. The colors of each \
+                                 style are picked in the waveform menu.",
+                            )
+                        },
+                        PrefItem {
+                            choices: strings(&wl::WAVE_SHAPE_LABELS),
+                            chosen: wl::wave_shape() as i32,
+                            ..item(
+                                wl::WAVE_SHAPE_KEY,
+                                SEGMENTED,
+                                "Shape",
+                                "Real wave draws the wave's true outline when zoomed in. \
+                                 3-Band always stacks its bands.",
+                            )
+                        },
+                        PrefItem {
+                            choices: strings(&wl::SHAPE_LABELS),
+                            chosen: wl::half() as i32,
+                            ..item(
+                                wl::HALF_KEY,
+                                SEGMENTED,
+                                "Size",
+                                "Half draws the waveforms from the bottom up.",
+                            )
+                        },
+                        PrefItem {
+                            choices: strings(&["Center", "Left"]),
+                            chosen: wl::needle_left() as i32,
+                            ..item(
+                                wl::NEEDLE_KEY,
+                                SEGMENTED,
+                                "Needle",
+                                "Where the play line sits in the large waveforms. Left \
+                                 shows more of what is coming.",
+                            )
+                        },
+                        switch(
+                            crate::wave_look::GAIN_KEY,
+                            "Size follows gain",
+                            "A deck's gain knob makes its large waveform taller or shorter.",
+                            settings::flag(crate::wave_look::GAIN_KEY, true),
+                        ),
+                    ]);
+                }
+                if shows(1) {
+                    let on = app.global::<crate::WaveLook>().get_phrases() > 0;
+                    items.push(switch(
+                        wl::PHRASES_ON_KEY,
+                        "Phrases",
+                        "Shows the phrases (intro, build, drop and so on) as a bar under \
+                         each overview and as flags on the large waveforms. The same \
+                         switch as PHRASES in the waveform menu.",
+                        on,
+                    ));
+                    if on {
+                        items.push(PrefItem {
+                            choices: strings(&wl::PHRASE_LABELS),
+                            chosen: wl::phrase_label() as i32,
+                            ..item(
+                                wl::PHRASE_LABELS_KEY,
+                                SEGMENTED,
+                                "Phrase labels",
+                                "What each block of the 2-Deck phrase bar says: its type, \
+                                 its length in bars, or both. The flags on the large \
+                                 waveforms always name the next phrase.",
+                            )
+                        });
+                    }
+                }
+                if shows(2) {
+                    items.extend([PrefItem {
+                        choices: strings(&crate::appearance::LABELS),
+                        chosen: crate::appearance::mode() as i32,
                         ..item(
-                            crate::waves::STYLE_KEY,
-                            MENU,
-                            "List waveforms",
-                            "The small waveforms in the track list: shades of lilac, \
-                             or the full color of the deck waveforms (deep red lows, \
-                             amber mids, ice-blue highs).",
+                            crate::appearance::KEY,
+                            SEGMENTED,
+                            "Appearance",
+                            "Light is easier to read in daylight and at outdoor gigs; the \
+                                 waveforms stay on black in both. Match system follows your \
+                                 computer's light or dark setting.",
                         )
-                    },
-                ]);
-                items.extend(self.karaoke_items());
+                    }]);
+                    items.push(item(
+                        crate::appearance::ACCENT_KEY,
+                        ACCENT,
+                        "Accent color",
+                        "The color of lit buttons, selected rows and highlights, in Dark \
+                         and Light. + picks any color; the last one you picked stays in \
+                         the row.",
+                    ));
+                    items.extend([PrefItem {
+                        choices: strings(&crate::appearance::BUTTON_LABELS),
+                        chosen: crate::appearance::buttons() as i32,
+                        ..item(
+                            crate::appearance::BUTTONS_KEY,
+                            SEGMENTED,
+                            "Buttons",
+                            "Flat draws the deck's pads, tabs and bars as plain fills. Raised \
+                             lights them from above, with a platter under the jog.",
+                        )
+                    }]);
+                    items.extend([PrefItem {
+                        choices: strings(&crate::ui_scale::LABELS),
+                        chosen: crate::ui_scale::step() as i32,
+                        ..item(
+                            crate::ui_scale::KEY,
+                            SEGMENTED,
+                            "Interface scale",
+                            "Makes everything smaller to fit a small screen, or larger to \
+                             read from further away. A step too large for this screen \
+                             uses the largest that fits.",
+                        )
+                    }]);
+                }
+                if shows(3) {
+                    items.extend([PrefItem {
+                        choices: strings(&crate::list_text::LABELS),
+                        chosen: crate::list_text::size() as i32,
+                        ..item(
+                            crate::list_text::KEY,
+                            SEGMENTED,
+                            "List text",
+                            "Larger text in the track list, the lists and the side panel, \
+                             with taller rows to match.",
+                        )
+                    }]);
+                    items.extend([
+                        PrefItem {
+                            choices: strings(&["Dot", "Strip", "Tint", "Off"]),
+                            chosen: settings::track_color().unwrap_or(0) as i32,
+                            ..item("track_color", TRACK_COLOR, "Track color", "")
+                        },
+                        PrefItem {
+                            choices: strings(&crate::waves::STYLES),
+                            chosen: crate::waves::style() as i32,
+                            ..item(
+                                crate::waves::STYLE_KEY,
+                                MENU,
+                                "List waveforms",
+                                "The small waveforms in the track list: shades of lilac, \
+                                 or the full color of the deck waveforms (deep red lows, \
+                                 amber mids, ice-blue highs).",
+                            )
+                        },
+                    ]);
+                }
+                if shows(4) {
+                    items.extend(self.karaoke_items());
+                }
                 items
             }
             _ => Vec::new(),
@@ -2573,6 +2721,7 @@ impl Prefs {
         let tabs: &[&str] = match page {
             AUDIO => &AUDIO_TABS,
             DECKS => &DECK_TABS,
+            LAYOUTS => &APPEARANCE_TABS,
             CONTROLLERS => &CONTROLLER_TABS,
             LIBRARY => &LIBRARY_TABS,
             AUDIO_PLUGINS => &PLUGIN_TABS,
@@ -2957,6 +3106,9 @@ impl Prefs {
     }
 
     fn toggled(&mut self, id: &str, on: bool) {
+        if self.instruments_toggled(id, on) {
+            return;
+        }
         if crate::midi_clock::toggled(&self.registry, id, on) {
             self.refresh();
             return;
@@ -3083,6 +3235,14 @@ impl Prefs {
             "stems_on_load" => separation::set_on_load(on),
             "hq_stems_auto" => separation::set_hq_auto(on),
             crate::wave_look::GAIN_KEY => crate::wave_look::set_follows_gain(on),
+            crate::wave_look::PHRASES_ON_KEY => {
+                if let Some(app) = self.app.upgrade() {
+                    // Both the overview bar and the waveform flags, as the
+                    // waveform menu's switch does.
+                    app.global::<crate::WaveLook>()
+                        .invoke_pick_phrases(if on { 3 } else { 0 });
+                }
+            }
             "auto_reset_fx" | "auto_reset_eq" | "auto_reset_gain" | "auto_reset_tempo" => {
                 self.set("[Controls]", id, f(on))
             }
@@ -3092,6 +3252,9 @@ impl Prefs {
     }
 
     fn picked(&mut self, id: &str, index: usize) {
+        if self.instruments_picked(id, index) {
+            return;
+        }
         if karaoke::picked(id, index) {
             self.refresh();
             return;
@@ -3352,6 +3515,11 @@ impl Prefs {
                     crate::appearance::choose(&app, index);
                 }
             }
+            crate::appearance::BUTTONS_KEY => {
+                if let Some(app) = self.app.upgrade() {
+                    crate::appearance::choose_buttons(&app, index);
+                }
+            }
             crate::list_text::KEY => {
                 if let Some(app) = self.app.upgrade() {
                     crate::list_text::choose(&app, index);
@@ -3374,6 +3542,29 @@ impl Prefs {
                 self.set("[Controls]", "key_match_on_load", index.min(2) as f64);
             }
             crate::waves::STYLE_KEY => crate::waves::choose_style(index),
+            crate::wave_look::PHRASE_LABELS_KEY => {
+                let i = index.min(crate::wave_look::PHRASE_LABELS.len() - 1);
+                settings::set(id, json!(i));
+                if let Some(app) = self.app.upgrade() {
+                    app.global::<crate::PhraseBars>().set_label(i as i32);
+                }
+            }
+            crate::wave_look::COLOR_KEY
+            | crate::wave_look::WAVE_SHAPE_KEY
+            | crate::wave_look::HALF_KEY
+            | crate::wave_look::NEEDLE_KEY => {
+                // Through the waveform menu's own picks, so it shows them.
+                if let Some(app) = self.app.upgrade() {
+                    let look = app.global::<crate::WaveLook>();
+                    let i = index as i32;
+                    match id {
+                        crate::wave_look::COLOR_KEY => look.invoke_pick_color(i),
+                        crate::wave_look::WAVE_SHAPE_KEY => look.invoke_pick_wave_shape(i),
+                        crate::wave_look::HALF_KEY => look.invoke_pick_half(index == 1),
+                        _ => look.invoke_pick_needle_left(index == 1),
+                    }
+                }
+            }
             "track_color" => {
                 if let Some(app) = self.app.upgrade() {
                     app.global::<crate::ColumnUi>()
@@ -3501,6 +3692,9 @@ impl Prefs {
     /// The DJ typed in a plugin's text field. The page isn't filled again,
     /// so the field keeps its place while typing.
     fn typed(&mut self, id: &str, text: &str) {
+        if self.instruments_typed(id, text) {
+            return;
+        }
         if let Some(i) = id
             .strip_prefix("prep_line:")
             .and_then(|i| i.parse::<usize>().ok())
@@ -3617,6 +3811,9 @@ impl Prefs {
     }
 
     fn pressed(&mut self, id: &str) {
+        if self.instruments_pressed(id) {
+            return;
+        }
         if crate::midi_clock::pressed(id) {
             self.refresh();
             return;
