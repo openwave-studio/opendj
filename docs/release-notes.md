@@ -16,12 +16,13 @@ openDJ 0.9.7 is another test release on the way to 1.0. openDJ Studio now comes 
 
 **Waveforms and look**
 
+- **Settings, regrouped**: nine pages in groups (General; Play: Audio, Decks, Mixer, Appearance; Music: Library, Sources; Gear: Controllers, Instruments & plugins) with coloured icons, small pages moved into tabs of a neighbour, and rows grouped in cards. Search finds every setting by its new place.
 - **Real wave**: Wave panel › Shape › Real wave draws the large waveforms from the track's samples at every zoom up to about 32 bars.
 - **Mono** style: one colour from dim lows to bright highs, in the accent, white or your own colour.
 - **Overviews** outline each column's peak with the highs held down, with deeper shading at the edges and kicks that glow.
-- **Accent color**: Settings › Appearance › Accent color picks one of eight colours or your own, and every lilac in the app follows.
+- **Accent color**: Settings › Appearance › Theme › Accent color picks one of eight colours or your own, and every lilac in the app follows.
 - **Cue marks on the track list**: the Waveform column shows hot cues, memory cues and saved loops on each mini waveform.
-- **Settings › Appearance** has tabs (Waveform, Phrases, Decks, Library, Karaoke), with a **Phrases** switch and a choice of phrase bar labels: type, type and length, or length.
+- **Settings › Appearance** has tabs (Theme, Waveform, Phrases, Decks, Library, Karaoke), with a **Phrases** switch and a choice of phrase bar labels: type, type and length, or length.
 - **New logo**: the Lilac Satin twin rings in the app icon, top bar and website.
 - **Buttons by what they do**: choices are joined segments, on/off buttons light up, actions are plain grey buttons, and filter chips get a soft tint.
 
@@ -36,13 +37,14 @@ openDJ 0.9.7 is another test release on the way to 1.0. openDJ Studio now comes 
 **Stems**
 
 - **Accurate stems on Macs**: the Neural Engine's half precision left muted stems (drums most) audible. Instant stems now run through Core ML on the CPU and HQ stems on the GPU (about 20× real time). HQ stems made with 0.9.6 are separated again.
-- **HQ stems without asking**: Settings › Analysis › High quality stems (on by default) makes them on Analyze and when a track loads, the loaded track first.
+- **HQ stems without asking**: Settings › Library › Analysis › High quality stems (on by default) makes them on Analyze and when a track loads, the loaded track first.
 - **Smoother while you play**: HQ stems run at low priority and rest while a deck plays, so Windows and Linux PCs that share the GPU with the waveforms no longer stutter. Analyze All keeps analysis it already has.
 - **Fast track loads again**: HQ stems wait until a deck has finished loading, so loads from a slow drive or SD card no longer take seconds.
 
 **Controllers**
 
 - **Map mode table**: Map mode lists every mapped control (channel, control, target, action) with a Normal | SHIFT switch, search and target chips. Hovering a row lights its control and the other way round, × removes a mapping, and Show Advanced edits the chosen row. The Controller Editor's Controls tab is the same table.
+- **Map mode on smaller screens**: the MIDI table column docks beside the app, which scales to fit, instead of covering deck 2.
 - **Per-row feel**: range, smoothing for knobs and faders, and speed for endless encoders.
 - **Lights**: a Light column turns a control's light on or off, and a light panel picks what it follows (the function or a level meter for a deck or the master) and its colour.
 - **Learned pads let go**: pads learned in Map MIDI on controllers that send Note Off no longer stay held (thanks to the SMAYKDJ fork).
@@ -69,15 +71,15 @@ openDJ 0.9.7 is another test release on the way to 1.0. openDJ Studio now comes 
 
 **Instruments and Jam**
 
-- **Settings › Instruments**: add the hardware synths and MIDI instruments you own, each with its MIDI port, channel, audio input, gain, limiter, latency and clock. A known synth that is plugged in offers an Add button, and **Other MIDI instrument** covers synths without a profile. The Jam list shows only added instruments, with Favorites | All tabs. Synths set up before carry over.
+- **Settings › Instruments & plugins**: add the hardware synths and MIDI instruments you own, each with its MIDI port, channel, audio input, gain, limiter, latency and clock. A known synth that is plugged in offers an Add button, and **Other MIDI instrument** covers synths without a profile. The Jam list shows only added instruments, with Favorites | All tabs. Synths set up before carry over.
 - **Jam tags** use Arturia's sound types and sub-types, genres, styles and characters, so Arturia and openDJ presets share one set.
-- A plugin ticked in several formats shows as one row, in the format set in Settings › Plugins › Instruments › Preferred format.
+- A plugin ticked in several formats shows as one row, in the preferred format set in Settings › Instruments & plugins.
 - Presets follow the shared Browse actions: step loads the next preset, move walks a cursor without loading.
 - **Get more Packs**: four free CC0 sample packs (Drum Hits, DJ Tools, Loops and Beds, Hand Percussion) download from the sampler, plus a new **Resonator** effect.
 
 **Usage stats**
 
-- Once a week openDJ sends anonymous totals to opendj.app: version and system, minutes played, layouts, controller models, features used, dropouts and crashes. Never track names, file paths or anything that identifies you, and never while a deck plays. **Settings › Privacy › Share usage stats** turns it off, and **See what's sent** shows the next send. The totals are public at opendj.app/stats.
+- Once a week openDJ sends anonymous totals to opendj.app: version and system, minutes played, layouts, controller models, features used, dropouts and crashes. Never track names, file paths or anything that identifies you, and never while a deck plays. **Settings › Help & Privacy › Share usage stats** turns it off, and **See what's sent** shows the next send. The totals are public at opendj.app/stats.
 
 **Linux**
 
