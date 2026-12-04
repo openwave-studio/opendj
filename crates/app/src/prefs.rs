@@ -1851,7 +1851,7 @@ impl Prefs {
                             choices: strings(&wl::COLOR_LABELS),
                             chosen: wl::color() as i32,
                             action: "pics:wave".into(),
-                ..item(
+                            ..item(
                                 wl::COLOR_KEY,
                                 SEGMENTED,
                                 "Style",
