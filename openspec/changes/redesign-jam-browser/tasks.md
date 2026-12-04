@@ -8,7 +8,7 @@
 - [x] 1.4 Stars kept in settings for presets and instruments
 - [x] 1.5 The wide table right of the column goes; a hint shows there until a plugin panel opens
 - [x] 1.6 The loaded plugin's panel takes that place (with the plugin panel change), with SHOW PLUGIN in the hint to go back to it
-- [x] 1.7 Opens on Instruments; a Recent button beside the star; selecting a preset (click or arrows) loads it on a deck already playing its instrument
+- [x] 1.7 Opens on Instruments; Recent beside Favorites and All; selecting a preset (click or arrows) loads it on a deck already playing its instrument
 
 ## 2. More tags
 

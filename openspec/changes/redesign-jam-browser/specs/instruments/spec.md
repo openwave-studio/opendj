@@ -1,7 +1,7 @@
 ## ADDED Requirements
 
 ### Requirement: Jam browser column
-The Jam source SHALL list instruments and presets in one narrow column with, from the top, a search field, a starred-only button and a Recent button, Instruments and Presets buttons, filter menus and a list. Presets SHALL list every preset of every instrument; Instruments SHALL list one row per instrument. The column SHALL open on Instruments when the app starts. Recent SHALL show only what went onto a deck lately, newest first.
+The Jam source SHALL list instruments and presets in one narrow column with, from the top, Favorites | Recent | All, a search field, Instruments and Presets buttons, filter menus and a list. Presets SHALL list every preset of every instrument; Instruments SHALL list one row per instrument. The column SHALL open on Instruments when the app starts. Recent SHALL show only what went onto a deck lately, newest first.
 
 #### Scenario: Recent
 - **WHEN** Recent is on and Jun-6 V, then Vital, went onto a deck
