@@ -49,6 +49,7 @@ openDJ 0.9.7 is another test release on the way to 1.0. openDJ Studio now comes 
 - **Lights**: a Light column turns a control's light on or off, and a light panel picks what it follows (the function or a level meter for a deck or the master) and its colour.
 - **Learned pads let go**: pads learned in Map MIDI on controllers that send Note Off no longer stay held (thanks to the SMAYKDJ fork).
 - **Shared Browse actions** and a category for every controller, so a controller browses the library, instrument presets or what has focus. The DDJ-FLX4's BROWSE knob uses them and works as before.
+- **Pioneer pads play Slicer and Freeze**: when a deck's pad tab shows Slicer or Freeze, the pads on the DDJ-FLX2/FLX4/FLX6/FLX10, DDJ-800/1000, GRV6, REV5, XDJ-AZ and XDJ-RX3 play them.
 - **New Beta mappings**: Akai APC Key 25 mk2 and APC mini mk2 for the instrument deck and Groove Box.
 - **DDJ-FLX10**: BEAT FX ON/OFF works, and Windows ASIO drivers that only offer 24-bit audio (such as the FLX10's) now open.
 - **Mapping downloads**: every MIDI mapping is a download on opendj.app, and Settings › Controllers can add one from a file.
@@ -80,6 +81,10 @@ openDJ 0.9.7 is another test release on the way to 1.0. openDJ Studio now comes 
 **Usage stats**
 
 - Once a week openDJ sends anonymous totals to opendj.app: version and system, minutes played, layouts, controller models, features used, dropouts and crashes. Never track names, file paths or anything that identifies you, and never while a deck plays. **Settings › Help & Privacy › Share usage stats** turns it off, and **See what's sent** shows the next send. The totals are public at opendj.app/stats.
+
+**Windows**
+
+- **Starts without a usable GPU**: openDJ tries DirectX 12, then Vulkan, then OpenGL, and finally draws on the processor, with a note that updating the graphics driver fixes it.
 
 **Linux**
 
