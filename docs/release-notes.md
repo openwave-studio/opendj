@@ -62,6 +62,7 @@ openDJ 0.9.7 is another test release on the way to 1.0. openDJ Studio now comes 
 - **Analyze** on tracks picked in Folders adds them to the library first (thanks to the SMAYKDJ fork).
 - **Traktor import**: MP3 cues, loops and grids no longer land about 51 ms late.
 - **djay import**: keys are no longer a semitone high.
+- **Steadier beat grids**: on swung, sparse or loose music, analysis no longer invents tempo changes or ramps (a steady 152 BPM track came out ramping from 96). A single steady tempo is used when tempo sections don't fit the beats better; real tempo changes keep their sections.
 - **Removing an import** unlocks the grids it clears, so analysis gives those tracks a new grid.
 - **Command line and MCP**: `opendj history` and the `play_history` tool list sets, most played and not played tracks.
 
