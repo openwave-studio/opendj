@@ -923,7 +923,10 @@ mod tests {
             assert!(line.is_none());
         } else {
             let line = line.unwrap();
-            assert_eq!((line.text.as_str(), line.hint.as_str()), (FULL_SCREEN, "F11"));
+            assert_eq!(
+                (line.text.as_str(), line.hint.as_str()),
+                (FULL_SCREEN, "F11")
+            );
             assert_eq!(MENUS[line.menu as usize].title, "View");
         }
     }
