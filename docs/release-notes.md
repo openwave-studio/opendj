@@ -23,6 +23,7 @@ openDJ 0.9.7 is another test release on the way to 1.0. openDJ Studio now comes 
 - **Cue marks on the track list**: the Waveform column shows hot cues, memory cues and saved loops on each mini waveform.
 - **Settings › Appearance** has tabs (Waveform, Phrases, Decks, Library, Karaoke), with a **Phrases** switch and a choice of phrase bar labels: type, type and length, or length.
 - **New logo**: the Lilac Satin twin rings in the app icon, top bar and website.
+- **Buttons by what they do**: choices are joined segments, on/off buttons light up, actions are plain grey buttons, and filter chips get a soft tint.
 
 **openDJ Studio (preview)**
 
@@ -37,6 +38,7 @@ openDJ 0.9.7 is another test release on the way to 1.0. openDJ Studio now comes 
 - **Accurate stems on Macs**: the Neural Engine's half precision left muted stems (drums most) audible. Instant stems now run through Core ML on the CPU and HQ stems on the GPU (about 20× real time). HQ stems made with 0.9.6 are separated again.
 - **HQ stems without asking**: Settings › Analysis › High quality stems (on by default) makes them on Analyze and when a track loads, the loaded track first.
 - **Smoother while you play**: HQ stems run at low priority and rest while a deck plays, so Windows and Linux PCs that share the GPU with the waveforms no longer stutter. Analyze All keeps analysis it already has.
+- **Fast track loads again**: HQ stems wait until a deck has finished loading, so loads from a slow drive or SD card no longer take seconds.
 
 **Controllers**
 
