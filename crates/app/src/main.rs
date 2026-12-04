@@ -3187,10 +3187,7 @@ impl Decks {
             visible_seconds: seconds * speed(&h.rate, &h.rate_range, &h.rate_dir),
             duration: t.duration,
             first_bar_beat: first_bar_beat(t),
-            // Music with no steady beat shows no grid: it would be a guess.
-            grid: if t.info.no_beat {
-                Default::default()
-            } else if t.grid.is_empty() {
+            grid: if t.grid.is_empty() {
                 steady_grid(t.bpm, t.first_beat)
             } else {
                 let half = seconds.max(VISIBLE_SECONDS) * 2.0;
@@ -3733,6 +3730,8 @@ impl Gpu {
             let h = &decks.0[d];
             let grid_edit = (h.beats_edit.get_bool() || prep_deck) && !h.bpmlock.get_bool();
             self.scrolling[d].set_grid_edit(grid_edit);
+            // Music with no steady beat: a faint grid, there for quantizing.
+            self.scrolling[d].set_grid_faint(tracks[d].as_ref().is_some_and(|t| t.info.no_beat));
             if window.is_none() {
                 self.scrolling[d].set_lanes(None);
             }

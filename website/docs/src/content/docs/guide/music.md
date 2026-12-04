@@ -342,8 +342,10 @@ grid while it plays.
 Some music keeps no steady beat: drones, beatless ambient, free-time
 playing. openDJ marks a track like that when most of the beats it hears
 don't fall on any steady grid. The list shows **no beat** in place of its
-tempo, and its deck shows no grid and no BPM, and doesn't quantize or sync,
-since any tempo there would be a guess. Track Info says **No steady beat**,
+tempo, sorting by BPM keeps these tracks together below every tempo, and
+BPM searches leave them out. Their deck shows no BPM and only a faint grid,
+which hot cues and loops can still quantize to, and doesn't sync: any tempo
+there would be a guess. Track Info says **No steady beat**,
 and `is:nobeat` lists these tracks.
 
 If openDJ got it wrong, right-click the tracks, choose **Grid**, then **Has a

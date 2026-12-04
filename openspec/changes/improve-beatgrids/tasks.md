@@ -18,7 +18,7 @@
 
 - [x] 4.1 Grid mode per track (Auto, Fixed, Flexible): detected beats kept in the analysis cache so a mode change re-fits without analysing again; mode saved per track; Settings › Analysis › Grids default; mode switch in Edit Grid and the grid menu; track right-click › Grid for a selection; `grid:` search
 - [x] 4.2 BPM labels on the big waveforms where the tempo changes (whole BPM, only when it changes, 16 bars apart; every anchor in edit mode), ticks on the overview, merged with a phrase flag on the same beat; WAVE menu BPM labels On/Off
-- [x] 4.3 No steady beat: tracks whose beats miss any steady grid are marked (cutoff checked against a 480-track library compared with another app's tempos); "no beat" in the lists, no grid, tempo, quantize or sync on the deck; Track Info and the prep checklist say so; `is:nobeat`; track right-click › Grid sets or clears it, and analysis keeps the DJ's word
+- [x] 4.3 No steady beat: tracks whose beats miss any steady grid are marked (cutoff checked against a 480-track library compared with another app's tempos); "no beat" in the lists (sorted as one group, out of tempo searches); a faint grid to quantize to, no tempo and no sync on the deck; Track Info and the prep checklist say so; `is:nobeat`; track right-click › Grid sets or clears it, and analysis keeps the DJ's word
 
 ## Workflow follow-up
 
