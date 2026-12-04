@@ -4365,10 +4365,8 @@ export component TempoPanelMenu inherits Rectangle {
     property <float> bpm: Controls.value(Controls.resolve(group, "bpm"), Controls.tick);
     property <int> keylock-index: Controls.resolve(group, "keylock");
     // The track's own BPM where it plays: the BPM heard over the speed
-    // the tempo fader gives (speed = 1 + rate × range × rate_dir).
-    property <float> speed: 1 + Controls.value(rate-index, Controls.tick)
-        * Controls.value(Controls.resolve(group, "rateRange"), Controls.tick)
-        * Controls.value(Controls.resolve(group, "rate_dir"), Controls.tick);
+    // it plays at (the engine's, as sync can go past the fader's range).
+    property <float> speed: Controls.value(Controls.resolve(group, "speed"), Controls.tick);
     property <float> track-bpm: speed > 0 ? bpm / speed : 0;
     property <int> mode-index: Controls.resolve(group, "beats_mode");
     property <int> mode: Controls.value(mode-index, Controls.tick);
