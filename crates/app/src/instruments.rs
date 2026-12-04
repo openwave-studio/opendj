@@ -126,7 +126,10 @@ fn recent_key(s: &State, kind: i32, index: i32) -> Option<String> {
         FX => session_effects().get(i).map(|n| format!("fx:{n}")),
         FX_PLUGIN => s.effects.get(i).map(|f| format!("fx-plugin:{}", f.key)),
         MIDI_FX => midi_effects().get(i).map(|n| format!("midi-fx:{n}")),
-        SESSION => s.sessions.get(i).map(|p| format!("session:{}", p.display())),
+        SESSION => s
+            .sessions
+            .get(i)
+            .map(|p| format!("session:{}", p.display())),
         PRESET => s
             .presets
             .get(i)
@@ -336,7 +339,9 @@ pub fn install(app: &AppWindow) {
     let weak = app.as_weak();
     ui.on_toggle_expand(move |kind, index| {
         // The row stays selected where it is.
-        let current = weak.upgrade().map(|a| a.global::<InstrumentsUi>().get_current_item());
+        let current = weak
+            .upgrade()
+            .map(|a| a.global::<InstrumentsUi>().get_current_item());
         STATE.with_borrow_mut(|s| {
             let key = match kind {
                 KIT => Some(GROOVE.to_string()),
@@ -361,7 +366,11 @@ pub fn install(app: &AppWindow) {
     });
     let weak = app.as_weak();
     ui.on_open_session(move |index| {
-        let path = STATE.with_borrow(|s| usize::try_from(index).ok().and_then(|i| s.sessions.get(i).cloned()));
+        let path = STATE.with_borrow(|s| {
+            usize::try_from(index)
+                .ok()
+                .and_then(|i| s.sessions.get(i).cloned())
+        });
         if let (Some(app), Some(path)) = (weak.upgrade(), path) {
             crate::session::open(&app, path);
         }
@@ -810,7 +819,12 @@ fn plugin_tint(p: &Plugin) -> i32 {
 
 /// The Session's own audio effects, by name: what its devices bar takes.
 fn session_effects() -> Vec<&'static str> {
-    const INSTRUMENTS: [&str; 4] = ["External Instrument", "Simpler", "Instrument Rack", "Drum Rack"];
+    const INSTRUMENTS: [&str; 4] = [
+        "External Instrument",
+        "Simpler",
+        "Instrument Rack",
+        "Drum Rack",
+    ];
     opendj_studio_engine::devices::catalog()
         .into_iter()
         .map(|(name, _)| name)
@@ -879,8 +893,16 @@ fn entries(s: &State) -> Vec<Entry> {
                 tint,
                 ..LiveItem::default()
             },
-            if tint == TINT_DRUMS { CAT_DRUMS } else { CAT_INSTRUMENTS },
-            vec![vec![KINDS[tint as usize].into()], vec!["openDJ".into()], vec!["Built in".into()]],
+            if tint == TINT_DRUMS {
+                CAT_DRUMS
+            } else {
+                CAT_INSTRUMENTS
+            },
+            vec![
+                vec![KINDS[tint as usize].into()],
+                vec!["openDJ".into()],
+                vec!["Built in".into()],
+            ],
         );
         if kind == KIT {
             e.open_key = GROOVE.into();
@@ -915,7 +937,11 @@ fn entries(s: &State) -> Vec<Entry> {
                 tint,
                 ..LiveItem::default()
             },
-            if tint == TINT_DRUMS { CAT_DRUMS } else { CAT_INSTRUMENTS },
+            if tint == TINT_DRUMS {
+                CAT_DRUMS
+            } else {
+                CAT_INSTRUMENTS
+            },
             vec![
                 vec![KINDS[tint as usize].into()],
                 vec![maker(p).into()],
@@ -982,12 +1008,20 @@ fn entries(s: &State) -> Vec<Entry> {
                 ..LiveItem::default()
             },
             CAT_AUDIO_FX,
-            vec![vec![FX_KINDS[0].into()], vec!["openDJ".into()], vec!["Built in".into()]],
+            vec![
+                vec![FX_KINDS[0].into()],
+                vec!["openDJ".into()],
+                vec!["Built in".into()],
+            ],
         )
     }));
     out.extend(s.effects.iter().enumerate().map(|(i, f)| {
         let pd = f.format == "Pd";
-        let made_by = if f.maker.is_empty() { "Other" } else { f.maker.as_str() };
+        let made_by = if f.maker.is_empty() {
+            "Other"
+        } else {
+            f.maker.as_str()
+        };
         Entry::new(
             LiveItem {
                 kind: FX_PLUGIN,
@@ -1237,9 +1271,8 @@ fn filtered(s: &State) -> Listing {
     }
     let preset_filter = (ITEM_FACETS..FACETS.len()).any(|f| pick(f).is_some());
     let narrowing = preset_filter || !words.is_empty();
-    let child_ok = |c: &Entry, skip: Option<usize>| {
-        fits(c, ITEM_FACETS, FACETS.len(), skip) && text_ok(c)
-    };
+    let child_ok =
+        |c: &Entry, skip: Option<usize>| fits(c, ITEM_FACETS, FACETS.len(), skip) && text_ok(c);
     let parent_ok = |i: usize, skip: Option<usize>| {
         let e = &all[i];
         fits(e, 0, ITEM_FACETS, skip)
@@ -1330,7 +1363,11 @@ fn filtered(s: &State) -> Listing {
                 }
             } else if f < ITEM_FACETS {
                 for (i, e) in all.iter().enumerate() {
-                    if e.parent.is_none() && e.item.kind != PRESET && in_cat(e) && parent_ok(i, Some(f)) {
+                    if e.parent.is_none()
+                        && e.item.kind != PRESET
+                        && in_cat(e)
+                        && parent_ok(i, Some(f))
+                    {
                         add(e);
                     }
                 }
@@ -1338,7 +1375,8 @@ fn filtered(s: &State) -> Listing {
                 for e in &all {
                     let Some(p) = e.parent else { continue };
                     let parent = &all[p];
-                    if in_cat(parent) && fits(parent, 0, ITEM_FACETS, None) && child_ok(e, Some(f)) {
+                    if in_cat(parent) && fits(parent, 0, ITEM_FACETS, None) && child_ok(e, Some(f))
+                    {
                         add(e);
                     }
                 }
@@ -1481,7 +1519,11 @@ pub(crate) fn refresh(app: &AppWindow) {
         } else {
             match s.category {
                 CAT_FAVORITES => ("Nothing starred yet. Click ☆ on a row.", -1, 0),
-                CAT_RECENT => ("Nothing played yet. What goes onto a deck shows here.", -1, 0),
+                CAT_RECENT => (
+                    "Nothing played yet. What goes onto a deck shows here.",
+                    -1,
+                    0,
+                ),
                 CAT_SESSIONS => ("Live sets you open show here: File › Open Live Set…", -1, 0),
                 CAT_DRUMS => (
                     "No drum plugins yet. Tick them in Settings › Instruments & plugins…",
@@ -1498,8 +1540,10 @@ pub(crate) fn refresh(app: &AppWindow) {
             on: *on,
             facet: f as i32,
         };
-        let subs: Vec<(String, usize, bool)> =
-            facets.get(SUBTYPE).map(|f| f.values.clone()).unwrap_or_default();
+        let subs: Vec<(String, usize, bool)> = facets
+            .get(SUBTYPE)
+            .map(|f| f.values.clone())
+            .unwrap_or_default();
         let types_picked = s.picks.get(F_TYPE).is_some_and(|p| !p.is_empty());
         let facets: Vec<JamFacet> = facets
             .iter()
@@ -1541,7 +1585,14 @@ pub(crate) fn refresh(app: &AppWindow) {
         ui.set_empty_tab(tab);
         // Hardware synths are added in Settings, from under the list.
         let add_synth = s.category == CAT_INSTRUMENTS && s.search.trim().is_empty();
-        ui.set_add_synth_text(if add_synth { "+ Add a hardware synth" } else { "" }.into());
+        ui.set_add_synth_text(
+            if add_synth {
+                "+ Add a hardware synth"
+            } else {
+                ""
+            }
+            .into(),
+        );
     });
 }
 
@@ -1778,7 +1829,11 @@ mod tests {
     }
 
     fn names(s: &State) -> Vec<String> {
-        filtered(s).rows.iter().map(|r| r.name.to_string()).collect()
+        filtered(s)
+            .rows
+            .iter()
+            .map(|r| r.name.to_string())
+            .collect()
     }
 
     fn facet<'a>(facets: &'a [Facet], name: &str) -> &'a Facet {
@@ -1800,7 +1855,15 @@ mod tests {
         let mut s = state(CAT_INSTRUMENTS);
         assert_eq!(
             names(&s),
-            ["Looper", "Remix", "Acid V", "Vital", "Jun-6 V", "Microphone", "Mixer"]
+            [
+                "Looper",
+                "Remix",
+                "Acid V",
+                "Vital",
+                "Jun-6 V",
+                "Microphone",
+                "Mixer"
+            ]
         );
         let rows = filtered(&s).rows;
         assert_eq!(rows[5].problem, "No input picked");
@@ -1833,7 +1896,10 @@ mod tests {
         let list = names(&s);
         assert!(list.contains(&"Reverb".to_string()));
         assert!(list.contains(&"Room".to_string()));
-        assert!(!list.contains(&"Simpler".to_string()), "an instrument, not an effect");
+        assert!(
+            !list.contains(&"Simpler".to_string()),
+            "an instrument, not an effect"
+        );
         assert_eq!(filtered(&s).rows.last().unwrap().format, "CLAP");
         let s = state(CAT_MIDI_FX);
         assert!(names(&s).contains(&"Arpeggiator".to_string()));
@@ -1841,7 +1907,10 @@ mod tests {
         let rows = filtered(&s).rows;
         assert_eq!(rows[0].name, "Club Jam");
         assert_eq!(rows[0].maker, "Club Jam Project");
-        assert_eq!(recent_key(&s, SESSION, 0).unwrap(), "session:/sets/Club Jam Project/Club Jam.als");
+        assert_eq!(
+            recent_key(&s, SESSION, 0).unwrap(),
+            "session:/sets/Club Jam Project/Club Jam.als"
+        );
         // Decks take none of them.
         assert_eq!(parse(&payload(FX, 0)), None);
         assert_eq!(parse(&payload(SESSION, 0)), None);
@@ -1899,7 +1968,10 @@ mod tests {
         assert_eq!(rows[jun + 2].name, "Factory Brass");
         assert_eq!((rows[jun + 1].depth, rows[jun + 1].kind), (1, PRESET));
         assert_eq!(listing.presets, 2);
-        assert_eq!(count_text(CAT_INSTRUMENTS, rows.len(), 2), "7 instruments · 2 presets");
+        assert_eq!(
+            count_text(CAT_INSTRUMENTS, rows.len(), 2),
+            "7 instruments · 2 presets"
+        );
         // A preset's tags for the bar: its own, not its instrument's.
         let tags: Vec<String> = rows[jun + 1].tags.iter().map(|t| t.to_string()).collect();
         assert_eq!(tags, ["Pad", "Evolving"]);
@@ -1927,12 +1999,22 @@ mod tests {
         // TYPES' order, not name order.
         assert_eq!(types, [("Pad", 2), ("Brass & Winds", 1), ("Drums", 1)]);
         pick(&mut s, "Sound type", "Pad");
-        assert_eq!(names(&s), ["Vital", "Warm Glass", "Jun-6 V", "Ambient Ebow"]);
+        assert_eq!(
+            names(&s),
+            ["Vital", "Warm Glass", "Jun-6 V", "Ambient Ebow"]
+        );
         // Two picks in one menu: either.
         pick(&mut s, "Sound type", "Drums");
         assert_eq!(
             names(&s),
-            ["Groove Box", "Four Floor", "Vital", "Warm Glass", "Jun-6 V", "Ambient Ebow"]
+            [
+                "Groove Box",
+                "Four Floor",
+                "Vital",
+                "Warm Glass",
+                "Jun-6 V",
+                "Ambient Ebow"
+            ]
         );
         // Another menu narrows, and its own counts follow the first menu.
         pick(&mut s, "Style", "Warm");
@@ -2025,7 +2107,12 @@ mod tests {
         s.category = CAT_INSTRUMENTS;
         open(&mut s, "clap:Vital");
         let rows = filtered(&s).rows;
-        assert!(rows.iter().find(|r| r.name == "Warm Glass").unwrap().starred);
+        assert!(
+            rows.iter()
+                .find(|r| r.name == "Warm Glass")
+                .unwrap()
+                .starred
+        );
     }
 
     #[test]

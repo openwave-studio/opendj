@@ -213,7 +213,10 @@ fn remember_set(app: &AppWindow, path: &Path) {
     sets.retain(|p| p != path);
     sets.insert(0, path.to_path_buf());
     sets.truncate(RECENT_SETS_KEPT);
-    let list: Vec<String> = sets.iter().map(|p| p.to_string_lossy().into_owned()).collect();
+    let list: Vec<String> = sets
+        .iter()
+        .map(|p| p.to_string_lossy().into_owned())
+        .collect();
     crate::settings::set(RECENT_SETS, serde_json::json!(list));
     crate::instruments::show_sessions(app, recent_sets());
 }
