@@ -92,7 +92,7 @@ Click a smart list and its rules go on the filter bar, which reads
 the values, or pick **Any of**, **All of** (tags) or **None of**, and
 **In the last** or **Not in the last** for dates. Rating and Play Count take
 a range. **+** adds a rule for any
-field, and **All / Any** says whether a track needs every rule or just one.
+field, and **Rules ▾** picks **Match All** (a track needs every rule) or **Match Any** (one is enough; the **In** scope always holds).
 The list and its count follow each change as you make it.
 
 - **In** comes first and says where the list looks: the whole library, the
