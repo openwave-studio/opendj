@@ -612,6 +612,30 @@ export component SessionGrid inherits Rectangle {
 }
 
 // The Jam source with no set open: how to open one.
+export component SessionHint inherits HorizontalLayout {
+    alignment: center;
+    padding-top: 6px;
+    spacing: 8px;
+    if SessionUi.loading: Text {
+        text: "Opening the Live set…";
+        color: Theme.text-dim;
+        font-size: 12px;
+        vertical-alignment: center;
+    }
+    if !SessionUi.loading: SwitchPill {
+        text: "Open Live set…";
+        font-size: 11px;
+        on: false;
+        clicked => { SessionUi.open-set(); }
+    }
+    if SessionUi.error != "": Text {
+        text: SessionUi.error;
+        color: Theme.f-ff5500;
+        font-size: 11px;
+        vertical-alignment: center;
+    }
+}
+
 // The Session deck with no Live set in it.
 export component SessionEmpty inherits Rectangle {
     background: Look.bg;
@@ -638,29 +662,5 @@ export component SessionEmpty inherits Rectangle {
             font-size: 11px;
             horizontal-alignment: center;
         }
-    }
-}
-
-export component SessionHint inherits HorizontalLayout {
-    alignment: center;
-    padding-top: 6px;
-    spacing: 8px;
-    if SessionUi.loading: Text {
-        text: "Opening the Live set…";
-        color: Theme.text-dim;
-        font-size: 12px;
-        vertical-alignment: center;
-    }
-    if !SessionUi.loading: SwitchPill {
-        text: "Open Live set…";
-        font-size: 11px;
-        on: false;
-        clicked => { SessionUi.open-set(); }
-    }
-    if SessionUi.error != "": Text {
-        text: SessionUi.error;
-        color: Theme.f-ff5500;
-        font-size: 11px;
-        vertical-alignment: center;
     }
 }
