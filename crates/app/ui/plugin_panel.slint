@@ -230,9 +230,11 @@ export component PluginPanel inherits Rectangle {
 export component InstrumentsPanel inherits HorizontalLayout {
     in property <int> decks: 2;
     in property <bool> plugin;
+    // The Jam tree shows (the footer's Hide Lists button hides it).
+    in property <bool> tree: true;
     property <bool> has-instrument: InstrumentsUi.instrument-deck() >= 0;
-    JamColumn { decks: decks; }
-    Rectangle { width: 1px; background: Theme.separator; }
+    if tree: JamColumn { decks: decks; }
+    if tree: Rectangle { width: 1px; background: Theme.separator; }
     VerticalLayout {
         horizontal-stretch: 1;
         Rectangle {

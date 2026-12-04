@@ -7865,8 +7865,8 @@ export component Browser inherits HorizontalLayout {
     in property <bool> side-offered: true;
     property <bool> folders-available: !now-playing && !plugin-source &&
         (instruments-source || (listing && (library-tab == 0 || folders.length > 0)))
-        // Hidden, the lists don't take the keys.
-        && (instruments-source || lists-docked);
+        // Hidden, the lists (or the Jam tree) don't take the keys.
+        && lists-docked;
     property <bool> content-available: !now-playing &&
         (instruments-source || (list.visible && !AlbumsUi.grid));
     changed folders-available => { BrowserFocus.folders-available = folders-available; }
@@ -8165,6 +8165,7 @@ export component Browser inherits HorizontalLayout {
             height: 100%;
             decks: LibraryEdit.decks;
             plugin: plugin-panel;
+            tree: lists-docked;
         }
         if now-playing: NowPlayingView {
             width: 100%;
