@@ -120,8 +120,6 @@ pub const PLUGINS_PAGE: i32 = 7;
 /// Settings › Instruments & plugins, whose Hardware tab sets up hardware
 /// synths.
 pub const INSTRUMENTS_PAGE: i32 = PLUGINS_PAGE;
-/// The Hardware tab's place on that page.
-pub const HARDWARE_TAB: i32 = 3;
 /// The plugin instruments' tab on that page; the effects' is next.
 pub const PLUGIN_INSTRUMENTS_TAB: i32 = 1;
 /// Help & Privacy: about openDJ, reporting a bug, the logs, the update
