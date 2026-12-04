@@ -69,7 +69,7 @@ struct Params {
     look: vec4<f32>,                   // live instrument deck: x look (0 track, 1 lilac, 2 layers in look_color), y scope points (0 = none), z 1 = Notes view, w its bottom note
     look_color: vec4<f32>,             // the instrument's colour, for look 2
     scope: array<vec4<f32>, 64>,       // the scope right of the play line, oldest first, -1 to 1
-    look_extra: vec4<f32>,             // x: 1 = a backdrop behind the scope, fading down
+    look_extra: vec4<f32>,             // x: 1 = a backdrop behind the scope, fading down; y: 1 = scroll in whole pixels
     phrase_key: array<vec4<u32>, 8>,   // the key after each phrase's name (as key_value), 0 = none
     key_at: array<vec4<f32>, 4>,       // each key label on its own, in slices
     key_value: array<vec4<u32>, 4>,    // glyphs (5 bits each, 0-9 digits, 10+ letters), count at bit 20, wheel number at 24
@@ -466,8 +466,13 @@ fn columns(bin: f32) -> Columns {
 // between pixels and sharp again on them, every frame or two: in loud busy
 // passages the top edge seemed to shimmer up and down. Snapped, each frame
 // is crisp and the waveform moves a whole screen pixel at a time. The play
-// line, the marks and the grid all move with it.
+// line, the marks and the grid all move with it. Moving under about two
+// pixels a frame (the widest zooms) the whole-pixel steps came unevenly and
+// the waveforms seemed to shake, so there it glides between pixels.
 fn view_bin() -> f32 {
+    if (p.look_extra.y < 0.5) {
+        return p.play_bin;
+    }
     let w = p.bins_per_pixel;
     let cx = p.size.x * p.needle;
     return (round(p.play_bin / w - cx) + cx) * w;
@@ -1249,6 +1254,13 @@ fn fs_main(@builtin(position) frag: vec4<f32>) -> @location(0) vec4<f32> {
                 let mm = detail_at(x);
                 if (mm.x <= mm.y) {
                     real = detail_wave(color, cols.a, bin, x, half_h - y, d, span, mm);
+                    // Between pixels: blended with the next column's picture,
+                    // as the summary is.
+                    let mb = detail_at(x + 1.0);
+                    if (cols.t > 0.0 && mb.x <= mb.y) {
+                        let rb = detail_wave(color, cols.b, bin, x + 1.0, half_h - y, d, span, mb);
+                        real = mix(real, rb, cols.t);
+                    }
                 }
             }
             color = mix(summary, real, k_detail);

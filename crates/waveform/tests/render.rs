@@ -846,6 +846,75 @@ fn peaks_keep_their_height_between_pixels() {
     }
 }
 
+/// Zoomed right out, where the picture moves under two pixels a frame, it
+/// glides between pixels rather than stepping a whole one now and then:
+/// a part-pixel later frame differs from the first, and the peak keeps
+/// its height. Zoomed in, it moves in whole pixels.
+#[test]
+fn glides_between_pixels_zoomed_right_out() {
+    let Some((device, queue)) = gpu() else {
+        eprintln!("no GPU adapter; skipping");
+        return;
+    };
+    let renderer = WaveformRenderer::new(&device, &queue);
+    let quiet = [10u8, 10, 10, 10, 5, 5, 5, 5];
+    let mut base = vec![quiet; 120_000];
+    for i in (60_000..62_000).step_by(500) {
+        base[i] = [255, 255, 255, 255, 200, 200, 200, 200];
+    }
+    let track = Arc::new(GpuTrack::new(
+        &device,
+        &queue,
+        &renderer,
+        1,
+        &levels(base),
+        1000.0,
+    ));
+    let (w, h) = (640u32, 120u32);
+    let mut view = WaveformView::new(&device, Mode::Scrolling, w, h);
+    view.set_track(&device, &renderer, Some(&track));
+    let mut draw = |play_seconds: f64, visible_seconds: f64| {
+        let frame = Frame {
+            play_seconds,
+            visible_seconds,
+            duration: 120.0,
+            first_bar_beat: 0.0,
+            grid: [None; 4],
+            cue: None,
+            loop_range: None,
+            loop_marking: None,
+            hotcues: [None; 16],
+            slip: None,
+            gain: 1.0,
+            tempos: Vec::new(),
+            keys: Vec::new(),
+            phrases: Vec::new(),
+        };
+        view.render(&device, &queue, &renderer, Some(&frame), 1.0);
+        read_back(&device, &queue, &view)
+    };
+    let top = |data: &[u8]| {
+        (0..h)
+            .find(|&y| {
+                (330..w).any(|x| {
+                    let i = ((y * w + x) * 4) as usize;
+                    let bg = ((y * w + 630) * 4) as usize;
+                    (0..3).any(|c| data[i + c].abs_diff(data[bg + c]) > 8)
+                })
+            })
+            .expect("the peaks are drawn")
+    };
+    // 64 s across 640 pixels: 10 pixels a second, 0.1 s a pixel.
+    let on_pixel = draw(59.0, 64.0);
+    let between = draw(59.04, 64.0);
+    assert_ne!(on_pixel, between, "the picture moved part of a pixel");
+    assert!(top(&between).abs_diff(top(&on_pixel)) <= 1);
+    // 2.56 s across: 250 pixels a second, whole pixels.
+    let on_pixel = draw(59.0, 2.56);
+    let between = draw(59.0004, 2.56);
+    assert_eq!(on_pixel, between, "a tenth of a pixel on draws the same");
+}
+
 /// A half overview grows from the bottom edge: the top rows stay empty for a
 /// quiet track that a full overview draws round the middle, and the band
 /// palettes and the Blue style draw.

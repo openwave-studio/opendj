@@ -460,7 +460,8 @@ struct Params {
     /// The scope right of the play line: [`SCOPE_POINTS`] samples, oldest
     /// first, from -1 to 1.
     scope: [[f32; 4]; SCOPE_POINTS / 4],
-    /// x: the scope's backdrop (see [`ScopeBackdrop`]).
+    /// x: the scope's backdrop (see [`ScopeBackdrop`]); y: 1 to scroll in
+    /// whole pixels (see [`SNAP_PIXELS_PER_SECOND`]).
     look_extra: [f32; 4],
     /// The key a phrase's flag shows after its name (see [`KeyLabel::code`]),
     /// 0 for none.
@@ -1376,6 +1377,10 @@ impl WaveformView {
                 Mode::Overview => num_bins as f64 / w as f64,
             };
             params.bins_per_pixel = bins_per_pixel as f32;
+            // Whole pixels only where the picture moves a few a frame.
+            if bins_per_second / bins_per_pixel >= SNAP_PIXELS_PER_SECOND {
+                params.look_extra[1] = 1.0;
+            }
             let play_bin = f.play_seconds * bins_per_second;
             // Not rounded to whole pixels: the shader keeps each column on the
             // same slices and moves the picture smoothly between pixels.
@@ -1541,10 +1546,19 @@ impl WaveformView {
             return;
         };
         // The column at the left edge, as the shader's view_bin() snaps
-        // the picture (WGSL's round() rounds halves to even).
+        // the picture (WGSL's round() rounds halves to even), or the one
+        // under it while it glides between pixels; then each pixel also
+        // reads the column after its own.
         let cx = params.size[0] * params.needle;
-        let first = (params.play_bin / w - cx).round_ties_even() as i64;
-        let count = (self.size.0 as usize).min((DETAIL_ROW * DETAIL_ROWS) as usize);
+        let at = params.play_bin / w - cx;
+        let snapped = params.look_extra[1] > 0.5;
+        let first = if snapped {
+            at.round_ties_even()
+        } else {
+            at.floor()
+        } as i64;
+        let count =
+            (self.size.0 as usize + usize::from(!snapped)).min((DETAIL_ROW * DETAIL_ROWS) as usize);
         let cols = self.detail.update(first, count, w, bins_per_second);
         let rows = count.div_ceil(DETAIL_ROW as usize);
         self.detail_upload.clear();
@@ -1583,6 +1597,12 @@ const DETAIL_ROWS: u32 = 4;
 /// The real wave is drawn below this many slices a pixel, fading in to
 /// 1 (`close_zoom` in the shader).
 const DETAIL_FROM_BINS_PER_PIXEL: f32 = 4.0;
+/// Scrolling at least this many screen pixels a second of track, the
+/// picture moves in whole pixels, crisp each frame. Slower (the widest
+/// zooms, under about two pixels a frame) whole pixels came unevenly, one
+/// frame in three or four standing still, each deck on different frames,
+/// so the waveforms seemed to shake: there it glides between pixels.
+const SNAP_PIXELS_PER_SECOND: f64 = 120.0;
 /// Real wave draws from the samples up to this many slices (milliseconds)
 /// a pixel: about 32 bars across a wide deck at 120 BPM. Wider, the
 /// summary: a column would read too much audio for little gain.
