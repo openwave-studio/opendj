@@ -59,6 +59,8 @@ openDJ 0.9.7 is another test release on the way to 1.0. openDJ Studio now comes 
 
 - **"Collection" is now Library**: the sidebar's top item is All Tracks, Collection Health is Library Health, and Settings › Collection is Settings › Library.
 - **Browser panels stay docked**: the lists and side panels no longer fold away on narrower windows. A **Hide Lists / Show Lists** button in the footer hides the lists for the current layout.
+- **Smart playlist rules on the filter bar**: selecting a smart playlist shows its rules as chips you can edit, with In (which folder or crate it searches), a Limit (count by most or least played, newest, highest rated, last played or random) and Save / Save as New / Revert. Smart playlists live in any folder, show live counts, and can be made from a folder or crate menu. Searches gain brackets, `list:`, starts with (`^`) and ends with (`$`).
+- **Smart lists in imports and exports**: Traktor smart lists import as smart playlists, rekordbox intelligent playlists import more of their rules, and USB export writes smart playlists as fixed lists.
 - **Rail source menu** lists only sources switched on, with **More sources…** for the rest.
 - **YouTube chapters**: File › Export › YouTube Chapters… saves a History session's tracklist as chapters timed from play times, or a recorded mix's from its cue sheet.
 - **Download Wanted tracks from TIDAL** (with the TIDAL add-on) when the same recording is found.
@@ -69,7 +71,7 @@ openDJ 0.9.7 is another test release on the way to 1.0. openDJ Studio now comes 
 - **djay import**: keys are no longer a semitone high.
 - **Steadier beat grids**: on swung, sparse or loose music, analysis no longer invents tempo changes or ramps (a steady 152 BPM track came out ramping from 96). A single steady tempo is used when tempo sections don't fit the beats better; real tempo changes keep their sections.
 - **Removing an import** unlocks the grids it clears, so analysis gives those tracks a new grid.
-- **Command line and MCP**: `opendj history` and the `play_history` tool list sets, most played and not played tracks.
+- **Command line and MCP**: `opendj history` and the `play_history` tool list sets, most played and not played tracks; `opendj list create --smart`, `opendj list edit` and the `edit_smart_list` tool make and change smart playlists.
 
 **Instruments and Jam**
 
