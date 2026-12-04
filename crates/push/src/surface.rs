@@ -31,6 +31,12 @@ pub fn user_mode() -> Vec<u8> {
     sysex(&[0x0A, 0x01])
 }
 
+/// Each pad's own pressure (polyphonic aftertouch), or one pressure for
+/// all of them (channel pressure, Push's default).
+pub fn poly_aftertouch(on: bool) -> Vec<u8> {
+    sysex(&[0x1E, on as u8])
+}
+
 /// Gives Push 2 back to Live.
 pub fn live_mode() -> Vec<u8> {
     sysex(&[0x0A, 0x00])
@@ -333,6 +339,19 @@ impl Surface {
             0x90 | 0x80 if (PAD_FIRST..=PAD_LAST).contains(&data1) => {
                 let velocity = if status & 0xF0 == 0x80 { 0 } else { data2 };
                 self.pad((data1 - PAD_FIRST) as usize, velocity, c);
+            }
+            // A pad's pressure, to the note it plays (where the scale put
+            // it when pressed), for instruments that take aftertouch.
+            0xA0 if (PAD_FIRST..=PAD_LAST).contains(&data1) => {
+                if let Some((track, pitch)) = self.held[(data1 - PAD_FIRST) as usize] {
+                    c.midi(track, [0xA0, pitch, data2]);
+                }
+            }
+            // One pressure for every pad (Push in channel pressure mode).
+            0xD0 => {
+                if let Some((track, _)) = self.held.iter().flatten().next() {
+                    c.midi(*track, [0xD0, data1, 0]);
+                }
             }
             // Encoder touch: notes 0-7.
             0x90 | 0x80 if data1 < 8 => {
@@ -1194,6 +1213,32 @@ mod tests {
         // Mix again: pan.
         s.input(&[0xB0, MIX, 127], &c);
         assert_eq!(s.mode, Mode::Mix(Mix::Pan));
+    }
+
+    #[test]
+    fn pad_pressure_reaches_the_note_the_pad_plays() {
+        let (c, mut rx) = controls();
+        let mut s = Surface::new();
+        c.select_track(1);
+        s.input(&[0xB0, NOTE, 127], &c);
+        // The bass's second pad up plays D2 (38) in its scale.
+        s.input(&[0x90, 44, 90], &c);
+        while rx.pop().is_ok() {}
+        s.input(&[0xA0, 44, 70], &c);
+        assert!(matches!(
+            rx.pop(),
+            Ok(Command::Midi {
+                track: 1,
+                data: [0xA0, 38, 70]
+            })
+        ));
+        // A pad not held sends nothing.
+        s.input(&[0xA0, 45, 70], &c);
+        assert!(rx.pop().is_err());
+        assert_eq!(
+            poly_aftertouch(true),
+            vec![0xF0, 0, 0x21, 0x1D, 1, 1, 0x1E, 1, 0xF7]
+        );
     }
 
     #[test]
