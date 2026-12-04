@@ -8004,8 +8004,9 @@ export component Browser inherits HorizontalLayout {
     // place, while asked for and an instrument plays on a deck.
     property <bool> plugin-panel: instruments-source && !now-playing && InstrumentsUi.panel-open && InstrumentsUi.instrument-deck() >= 0;
     changed plugin-panel => { InstrumentsUi.panel-shown = plugin-panel; }
-    // A Live set's clips, likewise in the side panel's place.
-    property <bool> session-shown: instruments-source && !now-playing && !plugin-panel && SessionUi.open;
+    // The Session deck (clips and mixer), likewise in the side panel's place:
+    // the Jam source always shows it.
+    property <bool> session-shown: instruments-source && !now-playing && !plugin-panel;
     // Asked for from a deck: the Jam source comes up.
     property <int> panel-request: InstrumentsUi.panel-request;
     changed panel-request => {
