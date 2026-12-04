@@ -101,22 +101,23 @@ const MEDIA_KEYS: i32 = 13;
 const PARTS: i32 = 14;
 
 // Settings' pages, in the order of the sidebar (PAGE_NAMES).
-const GENERAL_PAGE: i32 = 0;
 /// Settings › Audio, for opening it from elsewhere.
-pub const AUDIO_PAGE: i32 = 1;
-const DECKS_PAGE: i32 = 2;
-const MIXER_PAGE: i32 = 3;
-const APPEARANCE_PAGE: i32 = 4;
+pub const AUDIO_PAGE: i32 = 0;
+const DECKS_PAGE: i32 = 1;
+const MIXER_PAGE: i32 = 2;
+const APPEARANCE_PAGE: i32 = 3;
 /// Settings › Library, for opening it from elsewhere.
-pub const LIBRARY_PAGE: i32 = 5;
+pub const LIBRARY_PAGE: i32 = 4;
 /// Settings › Sources, for opening it from elsewhere.
-pub const SOURCES_PAGE: i32 = 6;
-const CONTROLLERS_PAGE: i32 = 7;
+pub const SOURCES_PAGE: i32 = 5;
+const CONTROLLERS_PAGE: i32 = 6;
 /// Settings › Instruments & plugins, for opening it from elsewhere.
-pub const PLUGINS_PAGE: i32 = 8;
+pub const PLUGINS_PAGE: i32 = 7;
+/// Help & Privacy: about openDJ, reporting a bug, the logs, the update
+/// check and usage stats; last in the sidebar.
+const GENERAL_PAGE: i32 = 8;
 /// The sidebar's names, by page number.
 const PAGE_NAMES: [&str; 9] = [
-    "General",
     "Audio",
     "Decks",
     "Mixer",
@@ -125,9 +126,11 @@ const PAGE_NAMES: [&str; 9] = [
     "Sources",
     "Controllers",
     "Instruments & plugins",
+    "Help & Privacy",
 ];
-/// The group heading above a page in the sidebar ("" for none).
-const PAGE_GROUPS: [&str; 9] = ["", "Play", "", "", "", "Music", "", "Gear", ""];
+/// The group heading above a page in the sidebar ("" for none; " " for a
+/// gap with no name).
+const PAGE_GROUPS: [&str; 9] = ["Play", "", "", "", "Music", "", "Gear", "", " "];
 /// Library › General: the library's folders and its stages.
 pub const STAGES_TAB: usize = 0;
 /// Audio › Broadcast.
@@ -261,10 +264,8 @@ const TAG_GROUP: i32 = 18;
 /// One tag of an open group: a color menu (`choices`, `chosen`), its name
 /// renamed on Return (`value`; typed sends id) and × (id + "#remove").
 const TAG_ROW: i32 = 19;
-/// A list of folders, by name, with + and − under it (see `folder_list`).
+/// A list of folders as rows, with "+ Add folder" under it (see `folder_list`).
 const FOLDER_LIST: i32 = 21;
-/// How track colors show: segmented buttons with a preview beside them.
-const TRACK_COLOR: i32 = 22;
 /// The storage bar with its Manage menu (see StorageUi in preferences.slint).
 const STORAGE: i32 = 23;
 /// The Room EQ editor (see room_eq.slint).
@@ -1987,7 +1988,13 @@ impl Prefs {
                         PrefItem {
                             choices: strings(&["Dot", "Strip", "Tint", "Off"]),
                             chosen: settings::track_color().unwrap_or(0) as i32,
-                            ..item("track_color", TRACK_COLOR, "Track color", "")
+                            action: "pics:trackcolor".into(),
+                            ..item(
+                                "track_color",
+                                SEGMENTED,
+                                "Track color",
+                                "How a track's color shows in the track list.",
+                            )
                         },
                         PrefItem {
                             choices: strings(&crate::waves::STYLES),
@@ -2590,7 +2597,7 @@ impl Prefs {
         let env = std::env::var_os("OPENDJ_MUSIC").is_some();
         vec![folder_list(
             MUSIC_FOLDERS_LIST,
-            "Music Folders",
+            "Music folders",
             if env {
                 "Set by OPENDJ_MUSIC for now."
             } else {
@@ -2606,20 +2613,15 @@ impl Prefs {
     /// collection folders, and what happens to files between them.
     fn stage_items(&self) -> Vec<PrefItem> {
         let folders = settings::stage_folders();
-        let mut items = vec![item(
-            "",
-            NOTE,
-            "",
-            "Stages follow a track from new to ready to play. New music lands in the Inbox, \
-             you prepare it in In Prep (tags, cover, rating, tempo and key), and it ends up in \
-             Play Ready.",
-        )];
+        let mut items = vec![item("", HEADING, "Stages", "")];
         items.push(PrefItem {
             chosen: STAGE_ICON_INBOX,
             ..folder_list(
                 settings::STAGE_INBOX,
                 "Inbox",
-                "",
+                "Stages follow a track from new to ready to play. New music lands in the Inbox, \
+                 you prepare it in In Prep (tags, cover, rating, tempo and key), and it ends up \
+                 in Play Ready.",
                 &folders.inbox,
                 true,
                 false,

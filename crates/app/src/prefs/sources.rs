@@ -78,7 +78,7 @@ impl Prefs {
         }
         // Everything else in one section: the streaming services, the DJ's
         // own servers, free music (the stores come later) and add-ons.
-        items.push(item("", HEADING, "EXTERNAL", ""));
+        items.push(item("", HEADING, "STREAMING", ""));
         if crate::browser::STREAMING_ENABLED {
             for &(source, name, id) in crate::browser::STREAMS.iter() {
                 let signed_in = crate::spotify::Saved::load(&format!("{id}.json"))

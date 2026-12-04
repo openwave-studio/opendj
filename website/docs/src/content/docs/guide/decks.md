@@ -480,7 +480,7 @@ asks first while quitting would stop something: a deck playing, or a
 recording or broadcast running. **Cancel** is the default, so pressing Return
 or Esc by mistake keeps the set going.
 
-Choose when it asks in **Settings › General**, under **Ask before quitting**:
+Choose when it asks in **Settings › Help & Privacy**, under **Ask before quitting**:
 **While playing or on air** (to start), **Always** or **Never**.
 
 ## Mixer

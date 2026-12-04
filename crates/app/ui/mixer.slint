@@ -472,6 +472,7 @@ component RowRemove inherits Rectangle {
     in property <bool> shown;
     callback clicked();
     width: 20px;
+    height: 20px;
     if shown: CloseIcon { size: 9px; color: xta.has-hover ? Theme.text : Theme.text-dim; }
     xta := TouchArea { enabled: root.shown; mouse-cursor: pointer; clicked => { root.clicked(); } }
 }
@@ -487,7 +488,12 @@ export component OutputList inherits VerticalLayout {
             hover := TouchArea { }
             HorizontalLayout {
                 spacing: 8px;
-                VerticalLayout { alignment: center; DeviceIcon { kind: row.role; } }
+                Rectangle {
+                    width: 20px;
+                    // The × takes the icon's place while the row is hovered.
+                    if !hover.has-hover: DeviceIcon { kind: row.role; }
+                    RowRemove { shown: hover.has-hover; clicked => { AudioSettings.remove(r); } }
+                }
                 VerticalLayout {
                     alignment: center;
                     MenuField {
@@ -512,12 +518,9 @@ export component OutputList inherits VerticalLayout {
                     horizontal-stretch: 1;
                 }
                 VerticalLayout {
-                    width: 200px;
                     alignment: center;
                     MenuField {
                         plain: true;
-                        align-left: true;
-
                         title: "Device";
                         text: row.device-name;
                         choices: AudioSettings.devices;
@@ -527,9 +530,9 @@ export component OutputList inherits VerticalLayout {
                         picked(i) => { AudioSettings.set-device(r, i); }
                     }
                 }
-                Rectangle {
+                if !row.single: Rectangle {
                     width: 84px;
-                    if !row.single: MenuField {
+                    MenuField {
                         plain: true;
                         width: parent.width;
                         title: "Channels";
@@ -540,7 +543,6 @@ export component OutputList inherits VerticalLayout {
                         picked(i) => { AudioSettings.set-pair(r, i); }
                     }
                 }
-                VerticalLayout { alignment: center; RowRemove { shown: hover.has-hover; clicked => { AudioSettings.remove(r); } } }
             }
         }
     }
@@ -556,7 +558,7 @@ export component ExternalOutputList inherits VerticalLayout {
         HorizontalLayout {
             height: 44px;
             spacing: 8px;
-            VerticalLayout { alignment: center; DeviceIcon { kind: row.role; } }
+            Rectangle { width: 20px; DeviceIcon { kind: row.role; } }
             Text { text: row.name; width: 130px; color: Theme.text; font-size: 13px; vertical-alignment: center; }
             Text {
                 text: row.device != 0 && !row.ok ? row.status : "";
@@ -568,13 +570,10 @@ export component ExternalOutputList inherits VerticalLayout {
                 horizontal-stretch: 1;
             }
             VerticalLayout {
-                width: 200px;
                 alignment: center;
                 MenuField {
                     plain: true;
-                    align-left: true;
                     dim: row.device == 0;
-
                     title: "Device";
                     text: row.device-name;
                     choices: AudioSettings.fixed-devices;
@@ -584,9 +583,9 @@ export component ExternalOutputList inherits VerticalLayout {
                     picked(i) => { AudioSettings.set-fixed-device(r, i); }
                 }
             }
-            Rectangle {
+            if !row.single && row.device != 0: Rectangle {
                 width: 84px;
-                if !row.single && row.device != 0: MenuField {
+                MenuField {
                     plain: true;
                     width: parent.width;
                     title: "Channels";
@@ -597,7 +596,6 @@ export component ExternalOutputList inherits VerticalLayout {
                     picked(i) => { AudioSettings.set-fixed-pair(r, i); }
                 }
             }
-            Rectangle { width: 20px; }
         }
     }
 }
@@ -612,7 +610,11 @@ export component InputList inherits VerticalLayout {
             hover := TouchArea { }
             HorizontalLayout {
                 spacing: 8px;
-                VerticalLayout { alignment: center; DeviceIcon { kind: r == 0 ? 10 : 11; } }
+                Rectangle {
+                    width: 20px;
+                    if !(row.removable && hover.has-hover): DeviceIcon { kind: r == 0 ? 10 : 11; }
+                    RowRemove { shown: row.removable && hover.has-hover; clicked => { InputSettings.remove(r); } }
+                }
                 if r == 0: Rectangle {
                     width: 130px;
                     Text { x: 8px; text: row.name; color: Theme.text; font-size: 13px; vertical-alignment: center; }
@@ -648,13 +650,10 @@ export component InputList inherits VerticalLayout {
                     horizontal-stretch: 1;
                 }
                 VerticalLayout {
-                    width: 200px;
                     alignment: center;
                     MenuField {
                         plain: true;
-                        align-left: true;
                         dim: row.device == 0;
-
                         title: "Device";
                         text: row.devices[row.device];
                         choices: row.devices;
@@ -663,9 +662,9 @@ export component InputList inherits VerticalLayout {
                         picked(i) => { InputSettings.set-device(r, i); }
                     }
                 }
-                Rectangle {
+                if row.device != 0: Rectangle {
                     width: 84px;
-                    if row.device != 0: MenuField {
+                    MenuField {
                         plain: true;
                         width: parent.width;
                         title: "Channels";
@@ -676,7 +675,6 @@ export component InputList inherits VerticalLayout {
                         picked(i) => { InputSettings.set-channel(r, i); }
                     }
                 }
-                VerticalLayout { alignment: center; RowRemove { shown: row.removable && hover.has-hover; clicked => { InputSettings.remove(r); } } }
             }
         }
     }

@@ -1,4 +1,4 @@
-//! Settings › General: about openDJ, quitting, help, and what openDJ sends
+//! Settings › Help & Privacy: about openDJ, quitting, help, and what openDJ sends
 //! over the network on its own with the switches that stop it.
 
 use super::*;

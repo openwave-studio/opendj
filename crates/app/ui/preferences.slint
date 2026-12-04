@@ -4,6 +4,7 @@
 // box above them finds an option on any page. Changes apply and are saved at
 // once: there is no OK or Apply.
 import { Theme, CloseIcon } from "theme.slint";
+import { InfoButton } from "info_button.slint";
 import { ControlKnob, Switch } from "controls.slint";
 export { Switch }
 import { AudioSettings, MenuField, OutputsTable, ExternalOutputsTable, InputsTable, OutputList, ExternalOutputList, InputList } from "mixer.slint";
@@ -202,19 +203,19 @@ component PageIcon inherits Rectangle {
         fill: transparent;
         stroke: white;
         stroke-width: 2.2px;
-        // General: a sun of settings. Audio: a speaker. Decks: play. Mixer:
-        // three faders. Appearance: a waveform. Library: notes. Sources: a
-        // signal. Controllers: a controller. Instruments &
-        // plugins: keys.
-        commands: kind == 0 ? "M 9 12 A 3 3 0 1 0 15 12 A 3 3 0 1 0 9 12 M 12 2 L 12 5 M 12 19 L 12 22 M 2 12 L 5 12 M 19 12 L 22 12 M 5 5 L 7 7 M 17 17 L 19 19 M 5 19 L 7 17 M 17 7 L 19 5"
-            : kind == 1 ? "M 4 9 L 4 15 L 8 15 L 13 19 L 13 5 L 8 9 Z M 17 9 A 4 4 0 0 1 17 15"
-            : kind == 2 ? "M 8 5 L 19 12 L 8 19 Z"
-            : kind == 3 ? "M 6 4 L 6 20 M 12 4 L 12 20 M 18 4 L 18 20 M 4 9 L 8 9 M 10 15 L 14 15 M 16 7 L 20 7"
-            : kind == 4 ? "M 3 12 L 5 12 L 7 6 L 10 18 L 13 9 L 15 14 L 17 12 L 21 12"
-            : kind == 5 ? "M 9 18 L 9 5 L 20 3 L 20 16 M 3 18 A 3 3 0 1 0 9 18 A 3 3 0 1 0 3 18 M 14 16 A 3 3 0 1 0 20 16 A 3 3 0 1 0 14 16"
-            : kind == 6 ? "M 5 12 A 7 7 0 0 1 19 12 M 8.5 12 A 3.5 3.5 0 0 1 15.5 12 M 10.5 16 A 1.5 1.5 0 1 0 13.5 16 A 1.5 1.5 0 1 0 10.5 16"
-            : kind == 7 ? "M 5 6 L 19 6 Q 21 6 21 8 L 21 16 Q 21 18 19 18 L 5 18 Q 3 18 3 16 L 3 8 Q 3 6 5 6 Z M 6 12 A 2 2 0 1 0 10 12 A 2 2 0 1 0 6 12 M 14 10 L 18 10 M 14 14 L 18 14"
-            : "M 5 5 L 19 5 Q 21 5 21 7 L 21 17 Q 21 19 19 19 L 5 19 Q 3 19 3 17 L 3 7 Q 3 5 5 5 Z M 8 5 L 8 14 M 12 5 L 12 14 M 16 5 L 16 14";
+        // Audio: a speaker. Decks: play. Mixer: three faders. Appearance: a
+        // waveform. Library: notes. Sources: a signal. Controllers: a
+        // controller. Instruments & plugins: keys. Help & Privacy: a sun of
+        // settings.
+        commands: kind == 0 ? "M 4 9 L 4 15 L 8 15 L 13 19 L 13 5 L 8 9 Z M 17 9 A 4 4 0 0 1 17 15"
+            : kind == 1 ? "M 8 5 L 19 12 L 8 19 Z"
+            : kind == 2 ? "M 6 4 L 6 20 M 12 4 L 12 20 M 18 4 L 18 20 M 4 9 L 8 9 M 10 15 L 14 15 M 16 7 L 20 7"
+            : kind == 3 ? "M 3 12 L 5 12 L 7 6 L 10 18 L 13 9 L 15 14 L 17 12 L 21 12"
+            : kind == 4 ? "M 9 18 L 9 5 L 20 3 L 20 16 M 3 18 A 3 3 0 1 0 9 18 A 3 3 0 1 0 3 18 M 14 16 A 3 3 0 1 0 20 16 A 3 3 0 1 0 14 16"
+            : kind == 5 ? "M 5 12 A 7 7 0 0 1 19 12 M 8.5 12 A 3.5 3.5 0 0 1 15.5 12 M 10.5 16 A 1.5 1.5 0 1 0 13.5 16 A 1.5 1.5 0 1 0 10.5 16"
+            : kind == 6 ? "M 5 6 L 19 6 Q 21 6 21 8 L 21 16 Q 21 18 19 18 L 5 18 Q 3 18 3 16 L 3 8 Q 3 6 5 6 Z M 6 12 A 2 2 0 1 0 10 12 A 2 2 0 1 0 6 12 M 14 10 L 18 10 M 14 14 L 18 14"
+            : kind == 7 ? "M 5 5 L 19 5 Q 21 5 21 7 L 21 17 Q 21 19 19 19 L 5 19 Q 3 19 3 17 L 3 7 Q 3 5 5 5 Z M 8 5 L 8 14 M 12 5 L 12 14 M 16 5 L 16 14"
+            : "M 9 12 A 3 3 0 1 0 15 12 A 3 3 0 1 0 9 12 M 12 2 L 12 5 M 12 19 L 12 22 M 2 12 L 5 12 M 19 12 L 22 12 M 5 5 L 7 7 M 17 17 L 19 19 M 5 19 L 7 17 M 17 7 L 19 5";
     }
 }
 
@@ -328,6 +329,68 @@ component ChoicePicture inherits Rectangle {
         fill: Theme.accent;
         commands: "M 2 13 L 6 9 L 9 13 L 12 5 L 15 13 L 18 8 L 21 13 L 24 3 L 27 13 L 30 7 L 33 13 L 36 10 L 39 13 L 42 11 L 42 15 L 39 13 L 36 16 L 33 13 L 30 19 L 27 13 L 24 23 L 21 13 L 18 18 L 15 13 L 12 21 L 9 13 L 6 17 Z";
     }
+    // Track color: two list rows, the first in the track's color as a
+    // dot, a strip down its left or a tint, or none.
+    if pic == "pics:trackcolor" && index == 2: Rectangle {
+        x: 0px;
+        y: 4px;
+        width: 44px;
+        height: 8px;
+        border-radius: 2px;
+        background: Theme.c-ff6b6b.with-alpha(0.35);
+    }
+    if pic == "pics:trackcolor" && index == 1: Rectangle {
+        x: 0px;
+        y: 4px;
+        width: 3px;
+        height: 8px;
+        background: Theme.c-ff6b6b;
+    }
+    if pic == "pics:trackcolor" && index == 0: Rectangle {
+        x: 3px;
+        y: 6px;
+        width: 4px;
+        height: 4px;
+        border-radius: 2px;
+        background: Theme.c-ff6b6b;
+    }
+    if pic == "pics:trackcolor": Rectangle {
+        x: 10px;
+        y: 7px;
+        width: 30px;
+        height: 2px;
+        background: root.ink;
+    }
+    if pic == "pics:trackcolor" && index == 0: Rectangle {
+        x: 3px;
+        y: 16px;
+        width: 4px;
+        height: 4px;
+        border-radius: 2px;
+        background: #4a90e2;
+    }
+    if pic == "pics:trackcolor" && index == 1: Rectangle {
+        x: 0px;
+        y: 14px;
+        width: 3px;
+        height: 8px;
+        background: #4a90e2;
+    }
+    if pic == "pics:trackcolor" && index == 2: Rectangle {
+        x: 0px;
+        y: 14px;
+        width: 44px;
+        height: 8px;
+        border-radius: 2px;
+        background: #4a90e2.with-alpha(0.35);
+    }
+    if pic == "pics:trackcolor": Rectangle {
+        x: 10px;
+        y: 17px;
+        width: 30px;
+        height: 2px;
+        background: root.ink;
+    }
     if pic == "pics:cue": Path {
         viewbox-width: 44;
         viewbox-height: 26;
@@ -389,12 +452,20 @@ component Segmented inherits SegmentBar {
 // change is saved at once.
 component TextField inherits Rectangle {
     in property <PrefItem> item;
-    width: 260px;
+    width: 220px;
     height: 28px;
-    border-radius: Theme.radius;
-    background: Theme.well;
+    border-radius: 6px;
+    background: Theme.segment-track;
     border-width: 1px;
-    border-color: input.has-focus ? Theme.accent : Theme.separator;
+    border-color: input.has-focus ? Theme.accent : Theme.n-2c2c31;
+    // A hint while empty, as other fields in Settings show their value.
+    if input.text == "" && !input.has-focus: Text {
+        x: 8px;
+        text: "Not set";
+        color: Theme.text-dim;
+        font-size: 13px;
+        vertical-alignment: center;
+    }
     input := TextInput {
         x: 8px;
         width: parent.width - 16px;
@@ -559,42 +630,6 @@ export component SearchField inherits Rectangle {
 
 // One setting: its name and a line on what it does on the left, the
 // control on the right.
-// An ⓘ beside a setting's name: a click shows what it means.
-component InfoButton inherits Rectangle {
-    in property <string> text;
-    width: 16px;
-    height: 16px;
-    border-radius: 8px;
-    border-width: 1px;
-    border-color: ita.has-hover ? Theme.text : Theme.text-dim;
-    Text {
-        text: "i";
-        color: ita.has-hover ? Theme.text : Theme.text-dim;
-        font-size: 11px;
-        font-weight: 700;
-        horizontal-alignment: center;
-        vertical-alignment: center;
-    }
-    ita := TouchArea { mouse-cursor: pointer; clicked => { tip.show(); } }
-    tip := PopupWindow {
-        x: 0;
-        y: root.height + 6px;
-        width: 300px;
-        Rectangle {
-            background: Theme.panel-raised;
-            border-radius: Theme.radius;
-            border-width: 1px;
-            border-color: Theme.border;
-            drop-shadow-blur: 10px;
-            drop-shadow-color: Theme.s-00000090;
-        }
-        VerticalLayout {
-            padding: 10px;
-            Text { text: root.text; color: Theme.text; font-size: 12px; wrap: word-wrap; }
-        }
-    }
-}
-
 // A folder, filled, as in Finder's lists.
 component FolderIcon inherits Path {
     width: 16px;
@@ -655,146 +690,119 @@ component CogIcon inherits Path {
     commands: "M 8 5.5 A 2.5 2.5 0 1 1 7.99 5.5 Z M 8 1.5 L 8 3.5 M 8 12.5 L 8 14.5 M 1.5 8 L 3.5 8 M 12.5 8 L 14.5 8 M 3.4 3.4 L 4.8 4.8 M 11.2 11.2 L 12.6 12.6 M 3.4 12.6 L 4.8 11.2 M 11.2 4.8 L 12.6 3.4 M 8 3.5 A 4.5 4.5 0 1 1 7.99 3.5 Z";
 }
 
-// + or − under a folder list.
-component ListButton inherits Rectangle {
-    in property <bool> minus;
-    in property <bool> enabled: true;
-    callback clicked();
-    width: 26px;
-    height: 22px;
-    background: lta.pressed && enabled ? Theme.control-pressed : lta.has-hover && enabled ? Theme.n-2a2a2e : Theme.control;
-    border-width: 1px;
-    border-color: Theme.border;
-    Path {
-        width: 10px;
-        height: 10px;
-        viewbox-width: 10;
-        viewbox-height: 10;
-        stroke: enabled ? Theme.text : Theme.n-55555a;
-        stroke-width: 1.4px;
-        commands: minus ? "M 0 5 L 10 5" : "M 0 5 L 10 5 M 5 0 L 5 10";
-    }
-    lta := TouchArea { mouse-cursor: enabled ? pointer : default; clicked => { if enabled { root.clicked(); } } }
-}
-
-// Folders shown by name in a box, picked with + (the system's folder
-// picker) and taken off with − (the selected one). A folder's whole path
-// shows under the box while it is pointed at or selected; its arrow shows
-// it in Finder or the file manager.
+// Folders as rows, like Settings › Audio's devices: each with its
+// folder icon, name and path, its arrow showing it in Finder or the file
+// manager and, while pointed at, a × that takes it off. "+ Add folder"
+// (or Choose… / Change… for a single folder) opens the system's picker.
 component FolderList inherits VerticalLayout {
     in property <PrefItem> item;
     in property <bool> bright;
-    property <int> selected: -1;
-    property <int> hovered: -1;
     property <bool> fixed: item.action == "fixed";
-    property <int> shown: hovered >= 0 && hovered < item.paths.length ? hovered
-        : selected >= 0 && selected < item.paths.length ? selected : -1;
-    spacing: 6px;
     HorizontalLayout {
-        alignment: start;
+        height: 32px;
         spacing: 6px;
         // A stage's sidebar icon beside its name.
         if item.chosen != 0: VerticalLayout { alignment: center; StageIcon { kind: item.chosen; } }
-        Text { text: item.title; color: Theme.text; font-size: bright ? 15px : 14px; font-weight: 500; vertical-alignment: center; }
+        Text { text: item.title; color: Theme.text; font-size: 13px; vertical-alignment: center; }
         if item.detail != "": VerticalLayout {
             alignment: center;
             InfoButton { text: item.detail; }
         }
-    }
-    Rectangle {
-        // One line for a single folder, room for a few otherwise.
-        height: item.on ? 32px : max(3, item.choices.length) * 26px + 6px;
-        border-radius: Theme.radius;
-        background: Theme.well;
-        border-width: 1px;
-        border-color: Theme.separator;
-        clip: true;
-        if item.choices.length == 0: Text {
-            x: 10px;
-            height: 30px;
-            y: 1px;
-            text: item.on ? "No folder chosen" : "No folders yet";
-            color: Theme.text-dim;
-            font-size: 12px;
-            vertical-alignment: center;
-        }
-        VerticalLayout {
-            padding: 3px;
-            alignment: start;
-            for name[i] in item.choices: Rectangle {
-                property <bool> hover: rta.has-hover;
-                changed hover => {
-                    if hover {
-                        root.hovered = i;
-                    } else if root.hovered == i {
-                        root.hovered = -1;
-                    }
+        Rectangle { horizontal-stretch: 1; }
+        // A single folder: its picker sits on the title's line.
+        if item.on && !fixed: VerticalLayout {
+            alignment: center;
+            Rectangle {
+                width: pick.preferred-width;
+                height: 22px;
+                pick := Text {
+                    text: item.choices.length == 0 ? "Choose…" : "Change…";
+                    color: pta.has-hover ? Theme.text : Theme.lilac-text;
+                    font-size: 12px;
+                    vertical-alignment: center;
                 }
-                height: 26px;
-                border-radius: 4px;
-                background: i == root.selected ? Theme.selection-idle : rta.has-hover ? Theme.n-232326 : transparent;
-                rta := TouchArea {
-                    clicked => { root.selected = i; }
-                    double-clicked => { Preferences.pressed(item.id + "#reveal:" + item.paths[i]); }
-                }
-                HorizontalLayout {
-                    padding-left: 8px;
-                    padding-right: 6px;
-                    spacing: 8px;
-                    VerticalLayout { alignment: center; FolderIcon { } }
-                    Text { text: name; color: Theme.text; font-size: 13px; vertical-alignment: center; overflow: elide; horizontal-stretch: 1; }
-                    // Show in Finder, as djay's arrow does.
-                    VerticalLayout {
-                        alignment: center;
-                        Rectangle {
-                            width: 16px;
-                            height: 16px;
-                            Path {
-                                width: 16px;
-                                height: 16px;
-                                viewbox-width: 16;
-                                viewbox-height: 16;
-                                stroke: ata.has-hover ? Theme.text : Theme.text-dim;
-                                stroke-width: 1.2px;
-                                fill: transparent;
-                                commands: "M 8 1.5 A 6.5 6.5 0 1 1 7.99 1.5 Z M 4.5 8 L 11 8 M 8.5 5.5 L 11 8 L 8.5 10.5";
-                            }
-                            ata := TouchArea {
-                                mouse-cursor: pointer;
-                                clicked => { Preferences.pressed(item.id + "#reveal:" + item.paths[i]); }
-                            }
-                        }
-                    }
-                }
+                pta := TouchArea { mouse-cursor: pointer; clicked => { Preferences.pressed(item.id + "#add"); } }
             }
         }
     }
-    HorizontalLayout {
-        spacing: 10px;
+    if item.choices.length == 0 && !item.on: Text {
+        height: 26px;
+        text: "No folders yet";
+        color: Theme.text-dim;
+        font-size: 12px;
+        vertical-alignment: center;
+    }
+    for name[i] in item.choices: Rectangle {
+        height: 30px;
+        rta := TouchArea {
+            double-clicked => { Preferences.pressed(item.id + "#reveal:" + item.paths[i]); }
+        }
         HorizontalLayout {
-            spacing: -1px;
-            ListButton {
-                // On a single folder, + picks another in its place.
-                enabled: !fixed;
-                clicked => { Preferences.pressed(item.id + "#add"); }
+            spacing: 8px;
+            Rectangle {
+                width: 16px;
+                // The × takes the folder icon's place while pointed at.
+                if !(rta.has-hover || xta.has-hover) || fixed: FolderIcon { }
+                if (rta.has-hover || xta.has-hover) && !fixed: CloseIcon { size: 9px; color: xta.has-hover ? Theme.text : Theme.text-dim; }
+                xta := TouchArea {
+                    enabled: !fixed;
+                    mouse-cursor: pointer;
+                    clicked => { Preferences.pressed(item.id + "#remove:" + i); }
+                }
             }
-            ListButton {
-                minus: true;
-                enabled: !fixed && root.selected >= 0 && root.selected < item.choices.length;
-                clicked => {
-                    Preferences.pressed(item.id + "#remove:" + root.selected);
-                    root.selected = -1;
+            Text { text: name; color: Theme.text; font-size: 13px; vertical-alignment: center; }
+            Text {
+                text: item.paths[i];
+                color: Theme.text-dim;
+                font-size: 11px;
+                vertical-alignment: center;
+                horizontal-alignment: right;
+                overflow: elide;
+                horizontal-stretch: 1;
+            }
+            // Show in Finder.
+            VerticalLayout {
+                alignment: center;
+                Rectangle {
+                    width: 16px;
+                    height: 16px;
+                    Path {
+                        width: 16px;
+                        height: 16px;
+                        viewbox-width: 16;
+                        viewbox-height: 16;
+                        stroke: ata.has-hover ? Theme.text : Theme.text-dim;
+                        stroke-width: 1.2px;
+                        fill: transparent;
+                        commands: "M 8 1.5 A 6.5 6.5 0 1 1 7.99 1.5 Z M 4.5 8 L 11 8 M 8.5 5.5 L 11 8 L 8.5 10.5";
+                    }
+                    ata := TouchArea {
+                        mouse-cursor: pointer;
+                        clicked => { Preferences.pressed(item.id + "#reveal:" + item.paths[i]); }
+                    }
                 }
             }
         }
-        Text {
-            text: shown >= 0 ? item.paths[shown] : "";
-            color: Theme.text-dim;
-            font-size: 11px;
-            vertical-alignment: center;
-            overflow: elide;
-            horizontal-stretch: 1;
+    }
+    if item.on && item.choices.length == 0: Text {
+        height: 26px;
+        text: "None";
+        color: Theme.text-dim;
+        font-size: 12px;
+        vertical-alignment: center;
+    }
+    if !item.on && !fixed: Rectangle {
+        height: 30px;
+        HorizontalLayout {
+            alignment: start;
+            Text {
+                text: "+ Add folder";
+                color: ata2.has-hover ? Theme.text : Theme.lilac-text;
+                font-size: 12px;
+                vertical-alignment: center;
+            }
         }
+        ata2 := TouchArea { mouse-cursor: pointer; clicked => { Preferences.pressed(item.id + "#add"); } }
     }
 }
 
@@ -1177,16 +1185,6 @@ export component PrefRow inherits Rectangle {
         }
         if item.kind == 17: HorizontalLayout {
             spacing: 10px;
-            Rectangle {
-                width: 12px;
-                Text {
-                    text: item.action;
-                    color: Theme.text-dim;
-                    font-size: 11px;
-                    vertical-alignment: center;
-                    horizontal-alignment: center;
-                }
-            }
             // The source's logo (or its initial), with its state as a dot
             // on the corner: green signed in, amber needs a look.
             VerticalLayout {
@@ -1207,7 +1205,8 @@ export component PrefRow inherits Rectangle {
                             vertical-alignment: center;
                         }
                     }
-                    if item.chosen != 0: Rectangle {
+                    // A source switched off shows no state.
+                    if item.chosen != 0 && item.on: Rectangle {
                         x: parent.width - 8px;
                         y: parent.height - 8px;
                         width: 10px;
@@ -1229,7 +1228,7 @@ export component PrefRow inherits Rectangle {
                 overflow: elide;
             }
             Text {
-                text: item.detail;
+                text: item.on ? item.detail : "";
                 color: Theme.text-dim;
                 font-size: 12px;
                 vertical-alignment: center;
@@ -1240,6 +1239,21 @@ export component PrefRow inherits Rectangle {
             if item.chosen2 != 0: VerticalLayout {
                 alignment: center;
                 Switch { on: item.on; toggled(on) => { Preferences.toggled(item.id, on); } }
+            }
+            // A source with options: a chevron that turns down while they
+            // show (the row opens them).
+            Rectangle {
+                width: 12px;
+                if item.action != "": Path {
+                    width: 10px;
+                    height: 10px;
+                    viewbox-width: 10;
+                    viewbox-height: 10;
+                    fill: transparent;
+                    stroke: Theme.text-dim;
+                    stroke-width: 1.5px;
+                    commands: item.action == "▾" ? "M 2 3.5 L 5 6.5 L 8 3.5" : "M 3.5 2 L 6.5 5 L 3.5 8";
+                }
             }
         }
         if item.kind == 21: FolderList { item: item; bright: bright; }
