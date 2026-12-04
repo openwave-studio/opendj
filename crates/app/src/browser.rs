@@ -1863,9 +1863,11 @@ impl Browser {
         let shown: Vec<bool> = names
             .iter()
             .map(|n| {
-                !hidden.iter().any(|h| h == n)
-                    && !off_rail.contains(n)
-                    && (!crate::edition::LITE || LITE_SOURCES.contains(&n.as_str()))
+                // The Library always shows, even if hidden before.
+                n == SOURCE_NAMES[0]
+                    || !hidden.iter().any(|h| h == n)
+                        && !off_rail.contains(n)
+                        && (!crate::edition::LITE || LITE_SOURCES.contains(&n.as_str()))
             })
             .collect();
         app.set_sources_shown(std::rc::Rc::new(slint::VecModel::from(shown)).into());
@@ -5432,7 +5434,13 @@ impl Browser {
             }
         }
         for _ in 0..enter.max(0) {
-            if app.global::<BrowserFocus>().get_pane() != BrowserPane::Content {
+            // As the browse press: from the tracks, where there is nothing
+            // further right, back to the folders, so a controller with only
+            // a press still reaches both. It never loads.
+            if app.global::<BrowserFocus>().get_pane() == BrowserPane::Content {
+                app.global::<BrowserFocus>()
+                    .invoke_focus(BrowserPane::Folders);
+            } else {
                 self.navigate_browser(3, 1);
             }
         }
