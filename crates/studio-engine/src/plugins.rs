@@ -10,7 +10,7 @@ use std::time::Duration;
 use opendj_plugin_host::{Descriptor, Helper, Plugin};
 
 use crate::clip::{DeviceInfo, PluginFormat, PluginRef, Track};
-use crate::control::Controls;
+use crate::control::{Controls, PluginKnob, PluginKnobs, PluginPage};
 use crate::engine::{Command, PluginSlot, MAX_BLOCK};
 
 /// How long scanning one plug-in file may take.
@@ -142,6 +142,62 @@ impl Book {
     }
 }
 
+/// The running plug-ins' knobs, for a control surface (Push's Device mode).
+struct Knobs(Arc<Mutex<Book>>);
+
+impl Knobs {
+    fn with<R>(&self, track: usize, device: usize, f: impl FnOnce(&Helper) -> R) -> Option<R> {
+        let book = self.0.lock().ok()?;
+        let e = book
+            .entries
+            .iter()
+            .find(|e| e.track == track && e.device == device && e.inner.is_none())?;
+        e.helper.as_ref().filter(|h| !h.is_gone()).map(f)
+    }
+}
+
+impl PluginKnobs for Knobs {
+    fn knobs(&self, track: usize, device: usize) -> Option<PluginPage> {
+        self.with(track, device, |h| {
+            let info = h.info();
+            let (seq, values) = h.param_values();
+            let knobs = info
+                .params
+                .iter()
+                .enumerate()
+                .map(|(i, p)| {
+                    // None read back yet: as it loaded.
+                    let v = values
+                        .get(i)
+                        .filter(|_| seq != 0)
+                        .map_or(p.value, |v| *v as f64);
+                    let span = p.max - p.min;
+                    PluginKnob {
+                        name: p.name.clone(),
+                        value: if span > 0.0 {
+                            ((v - p.min) / span).clamp(0.0, 1.0) as f32
+                        } else {
+                            0.0
+                        },
+                    }
+                })
+                .collect();
+            PluginPage {
+                knobs,
+                pages: info.pages.clone(),
+            }
+        })
+    }
+
+    fn set(&self, track: usize, device: usize, index: usize, value: f32) {
+        self.with(track, device, |h| {
+            if let Some(p) = h.info().params.get(index) {
+                h.set_param(index, (p.min + (p.max - p.min) * value as f64) as f32);
+            }
+        });
+    }
+}
+
 /// The helper binary: next to the studio's own, else (run from source) one
 /// built with another profile in the same target folder.
 pub fn helper_path() -> Option<PathBuf> {
@@ -163,8 +219,12 @@ impl Plugins {
     /// Starts every plug-in in `tracks`, each on its own thread; they reach
     /// the audio thread as they come up.
     pub fn start(tracks: &[Track], rate: u32, controls: Arc<Controls>) -> Plugins {
+        let entries: Arc<Mutex<Book>> = Arc::default();
+        // Only the book: the controls holding the plug-ins (which hold the
+        // controls) would keep both alive for good.
+        controls.set_plugin_knobs(Arc::new(Knobs(entries.clone())));
         let plugins = Plugins {
-            entries: Arc::default(),
+            entries,
             controls,
             helper: helper_path(),
             rate,

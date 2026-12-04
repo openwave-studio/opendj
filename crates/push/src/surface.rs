@@ -1216,6 +1216,64 @@ mod tests {
     }
 
     #[test]
+    fn device_mode_turns_a_plug_ins_macros_then_its_pages() {
+        use crate::clip::DeviceInfo;
+        use crate::control::{PluginKnob, PluginKnobs, PluginPage};
+        use std::sync::{Arc, Mutex};
+        struct Fake(Mutex<Vec<f32>>);
+        impl PluginKnobs for Fake {
+            fn knobs(&self, track: usize, device: usize) -> Option<PluginPage> {
+                let v = self.0.lock().unwrap();
+                (track == 0 && device == 0).then(|| PluginPage {
+                    knobs: v
+                        .iter()
+                        .enumerate()
+                        .map(|(i, &value)| PluginKnob {
+                            name: format!("K{i}"),
+                            value,
+                        })
+                        .collect(),
+                    pages: vec![String::new(), "Filter".into()],
+                })
+            }
+            fn set(&self, _: usize, _: usize, index: usize, value: f32) {
+                self.0.lock().unwrap()[index] = value;
+            }
+        }
+        let mut set = crate::clip::demo_set();
+        set[0].devices = vec![DeviceInfo {
+            name: "Pigments".into(),
+            kind: "VST3".into(),
+            on: true,
+            plugin: None,
+            builtin: None,
+        }];
+        let (tx, _rx) = rtrb::RingBuffer::new(64);
+        let monitor = Studio::new(&set, 48_000.0, 120.0).1.monitor;
+        let c = Controls::new(&set, &[0xff0000; 4], tx, monitor);
+        let fake = Arc::new(Fake(Mutex::new(vec![0.5; 20])));
+        c.set_plugin_knobs(fake.clone());
+        let mut s = Surface::new();
+        s.input(&[0xB0, LOWER_FIRST + 1, 127], &c);
+        let knobs = s.device_knobs(&c);
+        assert_eq!(knobs.len(), 8);
+        assert_eq!(
+            (knobs[0].name.as_str(), knobs[0].text.as_str()),
+            ("K0", "50%")
+        );
+        let (upper, _) = s.menus(&c).unwrap();
+        let pages: Vec<&str> = upper.iter().map(|m| m.label.as_str()).collect();
+        assert_eq!(pages, ["Macros", "Filter", "Page 3"]);
+        // Turning the first encoder turns the plug-in's first knob.
+        s.input(&[0xB0, ENCODER_FIRST, 10], &c);
+        assert!(fake.0.lock().unwrap()[0] > 0.5);
+        // Page 3: the last four knobs.
+        s.input(&[0xB0, UPPER_FIRST + 2, 127], &c);
+        assert_eq!(s.device_knobs(&c)[0].name, "K16");
+        assert_eq!(s.device_knobs(&c).len(), 4);
+    }
+
+    #[test]
     fn pad_pressure_reaches_the_note_the_pad_plays() {
         let (c, mut rx) = controls();
         let mut s = Surface::new();

@@ -130,8 +130,38 @@ fn floats<const N: usize>(v: f32) -> [AtomicU32; N] {
     std::array::from_fn(|_| AtomicU32::new(v.to_bits()))
 }
 
+/// One of a plug-in's knobs, as a control surface shows it.
+#[derive(Clone, Debug, PartialEq)]
+pub struct PluginKnob {
+    pub name: String,
+    /// Where it sits, 0..1.
+    pub value: f32,
+}
+
+/// A device's plug-in knobs for a control surface: the knobs the plug-in
+/// shares in order (its macros first: the eight an instrument deck shows,
+/// then the rest), and a name for each page of eight where its maker gave
+/// one.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct PluginPage {
+    pub knobs: Vec<PluginKnob>,
+    pub pages: Vec<String>,
+}
+
+/// Where a control surface reads and turns the running plug-ins' knobs
+/// (the set's `Plugins`, which live outside the controls).
+pub trait PluginKnobs: Send + Sync {
+    /// The knobs of the plug-in at `device` on `track`; None when it isn't
+    /// a running plug-in.
+    fn knobs(&self, track: usize, device: usize) -> Option<PluginPage>;
+    /// Sets knob `index` to `value` (0..1).
+    fn set(&self, track: usize, device: usize, index: usize, value: f32);
+}
+
 pub struct Controls {
     commands: Mutex<rtrb::Producer<Command>>,
+    /// The running plug-ins' knobs, once the set's plug-ins started.
+    plugin_knobs: Mutex<Option<Arc<dyn PluginKnobs>>>,
     pub monitor: Arc<Monitor>,
     pub tracks: Vec<TrackInfo>,
     /// The clips, as last sent to the audio thread.
@@ -249,6 +279,7 @@ impl Controls {
         });
         Controls {
             commands: Mutex::new(commands),
+            plugin_knobs: Mutex::new(None),
             monitor,
             tracks,
             set: Mutex::new(set.to_vec()),
@@ -376,6 +407,29 @@ impl Controls {
             if now != was {
                 self.edit_io(t, |io| io.armed = now);
             }
+        }
+    }
+
+    /// Lets control surfaces reach the running plug-ins' knobs.
+    pub fn set_plugin_knobs(&self, knobs: Arc<dyn PluginKnobs>) {
+        if let Ok(mut k) = self.plugin_knobs.lock() {
+            *k = Some(knobs);
+        }
+    }
+
+    /// The knobs of the plug-in at `device` on `track`, if it runs.
+    pub fn plugin_knobs(&self, track: usize, device: usize) -> Option<PluginPage> {
+        let k = self.plugin_knobs.lock().ok()?.clone()?;
+        k.knobs(track, device)
+    }
+
+    /// Turns knob `index` of the plug-in at `device` on `track` to `value`
+    /// (0..1).
+    pub fn set_plugin_knob(&self, track: usize, device: usize, index: usize, value: f32) {
+        let k = self.plugin_knobs.lock().ok().and_then(|k| k.clone());
+        if let Some(k) = k {
+            k.set(track, device, index, value.clamp(0.0, 1.0));
+            self.bump();
         }
     }
 
