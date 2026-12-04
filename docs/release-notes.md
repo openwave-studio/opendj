@@ -46,7 +46,7 @@ openDJ 0.9.7 is another test release on the way to 1.0. openDJ Studio now comes 
 - **Per-row feel**: range, smoothing for knobs and faders, and speed for endless encoders.
 - **Lights**: a Light column turns a control's light on or off, and a light panel picks what it follows (the function or a level meter for a deck or the master) and its colour.
 - **Learned pads let go**: pads learned in Map MIDI on controllers that send Note Off no longer stay held (thanks to the SMAYKDJ fork).
-- **Shared Browse actions** and a category for every controller, so a controller browses the library, instrument presets or what has focus.
+- **Shared Browse actions** and a category for every controller, so a controller browses the library, instrument presets or what has focus. The DDJ-FLX4's BROWSE knob uses them and works as before.
 - **New Beta mappings**: Akai APC Key 25 mk2 and APC mini mk2 for the instrument deck and Groove Box.
 - **DDJ-FLX10**: BEAT FX ON/OFF works, and Windows ASIO drivers that only offer 24-bit audio (such as the FLX10's) now open.
 - **Mapping downloads**: every MIDI mapping is a download on opendj.app, and Settings › Controllers can add one from a file.
@@ -54,6 +54,7 @@ openDJ 0.9.7 is another test release on the way to 1.0. openDJ Studio now comes 
 **Library and sources**
 
 - **"Collection" is now Library**: the sidebar's top item is All Tracks, Collection Health is Library Health, and Settings › Collection is Settings › Library.
+- **Browser panels stay docked**: the lists and side panels no longer fold away on narrower windows. A **Hide Lists / Show Lists** button in the footer hides the lists for the current layout.
 - **Rail source menu** lists only sources switched on, with **More sources…** for the rest.
 - **YouTube chapters**: File › Export › YouTube Chapters… saves a History session's tracklist as chapters timed from play times, or a recorded mix's from its cue sheet.
 - **Download Wanted tracks from TIDAL** (with the TIDAL add-on) when the same recording is found.
