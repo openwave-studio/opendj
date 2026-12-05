@@ -92,6 +92,7 @@ export default defineConfig({
           ],
         },
         { label: 'Developer guide', items: ['dev/build', 'dev/mapping-format', 'dev/controller-mappings'] },
+        { label: 'Specs', items: ['spec/controller-mappings'] },
       ],
     }),
   ],

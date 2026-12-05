@@ -23,7 +23,12 @@ issue, and we can ship it from there.
   `crates/controllers/src/prelude.js`. A Mixxx mapping that works in Mixxx
   should work here unchanged. openDJ's own format, `.opendj-mapping`, is a
   superset (see [Controller mapping format](mapping-format.md)); use it only
-  when you need what Mixxx can't say.
+  when you need what Mixxx can't say. Version 2 of it is the open
+  [controller mapping spec](../spec/controller-mappings.md): device files with
+  control names, typed modifiers (hold, toggle, latch, cycle, radio, timed,
+  chord) and conditions on app state. openDJ runs version 2 files too, and
+  `opendj mapping validate|convert|test` checks, converts and tries them from
+  a terminal (see [Command line](../guide/command-line.md#controller-mappings)).
 - **Files.** Everything shipped lives in `res/controllers/`: the
   `<Brand> <Model>.midi.xml` file and its `<Brand>-<Model>-scripts.js`. USB
   HID controllers use `.hid.xml` with a script built on

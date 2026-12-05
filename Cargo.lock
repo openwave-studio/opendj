@@ -6246,6 +6246,8 @@ checksum = "cc4e190f5d26ca7051642629da2c52fc03bde85a03197c99408dcd291734c855"
 dependencies = [
  "equivalent",
  "hashbrown 0.17.1",
+ "serde",
+ "serde_core",
 ]
 
 [[package]]
@@ -8286,6 +8288,7 @@ dependencies = [
  "midir",
  "opendj-control",
  "opendj-engine",
+ "opendj-mapping",
  "opendj-script",
  "roxmltree",
  "rquickjs",
@@ -8367,12 +8370,24 @@ dependencies = [
 ]
 
 [[package]]
+name = "opendj-mapping"
+version = "0.1.0"
+dependencies = [
+ "indexmap",
+ "roxmltree",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "opendj-mcp"
 version = "0.9.7"
 dependencies = [
  "chrono",
+ "opendj-controllers",
  "opendj-engine",
  "opendj-library",
+ "opendj-mapping",
  "serde_json",
 ]
 

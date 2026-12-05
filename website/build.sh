@@ -8,7 +8,7 @@ cd "$(dirname "$0")"
 
 rm -rf dist
 mkdir -p dist
-cp -R index.html 404.html favicon.ico style.css home.css main.js _headers assets tutorials about releases privacy stats gear dist/
+cp -R index.html 404.html favicon.ico style.css home.css main.js _headers assets tutorials about releases privacy stats gear schema dist/
 
 cd docs
 npm ci --no-audit --no-fund
