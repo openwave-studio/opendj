@@ -36,6 +36,8 @@ export struct PrefItem {
     // `action` (none when there's nothing to open; the row presses id +
     // "#fold"), a status dot (`chosen` 0 grey, 1 green, 2 orange), the
     // name, what it's doing in `detail`, and a switch putting it in the rail (`on`),
+    // `choices[0]` in an ⓘ beside the name and `choices2[0]` as a grey
+    // button (a streaming service's Sign out, pressing id + "#sign-out"),
     // or with `value` "star" a star (an instrument on Settings ›
     // Instruments: a Jam list favorite), 21
     // a list of folders by name (`choices`, their whole paths in `paths`)
@@ -1316,14 +1318,22 @@ export component PrefRow inherits Rectangle {
                     }
                 }
             }
-            Text {
-                text: item.title;
+            HorizontalLayout {
                 width: 150px;
-                color: Theme.text;
-                font-size: 14px;
-                font-weight: 500;
-                vertical-alignment: center;
-                overflow: elide;
+                spacing: 6px;
+                Text {
+                    text: item.title;
+                    color: Theme.text;
+                    font-size: 14px;
+                    font-weight: 500;
+                    vertical-alignment: center;
+                    overflow: elide;
+                }
+                if item.choices.length > 0: VerticalLayout {
+                    alignment: center;
+                    InfoButton { text: item.choices[0]; }
+                }
+                Rectangle { horizontal-stretch: 1; }
             }
             Text {
                 text: item.on || item.value == "star" ? item.detail : "";
@@ -1336,6 +1346,13 @@ export component PrefRow inherits Rectangle {
             // A source that always shows (the Library) has no switch; an
             // instrument (Instruments & plugins › Hardware synths) has a
             // star for the Jam list's Favorites instead.
+            if item.on && item.choices2.length > 0 && item.value != "star": VerticalLayout {
+                alignment: center;
+                SmallButton {
+                    text: item.choices2[0];
+                    clicked => { Preferences.pressed(item.id + "#sign-out"); }
+                }
+            }
             if item.chosen2 != 0 && item.value != "star": VerticalLayout {
                 alignment: center;
                 Switch { on: item.on; toggled(on) => { Preferences.toggled(item.id, on); } }

@@ -3993,7 +3993,8 @@ impl Prefs {
             return;
         }
         if let Some(source) = id
-            .strip_prefix("stream_sign_out:")
+            .strip_prefix("source:")
+            .and_then(|i| i.strip_suffix("#sign-out"))
             .and_then(|i| i.parse().ok())
         {
             if let Some(app) = self.app.upgrade() {
