@@ -21,7 +21,7 @@ SITE = pathlib.Path(__file__).resolve().parent.parent
 HEADER = re.compile(r'<header class="nav">.*?</header>', re.S)
 FOOTER = re.compile(r'<footer class="footer">.*?</footer>', re.S)
 # First path segment -> the nav item it belongs to.
-SECTIONS = {"gear": "gear", "docs": "learn", "tutorials": "learn", "faq": "learn",
+SECTIONS = {"features": "features", "gear": "gear", "docs": "learn", "tutorials": "learn", "faq": "learn",
             "make": "make", "apps": "community", "credits": "community", "community": "community", "about": "community"}
 
 

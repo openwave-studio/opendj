@@ -144,6 +144,7 @@ def main_text(page):
 
 
 SITE_PAGES = [
+    ("Features", "/features/", None, "Everything openDJ does, one page per area: decks, library, analysis, stems, effects, Jam, Automix, imports."),
     ("Make it yours", "/make/", "make/index.html",
      "Customize openDJ (skins, scripts, mappings) or build your own DJ app from its crates."),
     ("Questions", "/faq/", "faq/index.html", "Frequently asked questions about openDJ."),
