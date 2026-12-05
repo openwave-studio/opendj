@@ -2000,6 +2000,13 @@ export global PhraseBars {
     in property <int> label: 1;
 }
 
+// Smart Cues: hot cues placed from the track's phrases (Settings ›
+// Decks › Smart Cues), switched from the 2-Deck deck bar too.
+export global SmartCuesUi {
+    in property <bool> on;
+    callback toggle();
+}
+
 export global PhraseView {
     in property <bool> visible: true;
     in property <bool> waveform-visible: true;
@@ -4107,7 +4114,7 @@ export component Pads inherits HorizontalLayout {
     property <int> cue-bank: Controls.value(hotcue-page-index, Controls.tick);
     property <bool> hold: false;
     property <bool> hold2: false;
-    // A Hot cues page is open (the bar shows ✦ Auto cues).
+    // A Hot cues page is open (the bar shows ✦ Smart Cues).
     out property <bool> on-hotcues: page == 0 || (two && page2 == 0);
     // The open page has a setting (Bank, ×1, Match, Roll).
     property <bool> has-setting: page == 2 || page == 3 || page == 5 || page == 8 || page == 9
@@ -4831,7 +4838,7 @@ component BarSegment inherits Rectangle {
 }
 
 // The 2-Deck deck's bar along its foot, from the tempo column to the jog:
-// SYNC under the tempo fader, ✦ Auto cues (Hot cues only), then
+// SYNC under the tempo fader, ✦ Smart Cues (Hot cues only), then
 // the loop and Instrumental | Acapella on the inner side. Segments keep
 // their widths; the space between them takes the rest, and labels go when
 // it runs out. Deck B is the mirror image.
@@ -4857,7 +4864,7 @@ component DeckBar inherits Rectangle {
     }
     Rectangle { y: 1px; height: 1px; background: Theme.key-hi; }
     Rectangle { y: 0px; height: 1px; background: Theme.key-bed; }
-    // SYNC and Auto cues from the outer edge in.
+    // SYNC and Smart Cues from the outer edge in.
     SyncButton {
         x: mirrored ? root.width - root.sync-w : 0px;
         y: 1px;
@@ -4877,10 +4884,12 @@ component DeckBar inherits Rectangle {
         width: root.auto-w;
         height: root.height - 1px;
         icon: "✦";
-        text: "Auto cues";
+        text: "Smart Cues";
         compact: root.compact;
-        tip: "Auto cues";
-        tip-body: "Fill the pads from the track's phrases. (Not hooked up yet.)";
+        on: SmartCuesUi.on;
+        tip: "Smart Cues";
+        tip-body: "Hot cues placed from the track's phrases: Start, Intro end, All in, Build, Drop, Break, Drop 2 and Outro. Your own cues stay. They're saved once you change one.";
+        clicked => { SmartCuesUi.toggle(); }
     }
     if hotcues: Rectangle { x: mirrored ? root.width - root.sync-w - 2px - root.auto-w : root.sync-w + 1px + root.auto-w; y: 1px; width: 1px; background: Theme.key-bed; }
     // The loop and the stem buttons on the inner side.

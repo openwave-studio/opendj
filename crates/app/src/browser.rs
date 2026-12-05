@@ -64,6 +64,7 @@ mod rules;
 mod sets;
 mod side_tabs;
 mod sidelist;
+mod smart_cues;
 mod spotify_export;
 mod staging;
 mod stem_files;
@@ -81,6 +82,7 @@ mod youtube_chapters;
 
 pub use filters::{with_crates, DEFAULT_PINNED};
 pub use lyrics::wave::set_shown as set_wave_lyrics;
+pub use smart_cues::chosen as smart_cues_chosen;
 pub use wanted::TIDAL_SITE;
 
 use crate::analysis_queue::AnalysisQueue;
@@ -566,6 +568,12 @@ struct CueWatch {
     track: Option<(usize, std::time::Instant)>,
     /// The cues as last saved or loaded.
     saved: Vec<Hotcue>,
+    /// Smart cues on the pads, not saved until the DJ keeps them (see
+    /// `smart_cues`).
+    smart: Vec<Hotcue>,
+    /// The Smart Cues settings (bank, number) `smart` was placed with;
+    /// None before they were placed or while Smart Cues are off.
+    smart_for: Option<(usize, usize)>,
     /// Seconds played since it was loaded, and whether that was recorded.
     played: f64,
     recorded: bool,
@@ -4971,6 +4979,8 @@ impl Browser {
                 .track
                 .is_some_and(|(_, at)| at.elapsed() > std::time::Duration::from_millis(500));
             if settled {
+                self.place_smart_cues(d, t);
+                let w = &mut self.watch[d];
                 let pads = self.hotcues[d].len();
                 let mut now: Vec<Hotcue> = self.hotcues[d]
                     .iter()
@@ -4984,6 +4994,7 @@ impl Browser {
                         let kept = w
                             .saved
                             .iter()
+                            .chain(&w.smart)
                             .find(|c| c.number == n && (c.seconds - seconds).abs() < 1e-6);
                         Hotcue {
                             number: n,
@@ -4997,6 +5008,7 @@ impl Browser {
                 // Cues the deck has no pad for (memory cues, and hot cues
                 // past the last pad) stay as they were.
                 now.extend(w.saved.iter().filter(|c| c.number >= pads).cloned());
+                smart_cues::settle(w, &mut now);
                 if now != w.saved {
                     w.saved = now.clone();
                     if let Some(db) = &mut self.db {

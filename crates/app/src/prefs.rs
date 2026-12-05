@@ -160,6 +160,7 @@ fn page_tabs(page: i32) -> Vec<(&'static str, Vec<(i32, usize)>)> {
         DECKS_PAGE => vec![
             ("Playing", vec![(DECKS, 0)]),
             ("Tempo and key", vec![(DECKS, 1)]),
+            ("Smart Cues", vec![(DECKS, 3)]),
         ],
         MIXER_PAGE => vec![("", vec![(MIXER, 0)])],
         // The decks' header joins the decks' looks.
@@ -1868,6 +1869,45 @@ impl Prefs {
                         },
                     ]);
                 }
+                if shows(3) {
+                    let on = crate::browser::smart_cues_chosen().is_some();
+                    items.push(switch(
+                        "smart_cues",
+                        "Smart Cues",
+                        "Hot cues placed from each track's phrases when it loads: Start, Intro \
+                         end, All in, Build, Drop, Break, Drop 2 and Outro, always on the same \
+                         pads. Your own cues stay. Smart cues aren't saved until you change one.",
+                        on,
+                    ));
+                    if on {
+                        items.extend([
+                            PrefItem {
+                                choices: strings(&["Bank A", "Bank B"]),
+                                chosen: settings::number("smart_cues_bank", 1.0).clamp(0.0, 1.0)
+                                    as i32,
+                                ..item(
+                                    "smart_cues_bank",
+                                    SEGMENTED,
+                                    "Bank",
+                                    "Bank B keeps pads 1-8 for your own cues. In Bank A, a pad \
+                                     with your own cue keeps it.",
+                                )
+                            },
+                            PrefItem {
+                                choices: strings(&["1", "2", "3", "4", "5", "6", "7", "8"]),
+                                chosen: settings::number("smart_cues_count", 8.0).clamp(1.0, 8.0)
+                                    as i32
+                                    - 1,
+                                ..item(
+                                    "smart_cues_count",
+                                    MENU,
+                                    "Number of cues",
+                                    "How many of the eight to place, from Start on.",
+                                )
+                            },
+                        ]);
+                    }
+                }
                 items
             }
             MIXER => self.mixer_general(),
@@ -3325,6 +3365,11 @@ impl Prefs {
             "pfl_on_load" => self.set("[Controls]", "pfl_on_load", f(on)),
             "bpm_match_on_load" => self.set("[Controls]", "bpm_match_on_load", f(on)),
             "sync_on_play" => self.set("[Controls]", "sync_on_play", f(on)),
+            "smart_cues" => {
+                if let Some(app) = self.app.upgrade() {
+                    app.global::<crate::SmartCuesUi>().set_on(on);
+                }
+            }
             "phase_meter" => {
                 if let Some(app) = self.app.upgrade() {
                     app.global::<BeatCounter>().set_phase_meter(on);
@@ -3640,6 +3685,12 @@ impl Prefs {
                 }
             }
             crate::track_end::STYLE_KEY => crate::track_end::choose_style(index),
+            "smart_cues_bank" => {
+                settings::set(id, json!(index.min(1)));
+            }
+            "smart_cues_count" => {
+                settings::set(id, json!(index.min(7) + 1));
+            }
             "beat_counter" => {
                 settings::set("beat_counter", json!(index.min(2)));
                 if let Some(app) = self.app.upgrade() {
