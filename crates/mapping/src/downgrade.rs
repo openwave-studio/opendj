@@ -92,7 +92,7 @@ fn convert(m: &Mapping, device: Option<&Device>, runtime: bool) -> Downgraded {
     if let Some(d) = m.deck_order {
         o.insert("deck_order".into(), json!(d));
     }
-    let mut rows = Vec::new();
+    let mut rows;
     if runtime {
         o.insert("modifiers".into(), Value::Object(cx.runtime_modifiers()));
         // The rows a version 1 mapping would have for `hold` and `toggle`
