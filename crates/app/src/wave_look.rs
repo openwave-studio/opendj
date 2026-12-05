@@ -428,9 +428,20 @@ pub fn palette() -> Palette {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::sync::{Mutex, MutexGuard};
+
+    /// The look lives in statics shared by every test, which run on many
+    /// threads: one test's scheme mid-way through another's broke its
+    /// palette check. Each test that sets them holds this.
+    static LOOK: Mutex<()> = Mutex::new(());
+
+    fn lock() -> MutexGuard<'static, ()> {
+        LOOK.lock().unwrap_or_else(|e| e.into_inner())
+    }
 
     #[test]
     fn scheme_sets_style_and_palette() {
+        let _look = lock();
         COLOR.store(1, Ordering::Relaxed);
         PALETTE.store(1, Ordering::Relaxed);
         assert_eq!(style(), Style::Bands);
@@ -446,6 +457,7 @@ mod tests {
 
     #[test]
     fn saved_schemes_come_back_without_blue() {
+        let _look = lock();
         assert_eq!(color_from_saved(0), 0);
         assert_eq!(color_from_saved(1), 1);
         // The dropped Blue scheme comes back as RGB; Stems keeps its 3.
@@ -460,6 +472,7 @@ mod tests {
 
     #[test]
     fn mono_is_toned_in_its_tint() {
+        let _look = lock();
         COLOR.store(3, Ordering::Relaxed);
         assert_eq!(style(), Style::Tone);
         MONO_TINT.store(1, Ordering::Relaxed);
@@ -478,6 +491,7 @@ mod tests {
 
     #[test]
     fn real_wave_never_with_three_band() {
+        let _look = lock();
         WAVE_SHAPE.store(1, Ordering::Relaxed);
         COLOR.store(0, Ordering::Relaxed);
         assert!(real_wave());
@@ -490,6 +504,7 @@ mod tests {
 
     #[test]
     fn needle_is_center_or_a_quarter_in() {
+        let _look = lock();
         NEEDLE.store(0, Ordering::Relaxed);
         assert_eq!(needle(), 0.5);
         NEEDLE.store(1, Ordering::Relaxed);

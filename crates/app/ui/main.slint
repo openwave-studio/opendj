@@ -2170,6 +2170,12 @@ export component AppWindow inherits Window {
                 AppMenu.activated(AppMenu.quit-action);
                 return accept;
             }
+            // F11 fills the screen on Linux and Windows, as View › Enter
+            // Full Screen says (macOS has ⌃⌘F and the green button).
+            if AppMenu.shown && e.text == Key.F11 && !e.modifiers.control && !e.modifiers.alt && !e.modifiers.shift {
+                AppMenu.activated(AppMenu.full-screen-action);
+                return accept;
+            }
             if MapMode.active && e.text == Key.Escape {
                 MapMode.done();
                 return accept;

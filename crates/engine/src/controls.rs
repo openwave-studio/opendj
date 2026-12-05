@@ -259,13 +259,22 @@ pub(crate) struct DeckControls {
     /// beatlooproll_N_activate by size, plus beatlooproll_activate as size 0
     /// (meaning beatloop_size). Each loops while held.
     pub(crate) rolls: Vec<(f64, ControlHandle, Edge)>,
-    /// SLICER (openDJ's own): while on, the 8 beats from where it was
-    /// switched on loop, one beat on each pad.
+    /// SLICER (openDJ's own): while on, the 4 or 8 beats from where it was
+    /// switched on loop (or move on with the track), an eighth on each pad.
     pub(crate) slicer_enabled: ControlHandle,
-    /// `slicer_N_activate`: plays beat N of the section, in time, while held.
+    /// `slicer_N_activate`: plays slice N of the section, in time, while held.
     pub(crate) slicer_pads: [(ControlHandle, Edge); 8],
-    /// `slicer_N_status`: beat N of the section is playing (the pad's light).
+    /// `slicer_N_status`: slice N of the section is playing (the pad's light).
     pub(crate) slicer_status: [ControlHandle; 8],
+    /// `slicer_loop`: on (the default), the section loops; off, it moves
+    /// on with the track, a section at a time (Ongoing).
+    pub(crate) slicer_loop: ControlHandle,
+    /// `slicer_beats`: the section's length, 4 or 8 beats (the default),
+    /// an eighth of it on each pad.
+    pub(crate) slicer_beats: ControlHandle,
+    /// `slicer_repeat`: what a held pad repeats from its slice's start, in
+    /// beats (1/8 to 1, 1/2 by default), at most the slice.
+    pub(crate) slicer_repeat: ControlHandle,
     /// `freeze_N_activate` (openDJ's own): repeats the Nth eighth of the
     /// beat playing when the first pad went down, while held (slip).
     pub(crate) freeze_pads: [(ControlHandle, Edge); 8],
@@ -566,6 +575,9 @@ impl DeckControls {
             slicer_status: std::array::from_fn(|n| {
                 reg.indicator(g, &format!("slicer_{}_status", n + 1), 1.0)
             }),
+            slicer_loop: reg.create(g, "slicer_loop", 1.0, 0.0, 1.0, Behavior::Toggle),
+            slicer_beats: reg.create(g, "slicer_beats", 8.0, 4.0, 8.0, Behavior::Free),
+            slicer_repeat: reg.create(g, "slicer_repeat", 0.5, 0.125, 1.0, Behavior::Free),
             freeze_pads: std::array::from_fn(|n| {
                 (
                     reg.push(g, &format!("freeze_{}_activate", n + 1)),
