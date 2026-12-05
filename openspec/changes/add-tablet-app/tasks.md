@@ -25,4 +25,4 @@
 - [ ] 3.2 iPhone layout
 - [ ] 3.3 Android tablet build: entry point, APK, Android MIDI, Storage Access Framework
 - [ ] 3.4 Library from the SD card, read-only, with the desktop's analysis, cues and lists
-- [ ] 3.5 The desktop's newer waveform looks (Real wave, Mono)
+- [x] 3.5 The desktop's waveform looks from a Wave menu (RGB in both palettes, 3-Band, Mono), with headroom, RGB's grey fade and white attacks, edge shading, the peak overview and the grid behind

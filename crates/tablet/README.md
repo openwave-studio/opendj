@@ -10,6 +10,9 @@ roll pads, the loop unit, the tempo fader with key lock and the phrase
 counter. Hot cues are kept between launches in `tablet-cues.json` in the
 config folder; beat grids are kept with the analysis. The screen stays
 awake while the app is open, and the sound comes back after a call.
+The Wave menu picks the waveforms' look as the desktop's Wave panel does
+(RGB in either palette, 3-Band or Mono), drawn on the CPU as the
+desktop's shader draws it (`src/wave.rs`).
 
 Controllers, for now: the **Pioneer DDJ-FLX4** (Mixxx's mapping) and the
 **Allen & Heath Xone:K2** (openDJ's two-deck mapping). Their browse knobs

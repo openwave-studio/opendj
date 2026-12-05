@@ -23,7 +23,7 @@ mod folder;
 mod session;
 mod wave;
 
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
 use std::rc::Rc;
@@ -565,6 +565,26 @@ fn main() -> Result<(), slint::PlatformError> {
         phrases: Default::default(),
     }));
     let cue_store = Rc::new(RefCell::new(cues::CueStore::open()));
+    // The waveforms' look, as the desktop's Wave panel.
+    let look = Rc::new(Cell::new(wave::Look::saved()));
+    {
+        let (style, palette) = look.get().picks();
+        window.set_wave_style(style);
+        window.set_wave_palette(palette);
+        let (look, state, window_weak) = (look.clone(), state.clone(), window.as_weak());
+        window.on_wave_look(move |style, palette| {
+            let picked = wave::Look::from_picks(style, palette);
+            look.set(picked);
+            picked.save();
+            // The overviews are drawn again in it.
+            state.borrow_mut().overviews = Default::default();
+            if let Some(w) = window_weak.upgrade() {
+                let (style, palette) = picked.picks();
+                w.set_wave_style(style);
+                w.set_wave_palette(palette);
+            }
+        });
+    }
     let mut cue_keeper = cues::CueKeeper::new(&registry, DECKS);
 
     let load = {
@@ -774,7 +794,12 @@ fn main() -> Result<(), slint::PlatformError> {
                     let (drawn_id, drawn_len, image) = &mut s.overviews[d];
                     if *drawn_id != id || *drawn_len != finest {
                         let half = (width / 2).max(1);
-                        *image = Image::from_rgba8(wave::overview(track, half, overview_height));
+                        *image = Image::from_rgba8(wave::overview(
+                            track,
+                            look.get(),
+                            half,
+                            overview_height,
+                        ));
                         (*drawn_id, *drawn_len) = (id, finest);
                     }
                     let overview = image.clone();
@@ -827,6 +852,7 @@ fn main() -> Result<(), slint::PlatformError> {
                         },
                         wave: Image::from_rgba8(wave::detail(
                             track,
+                            look.get(),
                             seconds,
                             SPAN,
                             width,

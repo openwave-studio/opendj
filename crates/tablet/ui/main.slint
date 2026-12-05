@@ -739,6 +739,105 @@ component Pill inherits Rectangle {
     }
 }
 
+// A row of choices, one picked, as the desktop Wave panel's segments.
+component Segments inherits Rectangle {
+    in property <[string]> choices;
+    in property <int> chosen;
+    callback picked(int);
+    height: 40px;
+    border-radius: Theme.radius;
+    background: Theme.well;
+    HorizontalLayout {
+        padding: 3px;
+        spacing: 3px;
+        for c[i] in root.choices: Rectangle {
+            horizontal-stretch: 1;
+            border-radius: Theme.radius - 2px;
+            background: i == root.chosen ? Theme.accent : seg-touch.pressed ? Theme.control-pressed : transparent;
+            Text {
+                text: c;
+                color: i == root.chosen ? Theme.on-selection : Theme.text;
+                font-size: 14px;
+                font-weight: i == root.chosen ? 600 : 500;
+            }
+            seg-touch := TouchArea {
+                clicked => {
+                    root.picked(i);
+                }
+            }
+        }
+    }
+}
+
+// The waveforms' look, as the desktop's Wave panel: STYLE, and for RGB
+// its COLOR.
+component WaveMenu inherits Rectangle {
+    in property <int> wave-style;
+    in property <int> wave-palette;
+    callback pick(int, int);
+    width: 84px;
+    height: 32px;
+    border-radius: Theme.radius;
+    border-width: 1px;
+    border-color: Theme.border;
+    background: open-touch.pressed ? Theme.control-pressed : Theme.control;
+    Text {
+        text: "Wave";
+        color: Theme.text;
+        font-size: 13px;
+        font-weight: 600;
+    }
+    open-touch := TouchArea {
+        clicked => {
+            menu.show();
+        }
+    }
+    menu := PopupWindow {
+        x: root.width - self.width;
+        y: root.height + 6px;
+        width: 360px;
+        close-policy: close-on-click-outside;
+        Rectangle {
+            background: Theme.pill-list;
+            border-radius: 10px;
+            border-width: 1px;
+            border-color: Theme.border;
+            drop-shadow-blur: 14px;
+            drop-shadow-color: #000000a0;
+        }
+        VerticalLayout {
+            padding: 12px;
+            spacing: 8px;
+            Text {
+                text: "STYLE";
+                color: Theme.label;
+                font-size: 11px;
+                font-weight: 600;
+            }
+            Segments {
+                choices: ["RGB", "3-Band", "Mono"];
+                chosen: root.wave-style;
+                picked(i) => {
+                    root.pick(i, root.wave-palette);
+                }
+            }
+            if root.wave-style == 0: Text {
+                text: "COLOR";
+                color: Theme.label;
+                font-size: 11px;
+                font-weight: 600;
+            }
+            if root.wave-style == 0: Segments {
+                choices: ["Red-Amber", "Red-Green-Blue"];
+                chosen: root.wave-palette;
+                picked(i) => {
+                    root.pick(0, i);
+                }
+            }
+        }
+    }
+}
+
 export component AppWindow inherits Window {
     title: "openDJ";
     background: Theme.background;
@@ -767,6 +866,10 @@ export component AppWindow inherits Window {
     callback rescan();
     callback pick-folder();
     callback crossfade(float);
+    // The waveforms' look: style 0 RGB, 1 3-Band, 2 Mono; RGB's palette.
+    in property <int> wave-style;
+    in property <int> wave-palette;
+    callback wave-look(int, int);
 
     VerticalLayout {
         // The top bar: what's connected on the left, the logo in the middle.
@@ -791,6 +894,13 @@ export component AppWindow inherits Window {
                 }
                 Rectangle {
                     horizontal-stretch: 1;
+                }
+                WaveMenu {
+                    wave-style: root.wave-style;
+                    wave-palette: root.wave-palette;
+                    pick(style, palette) => {
+                        root.wave-look(style, palette);
+                    }
                 }
                 if root.can-pick-folder: Button {
                     text: "Folder";

@@ -4,11 +4,14 @@
 //! The desktop app draws its waveforms with wgpu through Slint's GPU
 //! interop. That interop isn't known to work with the Skia renderer Slint
 //! uses on iPadOS, and two small images a frame are cheap, so the tablet
-//! draws them itself, with the desktop's RGB look: the same band colours
-//! (`opendj_waveform`'s default palette), the same body and height curve,
-//! and bar lines through the waveform.
+//! draws them itself, as the desktop's shader does
+//! (`crates/waveform/src/waveform.wgsl`): its looks (RGB in either palette,
+//! 3-Band and Mono), the headroom on the large waveforms, RGB's grey fade
+//! and white attacks, the shading towards the edges, the overview's peak
+//! outline, and the beat grid behind the waveform. The constants carry the
+//! shader's names.
 
-use opendj_engine::Track;
+use opendj_engine::{Track, Waveform};
 use slint::{Rgba8Pixel, SharedPixelBuffer};
 
 /// The waveform well (`Theme.wave-well`).
@@ -17,15 +20,170 @@ const WELL: [f32; 3] = [
     0x0d as f32 / 255.0,
     0x0e as f32 / 255.0,
 ];
-/// Bass, mids and highs, as the desktop's default RGB palette: dark to
-/// light, deep red #C8372D, amber #F0A830, ice blue #B4E4FF, so brightness
-/// follows the sound (darker = heavier).
-const LOW: [f32; 3] = [0.784, 0.216, 0.176];
-const MID: [f32; 3] = [0.941, 0.659, 0.188];
-const HIGH: [f32; 3] = [0.706, 0.894, 1.0];
-/// The analyser lifts the mids and highs; the colours leave that out, so
-/// a quiet pad over a bassline still leans to the bass (`BAND_LIFT`).
-const LIFT: [f32; 3] = [1.0, 1.4, 2.0];
+const WHITE: [f32; 3] = [1.0, 1.0, 1.0];
+
+/// RGB's palettes, as low, mid and high (`RGB_PALETTES`): deep red, amber
+/// and ice blue; and red, green and blue.
+const RGB_PALETTES: [[[f32; 3]; 3]; 2] = [
+    [rgb(0xC8372D), rgb(0xF0A830), rgb(0xB4E4FF)],
+    [rgb(0xE8322A), rgb(0x3CD25A), rgb(0x3C82FF)],
+];
+/// 3-Band's colours, as low, mid and high (`BAND_PALETTES`): blue, orange
+/// and white.
+const BAND_PALETTE: [[f32; 3]; 3] = [rgb(0x0050E0), rgb(0xF8A000), rgb(0xF0E8D0)];
+/// Mono's tint: the accent, lilac.
+const MONO_TINT: [f32; 3] = rgb(0xB69CFF);
+
+/// The analyser's lift of the low, mid and high levels.
+const BAND_LIFT: [f32; 3] = [1.0, 1.4, 2.0];
+/// How much of the highs' peak the overview's outline keeps.
+const HIGH_SHELF: f32 = 0.12;
+/// How dark a shape's edges are next to its centre line.
+const EDGE_SHADE: f32 = 0.62;
+/// How far RGB's bass lightens towards white on the centre line.
+const BASS_GLARE: f32 = 0.32;
+/// The large waveforms' tallest peak, as a share of their room.
+const WAVE_TOP: f32 = 0.72;
+/// How much more the lows count than the mids in RGB's colour mix.
+const LOW_WEIGHT: f32 = 1.6;
+/// RGB on the large waveforms: below QUIET_FROM a slice is grey, above
+/// QUIET_TO in full colour.
+const QUIET_FROM: f32 = 0.02;
+const QUIET_TO: f32 = 0.3;
+const QUIET_GREY: [f32; 3] = [0.58, 0.58, 0.60];
+/// How white the start of a hit on all three bands turns, where the level
+/// jumps ATTACK_RISE times against ATTACK_BACK ms before.
+const ATTACK_WHITE: f32 = 0.75;
+const ATTACK_RISE: [f32; 2] = [1.6, 2.6];
+const ATTACK_BACK: [f64; 2] = [60.0, 15.0];
+/// 3-Band: the mids and highs against the lows, and how much darker the
+/// mid colour is where they overlap.
+const BAND_MID: f32 = 0.75;
+const BAND_HIGH: f32 = 0.2;
+const BAND_BOTH: [f32; 3] = [0.7, 0.6, 0.6];
+/// The grid behind the large waveforms: amber bars, faint beats.
+const AMBER: [f32; 3] = [0.91, 0.70, 0.23];
+
+const fn rgb(hex: u32) -> [f32; 3] {
+    [
+        ((hex >> 16) & 0xFF) as f32 / 255.0,
+        ((hex >> 8) & 0xFF) as f32 / 255.0,
+        (hex & 0xFF) as f32 / 255.0,
+    ]
+}
+
+/// How the waveforms look, as the desktop's Wave panel STYLE and COLOR.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Style {
+    /// One shape coloured by the balance of the bands.
+    #[default]
+    Rgb,
+    /// Low, mid and high as stacked shapes.
+    Bands,
+    /// One tint, dim where the lows lead, near white where the highs do.
+    Mono,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Look {
+    pub style: Style,
+    /// RGB's palette: 0 red-amber, 1 red-green-blue.
+    pub palette: usize,
+}
+
+impl Look {
+    fn colours(&self) -> [[f32; 3]; 3] {
+        match self.style {
+            Style::Bands => BAND_PALETTE,
+            _ => RGB_PALETTES[self.palette.min(RGB_PALETTES.len() - 1)],
+        }
+    }
+}
+
+impl Look {
+    /// The look picked last time, from the config folder; RGB otherwise.
+    pub fn saved() -> Self {
+        let text = look_file()
+            .and_then(|f| std::fs::read_to_string(f).ok())
+            .unwrap_or_default();
+        Self::parse(&text)
+    }
+
+    /// Keeps the look for next time.
+    pub fn save(&self) {
+        let Some(file) = look_file() else {
+            return;
+        };
+        if let Some(dir) = file.parent() {
+            let _ = std::fs::create_dir_all(dir);
+        }
+        if let Err(e) = std::fs::write(&file, self.to_text()) {
+            eprintln!("can't save the waveform look: {e}");
+        }
+    }
+
+    /// "rgb 0", "bands", "mono".
+    fn to_text(self) -> String {
+        match self.style {
+            Style::Rgb => format!("rgb {}", self.palette),
+            Style::Bands => "bands".into(),
+            Style::Mono => "mono".into(),
+        }
+    }
+
+    fn parse(text: &str) -> Self {
+        let mut words = text.split_whitespace();
+        let style = match words.next() {
+            Some("bands") => Style::Bands,
+            Some("mono") => Style::Mono,
+            _ => Style::Rgb,
+        };
+        let palette = words
+            .next()
+            .and_then(|p| p.parse().ok())
+            .filter(|&p: &usize| p < RGB_PALETTES.len())
+            .unwrap_or(0);
+        Self { style, palette }
+    }
+
+    /// The look from the Wave menu's picks: style 0 RGB, 1 3-Band, 2 Mono.
+    pub fn from_picks(style: i32, palette: i32) -> Self {
+        Self {
+            style: match style {
+                1 => Style::Bands,
+                2 => Style::Mono,
+                _ => Style::Rgb,
+            },
+            palette: (palette.max(0) as usize).min(RGB_PALETTES.len() - 1),
+        }
+    }
+
+    /// The Wave menu's picks for this look.
+    pub fn picks(&self) -> (i32, i32) {
+        let style = match self.style {
+            Style::Rgb => 0,
+            Style::Bands => 1,
+            Style::Mono => 2,
+        };
+        (style, self.palette as i32)
+    }
+}
+
+fn look_file() -> Option<std::path::PathBuf> {
+    Some(
+        opendj_engine::paths::config_base()?
+            .join(opendj_engine::paths::app_folder_name())
+            .join("tablet-waveform.txt"),
+    )
+}
+
+/// One column's audio, as linear levels: the peaks of the low, mid and
+/// high bands and the whole signal, then their RMS.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+struct Slice {
+    peak: [f32; 4],
+    rms: [f32; 4],
+}
 
 /// A stored level (a square root, 0..255) as a linear level.
 fn level(b: u8) -> f32 {
@@ -33,48 +191,230 @@ fn level(b: u8) -> f32 {
     v * v
 }
 
-/// How tall a level draws, 0..1, as the desktop shader's `height`.
-fn height(v: f32) -> f32 {
-    (v.powf(0.8) * 0.94).clamp(0.0, 1.0)
+fn load(bins: &[[u8; 8]], i: i64) -> Slice {
+    match usize::try_from(i).ok().and_then(|i| bins.get(i)) {
+        Some(b) => Slice {
+            peak: std::array::from_fn(|k| level(b[k])),
+            rms: std::array::from_fn(|k| level(b[4 + k])),
+        },
+        None => Slice::default(),
+    }
+}
+
+fn smoothstep(e0: f32, e1: f32, x: f32) -> f32 {
+    let t = ((x - e0) / (e1 - e0)).clamp(0.0, 1.0);
+    t * t * (3.0 - 2.0 * t)
+}
+
+fn mix(a: [f32; 3], b: [f32; 3], t: f32) -> [f32; 3] {
+    std::array::from_fn(|k| a[k] + (b[k] - a[k]) * t)
+}
+
+fn scale(c: [f32; 3], k: f32) -> [f32; 3] {
+    c.map(|v| v * k)
 }
 
 fn vmax(c: [f32; 3]) -> f32 {
     c[0].max(c[1]).max(c[2])
 }
 
-/// The colour of a column from the balance of its bands' levels, as the
-/// desktop shader's `band_color`: mixed colours stay as vivid as pure ones,
-/// at the brightness of the palette colours they come from, so the deep
-/// red lows stay darker than the ice-blue highs.
-fn band_colour(low: f32, mid: f32, high: f32) -> [f32; 3] {
-    let w = [
-        low * low / LIFT[0] + 1e-5,
-        mid * mid / LIFT[1] + 1e-5,
-        high * high / LIFT[2] + 1e-5,
-    ];
-    let sum = w[0] + w[1] + w[2];
-    let c: [f32; 3] =
-        std::array::from_fn(|k| (w[0] * LOW[k] + w[1] * MID[k] + w[2] * HIGH[k]) / sum);
-    let v = (w[0] * vmax(LOW) + w[1] * vmax(MID) + w[2] * vmax(HIGH)) / sum;
-    let top = vmax(c).max(0.35);
-    c.map(|x| x / top * v)
+/// The slices of level `lvl` under finest slices `a..b`, weighted by how
+/// much of each the range covers (`sample_level`).
+fn sample_level(w: &Waveform, lvl: usize, a: f64, b: f64) -> Slice {
+    let Some(bins) = w.levels.get(lvl) else {
+        return Slice::default();
+    };
+    let s = (1u64 << lvl) as f64;
+    let (la, lb) = (a / s, b / s);
+    let first = la.floor() as i64;
+    let last = ((lb.ceil() as i64) - 1).min(first + 63);
+    let mut out = Slice::default();
+    let mut power = [0.0f32; 4];
+    let mut total = 0.0f32;
+    for i in first..=last {
+        let cover = (lb.min((i + 1) as f64) - la.max(i as f64)).clamp(0.0, 1.0) as f32;
+        let sl = load(bins, i);
+        let keep = smoothstep(0.0, 0.5, cover);
+        for (peak, p) in out.peak.iter_mut().zip(sl.peak) {
+            *peak = peak.max(p * keep);
+        }
+        for (pw, r) in power.iter_mut().zip(sl.rms) {
+            *pw += r * r * cover;
+        }
+        total += cover;
+    }
+    out.rms = power.map(|p| (p / total.max(1e-6)).sqrt());
+    out
 }
 
-/// How tall a slice draws, 0..1, as the desktop shader's `shape`: zoomed
-/// out, the squashed height that keeps quiet parts readable; zoomed in
-/// (`close` 1), the slice's true loudness, so the gaps between hits and
-/// bass cycles stay open instead of filling into a solid block.
-fn shape(body: f32, peak: f32, close: f32) -> f32 {
-    let squashed = height(body);
-    let loud = ((peak * peak).powf(0.85) * 0.94).clamp(0.0, 1.0);
+/// The audio under finest slices `a..b` (`sample_range`).
+fn sample_range(w: &Waveform, a: f64, b: f64) -> Slice {
+    let width = b - a;
+    if width <= 1.0 {
+        // Closer than a slice a pixel: between slice centres.
+        let c = (a + b) * 0.5 - 0.5;
+        let i = c.floor();
+        let t = (c - i) as f32;
+        let Some(bins) = w.levels.first() else {
+            return Slice::default();
+        };
+        let (s0, s1) = (load(bins, i as i64), load(bins, i as i64 + 1));
+        return Slice {
+            peak: std::array::from_fn(|k| s0.peak[k] + (s1.peak[k] - s0.peak[k]) * t),
+            rms: std::array::from_fn(|k| s0.rms[k] + (s1.rms[k] - s0.rms[k]) * t),
+        };
+    }
+    let lvl = (width.log2().floor() as usize).min(w.levels.len().saturating_sub(1));
+    sample_level(w, lvl, a, b)
+}
+
+/// Display height for a linear level, a gentle curve (`height`).
+fn height(v: f32) -> f32 {
+    (v.powf(0.8) * 0.94).clamp(0.0, 1.0)
+}
+
+/// Each band's peak without the analyser's lift.
+fn band_peaks(s: &Slice) -> [f32; 3] {
+    std::array::from_fn(|k| s.peak[k] / BAND_LIFT[k])
+}
+
+/// The overview's outline: the peak, with the highs held to HIGH_SHELF.
+fn overview_peak(s: &Slice) -> f32 {
+    let b = band_peaks(s);
+    let shelf = (b[0] + b[1] + HIGH_SHELF * b[2]) / (b[0] + b[1] + b[2]).max(1e-5);
+    (s.peak[3] * shelf * 0.95).clamp(0.0, 1.0)
+}
+
+/// The RMS body, doubled, never past the peaks.
+fn body(rms: f32, peak: f32) -> f32 {
+    (rms * 2.0).min(peak)
+}
+
+/// How tall the large waveforms draw a slice, 0..1: squashed zoomed out,
+/// its true loudness zoomed in (`close` 1).
+fn shape(s: &Slice, close: f32) -> f32 {
+    let squashed = height(body(s.rms[3], s.peak[3]));
+    let loud = ((s.peak[3] * s.peak[3]).powf(0.85) * 0.94).clamp(0.0, 1.0);
     squashed + (loud - squashed) * close
 }
 
-/// 0 zoomed out, rising to 1 once a pixel covers about one finest slice
-/// (a millisecond) or less: the shader's `close_zoom`.
+/// 0 zoomed out, 1 once a pixel covers a slice or less.
 fn close_zoom(bins_per_pixel: f64) -> f32 {
-    let t = ((bins_per_pixel - 1.0) / 3.0).clamp(0.0, 1.0);
-    (1.0 - t * t * (3.0 - 2.0 * t)) as f32
+    1.0 - smoothstep(1.0, 4.0, bins_per_pixel as f32)
+}
+
+/// The colour from the balance of the bands (`band_color`).
+fn band_colour(s: &Slice, pal: &[[f32; 3]; 3]) -> [f32; 3] {
+    let weight = [LOW_WEIGHT, 1.0, 1.0];
+    let w: [f32; 3] =
+        std::array::from_fn(|k| s.rms[k] * s.rms[k] / BAND_LIFT[k] * weight[k] + 1e-5);
+    let sum = w[0] + w[1] + w[2];
+    let c: [f32; 3] =
+        std::array::from_fn(|k| (w[0] * pal[0][k] + w[1] * pal[1][k] + w[2] * pal[2][k]) / sum);
+    let v = (w[0] * vmax(pal[0]) + w[1] * vmax(pal[1]) + w[2] * vmax(pal[2])) / sum;
+    scale(c, v / vmax(c).max(0.35))
+}
+
+/// RGB on the large waveforms: white at the start of a hit on all three
+/// bands, grey as the sound dies away (`rgb_live_color`). `before` is the
+/// audio ATTACK_BACK before.
+fn rgb_live_colour(s: &Slice, before: &Slice, pal: &[[f32; 3]; 3]) -> [f32; 3] {
+    let w: [f32; 3] = std::array::from_fn(|k| s.rms[k] * s.rms[k] / BAND_LIFT[k] + 1e-5);
+    let sum = w[0] + w[1] + w[2];
+    let spread = 3.0 * (w[0].min(w[1]).min(w[2]) / sum);
+    let loud = smoothstep(QUIET_FROM, QUIET_TO, s.peak[3]);
+    let rise = s.peak[3] / before.peak[3].max(0.01);
+    let attack = smoothstep(ATTACK_RISE[0], ATTACK_RISE[1], rise);
+    let c = mix(
+        band_colour(s, pal),
+        WHITE,
+        ATTACK_WHITE * smoothstep(0.15, 0.55, spread) * attack * loud,
+    );
+    mix(QUIET_GREY, c, loud)
+}
+
+/// Mono: the tint, dim where the lows lead, near white where the highs do.
+fn mono_colour(s: &Slice) -> [f32; 3] {
+    let tone = ((s.rms[1] * 0.6 + s.rms[2] * 1.6) / s.rms[3].max(0.05)).clamp(0.0, 1.0);
+    mix(scale(MONO_TINT, 0.55), mix(MONO_TINT, WHITE, 0.85), tone)
+}
+
+/// RGB's glare: the bass's share of the slice.
+fn bass_glare(s: &Slice) -> f32 {
+    let w: [f32; 3] = std::array::from_fn(|k| s.rms[k] * s.rms[k] / BAND_LIFT[k] + 1e-5);
+    BASS_GLARE * w[0] / (w[0] + w[1] + w[2])
+}
+
+/// Lightest on the centre line, EDGE_SHADE at the edge; `t` 0 to 1.
+fn edge_shade(t: f32) -> f32 {
+    let c = 0.5 + 0.5 * (std::f32::consts::PI * t.clamp(0.0, 1.0)).cos();
+    EDGE_SHADE + (1.0 - EDGE_SHADE) * c
+}
+
+fn shaded(ink: [f32; 3], t: f32, glare: f32) -> [f32; 3] {
+    let c = 0.5 + 0.5 * (std::f32::consts::PI * t.clamp(0.0, 1.0)).cos();
+    mix(scale(ink, edge_shade(t)), WHITE, glare * c)
+}
+
+/// Coverage of a pixel `d` from the centre by a shape reaching `edge`.
+fn fill(edge: f32, d: f32) -> f32 {
+    (edge - d + 0.5).clamp(0.0, 1.0)
+}
+
+/// What one column draws: a shaded shape, or for 3-Band three layers.
+enum Ink {
+    Shape {
+        reach: f32,
+        colour: [f32; 3],
+        glare: f32,
+    },
+    Layers([(f32, [f32; 3]); 3]),
+}
+
+/// The ink of slice `s` in `look`. `overview` for the whole-track view
+/// (the peak outline, no grey fade or attacks); `before` the audio just
+/// before, for RGB's attacks.
+fn ink(s: &Slice, before: &Slice, look: Look, overview: bool, close: f32) -> Ink {
+    let pal = look.colours();
+    let reach = if overview {
+        overview_peak(s)
+    } else {
+        shape(s, close)
+    };
+    match look.style {
+        Style::Rgb => Ink::Shape {
+            reach,
+            colour: if overview {
+                band_colour(s, &pal)
+            } else {
+                rgb_live_colour(s, before, &pal)
+            },
+            glare: bass_glare(s),
+        },
+        Style::Mono => Ink::Shape {
+            reach,
+            colour: mono_colour(s),
+            glare: 0.0,
+        },
+        Style::Bands if overview => {
+            // The outline split between the bands by their peaks.
+            let b = band_peaks(s).map(f32::sqrt);
+            let sum = (b[0] + b[1] + b[2]).max(1e-5);
+            Ink::Layers([
+                (reach, pal[2]),
+                (reach * (b[0] + b[1]) / sum, pal[1]),
+                (reach * b[0] / sum, pal[0]),
+            ])
+        }
+        Style::Bands => {
+            let low = height(body(s.rms[0], s.peak[0]));
+            let mid = height(body(s.rms[1], s.peak[1]) * BAND_MID);
+            let high = height(body(s.rms[2], s.peak[2]) * BAND_HIGH);
+            let back = if low > mid { pal[0] } else { pal[1] };
+            let both: [f32; 3] = std::array::from_fn(|k| pal[1][k] * BAND_BOTH[k]);
+            Ink::Layers([(low.max(mid), back), (low.min(mid), both), (high, pal[2])])
+        }
+    }
 }
 
 fn pixel(c: [f32; 3]) -> Rgba8Pixel {
@@ -87,8 +427,16 @@ fn pixel(c: [f32; 3]) -> Rgba8Pixel {
     }
 }
 
-fn mix(a: [f32; 3], b: [f32; 3], t: f32) -> [f32; 3] {
-    std::array::from_fn(|k| a[k] + (b[k] - a[k]) * t)
+fn unpixel(p: Rgba8Pixel) -> [f32; 3] {
+    [p.r as f32 / 255.0, p.g as f32 / 255.0, p.b as f32 / 255.0]
+}
+
+fn blend(p: &mut Rgba8Pixel, c: [f32; 3], a: f32) {
+    if a >= 1.0 {
+        *p = pixel(c);
+    } else if a > 0.0 {
+        *p = pixel(mix(unpixel(*p), c, a));
+    }
 }
 
 fn blank(width: u32, height: u32) -> SharedPixelBuffer<Rgba8Pixel> {
@@ -97,74 +445,78 @@ fn blank(width: u32, height: u32) -> SharedPixelBuffer<Rgba8Pixel> {
     buffer
 }
 
-/// A column centred on the middle row, reaching `reach` (0..1) of the half
-/// height, with a soft edge: a bright core fading darker towards the edges,
-/// for depth, as the desktop's RGB look.
-fn column(pixels: &mut [Rgba8Pixel], width: u32, height: u32, x: u32, reach: f32, c: [f32; 3]) {
+/// Draws `ink` in column `x`, mirrored about the middle row, its tallest
+/// reaching `span` pixels.
+fn column(pixels: &mut [Rgba8Pixel], width: u32, height: u32, x: u32, span: f32, ink: &Ink) {
     let half = height as f32 / 2.0;
-    let edge = reach * half;
-    if edge <= 0.0 {
+    let tallest = match ink {
+        Ink::Shape { reach, .. } => *reach,
+        Ink::Layers(l) => l.iter().map(|(r, _)| *r).fold(0.0, f32::max),
+    } * span;
+    if tallest <= 0.0 {
         return;
     }
-    // Only the rows the column reaches; only its two edge pixels are
-    // blended with what's under them.
-    let top = (half - edge - 1.0).floor().max(0.0) as u32;
-    let bottom = ((half + edge + 1.0).ceil() as u32).min(height);
+    let top = (half - tallest - 2.0).floor().max(0.0) as u32;
+    let bottom = ((half + tallest + 2.0).ceil() as u32).min(height);
     for y in top..bottom {
-        let d = (y as f32 + 0.5 - half).abs();
-        let cover = (edge - d + 0.5).clamp(0.0, 1.0);
-        if cover <= 0.0 {
-            continue;
-        }
-        let t = (1.0 - d / edge.max(1.0)).clamp(0.0, 1.0);
-        let shade = 0.6 + 0.4 * t.sqrt();
-        let shaded = c.map(|v| v * shade);
+        let d = (y as f32 + 0.5 - half).abs() - 0.5;
         let p = &mut pixels[(y * width + x) as usize];
-        if cover >= 1.0 {
-            *p = pixel(shaded);
-        } else {
-            let base = [p.r as f32 / 255.0, p.g as f32 / 255.0, p.b as f32 / 255.0];
-            *p = pixel(mix(base, shaded, cover));
+        match ink {
+            Ink::Shape {
+                reach,
+                colour,
+                glare,
+            } => {
+                let h = reach * span;
+                blend(p, shaded(*colour, d / h.max(1.0), *glare), fill(h, d));
+            }
+            Ink::Layers(layers) => {
+                let k = edge_shade(d / tallest.max(1.0));
+                for (reach, colour) in layers {
+                    blend(p, scale(*colour, k), fill(reach * span, d));
+                }
+            }
         }
-    }
-}
-
-/// Lays a vertical line of `c` at `alpha` over column `x`, rows `from..to`.
-fn line(
-    pixels: &mut [Rgba8Pixel],
-    width: u32,
-    x: u32,
-    rows: std::ops::Range<u32>,
-    c: [f32; 3],
-    alpha: f32,
-) {
-    for y in rows {
-        let p = &mut pixels[(y * width + x) as usize];
-        let base = [p.r as f32 / 255.0, p.g as f32 / 255.0, p.b as f32 / 255.0];
-        *p = pixel(mix(base, c, alpha));
     }
 }
 
 /// The whole track in `width` × `height` pixels; blank until it is analysed.
-pub fn overview(track: &Track, width: u32, height: u32) -> SharedPixelBuffer<Rgba8Pixel> {
+pub fn overview(
+    track: &Track,
+    look: Look,
+    width: u32,
+    height: u32,
+) -> SharedPixelBuffer<Rgba8Pixel> {
     let mut buffer = blank(width, height);
-    let slices = track.waveform.overview(width as usize);
+    let w = &track.waveform;
+    let Some(finest) = w.levels.first().filter(|l| !l.is_empty()) else {
+        return buffer;
+    };
+    let per_pixel = finest.len() as f64 / width as f64;
+    let span = height as f32 / 2.0 - 1.0;
     let pixels = buffer.make_mut_slice();
-    for (x, s) in slices.iter().enumerate() {
-        // s: peak, RMS, then the mids' and highs' shares of the power.
-        let (mid, high) = (s[2] as f32 / 255.0, s[3] as f32 / 255.0);
-        let low = (1.0 - mid - high).max(0.0);
-        let body = (level(s[1]) * 2.0).min(level(s[0]));
-        let c = band_colour(low.sqrt(), mid.sqrt(), high.sqrt());
-        column(pixels, width, height, x as u32, self::height(body), c);
+    for x in 0..width {
+        let a = x as f64 * per_pixel;
+        let s = sample_range(w, a, a + per_pixel);
+        column(
+            pixels,
+            width,
+            height,
+            x,
+            span,
+            &ink(&s, &s, look, true, 0.0),
+        );
     }
     buffer
 }
 
-/// `span` seconds of the track centred on `at`, with a line on each bar
-/// and a short tick on each beat along the top and bottom.
+/// `span` seconds of the track centred on `at`, over the beat grid (faint
+/// beats, amber bars) and a faint centre line. The columns are fixed to the
+/// track and the view moves a whole pixel at a time, as on the desktop, so
+/// the outline doesn't shimmer as it scrolls.
 pub fn detail(
     track: &Track,
+    look: Look,
     at: f64,
     span: f64,
     width: u32,
@@ -172,93 +524,84 @@ pub fn detail(
 ) -> SharedPixelBuffer<Rgba8Pixel> {
     let mut buffer = blank(width, height);
     let pixels = buffer.make_mut_slice();
-    let waveform = &track.waveform;
-    let per_pixel = span / width as f64;
-    let start = at - span / 2.0;
-    // The coarsest level that still has a slice per pixel, so a column
-    // never has to look at many slices.
-    let finest_per_pixel = per_pixel * waveform.bins_per_second;
-    let close = close_zoom(finest_per_pixel);
-    let level_index = (finest_per_pixel.max(1.0).log2().floor() as usize)
-        .min(waveform.levels.len().saturating_sub(1));
-    if let Some(bins) = waveform.levels.get(level_index).filter(|b| !b.is_empty()) {
-        let bins_per_second = waveform.bins_per_second / (1u64 << level_index) as f64;
-        for x in 0..width {
-            let t0 = start + x as f64 * per_pixel;
-            let t1 = t0 + per_pixel;
-            if t1 <= 0.0 {
-                continue;
-            }
-            let i0 = (t0.max(0.0) * bins_per_second) as usize;
-            let i1 = ((t1 * bins_per_second).ceil() as usize).max(i0 + 1);
-            if i0 >= bins.len() {
-                break;
-            }
-            let part = &bins[i0..i1.min(bins.len())];
-            let top = |k: usize| level(part.iter().map(|b| b[k]).max().unwrap_or(0));
-            let body = (top(7) * 2.0).min(top(3));
-            let c = band_colour(top(4), top(5), top(6));
-            column(pixels, width, height, x, shape(body, top(3), close), c);
-        }
-    }
-    // Bars and beats.
-    if track.bpm > 0.0 {
-        let grid = &track.grid;
-        let beat_at = |s: f64| {
-            if grid.is_empty() {
-                (s - track.first_beat) * track.bpm / 60.0
-            } else {
-                grid.beat_at(s)
-            }
-        };
-        let seconds_at = |b: f64| {
-            if grid.is_empty() {
-                track.first_beat + b * 60.0 / track.bpm
-            } else {
-                grid.seconds_at(b)
-            }
-        };
-        let white = [1.0, 1.0, 1.0];
-        let mut beat = beat_at(start).ceil();
-        loop {
-            let s = seconds_at(beat);
-            if s > start + span || !s.is_finite() {
-                break;
-            }
-            if s >= 0.0 {
-                let x = ((s - start) / per_pixel) as u32;
-                if x < width {
-                    if (beat as i64).rem_euclid(4) == 0 {
-                        line(pixels, width, x, 0..height, white, 0.55);
-                    } else {
-                        let tick = height / 8;
-                        line(pixels, width, x, 0..tick, white, 0.4);
-                        line(pixels, width, x, height - tick..height, white, 0.4);
+    let w = &track.waveform;
+    let rate = w.bins_per_second;
+    let per_pixel = span * rate / width as f64;
+    // The first column, snapped to whole columns of the track.
+    let first = (at * rate / per_pixel).round() - (width / 2) as f64;
+    let bin_of = |x: f64| (first + x) * per_pixel;
+    let half = height as f32 / 2.0;
+    let k = (height as f32 / 84.0).max(1.0);
+
+    // The grid behind.
+    if track.bpm > 0.0 && rate > 0.0 {
+        let start = bin_of(0.0) / rate;
+        let end = bin_of(width as f64) / rate;
+        let beat_px = 60.0 / track.bpm * rate / per_pixel;
+        if beat_px > 4.0 * k as f64 {
+            let mut beat = track.beat_at(start).ceil();
+            loop {
+                let s = track.seconds_at(beat);
+                if s > end || !s.is_finite() {
+                    break;
+                }
+                if s >= 0.0 {
+                    let x = (s * rate / per_pixel - first).round() as i64;
+                    let bar = (beat as i64).rem_euclid(4) == 0;
+                    let (c, a) = if bar { (AMBER, 0.30) } else { (WHITE, 0.10) };
+                    let wide = k.round().max(1.0) as i64;
+                    for xx in x..x + wide {
+                        if (0..width as i64).contains(&xx) {
+                            for y in 0..height {
+                                blend(&mut pixels[(y * width) as usize + xx as usize], c, a);
+                            }
+                        }
                     }
                 }
+                beat += 1.0;
             }
-            beat += 1.0;
         }
+    }
+
+    let Some(finest) = w.levels.first().filter(|l| !l.is_empty()) else {
+        return buffer;
+    };
+    let close = close_zoom(per_pixel);
+    let wave_span = (half - 1.0) * WAVE_TOP;
+    let len = finest.len() as f64;
+    for x in 0..width {
+        let a = bin_of(x as f64);
+        let b = a + per_pixel;
+        if b <= 0.0 || a >= len {
+            continue;
+        }
+        // A faint centre line, so silence still reads as a track.
+        let mid = (half - 0.5 * k).floor() as u32;
+        for y in mid..(mid + k.round().max(1.0) as u32).min(height) {
+            blend(&mut pixels[(y * width + x) as usize], WHITE, 0.12);
+        }
+        let s = sample_range(w, a, b);
+        let before = if look.style == Style::Rgb {
+            let ms = rate / 1000.0;
+            sample_range(w, a - ATTACK_BACK[0] * ms, a - ATTACK_BACK[1] * ms)
+        } else {
+            s
+        };
+        column(
+            pixels,
+            width,
+            height,
+            x,
+            wave_span,
+            &ink(&s, &before, look, false, close),
+        );
     }
     buffer
 }
 
 #[cfg(test)]
 mod tests {
-    #[test]
-    fn column_fills_its_rows_only() {
-        let mut px = vec![pixel(WELL); 10 * 40];
-        column(&mut px, 10, 40, 3, 0.5, [1.0, 0.0, 0.0]);
-        let at = |y: usize| px[y * 10 + 3];
-        assert!(at(20).r > 200 && at(20).g == 0);
-        assert!(at(12).r < at(20).r, "darker towards the edge");
-        assert_eq!(at(0), pixel(WELL));
-        assert_eq!(at(39), pixel(WELL));
-        assert_eq!(px[20 * 10 + 2], pixel(WELL));
-    }
-
     use super::*;
-    use opendj_engine::Waveform;
     use std::sync::Arc;
 
     fn track() -> Track {
@@ -274,47 +617,138 @@ mod tests {
         t
     }
 
+    fn row(img: &SharedPixelBuffer<Rgba8Pixel>, y: u32) -> &[Rgba8Pixel] {
+        let w = img.width() as usize;
+        &img.as_slice()[y as usize * w..(y as usize + 1) * w]
+    }
+
     #[test]
-    fn draws_around_the_play_position() {
+    fn column_fills_its_rows_only() {
+        let mut px = vec![pixel(WELL); 10 * 40];
+        let ink = Ink::Shape {
+            reach: 0.5,
+            colour: [1.0, 0.0, 0.0],
+            glare: 0.0,
+        };
+        column(&mut px, 10, 40, 3, 19.0, &ink);
+        let at = |y: usize| px[y * 10 + 3];
+        assert!(at(20).r > 200 && at(20).g == 0);
+        assert!(at(12).r < at(20).r, "darker towards the edge");
+        assert_eq!(at(0), pixel(WELL));
+        assert_eq!(at(39), pixel(WELL));
+        assert_eq!(px[20 * 10 + 2], pixel(WELL));
+    }
+
+    #[test]
+    fn draws_around_the_play_position_in_every_look() {
         let t = track();
-        let img = detail(&t, 5.0, 4.0, 400, 100);
-        assert_eq!((img.width(), img.height()), (400, 100));
-        let row = &img.as_slice()[50 * 400..51 * 400];
-        assert!(row.iter().any(|p| *p != pixel(WELL)));
+        for style in [Style::Rgb, Style::Bands, Style::Mono] {
+            let look = Look { style, palette: 0 };
+            let img = detail(&t, look, 5.0, 4.0, 400, 100);
+            assert_eq!((img.width(), img.height()), (400, 100));
+            assert!(row(&img, 50).iter().any(|p| *p != pixel(WELL)));
+        }
+    }
+
+    #[test]
+    fn headroom_on_the_large_waveforms() {
+        let t = track();
+        let img = detail(&t, Look::default(), 5.0, 4.0, 400, 100);
+        // The top rows only have the grid's lines, never the waveform.
+        let lit = row(&img, 4).iter().filter(|p| **p != pixel(WELL)).count();
+        assert!(lit < 20, "{lit} pixels lit in the headroom");
     }
 
     #[test]
     fn leaves_before_the_start_blank() {
         let t = track();
-        let img = detail(&t, 0.0, 4.0, 400, 100);
-        // Away from the bar line at the start, the first half is empty.
-        let middle = &img.as_slice()[50 * 400..51 * 400];
-        assert!(middle[..190].iter().all(|p| *p == pixel(WELL)));
-        assert!(middle[210..].iter().any(|p| *p != pixel(WELL)));
+        let img = detail(&t, Look::default(), 0.0, 4.0, 400, 100);
+        // Away from the centre line, the first half is empty.
+        let r = row(&img, 40);
+        assert!(r[..190].iter().all(|p| *p == pixel(WELL)));
+        assert!(r[210..].iter().any(|p| *p != pixel(WELL)));
     }
 
     #[test]
     fn bass_heavy_is_deep_red_and_darker_than_highs() {
-        let low = band_colour(1.0, 0.05, 0.05);
-        assert!((low[0] - LOW[0]).abs() < 0.03 && low[1] < 0.3 && low[2] < 0.3);
-        let high = band_colour(0.05, 0.05, 1.0);
+        let pal = RGB_PALETTES[0];
+        let slice = |l: f32, m: f32, h: f32| Slice {
+            peak: [l, m, h, 1.0],
+            rms: [l, m, h, 0.5],
+        };
+        let low = band_colour(&slice(1.0, 0.05, 0.05), &pal);
+        assert!((low[0] - pal[0][0]).abs() < 0.03 && low[1] < 0.3 && low[2] < 0.3);
+        let high = band_colour(&slice(0.05, 0.05, 1.0), &pal);
         assert!(vmax(high) > vmax(low));
     }
 
     #[test]
+    fn quiet_is_grey_and_a_hit_on_all_bands_turns_white() {
+        let pal = RGB_PALETTES[0];
+        let quiet = Slice {
+            peak: [0.01; 4],
+            rms: [0.005, 0.0, 0.0, 0.005],
+        };
+        assert_eq!(rgb_live_colour(&quiet, &quiet, &pal), QUIET_GREY);
+        let hit = Slice {
+            peak: [0.9; 4],
+            rms: [0.5, 0.6, 0.7, 0.6],
+        };
+        let before = Slice {
+            peak: [0.1; 4],
+            ..Default::default()
+        };
+        let white = rgb_live_colour(&hit, &before, &pal);
+        let held = rgb_live_colour(&hit, &hit, &pal);
+        assert!(white.iter().all(|v| *v > 0.75), "{white:?}");
+        assert!(vmax(held) - held.iter().cloned().fold(1.0, f32::min) > 0.2);
+    }
+
+    #[test]
     fn opens_up_when_zoomed_in() {
-        // A quiet slice: squashed high zoomed out, its true level up close.
-        assert!(shape(0.1, 0.1, 0.0) > 0.1);
-        assert!(shape(0.1, 0.1, 1.0) < 0.03);
+        let s = Slice {
+            peak: [0.1; 4],
+            rms: [0.1; 4],
+        };
+        assert!(shape(&s, 0.0) > 0.1);
+        assert!(shape(&s, 1.0) < 0.03);
         assert_eq!(close_zoom(8.0), 0.0);
         assert_eq!(close_zoom(1.0), 1.0);
+    }
+
+    #[test]
+    fn overview_holds_the_highs_down() {
+        let hats = Slice {
+            peak: [0.0, 0.0, 1.0, 1.0],
+            rms: [0.0, 0.0, 0.5, 0.5],
+        };
+        let kick = Slice {
+            peak: [1.0, 0.0, 0.0, 1.0],
+            rms: [0.5, 0.0, 0.0, 0.5],
+        };
+        assert!(overview_peak(&hats) < 0.2 && overview_peak(&kick) > 0.9);
+    }
+
+    #[test]
+    fn looks_read_back() {
+        for look in [
+            Look::default(),
+            Look::from_picks(0, 1),
+            Look::from_picks(1, 0),
+            Look::from_picks(2, 0),
+        ] {
+            assert_eq!(Look::parse(&look.to_text()), look);
+            let (style, palette) = look.picks();
+            assert_eq!(Look::from_picks(style, palette), look);
+        }
+        assert_eq!(Look::parse("nonsense 9"), Look::default());
     }
 
     #[test]
     fn overview_is_blank_until_analysed() {
         let mut t = track();
         t.waveform = Arc::new(Waveform::default());
-        let img = overview(&t, 100, 20);
+        let img = overview(&t, Look::default(), 100, 20);
         assert!(img.as_slice().iter().all(|p| *p == pixel(WELL)));
     }
 }
