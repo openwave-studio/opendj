@@ -17,7 +17,7 @@ opendj.app is on Cloudflare Pages with Pages Functions and a D1 database (usage 
 - **D1** tables: `mappings`, `versions`, `ratings`, `reports_works`, `comments`, `flags`, `users` (GitHub id, login, role).
 - **R2** bucket for the uploaded files and generated downloads.
 - **Validation:** the `opendj-mapping` crate built to WebAssembly and run in the submit Function, so the site and the app use the same reader and schema. Conversion of other apps' files reuses the import readers from `opendj-controllers` through the same build where they have no MIDI or engine dependencies; otherwise the page asks the submitter to convert with `opendj mapping convert` first.
-- **Pages:** `/mappings/` (search), `/mappings/<controller>/` (official + community), `/mappings/<controller>/<slug>/` (one mapping). Official entries come from the `res/controllers` listing the gear pages already build from.
+- **Pages:** part of the Gear page. `gear.py` keeps writing `gear.json` for the official entries; `gear.js` merges in counts and ratings from `/api/mappings/summary`. New pages `/gear/<controller>/` (official + community, using `slug()` from `website/tools/controllers.py`) and `/gear/<controller>/<mapping>/` (one mapping), plus `/gear/submit/`. A community mapping for a controller the Gear page doesn't list yet creates a "Community" entry, so the Gear page grows with the community.
 - **Bot check:** Cloudflare Turnstile on submit and comment; per-user limits (for example 5 submissions and 30 comments a day).
 
 ## Privacy

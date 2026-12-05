@@ -1,7 +1,7 @@
 ## ADDED Requirements
 
 ### Requirement: Community mapping directory
-opendj.app SHALL have a directory of controller mappings where each controller's page lists its official mapping first and community mappings after it. Signed-in users SHALL be able to submit a mapping with a short description; the site SHALL validate the file against the open mapping spec before it is published and SHALL show the submitter the validation report. A mapping that carries JavaScript SHALL appear only after a maintainer has reviewed it, and its page SHALL say it contains a script.
+opendj.app's Gear page SHALL be the directory of controller mappings: each gear entry SHALL show its number of community mappings and their rating, and each controller's page SHALL list its official mapping first and community mappings after it. Signed-in users SHALL be able to submit a mapping with a short description; the site SHALL validate the file against the open mapping spec before it is published and SHALL show the submitter the validation report. A mapping that carries JavaScript SHALL appear only after a maintainer has reviewed it, and its page SHALL say it contains a script.
 
 #### Scenario: Invalid file
 - **WHEN** a user submits a mapping that fails the schema

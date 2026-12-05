@@ -12,7 +12,7 @@
 
 ## 2. Pages
 
-- [ ] 2.1 Directory search and controller pages with official and community mappings
+- [ ] 2.1 Gear page tiles show community counts and ratings, a "Has community mappings" filter, and a `/gear/<controller>/` page with official and community mappings
 - [ ] 2.2 Mapping page: description, diff against the official mapping, picture with changed controls, ratings, reports, comments, download
 - [ ] 2.3 Submit and new-version pages
 
