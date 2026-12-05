@@ -644,6 +644,8 @@ pub struct Browser {
     /// Each deck's `beats_mode`: a grid mode picked for a track on a deck
     /// goes through the deck, which fits its grid again.
     deck_grid_mode: [ControlHandle; NUM_DECKS],
+    /// Each deck's `beats_none`: whether its track keeps no steady beat.
+    deck_no_beat: [ControlHandle; NUM_DECKS],
     /// How far, in semitones, tracks are shifted to match keys on load.
     key_match_range: ControlHandle,
     /// The key mixing rule and the reach of the key marks the rows were
@@ -1468,6 +1470,11 @@ impl Browser {
                 registry
                     .get(&deck_group(d), "beats_mode")
                     .expect("grid mode control")
+            }),
+            deck_no_beat: std::array::from_fn(|d| {
+                registry
+                    .get(&deck_group(d), "beats_none")
+                    .expect("no-beat control")
             }),
             key_match_range: registry
                 .get("[Controls]", "key_match_on_load")
@@ -5637,10 +5644,17 @@ impl Browser {
             let key_changed = entry.key != t.key || entry.info.key_detected != t.info.key_detected;
             let lock_changed = entry.info.grid_locked != t.info.grid_locked;
             let mode_changed = entry.info.grid_mode != t.info.grid_mode;
+            // The DJ said on the deck whether the track keeps a steady beat.
+            let said_no_beat = entry.info.no_beat != t.info.no_beat && t.info.grid_from == "user";
+            // Or the analysis found it, on a grid it found before.
+            let found_no_beat = entry.info.no_beat != t.info.no_beat
+                && matches!(t.info.grid_from.as_str(), "" | "analysis");
             if !(analysed
                 || edited
                 || lock_changed
                 || mode_changed
+                || said_no_beat
+                || found_no_beat
                 || entry.bpm != t.bpm
                 || key_changed)
             {
@@ -5655,12 +5669,20 @@ impl Browser {
             e.info.key_detected = t.info.key_detected;
             e.info.grid_locked = t.info.grid_locked;
             e.info.grid_mode = t.info.grid_mode;
+            if said_no_beat {
+                e.info.no_beat = t.info.no_beat;
+                e.info.grid_from = "user".into();
+            }
+            if found_no_beat {
+                e.info.no_beat = t.info.no_beat;
+            }
             if analysed || edited {
                 e.set_grid(t.grid.clone());
                 e.info.fixed_grid = true;
                 e.info.grid_analysed = analysed;
                 e.info.grid_from = if analysed { "analysis" } else { "user" }.into();
                 e.info.grid_unsure = t.info.grid_unsure;
+                e.info.no_beat = t.info.no_beat;
             }
             if let (true, Some(db)) = (saved, &self.db) {
                 let mut result = if lock_changed {
@@ -5670,6 +5692,9 @@ impl Browser {
                 };
                 if mode_changed {
                     result = result.and_then(|()| db.set_grid_mode(t.id, t.info.grid_mode));
+                }
+                if said_no_beat {
+                    result = result.and_then(|()| db.set_no_beat(t.id, t.info.no_beat));
                 }
                 if reset {
                     result = result.and_then(|()| db.clear_grid(t.id));
@@ -5743,12 +5768,7 @@ impl Browser {
                 continue;
             };
             let t = &self.library[i];
-            r.bpm = if t.bpm > 0.0 {
-                let sections = if t.grid.is_dynamic() { "~" } else { "" };
-                format!("{sections}{:.1}", t.bpm).into()
-            } else {
-                SharedString::new()
-            };
+            r.bpm = columns::bpm_text(t).into();
             r.key = show_key(&t.key, self.camelot).into();
             r.key_match = self.mixes_with_deck(&t.key);
             r.key_shift = self.key_shift_to_deck(&t.key);
@@ -6924,7 +6944,15 @@ impl Browser {
                     columns::TITLE_ID => a.title.cmp(b.title),
                     columns::ALBUM => a.album.cmp(b.album),
                     columns::GENRE => a.genre.cmp(b.genre),
-                    columns::BPM => a.bpm.total_cmp(&b.bpm),
+                    // Music with no steady beat sorts as one group below
+                    // every tempo, not by a tempo nobody sees.
+                    columns::BPM => {
+                        let tempo = |r: &RowData| match r.local {
+                            Some(i) if library[i].info.no_beat => -1.0,
+                            _ => r.bpm,
+                        };
+                        tempo(a).total_cmp(&tempo(b))
+                    }
                     columns::KEY_ID => columns::key_order(a.key, self.camelot)
                         .cmp(&columns::key_order(b.key, self.camelot)),
                     columns::LENGTH => a.duration.total_cmp(&b.duration),
@@ -6979,12 +7007,10 @@ impl Browser {
                     album: r.album.into(),
                     genre: r.genre.into(),
                     length: short_time(r.duration),
-                    // ~ marks a grid in tempo sections, as VirtualDJ does.
-                    bpm: if r.bpm > 0.0 {
-                        let sections = r.local.is_some_and(|id| library[id].grid.is_dynamic());
-                        format!("{}{:.1}", if sections { "~" } else { "" }, r.bpm).into()
-                    } else {
-                        SharedString::new()
+                    bpm: match r.local {
+                        Some(id) => columns::bpm_text(&library[id]).into(),
+                        None if r.bpm > 0.0 => format!("{:.1}", r.bpm).into(),
+                        None => SharedString::new(),
                     },
                     key: show_key(r.key, self.camelot).into(),
                     key_match: self.mixes_with_deck(r.key),
@@ -7206,11 +7232,7 @@ impl Browser {
                 heading: SharedString::new(),
                 title: t.title.clone().into(),
                 artist: t.artist.clone().into(),
-                bpm: if t.bpm > 0.0 {
-                    format!("{:.1}", t.bpm).into()
-                } else {
-                    SharedString::new()
-                },
+                bpm: columns::bpm_text(t).into(),
                 key: show_key(&t.key, self.camelot).into(),
                 key_match: self.mixes_with_deck(&t.key),
                 key_shift: self.key_shift_to_deck(&t.key),
@@ -7305,11 +7327,7 @@ impl Browser {
                     heading: SharedString::new(),
                     title: t.title.clone().into(),
                     artist: t.artist.clone().into(),
-                    bpm: if t.bpm > 0.0 {
-                        format!("{:.1}", t.bpm).into()
-                    } else {
-                        SharedString::new()
-                    },
+                    bpm: columns::bpm_text(t).into(),
                     key: show_key(&t.key, self.camelot).into(),
                     key_match: self.mixes_with_deck(&t.key),
                     key_shift: self.key_shift_to_deck(&t.key),

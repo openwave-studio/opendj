@@ -10,7 +10,7 @@ use std::path::Path;
 
 use opendj_engine::key::Key;
 use opendj_engine::Track;
-use slint::{ComponentHandle, ModelRc, SharedString, VecModel};
+use slint::{ComponentHandle, ModelRc, VecModel};
 
 use super::home::{Mix, Tile};
 use super::track_menu::main_artist;
@@ -392,11 +392,7 @@ impl Browser {
                     title: t.title.clone().into(),
                     artist: t.artist.clone().into(),
                     length: short_time(t.duration),
-                    bpm: if t.bpm > 0.0 {
-                        format!("{:.1}", t.bpm).into()
-                    } else {
-                        SharedString::new()
-                    },
+                    bpm: super::columns::bpm_text(t).into(),
                     key: show_key(&t.key, self.camelot).into(),
                     key_match: self.mixes_with_deck(&t.key),
                     has_cover: cover.is_some(),

@@ -114,7 +114,15 @@ pub fn refine(
     analysis.beats = beats;
     analysis.downbeats = downbeats;
     analysis.neural_beats = true;
-    refit(analysis, audio.duration(), hint)
+    match refit(analysis, audio.duration(), hint) {
+        // Too few beats for a grid: the music keeps no steady beat, and the
+        // standard analysis's grid stays as the guess it is.
+        Err(_) if !analysis.grid.is_empty() || analysis.bpm > 0.0 => {
+            analysis.no_beat = true;
+            Ok(())
+        }
+        r => r,
+    }
 }
 
 /// Fits `analysis`'s grid again from the beats [`refine`] kept, in the
@@ -142,6 +150,7 @@ pub fn refit(
     analysis.first_beat = grid.first_beat();
     analysis.grid = grid;
     analysis.grid_unsure = fitted.unsure;
+    analysis.no_beat = gridfit::no_steady_beat(&analysis.beats, &analysis.grid);
     analysis.grid_mode = hint.mode;
     Ok(())
 }

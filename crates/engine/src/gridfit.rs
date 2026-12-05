@@ -371,6 +371,18 @@ fn renumber(beats: &[f64], line: Line) -> Vec<(f64, f64)> {
     out
 }
 
+/// Fewer than this share of the detected beats on the fitted grid means the
+/// music keeps no steady beat (beatless ambient, free-time playing): a
+/// grid there is a guess. On a test collection, tracks with a beat keep at
+/// least about a quarter of their beats on it, even jazz and rubato piano.
+pub const NO_BEAT_SHARE: f64 = 0.25;
+
+/// Whether `beats` (from a beat tracker) keep no steady beat on `grid`: too
+/// few of them for a grid, or too few on it (see [`NO_BEAT_SHARE`]).
+pub fn no_steady_beat(beats: &[f64], grid: &BeatGrid) -> bool {
+    beats.len() < MIN_BEATS || grid.is_empty() || share_on(beats, grid) < NO_BEAT_SHARE
+}
+
 /// The share of `beats` that fall on `grid`, within the tolerance a tempo
 /// section allows. It doesn't depend on counting the beats, so a stretch
 /// where a tracker followed the off-beats can't throw it.
@@ -864,6 +876,24 @@ mod tests {
             assert_eq!(n.rem_euclid(4.0), 0.0, "{d}: beat {n}");
         }
         assert!(!f.unsure);
+    }
+
+    #[test]
+    fn beats_off_any_steady_grid_keep_no_steady_beat() {
+        let grid = BeatGrid::constant(120.0, 0.0);
+        let steady: Vec<f64> = (0..200).map(|k| k as f64 * 0.5).collect();
+        assert!(!no_steady_beat(&steady, &grid));
+        // Beats a tracker finds in a drone: anywhere, none on the grid.
+        let mut x = 0.123_f64;
+        let scattered: Vec<f64> = (0..200)
+            .map(|k| {
+                x = (x * 9301.0 + 0.4927).fract();
+                k as f64 * 0.5 + 0.1 + 0.3 * x
+            })
+            .collect();
+        assert!(no_steady_beat(&scattered, &grid));
+        // Too few beats for a grid at all.
+        assert!(no_steady_beat(&steady[..8], &grid));
     }
 
     #[test]

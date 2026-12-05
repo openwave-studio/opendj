@@ -242,6 +242,8 @@ struct Deck {
     bpmlock_seen: u32,
     /// The `beats_mode` version last seen, likewise.
     beats_mode_seen: u32,
+    /// The `beats_none` version last seen, likewise.
+    beats_none_seen: u32,
     /// The metronome: the last grid beat it passed, and the click playing
     /// (samples into it, and its pitch).
     metronome_beat: f64,
@@ -695,13 +697,16 @@ impl Deck {
         self.bpmlock_seen = self.c.bpmlock.version();
     }
 
-    /// Shows the loaded track's grid mode on `beats_mode`, as
+    /// Shows the loaded track's grid mode on `beats_mode` and whether it
+    /// keeps no steady beat on `beats_none`, as
     /// [`Self::show_grid_lock`] shows the lock.
     fn show_grid_mode(&mut self, track: &Track) {
         self.c
             .beats_mode
             .set(f64::from(track.info.grid_mode().id()));
         self.beats_mode_seen = self.c.beats_mode.version();
+        self.c.beats_none.set_bool(track.info.no_beat);
+        self.beats_none_seen = self.c.beats_none.version();
     }
 
     fn handle_controls(&mut self) {
@@ -751,6 +756,13 @@ impl Deck {
             let mode = GridMode::from_id(self.c.beats_mode.get().round() as u8);
             if let Some(mode) = mode.filter(|&m| track.info.grid_mode != Some(m)) {
                 self.grid_edit = Some((GridEdit::Mode(mode), self.seconds()));
+            }
+        }
+        if self.c.beats_none.version() != self.beats_none_seen {
+            self.beats_none_seen = self.c.beats_none.version();
+            let on = self.c.beats_none.get_bool();
+            if on != track.info.no_beat {
+                self.grid_edit = Some((GridEdit::NoBeat(on), self.seconds()));
             }
         }
 
@@ -2192,6 +2204,7 @@ impl Engine {
             tapped: None,
             bpmlock_seen: 0,
             beats_mode_seen: 0,
+            beats_none_seen: 0,
             metronome_beat: f64::NAN,
             click: None,
             velocity: 0.0,
@@ -2828,7 +2841,7 @@ impl Engine {
     /// else the first playing deck with a tempo), and which deck it is.
     fn leading_beat(&self) -> (Option<(f64, f64)>, Option<usize>) {
         let playing =
-            |d: &Deck| d.c.play.get_bool() && d.track.as_ref().is_some_and(|t| t.bpm > 0.0);
+            |d: &Deck| d.c.play.get_bool() && d.track.as_ref().is_some_and(|t| t.keeps_tempo());
         let leading = self
             .sync_leader
             .filter(|&k| playing(&self.decks[k]))
@@ -2853,8 +2866,11 @@ impl Engine {
     /// while playing, or beatsync, lines the beats up at once. With Link on,
     /// the master deck also leads the Link session (see [`Engine::lead_link`]).
     fn sync(&mut self, link: Option<Moment>) {
-        let synced: [bool; NUM_DECKS] =
-            std::array::from_fn(|i| self.decks[i].c.sync_enabled.get_bool());
+        // A deck playing music with no steady beat neither syncs nor leads.
+        let synced: [bool; NUM_DECKS] = std::array::from_fn(|i| {
+            let d = &self.decks[i];
+            d.c.sync_enabled.get_bool() && !d.track.as_ref().is_some_and(|t| t.info.no_beat)
+        });
         self.pick_sync_leader(synced);
         let changed = self.pick_master_deck();
         let source = LeaderSource::from_value(self.leader_source.get());
@@ -2917,8 +2933,9 @@ impl Engine {
             let was_following = std::mem::replace(&mut d.following, following);
             let playing = d.c.play.get_bool();
             let started = playing && !std::mem::replace(&mut d.played_for_sync, playing);
-            let once = d.sync_edge.pressed(&d.c.beatsync)
-                || (started && !synced[i] && self.master.sync_on_play.get_bool());
+            let once = (d.sync_edge.pressed(&d.c.beatsync)
+                || (started && !synced[i] && self.master.sync_on_play.get_bool()))
+                && !d.track.as_ref().is_some_and(|t| t.info.no_beat);
             // Set again below while following.
             d.sync_speed = None;
             d.sync_bend = 0.0;
@@ -2926,7 +2943,7 @@ impl Engine {
             let leader = match external {
                 Some(e) => Some(e),
                 None => other.and_then(|o| {
-                    let theirs = self.decks[o].track.clone().filter(|t| t.bpm > 0.0)?;
+                    let theirs = self.decks[o].track.clone().filter(|t| t.keeps_tempo())?;
                     let l = &self.decks[o];
                     Some(Leader {
                         bpm: l.effective_bpm(),
@@ -3035,7 +3052,7 @@ impl Engine {
     fn pick_sync_leader(&mut self, synced: [bool; NUM_DECKS]) {
         self.read_pinned_leader();
         let count = synced.iter().filter(|&&s| s).count();
-        let has_bpm = |d: &Deck| d.track.as_ref().is_some_and(|t| t.bpm > 0.0);
+        let has_bpm = |d: &Deck| d.track.as_ref().is_some_and(|t| t.keeps_tempo());
         if let Some(p) = self.sync_pinned.filter(|&p| has_bpm(&self.decks[p])) {
             self.sync_leader = Some(p);
         } else if count == 0 {
@@ -3084,7 +3101,7 @@ impl Engine {
     fn pick_soft_leader(&mut self, synced: [bool; NUM_DECKS], count: usize) {
         let candidate = |k: usize| if count == 1 { !synced[k] } else { synced[k] };
         let playing =
-            |d: &Deck| d.c.play.get_bool() && d.track.as_ref().is_some_and(|t| t.bpm > 0.0);
+            |d: &Deck| d.c.play.get_bool() && d.track.as_ref().is_some_and(|t| t.keeps_tempo());
         // A synced deck left playing on its own after a mix leads, so the
         // stopped deck's next track doesn't move it, and keeps leading
         // while it plays.
@@ -3104,7 +3121,7 @@ impl Engine {
     /// whichever is nearest its own. Its beats aren't lined up: PLAY (with
     /// sync on play) or SYNC does that.
     fn match_bpm_on_load(&mut self, deck: usize, track: &Track) {
-        if !self.master.bpm_match_on_load.get_bool() || track.bpm <= 0.0 {
+        if !self.master.bpm_match_on_load.get_bool() || !track.keeps_tempo() {
             return;
         }
         let Some(o) = self
@@ -3163,7 +3180,7 @@ impl Engine {
     /// The deck `deck` syncs to: the leader, or else a playing deck, or
     /// else any deck with a track.
     fn sync_target(&self, deck: usize) -> Option<usize> {
-        let has_bpm = |d: &Deck| d.track.as_ref().is_some_and(|t| t.bpm > 0.0);
+        let has_bpm = |d: &Deck| d.track.as_ref().is_some_and(|t| t.keeps_tempo());
         self.sync_leader
             .filter(|&k| k != deck)
             .or_else(|| {
@@ -3303,7 +3320,7 @@ impl Engine {
     /// other takes over. True when it changed.
     fn pick_master_deck(&mut self) -> bool {
         let playing =
-            |d: &Deck| d.c.play.get_bool() && d.track.as_ref().is_some_and(|t| t.bpm > 0.0);
+            |d: &Deck| d.c.play.get_bool() && d.track.as_ref().is_some_and(|t| t.keeps_tempo());
         let master = self
             .sync_leader
             .filter(|&k| playing(&self.decks[k]))
@@ -3644,7 +3661,7 @@ impl Engine {
         let main_deck = self
             .decks
             .iter()
-            .position(|d| d.c.play.get_bool() && d.track.as_ref().is_some_and(|t| t.bpm > 0.0))
+            .position(|d| d.c.play.get_bool() && d.track.as_ref().is_some_and(|t| t.keeps_tempo()))
             .unwrap_or(0);
         let main_beat = self.decks[main_deck].beat_seconds();
         // Gates, LFOs and rolls lock to each playing deck's beat grid; on a
@@ -3652,7 +3669,7 @@ impl Engine {
         let grid = |d: &Deck| {
             d.track
                 .as_ref()
-                .filter(|t| t.bpm > 0.0 && d.c.play.get_bool())
+                .filter(|t| t.keeps_tempo() && d.c.play.get_bool())
                 .map(|t| t.beat_at(d.seconds()))
         };
         self.fx.set_beats(std::array::from_fn(|t| {
