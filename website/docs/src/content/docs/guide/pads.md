@@ -53,6 +53,9 @@ A hot cue marks a place in the track to jump back to.
   playing.
 - **Press a set pad** to jump there and play, also on a paused deck.
 - **Shift-click a pad** to delete its cue.
+- **Right-click a set pad** to name it: type the name and press Enter (Esc
+  leaves it as it was). A pad with a name shows it instead of the time; an
+  empty name brings the time back.
 
 The eight hot cues are blue, green, yellow, orange, red, pink, purple and
 teal, and show in the same color on the waveform. A pad shows its cue's
