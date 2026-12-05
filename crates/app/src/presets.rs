@@ -490,7 +490,11 @@ fn plugins_own(
                 instrument: p.key.clone(),
                 instrument_name: p.name.clone(),
                 path: PathBuf::from(reference),
-                tags: Vec::new(),
+                // openDJ FM's factory presets say what sound they are.
+                tags: opendj_engine::plugins::fm::preset_type(reference)
+                    .filter(|_| p.key.starts_with("builtin:"))
+                    .map(|t| vec![t.to_string()])
+                    .unwrap_or_default(),
                 from_plugin: true,
                 reference: reference.clone(),
                 ..Preset::default()
@@ -587,6 +591,9 @@ fn read_arturia(app: &AppWindow, plugins: &[Instrument]) {
 /// The plugin a key names, for the formats that list their own presets:
 /// a CLAP plugin (its file and id) or an Audio Unit.
 fn listing_plugin(key: &str) -> Option<Plugin> {
+    if let Some(id) = key.strip_prefix("builtin:") {
+        return Some(Plugin::Builtin { id: id.to_string() });
+    }
     if let Some(id) = key.strip_prefix("au:") {
         return Some(Plugin::Au { id: id.to_string() });
     }
