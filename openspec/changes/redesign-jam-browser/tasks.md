@@ -8,6 +8,7 @@
 - [x] 1.4 Stars kept in settings for presets and instruments
 - [x] 1.5 The wide table right of the column goes; a hint shows there until a plugin panel opens
 - [x] 1.6 The loaded plugin's panel takes that place (with the plugin panel change), with SHOW PLUGIN in the hint to go back to it
+- [x] 1.7 Opens on Instruments; Recent beside Favorites and All; selecting a preset (click or arrows) loads it on a deck already playing its instrument
 
 ## 2. More tags
 
@@ -15,7 +16,8 @@
 
 ## 3. Tags plugins ship
 
-- [ ] 3.1 Read preset tags from NKS, Arturia preset files and CLAP preset metadata where present
+- [x] 3.1 List NKS preset files (keyboard-standard `.nksf`) with their types and characters, for the plugins known to load them (a `.vstpreset` inside for VST3; Audio Units with a known state field), Arturia's left to its own library
+- [ ] 3.2 Read tags from CLAP preset metadata where present
 
 ## 4. Formats
 

@@ -142,6 +142,9 @@ export global PresetUi {
     callback rename(deck: int, name: string);
     // Plays preset `index` (a browser row's) on deck `deck`.
     callback load(deck: int, index: int);
+    // Preset `index` was selected in the Jam list: it loads on the deck
+    // already playing its instrument, if one is, to hear it right away.
+    callback audition(index: int);
     // The tags a preset can have, group after group (types, genres,
     // styles, characters), and the groups as the tagger lays them out.
     // Set by the app.
@@ -301,6 +304,8 @@ export global InstrumentsUi {
     in-out property <int> current-item: -1;
     in property <[JamFacet]> facets;
     in property <bool> starred-only;
+    // Only what went onto a deck lately shows, newest first.
+    in property <bool> recent-only;
     in property <string> count-text;
     in property <bool> filtered;
     // Text for an empty list, and the Settings page that fills it: 7 Plugins,
@@ -311,6 +316,8 @@ export global InstrumentsUi {
     callback set-view(view: int);
     callback search(text: string);
     callback toggle-starred-only();
+    // Shows only Favorites (0), only Recent (1), or All (2).
+    callback show-only(which: int);
     // Puts Favorites back to Groove Box, Looper and the added instruments.
     callback reset-favorites();
     // The line under the Instruments list that opens Settings ›
@@ -947,6 +954,9 @@ export component JamColumn inherits Rectangle {
     }
     property <int> current <=> InstrumentsUi.current-item;
     changed current => {
+        if current >= 0 && current < InstrumentsUi.rows.length && InstrumentsUi.rows[current].kind == 5 {
+            PresetUi.audition(InstrumentsUi.rows[current].index);
+        }
         if current >= 0 {
             if current * 24px + rows-scroll.content-y < 0 { rows-scroll.content-y = -current * 24px; }
             else if (current + 1) * 24px + rows-scroll.content-y > rows-scroll.visible-height {
@@ -985,7 +995,7 @@ export component JamColumn inherits Rectangle {
     VerticalLayout {
         padding: 8px;
         spacing: 6px;
-        // Favorites | All, as in the effect picker: a dark track with the
+        // Favorites | Recent | All, as in the effect picker: a dark track with the
         // picked half lighter, and a reset arrow while Favorites shows.
         if !asking: HorizontalLayout {
             height: 28px;
@@ -996,8 +1006,10 @@ export component JamColumn inherits Rectangle {
                 background: Theme.segment-track;
                 HorizontalLayout {
                     padding: 2px;
-                    for name[i] in ["Favorites", "All"]: Rectangle {
-                        property <bool> picked: (i == 0) == InstrumentsUi.starred-only;
+                    for name[i] in ["Favorites", "Recent", "All"]: Rectangle {
+                        property <bool> picked: i == 0 ? InstrumentsUi.starred-only
+                            : i == 1 ? InstrumentsUi.recent-only
+                            : !InstrumentsUi.starred-only && !InstrumentsUi.recent-only;
                         border-radius: 6px;
                         background: picked ? Theme.segment-pick : transparent;
                         Text {
@@ -1010,7 +1022,7 @@ export component JamColumn inherits Rectangle {
                         TouchArea {
                             mouse-cursor: pointer;
                             clicked => {
-                                if !parent.picked { InstrumentsUi.toggle-starred-only(); }
+                                if !parent.picked { InstrumentsUi.show-only(i); }
                             }
                         }
                     }
