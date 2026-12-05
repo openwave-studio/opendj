@@ -1011,6 +1011,9 @@ component Browser inherits Rectangle {
     in property <[BrowserItem]> all;
     // Audio files, played on a Simpler when dropped on a track.
     in property <[BrowserItem]> samples;
+    // What the search box finds, across the lists; shown while it has text.
+    in property <[BrowserItem]> found;
+    callback search(string);
     property <[string]> categories: [
         "Favorites", "Effects", "Instruments",
         "All", "Sounds", "Drums", "Instruments", "Audio Effects", "MIDI Effects", "Plug-ins", "Clips", "Samples",
@@ -1040,7 +1043,8 @@ component Browser inherits Rectangle {
     ];
     property <[BrowserItem]> empty: [];
     property <[BrowserItem]> items:
-        category == 1 || category == 7 ? effects
+        search.text != "" ? found
+        : category == 1 || category == 7 ? effects
         : category == 2 || category == 6 ? instruments
         : category == 4 ? sounds
         : category == 5 ? kits
@@ -1056,7 +1060,12 @@ component Browser inherits Rectangle {
         padding: 8px;
         spacing: 8px;
         // Search.
-        search := SearchBox { }
+        search := SearchBox {
+            edited(t) => {
+                root.picked = -1;
+                root.search(t);
+            }
+        }
         HorizontalLayout {
             spacing: 6px;
             vertical-stretch: 1;
@@ -1135,7 +1144,8 @@ component Browser inherits Rectangle {
                     }
                 }
                 if items.length == 0: Text {
-                    text: category == 11 ? "No samples in the set's folder or Music/openDJ/Samples"
+                    text: search.text != "" ? "Nothing matches"
+                        : category == 11 ? "No samples in the set's folder or Music/openDJ/Samples"
                         : category == 9 ? "No plug-ins yet: scan them in openDJ's Settings › Plugins"
                         : "Nothing here yet";
                     color: Theme.faint;
@@ -2191,6 +2201,8 @@ export component AppWindow inherits Window {
     in property <[BrowserItem]> browser-plugins;
     in property <[BrowserItem]> browser-all;
     in property <[BrowserItem]> browser-samples;
+    in property <[BrowserItem]> browser-found;
+    callback browser-search(string);
 
     // The top bar: the browser shown, the metronome, the key and the
     // launch quantize as pickers, the song time.
@@ -2491,6 +2503,8 @@ export component AppWindow inherits Window {
                     midi-effects: root.browser-midi-effects;
                     all: root.browser-all;
                     samples: root.browser-samples;
+                    found: root.browser-found;
+                    search(t) => { root.browser-search(t); }
                     plugins: root.browser-plugins;
                 }
                 if root.left-tab == 1: TracklistPanel {
