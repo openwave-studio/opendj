@@ -147,10 +147,11 @@ extern "C" {
     ) -> OSStatus;
     fn AudioComponentCopyName(inComponent: AudioComponent, outName: *mut CFStringRef) -> OSStatus;
     fn AudioComponentGetVersion(inComponent: AudioComponent, outVersion: *mut u32) -> OSStatus;
-    fn AudioComponentInstanceNew(
+    fn AudioComponentInstantiate(
         inComponent: AudioComponent,
-        outInstance: *mut AudioUnit,
-    ) -> OSStatus;
+        inOptions: u32,
+        inCompletionHandler: &block2::Block<dyn Fn(AudioUnit, OSStatus)>,
+    );
     fn AudioUnitSetProperty(
         inUnit: AudioUnit,
         inID: u32,
@@ -929,8 +930,7 @@ pub fn presets(id: &str) -> Result<Vec<(String, String)>, String> {
         if comp.is_null() {
             return Err(format!("no Audio Unit {id:?} is installed"));
         }
-        let mut unit: AudioUnit = ptr::null_mut();
-        check(AudioComponentInstanceNew(comp, &mut unit), "starting it")?;
+        let unit = instantiate(comp).map_err(|r| format!("starting it failed ({r})"))?;
         let mut found = Vec::new();
         each_factory_preset(unit, |p| {
             found.push((
@@ -941,6 +941,52 @@ pub fn presets(id: &str) -> Result<Vec<(String, String)>, String> {
         Ok(found)
     }
 }
+
+/// Makes an instance of `comp`, waiting for it on the main thread's run
+/// loop. AUv3 app extensions (Mac Catalyst ones especially) only start
+/// this way: they load in their own process over XPC, and the old
+/// synchronous `AudioComponentInstanceNew` refuses them on the main thread
+/// with `kAudioUnitErr_CannotDoInCurrentContext` (-10863). Plain AUv2
+/// components start the same way.
+///
+/// # Safety
+/// `comp` comes from the registry; called on the helper's main thread
+/// before the system's loop runs it.
+unsafe fn instantiate(comp: AudioComponent) -> Result<AudioUnit, OSStatus> {
+    use std::sync::{Arc, Mutex};
+    /// Some extensions take seconds the first time they open.
+    const WAIT: std::time::Duration = std::time::Duration::from_secs(20);
+    let got: Arc<Mutex<Option<(usize, OSStatus)>>> = Arc::default();
+    let block = {
+        let got = got.clone();
+        block2::RcBlock::new(move |unit: AudioUnit, r: OSStatus| {
+            if let Ok(mut g) = got.lock() {
+                *g = Some((unit as usize, r));
+            }
+        })
+    };
+    // Options 0: out of process for AUv3, as macOS prefers; AUv2 in process.
+    AudioComponentInstantiate(comp, 0, &block);
+    let end = std::time::Instant::now() + WAIT;
+    loop {
+        if let Some((unit, r)) = got.lock().ok().and_then(|g| *g) {
+            return if r == 0 && unit != 0 {
+                Ok(unit as AudioUnit)
+            } else if r != 0 {
+                Err(r)
+            } else {
+                Err(kAudioUnitErr_FailedInitialization)
+            };
+        }
+        if std::time::Instant::now() >= end {
+            return Err(kAudioUnitErr_FailedInitialization);
+        }
+        CFRunLoopRunInMode(kCFRunLoopDefaultMode, 0.01, 1);
+    }
+}
+
+/// "It didn't start in time / gave no unit."
+const kAudioUnitErr_FailedInitialization: OSStatus = -10875;
 
 fn check(r: OSStatus, what: &str) -> Result<(), String> {
     if r == 0 {
@@ -970,11 +1016,7 @@ pub fn load(
         if comp.is_null() {
             return Err(format!("no Audio Unit {id:?} is installed"));
         }
-        let mut unit: AudioUnit = ptr::null_mut();
-        check(
-            AudioComponentInstanceNew(comp, &mut unit),
-            &format!("starting {name}"),
-        )?;
+        let unit = instantiate(comp).map_err(|r| format!("starting {name} failed ({r})"))?;
         let format = AudioStreamBasicDescription {
             mSampleRate: sample_rate as f64,
             mFormatID: kAudioFormatLinearPCM,
