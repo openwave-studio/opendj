@@ -14,7 +14,8 @@
 
 - [ ] 2.1 Gear page tiles show community counts and ratings, a "Has community mappings" filter, and a `/gear/<controller>/` page with official and community mappings
 - [ ] 2.2 Mapping page: description, diff against the official mapping, picture with changed controls, ratings, reports, comments, download
-- [ ] 2.3 Submit and new-version pages
+- [ ] 2.3 Submit, new-version and Make an edit pages (drafts private, release notes per version, based-on link)
+- [ ] 2.4 Trending, Top rated, Most downloaded and Recent tabs; author pages; follow a mapping; possibly-out-of-date mark
 
 ## 3. Moderation
 
