@@ -1,5 +1,5 @@
 //! The instrument's step sequencer's lane tools (`SeqPanel` in
-//! `ui/deck.slint`): RANDOM fills a lane of the pattern being edited, RESET
+//! `ui/deck_instrument.slint`): RANDOM fills a lane of the pattern being edited, RESET
 //! clears it. The steps themselves are `[Instrument1],seqS_LANE_N` controls
 //! the panel sets directly (see `opendj_engine::seq`).
 
