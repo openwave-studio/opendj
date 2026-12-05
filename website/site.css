@@ -151,3 +151,12 @@ a.shot-tile:hover img { border-color: var(--lilac); }
 #questions .tile-grid { align-items: start; }
 .hero-a h1 { max-width: 900px; text-wrap: balance; hyphens: none; }
 .app-card .stars { display: inline-flex; align-items: center; gap: 4px; margin-right: 10px; color: #f2c46d; }
+
+/* Credits page */
+.credit-toc { flex-wrap: wrap; }
+.credit-toc .app-chip { text-decoration: none; }
+.credit-group h2, #crates h2 { font-size: 24px; margin-bottom: 14px; }
+.crate-list summary { cursor: pointer; font-weight: 600; }
+.crate-list ul { list-style: none; padding: 0; margin: 14px 0 0; columns: 4 180px; column-gap: 24px; font-size: 13px; }
+.crate-list li { break-inside: avoid; padding: 2px 0; }
+.crate-list li span { color: var(--text-3); font-family: var(--mono); font-size: 11px; }

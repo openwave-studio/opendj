@@ -9,11 +9,12 @@ cd "$(dirname "$0")"
 rm -rf dist
 mkdir -p dist
 cp -R index.html 404.html favicon.ico style.css home.css site.css main.js site.js _headers assets tutorials about releases privacy stats gear schema \
-  download faq community make apps dist/
+  download faq community make apps credits dist/
 # Every page gets the shared top bar and footer (partials/), and the apps
-# directory its cards (apps/apps.json).
+# directory and credits pages their cards (apps/apps.json, credits/credits.json).
 python3 tools/partials.py dist
 python3 tools/apps.py dist
+python3 tools/credits.py dist
 
 cd docs
 npm ci --no-audit --no-fund
