@@ -13,7 +13,7 @@ use opendj_engine::{
 use slint::{Color, ComponentHandle, ModelRc, SharedString, VecModel};
 
 use super::Browser;
-use crate::{AppWindow, CueList, CueRow};
+use crate::{AppWindow, CueList, CueNames, CueRow};
 
 /// The hot cue colours, as `Theme.hotcues`, for pads and the colour dot.
 pub(super) const PALETTE: [u32; 8] = [
@@ -56,6 +56,8 @@ pub(super) struct CueState {
     shown: Option<(usize, Option<usize>, Vec<Hotcue>, bool)>,
     /// Prep's Automix pads as shown: deck 1's track and its two points.
     mix_shown: Option<(Option<usize>, [Option<f64>; 2])>,
+    /// The hot cue names the decks' pads show, deck by deck.
+    names_shown: Vec<String>,
 }
 
 impl CueState {
@@ -88,6 +90,7 @@ impl CueState {
             rows: Vec::new(),
             shown: None,
             mix_shown: None,
+            names_shown: Vec::new(),
         }
     }
 }
@@ -224,6 +227,25 @@ impl Browser {
                 b.refresh_cues();
             })
         });
+        // A deck pad renamed in place (right-click a hot cue pad).
+        let w = with.clone();
+        app.global::<CueNames>()
+            .on_rename(move |deck, number, name| {
+                let name = name.trim().to_string();
+                let (Ok(deck), Ok(number)) = (usize::try_from(deck), usize::try_from(number))
+                else {
+                    return;
+                };
+                w(&|b| {
+                    if deck < NUM_DECKS {
+                        b.change_cues(deck, |cues| {
+                            if let Some(c) = cues.iter_mut().find(|c| c.number == number) {
+                                c.name = name.clone();
+                            }
+                        })
+                    }
+                })
+            });
         let w = with.clone();
         ui.on_rename(move |row, name| {
             let name = name.trim().to_string();
@@ -329,6 +351,7 @@ impl Browser {
         let Some(app) = self.app.upgrade() else {
             return;
         };
+        self.refresh_pad_names(&app);
         let deck = self.cue_deck();
         let prep = app.get_layout() == PREP_LAYOUT;
         if prep {
@@ -428,6 +451,33 @@ impl Browser {
         ui.set_pad_colors(ModelRc::new(VecModel::from(colors)));
         self.cues.rows = rows;
         self.cues.shown = Some(key);
+    }
+
+    /// Gives the decks' hot cue pads their cues' names (Smart cues' section
+    /// names among them), when they change.
+    fn refresh_pad_names(&mut self, app: &AppWindow) {
+        let names: Vec<String> = (0..NUM_DECKS)
+            .flat_map(|d| {
+                let cues = if self.loaded[d].is_some() {
+                    self.deck_cues(d)
+                } else {
+                    Vec::new()
+                };
+                (0..NUM_HOTCUES).map(move |n| {
+                    cues.iter()
+                        .find(|c| c.number == n)
+                        .map(|c| c.name.clone())
+                        .unwrap_or_default()
+                })
+            })
+            .collect();
+        if names == self.cues.names_shown {
+            return;
+        }
+        let model: Vec<SharedString> = names.iter().map(|n| n.as_str().into()).collect();
+        app.global::<CueNames>()
+            .set_names(ModelRc::new(VecModel::from(model)));
+        self.cues.names_shown = names;
     }
 
     /// Changes the deck's cues with `change`, saves them and sets the pads
