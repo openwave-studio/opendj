@@ -145,7 +145,7 @@ a.shot-tile:hover img { border-color: var(--lilac); }
 .door li b { color: var(--text); font-weight: 500; }
 .door-discord { background: #1b1a3a; border-color: #3b3f8f; }
 .door-discord li { border-color: #2e2a55; }
-.door-discord li b { font-family: var(--mono); }
+
 .door .btn-row { margin-top: auto; }
 .inapp { margin-top: 40px; border: 1px dashed var(--line); border-radius: 12px; padding: 18px 22px; color: var(--text-2); font-size: 15px; }
 #questions .tile-grid { align-items: start; }
