@@ -26,6 +26,15 @@
       "url": "https://xwax.org"
     },
     {
+      "name": "OpenFadeR",
+      "category": "dj",
+      "summary": "Two or four decks, stems, library imports and USB export, in Rust with a Slint UI. Runs on a Raspberry Pi too.",
+      "licence": "AGPL-3.0",
+      "platforms": "Mac, Windows, Linux, Raspberry Pi",
+      "url": "https://github.com/OpenRsG/OpenFadeR",
+      "github": "OpenRsG/OpenFadeR"
+    },
+    {
       "name": "Ardour",
       "category": "daw",
       "summary": "A full recording, editing and mixing studio.",
