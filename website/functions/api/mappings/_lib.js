@@ -263,6 +263,25 @@ async function run(w, mappingText, deviceText) {
   return JSON.parse(new TextDecoder().decode(out));
 }
 
+// The rows `text` changes compared with the official mapping `base`.
+export async function changes(env, request, base, mappingText, deviceName) {
+  const w = await validator(env);
+  const device = deviceName ? (await deviceFile(env, request, deviceName)) || "" : "";
+  const bufs = [base, mappingText, device].map((t) => enc.encode(t));
+  const ptrs = bufs.map((b) => (b.length ? put(w, b) : 0));
+  const len = w.diff(ptrs[0], bufs[0].length, ptrs[1], bufs[1].length, ptrs[2], bufs[2].length);
+  bufs.forEach((b, i) => b.length && w.dealloc(ptrs[i], b.length));
+  const out = new Uint8Array(w.memory.buffer, w.report_ptr(), len);
+  return JSON.parse(new TextDecoder().decode(out));
+}
+
+// A file the site serves itself (dist/), or null.
+export async function siteFile(env, request, path) {
+  if (!env.ASSETS) return null;
+  const res = await env.ASSETS.fetch(new URL(path, request.url));
+  return res.ok ? res.text() : null;
+}
+
 async function deviceFile(env, request, name) {
   if (!env.ASSETS || /[\/\\]|\.\./.test(name)) return null;
   const url = new URL(`/gear/devices/${encodeURIComponent(name)}.opendj-device`, request.url);

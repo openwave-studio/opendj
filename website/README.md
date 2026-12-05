@@ -118,7 +118,8 @@ To turn it on:
    callback URL `https://opendj.app/auth/github/callback`, and a Turnstile
    widget for opendj.app.
 5. Variables (secrets encrypted): `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET`,
-   `SESSION_SECRET` (32+ random characters), `TURNSTILE_SECRET`, and
+   `SESSION_SECRET` (32+ random characters), `TURNSTILE_SITE_KEY`,
+   `TURNSTILE_SECRET`, and
    `MAPPING_MAINTAINERS` (GitHub logins who moderate, comma-separated).
 
 Until they are set, the API answers that the directory isn't set up yet.

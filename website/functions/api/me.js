@@ -8,7 +8,8 @@ import { SESSION_COOKIE, cookie, currentUser, db, handle, json, requireUser } fr
 
 export const onRequestGet = handle(async ({ request, env }) => {
   const user = await currentUser(request, env);
-  if (!user) return json({ user: null });
+  const turnstile = env.TURNSTILE_SITE_KEY || null;
+  if (!user) return json({ user: null, turnstile });
   const d = db(env);
   const [mine, follows] = await Promise.all([
     d
@@ -23,7 +24,7 @@ export const onRequestGet = handle(async ({ request, env }) => {
       .bind(user.id)
       .all(),
   ]);
-  return json({ user, mappings: mine.results, follows: follows.results });
+  return json({ user, mappings: mine.results, follows: follows.results, turnstile });
 });
 
 export const onRequestDelete = handle(async ({ request, env }) => {

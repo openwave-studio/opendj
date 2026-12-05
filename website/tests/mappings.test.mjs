@@ -16,6 +16,7 @@ import * as download from "../functions/api/mappings/[id]/download.js";
 import * as rate from "../functions/api/mappings/[id]/rate.js";
 import * as works from "../functions/api/mappings/[id]/works.js";
 import * as comments from "../functions/api/mappings/[id]/comments.js";
+import * as changes from "../functions/api/mappings/[id]/changes.js";
 import * as summary from "../functions/api/mappings/summary.js";
 import * as flag from "../functions/api/flag.js";
 import * as moderate from "../functions/api/moderate.js";
@@ -70,8 +71,12 @@ class R2 {
 }
 
 const devices = here("../../res/controllers/devices/");
+const GEAR = [{ slug: "pioneer-ddj-flx4", official: "/gear/official/pioneer-ddj-flx4.midi.xml" }];
 const ASSETS = {
   async fetch(url) {
+    const path0 = new URL(url).pathname;
+    if (path0 === "/gear/gear.json") return Response.json(GEAR);
+    if (path0 === GEAR[0].official) return new Response(readFileSync(here("../../res/controllers/Pioneer-DDJ-FLX4.midi.xml"), "utf8"));
     const name = decodeURIComponent(new URL(url).pathname.replace("/gear/devices/", ""));
     const path = devices + name;
     return existsSync(path) ? new Response(readFileSync(path, "utf8")) : new Response("", { status: 404 });
@@ -334,4 +339,15 @@ test("deleting an account keeps mappings under former user", async () => {
   assert.equal(r.data.user, null);
   r = await call(one.onRequestGet, req(`/api/mappings/${id}`), { id });
   assert.equal(r.data.mapping.author.login, null);
+});
+
+test("changes against the official mapping", async () => {
+  const alice = await addUser(1, "alice");
+  const id = String((await submit(alice)).data.id);
+  const r = await call(changes.onRequestGet, req(`/api/mappings/${id}/changes`), { id });
+  assert.equal(r.status, 200, JSON.stringify(r.data));
+  assert.equal(r.data.official, GEAR[0].official);
+  // 90 0B plays deck 1 in both, so it isn't listed; the rest is removed.
+  assert.ok(!r.data.changes.some((c) => c.midi === "90 0B"));
+  assert.ok(r.data.changes.some((c) => c.kind === "removed"));
 });

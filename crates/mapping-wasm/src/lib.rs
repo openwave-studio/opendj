@@ -9,7 +9,10 @@
 //! - `alloc(len) -> ptr` and `dealloc(ptr, len)` for the input text;
 //! - `check(ptr, len, device_ptr, device_len) -> len` reads a mapping (and
 //!   the device file it names, when `device_len` > 0) and returns the length
-//!   of its JSON report, which `report_ptr()` points at until the next check.
+//!   of its JSON report, which `report_ptr()` points at until the next call;
+//! - `diff(base_ptr, base_len, ptr, len, device_ptr, device_len) -> len`
+//!   lists the rows a mapping changes compared with `base` (the official
+//!   mapping), the same way.
 
 use opendj_mapping::validate::{self, Issue, Level};
 use opendj_mapping::{Device, File};
@@ -55,6 +58,22 @@ pub fn report(text: &str, device: Option<&str>) -> Value {
     })
 }
 
+/// The rows `text` changes compared with `base`: `{ok, changes}`.
+pub fn changes(base: &str, text: &str, device: Option<&str>) -> Value {
+    let read = |t: &str| match opendj_mapping::read_str(t) {
+        Ok(File::Mapping(m)) => Ok(m),
+        Ok(File::Device(_)) => Err("a device file".to_string()),
+        Err(e) => Err(e),
+    };
+    let (base, other) = match (read(base), read(text)) {
+        (Ok(b), Ok(o)) => (b, o),
+        (Err(e), _) | (_, Err(e)) => return json!({ "ok": false, "error": e }),
+    };
+    let device = device.and_then(|d| Device::from_json(d).ok());
+    let changes = opendj_mapping::diff::rows(&base, &other, device.as_ref());
+    json!({ "ok": true, "changes": changes })
+}
+
 fn issue(i: &Issue) -> Value {
     json!({
         "level": match i.level { Level::Error => "error", Level::Warning => "warning" },
@@ -91,13 +110,34 @@ pub unsafe extern "C" fn check(ptr: *const u8, len: usize, dptr: *const u8, dlen
     let text = String::from_utf8_lossy(std::slice::from_raw_parts(ptr, len));
     let device =
         (dlen > 0).then(|| String::from_utf8_lossy(std::slice::from_raw_parts(dptr, dlen)));
-    let out = report(&text, device.as_deref()).to_string().into_bytes();
+    keep(report(&text, device.as_deref()))
+}
+
+/// # Safety
+/// All three buffers must be `len` bytes written after [`alloc`].
+#[no_mangle]
+pub unsafe extern "C" fn diff(
+    bptr: *const u8,
+    blen: usize,
+    ptr: *const u8,
+    len: usize,
+    dptr: *const u8,
+    dlen: usize,
+) -> usize {
+    let base = String::from_utf8_lossy(std::slice::from_raw_parts(bptr, blen));
+    let text = String::from_utf8_lossy(std::slice::from_raw_parts(ptr, len));
+    let device =
+        (dlen > 0).then(|| String::from_utf8_lossy(std::slice::from_raw_parts(dptr, dlen)));
+    keep(changes(&base, &text, device.as_deref()))
+}
+
+fn keep(v: Value) -> usize {
     let mut kept = REPORT.lock().unwrap_or_else(|e| e.into_inner());
-    *kept = out;
+    *kept = v.to_string().into_bytes();
     kept.len()
 }
 
-/// The last report [`check`] wrote.
+/// The last report [`check`] or [`diff`] wrote.
 #[no_mangle]
 pub extern "C" fn report_ptr() -> *const u8 {
     REPORT.lock().unwrap_or_else(|e| e.into_inner()).as_ptr()
@@ -136,6 +176,13 @@ mod tests {
             .as_str()
             .unwrap()
             .contains("isn't in openDJ"));
+    }
+
+    #[test]
+    fn lists_changes() {
+        let other = MAPPING.replace("[Channel1],play", "[Channel1],cue_default");
+        let c = changes(MAPPING, &other, None);
+        assert_eq!(c["changes"][0]["kind"], "changed", "{c}");
     }
 
     #[test]

@@ -1,0 +1,4 @@
+# Community mapping pages (functions/api/mappings): one page each, filled in
+# by gear/community.js from the address.
+/gear/:controller/:id/ /gear/mapping 200
+/gear/:controller/ /gear/controller 200
