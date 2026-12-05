@@ -72,6 +72,10 @@ pub enum Action {
     FullScreen,
     /// Starts a blank Session: two MIDI tracks and two audio tracks.
     NewSession,
+    /// Saves the Session (asks for a name the first time).
+    SaveSession,
+    /// Saves the Session under a new name.
+    SaveSessionAs,
 }
 
 /// The tour's parts and the tutorials, in Help's order.
@@ -103,7 +107,7 @@ const EXIT_FULL_SCREEN: &str = "Exit Full Screen";
 const USER_GUIDE: &str = "https://opendj.app/docs";
 
 impl Action {
-    const ALL: [Action; 41] = [
+    const ALL: [Action; 43] = [
         Action::Settings,
         Action::Quit,
         Action::Undo,
@@ -146,6 +150,8 @@ impl Action {
         Action::MidiMap,
         Action::FullScreen,
         Action::NewSession,
+        Action::SaveSession,
+        Action::SaveSessionAs,
     ];
 
     /// Its number, as the ☰ menu and the macOS menu items carry it.
@@ -184,6 +190,8 @@ impl Action {
                 | Action::CheckForUpdates
                 | Action::OpenLiveSet
                 | Action::NewSession
+                | Action::SaveSession
+                | Action::SaveSessionAs
                 | Action::RecordMix
                 | Action::Remote
                 | Action::MidiMap
@@ -232,7 +240,18 @@ pub const MENUS: &[Menu] = &[
             },
             Entry::Item {
                 action: Action::OpenLiveSet,
-                title: "Open Live Set…",
+                title: "Open Session or Live Set…",
+                key: Some("o"),
+            },
+            Entry::Item {
+                action: Action::SaveSession,
+                title: "Save Session",
+                key: Some("s"),
+            },
+            // ⇧⌘S (Ctrl+Shift+S), the window's key.
+            Entry::Item {
+                action: Action::SaveSessionAs,
+                title: "Save Session As…",
                 key: None,
             },
             Entry::Separator,
@@ -502,6 +521,8 @@ fn in_edition(action: Action) -> bool {
             action,
             Action::OpenLiveSet
                 | Action::NewSession
+                | Action::SaveSession
+                | Action::SaveSessionAs
                 | Action::Remote
                 | Action::ExportUsb
                 | Action::ExportSpotify
@@ -780,6 +801,8 @@ pub fn run(app: &AppWindow, action: Action) {
         }
         Action::OpenLiveSet => crate::session::open_dialog(app),
         Action::NewSession => crate::session::new_session(app),
+        Action::SaveSession => crate::session::save(app),
+        Action::SaveSessionAs => crate::session::ask_name(app),
         Action::RecordMix => {
             let controls = app.global::<crate::Controls>();
             let index = controls.invoke_resolve("[Recording]".into(), "toggle_recording".into());

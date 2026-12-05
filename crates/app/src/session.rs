@@ -1,7 +1,12 @@
-//! The Session: a Live set's clips from openDJ Studio's engine, on a
-//! channel of their own (`[Session1]`), following the master deck's beat.
+//! The Session: a set's clips from openDJ Studio's engine, on a channel
+//! of their own (`[Session1]`), following the master deck's beat.
 //!
-//! File › Open Live Set… reads the set on a thread of its own (recordings
+//! A Session saves as openDJ Studio's own set file (`.odset`) in
+//! Music/openDJ/Sessions, under a name asked for the first time; it saves
+//! itself every half minute after a change (an unnamed one to a file in
+//! openDJ's settings folder, so it comes back on the next start).
+//!
+//! File › Open Session or Live Set… reads the set on a thread of its own (recordings
 //! take a while to decode), then starts the studio on its real-time thread
 //! (`opendj_studio_engine::session`) and hands its feed to the audio
 //! engine. The Jam source shows its clips to launch while one is open.
@@ -19,6 +24,7 @@ use opendj_studio_engine::clip::{Sound, Track, SCENES};
 use opendj_studio_engine::control::{fader_gain, pan_text, UNITY};
 use opendj_studio_engine::engine::{Command, Remote, SlotState, Studio};
 use opendj_studio_engine::session::{self, SessionThread};
+use opendj_studio_engine::set_file::{self, SetFile};
 use slint::{Color, ComponentHandle, Model, ModelRc, SharedString, VecModel};
 
 use crate::{AppWindow, SessionRecent, SessionSlot, SessionTrack, SessionUi};
@@ -36,10 +42,18 @@ struct Opened {
     /// Returns A and B (a new Session has them; a Live set's own returns
     /// don't come in yet).
     returns: bool,
+    /// The main fader (0..1).
+    main_volume: f32,
 }
 
 /// A set that plays.
 struct Running {
+    /// The tracks as opened, for saving (the strips' values are put back
+    /// in when saving).
+    saved: Vec<Track>,
+    tempo: f64,
+    /// Something changed since the last save.
+    dirty: bool,
     remote: Remote,
     /// Kept for as long as the set is open; dropping it stops the thread.
     _thread: SessionThread,
@@ -50,6 +64,8 @@ struct Running {
     /// Returns A and B, when the set has them.
     returns: Rc<VecModel<SessionTrack>>,
     _timer: slint::Timer,
+    /// Saves the Session every [`AUTOSAVE`] while it has changes.
+    _autosave: slint::Timer,
 }
 
 impl Running {
@@ -62,6 +78,7 @@ impl Running {
             return;
         };
         change(&mut lane);
+        self.dirty = true;
         let gain = if lane.mute {
             0.0
         } else {
@@ -72,6 +89,29 @@ impl Running {
             bus: bus as usize,
             gain,
         });
+    }
+
+    /// The set as it is now, for its file: the tracks with their strips'
+    /// values.
+    fn snapshot(&self, main_volume: f32) -> SetFile {
+        let mut tracks = self.saved.clone();
+        for (t, track) in tracks.iter_mut().enumerate() {
+            if let Some(l) = self.lanes.row_data(t) {
+                track.volume = Some(l.volume);
+                track.pan = l.pan;
+                track.muted = l.mute;
+                track.solo = l.solo;
+                track.sends = [l.send_a, l.send_b];
+            }
+        }
+        let mut file = SetFile::new(tracks, self.tempo);
+        file.main_volume = main_volume;
+        file.returns = self
+            .returns
+            .iter()
+            .map(|r| (r.name.to_string(), RETURN_COLOR))
+            .collect();
+        file
     }
 
     fn send(&mut self, cmd: Command) {
@@ -88,6 +128,7 @@ impl Running {
             return;
         };
         change(&mut lane);
+        self.dirty = true;
         lane.pan_text = pan_text(lane.pan).into();
         let sends = [lane.send_a, lane.send_b];
         self.lanes.set_row_data(track as usize, lane);
@@ -139,6 +180,25 @@ pub fn install(app: &AppWindow, engine: Rc<AudioEngine>, registry: Arc<ControlRe
         }
     });
     show_recent(app);
+    ui.set_mac(cfg!(target_os = "macos"));
+    let weak = app.as_weak();
+    ui.on_save(move || {
+        if let Some(app) = weak.upgrade() {
+            save(&app);
+        }
+    });
+    let weak = app.as_weak();
+    ui.on_save_as(move || {
+        if let Some(app) = weak.upgrade() {
+            ask_name(&app);
+        }
+    });
+    let weak = app.as_weak();
+    ui.on_save_named(move |name| {
+        if let Some(app) = weak.upgrade() {
+            save_named(&app, &name);
+        }
+    });
     let weak = app.as_weak();
     ui.on_new_session(move || {
         if let Some(app) = weak.upgrade() {
@@ -185,7 +245,10 @@ pub fn install(app: &AppWindow, engine: Rc<AudioEngine>, registry: Arc<ControlRe
     let weak = app.as_weak();
     ui.on_set_main_volume(move |position| {
         let position = position.clamp(0.0, 1.0);
-        with_running(|r| r.send(Command::MainVolume(fader_gain(position))));
+        with_running(|r| {
+            r.dirty = true;
+            r.send(Command::MainVolume(fader_gain(position)));
+        });
         if let Some(app) = weak.upgrade() {
             app.global::<SessionUi>().set_main_volume(position);
         }
@@ -233,20 +296,23 @@ fn with_running(f: impl FnOnce(&mut Running)) {
 /// Asks for a Live set and opens it.
 pub fn open_dialog(app: &AppWindow) {
     let weak = app.as_weak();
-    crate::prefs::choose_file("Open a Live Set (.als)", move |path| {
-        let _ = weak.upgrade_in_event_loop(move |app| {
-            let is_set = path
-                .extension()
-                .is_some_and(|e| e.eq_ignore_ascii_case("als"));
-            if is_set {
-                open(&app, path);
-            } else {
-                app.global::<SessionUi>()
-                    .set_error("That isn't a Live set (.als).".into());
-                show(&app);
-            }
-        });
-    });
+    crate::prefs::choose_file(
+        "Open a Session (.odset) or a Live Set (.als)",
+        move |path| {
+            let _ = weak.upgrade_in_event_loop(move |app| {
+                let is_set = path.extension().is_some_and(|e| {
+                    e.eq_ignore_ascii_case("als") || e.eq_ignore_ascii_case(set_file::EXTENSION)
+                });
+                if is_set {
+                    open(&app, path);
+                } else {
+                    app.global::<SessionUi>()
+                        .set_error("That isn't a Session (.odset) or a Live set (.als).".into());
+                    show(&app);
+                }
+            });
+        },
+    );
 }
 
 /// Reads the set at `path` off the UI thread, then plays it in place of
@@ -268,7 +334,9 @@ pub fn open(app: &AppWindow, path: PathBuf) {
                 Ok(o) => {
                     start(&app, o, rate);
                     CURRENT.with(|c| *c.borrow_mut() = Some(path.clone()));
-                    remember_set(&app, &path);
+                    if path != autosave_path() {
+                        remember_set(&app, &path);
+                    }
                     crate::settings::set(LAST_SET, serde_json::json!(path.to_string_lossy()));
                 }
                 Err(e) => {
@@ -325,9 +393,10 @@ pub fn new_session(app: &AppWindow) {
             tracks: blank_tracks(),
             tempo: 120.0,
             scenes: SCENES,
-            name: "New Session".into(),
+            name: UNSAVED.into(),
             note: String::new(),
             returns: true,
+            main_volume: UNITY,
         },
         rate,
     );
@@ -399,6 +468,9 @@ fn show(app: &AppWindow) {
 /// The set, its recordings decoded and its drum and reverb samples at
 /// `rate`, with a line on what didn't come in.
 fn read(path: &Path, rate: f64) -> Result<Opened, String> {
+    if is_session_file(path) {
+        return read_session(path, rate);
+    }
     let mut set = als::read(path)?;
     let mut files: Vec<_> = set
         .tracks
@@ -446,7 +518,185 @@ fn read(path: &Path, rate: f64) -> Result<Opened, String> {
             .map_or(String::new(), |n| n.to_string_lossy().into()),
         note: notes.join(" · "),
         returns: false,
+        main_volume: UNITY,
     })
+}
+
+fn is_session_file(path: &Path) -> bool {
+    path.extension()
+        .is_some_and(|e| e.eq_ignore_ascii_case(set_file::EXTENSION))
+}
+
+/// A saved Session (openDJ Studio's own set file), its recordings, kits
+/// and samples loaded at `rate`.
+fn read_session(path: &Path, rate: f64) -> Result<Opened, String> {
+    let file = set_file::read(path)?;
+    let mut tracks = file.tracks;
+    let missing = als::decode_audio(&mut tracks);
+    let mut lost = als::load_kits(&mut tracks, rate);
+    lost.extend(als::load_irs(&mut tracks, rate));
+    lost.extend(als::load_simplers(&mut tracks, rate));
+    for m in missing.iter().chain(&lost) {
+        eprintln!("not found: {m}");
+    }
+    let mut notes = Vec::new();
+    if !missing.is_empty() {
+        notes.push(format!("{} recordings not found", missing.len()));
+    }
+    if !lost.is_empty() {
+        notes.push(format!("{} samples not found", lost.len()));
+    }
+    let name = if path == autosave_path() {
+        UNSAVED.to_string()
+    } else {
+        path.file_stem()
+            .map_or(String::new(), |n| n.to_string_lossy().into())
+    };
+    Ok(Opened {
+        tracks,
+        tempo: file.tempo,
+        scenes: SCENES,
+        name,
+        note: notes.join(" · "),
+        returns: !file.returns.is_empty(),
+        main_volume: file.main_volume,
+    })
+}
+
+/// The name an unsaved Session shows.
+const UNSAVED: &str = "New Session";
+
+/// The returns' colour in a saved Session.
+const RETURN_COLOR: u32 = 0x8e8e93;
+
+/// How long after a change the Session saves itself.
+const AUTOSAVE: Duration = Duration::from_secs(30);
+
+/// Where Sessions are saved: Music/openDJ/Sessions.
+fn sessions_folder() -> PathBuf {
+    opendj_engine::scan::default_music_dir()
+        .unwrap_or_else(std::env::temp_dir)
+        .join("openDJ")
+        .join("Sessions")
+}
+
+/// Where a Session not saved under a name yet saves itself.
+fn autosave_path() -> PathBuf {
+    crate::settings::config_dir()
+        .unwrap_or_else(std::env::temp_dir)
+        .join(format!("Unsaved Session.{}", set_file::EXTENSION))
+}
+
+/// The file the Session saves to: a Session saved under a name, not a Live
+/// set or a new one.
+fn save_path() -> Option<PathBuf> {
+    CURRENT
+        .with(|c| c.borrow().clone())
+        .filter(|p| is_session_file(p) && *p != autosave_path())
+}
+
+/// ⌘S: saves to the Session's file, or asks for a name the first time.
+pub fn save(app: &AppWindow) {
+    if !app.global::<SessionUi>().get_open() {
+        return;
+    }
+    match save_path() {
+        Some(path) => {
+            if let Err(e) = write_to(app, &path) {
+                app.global::<SessionUi>().set_error(e.into());
+            }
+        }
+        None => ask_name(app),
+    }
+}
+
+/// Save As: asks for a name, the Session's own to start with.
+pub fn ask_name(app: &AppWindow) {
+    let ui = app.global::<SessionUi>();
+    if !ui.get_open() {
+        return;
+    }
+    ui.set_name_error(SharedString::new());
+    ui.set_naming(true);
+    show(app);
+}
+
+/// A name as a file name: no path separators or characters some systems
+/// refuse, trimmed.
+fn file_name(name: &str) -> String {
+    name.chars()
+        .map(|c| {
+            if "/\\:*?\"<>|".contains(c) || c.is_control() {
+                '-'
+            } else {
+                c
+            }
+        })
+        .collect::<String>()
+        .trim()
+        .trim_matches('.')
+        .to_string()
+}
+
+/// Saves the Session as `name` in the Sessions folder, which it then saves
+/// to.
+fn save_named(app: &AppWindow, name: &str) {
+    let ui = app.global::<SessionUi>();
+    let stem = file_name(name);
+    if stem.is_empty() {
+        ui.set_name_error("Give the Session a name.".into());
+        return;
+    }
+    let folder = sessions_folder();
+    if let Err(e) = std::fs::create_dir_all(&folder) {
+        ui.set_name_error(format!("Can't make {}: {e}", folder.display()).into());
+        return;
+    }
+    let path = folder.join(format!("{stem}.{}", set_file::EXTENSION));
+    if path.exists() && save_path().as_ref() != Some(&path) {
+        ui.set_name_error(format!("There's already a Session called {stem}.").into());
+        return;
+    }
+    match write_to(app, &path) {
+        Ok(()) => {
+            ui.set_naming(false);
+            ui.set_name(stem.into());
+            CURRENT.with(|c| *c.borrow_mut() = Some(path.clone()));
+            crate::settings::set(LAST_SET, serde_json::json!(path.to_string_lossy()));
+            remember_set(app, &path);
+            let _ = std::fs::remove_file(autosave_path());
+        }
+        Err(e) => ui.set_name_error(e.into()),
+    }
+}
+
+/// Writes the Session to `path`.
+fn write_to(app: &AppWindow, path: &Path) -> Result<(), String> {
+    let main = app.global::<SessionUi>().get_main_volume();
+    let file = RUNNING.with(|r| r.borrow().as_ref().map(|r| r.snapshot(main)));
+    let Some(file) = file else {
+        return Err("No Session is open.".into());
+    };
+    set_file::write(path, &file)?;
+    with_running(|r| r.dirty = false);
+    Ok(())
+}
+
+/// Saves the Session after a change: to its file, or (not named yet) to
+/// the unsaved Session's file, which opens on the next start.
+fn autosave(app: &AppWindow) {
+    if !RUNNING.with(|r| r.borrow().as_ref().is_some_and(|r| r.dirty)) {
+        return;
+    }
+    let path = save_path().unwrap_or_else(|| {
+        let path = autosave_path();
+        CURRENT.with(|c| *c.borrow_mut() = Some(path.clone()));
+        crate::settings::set(LAST_SET, serde_json::json!(path.to_string_lossy()));
+        path
+    });
+    if let Err(e) = write_to(app, &path) {
+        eprintln!("can't save the Session: {e}");
+    }
 }
 
 fn color(rgb: u32) -> Color {
@@ -477,6 +727,7 @@ fn start(app: &AppWindow, opened: Opened, rate: f64) {
         name,
         note,
         returns,
+        main_volume,
     } = opened;
     let lanes: Vec<SessionTrack> = tracks
         .iter()
@@ -496,8 +747,8 @@ fn start(app: &AppWindow, opened: Opened, rate: f64) {
             volume: t.volume.unwrap_or(UNITY),
             pan: t.pan,
             pan_text: pan_text(t.pan).into(),
-            mute: false,
-            solo: false,
+            mute: t.muted,
+            solo: t.solo,
             send_a: t.sends[0],
             send_b: t.sends[1],
         })
@@ -507,7 +758,7 @@ fn start(app: &AppWindow, opened: Opened, rate: f64) {
             .into_iter()
             .map(|name| SessionTrack {
                 name: name.into(),
-                color: color(0x8e8e93),
+                color: color(RETURN_COLOR),
                 volume: UNITY,
                 pan: 0.5,
                 ..SessionTrack::default()
@@ -527,10 +778,15 @@ fn start(app: &AppWindow, opened: Opened, rate: f64) {
         }
     }
     let count = tracks.len();
-    let (mut studio, remote) = Studio::new(&tracks, rate, tempo);
+    let (mut studio, mut remote) = Studio::new(&tracks, rate, tempo);
+    let saved = tracks.clone();
     if returns {
         studio.engine.add_returns();
     }
+    // The set's main fader, from the first block.
+    let _ = remote
+        .commands
+        .push(Command::MainVolume(fader_gain(main_volume)));
     drop(tracks);
     let (feed, thread) = match session::start(studio, engine.beat_clock()) {
         Ok(started) => started,
@@ -553,7 +809,7 @@ fn start(app: &AppWindow, opened: Opened, rate: f64) {
     ui.set_name(name.into());
     ui.set_note(note.into());
     ui.set_scenes(scenes as i32);
-    ui.set_main_volume(UNITY);
+    ui.set_main_volume(main_volume);
     ui.set_main_level(0.0);
     ui.set_tracks(ModelRc::from(lanes.clone()));
     ui.set_slots(ModelRc::from(slots.clone()));
@@ -566,8 +822,18 @@ fn start(app: &AppWindow, opened: Opened, rate: f64) {
             tick(&app);
         }
     });
+    let autosave_timer = slint::Timer::default();
+    let weak = app.as_weak();
+    autosave_timer.start(slint::TimerMode::Repeated, AUTOSAVE, move || {
+        if let Some(app) = weak.upgrade() {
+            autosave(&app);
+        }
+    });
     RUNNING.with(|r| {
         *r.borrow_mut() = Some(Running {
+            saved,
+            tempo,
+            dirty: false,
             remote,
             _thread: thread,
             tracks: count,
@@ -576,6 +842,7 @@ fn start(app: &AppWindow, opened: Opened, rate: f64) {
             lanes,
             returns: return_lanes,
             _timer: timer,
+            _autosave: autosave_timer,
         })
     });
 }
@@ -673,5 +940,33 @@ mod tests {
             .iter()
             .all(|t| t.slots.len() == SCENES && t.slots.iter().all(Option::is_none)));
         assert_eq!(tracks[2].name, "Audio");
+    }
+
+    #[test]
+    fn a_name_becomes_a_safe_file_name() {
+        assert_eq!(file_name(" Club Jam "), "Club Jam");
+        assert_eq!(file_name("A/B: live?"), "A-B- live-");
+        assert_eq!(file_name("..."), "");
+    }
+
+    #[test]
+    fn a_session_saves_and_opens_again() {
+        let mut tracks = blank_tracks();
+        tracks[1].sends = [0.4, 0.0];
+        tracks[2].muted = true;
+        let mut file = SetFile::new(tracks, 124.0);
+        file.returns = vec![("A Reverb".into(), RETURN_COLOR)];
+        let dir = std::env::temp_dir().join(format!("opendj-session-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("Jam.odset");
+        set_file::write(&path, &file).unwrap();
+        let opened = read(&path, 48_000.0).unwrap();
+        std::fs::remove_dir_all(&dir).ok();
+        assert_eq!(opened.name, "Jam");
+        assert_eq!(opened.tempo, 124.0);
+        assert!(opened.returns);
+        assert_eq!(opened.tracks.len(), 4);
+        assert_eq!(opened.tracks[1].sends, [0.4, 0.0]);
+        assert!(opened.tracks[2].muted);
     }
 }

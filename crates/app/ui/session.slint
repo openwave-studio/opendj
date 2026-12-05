@@ -76,6 +76,16 @@ export global SessionUi {
     // The Live sets opened lately, newest first (8 at most).
     in property <[SessionRecent]> recent;
     callback open-recent(index: int);
+    // macOS: shortcuts read ⌘ rather than Ctrl.
+    in property <bool> mac;
+    // ⌘S: saves to the Session's file, or asks for a name the first time.
+    callback save();
+    // ⇧⌘S: asks for a name to save under.
+    callback save-as();
+    // Asking for a name, what's wrong with the one given, and saving under it.
+    in-out property <bool> naming;
+    in property <string> name-error;
+    callback save-named(name: string);
     callback open-set();
     // A blank Session: 2 MIDI tracks and 2 audio tracks.
     callback new-session();
@@ -691,6 +701,64 @@ export component SessionGrid inherits Rectangle {
         volume-changed(v) => { SessionUi.set-main-volume(v); }
     }
     Rectangle { x: main-x; y: mixer-y; width: main; height: 1px; background: Look.select; }
+    // Save and Save As ask for a name here, over the grid.
+    if SessionUi.naming: Rectangle {
+        background: #00000088;
+        TouchArea { clicked => { SessionUi.naming = false; } }
+        Rectangle {
+            width: 320px;
+            height: 132px;
+            background: Theme.panel-raised;
+            border-radius: Theme.radius;
+            border-width: 1px;
+            border-color: Theme.border;
+            drop-shadow-blur: 12px;
+            drop-shadow-color: Theme.s-00000080;
+            TouchArea {}
+            VerticalLayout {
+                padding: 14px;
+                spacing: 8px;
+                Text { text: "Save Session as"; color: Theme.text; font-size: 13px; font-weight: 600; }
+                Rectangle {
+                    height: 28px;
+                    border-radius: 5px;
+                    border-width: 1px;
+                    border-color: Theme.lilac;
+                    background: Look.well;
+                    name-input := TextInput {
+                        x: 8px;
+                        width: parent.width - 16px;
+                        text: SessionUi.name;
+                        color: Theme.text;
+                        font-size: 12px;
+                        vertical-alignment: center;
+                        single-line: true;
+                        init => { self.focus(); self.select-all(); }
+                        accepted => { SessionUi.save-named(self.text); }
+                        key-pressed(e) => {
+                            if e.text == Key.Escape {
+                                SessionUi.naming = false;
+                                return accept;
+                            }
+                            reject
+                        }
+                    }
+                }
+                Text {
+                    text: SessionUi.name-error != "" ? SessionUi.name-error : "Saved in Music › openDJ › Sessions";
+                    color: SessionUi.name-error != "" ? Theme.f-ff5500 : Look.dim;
+                    font-size: 10px;
+                    overflow: elide;
+                }
+                HorizontalLayout {
+                    alignment: end;
+                    spacing: 6px;
+                    SwitchPill { text: "Cancel"; font-size: 11px; on: false; clicked => { SessionUi.naming = false; } }
+                    SwitchPill { text: "Save"; font-size: 11px; on: true; clicked => { SessionUi.save-named(name-input.text); } }
+                }
+            }
+        }
+    }
 }
 
 // The Jam source with no set open: how to open one.
@@ -838,7 +906,9 @@ export component SessionMenu inherits Rectangle {
         VerticalLayout {
             padding: 5px;
             SessionMenuItem { text: "+ New Session"; strong: true; clicked => { SessionUi.new-session(); } }
-            SessionMenuItem { text: "Open Live set…"; clicked => { SessionUi.open-set(); } }
+            SessionMenuItem { text: "Open…"; key: SessionUi.mac ? "⌘O" : "Ctrl+O"; clicked => { SessionUi.open-set(); } }
+            SessionMenuItem { text: "Save"; key: SessionUi.mac ? "⌘S" : "Ctrl+S"; clicked => { SessionUi.save(); } }
+            SessionMenuItem { text: "Save As…"; key: SessionUi.mac ? "⇧⌘S" : "Ctrl+Shift+S"; clicked => { SessionUi.save-as(); } }
             if SessionUi.recent.length > 0: Rectangle {
                 height: 9px;
                 Rectangle { height: 1px; background: Theme.border; }
