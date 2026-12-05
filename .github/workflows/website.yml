@@ -6,9 +6,9 @@ name: Website
 on:
   push:
     branches: [main]
-    paths: ["website/**", "res/controllers/**", "crates/controllers/support.json", ".github/workflows/website.yml"]
+    paths: ["website/**", "res/controllers/**", "crates/controllers/support.json", "crates/controllers/layouts/**", "scripts/device_files.py", ".github/workflows/website.yml"]
   pull_request:
-    paths: ["website/**", "res/controllers/**", "crates/controllers/support.json", ".github/workflows/website.yml"]
+    paths: ["website/**", "res/controllers/**", "crates/controllers/support.json", "crates/controllers/layouts/**", "scripts/device_files.py", ".github/workflows/website.yml"]
 
 jobs:
   build:
@@ -27,4 +27,4 @@ jobs:
           # For the apps page's GitHub stars (unauthenticated calls are rate limited).
           GITHUB_TOKEN: ${{ github.token }}
       # The controller mapping schemas and their examples must agree.
-      - run: pip install "jsonschema>=4.18" && python3 website/tools/check_mapping_schema.py .
+      - run: pip install "jsonschema>=4.18" && python3 website/tools/check_mapping_schema.py . && python3 scripts/device_files.py --check

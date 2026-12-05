@@ -19,11 +19,11 @@
 
 - [x] 3.1 Typed modifiers (hold, toggle, latch, cycle, radio, timed, chord) in the controller runtime
 - [x] 3.2 Conditions on modifiers and app state for rows and lights; layer inheritance
-- [ ] 3.3 Map MIDI table and Controller Editor show and edit modifiers and conditions
+- [x] 3.3 Map MIDI table and Controller Editor show and edit modifiers and conditions
 
 ## 4. Device files
 
-- [ ] 4.1 Generate device files for bundled controllers from the layout drawings and mappings
+- [x] 4.1 Generate device files for bundled controllers from the layout drawings and mappings
 - [ ] 4.2 Check the DDJ-FLX4, Xone K2 and Midi Fighter Twister by hand; port their openDJ mappings to version 2
 
 ## 5. Conversion tools

@@ -178,6 +178,9 @@ pub struct Input {
     /// Version 2 mappings: the row's condition, layers expanded; it acts
     /// while this holds instead of `layer`.
     pub condition: Option<opendj_mapping::Condition>,
+    /// The condition as the file writes it (`shift & padmode == loops`),
+    /// for showing and editing it.
+    pub if_text: String,
     /// How many terms the condition has: the holding row with most acts.
     pub terms: usize,
     /// The control's name in the app the row came from (`PLAY_PAUSE`).
