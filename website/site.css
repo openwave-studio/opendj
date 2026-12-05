@@ -150,3 +150,4 @@ a.shot-tile:hover img { border-color: var(--lilac); }
 .inapp { margin-top: 40px; border: 1px dashed var(--line); border-radius: 12px; padding: 18px 22px; color: var(--text-2); font-size: 15px; }
 #questions .tile-grid { align-items: start; }
 .hero-a h1 { max-width: 900px; text-wrap: balance; hyphens: none; }
+.app-card .stars { display: inline-flex; align-items: center; gap: 4px; margin-right: 10px; color: #f2c46d; }

@@ -27,7 +27,8 @@ New pages use `site.css` (the 2026-12 look) on top of `style.css`.
   openDJ and build your own app), `/apps/` (open-source music apps).
 - The apps directory's data is `apps/apps.json`; `tools/apps.py` writes the
   cards into `apps/index.html` (run it after editing the JSON; the build runs
-  it too).
+  it too). Give an app a `github` repository (`owner/name`) and the build
+  shows its GitHub stars, read from GitHub's API at build time.
 
 ## Docs
 
