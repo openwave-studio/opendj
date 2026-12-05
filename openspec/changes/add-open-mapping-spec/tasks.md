@@ -12,13 +12,13 @@
 
 ## 2. Reference crate
 
-- [ ] 2.1 `opendj-mapping` crate: types, v1/v2/Mixxx readers, v2/Mixxx writers, validation, override merge, with tests
-- [ ] 2.2 openDJ loads mappings through `opendj-mapping`; bundled and own mappings behave the same
+- [x] 2.1 `opendj-mapping` crate: types, v1/v2/Mixxx readers, v2/Mixxx writers, validation, override merge, with tests
+- [x] 2.2 openDJ loads mappings through `opendj-mapping`; bundled and own mappings behave the same
 
 ## 3. Modifiers and conditions
 
-- [ ] 3.1 Typed modifiers (hold, toggle, latch, cycle, radio, timed, chord) in the controller runtime
-- [ ] 3.2 Conditions on modifiers and app state for rows and lights; layer inheritance
+- [x] 3.1 Typed modifiers (hold, toggle, latch, cycle, radio, timed, chord) in the controller runtime
+- [x] 3.2 Conditions on modifiers and app state for rows and lights; layer inheritance
 - [ ] 3.3 Map MIDI table and Controller Editor show and edit modifiers and conditions
 
 ## 4. Device files
@@ -28,9 +28,9 @@
 
 ## 5. Conversion tools
 
-- [ ] 5.1 `opendj mapping convert` (VirtualDJ, Traktor, rekordbox, djay Pro, Mixxx, v1 in; v2 and Mixxx out) with a report of what didn't convert
-- [ ] 5.2 `opendj mapping validate`
-- [ ] 5.3 `opendj mapping test` with recorded MIDI
+- [x] 5.1 `opendj mapping convert` (VirtualDJ, Traktor, rekordbox, djay Pro, Mixxx, v1 in; v2 and Mixxx out) with a report of what didn't convert
+- [x] 5.2 `opendj mapping validate`
+- [x] 5.3 `opendj mapping test` with recorded MIDI
 
 ## 6. Publish
 

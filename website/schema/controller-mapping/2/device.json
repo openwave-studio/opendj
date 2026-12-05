@@ -11,6 +11,8 @@
     "name": { "type": "string", "minLength": 1, "description": "The model, as the vendor writes it: \"Pioneer DDJ-FLX4\"." },
     "vendor": { "type": "string" },
     "category": { "$ref": "#/$defs/category" },
+    "mapping": { "type": "string", "description": "The mapping file this device file was generated from." },
+    "generated": { "type": "boolean", "description": "true: made by a tool and may be written over. false: checked by hand." },
     "match": {
       "type": "object",
       "description": "How an app recognises the controller.",
@@ -102,7 +104,9 @@
           "additionalProperties": false
         },
         "light": { "$ref": "#/$defs/light" },
-        "deck": { "type": "integer", "minimum": 1, "maximum": 8, "description": "The deck position the control sits on, for controls named by side." }
+        "deck": { "type": "integer", "minimum": 1, "maximum": 8, "description": "The deck position the control sits on, for controls named by side." },
+        "of": { "$ref": "#/$defs/controlName", "description": "The control whose message this is in one of the controller's own modes (its SHIFT, a pad mode)." },
+        "mode": { "type": "string", "description": "That mode's name as the controller writes it: SHIFT, Hot cue." }
       },
       "additionalProperties": true
     },
