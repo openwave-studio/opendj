@@ -554,6 +554,82 @@ impl Light {
     }
 }
 
+/// Whether a row's `layer` is a version 2 condition rather than version 1
+/// variables (`shift & m1=2`): it compares with `==`, `!=`, `<` or `>`, or
+/// uses `|`, `!` or brackets.
+pub fn is_condition(layer: &str) -> bool {
+    ["==", "!=", "<", ">", "|", "!", "("]
+        .iter()
+        .any(|t| layer.contains(t))
+}
+
+/// A version 1 layer as a condition: `shift & m1=2`.
+fn layer_condition(layer: &[(String, Option<f64>)]) -> opendj_mapping::Condition {
+    use opendj_mapping::condition::Op;
+    use opendj_mapping::{Condition, Value as V};
+    Condition::And(
+        layer
+            .iter()
+            .map(|(n, v)| match v {
+                Some(v) => Condition::Compare(n.clone(), Op::Eq, V::Number(*v)),
+                None => Condition::Name(n.clone()),
+            })
+            .collect(),
+    )
+}
+
+/// A device file by its `name` or file name: from a mapping's `sources`,
+/// beside it, or in a `devices` folder beside it.
+pub fn find_device<'s>(
+    name: &str,
+    sources: impl IntoIterator<Item = (&'s String, &'s String)>,
+    dir: Option<&Path>,
+) -> Option<opendj_mapping::Device> {
+    let wanted = |d: &opendj_mapping::Device, file: &str| {
+        d.name == name || file == name || file.strip_suffix(".opendj-device") == Some(name)
+    };
+    for (file, text) in sources {
+        if let Ok(d) = opendj_mapping::Device::from_json(text) {
+            if wanted(&d, file) {
+                return Some(d);
+            }
+        }
+    }
+    let dir = dir?;
+    for folder in [dir.to_path_buf(), dir.join("devices")] {
+        let direct = folder.join(name);
+        for path in [direct.clone(), direct.with_extension("opendj-device")] {
+            if let Ok(text) = std::fs::read_to_string(&path) {
+                if let Ok(d) = opendj_mapping::Device::from_json(&text) {
+                    return Some(d);
+                }
+            }
+        }
+        let Ok(entries) = std::fs::read_dir(&folder) else {
+            continue;
+        };
+        for e in entries.flatten() {
+            let path = e.path();
+            if path.extension().and_then(|x| x.to_str()) != Some("opendj-device") {
+                continue;
+            }
+            let file = path
+                .file_name()
+                .and_then(|f| f.to_str())
+                .unwrap_or_default();
+            if let Some(d) = std::fs::read_to_string(&path)
+                .ok()
+                .and_then(|t| opendj_mapping::Device::from_json(&t).ok())
+            {
+                if wanted(&d, file) {
+                    return Some(d);
+                }
+            }
+        }
+    }
+    None
+}
+
 /// Splits `[Channel1],play` into its group and key. Groups may hold
 /// brackets of their own: `[QuickEffectRack1_[Channel1]],super1`.
 pub fn split_control(control: &str) -> Option<(String, String)> {
@@ -606,9 +682,14 @@ impl OpenDjMapping {
             (Some(4), Some(o)) => Some(o),
             _ => None,
         };
+        let v2 = self.runs_conditions();
         // The layer without its `decks=` part, or None when it's for the
         // other use.
         let layer_for = |layer: &str| -> Option<String> {
+            // A version 2 condition is evaluated as written.
+            if v2 || is_condition(layer) {
+                return Some(layer.to_string());
+            }
             let Some(d) = self.decks else {
                 return Some(layer.to_string());
             };
@@ -656,7 +737,7 @@ impl OpenDjMapping {
             .filter_map(|l| {
                 let mut l = l.clone();
                 l.layer = layer_for(&l.layer)?;
-                if !l.layer.is_empty() {
+                if !v2 && !l.layer.is_empty() {
                     if let LightSource::Script(line) = &l.source {
                         let conds: Vec<String> = parse_layer(&l.layer)
                             .into_iter()
@@ -712,6 +793,9 @@ impl OpenDjMapping {
             Some(_) => return Err("not an openDJ mapping".into()),
         }
         let version = o.remove("version").and_then(|v| v.as_u64()).unwrap_or(1);
+        if version == opendj_mapping::mapping::VERSION {
+            return Self::from_v2(v.clone(), None);
+        }
         if version > VERSION {
             return Err(format!(
                 "made by a newer openDJ (format version {version}); update openDJ to open it"
@@ -910,7 +994,32 @@ impl OpenDjMapping {
     pub fn read(path: &Path) -> Result<Self, String> {
         let bytes = std::fs::read(path).map_err(|e| e.to_string())?;
         let v: Value = serde_json::from_slice(&bytes).map_err(|e| e.to_string())?;
+        if v.get("version").and_then(Value::as_u64) == Some(opendj_mapping::mapping::VERSION) {
+            return Self::from_v2(v, path.parent());
+        }
         Self::from_json(&v)
+    }
+
+    /// A version 2 mapping (the open spec), read through `opendj-mapping`
+    /// and run by the version 1 runtime with its conditions and typed
+    /// modifiers (see [`OpenDjMapping::runs_conditions`]): control names
+    /// become MIDI through its device file, found by name or file name
+    /// beside the mapping, in a `devices` folder there, or in the file's own
+    /// `sources`. Controls that can't be found are printed.
+    pub fn from_v2(v: Value, dir: Option<&Path>) -> Result<Self, String> {
+        let m = opendj_mapping::Mapping::from_value(v)?;
+        let device = match &m.device {
+            Some(name) => Some(
+                find_device(name, &m.sources, dir)
+                    .ok_or_else(|| format!("the device file '{name}' wasn't found"))?,
+            ),
+            None => None,
+        };
+        let out = opendj_mapping::downgrade::for_runtime(&m, device.as_ref());
+        for line in &out.report {
+            eprintln!("{}: {line}", m.name);
+        }
+        Self::from_json(&out.value)
     }
 
     pub fn write(&self, path: &Path) -> std::io::Result<()> {
@@ -1060,6 +1169,35 @@ impl OpenDjMapping {
         }
     }
 
+    /// Whether rows' and lights' `layer` are version 2 conditions, with
+    /// typed modifiers: a version 2 file read for openDJ's runtime
+    /// ([`OpenDjMapping::from_v2`]) has `modifiers`.
+    pub fn runs_conditions(&self) -> bool {
+        self.extra.get("modifiers").is_some_and(Value::is_object)
+    }
+
+    /// The version 2 condition in a row's or light's `layer`, layers
+    /// expanded, and its number of terms. One that doesn't read never holds.
+    fn condition(
+        &self,
+        v2: bool,
+        layer: &str,
+        layers: &BTreeMap<String, opendj_mapping::Condition>,
+    ) -> (Option<opendj_mapping::Condition>, usize) {
+        if !(v2 || is_condition(layer)) || layer.trim().is_empty() {
+            return (None, 0);
+        }
+        let c = opendj_mapping::Condition::parse(layer)
+            .or_else(|e| match is_condition(layer) {
+                true => Err(e),
+                false => opendj_mapping::Condition::from_v1_layer(layer),
+            })
+            .map(|c| c.expand(layers))
+            .unwrap_or_else(|_| opendj_mapping::Condition::Name(String::new()));
+        let terms = c.terms(&BTreeMap::new());
+        (Some(c), terms)
+    }
+
     /// The mapping as a controller runs it: `base` (the `based_on` Mixxx
     /// mapping, loaded by the caller) with the rows and lights put over it.
     /// Script files are looked up in `scripts_dir`.
@@ -1078,6 +1216,8 @@ impl OpenDjMapping {
                 products: Vec::new(),
                 category: None,
                 variables: Vec::new(),
+                modifiers: Vec::new(),
+                most_terms: false,
             },
         };
         m.name = self.name.clone();
@@ -1116,6 +1256,34 @@ impl OpenDjMapping {
             m.variables.push((DECKS.into(), d as f64));
         }
         let (rows, lights) = self.for_decks();
+        let layers: BTreeMap<String, opendj_mapping::Condition> = self
+            .extra
+            .get("layers")
+            .and_then(Value::as_object)
+            .map(|o| {
+                o.iter()
+                    .filter_map(|(k, v)| {
+                        Some((
+                            k.clone(),
+                            opendj_mapping::Condition::parse(v.as_str()?).ok()?,
+                        ))
+                    })
+                    .collect()
+            })
+            .unwrap_or_default();
+        if let Some(Value::Object(mods)) = self.extra.get("modifiers") {
+            m.most_terms = true;
+            m.modifiers = mods
+                .iter()
+                .filter_map(|(name, v)| crate::modifiers::Def::from_json(name, v))
+                .collect();
+            for d in &m.modifiers {
+                m.variables.retain(|(n, _)| n != &d.name);
+                m.variables.push((d.name.clone(), d.default));
+            }
+        }
+        // Rows over a version 2 mapping take its conditions too.
+        let v2 = m.most_terms;
 
         // First the base's bindings the rows replace go, so rows of this
         // file sharing a message all stay.
@@ -1147,8 +1315,16 @@ impl OpenDjMapping {
         }
         for row in rows.iter().filter(|r| !r.off && !r.remove) {
             let layer = row.layer_conditions();
+            let (condition, terms) = self.condition(v2, &row.layer, &layers);
             let base_input = Input {
                 layer: layer.clone(),
+                if_text: if condition.is_some() {
+                    row.layer.trim().to_string()
+                } else {
+                    String::new()
+                },
+                condition,
+                terms,
                 when: row.when,
                 name: row.name.clone(),
                 description: row.description.clone(),
@@ -1315,7 +1491,22 @@ impl OpenDjMapping {
                 },
                 LightSource::Js(_) | LightSource::Nothing => continue,
             };
-            m.outputs.push(output);
+            let (condition, terms) = self.condition(v2, &light.layer, &layers);
+            m.outputs.push(Output {
+                condition,
+                terms,
+                ..output
+            });
+        }
+        // Version 1 rows run by version 2's rules (one file over the
+        // other): their layers become conditions with as many terms.
+        if m.most_terms {
+            for input in m.inputs.values_mut().flatten() {
+                if input.condition.is_none() && !input.layer.is_empty() {
+                    input.condition = Some(layer_condition(&input.layer));
+                    input.terms = input.layer.len();
+                }
+            }
         }
         m
     }
@@ -1335,6 +1526,75 @@ fn push(m: &mut Mapping, key: (u8, u8), input: Input) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_version_2_mapping_loads_through_its_device_file() {
+        let dir = std::env::temp_dir().join(format!("opendj-v2-{}", std::process::id()));
+        std::fs::create_dir_all(dir.join("devices")).unwrap();
+        std::fs::write(
+            dir.join("devices/Tiny.opendj-device"),
+            r#"{ "format": "opendj-device", "version": 2, "name": "Tiny Controller",
+                 "match": { "midi_ports": ["Tiny MIDI"] },
+                 "controls": {
+                   "shift": { "kind": "button", "midi": "90 3F" },
+                   "deck1.play": { "kind": "button", "midi": "90 0B", "light": { "midi": "90 0B" } }
+                 } }"#,
+        )
+        .unwrap();
+        let path = dir.join("Tiny.opendj-mapping");
+        std::fs::write(
+            &path,
+            r#"{ "format": "opendj-mapping", "version": 2, "name": "Tiny",
+                 "device": "Tiny Controller",
+                 "modifiers": { "shift": { "type": "hold", "control": "shift" } },
+                 "rows": [
+                   { "control": "deck1.play", "bind": "[Channel1],play" },
+                   { "control": "deck1.play", "if": "shift", "script": "deck 1 start" }
+                 ],
+                 "lights": [ { "control": "deck1.play", "bind": "[Channel1],play_indicator" } ] }"#,
+        )
+        .unwrap();
+        let m = OpenDjMapping::read(&path).unwrap();
+        assert_eq!(m.controller.ports, vec!["Tiny MIDI".to_string()]);
+        assert!(m.runs_conditions());
+        let play: Vec<&Row> = m
+            .rows
+            .iter()
+            .filter(|r| r.midi.key() == (0x90, 0x0B))
+            .collect();
+        assert_eq!(play.len(), 2);
+        assert_eq!(play[1].layer, "shift");
+        let built = crate::mapping::Mapping::load(&path).unwrap();
+        assert!(built.most_terms);
+        assert_eq!(built.modifiers[0].keys, [(0x90, 0x3F)]);
+        assert!(built.variables.contains(&("shift".to_string(), 0.0)));
+        let inputs = &built.inputs[&(0x90, 0x0B)];
+        assert_eq!(inputs.len(), 2);
+        assert_eq!(inputs[1].terms, 1);
+        assert!(inputs[0].condition.is_none());
+        assert_eq!(built.outputs.len(), 1);
+        // The DJ's own version 1 changes over it run by its rules.
+        let own = dir.join("Mine.opendj-mapping");
+        std::fs::write(
+            &own,
+            r#"{ "format": "opendj-mapping", "version": 1, "name": "Mine",
+                 "based_on": "Tiny.opendj-mapping",
+                 "rows": [ { "midi": "90 0B", "layer": "shift", "script": "deck 1 sync" } ] }"#,
+        )
+        .unwrap();
+        let mine = OpenDjMapping::read(&own).unwrap();
+        let base = crate::mapping::Mapping::load(&path).unwrap();
+        let built = mine.build(Some(&base), &dir);
+        let inputs = &built.inputs[&(0x90, 0x0B)];
+        assert_eq!(inputs.len(), 2, "{inputs:#?}");
+        let shifted = inputs
+            .iter()
+            .find(|i| i.action.as_deref() == Some("deck 1 sync"))
+            .unwrap();
+        assert_eq!((shifted.terms, shifted.condition.is_some()), (1, true));
+        assert_eq!(built.modifiers.len(), 1);
+        std::fs::remove_dir_all(&dir).ok();
+    }
 
     #[test]
     fn a_rows_feel_round_trips_and_reaches_its_input() {

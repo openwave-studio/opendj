@@ -125,10 +125,13 @@ output's rate. `OPENDJ_NO_INPUT=1` leaves it closed.
 Plug in a Push 2 (with its power supply, for full brightness) and the
 studio picks it up within two seconds; Ableton Live doesn't need to run.
 If Live is open, set Push's Control Surface to None in Live's preferences,
-or Live takes the lights back.
+or Live takes the lights back. openDJ's Session deck drives Push the same
+way while a set is open there (the code is `crates/push`, shared).
 
 - Pads: the clip grid (Session) or the selected instrument (Note: a
-  keyboard in the set's key; Octave buttons shift it).
+  keyboard in the set's key; Octave buttons shift it). Each pad's pressure
+  is sent as polyphonic aftertouch to the note it plays, for instruments
+  and plug-ins that take it.
 - Note on a drum track is the drum sequencer: the top four rows are 32
   steps of the selected sound, the bottom-left 4x4 plays and picks sounds,
   the bottom-right 4x4 shows the clip's pages (tap to see one, hold one and
@@ -155,8 +158,12 @@ or Live takes the lights back.
   its devices, the encoders turn eight of its settings (pages over the
   screen, or Page left and right). On a rack the encoders turn its macros
   and the buttons over the screen go into its chains; the first button
-  under the screen comes back out.
-- Mix: the encoders turn volume, pan and sends across the tracks (press
+  under the screen comes back out. On a plug-in the first page is its
+  macros (the eight knobs an instrument deck shows), then its other knobs,
+  named with its maker's pages where it has them.
+- Mix: the encoders turn volume, pan and sends across the tracks; on
+  Volume each track and Main show a stereo meter with its held peaks and
+  the fader beside it, as in Live (press
   Mix again or use Page for the next control); the buttons over the screen
   stop a track and those under it select one. The master encoder is the main volume, the tempo encoder
   the tempo; hold Shift for fine steps.

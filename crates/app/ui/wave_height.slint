@@ -349,19 +349,6 @@ export component WaveHeightList inherits VerticalLayout {
             }
         }
     }
-    // Mirrored about the centre line, or the track's real wave at every
-    // zoom; 3-Band keeps its stacked bands.
-    if WaveLook.color != 1: WaveRow {
-        title: "SHAPE";
-        WaveSegments {
-            choices: ["Mirrored", "Real wave"];
-            chosen: WaveLook.wave-shape;
-            picked(i) => {
-                WaveLook.pick-wave-shape(i);
-                root.picked();
-            }
-        }
-    }
     // How the stems are laid out, in place of a palette, only with Stems.
     if WaveLook.color == 2: WaveRow {
         title: "LAYOUT";

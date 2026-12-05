@@ -5,6 +5,17 @@
 //! switch, so this sets Playback; and it asks for every output channel the
 //! route has, so a controller with its own sound card (the DDJ-FLX4 has
 //! four) gets the master on 1-2 and the headphones on 3-4.
+//!
+//! A phone call, FaceTime or Siri interrupts the session and stops the
+//! output; when the interruption ends the session is made active again
+//! and the app reopens the outputs (see [`take_resumed`]). While the app is
+//! on screen the screen stays awake, as a set can run longer than the
+//! auto-lock.
+
+use std::sync::atomic::{AtomicBool, Ordering};
+
+/// An interruption ended and the outputs haven't been reopened yet.
+static RESUME: AtomicBool = AtomicBool::new(false);
 
 /// Sets the session up, before any audio starts.
 #[cfg(target_os = "ios")]
@@ -24,6 +35,94 @@ pub fn start() {
         if let Err(e) = session.setActive_error(true) {
             eprintln!("audio session: {}", e.localizedDescription());
         }
+    }
+    watch_interruptions();
+}
+
+/// Listens for the session's interruptions (a call, Siri) and marks the
+/// end of each, for [`take_resumed`].
+#[cfg(target_os = "ios")]
+fn watch_interruptions() {
+    use std::ptr::NonNull;
+
+    use block2::RcBlock;
+    use objc2_avf_audio::{
+        AVAudioSessionInterruptionNotification, AVAudioSessionInterruptionType,
+        AVAudioSessionInterruptionTypeKey,
+    };
+    use objc2_foundation::{NSNotification, NSNotificationCenter, NSNumber};
+
+    // SAFETY: reads the system's notification name and key constants.
+    let (Some(name), Some(key)) = (unsafe { AVAudioSessionInterruptionNotification }, unsafe {
+        AVAudioSessionInterruptionTypeKey
+    }) else {
+        return;
+    };
+    let block = RcBlock::new(move |note: NonNull<NSNotification>| {
+        // SAFETY: the notification centre passes a live notification.
+        let note = unsafe { note.as_ref() };
+        let kind = note
+            .userInfo()
+            .and_then(|info| info.objectForKey(key))
+            .and_then(|v| v.downcast::<NSNumber>().ok())
+            .map(|n| n.unsignedIntegerValue());
+        if kind == Some(AVAudioSessionInterruptionType::Ended.0) {
+            RESUME.store(true, Ordering::Release);
+        }
+    });
+    // SAFETY: no object filter or queue (the block runs on the posting
+    // thread), and the block only sets an atomic. The observer stays for
+    // the app's life.
+    let observer = unsafe {
+        NSNotificationCenter::defaultCenter().addObserverForName_object_queue_usingBlock(
+            Some(name),
+            None,
+            None,
+            &block,
+        )
+    };
+    std::mem::forget(observer);
+}
+
+/// Whether an interruption has ended since the last call and the session
+/// is active again: the outputs should then be reopened. While the session
+/// can't be made active yet (the call still on), it is tried again on the
+/// next call.
+#[cfg(target_os = "ios")]
+pub fn take_resumed() -> bool {
+    use objc2_avf_audio::AVAudioSession;
+    if !RESUME.load(Ordering::Acquire) {
+        return false;
+    }
+    // SAFETY: as in `start`.
+    let active = unsafe { AVAudioSession::sharedInstance().setActive_error(true) };
+    match active {
+        Ok(()) => {
+            RESUME.store(false, Ordering::Release);
+            true
+        }
+        Err(e) => {
+            eprintln!(
+                "audio session after an interruption: {}",
+                e.localizedDescription()
+            );
+            false
+        }
+    }
+}
+
+/// Keeps the screen from dimming and locking while the app is open. Set
+/// again on each call, as iPadOS may reset it while the app is away.
+#[cfg(target_os = "ios")]
+pub fn keep_awake() {
+    use objc2_foundation::MainThreadMarker;
+    use objc2_ui_kit::UIApplication;
+    let Some(mtm) = MainThreadMarker::new() else {
+        return;
+    };
+    let app = UIApplication::sharedApplication(mtm);
+    if !app.isIdleTimerDisabled() {
+        app.setIdleTimerDisabled(true);
     }
 }
 
@@ -47,6 +146,16 @@ pub fn channels() -> u16 {
 /// On the desktop the system's sound settings apply as they are.
 #[cfg(not(target_os = "ios"))]
 pub fn start() {}
+
+/// On the desktop nothing interrupts the outputs.
+#[cfg(not(target_os = "ios"))]
+pub fn take_resumed() -> bool {
+    RESUME.swap(false, Ordering::AcqRel)
+}
+
+/// On the desktop the system's own power settings apply.
+#[cfg(not(target_os = "ios"))]
+pub fn keep_awake() {}
 
 /// On the desktop: `OPENDJ_CHANNELS` to try the four-channel routing, else
 /// the master only.

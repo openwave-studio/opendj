@@ -1,5 +1,5 @@
 //! Which parameter each of the instrument's knobs turns. A right click on a
-//! knob (`ParamKnob` in `ui/deck.slint`) searches all of the plugin's
+//! knob (`ParamKnob` in `ui/deck_instrument.slint`) searches all of the plugin's
 //! parameters and puts the one picked there; the plugin restarts with its
 //! sound to take it, and keeps the pick (beside its kept sound, and in a
 //! preset saved from it).

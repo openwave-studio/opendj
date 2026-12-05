@@ -75,14 +75,6 @@ Under them, each row's choices sit side by side, one click each:
     under it picks **Accent** (the default: your accent color, from
     Settings › Appearance), **White** (grey to white) or **Custom** (one of
     the accent swatches, picked in a row of dots under it).
-- **Shape**: **Mirrored** (the default) draws each moment's level the
-  same above and below the middle. **Real wave** draws the track's own
-  samples at every zoom, from the lowest to the highest in each pixel
-  column, so each kick and hat gets its own stripe and its own color, a
-  sound that leans to one side shows it, and zoomed right in you see a
-  thin line through the cycles. It applies to the large waveforms; the
-  overviews stay mirrored, and very wide zooms (about 32 bars and more)
-  show the mirrored look. Not with 3-Band.
 - **Needle**: where the play line sits on the large waveforms. **Center**
   (the default) shows as much of what has played as what is coming;
   **Left** puts it a quarter of the way in, so three quarters of the
@@ -109,9 +101,9 @@ The overview keeps its height.
 
 ### Waveform zoom
 
-The large scrolling waveforms zoom in twenty-eight steps, from **4%** (about
+The large scrolling waveforms zoom in twenty steps of 5%, from **5%** (about
 75 seconds across, a long blend's worth) to **100%** (about a third of a
-second, where each cycle of a kick's bass shows). They start at **39%**, ten
+second, where each cycle of a kick's bass shows). They start at **40%**, ten
 seconds across. Every large
 waveform zooms together, in every layout, so beats stay the same distance
 apart on each deck; the overviews under the decks always show the whole
@@ -127,7 +119,7 @@ track.
   goes back to 40%. They are also in **View** and in a large waveform's
   right-click menu.
 - On a controller, map **Zoom waveform in**, **Zoom waveform out**, **Reset
-  waveform zoom** or **Waveform zoom** (1 to 28).
+  waveform zoom** or **Waveform zoom** (1 to 20).
 
 The step shows for a moment on the waveform under the pointer (or the top
 one). openDJ remembers it for next time. Decks playing an input, an

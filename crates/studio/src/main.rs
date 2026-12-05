@@ -1122,6 +1122,39 @@ fn ui(
     // Plug-ins: those openDJ's scan found, instruments then effects.
     let scanned = Rc::new(scanned::load());
     window.set_browser_plugins(ModelRc::new(VecModel::from(plugin_items(&scanned))));
+    // Search: devices, plug-ins and samples whose name (or maker, or kind)
+    // holds every word typed, wherever they're listed.
+    {
+        let w = window.as_weak();
+        window.on_browser_search(move |text| {
+            let Some(w) = w.upgrade() else { return };
+            let words: Vec<String> = text
+                .to_lowercase()
+                .split_whitespace()
+                .map(String::from)
+                .collect();
+            let mut found: Vec<BrowserItem> = Vec::new();
+            for list in [
+                w.get_browser_all(),
+                w.get_browser_plugins(),
+                w.get_browser_samples(),
+            ] {
+                for item in list.iter() {
+                    let hay = format!("{} {}", item.name, item.detail).to_lowercase();
+                    let fits =
+                        item.kind != 3 && words.iter().all(|word| hay.contains(word.as_str()));
+                    if fits
+                        && !found
+                            .iter()
+                            .any(|f| f.kind == item.kind && f.id == item.id && f.name == item.name)
+                    {
+                        found.push(item);
+                    }
+                }
+            }
+            w.set_browser_found(ModelRc::new(VecModel::from(found)));
+        });
+    }
     // Samples: found on their own thread, then listed.
     let sample_files: Arc<Mutex<Vec<std::path::PathBuf>>> = Arc::default();
     {

@@ -153,6 +153,8 @@ pub fn learn(
             products: Vec::new(),
             category: None,
             variables: Vec::new(),
+            modifiers: Vec::new(),
+            most_terms: false,
         };
         only.inputs.insert(key, before.clone());
         // Their releases too: the release row below takes the note-off over.

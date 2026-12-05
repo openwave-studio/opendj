@@ -1,0 +1,138 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://opendj.app/schema/controller-mapping/2/device.json",
+  "title": "openDJ controller device file, version 2",
+  "description": "What a controller has: every control by name, its kind, how it talks (MIDI or HID), its lights and the drawing an editor shows. Spec: https://opendj.app/docs/spec/controller-mappings.html. Licence: CC0-1.0.",
+  "type": "object",
+  "required": ["format", "version", "name", "controls"],
+  "properties": {
+    "format": { "const": "opendj-device" },
+    "version": { "type": "integer", "minimum": 2, "maximum": 2 },
+    "name": { "type": "string", "minLength": 1, "description": "The model, as the vendor writes it: \"Pioneer DDJ-FLX4\"." },
+    "vendor": { "type": "string" },
+    "category": { "$ref": "#/$defs/category" },
+    "mapping": { "type": "string", "description": "The mapping file this device file was generated from." },
+    "generated": { "type": "boolean", "description": "true: made by a tool and may be written over. false: checked by hand." },
+    "match": {
+      "type": "object",
+      "description": "How an app recognises the controller.",
+      "properties": {
+        "midi_ports": { "type": "array", "items": { "type": "string" }, "description": "MIDI port names, matched as Mixxx matches <info> (a port name starting with one of these)." },
+        "usb": { "type": "array", "items": { "type": "string", "pattern": "^[0-9a-f]{4}:[0-9a-f]{4}$" }, "description": "USB vendor:product ids in lower-case hex." }
+      },
+      "additionalProperties": true
+    },
+    "channel": { "type": "integer", "minimum": 1, "maximum": 16, "description": "The MIDI channel the controller sends on by default, for addresses written without one." },
+    "controls": {
+      "type": "object",
+      "description": "Every control by name. Names follow the vocabulary in the spec (deck1.play, mixer.ch1.eq.high).",
+      "propertyNames": { "$ref": "#/$defs/controlName" },
+      "additionalProperties": { "$ref": "#/$defs/control" }
+    },
+    "palettes": {
+      "type": "object",
+      "description": "Colour tables: palette name to colour name to the value the controller takes.",
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": { "type": "integer", "minimum": 0, "maximum": 127 }
+      }
+    },
+    "drawing": {
+      "type": "object",
+      "required": ["width", "height"],
+      "properties": {
+        "width": { "type": "number", "exclusiveMinimum": 0 },
+        "height": { "type": "number", "exclusiveMinimum": 0 },
+        "image": { "type": "string", "description": "A picture of the controller from above, relative to the file or a URL." },
+        "parts": {
+          "type": "object",
+          "description": "Where each control is drawn: [x, y, width, height] from the top left, in drawing units.",
+          "propertyNames": { "$ref": "#/$defs/controlName" },
+          "additionalProperties": {
+            "type": "array",
+            "prefixItems": [{ "type": "number" }, { "type": "number" }, { "type": "number" }, { "type": "number" }],
+            "items": false,
+            "minItems": 4
+          }
+        }
+      },
+      "additionalProperties": true
+    },
+    "notes": { "type": "string" },
+    "author": { "type": "string" }
+  },
+  "additionalProperties": true,
+  "$defs": {
+    "category": {
+      "enum": ["keys", "pads", "assignable", "surfaces", "decks", "mixers", "standalone", "sequencers", "grooveboxes", "synths", "pedals", "wind"]
+    },
+    "controlName": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9_]*(\\.[a-z0-9_]+)*$"
+    },
+    "midi": {
+      "type": "string",
+      "description": "A MIDI message: status and number in hex (\"90 0B\"), a 14-bit pair (\"B0 00+B0 20\") or pitch bend (\"E0\").",
+      "pattern": "^([89ABCDEabcde][0-9A-Fa-f] [0-7][0-9A-Fa-f](\\+[89ABCDEabcde][0-9A-Fa-f] [0-7][0-9A-Fa-f])?|[Ee][0-9A-Fa-f])$"
+    },
+    "control": {
+      "type": "object",
+      "required": ["kind"],
+      "properties": {
+        "kind": {
+          "enum": ["button", "pad", "knob", "encoder", "fader", "jog", "touch", "switch", "strip", "meter", "screen"],
+          "description": "meter and screen are outputs only."
+        },
+        "label": { "type": "string", "description": "The label printed on the controller." },
+        "midi": { "$ref": "#/$defs/midi" },
+        "release": { "$ref": "#/$defs/midi", "description": "The message sent on release when it isn't the Note Off of `midi`." },
+        "encoding": {
+          "enum": ["absolute", "rel64", "twos", "signbit"],
+          "default": "absolute",
+          "description": "absolute: a position 0-127 (or 0-16383 for a 14-bit pair). rel64: 64 is still, 65 one step right, 63 one left. twos: 1 one right, 127 one left. signbit: 1 one right, 65 one left."
+        },
+        "hid": {
+          "type": "object",
+          "description": "Where the control sits in a HID input report.",
+          "required": ["report", "byte"],
+          "properties": {
+            "report": { "type": "integer", "minimum": 0, "maximum": 255 },
+            "byte": { "type": "integer", "minimum": 0 },
+            "bit": { "type": "integer", "minimum": 0, "maximum": 7 },
+            "bits": { "type": "integer", "minimum": 1, "maximum": 32 }
+          },
+          "additionalProperties": false
+        },
+        "light": { "$ref": "#/$defs/light" },
+        "deck": { "type": "integer", "minimum": 1, "maximum": 8, "description": "The deck position the control sits on, for controls named by side." },
+        "of": { "$ref": "#/$defs/controlName", "description": "The control whose message this is in one of the controller's own modes (its SHIFT, a pad mode)." },
+        "mode": { "type": "string", "description": "That mode's name as the controller writes it: SHIFT, Hot cue." }
+      },
+      "additionalProperties": true
+    },
+    "light": {
+      "type": "object",
+      "properties": {
+        "midi": { "$ref": "#/$defs/midi" },
+        "hid": {
+          "type": "object",
+          "required": ["report", "byte"],
+          "properties": {
+            "report": { "type": "integer", "minimum": 0, "maximum": 255 },
+            "byte": { "type": "integer", "minimum": 0 },
+            "bit": { "type": "integer", "minimum": 0, "maximum": 7 }
+          },
+          "additionalProperties": false
+        },
+        "type": {
+          "enum": ["single", "dimmable", "palette", "rgb"],
+          "default": "single",
+          "description": "single: on or off. dimmable: a level 0-127. palette: a colour from `palette`. rgb: red, green and blue values."
+        },
+        "palette": { "type": "string", "description": "A name in the file's `palettes`." },
+        "color_notes": { "type": "boolean", "description": "The colour is picked by the note (note + colour value), not the velocity, as on the Xone K2." }
+      },
+      "additionalProperties": true
+    }
+  }
+}
