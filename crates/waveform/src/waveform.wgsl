@@ -134,9 +134,13 @@ const LOW_WEIGHT: f32 = 1.6;
 const QUIET_FROM: f32 = 0.02;
 const QUIET_TO: f32 = 0.3;
 const QUIET_GREY = vec3<f32>(0.58, 0.58, 0.60);
-// How white a slice with all three bands sounding at once (a kick's click,
-// a clap) turns, at most.
+// How white the start of a hit with all three bands sounding at once (a
+// kick's click, a clap) turns, at most. Only where the level jumps against
+// the moment just before (ATTACK_RISE times or more, looking ATTACK_BACK ms
+// back), so a dense mix that stays full across the bands keeps its colour.
 const ATTACK_WHITE: f32 = 0.75;
+const ATTACK_RISE = vec2<f32>(1.6, 2.6);
+const ATTACK_BACK = vec2<f32>(60.0, 15.0);
 // The lilac look of a live instrument deck: a violet body, lilac mids and
 // a near-white core; its scope a pale lilac line.
 const LOOK_VIOLET = vec3<f32>(0.431, 0.275, 0.745);
@@ -895,7 +899,7 @@ fn wave_ink(s: Slice, bin: f32) -> vec4<f32> {
     }
     // RGB, and Stems for a track without them.
     if (p.style == 0u && p.mode == 0u && p.live == 0u) {
-        return vec4<f32>(rgb_live_color(s), 1.0);
+        return vec4<f32>(rgb_live_color(s, bin), 1.0);
     }
     return vec4<f32>(band_color(s), 1.0);
 }
@@ -903,12 +907,15 @@ fn wave_ink(s: Slice, bin: f32) -> vec4<f32> {
 // RGB on the large waveforms: the band colour, turning white where all
 // three bands sound at once (a kick's click), and fading to grey as the
 // sound dies away, so each hit stands out from its own tail.
-fn rgb_live_color(s: Slice) -> vec3<f32> {
+fn rgb_live_color(s: Slice, bin: f32) -> vec3<f32> {
     let w = s.rms.xyz * s.rms.xyz / BAND_LIFT + 1e-5;
     let share = w / (w.x + w.y + w.z);
     let spread = 3.0 * min(share.x, min(share.y, share.z));
     let loud = smoothstep(QUIET_FROM, QUIET_TO, s.peak.w);
-    let c = mix(band_color(s), vec3<f32>(1.0), ATTACK_WHITE * smoothstep(0.15, 0.55, spread) * loud);
+    let before = sample_range(bin - ATTACK_BACK.x, bin - ATTACK_BACK.y);
+    let rise = s.peak.w / max(before.peak.w, 0.01);
+    let attack = smoothstep(ATTACK_RISE.x, ATTACK_RISE.y, rise);
+    let c = mix(band_color(s), vec3<f32>(1.0), ATTACK_WHITE * smoothstep(0.15, 0.55, spread) * attack * loud);
     return mix(QUIET_GREY, c, loud);
 }
 
@@ -1002,22 +1009,30 @@ fn detail_wave(base: vec3<f32>, s: Slice, bin: f32, x: f32, yy: f32, d: f32, spa
         let edge = max(-lo, hi);
         return over(base, shaded(ink, d / max(edge, 1.0), bass_glare(s)), fill(edge, d));
     }
+    // A round brush along the trace: each column's span from its lowest to
+    // its highest sample, and its neighbours', widened by `r` in every
+    // direction, so a flat stretch and a steep one draw equally thick.
     let thick = smoothstep(0.15, 0.6, p.bins_per_pixel);
-    let pad = 1.0 + 0.6 * thick;
-    var cover = clamp(hi - yy + pad, 0.0, 1.0) * clamp(yy - lo + pad, 0.0, 1.0);
-    if (thick > 0.0) {
-        for (var o = -1; o <= 1; o = o + 2) {
-            let nb = detail_at(x + f32(o));
-            if (nb.x <= nb.y) {
-                let nlo = sample_height(nb.x) * span;
-                let nhi = sample_height(nb.y) * span;
-                let c = clamp(nhi - yy + 1.0, 0.0, 1.0) * clamp(yy - nlo + 1.0, 0.0, 1.0);
-                cover = max(cover, 0.8 * thick * c);
-            }
+    let r = 0.5 + 1.0 * thick;
+    var dist = span_dist(0.0, yy, lo, hi);
+    let reach_cols = i32(ceil(r));
+    for (var o = -reach_cols; o <= reach_cols; o = o + 1) {
+        if (o == 0) { continue; }
+        let nb = detail_at(x + f32(o));
+        if (nb.x <= nb.y) {
+            dist = min(dist, span_dist(f32(o), yy, sample_height(nb.x) * span, sample_height(nb.y) * span));
         }
     }
-    let reach = max(select(-lo, hi, yy > 0.0), 1.0);
-    return over(base, shaded(ink, abs(yy) / reach, bass_glare(s)), cover);
+    let cover = clamp(r + 0.5 - dist, 0.0, 1.0);
+    // Shaded by height against the whole waveform's, not the column's own
+    // swing, so a stroke keeps one shade across steep and flat stretches.
+    return over(base, shaded(ink, abs(yy) / max(span, 1.0), bass_glare(s)), cover);
+}
+
+// Distance from a pixel `dx` columns and `yy` pixels up to a column's span
+// from `lo` to `hi`.
+fn span_dist(dx: f32, yy: f32, lo: f32, hi: f32) -> f32 {
+    return length(vec2<f32>(dx, max(max(lo - yy, yy - hi), 0.0)));
 }
 
 // Distance from `q` to the segment from `a` to `b`.
