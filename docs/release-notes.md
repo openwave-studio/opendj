@@ -57,6 +57,7 @@ openDJ 0.9.7 is another test release on the way to 1.0. openDJ Studio now comes 
 - **New Beta mappings**: Akai APC Key 25 mk2 and APC mini mk2 for the instrument deck and Groove Box.
 - **DDJ-FLX10**: BEAT FX ON/OFF works, and Windows ASIO drivers that only offer 24-bit audio (such as the FLX10's) now open.
 - **Mapping downloads**: every MIDI mapping is a download on opendj.app, and Settings › Controllers can add one from a file.
+- **Mapping format version 2**: an open, documented mapping format with device files for every bundled controller, JSON Schemas at opendj.app/schema, and `opendj mapping validate | convert | test` on the command line. The Xone K2 mappings use it; other mappings keep working as before.
 
 **Library and sources**
 
