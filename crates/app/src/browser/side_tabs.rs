@@ -1,5 +1,5 @@
 //! Which side panel tabs show and in what order: the chooser that a
-//! right-click on the tab titles opens (library.slint, `SideTabs`).
+//! right-click on the tab titles opens (library_state.slint, `SideTabs`).
 //!
 //! The order and the switches are kept in settings.json under `side_tabs`,
 //! by name. Lyrics starts switched off. The Cues and Checklist tabs (once
