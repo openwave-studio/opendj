@@ -3194,7 +3194,9 @@ impl Decks {
             grid: if t.grid.is_empty() {
                 steady_grid(t.bpm, t.first_beat)
             } else {
-                let half = seconds.max(VISIBLE_SECONDS) * 2.0;
+                // The sections across the whole view, whichever side of it
+                // the play line is on.
+                let half = (seconds * h.speed.get()).max(VISIBLE_SECONDS) * 1.1;
                 t.grid
                     .sections_in::<GRID_SECTIONS>(play_seconds - half, play_seconds + half)
                     .map(|s| s.map(|(seconds, bpm, beat)| GridSection { seconds, bpm, beat }))

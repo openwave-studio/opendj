@@ -325,9 +325,11 @@ impl PhraseKind {
     }
 }
 
-/// Tempo sections the shader draws at once: enough for any view, since a
-/// section is at least a few beats long.
-pub const GRID_SECTIONS: usize = 4;
+/// Tempo sections the shader draws at once. A section is at least four
+/// beats long, so the widest zoom (about 75 s) can hold dozens of them on a
+/// drifting grid: with too few, the grid past the last one was drawn at its
+/// tempo and slid each time the play position crossed into a new section.
+pub const GRID_SECTIONS: usize = 64;
 
 /// Where a stretch of steady beats starts, its tempo, and the number of its
 /// first beat (beat 0 is a bar line, then every fourth).
@@ -378,10 +380,10 @@ struct Params {
     high_color: [f32; 4],
     background: [f32; 4],
     hotcues: [[f32; 4]; 4],
-    grid_start: [f32; 4],
-    grid_beat: [f32; 4],
-    grid_index: [f32; 4],
-    grid_bar: [f32; 4],
+    grid_start: [[f32; 4]; GRID_SECTIONS / 4],
+    grid_beat: [[f32; 4]; GRID_SECTIONS / 4],
+    grid_index: [[f32; 4]; GRID_SECTIONS / 4],
+    grid_bar: [[f32; 4]; GRID_SECTIONS / 4],
     /// The text atlas: cell width and height, the digits' advance and
     /// height, in atlas pixels.
     digit: [f32; 4],
@@ -1272,10 +1274,10 @@ impl WaveformView {
             high_color: self.palette.high,
             background: self.palette.background,
             hotcues: [[-1.0; 4]; 4],
-            grid_start: [0.0; 4],
-            grid_beat: [0.0; 4],
-            grid_index: [0.0; 4],
-            grid_bar: [0.0; 4],
+            grid_start: [[0.0; 4]; GRID_SECTIONS / 4],
+            grid_beat: [[0.0; 4]; GRID_SECTIONS / 4],
+            grid_index: [[0.0; 4]; GRID_SECTIONS / 4],
+            grid_bar: [[0.0; 4]; GRID_SECTIONS / 4],
             digit: renderer.digits.metrics,
             level_offset: track.map_or([[0; 4]; 4], |t| t.level_offset),
             level_len: track.map_or([[0; 4]; 4], |t| t.level_len),
@@ -1389,11 +1391,13 @@ impl WaveformView {
                 if section.bpm <= 0.0 {
                     break;
                 }
-                params.grid_start[k] = to_bin(section.seconds);
-                params.grid_beat[k] = to_bin(60.0 / section.bpm);
+                let (r, c) = (k / 4, k % 4);
+                params.grid_start[r][c] = to_bin(section.seconds);
+                params.grid_beat[r][c] = to_bin(60.0 / section.bpm);
                 // Only the bar position matters, which keeps the float exact.
-                params.grid_index[k] = section.beat.rem_euclid(4.0) as f32;
-                params.grid_bar[k] = ((section.beat - f.first_bar_beat) / 4.0).floor() as f32 + 1.0;
+                params.grid_index[r][c] = section.beat.rem_euclid(4.0) as f32;
+                params.grid_bar[r][c] =
+                    ((section.beat - f.first_bar_beat) / 4.0).floor() as f32 + 1.0;
                 params.grid_count = k as u32 + 1;
             }
             params.cue_bin = f.cue.map(to_bin).unwrap_or(-1.0);

@@ -27,10 +27,10 @@ struct Params {
     high_color: vec4<f32>,
     background: vec4<f32>,
     hotcues: array<vec4<f32>, 4>,      // 16 hotcue positions in slices, < 0 = unset
-    grid_start: vec4<f32>,             // where each tempo section starts, in slices
-    grid_beat: vec4<f32>,              // its beat length in slices
-    grid_index: vec4<f32>,             // its first beat's place in the bar (0 = bar line)
-    grid_bar: vec4<f32>,               // the number of the bar its first beat is in (1 = the first)
+    grid_start: array<vec4<f32>, 16>, // where each tempo section starts, in slices
+    grid_beat: array<vec4<f32>, 16>,  // its beat length in slices
+    grid_index: array<vec4<f32>, 16>, // its first beat's place in the bar (0 = bar line)
+    grid_bar: array<vec4<f32>, 16>,   // the number of the bar its first beat is in (1 = the first)
     digit: vec4<f32>,                  // text atlas: cell width, cell height, the digits' advance and height
     level_offset: array<vec4<u32>, 4>, // first texel of each level
     level_len: array<vec4<u32>, 4>,    // slices in each level
@@ -577,6 +577,21 @@ fn band_color(s: Slice) -> vec3<f32> {
     return c / max(vmax(c), 0.35) * v;
 }
 
+// Tempo section `i`'s start, beat length, first beat's place in the bar and
+// bar number (see Params).
+fn grid_start(i: u32) -> f32 {
+    return p.grid_start[i / 4u][i % 4u];
+}
+fn grid_beat(i: u32) -> f32 {
+    return p.grid_beat[i / 4u][i % 4u];
+}
+fn grid_index(i: u32) -> f32 {
+    return p.grid_index[i / 4u][i % 4u];
+}
+fn grid_bar(i: u32) -> f32 {
+    return p.grid_bar[i / 4u][i % 4u];
+}
+
 fn vmax(c: vec3<f32>) -> f32 {
     return max(c.r, max(c.g, c.b));
 }
@@ -586,7 +601,7 @@ fn vmax(c: vec3<f32>) -> f32 {
 // here rather than by the UI so it moves with the waveform; the digits come
 // from a distance field, so they stay sharp between pixels.
 fn bar_number(x: f32, y: f32, k: f32, sec: u32) -> f32 {
-    let beat_len = p.grid_beat[sec];
+    let beat_len = grid_beat(sec);
     // Only where bars are far enough apart for their numbers.
     if (beat_len <= 0.0 || 4.0 * beat_len / p.bins_per_pixel < 28.0 * k) {
         return 0.0;
@@ -597,9 +612,9 @@ fn bar_number(x: f32, y: f32, k: f32, sec: u32) -> f32 {
     if (ay < 0.0 || ay > p.digit.y) {
         return 0.0;
     }
-    let start = p.grid_start[sec];
+    let start = grid_start(sec);
     let n = floor((column_bin(x) - start) / beat_len);
-    let index = i32(p.grid_index[sec]);
+    let index = i32(grid_index(sec));
     let m = n - f32(((i32(n) + index) % 4 + 4) % 4);
     let at = start + m * beat_len;
     // The first section's bars run back to the start of the track; later
@@ -607,7 +622,7 @@ fn bar_number(x: f32, y: f32, k: f32, sec: u32) -> f32 {
     if (at < 0.0 || (at >= f32(p.num_bins) && p.live == 0u) || (sec > 0u && at < start - 0.001 * beat_len)) {
         return 0.0;
     }
-    let bar = i32(p.grid_bar[sec]) + (i32(m) + index) / 4;
+    let bar = i32(grid_bar(sec)) + (i32(m) + index) / 4;
     if (bar < 1) {
         return 0.0;
     }
@@ -1192,21 +1207,21 @@ fn fs_main(@builtin(position) frag: vec4<f32>) -> @location(0) vec4<f32> {
     // The tempo section this pixel is in: the last one starting before it.
     var sec = 0u;
     for (var i = 1u; i < p.grid_count; i = i + 1u) {
-        if (bin >= p.grid_start[i]) { sec = i; }
+        if (bin >= grid_start(i)) { sec = i; }
     }
-    let beat_len = p.grid_beat[sec];
+    let beat_len = grid_beat(sec);
     let beats_visible = p.mode == 0u && p.grid_count > 0u && beat_len / p.bins_per_pixel > 4.0 * k;
 
     // Beat grid behind the waveform: faint beats, amber bars.
     var beat_a = 0.0;
     var bar_a = 0.0;
     if (beats_visible && in_grid) {
-        let n = round((bin - p.grid_start[sec]) / beat_len);
-        let bx = bin_x(p.grid_start[sec] + n * beat_len);
-        let in_bar = ((i32(n) + i32(p.grid_index[sec])) % 4 + 4) % 4;
+        let n = round((bin - grid_start(sec)) / beat_len);
+        let bx = bin_x(grid_start(sec) + n * beat_len);
+        let in_bar = ((i32(n) + i32(grid_index(sec))) % 4 + 4) % 4;
         let is_bar = in_bar == 0;
         // The first section's beats run back to the start of the track.
-        if (sec > 0u || p.grid_start[sec] + n * beat_len >= 0.0) {
+        if (sec > 0u || grid_start(sec) + n * beat_len >= 0.0) {
             // Bar lines a little wider while the grid is edited.
             let a = line(x, bx, select(0.5, 0.9, is_bar && p.grid_edit == 1u) * k);
             if (is_bar) { bar_a = a; } else { beat_a = a; }

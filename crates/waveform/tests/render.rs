@@ -246,6 +246,62 @@ fn draws_beat_grid() {
     );
 }
 
+/// Zoomed right out, a drifting grid's sections past the first four still
+/// draw at their own tempo: the view holds every section in it.
+#[test]
+fn draws_every_tempo_section_in_a_wide_view() {
+    let Some((device, queue)) = gpu() else {
+        eprintln!("no GPU adapter; skipping");
+        return;
+    };
+    let renderer = WaveformRenderer::new(&device, &queue);
+    let track = Arc::new(GpuTrack::new(
+        &device,
+        &queue,
+        &renderer,
+        1,
+        &levels(vec![[0; 8]; 200_000]),
+        1000.0,
+    ));
+    let (w, h) = (640u32, 32u32);
+    let mut view = WaveformView::new(&device, Mode::Scrolling, w, h);
+    view.set_track(&device, &renderer, Some(&track));
+    // Eight 8 s sections; the last four at `late` BPM.
+    let mut draw = |late: f64| {
+        let mut grid = [None; opendj_waveform::GRID_SECTIONS];
+        for (k, g) in grid.iter_mut().take(8).enumerate() {
+            *g = Some(opendj_waveform::GridSection {
+                seconds: 8.0 * k as f64,
+                bpm: if k < 4 { 120.0 } else { late },
+                beat: 16.0 * k as f64,
+            });
+        }
+        let frame = Frame {
+            play_seconds: 32.0,
+            visible_seconds: 64.0,
+            duration: 200.0,
+            first_bar_beat: 0.0,
+            grid,
+            cue: None,
+            loop_range: None,
+            loop_marking: None,
+            hotcues: [None; 16],
+            slip: None,
+            gain: 1.0,
+            tempos: Vec::new(),
+            keys: Vec::new(),
+            phrases: Vec::new(),
+        };
+        view.render(&device, &queue, &renderer, Some(&frame), 1.0);
+        read_back(&device, &queue, &view)
+    };
+    assert_ne!(
+        draw(120.0),
+        draw(100.0),
+        "sections 5 to 8 drawn at their tempo"
+    );
+}
+
 /// Bar numbers are drawn right of each bar line at the top: bar 21 at 40 s
 /// (beat 80) at 120 bpm with the first bar at 0 s.
 #[test]
@@ -879,7 +935,7 @@ fn glides_between_pixels_zoomed_right_out() {
             visible_seconds,
             duration: 120.0,
             first_bar_beat: 0.0,
-            grid: [None; 4],
+            grid: [None; opendj_waveform::GRID_SECTIONS],
             cue: None,
             loop_range: None,
             loop_marking: None,
