@@ -11,9 +11,9 @@ use crate::tools::{self, Ctx, Job};
 use crate::Config;
 
 /// The commands the app binary hands to [`run`].
-pub const COMMANDS: [&str; 13] = [
+pub const COMMANDS: [&str; 14] = [
     "search", "track", "lists", "list", "rate", "tag", "analyze", "stems", "health", "plan",
-    "next", "history", "mcp",
+    "next", "history", "mcp", "mapping",
 ];
 
 const HELP: &str = "openDJ library commands (they never touch the decks)
@@ -23,6 +23,8 @@ const HELP: &str = "openDJ library commands (they never touch the decks)
   opendj lists [--history]
   opendj list <list>                       tracks in a list (id or name)
   opendj list create <name> [--crate] [--in <folder>]
+  opendj list create <name> --smart <search> [--in <folder>] [--keep <n>] [--by <which>]
+  opendj list edit <smart list> [--smart <search>] [--keep <n>] [--by <which>]
   opendj list add <list> <ids…> | --where <search>
   opendj rate <0-5> <ids…> | --where <search>
   opendj tag add|remove <group> <tag> <ids…> | --where <search>
@@ -35,6 +37,7 @@ const HELP: &str = "openDJ library commands (they never touch the decks)
   opendj history --most [--days N] [--where <search>]     most played tracks
   opendj history --not-played [--days N] [--never] [--where <search>]
   opendj mcp                               MCP server on stdin/stdout for AI assistants
+  opendj mapping validate|convert|test …   controller mapping tools (opendj mapping help)
 
   --json       print the result as JSON
   --dry-run    say what a change would do without making it
@@ -53,6 +56,11 @@ pub fn run(args: &[String], config: &Config) -> i32 {
     if matches!(command, "help" | "--help" | "-h") {
         let _ = writeln!(out, "{HELP}");
         return 0;
+    }
+    // Mapping tools need no library.
+    if command == "mapping" {
+        drop(out);
+        return crate::mapping_cli::run(&args[1..]);
     }
     let mut cx = match crate::open(config) {
         Ok(cx) => cx,
@@ -106,9 +114,9 @@ struct Words {
 }
 
 /// Flags that take the next word as their value.
-const VALUED: [&str; 10] = [
+const VALUED: [&str; 13] = [
     "--limit", "--where", "--in", "--list", "--order", "--first", "--save", "--from", "--to",
-    "--days",
+    "--days", "--smart", "--keep", "--by",
 ];
 
 impl Words {
@@ -181,15 +189,39 @@ fn execute(cx: &mut Ctx, command: &str, w: Words) -> Result<(&'static str, Value
         }
         "list" => match p.first().map(String::as_str) {
             Some("create") if p.len() == 2 => {
-                w.unknown_flag(&["--crate", "--in"])?;
+                w.unknown_flag(&["--crate", "--in", "--smart", "--keep", "--by"])?;
+                let smart = w.value("--smart")?;
                 let mut a = json!({
                     "name": p[1],
-                    "kind": if w.flag("--crate") { "crate" } else { "list" },
+                    "kind": if smart.is_some() { "smart" } else if w.flag("--crate") { "crate" } else { "list" },
                 });
+                if let Some(q) = smart {
+                    a["query"] = json!(q);
+                }
                 if let Some(f) = w.value("--in")? {
                     a["parent"] = list_value(f);
                 }
+                if let Some(n) = w.value("--keep")? {
+                    a["limit_count"] = json!(number(n)?);
+                }
+                if let Some(by) = w.value("--by")? {
+                    a["limit_by"] = json!(by);
+                }
                 ("create_list", a)
+            }
+            Some("edit") if p.len() == 2 => {
+                w.unknown_flag(&["--smart", "--keep", "--by"])?;
+                let mut a = json!({"list": list_value(&p[1])});
+                if let Some(q) = w.value("--smart")? {
+                    a["query"] = json!(q);
+                }
+                if let Some(n) = w.value("--keep")? {
+                    a["limit_count"] = json!(number(n)?);
+                }
+                if let Some(by) = w.value("--by")? {
+                    a["limit_by"] = json!(by);
+                }
+                ("edit_smart_list", a)
             }
             Some("add") if p.len() >= 2 => {
                 w.unknown_flag(&["--where", "--dry-run"])?;
@@ -199,9 +231,9 @@ fn execute(cx: &mut Ctx, command: &str, w: Words) -> Result<(&'static str, Value
                     json!({"list": list_value(&p[1]), "track_ids": ids, "dry_run": dry}),
                 )
             }
-            Some("create" | "add") => {
+            Some("create" | "add" | "edit") => {
                 return Err(
-                    "Usage: opendj list create <name> | opendj list add <list> <ids…>".into(),
+                    "Usage: opendj list create <name> | opendj list edit <smart list> --smart <search> | opendj list add <list> <ids…>".into(),
                 )
             }
             Some(_) if p.len() == 1 => {
@@ -529,6 +561,16 @@ fn text(tool: &str, v: &Value) -> String {
             })
             .unwrap_or_default(),
         "create_list" => format!("Made {} {} ({})", s(v, "kind"), s(v, "name"), v["id"]),
+        "edit_smart_list" => format!(
+            "{} ({}) now finds: {}{}",
+            s(v, "name"),
+            v["id"],
+            s(v, "query"),
+            v["limit"]
+                .as_str()
+                .map(|l| format!(", keeping {l}"))
+                .unwrap_or_default()
+        ),
         "add_to_list" => format!(
             "Added {}, {} already in the list{}",
             v["added"],

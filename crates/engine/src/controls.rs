@@ -144,6 +144,11 @@ pub(crate) struct DeckControls {
     /// `1 + rate * rateRange * rate_dir`. -1, the app's default, slows the
     /// deck down as the fader goes up, as on Pioneer players.
     pub(crate) rate_dir: ControlHandle,
+    /// `speed`: how fast the deck plays now, 1 at normal speed. Usually
+    /// what the tempo fader says, but a synced deck can play faster or
+    /// slower than its fader's range reaches, with the fader at its end.
+    /// Read-only; the app's waveforms, tempo and phase readouts use it.
+    pub(crate) speed: ControlHandle,
     /// Pitch reset: while on, the tempo glides back to 0% and the control
     /// turns itself off when it gets there.
     pub(crate) rate_reset: ControlHandle,
@@ -259,13 +264,22 @@ pub(crate) struct DeckControls {
     /// beatlooproll_N_activate by size, plus beatlooproll_activate as size 0
     /// (meaning beatloop_size). Each loops while held.
     pub(crate) rolls: Vec<(f64, ControlHandle, Edge)>,
-    /// SLICER (openDJ's own): while on, the 8 beats from where it was
-    /// switched on loop, one beat on each pad.
+    /// SLICER (openDJ's own): while on, the 4 or 8 beats from where it was
+    /// switched on loop (or move on with the track), an eighth on each pad.
     pub(crate) slicer_enabled: ControlHandle,
-    /// `slicer_N_activate`: plays beat N of the section, in time, while held.
+    /// `slicer_N_activate`: plays slice N of the section, in time, while held.
     pub(crate) slicer_pads: [(ControlHandle, Edge); 8],
-    /// `slicer_N_status`: beat N of the section is playing (the pad's light).
+    /// `slicer_N_status`: slice N of the section is playing (the pad's light).
     pub(crate) slicer_status: [ControlHandle; 8],
+    /// `slicer_loop`: on (the default), the section loops; off, it moves
+    /// on with the track, a section at a time (Ongoing).
+    pub(crate) slicer_loop: ControlHandle,
+    /// `slicer_beats`: the section's length, 4 or 8 beats (the default),
+    /// an eighth of it on each pad.
+    pub(crate) slicer_beats: ControlHandle,
+    /// `slicer_repeat`: what a held pad repeats from its slice's start, in
+    /// beats (1/8 to 1, 1/2 by default), at most the slice.
+    pub(crate) slicer_repeat: ControlHandle,
     /// `freeze_N_activate` (openDJ's own): repeats the Nth eighth of the
     /// beat playing when the first pad went down, while held (slip).
     pub(crate) freeze_pads: [(ControlHandle, Edge); 8],
@@ -447,6 +461,7 @@ impl DeckControls {
             rate_range: reg.create(g, "rateRange", 0.08, 0.01, 1.0, Behavior::Linear),
             rate_range_set: reg.create(g, "rate_range_set", 0.0, 0.0, 1.0, Behavior::Free),
             rate_dir: reg.create(g, "rate_dir", 1.0, -1.0, 1.0, Behavior::Free),
+            speed: reg.create(g, "speed", 1.0, 0.0, 4.0, Behavior::Indicator),
             rate_reset: reg.toggle(g, "rate_reset"),
             rate_set_zero: reg.push(g, "rate_set_zero"),
             playposition: reg.create(g, "playposition", 0.0, 0.0, 1.0, Behavior::Linear),
@@ -569,6 +584,9 @@ impl DeckControls {
             slicer_status: std::array::from_fn(|n| {
                 reg.indicator(g, &format!("slicer_{}_status", n + 1), 1.0)
             }),
+            slicer_loop: reg.create(g, "slicer_loop", 1.0, 0.0, 1.0, Behavior::Toggle),
+            slicer_beats: reg.create(g, "slicer_beats", 8.0, 4.0, 8.0, Behavior::Free),
+            slicer_repeat: reg.create(g, "slicer_repeat", 0.5, 0.125, 1.0, Behavior::Free),
             freeze_pads: std::array::from_fn(|n| {
                 (
                     reg.push(g, &format!("freeze_{}_activate", n + 1)),

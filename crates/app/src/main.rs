@@ -766,6 +766,22 @@ fn run(graphics: Rc<graphics::Choice>) -> Result<(), Box<dyn std::error::Error>>
     unsafe {
         windows_sys::Win32::Media::timeBeginPeriod(1);
     }
+    // The graphics, first: with no GPU this may set an environment
+    // variable, which is only safe before other threads start.
+    graphics.select(|configuration| {
+        let backend = slint::BackendSelector::new().require_wgpu_30(configuration);
+        // On macOS the app draws under a hidden title bar: only
+        // the traffic lights stay, over the top bar.
+        #[cfg(target_os = "macos")]
+        let backend = backend.with_winit_window_attributes_hook(|attributes| {
+            use slint::winit_030::winit::platform::macos::WindowAttributesExtMacOS;
+            attributes
+                .with_titlebar_transparent(true)
+                .with_title_hidden(true)
+                .with_fullsize_content_view(true)
+        });
+        backend
+    })?;
     // The audio devices, found while the window gets ready and before any
     // output opens: listing ASIO devices loads each installed driver in
     // turn, which takes a while and can cut off a Windows Audio stream
@@ -781,18 +797,6 @@ fn run(graphics: Rc<graphics::Choice>) -> Result<(), Box<dyn std::error::Error>>
     // Before anything is saved: no settings yet means a first start, which
     // gets the guided tour.
     let first_run = settings::load().as_object().is_none_or(|m| m.is_empty());
-    let backend = slint::BackendSelector::new().require_wgpu_30(graphics.backend.configuration());
-    // On macOS the app draws under a hidden title bar: only
-    // the traffic lights stay, over the top bar.
-    #[cfg(target_os = "macos")]
-    let backend = backend.with_winit_window_attributes_hook(|attributes| {
-        use slint::winit_030::winit::platform::macos::WindowAttributesExtMacOS;
-        attributes
-            .with_titlebar_transparent(true)
-            .with_title_hidden(true)
-            .with_fullsize_content_view(true)
-    });
-    backend.select()?;
     // Wayland and X11 match the window to app.opendj.openDJ.desktop by
     // this, for the dock icon and name.
     let _ = slint::set_xdg_app_id("app.opendj.openDJ");
@@ -1042,6 +1046,7 @@ fn run(graphics: Rc<graphics::Choice>) -> Result<(), Box<dyn std::error::Error>>
         &app,
         engine.clone(),
     )));
+    audio_plugins.borrow_mut().scan_on_start();
     {
         let engine = engine.clone();
         app.global::<DeckActions>()
@@ -1375,6 +1380,14 @@ fn run(graphics: Rc<graphics::Choice>) -> Result<(), Box<dyn std::error::Error>>
     let _levels = prefs::remember_levels(registry.clone());
     if let Some(note) = restored {
         engine.alert(note);
+    }
+    if graphics.on_cpu() {
+        engine.alert(
+            "No graphics card found that openDJ can use, so the processor draws the \
+             screen and waveforms may stutter. Installing or updating the graphics \
+             driver should fix it."
+                .into(),
+        );
     }
     // Which MIDI keyboard plays the instrument: shown on the instrument
     // deck, and said once when a keyboard plays it for the first time, so a
@@ -1888,6 +1901,20 @@ fn run(graphics: Rc<graphics::Choice>) -> Result<(), Box<dyn std::error::Error>>
                 }
                 _ => {}
             })?;
+    }
+
+    // Smart Cues on or off, from the 2-Deck deck bar.
+    {
+        let smart = app.global::<SmartCuesUi>();
+        smart.set_on(browser::smart_cues_chosen().is_some());
+        let weak = app.as_weak();
+        smart.on_toggle(move || {
+            let on = !settings::flag("smart_cues", false);
+            settings::set("smart_cues", serde_json::json!(on));
+            if let Some(app) = weak.upgrade() {
+                app.global::<SmartCuesUi>().set_on(on);
+            }
+        });
     }
 
     // The overview's tooltip: the phrase under the pointer.
@@ -2861,13 +2888,6 @@ mod time_tests {
 /// How long an alert stays on screen.
 const ALERT_SECONDS: Duration = Duration::from_secs(8);
 
-/// A deck's playing speed from its tempo fader (`rate`), range and
-/// direction, as the engine works it out.
-pub(crate) fn speed(rate: &ControlHandle, range: &ControlHandle, dir: &ControlHandle) -> f64 {
-    let dir = if dir.get() < 0.0 { -1.0 } else { 1.0 };
-    1.0 + rate.get() * range.get() * dir
-}
-
 pub(crate) fn fmt_time(seconds: f64) -> String {
     // Round to tenths first, so 479.96 s reads 8:00.0 rather than 7:60.0.
     let tenths = (seconds.max(0.0) * 10.0).round() as u64;
@@ -2909,9 +2929,11 @@ struct DeckHandles {
     /// Non-zero on the sync leader.
     sync_leader: ControlHandle,
     playposition: ControlHandle,
-    rate: ControlHandle,
     rate_range: ControlHandle,
     rate_dir: ControlHandle,
+    /// How fast the deck plays, from the engine: a synced deck can go past
+    /// its tempo fader's range, so the fader alone can't say.
+    speed: ControlHandle,
     bpm: ControlHandle,
     cue_point: ControlHandle,
     loop_enabled: ControlHandle,
@@ -2969,9 +2991,9 @@ impl Decks {
                     .expect("looper control"),
                 sync_leader: c("sync_leader"),
                 playposition: c("playposition"),
-                rate: c("rate"),
                 rate_range: c("rateRange"),
                 rate_dir: c("rate_dir"),
+                speed: c("speed"),
                 bpm: c("bpm"),
                 cue_point: c("cue_point"),
                 loop_enabled: c("loop_enabled"),
@@ -3016,11 +3038,7 @@ impl Decks {
                 .collect(),
         );
         let range = format!("{:.0}%", h.rate_range.get() * 100.0).into();
-        let rate = format!(
-            "{:+.1}%",
-            (speed(&h.rate, &h.rate_range, &h.rate_dir) - 1.0) * 100.0
-        )
-        .into();
+        let rate = format!("{:+.1}%", (h.speed.get() - 1.0) * 100.0).into();
         let Some(t) = track else {
             return DeckInfo {
                 rate,
@@ -3184,13 +3202,15 @@ impl Decks {
             play_seconds,
             // Show more of the track when it plays faster, so synced decks'
             // beats are the same distance apart on screen.
-            visible_seconds: seconds * speed(&h.rate, &h.rate_range, &h.rate_dir),
+            visible_seconds: seconds * h.speed.get(),
             duration: t.duration,
             first_bar_beat: first_bar_beat(t),
             grid: if t.grid.is_empty() {
                 steady_grid(t.bpm, t.first_beat)
             } else {
-                let half = seconds.max(VISIBLE_SECONDS) * 2.0;
+                // The sections across the whole view, whichever side of it
+                // the play line is on.
+                let half = (seconds * h.speed.get()).max(VISIBLE_SECONDS) * 1.1;
                 t.grid
                     .sections_in::<GRID_SECTIONS>(play_seconds - half, play_seconds + half)
                     .map(|s| s.map(|(seconds, bpm, beat)| GridSection { seconds, bpm, beat }))
@@ -3361,7 +3381,7 @@ impl Gpu {
         let lead = leader.and_then(|(l, seconds)| Some((tracks[l].as_ref()?, l, seconds)));
         let lead_speed = |l: usize| {
             let h = &decks.0[l];
-            speed(&h.rate, &h.rate_range, &h.rate_dir)
+            h.speed.get()
         };
         let grid = lead.map_or([None; GRID_SECTIONS], |(t, l, seconds)| {
             live_trace::track_grid(t, seconds, lead_speed(l), w.play_seconds)
@@ -3418,10 +3438,6 @@ impl Gpu {
             let vocals = wave_look::show_vocals();
             let needle = wave_look::needle();
             let stem_layout = wave_look::stem_layout();
-            let real_wave = wave_look::real_wave();
-            for v in self.scrolling.iter_mut() {
-                v.set_real_wave(real_wave);
-            }
             for v in self.scrolling.iter_mut().chain(self.overview.iter_mut()) {
                 v.set_style(style);
                 v.set_stem_layout(stem_layout);
@@ -3599,7 +3615,7 @@ impl Gpu {
             // The phase meter: this deck against the leading deck.
             let fader = |x: usize| {
                 let h = &decks.0[x];
-                crate::speed(&h.rate, &h.rate_range, &h.rate_dir)
+                h.speed.get()
             };
             let phase = match (tracks[d].as_ref(), leader) {
                 (Some(_), Some(l)) if l == d => PhaseMeter::Master,

@@ -27,11 +27,11 @@ use vst3::Steinberg::Vst::{
     Event__type0, IAudioProcessor, IAudioProcessorTrait, IComponent, IComponentHandler,
     IComponentHandlerTrait, IComponentTrait, IConnectionPoint, IConnectionPointTrait,
     IEditController, IEditControllerTrait, IEventList, IEventListTrait, IHostApplication,
-    IHostApplicationTrait, IParamValueQueue, IParamValueQueueTrait, IParameterChanges,
-    IParameterChangesTrait, MediaTypes_, NoteOffEvent, NoteOnEvent, ParamID, ParamValue,
-    ParameterInfo, ParameterInfo_::ParameterFlags_, ProcessContext,
-    ProcessContext_::StatesAndFlags_, ProcessData, ProcessModes_, ProcessSetup, SpeakerArr,
-    SpeakerArrangement, String128, SymbolicSampleSizes_,
+    IHostApplicationTrait, IMidiMapping, IMidiMappingTrait, IParamValueQueue,
+    IParamValueQueueTrait, IParameterChanges, IParameterChangesTrait, MediaTypes_, NoteOffEvent,
+    NoteOnEvent, ParamID, ParamValue, ParameterInfo, ParameterInfo_::ParameterFlags_,
+    PolyPressureEvent, ProcessContext, ProcessContext_::StatesAndFlags_, ProcessData,
+    ProcessModes_, ProcessSetup, SpeakerArr, SpeakerArrangement, String128, SymbolicSampleSizes_,
 };
 use vst3::Steinberg::{
     kInvalidArgument, kResultFalse, kResultOk, kResultTrue, tresult, FUnknown, IBStream,
@@ -436,6 +436,18 @@ impl Changes {
         self.count.set(0);
     }
 
+    /// Sets `id` to `value` for the block: the last value given wins, in
+    /// the one queue the parameter has.
+    fn set(&self, id: ParamID, value: f64) {
+        let n = self.count.get();
+        match self.queues[..n].iter().find(|q| q.id.get() == id) {
+            Some(q) => q.value.set(value),
+            None => {
+                self.push(id, value);
+            }
+        }
+    }
+
     fn push(&self, id: ParamID, value: f64) -> Option<usize> {
         let i = self.count.get();
         let q = self.queues.get(i)?;
@@ -496,8 +508,9 @@ impl Events {
         }
     }
 
-    /// Notes become VST3 note events; other MIDI isn't sent (VST3 takes
-    /// controllers as parameters).
+    /// Notes and polyphonic aftertouch become VST3 events; other MIDI
+    /// isn't sent here (VST3 takes controllers, channel pressure and pitch
+    /// bend as parameters: see [`MidiMap`]).
     fn set(&self, notes: &[Midi]) {
         let mut list = self.list.borrow_mut();
         list.clear();
@@ -526,6 +539,16 @@ impl Events {
                         velocity: 0.0,
                         noteId: -1,
                         tuning: 0.0,
+                    },
+                };
+            } else if n.data[0] & 0xf0 == 0xa0 {
+                e.r#type = EventTypes_::kPolyPressureEvent as u16;
+                e.__field0 = Event__type0 {
+                    polyPressure: PolyPressureEvent {
+                        channel: (n.data[0] & 15) as i16,
+                        pitch: n.data[1] as i16,
+                        pressure: n.data[2] as f32 / 127.0,
+                        noteId: -1,
                     },
                 };
             } else {
@@ -1163,7 +1186,7 @@ pub fn load(
             processing: false,
             input: [vec![0.0; max_frames], vec![0.0; max_frames]],
             output: [vec![0.0; max_frames], vec![0.0; max_frames]],
-            changes: ComWrapper::new(Changes::new(MAX_PARAMS + EDITS)),
+            changes: ComWrapper::new(Changes::new(MAX_PARAMS + EDITS + MAX_EVENTS)),
             edits: edits.clone(),
             out_changes: ComWrapper::new(Changes::new(64)),
             events: ComWrapper::new(Events::new()),
@@ -1172,6 +1195,7 @@ pub fn load(
             has_input,
             ids: params.iter().map(|(id, _)| *id).collect(),
             sent: params.iter().map(|(_, p)| p.value as f32).collect(),
+            midi_map: MidiMap::read(controller.as_ref()),
             steady: 0,
             sample_rate: sample_rate as f64,
         };
@@ -1203,6 +1227,48 @@ pub fn load(
     }
 }
 
+/// Which parameter a MIDI controller, channel pressure or pitch bend moves,
+/// as the plug-in's IMidiMapping says (on its first event bus, channel 1),
+/// read once when it loads.
+struct MidiMap {
+    /// By VST3 controller number: 0-127 the CCs, 128 channel pressure, 129
+    /// pitch bend.
+    ids: Vec<Option<ParamID>>,
+}
+
+/// VST3's controller numbers past the CCs.
+const AFTERTOUCH: usize = 128;
+const PITCH_BEND: usize = 129;
+
+impl MidiMap {
+    /// # Safety
+    /// `controller` must be a live edit controller.
+    unsafe fn read(controller: Option<&ComPtr<IEditController>>) -> MidiMap {
+        let mapping = controller.and_then(|c| c.cast::<IMidiMapping>());
+        let ids = (0..=PITCH_BEND)
+            .map(|n| {
+                let m = mapping.as_ref()?;
+                let mut id: ParamID = 0;
+                ok(m.getMidiControllerAssignment(0, 0, n as i16, &mut id)).then_some(id)
+            })
+            .collect();
+        MidiMap { ids }
+    }
+
+    /// The parameter `m` moves and its normalised value, if it's a
+    /// controller, channel pressure or pitch bend the plug-in maps.
+    fn change(&self, m: &Midi) -> Option<(ParamID, f64)> {
+        let [status, a, b] = m.data;
+        let (number, value) = match status & 0xf0 {
+            0xb0 => (a as usize, b as f64 / 127.0),
+            0xd0 => (AFTERTOUCH, a as f64 / 127.0),
+            0xe0 => (PITCH_BEND, ((b as u16) << 7 | a as u16) as f64 / 16383.0),
+            _ => return None,
+        };
+        Some((self.ids.get(number).copied().flatten()?, value))
+    }
+}
+
 /// The processor moves to the audio thread once and is only used there.
 struct Send2<T>(T);
 unsafe impl<T> Send for Send2<T> {}
@@ -1224,6 +1290,8 @@ struct Vst3Effect {
     has_input: bool,
     ids: Vec<ParamID>,
     sent: Vec<f32>,
+    /// Controllers, channel pressure and pitch bend to parameters.
+    midi_map: MidiMap,
     steady: i64,
     sample_rate: f64,
 }
@@ -1266,6 +1334,9 @@ impl Effect for Vst3Effect {
                 for (id, value) in edits.drain(..) {
                     self.changes.push(id, value);
                 }
+            }
+            for (id, value) in notes.iter().filter_map(|n| self.midi_map.change(n)) {
+                self.changes.set(id, value);
             }
             self.out_changes.clear();
             self.events.set(notes);
@@ -1354,6 +1425,38 @@ impl Effect for Vst3Effect {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn controllers_pressure_and_bend_move_the_mapped_parameters() {
+        let mut ids = vec![None; PITCH_BEND + 1];
+        ids[1] = Some(11);
+        ids[AFTERTOUCH] = Some(12);
+        ids[PITCH_BEND] = Some(13);
+        let map = MidiMap { ids };
+        let m = |data| Midi { frame: 0, data };
+        assert_eq!(map.change(&m([0xB0, 1, 127])), Some((11, 1.0)));
+        assert_eq!(map.change(&m([0xB3, 2, 64])), None);
+        assert_eq!(map.change(&m([0xD0, 0, 0])), Some((12, 0.0)));
+        let (id, centre) = map.change(&m([0xE0, 0, 64])).unwrap();
+        assert_eq!(id, 13);
+        assert!((centre - 0.5).abs() < 0.001);
+        assert_eq!(map.change(&m([0x90, 60, 100])), None);
+    }
+
+    #[test]
+    fn poly_pressure_becomes_a_vst3_event() {
+        let events = Events::new();
+        events.set(&[Midi {
+            frame: 3,
+            data: [0xA1, 60, 127],
+        }]);
+        let list = events.list.borrow();
+        assert_eq!(list.len(), 1);
+        assert_eq!(list[0].r#type, EventTypes_::kPolyPressureEvent as u16);
+        // SAFETY: the type says which field is set.
+        let p = unsafe { list[0].__field0.polyPressure };
+        assert_eq!((p.channel, p.pitch, p.pressure), (1, 60, 1.0));
+    }
 
     #[test]
     fn states_pack_and_unpack() {

@@ -1,61 +1,109 @@
-openDJ 0.9.6 is another test release on the way to 1.0. Instrument decks get a new large waveform, a smoother spectrum, knob names that fit, a preset picker and Arturia's own presets, and they can play a hardware synth such as a MicroFreak or Moog Messenger. On Apple Silicon Macs, instant and HQ stems run on the Neural Engine. A command line and an MCP server let you search, tag and sort your library, analyse tracks, make stems and plan a set from a terminal or an AI assistant, never while a deck plays. You can scratch with the on-screen jog, the phone remote gets a Deck tab, rekordbox grids import with bar 1 in place, and openDJ Studio gets an editable piano roll, MIDI recording, undo and more of Push 2.
+openDJ 0.9.7 is another test release on the way to 1.0. openDJ Studio now comes with every download and opens your recorded sets as an arrangement, which replaces the Mixed Set Editor. The 2-Deck screen gets a cleaner top bar, a labelled phrase bar you can click, a stems bar, flush pads with 16 hot cues in two banks, and a new tempo column. Waveforms get a closer look, a single-colour Mono style and steadier synced decks, and every lilac follows an accent colour you pick. Map mode lists what a controller maps in a table with lights you can set. Smart Cues place hot cues from a track's phrases, and tracks that change key are followed on the deck. Stems on Macs are accurate again and HQ stems are made for you in the background. Linux plays through PipeWire, and "Collection" is now called Library.
 
 ## What's new
 
-**Command line and MCP server**
+**Decks (2-Deck)**
 
-- **`opendj <command>`** works on your library from a terminal: `search`, `track`, `lists`, `list create`, `list add`, `rate` and `tag add` / `tag remove`, with `--where <search>` in place of track ids, `--dry-run` and `--json`. The open app shows the changes within a second.
-- **Prep from the command line**: `opendj analyze`, `opendj stems` (HQ stems) and `opendj health` (missing files, unanalysed tracks, no genre or rating, duplicates).
-- **Set planning**: `opendj plan <list>` orders a list by flow, key or tempo and can save it as a new list, and `opendj next <track>` suggests what to play next by key and tempo.
-- **`opendj mcp`** runs the same tools as an MCP server over stdio for AI assistants. It has no deck controls and no deletes, and no network port is opened.
-- **Never while you play**: analysis and stems from the command line or an assistant wait while any deck plays, and only one stem separation runs at a time across the app and the command line.
-- The user guide has a new **Command line** page with setup steps.
+- **Phrase bar**: a labelled block per phrase under each overview. The playing phrase is solid, a click jumps to a phrase's start in phase, and on a paused deck press and hold previews from it. The header shows the next phrase and a beat counter, and a **KEY** button matches the other deck's key.
+- **Pads**: a flush pad block with banks on the side (A/B for hot cues and the sampler, ×1/×½/×¼ for beat jump, Match for key shift), a Q corner for quantize and its grid, and pad names over a colour line. At 2000 px wide two pad pages sit side by side.
+- **Smart Cues**: when a track loads, openDJ places up to eight hot cues from its phrases (Start, Intro end, All in, Build, Drop, Break, Drop 2, Outro) on bar lines, on bank B by default. They stay out of your library until you move or clear one, which keeps the whole set. Turn them on with **✦ Smart Cues** on the deck bar; Settings › Decks › Smart Cues sets the bank and how many.
+- **16 hot cues** in banks A and B. Hot cues 9 to 16 that rekordbox, Traktor, Mixxx, djay or VirtualDJ already had now load; USB export writes them as memory cues.
+- **Slicer settings**: the pad side column sets how much a held pad repeats (1/8 to 1 beat), a 4 or 8 beat range, and Loop or Ongoing (the next section takes the pads as the track plays on).
+- **Tempo column**: a slim SYNC under the fader, the loop unit as one box (IN | OUT | ‹ 4 ›), and Instrumental and Acapella buttons next to PLAY/CUE.
+- **Stems bar** under the FX bar: a button and level slider per stem, Acapella and Instrumental, and a ring that fills while HQ stems are made. It shares its place with the grid editor through a Stems | Grid switch. The Stems pad page has Vocals, Melody, Bass, Drums, Acapella, Instrumental, Vocal Echo and Drum Echo.
+- **Top bar**: one view pill (waveform, FX, grid editor, pads, jogs) and one status pill whose remote, mic and record icons colour only while live. Right-click the waveform icon, or View › Waveform Look…, for the waveform panel.
+- **Phase meter** is off by default; turn it on in Settings › Decks › Phase meter.
+- **Key changes within a track**: analysis finds where a track changes key. The deck's key, KEY match and harmonic matching follow the part that plays, and the waveforms mark each change with a chip in its key colour. The track list shows the first key.
+- **Master deck**: Ableton Link and MIDI clock now follow the sync leader, so pressing SYNC on the first deck playing hands the master to the other deck.
 
-**Decks**
+**Waveforms and look**
 
-- **Scratch with the on-screen jog**: drag its top, or move two fingers anywhere over it on a trackpad (up or left forward, down or right back, circles follow your fingers). The rim still bends the speed.
-- **Ask before quitting**: closing the window, Quit or ⌘Q / Ctrl+Q while a deck plays (or while recording or on air) asks first, with Cancel as the default (thanks @sulac1).
-- **Ableton Link**: the Link session's bar stays with the master deck after a beat jump or a hot cue a beat away, so OSC and the beat counter stay in step.
-- **Mixer**: the EQ / STEMS / SCULPT knob mode button opens a working drop-down again, now with an icon per mode and a check on the current one.
+- **Settings, regrouped**: nine pages in groups (General; Play: Audio, Decks, Mixer, Appearance; Music: Library, Sources; Gear: Controllers, Instruments & plugins) with coloured icons, small pages moved into tabs of a neighbour, and rows grouped in cards. Search finds every setting by its new place.
+- **Synced decks**: waveforms, the jog's tempo % and the phase meter follow a deck's real speed, even when sync takes it past the tempo fader's range. Zoomed out, the waveforms no longer shake and a drifting grid no longer jumps.
+- **Mono** style: one colour from dim lows to bright highs, in the accent, white or your own colour.
+- **Large waveforms, closer look**: more headroom, RGB colours that fade to grey as a sound dies away with white only at the start of a full hit, an even line where the real wave shows at close zooms, and a wider zoom range in 20 steps of 5%.
+- **Overviews** outline each column's peak with the highs held down, with deeper shading at the edges and kicks that glow.
+- **Accent color**: Settings › Appearance › Theme › Accent color picks one of eight colours or your own, and every lilac in the app follows.
+- **Cue marks on the track list**: the Waveform column shows hot cues, memory cues and saved loops on each mini waveform.
+- **Settings › Appearance** has tabs (Theme, Waveform, Phrases, Decks, Library, Karaoke), with a **Phrases** switch and a choice of phrase bar labels: type, type and length, or length.
+- **New logo**: the Lilac Satin twin rings in the app icon, top bar and website.
+- **Buttons by what they do**: choices are joined segments, on/off buttons light up, actions are plain grey buttons, and filter chips get a soft tint.
 
 **openDJ Studio (preview)**
 
-- **Piano roll editing**: draw, select, move and resize notes, Velocity and Chance lanes, hear notes as you edit, a right-click menu with Quantize, Chop, Join and Fold to Scale, Live's shortcuts, and a drum mode with pad names. Edits while a clip plays swap in without a click.
-- **Record MIDI into slots**: Record on an empty slot starts a clip on the next launch, Record on a note clip overdubs, and Fixed Length (1 to 128 bars) stops by itself.
-- **Undo**: 64 steps of clip, mute and solo edits (Ctrl/⌘+Z, Shift for redo).
-- **Mute, solo and a metronome** on every track.
-- **Racks**: Live's macro mappings and ranges come in with a Live set, and plug-ins in a rack keep running when you edit it.
-- **Push 2**: Device mode as in Live, plus Mute, Solo, Metronome, Tap Tempo, New, Duplicate, Double Loop, Record, Fixed Length and Undo.
-- Studio still isn't in the downloads. Build it with `cargo run --profile fast --bin opendj-studio`.
-
-**Instruments and controllers**
-
-- **Knob names**: instrument deck knobs show long names in full on up to two lines, and a knob's value pops up beside it while you hover or turn it.
-- **Hardware synths**: play an Arturia MicroFreak or Moog Messenger from an instrument deck, with named knobs, Note FX, the sequencer and clock sync. **SETUP** sets the MIDI port, audio input, gain with a limiter, and latency. Pick presets by bank or by the synth's own categories; the MicroFreak's preset names are read from the synth. A synth keeps its own patch when it loads, comes back with its last preset and moved knobs, and a keyboard's preset buttons step its presets.
-- **Instrument deck large waveform**: a lilac wave with a live scope past the play line, in lilac or the instrument's own color, plus **Knobs** and **Notes** views (2 to 4 steady octaves). The small OSC scope is now a single clean line.
-- **Instrument deck scope**: a smoother, flicker-free spectrum with Smooth glow, Bars and Mirror styles (right-click to pick), optional Hz labels and grid lines, and an OSC wave that holds still and fills the box.
-- **Preset picker**: click an instrument's preset name, on the deck or in the plugin panel, to open a picker with search, All / Starred / Mine and sound-type groups. ‹ › step within the group you picked.
-- **Arturia presets**: Arturia instruments list their own factory and user presets in the Jam column, on the deck and on controller preset buttons, tagged by sound type, genre, style and character, with your Arturia likes starred.
-- **Komplete Kontrol M32**: with the keyboard's knobs over HID, they glide between steps instead of jumping, and the screen updates faster.
+- **Studio ships in the downloads** for macOS, Windows and Linux.
+- **Open in Studio** on a recording in Mixed Sets or a History session opens the set as an Arrangement: a track per deck with the original files, a DJ Mixer with openDJ's EQ and filter, the fader and knob moves as automation, and the recording as a muted Reference track.
+- **Arrangement view** with an overview, locators, a track per row with lanes, trackpad pinch to zoom, and long recordings streamed from disk. **File › New Mixed Set** starts a set with two audio decks and a Tracklist; songs added take turns on the two decks with fades where they meet.
+- **Push 2 on the Session deck**: Push drives the Session deck as it does a Live set, the Mix page shows Live-style meters, pad pressure reaches instruments and plug-ins as polyphonic aftertouch (VST3 plug-ins now also get CCs, pressure and pitch bend), and Device mode turns plug-in macros. Studio's browser search box works.
+- **Save Pair Mixes** saves each mixed transition between two library tracks.
+- **The Mixed Set Editor is gone**: mixed sets open in Studio. The guide page is now Recorded sets.
 
 **Stems**
 
-- On Macs with Apple Silicon, **instant stems** run on the Neural Engine, about 6× faster (a 6-minute track separates in about 4 seconds), with the CPU as a fallback.
-- **HQ stems** also run on the Neural Engine on Macs, leaving the GPU free for the waveforms, with the GPU and then the CPU as fallbacks. The first run prepares the model once (about 20 seconds).
+- **Accurate stems on Macs**: the Neural Engine's half precision left muted stems (drums most) audible. Instant stems now run through Core ML on the CPU and HQ stems on the GPU (about 20× real time). HQ stems made with 0.9.6 are separated again.
+- **HQ stems without asking**: Settings › Library › Analysis › High quality stems (on by default) makes them on Analyze and when a track loads, the loaded track first.
+- **Smoother while you play**: HQ stems run at low priority and rest while a deck plays, so Windows and Linux PCs that share the GPU with the waveforms no longer stutter. Analyze All keeps analysis it already has.
+- **Fast track loads again**: HQ stems wait until a deck has finished loading, so loads from a slow drive or SD card no longer take seconds.
 
-**Phone remote**
+**Controllers**
 
-- A new **Deck** tab turns an iPad or phone into any deck (deck 3 at first) with a scrolling waveform, hot cue, loop and beat jump pads, pitch and the channel strip, over Wi-Fi with nothing to map.
-- The Deck page looks like an openDJ deck: a top bar, a deck header with key shift, waveforms in your chosen colours that scroll smoothly, tap-to-load with harmonic key highlights and quick filters, and a mixer-style channel strip.
+- **Map mode table**: Map mode lists every mapped control (channel, control, target, action) with a Normal | SHIFT switch, search and target chips. Hovering a row lights its control and the other way round, × removes a mapping, and Show Advanced edits the chosen row. The Controller Editor's Controls tab is the same table.
+- **Map mode on smaller screens**: the MIDI table column docks beside the app, which scales to fit, instead of covering deck 2.
+- **Per-row feel**: range, smoothing for knobs and faders, and speed for endless encoders.
+- **Lights**: a Light column turns a control's light on or off, and a light panel picks what it follows (the function or a level meter for a deck or the master) and its colour.
+- **Learned pads let go**: pads learned in Map MIDI on controllers that send Note Off no longer stay held (thanks to the SMAYKDJ fork).
+- **Shared Browse actions** and a category for every controller, so a controller browses the library, instrument presets or what has focus. The DDJ-FLX4's BROWSE knob uses them and works as before.
+- **Pioneer pads play Slicer and Freeze**: when a deck's pad tab shows Slicer or Freeze, the pads on the DDJ-FLX2/FLX4/FLX6/FLX10, DDJ-800/1000, GRV6, REV5, XDJ-AZ and XDJ-RX3 play them.
+- **New Beta mappings**: Akai APC Key 25 mk2 and APC mini mk2 for the instrument deck and Groove Box.
+- **DDJ-FLX10**: BEAT FX ON/OFF works, and Windows ASIO drivers that only offer 24-bit audio (such as the FLX10's) now open.
+- **Mapping downloads**: every MIDI mapping is a download on opendj.app, and Settings › Controllers can add one from a file.
+- **Mapping format version 2**: an open, documented mapping format with device files for every bundled controller, JSON Schemas at opendj.app/schema, and `opendj mapping validate | convert | test` on the command line. The Xone K2 mappings use it; other mappings keep working as before.
 
-**Fixes and checks**
+**Library and sources**
 
-- **Windows waveforms**: openDJ now ships Microsoft's DXC shader compiler, so on PCs that lacked it the waveform no longer draws without its grid and bar numbers, in the wrong colours, or hangs.
-- **rekordbox and MP3s**: beat grids, cues and loops on MP3s no longer land 25 or 51 ms off on USB and XML export and on rekordbox imports. openDJ now shifts them by each file's gapless trim, and by one more frame when the file starts with an Info header (thanks @M-Igashi).
-- **rekordbox import**: bar 1 lands where rekordbox has it when a grid starts mid-bar, a track left on a deck no longer saves its old grid over an import, and Reset back to analysis clears the edited mark.
-- The developer docs have a new page on writing a controller mapping.
-- The 10-second frame log line also counts page faults and audio dropouts, to find what causes a dropout.
-- The website and README link the openDJ Discord.
+- **"Collection" is now Library**: the sidebar's top item is All Tracks, Collection Health is Library Health, and Settings › Collection is Settings › Library.
+- **Browser panels stay docked**: the lists and side panels no longer fold away on narrower windows. A **Hide Lists / Show Lists** button in the footer hides the lists for the current layout.
+- **Smart playlist rules on the filter bar**: selecting a smart playlist shows its rules as chips you can edit, with In (which folder or crate it searches), a Limit (count by most or least played, newest, highest rated, last played or random) and Save / Save as New / Revert. Smart playlists live in any folder, show live counts, and can be made from a folder or crate menu. Searches gain brackets, `list:`, starts with (`^`) and ends with (`$`).
+- **Smart lists in imports and exports**: Traktor smart lists import as smart playlists, rekordbox intelligent playlists import more of their rules, and USB export writes smart playlists as fixed lists.
+- **Jam opens instantly**: the Jam column draws only the rows on screen, so a large preset library no longer freezes the window.
+- **Rail source menu** lists only sources switched on, with **More sources…** for the rest.
+- **YouTube chapters**: File › Export › YouTube Chapters… saves a History session's tracklist as chapters timed from play times, or a recorded mix's from its cue sheet.
+- **Download Wanted tracks from TIDAL** (with the TIDAL add-on) when the same recording is found.
+- Downloads from a source go to the Inbox stage folder by default, and a finished stream download shows as in the library everywhere.
+- **Faster start on slow drives**: the window opens before library files are checked, and scans hold the database only briefly.
+- **Analyze** on tracks picked in Folders adds them to the library first (thanks to the SMAYKDJ fork).
+- **Traktor import**: MP3 cues, loops and grids no longer land about 51 ms late.
+- **djay import**: keys are no longer a semitone high.
+- **Steadier beat grids**: on swung, sparse or loose music, analysis no longer invents tempo changes or ramps (a steady 152 BPM track came out ramping from 96). A single steady tempo is used when tempo sections don't fit the beats better; real tempo changes keep their sections.
+- **Removing an import** unlocks the grids it clears, so analysis gives those tracks a new grid.
+- **Command line and MCP**: `opendj history` and the `play_history` tool list sets, most played and not played tracks; `opendj list create --smart`, `opendj list edit` and the `edit_smart_list` tool make and change smart playlists.
+
+**Instruments and Jam**
+
+- **Settings › Instruments & plugins**: add the hardware synths and MIDI instruments you own, each with its MIDI port, channel, audio input, gain, limiter, latency and clock. A known synth that is plugged in offers an Add button, and **Other MIDI instrument** covers synths without a profile. The Jam list shows only added instruments, with Favorites | All tabs. Synths set up before carry over.
+- **Jam tags** use Arturia's sound types and sub-types, genres, styles and characters, so Arturia and openDJ presets share one set.
+- **Audio Units on macOS**: App Store (AUv3) instruments such as Moog Model D, Model 15 and Animoog Z now start, and the plug-in helper no longer crashes while an AU's editor window is open.
+- A plugin ticked in several formats shows as one row, in the preferred format set in Settings › Instruments & plugins.
+- Presets follow the shared Browse actions: step loads the next preset, move walks a cursor without loading.
+- **Get more Packs**: four free CC0 sample packs (Drum Hits, DJ Tools, Loops and Beds, Hand Percussion) download from the sampler, plus a new **Resonator** effect.
+
+**Usage stats**
+
+- Once a week openDJ sends anonymous totals to opendj.app: version and system, minutes played, layouts, controller models, features used, dropouts and crashes. Never track names, file paths or anything that identifies you, and never while a deck plays. **Settings › Help & Privacy › Share usage stats** turns it off, and **See what's sent** shows the next send. The totals are public at opendj.app/stats.
+
+**Windows**
+
+- **Full screen**: View › Enter Full Screen or F11 (also on Linux).
+- **Starts without a usable GPU**: openDJ tries DirectX 12, then Vulkan, then OpenGL, and finally draws on the processor, with a note that updating the graphics driver fixes it.
+
+**Linux**
+
+- **PipeWire**: openDJ plays through PipeWire where it runs, with every output and input listed by name and shared with other apps on one clock. Raw ALSA cards are listed under "ALSA:".
+- Builds now need glibc 2.36: Ubuntu 22.04 and Mint 21 are no longer supported.
+
+**Website**
+
+- A **Gear** page lists every supported controller by brand and type with photos, and the menu opens on phones.
 
 ## Install
 
@@ -68,15 +116,15 @@ openDJ 0.9.6 is another test release on the way to 1.0. Instrument decks get a n
 
 The Windows build is signed with a test certificate only for now, so on first run SmartScreen still says "Windows protected your PC": click More info, then Run anyway. ASIO drivers show next to Windows Audio devices in Settings › Audio. Windows on ARM runs it through emulation.
 
-**Linux** (x86_64, glibc 2.35 or newer, e.g. Ubuntu 22.04+, Fedora 36+, Debian 12+):
+**Linux** (x86_64, glibc 2.36 or newer, e.g. Debian 12+, Ubuntu 24.04+, Mint 22+, Fedora 37+):
 
 - `opendj_…_amd64.deb` (Ubuntu, Debian, Mint, Pop!_OS) or `opendj-…x86_64.rpm` (Fedora, openSUSE): open it to install with your software centre, or run `sudo apt install ./opendj_…_amd64.deb` / `sudo dnf install ./opendj-…x86_64.rpm`. openDJ then shows up with your other apps, Traktor Kontrol controllers work without extra setup, and when a new version is out openDJ offers the new package.
 - `openDJ-…-x86_64.AppImage`: make it executable (`chmod +x`) and run it. AppImages from 0.3.0 on update themselves.
 - `opendj-…-linux-x86_64.tar.gz`: unpack anywhere and run `bin/opendj`.
 
-openDJ needs ALSA and a Vulkan driver, which most desktops already have.
+openDJ needs PipeWire or ALSA and a Vulkan driver, which most desktops already have.
 
-Add your music folders in Settings › Collection, or let the guided tour do it the first time openDJ starts. MIDI controllers that Mixxx supports load their mapping when plugged in.
+Add your music folders in Settings › Library, or let the guided tour do it the first time openDJ starts. MIDI controllers that Mixxx supports load their mapping when plugged in.
 
 ## Known limits
 
@@ -91,4 +139,4 @@ Add your music folders in Settings › Collection, or let the guided tour do it 
 - USB export for Pioneer and Engine DJ players is experimental.
 - Room EQ has no Isolator or booth EQ knobs yet.
 - One Remix deck at a time.
-- The Mixed Set Editor changes a transition's length and curve and swaps tracks. Moving transitions and drawing curves come later.
+- openDJ Studio is a preview. Recorded sets open in its Arrangement; the .als export comes later.

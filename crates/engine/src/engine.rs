@@ -117,8 +117,8 @@ const JOG_PAUSED: f64 = 18.0;
 const JOG_SMOOTH: f64 = 0.125;
 /// Seconds over which a jog movement is spread, so a turning wheel bends smoothly.
 const JOG_SPREAD: f64 = 0.05;
-/// The SLICER's section, in beats: one beat on each of the 8 pads.
-const SLICER_BEATS: f64 = 8.0;
+/// The SLICER's pads: the section is cut into this many slices.
+const SLICER_PADS: f64 = 8.0;
 /// FREEZE cuts the beat into this many slices, one on each pad.
 const FREEZE_SLICES: f64 = 8.0;
 /// Jog speeds above this many times normal speed are a fast search (SHIFT +
@@ -281,8 +281,10 @@ struct Deck {
     /// keeps playing (or a stopped deck stays stopped) until that point.
     pending_hotcue: Option<PendingHotcue>,
     rolling: bool,
-    /// SLICER: the grid beat its 8-beat section starts on, while it is on.
+    /// SLICER: the grid beat its section starts on, while it is on.
     slicer: Option<f64>,
+    /// The section's length in beats and whether it loops, as last applied.
+    slicer_shape: (f64, bool),
     /// The slicer pad held: the pad, and where in the section (in beats) the
     /// deck would be by now without it, to go back there when it is let go.
     slice_held: Option<(usize, f64)>,
@@ -1206,11 +1208,27 @@ impl Deck {
         self.c.key.set(key.map_or(0.0, Key::mixxx_number));
     }
 
-    /// Loops the slicer's whole section.
+    /// The slicer's section length in beats (`slicer_beats`: 4 or 8) and
+    /// whether it loops (`slicer_loop`).
+    fn slicer_shape(&self) -> (f64, bool) {
+        let beats = if self.c.slicer_beats.get() < 6.0 {
+            4.0
+        } else {
+            8.0
+        };
+        (beats, self.c.slicer_loop.get_bool())
+    }
+
+    /// The slicer's section, looped or (Ongoing) not.
     fn loop_section(&mut self, track: &Track, start: f64) {
-        self.loop_start = track.seconds_at(start);
-        self.loop_end = track.seconds_at(start + SLICER_BEATS);
-        self.c.loop_enabled.set_bool(true);
+        let (beats, looping) = self.slicer_shape();
+        if looping {
+            self.loop_start = track.seconds_at(start);
+            self.loop_end = track.seconds_at(start + beats);
+            self.c.loop_enabled.set_bool(true);
+        } else {
+            self.c.loop_enabled.set_bool(false);
+        }
     }
 
     /// Switches the slicer off, leaving the track playing where it is.
@@ -1225,10 +1243,13 @@ impl Deck {
         }
     }
 
-    /// SLICER: `slicer_enabled` loops the 8 beats from the beat playing, one
-    /// on each pad. Holding a pad plays its beat in time, looped; letting go
-    /// goes back to where the section would be by now. A pad turns the
-    /// slicer on too. `beats_dt` is the beats played since the last buffer.
+    /// SLICER: `slicer_enabled` takes the 4 or 8 beats (`slicer_beats`) from
+    /// the beat playing as the section, an eighth of it on each pad. The
+    /// section loops (`slicer_loop`) or, Ongoing, moves on to the next one
+    /// as the track plays past it. Holding a pad repeats the start of its
+    /// slice (`slicer_repeat` long, at most the slice) in time; letting go
+    /// goes back to where the track would be by now. A pad turns the slicer
+    /// on too. `beats_dt` is the beats played since the last buffer.
     fn slicer_pads(&mut self, track: &Track, beats_dt: f64) {
         let mut press = None;
         for (n, (c, edge)) in self.c.slicer_pads.iter_mut().enumerate() {
@@ -1240,52 +1261,79 @@ impl Deck {
             self.stop_slicer();
             return;
         }
+        let shape = self.slicer_shape();
+        let (beats, looping) = shape;
+        let slice_len = beats / SLICER_PADS;
+        let repeat = self.c.slicer_repeat.get().clamp(0.125, 1.0).min(slice_len);
         let beat = track.beat_at(self.seconds());
         let on = self.c.slicer_enabled.get_bool() || press.is_some();
         match self.slicer {
             None if on => {
                 let start = (beat + 1e-6).floor();
                 self.slicer = Some(start);
+                self.slicer_shape = shape;
                 self.c.slicer_enabled.set_bool(true);
                 self.loop_section(track, start);
             }
-            // Switched off, or its loop ended some other way.
-            Some(_) if !on || !self.c.loop_enabled.get_bool() => self.stop_slicer(),
+            Some(_) if !on => self.stop_slicer(),
+            // Its loop ended some other way.
+            Some(_)
+                if looping
+                    && self.slicer_shape == shape
+                    && self.slice_held.is_none()
+                    && !self.c.loop_enabled.get_bool() =>
+            {
+                self.stop_slicer()
+            }
+            // Loop, Ongoing or the length changed: the section follows.
+            Some(start) if self.slicer_shape != shape => {
+                self.slicer_shape = shape;
+                if self.slice_held.is_none() {
+                    self.loop_section(track, start);
+                }
+            }
             _ => {}
         }
-        let Some(start) = self.slicer else { return };
+        let Some(mut start) = self.slicer else { return };
+        // Ongoing: the section the track has played into.
+        if !looping && self.slice_held.is_none() && beat >= start + beats - 1e-6 {
+            start += ((beat - start + 1e-6) / beats).floor() * beats;
+            self.slicer = Some(start);
+        }
         if let Some((pad, ghost)) = self.slice_held.as_mut() {
             *ghost += beats_dt;
             let (pad, ghost) = (*pad, *ghost);
             if !self.c.slicer_pads[pad].0.get_bool() && press.is_none() {
-                // Back in the section where it would be: the same place in
-                // the beat as now (the held beat kept time), on the beat
-                // the section has reached.
-                let phase = beat - (beat + 1e-6).floor();
-                let whole = (ghost - phase).round();
-                let at = (whole + phase).rem_euclid(SLICER_BEATS);
+                // Back where the track would be: the same place in the
+                // repeat as now (the held slice kept time), on the step the
+                // track has reached.
+                let phase = (beat - start).rem_euclid(repeat);
+                let at = ((ghost - phase) / repeat).round() * repeat + phase;
+                let at = if looping { at.rem_euclid(beats) } else { at };
                 self.slice_held = None;
                 self.loop_section(track, start);
                 self.set_seconds(track.seconds_at(start + at));
             }
         }
         if let Some(pad) = press {
-            let slice = start + pad as f64;
+            let slice = start + pad as f64 * slice_len;
             if self.c.play.get_bool() {
-                let phase = (beat - (beat + 1e-6).floor()).max(0.0);
+                let phase = (beat - start).rem_euclid(repeat);
+                let phase = if phase > repeat - 1e-6 { 0.0 } else { phase };
                 let ghost = match self.slice_held {
                     Some((_, ghost)) => ghost,
                     None => beat - start,
                 };
                 self.slice_held = Some((pad, ghost));
                 self.loop_start = track.seconds_at(slice);
-                self.loop_end = track.seconds_at(slice + 1.0);
+                self.loop_end = track.seconds_at(slice + repeat);
+                self.c.loop_enabled.set_bool(true);
                 self.set_seconds(track.seconds_at(slice + phase));
             } else {
                 self.set_seconds(track.seconds_at(slice));
             }
         }
-        let playing = (track.beat_at(self.seconds()) - start + 1e-6).floor();
+        let playing = ((track.beat_at(self.seconds()) - start) / slice_len + 1e-6).floor();
         for (n, light) in self.c.slicer_status.iter().enumerate() {
             light.set_bool(playing == n as f64);
         }
@@ -2173,6 +2221,7 @@ impl Engine {
             pending_hotcue: None,
             rolling: false,
             slicer: None,
+            slicer_shape: (8.0, true),
             slice_held: None,
             freeze: None,
             was_playing: false,
@@ -3567,6 +3616,7 @@ impl Engine {
             d.clock = clock;
             d.reset_rate(dt);
             d.handle_controls();
+            d.c.speed.set(d.speed());
             if let (Some((edit, seconds)), Some(track)) = (d.grid_edit.take(), &d.track) {
                 let _ = self.returned.push(Returned::GridEdit {
                     deck,
@@ -7108,6 +7158,34 @@ mod tests {
     }
 
     #[test]
+    fn speed_shows_a_synced_deck_past_its_fader_range() {
+        let (reg, mut engine, mut input) = setup();
+        load(&mut input, 0, short_track(90.0, 30.0));
+        load(&mut input, 1, short_track(116.0, 30.0));
+        run(&mut engine, 0.02);
+        let c = |d: &str, k: &str| reg.get(d, k).unwrap();
+        assert_eq!(c("[Channel2]", "speed").get(), 1.0);
+        c("[Channel1]", "play").set_bool(true);
+        run(&mut engine, 0.1);
+        c("[Channel2]", "play").set_bool(true);
+        c("[Channel2]", "sync_enabled").set_bool(true);
+        run(&mut engine, 0.1);
+        // 116 down to 90 is past the ±8% fader: it stops at its end, while
+        // the deck plays at the leader's tempo and `speed` says so.
+        assert_eq!(c("[Channel2]", "rate").get(), -1.0);
+        let speed = c("[Channel2]", "speed").get();
+        assert!((speed - 90.0 / 116.0).abs() < 1e-6, "{speed}");
+        assert!((c("[Channel2]", "bpm").get() - 90.0).abs() < 0.01);
+        assert_eq!(c("[Channel1]", "speed").get(), 1.0);
+        // Unsynced, it follows the fader again.
+        c("[Channel2]", "sync_enabled").set_bool(false);
+        c("[Channel2]", "rate").set(0.5);
+        run(&mut engine, 0.05);
+        let speed = c("[Channel2]", "speed").get();
+        assert!((speed - 1.04).abs() < 1e-9, "{speed}");
+    }
+
+    #[test]
     fn either_fader_moves_both_synced_decks() {
         let (reg, mut engine, mut input) = setup();
         load(&mut input, 0, short_track(124.0, 30.0));
@@ -8048,6 +8126,8 @@ mod tests {
         let phase = |s: f64| (s - 0.1).rem_euclid(0.5);
         ctl("play").set_bool(true);
         run(&mut engine, 1.35);
+        // A held pad repeats its whole beat.
+        ctl("slicer_repeat").set(1.0);
         // In beat 2 (1.1 s): the section is beats 2 to 10.
         ctl("slicer_enabled").set_bool(true);
         run(&mut engine, 0.01);
@@ -8113,6 +8193,120 @@ mod tests {
         run(&mut engine, 0.01);
         assert!((ctl("loop_start_position").get() - 1.6).abs() < 1e-6);
         assert!((ctl("loop_end_position").get() - 5.6).abs() < 1e-6);
+    }
+
+    #[test]
+    fn a_held_slicer_pad_repeats_the_start_of_its_slice() {
+        let (reg, mut engine, mut input) = setup();
+        load(&mut input, 0, short_track(120.0, 20.0));
+        run(&mut engine, 0.01);
+        let ctl = |k: &str| reg.get("[Channel1]", k).unwrap();
+        let seconds = || ctl("playposition").get() * 20.0;
+        ctl("play").set_bool(true);
+        run(&mut engine, 1.35);
+        // Section beats 2 to 10 (1.1 s to 5.1 s); a half-beat repeat.
+        ctl("slicer_enabled").set_bool(true);
+        run(&mut engine, 0.01);
+        assert_eq!(ctl("slicer_repeat").get(), 0.5);
+        let before = seconds();
+        ctl("slicer_3_activate").set_bool(true);
+        run(&mut engine, 0.01);
+        // Slice 3 is beat 4 (2.1 s): the first half of it repeats.
+        let (a, b) = (
+            ctl("loop_start_position").get(),
+            ctl("loop_end_position").get(),
+        );
+        assert!((a - 2.1).abs() < 1e-6 && (b - 2.35).abs() < 1e-6, "{a} {b}");
+        run(&mut engine, 0.6);
+        assert!((2.1..2.35).contains(&seconds()), "{}", seconds());
+        assert!(ctl("slicer_3_status").get_bool());
+        ctl("slicer_3_activate").set_bool(false);
+        run(&mut engine, 0.01);
+        // Back where the section would be, the loop the section again.
+        let expected = 1.1 + (before + 0.62 - 1.1).rem_euclid(4.0);
+        assert!(
+            (seconds() - expected).abs() < 0.03,
+            "{} vs {expected}",
+            seconds()
+        );
+        assert!((ctl("loop_end_position").get() - 5.1).abs() < 1e-6);
+    }
+
+    #[test]
+    fn a_four_beat_slicer_puts_half_a_beat_on_each_pad() {
+        let (reg, mut engine, mut input) = setup();
+        load(&mut input, 0, short_track(120.0, 20.0));
+        run(&mut engine, 0.01);
+        let ctl = |k: &str| reg.get("[Channel1]", k).unwrap();
+        let seconds = || ctl("playposition").get() * 20.0;
+        ctl("slicer_beats").set(4.0);
+        ctl("slicer_repeat").set(1.0);
+        ctl("play").set_bool(true);
+        run(&mut engine, 1.35);
+        ctl("slicer_enabled").set_bool(true);
+        run(&mut engine, 0.01);
+        // Beats 2 to 6: 1.1 s to 3.1 s.
+        assert!((ctl("loop_end_position").get() - 3.1).abs() < 1e-6);
+        // Pad 4 is the second half of beat 3 (1.85 s); a 1-beat repeat is
+        // cut to the slice.
+        ctl("slicer_4_activate").set_bool(true);
+        run(&mut engine, 0.01);
+        let (a, b) = (
+            ctl("loop_start_position").get(),
+            ctl("loop_end_position").get(),
+        );
+        assert!((a - 1.85).abs() < 1e-6 && (b - 2.1).abs() < 1e-6, "{a} {b}");
+        assert!((1.85..2.1).contains(&seconds()), "{}", seconds());
+        // Switched to 8 beats while on: the section grows.
+        ctl("slicer_4_activate").set_bool(false);
+        run(&mut engine, 0.01);
+        ctl("slicer_beats").set(8.0);
+        run(&mut engine, 0.01);
+        assert!((ctl("loop_end_position").get() - 5.1).abs() < 1e-6);
+    }
+
+    #[test]
+    fn an_ongoing_slicer_moves_on_with_the_track() {
+        let (reg, mut engine, mut input) = setup();
+        load(&mut input, 0, short_track(120.0, 20.0));
+        run(&mut engine, 0.01);
+        let ctl = |k: &str| reg.get("[Channel1]", k).unwrap();
+        let seconds = || ctl("playposition").get() * 20.0;
+        ctl("slicer_loop").set_bool(false);
+        ctl("slicer_beats").set(4.0);
+        ctl("slicer_repeat").set(0.5);
+        ctl("play").set_bool(true);
+        run(&mut engine, 1.35);
+        // Section beats 2 to 6 (1.1 s to 3.1 s), not looped.
+        ctl("slicer_enabled").set_bool(true);
+        run(&mut engine, 0.01);
+        assert!(!ctl("loop_enabled").get_bool());
+        run(&mut engine, 2.0);
+        // Past it: the next section, beats 6 to 10 (3.1 s), plays on, its
+        // quarter-second slices lit as they play.
+        let s = seconds();
+        assert!((3.1..3.6).contains(&s), "{s}");
+        let lit = ((s - 3.1) / 0.25).floor() as usize + 1;
+        assert!(ctl(&format!("slicer_{lit}_status")).get_bool(), "{s}");
+        assert!(ctl("slicer_enabled").get_bool());
+        // Pad 1 is 3.1 s to 3.35 s.
+        let before = seconds();
+        ctl("slicer_1_activate").set_bool(true);
+        run(&mut engine, 0.01);
+        assert!((3.1..3.35).contains(&seconds()), "{}", seconds());
+        run(&mut engine, 1.0);
+        assert!((3.1..3.35).contains(&seconds()), "{}", seconds());
+        // Let go: where the track would be, with no loop.
+        ctl("slicer_1_activate").set_bool(false);
+        run(&mut engine, 0.01);
+        let expected = before + 1.02;
+        assert!(
+            (seconds() - expected).abs() < 0.04,
+            "{} vs {expected}",
+            seconds()
+        );
+        assert!(!ctl("loop_enabled").get_bool());
+        assert!(ctl("slicer_enabled").get_bool());
     }
 
     #[test]

@@ -42,7 +42,7 @@ on BEAT LOOP. In 2-Deck it shares that row with the loop box. Quantize is on
 | **KEYBOARD** | Play from a hot cue at another key |
 | **KEY SHIFT** | Shift the track's key |
 | **LOOP ROLL** | Loops while held, from 1/16 to 8 beats (see [Looping](looping.md#loop-rolls)) |
-| **SLICER** | Eight beats of the track, one on each pad (see [Slicer](#slicer)) |
+| **SLICER** | Four or eight beats of the track, cut across the pads (see [Slicer](#slicer)) |
 | **FREEZE** | Eighths of the playing beat, repeating while held (see [Freeze](#freeze)) |
 
 ## Hot cues
@@ -61,18 +61,58 @@ and colors, and are written to the stick in a
 [USB export](usb-export.md). Players have eight hot cues, so hot cues 9–16 go
 to the stick as memory cues.
 
+### Smart Cues
+
+Smart Cues place hot cues from the track's phrases when it loads, always on
+the same pads, so pad 5 of the bank is the first drop on every track:
+
+| Pad | Cue |
+|---|---|
+| 1 | **Start**: the first bar with music |
+| 2 | **Intro end**: where the first phrase after the intro starts |
+| 3 | **All in**: the first chorus, verse or drop (left out when it is the first drop) |
+| 4 | **Build**: the phrase just before the first drop |
+| 5 | **Drop**: the first drop |
+| 6 | **Break**: the longest break after the first drop |
+| 7 | **Drop 2**: the drop after that break |
+| 8 | **Outro**: where the outro starts, or 16 bars before the end |
+
+Each cue sits on a bar line and is named after the phrase it is in, such as
+**Build** or **Drop + 16**. A pad stays empty when the track has no such
+part.
+
+Turn them on with **✦ Smart Cues** in the 2-Deck deck bar, or in
+**Settings › Decks › Smart Cues**, which also sets the **Bank** (B by
+default, so pads 1–8 stay yours) and the **Number of cues**. Your own cues
+are never moved or deleted: in Bank A, a pad that holds one keeps it.
+
+Smart cues are not saved on their own. Move, delete, rename or recolor any
+one of them and the whole set is saved as your own cues.
+
 ## Slicer
 
 Open **SLICER** and the eight beats from the beat playing loop, one beat on
-each pad. The pad of the beat playing is lit, so you can watch the section go
+each pad. The pad of the slice playing is lit, so you can watch the section go
 round.
 
-- **Hold a pad** to play its beat. It keeps time: it starts at the same place
+- **Hold a pad** to play its slice. It keeps time: it starts at the same place
   in the beat as the track was, and repeats while you hold it.
 - **Let go** and the section carries on from where it would have been, so you
   never lose the phrase.
 - **Open another page** to leave the slicer. The track plays on from where it
   is.
+
+The slicer's settings sit left of the pads (under the pads when they have
+gaps between them):
+
+- **½ ▾** opens the slicer's menu:
+  - **Repeat length**: how much of the slice a held pad repeats, from ⅛ of a
+    beat to 1 beat. It is ½ to start with.
+  - **Range**: a section of **8 beats** (a beat on each pad) or **4 beats**
+    (half a beat on each pad).
+- **Loop**: lit, the section loops. Off (**Ongoing**), the section moves on
+  with the track: once the track plays past it, the next section is on the
+  pads.
 
 A slicer pad also works from a controller or in Map mode without opening the
 page: the first press starts the section.

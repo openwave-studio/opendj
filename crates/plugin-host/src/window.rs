@@ -175,6 +175,7 @@ impl EditorWindow {
             crate::leave(0);
         };
         let mut runner = Runner { win: self, tick };
+        crate::set_system_loop();
         let _ = el.run_app(&mut runner);
         crate::leave(0);
     }

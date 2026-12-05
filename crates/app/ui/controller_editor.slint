@@ -890,7 +890,7 @@ export component RowEditor inherits Rectangle {
             label: "Only when";
             wrong: ControllerEditor.edit-layer-error != "";
             hint: ControllerEditor.edit-layer-error != "" ? ControllerEditor.edit-layer-error
-                : "Variables that must be on, such as shift or mode=2 & shift; empty for always." + (ControllerEditor.variables != "" ? " This mapping has: " + ControllerEditor.variables + "." : "");
+                : "Variables that must be on, such as shift or mode=2 & shift, or a condition such as padmode == loops & deck1.playing; empty for always." + (ControllerEditor.variables != "" ? " This mapping has: " + ControllerEditor.variables + "." : "");
             EditBox {
                 text <=> ControllerEditor.edit-layer;
                 placeholder: "always";
