@@ -1,0 +1,239 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://opendj.app/schema/controller-mapping/2/mapping.json",
+  "title": "openDJ controller mapping, version 2",
+  "description": "What a controller's controls do. A mapping names its device file and holds rows (inputs) and lights (outputs), with typed modifiers and conditions. A mapping that is `based_on` another holds only its changes (a user override). Spec: https://opendj.app/docs/spec/controller-mappings.html. Licence: CC0-1.0.",
+  "type": "object",
+  "required": ["format", "version", "name"],
+  "properties": {
+    "format": { "const": "opendj-mapping" },
+    "version": { "type": "integer", "minimum": 2, "maximum": 2 },
+    "name": { "type": "string", "minLength": 1 },
+    "author": { "type": "string" },
+    "description": { "type": "string" },
+    "licence": { "type": "string", "description": "An SPDX licence expression: \"GPL-2.0-or-later\"." },
+    "device": {
+      "type": "string",
+      "description": "The device file this mapping is for: its `name` (\"Pioneer DDJ-FLX4\") or a file name ending in .opendj-device. Without it, rows and lights address controls by `midi`."
+    },
+    "controller": {
+      "type": "object",
+      "description": "Version 1's controller block, kept for mappings with no device file.",
+      "properties": {
+        "name": { "type": "string" },
+        "ports": { "type": "array", "items": { "type": "string" } },
+        "layout": { "type": "string" },
+        "category": { "$ref": "device.json#/$defs/category" }
+      },
+      "additionalProperties": true
+    },
+    "category": { "$ref": "device.json#/$defs/category" },
+    "based_on": {
+      "type": "string",
+      "description": "Another mapping (version 2 or 1 .opendj-mapping, or Mixxx .midi.xml / .hid.xml) by file name or name. Its rows, lights, modifiers, scripts and settings come first; this file's replace or add to them."
+    },
+    "imported": {
+      "type": "object",
+      "properties": {
+        "app": { "type": "string" },
+        "file": { "type": "string" },
+        "date": { "type": "string" }
+      },
+      "additionalProperties": true
+    },
+    "tested_with": {
+      "type": "object",
+      "description": "What the author checked the mapping with.",
+      "properties": {
+        "app": { "type": "string" },
+        "app_version": { "type": "string" },
+        "firmware": { "type": "string" }
+      },
+      "additionalProperties": true
+    },
+    "scripts": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["file"],
+        "properties": {
+          "file": { "type": "string" },
+          "prefix": { "type": "string" }
+        },
+        "additionalProperties": false
+      }
+    },
+    "settings": {
+      "type": "object",
+      "properties": {
+        "options": { "type": "array", "items": { "type": "object" } },
+        "values": { "type": "object" }
+      },
+      "additionalProperties": true
+    },
+    "decks": { "enum": [2, 4] },
+    "deck_order": {
+      "type": "array",
+      "items": { "type": "integer", "minimum": 1, "maximum": 4 },
+      "minItems": 4,
+      "maxItems": 4
+    },
+    "modifiers": {
+      "type": "object",
+      "description": "Named modifiers. A name may be used in any `if` condition and in openDJscript lines.",
+      "propertyNames": { "$ref": "#/$defs/name" },
+      "additionalProperties": { "$ref": "#/$defs/modifier" }
+    },
+    "variables": {
+      "type": "object",
+      "description": "Version 1's variables. Each is read as a modifier of type `value`.",
+      "additionalProperties": {
+        "type": "object",
+        "properties": { "default": { "type": "number" }, "saved": { "type": "boolean" } },
+        "additionalProperties": false
+      }
+    },
+    "layers": {
+      "type": "object",
+      "description": "Named groups of conditions. `\"loop\": \"padmode == loop\"`; a layer may build on another: `\"loop_shift\": \"loop & shift\"`. Rows and lights name a layer in `if`.",
+      "propertyNames": { "$ref": "#/$defs/name" },
+      "additionalProperties": { "$ref": "#/$defs/condition" }
+    },
+    "rows": { "type": "array", "items": { "$ref": "#/$defs/row" } },
+    "lights": { "type": "array", "items": { "$ref": "#/$defs/light" } },
+    "sources": {
+      "type": "object",
+      "description": "Only in a shared file: file name to file text, for each script and for a `based_on` or `device` file a reader may not have.",
+      "additionalProperties": { "type": "string" }
+    }
+  },
+  "additionalProperties": true,
+  "$defs": {
+    "name": { "type": "string", "pattern": "^[a-z][a-z0-9_]*$" },
+    "condition": {
+      "type": "string",
+      "description": "Terms joined by & (and), | (or), ! (not) and brackets. A term is a modifier or layer name (true while above 0), `name == value`, `name != value`, `name > number`, `name < number`, an app-state word (deck1.playing) or a control `[Channel1],play`. Values are numbers or a cycle modifier's state names.",
+      "minLength": 1
+    },
+    "target": {
+      "type": "object",
+      "properties": {
+        "control": { "$ref": "device.json#/$defs/controlName", "description": "A control named in the device file." },
+        "midi": { "$ref": "device.json#/$defs/midi", "description": "A MIDI message, for mappings with no device file." }
+      }
+    },
+    "modifier": {
+      "type": "object",
+      "required": ["type"],
+      "properties": {
+        "type": {
+          "enum": ["hold", "toggle", "latch", "cycle", "radio", "timed", "chord", "value"],
+          "description": "hold: on while `control` is held. toggle: each press of `control` switches it. latch: on while held; a double press locks it on until the next press. cycle: `next` (and `prev`) step through `states`. radio: pressing `controls[i]` sets `states[i]`. timed: on for `for` after a press of `control`. chord: on while all of `controls` are held. value: set only by scripts and lights (version 1's variables)."
+        },
+        "control": { "$ref": "device.json#/$defs/controlName" },
+        "controls": { "type": "array", "items": { "$ref": "device.json#/$defs/controlName" }, "minItems": 1 },
+        "midi": { "$ref": "device.json#/$defs/midi", "description": "Instead of `control`, for mappings with no device file." },
+        "states": {
+          "type": "array",
+          "minItems": 2,
+          "items": { "oneOf": [{ "$ref": "#/$defs/name" }, { "type": "number" }] }
+        },
+        "next": { "$ref": "device.json#/$defs/controlName" },
+        "prev": { "$ref": "device.json#/$defs/controlName" },
+        "wrap": { "type": "boolean", "default": true },
+        "for": {
+          "type": "string",
+          "pattern": "^[0-9]+(\\.[0-9]+)? ?(ms|s|beats?|bars?)$",
+          "description": "How long a timed modifier stays on: \"500 ms\", \"2 bars\" (bars and beats follow the leading deck's tempo)."
+        },
+        "default": { "oneOf": [{ "type": "number" }, { "type": "string" }] },
+        "saved": { "type": "boolean", "default": false, "description": "Kept across restarts." },
+        "consumes": {
+          "type": "boolean",
+          "default": true,
+          "description": "Whether the modifier's own control does nothing else. false: rows on it act as well."
+        },
+        "label": { "type": "string" }
+      },
+      "allOf": [
+        { "if": { "properties": { "type": { "enum": ["hold", "toggle", "latch", "timed"] } } }, "then": { "anyOf": [{ "required": ["control"] }, { "required": ["midi"] }] } },
+        { "if": { "properties": { "type": { "const": "cycle" } } }, "then": { "required": ["states"], "anyOf": [{ "required": ["next"] }, { "required": ["prev"] }] } },
+        { "if": { "properties": { "type": { "const": "radio" } } }, "then": { "required": ["states", "controls"] } },
+        { "if": { "properties": { "type": { "const": "timed" } } }, "then": { "required": ["for"] } },
+        { "if": { "properties": { "type": { "const": "chord" } } }, "then": { "required": ["controls"], "properties": { "controls": { "minItems": 2 } } } }
+      ],
+      "additionalProperties": true
+    },
+    "row": {
+      "type": "object",
+      "description": "What one control does when it is used, while its condition holds.",
+      "allOf": [
+        { "$ref": "#/$defs/target" },
+        { "anyOf": [{ "required": ["control"] }, { "required": ["midi"] }] },
+        {
+          "if": { "not": { "anyOf": [{ "required": ["off"] }, { "required": ["remove"] }] } },
+          "then": { "anyOf": [{ "required": ["bind"] }, { "required": ["js"] }, { "required": ["script"] }] }
+        }
+      ],
+      "properties": {
+        "control": true,
+        "midi": true,
+        "name": { "type": "string", "description": "The control's name in the app the row came from." },
+        "if": { "$ref": "#/$defs/condition" },
+        "when": { "enum": ["press", "release", "long", "tap", "double"], "default": "press" },
+        "bind": { "type": "string", "pattern": "^\\[[A-Za-z0-9_]+\\],[A-Za-z0-9_.]+$", "description": "An app control: \"[Channel1],play\"." },
+        "options": { "type": "array", "items": { "type": "string" }, "description": "Mixxx's <options> for a bind: button, switch, invert, soft-takeover, rot64, diff …" },
+        "js": { "type": "string", "description": "A script function: \"PioneerDDJFLX4.jog\"." },
+        "script": { "type": "string", "description": "An openDJscript line." },
+        "takeover": { "enum": ["jump", "pickup", "scale"] },
+        "range": {
+          "type": "array",
+          "prefixItems": [{ "type": "number", "minimum": 0, "maximum": 1 }, { "type": "number", "minimum": 0, "maximum": 1 }],
+          "items": false,
+          "minItems": 2
+        },
+        "steps": { "type": "boolean" },
+        "by_position": { "type": "boolean" },
+        "off": { "type": "boolean" },
+        "remove": { "type": "boolean" },
+        "original": { "type": "string" },
+        "note": { "type": "string" },
+        "description": { "type": "string" }
+      },
+      "additionalProperties": true
+    },
+    "light": {
+      "type": "object",
+      "description": "What one control's light shows while its condition holds.",
+      "allOf": [
+        { "$ref": "#/$defs/target" },
+        { "anyOf": [{ "required": ["control"] }, { "required": ["midi"] }] },
+        {
+          "if": { "not": { "anyOf": [{ "required": ["off"] }, { "required": ["remove"] }] } },
+          "then": { "anyOf": [{ "required": ["bind"] }, { "required": ["js"] }, { "required": ["script"] }] }
+        }
+      ],
+      "properties": {
+        "control": true,
+        "midi": true,
+        "name": { "type": "string" },
+        "if": { "$ref": "#/$defs/condition" },
+        "bind": { "type": "string", "pattern": "^\\[[A-Za-z0-9_]+\\],[A-Za-z0-9_.]+$" },
+        "min": { "type": "number" },
+        "max": { "type": "number" },
+        "on_value": { "type": "integer", "minimum": 0, "maximum": 127 },
+        "off_value": { "type": "integer", "minimum": 0, "maximum": 127 },
+        "js": { "type": "string" },
+        "script": { "type": "string", "description": "An openDJscript line ending in on, off, blink, color '<name>' or a number." },
+        "colors": { "type": "object", "additionalProperties": { "type": "integer", "minimum": 0, "maximum": 127 } },
+        "color_notes": { "type": "boolean" },
+        "by_position": { "type": "boolean" },
+        "off": { "type": "boolean" },
+        "remove": { "type": "boolean" },
+        "original": { "type": "string" },
+        "note": { "type": "string" }
+      },
+      "additionalProperties": true
+    }
+  }
+}

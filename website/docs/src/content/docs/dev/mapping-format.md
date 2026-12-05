@@ -12,6 +12,11 @@ have and Mixxx doesn't (one-line openDJscript actions, shift layers, long
 press, LED scripts with colors, variables). A mapping can stand alone or be
 **based on** a Mixxx mapping and hold only what it changes.
 
+Version 2, an open spec with device files, named controls and typed
+modifiers, is described in the
+[openDJ Controller Mapping spec](../spec/controller-mappings.md). Every
+version 1 file reads as version 2.
+
 ## A small example
 
 ```json

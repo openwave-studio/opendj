@@ -6,9 +6,9 @@
 
 ## 1. Spec and schema
 
-- [ ] 1.1 Spec text for version 2: device files, mapping files, user overrides, control-name vocabulary, modifiers, conditions, lights, scripts, version rules
-- [ ] 1.2 JSON Schemas for device and mapping files, with example files that validate in CI
-- [ ] 1.3 How version 1 and Mixxx files read as version 2
+- [x] 1.1 Spec text for version 2: device files, mapping files, user overrides, control-name vocabulary, modifiers, conditions, lights, scripts, version rules
+- [x] 1.2 JSON Schemas for device and mapping files, with example files that validate in CI
+- [x] 1.3 How version 1 and Mixxx files read as version 2
 
 ## 2. Reference crate
 
