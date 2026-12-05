@@ -41,11 +41,14 @@ export default defineConfig({
     starlight({
       title: 'openDJ Docs',
       favicon: '/favicon.png',
-      components: { SiteTitle: './src/components/SiteTitle.astro' },
+      components: {
+        SiteTitle: './src/components/SiteTitle.astro',
+        Header: './src/components/Header.astro',
+        MobileMenuFooter: './src/components/MobileMenuFooter.astro',
+      },
       customCss: ['./src/styles/opendj.css'],
       social: [
         { icon: 'github', label: 'GitHub', href: 'https://github.com/openwave-studio/opendj' },
-        { icon: 'discord', label: 'Discord', href: 'https://discord.gg/Q628RYTCy' },
       ],
       editLink: { baseUrl: 'https://github.com/openwave-studio/opendj/edit/main/website/docs/' },
       plugins: [linksValidator({ errorOnRelativeLinks: false })],
