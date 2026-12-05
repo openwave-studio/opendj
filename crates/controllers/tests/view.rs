@@ -174,3 +174,54 @@ fn traktor_hid_pictures_say_what_controls_do() {
         assert!(play, "{file}");
     }
 }
+
+/// A version 2 mapping: conditions and modifiers show in the table, and
+/// an "Only when" change over it keeps its condition.
+#[test]
+fn version_2_conditions_and_modifiers_show() {
+    let dir = std::env::temp_dir().join(format!("opendj-view-v2-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::write(
+        dir.join("Tiny.opendj-device"),
+        r#"{ "format": "opendj-device", "version": 2, "name": "Tiny",
+             "controls": {
+               "shift": { "kind": "button", "midi": "90 3F" },
+               "mode": { "kind": "button", "midi": "90 40" },
+               "deck1.play": { "kind": "button", "midi": "90 0B" },
+               "deck1.pad1": { "kind": "pad", "midi": "97 00" } } }"#,
+    )
+    .unwrap();
+    let path = dir.join("Tiny.opendj-mapping");
+    std::fs::write(
+        &path,
+        r#"{ "format": "opendj-mapping", "version": 2, "name": "Tiny", "device": "Tiny",
+             "modifiers": {
+               "shift": { "type": "hold", "control": "shift" },
+               "padmode": { "type": "cycle", "states": ["hotcues", "loops"], "next": "mode" } },
+             "rows": [
+               { "control": "deck1.play", "bind": "[Channel1],play" },
+               { "control": "deck1.play", "if": "shift & deck1.playing", "bind": "[Channel1],cue_gotoandstop" },
+               { "control": "deck1.pad1", "if": "padmode == loops", "script": "deck 1 loop 4" } ] }"#,
+    )
+    .unwrap();
+    let reg = ControlRegistry::new();
+    let _engine = opendj_engine::engine::Engine::new(&reg, 44_100.0);
+    let v = build(&path, reg).unwrap();
+    dump(&v);
+    assert!(v.conditions);
+    let layers: Vec<&str> = v.rows.iter().map(|r| r.layer.as_str()).collect();
+    assert!(layers.contains(&"SHIFT + DECK1 PLAYING"), "{layers:?}");
+    assert!(layers.contains(&"PADMODE LOOPS"), "{layers:?}");
+    let cycle = v.modifiers.iter().find(|m| m.name == "padmode").unwrap();
+    assert_eq!(
+        (cycle.kind.as_str(), cycle.values.as_str()),
+        ("Cycle", "hotcues → loops")
+    );
+    assert!(v
+        .rows
+        .iter()
+        .any(|r| r.function.name == "Cycle modifier: padmode next"));
+    let loops = v.rows.iter().find(|r| r.layer == "PADMODE LOOPS").unwrap();
+    assert_eq!(loops.sources[0].layer_text(), "padmode == loops");
+    std::fs::remove_dir_all(&dir).ok();
+}
