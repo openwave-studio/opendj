@@ -2,12 +2,13 @@
 
 ## 1. Automatic
 
-- [ ] 1.1 Phrases set: eight slot rules over phrases and the grid, bar-line placement, names with bar offsets, with tests
-- [ ] 1.2 Smart set on load, never touching own or imported cues; SMART button under the hot cue pads; settings (on/off, number, bank, hide own cues)
+- [x] 1.1 Phrases set: eight slot rules over phrases and the grid, bar-line placement, names with bar offsets, with tests
+- [x] 1.2 Smart set on load, never touching own or imported cues; SMART button under the hot cue pads; settings (on/off, number, bank)
 - [ ] 1.3 Keep the set: edit any Smart cue or Bank › Save; Bank menu Fill, Sort, Clear
 - [ ] 1.4 Save Smart Cues on a list, crate or selection
 - [ ] 1.5 Prep: phrase bar with dashed Smart cue flags, click or K keeps the set
 - [ ] 1.6 Number of cues follows a connected controller's pad count
+- [ ] 1.7 Hide own cues: show only the Smart set, own cues hidden, never deleted
 
 ## 2. Custom rules
 
