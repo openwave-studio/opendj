@@ -190,8 +190,9 @@ component Waveform inherits Rectangle {
     // Prep's waveform: always in grid edit mode.
     in property <bool> drag-grid;
     // The track seconds the waveform shows across its width: the shared
-    // zoom's, more when the deck plays faster (as the app draws it).
-    property <float> visible-seconds: WaveZoom.seconds * (1 + Controls.value(rate-index, Controls.tick) * Controls.value(range-index, Controls.tick));
+    // zoom's, more when the deck plays faster (as the app draws it). The
+    // engine's `speed`, as a synced deck can play past its fader's range.
+    property <float> visible-seconds: WaveZoom.seconds * max(Controls.value(speed-index, Controls.tick), 0.01);
     // The top large waveform of the layout: the zoom's step shows on it
     // after a change from the keys, menus or a controller.
     in property <bool> first;
@@ -214,8 +215,7 @@ component Waveform inherits Rectangle {
             self.running = false;
         }
     }
-    property <int> rate-index: Controls.resolve(group, "rate");
-    property <int> range-index: Controls.resolve(group, "rateRange");
+    property <int> speed-index: Controls.resolve(group, "speed");
     property <int> position-index: Controls.resolve(group, "playposition");
     property <int> duration-index: Controls.resolve(group, "duration");
     property <int> scrub-index: Controls.resolve(group, "scrub_position");

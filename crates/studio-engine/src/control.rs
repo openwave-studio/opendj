@@ -447,6 +447,23 @@ impl Controls {
         }
     }
 
+    /// Renames track `track` in the set (what a save keeps). Push shows
+    /// the name it opened with until the set opens again.
+    pub fn set_track_name(&self, track: usize, name: &str) {
+        if let Some(t) = self.set.lock().ok().as_mut().and_then(|s| s.get_mut(track)) {
+            t.name = name.to_string();
+        }
+        self.bump();
+    }
+
+    /// Gives track `track` colour `color` (0xRRGGBB) in the set.
+    pub fn set_track_color(&self, track: usize, color: u32) {
+        if let Some(t) = self.set.lock().ok().as_mut().and_then(|s| s.get_mut(track)) {
+            t.color = Some(color);
+        }
+        self.bump();
+    }
+
     pub fn bump(&self) {
         self.version.fetch_add(1, Ordering::Relaxed);
     }

@@ -15,6 +15,11 @@
 //! take a while to decode), then starts the studio on its real-time thread
 //! (`opendj_studio_engine::session`) and hands its feed to the audio
 //! engine. The Jam source shows its clips to launch while one is open.
+//!
+//! The grid and Push both work the set through openDJ Studio's
+//! [`Controls`], so a fader moved on one shows on the other. Push 2 is
+//! looked for while a set is open (`opendj_push`), with the same modes as in
+//! openDJ Studio.
 
 use std::cell::RefCell;
 use std::path::{Path, PathBuf};
@@ -25,7 +30,7 @@ use std::time::Duration;
 use opendj_control::ControlRegistry;
 use opendj_engine::AudioEngine;
 use opendj_studio_engine::als;
-use opendj_studio_engine::clip::{Sound, Track, SCENES};
+use opendj_studio_engine::clip::{Sound, Track, MAX_TRACKS, SCENES};
 use opendj_studio_engine::control::{pan_text, Controls, Mix, UNITY};
 use opendj_studio_engine::engine::{MidiOut, SlotState, Studio, Trash};
 use opendj_studio_engine::plugins::{Plugins, State};
@@ -107,7 +112,14 @@ impl Running {
     /// The set as it is now, for its file.
     fn snapshot(&self) -> SetFile {
         let c = &self.controls;
-        let mut file = SetFile::new(c.snapshot(), c.monitor.tempo());
+        let mut tracks = c.snapshot();
+        // Plug-ins as they sound now, not as the set opened.
+        for (t, track) in tracks.iter_mut().enumerate() {
+            for (d, device) in track.devices.iter_mut().enumerate() {
+                self.plugins.keep_sounds(t, d, device);
+            }
+        }
+        let mut file = SetFile::new(tracks, c.monitor.tempo());
         file.main_volume = c.main_volume();
         file.returns = self
             .returns
@@ -124,6 +136,8 @@ fn track_of(r: &Running, track: i32) -> Option<usize> {
 }
 
 thread_local! {
+    /// A track copied or cut, to paste.
+    static CLIPBOARD: RefCell<Option<(Track, Vec<String>)>> = const { RefCell::new(None) };
     static RUNNING: RefCell<Option<Running>> = const { RefCell::new(None) };
     /// The Live set open now; none for a new Session.
     static CURRENT: RefCell<Option<PathBuf>> = const { RefCell::new(None) };
@@ -237,6 +251,45 @@ pub fn install(app: &AppWindow, engine: Rc<AudioEngine>, registry: Arc<ControlRe
             }
         })
     });
+    ui.set_palette(ModelRc::new(VecModel::from(
+        als::PALETTE.iter().map(|&c| color(c)).collect::<Vec<_>>(),
+    )));
+    let weak = app.as_weak();
+    ui.on_track_action(move |track, action| {
+        if let Some(app) = weak.upgrade() {
+            track_action(&app, track, action.as_str());
+        }
+    });
+    ui.on_rename_track(|track, name| {
+        let name = name.trim().to_string();
+        if name.is_empty() {
+            return;
+        }
+        with_running(|r| {
+            let Some(t) = track_of(r, track) else { return };
+            r.controls.set_track_name(t, &name);
+            if let Some(mut lane) = r.lanes.row_data(t) {
+                lane.name = name.into();
+                r.lanes.set_row_data(t, lane);
+            }
+        })
+    });
+    ui.on_set_track_color(|track, index| {
+        let Some(&rgb) = usize::try_from(index)
+            .ok()
+            .and_then(|i| als::PALETTE.get(i))
+        else {
+            return;
+        };
+        with_running(|r| {
+            let Some(t) = track_of(r, track) else { return };
+            r.controls.set_track_color(t, rgb);
+            if let Some(mut lane) = r.lanes.row_data(t) {
+                lane.color = color(rgb);
+                r.lanes.set_row_data(t, lane);
+            }
+        })
+    });
     ui.on_track_item(|data| {
         data.plain_text()
             .ok()
@@ -300,6 +353,184 @@ fn with_running(f: impl FnOnce(&mut Running)) {
             f(r);
         }
     });
+}
+
+/// A track of the set being changed, with the files it misses and the
+/// track it was (None for a new one), so its playing clip goes on.
+struct Row {
+    track: Track,
+    missing: Vec<String>,
+    from: Option<usize>,
+}
+
+/// A new, empty track: MIDI (the built-in Lead plays it until an
+/// instrument goes on) or audio.
+fn new_track(audio: bool) -> Track {
+    if audio {
+        Track::new("Audio", Sound::Audio, vec![None; SCENES])
+    } else {
+        Track::new("MIDI", Sound::Lead, vec![None; SCENES])
+    }
+}
+
+/// Runs a track menu action on track `track`; a new track goes after it.
+fn track_action(app: &AppWindow, track: i32, action: &str) {
+    let Ok(t) = usize::try_from(track) else {
+        return;
+    };
+    let ui = app.global::<SessionUi>();
+    match action {
+        "copy" | "cut" => {
+            let copied = RUNNING.with(|r| {
+                let r = r.borrow();
+                let r = r.as_ref()?;
+                let track = r.snapshot().tracks.into_iter().nth(t)?;
+                Some((track, r.missing.get(t).cloned().unwrap_or_default()))
+            });
+            if copied.is_some() {
+                CLIPBOARD.with(|c| *c.borrow_mut() = copied);
+                ui.set_can_paste(true);
+            }
+            if action == "cut" {
+                edit_tracks(app, |rows| {
+                    if rows.len() > 1 && t < rows.len() {
+                        rows.remove(t);
+                        Some(t.min(rows.len() - 1))
+                    } else {
+                        None
+                    }
+                });
+            }
+        }
+        "paste" => {
+            let Some((track, missing)) = CLIPBOARD.with(|c| c.borrow().clone()) else {
+                return;
+            };
+            edit_tracks(app, |rows| {
+                let at = (t + 1).min(rows.len());
+                rows.insert(
+                    at,
+                    Row {
+                        track,
+                        missing,
+                        from: None,
+                    },
+                );
+                Some(at)
+            });
+        }
+        "duplicate" => edit_tracks(app, |rows| {
+            let row = rows.get(t)?;
+            let copy = Row {
+                track: row.track.clone(),
+                missing: row.missing.clone(),
+                from: None,
+            };
+            rows.insert(t + 1, copy);
+            Some(t + 1)
+        }),
+        "delete" => edit_tracks(app, |rows| {
+            if rows.len() > 1 && t < rows.len() {
+                rows.remove(t);
+                Some(t.min(rows.len() - 1))
+            } else {
+                None
+            }
+        }),
+        "insert-audio" | "insert-midi" => edit_tracks(app, |rows| {
+            let at = (t + 1).min(rows.len());
+            rows.insert(
+                at,
+                Row {
+                    track: new_track(action == "insert-audio"),
+                    missing: Vec::new(),
+                    from: None,
+                },
+            );
+            Some(at)
+        }),
+        _ => {}
+    }
+}
+
+/// Changes the set's tracks: `edit` gets them in order and returns the
+/// track to pick afterwards, or None to leave the set as it is. The set
+/// starts again with the new tracks (its engine holds a fixed number):
+/// plug-ins keep their sound, the returns their levels, and clips that
+/// played launch again on their tracks.
+fn edit_tracks(app: &AppWindow, edit: impl FnOnce(&mut Vec<Row>) -> Option<usize>) {
+    let Some(rate) = ENGINE.with(|e| e.borrow().as_ref().map(|(a, _)| a.sample_rate())) else {
+        return;
+    };
+    let taken = RUNNING.with(|r| {
+        let r = r.borrow();
+        let r = r.as_ref()?;
+        let file = r.snapshot();
+        let playing: Vec<(usize, usize)> = (0..r.tracks)
+            .flat_map(|t| (0..r.scenes).map(move |s| (t, s)))
+            .filter(|&(t, s)| r.controls.monitor.slot(t, s) == SlotState::Playing)
+            .collect();
+        let returns: Vec<(f32, bool)> = r.returns.iter().map(|l| (l.volume, l.mute)).collect();
+        Some((file, r.missing.clone(), r.scenes, playing, returns))
+    });
+    let Some((file, missing, scenes, playing, returns)) = taken else {
+        return;
+    };
+    let SetFile {
+        tracks,
+        tempo,
+        main_volume,
+        returns: return_names,
+        ..
+    } = file;
+    let mut rows: Vec<Row> = tracks
+        .into_iter()
+        .enumerate()
+        .map(|(i, track)| Row {
+            track,
+            missing: missing.get(i).cloned().unwrap_or_default(),
+            from: Some(i),
+        })
+        .collect();
+    let Some(pick) = edit(&mut rows) else { return };
+    if rows.is_empty() || rows.len() > MAX_TRACKS {
+        return;
+    }
+    let from: Vec<Option<usize>> = rows.iter().map(|r| r.from).collect();
+    let (tracks, missing): (Vec<Track>, Vec<Vec<String>>) =
+        rows.into_iter().map(|r| (r.track, r.missing)).unzip();
+    let ui = app.global::<SessionUi>();
+    start(
+        app,
+        Opened {
+            tracks,
+            tempo,
+            scenes,
+            name: ui.get_name().into(),
+            note: ui.get_note().into(),
+            returns: !return_names.is_empty(),
+            main_volume,
+            missing,
+        },
+        rate,
+    );
+    with_running(|r| {
+        for (b, (volume, mute)) in returns.into_iter().enumerate() {
+            r.return_strip(b as i32, |l| {
+                l.volume = volume;
+                l.mute = mute;
+            });
+        }
+        for (t, was) in from.iter().enumerate() {
+            for &(_, s) in playing.iter().filter(|(old, _)| Some(*old) == *was) {
+                r.controls.launch(t, s);
+            }
+        }
+        r.controls.select_track(pick);
+        // Changed since the last save: the next autosave writes it.
+        r.saved = u64::MAX;
+    });
+    ui.set_focus_track(pick as i32);
 }
 
 /// Asks for a Live set and opens it.
