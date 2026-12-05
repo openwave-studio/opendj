@@ -4409,6 +4409,65 @@ export component TempoRangeRow inherits Rectangle {
     }
 }
 
+// The deck's tempo fader range ("±8%") under the fader in 2-Deck: always
+// visible without opening the tempo panel, and a click lists the ranges.
+component TempoRangeButton inherits Rectangle {
+    in property <string> group;
+    // The deck's range as shown, e.g. "8%".
+    in property <string> range;
+    // Open the list leftwards, towards the middle, for a deck on the right.
+    in property <bool> mirrored;
+    property <int> set-index: Controls.resolve(group, "rate_range_set");
+    property <float> current: Controls.value(Controls.resolve(group, "rateRange"), Controls.tick);
+    height: 16px;
+    min-width: label-row.preferred-width;
+    border-radius: 5px;
+    background: ta.has-hover ? Theme.pill-hover : transparent;
+    label-row := HorizontalLayout {
+        alignment: center;
+        padding-left: 5px;
+        padding-right: 5px;
+        spacing: 3px;
+        Text {
+            text: "±" + range;
+            color: ta.has-hover ? Theme.text : Theme.text-dim;
+            font-size: 10px;
+            font-family: "Inter Tabular";
+            vertical-alignment: center;
+        }
+        VerticalLayout { alignment: center; TempoChevron { hover: ta.has-hover; } }
+    }
+    ta := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { list.show(); }
+    }
+    list := PopupWindow {
+        // Beside the tempo column, its bottom level with this button.
+        x: mirrored ? -96px - 8px : root.width + 8px;
+        y: root.height - (Controls.rate-ranges.length * 29px + 50px);
+        width: 96px;
+        close-policy: close-on-click-outside;
+        TitledList {
+            title: "Range";
+            for option in Controls.rate-ranges: ink-row := ListRow {
+                selected: abs(root.current - option) < 0.0001;
+                clicked => {
+                    Controls.set-value(root.set-index, option);
+                    list.close();
+                }
+                Text {
+                    x: 10px;
+                    text: round(option * 100) + "%";
+                    color: ink-row.ink;
+                    font-size: 12px;
+                    font-family: "Inter Tabular";
+                    vertical-alignment: center;
+                }
+            }
+        }
+    }
+}
+
 // A plain text button in the tempo panel (Reset, Undo): grey, white
 // with a faint fill under the pointer.
 component PanelTextButton inherits Rectangle {
@@ -4750,18 +4809,18 @@ component Pitch inherits VerticalLayout {
     // The BPM is on the jog.
     width: 66px;
     spacing: 3px;
-    // The tempo % on top; SYNC at the bottom, in line with the deck's bar
-    // (Play, CUE and the loop) and as tall.
+    // The tempo % on top, the fader, then the selected tempo range ("±8%");
+    // SYNC sits in the deck's bar when `sync` is off.
     HorizontalLayout { alignment: center; TempoPanelMenu { group: group; info: info; tint: tint; mirrored: mirrored; plain: true; } }
     Rectangle {
         vertical-stretch: 1;
-        // The handle's half at each end reaches into the gaps above and
-        // below, so the fader runs as far up and down as the column allows.
+        // Slight overhang into the gaps above and below without overlapping
+        // the tempo % or range buttons.
         ControlFader {
             x: (parent.width - self.width) / 2;
-            y: -6px;
+            y: -2px;
             width: 48px;
-            height: parent.height + 12px;
+            height: parent.height + 4px;
             group: group;
             key: "rate";
             center-mark: true;
@@ -4786,7 +4845,7 @@ component Pitch inherits VerticalLayout {
             notch: true;
         }
     }
-    Rectangle { height: 8px; }
+    HorizontalLayout { alignment: center; TempoRangeButton { group: group; range: info.range; mirrored: mirrored; } }
     // A slim SYNC right under the fader, level with the middle of the
     // deck's bar (Play, CUE, the loop).
     if sync: HorizontalLayout {
@@ -10220,8 +10279,8 @@ export component Deck inherits Rectangle {
                         spacing: 0px;
                         if !mirrored: VerticalLayout {
                             width: 82px;
-                            padding-top: 7px;
-                            padding-bottom: 8px;
+                            padding-top: 6px;
+                            padding-bottom: 5px;
                             alignment: stretch;
                             HorizontalLayout { alignment: center; vertical-stretch: 1; Pitch { group: group; info: info; tint: tint; sync: false; } }
                         }
@@ -10230,8 +10289,8 @@ export component Deck inherits Rectangle {
                         if mirrored: Rectangle { width: 1px; background: Theme.key-bed; }
                         if mirrored: VerticalLayout {
                             width: 82px;
-                            padding-top: 7px;
-                            padding-bottom: 8px;
+                            padding-top: 6px;
+                            padding-bottom: 5px;
                             HorizontalLayout { alignment: center; vertical-stretch: 1; Pitch { group: group; info: info; tint: tint; mirrored: true; sync: false; } }
                         }
                     }
