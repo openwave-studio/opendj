@@ -18,9 +18,10 @@ openDJ 0.9.7 is another test release on the way to 1.0. openDJ Studio now comes 
 **Waveforms and look**
 
 - **Settings, regrouped**: nine pages in groups (General; Play: Audio, Decks, Mixer, Appearance; Music: Library, Sources; Gear: Controllers, Instruments & plugins) with coloured icons, small pages moved into tabs of a neighbour, and rows grouped in cards. Search finds every setting by its new place.
+- **Synced decks**: waveforms, the jog's tempo % and the phase meter follow a deck's real speed, even when sync takes it past the tempo fader's range. Zoomed out, the waveforms no longer shake and a drifting grid no longer jumps.
 - **Real wave**: Wave panel › Shape › Real wave draws the large waveforms from the track's samples at every zoom up to about 32 bars.
 - **Mono** style: one colour from dim lows to bright highs, in the accent, white or your own colour.
-- **Large waveforms, closer look**: more headroom, RGB colours that fade to grey as a sound dies away with white only at the start of a full hit, an even Real wave line at middle and close zooms, and a wider zoom range (about 75 seconds down to 0.3 seconds).
+- **Large waveforms, closer look**: more headroom, RGB colours that fade to grey as a sound dies away with white only at the start of a full hit, an even Real wave line at middle and close zooms, and a wider zoom range in 20 steps of 5%.
 - **Overviews** outline each column's peak with the highs held down, with deeper shading at the edges and kicks that glow.
 - **Accent color**: Settings › Appearance › Theme › Accent color picks one of eight colours or your own, and every lilac in the app follows.
 - **Cue marks on the track list**: the Waveform column shows hot cues, memory cues and saved loops on each mini waveform.
@@ -33,6 +34,7 @@ openDJ 0.9.7 is another test release on the way to 1.0. openDJ Studio now comes 
 - **Studio ships in the downloads** for macOS, Windows and Linux.
 - **Open in Studio** on a recording in Mixed Sets or a History session opens the set as an Arrangement: a track per deck with the original files, a DJ Mixer with openDJ's EQ and filter, the fader and knob moves as automation, and the recording as a muted Reference track.
 - **Arrangement view** with an overview, locators, a track per row with lanes, trackpad pinch to zoom, and long recordings streamed from disk. **File › New Mixed Set** starts a set with two audio decks and a Tracklist; songs added take turns on the two decks with fades where they meet.
+- **Push 2 on the Session deck**: Push drives the Session deck as it does a Live set, the Mix page shows Live-style meters, pad pressure reaches instruments and plug-ins as polyphonic aftertouch (VST3 plug-ins now also get CCs, pressure and pitch bend), and Device mode turns plug-in macros. Studio's browser search box works.
 - **Save Pair Mixes** saves each mixed transition between two library tracks.
 - **The Mixed Set Editor is gone**: mixed sets open in Studio. The guide page is now Recorded sets.
 
