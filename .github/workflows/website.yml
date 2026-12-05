@@ -22,4 +22,4 @@ jobs:
           cache-dependency-path: website/docs/package-lock.json
       - run: website/build.sh
       # The controller mapping schemas and their examples must agree.
-      - run: pip install jsonschema && python3 website/tools/check_mapping_schema.py .
+      - run: pip install "jsonschema>=4.18" && python3 website/tools/check_mapping_schema.py .
