@@ -1,6 +1,6 @@
 # Design
 
-## Decisions to confirm
+## Decisions (confirmed 2026-12-05)
 
 | Question | Default in this plan | Why |
 | --- | --- | --- |

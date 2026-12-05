@@ -2,7 +2,7 @@
 
 ## 0. Decisions
 
-- [ ] 0.1 Confirm name, licences (spec/schema CC0, `opendj-mapping` MIT OR Apache-2.0) and where the spec is published
+- [x] 0.1 Confirm name, licences (spec/schema CC0, `opendj-mapping` MIT OR Apache-2.0) and where the spec is published
 
 ## 1. Spec and schema
 

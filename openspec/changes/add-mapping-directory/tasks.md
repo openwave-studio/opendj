@@ -2,7 +2,7 @@
 
 ## 0. Decisions
 
-- [ ] 0.1 Confirm GitHub sign-in, GPL-2.0-or-later for submissions, script review and the rating model
+- [x] 0.1 Confirm GitHub sign-in, GPL-2.0-or-later for submissions, script review and the rating model
 
 ## 1. Backend
 
