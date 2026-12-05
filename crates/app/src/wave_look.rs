@@ -56,11 +56,6 @@ pub const COLOR_LABELS: [&str; 4] = ["RGB", "3-Band", "Stems", "Mono"];
 /// What each scheme is saved as: Stems kept the 3 it had beside the Blue
 /// scheme (2), which is gone; a saved Blue comes back as RGB.
 const COLOR_SAVED: [u32; 4] = [0, 1, 3, 4];
-/// The Shape row: mirrored about the centre line (the summary), or the
-/// track's real wave at every zoom.
-pub const WAVE_SHAPE_LABELS: [&str; 2] = ["Mirrored", "Real wave"];
-/// The Shape: 0 Mirrored (at first), 1 Real wave.
-pub const WAVE_SHAPE_KEY: &str = "waveform_shape";
 /// Mono's tint: 0 the accent (at first), 1 white, 2 one of the accent
 /// swatches, [`MONO_SWATCH_KEY`].
 pub const MONO_TINT_KEY: &str = "waveform_mono_tint";
@@ -87,7 +82,6 @@ static NEEDLE: AtomicU32 = AtomicU32::new(0);
 static VERSION: AtomicU32 = AtomicU32::new(1);
 static GAIN: AtomicU32 = AtomicU32::new(1);
 static VOCALS: AtomicU32 = AtomicU32::new(VOCALS_LYRICS);
-static WAVE_SHAPE: AtomicU32 = AtomicU32::new(0);
 static MONO_TINT: AtomicU32 = AtomicU32::new(0);
 static MONO_SWATCH: AtomicU32 = AtomicU32::new(0);
 
@@ -104,10 +98,6 @@ pub fn load() {
     );
     HALF.store(read(HALF_KEY, SHAPE_LABELS.len()), Ordering::Relaxed);
     NEEDLE.store(read(NEEDLE_KEY, NEEDLE_AT.len()), Ordering::Relaxed);
-    WAVE_SHAPE.store(
-        read(WAVE_SHAPE_KEY, WAVE_SHAPE_LABELS.len()),
-        Ordering::Relaxed,
-    );
     MONO_TINT.store(
         read(MONO_TINT_KEY, MONO_TINT_LABELS.len()),
         Ordering::Relaxed,
@@ -195,16 +185,6 @@ pub fn choose_half(index: usize) {
 
 pub fn choose_needle(index: usize) {
     pick(&NEEDLE, NEEDLE_KEY, index, NEEDLE_AT.len());
-}
-
-pub fn choose_wave_shape(index: usize) {
-    pick(&WAVE_SHAPE, WAVE_SHAPE_KEY, index, WAVE_SHAPE_LABELS.len());
-}
-
-/// Whether the large waveforms draw the real wave at every zoom. 3-Band
-/// keeps its stacked bands, so never with it.
-pub fn real_wave() -> bool {
-    WAVE_SHAPE.load(Ordering::Relaxed) == 1 && style() != Style::Bands
 }
 
 pub fn choose_mono_tint(index: usize) {
@@ -308,11 +288,6 @@ pub fn phrase_label() -> usize {
     (settings::number(PHRASE_LABELS_KEY, 1.0).max(0.0) as usize).min(PHRASE_LABELS.len() - 1)
 }
 
-/// Which of [`WAVE_SHAPE_LABELS`] is in use.
-pub fn wave_shape() -> usize {
-    WAVE_SHAPE.load(Ordering::Relaxed) as usize
-}
-
 /// Whether the play line sits left rather than in the middle.
 pub fn needle_left() -> bool {
     NEEDLE.load(Ordering::Relaxed) == 1
@@ -350,8 +325,6 @@ pub fn install(app: &crate::AppWindow) {
     let a = after.clone();
     ui.on_pick_needle_left(move |left| a(&|| choose_needle(left as usize)));
     let a = after.clone();
-    ui.on_pick_wave_shape(move |i| a(&|| choose_wave_shape(i.max(0) as usize)));
-    let a = after.clone();
     ui.on_pick_mono_tint(move |i| a(&|| choose_mono_tint(i.max(0) as usize)));
     let a = after.clone();
     ui.on_pick_mono_swatch(move |i| a(&|| choose_mono_swatch(i.max(0) as usize)));
@@ -388,7 +361,6 @@ fn show(ui: &crate::WaveLook) {
     ui.set_half(half());
     ui.set_needle(needle());
     ui.set_vocals(vocals() as i32);
-    ui.set_wave_shape(WAVE_SHAPE.load(Ordering::Relaxed) as i32);
     ui.set_mono_tint(MONO_TINT.load(Ordering::Relaxed) as i32);
     ui.set_mono_swatch(MONO_SWATCH.load(Ordering::Relaxed) as i32);
 }
@@ -487,19 +459,6 @@ mod tests {
         assert_eq!(mono_tint(), crate::appearance::accent());
         MONO_SWATCH.store(0, Ordering::Relaxed);
         COLOR.store(0, Ordering::Relaxed);
-    }
-
-    #[test]
-    fn real_wave_never_with_three_band() {
-        let _look = lock();
-        WAVE_SHAPE.store(1, Ordering::Relaxed);
-        COLOR.store(0, Ordering::Relaxed);
-        assert!(real_wave());
-        COLOR.store(1, Ordering::Relaxed);
-        assert!(!real_wave());
-        COLOR.store(0, Ordering::Relaxed);
-        WAVE_SHAPE.store(0, Ordering::Relaxed);
-        assert!(!real_wave());
     }
 
     #[test]

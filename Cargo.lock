@@ -8524,6 +8524,7 @@ dependencies = [
 name = "opendj-tablet"
 version = "0.9.7"
 dependencies = [
+ "block2 0.6.2",
  "objc2 0.6.5",
  "objc2-avf-audio",
  "objc2-foundation 0.3.2",
@@ -8532,6 +8533,9 @@ dependencies = [
  "opendj-control",
  "opendj-controllers",
  "opendj-engine",
+ "opendj-waveform",
+ "serde",
+ "serde_json",
  "slint",
  "slint-build",
 ]

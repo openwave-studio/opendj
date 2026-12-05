@@ -6,8 +6,6 @@ export global WaveLook {
     in-out property <int> open-requests;
     // 0 RGB, 1 3-Band, 2 Stems, 3 Mono.
     in property <int> color;
-    // The Shape: 0 Mirrored, 1 Real wave (not with 3-Band).
-    in property <int> wave-shape;
     // Mono's tint: 0 Accent, 1 White, 2 Custom (one of the accent swatches,
     // mono-swatch).
     in property <int> mono-tint;
@@ -35,7 +33,6 @@ export global WaveLook {
     callback pick-half(half: bool);
     callback pick-needle-left(left: bool);
     callback pick-vocals(index: int);
-    callback pick-wave-shape(index: int);
     callback pick-mono-tint(index: int);
     callback pick-mono-swatch(index: int);
     callback pick-phrases(index: int);
