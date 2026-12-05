@@ -121,6 +121,17 @@ To turn it on:
    `SESSION_SECRET` (32+ random characters), `TURNSTILE_SITE_KEY`,
    `TURNSTILE_SECRET`, and
    `MAPPING_MAINTAINERS` (GitHub logins who moderate, comma-separated).
+   For **Promote to official**, `GITHUB_PROMOTE_TOKEN`: a fine-grained token
+   with Contents and Pull requests write on the repository.
+
+The pages are static: `gear/controller.html` (`/gear/<controller>/`),
+`gear/mapping.html` (`/gear/<controller>/<id>/`), `gear/submit.html`,
+`gear/people.html` (`/gear/by/<login>/`, `/gear/me/`) and
+`gear/moderate.html`, served for those addresses by `_redirects` and filled
+in by `gear/community.js`. `tools/gear.py` adds each entry's `slug`, copies
+the official mapping files and Controller Editor layouts to
+`/gear/official/` and `/gear/layouts/` (for a mapping's "What it changes"
+list and picture), and writes `/gear/version.json`.
 
 Until they are set, the API answers that the directory isn't set up yet.
 

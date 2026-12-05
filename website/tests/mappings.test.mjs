@@ -325,6 +325,11 @@ test("a bundled device file is found for a mapping that names it", async () => {
   assert.equal(r.data.report.ok, true, JSON.stringify(r.data));
   r = await submit(alice, k2.replace("Allen & Heath Xone K2", "No Such Device"), { action: "check" });
   assert.equal(r.data.report.ok, false);
+  // The download carries the device file.
+  r = await submit(alice, k2);
+  const id = String(r.data.id);
+  r = await call(download.onRequestGet, req(`/api/mappings/${id}/download`), { id });
+  assert.ok(r.data.sources["Allen & Heath Xone K2.opendj-device"].includes("opendj-device"));
 });
 
 test("deleting an account keeps mappings under former user", async () => {
@@ -350,4 +355,28 @@ test("changes against the official mapping", async () => {
   // 90 0B plays deck 1 in both, so it isn't listed; the rest is removed.
   assert.ok(!r.data.changes.some((c) => c.midi === "90 0B"));
   assert.ok(r.data.changes.some((c) => c.kind === "removed"));
+});
+
+test("promote to official opens a pull request", async () => {
+  const alice = await addUser(1, "alice");
+  const mod = await addUser(3, "maintainer", "maintainer");
+  const id = String((await submit(alice)).data.id);
+  const act = () => call(moderate.onRequestPost, post("/api/moderate", mod, { json: { action: "promote", kind: "mapping", id } }));
+  assert.equal((await act()).status, 503);
+  env.GITHUB_PROMOTE_TOKEN = "t";
+  const calls = [];
+  globalThis.fetch = async (url, init = {}) => {
+    calls.push([init.method || "GET", String(url), init.body ? JSON.parse(init.body) : null]);
+    if (String(url).endsWith("/git/ref/heads/main")) return Response.json({ object: { sha: "abc" } });
+    if (String(url).endsWith("/pulls")) return Response.json({ html_url: "https://github.com/x/y/pull/1" });
+    return Response.json({});
+  };
+  const r = await act();
+  assert.equal(r.status, 200, JSON.stringify(r.data));
+  assert.equal(r.data.pull_request, "https://github.com/x/y/pull/1");
+  const put = calls.find(([m, u]) => m === "PUT" && u.includes("/contents/res/controllers/"));
+  assert.match(decodeURIComponent(put[1]), /Pioneer DDJ-FLX4 \(My FLX4\)\.opendj-mapping$/);
+  assert.match(Buffer.from(put[2].content, "base64").toString(), /"licence": "GPL-2.0-or-later"/);
+  const pr = calls.find(([, u]) => u.endsWith("/pulls"));
+  assert.match(pr[2].body, /@alice/);
 });

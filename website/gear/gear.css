@@ -164,3 +164,13 @@ a.mcard:hover { border-color: var(--lilac); text-decoration: none; }
 .picwrap svg { position: absolute; inset: 0; height: 100%; }
 .mark { fill: none; stroke-width: 6; }
 @media (max-width: 860px) { .map-grid { grid-template-columns: 1fr; } }
+.gtag.old { border: 1px dashed rgba(255, 196, 110, 0.6); color: #ffc46e; padding: 1px 8px; }
+.upform { display: flex; flex-direction: column; gap: 14px; max-width: 640px; }
+.upform label { display: flex; flex-direction: column; gap: 6px; font-weight: 600; }
+.upform input, .upform select, .upform textarea { border-radius: 8px; border: 1px solid var(--line); background: var(--surface); color: var(--text); font: inherit; font-weight: 400; font-size: 15px; padding: 9px 10px; }
+.upform textarea { min-height: 90px; }
+.ok { color: var(--green); }
+.issues { list-style: none; padding: 0; margin: 8px 0 0; font-size: 14px; }
+.issues li { padding: 4px 0; border-top: 1px solid var(--line); }
+.issues li.error b { color: #ff8a8a; }
+.issues li.warning b { color: #ffc46e; }

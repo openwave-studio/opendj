@@ -246,7 +246,11 @@ export async function validate(env, request, mappingText) {
   const device = report.device;
   if (device && !report.ok && report.issues.some((i) => i.message.includes("isn't in openDJ yet"))) {
     const deviceText = await deviceFile(env, request, device);
-    if (deviceText) report = await run(w, mappingText, deviceText);
+    if (deviceText) {
+      report = await run(w, mappingText, deviceText);
+      // Kept for storing: the download carries its device file.
+      Object.defineProperty(report, "deviceText", { value: deviceText, enumerable: false });
+    }
   }
   return report;
 }

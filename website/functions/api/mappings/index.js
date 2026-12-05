@@ -1,6 +1,6 @@
 // GET /api/mappings: published community mappings.
 //   ?controller=<gear slug>  one controller's
-//   ?author=<GitHub login>   one author's
+//   ?author=<GitHub login>   one author's, with `author` (since, downloads)
 //   ?sort=top|recent|downloads|trending (default top)
 //   ?page=N (50 a page)
 // POST /api/mappings: a new mapping (multipart: file, scripts, name,
@@ -64,7 +64,20 @@ export const onRequestGet = handle(async ({ request, env }) => {
     .bind(...binds)
     .all();
   const list = rows.results.slice(0, PAGE).map(shape);
-  return json({ mappings: list, more: rows.results.length > PAGE });
+  const out = { mappings: list, more: rows.results.length > PAGE };
+  if (author) {
+    // For the author's page: member since and downloads of all their mappings.
+    out.author = await db(env)
+      .prepare(
+        `SELECT u.login, u.avatar, u.created AS since,
+           (SELECT COALESCE(SUM(downloads), 0) FROM mappings m
+             WHERE m.author = u.id AND m.status = 'published') AS downloads
+         FROM users u WHERE u.login = ? COLLATE NOCASE AND u.deleted = 0`,
+      )
+      .bind(text(author, 40))
+      .first();
+  }
+  return json(out);
 });
 
 export const onRequestPost = handle(async ({ request, env }) => {
@@ -114,7 +127,7 @@ export const onRequestPost = handle(async ({ request, env }) => {
       JSON.stringify(up.report.issues), t,
     )
     .run();
-  return json({ id: m.id, status, report: withoutMapping(up.report) }, 201);
+  return json({ id: m.id, controller, status, report: withoutMapping(up.report) }, 201);
 });
 
 function withoutMapping(report) {

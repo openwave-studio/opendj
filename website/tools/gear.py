@@ -171,6 +171,9 @@ def main():
                         "hid": False, "page": "", "pic": "", "guide": False, "featured": ""})
 
     (out / "gear.json").write_text(json.dumps(entries, separators=(",", ":"), ensure_ascii=False))
+    # openDJ's version, for marking community mappings not checked lately.
+    version = re.search(r'^version = "([^"]+)"', (root / "Cargo.toml").read_text(), re.M).group(1)
+    (out / "version.json").write_text(json.dumps({"version": version.split("-")[0]}))
     print(f"gear: {len(entries)} controllers, {sum(bool(e['pic']) for e in entries)} with a picture")
 
 

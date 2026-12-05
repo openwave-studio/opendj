@@ -68,11 +68,17 @@ async function readScripts(form, report) {
 }
 
 // The stored mapping: version 2 as the validator wrote it, with the
-// directory's licence and the author's login when it names none.
+// directory's licence, the author's login when it names none, and its
+// device file.
 export function storedMapping(report, user) {
   const m = JSON.parse(report.mapping);
   m.licence = LICENCE;
   if (!m.author) m.author = user.login;
+  // Self-contained: the device file it names rides along in `sources`, so
+  // the mapping works when added from a file anywhere.
+  if (report.deviceText && m.device) {
+    m.sources = { ...(m.sources || {}), [`${m.device}.opendj-device`]: report.deviceText };
+  }
   return JSON.stringify(m, null, 2) + "\n";
 }
 
