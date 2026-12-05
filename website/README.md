@@ -95,6 +95,46 @@ Until it is bound, payloads are checked and dropped, and `/stats/` says
 there are no stats yet. A field the app starts sending must be added to
 `_schema.js` first, or those payloads are turned away.
 
+## Community mapping directory
+
+The Functions in `functions/api/mappings/`, `functions/api/{flag,moderate,me}.js`
+and `functions/auth/` run the community mapping directory on the Gear page
+(openspec change `add-mapping-directory`). Every upload is checked by
+`opendj-mapping` built to WebAssembly (`crates/mapping-wasm`), the same
+reader and validator as `opendj mapping validate`, against the device files
+`build.sh` copies to `/gear/devices/`. After changing `crates/mapping`,
+rebuild it from the repository root with `scripts/build_mapping_wasm.sh`
+(CI fails when the committed module is out of date). Tests:
+`node --test website/tests/*.test.mjs`.
+
+To turn it on:
+
+1. `npx wrangler d1 create opendj-mappings`, then
+   `npx wrangler d1 execute opendj-mappings --remote --file=mappings-schema.sql`.
+2. `npx wrangler r2 bucket create opendj-mappings`.
+3. In the Pages project, Settings › Bindings: D1 database `MAPPINGS_DB`
+   (opendj-mappings), R2 bucket `MAPPING_FILES` (opendj-mappings).
+4. A GitHub OAuth app (Settings › Developer settings › OAuth Apps) with the
+   callback URL `https://opendj.app/auth/github/callback`, and a Turnstile
+   widget for opendj.app.
+5. Variables (secrets encrypted): `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET`,
+   `SESSION_SECRET` (32+ random characters), `TURNSTILE_SITE_KEY`,
+   `TURNSTILE_SECRET`, and
+   `MAPPING_MAINTAINERS` (GitHub logins who moderate, comma-separated).
+   For **Promote to official**, `GITHUB_PROMOTE_TOKEN`: a fine-grained token
+   with Contents and Pull requests write on the repository.
+
+The pages are static: `gear/controller.html` (`/gear/<controller>/`),
+`gear/mapping.html` (`/gear/<controller>/<id>/`), `gear/submit.html`,
+`gear/people.html` (`/gear/by/<login>/`, `/gear/me/`) and
+`gear/moderate.html`, served for those addresses by `_redirects` and filled
+in by `gear/community.js`. `tools/gear.py` adds each entry's `slug`, copies
+the official mapping files and Controller Editor layouts to
+`/gear/official/` and `/gear/layouts/` (for a mapping's "What it changes"
+list and picture), and writes `/gear/version.json`.
+
+Until they are set, the API answers that the directory isn't set up yet.
+
 ## Controller pages
 
 `tools/controllers.py` writes a docs page for every mapping in

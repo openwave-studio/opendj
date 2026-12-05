@@ -654,7 +654,7 @@ const DECK_COLORS: [[f32; 4]; NUM_DECKS] = [
     [1.0, 0.839, 0.039, 1.0],
 ];
 
-/// The Mixer strips' palette (StripColors.palette in deck.slint), as sRGB:
+/// The Mixer strips' palette (StripColors.palette in deck_state.slint), as sRGB:
 /// an instrument's own color is a place in it.
 const STRIP_PALETTE: [u32; 16] = [
     0xff6b5e, 0xff9f0a, 0xffd60a, 0x30d158, 0x64d2ff, 0x5e5ce6, 0xbf5af2, 0xff375f, 0xff8fab,
