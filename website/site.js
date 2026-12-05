@@ -55,3 +55,29 @@
     search.addEventListener("input", apply);
   }
 })();
+
+// Apps: star counts the build couldn't get from GitHub come from /api/stars.
+(function () {
+  var cards = Array.prototype.slice.call(document.querySelectorAll(".app-card[data-repo]")).filter(function (c) { return !c.querySelector(".stars"); });
+  if (!cards.length) return;
+  function short(n) { return n >= 1000 ? (n / 1000).toFixed(1).replace(/\.0$/, "") + "k" : String(n); }
+  fetch("/api/stars")
+    .then(function (r) { return r.ok ? r.json() : Promise.reject(r.status); })
+    .then(function (counts) {
+      cards.forEach(function (c) {
+        var n = counts[c.dataset.repo];
+        if (typeof n !== "number") return;
+        var s = document.createElement("span");
+        s.className = "stars";
+        s.title = n.toLocaleString("en-US") + " stars on GitHub";
+        s.innerHTML = '<svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2.5l2.9 6.1 6.6.8-4.9 4.6 1.3 6.6L12 17.3l-5.9 3.3 1.3-6.6-4.9-4.6 6.6-.8z"/></svg>';
+        s.appendChild(document.createTextNode(short(n)));
+        var hidden = document.createElement("span");
+        hidden.className = "visually-hidden";
+        hidden.textContent = " GitHub stars";
+        s.appendChild(hidden);
+        c.querySelector(".foot").prepend(s);
+      });
+    })
+    .catch(function () {});
+})();

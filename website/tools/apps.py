@@ -7,7 +7,8 @@ apps/index.html as cards, between <!-- apps:begin --> and <!-- apps:end -->.
 
 An app with a "github" repository ("owner/name") shows its GitHub stars,
 read from GitHub's API when the page is written (GITHUB_TOKEN is used if
-set). If GitHub can't be reached the cards are written without stars.
+set). Cards GitHub didn't answer for get their stars in the browser from
+/api/stars (functions/api/stars.js).
 """
 import html
 import json
@@ -40,16 +41,19 @@ def short(n):
     return str(n)
 
 
+def star_html(n):
+    return (f'<span class="stars" title="{n:,} stars on GitHub">'
+            f'<svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">'
+            f'<path d="M12 2.5l2.9 6.1 6.6.8-4.9 4.6 1.3 6.6L12 17.3l-5.9 3.3 1.3-6.6-4.9-4.6 6.6-.8z"/></svg>'
+            f'{short(n)}<span class="visually-hidden"> GitHub stars</span></span>')
+
+
 def card(app, cats):
     e = html.escape
-    star = ""
-    if app.get("stars") is not None:
-        star = (f'<span class="stars" title="{app["stars"]:,} stars on GitHub">'
-                f'<svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">'
-                f'<path d="M12 2.5l2.9 6.1 6.6.8-4.9 4.6 1.3 6.6L12 17.3l-5.9 3.3 1.3-6.6-4.9-4.6 6.6-.8z"/></svg>'
-                f'{short(app["stars"])}<span class="visually-hidden"> GitHub stars</span></span>')
+    star = star_html(app["stars"]) if app.get("stars") is not None else ""
+    repo = f' data-repo="{e(app["github"])}"' if app.get("github") else ""
     return (
-        f'      <a class="box app-card" href="{e(app["url"])}" data-cat="{e(app["category"])}">'
+        f'      <a class="box app-card" href="{e(app["url"])}" data-cat="{e(app["category"])}"{repo}>'
         f'<span class="top"><h3>{e(app["name"])}</h3><span class="cat">{e(cats[app["category"]])}</span></span>'
         f'<p>{e(app["summary"])}</p>'
         f'<span class="foot">{star}{e(app["licence"])} · {e(app["platforms"])}</span></a>'
