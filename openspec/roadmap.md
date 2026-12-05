@@ -185,6 +185,7 @@ Released so far: v0.1.0 and v0.2.0 (2026-10-15, 2026-10-20) and v0.3.0 (prepared
 - [restyle-shared-controls](changes/restyle-shared-controls/proposal.md) (the FX bar's Tron-look controls across the app as one kit: power buttons for whole units, switch pills, ‹ › steppers, arc knobs with centre-out EQ, titled menus, Roboto Condensed section titles, a two-column effect menu with plugins by maker; instrument decks, decks and pad pages, mixer, Automix, Settings, then the top bar; a user request, issue #923, 2026-11-20; rest moved to v1.0 2026-11-21)
 - [add-background-tasks-panel](changes/add-background-tasks-panel/proposal.md) (a footer ring that opens a Background panel for analysis, HQ stems, word timing and the Health scans, with progress, time left, pause, stop and Do next, and a Stems column; a user request, issue #972, 2026-11-22)
 - [add-pitch-color-fx](changes/add-pitch-color-fx/proposal.md) (a Pitch Color FX: the COLOR knob shifts the deck an octave down or up, centred off; PITCH on the DDJ-FLX10, XDJ-R1, XDJ-RR, DDJ-RX/RZ/RZX/SZ and DDJ-800, which also get their other Sound Color FX buttons; a user request from a DDJ-FLX10 bug report, issue #1029, 2026-11-23)
+- [add-fm-synth](changes/add-fm-synth/proposal.md) (a built-in FM instrument on `mi-plaits-dsp`'s DX7-compatible voice: 8 voices, eight macros instead of an operator editor, 96 factory patches and .syx import; a user request after a review of custom firmwares for a small FM synth, issue #1257, 2026-12-01)
 
 ## v1.x · after 1.0
 
