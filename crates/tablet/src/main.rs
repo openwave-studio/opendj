@@ -1,7 +1,10 @@
 //! openDJ for tablets, iPad first: a very small DJ app on openDJ's engine.
 //!
-//! Two decks, the tracks in one folder, play/cue/sync, headphone cue, a
-//! crossfader and waveforms, in the desktop app's look; and, for now, two
+//! Two decks laid out as the desktop's 2-Deck decks (the header with the
+//! phrase counter, hot cue pads in two banks, beat loops, beat jumps and
+//! loop rolls, the loop unit, the tempo fader with key lock and SYNC), the
+//! tracks in one folder, a crossfader and waveforms, in the desktop app's
+//! look; hot cues are kept between launches. And, for now, two
 //! controllers: the Pioneer DDJ-FLX4 and the Allen & Heath Xone:K2 (see
 //! `controllers.txt`), whose browse knobs and LOAD buttons pick and load
 //! tracks. The desktop app's other parts (plugin hosting, add-on programs,
@@ -11,12 +14,17 @@
 //! changes without an iPad. See `crates/tablet/README.md` for the iPad
 //! build.
 
+// The desktop's beat and phrase counter, shared as it is.
+#[allow(dead_code)]
+#[path = "../../app/src/beat_counter.rs"]
+mod beat_counter;
+mod cues;
 mod folder;
 mod session;
 mod wave;
 
 use std::cell::RefCell;
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
 use std::rc::Rc;
 use std::sync::Arc;
@@ -154,10 +162,16 @@ struct DeckControls {
     play: ControlHandle,
     cue: ControlHandle,
     cue_lit: ControlHandle,
-    sync: ControlHandle,
     position: ControlHandle,
     bpm: ControlHandle,
     pfl: ControlHandle,
+    rate: ControlHandle,
+    rate_range: ControlHandle,
+    rate_dir: ControlHandle,
+    loop_size: ControlHandle,
+    looping: ControlHandle,
+    loop_start: ControlHandle,
+    loop_end: ControlHandle,
     /// A controller's LOAD button for this deck.
     load: ControlHandle,
 }
@@ -173,14 +187,175 @@ impl DeckControls {
             play: get("play"),
             cue: get("cue_default"),
             cue_lit: get("cue_indicator"),
-            sync: get("sync_enabled"),
             position: get("playposition"),
             bpm: get("bpm"),
             pfl: get("pfl"),
+            rate: get("rate"),
+            rate_range: get("rateRange"),
+            rate_dir: get("rate_dir"),
+            loop_size: get("beatloop_size"),
+            looping: get("loop_enabled"),
+            loop_start: get("loop_start_position"),
+            loop_end: get("loop_end_position"),
             load: reg.free(&g, "LoadSelectedTrack"),
         }
     }
 }
+
+impl DeckControls {
+    /// The tempo against the track's own, "+1.2%".
+    fn tempo_text(&self) -> String {
+        let dir = if self.rate_dir.get() < 0.0 { -1.0 } else { 1.0 };
+        let percent = self.rate.get() * self.rate_range.get() * dir * 100.0;
+        // No "-0.0%".
+        let percent = if percent.abs() < 0.05 { 0.0 } else { percent };
+        format!("{percent:+.1}%")
+    }
+
+    /// What the loop unit shows: the beat loop size, or while a loop made
+    /// with IN and OUT plays, its own length.
+    fn loop_text(&self, track: &Track) -> String {
+        let size = self.loop_size.get();
+        let beats = self
+            .looping
+            .get_bool()
+            .then(|| track.beat_at(self.loop_end.get()) - track.beat_at(self.loop_start.get()))
+            .filter(|beats| (beats - size).abs() > 0.01)
+            .unwrap_or(size);
+        loop_label(beats)
+    }
+}
+
+/// "4", "1/2", "3.5": a loop length in beats.
+fn loop_label(beats: f64) -> String {
+    if beats >= 1.0 {
+        format!("{}", (beats * 100.0).round() / 100.0)
+    } else if beats > 0.0 {
+        format!("1/{}", (1.0 / beats).round())
+    } else {
+        String::new()
+    }
+}
+
+/// The header's beat and phrase counter for `track` at `seconds`.
+fn beat_count(
+    track: &Track,
+    seconds: f64,
+    playing: bool,
+    phrases: &[(f64, opendj_waveform::PhraseKind)],
+) -> BeatCount {
+    let Some(c) = beat_counter::count(track, seconds, phrases) else {
+        return BeatCount::default();
+    };
+    let color = |k| slint::Color::from_argb_encoded(0xff00_0000 | beat_counter::kind_color(k));
+    BeatCount {
+        shown: true,
+        playing,
+        beat: c.beat as i32,
+        bar: c.bar_in_group as i32,
+        last_bar: c.bars_left == 1,
+        label: c.label().into(),
+        countdown: c.countdown().into(),
+        next_text: c.next_text().into(),
+        next_color: c
+            .next
+            .map_or(slint::Color::from_rgb_u8(0x9e, 0x9e, 0xa3), color),
+        kind_name: c.kind.map_or("BEAT", beat_counter::kind_name).into(),
+        has_kind: c.kind.is_some(),
+        kind_color: c.kind.map_or(slint::Color::default(), color),
+        ..Default::default()
+    }
+}
+
+/// Controls the desktop's parts find by name (see `Controls` in
+/// crates/app/ui/controls.slint).
+#[derive(Default)]
+struct Resolved {
+    handles: Vec<ControlHandle>,
+    by_name: HashMap<(String, String), i32>,
+}
+
+/// Binds the `Controls` global to the engine's controls, as the desktop
+/// app does. Returns a number that moves whenever any control the window
+/// reads changes, to bump `Controls.tick` with.
+fn bind_controls(window: &AppWindow, registry: Arc<ControlRegistry>) -> impl Fn() -> u64 {
+    let handles: Rc<RefCell<Resolved>> = Default::default();
+    let controls = window.global::<Controls>();
+    let get = {
+        let handles = handles.clone();
+        move |i: i32| -> Option<ControlHandle> {
+            usize::try_from(i)
+                .ok()
+                .and_then(|i| handles.borrow().handles.get(i).cloned())
+        }
+    };
+    {
+        let handles = handles.clone();
+        controls.on_resolve(move |group, key| {
+            let k = (group.to_string(), key.to_string());
+            let mut h = handles.borrow_mut();
+            if let Some(i) = h.by_name.get(&k) {
+                return *i;
+            }
+            let Some(handle) = registry.get(&k.0, &k.1) else {
+                eprintln!("the window refers to unknown control {},{}", k.0, k.1);
+                return -1;
+            };
+            let i = h.handles.len() as i32;
+            h.handles.push(handle);
+            h.by_name.insert(k, i);
+            i
+        });
+    }
+    let g = get.clone();
+    controls.on_parameter(move |i, _| g(i).map_or(0.0, |c| c.get_parameter() as f32));
+    let g = get.clone();
+    controls.on_value(move |i, _| g(i).map_or(0.0, |c| c.get() as f32));
+    // Where a controller's fader is while it waits to pick the control up.
+    let g = get.clone();
+    controls.on_hardware(move |i, _| {
+        g(i).and_then(|c| {
+            let hw = opendj_controllers::pickup::hardware_position(c.key())?;
+            ((hw - c.get_parameter()).abs() > opendj_controllers::pickup::THRESHOLD)
+                .then_some(hw as f32)
+        })
+        .unwrap_or(-1.0)
+    });
+    let g = get.clone();
+    controls.on_set_parameter(move |i, p| {
+        if let Some(c) = g(i) {
+            c.set_parameter(p as f64)
+        }
+    });
+    let g = get.clone();
+    controls.on_set_value(move |i, v| {
+        if let Some(c) = g(i) {
+            c.set(v as f64)
+        }
+    });
+    let g = get.clone();
+    controls.on_toggle(move |i| {
+        if let Some(c) = g(i) {
+            c.toggle()
+        }
+    });
+    controls.on_reset(move |i| {
+        if let Some(c) = get(i) {
+            c.reset()
+        }
+    });
+    move || {
+        let h = handles.borrow();
+        // Each version only goes up, so their sum moves when any one does;
+        // a newly resolved control adds to it too.
+        h.handles.iter().map(|c| c.version() as u64).sum::<u64>()
+            + h.handles.len() as u64
+            + opendj_controllers::pickup::version()
+    }
+}
+
+/// A track's phrases, earliest first, as the beat counter takes them.
+type Phrases = Vec<(f64, opendj_waveform::PhraseKind)>;
 
 /// What the screen shows that isn't in a control.
 struct State {
@@ -196,6 +371,9 @@ struct State {
     folder: PathBuf,
     /// Tracks still in iCloud Drive, being downloaded.
     cloud: HashSet<PathBuf>,
+    /// Each deck's phrases for the counter, and the track (by address) and
+    /// how much of its waveform they were found from.
+    phrases: [(usize, usize, Phrases); DECKS],
 }
 
 fn path_of(track: &Track) -> Option<&std::path::Path> {
@@ -370,6 +548,8 @@ fn main() -> Result<(), slint::PlatformError> {
     };
 
     let window = AppWindow::new()?;
+    let controls_version = bind_controls(&window, registry.clone());
+    let mut last_version = u64::MAX;
     window.set_can_pick_folder(folder::CAN_PICK);
     window.set_outputs(outputs_text(channels).into());
     window.set_phones(channels >= 4);
@@ -382,10 +562,14 @@ fn main() -> Result<(), slint::PlatformError> {
         status: None,
         folder: music_folder(),
         cloud: HashSet::new(),
+        phrases: Default::default(),
     }));
+    let cue_store = Rc::new(RefCell::new(cues::CueStore::open()));
+    let mut cue_keeper = cues::CueKeeper::new(&registry, DECKS);
 
     let load = {
         let (engine, state, window) = (engine.clone(), state.clone(), window.as_weak());
+        let cue_store = cue_store.clone();
         move |deck: usize| {
             let s = state.borrow();
             let Some(track) = s.selected.and_then(|i| s.tracks.get(i)) else {
@@ -398,7 +582,17 @@ fn main() -> Result<(), slint::PlatformError> {
                 }
                 return;
             }
-            if !engine.load_track(deck, track.clone()) {
+            // With the hot cues saved for it.
+            let saved = path_of(track).map(|p| cue_store.borrow().get(p));
+            let track = match saved.filter(|c| !c.is_empty()) {
+                Some(hotcues) => {
+                    let mut t = (**track).clone();
+                    t.info.hotcues = hotcues;
+                    Arc::new(t)
+                }
+                None => track.clone(),
+            };
+            if !engine.load_track(deck, track) {
                 if let Some(w) = window.upgrade() {
                     w.set_status("That deck is playing: pause it first".into());
                 }
@@ -416,10 +610,6 @@ fn main() -> Result<(), slint::PlatformError> {
     {
         let decks = decks.clone();
         window.on_cue(move |d, down| decks[d as usize].cue.set_bool(down));
-    }
-    {
-        let decks = decks.clone();
-        window.on_sync(move |d| decks[d as usize].sync.toggle());
     }
     {
         let decks = decks.clone();
@@ -469,6 +659,18 @@ fn main() -> Result<(), slint::PlatformError> {
                 };
                 frames = frames.wrapping_add(1);
                 let now = Instant::now();
+                // A call or Siri stopped the outputs and has ended.
+                if frames.is_multiple_of(30) && session::take_resumed() {
+                    engine.set_outputs(&audio_setup(channels));
+                }
+                // Hot cues set or cleared, from the screen or a controller.
+                {
+                    let tracks = loaded.read().map(|t| t.clone()).unwrap_or_default();
+                    let mut store = cue_store.borrow_mut();
+                    for (d, t) in tracks.iter().enumerate().take(DECKS) {
+                        cue_keeper.keep(&mut store, d, t.as_deref().and_then(path_of));
+                    }
+                }
                 // In the background (the music playing on), only follow
                 // the audio route: iPadOS stops an app that draws there.
                 if !session::on_screen() {
@@ -480,6 +682,14 @@ fn main() -> Result<(), slint::PlatformError> {
                         }
                     }
                     return;
+                }
+
+                // The desktop parts redraw when a control they read changes.
+                let version = controls_version();
+                if version != last_version {
+                    last_version = version;
+                    let controls = w.global::<Controls>();
+                    controls.set_tick(controls.get_tick().wrapping_add(1));
                 }
 
                 // A folder just picked: list its tracks.
@@ -538,13 +748,14 @@ fn main() -> Result<(), slint::PlatformError> {
                     }
                     w.set_outputs(outputs_text(channels).into());
                     w.set_phones(channels >= 4);
+                    session::keep_awake();
                 }
 
                 // The decks, drawn at the window's real pixel size.
                 let scale = w.window().scale_factor();
                 let width = (w.window().size().width).clamp(256, 2800);
-                let wave_height = (100.0 * scale) as u32;
-                let overview_height = (44.0 * scale) as u32;
+                let wave_height = (84.0 * scale) as u32;
+                let overview_height = (36.0 * scale) as u32;
                 let tracks = loaded.read().map(|t| t.clone()).unwrap_or_default();
                 let mut views = Vec::with_capacity(DECKS);
                 for (d, c) in decks.iter().enumerate() {
@@ -556,7 +767,8 @@ fn main() -> Result<(), slint::PlatformError> {
                         continue;
                     };
                     let (seconds, _) = visual.position(d, now);
-                    let mut s = state.borrow_mut();
+                    let mut guard = state.borrow_mut();
+                    let s = &mut *guard;
                     let id = Arc::as_ptr(track) as usize;
                     let finest = track.waveform.levels.first().map_or(0, Vec::len);
                     let (drawn_id, drawn_len, image) = &mut s.overviews[d];
@@ -577,6 +789,14 @@ fn main() -> Result<(), slint::PlatformError> {
                         });
                         *cover_id = id;
                     }
+                    // The phrases, found again as the waveform fills in.
+                    let (phrased_id, phrased_len, phrases) = &mut s.phrases[d];
+                    if *phrased_id != id || (*phrased_len != finest && frames.is_multiple_of(60)) {
+                        *phrases = beat_counter::track_phrases(track);
+                        (*phrased_id, *phrased_len) = (id, finest);
+                    }
+                    let playing = c.play.get_bool();
+                    let count = beat_count(track, seconds, playing, phrases);
                     let bpm = c.bpm.get();
                     views.push(DeckView {
                         loaded: true,
@@ -590,9 +810,11 @@ fn main() -> Result<(), slint::PlatformError> {
                         key: track.key.clone().into(),
                         elapsed: clock(seconds).into(),
                         remaining: format!("-{}", clock(track.duration - seconds)).into(),
-                        playing: c.play.get_bool(),
+                        playing,
+                        tempo: c.tempo_text().into(),
+                        loop_size: c.loop_text(track).into(),
+                        count,
                         cue_lit: c.cue_lit.get_bool(),
-                        sync: c.sync.get_bool(),
                         pfl: c.pfl.get_bool(),
                         has_cover: cover.is_some(),
                         cover: cover.clone().unwrap_or_default(),

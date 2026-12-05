@@ -997,7 +997,7 @@ component TempoArrows inherits VerticalLayout {
 // lit beat by beat (the downbeat white, the others in the playing phrase's
 // color), and the beat number beside them. A fixed width, so the time
 // doesn't move as the names change.
-component PhraseCounter inherits HorizontalLayout {
+export component PhraseCounter inherits HorizontalLayout {
     in property <BeatCount> count;
     in property <color> tint;
     property <color> lit: count.has-kind ? count.kind-color : tint;
@@ -2393,7 +2393,7 @@ export component EffectMenu inherits VerticalLayout {
     Flickable {
         property <length> content: list.preferred-height;
         height: min(content, 420px);
-        viewport-height: content;
+        content-height: content;
         list := VerticalLayout {
             alignment: start;
             for row in tab == 0 ? EffectList.favorite-rows : EffectList.all-rows: FxMenuRow {
@@ -2923,7 +2923,7 @@ component StemPad inherits PadFace {
 }
 
 // One cell of the pad grid: flat, lit in its color while its light is on.
-component PadCell inherits PadFace {
+export component PadCell inherits PadFace {
     in property <string> group;
     in property <string> key;
     in property <string> light-key: key;
@@ -2991,7 +2991,7 @@ component KeyPad inherits PadFace {
 // A hot cue: its time (a saved loop says Loop) over a line in its
 // color, or only a dark line while it isn't set (pressing sets it).
 // Shift + press deletes a set cue, as on controllers.
-component HotcueCell inherits PadFace {
+export component HotcueCell inherits PadFace {
     in property <string> group;
     in property <int> number;
     property <int> index: Controls.resolve(group, "hotcue_" + number + "_activate");
@@ -3038,7 +3038,7 @@ component HotcueCell inherits PadFace {
 }
 
 // One press-and-release part of a LoopStepper.
-component StepperPart inherits Rectangle {
+export component StepperPart inherits Rectangle {
     in property <int> index;
     // Names it for the guided tour (see TourMark).
     in property <string> tour-id;
@@ -4173,7 +4173,7 @@ export component TempoStep inherits Rectangle {
 
 // Key lock as a slim padlock beside the tempo fader: grey while off, lilac
 // while on; a click switches it.
-component KeyLockIcon inherits Rectangle {
+export component KeyLockIcon inherits Rectangle {
     in property <string> group;
     property <int> index: Controls.resolve(group, "keylock");
     property <bool> on: Controls.value(index, Controls.tick) > 0;
