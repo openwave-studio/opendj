@@ -23,7 +23,7 @@
 
 ## 4. Device files
 
-- [ ] 4.1 Generate device files for bundled controllers from the layout drawings and mappings
+- [x] 4.1 Generate device files for bundled controllers from the layout drawings and mappings
 - [ ] 4.2 Check the DDJ-FLX4, Xone K2 and Midi Fighter Twister by hand; port their openDJ mappings to version 2
 
 ## 5. Conversion tools

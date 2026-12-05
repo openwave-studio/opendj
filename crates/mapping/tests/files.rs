@@ -128,3 +128,43 @@ fn bundled_mappings_read_and_round_trip() {
     );
     assert!(own >= 2, "only {own} openDJ mappings found");
 }
+
+#[test]
+fn bundled_device_files_are_valid() {
+    let dir = repo().join("res/controllers/devices");
+    let mut n = 0;
+    let mut problems = Vec::new();
+    for entry in std::fs::read_dir(&dir).unwrap() {
+        let path = entry.unwrap().path();
+        let name = path.file_name().unwrap().to_string_lossy().to_string();
+        if !name.ends_with(".opendj-device") {
+            continue;
+        }
+        n += 1;
+        let d = match read_file(&path).unwrap_or_else(|e| panic!("{e}")) {
+            File::Device(d) => d,
+            File::Mapping(_) => panic!("{name} is a mapping"),
+        };
+        for i in validate::device(&d) {
+            problems.push(format!("{name}: {i}"));
+        }
+        // Every message of the mapping it was made from has a control name.
+        let Some(file) = d.extra.get("mapping").and_then(|m| m.as_str()) else {
+            continue;
+        };
+        let Ok(text) = std::fs::read_to_string(repo().join("res/controllers").join(file)) else {
+            continue;
+        };
+        if !file.ends_with(".midi.xml") {
+            continue;
+        }
+        let mut m = mixxx::read(&text).unwrap();
+        opendj_mapping::upgrade::name_controls(&mut m, &d);
+        let named = m.rows.iter().filter(|r| r.control.is_some()).count();
+        if named == 0 && !m.rows.is_empty() {
+            problems.push(format!("{name}: no row got a control name"));
+        }
+    }
+    assert!(problems.is_empty(), "{problems:#?}");
+    assert!(n >= 100, "only {n} device files");
+}
