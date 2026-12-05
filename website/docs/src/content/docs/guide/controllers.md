@@ -27,6 +27,14 @@ openDJ keeps it in its settings folder, and a controller plugged in picks it
 up at once. **Find your controller · Open** opens that list on opendj.app.
 openDJ never downloads a mapping by itself.
 
+Other DJs share their own mappings on the [Gear page](https://opendj.app/gear/):
+pick your controller to see its community mappings, rated and with reports
+of who it works for. In a controller's **Mapping** menu, **Community
+mappings…** opens its page. A community mapping downloads as one
+`.opendj-mapping` file; add it the same way, with **Add mapping from file**.
+To share yours, export it from the Controller Editor and press **Share your
+mapping** on the controller's page (you sign in with GitHub).
+
 USB HID controllers work too: Native Instruments' Traktor Kontrol S2 (MK1,
 MK2 and MK3), S3, S4 (MK2 and MK3), S5, S8, D2, F1, X1 MK3, Z1 (and MK2)
 and MX2, and the Maschine Mikro MK3 for the [Groove Box](groove-box.md).

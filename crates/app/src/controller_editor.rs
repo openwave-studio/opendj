@@ -688,6 +688,29 @@ impl Editor {
         g.set_original(current.is_none());
     }
 
+    /// The names "Only when" can use, for its hint: a version 2 mapping's
+    /// modifiers with what they hold ("padmode: hotcues → loops"), and the
+    /// own mapping's variables.
+    fn variables_text(&self) -> String {
+        let mut names: Vec<String> = self
+            .view
+            .iter()
+            .flat_map(|v| &v.modifiers)
+            .map(|m| format!("{} ({}: {})", m.name, m.kind.to_lowercase(), m.values))
+            .collect();
+        if let Some(o) = self.current_own() {
+            for v in &o.mapping.variables {
+                if !names
+                    .iter()
+                    .any(|n| n.split(' ').next() == Some(v.name.as_str()))
+                {
+                    names.push(v.name.clone());
+                }
+            }
+        }
+        names.join(", ")
+    }
+
     fn current_own(&self) -> Option<&OwnMapping> {
         let id = self.version.as_ref()?;
         self.own.iter().find(|m| &m.id == id)
@@ -1554,24 +1577,12 @@ impl Editor {
         let layer = row
             .sources
             .first()
-            .map(|s| edit::layer_text(&s.layer))
+            .map(|s| s.layer_text())
             .unwrap_or_default();
         g.set_edit_layer(layer.as_str().into());
         g.set_edit_layer_now(layer.into());
         g.set_edit_layer_error("".into());
-        g.set_variables(
-            self.current_own()
-                .map(|o| {
-                    o.mapping
-                        .variables
-                        .iter()
-                        .map(|v| v.name.as_str())
-                        .collect::<Vec<_>>()
-                        .join(", ")
-                })
-                .unwrap_or_default()
-                .into(),
-        );
+        g.set_variables(self.variables_text().into());
         let first = row.sources.first();
         g.set_edit_is_button(first.is_none_or(|s| matches!(s.status & 0xF0, 0x80 | 0x90)));
         g.set_edit_edited(row.edited);

@@ -175,6 +175,14 @@ pub struct Input {
     /// as `(name, value)`; a value of `None` means anything above 0.
     pub layer: Vec<(String, Option<f64>)>,
     pub when: When,
+    /// Version 2 mappings: the row's condition, layers expanded; it acts
+    /// while this holds instead of `layer`.
+    pub condition: Option<opendj_mapping::Condition>,
+    /// The condition as the file writes it (`shift & padmode == loops`),
+    /// for showing and editing it.
+    pub if_text: String,
+    /// How many terms the condition has: the holding row with most acts.
+    pub terms: usize,
     /// The control's name in the app the row came from (`PLAY_PAUSE`).
     pub name: String,
     pub feel: Feel,
@@ -198,6 +206,10 @@ pub struct Output {
     pub script: Option<String>,
     /// What `color 'name'` sends.
     pub colors: Vec<(String, u8)>,
+    /// Version 2 mappings: the light shows while this holds (the one with
+    /// most terms, of those on the same LED), and is off otherwise.
+    pub condition: Option<opendj_mapping::Condition>,
+    pub terms: usize,
     /// The colours are added to the note, sent at full velocity, as on the
     /// Xone K2 (red on the note, amber 36 above, green 72 above).
     pub color_notes: bool,
@@ -253,6 +265,13 @@ pub struct Mapping {
     /// What kind of controller it is (`category="decks"` on
     /// `<controller>`), when the mapping says.
     pub category: Option<crate::browse::Category>,
+    /// Version 2 mappings: their typed modifiers.
+    pub modifiers: Vec<crate::modifiers::Def>,
+    /// Version 2 mappings: of the rows of a message whose conditions hold,
+    /// only those with the most terms act (the last listed on a tie),
+    /// rather than version 1's rule of a layer beating the layers it
+    /// contains.
+    pub most_terms: bool,
 }
 
 /// Parses `0x7F`, `127` or `0177` the way Qt's `toInt(&ok, 0)` does.
@@ -492,6 +511,8 @@ impl Mapping {
             variables: Vec::new(),
             products,
             category,
+            modifiers: Vec::new(),
+            most_terms: false,
         })
     }
 }

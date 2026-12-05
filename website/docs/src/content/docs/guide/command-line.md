@@ -53,6 +53,21 @@ at most 500 tracks.
 
 Add `--json` to any command for output a script can read.
 
+### Controller mappings
+
+`opendj mapping` works on mapping files and needs no library. It follows
+the [controller mapping spec](../spec/controller-mappings.md).
+
+| Command | What it does |
+| --- | --- |
+| `opendj mapping validate My.opendj-mapping` | Checks device files and mappings against the spec, and Mixxx `.midi.xml` files as the spec reads them. Exits with 1 when a file has errors. |
+| `opendj mapping convert K2.tsi --out K2.opendj-mapping` | Converts a VirtualDJ mapper, Traktor `.tsi`, rekordbox `.csv`, djay Pro `.djayMidiMapping`, Mixxx `.midi.xml` or openDJ mapping to a version 2 mapping. `--to mixxx` writes a Mixxx `.midi.xml` instead; `--device <file>` puts the device file's control names on the rows. What didn't convert is listed. |
+| `opendj mapping test My.opendj-mapping presses.txt` | Plays recorded MIDI through a mapping and prints what each message does, with modifiers and conditions. |
+
+A recording for `test` has one message per line, the time in milliseconds
+then the message in hex: `250 90 0B 7F`. A line `state deck1.playing 1` sets
+what the app would report, for conditions that read it.
+
 ### Analysis and stems wait while you play
 
 `analyze` and `stems` never run while a deck plays in openDJ. Start a batch
