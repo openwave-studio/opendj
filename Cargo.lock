@@ -8227,6 +8227,7 @@ dependencies = [
  "opendj-mcp",
  "opendj-osc",
  "opendj-plugins",
+ "opendj-push",
  "opendj-remote",
  "opendj-script",
  "opendj-studio-engine",

@@ -1,6 +1,11 @@
 //! The Session: a set's clips from openDJ Studio's engine, on a channel
 //! of their own (`[Session1]`), following the master deck's beat.
 //!
+//! The grid and Push both work the set through openDJ Studio's
+//! [`Controls`], so a fader moved on one shows on the other. Push 2 is
+//! looked for while a set is open (`opendj_push`), with the same modes as in
+//! openDJ Studio.
+//!
 //! A Session saves as openDJ Studio's own set file (`.odset`) in
 //! Music/openDJ/Sessions, under a name asked for the first time; it saves
 //! itself every half minute after a change (an unnamed one to a file in
@@ -21,8 +26,9 @@ use opendj_control::ControlRegistry;
 use opendj_engine::AudioEngine;
 use opendj_studio_engine::als;
 use opendj_studio_engine::clip::{Sound, Track, SCENES};
-use opendj_studio_engine::control::{fader_gain, pan_text, UNITY};
-use opendj_studio_engine::engine::{Command, Remote, SlotState, Studio};
+use opendj_studio_engine::control::{pan_text, Controls, Mix, UNITY};
+use opendj_studio_engine::engine::{MidiOut, SlotState, Studio, Trash};
+use opendj_studio_engine::plugins::{Plugins, State};
 use opendj_studio_engine::session::{self, SessionThread};
 use opendj_studio_engine::set_file::{self, SetFile};
 use slint::{Color, ComponentHandle, Model, ModelRc, SharedString, VecModel};
@@ -44,17 +50,20 @@ struct Opened {
     returns: bool,
     /// The main fader (0..1).
     main_volume: f32,
+    /// The files each track misses (recordings and samples), by path.
+    missing: Vec<Vec<String>>,
 }
 
 /// A set that plays.
 struct Running {
-    /// The tracks as opened, for saving (the strips' values are put back
-    /// in when saving).
-    saved: Vec<Track>,
-    tempo: f64,
-    /// Something changed since the last save.
-    dirty: bool,
-    remote: Remote,
+    /// The set's clips, mixer and devices, shared with Push.
+    controls: Arc<Controls>,
+    /// Edits the audio thread let go of, freed on the UI thread.
+    trash: rtrb::Consumer<Trash>,
+    /// Notes for tracks' MIDI To ports, which openDJ doesn't open yet.
+    midi_out: rtrb::Consumer<MidiOut>,
+    /// Push 2 while the set is open; dropping it hands Push back to Live.
+    _push: opendj_push::Push,
     /// Kept for as long as the set is open; dropping it stops the thread.
     _thread: SessionThread,
     tracks: usize,
@@ -63,9 +72,21 @@ struct Running {
     lanes: Rc<VecModel<SessionTrack>>,
     /// Returns A and B, when the set has them.
     returns: Rc<VecModel<SessionTrack>>,
+    /// The controls' version last shown.
+    seen: u64,
+    /// The controls' version last saved: a newer one has changes to save.
+    saved: u64,
     _timer: slint::Timer,
     /// Saves the Session every [`AUTOSAVE`] while it has changes.
     _autosave: slint::Timer,
+    /// The set's plug-ins, running in their helpers.
+    plugins: Plugins,
+    /// The files each track misses, by path.
+    missing: Vec<Vec<String>>,
+    /// Each track's Drum Rack or Simpler samples came in.
+    kits: Vec<bool>,
+    /// Ticks since the tracks' marks were last checked.
+    checked: u32,
 }
 
 impl Running {
@@ -78,34 +99,16 @@ impl Running {
             return;
         };
         change(&mut lane);
-        self.dirty = true;
-        let gain = if lane.mute {
-            0.0
-        } else {
-            fader_gain(lane.volume)
-        };
+        self.controls
+            .set_return_volume(bus as usize, lane.volume, lane.mute);
         self.returns.set_row_data(bus as usize, lane);
-        self.send(Command::ReturnVolume {
-            bus: bus as usize,
-            gain,
-        });
     }
 
-    /// The set as it is now, for its file: the tracks with their strips'
-    /// values.
-    fn snapshot(&self, main_volume: f32) -> SetFile {
-        let mut tracks = self.saved.clone();
-        for (t, track) in tracks.iter_mut().enumerate() {
-            if let Some(l) = self.lanes.row_data(t) {
-                track.volume = Some(l.volume);
-                track.pan = l.pan;
-                track.muted = l.mute;
-                track.solo = l.solo;
-                track.sends = [l.send_a, l.send_b];
-            }
-        }
-        let mut file = SetFile::new(tracks, self.tempo);
-        file.main_volume = main_volume;
+    /// The set as it is now, for its file.
+    fn snapshot(&self) -> SetFile {
+        let c = &self.controls;
+        let mut file = SetFile::new(c.snapshot(), c.monitor.tempo());
+        file.main_volume = c.main_volume();
         file.returns = self
             .returns
             .iter()
@@ -113,44 +116,11 @@ impl Running {
             .collect();
         file
     }
+}
 
-    fn send(&mut self, cmd: Command) {
-        let _ = self.remote.commands.push(cmd);
-    }
-
-    /// Changes a track's strip, then sends every track's gain: a solo
-    /// silences the tracks without one.
-    fn strip(&mut self, track: i32, change: impl FnOnce(&mut SessionTrack)) {
-        let Some(mut lane) = usize::try_from(track)
-            .ok()
-            .and_then(|t| self.lanes.row_data(t))
-        else {
-            return;
-        };
-        change(&mut lane);
-        self.dirty = true;
-        lane.pan_text = pan_text(lane.pan).into();
-        let sends = [lane.send_a, lane.send_b];
-        self.lanes.set_row_data(track as usize, lane);
-        for (bus, level) in sends.into_iter().enumerate() {
-            self.send(Command::Send {
-                track: track as usize,
-                bus,
-                level,
-            });
-        }
-        let soloing = self.lanes.iter().any(|l| l.solo);
-        for t in 0..self.tracks {
-            let Some(l) = self.lanes.row_data(t) else {
-                continue;
-            };
-            let heard = !l.mute && (l.solo || !soloing);
-            self.send(Command::Volume {
-                track: t,
-                gain: if heard { fader_gain(l.volume) } else { 0.0 },
-            });
-        }
-    }
+/// A track number from the UI, if it is one of the set's.
+fn track_of(r: &Running, track: i32) -> Option<usize> {
+    usize::try_from(track).ok().filter(|&t| t < r.tracks)
 }
 
 thread_local! {
@@ -230,59 +200,79 @@ pub fn install(app: &AppWindow, engine: Rc<AudioEngine>, registry: Arc<ControlRe
     });
     ui.on_launch(|track, scene| {
         with_running(|r| {
-            r.send(Command::Launch {
-                track: track as usize,
-                scene: scene as usize,
-            })
+            if let (Some(t), Ok(s)) = (track_of(r, track), usize::try_from(scene)) {
+                r.controls.select(t, Some(s));
+                r.controls.launch(t, s);
+            }
         })
     });
-    ui.on_stop(|track| with_running(|r| r.send(Command::Stop(track as usize))));
-    ui.on_scene(|scene| with_running(|r| r.send(Command::Scene(scene as usize))));
-    ui.on_stop_all(|| with_running(|r| r.send(Command::StopAll)));
+    ui.on_stop(|track| {
+        with_running(|r| {
+            if let Some(t) = track_of(r, track) {
+                r.controls.stop(t);
+            }
+        })
+    });
+    ui.on_scene(|scene| {
+        with_running(|r| {
+            if let Ok(s) = usize::try_from(scene) {
+                r.controls.launch_scene(s);
+            }
+        })
+    });
+    ui.on_stop_all(|| with_running(|r| r.controls.stop_all()));
     ui.on_set_volume(|track, position| {
-        with_running(|r| r.strip(track, |l| l.volume = position.clamp(0.0, 1.0)))
-    });
-    let weak = app.as_weak();
-    ui.on_set_main_volume(move |position| {
-        let position = position.clamp(0.0, 1.0);
         with_running(|r| {
-            r.dirty = true;
-            r.send(Command::MainVolume(fader_gain(position)));
-        });
-        if let Some(app) = weak.upgrade() {
-            app.global::<SessionUi>().set_main_volume(position);
-        }
-    });
-    ui.on_set_pan(|track, pan| {
-        with_running(|r| {
-            let pan = pan.clamp(0.0, 1.0);
-            // Snaps to the centre near it.
-            let pan = if (pan - 0.5).abs() < 0.03 { 0.5 } else { pan };
-            r.strip(track, |l| l.pan = pan);
-            r.send(Command::Pan {
-                track: track as usize,
-                pan,
-            });
+            if let Some(t) = track_of(r, track) {
+                r.controls.set_mix(t, Mix::Volume, position);
+            }
         })
     });
+    ui.on_set_main_volume(|position| with_running(|r| r.controls.set_main_volume(position)));
     ui.on_set_send(|track, bus, level| {
         with_running(|r| {
-            r.strip(track, |l| {
-                let level = level.clamp(0.0, 1.0);
-                if bus == 0 {
-                    l.send_a = level;
-                } else {
-                    l.send_b = level;
-                }
-            })
+            if let Some(t) = track_of(r, track) {
+                let which = if bus == 0 { Mix::SendA } else { Mix::SendB };
+                r.controls.set_mix(t, which, level);
+            }
         })
     });
     ui.on_set_return_volume(|bus, position| {
         with_running(|r| r.return_strip(bus, |l| l.volume = position.clamp(0.0, 1.0)))
     });
     ui.on_toggle_return_mute(|bus| with_running(|r| r.return_strip(bus, |l| l.mute = !l.mute)));
-    ui.on_toggle_mute(|track| with_running(|r| r.strip(track, |l| l.mute = !l.mute)));
-    ui.on_toggle_solo(|track| with_running(|r| r.strip(track, |l| l.solo = !l.solo)));
+    ui.on_set_pan(|track, pan| {
+        with_running(|r| {
+            let pan = pan.clamp(0.0, 1.0);
+            // Snaps to the centre near it.
+            let pan = if (pan - 0.5).abs() < 0.03 { 0.5 } else { pan };
+            if let Some(t) = track_of(r, track) {
+                r.controls.set_mix(t, Mix::Pan, pan);
+            }
+        })
+    });
+    ui.on_toggle_mute(|track| {
+        with_running(|r| {
+            if let Some(t) = track_of(r, track) {
+                r.controls.toggle_mute(t);
+            }
+        })
+    });
+    // Solos add up, as the grid's always have.
+    ui.on_toggle_solo(|track| {
+        with_running(|r| {
+            if let Some(t) = track_of(r, track) {
+                r.controls.toggle_solo(t, true);
+            }
+        })
+    });
+}
+
+/// The open set's controls (clips, mixer, devices, the selected track),
+/// for other parts of the app; None while no set is open.
+#[allow(dead_code)]
+pub(crate) fn with_controls<R>(f: impl FnOnce(&Arc<Controls>) -> R) -> Option<R> {
+    RUNNING.with(|r| r.borrow().as_ref().map(|r| f(&r.controls)))
 }
 
 fn with_running(f: impl FnOnce(&mut Running)) {
@@ -397,6 +387,7 @@ pub fn new_session(app: &AppWindow) {
             note: String::new(),
             returns: true,
             main_volume: UNITY,
+            missing: Vec::new(),
         },
         rate,
     );
@@ -472,40 +463,7 @@ fn read(path: &Path, rate: f64) -> Result<Opened, String> {
         return read_session(path, rate);
     }
     let mut set = als::read(path)?;
-    let mut files: Vec<_> = set
-        .tracks
-        .iter()
-        .flat_map(|t| t.slots.iter().flatten())
-        .filter_map(|c| c.audio.as_ref().map(|a| a.path.clone()))
-        .collect();
-    files.sort();
-    files.dedup();
-    let missing = als::decode_audio(&mut set.tracks);
-    let samples = als::load_kits(&mut set.tracks, rate);
-    let mut rooms = als::load_irs(&mut set.tracks, rate);
-    rooms.extend(als::load_simplers(&mut set.tracks, rate));
-    for m in missing.iter().chain(&samples).chain(&rooms) {
-        eprintln!("not found: {m}");
-    }
-    let mut notes = Vec::new();
-    if !missing.is_empty() {
-        notes.push(format!(
-            "{} of {} recordings not found",
-            missing.len(),
-            files.len()
-        ));
-    }
-    if !samples.is_empty() {
-        notes.push(format!("{} drum samples not found", samples.len()));
-    }
-    let plugins = set
-        .tracks
-        .iter()
-        .filter(|t| t.devices.iter().any(|d| d.plugin.is_some()))
-        .count();
-    if plugins > 0 {
-        notes.push(format!("{plugins} plug-in tracks silent for now"));
-    }
+    let (missing, mut notes) = load_sounds(&mut set.tracks, rate);
     if !set.left_out.is_empty() {
         notes.push("Arrangement and some parts left out".into());
     }
@@ -519,7 +477,53 @@ fn read(path: &Path, rate: f64) -> Result<Opened, String> {
         note: notes.join(" · "),
         returns: false,
         main_volume: UNITY,
+        missing,
     })
+}
+
+/// Loads the tracks' recordings, Drum Rack and Simpler samples and reverb
+/// rooms at `rate`. Returns the files each track misses (by name), and a
+/// line on how many of each kind went missing.
+fn load_sounds(tracks: &mut [Track], rate: f64) -> (Vec<Vec<String>>, Vec<String>) {
+    let recordings = als::decode_audio(tracks);
+    let mut missing = vec![Vec::new(); tracks.len()];
+    let mut samples = 0;
+    for (t, track) in tracks.iter_mut().enumerate() {
+        let one = std::slice::from_mut(track);
+        let mut lost = als::load_kits(one, rate);
+        lost.extend(als::load_irs(one, rate));
+        lost.extend(als::load_simplers(one, rate));
+        samples += lost.len();
+        let clips = track
+            .slots
+            .iter()
+            .flatten()
+            .filter_map(|c| c.audio.as_ref())
+            .map(|a| a.path.display().to_string())
+            .filter(|p| recordings.contains(p));
+        let mut names: Vec<String> = lost.into_iter().chain(clips).collect();
+        names.sort();
+        names.dedup();
+        missing[t] = names;
+    }
+    for m in missing.iter().flatten() {
+        eprintln!("not found: {m}");
+    }
+    let mut notes = Vec::new();
+    if !recordings.is_empty() {
+        notes.push(format!("{} recordings not found", recordings.len()));
+    }
+    if samples > 0 {
+        notes.push(format!("{samples} samples not found"));
+    }
+    (missing, notes)
+}
+
+/// A file's name, for a track's list of what it misses.
+fn file_name_of(path: &str) -> String {
+    Path::new(path)
+        .file_name()
+        .map_or_else(|| path.to_string(), |n| n.to_string_lossy().into())
 }
 
 fn is_session_file(path: &Path) -> bool {
@@ -532,20 +536,7 @@ fn is_session_file(path: &Path) -> bool {
 fn read_session(path: &Path, rate: f64) -> Result<Opened, String> {
     let file = set_file::read(path)?;
     let mut tracks = file.tracks;
-    let missing = als::decode_audio(&mut tracks);
-    let mut lost = als::load_kits(&mut tracks, rate);
-    lost.extend(als::load_irs(&mut tracks, rate));
-    lost.extend(als::load_simplers(&mut tracks, rate));
-    for m in missing.iter().chain(&lost) {
-        eprintln!("not found: {m}");
-    }
-    let mut notes = Vec::new();
-    if !missing.is_empty() {
-        notes.push(format!("{} recordings not found", missing.len()));
-    }
-    if !lost.is_empty() {
-        notes.push(format!("{} samples not found", lost.len()));
-    }
+    let (missing, notes) = load_sounds(&mut tracks, rate);
     let name = if path == autosave_path() {
         UNSAVED.to_string()
     } else {
@@ -560,6 +551,7 @@ fn read_session(path: &Path, rate: f64) -> Result<Opened, String> {
         note: notes.join(" · "),
         returns: !file.returns.is_empty(),
         main_volume: file.main_volume,
+        missing,
     })
 }
 
@@ -672,20 +664,29 @@ fn save_named(app: &AppWindow, name: &str) {
 
 /// Writes the Session to `path`.
 fn write_to(app: &AppWindow, path: &Path) -> Result<(), String> {
-    let main = app.global::<SessionUi>().get_main_volume();
-    let file = RUNNING.with(|r| r.borrow().as_ref().map(|r| r.snapshot(main)));
-    let Some(file) = file else {
+    let _ = app;
+    let file = RUNNING.with(|r| {
+        r.borrow()
+            .as_ref()
+            .map(|r| (r.snapshot(), r.controls.version()))
+    });
+    let Some((file, version)) = file else {
         return Err("No Session is open.".into());
     };
     set_file::write(path, &file)?;
-    with_running(|r| r.dirty = false);
+    with_running(|r| r.saved = version);
     Ok(())
 }
 
 /// Saves the Session after a change: to its file, or (not named yet) to
 /// the unsaved Session's file, which opens on the next start.
 fn autosave(app: &AppWindow) {
-    if !RUNNING.with(|r| r.borrow().as_ref().is_some_and(|r| r.dirty)) {
+    let changed = RUNNING.with(|r| {
+        r.borrow()
+            .as_ref()
+            .is_some_and(|r| r.controls.version() != r.saved)
+    });
+    if !changed {
         return;
     }
     let path = save_path().unwrap_or_else(|| {
@@ -728,6 +729,7 @@ fn start(app: &AppWindow, opened: Opened, rate: f64) {
         note,
         returns,
         main_volume,
+        missing,
     } = opened;
     let lanes: Vec<SessionTrack> = tracks
         .iter()
@@ -751,6 +753,7 @@ fn start(app: &AppWindow, opened: Opened, rate: f64) {
             solo: t.solo,
             send_a: t.sends[0],
             send_b: t.sends[1],
+            ..SessionTrack::default()
         })
         .collect();
     let return_lanes: Vec<SessionTrack> = if returns {
@@ -778,15 +781,24 @@ fn start(app: &AppWindow, opened: Opened, rate: f64) {
         }
     }
     let count = tracks.len();
-    let (mut studio, mut remote) = Studio::new(&tracks, rate, tempo);
-    let saved = tracks.clone();
+    let (mut studio, remote) = Studio::new(&tracks, rate, tempo);
     if returns {
         studio.engine.add_returns();
     }
     // The set's main fader, from the first block.
-    let _ = remote
-        .commands
-        .push(Command::MainVolume(fader_gain(main_volume)));
+    let colors: Vec<u32> = (0..count).map(als::color).collect();
+    let controls = Arc::new(Controls::new(
+        &tracks,
+        &colors,
+        remote.commands,
+        remote.monitor,
+    ));
+    // The set's main fader, from the first block.
+    controls.set_main_volume(main_volume);
+    // The set's plug-ins, each in a helper process of its own, so one that
+    // crashes takes only itself down; they join the tracks as they start.
+    let plugins = Plugins::start(&tracks, rate as u32, controls.clone());
+    let kits: Vec<bool> = tracks.iter().map(|t| t.kit.is_some()).collect();
     drop(tracks);
     let (feed, thread) = match session::start(studio, engine.beat_clock()) {
         Ok(started) => started,
@@ -829,12 +841,17 @@ fn start(app: &AppWindow, opened: Opened, rate: f64) {
             autosave(&app);
         }
     });
+    let push = opendj_push::start(controls.clone(), Default::default());
+    // Saved as opened: only later changes save.
+    let saved_version = controls.version();
     RUNNING.with(|r| {
         *r.borrow_mut() = Some(Running {
-            saved,
-            tempo,
-            dirty: false,
-            remote,
+            controls,
+            trash: remote.trash,
+            midi_out: remote.midi_out,
+            _push: push,
+            seen: 0,
+            saved: saved_version,
             _thread: thread,
             tracks: count,
             scenes,
@@ -843,6 +860,10 @@ fn start(app: &AppWindow, opened: Opened, rate: f64) {
             returns: return_lanes,
             _timer: timer,
             _autosave: autosave_timer,
+            plugins,
+            missing,
+            kits,
+            checked: 0,
         })
     });
 }
@@ -851,9 +872,15 @@ fn start(app: &AppWindow, opened: Opened, rate: f64) {
 fn tick(app: &AppWindow) {
     with_running(|r| {
         // Edits the audio thread let go of are freed here.
-        while r.remote.trash.pop().is_ok() {}
-        while r.remote.midi_out.pop().is_ok() {}
-        let m = &r.remote.monitor;
+        while r.trash.pop().is_ok() {}
+        while r.midi_out.pop().is_ok() {}
+        r.controls.record_tick();
+        let c = r.controls.clone();
+        let m = &c.monitor;
+        // Mixer, clips and selection: from either the grid or Push.
+        let version = c.version();
+        let changed = version != r.seen;
+        r.seen = version;
         for s in 0..r.scenes {
             for t in 0..r.tracks {
                 let i = s * r.tracks + t;
@@ -866,8 +893,16 @@ fn tick(app: &AppWindow) {
                     SlotState::Queued => 2,
                     SlotState::Playing => 3,
                 };
-                if slot.state != state {
+                // Clips Push recorded, made or removed.
+                let name: SharedString = if changed {
+                    c.clip_info(t, s)
+                        .map_or(SharedString::new(), |(n, _)| n.as_str().into())
+                } else {
+                    slot.name.clone()
+                };
+                if slot.state != state || slot.name != name {
                     slot.state = state;
+                    slot.name = name;
                     r.slots.set_row_data(i, slot);
                 }
             }
@@ -879,16 +914,49 @@ fn tick(app: &AppWindow) {
             let progress = m.progress(t);
             let level = meter(lane.level, m.take_peak(t));
             let stopping = m.stopping(t);
-            if (lane.progress - progress).abs() > 0.002
+            let mut dirty = (lane.progress - progress).abs() > 0.002
                 || (lane.level - level).abs() > 0.002
-                || lane.stopping != stopping
-            {
+                || lane.stopping != stopping;
+            if changed {
+                let (volume, pan) = (c.mix(t, Mix::Volume), c.mix(t, Mix::Pan));
+                let (mute, solo) = (c.muted(t), c.soloed(t));
+                let sends = (c.mix(t, Mix::SendA), c.mix(t, Mix::SendB));
+                if lane.volume != volume
+                    || lane.pan != pan
+                    || lane.mute != mute
+                    || lane.solo != solo
+                    || (lane.send_a, lane.send_b) != sends
+                {
+                    (lane.send_a, lane.send_b) = sends;
+                    lane.volume = volume;
+                    lane.pan = pan;
+                    lane.pan_text = pan_text(pan).into();
+                    lane.mute = mute;
+                    lane.solo = solo;
+                    dirty = true;
+                }
+            }
+            // Plug-ins come up (or don't) in their own time.
+            if changed || r.checked == 0 {
+                let (stand_in, warning, loading) = marks(&c, &r.plugins, &r.missing, &r.kits, t);
+                if lane.stand_in.as_str() != stand_in
+                    || lane.warning.as_str() != warning
+                    || lane.loading != loading
+                {
+                    lane.stand_in = stand_in.into();
+                    lane.warning = warning.into();
+                    lane.loading = loading;
+                    dirty = true;
+                }
+            }
+            if dirty {
                 lane.progress = progress;
                 lane.level = level;
                 lane.stopping = stopping;
                 r.lanes.set_row_data(t, lane);
             }
         }
+        r.checked = (r.checked + 1) % MARKS_EVERY;
         for b in 0..r.returns.row_count() {
             let Some(mut lane) = r.returns.row_data(b) else {
                 continue;
@@ -900,10 +968,71 @@ fn tick(app: &AppWindow) {
             }
         }
         let ui = app.global::<SessionUi>();
+        if changed {
+            ui.set_main_volume(c.main_volume());
+        }
         ui.set_playing(m.playing());
         ui.set_blink(m.beat().rem_euclid(1.0) < 0.5);
         ui.set_main_level(meter(ui.get_main_level(), m.take_main_peak()));
     });
+}
+
+/// How many ticks apart the tracks' marks are checked (about twice a
+/// second), besides on every change.
+const MARKS_EVERY: u32 = 15;
+
+/// What track `t` plays in place of the set's own sound ("built-in Bass",
+/// empty when the set's own sound plays), what doesn't sound as the set
+/// saved it (a line each), and whether a plug-in is still starting.
+fn marks(
+    c: &Controls,
+    plugins: &Plugins,
+    missing: &[Vec<String>],
+    kits: &[bool],
+    t: usize,
+) -> (String, String, bool) {
+    let mut lines = Vec::new();
+    let mut loading = false;
+    // An instrument plug-in that plays, in place of the built-in sound.
+    let mut playing = false;
+    for (d, device) in c.devices(t).iter().enumerate() {
+        let Some(p) = &device.plugin else {
+            let rack = device.name.ends_with("Drum Rack)") || device.name == "Drum Rack";
+            if device.builtin.is_none() && !rack && device.kind == "Live" {
+                lines.push(format!("{}: no built-in match, not played", device.name));
+            }
+            continue;
+        };
+        match plugins.state(t, d) {
+            Some(State::Running) => playing |= p.instrument,
+            Some(State::Loading) => loading = true,
+            Some(State::Missing(why)) | Some(State::Failed(why)) => {
+                if p.instrument {
+                    lines.push(format!("{}: {why}", device.name));
+                } else {
+                    lines.push(format!("{}: {why}, skipped", device.name));
+                }
+            }
+            None => {}
+        }
+        if let Some(note) = plugins.substitute(t, d) {
+            lines.push(note);
+        }
+    }
+    let info = &c.tracks[t];
+    let stand_in = match &info.sound {
+        _ if playing || loading => String::new(),
+        Sound::Audio => String::new(),
+        Sound::Drums(_) if kits.get(t).copied().unwrap_or(false) => String::new(),
+        Sound::Drums(kit) => format!("{kit} kit"),
+        Sound::Bass => "built-in Bass".into(),
+        Sound::Pad => "built-in Pad".into(),
+        Sound::Lead => "built-in Lead".into(),
+    };
+    for path in missing.get(t).into_iter().flatten() {
+        lines.push(format!("Not found: {}", file_name_of(path)));
+    }
+    (stand_in, lines.join("\n"), loading)
 }
 
 /// Stops the set and takes it off the channel.

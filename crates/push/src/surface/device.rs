@@ -38,6 +38,8 @@ enum Target {
     /// Setting `index` of the device at `device` on the track (an inner
     /// index for a device inside a rack).
     Device { device: usize, index: usize },
+    /// Knob `index` of the plug-in at `device`.
+    Plugin { device: usize, index: usize },
 }
 
 impl Surface {
@@ -100,7 +102,27 @@ impl Surface {
                 .collect();
         };
         let Some(s) = c.builtin(t, d) else {
-            return Vec::new();
+            // A plug-in: its macros first (the eight an instrument deck
+            // shows), then its other knobs, a page of eight at a time.
+            return c.plugin_knobs(t, d).map_or(Vec::new(), |p| {
+                p.knobs
+                    .into_iter()
+                    .enumerate()
+                    .skip(f.page * 8)
+                    .take(8)
+                    .map(|(i, k)| Knob {
+                        name: k.name,
+                        text: format!("{:.0}%", k.value * 100.0),
+                        value: k.value,
+                        bipolar: false,
+                        param: None,
+                        target: Target::Plugin {
+                            device: d,
+                            index: i,
+                        },
+                    })
+                    .collect()
+            });
         };
         let (params, index): (Vec<Param>, Box<dyn Fn(usize) -> usize>) = match (&s, f.inner) {
             (Settings::Rack(r), Some((b, x))) => {
@@ -141,6 +163,7 @@ impl Surface {
         let t = self.focus(c).track;
         match k.target {
             Target::Sound(i) => c.set_param(t, i, c.param(t, i) + step),
+            Target::Plugin { device, index } => c.set_plugin_knob(t, device, index, k.value + step),
             Target::Device { device, index } => {
                 let Some(p) = &k.param else { return };
                 let next = if p.is_switch() {
@@ -167,7 +190,22 @@ impl Surface {
             return Vec::new();
         };
         let Some(s) = c.builtin(f.track, d) else {
-            return Vec::new();
+            // A plug-in's pages: Macros, then its maker's page names where
+            // it gave them.
+            let Some(p) = c.plugin_knobs(f.track, d) else {
+                return Vec::new();
+            };
+            return (0..p.knobs.len().div_ceil(8).min(8))
+                .map(|i| {
+                    let named = p.pages.get(i).filter(|n| !n.is_empty()).cloned();
+                    let label = match (i, named) {
+                        (_, Some(n)) => n,
+                        (0, None) => "Macros".to_string(),
+                        (i, None) => format!("Page {}", i + 1),
+                    };
+                    (label, i == f.page)
+                })
+                .collect();
         };
         let n = match (&s, f.inner) {
             (Settings::Rack(r), Some((b, x))) => r

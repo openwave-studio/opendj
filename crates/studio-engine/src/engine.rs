@@ -451,8 +451,17 @@ pub struct Monitor {
     main_peak: AtomicU32,
     /// Each return's peak since the UI last read it.
     return_peaks: [AtomicU32; RETURNS],
+    /// The same peaks, left and right, for a control surface's meters
+    /// (Push's Mix screen), read apart from the window's.
+    surface_peaks: [[AtomicU32; 2]; MAX_TRACKS],
+    surface_main_peaks: [AtomicU32; 2],
     /// Time spent rendering over the block's length, smoothed.
     load: AtomicU32,
+}
+
+/// A peak, starting a new one.
+fn take(a: &AtomicU32) -> f32 {
+    f32::from_bits(a.swap(0, Ordering::Relaxed))
 }
 
 impl Monitor {
@@ -469,6 +478,8 @@ impl Monitor {
             peaks: std::array::from_fn(|_| AtomicU32::new(0)),
             main_peak: AtomicU32::new(0),
             return_peaks: std::array::from_fn(|_| AtomicU32::new(0)),
+            surface_peaks: std::array::from_fn(|_| [AtomicU32::new(0), AtomicU32::new(0)]),
+            surface_main_peaks: [AtomicU32::new(0), AtomicU32::new(0)],
             load: AtomicU32::new(0),
         }
     }
@@ -537,6 +548,21 @@ impl Monitor {
         self.return_peaks
             .get(bus)
             .map_or(0.0, |p| f32::from_bits(p.swap(0, Ordering::Relaxed)))
+    }
+
+    /// `track`'s left and right peaks since a control surface last asked,
+    /// apart from [`Monitor::take_peak`], so the window's meters and the
+    /// surface's both see every peak.
+    pub fn take_surface_peaks(&self, track: usize) -> [f32; 2] {
+        self.surface_peaks
+            .get(track)
+            .map_or([0.0; 2], |p| p.each_ref().map(take))
+    }
+
+    /// The main output's left and right peaks since a control surface last
+    /// asked.
+    pub fn take_surface_main_peaks(&self) -> [f32; 2] {
+        self.surface_main_peaks.each_ref().map(take)
     }
 
     pub fn load(&self) -> f32 {
@@ -1812,7 +1838,7 @@ impl Engine {
                 (c.level, if c.audible { 1.0f32 } else { 0.0 })
             };
             let ramp = 1.0 / FADE as f32;
-            let mut peak = 0.0f32;
+            let (mut peak_l, mut peak_r) = (0.0f32, 0.0f32);
             let ext = match routing.audio_to {
                 AudioTo::Ext(first) if (first as usize) < self.out_channels => Some((
                     first as usize,
@@ -1837,7 +1863,8 @@ impl Engine {
                 }
                 let g = (gain_was + glide * i as f32) * level;
                 let (l, r) = (s[0] * g * pl, s[1] * g * pr);
-                peak = peak.max(l.abs()).max(r.abs());
+                peak_l = peak_l.max(l.abs());
+                peak_r = peak_r.max(r.abs());
                 match (routing.audio_to, ext) {
                     (AudioTo::Main, _) => {
                         o[0] += l;
@@ -1860,7 +1887,11 @@ impl Engine {
             }
             self.columns[t].level = level;
             // Positive floats order like their bits.
+            let peak = peak_l.max(peak_r);
             self.monitor.peaks[t].fetch_max(peak.to_bits(), Ordering::Relaxed);
+            let [sl, sr] = &self.monitor.surface_peaks[t];
+            sl.fetch_max(peak_l.to_bits(), Ordering::Relaxed);
+            sr.fetch_max(peak_r.to_bits(), Ordering::Relaxed);
         }
         if let Some(r) = self.returns.as_deref_mut() {
             let [a, b] = &mut r.bufs;
@@ -1894,15 +1925,19 @@ impl Engine {
         }
         self.edits = edits;
         let gain = MASTER * self.main_gain;
-        let mut peak = 0.0f32;
+        let (mut peak_l, mut peak_r) = (0.0f32, 0.0f32);
         for o in out.iter_mut() {
             o[0] = soft_clip(o[0] * gain);
             o[1] = soft_clip(o[1] * gain);
-            peak = peak.max(o[0].abs()).max(o[1].abs());
+            peak_l = peak_l.max(o[0].abs());
+            peak_r = peak_r.max(o[1].abs());
         }
         self.monitor
             .main_peak
-            .fetch_max(peak.to_bits(), Ordering::Relaxed);
+            .fetch_max(peak_l.max(peak_r).to_bits(), Ordering::Relaxed);
+        let [sl, sr] = &self.monitor.surface_main_peaks;
+        sl.fetch_max(peak_l.to_bits(), Ordering::Relaxed);
+        sr.fetch_max(peak_r.to_bits(), Ordering::Relaxed);
         self.frames_done += frames as u64;
         self.publish(end, span.tempo);
     }

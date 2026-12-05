@@ -10,6 +10,7 @@
 
 import { Theme } from "theme.slint";
 import { SwitchPill } from "pills.slint";
+import { TipWatch } from "controls.slint";
 
 export struct SessionTrack {
     name: string,
@@ -32,6 +33,15 @@ export struct SessionTrack {
     // Sends to returns A and B, 0..1.
     send-a: float,
     send-b: float,
+    // What it plays in place of what the set asks for ("Built-in Bass"),
+    // empty when it plays the set's own sound.
+    stand-in: string,
+    // What doesn't sound as the set saved it: one line each (plug-ins
+    // missing, failed or in another format, devices skipped, files not
+    // found). Empty when all is there.
+    warning: string,
+    // A plug-in is still starting.
+    loading: bool,
 }
 
 // A Live set in the Session menu's Recent list.
@@ -516,6 +526,28 @@ export component SessionGrid inherits Rectangle {
                         vertical-alignment: center;
                         overflow: elide;
                         horizontal-stretch: 1;
+                    }
+                    // What's missing or standing in, on hover.
+                    if t.warning != "" || t.loading: Rectangle {
+                        width: 15px;
+                        height: 15px;
+                        y: (parent.height - self.height) / 2;
+                        border-radius: 7.5px;
+                        background: t.warning != "" ? #ffb340 : #10111266;
+                        Text {
+                            text: t.warning != "" ? "!" : "…";
+                            color: t.warning != "" ? #101112 : Look.ink;
+                            font-size: 10px;
+                            font-weight: 800;
+                            horizontal-alignment: center;
+                            vertical-alignment: center;
+                        }
+                        mark := TouchArea {}
+                        TipWatch {
+                            hovered: mark.has-hover;
+                            title: t.stand-in != "" ? "Plays the " + t.stand-in : t.warning != "" ? "Not as the set saved it" : "Loading plug-ins";
+                            body: t.warning != "" ? t.warning : "Its plug-ins are starting.";
+                        }
                     }
                     Text { text: t.kind; color: #10111299; font-size: 9px; font-weight: 700; vertical-alignment: center; }
                 }

@@ -10,7 +10,7 @@ use std::time::Duration;
 use opendj_plugin_host::{Descriptor, Helper, Plugin};
 
 use crate::clip::{DeviceInfo, PluginFormat, PluginRef, Track};
-use crate::control::Controls;
+use crate::control::{Controls, PluginKnob, PluginKnobs, PluginPage};
 use crate::engine::{Command, PluginSlot, MAX_BLOCK};
 
 /// How long scanning one plug-in file may take.
@@ -67,6 +67,9 @@ struct Entry {
     name: String,
     state: State,
     helper: Option<Helper>,
+    /// It runs as another format of the same plug-in, starting fresh: the
+    /// format the set asked for isn't installed.
+    substitute: Option<String>,
 }
 
 /// The plug-ins a device holds: its own, or those in a rack's chains (by
@@ -127,6 +130,7 @@ impl Book {
             name: name.into(),
             state,
             helper: None,
+            substitute: None,
         });
         self.next_id
     }
@@ -139,6 +143,62 @@ impl Book {
         {
             e.device = e.device.saturating_add_signed(by);
         }
+    }
+}
+
+/// The running plug-ins' knobs, for a control surface (Push's Device mode).
+struct Knobs(Arc<Mutex<Book>>);
+
+impl Knobs {
+    fn with<R>(&self, track: usize, device: usize, f: impl FnOnce(&Helper) -> R) -> Option<R> {
+        let book = self.0.lock().ok()?;
+        let e = book
+            .entries
+            .iter()
+            .find(|e| e.track == track && e.device == device && e.inner.is_none())?;
+        e.helper.as_ref().filter(|h| !h.is_gone()).map(f)
+    }
+}
+
+impl PluginKnobs for Knobs {
+    fn knobs(&self, track: usize, device: usize) -> Option<PluginPage> {
+        self.with(track, device, |h| {
+            let info = h.info();
+            let (seq, values) = h.param_values();
+            let knobs = info
+                .params
+                .iter()
+                .enumerate()
+                .map(|(i, p)| {
+                    // None read back yet: as it loaded.
+                    let v = values
+                        .get(i)
+                        .filter(|_| seq != 0)
+                        .map_or(p.value, |v| *v as f64);
+                    let span = p.max - p.min;
+                    PluginKnob {
+                        name: p.name.clone(),
+                        value: if span > 0.0 {
+                            ((v - p.min) / span).clamp(0.0, 1.0) as f32
+                        } else {
+                            0.0
+                        },
+                    }
+                })
+                .collect();
+            PluginPage {
+                knobs,
+                pages: info.pages.clone(),
+            }
+        })
+    }
+
+    fn set(&self, track: usize, device: usize, index: usize, value: f32) {
+        self.with(track, device, |h| {
+            if let Some(p) = h.info().params.get(index) {
+                h.set_param(index, (p.min + (p.max - p.min) * value as f64) as f32);
+            }
+        });
     }
 }
 
@@ -163,8 +223,12 @@ impl Plugins {
     /// Starts every plug-in in `tracks`, each on its own thread; they reach
     /// the audio thread as they come up.
     pub fn start(tracks: &[Track], rate: u32, controls: Arc<Controls>) -> Plugins {
+        let entries: Arc<Mutex<Book>> = Arc::default();
+        // Only the book: the controls holding the plug-ins (which hold the
+        // controls) would keep both alive for good.
+        controls.set_plugin_knobs(Arc::new(Knobs(entries.clone())));
         let plugins = Plugins {
-            entries: Arc::default(),
+            entries,
             controls,
             helper: helper_path(),
             rate,
@@ -322,7 +386,8 @@ impl Plugins {
                     return;
                 };
                 match result {
-                    Ok((conn, h)) => {
+                    Ok((conn, h, substitute)) => {
+                        e.substitute = substitute;
                         let on = plugins.controls.device_on(e.track, e.device);
                         let slot = Box::new(PluginSlot::new(e.device, p.instrument, on, conn));
                         plugins.controls.send(match e.inner {
@@ -533,6 +598,17 @@ impl Plugins {
         self.state_of(track, device, None)
     }
 
+    /// Why a device's plug-in doesn't sound as the set saved it: it runs as
+    /// another format of itself, from its first sound.
+    pub fn substitute(&self, track: usize, device: usize) -> Option<String> {
+        let book = self.entries.lock().ok()?;
+        book.entries
+            .iter()
+            .find(|e| e.track == track && e.device == device && e.inner.is_none())?
+            .substitute
+            .clone()
+    }
+
     /// The state of a plug-in inside the rack at `device`: chain `b`,
     /// place `d`.
     pub fn inner_state(&self, track: usize, device: usize, b: usize, d: usize) -> Option<State> {
@@ -618,19 +694,45 @@ impl Plugins {
 }
 
 /// Finds the plug-in and starts its helper with the saved sound.
+/// Starts `p` in a helper. When the format the set asked for isn't
+/// installed, the same plug-in in another format (VST3, then CLAP, then
+/// AU) starts instead, from its first sound: a saved sound is one
+/// format's own. The third value then says so.
 fn run(
     helper: &Path,
     p: &PluginRef,
     rate: u32,
-) -> Result<(opendj_plugin_host::Connection, Helper), State> {
-    let plugin = resolve(helper, p)?;
+) -> Result<(opendj_plugin_host::Connection, Helper, Option<String>), State> {
+    let (plugin, state, substitute) = match resolve(helper, p) {
+        Ok(plugin) => (plugin, p.state.as_deref().cloned(), None),
+        Err(State::Missing(why)) if p.format != PluginFormat::Named => {
+            let other = PluginRef {
+                format: PluginFormat::Named,
+                state: None,
+                ..p.clone()
+            };
+            match resolve(helper, &other) {
+                Ok(plugin) => {
+                    let note = format!(
+                        "{} as {}, from its first sound (the set's format isn't installed)",
+                        p.name,
+                        format_name(&plugin)
+                    );
+                    eprintln!("{note}");
+                    (plugin, None, Some(note))
+                }
+                Err(_) => return Err(State::Missing(why)),
+            }
+        }
+        Err(e) => return Err(e),
+    };
     let opts = opendj_plugin_host::Options {
         helper: helper.to_path_buf(),
         plugin,
         sample_rate: rate,
         max_frames: MAX_BLOCK,
         title: Some(p.name.clone()),
-        state: p.state.as_deref().cloned(),
+        state,
         picks: Vec::new(),
     };
     let started = opendj_plugin_host::spawn(&opts);
@@ -649,7 +751,19 @@ fn run(
         }
         other => other,
     };
-    started.map_err(|e| State::Failed(format!("Didn't start: {e}")))
+    started
+        .map(|(conn, h)| (conn, h, substitute))
+        .map_err(|e| State::Failed(format!("Didn't start: {e}")))
+}
+
+/// A plug-in's format, as a word.
+fn format_name(p: &Plugin) -> &'static str {
+    match p {
+        Plugin::Au { .. } => "AU",
+        Plugin::Vst3 { .. } => "VST3",
+        Plugin::Clap { .. } => "CLAP",
+        _ => "a plug-in",
+    }
 }
 
 /// Where a plug-in lives on this computer.
