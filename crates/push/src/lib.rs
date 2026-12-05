@@ -207,6 +207,7 @@ fn run(c: Arc<Controls>, stop: Arc<AtomicBool>, status: Status) {
             last_try = Instant::now();
             if let Some(mut found) = connect() {
                 let _ = found.output.send(&surface::user_mode());
+                let _ = found.output.send(&surface::poly_aftertouch(true));
                 std::thread::sleep(Duration::from_millis(20));
                 bank = surface::bank(&c);
                 for m in surface::palette(&colors[bank.min(colors.len())..]) {
@@ -287,6 +288,7 @@ fn run(c: Arc<Controls>, stop: Arc<AtomicBool>, status: Status) {
         for m in Surface::all_off() {
             let _ = k.output.send(&m);
         }
+        let _ = k.output.send(&surface::poly_aftertouch(false));
         let _ = k.output.send(&surface::live_mode());
     }
 }

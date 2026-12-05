@@ -18,7 +18,7 @@ use slint::platform::{Platform, WindowAdapter};
 use slint::{Color, ComponentHandle, ModelRc, VecModel};
 
 use super::surface::{Mode, Surface, View, RESOLUTIONS};
-use crate::control::{fader_text, pan_text, Controls, Mix};
+use crate::control::{fader_gain, fader_text, pan_text, Controls, Mix};
 use crate::sound::PARAMS;
 use crate::{PushKnob, PushMenu, PushScreen, PushTrack};
 
@@ -161,6 +161,61 @@ pub struct Renderer {
     /// The page last shown, to flash its name when it changes.
     page: Option<(View, Mode, crate::steps::Layer)>,
     toast_until: Option<Instant>,
+    meters: Meters,
+}
+
+/// The Volumes page's meters: each track's (and Main's) shown level and
+/// held peak, left and right, falling back between peaks.
+struct Meters {
+    /// By track; Main last.
+    shown: Vec<[f32; 4]>,
+    last: Instant,
+}
+
+/// Where a meter falls back to, per second: about 20 dB for the level
+/// (as the window's meters), slower for the held peak.
+const METER_FALL: f32 = 20.0 / 66.0;
+const HOLD_FALL: f32 = 6.0 / 66.0;
+
+/// A peak on the meters' scale: 0..1 over -60..+6 dB.
+pub fn meter_level(peak: f32) -> f32 {
+    if peak > 0.0 {
+        ((20.0 * peak.log10() + 60.0) / 66.0).clamp(0.0, 1.0)
+    } else {
+        0.0
+    }
+}
+
+impl Meters {
+    fn new() -> Meters {
+        Meters {
+            shown: Vec::new(),
+            last: Instant::now(),
+        }
+    }
+
+    /// Takes the peaks since last time for `tracks` tracks and Main.
+    fn update(&mut self, m: &crate::engine::Monitor, tracks: usize) {
+        let dt = self.last.elapsed().as_secs_f32().min(0.5);
+        self.last = Instant::now();
+        self.shown.resize(tracks + 1, [0.0; 4]);
+        for (t, shown) in self.shown.iter_mut().enumerate() {
+            let peaks = if t == tracks {
+                m.take_surface_main_peaks()
+            } else {
+                m.take_surface_peaks(t)
+            };
+            for side in 0..2 {
+                let now = meter_level(peaks[side]);
+                shown[side] = now.max(shown[side] - METER_FALL * dt);
+                shown[side + 2] = now.max(shown[side + 2] - HOLD_FALL * dt);
+            }
+        }
+    }
+
+    fn of(&self, index: usize) -> [f32; 4] {
+        self.shown.get(index).copied().unwrap_or([0.0; 4])
+    }
 }
 
 impl Renderer {
@@ -186,12 +241,15 @@ impl Renderer {
             frame: Frame::new(),
             page: None,
             toast_until: None,
+            meters: Meters::new(),
         })
     }
 
     /// Copies the studio's state into the screen.
     pub fn update(&mut self, c: &Controls, surface: &Surface) {
         let m = &c.monitor;
+        self.meters.update(m, c.tracks.len());
+        let meters = &self.meters;
         let selected = c.selected_track();
         let tracks: Vec<PushTrack> = c
             .tracks
@@ -235,6 +293,7 @@ impl Renderer {
                     value,
                     bipolar: false,
                     color: rgb,
+                    ..Default::default()
                 };
                 let steps = n.length / surface.resolution();
                 vec![
@@ -265,6 +324,7 @@ impl Renderer {
                             } else {
                                 color(0x5a5d62)
                             },
+                            ..Default::default()
                         }
                     })
                     .collect()
@@ -280,6 +340,7 @@ impl Renderer {
                         value: k.value,
                         bipolar: k.bipolar,
                         color: rgb,
+                        ..Default::default()
                     })
                     .collect()
             }
@@ -292,7 +353,14 @@ impl Renderer {
                     .take(8)
                     .map(|(t, info)| {
                         let x = c.mix(t, mix);
+                        let [left, right, hold_left, hold_right] = meters.of(t);
                         PushKnob {
+                            meter: mix == Mix::Volume,
+                            left,
+                            right,
+                            hold_left,
+                            hold_right,
+                            fader: meter_level(fader_gain(x)),
                             name: info.name.as_str().into(),
                             text: match mix {
                                 Mix::Volume => format!("{} dB", fader_text(x)),
@@ -311,7 +379,14 @@ impl Renderer {
                 }
                 if v.len() < 8 {
                     let x = c.main_volume();
+                    let [left, right, hold_left, hold_right] = meters.of(c.tracks.len());
                     v.push(PushKnob {
+                        meter: mix == Mix::Volume,
+                        left,
+                        right,
+                        hold_left,
+                        hold_right,
+                        fader: meter_level(fader_gain(x)),
                         name: "Main".into(),
                         text: format!("{} dB", fader_text(x)).into(),
                         value: x,
@@ -332,6 +407,7 @@ impl Renderer {
                     value,
                     bipolar: false,
                     color: color(ACCENT),
+                    ..Default::default()
                 };
                 vec![
                     knob(
@@ -507,6 +583,41 @@ impl Drop for Screen {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn meters_use_the_windows_scale() {
+        assert_eq!(meter_level(0.0), 0.0);
+        assert!((meter_level(1.0) - 60.0 / 66.0).abs() < 1e-6);
+        assert_eq!(meter_level(10.0), 1.0);
+        // The fader's notch at unity sits on 0 dB.
+        assert!((meter_level(fader_gain(crate::control::UNITY)) - 60.0 / 66.0).abs() < 1e-3);
+    }
+
+    #[test]
+    fn the_volumes_page_shows_meters_that_fall_back() {
+        let set = crate::clip::demo_set();
+        let (mut s, r) = crate::engine::Studio::new(&set, 48_000.0, 120.0);
+        let c = Controls::new(&set, &[], r.commands, r.monitor);
+        c.launch_scene(0);
+        let mut out = vec![[0.0; 2]; 512];
+        for _ in 0..400 {
+            s.process(&mut out);
+        }
+        let mut meters = Meters::new();
+        meters.update(&c.monitor, c.tracks.len());
+        let loud = (0..=c.tracks.len())
+            .map(|t| meters.of(t)[0])
+            .fold(0.0, f32::max);
+        assert!(loud > 0.3, "something plays: {loud}");
+        // Nothing new for a while: the levels fall, the held peaks slower.
+        meters.last -= std::time::Duration::from_millis(400);
+        meters.update(&c.monitor, c.tracks.len());
+        let t = (0..=c.tracks.len())
+            .max_by(|a, b| meters.of(*a)[0].total_cmp(&meters.of(*b)[0]))
+            .unwrap();
+        let [level, _, hold, _] = meters.of(t);
+        assert!(level < loud && hold > level, "{level} {hold} {loud}");
+    }
 
     #[test]
     fn frames_encode_as_push_expects() {
