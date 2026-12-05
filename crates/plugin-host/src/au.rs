@@ -540,6 +540,12 @@ impl MainThread for AuMain {
     }
 
     fn idle(&mut self) {
+        // Once the system's loop runs the main thread it already does the
+        // plugin's main-thread work; running it again from inside that
+        // loop's handler aborts the helper.
+        if crate::system_loop() {
+            return;
+        }
         // SAFETY: runs the main thread's run loop briefly; called on it.
         unsafe {
             CFRunLoopRunInMode(kCFRunLoopDefaultMode, 0.0, 1);
@@ -794,9 +800,18 @@ mod editor {
             return None;
         }
         // The answer may come later, through the main run loop.
+        // Inside the system's loop, wait in another of its common modes, so
+        // the main queue is served but the loop's own queued work (default
+        // mode only) doesn't run inside its handler.
+        let modal = NSString::from_str("NSModalPanelRunLoopMode");
+        let mode = if crate::system_loop() {
+            &*modal as *const NSString as CFStringRef
+        } else {
+            kCFRunLoopDefaultMode
+        };
         let end = std::time::Instant::now() + std::time::Duration::from_secs(3);
         while !done.get() && std::time::Instant::now() < end {
-            CFRunLoopRunInMode(kCFRunLoopDefaultMode, 0.05, 1);
+            CFRunLoopRunInMode(mode, 0.05, 1);
         }
         let controller = got.borrow_mut().take()?;
         let view: Option<Retained<AnyObject>> = msg_send![&*controller, view];
