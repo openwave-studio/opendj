@@ -1,0 +1,140 @@
+{
+  "categories": {
+    "dj": "DJ",
+    "daw": "DAW",
+    "groove": "Groove",
+    "synths": "Synths",
+    "code": "Code",
+    "tools": "Tools"
+  },
+  "apps": [
+    {
+      "name": "Mixxx",
+      "category": "dj",
+      "summary": "The long-running open-source DJ app openDJ grew out of.",
+      "licence": "GPL-2.0-or-later",
+      "platforms": "Mac, Windows, Linux",
+      "url": "https://mixxx.org"
+    },
+    {
+      "name": "xwax",
+      "category": "dj",
+      "summary": "Timecode vinyl (DVS) for Linux, lean and fast.",
+      "licence": "GPL-3.0",
+      "platforms": "Linux",
+      "url": "https://xwax.org"
+    },
+    {
+      "name": "Ardour",
+      "category": "daw",
+      "summary": "A full recording, editing and mixing studio.",
+      "licence": "GPL-2.0-or-later",
+      "platforms": "Mac, Windows, Linux",
+      "url": "https://ardour.org"
+    },
+    {
+      "name": "LMMS",
+      "category": "daw",
+      "summary": "Pattern-based beat making with built-in synths.",
+      "licence": "GPL-2.0-or-later",
+      "platforms": "Mac, Windows, Linux",
+      "url": "https://lmms.io"
+    },
+    {
+      "name": "Zrythm",
+      "category": "daw",
+      "summary": "A modern DAW built around automation.",
+      "licence": "AGPL-3.0",
+      "platforms": "Mac, Windows, Linux",
+      "url": "https://www.zrythm.org"
+    },
+    {
+      "name": "Hydrogen",
+      "category": "groove",
+      "summary": "Drum machine and pattern sequencer.",
+      "licence": "GPL-2.0-or-later",
+      "platforms": "Mac, Windows, Linux",
+      "url": "https://hydrogen-music.org"
+    },
+    {
+      "name": "Giada",
+      "category": "groove",
+      "summary": "A live loop machine for performers.",
+      "licence": "GPL-3.0",
+      "platforms": "Mac, Windows, Linux",
+      "url": "https://www.giadamusic.com"
+    },
+    {
+      "name": "Surge XT",
+      "category": "synths",
+      "summary": "Hybrid synth, as a plugin or standalone.",
+      "licence": "GPL-3.0",
+      "platforms": "Mac, Windows, Linux",
+      "url": "https://surge-synthesizer.github.io"
+    },
+    {
+      "name": "Cardinal",
+      "category": "synths",
+      "summary": "A modular rack, packed as one plugin.",
+      "licence": "GPL-3.0",
+      "platforms": "Mac, Windows, Linux",
+      "url": "https://cardinal.kx.studio"
+    },
+    {
+      "name": "Dexed",
+      "category": "synths",
+      "summary": "FM synth modelled on a classic six-operator.",
+      "licence": "GPL-3.0",
+      "platforms": "Mac, Windows, Linux",
+      "url": "https://asb2m10.github.io/dexed/"
+    },
+    {
+      "name": "Pure Data",
+      "category": "code",
+      "summary": "Visual patching for sound. Runs openDJ's Pd effects.",
+      "licence": "BSD-3-Clause",
+      "platforms": "Mac, Windows, Linux",
+      "url": "https://puredata.info"
+    },
+    {
+      "name": "SuperCollider",
+      "category": "code",
+      "summary": "A language for sound synthesis and live coding.",
+      "licence": "GPL-3.0",
+      "platforms": "Mac, Windows, Linux",
+      "url": "https://supercollider.github.io"
+    },
+    {
+      "name": "Sonic Pi",
+      "category": "code",
+      "summary": "Live-code music, made for learning.",
+      "licence": "MIT",
+      "platforms": "Mac, Windows, Linux",
+      "url": "https://sonic-pi.net"
+    },
+    {
+      "name": "Audacity",
+      "category": "tools",
+      "summary": "Record and edit audio files.",
+      "licence": "GPL-3.0",
+      "platforms": "Mac, Windows, Linux",
+      "url": "https://www.audacityteam.org"
+    },
+    {
+      "name": "Navidrome",
+      "category": "tools",
+      "summary": "Stream your own music library. openDJ can play from it.",
+      "licence": "GPL-3.0",
+      "platforms": "Server",
+      "url": "https://www.navidrome.org"
+    },
+    {
+      "name": "Carla",
+      "category": "tools",
+      "summary": "Plugin host and patchbay.",
+      "licence": "GPL-2.0-or-later",
+      "platforms": "Mac, Windows, Linux",
+      "url": "https://kx.studio/Applications:Carla"
+    }
+  ]
+}
