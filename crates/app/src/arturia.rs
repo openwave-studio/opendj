@@ -211,12 +211,18 @@ pub fn plugin_state(key: &str, file: &[u8], name: &str) -> Result<Vec<u8>, Strin
         ));
     }
     let id = key.strip_prefix("au:").ok_or("its format can't load it")?;
-    au_class_info(id, file, name)
+    au_class_info(id, "Controller State", file, name)
 }
 
 /// An Audio Unit's class info for unit `id` ("aumu:MIN4:Artu") holding
-/// `file` as its controller's state, as a binary property list.
-fn au_class_info(id: &str, file: &[u8], name: &str) -> Result<Vec<u8>, String> {
+/// `file` as its `field` (its controller's state, for Arturia's), as a
+/// binary property list.
+pub(crate) fn au_class_info(
+    id: &str,
+    field: &str,
+    file: &[u8],
+    name: &str,
+) -> Result<Vec<u8>, String> {
     let code = |s: &str| -> Result<i64, String> {
         let b = s.as_bytes();
         if b.len() != 4 {
@@ -237,7 +243,7 @@ fn au_class_info(id: &str, file: &[u8], name: &str) -> Result<Vec<u8>, String> {
     );
     d.insert("version".into(), plist::Value::Integer(0.into()));
     d.insert("name".into(), plist::Value::String(name.into()));
-    d.insert("Controller State".into(), plist::Value::Data(file.to_vec()));
+    d.insert(field.into(), plist::Value::Data(file.to_vec()));
     let mut out = Vec::new();
     plist::Value::Dictionary(d)
         .to_writer_binary(&mut out)
