@@ -8227,6 +8227,7 @@ dependencies = [
  "opendj-mcp",
  "opendj-osc",
  "opendj-plugins",
+ "opendj-push",
  "opendj-remote",
  "opendj-script",
  "opendj-studio-engine",
@@ -8433,6 +8434,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "opendj-push"
+version = "0.9.7-dev"
+dependencies = [
+ "midir",
+ "opendj-studio-engine",
+ "rtrb",
+ "rusb",
+ "slint",
+ "slint-build",
+]
+
+[[package]]
 name = "opendj-remote"
 version = "0.9.7-dev"
 dependencies = [
@@ -8477,11 +8490,11 @@ dependencies = [
  "opendj-engine",
  "opendj-library",
  "opendj-plugin-host",
+ "opendj-push",
  "opendj-studio-engine",
  "png 0.18.1",
  "rfd",
  "rtrb",
- "rusb",
  "rusty_link",
  "serde_json",
  "slint",
@@ -8512,6 +8525,7 @@ dependencies = [
 name = "opendj-tablet"
 version = "0.9.7-dev"
 dependencies = [
+ "block2 0.6.2",
  "objc2 0.6.5",
  "objc2-avf-audio",
  "objc2-foundation 0.3.2",
@@ -8520,6 +8534,9 @@ dependencies = [
  "opendj-control",
  "opendj-controllers",
  "opendj-engine",
+ "opendj-waveform",
+ "serde",
+ "serde_json",
  "slint",
  "slint-build",
 ]

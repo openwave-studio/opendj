@@ -997,7 +997,7 @@ component TempoArrows inherits VerticalLayout {
 // lit beat by beat (the downbeat white, the others in the playing phrase's
 // color), and the beat number beside them. A fixed width, so the time
 // doesn't move as the names change.
-component PhraseCounter inherits HorizontalLayout {
+export component PhraseCounter inherits HorizontalLayout {
     in property <BeatCount> count;
     in property <color> tint;
     property <color> lit: count.has-kind ? count.kind-color : tint;
@@ -2000,6 +2000,13 @@ export global PhraseBars {
     in property <int> label: 1;
 }
 
+// Smart Cues: hot cues placed from the track's phrases (Settings ›
+// Decks › Smart Cues), switched from the 2-Deck deck bar too.
+export global SmartCuesUi {
+    in property <bool> on;
+    callback toggle();
+}
+
 export global PhraseView {
     in property <bool> visible: true;
     in property <bool> waveform-visible: true;
@@ -2301,7 +2308,7 @@ export component EffectMenu inherits VerticalLayout {
         MenuIconButton {
             tip: "Plugins";
             commands: "M 8 5.5 A 2.5 2.5 0 1 1 7.99 5.5 Z M 8 1.5 L 8 3.5 M 8 12.5 L 8 14.5 M 1.5 8 L 3.5 8 M 12.5 8 L 14.5 8 M 3.4 3.4 L 4.8 4.8 M 11.2 11.2 L 12.6 12.6 M 3.4 12.6 L 4.8 11.2 M 11.2 4.8 L 12.6 3.4 M 8 3.5 A 4.5 4.5 0 1 1 7.99 3.5 Z";
-            clicked => { InstrumentsUi.open-settings(InstrumentsUi.plugins-page, 0); }
+            clicked => { InstrumentsUi.open-settings(InstrumentsUi.plugins-page, 2); }
         }
     }
     if asking: HorizontalLayout {
@@ -2393,7 +2400,7 @@ export component EffectMenu inherits VerticalLayout {
     Flickable {
         property <length> content: list.preferred-height;
         height: min(content, 420px);
-        viewport-height: content;
+        content-height: content;
         list := VerticalLayout {
             alignment: start;
             for row in tab == 0 ? EffectList.favorite-rows : EffectList.all-rows: FxMenuRow {
@@ -2923,7 +2930,7 @@ component StemPad inherits PadFace {
 }
 
 // One cell of the pad grid: flat, lit in its color while its light is on.
-component PadCell inherits PadFace {
+export component PadCell inherits PadFace {
     in property <string> group;
     in property <string> key;
     in property <string> light-key: key;
@@ -2991,7 +2998,7 @@ component KeyPad inherits PadFace {
 // A hot cue: its time (a saved loop says Loop) over a line in its
 // color, or only a dark line while it isn't set (pressing sets it).
 // Shift + press deletes a set cue, as on controllers.
-component HotcueCell inherits PadFace {
+export component HotcueCell inherits PadFace {
     in property <string> group;
     in property <int> number;
     property <int> index: Controls.resolve(group, "hotcue_" + number + "_activate");
@@ -3038,7 +3045,7 @@ component HotcueCell inherits PadFace {
 }
 
 // One press-and-release part of a LoopStepper.
-component StepperPart inherits Rectangle {
+export component StepperPart inherits Rectangle {
     in property <int> index;
     // Names it for the guided tour (see TourMark).
     in property <string> tour-id;
@@ -3619,6 +3626,92 @@ component PadPage inherits VerticalLayout {
     }
 }
 
+// SLICER's settings: what a held pad repeats and the section's length
+// (Loop or Ongoing is the side column's Loop switch).
+component SlicerMenu inherits PopupWindow {
+    in property <string> group;
+    property <int> repeat-index: Controls.resolve(group, "slicer_repeat");
+    property <int> beats-index: Controls.resolve(group, "slicer_beats");
+    property <float> repeat: Controls.value(repeat-index, Controls.tick);
+    property <float> beats: Controls.value(beats-index, Controls.tick);
+    width: 220px;
+    close-policy: close-on-click-outside;
+    Rectangle {
+        background: Theme.pill-list;
+        border-radius: 9px;
+        border-width: 1px;
+        border-color: Theme.border;
+        drop-shadow-blur: 14px;
+        drop-shadow-color: Theme.s-000000a0;
+    }
+    VerticalLayout {
+        padding: 10px;
+        spacing: 8px;
+        Text { text: "Repeat length"; color: Theme.text-dim; font-size: 11px; }
+        // A slider in four steps: 1/8, 1/4, 1/2 and 1 beat.
+        HorizontalLayout {
+            spacing: 10px;
+            track := Rectangle {
+                height: 24px;
+                horizontal-stretch: 1;
+                property <length> span: self.width - 16px;
+                // 0 to 3: the step shown (while dragging, where the finger is).
+                property <int> step: ta.pressed ? ta.drag-step : (repeat <= 0.125 ? 0 : repeat <= 0.25 ? 1 : repeat <= 0.5 ? 2 : 3);
+                Rectangle { x: 8px; y: 11px; width: track.span; height: 2px; border-radius: 1px; background: Theme.panel-raised.brighter(0.3); }
+                Rectangle { x: 8px; y: 11px; width: track.span * track.step / 3; height: 2px; border-radius: 1px; background: Theme.accent; }
+                for i in 4: Rectangle {
+                    x: 8px + track.span * i / 3 - 2px;
+                    y: 10px;
+                    width: 4px;
+                    height: 4px;
+                    border-radius: 2px;
+                    background: i <= track.step ? Theme.accent : Theme.panel-raised.brighter(0.5);
+                }
+                Rectangle {
+                    x: 8px + track.span * track.step / 3 - 6px;
+                    y: 6px;
+                    width: 12px;
+                    height: 12px;
+                    border-radius: 6px;
+                    background: Theme.accent;
+                }
+                ta := TouchArea {
+                    mouse-cursor: pointer;
+                    property <int> drag-step: round(clamp((self.mouse-x - 8px) / max(track.span, 1px), 0, 1) * 3);
+                    pointer-event(e) => {
+                        if e.button == PointerEventButton.left && e.kind == PointerEventKind.up {
+                            Controls.set-value(repeat-index, [0.125, 0.25, 0.5, 1][self.drag-step]);
+                        }
+                    }
+                }
+            }
+            Text {
+                width: 44px;
+                text: SlicerText.repeat(repeat) + (repeat >= 1 ? " beat" : "");
+                color: Theme.text;
+                font-size: 12px;
+                font-weight: 500;
+                horizontal-alignment: right;
+                vertical-alignment: center;
+            }
+        }
+        Text { text: "Range"; color: Theme.text-dim; font-size: 11px; }
+        SegmentBar {
+            choices: ["4 beats", "8 beats"];
+            chosen: beats < 6 ? 0 : 1;
+            even: true;
+            picked(i) => { Controls.set-value(beats-index, i == 0 ? 4 : 8); }
+        }
+    }
+}
+
+global SlicerText {
+    // A repeat length in beats as a fraction: ⅛, ¼, ½ or 1.
+    pure public function repeat(beats: float) -> string {
+        return beats <= 0.125 ? "⅛" : beats <= 0.25 ? "¼" : beats <= 0.5 ? "½" : "1";
+    }
+}
+
 // The open page's setting, under its pads: Bank, ×1, Match or Roll.
 component PadSetting inherits HorizontalLayout {
     in property <string> group;
@@ -3628,6 +3721,9 @@ component PadSetting inherits HorizontalLayout {
     callback set-panel(panel: int);
     property <int> sampler-page-index: Controls.resolve(group, "sampler_page");
     property <int> sampler-page: Controls.value(sampler-page-index, Controls.tick);
+    property <int> slicer-loop-index: Controls.resolve(group, "slicer_loop");
+    property <bool> slicer-loop: Controls.value(slicer-loop-index, Controls.tick) > 0;
+    property <float> slicer-repeat: Controls.value(Controls.resolve(group, "slicer_repeat"), Controls.tick);
     spacing: 4px;
     // Sampler: its two banks of eight, a press stepping on.
     if page == 3: SwitchPill {
@@ -3661,6 +3757,23 @@ component PadSetting inherits HorizontalLayout {
             Controls.set-value(Controls.resolve(group, "sync_key"), 0);
         }
     }
+    // Slicer: what a held pad repeats (▾ for the section's settings), and
+    // Loop or Ongoing.
+    if page == 10: SwitchPill {
+        text: "Repeat " + SlicerText.repeat(slicer-repeat) + " ▾";
+        on: false;
+        height: 24px;
+        font-size: 11px;
+        clicked => { slicer-menu.show(); }
+    }
+    if page == 10: SwitchPill {
+        text: "Loop";
+        on: slicer-loop;
+        height: 24px;
+        font-size: 11px;
+        clicked => { Controls.toggle(slicer-loop-index); }
+    }
+    slicer-menu := SlicerMenu { group: root.group; y: 28px; }
     // Beat Loop: Roll turns the pads into loop rolls (back to where
     // the track would have been on letting go), and back.
     if page == 5 || page == 9: SwitchPill {
@@ -3729,6 +3842,9 @@ component PadSideColumn inherits VerticalLayout {
     property <float> beats: Controls.value(beats-index, Controls.tick);
     property <bool> fx-page: page == 1 || page == 6;
     property <bool> banks: page == 0 || page == 3;
+    property <int> slicer-loop-index: Controls.resolve(group, "slicer_loop");
+    property <bool> slicer-loop: Controls.value(slicer-loop-index, Controls.tick) > 0;
+    property <float> slicer-repeat: Controls.value(Controls.resolve(group, "slicer_repeat"), Controls.tick);
     width: 34px;
     spacing: 0px;
     corner := Rectangle {
@@ -3784,6 +3900,7 @@ component PadSideColumn inherits VerticalLayout {
                 }
             }
         }
+        slicer-menu := SlicerMenu { group: root.group; x: parent.width + 4px; y: parent.height + 1px; }
         grid-menu := PopupWindow {
             x: 4px;
             y: parent.height + 3px;
@@ -3839,12 +3956,17 @@ component PadSideColumn inherits VerticalLayout {
     SideCell {
         vertical-stretch: 1;
         text: banks ? "A" : page == 2 ? (jump-scale == 1 ? "×1" : jump-scale == 0.5 ? "×½" : "×¼")
-            : page == 8 ? "Match" : page == 5 || page == 9 ? "Roll" : "";
+            : page == 8 ? "Match" : page == 5 || page == 9 ? "Roll"
+            : page == 10 ? SlicerText.repeat(slicer-repeat) + " ▾" : "";
         on: page == 0 ? cue-bank == 0 : page == 3 ? sampler-page == 0 : page == 2 ? jump-scale < 1 : page == 9;
         tip: page == 0 ? "Hot cues 1–8" : page == 3 ? "Samples 1–8" : page == 2 ? "Jump size: full, half, quarter"
-            : page == 8 ? "Match the other deck's key" : page == 5 || page == 9 ? "Loop roll" : "";
+            : page == 8 ? "Match the other deck's key" : page == 5 || page == 9 ? "Loop roll"
+            : page == 10 ? "Repeat length, range and loop" : "";
         clicked => {
-            if page == 0 {
+            if page == 10 {
+                HoverTip.shown = false;
+                slicer-menu.show();
+            } else if page == 0 {
                 Controls.set-value(Controls.resolve(group, "hotcue_page"), 0);
             } else if page == 3 {
                 Controls.set-value(sampler-page-index, 0);
@@ -3861,11 +3983,13 @@ component PadSideColumn inherits VerticalLayout {
     Rectangle { height: 1px; background: Theme.key-bed; }
     SideCell {
         vertical-stretch: 1;
-        text: banks ? "B" : "";
-        on: page == 0 ? cue-bank == 1 : page == 3 && sampler-page == 1;
-        tip: page == 0 ? "Hot cues 9–16" : page == 3 ? "Samples 9–16" : "";
+        text: banks ? "B" : page == 10 ? "Loop" : "";
+        on: page == 0 ? cue-bank == 1 : page == 3 ? sampler-page == 1 : page == 10 && slicer-loop;
+        tip: page == 0 ? "Hot cues 9–16" : page == 3 ? "Samples 9–16" : page == 10 ? (slicer-loop ? "Loop the section" : "Ongoing: the section moves on with the track") : "";
         clicked => {
-            if page == 0 {
+            if page == 10 {
+                Controls.toggle(slicer-loop-index);
+            } else if page == 0 {
                 Controls.set-value(Controls.resolve(group, "hotcue_page"), 1);
             } else if page == 3 {
                 Controls.set-value(sampler-page-index, 1);
@@ -3990,7 +4114,7 @@ export component Pads inherits HorizontalLayout {
     property <int> cue-bank: Controls.value(hotcue-page-index, Controls.tick);
     property <bool> hold: false;
     property <bool> hold2: false;
-    // A Hot cues page is open (the bar shows ✦ Auto cues).
+    // A Hot cues page is open (the bar shows ✦ Smart Cues).
     out property <bool> on-hotcues: page == 0 || (two && page2 == 0);
     // The open page has a setting (Bank, ×1, Match, Roll).
     property <bool> has-setting: page == 2 || page == 3 || page == 5 || page == 8 || page == 9
@@ -4173,7 +4297,7 @@ export component TempoStep inherits Rectangle {
 
 // Key lock as a slim padlock beside the tempo fader: grey while off, lilac
 // while on; a click switches it.
-component KeyLockIcon inherits Rectangle {
+export component KeyLockIcon inherits Rectangle {
     in property <string> group;
     property <int> index: Controls.resolve(group, "keylock");
     property <bool> on: Controls.value(index, Controls.tick) > 0;
@@ -4365,10 +4489,8 @@ export component TempoPanelMenu inherits Rectangle {
     property <float> bpm: Controls.value(Controls.resolve(group, "bpm"), Controls.tick);
     property <int> keylock-index: Controls.resolve(group, "keylock");
     // The track's own BPM where it plays: the BPM heard over the speed
-    // the tempo fader gives (speed = 1 + rate × range × rate_dir).
-    property <float> speed: 1 + Controls.value(rate-index, Controls.tick)
-        * Controls.value(Controls.resolve(group, "rateRange"), Controls.tick)
-        * Controls.value(Controls.resolve(group, "rate_dir"), Controls.tick);
+    // it plays at (the engine's, as sync can go past the fader's range).
+    property <float> speed: Controls.value(Controls.resolve(group, "speed"), Controls.tick);
     property <float> track-bpm: speed > 0 ? bpm / speed : 0;
     property <int> mode-index: Controls.resolve(group, "beats_mode");
     property <int> mode: Controls.value(mode-index, Controls.tick);
@@ -4716,7 +4838,7 @@ component BarSegment inherits Rectangle {
 }
 
 // The 2-Deck deck's bar along its foot, from the tempo column to the jog:
-// SYNC under the tempo fader, ✦ Auto cues (Hot cues only), then
+// SYNC under the tempo fader, ✦ Smart Cues (Hot cues only), then
 // the loop and Instrumental | Acapella on the inner side. Segments keep
 // their widths; the space between them takes the rest, and labels go when
 // it runs out. Deck B is the mirror image.
@@ -4742,7 +4864,7 @@ component DeckBar inherits Rectangle {
     }
     Rectangle { y: 1px; height: 1px; background: Theme.key-hi; }
     Rectangle { y: 0px; height: 1px; background: Theme.key-bed; }
-    // SYNC and Auto cues from the outer edge in.
+    // SYNC and Smart Cues from the outer edge in.
     SyncButton {
         x: mirrored ? root.width - root.sync-w : 0px;
         y: 1px;
@@ -4762,10 +4884,12 @@ component DeckBar inherits Rectangle {
         width: root.auto-w;
         height: root.height - 1px;
         icon: "✦";
-        text: "Auto cues";
+        text: "Smart Cues";
         compact: root.compact;
-        tip: "Auto cues";
-        tip-body: "Fill the pads from the track's phrases. (Not hooked up yet.)";
+        on: SmartCuesUi.on;
+        tip: "Smart Cues";
+        tip-body: "Hot cues placed from the track's phrases: Start, Intro end, All in, Build, Drop, Break, Drop 2 and Outro. Your own cues stay. They're saved once you change one.";
+        clicked => { SmartCuesUi.toggle(); }
     }
     if hotcues: Rectangle { x: mirrored ? root.width - root.sync-w - 2px - root.auto-w : root.sync-w + 1px + root.auto-w; y: 1px; width: 1px; background: Theme.key-bed; }
     // The loop and the stem buttons on the inner side.
@@ -9622,7 +9746,7 @@ component LivePanel inherits Rectangle {
         HorizontalLayout {
             alignment: center;
             GrooveButton {
-                text: live == 3 ? "Settings › Plugins" : "Settings › Audio";
+                text: live == 3 ? "Settings › Instruments & plugins" : "Settings › Audio";
                 width: 150px;
                 clicked => {
                     if live == 3 {
@@ -9926,7 +10050,7 @@ export component LiveStrip inherits Rectangle {
         HorizontalLayout {
             alignment: center;
             GrooveButton {
-                text: live == 3 ? "Settings › Plugins" : "Settings › Audio";
+                text: live == 3 ? "Settings › Instruments & plugins" : "Settings › Audio";
                 width: 140px;
                 clicked => {
                     if live == 3 {

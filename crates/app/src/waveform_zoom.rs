@@ -1,4 +1,4 @@
-//! The large waveforms' zoom: twenty steps of 5%, shared by every large scrolling
+//! The large waveforms' zoom: twenty steps, shown as 5% to 100%, shared by every large scrolling
 //! waveform in every layout, Prep's included, so beats sit the same
 //! distance apart on every deck and the zoom stays put when the layout
 //! changes. Deck overviews and mini waveforms keep showing the whole track.
@@ -28,14 +28,14 @@ use crate::{settings, AppWindow, WaveZoom, NUM_DECKS};
 
 /// The steps, 1 (widest) to `LEVELS` (tightest), shown as 5% to 100%.
 pub const LEVELS: i32 = 20;
-/// The step it starts on, and goes back to on reset: 40%.
+/// The step it starts on (40%), and goes back to on reset.
 pub const DEFAULT_LEVEL: i32 = 8;
 /// Track seconds across a large waveform at [`DEFAULT_LEVEL`].
 pub const DEFAULT_SECONDS: f64 = 10.0;
-/// How much wider each step out is (the square root of 1.5, so two steps
-/// are the 1.5 of the first version's ten): about 34 s across at step 1,
-/// under a second at step 20, tight enough to set a grid on a kick by eye.
-const STEP: f64 = 1.224_744_871_391_589;
+/// How much wider each step out is: about 75 s across at step 1 (a long
+/// blend's worth), about a third of a second at step 20, where each cycle
+/// of a kick's bass shows. The 28-step version's ends, in twenty steps.
+const STEP: f64 = 1.333_882_188_926_256_7;
 /// How long the waveforms take to stretch to a new step.
 const GLIDE: Duration = Duration::from_millis(150);
 /// How quickly the zoom follows the wheel, trackpad or a drag: short, so it
@@ -44,9 +44,16 @@ const FOLLOW: Duration = Duration::from_millis(90);
 /// How long the wheel, trackpad or a drag must rest before the zoom settles
 /// on the nearest step.
 const SETTLE: Duration = Duration::from_millis(180);
-const SETTING: &str = "waveform_zoom_steps";
-/// The first version's ten steps, each two of these.
+const SETTING: &str = "waveform_zoom_step";
+/// The 28-step version's step, each √1.5 tighter, 10 s at 11.
+const LEVEL_SETTING: &str = "waveform_zoom_level";
+/// The first twenty-step version's step: three fewer out than the 28, so
+/// its 1 was the 28's 4.
+const STEPS_SETTING: &str = "waveform_zoom_steps";
+/// The first version's ten steps, each two of the first twenty.
 const OLD_SETTING: &str = "waveform_zoom";
+/// The older versions' step: √1.5, ten seconds at 11 of 28.
+const OLD_STEP: f64 = 1.224_744_871_391_589;
 
 /// Track seconds across a large waveform at `level`, at normal speed;
 /// between steps while gliding.
@@ -251,15 +258,21 @@ fn clamp(level: i32) -> i32 {
     level.clamp(1, LEVELS)
 }
 
-/// The saved step: the twenty-step one, else the first version's ten-step
-/// one doubled (its 40% is this one's 40%).
+/// The saved step: this version's, else the nearest to the width an older
+/// version's step had (28 steps; before that twenty, three fewer out;
+/// first ten, each two of those).
 fn saved(settings: &serde_json::Value) -> i32 {
     if let Some(n) = settings[SETTING].as_f64() {
         return n.round() as i32;
     }
-    settings[OLD_SETTING]
+    let old = settings[LEVEL_SETTING]
         .as_f64()
-        .map_or(DEFAULT_LEVEL, |n| n.round() as i32 * 2)
+        .or_else(|| settings[STEPS_SETTING].as_f64().map(|n| n + 3.0))
+        .or_else(|| settings[OLD_SETTING].as_f64().map(|n| n * 2.0 + 3.0));
+    old.map_or(DEFAULT_LEVEL, |n| {
+        let width = DEFAULT_SECONDS * OLD_STEP.powf(11.0 - n.round());
+        clamp((DEFAULT_LEVEL as f64 + (DEFAULT_SECONDS / width).ln() / STEP.ln()).round() as i32)
+    })
 }
 
 fn level() -> i32 {
@@ -353,11 +366,23 @@ mod tests {
     }
 
     #[test]
-    fn the_first_versions_zoom_keeps_its_width() {
-        assert_eq!(saved(&serde_json::json!({ "waveform_zoom": 6 })), 12);
+    fn earlier_versions_zoom_keeps_its_width() {
+        use serde_json::json;
+        // Every older default (ten seconds) is this one's default.
+        assert_eq!(saved(&json!({ "waveform_zoom_level": 11 })), DEFAULT_LEVEL);
+        assert_eq!(saved(&json!({ "waveform_zoom_steps": 8 })), DEFAULT_LEVEL);
+        assert_eq!(saved(&json!({ "waveform_zoom": 4 })), DEFAULT_LEVEL);
+        // The 28 steps' ends are this one's ends.
+        assert_eq!(saved(&json!({ "waveform_zoom_level": 1 })), 1);
+        assert_eq!(saved(&json!({ "waveform_zoom_level": 28 })), LEVELS);
+        // The newest setting wins.
         assert_eq!(
-            saved(&serde_json::json!({ "waveform_zoom": 6, "waveform_zoom_steps": 9 })),
-            9
+            saved(&json!({ "waveform_zoom_level": 20, "waveform_zoom_step": 12 })),
+            12
+        );
+        assert_eq!(
+            saved(&json!({ "waveform_zoom_steps": 9, "waveform_zoom_level": 20 })),
+            saved(&json!({ "waveform_zoom_level": 20 }))
         );
         assert_eq!(saved(&serde_json::Value::Null), DEFAULT_LEVEL);
     }
@@ -381,8 +406,8 @@ mod tests {
             let ratio = seconds(l as f64) / seconds(l as f64 + 1.0);
             assert!((ratio - STEP).abs() < 1e-9);
         }
-        assert!(seconds(1.0) > 30.0);
-        assert!(seconds(LEVELS as f64) < 1.0);
+        assert!((seconds(1.0) - 75.1).abs() < 0.1);
+        assert!(seconds(LEVELS as f64) < 0.32);
     }
 
     #[test]

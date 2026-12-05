@@ -325,9 +325,11 @@ impl PhraseKind {
     }
 }
 
-/// Tempo sections the shader draws at once: enough for any view, since a
-/// section is at least a few beats long.
-pub const GRID_SECTIONS: usize = 4;
+/// Tempo sections the shader draws at once. A section is at least four
+/// beats long, so the widest zoom (about 75 s) can hold dozens of them on a
+/// drifting grid: with too few, the grid past the last one was drawn at its
+/// tempo and slid each time the play position crossed into a new section.
+pub const GRID_SECTIONS: usize = 64;
 
 /// Where a stretch of steady beats starts, its tempo, and the number of its
 /// first beat (beat 0 is a bar line, then every fourth).
@@ -378,10 +380,10 @@ struct Params {
     high_color: [f32; 4],
     background: [f32; 4],
     hotcues: [[f32; 4]; 4],
-    grid_start: [f32; 4],
-    grid_beat: [f32; 4],
-    grid_index: [f32; 4],
-    grid_bar: [f32; 4],
+    grid_start: [[f32; 4]; GRID_SECTIONS / 4],
+    grid_beat: [[f32; 4]; GRID_SECTIONS / 4],
+    grid_index: [[f32; 4]; GRID_SECTIONS / 4],
+    grid_bar: [[f32; 4]; GRID_SECTIONS / 4],
     /// The text atlas: cell width and height, the digits' advance and
     /// height, in atlas pixels.
     digit: [f32; 4],
@@ -460,7 +462,8 @@ struct Params {
     /// The scope right of the play line: [`SCOPE_POINTS`] samples, oldest
     /// first, from -1 to 1.
     scope: [[f32; 4]; SCOPE_POINTS / 4],
-    /// x: the scope's backdrop (see [`ScopeBackdrop`]).
+    /// x: the scope's backdrop (see [`ScopeBackdrop`]); y: 1 to scroll in
+    /// whole pixels (see [`SNAP_PIXELS_PER_SECOND`]).
     look_extra: [f32; 4],
     /// The key a phrase's flag shows after its name (see [`KeyLabel::code`]),
     /// 0 for none.
@@ -1037,9 +1040,6 @@ pub struct WaveformView {
     detail: detail::Columns,
     detail_texture: wgpu::Texture,
     detail_upload: Vec<[f32; 2]>,
-    /// Draws the real wave at every zoom, not only zoomed right in (see
-    /// [`WaveformView::set_real_wave`]).
-    real_wave: bool,
 }
 
 impl WaveformView {
@@ -1078,16 +1078,7 @@ impl WaveformView {
             detail: detail::Columns::default(),
             detail_texture,
             detail_upload: Vec::new(),
-            real_wave: false,
         }
-    }
-
-    /// The Wave panel's Shape: Real wave draws a scrolling view from the
-    /// track's own samples at every zoom up to [`REAL_WAVE_MAX_BINS_PER_PIXEL`]
-    /// (each column from its lowest to its highest sample, never
-    /// mirrored); otherwise only zoomed right in. Overviews ignore it.
-    pub fn set_real_wave(&mut self, on: bool) {
-        self.real_wave = on;
     }
 
     /// The track's audio, for drawing the real wave when a scrolling view
@@ -1271,10 +1262,10 @@ impl WaveformView {
             high_color: self.palette.high,
             background: self.palette.background,
             hotcues: [[-1.0; 4]; 4],
-            grid_start: [0.0; 4],
-            grid_beat: [0.0; 4],
-            grid_index: [0.0; 4],
-            grid_bar: [0.0; 4],
+            grid_start: [[0.0; 4]; GRID_SECTIONS / 4],
+            grid_beat: [[0.0; 4]; GRID_SECTIONS / 4],
+            grid_index: [[0.0; 4]; GRID_SECTIONS / 4],
+            grid_bar: [[0.0; 4]; GRID_SECTIONS / 4],
             digit: renderer.digits.metrics,
             level_offset: track.map_or([[0; 4]; 4], |t| t.level_offset),
             level_len: track.map_or([[0; 4]; 4], |t| t.level_len),
@@ -1376,6 +1367,10 @@ impl WaveformView {
                 Mode::Overview => num_bins as f64 / w as f64,
             };
             params.bins_per_pixel = bins_per_pixel as f32;
+            // Whole pixels only where the picture moves a few a frame.
+            if bins_per_second / bins_per_pixel >= SNAP_PIXELS_PER_SECOND {
+                params.look_extra[1] = 1.0;
+            }
             let play_bin = f.play_seconds * bins_per_second;
             // Not rounded to whole pixels: the shader keeps each column on the
             // same slices and moves the picture smoothly between pixels.
@@ -1384,11 +1379,13 @@ impl WaveformView {
                 if section.bpm <= 0.0 {
                     break;
                 }
-                params.grid_start[k] = to_bin(section.seconds);
-                params.grid_beat[k] = to_bin(60.0 / section.bpm);
+                let (r, c) = (k / 4, k % 4);
+                params.grid_start[r][c] = to_bin(section.seconds);
+                params.grid_beat[r][c] = to_bin(60.0 / section.bpm);
                 // Only the bar position matters, which keeps the float exact.
-                params.grid_index[k] = section.beat.rem_euclid(4.0) as f32;
-                params.grid_bar[k] = ((section.beat - f.first_bar_beat) / 4.0).floor() as f32 + 1.0;
+                params.grid_index[r][c] = section.beat.rem_euclid(4.0) as f32;
+                params.grid_bar[r][c] =
+                    ((section.beat - f.first_bar_beat) / 4.0).floor() as f32 + 1.0;
                 params.grid_count = k as u32 + 1;
             }
             params.cue_bin = f.cue.map(to_bin).unwrap_or(-1.0);
@@ -1534,17 +1531,25 @@ impl WaveformView {
                 && !self.live
                 && self.style != Style::Bands
                 && !stems
-                && (w < DETAIL_FROM_BINS_PER_PIXEL
-                    || (self.real_wave && w < REAL_WAVE_MAX_BINS_PER_PIXEL))
+                && w < DETAIL_FROM_BINS_PER_PIXEL
                 && w > 0.0
         }) else {
             return;
         };
         // The column at the left edge, as the shader's view_bin() snaps
-        // the picture (WGSL's round() rounds halves to even).
+        // the picture (WGSL's round() rounds halves to even), or the one
+        // under it while it glides between pixels; then each pixel also
+        // reads the column after its own.
         let cx = params.size[0] * params.needle;
-        let first = (params.play_bin / w - cx).round_ties_even() as i64;
-        let count = (self.size.0 as usize).min((DETAIL_ROW * DETAIL_ROWS) as usize);
+        let at = params.play_bin / w - cx;
+        let snapped = params.look_extra[1] > 0.5;
+        let first = if snapped {
+            at.round_ties_even()
+        } else {
+            at.floor()
+        } as i64;
+        let count =
+            (self.size.0 as usize + usize::from(!snapped)).min((DETAIL_ROW * DETAIL_ROWS) as usize);
         let cols = self.detail.update(first, count, w, bins_per_second);
         let rows = count.div_ceil(DETAIL_ROW as usize);
         self.detail_upload.clear();
@@ -1570,8 +1575,8 @@ impl WaveformView {
                 depth_or_array_layers: 1,
             },
         );
-        // 2: drawn at every zoom (Real wave); 1: faded in zoomed right in.
-        params.detail = if self.real_wave { 2.0 } else { 1.0 };
+        // Faded in zoomed right in (`close_zoom` in the shader).
+        params.detail = 1.0;
         params.detail_scale = 1.0 / top;
     }
 }
@@ -1583,10 +1588,12 @@ const DETAIL_ROWS: u32 = 4;
 /// The real wave is drawn below this many slices a pixel, fading in to
 /// 1 (`close_zoom` in the shader).
 const DETAIL_FROM_BINS_PER_PIXEL: f32 = 4.0;
-/// Real wave draws from the samples up to this many slices (milliseconds)
-/// a pixel: about 32 bars across a wide deck at 120 BPM. Wider, the
-/// summary: a column would read too much audio for little gain.
-pub const REAL_WAVE_MAX_BINS_PER_PIXEL: f32 = 40.0;
+/// Scrolling at least this many screen pixels a second of track, the
+/// picture moves in whole pixels, crisp each frame. Slower (the widest
+/// zooms, under about two pixels a frame) whole pixels came unevenly, one
+/// frame in three or four standing still, each deck on different frames,
+/// so the waveforms seemed to shake: there it glides between pixels.
+const SNAP_PIXELS_PER_SECOND: f64 = 120.0;
 
 fn detail_texture(device: &wgpu::Device, width: u32, height: u32) -> wgpu::Texture {
     device.create_texture(&wgpu::TextureDescriptor {

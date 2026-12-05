@@ -1,6 +1,8 @@
-//! Ableton Push 2 as the studio's controller, with no Live running: pads
-//! launch clips or play the selected instrument, the encoders work the
-//! device and mixer, and the screen shows what they turn.
+//! Ableton Push 2 as a controller for openDJ Studio's engine, with no Live
+//! running: pads launch clips or play the selected instrument, the encoders
+//! work the device and mixer, and the screen shows what they turn. Shared by
+//! openDJ Studio and openDJ's Session deck: either one hands Push a
+//! [`Controls`] and it drives that set.
 //!
 //! Push has two MIDI ports. Live uses the first; other software uses the
 //! User port, after switching Push to User mode with a SysEx message. The
@@ -9,6 +11,12 @@
 
 pub mod display;
 pub mod surface;
+
+// The screen's Slint components (`ui/push.slint`).
+slint::include_modules!();
+
+// The engine's modules, under the paths the surface uses.
+use opendj_studio_engine::{clip, control, devices, engine, rack, scale, sound, steps};
 
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc;
@@ -199,6 +207,7 @@ fn run(c: Arc<Controls>, stop: Arc<AtomicBool>, status: Status) {
             last_try = Instant::now();
             if let Some(mut found) = connect() {
                 let _ = found.output.send(&surface::user_mode());
+                let _ = found.output.send(&surface::poly_aftertouch(true));
                 std::thread::sleep(Duration::from_millis(20));
                 bank = surface::bank(&c);
                 for m in surface::palette(&colors[bank.min(colors.len())..]) {
@@ -279,6 +288,7 @@ fn run(c: Arc<Controls>, stop: Arc<AtomicBool>, status: Status) {
         for m in Surface::all_off() {
             let _ = k.output.send(&m);
         }
+        let _ = k.output.send(&surface::poly_aftertouch(false));
         let _ = k.output.send(&surface::live_mode());
     }
 }

@@ -316,10 +316,14 @@ pub fn push_preview(path: &str) -> i32 {
     };
     let mut surface = Surface::new();
     let mut frames = Vec::new();
-    let settle = |renderer: &mut display::Renderer, surface: &Surface| {
-        // Let the animations (and the page-name toast) finish.
+    let mut settle = |renderer: &mut display::Renderer, surface: &Surface| {
+        // Let the animations (and the page-name toast) finish, with the
+        // set playing on so the Volumes page's meters move.
         let start = std::time::Instant::now();
         while start.elapsed() < std::time::Duration::from_millis(1200) {
+            for _ in 0..3 {
+                s.process(&mut out);
+            }
             renderer.update(&c, surface);
             renderer.draw();
             std::thread::sleep(std::time::Duration::from_millis(16));

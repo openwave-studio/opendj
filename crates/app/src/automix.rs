@@ -126,9 +126,8 @@ struct DeckHandles {
     play_next: ControlHandle,
     playposition: ControlHandle,
     volume: ControlHandle,
-    rate: ControlHandle,
     rate_range: ControlHandle,
-    rate_dir: ControlHandle,
+    speed: ControlHandle,
     beatsync: ControlHandle,
     loop_enabled: ControlHandle,
     eq_low: ControlHandle,
@@ -147,9 +146,8 @@ impl DeckHandles {
             play_next: get(&g, "play_next"),
             playposition: get(&g, "playposition"),
             volume: get(&g, "volume"),
-            rate: get(&g, "rate"),
             rate_range: get(&g, "rateRange"),
-            rate_dir: get(&g, "rate_dir"),
+            speed: get(&g, "speed"),
             beatsync: get(&g, "beatsync"),
             loop_enabled: get(&g, "loop_enabled"),
             eq_low: get(&eq_group(deck), "parameter1"),
@@ -158,7 +156,7 @@ impl DeckHandles {
     }
 
     fn speed(&self) -> f64 {
-        crate::speed(&self.rate, &self.rate_range, &self.rate_dir)
+        self.speed.get()
     }
 }
 

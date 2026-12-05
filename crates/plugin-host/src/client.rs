@@ -824,6 +824,16 @@ impl Helper {
         }
     }
 
+    /// Sets parameter `index` (0..32, in its own range) from the main
+    /// thread, as [`Connection::set_param`] does from the audio thread: a
+    /// control surface turning a plug-in's knob. The helper sees it on its
+    /// next block.
+    pub fn set_param(&self, index: usize, value: f32) {
+        if index < MAX_PARAMS {
+            shm::store_f32(&self.shm.header().params[index], value);
+        }
+    }
+
     /// The parameters' values as the plugin has them now, in their own
     /// ranges, and a number that changes each time they are read back
     /// (none read yet: 0). They follow the plugin's window and loaded sounds.
