@@ -101,9 +101,9 @@ The overview keeps its height.
 
 ### Waveform zoom
 
-The large scrolling waveforms zoom in twenty-eight steps, from **4%** (about
+The large scrolling waveforms zoom in twenty steps of 5%, from **5%** (about
 75 seconds across, a long blend's worth) to **100%** (about a third of a
-second, where each cycle of a kick's bass shows). They start at **39%**, ten
+second, where each cycle of a kick's bass shows). They start at **40%**, ten
 seconds across. Every large
 waveform zooms together, in every layout, so beats stay the same distance
 apart on each deck; the overviews under the decks always show the whole
@@ -119,7 +119,7 @@ track.
   goes back to 40%. They are also in **View** and in a large waveform's
   right-click menu.
 - On a controller, map **Zoom waveform in**, **Zoom waveform out**, **Reset
-  waveform zoom** or **Waveform zoom** (1 to 28).
+  waveform zoom** or **Waveform zoom** (1 to 20).
 
 The step shows for a moment on the waveform under the pointer (or the top
 one). openDJ remembers it for next time. Decks playing an input, an

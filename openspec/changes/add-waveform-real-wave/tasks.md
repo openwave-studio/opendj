@@ -26,7 +26,7 @@ Dropped with the Real wave shape (step 1.4): it shaded Real wave's columns zoome
 - [x] 5.1 Large scrolling waveforms keep headroom: the tallest peak fills 72% of the room (WAVE_TOP), all styles and zooms; the real wave up close on a linear scale
 - [x] 5.2 RGB on large waveforms: fades to grey as a sound dies away, flashes white where a hit sounds across all bands, and the lows weigh more in the colour mix so about 250 Hz reads orange
 - [x] 5.3 The real wave up close draws a thicker line (about 3 px) where the cycles crowd together, thin again at the closest
-- [x] 5.4 Zoom range 28 steps, from about 75 s across to about 0.3 s; saved steps carried over
+- [x] 5.4 Zoom range 20 steps shown as 5% to 100%, from about 75 s across to about 0.3 s; saved steps carried over
 
 ## 6. Check
 
