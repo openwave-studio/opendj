@@ -135,6 +135,10 @@ Released so far: v0.1.0 and v0.2.0 (2026-10-15, 2026-10-20) and v0.3.0 (prepared
 - [add-waveform-real-wave](changes/add-waveform-real-wave/proposal.md) (a Real wave shape for the large waveforms at every zoom, never mirrored, colour per hit, a thin line up close; a Mono style tinted by the accent, white or a custom colour and shaded by tone; then a trace texture; a user request after comparing another DJ app, issue #1325, 2026-12-02)
 - [add-key-changes](changes/add-key-changes/proposal.md) (key changes within a track: found from the key network over time, bar by bar with a Viterbi pass; the deck plays the key under the playhead, the library lists the first; labels above the overview and on the phrase flags; a user request, issue #1340, 2026-12-02)
 
+## v0.9.8 · More test releases before 1.0
+
+- [add-slicer-options](changes/add-slicer-options/proposal.md) (the slicer's repeat length (1/8 to 1 beat), a 4 or 8 beat range and Loop or Ongoing, in the pad side column; a user request after checking the slicer, 2026-12-03)
+
 ## v1.0 · Ready for any DJ switching over
 
 - [add-layout-customization](changes/add-layout-customization/proposal.md)
