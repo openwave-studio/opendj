@@ -933,6 +933,11 @@ pub fn presets(id: &str) -> Result<Vec<(String, String)>, String> {
         let unit = instantiate(comp).map_err(|r| format!("starting it failed ({r})"))?;
         let mut found = Vec::new();
         each_factory_preset(unit, |p| {
+            // AUv3 extensions start their list with a "---" placeholder
+            // numbered -1.
+            if p.presetNumber < 0 {
+                return;
+            }
             found.push((
                 cf_string(p.presetName),
                 format!("{FACTORY}{}", p.presetNumber),
