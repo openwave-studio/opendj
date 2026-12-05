@@ -1380,7 +1380,7 @@ export component DeviceBar inherits Rectangle {
             color: Look.ink;
             font-size: 10px;
             font-weight: 700;
-            rotation-angle: -90deg;
+            transform-rotation: -90deg;
             overflow: elide;
             width: parent.height - 8px;
             horizontal-alignment: center;
@@ -1391,7 +1391,7 @@ export component DeviceBar inherits Rectangle {
         y: 6px;
         width: parent.width - 34px;
         height: parent.height - 12px;
-        viewport-width: max(self.width, row.preferred-width);
+        content-width: max(self.width, row.preferred-width);
         row := HorizontalLayout {
             alignment: start;
             spacing: 6px;

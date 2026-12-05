@@ -980,7 +980,9 @@ const MASTER: f32 = 0.7;
 
 pub struct Engine {
     program: Box<Program>,
-    /// Boxed, so a track added while playing moves in without a copy.
+    /// Boxed, so a track added while playing moves in without a copy and
+    /// the audio thread never allocates or frees one.
+    #[allow(clippy::vec_box)]
     columns: Vec<Box<Column>>,
     quantize: Quantize,
     playing: bool,
