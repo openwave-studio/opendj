@@ -308,6 +308,7 @@
 [Channel1],beats_downbeat_later
 [Channel1],beats_edit
 [Channel1],beats_mode
+[Channel1],beats_none
 [Channel1],beats_reset
 [Channel1],beats_scale_double
 [Channel1],beats_scale_half
@@ -717,6 +718,7 @@
 [Channel2],beats_downbeat_later
 [Channel2],beats_edit
 [Channel2],beats_mode
+[Channel2],beats_none
 [Channel2],beats_reset
 [Channel2],beats_scale_double
 [Channel2],beats_scale_half
@@ -1126,6 +1128,7 @@
 [Channel3],beats_downbeat_later
 [Channel3],beats_edit
 [Channel3],beats_mode
+[Channel3],beats_none
 [Channel3],beats_reset
 [Channel3],beats_scale_double
 [Channel3],beats_scale_half
@@ -1535,6 +1538,7 @@
 [Channel4],beats_downbeat_later
 [Channel4],beats_edit
 [Channel4],beats_mode
+[Channel4],beats_none
 [Channel4],beats_reset
 [Channel4],beats_scale_double
 [Channel4],beats_scale_half

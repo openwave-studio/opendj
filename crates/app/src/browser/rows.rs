@@ -286,7 +286,15 @@ impl Browser {
                     columns::TITLE_ID => a.title.cmp(b.title),
                     columns::ALBUM => a.album.cmp(b.album),
                     columns::GENRE => a.genre.cmp(b.genre),
-                    columns::BPM => a.bpm.total_cmp(&b.bpm),
+                    // Music with no steady beat sorts as one group below
+                    // every tempo, not by a tempo nobody sees.
+                    columns::BPM => {
+                        let tempo = |r: &RowData| match r.local {
+                            Some(i) if library[i].info.no_beat => -1.0,
+                            _ => r.bpm,
+                        };
+                        tempo(a).total_cmp(&tempo(b))
+                    }
                     columns::KEY_ID => columns::key_order(a.key, self.camelot)
                         .cmp(&columns::key_order(b.key, self.camelot)),
                     columns::LENGTH => a.duration.total_cmp(&b.duration),
@@ -341,12 +349,10 @@ impl Browser {
                     album: r.album.into(),
                     genre: r.genre.into(),
                     length: short_time(r.duration),
-                    // ~ marks a grid in tempo sections, as VirtualDJ does.
-                    bpm: if r.bpm > 0.0 {
-                        let sections = r.local.is_some_and(|id| library[id].grid.is_dynamic());
-                        format!("{}{:.1}", if sections { "~" } else { "" }, r.bpm).into()
-                    } else {
-                        SharedString::new()
+                    bpm: match r.local {
+                        Some(id) => columns::bpm_text(&library[id]).into(),
+                        None if r.bpm > 0.0 => format!("{:.1}", r.bpm).into(),
+                        None => SharedString::new(),
                     },
                     key: show_key(r.key, self.camelot).into(),
                     key_match: self.mixes_with_deck(r.key),

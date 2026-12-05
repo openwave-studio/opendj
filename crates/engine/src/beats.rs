@@ -14,6 +14,8 @@
 /// controller, made at the deck's play position.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum GridEdit {
+    /// The DJ says the track keeps no steady beat (true) or does (`beats_none`).
+    NoBeat(bool),
     /// Moves the grid so a beat falls here (`beats_translate_curpos`).
     BeatHere,
     /// Moves the grid by this many seconds (`beats_translate_earlier`/`_later`).
@@ -78,9 +80,11 @@ impl BeatGrid {
                     .collect(),
             ),
             GridEdit::Clear => Self::default(),
-            GridEdit::Undo | GridEdit::Lock(_) | GridEdit::Reset | GridEdit::Mode(_) => {
-                self.clone()
-            }
+            GridEdit::Undo
+            | GridEdit::Lock(_)
+            | GridEdit::NoBeat(_)
+            | GridEdit::Reset
+            | GridEdit::Mode(_) => self.clone(),
         }
     }
 }

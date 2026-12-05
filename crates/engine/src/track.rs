@@ -397,6 +397,10 @@ pub struct LibraryInfo {
     pub grid_locked: bool,
     /// The analysed grid fits the beats poorly: worth checking by ear.
     pub grid_unsure: bool,
+    /// The music keeps no steady beat (the analysis found so, or the DJ
+    /// said): its tempo is not shown, and decks don't sync to it (see
+    /// [`Track::keeps_tempo`]).
+    pub no_beat: bool,
     /// How the DJ wants the track's grid to follow its tempo; None for the
     /// mode set in Settings (see [`LibraryInfo::grid_mode`]).
     pub grid_mode: Option<crate::gridfit::GridMode>,
@@ -626,6 +630,13 @@ impl MarkerKind {
 }
 
 impl Track {
+    /// Whether the track has a tempo to sync, match or follow: one, and
+    /// a steady beat. Music with no steady beat keeps its grid for
+    /// quantizing cues, but nothing syncs to it and it syncs to nothing.
+    pub fn keeps_tempo(&self) -> bool {
+        self.bpm > 0.0 && !self.info.no_beat
+    }
+
     /// The length of a beat at the main tempo.
     pub fn beat_length(&self) -> f64 {
         if self.bpm > 0.0 {

@@ -199,7 +199,7 @@ impl Decks {
             // Filled in by the caller, which keeps the decoded images.
             cover: Default::default(),
             has_cover: false,
-            bpm: if t.bpm > 0.0 {
+            bpm: if t.bpm > 0.0 && !t.info.no_beat {
                 format!("{:.1}", h.bpm.get())
             } else {
                 "--".into()
@@ -868,6 +868,8 @@ impl Gpu {
             let h = &decks.0[d];
             let grid_edit = (h.beats_edit.get_bool() || prep_deck) && !h.bpmlock.get_bool();
             self.scrolling[d].set_grid_edit(grid_edit);
+            // Music with no steady beat: a faint grid, there for quantizing.
+            self.scrolling[d].set_grid_faint(tracks[d].as_ref().is_some_and(|t| t.info.no_beat));
             if window.is_none() {
                 self.scrolling[d].set_lanes(None);
             }

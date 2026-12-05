@@ -238,6 +238,11 @@ fn grid_replaceable(track: &Track) -> bool {
 /// kept as the DJ left it, the synthesiser knows exactly where its beats
 /// are, and anything else takes the analysis.
 fn with_grid(t: &mut Track, base: &Track, analysis: &Analysis) {
+    // A grid the analysis found before keeps the analysis's word on the
+    // beat too, from beats kept since (not the DJ's, not an import's).
+    if base.info.grid_analysed && !base.info.grid_locked && analysis.neural_beats {
+        t.info.no_beat = analysis.no_beat;
+    }
     if base.info.fixed_grid || base.info.grid_locked {
         return;
     }
@@ -250,6 +255,7 @@ fn with_grid(t: &mut Track, base: &Track, analysis: &Analysis) {
         }
     }
     t.info.grid_unsure = analysis.grid_unsure;
+    t.info.no_beat = analysis.no_beat;
     t.info.grid_from = "analysis".into();
 }
 
@@ -427,13 +433,28 @@ fn edit_grid(
             l[deck] = Some(t.clone());
             return Some(t);
         }
+        // The DJ says whether the track keeps a steady beat: theirs from
+        // now on, as an edit is.
+        GridEdit::NoBeat(on) => {
+            if on == current.info.no_beat {
+                return None;
+            }
+            t.info.no_beat = on;
+            t.info.fixed_grid = true;
+            t.info.grid_from = "user".into();
+            let t = Arc::new(t);
+            l[deck] = Some(t.clone());
+            return Some(t);
+        }
         // A locked grid stays as it is.
         _ if current.info.grid_locked => return None,
         GridEdit::Mode(mode) => {
             t.info.grid_mode = Some(mode);
             let before = current.beat_grid();
             let grid = match &current.source {
-                Source::File(path) => refitted(path, &t).map(|a| (a.grid, a.grid_unsure)),
+                Source::File(path) => {
+                    refitted(path, &t).map(|a| (a.grid, (a.grid_unsure, a.no_beat)))
+                }
                 Source::Synth { .. } => None,
             };
             let (grid, unsure) = match grid {
@@ -441,7 +462,7 @@ fn edit_grid(
                 // Without the beats, Fixed can still keep the main tempo.
                 None if mode == GridMode::Fixed && before.is_dynamic() => (
                     BeatGrid::constant(before.main_bpm(current.duration), before.first_beat()),
-                    current.info.grid_unsure,
+                    (current.info.grid_unsure, current.info.no_beat),
                 ),
                 // The mode is kept for the next analysis.
                 None => {
@@ -463,7 +484,7 @@ fn edit_grid(
             t.info.fixed_grid = false;
             t.info.grid_analysed = true;
             t.info.grid_from = "analysis".into();
-            t.info.grid_unsure = unsure;
+            (t.info.grid_unsure, t.info.no_beat) = unsure;
             let t = Arc::new(t);
             l[deck] = Some(t.clone());
             return Some(t);
@@ -483,6 +504,7 @@ fn edit_grid(
             t.info.grid_analysed = true;
             t.info.grid_from = "analysis".into();
             t.info.grid_unsure = analysed.grid_unsure;
+            t.info.no_beat = analysed.no_beat;
             let t = Arc::new(t);
             l[deck] = Some(t.clone());
             return Some(t);
@@ -530,6 +552,8 @@ fn edit_grid(
     t.info.fixed_grid = true;
     t.info.grid_from = "user".into();
     t.info.grid_unsure = false;
+    // A grid the DJ set is one they hear a beat in.
+    t.info.no_beat = false;
     let t = Arc::new(t);
     l[deck] = Some(t.clone());
     Some(t)
@@ -928,6 +952,27 @@ mod tests {
         let moved = edit_grid(&loaded, 0, &open, GridEdit::Shift(0.01), 0.0).unwrap();
         assert!((moved.first_beat - 0.21).abs() < 1e-9);
         assert_eq!(moved.info.grid_from, "user");
+    }
+
+    #[test]
+    fn the_dj_says_a_track_keeps_no_steady_beat() {
+        let loaded: LoadedTracks = Default::default();
+        let mut t = (*synth::sample_library()[0]).clone();
+        t.set_grid(BeatGrid::constant(90.0, 0.2));
+        t.audio = Some(Arc::new(Audio::from_frames(44_100, vec![[0.0; 2]; 44_100])));
+        let t = Arc::new(t);
+        assert!(t.keeps_tempo());
+        loaded.write().unwrap()[1] = Some(t.clone());
+        let marked = edit_grid(&loaded, 1, &t, GridEdit::NoBeat(true), 0.0).unwrap();
+        assert!(marked.info.no_beat);
+        assert_eq!(marked.info.grid_from, "user");
+        // The grid stays for quantizing cues; nothing syncs to it.
+        assert!(marked.bpm > 0.0 && !marked.grid.is_empty());
+        assert!(!marked.keeps_tempo());
+        assert!(edit_grid(&loaded, 1, &marked, GridEdit::NoBeat(true), 0.0).is_none());
+        // Editing the grid says the track has a beat.
+        let edited = edit_grid(&loaded, 1, &marked, GridEdit::Shift(0.01), 0.0).unwrap();
+        assert!(!edited.info.no_beat);
     }
 
     #[test]

@@ -51,6 +51,11 @@ impl Browser {
                     .get(&deck_group(d), "beats_mode")
                     .expect("grid mode control")
             }),
+            deck_no_beat: std::array::from_fn(|d| {
+                registry
+                    .get(&deck_group(d), "beats_none")
+                    .expect("no-beat control")
+            }),
             key_match_range: registry
                 .get("[Controls]", "key_match_on_load")
                 .expect("key matching control"),

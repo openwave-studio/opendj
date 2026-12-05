@@ -548,6 +548,17 @@ export component TrackMenu inherits PopupWindow {
                     root.close();
                 }
             }
+            MenuSeparator {}
+            for item in [
+                { text: "No steady beat", on: true },
+                { text: "Has a steady beat", on: false },
+            ]: MenuLine {
+                text: item.text;
+                clicked => {
+                    LibraryEdit.set-no-beat(track-row, track-last, item.on);
+                    root.close();
+                }
+            }
         }
     }
     if panel == 2: ListPanel {
