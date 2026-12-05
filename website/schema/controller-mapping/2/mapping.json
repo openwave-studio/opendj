@@ -151,7 +151,7 @@
         "consumes": {
           "type": "boolean",
           "default": true,
-          "description": "Whether the modifier's own control does nothing else. false: rows on it act as well."
+          "description": "Whether the modifier's own controls do nothing else (default true, except for chord). false: rows on them act as well."
         },
         "label": { "type": "string" }
       },
@@ -181,9 +181,10 @@
         "name": { "type": "string", "description": "The control's name in the app the row came from." },
         "if": { "$ref": "#/$defs/condition" },
         "when": { "enum": ["press", "release", "long", "tap", "double"], "default": "press" },
-        "bind": { "type": "string", "pattern": "^\\[[A-Za-z0-9_]+\\],[A-Za-z0-9_.]+$", "description": "An app control: \"[Channel1],play\"." },
+        "bind": { "type": "string", "pattern": "^\\[[^\\s,]+\\],[^\\s,]+$", "description": "An app control: \"[Channel1],play\"." },
         "options": { "type": "array", "items": { "type": "string" }, "description": "Mixxx's <options> for a bind: button, switch, invert, soft-takeover, rot64, diff …" },
         "js": { "type": "string", "description": "A script function: \"PioneerDDJFLX4.jog\"." },
+        "group": { "type": "string", "description": "The group a js function is called with: \"[Channel1]\"." },
         "script": { "type": "string", "description": "An openDJscript line." },
         "takeover": { "enum": ["jump", "pickup", "scale"] },
         "range": {
@@ -192,6 +193,8 @@
           "items": false,
           "minItems": 2
         },
+        "smooth": { "type": "number", "minimum": 0, "maximum": 0.9, "description": "How much a fader or knob's moves are smoothed." },
+        "speed": { "type": "number", "minimum": 0, "description": "An encoder's steps times this; 0 for as sent." },
         "steps": { "type": "boolean" },
         "by_position": { "type": "boolean" },
         "off": { "type": "boolean" },
@@ -218,7 +221,7 @@
         "midi": true,
         "name": { "type": "string" },
         "if": { "$ref": "#/$defs/condition" },
-        "bind": { "type": "string", "pattern": "^\\[[A-Za-z0-9_]+\\],[A-Za-z0-9_.]+$" },
+        "bind": { "type": "string", "pattern": "^\\[[^\\s,]+\\],[^\\s,]+$" },
         "min": { "type": "number" },
         "max": { "type": "number" },
         "on_value": { "type": "integer", "minimum": 0, "maximum": 127 },

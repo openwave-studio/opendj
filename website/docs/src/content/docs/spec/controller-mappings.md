@@ -93,6 +93,7 @@ matches `^[a-z][a-z0-9_]*(\.[a-z0-9_]+)*$`.
 | `controls` | required | Every control by name (below). |
 | `palettes` | optional | Colour tables: palette name → colour name → the value the controller takes. |
 | `drawing` | optional | `width`, `height`, `image` (a picture from above) and `parts`: control name → `[x, y, width, height]` from the top left. |
+| `generated`, `mapping` | optional | Made by a tool (`true`, and may be written over) or checked by hand (`false`); the mapping file it was made from. |
 
 Each control:
 
@@ -106,6 +107,7 @@ Each control:
 | `encoding` | optional | For encoders and jogs: `absolute` (default), `rel64` (64 = still, 65 = one step right), `twos` (1 right, 127 left) or `signbit` (1 right, 65 left). |
 | `light` | optional | `midi` or `hid` to send; `type` `single` (on/off), `dimmable` (0-127), `palette` (a colour from `palette`) or `rgb`; `color_notes` when the colour is picked by note (note + colour value), not velocity. |
 | `deck` | optional | The deck position, for controls named by side. |
+| `of`, `mode` | optional | For a message the control sends in one of the controller's own modes (its SHIFT, a pad mode, deck 3 on a deck switch): the plain control's name and the mode's name. Such a message is a control of its own, named after the plain one with the mode added: `deck1.loop.in.shift` with `"of": "deck1.loop.in", "mode": "SHIFT"`. Editors draw it on the plain control. |
 
 ## Mappings
 
@@ -172,8 +174,9 @@ A modifier is a named value that controls set and conditions read. Each has a
 | `value` | scripts only | any number | version 1 variables |
 
 Other fields: `default` (the starting value), `saved` (kept across restarts),
-`label` (shown in editors), and `consumes` (default `true`: the modifier's own
-control does nothing else; `false` lets rows on that control act too). A
+`label` (shown in editors), and `consumes` (default `true`, except for
+`chord`: the modifier's own controls do nothing else; `false` lets rows on
+those controls act too). A
 modifier may give `midi` instead of `control` in a mapping with no device
 file.
 
@@ -239,10 +242,12 @@ A row says what one control does, on one condition.
 | `if` | optional | A condition. |
 | `when` | optional | `press` (default; for a fader or knob, every move), `release`, `long` (held 500 ms), `tap` (let go before 500 ms) or `double` (two presses within 300 ms). |
 | `bind` | one of | An app control, `"[Channel1],play"`, with `options` as Mixxx's (`button`, `switch`, `invert`, `soft-takeover`, `rot64`, `diff` …). |
-| `js` | one of | A script function, `"PioneerDDJFLX4.jog"`. |
+| `js` | one of | A script function, `"PioneerDDJFLX4.jog"`, called with `group` (`"[Channel1]"`). |
 | `script` | one of | An openDJscript line, `"deck 1 loop 4"`. |
 | `takeover` | optional | For faders and knobs: `jump` (default), `pickup` or `scale`. |
 | `range` | optional | `[low, high]`, 0 to 1: the part of the app control's range the hardware covers. |
+| `smooth` | optional | For faders and knobs: how much moves are smoothed, 0 to 0.9. |
+| `speed` | optional | For encoders: steps are multiplied by this; 0 for as sent. |
 | `steps` | optional | For an encoder row with `script`: the line gets the clicks, not a position. |
 | `by_position` | optional | The row's deck follows `deck_order`. |
 | `off` | optional | The row is kept but does nothing (imports use it for actions the app can't do). |
