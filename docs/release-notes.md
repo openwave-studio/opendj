@@ -1,4 +1,4 @@
-openDJ 0.9.7 is another test release on the way to 1.0. openDJ Studio now comes with every download and opens your recorded sets as an arrangement, which replaces the Mixed Set Editor. The 2-Deck screen gets a cleaner top bar, a labelled phrase bar you can click, a stems bar, flush pads with 16 hot cues in two banks, and a new tempo column. Waveforms can draw the real wave shape or a single Mono colour, and every lilac follows an accent colour you pick. Map mode lists what a controller maps in a table with lights you can set. Tracks that change key are followed on the deck. Stems on Macs are accurate again and HQ stems are made for you in the background. Linux plays through PipeWire, and "Collection" is now called Library.
+openDJ 0.9.7 is another test release on the way to 1.0. openDJ Studio now comes with every download and opens your recorded sets as an arrangement, which replaces the Mixed Set Editor. The 2-Deck screen gets a cleaner top bar, a labelled phrase bar you can click, a stems bar, flush pads with 16 hot cues in two banks, and a new tempo column. Waveforms get a closer look, a single-colour Mono style and steadier synced decks, and every lilac follows an accent colour you pick. Map mode lists what a controller maps in a table with lights you can set. Tracks that change key are followed on the deck. Stems on Macs are accurate again and HQ stems are made for you in the background. Linux plays through PipeWire, and "Collection" is now called Library.
 
 ## What's new
 
@@ -19,9 +19,8 @@ openDJ 0.9.7 is another test release on the way to 1.0. openDJ Studio now comes 
 
 - **Settings, regrouped**: nine pages in groups (General; Play: Audio, Decks, Mixer, Appearance; Music: Library, Sources; Gear: Controllers, Instruments & plugins) with coloured icons, small pages moved into tabs of a neighbour, and rows grouped in cards. Search finds every setting by its new place.
 - **Synced decks**: waveforms, the jog's tempo % and the phase meter follow a deck's real speed, even when sync takes it past the tempo fader's range. Zoomed out, the waveforms no longer shake and a drifting grid no longer jumps.
-- **Real wave**: Wave panel › Shape › Real wave draws the large waveforms from the track's samples at every zoom up to about 32 bars.
 - **Mono** style: one colour from dim lows to bright highs, in the accent, white or your own colour.
-- **Large waveforms, closer look**: more headroom, RGB colours that fade to grey as a sound dies away with white only at the start of a full hit, an even Real wave line at middle and close zooms, and a wider zoom range in 20 steps of 5%.
+- **Large waveforms, closer look**: more headroom, RGB colours that fade to grey as a sound dies away with white only at the start of a full hit, an even line where the real wave shows at close zooms, and a wider zoom range in 20 steps of 5%.
 - **Overviews** outline each column's peak with the highs held down, with deeper shading at the edges and kicks that glow.
 - **Accent color**: Settings › Appearance › Theme › Accent color picks one of eight colours or your own, and every lilac in the app follows.
 - **Cue marks on the track list**: the Waveform column shows hot cues, memory cues and saved loops on each mini waveform.
