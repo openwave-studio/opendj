@@ -215,7 +215,8 @@ pub const STORES_ENABLED: bool = false;
 const MATCH_CANDIDATES: usize = 8;
 
 /// The sources in the rail, in order, as saved when hidden. The rail's
-/// `names` and `source-names` in `library.slint` must list the same.
+/// `names` (library_rail.slint) and `source-names` (library.slint) must list
+/// the same.
 pub const SOURCE_NAMES: [&str; 13] = [
     "Library",
     "Files",
@@ -528,7 +529,7 @@ fn smart_node(p: &opendj_library::Playlist, depth: i32) -> Node {
     n
 }
 
-/// Folder kinds the tree draws (see `Folder` in library.slint).
+/// Folder kinds the tree draws (see `Folder` in library_state.slint).
 const KIND_FOLDER: i32 = 1;
 /// Green, in `COLOR_NAMES`: a smart list that follows the playing deck.
 const GREEN: usize = 3;

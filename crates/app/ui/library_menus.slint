@@ -1,0 +1,985 @@
+// Library menus: menu rows and backgrounds, stage lines, the match menu,
+// the list and tag panels, and the track menu.
+import { LineEdit } from "std-widgets.slint";
+import { ScrollView } from "scroll.slint";
+import { Theme } from "theme.slint";
+import { FilesUi, FixNamesUi, HealthUi, KeepGoingUi, LibraryEdit, StoreUi, StreamMatch, WantedUi } from "library_state.slint";
+
+// A line drawing for the track menu, 16 px, by name.
+component MenuIcon inherits Path {
+    in property <string> icon;
+    in property <color> color: Theme.text;
+    width: 16px;
+    height: 16px;
+    viewbox-width: 16;
+    viewbox-height: 16;
+    stroke: color;
+    stroke-width: 1.4px;
+    fill: transparent;
+    commands: icon == "plus" ? "M 8 3 L 8 13 M 3 8 L 13 8"
+        : icon == "automix" ? "M 2 4 L 11 4 M 2 8 L 8 8 M 2 12 L 8 12 M 10.5 7.5 L 14.5 10.5 L 10.5 13.5 Z"
+        : icon == "minus" ? "M 8 2 A 6 6 0 1 1 7.99 2 Z M 5 8 L 11 8"
+        : icon == "artist" ? "M 8 2.5 A 2.8 2.8 0 1 1 7.99 2.5 Z M 2.5 14.5 Q 8 6.5 13.5 14.5"
+        : icon == "album" ? "M 8 2 A 6 6 0 1 1 7.99 2 Z M 8 6.5 A 1.5 1.5 0 1 1 7.99 6.5 Z"
+        : icon == "list" ? "M 2 4 L 14 4 M 2 8 L 14 8 M 2 12 L 9 12"
+        : icon == "crate" ? "M 2 5 L 14 5 L 14 14 L 2 14 Z M 2 9.5 L 14 9.5 M 6 5 L 6 3 L 10 3 L 10 5"
+        : icon == "info" ? "M 8 2 A 6 6 0 1 1 7.99 2 Z M 8 7 L 8 11.5 M 8 4.5 L 8 5.2"
+        : icon == "deck" ? "M 8 2 A 6 6 0 1 1 7.99 2 Z M 8 7 A 1 1 0 1 1 7.99 7 Z M 8 8 L 11.5 4.5"
+        : icon == "back" ? "M 13 8 L 3.5 8 M 7.5 4 L 3.5 8 L 7.5 12"
+        : icon == "forward" ? "M 3 8 L 12.5 8 M 8.5 4 L 12.5 8 L 8.5 12"
+        : icon == "hide" ? "M 1.5 8 Q 8 1.5 14.5 8 Q 8 14.5 1.5 8 Z M 8 6.2 A 1.8 1.8 0 1 1 7.99 6.2 Z M 3 13.5 L 13 2.5"
+        : icon == "analyze" ? "M 2 7 L 2 9 M 5 4 L 5 12 M 8 6 L 8 10 M 11 2.5 L 11 13.5 M 14 6.5 L 14 9.5"
+        : icon == "stems" ? "M 8 2 L 14 5 L 8 8 L 2 5 Z M 2 8 L 8 11 L 14 8 M 2 11 L 8 14 L 14 11"
+        : icon == "folder" ? "M 2 4 L 6 4 L 7.5 5.5 L 14 5.5 L 14 13 L 2 13 Z"
+        : icon == "quarantine" ? "M 8 1.8 L 14 4 L 14 8 Q 14 12.5 8 14.5 Q 2 12.5 2 8 L 2 4 Z M 6 6 L 10 10 M 10 6 L 6 10"
+        : icon == "download" ? "M 8 2 L 8 10.5 M 4.5 7 L 8 10.5 L 11.5 7 M 3 14 L 13 14"
+        : icon == "store" ? "M 3 5.5 L 13 5.5 L 12 14 L 4 14 Z M 6 5.5 Q 6 2 8 2 Q 10 2 10 5.5"
+        : icon == "search" ? "M 7 2.5 A 4.5 4.5 0 1 1 6.99 2.5 Z M 10.3 10.3 L 14 14"
+        : icon == "play" ? "M 4.5 3 L 12.5 8 L 4.5 13 Z"
+        : icon == "fix" ? "M 3 8.5 L 6.5 12 L 13 4.5"
+        : icon == "link" ? "M 7 9 L 9 7 M 5.5 7.5 L 3.8 9.2 A 2.2 2.2 0 0 0 6.8 12.2 L 8.5 10.5 M 10.5 8.5 L 12.2 6.8 A 2.2 2.2 0 0 0 9.2 3.8 L 7.5 5.5"
+        : icon == "chevron" ? "M 6 4 L 10 8 L 6 12"
+        : "";
+}
+
+// A line of a popup menu, with an icon (or the room for one) when `icon`
+// is set, a dim `hint` on the right, and a › when it opens a side panel.
+export component MenuLine inherits Rectangle {
+    in property <string> text;
+    // Greyed out, and does nothing when clicked.
+    in property <bool> enabled: true;
+    in property <color> text-color: enabled ? Theme.text : Theme.text-dim;
+    in property <string> icon;
+    in property <string> hint;
+    in property <bool> submenu;
+    // Its side panel is open.
+    in property <bool> open;
+    callback clicked();
+    // The pointer came onto the line.
+    callback entered();
+    property <bool> hover: ta.has-hover;
+    changed hover => {
+        if hover {
+            entered();
+        }
+    }
+    height: 26px;
+    border-radius: 6px;
+    background: (ta.has-hover && enabled) || open ? Theme.n-38373d : transparent;
+    property <length> text-x: icon != "" ? 34px : 10px;
+    if icon != "": MenuIcon {
+        x: 10px;
+        icon: root.icon;
+        color: root.text-color == Theme.text ? Theme.n-d0d0d4 : root.text-color;
+    }
+    Text {
+        x: text-x;
+        width: parent.width - text-x - (submenu ? 26px : 10px) - (hint != "" ? hint-text.width + 8px : 0px);
+        text: root.text;
+        color: ta.has-hover && root.enabled && root.text-color == Theme.text ? Theme.menu-hover-text : root.text-color;
+        font-size: 13px;
+        vertical-alignment: center;
+        overflow: elide;
+    }
+    hint-text := Text {
+        x: parent.width - self.width - (submenu ? 26px : 10px);
+        width: min(self.preferred-width, parent.width * 0.42);
+        text: root.hint;
+        color: Theme.text-dim;
+        font-size: 12px;
+        vertical-alignment: center;
+        overflow: elide;
+    }
+    if submenu: MenuIcon {
+        x: parent.width - 22px;
+        icon: "chevron";
+        color: Theme.text-dim;
+    }
+    ta := TouchArea {
+        clicked => {
+            if root.enabled {
+                root.clicked();
+            }
+        }
+    }
+}
+
+// A popup menu's panel, in the titled list's look (pills.slint).
+export component MenuBackground inherits Rectangle {
+    background: Theme.pill-list;
+    border-radius: 9px;
+    border-width: 1px;
+    border-color: Theme.border;
+    drop-shadow-blur: 14px;
+    drop-shadow-color: Theme.s-000000a0;
+}
+
+export component MenuSeparator inherits Rectangle {
+    height: 9px;
+    Rectangle { height: 1px; background: Theme.border; }
+}
+
+// One stage on the track menu's stage strip, in its color: filled where
+// the track is, outlined elsewhere.
+component StageStep inherits Rectangle {
+    in property <string> text;
+    in property <bool> here;
+    in property <color> tint;
+    callback clicked();
+    height: 22px;
+    width: label.preferred-width + 16px;
+    border-radius: 11px;
+    background: here ? tint : ta.has-hover ? tint.transparentize(0.8) : transparent;
+    border-width: here ? 0px : 1px;
+    border-color: tint.transparentize(0.5);
+    label := Text {
+        text: root.text;
+        color: here ? Theme.on-selection : tint;
+        font-size: 11px;
+        font-weight: here ? 600 : 500;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+    }
+    ta := TouchArea {
+        enabled: !here;
+        mouse-cursor: here ? default : pointer;
+        clicked => { root.clicked(); }
+    }
+}
+
+// The top of the track menu, for a track at `stage` (as
+// `LibraryEdit.stage-of` numbers them): Inbox → In Prep → Play Ready, the
+// track's stage filled; a click on another moves it there.
+component StageStrip inherits HorizontalLayout {
+    in property <int> stage;
+    callback picked(stage: int);
+    height: 28px;
+    padding-left: 10px;
+    padding-right: 8px;
+    spacing: 3px;
+    alignment: start;
+    StageStep { y: 3px; text: "Inbox"; tint: Theme.stage-inbox; here: stage == 1; clicked => { picked(1); } }
+    MenuIcon { y: 9px; width: 10px; height: 10px; icon: "chevron"; color: Theme.text-dim; }
+    StageStep { y: 3px; text: "In Prep"; tint: Theme.stage-prep; here: stage == 2; clicked => { picked(2); } }
+    MenuIcon { y: 9px; width: 10px; height: 10px; icon: "chevron"; color: Theme.text-dim; }
+    StageStep { y: 3px; text: "Play Ready"; tint: Theme.stage-ready; here: stage == 3; clicked => { picked(3); } }
+}
+
+// What the stage strip can't say: which prep crate to send a track into.
+component StageLines inherits VerticalLayout {
+    in property <int> stage;
+    callback picked(stage: int, crate: int);
+    callback entered();
+    spacing: 2px;
+    if stage != 2 && stage != 3 && LibraryEdit.triage-crates.length > 0: MenuSeparator {}
+    if stage != 2 && stage != 3: VerticalLayout {
+        spacing: 2px;
+        for c[i] in LibraryEdit.triage-crates: MenuLine {
+            icon: "forward";
+            text: "Send to In Prep › " + c;
+            entered => { root.entered(); }
+            clicked => { picked(2, i); }
+        }
+    }
+}
+
+// Right-click menu on a track: rating, stages and lists.
+// Picks the collection track a streaming track is.
+export component MatchMenu inherits PopupWindow {
+    in property <int> track-row;
+    in property <bool> matched;
+    // How many rows the menu's actions take (the picked ones).
+    in property <int> count: 1;
+    // SoundCloud tracks and Mixcloud shows play on the service's own page.
+    property <string> plays-on: StoreUi.source == 8 ? "SoundCloud" : StoreUi.source == 11 ? "Mixcloud" : "";
+    callback play();
+    width: 320px;
+    close-policy: close-on-click-outside;
+    MenuBackground {}
+    VerticalLayout {
+        padding: 8px;
+        spacing: 4px;
+        if plays-on != "": MenuLine {
+            text: "Play on " + plays-on;
+            clicked => {
+                root.close();
+                root.play();
+            }
+        }
+        if plays-on != "": MenuSeparator {}
+        // Tracks the collection hasn't got: on the Wanted list, or (with a
+        // download source installed) downloaded. A store's cart joins here
+        // later.
+        if StreamMatch.fetchable: MenuLine {
+            text: count > 1 ? "Download " + count + " Tracks" : "Download";
+            clicked => {
+                StreamMatch.fetch(track-row);
+                root.close();
+            }
+        }
+        if !StreamMatch.fetchable: MenuLine {
+            text: count > 1 ? "Add " + count + " Tracks to Wanted" : "Add to Wanted";
+            clicked => {
+                WantedUi.add-tracks(track-row, track-row);
+                root.close();
+            }
+        }
+        if !StreamMatch.fetchable && StoreUi.downloads-to != "": MenuLine {
+            text: count > 1 ? "Add " + count + " Tracks to Downloads" : "Add to Downloads";
+            clicked => {
+                StoreUi.download-tracks(track-row, track-row);
+                root.close();
+            }
+        }
+        MenuSeparator {}
+        Text { text: "Match to a track in your library"; color: Theme.text-dim; font-size: 12px; }
+        LineEdit {
+            text <=> StreamMatch.query;
+            placeholder-text: "Artist or title";
+            edited(t) => { StreamMatch.search(t); }
+        }
+        for c[i] in StreamMatch.candidates: MenuLine {
+            text: c;
+            clicked => {
+                StreamMatch.pick(track-row, i);
+                root.close();
+            }
+        }
+        if StreamMatch.candidates.length == 0: Text {
+            text: "Nothing in your library matches.";
+            color: Theme.text-dim;
+            font-size: 12px;
+            height: 26px;
+            vertical-alignment: center;
+        }
+        MenuSeparator {}
+        if matched: MenuLine {
+            text: "Not in my library";
+            clicked => {
+                StreamMatch.none(track-row);
+                root.close();
+            }
+        }
+        if StreamMatch.manual: MenuLine {
+            text: "Match automatically";
+            clicked => {
+                StreamMatch.auto(track-row);
+                root.close();
+            }
+        }
+    }
+}
+
+// The track menu's side panel: the lists to add the tracks to (found by
+// typing, most recently added to first, with a new crate at the top), or
+// the lists the track is in.
+export component ListPanel inherits Rectangle {
+    // 1 = add to a list, 2 = the lists the track is in.
+    in property <int> mode;
+    in property <int> track-row;
+    in property <int> track-last;
+    // Adds the track on this deck instead of the rows (mode 1 only).
+    in property <int> deck: -1;
+    function add(index: int) {
+        if deck >= 0 {
+            LibraryEdit.add-deck-to-list(deck, index);
+        } else {
+            LibraryEdit.add-to-list(track-row, track-last, index);
+        }
+    }
+    in-out property <string> find;
+    callback done();
+    // Typing finds a list straight away, as in Spotify.
+    init => {
+        if mode == 1 {
+            find-edit.focus();
+        }
+    }
+    MenuBackground {}
+    VerticalLayout {
+        padding: 6px;
+        spacing: 2px;
+        Rectangle {
+            height: mode == 1 ? 32px : 0px;
+            visible: mode == 1;
+            border-radius: 4px;
+            background: Theme.n-2c2c30;
+            MenuIcon { x: 9px; icon: "search"; color: Theme.text-dim; }
+            find-edit := TextInput {
+                x: 32px;
+                width: parent.width - 40px;
+                height: parent.height;
+                text <=> root.find;
+                color: Theme.text;
+                font-size: 13px;
+                vertical-alignment: center;
+                single-line: true;
+                edited => { LibraryEdit.find-lists(self.text); }
+                accepted => {
+                    if LibraryEdit.list-picks.length > 0 {
+                        root.add(LibraryEdit.list-picks[0].index);
+                        root.done();
+                    }
+                }
+            }
+            if root.find == "": Text {
+                x: 32px;
+                text: "Find a list";
+                color: Theme.text-dim;
+                font-size: 13px;
+                vertical-alignment: center;
+            }
+        }
+        if mode == 1: MenuLine {
+            icon: "plus";
+            text: root.find.is-empty ? "New crate" : "New crate “" + root.find + "”";
+            clicked => {
+                if deck >= 0 {
+                    LibraryEdit.new-list-with-deck(deck, root.find);
+                } else {
+                    LibraryEdit.new-list-with(track-row, track-last, root.find);
+                }
+                root.done();
+            }
+        }
+        if mode == 1: MenuSeparator {}
+        if mode == 2: Text {
+            x: 10px;
+            height: 22px;
+            text: "In your lists";
+            color: Theme.text-dim;
+            font-size: 12px;
+            vertical-alignment: center;
+        }
+        if LibraryEdit.list-picks.length == 0: Text {
+            x: 10px;
+            height: 26px;
+            text: mode == 2 ? "Not in any of your lists." : root.find != "" ? "No list matches." : "No lists yet.";
+            color: Theme.text-dim;
+            font-size: 12px;
+            vertical-alignment: center;
+        }
+        if LibraryEdit.list-picks.length > 0: ScrollView {
+            height: min(LibraryEdit.list-picks.length * 28px, 10 * 28px);
+            VerticalLayout {
+                spacing: 2px;
+                for l in LibraryEdit.list-picks: MenuLine {
+                    icon: l.is-crate ? "crate" : "list";
+                    text: l.name;
+                    hint: l.folder;
+                    clicked => {
+                        if mode == 1 {
+                            root.add(l.index);
+                        } else {
+                            LibraryEdit.show-list(l.index);
+                        }
+                        root.done();
+                    }
+                }
+            }
+        }
+    }
+}
+
+// The track menu's Add Tag panel: tags added lately and the collection's
+// most used, a box to find one or type a new one.
+component TagPanel inherits Rectangle {
+    in property <int> track-row;
+    in property <int> track-last;
+    property <string> find;
+    callback done();
+    init => {
+        LibraryEdit.find-tags("");
+        find-edit.focus();
+    }
+    MenuBackground {}
+    VerticalLayout {
+        padding: 6px;
+        spacing: 2px;
+        Rectangle {
+            height: 32px;
+            border-radius: 4px;
+            background: Theme.n-2c2c30;
+            MenuIcon { x: 9px; icon: "search"; color: Theme.text-dim; }
+            find-edit := TextInput {
+                x: 32px;
+                width: parent.width - 40px;
+                height: parent.height;
+                text <=> root.find;
+                color: Theme.text;
+                font-size: 13px;
+                vertical-alignment: center;
+                single-line: true;
+                edited => { LibraryEdit.find-tags(self.text); }
+                accepted => {
+                    if LibraryEdit.tag-picks.length > 0 {
+                        LibraryEdit.add-tag(track-row, track-last, LibraryEdit.tag-picks[0].id, LibraryEdit.tag-picks[0].tag);
+                    } else if self.text != "" {
+                        LibraryEdit.add-tag(track-row, track-last, "tag1", self.text);
+                    }
+                    root.done();
+                }
+            }
+            if root.find == "": Text {
+                x: 32px;
+                text: "Find or type a tag";
+                color: Theme.text-dim;
+                font-size: 13px;
+                vertical-alignment: center;
+            }
+        }
+        if root.find != "": MenuLine {
+            icon: "plus";
+            text: "New tag “" + root.find + "”";
+            clicked => {
+                LibraryEdit.add-tag(track-row, track-last, "tag1", root.find);
+                root.done();
+            }
+        }
+        if LibraryEdit.tag-picks.length == 0 && root.find == "": Text {
+            x: 10px;
+            height: 26px;
+            text: "No tags yet. Type one to add it.";
+            color: Theme.text-dim;
+            font-size: 12px;
+            vertical-alignment: center;
+        }
+        if LibraryEdit.tag-picks.length > 0: ScrollView {
+            height: min(LibraryEdit.tag-picks.length * 28px, 10 * 28px);
+            VerticalLayout {
+                spacing: 2px;
+                for t in LibraryEdit.tag-picks: MenuLine {
+                    text: t.tag;
+                    hint: t.field;
+                    clicked => {
+                        LibraryEdit.add-tag(track-row, track-last, t.id, t.tag);
+                        root.done();
+                    }
+                }
+            }
+        }
+    }
+}
+
+// Right-click menu on a track, in sections by how often they're wanted:
+// the rating; playing and lists; going to the artist, album, lists and
+// info; the stages; analysis; then the file. Adding to a list opens a
+// panel at the side, as Spotify does.
+export component TrackMenu inherits PopupWindow {
+    callback change-match();
+    in property <int> track-row;
+    // The last row of a shift-click range, when the menu is for several.
+    in property <int> track-last: track-row;
+    // How many tracks the menu is for.
+    in property <int> count: 1;
+    in property <int> rating;
+    // The row is a streaming service's track, matched to the collection.
+    in property <bool> streamed;
+    // The side panel opens on the left, as the menu is near the right edge.
+    in property <bool> panel-left;
+    // The side panel shown: 0 none, 1 add to a list, 2 the lists it's in,
+    // 3 add a tag, 4 the grid mode.
+    property <int> panel;
+    property <string> find;
+    property <bool> one: count <= 1;
+    property <[string]> go-text: LibraryEdit.go-to-text(track-row);
+    property <length> menu-width: 250px;
+    property <length> panel-width: 280px;
+    function open-panel(p: int) {
+        if panel != p {
+            panel = p;
+            if p == 1 {
+                find = "";
+                LibraryEdit.find-lists("");
+            } else {
+                LibraryEdit.lists-with(track-row);
+            }
+        }
+    }
+    function pick() {
+        root.close();
+    }
+    // Where it was opened, from the top of the popup, which covers the
+    // window's height so the menu can move up to fit under the pointer.
+    in property <length> anchor-y;
+    property <length> menu-y: max(4px, min(anchor-y, root.height - col.preferred-height - 4px));
+    width: menu-width + 6px + panel-width;
+    close-policy: close-on-click-outside;
+    // The room for the side panel, when it's shut, closes the menu as
+    // outside it would.
+    TouchArea { clicked => { root.close(); } }
+    if panel == 1: ListPanel {
+        x: panel-left ? 0px : menu-width + 6px;
+        y: max(4px, min(menu-y, root.height - self.preferred-height - 4px));
+        width: panel-width;
+        height: self.preferred-height;
+        mode: 1;
+        track-row: track-row;
+        track-last: track-last;
+        find <=> root.find;
+        done => { root.close(); }
+    }
+    if panel == 3: TagPanel {
+        x: panel-left ? 0px : menu-width + 6px;
+        y: max(4px, min(menu-y, root.height - self.preferred-height - 4px));
+        width: panel-width;
+        height: self.preferred-height;
+        track-row: track-row;
+        track-last: track-last;
+        done => { root.close(); }
+    }
+    if panel == 4: Rectangle {
+        x: panel-left ? panel-width - self.width : menu-width + 6px;
+        y: max(4px, min(menu-y + grid-line.y - 6px, root.height - self.height - 4px));
+        width: 160px;
+        height: grid-col.preferred-height;
+        MenuBackground {}
+        grid-col := VerticalLayout {
+            padding: 6px;
+            spacing: 2px;
+            for item in [
+                { text: "Fixed", id: 1 },
+                { text: "Auto", id: 0 },
+                { text: "Flexible", id: 2 },
+            ]: MenuLine {
+                text: item.text;
+                clicked => {
+                    LibraryEdit.set-grid-mode(track-row, track-last, item.id);
+                    root.close();
+                }
+            }
+        }
+    }
+    if panel == 2: ListPanel {
+        x: panel-left ? 0px : menu-width + 6px;
+        y: max(4px, min(menu-y, root.height - self.preferred-height - 4px));
+        width: panel-width;
+        height: self.preferred-height;
+        mode: 2;
+        track-row: track-row;
+        track-last: track-last;
+        done => { root.close(); }
+    }
+    Rectangle {
+        x: panel-left ? panel-width + 6px : 0px;
+        y: menu-y;
+        width: menu-width;
+        height: col.preferred-height;
+        MenuBackground {}
+        col := VerticalLayout {
+            padding: 6px;
+            spacing: 2px;
+            // The stage first: moving a track along is what the menu is
+            // opened for most.
+            if LibraryEdit.stages: StageStrip {
+                stage: LibraryEdit.stage-of(track-row);
+                picked(stage) => {
+                    LibraryEdit.set-stage(track-row, track-last, stage, -1);
+                    root.close();
+                }
+            }
+            if LibraryEdit.stages: MenuSeparator {}
+            HorizontalLayout {
+                height: 28px;
+                padding-left: 10px;
+                spacing: 2px;
+                Text { text: "Rating"; color: Theme.text-dim; font-size: 12px; vertical-alignment: center; width: 48px; }
+                for n in [1, 2, 3, 4, 5]: Rectangle {
+                    width: 22px;
+                    Text { text: n <= rating ? "★" : "☆"; color: Theme.c-ffd60a; font-size: 16px; }
+                    TouchArea {
+                        clicked => {
+                            LibraryEdit.set-rating(track-row, n == rating ? 0 : n);
+                            root.close();
+                        }
+                    }
+                }
+            }
+            // Red, orange, yellow, green, cyan, blue, purple, pink, as
+            // color: searches name them; then none.
+            HorizontalLayout {
+                height: 26px;
+                padding-left: 10px;
+                // Eight swatches and none fit in the menu's width.
+                spacing: 2px;
+                Text { text: "Color"; color: Theme.text-dim; font-size: 12px; vertical-alignment: center; width: 48px; }
+                for c[i] in [Theme.f-ff3b30, Theme.f-ff9500, Theme.f-ffcc00, Theme.f-34c759, Theme.f-5ac8fa, Theme.f-007aff, Theme.f-af52de, Theme.f-ff2d55]: Rectangle {
+                    width: 17px;
+                    Rectangle {
+                        width: sw.has-hover ? 16px : 14px;
+                        height: self.width;
+                        border-radius: self.width / 2;
+                        background: c;
+                    }
+                    sw := TouchArea {
+                        clicked => {
+                            LibraryEdit.set-color(track-row, i);
+                            root.close();
+                        }
+                    }
+                }
+                Rectangle {
+                    width: 17px;
+                    Rectangle {
+                        width: 14px;
+                        height: 14px;
+                        border-radius: 7px;
+                        border-width: 1px;
+                        border-color: none-ta.has-hover ? Theme.text : Theme.text-dim;
+                    }
+                    Text { text: "×"; color: none-ta.has-hover ? Theme.text : Theme.text-dim; font-size: 11px; }
+                    none-ta := TouchArea {
+                        clicked => {
+                            LibraryEdit.set-color(track-row, -1);
+                            root.close();
+                        }
+                    }
+                }
+                Rectangle { horizontal-stretch: 1; }
+            }
+            MenuSeparator {}
+            // Playing it, and the lists.
+            if one: HorizontalLayout {
+                height: 26px;
+                padding-left: 10px;
+                spacing: 6px;
+                MenuIcon { y: 5px; icon: "deck"; color: Theme.n-d0d0d4; }
+                Text { text: "Load on Deck"; color: Theme.text; font-size: 13px; vertical-alignment: center; horizontal-stretch: 1; }
+                for d[i] in LibraryEdit.decks >= 4 ? [1, 2, 3, 4] : [1, 2]: Rectangle {
+                    y: 2px;
+                    width: 26px;
+                    height: 22px;
+                    border-radius: 4px;
+                    border-width: 1px;
+                    border-color: Theme.deck-color(i);
+                    background: dta.has-hover ? Theme.deck-color(i).with-alpha(0.35) : transparent;
+                    Text { text: d; color: Theme.text; font-size: 12px; font-weight: 600; horizontal-alignment: center; vertical-alignment: center; }
+                    dta := TouchArea {
+                        clicked => {
+                            LibraryEdit.load-on-deck(track-row, i);
+                            root.close();
+                        }
+                    }
+                }
+                Rectangle { width: 2px; }
+            }
+            MenuLine {
+                icon: "automix";
+                text: "Add to Automix";
+                entered => { panel = 0; }
+                clicked => {
+                    LibraryEdit.add-to-automix(track-row, track-last);
+                    root.close();
+                }
+            }
+            if one && KeepGoingUi.player && StoreUi.source == 0: MenuLine {
+                icon: "automix";
+                text: "Start Radio";
+                entered => { panel = 0; }
+                clicked => {
+                    KeepGoingUi.start-radio(track-row, false);
+                    root.close();
+                }
+            }
+            if one && KeepGoingUi.player && StoreUi.source == 0 && go-text[0] != "": MenuLine {
+                icon: "artist";
+                text: "Start Artist Radio";
+                hint: go-text[0];
+                entered => { panel = 0; }
+                clicked => {
+                    KeepGoingUi.start-radio(track-row, true);
+                    root.close();
+                }
+            }
+            if LibraryEdit.has-lists: MenuLine {
+                icon: "plus";
+                text: "Add to playlist";
+                submenu: true;
+                open: panel == 1;
+                entered => { open-panel(1); }
+                clicked => { open-panel(1); }
+            }
+            if StoreUi.source == 0: MenuLine {
+                icon: "fix";
+                text: one ? "Fix Names…" : "Fix Names of " + count + " Tracks…";
+                entered => { panel = 0; }
+                clicked => {
+                    FixNamesUi.start(track-row, track-last);
+                    root.close();
+                }
+            }
+            if StoreUi.source == 0: MenuLine {
+                icon: "plus";
+                text: one ? "Add Tag" : "Add Tag to " + count + " Tracks";
+                submenu: true;
+                open: panel == 3;
+                entered => { panel = 3; }
+                clicked => { panel = 3; }
+            }
+            if !LibraryEdit.has-lists && StoreUi.source == 0: MenuLine {
+                icon: "plus";
+                text: "Add to new crate";
+                entered => { panel = 0; }
+                clicked => {
+                    LibraryEdit.new-list-with(track-row, track-last, "");
+                    root.close();
+                }
+            }
+            if LibraryEdit.in-list: MenuLine {
+                icon: "minus";
+                text: "Remove from this list";
+                entered => { panel = 0; }
+                clicked => {
+                    LibraryEdit.remove-from-list(track-row);
+                    root.close();
+                }
+            }
+            if LibraryEdit.any-played(track-row, track-last): MenuLine {
+                icon: "minus";
+                text: "Mark as Not Played";
+                entered => { panel = 0; }
+                clicked => {
+                    LibraryEdit.mark-not-played(track-row, track-last);
+                    root.close();
+                }
+            }
+            if StoreUi.source == 1 && !FilesUi.in-collection(track-row): MenuLine {
+                icon: "plus";
+                text: "Add to Library";
+                entered => { panel = 0; }
+                clicked => {
+                    FilesUi.add-track(track-row);
+                    root.close();
+                }
+            }
+            if StoreUi.source == 10 && one: MenuLine {
+                icon: "analyze";
+                text: "Open in Studio";
+                entered => { panel = 0; }
+                clicked => {
+                    FilesUi.open-in-studio(track-row);
+                    root.close();
+                }
+            }
+            if StoreUi.source == 10 && one: MenuLine {
+                icon: "automix";
+                text: "Save Pair Mixes";
+                entered => { panel = 0; }
+                clicked => {
+                    FilesUi.save-pair-mixes(track-row);
+                    root.close();
+                }
+            }
+            if StoreUi.source == 10 && one: MenuLine {
+                icon: "link";
+                text: "Upload to Mixcloud";
+                entered => { panel = 0; }
+                clicked => {
+                    FilesUi.upload-mixcloud(track-row);
+                    root.close();
+                }
+            }
+            if StoreUi.source == 10 && FilesUi.mixcloud-signed-in: MenuLine {
+                icon: "minus";
+                text: "Sign Out of Mixcloud";
+                entered => { panel = 0; }
+                clicked => {
+                    FilesUi.mixcloud-sign-out();
+                    root.close();
+                }
+            }
+            if StoreUi.source == 9: MenuLine {
+                icon: "play";
+                text: "Play Album";
+                entered => { panel = 0; }
+                clicked => {
+                    LibraryEdit.play-album(track-row, false);
+                    root.close();
+                }
+            }
+            if StoreUi.source == 9: MenuLine {
+                icon: "automix";
+                text: "Add Album to Automix";
+                entered => { panel = 0; }
+                clicked => {
+                    LibraryEdit.play-album(track-row, true);
+                    root.close();
+                }
+            }
+            MenuSeparator {}
+            // Going to what's around it.
+            if one && go-text[0] != "": MenuLine {
+                icon: "artist";
+                text: "Go to Artist";
+                hint: go-text[0];
+                entered => { panel = 0; }
+                clicked => {
+                    LibraryEdit.go-to(track-row, false);
+                    root.close();
+                }
+            }
+            if one && go-text[1] != "": MenuLine {
+                icon: "album";
+                text: "Go to Album";
+                hint: go-text[1];
+                entered => { panel = 0; }
+                clicked => {
+                    LibraryEdit.go-to(track-row, true);
+                    root.close();
+                }
+            }
+            if one && LibraryEdit.has-lists: MenuLine {
+                icon: "list";
+                text: "Show in playlist";
+                submenu: true;
+                open: panel == 2;
+                entered => { open-panel(2); }
+                clicked => { open-panel(2); }
+            }
+            if one: MenuLine {
+                icon: "info";
+                text: "Show Info";
+                hint: LibraryEdit.key-for("show_info");
+                entered => { panel = 0; }
+                clicked => {
+                    LibraryEdit.show-info(track-row);
+                    root.close();
+                }
+            }
+            if LibraryEdit.stages: StageLines {
+                stage: LibraryEdit.stage-of(track-row);
+                entered => { panel = 0; }
+                picked(stage, crate) => {
+                    LibraryEdit.set-stage(track-row, track-last, stage, crate);
+                    root.close();
+                }
+            }
+            // A track of an album downloaded whole: the album moves as one.
+            if LibraryEdit.in-inbox-album(track-row): MenuLine {
+                icon: "forward";
+                text: "Move Album to Albums";
+                entered => { panel = 0; }
+                clicked => {
+                    LibraryEdit.move-row-album(track-row);
+                    root.close();
+                }
+            }
+            MenuSeparator {}
+            // Analysis, and the stores.
+            MenuLine {
+                icon: "analyze";
+                text: count > 1 ? "Analyze " + count + " Tracks" : "Analyze Track";
+                entered => { panel = 0; }
+                clicked => {
+                    LibraryEdit.analyze(track-row, track-last);
+                    root.close();
+                }
+            }
+            grid-line := MenuLine {
+                icon: "analyze";
+                text: "Grid";
+                submenu: true;
+                open: panel == 4;
+                entered => { panel = 4; }
+                clicked => { panel = 4; }
+            }
+            MenuLine {
+                icon: "stems";
+                text: "Prepare HQ Stems";
+                entered => { panel = 0; }
+                clicked => {
+                    LibraryEdit.prepare-hq-stems(track-row, track-last);
+                    root.close();
+                }
+            }
+            if streamed && one: MenuLine {
+                icon: "link";
+                text: "Change Match…";
+                entered => { panel = 0; }
+                clicked => {
+                    root.close();
+                    root.change-match();
+                }
+            }
+            if StoreUi.source == 2 && StoreUi.downloads-to != "": MenuLine {
+                icon: "download";
+                text: count > 1 ? "Download " + count + " Tracks" : "Download Track";
+                entered => { panel = 0; }
+                clicked => {
+                    StoreUi.download-tracks(track-row, track-last);
+                    root.close();
+                }
+            }
+            if StoreUi.stores: MenuLine {
+                icon: "store";
+                text: "Find in stores";
+                entered => { panel = 0; }
+                clicked => {
+                    StoreUi.find(track-row);
+                    root.close();
+                }
+            }
+            if HealthUi.check >= 0 && HealthUi.check < HealthUi.cards.length: VerticalLayout {
+                spacing: 2px;
+                MenuSeparator {}
+                for j in HealthUi.cards[HealthUi.check].menu-fixes: MenuLine {
+                    icon: "fix";
+                    text: HealthUi.cards[HealthUi.check].fixes[j];
+                    entered => { panel = 0; }
+                    clicked => {
+                        HealthUi.fix(j, track-row, track-last);
+                        root.close();
+                    }
+                }
+                if HealthUi.copies && one: MenuLine {
+                    icon: "list";
+                    text: "Show or hide its copies";
+                    entered => { panel = 0; }
+                    clicked => {
+                        HealthUi.toggle-copies(track-row);
+                        root.close();
+                    }
+                }
+                if HealthUi.copies && one: MenuLine {
+                    icon: "fix";
+                    text: "Keep this copy";
+                    entered => { panel = 0; }
+                    clicked => {
+                        HealthUi.keep-this(track-row);
+                        root.close();
+                    }
+                }
+                // Not on Ignored and Quarantine, the two cards after the checks'.
+                if HealthUi.check < HealthUi.cards.length - 2: MenuLine {
+                    icon: "hide";
+                    text: "Ignore for " + HealthUi.cards[HealthUi.check].title;
+                    entered => { panel = 0; }
+                    clicked => {
+                        HealthUi.ignore(track-row, track-last);
+                        root.close();
+                    }
+                }
+            }
+            // The file.
+            if FilesUi.has-file(track-row) || (StoreUi.source == 0 && HealthUi.can-quarantine): MenuSeparator {}
+            if FilesUi.has-file(track-row): MenuLine {
+                icon: "folder";
+                text: "Show in " + FilesUi.file-manager;
+                entered => { panel = 0; }
+                clicked => {
+                    FilesUi.reveal-track(track-row);
+                    root.close();
+                }
+            }
+            if StoreUi.source == 0 && HealthUi.can-quarantine: MenuLine {
+                icon: "quarantine";
+                text: count > 1 ? "Move " + count + " Tracks to Quarantine" : "Move to Quarantine";
+                entered => { panel = 0; }
+                clicked => {
+                    HealthUi.quarantine(track-row, track-last);
+                    root.close();
+                }
+            }
+        }
+    }
+}
