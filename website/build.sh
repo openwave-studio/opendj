@@ -8,7 +8,7 @@ cd "$(dirname "$0")"
 
 rm -rf dist
 mkdir -p dist
-cp -R index.html 404.html favicon.ico style.css home.css main.js _headers assets tutorials about releases privacy stats gear schema dist/
+cp -R index.html 404.html _redirects favicon.ico style.css home.css main.js _headers assets tutorials about releases privacy stats gear schema dist/
 
 cd docs
 npm ci --no-audit --no-fund
@@ -16,4 +16,6 @@ npm run build
 cd ..
 # The Gear page's data, from the controller list and the docs' drawings.
 python3 tools/gear.py .. dist
+# Device files, for the mapping directory's validator (functions/api/mappings).
+mkdir -p dist/gear/devices && cp ../res/controllers/devices/*.opendj-device dist/gear/devices/
 echo "Built $(find dist -type f | wc -l) files into website/dist"

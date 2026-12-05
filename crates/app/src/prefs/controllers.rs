@@ -39,6 +39,11 @@ impl Prefs {
                     choices.extend(mappings.iter().map(|(n, _)| n.clone()));
                     // Then the ones made with Quick map.
                     choices.extend(quick.iter().map(|m| m.name.clone()));
+                    // Last, the controller's page of community mappings
+                    // on opendj.app (opens the browser; picks nothing).
+                    if edit_file(c, port).is_some() {
+                        choices.push("Community mappings…".to_string());
+                    }
                 }
                 let chosen = match &choice {
                     MappingChoice::Auto | MappingChoice::Off => 0,

@@ -362,6 +362,20 @@ impl Prefs {
                                 settings::own_mappings_dir(),
                             ) {
                                 (Some(m), Some(d)) => MappingChoice::Own(own::path(&d, &m.id)),
+                                (None, _) => {
+                                    let file = self
+                                        .ports
+                                        .iter()
+                                        .find(|p| p.name == port)
+                                        .and_then(|p| edit_file(c, p));
+                                    if let Some(f) = file {
+                                        crate::sandbox::open_url(
+                                            &crate::added_mappings::directory_url(&f),
+                                        );
+                                    }
+                                    self.refresh();
+                                    return;
+                                }
                                 _ => return,
                             },
                         }
