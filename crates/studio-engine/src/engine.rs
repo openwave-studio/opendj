@@ -210,6 +210,19 @@ pub enum Command {
     /// A recompiled set, after an edit (clip editing comes in step 3).
     #[allow(dead_code)]
     Program(Box<Program>),
+    /// A new track at `at` (the ones from there on move up one), with the
+    /// clips compiled for the new list.
+    AddTrack {
+        at: usize,
+        track: NewTrack,
+        program: Box<Program>,
+    },
+    /// Takes track `at` out (the ones after move down one), with the clips
+    /// compiled for the new list.
+    RemoveTrack {
+        at: usize,
+        program: Box<Program>,
+    },
     /// A plug-in came up: it joins the track's chain.
     Attach {
         track: usize,
@@ -382,6 +395,8 @@ impl PluginSlot {
 /// to be dropped there.
 pub enum Trash {
     Program(Box<Program>),
+    /// A track taken out of the set.
+    Track(NewTrack),
     Device(Box<PluginSlot>),
     Timeline(Box<Timeline>),
 }
@@ -713,6 +728,94 @@ fn bit(track: usize) -> u32 {
     1u32.checked_shl(track as u32).unwrap_or(0)
 }
 
+/// A track's column, as `t` sets it up: placed `i`th (which seeds its
+/// random numbers) and sounding or not.
+fn column(i: usize, t: &Track, audible: bool, rate: f64) -> Column {
+    let kit = t
+        .kit
+        .as_ref()
+        .map(|k| crate::sound::KitPlayer::new(k, rate));
+    Column {
+        playing: None,
+        pending: None,
+        held: [Held { pitch: 0, off: 0.0 }; MAX_HELD],
+        held_len: 0,
+        gain: t.volume.map_or(1.0, crate::control::fader_gain),
+        gain_was: t.volume.map_or(1.0, crate::control::fader_gain),
+        arranged: true,
+        audible,
+        level: if audible { 1.0 } else { 0.0 },
+        pan: pan_gains(t.pan),
+        sends: t.sends,
+        base: sound::default_params(t.sound),
+        locked: 0,
+        stretch: (t.sound == Sound::Audio).then(|| Box::new(KeyShifter::new(rate))),
+        audio_scene: None,
+        audio_buf: if t.sound == Sound::Audio {
+            vec![[0.0; 2]; MAX_BLOCK]
+        } else {
+            Vec::new()
+        },
+        slots: {
+            let mut slots = Vec::with_capacity(MAX_SLOTS);
+            // The studio's own devices are there from the start; the
+            // plug-ins join in chain order as they come up.
+            for (d, info) in t.devices.iter().enumerate() {
+                if let Some(b) = &info.builtin {
+                    if slots.len() < MAX_SLOTS {
+                        slots.push(Box::new(PluginSlot::builtin(
+                            d,
+                            info.on,
+                            crate::devices::Device::new(b, rate),
+                        )));
+                    }
+                }
+            }
+            slots
+        },
+        midi: Vec::with_capacity(MAX_MIDI),
+        // Any track can take a plug-in later.
+        planar: vec![0.0; 4 * MAX_BLOCK],
+        routing: Routing::from(&t.io),
+        events_end: None,
+        live: Vec::with_capacity(MAX_LIVE),
+        fx_beat: 0.0,
+        rng: 0x9E37_79B9 ^ (i as u32 + 1).wrapping_mul(0x85EB_CA6B),
+        instrument: match t.sound {
+            // A set's Drum Rack plays its own samples when they loaded.
+            Sound::Drums(_) if kit.as_ref().is_some_and(|k| !k.is_empty()) => {
+                Instrument::Kit(Box::new(kit.expect("checked")))
+            }
+            Sound::Drums(kit) => Instrument::Drums(Box::new(Drums::new(kit, rate, 0.45))),
+            Sound::Bass => Instrument::Synth(Box::new(Synth::new(sound::BASS, rate))),
+            Sound::Pad => Instrument::Synth(Box::new(Synth::new(sound::PAD, rate))),
+            Sound::Lead => Instrument::Synth(Box::new(Synth::new(sound::LEAD, rate))),
+            Sound::Audio => Instrument::None,
+        },
+    }
+}
+
+/// A track made ready on the UI thread, for [`Command::AddTrack`] to put in
+/// the running set without the audio thread allocating.
+pub struct NewTrack(Box<Column>);
+
+impl NewTrack {
+    pub fn new(t: &Track, rate: f64) -> NewTrack {
+        NewTrack(Box::new(column(0, t, true, rate)))
+    }
+}
+
+/// Where track `at` goes in a bit set of tracks once a track comes in
+/// there (`insert`) or leaves it.
+fn shift_bits(mask: u32, at: usize, insert: bool) -> u32 {
+    let low = bit(at).wrapping_sub(1);
+    if insert {
+        (mask & low) | ((mask & !low) << 1)
+    } else {
+        (mask & low) | ((mask >> 1) & !low)
+    }
+}
+
 /// Where a device at `d` ends up when the one at `from` moves to `to`.
 fn moved(d: usize, from: usize, to: usize) -> usize {
     if d == from {
@@ -877,7 +980,8 @@ const MASTER: f32 = 0.7;
 
 pub struct Engine {
     program: Box<Program>,
-    columns: Vec<Column>,
+    /// Boxed, so a track added while playing moves in without a copy.
+    columns: Vec<Box<Column>>,
     quantize: Quantize,
     playing: bool,
     /// Where the previous block ended, so blocks join up when Link nudges
@@ -1011,81 +1115,14 @@ impl Engine {
         monitor: Arc<Monitor>,
         trash: rtrb::Producer<Trash>,
     ) -> Engine {
-        let columns = tracks
-            .iter()
-            .enumerate()
-            .map(|(i, t)| {
-                (
-                    i,
-                    t,
-                    t.kit
-                        .as_ref()
-                        .map(|k| crate::sound::KitPlayer::new(k, rate)),
-                )
-            })
-            .map(|(i, t, kit)| Column {
-                playing: None,
-                pending: None,
-                held: [Held { pitch: 0, off: 0.0 }; MAX_HELD],
-                held_len: 0,
-                gain: t.volume.map_or(1.0, crate::control::fader_gain),
-                gain_was: t.volume.map_or(1.0, crate::control::fader_gain),
-                arranged: true,
-                audible: audible(tracks) & bit(i) != 0,
-                level: if audible(tracks) & bit(i) != 0 {
-                    1.0
-                } else {
-                    0.0
-                },
-                pan: pan_gains(t.pan),
-                sends: t.sends,
-                base: sound::default_params(t.sound),
-                locked: 0,
-                stretch: (t.sound == Sound::Audio).then(|| Box::new(KeyShifter::new(rate))),
-                audio_scene: None,
-                audio_buf: if t.sound == Sound::Audio {
-                    vec![[0.0; 2]; MAX_BLOCK]
-                } else {
-                    Vec::new()
-                },
-                slots: {
-                    let mut slots = Vec::with_capacity(MAX_SLOTS);
-                    // The studio's own devices are there from the start; the
-                    // plug-ins join in chain order as they come up.
-                    for (d, info) in t.devices.iter().enumerate() {
-                        if let Some(b) = &info.builtin {
-                            if slots.len() < MAX_SLOTS {
-                                slots.push(Box::new(PluginSlot::builtin(
-                                    d,
-                                    info.on,
-                                    crate::devices::Device::new(b, rate),
-                                )));
-                            }
-                        }
-                    }
-                    slots
-                },
-                midi: Vec::with_capacity(MAX_MIDI),
-                // Any track can take a plug-in later.
-                planar: vec![0.0; 4 * MAX_BLOCK],
-                routing: Routing::from(&t.io),
-                events_end: None,
-                live: Vec::with_capacity(MAX_LIVE),
-                fx_beat: 0.0,
-                rng: 0x9E37_79B9 ^ (i as u32 + 1).wrapping_mul(0x85EB_CA6B),
-                instrument: match t.sound {
-                    // A set's Drum Rack plays its own samples when they loaded.
-                    Sound::Drums(_) if kit.as_ref().is_some_and(|k| !k.is_empty()) => {
-                        Instrument::Kit(Box::new(kit.expect("checked")))
-                    }
-                    Sound::Drums(kit) => Instrument::Drums(Box::new(Drums::new(kit, rate, 0.45))),
-                    Sound::Bass => Instrument::Synth(Box::new(Synth::new(sound::BASS, rate))),
-                    Sound::Pad => Instrument::Synth(Box::new(Synth::new(sound::PAD, rate))),
-                    Sound::Lead => Instrument::Synth(Box::new(Synth::new(sound::LEAD, rate))),
-                    Sound::Audio => Instrument::None,
-                },
-            })
-            .collect();
+        let sounding = audible(tracks);
+        let mut columns = Vec::with_capacity(MAX_TRACKS);
+        columns.extend(
+            tracks
+                .iter()
+                .enumerate()
+                .map(|(i, t)| Box::new(column(i, t, sounding & bit(i) != 0, rate))),
+        );
         Engine {
             program: Program::compile(tracks),
             columns,
@@ -1115,6 +1152,74 @@ impl Engine {
             out_channels: 0,
             midi_out: None,
             returns: None,
+        }
+    }
+
+    /// Keeps what's kept by track number in step after a track came in at
+    /// `at` (`insert`) or left from there: fades and chain edits waiting.
+    fn tracks_moved(&mut self, at: usize, insert: bool) {
+        self.fade_out = shift_bits(
+            self.fade_out & !(if insert { 0 } else { bit(at) }),
+            at,
+            insert,
+        );
+        self.fade_in = shift_bits(
+            self.fade_in & !(if insert { 0 } else { bit(at) }),
+            at,
+            insert,
+        );
+        let moved = |t: usize| -> Option<usize> {
+            if insert {
+                Some(if t >= at { t + 1 } else { t })
+            } else if t == at {
+                None
+            } else {
+                Some(if t > at { t - 1 } else { t })
+            }
+        };
+        let mut kept = 0;
+        for i in 0..self.edits.len() {
+            let keep = match &mut self.edits[i] {
+                Edit::Insert { track, .. }
+                | Edit::Remove { track, .. }
+                | Edit::Replace { track, .. }
+                | Edit::Move { track, .. } => match moved(*track) {
+                    Some(t) => {
+                        *track = t;
+                        true
+                    }
+                    None => false,
+                },
+                Edit::Transfer {
+                    from_track,
+                    to_track,
+                    ..
+                } => match (moved(*from_track), moved(*to_track)) {
+                    (Some(f), Some(t)) => {
+                        (*from_track, *to_track) = (f, t);
+                        true
+                    }
+                    _ => false,
+                },
+            };
+            if keep {
+                self.edits.swap(kept, i);
+                kept += 1;
+            }
+        }
+        // Edits for the track that left: their devices go back to be freed.
+        while self.edits.len() > kept {
+            match self.edits.pop() {
+                Some(Edit::Insert {
+                    slot: Some(slot), ..
+                })
+                | Some(Edit::Replace {
+                    slot: Some(slot), ..
+                }) => {
+                    let _ = self.trash.push(Trash::Device(slot));
+                }
+                _ => {}
+            }
         }
     }
 
@@ -1337,6 +1442,37 @@ impl Engine {
             }
             Command::Quantize(q) => {
                 self.quantize = q;
+                None
+            }
+            Command::AddTrack { at, track, program } => {
+                if self.columns.len() < MAX_TRACKS && at <= self.columns.len() {
+                    // Capacity for MAX_TRACKS was set aside at the start.
+                    self.columns.insert(at, track.0);
+                    self.tracks_moved(at, true);
+                } else {
+                    let _ = self.trash.push(Trash::Track(track));
+                }
+                let old = std::mem::replace(&mut self.program, program);
+                let _ = self.trash.push(Trash::Program(old));
+                None
+            }
+            Command::RemoveTrack { at, program } => {
+                if at < self.columns.len() && self.columns.len() > 1 {
+                    let gone = self.columns.remove(at);
+                    self.tracks_moved(at, false);
+                    let _ = self.trash.push(Trash::Track(NewTrack(gone)));
+                    // Its old last place shows nothing.
+                    let last = self.columns.len();
+                    for s in 0..SCENES {
+                        self.monitor.slots[s * MAX_TRACKS + last]
+                            .store(SlotState::Empty as u8, Ordering::Relaxed);
+                    }
+                    self.monitor.progress[last].store((-1.0f32).to_bits(), Ordering::Relaxed);
+                    self.monitor.stopping[last].store(false, Ordering::Relaxed);
+                    self.monitor.peaks[last].store(0, Ordering::Relaxed);
+                }
+                let old = std::mem::replace(&mut self.program, program);
+                let _ = self.trash.push(Trash::Program(old));
                 None
             }
             Command::Program(p) => {
@@ -2144,7 +2280,7 @@ impl Engine {
             midi,
             planar,
             ..
-        } = &mut self.columns[t];
+        } = &mut *self.columns[t];
         if slots.is_empty() {
             midi.clear();
             return;
@@ -3512,6 +3648,46 @@ mod tests {
         r.commands.push(Command::Audible(audible(&set))).ok();
         run(&mut studio, 2);
         assert!(loudest(&mut studio, 40) < 1e-6);
+    }
+
+    #[test]
+    fn tracks_come_and_go_while_the_set_plays() {
+        let set = one_note_set();
+        let (mut studio, mut r) = Studio::new(&set, RATE, 120.0);
+        let c = crate::control::Controls::new(&set, &[], r.commands, r.monitor.clone());
+        c.launch(0, 0);
+        run(&mut studio, 40);
+        assert_eq!(r.monitor.slot(0, 0), SlotState::Playing);
+        // A new track in front: the playing clip moves along with its track.
+        let blank = Track::new("New", Sound::Lead, vec![None; SCENES]);
+        assert_eq!(c.add_track(0, blank, RATE), Some(0));
+        run(&mut studio, 2);
+        let n = set.len();
+        assert_eq!(c.tracks().len(), n + 1);
+        assert_eq!(c.tracks()[0].name, "New");
+        assert_eq!(r.monitor.slot(0, 0), SlotState::Empty);
+        assert_eq!(r.monitor.slot(1, 0), SlotState::Playing);
+        assert!(r.trash.pop().is_ok(), "the old program came back");
+        // Taking the new one out again: the clip plays on, as track 1.
+        let gone = c.remove_track(0).unwrap();
+        assert_eq!(gone.name, "New");
+        run(&mut studio, 2);
+        assert_eq!(c.tracks().len(), n);
+        assert_eq!(r.monitor.slot(0, 0), SlotState::Playing);
+        assert_eq!(
+            r.monitor.slot(n, 0),
+            SlotState::Empty,
+            "nothing left past the end"
+        );
+        let mut back = 0;
+        while let Ok(t) = r.trash.pop() {
+            back += usize::from(matches!(t, Trash::Track(_)));
+        }
+        assert_eq!(back, 1, "the column came back to be freed");
+        while c.tracks().len() > 1 {
+            c.remove_track(1).unwrap();
+        }
+        assert!(c.remove_track(0).is_none(), "the last track stays");
     }
 
     #[test]

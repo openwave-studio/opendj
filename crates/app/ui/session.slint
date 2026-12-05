@@ -46,6 +46,29 @@ export struct SessionTrack {
     devices: string,
 }
 
+// A knob on a device in the device bar: its name, where it sits (0..1),
+// its value as text, and whether it is a switch (a click steps it).
+export struct SessionKnob {
+    name: string,
+    text: string,
+    value: float,
+    bipolar: bool,
+    switch: bool,
+}
+
+// A device in the picked track's chain, as the device bar shows it.
+export struct SessionDevice {
+    name: string,
+    // "Built-in", "VST3", "AU", "CLAP", "Live".
+    kind: string,
+    on: bool,
+    // A plug-in: it has a window of its own.
+    plugin: bool,
+    // Loading, missing, failed: why it doesn't play as saved.
+    note: string,
+    knobs: [SessionKnob],
+}
+
 // A Live set in the Session menu's Recent list.
 export struct SessionRecent {
     name: string,
@@ -137,6 +160,15 @@ export global SessionUi {
     // "insert-midi", on track `track` (a new track goes after it).
     callback track-action(track: int, action: string);
     callback rename-track(track: int, name: string);
+    // The device bar: the chain of track `device-track` (the picked one).
+    in property <int> device-track: -1;
+    in property <[SessionDevice]> devices;
+    callback device-on(device: int, on: bool);
+    callback device-remove(device: int);
+    callback device-window(device: int);
+    // Knob `knob` of device `device` to `value` (0..1); a switch steps.
+    callback device-knob(device: int, knob: int, value: float);
+    callback device-switch(device: int, knob: int);
     callback set-track-color(track: int, index: int);
     callback set-return-volume(bus: int, position: float);
     callback toggle-return-mute(bus: int);
@@ -1222,5 +1254,167 @@ export component SessionMenu inherits Rectangle {
                 clicked => { SessionUi.open-recent(i); }
             }
         }
+    }
+}
+
+// One device in the device bar: a title row (on/off, name, its format,
+// its own window for a plug-in, remove) and up to eight knobs.
+component DeviceCard inherits Rectangle {
+    in property <SessionDevice> device;
+    in property <int> index;
+    in property <color> tint;
+    property <int> shown: min(device.knobs.length, 8);
+    width: max(150px, 14px + shown * 52px);
+    border-radius: 5px;
+    background: Look.panel;
+    border-width: 1px;
+    border-color: device.on ? tint.with-alpha(0.55) : Look.line;
+    // Title row.
+    Rectangle {
+        y: 0;
+        height: 22px;
+        border-radius: 5px;
+        background: device.on ? tint.with-alpha(0.25) : Look.slot;
+        HorizontalLayout {
+            padding-left: 6px;
+            padding-right: 4px;
+            spacing: 5px;
+            // On and off.
+            VerticalLayout {
+                alignment: center;
+                Rectangle {
+                    width: 11px;
+                    height: 11px;
+                    border-radius: 5.5px;
+                    background: device.on ? tint : transparent;
+                    border-width: 1.5px;
+                    border-color: device.on ? tint : Look.dim;
+                    TouchArea { mouse-cursor: pointer; clicked => { SessionUi.device-on(index, !device.on); } }
+                }
+            }
+            Text {
+                text: device.name;
+                color: device.on ? Theme.text : Look.dim;
+                font-size: 11px;
+                font-weight: 600;
+                vertical-alignment: center;
+                overflow: elide;
+                horizontal-stretch: 1;
+            }
+            if device.kind != "Built-in" && device.kind != "": Text {
+                text: device.kind;
+                color: Look.faint;
+                font-size: 9px;
+                font-weight: 700;
+                vertical-alignment: center;
+            }
+            if device.plugin: Rectangle {
+                width: 18px;
+                Text { text: "⧉"; color: wta.has-hover ? Theme.text : Look.dim; font-size: 12px; }
+                wta := TouchArea { mouse-cursor: pointer; clicked => { SessionUi.device-window(index); } }
+            }
+            Rectangle {
+                width: 16px;
+                Text { text: "×"; color: xta.has-hover ? Theme.text : Look.dim; font-size: 13px; }
+                xta := TouchArea { mouse-cursor: pointer; clicked => { SessionUi.device-remove(index); } }
+            }
+        }
+    }
+    if device.note != "": Text {
+        x: 8px;
+        y: 26px;
+        width: parent.width - 16px;
+        text: device.note;
+        color: Look.dim;
+        font-size: 10px;
+        wrap: word-wrap;
+    }
+    for k[i] in device.knobs: Rectangle {
+        visible: i < 8;
+        x: 7px + i * 52px;
+        y: 30px;
+        width: 52px;
+        height: parent.height - 34px;
+        if !k.switch: Knob {
+            x: 2px;
+            width: 48px;
+            label: k.name;
+            display: k.text;
+            value: k.value;
+            bipolar: k.bipolar;
+            tint: tint;
+            changed(v) => { SessionUi.device-knob(index, i, v); }
+        }
+        if k.switch: VerticalLayout {
+            spacing: 3px;
+            alignment: start;
+            Text { text: k.name; color: Look.dim; font-size: 10px; horizontal-alignment: center; overflow: elide; }
+            Rectangle {
+                height: 18px;
+                border-radius: 3px;
+                background: sta.has-hover ? Look.slot-hover : Look.slot;
+                Text { text: k.text; color: Theme.text; font-size: 10px; overflow: elide; }
+                sta := TouchArea { mouse-cursor: pointer; clicked => { SessionUi.device-switch(index, i); } }
+            }
+        }
+    }
+}
+
+// Under the Session's grid: the picked track's devices in signal order
+// (MIDI effects, the instrument, then audio effects). Devices dragged from
+// the Jam tree land at the end of the chain.
+export component DeviceBar inherits Rectangle {
+    property <int> t: SessionUi.device-track;
+    property <bool> has: t >= 0 && t < SessionUi.tracks.length;
+    property <color> tint: has ? SessionUi.tracks[t].color : Theme.accent;
+    background: Look.panel.with-alpha(0.5);
+    Rectangle { y: 0; height: 1px; background: Look.line; }
+    if has: TrackDrop { track: t; audio: SessionUi.tracks[t].kind == "AUDIO"; }
+    // The track's name, down the left side.
+    Rectangle {
+        x: 0;
+        width: 22px;
+        background: tint.with-alpha(0.8);
+        Text {
+            text: has ? SessionUi.tracks[t].name : "";
+            color: Look.ink;
+            font-size: 10px;
+            font-weight: 700;
+            rotation-angle: -90deg;
+            overflow: elide;
+            width: parent.height - 8px;
+            horizontal-alignment: center;
+        }
+    }
+    Flickable {
+        x: 28px;
+        y: 6px;
+        width: parent.width - 34px;
+        height: parent.height - 12px;
+        viewport-width: max(self.width, row.preferred-width);
+        row := HorizontalLayout {
+            alignment: start;
+            spacing: 6px;
+            for d[i] in SessionUi.devices: DeviceCard { device: d; index: i; tint: root.tint; }
+            if has: Rectangle {
+                width: 170px;
+                border-radius: 5px;
+                border-width: 1px;
+                border-color: Look.line;
+                Text {
+                    text: SessionUi.devices.length == 0 ? "Drop instruments and effects here" : "Drop more here";
+                    color: Look.faint;
+                    font-size: 11px;
+                    wrap: word-wrap;
+                    width: parent.width - 16px;
+                    horizontal-alignment: center;
+                }
+            }
+        }
+    }
+    if SessionUi.drop-track == t && has: Rectangle {
+        border-width: 2px;
+        border-color: Theme.accent;
+        background: Theme.accent.with-alpha(0.08);
     }
 }

@@ -300,7 +300,8 @@ impl Plugins {
         moving: Option<(usize, usize)>,
     ) -> Option<bool> {
         let (c, p) = (&*self.controls, self);
-        let track = c.tracks.get(d.to_track)?;
+        let tracks = c.tracks();
+        let track = tracks.get(d.to_track)?;
         let instrument = crate::control::is_instrument(&device);
         let midi = crate::control::is_midi_effect(&device);
         // An audio track plays recordings: no instrument or MIDI effect
@@ -591,6 +592,50 @@ impl Plugins {
             book.entries[i].device = to;
         }
         true
+    }
+
+    /// Puts `track` in at `at` while the set plays (see
+    /// [`Controls::add_track`]); its plug-ins start in their helpers.
+    /// Returns where it went; None when the set is full.
+    pub fn add_track(&self, at: usize, track: Track) -> Option<usize> {
+        // Held while the track goes in, so a plug-in coming up elsewhere
+        // attaches by the track numbers the engine has.
+        let mut book = self.entries.lock().ok()?;
+        let devices = track.devices.clone();
+        let at = self.controls.add_track(at, track, f64::from(self.rate))?;
+        for e in book.entries.iter_mut().filter(|e| e.track >= at) {
+            e.track += 1;
+        }
+        let mut jobs = Vec::new();
+        for (d, device) in devices.iter().enumerate() {
+            for (inner, p) in plugins_of(device) {
+                let id = book.add(at, d, inner, &p.name, self.first_state());
+                jobs.push((id, p));
+            }
+        }
+        drop(book);
+        for (id, p) in jobs {
+            self.launch(id, p);
+        }
+        Some(at)
+    }
+
+    /// Takes track `at` out while the set plays and returns it (see
+    /// [`Controls::remove_track`]); its plug-ins' helpers stop.
+    pub fn remove_track(&self, at: usize) -> Option<Track> {
+        let mut book = self.entries.lock().ok()?;
+        let gone = self.controls.remove_track(at)?;
+        let (stopping, kept): (Vec<Entry>, Vec<Entry>) = std::mem::take(&mut book.entries)
+            .into_iter()
+            .partition(|e| e.track == at);
+        book.entries = kept;
+        for e in book.entries.iter_mut().filter(|e| e.track > at) {
+            e.track -= 1;
+        }
+        drop(book);
+        // The helpers stop as they drop, outside the lock.
+        drop(stopping);
+        Some(gone)
     }
 
     /// The state of a device's plug-in; None when it has none.

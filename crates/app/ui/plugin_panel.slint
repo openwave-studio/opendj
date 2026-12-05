@@ -9,7 +9,7 @@ import { Controls } from "controls.slint";
 import { DisplayView } from "plugin_display.slint";
 import { SegmentBar } from "pills.slint";
 import { InstrumentsUi, JamColumn } from "instruments.slint";
-import { SessionUi, SessionGrid, SessionEmpty, SessionMenu } from "session.slint";
+import { SessionUi, SessionGrid, SessionEmpty, SessionMenu, DeviceBar } from "session.slint";
 import { PresetBox } from "preset_picker.slint";
 
 // The plugin's format, as on the instrument deck's title.
@@ -274,6 +274,7 @@ export component InstrumentsPanel inherits VerticalLayout {
             horizontal-stretch: 1;
             if !plugin && !SessionUi.open: SessionEmpty { vertical-stretch: 1; }
             if !plugin && SessionUi.open: SessionGrid { vertical-stretch: 1; }
+            if !plugin && SessionUi.open: DeviceBar { height: 96px; }
             if plugin: PluginPanel { deck: InstrumentsUi.instrument-deck(); vertical-stretch: 1; }
         }
     }

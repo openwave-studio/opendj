@@ -30,7 +30,7 @@ use std::time::Duration;
 use opendj_control::ControlRegistry;
 use opendj_engine::AudioEngine;
 use opendj_studio_engine::als;
-use opendj_studio_engine::clip::{Sound, Track, MAX_TRACKS, SCENES};
+use opendj_studio_engine::clip::{Sound, Track, SCENES};
 use opendj_studio_engine::control::{pan_text, Controls, Mix, UNITY};
 use opendj_studio_engine::engine::{MidiOut, SlotState, Studio, Trash};
 use opendj_studio_engine::plugins::{Plugins, State};
@@ -38,7 +38,9 @@ use opendj_studio_engine::session::{self, SessionThread};
 use opendj_studio_engine::set_file::{self, SetFile};
 use slint::{Color, ComponentHandle, Model, ModelRc, SharedString, VecModel};
 
-use crate::{AppWindow, SessionRecent, SessionSlot, SessionTrack, SessionUi};
+use crate::{
+    AppWindow, SessionDevice, SessionKnob, SessionRecent, SessionSlot, SessionTrack, SessionUi,
+};
 
 /// How often the grid reads the studio's states and meters.
 const TICK: Duration = Duration::from_millis(33);
@@ -92,6 +94,12 @@ struct Running {
     kits: Vec<bool>,
     /// Ticks since the tracks' marks were last checked.
     checked: u32,
+    /// The device bar: its rows, each device's knobs, what they show, and
+    /// for which track.
+    devices: Rc<VecModel<SessionDevice>>,
+    knob_models: Vec<Rc<VecModel<SessionKnob>>>,
+    shown_devices: Vec<DevRow>,
+    device_track: Option<usize>,
 }
 
 impl Running {
@@ -290,6 +298,7 @@ pub fn install(app: &AppWindow, engine: Rc<AudioEngine>, registry: Arc<ControlRe
             }
         })
     });
+    install_device_bar(&ui);
     ui.on_track_item(|data| {
         data.plain_text()
             .ok()
@@ -355,12 +364,29 @@ fn with_running(f: impl FnOnce(&mut Running)) {
     });
 }
 
-/// A track of the set being changed, with the files it misses and the
-/// track it was (None for a new one), so its playing clip goes on.
-struct Row {
-    track: Track,
-    missing: Vec<String>,
-    from: Option<usize>,
+/// Track `t`'s strip and header, placed `i`th.
+fn lane_of(t: &Track, i: usize) -> SessionTrack {
+    SessionTrack {
+        name: t.name.clone().into(),
+        color: color(t.color.unwrap_or_else(|| als::color(i))),
+        progress: -1.0,
+        kind: if t.sound == Sound::Audio {
+            "AUDIO"
+        } else {
+            "MIDI"
+        }
+        .into(),
+        stopping: false,
+        level: 0.0,
+        volume: t.volume.unwrap_or(UNITY),
+        pan: t.pan,
+        pan_text: pan_text(t.pan).into(),
+        mute: t.muted,
+        solo: t.solo,
+        send_a: t.sends[0],
+        send_b: t.sends[1],
+        ..SessionTrack::default()
+    }
 }
 
 /// A new, empty track: MIDI (the built-in Lead plays it until an
@@ -373,164 +399,295 @@ fn new_track(audio: bool) -> Track {
     }
 }
 
+impl Running {
+    /// Track `t` as it is now, its plug-ins' sounds included, and the
+    /// files it misses: what Copy keeps.
+    fn copy_of(&self, t: usize) -> Option<(Track, Vec<String>)> {
+        let track = self.snapshot().tracks.into_iter().nth(t)?;
+        Some((track, self.missing.get(t).cloned().unwrap_or_default()))
+    }
+
+    /// Puts `track` in at `at` while the set plays. Returns where it went;
+    /// None when the set is full.
+    fn add(&mut self, at: usize, track: Track, missing: Vec<String>) -> Option<usize> {
+        let kit = track.kit.is_some();
+        let mut lane = lane_of(&track, at);
+        let at = self.plugins.add_track(at, track)?;
+        if let Some(info) = self.controls.tracks().get(at) {
+            lane.color = color(info.color);
+        }
+        self.lanes.insert(at, lane);
+        self.missing.insert(at.min(self.missing.len()), missing);
+        self.kits.insert(at.min(self.kits.len()), kit);
+        self.tracks += 1;
+        self.relist_slots();
+        Some(at)
+    }
+
+    /// Takes track `at` out while the set plays.
+    fn remove(&mut self, at: usize) -> bool {
+        if self.plugins.remove_track(at).is_none() {
+            return false;
+        }
+        self.lanes.remove(at);
+        if at < self.missing.len() {
+            self.missing.remove(at);
+        }
+        if at < self.kits.len() {
+            self.kits.remove(at);
+        }
+        self.tracks -= 1;
+        self.relist_slots();
+        true
+    }
+
+    /// The grid's slots again, after tracks came or went; their states
+    /// follow on the next tick.
+    fn relist_slots(&mut self) {
+        let c = &self.controls;
+        let rows: Vec<SessionSlot> = (0..self.scenes)
+            .flat_map(|s| (0..self.tracks).map(move |t| (t, s)))
+            .map(|(t, s)| {
+                let name = c.clip_info(t, s).map(|(n, _)| n);
+                SessionSlot {
+                    state: i32::from(name.is_some()),
+                    name: name.map_or(SharedString::new(), |n| n.as_str().into()),
+                }
+            })
+            .collect();
+        self.slots.set_vec(rows);
+        self.checked = 0;
+    }
+}
+
+/// A device as the device bar shows it, kept to tell what changed.
+#[derive(Clone, PartialEq)]
+struct DevRow {
+    name: String,
+    kind: String,
+    on: bool,
+    plugin: bool,
+    note: String,
+    knobs: Vec<SessionKnob>,
+}
+
+/// Knobs a device card shows.
+const CARD_KNOBS: usize = 8;
+
+/// Track `t`'s devices for the device bar.
+fn device_rows(c: &Controls, plugins: &Plugins, t: usize) -> Vec<DevRow> {
+    c.devices(t)
+        .iter()
+        .enumerate()
+        .map(|(d, info)| {
+            let knobs: Vec<SessionKnob> = if let Some(b) = &info.builtin {
+                b.params()
+                    .iter()
+                    .take(CARD_KNOBS)
+                    .map(|p| SessionKnob {
+                        name: p.name.as_str().into(),
+                        text: p.text().into(),
+                        value: p.norm(),
+                        bipolar: p.bipolar,
+                        switch: p.is_switch(),
+                    })
+                    .collect()
+            } else {
+                c.plugin_knobs(t, d)
+                    .map(|page| {
+                        page.knobs
+                            .iter()
+                            .take(CARD_KNOBS)
+                            .map(|k| SessionKnob {
+                                name: k.name.as_str().into(),
+                                text: format!("{:.0} %", k.value * 100.0).into(),
+                                value: k.value,
+                                bipolar: false,
+                                switch: false,
+                            })
+                            .collect()
+                    })
+                    .unwrap_or_default()
+            };
+            let note = match plugins.state(t, d) {
+                Some(State::Running) => String::new(),
+                Some(state) => state.text(),
+                None if info.builtin.is_none() && info.plugin.is_none() => {
+                    "No built-in match yet: not played".into()
+                }
+                None => String::new(),
+            };
+            DevRow {
+                name: info.name.clone(),
+                kind: info.kind.clone(),
+                on: info.on,
+                plugin: info.plugin.is_some(),
+                note,
+                knobs,
+            }
+        })
+        .collect()
+}
+
+impl Running {
+    /// Shows track `t`'s devices in the device bar, changing only what
+    /// changed, so a knob being dragged stays under the pointer.
+    fn show_devices(&mut self, t: usize) {
+        let rows = device_rows(&self.controls, &self.plugins, t);
+        let same_list = self.device_track == Some(t) && rows.len() == self.shown_devices.len();
+        let row = |r: &DevRow, knobs: &Rc<VecModel<SessionKnob>>| SessionDevice {
+            name: r.name.as_str().into(),
+            kind: r.kind.as_str().into(),
+            on: r.on,
+            plugin: r.plugin,
+            note: r.note.as_str().into(),
+            knobs: ModelRc::from(knobs.clone()),
+        };
+        if !same_list {
+            self.knob_models = rows
+                .iter()
+                .map(|r| Rc::new(VecModel::from(r.knobs.clone())))
+                .collect();
+            let list: Vec<SessionDevice> = rows
+                .iter()
+                .zip(&self.knob_models)
+                .map(|(r, k)| row(r, k))
+                .collect();
+            self.devices.set_vec(list);
+        } else {
+            for (i, (new, old)) in rows.iter().zip(&self.shown_devices).enumerate() {
+                if new == old {
+                    continue;
+                }
+                let knobs = &self.knob_models[i];
+                if new.knobs.len() != old.knobs.len() {
+                    knobs.set_vec(new.knobs.clone());
+                } else {
+                    for (k, (a, b)) in new.knobs.iter().zip(&old.knobs).enumerate() {
+                        if a != b {
+                            knobs.set_row_data(k, a.clone());
+                        }
+                    }
+                }
+                let head = |r: &DevRow| {
+                    (
+                        r.name.clone(),
+                        r.kind.clone(),
+                        r.on,
+                        r.plugin,
+                        r.note.clone(),
+                    )
+                };
+                if head(new) != head(old) {
+                    self.devices.set_row_data(i, row(new, knobs));
+                }
+            }
+        }
+        self.shown_devices = rows;
+        self.device_track = Some(t);
+    }
+}
+
+/// Runs `f` on the device bar's track and device `device`.
+fn on_device(device: i32, f: impl FnOnce(&mut Running, usize, usize)) {
+    with_running(|r| {
+        let (Some(t), Ok(d)) = (r.device_track, usize::try_from(device)) else {
+            return;
+        };
+        f(r, t, d);
+        r.checked = 0;
+    });
+}
+
+/// Hooks the device bar up.
+fn install_device_bar(ui: &SessionUi) {
+    ui.on_device_on(|d, on| on_device(d, |r, t, d| r.controls.set_device_on(t, d, on)));
+    ui.on_device_remove(|d| {
+        on_device(d, |r, t, d| {
+            r.plugins.remove(t, d);
+        })
+    });
+    ui.on_device_window(|d| {
+        on_device(d, |r, t, d| {
+            r.plugins.toggle_window(t, d);
+        })
+    });
+    ui.on_device_knob(|d, k, value| {
+        on_device(d, |r, t, d| {
+            let k = usize::try_from(k).unwrap_or(0);
+            if let Some(b) = r.controls.builtin(t, d) {
+                if let Some(p) = b.params().get(k) {
+                    r.controls.set_device_param(t, d, k, p.at_norm(value));
+                }
+            } else {
+                r.controls.set_plugin_knob(t, d, k, value);
+            }
+        })
+    });
+    ui.on_device_switch(|d, k| {
+        on_device(d, |r, t, d| {
+            let k = usize::try_from(k).unwrap_or(0);
+            if let Some(p) = r
+                .controls
+                .builtin(t, d)
+                .and_then(|b| b.params().get(k).cloned())
+            {
+                r.controls.set_device_param(t, d, k, p.next());
+            }
+        })
+    });
+}
+
 /// Runs a track menu action on track `track`; a new track goes after it.
+/// Tracks come and go while the set plays.
 fn track_action(app: &AppWindow, track: i32, action: &str) {
     let Ok(t) = usize::try_from(track) else {
         return;
     };
     let ui = app.global::<SessionUi>();
-    match action {
-        "copy" | "cut" => {
-            let copied = RUNNING.with(|r| {
-                let r = r.borrow();
-                let r = r.as_ref()?;
-                let track = r.snapshot().tracks.into_iter().nth(t)?;
-                Some((track, r.missing.get(t).cloned().unwrap_or_default()))
-            });
-            if copied.is_some() {
-                CLIPBOARD.with(|c| *c.borrow_mut() = copied);
-                ui.set_can_paste(true);
-            }
-            if action == "cut" {
-                edit_tracks(app, |rows| {
-                    if rows.len() > 1 && t < rows.len() {
-                        rows.remove(t);
-                        Some(t.min(rows.len() - 1))
-                    } else {
-                        None
-                    }
-                });
-            }
-        }
-        "paste" => {
-            let Some((track, missing)) = CLIPBOARD.with(|c| c.borrow().clone()) else {
-                return;
-            };
-            edit_tracks(app, |rows| {
-                let at = (t + 1).min(rows.len());
-                rows.insert(
-                    at,
-                    Row {
-                        track,
-                        missing,
-                        from: None,
-                    },
-                );
-                Some(at)
-            });
-        }
-        "duplicate" => edit_tracks(app, |rows| {
-            let row = rows.get(t)?;
-            let copy = Row {
-                track: row.track.clone(),
-                missing: row.missing.clone(),
-                from: None,
-            };
-            rows.insert(t + 1, copy);
-            Some(t + 1)
-        }),
-        "delete" => edit_tracks(app, |rows| {
-            if rows.len() > 1 && t < rows.len() {
-                rows.remove(t);
-                Some(t.min(rows.len() - 1))
-            } else {
-                None
-            }
-        }),
-        "insert-audio" | "insert-midi" => edit_tracks(app, |rows| {
-            let at = (t + 1).min(rows.len());
-            rows.insert(
-                at,
-                Row {
-                    track: new_track(action == "insert-audio"),
-                    missing: Vec::new(),
-                    from: None,
-                },
-            );
-            Some(at)
-        }),
-        _ => {}
-    }
-}
-
-/// Changes the set's tracks: `edit` gets them in order and returns the
-/// track to pick afterwards, or None to leave the set as it is. The set
-/// starts again with the new tracks (its engine holds a fixed number):
-/// plug-ins keep their sound, the returns their levels, and clips that
-/// played launch again on their tracks.
-fn edit_tracks(app: &AppWindow, edit: impl FnOnce(&mut Vec<Row>) -> Option<usize>) {
-    let Some(rate) = ENGINE.with(|e| e.borrow().as_ref().map(|(a, _)| a.sample_rate())) else {
-        return;
-    };
-    let taken = RUNNING.with(|r| {
-        let r = r.borrow();
-        let r = r.as_ref()?;
-        let file = r.snapshot();
-        let playing: Vec<(usize, usize)> = (0..r.tracks)
-            .flat_map(|t| (0..r.scenes).map(move |s| (t, s)))
-            .filter(|&(t, s)| r.controls.monitor.slot(t, s) == SlotState::Playing)
-            .collect();
-        let returns: Vec<(f32, bool)> = r.returns.iter().map(|l| (l.volume, l.mute)).collect();
-        Some((file, r.missing.clone(), r.scenes, playing, returns))
-    });
-    let Some((file, missing, scenes, playing, returns)) = taken else {
-        return;
-    };
-    let SetFile {
-        tracks,
-        tempo,
-        main_volume,
-        returns: return_names,
-        ..
-    } = file;
-    let mut rows: Vec<Row> = tracks
-        .into_iter()
-        .enumerate()
-        .map(|(i, track)| Row {
-            track,
-            missing: missing.get(i).cloned().unwrap_or_default(),
-            from: Some(i),
-        })
-        .collect();
-    let Some(pick) = edit(&mut rows) else { return };
-    if rows.is_empty() || rows.len() > MAX_TRACKS {
-        return;
-    }
-    let from: Vec<Option<usize>> = rows.iter().map(|r| r.from).collect();
-    let (tracks, missing): (Vec<Track>, Vec<Vec<String>>) =
-        rows.into_iter().map(|r| (r.track, r.missing)).unzip();
-    let ui = app.global::<SessionUi>();
-    start(
-        app,
-        Opened {
-            tracks,
-            tempo,
-            scenes,
-            name: ui.get_name().into(),
-            note: ui.get_note().into(),
-            returns: !return_names.is_empty(),
-            main_volume,
-            missing,
-        },
-        rate,
-    );
+    let mut pick = None;
     with_running(|r| {
-        for (b, (volume, mute)) in returns.into_iter().enumerate() {
-            r.return_strip(b as i32, |l| {
-                l.volume = volume;
-                l.mute = mute;
-            });
+        if t >= r.tracks {
+            return;
         }
-        for (t, was) in from.iter().enumerate() {
-            for &(_, s) in playing.iter().filter(|(old, _)| Some(*old) == *was) {
-                r.controls.launch(t, s);
+        match action {
+            "copy" | "cut" => {
+                let copied = r.copy_of(t);
+                if copied.is_some() {
+                    CLIPBOARD.with(|c| *c.borrow_mut() = copied);
+                    ui.set_can_paste(true);
+                }
+                if action == "cut" && r.remove(t) {
+                    pick = Some(t.min(r.tracks - 1));
+                }
             }
+            "delete" => {
+                if r.remove(t) {
+                    pick = Some(t.min(r.tracks - 1));
+                }
+            }
+            "paste" => {
+                if let Some((track, missing)) = CLIPBOARD.with(|c| c.borrow().clone()) {
+                    pick = r.add(t + 1, track, missing);
+                }
+            }
+            "duplicate" => {
+                if let Some((track, missing)) = r.copy_of(t) {
+                    pick = r.add(t + 1, track, missing);
+                }
+            }
+            "insert-audio" | "insert-midi" => {
+                pick = r.add(t + 1, new_track(action == "insert-audio"), Vec::new());
+            }
+            _ => {}
         }
-        r.controls.select_track(pick);
-        // Changed since the last save: the next autosave writes it.
-        r.saved = u64::MAX;
+        if let Some(p) = pick {
+            r.controls.select_track(p);
+        }
     });
-    ui.set_focus_track(pick as i32);
+    if let Some(p) = pick {
+        ui.set_focus_track(p as i32);
+    }
 }
 
 /// Asks for a Live set and opens it.
@@ -984,27 +1141,7 @@ fn start(app: &AppWindow, opened: Opened, rate: f64) {
     let lanes: Vec<SessionTrack> = tracks
         .iter()
         .enumerate()
-        .map(|(i, t)| SessionTrack {
-            name: t.name.clone().into(),
-            color: color(t.color.unwrap_or_else(|| als::color(i))),
-            progress: -1.0,
-            kind: if t.sound == Sound::Audio {
-                "AUDIO"
-            } else {
-                "MIDI"
-            }
-            .into(),
-            stopping: false,
-            level: 0.0,
-            volume: t.volume.unwrap_or(UNITY),
-            pan: t.pan,
-            pan_text: pan_text(t.pan).into(),
-            mute: t.muted,
-            solo: t.solo,
-            send_a: t.sends[0],
-            send_b: t.sends[1],
-            ..SessionTrack::default()
-        })
+        .map(|(i, t)| lane_of(t, i))
         .collect();
     let return_lanes: Vec<SessionTrack> = if returns {
         ["A Reverb", "B Delay"]
@@ -1076,6 +1213,8 @@ fn start(app: &AppWindow, opened: Opened, rate: f64) {
     ui.set_tracks(ModelRc::from(lanes.clone()));
     ui.set_slots(ModelRc::from(slots.clone()));
     ui.set_returns(ModelRc::from(return_lanes.clone()));
+    let devices = Rc::new(VecModel::default());
+    ui.set_devices(ModelRc::from(devices.clone()));
     ui.set_open(true);
     let timer = slint::Timer::default();
     let weak = app.as_weak();
@@ -1114,6 +1253,10 @@ fn start(app: &AppWindow, opened: Opened, rate: f64) {
             missing,
             kits,
             checked: 0,
+            devices,
+            knob_models: Vec::new(),
+            shown_devices: Vec::new(),
+            device_track: None,
         })
     });
 }
@@ -1214,6 +1357,16 @@ fn tick(app: &AppWindow) {
                 r.lanes.set_row_data(t, lane);
             }
         }
+        // The device bar follows the picked track.
+        let ui = app.global::<SessionUi>();
+        let picked = usize::try_from(ui.get_focus_track())
+            .ok()
+            .unwrap_or_else(|| c.selected_track())
+            .min(r.tracks.saturating_sub(1));
+        if changed || r.checked == 0 || r.device_track != Some(picked) {
+            ui.set_device_track(picked as i32);
+            r.show_devices(picked);
+        }
         r.checked = (r.checked + 1) % MARKS_EVERY;
         for b in 0..r.returns.row_count() {
             let Some(mut lane) = r.returns.row_data(b) else {
@@ -1277,7 +1430,7 @@ fn marks(
             lines.push(note);
         }
     }
-    let info = &c.tracks[t];
+    let info = &c.tracks()[t];
     let stand_in = match &info.sound {
         _ if playing || loading => String::new(),
         Sound::Audio => String::new(),
