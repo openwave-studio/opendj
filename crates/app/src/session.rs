@@ -237,6 +237,25 @@ pub fn install(app: &AppWindow, engine: Rc<AudioEngine>, registry: Arc<ControlRe
             }
         })
     });
+    ui.on_track_item(|data| {
+        data.plain_text()
+            .ok()
+            .and_then(|t| crate::instruments::parse_for_track(&t))
+            .unwrap_or(-1)
+    });
+    ui.on_drop_device(|track, item| {
+        with_running(|r| {
+            let Some(t) = track_of(r, track) else { return };
+            let Some(device) = crate::instruments::track_device(item) else {
+                return;
+            };
+            // It starts in its helper; the track's mark shows it loading.
+            if r.plugins.drop_new(t, None, device).is_some() {
+                r.controls.select_track(t);
+                r.checked = 0;
+            }
+        })
+    });
     ui.on_set_return_volume(|bus, position| {
         with_running(|r| r.return_strip(bus, |l| l.volume = position.clamp(0.0, 1.0)))
     });
@@ -939,10 +958,18 @@ fn tick(app: &AppWindow) {
             // Plug-ins come up (or don't) in their own time.
             if changed || r.checked == 0 {
                 let (stand_in, warning, loading) = marks(&c, &r.plugins, &r.missing, &r.kits, t);
+                let devices = c
+                    .devices(t)
+                    .iter()
+                    .map(|d| d.name.as_str())
+                    .collect::<Vec<_>>()
+                    .join(" › ");
                 if lane.stand_in.as_str() != stand_in
                     || lane.warning.as_str() != warning
                     || lane.loading != loading
+                    || lane.devices.as_str() != devices
                 {
+                    lane.devices = devices.into();
                     lane.stand_in = stand_in.into();
                     lane.warning = warning.into();
                     lane.loading = loading;

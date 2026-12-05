@@ -42,6 +42,8 @@ export struct SessionTrack {
     warning: string,
     // A plug-in is still starting.
     loading: bool,
+    // Its devices in signal order ("Arpeggiator › Serum › Reverb").
+    devices: string,
 }
 
 // A Live set in the Session menu's Recent list.
@@ -114,6 +116,14 @@ export global SessionUi {
     callback set-main-volume(position: float);
     // A track's send to return `bus` (0 A, 1 B), 0..1.
     callback set-send(track: int, bus: int, level: float);
+    // A drag from the Jam tree: the item it carries that a track takes
+    // (kind * 1000 + index, as the Jam tree's payload), or -1.
+    pure callback track-item(data: data-transfer) -> int;
+    // Puts item `item` (see track-item) on track `track`: an instrument
+    // takes the place of the track's, an effect goes at the chain's end.
+    callback drop-device(track: int, item: int);
+    // The track a drag from the Jam tree is over, or -1.
+    in-out property <int> drop-track: -1;
     callback set-return-volume(bus: int, position: float);
     callback toggle-return-mute(bus: int);
 }
@@ -309,6 +319,32 @@ component SmallButton inherits Rectangle {
 // A mixer strip as Studio's, without its arm: sends A and B (when the
 // set has returns), pan, the fader with its meter, and the track
 // activator (its number: off mutes) and solo.
+// Takes a device dragged from the Jam tree onto track `track`. Fills its
+// parent; an AUDIO track takes no instrument or MIDI effect.
+component TrackDrop inherits DropArea {
+    in property <int> track;
+    in property <bool> audio;
+    pure function takes(item: int) -> bool {
+        // Instrument plugins (2) and MIDI effects (12) need a MIDI track.
+        item >= 0 && !(audio && (floor(item / 1000) == 2 || floor(item / 1000) == 12))
+    }
+    can-drop(e) => { takes(SessionUi.track-item(e.data)) ? DragAction.copy : DragAction.none }
+    changed has-drag => {
+        if self.has-drag {
+            SessionUi.drop-track = track;
+        } else if SessionUi.drop-track == track {
+            SessionUi.drop-track = -1;
+        }
+    }
+    dropped(e) => {
+        SessionUi.drop-track = -1;
+        if takes(SessionUi.track-item(e.data)) {
+            SessionUi.drop-device(track, SessionUi.track-item(e.data));
+        }
+        DragAction.copy
+    }
+}
+
 component Strip inherits Rectangle {
     in property <bool> has-sends;
     in property <float> send-a;
@@ -467,7 +503,8 @@ export component SessionGrid inherits Rectangle {
     property <length> col-w: 128px;
     property <length> main: 104px;
     property <length> gap: 2px;
-    property <length> head: 24px;
+    // The name row, and the track's devices under it.
+    property <length> head: 38px;
     property <length> row-h: 22px;
     // What didn't come in from a Live set, over the grid (the name and the
     // menu are on the Jam view's header).
@@ -509,12 +546,30 @@ export component SessionGrid inherits Rectangle {
             width: col-w;
             height: parent.height;
             background: Look.panel.with-alpha(0.5);
+            TrackDrop { track: i; audio: t.kind == "AUDIO"; }
             // Header.
             Rectangle {
                 y: 0;
                 height: head;
                 background: t.color.with-alpha(0.8);
+                // Its devices, in signal order.
+                Rectangle {
+                    y: 22px;
+                    height: parent.height - 22px;
+                    background: #10111259;
+                    Text {
+                        x: 6px;
+                        width: parent.width - 12px;
+                        text: t.devices != "" ? t.devices : "Drop devices here";
+                        color: t.devices != "" ? Look.ink : Look.ink.with-alpha(0.6);
+                        font-size: 10px;
+                        vertical-alignment: center;
+                        overflow: elide;
+                    }
+                }
                 HorizontalLayout {
+                    y: 0;
+                    height: 22px;
                     padding-left: 6px;
                     padding-right: 6px;
                     spacing: 5px;
@@ -607,6 +662,7 @@ export component SessionGrid inherits Rectangle {
             x: i * (col-w + gap);
             width: col-w;
             height: parent.content-height;
+            TrackDrop { track: i; audio: t.kind == "AUDIO"; }
             for s in SessionUi.scenes: ClipSlot {
                 y: s * (row-h + gap);
                 height: row-h;
@@ -734,6 +790,17 @@ export component SessionGrid inherits Rectangle {
     }
     Rectangle { x: main-x; y: mixer-y; width: main; height: 1px; background: Look.select; }
     // Save and Save As ask for a name here, over the grid.
+    // The track a device from the Jam tree would land on.
+    if SessionUi.drop-track >= 0: Rectangle {
+        x: tracks.x + tracks.content-x + SessionUi.drop-track * (col-w + gap);
+        y: tracks.y;
+        width: col-w;
+        height: tracks.height;
+        border-radius: 3px;
+        border-width: 2px;
+        border-color: Theme.accent;
+        background: Theme.accent.with-alpha(0.12);
+    }
     if SessionUi.naming: Rectangle {
         background: #00000088;
         TouchArea { clicked => { SessionUi.naming = false; } }

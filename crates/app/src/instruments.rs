@@ -11,6 +11,7 @@ use std::collections::{HashMap, HashSet};
 use slint::{ComponentHandle, DataTransfer, ModelRc, SharedString, VecModel};
 
 use opendj_engine::{inputs, remix};
+use opendj_studio_engine::clip::{DeviceInfo, PluginFormat, PluginRef};
 
 use crate::audio_plugins::Found;
 use crate::presets::{self, Preset, GROOVE};
@@ -61,6 +62,88 @@ fn parse(text: &str) -> Option<i32> {
     let (kind, index) = text.strip_prefix(LIVE_PAYLOAD)?.split_once(':')?;
     let (kind, index): (i32, i32) = (kind.parse().ok()?, index.parse().ok()?);
     ((1..=LAST_KIND).contains(&kind) && (0..1000).contains(&index)).then_some(kind * 1000 + index)
+}
+
+/// The item a drag's text names that a Session track takes (an instrument
+/// plugin, or an audio or MIDI effect), as `kind * 1000 + index`.
+pub(crate) fn parse_for_track(text: &str) -> Option<i32> {
+    let (kind, index) = text.strip_prefix(LIVE_PAYLOAD)?.split_once(':')?;
+    let (kind, index): (i32, i32) = (kind.parse().ok()?, index.parse().ok()?);
+    ([PLUGIN, FX, FX_PLUGIN, MIDI_FX].contains(&kind) && (0..1000).contains(&index))
+        .then_some(kind * 1000 + index)
+}
+
+/// The device item `kind * 1000 + index` puts on a Session track: a
+/// plug-in (run in its helper) or one of the Session's built-in devices.
+/// None for an item a track doesn't take (a Pd effect, say).
+pub fn track_device(item: i32) -> Option<DeviceInfo> {
+    let (kind, index) = (item / 1000, usize::try_from(item % 1000).ok()?);
+    let built_in = |name: &str| {
+        let (name, settings) = opendj_studio_engine::devices::catalog()
+            .into_iter()
+            .find(|(n, _)| *n == name)?;
+        Some(DeviceInfo {
+            name: name.into(),
+            kind: "Built-in".into(),
+            on: true,
+            plugin: None,
+            builtin: Some(settings),
+        })
+    };
+    STATE.with_borrow(|s| match kind {
+        PLUGIN => {
+            let p = s.plugins.get(index)?;
+            plugin_device(&p.key, &p.base, &p.maker, p.format, true)
+        }
+        FX_PLUGIN => {
+            let f = s.effects.get(index)?;
+            plugin_device(&f.key, &f.name, &f.maker, &f.format, false)
+        }
+        FX => built_in(session_effects().get(index)?),
+        MIDI_FX => built_in(midi_effects().get(index)?),
+        _ => None,
+    })
+}
+
+/// A scanned plug-in (by its key: `clap:<file>#<id>`, `vst3:<file>#<id>`
+/// or `au:<codes>`) as a track device.
+fn plugin_device(
+    key: &str,
+    name: &str,
+    maker: &str,
+    format: &str,
+    instrument: bool,
+) -> Option<DeviceInfo> {
+    let (scheme, rest) = key.split_once(':')?;
+    let file_and_id = || {
+        let (file, id) = rest.rsplit_once('#')?;
+        Some((std::path::PathBuf::from(file), id.to_string()))
+    };
+    let format_ref = match scheme {
+        "clap" => {
+            let (file, id) = file_and_id()?;
+            PluginFormat::Clap { file, id }
+        }
+        "vst3" => {
+            let (file, id) = file_and_id()?;
+            PluginFormat::Vst3File { file, id }
+        }
+        "au" => PluginFormat::Au(rest.into()),
+        _ => return None,
+    };
+    Some(DeviceInfo {
+        name: name.into(),
+        kind: format.into(),
+        on: true,
+        plugin: Some(PluginRef {
+            name: name.into(),
+            vendor: maker.into(),
+            format: format_ref,
+            instrument,
+            state: None,
+        }),
+        builtin: None,
+    })
 }
 
 /// What the tree and the list were built from, kept to rebuild them when a
@@ -1835,6 +1918,41 @@ mod tests {
         assert_eq!(rows[1].tint, TINT_DRUMS);
         // The Groove Box has a preset to open; Drumlab none.
         assert_eq!((rows[0].expand, rows[1].expand), (1, 0));
+    }
+
+    #[test]
+    fn tracks_take_plugins_and_effects() {
+        assert_eq!(parse_for_track(&payload(PLUGIN, 3)), Some(2003));
+        assert_eq!(parse_for_track(&payload(MIDI_FX, 0)), Some(12000));
+        assert_eq!(parse_for_track(&payload(KIT, 0)), None, "a deck's");
+        let reverb = session_effects()
+            .iter()
+            .position(|n| *n == "Reverb")
+            .unwrap();
+        let d = track_device(FX * 1000 + reverb as i32).unwrap();
+        assert!(d.builtin.is_some() && d.plugin.is_none());
+        let arp = midi_effects()
+            .iter()
+            .position(|n| *n == "Arpeggiator")
+            .unwrap();
+        let d = track_device(MIDI_FX * 1000 + arp as i32).unwrap();
+        assert!(opendj_studio_engine::control::is_midi_effect(&d));
+        let d = plugin_device("vst3:/p/Synth.vst3#ABCD", "Synth", "Me", "VST3", true).unwrap();
+        let p = d.plugin.unwrap();
+        assert!(p.instrument);
+        assert_eq!(
+            p.format,
+            PluginFormat::Vst3File {
+                file: "/p/Synth.vst3".into(),
+                id: "ABCD".into()
+            }
+        );
+        let d = plugin_device("au:aufx:abcd:Vend", "Verb", "Vend", "AU", false).unwrap();
+        assert_eq!(
+            d.plugin.unwrap().format,
+            PluginFormat::Au("aufx:abcd:Vend".into())
+        );
+        assert!(plugin_device("pd:/x.pd", "x", "", "Pd", false).is_none());
     }
 
     #[test]
