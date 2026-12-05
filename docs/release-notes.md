@@ -7,6 +7,7 @@ openDJ 0.9.7 is another test release on the way to 1.0. openDJ Studio now comes 
 - **Phrase bar**: a labelled block per phrase under each overview. The playing phrase is solid, a click jumps to a phrase's start in phase, and on a paused deck press and hold previews from it. The header shows the next phrase and a beat counter, and a **KEY** button matches the other deck's key.
 - **Pads**: a flush pad block with banks on the side (A/B for hot cues and the sampler, ×1/×½/×¼ for beat jump, Match for key shift), a Q corner for quantize and its grid, and pad names over a colour line. At 2000 px wide two pad pages sit side by side.
 - **16 hot cues** in banks A and B. Hot cues 9 to 16 that rekordbox, Traktor, Mixxx, djay or VirtualDJ already had now load; USB export writes them as memory cues.
+- **Slicer settings**: the pad side column sets how much a held pad repeats (1/8 to 1 beat), a 4 or 8 beat range, and Loop or Ongoing (the next section takes the pads as the track plays on).
 - **Tempo column**: a slim SYNC under the fader, the loop unit as one box (IN | OUT | ‹ 4 ›), and Instrumental and Acapella buttons next to PLAY/CUE.
 - **Stems bar** under the FX bar: a button and level slider per stem, Acapella and Instrumental, and a ring that fills while HQ stems are made. It shares its place with the grid editor through a Stems | Grid switch. The Stems pad page has Vocals, Melody, Bass, Drums, Acapella, Instrumental, Vocal Echo and Drum Echo.
 - **Top bar**: one view pill (waveform, FX, grid editor, pads, jogs) and one status pill whose remote, mic and record icons colour only while live. Right-click the waveform icon, or View › Waveform Look…, for the waveform panel.
@@ -19,7 +20,7 @@ openDJ 0.9.7 is another test release on the way to 1.0. openDJ Studio now comes 
 - **Settings, regrouped**: nine pages in groups (General; Play: Audio, Decks, Mixer, Appearance; Music: Library, Sources; Gear: Controllers, Instruments & plugins) with coloured icons, small pages moved into tabs of a neighbour, and rows grouped in cards. Search finds every setting by its new place.
 - **Real wave**: Wave panel › Shape › Real wave draws the large waveforms from the track's samples at every zoom up to about 32 bars.
 - **Mono** style: one colour from dim lows to bright highs, in the accent, white or your own colour.
-- **Large waveforms, closer look**: more headroom, RGB colours that fade to grey as a sound dies away with white attacks on full hits, a thicker Real wave line at middle zooms, and a wider zoom range (about 75 seconds down to 0.3 seconds).
+- **Large waveforms, closer look**: more headroom, RGB colours that fade to grey as a sound dies away with white only at the start of a full hit, an even Real wave line at middle and close zooms, and a wider zoom range (about 75 seconds down to 0.3 seconds).
 - **Overviews** outline each column's peak with the highs held down, with deeper shading at the edges and kicks that glow.
 - **Accent color**: Settings › Appearance › Theme › Accent color picks one of eight colours or your own, and every lilac in the app follows.
 - **Cue marks on the track list**: the Waveform column shows hot cues, memory cues and saved loops on each mini waveform.
@@ -61,6 +62,7 @@ openDJ 0.9.7 is another test release on the way to 1.0. openDJ Studio now comes 
 - **Browser panels stay docked**: the lists and side panels no longer fold away on narrower windows. A **Hide Lists / Show Lists** button in the footer hides the lists for the current layout.
 - **Smart playlist rules on the filter bar**: selecting a smart playlist shows its rules as chips you can edit, with In (which folder or crate it searches), a Limit (count by most or least played, newest, highest rated, last played or random) and Save / Save as New / Revert. Smart playlists live in any folder, show live counts, and can be made from a folder or crate menu. Searches gain brackets, `list:`, starts with (`^`) and ends with (`$`).
 - **Smart lists in imports and exports**: Traktor smart lists import as smart playlists, rekordbox intelligent playlists import more of their rules, and USB export writes smart playlists as fixed lists.
+- **Jam opens instantly**: the Jam column draws only the rows on screen, so a large preset library no longer freezes the window.
 - **Rail source menu** lists only sources switched on, with **More sources…** for the rest.
 - **YouTube chapters**: File › Export › YouTube Chapters… saves a History session's tracklist as chapters timed from play times, or a recorded mix's from its cue sheet.
 - **Download Wanted tracks from TIDAL** (with the TIDAL add-on) when the same recording is found.
@@ -87,6 +89,7 @@ openDJ 0.9.7 is another test release on the way to 1.0. openDJ Studio now comes 
 
 **Windows**
 
+- **Full screen**: View › Enter Full Screen or F11 (also on Linux).
 - **Starts without a usable GPU**: openDJ tries DirectX 12, then Vulkan, then OpenGL, and finally draws on the processor, with a note that updating the graphics driver fixes it.
 
 **Linux**
