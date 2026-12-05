@@ -554,6 +554,15 @@ impl Light {
     }
 }
 
+/// Whether a row's `layer` is a version 2 condition rather than version 1
+/// variables (`shift & m1=2`): it compares with `==`, `!=`, `<` or `>`, or
+/// uses `|`, `!` or brackets.
+pub fn is_condition(layer: &str) -> bool {
+    ["==", "!=", "<", ">", "|", "!", "("]
+        .iter()
+        .any(|t| layer.contains(t))
+}
+
 /// A version 1 layer as a condition: `shift & m1=2`.
 fn layer_condition(layer: &[(String, Option<f64>)]) -> opendj_mapping::Condition {
     use opendj_mapping::condition::Op;
@@ -678,7 +687,7 @@ impl OpenDjMapping {
         // other use.
         let layer_for = |layer: &str| -> Option<String> {
             // A version 2 condition is evaluated as written.
-            if v2 {
+            if v2 || is_condition(layer) {
                 return Some(layer.to_string());
             }
             let Some(d) = self.decks else {
@@ -1171,13 +1180,18 @@ impl OpenDjMapping {
     /// expanded, and its number of terms. One that doesn't read never holds.
     fn condition(
         &self,
+        v2: bool,
         layer: &str,
         layers: &BTreeMap<String, opendj_mapping::Condition>,
     ) -> (Option<opendj_mapping::Condition>, usize) {
-        if !self.runs_conditions() || layer.trim().is_empty() {
+        if !(v2 || is_condition(layer)) || layer.trim().is_empty() {
             return (None, 0);
         }
         let c = opendj_mapping::Condition::parse(layer)
+            .or_else(|e| match is_condition(layer) {
+                true => Err(e),
+                false => opendj_mapping::Condition::from_v1_layer(layer),
+            })
             .map(|c| c.expand(layers))
             .unwrap_or_else(|_| opendj_mapping::Condition::Name(String::new()));
         let terms = c.terms(&BTreeMap::new());
@@ -1268,6 +1282,8 @@ impl OpenDjMapping {
                 m.variables.push((d.name.clone(), d.default));
             }
         }
+        // Rows over a version 2 mapping take its conditions too.
+        let v2 = m.most_terms;
 
         // First the base's bindings the rows replace go, so rows of this
         // file sharing a message all stay.
@@ -1299,9 +1315,14 @@ impl OpenDjMapping {
         }
         for row in rows.iter().filter(|r| !r.off && !r.remove) {
             let layer = row.layer_conditions();
-            let (condition, terms) = self.condition(&row.layer, &layers);
+            let (condition, terms) = self.condition(v2, &row.layer, &layers);
             let base_input = Input {
                 layer: layer.clone(),
+                if_text: if condition.is_some() {
+                    row.layer.trim().to_string()
+                } else {
+                    String::new()
+                },
                 condition,
                 terms,
                 when: row.when,
@@ -1470,7 +1491,7 @@ impl OpenDjMapping {
                 },
                 LightSource::Js(_) | LightSource::Nothing => continue,
             };
-            let (condition, terms) = self.condition(&light.layer, &layers);
+            let (condition, terms) = self.condition(v2, &light.layer, &layers);
             m.outputs.push(Output {
                 condition,
                 terms,
