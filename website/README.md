@@ -14,6 +14,27 @@ python3 -m http.server -d dist   # then open http://localhost:8000
 For the docs alone, `cd docs && npm install && npm run dev` reloads as you
 edit (without the site's fonts, which live in `assets/`).
 
+## Pages and shared parts
+
+Every site page carries the same top bar and footer, kept once in
+`partials/header.html` and `partials/footer.html`. After changing either, run
+`python3 tools/partials.py` to copy them into every page (CI fails with
+`--check` if a page is out of date; the build also applies them to `dist/`).
+New pages use `site.css` (the 2026-12 look) on top of `style.css`.
+
+- `/` home, `/download/` (Stable, Nightly and Previous lanes; old `/#download`
+  links redirect there), `/faq/` (Questions), `/community/`, `/make/` (customize
+  openDJ and build your own app), `/apps/` (open-source music apps).
+- The apps directory's data is `apps/apps.json`; `tools/apps.py` writes the
+  cards into `apps/index.html` (run it after editing the JSON; the build runs
+  it too). Give an app a `github` repository (`owner/name`) and the build
+  shows its GitHub stars, read from GitHub's API at build time.
+- The docs draw the same top bar themselves (`docs/src/components/Header.astro`)
+  from `docs/src/site-nav.json`, which `tools/partials.py` writes from the
+  header partial.
+- `/llms.txt` and `/llms-full.txt` (for AI tools) are written at build time by
+  `tools/llms.py` from the docs and the Make and FAQ pages.
+
 ## Docs
 
 Pages are Markdown files in `docs/src/content/docs/`, served at
@@ -46,7 +67,7 @@ build image picks Node from `.node-version`. Add
 `opendj.app` under the project's Custom domains. `_headers` sets caching and
 security headers, and `404.html` is the not-found page.
 
-The Download buttons link to the latest GitHub release; `main.js` swaps in the
+The Download buttons (on `/download/`) link to the latest GitHub release; `main.js` swaps in the
 direct file links from GitHub's API when it can. Below them, the Nightly lane
 reads the `nightly` pre-release (named after the next version, shown as
 "0.9.0 Alpha") and Previous versions lists the older stable releases.
