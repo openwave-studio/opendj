@@ -2548,6 +2548,11 @@ impl Prefs {
                     choices.extend(mappings.iter().map(|(n, _)| n.clone()));
                     // Then the ones made with Quick map.
                     choices.extend(quick.iter().map(|m| m.name.clone()));
+                    // Last, the controller's page of community mappings
+                    // on opendj.app (opens the browser; picks nothing).
+                    if edit_file(c, port).is_some() {
+                        choices.push("Community mappings…".to_string());
+                    }
                 }
                 let chosen = match &choice {
                     MappingChoice::Auto | MappingChoice::Off => 0,
@@ -3596,6 +3601,20 @@ impl Prefs {
                                 settings::own_mappings_dir(),
                             ) {
                                 (Some(m), Some(d)) => MappingChoice::Own(own::path(&d, &m.id)),
+                                (None, _) => {
+                                    let file = self
+                                        .ports
+                                        .iter()
+                                        .find(|p| p.name == port)
+                                        .and_then(|p| edit_file(c, p));
+                                    if let Some(f) = file {
+                                        crate::sandbox::open_url(
+                                            &crate::added_mappings::directory_url(&f),
+                                        );
+                                    }
+                                    self.refresh();
+                                    return;
+                                }
                                 _ => return,
                             },
                         }

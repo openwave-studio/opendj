@@ -33,6 +33,7 @@
 
 pub mod condition;
 pub mod device;
+pub mod diff;
 pub mod downgrade;
 pub mod mapping;
 pub mod merge;
