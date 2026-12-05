@@ -21,4 +21,6 @@ npm run build
 cd ..
 # The Gear page's data, from the controller list and the docs' drawings.
 python3 tools/gear.py .. dist
+# /llms.txt and /llms-full.txt for AI tools, from the docs and the Make and FAQ pages.
+python3 tools/llms.py dist
 echo "Built $(find dist -type f | wc -l) files into website/dist"

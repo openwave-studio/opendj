@@ -8,9 +8,11 @@ as a file, and this script rewrites those copies from the partials:
     python3 tools/partials.py dist       # rewrite the built pages in dist/
     python3 tools/partials.py --check    # fail if a page is out of date
 
-The docs (Starlight) have their own header and are left alone. The nav link
-for the page's own section gets aria-current="page".
+The nav link for the page's own section gets aria-current="page". The docs
+(Starlight) draw their own header from docs/src/site-nav.json, which this
+script writes from the same header partial so both bars list the same links.
 """
+import json
 import pathlib
 import re
 import sys
@@ -39,6 +41,16 @@ def render(root, page):
     return text, new
 
 
+def nav_json():
+    header = (SITE / "partials/header.html").read_text()
+    links = re.findall(r'<a href="([^"]+)" data-nav="([^"]+)">([^<]+)</a>', header)
+    discord = re.search(r'class="nav-discord" href="([^"]+)"', header).group(1)
+    download = re.search(r'href="([^"]+)">Download</a>', header).group(1)
+    data = {"links": [{"href": h, "id": i, "label": l} for h, i, l in links],
+            "discord": discord, "download": download}
+    return json.dumps(data, indent=2) + "\n"
+
+
 def pages(root):
     for page in sorted(root.rglob("*.html")):
         rel = page.relative_to(root)
@@ -60,6 +72,14 @@ def main(argv):
                 stale.append(str(page.relative_to(SITE)))
             else:
                 page.write_text(new)
+    if not args:
+        nav = SITE / "docs/src/site-nav.json"
+        want = nav_json()
+        if not nav.exists() or nav.read_text() != want:
+            if check:
+                stale.append(str(nav.relative_to(SITE)))
+            else:
+                nav.write_text(want)
     if stale:
         print("Out of date with website/partials (run python3 tools/partials.py):", *stale, sep="\n  ")
         return 1

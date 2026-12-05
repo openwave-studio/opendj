@@ -29,6 +29,11 @@ New pages use `site.css` (the 2026-12 look) on top of `style.css`.
   cards into `apps/index.html` (run it after editing the JSON; the build runs
   it too). Give an app a `github` repository (`owner/name`) and the build
   shows its GitHub stars, read from GitHub's API at build time.
+- The docs draw the same top bar themselves (`docs/src/components/Header.astro`)
+  from `docs/src/site-nav.json`, which `tools/partials.py` writes from the
+  header partial.
+- `/llms.txt` and `/llms-full.txt` (for AI tools) are written at build time by
+  `tools/llms.py` from the docs and the Make and FAQ pages.
 
 ## Docs
 
