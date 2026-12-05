@@ -95,6 +95,8 @@ mod mixcloud;
 mod mixcloud_upload;
 mod mixer_keeper;
 mod mixer_picker;
+mod msgpack;
+mod nks;
 mod now_playing;
 mod now_playing_view;
 mod osc;

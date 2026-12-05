@@ -602,6 +602,18 @@ impl AudioPlugins {
             app.global::<EffectList>()
                 .set_instruments(ModelRc::new(VecModel::from(names)));
             crate::instruments::show_plugins(&app, &instruments, &list_names(&instruments));
+            crate::instruments::show_effects(
+                &app,
+                chosen
+                    .iter()
+                    .map(|f| crate::instruments::Effect {
+                        key: f.key.clone(),
+                        name: f.name.clone(),
+                        maker: f.vendor.clone(),
+                        format: f.format.to_string(),
+                    })
+                    .collect(),
+            );
             refresh_picker(&app);
         }
     }

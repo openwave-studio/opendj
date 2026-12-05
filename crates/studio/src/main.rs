@@ -1999,7 +1999,7 @@ fn track_row(
     t: usize,
     old: Option<&TrackData>,
 ) -> TrackData {
-    let info = &c.tracks[t];
+    let info = &c.tracks()[t];
     let devices = c.devices(t);
     // MIDI effects lead the chain; they show before the instrument.
     let midi_count = control::midi_effects(&devices);
