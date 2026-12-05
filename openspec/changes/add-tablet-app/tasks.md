@@ -10,6 +10,9 @@
 - [x] 1.6 The desktop look: shared theme and fonts, logo, deck headers with cover or initials, the desktop's RGB waveform colours and bar lines, library headings and rows
 - [x] 1.7 Audio routing: master 1-2, headphones 3-4 on a four-channel controller, re-routed when it is plugged in or out; headphone cue buttons; an AUDIO pill
 - [x] 1.8 Controllers limited to the DDJ-FLX4 and the Xone:K2 two-deck mapping (`controllers.txt`), bundled by the Xcode build; a CONTROLLER pill
+- [x] 1.9 Decks laid out as the desktop 2-Deck's for the 11" iPad, from the desktop's control-bound parts (`Controls` bound as on the desktop): header with the phrase counter, BPM and key; tempo fader with tempo and key lock; hot cue pads in banks A/B, beat loop, beat jump and loop roll pages; loop unit; slim SYNC
+- [x] 1.10 Hot cues and saved loops kept between launches, by file path, in `tablet-cues.json` in the config folder
+- [x] 1.11 Screen kept awake while the app is open; outputs reopened when a call or Siri interruption ends
 
 ## 2. On the iPad
 
@@ -21,3 +24,5 @@
 - [x] 3.1 Pick a folder anywhere (iCloud Drive, USB drives) with security-scoped bookmarks; download iCloud files before loading
 - [ ] 3.2 iPhone layout
 - [ ] 3.3 Android tablet build: entry point, APK, Android MIDI, Storage Access Framework
+- [ ] 3.4 Library from the SD card, read-only, with the desktop's analysis, cues and lists
+- [x] 3.5 The desktop's waveform looks from a Wave menu (RGB in both palettes, 3-Band, Mono), with headroom, RGB's grey fade and white attacks, edge shading, the peak overview and the grid behind

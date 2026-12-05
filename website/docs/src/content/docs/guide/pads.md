@@ -8,21 +8,27 @@ the controller always show the same page.
 
 ## Pad pages
 
-Four tabs show at a time, one over each column of pads; click one to open
-it. The first four are **HOT CUES**, **PAD FX 1**,
-**BEAT JUMP** and **SAMPLER**. **Shift-click** a tab for its partner, as
-SHIFT + a pad mode button does on the controller: **KEYBOARD**, **PAD FX
-2**, **BEAT LOOP** and **KEY SHIFT**.
+Four tabs show at a time in a strip over the pads, the open one lighter;
+click one to open it. The first four are **Hot cues**, **Pad FX 1**,
+**Beat jump** and **Sampler**. **Shift-click** a tab for its partner, as
+SHIFT + a pad mode button does on the controller: **Keyboard**, **Pad FX
+2**, **Beat loop** and **Key shift**.
+
+Each pad shows its name over a line in its color: grey until it plays, then
+white. On a wide 2-Deck window (about 2000 px and up) each deck shows two
+pages side by side, the first four tabs on the left and the second four on
+the right, each with its own tabs. Right-click a tab on the right to put
+**Stems** there, for example.
 
 **Right-click** a tab to put another page in it. There are twelve pages in all;
 **STEMS**, **LOOP ROLL**, **SLICER** and **FREEZE** are only there this way. For example, put STEMS
 in place of the sampler. A controller's pad mode button then opens whatever
 page is in its tab. The menu's last row turns to the other four tabs.
 
-A page's own setting sits under the pads, on the right: **Quantize** on HOT
-CUES, the bank on SAMPLER, **×1**, **×½** or **×¼** on BEAT JUMP,
-**Match** on KEY SHIFT and **Roll** on BEAT LOOP. In 2-Deck it shares that
-row with the loop controls on the left.
+A page's own setting sits under the pads, on the right: the bank on SAMPLER,
+**×1**, **×½** or **×¼** on BEAT JUMP, **Match** on KEY SHIFT and **Roll**
+on BEAT LOOP. In 2-Deck it shares that row with the loop box. Quantize is on
+**SYNC**'s right-click menu (see [Sync and quantize](decks.md#sync-and-quantize)).
 
 | Page | Pads |
 |---|---|
@@ -36,36 +42,77 @@ row with the loop controls on the left.
 | **KEYBOARD** | Play from a hot cue at another key |
 | **KEY SHIFT** | Shift the track's key |
 | **LOOP ROLL** | Loops while held, from 1/16 to 8 beats (see [Looping](looping.md#loop-rolls)) |
-| **SLICER** | Eight beats of the track, one on each pad (see [Slicer](#slicer)) |
+| **SLICER** | Four or eight beats of the track, cut across the pads (see [Slicer](#slicer)) |
 | **FREEZE** | Eighths of the playing beat, repeating while held (see [Freeze](#freeze)) |
 
 ## Hot cues
 
 A hot cue marks a place in the track to jump back to.
 
-- **Press an empty pad** (it shows **+**) to set a hot cue where the track is
+- **Press an empty pad** (it shows only a dark line) to set a hot cue where the track is
   playing.
 - **Press a set pad** to jump there and play, also on a paused deck.
 - **Shift-click a pad** to delete its cue.
 
 The eight hot cues are blue, green, yellow, orange, red, pink, purple and
-teal, and show in the same color on the waveform. A saved loop shows a loop
-sign instead of a play mark. Hot cues from VirtualDJ come in with their names
+teal, and show in the same color on the waveform. A pad shows its cue's
+time, such as **0:32**; a saved loop shows **Loop** before it. Hot cues from VirtualDJ come in with their names
 and colors, and are written to the stick in a
-[USB export](usb-export.md).
+[USB export](usb-export.md). Players have eight hot cues, so hot cues 9–16 go
+to the stick as memory cues.
+
+### Smart Cues
+
+Smart Cues place hot cues from the track's phrases when it loads, always on
+the same pads, so pad 5 of the bank is the first drop on every track:
+
+| Pad | Cue |
+|---|---|
+| 1 | **Start**: the first bar with music |
+| 2 | **Intro end**: where the first phrase after the intro starts |
+| 3 | **All in**: the first chorus, verse or drop (left out when it is the first drop) |
+| 4 | **Build**: the phrase just before the first drop |
+| 5 | **Drop**: the first drop |
+| 6 | **Break**: the longest break after the first drop |
+| 7 | **Drop 2**: the drop after that break |
+| 8 | **Outro**: where the outro starts, or 16 bars before the end |
+
+Each cue sits on a bar line and is named after the phrase it is in, such as
+**Build** or **Drop + 16**. A pad stays empty when the track has no such
+part.
+
+Turn them on with **✦ Smart Cues** in the 2-Deck deck bar, or in
+**Settings › Decks › Smart Cues**, which also sets the **Bank** (B by
+default, so pads 1–8 stay yours) and the **Number of cues**. Your own cues
+are never moved or deleted: in Bank A, a pad that holds one keeps it.
+
+Smart cues are not saved on their own. Move, delete, rename or recolor any
+one of them and the whole set is saved as your own cues.
 
 ## Slicer
 
 Open **SLICER** and the eight beats from the beat playing loop, one beat on
-each pad. The pad of the beat playing is lit, so you can watch the section go
+each pad. The pad of the slice playing is lit, so you can watch the section go
 round.
 
-- **Hold a pad** to play its beat. It keeps time: it starts at the same place
+- **Hold a pad** to play its slice. It keeps time: it starts at the same place
   in the beat as the track was, and repeats while you hold it.
 - **Let go** and the section carries on from where it would have been, so you
   never lose the phrase.
 - **Open another page** to leave the slicer. The track plays on from where it
   is.
+
+The slicer's settings sit left of the pads (under the pads when they have
+gaps between them):
+
+- **½ ▾** opens the slicer's menu:
+  - **Repeat length**: how much of the slice a held pad repeats, from ⅛ of a
+    beat to 1 beat. It is ½ to start with.
+  - **Range**: a section of **8 beats** (a beat on each pad) or **4 beats**
+    (half a beat on each pad).
+- **Loop**: lit, the section loops. Off (**Ongoing**), the section moves on
+  with the track: once the track plays past it, the next section is on the
+  pads.
 
 A slicer pad also works from a controller or in Map mode without opening the
 page: the first press starts the section.

@@ -11,9 +11,9 @@ use crate::tools::{self, Ctx, Job};
 use crate::Config;
 
 /// The commands the app binary hands to [`run`].
-pub const COMMANDS: [&str; 12] = [
+pub const COMMANDS: [&str; 14] = [
     "search", "track", "lists", "list", "rate", "tag", "analyze", "stems", "health", "plan",
-    "next", "mcp",
+    "next", "history", "mcp", "mapping",
 ];
 
 const HELP: &str = "openDJ library commands (they never touch the decks)
@@ -23,15 +23,21 @@ const HELP: &str = "openDJ library commands (they never touch the decks)
   opendj lists [--history]
   opendj list <list>                       tracks in a list (id or name)
   opendj list create <name> [--crate] [--in <folder>]
+  opendj list create <name> --smart <search> [--in <folder>] [--keep <n>] [--by <which>]
+  opendj list edit <smart list> [--smart <search>] [--keep <n>] [--by <which>]
   opendj list add <list> <ids…> | --where <search>
   opendj rate <0-5> <ids…> | --where <search>
   opendj tag add|remove <group> <tag> <ids…> | --where <search>
   opendj analyze <ids…> | --where <search> | --missing [--fresh]
   opendj stems <ids…> | --where <search> | --list <list>
-  opendj health                            what the collection is missing
+  opendj health                            what the library is missing
   opendj plan <list> [--order flow|harmonic|bpm_up|bpm_down] [--first <id>] [--save <name>]
   opendj next <id> [--where <search> | --from <list>] [--limit N]
+  opendj history [--days N | --from <date> --to <date>]   sets played, by day
+  opendj history --most [--days N] [--where <search>]     most played tracks
+  opendj history --not-played [--days N] [--never] [--where <search>]
   opendj mcp                               MCP server on stdin/stdout for AI assistants
+  opendj mapping validate|convert|test …   controller mapping tools (opendj mapping help)
 
   --json       print the result as JSON
   --dry-run    say what a change would do without making it
@@ -50,6 +56,11 @@ pub fn run(args: &[String], config: &Config) -> i32 {
     if matches!(command, "help" | "--help" | "-h") {
         let _ = writeln!(out, "{HELP}");
         return 0;
+    }
+    // Mapping tools need no library.
+    if command == "mapping" {
+        drop(out);
+        return crate::mapping_cli::run(&args[1..]);
     }
     let mut cx = match crate::open(config) {
         Ok(cx) => cx,
@@ -103,8 +114,9 @@ struct Words {
 }
 
 /// Flags that take the next word as their value.
-const VALUED: [&str; 8] = [
-    "--limit", "--where", "--in", "--list", "--order", "--first", "--save", "--from",
+const VALUED: [&str; 13] = [
+    "--limit", "--where", "--in", "--list", "--order", "--first", "--save", "--from", "--to",
+    "--days", "--smart", "--keep", "--by",
 ];
 
 impl Words {
@@ -177,15 +189,39 @@ fn execute(cx: &mut Ctx, command: &str, w: Words) -> Result<(&'static str, Value
         }
         "list" => match p.first().map(String::as_str) {
             Some("create") if p.len() == 2 => {
-                w.unknown_flag(&["--crate", "--in"])?;
+                w.unknown_flag(&["--crate", "--in", "--smart", "--keep", "--by"])?;
+                let smart = w.value("--smart")?;
                 let mut a = json!({
                     "name": p[1],
-                    "kind": if w.flag("--crate") { "crate" } else { "list" },
+                    "kind": if smart.is_some() { "smart" } else if w.flag("--crate") { "crate" } else { "list" },
                 });
+                if let Some(q) = smart {
+                    a["query"] = json!(q);
+                }
                 if let Some(f) = w.value("--in")? {
                     a["parent"] = list_value(f);
                 }
+                if let Some(n) = w.value("--keep")? {
+                    a["limit_count"] = json!(number(n)?);
+                }
+                if let Some(by) = w.value("--by")? {
+                    a["limit_by"] = json!(by);
+                }
                 ("create_list", a)
+            }
+            Some("edit") if p.len() == 2 => {
+                w.unknown_flag(&["--smart", "--keep", "--by"])?;
+                let mut a = json!({"list": list_value(&p[1])});
+                if let Some(q) = w.value("--smart")? {
+                    a["query"] = json!(q);
+                }
+                if let Some(n) = w.value("--keep")? {
+                    a["limit_count"] = json!(number(n)?);
+                }
+                if let Some(by) = w.value("--by")? {
+                    a["limit_by"] = json!(by);
+                }
+                ("edit_smart_list", a)
             }
             Some("add") if p.len() >= 2 => {
                 w.unknown_flag(&["--where", "--dry-run"])?;
@@ -195,9 +231,9 @@ fn execute(cx: &mut Ctx, command: &str, w: Words) -> Result<(&'static str, Value
                     json!({"list": list_value(&p[1]), "track_ids": ids, "dry_run": dry}),
                 )
             }
-            Some("create" | "add") => {
+            Some("create" | "add" | "edit") => {
                 return Err(
-                    "Usage: opendj list create <name> | opendj list add <list> <ids…>".into(),
+                    "Usage: opendj list create <name> | opendj list edit <smart list> --smart <search> | opendj list add <list> <ids…>".into(),
                 )
             }
             Some(_) if p.len() == 1 => {
@@ -275,6 +311,42 @@ fn execute(cx: &mut Ctx, command: &str, w: Words) -> Result<(&'static str, Value
                 a["limit"] = json!(number(n)?);
             }
             ("suggest_next", a)
+        }
+        "history" => {
+            w.unknown_flag(&[
+                "--days",
+                "--from",
+                "--to",
+                "--most",
+                "--not-played",
+                "--never",
+                "--where",
+                "--limit",
+            ])?;
+            if !p.is_empty() {
+                return Err("Usage: opendj history [--most | --not-played] [--days N]".into());
+            }
+            let view = match (w.flag("--most"), w.flag("--not-played")) {
+                (true, true) => return Err("Pick --most or --not-played, not both".into()),
+                (true, false) => "most_played",
+                (false, true) => "not_played",
+                (false, false) => "sets",
+            };
+            let mut a = json!({"view": view});
+            if w.flag("--never") {
+                a["include_never"] = json!(true);
+            }
+            for (flag, key) in [("--from", "from"), ("--to", "to"), ("--where", "query")] {
+                if let Some(v) = w.value(flag)? {
+                    a[key] = json!(v);
+                }
+            }
+            for (flag, key) in [("--days", "days"), ("--limit", "limit")] {
+                if let Some(v) = w.value(flag)? {
+                    a[key] = json!(number(v)?);
+                }
+            }
+            ("play_history", a)
         }
         _ => return Err(format!("Unknown command {command}; try opendj help")),
     };
@@ -489,6 +561,16 @@ fn text(tool: &str, v: &Value) -> String {
             })
             .unwrap_or_default(),
         "create_list" => format!("Made {} {} ({})", s(v, "kind"), s(v, "name"), v["id"]),
+        "edit_smart_list" => format!(
+            "{} ({}) now finds: {}{}",
+            s(v, "name"),
+            v["id"],
+            s(v, "query"),
+            v["limit"]
+                .as_str()
+                .map(|l| format!(", keeping {l}"))
+                .unwrap_or_default()
+        ),
         "add_to_list" => format!(
             "Added {}, {} already in the list{}",
             v["added"],
@@ -558,6 +640,73 @@ fn text(tool: &str, v: &Value) -> String {
             }
             out.join("\n")
         }
+        "play_history" => history_text(v, &track_line),
         _ => v.to_string(),
     }
+}
+
+/// `opendj history`: sets under their day, or a ranked list of tracks.
+fn history_text(v: &Value, track_line: &dyn Fn(&Value) -> String) -> String {
+    let s = |v: &Value, k: &str| v[k].as_str().unwrap_or("").to_string();
+    let mut out: Vec<String> = Vec::new();
+    if let Some(sets) = v["sets"].as_array() {
+        let mut day = String::new();
+        for set in sets {
+            if s(set, "day_name") != day {
+                day = s(set, "day_name");
+                if !out.is_empty() {
+                    out.push(String::new());
+                }
+                out.push(day.clone());
+            }
+            let started = s(set, "started");
+            let when = started.get(11..).unwrap_or("").to_string();
+            out.push(format!(
+                "  {}  {} tracks",
+                if when.is_empty() {
+                    s(set, "name")
+                } else {
+                    when
+                },
+                set["track_count"]
+            ));
+            for t in set["tracks"].as_array().into_iter().flatten() {
+                let at = s(t, "played_at");
+                out.push(format!(
+                    "  {:>5} {}",
+                    at.get(11..).unwrap_or(""),
+                    track_line(t)
+                ));
+            }
+        }
+        if out.is_empty() {
+            out.push(format!(
+                "Nothing played from {} to {}.",
+                s(v, "from"),
+                s(v, "to")
+            ));
+        } else if v["total_sets"].as_u64() > Some(sets.len() as u64) {
+            out.push(format!(
+                "… {} of {} sets shown (--limit)",
+                sets.len(),
+                v["total_sets"]
+            ));
+        }
+        return out.join("\n");
+    }
+    for t in v["tracks"].as_array().into_iter().flatten() {
+        let how = match (t["plays"].as_u64(), t["last_played"].as_str()) {
+            (Some(n), Some(last)) => format!("   [{n}x, last {last}]"),
+            (None, Some(last)) => format!("   [last {last}]"),
+            _ => "   [never played]".to_string(),
+        };
+        out.push(format!("{}{how}", track_line(t)));
+    }
+    let shown = out.len() as u64;
+    if shown == 0 {
+        out.push("No tracks.".into());
+    } else if v["total"].as_u64() > Some(shown) {
+        out.push(format!("… {shown} of {} shown (--limit)", v["total"]));
+    }
+    out.join("\n")
 }

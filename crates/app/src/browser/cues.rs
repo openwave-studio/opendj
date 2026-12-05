@@ -101,6 +101,30 @@ fn shown_color(c: &Hotcue) -> u32 {
     })
 }
 
+/// A track's cues as its row's mini waveform marks them, in the order
+/// drawn: memory cues, then saved loops, then hot cues on top.
+pub(super) fn list_marks(t: &Track) -> Vec<crate::ListCue> {
+    let length = if t.duration > 0.0 {
+        t.duration
+    } else {
+        t.audio.as_ref().map_or(0.0, |a| a.duration())
+    };
+    if length <= 0.0 {
+        return Vec::new();
+    }
+    let mut cues: Vec<&Hotcue> = t.info.hotcues.iter().collect();
+    cues.sort_by_key(|c| (!c.is_memory(), c.end.is_none()));
+    cues.into_iter()
+        .filter(|c| c.seconds >= 0.0 && c.seconds <= length)
+        .map(|c| crate::ListCue {
+            at: (c.seconds / length) as f32,
+            end: c.end.map_or(-1.0, |e| (e.min(length) / length) as f32),
+            color: color(shown_color(c)),
+            memory: c.is_memory(),
+        })
+        .collect()
+}
+
 fn color(rgb: u32) -> Color {
     Color::from_rgb_u8((rgb >> 16) as u8, (rgb >> 8) as u8, rgb as u8)
 }
@@ -253,10 +277,46 @@ impl Browser {
             .map(|&i| &self.library[i])
     }
 
-    /// The cues of the deck's track, as the deck has them now.
+    /// Puts `cue` on its pad of the deck.
+    pub(super) fn set_pad(&self, deck: usize, cue: &Hotcue) {
+        let Some(pad) = self
+            .cues
+            .decks
+            .get(deck)
+            .and_then(|d| d.pads.get(cue.number))
+        else {
+            return;
+        };
+        pad.position.set(cue.seconds);
+        pad.end.set(cue.end.unwrap_or(-1.0));
+        pad.kind.set(if cue.end.is_some() {
+            LOOP_TYPE
+        } else {
+            CUE_TYPE
+        });
+        pad.enabled.set_bool(true);
+    }
+
+    /// Empties the deck's pad `number`.
+    pub(super) fn clear_pad(&self, deck: usize, number: usize) {
+        let Some(pad) = self.cues.decks.get(deck).and_then(|d| d.pads.get(number)) else {
+            return;
+        };
+        pad.enabled.set_bool(false);
+        pad.kind.set(0.0);
+        pad.end.set(-1.0);
+    }
+
+    /// The cues of the deck's track, as the deck has them now: the saved
+    /// ones and the Smart cues shown beside them.
     fn deck_cues(&self, deck: usize) -> Vec<Hotcue> {
         match (self.loaded[deck], self.watch[deck].track) {
-            (Some(id), Some((watched, _))) if id == watched => self.watch[deck].saved.clone(),
+            (Some(id), Some((watched, _))) if id == watched => {
+                let w = &self.watch[deck];
+                let mut cues = w.saved.clone();
+                cues.extend(w.smart.iter().cloned());
+                cues
+            }
             _ => self
                 .cue_track(deck)
                 .map(|t| t.info.hotcues.clone())
@@ -408,6 +468,8 @@ impl Browser {
         let w = &mut self.watch[deck];
         if w.track.map(|(t, _)| t) == Some(id) {
             w.saved = cues.clone();
+            // An edit keeps the Smart cues shown with the rest.
+            w.smart.clear();
         }
         if opendj_library::row_id(id).is_some() && self.saved() {
             if let Some(db) = &mut self.db {
@@ -759,6 +821,36 @@ mod tests {
         assert_eq!(phrase_target(&starts, 40.0, -1), Some(31.0));
         assert_eq!(phrase_target(&starts, 31.5, -1), Some(15.5));
         assert_eq!(phrase_target(&starts, 0.5, -1), Some(0.0));
+    }
+
+    #[test]
+    fn list_marks_place_cues_along_the_track() {
+        let mut t = (*opendj_engine::sample_library()[0]).clone();
+        t.duration = 200.0;
+        let cue = |number, seconds, end| Hotcue {
+            number,
+            seconds,
+            name: String::new(),
+            end,
+            color: None,
+        };
+        t.info.hotcues = vec![
+            cue(0, 50.0, None),
+            cue(MEMORY_CUE, 100.0, None),
+            cue(1, 150.0, Some(160.0)),
+            cue(2, 900.0, None),
+        ];
+        let marks = list_marks(&t);
+        // Past the end: left out. Memory cues first, hot cues drawn last.
+        assert_eq!(marks.len(), 3);
+        assert!(marks[0].memory && marks[0].at == 0.5);
+        assert_eq!((marks[1].at, marks[1].end), (0.75, 0.8));
+        assert_eq!((marks[2].at, marks[2].end), (0.25, -1.0));
+        assert_eq!(marks[2].color, color(PALETTE[0]));
+        // No length known: nothing to place them by.
+        t.duration = 0.0;
+        t.audio = None;
+        assert!(list_marks(&t).is_empty());
     }
 
     #[test]

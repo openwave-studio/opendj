@@ -23,7 +23,12 @@ issue, and we can ship it from there.
   `crates/controllers/src/prelude.js`. A Mixxx mapping that works in Mixxx
   should work here unchanged. openDJ's own format, `.opendj-mapping`, is a
   superset (see [Controller mapping format](mapping-format.md)); use it only
-  when you need what Mixxx can't say.
+  when you need what Mixxx can't say. Version 2 of it is the open
+  [controller mapping spec](../spec/controller-mappings.md): device files with
+  control names, typed modifiers (hold, toggle, latch, cycle, radio, timed,
+  chord) and conditions on app state. openDJ runs version 2 files too, and
+  `opendj mapping validate|convert|test` checks, converts and tries them from
+  a terminal (see [Command line](../guide/command-line.md#controller-mappings)).
 - **Files.** Everything shipped lives in `res/controllers/`: the
   `<Brand> <Model>.midi.xml` file and its `<Brand>-<Model>-scripts.js`. USB
   HID controllers use `.hid.xml` with a script built on
@@ -32,7 +37,11 @@ issue, and we can ship it from there.
   MIDI port name against each mapping's `<info><name>`
   (`match_mapping` in `crates/controllers/src/manager.rs`): every word of the
   port name has to appear in the mapping's name, and model numbers must
-  agree. Name the mapping so the port name fits it.
+  agree. Name the mapping so the port name fits it. A controller with two
+  ports that look alike (a keyboard's keys port beside its control port,
+  as on Akai's APCs) lists the ports its mapping is for in
+  `<info><ports><port>…</port></ports>`; then only those match, and the
+  other port is left to play instruments.
 - **Controls.** Scripts and bindings drive engine controls by group and key,
   `[Channel1],play`, `[EffectRack1_EffectUnit1],mix`. The full list of what
   openDJ has is `website/docs/supported-controls.txt` (the output of
@@ -65,7 +74,16 @@ issue, and we can ship it from there.
    bindings where you can, and use the script for what needs logic: jog
    wheels, shift layers, pad modes, LEDs that follow state. Name the
    `<info><name>` so it matches the port (step above). Put your name in
-   `<author>`.
+   `<author>`. Give `<controller>` a `category`: `keys`, `pads`,
+   `assignable`, `surfaces`, `decks`, `mixers`, `standalone`,
+   `sequencers`, `grooveboxes`, `synths`, `pedals` or `wind`. It sets where
+   the controller's browse controls start (Decks, Mixers and Standalone the
+   library; Keys, Synths and Wind the instrument's presets; the rest what
+   the DJ last clicked). For browsing, bind the `[Browse]` group rather
+   than `[Library]`: `move` (a knob's signed steps), `move_up`/`move_down`,
+   `step_next`/`step_prev`, `column_next`/`column_prev` (or signed
+   `column`), `enter`, `back`, `load`, `load_deck1`-`load_deck4`, and
+   `target_next` to switch what this controller browses.
 4. **Picture (for the Controller Editor).** Add
    `crates/controllers/layouts/<model>.json`: the controller's outline and
    each control with `id`, `label`, `kind` (`button`, `pad`, `knob`,

@@ -44,12 +44,26 @@ const VOCALS_LYRICS: u32 = 2;
 pub const PHRASES_LABELS: [&str; 4] = ["Off", "Overview", "Waveform", "Both"];
 const PHRASE_BAR_KEY: &str = "phrases_visible";
 const PHRASE_FLAGS_KEY: &str = "phrase_flags_visible";
+/// What the 2-Deck phrase bar's blocks say (Settings › Appearance ›
+/// Phrases); the large waveforms' flags always name the next phrase.
+pub const PHRASE_LABELS_KEY: &str = "phrase_labels";
+pub const PHRASE_LABELS: [&str; 4] = ["Off", "Type", "Type + length", "Length"];
+/// Settings' Phrases switch: on shows the phrase bar and the flags.
+pub const PHRASES_ON_KEY: &str = "phrases";
 
 /// The color schemes, in the drop-down's order.
-pub const COLOR_LABELS: [&str; 3] = ["RGB", "3-Band", "Stems"];
+pub const COLOR_LABELS: [&str; 4] = ["RGB", "3-Band", "Stems", "Mono"];
 /// What each scheme is saved as: Stems kept the 3 it had beside the Blue
 /// scheme (2), which is gone; a saved Blue comes back as RGB.
-const COLOR_SAVED: [u32; 3] = [0, 1, 3];
+const COLOR_SAVED: [u32; 4] = [0, 1, 3, 4];
+/// Mono's tint: 0 the accent (at first), 1 white, 2 one of the accent
+/// swatches, [`MONO_SWATCH_KEY`].
+pub const MONO_TINT_KEY: &str = "waveform_mono_tint";
+pub const MONO_SWATCH_KEY: &str = "waveform_mono_swatch";
+pub const MONO_TINT_LABELS: [&str; 3] = ["Accent", "White", "Custom"];
+/// Mono's White: a light grey, so its dim end is grey and its bright end
+/// white.
+const MONO_WHITE: u32 = 0xE4E8EA;
 /// The stacked bands' palettes, in [`BAND_PALETTES`] order.
 pub const PALETTE_LABELS: [&str; BAND_PALETTES.len()] = ["Blue-Orange-White", "Lilac-Cyan-White"];
 /// The Stems look's layouts, in [`StemLayout`] order.
@@ -68,6 +82,8 @@ static NEEDLE: AtomicU32 = AtomicU32::new(0);
 static VERSION: AtomicU32 = AtomicU32::new(1);
 static GAIN: AtomicU32 = AtomicU32::new(1);
 static VOCALS: AtomicU32 = AtomicU32::new(VOCALS_LYRICS);
+static MONO_TINT: AtomicU32 = AtomicU32::new(0);
+static MONO_SWATCH: AtomicU32 = AtomicU32::new(0);
 
 /// Reads the saved choices; called once at start.
 pub fn load() {
@@ -82,6 +98,14 @@ pub fn load() {
     );
     HALF.store(read(HALF_KEY, SHAPE_LABELS.len()), Ordering::Relaxed);
     NEEDLE.store(read(NEEDLE_KEY, NEEDLE_AT.len()), Ordering::Relaxed);
+    MONO_TINT.store(
+        read(MONO_TINT_KEY, MONO_TINT_LABELS.len()),
+        Ordering::Relaxed,
+    );
+    MONO_SWATCH.store(
+        read(MONO_SWATCH_KEY, crate::appearance::SWATCHES.len()),
+        Ordering::Relaxed,
+    );
     GAIN.store(settings::flag(GAIN_KEY, true) as u32, Ordering::Relaxed);
     VOCALS.store(saved_vocals(), Ordering::Relaxed);
     crate::browser::set_wave_lyrics(vocals() == VOCALS_LYRICS as usize);
@@ -163,6 +187,35 @@ pub fn choose_needle(index: usize) {
     pick(&NEEDLE, NEEDLE_KEY, index, NEEDLE_AT.len());
 }
 
+pub fn choose_mono_tint(index: usize) {
+    pick(&MONO_TINT, MONO_TINT_KEY, index, MONO_TINT_LABELS.len());
+}
+
+/// Mono's Custom tint: one of the accent swatches.
+pub fn choose_mono_swatch(index: usize) {
+    pick(
+        &MONO_SWATCH,
+        MONO_SWATCH_KEY,
+        index,
+        crate::appearance::SWATCHES.len(),
+    );
+}
+
+/// The accent changed: Mono following it is drawn again in it.
+pub fn accent_changed() {
+    VERSION.fetch_add(1, Ordering::Relaxed);
+}
+
+/// Mono's tint, `0xRRGGBB`.
+pub fn mono_tint() -> u32 {
+    let swatches = &crate::appearance::SWATCHES;
+    match MONO_TINT.load(Ordering::Relaxed) {
+        1 => MONO_WHITE,
+        2 => swatches[(MONO_SWATCH.load(Ordering::Relaxed) as usize).min(swatches.len() - 1)].1,
+        _ => crate::appearance::accent(),
+    }
+}
+
 /// Size follows gain was switched; saved by the caller.
 pub fn set_follows_gain(on: bool) {
     GAIN.store(on as u32, Ordering::Relaxed);
@@ -230,6 +283,16 @@ pub fn half() -> bool {
     HALF.load(Ordering::Relaxed) == 1
 }
 
+/// Which of [`PHRASE_LABELS`] the phrase bar uses: Type unless picked.
+pub fn phrase_label() -> usize {
+    (settings::number(PHRASE_LABELS_KEY, 1.0).max(0.0) as usize).min(PHRASE_LABELS.len() - 1)
+}
+
+/// Whether the play line sits left rather than in the middle.
+pub fn needle_left() -> bool {
+    NEEDLE.load(Ordering::Relaxed) == 1
+}
+
 /// Where the large waveforms' play line is, as a fraction of their width.
 pub fn needle() -> f32 {
     NEEDLE_AT[(NEEDLE.load(Ordering::Relaxed) as usize).min(NEEDLE_AT.len() - 1)]
@@ -262,12 +325,18 @@ pub fn install(app: &crate::AppWindow) {
     let a = after.clone();
     ui.on_pick_needle_left(move |left| a(&|| choose_needle(left as usize)));
     let a = after.clone();
+    ui.on_pick_mono_tint(move |i| a(&|| choose_mono_tint(i.max(0) as usize)));
+    let a = after.clone();
+    ui.on_pick_mono_swatch(move |i| a(&|| choose_mono_swatch(i.max(0) as usize)));
+    let a = after.clone();
     ui.on_pick_vocals(move |i| a(&|| choose_vocals(i.max(0) as usize)));
     // Phrases: the overviews' bar and the large waveforms' flags.
     let phrases = app.global::<crate::PhraseView>();
     phrases.set_visible(settings::flag(PHRASE_BAR_KEY, true));
     phrases.set_waveform_visible(settings::flag(PHRASE_FLAGS_KEY, true));
     ui.set_phrases(phrases_index(phrases.get_visible(), phrases.get_waveform_visible()) as i32);
+    app.global::<crate::PhraseBars>()
+        .set_label(phrase_label() as i32);
     let weak = app.as_weak();
     ui.on_pick_phrases(move |i| {
         let i = (i.max(0) as usize).min(PHRASES_LABELS.len() - 1);
@@ -292,6 +361,8 @@ fn show(ui: &crate::WaveLook) {
     ui.set_half(half());
     ui.set_needle(needle());
     ui.set_vocals(vocals() as i32);
+    ui.set_mono_tint(MONO_TINT.load(Ordering::Relaxed) as i32);
+    ui.set_mono_swatch(MONO_SWATCH.load(Ordering::Relaxed) as i32);
 }
 
 /// Changes whenever a choice does.
@@ -304,6 +375,7 @@ pub fn style() -> Style {
     match color() {
         1 => Style::Bands,
         2 => Style::Stems,
+        3 => Style::Tone,
         _ => Style::Rgb,
     }
 }
@@ -313,6 +385,14 @@ pub fn palette() -> Palette {
     match style() {
         Style::Bands => Palette::bands(palette_index()),
         Style::Rgb => Palette::rgb(RGB_PALETTE.load(Ordering::Relaxed) as usize),
+        Style::Tone => {
+            let v = mono_tint();
+            let c = |shift: u32| ((v >> shift) & 0xFF) as f32 / 255.0;
+            Palette {
+                low: [c(16), c(8), c(0), 1.0],
+                ..Palette::default()
+            }
+        }
         _ => Palette::default(),
     }
 }
@@ -320,9 +400,20 @@ pub fn palette() -> Palette {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::sync::{Mutex, MutexGuard};
+
+    /// The look lives in statics shared by every test, which run on many
+    /// threads: one test's scheme mid-way through another's broke its
+    /// palette check. Each test that sets them holds this.
+    static LOOK: Mutex<()> = Mutex::new(());
+
+    fn lock() -> MutexGuard<'static, ()> {
+        LOOK.lock().unwrap_or_else(|e| e.into_inner())
+    }
 
     #[test]
     fn scheme_sets_style_and_palette() {
+        let _look = lock();
         COLOR.store(1, Ordering::Relaxed);
         PALETTE.store(1, Ordering::Relaxed);
         assert_eq!(style(), Style::Bands);
@@ -338,11 +429,13 @@ mod tests {
 
     #[test]
     fn saved_schemes_come_back_without_blue() {
+        let _look = lock();
         assert_eq!(color_from_saved(0), 0);
         assert_eq!(color_from_saved(1), 1);
         // The dropped Blue scheme comes back as RGB; Stems keeps its 3.
         assert_eq!(color_from_saved(2), 0);
         assert_eq!(color_from_saved(3), 2);
+        assert_eq!(color_from_saved(4), 3);
         assert_eq!(color_from_saved(9), 0);
         COLOR.store(2, Ordering::Relaxed);
         assert_eq!(style(), Style::Stems);
@@ -350,7 +443,27 @@ mod tests {
     }
 
     #[test]
+    fn mono_is_toned_in_its_tint() {
+        let _look = lock();
+        COLOR.store(3, Ordering::Relaxed);
+        assert_eq!(style(), Style::Tone);
+        MONO_TINT.store(1, Ordering::Relaxed);
+        assert_eq!(mono_tint(), MONO_WHITE);
+        let low = palette().low;
+        assert!((low[0] - 0xE4 as f32 / 255.0).abs() < 1e-6);
+        MONO_TINT.store(2, Ordering::Relaxed);
+        MONO_SWATCH.store(99, Ordering::Relaxed);
+        let last = crate::appearance::SWATCHES.len() - 1;
+        assert_eq!(mono_tint(), crate::appearance::SWATCHES[last].1);
+        MONO_TINT.store(0, Ordering::Relaxed);
+        assert_eq!(mono_tint(), crate::appearance::accent());
+        MONO_SWATCH.store(0, Ordering::Relaxed);
+        COLOR.store(0, Ordering::Relaxed);
+    }
+
+    #[test]
     fn needle_is_center_or_a_quarter_in() {
+        let _look = lock();
         NEEDLE.store(0, Ordering::Relaxed);
         assert_eq!(needle(), 0.5);
         NEEDLE.store(1, Ordering::Relaxed);

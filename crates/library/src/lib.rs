@@ -32,7 +32,9 @@ pub mod pair_mixes;
 pub mod playlist_files;
 pub mod query;
 pub mod relocate;
+pub mod rules;
 pub mod sets;
+pub mod smart;
 pub mod stages;
 pub mod tags;
 
@@ -70,7 +72,7 @@ const STARTER_SMART_LISTS: [(&str, &str); 4] = [
     ("Never played", "played:0"),
 ];
 
-/// Starter smart lists Collection Health took over: taken out of the tree
+/// Starter smart lists Library Health took over: taken out of the tree
 /// when the DJ left them as they came.
 const RETIRED_SMART_LISTS: [(&str, &str); 2] = [
     ("Duplicates", "is:duplicate"),
@@ -335,6 +337,8 @@ pub struct Playlist {
     /// The icon the DJ picked for it by name (see [`LIST_ICONS`]); None for
     /// its kind's own.
     pub icon: Option<String>,
+    /// How many of its tracks a smart list keeps, and which; None for all.
+    pub limit: Option<smart::Limit>,
 }
 
 /// Icons a crate can wear in the sidebar, by the name the library keeps.
@@ -471,6 +475,23 @@ fn mtime(path: &Path) -> i64 {
         .map_or(0, |d| d.as_secs() as i64)
 }
 
+/// How many scanned tracks one write saves: small enough that a save from
+/// the UI waiting behind it waits a moment, not seconds.
+const SYNC_BATCH: usize = 200;
+
+/// The modification time of each file track, read before a write begins:
+/// a sleeping or network drive can take seconds to answer, and the library
+/// stays locked for other writes as long as a write is open.
+fn stamps(tracks: &[Track]) -> HashMap<&Path, i64> {
+    tracks
+        .iter()
+        .filter_map(|t| match &t.source {
+            Source::File(path) => Some((path.as_path(), mtime(path))),
+            _ => None,
+        })
+        .collect()
+}
+
 fn path_text(path: &Path) -> String {
     path.to_string_lossy().into_owned()
 }
@@ -589,8 +610,14 @@ impl Library {
         // Tracks once hidden from the Inbox (a stage since retired) go back
         // to it; quarantine is the way to put a track aside now.
         db.execute_batch("UPDATE tracks SET stage = 'inbox' WHERE stage = 'dismissed'")?;
-        // A list's colour and icon, which the DJ picks in the sidebar.
-        for (name, definition) in [("color", "color INTEGER"), ("icon", "icon TEXT")] {
+        // A list's colour and icon, which the DJ picks in the sidebar, and a
+        // smart list's limit.
+        for (name, definition) in [
+            ("color", "color INTEGER"),
+            ("icon", "icon TEXT"),
+            ("limit_count", "limit_count INTEGER"),
+            ("limit_by", "limit_by TEXT"),
+        ] {
             let has = db
                 .prepare("SELECT 1 FROM pragma_table_info('playlists') WHERE name = ?1")?
                 .exists([name])?;
@@ -661,16 +688,45 @@ impl Library {
         if version < 2 {
             lib.add_starter_smart_lists()?;
         }
+        if lib.meta("smart_lists_folder").is_none() {
+            lib.make_smart_lists_folder()?;
+        }
         Ok(lib)
     }
 
-    /// A few useful smart lists, so the DJ sees what they can do. They sit
-    /// at the top level, which the browser shows under "Smart Lists".
+    /// A few useful smart lists, so the DJ sees what they can do. They go
+    /// in a "Smart Lists" folder (see `make_smart_lists_folder`).
     fn add_starter_smart_lists(&self) -> Result<(), Error> {
         for (name, query) in STARTER_SMART_LISTS {
             self.create_smart_list(name, None, query)?;
         }
         Ok(())
+    }
+
+    /// Smart lists once all sat in a "Smart Lists" folder the browser made
+    /// up; they can go anywhere now. Once, the DJ's own smart lists at the
+    /// top go into a real folder of that name, so they stay where they
+    /// were and can be moved from there.
+    fn make_smart_lists_folder(&self) -> Result<(), Error> {
+        let top: Vec<i64> = self
+            .db
+            .prepare(
+                "SELECT id FROM playlists
+                  WHERE kind = 3 AND parent IS NULL AND (source IS NULL OR source = ?1)
+                  ORDER BY position, id",
+            )?
+            .query_map([sets::TOP_PLAYLIST], |r| r.get(0))?
+            .collect::<Result<_, _>>()?;
+        if !top.is_empty() {
+            let folder = self.create_playlist("Smart Lists", None, PlaylistKind::Folder)?;
+            for (position, id) in top.iter().enumerate() {
+                self.db.execute(
+                    "UPDATE playlists SET parent = ?2, position = ?3 WHERE id = ?1",
+                    params![id, folder, position as i64],
+                )?;
+            }
+        }
+        self.set_meta("smart_lists_folder", "1")
     }
 
     fn meta(&self, key: &str) -> Option<String> {
@@ -849,6 +905,15 @@ impl Library {
     /// changed.
     pub fn sync(&mut self, scanned: &[Track]) -> Result<SyncReport, Error> {
         let mut report = SyncReport::default();
+        for batch in scanned.chunks(SYNC_BATCH) {
+            self.sync_batch(batch, &mut report)?;
+        }
+        Ok(report)
+    }
+
+    /// One short write of [`Library::sync`].
+    fn sync_batch(&mut self, scanned: &[Track], report: &mut SyncReport) -> Result<(), Error> {
+        let stamps = stamps(scanned);
         let tx = self.db.transaction()?;
         {
             let mut find = tx.prepare("SELECT id, file_mtime FROM tracks WHERE path = ?1")?;
@@ -869,7 +934,7 @@ impl Library {
                     continue;
                 };
                 let p = path_text(path);
-                let stamp = mtime(path);
+                let stamp = stamps.get(path.as_path()).copied().unwrap_or(0);
                 let found: Option<(i64, i64)> = find
                     .query_row([&p], |r| Ok((r.get(0)?, r.get(1)?)))
                     .optional()?;
@@ -908,7 +973,7 @@ impl Library {
             }
         }
         tx.commit()?;
-        Ok(report)
+        Ok(())
     }
 
     /// Brings in another app's library (`source` names the app, `title` is
@@ -950,10 +1015,18 @@ impl Library {
             return Ok(None);
         }
         let imported = read()?;
+        let stamps = stamps(&imported.tracks);
         let mut report = SyncReport::default();
         let tx = self.db.transaction().map_err(|e| e.to_string())?;
-        import_tracks(&tx, source, &imported.tracks, theirs_win, &mut report)
-            .map_err(|e| e.to_string())?;
+        import_tracks(
+            &tx,
+            source,
+            &imported.tracks,
+            &stamps,
+            theirs_win,
+            &mut report,
+        )
+        .map_err(|e| e.to_string())?;
         import_lists(
             &tx,
             source,
@@ -997,7 +1070,7 @@ impl Library {
             [source],
         )?;
         tx.execute(
-            "UPDATE tracks SET grid = NULL, grid_source = NULL WHERE grid_source = ?1",
+            "UPDATE tracks SET grid = NULL, grid_source = NULL, grid_locked = 0 WHERE grid_source = ?1",
             [source],
         )?;
         let tracks: Vec<(i64, String, bool)> = tx
@@ -1039,6 +1112,7 @@ impl Library {
     /// library's copies in the same order. Files it has already keep their
     /// rows.
     pub fn add_files(&mut self, tracks: &[Track]) -> Result<Vec<Track>, Error> {
+        let stamps = stamps(tracks);
         let tx = self.db.transaction()?;
         let mut out = Vec::with_capacity(tracks.len());
         {
@@ -1067,7 +1141,7 @@ impl Library {
                     track.bpm,
                     track.key,
                     track.rating as i64,
-                    mtime(path),
+                    stamps.get(path.as_path()).copied().unwrap_or(0),
                     now()
                 ])?;
                 let id: i64 = find.query_row([&p], |r| r.get(0))?;
@@ -1341,7 +1415,8 @@ impl Library {
     /// children, siblings in order.
     pub fn playlists(&self) -> Result<Vec<Playlist>, Error> {
         let mut q = self.db.prepare(
-            "SELECT id, parent, name, kind, query, created, source, color, icon
+            "SELECT id, parent, name, kind, query, created, source, color, icon,
+                    limit_count, limit_by
                  FROM playlists ORDER BY position, id",
         )?;
         let all: Vec<Playlist> = q
@@ -1356,6 +1431,15 @@ impl Library {
                     source: r.get(6)?,
                     color: r.get::<_, Option<i64>>(7)?.map(|c| c as u32 & 0xff_ffff),
                     icon: r.get(8)?,
+                    limit: match (r.get::<_, Option<i64>>(9)?, r.get::<_, Option<String>>(10)?) {
+                        (Some(n), Some(by)) if n > 0 => {
+                            smart::LimitBy::from_name(&by).map(|by| smart::Limit {
+                                count: n as u32,
+                                by,
+                            })
+                        }
+                        _ => None,
+                    },
                 })
             })?
             .collect::<Result<_, _>>()?;
@@ -1408,6 +1492,19 @@ impl Library {
         self.db.execute(
             "UPDATE playlists SET query = ?2 WHERE id = ?1",
             params![id, query.trim()],
+        )?;
+        Ok(())
+    }
+
+    /// Changes how many of its tracks a smart list keeps; None keeps all.
+    pub fn set_limit(&self, id: i64, limit: Option<smart::Limit>) -> Result<(), Error> {
+        self.db.execute(
+            "UPDATE playlists SET limit_count = ?2, limit_by = ?3 WHERE id = ?1",
+            params![
+                id,
+                limit.map(|l| l.count as i64),
+                limit.map(|l| l.by.name())
+            ],
         )?;
         Ok(())
     }
@@ -1976,6 +2073,24 @@ impl Library {
         plays
     }
 
+    /// Every track in every history session, as (session, track, when it
+    /// was played), each session's in the order played. Imported sessions
+    /// may have no times.
+    pub fn history_plays(&self) -> Result<Vec<(i64, usize, Option<i64>)>, Error> {
+        let mut q = self.db.prepare(
+            "SELECT t.playlist_id, t.track_id, t.played_at FROM playlist_tracks t
+               JOIN playlists p ON p.id = t.playlist_id
+              WHERE p.kind = 2 AND p.parent IS NOT NULL
+              ORDER BY t.playlist_id, t.position",
+        )?;
+        let plays = q
+            .query_map([], |r| {
+                Ok((r.get(0)?, track_id(r.get::<_, i64>(1)?), r.get(2)?))
+            })?
+            .collect();
+        plays
+    }
+
     /// Takes a track out of a history session, as if it had not been
     /// played there. Its play count stays.
     pub fn unrecord_play(&self, session: i64, id: usize) -> Result<(), Error> {
@@ -2316,6 +2431,7 @@ fn import_tracks(
     tx: &rusqlite::Transaction,
     source: &str,
     tracks: &[Track],
+    stamps: &HashMap<&Path, i64>,
     theirs_win: bool,
     report: &mut SyncReport,
 ) -> Result<(), Error> {
@@ -2410,7 +2526,12 @@ fn import_tracks(
                     (id, true)
                 }
                 None => {
-                    insert.execute(params![p, mtime(path), now(), source])?;
+                    insert.execute(params![
+                        p,
+                        stamps.get(path.as_path()).copied().unwrap_or(0),
+                        now(),
+                        source
+                    ])?;
                     report.added += 1;
                     (tx.last_insert_rowid(), false)
                 }
@@ -2505,7 +2626,8 @@ fn import_tracks(
             0
         };
         if taken == 0 {
-            for m in &t.info.markers {
+            // Key changes are found again on load, never stored.
+            for m in t.info.markers.iter().filter(|m| m.kind != MarkerKind::Key) {
                 add_marker.execute(params![
                     id,
                     m.kind.name(),
@@ -2857,6 +2979,17 @@ mod tests {
     }
 
     #[test]
+    fn a_big_scan_is_saved_in_short_writes() {
+        let mut lib = Library::in_memory().unwrap();
+        let scanned: Vec<Track> = (0..SYNC_BATCH * 2 + 7)
+            .map(|i| file_track(&format!("/m/{i}.mp3"), &format!("T{i}")))
+            .collect();
+        assert_eq!(lib.sync(&scanned).unwrap().added, scanned.len());
+        assert_eq!(lib.sync(&scanned).unwrap(), SyncReport::default());
+        assert_eq!(lib.tracks(|_| true).unwrap().len(), scanned.len());
+    }
+
+    #[test]
     fn scans_add_new_files_once() {
         let mut lib = Library::in_memory().unwrap();
         let scanned = [file_track("/m/a.mp3", "A"), file_track("/m/b.mp3", "B")];
@@ -3022,10 +3155,13 @@ mod tests {
     #[test]
     fn removes_an_import_and_keeps_the_djs_tracks() {
         let mut lib = Library::in_memory().unwrap();
+        let mut gridded = imported_track("/m/kept.mp3");
+        gridded.set_grid(BeatGrid::constant(128.0, 0.25));
+        gridded.info.fixed_grid = true;
         let read = || {
             Ok(ImportedLibrary {
                 tracks: vec![
-                    imported_track("/m/kept.mp3"),
+                    gridded.clone(),
                     imported_track("/m/listed.mp3"),
                     imported_track("/vdj/only.mp3"),
                 ],
@@ -3071,6 +3207,10 @@ mod tests {
         let tracks = lib.tracks(|_| true).unwrap();
         assert_eq!(tracks.len(), 2);
         assert!(tracks.iter().all(|t| t.info.hotcues.is_empty()));
+        // Its grids go, and so do their locks: analysis gives them new ones.
+        assert!(tracks
+            .iter()
+            .all(|t| t.grid.is_empty() && !t.info.grid_locked));
         // The import can come back in.
         assert!(lib.import("vdj", "VirtualDJ", "1", read).unwrap().is_some());
     }
@@ -3654,6 +3794,7 @@ mod tests {
             &tx,
             "virtualdj",
             &[imported],
+            &HashMap::new(),
             true,
             &mut SyncReport::default(),
         )
@@ -3723,12 +3864,62 @@ mod tests {
     }
 
     #[test]
+    fn smart_lists_at_the_top_go_in_a_real_folder_once() {
+        let lib = Library::in_memory().unwrap();
+        let all = lib.playlists().unwrap();
+        let folder = all
+            .iter()
+            .find(|p| p.name == "Smart Lists" && p.kind == PlaylistKind::Folder)
+            .expect("a Smart Lists folder");
+        let smart: Vec<_> = all
+            .iter()
+            .filter(|p| p.kind == PlaylistKind::Smart)
+            .collect();
+        assert!(!smart.is_empty());
+        assert!(smart.iter().all(|p| p.parent == Some(folder.id)));
+        // Made at the top later, a smart list stays there.
+        let id = lib.create_smart_list("Top", None, "bpm:120").unwrap();
+        if lib.meta("smart_lists_folder").is_none() {
+            lib.make_smart_lists_folder().unwrap();
+        }
+        let p = lib
+            .playlists()
+            .unwrap()
+            .into_iter()
+            .find(|p| p.id == id)
+            .unwrap();
+        assert_eq!(p.parent, None);
+    }
+
+    #[test]
+    fn a_smart_list_keeps_its_limit() {
+        let lib = Library::in_memory().unwrap();
+        let id = lib.create_smart_list("Peak", None, "bpm:124-128").unwrap();
+        let limit = smart::Limit {
+            count: 50,
+            by: smart::LimitBy::Random(9),
+        };
+        lib.set_limit(id, Some(limit)).unwrap();
+        let get = || {
+            lib.playlists()
+                .unwrap()
+                .into_iter()
+                .find(|p| p.id == id)
+                .unwrap()
+        };
+        assert_eq!(get().limit, Some(limit));
+        lib.set_limit(id, None).unwrap();
+        assert_eq!(get().limit, None);
+    }
+
+    #[test]
     fn smart_lists_and_missing_files() {
         let mut lib = Library::in_memory().unwrap();
         let starters: Vec<(String, Option<String>)> = lib
             .playlists()
             .unwrap()
             .into_iter()
+            .filter(|p| p.kind == PlaylistKind::Smart)
             .map(|p| (p.name, p.query))
             .collect();
         assert_eq!(starters.len(), STARTER_SMART_LISTS.len());
@@ -3803,7 +3994,8 @@ mod tests {
         let lib = Library::open(&path).unwrap();
         let lists = lib.playlists().unwrap();
         assert_eq!(lists[0].name, "Old list");
-        assert_eq!(lists.len(), 1 + STARTER_SMART_LISTS.len());
+        // The starters, in their Smart Lists folder.
+        assert_eq!(lists.len(), 2 + STARTER_SMART_LISTS.len());
         drop(lib);
         // Opening again doesn't add them twice.
         assert_eq!(
@@ -3975,7 +4167,7 @@ mod tests {
             .playlists()
             .unwrap()
             .into_iter()
-            .filter(|p| p.kind != PlaylistKind::Smart)
+            .filter(|p| p.kind != PlaylistKind::Smart && p.name != "Smart Lists")
             .map(|p| p.name)
             .collect();
         assert_eq!(names, ["Sets", "Friday", "Openers"]);

@@ -7,8 +7,8 @@
 use std::sync::Arc;
 
 use opendj_waveform::{
-    steady_grid, wgpu, Extras, Frame, GpuTrack, Mode, Palette, PhraseKind, StemLayout, StemRole,
-    Style, TempoLabel, WaveformRenderer, WaveformView,
+    steady_grid, wgpu, Extras, Frame, GpuTrack, KeyLabel, Mode, Palette, PhraseKind, StemLayout,
+    StemRole, Style, TempoLabel, WaveformRenderer, WaveformView,
 };
 
 /// Builds the coarser levels the way the analyser does (peaks by maximum;
@@ -109,10 +109,16 @@ fn renders_scrolling_and_overview() {
                 cue: Some(10.0),
                 loop_range: Some((28.0, 32.0)),
                 loop_marking: None,
-                hotcues: [Some(5.0), None, None, None, None, None, None, Some(60.0)],
+                hotcues: {
+                    let mut h = [None; 16];
+                    h[0] = Some(5.0);
+                    h[7] = Some(60.0);
+                    h
+                },
                 slip: None,
                 gain: 1.0,
                 tempos: Vec::new(),
+                keys: Vec::new(),
                 phrases: vec![
                     (0.0, PhraseKind::Intro),
                     (20.0, PhraseKind::Drop),
@@ -162,10 +168,11 @@ fn long_tracks_fall_back_to_a_coarser_level() {
         cue: None,
         loop_range: None,
         loop_marking: None,
-        hotcues: [None; 8],
+        hotcues: [None; 16],
         slip: None,
         gain: 1.0,
         tempos: Vec::new(),
+        keys: Vec::new(),
         phrases: Vec::new(),
     };
     view.render(&device, &queue, &renderer, Some(&frame), 1.0);
@@ -212,10 +219,11 @@ fn draws_beat_grid() {
         cue: None,
         loop_range: None,
         loop_marking: None,
-        hotcues: [None; 8],
+        hotcues: [None; 16],
         slip: None,
         gain: 1.0,
         tempos: Vec::new(),
+        keys: Vec::new(),
         phrases: Vec::new(),
     };
     view.render(&device, &queue, &renderer, Some(&frame), 1.0);
@@ -235,6 +243,62 @@ fn draws_beat_grid() {
     assert!(
         (4..=5).contains(&lines),
         "expected 4 or 5 bar lines, got {lines} at {amber:?}"
+    );
+}
+
+/// Zoomed right out, a drifting grid's sections past the first four still
+/// draw at their own tempo: the view holds every section in it.
+#[test]
+fn draws_every_tempo_section_in_a_wide_view() {
+    let Some((device, queue)) = gpu() else {
+        eprintln!("no GPU adapter; skipping");
+        return;
+    };
+    let renderer = WaveformRenderer::new(&device, &queue);
+    let track = Arc::new(GpuTrack::new(
+        &device,
+        &queue,
+        &renderer,
+        1,
+        &levels(vec![[0; 8]; 200_000]),
+        1000.0,
+    ));
+    let (w, h) = (640u32, 32u32);
+    let mut view = WaveformView::new(&device, Mode::Scrolling, w, h);
+    view.set_track(&device, &renderer, Some(&track));
+    // Eight 8 s sections; the last four at `late` BPM.
+    let mut draw = |late: f64| {
+        let mut grid = [None; opendj_waveform::GRID_SECTIONS];
+        for (k, g) in grid.iter_mut().take(8).enumerate() {
+            *g = Some(opendj_waveform::GridSection {
+                seconds: 8.0 * k as f64,
+                bpm: if k < 4 { 120.0 } else { late },
+                beat: 16.0 * k as f64,
+            });
+        }
+        let frame = Frame {
+            play_seconds: 32.0,
+            visible_seconds: 64.0,
+            duration: 200.0,
+            first_bar_beat: 0.0,
+            grid,
+            cue: None,
+            loop_range: None,
+            loop_marking: None,
+            hotcues: [None; 16],
+            slip: None,
+            gain: 1.0,
+            tempos: Vec::new(),
+            keys: Vec::new(),
+            phrases: Vec::new(),
+        };
+        view.render(&device, &queue, &renderer, Some(&frame), 1.0);
+        read_back(&device, &queue, &view)
+    };
+    assert_ne!(
+        draw(120.0),
+        draw(100.0),
+        "sections 5 to 8 drawn at their tempo"
     );
 }
 
@@ -268,10 +332,11 @@ fn draws_bar_numbers() {
         cue: None,
         loop_range: None,
         loop_marking: None,
-        hotcues: [None; 8],
+        hotcues: [None; 16],
         slip: None,
         gain: 1.0,
         tempos: Vec::new(),
+        keys: Vec::new(),
         phrases: Vec::new(),
     };
     view.render(&device, &queue, &renderer, Some(&frame), 1.0);
@@ -329,10 +394,11 @@ fn draws_phrase_bars() {
         cue: None,
         loop_range: None,
         loop_marking: None,
-        hotcues: [None; 8],
+        hotcues: [None; 16],
         slip: None,
         gain: 1.0,
         tempos: Vec::new(),
+        keys: Vec::new(),
         phrases: vec![(0.0, PhraseKind::Intro), (50.0, PhraseKind::Drop)],
     };
     view.render(&device, &queue, &renderer, Some(&frame), 1.0);
@@ -399,10 +465,11 @@ fn short_overview_draws_no_phrase_bar() {
         cue: None,
         loop_range: None,
         loop_marking: None,
-        hotcues: [None; 8],
+        hotcues: [None; 16],
         slip: None,
         gain: 1.0,
         tempos: Vec::new(),
+        keys: Vec::new(),
         phrases: vec![(0.0, PhraseKind::Intro), (50.0, PhraseKind::Drop)],
     };
     view.render(&device, &queue, &renderer, Some(&frame), 1.0);
@@ -449,10 +516,11 @@ fn draws_mono_played_rest_and_mix() {
         cue: Some(10.0),
         loop_range: None,
         loop_marking: None,
-        hotcues: [None; 8],
+        hotcues: [None; 16],
         slip: None,
         gain: 1.0,
         tempos: Vec::new(),
+        keys: Vec::new(),
         phrases: Vec::new(),
     };
     view.render(&device, &queue, &renderer, Some(&frame), 1.0);
@@ -549,10 +617,11 @@ fn draws_live_lanes() {
         cue: None,
         loop_range: None,
         loop_marking: None,
-        hotcues: [None; 8],
+        hotcues: [None; 16],
         slip: None,
         gain: 1.0,
         tempos: Vec::new(),
+        keys: Vec::new(),
         phrases: Vec::new(),
     };
     view.render(&device, &queue, &renderer, Some(&frame), 1.0);
@@ -634,10 +703,11 @@ fn draws_knob_levels() {
         cue: None,
         loop_range: None,
         loop_marking: None,
-        hotcues: [None; 8],
+        hotcues: [None; 16],
         slip: None,
         gain: 1.0,
         tempos: Vec::new(),
+        keys: Vec::new(),
         phrases: Vec::new(),
     };
     view.render(&device, &queue, &renderer, Some(&frame), 1.0);
@@ -702,11 +772,12 @@ fn draws_phrase_flags() {
         cue: None,
         loop_range: None,
         loop_marking: None,
-        hotcues: [None; 8],
+        hotcues: [None; 16],
         slip: None,
         gain: 1.0,
         // The drop starts at x = 768 (2 s right of the middle, 128 px a second).
         tempos: Vec::new(),
+        keys: Vec::new(),
         phrases: vec![(40.0, PhraseKind::Build), (52.0, PhraseKind::Drop)],
     };
     let draw = |view: &mut WaveformView, frame: &Frame| {
@@ -800,10 +871,11 @@ fn peaks_keep_their_height_between_pixels() {
             cue: None,
             loop_range: None,
             loop_marking: None,
-            hotcues: [None; 8],
+            hotcues: [None; 16],
             slip: None,
             gain: 1.0,
             tempos: Vec::new(),
+            keys: Vec::new(),
             phrases: Vec::new(),
         };
         view.render(&device, &queue, &renderer, Some(&frame), 1.0);
@@ -830,6 +902,75 @@ fn peaks_keep_their_height_between_pixels() {
     }
 }
 
+/// Zoomed right out, where the picture moves under two pixels a frame, it
+/// glides between pixels rather than stepping a whole one now and then:
+/// a part-pixel later frame differs from the first, and the peak keeps
+/// its height. Zoomed in, it moves in whole pixels.
+#[test]
+fn glides_between_pixels_zoomed_right_out() {
+    let Some((device, queue)) = gpu() else {
+        eprintln!("no GPU adapter; skipping");
+        return;
+    };
+    let renderer = WaveformRenderer::new(&device, &queue);
+    let quiet = [10u8, 10, 10, 10, 5, 5, 5, 5];
+    let mut base = vec![quiet; 120_000];
+    for i in (60_000..62_000).step_by(500) {
+        base[i] = [255, 255, 255, 255, 200, 200, 200, 200];
+    }
+    let track = Arc::new(GpuTrack::new(
+        &device,
+        &queue,
+        &renderer,
+        1,
+        &levels(base),
+        1000.0,
+    ));
+    let (w, h) = (640u32, 120u32);
+    let mut view = WaveformView::new(&device, Mode::Scrolling, w, h);
+    view.set_track(&device, &renderer, Some(&track));
+    let mut draw = |play_seconds: f64, visible_seconds: f64| {
+        let frame = Frame {
+            play_seconds,
+            visible_seconds,
+            duration: 120.0,
+            first_bar_beat: 0.0,
+            grid: [None; opendj_waveform::GRID_SECTIONS],
+            cue: None,
+            loop_range: None,
+            loop_marking: None,
+            hotcues: [None; 16],
+            slip: None,
+            gain: 1.0,
+            tempos: Vec::new(),
+            keys: Vec::new(),
+            phrases: Vec::new(),
+        };
+        view.render(&device, &queue, &renderer, Some(&frame), 1.0);
+        read_back(&device, &queue, &view)
+    };
+    let top = |data: &[u8]| {
+        (0..h)
+            .find(|&y| {
+                (330..w).any(|x| {
+                    let i = ((y * w + x) * 4) as usize;
+                    let bg = ((y * w + 630) * 4) as usize;
+                    (0..3).any(|c| data[i + c].abs_diff(data[bg + c]) > 8)
+                })
+            })
+            .expect("the peaks are drawn")
+    };
+    // 64 s across 640 pixels: 10 pixels a second, 0.1 s a pixel.
+    let on_pixel = draw(59.0, 64.0);
+    let between = draw(59.04, 64.0);
+    assert_ne!(on_pixel, between, "the picture moved part of a pixel");
+    assert!(top(&between).abs_diff(top(&on_pixel)) <= 1);
+    // 2.56 s across: 250 pixels a second, whole pixels.
+    let on_pixel = draw(59.0, 2.56);
+    let between = draw(59.0004, 2.56);
+    assert_eq!(on_pixel, between, "a tenth of a pixel on draws the same");
+}
+
 /// A half overview grows from the bottom edge: the top rows stay empty for a
 /// quiet track that a full overview draws round the middle, and the band
 /// palettes and the Blue style draw.
@@ -842,7 +983,7 @@ fn draws_half_overview_from_the_bottom() {
     let renderer = WaveformRenderer::new(&device, &queue);
     // Quiet: about a third of the height.
     let base = (0..10_000)
-        .map(|_| [40, 40, 40, 40, 30, 30, 30, 30])
+        .map(|_| [150, 150, 150, 150, 90, 90, 90, 90])
         .collect();
     let track = Arc::new(GpuTrack::new(
         &device,
@@ -938,10 +1079,11 @@ fn tints_the_sung_parts() {
             cue: None,
             loop_range: None,
             loop_marking: None,
-            hotcues: [None; 8],
+            hotcues: [None; 16],
             slip: None,
             gain: 1.0,
             tempos: Vec::new(),
+            keys: Vec::new(),
             phrases: Vec::new(),
         };
         view.render(&device, &queue, &renderer, Some(&frame), 1.0);
@@ -996,10 +1138,11 @@ fn draws_each_stem_in_its_color() {
         cue: None,
         loop_range: None,
         loop_marking: None,
-        hotcues: [None; 8],
+        hotcues: [None; 16],
         slip: None,
         gain: 1.0,
         tempos: Vec::new(),
+        keys: Vec::new(),
         phrases: Vec::new(),
     };
     let draw = |track: &Arc<GpuTrack>| {
@@ -1095,10 +1238,11 @@ fn lays_stems_out_in_lanes_or_stacked() {
         cue: None,
         loop_range: None,
         loop_marking: None,
-        hotcues: [None; 8],
+        hotcues: [None; 16],
         slip: None,
         gain: 1.0,
         tempos: Vec::new(),
+        keys: Vec::new(),
         phrases: Vec::new(),
     };
     let draw = |layout: StemLayout| {
@@ -1122,10 +1266,10 @@ fn lays_stems_out_in_lanes_or_stacked() {
     let (r, g, _) = at(&px, 75);
     assert!(g > r + 60, "vocal lane: r {r} g {g}");
     let px = draw(StemLayout::Stacked);
-    // The kick at the line, the vocals out from it.
+    // The kick at the line, the vocals out from it (within the headroom).
     let (r, g, _) = at(&px, h / 2);
     assert!(r > g + 60, "kick at the line: r {r} g {g}");
-    let (r, g, _) = at(&px, h / 2 - 25);
+    let (r, g, _) = at(&px, h / 2 - 18);
     assert!(g > r + 60, "vocals further out: r {r} g {g}");
 }
 
@@ -1164,10 +1308,11 @@ fn three_band_keeps_the_highs_small() {
         cue: None,
         loop_range: None,
         loop_marking: None,
-        hotcues: [None; 8],
+        hotcues: [None; 16],
         slip: None,
         gain: 1.0,
         tempos: Vec::new(),
+        keys: Vec::new(),
         phrases: vec![],
     };
     view.render(&device, &queue, &renderer, Some(&frame), 1.0);
@@ -1240,10 +1385,11 @@ fn three_band_overview_follows_loudness() {
         cue: None,
         loop_range: None,
         loop_marking: None,
-        hotcues: [None; 8],
+        hotcues: [None; 16],
         slip: None,
         gain: 1.0,
         tempos: Vec::new(),
+        keys: Vec::new(),
         phrases: vec![],
     };
     view.render(&device, &queue, &renderer, Some(&frame), 1.0);
@@ -1267,6 +1413,82 @@ fn three_band_overview_follows_loudness() {
         "low at the base: {:?}",
         &px[i..i + 3]
     );
+}
+
+/// The overview's outline is the slice's peak with the highs held down:
+/// bass as loud as hiss stands well over twice as tall, and the shape is
+/// lightest on its centre line (the bass with a glare), darker at the edges.
+#[test]
+fn overview_holds_the_highs_down() {
+    let Some((device, queue)) = gpu() else {
+        eprintln!("no GPU adapter; skipping");
+        return;
+    };
+    let renderer = WaveformRenderer::new(&device, &queue);
+    // Bass for the first half, hiss as loud for the second (stored as
+    // square roots, the highs with the analyser's lift of 2).
+    let base = (0..20_000)
+        .map(|i| {
+            if i < 10_000 {
+                [198, 20, 20, 198, 140, 14, 14, 140]
+            } else {
+                [20, 20, 255, 198, 14, 14, 180, 140]
+            }
+        })
+        .collect();
+    let track = Arc::new(GpuTrack::new(
+        &device,
+        &queue,
+        &renderer,
+        1,
+        &levels(base),
+        1000.0,
+    ));
+    let (w, h) = (256u32, 100u32);
+    for style in [Style::Rgb, Style::Bands] {
+        let mut view = WaveformView::new(&device, Mode::Overview, w, h);
+        view.set_style(style);
+        view.set_palette(Palette::bands(0));
+        view.set_track(&device, &renderer, Some(&track));
+        let frame = Frame {
+            play_seconds: 0.0,
+            visible_seconds: 8.0,
+            duration: 20.0,
+            first_bar_beat: 0.0,
+            grid: steady_grid(120.0, 0.0),
+            cue: None,
+            loop_range: None,
+            loop_marking: None,
+            hotcues: [None; 16],
+            slip: None,
+            gain: 1.0,
+            tempos: Vec::new(),
+            keys: Vec::new(),
+            phrases: vec![],
+        };
+        view.render(&device, &queue, &renderer, Some(&frame), 1.0);
+        let px = read_back(&device, &queue, &view);
+        let light = |x: u32, y: u32| -> u32 {
+            let i = ((y * w + x) * 4) as usize;
+            px[i] as u32 + px[i + 1] as u32 + px[i + 2] as u32
+        };
+        // How many rows of column `x` are drawn.
+        let tall = |x: u32| (0..h).filter(|&y| light(x, y) > 120).count() as u32;
+        let (bass, hiss) = (tall(w / 4), tall(3 * w / 4));
+        assert!(bass > h / 3, "{style:?} bass is tall: {bass} of {h}");
+        assert!(
+            bass > hiss * 2,
+            "{style:?} hiss is held down: {bass} vs {hiss}"
+        );
+        if style == Style::Rgb {
+            let core = light(w / 4, h / 2) as f32;
+            let edge = light(w / 4, h / 2 - bass * 9 / 20) as f32;
+            assert!(
+                edge < core * 0.9 && edge > core * 0.3,
+                "edges darker than the centre line: {edge} vs {core}"
+            );
+        }
+    }
 }
 
 /// Scrolling by part of a pixel draws, in every look, one of the frames a
@@ -1345,10 +1567,11 @@ fn scrolling_stays_crisp_in_every_look() {
                 cue: None,
                 loop_range: None,
                 loop_marking: None,
-                hotcues: [None; 8],
+                hotcues: [None; 16],
                 slip: None,
                 gain: 1.0,
                 tempos: Vec::new(),
+                keys: Vec::new(),
                 phrases: Vec::new(),
             };
             view.render(&device, &queue, &renderer, Some(&frame), 1.0);
@@ -1422,11 +1645,12 @@ fn draws_tempo_labels_alone_and_in_phrase_flags() {
         cue: None,
         loop_range: None,
         loop_marking: None,
-        hotcues: [None; 8],
+        hotcues: [None; 16],
         slip: None,
         gain: 1.0,
         phrases: vec![(0.0, PhraseKind::Intro), (32.0, PhraseKind::Drop)],
         tempos,
+        keys: Vec::new(),
     };
     let mut draw = |tempos| {
         view.render(&device, &queue, &renderer, Some(&frame(tempos)), 1.0);
@@ -1475,6 +1699,86 @@ fn draws_tempo_labels_alone_and_in_phrase_flags() {
         ..label(32.5, 126.0)
     }]);
     assert!(tab_end(&tenth) > long + 4, "the tenth widens the flag");
+}
+
+/// Key labels on the scrolling waveform: a chip in the key's colour after
+/// the phrase flag at the change, or on its own away from phrase starts.
+#[test]
+fn draws_key_labels_on_phrase_flags_and_alone() {
+    let Some((device, queue)) = gpu() else {
+        eprintln!("no GPU adapter; skipping");
+        return;
+    };
+    let renderer = WaveformRenderer::new(&device, &queue);
+    let track = Arc::new(GpuTrack::new(
+        &device,
+        &queue,
+        &renderer,
+        1,
+        &levels(vec![[0; 8]; 100_000]),
+        1000.0,
+    ));
+    let (w, h) = (512u32, 80u32);
+    let mut view = WaveformView::new(&device, Mode::Scrolling, w, h);
+    view.set_track(&device, &renderer, Some(&track));
+    // 8 s across 512 pixels around 30 s: 64 pixels a second, 32 s at 384.
+    let frame = |keys: Vec<KeyLabel>| Frame {
+        play_seconds: 30.0,
+        visible_seconds: 8.0,
+        duration: 100.0,
+        first_bar_beat: 0.0,
+        grid: steady_grid(120.0, 0.0),
+        cue: None,
+        loop_range: None,
+        loop_marking: None,
+        hotcues: [None; 16],
+        slip: None,
+        gain: 1.0,
+        phrases: vec![(0.0, PhraseKind::Intro), (32.0, PhraseKind::Drop)],
+        tempos: Vec::new(),
+        keys,
+    };
+    let mut draw = |keys| {
+        view.render(&device, &queue, &renderer, Some(&frame(keys)), 1.0);
+        read_back(&device, &queue, &view)
+    };
+    let px = |data: &[u8], x: u32, y: u32| {
+        let i = ((y * w + x) * 4) as usize;
+        [data[i], data[i + 1], data[i + 2]]
+    };
+    // Key 3's green: far more green than red or blue.
+    let green = |c: [u8; 3]| c[1] > 180 && c[1] > c[0] + 50 && c[1] > c[2] + 60;
+    let label = |seconds, text: &str| KeyLabel {
+        seconds,
+        text: text.into(),
+        wheel: 3,
+    };
+    let plain = draw(Vec::new());
+    assert!(
+        !(384..w).any(|x| green(px(&plain, x, 17))),
+        "no chip without a key"
+    );
+    // On the drop's flag: green after its rose tab.
+    let joined = draw(vec![label(32.0, "3B")]);
+    let first_green = (384..w).find(|&x| green(px(&joined, x, 17)));
+    assert!(
+        first_green.is_some_and(|x| x > 400),
+        "a chip after the flag: {first_green:?}"
+    );
+    // Dark letters on it.
+    let x0 = first_green.unwrap();
+    let dark = (x0..x0 + 20).any(|x| px(&joined, x, 21)[1] < 90);
+    assert!(dark, "the key's letters on the chip");
+    // Alone at 29 s (pixel 192): a chip there, and a line down the waveform.
+    let alone = draw(vec![label(29.0, "D#m")]);
+    assert!(
+        (193..205).any(|x| green(px(&alone, x, 17))),
+        "a chip at 29 s"
+    );
+    assert!(
+        (190..195).any(|x| px(&alone, x, 60)[1] > 100),
+        "a line at 29 s"
+    );
 }
 
 /// A 50 Hz sine of 48 000 frames a second at full scale, for the real wave.
@@ -1540,10 +1844,11 @@ fn draws_the_real_wave_zoomed_right_in() {
         cue: None,
         loop_range: None,
         loop_marking: None,
-        hotcues: [None; 8],
+        hotcues: [None; 16],
         slip: None,
         gain: 1.0,
         tempos: Vec::new(),
+        keys: Vec::new(),
         phrases: Vec::new(),
     };
     for style in [Style::Rgb, Style::Blue, Style::Mono] {
@@ -1603,6 +1908,106 @@ fn draws_the_real_wave_zoomed_right_in() {
     }
 }
 
+/// A 50 Hz tone riding on a DC offset: from -0.1 to +0.9.
+struct Offset;
+
+impl opendj_waveform::Samples for Offset {
+    fn sample_rate(&self) -> f64 {
+        48_000.0
+    }
+    fn len(&self) -> usize {
+        48_000 * 60
+    }
+    fn ready(&self) -> usize {
+        self.len()
+    }
+    fn min_max(&self, from: usize, to: usize) -> [f32; 2] {
+        (from..to)
+            .map(|i| 0.4 + 0.5 * (i as f64 * std::f64::consts::TAU * 50.0 / 48_000.0).sin() as f32)
+            .fold([f32::MAX, f32::MIN], |[lo, hi], v| [lo.min(v), hi.max(v)])
+    }
+    fn top(&self) -> Option<f32> {
+        Some(1.0)
+    }
+}
+
+/// Zoomed out, the large waveforms keep the mirrored summary even with the
+/// audio at hand, so a DC offset doesn't push them off the centre line.
+/// Mono draws in its tint.
+#[test]
+fn keeps_the_summary_zoomed_out() {
+    let Some((device, queue)) = gpu() else {
+        eprintln!("no GPU adapter; skipping");
+        return;
+    };
+    let renderer = WaveformRenderer::new(&device, &queue);
+    let track = Arc::new(GpuTrack::new(
+        &device,
+        &queue,
+        &renderer,
+        1,
+        &levels(vec![[200, 120, 60, 255, 140, 80, 40, 180]; 60_000]),
+        1000.0,
+    ));
+    let (w, h) = (1024u32, 120u32);
+    let ink = |px: &[u8], x: u32, y: u32| -> f64 {
+        let i = ((y * w + x) * 4) as usize;
+        (0..3).map(|c| px[i + c].abs_diff(px[c]) as f64).sum()
+    };
+    let halves = |px: &[u8], x: u32| -> (f64, f64) {
+        let above = (2..h / 2 - 3).map(|y| ink(px, x, y)).sum();
+        let below = (h / 2 + 3..h - 2).map(|y| ink(px, x, y)).sum();
+        (above, below)
+    };
+    let frame = Frame {
+        play_seconds: 30.0,
+        // About 10 ms a pixel: well past where the real wave fades out
+        // when mirrored.
+        visible_seconds: 10.0,
+        duration: 60.0,
+        first_bar_beat: 0.0,
+        grid: steady_grid(0.0, 0.0),
+        cue: None,
+        loop_range: None,
+        loop_marking: None,
+        hotcues: [None; 16],
+        slip: None,
+        gain: 1.0,
+        tempos: Vec::new(),
+        keys: Vec::new(),
+        phrases: Vec::new(),
+    };
+    for style in [Style::Rgb, Style::Tone] {
+        let mut view = WaveformView::new(&device, Mode::Scrolling, w, h);
+        view.set_style(style);
+        view.set_palette(Palette {
+            low: [0.2, 0.9, 0.4, 1.0],
+            ..Palette::default()
+        });
+        view.set_track(&device, &renderer, Some(&track));
+        view.set_samples(Some(Arc::new(Offset)));
+        view.render(&device, &queue, &renderer, Some(&frame), 1.0);
+        let px = read_back(&device, &queue, &view);
+        for x in (0..w).step_by(37) {
+            let (a, b) = halves(&px, x);
+            assert!(
+                (a - b).abs() <= 0.05 * a.max(b),
+                "{style:?} mirrored at {x}: {a} {b}"
+            );
+        }
+        if style == Style::Tone {
+            // Green leads: the tint, not RGB's band colours.
+            let (x, y) = (w / 3, h / 2 - 12);
+            let i = ((y * w + x) * 4) as usize;
+            assert!(
+                px[i + 1] > px[i] && px[i + 1] > px[i + 2],
+                "Mono at ({x}, {y}): {:?}",
+                &px[i..i + 3]
+            );
+        }
+    }
+}
+
 fn live_frame() -> Frame {
     Frame {
         play_seconds: 8.192,
@@ -1613,10 +2018,11 @@ fn live_frame() -> Frame {
         cue: None,
         loop_range: None,
         loop_marking: None,
-        hotcues: [None; 8],
+        hotcues: [None; 16],
         slip: None,
         gain: 1.0,
         tempos: Vec::new(),
+        keys: Vec::new(),
         phrases: Vec::new(),
     }
 }
@@ -1767,4 +2173,85 @@ fn draws_notes_view() {
     let c3 = px(30, row_y(48)).iter().map(|&c| c as u32).sum::<u32>();
     let b3 = px(30, row_y(59)).iter().map(|&c| c as u32).sum::<u32>();
     assert!(c3 > b3 + 10, "band fades: C {c3}, B {b3}");
+}
+
+/// RGB on the large waveforms: a loud bass slice is red and leaves
+/// headroom, the same bass dying away fades to grey, and a slice with all
+/// three bands sounding at once (a kick's click) turns near white.
+#[test]
+fn rgb_fades_quiet_parts_to_grey_and_leaves_headroom() {
+    let Some((device, queue)) = gpu() else {
+        eprintln!("no GPU adapter; skipping");
+        return;
+    };
+    let renderer = WaveformRenderer::new(&device, &queue);
+    // Loud bass, quiet bass, then loud and even across the bands (stored as
+    // square roots, the mids and highs with the analyser's lift).
+    let base = (0..30_000)
+        .map(|i| match i / 10_000 {
+            0 => [255, 20, 20, 255, 180, 14, 14, 180],
+            1 => [40, 4, 4, 40, 28, 3, 3, 28],
+            _ => [200, 237, 255, 255, 140, 166, 198, 180],
+        })
+        .collect();
+    let track = Arc::new(GpuTrack::new(
+        &device,
+        &queue,
+        &renderer,
+        1,
+        &levels(base),
+        1000.0,
+    ));
+    let (w, h) = (256u32, 100u32);
+    let shot = |play: f64| {
+        let mut view = WaveformView::new(&device, Mode::Scrolling, w, h);
+        view.set_style(Style::Rgb);
+        view.set_palette(Palette::rgb(1));
+        view.set_track(&device, &renderer, Some(&track));
+        let frame = Frame {
+            play_seconds: play,
+            visible_seconds: 4.0,
+            duration: 30.0,
+            first_bar_beat: 0.0,
+            grid: steady_grid(0.0, 0.0),
+            cue: None,
+            loop_range: None,
+            loop_marking: None,
+            hotcues: [None; 16],
+            slip: None,
+            gain: 1.0,
+            tempos: Vec::new(),
+            keys: Vec::new(),
+            phrases: Vec::new(),
+        };
+        view.render(&device, &queue, &renderer, Some(&frame), 1.0);
+        read_back(&device, &queue, &view)
+    };
+    let px_at = |px: &[u8], y: u32| -> (i32, i32, i32) {
+        // A quarter in, clear of the play line.
+        let i = ((y * w + w / 4) * 4) as usize;
+        (px[i] as i32, px[i + 1] as i32, px[i + 2] as i32)
+    };
+    let lit = |px: &[u8], y: u32| {
+        let (r, g, b) = px_at(px, y);
+        r + g + b > 120
+    };
+    let loud = shot(5.0);
+    let (r, g, _) = px_at(&loud, h / 2 + 4);
+    assert!(r > g + 80, "loud bass is red: r {r} g {g}");
+    let tall = (0..h).filter(|&y| lit(&loud, y)).count() as u32;
+    assert!(tall < h * 4 / 5, "headroom: {tall} of {h} rows");
+    assert!(tall > h / 2, "still tall: {tall} of {h} rows");
+    let quiet = shot(15.0);
+    let (r, g, b) = px_at(&quiet, h / 2);
+    assert!(
+        (r - g).abs() < 30 && (g - b).abs() < 30,
+        "quiet is grey: {r} {g} {b}"
+    );
+    let click = shot(25.0);
+    let (r, g, b) = px_at(&click, h / 2 + 4);
+    assert!(
+        r.min(g).min(b) > 150,
+        "all bands at once is near white: {r} {g} {b}"
+    );
 }

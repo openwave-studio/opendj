@@ -75,7 +75,8 @@ pub struct Port {
 pub struct Controllers {
     connected: Arc<Mutex<Vec<ConnectedController>>>,
     shared: Arc<Shared>,
-    mappings: Vec<(String, PathBuf)>,
+    /// Where the bundled mappings are.
+    dir: PathBuf,
     stop: Arc<AtomicBool>,
     /// The device thread, until [`Controllers::shut_down`].
     thread: Mutex<Option<JoinHandle<()>>>,
@@ -108,6 +109,11 @@ struct Shared {
     /// Set by [`Controllers::refresh`]: every device is closed and the
     /// system's MIDI device list is read again from scratch.
     reconnect: AtomicBool,
+    /// Every MIDI mapping there is: the bundled ones, then the ones the DJ
+    /// added from a file (see [`Controllers::added_dir`]).
+    mappings: Mutex<Vec<(String, PathBuf)>>,
+    /// Where mappings added from a file live, if anywhere.
+    added_dir: Mutex<Option<PathBuf>>,
     /// The HID controllers plugged in, by port name: the name of the
     /// mapping Automatic picks for each.
     hid_ports: Mutex<HashMap<String, String>>,
@@ -140,29 +146,55 @@ impl Controllers {
         choices: HashMap<String, MappingChoice>,
         versions: HashMap<String, PathBuf>,
     ) -> Self {
+        Self::start_with_added(registry, mappings_dir, None, choices, versions)
+    }
+
+    /// As [`Controllers::start`], also reading the mappings the DJ added
+    /// from a file in `added_dir` (see [`all_mappings`]).
+    pub fn start_with_added(
+        registry: Arc<ControlRegistry>,
+        mappings_dir: PathBuf,
+        added_dir: Option<PathBuf>,
+        choices: HashMap<String, MappingChoice>,
+        versions: HashMap<String, PathBuf>,
+    ) -> Self {
         let connected = Arc::new(Mutex::new(Vec::new()));
         let shared = Arc::new(Shared {
             choices: Mutex::new(choices),
             versions: Mutex::new(versions),
+            mappings: Mutex::new(all_mappings(&mappings_dir, added_dir.as_deref())),
+            added_dir: Mutex::new(added_dir),
             ..Default::default()
         });
         let stop = Arc::new(AtomicBool::new(false));
-        let mappings = list_mappings(&mappings_dir);
         let thread = {
             let (connected, shared, stop) = (connected.clone(), shared.clone(), stop.clone());
-            let (dir, mappings) = (mappings_dir, mappings.clone());
+            let dir = mappings_dir.clone();
             std::thread::Builder::new()
                 .name("midi-devices".into())
-                .spawn(move || watch_devices(registry, dir, mappings, connected, shared, stop))
+                .spawn(move || watch_devices(registry, dir, connected, shared, stop))
                 .expect("spawn MIDI device thread")
         };
         Self {
             connected,
             shared,
-            mappings,
+            dir: mappings_dir,
             stop,
             thread: Mutex::new(Some(thread)),
         }
+    }
+
+    /// Where mappings added from a file live, if anywhere.
+    pub fn added_dir(&self) -> Option<PathBuf> {
+        self.shared.added_dir.lock().unwrap().clone()
+    }
+
+    /// Reads the mappings again (after one was added from a file) and finds
+    /// controllers again, so a plugged-in controller picks it up.
+    pub fn reload_mappings(&self) {
+        let added = self.added_dir();
+        *self.shared.mappings.lock().unwrap() = all_mappings(&self.dir, added.as_deref());
+        self.refresh();
     }
 
     pub fn connected(&self) -> Vec<ConnectedController> {
@@ -212,7 +244,10 @@ impl Controllers {
 
     /// Every mapping there is: its name and file name.
     pub fn mappings(&self) -> Vec<(String, String)> {
-        self.mappings
+        self.shared
+            .mappings
+            .lock()
+            .unwrap()
             .iter()
             .filter_map(|(name, path)| {
                 Some((
@@ -228,8 +263,9 @@ impl Controllers {
         if let Some(name) = self.shared.hid_ports.lock().unwrap().get(port) {
             return Some(name.clone());
         }
-        let path = match_mapping(port, &self.mappings)?;
-        self.mappings
+        let mappings = self.shared.mappings.lock().unwrap();
+        let path = match_mapping(port, &mappings)?;
+        mappings
             .iter()
             .find(|(_, p)| p == path)
             .map(|(n, _)| n.clone())
@@ -431,14 +467,35 @@ fn bare_numbers(name: &str) -> Vec<String> {
 /// "Allen&Heath Xone K1/K2/K3"); among those, one whose model numbers are
 /// all in the port's name comes first ("DJControl Inpulse 300" → "Hercules
 /// DJControl Inpulse 300", not "… 200"), then the most specific name.
+///
+/// A mapping that lists its ports (`<info><ports>`, for a controller with
+/// two ports that look alike, one of them for keys) matches only those: a
+/// port whose words are the same as one listed, whatever their order or
+/// the numbers the system adds.
 pub fn match_mapping<'a>(port: &str, mappings: &'a [(String, PathBuf)]) -> Option<&'a Path> {
     let port_tokens = tokens(port);
     if port_tokens.is_empty() {
         return None;
     }
+    let same_words = |a: &[String], b: &[String]| {
+        a.iter().all(|t| b.contains(t)) && b.iter().all(|t| a.contains(t))
+    };
+    let listed: Vec<(&Path, Vec<String>)> = mappings
+        .iter()
+        .map(|(_, path)| (path.as_path(), Mapping::read_ports(path)))
+        .collect();
+    if let Some((path, _)) = listed
+        .iter()
+        .find(|(_, ports)| ports.iter().any(|p| same_words(&tokens(p), &port_tokens)))
+    {
+        return Some(path);
+    }
     let port_numbers = model_numbers(port);
     mappings
         .iter()
+        .zip(&listed)
+        .filter(|(_, (_, ports))| ports.is_empty())
+        .map(|(m, _)| m)
         .filter_map(|(name, path)| {
             let m = tokens(name);
             let missing = model_numbers(name)
@@ -458,6 +515,19 @@ pub fn match_mapping<'a>(port: &str, mappings: &'a [(String, PathBuf)]) -> Optio
         })
         .min_by_key(|(rank, _)| *rank)
         .map(|(_, p)| p.as_path())
+}
+
+/// The bundled MIDI mappings in `dir`, then the ones the DJ added from a
+/// file in `added`: an added mapping takes the place of a bundled one of
+/// the same name.
+pub fn all_mappings(dir: &Path, added: Option<&Path>) -> Vec<(String, PathBuf)> {
+    let added = added.map(list_mappings).unwrap_or_default();
+    let mut out: Vec<_> = list_mappings(dir)
+        .into_iter()
+        .filter(|(name, _)| !added.iter().any(|(n, _)| n == name))
+        .collect();
+    out.extend(added);
+    out
 }
 
 /// Names of all MIDI mappings in `dir`.
@@ -607,9 +677,18 @@ fn pick_mapping(
     mappings: &[(String, PathBuf)],
     choices: &HashMap<String, MappingChoice>,
 ) -> Option<PathBuf> {
+    // A file picked by name: an added mapping's, else a bundled one's.
+    let named = |f: &str| {
+        mappings
+            .iter()
+            .map(|(_, p)| p)
+            .find(|p| p.file_name().is_some_and(|n| n == f) && !p.starts_with(dir))
+            .cloned()
+            .or_else(|| Some(dir.join(f)).filter(|p| p.is_file()))
+    };
     match choices.get(&device_key(port)) {
         Some(MappingChoice::Off | MappingChoice::Instrument) => None,
-        Some(MappingChoice::File(f)) if dir.join(f).is_file() => Some(dir.join(f)),
+        Some(MappingChoice::File(f)) if named(f).is_some() => named(f),
         Some(MappingChoice::Own(p)) if p.is_file() => Some(p.clone()),
         _ => match_mapping(port, mappings).map(Path::to_path_buf),
     }
@@ -618,7 +697,6 @@ fn pick_mapping(
 fn watch_devices(
     registry: Arc<ControlRegistry>,
     dir: PathBuf,
-    mappings: Vec<(String, PathBuf)>,
     connected: Arc<Mutex<Vec<ConnectedController>>>,
     shared: Arc<Shared>,
     stop: Arc<AtomicBool>,
@@ -685,6 +763,7 @@ fn watch_devices(
             ports.extend(stand_ins.iter().map(|s| s.name.clone()));
             let mut picked: Vec<(String, Option<PathBuf>)> = {
                 let choices = shared.choices.lock().unwrap();
+                let mappings = shared.mappings.lock().unwrap();
                 ports
                     .iter()
                     .map(|p| (p.clone(), pick_mapping(p, &dir, &mappings, &choices)))
@@ -1399,6 +1478,63 @@ fn stand_in_devices() -> Vec<StandIn> {
 mod tests {
     use super::*;
 
+    /// Mappings added from a file come after the bundled ones, take the
+    /// place of a bundled one with the same name, and can be picked by
+    /// file name.
+    #[test]
+    fn added_mappings_join_the_bundled_ones() {
+        let root = std::env::temp_dir().join(format!("opendj-added-maps-{}", std::process::id()));
+        let (bundled, added) = (root.join("bundled"), root.join("added"));
+        std::fs::create_dir_all(&bundled).unwrap();
+        std::fs::create_dir_all(&added).unwrap();
+        let xml = |name: &str| {
+            format!(
+                "<MixxxControllerPreset><info><name>{name}</name></info></MixxxControllerPreset>"
+            )
+        };
+        std::fs::write(
+            bundled.join("Pioneer-DDJ-FLX4.midi.xml"),
+            xml("Pioneer DDJ-FLX4"),
+        )
+        .unwrap();
+        std::fs::write(bundled.join("Numark NS6.midi.xml"), xml("Numark NS6")).unwrap();
+        std::fs::write(
+            added.join("Pioneer DDJ-FLX4 Mixxx.midi.xml"),
+            xml("Pioneer DDJ-FLX4"),
+        )
+        .unwrap();
+        std::fs::write(
+            added.join("Numark Mixtrack Platinum FX.midi.xml"),
+            xml("Numark Mixtrack Platinum FX"),
+        )
+        .unwrap();
+        let all = all_mappings(&bundled, Some(&added));
+        let names: Vec<&str> = all.iter().map(|(n, _)| n.as_str()).collect();
+        assert_eq!(
+            names,
+            [
+                "Numark NS6",
+                "Numark Mixtrack Platinum FX",
+                "Pioneer DDJ-FLX4"
+            ]
+        );
+        let flx4 = match_mapping("DDJ-FLX4", &all).unwrap();
+        assert!(flx4.starts_with(&added), "{flx4:?}");
+        let platinum = match_mapping("Mixtrack Platinum FX", &all).unwrap();
+        assert!(platinum.starts_with(&added));
+        let mut choices = HashMap::new();
+        choices.insert(
+            device_key("Some Pad"),
+            MappingChoice::File("Numark Mixtrack Platinum FX.midi.xml".into()),
+        );
+        assert_eq!(
+            pick_mapping("Some Pad", &bundled, &all, &choices),
+            Some(added.join("Numark Mixtrack Platinum FX.midi.xml"))
+        );
+        assert_eq!(all_mappings(&bundled, None).len(), 2);
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
     #[test]
     fn only_devices_with_nothing_else_to_do_play_instruments() {
         let off = MappingChoice::Off;
@@ -1568,10 +1704,36 @@ mod tests {
             ("Reloop Beatpad", "Reloop Beatpad.midi.xml"),
             ("Terminal Mix 2", "Reloop Terminal Mix 2-4.midi.xml"),
             ("Terminal Mix 4", "Reloop Terminal Mix 2-4.midi.xml"),
+            // The APCs' Control ports on macOS, Linux and Windows.
+            ("APC Key 25 mk2 Control", "Akai APC Key 25 mk2.midi.xml"),
+            (
+                "APC Key 25 mk2:APC Key 25 mk2 APC Key 25 mk2 C 24:1",
+                "Akai APC Key 25 mk2.midi.xml",
+            ),
+            ("MIDIIN2 (APC Key 25 mk2)", "Akai APC Key 25 mk2.midi.xml"),
+            ("APC mini mk2 Control", "Akai APC mini mk2.midi.xml"),
+            (
+                "APC mini mk2:APC mini mk2 APC mini mk2 Contr 24:0",
+                "Akai APC mini mk2.midi.xml",
+            ),
+            ("MIDIIN2 (APC mini mk2)", "Akai APC mini mk2.midi.xml"),
         ] {
             assert_eq!(name(port).as_deref(), Some(file), "{port}");
         }
         assert_eq!(name("Generic USB MIDI 1"), None);
+        // Their Keys / Notes ports take no mapping: they play instruments.
+        // The APCs list their ports, so on Windows the first port (keys),
+        // named like the device, isn't taken by the name either.
+        for port in [
+            "APC Key 25 mk2 Keys",
+            "APC Key 25 mk2:APC Key 25 mk2 APC Key 25 mk2 K 24:0",
+            "APC Key 25 mk2",
+            "APC mini mk2",
+            "APC mini mk2 Notes",
+            "APC mini mk2:APC mini mk2 APC mini mk2 Notes 24:1",
+        ] {
+            assert_eq!(name(port), None, "{port}");
+        }
     }
 
     #[test]

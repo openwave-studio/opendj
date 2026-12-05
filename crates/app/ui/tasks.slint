@@ -1,5 +1,5 @@
 // Background tasks: a small progress ring in the footer while analysis,
-// HQ stems, word timing or Collection Health's scans run or are paused,
+// HQ stems, word timing or Library Health's scans run or are paused,
 // and the panel it pops up over the browser, a row per kind of task with
 // its progress, time left, the track it is on, Pause or Resume and Stop,
 // the next tracks with Do next, Pause all, and what happens while a deck
@@ -265,7 +265,7 @@ export component TasksPanelBody inherits Rectangle {
                     changed has-hover => {
                         if self.has-hover {
                             HoverTip.title = "While a deck plays";
-                            HoverTip.body = "Slow down: one core, resting between tracks. Pause: waits until the decks stop. Keep going: full speed.";
+                            HoverTip.body = "Slow down: one core, resting between tracks (and between parts of a track for HQ stems). Pause: waits until the decks stop. Keep going: full speed.";
                             HoverTip.right-aligned = false;
                             HoverTip.x = self.absolute-position.x;
                             HoverTip.y = self.absolute-position.y - 64px;
@@ -279,6 +279,8 @@ export component TasksPanelBody inherits Rectangle {
             SwitchPill {
                 text: TasksUi.while-playing == 1 ? "Pause" : TasksUi.while-playing == 2 ? "Keep going" : "Slow down";
                 font-size: 11px;
+                // A press steps through the three; it names a choice, nothing is on.
+                on: false;
                 clicked => { TasksUi.set-while-playing(mod(TasksUi.while-playing + 1, 3)); }
             }
         }

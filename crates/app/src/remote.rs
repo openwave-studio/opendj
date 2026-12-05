@@ -44,9 +44,7 @@ struct DeckHandles {
     playposition: ControlHandle,
     volume: ControlHandle,
     bpm: ControlHandle,
-    rate: ControlHandle,
-    rate_range: ControlHandle,
-    rate_dir: ControlHandle,
+    speed: ControlHandle,
 }
 
 /// The main level sliding to `to`, from Fade out or Bring back.
@@ -126,9 +124,7 @@ impl Remote {
                     playposition: get(&g, "playposition"),
                     volume: get(&g, "volume"),
                     bpm: get(&g, "bpm"),
-                    rate: get(&g, "rate"),
-                    rate_range: get(&g, "rateRange"),
-                    rate_dir: get(&g, "rate_dir"),
+                    speed: get(&g, "speed"),
                 }
             }),
             crossfader: get("[Master]", "crossfader"),
@@ -486,7 +482,7 @@ impl Remote {
                     .unwrap_or(false)
                     .then(|| held_count(automix, browser, tracks));
                 if !browser.add_to_automix_at(id, at) {
-                    return Err("That track isn't in the collection any more.".into());
+                    return Err("That track isn't in the library any more.".into());
                 }
             }
             "library.search" => {
@@ -739,7 +735,7 @@ impl Remote {
             return json!({"title": ""});
         };
         let pos = h.playposition.get().clamp(0.0, 1.0);
-        let speed = crate::speed(&h.rate, &h.rate_range, &h.rate_dir).max(0.1);
+        let speed = h.speed.get().max(0.1);
         let bpm = h.bpm.get();
         let mut v = self.track_json(t, camelot);
         v["deck"] = json!(d + 1);

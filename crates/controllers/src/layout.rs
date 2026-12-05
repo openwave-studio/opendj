@@ -15,7 +15,7 @@ use serde_json::Value;
 
 use crate::probe::message_key;
 
-const LAYOUTS: [&str; 112] = [
+const LAYOUTS: [&str; 114] = [
     include_str!("../layouts/flx4.json"),
     include_str!("../layouts/ddj-flx6.json"),
     include_str!("../layouts/ddj-flx10.json"),
@@ -128,6 +128,8 @@ const LAYOUTS: [&str; 112] = [
     include_str!("../layouts/traktor-kontrol-s8.json"),
     include_str!("../layouts/traktor-kontrol-s5.json"),
     include_str!("../layouts/komplete-kontrol-m32.json"),
+    include_str!("../layouts/akai-apc-key-25-mk2.json"),
+    include_str!("../layouts/akai-apc-mini-mk2.json"),
 ];
 
 #[derive(Clone, Debug, PartialEq)]
@@ -377,7 +379,12 @@ mod tests {
         for file in Layout::files() {
             let file = file.as_str();
             let l = Layout::for_file(file).unwrap();
-            let m = crate::Mapping::load(&dir.join(file)).unwrap();
+            // openDJ Lite's own mappings live beside its bundle files.
+            let lite = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+                .join("../../res/macos/lite")
+                .join(file);
+            let path = if lite.exists() { lite } else { dir.join(file) };
+            let m = crate::Mapping::load(&path).unwrap();
             let mut missing: Vec<String> = m
                 .inputs
                 .keys()

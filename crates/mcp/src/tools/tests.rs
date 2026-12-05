@@ -440,3 +440,102 @@ fn health_counts_what_is_missing() {
     assert_eq!(check("not analysed"), 3);
     assert_eq!(check("file not found"), 0);
 }
+
+#[test]
+fn play_history_shows_sets_and_counts() {
+    let _names = names_lock();
+    let (mut cx, ids, marker) = setup();
+    let s = cx.lib.start_session("Sat 28 Nov 2026, 22:14").unwrap();
+    for id in [ids[0], ids[1], ids[0]] {
+        cx.lib.record_play(Some(s), id).unwrap();
+    }
+    let v = call(&mut cx, "play_history", &json!({})).unwrap();
+    assert_eq!(v["view"], "sets");
+    assert_eq!(v["total_sets"], 1);
+    let set = &v["sets"][0];
+    assert_eq!(set["track_count"], 3);
+    let titles: Vec<&str> = set["tracks"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|t| t["title"].as_str().unwrap())
+        .collect();
+    assert_eq!(titles, ["Warm Up", "Peak", "Warm Up"]);
+    assert!(set["tracks"][0]["played_at"].is_string());
+
+    let v = call(&mut cx, "play_history", &json!({"view": "most_played"})).unwrap();
+    assert_eq!(v["total"], 2);
+    assert_eq!(v["tracks"][0]["title"], "Warm Up");
+    assert_eq!(v["tracks"][0]["plays"], 2);
+    let v = call(
+        &mut cx,
+        "play_history",
+        &json!({"view": "most_played", "query": "genre:techno"}),
+    )
+    .unwrap();
+    assert_eq!(v["total"], 1);
+
+    // Everything played was played just now; Deep never was.
+    let v = call(&mut cx, "play_history", &json!({"view": "not_played"})).unwrap();
+    assert_eq!(v["total"], 0);
+    let v = call(
+        &mut cx,
+        "play_history",
+        &json!({"view": "not_played", "include_never": true}),
+    )
+    .unwrap();
+    assert_eq!(v["total"], 1);
+    assert_eq!(v["tracks"][0]["title"], "Deep");
+    assert!(v["tracks"][0]["last_played"].is_null());
+
+    // Days before any play find nothing; it only reads.
+    let v = call(
+        &mut cx,
+        "play_history",
+        &json!({"from": "2020-01-01", "to": "2020-01-31"}),
+    )
+    .unwrap();
+    assert_eq!(v["total_sets"], 0);
+    assert!(call(&mut cx, "play_history", &json!({"view": "best"})).is_err());
+    assert!(!marker.exists());
+    let tool = tools()
+        .into_iter()
+        .find(|t| t.name == "play_history")
+        .unwrap();
+    assert!(tool.read_only);
+}
+
+#[test]
+fn smart_lists_made_and_changed_by_search_and_limit() {
+    let _names = names_lock();
+    let (mut cx, _, _) = setup();
+    let made = call(
+        &mut cx,
+        "create_list",
+        &json!({"name": "Big", "kind": "smart", "query": "genre:house", "limit_count": 1}),
+    )
+    .unwrap();
+    let id = made["id"].clone();
+    let got = call(&mut cx, "get_list", &json!({"list": id})).unwrap();
+    assert_eq!(got["total"], 1, "kept to its limit");
+    let v = call(
+        &mut cx,
+        "edit_smart_list",
+        &json!({"list": id, "query": "bpm:>1000", "limit_count": 0}),
+    )
+    .unwrap();
+    assert_eq!(v["query"], "bpm:>1000");
+    assert!(v["limit"].is_null());
+    assert!(call(
+        &mut cx,
+        "create_list",
+        &json!({"name": "x", "kind": "smart"})
+    )
+    .is_err());
+    assert!(call(
+        &mut cx,
+        "edit_smart_list",
+        &json!({"list": "Big", "limit_by": "best"})
+    )
+    .is_err());
+}

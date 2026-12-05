@@ -8,6 +8,7 @@
 
 mod backups;
 mod broadcasting;
+mod instruments;
 mod karaoke;
 mod keyboard;
 mod plugins;
@@ -55,34 +56,27 @@ use crate::{
     Preferences, StoragePart, StorageUi, Tour,
 };
 
-// Settings' pages, in the order of the page list (PAGE_NAMES).
+// The parts Settings' pages are made of. A page shows one or more of
+// them on each of its tabs (see `page_tabs`).
 const AUDIO: i32 = 0;
-/// Settings › Audio, for opening it from elsewhere.
-pub const AUDIO_PAGE: i32 = AUDIO;
-/// Settings › Audio's tabs.
-const AUDIO_TABS: [&str; 3] = ["Devices", "Recording", "Room EQ"];
 const MIXER: i32 = 1;
 const DECKS: i32 = 2;
-/// Settings › Decks' tabs.
-const DECK_TABS: [&str; 3] = ["Playing", "Tempo and key", "Header"];
-/// Settings › Appearance: light or dark, waveforms and track colors.
+/// Light or dark, waveforms and track colors.
 const LAYOUTS: i32 = 3;
+/// The Appearance part's tabs, after Theme (THEME_TAB), which comes first
+/// on the page.
+const APPEARANCE_TABS: [&str; 5] = ["Waveform", "Phrases", "Decks", "Library", "Karaoke"];
+/// The Appearance part's Theme tab: Light or Dark, the accent color and
+/// the interface scale.
+const THEME_TAB: usize = 5;
 const CONTROLLERS: i32 = 4;
-/// Settings › Controllers' tabs.
-const CONTROLLER_TABS: [&str; 3] = ["Controllers", "MIDI clock", "OSC"];
 const KEYBOARD: i32 = 5;
 const LIBRARY: i32 = 6;
-/// Settings › Collection, for opening it from elsewhere.
-pub const LIBRARY_PAGE: i32 = LIBRARY;
-/// Settings › Collection's tabs.
-const LIBRARY_TABS: [&str; 6] = ["General", "Stages", "Tags", "Import", "Health", "Storage"];
-/// The Stages tab's place in LIBRARY_TABS.
-pub const STAGES_TAB: usize = 1;
-/// The Import tab's place in LIBRARY_TABS.
+/// The library part's Import tab.
 const IMPORT_TAB: usize = 3;
-/// The Health tab's place in LIBRARY_TABS: online lookup and clean-up.
+/// The library part's Health tab: online lookup and clean-up.
 const HEALTH_TAB: usize = 4;
-/// The Storage tab's place in LIBRARY_TABS: the storage bar and backups.
+/// The library part's Storage tab: the storage bar and backups.
 const STORAGE_TAB: usize = 5;
 /// Other DJ apps whose libraries openDJ can't bring in yet, listed on the
 /// Import tab so the DJ sees what's coming.
@@ -91,39 +85,161 @@ const ANALYSIS: i32 = 7;
 /// Where music comes from: the rail's sources, their sign-ins, download
 /// folders and the cache they share.
 const SOURCES: i32 = 8;
-/// Settings › Sources, for opening it from elsewhere.
-pub const SOURCES_PAGE: i32 = SOURCES;
-/// Listening: scrobbling and the media keys.
+/// Scrobbling, shown with the sources.
 const PLAYER: i32 = 9;
 /// CLAP, VST3 and AU plugins.
 const AUDIO_PLUGINS: i32 = 10;
-/// Settings › Plugins, for opening it from elsewhere.
-pub const PLUGINS_PAGE: i32 = AUDIO_PLUGINS;
-/// Settings › Plugins' tabs.
-const PLUGIN_TABS: [&str; 3] = ["Effects", "Instruments", "Folders"];
+/// The plugins part's tabs.
+const PLUGIN_TABS: [&str; 3] = ["Effects", "Instruments", "Setup"];
 /// The Folders tab's place in PLUGIN_TABS.
 const FOLDERS_TAB: usize = 2;
 const BROADCAST: i32 = 11;
-/// Settings › Broadcast's tabs.
-const BROADCAST_TABS: [&str; 2] = ["Stations", "Now playing"];
 /// The update check and usage stats.
 const PRIVACY: i32 = 12;
-/// The page list's names, by page number.
-const PAGE_NAMES: [&str; 13] = [
+/// Settings › Instruments & plugins › Hardware synths: hardware synths and
+/// other MIDI instruments.
+const INSTRUMENTS: i32 = 13;
+/// The media keys, shown on Controllers › Keyboard.
+const MEDIA_KEYS: i32 = 14;
+/// How many parts there are.
+const PARTS: i32 = 15;
+
+// Settings' pages, in the order of the sidebar (PAGE_NAMES).
+/// Settings › Audio, for opening it from elsewhere.
+pub const AUDIO_PAGE: i32 = 0;
+const DECKS_PAGE: i32 = 1;
+const MIXER_PAGE: i32 = 2;
+const APPEARANCE_PAGE: i32 = 3;
+/// Settings › Library, for opening it from elsewhere.
+pub const LIBRARY_PAGE: i32 = 4;
+/// Settings › Sources, for opening it from elsewhere.
+pub const SOURCES_PAGE: i32 = 5;
+const CONTROLLERS_PAGE: i32 = 6;
+/// Settings › Instruments & plugins, for opening it from elsewhere.
+pub const PLUGINS_PAGE: i32 = 7;
+/// Settings › Instruments & plugins, whose Hardware tab sets up hardware
+/// synths.
+pub const INSTRUMENTS_PAGE: i32 = PLUGINS_PAGE;
+/// The plugin instruments' tab on that page; the effects' is next.
+pub const PLUGIN_INSTRUMENTS_TAB: i32 = 1;
+/// Help & Privacy: about openDJ, reporting a bug, the logs, the update
+/// check and usage stats; last in the sidebar.
+const GENERAL_PAGE: i32 = 8;
+/// The sidebar's names, by page number.
+const PAGE_NAMES: [&str; 9] = [
     "Audio",
-    "Mixer",
     "Decks",
+    "Mixer",
     "Appearance",
-    "Controllers",
-    "Keyboard",
-    "Collection",
-    "Analysis",
+    "Library",
     "Sources",
-    "Player",
-    "Plugins",
-    "Broadcast",
-    "Privacy",
+    "Controllers",
+    "Instruments & plugins",
+    "Help & Privacy",
 ];
+/// The group heading above a page in the sidebar ("" for none; " " for a
+/// gap with no name).
+const PAGE_GROUPS: [&str; 9] = ["Play", "", "", "", "Music", "", "Gear", "", " "];
+/// Library › General: the library's folders and its stages.
+pub const STAGES_TAB: usize = 0;
+/// Audio › Broadcast.
+const BROADCAST_TAB: usize = 3;
+
+/// Whether this build has part `p`: openDJ Lite has no Sources, scrobbling,
+/// Plugins or Broadcast.
+fn part_offered(p: i32) -> bool {
+    !crate::edition::LITE || !matches!(p, SOURCES | PLAYER | AUDIO_PLUGINS | BROADCAST)
+}
+
+/// A page's tabs, each with the parts it shows and the part's own tab. A
+/// page without tabs has one, unnamed. Parts this build doesn't have are
+/// left out, and so are tabs left empty.
+fn page_tabs(page: i32) -> Vec<(&'static str, Vec<(i32, usize)>)> {
+    let tabs: Vec<(&str, Vec<(i32, usize)>)> = match page {
+        GENERAL_PAGE => vec![("", vec![(PRIVACY, 0)])],
+        DECKS_PAGE => vec![
+            ("Playing", vec![(DECKS, 0)]),
+            ("Tempo and key", vec![(DECKS, 1)]),
+            ("Smart Cues", vec![(DECKS, 3)]),
+        ],
+        MIXER_PAGE => vec![("", vec![(MIXER, 0)])],
+        // The decks' header joins the decks' looks.
+        APPEARANCE_PAGE => std::iter::once(("Theme", vec![(LAYOUTS, THEME_TAB)]))
+            .chain(APPEARANCE_TABS.iter().enumerate().map(|(t, &name)| {
+                let mut parts = vec![(LAYOUTS, t)];
+                if t == 2 {
+                    parts.push((DECKS, 2));
+                }
+                (name, parts)
+            }))
+            .collect(),
+        LIBRARY_PAGE => vec![
+            ("General", vec![(LIBRARY, 0), (LIBRARY, 1)]),
+            ("Analysis", vec![(ANALYSIS, 0)]),
+            ("Tags", vec![(LIBRARY, 2)]),
+            ("Import", vec![(LIBRARY, IMPORT_TAB)]),
+            ("Health", vec![(LIBRARY, HEALTH_TAB)]),
+            ("Storage", vec![(LIBRARY, STORAGE_TAB)]),
+        ],
+        SOURCES_PAGE => vec![("", vec![(SOURCES, 0), (PLAYER, 0)])],
+        AUDIO_PAGE => vec![
+            ("Devices", vec![(AUDIO, 0)]),
+            ("Recording", vec![(AUDIO, 1)]),
+            ("Room EQ", vec![(AUDIO, 2)]),
+            ("Broadcast", vec![(BROADCAST, 0), (BROADCAST, 1)]),
+        ],
+        CONTROLLERS_PAGE => vec![
+            ("Controllers", vec![(CONTROLLERS, 0)]),
+            ("Keyboard", vec![(KEYBOARD, 0), (MEDIA_KEYS, 0)]),
+            ("MIDI clock", vec![(CONTROLLERS, 1)]),
+            ("OSC", vec![(CONTROLLERS, 2)]),
+        ],
+        // Setup (formats, folders, scan), plugin instruments, plugin
+        // effects, then hardware synths.
+        PLUGINS_PAGE => vec![
+            (PLUGIN_TABS[FOLDERS_TAB], vec![(AUDIO_PLUGINS, FOLDERS_TAB)]),
+            (PLUGIN_TABS[1], vec![(AUDIO_PLUGINS, 1)]),
+            (PLUGIN_TABS[0], vec![(AUDIO_PLUGINS, 0)]),
+            ("Hardware", vec![(INSTRUMENTS, 0)]),
+        ],
+        _ => Vec::new(),
+    };
+    tabs.into_iter()
+        .map(|(name, parts)| {
+            let parts: Vec<_> = parts
+                .into_iter()
+                .filter(|&(p, _)| part_offered(p))
+                .collect();
+            (name, parts)
+        })
+        .filter(|(_, parts)| !parts.is_empty())
+        .collect()
+}
+
+/// The page a part is shown on (its first, for a search's page name).
+fn page_of(part: i32) -> i32 {
+    (0..PAGE_NAMES.len() as i32)
+        .find(|&p| {
+            page_tabs(p)
+                .iter()
+                .any(|(_, parts)| parts.iter().any(|&(q, _)| q == part))
+        })
+        .unwrap_or(GENERAL_PAGE)
+}
+
+/// The page list as shown: a page this build doesn't have keeps its place,
+/// so page numbers stay the same, with no name (the list skips it).
+fn page_names() -> Vec<&'static str> {
+    (0..PAGE_NAMES.len() as i32)
+        .map(|p| {
+            if page_tabs(p).is_empty() {
+                ""
+            } else {
+                PAGE_NAMES[p as usize]
+            }
+        })
+        .collect()
+}
 
 /// Bitrates offered for a broadcast, in kb/s.
 const BITRATES: [u32; 7] = [64, 96, 128, 160, 192, 256, 320];
@@ -153,7 +269,11 @@ const FILTER_BAR: i32 = 16;
 /// grey, 1 green, 2 orange), what it's doing, and its In rail switch
 /// (`on`). `action` is its fold arrow, empty when there's nothing to open.
 const SOURCE_ROW: i32 = 17;
-/// A tag group on Settings › Collection › Tags: its name in `title`, how
+/// A + at the end of a row, pressing its id.
+const ADD_ROW: i32 = 14;
+/// A menu of `choices` to pick from and × (id + "#remove").
+const PICK_ROW: i32 = 15;
+/// A tag group on Settings › Library › Tags: its name in `title`, how
 /// much it's used in `detail`, a text field to rename it (`value`; typing
 /// sends id), Several/One per track (`chosen`; picks send id) and ×
 /// (pressing id + "#remove").
@@ -161,14 +281,15 @@ const TAG_GROUP: i32 = 18;
 /// One tag of an open group: a color menu (`choices`, `chosen`), its name
 /// renamed on Return (`value`; typed sends id) and × (id + "#remove").
 const TAG_ROW: i32 = 19;
-/// A list of folders, by name, with + and − under it (see `folder_list`).
+/// A list of folders as rows, with "+ Add folder" under it (see `folder_list`).
 const FOLDER_LIST: i32 = 21;
-/// How track colors show: segmented buttons with a preview beside them.
-const TRACK_COLOR: i32 = 22;
 /// The storage bar with its Manage menu (see StorageUi in preferences.slint).
 const STORAGE: i32 = 23;
 /// The Room EQ editor (see room_eq.slint).
 const ROOM_EQ: i32 = 24;
+/// The accent color's swatches and picker (see accent.slint); picks go
+/// straight to appearance.rs through AccentUi.
+const ACCENT: i32 = 25;
 /// The Manage menu's clean-ups, in its order.
 const STORAGE_ACTIONS: [&str; 5] = [
     "Clear analysis cache…",
@@ -337,6 +458,7 @@ pub fn apply_saved(registry: &ControlRegistry) {
     beatthis::set_enabled(settings::flag("neural_beats", true));
     opendj_engine::gridfit::set_default_mode(grid_mode());
     separation::set_on_load(settings::flag("stems_on_load", true));
+    separation::set_hq_auto(settings::flag("hq_stems_auto", true));
     apply_stems_cache_limit();
     key::set_mixing(key_mixing());
     key::set_notation(settings::key_notation());
@@ -612,6 +734,15 @@ pub struct Prefs {
     behind_services: Vec<&'static str>,
     /// The source open on Settings › Sources, by its place in the rail.
     open_source: Option<i32>,
+    /// The instrument open on Settings › Instruments & plugins › Hardware synths, by its id; + was
+    /// pressed and the pick row shows; the instrument whose Remove was
+    /// pressed, waiting for a second press.
+    open_instrument: Option<String>,
+    adding_instrument: bool,
+    removing_instrument: Option<String>,
+    /// The MIDI ports as last shown there (see
+    /// [`crate::hardware_synths::ports_generation`]).
+    instrument_ports: u64,
     /// What the last Clear or Sign out on Settings › Sources did.
     sources_note: String,
     /// The rail's sources by name, in its order (see
@@ -645,6 +776,8 @@ pub struct Prefs {
     removing: Option<String>,
     /// What the last change of a shortcut's key did, shown on the page.
     shortcut_note: String,
+    /// What Add mapping from file did last (Settings › Controllers).
+    mapping_note: String,
     /// CLAP, VST3 and AU effects: folders, scan and the FX lists.
     audio_plugins: Rc<RefCell<AudioPlugins>>,
     /// How the plugin list on Settings › Plugins is narrowed.
@@ -711,10 +844,12 @@ impl Prefs {
             .map(|p| p.source().is_some_and(|s| s.plays()))
             .collect();
         let g = app.global::<Preferences>();
-        g.set_pages(strings(&PAGE_NAMES));
-        g.set_audio_page(AUDIO);
-        g.set_plugins_page(AUDIO_PLUGINS);
-        g.set_broadcast_page(BROADCAST);
+        g.set_pages(strings(&page_names()));
+        g.set_groups(strings(&PAGE_GROUPS));
+        g.set_audio_page(AUDIO_PAGE);
+        g.set_plugins_page(PLUGINS_PAGE);
+        g.set_broadcast_page(AUDIO_PAGE);
+        g.set_broadcast_tab(BROADCAST_TAB as i32);
         let prefs = Rc::new(RefCell::new(Prefs {
             app: app.as_weak(),
             registry,
@@ -742,6 +877,10 @@ impl Prefs {
             plugin_plays,
             behind_services,
             open_source: None,
+            open_instrument: None,
+            adding_instrument: false,
+            removing_instrument: None,
+            instrument_ports: 0,
             sources_note: String::new(),
             rail_names: crate::browser::all_source_names(),
             plugin_changed,
@@ -755,6 +894,7 @@ impl Prefs {
             wizard: None,
             removing: None,
             shortcut_note: String::new(),
+            mapping_note: String::new(),
             audio_plugins,
             plugin_view: PluginView::default(),
             filled: None,
@@ -827,11 +967,36 @@ impl Prefs {
         inputs.on_add(move || p.borrow_mut().input_added());
         let p = prefs.clone();
         inputs.on_remove(move |row| p.borrow_mut().input_removed(row.max(0) as usize));
+        let p = prefs.clone();
+        inputs.on_rename(move |row, name| {
+            // An auxiliary input's name is its Mixer strip's: "" goes back
+            // to the default.
+            let p = p.borrow();
+            if let Some(aux) = p
+                .input_menus
+                .get(row.max(0) as usize)
+                .and_then(|(role, _, _)| role.aux_number())
+            {
+                settings::set_mixer_name(aux - 1, &name);
+            }
+        });
         prefs
     }
 
     /// Called every frame: picks up chosen paths and plugged-in devices.
     pub fn poll(&mut self) {
+        // Synths plugged in or out show on Settings › Instruments & plugins › Hardware synths.
+        let ports = crate::hardware_synths::ports_generation();
+        if ports != self.instrument_ports {
+            self.instrument_ports = ports;
+            let shown = self.app.upgrade().is_some_and(|app| {
+                let g = app.global::<Preferences>();
+                g.get_open() && g.get_page() == INSTRUMENTS_PAGE
+            });
+            if shown {
+                self.refresh();
+            }
+        }
         let mut tested = crate::storage::take_fresh() | crate::lastfm::take_fresh();
         while let Ok((id, note)) = self.tested_rx.try_recv() {
             self.station_notes.insert(id, note);
@@ -862,6 +1027,23 @@ impl Prefs {
                         s.describe()
                     ),
                     Err(e) => e,
+                };
+                self.refresh();
+                continue;
+            }
+            if id == "controllers_add_mapping" {
+                self.mapping_note = match (&self.controllers, crate::added_mappings::dir()) {
+                    (Some(c), Some(dir)) => match opendj_controllers::added::install(&path, &dir) {
+                        Ok(names) => {
+                            c.reload_mappings();
+                            format!(
+                                "Added {}. Plug the controller in, or press Reconnect.",
+                                names.join(", ")
+                            )
+                        }
+                        Err(e) => e,
+                    },
+                    _ => "There is no settings folder to keep the mapping in.".to_string(),
                 };
                 self.refresh();
                 continue;
@@ -974,7 +1156,7 @@ impl Prefs {
             return;
         };
         let g = app.global::<Preferences>();
-        if self.audio_plugins.borrow_mut().poll() && g.get_open() && g.get_page() == AUDIO_PLUGINS {
+        if self.audio_plugins.borrow_mut().poll() && g.get_open() && g.get_page() == PLUGINS_PAGE {
             self.refresh();
         }
         // A device scan finished: the output menus and table, and the
@@ -985,12 +1167,12 @@ impl Prefs {
             self.devices_shown = devices;
             self.devices_scanning = scanning;
             app.global::<AudioSettings>().invoke_refresh();
-            if g.get_open() && g.get_page() == AUDIO {
+            if g.get_open() && g.get_page() == AUDIO_PAGE {
                 self.refresh();
             }
         }
         // The controller list follows what is plugged in.
-        if g.get_open() && g.get_page() == CONTROLLERS && g.get_query().is_empty() {
+        if g.get_open() && g.get_page() == CONTROLLERS_PAGE && g.get_query().is_empty() {
             let ports = self
                 .controllers
                 .as_ref()
@@ -1103,8 +1285,7 @@ impl Prefs {
             plugin.configure(&settings::plugin_config(id));
             (self.plugin_changed)(id);
         }
-        self.library_note =
-            "Updating… new tracks appear in your collection as they are found.".into();
+        self.library_note = "Updating… new tracks appear in your library as they are found.".into();
         self.refresh();
     }
 
@@ -1126,7 +1307,7 @@ impl Prefs {
             // `poll`). ASIO drivers are left alone until Refresh devices:
             // loading them takes seconds and can interrupt the sound.
             let g = app.global::<Preferences>();
-            if g.get_open() && g.get_page() == AUDIO {
+            if g.get_open() && g.get_page() == AUDIO_PAGE {
                 opendj_engine::rescan_devices(DeviceScan::System);
             }
         }
@@ -1156,13 +1337,17 @@ impl Prefs {
         g.set_tab(tab as i32);
         g.set_tabs(strings(&tabs));
         let items: Vec<PrefItem> = if !searching {
-            self.page(&app, g.get_page(), Some(tab))
+            let mut items = self.page(&app, g.get_page(), tab);
+            into_cards(&mut items);
+            items
         } else {
             let words: Vec<&str> = query.split_whitespace().collect();
-            (0..PAGE_NAMES.len() as i32)
+            (0..PARTS)
+                .filter(|&p| part_offered(p))
                 .flat_map(|p| {
-                    let name = slint::Model::row_data(&pages, p as usize).unwrap_or_default();
-                    self.page(&app, p, None).into_iter().map(move |mut item| {
+                    let name =
+                        slint::Model::row_data(&pages, page_of(p) as usize).unwrap_or_default();
+                    self.part(&app, p, None).into_iter().map(move |mut item| {
                         item.page_name = name.to_uppercase().into();
                         item
                     })
@@ -1178,11 +1363,14 @@ impl Prefs {
         let view = (!searching).then_some((g.get_page(), tab));
         // On the plugin list, typing in its search box fills the rows
         // again: change them in place so the box isn't made anew.
-        let in_place = view.is_some()
-            && view == self.filled
-            && matches!(view, Some((AUDIO_PLUGINS, t)) if t != FOLDERS_TAB);
+        let in_place =
+            view.is_some() && view == self.filled && matches!(view, Some((PLUGINS_PAGE, 1 | 2)));
         if !in_place || !patch_rows(&g.get_items(), &items) {
             g.set_items(ModelRc::new(VecModel::from(items)));
+        }
+        {
+            let p = self.audio_plugins.borrow();
+            g.set_plugins_found(!p.effects().is_empty() || !p.instruments().is_empty());
         }
         self.filled = view;
         show_wizard(&app, self.wizard.as_ref());
@@ -1199,7 +1387,7 @@ impl Prefs {
         match part {
             Part::Audio => {
                 let mut items: Vec<PrefItem> = self
-                    .page(&app, AUDIO, None)
+                    .part(&app, AUDIO, None)
                     .into_iter()
                     .filter(|i| i.id == "outputs" || i.id == "levels")
                     .collect();
@@ -1294,7 +1482,7 @@ impl Prefs {
                         "",
                         NOTE,
                         "",
-                        "No other DJ app found. Settings › Collection › Import has them later.",
+                        "No other DJ app found. Settings › Library › Import has them later.",
                     ));
                 }
                 if !self.library_note.is_empty() {
@@ -1316,35 +1504,61 @@ impl Prefs {
         }
     }
 
-    /// A page's rows: of one of its tabs, or of all of them for a search
+    /// A page's rows on its tab `tab`: those of each part the tab shows.
+    fn page(&mut self, app: &AppWindow, page: i32, tab: usize) -> Vec<PrefItem> {
+        let mut items = Vec::new();
+        for (part, t) in page_tabs(page)
+            .into_iter()
+            .nth(tab)
+            .map(|(_, parts)| parts)
+            .unwrap_or_default()
+        {
+            items.extend(self.part(app, part, Some(t)));
+        }
+        items
+    }
+
+    /// A part's rows: of one of its tabs, or of all of them for a search
     /// (`tab` None).
-    fn page(&mut self, app: &AppWindow, page: i32, tab: Option<usize>) -> Vec<PrefItem> {
+    fn part(&mut self, app: &AppWindow, page: i32, tab: Option<usize>) -> Vec<PrefItem> {
         // `tab` None is every tab, for a search.
         let shows = |t: usize| tab.is_none_or(|x| x == t);
         match page {
             AUDIO => {
                 let mut items = Vec::new();
                 if shows(0) {
-                    items.push({
-                        // Sample rate and buffer show as columns of the outputs
-                        // table; their notes go under it.
-                        let rate = self.sample_rate_item();
-                        let buffer = self.buffer_item();
-                        let g = app.global::<AudioSettings>();
-                        g.set_rates(rate.choices.clone());
-                        g.set_rate(rate.chosen);
-                        g.set_buffers(buffer.choices.clone());
-                        g.set_buffer(buffer.chosen);
-                        item(
-                            "outputs",
-                            OUTPUTS,
-                            "Outputs",
-                            &format!("{} {}", rate.detail, self.audio_health()),
-                        )
-                    });
+                    // Sample rate and buffer feed the tour's outputs table
+                    // too; on this page they have rows of their own.
+                    let rate = self.sample_rate_item();
+                    let buffer = self.buffer_item();
+                    let g = app.global::<AudioSettings>();
+                    g.set_rates(rate.choices.clone());
+                    g.set_rate(rate.chosen);
+                    g.set_buffers(buffer.choices.clone());
+                    g.set_buffer(buffer.chosen);
+                    items.push(mixer_mode_item());
+                    // With an external mixer the outputs are fixed rows.
+                    let external = settings::audio_setup().external_mixer;
+                    items.extend([
+                        PrefItem {
+                            value: if external { "" } else { "add-output" }.into(),
+                            ..item("", HEADING, "Outputs", "")
+                        },
+                        item("outputs", OUTPUTS, "", ""),
+                    ]);
                     items.extend(deck_output_items());
-                    items.push(self.refresh_devices_item());
-                    items.extend([item("inputs", HEADING, "INPUTS", ""), self.inputs_item()]);
+                    items.extend([
+                        PrefItem {
+                            value: "add-input".into(),
+                            ..item("inputs", HEADING, "Inputs", "")
+                        },
+                        self.inputs_item(),
+                        item("", HEADING, "Timing", ""),
+                        rate,
+                        buffer,
+                        item("", NOTE, "", &self.audio_health()),
+                        self.refresh_devices_item(),
+                    ]);
                 }
                 if shows(1) {
                     items.extend([
@@ -1474,7 +1688,8 @@ impl Prefs {
                         PrefItem {
                             choices: strings(&["Hold to preview", "Set and return"]),
                             chosen: CUE_MODES.iter().position(|&m| m == cue).unwrap_or(0) as i32,
-                            ..item(
+                            action: "pics:cue".into(),
+                ..item(
                                 "cue_mode",
                                 SEGMENTED,
                                 "CUE button",
@@ -1501,18 +1716,6 @@ impl Prefs {
                             "A track can't be loaded onto a deck while it plays.",
                             settings::flag("protect_playing", true),
                         ),
-                        PrefItem {
-                            choices: strings(&crate::quit_prompt::LABELS),
-                            chosen: crate::quit_prompt::chosen() as i32,
-                            ..item(
-                                crate::quit_prompt::KEY,
-                                MENU,
-                                "Ask before quitting",
-                                "Closing openDJ or picking Quit asks first, naming the decks \
-                                 playing and any recording or broadcast that would stop. \
-                                 Cancel is the default, so a stray Return keeps playing.",
-                            )
-                        },
                         switch(
                             "pfl_on_load",
                             "Headphones follow the loaded deck",
@@ -1634,6 +1837,14 @@ impl Prefs {
                                  and names it.",
                             )
                         },
+                        switch(
+                            "phase_meter",
+                            "Phase meter",
+                            "In 2-Deck, a line under each overview shows how early or late the \
+                             deck's beats land against the master deck's, with arrows for which \
+                             way to move the tempo fader.",
+                            settings::flag("phase_meter", false),
+                        ),
                         PrefItem {
                             choices: strings(&crate::track_end::LABELS),
                             chosen: crate::track_end::chosen() as i32,
@@ -1658,10 +1869,50 @@ impl Prefs {
                         },
                     ]);
                 }
+                if shows(3) {
+                    let on = crate::browser::smart_cues_chosen().is_some();
+                    items.push(switch(
+                        "smart_cues",
+                        "Smart Cues",
+                        "Hot cues placed from each track's phrases when it loads: Start, Intro \
+                         end, All in, Build, Drop, Break, Drop 2 and Outro, always on the same \
+                         pads. Your own cues stay. Smart cues aren't saved until you change one.",
+                        on,
+                    ));
+                    if on {
+                        items.extend([
+                            PrefItem {
+                                choices: strings(&["Bank A", "Bank B"]),
+                                chosen: settings::number("smart_cues_bank", 1.0).clamp(0.0, 1.0)
+                                    as i32,
+                                ..item(
+                                    "smart_cues_bank",
+                                    SEGMENTED,
+                                    "Bank",
+                                    "Bank B keeps pads 1-8 for your own cues. In Bank A, a pad \
+                                     with your own cue keeps it.",
+                                )
+                            },
+                            PrefItem {
+                                choices: strings(&["1", "2", "3", "4", "5", "6", "7", "8"]),
+                                chosen: settings::number("smart_cues_count", 8.0).clamp(1.0, 8.0)
+                                    as i32
+                                    - 1,
+                                ..item(
+                                    "smart_cues_count",
+                                    MENU,
+                                    "Number of cues",
+                                    "How many of the eight to place, from Start on.",
+                                )
+                            },
+                        ]);
+                    }
+                }
                 items
             }
             MIXER => self.mixer_general(),
             SOURCES => self.sources_page(tab.is_none()),
+            INSTRUMENTS => self.instruments_page(tab.is_none()),
             AUDIO_PLUGINS => self.audio_plugin_page(tab),
             BROADCAST => {
                 let mut items = Vec::new();
@@ -1681,73 +1932,169 @@ impl Prefs {
             PLAYER => {
                 let mut items = scrobble_items();
                 items.extend(lastfm_items());
-                items.extend(keyboard::media_key_items());
                 items
             }
+            MEDIA_KEYS => keyboard::media_key_items(),
             KEYBOARD => self.keyboard_page(),
             LAYOUTS => {
+                use crate::wave_look as wl;
                 let mut items = Vec::new();
-                items.extend([PrefItem {
-                    choices: strings(&crate::appearance::LABELS),
-                    chosen: crate::appearance::mode() as i32,
-                    ..item(
-                        crate::appearance::KEY,
-                        SEGMENTED,
-                        "Appearance",
-                        "Light is easier to read in daylight and at outdoor gigs; the \
-                             waveforms stay on black in both. Match system follows your \
-                             computer's light or dark setting.",
-                    )
-                }]);
-                items.extend([PrefItem {
-                    choices: strings(&crate::ui_scale::LABELS),
-                    chosen: crate::ui_scale::step() as i32,
-                    ..item(
-                        crate::ui_scale::KEY,
-                        SEGMENTED,
-                        "Interface scale",
-                        "Makes everything smaller to fit a small screen, or larger to \
-                         read from further away. A step too large for this screen \
-                         uses the largest that fits.",
-                    )
-                }]);
-                items.extend([PrefItem {
-                    choices: strings(&crate::list_text::LABELS),
-                    chosen: crate::list_text::size() as i32,
-                    ..item(
-                        crate::list_text::KEY,
-                        SEGMENTED,
-                        "List text",
-                        "Larger text in the track list, the lists and the side panel, \
-                         with taller rows to match.",
-                    )
-                }]);
-                items.extend([
-                    switch(
-                        crate::wave_look::GAIN_KEY,
-                        "Size follows gain",
-                        "A deck's gain knob makes its large waveform taller or shorter.",
-                        settings::flag(crate::wave_look::GAIN_KEY, true),
-                    ),
-                    PrefItem {
-                        choices: strings(&["Dot", "Strip", "Tint", "Off"]),
-                        chosen: settings::track_color().unwrap_or(0) as i32,
-                        ..item("track_color", TRACK_COLOR, "Track color", "")
-                    },
-                    PrefItem {
-                        choices: strings(&crate::waves::STYLES),
-                        chosen: crate::waves::style() as i32,
+                if shows(0) {
+                    items.extend([
+                        PrefItem {
+                            choices: strings(&wl::COLOR_LABELS),
+                            chosen: wl::color() as i32,
+                            action: "pics:wave".into(),
+                            ..item(
+                                wl::COLOR_KEY,
+                                SEGMENTED,
+                                "Style",
+                                "How the deck waveforms are colored. The colors of each \
+                                 style are picked in the waveform menu.",
+                            )
+                        },
+                        PrefItem {
+                            choices: strings(&wl::SHAPE_LABELS),
+                            chosen: wl::half() as i32,
+                            ..item(
+                                wl::HALF_KEY,
+                                SEGMENTED,
+                                "Size",
+                                "Half draws the waveforms from the bottom up.",
+                            )
+                        },
+                        PrefItem {
+                            choices: strings(&["Center", "Left"]),
+                            chosen: wl::needle_left() as i32,
+                            ..item(
+                                wl::NEEDLE_KEY,
+                                SEGMENTED,
+                                "Needle",
+                                "Where the play line sits in the large waveforms. Left \
+                                 shows more of what is coming.",
+                            )
+                        },
+                        switch(
+                            crate::wave_look::GAIN_KEY,
+                            "Size follows gain",
+                            "A deck's gain knob makes its large waveform taller or shorter.",
+                            settings::flag(crate::wave_look::GAIN_KEY, true),
+                        ),
+                    ]);
+                }
+                if shows(1) {
+                    let on = app.global::<crate::WaveLook>().get_phrases() > 0;
+                    items.push(switch(
+                        wl::PHRASES_ON_KEY,
+                        "Phrases",
+                        "Shows the phrases (intro, build, drop and so on) as a bar under \
+                         each overview and as flags on the large waveforms. The same \
+                         switch as PHRASES in the waveform menu.",
+                        on,
+                    ));
+                    if on {
+                        items.push(PrefItem {
+                            choices: strings(&wl::PHRASE_LABELS),
+                            chosen: wl::phrase_label() as i32,
+                            ..item(
+                                wl::PHRASE_LABELS_KEY,
+                                SEGMENTED,
+                                "Phrase labels",
+                                "What each block of the 2-Deck phrase bar says: its type, \
+                                 its length in bars, or both. The flags on the large \
+                                 waveforms always name the next phrase.",
+                            )
+                        });
+                    }
+                }
+                if shows(THEME_TAB) {
+                    items.extend([PrefItem {
+                        choices: strings(&crate::appearance::LABELS),
+                        chosen: crate::appearance::mode() as i32,
                         ..item(
-                            crate::waves::STYLE_KEY,
-                            MENU,
-                            "List waveforms",
-                            "The small waveforms in the track list: shades of lilac, \
-                             or the full color of the deck waveforms (deep red lows, \
-                             amber mids, ice-blue highs).",
+                            crate::appearance::KEY,
+                            SEGMENTED,
+                            "Appearance",
+                            "Light is easier to read in daylight and at outdoor gigs; the \
+                                 waveforms stay on black in both. Match system follows your \
+                                 computer's light or dark setting.",
                         )
-                    },
-                ]);
-                items.extend(self.karaoke_items());
+                    }]);
+                    items.push(item(
+                        crate::appearance::ACCENT_KEY,
+                        ACCENT,
+                        "Accent color",
+                        "The color of lit buttons, selected rows and highlights, in Dark \
+                         and Light. + picks any color; the last one you picked stays in \
+                         the row.",
+                    ));
+                    items.extend([PrefItem {
+                        choices: strings(&crate::ui_scale::LABELS),
+                        chosen: crate::ui_scale::step() as i32,
+                        ..item(
+                            crate::ui_scale::KEY,
+                            SEGMENTED,
+                            "Interface scale",
+                            "Makes everything smaller to fit a small screen, or larger to \
+                             read from further away. A step too large for this screen \
+                             uses the largest that fits.",
+                        )
+                    }]);
+                }
+                if shows(2) {
+                    items.extend([PrefItem {
+                        choices: strings(&crate::appearance::BUTTON_LABELS),
+                        chosen: crate::appearance::buttons() as i32,
+                        ..item(
+                            crate::appearance::BUTTONS_KEY,
+                            SEGMENTED,
+                            "Buttons",
+                            "Flat draws the deck's pads, tabs and bars as plain fills. Raised \
+                             lights them from above, with a platter under the jog.",
+                        )
+                    }]);
+                }
+                if shows(3) {
+                    items.extend([PrefItem {
+                        choices: strings(&crate::list_text::LABELS),
+                        chosen: crate::list_text::size() as i32,
+                        ..item(
+                            crate::list_text::KEY,
+                            SEGMENTED,
+                            "List text",
+                            "Larger text in the track list, the lists and the side panel, \
+                             with taller rows to match.",
+                        )
+                    }]);
+                    items.extend([
+                        PrefItem {
+                            choices: strings(&["Dot", "Strip", "Tint", "Off"]),
+                            chosen: settings::track_color().unwrap_or(0) as i32,
+                            action: "pics:trackcolor".into(),
+                            ..item(
+                                "track_color",
+                                SEGMENTED,
+                                "Track color",
+                                "How a track's color shows in the track list.",
+                            )
+                        },
+                        PrefItem {
+                            choices: strings(&crate::waves::STYLES),
+                            chosen: crate::waves::style() as i32,
+                            ..item(
+                                crate::waves::STYLE_KEY,
+                                MENU,
+                                "List waveforms",
+                                "The small waveforms in the track list: shades of lilac, \
+                                 or the full color of the deck waveforms (deep red lows, \
+                                 amber mids, ice-blue highs).",
+                            )
+                        },
+                    ]);
+                }
+                if shows(4) {
+                    items.extend(self.karaoke_items());
+                }
                 items
             }
             _ => Vec::new(),
@@ -1769,7 +2116,7 @@ impl Prefs {
             })
             .collect();
         let mut items = vec![
-            mixer_mode_item(),
+            item("", HEADING, "Gain", ""),
             switch(
                 "auto_gain",
                 "Auto gain",
@@ -1789,9 +2136,19 @@ impl Prefs {
                     "Louder levels leave less headroom before the master limiter.",
                 )
             },
+        ];
+        items.extend([
+            item("", HEADING, "Crossfader", ""),
+            switch(
+                "xfader_enabled",
+                "Use crossfader",
+                "Off: the crossfader does nothing and every deck plays through. Right-click the crossfader to switch it too.",
+                settings::flag("xfader_enabled", true),
+            ),
             PrefItem {
                 choices: strings(&["Smooth", "Linear", "Scratch"]),
                 chosen: settings::number("xfader_shape", 0.0) as i32,
+                action: "pics:xfader".into(),
                 ..item(
                     "xfader_shape",
                     SEGMENTED,
@@ -1799,7 +2156,7 @@ impl Prefs {
                     "Smooth for blends; Scratch cuts in sharply at the ends.",
                 )
             },
-        ];
+        ]);
         // Only the Scratch curve has a cut-in.
         if settings::number("xfader_shape", 0.0) as i32 == 2 {
             let cut_in = xfader_cut_in();
@@ -1819,12 +2176,6 @@ impl Prefs {
             });
         }
         items.extend([
-            switch(
-                "xfader_enabled",
-                "Crossfader",
-                "Off: the crossfader does nothing and every deck plays through. Right-click the crossfader to switch it too.",
-                settings::flag("xfader_enabled", true),
-            ),
             switch(
                 "xfader_reverse",
                 "Reverse crossfader",
@@ -1988,9 +2339,15 @@ impl Prefs {
             };
             let state = status.get(role.index()).cloned().unwrap_or_default();
             self.input_menus.push((role, names, starts));
+            // An auxiliary input's own name, as on its Mixer strip.
+            let own = role
+                .aux_number()
+                .and_then(|a| settings::mixer_names().get(a - 1).cloned())
+                .filter(|name| !name.is_empty());
             rows.push(InputRow {
                 name: match n {
                     0 => "Microphone".to_string(),
+                    _ if own.is_some() => own.unwrap_or_default(),
                     _ if extra == 0 => "Auxiliary".to_string(),
                     _ => format!("Auxiliary {n}"),
                 }
@@ -2014,12 +2371,7 @@ impl Prefs {
             g.set_rows(ModelRc::new(VecModel::from(rows)));
             g.set_can_add(extra < MAX_EXTRA_AUX);
         }
-        item(
-            "inputs_table",
-            INPUTS_TABLE,
-            "Microphone and auxiliary",
-            "The microphone turns on with MIC; auxiliary inputs mix in with the decks.",
-        )
+        item("inputs_table", INPUTS_TABLE, "", "")
     }
 
     /// An input's device (`device`) or channels (`channel`) picked in the
@@ -2294,15 +2646,40 @@ impl Prefs {
                 "When a controller is missing or stops answering.",
             )
         });
+        // A mapping downloaded from opendj.app (openDJ Lite ships only
+        // openDJ's own): the DJ picks the file, openDJ never fetches one.
+        let detail = if self.mapping_note.is_empty() {
+            "A mapping's zip from its controller page on opendj.app."
+        } else {
+            self.mapping_note.as_str()
+        };
+        items.push(PrefItem {
+            action: "Add…".into(),
+            ..item(
+                "controllers_add_mapping",
+                BUTTON,
+                "Add mapping from file",
+                detail,
+            )
+        });
+        items.push(PrefItem {
+            action: "Open".into(),
+            ..item(
+                "controllers_find",
+                BUTTON,
+                "Find your controller",
+                "Every mapping, with what it does, on opendj.app.",
+            )
+        });
         items
     }
 
-    /// Settings › Collection: the music folders, as a list with + and −.
+    /// Settings › Library: the music folders, as a list with + and −.
     fn music_folder_items(&self) -> Vec<PrefItem> {
         let env = std::env::var_os("OPENDJ_MUSIC").is_some();
         vec![folder_list(
             MUSIC_FOLDERS_LIST,
-            "Music Collection",
+            "Music folders",
             if env {
                 "Set by OPENDJ_MUSIC for now."
             } else {
@@ -2314,24 +2691,19 @@ impl Prefs {
         )]
     }
 
-    /// Settings › Collection › Stages: the inbox folders, the triage and
+    /// Settings › Library › Stages: the inbox folders, the triage and
     /// collection folders, and what happens to files between them.
     fn stage_items(&self) -> Vec<PrefItem> {
         let folders = settings::stage_folders();
-        let mut items = vec![item(
-            "",
-            NOTE,
-            "",
-            "Stages follow a track from new to ready to play. New music lands in the Inbox, \
-             you prepare it in In Prep (tags, cover, rating, tempo and key), and it ends up in \
-             Play Ready.",
-        )];
+        let mut items = vec![item("", HEADING, "Stages", "")];
         items.push(PrefItem {
             chosen: STAGE_ICON_INBOX,
             ..folder_list(
                 settings::STAGE_INBOX,
                 "Inbox",
-                "",
+                "Stages follow a track from new to ready to play. New music lands in the Inbox, \
+                 you prepare it in In Prep (tags, cover, rating, tempo and key), and it ends up \
+                 in Play Ready.",
                 &folders.inbox,
                 true,
                 false,
@@ -2418,8 +2790,8 @@ impl Prefs {
         items
     }
 
-    /// Settings › Collection › Health: looking tracks up online, and what
-    /// Collection Health's clean-up looks for.
+    /// Settings › Library › Health: looking tracks up online, and what
+    /// Library Health's clean-up looks for.
     fn health_items(&self, searching: bool) -> Vec<PrefItem> {
         let mut items = vec![
             item("cover_art", HEADING, "ONLINE LOOKUP", ""),
@@ -2474,7 +2846,7 @@ impl Prefs {
             "",
             NOTE,
             "",
-            "What Collection Health's \"Junk in names\" looks for. Clean up shows every change before \
+            "What Library Health's \"Junk in names\" looks for. Clean up shows every change before \
              it is made.",
         ));
         for (key, name, about, default) in opendj_library::cleanup::Rules::ALL {
@@ -2483,21 +2855,16 @@ impl Prefs {
         items
     }
 
-    /// The tabs a page has; most have none.
+    /// The tabs a page has; a page with one shows none.
     fn tabs(&self, page: i32) -> Vec<String> {
-        let tabs: &[&str] = match page {
-            AUDIO => &AUDIO_TABS,
-            DECKS => &DECK_TABS,
-            CONTROLLERS => &CONTROLLER_TABS,
-            LIBRARY => &LIBRARY_TABS,
-            AUDIO_PLUGINS => &PLUGIN_TABS,
-            BROADCAST => &BROADCAST_TABS,
-            _ => &[],
-        };
-        tabs.iter().map(|t| t.to_string()).collect()
+        let tabs = page_tabs(page);
+        if tabs.len() < 2 {
+            return Vec::new();
+        }
+        tabs.iter().map(|(name, _)| name.to_string()).collect()
     }
 
-    /// Settings › Collection: General, Stages, Tags, Health and Import. `tab` None
+    /// Settings › Library: General, Stages, Tags, Health and Import. `tab` None
     /// is every tab, for a search.
     fn library_page(&mut self, tab: Option<usize>) -> Vec<PrefItem> {
         let shows = |t: usize| tab.is_none_or(|x| x == t);
@@ -2524,7 +2891,7 @@ impl Prefs {
         items
     }
 
-    /// Settings › Collection › Import: each DJ app openDJ can bring a library
+    /// Settings › Library › Import: each DJ app openDJ can bring a library
     /// in from. One not set up offers Set up…; once it's on, its own
     /// settings open up under its name. Apps still to come say so.
     fn import_items(&self) -> Vec<PrefItem> {
@@ -2532,7 +2899,7 @@ impl Prefs {
             "",
             NOTE,
             "",
-            "Bring in another DJ app's library: its tracks, cues, grids and lists join your collection. openDJ \
+            "Bring in another DJ app's library: its tracks, cues, grids and lists join your library. openDJ \
              keeps them up to date while you still use that app.",
         )];
         if !self.import_note.is_empty() {
@@ -2596,6 +2963,15 @@ impl Prefs {
                  Prepare High Quality Stems still works.",
                 settings::flag("stems_on_load", true),
             ),
+            switch(
+                "hq_stems_auto",
+                "High quality stems",
+                "Analyze Track and loading a track also make high quality stems in the \
+                 background, a track on a deck first and from where it plays. Off: only \
+                 Prepare High Quality Stems makes them. Skipped when only the CPU can run \
+                 them, and for mixed sets.",
+                settings::flag("hq_stems_auto", true),
+            ),
             PrefItem {
                 choices: strings(&limits),
                 chosen: STEMS_CACHE_GB
@@ -2627,7 +3003,7 @@ impl Prefs {
         ]
     }
 
-    /// Settings › Collection › General: the music folders, the cache and
+    /// Settings › Library › General: the music folders, the cache and
     /// cover art.
     fn library_general(&self) -> Vec<PrefItem> {
         let mut items = self.music_folder_items();
@@ -2635,7 +3011,7 @@ impl Prefs {
             folder_list(
                 settings::ALBUMS_FOLDER,
                 "Albums",
-                "One folder per album, or Artist › Album folders. Albums are in your collection \
+                "One folder per album, or Artist › Album folders. Albums are in your library \
                  and under Albums in the rail, where they play gapless.",
                 &settings::albums_folder().into_iter().collect::<Vec<_>>(),
                 true,
@@ -2645,7 +3021,7 @@ impl Prefs {
                 settings::MIXED_SETS_FOLDER,
                 "Recordings",
                 &format!(
-                    "Whole DJ mixes, yours and others'. They stay out of your collection and show \
+                    "Whole DJ mixes, yours and others'. They stay out of your library and show \
                      under Recordings in the rail. Your recordings are saved in its \
                      \"{}\" folder.",
                     settings::RECORDINGS_SUBFOLDER
@@ -2856,13 +3232,16 @@ impl Prefs {
         self.show_tab(IMPORT_TAB);
         (self.rescan)();
         self.library_note = format!(
-            "Bringing in {}… tracks appear in your collection when it is done.",
+            "Bringing in {}… tracks appear in your library when it is done.",
             i.title()
         );
         self.import_note = self.library_note.clone();
     }
 
     fn toggled(&mut self, id: &str, on: bool) {
+        if self.instruments_toggled(id, on) {
+            return;
+        }
         if crate::midi_clock::toggled(&self.registry, id, on) {
             self.refresh();
             return;
@@ -2889,6 +3268,11 @@ impl Prefs {
             self.refresh();
             return;
         }
+        if id == plugins::SCAN_ON_START {
+            settings::set(plugins::SCAN_ON_START, json!(on));
+            self.refresh();
+            return;
+        }
         if let Some(key) = id.strip_prefix("audio_plugin_show:") {
             self.audio_plugins.borrow_mut().set_shown(key, on);
             self.refresh();
@@ -2897,7 +3281,8 @@ impl Prefs {
         if let Some(maker) = id.strip_prefix("audio_plugin_maker:") {
             let list = self.plugin_list();
             let v = &self.plugin_view;
-            let keys: Vec<String> = plugin_groups(&list, &v.formats, &v.search)
+            let list = plugins::one_each(&list, &plugins::formats_on());
+            let keys: Vec<String> = plugin_groups(&list, &[], &v.search)
                 .into_iter()
                 .filter(|(m, _)| m == maker)
                 .flat_map(|(_, fs)| fs.into_iter().map(|f| f.key))
@@ -2980,9 +3365,28 @@ impl Prefs {
             "pfl_on_load" => self.set("[Controls]", "pfl_on_load", f(on)),
             "bpm_match_on_load" => self.set("[Controls]", "bpm_match_on_load", f(on)),
             "sync_on_play" => self.set("[Controls]", "sync_on_play", f(on)),
+            "smart_cues" => {
+                if let Some(app) = self.app.upgrade() {
+                    app.global::<crate::SmartCuesUi>().set_on(on);
+                }
+            }
+            "phase_meter" => {
+                if let Some(app) = self.app.upgrade() {
+                    app.global::<BeatCounter>().set_phase_meter(on);
+                }
+            }
             "auto_gain" => self.set("[ReplayGain]", "ReplayGainEnabled", f(on)),
             "stems_on_load" => separation::set_on_load(on),
+            "hq_stems_auto" => separation::set_hq_auto(on),
             crate::wave_look::GAIN_KEY => crate::wave_look::set_follows_gain(on),
+            crate::wave_look::PHRASES_ON_KEY => {
+                if let Some(app) = self.app.upgrade() {
+                    // Both the overview bar and the waveform flags, as the
+                    // waveform menu's switch does.
+                    app.global::<crate::WaveLook>()
+                        .invoke_pick_phrases(if on { 3 } else { 0 });
+                }
+            }
             "auto_reset_fx" | "auto_reset_eq" | "auto_reset_gain" | "auto_reset_tempo" => {
                 self.set("[Controls]", id, f(on))
             }
@@ -2992,6 +3396,9 @@ impl Prefs {
     }
 
     fn picked(&mut self, id: &str, index: usize) {
+        if self.instruments_picked(id, index) {
+            return;
+        }
         if karaoke::picked(id, index) {
             self.refresh();
             return;
@@ -3054,6 +3461,16 @@ impl Prefs {
             .and_then(|g| g.parse::<i64>().ok())
         {
             with_library(|db| db.set_tag_group_single(group, index == 1));
+            self.refresh();
+            return;
+        }
+        if id == plugins::FORMATS_ON {
+            if let Some(f) = plugins::offered_formats().get(index) {
+                plugins::toggle_format(f);
+                if let Some(app) = self.app.upgrade() {
+                    crate::instruments::refresh(&app);
+                }
+            }
             self.refresh();
             return;
         }
@@ -3219,6 +3636,15 @@ impl Prefs {
                 settings::set("grid_mode", json!(m.name()));
                 opendj_engine::gridfit::set_default_mode(m);
             }
+            crate::instruments::PREFERRED_FORMAT => {
+                let Some(&f) = plugins::offered_formats().get(index) else {
+                    return;
+                };
+                settings::set(crate::instruments::PREFERRED_FORMAT, json!(f));
+                if let Some(app) = self.app.upgrade() {
+                    crate::instruments::refresh(&app);
+                }
+            }
             "beat_detector" => {
                 let on = index == 1;
                 settings::set("neural_beats", json!(on));
@@ -3243,6 +3669,11 @@ impl Prefs {
                     crate::appearance::choose(&app, index);
                 }
             }
+            crate::appearance::BUTTONS_KEY => {
+                if let Some(app) = self.app.upgrade() {
+                    crate::appearance::choose_buttons(&app, index);
+                }
+            }
             crate::list_text::KEY => {
                 if let Some(app) = self.app.upgrade() {
                     crate::list_text::choose(&app, index);
@@ -3254,6 +3685,12 @@ impl Prefs {
                 }
             }
             crate::track_end::STYLE_KEY => crate::track_end::choose_style(index),
+            "smart_cues_bank" => {
+                settings::set(id, json!(index.min(1)));
+            }
+            "smart_cues_count" => {
+                settings::set(id, json!(index.min(7) + 1));
+            }
             "beat_counter" => {
                 settings::set("beat_counter", json!(index.min(2)));
                 if let Some(app) = self.app.upgrade() {
@@ -3265,6 +3702,27 @@ impl Prefs {
                 self.set("[Controls]", "key_match_on_load", index.min(2) as f64);
             }
             crate::waves::STYLE_KEY => crate::waves::choose_style(index),
+            crate::wave_look::PHRASE_LABELS_KEY => {
+                let i = index.min(crate::wave_look::PHRASE_LABELS.len() - 1);
+                settings::set(id, json!(i));
+                if let Some(app) = self.app.upgrade() {
+                    app.global::<crate::PhraseBars>().set_label(i as i32);
+                }
+            }
+            crate::wave_look::COLOR_KEY
+            | crate::wave_look::HALF_KEY
+            | crate::wave_look::NEEDLE_KEY => {
+                // Through the waveform menu's own picks, so it shows them.
+                if let Some(app) = self.app.upgrade() {
+                    let look = app.global::<crate::WaveLook>();
+                    let i = index as i32;
+                    match id {
+                        crate::wave_look::COLOR_KEY => look.invoke_pick_color(i),
+                        crate::wave_look::HALF_KEY => look.invoke_pick_half(index == 1),
+                        _ => look.invoke_pick_needle_left(index == 1),
+                    }
+                }
+            }
             "track_color" => {
                 if let Some(app) = self.app.upgrade() {
                     app.global::<crate::ColumnUi>()
@@ -3392,6 +3850,9 @@ impl Prefs {
     /// The DJ typed in a plugin's text field. The page isn't filled again,
     /// so the field keeps its place while typing.
     fn typed(&mut self, id: &str, text: &str) {
+        if self.instruments_typed(id, text) {
+            return;
+        }
         if let Some(i) = id
             .strip_prefix("prep_line:")
             .and_then(|i| i.parse::<usize>().ok())
@@ -3508,6 +3969,9 @@ impl Prefs {
     }
 
     fn pressed(&mut self, id: &str) {
+        if self.instruments_pressed(id) {
+            return;
+        }
         if crate::midi_clock::pressed(id) {
             self.refresh();
             return;
@@ -3524,6 +3988,19 @@ impl Prefs {
                 opendj_engine::rescan_devices(DeviceScan::All);
             }
             self.refresh();
+            return;
+        }
+        if id == "controllers_add_mapping" {
+            choose(
+                id,
+                "Choose a controller mapping (.zip or .midi.xml)",
+                false,
+                self.chosen_tx.clone(),
+            );
+            return;
+        }
+        if id == "controllers_find" {
+            crate::sandbox::open_url(crate::added_mappings::FIND_URL);
             return;
         }
         if id == "controllers_refresh" {
@@ -3621,8 +4098,8 @@ impl Prefs {
             }
             settings::set_music_folders(&folders);
             self.music_folders_changed();
-            self.library_note = "Its tracks leave your collection on the next update, except ones \
-                                 you rated, played, staged or put in a list: Collection Health shows \
+            self.library_note = "Its tracks leave your library on the next update, except ones \
+                                 you rated, played, staged or put in a list: Library Health shows \
                                  those under Outside folders. The files stay."
                 .into();
             self.refresh();
@@ -3738,7 +4215,7 @@ impl Prefs {
             "rescan" => {
                 (self.rescan)();
                 self.library_note =
-                    "Updating… new tracks appear in your collection as they are found.".into();
+                    "Updating… new tracks appear in your library as they are found.".into();
             }
             "report_bug" => {
                 crate::spotify::open_in_browser(&crate::diagnostics::issue_url("bug_report.yml"));
@@ -3874,7 +4351,7 @@ fn patch_rows(model: &ModelRc<PrefItem>, items: &[PrefItem]) -> bool {
 /// follows the choice.
 fn mixer_mode_item() -> PrefItem {
     PrefItem {
-        choices: strings(&["openDJ", "External"]),
+        choices: strings(&["Internal", "External"]),
         chosen: i32::from(settings::flag("external_mixer", false)),
         ..item(
             "external_mixer",
@@ -4001,6 +4478,60 @@ fn record_source_item() -> PrefItem {
     }
 }
 
+/// A row's place in Settings' section cards (PrefItem::card).
+const IN_CARD: i32 = 4;
+const CARD_FIRST: i32 = 1;
+const CARD_LAST: i32 = 2;
+const CARD_HEADING: i32 = 8;
+
+/// Puts a page's rows in section cards: each run of rows between headings
+/// shares a rounded panel, with its heading above in sentence case.
+fn into_cards(items: &mut [PrefItem]) {
+    let heading = |i: &PrefItem| i.kind == HEADING;
+    for i in 0..items.len() {
+        if heading(&items[i]) {
+            items[i].card = CARD_HEADING;
+            items[i].title = sentence_case(&items[i].title).into();
+            continue;
+        }
+        let first = i == 0 || heading(&items[i - 1]);
+        let last = i + 1 == items.len() || heading(&items[i + 1]);
+        items[i].card =
+            IN_CARD | if first { CARD_FIRST } else { 0 } | if last { CARD_LAST } else { 0 };
+    }
+}
+
+/// "NOW PLAYING FEED" as "Now playing feed", keeping acronyms such as MIDI
+/// and BPM. A title already in mixed case is left alone.
+fn sentence_case(title: &str) -> String {
+    const KEEP: [&str; 24] = [
+        "MIDI", "OSC", "HID", "EQ", "BPM", "USB", "MCP", "VST3", "AU", "CLAP", "DJ", "AI", "CPU",
+        "GPU", "HQ", "FX", "ID", "URL", "LUFS", "TIDAL", "DVS", "MP3", "FLAC", "WAV",
+    ];
+    if title.chars().any(char::is_lowercase) {
+        return title.to_string();
+    }
+    title
+        .split(' ')
+        .enumerate()
+        .map(|(n, word)| {
+            if KEEP.contains(&word.trim_matches(|c: char| !c.is_alphanumeric())) {
+                return word.to_string();
+            }
+            let lower = word.to_lowercase();
+            if n > 0 {
+                return lower;
+            }
+            let mut chars = lower.chars();
+            chars
+                .next()
+                .map(|c| c.to_uppercase().chain(chars).collect())
+                .unwrap_or_default()
+        })
+        .collect::<Vec<_>>()
+        .join(" ")
+}
+
 fn item(id: &str, kind: i32, title: &str, detail: &str) -> PrefItem {
     PrefItem {
         id: id.into(),
@@ -4011,10 +4542,10 @@ fn item(id: &str, kind: i32, title: &str, detail: &str) -> PrefItem {
     }
 }
 
-/// The Clean-up heading on Settings › Collection › Health, which folds.
+/// The Clean-up heading on Settings › Library › Health, which folds.
 const CLEANUP_FOLD: &str = "cleanup#fold";
 
-/// The music folders' list on Settings › Collection.
+/// The music folders' list on Settings › Library.
 const MUSIC_FOLDERS_LIST: &str = "music_folders";
 /// The plugin folders' list on Settings › Plugins › Folders.
 const PLUGIN_FOLDERS_LIST: &str = "audio_plugin_folders";
@@ -4279,7 +4810,7 @@ fn wizard_rows(importer: &dyn LibraryImport, w: &WizardState) -> Vec<PrefItem> {
                 &format!(
                     "Grids and cues you edit in openDJ stay either way. Import brings it in \
                      now. openDJ checks {title}'s files each time it starts and brings in \
-                     what changed; you can change these choices in Settings › Collection."
+                     what changed; you can change these choices in Settings › Library."
                 ),
             ),
         ],
@@ -4385,6 +4916,12 @@ pub fn choose_folder(prompt: &str, picked: impl FnOnce(PathBuf) + Send + 'static
 }
 
 fn open_dialog(prompt: &str, folder: bool, picked: impl FnOnce(PathBuf) + Send + 'static) {
+    // openDJ Lite on macOS: the sandbox's open panel, which also keeps
+    // access to what is picked (osascript can't run in the sandbox).
+    if crate::sandbox::PANEL {
+        crate::sandbox::open_panel(prompt, folder, picked);
+        return;
+    }
     let prompt = prompt.to_string();
     std::thread::spawn(move || {
         if let Some(path) = system_dialog(&prompt, folder) {
@@ -4486,6 +5023,13 @@ fn capitalized(s: &str) -> String {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn headings_in_sentence_case() {
+        assert_eq!(super::sentence_case("NOW PLAYING FEED"), "Now playing feed");
+        assert_eq!(super::sentence_case("MIDI CLOCK"), "MIDI clock");
+        assert_eq!(super::sentence_case("Inbox"), "Inbox");
+    }
+
     use super::*;
     use opendj_engine::plugins::Plugin;
 

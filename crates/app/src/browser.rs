@@ -50,7 +50,6 @@ mod keep_going;
 mod list_moves;
 mod lyrics;
 mod mix_export;
-mod mixed_set;
 mod navigation;
 mod pages;
 mod panels;
@@ -59,10 +58,13 @@ mod played;
 mod playlist_files;
 mod prep;
 mod rail_order;
+mod recordings;
 mod rekordbox_xml;
+mod rules;
 mod sets;
 mod side_tabs;
 mod sidelist;
+mod smart_cues;
 mod spotify_export;
 mod staging;
 mod stem_files;
@@ -76,9 +78,11 @@ mod up_next;
 mod usb;
 mod views;
 mod wanted;
+mod youtube_chapters;
 
 pub use filters::{with_crates, DEFAULT_PINNED};
 pub use lyrics::wave::set_shown as set_wave_lyrics;
+pub use smart_cues::chosen as smart_cues_chosen;
 pub use wanted::TIDAL_SITE;
 
 use crate::analysis_queue::AnalysisQueue;
@@ -164,24 +168,24 @@ enum Contents {
     /// The tracks at a stage (see [`opendj_library::stages`]), or only those
     /// in one subfolder of its folder (a triage crate).
     Stage(Stage, Option<PathBuf>),
-    /// Collection Health's page, or the tracks one of its checks finds (see
+    /// Library Health's page, or the tracks one of its checks finds (see
     /// [`opendj_library::health`]).
     Health(Option<Check>),
-    /// The groups of copies of one case, under Collection Health's
+    /// The groups of copies of one case, under Library Health's
     /// Duplicates (see [`opendj_library::dupes`]).
     Dupes(Case),
-    /// One of Collection Health's areas: the tracks of the check (or case
+    /// One of Library Health's areas: the tracks of the check (or case
     /// of copies) picked on its chips.
     Area(Area),
-    /// The tracks a Collection Health check was told to leave alone.
+    /// The tracks a Library Health check was told to leave alone.
     Ignored,
     /// The tracks taken out of the collection: merged copies, quarantined
     /// and removed tracks, to bring back.
     Quarantine,
-    /// Collection Health's Tags page: genres and tag groups, how they're
+    /// Library Health's Tags page: genres and tag groups, how they're
     /// used, and merging names (see [`tag_health`]).
     Tags,
-    /// Collection Health's Lists page: what is wrong in the DJ's lists.
+    /// Library Health's Lists page: what is wrong in the DJ's lists.
     Lists,
 }
 
@@ -200,7 +204,7 @@ const MATCH_CANDIDATES: usize = 8;
 /// The sources in the rail, in order, as saved when hidden. The rail's
 /// `names` and `source-names` in `library.slint` must list the same.
 pub const SOURCE_NAMES: [&str; 13] = [
-    "Collection",
+    "Library",
     "Files",
     "Spotify",
     "TIDAL",
@@ -215,11 +219,15 @@ pub const SOURCE_NAMES: [&str; 13] = [
     "Jam",
 ];
 
+/// The rail sources openDJ Lite has: the DJ's own files, nothing that
+/// needs an account, a store or another app's library.
+const LITE_SOURCES: [&str; 4] = ["Library", "Files", "Albums", "Recordings"];
+
 /// Every source in the rail: the built-in ones, then add-ons' own (see
 /// [`crate::sources`]).
-/// The name Collection Health's rail button is hidden under, beside the
+/// The name Library Health's rail button is hidden under, beside the
 /// hidden sources' names.
-const HEALTH_RAIL_NAME: &str = "Collection Health";
+const HEALTH_RAIL_NAME: &str = "Library Health";
 
 pub(crate) fn all_source_names() -> Vec<String> {
     SOURCE_NAMES
@@ -456,6 +464,14 @@ fn reveal_dir(nodes: &mut Vec<Node>, path: &Path) -> Option<usize> {
 /// collection until they're loaded or added.
 const BROWSED_BASE: usize = 800_000;
 
+/// Whether a library file has yet to be analysed: no tempo or no beat
+/// grid. Its row shows a dashed line where its mini waveform will be.
+fn unanalysed(t: &Track) -> bool {
+    matches!(t.source, opendj_engine::Source::File(_))
+        && !t.info.missing
+        && (t.bpm <= 0.0 || t.grid.is_empty())
+}
+
 fn is_browsed(t: &Track) -> bool {
     (BROWSED_BASE..opendj_library::ID_BASE).contains(&t.id)
 }
@@ -501,6 +517,8 @@ fn smart_node(p: &opendj_library::Playlist, depth: i32) -> Node {
 
 /// Folder kinds the tree draws (see `Folder` in library.slint).
 const KIND_FOLDER: i32 = 1;
+/// Green, in `COLOR_NAMES`: a smart list that follows the playing deck.
+const GREEN: usize = 3;
 const KIND_LIST: i32 = 2;
 const KIND_SMART: i32 = 3;
 const KIND_WANTED: i32 = 4;
@@ -518,9 +536,9 @@ const KIND_CLOUD: i32 = 9;
 /// The inbox and triage stages; the collection stage is drawn as kind 0.
 const KIND_INBOX: i32 = 10;
 const KIND_TRIAGE: i32 = 11;
-/// Collection Health, and one of its checks.
+/// Library Health, and one of its checks.
 const KIND_HEALTH: i32 = 12;
-/// One of Collection Health's checks, drawn as a dot in its state's colour
+/// One of Library Health's checks, drawn as a dot in its state's colour
 /// (a tick when it finds nothing).
 const KIND_AREA: i32 = 21;
 /// A set: a folder made for one gig, drawn in lilac.
@@ -534,9 +552,9 @@ const KIND_ALBUM: i32 = 15;
 const KIND_MIX: i32 = 16;
 /// An artist in the Albums source, with their albums under them.
 const KIND_ARTIST: i32 = 20;
-/// Collection Health's Ignored node.
+/// Library Health's Ignored node.
 const KIND_IGNORED: i32 = 22;
-/// A section heading in Collection Health's tree: Files, Location and so on.
+/// A section heading in Library Health's tree: Files, Location and so on.
 const KIND_HEALTH_SECTION: i32 = 24;
 
 /// Seconds a track must be heard in the master to count as played, for the
@@ -550,6 +568,12 @@ struct CueWatch {
     track: Option<(usize, std::time::Instant)>,
     /// The cues as last saved or loaded.
     saved: Vec<Hotcue>,
+    /// Smart cues on the pads, not saved until the DJ keeps them (see
+    /// `smart_cues`).
+    smart: Vec<Hotcue>,
+    /// The Smart Cues settings (bank, number) `smart` was placed with;
+    /// None before they were placed or while Smart Cues are off.
+    smart_for: Option<(usize, usize)>,
     /// Seconds played since it was loaded, and whether that was recorded.
     played: f64,
     recorded: bool,
@@ -628,7 +652,12 @@ pub struct Browser {
     lib: LibraryControls,
     /// Moving the selection with a controller goes through folders instead of tracks.
     folders_focused: bool,
-    /// The rail entry the knob or ↑ ↓ moved to (-1 Collection Health), and
+    /// The browser focus request last seen: when it moves, the DJ is
+    /// back in the library, so controllers following the focus browse it.
+    focus_request: i32,
+    /// The item text last given to controller screens.
+    browse_item: String,
+    /// The rail entry the knob or ↑ ↓ moved to (-1 Library Health), and
     /// when: it opens once the moves stop (see `navigation::RAIL_SETTLE`).
     rail_pending: Option<(i32, std::time::Instant)>,
     /// Tracks loaded with LoadSelectedTrackAndPlay, to start once they arrive.
@@ -699,7 +728,7 @@ pub struct Browser {
     deck_track: Option<usize>,
     /// The sidebar shows the history sessions instead of the library tree.
     history_tab: bool,
-    /// The collection's tree shows Collection Health's checks, picked in
+    /// The collection's tree shows Library Health's checks, picked in
     /// the rail.
     health_view: bool,
     /// The case of copies the Duplicates page's Show tab picks; `None`
@@ -711,7 +740,9 @@ pub struct Browser {
     review_at: Option<usize>,
     /// Audio files in the stage and music folders, and what the collection
     /// knows of them, to find missing files in; read when first needed.
-    relink_files: OnceCell<opendj_library::relocate::Index>,
+    relink_files: RefCell<health::RelinkFiles>,
+    /// The background check for missing files, until it is done.
+    missing_check: Option<Receiver<Vec<(PathBuf, bool)>>>,
     /// Files picked with "Find file…" for a missing track (by id).
     located: (Sender<Located>, Receiver<Located>),
     /// The node selected on the other tab, to go back to.
@@ -736,6 +767,15 @@ pub struct Browser {
     menu_lists: Vec<track_menu::MenuList>,
     /// The crates each track is in, by track id.
     crates: HashMap<usize, Vec<String>>,
+    /// The DJ's playlists and crates each track is in, by track id, for
+    /// `list:`.
+    lists: HashMap<usize, Vec<String>>,
+    /// How many tracks each limited smart list keeps, by its id.
+    smart_limits: HashMap<i64, opendj_library::smart::Limit>,
+    /// The selected smart list's rules, while they are on the filter bar.
+    rules: Option<rules::RuleEdit>,
+    /// A smart list left with changes, waiting for Save or Discard.
+    leaving: Option<rules::Leaving>,
     /// Empty crates and entries for removed tracks.
     list_report: opendj_library::sets::ListReport,
     /// Hot cue controls per deck: enabled and position.
@@ -766,8 +806,6 @@ pub struct Browser {
     mixed_sets: Option<PathBuf>,
     /// A mixed set being made into a Mixcloud MP3.
     mix_export: Option<std::sync::mpsc::Receiver<mix_export::Progress>>,
-    /// The Mixed Set Editor and the set open in it.
-    mixed_set: mixed_set::MixedSetEditor,
     /// Play Album was picked, for Automix to play the list gaplessly.
     album_request: bool,
     keep_going: keep_going::KeepGoing,
@@ -787,6 +825,7 @@ pub struct Browser {
     /// Export to USB's dialog and export.
     usb: usb::State,
     playlist_files: playlist_files::State,
+    youtube_chapters: youtube_chapters::State,
     stem_files: stem_files::State,
     inbox_albums: inbox_albums::InboxAlbums,
     rekordbox_xml: rekordbox_xml::State,
@@ -799,7 +838,7 @@ pub struct Browser {
     /// Where files whose moves are waiting (file moves off) will go, by
     /// track id, so they show in the stage subfolder they're headed for.
     pending_moves: HashMap<usize, PathBuf>,
-    /// What Collection Health's checks go by.
+    /// What Library Health's checks go by.
     health: Facts,
     /// Looks for covers in the background, for the "No cover" check.
     cover_scan: CoverScan,
@@ -815,7 +854,7 @@ pub struct Browser {
     alike: Vec<(usize, usize)>,
     /// Fingerprints taken in since `alike` was worked out.
     sounds_new: usize,
-    /// What the last Collection Health fix did.
+    /// What the last Library Health fix did.
     health_status: String,
     /// How many tracks have been taken out of the library.
     removed: usize,
@@ -999,6 +1038,49 @@ pub(crate) struct LibraryControls {
     /// Which pane the browse knob moves in, as Mixxx's `focused_widget`:
     /// 2 the folders, 3 the track list.
     focused_widget: ControlHandle,
+    /// The shared Browse actions of controllers browsing the library, and
+    /// of those browsing what was last clicked (the library too, until a
+    /// preset list can have the focus).
+    browse: [BrowseActions; 2],
+    /// Set while the preset picker has the focus (see presets.rs).
+    focus_on_presets: ControlHandle,
+}
+
+/// One browse target's actions (see `opendj_controllers::browse`).
+pub(crate) struct BrowseActions {
+    /// Up (negative) or down (positive): `move`, `step` and their buttons.
+    steps: Vec<(ControlHandle, f64)>,
+    /// Columns left (negative) or right (positive).
+    columns: Vec<(ControlHandle, f64)>,
+    enter: ControlHandle,
+    back: ControlHandle,
+    load: ControlHandle,
+    load_deck: [ControlHandle; 4],
+}
+
+impl BrowseActions {
+    fn create(reg: &ControlRegistry, group: &str) -> Self {
+        let c = |k: &str| reg.free(group, k);
+        Self {
+            steps: vec![
+                (c("move"), 1.0),
+                (c("step"), 1.0),
+                (c("move_down"), 1.0),
+                (c("move_up"), -1.0),
+                (c("step_next"), 1.0),
+                (c("step_prev"), -1.0),
+            ],
+            columns: vec![
+                (c("column"), 1.0),
+                (c("column_next"), 1.0),
+                (c("column_prev"), -1.0),
+            ],
+            enter: c("enter"),
+            back: c("back"),
+            load: c("load"),
+            load_deck: std::array::from_fn(|d| c(&format!("load_deck{}", d + 1))),
+        }
+    }
 }
 
 impl LibraryControls {
@@ -1035,6 +1117,22 @@ impl LibraryControls {
             ],
             toggle_folder: playlist("ToggleSelectedSidebarItem"),
             focused_widget: lib("focused_widget"),
+            browse: {
+                use opendj_controllers::browse;
+                // What mappings bind, for the controls list; each
+                // controller sends them on to its own target's group.
+                for k in browse::keys() {
+                    reg.free(browse::GROUP, k);
+                }
+                [
+                    BrowseActions::create(reg, browse::Target::Library.group()),
+                    BrowseActions::create(reg, browse::Target::Focus.group()),
+                ]
+            },
+            focus_on_presets: reg.free(
+                opendj_controllers::browse::Target::Focus.group(),
+                crate::presets::FOCUS_ON_PRESETS,
+            ),
         }
     }
 }
@@ -1299,7 +1397,7 @@ fn sample_tree(n: usize) -> Vec<Node> {
         node(name, depth, 2, Contents::List(pick(n, seed, 12 + seed % 9)))
     };
     let mut v = vec![
-        node("Collection", 0, 0, Contents::All),
+        node("All Tracks", 0, 0, Contents::All),
         node("My Lists", 0, 1, Contents::Folder),
         list("Warm-up", 1, 1),
         list("Peak Time", 1, 2),
@@ -1377,6 +1475,8 @@ impl Browser {
             key_rules: (key::Mixing::Harmonic, 1),
             lib: LibraryControls::create(registry),
             folders_focused: false,
+            focus_request: 0,
+            browse_item: String::new(),
             rail_pending: None,
             play_when_loaded: [None; NUM_DECKS],
             streams: STREAMS
@@ -1457,7 +1557,8 @@ impl Browser {
             dupe_tab: None,
             check_start: Default::default(),
             review_at: None,
-            relink_files: OnceCell::new(),
+            relink_files: Default::default(),
+            missing_check: None,
             located: std::sync::mpsc::channel(),
             other_tab_node: 0,
             sorted_list: None,
@@ -1475,6 +1576,10 @@ impl Browser {
             played: played::Played::new(registry),
             menu_lists: Vec::new(),
             crates: HashMap::new(),
+            lists: HashMap::new(),
+            smart_limits: HashMap::new(),
+            rules: None,
+            leaving: None,
             list_report: Default::default(),
             hotcues: std::array::from_fn(|d| {
                 (1..=NUM_HOTCUES)
@@ -1502,7 +1607,6 @@ impl Browser {
             folders: crate::settings::stage_folders(),
             mixed_sets: crate::settings::mixed_sets_folder(),
             mix_export: None,
-            mixed_set: mixed_set::MixedSetEditor::new(registry),
             album_request: false,
             keep_going: Default::default(),
             pages: Default::default(),
@@ -1515,6 +1619,7 @@ impl Browser {
             analysis_shown: Default::default(),
             usb: Default::default(),
             playlist_files: Default::default(),
+            youtube_chapters: Default::default(),
             stem_files: Default::default(),
             inbox_albums: inbox_albums::InboxAlbums::new(),
             rekordbox_xml: Default::default(),
@@ -1765,13 +1870,19 @@ impl Browser {
         let off_rail = crate::sources::off_rail_sources();
         let shown: Vec<bool> = names
             .iter()
-            .map(|n| !hidden.iter().any(|h| h == n) && !off_rail.contains(n))
+            .map(|n| {
+                // The Library always shows, even if hidden before.
+                n == SOURCE_NAMES[0]
+                    || !hidden.iter().any(|h| h == n)
+                        && !off_rail.contains(n)
+                        && (!crate::edition::LITE || LITE_SOURCES.contains(&n.as_str()))
+            })
             .collect();
         app.set_sources_shown(std::rc::Rc::new(slint::VecModel::from(shown)).into());
         side_tabs::install(app);
         rail_order::install(app);
         panels::install(app);
-        // Collection Health's rail button hides the same way.
+        // Library Health's rail button hides the same way.
         app.global::<HealthUi>()
             .set_rail_shown(!hidden.iter().any(|h| h == HEALTH_RAIL_NAME));
         let weak = app.as_weak();
@@ -1914,7 +2025,7 @@ impl Browser {
             w(&|b| {
                 if let Some(path) = b.dir_at(i as usize) {
                     b.set_files_status(format!(
-                        "Adding {} to the collection…",
+                        "Adding {} to the library…",
                         files::folder_name(&path)
                     ));
                     b.files.reader.add(&path);
@@ -2249,6 +2360,12 @@ impl Browser {
         let w = with.clone();
         edit.on_start_smart_list(move || w(&|b| b.start_smart_list()));
         let w = with.clone();
+        edit.on_copy_smart_list(move |i, fixed| {
+            let row = std::cell::Cell::new(-1);
+            w(&|b| row.set(b.copy_smart_list(i.max(0) as usize, fixed)));
+            row.get()
+        });
+        let w = with.clone();
         edit.on_rule_at(move |i| {
             let rule = RefCell::new(String::new());
             w(&|b| *rule.borrow_mut() = b.rule_at(i as usize));
@@ -2268,7 +2385,7 @@ impl Browser {
         Self::install_up_next(&app.global::<crate::UpNextUi>(), &with);
         Self::install_pages(&app.global::<crate::PageUi>(), &with);
         Self::install_mix_export(&app.global::<FilesUi>(), &with);
-        Self::install_mixed_set(app, &with);
+        Self::install_recordings(app, &with);
         Self::install_health(&app.global::<HealthUi>(), &with);
         Self::install_cleanup(&app.global::<crate::CleanupUi>(), &with);
         Self::install_lists(&app.global::<crate::ListsUi>(), &with);
@@ -2280,6 +2397,7 @@ impl Browser {
         Self::install_usb_export(app, &edit, &with);
         Self::install_spotify_export(&edit, &with);
         Self::install_playlist_files(&edit, &with);
+        Self::install_youtube_chapters(&edit, &with);
         Self::install_stem_files(&edit, &with);
         Self::install_rekordbox_xml(&edit, &with);
     }
@@ -2325,6 +2443,7 @@ impl Browser {
         {
             self.current_node = n;
         }
+        self.sync_rules();
         self.health_status.clear();
         self.close_cleanup();
         self.search.clear();
@@ -2338,6 +2457,69 @@ impl Browser {
         self.refresh_tree();
         self.refresh_filter_ui();
         self.refresh_rows();
+    }
+
+    /// Copies the smart list at `row` of the tree beside it: as another
+    /// smart list with its rules and limit, or (`fixed`) as a playlist of
+    /// the tracks it has now. Returns the copy's row, to name it.
+    fn copy_smart_list(&mut self, row: usize, fixed: bool) -> i32 {
+        let Some(&i) = self.visible_nodes.get(row) else {
+            return -1;
+        };
+        let n = &self.nodes[i];
+        let (Contents::Query(q), Some(id)) = (&n.contents, n.playlist) else {
+            return -1;
+        };
+        let Some(parent) = self
+            .db
+            .as_ref()
+            .and_then(|db| db.playlists().ok())
+            .and_then(|all| all.into_iter().find(|p| p.id == id))
+            .map(|p| p.parent)
+        else {
+            return -1;
+        };
+        let taken: Vec<&str> = self
+            .nodes
+            .iter()
+            .filter(|n| n.playlist.is_some())
+            .map(|n| n.name.as_str())
+            .collect();
+        let name = untaken_name(&format!("{} copy", n.name), &taken);
+        let tracks: Vec<usize> = if fixed {
+            self.smart_tracks(i, q)
+                .into_iter()
+                .map(|t| self.library[t].id)
+                .collect()
+        } else {
+            Vec::new()
+        };
+        let limit = self.smart_limits.get(&id).copied();
+        let q = q.clone();
+        let Some(db) = &mut self.db else { return -1 };
+        let made = if fixed {
+            match parent {
+                Some(p) => db.create_playlist(&name, Some(p), PlaylistKind::List),
+                None => db.create_top_playlist(&name),
+            }
+            .and_then(|copy| db.add_to_playlist(copy, &tracks).map(|_| copy))
+        } else {
+            db.create_smart_list(&name, parent, &q)
+                .and_then(|copy| db.set_limit(copy, limit).map(|_| copy))
+        };
+        match made {
+            Ok(copy) => {
+                self.reload_tree(Some(copy));
+                self.visible_nodes
+                    .iter()
+                    .position(|&n| n == self.current_node)
+                    .map_or(-1, |p| p as i32)
+            }
+            Err(e) => {
+                eprintln!("can't copy the smart list: {e}");
+                -1
+            }
+        }
     }
 
     /// The search of the smart list at `row` of the tree.
@@ -2427,7 +2609,7 @@ impl Browser {
         }
     }
 
-    /// Shows Collection Health's checks in the collection's place (`on`),
+    /// Shows Library Health's checks in the collection's place (`on`),
     /// or the collection again.
     fn show_health(&mut self, on: bool) {
         if self.tree != COLLECTION {
@@ -2685,7 +2867,7 @@ impl Browser {
                 if rows.is_empty() && !needle.is_empty() {
                     notice = "Nothing on the Wanted list matches.".into();
                 } else if rows.is_empty() {
-                    notice = "Tracks you click Buy on, or Add to Wanted on a streaming service, wait here until your collection has them.".into();
+                    notice = "Tracks you click Buy on, or Add to Wanted on a streaming service, wait here until your library has them.".into();
                 }
             }
             Some(Contents::Quarantine) => {
@@ -2709,7 +2891,7 @@ impl Browser {
                 if rows.is_empty() && !needle.is_empty() {
                     notice = "Nothing in quarantine matches.".into();
                 } else if rows.is_empty() {
-                    notice = "Nothing here: tracks you merge, quarantine or remove from your collection wait here until you bring them back.".into();
+                    notice = "Nothing here: tracks you merge, quarantine or remove from your library wait here until you bring them back.".into();
                 }
             }
             Some(which @ (Contents::Store(_) | Contents::OtherStores)) => {
@@ -2755,7 +2937,7 @@ impl Browser {
                     }
                 }
                 if self.store.query.is_empty() {
-                    notice = "Search the stores above, or right-click a track in your collection and choose Find in stores.".into();
+                    notice = "Search the stores above, or right-click a track in your library and choose Find in stores.".into();
                 } else if rows.is_empty() && waiting {
                     notice = "Searching…".into();
                 } else if rows.is_empty() {
@@ -3012,9 +3194,9 @@ impl Browser {
                     if done {
                         let n = std::mem::take(&mut self.files.added);
                         self.set_files_status(match n {
-                            0 => "Everything there is in the collection already.".into(),
-                            1 => "Added 1 track to the collection.".into(),
-                            n => format!("Added {n} tracks to the collection."),
+                            0 => "Everything there is in the library already.".into(),
+                            1 => "Added 1 track to the library.".into(),
+                            n => format!("Added {n} tracks to the library."),
                         });
                     }
                     changed = true;
@@ -3329,6 +3511,7 @@ impl Browser {
                 if let Some(mut row) = list.row_data(i) {
                     row.wave = Default::default();
                     row.has_wave = false;
+                    row.cues = Default::default();
                     list.set_row_data(i, row);
                 }
             }
@@ -3348,6 +3531,7 @@ impl Browser {
             if let Some(mut row) = list.row_data(i) {
                 row.wave = image;
                 row.has_wave = true;
+                row.cues = ModelRc::new(VecModel::from(cues::list_marks(&self.library[id])));
                 list.set_row_data(i, row);
                 self.wave_rows.push(i);
             }
@@ -3510,6 +3694,83 @@ impl Browser {
 
     /// Replaces the collection, e.g. when the library has been brought up
     /// to date with the music folder.
+    /// Looks for every collection track's file on a thread of its own, so
+    /// a drive that is asleep, slow or gone doesn't hold up the window;
+    /// [`Browser::poll_missing`] marks what it finds.
+    pub fn check_missing(&mut self) {
+        let paths: Vec<PathBuf> = self
+            .library
+            .iter()
+            .filter(|t| !is_browsed(t))
+            .filter_map(|t| file_path(t).map(Path::to_path_buf))
+            .collect();
+        if paths.is_empty() {
+            return;
+        }
+        let (tx, rx) = std::sync::mpsc::channel();
+        let started = std::thread::Builder::new()
+            .name("missing files".into())
+            .spawn(move || {
+                let checked = paths
+                    .into_iter()
+                    .map(|p| {
+                        let missing = !p.exists();
+                        (p, missing)
+                    })
+                    .collect();
+                let _ = tx.send(checked);
+            });
+        if started.is_ok() {
+            self.missing_check = Some(rx);
+        }
+    }
+
+    /// Marks the missing files once the check started by
+    /// [`Browser::check_missing`] is done.
+    pub fn poll_missing(&mut self) {
+        let Some(checked) = self
+            .missing_check
+            .as_ref()
+            .and_then(|rx| rx.try_recv().ok())
+        else {
+            return;
+        };
+        self.missing_check = None;
+        self.mark_missing(&checked);
+    }
+
+    /// Marks the tracks whose files the start-up check couldn't find, and
+    /// takes the mark off any found again. Paths the library doesn't have
+    /// (any more) are passed over.
+    pub fn mark_missing(&mut self, checked: &[(PathBuf, bool)]) {
+        let mut changed = 0;
+        for (path, missing) in checked {
+            let Some(&i) = self.path_index.get(path) else {
+                continue;
+            };
+            if self.library[i].info.missing == *missing {
+                continue;
+            }
+            let mut t = (*self.library[i]).clone();
+            t.info.missing = *missing;
+            self.indexed[i] = Indexed::new(&t);
+            self.library[i] = Arc::new(t);
+            changed += 1;
+        }
+        if changed == 0 {
+            return;
+        }
+        // What the relink index knows of the files found has changed.
+        self.relink_files = Default::default();
+        self.refresh_health();
+        if self.tree == COLLECTION && !self.health_view {
+            self.reload_tree(None);
+        } else {
+            self.collection_stale = true;
+            self.refresh_rows_keeping_current();
+        }
+    }
+
     pub fn set_library(&mut self, mut library: Vec<Arc<Track>>) {
         let paths: HashSet<PathBuf> = library
             .iter()
@@ -3757,7 +4018,7 @@ impl Browser {
     /// The collection's tree: the collection with Wanted and the stages
     /// under it; the crates; the playlists in their folders, with
     /// groupings and tags and smart lists; and (on the history tab) the
-    /// history sessions. Collection Health shows its checks instead.
+    /// history sessions. Library Health shows its checks instead.
     /// Folders start closed, and open as the DJ left them.
     fn collection_tree(&self) -> Vec<Node> {
         let mut nodes = self.collection_nodes();
@@ -3794,7 +4055,7 @@ impl Browser {
         let inbox = self.db.as_ref().and_then(|db| db.inbox_list_id());
         let stages = self.folders.is_set();
         let mut tree = vec![
-            Node::new("Collection", 0, 0, Contents::All),
+            Node::new("All Tracks", 0, 0, Contents::All),
             Node::new("Wanted", 1, KIND_WANTED, Contents::Wanted),
         ];
         if stages {
@@ -3826,7 +4087,6 @@ impl Browser {
         let mut locked: HashMap<i64, Option<String>> = HashMap::new();
         let mut in_crates: HashSet<i64> = HashSet::new();
         let mut sessions = Vec::new();
-        let mut smart = Vec::new();
         // The DJ's crates and crate folders, their playlists and folders,
         // and other apps' lists (with the DJ's own made inside them before
         // they were read-only), each under its heading.
@@ -3855,11 +4115,6 @@ impl Browser {
                 in_crates.insert(p.id);
             }
             let node = match p.kind {
-                // Smart lists at the top level go under "Smart Lists".
-                PlaylistKind::Smart if p.parent.is_none() && !lock => {
-                    smart.push(p);
-                    continue;
-                }
                 PlaylistKind::Smart => smart_node(p, d),
                 PlaylistKind::History if p.parent.is_some() => {
                     sessions.push(p);
@@ -3903,10 +4158,6 @@ impl Browser {
         sections.extend(crate_rows);
         sections.push(Node::new("Playlists", 0, KIND_SECTION, Contents::Folder));
         sections.extend(playlist_rows);
-        if !smart.is_empty() {
-            sections.push(Node::new("Smart Lists", 1, KIND_FOLDER, Contents::Folder));
-            sections.extend(smart.into_iter().map(|p| smart_node(p, 2)));
-        }
         // What other apps and the files' own tags bring, kept apart from the
         // DJ's lists: read-only, as the next import makes it again.
         let generated = imported_tree(&self.library);
@@ -4062,6 +4313,7 @@ impl Browser {
                 depth = self.nodes[i].depth;
             }
         }
+        self.sync_rules();
         self.refresh_tree();
         self.refresh_rows();
     }
@@ -4090,7 +4342,32 @@ impl Browser {
             .map(|n| n.name.as_str())
             .collect();
         let name = |base: &str| untaken_name(base, &taken);
+        // A smart playlist from a crate's menu goes beside it, looking in it.
+        let at_crate = usize::try_from(at)
+            .ok()
+            .and_then(|row| self.visible_nodes.get(row))
+            .filter(|&&n| self.nodes[n].kind == KIND_CRATE && !self.nodes[n].locked)
+            .copied();
         let made = match (what, parent) {
+            (4, _) if at_crate.is_some() => {
+                let n = at_crate.unwrap();
+                let depth = self.nodes[n].depth;
+                let beside = (0..n)
+                    .rev()
+                    .find(|&j| self.nodes[j].depth < depth)
+                    .and_then(|j| self.nodes[j].playlist);
+                let name_of = &self.nodes[n].name;
+                db.create_smart_list(
+                    &name(&format!("{name_of} smart playlist")),
+                    beside,
+                    &format!("crate:=\"{}\"", name_of.replace('"', "")),
+                )
+            }
+            // In a folder, it looks in the folder's lists.
+            (4, Some(parent)) => {
+                db.create_smart_list(&name("New smart playlist"), Some(parent), "in:parent")
+            }
+            (4, None) => db.create_smart_list(&name("New smart playlist"), None, ""),
             (0, parent) => db.create_crate(&name("New crate"), parent),
             (1, parent) => db.create_playlist(&name("New folder"), parent, PlaylistKind::Folder),
             (3, _) => db.create_crate_folder(&name("New folder")),
@@ -4542,16 +4819,13 @@ impl Browser {
                 .count();
             return match inside {
                 0 => "The folder is empty.".to_string(),
-                1 => "The list in it goes too. Its tracks stay in your collection.".to_string(),
-                n => format!("The {n} lists in it go too. Their tracks stay in your collection."),
+                1 => "The list in it goes too. Its tracks stay in your library.".to_string(),
+                n => format!("The {n} lists in it go too. Their tracks stay in your library."),
             };
         }
         match db.playlist_tracks(id).map(|t| t.len()).unwrap_or(0) {
             0 => "It's empty.".to_string(),
-            n => format!(
-                "It holds {}. They stay in your collection.",
-                health::tracks(n)
-            ),
+            n => format!("It holds {}. They stay in your library.", health::tracks(n)),
         }
     }
 
@@ -4705,6 +4979,8 @@ impl Browser {
                 .track
                 .is_some_and(|(_, at)| at.elapsed() > std::time::Duration::from_millis(500));
             if settled {
+                self.place_smart_cues(d, t);
+                let w = &mut self.watch[d];
                 let pads = self.hotcues[d].len();
                 let mut now: Vec<Hotcue> = self.hotcues[d]
                     .iter()
@@ -4718,6 +4994,7 @@ impl Browser {
                         let kept = w
                             .saved
                             .iter()
+                            .chain(&w.smart)
                             .find(|c| c.number == n && (c.seconds - seconds).abs() < 1e-6);
                         Hotcue {
                             number: n,
@@ -4731,6 +5008,7 @@ impl Browser {
                 // Cues the deck has no pad for (memory cues, and hot cues
                 // past the last pad) stay as they were.
                 now.extend(w.saved.iter().filter(|c| c.number >= pads).cloned());
+                smart_cues::settle(w, &mut now);
                 if now != w.saved {
                     w.saved = now.clone();
                     if let Some(db) = &mut self.db {
@@ -4927,6 +5205,21 @@ impl Browser {
             app.set_side_panel_visible(true);
             app.set_side_tab(LINKED_TAB as i32);
         }
+        {
+            let request = app.global::<BrowserFocus>().get_request();
+            let on_presets = self.lib.focus_on_presets.clone();
+            if request != self.focus_request {
+                self.focus_request = request;
+                on_presets.set(0.0);
+            }
+            self.browse_library(app, 0);
+            // Controllers following the focus browse the library unless
+            // the preset picker has it.
+            if on_presets.get() < 0.5 {
+                self.browse_library(app, 1);
+            }
+            self.show_browse_item(app, on_presets.get() < 0.5);
+        }
         // Preserve direction: forward and backward have the same meaning as
         // Right and Left in the keyboard scopes, including leaf-to-content.
         let forward = take(&self.lib.focus[0]).round() as i32;
@@ -5114,6 +5407,112 @@ impl Browser {
         true
     }
 
+    /// Acts on one target's Browse actions in the library: steps move in
+    /// the pane with the keys, `enter` steps right and `back` left as the
+    /// browse press and Shift+press do, columns move between rail, tree and
+    /// tracks, and only `load` and `load_deckN` load: a column or back
+    /// never replaces a playing track.
+    fn browse_library(&mut self, app: &AppWindow, which: usize) {
+        let sum = |list: &[(ControlHandle, f64)]| {
+            list.iter()
+                .map(|(c, sign)| take(c) * sign)
+                .sum::<f64>()
+                .round() as i32
+        };
+        let b = &self.lib.browse[which];
+        let steps = sum(&b.steps);
+        let columns = sum(&b.columns);
+        let enter = take(&b.enter).round() as i32;
+        let back = take(&b.back).round() as i32;
+        let load = take(&b.load) > 0.0;
+        let load_deck: Vec<bool> = b.load_deck.iter().map(|c| take(c) > 0.0).collect();
+        if steps != 0 {
+            self.navigate_browser(if steps > 0 { 1 } else { 0 }, steps.saturating_abs());
+        }
+        for _ in 0..columns.saturating_abs() {
+            let pane = app.global::<BrowserFocus>().get_pane();
+            match (pane, columns > 0) {
+                (BrowserPane::Sources, true) => self.navigate_browser(3, 1),
+                (BrowserPane::Folders, true) => app
+                    .global::<BrowserFocus>()
+                    .invoke_focus(BrowserPane::Content),
+                (BrowserPane::Content, false) => app
+                    .global::<BrowserFocus>()
+                    .invoke_focus(BrowserPane::Folders),
+                (BrowserPane::Folders, false) => app
+                    .global::<BrowserFocus>()
+                    .invoke_focus(BrowserPane::Sources),
+                _ => {}
+            }
+        }
+        for _ in 0..enter.max(0) {
+            // As the browse press: from the tracks, where there is nothing
+            // further right, back to the folders, so a controller with only
+            // a press still reaches both. It never loads.
+            if app.global::<BrowserFocus>().get_pane() == BrowserPane::Content {
+                app.global::<BrowserFocus>()
+                    .invoke_focus(BrowserPane::Folders);
+            } else {
+                self.navigate_browser(3, 1);
+            }
+        }
+        for _ in 0..back.max(0) {
+            let focus = app.global::<BrowserFocus>();
+            if focus.get_pane() == BrowserPane::Folders && !self.picked_folder_open(app) {
+                focus.invoke_focus(BrowserPane::Sources);
+            } else {
+                self.navigate_browser(2, 1);
+            }
+        }
+        if !load && !load_deck.contains(&true) {
+            return;
+        }
+        let Some(id) = usize::try_from(app.get_current_track())
+            .ok()
+            .and_then(|r| self.rows.get(r).copied().flatten())
+        else {
+            return;
+        };
+        if load {
+            self.adopt(&[id]);
+            self.load_to_free_deck(id);
+        }
+        for (d, pressed) in load_deck.into_iter().enumerate() {
+            if pressed && d < NUM_DECKS && self.playable(id) {
+                self.adopt(&[id]);
+                self.engine.load_track(d, self.library[id].clone());
+            }
+        }
+    }
+
+    /// Gives controller screens the library item under the cursor: the
+    /// picked track in the track list, the picked folder in the tree.
+    fn show_browse_item(&mut self, app: &AppWindow, focus_too: bool) {
+        use opendj_controllers::browse::Target;
+        use opendj_controllers::texts::set_text;
+        let item = match app.global::<BrowserFocus>().get_pane() {
+            BrowserPane::Content => usize::try_from(app.get_current_track())
+                .ok()
+                .and_then(|r| self.rows.get(r).copied().flatten())
+                .and_then(|id| self.library.get(id))
+                .map(|t| t.title.clone())
+                .unwrap_or_default(),
+            BrowserPane::Folders => self
+                .nodes
+                .get(self.current_node)
+                .map(|n| n.name.clone())
+                .unwrap_or_default(),
+            BrowserPane::Sources => String::new(),
+        };
+        if item != self.browse_item {
+            set_text(Target::Library.group(), "item", &item);
+            if focus_too {
+                set_text(Target::Focus.group(), "item", &item);
+            }
+            self.browse_item = item;
+        }
+    }
+
     fn load_to_free_deck(&self, id: usize) {
         if !self.playable(id) {
             return;
@@ -5205,6 +5604,7 @@ impl Browser {
                 if let Some(app) = self.app.upgrade() {
                     self.fill_info_wave(&app);
                 }
+                crate::ui_load::lap("browser.learn_analysis (waveforms)");
             }
             // A deck's track only changes when it loads, is analysed or the
             // DJ edits it; the same one again is not an edit, though the
@@ -5284,6 +5684,7 @@ impl Browser {
                 if let Err(err) = result {
                     eprintln!("can't save the analysis: {err}");
                 }
+                crate::ui_load::lap("browser.learn_analysis (saving)");
             }
             self.library[i] = Arc::new(e);
             changed.insert(i);
@@ -5293,8 +5694,10 @@ impl Browser {
         }
         if self.rows_stay_put() {
             self.refresh_track_rows(&changed);
+            crate::ui_load::lap("browser.learn_analysis (rows)");
         } else {
             self.refresh_rows();
+            crate::ui_load::lap("browser.learn_analysis (whole list)");
         }
     }
 
@@ -5405,6 +5808,7 @@ impl Browser {
         self.health_status.clear();
         self.close_cleanup();
         self.close_page();
+        self.sync_rules();
         self.refresh_tree();
         self.refresh_rows();
         self.fetch_current_playlist();
@@ -5529,7 +5933,7 @@ impl Browser {
             }
         }
         let mut top = 0.0;
-        // Only worked out while Collection Health's tree is shown.
+        // Only worked out while Library Health's tree is shown.
         let tags_to_roll_up = if self.health_view && self.saved() && self.tree == COLLECTION {
             self.tags_to_roll_up()
         } else {
@@ -5556,7 +5960,11 @@ impl Browser {
                     bundle: matches!(n.contents, Contents::InboxAlbum(_)),
                     picked: n.playlist.is_some_and(|p| self.list_picks.contains(&p)),
                     separator: n.separator,
-                    color: n.color.map_or(-1, |c| c as i32),
+                    color: match &n.contents {
+                        // A smart list that follows the playing deck: green.
+                        Contents::Query(q) if Query::parse(q).uses_deck() => GREEN as i32,
+                        _ => n.color.map_or(-1, |c| c as i32),
+                    },
                     icon: match n.contents {
                         Contents::Health(Some(c)) if n.kind == KIND_AREA => {
                             self.check_state(c) as i32
@@ -5596,6 +6004,9 @@ impl Browser {
                         Contents::Dupes(case) => self.dupe_tracks(Some(*case)).len() as i32,
                         Contents::Ignored => self.ignored_tracks().len() as i32,
                         Contents::Quarantine => self.removed as i32,
+                        Contents::Query(q) if self.saved() && self.tree == COLLECTION => {
+                            self.smart_tracks(i, q).len() as i32
+                        }
                         Contents::Tags if n.kind == KIND_AREA => tags_to_roll_up as i32,
                         Contents::Lists => {
                             (self.list_report.lists - self.list_report.tidy()) as i32
@@ -5665,6 +6076,8 @@ impl Browser {
                 mixcloud: self.tree == MIXED_SETS,
                 rekordbox: node.is_some() && self.rekordbox_exportable(self.current_node),
                 stems: analysable,
+                youtube: (self.tree == COLLECTION && kind == KIND_HISTORY)
+                    || self.tree == MIXED_SETS,
             });
             let name = match self.nodes.get(self.current_node) {
                 Some(n) => n.title.clone().unwrap_or_else(|| n.name.clone()),
@@ -5706,6 +6119,7 @@ impl Browser {
             duplicates: Some(&self.duplicates),
             health: Some(&self.health),
             crates: Some(&self.crates),
+            lists: Some(&self.lists),
         }
     }
 
@@ -5842,7 +6256,7 @@ impl Browser {
                 .into_iter()
                 .filter(|&t| self.at_stage(&self.library[t], *stage, dir.as_deref()))
                 .collect(),
-            Contents::Query(q) => self.search(&Query::parse(q), None),
+            Contents::Query(q) => self.smart_tracks(i, q),
             Contents::Health(Some(Check::Duplicate)) => self.dupe_rows(None),
             Contents::Dupes(case) => self.dupe_rows(Some(*case)),
             Contents::Health(Some(check)) => self.health_tracks(*check),
@@ -5865,22 +6279,74 @@ impl Browser {
                         .any(|x| opendj_engine::same_tag(&x.name, l))
                 })
                 .collect(),
-            Contents::Folder => {
-                let depth = self.nodes[i].depth;
-                let mut ids = Vec::new();
-                for j in i + 1..self.nodes.len() {
-                    if self.nodes[j].depth <= depth || self.nodes[j].history != node.history {
-                        break;
-                    }
-                    for t in self.node_tracks(j) {
-                        if !ids.contains(&t) {
-                            ids.push(t);
-                        }
-                    }
+            Contents::Folder => self.folder_tracks(i, false),
+        }
+    }
+
+    /// The tracks in the lists below folder node `i`, each once; with
+    /// `lists_only`, smart lists' tracks left out (a smart list scoped to
+    /// its folder looks through the folder's other lists).
+    fn folder_tracks(&self, i: usize, lists_only: bool) -> Vec<usize> {
+        let node = &self.nodes[i];
+        let mut ids = Vec::new();
+        let mut seen = HashSet::new();
+        for j in i + 1..self.nodes.len() {
+            let n = &self.nodes[j];
+            if n.depth <= node.depth || n.history != node.history {
+                break;
+            }
+            if lists_only && matches!(n.contents, Contents::Query(_) | Contents::Folder) {
+                continue;
+            }
+            for t in self.node_tracks(j) {
+                if seen.insert(t) {
+                    ids.push(t);
                 }
-                ids
             }
         }
+        ids
+    }
+
+    /// The tracks of the lists in the folder node `i` sits in, for a smart
+    /// list scoped to its folder; None at the top level (the whole
+    /// collection).
+    fn parent_tracks(&self, i: usize) -> Option<Vec<usize>> {
+        let depth = self.nodes[i].depth;
+        let parent = (0..i)
+            .rev()
+            .find(|&j| self.nodes[j].depth < depth)
+            .filter(|&j| {
+                matches!(self.nodes[j].contents, Contents::Folder)
+                    && self.nodes[j].kind != KIND_SECTION
+            })?;
+        Some(self.folder_tracks(parent, true))
+    }
+
+    /// The tracks of the smart list at node `i` with search `q`: what it
+    /// finds (in its folder's lists, when scoped to them), then its limit.
+    fn smart_tracks(&self, i: usize, q: &str) -> Vec<usize> {
+        // The list whose rules are on the bar follows the chips.
+        let editing = self
+            .rules
+            .as_ref()
+            .filter(|r| i == self.current_node && self.nodes[i].playlist == Some(r.id));
+        let text = match editing {
+            Some(_) => self.rules_text(),
+            None => q.to_string(),
+        };
+        let query = Query::parse(&text);
+        let scope = query.in_parent().then(|| self.parent_tracks(i)).flatten();
+        let mut found = self.search(&query, scope.as_deref());
+        let limit = match editing {
+            Some(r) => r.limit,
+            None => self.nodes[i]
+                .playlist
+                .and_then(|id| self.smart_limits.get(&id).copied()),
+        };
+        if let Some(limit) = limit {
+            limit.apply(&mut found, |t| &self.library[t]);
+        }
+        found
     }
 
     /// The tracks of the selected node, with Spotify tracks matched to the
@@ -6296,7 +6762,7 @@ impl Browser {
             return status(self, "Wait for the playlist to load, then copy it.");
         };
         if !self.saved() {
-            return status(self, "There's no collection to copy into.");
+            return status(self, "There's no library to copy into.");
         }
         let name = playlist.unwrap_or_else(|| format!("{service} playlist"));
         let found = self.spotify_matches(&tracks);
@@ -6327,7 +6793,7 @@ impl Browser {
             &match missing {
                 0 => format!("Copied all {} tracks to \"{name}\".", have.len()),
                 n => format!(
-                    "Copied {} {} to \"{name}\". {n} not in your collection went on the wanted list.",
+                    "Copied {} {} to \"{name}\". {n} not in your library went on the wanted list.",
                     have.len(),
                     if have.len() == 1 { "track" } else { "tracks" },
                 ),
@@ -6339,9 +6805,9 @@ impl Browser {
     fn list_notice(&self) -> String {
         if matches!(self.tree, ALBUMS | MIXED_SETS) && self.nodes.is_empty() {
             return if self.tree == ALBUMS {
-                "Choose your albums folder in Settings › Collection."
+                "Choose your albums folder in Settings › Library."
             } else {
-                "Choose your Recordings folder in Settings › Collection. It holds your own recordings and other DJ mixes."
+                "Choose your Recordings folder in Settings › Library. It holds your own recordings and other DJ mixes."
             }
             .into();
         }
@@ -6397,7 +6863,7 @@ impl Browser {
         }
         if self.shows_store_rows() {
             self.set_close_matches(false);
-            // The Quarantine page has Collection Health's columns.
+            // The Quarantine page has Library Health's columns.
             if self.shows_quarantine() {
                 self.follow_list_sort();
             }
@@ -6500,6 +6966,11 @@ impl Browser {
             .map(|r| {
                 let cover = r.local.and_then(|id| art.get(&library[id]));
                 let color = r.local.and_then(|id| library[id].info.color);
+                // From what is known already; the rows in view look at the
+                // disk in `show_hq_marks`.
+                let (hq_state, hq) = r
+                    .local
+                    .map_or((0, 0.0), |id| self.hq_mark(&library[id], &mut 0));
                 let row = TrackRow {
                     has_cover: cover.is_some(),
                     cover: cover.unwrap_or_default(),
@@ -6539,7 +7010,11 @@ impl Browser {
                     cells: Default::default(),
                     wave: Default::default(),
                     has_wave: false,
+                    cues: Default::default(),
                     analysing: 0,
+                    hq_state,
+                    hq,
+                    unanalysed: r.local.is_some_and(|id| unanalysed(&library[id])),
                     fade: r.local.is_some_and(|id| fade.contains(&library[id].id)),
                     streamed: r.stream.is_some(),
                     // Only while the day is in play order.
@@ -6575,7 +7050,7 @@ impl Browser {
         if (self.current_playlist().is_some() || self.placed.entries.is_some()) && !data.is_empty()
         {
             let have = data.iter().filter(|r| r.local.is_some()).count();
-            summary = format!("{summary} · {have} in your collection");
+            summary = format!("{summary} · {have} in your library");
         }
         if let Some(note) = self.export_note() {
             summary = format!("{summary} · {note}");

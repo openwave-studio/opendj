@@ -515,6 +515,13 @@ PioneerDDJFLX10.beatFxOnOffPressed = function(_channel, _control, value) {
     engine.setValue(PioneerDDJFLX10.beatFxSlot, "enabled", toggleEnabled);
 };
 
+// The FLX10 (like the DDJ-1000) keeps BEAT FX ON/OFF in the hardware: a
+// press sends the new state on 94 46 (7F on, 00 off) rather than 94 47,
+// and the app's state goes back on 94 46 to keep its light in step.
+PioneerDDJFLX10.beatFxStateChanged = function(_channel, _control, value) {
+    engine.setValue(PioneerDDJFLX10.beatFxSlot, "enabled", value > 0 ? 1 : 0);
+};
+
 PioneerDDJFLX10.beatFxOnOffShiftPressed = function(_channel, _control, value) {
     if (value === 0) { return; }
 
@@ -1020,7 +1027,7 @@ PioneerDDJFLX10.padModeNotes = [0x00, 0x10, 0x20, 0x30, 0x40, 0x50, 0x60, 0x70];
 // openDJ: the pad notes that play each pad panel (numbers as for the deck's
 // `pad_panel`): its own pad mode's, or for loop rolls notes of their own
 // (see the LOOP ROLL controls). Stems share KEYBOARD's notes (keyboardStems).
-PioneerDDJFLX10.panelNotes = [0x00, 0x10, 0x20, 0x30, 0x40, 0x60, 0x50, 0x40, 0x70, 0x78];
+PioneerDDJFLX10.panelNotes = [0x00, 0x10, 0x20, 0x30, 0x40, 0x60, 0x50, 0x40, 0x70, 0x78, 0x08, 0x18];
 
 // openDJ: the pads follow the screen. Each pad mode's pads play the panel in
 // its tab (the deck's `pad_slot_N`), with that panel's lights, whatever it

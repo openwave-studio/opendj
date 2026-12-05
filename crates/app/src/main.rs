@@ -22,19 +22,23 @@ use opendj_engine::vocals::Levels;
 use opendj_engine::{
     deck_group, deck_outputs_split, default_output_device, effect_group, output_devices,
     sample_library, AudioEngine, AudioSetup, Role, Route, Source, Track, VisualPositions, Waveform,
-    AVAILABLE_EFFECTS, COLOR_FX, EFFECTS_PER_UNIT, NUM_DECKS, WAVEFORM_RATE,
+    AVAILABLE_EFFECTS, COLOR_FX, EFFECTS_PER_UNIT, NUM_DECKS, NUM_HOTCUES, WAVEFORM_RATE,
 };
 use opendj_library::Library;
 use opendj_plugins::source::{QueryKind, SourceQuery};
 use opendj_waveform::{
-    steady_grid, wgpu, Extras, Frame, GpuTrack, GridSection, LiveLook, Mode, Palette, PhraseKind,
-    ScopeBackdrop, TempoLabel, WaveformRenderer, WaveformView, GRID_SECTIONS, MAX_TEMPOS,
+    steady_grid, wgpu, Extras, Frame, GpuTrack, GridSection, KeyLabel, LiveLook, Mode, Palette,
+    PhraseKind, ScopeBackdrop, TempoLabel, WaveformRenderer, WaveformView, GRID_SECTIONS,
+    MAX_TEMPOS,
 };
 use slint::{ComponentHandle, Model, ModelRc, SharedString, VecModel};
 use smooth::{FrameStats, FrameTimer, SmoothClock};
 
-slint::include_modules!();
+// The built-in skin, compiled in its own crate (crates/ui) so that a change
+// here doesn't recompile the generated UI.
+use opendj_ui::*;
 
+mod added_mappings;
 mod analysis_queue;
 mod app_menu;
 mod appearance;
@@ -54,6 +58,7 @@ mod cover_scan;
 mod coverart;
 mod diagnostics;
 mod dupe_scan;
+mod edition;
 mod file_drop;
 mod files;
 mod graphics;
@@ -71,6 +76,7 @@ mod keep_going;
 mod knob_label;
 mod lastfm;
 mod layouts;
+mod light_edit;
 mod list_picker;
 mod list_text;
 mod live_trace;
@@ -105,7 +111,9 @@ mod quit_prompt;
 mod remote;
 mod remote_deck;
 mod room_eq;
+mod sample_store;
 mod sampler;
+mod sandbox;
 mod scrobble;
 mod session;
 mod settings;
@@ -627,6 +635,9 @@ const LAST_LAYOUT: i32 = LITE_LAYOUT;
 /// Whether `layout` is one the menu and controllers offer: Prep and
 /// 2-Deck Basic only while they are offered.
 fn layout_offered(layout: i32) -> bool {
+    if edition::LITE {
+        return layout == 0;
+    }
     (0..=LAST_LAYOUT).contains(&layout)
         && (layout != PREP_LAYOUT || PREP_OFFERED)
         && (layout != LITE_LAYOUT || LITE_OFFERED)
@@ -691,7 +702,7 @@ fn main() {
     // before the single-instance check, so they work beside a running app.
     if let Some(command) = std::env::args()
         .nth(1)
-        .filter(|a| opendj_mcp::is_command(a))
+        .filter(|a| !edition::LITE && opendj_mcp::is_command(a))
     {
         std::process::exit(library_command(&command));
     }
@@ -743,6 +754,8 @@ fn library_command(command: &str) -> i32 {
 }
 
 fn run(graphics: Rc<graphics::Choice>) -> Result<(), Box<dyn std::error::Error>> {
+    // openDJ Lite: the folders picked in earlier runs, readable again.
+    sandbox::open_saved();
     // Before any thread starts: Beat This! takes a few cores, not all.
     opendj_engine::background::configure();
     // Windows wakes sleeping threads only every 15.6 ms unless asked for
@@ -753,6 +766,22 @@ fn run(graphics: Rc<graphics::Choice>) -> Result<(), Box<dyn std::error::Error>>
     unsafe {
         windows_sys::Win32::Media::timeBeginPeriod(1);
     }
+    // The graphics, first: with no GPU this may set an environment
+    // variable, which is only safe before other threads start.
+    graphics.select(|configuration| {
+        let backend = slint::BackendSelector::new().require_wgpu_30(configuration);
+        // On macOS the app draws under a hidden title bar: only
+        // the traffic lights stay, over the top bar.
+        #[cfg(target_os = "macos")]
+        let backend = backend.with_winit_window_attributes_hook(|attributes| {
+            use slint::winit_030::winit::platform::macos::WindowAttributesExtMacOS;
+            attributes
+                .with_titlebar_transparent(true)
+                .with_title_hidden(true)
+                .with_fullsize_content_view(true)
+        });
+        backend
+    })?;
     // The audio devices, found while the window gets ready and before any
     // output opens: listing ASIO devices loads each installed driver in
     // turn, which takes a while and can cut off a Windows Audio stream
@@ -768,18 +797,6 @@ fn run(graphics: Rc<graphics::Choice>) -> Result<(), Box<dyn std::error::Error>>
     // Before anything is saved: no settings yet means a first start, which
     // gets the guided tour.
     let first_run = settings::load().as_object().is_none_or(|m| m.is_empty());
-    let backend = slint::BackendSelector::new().require_wgpu_30(graphics.backend.configuration());
-    // On macOS the app draws under a hidden title bar: only
-    // the traffic lights stay, over the top bar.
-    #[cfg(target_os = "macos")]
-    let backend = backend.with_winit_window_attributes_hook(|attributes| {
-        use slint::winit_030::winit::platform::macos::WindowAttributesExtMacOS;
-        attributes
-            .with_titlebar_transparent(true)
-            .with_title_hidden(true)
-            .with_fullsize_content_view(true)
-    });
-    backend.select()?;
     // Wayland and X11 match the window to app.opendj.openDJ.desktop by
     // this, for the dock icon and name.
     let _ = slint::set_xdg_app_id("app.opendj.openDJ");
@@ -819,9 +836,12 @@ fn run(graphics: Rc<graphics::Choice>) -> Result<(), Box<dyn std::error::Error>>
         }
         settings::publish_tag_groups(db);
     }
+    // Every saved track shows as there at first: checking each file waits on
+    // a sleeping, slow or network drive, so the window opens first and the
+    // browser marks the missing ones once a background check is done.
     let saved: Vec<Arc<Track>> = db
         .as_ref()
-        .and_then(|db| db.all_tracks(Path::exists).ok())
+        .and_then(|db| db.all_tracks(|_| true).ok())
         .unwrap_or_default()
         .into_iter()
         .map(Arc::new)
@@ -839,6 +859,9 @@ fn run(graphics: Rc<graphics::Choice>) -> Result<(), Box<dyn std::error::Error>>
         // An image dropped on a deck playing an instrument becomes its art.
         let dropped = file_drop.files();
         instrument_art::install(&app, move || std::mem::take(&mut *dropped.borrow_mut()));
+        // openDJ Lite hides what its sandbox can't run (no remote, mic or
+        // Link in the top bar and MASTER panel).
+        app.global::<Edition>().set_lite(edition::LITE);
         // Dark, Light or Match system, as last picked.
         appearance::install(&app);
         list_text::install(&app);
@@ -959,6 +982,7 @@ fn run(graphics: Rc<graphics::Choice>) -> Result<(), Box<dyn std::error::Error>>
     {
         let counter = app.global::<BeatCounter>();
         counter.set_mode(beat_counter_mode());
+        counter.set_phase_meter(settings::flag("phase_meter", false));
         track_end::load();
         quit_prompt::load();
         wave_look::load();
@@ -1016,11 +1040,13 @@ fn run(graphics: Rc<graphics::Choice>) -> Result<(), Box<dyn std::error::Error>>
         .set_mic_unit(opendj_engine::MIC_FX_UNIT as i32);
     app.global::<EffectList>()
         .set_builtin_rows(ModelRc::new(VecModel::from(audio_plugins::builtin_rows())));
+    audio_plugins::init_picker(&app);
     // Plugins the DJ ticked join the FX lists after the built-in effects.
     let audio_plugins = Rc::new(RefCell::new(audio_plugins::AudioPlugins::new(
         &app,
         engine.clone(),
     )));
+    audio_plugins.borrow_mut().scan_on_start();
     {
         let engine = engine.clone();
         app.global::<DeckActions>()
@@ -1040,6 +1066,7 @@ fn run(graphics: Rc<graphics::Choice>) -> Result<(), Box<dyn std::error::Error>>
         engine.clone(),
         &registry,
     );
+    browser.borrow_mut().check_missing();
     // Opening Prep shows the In Prep list (the layout menu; a controller's
     // VIEW is handled on the timer below).
     {
@@ -1272,9 +1299,10 @@ fn run(graphics: Rc<graphics::Choice>) -> Result<(), Box<dyn std::error::Error>>
         )));
     }
     let controllers = match opendj_controllers::default_mappings_dir() {
-        Some(dir) => Some(Rc::new(opendj_controllers::Controllers::start(
+        Some(dir) => Some(Rc::new(opendj_controllers::Controllers::start_with_added(
             registry.clone(),
             dir,
+            added_mappings::dir(),
             settings::controller_mappings(),
             settings::controller_versions(),
         ))),
@@ -1352,6 +1380,14 @@ fn run(graphics: Rc<graphics::Choice>) -> Result<(), Box<dyn std::error::Error>>
     let _levels = prefs::remember_levels(registry.clone());
     if let Some(note) = restored {
         engine.alert(note);
+    }
+    if graphics.on_cpu() {
+        engine.alert(
+            "No graphics card found that openDJ can use, so the processor draws the \
+             screen and waveforms may stutter. Installing or updating the graphics \
+             driver should fix it."
+                .into(),
+        );
     }
     // Which MIDI keyboard plays the instrument: shown on the instrument
     // deck, and said once when a keyboard plays it for the first time, so a
@@ -1820,6 +1856,7 @@ fn run(graphics: Rc<graphics::Choice>) -> Result<(), Box<dyn std::error::Error>>
                         live_tracks: Default::default(),
                         moving: false,
                         images_set: false,
+                        phrase_blocks: Default::default(),
                         look: 0,
                     });
                 }
@@ -1866,6 +1903,20 @@ fn run(graphics: Rc<graphics::Choice>) -> Result<(), Box<dyn std::error::Error>>
             })?;
     }
 
+    // Smart Cues on or off, from the 2-Deck deck bar.
+    {
+        let smart = app.global::<SmartCuesUi>();
+        smart.set_on(browser::smart_cues_chosen().is_some());
+        let weak = app.as_weak();
+        smart.on_toggle(move || {
+            let on = !settings::flag("smart_cues", false);
+            settings::set("smart_cues", serde_json::json!(on));
+            if let Some(app) = weak.upgrade() {
+                app.global::<SmartCuesUi>().set_on(on);
+            }
+        });
+    }
+
     // The overview's tooltip: the phrase under the pointer.
     {
         let gpu = gpu.clone();
@@ -1904,6 +1955,7 @@ fn run(graphics: Rc<graphics::Choice>) -> Result<(), Box<dyn std::error::Error>>
         let play = play_controls.clone();
         let recorder = recorder.clone();
         let broadcast = broadcast.clone();
+        usage::ask_consent(&app);
         quit_prompt::install(&app, move || quit_prompt::Busy {
             decks: play
                 .iter()
@@ -2136,6 +2188,8 @@ fn run(graphics: Rc<graphics::Choice>) -> Result<(), Box<dyn std::error::Error>>
                 if app.get_update_version() != shown.as_str() {
                     app.set_update_version(shown.into());
                 }
+                browser.borrow_mut().poll_missing();
+                browser.borrow_mut().poll_relink_files();
                 if let Ok(scanned) = scan_rx.try_recv() {
                     browser.borrow_mut().set_library(scanned);
                     // Started in Prep: the In Prep list, once the library is in.
@@ -2154,8 +2208,6 @@ fn run(graphics: Rc<graphics::Choice>) -> Result<(), Box<dyn std::error::Error>>
                 }
                 browser.borrow_mut().poll_mix_export(&app);
                 ui_load::lap("browser.poll_mix_export");
-                browser.borrow_mut().poll_mixed_set(&app);
-                ui_load::lap("browser.poll_mixed_set");
                 browser.borrow_mut().poll_streams();
                 ui_load::lap("browser.poll_streams");
                 browser.borrow_mut().poll_stores(&app);
@@ -2441,32 +2493,16 @@ fn run(graphics: Rc<graphics::Choice>) -> Result<(), Box<dyn std::error::Error>>
 /// files have changed since last time. The tracks as saved are then sent to `tx`,
 /// for the browser to show.
 fn sync_library(library_path: Option<PathBuf>, tx: std::sync::mpsc::Sender<Vec<Arc<Track>>>) {
-    let music: Vec<PathBuf> = settings::music_folders()
-        .into_iter()
-        .filter(|d| d.is_dir())
-        .collect();
+    // Read on the UI thread; everything that touches the drives (even
+    // whether a folder is there) waits on a thread of its own, as a
+    // sleeping or network drive can take seconds to answer.
+    let music_folders = settings::music_folders();
     let folders = settings::stage_folders();
-    // The music folders, the stage folders (the albums folder with them)
-    // and the mixed sets folder, each folder once: one inside another
-    // (Downloads/Soulseek, a stage folder in a music folder) is scanned
-    // with it.
-    let mut wanted: Vec<PathBuf> = Vec::new();
-    for dir in music.iter().cloned().chain(
-        folders
-            .all()
-            .into_iter()
-            .map(Path::to_path_buf)
-            .chain(settings::mixed_sets_folder())
-            .filter(|d| d.is_dir()),
-    ) {
-        if !wanted.contains(&dir) {
-            wanted.push(dir);
-        }
-    }
-    let dirs: Vec<PathBuf> = wanted
-        .iter()
-        .filter(|dir| !wanted.iter().any(|d| d != *dir && dir.starts_with(d)))
-        .cloned()
+    let other_folders: Vec<PathBuf> = folders
+        .all()
+        .into_iter()
+        .map(Path::to_path_buf)
+        .chain(settings::mixed_sets_folder())
         .collect();
     let move_files = settings::move_files();
     let importers = stores::enabled_importers();
@@ -2476,28 +2512,48 @@ fn sync_library(library_path: Option<PathBuf>, tx: std::sync::mpsc::Sender<Vec<A
         .map(|i| i.id().to_string())
         .filter(|id| settings::flag(&settings::import_remove_key(id), false))
         .collect();
-    // ~/Music before the scan noted its folders: the only one it could
-    // have looked through without the DJ choosing it.
-    let before = library_path
-        .as_deref()
-        .and_then(|p| Library::open(p).ok())
-        .map(|db| {
-            db.scanned_folders().unwrap_or_else(|| {
-                opendj_engine::scan::default_music_dir()
-                    .into_iter()
-                    .collect()
-            })
-        })
-        .unwrap_or_default();
-    // Folders scanned before and not now: what was found only there goes.
-    let dropped: Vec<PathBuf> = before
-        .into_iter()
-        .filter(|old| !dirs.iter().any(|d| old.starts_with(d)))
-        .collect();
-    if dirs.is_empty() && importers.is_empty() && removed.is_empty() && dropped.is_empty() {
-        return;
-    }
     std::thread::spawn(move || {
+        let music: Vec<PathBuf> = music_folders.into_iter().filter(|d| d.is_dir()).collect();
+        // The music folders, the stage folders (the albums folder with
+        // them) and the mixed sets folder, each folder once: one inside
+        // another (Downloads/Soulseek, a stage folder in a music folder) is
+        // scanned with it.
+        let mut wanted: Vec<PathBuf> = Vec::new();
+        for dir in music
+            .iter()
+            .cloned()
+            .chain(other_folders.into_iter().filter(|d| d.is_dir()))
+        {
+            if !wanted.contains(&dir) {
+                wanted.push(dir);
+            }
+        }
+        let dirs: Vec<PathBuf> = wanted
+            .iter()
+            .filter(|dir| !wanted.iter().any(|d| d != *dir && dir.starts_with(d)))
+            .cloned()
+            .collect();
+        // ~/Music before the scan noted its folders: the only one it could
+        // have looked through without the DJ choosing it.
+        let before = library_path
+            .as_deref()
+            .and_then(|p| Library::open(p).ok())
+            .map(|db| {
+                db.scanned_folders().unwrap_or_else(|| {
+                    opendj_engine::scan::default_music_dir()
+                        .into_iter()
+                        .collect()
+                })
+            })
+            .unwrap_or_default();
+        // Folders scanned before and not now: what was found only there goes.
+        let dropped: Vec<PathBuf> = before
+            .into_iter()
+            .filter(|old| !dirs.iter().any(|d| old.starts_with(d)))
+            .collect();
+        if dirs.is_empty() && importers.is_empty() && removed.is_empty() && dropped.is_empty() {
+            return;
+        }
         let mut scanned = Vec::new();
         for dir in &dirs {
             let next = SAMPLE_LIBRARY_SIZE + scanned.len();
@@ -2582,7 +2638,7 @@ fn sync_library(library_path: Option<PathBuf>, tx: std::sync::mpsc::Sender<Vec<A
                         Ok(Some(r)) => eprintln!(
                             "{}: {} tracks added, {} updated, {} matched to a copy already \
                              here; {} lists, folders and sessions ({} streamed tracks standing \
-                             in, {} already in the collection, {} entries without a file here \
+                             in, {} already in the library, {} entries without a file here \
                              left out)",
                             importer.id(),
                             r.added,
@@ -2624,7 +2680,7 @@ fn sync_library(library_path: Option<PathBuf>, tx: std::sync::mpsc::Sender<Vec<A
             Some(Err(e)) => {
                 eprintln!("can't update the library: {e}");
                 // The saved collection stays, as it was last time: the bare
-                // scan has no lists, stages or Collection Health.
+                // scan has no lists, stages or Library Health.
                 let saved = library_path
                     .as_deref()
                     .and_then(|p| Library::open(p).ok())
@@ -2832,13 +2888,6 @@ mod time_tests {
 /// How long an alert stays on screen.
 const ALERT_SECONDS: Duration = Duration::from_secs(8);
 
-/// A deck's playing speed from its tempo fader (`rate`), range and
-/// direction, as the engine works it out.
-pub(crate) fn speed(rate: &ControlHandle, range: &ControlHandle, dir: &ControlHandle) -> f64 {
-    let dir = if dir.get() < 0.0 { -1.0 } else { 1.0 };
-    1.0 + rate.get() * range.get() * dir
-}
-
 pub(crate) fn fmt_time(seconds: f64) -> String {
     // Round to tenths first, so 479.96 s reads 8:00.0 rather than 7:60.0.
     let tenths = (seconds.max(0.0) * 10.0).round() as u64;
@@ -2880,9 +2929,11 @@ struct DeckHandles {
     /// Non-zero on the sync leader.
     sync_leader: ControlHandle,
     playposition: ControlHandle,
-    rate: ControlHandle,
     rate_range: ControlHandle,
     rate_dir: ControlHandle,
+    /// How fast the deck plays, from the engine: a synced deck can go past
+    /// its tempo fader's range, so the fader alone can't say.
+    speed: ControlHandle,
     bpm: ControlHandle,
     cue_point: ControlHandle,
     loop_enabled: ControlHandle,
@@ -2894,23 +2945,19 @@ struct DeckHandles {
     beatloop_size: ControlHandle,
     /// The gain knob, which sizes the waveforms when Size follows gain is on.
     pregain: ControlHandle,
-    keylock: ControlHandle,
     /// Grid edit mode (the pencil) and the grid lock: an unlocked grid in
     /// edit mode is drawn louder.
     beats_edit: ControlHandle,
     bpmlock: ControlHandle,
-    /// Key shift in semitones, the key being played and the file's key.
+    /// Key shift in semitones and the key being played.
     pitch: ControlHandle,
     key: ControlHandle,
-    file_key: ControlHandle,
     hotcues: Vec<(ControlHandle, ControlHandle)>,
     /// loaded_effect of each slot of the effect unit shown under this deck.
     effects: Vec<ControlHandle>,
     /// The lists the deck shows, kept between frames: the UI rebuilds the
     /// rows of a replaced list, which would drop a click in progress.
     effect_names: Rc<VecModel<SharedString>>,
-    key_menu: Rc<VecModel<KeyItem>>,
-    key_menu_all: Rc<VecModel<KeyItem>>,
     stem_names: Rc<VecModel<SharedString>>,
     stem_colors: Rc<VecModel<slint::Color>>,
 }
@@ -2944,9 +2991,9 @@ impl Decks {
                     .expect("looper control"),
                 sync_leader: c("sync_leader"),
                 playposition: c("playposition"),
-                rate: c("rate"),
                 rate_range: c("rateRange"),
                 rate_dir: c("rate_dir"),
+                speed: c("speed"),
                 bpm: c("bpm"),
                 cue_point: c("cue_point"),
                 loop_enabled: c("loop_enabled"),
@@ -2956,13 +3003,11 @@ impl Decks {
                 slip_position: c("slip_position"),
                 beatloop_size: c("beatloop_size"),
                 pregain: c("pregain"),
-                keylock: c("keylock"),
                 beats_edit: c("beats_edit"),
                 bpmlock: c("bpmlock"),
                 pitch: c("pitch"),
                 key: c("key"),
-                file_key: c("file_key"),
-                hotcues: (1..=8)
+                hotcues: (1..=NUM_HOTCUES)
                     .map(|n| {
                         (
                             c(&format!("hotcue_{n}_enabled")),
@@ -2977,38 +3022,10 @@ impl Decks {
                     })
                     .collect(),
                 effect_names: Default::default(),
-                key_menu: Default::default(),
-                key_menu_all: Default::default(),
                 stem_names: Default::default(),
                 stem_colors: Default::default(),
             }
         }))
-    }
-
-    /// The key menu's entries: the keys the deck can be shifted to, from
-    /// `range` semitones down to `range` up, marking the current shift and
-    /// the keys that mix with the other deck's.
-    fn key_menu(&self, deck: usize, range: i32, camelot: bool) -> Vec<KeyItem> {
-        let h = &self.0[deck];
-        let Some(file) = Key::from_mixxx_number(h.file_key.get()) else {
-            return Vec::new();
-        };
-        let speed = speed(&h.rate, &h.rate_range, &h.rate_dir);
-        let base = file.playing(0.0, speed, h.keylock.get_bool());
-        // The deck it pairs with: 1 with 2, 3 with 4.
-        let other = Key::from_mixxx_number(self.0[deck ^ 1].key.get());
-        let current = h.pitch.get().round() as i32;
-        (-range..=range)
-            .map(|shift| {
-                let key = base.transpose(shift);
-                KeyItem {
-                    shift,
-                    text: format!("{shift:+}  {}", key.label(camelot)).into(),
-                    compatible: other.is_some_and(|o| key.compatible(o)),
-                    current: shift == current,
-                }
-            })
-            .collect()
     }
 
     fn info(&self, deck: usize, track: Option<&Track>, camelot: bool) -> DeckInfo {
@@ -3021,11 +3038,7 @@ impl Decks {
                 .collect(),
         );
         let range = format!("{:.0}%", h.rate_range.get() * 100.0).into();
-        let rate = format!(
-            "{:+.1}%",
-            (speed(&h.rate, &h.rate_range, &h.rate_dir) - 1.0) * 100.0
-        )
-        .into();
+        let rate = format!("{:+.1}%", (h.speed.get() - 1.0) * 100.0).into();
         let Some(t) = track else {
             return DeckInfo {
                 rate,
@@ -3147,8 +3160,6 @@ impl Decks {
                 n => format!("{n:+}"),
             }
             .into(),
-            key_menu: kept(&h.key_menu, self.key_menu(deck, 3, camelot)),
-            key_menu_all: kept(&h.key_menu_all, self.key_menu(deck, 6, camelot)),
             elapsed: fmt_clock(pos).into(),
             remaining: fmt_clock(t.duration - pos).into(),
             remaining_seconds: fmt_seconds(t.duration - pos, true).into(),
@@ -3191,13 +3202,15 @@ impl Decks {
             play_seconds,
             // Show more of the track when it plays faster, so synced decks'
             // beats are the same distance apart on screen.
-            visible_seconds: seconds * speed(&h.rate, &h.rate_range, &h.rate_dir),
+            visible_seconds: seconds * h.speed.get(),
             duration: t.duration,
             first_bar_beat: first_bar_beat(t),
             grid: if t.grid.is_empty() {
                 steady_grid(t.bpm, t.first_beat)
             } else {
-                let half = seconds.max(VISIBLE_SECONDS) * 2.0;
+                // The sections across the whole view, whichever side of it
+                // the play line is on.
+                let half = (seconds * h.speed.get()).max(VISIBLE_SECONDS) * 1.1;
                 t.grid
                     .sections_in::<GRID_SECTIONS>(play_seconds - half, play_seconds + half)
                     .map(|s| s.map(|(seconds, bpm, beat)| GridSection { seconds, bpm, beat }))
@@ -3216,6 +3229,7 @@ impl Decks {
             gain: wave_look::gain_scale(h.pregain.get()),
             phrases,
             tempos: Vec::new(),
+            keys: Vec::new(),
         }
     }
 }
@@ -3253,9 +3267,7 @@ fn same_deck_info(old: &DeckInfo, new: &DeckInfo) -> bool {
     fn same<T: Clone + PartialEq + 'static>(a: &ModelRc<T>, b: &ModelRc<T>) -> bool {
         a.row_count() == b.row_count() && a.iter().eq(b.iter())
     }
-    let lists_same = same(&old.key_menu, &new.key_menu)
-        && same(&old.key_menu_all, &new.key_menu_all)
-        && same(&old.stem_names, &new.stem_names)
+    let lists_same = same(&old.stem_names, &new.stem_names)
         && same(&old.stem_colors, &new.stem_colors)
         && same(&old.effects, &new.effects);
     let no_cover = |i: &slint::Image| i.size() == Default::default();
@@ -3263,8 +3275,6 @@ fn same_deck_info(old: &DeckInfo, new: &DeckInfo) -> bool {
     // Everything else, with the lists and covers (compared above) the same.
     let blank = slint::Image::from_rgba8(slint::SharedPixelBuffer::new(1, 1));
     let rest = |i: &DeckInfo| DeckInfo {
-        key_menu: Default::default(),
-        key_menu_all: Default::default(),
         stem_names: Default::default(),
         stem_colors: Default::default(),
         effects: Default::default(),
@@ -3334,6 +3344,8 @@ struct Gpu {
     /// Whether a deck was moving in the last frame drawn.
     moving: bool,
     images_set: bool,
+    /// The 2-Deck phrase bars as last shown, per deck.
+    phrase_blocks: [Vec<PhraseBlock>; 2],
 }
 
 impl Gpu {
@@ -3369,7 +3381,7 @@ impl Gpu {
         let lead = leader.and_then(|(l, seconds)| Some((tracks[l].as_ref()?, l, seconds)));
         let lead_speed = |l: usize| {
             let h = &decks.0[l];
-            speed(&h.rate, &h.rate_range, &h.rate_dir)
+            h.speed.get()
         };
         let grid = lead.map_or([None; GRID_SECTIONS], |(t, l, seconds)| {
             live_trace::track_grid(t, seconds, lead_speed(l), w.play_seconds)
@@ -3390,11 +3402,12 @@ impl Gpu {
             cue: None,
             loop_range: None,
             loop_marking: None,
-            hotcues: [None; 8],
+            hotcues: [None; NUM_HOTCUES],
             slip: None,
             gain: 1.0,
             phrases,
             tempos: Vec::new(),
+            keys: Vec::new(),
         };
         self.scrolling[d].set_lanes(w.lanes);
         self.scrolling[d].set_track(&self.device, &self.renderer, Some(&gpu));
@@ -3464,6 +3477,7 @@ impl Gpu {
         // Phrase flags on the scrolling waveforms, live decks' included.
         let show_flags = app.global::<PhraseView>().get_waveform_visible();
         let player = app.get_layout() == PLAYER_LAYOUT;
+        let two_deck = app.get_layout() == 0;
         let overview_background = if app.get_layout() == PLAYER_LAYOUT {
             PLAYER_OVERVIEW_BACKGROUND
         } else {
@@ -3601,7 +3615,7 @@ impl Gpu {
             // The phase meter: this deck against the leading deck.
             let fader = |x: usize| {
                 let h = &decks.0[x];
-                crate::speed(&h.rate, &h.rate_range, &h.rate_dir)
+                h.speed.get()
             };
             let phase = match (tracks[d].as_ref(), leader) {
                 (Some(_), Some(l)) if l == d => PhaseMeter::Master,
@@ -3622,6 +3636,13 @@ impl Gpu {
                 Vec::new()
             };
             let phrases = if show_phrases { phrases } else { Vec::new() };
+            // 2-Deck draws its overviews' phrases as a labelled bar under
+            // them, not in the waveform.
+            let phrase_bar = two_deck && d < 2;
+            if phrase_bar {
+                self.phrase_bar(app, d, track, play_seconds, &phrases);
+            }
+            let phrases = if phrase_bar { Vec::new() } else { phrases };
             let frame = track.map(|t| decks.frame(d, t, play_seconds, phrases, zoom));
             // The jog marker turns with the same smoothed clock as the
             // waveform, set here as each frame is drawn rather than on the UI
@@ -3742,9 +3763,12 @@ impl Gpu {
                 Some(t) if wave_look::tempo_labels() => self.tempos(d, t, grid_edit),
                 _ => Arc::from([]),
             };
+            // Where the track moves to another key.
+            let keys = track.map_or_else(Vec::new, |t| key_labels(t));
             let scrolling_frame = frame.as_ref().map(|f| Frame {
                 phrases: flags,
                 tempos: tempo_labels_near(&tempos, f, f.visible_seconds, grid_edit),
+                keys: keys.clone(),
                 ..f.clone()
             });
             // Size follows gain sizes the large waveform only: the overview
@@ -3757,6 +3781,7 @@ impl Gpu {
                 } else {
                     tempo_labels_near(&tempos, f, f64::INFINITY, false)
                 },
+                keys,
                 ..f.clone()
             });
             // The decoded audio, for the real wave up close.
@@ -3844,7 +3869,60 @@ impl PhaseMeter {
     }
 }
 
+/// The key changes of `t` for its waveforms: each new key after the first,
+/// in the key notation set.
+fn key_labels(t: &Track) -> Vec<KeyLabel> {
+    let wheel = opendj_engine::key::notation().wheel();
+    opendj_engine::key_changes::stored(t)
+        .into_iter()
+        .skip(1)
+        .take(opendj_waveform::MAX_KEYS)
+        .map(|p| KeyLabel {
+            seconds: p.start,
+            text: p.key.label(wheel),
+            wheel: p.key.camelot_number(),
+        })
+        .collect()
+}
+
 impl Gpu {
+    /// Deck `d`'s 2-Deck phrase bar: its phrases, the one playing and those
+    /// played, set in the UI when they change.
+    fn phrase_bar(
+        &mut self,
+        app: &AppWindow,
+        d: usize,
+        track: Option<&Arc<Track>>,
+        seconds: f64,
+        phrases: &Phrases,
+    ) {
+        let blocks: Vec<PhraseBlock> = track
+            .map(|t| {
+                beat_counter::bar_blocks(phrases, t.duration, seconds)
+                    .into_iter()
+                    .map(|(start, end, kind, current, past)| PhraseBlock {
+                        deck: d as i32,
+                        start: start as f32,
+                        end: end as f32,
+                        bars: phrase_bars(t, start * t.duration, end * t.duration) as i32,
+                        name: beat_counter::kind_name(kind).into(),
+                        color: slint::Color::from_argb_encoded(
+                            0xff00_0000 | beat_counter::bar_color(kind),
+                        ),
+                        current,
+                        past,
+                    })
+                    .collect()
+            })
+            .unwrap_or_default();
+        if self.phrase_blocks[d] != blocks {
+            self.phrase_blocks[d] = blocks;
+            let all: Vec<PhraseBlock> = self.phrase_blocks.concat();
+            app.global::<PhraseBars>()
+                .set_blocks(ModelRc::new(VecModel::from(all)));
+        }
+    }
+
     /// Updates deck `d`'s beat counter from the same smoothed position the
     /// waveforms are drawn at, so its squares change on the beat.
     #[allow(clippy::too_many_arguments)]
@@ -3884,6 +3962,7 @@ impl Gpu {
                 last_bar: c.bars_left == 1,
                 label: c.label().into(),
                 countdown: c.countdown().into(),
+                next_text: c.next_text().into(),
                 next_color: c
                     .next
                     .map_or(slint::Color::from_rgb_u8(0x9e, 0x9e, 0xa3), |k| {

@@ -21,8 +21,10 @@ opendj-engine = { path = "../engine" }
 # The Session: openDJ Studio's clips on a channel of their own, without
 # Ableton Link (it follows the master deck).
 opendj-studio-engine = { path = "../studio-engine", default-features = false }
+# Ableton Push 2 on the Session deck, as in openDJ Studio.
+opendj-push = { path = "../push" }
 rtrb = "0.4"
-opendj-library = { version = "0.9.7-dev", path = "../library" }
+opendj-library = { version = "0.9.8-dev", path = "../library" }
 opendj-export = { path = "../export" }
 opendj-plugins = { path = "../plugins" }
 opendj-remote = { path = "../remote" }
@@ -32,6 +34,8 @@ opendj-mcp = { path = "../mcp" }
 md5 = "0.8"
 mdns-sd = "0.21"
 opendj-waveform = { path = "../waveform" }
+# The built-in skin (ui/*.slint), compiled in a crate of its own.
+opendj-ui = { path = "../ui" }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 # Arturia's preset library (read only) and Audio Unit class info for its presets.
@@ -43,7 +47,7 @@ read-fonts = "0.41"
 ring = "0.17"
 rusty-chromaprint = "0.3"
 skrifa = "0.44"
-# The disk's size and free room, for Settings › Collection › Storage.
+# The disk's size and free room, for Settings › Library › Storage.
 sysinfo = { version = "0.38", default-features = false, features = ["disk"] }
 slint = { version = "~1.18", features = ["unstable-wgpu-30", "unstable-fontique-011", "unstable-winit-030", "renderer-femtovg-wgpu"] }
 ureq = { version = "3", features = ["json"] }
@@ -75,16 +79,13 @@ x11-dl = "2.21"
 
 [target.'cfg(target_os = "macos")'.dependencies]
 objc2 = "0.6"
-objc2-app-kit = { version = "0.3", default-features = false, features = ["std", "NSApplication", "NSButton", "NSCell", "NSControl", "NSEvent", "NSMenu", "NSMenuItem", "NSResponder", "NSView", "NSWindow"] }
-objc2-foundation = { version = "0.3", default-features = false, features = ["std", "NSGeometry", "NSObject", "NSString"] }
+objc2-app-kit = { version = "0.3", default-features = false, features = ["std", "NSApplication", "NSButton", "NSCell", "NSControl", "NSEvent", "NSMenu", "NSMenuItem", "NSResponder", "NSView", "NSWindow", "NSPanel", "NSSavePanel", "NSOpenPanel", "NSWorkspace"] }
+objc2-foundation = { version = "0.3", default-features = false, features = ["std", "NSGeometry", "NSObject", "NSString", "NSURL", "NSData", "NSError", "NSArray"] }
 
 [target.'cfg(windows)'.dependencies]
 # The system's own Open dialog (macOS and Linux ask osascript and zenity).
 rfd = { version = "0.17", default-features = false }
 windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Graphics_Gdi", "Win32_Media", "Win32_Security", "Win32_System_Console", "Win32_System_Diagnostics_Debug", "Win32_System_Diagnostics_ToolHelp", "Win32_System_Kernel", "Win32_System_LibraryLoader", "Win32_System_ProcessStatus", "Win32_System_Threading", "Win32_UI_WindowsAndMessaging"] }
-
-[build-dependencies]
-slint-build = "~1.18"
 
 [target.'cfg(windows)'.build-dependencies]
 # Puts the icon and version into openDJ.exe, for Explorer and the taskbar.
@@ -102,3 +103,8 @@ usage-stats = []
 # instruments. Needs the plugin helper built with its `pd` feature:
 # `cargo build -p opendj-plugin-host --features pd`.
 pd = []
+# openDJ Lite, the sandboxed Mac App Store build (src/edition.rs): no
+# add-ons, store or streaming sources, imports, updater or command line, and
+# only the 2-Deck layout. No Ableton Link either: its GPL code stays out
+# of the binary (opendj-engine's `no-link`).
+lite = ["opendj-engine/no-link"]

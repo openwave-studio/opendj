@@ -39,7 +39,7 @@ use crate::room_eq::{RoomEq, RoomEqControls};
 use crate::sampler::{SamplerInput, Samplers};
 use crate::stems::{Stems, MAX_STEMS};
 use crate::tap_tempo::{tap_time, TapTempo};
-use crate::track::{Audio, Track};
+use crate::track::{Audio, MarkerKind, Track};
 use crate::visual::VisualPositions;
 use crate::{NUM_DECKS, NUM_HOTCUES};
 
@@ -100,6 +100,9 @@ impl EngineInput {
 
 /// Track seconds one unit of `jog_search` moves the play position by.
 const JOG_SECONDS: f64 = 0.01;
+
+/// How far the KEY button shifts a deck's key, in semitones either way.
+const KEY_MATCH_RANGE: i32 = 2;
 /// `jog` works as in Mixxx (RateControl::getJogFactor): each unit adds a
 /// tenth of itself to the speed for one engine block, averaged over the
 /// last 25 blocks. Counted in 10 ms blocks, as `jog_bend` is, that is this
@@ -114,8 +117,8 @@ const JOG_PAUSED: f64 = 18.0;
 const JOG_SMOOTH: f64 = 0.125;
 /// Seconds over which a jog movement is spread, so a turning wheel bends smoothly.
 const JOG_SPREAD: f64 = 0.05;
-/// The SLICER's section, in beats: one beat on each of the 8 pads.
-const SLICER_BEATS: f64 = 8.0;
+/// The SLICER's pads: the section is cut into this many slices.
+const SLICER_PADS: f64 = 8.0;
 /// FREEZE cuts the beat into this many slices, one on each pad.
 const FREEZE_SLICES: f64 = 8.0;
 /// Jog speeds above this many times normal speed are a fast search (SHIFT +
@@ -276,8 +279,10 @@ struct Deck {
     /// keeps playing (or a stopped deck stays stopped) until that point.
     pending_hotcue: Option<PendingHotcue>,
     rolling: bool,
-    /// SLICER: the grid beat its 8-beat section starts on, while it is on.
+    /// SLICER: the grid beat its section starts on, while it is on.
     slicer: Option<f64>,
+    /// The section's length in beats and whether it loops, as last applied.
+    slicer_shape: (f64, bool),
     /// The slicer pad held: the pad, and where in the section (in beats) the
     /// deck would be by now without it, to go back there when it is let go.
     slice_held: Option<(usize, f64)>,
@@ -298,6 +303,8 @@ struct Deck {
     eject_edge: Edge,
     sync_edge: Edge,
     was_synced: bool,
+    /// The key shift the KEY button set, while it holds.
+    key_matched_pitch: Option<f64>,
     /// Playing when sync last looked, so `sync_on_play` sees PLAY pressed.
     played_for_sync: bool,
     /// Followed a synced leader last buffer.
@@ -938,6 +945,10 @@ impl Deck {
         if by != 0.0 {
             self.grid_edit = Some((GridEdit::Drag(by), self.seconds()));
         }
+        let bpm = take_value(&self.c.grid_set_bpm);
+        if bpm.is_finite() && (20.0..=300.0).contains(&bpm) {
+            self.grid_edit = Some((GridEdit::SetTempo(bpm), self.seconds()));
+        }
         for action in actions.into_iter().flatten() {
             let enabled = self.c.loop_enabled.get_bool();
             let size = self.c.beatloop_size.get();
@@ -1166,7 +1177,16 @@ impl Deck {
         self.c.loop_start.set(self.loop_start);
         self.c.loop_end.set(self.loop_end);
         self.c.bpm.set(track.bpm_at(self.seconds()) * self.speed());
-        self.file_key = Key::parse(&track.key);
+        // The key of the part playing, in a track that changes key.
+        let at = self.seconds();
+        self.file_key = track
+            .info
+            .markers
+            .iter()
+            .rev()
+            .find(|m| m.kind == MarkerKind::Key && m.seconds <= at)
+            .and_then(|m| Key::parse(&m.name))
+            .or_else(|| Key::parse(&track.key));
         let key = self
             .file_key
             .map(|k| k.playing(self.c.pitch.get(), self.speed(), self.c.keylock.get_bool()));
@@ -1176,11 +1196,27 @@ impl Deck {
         self.c.key.set(key.map_or(0.0, Key::mixxx_number));
     }
 
-    /// Loops the slicer's whole section.
+    /// The slicer's section length in beats (`slicer_beats`: 4 or 8) and
+    /// whether it loops (`slicer_loop`).
+    fn slicer_shape(&self) -> (f64, bool) {
+        let beats = if self.c.slicer_beats.get() < 6.0 {
+            4.0
+        } else {
+            8.0
+        };
+        (beats, self.c.slicer_loop.get_bool())
+    }
+
+    /// The slicer's section, looped or (Ongoing) not.
     fn loop_section(&mut self, track: &Track, start: f64) {
-        self.loop_start = track.seconds_at(start);
-        self.loop_end = track.seconds_at(start + SLICER_BEATS);
-        self.c.loop_enabled.set_bool(true);
+        let (beats, looping) = self.slicer_shape();
+        if looping {
+            self.loop_start = track.seconds_at(start);
+            self.loop_end = track.seconds_at(start + beats);
+            self.c.loop_enabled.set_bool(true);
+        } else {
+            self.c.loop_enabled.set_bool(false);
+        }
     }
 
     /// Switches the slicer off, leaving the track playing where it is.
@@ -1195,10 +1231,13 @@ impl Deck {
         }
     }
 
-    /// SLICER: `slicer_enabled` loops the 8 beats from the beat playing, one
-    /// on each pad. Holding a pad plays its beat in time, looped; letting go
-    /// goes back to where the section would be by now. A pad turns the
-    /// slicer on too. `beats_dt` is the beats played since the last buffer.
+    /// SLICER: `slicer_enabled` takes the 4 or 8 beats (`slicer_beats`) from
+    /// the beat playing as the section, an eighth of it on each pad. The
+    /// section loops (`slicer_loop`) or, Ongoing, moves on to the next one
+    /// as the track plays past it. Holding a pad repeats the start of its
+    /// slice (`slicer_repeat` long, at most the slice) in time; letting go
+    /// goes back to where the track would be by now. A pad turns the slicer
+    /// on too. `beats_dt` is the beats played since the last buffer.
     fn slicer_pads(&mut self, track: &Track, beats_dt: f64) {
         let mut press = None;
         for (n, (c, edge)) in self.c.slicer_pads.iter_mut().enumerate() {
@@ -1210,52 +1249,79 @@ impl Deck {
             self.stop_slicer();
             return;
         }
+        let shape = self.slicer_shape();
+        let (beats, looping) = shape;
+        let slice_len = beats / SLICER_PADS;
+        let repeat = self.c.slicer_repeat.get().clamp(0.125, 1.0).min(slice_len);
         let beat = track.beat_at(self.seconds());
         let on = self.c.slicer_enabled.get_bool() || press.is_some();
         match self.slicer {
             None if on => {
                 let start = (beat + 1e-6).floor();
                 self.slicer = Some(start);
+                self.slicer_shape = shape;
                 self.c.slicer_enabled.set_bool(true);
                 self.loop_section(track, start);
             }
-            // Switched off, or its loop ended some other way.
-            Some(_) if !on || !self.c.loop_enabled.get_bool() => self.stop_slicer(),
+            Some(_) if !on => self.stop_slicer(),
+            // Its loop ended some other way.
+            Some(_)
+                if looping
+                    && self.slicer_shape == shape
+                    && self.slice_held.is_none()
+                    && !self.c.loop_enabled.get_bool() =>
+            {
+                self.stop_slicer()
+            }
+            // Loop, Ongoing or the length changed: the section follows.
+            Some(start) if self.slicer_shape != shape => {
+                self.slicer_shape = shape;
+                if self.slice_held.is_none() {
+                    self.loop_section(track, start);
+                }
+            }
             _ => {}
         }
-        let Some(start) = self.slicer else { return };
+        let Some(mut start) = self.slicer else { return };
+        // Ongoing: the section the track has played into.
+        if !looping && self.slice_held.is_none() && beat >= start + beats - 1e-6 {
+            start += ((beat - start + 1e-6) / beats).floor() * beats;
+            self.slicer = Some(start);
+        }
         if let Some((pad, ghost)) = self.slice_held.as_mut() {
             *ghost += beats_dt;
             let (pad, ghost) = (*pad, *ghost);
             if !self.c.slicer_pads[pad].0.get_bool() && press.is_none() {
-                // Back in the section where it would be: the same place in
-                // the beat as now (the held beat kept time), on the beat
-                // the section has reached.
-                let phase = beat - (beat + 1e-6).floor();
-                let whole = (ghost - phase).round();
-                let at = (whole + phase).rem_euclid(SLICER_BEATS);
+                // Back where the track would be: the same place in the
+                // repeat as now (the held slice kept time), on the step the
+                // track has reached.
+                let phase = (beat - start).rem_euclid(repeat);
+                let at = ((ghost - phase) / repeat).round() * repeat + phase;
+                let at = if looping { at.rem_euclid(beats) } else { at };
                 self.slice_held = None;
                 self.loop_section(track, start);
                 self.set_seconds(track.seconds_at(start + at));
             }
         }
         if let Some(pad) = press {
-            let slice = start + pad as f64;
+            let slice = start + pad as f64 * slice_len;
             if self.c.play.get_bool() {
-                let phase = (beat - (beat + 1e-6).floor()).max(0.0);
+                let phase = (beat - start).rem_euclid(repeat);
+                let phase = if phase > repeat - 1e-6 { 0.0 } else { phase };
                 let ghost = match self.slice_held {
                     Some((_, ghost)) => ghost,
                     None => beat - start,
                 };
                 self.slice_held = Some((pad, ghost));
                 self.loop_start = track.seconds_at(slice);
-                self.loop_end = track.seconds_at(slice + 1.0);
+                self.loop_end = track.seconds_at(slice + repeat);
+                self.c.loop_enabled.set_bool(true);
                 self.set_seconds(track.seconds_at(slice + phase));
             } else {
                 self.set_seconds(track.seconds_at(slice));
             }
         }
-        let playing = (track.beat_at(self.seconds()) - start + 1e-6).floor();
+        let playing = ((track.beat_at(self.seconds()) - start) / slice_len + 1e-6).floor();
         for (n, light) in self.c.slicer_status.iter().enumerate() {
             light.set_bool(playing == n as f64);
         }
@@ -2142,6 +2208,7 @@ impl Engine {
             pending_hotcue: None,
             rolling: false,
             slicer: None,
+            slicer_shape: (8.0, true),
             slice_held: None,
             freeze: None,
             was_playing: false,
@@ -2153,6 +2220,7 @@ impl Engine {
             eject_edge: Edge::default(),
             sync_edge: Edge::default(),
             was_synced: false,
+            key_matched_pitch: None,
             played_for_sync: false,
             following: false,
             sync_speed: None,
@@ -2534,6 +2602,7 @@ impl Engine {
                     if held_bpm.is_none() {
                         self.match_bpm_on_load(deck, &track);
                     }
+                    self.decks[deck].key_matched_pitch = None;
                     self.match_key_on_load(deck, &track);
                     // The headphones follow the deck the DJ just loaded, as
                     // VirtualDJ's pflOnSelect does. The cue never reaches
@@ -2773,7 +2842,7 @@ impl Engine {
 
     /// The Link instance, to turn on and off off the audio thread (see
     /// [`crate::link::watch`]).
-    pub(crate) fn link_handle(&self) -> Arc<rusty_link::AblLink> {
+    pub(crate) fn link_handle(&self) -> Arc<crate::ablink::AblLink> {
         self.link.handle()
     }
 
@@ -2784,6 +2853,9 @@ impl Engine {
     /// while playing, or beatsync, lines the beats up at once. With Link on,
     /// the master deck also leads the Link session (see [`Engine::lead_link`]).
     fn sync(&mut self, link: Option<Moment>) {
+        let synced: [bool; NUM_DECKS] =
+            std::array::from_fn(|i| self.decks[i].c.sync_enabled.get_bool());
+        self.pick_sync_leader(synced);
         let changed = self.pick_master_deck();
         let source = LeaderSource::from_value(self.leader_source.get());
         let external = self.external_leader(source, link);
@@ -2792,9 +2864,6 @@ impl Engine {
             self.lead_link(m, changed);
         }
         self.publish_beat_clock(external);
-        let synced: [bool; NUM_DECKS] =
-            std::array::from_fn(|i| self.decks[i].c.sync_enabled.get_bool());
-        self.pick_sync_leader(synced);
         if external.is_some() {
             // Every synced deck follows the outside leader.
             self.sync_leader = None;
@@ -2812,6 +2881,35 @@ impl Engine {
                     d.c.pitch.set(unshifted.shift_to_match(theirs) as f64);
                 }
             }
+            // key_match: the KEY button, up to two semitones; again, back.
+            let d = &mut self.decks[i];
+            if d.c.key_match_edge.pressed(&d.c.key_match) {
+                if d.key_matched_pitch.take().is_some() {
+                    d.c.pitch.set(0.0);
+                } else {
+                    let theirs =
+                        other.and_then(|o| Key::from_mixxx_number(self.decks[o].c.key.get()));
+                    let d = &mut self.decks[i];
+                    if let (Some(mine), Some(theirs)) = (d.file_key, theirs) {
+                        let unshifted = mine.playing(0.0, d.speed(), d.c.keylock.get_bool());
+                        if let Some(shift) = unshifted.shift_to_key_match(theirs, KEY_MATCH_RANGE) {
+                            d.c.pitch.set(shift as f64);
+                            if shift != 0 {
+                                d.c.keylock.set_bool(true);
+                            }
+                            d.key_matched_pitch = Some(shift as f64);
+                        }
+                    }
+                }
+            }
+            let d = &mut self.decks[i];
+            // Any other key change, or a new track, ends the match.
+            if d.key_matched_pitch
+                .is_some_and(|p| p != d.c.pitch.get() || d.file_key.is_none())
+            {
+                d.key_matched_pitch = None;
+            }
+            d.c.key_matched.set_bool(d.key_matched_pitch.is_some());
             let just_synced = synced[i] && !self.decks[i].was_synced;
             let following = synced[i] && self.sync_leader != Some(i);
             let d = &mut self.decks[i];
@@ -3199,14 +3297,17 @@ impl Engine {
     }
 
     /// Picks the master deck, which Link and MIDI clock follow: the deck
-    /// playing; with both playing it stays the one that started first, and
-    /// when it stops the other takes over. True when it changed.
+    /// synced decks follow while it plays, so SYNC on one of two playing
+    /// decks makes the other master. Else the deck playing; with both
+    /// playing it stays the one that started first, and when it stops the
+    /// other takes over. True when it changed.
     fn pick_master_deck(&mut self) -> bool {
         let playing =
             |d: &Deck| d.c.play.get_bool() && d.track.as_ref().is_some_and(|t| t.bpm > 0.0);
         let master = self
-            .link_master
+            .sync_leader
             .filter(|&k| playing(&self.decks[k]))
+            .or(self.link_master.filter(|&k| playing(&self.decks[k])))
             .or_else(|| (0..NUM_DECKS).find(|&i| playing(&self.decks[i])));
         let changed = master != self.link_master;
         self.link_master = master;
@@ -3498,6 +3599,7 @@ impl Engine {
             d.clock = clock;
             d.reset_rate(dt);
             d.handle_controls();
+            d.c.speed.set(d.speed());
             if let (Some((edit, seconds)), Some(track)) = (d.grid_edit.take(), &d.track) {
                 let _ = self.returned.push(Returned::GridEdit {
                     deck,
@@ -3558,6 +3660,17 @@ impl Engine {
                 grid(&self.decks[t])
             } else if t == MAIN {
                 grid(&self.decks[main_deck])
+            } else {
+                None
+            }
+        }));
+        // The Resonator rings in each deck's key as it plays now.
+        let tonic = |d: &Deck| Key::from_mixxx_number(d.c.key.get()).map(|k| k.tonic);
+        self.fx.set_tonics(std::array::from_fn(|t| {
+            if t < MAIN {
+                tonic(&self.decks[t])
+            } else if t == MAIN {
+                tonic(&self.decks[main_deck])
             } else {
                 None
             }
@@ -4907,6 +5020,7 @@ mod tests {
     }
 
     /// Runs the engine in real time, as Link's clock does.
+    #[cfg_attr(any(feature = "no-link", not(feature = "link")), allow(dead_code))]
     fn run_live(engine: &mut Engine, seconds: f64) {
         let mut buf = vec![0.0f32; 512 * 2];
         let start = Instant::now();
@@ -4964,6 +5078,8 @@ mod tests {
         assert!(link_off_beat(8.1, 8.0, 4.0, Some(2.0)));
     }
 
+    // Needs the real Link (the `no-link` stand-in never joins a session).
+    #[cfg(all(feature = "link", not(feature = "no-link")))]
     #[test]
     fn ableton_link_follows_the_master_deck() {
         let (reg, mut engine, mut input) = setup();
@@ -6113,6 +6229,37 @@ mod tests {
     }
 
     #[test]
+    fn key_button_matches_and_undoes() {
+        let (reg, mut engine, mut input) = setup();
+        let c = |k: &str| reg.get("[Channel2]", k).unwrap();
+        load(&mut input, 0, tone_track(440.0, "Am"));
+        load(&mut input, 1, tone_track(440.0, "Ab"));
+        run(&mut engine, 0.05);
+        // Ab (4B) against Am (8A): one down to G (9B), with key lock.
+        c("key_match").set_bool(true);
+        run(&mut engine, 0.02);
+        c("key_match").set_bool(false);
+        assert_eq!(c("pitch").get(), -1.0);
+        assert!(c("keylock").get_bool());
+        assert!(c("key_matched").get_bool());
+        assert_eq!(Key::from_mixxx_number(c("key").get()), Key::parse("G"));
+        // Pressed again: back to its own key.
+        c("key_match").set_bool(true);
+        run(&mut engine, 0.02);
+        c("key_match").set_bool(false);
+        run(&mut engine, 0.02);
+        assert_eq!(c("pitch").get(), 0.0);
+        assert!(!c("key_matched").get_bool());
+        // A shift by hand ends the match.
+        c("key_match").set_bool(true);
+        run(&mut engine, 0.02);
+        c("key_match").set_bool(false);
+        c("pitch").set(1.0);
+        run(&mut engine, 0.02);
+        assert!(!c("key_matched").get_bool());
+    }
+
+    #[test]
     fn matches_keys_on_load() {
         let (reg, mut engine, mut input) = setup();
         let c = |k: &str| reg.get("[Channel2]", k).unwrap();
@@ -6745,6 +6892,124 @@ mod tests {
         assert_eq!(c("[Channel1]", "sync_leader").get(), 1.0);
     }
 
+    /// Two decks with tracks and nothing playing, for the master rules
+    /// below: the deck synced decks follow, and the master deck Link and
+    /// MIDI clock follow, which are the same deck.
+    fn master_rules_setup() -> (Arc<ControlRegistry>, Engine, EngineInput) {
+        let (reg, mut engine, mut input) = setup();
+        load(&mut input, 0, short_track(124.0, 30.0));
+        load(&mut input, 1, short_track(128.0, 30.0));
+        run(&mut engine, 0.02);
+        (reg, engine, input)
+    }
+
+    fn master_deck(reg: &ControlRegistry) -> f64 {
+        reg.get("[Link]", "master_deck").unwrap().get()
+    }
+
+    #[test]
+    fn master_rule_the_one_deck_playing_is_master() {
+        let (reg, mut engine, _input) = master_rules_setup();
+        let c = |d: &str, k: &str| reg.get(d, k).unwrap();
+        c("[Channel2]", "play").set_bool(true);
+        run(&mut engine, 0.2);
+        assert_eq!(master_deck(&reg), 2.0);
+        // SYNC on the other deck, stopped: it waits at the playing deck's
+        // tempo, which stays master.
+        c("[Channel1]", "sync_enabled").set_bool(true);
+        run(&mut engine, 0.2);
+        assert_eq!(engine.sync_leader, Some(1));
+        assert_eq!(master_deck(&reg), 2.0);
+        assert!((c("[Channel1]", "bpm").get() - 128.0).abs() < 0.01);
+        // And locks to it once it plays.
+        c("[Channel1]", "play").set_bool(true);
+        run(&mut engine, 0.2);
+        assert_eq!(engine.sync_leader, Some(1));
+        assert_eq!(master_deck(&reg), 2.0);
+        assert!(engine.decks[0].following);
+    }
+
+    #[test]
+    fn master_rule_sync_on_one_of_two_playing_decks_makes_the_other_master() {
+        // Either deck may have started first.
+        for (first, pressed) in [(0, 0), (0, 1), (1, 0), (1, 1)] {
+            let (reg, mut engine, _input) = master_rules_setup();
+            let ch = |d: usize, k: &str| reg.get(&format!("[Channel{}]", d + 1), k).unwrap();
+            ch(first, "play").set_bool(true);
+            run(&mut engine, 0.2);
+            ch(1 - first, "play").set_bool(true);
+            run(&mut engine, 0.2);
+            ch(pressed, "sync_enabled").set_bool(true);
+            run(&mut engine, 0.2);
+            let other = 1 - pressed;
+            let case = format!("first {first}, pressed {pressed}");
+            assert_eq!(engine.sync_leader, Some(other), "{case}");
+            assert_eq!(master_deck(&reg), other as f64 + 1.0, "{case}");
+            assert!(engine.decks[pressed].following, "{case}");
+            assert!(!engine.decks[other].following, "{case}");
+            let bpm = |d: usize| ch(d, "bpm").get();
+            assert!((bpm(pressed) - bpm(other)).abs() < 0.01, "{case}");
+        }
+    }
+
+    #[test]
+    fn master_rule_sync_with_nothing_playing_makes_the_other_master() {
+        for pressed in [0, 1] {
+            let (reg, mut engine, _input) = master_rules_setup();
+            let ch = |d: usize, k: &str| reg.get(&format!("[Channel{}]", d + 1), k).unwrap();
+            ch(pressed, "sync_enabled").set_bool(true);
+            run(&mut engine, 0.2);
+            let other = 1 - pressed;
+            assert_eq!(engine.sync_leader, Some(other), "pressed {pressed}");
+            // The synced deck takes the other's tempo, waiting.
+            assert!((ch(pressed, "bpm").get() - ch(other, "bpm").get()).abs() < 0.01);
+            // Starting the master keeps it master, and the synced deck
+            // follows it when it starts too.
+            ch(other, "play").set_bool(true);
+            run(&mut engine, 0.2);
+            ch(pressed, "play").set_bool(true);
+            run(&mut engine, 0.2);
+            assert_eq!(engine.sync_leader, Some(other), "pressed {pressed}");
+            assert_eq!(master_deck(&reg), other as f64 + 1.0, "pressed {pressed}");
+            assert!(engine.decks[pressed].following, "pressed {pressed}");
+        }
+    }
+
+    #[test]
+    fn master_rule_master_hands_over_when_it_stops() {
+        let (reg, mut engine, mut input) = master_rules_setup();
+        let c = |d: &str, k: &str| reg.get(d, k).unwrap();
+        c("[Channel1]", "play").set_bool(true);
+        run(&mut engine, 0.2);
+        c("[Channel2]", "sync_enabled").set_bool(true);
+        c("[Channel2]", "play").set_bool(true);
+        run(&mut engine, 0.2);
+        assert_eq!(engine.sync_leader, Some(0));
+        assert_eq!(master_deck(&reg), 1.0);
+        let bpm = c("[Channel2]", "bpm").get();
+        // The master stops: the deck still playing takes over, at the tempo
+        // it was playing.
+        c("[Channel1]", "play").set_bool(false);
+        run(&mut engine, 0.2);
+        assert_eq!(engine.sync_leader, Some(1));
+        assert_eq!(master_deck(&reg), 2.0);
+        assert!((c("[Channel2]", "bpm").get() - bpm).abs() < 0.01);
+        // A new track on the stopped deck doesn't move it, and the
+        // new track waits at the master's tempo once synced.
+        load(&mut input, 0, short_track(132.0, 30.0));
+        run(&mut engine, 0.2);
+        assert_eq!(engine.sync_leader, Some(1));
+        assert_eq!(master_deck(&reg), 2.0);
+        assert!((c("[Channel2]", "bpm").get() - bpm).abs() < 0.01);
+        c("[Channel1]", "sync_enabled").set_bool(true);
+        c("[Channel1]", "play").set_bool(true);
+        run(&mut engine, 0.2);
+        assert_eq!(engine.sync_leader, Some(1));
+        assert_eq!(master_deck(&reg), 2.0);
+        assert!((c("[Channel1]", "bpm").get() - bpm).abs() < 0.01);
+        assert!(engine.decks[0].following);
+    }
+
     #[test]
     fn a_hot_cue_on_a_paused_deck_plays_from_it() {
         let (reg, mut engine, mut input) = setup();
@@ -6873,6 +7138,34 @@ mod tests {
         c("[Channel2]", "rate").set(0.0);
         run(&mut engine, 0.05);
         assert!((c("[Channel1]", "bpm").get() - 120.0).abs() < 0.01);
+    }
+
+    #[test]
+    fn speed_shows_a_synced_deck_past_its_fader_range() {
+        let (reg, mut engine, mut input) = setup();
+        load(&mut input, 0, short_track(90.0, 30.0));
+        load(&mut input, 1, short_track(116.0, 30.0));
+        run(&mut engine, 0.02);
+        let c = |d: &str, k: &str| reg.get(d, k).unwrap();
+        assert_eq!(c("[Channel2]", "speed").get(), 1.0);
+        c("[Channel1]", "play").set_bool(true);
+        run(&mut engine, 0.1);
+        c("[Channel2]", "play").set_bool(true);
+        c("[Channel2]", "sync_enabled").set_bool(true);
+        run(&mut engine, 0.1);
+        // 116 down to 90 is past the ±8% fader: it stops at its end, while
+        // the deck plays at the leader's tempo and `speed` says so.
+        assert_eq!(c("[Channel2]", "rate").get(), -1.0);
+        let speed = c("[Channel2]", "speed").get();
+        assert!((speed - 90.0 / 116.0).abs() < 1e-6, "{speed}");
+        assert!((c("[Channel2]", "bpm").get() - 90.0).abs() < 0.01);
+        assert_eq!(c("[Channel1]", "speed").get(), 1.0);
+        // Unsynced, it follows the fader again.
+        c("[Channel2]", "sync_enabled").set_bool(false);
+        c("[Channel2]", "rate").set(0.5);
+        run(&mut engine, 0.05);
+        let speed = c("[Channel2]", "speed").get();
+        assert!((speed - 1.04).abs() < 1e-9, "{speed}");
     }
 
     #[test]
@@ -7083,6 +7376,36 @@ mod tests {
         assert!(c("loop_enabled").get_bool());
     }
 
+    /// Hot cues 9 to 16 (bank B) load with the track and play like 1 to 8.
+    #[test]
+    fn hot_cues_nine_to_sixteen() {
+        let (reg, mut engine, mut input) = setup();
+        let c = |k: &str| reg.get("[Channel1]", k).unwrap();
+        let mut t = (*short_track(120.0, 10.0)).clone();
+        t.info.hotcues = vec![Hotcue {
+            number: 11,
+            seconds: 6.0,
+            name: "Vocal".into(),
+            end: None,
+            color: None,
+        }];
+        load(&mut input, 0, Arc::new(t));
+        run(&mut engine, 0.02);
+        assert!(c("hotcue_12_enabled").get_bool());
+        assert_eq!(c("hotcue_12_position").get(), 6.0);
+        assert_eq!(c("hotcue_page").get(), 0.0);
+        c("hotcue_12_activate").set_bool(true);
+        c("hotcue_12_activate").set_bool(false);
+        run(&mut engine, 0.1);
+        let at = engine.decks[0].seconds();
+        assert!((6.0..6.5).contains(&at), "at {at}");
+        // An empty pad in bank B sets its cue at the play position.
+        c("hotcue_16_activate").set_bool(true);
+        c("hotcue_16_activate").set_bool(false);
+        run(&mut engine, 0.02);
+        assert!(c("hotcue_16_enabled").get_bool());
+    }
+
     #[test]
     fn a_hot_cue_outside_the_loop_ends_it() {
         let (reg, mut engine, mut input) = setup();
@@ -7265,6 +7588,24 @@ mod tests {
         // The third tap gives the tempo, rounded to a whole BPM; the fourth
         // agrees, so changes nothing.
         assert_eq!(taps, [96.0]);
+
+        // A typed BPM sets the track's tempo as it is, once.
+        ctl("beats_set_bpm").set(123.4);
+        run(&mut engine, 0.02);
+        run(&mut engine, 0.02);
+        let typed: Vec<_> = input
+            .collect_garbage()
+            .into_iter()
+            .filter_map(|r| match r {
+                Returned::GridEdit {
+                    edit: GridEdit::SetTempo(bpm),
+                    ..
+                } => Some(bpm),
+                _ => None,
+            })
+            .collect();
+        assert_eq!(typed, [123.4]);
+        assert_eq!(ctl("beats_set_bpm").get(), 0.0);
 
         // reloop_exit is Mixxx's old name for reloop_toggle.
         ctl("beatloop_2_activate").set_bool(true);
@@ -7768,6 +8109,8 @@ mod tests {
         let phase = |s: f64| (s - 0.1).rem_euclid(0.5);
         ctl("play").set_bool(true);
         run(&mut engine, 1.35);
+        // A held pad repeats its whole beat.
+        ctl("slicer_repeat").set(1.0);
         // In beat 2 (1.1 s): the section is beats 2 to 10.
         ctl("slicer_enabled").set_bool(true);
         run(&mut engine, 0.01);
@@ -7833,6 +8176,120 @@ mod tests {
         run(&mut engine, 0.01);
         assert!((ctl("loop_start_position").get() - 1.6).abs() < 1e-6);
         assert!((ctl("loop_end_position").get() - 5.6).abs() < 1e-6);
+    }
+
+    #[test]
+    fn a_held_slicer_pad_repeats_the_start_of_its_slice() {
+        let (reg, mut engine, mut input) = setup();
+        load(&mut input, 0, short_track(120.0, 20.0));
+        run(&mut engine, 0.01);
+        let ctl = |k: &str| reg.get("[Channel1]", k).unwrap();
+        let seconds = || ctl("playposition").get() * 20.0;
+        ctl("play").set_bool(true);
+        run(&mut engine, 1.35);
+        // Section beats 2 to 10 (1.1 s to 5.1 s); a half-beat repeat.
+        ctl("slicer_enabled").set_bool(true);
+        run(&mut engine, 0.01);
+        assert_eq!(ctl("slicer_repeat").get(), 0.5);
+        let before = seconds();
+        ctl("slicer_3_activate").set_bool(true);
+        run(&mut engine, 0.01);
+        // Slice 3 is beat 4 (2.1 s): the first half of it repeats.
+        let (a, b) = (
+            ctl("loop_start_position").get(),
+            ctl("loop_end_position").get(),
+        );
+        assert!((a - 2.1).abs() < 1e-6 && (b - 2.35).abs() < 1e-6, "{a} {b}");
+        run(&mut engine, 0.6);
+        assert!((2.1..2.35).contains(&seconds()), "{}", seconds());
+        assert!(ctl("slicer_3_status").get_bool());
+        ctl("slicer_3_activate").set_bool(false);
+        run(&mut engine, 0.01);
+        // Back where the section would be, the loop the section again.
+        let expected = 1.1 + (before + 0.62 - 1.1).rem_euclid(4.0);
+        assert!(
+            (seconds() - expected).abs() < 0.03,
+            "{} vs {expected}",
+            seconds()
+        );
+        assert!((ctl("loop_end_position").get() - 5.1).abs() < 1e-6);
+    }
+
+    #[test]
+    fn a_four_beat_slicer_puts_half_a_beat_on_each_pad() {
+        let (reg, mut engine, mut input) = setup();
+        load(&mut input, 0, short_track(120.0, 20.0));
+        run(&mut engine, 0.01);
+        let ctl = |k: &str| reg.get("[Channel1]", k).unwrap();
+        let seconds = || ctl("playposition").get() * 20.0;
+        ctl("slicer_beats").set(4.0);
+        ctl("slicer_repeat").set(1.0);
+        ctl("play").set_bool(true);
+        run(&mut engine, 1.35);
+        ctl("slicer_enabled").set_bool(true);
+        run(&mut engine, 0.01);
+        // Beats 2 to 6: 1.1 s to 3.1 s.
+        assert!((ctl("loop_end_position").get() - 3.1).abs() < 1e-6);
+        // Pad 4 is the second half of beat 3 (1.85 s); a 1-beat repeat is
+        // cut to the slice.
+        ctl("slicer_4_activate").set_bool(true);
+        run(&mut engine, 0.01);
+        let (a, b) = (
+            ctl("loop_start_position").get(),
+            ctl("loop_end_position").get(),
+        );
+        assert!((a - 1.85).abs() < 1e-6 && (b - 2.1).abs() < 1e-6, "{a} {b}");
+        assert!((1.85..2.1).contains(&seconds()), "{}", seconds());
+        // Switched to 8 beats while on: the section grows.
+        ctl("slicer_4_activate").set_bool(false);
+        run(&mut engine, 0.01);
+        ctl("slicer_beats").set(8.0);
+        run(&mut engine, 0.01);
+        assert!((ctl("loop_end_position").get() - 5.1).abs() < 1e-6);
+    }
+
+    #[test]
+    fn an_ongoing_slicer_moves_on_with_the_track() {
+        let (reg, mut engine, mut input) = setup();
+        load(&mut input, 0, short_track(120.0, 20.0));
+        run(&mut engine, 0.01);
+        let ctl = |k: &str| reg.get("[Channel1]", k).unwrap();
+        let seconds = || ctl("playposition").get() * 20.0;
+        ctl("slicer_loop").set_bool(false);
+        ctl("slicer_beats").set(4.0);
+        ctl("slicer_repeat").set(0.5);
+        ctl("play").set_bool(true);
+        run(&mut engine, 1.35);
+        // Section beats 2 to 6 (1.1 s to 3.1 s), not looped.
+        ctl("slicer_enabled").set_bool(true);
+        run(&mut engine, 0.01);
+        assert!(!ctl("loop_enabled").get_bool());
+        run(&mut engine, 2.0);
+        // Past it: the next section, beats 6 to 10 (3.1 s), plays on, its
+        // quarter-second slices lit as they play.
+        let s = seconds();
+        assert!((3.1..3.6).contains(&s), "{s}");
+        let lit = ((s - 3.1) / 0.25).floor() as usize + 1;
+        assert!(ctl(&format!("slicer_{lit}_status")).get_bool(), "{s}");
+        assert!(ctl("slicer_enabled").get_bool());
+        // Pad 1 is 3.1 s to 3.35 s.
+        let before = seconds();
+        ctl("slicer_1_activate").set_bool(true);
+        run(&mut engine, 0.01);
+        assert!((3.1..3.35).contains(&seconds()), "{}", seconds());
+        run(&mut engine, 1.0);
+        assert!((3.1..3.35).contains(&seconds()), "{}", seconds());
+        // Let go: where the track would be, with no loop.
+        ctl("slicer_1_activate").set_bool(false);
+        run(&mut engine, 0.01);
+        let expected = before + 1.02;
+        assert!(
+            (seconds() - expected).abs() < 0.04,
+            "{} vs {expected}",
+            seconds()
+        );
+        assert!(!ctl("loop_enabled").get_bool());
+        assert!(ctl("slicer_enabled").get_bool());
     }
 
     #[test]

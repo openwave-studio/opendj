@@ -22,6 +22,17 @@ The tablet app SHALL support the Pioneer DDJ-FLX4 and the Allen & Heath Xone:K2 
 - **WHEN** a Xone:K2 is plugged in, its left browse encoder is turned one step and pressed
 - **THEN** the next track is selected and loads on deck A
 
+### Requirement: Tablet decks for a standalone set
+The tablet app's decks SHALL offer what a set needs without a computer, laid out as the desktop 2-Deck's: hot cues in two banks of eight, beat loops, beat jumps, loop rolls, a loop unit, a tempo fader with key lock, SYNC, and a beat and phrase counter. Hot cues and saved loops SHALL be kept between launches. The screen SHALL stay awake while the app is open, and the sound SHALL come back after a call or Siri interrupts it.
+
+#### Scenario: Cues kept
+- **WHEN** hot cues are set on a track, the app is quit and opened again, and the track is loaded
+- **THEN** its hot cues are on the pads where they were
+
+#### Scenario: After a call
+- **WHEN** a call interrupts a playing set and ends
+- **THEN** the outputs reopen and the decks play on
+
 ### Requirement: Desktop-only parts left out of the tablet build
 Parts that can't run on iPadOS (HID controllers, the plugin host, add-on programs, Whisper) SHALL be left out of the tablet build without changing the desktop app.
 

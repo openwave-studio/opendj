@@ -72,6 +72,27 @@ fn ddj_400_browse_keeps_signed_steps_and_distinct_press_directions() {
 }
 
 #[test]
+fn ddj_flx4_browses_with_the_shared_browse_actions() {
+    let (reg, mut controller) = load("Pioneer-DDJ-FLX4.midi.xml");
+    // A DJ controller starts on the library.
+    let moved = reg.free("[BrowseLibrary]", "move");
+    controller.receive(&[0xB6, 0x40, 0x01]);
+    controller.receive(&[0xB6, 0x40, 0x7F]);
+    controller.receive(&[0xB6, 0x40, 0x7F]);
+    assert_eq!(moved.get(), -1.0);
+    for note in [0x41, 0x42] {
+        controller.receive(&[0x96, note, 0x7F]);
+        controller.receive(&[0x96, note, 0x00]);
+    }
+    assert_eq!(get(&reg, "[BrowseLibrary]", "enter"), 1.0);
+    assert_eq!(get(&reg, "[BrowseLibrary]", "back"), 1.0);
+    // Its LOAD buttons still load tracks whatever it browses.
+    controller.receive(&[0x96, 0x46, 0x7F]);
+    assert_eq!(get(&reg, "[Channel1]", "LoadSelectedTrack"), 1.0);
+    assert!(controller.errors().is_empty());
+}
+
+#[test]
 fn ddj_400_jog_bend_and_vinyl_mode() {
     let (reg, mut c) = load("Pioneer-DDJ-400.midi.xml");
     for channel in 0..2 {
@@ -1165,6 +1186,69 @@ fn pickup_shows_where_the_hardware_is() {
 }
 
 #[test]
+fn pioneer_pads_play_slicer_and_freeze_tabs() {
+    // The DDJ family: SLICER in tab 1, FREEZE in tab 2, on deck 1's pads.
+    for file in [
+        "Pioneer-DDJ-FLX4.midi.xml",
+        "Pioneer-DDJ-FLX2.midi.xml",
+        "Pioneer-DDJ-800.midi.xml",
+        "Pioneer-DDJ-FLX6.midi.xml",
+        "Pioneer-DDJ-FLX10.midi.xml",
+        "Pioneer-DDJ-GRV6.midi.xml",
+        "Pioneer-DDJ-1000.midi.xml",
+        "Pioneer-DDJ-REV5.midi.xml",
+    ] {
+        let (reg, mut c) = load(file);
+        settle(&mut c, 50);
+        reg.get("[Channel1]", "pad_slot_1").unwrap().set(10.0);
+        reg.get("[Channel1]", "pad_slot_2").unwrap().set(11.0);
+        settle(&mut c, 5);
+        // HOT CUE pad 3: slice 3, held.
+        c.receive(&[0x97, 0x02, 0x7F]);
+        assert_eq!(get(&reg, "[Channel1]", "slicer_3_activate"), 1.0, "{file}");
+        assert_eq!(get(&reg, "[Channel1]", "hotcue_3_activate"), 0.0, "{file}");
+        c.receive(&[0x97, 0x02, 0x00]);
+        assert_eq!(get(&reg, "[Channel1]", "slicer_3_activate"), 0.0, "{file}");
+        // The slice playing lights its pad.
+        c.take_output();
+        reg.get("[Channel1]", "slicer_5_status").unwrap().set(1.0);
+        settle(&mut c, 5);
+        let out = c.take_output();
+        assert!(
+            out.iter().any(|m| m[..] == [0x97, 0x04, 0x7F]),
+            "{file}: {out:x?}"
+        );
+        // PAD FX 1 pad 8: the last eighth of the beat.
+        c.receive(&[0x97, 0x17, 0x7F]);
+        assert_eq!(get(&reg, "[Channel1]", "freeze_8_activate"), 1.0, "{file}");
+        c.receive(&[0x97, 0x17, 0x00]);
+        assert_eq!(get(&reg, "[Channel1]", "freeze_8_activate"), 0.0, "{file}");
+        assert_eq!(c.errors(), Vec::<String>::new(), "{file}");
+        c.shutdown();
+    }
+    // The XDJs: SLICER in HOT CUE's tab. The XDJ-AZ sends pads 5-8 on a
+    // second pad channel, the XDJ-RX3 all eight on one.
+    for (file, pad6) in [
+        ("Pioneer-XDJ-AZ.midi.xml", [0x99, 0x13]),
+        ("Pioneer-XDJ-RX3.midi.xml", [0x95, 0x05]),
+    ] {
+        let (reg, mut c) = load(file);
+        settle(&mut c, 50);
+        reg.get("[Channel1]", "pad_slot_1").unwrap().set(10.0);
+        settle(&mut c, 5);
+        c.receive(&[0x95, 0x00, 0x7F]);
+        assert_eq!(get(&reg, "[Channel1]", "slicer_1_activate"), 1.0, "{file}");
+        c.receive(&[0x95, 0x00, 0x00]);
+        c.receive(&[pad6[0], pad6[1], 0x7F]);
+        assert_eq!(get(&reg, "[Channel1]", "slicer_6_activate"), 1.0, "{file}");
+        c.receive(&[pad6[0], pad6[1], 0x00]);
+        assert_eq!(get(&reg, "[Channel1]", "hotcue_6_activate"), 0.0, "{file}");
+        assert_eq!(c.errors(), Vec::<String>::new(), "{file}");
+        c.shutdown();
+    }
+}
+
+#[test]
 fn ddj_flx6_four_decks_and_mixer() {
     let (reg, mut c) = load("Pioneer-DDJ-FLX6.midi.xml");
     settle(&mut c, 50);
@@ -2154,6 +2238,18 @@ fn ddj_flx10_decks_mixer_fx_and_displays() {
     let fx = "[EffectRack1_EffectUnit5_Effect1]";
     c.receive(&[0x94, 0x47, 0x7F]);
     assert_eq!(get(&reg, fx, "enabled"), 1.0);
+    // The FLX10 keeps ON/OFF itself and sends the state on 94 46.
+    c.receive(&[0x94, 0x46, 0x00]);
+    assert_eq!(get(&reg, fx, "enabled"), 0.0);
+    c.take_output();
+    c.receive(&[0x94, 0x46, 0x7F]);
+    assert_eq!(get(&reg, fx, "enabled"), 1.0);
+    settle(&mut c, 2);
+    let out = c.take_output();
+    assert!(
+        out.iter().any(|m| m[..] == [0x94, 0x46, 0x7F]),
+        "Beat FX state sent back: {out:x?}"
+    );
     c.receive(&[0x94, 0x24, 0x7F]);
     assert_eq!(get(&reg, fx, "loaded_effect"), 2.0);
     c.receive(&[0x94, 0x12, 0x7F]);
@@ -3554,4 +3650,232 @@ fn reloop_djay_mappings_pad_modes_stems_and_fx() {
     ));
     assert_eq!(c.errors(), Vec::<String>::new());
     c.shutdown();
+}
+
+#[test]
+fn ddj_flx4_ch_select_sends_the_beat_fx_to_one_deck() {
+    let reg = ControlRegistry::new();
+    let (mut engine, _) = opendj_engine::engine::Engine::new(&reg, 44_100.0);
+    let path = default_mappings_dir()
+        .unwrap()
+        .join("Pioneer-DDJ-FLX4.midi.xml");
+    let mut c = Controller::new("test", Mapping::load(&path).unwrap(), reg.clone()).unwrap();
+    let unit = "[EffectRack1_EffectUnit5]";
+    // Each position (CH1 on 0x94, CH2 on 0x95) routes the Beat FX there
+    // alone; the note off for the position left behind changes nothing.
+    for (off, on, route, target) in [
+        ([0x95, 0x11, 0x00], [0x94, 0x10, 0x7f], 1.0, "Channel1"),
+        ([0x94, 0x10, 0x00], [0x95, 0x11, 0x7f], 2.0, "Channel2"),
+        ([0x95, 0x11, 0x00], [0x94, 0x10, 0x7f], 1.0, "Channel1"),
+    ] {
+        c.receive(&off);
+        c.receive(&on);
+        engine.process(&mut [0.0; 128], 2);
+        assert_eq!(get(&reg, unit, "route"), route);
+        for t in ["Channel1", "Channel2", "Master"] {
+            assert_eq!(
+                get(&reg, unit, &format!("group_[{t}]_enable")),
+                if t == target { 1.0 } else { 0.0 },
+                "{t} after moving to {target}"
+            );
+        }
+    }
+}
+
+/// HOT CUE pads play and light the deck's bank (`hotcue_page`); HOT CUE
+/// pressed again flips it.
+#[test]
+fn ddj_flx4_hot_cue_banks() {
+    let (reg, mut c) = load("Pioneer-DDJ-FLX4.midi.xml");
+    settle(&mut c, 10);
+    // Bank A: pad 1 is hot cue 1, SHIFT + pad 1 deletes it.
+    c.receive(&[0x97, 0x00, 0x7F]);
+    assert_eq!(get(&reg, "[Channel1]", "hotcue_1_activate"), 1.0);
+    c.receive(&[0x97, 0x00, 0x00]);
+    assert_eq!(get(&reg, "[Channel1]", "hotcue_1_activate"), 0.0);
+    c.receive(&[0x98, 0x00, 0x7F]);
+    assert_eq!(get(&reg, "[Channel1]", "hotcue_1_clear"), 1.0);
+    c.receive(&[0x98, 0x00, 0x00]);
+    // HOT CUE again (the pads start in hot cue mode) flips to bank B.
+    c.receive(&[0x90, 0x1B, 0x7F]);
+    c.receive(&[0x90, 0x1B, 0x00]);
+    assert_eq!(get(&reg, "[Channel1]", "hotcue_page"), 1.0);
+    assert_eq!(get(&reg, "[Channel2]", "hotcue_page"), 0.0);
+    c.receive(&[0x97, 0x02, 0x7F]);
+    assert_eq!(get(&reg, "[Channel1]", "hotcue_11_activate"), 1.0);
+    assert_eq!(get(&reg, "[Channel1]", "hotcue_3_activate"), 0.0);
+    c.receive(&[0x97, 0x02, 0x00]);
+    // Pad 3 lights for hot cue 11, with and without SHIFT.
+    c.take_output();
+    reg.get("[Channel1]", "hotcue_11_status").unwrap().set(1.0);
+    settle(&mut c, 5);
+    let out = c.take_output();
+    assert!(out.iter().any(|m| m[..] == [0x97, 0x02, 0x7F]), "{out:x?}");
+    assert!(out.iter().any(|m| m[..] == [0x98, 0x02, 0x7F]), "{out:x?}");
+    // Back to bank A, where hot cue 3 is not set: pad 3 goes dark.
+    reg.get("[Channel1]", "hotcue_page").unwrap().set(0.0);
+    settle(&mut c, 5);
+    let out = c.take_output();
+    assert!(out.iter().any(|m| m[..] == [0x97, 0x02, 0x00]), "{out:x?}");
+    // Deck 2 stays on bank A.
+    c.receive(&[0x99, 0x00, 0x7F]);
+    assert_eq!(get(&reg, "[Channel2]", "hotcue_1_activate"), 1.0);
+    c.receive(&[0x99, 0x00, 0x00]);
+    assert_eq!(c.errors(), Vec::<String>::new());
+}
+
+/// The APC Key 25 mk2 runs the instrument deck and Groove Box: knobs turn
+/// the instrument's knobs (relative steps), the top rows are the Groove
+/// Box's pads, the bottom rows the sequencer's steps, with their lights.
+#[test]
+fn apc_key_25_mk2_instrument_and_groove_box() {
+    let (reg, mut c) = load("Akai APC Key 25 mk2.midi.xml");
+    let set = |g: &str, k: &str, v: f64| reg.get(g, k).unwrap().set(v);
+    set("[Channel2]", "live_input", 3.0);
+    set("[Instrument1]", "num_parameters", 16.0);
+    set("[Groove1]", "enabled", 1.0);
+    settle(&mut c, 60);
+
+    // Knob 1, three steps up, then one down: relative, two's complement.
+    let before = get(&reg, "[Instrument1]", "parameter1");
+    c.receive(&[0xB0, 0x30, 0x03]);
+    c.receive(&[0xB0, 0x30, 0x7F]);
+    let after = get(&reg, "[Instrument1]", "parameter1");
+    assert!((after - before - 0.02).abs() < 1e-9, "{before} -> {after}");
+    // RIGHT: the next knob page, so knob 1 turns knob 9.
+    c.receive(&[0x90, 0x43, 0x7F]);
+    c.receive(&[0x80, 0x43, 0x00]);
+    assert_eq!(get(&reg, "[Instrument1]", "knob_page"), 1.0);
+    let nine = get(&reg, "[Instrument1]", "parameter9");
+    c.receive(&[0xB0, 0x30, 0x05]);
+    assert!(get(&reg, "[Instrument1]", "parameter9") > nine);
+    // VOLUME: the knobs set the Groove Box rows' levels; DEVICE: back.
+    c.receive(&[0x90, 0x44, 0x7F]);
+    reg.get("[Groove1]", "row3_level")
+        .unwrap()
+        .set_parameter(0.5);
+    let level = reg.get("[Groove1]", "row3_level").unwrap().get_parameter();
+    c.receive(&[0xB0, 0x32, 0x7B]);
+    assert!(reg.get("[Groove1]", "row3_level").unwrap().get_parameter() < level);
+    c.receive(&[0x90, 0x47, 0x7F]);
+
+    // Top left pad: Groove Box pad 1; second row's first pad: pad 9.
+    c.receive(&[0x90, 0x20, 0x7F]);
+    assert_eq!(get(&reg, "[Groove1]", "pad1"), 1.0);
+    c.receive(&[0x80, 0x20, 0x00]);
+    assert_eq!(get(&reg, "[Groove1]", "pad1"), 0.0);
+    c.receive(&[0x90, 0x18, 0x7F]);
+    assert_eq!(get(&reg, "[Groove1]", "pad9"), 1.0);
+    c.receive(&[0x80, 0x18, 0x00]);
+    // Third row picks the Groove Box row; SHIFT mutes it.
+    c.receive(&[0x90, 0x14, 0x7F]);
+    assert_eq!(get(&reg, "[Groove1]", "row_selected"), 5.0);
+    c.receive(&[0x90, 0x62, 0x7F]);
+    c.receive(&[0x90, 0x13, 0x7F]);
+    c.receive(&[0x80, 0x62, 0x00]);
+    assert_eq!(get(&reg, "[Groove1]", "row4_mute"), 1.0);
+    // Scene 2: the pads play the sounds.
+    c.receive(&[0x90, 0x53, 0x7F]);
+    assert_eq!(get(&reg, "[Groove1]", "pad_mode"), 1.0);
+    // PLAY starts the Groove Box's deck; SHIFT + PLAY the sequencer.
+    c.receive(&[0x90, 0x5B, 0x7F]);
+    assert_eq!(get(&reg, "[Channel1]", "play"), 1.0);
+    c.receive(&[0x90, 0x62, 0x7F]);
+    c.receive(&[0x90, 0x5B, 0x7F]);
+    c.receive(&[0x80, 0x62, 0x00]);
+    assert_eq!(get(&reg, "[Instrument1]", "seq"), 1.0);
+    // STOP ALL CLIPS stops both.
+    c.receive(&[0x90, 0x51, 0x7F]);
+    assert_eq!(get(&reg, "[Channel1]", "play"), 0.0);
+    assert_eq!(get(&reg, "[Instrument1]", "seq"), 0.0);
+
+    // Bottom rows: the sequencer's steps 1-8 (row 4) and 9-16 (row 5).
+    let on2 = get(&reg, "[Instrument1]", "seq1_on_2");
+    c.receive(&[0x90, 0x09, 0x7F]);
+    assert_ne!(get(&reg, "[Instrument1]", "seq1_on_2"), on2);
+    // A new pattern plays every beat: step 10 starts off.
+    c.receive(&[0x90, 0x01, 0x7F]);
+    assert_eq!(get(&reg, "[Instrument1]", "seq1_on_10"), 1.0);
+    // SHIFT + step 12: the pattern is 12 steps long.
+    c.receive(&[0x90, 0x62, 0x7F]);
+    c.receive(&[0x90, 0x03, 0x7F]);
+    c.receive(&[0x80, 0x62, 0x00]);
+    assert_eq!(get(&reg, "[Instrument1]", "seq1_len"), 12.0);
+
+    // Lights: Groove Box pads from their colours, the knob target button.
+    c.take_output();
+    set("[Groove1]", "pad1_color", 3.0);
+    set("[Groove1]", "pad2_color", 12.0);
+    settle(&mut c, 120);
+    let out = c.take_output();
+    let lit = |m: [u8; 3]| out.iter().any(|o| o[..] == m);
+    assert!(lit([0x96, 0x20, 13]), "{out:x?}");
+    assert!(lit([0x9E, 0x21, 116]), "{out:x?}");
+    c.receive(&[0x90, 0x45, 0x7F]);
+    // Long enough for the 50 ms light timer to come round again.
+    settle(&mut c, 400);
+    let out = c.take_output();
+    let lit = |m: [u8; 3]| out.iter().any(|o| o[..] == m);
+    assert!(
+        lit([0x90, 0x45, 0x01]) && lit([0x90, 0x47, 0x00]),
+        "{out:x?}"
+    );
+    assert_eq!(c.errors(), Vec::<String>::new());
+}
+
+/// The APC mini mk2: faders pick up the instrument's knobs, and its grid
+/// adds Groove Box mutes and the instrument's pads.
+#[test]
+fn apc_mini_mk2_faders_and_grid() {
+    let (reg, mut c) = load("Akai APC mini mk2.midi.xml");
+    let set = |g: &str, k: &str, v: f64| reg.get(g, k).unwrap().set(v);
+    set("[Channel1]", "live_input", 3.0);
+    set("[Instrument1]", "num_parameters", 8.0);
+    set("[Instrument1]", "parameter2", 0.5);
+    set("[Groove2]", "enabled", 1.0);
+    settle(&mut c, 60);
+
+    // Fader 2 far from the knob: nothing, until it reaches it.
+    c.receive(&[0xB0, 0x31, 0x00]);
+    assert_eq!(get(&reg, "[Instrument1]", "parameter2"), 0.5);
+    c.receive(&[0xB0, 0x31, 0x50]);
+    c.receive(&[0xB0, 0x31, 0x7F]);
+    assert_eq!(get(&reg, "[Instrument1]", "parameter2"), 1.0);
+    // Fader 9: the instrument deck's volume, once it picks up.
+    set("[Channel1]", "volume", 0.0);
+    c.receive(&[0xB0, 0x38, 0x00]);
+    c.receive(&[0xB0, 0x38, 0x7F]);
+    assert!(get(&reg, "[Channel1]", "volume") > 0.0);
+
+    // Row 1 (top): Groove Box pads 1-8 on deck 2's Groove Box.
+    c.receive(&[0x90, 0x38, 0x7F]);
+    assert_eq!(get(&reg, "[Groove2]", "pad1"), 1.0);
+    c.receive(&[0x80, 0x38, 0x00]);
+    // Row 4: mute row 3.
+    c.receive(&[0x90, 0x22, 0x7F]);
+    assert_eq!(get(&reg, "[Groove2]", "row3_mute"), 1.0);
+    // Row 5: the sequencer's step 1.
+    let on1 = get(&reg, "[Instrument1]", "seq1_on_1");
+    c.receive(&[0x90, 0x18, 0x7F]);
+    assert_ne!(get(&reg, "[Instrument1]", "seq1_on_1"), on1);
+    // Bottom row: instrument pad 1, held while pressed; row 7: pad 9.
+    c.receive(&[0x90, 0x00, 0x7F]);
+    assert_eq!(get(&reg, "[Instrument1]", "pad_1"), 1.0);
+    c.receive(&[0x80, 0x00, 0x00]);
+    assert_eq!(get(&reg, "[Instrument1]", "pad_1"), 0.0);
+    c.receive(&[0x90, 0x08, 0x7F]);
+    assert_eq!(get(&reg, "[Instrument1]", "pad_9"), 1.0);
+    c.receive(&[0x80, 0x08, 0x00]);
+    // Scene 6: the Groove Box's deck plays; SHIFT + scene 6 records.
+    c.receive(&[0x90, 0x75, 0x7F]);
+    assert_eq!(get(&reg, "[Channel2]", "play"), 1.0);
+    c.receive(&[0x90, 0x7A, 0x7F]);
+    c.receive(&[0x90, 0x75, 0x7F]);
+    c.receive(&[0x80, 0x7A, 0x00]);
+    assert_eq!(get(&reg, "[Groove2]", "record"), 1.0);
+    assert_eq!(get(&reg, "[Channel2]", "play"), 1.0);
+    // Scene 7: the sequencer.
+    c.receive(&[0x90, 0x76, 0x7F]);
+    assert_eq!(get(&reg, "[Instrument1]", "seq"), 1.0);
+    assert_eq!(c.errors(), Vec::<String>::new());
 }

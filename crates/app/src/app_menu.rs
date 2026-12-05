@@ -28,6 +28,8 @@ pub enum Action {
     ExportRekordboxXml,
     ExportMixcloud,
     ExportStemFiles,
+    /// A history set's or recording's tracklist as YouTube chapters.
+    ExportYoutubeChapters,
     RecordMix,
     MiniPlayer,
     KaraokeScreen,
@@ -37,6 +39,9 @@ pub enum Action {
     TallerWaveforms,
     ShorterWaveforms,
     ResetWaveformHeight,
+    /// Opens the waveforms' size and look panel, as a right-click on the
+    /// top bar's waveform icon does.
+    WaveformLook,
     /// The whole guided tour.
     Tour,
     /// One part of the tour, by its place in tour::PART_NAMES.
@@ -58,8 +63,13 @@ pub enum Action {
     CheckForUpdates,
     /// Opens the phone remote's panel.
     Remote,
+    /// Starts or ends Map mode, with the table of what is mapped.
+    MidiMap,
     /// Plays a Live set's clips on the Session channel.
     OpenLiveSet,
+    /// Fills the screen with the window, or gives the screen back; F11.
+    /// Windows and Linux only: macOS has its own item and green button.
+    FullScreen,
 }
 
 /// The tour's parts and the tutorials, in Help's order.
@@ -83,11 +93,15 @@ const _: () = assert!(TUTORIALS.len() == crate::tutorials::TUTORIALS.len());
 /// The setting Check for Updates ticks.
 pub const UPDATE_CHECK: &str = "update_check";
 
+/// View › Full Screen's titles, as the window is and isn't.
+const FULL_SCREEN: &str = "Enter Full Screen";
+const EXIT_FULL_SCREEN: &str = "Exit Full Screen";
+
 /// Where the user guide is.
 const USER_GUIDE: &str = "https://opendj.app/docs";
 
 impl Action {
-    const ALL: [Action; 36] = [
+    const ALL: [Action; 40] = [
         Action::Settings,
         Action::Quit,
         Action::Undo,
@@ -125,6 +139,10 @@ impl Action {
         // Last, so the other items keep their numbers.
         Action::Remote,
         Action::OpenLiveSet,
+        Action::WaveformLook,
+        Action::ExportYoutubeChapters,
+        Action::MidiMap,
+        Action::FullScreen,
     ];
 
     /// Its number, as the ☰ menu and the macOS menu items carry it.
@@ -164,14 +182,17 @@ impl Action {
                 | Action::OpenLiveSet
                 | Action::RecordMix
                 | Action::Remote
+                | Action::MidiMap
                 | Action::MiniPlayer
                 | Action::KaraokeScreen
+                | Action::FullScreen
                 | Action::ZoomIn
                 | Action::ZoomOut
                 | Action::ResetZoom
                 | Action::TallerWaveforms
                 | Action::ShorterWaveforms
                 | Action::ResetWaveformHeight
+                | Action::WaveformLook
         )
     }
 }
@@ -220,6 +241,13 @@ pub const MENUS: &[Menu] = &[
                 title: "Remote…",
                 key: None,
             },
+            // Map mode, with the table of what the controller has mapped;
+            // also in the MASTER panel.
+            Entry::Item {
+                action: Action::MidiMap,
+                title: "MIDI Map",
+                key: Some("l"),
+            },
             Entry::Separator,
             Entry::Submenu {
                 title: "Export",
@@ -253,6 +281,11 @@ pub const MENUS: &[Menu] = &[
                     Entry::Item {
                         action: Action::ExportMixcloud,
                         title: "Mixcloud…",
+                        key: None,
+                    },
+                    Entry::Item {
+                        action: Action::ExportYoutubeChapters,
+                        title: "YouTube Chapters…",
                         key: None,
                     },
                 ],
@@ -292,6 +325,12 @@ pub const MENUS: &[Menu] = &[
                 title: "Karaoke Screen",
                 key: None,
             },
+            // F11, the window's key; the line shows it (see entries).
+            Entry::Item {
+                action: Action::FullScreen,
+                title: FULL_SCREEN,
+                key: None,
+            },
             Entry::Separator,
             // The large waveforms' zoom. ⌘= / ⌘− / ⌘0 (Ctrl elsewhere) are
             // the window's keys; a key here too would zoom twice on macOS.
@@ -326,6 +365,12 @@ pub const MENUS: &[Menu] = &[
             Entry::Item {
                 action: Action::ResetWaveformHeight,
                 title: "Reset Waveform Height",
+                key: None,
+            },
+            Entry::Separator,
+            Entry::Item {
+                action: Action::WaveformLook,
+                title: "Waveform Look…",
                 key: None,
             },
         ],
@@ -439,6 +484,26 @@ pub const APP_ITEMS: &[Entry] = &[
     },
 ];
 
+/// Whether this build has `action`: openDJ Lite leaves out the remote,
+/// Live sets, the karaoke screen, exports other than M3U8 and the
+/// update check (the App Store updates it).
+fn in_edition(action: Action) -> bool {
+    !crate::edition::LITE
+        || !matches!(
+            action,
+            Action::OpenLiveSet
+                | Action::Remote
+                | Action::ExportUsb
+                | Action::ExportSpotify
+                | Action::ExportRekordboxXml
+                | Action::ExportMixcloud
+                | Action::ExportStemFiles
+                | Action::ExportYoutubeChapters
+                | Action::KaraokeScreen
+                | Action::CheckForUpdates
+        )
+}
+
 /// The entries this platform shows, without separators left at either end
 /// or doubled where items were left out.
 pub fn shown(entries: &'static [Entry]) -> Vec<&'static Entry> {
@@ -446,6 +511,12 @@ pub fn shown(entries: &'static [Entry]) -> Vec<&'static Entry> {
     for e in entries {
         match e {
             Entry::Submenu { entries, .. } if shown(entries).is_empty() => {}
+            Entry::Item { action, .. } if !in_edition(*action) => {}
+            // macOS adds Enter Full Screen to View itself (⌃⌘F).
+            Entry::Item {
+                action: Action::FullScreen,
+                ..
+            } if cfg!(target_os = "macos") => {}
             Entry::Separator if out.last().is_none_or(|l| matches!(l, Entry::Separator)) => {}
             _ => out.push(e),
         }
@@ -493,6 +564,7 @@ pub fn entries() -> Vec<MenuEntry> {
                         // A tutorial: ticked once done, else how long it takes.
                         (_, Some(t)) if crate::tutorials::done(t.id) => "✓".into(),
                         (_, Some(t)) => format!("{} min", t.minutes).into(),
+                        _ if *action == Action::FullScreen => "F11".into(),
                         _ => key.map(shortcut_text).unwrap_or_default().into(),
                     };
                     line.enabled = enabled;
@@ -575,6 +647,7 @@ pub fn install(app: &AppWindow) {
     ui.set_entries(ModelRc::from(lines.clone()));
     ui.set_shown(!cfg!(target_os = "macos"));
     ui.set_quit_action(Action::Quit.id());
+    ui.set_full_screen_action(Action::FullScreen.id());
     LINES.with(|l| *l.borrow_mut() = Some(lines));
     let weak = app.as_weak();
     ui.on_activated(move |id| {
@@ -620,8 +693,28 @@ pub fn run(app: &AppWindow, action: Action) {
             .invoke_export_stem_files(app.get_current_folder()),
         // The mixed set picked in Recordings.
         Action::ExportMixcloud => crate::export_mixcloud(app),
+        // The history set picked in the sidebar, or the mixed set picked
+        // in Recordings.
+        Action::ExportYoutubeChapters => app
+            .global::<LibraryEdit>()
+            .invoke_export_youtube_chapters(app.get_current_folder(), app.get_current_track()),
         // [Recording],toggle_recording, as the REC button and controllers.
         Action::MiniPlayer => app.invoke_mini_player(),
+        Action::FullScreen => {
+            let window = app.window();
+            let full = !window.is_fullscreen();
+            window.set_fullscreen(full);
+            let title = if full { EXIT_FULL_SCREEN } else { FULL_SCREEN };
+            set_item(action, Some(title), true);
+        }
+        Action::MidiMap => {
+            let map = app.global::<crate::MapMode>();
+            if map.get_active() {
+                map.invoke_done();
+            } else {
+                map.invoke_start();
+            }
+        }
         Action::KaraokeScreen => {
             let lyrics = app.global::<crate::LyricsUi>();
             lyrics.invoke_set_karaoke(!lyrics.get_karaoke());
@@ -666,6 +759,10 @@ pub fn run(app: &AppWindow, action: Action) {
             let on = !crate::settings::flag(UPDATE_CHECK, true);
             crate::settings::set(UPDATE_CHECK, serde_json::json!(on));
             set_checked(action, on);
+        }
+        Action::WaveformLook => {
+            let look = app.global::<crate::WaveLook>();
+            look.set_open_requests(look.get_open_requests() + 1);
         }
         Action::Remote => {
             let remote = app.global::<crate::RemoteUi>();
@@ -758,14 +855,23 @@ pub struct Exports {
     pub mixcloud: bool,
     pub rekordbox: bool,
     pub stems: bool,
+    pub youtube: bool,
 }
 
 /// Greys File › Export's items out or back in.
 pub fn set_exports(e: Exports) {
     thread_local! {
-        static LAST: std::cell::Cell<Option<[bool; 6]>> = const { std::cell::Cell::new(None) };
+        static LAST: std::cell::Cell<Option<[bool; 7]>> = const { std::cell::Cell::new(None) };
     }
-    let now = [e.m3u, e.usb, e.spotify, e.mixcloud, e.rekordbox, e.stems];
+    let now = [
+        e.m3u,
+        e.usb,
+        e.spotify,
+        e.mixcloud,
+        e.rekordbox,
+        e.stems,
+        e.youtube,
+    ];
     if LAST.with(|l| l.replace(Some(now))) == Some(now) {
         return;
     }
@@ -775,6 +881,7 @@ pub fn set_exports(e: Exports) {
     set_item(Action::ExportMixcloud, None, e.mixcloud);
     set_item(Action::ExportRekordboxXml, None, e.rekordbox);
     set_item(Action::ExportStemFiles, None, e.stems);
+    set_item(Action::ExportYoutubeChapters, None, e.youtube);
 }
 
 fn default_title(action: Action) -> String {
@@ -806,6 +913,22 @@ mod tests {
         }
         assert_eq!(Action::from_id(-1), None);
         assert_eq!(Action::from_id(99), None);
+    }
+
+    #[test]
+    fn full_screen_is_in_view_with_f11_off_macos() {
+        let lines = entries();
+        let line = lines.iter().find(|l| l.action == Action::FullScreen.id());
+        if cfg!(target_os = "macos") {
+            assert!(line.is_none());
+        } else {
+            let line = line.unwrap();
+            assert_eq!(
+                (line.text.as_str(), line.hint.as_str()),
+                (FULL_SCREEN, "F11")
+            );
+            assert_eq!(MENUS[line.menu as usize].title, "View");
+        }
     }
 
     #[test]
@@ -853,7 +976,7 @@ mod tests {
             .iter()
             .filter(|l| l.parent == export as i32 && l.kind == 0)
             .collect();
-        assert_eq!(inside.len(), 6);
+        assert_eq!(inside.len(), 7);
         // Settings… and Quit sit in the ☰ list itself, under the menus.
         for a in [Action::Settings, Action::Quit] {
             let line = lines.iter().find(|l| l.action == a.id()).unwrap();

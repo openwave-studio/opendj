@@ -43,6 +43,9 @@ pub enum Style {
     /// the stem levels a [`GpuTrack`] has (see [`Extras`]); [`Style::Rgb`]
     /// for a track without them.
     Stems,
+    /// One tint (the palette's `low`) shaded from dim where the lows lead
+    /// to near white where the highs do: the Wave panel's Mono.
+    Tone,
 }
 
 /// Stems a waveform draws at most, as the engine plays them.
@@ -145,7 +148,8 @@ pub struct Frame {
     /// Where a loop being marked out starts (after loop in, before loop
     /// out); drawn up to the play position.
     pub loop_marking: Option<f64>,
-    pub hotcues: [Option<f64>; 8],
+    /// Hot cues 1 to 16.
+    pub hotcues: [Option<f64>; 16],
     /// Where the silent playhead is while slip mode holds the track
     /// elsewhere; drawn as a ghost play line.
     pub slip: Option<f64>,
@@ -163,6 +167,72 @@ pub struct Frame {
     /// ("DROP · 124"). The overview draws a tick along its top at each.
     /// At most [`MAX_TEMPOS`].
     pub tempos: Vec<TempoLabel>,
+    /// Where a track that changes key moves to another, earliest first:
+    /// the scrolling waveform puts the new key on the phrase flag within
+    /// [`KEY_MERGE_SECONDS`], else on a tab of its own; the overview draws
+    /// a tick in the key's colour along its top. At most [`MAX_KEYS`].
+    pub keys: Vec<KeyLabel>,
+}
+
+/// Key labels the shader draws at once: a track has few key changes.
+pub const MAX_KEYS: usize = 16;
+
+/// How near a phrase start, in seconds, a key label joins its flag (key
+/// changes snap to phrase starts, so they meet exactly or not at all).
+pub const KEY_MERGE_SECONDS: f64 = 0.05;
+
+/// The characters a key label can use, after the digits: Camelot ("3B"),
+/// Open Key ("4d", "11m") and note names ("D#", "Bbm").
+const KEY_GLYPHS: [char; 11] = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'm', 'd', '#', 'b'];
+
+/// A key label: where the key changes, the new key as the settings write it
+/// (up to four of the digits and [`KEY_GLYPHS`]), and its number on the
+/// Camelot wheel (1 to 12), which picks its colour.
+#[derive(Clone, Debug, PartialEq)]
+pub struct KeyLabel {
+    pub seconds: f64,
+    pub text: String,
+    pub wheel: u8,
+}
+
+impl KeyLabel {
+    /// The value the shader draws: up to four glyphs of five bits (0-9 the
+    /// digits, then [`KEY_GLYPHS`]), their count at bit 20, the wheel
+    /// number at bit 24, and the top bit set; 0 for nothing drawable.
+    fn code(&self) -> u32 {
+        let glyphs: Vec<u32> = self
+            .text
+            .chars()
+            .filter_map(|c| match c {
+                '0'..='9' => Some(c as u32 - '0' as u32),
+                _ => KEY_GLYPHS
+                    .iter()
+                    .position(|&g| g == c)
+                    .map(|i| 10 + i as u32),
+            })
+            .take(4)
+            .collect();
+        if glyphs.is_empty() {
+            return 0;
+        }
+        let mut code = 1 << 31 | (glyphs.len() as u32) << 20 | (self.wheel.min(12) as u32) << 24;
+        for (i, g) in glyphs.iter().enumerate() {
+            code |= g << (5 * i);
+        }
+        code
+    }
+}
+
+/// Which phrase each key label joins (an index into `phrases`), if any.
+pub fn key_phrases(phrases: &[(f64, PhraseKind)], keys: &[KeyLabel]) -> Vec<Option<usize>> {
+    keys.iter()
+        .map(|k| {
+            phrases
+                .iter()
+                .take(MAX_PHRASES)
+                .position(|(s, _)| (s - k.seconds).abs() <= KEY_MERGE_SECONDS)
+        })
+        .collect()
 }
 
 /// Tempo labels the shader draws at once: those in and around the view.
@@ -255,9 +325,11 @@ impl PhraseKind {
     }
 }
 
-/// Tempo sections the shader draws at once: enough for any view, since a
-/// section is at least a few beats long.
-pub const GRID_SECTIONS: usize = 4;
+/// Tempo sections the shader draws at once. A section is at least four
+/// beats long, so the widest zoom (about 75 s) can hold dozens of them on a
+/// drifting grid: with too few, the grid past the last one was drawn at its
+/// tempo and slid each time the play position crossed into a new section.
+pub const GRID_SECTIONS: usize = 64;
 
 /// Where a stretch of steady beats starts, its tempo, and the number of its
 /// first beat (beat 0 is a bar line, then every fourth).
@@ -307,11 +379,11 @@ struct Params {
     mid_color: [f32; 4],
     high_color: [f32; 4],
     background: [f32; 4],
-    hotcues: [[f32; 4]; 2],
-    grid_start: [f32; 4],
-    grid_beat: [f32; 4],
-    grid_index: [f32; 4],
-    grid_bar: [f32; 4],
+    hotcues: [[f32; 4]; 4],
+    grid_start: [[f32; 4]; GRID_SECTIONS / 4],
+    grid_beat: [[f32; 4]; GRID_SECTIONS / 4],
+    grid_index: [[f32; 4]; GRID_SECTIONS / 4],
+    grid_bar: [[f32; 4]; GRID_SECTIONS / 4],
     /// The text atlas: cell width and height, the digits' advance and
     /// height, in atlas pixels.
     digit: [f32; 4],
@@ -390,8 +462,20 @@ struct Params {
     /// The scope right of the play line: [`SCOPE_POINTS`] samples, oldest
     /// first, from -1 to 1.
     scope: [[f32; 4]; SCOPE_POINTS / 4],
-    /// x: the scope's backdrop (see [`ScopeBackdrop`]).
+    /// x: the scope's backdrop (see [`ScopeBackdrop`]); y: 1 to scroll in
+    /// whole pixels (see [`SNAP_PIXELS_PER_SECOND`]).
     look_extra: [f32; 4],
+    /// The key a phrase's flag shows after its name (see [`KeyLabel::code`]),
+    /// 0 for none.
+    phrase_key: [[u32; 4]; MAX_PHRASES / 4],
+    /// Each key label drawn on its own: where it is, in slices, and its
+    /// value; `key_count[0]` of them.
+    key_at: [[f32; 4]; MAX_KEYS / 4],
+    key_value: [[u32; 4]; MAX_KEYS / 4],
+    key_count: [u32; 4],
+    /// Each glyph's advance in the text atlas, in atlas pixels: the digits,
+    /// then [`KEY_GLYPHS`].
+    glyph_advance: [[f32; 4]; 6],
 }
 
 /// The colours [`MarkKind::Level`]'s `color` 1 to 8 picks, as sRGB hex.
@@ -1169,6 +1253,7 @@ impl WaveformView {
                 Style::Mono => 2,
                 Style::Blue => 3,
                 Style::Stems => 4,
+                Style::Tone => 5,
             },
             scale,
             spread: DIGIT_SPREAD,
@@ -1176,11 +1261,11 @@ impl WaveformView {
             mid_color: self.palette.mid,
             high_color: self.palette.high,
             background: self.palette.background,
-            hotcues: [[-1.0; 4]; 2],
-            grid_start: [0.0; 4],
-            grid_beat: [0.0; 4],
-            grid_index: [0.0; 4],
-            grid_bar: [0.0; 4],
+            hotcues: [[-1.0; 4]; 4],
+            grid_start: [[0.0; 4]; GRID_SECTIONS / 4],
+            grid_beat: [[0.0; 4]; GRID_SECTIONS / 4],
+            grid_index: [[0.0; 4]; GRID_SECTIONS / 4],
+            grid_bar: [[0.0; 4]; GRID_SECTIONS / 4],
             digit: renderer.digits.metrics,
             level_offset: track.map_or([[0; 4]; 4], |t| t.level_offset),
             level_len: track.map_or([[0; 4]; 4], |t| t.level_len),
@@ -1223,6 +1308,11 @@ impl WaveformView {
             look_color: [0.0; 4],
             scope: [[0.0; 4]; SCOPE_POINTS / 4],
             look_extra: [0.0; 4],
+            phrase_key: [[0; 4]; MAX_PHRASES / 4],
+            key_at: [[0.0; 4]; MAX_KEYS / 4],
+            key_value: [[0; 4]; MAX_KEYS / 4],
+            key_count: [0; 4],
+            glyph_advance: renderer.digits.glyphs,
         };
         if self.mode == Mode::Scrolling && self.live {
             match self.live_look {
@@ -1277,6 +1367,10 @@ impl WaveformView {
                 Mode::Overview => num_bins as f64 / w as f64,
             };
             params.bins_per_pixel = bins_per_pixel as f32;
+            // Whole pixels only where the picture moves a few a frame.
+            if bins_per_second / bins_per_pixel >= SNAP_PIXELS_PER_SECOND {
+                params.look_extra[1] = 1.0;
+            }
             let play_bin = f.play_seconds * bins_per_second;
             // Not rounded to whole pixels: the shader keeps each column on the
             // same slices and moves the picture smoothly between pixels.
@@ -1285,11 +1379,13 @@ impl WaveformView {
                 if section.bpm <= 0.0 {
                     break;
                 }
-                params.grid_start[k] = to_bin(section.seconds);
-                params.grid_beat[k] = to_bin(60.0 / section.bpm);
+                let (r, c) = (k / 4, k % 4);
+                params.grid_start[r][c] = to_bin(section.seconds);
+                params.grid_beat[r][c] = to_bin(60.0 / section.bpm);
                 // Only the bar position matters, which keeps the float exact.
-                params.grid_index[k] = section.beat.rem_euclid(4.0) as f32;
-                params.grid_bar[k] = ((section.beat - f.first_bar_beat) / 4.0).floor() as f32 + 1.0;
+                params.grid_index[r][c] = section.beat.rem_euclid(4.0) as f32;
+                params.grid_bar[r][c] =
+                    ((section.beat - f.first_bar_beat) / 4.0).floor() as f32 + 1.0;
                 params.grid_count = k as u32 + 1;
             }
             params.cue_bin = f.cue.map(to_bin).unwrap_or(-1.0);
@@ -1334,6 +1430,30 @@ impl WaveformView {
                 }
                 params.tempo_count[0] = n as u32;
             }
+            // Key labels: on the overview a tick along the top; scrolling,
+            // on a phrase flag or a tab of their own.
+            let joins = if self.mode == Mode::Overview {
+                vec![None; f.keys.len()]
+            } else {
+                key_phrases(&f.phrases, &f.keys)
+            };
+            let mut n = 0;
+            for (key, join) in f.keys.iter().zip(joins) {
+                let code = key.code();
+                if code == 0 {
+                    continue;
+                }
+                match join {
+                    Some(i) => params.phrase_key[i / 4][i % 4] = code,
+                    None if n < MAX_KEYS => {
+                        params.key_at[n / 4][n % 4] = to_bin(key.seconds);
+                        params.key_value[n / 4][n % 4] = code;
+                        n += 1;
+                    }
+                    None => {}
+                }
+            }
+            params.key_count[0] = n as u32;
             if let Some(l) = &self.lanes {
                 for (i, m) in l.marks.iter().take(MAX_MARKS).enumerate() {
                     params.marks[i] =
@@ -1417,10 +1537,19 @@ impl WaveformView {
             return;
         };
         // The column at the left edge, as the shader's view_bin() snaps
-        // the picture (WGSL's round() rounds halves to even).
+        // the picture (WGSL's round() rounds halves to even), or the one
+        // under it while it glides between pixels; then each pixel also
+        // reads the column after its own.
         let cx = params.size[0] * params.needle;
-        let first = (params.play_bin / w - cx).round_ties_even() as i64;
-        let count = (self.size.0 as usize).min((DETAIL_ROW * DETAIL_ROWS) as usize);
+        let at = params.play_bin / w - cx;
+        let snapped = params.look_extra[1] > 0.5;
+        let first = if snapped {
+            at.round_ties_even()
+        } else {
+            at.floor()
+        } as i64;
+        let count =
+            (self.size.0 as usize + usize::from(!snapped)).min((DETAIL_ROW * DETAIL_ROWS) as usize);
         let cols = self.detail.update(first, count, w, bins_per_second);
         let rows = count.div_ceil(DETAIL_ROW as usize);
         self.detail_upload.clear();
@@ -1446,6 +1575,7 @@ impl WaveformView {
                 depth_or_array_layers: 1,
             },
         );
+        // Faded in zoomed right in (`close_zoom` in the shader).
         params.detail = 1.0;
         params.detail_scale = 1.0 / top;
     }
@@ -1458,6 +1588,12 @@ const DETAIL_ROWS: u32 = 4;
 /// The real wave is drawn below this many slices a pixel, fading in to
 /// 1 (`close_zoom` in the shader).
 const DETAIL_FROM_BINS_PER_PIXEL: f32 = 4.0;
+/// Scrolling at least this many screen pixels a second of track, the
+/// picture moves in whole pixels, crisp each frame. Slower (the widest
+/// zooms, under about two pixels a frame) whole pixels came unevenly, one
+/// frame in three or four standing still, each deck on different frames,
+/// so the waveforms seemed to shake: there it glides between pixels.
+const SNAP_PIXELS_PER_SECOND: f64 = 120.0;
 
 fn detail_texture(device: &wgpu::Device, width: u32, height: u32) -> wgpu::Texture {
     device.create_texture(&wgpu::TextureDescriptor {
@@ -1576,6 +1712,8 @@ struct DigitAtlas {
     size: [f32; 2],
     /// Each phrase name's width, from its row's left edge plus the spread.
     words: [[f32; 4]; 2],
+    /// Each glyph's advance (the digits, then [`KEY_GLYPHS`]).
+    glyphs: [[f32; 4]; 6],
 }
 
 impl DigitAtlas {
@@ -1627,6 +1765,10 @@ impl DigitAtlas {
         for (i, w) in atlas.words.iter().enumerate() {
             words[i / 4][i % 4] = *w;
         }
+        let mut glyphs = [[0.0; 4]; 6];
+        for (i, w) in atlas.glyphs.iter().enumerate() {
+            glyphs[i / 4][i % 4] = *w;
+        }
         Self {
             view: texture.create_view(&wgpu::TextureViewDescriptor::default()),
             sampler,
@@ -1638,6 +1780,7 @@ impl DigitAtlas {
             ],
             size: [width as f32, height as f32],
             words,
+            glyphs,
         }
     }
 }
@@ -1653,6 +1796,8 @@ struct TextField {
     advance: f32,
     digit_h: f32,
     words: [f32; 7],
+    /// Each glyph's advance: the digits, then [`KEY_GLYPHS`].
+    glyphs: [f32; 21],
 }
 
 /// Rasterizes the digits and the phrase names and turns them into a
@@ -1671,6 +1816,12 @@ fn text_field() -> TextField {
         )
     };
     let digits: Vec<Option<OutlinedGlyph>> = ('0'..='9').map(|c| glyph(c, 0.0)).collect();
+    // The key labels' letters, a cell each on the row after the names.
+    let letters: Vec<Option<OutlinedGlyph>> = KEY_GLYPHS.iter().map(|&c| glyph(c, 0.0)).collect();
+    let mut glyph_advance = [0.0f32; 21];
+    for (i, c) in ('0'..='9').chain(KEY_GLYPHS).enumerate() {
+        glyph_advance[i] = scaled.h_advance(scaled.glyph_id(c));
+    }
     // Each name laid out with its advances and kerning.
     let mut words: Vec<(Vec<OutlinedGlyph>, f32)> = Vec::new();
     for kind in PhraseKind::ALL {
@@ -1699,13 +1850,15 @@ fn text_field() -> TextField {
     let wbottom = words
         .iter()
         .flat_map(|(g, _)| g.iter().map(|g| g.px_bounds().max.y))
+        .chain(letters.iter().flatten().map(|g| g.px_bounds().max.y))
         .fold(bottom, f32::max);
     let pad = DIGIT_SPREAD as usize;
-    let cell_w = advance.ceil() as usize + 2 * pad;
+    // Cells wide enough for the widest letter (an m).
+    let cell_w = glyph_advance.iter().fold(advance, |a, &b| a.max(b)).ceil() as usize + 2 * pad;
     let cell_h = (wbottom - top).ceil() as usize + 2 * pad;
     let widest = words.iter().map(|(_, w)| *w).fold(0.0, f32::max);
-    let width = (cell_w * 10).max(widest.ceil() as usize + 2 * pad);
-    let height = cell_h * (1 + words.len());
+    let width = (cell_w * KEY_GLYPHS.len().max(10)).max(widest.ceil() as usize + 2 * pad);
+    let height = cell_h * (2 + words.len());
     let mut cover = vec![0f32; width * height];
     let mut draw = |g: &OutlinedGlyph, left: f32, row: usize| {
         let r = g.px_bounds();
@@ -1725,6 +1878,11 @@ fn text_field() -> TextField {
     for (i, (glyphs, _)) in words.iter().enumerate() {
         for g in glyphs {
             draw(g, DIGIT_SPREAD, i + 1);
+        }
+    }
+    for (i, g) in letters.iter().enumerate() {
+        if let Some(g) = g {
+            draw(g, (i * cell_w) as f32 + DIGIT_SPREAD, 1 + words.len());
         }
     }
     // Then the distance to the nearest pixel on the other side of the edge,
@@ -1768,6 +1926,7 @@ fn text_field() -> TextField {
         advance,
         digit_h,
         words: widths,
+        glyphs: glyph_advance,
     }
 }
 
@@ -1806,10 +1965,10 @@ mod tests {
     #[test]
     fn the_atlas_holds_the_digits_and_every_phrase_name() {
         let t = text_field();
-        assert_eq!(t.height, t.cell_h * 8);
-        assert!(t.width >= t.cell_w * 10);
+        assert_eq!(t.height, t.cell_h * 9);
+        assert!(t.width >= t.cell_w * 11);
         // Every row has some ink, and each name fits the atlas.
-        for row in 0..8 {
+        for row in 0..9 {
             let ink = (row * t.cell_h..(row + 1) * t.cell_h)
                 .flat_map(|y| t.field[y * t.width..(y + 1) * t.width].iter())
                 .any(|&v| v > 128);
@@ -1820,5 +1979,27 @@ mod tests {
         }
         // CHORUS is the widest name, DROP the narrowest.
         assert!(t.words[5] > t.words[2]);
+        // Every key glyph is in the font, and an m is wider than a 1.
+        assert!(t.glyphs.iter().all(|&w| w > 0.0));
+        assert!(t.glyphs[10 + 7] > t.glyphs[1]);
+    }
+
+    #[test]
+    fn key_labels_pack_their_glyphs_and_colour() {
+        let k = |t: &str| {
+            KeyLabel {
+                seconds: 0.0,
+                text: t.into(),
+                wheel: 3,
+            }
+            .code()
+        };
+        let c = k("12B");
+        assert_eq!(c >> 31, 1);
+        assert_eq!((c >> 20) & 0xf, 3);
+        assert_eq!((c >> 24) & 0xf, 3);
+        assert_eq!([c & 31, (c >> 5) & 31, (c >> 10) & 31], [1, 2, 11]);
+        assert_eq!((k("Bbm") >> 10) & 31, 10 + 7);
+        assert_eq!(k("?"), 0);
     }
 }
