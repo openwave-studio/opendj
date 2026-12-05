@@ -2874,13 +2874,6 @@ mod time_tests {
 /// How long an alert stays on screen.
 const ALERT_SECONDS: Duration = Duration::from_secs(8);
 
-/// A deck's playing speed from its tempo fader (`rate`), range and
-/// direction, as the engine works it out.
-pub(crate) fn speed(rate: &ControlHandle, range: &ControlHandle, dir: &ControlHandle) -> f64 {
-    let dir = if dir.get() < 0.0 { -1.0 } else { 1.0 };
-    1.0 + rate.get() * range.get() * dir
-}
-
 pub(crate) fn fmt_time(seconds: f64) -> String {
     // Round to tenths first, so 479.96 s reads 8:00.0 rather than 7:60.0.
     let tenths = (seconds.max(0.0) * 10.0).round() as u64;
@@ -2922,9 +2915,11 @@ struct DeckHandles {
     /// Non-zero on the sync leader.
     sync_leader: ControlHandle,
     playposition: ControlHandle,
-    rate: ControlHandle,
     rate_range: ControlHandle,
     rate_dir: ControlHandle,
+    /// How fast the deck plays, from the engine: a synced deck can go past
+    /// its tempo fader's range, so the fader alone can't say.
+    speed: ControlHandle,
     bpm: ControlHandle,
     cue_point: ControlHandle,
     loop_enabled: ControlHandle,
@@ -2982,9 +2977,9 @@ impl Decks {
                     .expect("looper control"),
                 sync_leader: c("sync_leader"),
                 playposition: c("playposition"),
-                rate: c("rate"),
                 rate_range: c("rateRange"),
                 rate_dir: c("rate_dir"),
+                speed: c("speed"),
                 bpm: c("bpm"),
                 cue_point: c("cue_point"),
                 loop_enabled: c("loop_enabled"),
@@ -3029,11 +3024,7 @@ impl Decks {
                 .collect(),
         );
         let range = format!("{:.0}%", h.rate_range.get() * 100.0).into();
-        let rate = format!(
-            "{:+.1}%",
-            (speed(&h.rate, &h.rate_range, &h.rate_dir) - 1.0) * 100.0
-        )
-        .into();
+        let rate = format!("{:+.1}%", (h.speed.get() - 1.0) * 100.0).into();
         let Some(t) = track else {
             return DeckInfo {
                 rate,
@@ -3197,13 +3188,15 @@ impl Decks {
             play_seconds,
             // Show more of the track when it plays faster, so synced decks'
             // beats are the same distance apart on screen.
-            visible_seconds: seconds * speed(&h.rate, &h.rate_range, &h.rate_dir),
+            visible_seconds: seconds * h.speed.get(),
             duration: t.duration,
             first_bar_beat: first_bar_beat(t),
             grid: if t.grid.is_empty() {
                 steady_grid(t.bpm, t.first_beat)
             } else {
-                let half = seconds.max(VISIBLE_SECONDS) * 2.0;
+                // The sections across the whole view, whichever side of it
+                // the play line is on.
+                let half = (seconds * h.speed.get()).max(VISIBLE_SECONDS) * 1.1;
                 t.grid
                     .sections_in::<GRID_SECTIONS>(play_seconds - half, play_seconds + half)
                     .map(|s| s.map(|(seconds, bpm, beat)| GridSection { seconds, bpm, beat }))
@@ -3374,7 +3367,7 @@ impl Gpu {
         let lead = leader.and_then(|(l, seconds)| Some((tracks[l].as_ref()?, l, seconds)));
         let lead_speed = |l: usize| {
             let h = &decks.0[l];
-            speed(&h.rate, &h.rate_range, &h.rate_dir)
+            h.speed.get()
         };
         let grid = lead.map_or([None; GRID_SECTIONS], |(t, l, seconds)| {
             live_trace::track_grid(t, seconds, lead_speed(l), w.play_seconds)
@@ -3612,7 +3605,7 @@ impl Gpu {
             // The phase meter: this deck against the leading deck.
             let fader = |x: usize| {
                 let h = &decks.0[x];
-                crate::speed(&h.rate, &h.rate_range, &h.rate_dir)
+                h.speed.get()
             };
             let phase = match (tracks[d].as_ref(), leader) {
                 (Some(_), Some(l)) if l == d => PhaseMeter::Master,
