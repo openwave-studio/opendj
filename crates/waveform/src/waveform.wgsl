@@ -50,7 +50,7 @@ struct Params {
     half: u32,                         // 1: drawn from the bottom edge up
     grid_edit: u32,                    // 1: the grid is being edited: drawn louder, over the waveform too
     needle: f32,                       // scrolling: where the play line is, as a fraction of the width
-    detail: f32,                       // 1: the detail texture holds this frame's columns of real audio (zoomed in); 2: at every zoom (Real wave)
+    detail: f32,                       // 1: the detail texture holds this frame's columns of real audio (zoomed in)
     detail_scale: f32,                 // 1 / the track's loudest sample, as the summary is scaled
     lane_tint: vec4<u32>,              // bit n: row n tinted (a scale note)
     mark_color: vec4<f32>,
@@ -1250,9 +1250,7 @@ fn fs_main(@builtin(position) frag: vec4<f32>) -> @location(0) vec4<f32> {
             let summary = mix(wave(color, cols.a, bin, d, span), wave(color, cols.b, bin, d, span), cols.t);
             // Zoomed right in, the real wave takes over from the summary.
             var real = summary;
-            // Real wave (detail 2) draws it at every zoom it was read for.
-            let k_close = select(close_zoom(), 1.0, p.detail > 1.5);
-            let k_detail = select(0.0, k_close, p.detail > 0.5 && p.style != 1u);
+            let k_detail = select(0.0, close_zoom(), p.detail > 0.5 && p.style != 1u);
             if (k_detail > 0.0) {
                 let mm = detail_at(x);
                 if (mm.x <= mm.y) {

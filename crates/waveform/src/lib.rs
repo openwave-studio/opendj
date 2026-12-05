@@ -1037,9 +1037,6 @@ pub struct WaveformView {
     detail: detail::Columns,
     detail_texture: wgpu::Texture,
     detail_upload: Vec<[f32; 2]>,
-    /// Draws the real wave at every zoom, not only zoomed right in (see
-    /// [`WaveformView::set_real_wave`]).
-    real_wave: bool,
 }
 
 impl WaveformView {
@@ -1078,16 +1075,7 @@ impl WaveformView {
             detail: detail::Columns::default(),
             detail_texture,
             detail_upload: Vec::new(),
-            real_wave: false,
         }
-    }
-
-    /// The Wave panel's Shape: Real wave draws a scrolling view from the
-    /// track's own samples at every zoom up to [`REAL_WAVE_MAX_BINS_PER_PIXEL`]
-    /// (each column from its lowest to its highest sample, never
-    /// mirrored); otherwise only zoomed right in. Overviews ignore it.
-    pub fn set_real_wave(&mut self, on: bool) {
-        self.real_wave = on;
     }
 
     /// The track's audio, for drawing the real wave when a scrolling view
@@ -1534,8 +1522,7 @@ impl WaveformView {
                 && !self.live
                 && self.style != Style::Bands
                 && !stems
-                && (w < DETAIL_FROM_BINS_PER_PIXEL
-                    || (self.real_wave && w < REAL_WAVE_MAX_BINS_PER_PIXEL))
+                && w < DETAIL_FROM_BINS_PER_PIXEL
                 && w > 0.0
         }) else {
             return;
@@ -1570,8 +1557,8 @@ impl WaveformView {
                 depth_or_array_layers: 1,
             },
         );
-        // 2: drawn at every zoom (Real wave); 1: faded in zoomed right in.
-        params.detail = if self.real_wave { 2.0 } else { 1.0 };
+        // Faded in zoomed right in (`close_zoom` in the shader).
+        params.detail = 1.0;
         params.detail_scale = 1.0 / top;
     }
 }
@@ -1583,10 +1570,6 @@ const DETAIL_ROWS: u32 = 4;
 /// The real wave is drawn below this many slices a pixel, fading in to
 /// 1 (`close_zoom` in the shader).
 const DETAIL_FROM_BINS_PER_PIXEL: f32 = 4.0;
-/// Real wave draws from the samples up to this many slices (milliseconds)
-/// a pixel: about 32 bars across a wide deck at 120 BPM. Wider, the
-/// summary: a column would read too much audio for little gain.
-pub const REAL_WAVE_MAX_BINS_PER_PIXEL: f32 = 40.0;
 
 fn detail_texture(device: &wgpu::Device, width: u32, height: u32) -> wgpu::Texture {
     device.create_texture(&wgpu::TextureDescriptor {

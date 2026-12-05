@@ -1806,11 +1806,11 @@ impl opendj_waveform::Samples for Offset {
     }
 }
 
-/// Real wave draws the samples zoomed out too, so a DC offset sits off
-/// the centre line; Mirrored keeps the summary there. Mono draws in its
-/// tint.
+/// Zoomed out, the large waveforms keep the mirrored summary even with the
+/// audio at hand, so a DC offset doesn't push them off the centre line.
+/// Mono draws in its tint.
 #[test]
-fn draws_the_real_wave_at_every_zoom() {
+fn keeps_the_summary_zoomed_out() {
     let Some((device, queue)) = gpu() else {
         eprintln!("no GPU adapter; skipping");
         return;
@@ -1868,16 +1868,6 @@ fn draws_the_real_wave_at_every_zoom() {
             assert!(
                 (a - b).abs() <= 0.05 * a.max(b),
                 "{style:?} mirrored at {x}: {a} {b}"
-            );
-        }
-        view.set_real_wave(true);
-        view.render(&device, &queue, &renderer, Some(&frame), 1.0);
-        let px = read_back(&device, &queue, &view);
-        for x in (0..w).step_by(37) {
-            let (a, b) = halves(&px, x);
-            assert!(
-                a > 3.0 * b.max(1.0),
-                "{style:?} real wave at {x}: {a} above, {b} below"
             );
         }
         if style == Style::Tone {

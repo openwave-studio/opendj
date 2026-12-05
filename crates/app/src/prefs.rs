@@ -1914,17 +1914,6 @@ impl Prefs {
                             )
                         },
                         PrefItem {
-                            choices: strings(&wl::WAVE_SHAPE_LABELS),
-                            chosen: wl::wave_shape() as i32,
-                            ..item(
-                                wl::WAVE_SHAPE_KEY,
-                                SEGMENTED,
-                                "Shape",
-                                "Real wave draws the wave's true outline when zoomed in. \
-                                 3-Band always stacks its bands.",
-                            )
-                        },
-                        PrefItem {
                             choices: strings(&wl::SHAPE_LABELS),
                             chosen: wl::half() as i32,
                             ..item(
@@ -3670,7 +3659,6 @@ impl Prefs {
                 }
             }
             crate::wave_look::COLOR_KEY
-            | crate::wave_look::WAVE_SHAPE_KEY
             | crate::wave_look::HALF_KEY
             | crate::wave_look::NEEDLE_KEY => {
                 // Through the waveform menu's own picks, so it shows them.
@@ -3679,7 +3667,6 @@ impl Prefs {
                     let i = index as i32;
                     match id {
                         crate::wave_look::COLOR_KEY => look.invoke_pick_color(i),
-                        crate::wave_look::WAVE_SHAPE_KEY => look.invoke_pick_wave_shape(i),
                         crate::wave_look::HALF_KEY => look.invoke_pick_half(index == 1),
                         _ => look.invoke_pick_needle_left(index == 1),
                     }
