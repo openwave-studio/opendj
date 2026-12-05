@@ -6,9 +6,9 @@
 
 ## 1. Backend
 
-- [ ] 1.1 D1 tables, R2 bucket and API Functions (list, get, submit, rate, works-for-me, comment, flag, moderate) with GitHub sign-in
-- [ ] 1.2 Validation in the submit Function with `opendj-mapping` built to WebAssembly; report shown before publishing
-- [ ] 1.3 Turnstile and per-user limits
+- [x] 1.1 D1 tables, R2 bucket and API Functions (list, get, submit, rate, works-for-me, comment, flag, moderate) with GitHub sign-in
+- [x] 1.2 Validation in the submit Function with `opendj-mapping` built to WebAssembly; report shown before publishing
+- [x] 1.3 Turnstile and per-user limits
 
 ## 2. Pages
 

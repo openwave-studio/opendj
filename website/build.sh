@@ -16,4 +16,6 @@ npm run build
 cd ..
 # The Gear page's data, from the controller list and the docs' drawings.
 python3 tools/gear.py .. dist
+# Device files, for the mapping directory's validator (functions/api/mappings).
+mkdir -p dist/gear/devices && cp ../res/controllers/devices/*.opendj-device dist/gear/devices/
 echo "Built $(find dist -type f | wc -l) files into website/dist"
