@@ -595,7 +595,10 @@
 [Channel1],slicer_7_status
 [Channel1],slicer_8_activate
 [Channel1],slicer_8_status
+[Channel1],slicer_beats
 [Channel1],slicer_enabled
+[Channel1],slicer_loop
+[Channel1],slicer_repeat
 [Channel1],slip_enabled
 [Channel1],slip_position
 [Channel1],start
@@ -1000,7 +1003,10 @@
 [Channel2],slicer_7_status
 [Channel2],slicer_8_activate
 [Channel2],slicer_8_status
+[Channel2],slicer_beats
 [Channel2],slicer_enabled
+[Channel2],slicer_loop
+[Channel2],slicer_repeat
 [Channel2],slip_enabled
 [Channel2],slip_position
 [Channel2],start
@@ -1405,7 +1411,10 @@
 [Channel3],slicer_7_status
 [Channel3],slicer_8_activate
 [Channel3],slicer_8_status
+[Channel3],slicer_beats
 [Channel3],slicer_enabled
+[Channel3],slicer_loop
+[Channel3],slicer_repeat
 [Channel3],slip_enabled
 [Channel3],slip_position
 [Channel3],start
@@ -1810,7 +1819,10 @@
 [Channel4],slicer_7_status
 [Channel4],slicer_8_activate
 [Channel4],slicer_8_status
+[Channel4],slicer_beats
 [Channel4],slicer_enabled
+[Channel4],slicer_loop
+[Channel4],slicer_repeat
 [Channel4],slip_enabled
 [Channel4],slip_position
 [Channel4],start
