@@ -2096,6 +2096,13 @@ impl Engine {
         self.fx.take_hardware_link()
     }
 
+    /// The app's handle to the guitar's capture and cabinet.
+    pub fn guitar(&self) -> crate::guitar::Guitar {
+        self.inputs[crate::inputs::INSTRUMENT]
+            .guitar_handle()
+            .expect("the instrument input has a guitar rig")
+    }
+
     /// What the Instrument input plays, for its deck to show.
     pub fn instrument_view(&self) -> std::sync::Arc<crate::effects::InstrumentView> {
         self.fx.instrument_view()

@@ -489,6 +489,8 @@ pub(crate) struct Input {
     seq: Option<crate::seq::Seq>,
     /// The instrument's: a hardware synth's input gain and limiter.
     limit: Option<HardwareInput>,
+    /// The instrument's: a guitar's rig (see [`crate::guitar`]).
+    guitar: Option<Box<crate::guitar::GuitarRig>>,
     /// The master deck's key, for Auto.
     master_key: Option<crate::key::Key>,
     feed: Option<InputFeed>,
@@ -584,6 +586,8 @@ impl Input {
                 crate::seq::Seq::new(crate::seq::SeqControls::new(reg, input_group(input)))
             }),
             limit: (input == INSTRUMENT).then(|| HardwareInput::new(reg, sample_rate)),
+            guitar: (input == INSTRUMENT)
+                .then(|| Box::new(crate::guitar::GuitarRig::new(reg, sample_rate))),
             master_key: None,
             params: if input == INSTRUMENT {
                 (1..=INSTRUMENT_PARAMETERS)
@@ -613,6 +617,11 @@ impl Input {
             in_mixer: false,
             live: false,
         }
+    }
+
+    /// The app's handle to the instrument's guitar rig.
+    pub(crate) fn guitar_handle(&self) -> Option<crate::guitar::Guitar> {
+        self.guitar.as_ref().map(|g| g.handle())
     }
 
     /// Its `fx` is on: in the Mixer, it goes through the deck's effect
@@ -773,7 +782,15 @@ impl Input {
                 Some(feed) => pull(feed, &mut self.queue, buf),
                 None => 0,
             };
-            let playing = if fx.plays_hardware() {
+            let guitar = self.guitar.as_deref_mut().filter(|g| g.active());
+            let playing = if let Some(rig) = guitar {
+                // A guitar comes in on the same route and plays through its
+                // rig (gate, amp, cab, tuner) as the instrument's sound.
+                buf[got..].fill([0.0; 2]);
+                rig.process(buf);
+                fx.finish_hardware(buf);
+                true
+            } else if fx.plays_hardware() {
                 buf[got..].fill([0.0; 2]);
                 // Its own gain (an interface's line input can come in
                 // low) and a limiter after it, before the deck or the strip
@@ -796,7 +813,8 @@ impl Input {
             } else {
                 fx.finish_instrument(buf)
             };
-            self.c.configured.set_bool(fx.has_instrument());
+            let guitar = self.guitar.as_ref().is_some_and(|g| g.active());
+            self.c.configured.set_bool(fx.has_instrument() || guitar);
             playing
         } else if let Some(source) = &mut self.source {
             source.render(buf);
@@ -1112,6 +1130,36 @@ mod tests {
         assert!(close(p.0, -20.0), "{p:?}");
         // Silence reads the floor.
         assert_eq!(hold_peak((PEAK_DB_FLOOR, 0.0), 0.0, 0.01).0, PEAK_DB_FLOOR);
+    }
+
+    #[test]
+    fn the_instrument_input_plays_a_guitar_through_its_rig() {
+        let reg = ControlRegistry::new();
+        let mut fx = EffectRack::new(&reg, 48_000.0);
+        let mut input = Input::new(&reg, INSTRUMENT, 48_000.0);
+        assert!(input.guitar_handle().is_some());
+        let (f, mut tx) = feed(256);
+        input.set_feed(Some(f));
+        let g = input_group(INSTRUMENT);
+        reg.get(g, "guitar").unwrap().set_bool(true);
+        reg.get(g, "guitar_gate").unwrap().set_bool(false);
+        // Left only, as a guitar on input 1 of a pair: both sides get half.
+        for _ in 0..8 {
+            for _ in 0..256 {
+                tx.push(0.4).unwrap();
+                tx.push(0.0).unwrap();
+            }
+            input.render(256, &mut fx, 0, 256.0 / 48_000.0, Routing::Deck);
+        }
+        let raw = &input.raw[..256];
+        assert!(
+            raw.iter()
+                .all(|s| (s[0] - 0.2).abs() < 1e-4 && s[0] == s[1]),
+            "{:?}",
+            &raw[..4]
+        );
+        assert_eq!(reg.get(g, "input_configured").unwrap().get(), 1.0);
+        assert!(reg.get(g, "guitar_latency").unwrap().get() > 0.0);
     }
 
     fn feed(period: usize) -> (InputFeed, rtrb::Producer<f32>) {
