@@ -429,6 +429,23 @@ impl AudioEngine {
         }
     }
 
+    /// Hands the instrument plugins' sound `changes` over in order and
+    /// returns at once (see [`plugins::PluginHost::tell`]): the UI never
+    /// waits while the plugin host starts a plugin. A change that fails is
+    /// shown as an alert starting with `what`.
+    pub fn tell_instrument(&self, changes: Vec<plugins::SoundChange>, what: &str) {
+        let Some(p) = &self.plugins else {
+            self.alert(format!("{what}: this build hosts no plugins."));
+            return;
+        };
+        let (alerts, what) = (self.alerts.clone(), what.to_string());
+        p.tell(changes, move |result| {
+            if let Err(e) = result {
+                alert(&alerts, format!("{what}: {e}."));
+            }
+        });
+    }
+
     /// The playing instrument's display file for the deck (see
     /// `opendj_plugin_host::display`); none while no instrument plays.
     pub fn instrument_display(&self) -> Option<std::path::PathBuf> {

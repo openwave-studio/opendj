@@ -153,6 +153,21 @@ enum SoundRequest {
     Preset(String, String, Sender<Result<(), String>>),
 }
 
+/// A change to an instrument plugin's sound the app hands over without
+/// waiting (see [`PluginHost::tell`]).
+#[derive(Clone, Debug)]
+pub enum SoundChange {
+    /// All of plugin `key`'s knob picks, as a preset has them (see
+    /// [`PluginHost::set_instrument_picks`]).
+    Picks(String, Vec<(usize, u32)>),
+    /// A preset's whole sound for plugin `key` (see
+    /// [`PluginHost::load_instrument_sound`]).
+    Load(String, Vec<u8>),
+    /// One of plugin `key`'s own presets (see
+    /// [`PluginHost::load_instrument_preset`]).
+    Preset(String, String),
+}
+
 /// How long the app waits for a plugin to hand over or take a sound.
 const SOUND_WAIT: Duration = Duration::from_secs(8);
 
@@ -315,6 +330,51 @@ impl PluginHost {
         self.list.lock().unwrap().requests.push(request(tx));
         rx.recv_timeout(SOUND_WAIT)
             .unwrap_or_else(|_| Err("the instrument didn't answer".into()))
+    }
+
+    /// Queues sound requests in order and returns at once: the plugin host
+    /// thread serves them on its next round, which can be seconds away
+    /// while it starts a plugin, so the caller (the UI) never waits for it.
+    /// `done` hears how they went, on a thread of its own: the first error,
+    /// or `Ok` once all were served.
+    pub fn tell(
+        &self,
+        changes: Vec<SoundChange>,
+        done: impl FnOnce(Result<(), String>) + Send + 'static,
+    ) {
+        let mut answers = Vec::with_capacity(changes.len());
+        {
+            let mut list = self.list.lock().unwrap();
+            for change in changes {
+                let (tx, rx) = mpsc::channel();
+                list.requests.push(match change {
+                    SoundChange::Picks(key, picks) => SoundRequest::Picks(key, picks, tx),
+                    SoundChange::Load(key, data) => SoundRequest::Load(key, data, tx),
+                    SoundChange::Preset(key, reference) => SoundRequest::Preset(key, reference, tx),
+                });
+                answers.push(rx);
+            }
+        }
+        let waiting = std::thread::Builder::new()
+            .name("plugin answer".into())
+            .spawn(move || {
+                // Starting a plugin can take its full start time before
+                // the requests are even looked at.
+                let wait = opendj_plugin_host::client::READY_TIMEOUT + SOUND_WAIT;
+                let end = Instant::now() + wait;
+                for rx in answers {
+                    let left = end.saturating_duration_since(Instant::now());
+                    match rx.recv_timeout(left) {
+                        Ok(Ok(())) => {}
+                        Ok(Err(e)) => return done(Err(e)),
+                        Err(_) => return done(Err("the instrument didn't answer".into())),
+                    }
+                }
+                done(Ok(()));
+            });
+        if let Err(e) = waiting {
+            eprintln!("plugin host: no thread to wait for an answer: {e}");
+        }
     }
 
     /// The playing instrument's display file, for the deck (see
@@ -743,12 +803,15 @@ impl Supervisor {
         self.take_list();
         self.watch();
         self.follow_slots();
+        // Before the instrument is followed: a preset hands over its sound
+        // and knob picks just before it switches the instrument, so the
+        // new plugin starts with them rather than taking them after.
+        self.serve_sound_requests();
         self.follow_instrument();
         self.follow_instrument_params();
         self.follow_editors();
         self.publish_displays();
         self.keep_open_sounds();
-        self.serve_sound_requests();
     }
 
     /// Hands over or loads the instrument's sound, as the app asked.
@@ -2004,6 +2067,44 @@ mod tests {
             .load_instrument_sound("test-synth", b"pad".to_vec())
             .unwrap();
         assert_eq!(rig.host.instrument_sound().unwrap().1, b"pad");
+        let _ = std::fs::remove_dir_all(&folder);
+    }
+
+    #[test]
+    fn a_sound_told_without_waiting_reaches_the_instrument_it_switches_to() {
+        let mut rig = Rig::new("test-gain");
+        let folder = std::env::temp_dir().join(format!("opendj-tell-{}", std::process::id()));
+        rig.host.set_sound_folder(folder.clone());
+        rig.host.set_instruments(vec![PluginEntry {
+            key: "test-synth".into(),
+            name: "Test Synth".into(),
+            plugin: Plugin::Test("test-synth".into()),
+        }]);
+        // As a preset does it: the sound first, then the switch, and the
+        // caller doesn't wait for the plugin host.
+        let (tx, rx) = mpsc::channel();
+        let asked = Instant::now();
+        rig.host.tell(
+            vec![SoundChange::Load("test-synth".into(), b"lead".to_vec())],
+            move |r| {
+                let _ = tx.send(r);
+            },
+        );
+        assert!(
+            asked.elapsed() < Duration::from_millis(50),
+            "returns at once"
+        );
+        let group = input_group(INSTRUMENT);
+        let configured = rig.reg.get(group, "input_configured").unwrap();
+        rig.reg.get(group, "instrument").unwrap().set(1.0);
+        let end = Instant::now() + Duration::from_secs(10);
+        while !configured.get_bool() {
+            rig.instrument_buffer();
+            assert!(Instant::now() < end, "the instrument starts");
+            std::thread::sleep(Duration::from_millis(1));
+        }
+        assert_eq!(rx.recv_timeout(Duration::from_secs(5)).unwrap(), Ok(()));
+        assert_eq!(rig.host.instrument_sound().unwrap().1, b"lead");
         let _ = std::fs::remove_dir_all(&folder);
     }
 }

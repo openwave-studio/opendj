@@ -25,7 +25,7 @@ use std::time::{Duration, Instant};
 use base64::Engine as _;
 use opendj_control::ControlRegistry;
 use opendj_engine::groove::groove_group;
-use opendj_engine::plugins::{own_presets, plugin_presets, Plugin};
+use opendj_engine::plugins::{own_presets, plugin_presets, Plugin, SoundChange};
 use opendj_engine::AudioEngine;
 use serde_json::{json, Map, Value};
 use slint::{ComponentHandle, ModelRc, SharedString, VecModel};
@@ -1037,13 +1037,14 @@ impl Ctx {
     fn load(&self, deck: usize, preset: &Preset) -> Result<(), String> {
         if preset.from_plugin {
             let index = self.plugin_index(preset)?;
-            if preset.reference.is_empty() {
-                self.engine
-                    .load_instrument_sound(&preset.instrument, file_state(preset)?)?;
+            // Handed over without waiting: the plugin host may be busy
+            // starting a plugin for seconds, and the UI must not freeze.
+            let change = if preset.reference.is_empty() {
+                SoundChange::Load(preset.instrument.clone(), file_state(preset)?)
             } else {
-                self.engine
-                    .load_instrument_preset(&preset.instrument, &preset.reference)?;
-            }
+                SoundChange::Preset(preset.instrument.clone(), preset.reference.clone())
+            };
+            self.engine.tell_instrument(vec![change], "Preset");
             self.set("[Instrument1]", "instrument", (index + 1) as f64);
             self.set(&format!("[Channel{}]", deck + 1), "live_input", 3.0);
             self.set_current(deck, &preset.instrument, Some(preset.path.clone()));
@@ -1070,12 +1071,16 @@ impl Ctx {
             let index = self.plugin_index(preset)?;
             // Its knob picks first, so a restart to take them starts from
             // the sound below. A preset from before picks leaves them be.
+            // Handed over in this order without waiting (see above).
+            let mut changes = Vec::new();
             if let Some(picks) = knob_picks(&body) {
-                self.engine
-                    .set_instrument_picks(&preset.instrument, picks)?;
+                changes.push(SoundChange::Picks(preset.instrument.clone(), picks));
             }
-            self.engine
-                .load_instrument_sound(&preset.instrument, plugin_state(&body)?)?;
+            changes.push(SoundChange::Load(
+                preset.instrument.clone(),
+                plugin_state(&body)?,
+            ));
+            self.engine.tell_instrument(changes, "Preset");
             // Its patterns; a preset saved before the sequencer leaves them be.
             for (k, v) in sequencer_values(&body) {
                 self.set("[Instrument1]", &k, v);
