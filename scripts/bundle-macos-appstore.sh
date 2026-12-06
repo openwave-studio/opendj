@@ -67,6 +67,7 @@ cat > "$app/Info.plist" <<PLIST
   <key>LSMinimumSystemVersion</key><string>11.0</string>
   <key>LSApplicationCategoryType</key><string>public.app-category.music</string>
   <key>NSHighResolutionCapable</key><true/>
+  <key>NSMicrophoneUsageDescription</key><string>openDJ Lite plays your microphone and other inputs through the mixer.</string>
   <key>ITSAppUsesNonExemptEncryption</key><false/>
 </dict>
 </plist>
