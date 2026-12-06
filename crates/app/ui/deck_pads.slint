@@ -8,6 +8,7 @@ import { MapMark } from "mapmark.slint";
 import { ListRow, SectionTitle, SegmentBar, StepperPill, SwitchPill, TitledList } from "pills.slint";
 import { DeckActions, DeckInfo } from "deck_state.slint";
 import { PadTab } from "deck_widgets.slint";
+import { InstrumentsUi } from "instruments.slint";
 
 struct Pad {
     key: string,
@@ -391,6 +392,8 @@ export component PadCell inherits PadFace {
 // DDJ-FLX4's KEY SHIFT pads do.
 component KeyPad inherits PadFace {
     in property <string> group;
+    // The instrument KEYBOARD pads play: the deck's own, else the first.
+    in property <string> instrument-group: "[Instrument1]";
     in property <bool> keyboard;
     // The pad's number, 1 to 8, for keyboard_N_activate.
     in property <int> number;
@@ -399,8 +402,8 @@ component KeyPad inherits PadFace {
     property <int> pitch-index: Controls.resolve(group, "pitch_adjust");
     property <int> press-index: Controls.resolve(group, "keyboard_" + number + "_activate");
     // KEYBOARD pads play the Instrument input instead while it asks for them.
-    property <bool> instrument: keyboard && Controls.value(Controls.resolve("[Instrument1]", "keyboard_pads"), Controls.tick) > 0;
-    property <int> octave: Controls.value(Controls.resolve("[Instrument1]", "octave"), Controls.tick);
+    property <bool> instrument: keyboard && Controls.value(Controls.resolve(instrument-group, "keyboard_pads"), Controls.tick) > 0;
+    property <int> octave: Controls.value(Controls.resolve(instrument-group, "octave"), Controls.tick);
     lit: !instrument && abs(Controls.value(pitch-index, Controls.tick) - semitones) < 0.01;
     hover: touch.has-hover;
     pressed: touch.pressed;
@@ -980,6 +983,7 @@ component PadPage inherits VerticalLayout {
                     for i in 4: KeyPad {
                         flush: root.flush;
                         group: group;
+                        instrument-group: InstrumentsUi.group-of(max(0, InstrumentsUi.slot-of(InstrumentsUi.live(root.deck))));
                         keyboard: page == 7;
                         number: row * 4 + i + 1;
                         semitones: page == 7 ? keyboard-semitones[row * 4 + i] : key-shift[row * 4 + i];

@@ -176,8 +176,10 @@ export component Deck inherits Rectangle {
     }
     property <int> live: info.loaded || groove || looper || remix ? 0 : InstrumentsUi.live(deck);
     property <bool> mixer: live == InstrumentsUi.mixer-live;
-    property <bool> plugin: live == 3;
-    property <bool> plugin-ready: Controls.value(Controls.resolve("[Instrument1]", "input_configured"), Controls.tick) > 0;
+    // The instrument slot the deck shows (0 for `[Instrument1]`), -1 none.
+    property <int> inst: InstrumentsUi.slot-of(live);
+    property <bool> plugin: inst >= 0;
+    property <bool> plugin-ready: plugin && Controls.value(Controls.resolve(InstrumentsUi.group-of(inst), "input_configured"), Controls.tick) > 0;
     // The Mixer deck shows the instrument's panel instead of its strips.
     property <bool> mixer-keys: mixer && InstrumentsUi.mixer-view == 1 && InstrumentsUi.in-mixer("[Instrument1]", Controls.tick);
     // Or its Groove Box's panel, while a channel plays it.
@@ -189,7 +191,7 @@ export component Deck inherits Rectangle {
     property <int> files-dropped: TrackDrag.files-dropped;
     changed files-dropped => {
         if under-files && live > 0 {
-            InstrumentsUi.drop-art(deck, live, InstrumentsUi.instrument());
+            InstrumentsUi.drop-art(deck, live, InstrumentsUi.instrument-on(live));
         } else if under-files {
             TrackDrag.drop-files(deck);
         }
@@ -218,7 +220,7 @@ export component Deck inherits Rectangle {
         // row instead.
         header := Header { deck: deck; info: info; overview: overview; mirrored: mirrored; group: group; beat-strip: beat-strip; visible: !mixer && !plugin; height: mixer || plugin ? 0px : self.fixed-height; }
         // An instrument plugin: a slim title too.
-        if plugin: InstrumentTitle { deck: deck; shown: root.shown; tint: StripColors.palette(InstrumentsUi.color-index()); }
+        if plugin: InstrumentTitle { deck: deck; inst: root.inst; shown: root.shown; tint: StripColors.palette(InstrumentsUi.color-index(root.inst)); }
         if mixer: MixerTitle { deck: deck; in-view: root.mixer-keys || root.mixer-groove-shown; view: root.mixer-groove-shown ? 2 : root.mixer-keys ? 1 : 0; }
 
         Rectangle {
@@ -228,7 +230,7 @@ export component Deck inherits Rectangle {
             // with play and CUE under it beside the mixer. Deck B is the mirror image.
             if mixer-groove-shown: GrooveBox { x: 4px; y: 4px; width: parent.width - 8px; height: parent.height - 8px; deck: deck; group: group; tint: tint; }
             // An instrument plugin, ready: its rack.
-            if plugin && plugin-ready: InstrumentRack { x: 6px; y: 6px; width: parent.width - 12px; height: parent.height - 12px; group: group; }
+            if plugin && plugin-ready: InstrumentRack { inst: root.inst; x: 6px; y: 6px; width: parent.width - 12px; height: parent.height - 12px; group: group; }
             if live > 0 && !mixer-groove-shown && !(plugin && plugin-ready): LivePanel { x: mixer ? 4px : 8px; y: mixer ? 4px : 8px; width: parent.width - (mixer ? 8px : 16px); height: parent.height - (mixer ? 8px : 16px); live: mixer-keys ? 3 : live; titled: plugin; group: group; tint: tint; }
             // The flush deck: the tempo column, the pad block and the bar
             // under both, edge to edge with 1px lines; the jog with Play

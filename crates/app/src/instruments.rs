@@ -1159,8 +1159,12 @@ pub(crate) fn refresh(app: &AppWindow) {
 pub fn show_routes(app: &AppWindow, status: &[String], clock: &str) {
     let mut routes: Vec<String> = status.iter().map(|s| route(s)).collect();
     let mixer = mixer_route(&routes);
-    routes.resize(MIXER_ROUTE, String::new());
-    routes.push(mixer);
+    // The Mixer's line takes the Session's place (no deck plays the
+    // Session by itself); the instruments after it keep theirs.
+    if routes.len() <= MIXER_ROUTE {
+        routes.resize(MIXER_ROUTE + 1, String::new());
+    }
+    routes[MIXER_ROUTE] = mixer;
     let shown: Vec<SharedString> = routes.iter().map(|r| r.as_str().into()).collect();
     let ui = app.global::<InstrumentsUi>();
     ui.set_routes(ModelRc::new(VecModel::from(shown)));

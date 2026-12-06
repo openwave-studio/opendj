@@ -166,10 +166,11 @@ export component Waveform inherits Rectangle {
     // deck keeps its step lanes.)
     property <bool> groove: deck >= 0 && Controls.value(Controls.resolve("[Groove" + (deck + 1) + "]", "enabled"), Controls.tick) > 0;
     property <bool> live-knobs: deck >= 0 && !groove && Controls.value(duration-index, Controls.tick) <= 0
-        && InstrumentsUi.live(deck) == 3;
+        && InstrumentsUi.is-instrument(InstrumentsUi.live(deck));
+    property <int> inst: max(0, InstrumentsUi.slot-of(InstrumentsUi.live(deck)));
     property <int> live-view: live-knobs ? MacroLanes.view[deck] : 0;
     property <bool> macros: live-view == 1;
-    property <int> page: InstrumentsUi.knob-page;
+    property <int> page: InstrumentsUi.knob-page(inst);
     background: Theme.well;
     clip: true;
     Image { width: parent.width; height: parent.height; source: source; image-fit: fill; }
@@ -245,8 +246,8 @@ export component Waveform inherits Rectangle {
             y: i * parent.height / 8;
             height: parent.height / 8;
             width: parent.width;
-            name: InstrumentsUi.param-names[page * 8 + i];
-            value: Controls.value(Controls.resolve("[Instrument1]", "parameter" + (page * 8 + i + 1)), Controls.tick);
+            name: InstrumentsUi.slots[inst].param-names[page * 8 + i];
+            value: Controls.value(Controls.resolve(InstrumentsUi.group-of(inst), "parameter" + (page * 8 + i + 1)), Controls.tick);
             tint: MacroLanes.colors[i];
             moved: MacroLanes.moved[i];
         }

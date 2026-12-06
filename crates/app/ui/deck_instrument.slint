@@ -25,6 +25,9 @@ component OctaveStep inherits Rectangle {
 // Picks the parameter knob `knob` (from 0) turns: a search over all of the
 // instrument's parameters, and the plugin's own choice back.
 component KnobPicker inherits PopupWindow {
+    // The instrument slot shown, 0 for `[Instrument1]`.
+    in property <int> inst;
+    property <string> ig: InstrumentsUi.group-of(inst);
     in property <int> knob;
     width: 260px;
     height: 320px;
@@ -38,14 +41,14 @@ component KnobPicker inherits PopupWindow {
             placeholder-text: "Search parameters";
             init => {
                 self.focus();
-                InstrumentsUi.search-params("");
+                InstrumentsUi.search-params(inst, "");
             }
-            edited(text) => { InstrumentsUi.search-params(text); }
+            edited(text) => { InstrumentsUi.search-params(inst, text); }
         }
-        if InstrumentsUi.knob-picked[knob]: GrooveMenuItem {
+        if InstrumentsUi.slots[inst].knob-picked[knob]: GrooveMenuItem {
             text: "The plugin's own choice";
             clicked => {
-                InstrumentsUi.pick-knob(knob, -1);
+                InstrumentsUi.pick-knob(inst, knob, -1);
                 root.close();
             }
         }
@@ -53,9 +56,9 @@ component KnobPicker inherits PopupWindow {
             vertical-stretch: 1;
             for p in InstrumentsUi.param-matches: GrooveMenuItem {
                 text: p.name;
-                checked: p.id == InstrumentsUi.knob-ids[knob];
+                checked: p.id == InstrumentsUi.slots[inst].knob-ids[knob];
                 clicked => {
-                    InstrumentsUi.pick-knob(knob, p.id);
+                    InstrumentsUi.pick-knob(inst, knob, p.id);
                     root.close();
                 }
             }
@@ -67,6 +70,9 @@ component KnobPicker inherits PopupWindow {
 // under it; an empty cell past its last one. A right click picks another
 // parameter for it; a picked one's name is in the deck color.
 component ParamKnob inherits Rectangle {
+    // The instrument slot shown, 0 for `[Instrument1]`.
+    in property <int> inst;
+    property <string> ig: InstrumentsUi.group-of(inst);
     in property <int> index;
     in property <int> count;
     in property <color> tint;
@@ -78,7 +84,7 @@ component ParamKnob inherits Rectangle {
     // broken at a space, so long names show whole; a step or two smaller
     // only when a word is too wide, and cut with "…" as a last resort,
     // its full name then in a tooltip.
-    property <KnobLabel> label: InstrumentsUi.knob-label(index < count ? InstrumentsUi.param-names[index] : "", root.width - 2px, rack ? 11.5 : 10.5, rack ? 2 : 1);
+    property <KnobLabel> label: InstrumentsUi.knob-label(index < count ? InstrumentsUi.slots[inst].param-names[index] : "", root.width - 2px, rack ? 11.5 : 10.5, rack ? 2 : 1);
     property <length> line: rack ? 14px : 13px;
     property <bool> tip-mine;
     // This knob's value shows in the KnobTip callout.
@@ -95,7 +101,7 @@ component ParamKnob inherits Rectangle {
     if index < count: knob := ControlKnob {
         x: (parent.width - self.width) / 2;
         y: 0;
-        group: "[Instrument1]";
+        group: ig;
         key: "parameter" + (index + 1);
         size: root.knob-size;
         look: root.rack ? 4 : 0;
@@ -150,7 +156,7 @@ component ParamKnob inherits Rectangle {
         width: parent.width;
         height: root.rack ? 2 * root.line : root.line;
         text: root.label.text;
-        color: InstrumentsUi.knob-picked[index] ? root.tint : root.rack ? Theme.n-d8d8dc : Theme.text-dim;
+        color: InstrumentsUi.slots[inst].knob-picked[index] ? root.tint : root.rack ? Theme.n-d8d8dc : Theme.text-dim;
         font-family: Theme.title-font;
         font-weight: 500;
         font-size: root.label.size * 1px;
@@ -175,7 +181,7 @@ component ParamKnob inherits Rectangle {
                 triggered => {
                     root.tip-mine = true;
                     HoverTip.title = "";
-                    HoverTip.body = InstrumentsUi.param-names[root.index];
+                    HoverTip.body = InstrumentsUi.slots[inst].param-names[root.index];
                     HoverTip.right-aligned = false;
                     HoverTip.x = name.absolute-position.x;
                     HoverTip.y = name.absolute-position.y + name.height + 4px;
@@ -184,16 +190,19 @@ component ParamKnob inherits Rectangle {
             }
         }
     }
-    picker := KnobPicker { knob: index; x: 0; y: root.height; }
+    picker := KnobPicker { inst: root.inst; knob: index; x: 0; y: root.height; }
 }
 
 // The instrument's knobs, eight to a page: its first parameters, in the
 // order it lists them. Page buttons beside them show when it has more
 // than eight.
 component InstrumentKnobs inherits HorizontalLayout {
+    // The instrument slot shown, 0 for `[Instrument1]`.
+    in property <int> inst;
+    property <string> ig: InstrumentsUi.group-of(inst);
     in property <color> tint;
-    in-out property <int> page;
-    property <int> count: Controls.value(Controls.resolve("[Instrument1]", "num_parameters"), Controls.tick);
+    property <int> page: InstrumentsUi.knob-page(inst);
+    property <int> count: Controls.value(Controls.resolve(ig, "num_parameters"), Controls.tick);
     property <int> pages: max(1, ceil(count / 8));
     property <int> shown: min(page, pages - 1);
     spacing: 6px;
@@ -202,7 +211,7 @@ component InstrumentKnobs inherits HorizontalLayout {
         spacing: 2px;
         for row in 2: HorizontalLayout {
             spacing: 0px;
-            for k in 4: ParamKnob { index: shown * 8 + row * 4 + k; count: root.count; tint: root.tint; }
+            for k in 4: ParamKnob { inst: root.inst; index: shown * 8 + row * 4 + k; count: root.count; tint: root.tint; }
         }
     }
     if pages > 1: VerticalLayout {
@@ -216,7 +225,7 @@ component InstrumentKnobs inherits HorizontalLayout {
             border-width: 1px;
             border-color: p == shown ? root.tint : transparent;
             Text { text: p + 1; color: p == shown ? Theme.text : Theme.text-dim; font-size: 10px; }
-            pta := TouchArea { mouse-cursor: pointer; clicked => { root.page = p; } }
+            pta := TouchArea { mouse-cursor: pointer; clicked => { InstrumentsUi.set-knob-page(root.inst, p); } }
         }
     }
 }
@@ -226,6 +235,9 @@ component InstrumentKnobs inherits HorizontalLayout {
 // the right-click menu. The app draws both as path commands (see
 // instrument_scope.rs): an area to fill and the line along its edge.
 component InstrumentScope inherits Rectangle {
+    // The instrument slot shown, 0 for `[Instrument1]`.
+    in property <int> inst;
+    property <string> ig: InstrumentsUi.group-of(inst);
     in property <color> tint;
     // The deck's own scope: its line glows, it shows the Hz labels and grid
     // lines when they are on, and a right-click picks the look. The small
@@ -272,7 +284,7 @@ component InstrumentScope inherits Rectangle {
             : root.style == 1 ? @linear-gradient(180deg, root.tint 0%, root.tint.with-alpha(0.35) 100%)
             : root.style == 2 ? @linear-gradient(180deg, root.tint.with-alpha(0.05) 0%, root.tint.with-alpha(0.7) 50%, root.tint.with-alpha(0.05) 100%)
             : @linear-gradient(180deg, root.tint.with-alpha(0.55) 0%, root.tint.with-alpha(0.06) 100%);
-        commands: InstrumentsUi.scope;
+        commands: InstrumentsUi.slots[inst].scope;
     }
     // The line's glow: two wider, fainter strokes under it.
     for g in [0.8, 0.4]: Path {
@@ -286,7 +298,7 @@ component InstrumentScope inherits Rectangle {
         height: parent.height + self.stroke-width;
         stroke: root.tint.with-alpha(g > 0.5 ? 0.1 : 0.2);
         stroke-width: root.line-width + root.glow * g;
-        commands: InstrumentsUi.scope-line;
+        commands: InstrumentsUi.slots[inst].scope-line;
     }
     Path {
         viewbox-width: 160;
@@ -298,7 +310,7 @@ component InstrumentScope inherits Rectangle {
         height: parent.height + self.stroke-width;
         stroke: root.bars ? #ffffffcc : root.tint;
         stroke-width: root.bars ? 1.5px : root.line-width;
-        commands: InstrumentsUi.scope-line;
+        commands: InstrumentsUi.slots[inst].scope-line;
     }
     if full && freq && InstrumentsUi.scope-labels: Rectangle {
         for mark[i] in [{ at: 0.1917, text: "100" }, { at: 0.5585, text: "1k" }, { at: 0.9252, text: "10k" }]: Text {
@@ -385,9 +397,12 @@ component ScopeChoice inherits VerticalLayout {
 // is MIDI note 36 + n. In scale mode the scale's keys carry a line in the
 // deck color and the rest are dimmed.
 component InstrumentKeyboard inherits Rectangle {
+    // The instrument slot shown, 0 for `[Instrument1]`.
+    in property <int> inst;
+    property <string> ig: InstrumentsUi.group-of(inst);
     in property <color> tint;
     property <length> key-width: self.width / 28;
-    property <int> mask: Controls.value(Controls.resolve("[Instrument1]", "scale_mask"), Controls.tick);
+    property <int> mask: Controls.value(Controls.resolve(ig, "scale_mask"), Controls.tick);
     border-radius: 3px;
     clip: true;
     for w in 28: Rectangle {
@@ -397,8 +412,8 @@ component InstrumentKeyboard inherits Rectangle {
         width: root.key-width - 1px;
         height: root.height;
         border-radius: 2px;
-        background: InstrumentsUi.held[note] ? root.tint : mask == 0 || in-scale ? Theme.n-d8d8dc : Theme.n-6a6a70;
-        if mask != 0 && in-scale && !InstrumentsUi.held[note]: Rectangle {
+        background: InstrumentsUi.slots[inst].held[note] ? root.tint : mask == 0 || in-scale ? Theme.n-d8d8dc : Theme.n-6a6a70;
+        if mask != 0 && in-scale && !InstrumentsUi.slots[inst].held[note]: Rectangle {
             x: 2px;
             y: parent.height - 4px;
             width: parent.width - 4px;
@@ -417,8 +432,8 @@ component InstrumentKeyboard inherits Rectangle {
         width: root.key-width * 0.6;
         height: root.height * 0.62;
         border-radius: 2px;
-        background: InstrumentsUi.held[note] ? root.tint : mask == 0 || in-scale ? Theme.n-1a1a1c : Theme.n-3c3c40;
-        if mask != 0 && in-scale && !InstrumentsUi.held[note]: Rectangle {
+        background: InstrumentsUi.slots[inst].held[note] ? root.tint : mask == 0 || in-scale ? Theme.n-1a1a1c : Theme.n-3c3c40;
+        if mask != 0 && in-scale && !InstrumentsUi.slots[inst].held[note]: Rectangle {
             x: 2px;
             y: parent.height - 4px;
             width: parent.width - 4px;
@@ -463,17 +478,20 @@ component NoteFxLabel inherits Text {
 // Scale mode: Off, Auto (the master deck's key) or a root and scale
 // picked. Notes played move to the scale's nearest note.
 component ScaleMenu inherits PopupWindow {
-    property <int> mode-index: Controls.resolve("[Instrument1]", "scale_mode");
-    property <int> root-index: Controls.resolve("[Instrument1]", "scale_root");
-    property <int> type-index: Controls.resolve("[Instrument1]", "scale_type");
+    // The instrument slot shown, 0 for `[Instrument1]`.
+    in property <int> inst;
+    property <string> ig: InstrumentsUi.group-of(inst);
+    property <int> mode-index: Controls.resolve(ig, "scale_mode");
+    property <int> root-index: Controls.resolve(ig, "scale_root");
+    property <int> type-index: Controls.resolve(ig, "scale_type");
     property <int> mode: Controls.value(mode-index, Controls.tick);
     property <int> picked-root: Controls.value(root-index, Controls.tick);
     property <int> picked-type: Controls.value(type-index, Controls.tick);
-    property <int> now: Controls.value(Controls.resolve("[Instrument1]", "scale_now"), Controls.tick);
+    property <int> now: Controls.value(Controls.resolve(ig, "scale_now"), Controls.tick);
     property <[string]> notes: ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"];
     property <[string]> kinds: ["", "m", " pent", "m pent", " Dorian", " Phrygian", " Mixolydian", " harm. minor", " blues"];
     property <string> now-name: now == 0 ? "" : notes[Math.mod(now - 1, 12)] + kinds[floor((now - 1) / 12)];
-    property <int> off-index: Controls.resolve("[Instrument1]", "scale_off");
+    property <int> off-index: Controls.resolve(ig, "scale_off");
     property <bool> mute: Controls.value(off-index, Controls.tick) > 0;
     // The scales on each row of the picker, as `scale_type` numbers them.
     property <[int]> first-row: [0, 1, 2, 3, 8];
@@ -560,14 +578,17 @@ component ScaleMenu inherits PopupWindow {
 // Chord mode: each key plays a chord built on the scale. Learn takes
 // the next chord held, and Mine plays it from any key.
 component ChordMenu inherits PopupWindow {
-    property <int> mode-index: Controls.resolve("[Instrument1]", "chord_mode");
-    property <int> learn-index: Controls.resolve("[Instrument1]", "chord_learn");
+    // The instrument slot shown, 0 for `[Instrument1]`.
+    in property <int> inst;
+    property <string> ig: InstrumentsUi.group-of(inst);
+    property <int> mode-index: Controls.resolve(ig, "chord_mode");
+    property <int> learn-index: Controls.resolve(ig, "chord_learn");
     property <int> mode: Controls.value(mode-index, Controls.tick);
     property <bool> learning: Controls.value(learn-index, Controls.tick) > 0;
     property <[string]> names: ["Off", "Triad", "Seventh", "Power", "Mine"];
-    property <int> strum-index: Controls.resolve("[Instrument1]", "chord_strum");
-    property <int> crescendo-index: Controls.resolve("[Instrument1]", "chord_crescendo");
-    property <int> from-index: Controls.resolve("[Instrument1]", "chord_strum_from");
+    property <int> strum-index: Controls.resolve(ig, "chord_strum");
+    property <int> crescendo-index: Controls.resolve(ig, "chord_crescendo");
+    property <int> from-index: Controls.resolve(ig, "chord_strum_from");
     property <int> strum: round(Controls.value(strum-index, Controls.tick));
     property <int> crescendo: round(Controls.value(crescendo-index, Controls.tick) * 100);
     property <int> from: Controls.value(from-index, Controls.tick);
@@ -639,12 +660,15 @@ component ChordMenu inherits PopupWindow {
 
 // The arpeggiator: the notes held play one at a time on the mix's beat.
 component ArpMenu inherits PopupWindow {
-    property <int> on-index: Controls.resolve("[Instrument1]", "arp");
-    property <int> mode-index: Controls.resolve("[Instrument1]", "arp_mode");
-    property <int> rate-index: Controls.resolve("[Instrument1]", "arp_rate");
-    property <int> gate-index: Controls.resolve("[Instrument1]", "arp_gate");
-    property <int> octaves-index: Controls.resolve("[Instrument1]", "arp_octaves");
-    property <int> swing-index: Controls.resolve("[Instrument1]", "arp_swing");
+    // The instrument slot shown, 0 for `[Instrument1]`.
+    in property <int> inst;
+    property <string> ig: InstrumentsUi.group-of(inst);
+    property <int> on-index: Controls.resolve(ig, "arp");
+    property <int> mode-index: Controls.resolve(ig, "arp_mode");
+    property <int> rate-index: Controls.resolve(ig, "arp_rate");
+    property <int> gate-index: Controls.resolve(ig, "arp_gate");
+    property <int> octaves-index: Controls.resolve(ig, "arp_octaves");
+    property <int> swing-index: Controls.resolve(ig, "arp_swing");
     property <bool> on: Controls.value(on-index, Controls.tick) > 0;
     property <int> mode: Controls.value(mode-index, Controls.tick);
     property <int> rate: Controls.value(rate-index, Controls.tick);
@@ -717,13 +741,16 @@ component ArpMenu inherits PopupWindow {
 
 // The Scale mode as a button, with its editor.
 component ScaleButton inherits GrooveButton {
-    property <int> mode-index: Controls.resolve("[Instrument1]", "scale_mode");
-    property <int> root-index: Controls.resolve("[Instrument1]", "scale_root");
-    property <int> type-index: Controls.resolve("[Instrument1]", "scale_type");
+    // The instrument slot shown, 0 for `[Instrument1]`.
+    in property <int> inst;
+    property <string> ig: InstrumentsUi.group-of(inst);
+    property <int> mode-index: Controls.resolve(ig, "scale_mode");
+    property <int> root-index: Controls.resolve(ig, "scale_root");
+    property <int> type-index: Controls.resolve(ig, "scale_type");
     property <int> mode: Controls.value(mode-index, Controls.tick);
     property <int> picked-root: Controls.value(root-index, Controls.tick);
     property <int> picked-type: Controls.value(type-index, Controls.tick);
-    property <int> now: Controls.value(Controls.resolve("[Instrument1]", "scale_now"), Controls.tick);
+    property <int> now: Controls.value(Controls.resolve(ig, "scale_now"), Controls.tick);
     property <[string]> notes: ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"];
     property <[string]> kinds: ["", "m", " pent", "m pent", " Dorian", " Phrygian", " Mixolydian", " harm. minor", " blues"];
     property <string> now-name: now == 0 ? "" : notes[Math.mod(now - 1, 12)] + kinds[floor((now - 1) / 12)];
@@ -731,15 +758,18 @@ component ScaleButton inherits GrooveButton {
     text: (mode == 0 ? "Off" : mode == 1 ? (now != 0 ? "Auto " + now-name : "Auto") : now-name) + " ▾";
     lit: mode != 0 && now != 0;
     clicked => { menu.show(); }
-    menu := ScaleMenu {
+    menu := ScaleMenu { inst: root.inst;
             y: - self.height - 2px;
     }
 }
 
 // The Chord mode as a button, with its editor.
 component ChordButton inherits GrooveButton {
-    property <int> mode-index: Controls.resolve("[Instrument1]", "chord_mode");
-    property <int> learn-index: Controls.resolve("[Instrument1]", "chord_learn");
+    // The instrument slot shown, 0 for `[Instrument1]`.
+    in property <int> inst;
+    property <string> ig: InstrumentsUi.group-of(inst);
+    property <int> mode-index: Controls.resolve(ig, "chord_mode");
+    property <int> learn-index: Controls.resolve(ig, "chord_learn");
     property <int> mode: Controls.value(mode-index, Controls.tick);
     property <bool> learning: Controls.value(learn-index, Controls.tick) > 0;
     property <[string]> names: ["Off", "Triad", "7th", "Power", "Mine"];
@@ -747,19 +777,22 @@ component ChordButton inherits GrooveButton {
     text: (learning ? "Play one" : names[mode]) + " ▾";
     lit: mode != 0 || learning;
     clicked => { menu.show(); }
-    menu := ChordMenu {
+    menu := ChordMenu { inst: root.inst;
             y: - self.height - 2px;
     }
 }
 
 // The arpeggiator as a button, with its editor.
 component ArpButton inherits GrooveButton {
-    property <int> on-index: Controls.resolve("[Instrument1]", "arp");
-    property <int> mode-index: Controls.resolve("[Instrument1]", "arp_mode");
-    property <int> rate-index: Controls.resolve("[Instrument1]", "arp_rate");
-    property <int> gate-index: Controls.resolve("[Instrument1]", "arp_gate");
-    property <int> octaves-index: Controls.resolve("[Instrument1]", "arp_octaves");
-    property <int> hold-index: Controls.resolve("[Instrument1]", "arp_hold");
+    // The instrument slot shown, 0 for `[Instrument1]`.
+    in property <int> inst;
+    property <string> ig: InstrumentsUi.group-of(inst);
+    property <int> on-index: Controls.resolve(ig, "arp");
+    property <int> mode-index: Controls.resolve(ig, "arp_mode");
+    property <int> rate-index: Controls.resolve(ig, "arp_rate");
+    property <int> gate-index: Controls.resolve(ig, "arp_gate");
+    property <int> octaves-index: Controls.resolve(ig, "arp_octaves");
+    property <int> hold-index: Controls.resolve(ig, "arp_hold");
     property <bool> on: Controls.value(on-index, Controls.tick) > 0;
     property <int> mode: Controls.value(mode-index, Controls.tick);
     property <int> rate: Controls.value(rate-index, Controls.tick);
@@ -771,7 +804,7 @@ component ArpButton inherits GrooveButton {
     text: (on ? ["Up", "Down", "Up/Dn", "Rand", "Order"][mode] + " " + rates[rate] : "Off") + " ▾";
     lit: on;
     clicked => { menu.show(); }
-    menu := ArpMenu {
+    menu := ArpMenu { inst: root.inst;
             y: - self.height - 2px;
     }
 }
@@ -862,18 +895,21 @@ component ScaleKeys inherits Rectangle {
 // little keyboard, CHORD's shapes one click away, ARP's order drawn as
 // bars, then the round HOLD latch.
 component NoteFxRow inherits HorizontalLayout {
+    // The instrument slot shown, 0 for `[Instrument1]`.
+    in property <int> inst;
+    property <string> ig: InstrumentsUi.group-of(inst);
     // A narrow deck (the smallest window): shorter states, smaller HOLD.
     in property <bool> compact;
-    property <int> scale-mode-index: Controls.resolve("[Instrument1]", "scale_mode");
+    property <int> scale-mode-index: Controls.resolve(ig, "scale_mode");
     property <int> scale-mode: Controls.value(scale-mode-index, Controls.tick);
-    property <int> scale-now: Controls.value(Controls.resolve("[Instrument1]", "scale_now"), Controls.tick);
-    property <int> scale-mask: Controls.value(Controls.resolve("[Instrument1]", "scale_mask"), Controls.tick);
+    property <int> scale-now: Controls.value(Controls.resolve(ig, "scale_now"), Controls.tick);
+    property <int> scale-mask: Controls.value(Controls.resolve(ig, "scale_mask"), Controls.tick);
     property <[string]> notes: ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"];
     property <[string]> kinds: [" major", " minor", " pent", "m pent", " Dorian", " Phrygian", " Mixolydian", " harm. minor", " blues"];
     property <string> scale-name: scale-now == 0 ? "" : notes[Math.mod(scale-now - 1, 12)] + kinds[floor((scale-now - 1) / 12)];
-    property <int> chord-index: Controls.resolve("[Instrument1]", "chord_mode");
+    property <int> chord-index: Controls.resolve(ig, "chord_mode");
     property <int> chord: Controls.value(chord-index, Controls.tick);
-    property <bool> learning: Controls.value(Controls.resolve("[Instrument1]", "chord_learn"), Controls.tick) > 0;
+    property <bool> learning: Controls.value(Controls.resolve(ig, "chord_learn"), Controls.tick) > 0;
     // The chord picked last, for the light to switch back on.
     property <int> last-chord: 1;
     changed chord => {
@@ -881,12 +917,12 @@ component NoteFxRow inherits HorizontalLayout {
             last-chord = chord;
         }
     }
-    property <int> arp-index: Controls.resolve("[Instrument1]", "arp");
+    property <int> arp-index: Controls.resolve(ig, "arp");
     property <bool> arp: Controls.value(arp-index, Controls.tick) > 0;
-    property <int> arp-mode: Controls.value(Controls.resolve("[Instrument1]", "arp_mode"), Controls.tick);
-    property <int> arp-rate: Controls.value(Controls.resolve("[Instrument1]", "arp_rate"), Controls.tick);
-    property <int> arp-octaves: Controls.value(Controls.resolve("[Instrument1]", "arp_octaves"), Controls.tick);
-    property <int> hold-index: Controls.resolve("[Instrument1]", "arp_hold");
+    property <int> arp-mode: Controls.value(Controls.resolve(ig, "arp_mode"), Controls.tick);
+    property <int> arp-rate: Controls.value(Controls.resolve(ig, "arp_rate"), Controls.tick);
+    property <int> arp-octaves: Controls.value(Controls.resolve(ig, "arp_octaves"), Controls.tick);
+    property <int> hold-index: Controls.resolve(ig, "arp_hold");
     property <bool> hold: Controls.value(hold-index, Controls.tick) > 0;
     // ARP's order as bar heights (0 to 1): Up, Down, Up and down, Random,
     // and as played (drawn rising).
@@ -911,7 +947,7 @@ component NoteFxRow inherits HorizontalLayout {
             mask: scale-mode == 0 ? 0 : scale-mask;
             root-note: scale-now == 0 ? -1 : Math.mod(scale-now - 1, 12);
         }
-        scale-menu := ScaleMenu { x: 0; y: - self.height - 4px; }
+        scale-menu := ScaleMenu { inst: root.inst; x: 0; y: - self.height - 4px; }
     }
     NoteFxTile {
         horizontal-stretch: 1;
@@ -934,7 +970,7 @@ component NoteFxRow inherits HorizontalLayout {
                 }
             }
         }
-        chord-menu := ChordMenu { x: 0; y: - self.height - 4px; }
+        chord-menu := ChordMenu { inst: root.inst; x: 0; y: - self.height - 4px; }
     }
     NoteFxTile {
         horizontal-stretch: 1;
@@ -954,7 +990,7 @@ component NoteFxRow inherits HorizontalLayout {
                 background: Theme.accent.with-alpha(arp ? 0.6 : 0.3);
             }
         }
-        arp-menu := ArpMenu { x: parent.width - self.width; y: - self.height - 4px; }
+        arp-menu := ArpMenu { inst: root.inst; x: parent.width - self.width; y: - self.height - 4px; }
     }
     // HOLD: notes keep sounding after their keys are let go (the
     // arpeggiator's hold while ARP is on).
@@ -1045,8 +1081,11 @@ component WheelStrip inherits Rectangle {
 // light lilac; in scale mode the keys outside the scale are a shade
 // darker.
 component Keybed inherits Rectangle {
+    // The instrument slot shown, 0 for `[Instrument1]`.
+    in property <int> inst;
+    property <string> ig: InstrumentsUi.group-of(inst);
     property <length> key-width: self.width / 28;
-    property <int> mask: Controls.value(Controls.resolve("[Instrument1]", "scale_mask"), Controls.tick);
+    property <int> mask: Controls.value(Controls.resolve(ig, "scale_mask"), Controls.tick);
     border-radius: 3px;
     clip: true;
     background: Theme.f-0c0c0e;
@@ -1057,7 +1096,7 @@ component Keybed inherits Rectangle {
         width: root.key-width - 1px;
         height: root.height;
         border-radius: 2px;
-        background: InstrumentsUi.held[note] ? @linear-gradient(180deg, Theme.f-cdb9ff 0%, Theme.f-a78bfa 100%)
+        background: InstrumentsUi.slots[inst].held[note] ? @linear-gradient(180deg, Theme.f-cdb9ff 0%, Theme.f-a78bfa 100%)
             : out ? @linear-gradient(180deg, Theme.f-b5b5ba 0%, Theme.f-9d9da3 100%)
             : @linear-gradient(180deg, Theme.f-d4d4d8 0%, Theme.f-f2f2f4 70%, Theme.f-e2e2e6 100%);
         if Math.mod(w, 7) == 0: Text {
@@ -1080,7 +1119,7 @@ component Keybed inherits Rectangle {
         width: root.key-width * 0.6;
         height: root.height * 0.6;
         border-radius: 2px;
-        background: InstrumentsUi.held[note] ? @linear-gradient(180deg, Theme.f-b69cff 0%, Theme.f-8c72d9 100%)
+        background: InstrumentsUi.slots[inst].held[note] ? @linear-gradient(180deg, Theme.f-b69cff 0%, Theme.f-8c72d9 100%)
             : out ? @linear-gradient(180deg, Theme.f-4a4a4f 0%, Theme.f-36363a 100%)
             : @linear-gradient(180deg, Theme.f-2c2c30 0%, Theme.f-121214 85%, Theme.f-2a2a2e 100%);
         drop-shadow-blur: 2px;
@@ -1093,6 +1132,9 @@ component Keybed inherits Rectangle {
 // it is off. Click to put a note there, click its bar to take it off, drag
 // to move it.
 component SeqPitchStep inherits Rectangle {
+    // The instrument slot shown, 0 for `[Instrument1]`.
+    in property <int> inst;
+    property <string> ig: InstrumentsUi.group-of(inst);
     in property <string> prefix;
     in property <int> index;
     in property <color> hue;
@@ -1100,11 +1142,11 @@ component SeqPitchStep inherits Rectangle {
     in property <bool> current;
     in property <bool> in-pattern;
     in property <bool> in-lane;
-    property <int> on-index: Controls.resolve("[Instrument1]", prefix + "on_" + (index + 1));
+    property <int> on-index: Controls.resolve(ig, prefix + "on_" + (index + 1));
     property <bool> on: Controls.value(on-index, Controls.tick) > 0.5;
-    property <int> pitch-index: Controls.resolve("[Instrument1]", prefix + "pitch_" + (index + 1));
+    property <int> pitch-index: Controls.resolve(ig, prefix + "pitch_" + (index + 1));
     property <int> pitch: round(Controls.value(pitch-index, Controls.tick));
-    property <bool> accent: Controls.value(Controls.resolve("[Instrument1]", prefix + "vel_" + (index + 1)), Controls.tick) >= 0.95;
+    property <bool> accent: Controls.value(Controls.resolve(ig, prefix + "vel_" + (index + 1)), Controls.tick) >= 0.95;
     property <bool> was-on;
     property <bool> dragged;
     pure function degree-at(y: length) -> int {
@@ -1162,6 +1204,9 @@ component SeqPitchStep inherits Rectangle {
 // full GATE ties into the next step), 4 OCT steps -1, 0, +1 on a click,
 // 6 SLIDE switches on a click.
 component SeqLaneStep inherits Rectangle {
+    // The instrument slot shown, 0 for `[Instrument1]`.
+    in property <int> inst;
+    property <string> ig: InstrumentsUi.group-of(inst);
     in property <string> prefix;
     in property <int> index;
     in property <int> lane;
@@ -1170,7 +1215,7 @@ component SeqLaneStep inherits Rectangle {
     in property <bool> in-pattern;
     in property <bool> in-lane;
     property <string> name: ["on", "chance", "pitch", "vel", "oct", "gate", "slide"][lane];
-    property <int> value-index: Controls.resolve("[Instrument1]", prefix + name + "_" + (index + 1));
+    property <int> value-index: Controls.resolve(ig, prefix + name + "_" + (index + 1));
     property <float> value: Controls.value(value-index, Controls.tick);
     property <bool> fills: lane == 1 || lane == 3 || lane == 5;
     property <float> low: lane == 5 ? 0.05 : 0;
@@ -1236,6 +1281,8 @@ component SeqLaneStep inherits Rectangle {
 // A lane's RANDOM (fills it) and RESET (clears it), as in Pigments. `lane`
 // is the engine's lane number; PITCH's also take the steps on and off.
 component SeqLaneButtons inherits HorizontalLayout {
+    // The instrument slot shown, 0 for `[Instrument1]`.
+    in property <int> inst;
     in property <int> slot;
     in property <int> lane;
     width: 50px;
@@ -1249,7 +1296,7 @@ component SeqLaneButtons inherits HorizontalLayout {
         if kind != 4: ModeIcon { kind: kind; tint: tta.has-hover ? Theme.text : Theme.text-dim; width: 11px; height: 11px; }
         tta := TouchArea {
             mouse-cursor: pointer;
-            clicked => { InstrumentsUi.seq-lane(root.slot, root.lane, i == 0); }
+            clicked => { InstrumentsUi.seq-lane(root.inst, root.slot, root.lane, i == 0); }
         }
     }
 }
@@ -1257,12 +1304,15 @@ component SeqLaneButtons inherits HorizontalLayout {
 // A lane's own length (Pigments' DIV): the pattern's, shown dim, until it
 // is stepped away from it. PITCH's also sets the steps on and off.
 component SeqLaneLen inherits Rectangle {
+    // The instrument slot shown, 0 for `[Instrument1]`.
+    in property <int> inst;
+    property <string> ig: InstrumentsUi.group-of(inst);
     in property <int> slot;
     in property <int> lane;
     in property <int> pattern-len;
     property <string> prefix: "seq" + (slot + 1) + "_";
-    property <int> len-index: Controls.resolve("[Instrument1]", prefix + ["on", "chance", "pitch", "vel", "oct", "gate", "slide"][lane] + "_len");
-    property <int> on-len-index: Controls.resolve("[Instrument1]", prefix + "on_len");
+    property <int> len-index: Controls.resolve(ig, prefix + ["on", "chance", "pitch", "vel", "oct", "gate", "slide"][lane] + "_len");
+    property <int> on-len-index: Controls.resolve(ig, prefix + "on_len");
     property <int> own: Controls.value(len-index, Controls.tick);
     property <int> len: own == 0 ? pattern-len : own;
     function step-len(by: int) {
@@ -1299,11 +1349,14 @@ component SeqLaneLen inherits Rectangle {
 // tall PITCH lane (a step with no bar is off) and one more lane under it,
 // picked by the tabs.
 component SeqPanel inherits HorizontalLayout {
+    // The instrument slot shown, 0 for `[Instrument1]`.
+    in property <int> inst;
+    property <string> ig: InstrumentsUi.group-of(inst);
     in property <color> hue;
     // A narrow deck (the smallest window): a slimmer left column, short
     // tab names, DICE as its icon and no AUTO.
     in property <bool> compact;
-    property <string> g: "[Instrument1]";
+    property <string> g: ig;
     property <int> play-index: Controls.resolve(g, "seq");
     property <bool> playing: Controls.value(play-index, Controls.tick) > 0.5;
     property <bool> waiting: Controls.value(Controls.resolve(g, "seq_waiting"), Controls.tick) > 0.5;
@@ -1415,12 +1468,12 @@ component SeqPanel inherits HorizontalLayout {
                 width: 50px;
                 spacing: 3px;
                 alignment: center;
-                SeqLaneButtons { slot: root.slot; lane: 2; }
-                SeqLaneLen { slot: root.slot; lane: 2; pattern-len: root.len; }
+                SeqLaneButtons { inst: root.inst; slot: root.slot; lane: 2; }
+                SeqLaneLen { inst: root.inst; slot: root.slot; lane: 2; pattern-len: root.len; }
             }
             HorizontalLayout {
                 spacing: 2px;
-                for i in 16: SeqPitchStep {
+                for i in 16: SeqPitchStep { inst: root.inst;
                     prefix: root.prefix;
                     index: i;
                     hue: root.hue;
@@ -1435,11 +1488,11 @@ component SeqPanel inherits HorizontalLayout {
             spacing: 4px;
             VerticalLayout {
                 alignment: center;
-                SeqLaneButtons { slot: root.slot; lane: root.lane; }
+                SeqLaneButtons { inst: root.inst; slot: root.slot; lane: root.lane; }
             }
             HorizontalLayout {
                 spacing: 2px;
-                for i in 16: SeqLaneStep {
+                for i in 16: SeqLaneStep { inst: root.inst;
                     prefix: root.prefix;
                     index: i;
                     lane: root.lane;
@@ -1455,7 +1508,7 @@ component SeqPanel inherits HorizontalLayout {
             spacing: 4px;
             VerticalLayout {
                 alignment: center;
-                SeqLaneLen { slot: root.slot; lane: root.lane; pattern-len: root.len; }
+                SeqLaneLen { inst: root.inst; slot: root.slot; lane: root.lane; pattern-len: root.len; }
             }
             NoteSeg {
                 width: root.compact ? 150px : 210px;
@@ -1556,6 +1609,9 @@ component RackViewSwitch inherits Rectangle {
 // ‹ PAGE NAME 1/3 ›: steps through the plugin's knob pages, eight at a
 // time.
 component KnobPageStepper inherits Rectangle {
+    // The instrument slot shown, 0 for `[Instrument1]`.
+    in property <int> inst;
+    property <string> ig: InstrumentsUi.group-of(inst);
     in property <int> pages;
     in property <int> page;
     callback picked(page: int);
@@ -1572,7 +1628,7 @@ component KnobPageStepper inherits Rectangle {
             TouchArea { mouse-cursor: pointer; clicked => { root.picked(max(0, root.page - 1)); } }
         }
         Text {
-            text: (InstrumentsUi.page-names[root.page] != "" ? InstrumentsUi.page-names[root.page] : "PAGE") + "  " + (root.page + 1) + "/" + root.pages;
+            text: (InstrumentsUi.slots[inst].page-names[root.page] != "" ? InstrumentsUi.slots[inst].page-names[root.page] : "PAGE") + "  " + (root.page + 1) + "/" + root.pages;
             color: Theme.text;
             font-size: 10px;
             font-weight: 600;
@@ -1596,14 +1652,17 @@ component KnobPageStepper inherits Rectangle {
 // small keyboard with pitch bend and mod wheel when ☰ › Show keyboard is
 // on.
 export component InstrumentRack inherits Rectangle {
+    // The instrument slot shown, 0 for `[Instrument1]`.
+    in property <int> inst;
+    property <string> ig: InstrumentsUi.group-of(inst);
     in property <string> group;
-    property <color> hue: StripColors.palette(InstrumentsUi.color-index());
+    property <color> hue: StripColors.palette(InstrumentsUi.color-index(inst));
     // PLAY (0) or SEQ (2), as ☰ › Play with used to pick.
     property <bool> steps: InstrumentsUi.keyboard-size != 0;
-    property <int> count: Controls.value(Controls.resolve("[Instrument1]", "num_parameters"), Controls.tick);
+    property <int> count: Controls.value(Controls.resolve(ig, "num_parameters"), Controls.tick);
     property <int> pages: max(1, ceil(count / 8));
     property <int> shown: 1;
-    property <int> page: min(InstrumentsUi.knob-page, max(0, pages - shown));
+    property <int> page: min(InstrumentsUi.knob-page(inst), max(0, pages - shown));
     // How many knobs the page shows, copied only when it changes: a
     // repeater counting from `count` (read every tick) would rebuild its
     // knobs each tick and drop a click and drag on them.
@@ -1611,7 +1670,7 @@ export component InstrumentRack inherits Rectangle {
     property <int> on-page;
     changed page-knobs => { root.on-page = root.page-knobs; }
     init => { root.on-page = root.page-knobs; }
-    property <int> octave-index: Controls.resolve("[Instrument1]", "octave");
+    property <int> octave-index: Controls.resolve(ig, "octave");
     property <int> octave: Controls.value(octave-index, Controls.tick);
     property <float> left: Controls.value(Controls.resolve(group, "vu_meter_left"), Controls.tick);
     property <float> right: Controls.value(Controls.resolve(group, "vu_meter_right"), Controls.tick);
@@ -1652,11 +1711,11 @@ export component InstrumentRack inherits Rectangle {
                 spacing: 4px;
                 alignment: start;
                 RackViewSwitch { width: parent.width; }
-                if !root.steps && root.count > 8: KnobPageStepper {
+                if !root.steps && root.count > 8: KnobPageStepper { inst: root.inst;
                     width: parent.width;
                     pages: root.pages;
                     page: root.page;
-                    picked(p) => { InstrumentsUi.knob-page = p; }
+                    picked(p) => { InstrumentsUi.set-knob-page(inst, p); }
                 }
             }
             Rectangle { horizontal-stretch: 1; }
@@ -1686,7 +1745,7 @@ export component InstrumentRack inherits Rectangle {
                     height: parent.height - 2px;
                     border-radius: 13px;
                     clip: true;
-                    InstrumentScope { tint: root.hue; full: true; width: parent.width; height: parent.height; }
+                    InstrumentScope { inst: root.inst; tint: root.hue; full: true; width: parent.width; height: parent.height; }
                 }
             }
             ScopeChoice {
@@ -1721,7 +1780,7 @@ export component InstrumentRack inherits Rectangle {
                     alignment: end;
                     padding-top: 2px;
                     Text {
-                        property <bool> open: Controls.value(Controls.resolve("[Instrument1]", "hardware_open"), Controls.tick) > 0;
+                        property <bool> open: Controls.value(Controls.resolve(ig, "hardware_open"), Controls.tick) > 0;
                         text: (open ? "● MIDI" : "○ No MIDI") + (HardwareUi.input-label != "" ? " · " + HardwareUi.input-label : " · No input");
                         color: open ? Theme.text-dim : Theme.c-ff9f0a;
                         font-size: 10px;
@@ -1736,11 +1795,11 @@ export component InstrumentRack inherits Rectangle {
             alignment: space-around;
             for k in root.on-page: VerticalLayout {
                 alignment: center;
-                ParamKnob { index: root.page * 8 + k; count: root.count; tint: root.hue; knob-size: root.short ? 38px : 50px; }
+                ParamKnob { inst: root.inst; index: root.page * 8 + k; count: root.count; tint: root.hue; knob-size: root.short ? 38px : 50px; }
             }
         }
         // The step sequencer in the same place.
-        if root.steps: SeqPanel {
+        if root.steps: SeqPanel { inst: root.inst;
             compact: root.narrow;
             vertical-stretch: 1;
             min-height: root.short ? 70px : 100px;
@@ -1764,7 +1823,7 @@ export component InstrumentRack inherits Rectangle {
                     Text { horizontal-stretch: 1; text: root.octave > 0 ? "+" + root.octave : "" + root.octave; color: Theme.text; font-size: 12px; font-weight: 500; horizontal-alignment: center; vertical-alignment: center; }
                 }
             }
-            NoteFxRow { horizontal-stretch: 1; compact: root.narrow; }
+            NoteFxRow { inst: root.inst; horizontal-stretch: 1; compact: root.narrow; }
         }
         // The small keyboard, shown from ☰ › Show keyboard.
         if !root.steps && InstrumentsUi.keys-shown: HorizontalLayout {
@@ -1772,7 +1831,7 @@ export component InstrumentRack inherits Rectangle {
             spacing: 4px;
             WheelStrip { kind: 0; }
             WheelStrip { kind: 1; }
-            Keybed { horizontal-stretch: 1; }
+            Keybed { inst: root.inst; horizontal-stretch: 1; }
         }
     }
 }
@@ -1781,16 +1840,19 @@ export component InstrumentRack inherits Rectangle {
 // instrument plugin its window, the KEYBOARD pads switch and their octave.
 export component LivePanel inherits Rectangle {
     in property <int> live;
+    // The instrument slot shown, 0 for `[Instrument1]`.
+    property <int> inst: max(0, InstrumentsUi.slot-of(live));
+    property <string> ig: InstrumentsUi.group-of(inst);
     // Under an instrument's title, whose ☰ holds the window and the pads
     // switch: they leave the panel.
     in property <bool> titled;
     in property <string> group;
     in property <color> tint;
-    property <string> input-group: ["[Microphone]", "[Auxiliary1]", "[Instrument1]", "[Auxiliary2]", "[Auxiliary3]", "[Auxiliary4]", "[Auxiliary5]", "[Auxiliary6]", "[Auxiliary7]", "[Auxiliary8]"][live - 1];
+    property <string> input-group: ["[Microphone]", "[Auxiliary1]", "[Instrument1]", "[Auxiliary2]", "[Auxiliary3]", "[Auxiliary4]", "[Auxiliary5]", "[Auxiliary6]", "[Auxiliary7]", "[Auxiliary8]", "[Session]", "[Instrument2]", "[Instrument3]", "[Instrument4]"][live - 1];
     // The Mixer plays whatever strips are on, so it is never "not set up".
     property <bool> ready: live == InstrumentsUi.mixer-live || Controls.value(Controls.resolve(input-group, "input_configured"), Controls.tick) > 0;
     property <float> level: Controls.value(Controls.resolve(group, "vu_meter"), Controls.tick);
-    property <int> octave-index: Controls.resolve("[Instrument1]", "octave");
+    property <int> octave-index: Controls.resolve(ig, "octave");
     property <int> octave: Controls.value(octave-index, Controls.tick);
     border-radius: 10px;
     background: Theme.well;
@@ -1806,7 +1868,7 @@ export component LivePanel inherits Rectangle {
             LiveIcon { kind: InstrumentsUi.live-icon(live); tint: tint; size: 40px; }
         }
         Text {
-            text: live == 3 ? "Pick an instrument plugin to hear it." : "No input picked for it yet.";
+            text: InstrumentsUi.is-instrument(live) ? "Pick an instrument plugin to hear it." : "No input picked for it yet.";
             color: Theme.c-ff9f0a;
             font-size: 13px;
             horizontal-alignment: center;
@@ -1815,10 +1877,10 @@ export component LivePanel inherits Rectangle {
         HorizontalLayout {
             alignment: center;
             GrooveButton {
-                text: live == 3 ? "Settings › Instruments & plugins" : "Settings › Audio";
+                text: InstrumentsUi.is-instrument(live) ? "Settings › Instruments & plugins" : "Settings › Audio";
                 width: 150px;
                 clicked => {
-                    if live == 3 {
+                    if InstrumentsUi.is-instrument(live) {
                         InstrumentsUi.open-settings(InstrumentsUi.plugins-page, 1);
                     } else {
                         InstrumentsUi.open-settings(InstrumentsUi.audio-page, 0);
@@ -1840,10 +1902,10 @@ export component LivePanel inherits Rectangle {
         VerticalLayout {
             alignment: center;
             spacing: 6px;
-            width: live == 3 ? 84px : 170px;
-            if live == 3: HorizontalLayout {
+            width: InstrumentsUi.is-instrument(live) ? 84px : 170px;
+            if InstrumentsUi.is-instrument(live): HorizontalLayout {
                 alignment: center;
-                InstrumentScope { tint: tint; width: 80px; height: 20px; }
+                InstrumentScope { inst: root.inst; tint: tint; width: 80px; height: 20px; }
             }
             if live != 3: HorizontalLayout {
                 alignment: center;
@@ -1888,7 +1950,7 @@ export component LivePanel inherits Rectangle {
             HorizontalLayout {
                 alignment: center;
                 Rectangle {
-                    width: live == 3 ? 80px : 150px;
+                    width: InstrumentsUi.is-instrument(live) ? 80px : 150px;
                     height: 6px;
                     border-radius: 3px;
                     background: Theme.n-2a2a2d;
@@ -1908,30 +1970,30 @@ export component LivePanel inherits Rectangle {
             ControlKnob { group: group; key: "live_trim"; label: "Trim"; size: 28px; look: 4; arc-color: Theme.accent; }
             ControlKnob { group: group; key: "live_pan"; label: "Pan"; size: 28px; bipolar: true; look: 4; arc-color: Theme.accent; }
         }
-        if live == 3: InstrumentKnobs { tint: tint; page <=> InstrumentsUi.knob-page; }
-        if live == 3 && !titled: VerticalLayout {
+        if InstrumentsUi.is-instrument(live): InstrumentKnobs { inst: root.inst; tint: tint; }
+        if InstrumentsUi.is-instrument(live) && !titled: VerticalLayout {
             alignment: center;
             spacing: 4px;
-            ControlButton { group: "[Instrument1]"; key: "show_editor"; text: "OPEN"; tint: Theme.accent; width: 80px; height: 20px; font-size: 10px; outline-when-lit: true; }
-            ControlButton { group: "[Instrument1]"; key: "keyboard_pads"; text: "KEYS ON PADS"; tint: Theme.accent; width: 80px; height: 20px; font-size: 10px; }
+            ControlButton { group: ig; key: "show_editor"; text: "OPEN"; tint: Theme.accent; width: 80px; height: 20px; font-size: 10px; outline-when-lit: true; }
+            ControlButton { group: ig; key: "keyboard_pads"; text: "KEYS ON PADS"; tint: Theme.accent; width: 80px; height: 20px; font-size: 10px; }
         }
       }
       // The notes it plays, on 2-Deck Basic (4-Deck strips leave it out), beside
       // its scale, chord mode, arpeggiator and the octave the KEYBOARD pads play in.
-      if live == 3: HorizontalLayout {
+      if InstrumentsUi.is-instrument(live): HorizontalLayout {
         spacing: 6px;
         height: 26px;
         VerticalLayout {
             alignment: center;
-            ScaleButton { width: 92px; height: 22px; }
+            ScaleButton { inst: root.inst; width: 92px; height: 22px; }
         }
         VerticalLayout {
             alignment: center;
-            ChordButton { width: 78px; height: 22px; }
+            ChordButton { inst: root.inst; width: 78px; height: 22px; }
         }
         VerticalLayout {
             alignment: center;
-            ArpButton { width: 96px; height: 22px; }
+            ArpButton { inst: root.inst; width: 96px; height: 22px; }
         }
         HorizontalLayout {
             alignment: center;
@@ -1941,7 +2003,7 @@ export component LivePanel inherits Rectangle {
             Text { text: octave > 0 ? "+" + octave : "" + octave; color: Theme.text; font-size: 11px; vertical-alignment: center; horizontal-alignment: center; width: 16px; }
             VerticalLayout { alignment: center; OctaveStep { text: "+"; clicked => { Controls.set-value(octave-index, min(3, octave + 1)); } } }
         }
-        InstrumentKeyboard { tint: tint; horizontal-stretch: 1; }
+        InstrumentKeyboard { inst: root.inst; tint: tint; horizontal-stretch: 1; }
       }
     }
 }
@@ -1949,11 +2011,14 @@ export component LivePanel inherits Rectangle {
 // The step sequencer in a 4-Deck strip: ▶ and the pattern playing, no
 // steps (they are edited on the 2-Deck instrument deck).
 component SeqMini inherits HorizontalLayout {
+    // The instrument slot shown, 0 for `[Instrument1]`.
+    in property <int> inst;
+    property <string> ig: InstrumentsUi.group-of(inst);
     in property <color> tint;
-    property <int> play-index: Controls.resolve("[Instrument1]", "seq");
+    property <int> play-index: Controls.resolve(ig, "seq");
     property <bool> playing: Controls.value(play-index, Controls.tick) > 0.5;
-    property <bool> waiting: Controls.value(Controls.resolve("[Instrument1]", "seq_waiting"), Controls.tick) > 0.5;
-    property <int> slot-index: Controls.resolve("[Instrument1]", "seq_slot");
+    property <bool> waiting: Controls.value(Controls.resolve(ig, "seq_waiting"), Controls.tick) > 0.5;
+    property <int> slot-index: Controls.resolve(ig, "seq_slot");
     property <int> slot: Controls.value(slot-index, Controls.tick);
     spacing: 3px;
     Rectangle {
@@ -1986,12 +2051,15 @@ component SeqMini inherits HorizontalLayout {
 // image and presets, and its channel the meter. No keyboard here.
 export component LiveStrip inherits Rectangle {
     in property <int> live;
+    // The instrument slot shown, 0 for `[Instrument1]`.
+    property <int> inst: max(0, InstrumentsUi.slot-of(live));
+    property <string> ig: InstrumentsUi.group-of(inst);
     in property <string> group;
     in property <color> tint;
-    property <string> input-group: ["[Microphone]", "[Auxiliary1]", "[Instrument1]", "[Auxiliary2]", "[Auxiliary3]", "[Auxiliary4]", "[Auxiliary5]", "[Auxiliary6]", "[Auxiliary7]", "[Auxiliary8]"][live - 1];
+    property <string> input-group: ["[Microphone]", "[Auxiliary1]", "[Instrument1]", "[Auxiliary2]", "[Auxiliary3]", "[Auxiliary4]", "[Auxiliary5]", "[Auxiliary6]", "[Auxiliary7]", "[Auxiliary8]", "[Session]", "[Instrument2]", "[Instrument3]", "[Instrument4]"][live - 1];
     // The Mixer plays whatever strips are on, so it is never "not set up".
     property <bool> ready: live == InstrumentsUi.mixer-live || Controls.value(Controls.resolve(input-group, "input_configured"), Controls.tick) > 0;
-    property <int> count: Controls.value(Controls.resolve("[Instrument1]", "num_parameters"), Controls.tick);
+    property <int> count: Controls.value(Controls.resolve(ig, "num_parameters"), Controls.tick);
     border-radius: 8px;
     background: Theme.well;
     if !ready: VerticalLayout {
@@ -1999,7 +2067,7 @@ export component LiveStrip inherits Rectangle {
         spacing: 6px;
         padding: 8px;
         Text {
-            text: live == 3 ? "Pick an instrument plugin to hear it." : "No input picked for it yet.";
+            text: InstrumentsUi.is-instrument(live) ? "Pick an instrument plugin to hear it." : "No input picked for it yet.";
             color: Theme.c-ff9f0a;
             font-size: 12px;
             horizontal-alignment: center;
@@ -2008,10 +2076,10 @@ export component LiveStrip inherits Rectangle {
         HorizontalLayout {
             alignment: center;
             GrooveButton {
-                text: live == 3 ? "Settings › Instruments & plugins" : "Settings › Audio";
+                text: InstrumentsUi.is-instrument(live) ? "Settings › Instruments & plugins" : "Settings › Audio";
                 width: 140px;
                 clicked => {
-                    if live == 3 {
+                    if InstrumentsUi.is-instrument(live) {
                         InstrumentsUi.open-settings(InstrumentsUi.plugins-page, 1);
                     } else {
                         InstrumentsUi.open-settings(InstrumentsUi.audio-page, 0);
@@ -2026,16 +2094,16 @@ export component LiveStrip inherits Rectangle {
         spacing: 6px;
         // The scope keeps its shape (see InstrumentScope), so it sits
         // beside OPEN rather than across the strip.
-        if live == 3: HorizontalLayout {
+        if InstrumentsUi.is-instrument(live): HorizontalLayout {
             spacing: 8px;
-            InstrumentScope { tint: tint; width: 128px; height: 32px; }
+            InstrumentScope { inst: root.inst; tint: tint; width: 128px; height: 32px; }
             VerticalLayout {
                 alignment: center;
-                ControlButton { group: "[Instrument1]"; key: "show_editor"; text: "OPEN"; tint: Theme.accent; height: 20px; font-size: 10px; outline-when-lit: true; }
+                ControlButton { group: ig; key: "show_editor"; text: "OPEN"; tint: Theme.accent; height: 20px; font-size: 10px; outline-when-lit: true; }
             }
             VerticalLayout {
                 alignment: center;
-                SeqMini { tint: root.tint; }
+                SeqMini { inst: root.inst; tint: root.tint; }
             }
         }
         // The interface input it comes in on; a click picks another.
@@ -2049,11 +2117,11 @@ export component LiveStrip inherits Rectangle {
             }
         }
         HorizontalLayout {
-            alignment: live == 3 ? LayoutAlignment.space-around : LayoutAlignment.center;
-            spacing: live == 3 ? 0px : 40px;
-            if live == 3: HorizontalLayout {
+            alignment: InstrumentsUi.is-instrument(live) ? LayoutAlignment.space-around : LayoutAlignment.center;
+            spacing: InstrumentsUi.is-instrument(live) ? 0px : 40px;
+            if InstrumentsUi.is-instrument(live): HorizontalLayout {
                 spacing: 0px;
-                for k in 4: ParamKnob { index: k; count: root.count; tint: root.tint; width: 52px; }
+                for k in 4: ParamKnob { inst: root.inst; index: k; count: root.count; tint: root.tint; width: 52px; }
             }
             VerticalLayout {
                 alignment: center;

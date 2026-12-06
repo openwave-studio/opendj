@@ -5,9 +5,7 @@
 //! preset saved from it).
 
 use std::rc::Rc;
-use std::time::Duration;
 
-use opendj_control::ControlRegistry;
 use opendj_engine::AudioEngine;
 use slint::{ComponentHandle, ModelRc, SharedString, VecModel};
 
@@ -42,11 +40,12 @@ pub fn install(app: &AppWindow, engine: Rc<AudioEngine>) {
     });
     let weak = app.as_weak();
     let e = engine.clone();
-    ui.on_search_params(move |text| {
+    ui.on_search_params(move |inst, text| {
         let Some(app) = weak.upgrade() else {
             return;
         };
-        let found: Vec<ParamMatch> = matches(&e.instrument_all_parameters(0), &text)
+        let inst = inst.max(0) as usize;
+        let found: Vec<ParamMatch> = matches(&e.instrument_all_parameters(inst), &text)
             .into_iter()
             .map(|(id, name)| ParamMatch {
                 id: id as i32,
@@ -56,61 +55,38 @@ pub fn install(app: &AppWindow, engine: Rc<AudioEngine>) {
         app.global::<InstrumentsUi>()
             .set_param_matches(ModelRc::new(VecModel::from(found)));
     });
-    ui.on_pick_knob(move |knob, id| {
+    ui.on_pick_knob(move |inst, knob, id| {
         let id = u32::try_from(id).ok();
-        if let Err(e) = engine.pick_instrument_knob(0, knob.max(0) as usize, id) {
+        if let Err(e) = engine.pick_instrument_knob(inst.max(0) as usize, knob.max(0) as usize, id)
+        {
             eprintln!("instrument knob {}: {e}", knob + 1);
         }
     });
 }
 
-/// Keeps the knob page the instrument deck shows and `[Instrument1],knob_page`
-/// in step, so a keyboard's knobs (the Komplete Kontrol M32's) turn the
-/// knobs on screen and its page buttons turn the page there. Whichever side
-/// moved last wins.
-pub fn follow_page(app: &AppWindow, registry: &ControlRegistry) -> slint::Timer {
-    let timer = slint::Timer::default();
-    let Some(control) = registry.get("[Instrument1]", "knob_page") else {
-        return timer;
-    };
-    let weak = app.as_weak();
-    let mut last = (control.get().round() as i32, 0);
-    timer.start(
-        slint::TimerMode::Repeated,
-        Duration::from_millis(50),
-        move || {
-            let Some(app) = weak.upgrade() else {
-                return;
-            };
-            let ui = app.global::<InstrumentsUi>();
-            let (mine, shown) = (control.get().round() as i32, ui.get_knob_page());
-            if mine != last.0 {
-                ui.set_knob_page(mine.max(0));
-            } else if shown != last.1 {
-                control.set(shown.max(0) as f64);
-            }
-            last = (control.get().round() as i32, ui.get_knob_page());
-        },
-    );
-    timer
-}
-
-/// Shows which knobs were picked and what each turns, when they changed.
-pub fn show(app: &AppWindow, engine: &AudioEngine, last: &mut (Vec<(usize, u32)>, Vec<u32>)) {
-    let now = (engine.instrument_picks(0), engine.instrument_knob_ids(0));
+/// Shows which of instrument `n`'s knobs were picked and what each turns,
+/// when they changed.
+pub fn show(
+    app: &AppWindow,
+    engine: &AudioEngine,
+    n: usize,
+    last: &mut (Vec<(usize, u32)>, Vec<u32>),
+) {
+    let now = (engine.instrument_picks(n), engine.instrument_knob_ids(n));
     if now == *last {
         return;
     }
-    let ui = app.global::<InstrumentsUi>();
     let mut picked = vec![false; now.1.len()];
     for &(knob, _) in &now.0 {
         if let Some(p) = picked.get_mut(knob) {
             *p = true;
         }
     }
-    ui.set_knob_picked(ModelRc::new(VecModel::from(picked)));
     let ids: Vec<i32> = now.1.iter().map(|&id| id as i32).collect();
-    ui.set_knob_ids(ModelRc::new(VecModel::from(ids)));
+    crate::instrument_slots::update(app, n, |v| {
+        v.knob_picked = ModelRc::new(VecModel::from(picked));
+        v.knob_ids = ModelRc::new(VecModel::from(ids));
+    });
     *last = now;
 }
 

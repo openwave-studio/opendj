@@ -453,7 +453,8 @@ pub(crate) struct Gpu {
     pub(crate) live: Option<live_trace::LiveTraces>,
     /// The notes the Instrument input holds and its sound, for its deck's
     /// Notes view and scope.
-    pub(crate) instrument: Arc<opendj_engine::InstrumentView>,
+    /// Each instrument slot's notes and sound.
+    pub(crate) instruments: Vec<Arc<opendj_engine::InstrumentView>>,
     /// The Groove Box decks' step lanes, and their Groove Boxes' controls.
     pub(crate) steps: Option<step_lanes::StepLanes>,
     pub(crate) grooves: [step_lanes::GrooveHandles; NUM_DECKS],
@@ -582,7 +583,9 @@ impl Gpu {
         let octaves = app.global::<MacroLanes>().get_octaves();
         let backdrops = app.global::<MacroLanes>().get_backdrop();
         // The instrument's own color, for the outline look.
-        let own_color = strip_color(app.global::<InstrumentsUi>().invoke_color_index());
+        let own_colors: Vec<_> = (0..crate::instrument_slots::SLOTS as i32)
+            .map(|n| strip_color(app.global::<InstrumentsUi>().invoke_color_index(n)))
+            .collect();
         // The large waveforms' shared zoom, gliding to a new step: the next
         // frame comes at once until it gets there.
         let (zoom, gliding) = waveform_zoom::now(now);
@@ -792,8 +795,9 @@ impl Gpu {
                 continue;
             }
             // An instrument deck's notes, for its Notes view.
-            let held = (decks.0[d].live_input.get().round() == INSTRUMENT_INPUT)
-                .then(|| self.instrument.held());
+            let slot = crate::instrument_slot(decks.0[d].live_input.get());
+            let view_of = slot.and_then(|n| self.instruments.get(n));
+            let held = view_of.map(|v| v.held());
             // Its view: 0 the waveform (Wave), 1 its knobs, 2 its notes.
             let view = views.row_data(d).unwrap_or(0);
             let window = live[d]
@@ -821,12 +825,12 @@ impl Gpu {
             });
             // Or an instrument deck's knobs as macro lanes, where its switch
             // is on (2-Deck Basic only).
-            let page = (held.is_some() && !groove[d] && !four)
-                .then(|| app.global::<InstrumentsUi>().get_knob_page().max(0) as usize)
-                .filter(|_| view == 1);
+            let page = slot
+                .filter(|_| !groove[d] && !four && view == 1)
+                .map(|n| (n, self.knobs.page(n)));
             let window = match (window, page) {
-                (Some(mut w), Some(page)) => {
-                    let values = self.knobs.values(page);
+                (Some(mut w), Some((n, page))) => {
+                    let values = self.knobs.values(n, page);
                     self.macros.note(d, page, w.clock, values);
                     let start = w.clock - w.play_seconds;
                     let back = VISIBLE_SECONDS * wave_look::needle() as f64;
@@ -850,7 +854,7 @@ impl Gpu {
             let instrument = window.is_some() && held.is_some() && !groove[d];
             self.scrolling[d].set_live_look(match (instrument, looks.row_data(d)) {
                 (false, _) => LiveLook::Track,
-                (true, Some(1)) => LiveLook::Colored(own_color),
+                (true, Some(1)) => LiveLook::Colored(own_colors[slot.unwrap_or(0)]),
                 (true, _) => LiveLook::Lilac,
             });
             self.scrolling[d].set_scope_backdrop(if backdrops.row_data(d) == Some(1) {
@@ -860,7 +864,7 @@ impl Gpu {
             });
             self.scrolling[d].set_scope(
                 instrument
-                    .then(|| live_trace::scope_points(&self.instrument.wave()))
+                    .then(|| view_of.and_then(|v| live_trace::scope_points(&v.wave())))
                     .flatten(),
             );
             // Grid edit mode (Prep's deck 1 always), while the grid is unlocked.
