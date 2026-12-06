@@ -20,7 +20,8 @@
 //! Controls, all in `[Instrument1]`:
 //! - `guitar`: 1 while the deck plays the guitar (the app sets it, and
 //!   unloads the plugin and the hardware synth);
-//! - `guitar_drive` (dB into the amp), `guitar_level` (dB out);
+//! - `guitar_drive` (dB into the amp, while `guitar_drive_on`),
+//!   `guitar_level` (dB out);
 //! - `guitar_gate` (on) and `guitar_gate_threshold` (dBFS);
 //! - `guitar_amp`, `guitar_cab` (each block on), and the indicators
 //!   `guitar_amp_loaded`, `guitar_cab_loaded` and `guitar_amp_has_cab`;
@@ -649,7 +650,12 @@ struct Exchange {
 
 struct Controls {
     on: ControlHandle,
+    /// A plugin (`instrument`) or a hardware synth (`hardware`) loaded
+    /// since takes the instrument slot from the guitar.
+    plugin: ControlHandle,
+    hardware: ControlHandle,
     drive: ControlHandle,
+    drive_on: ControlHandle,
     level: ControlHandle,
     gate: ControlHandle,
     threshold: ControlHandle,
@@ -673,7 +679,17 @@ impl Controls {
         let toggle_on = |k: &str| reg.create(g, k, 1.0, 0.0, 1.0, Behavior::Toggle);
         Self {
             on: reg.toggle(g, "guitar"),
+            plugin: reg.create(
+                g,
+                "instrument",
+                0.0,
+                0.0,
+                crate::effects::MAX_PLUGINS as f64,
+                Behavior::Linear,
+            ),
+            hardware: reg.indicator(g, "hardware", 1.0),
             drive: reg.create(g, "guitar_drive", 0.0, -24.0, 24.0, Behavior::Linear),
+            drive_on: toggle_on("guitar_drive_on"),
             level: reg.create(g, "guitar_level", 0.0, -24.0, 12.0, Behavior::Linear),
             gate: toggle_on("guitar_gate"),
             threshold: reg.create(
@@ -821,9 +837,15 @@ impl GuitarRig {
         }
     }
 
-    /// The deck plays the guitar.
+    /// The deck plays the guitar. A plugin or a hardware synth chosen
+    /// since turns it off, as choosing a plugin unloads a hardware synth.
     pub(crate) fn active(&self) -> bool {
-        self.c.on.get_bool()
+        let on = self.c.on.get_bool();
+        if on && (self.c.plugin.get() > 0.5 || self.c.hardware.get() > 0.5) {
+            self.c.on.set_bool(false);
+            return false;
+        }
+        on
     }
 
     /// Takes what the app loaded, if the lock is free and the last one let
@@ -869,7 +891,12 @@ impl GuitarRig {
             .gate
             .get_bool()
             .then(|| db(self.c.threshold.get() as f32));
-        let drive = (self.drive, db(self.c.drive.get() as f32));
+        let drive_db = if self.c.drive_on.get_bool() {
+            self.c.drive.get() as f32
+        } else {
+            0.0
+        };
+        let drive = (self.drive, db(drive_db));
         let level = (self.level, db(self.c.level.get() as f32));
         self.drive = drive.1;
         self.level = level.1;
@@ -1170,6 +1197,20 @@ mod tests {
         assert!(rig.amp.is_none());
         assert_eq!(get("guitar_amp_loaded"), 0.0);
         std::fs::remove_dir_all(&dir).ok();
+    }
+
+    #[test]
+    fn a_plugin_or_a_hardware_synth_chosen_since_takes_the_slot() {
+        let (reg, rig) = rig();
+        let on = reg.get(GROUP, "guitar").unwrap();
+        on.set_bool(true);
+        assert!(rig.active());
+        reg.get(GROUP, "instrument").unwrap().set(2.0);
+        assert!(!rig.active() && !on.get_bool());
+        reg.get(GROUP, "instrument").unwrap().set(0.0);
+        on.set_bool(true);
+        reg.get(GROUP, "hardware").unwrap().set(1.0);
+        assert!(!rig.active());
     }
 
     #[test]
