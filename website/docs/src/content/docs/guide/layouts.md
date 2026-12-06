@@ -120,8 +120,8 @@ view in 2-Deck and 4-Deck.
 
 Switching layout never stops anything: decks 3 and 4 keep playing when you
 go from 4-Deck to 2-Deck, and so does the Session when you leave the Jam
-source. Whatever plays but isn't on screen shows in the **Live Bar**, in
-the middle of the footer:
+source. Whatever plays but isn't on screen shows in the **Live Bar**, a
+row marked **LIVE** over the library:
 
 - a chip for each deck playing that the layout doesn't show, with its
   number in the deck's colour, the track or source it plays, a level meter
@@ -132,8 +132,7 @@ the middle of the footer:
 - **I** for the instrument when it sounds through its own channel on no
   deck. Click it to open the Jam source.
 
-With nothing to show, the Live Bar is empty. In Player it brings the
-footer up while it has a chip.
+With nothing to show, the Live Bar is hidden.
 
 ## Your layouts
 

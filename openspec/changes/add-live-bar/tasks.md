@@ -2,7 +2,7 @@
 
 ## 1. Live Bar
 
-- [x] 1.1 Live Bar in the footer: a chip per deck playing that the layout doesn't show (2-Deck and 2-Deck Basic show 1-2, Prep 1, Player its deck, the expanded browser 1-2; the Jam source counts the deck in its plugin panel as shown), with number and colour, what plays, a level meter and mute; a click switches to 4-Deck
+- [x] 1.1 Live Bar, a row over the library browser: a chip per deck playing that the layout doesn't show (2-Deck and 2-Deck Basic show 1-2, Prep 1, Player its deck, the expanded browser 1-2; the Jam source counts the deck in its plugin panel as shown), with number and colour, what plays, a level meter and mute; a click switches to 4-Deck
 - [x] 1.2 The Session as a chip while it plays outside the Jam source: name, level, Stop all; a click opens the Jam source
 - [ ] 1.3 An instrument that sounds on no deck as a chip, with Put on deck
 - [ ] 1.4 Stop on a track deck's chip; a controller pointed at a hidden deck lights its chip

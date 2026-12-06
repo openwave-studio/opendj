@@ -208,7 +208,7 @@ export component AppWindow inherits Window {
     // The slot under it: the grid editor, or the Stems bar (2-Deck).
     property <bool> slot-shown: (GridEditorUi.shown || (StemsUi.shown && !four)) && !prep && !player && !library-expanded;
     property <length> slot-height: GridEditorUi.shown ? (four ? 96px : 100px) : 58px;
-    property <length> other-rows: 52px + 1px + 1px + deck-rows + 1px + (fx-bar-shown ? fx-bar-height + 1px : 0px) + (slot-shown ? slot-height + 1px : 0px) + 1px + 36px;
+    property <length> other-rows: 52px + 1px + 1px + (live-bar.any ? 35px : 0px) + deck-rows + 1px + (fx-bar-shown ? fx-bar-height + 1px : 0px) + (slot-shown ? slot-height + 1px : 0px) + 1px + 36px;
     // A short window gives way in order: the waveforms step down first
     // (wave-level), keeping about five tracks in the library. When even the
     // lowest step leaves fewer than about three, 4-Deck's pads fold, then
@@ -1045,6 +1045,35 @@ export component AppWindow inherits Window {
                 }
                 Rectangle { height: slot-shown ? 1px : 0px; }
 
+                // The Live Bar, over the browser while it has something to
+                // show: what sounds but isn't on screen in this layout.
+                Rectangle {
+                    height: live-bar.any ? 34px : 0px;
+                    visible: live-bar.any;
+                    background: Theme.panel;
+                    HorizontalLayout {
+                        padding-left: 10px;
+                        padding-right: 10px;
+                        spacing: 10px;
+                        Text {
+                            text: "LIVE";
+                            color: Theme.accent;
+                            font-size: 10px;
+                            font-weight: 700;
+                            letter-spacing: 1px;
+                            vertical-alignment: center;
+                        }
+                        live-bar := LiveBar {
+                            decks: decks;
+                            shown: deck-shown;
+                            jam-open: StoreUi.source == 12;
+                            show-deck(deck) => { root.show-deck(deck); }
+                        }
+                        Rectangle { horizontal-stretch: 1; }
+                    }
+                }
+                Rectangle { height: live-bar.any ? 1px : 0px; }
+
                 browser := Browser {
                     layout: root.layout;
                     side-wanted => { side-panel-visible = true; }
@@ -1103,10 +1132,10 @@ export component AppWindow inherits Window {
                 // Footer: on the left, expand the library, leaving just the
                 // Player row above it; on the right, show or hide the side panel.
                 // Player has its bar instead, so only while background work runs.
-                Rectangle { height: !player || TasksUi.shown || live-bar.any ? 1px : 0px; }
+                Rectangle { height: !player || TasksUi.shown ? 1px : 0px; }
                 Rectangle {
-                    height: !player || TasksUi.shown || live-bar.any ? 36px : 0px;
-                    visible: !player || TasksUi.shown || live-bar.any;
+                    height: !player || TasksUi.shown ? 36px : 0px;
+                    visible: !player || TasksUi.shown;
                     background: Theme.panel;
                     HorizontalLayout {
                         padding-left: 8px;
@@ -1138,14 +1167,6 @@ export component AppWindow inherits Window {
                                 lit-icon: "M 2 4 L 18 4 L 18 16 L 2 16 Z M 10 7 L 10 13 M 7 10 L 10 13 L 13 10";
                                 clicked => { library-expanded = !library-expanded; }
                             }
-                        }
-                        // In the middle, the Live Bar: what sounds but isn't on
-                        // screen in this layout.
-                        live-bar := LiveBar {
-                            decks: decks;
-                            shown: deck-shown;
-                            jam-open: StoreUi.source == 12;
-                            show-deck(deck) => { root.show-deck(deck); }
                         }
                         // On the right: background work (a ring that opens the
                         // Background panel), then the side panel's button.

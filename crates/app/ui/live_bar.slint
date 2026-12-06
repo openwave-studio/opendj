@@ -1,4 +1,4 @@
-// The Live Bar, in the footer: a chip for everything that sounds but that
+// The Live Bar, over the browser: a chip for everything that sounds but that
 // the layout doesn't show. A deck playing that this layout hides (decks 3
 // and 4 in 2-Deck, deck 2 in Prep, ...), the Session playing while the Jam
 // source isn't open, and the instrument when it sounds on no deck. A chip
@@ -108,11 +108,11 @@ export component LiveBar inherits HorizontalLayout {
     in property <[bool]> shown: [true, true, true, true];
     // The Jam source is open, showing the Session.
     in property <bool> jam-open;
-    // Something is listed: the footer shows even where it is hidden.
+    // Something is listed: the bar shows.
     out property <bool> any: listed(0) || listed(1) || listed(2) || listed(3) || session || loose(0) || loose(1) || loose(2) || loose(3);
     callback show-deck(deck: int);
     spacing: 0px;
-    alignment: center;
+    alignment: start;
 
     // The deck plays something: a loaded track playing, or a live source
     // (an input, the Groove Box, the looper, Remix) that sounds. (PLAY on
