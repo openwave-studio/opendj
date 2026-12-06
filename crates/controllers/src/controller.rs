@@ -505,7 +505,14 @@ impl Controller {
             } else {
                 ((other as u32) << 7) | value as u32
             };
-            (joint as f64 / 128.0).min(127.0)
+            let v = (joint as f64 / 128.0).min(127.0);
+            // `invert` turns a 14-bit fader round too (a tempo fader whose
+            // top is its lowest value).
+            if input.options.has(Options::INVERT) {
+                127.0 - v
+            } else {
+                v
+            }
         } else if opcode == 0xE0 {
             ((((value as u32) << 7) | control as u32) as f64 / 128.0).min(127.0)
         } else {

@@ -6,6 +6,7 @@
 - [x] 1.2 Usage stats behind a first-run consent prompt in the Lite build
 - [x] 1.3 Bundled controller mappings in Lite limited to openDJ-authored files (no Mixxx mappings), with an openDJ stand-in for Mixxx's common-controller-scripts.js
 - [x] 1.4 New DDJ-FLX4 mapping written from Pioneer's MIDI list
+- [x] 1.5 openDJ's own standard mappings (version 2), made from the device files by `scripts/generate-lite-mappings.py`, for the DJ controllers with no mapping in Lite
 
 ## 2. Sandbox
 
