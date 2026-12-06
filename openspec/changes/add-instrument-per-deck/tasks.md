@@ -11,5 +11,6 @@
 - [ ] 2.1 Engine: `[InstrumentN]` per deck with its own notes, scale, chord, arpeggiator, knobs and view; `PluginMsg::Instrument` names its deck
 - [ ] 2.2 Plugin host: a helper per instrument, each with its own crash/hang/CPU policy, sound kept per deck
 - [ ] 2.3 MIDI from per deck, so one controller's tracks play different decks (left out of `rework-instruments`)
-- [ ] 2.4 App: instrument deck, 4-Deck strip, presets, knob pages, art, macro lanes, note roll and the Instruments browser follow each deck's instrument
+- [ ] 2.4 App: the deck showing an instrument, the 4-Deck strip, presets, knob pages, art, macro lanes, note roll and the Jam tree follow each deck's instrument; a plug-in dropped on a deck takes the first free slot, and asks which to swap when all four are busy (deck menu as in `add-live-bar` 2.1)
 - [ ] 2.5 Measure four heavy instruments on a Mac and record the audio health meter
+- [ ] 2.6 Each instrument slot is a Session track (kind instrument): listed in the Session view, saved with the Session, one fader shared with the deck (`add-live-bar` 2.3, 2.4)

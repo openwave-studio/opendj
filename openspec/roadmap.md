@@ -140,6 +140,7 @@ Released so far: v0.1.0 and v0.2.0 (2026-10-15, 2026-10-20) and v0.3.0 (prepared
 - [add-waveform-real-wave](changes/add-waveform-real-wave/proposal.md) (a Mono style tinted by the accent, white or a custom colour and shaded by tone; overview outline and shading; a closer look zoomed in; the Real wave shape and trace texture were tried and dropped; a user request after comparing another DJ app, issue #1325, 2026-12-02; moved to v0.9.8 2026-12-05)
 - [add-key-changes](changes/add-key-changes/proposal.md) (key changes within a track: found from the key network over time, bar by bar with a Viterbi pass; the deck plays the key under the playhead, the library lists the first; labels above the overview and on the phrase flags; a user request, issue #1340, 2026-12-02; moved to v0.9.8 2026-12-05)
 - [add-guitar-source](changes/add-guitar-source/proposal.md) (a guitar as an instrument deck source from an audio input, with a built-in amp from `.nam` captures, a cabinet impulse response, noise gate, tuner and a latency readout; after a review of guitar rigs, a user request, issue #1414, 2026-12-06)
+- [add-live-bar](changes/add-live-bar/proposal.md) (nothing plays out of sight: a Live Bar in the footer for hidden decks, the Session and instruments on no deck; a layout switch never stops sound; a deck plays a Track, a Session track or the Session mix with one shared fader; standard wording; a user request after a design talk, issue #1419, 2026-12-06)
 
 ## v1.0 · Ready for any DJ switching over
 

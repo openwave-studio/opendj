@@ -116,6 +116,25 @@ The menu at the top left of the window switches layouts:
 The button at the bottom left of the window hides the decks for a compact
 view in 2-Deck and 4-Deck.
 
+## The Live Bar
+
+Switching layout never stops anything: decks 3 and 4 keep playing when you
+go from 4-Deck to 2-Deck, and so does the Session when you leave the Jam
+source. Whatever plays but isn't on screen shows in the **Live Bar**, in
+the middle of the footer:
+
+- a chip for each deck playing that the layout doesn't show, with its
+  number in the deck's colour, the track or source it plays, a level meter
+  and **M** to mute it. Click it to switch to a layout that shows the deck
+  (4-Deck for decks 3 and 4).
+- **S** for the Session while it plays and the Jam source isn't open.
+  Click it to open the Jam source.
+- **I** for the instrument when it sounds through its own channel on no
+  deck. Click it to open the Jam source.
+
+With nothing to show, the Live Bar is empty. In Player it brings the
+footer up while it has a chip.
+
 ## Your layouts
 
 The layout menu offers only **your layouts**. At first that's Player,

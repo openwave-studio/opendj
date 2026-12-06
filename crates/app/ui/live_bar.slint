@@ -1,0 +1,182 @@
+// The Live Bar, in the footer: a chip for everything that sounds but that
+// the layout doesn't show. A deck playing that this layout hides (decks 3
+// and 4 in 2-Deck, deck 2 in Prep, ...), the Session playing while the Jam
+// source isn't open, and the instrument when it sounds on no deck. A chip
+// has the deck's number in its colour (S for the Session, I for the
+// instrument), what it plays, a level meter and a mute button; clicking it
+// brings it on screen. Switching layout never stops anything: what the new
+// layout hides shows here.
+import { Theme } from "theme.slint";
+import { Controls, VuMeter, HoverTip } from "controls.slint";
+import { DeckInfo } from "deck_state.slint";
+import { HardwareUi, InstrumentsUi } from "instruments.slint";
+import { SessionUi } from "session.slint";
+
+// One chip: a coloured tag, a name, a meter on `group` and a mute button
+// for `group`'s `mute` control.
+component LiveChip inherits Rectangle {
+    in property <string> tag;
+    in property <color> tint;
+    in property <string> label;
+    in property <string> group;
+    // The tooltip on the chip: what clicking it does.
+    in property <string> tip;
+    callback clicked();
+    property <int> mute-index: Controls.resolve(group, "mute");
+    property <bool> muted: Controls.value(mute-index, Controls.tick) > 0;
+    property <bool> tip-mine;
+    height: 26px;
+    border-radius: 6px;
+    background: ta.has-hover ? Theme.n-2a2a2e : Theme.row;
+    border-width: 1px;
+    border-color: Theme.separator;
+    accessible-role: button;
+    accessible-label: tag + " " + label;
+    ta := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+        changed has-hover => {
+            if !self.has-hover && tip-mine {
+                tip-mine = false;
+                HoverTip.shown = false;
+            }
+        }
+    }
+    Timer {
+        interval: 600ms;
+        running: tip != "" && ta.has-hover && !tip-mine;
+        triggered => {
+            tip-mine = true;
+            HoverTip.title = tip;
+            HoverTip.body = "";
+            HoverTip.right-aligned = false;
+            HoverTip.x = root.absolute-position.x;
+            HoverTip.y = root.absolute-position.y - 40px;
+            HoverTip.shown = true;
+        }
+    }
+    HorizontalLayout {
+        padding-left: 3px;
+        padding-right: 3px;
+        spacing: 7px;
+        alignment: start;
+        Rectangle {
+            y: 3px;
+            width: 20px;
+            height: 20px;
+            border-radius: 4px;
+            background: tint;
+            Text { text: tag; color: #101112; font-size: 11px; font-weight: 700; }
+        }
+        Text {
+            text: label;
+            color: muted ? Theme.text-dim : Theme.text;
+            font-size: 12px;
+            vertical-alignment: center;
+            overflow: elide;
+            max-width: 150px;
+        }
+        VuMeter {
+            group: root.group;
+            vertical: false;
+            segments: 10;
+            y: 10px;
+            width: 36px;
+            height: 6px;
+        }
+        Rectangle {
+            y: 2px;
+            width: 22px;
+            height: 22px;
+            border-radius: 4px;
+            background: muted ? Theme.accent : mute-ta.has-hover ? Theme.n-2a2a2e : transparent;
+            border-width: 1px;
+            border-color: muted ? Theme.accent : Theme.separator;
+            accessible-role: button;
+            accessible-label: muted ? "Unmute " + tag : "Mute " + tag;
+            Text { text: "M"; color: muted ? #101112 : Theme.text-dim; font-size: 10px; font-weight: 700; }
+            mute-ta := TouchArea {
+                clicked => { Controls.toggle(mute-index); }
+            }
+        }
+    }
+}
+
+export component LiveBar inherits HorizontalLayout {
+    in property <[DeckInfo]> decks;
+    // Whether the layout shows each deck, deck 1 first.
+    in property <[bool]> shown: [true, true, true, true];
+    // The Jam source is open, showing the Session.
+    in property <bool> jam-open;
+    // Something is listed: the footer shows even where it is hidden.
+    out property <bool> any: listed(0) || listed(1) || listed(2) || listed(3) || session || loose;
+    callback show-deck(deck: int);
+    spacing: 0px;
+    alignment: center;
+
+    // The deck plays something: a track playing, or a live source (an
+    // input, the Groove Box, the looper, Remix) that sounds.
+    pure function playing(deck: int) -> bool {
+        Controls.value(Controls.resolve("[Channel" + (deck + 1) + "]", "play"), Controls.tick) > 0
+            || (live-source(deck) && Controls.value(Controls.resolve("[Channel" + (deck + 1) + "]", "vu_meter"), Controls.tick) > 0.002)
+    }
+    pure function live-source(deck: int) -> bool {
+        InstrumentsUi.live(deck) > 0 || InstrumentsUi.groove(deck) || InstrumentsUi.looper(deck) || InstrumentsUi.remix(deck)
+    }
+    pure function listed(deck: int) -> bool {
+        deck < shown.length && !shown[deck] && playing(deck)
+    }
+    // What the deck plays, in a few words.
+    pure function name(deck: int) -> string {
+        decks[deck].loaded ? decks[deck].title
+            : InstrumentsUi.groove(deck) ? "Groove Box"
+            : InstrumentsUi.looper(deck) ? "Looper"
+            : InstrumentsUi.remix(deck) ? "Remix"
+            : InstrumentsUi.live(deck) == 3 ? instrument-name
+            : InstrumentsUi.live(deck) == 1 ? "Mic"
+            : InstrumentsUi.live(deck) == 2 ? "Aux"
+            : InstrumentsUi.live(deck) >= 4 && InstrumentsUi.live(deck) <= 10 ? "Aux " + (InstrumentsUi.live(deck) - 2)
+            : InstrumentsUi.live(deck) == InstrumentsUi.mixer-live ? "Mixer"
+            : "Deck " + (deck + 1)
+    }
+    property <string> instrument-name: HardwareUi.playing() ? HardwareUi.name
+        : InstrumentsUi.instrument() > 0 && InstrumentsUi.instrument() <= InstrumentsUi.plugin-names.length ? InstrumentsUi.plugin-names[InstrumentsUi.instrument() - 1]
+        : "Instrument";
+    // The Session plays where it isn't shown.
+    property <bool> session: SessionUi.open && SessionUi.playing && !jam-open;
+    // The instrument sounds through its own channel, on no deck.
+    property <bool> loose: InstrumentsUi.instrument-deck() < 0
+        && (InstrumentsUi.instrument() > 0 || HardwareUi.playing())
+        && Controls.value(Controls.resolve("[Instrument1]", "main_mix"), Controls.tick) > 0
+        && Controls.value(Controls.resolve("[Instrument1]", "vu_meter"), Controls.tick) > 0.002;
+
+    // (A layout around each, as a repeater can't hold a condition: an
+    // empty one takes no room, and the chips space themselves.)
+    for deck in 4: HorizontalLayout {
+        padding-right: listed(deck) ? 6px : 0px;
+        if listed(deck): LiveChip {
+            tag: deck + 1;
+            tint: Theme.deck-color(deck);
+            label: name(deck);
+            group: "[Channel" + (deck + 1) + "]";
+            tip: "Show deck " + (deck + 1);
+            clicked => { root.show-deck(deck); }
+        }
+    }
+    if session: HorizontalLayout { padding-right: 6px; LiveChip {
+        tag: "S";
+        tint: Theme.accent;
+        label: SessionUi.name != "" ? SessionUi.name : "Session";
+        group: "[Session1]";
+        tip: "Show the Session";
+        clicked => { SessionUi.show-request += 1; }
+    } }
+    if loose: LiveChip {
+        tag: "I";
+        tint: Theme.accent;
+        label: instrument-name + " · no deck";
+        group: "[Instrument1]";
+        tip: "Show in Jam";
+        clicked => { InstrumentsUi.open-panel(); }
+    }
+}
