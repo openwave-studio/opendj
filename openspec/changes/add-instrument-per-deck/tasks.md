@@ -4,6 +4,7 @@
 
 - [x] 1.1 Plugin blocks handed to every helper first and collected after: deck FX plugins across decks side by side, the instrument plays while the decks are worked out (`Connection::send`/`collect`, `EffectRack::process_blocks`)
 - [x] 1.2 An instrument silent for a second, holding and getting no notes and on no deck sleeps until a note, a knob or a deck wakes it
+- [x] 1.3 Preset sounds, plugin presets and knob picks go to the plugin host without the UI waiting for it, so one plugin starting never freezes the app (`PluginHost::tell`)
 
 ## 2. One instrument per deck
 
