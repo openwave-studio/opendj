@@ -633,8 +633,13 @@ impl Input {
                 crate::seq::Seq::new(crate::seq::SeqControls::new(reg, input_group(input)))
             }),
             limit: instrument.then(|| HardwareInput::new(reg, input_group(input), sample_rate)),
-            guitar: instrument
-                .then(|| Box::new(crate::guitar::GuitarRig::new(reg, input_group(input), sample_rate))),
+            guitar: instrument.then(|| {
+                Box::new(crate::guitar::GuitarRig::new(
+                    reg,
+                    input_group(input),
+                    sample_rate,
+                ))
+            }),
             master_key: None,
             pad_decks: [false; crate::NUM_DECKS],
             params: if instrument {

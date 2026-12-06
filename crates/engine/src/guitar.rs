@@ -38,7 +38,6 @@ use opendj_control::{Behavior, ControlHandle, ControlRegistry};
 use rustfft::num_complex::Complex32;
 use rustfft::{Fft, FftPlanner};
 
-
 /// The engine frames the rig works on at a time; longer buffers go in
 /// pieces, so its scratch memory is sized once.
 const CHUNK: usize = 512;
