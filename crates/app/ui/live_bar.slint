@@ -109,7 +109,7 @@ export component LiveBar inherits HorizontalLayout {
     // The Jam source is open, showing the Session.
     in property <bool> jam-open;
     // Something is listed: the footer shows even where it is hidden.
-    out property <bool> any: listed(0) || listed(1) || listed(2) || listed(3) || session || loose;
+    out property <bool> any: listed(0) || listed(1) || listed(2) || listed(3) || session || loose(0) || loose(1) || loose(2) || loose(3);
     callback show-deck(deck: int);
     spacing: 0px;
     alignment: center;
@@ -134,6 +134,7 @@ export component LiveBar inherits HorizontalLayout {
             : InstrumentsUi.looper(deck) ? "Looper"
             : InstrumentsUi.remix(deck) ? "Remix"
             : InstrumentsUi.live(deck) == 3 ? instrument-name
+            : InstrumentsUi.live(deck) >= 12 && InstrumentsUi.live(deck) <= 14 ? "Instrument " + (InstrumentsUi.live(deck) - 10)
             : InstrumentsUi.live(deck) == 1 ? "Mic"
             : InstrumentsUi.live(deck) == 2 ? "Aux"
             : InstrumentsUi.live(deck) >= 4 && InstrumentsUi.live(deck) <= 10 ? "Aux " + (InstrumentsUi.live(deck) - 2)
@@ -145,11 +146,17 @@ export component LiveBar inherits HorizontalLayout {
         : "Instrument";
     // The Session plays where it isn't shown.
     property <bool> session: SessionUi.open && SessionUi.playing && !jam-open;
-    // The instrument sounds through its own channel, on no deck.
-    property <bool> loose: InstrumentsUi.instrument-deck() < 0
-        && (InstrumentsUi.instrument() > 0 || HardwareUi.playing())
-        && Controls.value(Controls.resolve("[Instrument1]", "main_mix"), Controls.tick) > 0
-        && Controls.value(Controls.resolve("[Instrument1]", "vu_meter"), Controls.tick) > 0.002;
+    // Instrument `n` (0 for `[Instrument1]`) sounds through its own
+    // channel, on no deck: its `live_input` is 3 for the first, 12 to 14
+    // for the others (1 + the engine's input).
+    pure function on-a-deck(live: int) -> bool {
+        InstrumentsUi.live(0) == live || InstrumentsUi.live(1) == live || InstrumentsUi.live(2) == live || InstrumentsUi.live(3) == live
+    }
+    pure function loose(n: int) -> bool {
+        !on-a-deck(n == 0 ? 3 : 11 + n)
+            && Controls.value(Controls.resolve("[Instrument" + (n + 1) + "]", "main_mix"), Controls.tick) > 0
+            && Controls.value(Controls.resolve("[Instrument" + (n + 1) + "]", "vu_meter"), Controls.tick) > 0.002
+    }
 
     // (A layout around each, as a repeater can't hold a condition: an
     // empty one takes no room, and the chips space themselves.)
@@ -172,12 +179,15 @@ export component LiveBar inherits HorizontalLayout {
         tip: "Show the Session";
         clicked => { SessionUi.show-request += 1; }
     } }
-    if loose: LiveChip {
-        tag: "I";
-        tint: Theme.accent;
-        label: instrument-name + " · no deck";
-        group: "[Instrument1]";
-        tip: "Show in Jam";
-        clicked => { InstrumentsUi.open-panel(); }
+    for n in 4: HorizontalLayout {
+        padding-right: loose(n) ? 6px : 0px;
+        if loose(n): LiveChip {
+            tag: "I";
+            tint: Theme.accent;
+            label: (n == 0 ? instrument-name : "Instrument " + (n + 1)) + " · no deck";
+            group: "[Instrument" + (n + 1) + "]";
+            tip: "Show in Jam";
+            clicked => { InstrumentsUi.open-panel(); }
+        }
     }
 }
