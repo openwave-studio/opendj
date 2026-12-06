@@ -306,7 +306,7 @@ impl Controller {
             outputs,
             resend_at: Some(Instant::now() + RESEND_AFTER),
             debug: std::env::var_os("OPENDJ_MIDI_DEBUG").is_some(),
-            layers: ([false; 2], 0),
+            layers: ([false; 2], 0, 0),
             rows,
             repeats: Repeats::default(),
         };
