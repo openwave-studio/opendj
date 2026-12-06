@@ -35,6 +35,7 @@ pub mod groove_dice;
 pub mod groove_fills;
 pub mod groove_pads;
 pub mod growing;
+pub mod guitar;
 pub mod hardware_synth;
 pub mod import;
 pub mod inputs;
@@ -188,6 +189,8 @@ pub struct AudioEngine {
     beat_clock: Arc<midi_clock::BeatClock>,
     /// A hardware synth the instrument deck plays instead of a plugin.
     hardware_synth: hardware_synth::HardwareSynth,
+    /// The guitar the instrument deck can play: its capture and cabinet.
+    guitar: guitar::Guitar,
 }
 
 /// The master output, for broadcasting: a copy of what the speakers get,
@@ -294,6 +297,7 @@ impl AudioEngine {
             engine.link_handle(),
             &registry,
         );
+        let guitar = engine.guitar();
         let output = output::Outputs::new(engine, setup, output::Health::new(&registry));
 
         let loaded: LoadedTracks = Arc::new(RwLock::new(Default::default()));
@@ -330,12 +334,18 @@ impl AudioEngine {
             midi_clock,
             beat_clock,
             hardware_synth,
+            guitar,
         }
     }
 
     /// Loads or unloads a hardware synth on the instrument deck.
     pub fn hardware_synth(&self) -> hardware_synth::HardwareSynth {
         self.hardware_synth.clone()
+    }
+
+    /// Loads the guitar's amp capture and cabinet (see [`guitar`]).
+    pub fn guitar(&self) -> guitar::Guitar {
+        self.guitar.clone()
     }
 
     /// MIDI clock out: which outputs it sends to.
@@ -417,6 +427,23 @@ impl AudioEngine {
             Some(p) => p.load_instrument_preset(key, reference),
             None => Err("this build hosts no plugins".into()),
         }
+    }
+
+    /// Hands the instrument plugins' sound `changes` over in order and
+    /// returns at once (see [`plugins::PluginHost::tell`]): the UI never
+    /// waits while the plugin host starts a plugin. A change that fails is
+    /// shown as an alert starting with `what`.
+    pub fn tell_instrument(&self, changes: Vec<plugins::SoundChange>, what: &str) {
+        let Some(p) = &self.plugins else {
+            self.alert(format!("{what}: this build hosts no plugins."));
+            return;
+        };
+        let (alerts, what) = (self.alerts.clone(), what.to_string());
+        p.tell(changes, move |result| {
+            if let Err(e) = result {
+                alert(&alerts, format!("{what}: {e}."));
+            }
+        });
     }
 
     /// The playing instrument's display file for the deck (see

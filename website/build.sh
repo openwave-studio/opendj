@@ -8,7 +8,14 @@ cd "$(dirname "$0")"
 
 rm -rf dist
 mkdir -p dist
-cp -R index.html 404.html favicon.ico style.css home.css main.js _headers assets tutorials about releases privacy stats gear schema dist/
+cp -R index.html 404.html _redirects favicon.ico style.css home.css site.css main.js site.js _headers assets tutorials about releases privacy stats gear schema \
+  download faq community make apps credits features dist/
+# Every page gets the shared top bar and footer (partials/), and the apps
+# directory and credits pages their cards (apps/apps.json, credits/credits.json).
+python3 tools/partials.py dist
+python3 tools/apps.py dist
+python3 tools/credits.py dist
+python3 tools/features.py dist
 
 cd docs
 npm ci --no-audit --no-fund
@@ -16,4 +23,8 @@ npm run build
 cd ..
 # The Gear page's data, from the controller list and the docs' drawings.
 python3 tools/gear.py .. dist
+# Device files, for the mapping directory's validator (functions/api/mappings).
+mkdir -p dist/gear/devices && cp ../res/controllers/devices/*.opendj-device dist/gear/devices/
+# /llms.txt and /llms-full.txt for AI tools, from the docs and the Make and FAQ pages.
+python3 tools/llms.py dist
 echo "Built $(find dist -type f | wc -l) files into website/dist"
