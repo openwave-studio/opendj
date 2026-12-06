@@ -17,6 +17,9 @@ rtrb = "0.4"
 flate2 = "1"
 image = { version = "0.25", default-features = false, features = ["jpeg", "png"] }
 rustfft = "6"
+# Neural amp captures (`.nam`) for the guitar's Amp block: pure Rust, real
+# time safe (MIT).
+nam-rs = "0.4"
 matrixmultiply = { version = "0.3", features = ["std"] }
 signalsmith-stretch = "0.1"
 serde_json = "1"
