@@ -1332,7 +1332,7 @@ fn run(graphics: Rc<graphics::Choice>) -> Result<(), Box<dyn std::error::Error>>
     }
     // MIDI keyboards (devices with no mapping) play the Instrument input.
     if let Some(c) = &controllers {
-        let notes = engine.note_input();
+        let notes = engine.note_input(0);
         c.set_note_sink(Some(std::sync::Arc::new(move |data| {
             if let Ok(mut n) = notes.lock() {
                 n.send(data);
@@ -1342,13 +1342,13 @@ fn run(graphics: Rc<graphics::Choice>) -> Result<(), Box<dyn std::error::Error>>
     // The instrument deck's pitch bend and mod wheel strips.
     {
         let ui = app.global::<InstrumentsUi>();
-        let notes = engine.note_input();
+        let notes = engine.note_input(0);
         ui.on_bend(move |v| {
             if let Ok(mut n) = notes.lock() {
                 n.send(instruments::bend_message(v));
             }
         });
-        let notes = engine.note_input();
+        let notes = engine.note_input(0);
         ui.on_modwheel(move |v| {
             if let Ok(mut n) = notes.lock() {
                 n.send(instruments::modwheel_message(v));
@@ -1399,7 +1399,7 @@ fn run(graphics: Rc<graphics::Choice>) -> Result<(), Box<dyn std::error::Error>>
     // The instrument's notes and scope, for the deck playing it.
     let instrument_timer = slint::Timer::default();
     {
-        let (weak, view) = (app.as_weak(), engine.instrument_view());
+        let (weak, view) = (app.as_weak(), engine.instrument_view(0));
         let mut last_held = u128::MAX;
         let mut quiet = false;
         let mut last_choice = (false, false, instrument_scope::Style::Smooth);
@@ -1465,14 +1465,14 @@ fn run(graphics: Rc<graphics::Choice>) -> Result<(), Box<dyn std::error::Error>>
                 if ui.get_playing_from().as_str() != name {
                     ui.set_playing_from(name.into());
                 }
-                let names = engine.instrument_parameters();
+                let names = engine.instrument_parameters(0);
                 if names != param_names {
                     let model: Vec<slint::SharedString> =
                         names.iter().map(|n| n.as_str().into()).collect();
                     ui.set_param_names(slint::ModelRc::from(model.as_slice()));
                     param_names = names;
                 }
-                let pages = engine.instrument_pages();
+                let pages = engine.instrument_pages(0);
                 if pages != page_names {
                     let model: Vec<slint::SharedString> =
                         pages.iter().map(|n| n.as_str().into()).collect();
@@ -1814,7 +1814,7 @@ fn run(graphics: Rc<graphics::Choice>) -> Result<(), Box<dyn std::error::Error>>
         let decks = decks.clone();
         let loaded = loaded.clone();
         let mut live = engine.take_live_waves().map(live_trace::LiveTraces::new);
-        let instrument = engine.instrument_view();
+        let instrument = engine.instrument_view(0);
         let mut steps = engine.take_groove_hits().map(step_lanes::StepLanes::new);
         let mut grooves = Some(std::array::from_fn(|d| {
             step_lanes::GrooveHandles::new(&registry, d)
