@@ -182,9 +182,9 @@ pub(crate) struct DeckControls {
     /// beatloop_N_enabled lights, by loop size in beats.
     pub(crate) beatloop_lights: Vec<(f64, ControlHandle)>,
     pub(crate) pushes: Vec<Push>,
-    /// `[Instrument1],keyboard_pads`: the KEYBOARD pads play the instrument
-    /// rather than the deck.
-    pub(crate) instrument_pads: ControlHandle,
+    /// Each instrument's `keyboard_pads`: the KEYBOARD pads play that
+    /// instrument rather than the deck.
+    pub(crate) instrument_pads: [ControlHandle; crate::inputs::NUM_INSTRUMENTS],
     pub(crate) eq: [ControlHandle; 3],
     pub(crate) eq_kill: [ControlHandle; 3],
     pub(crate) filter: ControlHandle,
@@ -494,7 +494,9 @@ impl DeckControls {
                 })
                 .collect(),
             pushes: deck_pushes(reg, g),
-            instrument_pads: reg.toggle("[Instrument1]", "keyboard_pads"),
+            instrument_pads: std::array::from_fn(|n| {
+                reg.toggle(crate::inputs::instrument_group(n), "keyboard_pads")
+            }),
             eq: [1, 2, 3].map(|n| {
                 reg.create(
                     &eqg,
@@ -600,7 +602,7 @@ impl DeckControls {
                 "live_input",
                 0.0,
                 0.0,
-                crate::inputs::MIXER as f64,
+                crate::inputs::MAX_LIVE_INPUT as f64,
                 Behavior::Free,
             ),
             live_trim: reg.create(g, "live_trim", 0.0, -12.0, 24.0, Behavior::Linear),

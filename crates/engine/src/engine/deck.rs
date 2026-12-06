@@ -133,6 +133,9 @@ pub(super) struct Deck {
     /// The deck's crossfader side before it took a live input, put back
     /// when it goes back to tracks (a live input starts on Thru).
     pub(super) side_before_live: Option<f64>,
+    /// The instrument (0 for `[Instrument1]`) its KEYBOARD pads play while
+    /// that instrument's `keyboard_pads` is on (see `Engine::process`).
+    pub(super) pads_instrument: usize,
     /// Gains reached at the end of the last buffer; each buffer ramps from these.
     pub(super) eq_gains: [f32; 3],
     /// The pregain knob times the auto gain, reached at the end of the last buffer.
@@ -413,7 +416,7 @@ impl Deck {
     /// The input played through the deck: 0 none, 1 + the input, or
     /// [`MIXER`] for the Mixer's strips.
     pub(super) fn live_input(&self) -> usize {
-        (self.c.live_input.get().round().max(0.0) as usize).min(MIXER)
+        (self.c.live_input.get().round().max(0.0) as usize).min(crate::inputs::MAX_LIVE_INPUT)
     }
 
     pub(super) fn unload(&mut self) -> Option<Arc<Track>> {
@@ -862,7 +865,7 @@ impl Deck {
                 }
                 Action::KeyReset => self.c.pitch.set(0.0),
                 // The instrument's pads read these themselves.
-                Action::Keyboard(_) if self.c.instrument_pads.get_bool() => {}
+                Action::Keyboard(_) if self.c.instrument_pads[self.pads_instrument].get_bool() => {}
                 Action::Keyboard(semitones) => {
                     self.c.pitch.set(semitones);
                     let set = |h: usize| self.c.hotcues[h].enabled.get_bool();

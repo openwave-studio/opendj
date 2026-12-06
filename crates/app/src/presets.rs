@@ -1044,7 +1044,7 @@ impl Ctx {
             } else {
                 SoundChange::Preset(preset.instrument.clone(), preset.reference.clone())
             };
-            self.engine.tell_instrument(vec![change], "Preset");
+            self.engine.tell_instrument(0, vec![change], "Preset");
             self.set("[Instrument1]", "instrument", (index + 1) as f64);
             self.set(&format!("[Channel{}]", deck + 1), "live_input", 3.0);
             self.set_current(deck, &preset.instrument, Some(preset.path.clone()));
@@ -1080,7 +1080,7 @@ impl Ctx {
                 preset.instrument.clone(),
                 plugin_state(&body)?,
             ));
-            self.engine.tell_instrument(changes, "Preset");
+            self.engine.tell_instrument(0, changes, "Preset");
             // Its patterns; a preset saved before the sequencer leaves them be.
             for (k, v) in sequencer_values(&body) {
                 self.set("[Instrument1]", &k, v);
@@ -1144,7 +1144,7 @@ impl Ctx {
             controls.insert("layout".into(), json!(groove_box::LAYOUT));
             body.insert("controls".into(), Value::Object(controls));
         } else {
-            let (playing, data) = self.engine.instrument_sound()?;
+            let (playing, data) = self.engine.instrument_sound(0)?;
             if playing != key {
                 return Err("the instrument changed while saving".into());
             }
@@ -1152,7 +1152,7 @@ impl Ctx {
                 "state".into(),
                 json!(base64::engine::general_purpose::STANDARD.encode(data)),
             );
-            body.insert("knobs".into(), json!(self.engine.instrument_picks()));
+            body.insert("knobs".into(), json!(self.engine.instrument_picks(0)));
             // The step sequencer's patterns travel with the sound.
             let pattern: Map<String, Value> = opendj_engine::seq::pattern_keys()
                 .into_iter()
@@ -1840,7 +1840,7 @@ pub fn follow_controllers(app: &AppWindow) -> slint::Timer {
                 .map(|(_, t)| t)
                 .unwrap_or_else(|| preset.clone());
             texts.push(("item".into(), item));
-            let params = ctx.engine.instrument_parameters();
+            let params = ctx.engine.instrument_parameters(0);
             for k in 0..opendj_engine::inputs::INSTRUMENT_PARAMETERS {
                 texts.push((
                     format!("parameter{}_name", k + 1),

@@ -38,7 +38,6 @@ use opendj_control::{Behavior, ControlHandle, ControlRegistry};
 use rustfft::num_complex::Complex32;
 use rustfft::{Fft, FftPlanner};
 
-use crate::hardware_synth::GROUP;
 
 /// The engine frames the rig works on at a time; longer buffers go in
 /// pieces, so its scratch memory is sized once.
@@ -674,8 +673,7 @@ struct Controls {
 }
 
 impl Controls {
-    fn create(reg: &ControlRegistry) -> Self {
-        let g = GROUP;
+    fn create(reg: &ControlRegistry, g: &str) -> Self {
         let toggle_on = |k: &str| reg.create(g, k, 1.0, 0.0, 1.0, Behavior::Toggle);
         Self {
             on: reg.toggle(g, "guitar"),
@@ -810,9 +808,10 @@ pub(crate) struct GuitarRig {
 }
 
 impl GuitarRig {
-    pub(crate) fn new(reg: &ControlRegistry, rate: f64) -> Self {
+    /// The rig for the instrument input of group `g` (`[InstrumentN]`).
+    pub(crate) fn new(reg: &ControlRegistry, g: &str, rate: f64) -> Self {
         Self {
-            c: Controls::create(reg),
+            c: Controls::create(reg, g),
             exchange: Arc::default(),
             rate,
             amp: None,
@@ -964,6 +963,7 @@ fn show(c: &Controls, reading: Pitch) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::hardware_synth::GROUP;
 
     const RATE: f64 = 48_000.0;
 
@@ -988,7 +988,7 @@ mod tests {
 
     fn rig() -> (Arc<ControlRegistry>, GuitarRig) {
         let reg = Arc::new(ControlRegistry::default());
-        let rig = GuitarRig::new(&reg, RATE);
+        let rig = GuitarRig::new(&reg, GROUP, RATE);
         (reg, rig)
     }
 

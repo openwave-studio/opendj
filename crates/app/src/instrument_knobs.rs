@@ -46,7 +46,7 @@ pub fn install(app: &AppWindow, engine: Rc<AudioEngine>) {
         let Some(app) = weak.upgrade() else {
             return;
         };
-        let found: Vec<ParamMatch> = matches(&e.instrument_all_parameters(), &text)
+        let found: Vec<ParamMatch> = matches(&e.instrument_all_parameters(0), &text)
             .into_iter()
             .map(|(id, name)| ParamMatch {
                 id: id as i32,
@@ -58,7 +58,7 @@ pub fn install(app: &AppWindow, engine: Rc<AudioEngine>) {
     });
     ui.on_pick_knob(move |knob, id| {
         let id = u32::try_from(id).ok();
-        if let Err(e) = engine.pick_instrument_knob(knob.max(0) as usize, id) {
+        if let Err(e) = engine.pick_instrument_knob(0, knob.max(0) as usize, id) {
             eprintln!("instrument knob {}: {e}", knob + 1);
         }
     });
@@ -97,7 +97,7 @@ pub fn follow_page(app: &AppWindow, registry: &ControlRegistry) -> slint::Timer 
 
 /// Shows which knobs were picked and what each turns, when they changed.
 pub fn show(app: &AppWindow, engine: &AudioEngine, last: &mut (Vec<(usize, u32)>, Vec<u32>)) {
-    let now = (engine.instrument_picks(), engine.instrument_knob_ids());
+    let now = (engine.instrument_picks(0), engine.instrument_knob_ids(0));
     if now == *last {
         return;
     }
