@@ -114,10 +114,11 @@ export component LiveBar inherits HorizontalLayout {
     spacing: 0px;
     alignment: center;
 
-    // The deck plays something: a track playing, or a live source (an
-    // input, the Groove Box, the looper, Remix) that sounds.
+    // The deck plays something: a loaded track playing, or a live source
+    // (an input, the Groove Box, the looper, Remix) that sounds. (PLAY on
+    // an empty deck plays nothing.)
     pure function playing(deck: int) -> bool {
-        Controls.value(Controls.resolve("[Channel" + (deck + 1) + "]", "play"), Controls.tick) > 0
+        (decks[deck].loaded && Controls.value(Controls.resolve("[Channel" + (deck + 1) + "]", "play"), Controls.tick) > 0)
             || (live-source(deck) && Controls.value(Controls.resolve("[Channel" + (deck + 1) + "]", "vu_meter"), Controls.tick) > 0.002)
     }
     pure function live-source(deck: int) -> bool {
