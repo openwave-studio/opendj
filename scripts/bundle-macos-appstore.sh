@@ -25,7 +25,8 @@ cp "$binary" "$app/MacOS/opendj"
 # mappings, listed in res/macos/lite-controllers.txt (no Mixxx mappings).
 if [ -f res/macos/lite-controllers.txt ]; then
   grep -v '^#' res/macos/lite-controllers.txt | grep -v '^$' | while IFS= read -r f; do
-    cp "res/controllers/$f" "$app/Resources/controllers/"
+    mkdir -p "$(dirname "$app/Resources/controllers/$f")"
+    cp "res/controllers/$f" "$app/Resources/controllers/$f"
   done
   # Lite's own mappings (its DDJ-FLX4), which the full app doesn't ship.
   cp res/macos/lite/* "$app/Resources/controllers/"

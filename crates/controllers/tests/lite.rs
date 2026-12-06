@@ -73,7 +73,9 @@ fn lite_folder() -> PathBuf {
     ));
     std::fs::create_dir_all(&dir).unwrap();
     for (file, path) in bundled() {
-        std::fs::copy(&path, dir.join(&file)).unwrap();
+        let to = dir.join(&file);
+        std::fs::create_dir_all(to.parent().unwrap()).unwrap();
+        std::fs::copy(&path, to).unwrap();
     }
     std::fs::write(dir.join("common-controller-scripts.js"), stand_in()).unwrap();
     dir
@@ -148,10 +150,13 @@ fn the_stand_in_has_every_helper_lite_mappings_use() {
 #[test]
 fn lite_mappings_start_with_the_stand_in() {
     let dir = lite_folder();
-    for (file, _) in bundled().iter().filter(|(f, _)| f.ends_with(".xml")) {
+    let mappings = bundled()
+        .into_iter()
+        .filter(|(f, _)| f.ends_with(".xml") || f.ends_with(".opendj-mapping"));
+    for (file, _) in mappings {
         let reg = ControlRegistry::new();
         let _engine = opendj_engine::engine::Engine::new(&reg, 44_100.0);
-        let mapping = Mapping::load(&dir.join(file)).unwrap();
+        let mapping = Mapping::load(&dir.join(&file)).unwrap();
         let c = Controller::new("test", mapping, reg.clone()).unwrap();
         assert_eq!(
             c.errors(),
@@ -160,6 +165,19 @@ fn lite_mappings_start_with_the_stand_in() {
         );
     }
     std::fs::remove_dir_all(&dir).ok();
+}
+
+/// A plugged-in Xone:K2 gets openDJ's own K2 mapping in Lite, as it does in
+/// the full app, without picking it by hand.
+#[test]
+fn lite_picks_the_xone_k2_mapping_automatically() {
+    let dir = lite_folder();
+    let mappings = opendj_controllers::list_mappings(&dir);
+    let picked = opendj_controllers::match_mapping("XONE:K2", &mappings)
+        .map(|p| p.file_name().unwrap().to_string_lossy().into_owned());
+    std::fs::remove_dir_all(&dir).ok();
+    let picked = picked.expect("no mapping for the Xone:K2");
+    assert!(picked.starts_with("Allen and Heath Xone K2"), "{picked}");
 }
 
 fn get(reg: &ControlRegistry, group: &str, key: &str) -> f64 {
@@ -296,4 +314,50 @@ fn lite_ddj_flx4() {
     assert_eq!(c.errors(), Vec::<String>::new());
     c.shutdown();
     assert_eq!(c.errors(), Vec::<String>::new());
+}
+
+/// openDJ's own mappings Lite leaves out, and why. Any other mapping of
+/// openDJ's own must be on Lite's list, so a new one isn't forgotten.
+const LEFT_OUT: [(&str, &str); 14] = [
+    (
+        "Akai APC Key 25 mk2.midi.xml",
+        "plays the instrument deck, which Lite hides",
+    ),
+    (
+        "Akai APC mini mk2.midi.xml",
+        "plays the instrument deck, which Lite hides",
+    ),
+    ("AlphaTheta-OMNIS-DUO.midi.xml", "script built on Mixxx's"),
+    ("Pioneer-DDJ-FLX2.midi.xml", "script built on Mixxx's"),
+    ("Pioneer-DDJ-REV5.midi.xml", "script built on Mixxx's"),
+    ("Pioneer-DDJ-XP1.midi.xml", "script built on Mixxx's"),
+    ("Pioneer-DDJ-XP2.midi.xml", "script built on Mixxx's"),
+    ("Pioneer-XDJ-AERO.midi.xml", "script built on Mixxx's"),
+    ("Pioneer-XDJ-AN.midi.xml", "script built on Mixxx's"),
+    ("Pioneer-XDJ-R1.midi.xml", "script built on Mixxx's"),
+    ("Pioneer-XDJ-RR.midi.xml", "script built on Mixxx's"),
+    ("Pioneer-XDJ-RX.midi.xml", "script built on Mixxx's"),
+    ("Pioneer-XDJ-RX2.midi.xml", "script built on Mixxx's"),
+    ("Pioneer-XDJ-XZ.midi.xml", "script built on Mixxx's"),
+];
+
+#[test]
+fn every_own_midi_mapping_is_in_lite_or_left_out_on_purpose() {
+    let listed: BTreeSet<String> = listed().into_iter().collect();
+    let dir = default_mappings_dir().unwrap();
+    for entry in std::fs::read_dir(&dir).unwrap() {
+        let path = entry.unwrap().path();
+        let file = path.file_name().unwrap().to_string_lossy().into_owned();
+        let midi = file.ends_with(".midi.xml") || file.ends_with(".opendj-mapping");
+        if !midi || listed.contains(&file) || LEFT_OUT.iter().any(|(f, _)| *f == file) {
+            continue;
+        }
+        let text = std::fs::read_to_string(&path).unwrap();
+        let own =
+            text.contains("<author>openDJ</author>") || text.contains("\"author\": \"openDJ\"");
+        assert!(
+            !own,
+            "{file} is one of openDJ's own mappings: add it to res/macos/lite-controllers.txt or LEFT_OUT"
+        );
+    }
 }
