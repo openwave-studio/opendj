@@ -10,6 +10,6 @@
 
 - [x] 2.1 Engine: `[Instrument1]` to `[Instrument4]` (inputs 2, 11, 12, 13; a deck plays one as `live_input` 1 + its input), each with its own notes, scale, chord, arpeggiator, sequencer, pads, knobs, view and hardware synth; `PluginMsg::Instrument` names its instrument
 - [x] 2.2 Plugin host: a helper per instrument, each with its own crash/hang/CPU policy, started on a thread of its own so a slow plugin holds up no other; sound kept per plugin
-- [ ] 2.3 MIDI from per deck, so one controller's tracks play different decks (left out of `rework-instruments`)
+- [x] 2.3 MIDI from per instrument, so one controller's tracks play different decks (`routing::set_instrument_source(n, ..)`); keyboards play the instrument on the deck they follow or are pinned to (read from `live_input`), a note off goes where its note on went, and mappings' `[Instrument1]` moves to that instrument
 - [ ] 2.4 App: instrument deck, 4-Deck strip, presets, knob pages, art, macro lanes, note roll and the Instruments browser follow each deck's instrument
 - [ ] 2.5 Measure four heavy instruments on a Mac and record the audio health meter
