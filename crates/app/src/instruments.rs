@@ -41,7 +41,10 @@ const REMIX: i32 = 8;
 /// A hardware synth (see `crate::hardware_synths`), by its place in the
 /// bundled profiles.
 const HARDWARE: i32 = 9;
-const LAST_KIND: i32 = 9;
+/// The guitar (see `crate::guitar`): an audio input played through the
+/// deck's pedalboard.
+const GUITAR: i32 = 10;
+const LAST_KIND: i32 = 10;
 
 fn payload(kind: i32, index: i32) -> String {
     format!("{LIVE_PAYLOAD}{kind}:{index}")
@@ -105,6 +108,7 @@ fn recent_key(s: &State, kind: i32, index: i32) -> Option<String> {
         KIT => Some("groove".into()),
         LOOPER => Some("looper".into()),
         REMIX => Some("remix".into()),
+        GUITAR => Some("guitar".into()),
         PLUGIN => s.plugins.get(i).map(|p| format!("plugin:{}", p.key)),
         HARDWARE => s.synths.get(i).map(|h| hardware_key(&h.id)),
         PRESET => s
@@ -741,6 +745,7 @@ fn entries(s: &State) -> Vec<Entry> {
             built_in(KIT, "Groove Box", "Drum machine", TINT_DRUMS),
             built_in(LOOPER, "Looper", "Looper", TINT_TOOLS),
             built_in(REMIX, "Remix", "Remix effects", TINT_TOOLS),
+            built_in(GUITAR, "Guitar", "Amp and pedals", TINT_INPUTS),
         ];
         let preferred = preferred_format();
         let groups = plugin_groups(s);
@@ -1311,7 +1316,8 @@ mod tests {
         assert_eq!(parse(&payload(REMIX, 0)), Some(8000));
         assert_eq!(parse(&payload(HARDWARE, 1)), Some(9001));
         assert_eq!(parse("opendj-row:3"), None);
-        assert_eq!(parse("opendj-live:10:0"), None);
+        assert_eq!(parse(&payload(GUITAR, 0)), Some(10000));
+        assert_eq!(parse("opendj-live:11:0"), None);
         assert_eq!(parse("opendj-live:1:x"), None);
     }
 
@@ -1400,6 +1406,7 @@ mod tests {
                 "Groove Box",
                 "Looper",
                 "Remix",
+                "Guitar",
                 "Acid V",
                 "Vital",
                 "Jun-6 V",
@@ -1409,9 +1416,10 @@ mod tests {
             ]
         );
         let rows = filtered(&s).0;
-        assert_eq!(rows[7].problem, "No input picked");
-        assert_eq!(rows[8].problem, "No inputs picked");
-        assert_eq!(rows[6].tint, TINT_DRUMS);
+        assert_eq!(rows[3].kind, GUITAR);
+        assert_eq!(rows[8].problem, "No input picked");
+        assert_eq!(rows[9].problem, "No inputs picked");
+        assert_eq!(rows[7].tint, TINT_DRUMS);
         // Makers match whatever their case; "Other" for none.
         let (_, facets) = filtered(&s);
         let makers: Vec<&str> = facet(&facets, "Maker")

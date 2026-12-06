@@ -3,7 +3,7 @@
 import { Theme } from "theme.slint";
 import { Caption, ControlButton, ControlKnob, Controls, HoverTip, KnobTip } from "controls.slint";
 import { StepperPill } from "pills.slint";
-import { HardwareUi, InstrumentsUi, KnobLabel, LiveIcon } from "instruments.slint";
+import { GuitarUi, HardwareUi, InstrumentsUi, KnobLabel, LiveIcon } from "instruments.slint";
 import { LineEdit } from "std-widgets.slint";
 import { ListView } from "scroll.slint";
 import { BarLabel } from "deck_looper.slint";
@@ -1588,6 +1588,385 @@ component KnobPageStepper inherits Rectangle {
         }
     }
 }
+
+// A pedal's round footswitch: lit round its rim while the pedal is on.
+component Footswitch inherits Rectangle {
+    in property <bool> on;
+    in property <color> tint;
+    in property <length> size: 34px;
+    callback clicked;
+    width: size;
+    height: size;
+    border-radius: size / 2;
+    background: fta.pressed ? Theme.control-pressed : fta.has-hover ? Theme.n-2a2b2e : Theme.control;
+    border-width: 2px;
+    border-color: on ? tint.with-alpha(0.7) : Theme.n-3a3a3d;
+    Rectangle {
+        width: parent.width * 0.55;
+        height: self.width;
+        border-radius: self.width / 2;
+        background: Theme.n-1a1a1c;
+        border-width: 1px;
+        border-color: Theme.n-3a3a3d;
+    }
+    fta := TouchArea { mouse-cursor: pointer; clicked => { root.clicked(); } }
+}
+
+// One block of the guitar's pedalboard: its name in its color, what it is
+// set to, a knob or a file picker, its LED and its footswitch.
+component Pedal inherits Rectangle {
+    in property <string> name;
+    in property <color> tint;
+    in property <string> value;
+    in property <bool> on;
+    // Lit: on and doing something (an amp with no capture isn't).
+    in property <bool> lit: on;
+    in property <bool> short;
+    // The footswitch's own caption, when it isn't the pedal's on and off.
+    in property <string> switch-caption;
+    callback toggled;
+    border-radius: 8px;
+    background: Theme.n-1a1a1c.with-alpha(0.85);
+    border-width: 1px;
+    border-color: root.lit ? root.tint.with-alpha(0.45) : Theme.n-2a2a2d;
+    VerticalLayout {
+        padding: root.short ? 5px : 8px;
+        spacing: root.short ? 3px : 6px;
+        alignment: space-between;
+        Text {
+            text: root.name;
+            color: root.tint;
+            font-size: 11px;
+            font-weight: 700;
+            letter-spacing: 0.6px;
+            horizontal-alignment: center;
+        }
+        Text {
+            text: root.value;
+            color: root.on ? Theme.text : Theme.text-dim;
+            font-size: 11px;
+            horizontal-alignment: center;
+            overflow: elide;
+        }
+        HorizontalLayout {
+            alignment: center;
+            vertical-stretch: 1;
+            @children
+        }
+        HorizontalLayout {
+            alignment: center;
+            Rectangle {
+                width: 8px;
+                height: 8px;
+                border-radius: 4px;
+                background: root.lit ? root.tint : Theme.n-3a3a3d;
+                drop-shadow-blur: root.lit ? 6px : 0px;
+                drop-shadow-color: root.tint.with-alpha(0.6);
+            }
+        }
+        HorizontalLayout {
+            alignment: center;
+            Footswitch {
+                on: root.switch-caption == "" ? root.on : false;
+                tint: root.tint;
+                size: root.short ? 26px : 34px;
+                clicked => { root.toggled(); }
+            }
+        }
+        if root.switch-caption != "": Text {
+            text: root.switch-caption;
+            color: Theme.text-dim;
+            font-size: 9px;
+            font-weight: 700;
+            horizontal-alignment: center;
+        }
+    }
+}
+
+// An amp or cab pedal's file: ‹ name › to step through the folder, the
+// name to pick another, ✕ to take it off.
+component PedalFile inherits VerticalLayout {
+    in property <string> name;
+    in property <string> empty: "Load…";
+    callback pick;
+    callback step(delta: int);
+    callback clear;
+    alignment: center;
+    spacing: 4px;
+    HorizontalLayout {
+        spacing: 2px;
+        if root.name != "": OctaveStep { text: "‹"; clicked => { root.step(-1); } }
+        Rectangle {
+            min-width: 50px;
+            height: 22px;
+            border-radius: 4px;
+            background: pta.has-hover ? Theme.n-2a2b2e : Theme.control;
+            Text {
+                x: 4px;
+                width: parent.width - 8px;
+                text: root.name != "" ? root.name : root.empty;
+                color: root.name != "" ? Theme.text : Theme.text-dim;
+                font-size: 11px;
+                horizontal-alignment: center;
+                vertical-alignment: center;
+                overflow: elide;
+            }
+            pta := TouchArea { mouse-cursor: pointer; clicked => { root.pick(); } }
+        }
+        if root.name != "": OctaveStep { text: "›"; clicked => { root.step(1); } }
+    }
+    if root.name != "": HorizontalLayout {
+        alignment: center;
+        Text {
+            text: "✕ Remove";
+            color: xta.has-hover ? Theme.text : Theme.text-dim;
+            font-size: 9px;
+            xta := TouchArea { mouse-cursor: pointer; clicked => { root.clear(); } }
+        }
+    }
+}
+
+// The guitar on the instrument deck (see GuitarUi): the tuner on top, then
+// the pedalboard in signal order (gate, drive, amp, cab, level), each with
+// its LED and footswitch, then the scope.
+export component GuitarRack inherits Rectangle {
+    in property <string> group;
+    property <color> hue: Theme.accent;
+    property <bool> short: root.height < 260px;
+    property <float> vu-left: Controls.value(Controls.resolve(group, "vu_meter_left"), Controls.tick);
+    property <float> vu-right: Controls.value(Controls.resolve(group, "vu_meter_right"), Controls.tick);
+    function value(key: string) -> float {
+        return Controls.value(Controls.resolve("[Instrument1]", key), Controls.tick);
+    }
+    function toggle(key: string) {
+        Controls.set-value(Controls.resolve("[Instrument1]", key), root.value(key) > 0 ? 0 : 1);
+    }
+    function db(v: float) -> string {
+        return (Math.round(v) > 0 ? "+" : "") + Math.round(v) + " dB";
+    }
+    property <bool> tuning: value("tuner") > 0;
+    property <bool> muted: value("tuner_mute") > 0;
+    property <float> hz: value("tuner_hz");
+    property <int> note: Math.round(value("tuner_note"));
+    property <float> cents: value("tuner_cents");
+    property <bool> heard: root.tuning && root.hz > 0;
+    property <bool> in-tune: root.heard && abs(root.cents) <= 3;
+    property <[string]> names: ["C", "C♯", "D", "D♯", "E", "F", "F♯", "G", "G♯", "A", "A♯", "B"];
+    property <bool> amp-on: value("guitar_amp") > 0;
+    property <bool> amp-loaded: value("guitar_amp_loaded") > 0;
+    property <bool> cab-on: value("guitar_cab") > 0;
+    property <bool> cab-loaded: value("guitar_cab_loaded") > 0;
+    property <bool> amp-has-cab: value("guitar_amp_has_cab") > 0;
+    border-radius: 8px;
+    background: Theme.well;
+    border-width: 1px;
+    border-color: root.hue.with-alpha(0.55);
+    drop-shadow-blur: 12px;
+    drop-shadow-color: root.hue.with-alpha(0.2);
+    Rectangle {
+        border-radius: root.border-radius;
+        clip: true;
+        background: @radial-gradient(circle, root.hue.with-alpha(0.2) 0%, root.hue.with-alpha(0.08) 45%, root.hue.with-alpha(0.03) 100%);
+    }
+    VerticalLayout {
+        padding: 8px;
+        padding-left: 12px;
+        padding-right: 12px;
+        spacing: root.short ? 6px : 8px;
+        // The tuner: TUNE turns it on (and mutes the deck while MUTE is
+        // lit); the note, how far off it is in cents, and its pitch.
+        Rectangle {
+            height: root.short ? 30px : 36px;
+            border-radius: 6px;
+            background: Theme.f-08080a;
+            HorizontalLayout {
+                padding-left: 8px;
+                padding-right: 8px;
+                spacing: 10px;
+                ScopeChoice {
+                    width: 46px;
+                    options: ["TUNE"];
+                    picked: root.tuning ? 0 : -1;
+                    chose(i) => { root.toggle("tuner"); }
+                }
+                Text {
+                    width: 30px;
+                    text: root.heard ? root.names[Math.mod(root.note, 12)] : "–";
+                    color: root.in-tune ? Theme.f-30d158 : root.heard ? Theme.text : Theme.text-dim;
+                    font-size: root.short ? 15px : 18px;
+                    font-weight: 700;
+                    vertical-alignment: center;
+                    horizontal-alignment: center;
+                }
+                // -50 to +50 cents, the centre marked.
+                Rectangle {
+                    horizontal-stretch: 1;
+                    Rectangle {
+                        height: 6px;
+                        border-radius: 3px;
+                        background: Theme.n-2a2a2d;
+                    }
+                    Rectangle {
+                        x: (parent.width - self.width) / 2;
+                        width: 2px;
+                        height: 14px;
+                        background: Theme.text-dim;
+                    }
+                    if root.heard: Rectangle {
+                        x: (parent.width - self.width) * (0.5 + clamp(root.cents, -50, 50) / 100);
+                        width: 8px;
+                        height: 12px;
+                        border-radius: 3px;
+                        background: root.in-tune ? Theme.f-30d158 : Theme.f-ffb347;
+                    }
+                }
+                Text {
+                    width: 44px;
+                    text: root.heard ? (Math.round(root.cents) > 0 ? "+" : "") + Math.round(root.cents) + " ¢" : "";
+                    color: root.in-tune ? Theme.f-30d158 : Theme.f-ffb347;
+                    font-size: 12px;
+                    vertical-alignment: center;
+                    horizontal-alignment: right;
+                }
+                Text {
+                    width: 54px;
+                    text: root.heard ? (Math.round(root.hz * 10) / 10) + " Hz" : "";
+                    color: Theme.text-dim;
+                    font-size: 11px;
+                    vertical-alignment: center;
+                    horizontal-alignment: right;
+                }
+                ScopeChoice {
+                    width: 46px;
+                    options: ["MUTE"];
+                    picked: root.muted ? 0 : -1;
+                    chose(i) => { root.toggle("tuner_mute"); }
+                }
+            }
+        }
+        // The pedals, in signal order.
+        HorizontalLayout {
+            vertical-stretch: 1;
+            spacing: 6px;
+            Pedal {
+                horizontal-stretch: 1;
+                short: root.short;
+                name: "GATE";
+                tint: Theme.f-30d158;
+                value: Math.round(root.value("guitar_gate_threshold")) + " dB";
+                on: root.value("guitar_gate") > 0;
+                toggled => { root.toggle("guitar_gate"); }
+                ControlKnob { group: "[Instrument1]"; key: "guitar_gate_threshold"; size: root.short ? 28px : 38px; look: 4; arc-color: Theme.f-30d158; }
+            }
+            Pedal {
+                horizontal-stretch: 1;
+                short: root.short;
+                name: "DRIVE";
+                tint: Theme.f-ffb347;
+                value: root.db(root.value("guitar_drive"));
+                on: root.value("guitar_drive_on") > 0;
+                toggled => { root.toggle("guitar_drive_on"); }
+                ControlKnob { group: "[Instrument1]"; key: "guitar_drive"; bipolar: true; size: root.short ? 28px : 38px; look: 4; arc-color: Theme.f-ffb347; }
+            }
+            Pedal {
+                horizontal-stretch: 2;
+                short: root.short;
+                name: "AMP";
+                tint: root.hue;
+                value: !root.amp-loaded ? "No capture" : root.amp-has-cab ? "Cab inside" : "";
+                on: root.amp-on;
+                lit: root.amp-on && root.amp-loaded;
+                toggled => { root.toggle("guitar_amp"); }
+                PedalFile {
+                    name: GuitarUi.amp-name;
+                    pick => { GuitarUi.pick-amp(); }
+                    step(d) => { GuitarUi.step-amp(d); }
+                    clear => { GuitarUi.clear-amp(); }
+                }
+            }
+            Pedal {
+                horizontal-stretch: 2;
+                short: root.short;
+                name: "CAB";
+                tint: Theme.f-64d2ff;
+                value: !root.cab-loaded ? "No cabinet" : "";
+                on: root.cab-on;
+                lit: root.cab-on && root.cab-loaded;
+                toggled => { root.toggle("guitar_cab"); }
+                PedalFile {
+                    name: GuitarUi.cab-name;
+                    pick => { GuitarUi.pick-cab(); }
+                    step(d) => { GuitarUi.step-cab(d); }
+                    clear => { GuitarUi.clear-cab(); }
+                }
+            }
+            // The last pedal's footswitch is the tuner's, as on a board.
+            Pedal {
+                horizontal-stretch: 1;
+                short: root.short;
+                name: "LEVEL";
+                tint: Theme.text;
+                value: root.db(root.value("guitar_level"));
+                on: true;
+                lit: !root.tuning;
+                switch-caption: root.tuning ? "TUNING" : "TUNE";
+                toggled => { root.toggle("tuner"); }
+                ControlKnob { group: "[Instrument1]"; key: "guitar_level"; size: root.short ? 28px : 38px; look: 4; arc-color: Theme.text; }
+            }
+        }
+        if GuitarUi.note != "": Text {
+            text: GuitarUi.note;
+            color: Theme.c-ff9f0a;
+            font-size: 11px;
+            overflow: elide;
+        }
+        // The scope, and the deck's level beside it.
+        HorizontalLayout {
+            height: root.short ? 36px : 56px;
+            spacing: 10px;
+            Rectangle {
+                horizontal-stretch: 1;
+                border-radius: 10px;
+                background: Theme.f-08080a;
+                border-width: 1px;
+                border-color: root.hue.with-alpha(0.5);
+                Rectangle {
+                    x: 1px;
+                    y: 1px;
+                    width: parent.width - 2px;
+                    height: parent.height - 2px;
+                    border-radius: 9px;
+                    clip: true;
+                    InstrumentScope { tint: root.hue; full: true; width: parent.width; height: parent.height; }
+                }
+            }
+            VerticalLayout {
+                width: 80px;
+                spacing: 4px;
+                alignment: center;
+                for level in [root.vu-left, root.vu-right]: Rectangle {
+                    height: 5px;
+                    border-radius: 2.5px;
+                    background: Theme.n-2a2a2d;
+                    clip: true;
+                    Rectangle {
+                        x: 0;
+                        width: parent.width * clamp(level, 0, 1);
+                        background: level > 0.95 ? Theme.f-ff5e57 : level > 0.8 ? Theme.f-ffd60a : Theme.f-30d158;
+                    }
+                }
+                Text {
+                    text: GuitarUi.input-label != "" ? GuitarUi.input-label : "No input";
+                    color: GuitarUi.input-label != "" ? Theme.text-dim : Theme.c-ff9f0a;
+                    font-size: 10px;
+                    horizontal-alignment: right;
+                    overflow: elide;
+                }
+            }
+        }
+    }
+}
+
 
 // The instrument deck under its title (2-Deck), on a soft backdrop in the
 // instrument's color with a thin frame in it: PLAY or SEQ and the knob

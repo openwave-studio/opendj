@@ -1857,7 +1857,7 @@ fn open_dialog(prompt: &str, folder: bool, picked: impl FnOnce(PathBuf) + Send +
 
 /// The path picked in the system's dialog, or `None` if it was cancelled.
 #[cfg(windows)]
-fn system_dialog(prompt: &str, folder: bool) -> Option<PathBuf> {
+pub(crate) fn system_dialog(prompt: &str, folder: bool) -> Option<PathBuf> {
     let dialog = rfd::FileDialog::new().set_title(prompt);
     if folder {
         dialog.pick_folder()
@@ -1868,7 +1868,7 @@ fn system_dialog(prompt: &str, folder: bool) -> Option<PathBuf> {
 
 /// The path picked in the system's dialog, or `None` if it was cancelled.
 #[cfg(not(windows))]
-fn system_dialog(prompt: &str, folder: bool) -> Option<PathBuf> {
+pub(crate) fn system_dialog(prompt: &str, folder: bool) -> Option<PathBuf> {
     let output = if cfg!(target_os = "macos") {
         let what = if folder { "folder" } else { "file" };
         std::process::Command::new("osascript")

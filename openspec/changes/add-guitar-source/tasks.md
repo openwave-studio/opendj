@@ -9,6 +9,6 @@
 
 ## 2. App
 
-- [ ] 2.1 Guitar in the Jam list; the input picked as for a hardware synth
-- [ ] 2.2 Deck controls for the guitar after mockups; load a capture and an impulse response, kept between sessions
-- [ ] 2.3 Docs page for playing a guitar through openDJ
+- [x] 2.1 Guitar in the Jam list; the input picked as for a hardware synth
+- [x] 2.2 Deck controls for the guitar after mockups; load a capture and an impulse response, kept between sessions
+- [x] 2.3 Docs page for playing a guitar through openDJ
