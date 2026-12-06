@@ -137,10 +137,12 @@ fn load_file(
     // The state is the UI thread's; only the result comes back to it.
     let st = SendWeak(st);
     std::thread::spawn(move || {
-        let result = match pedal {
+        let result = check_kind(pedal, &path).and_then(|()| match pedal {
             Pedal::Amp => guitar.load_amp(&path).map(|i| i.name),
             Pedal::Cab => guitar.load_cab(&path).map(|i| i.name),
-        };
+        });
+        // The reason alone: the name is shown before it.
+        let result = result.map_err(|e| reason(&e, &path));
         let _ = slint::invoke_from_event_loop(move || {
             let st = st;
             let Some(app) = weak.upgrade() else {
@@ -168,6 +170,43 @@ fn load_file(
             }
         });
     });
+}
+
+/// Whether `path` is the kind of file `pedal` plays, by its extension: an
+/// amp capture picked for the cab (or a sound file for the amp) says so
+/// rather than failing to read.
+fn check_kind(pedal: Pedal, path: &Path) -> Result<(), String> {
+    let ext = path
+        .extension()
+        .and_then(|e| e.to_str())
+        .unwrap_or_default()
+        .to_ascii_lowercase();
+    let is = |list: &[&str]| list.contains(&ext.as_str());
+    match pedal {
+        Pedal::Cab if is(AMP_EXTENSIONS) => Err(
+            "it's an amp capture (.nam); load it on AMP. CAB takes an impulse response (.wav)"
+                .into(),
+        ),
+        Pedal::Amp if is(CAB_EXTENSIONS) => Err(
+            "it's a sound file; load an impulse response on CAB. AMP takes a .nam capture".into(),
+        ),
+        Pedal::Amp if !is(AMP_EXTENSIONS) => Err("AMP takes a .nam capture".into()),
+        Pedal::Cab if !is(CAB_EXTENSIONS) => {
+            Err("CAB takes an impulse response (.wav, .flac or .aiff)".into())
+        }
+        _ => Ok(()),
+    }
+}
+
+/// An error without the file's path in front, which the note has no room
+/// for.
+fn reason(error: &str, path: &Path) -> String {
+    let shown = path.display().to_string();
+    error
+        .strip_prefix(shown.as_str())
+        .map(|r| r.trim_start_matches(':').trim_start())
+        .unwrap_or(error)
+        .to_string()
 }
 
 /// A weak handle carried through a thread and back to the UI thread,

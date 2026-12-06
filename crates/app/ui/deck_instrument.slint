@@ -1,6 +1,6 @@
 // The instrument deck: knobs, scope, keyboard, scale, chord and arp,
 // the step sequencer, the rack, and the Live panel and strip.
-import { Theme } from "theme.slint";
+import { CloseIcon, Theme } from "theme.slint";
 import { Caption, ControlButton, ControlKnob, Controls, HoverTip, KnobTip } from "controls.slint";
 import { StepperPill } from "pills.slint";
 import { GuitarUi, HardwareUi, InstrumentsUi, KnobLabel, LiveIcon } from "instruments.slint";
@@ -1624,6 +1624,8 @@ component Pedal inherits Rectangle {
     in property <bool> short;
     // The footswitch's own caption, when it isn't the pedal's on and off.
     in property <string> switch-caption;
+    // Its contents take the pedal's width (a file name), not their own.
+    in property <bool> fill;
     callback toggled;
     border-radius: 8px;
     background: Theme.n-1a1a1c.with-alpha(0.85);
@@ -1649,7 +1651,7 @@ component Pedal inherits Rectangle {
             overflow: elide;
         }
         HorizontalLayout {
-            alignment: center;
+            alignment: root.fill ? LayoutAlignment.stretch : LayoutAlignment.center;
             vertical-stretch: 1;
             @children
         }
@@ -1698,6 +1700,7 @@ component PedalFile inherits VerticalLayout {
         if root.name != "": OctaveStep { text: "‹"; clicked => { root.step(-1); } }
         Rectangle {
             min-width: 50px;
+            horizontal-stretch: 1;
             height: 22px;
             border-radius: 4px;
             background: pta.has-hover ? Theme.n-2a2b2e : Theme.control;
@@ -1717,10 +1720,12 @@ component PedalFile inherits VerticalLayout {
     }
     if root.name != "": HorizontalLayout {
         alignment: center;
+        spacing: 4px;
+        VerticalLayout { alignment: center; CloseIcon { size: 7px; color: xta.has-hover ? Theme.text : Theme.text-dim; } }
         Text {
-            text: "✕ Remove";
+            text: "Remove";
             color: xta.has-hover ? Theme.text : Theme.text-dim;
-            font-size: 9px;
+            font-size: 10px;
             xta := TouchArea { mouse-cursor: pointer; clicked => { root.clear(); } }
         }
     }
@@ -1751,7 +1756,7 @@ export component GuitarRack inherits Rectangle {
     property <float> cents: value("tuner_cents");
     property <bool> heard: root.tuning && root.hz > 0;
     property <bool> in-tune: root.heard && abs(root.cents) <= 3;
-    property <[string]> names: ["C", "C♯", "D", "D♯", "E", "F", "F♯", "G", "G♯", "A", "A♯", "B"];
+    property <[string]> names: ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"];
     property <bool> amp-on: value("guitar_amp") > 0;
     property <bool> amp-loaded: value("guitar_amp_loaded") > 0;
     property <bool> cab-on: value("guitar_cab") > 0;
@@ -1872,8 +1877,9 @@ export component GuitarRack inherits Rectangle {
                 horizontal-stretch: 2;
                 short: root.short;
                 name: "AMP";
+                fill: true;
                 tint: root.hue;
-                value: !root.amp-loaded ? "No capture" : root.amp-has-cab ? "Cab inside" : "";
+                value: !root.amp-loaded ? "No capture" : root.amp-has-cab ? "Amp and cab" : "";
                 on: root.amp-on;
                 lit: root.amp-on && root.amp-loaded;
                 toggled => { root.toggle("guitar_amp"); }
@@ -1888,8 +1894,9 @@ export component GuitarRack inherits Rectangle {
                 horizontal-stretch: 2;
                 short: root.short;
                 name: "CAB";
+                fill: true;
                 tint: Theme.f-64d2ff;
-                value: !root.cab-loaded ? "No cabinet" : "";
+                value: root.amp-has-cab && !root.cab-on ? "In the capture" : !root.cab-loaded ? "No cabinet" : "";
                 on: root.cab-on;
                 lit: root.cab-on && root.cab-loaded;
                 toggled => { root.toggle("guitar_cab"); }
