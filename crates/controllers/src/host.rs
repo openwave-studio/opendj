@@ -481,6 +481,9 @@ pub(crate) struct Host {
     route: Option<(Arc<std::sync::atomic::AtomicU8>, crate::routing::DeckWatch)>,
     /// How many decks along this device's decks are moved now.
     pub(crate) shift: usize,
+    /// The instrument, 0 for `[Instrument1]`, the device plays: its
+    /// mapping's `[Instrument1]` is moved there.
+    instrument: usize,
     /// While set, every control a script writes and the value, by the name
     /// it acts on (`[Channel1],pregain_set_default` stays as written; layers
     /// and `[Main]` are resolved). Writes soft takeover drops still count.
@@ -505,8 +508,9 @@ pub(crate) struct HidLink {
     pub(crate) out: crate::hid::Outputs,
 }
 
-/// The deck 3 and 4 switches and the deck shift (see [`Host::route_state`]).
-pub(crate) type RouteState = ([bool; 2], usize);
+/// The deck 3 and 4 switches, the deck shift and the instrument (see
+/// [`Host::route_state`]).
+pub(crate) type RouteState = ([bool; 2], usize, usize);
 
 /// The shortest timer a script can ask for, with `engine.beginFastTimer`:
 /// what a jog screen fed 200 times a second needs (the DDJ-FLX10's).
@@ -540,9 +544,10 @@ impl Host {
             scratch: (0..=MAX_DECKS).map(|_| Scratch::default()).collect(),
             scratch_tick: Instant::now(),
             layers: None,
-            layers_seen: ([false; 2], 0),
+            layers_seen: ([false; 2], 0, 0),
             route: None,
             shift: 0,
+            instrument: 0,
             trace: None,
         }
     }
@@ -570,32 +575,40 @@ impl Host {
     /// Works out again how far this device's decks move: the instrument it
     /// follows may have moved to another deck.
     pub(crate) fn refresh_shift(&mut self) {
-        self.shift = match &self.route {
+        (self.shift, self.instrument) = match &self.route {
             Some((route, watch)) => {
                 let choice = crate::routing::DeckChoice::from_u8(
                     route.load(std::sync::atomic::Ordering::Relaxed),
                 );
-                watch.shift(choice, false)
+                (
+                    watch.shift(choice, false),
+                    watch.target(choice.resolved(true)).unwrap_or(0),
+                )
             }
-            None => 0,
+            None => (0, 0),
         };
     }
 
-    /// The deck 3 and 4 switches and the deck shift: what moves this
-    /// device's controls to other decks.
+    /// The deck 3 and 4 switches, the deck shift and the instrument played:
+    /// what moves this device's controls to other decks.
     pub(crate) fn route_state(&self) -> RouteState {
-        (self.layer_state(), self.shift)
+        (self.layer_state(), self.shift, self.instrument)
     }
 
     /// `group` with deck 1 or 2 swapped for 3 or 4 when that side is
     /// switched over (`[Channel1]`, its EQ and filter racks and its stems),
-    /// then moved along to the deck the device follows.
+    /// then moved along to the deck the device follows, and `[Instrument1]`
+    /// moved to the instrument it plays.
     pub(crate) fn layered<'a>(&self, group: &'a str) -> std::borrow::Cow<'a, str> {
         let out = self.switched(group);
-        if let std::borrow::Cow::Owned(s) = crate::routing::shift_group(&out, self.shift) {
-            return std::borrow::Cow::Owned(s);
+        let out = match crate::routing::shift_group(&out, self.shift) {
+            std::borrow::Cow::Owned(s) => std::borrow::Cow::Owned(s),
+            std::borrow::Cow::Borrowed(_) => out,
+        };
+        match crate::routing::instrument_group(&out, self.instrument) {
+            std::borrow::Cow::Owned(s) => std::borrow::Cow::Owned(s),
+            std::borrow::Cow::Borrowed(_) => out,
         }
-        out
     }
 
     fn switched<'a>(&self, group: &'a str) -> std::borrow::Cow<'a, str> {

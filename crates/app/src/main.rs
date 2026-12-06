@@ -1330,11 +1330,14 @@ fn run(graphics: Rc<graphics::Choice>) -> Result<(), Box<dyn std::error::Error>>
                 .collect()
         });
     }
-    // MIDI keyboards (devices with no mapping) play the Instrument input.
+    // MIDI keyboards (devices with no mapping) play the instrument of the
+    // deck they follow or are pinned to.
     if let Some(c) = &controllers {
-        let notes = engine.note_input(0);
-        c.set_note_sink(Some(std::sync::Arc::new(move |data| {
-            if let Ok(mut n) = notes.lock() {
+        let notes: Vec<_> = (0..opendj_engine::NUM_DECKS)
+            .map(|n| engine.note_input(n))
+            .collect();
+        c.set_note_sink(Some(std::sync::Arc::new(move |n, data| {
+            if let Some(Ok(mut n)) = notes.get(n).map(|n| n.lock()) {
                 n.send(data);
             }
         })));
