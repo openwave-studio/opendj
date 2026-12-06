@@ -25,8 +25,8 @@ use crate::effects::{
 use crate::gridfit::GridMode;
 use crate::groove::{pick_source, GrooveBox};
 use crate::inputs::{
-    Ducker, Input, InputFeed, Routing, AUXILIARIES, INSTRUMENT, MICROPHONE, MIXER, NUM_INPUTS,
-    SESSION,
+    Ducker, Input, InputFeed, Routing, AUXILIARIES, INSTRUMENT, INSTRUMENTS, MICROPHONE, MIXER,
+    NUM_INPUTS, SESSION,
 };
 use crate::key::{self, Key};
 use crate::keyshift::{transpose_factor, KeyShifter, MAX_RATE};
@@ -918,6 +918,7 @@ impl Engine {
             live_trim: 1.0,
             live_pan: 0.0,
             side_before_live: None,
+            pads_instrument: 0,
             auto_trim: AutoTrim::default(),
             eq_gains: [1.0; 3],
             pregain: 1.0,
@@ -2090,27 +2091,32 @@ impl Engine {
         self.fx.take_plugin_link()
     }
 
-    /// The hardware synth's MIDI thread's queues, for
-    /// [`crate::hardware_synth::start`]; there is one, taken once.
-    pub fn take_hardware_link(&mut self) -> Option<crate::hardware_synth::HardwareLink> {
-        self.fx.take_hardware_link()
+    /// Each instrument's hardware synth MIDI thread's queues, for
+    /// [`crate::hardware_synth::start`]; taken once.
+    pub fn take_hardware_links(&mut self) -> Option<Vec<crate::hardware_synth::HardwareLink>> {
+        self.fx.take_hardware_links()
     }
 
-    /// The app's handle to the guitar's capture and cabinet.
-    pub fn guitar(&self) -> crate::guitar::Guitar {
-        self.inputs[crate::inputs::INSTRUMENT]
-            .guitar_handle()
-            .expect("the instrument input has a guitar rig")
+    /// The app's handle to each instrument's guitar capture and cabinet.
+    pub fn guitars(&self) -> Vec<crate::guitar::Guitar> {
+        crate::inputs::INSTRUMENTS
+            .iter()
+            .map(|&i| {
+                self.inputs[i]
+                    .guitar_handle()
+                    .expect("every instrument input has a guitar rig")
+            })
+            .collect()
     }
 
-    /// What the Instrument input plays, for its deck to show.
-    pub fn instrument_view(&self) -> std::sync::Arc<crate::effects::InstrumentView> {
-        self.fx.instrument_view()
+    /// What instrument `n` plays, for its deck to show.
+    pub fn instrument_view(&self, n: usize) -> std::sync::Arc<crate::effects::InstrumentView> {
+        self.fx.instrument_view(n)
     }
 
-    /// Where notes for the Instrument input come in; there is one, taken once.
-    pub fn take_note_input(&mut self) -> Option<crate::effects::NoteInput> {
-        self.fx.take_note_input()
+    /// Where notes for instrument `n` come in; taken once.
+    pub fn take_note_input(&mut self, n: usize) -> Option<crate::effects::NoteInput> {
+        self.fx.take_note_input(n)
     }
 
     /// Stops every playing deck, where it is.
@@ -2425,8 +2431,19 @@ impl Engine {
         // The instrument plugin gets its block now and plays while the decks
         // are worked out below; the inputs render once that is done.
         self.fx.set_heard_at(self.link.heard_at);
+        // A deck's KEYBOARD pads play the instrument it plays, or the first
+        // one while it plays none.
+        let pads_play: [usize; NUM_DECKS] =
+            std::array::from_fn(|d| match live_on[d].checked_sub(1) {
+                Some(i) if crate::inputs::instrument_number(i).is_some() => i,
+                _ => INSTRUMENT,
+            });
+        for (d, &p) in self.decks.iter_mut().zip(&pads_play) {
+            d.pads_instrument = crate::inputs::instrument_number(p).unwrap_or(0);
+        }
         for (i, input) in self.inputs.iter_mut().enumerate() {
             input.set_master_key(master_key);
+            input.set_pad_decks(pads_play.map(|p| p == i));
             let on_deck = live_on.contains(&(i + 1)) || looper_in.contains(&(i + 1));
             input.start(frames, &mut self.fx, input_target(i), on_deck);
         }
@@ -3215,9 +3232,11 @@ impl Engine {
             };
             self.fx.process_blocks(&mut blocks);
         }
-        // The instrument's scope can follow its deck after the effects.
-        if let Some(i) = (0..NUM_DECKS).find(|&i| live_on[i] == crate::inputs::INSTRUMENT + 1) {
-            self.fx.show_instrument_deck(&deck_buf[i][..frames]);
+        // Each instrument's scope can follow its deck after the effects.
+        for (n, &input) in INSTRUMENTS.iter().enumerate() {
+            if let Some(i) = (0..NUM_DECKS).find(|&i| live_on[i] == input + 1) {
+                self.fx.show_instrument_deck(n, &deck_buf[i][..frames]);
+            }
         }
         let preview_main = self.preview.on_main();
         // The Mixer's dry strips join its deck after the deck's effects.
@@ -3294,7 +3313,7 @@ impl Engine {
             };
             // The auxiliary inputs, the instrument and the Session play
             // with the music.
-            for input in [INSTRUMENT, SESSION].into_iter().chain(AUXILIARIES) {
+            for input in INSTRUMENTS.into_iter().chain([SESSION]).chain(AUXILIARIES) {
                 let inp = &self.inputs[input];
                 let a = inp.buf[f];
                 // A Mixer strip is in its deck's sound instead.
