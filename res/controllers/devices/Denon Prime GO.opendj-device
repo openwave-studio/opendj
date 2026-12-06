@@ -1,7 +1,7 @@
 {
   "format": "opendj-device",
   "version": 2,
-  "name": "Denon Prime GO - Mixxx Mapping",
+  "name": "Denon Prime GO",
   "generated": true,
   "category": "standalone",
   "mapping": "Denon-Prime-GO.midi.xml",

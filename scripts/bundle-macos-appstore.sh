@@ -28,8 +28,12 @@ if [ -f res/macos/lite-controllers.txt ]; then
     mkdir -p "$(dirname "$app/Resources/controllers/$f")"
     cp "res/controllers/$f" "$app/Resources/controllers/$f"
   done
-  # Lite's own mappings (its DDJ-FLX4), which the full app doesn't ship.
-  cp res/macos/lite/* "$app/Resources/controllers/"
+  # Lite's own mappings (its DDJ-FLX4, and the standard mappings made from
+  # device files by scripts/generate-lite-mappings.py), which the full app
+  # doesn't ship, and the device files version 2 mappings are written for.
+  find res/macos/lite -maxdepth 1 -type f -exec cp {} "$app/Resources/controllers/" \;
+  cp res/macos/lite/mappings/*.opendj-mapping "$app/Resources/controllers/"
+  cp -R res/controllers/devices "$app/Resources/controllers/devices"
   # Under the name every mapping loads first.
   cp res/macos/lite-common-controller-scripts.js \
     "$app/Resources/controllers/common-controller-scripts.js"

@@ -7,7 +7,9 @@
 # the XDJ/OMNIS units on Pioneer-all-in-one-script.js. Lite's own DDJ-FLX4
 # mapping, res/macos/lite/Pioneer-DDJ-FLX4-Lite.midi.xml (task 1.4 of
 # add-mac-app-store-lite), replaces the FLX4's; the bundle script copies
-# everything in res/macos/lite/ as well as this list.
+# everything in res/macos/lite/ as well as this list, the device files in
+# res/controllers/devices/ and openDJ's standard mappings made from them
+# (res/macos/lite/mappings/, scripts/generate-lite-mappings.py).
 # crates/controllers/tests/lite.rs checks this list.
 Allen and Heath Xone K2 - 2 Decks.opendj-mapping
 Allen and Heath Xone K2 - Mixer.opendj-mapping
@@ -57,5 +59,3 @@ Reloop-RP-8000-MK2-scripts.js
 Reloop-RP-8000-scripts.js
 Reloop-Ready-scripts.js
 Reloop-djay-scripts.js
-# Device files (format 2) the .opendj-mapping files above are written against.
-devices/Allen & Heath Xone K2.opendj-device
