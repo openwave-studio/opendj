@@ -282,7 +282,7 @@ fn load(app: &AppWindow, engine: &AudioEngine, reg: &ControlRegistry, state: &Rc
     if let Some(c) = reg.get(GROUP, "instrument") {
         c.set(0.0);
     }
-    engine.hardware_synth().set(None);
+    engine.hardware_synth(0).set(None);
     if let Some(c) = reg.get(GROUP, "guitar") {
         c.set_bool(true);
     }
@@ -298,7 +298,7 @@ fn load(app: &AppWindow, engine: &AudioEngine, reg: &ControlRegistry, state: &Rc
     ui.set_note("".into());
     ui.set_amp_name("".into());
     ui.set_cab_name("".into());
-    let guitar = engine.guitar();
+    let guitar = engine.guitar(0);
     for (pedal, path) in [(Pedal::Amp, setup.amp), (Pedal::Cab, setup.cab)] {
         match path {
             Some(path) if path.exists() => load_file(&app.as_weak(), &guitar, state, pedal, path),
@@ -330,7 +330,7 @@ pub fn install(app: &AppWindow, engine: Rc<AudioEngine>, reg: Arc<ControlRegistr
     for pedal in [Pedal::Amp, Pedal::Cab] {
         let (weak, st, e) = (app.as_weak(), state.clone(), engine.clone());
         let pick = move || {
-            let (weak, st, guitar) = (weak.clone(), st.clone(), e.guitar());
+            let (weak, st, guitar) = (weak.clone(), st.clone(), e.guitar(0));
             let prompt = match pedal {
                 Pedal::Amp => "Pick an amp capture (.nam)",
                 Pedal::Cab => "Pick a cabinet impulse response",
@@ -376,7 +376,7 @@ pub fn install(app: &AppWindow, engine: Rc<AudioEngine>, reg: Arc<ControlRegistr
                 Pedal::Cab => CAB_EXTENSIONS,
             };
             if let Some(next) = current.and_then(|c| step(&c, extensions, delta)) {
-                load_file(&weak, &e.guitar(), &st, pedal, next);
+                load_file(&weak, &e.guitar(0), &st, pedal, next);
             }
         };
         match pedal {
@@ -387,7 +387,7 @@ pub fn install(app: &AppWindow, engine: Rc<AudioEngine>, reg: Arc<ControlRegistr
 
     let (weak, st, e) = (app.as_weak(), state.clone(), engine.clone());
     ui.on_clear_amp(move || {
-        e.guitar().clear_amp();
+        e.guitar(0).clear_amp();
         let mut s = st.borrow_mut();
         s.setup.amp = None;
         save(&s);
@@ -397,7 +397,7 @@ pub fn install(app: &AppWindow, engine: Rc<AudioEngine>, reg: Arc<ControlRegistr
     });
     let (weak, st, e) = (app.as_weak(), state.clone(), engine.clone());
     ui.on_clear_cab(move || {
-        e.guitar().clear_cab();
+        e.guitar(0).clear_cab();
         let mut s = st.borrow_mut();
         s.setup.cab = None;
         save(&s);
