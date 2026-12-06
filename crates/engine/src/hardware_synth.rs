@@ -40,6 +40,9 @@ use opendj_plugin_host::shm::Midi;
 use crate::inputs::INSTRUMENT_PARAMETERS;
 use crate::midi_clock::{BeatClock, Generator, Message};
 
+/// The first instrument's group, which the app's hardware synth setup
+/// still drives alone. Each instrument has its own synth (see
+/// [`crate::inputs::instrument_group`]).
 pub const GROUP: &str = "[Instrument1]";
 
 /// The longest hardware latency taken, in ms (as openDJ Studio's External
@@ -169,21 +172,24 @@ pub struct HardwareLink {
     pub(crate) slots: rtrb::Producer<Option<Slot>>,
     pub(crate) clock: Arc<BeatClock>,
     latency: ControlHandle,
+    /// The instrument's control group.
+    group: &'static str,
 }
 
 impl Out {
-    pub(crate) fn new(reg: &ControlRegistry) -> (Self, HardwareLink) {
+    /// The synth of the instrument whose controls are in `group`.
+    pub(crate) fn new(reg: &ControlRegistry, group: &'static str) -> (Self, HardwareLink) {
         let (tx, rx) = rtrb::RingBuffer::new(QUEUE);
         let (slots_tx, slots) = rtrb::RingBuffer::new(16);
         let latency = reg.create(
-            GROUP,
+            group,
             "hardware_latency",
             DEFAULT_LATENCY_MS,
             0.0,
             MAX_LATENCY_MS,
             Behavior::Linear,
         );
-        reg.create(GROUP, "hardware_clock", 1.0, 0.0, 1.0, Behavior::Toggle);
+        reg.create(group, "hardware_clock", 1.0, 0.0, 1.0, Behavior::Toggle);
         let clock = Arc::new(BeatClock::default());
         (
             Self {
@@ -200,6 +206,7 @@ impl Out {
                 slots: slots_tx,
                 clock,
                 latency,
+                group,
             },
         )
     }
@@ -567,6 +574,7 @@ pub(crate) fn start(
         slots,
         clock: deck_clock,
         latency,
+        group,
     } = link;
     let shared = Arc::new(Shared {
         config: Mutex::new(None),
@@ -578,22 +586,22 @@ pub(crate) fn start(
     });
     let synth = HardwareSynth {
         shared: shared.clone(),
-        loaded: reg.indicator(GROUP, "hardware", 1.0),
+        loaded: reg.indicator(group, "hardware", 1.0),
         choice: reg
-            .get(GROUP, "instrument")
-            .expect("[Instrument1],instrument exists: the rack makes it"),
+            .get(group, "instrument")
+            .expect("[InstrumentN],instrument exists: the input makes it"),
         count: reg
-            .get(GROUP, "num_parameters")
-            .expect("[Instrument1],num_parameters exists: the input makes it"),
+            .get(group, "num_parameters")
+            .expect("[InstrumentN],num_parameters exists: the input makes it"),
     };
-    let open_shown = reg.indicator(GROUP, "hardware_open", 1.0);
+    let open_shown = reg.indicator(group, "hardware_open", 1.0);
     let clock_on = reg
-        .get(GROUP, "hardware_clock")
-        .expect("[Instrument1],hardware_clock exists: the rack makes it");
+        .get(group, "hardware_clock")
+        .expect("[InstrumentN],hardware_clock exists: the rack makes it");
     let weak = Arc::downgrade(reg);
     let s = synth.clone();
     let spawned = std::thread::Builder::new()
-        .name("hardware-synth".into())
+        .name(format!("hardware-synth {group}"))
         .spawn(move || {
             let c = Clocking {
                 deck: deck_clock,
@@ -737,7 +745,7 @@ mod tests {
 
     fn out() -> (Out, HardwareLink) {
         let reg = ControlRegistry::new();
-        Out::new(&reg)
+        Out::new(&reg, GROUP)
     }
 
     fn drain(link: &mut HardwareLink) -> Vec<Timed> {
