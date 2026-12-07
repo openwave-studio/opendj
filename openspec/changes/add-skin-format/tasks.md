@@ -13,7 +13,7 @@
 - [x] 2.2 Settings › Layouts › Appearance: preferred skins for Dark, Light, High contrast dark and light with previews and warnings, Match system across them, Make a copy (every token plus tweaks, shows the folder), saved and restored
 - [x] 2.3 My tweaks: `my-tweaks.toml` for all skins or one, reset per value, Brightness/Contrast/Tint sliders, the accent picker writing into it
 - [x] 2.4 Inspect skin mode (token names and values under the pointer, click to copy) and safe start (Shift at launch, `--default-skin`)
-- [ ] 2.5 Coverage: Controller Editor, mini player and Slint text fields on tokens; phone remote pages follow base appearance and accent
+- [x] 2.5 Coverage: Controller Editor, mini player and Slint text fields on tokens; phone remote pages follow base appearance and accent
 - [ ] 2.6 JSON Schema for `skin.toml` and scheme files and the token reference page, both generated from the token table (CC0); `opendj skin validate` with contrast, licence and renamed-token checks
 - [ ] 2.7 Two or three original sample skins bundled
 - [ ] 2.8 User guide: Skins page in website/docs (format, base colours, tweaks, inspect, validate, token reference), linked from layouts.md
