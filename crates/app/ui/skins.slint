@@ -485,6 +485,12 @@ export component InspectOverlay inherits Rectangle {
     property <length> px;
     property <length> py;
     property <bool> copied;
+    function point(x: length, y: length) {
+        root.px = x;
+        root.py = y;
+        root.copied = false;
+        SkinInspect.moved(x, y);
+    }
     fs := FocusScope {
         init => { self.focus(); }
         key-pressed(e) => {
@@ -497,12 +503,9 @@ export component InspectOverlay inherits Rectangle {
         }
         TouchArea {
             mouse-cursor: crosshair;
-            moved => {
-                root.px = self.mouse-x;
-                root.py = self.mouse-y;
-                root.copied = false;
-                SkinInspect.moved(self.mouse-x, self.mouse-y);
-            }
+            // Hover moves too, not only drags.
+            changed mouse-x => { root.point(self.mouse-x, self.mouse-y); }
+            changed mouse-y => { root.point(self.mouse-x, self.mouse-y); }
             clicked => {
                 copy-field.select-all();
                 copy-field.copy();
@@ -541,6 +544,7 @@ export component InspectOverlay inherits Rectangle {
         SmallButton {
             x: parent.width - self.width - 6px;
             y: 3px;
+            width: self.min-width;
             text: "Done";
             clicked => {
                 SkinInspect.on = false;
