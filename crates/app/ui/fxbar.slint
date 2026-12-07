@@ -15,6 +15,7 @@ import { EffectList, EffectMenu } from "deck.slint";
 import { MapMark } from "mapmark.slint";
 import { FxDisplay } from "plugin_display.slint";
 import { ArcKnob, BandIcon, ListRow, PillCaret, PowerButton, StepperPill, TitledList } from "pills.slint";
+import { Icons } from "icons.slint";
 
 // ‹ 1/8 › in a stepper pill: an effect's length, halved and doubled from
 // 1/16 to 4 beats.
@@ -625,16 +626,11 @@ component ReleaseButton inherits Rectangle {
         spacing: 5px;
         VerticalLayout {
             alignment: center;
-            Path {
+            Image {
                 width: 10px;
                 height: 11px;
-                viewbox-width: 10;
-                viewbox-height: 11;
-                commands: "M 5 1 L 5 7 M 2 4.5 L 5 7.5 L 8 4.5 M 1.5 10 L 8.5 10";
-                stroke: held ? Theme.automix-ink : Theme.n-8e8e93;
-                stroke-width: 1.5px;
-                stroke-line-cap: round;
-                fill: transparent;
+                source: Icons.release;
+                colorize: held ? Theme.automix-ink : Theme.n-8e8e93;
             }
         }
         Text {

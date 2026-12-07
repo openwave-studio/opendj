@@ -7,6 +7,7 @@ import { Theme } from "theme.slint";
 import { Controls, HoverTip } from "controls.slint";
 import { DeckInfo } from "deck.slint";
 import { ListRow, PillCaret, SectionTitle, TitledList } from "pills.slint";
+import { Icons } from "icons.slint";
 
 // Whether the bar shows, and the deck it was opened from (the one side
 // 4-Deck shows).
@@ -149,15 +150,11 @@ component AnchorIcon inherits Rectangle {
     height: 14px;
     if move == 0: Rectangle { x: 2px; y: 0; width: 6px; height: 6px; border-radius: Theme.corner(3px); background: Theme.text; }
     if move == 0: Rectangle { x: 4px; y: 6px; width: 2px; height: 8px; background: Theme.accent; }
-    if remove: Path {
+    if remove: Image {
         width: 10px;
         height: 14px;
-        viewbox-width: 10;
-        viewbox-height: 14;
-        commands: "M 1 13 L 9 1";
-        stroke: Theme.f-ff6b6b;
-        stroke-width: 1.5px;
-        fill: transparent;
+        source: Icons.strike;
+        colorize: Theme.f-ff6b6b;
     }
     if move != 0: StepIcon { dir: move; }
 }

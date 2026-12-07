@@ -8,6 +8,7 @@
 mod apply;
 mod base;
 mod check;
+mod icons;
 mod pack;
 mod studio;
 mod studio_apply;
@@ -27,6 +28,7 @@ pub use style::{builtin_style, parse_style, resolve_style, STYLE_NAMES};
 pub use tweaks::{adjust, parse_tweaks, tweaks_text, value_text, Tweak, Tweaks, BUILTIN_ID};
 
 pub use apply::NAMES;
+pub use icons::ICON_NAMES;
 use slint::Color;
 use std::collections::HashMap;
 pub use studio::{studio_table, STUDIO_BASES, STUDIO_CONTRAST_PAIRS, STUDIO_NAMES};
@@ -346,5 +348,18 @@ mod tests {
                 "theme.slint lacks {n}: run scripts/skin_tokens.py"
             );
         }
+    }
+
+    #[test]
+    fn icons_in_step() {
+        // scripts/skin_icons.py lists every file in crates/app/ui/icons.
+        let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../app/ui/icons");
+        let mut files: Vec<String> = std::fs::read_dir(dir)
+            .unwrap()
+            .flatten()
+            .filter_map(|e| e.file_name().to_str()?.strip_suffix(".svg").map(String::from))
+            .collect();
+        files.sort();
+        assert_eq!(files, ICON_NAMES, "run scripts/skin_icons.py");
     }
 }

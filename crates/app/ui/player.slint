@@ -17,6 +17,7 @@ import { ControlButton, ControlFader, Controls, StereoMeter, SyncButton } from "
 import { Cover, DeckInfo, Header, Jog, PlayButton } from "deck.slint";
 import { LevelSlider } from "toppanels.slint";
 import { Knob, ModeMenu, SideKnob } from "mixer.slint";
+import { Icons } from "icons.slint";
 
 export component PlayerDeck inherits Rectangle {
     in property <int> deck;
@@ -399,13 +400,11 @@ export component PlayerBar inherits Rectangle {
                     prev := BarButton {
                         enabled: info.loaded;
                         clicked => { Controls.set-value(Controls.resolve(group, "start"), 1); }
-                        Path {
+                        Image {
                             width: 18px;
                             height: 18px;
-                            viewbox-width: 18;
-                            viewbox-height: 18;
-                            fill: prev.ink;
-                            commands: "M 2 3 L 4 3 L 4 15 L 2 15 Z M 15 3 L 6 9 L 15 15 Z";
+                            source: Icons.previous;
+                            colorize: prev.ink;
                         }
                     }
                 }
@@ -416,22 +415,18 @@ export component PlayerBar inherits Rectangle {
                     height: 44px;
                     border-radius: Theme.corner(22px);
                     background: pta.pressed ? Theme.text.darker(0.2) : Theme.text;
-                    if playing: Path {
+                    if playing: Image {
                         width: 18px;
                         height: 18px;
-                        viewbox-width: 16;
-                        viewbox-height: 16;
-                        fill: Theme.background;
-                        commands: "M 3 2 L 6.5 2 L 6.5 14 L 3 14 Z M 9.5 2 L 13 2 L 13 14 L 9.5 14 Z";
+                        source: Icons.pause;
+                        colorize: Theme.background;
                     }
-                    if !playing: Path {
-                        x: 15px;
+                    if !playing: Image {
                         width: 18px;
                         height: 18px;
-                        viewbox-width: 16;
-                        viewbox-height: 16;
-                        fill: Theme.background;
-                        commands: "M 2 1 L 15 8 L 2 15 Z";
+                        x: 15px;
+                        source: Icons.play;
+                        colorize: Theme.background;
                     }
                     pta := TouchArea {
                         mouse-cursor: pointer;
@@ -456,13 +451,11 @@ export component PlayerBar inherits Rectangle {
                     next := BarButton {
                         enabled: automix-on && queue-has-tracks;
                         clicked => { automix-cut-now(); }
-                        Path {
+                        Image {
                             width: 18px;
                             height: 18px;
-                            viewbox-width: 18;
-                            viewbox-height: 18;
-                            fill: next.ink;
-                            commands: "M 14 3 L 16 3 L 16 15 L 14 15 Z M 3 3 L 12 9 L 3 15 Z";
+                            source: Icons.next;
+                            colorize: next.ink;
                         }
                     }
                 }
@@ -566,14 +559,12 @@ export component PlayerBar inherits Rectangle {
                     alignment: center;
                     HorizontalLayout {
                         spacing: 6px;
-                        Path {
+                        Image {
                             width: 20px;
                             height: 18px;
                             y: 4px;
-                            viewbox-width: 16;
-                            viewbox-height: 14;
-                            fill: Theme.text-dim;
-                            commands: "M 1 5 L 4 5 L 8 2 L 8 12 L 4 9 L 1 9 Z";
+                            source: Icons.speaker;
+                            colorize: Theme.text-dim;
                         }
                         LevelSlider { group: "[Master]"; key: "gain"; width: 110px; horizontal-stretch: 0; tint: Theme.text; }
                     }
@@ -637,14 +628,11 @@ export component PlayerBar inherits Rectangle {
                     mini := BarButton {
                         tip: "Mini player  (⇧⌘M)";
                         clicked => { mini-player(); }
-                        Path {
+                        Image {
                             width: 20px;
                             height: 20px;
-                            viewbox-width: 20;
-                            viewbox-height: 20;
-                            stroke: mini.ink;
-                            stroke-width: 1.6px;
-                            commands: "M 2 4 L 18 4 L 18 16 L 2 16 Z M 10 10 L 16 10 L 16 14 L 10 14 Z";
+                            source: Icons.mini-player;
+                            colorize: mini.ink;
                         }
                     }
                 }
@@ -661,14 +649,11 @@ export component PlayerBar inherits Rectangle {
                         border-width: lit ? 1px : 0px;
                         border-color: Theme.accent;
                         // A small hand-held microphone.
-                        Path {
+                        Image {
                             width: 20px;
                             height: 20px;
-                            viewbox-width: 18;
-                            viewbox-height: 18;
-                            stroke: lit ? Theme.accent : Theme.text;
-                            stroke-width: 1.6px;
-                            commands: "M 11.2 2.4 A 3.2 3.2 0 1 1 15.6 6.8 A 3.2 3.2 0 1 1 11.2 2.4 Z M 10.6 5.2 L 3 13.4 L 4.6 15 L 12.8 7.4";
+                            source: Icons.karaoke-mic;
+                            colorize: lit ? Theme.accent : Theme.text;
                         }
                         lyta := TouchArea {
                             mouse-cursor: pointer;
@@ -688,22 +673,11 @@ export component PlayerBar inherits Rectangle {
                         background: queue-shown ? Theme.accent.with-alpha(0.18) : qta.has-hover ? Theme.n-38373d : transparent;
                         border-width: queue-shown ? 1px : 0px;
                         border-color: Theme.accent;
-                        Path {
+                        Image {
                             width: 22px;
                             height: 19px;
-                            viewbox-width: 18;
-                            viewbox-height: 16;
-                            stroke: queue-shown ? Theme.accent : Theme.text;
-                            stroke-width: 1.7px;
-                            commands: "M 1 2 L 13 2 M 1 7 L 13 7 M 1 12 L 8 12";
-                        }
-                        Path {
-                            width: 22px;
-                            height: 19px;
-                            viewbox-width: 18;
-                            viewbox-height: 16;
-                            fill: queue-shown ? Theme.accent : Theme.text;
-                            commands: "M 11 10 L 16 12.5 L 11 15 Z";
+                            source: Icons.queue;
+                            colorize: queue-shown ? Theme.accent : Theme.text;
                         }
                         qta := TouchArea {
                             mouse-cursor: pointer;

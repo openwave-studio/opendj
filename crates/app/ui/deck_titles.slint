@@ -10,6 +10,7 @@ import { ListView } from "scroll.slint";
 import { FormatChip, MidiFromButton, PresetNamer, PresetStep, PresetTagger } from "deck_presets.slint";
 import { DeckActions, EffectList, StripColors } from "deck_state.slint";
 import { GrooveMenuBackground, GrooveMenuItem } from "deck_widgets.slint";
+import { Icons } from "icons.slint";
 
 // A small square button with a line icon or a glyph, for the Mixer's
 // title row.
@@ -287,15 +288,11 @@ component HardwareSetup inherits Rectangle {
                 height: 26px;
                 border-radius: Theme.corner(13px);
                 background: xta.has-hover ? Theme.n-38373d : transparent;
-                Path {
+                Image {
                     width: 10px;
                     height: 10px;
-                    viewbox-width: 10;
-                    viewbox-height: 10;
-                    commands: "M 1 1 L 9 9 M 9 1 L 1 9";
-                    stroke: xta.has-hover ? Theme.text : Theme.text-dim;
-                    stroke-width: 1.6px;
-                    fill: transparent;
+                    source: Icons.close-thin;
+                    colorize: xta.has-hover ? Theme.text : Theme.text-dim;
                 }
                 xta := TouchArea {
                     mouse-cursor: pointer;
@@ -424,15 +421,11 @@ component GuitarSetup inherits Rectangle {
                 height: 26px;
                 border-radius: Theme.corner(13px);
                 background: xta.has-hover ? Theme.n-38373d : transparent;
-                Path {
+                Image {
                     width: 10px;
                     height: 10px;
-                    viewbox-width: 10;
-                    viewbox-height: 10;
-                    commands: "M 1 1 L 9 9 M 9 1 L 1 9";
-                    stroke: xta.has-hover ? Theme.text : Theme.text-dim;
-                    stroke-width: 1.6px;
-                    fill: transparent;
+                    source: Icons.close-thin;
+                    colorize: xta.has-hover ? Theme.text : Theme.text-dim;
                 }
                 xta := TouchArea {
                     mouse-cursor: pointer;

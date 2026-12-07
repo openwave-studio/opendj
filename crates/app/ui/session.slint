@@ -11,6 +11,7 @@
 import { Theme } from "theme.slint";
 import { SwitchPill } from "pills.slint";
 import { TipWatch } from "controls.slint";
+import { Icons } from "icons.slint";
 
 export struct SessionTrack {
     name: string,
@@ -1422,15 +1423,11 @@ component DeviceCard inherits Rectangle {
             // Opens the plug-in's own window: a box with an arrow out of it.
             if device.plugin: Rectangle {
                 width: 18px;
-                Path {
+                Image {
                     width: 11px;
                     height: 11px;
-                    viewbox-width: 13;
-                    viewbox-height: 13;
-                    commands: "M 5.5 1.5 L 1.5 1.5 L 1.5 11.5 L 11.5 11.5 L 11.5 7.5 M 7.5 1.5 L 11.5 1.5 L 11.5 5.5 M 11.5 1.5 L 5.5 7.5";
-                    stroke: wta.has-hover ? Theme.text : Theme.text.with-alpha(0.7);
-                    stroke-width: 1.5px;
-                    fill: transparent;
+                    source: Icons.open-window-bold;
+                    colorize: wta.has-hover ? Theme.text : Theme.text.with-alpha(0.7);
                 }
                 wta := TouchArea { mouse-cursor: pointer; clicked => { SessionUi.device-window(index); } }
             }
