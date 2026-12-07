@@ -160,7 +160,8 @@ def mixxx_info(path):
         root = ET.parse(path).getroot()
     except (ET.ParseError, FileNotFoundError):
         return None, None, [], set()
-    name = (root.findtext("info/name") or "").strip()
+    # The model, without a note some mappings add on where they come from.
+    name = re.sub(r"\s*-\s*Mixxx Mapping$", "", (root.findtext("info/name") or "").strip())
     ports = [p.text.strip() for p in root.findall("info/ports/port") if p.text]
     ctl = root.find("controller")
     category = ctl.get("category") if ctl is not None else None

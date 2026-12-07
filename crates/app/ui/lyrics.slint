@@ -4,6 +4,7 @@
 // and a click on a line plays from there. Find looks the track up on
 // LRCLIB. PlayerLyrics shows the same lyrics large in Player mode.
 import { Theme } from "theme.slint";
+import { Edition } from "edition.slint";
 import { MenuTitle } from "pills.slint";
 import { WaveLook } from "wave_look.slint";
 import { ListView } from "scroll.slint";
@@ -249,7 +250,7 @@ component FindList inherits VerticalLayout {
         font-size: 12px;
         wrap: word-wrap;
     }
-    if LyricsUi.lookup-off: HorizontalLayout {
+    if LyricsUi.lookup-off && !Edition.lite: HorizontalLayout {
         alignment: start;
         SmallButton { text: "Turn On and Find"; primary: true; clicked => { LyricsUi.enable-lookup(); } }
     }
@@ -366,7 +367,8 @@ export component LyricsPanel inherits Rectangle {
                 }
             }
             Rectangle { horizontal-stretch: 1; }
-            if LyricsUi.has-track && LyricsUi.can-find && !LyricsUi.finding: VerticalLayout {
+            // openDJ Lite has no online lookup: only lyrics the DJ has.
+            if LyricsUi.has-track && LyricsUi.can-find && !LyricsUi.finding && !Edition.lite: VerticalLayout {
                 alignment: center;
                 SmallButton { text: "Find…"; clicked => { LyricsUi.find(); } }
             }
@@ -459,6 +461,10 @@ export component LyricsPanel inherits Rectangle {
             Text {
                 text: !LyricsUi.has-track
                     ? (LyricsUi.subject == 0 ? "Lyrics show here for the track playing." : LyricsUi.subject == 1 ? "Click a track in the browser to see its lyrics." : "Nothing is loaded on that deck.")
+                    : Edition.lite
+                    ? (LyricsUi.can-transcribe
+                        ? "Put an .lrc file with the same name next to the track, add lyrics to its tags, or let openDJ write down the words it hears."
+                        : "Put an .lrc file with the same name next to the track, or add lyrics to its tags.")
                     : LyricsUi.can-transcribe
                     ? "Put an .lrc file with the same name next to the track, add lyrics to its tags, press Find, or let openDJ write down the words it hears."
                     : "Put an .lrc file with the same name next to the track, add lyrics to its tags, or press Find.";

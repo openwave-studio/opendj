@@ -923,6 +923,12 @@ impl Prefs {
                         app.global::<crate::MapMode>().invoke_quick_map(port.into());
                     }
                 }
+                // Configure: shows (or hides) its settings under its row.
+                "configure" => {
+                    self.open_controller =
+                        (self.open_controller.as_deref() != Some(port)).then(|| port.to_string());
+                    self.refresh();
+                }
                 _ => {}
             }
             return;
