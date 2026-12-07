@@ -78,7 +78,7 @@ Studio comes with one sample, **Ink**: blue-black with a coral accent.
 A Studio scheme uses the same `[base-colors]` as an openDJ one, except
 the deck colours, which Studio doesn't have. Its `[colors]` take Studio's
 token names, listed under openDJ Studio in the
-[token reference](/docs/dev/skin-tokens/). Studio is Dark only for now, and
+[token reference](../dev/skin-tokens.md). Studio is Dark only for now, and
 of `[style]` it reads `radius`. Studio picks up an edited scheme within two
 seconds, and `opendj skin validate` checks a Studio skin against Studio's
 tokens.
