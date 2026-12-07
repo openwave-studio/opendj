@@ -125,6 +125,7 @@ mod settings;
 mod shortcuts;
 mod shutdown;
 mod single_instance;
+mod skins;
 mod sleep_timer;
 mod smooth;
 mod sound_scan;
@@ -865,7 +866,9 @@ fn run(graphics: Rc<graphics::Choice>) -> Result<(), Box<dyn std::error::Error>>
         // openDJ Lite hides what its sandbox can't run (no remote, mic or
         // Link in the top bar and MASTER panel).
         app.global::<Edition>().set_lite(edition::LITE);
-        // Dark, Light or Match system, as last picked.
+        // Dark, Light or Match system, as last picked, in the skin chosen
+        // for it.
+        skins::install();
         appearance::install(&app);
         list_text::install(&app);
         let theme_app = app.as_weak();
@@ -876,6 +879,12 @@ fn run(graphics: Rc<graphics::Choice>) -> Result<(), Box<dyn std::error::Error>>
             if let slint::winit_030::winit::event::WindowEvent::ScaleFactorChanged { .. } = event {
                 if let Some(app) = theme_app.upgrade() {
                     ui_scale::screen_changed(&app);
+                }
+            }
+            // Back in front: a skin edited meanwhile shows.
+            if let slint::winit_030::winit::event::WindowEvent::Focused(true) = event {
+                if let Some(app) = theme_app.upgrade() {
+                    skins::focus_gained(&app);
                 }
             }
             if let slint::winit_030::winit::event::WindowEvent::ThemeChanged(theme) = event {

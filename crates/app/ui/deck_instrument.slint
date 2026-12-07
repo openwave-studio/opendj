@@ -16,7 +16,7 @@ component OctaveStep inherits Rectangle {
     callback clicked;
     width: 20px;
     height: 18px;
-    border-radius: 3px;
+    border-radius: Theme.corner(3px);
     background: ta.pressed ? Theme.control-pressed : ta.has-hover ? Theme.n-2a2b2e : Theme.control;
     Text { text: root.text; color: Theme.text; font-size: 12px; }
     ta := TouchArea { mouse-cursor: pointer; clicked => { root.clicked(); } }
@@ -211,7 +211,7 @@ component InstrumentKnobs inherits HorizontalLayout {
         for p in pages: Rectangle {
             width: 22px;
             height: 16px;
-            border-radius: 3px;
+            border-radius: Theme.corner(3px);
             background: p == shown ? root.tint.with-alpha(0.25) : pta.has-hover ? Theme.n-2a2b2e : Theme.control;
             border-width: 1px;
             border-color: p == shown ? root.tint : transparent;
@@ -243,7 +243,7 @@ component InstrumentScope inherits Rectangle {
     function level-y(share: float) -> length {
         return root.height - (root.height - root.height * 1.5 / 30) * share;
     }
-    border-radius: full ? 13px : 4px;
+    border-radius: full ? Theme.corner(13px) : Theme.corner(4px);
     background: full ? transparent : Theme.n-0c0c0e;
     if full && freq && InstrumentsUi.scope-grid: Rectangle {
         // 50, 100, 200, 500 Hz, 1, 2, 5 and 10 kHz on the 30 Hz to 16 kHz
@@ -366,7 +366,7 @@ component ScopeChoice inherits VerticalLayout {
     alignment: center;
     for o[i] in root.options: Rectangle {
         height: 18px;
-        border-radius: 4px;
+        border-radius: Theme.corner(4px);
         background: i == root.picked ? Theme.accent.with-alpha(0.28) : ta.has-hover ? Theme.n-2a2a2d : Theme.n-1a1a1c;
         border-width: 1px;
         border-color: i == root.picked ? Theme.accent : Theme.n-2a2a2d;
@@ -388,7 +388,7 @@ component InstrumentKeyboard inherits Rectangle {
     in property <color> tint;
     property <length> key-width: self.width / 28;
     property <int> mask: Controls.value(Controls.resolve("[Instrument1]", "scale_mask"), Controls.tick);
-    border-radius: 3px;
+    border-radius: Theme.corner(3px);
     clip: true;
     for w in 28: Rectangle {
         property <int> note: 12 * floor(w / 7) + [0, 2, 4, 5, 7, 9, 11][Math.mod(w, 7)];
@@ -396,7 +396,7 @@ component InstrumentKeyboard inherits Rectangle {
         x: w * root.key-width;
         width: root.key-width - 1px;
         height: root.height;
-        border-radius: 2px;
+        border-radius: Theme.corner(2px);
         background: InstrumentsUi.held[note] ? root.tint : mask == 0 || in-scale ? Theme.n-d8d8dc : Theme.n-6a6a70;
         if mask != 0 && in-scale && !InstrumentsUi.held[note]: Rectangle {
             x: 2px;
@@ -416,7 +416,7 @@ component InstrumentKeyboard inherits Rectangle {
         y: 0;
         width: root.key-width * 0.6;
         height: root.height * 0.62;
-        border-radius: 2px;
+        border-radius: Theme.corner(2px);
         background: InstrumentsUi.held[note] ? root.tint : mask == 0 || in-scale ? Theme.n-1a1a1c : Theme.n-3c3c40;
         if mask != 0 && in-scale && !InstrumentsUi.held[note]: Rectangle {
             x: 2px;
@@ -441,7 +441,7 @@ component NoteFxHead inherits HorizontalLayout {
         Rectangle {
             width: 8px;
             height: 8px;
-            border-radius: 4px;
+            border-radius: Theme.corner(4px);
             background: root.on ? Theme.accent : Theme.n-3a3a3d;
             drop-shadow-blur: root.on ? Theme.glow-blur : 0px;
             drop-shadow-color: Theme.glow;
@@ -508,7 +508,7 @@ component ScaleMenu inherits PopupWindow {
                 for n[r] in notes: Rectangle {
                     property <bool> on: mode == 2 && picked-root == r;
                     height: 20px;
-                    border-radius: 3px;
+                    border-radius: Theme.corner(3px);
                     background: on ? Theme.accent : nta.has-hover ? Theme.n-2a2a2d : Theme.n-111114;
                     Text { text: n; color: on ? Theme.f-1b1230 : Theme.text-dim; font-size: 8px; font-weight: 600; }
                     nta := TouchArea {
@@ -786,7 +786,7 @@ component NoteFxTile inherits Rectangle {
     in property <bool> on;
     callback toggled();
     callback opened();
-    border-radius: 6px;
+    border-radius: Theme.corner(6px);
     background: on ? Theme.accent.with-alpha(0.12) : Theme.n-1a1a1c;
     border-width: 1px;
     border-color: on ? Theme.accent : Theme.n-2a2a2d;
@@ -804,7 +804,7 @@ component NoteFxTile inherits Rectangle {
                 Rectangle {
                     width: 7px;
                     height: 7px;
-                    border-radius: 3.5px;
+                    border-radius: Theme.corner(3.5px);
                     background: root.on ? Theme.accent : Theme.n-6a6a70;
                     drop-shadow-blur: root.on ? Theme.glow-blur : 0px;
                     drop-shadow-color: Theme.glow;
@@ -819,7 +819,7 @@ component NoteFxTile inherits Rectangle {
                 Rectangle {
                     height: 13px;
                     width: chip-text.preferred-width + 8px;
-                    border-radius: 3px;
+                    border-radius: Theme.corner(3px);
                     border-width: 1px;
                     border-color: Theme.text.with-alpha(0.18);
                     chip-text := Text { text: root.chip; color: Theme.text-dim; font-size: 9px; }
@@ -842,7 +842,7 @@ component ScaleKeys inherits Rectangle {
         x: w * root.key-width;
         width: root.key-width - 1px;
         height: root.height;
-        border-radius: 2px;
+        border-radius: Theme.corner(2px);
         background: root.mask != 0 && note == root.root-note ? Theme.accent : in-scale ? Theme.f-e2e2e6 : Theme.n-7a7a80;
     }
     for i in 5: Rectangle {
@@ -853,7 +853,7 @@ component ScaleKeys inherits Rectangle {
         y: 0;
         width: root.key-width * 0.6;
         height: root.height * 0.58;
-        border-radius: 2px;
+        border-radius: Theme.corner(2px);
         background: root.mask != 0 && note == root.root-note ? Theme.accent : in-scale ? Theme.n-3a3a3d : Theme.f-111114;
     }
 }
@@ -925,7 +925,7 @@ component NoteFxRow inherits HorizontalLayout {
             spacing: 3px;
             for shape[i] in ["Triad", "7th", "Power", "Mine"]: Rectangle {
                 property <bool> picked: chord == i + 1;
-                border-radius: 3px;
+                border-radius: Theme.corner(3px);
                 background: picked ? Theme.accent : sta.has-hover ? Theme.n-2a2a2d : Theme.n-222225;
                 Text { text: shape; color: parent.picked ? Theme.f-1b1230 : Theme.text; font-size: 9.5px; font-weight: 600; }
                 sta := TouchArea {
@@ -950,7 +950,7 @@ component NoteFxRow inherits HorizontalLayout {
                 y: parent.height * (1 - h);
                 width: parent.width / 8 - 3px;
                 height: parent.height * h;
-                border-radius: 2px;
+                border-radius: Theme.corner(2px);
                 background: Theme.accent.with-alpha(arp ? 0.6 : 0.3);
             }
         }
@@ -967,7 +967,7 @@ component NoteFxRow inherits HorizontalLayout {
             Rectangle {
                 width: compact ? 38px : 44px;
                 height: compact ? 38px : 44px;
-                border-radius: 22px;
+                border-radius: Theme.corner(22px);
                 border-width: 2px;
                 border-color: root.hold ? Theme.accent : hta.has-hover ? Theme.n-6a6a70 : Theme.n-3a3a3d;
                 background: @radial-gradient(circle, Theme.n-2a2a2d 0%, Theme.n-141416 100%);
@@ -976,7 +976,7 @@ component NoteFxRow inherits HorizontalLayout {
                 Rectangle {
                     width: 10px;
                     height: 10px;
-                    border-radius: 5px;
+                    border-radius: Theme.corner(5px);
                     background: root.hold ? Theme.accent : Theme.n-6a6a70;
                 }
                 hta := TouchArea { mouse-cursor: pointer; clicked => { Controls.toggle(root.hold-index); } }
@@ -996,7 +996,7 @@ component WheelStrip inherits Rectangle {
     property <float> at: kind == 0 ? (value + 1) / 2 : value;
     property <float> start;
     width: 16px;
-    border-radius: 4px;
+    border-radius: Theme.corner(4px);
     background: @linear-gradient(90deg, Theme.f-141416 0%, Theme.f-26272b 50%, Theme.f-141416 100%);
     border-width: 1px;
     border-color: Theme.n-2c2c2f;
@@ -1014,7 +1014,7 @@ component WheelStrip inherits Rectangle {
         width: parent.width - 4px;
         y: clamp((parent.height - 6px) * (1 - root.at), 0px, parent.height - 6px);
         height: 6px;
-        border-radius: 2px;
+        border-radius: Theme.corner(2px);
         background: ta.pressed || (kind == 0 && abs(root.value) > 0.01) || (kind == 1 && root.value > 0.01) ? Theme.accent : Theme.n-d8d8dc;
     }
     ta := TouchArea {
@@ -1047,7 +1047,7 @@ component WheelStrip inherits Rectangle {
 component Keybed inherits Rectangle {
     property <length> key-width: self.width / 28;
     property <int> mask: Controls.value(Controls.resolve("[Instrument1]", "scale_mask"), Controls.tick);
-    border-radius: 3px;
+    border-radius: Theme.corner(3px);
     clip: true;
     background: Theme.f-0c0c0e;
     for w in 28: Rectangle {
@@ -1056,7 +1056,7 @@ component Keybed inherits Rectangle {
         x: w * root.key-width;
         width: root.key-width - 1px;
         height: root.height;
-        border-radius: 2px;
+        border-radius: Theme.corner(2px);
         background: InstrumentsUi.held[note] ? @linear-gradient(180deg, Theme.f-cdb9ff 0%, Theme.f-a78bfa 100%)
             : out ? @linear-gradient(180deg, Theme.f-b5b5ba 0%, Theme.f-9d9da3 100%)
             : @linear-gradient(180deg, Theme.f-d4d4d8 0%, Theme.f-f2f2f4 70%, Theme.f-e2e2e6 100%);
@@ -1079,7 +1079,7 @@ component Keybed inherits Rectangle {
         y: 0;
         width: root.key-width * 0.6;
         height: root.height * 0.6;
-        border-radius: 2px;
+        border-radius: Theme.corner(2px);
         background: InstrumentsUi.held[note] ? @linear-gradient(180deg, Theme.f-b69cff 0%, Theme.f-8c72d9 100%)
             : out ? @linear-gradient(180deg, Theme.f-4a4a4f 0%, Theme.f-36363a 100%)
             : @linear-gradient(180deg, Theme.f-2c2c30 0%, Theme.f-121214 85%, Theme.f-2a2a2e 100%);
@@ -1110,7 +1110,7 @@ component SeqPitchStep inherits Rectangle {
     pure function degree-at(y: length) -> int {
         return clamp(round(7 - (y - 4px) / max(1px, root.height - 8px) * 14), -7, 7);
     }
-    border-radius: 3px;
+    border-radius: Theme.corner(3px);
     background: Math.mod(index, 4) == 0 ? Theme.f-ffffff10 : Theme.f-ffffff08;
     border-width: current ? 1px : 0px;
     border-color: hue;
@@ -1122,7 +1122,7 @@ component SeqPitchStep inherits Rectangle {
         width: parent.width - 6px;
         height: 5px;
         y: 4px + (7 - root.pitch) / 14 * (parent.height - 8px) - 2.5px;
-        border-radius: 2px;
+        border-radius: Theme.corner(2px);
         background: root.accent ? root.hue.brighter(0.35) : root.hue;
     }
     TouchArea {
@@ -1178,7 +1178,7 @@ component SeqLaneStep inherits Rectangle {
     pure function value-at(y: length) -> float {
         return root.low + clamp(1 - (y - 2px) / max(1px, root.height - 4px), 0, 1) * (1 - root.low);
     }
-    border-radius: 3px;
+    border-radius: Theme.corner(3px);
     background: Math.mod(index, 4) == 0 ? Theme.f-ffffff10 : Theme.f-ffffff08;
     border-width: current ? 1px : 0px;
     border-color: hue;
@@ -1188,7 +1188,7 @@ component SeqLaneStep inherits Rectangle {
         width: parent.width - 6px;
         height: max(2px, (parent.height - 4px) * root.part);
         y: parent.height - 2px - self.height;
-        border-radius: 2px;
+        border-radius: Theme.corner(2px);
         background: root.lane == 3 && root.value >= 0.95 ? root.hue.brighter(0.35) : root.hue.with-alpha(0.75);
     }
     // A tie runs into the next step.
@@ -1210,7 +1210,7 @@ component SeqLaneStep inherits Rectangle {
         width: parent.width - 6px;
         y: 3px;
         height: parent.height - 6px;
-        border-radius: 2px;
+        border-radius: Theme.corner(2px);
         background: root.hue.with-alpha(0.75);
         Text { text: "↗"; color: Theme.f-1b1230; font-size: 10px; font-weight: 700; }
     }
@@ -1243,7 +1243,7 @@ component SeqLaneButtons inherits HorizontalLayout {
     // Dice the lane, or clear it.
     for kind[i] in [4, 5]: Rectangle {
         height: 16px;
-        border-radius: 3px;
+        border-radius: Theme.corner(3px);
         background: tta.has-hover ? Theme.n-2a2a2d : Theme.n-111114;
         if kind == 4: DiceIcon { tint: tta.has-hover ? Theme.text : Theme.text-dim; width: 11px; height: 11px; }
         if kind != 4: ModeIcon { kind: kind; tint: tta.has-hover ? Theme.text : Theme.text-dim; width: 11px; height: 11px; }
@@ -1276,7 +1276,7 @@ component SeqLaneLen inherits Rectangle {
     }
     width: 50px;
     height: 16px;
-    border-radius: 3px;
+    border-radius: Theme.corner(3px);
     background: Theme.n-111114;
     Text { text: root.len; color: root.own == 0 ? Theme.text-dim : Theme.text; font-size: 10px; font-weight: 600; }
     HorizontalLayout {
@@ -1347,7 +1347,7 @@ component SeqPanel inherits HorizontalLayout {
             Rectangle {
                 width: 34px;
                 height: 20px;
-                border-radius: 5px;
+                border-radius: Theme.corner(5px);
                 background: root.playing && !root.waiting ? root.hue : pta.has-hover ? Theme.n-2a2a2d : Theme.n-111114;
                 border-width: root.waiting ? 1px : 0px;
                 border-color: root.hue;
@@ -1362,7 +1362,7 @@ component SeqPanel inherits HorizontalLayout {
             Rectangle {
                 width: 26px;
                 height: 20px;
-                border-radius: 5px;
+                border-radius: Theme.corner(5px);
                 background: rta.has-hover ? Theme.n-2a2a2d : Theme.n-111114;
                 border-width: root.rec ? 1px : 0px;
                 border-color: Theme.f-ff5e57;
@@ -1477,7 +1477,7 @@ component SeqPanel inherits HorizontalLayout {
             Rectangle {
                 width: root.compact ? 18px : 40px;
                 height: 16px;
-                border-radius: 3px;
+                border-radius: Theme.corner(3px);
                 background: dta.pressed ? root.hue : dta.has-hover ? Theme.n-2a2a2d : Theme.n-111114;
                 HorizontalLayout {
                     alignment: center;
@@ -1499,7 +1499,7 @@ component SeqPanel inherits HorizontalLayout {
             for tool[i] in ["", "✓"]: Rectangle {
                 width: 16px;
                 height: 16px;
-                border-radius: 3px;
+                border-radius: Theme.corner(3px);
                 opacity: root.can-undo ? 1 : 0.35;
                 background: uta.has-hover && root.can-undo ? Theme.n-2a2a2d : Theme.n-111114;
                 if i == 0: ModeIcon { kind: 6; tint: Theme.text; width: 11px; height: 11px; }
@@ -1530,7 +1530,7 @@ component SeqPanel inherits HorizontalLayout {
 component RackViewSwitch inherits Rectangle {
     height: 22px;
     min-width: row.preferred-width;
-    border-radius: 5px;
+    border-radius: Theme.corner(5px);
     border-width: 1px;
     border-color: Theme.n-3a3a3d;
     background: Theme.n-141416;
@@ -1561,7 +1561,7 @@ component KnobPageStepper inherits Rectangle {
     callback picked(page: int);
     height: 22px;
     min-width: row.preferred-width;
-    border-radius: 5px;
+    border-radius: Theme.corner(5px);
     border-width: 1px;
     border-color: Theme.n-3a3a3d;
     background: Theme.n-141416;
@@ -1593,7 +1593,7 @@ component KnobPageStepper inherits Rectangle {
 component GuitarViewSwitch inherits Rectangle {
     height: 22px;
     min-width: row.preferred-width;
-    border-radius: 5px;
+    border-radius: Theme.corner(5px);
     border-width: 1px;
     border-color: Theme.n-3a3a3d;
     background: Theme.n-141416;
@@ -1682,7 +1682,7 @@ export component GuitarRack inherits Rectangle {
     property <bool> oct-up: value("guitar_oct_shift") > 0;
     property <int> oct-mix-index: Controls.resolve("[Instrument1]", "guitar_oct_mix");
     property <float> oct-mix: value("guitar_oct_mix");
-    border-radius: 8px;
+    border-radius: Theme.corner(8px);
     background: Theme.well;
     border-width: 1px;
     border-color: root.hue.with-alpha(0.55);
@@ -1715,7 +1715,7 @@ export component GuitarRack inherits Rectangle {
             }
             Rectangle {
                 width: root.scope-width;
-                border-radius: 14px;
+                border-radius: Theme.corner(14px);
                 background: Theme.f-08080a;
                 border-width: 1px;
                 border-color: root.hue.with-alpha(0.6);
@@ -1726,7 +1726,7 @@ export component GuitarRack inherits Rectangle {
                     y: 1px;
                     width: parent.width - 2px;
                     height: parent.height - 2px;
-                    border-radius: 13px;
+                    border-radius: Theme.corner(13px);
                     clip: true;
                     InstrumentScope { tint: root.hue; full: true; width: parent.width; height: parent.height; }
                 }
@@ -1747,7 +1747,7 @@ export component GuitarRack inherits Rectangle {
                     Rectangle {
                         width: root.narrow ? 60px : 80px;
                         height: 5px;
-                        border-radius: 2.5px;
+                        border-radius: Theme.corner(2.5px);
                         background: Theme.n-2a2a2d;
                         clip: true;
                         Rectangle {
@@ -1816,14 +1816,14 @@ export component GuitarRack inherits Rectangle {
                 Rectangle {
                     width: min(560px, root.width * 0.7);
                     height: 18px;
-                    Rectangle { y: 5px; height: 8px; border-radius: 4px; background: Theme.n-2a2a2d; }
+                    Rectangle { y: 5px; height: 8px; border-radius: Theme.corner(4px); background: Theme.n-2a2a2d; }
                     Rectangle { x: (parent.width - self.width) / 2; width: 3px; background: root.in-tune ? Theme.f-30d158 : Theme.text-dim; }
                     if root.heard: Rectangle {
                         x: (parent.width - self.width) * (0.5 + clamp(root.cents, -50, 50) / 100);
                         y: 2px;
                         width: 12px;
                         height: 14px;
-                        border-radius: 4px;
+                        border-radius: Theme.corner(4px);
                         background: root.in-tune ? Theme.f-30d158 : Theme.f-ffb347;
                     }
                 }
@@ -1859,7 +1859,7 @@ export component GuitarRack inherits Rectangle {
                         Rectangle {
                             width: 7px;
                             height: 7px;
-                            border-radius: 3.5px;
+                            border-radius: Theme.corner(3.5px);
                             background: root.gate-on ? Theme.accent : Theme.n-6a6a70;
                             drop-shadow-blur: root.gate-on ? Theme.glow-blur : 0px;
                             drop-shadow-color: Theme.glow;
@@ -1924,7 +1924,7 @@ export component GuitarRack inherits Rectangle {
                     for shift[i] in ["-1", "+1"]: Rectangle {
                         property <bool> picked: (i == 1) == root.oct-up;
                         width: 34px;
-                        border-radius: 3px;
+                        border-radius: Theme.corner(3px);
                         background: picked ? Theme.accent : sta.has-hover ? Theme.n-2a2a2d : Theme.n-222225;
                         Text { text: shift; color: parent.picked ? Theme.f-1b1230 : Theme.text; font-size: 10px; font-weight: 600; }
                         sta := TouchArea {
@@ -1939,9 +1939,9 @@ export component GuitarRack inherits Rectangle {
                         horizontal-stretch: 1;
                         Rectangle {
                             height: 5px;
-                            border-radius: 2.5px;
+                            border-radius: Theme.corner(2.5px);
                             background: Theme.n-2a2a2d;
-                            Rectangle { x: 0; width: parent.width * clamp(root.oct-mix, 0, 1); border-radius: 2.5px; background: Theme.accent.with-alpha(root.oct-on ? 0.9 : 0.4); }
+                            Rectangle { x: 0; width: parent.width * clamp(root.oct-mix, 0, 1); border-radius: Theme.corner(2.5px); background: Theme.accent.with-alpha(root.oct-on ? 0.9 : 0.4); }
                         }
                         mta := TouchArea {
                             mouse-cursor: pointer;
@@ -1975,7 +1975,7 @@ export component GuitarRack inherits Rectangle {
                         background: @radial-gradient(circle, Theme.n-2a2a2d 0%, Theme.n-141416 100%);
                         drop-shadow-blur: root.eq-on ? 10px : 0px;
                         drop-shadow-color: Theme.accent.with-alpha(0.35);
-                        Rectangle { width: 9px; height: 9px; border-radius: 4.5px; background: root.eq-on ? Theme.accent : Theme.n-6a6a70; }
+                        Rectangle { width: 9px; height: 9px; border-radius: Theme.corner(4.5px); background: root.eq-on ? Theme.accent : Theme.n-6a6a70; }
                         eta := TouchArea { mouse-cursor: pointer; clicked => { root.toggle("guitar_eq"); } }
                     }
                 }
@@ -2022,7 +2022,7 @@ export component InstrumentRack inherits Rectangle {
     property <length> scope-width: max(120px, min(320px, root.width - 24px - 2 * side - 80px - 6 * gap));
     // One panel on the instrument's color, framed by a thin line in it
     // with a soft glow.
-    border-radius: 8px;
+    border-radius: Theme.corner(8px);
     background: Theme.well;
     border-width: 1px;
     border-color: root.hue.with-alpha(0.55);
@@ -2069,7 +2069,7 @@ export component InstrumentRack inherits Rectangle {
             // the deck's own frame.
             Rectangle {
                 width: root.scope-width;
-                border-radius: 14px;
+                border-radius: Theme.corner(14px);
                 background: Theme.f-08080a;
                 border-width: 1px;
                 border-color: root.hue.with-alpha(0.6);
@@ -2080,7 +2080,7 @@ export component InstrumentRack inherits Rectangle {
                     y: 1px;
                     width: parent.width - 2px;
                     height: parent.height - 2px;
-                    border-radius: 13px;
+                    border-radius: Theme.corner(13px);
                     clip: true;
                     InstrumentScope { tint: root.hue; full: true; width: parent.width; height: parent.height; }
                 }
@@ -2101,7 +2101,7 @@ export component InstrumentRack inherits Rectangle {
                     Rectangle {
                         width: root.narrow ? 60px : 80px;
                         height: 5px;
-                        border-radius: 2.5px;
+                        border-radius: Theme.corner(2.5px);
                         background: Theme.n-2a2a2d;
                         clip: true;
                         Rectangle {
@@ -2188,7 +2188,7 @@ export component LivePanel inherits Rectangle {
     property <float> level: Controls.value(Controls.resolve(group, "vu_meter"), Controls.tick);
     property <int> octave-index: Controls.resolve("[Instrument1]", "octave");
     property <int> octave: Controls.value(octave-index, Controls.tick);
-    border-radius: 10px;
+    border-radius: Theme.corner(10px);
     background: Theme.well;
     // The Mixer: its strips.
     if live == InstrumentsUi.mixer-live: MixerStrips { x: 3px; y: 3px; width: parent.width - 6px; height: parent.height - 6px; tint: tint; }
@@ -2290,13 +2290,13 @@ export component LivePanel inherits Rectangle {
                 Rectangle {
                     width: live == 3 ? 80px : 150px;
                     height: 6px;
-                    border-radius: 3px;
+                    border-radius: Theme.corner(3px);
                     background: Theme.n-2a2a2d;
                     Rectangle {
                         x: 0;
                         width: parent.width * clamp(level, 0, 1);
                         height: parent.height;
-                        border-radius: 3px;
+                        border-radius: Theme.corner(3px);
                         background: tint;
                     }
                 }
@@ -2359,7 +2359,7 @@ component SeqMini inherits HorizontalLayout {
     Rectangle {
         width: 28px;
         height: 20px;
-        border-radius: 5px;
+        border-radius: Theme.corner(5px);
         background: root.playing && !root.waiting ? root.tint : pta.has-hover ? Theme.n-2a2a2d : Theme.n-111114;
         border-width: root.waiting ? 1px : 0px;
         border-color: root.tint;
@@ -2392,7 +2392,7 @@ export component LiveStrip inherits Rectangle {
     // The Mixer plays whatever strips are on, so it is never "not set up".
     property <bool> ready: live == InstrumentsUi.mixer-live || Controls.value(Controls.resolve(input-group, "input_configured"), Controls.tick) > 0;
     property <int> count: Controls.value(Controls.resolve("[Instrument1]", "num_parameters"), Controls.tick);
-    border-radius: 8px;
+    border-radius: Theme.corner(8px);
     background: Theme.well;
     if !ready: VerticalLayout {
         alignment: center;

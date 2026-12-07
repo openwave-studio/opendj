@@ -201,7 +201,7 @@ component PageIcon inherits Rectangle {
     in property <int> kind;
     width: 24px;
     height: 24px;
-    border-radius: 7px;
+    border-radius: Theme.corner(7px);
     background: kind < Theme.page-icons.length ? Theme.page-icons[kind] : Theme.n-3a3a3d;
     Path {
         width: 16px;
@@ -234,7 +234,7 @@ export component Button inherits Rectangle {
     callback clicked();
     height: 26px;
     min-width: 72px;
-    border-radius: 7px;
+    border-radius: Theme.corner(7px);
     background: primary ? (ta.pressed ? Theme.accent.darker(0.3) : Theme.accent)
         : ta.pressed ? Theme.control-pressed : ta.has-hover ? Theme.pill-hover : Theme.pill;
     border-width: 1px;
@@ -344,7 +344,7 @@ component ChoicePicture inherits Rectangle {
         y: 4px;
         width: 44px;
         height: 8px;
-        border-radius: 2px;
+        border-radius: Theme.corner(2px);
         background: Theme.c-ff6b6b.with-alpha(0.35);
     }
     if pic == "pics:trackcolor" && index == 1: Rectangle {
@@ -359,7 +359,7 @@ component ChoicePicture inherits Rectangle {
         y: 6px;
         width: 4px;
         height: 4px;
-        border-radius: 2px;
+        border-radius: Theme.corner(2px);
         background: Theme.c-ff6b6b;
     }
     if pic == "pics:trackcolor": Rectangle {
@@ -374,7 +374,7 @@ component ChoicePicture inherits Rectangle {
         y: 16px;
         width: 4px;
         height: 4px;
-        border-radius: 2px;
+        border-radius: Theme.corner(2px);
         background: Theme.track-color-picture;
     }
     if pic == "pics:trackcolor" && index == 1: Rectangle {
@@ -389,7 +389,7 @@ component ChoicePicture inherits Rectangle {
         y: 14px;
         width: 44px;
         height: 8px;
-        border-radius: 2px;
+        border-radius: Theme.corner(2px);
         background: Theme.track-color-picture.with-alpha(0.35);
     }
     if pic == "pics:trackcolor": Rectangle {
@@ -419,7 +419,7 @@ component ChoiceTiles inherits Rectangle {
     in property <[string]> choices;
     in property <int> chosen;
     callback picked(index: int);
-    border-radius: 8px;
+    border-radius: Theme.corner(8px);
     background: Theme.segment-track;
     border-width: 1px;
     border-color: Theme.n-2c2c31;
@@ -429,7 +429,7 @@ component ChoiceTiles inherits Rectangle {
         for c[i] in choices: Rectangle {
             width: 100px;
             height: 60px;
-            border-radius: 6px;
+            border-radius: Theme.corner(6px);
             background: i == root.chosen ? Theme.segment-pick : tta.has-hover ? Theme.n-ffffff10 : transparent;
             VerticalLayout {
                 padding-top: 7px;
@@ -462,7 +462,7 @@ component TextField inherits Rectangle {
     in property <PrefItem> item;
     width: 220px;
     height: 28px;
-    border-radius: 6px;
+    border-radius: Theme.corner(6px);
     background: Theme.segment-track;
     border-width: 1px;
     border-color: input.has-focus ? Theme.accent : Theme.n-2c2c31;
@@ -582,7 +582,7 @@ component FilterChipButton inherits Rectangle {
     callback clicked();
     height: 26px;
     width: label.preferred-width + 24px;
-    border-radius: 6px;
+    border-radius: Theme.corner(6px);
     background: on ? (cta.has-hover ? Theme.accent.with-alpha(0.24) : Theme.accent.with-alpha(0.18))
         : cta.has-hover ? Theme.segment-pick : Theme.segment-on;
     label := Text {
@@ -600,7 +600,7 @@ export component SearchField inherits Rectangle {
     in property <string> placeholder: "Search";
     callback edited();
     height: 30px;
-    border-radius: 8px;
+    border-radius: Theme.corner(8px);
     background: Theme.well;
     border-width: 1px;
     border-color: input.has-focus ? Theme.accent : Theme.separator;
@@ -692,7 +692,7 @@ component RoundAdd inherits Rectangle {
     callback clicked();
     width: 22px;
     height: 22px;
-    border-radius: 11px;
+    border-radius: Theme.corner(11px);
     background: ta.pressed ? Theme.control-pressed : ta.has-hover ? Theme.pill-hover : Theme.pill;
     border-width: 1px;
     border-color: ta.has-hover ? Theme.n-48484c : Theme.n-2c2c31;
@@ -715,7 +715,7 @@ component SmallButton inherits Rectangle {
     callback clicked();
     height: 24px;
     width: label.preferred-width + 24px;
-    border-radius: 7px;
+    border-radius: Theme.corner(7px);
     background: ta.pressed ? Theme.control-pressed : ta.has-hover ? Theme.pill-hover : Theme.pill;
     border-width: 1px;
     border-color: ta.has-hover ? Theme.n-48484c : Theme.n-2c2c31;
@@ -880,7 +880,7 @@ component StorageView inherits VerticalLayout {
                 close-policy: close-on-click-outside;
                 Rectangle {
                     background: Theme.pill-list;
-                    border-radius: 9px;
+                    border-radius: Theme.corner(9px);
                     border-width: 1px;
                     border-color: Theme.border;
                     drop-shadow-blur: 14px;
@@ -890,7 +890,7 @@ component StorageView inherits VerticalLayout {
                     padding: 6px;
                     for a[i] in StorageUi.actions: Rectangle {
                         height: 26px;
-                        border-radius: 4px;
+                        border-radius: Theme.corner(4px);
                         background: ata.has-hover ? Theme.n-38373d : transparent;
                         Text { x: 8px; text: a; color: Theme.text; font-size: 12px; vertical-alignment: center; height: parent.height; }
                         ata := TouchArea { mouse-cursor: pointer; clicked => { Preferences.picked(item.id, i); menu.close(); } }
@@ -901,7 +901,7 @@ component StorageView inherits VerticalLayout {
     }
     Rectangle {
         height: 18px;
-        border-radius: 5px;
+        border-radius: Theme.corner(5px);
         clip: true;
         background: Theme.control;
         border-width: 1px;
@@ -927,7 +927,7 @@ component StorageView inherits VerticalLayout {
                 width: 8px;
                 height: 8px;
                 y: (parent.height - self.height) / 2;
-                border-radius: 4px;
+                border-radius: Theme.corner(4px);
                 background: p.tint;
             }
             Text { text: p.name; color: Theme.text; font-size: 11px; vertical-alignment: center; }
@@ -987,7 +987,7 @@ component TrackColorPreview inherits Rectangle {
                 x: 0px;
                 width: 3px;
                 height: parent.height - 8px;
-                border-radius: 1.5px;
+                border-radius: Theme.corner(1.5px);
                 background: r.tint;
             }
             HorizontalLayout {
@@ -999,7 +999,7 @@ component TrackColorPreview inherits Rectangle {
                     if mode == 0: Rectangle {
                         width: 8px;
                         height: 8px;
-                        border-radius: 4px;
+                        border-radius: Theme.corner(4px);
                         background: r.tint;
                     }
                 }
@@ -1028,10 +1028,10 @@ export component PrefRow inherits Rectangle {
     property <bool> card-first: carded && mod(item.card, 2) == 1;
     property <bool> card-last: carded && mod(floor(item.card / 2), 2) == 1;
     background: carded ? Theme.card : transparent;
-    border-top-left-radius: card-first ? 10px : 0px;
-    border-top-right-radius: card-first ? 10px : 0px;
-    border-bottom-left-radius: card-last ? 10px : 0px;
-    border-bottom-right-radius: card-last ? 10px : 0px;
+    border-top-left-radius: card-first ? Theme.corner(10px) : 0px;
+    border-top-right-radius: card-first ? Theme.corner(10px) : 0px;
+    border-bottom-left-radius: card-last ? Theme.corner(10px) : 0px;
+    border-bottom-right-radius: card-last ? Theme.corner(10px) : 0px;
     // A source with settings opens and closes with a click on its row;
     // its switch, drawn over this, still works.
     if item.kind == 17 && item.action != "": TouchArea {
@@ -1173,7 +1173,7 @@ export component PrefRow inherits Rectangle {
                 Rectangle {
                     width: 16px;
                     height: 16px;
-                    border-radius: 4px;
+                    border-radius: Theme.corner(4px);
                     border-width: 1.5px;
                     border-color: item.on || item.value == "some" ? Theme.accent : Theme.text-dim;
                     background: item.on || item.value == "some" ? Theme.accent : transparent;
@@ -1216,7 +1216,7 @@ export component PrefRow inherits Rectangle {
                 Rectangle {
                     height: 16px;
                     width: badge.preferred-width + 8px;
-                    border-radius: 4px;
+                    border-radius: Theme.corner(4px);
                     border-width: 1px;
                     border-color: Theme.n-3a3a3d;
                     badge := Text { text: item.detail; color: Theme.text-dim; font-size: 10px; font-weight: 700; }
@@ -1266,7 +1266,7 @@ export component PrefRow inherits Rectangle {
                     if item.chosen2 >= 0 && item.value != "star": SourceIcon { kind: item.chosen2; }
                     // An instrument: a synth's keys on a grey tile.
                     if item.value == "star": Rectangle {
-                        border-radius: 7px;
+                        border-radius: Theme.corner(7px);
                         background: Theme.n-3a3a3d;
                         Path {
                             width: 18px;
@@ -1280,7 +1280,7 @@ export component PrefRow inherits Rectangle {
                         }
                     }
                     if item.chosen2 < 0 && item.value != "star": Rectangle {
-                        border-radius: 7px;
+                        border-radius: Theme.corner(7px);
                         background: Theme.n-3a3a3d;
                         Text {
                             text: item.value;
@@ -1297,7 +1297,7 @@ export component PrefRow inherits Rectangle {
                         y: parent.height - 8px;
                         width: 10px;
                         height: 10px;
-                        border-radius: 5px;
+                        border-radius: Theme.corner(5px);
                         border-width: 2px;
                         border-color: Theme.card;
                         background: item.chosen == 1 ? Theme.f-30c158 : Theme.f-ff9f0a;
@@ -1411,7 +1411,7 @@ export component PrefRow inherits Rectangle {
                     spacing: 6px;
                     VerticalLayout {
                         alignment: center;
-                        Rectangle { width: 7px; height: 7px; border-radius: 3.5px; background: Theme.task-done; }
+                        Rectangle { width: 7px; height: 7px; border-radius: Theme.corner(3.5px); background: Theme.task-done; }
                     }
                     Text { text: item.detail; color: Theme.text-dim; font-size: 12px; vertical-alignment: center; }
                 }
@@ -1446,7 +1446,7 @@ export component PrefRow inherits Rectangle {
                 Rectangle {
                     height: 22px;
                     width: soon.preferred-width + 16px;
-                    border-radius: 11px;
+                    border-radius: Theme.corner(11px);
                     border-width: 1px;
                     border-color: Theme.separator;
                     soon := Text { x: 8px; text: item.value; color: Theme.text-dim; font-size: 11px; vertical-alignment: center; }
@@ -1604,7 +1604,7 @@ export component CloseButton inherits Rectangle {
     callback clicked();
     width: 26px;
     height: 26px;
-    border-radius: 13px;
+    border-radius: Theme.corner(13px);
     background: ta.has-hover ? Theme.n-38373d : transparent;
     Path {
         width: 10px;
@@ -1631,7 +1631,7 @@ export component ImportWizardDialog inherits Rectangle {
     Rectangle {
         width: min(560px, root.width - 64px);
         height: min(440px, root.height - 64px);
-        border-radius: 12px;
+        border-radius: Theme.corner(12px);
         background: Theme.panel;
         border-width: 1px;
         border-color: Theme.border;
@@ -1700,7 +1700,7 @@ export component PluginErrorsDialog inherits Rectangle {
     Rectangle {
         width: min(760px, root.width - 64px);
         height: min(520px, root.height - 64px);
-        border-radius: 12px;
+        border-radius: Theme.corner(12px);
         background: Theme.panel;
         border-width: 1px;
         border-color: Theme.border;
@@ -1776,7 +1776,7 @@ export component PreferencesOverlay inherits Rectangle {
     panel := Rectangle {
         width: min(1000px, root.width - 96px);
         height: min(700px, root.height - 96px);
-        border-radius: 12px;
+        border-radius: Theme.corner(12px);
         background: Theme.panel;
         border-width: 1px;
         border-color: Theme.border;
@@ -1817,7 +1817,7 @@ export component PreferencesOverlay inherits Rectangle {
                         Rectangle {
                             property <bool> selected: !searching && i == Preferences.page;
                             height: name == "" ? 0px : 34px;
-                            border-radius: 8px;
+                            border-radius: Theme.corner(8px);
                             background: selected ? Theme.n-3a3a3d : pta.has-hover ? Theme.n-222225 : transparent;
                             HorizontalLayout {
                                 padding-left: 8px;

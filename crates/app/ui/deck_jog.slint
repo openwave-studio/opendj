@@ -35,7 +35,7 @@ export component GridModePicker inherits HorizontalLayout {
     // The modes' numbers as the engine keeps them: Auto 0, Fixed 1, Flexible 2.
     for item in [{ text: "Fixed", id: 1 }, { text: "Auto", id: 0 }, { text: "Flexible", id: 2 }]: Rectangle {
         horizontal-stretch: 1;
-        border-radius: 5px;
+        border-radius: Theme.corner(5px);
         background: mode == item.id ? Theme.selection : mta.has-hover ? Theme.panel-raised.brighter(0.35) : Theme.panel-raised.brighter(0.18);
         Text {
             text: item.text;
@@ -66,7 +66,7 @@ component JogMenuSwitch inherits Rectangle {
     property <int> index: Controls.resolve(group, key);
     property <bool> on: Controls.value(index, Controls.tick) > 0;
     height: 30px;
-    border-radius: 6px;
+    border-radius: Theme.corner(6px);
     background: hover.has-hover ? Theme.pill-hover : transparent;
     hover := TouchArea { clicked => { Controls.set-value(root.index, root.on ? 0 : 1); } }
     HorizontalLayout {
@@ -90,7 +90,7 @@ component DeckAutoSwitch inherits Rectangle {
     in property <bool> on;
     out property <bool> hovered: hover.has-hover;
     height: 30px;
-    border-radius: 6px;
+    border-radius: Theme.corner(6px);
     background: hover.has-hover ? Theme.pill-hover : transparent;
     hover := TouchArea { clicked => { DeckAuto.toggle(root.id, !root.on); } }
     HorizontalLayout {
@@ -380,7 +380,7 @@ export component Jog inherits Rectangle {
         y: parent.height / 2 - 11px * scale;
         width: 4px * scale;
         height: 4px * scale;
-        border-radius: 2px * scale;
+        border-radius: Theme.corner(2px) * scale;
         background: tint;
     }
     // Right-click: how the jog behaves, then Matching (the automatic
@@ -424,7 +424,7 @@ export component Jog inherits Rectangle {
             width: tip.preferred-width;
             height: tip.preferred-height;
             background: Theme.n-0b0b0c;
-            border-radius: 4px;
+            border-radius: Theme.corner(4px);
             border-width: 1px;
             border-color: Theme.n-6a6a70;
             drop-shadow-blur: 8px;
@@ -512,7 +512,7 @@ export component JogPill inherits Rectangle {
     height: 18px;
     // A lit button: filled lilac while on (dimming in time while slipping),
     // grey while off.
-    border-radius: 6px;
+    border-radius: Theme.corner(6px);
     background: on ? (slipping && !Controls.blink ? Theme.accent.with-alpha(0.55) : Theme.accent) : ta.has-hover ? Theme.segment-pick : Theme.segment-on;
     label := Text {
         text: root.text;

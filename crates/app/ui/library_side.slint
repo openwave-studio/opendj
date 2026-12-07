@@ -22,7 +22,7 @@ component SmallButton inherits Rectangle {
     width: label.preferred-width + 20px;
     height: 24px;
     // A lit button: filled lilac while switched on, plain grey otherwise.
-    border-radius: 6px;
+    border-radius: Theme.corner(6px);
     background: lit ? (ta.has-hover ? Theme.accent.brighter(0.08) : Theme.accent) : ta.pressed ? Theme.control-pressed : ta.has-hover ? Theme.segment-pick : Theme.segment-on;
     label := Text { text: root.text; color: lit ? Theme.on-selection : Theme.text; font-size: 12px; font-weight: lit ? 600 : 500; }
     ta := TouchArea { clicked => { root.clicked(); } }
@@ -43,7 +43,7 @@ component MixChips inherits HorizontalLayout {
         horizontal-stretch: 1;
         min-width: t.preferred-width + 8px;
         // Pick one: the current one filled grey, as joined segments.
-        border-radius: 6px;
+        border-radius: Theme.corner(6px);
         background: i == current ? Theme.segment-pick : ta.has-hover ? Theme.n-ffffff10 : Theme.segment-track;
         t := Text { text: n; color: i == current ? Theme.text : Theme.text-dim; font-size: 11px; font-weight: 600; }
         ta := TouchArea { mouse-cursor: pointer; clicked => { root.picked(i); } }
@@ -252,7 +252,7 @@ export component SidePanel inherits Rectangle {
         close-policy: close-on-click-outside;
         Rectangle {
             background: Theme.n-2a2a2d;
-            border-radius: 12px;
+            border-radius: Theme.corner(12px);
             border-width: 1px;
             border-color: Theme.border;
             drop-shadow-blur: 16px;
@@ -332,7 +332,7 @@ export component SidePanel inherits Rectangle {
                     y: max(0px, min(parent.height - row-h, drag-from * row-h + drag-dy));
                     width: parent.width;
                     height: row-h;
-                    border-radius: 8px;
+                    border-radius: Theme.corner(8px);
                     background: Theme.n-36363b;
                     drop-shadow-blur: 10px;
                     drop-shadow-color: Theme.s-00000080;
@@ -352,7 +352,7 @@ export component SidePanel inherits Rectangle {
             Rectangle { height: 9px; Rectangle { height: 1px; background: Theme.border; } }
             reset-row-h := Rectangle {
                 height: 32px;
-                border-radius: 8px;
+                border-radius: Theme.corner(8px);
                 background: rta.has-hover ? Theme.n-ffffff0d : transparent;
                 Text { x: 6px; text: "Reset to default"; color: rta.has-hover ? Theme.text : Theme.text-dim; font-size: 13px; vertical-alignment: center; }
                 rta := TouchArea { mouse-cursor: pointer; clicked => { SideTabs.reset(); } }
@@ -562,7 +562,7 @@ export component SidePanel inherits Rectangle {
                 spacing: 10px;
                 Rectangle {
                     width: 56px;
-                    border-radius: 4px;
+                    border-radius: Theme.corner(4px);
                     clip: true;
                     background: @linear-gradient(135deg, UpNextUi.now-tint 0%, UpNextUi.now-tint.darker(0.6) 100%);
                     if !UpNextUi.now-has-cover: Text { text: UpNextUi.now-initials; color: Theme.f-ffffffd8; font-size: 18px; font-weight: 700; }
@@ -678,7 +678,7 @@ export component SidePanel inherits Rectangle {
             }
             Rectangle {
                 vertical-stretch: 1;
-                border-radius: 4px;
+                border-radius: Theme.corner(4px);
                 border-width: drop.has-drag ? 2px : TrackDrag.active ? 1px : 0px;
                 // Automix's drop box in its cyan; the other panels in lilac.
                 border-color: (tab == 0 ? Theme.automix : Theme.accent).with-alpha(drop.has-drag ? 1 : 0.5);
@@ -697,7 +697,7 @@ export component SidePanel inherits Rectangle {
                             letter-spacing: 0.4px;
                             vertical-alignment: center;
                         }
-                        border-radius: 4px;
+                        border-radius: Theme.corner(4px);
                         // Lilac while focused, a darker lilac otherwise.
                         property <bool> picked: i >= first-picked && i <= last-picked;
                         background: picked ? (keys.has-focus ? Theme.selection : Theme.f-5a4d80) : sta.has-hover ? Theme.n-1f1f22 : transparent;
@@ -740,7 +740,7 @@ export component SidePanel inherits Rectangle {
                             spacing: 10px;
                             Rectangle {
                                 width: row-height - 8px;
-                                border-radius: 3px;
+                                border-radius: Theme.corner(3px);
                                 clip: true;
                                 background: Theme.n-2a2a2e;
                                 if !r.has-cover: Text { text: "♪"; color: Theme.text-dim; font-size: 18px * ListText.scale; }
@@ -870,7 +870,7 @@ export component SidePanel inherits Rectangle {
         close-policy: close-on-click-outside;
         Rectangle {
             background: Theme.n-2a2a2d;
-            border-radius: 14px;
+            border-radius: Theme.corner(14px);
             border-width: 1px;
             border-color: Theme.border;
             drop-shadow-blur: 20px;
@@ -894,7 +894,7 @@ export component SidePanel inherits Rectangle {
             }
             Rectangle {
                 height: 34px;
-                border-radius: 8px;
+                border-radius: Theme.corner(8px);
                 background: era.has-hover ? Theme.c-ff6b5e.darker(0.15) : Theme.c-ff6b5e;
                 Text { text: "Remove All"; color: white; font-size: 14px; font-weight: 600; }
                 era := TouchArea {
@@ -907,7 +907,7 @@ export component SidePanel inherits Rectangle {
             }
             Rectangle {
                 height: 34px;
-                border-radius: 8px;
+                border-radius: Theme.corner(8px);
                 background: eca.has-hover ? Theme.n-3a3a3d : Theme.control;
                 Text { text: "Cancel"; color: Theme.text; font-size: 14px; }
                 eca := TouchArea {

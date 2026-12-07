@@ -131,7 +131,7 @@ component PrepPad inherits Rectangle {
     property <int> tenths: floor(mod(seconds * 10, 10));
     property <string> time: minutes + ":" + (secs < 10 ? "0" : "") + floor(secs) + "." + tenths;
     // A rounded tile, as the decks' pads.
-    border-radius: 7px;
+    border-radius: Theme.corner(7px);
     background: set ? (touch.pressed ? tint.darker(0.3) : tint) : touch.pressed ? Theme.control-pressed : touch.has-hover ? Theme.n-1d1d20 : Theme.control;
     border-width: set ? 0px : 1px;
     border-color: touch.has-hover ? Theme.n-48484c : Theme.n-2c2c31;
@@ -209,7 +209,7 @@ component PrepTile inherits Rectangle {
     callback pressed(clear: bool);
     property <bool> tip-mine;
     property <bool> shift;
-    border-radius: 7px;
+    border-radius: Theme.corner(7px);
     background: set ? (touch.pressed ? tint.darker(0.3) : tint) : touch.pressed ? Theme.control-pressed : touch.has-hover && enabled ? Theme.n-1d1d20 : Theme.control;
     border-width: set ? 0px : 1px;
     border-color: touch.has-hover && enabled ? Theme.n-48484c : Theme.n-2c2c31;

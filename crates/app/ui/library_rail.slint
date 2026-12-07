@@ -17,13 +17,13 @@ export component FolderIcon inherits Rectangle {
     height: 18px;
     // Folder: tab and body; a set's in lilac.
     if kind == 1 || kind == 14: Rectangle {
-        Rectangle { x: 1px; y: 3px; width: 7px; height: 3px; border-radius: 1px; background: kind == 14 ? Theme.accent : Theme.text; }
-        Rectangle { x: 1px; y: 5px; width: 16px; height: 11px; border-radius: 2px; background: kind == 14 ? Theme.accent : Theme.text; }
+        Rectangle { x: 1px; y: 3px; width: 7px; height: 3px; border-radius: Theme.corner(1px); background: kind == 14 ? Theme.accent : Theme.text; }
+        Rectangle { x: 1px; y: 5px; width: 16px; height: 11px; border-radius: Theme.corner(2px); background: kind == 14 ? Theme.accent : Theme.text; }
     }
     // Drive: a flat box with a light.
     if kind == 7: Rectangle {
-        Rectangle { x: 1px; y: 5px; width: 16px; height: 9px; border-radius: 2px; border-width: 1.5px; border-color: Theme.text; }
-        Rectangle { x: 12px; y: 8.5px; width: 2.5px; height: 2.5px; border-radius: 1.25px; background: Theme.text; }
+        Rectangle { x: 1px; y: 5px; width: 16px; height: 9px; border-radius: Theme.corner(2px); border-width: 1.5px; border-color: Theme.text; }
+        Rectangle { x: 12px; y: 8.5px; width: 2.5px; height: 2.5px; border-radius: Theme.corner(1.25px); background: Theme.text; }
     }
     // Bandcamp, in the stores list.
     if kind == 6: Image { width: 18px; height: 18px; source: @image-url("icons/bandcamp.png"); }
@@ -93,7 +93,7 @@ export component FolderIcon inherits Rectangle {
             y: 11.7px;
             width: 4.6px;
             height: 4.2px;
-            border-radius: 2.1px;
+            border-radius: Theme.corner(2.1px);
             background: Theme.text;
         }
     }
@@ -109,7 +109,7 @@ export component FolderIcon inherits Rectangle {
         y: 5px;
         width: 8px;
         height: 8px;
-        border-radius: 4px;
+        border-radius: Theme.corner(4px);
         border-width: 1.5px;
         border-color: Theme.text-dim;
     }
@@ -120,7 +120,7 @@ export component FolderIcon inherits Rectangle {
         y: 5px;
         width: 8px;
         height: 8px;
-        border-radius: 4px;
+        border-radius: Theme.corner(4px);
         background: Theme.health-state(icon);
     }
     if kind == 21 && icon == 0: Text {
@@ -180,7 +180,7 @@ export component Placeholder inherits Rectangle {
 component HealthIcon inherits Rectangle {
     width: 30px;
     height: 30px;
-    border-radius: 7px;
+    border-radius: Theme.corner(7px);
     background: Theme.f-f577a81f;
     Image { width: 22px; height: 22px; source: @image-url("icons/rail-health.svg"); }
 }
@@ -197,7 +197,7 @@ component RailButton inherits Rectangle {
     property <bool> tip-done;
     callback clicked();
     height: 42px;
-    border-radius: 8px;
+    border-radius: Theme.corner(8px);
     background: selected ? Theme.n-3a3a3d : (ta.has-hover ? Theme.n-262629 : transparent);
     @children
     ta := TouchArea {
@@ -252,7 +252,7 @@ export component RefreshButton inherits Rectangle {
     property <bool> tip-mine;
     width: 22px;
     height: 22px;
-    border-radius: 5px;
+    border-radius: Theme.corner(5px);
     background: uta.has-hover ? Theme.n-2a2a2e : transparent;
     Path {
         width: 14px;
@@ -305,7 +305,7 @@ export component DragGrip inherits Rectangle {
         y: floor(k / 2) * 4px;
         width: 2px;
         height: 2px;
-        border-radius: 1px;
+        border-radius: Theme.corner(1px);
         background: root.dot-color;
     }
 }
@@ -316,13 +316,13 @@ export component Switch inherits Rectangle {
     callback toggled();
     width: 34px;
     height: 20px;
-    border-radius: 10px;
+    border-radius: Theme.corner(10px);
     background: on ? Theme.accent : Theme.n-48484a;
     Rectangle {
         x: on ? 16px : 2px;
         width: 16px;
         height: 16px;
-        border-radius: 8px;
+        border-radius: Theme.corner(8px);
         // The knob stays white in Light too, as macOS draws it.
         background: Theme.f-ffffff;
     }
@@ -436,7 +436,7 @@ component SourceDragList inherits Rectangle {
         y: max(0px, min(parent.height - row-h, drag-from * row-h + drag-dy));
         width: parent.width;
         height: row-h;
-        border-radius: 8px;
+        border-radius: Theme.corner(8px);
         background: Theme.n-36363b;
         drop-shadow-blur: 10px;
         drop-shadow-color: Theme.s-00000080;
@@ -604,7 +604,7 @@ export component SourceRail inherits Rectangle {
         }
         more := Rectangle {
             height: 30px;
-            border-radius: 8px;
+            border-radius: Theme.corner(8px);
             background: mta.has-hover ? Theme.n-262629 : transparent;
             Text { text: "•••"; color: mta.has-hover ? Theme.text : Theme.text-dim; font-size: 11px; letter-spacing: 1px; }
             mta := TouchArea { mouse-cursor: pointer; clicked => { RailOrder.refresh(); menu.show(); } }
@@ -618,7 +618,7 @@ export component SourceRail inherits Rectangle {
         close-policy: close-on-click-outside;
         Rectangle {
             background: Theme.n-2a2a2d;
-            border-radius: 12px;
+            border-radius: Theme.corner(12px);
             border-width: 1px;
             border-color: Theme.border;
             drop-shadow-blur: 16px;
@@ -655,7 +655,7 @@ export component SourceRail inherits Rectangle {
             // Everything not set up waits on Settings › Sources.
             Rectangle {
                 height: 36px;
-                border-radius: 8px;
+                border-radius: Theme.corner(8px);
                 background: msa.has-hover ? Theme.n-262629 : transparent;
                 Text {
                     x: 24px;

@@ -139,7 +139,7 @@ component ScreenButton inherits Rectangle {
     out property <bool> hovered: touch.has-hover;
     width: 44px;
     height: 44px;
-    border-radius: 22px;
+    border-radius: Theme.corner(22px);
     background: touch.has-hover ? Theme.f-ffffff33 : root.on ? Theme.f-ffffff24 : Theme.f-ffffff10;
     Path {
         width: 20px;
@@ -156,7 +156,7 @@ component ScreenButton inherits Rectangle {
         y: parent.height - 7px;
         width: 4px;
         height: 4px;
-        border-radius: 2px;
+        border-radius: Theme.corner(2px);
         background: Theme.f-ffffff;
     }
     if touch.has-hover: Rectangle {
@@ -164,7 +164,7 @@ component ScreenButton inherits Rectangle {
         width: tip-text.preferred-width + 16px;
         x: parent.width - self.width;
         height: 26px;
-        border-radius: 5px;
+        border-radius: Theme.corner(5px);
         background: Theme.f-000000d9;
         tip-text := Text { text: root.tip; color: Theme.f-ffffffe0; font-size: 13px; }
     }
@@ -379,7 +379,7 @@ export component KaraokeWindow inherits Window {
             x: 0; y: 0;
             width: parent.art-size;
             height: parent.art-size;
-            border-radius: 10px;
+            border-radius: Theme.corner(10px);
             clip: true;
             background: Theme.f-ffffff08;
             if root.has-cover: Image {

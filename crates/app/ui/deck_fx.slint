@@ -42,7 +42,7 @@ component FxMenuRow inherits Rectangle {
     callback picked(index: int);
     property <bool> heading: line.index < 0;
     height: heading ? 30px : 28px;
-    border-radius: 6px;
+    border-radius: Theme.corner(6px);
     background: heading ? transparent : ta.has-hover ? Theme.n-38373d : current ? Theme.n-313036 : transparent;
     ta := TouchArea {
         enabled: !heading;
@@ -73,7 +73,7 @@ component FxMenuRow inherits Rectangle {
                 property <bool> lit: t.index == line.index;
                 width: tag-text.preferred-width + 8px;
                 height: 15px;
-                border-radius: 4px;
+                border-radius: Theme.corner(4px);
                 border-width: 1px;
                 border-color: lit || tag-ta.has-hover ? Theme.n-6e6e73 : Theme.n-38373d;
                 tag-text := Text {
@@ -127,7 +127,7 @@ component MenuIconButton inherits Rectangle {
     callback clicked();
     width: 24px;
     height: 24px;
-    border-radius: 6px;
+    border-radius: Theme.corner(6px);
     background: bta.has-hover ? Theme.n-38373d : transparent;
     Path {
         width: 14px;
@@ -205,12 +205,12 @@ export component EffectMenu inherits VerticalLayout {
     // Favorites | All: a dark track with the picked half lighter.
     Rectangle {
         height: 28px;
-        border-radius: 8px;
+        border-radius: Theme.corner(8px);
         background: Theme.segment-track;
         HorizontalLayout {
             padding: 2px;
             for name[i] in ["Favorites", "All"]: Rectangle {
-                border-radius: 6px;
+                border-radius: Theme.corner(6px);
                 background: root.tab == i ? Theme.segment-pick : transparent;
                 Text {
                     text: name;
@@ -231,7 +231,7 @@ export component EffectMenu inherits VerticalLayout {
     }
     if tab == 1: Rectangle {
         height: 28px;
-        border-radius: 8px;
+        border-radius: Theme.corner(8px);
         background: Theme.segment-track;
         HorizontalLayout {
             padding-left: 10px;
@@ -427,7 +427,7 @@ export component FxSlot inherits HorizontalLayout {
         close-policy: close-on-click-outside;
         Rectangle {
             background: Theme.pill-list;
-            border-radius: 9px;
+            border-radius: Theme.corner(9px);
             border-width: 1px;
             border-color: Theme.border;
             drop-shadow-blur: 14px;

@@ -60,7 +60,7 @@ component SlotChoice inherits Rectangle {
     callback clicked();
     property <color> ink: picked ? Theme.text : ta.has-hover ? Theme.text-dim : Theme.pill-off-text;
     horizontal-stretch: 1;
-    border-radius: 6px;
+    border-radius: Theme.corner(6px);
     background: picked ? Theme.segment-pick : ta.has-hover ? Theme.n-ffffff10 : transparent;
     HorizontalLayout {
         alignment: center;
@@ -84,7 +84,7 @@ export component SlotSwitch inherits Rectangle {
         x: 24px;
         width: parent.width - 48px;
         height: 32px;
-        border-radius: 8px;
+        border-radius: Theme.corner(8px);
         background: Theme.segment-track;
         HorizontalLayout {
             padding: 2px;
@@ -147,7 +147,7 @@ component AnchorIcon inherits Rectangle {
     in property <int> move;
     width: move == 0 ? 10px : 14px;
     height: 14px;
-    if move == 0: Rectangle { x: 2px; y: 0; width: 6px; height: 6px; border-radius: 3px; background: Theme.text; }
+    if move == 0: Rectangle { x: 2px; y: 0; width: 6px; height: 6px; border-radius: Theme.corner(3px); background: Theme.text; }
     if move == 0: Rectangle { x: 4px; y: 6px; width: 2px; height: 8px; background: Theme.accent; }
     if remove: Path {
         width: 10px;

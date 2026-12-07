@@ -26,13 +26,13 @@ component InboxPanel inherits Rectangle {
             Rectangle {
                 width: 34px;
                 height: 20px;
-                border-radius: 10px;
+                border-radius: Theme.corner(10px);
                 background: StoreUi.inbox-on ? Theme.f-30c158 : Theme.n-48484a;
                 Rectangle {
                     x: StoreUi.inbox-on ? 16px : 2px;
                     width: 16px;
                     height: 16px;
-                    border-radius: 8px;
+                    border-radius: Theme.corner(8px);
                     background: Theme.n-ffffff;
                 }
                 TouchArea { mouse-cursor: pointer; clicked => { StoreUi.set-inbox(!StoreUi.inbox-on); } }
@@ -43,7 +43,7 @@ component InboxPanel inherits Rectangle {
             spacing: 4px;
             for m[i] in modes: Rectangle {
                 height: 22px;
-                border-radius: 5px;
+                border-radius: Theme.corner(5px);
                 background: i == StoreUi.inbox-mode ? Theme.n-3a3a3d : (mta.has-hover ? Theme.n-2c2c2f : transparent);
                 border-width: 1px;
                 border-color: Theme.border;
@@ -100,7 +100,7 @@ component SpotifyConnect inherits Rectangle {
         if soundcloud: LineEdit { text <=> secret; input-type: password; placeholder-text: "Client secret (kept from last time if empty)"; }
         Rectangle {
             height: 32px;
-            border-radius: 16px;
+            border-radius: Theme.corner(16px);
             background: tidal || mixcloud ? (cta.pressed ? Theme.f-dddddd : Theme.f-ffffff) : apple ? (cta.pressed ? Theme.f-d9263d : Theme.f-fa2d48) : soundcloud ? (cta.pressed ? Theme.f-e64d00 : Theme.f-ff5500) : cta.pressed ? Theme.f-1db954 : Theme.f-1ed760;
             Text { text: mixcloud ? "Connect" : "Sign in with " + service; color: soundcloud || apple ? Theme.f-ffffff : Theme.f-000000; font-size: 13px; font-weight: 700; }
             cta := TouchArea { clicked => { connect(soundcloud ? client-id + " " + secret : apple ? client-id + "\n" + key-id + "\n" + secret : client-id); } }
@@ -130,7 +130,7 @@ component FilesOptions inherits VerticalLayout {
                 Rectangle {
                     width: 16px;
                     height: 16px;
-                    border-radius: 4px;
+                    border-radius: Theme.corner(4px);
                     border-width: 1.5px;
                     border-color: FilesUi.recursive ? Theme.accent : Theme.text-dim;
                     background: FilesUi.recursive ? Theme.accent : transparent;
@@ -170,7 +170,7 @@ component Padlock inherits Rectangle {
     Rectangle {
         y: 5px;
         height: 7px;
-        border-radius: 1.5px;
+        border-radius: Theme.corner(1.5px);
         background: tint;
     }
 }
@@ -543,7 +543,7 @@ export component FolderTree inherits Rectangle {
                     Rectangle {
                         width: 18px;
                         height: 18px;
-                        border-radius: 9px;
+                        border-radius: Theme.corner(9px);
                         border-width: i == menu-color ? 1.5px : 0;
                         border-color: Theme.text;
                     }
@@ -565,7 +565,7 @@ export component FolderTree inherits Rectangle {
                     Rectangle {
                         width: 12px;
                         height: 12px;
-                        border-radius: 6px;
+                        border-radius: Theme.corner(6px);
                         border-width: 1px;
                         border-color: cnone.has-hover || menu-color < 0 ? Theme.text : Theme.text-dim;
                     }
@@ -589,7 +589,7 @@ export component FolderTree inherits Rectangle {
                     Rectangle {
                         width: 20px;
                         height: 20px;
-                        border-radius: 4px;
+                        border-radius: Theme.corner(4px);
                         background: n == menu-icon ? Theme.text.transparentize(0.8) : isw.has-hover ? Theme.text.transparentize(0.9) : transparent;
                     }
                     FolderIcon { kind: 17; icon: n; tint: menu-color; }
@@ -664,7 +664,7 @@ export component FolderTree inherits Rectangle {
         close-policy: close-on-click-outside;
         Rectangle {
             background: Theme.n-2a2a2d;
-            border-radius: 14px;
+            border-radius: Theme.corner(14px);
             border-width: 1px;
             border-color: Theme.border;
             drop-shadow-blur: 20px;
@@ -688,7 +688,7 @@ export component FolderTree inherits Rectangle {
             }
             Rectangle {
                 height: 34px;
-                border-radius: 8px;
+                border-radius: Theme.corner(8px);
                 background: dta.has-hover ? Theme.c-ff6b5e.darker(0.15) : Theme.c-ff6b5e;
                 Text { text: "Delete " + delete-what; color: white; font-size: 14px; font-weight: 600; }
                 dta := TouchArea {
@@ -701,7 +701,7 @@ export component FolderTree inherits Rectangle {
             }
             Rectangle {
                 height: 34px;
-                border-radius: 8px;
+                border-radius: Theme.corner(8px);
                 background: cta.has-hover ? Theme.n-3a3a3d : Theme.control;
                 Text { text: "Cancel"; color: Theme.text; font-size: 14px; }
                 cta := TouchArea {
@@ -1043,7 +1043,7 @@ export component FolderTree inherits Rectangle {
                         y: (parent.height - self.height) / 2;
                         width: badge-text.preferred-width + 14px;
                         height: 20px;
-                        border-radius: 10px;
+                        border-radius: Theme.corner(10px);
                         background: Theme.accent;
                         badge-text := Text {
                             text: badge;
@@ -1060,13 +1060,13 @@ export component FolderTree inherits Rectangle {
                         y: zone == 0 ? -1px : parent.height - 1px;
                         width: parent.width - self.x - 4px;
                         height: 2px;
-                        border-radius: 1px;
+                        border-radius: Theme.corner(1px);
                         background: Theme.accent;
                         Rectangle {
                             x: -4px;
                             width: 8px;
                             height: 8px;
-                            border-radius: 4px;
+                            border-radius: Theme.corner(4px);
                             border-width: 2px;
                             border-color: Theme.accent;
                             background: Theme.panel;
@@ -1102,7 +1102,7 @@ export component FolderTree inherits Rectangle {
                             horizontal-stretch: 1;
                             Rectangle {
                                 height: 26px;
-                                border-radius: 4px;
+                                border-radius: Theme.corner(4px);
                                 background: Theme.well;
                                 name-input := TextInput {
                                     x: 6px;
