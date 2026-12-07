@@ -304,7 +304,7 @@ pub fn install(app: &AppWindow, engine: Rc<AudioEngine>, registry: Arc<ControlRe
         })
     });
     install_device_bar(&ui);
-    ui.on_track_payload(|t| crate::instruments::session_track_payload(t));
+    ui.on_track_payload(crate::instruments::session_track_payload);
     ui.on_track_item(|data| {
         data.plain_text()
             .ok()
