@@ -755,10 +755,6 @@ const LAST_SET: &str = "session_last";
 /// Opens the set open last time, or a new Session when there was none (or
 /// it was a new one, or its file is gone).
 pub fn start_default(app: &AppWindow) {
-    // openDJ Lite has no Live sets, so no Session starts on its own.
-    if crate::edition::LITE {
-        return;
-    }
     let last = PathBuf::from(crate::settings::string(LAST_SET));
     if last.as_os_str().is_empty() || !last.is_file() {
         new_session(app);
