@@ -12,8 +12,10 @@ fn builtin_colors_unchanged() {
         let (look, acc) = case.split_once('-').unwrap();
         let accent = opendj_skin::parse_color(&format!("#{acc}")).unwrap();
         let got = opendj_skin::resolve(table, look == "light", accent);
+        // Tokens added since the fixture was taken are checked by their own tests.
         for (i, name) in opendj_skin::NAMES.iter().enumerate() {
-            let w = opendj_skin::parse_color(colors[*name].as_str().unwrap()).unwrap();
+            let Some(w) = colors.get(*name) else { continue };
+            let w = opendj_skin::parse_color(w.as_str().unwrap()).unwrap();
             if got[i] != w {
                 diffs.push(format!("{case} {name}: {:?} != {w:?}", got[i]));
             }
