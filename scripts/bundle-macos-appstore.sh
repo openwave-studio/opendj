@@ -21,7 +21,20 @@ app="$bundle/Contents"
 rm -rf "$bundle" dist/openDJ-Lite.pkg
 mkdir -p "$app/MacOS" "$app/Resources/controllers"
 cp "$binary" "$app/MacOS/opendj"
-# No plugin helper: Lite hosts no plugins. Only openDJ's own controller
+# The plugin helper, only in a Lite built with `lite-au` (Audio Units in the
+# sandbox; a manual Release run with "lite_au" ticked): LITE_PLUGIN_HOST
+# names it. Without it, Lite hosts no plugins.
+helper="$app/MacOS/opendj-plugin-host"
+if [ -n "${LITE_PLUGIN_HOST:-}" ]; then
+  cp "$LITE_PLUGIN_HOST" "$helper"
+fi
+# Signs the helper first, on its own, so it inherits Lite's sandbox.
+sign_helper() {
+  if [ -f "$helper" ]; then
+    codesign --force "$@" --entitlements res/macos/lite-plugin-host.entitlements "$helper"
+  fi
+}
+# Only openDJ's own controller
 # mappings, listed in res/macos/lite-controllers.txt (no Mixxx mappings).
 if [ -f res/macos/lite-controllers.txt ]; then
   grep -v '^#' res/macos/lite-controllers.txt | grep -v '^$' | while IFS= read -r f; do
@@ -88,6 +101,7 @@ if [ -n "${APPSTORE_PROFILE:-}" ]; then
   cp res/macos/lite.entitlements "$entitlements"
   /usr/libexec/PlistBuddy -c "Add :com.apple.application-identifier string $app_id" "$entitlements"
   /usr/libexec/PlistBuddy -c "Add :com.apple.developer.team-identifier string $team_id" "$entitlements"
+  sign_helper --sign "Apple Distribution"
   codesign --force --sign "Apple Distribution" \
     --entitlements "$entitlements" "$bundle"
   rm "$profile" "$entitlements"
@@ -100,12 +114,14 @@ else
   if [ -n "${MACOS_SIGN_IDENTITY:-}" ]; then
     # A test build to download (the nightly): Developer ID with the
     # hardened runtime, ready for notarization, sandbox on as in the Store.
+    sign_helper --options runtime --timestamp --sign "$MACOS_SIGN_IDENTITY"
     codesign --force --options runtime --timestamp --sign "$MACOS_SIGN_IDENTITY" \
       --entitlements res/macos/lite.entitlements "$bundle"
     codesign --verify --strict --verbose=2 "$bundle"
   else
     # Unsigned try-out: ad-hoc signed with the sandbox on, to see what the
     # sandbox blocks before an upload.
+    sign_helper --sign -
     codesign --force --sign - --entitlements res/macos/lite.entitlements "$bundle"
   fi
   rm -f dist/openDJ-Lite-macos.zip

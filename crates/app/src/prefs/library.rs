@@ -259,15 +259,17 @@ impl Prefs {
                      My applications.",
                 )
             },
-            switch(
+        ];
+        if !crate::edition::LITE {
+            items.push(switch(
                 crate::lrclib::ENABLED,
                 "Find lyrics online",
                 "Find in the Lyrics tab looks the track up on LRCLIB, a free lyrics \
                  database, and saves what you pick as an .lrc file beside it. Sends only \
                  the track's names and length.",
                 crate::lrclib::enabled(),
-            ),
-        ];
+            ));
+        }
         if crate::lrclib::enabled() {
             items.push(switch(
                 crate::lrclib::ON_ANALYZE,

@@ -150,10 +150,13 @@ pub const STAGES_TAB: usize = 0;
 /// Audio › Broadcast.
 const BROADCAST_TAB: usize = 3;
 
-/// Whether this build has part `p`: openDJ Lite has no Sources, scrobbling,
-/// Plugins or Broadcast.
+/// Whether this build has part `p`: openDJ Lite has no Sources, scrobbling
+/// or Broadcast, and Plugins only when built with `lite-au`.
 fn part_offered(p: i32) -> bool {
-    !crate::edition::LITE || !matches!(p, SOURCES | PLAYER | AUDIO_PLUGINS | BROADCAST)
+    if p == AUDIO_PLUGINS {
+        return crate::edition::PLUGINS;
+    }
+    !crate::edition::LITE || !matches!(p, SOURCES | PLAYER | BROADCAST)
 }
 
 /// A page's tabs, each with the parts it shows and the part's own tab. A

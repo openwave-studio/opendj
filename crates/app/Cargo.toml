@@ -108,3 +108,7 @@ pd = []
 # only the 2-Deck layout. No Ableton Link either: its GPL code stays out
 # of the binary (opendj-engine's `no-link`).
 lite = ["opendj-engine/no-link"]
+# openDJ Lite with Audio Unit plugins (AUv3 and sandbox-safe AUv2) through
+# the plugin helper, sandboxed like the app. Not in the App Store build yet:
+# a manual Release run with "lite_au" ticked makes a TestFlight build with it.
+lite-au = ["lite"]
