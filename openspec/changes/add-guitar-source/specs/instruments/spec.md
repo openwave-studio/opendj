@@ -42,3 +42,17 @@ The deck SHALL show about how long the guitar takes from the input to the output
 #### Scenario: Smaller buffer
 - **WHEN** the player lowers the audio buffer from 512 to 128 frames
 - **THEN** the latency shown drops
+
+### Requirement: Guitar tone and octave
+The guitar SHALL have a Bass, Middle and Treble tone stack after the amp (flat at the middle position, switchable with EQ), a low cut and a high cut after the cab, and an octave pedal before the amp that adds the guitar one octave down or up, mixed with the dry sound.
+
+#### Scenario: Octave down
+- **WHEN** the player turns on OCT at -1 and plays an A at 220 Hz
+- **THEN** the guitar sounds at 220 Hz and 110 Hz
+
+### Requirement: Guitar rigs
+The deck SHALL save the amp capture, the cabinet and the knobs as a named rig, step through the rigs from the title, mark the rig as changed once a knob or file moves, and load the last rig again with the guitar. The title's picker SHALL list rigs, and amp captures and cabinets from folders the player adds (a loaded file's folder joins them).
+
+#### Scenario: Recall a rig
+- **WHEN** the player saves a rig "Lead", turns the drive, then picks "Lead" again
+- **THEN** the drive returns to where "Lead" kept it and the name no longer shows as changed

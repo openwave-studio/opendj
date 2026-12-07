@@ -1,10 +1,10 @@
 // Deck title bars for the instrument, Groove Box, Remix and Mixer decks.
-import { Theme } from "theme.slint";
+import { CloseIcon, Theme } from "theme.slint";
 import { Controls, HoverTip } from "controls.slint";
 import { StepperPill } from "pills.slint";
 import { RemixMode, RemixSource } from "remix.slint";
 import { PresetBox } from "preset_picker.slint";
-import { HardwareUi, InstrumentsUi, LiveIcon, PresetUi } from "instruments.slint";
+import { GuitarUi, HardwareUi, InstrumentsUi, LiveIcon, PresetUi } from "instruments.slint";
 import { LineEdit } from "std-widgets.slint";
 import { ListView } from "scroll.slint";
 import { FormatChip, MidiFromButton, PresetNamer, PresetStep, PresetTagger } from "deck_presets.slint";
@@ -393,6 +393,88 @@ component HardwareSetup inherits Rectangle {
     }
 }
 
+// The guitar's setup, over the deck from the title's SETUP: the audio
+// input it comes in on, and the tuner's A.
+component GuitarSetup inherits Rectangle {
+    property <int> ref-index: Controls.resolve("[Instrument1]", "tuner_ref");
+    property <int> ref: Math.round(Controls.value(ref-index, Controls.tick));
+    init => { GuitarUi.refresh-setup(); }
+    width: 330px;
+    height: 196px;
+    border-radius: 8px;
+    background: Theme.pill-list;
+    border-width: 1px;
+    border-color: Theme.border;
+    drop-shadow-blur: 18px;
+    drop-shadow-color: Theme.s-000000a0;
+    // Clicks on the panel stay on it.
+    TouchArea { }
+    VerticalLayout {
+        padding: 12px;
+        padding-left: 14px;
+        padding-right: 14px;
+        spacing: 9px;
+        HorizontalLayout {
+            height: 26px;
+            Text { horizontal-stretch: 1; text: "Guitar setup"; color: Theme.text; font-size: 13px; font-weight: 700; vertical-alignment: center; }
+            Rectangle {
+                width: 26px;
+                height: 26px;
+                border-radius: 13px;
+                background: xta.has-hover ? Theme.n-38373d : transparent;
+                Path {
+                    width: 10px;
+                    height: 10px;
+                    viewbox-width: 10;
+                    viewbox-height: 10;
+                    commands: "M 1 1 L 9 9 M 9 1 L 1 9";
+                    stroke: xta.has-hover ? Theme.text : Theme.text-dim;
+                    stroke-width: 1.6px;
+                    fill: transparent;
+                }
+                xta := TouchArea {
+                    mouse-cursor: pointer;
+                    clicked => { GuitarUi.setup-open = false; }
+                }
+            }
+        }
+        SetupChoice {
+            label: "Interface";
+            value: GuitarUi.device >= 0 && GuitarUi.device < GuitarUi.devices.length ? GuitarUi.devices[GuitarUi.device] : "Pick its interface";
+            options: GuitarUi.devices;
+            picked: GuitarUi.device;
+            chose(i) => { GuitarUi.set-device(i); }
+        }
+        SetupChoice {
+            label: "Audio in";
+            value: GuitarUi.input >= 0 ? GuitarUi.input-short() : "Pick its input";
+            options: GuitarUi.inputs;
+            picked: GuitarUi.input;
+            chose(i) => { GuitarUi.set-input(i); }
+        }
+        HorizontalLayout {
+            height: 28px;
+            spacing: 10px;
+            Text { width: 70px; text: "Tuner A"; color: Theme.text-dim; font-size: 12px; vertical-alignment: center; }
+            StepperPill {
+                horizontal-stretch: 1;
+                height: 28px;
+                prev-enabled: root.ref > 415;
+                next-enabled: root.ref < 466;
+                prev => { Controls.set-value(root.ref-index, max(415, root.ref - 1)); }
+                next => { Controls.set-value(root.ref-index, min(466, root.ref + 1)); }
+                Text { horizontal-stretch: 1; text: root.ref + " Hz"; color: Theme.text; font-size: 12px; horizontal-alignment: center; vertical-alignment: center; }
+            }
+        }
+        Text {
+            text: "Plug the guitar into an instrument (Hi-Z) input.";
+            color: Theme.text-dim;
+            font-size: 11px;
+            wrap: word-wrap;
+        }
+    }
+}
+
 // An instrument deck's slim title, as the Mixer's and the Groove Box's:
 // ☰, the plugin's name and format; its preset with ‹ › and the heart;
 // then which keyboard plays it, its window and ⏏.
@@ -406,7 +488,10 @@ export component InstrumentTitle inherits Rectangle {
     property <bool> ready: Controls.value(Controls.resolve("[Instrument1]", "input_configured"), Controls.tick) > 0;
     // A hardware synth plays instead of a plugin (see HardwareUi).
     property <bool> hardware: HardwareUi.playing();
-    property <string> name: hardware ? HardwareUi.name : instrument > 0 && instrument <= EffectList.instruments.length ? EffectList.instruments[instrument - 1] : "Instrument";
+    // A guitar plays through the deck's pedalboard (see GuitarUi).
+    property <bool> guitar: GuitarUi.playing();
+    property <float> latency: Controls.value(Controls.resolve("[Instrument1]", "guitar_latency"), Controls.tick);
+    property <string> name: guitar ? "Guitar" : hardware ? HardwareUi.name : instrument > 0 && instrument <= EffectList.instruments.length ? EffectList.instruments[instrument - 1] : "Instrument";
     property <string> preset: PresetUi.name(deck);
     // Its knobs moved since it was loaded or saved.
     property <bool> changed: PresetUi.is-changed(deck);
@@ -445,12 +530,36 @@ export component InstrumentTitle inherits Rectangle {
             vertical-alignment: center;
             overflow: elide;
         }
-        if root.hardware || InstrumentsUi.format() != "": VerticalLayout {
+        if root.guitar || root.hardware || InstrumentsUi.format() != "": VerticalLayout {
             alignment: center;
-            FormatChip { text: root.hardware ? "HW" : InstrumentsUi.format(); tint: root.tint; compact: true; }
+            FormatChip { text: root.guitar ? "GTR" : root.hardware ? "HW" : InstrumentsUi.format(); tint: root.tint; compact: true; }
         }
         Rectangle { horizontal-stretch: 1; }
-        VerticalLayout { alignment: center; MidiFromButton { tint: root.tint; size: 22px; } }
+        // How long the guitar takes from the input to the outputs.
+        if root.guitar && root.latency > 0: Text {
+            text: (Math.round(root.latency * 10) / 10) + " ms";
+            color: Theme.text-dim;
+            font-size: 11px;
+            vertical-alignment: center;
+        }
+        if !root.guitar: VerticalLayout { alignment: center; MidiFromButton { tint: root.tint; size: 22px; } }
+        // The guitar's setup: its audio input and the tuner's A.
+        if root.ready && root.guitar: VerticalLayout {
+            alignment: center;
+            Rectangle {
+                width: 52px;
+                height: 22px;
+                border-radius: 4px;
+                border-width: 1px;
+                border-color: GuitarUi.setup-open ? Theme.accent : Theme.n-3a3a3d;
+                background: GuitarUi.setup-open ? Theme.accent.with-alpha(0.18) : gsta.has-hover ? Theme.control : transparent;
+                Text { text: "SETUP"; color: GuitarUi.setup-open ? Theme.text : Theme.text-dim; font-size: 10px; font-weight: 700; }
+                gsta := TouchArea {
+                    mouse-cursor: pointer;
+                    clicked => { GuitarUi.setup-open = !GuitarUi.setup-open; }
+                }
+            }
+        }
         // A hardware synth's setup: its MIDI out, channel, audio input,
         // latency and clock, in a panel over the deck.
         if root.ready && root.hardware: VerticalLayout {
@@ -469,7 +578,7 @@ export component InstrumentTitle inherits Rectangle {
                 }
             }
         }
-        if root.ready && !root.hardware: VerticalLayout {
+        if root.ready && !root.hardware && !root.guitar: VerticalLayout {
             alignment: center;
             // Opens the plugin in the browser's plugin panel, lit while it
             // shows; the panel's own header opens its window.
@@ -540,6 +649,216 @@ export component InstrumentTitle inherits Rectangle {
                         TouchArea { mouse-cursor: pointer; clicked => { synth-presets.show(); } }
                     }
                     PresetStep { text: "›"; clicked => { HardwareUi.step-preset(1); } }
+                }
+            }
+        }
+    }
+    // The guitar's rig (amp, cab and knobs) on the centre line: ‹ › step
+    // the rigs, the name opens the picker, the heart saves.
+    if root.ready && root.guitar: HorizontalLayout {
+        x: (root.width - root.box) / 2;
+        height: root.height;
+        spacing: 8px;
+        VerticalLayout {
+            alignment: center;
+            Rectangle {
+                width: root.box;
+                height: 22px;
+                border-radius: 4px;
+                background: Theme.control;
+                HorizontalLayout {
+                    PresetStep { text: "‹"; clicked => { GuitarUi.step-rig(-1); } }
+                    Rectangle {
+                        horizontal-stretch: 1;
+                        Text {
+                            text: GuitarUi.rig >= 0 && GuitarUi.rig < GuitarUi.rigs.length
+                                ? GuitarUi.rigs[GuitarUi.rig] + (GuitarUi.rig-changed ? " *" : "")
+                                : "Pick a rig";
+                            color: GuitarUi.rig >= 0 ? Theme.text : Theme.text-dim;
+                            font-size: 12px;
+                            font-weight: 500;
+                            vertical-alignment: center;
+                            overflow: elide;
+                        }
+                        TouchArea { mouse-cursor: pointer; clicked => { GuitarUi.open-picker(0); } }
+                    }
+                    PresetStep { text: "›"; clicked => { GuitarUi.step-rig(1); } }
+                }
+            }
+        }
+        VerticalLayout {
+            alignment: center;
+            PresetHeart {
+                saved: GuitarUi.rig >= 0 && !GuitarUi.rig-changed;
+                clicked => {
+                    if GuitarUi.rig >= 0 && GuitarUi.rig < GuitarUi.rigs.length {
+                        GuitarUi.save-rig(GuitarUi.rigs[GuitarUi.rig]);
+                    } else {
+                        rig-namer.show();
+                    }
+                }
+            }
+        }
+    }
+    // RIGS, AMPS and CABS: for amps and cabs the folders on the left and
+    // the files of the one picked on the right; rigs are one list, saved
+    // from the bottom row.
+    property <int> picker-ask: GuitarUi.picker-ask;
+    changed picker-ask => {
+        if root.shown && root.guitar { rig-picker.show(); }
+    }
+    rig-picker := PopupWindow {
+        property <bool> files: GuitarUi.picker-tab > 0;
+        x: (root.width - self.width) / 2;
+        y: root.height + 2px;
+        width: files ? 440px : 300px;
+        height: 380px;
+        close-policy: close-on-click-outside;
+        GrooveMenuBackground { }
+        VerticalLayout {
+            padding: 6px;
+            spacing: 4px;
+            HorizontalLayout {
+                spacing: 2px;
+                for tab[i] in ["RIGS", "AMPS", "CABS"]: Rectangle {
+                    property <bool> on: GuitarUi.picker-tab == i;
+                    height: 24px;
+                    horizontal-stretch: 1;
+                    border-radius: 5px;
+                    background: on ? Theme.accent.with-alpha(0.28) : tta.has-hover ? Theme.n-38373d : transparent;
+                    Text { text: tab; color: parent.on ? Theme.text : Theme.text-dim; font-size: 10px; font-weight: 700; letter-spacing: 0.6px; }
+                    tta := TouchArea { mouse-cursor: pointer; clicked => { GuitarUi.open-picker(i); } }
+                }
+            }
+            LineEdit {
+                text: GuitarUi.search;
+                placeholder-text: "Search names";
+                edited(t) => { GuitarUi.set-search(t); }
+            }
+            HorizontalLayout {
+                vertical-stretch: 1;
+                spacing: 4px;
+                if files: VerticalLayout {
+                    width: 150px;
+                    Text { text: "FOLDERS"; color: Theme.text-dim; font-size: 10px; height: 18px; vertical-alignment: center; x: 8px; }
+                    ListView {
+                        vertical-stretch: 1;
+                        for f[i] in GuitarUi.folders: Rectangle {
+                            height: 24px;
+                            GrooveMenuItem {
+                                width: parent.width;
+                                text: f;
+                                checked: i == GuitarUi.folder;
+                                clicked => { GuitarUi.pick-folder(i); }
+                            }
+                            if fta.has-hover || i == GuitarUi.folder: Rectangle {
+                                x: parent.width - 20px;
+                                width: 18px;
+                                height: 18px;
+                                border-radius: 4px;
+                                background: fta.has-hover ? Theme.n-38373d : transparent;
+                                CloseIcon { size: 8px; }
+                            }
+                            fta := TouchArea {
+                                x: parent.width - 20px;
+                                width: 18px;
+                                mouse-cursor: pointer;
+                                clicked => { GuitarUi.remove-folder(i); }
+                            }
+                        }
+                    }
+                    GrooveMenuItem { text: "+ Add folder…"; clicked => { GuitarUi.add-folder(); } }
+                }
+                if files: Rectangle { width: 1px; background: Theme.border; }
+                VerticalLayout {
+                    Text {
+                        text: GuitarUi.picker-tab == 0 ? "RIGS" : GuitarUi.picker-tab == 1 ? "AMP CAPTURES" : "CABINETS";
+                        color: Theme.text-dim;
+                        font-size: 10px;
+                        height: 18px;
+                        vertical-alignment: center;
+                        x: 8px;
+                    }
+                    ListView {
+                        vertical-stretch: 1;
+                        for f[i] in GuitarUi.files: Rectangle {
+                            height: 24px;
+                            GrooveMenuItem {
+                                width: parent.width;
+                                text: f;
+                                checked: i == GuitarUi.file;
+                                clicked => {
+                                    if GuitarUi.picker-tab == 0 {
+                                        GuitarUi.pick-rig(i);
+                                        rig-picker.close();
+                                    } else {
+                                        GuitarUi.pick-file(i);
+                                    }
+                                }
+                            }
+                            // A rig can be deleted from here.
+                            if GuitarUi.picker-tab == 0 && dta.has-hover: Rectangle {
+                                x: parent.width - 20px;
+                                width: 18px;
+                                height: 18px;
+                                border-radius: 4px;
+                                background: Theme.n-38373d;
+                                CloseIcon { size: 8px; }
+                            }
+                            dta := TouchArea {
+                                x: parent.width - 20px;
+                                width: GuitarUi.picker-tab == 0 ? 18px : 0px;
+                                mouse-cursor: pointer;
+                                clicked => { GuitarUi.delete-rig(i); }
+                            }
+                        }
+                    }
+                    if GuitarUi.picker-tab == 0 && GuitarUi.files.length == 0: Text {
+                        text: "No rigs yet: pick an amp and a cab, set the knobs, then save.";
+                        color: Theme.text-dim;
+                        font-size: 11px;
+                        wrap: word-wrap;
+                        x: 8px;
+                    }
+                    if GuitarUi.picker-tab == 0: GrooveMenuItem { text: "Save this sound as a rig…"; clicked => { rig-picker.close(); rig-namer.show(); } }
+                    if GuitarUi.picker-tab == 1: GrooveMenuItem { text: "Load a file…"; clicked => { rig-picker.close(); GuitarUi.pick-amp(); } }
+                    if GuitarUi.picker-tab == 2: GrooveMenuItem { text: "Load a file…"; clicked => { rig-picker.close(); GuitarUi.pick-cab(); } }
+                }
+            }
+        }
+    }
+    rig-namer := PopupWindow {
+        x: (root.width - 280px) / 2;
+        y: root.height + 2px;
+        width: 280px;
+        close-policy: close-on-click-outside;
+        GrooveMenuBackground { }
+        VerticalLayout {
+            padding: 10px;
+            spacing: 8px;
+            Text { text: "Name the rig"; color: Theme.text; font-size: 12px; }
+            HorizontalLayout {
+                spacing: 6px;
+                rig-field := LineEdit {
+                    placeholder-text: "Rig name";
+                    init => { self.focus(); }
+                    accepted => {
+                        if rig-field.text != "" { GuitarUi.save-rig(rig-field.text); }
+                        rig-namer.close();
+                    }
+                }
+                Rectangle {
+                    width: 60px;
+                    border-radius: 4px;
+                    background: nta.pressed ? Theme.control-pressed : Theme.accent;
+                    Text { text: "Save"; color: Theme.f-000000; font-size: 12px; font-weight: 600; }
+                    nta := TouchArea {
+                        mouse-cursor: pointer;
+                        clicked => {
+                            if rig-field.text != "" { GuitarUi.save-rig(rig-field.text); }
+                            rig-namer.close();
+                        }
+                    }
                 }
             }
         }
@@ -629,7 +948,19 @@ export component InstrumentTitle inherits Rectangle {
         height: 338px;
         HardwareSetup { }
     }
-    if root.ready && !root.hardware: HorizontalLayout {
+    property <bool> guitar-setup-wanted: root.shown && root.ready && root.guitar && GuitarUi.setup-open;
+    changed guitar-setup-wanted => {
+        if guitar-setup-wanted { guitar-popup.show(); } else { guitar-popup.close(); }
+    }
+    guitar-popup := PopupWindow {
+        close-policy: no-auto-close;
+        x: root.width - 330px - 40px;
+        y: root.height + 4px;
+        width: 330px;
+        height: 196px;
+        GuitarSetup { }
+    }
+    if root.ready && !root.hardware && !root.guitar: HorizontalLayout {
         // The name box centred, the heart beside it.
         x: (root.width - root.box) / 2;
         height: root.height;

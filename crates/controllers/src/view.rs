@@ -132,6 +132,8 @@ pub struct MappingView {
     pub modifiers: Vec<ModifierInfo>,
     /// The mapping takes version 2 conditions in "Only when".
     pub conditions: bool,
+    /// The kind of controller it's for: the mapping's own, else a guess.
+    pub category: crate::browse::Category,
 }
 
 /// One of a version 2 mapping's modifiers, in words.
@@ -992,6 +994,7 @@ pub fn build_from(
         notes,
         modifiers,
         conditions: mapping.most_terms,
+        category: crate::browse::Category::of(&mapping, &mapping.name),
     })
 }
 
@@ -1049,6 +1052,7 @@ fn hid_view(mapping: &Mapping, file: String, layout: Option<Layout>) -> MappingV
         notes,
         modifiers: Vec::new(),
         conditions: false,
+        category: crate::browse::Category::of(mapping, &mapping.name),
     }
 }
 

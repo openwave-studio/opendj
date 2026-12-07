@@ -444,6 +444,8 @@ struct Timer {
 pub(crate) struct Host {
     pub(crate) registry: Arc<ControlRegistry>,
     pub(crate) name: String,
+    /// [`Host::start_browsing`] set the browse target (none was kept).
+    fresh_browsing: std::cell::Cell<bool>,
     /// Script errors, kept for the UI and tests.
     pub(crate) errors: Vec<String>,
     /// MIDI messages waiting to be sent.
@@ -525,6 +527,7 @@ impl Host {
         Self {
             registry,
             name,
+            fresh_browsing: Default::default(),
             errors: Vec::new(),
             sent: Vec::new(),
             note_routes: HashMap::new(),
@@ -687,9 +690,23 @@ impl Host {
         let target = self
             .registry
             .free(&crate::browse::device_group(&self.name), "target");
-        if crate::browse::Target::from_value(target.get()).is_none() {
+        let fresh = crate::browse::Target::from_value(target.get()).is_none();
+        if fresh {
             target.set(category.browse_target() as i32 as f64);
         }
+        self.fresh_browsing.set(fresh);
+    }
+
+    /// Whether [`Self::start_browsing`] set the target, rather than finding
+    /// one kept from before.
+    pub(crate) fn fresh_browsing(&self) -> bool {
+        self.fresh_browsing.get()
+    }
+
+    pub(crate) fn set_browse_target(&self, target: crate::browse::Target) {
+        self.registry
+            .free(&crate::browse::device_group(&self.name), "target")
+            .set(target as i32 as f64);
     }
 
     /// `engine.getText("[Browse]", key)`: `target` names what this device

@@ -9,7 +9,7 @@
 import { Theme } from "theme.slint";
 import { Controls, VuMeter, HoverTip } from "controls.slint";
 import { DeckInfo } from "deck_state.slint";
-import { HardwareUi, InstrumentsUi } from "instruments.slint";
+import { GuitarUi, HardwareUi, InstrumentsUi } from "instruments.slint";
 import { SessionUi } from "session.slint";
 import { GrooveMenuBackground, GrooveMenuItem } from "deck_widgets.slint";
 
@@ -149,7 +149,7 @@ export component LiveBar inherits HorizontalLayout {
             : InstrumentsUi.live(deck) == InstrumentsUi.session-track-live ? "Session · " + InstrumentsUi.session-track-name(deck)
             : "Deck " + (deck + 1)
     }
-    property <string> instrument-name: HardwareUi.playing() ? HardwareUi.name
+    property <string> instrument-name: GuitarUi.playing() ? "Guitar" : HardwareUi.playing() ? HardwareUi.name
         : InstrumentsUi.instrument() > 0 && InstrumentsUi.instrument() <= InstrumentsUi.plugin-names.length ? InstrumentsUi.plugin-names[InstrumentsUi.instrument() - 1]
         : "Instrument";
     property <string> session-name: SessionUi.name != "" ? SessionUi.name : "Untitled";

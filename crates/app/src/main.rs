@@ -64,6 +64,7 @@ mod file_drop;
 mod files;
 mod graphics;
 mod groove_box;
+mod guitar;
 mod hardware_synths;
 mod inbox;
 mod instrument_art;
@@ -958,6 +959,7 @@ fn run(graphics: Rc<graphics::Choice>) -> Result<(), Box<dyn std::error::Error>>
     presets::install(&app, engine.clone(), registry.clone());
     instrument_knobs::install(&app, engine.clone());
     let _hardware_synths = hardware_synths::install(&app, engine.clone(), registry.clone());
+    guitar::install(&app, engine.clone(), registry.clone());
     let _knob_page = instrument_knobs::follow_page(&app, &registry);
     let _preset_keys = presets::follow_controllers(&app);
     instrument_seq::install(&app, registry.clone());
@@ -1274,6 +1276,7 @@ fn run(graphics: Rc<graphics::Choice>) -> Result<(), Box<dyn std::error::Error>>
         opendj_controllers::jog_feel::set_feel(&key, feel);
     }
     opendj_controllers::routing::load_deck_choices(settings::controller_decks());
+    opendj_controllers::browse::load_chosen_categories(settings::controller_kinds());
     // Controllers with screens (the DDJ-FLX10's jogs) draw the decks' waveforms.
     {
         let loaded = engine.loaded_tracks();
