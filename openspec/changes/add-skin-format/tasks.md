@@ -16,7 +16,7 @@
 - [x] 2.5 Coverage: Controller Editor, mini player and Slint text fields on tokens; phone remote pages follow base appearance and accent
 - [x] 2.6 JSON Schema for `skin.toml` and scheme files and the token reference page, both generated from the token table (CC0); `opendj skin validate` with contrast, licence and renamed-token checks
 - [x] 2.7 Two or three original sample skins bundled
-- [ ] 2.8 User guide: Skins page in website/docs (format, base colours, tweaks, inspect, validate, token reference), linked from layouts.md
+- [x] 2.8 User guide: Skins page in website/docs (format, base colours, tweaks, inspect, validate, token reference), linked from layouts.md
 
 ## Workflow follow-up
 

@@ -71,6 +71,7 @@ export default defineConfig({
             'guide/guitar',
             'guide/stems',
             'guide/layouts',
+            'guide/skins',
             'guide/lyrics',
             'guide/automix',
             'guide/remote',
