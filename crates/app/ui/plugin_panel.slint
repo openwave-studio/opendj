@@ -27,14 +27,14 @@ component Chip inherits Rectangle {
 // One parameter: its name, a bar to drag or click, and where it is.
 component ParamSlider inherits Rectangle {
     in property <int> index;
-    property <int> control: Controls.resolve("[Instrument1]", "parameter" + (index + 1));
+    property <int> control: Controls.resolve(InstrumentsUi.group-of(InstrumentsUi.panel-slot), "parameter" + (index + 1));
     property <float> value: Controls.parameter(control, Controls.tick);
     height: 22px;
     HorizontalLayout {
         spacing: 8px;
         Text {
             width: 104px;
-            text: index < InstrumentsUi.param-names.length ? InstrumentsUi.param-names[index] : "";
+            text: index < InstrumentsUi.slots[InstrumentsUi.panel-slot].param-names.length ? InstrumentsUi.slots[InstrumentsUi.panel-slot].param-names[index] : "";
             color: Theme.n-d8d8dc;
             font-size: 11px;
             vertical-alignment: center;
@@ -83,10 +83,10 @@ component ParamSlider inherits Rectangle {
 // The plugin's parameters as sliders, a column for each page of eight,
 // named as the plugin names its pages.
 component PluginControls inherits Rectangle {
-    property <int> count: InstrumentsUi.param-names.length;
+    property <int> count: InstrumentsUi.slots[InstrumentsUi.panel-slot].param-names.length;
     property <int> pages: ceil(count / 8);
     if count == 0: Text {
-        text: InstrumentsUi.instrument() > 0 ? "This plugin shows no parameters. The expand button opens its own window." : "No instrument plugin plays on this deck.";
+        text: InstrumentsUi.instrument-in(InstrumentsUi.panel-slot) > 0 ? "This plugin shows no parameters. The expand button opens its own window." : "No instrument plugin plays on this deck.";
         color: Theme.text-dim;
         font-size: 13px;
     }
@@ -103,7 +103,7 @@ component PluginControls inherits Rectangle {
                 spacing: 6px;
                 alignment: start;
                 Text {
-                    text: p < InstrumentsUi.page-names.length && InstrumentsUi.page-names[p] != "" ? InstrumentsUi.page-names[p] : "PAGE " + (p + 1);
+                    text: p < InstrumentsUi.slots[InstrumentsUi.panel-slot].page-names.length && InstrumentsUi.slots[InstrumentsUi.panel-slot].page-names[p] != "" ? InstrumentsUi.slots[InstrumentsUi.panel-slot].page-names[p] : "PAGE " + (p + 1);
                     color: Theme.lilac-text;
                     font-size: 10px;
                     font-weight: 600;
@@ -138,7 +138,7 @@ component PluginDisplay inherits Rectangle {
 export component PluginPanel inherits Rectangle {
     // The deck playing the instrument, from 0.
     in property <int> deck;
-    property <int> instrument: InstrumentsUi.instrument();
+    property <int> instrument: InstrumentsUi.instrument-in(InstrumentsUi.panel-slot);
     property <string> name: instrument > 0 && instrument <= InstrumentsUi.plugin-names.length ? InstrumentsUi.plugin-names[instrument - 1] : "Instrument";
     // The display while the plugin has one and CONTROLS isn't picked.
     property <bool> show-display: InstrumentsUi.has-display && !InstrumentsUi.panel-controls;
@@ -158,9 +158,9 @@ export component PluginPanel inherits Rectangle {
                     vertical-alignment: center;
                     overflow: elide;
                 }
-                if InstrumentsUi.format() != "": VerticalLayout {
+                if InstrumentsUi.format(InstrumentsUi.panel-slot) != "": VerticalLayout {
                     alignment: center;
-                    Chip { text: InstrumentsUi.format(); }
+                    Chip { text: InstrumentsUi.format(InstrumentsUi.panel-slot); }
                 }
                 Text {
                     text: "Deck " + (root.deck + 1);
@@ -187,7 +187,7 @@ export component PluginPanel inherits Rectangle {
                 }
                 // Opens the plugin in its own window (lit while open).
                 pop := Rectangle {
-                    property <int> editor: Controls.resolve("[Instrument1]", "show_editor");
+                    property <int> editor: Controls.resolve(InstrumentsUi.group-of(InstrumentsUi.panel-slot), "show_editor");
                     property <bool> lit: Controls.value(editor, Controls.tick) > 0;
                     width: 30px;
                     border-radius: Theme.corner(6px);
@@ -256,7 +256,7 @@ export component InstrumentsPanel inherits VerticalLayout {
                     chosen: plugin ? 1 : 0;
                     picked(i) => {
                         if i == 1 {
-                            InstrumentsUi.open-panel();
+                            InstrumentsUi.open-panel(InstrumentsUi.panel-slot);
                         } else {
                             InstrumentsUi.panel-open = false;
                         }

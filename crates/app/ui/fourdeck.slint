@@ -66,7 +66,7 @@ export component DeckStrip inherits Rectangle {
     changed files-dropped => {
         if under-files && live > 0 {
             // An image becomes its art; anything else loads as a track.
-            InstrumentsUi.drop-art(deck, live, InstrumentsUi.instrument());
+            InstrumentsUi.drop-art(deck, live, InstrumentsUi.instrument-on(live));
         } else if under-files {
             TrackDrag.drop-files(deck);
         }

@@ -78,14 +78,16 @@ component DeckMenuButton inherits Rectangle {
     // What the deck plays: 0 an instrument plugin, 1 the Mixer, 2 a Groove
     // Box, 3 the Remix deck.
     in property <int> kind;
+    // The instrument slot an instrument deck shows, 0 for `[Instrument1]`.
+    in property <int> inst;
     // The instrument's preset actions that ask something first: the title
     // that holds the name and tag popups shows them.
     callback save-as();
     callback rename();
     callback tags();
     property <string> preset: PresetUi.name(deck);
-    property <int> keys-index: Controls.resolve("[Instrument1]", "keyboard_pads");
-    property <int> editor-index: Controls.resolve("[Instrument1]", "show_editor");
+    property <int> keys-index: Controls.resolve(InstrumentsUi.group-of(inst), "keyboard_pads");
+    property <int> editor-index: Controls.resolve(InstrumentsUi.group-of(inst), "show_editor");
     width: 24px;
     height: 22px;
     border-radius: Theme.corner(4px);
@@ -140,9 +142,9 @@ component DeckMenuButton inherits Rectangle {
                         height: 18px;
                         border-radius: Theme.corner(9px);
                         background: StripColors.palette(c);
-                        border-width: InstrumentsUi.color-index() == c ? 2px : 0px;
+                        border-width: InstrumentsUi.color-index(root.inst) == c ? 2px : 0px;
                         border-color: Theme.text;
-                        TouchArea { mouse-cursor: pointer; clicked => { InstrumentsUi.set-color(InstrumentsUi.instrument(), c); } }
+                        TouchArea { mouse-cursor: pointer; clicked => { InstrumentsUi.set-color(InstrumentsUi.instrument-in(root.inst), c); } }
                     }
                 }
             }
@@ -480,17 +482,21 @@ component GuitarSetup inherits Rectangle {
 // then which keyboard plays it, its window and ⏏.
 export component InstrumentTitle inherits Rectangle {
     in property <int> deck;
+    // The instrument slot shown, 0 for `[Instrument1]`.
+    in property <int> inst;
     // The deck is on screen: a layout keeps its hidden decks, and only the
     // shown one opens the hardware synth's setup panel.
     in property <bool> shown: true;
     in property <color> tint;
-    property <int> instrument: InstrumentsUi.instrument();
-    property <bool> ready: Controls.value(Controls.resolve("[Instrument1]", "input_configured"), Controls.tick) > 0;
-    // A hardware synth plays instead of a plugin (see HardwareUi).
-    property <bool> hardware: HardwareUi.playing();
-    // A guitar plays through the deck's pedalboard (see GuitarUi).
-    property <bool> guitar: GuitarUi.playing();
-    property <float> latency: Controls.value(Controls.resolve("[Instrument1]", "guitar_latency"), Controls.tick);
+    property <int> instrument: InstrumentsUi.instrument-in(inst);
+    property <bool> ready: Controls.value(Controls.resolve(InstrumentsUi.group-of(inst), "input_configured"), Controls.tick) > 0;
+    // A hardware synth plays instead of a plugin (see HardwareUi); only
+    // the first slot takes one.
+    property <bool> hardware: inst == 0 && HardwareUi.playing();
+    // A guitar plays through the deck's pedalboard (see GuitarUi); only
+    // the first slot takes one.
+    property <bool> guitar: inst == 0 && GuitarUi.playing();
+    property <float> latency: Controls.value(Controls.resolve(InstrumentsUi.group-of(inst), "guitar_latency"), Controls.tick);
     property <string> name: guitar ? "Guitar" : hardware ? HardwareUi.name : instrument > 0 && instrument <= EffectList.instruments.length ? EffectList.instruments[instrument - 1] : "Instrument";
     property <string> preset: PresetUi.name(deck);
     // Its knobs moved since it was loaded or saved.
@@ -510,6 +516,7 @@ export component InstrumentTitle inherits Rectangle {
             alignment: center;
             DeckMenuButton {
                 deck: root.deck;
+                inst: root.inst;
                 kind: 0;
                 save-as => {
                     root.asking = 0;
@@ -530,9 +537,9 @@ export component InstrumentTitle inherits Rectangle {
             vertical-alignment: center;
             overflow: elide;
         }
-        if root.guitar || root.hardware || InstrumentsUi.format() != "": VerticalLayout {
+        if root.guitar || root.hardware || InstrumentsUi.format(root.inst) != "": VerticalLayout {
             alignment: center;
-            FormatChip { text: root.guitar ? "GTR" : root.hardware ? "HW" : InstrumentsUi.format(); tint: root.tint; compact: true; }
+            FormatChip { text: root.guitar ? "GTR" : root.hardware ? "HW" : InstrumentsUi.format(root.inst); tint: root.tint; compact: true; }
         }
         Rectangle { horizontal-stretch: 1; }
         // How long the guitar takes from the input to the outputs.
@@ -587,16 +594,17 @@ export component InstrumentTitle inherits Rectangle {
                 height: 22px;
                 border-radius: Theme.corner(4px);
                 border-width: 1px;
-                border-color: InstrumentsUi.panel-shown ? Theme.accent : Theme.n-3a3a3d;
-                background: InstrumentsUi.panel-shown ? Theme.accent.with-alpha(0.18) : ota.has-hover ? Theme.control : transparent;
-                Text { text: "OPEN"; color: InstrumentsUi.panel-shown ? Theme.text : Theme.text-dim; font-size: 10px; font-weight: 700; }
+                property <bool> lit: InstrumentsUi.panel-shown && InstrumentsUi.panel-slot == root.inst;
+                border-color: lit ? Theme.accent : Theme.n-3a3a3d;
+                background: lit ? Theme.accent.with-alpha(0.18) : ota.has-hover ? Theme.control : transparent;
+                Text { text: "OPEN"; color: parent.lit ? Theme.text : Theme.text-dim; font-size: 10px; font-weight: 700; }
                 ota := TouchArea {
                     mouse-cursor: pointer;
                     clicked => {
-                        if InstrumentsUi.panel-shown {
+                        if parent.lit {
                             InstrumentsUi.panel-open = false;
                         } else {
-                            InstrumentsUi.open-panel();
+                            InstrumentsUi.open-panel(root.inst);
                         }
                     }
                 }
@@ -1067,7 +1075,7 @@ export component MixerTitle inherits Rectangle {
     in property <bool> in-view;
     // Which panel: 1 an instrument's (KEYS), 2 the Groove Box's.
     in property <int> view;
-    property <int> instrument: InstrumentsUi.instrument();
+    property <int> instrument: InstrumentsUi.instrument-in(0);
     property <string> view-name: view == 2 ? "GROOVE BOX"
         : instrument > 0 && instrument <= EffectList.instruments.length ? EffectList.instruments[instrument - 1].to-uppercase() : "INSTRUMENT";
     property <bool> any-solo: Controls.value(Controls.resolve("[Auxiliary1]", "solo"), Controls.tick) > 0

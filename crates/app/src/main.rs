@@ -72,6 +72,7 @@ mod instrument_knobs;
 mod instrument_midi;
 mod instrument_scope;
 mod instrument_seq;
+mod instrument_slots;
 mod instruments;
 mod karaoke_look;
 mod keep_going;
@@ -647,8 +648,14 @@ fn layout_offered(layout: i32) -> bool {
         && (layout != LITE_LAYOUT || LITE_OFFERED)
 }
 
-/// `[ChannelN],live_input` for a deck playing the instrument plugin.
-const INSTRUMENT_INPUT: f64 = 3.0;
+/// The instrument slot (0 for `[Instrument1]`) a deck playing
+/// `[ChannelN],live_input` `live` shows: 3, then 12 to 14 (1 + the engine's
+/// input).
+fn instrument_slot(live: f64) -> Option<usize> {
+    [3.0, 12.0, 13.0, 14.0]
+        .iter()
+        .position(|&v| v == live.round())
+}
 /// Each deck's colour (Theme.deck1 to deck4 in theme.slint), as RGBA, for
 /// the marks on a live deck's waveform.
 const DECK_COLORS: [[f32; 4]; NUM_DECKS] = [
@@ -965,7 +972,6 @@ fn run(graphics: Rc<graphics::Choice>) -> Result<(), Box<dyn std::error::Error>>
     instrument_knobs::install(&app, engine.clone());
     let _hardware_synths = hardware_synths::install(&app, engine.clone(), registry.clone());
     guitar::install(&app, engine.clone(), registry.clone());
-    let _knob_page = instrument_knobs::follow_page(&app, &registry);
     let _preset_keys = presets::follow_controllers(&app);
     instrument_seq::install(&app, registry.clone());
     let groove_keeper = RefCell::new(groove_box::Keeper::new(&registry));
@@ -1416,15 +1422,28 @@ fn run(graphics: Rc<graphics::Choice>) -> Result<(), Box<dyn std::error::Error>>
     // device that shouldn't is easy to spot (Settings › Controllers turns it
     // off or gives it a deck).
     let _midi_from = instrument_midi::install(&app, controllers.clone());
-    // The instrument's notes and scope, for the deck playing it.
+    // Each instrument's notes and scope, for the deck playing it.
+    instrument_slots::install(&app);
+    instrument_scope::install(&app);
     let instrument_timer = slint::Timer::default();
     {
-        let (weak, view) = (app.as_weak(), engine.instrument_view(0));
-        let mut last_held = u128::MAX;
-        let mut quiet = false;
-        let mut last_choice = (false, false, instrument_scope::Style::Smooth);
-        let mut scope = instrument_scope::Scope::default();
-        instrument_scope::install(&app);
+        struct Shown {
+            view: std::sync::Arc<opendj_engine::InstrumentView>,
+            held: u128,
+            quiet: bool,
+            choice: (bool, bool, instrument_scope::Style),
+            scope: instrument_scope::Scope,
+        }
+        let weak = app.as_weak();
+        let mut shown: Vec<Shown> = (0..instrument_slots::SLOTS)
+            .map(|n| Shown {
+                view: engine.instrument_view(n),
+                held: u128::MAX,
+                quiet: false,
+                choice: (false, false, instrument_scope::Style::Smooth),
+                scope: instrument_scope::Scope::default(),
+            })
+            .collect();
         instrument_timer.start(
             slint::TimerMode::Repeated,
             Duration::from_millis(40),
@@ -1433,38 +1452,49 @@ fn run(graphics: Rc<graphics::Choice>) -> Result<(), Box<dyn std::error::Error>>
                     return;
                 };
                 let ui = app.global::<InstrumentsUi>();
-                let held = view.held();
-                if held != last_held {
-                    last_held = held;
-                    let keys: Vec<bool> = (36..84).map(|n| held >> n & 1 == 1).collect();
-                    ui.set_held(slint::ModelRc::from(keys.as_slice()));
-                }
                 let (freq, post) = (ui.get_scope_freq(), ui.get_scope_post());
                 let style = instrument_scope::Style::from_index(ui.get_scope_style());
-                view.set_post(post);
-                let silent = view.scope().iter().all(|&(lo, hi)| lo == 0.0 && hi == 0.0);
-                let choice = (freq, post, style);
-                if silent && quiet && choice == last_choice && (!freq || scope.settled()) {
-                    return;
+                for (n, s) in shown.iter_mut().enumerate() {
+                    let held = s.view.held();
+                    if held != s.held {
+                        s.held = held;
+                        let keys: Vec<bool> = (36..84).map(|k| held >> k & 1 == 1).collect();
+                        instrument_slots::update(&app, n, |v| {
+                            v.held = slint::ModelRc::from(keys.as_slice());
+                        });
+                    }
+                    s.view.set_post(post);
+                    let silent = s
+                        .view
+                        .scope()
+                        .iter()
+                        .all(|&(lo, hi)| lo == 0.0 && hi == 0.0);
+                    let choice = (freq, post, style);
+                    if silent && s.quiet && choice == s.choice && (!freq || s.scope.settled()) {
+                        continue;
+                    }
+                    s.quiet = silent;
+                    s.choice = choice;
+                    let frame = if freq {
+                        s.scope
+                            .spectrum(&instrument_scope::spectrum_db(&s.view), style)
+                    } else {
+                        s.scope.wave(&s.view.wave())
+                    };
+                    instrument_slots::update(&app, n, |v| {
+                        v.scope = frame.fill.into();
+                        v.scope_line = frame.line.into();
+                    });
                 }
-                quiet = silent;
-                last_choice = choice;
-                let frame = if freq {
-                    scope.spectrum(&instrument_scope::spectrum_db(&view), style)
-                } else {
-                    scope.wave(&view.wave())
-                };
-                ui.set_scope(frame.fill.into());
-                ui.set_scope_line(frame.line.into());
             },
         );
     }
     let players_timer = slint::Timer::default();
     {
         let (weak, engine) = (app.as_weak(), engine.clone());
-        let mut param_names: Vec<String> = Vec::new();
-        let mut page_names: Vec<String> = Vec::new();
-        let mut knobs = Default::default();
+        let mut param_names: Vec<Vec<String>> = vec![Vec::new(); instrument_slots::SLOTS];
+        let mut page_names: Vec<Vec<String>> = vec![Vec::new(); instrument_slots::SLOTS];
+        let mut knobs = vec![Default::default(); instrument_slots::SLOTS];
         players_timer.start(
             slint::TimerMode::Repeated,
             Duration::from_millis(500),
@@ -1485,21 +1515,27 @@ fn run(graphics: Rc<graphics::Choice>) -> Result<(), Box<dyn std::error::Error>>
                 if ui.get_playing_from().as_str() != name {
                     ui.set_playing_from(name.into());
                 }
-                let names = engine.instrument_parameters(0);
-                if names != param_names {
-                    let model: Vec<slint::SharedString> =
-                        names.iter().map(|n| n.as_str().into()).collect();
-                    ui.set_param_names(slint::ModelRc::from(model.as_slice()));
-                    param_names = names;
+                for n in 0..instrument_slots::SLOTS {
+                    let names = engine.instrument_parameters(n);
+                    if names != param_names[n] {
+                        let model: Vec<slint::SharedString> =
+                            names.iter().map(|n| n.as_str().into()).collect();
+                        instrument_slots::update(&app, n, |v| {
+                            v.param_names = slint::ModelRc::from(model.as_slice());
+                        });
+                        param_names[n] = names;
+                    }
+                    let pages = engine.instrument_pages(n);
+                    if pages != page_names[n] {
+                        let model: Vec<slint::SharedString> =
+                            pages.iter().map(|n| n.as_str().into()).collect();
+                        instrument_slots::update(&app, n, |v| {
+                            v.page_names = slint::ModelRc::from(model.as_slice());
+                        });
+                        page_names[n] = pages;
+                    }
+                    instrument_knobs::show(&app, &engine, n, &mut knobs[n]);
                 }
-                let pages = engine.instrument_pages(0);
-                if pages != page_names {
-                    let model: Vec<slint::SharedString> =
-                        pages.iter().map(|n| n.as_str().into()).collect();
-                    ui.set_page_names(slint::ModelRc::from(model.as_slice()));
-                    page_names = pages;
-                }
-                instrument_knobs::show(&app, &engine, &mut knobs);
             },
         );
     }
@@ -1834,7 +1870,9 @@ fn run(graphics: Rc<graphics::Choice>) -> Result<(), Box<dyn std::error::Error>>
         let decks = decks.clone();
         let loaded = loaded.clone();
         let mut live = engine.take_live_waves().map(live_trace::LiveTraces::new);
-        let instrument = engine.instrument_view(0);
+        let instruments: Vec<_> = (0..instrument_slots::SLOTS)
+            .map(|n| engine.instrument_view(n))
+            .collect();
         let mut steps = engine.take_groove_hits().map(step_lanes::StepLanes::new);
         let mut grooves = Some(std::array::from_fn(|d| {
             step_lanes::GrooveHandles::new(&registry, d)
@@ -1879,7 +1917,7 @@ fn run(graphics: Rc<graphics::Choice>) -> Result<(), Box<dyn std::error::Error>>
                         frame_timer: Default::default(),
                         frame_stats: Default::default(),
                         live: live.take(),
-                        instrument: instrument.clone(),
+                        instruments: instruments.clone(),
                         steps: steps.take(),
                         grooves: grooves.take().expect("groove handles"),
                         knobs: knobs.take().expect("knob handles"),

@@ -379,6 +379,31 @@ export struct KnobLabel {
     cut: bool,
 }
 
+// An instrument dropped on a deck while all four slots are busy: which
+// slot it should take (see slot_swap.slint). Never dropped silently.
+export global SlotSwap {
+    in-out property <bool> open;
+    in-out property <int> deck;
+    in-out property <int> item;
+}
+
+// What one instrument slot (`[Instrument1]` to `[Instrument4]`) shows on
+// the deck playing it, set by the app: the notes held (`held[n]` is MIDI
+// note 36 + n, C2 up), its scope as path commands in a 160 by 30 box (the
+// area to fill and the line along its edge), its parameter names
+// (`[InstrumentN],parameterK` is the K-th), a name for each page of 8
+// knobs ("" for none: PAGE n), and the knobs the DJ picked a parameter
+// for with what each turns.
+export struct InstrumentSlotView {
+    held: [bool],
+    scope: string,
+    scope-line: string,
+    param-names: [string],
+    page-names: [string],
+    knob-picked: [bool],
+    knob-ids: [int],
+}
+
 export global InstrumentsUi {
     // The Jam column, set by the app: the category shown (0 Favorites,
     // 1 Recent, 2 All, 4 Instruments, 5 Drums, 6 Audio FX,
@@ -432,32 +457,32 @@ export global InstrumentsUi {
     // The MIDI keyboard that played the instrument last, set by the app;
     // empty before any has.
     in property <string> playing-from;
-    // The instrument's parameter names, for its knobs
-    // (`[Instrument1],parameterN` is the N-th). Set by the app.
-    in property <[string]> param-names;
+    // Each instrument slot's notes, scope, knobs and pages (see
+    // `InstrumentSlotView`), by slot.
+    in property <[InstrumentSlotView]> slots;
     // `name` laid out for a knob label `width` wide: one line if it fits,
     // else up to `lines` lines broken at spaces, in the condensed title
     // font at `size` px or a step or two smaller. Set by the app.
     pure callback knob-label(name: string, width: length, size: float, lines: int) -> KnobLabel;
-    // A name for each page of 8 knobs, from the plugin's maker ("" for
-    // none: the tab says PAGE n). Set by the app.
-    in property <[string]> page-names;
-    // The instrument's knobs the DJ picked a parameter for (knob order),
-    // and the parameters to pick from that match `search-params`' text.
-    in property <[bool]> knob-picked;
-    in property <[int]> knob-ids;
+    // The parameters of instrument slot `inst` to pick from that match
+    // `search-params`' text.
     in property <[ParamMatch]> param-matches;
-    callback search-params(text: string);
+    callback search-params(inst: int, text: string);
     // The step sequencer's lane tools: fills lane `lane` (the engine's
     // numbering: 0 on, 1 chance, 2 pitch, 3 vel, 4 oct, 5 gate, 6 slide) of
-    // pattern `slot` at random, or clears it.
-    callback seq-lane(slot: int, lane: int, random: bool);
-    // Puts parameter `id` on knob `knob` (from 0); -1 gives the knob back
-    // to the plugin's own choice.
-    callback pick-knob(knob: int, id: int);
-    // The page of eight knobs the instrument deck shows, from 0; the macro
-    // lanes follow the same page.
-    in-out property <int> knob-page;
+    // instrument slot `inst`'s pattern `slot` at random, or clears it.
+    callback seq-lane(inst: int, slot: int, lane: int, random: bool);
+    // Puts parameter `id` on knob `knob` (from 0) of instrument slot
+    // `inst`; -1 gives the knob back to the plugin's own choice.
+    callback pick-knob(inst: int, knob: int, id: int);
+    // The page of eight knobs slot `inst`'s deck shows, from 0
+    // (`[InstrumentN],knob_page`); the macro lanes follow the same page.
+    public pure function knob-page(inst: int) -> int {
+        Controls.value(Controls.resolve(group-of(inst), "knob_page"), Controls.tick)
+    }
+    public function set-knob-page(inst: int, page: int) {
+        Controls.set-value(Controls.resolve(group-of(inst), "knob_page"), page);
+    }
     // The instrument's own display (a Pd patch's Lua displays), drawn by
     // its helper: whether it has one, the picture, its width over height,
     // and the size of the area it
@@ -479,23 +504,61 @@ export global InstrumentsUi {
     in-out property <bool> panel-shown;
     in-out property <bool> panel-controls;
     in-out property <int> panel-request;
-    public function open-panel() {
+    // The instrument slot the panel shows: the one whose OPEN was pressed
+    // last.
+    in-out property <int> panel-slot;
+    public function open-panel(inst: int) {
+        panel-slot = inst;
         panel-open = true;
         panel-request += 1;
     }
-    // The deck the instrument plays on, from 0; -1 while on none.
+    // The deck the panel's instrument plays on, from 0; -1 while on none.
     public pure function instrument-deck() -> int {
-        live(0) == 3 ? 0 : live(1) == 3 ? 1 : live(2) == 3 ? 2 : live(3) == 3 ? 3 : -1
+        deck-of(panel-slot)
+    }
+    // The deck showing instrument slot `inst`, from 0; -1 while on none.
+    public pure function deck-of(inst: int) -> int {
+        live(0) == live-of(inst) ? 0 : live(1) == live-of(inst) ? 1 : live(2) == live-of(inst) ? 2 : live(3) == live-of(inst) ? 3 : -1
+    }
+    // The instrument slot (0 for `[Instrument1]`) a deck playing `live`
+    // shows; -1 for anything else. A deck plays slot n as `live_input`
+    // 1 + its engine input: 3, then 12 to 14.
+    public pure function slot-of(live: int) -> int {
+        live == 3 ? 0 : live >= 12 && live <= 14 ? live - 11 : -1
+    }
+    public pure function is-instrument(live: int) -> bool {
+        slot-of(live) >= 0
+    }
+    // The `live_input` that plays slot `inst`.
+    public pure function live-of(inst: int) -> int {
+        inst <= 0 ? 3 : 11 + min(inst, 3)
+    }
+    // Slot `inst`'s control group, `[Instrument1]` to `[Instrument4]`.
+    public pure function group-of(inst: int) -> string {
+        "[Instrument" + (clamp(inst, 0, 3) + 1) + "]"
+    }
+    // Slot `inst` holds nothing: no plugin, hardware synth or guitar, and
+    // no deck shows it.
+    public pure function slot-free(inst: int) -> bool {
+        instrument-in(inst) == 0
+            && Controls.value(Controls.resolve(group-of(inst), "hardware"), Controls.tick) == 0
+            && Controls.value(Controls.resolve(group-of(inst), "guitar"), Controls.tick) == 0
+            && deck-of(inst) < 0
+    }
+    // The slot an instrument dropped on deck `deck` takes: the one the
+    // deck shows, else the first free one; -1 when all four are busy.
+    public pure function slot-for(deck: int) -> int {
+        is-instrument(live(deck)) ? slot-of(live(deck))
+            : slot-free(0) ? 0 : slot-free(1) ? 1 : slot-free(2) ? 2 : slot-free(3) ? 3 : -1
+    }
+    // Puts instrument plugin item `item` in slot `inst` and shows it on deck `deck`, the one
+    // the slot had before taken off.
+    public function drop-in(deck: int, inst: int, item: int) {
+        Controls.set-value(Controls.resolve(group-of(inst), "instrument"), Math.mod(item, 1000) + 1);
+        Controls.set-value(Controls.resolve("[Channel" + (deck + 1) + "]", "live_input"), live-of(inst));
     }
     // Each ticked instrument plugin's name, in the picker's order.
     in property <[string]> plugin-names;
-    // What the instrument plays, set by the app while a deck shows it: the
-    // notes held (`held[n]` is MIDI note 36 + n, C2 up) and its scope as
-    // path commands in a 160 by 30 box: the area to fill and the line
-    // along its edge (for bars, their caps).
-    in property <[bool]> held;
-    in property <string> scope;
-    in property <string> scope-line;
     // The scope draws the spectrum instead of the wave, and follows the
     // deck after its effects instead of the instrument itself.
     in-out property <bool> scope-freq;
@@ -625,18 +688,18 @@ export global InstrumentsUi {
 
     // `live` (see `live`) has an image of its own.
     public pure function has-art(live: int) -> bool {
-        live == 3 ? instrument() > 0 && instrument() <= plugin-has-art.length && plugin-has-art[instrument() - 1]
+        is-instrument(live) ? instrument-on(live) > 0 && instrument-on(live) <= plugin-has-art.length && plugin-has-art[instrument-on(live) - 1]
             : input-slot(live) >= 0 && input-slot(live) < input-has-art.length && input-has-art[input-slot(live)]
     }
 
     // `live`'s image is one the DJ gave, so it can be removed.
     public pure function own-art(live: int) -> bool {
-        live == 3 ? instrument() > 0 && instrument() <= plugin-own-art.length && plugin-own-art[instrument() - 1]
+        is-instrument(live) ? instrument-on(live) > 0 && instrument-on(live) <= plugin-own-art.length && plugin-own-art[instrument-on(live) - 1]
             : has-art(live)
     }
 
     public pure function art(live: int) -> image {
-        live == 3 ? plugin-art[instrument() - 1] : input-art[input-slot(live)]
+        is-instrument(live) ? plugin-art[instrument-on(live) - 1] : input-art[input-slot(live)]
     }
 
     // `live` for a deck playing the Mixer (the engine's inputs::MIXER).
@@ -677,44 +740,49 @@ export global InstrumentsUi {
         Controls.value(Controls.resolve("[Remix" + (deck + 1) + "]", "enabled"), Controls.tick) > 0
     }
 
-    // The instrument plugin picked, from 1; 0 none.
-    public pure function instrument() -> int {
-        Controls.value(Controls.resolve("[Instrument1]", "instrument"), Controls.tick)
+    // The instrument plugin slot `inst` plays, from 1; 0 none.
+    public pure function instrument-in(inst: int) -> int {
+        Controls.value(Controls.resolve(group-of(inst), "instrument"), Controls.tick)
     }
 
-    // The picked instrument's color, as a place in the strips' palette.
-    public pure function color-index() -> int {
-        instrument() > 0 && instrument() <= plugin-colors.length ? plugin-colors[instrument() - 1] : 13
+    // The instrument plugin a deck playing `live` plays, from 1; 0 none.
+    public pure function instrument-on(live: int) -> int {
+        is-instrument(live) ? instrument-in(slot-of(live)) : 0
     }
 
-    // The picked instrument's format (CLAP, VST3, AU); empty for none.
-    public pure function format() -> string {
-        instrument() > 0 && instrument() <= plugin-formats.length ? plugin-formats[instrument() - 1] : ""
+    // Slot `inst`'s plugin's color, as a place in the strips' palette.
+    public pure function color-index(inst: int) -> int {
+        instrument-in(inst) > 0 && instrument-in(inst) <= plugin-colors.length ? plugin-colors[instrument-in(inst) - 1] : 13
+    }
+
+    // Slot `inst`'s plugin's format (CLAP, VST3, AU); empty for none.
+    public pure function format(inst: int) -> string {
+        instrument-in(inst) > 0 && instrument-in(inst) <= plugin-formats.length ? plugin-formats[instrument-in(inst) - 1] : ""
     }
 
     // The item is playing on deck `deck`.
     public pure function on-deck(deck: int, kind: int, index: int) -> bool {
         kind == 1 ? groove(deck) && Controls.value(Controls.resolve("[Groove" + (deck + 1) + "]", "kit"), Controls.tick) == index
-            : kind == 2 ? live(deck) == 3 && !HardwareUi.playing() && !GuitarUi.playing() && instrument() == index + 1
+            : kind == 2 ? is-instrument(live(deck)) && !(slot-of(live(deck)) == 0 && (HardwareUi.playing() || GuitarUi.playing())) && instrument-on(live(deck)) == index + 1
             : kind == 3 ? live(deck) == 1
             : kind == 6 ? looper(deck)
             : kind == 8 ? remix(deck)
             : kind == 7 ? live(deck) == mixer-live
-            : kind == 9 ? live(deck) == 3 && HardwareUi.playing() && HardwareUi.loaded == index
-            : kind == 13 ? live(deck) == 3 && GuitarUi.playing()
+            : kind == 9 ? is-instrument(live(deck)) && slot-of(live(deck)) == 0 && HardwareUi.playing() && HardwareUi.loaded == index
+            : kind == 13 ? is-instrument(live(deck)) && slot-of(live(deck)) == 0 && GuitarUi.playing()
             : false
     }
 
     // The LiveIcon kind for a deck playing `live`.
     public pure function live-icon(live: int) -> int {
-        live == 1 ? 3 : live == 3 ? (GuitarUi.playing() ? 13 : 2) : live == mixer-live || live == session-live || live == session-track-live ? 7 : 4
+        live == 1 ? 3 : is-instrument(live) ? (slot-of(live) == 0 && GuitarUi.playing() ? 13 : 2) : live == mixer-live || live == session-live || live == session-track-live ? 7 : 4
     }
 
     // The name of what a deck playing `live` plays; `instrument` is the
     // plugin's name.
     public pure function live-name(live: int, instrument: string) -> string {
-        live == 1 ? "Microphone" : live == 2 ? "Aux input" : live == 3 ? (GuitarUi.playing() ? "Guitar" : instrument) : live == mixer-live ? "Mixer"
-            : live == session-live ? "Session" : live == session-track-live ? "Session track" : live >= 12 && live <= 14 ? "Instrument " + (live - 10) : "Aux " + (live - 2)
+        live == 1 ? "Microphone" : live == 2 ? "Aux input" : is-instrument(live) ? (slot-of(live) == 0 && GuitarUi.playing() ? "Guitar" : instrument) : live == mixer-live ? "Mixer"
+            : live == session-live ? "Session" : live == session-track-live ? "Session track" : "Aux " + (live - 2)
     }
 
     // Where input `live` comes from, "M4 · In 3", or "" when not set up.
@@ -751,8 +819,17 @@ export global InstrumentsUi {
             // The deck keeps the kit it last had; KIT on the deck changes it.
             Controls.set-value(Controls.resolve("[Groove" + (deck + 1) + "]", "enabled"), 1);
         } else if item >= 2000 && item < 3000 {
-            Controls.set-value(Controls.resolve("[Instrument1]", "instrument"), Math.mod(item, 1000) + 1);
-            Controls.set-value(Controls.resolve("[Channel" + (deck + 1) + "]", "live_input"), 3);
+            // An instrument plugin takes the deck's slot, else the first free one;
+            // with all four busy the app asks which to swap.
+            if slot-for(deck) >= 0 {
+                drop-in(deck, slot-for(deck), item);
+            } else {
+                // Every slot is busy: ask which one it takes.
+                SlotSwap.deck = deck;
+                SlotSwap.item = item;
+                SlotSwap.open = true;
+                return;
+            }
         } else if item >= 5000 && item < 6000 {
             PresetUi.load(deck, Math.mod(item, 1000));
         } else if item >= 6000 && item < 7000 {
@@ -768,8 +845,8 @@ export global InstrumentsUi {
             // its settings.
             Controls.set-value(Controls.resolve("[Remix" + (deck + 1) + "]", "enabled"), 1);
         } else if item >= 9000 && item < 10000 {
-            // A hardware synth plays as the instrument: the app loads it
-            // (which unloads the plugin) and routes its audio input.
+            // A hardware synth plays in the first slot: the app loads it
+            // (which unloads the plugin there) and routes its audio input.
             HardwareUi.load(Math.mod(item, 1000));
             Controls.set-value(Controls.resolve("[Channel" + (deck + 1) + "]", "live_input"), 3);
         } else if item >= 13000 && item < 14000 {
