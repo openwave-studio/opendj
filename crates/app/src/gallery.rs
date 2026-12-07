@@ -442,7 +442,7 @@ pub fn open_link(app: &AppWindow, url: &str) {
 /// The slug of an `opendj://skin/<slug>` link.
 pub fn link_slug(url: &str) -> Option<String> {
     let rest = url.trim().strip_prefix("opendj://skin/")?;
-    let slug = rest.trim_end_matches('/').split(['?', '#']).next()?;
+    let slug = rest.split(['?', '#']).next()?.trim_end_matches('/');
     valid_slug(slug).then(|| slug.to_string())
 }
 
