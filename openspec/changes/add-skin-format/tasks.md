@@ -9,7 +9,7 @@
 
 ## 2. Skins
 
-- [ ] 2.1 Skin loader: `Skins/` folders and `.opendjskin` zips, `skin.toml` manifest and scheme files over a Dark or Light base, unknown names reported; read at start and when the window regains focus
+- [x] 2.1 Skin loader: `Skins/` folders and `.opendjskin` zips, `skin.toml` manifest and scheme files over a Dark or Light base, unknown names reported; read at start and when the window regains focus
 - [ ] 2.2 Settings › Layouts › Appearance: preferred skins for Dark, Light, High contrast dark and light with previews and warnings, Match system across them, Make a copy (every token plus tweaks, shows the folder), saved and restored
 - [ ] 2.3 My tweaks: `my-tweaks.toml` for all skins or one, reset per value, Brightness/Contrast/Tint sliders, the accent picker writing into it
 - [ ] 2.4 Inspect skin mode (token names and values under the pointer, click to copy) and safe start (Shift at launch, `--default-skin`)

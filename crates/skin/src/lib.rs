@@ -7,9 +7,11 @@
 
 mod apply;
 mod base;
+mod pack;
 mod style;
 
 pub use base::{resolve_with, shift, Overrides, BASES};
+pub use pack::{load, parse_scheme, scan, Scheme, Skin, EXTENSION, MAX_ZIP, SKIN_API};
 pub use style::{builtin_style, parse_style, resolve_style, STYLE_NAMES};
 
 pub use apply::NAMES;

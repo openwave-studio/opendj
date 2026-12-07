@@ -81,13 +81,13 @@ list-selection = "#2f5fa8"
 
 [style]
 radius = 2
-knob-arc-width = 2.5
+arc-width = 1.5
 ```
 
 - Token names are the `Theme` property names in `crates/app/ui/theme.slint`. The token table in Rust is the one list of them; the JSON Schema and **Make a copy** are generated from it, so they can't drift.
 - A scheme's `base` can differ from the skin's (a skin can have a dark and a light scheme).
 - Unknown names, wrong value types and bad colours are warnings: the rest of the scheme applies.
-- The chosen skin and scheme are saved as `skin = "<id>"` and `skin_scheme = "<name>"`. If the skin is gone at start, openDJ falls back to Dark or Light, whichever was the skin's base.
+- If the chosen skin is gone at start, openDJ falls back to the built-in Dark or Light for that appearance.
 - The accent picker still works on top of a skin: a picked accent wins over the scheme's, and **Skin accent** goes back to it.
 
 ## Base colours and derived tokens
@@ -132,6 +132,8 @@ knob-arc-width = 2.5
 - At start and when the window regains focus, openDJ lists `Skins/`: folders with a `skin.toml`, and `.opendjskin` zips (read in memory, never unpacked).
 - A zip over 20 MB, or a file in it with `..` or an absolute path, is refused with a warning.
 - Rust parses the active scheme over the base table and sets every `Theme` token in one pass.
+- The choice for each appearance is saved as `skin_dark` / `skin_light` (then the high-contrast pair) = `{"id": …, "scheme": …}`; a scheme whose base doesn't match that appearance is skipped. A focus change re-reads the folder only when a file in it changed.
+- A skin made for a newer `skin_api` is refused; two skins with one id keep the first by file name.
 
 ## Validator
 

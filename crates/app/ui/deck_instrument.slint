@@ -1593,7 +1593,7 @@ component KnobPageStepper inherits Rectangle {
 component GuitarViewSwitch inherits Rectangle {
     height: 22px;
     min-width: row.preferred-width;
-    border-radius: 5px;
+    border-radius: Theme.corner(5px);
     border-width: 1px;
     border-color: Theme.n-3a3a3d;
     background: Theme.n-141416;
@@ -1682,7 +1682,7 @@ export component GuitarRack inherits Rectangle {
     property <bool> oct-up: value("guitar_oct_shift") > 0;
     property <int> oct-mix-index: Controls.resolve("[Instrument1]", "guitar_oct_mix");
     property <float> oct-mix: value("guitar_oct_mix");
-    border-radius: 8px;
+    border-radius: Theme.corner(8px);
     background: Theme.well;
     border-width: 1px;
     border-color: root.hue.with-alpha(0.55);
@@ -1715,7 +1715,7 @@ export component GuitarRack inherits Rectangle {
             }
             Rectangle {
                 width: root.scope-width;
-                border-radius: 14px;
+                border-radius: Theme.corner(14px);
                 background: Theme.f-08080a;
                 border-width: 1px;
                 border-color: root.hue.with-alpha(0.6);
@@ -1726,7 +1726,7 @@ export component GuitarRack inherits Rectangle {
                     y: 1px;
                     width: parent.width - 2px;
                     height: parent.height - 2px;
-                    border-radius: 13px;
+                    border-radius: Theme.corner(13px);
                     clip: true;
                     InstrumentScope { tint: root.hue; full: true; width: parent.width; height: parent.height; }
                 }
@@ -1747,7 +1747,7 @@ export component GuitarRack inherits Rectangle {
                     Rectangle {
                         width: root.narrow ? 60px : 80px;
                         height: 5px;
-                        border-radius: 2.5px;
+                        border-radius: Theme.corner(2.5px);
                         background: Theme.n-2a2a2d;
                         clip: true;
                         Rectangle {
@@ -1816,14 +1816,14 @@ export component GuitarRack inherits Rectangle {
                 Rectangle {
                     width: min(560px, root.width * 0.7);
                     height: 18px;
-                    Rectangle { y: 5px; height: 8px; border-radius: 4px; background: Theme.n-2a2a2d; }
+                    Rectangle { y: 5px; height: 8px; border-radius: Theme.corner(4px); background: Theme.n-2a2a2d; }
                     Rectangle { x: (parent.width - self.width) / 2; width: 3px; background: root.in-tune ? Theme.f-30d158 : Theme.text-dim; }
                     if root.heard: Rectangle {
                         x: (parent.width - self.width) * (0.5 + clamp(root.cents, -50, 50) / 100);
                         y: 2px;
                         width: 12px;
                         height: 14px;
-                        border-radius: 4px;
+                        border-radius: Theme.corner(4px);
                         background: root.in-tune ? Theme.f-30d158 : Theme.f-ffb347;
                     }
                 }
@@ -1859,7 +1859,7 @@ export component GuitarRack inherits Rectangle {
                         Rectangle {
                             width: 7px;
                             height: 7px;
-                            border-radius: 3.5px;
+                            border-radius: Theme.corner(3.5px);
                             background: root.gate-on ? Theme.accent : Theme.n-6a6a70;
                             drop-shadow-blur: root.gate-on ? Theme.glow-blur : 0px;
                             drop-shadow-color: Theme.glow;
@@ -1924,7 +1924,7 @@ export component GuitarRack inherits Rectangle {
                     for shift[i] in ["-1", "+1"]: Rectangle {
                         property <bool> picked: (i == 1) == root.oct-up;
                         width: 34px;
-                        border-radius: 3px;
+                        border-radius: Theme.corner(3px);
                         background: picked ? Theme.accent : sta.has-hover ? Theme.n-2a2a2d : Theme.n-222225;
                         Text { text: shift; color: parent.picked ? Theme.f-1b1230 : Theme.text; font-size: 10px; font-weight: 600; }
                         sta := TouchArea {
@@ -1939,9 +1939,9 @@ export component GuitarRack inherits Rectangle {
                         horizontal-stretch: 1;
                         Rectangle {
                             height: 5px;
-                            border-radius: 2.5px;
+                            border-radius: Theme.corner(2.5px);
                             background: Theme.n-2a2a2d;
-                            Rectangle { x: 0; width: parent.width * clamp(root.oct-mix, 0, 1); border-radius: 2.5px; background: Theme.accent.with-alpha(root.oct-on ? 0.9 : 0.4); }
+                            Rectangle { x: 0; width: parent.width * clamp(root.oct-mix, 0, 1); border-radius: Theme.corner(2.5px); background: Theme.accent.with-alpha(root.oct-on ? 0.9 : 0.4); }
                         }
                         mta := TouchArea {
                             mouse-cursor: pointer;
@@ -1975,7 +1975,7 @@ export component GuitarRack inherits Rectangle {
                         background: @radial-gradient(circle, Theme.n-2a2a2d 0%, Theme.n-141416 100%);
                         drop-shadow-blur: root.eq-on ? 10px : 0px;
                         drop-shadow-color: Theme.accent.with-alpha(0.35);
-                        Rectangle { width: 9px; height: 9px; border-radius: 4.5px; background: root.eq-on ? Theme.accent : Theme.n-6a6a70; }
+                        Rectangle { width: 9px; height: 9px; border-radius: Theme.corner(4.5px); background: root.eq-on ? Theme.accent : Theme.n-6a6a70; }
                         eta := TouchArea { mouse-cursor: pointer; clicked => { root.toggle("guitar_eq"); } }
                     }
                 }
