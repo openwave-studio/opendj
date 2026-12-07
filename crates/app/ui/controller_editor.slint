@@ -117,6 +117,10 @@ export global ControllerEditor {
     in property <bool> original: true;
     // A USB HID mapping: all script, shown but never changed.
     in property <bool> hid;
+    // What kind of controller it is (Decks, Keys, Pads, …): sets where its
+    // browse controls start and its card in Settings › Controllers.
+    in property <[string]> categories;
+    in property <int> category;
     // A dialog over the editor: 0 none, 1 a name to type, 2 a question,
     // 3 a report to read (an import's).
     in property <int> dialog;
@@ -229,6 +233,7 @@ export global ControllerEditor {
     callback reopen();
     callback pick(index: int);
     callback pick-version(index: int);
+    callback set-category(index: int);
     callback dialog-done(ok: bool);
     callback part-clicked(id: string);
     callback row-clicked(tab: int, index: int);
@@ -1052,15 +1057,15 @@ export global LightEdit {
 // A colour name's swatch.
 global LightColors {
     public pure function of(name: string) -> color {
-        if name == "red" { return #ff453a; }
-        if name == "amber" || name == "orange" { return #ff9f0a; }
-        if name == "yellow" { return #ffd60a; }
-        if name == "green" { return #30d158; }
-        if name == "blue" { return #0a84ff; }
-        if name == "cyan" { return #64d2ff; }
-        if name == "pink" { return #ff375f; }
-        if name == "purple" { return #bf5af2; }
-        return #e5e5ea;
+        if name == "red" { return Theme.led-red; }
+        if name == "amber" || name == "orange" { return Theme.led-amber; }
+        if name == "yellow" { return Theme.led-yellow; }
+        if name == "green" { return Theme.led-green; }
+        if name == "blue" { return Theme.led-blue; }
+        if name == "cyan" { return Theme.led-cyan; }
+        if name == "pink" { return Theme.led-pink; }
+        if name == "purple" { return Theme.led-purple; }
+        return Theme.led-other;
     }
 }
 
@@ -1323,6 +1328,20 @@ export component ControllerEditorOverlay inherits Rectangle {
                         choices: ControllerEditor.versions;
                         chosen: ControllerEditor.version;
                         picked(i) => { ControllerEditor.pick-version(i); }
+                    }
+                }
+                Rectangle { width: 4px; }
+                FieldLabel { text: "KIND"; }
+                VerticalLayout {
+                    alignment: center;
+                    MenuField {
+                        title: "Kind";
+                        width: 130px;
+                        menu-width: 170px;
+                        text: ControllerEditor.categories[ControllerEditor.category];
+                        choices: ControllerEditor.categories;
+                        chosen: ControllerEditor.category;
+                        picked(i) => { ControllerEditor.set-category(i); }
                     }
                 }
                 VerticalLayout {

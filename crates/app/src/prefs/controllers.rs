@@ -1,11 +1,12 @@
 //! Settings › Controllers: the connected controllers and their mappings.
 
 use super::*;
+use opendj_controllers::browse::Category;
 
 impl Prefs {
-    /// Settings › Controllers: the controllers openDJ has a mapping for,
-    /// and any others added; the rest wait under Add a controller.
-    /// Settings › Controllers: each controller, then MIDI Clock.
+    /// Settings › Controllers: the controllers plugged in, in a card for
+    /// each kind (Decks, Keys, Pads, …), then reconnecting and adding
+    /// mappings.
     pub(super) fn controller_items(&mut self) -> Vec<PrefItem> {
         let Some(c) = &self.controllers else {
             return vec![item(
@@ -23,9 +24,9 @@ impl Prefs {
         ports.sort_by_key(|p| is_system_port(&p.name));
         let quick = quick_maps();
         let open = self.open_controller.clone();
-        let mut items: Vec<PrefItem> = ports
+        let mut kinds: Vec<(Category, Vec<PrefItem>)> = ports
             .iter()
-            .flat_map(|port| {
+            .map(|port| {
                 let choice = c.choice(&port.name);
                 let matched = c.auto_mapping(&port.name);
                 let mut choices = vec![match &matched {
@@ -126,16 +127,32 @@ impl Prefs {
                         _ => {}
                     }
                 }
-                rows
+                (port.category, rows)
             })
             .collect();
-        if items.is_empty() {
+        // A card for each kind, in the kinds' order; within a kind, as
+        // plugged in (the computer's own ports last).
+        kinds.sort_by_key(|(k, _)| Category::ALL.iter().position(|c| c == k));
+        let mut items: Vec<PrefItem> = Vec::new();
+        let mut last = None;
+        for (kind, rows) in kinds {
+            if last != Some(kind) {
+                items.push(item("", HEADING, kind.label(), ""));
+                last = Some(kind);
+            }
+            items.extend(rows);
+        }
+        let none = items.is_empty();
+        if none {
             items.push(item(
                 "",
                 NOTE,
                 "No controllers",
                 "Plug in a MIDI or HID controller and it shows up here within a second or so.",
             ));
+        }
+        if !none {
+            items.push(item("", HEADING, "More", ""));
         }
         // When one doesn't show up or stops answering (after the computer
         // slept, or a hub was unplugged): close them all and connect again.

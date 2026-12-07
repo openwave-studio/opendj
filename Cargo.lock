@@ -8243,6 +8243,7 @@ dependencies = [
  "opendj-push",
  "opendj-remote",
  "opendj-script",
+ "opendj-skin",
  "opendj-studio-engine",
  "opendj-ui",
  "opendj-waveform",
@@ -8514,6 +8515,14 @@ dependencies = [
  "pollster",
  "realfft",
  "safetensors 0.8.0",
+]
+
+[[package]]
+name = "opendj-skin"
+version = "0.9.8-dev"
+dependencies = [
+ "slint",
+ "toml 0.9.12+spec-1.1.0",
 ]
 
 [[package]]

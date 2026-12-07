@@ -100,13 +100,13 @@ impl Setup {
 }
 
 /// An audio input channel to pick: "M4 · In 4".
-fn input_label(device: &str, channel: u16) -> String {
+pub(crate) fn input_label(device: &str, channel: u16) -> String {
     format!("{} · In {}", short_device(device), channel + 1)
 }
 
 /// A device's name without its maker's long prefix: "MOTU M4" stays, a
 /// name like "Focusrite USB (Scarlett 2i2)" keeps what is in brackets.
-fn short_device(name: &str) -> &str {
+pub(crate) fn short_device(name: &str) -> &str {
     match (name.find('('), name.rfind(')')) {
         (Some(a), Some(b)) if b > a + 1 => &name[a + 1..b],
         _ => name,

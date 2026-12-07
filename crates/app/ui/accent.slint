@@ -122,6 +122,8 @@ export component AccentPicker inherits Rectangle {
                     border-radius: 6px;
                     clip: true;
                     background: hsv(root.hue, 1, 1);
+                    // The picker's own colours (white to hue, black, the hue bar and its white
+                    // rings) are what is being picked from, so they stay fixed in every skin.
                     Rectangle { background: @linear-gradient(90deg, #ffffff 0%, #ffffff00 100%); }
                     Rectangle { background: @linear-gradient(0deg, #000000 0%, #00000000 100%); }
                     Rectangle {

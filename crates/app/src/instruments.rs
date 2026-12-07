@@ -56,6 +56,9 @@ const MIDI_FX: i32 = 12;
 /// Session track items: `kind * TRACK_ITEM + index` (see the Session's
 /// `TrackDrop`, which reads the kind back the same way).
 const TRACK_ITEM: i32 = 100_000;
+/// The guitar (see `crate::guitar`): an audio input played through the
+/// deck's rig. A deck kind, numbered after the Session's.
+const GUITAR: i32 = 13;
 
 fn payload(kind: i32, index: i32) -> String {
     format!("{LIVE_PAYLOAD}{kind}:{index}")
@@ -65,7 +68,8 @@ fn payload(kind: i32, index: i32) -> String {
 fn parse(text: &str) -> Option<i32> {
     let (kind, index) = text.strip_prefix(LIVE_PAYLOAD)?.split_once(':')?;
     let (kind, index): (i32, i32) = (kind.parse().ok()?, index.parse().ok()?);
-    ((1..=LAST_KIND).contains(&kind) && (0..1000).contains(&index)).then_some(kind * 1000 + index)
+    (((1..=LAST_KIND).contains(&kind) || kind == GUITAR) && (0..1000).contains(&index))
+        .then_some(kind * 1000 + index)
 }
 
 /// The item a drag's text names that a Session track takes (an instrument
@@ -250,6 +254,7 @@ fn recent_key(s: &State, kind: i32, index: i32) -> Option<String> {
         KIT => Some("groove".into()),
         LOOPER => Some("looper".into()),
         REMIX => Some("remix".into()),
+        GUITAR => Some("guitar".into()),
         PLUGIN => s.plugins.get(i).map(|p| format!("plugin:{}", p.key)),
         HARDWARE => s.synths.get(i).map(|h| hardware_key(&h.id)),
         FX => session_effects().get(i).map(|n| format!("fx:{n}")),
@@ -1025,6 +1030,7 @@ fn entries(s: &State) -> Vec<Entry> {
         built_in(KIT, "Groove Box", "Drum machine", TINT_DRUMS),
         built_in(LOOPER, "Looper", "Looper", TINT_TOOLS),
         built_in(REMIX, "Remix", "Remix effects", TINT_TOOLS),
+        built_in(GUITAR, "Guitar", "Amp and pedals", TINT_INPUTS),
     ];
     let preferred = preferred_format();
     for g in plugin_groups(s) {
@@ -1845,7 +1851,8 @@ mod tests {
         assert_eq!(parse(&payload(REMIX, 0)), Some(8000));
         assert_eq!(parse(&payload(HARDWARE, 1)), Some(9001));
         assert_eq!(parse("opendj-row:3"), None);
-        assert_eq!(parse("opendj-live:10:0"), None);
+        assert_eq!(parse(&payload(GUITAR, 0)), Some(13000));
+        assert_eq!(parse("opendj-live:11:0"), None);
         assert_eq!(parse("opendj-live:1:x"), None);
     }
 
@@ -1944,6 +1951,7 @@ mod tests {
             [
                 "Looper",
                 "Remix",
+                "Guitar",
                 "Acid V",
                 "Vital",
                 "Jun-6 V",
@@ -1952,8 +1960,9 @@ mod tests {
             ]
         );
         let rows = filtered(&s).rows;
-        assert_eq!(rows[5].problem, "No input picked");
-        assert_eq!(rows[6].problem, "No inputs picked");
+        assert_eq!(rows[2].kind, GUITAR);
+        assert_eq!(rows[6].problem, "No input picked");
+        assert_eq!(rows[7].problem, "No inputs picked");
         // Makers match whatever their case.
         let listing = filtered(&s);
         let makers: Vec<&str> = facet(&listing.facets, "Maker")
@@ -2088,7 +2097,7 @@ mod tests {
         assert_eq!(listing.presets, 2);
         assert_eq!(
             count_text(CAT_INSTRUMENTS, rows.len(), 2),
-            "7 instruments · 2 presets"
+            "8 instruments · 2 presets"
         );
         // A preset's tags for the bar: its own, not its instrument's.
         let tags: Vec<String> = rows[jun + 1].tags.iter().map(|t| t.to_string()).collect();

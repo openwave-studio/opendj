@@ -116,6 +116,49 @@ The menu at the top left of the window switches layouts:
 The button at the bottom left of the window hides the decks for a compact
 view in 2-Deck and 4-Deck.
 
+## The Live Bar
+
+Switching layout never stops anything: decks 3 and 4 keep playing when you
+go from 4-Deck to 2-Deck, and so does the Session when you leave the Jam
+source. Whatever plays but isn't on screen shows in the **Live Bar**, a
+row over the library with **LIVE** in the middle. Decks sit on the side
+they sit on in 4-Deck (3 and 1 on the left, 2 and 4 on the right), and the
+Session gets a long chip on the far right, as wide as the side panel:
+
+- a chip for each deck playing that the layout doesn't show, with its
+  number in the deck's colour, the track or source it plays, a level meter
+  and **M** to mute it. Click it to switch to a layout that shows the deck
+  (4-Deck for decks 3 and 4).
+- **S** for the Session while it plays and the Jam source isn't open.
+  Click it to open the Jam source.
+- **I** for the instrument when it sounds through its own channel on no
+  deck. Click it to open the Jam source.
+
+With nothing to show, the Live Bar is hidden.
+
+### The Session on a deck
+
+The **▾** beside the Session chip plays the Session on a deck: **Play on
+Deck 1** to **4**. The Session then goes through that deck's channel, with
+its EQ, filter, effects, fader and meter, and its own channel goes quiet, so
+it is never heard twice. A deck with a track on it unloads it first. One
+deck plays the Session at a time: picking another deck moves it there.
+**Unload deck** gives the Session its own channel back.
+
+### A Session track on a deck
+
+A deck can also play one Session track, such as your synth on deck 2 while
+deck 1 plays a track. The track leaves the Session's mix and goes through the
+deck's channel. It stays in the Session, so its clips, devices and Push work
+as before. Its sends still feed the Session's reverb and delay.
+
+The deck's fader is the track's fader: moving it in the Session (or on
+Push) moves the deck's, and the other way round. Up to four tracks can be on
+decks at once, one per deck. With no deck playing a plug-in and the Session
+not on screen, MIDI keyboards play the first deck's MIDI Session track.
+Unloading the deck, deleting the track or closing the Session gives the
+track back to the Session.
+
 ## Your layouts
 
 The layout menu offers only **your layouts**. At first that's Player,

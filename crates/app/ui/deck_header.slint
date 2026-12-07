@@ -574,7 +574,7 @@ export component Header inherits Rectangle {
     property <string> played-note: DeckActions.played-notes[deck];
     property <int> instrument: InstrumentsUi.instrument();
     property <bool> instrument-ready: Controls.value(Controls.resolve("[Instrument1]", "input_configured"), Controls.tick) > 0;
-    property <string> live-name: InstrumentsUi.live-name(live,
+    property <string> live-name: live == InstrumentsUi.session-track-live ? InstrumentsUi.session-track-name(deck) : InstrumentsUi.live-name(live,
         instrument > 0 && instrument <= EffectList.instruments.length ? EffectList.instruments[instrument - 1] : "Instrument");
     property <int> hold-index: Controls.resolve(group, "seek_hold");
     property <int> position-index: Controls.resolve(group, "playposition");

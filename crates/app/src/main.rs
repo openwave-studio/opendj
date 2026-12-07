@@ -65,6 +65,7 @@ mod files;
 mod fm_algo;
 mod graphics;
 mod groove_box;
+mod guitar;
 mod hardware_synths;
 mod inbox;
 mod instrument_art;
@@ -120,6 +121,7 @@ mod sampler;
 mod sandbox;
 mod scrobble;
 mod session;
+mod session_decks;
 mod settings;
 mod shortcuts;
 mod shutdown;
@@ -634,17 +636,12 @@ pub(crate) const LITE_LAYOUT: i32 = 4;
 /// layouts are redone: the code stays, the menu, its chooser and
 /// controllers leave it out, and a saved 2-Deck Basic opens 2-Deck.
 pub(crate) const LITE_OFFERED: bool = false;
-/// The layouts openDJ Lite offers: 2-Deck and Player.
-pub(crate) const LITE_LAYOUTS: [i32; 2] = [0, 1];
 /// The last layout the menu and controllers can pick.
 const LAST_LAYOUT: i32 = LITE_LAYOUT;
 
 /// Whether `layout` is one the menu and controllers offer: Prep and
 /// 2-Deck Basic only while they are offered.
 fn layout_offered(layout: i32) -> bool {
-    if edition::LITE {
-        return LITE_LAYOUTS.contains(&layout);
-    }
     (0..=LAST_LAYOUT).contains(&layout)
         && (layout != PREP_LAYOUT || PREP_OFFERED)
         && (layout != LITE_LAYOUT || LITE_OFFERED)
@@ -958,6 +955,7 @@ fn run(graphics: Rc<graphics::Choice>) -> Result<(), Box<dyn std::error::Error>>
     presets::install(&app, engine.clone(), registry.clone());
     instrument_knobs::install(&app, engine.clone());
     let _hardware_synths = hardware_synths::install(&app, engine.clone(), registry.clone());
+    guitar::install(&app, engine.clone(), registry.clone());
     let _knob_page = instrument_knobs::follow_page(&app, &registry);
     let _fm_algo = fm_algo::follow(&app, &registry);
     let _preset_keys = presets::follow_controllers(&app);
@@ -1275,6 +1273,7 @@ fn run(graphics: Rc<graphics::Choice>) -> Result<(), Box<dyn std::error::Error>>
         opendj_controllers::jog_feel::set_feel(&key, feel);
     }
     opendj_controllers::routing::load_deck_choices(settings::controller_decks());
+    opendj_controllers::browse::load_chosen_categories(settings::controller_kinds());
     // Controllers with screens (the DDJ-FLX10's jogs) draw the decks' waveforms.
     {
         let loaded = engine.loaded_tracks();
