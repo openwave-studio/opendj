@@ -229,7 +229,9 @@ mod tests {
     fn rms(bytes: &[u8]) -> f64 {
         let n = bytes.len() / 3;
         let sum: f64 = bytes
-            .chunks_exact(3)
+            .as_chunks::<3>()
+            .0
+            .iter()
             .map(|b| {
                 let v = i32::from_le_bytes([0, b[0], b[1], b[2]]) >> 8;
                 (v as f64 / 8_388_607.0).powi(2)
