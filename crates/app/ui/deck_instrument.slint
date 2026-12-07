@@ -251,12 +251,12 @@ component InstrumentScope inherits Rectangle {
         for f in [0.0814, 0.1917, 0.3021, 0.4480, 0.5585, 0.6689, 0.8148, 0.9252]: Rectangle {
             x: parent.width * f;
             width: 1px;
-            background: #ffffff12;
+            background: Theme.scope-grid;
         }
         for share in [0.667, 0.333]: Rectangle {
             y: root.level-y(share);
             height: 1px;
-            background: #ffffff0d;
+            background: Theme.scope-level;
         }
     }
     if !freq: Rectangle { y: parent.height / 2; height: 1px; background: Theme.n-26262a; }
@@ -296,7 +296,7 @@ component InstrumentScope inherits Rectangle {
         y: -self.stroke-width / 2;
         width: parent.width + self.stroke-width;
         height: parent.height + self.stroke-width;
-        stroke: root.bars ? #ffffffcc : root.tint;
+        stroke: root.bars ? Theme.scope-bars-line : root.tint;
         stroke-width: root.bars ? 1.5px : root.line-width;
         commands: InstrumentsUi.scope-line;
     }
@@ -306,7 +306,7 @@ component InstrumentScope inherits Rectangle {
             x: min(parent.width * mark.at + 2px, parent.width - 10px - self.width);
             y: parent.height - self.height - 1px;
             text: mark.text;
-            color: #ffffff73;
+            color: Theme.scope-label;
             font-size: 7px;
             font-weight: 600;
         }

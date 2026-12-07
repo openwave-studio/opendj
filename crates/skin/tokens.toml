@@ -1028,6 +1028,126 @@ light = "#a58ae8"
 dark = "#f2cf6a"
 light = "#f2cf6a"
 
+[session-well]
+dark = "#0b0c0d"
+light = "#c8c8d4"
+
+[session-thumb]
+dark = "#c9cacd"
+light = "#5d5b69"
+
+[session-queued]
+dark = "#ffd166"
+light = "#ffd166"
+
+[session-solo]
+dark = "#5d8cc9"
+light = "#5d8cc9"
+
+[session-ink]
+dark = "#101112"
+light = "#101112"
+
+[session-progress]
+dark = "#101112aa"
+light = "#101112aa"
+
+[session-tag]
+dark = "#10111259"
+light = "#10111259"
+
+[session-tag-fill]
+dark = "#10111266"
+light = "#10111266"
+
+[session-kind]
+dark = "#10111299"
+light = "#10111299"
+
+[session-warning]
+dark = "#ffb340"
+light = "#ffb340"
+
+[session-meter-low]
+dark = "#4fc36a"
+light = "#4fc36a"
+
+[session-meter-mid]
+dark = "#7ee08a"
+light = "#7ee08a"
+
+[session-meter-high]
+dark = "#ffd166"
+light = "#ffd166"
+
+[session-meter-peak]
+dark = "#ff6b6b"
+light = "#ff6b6b"
+
+[scrim]
+dark = "#00000066"
+light = "#00000066"
+
+[scrim-deep]
+dark = "#00000088"
+light = "#00000088"
+
+[scope-grid]
+dark = "#ffffff12"
+light = "#ffffff12"
+
+[scope-level]
+dark = "#ffffff0d"
+light = "#ffffff0d"
+
+[scope-bars-line]
+dark = "#ffffffcc"
+light = "#ffffffcc"
+
+[scope-label]
+dark = "#ffffff73"
+light = "#ffffff73"
+
+[led-red]
+dark = "#ff453a"
+light = "#ff453a"
+
+[led-amber]
+dark = "#ff9f0a"
+light = "#ff9f0a"
+
+[led-yellow]
+dark = "#ffd60a"
+light = "#ffd60a"
+
+[led-green]
+dark = "#30d158"
+light = "#30d158"
+
+[led-blue]
+dark = "#0a84ff"
+light = "#0a84ff"
+
+[led-cyan]
+dark = "#64d2ff"
+light = "#64d2ff"
+
+[led-pink]
+dark = "#ff375f"
+light = "#ff375f"
+
+[led-purple]
+dark = "#bf5af2"
+light = "#bf5af2"
+
+[led-other]
+dark = "#e5e5ea"
+light = "#e5e5ea"
+
+[track-color-picture]
+dark = "#4a90e2"
+light = "#4a90e2"
+
 [f-0c0c0e]
 dark = "#0c0c0e"
 light = "#0c0c0e"
