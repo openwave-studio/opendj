@@ -45,7 +45,7 @@ None.
 
 - Layer 3, assets (SVG icons, knob faces, fader caps, fonts), layer 4, layouts built from parts with typed options, and layer 5, `.slint` widgets through `slint-interpreter`. `design.md` sets out how they fit the same package; each gets its own change after 1.0. Showing and hiding deck sections stays in add-layout-customization, which layer 4 later builds on.
 - openDJ Studio's skin loader and token table: the format reserves `app = "studio"`, and Studio keeps its own theme until a later change.
-- A skins directory on opendj.app, double-click install, Export as `.opendjskin` and preview rendering.
+- The skins gallery on opendj.app and Get skins in Settings (add-skin-gallery), double-click install and Export as `.opendjskin`.
 - Typed skin options, layouts per deck, stackable tweak files and an in-app skin builder.
 - Colour-blindness checks for deck and cue colours, and a bundled high-contrast skin.
 - Waveform colours, which keep their own setting.
