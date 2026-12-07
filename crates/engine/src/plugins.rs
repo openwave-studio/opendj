@@ -20,6 +20,7 @@ use std::time::{Duration, Instant};
 
 use opendj_control::{ControlHandle, ControlRegistry};
 pub use opendj_plugin_host::display as plugin_display;
+pub use opendj_plugin_host::fm;
 pub use opendj_plugin_host::pd_patch;
 pub use opendj_plugin_host::presets as plugin_presets;
 pub use opendj_plugin_host::{
