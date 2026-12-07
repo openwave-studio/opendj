@@ -194,6 +194,7 @@ Released so far: v0.1.0 and v0.2.0 (2026-10-15, 2026-10-20) and v0.3.0 (prepared
 
 ## v1.x · after 1.0
 
+- [add-skin-assets](changes/add-skin-assets/proposal.md) (skin layer 3: every icon named and stored as SVG, skins replace icons by name, knob/fader/jog faces and open-licence fonts, with SVG safety checks; a user request, issue #1457, 2026-12-07)
 - [add-karaoke](changes/add-karaoke/proposal.md)
 - [add-library-cloud-sync](changes/add-library-cloud-sync/proposal.md)
 - [add-track-suggestions](changes/add-track-suggestions/proposal.md)
