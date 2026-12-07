@@ -62,7 +62,8 @@ export { SamplerUi, SamplerPad, SamplePack, SampleChoice } from "sampler.slint";
 export { ColumnUi, ListColumn, ListCue, ListText }
 export { Tour, TourSetup }
 export { MapMode }
-export { SessionUi, SessionTrack, SessionSlot } from "session.slint";
+export { SessionUi, SessionTrack, SessionSlot, SessionRecent, SessionDevice, SessionKnob } from "session.slint";
+import { SessionUi } from "session.slint";
 export { PrepUi }
 export { CueList, CueRow } from "cues.slint";
 export { ChecklistUi, CheckRow } from "checklist.slint";
@@ -645,6 +646,20 @@ export component AppWindow inherits Window {
             // ⇧⌘M (Ctrl+Shift+M on Linux and Windows): the mini player.
             if (e.text == "m" || e.text == "M") && e.modifiers.control && e.modifiers.shift && !e.modifiers.alt && !Preferences.open {
                 mini-player();
+                return accept;
+            }
+            // ⌘S and ⇧⌘S (Ctrl+S, Ctrl+Shift+S): save the Session; ⌘O
+            // (Ctrl+O) opens one or a Live set.
+            if (e.text == "s" || e.text == "S") && e.modifiers.control && !e.modifiers.alt && !Preferences.open && SessionUi.open {
+                if e.modifiers.shift {
+                    SessionUi.save-as();
+                } else {
+                    SessionUi.save();
+                }
+                return accept;
+            }
+            if (e.text == "o" || e.text == "O") && e.modifiers.control && !e.modifiers.shift && !e.modifiers.alt && !Preferences.open {
+                SessionUi.open-set();
                 return accept;
             }
             // ⌘L (Ctrl+L): MIDI Map on and off.

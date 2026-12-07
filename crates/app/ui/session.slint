@@ -4,10 +4,13 @@
 //
 // It looks as openDJ Studio's session view does (crates/studio/ui): the
 // same columns, clip slots, stop row, strips and Main column, so a set
-// reads the same in both. Studio's sends and returns aren't here.
+// reads the same in both. A new Session has returns A (reverb) and B
+// (delay), with a send knob for each on every track; a Live set's own
+// returns don't come in yet.
 
-import { Theme, CloseIcon } from "theme.slint";
+import { Theme } from "theme.slint";
 import { SwitchPill } from "pills.slint";
+import { TipWatch } from "controls.slint";
 
 export struct SessionTrack {
     name: string,
@@ -27,6 +30,52 @@ export struct SessionTrack {
     pan-text: string,
     mute: bool,
     solo: bool,
+    // Sends to returns A and B, 0..1.
+    send-a: float,
+    send-b: float,
+    // What it plays in place of what the set asks for ("Built-in Bass"),
+    // empty when it plays the set's own sound.
+    stand-in: string,
+    // What doesn't sound as the set saved it: one line each (plug-ins
+    // missing, failed or in another format, devices skipped, files not
+    // found). Empty when all is there.
+    warning: string,
+    // A plug-in is still starting.
+    loading: bool,
+    // Its devices in signal order ("Arpeggiator › Serum › Reverb").
+    devices: string,
+}
+
+// A knob on a device in the device bar: its name, where it sits (0..1),
+// its value as text, and whether it is a switch (a click steps it).
+export struct SessionKnob {
+    name: string,
+    text: string,
+    value: float,
+    bipolar: bool,
+    switch: bool,
+}
+
+// A device in the picked track's chain, as the device bar shows it.
+export struct SessionDevice {
+    name: string,
+    // "Built-in", "VST3", "AU", "CLAP", "Live".
+    kind: string,
+    on: bool,
+    // A plug-in: it has a window of its own.
+    plugin: bool,
+    // Loading, missing, failed: why it doesn't play as saved.
+    note: string,
+    knobs: [SessionKnob],
+}
+
+// A Live set in the Session menu's Recent list.
+export struct SessionRecent {
+    name: string,
+    // Its folder.
+    detail: string,
+    // The set open now.
+    current: bool,
 }
 
 // One clip slot. state: 0 empty, 1 a clip, 2 queued to start, 3 playing.
@@ -55,7 +104,29 @@ export global SessionUi {
     in property <float> main-level;
     // Goes up to bring the Jam source up.
     in-out property <int> show-request;
+    // The Jam view shows the Session.
+    in-out property <bool> shown;
+    // Returns A and B (name, colour, level, volume and mute count), or none.
+    in property <[SessionTrack]> returns;
+    // The Live sets opened lately, newest first (8 at most).
+    in property <[SessionRecent]> recent;
+    callback open-recent(index: int);
+    // macOS: shortcuts read ⌘ rather than Ctrl.
+    in property <bool> mac;
+    // ⌘S: saves to the Session's file, or asks for a name the first time.
+    callback save();
+    // ⇧⌘S: asks for a name to save under.
+    callback save-as();
+    // Asking for a name, what's wrong with the one given, and saving under it.
+    in-out property <bool> naming;
+    in property <string> name-error;
+    callback save-named(name: string);
     callback open-set();
+    // A blank Session: 2 MIDI tracks and 2 audio tracks.
+    callback new-session();
+    // The Session last open (or a new one the first time), when the Jam
+    // view shows with none open.
+    callback start-default();
     callback close-set();
     callback launch(track: int, scene: int);
     callback stop(track: int);
@@ -66,6 +137,41 @@ export global SessionUi {
     callback toggle-mute(track: int);
     callback toggle-solo(track: int);
     callback set-main-volume(position: float);
+    // A track's send to return `bus` (0 A, 1 B), 0..1.
+    callback set-send(track: int, bus: int, level: float);
+    // A drag from the Jam tree: the item it carries that a track takes
+    // (kind * 100000 + index, as the Jam tree's payload), or -1.
+    pure callback track-item(data: data-transfer) -> int;
+    // Puts item `item` (see track-item) on track `track`: an instrument
+    // takes the place of the track's, an effect goes at the chain's end.
+    callback drop-device(track: int, item: int);
+    // The track a drag from the Jam tree is over, or -1.
+    in-out property <int> drop-track: -1;
+    // The track picked by a click on its header: the track keys act on
+    // it. -1 for none.
+    in-out property <int> focus-track: -1;
+    // The track whose name is being edited, or -1.
+    in-out property <int> renaming: -1;
+    // A copied or cut track waits to be pasted.
+    in property <bool> can-paste;
+    // The track colours, 14 to a row.
+    in property <[color]> palette;
+    // "cut", "copy", "paste", "duplicate", "delete", "insert-audio" or
+    // "insert-midi", on track `track` (a new track goes after it).
+    callback track-action(track: int, action: string);
+    callback rename-track(track: int, name: string);
+    // The device bar: the chain of track `device-track` (the picked one).
+    in property <int> device-track: -1;
+    in property <[SessionDevice]> devices;
+    callback device-on(device: int, on: bool);
+    callback device-remove(device: int);
+    callback device-window(device: int);
+    // Knob `knob` of device `device` to `value` (0..1); a switch steps.
+    callback device-knob(device: int, knob: int, value: float);
+    callback device-switch(device: int, knob: int);
+    callback set-track-color(track: int, index: int);
+    callback set-return-volume(bus: int, position: float);
+    callback toggle-return-mute(bus: int);
 }
 
 // Studio's colours, from openDJ's theme where it has them.
@@ -94,6 +200,8 @@ component Knob inherits Rectangle {
     in property <bool> bipolar;
     in property <length> size: 24px;
     in property <color> tint: Theme.accent;
+    // The ring the value arc runs along.
+    in property <color> ring: Look.line;
     callback changed(float);
     property <float> start-value;
     property <angle> a0: 135deg;
@@ -118,7 +226,7 @@ component Knob inherits Rectangle {
         height: size;
         viewbox-width: 36;
         viewbox-height: 36;
-        stroke: Look.line;
+        stroke: ring;
         stroke-width: 3px;
         commands: "M " + (18 + 14 * cos(135deg)) + " " + (18 + 14 * sin(135deg))
             + " A 14 14 0 1 1 " + (18 + 14 * cos(45deg)) + " " + (18 + 14 * sin(45deg));
@@ -256,9 +364,41 @@ component SmallButton inherits Rectangle {
     ta := TouchArea { clicked => { root.clicked(); } }
 }
 
-// A mixer strip as Studio's, without its sends and arm: pan, the fader
-// with its meter, and the track activator (its number: off mutes) and solo.
+// A mixer strip as Studio's, without its arm: sends A and B (when the
+// set has returns), pan, the fader with its meter, and the track
+// activator (its number: off mutes) and solo.
+// Takes a device dragged from the Jam tree onto track `track`. Fills its
+// parent; an AUDIO track takes no instrument or MIDI effect.
+component TrackDrop inherits DropArea {
+    in property <int> track;
+    in property <bool> audio;
+    pure function takes(item: int) -> bool {
+        // Instrument plugins (2), their presets (5) and MIDI effects (12)
+        // need a MIDI track.
+        item >= 0 && !(audio && (floor(item / 100000) == 2 || floor(item / 100000) == 5 || floor(item / 100000) == 12))
+    }
+    can-drop(e) => { takes(SessionUi.track-item(e.data)) ? DragAction.copy : DragAction.none }
+    changed has-drag => {
+        if self.has-drag {
+            SessionUi.drop-track = track;
+        } else if SessionUi.drop-track == track {
+            SessionUi.drop-track = -1;
+        }
+    }
+    dropped(e) => {
+        SessionUi.drop-track = -1;
+        if takes(SessionUi.track-item(e.data)) {
+            SessionUi.drop-device(track, SessionUi.track-item(e.data));
+        }
+        DragAction.copy
+    }
+}
+
 component Strip inherits Rectangle {
+    in property <bool> has-sends;
+    in property <float> send-a;
+    in property <float> send-b;
+    callback send-changed(int, float);
     in property <color> tint;
     in property <string> number;
     in property <float> level;
@@ -277,7 +417,36 @@ component Strip inherits Rectangle {
     VerticalLayout {
         padding: 4px;
         spacing: 2px;
-        if has-pan: HorizontalLayout {
+        // Sends A and B beside the pan knob, on one row.
+        if has-sends: HorizontalLayout {
+            alignment: center;
+            spacing: -10px;
+            Knob {
+                size: 20px;
+                value: root.send-a;
+                label: "A";
+                display: round(root.send-a * 100) + "%";
+                tint: Theme.lilac;
+                changed(v) => { root.send-changed(0, v); }
+            }
+            Knob {
+                size: 20px;
+                value: root.send-b;
+                label: "B";
+                display: round(root.send-b * 100) + "%";
+                tint: Theme.lilac;
+                changed(v) => { root.send-changed(1, v); }
+            }
+            if has-pan: Knob {
+                size: 20px;
+                bipolar: true;
+                value: root.pan;
+                display: root.pan-text;
+                label: "Pan";
+                changed(v) => { root.pan-changed(v); }
+            }
+        }
+        if has-pan && !has-sends: HorizontalLayout {
             alignment: center;
             Knob {
                 size: 22px;
@@ -373,6 +542,46 @@ component ClipSlot inherits Rectangle {
     ta := TouchArea { clicked => { root.launch(); } }
 }
 
+// A line of the Session menu.
+component SessionMenuItem inherits Rectangle {
+    in property <string> text;
+    in property <string> detail;
+    in property <string> key;
+    in property <bool> current;
+    in property <bool> strong;
+    callback clicked();
+    height: 24px;
+    border-radius: 4px;
+    background: ta.has-hover ? Theme.panel-raised.brighter(0.3) : current ? Look.select : transparent;
+    HorizontalLayout {
+        padding-left: 8px;
+        padding-right: 8px;
+        spacing: 7px;
+        Rectangle {
+            width: 6px;
+            Rectangle { width: 6px; height: 6px; border-radius: 3px; background: current ? Theme.lilac : transparent; }
+        }
+        Text {
+            text: root.text;
+            color: strong ? Theme.lilac-text : Theme.text;
+            font-size: 12px;
+            font-weight: strong ? 600 : 400;
+            vertical-alignment: center;
+            overflow: elide;
+        }
+        Text {
+            text: root.detail;
+            color: Look.faint;
+            font-size: 10px;
+            vertical-alignment: center;
+            overflow: elide;
+            horizontal-stretch: 1;
+        }
+        if key != "": Text { text: key; color: Theme.text-dim; font-size: 10px; vertical-alignment: center; }
+    }
+    ta := TouchArea { mouse-cursor: pointer; clicked => { root.clicked(); } }
+}
+
 // The set's tracks as Studio's session view lays them out: a column each,
 // with its header, clips, stop button and strip; Main on the right with the
 // scenes, Stop all and the set's main fader (the Session channel's own
@@ -383,9 +592,18 @@ export component SessionGrid inherits Rectangle {
     property <length> col-w: 128px;
     property <length> main: 104px;
     property <length> gap: 2px;
-    property <length> head: 24px;
+    // The name row, and the track's devices under it.
+    property <length> head: 38px;
+    // Where the track menu opens, and for which track.
+    property <int> menu-track: -1;
+    property <length> menu-x;
+    property <length> menu-y;
     property <length> row-h: 22px;
-    property <length> title: 30px;
+    // What didn't come in from a Live set, over the grid (the name and the
+    // menu are on the Jam view's header).
+    property <length> title: SessionUi.note != "" ? 24px : 0px;
+    property <int> returns: SessionUi.returns.length;
+    property <length> ret-w: 96px;
     // At least about four scenes, the strips taking the rest.
     property <length> mixer: clamp(self.height - title - head - 6 * (row-h + gap), 112px, 186px);
     property <length> mixer-y: self.height - mixer;
@@ -394,51 +612,25 @@ export component SessionGrid inherits Rectangle {
     property <length> clips-h: stop-y - gap - clips-y;
     property <length> tracks-end: count * (col-w + gap);
     property <length> main-x: self.width - main;
+    // Returns A and B, left of Main.
+    property <length> returns-x: main-x - returns * (ret-w + gap);
     background: Look.bg;
-    // The set's name, what didn't come in, and opening and closing.
-    HorizontalLayout {
+    if title > 0: Text {
+        x: 8px;
         y: 0;
+        width: parent.width - 16px;
         height: title;
-        padding-left: 8px;
-        padding-right: 6px;
-        padding-top: 3px;
-        padding-bottom: 3px;
-        spacing: 8px;
-        Text {
-            text: SessionUi.name;
-            color: Theme.text;
-            font-size: 13px;
-            font-weight: 600;
-            vertical-alignment: center;
-            overflow: elide;
-        }
-        Text {
-            text: SessionUi.note;
-            color: Look.dim;
-            font-size: 11px;
-            vertical-alignment: center;
-            overflow: elide;
-            horizontal-stretch: 1;
-        }
-        SwitchPill {
-            text: "Open…";
-            font-size: 11px;
-            on: false;
-            clicked => { SessionUi.open-set(); }
-        }
-        Rectangle {
-            width: 24px;
-            border-radius: 6px;
-            background: cta.has-hover ? Theme.control : transparent;
-            CloseIcon { size: 11px; color: cta.has-hover ? Theme.text : Look.dim; }
-            cta := TouchArea { mouse-cursor: pointer; clicked => { SessionUi.close-set(); } }
-        }
+        text: SessionUi.note;
+        color: Look.dim;
+        font-size: 11px;
+        vertical-alignment: center;
+        overflow: elide;
     }
     // Tracks, scrolling sideways when there are more than fit.
     tracks := Flickable {
         x: 0;
         y: title;
-        width: main-x - gap;
+        width: returns-x - gap;
         height: root.height - title;
         content-width: max(self.width, tracks-end);
         interactive: false;
@@ -447,12 +639,50 @@ export component SessionGrid inherits Rectangle {
             width: col-w;
             height: parent.height;
             background: Look.panel.with-alpha(0.5);
-            // Header.
+            TrackDrop { track: i; audio: t.kind == "AUDIO"; }
+            // Header: a click picks the track, a right-click opens its
+            // menu, a double-click renames it.
             Rectangle {
                 y: 0;
                 height: head;
                 background: t.color.with-alpha(0.8);
+                TouchArea {
+                    pointer-event(e) => {
+                        if e.kind == PointerEventKind.down {
+                            SessionUi.focus-track = i;
+                            track-keys.focus();
+                            if e.button == PointerEventButton.right {
+                                root.menu-track = i;
+                                root.menu-x = tracks.x + tracks.content-x + i * (col-w + gap) + self.mouse-x;
+                                root.menu-y = tracks.y + self.mouse-y;
+                                track-menu.show();
+                            }
+                        }
+                    }
+                    double-clicked => { SessionUi.renaming = i; }
+                }
+                if SessionUi.focus-track == i: Rectangle {
+                    border-width: 2px;
+                    border-color: Look.ink;
+                }
+                // Its devices, in signal order.
+                Rectangle {
+                    y: 22px;
+                    height: parent.height - 22px;
+                    background: #10111259;
+                    Text {
+                        x: 6px;
+                        width: parent.width - 12px;
+                        text: t.devices != "" ? t.devices : "Drop devices here";
+                        color: t.devices != "" ? Look.ink : Look.ink.with-alpha(0.6);
+                        font-size: 10px;
+                        vertical-alignment: center;
+                        overflow: elide;
+                    }
+                }
                 HorizontalLayout {
+                    y: 0;
+                    height: 22px;
                     padding-left: 6px;
                     padding-right: 6px;
                     spacing: 5px;
@@ -464,6 +694,28 @@ export component SessionGrid inherits Rectangle {
                         vertical-alignment: center;
                         overflow: elide;
                         horizontal-stretch: 1;
+                    }
+                    // What's missing or standing in, on hover.
+                    if t.warning != "" || t.loading: Rectangle {
+                        width: 15px;
+                        height: 15px;
+                        y: (parent.height - self.height) / 2;
+                        border-radius: 7.5px;
+                        background: t.warning != "" ? #ffb340 : #10111266;
+                        Text {
+                            text: t.warning != "" ? "!" : "…";
+                            color: t.warning != "" ? #101112 : Look.ink;
+                            font-size: 10px;
+                            font-weight: 800;
+                            horizontal-alignment: center;
+                            vertical-alignment: center;
+                        }
+                        mark := TouchArea {}
+                        TipWatch {
+                            hovered: mark.has-hover;
+                            title: t.stand-in != "" ? "Plays the " + t.stand-in : t.warning != "" ? "Not as the set saved it" : "Loading plug-ins";
+                            body: t.warning != "" ? t.warning : "Its plug-ins are starting.";
+                        }
                     }
                     Text { text: t.kind; color: #10111299; font-size: 9px; font-weight: 700; vertical-alignment: center; }
                 }
@@ -494,6 +746,10 @@ export component SessionGrid inherits Rectangle {
                 pan-text: t.pan-text;
                 active: !t.mute;
                 solo: t.solo;
+                has-sends: returns > 0;
+                send-a: t.send-a;
+                send-b: t.send-b;
+                send-changed(bus, v) => { SessionUi.set-send(i, bus, v); }
                 volume-changed(v) => { SessionUi.set-volume(i, v); }
                 pan-changed(v) => { SessionUi.set-pan(i, v); }
                 activator => { SessionUi.toggle-mute(i); }
@@ -519,6 +775,7 @@ export component SessionGrid inherits Rectangle {
             x: i * (col-w + gap);
             width: col-w;
             height: parent.content-height;
+            TrackDrop { track: i; audio: t.kind == "AUDIO"; }
             for s in SessionUi.scenes: ClipSlot {
                 y: s * (row-h + gap);
                 height: row-h;
@@ -528,6 +785,42 @@ export component SessionGrid inherits Rectangle {
                 launch => { SessionUi.launch(i, s); }
             }
         }
+    }
+    // Returns: a header, no clips, and a strip each.
+    for r[b] in SessionUi.returns: Rectangle {
+        x: returns-x + b * (ret-w + gap);
+        y: title;
+        width: ret-w;
+        height: root.height - title;
+        background: Look.panel.with-alpha(0.35);
+        Rectangle {
+            y: 0;
+            height: head;
+            background: Look.select;
+            Text {
+                x: 6px;
+                width: parent.width - 12px;
+                text: r.name;
+                color: Theme.text;
+                font-size: 12px;
+                font-weight: 700;
+                overflow: elide;
+            }
+        }
+        Strip {
+            y: mixer-y - title;
+            height: mixer;
+            tint: r.color;
+            number: b == 0 ? "A" : "B";
+            level: r.level;
+            volume: r.volume;
+            has-pan: false;
+            has-solo: false;
+            active: !r.mute;
+            volume-changed(v) => { SessionUi.set-return-volume(b, v); }
+            activator => { SessionUi.toggle-return-mute(b); }
+        }
+        Rectangle { y: mixer-y - title; height: 1px; background: Look.select; }
     }
     // Main: scene launch buttons, Stop all and the set's main fader.
     Rectangle {
@@ -609,6 +902,263 @@ export component SessionGrid inherits Rectangle {
         volume-changed(v) => { SessionUi.set-main-volume(v); }
     }
     Rectangle { x: main-x; y: mixer-y; width: main; height: 1px; background: Look.select; }
+    // Save and Save As ask for a name here, over the grid.
+    // The track a device from the Jam tree would land on.
+    if SessionUi.drop-track >= 0: Rectangle {
+        x: tracks.x + tracks.content-x + SessionUi.drop-track * (col-w + gap);
+        y: tracks.y;
+        width: col-w;
+        height: tracks.height;
+        border-radius: 3px;
+        border-width: 2px;
+        border-color: Theme.accent;
+        background: Theme.accent.with-alpha(0.12);
+    }
+    // A name dialog closing takes its field away: the keys come back here
+    // (and on to the app's), or nothing would take them.
+    property <bool> asking-name: SessionUi.naming || SessionUi.renaming >= 0;
+    changed asking-name => {
+        if !asking-name {
+            track-keys.focus();
+        }
+    }
+    // The track keys, while a track header was the last thing clicked:
+    // ⌘X ⌘C ⌘V ⌘D, Delete, ⌘R, and ⌘T / ⇧⌘T insert an audio / MIDI
+    // track. Other keys go on to the app's.
+    track-keys := FocusScope {
+        width: 0;
+        height: 0;
+        // The grid comes back after a track edit: the keys stay on.
+        init => {
+            if SessionUi.focus-track >= 0 {
+                self.focus();
+            }
+        }
+        key-pressed(e) => {
+            if SessionUi.focus-track < 0 || e.modifiers.alt {
+                return reject;
+            }
+            if e.text == Key.Escape {
+                SessionUi.focus-track = -1;
+                return accept;
+            }
+            if (e.text == Key.Delete || e.text == Key.Backspace) && !e.modifiers.control && !e.modifiers.shift {
+                if SessionUi.tracks.length > 1 {
+                    SessionUi.track-action(SessionUi.focus-track, "delete");
+                }
+                return accept;
+            }
+            if e.modifiers.control {
+                if e.text == "t" || e.text == "T" {
+                    SessionUi.track-action(SessionUi.focus-track, e.modifiers.shift ? "insert-midi" : "insert-audio");
+                    return accept;
+                }
+                if !e.modifiers.shift {
+                    if e.text == "x" || e.text == "X" {
+                        SessionUi.track-action(SessionUi.focus-track, "cut");
+                        return accept;
+                    }
+                    if e.text == "c" || e.text == "C" {
+                        SessionUi.track-action(SessionUi.focus-track, "copy");
+                        return accept;
+                    }
+                    if e.text == "v" || e.text == "V" {
+                        SessionUi.track-action(SessionUi.focus-track, "paste");
+                        return accept;
+                    }
+                    if e.text == "d" || e.text == "D" {
+                        SessionUi.track-action(SessionUi.focus-track, "duplicate");
+                        return accept;
+                    }
+                    if e.text == "r" || e.text == "R" {
+                        SessionUi.renaming = SessionUi.focus-track;
+                        return accept;
+                    }
+                }
+            }
+            reject
+        }
+    }
+    track-menu := PopupWindow {
+        x: min(root.menu-x, root.width - 300px);
+        y: min(root.menu-y, root.height - 330px);
+        width: 292px;
+        Rectangle {
+            background: Theme.panel-raised;
+            border-radius: Theme.radius;
+            border-width: 1px;
+            border-color: Theme.border;
+            drop-shadow-blur: 10px;
+            drop-shadow-color: Theme.s-00000080;
+        }
+        VerticalLayout {
+            padding: 5px;
+            spacing: 1px;
+            SessionMenuItem { text: "Cut"; key: SessionUi.mac ? "⌘X" : "Ctrl+X"; clicked => { SessionUi.track-action(root.menu-track, "cut"); } }
+            SessionMenuItem { text: "Copy"; key: SessionUi.mac ? "⌘C" : "Ctrl+C"; clicked => { SessionUi.track-action(root.menu-track, "copy"); } }
+            if SessionUi.can-paste: SessionMenuItem { text: "Paste"; key: SessionUi.mac ? "⌘V" : "Ctrl+V"; clicked => { SessionUi.track-action(root.menu-track, "paste"); } }
+            SessionMenuItem { text: "Duplicate"; key: SessionUi.mac ? "⌘D" : "Ctrl+D"; clicked => { SessionUi.track-action(root.menu-track, "duplicate"); } }
+            if SessionUi.tracks.length > 1: SessionMenuItem { text: "Delete"; key: "Del"; clicked => { SessionUi.track-action(root.menu-track, "delete"); } }
+            Rectangle { height: 9px; Rectangle { height: 1px; background: Theme.border; } }
+            SessionMenuItem { text: "Rename"; key: SessionUi.mac ? "⌘R" : "Ctrl+R"; clicked => { SessionUi.renaming = root.menu-track; } }
+            Rectangle { height: 9px; Rectangle { height: 1px; background: Theme.border; } }
+            SessionMenuItem { text: "Insert Audio Track"; key: SessionUi.mac ? "⌘T" : "Ctrl+T"; clicked => { SessionUi.track-action(root.menu-track, "insert-audio"); } }
+            SessionMenuItem { text: "Insert MIDI Track"; key: SessionUi.mac ? "⇧⌘T" : "Ctrl+Shift+T"; clicked => { SessionUi.track-action(root.menu-track, "insert-midi"); } }
+            Rectangle { height: 9px; Rectangle { height: 1px; background: Theme.border; } }
+            // The colours, as Live's grid: 14 to a row.
+            Rectangle {
+                height: 5 * 19px + 8px;
+                for c[k] in SessionUi.palette: Rectangle {
+                    x: 8px + Math.mod(k, 14) * 19px;
+                    y: 4px + floor(k / 14) * 19px;
+                    width: 15px;
+                    height: 15px;
+                    border-radius: 2px;
+                    background: c;
+                    border-width: sw.has-hover ? 2px : 0px;
+                    border-color: Theme.text;
+                    sw := TouchArea {
+                        mouse-cursor: pointer;
+                        clicked => {
+                            SessionUi.set-track-color(root.menu-track, k);
+                            track-menu.close();
+                        }
+                    }
+                }
+            }
+        }
+    }
+    // A track's name, edited over the grid.
+    if SessionUi.renaming >= 0 && SessionUi.renaming < SessionUi.tracks.length: Rectangle {
+        background: #00000066;
+        TouchArea { clicked => { SessionUi.renaming = -1; } }
+        Rectangle {
+            width: 280px;
+            height: 84px;
+            background: Theme.panel-raised;
+            border-radius: Theme.radius;
+            border-width: 1px;
+            border-color: Theme.border;
+            drop-shadow-blur: 12px;
+            drop-shadow-color: Theme.s-00000080;
+            TouchArea {}
+            VerticalLayout {
+                padding: 14px;
+                spacing: 8px;
+                Text { text: "Rename track " + (SessionUi.renaming + 1); color: Theme.text; font-size: 13px; font-weight: 600; }
+                Rectangle {
+                    height: 28px;
+                    border-radius: 5px;
+                    border-width: 1px;
+                    border-color: Theme.lilac;
+                    background: Look.well;
+                    rename-input := TextInput {
+                        x: 8px;
+                        width: parent.width - 16px;
+                        text: SessionUi.tracks[SessionUi.renaming].name;
+                        color: Theme.text;
+                        font-size: 12px;
+                        vertical-alignment: center;
+                        single-line: true;
+                        init => { self.focus(); self.select-all(); }
+                        accepted => {
+                            SessionUi.rename-track(SessionUi.renaming, self.text);
+                            SessionUi.renaming = -1;
+                        }
+                        key-pressed(e) => {
+                            if e.text == Key.Escape {
+                                SessionUi.renaming = -1;
+                                return accept;
+                            }
+                            reject
+                        }
+                    }
+                }
+            }
+            // Focus again once the menu that opened this has closed (see
+            // the Save dialog below).
+            property <bool> settle: true;
+            Timer {
+                interval: 60ms;
+                running: settle;
+                triggered => {
+                    settle = false;
+                    rename-input.focus();
+                    rename-input.select-all();
+                }
+            }
+        }
+    }
+    if SessionUi.naming: Rectangle {
+        background: #00000088;
+        TouchArea { clicked => { SessionUi.naming = false; } }
+        Rectangle {
+            width: 320px;
+            height: 132px;
+            background: Theme.panel-raised;
+            border-radius: Theme.radius;
+            border-width: 1px;
+            border-color: Theme.border;
+            drop-shadow-blur: 12px;
+            drop-shadow-color: Theme.s-00000080;
+            TouchArea {}
+            VerticalLayout {
+                padding: 14px;
+                spacing: 8px;
+                Text { text: "Save Session as"; color: Theme.text; font-size: 13px; font-weight: 600; }
+                Rectangle {
+                    height: 28px;
+                    border-radius: 5px;
+                    border-width: 1px;
+                    border-color: Theme.lilac;
+                    background: Look.well;
+                    name-input := TextInput {
+                        x: 8px;
+                        width: parent.width - 16px;
+                        text: SessionUi.name;
+                        color: Theme.text;
+                        font-size: 12px;
+                        vertical-alignment: center;
+                        single-line: true;
+                        init => { self.focus(); self.select-all(); }
+                        accepted => { SessionUi.save-named(self.text); }
+                        key-pressed(e) => {
+                            if e.text == Key.Escape {
+                                SessionUi.naming = false;
+                                return accept;
+                            }
+                            reject
+                        }
+                    }
+                }
+                Text {
+                    text: SessionUi.name-error != "" ? SessionUi.name-error : "Saved in Music › openDJ › Sessions";
+                    color: SessionUi.name-error != "" ? Theme.f-ff5500 : Look.dim;
+                    font-size: 10px;
+                    overflow: elide;
+                }
+                HorizontalLayout {
+                    alignment: end;
+                    spacing: 6px;
+                    SwitchPill { text: "Cancel"; font-size: 11px; on: false; clicked => { SessionUi.naming = false; } }
+                    SwitchPill { text: "Save"; font-size: 11px; on: true; clicked => { SessionUi.save-named(name-input.text); } }
+                }
+            }
+            // The menu or key that opened this hands focus back when it
+            // closes, after init: take it again so the name can be typed
+            // straight away.
+            property <bool> settle: true;
+            Timer {
+                interval: 60ms;
+                running: settle;
+                triggered => {
+                    settle = false;
+                    name-input.focus();
+                    name-input.select-all();
+                }
+            }
+        }
+    }
 }
 
 // The Jam source with no set open: how to open one.
@@ -621,6 +1171,12 @@ export component SessionHint inherits HorizontalLayout {
         color: Theme.text-dim;
         font-size: 12px;
         vertical-alignment: center;
+    }
+    if !SessionUi.loading: SwitchPill {
+        text: "New Session";
+        font-size: 11px;
+        on: false;
+        clicked => { SessionUi.new-session(); }
     }
     if !SessionUi.loading: SwitchPill {
         text: "Open Live set…";
@@ -662,5 +1218,295 @@ export component SessionEmpty inherits Rectangle {
             font-size: 11px;
             horizontal-alignment: center;
         }
+    }
+}
+
+
+// The Session's name on its header: a menu with New Session, Open… and the
+// sets opened lately.
+export component SessionMenu inherits Rectangle {
+    property <string> label: SessionUi.loading ? "Opening…" : SessionUi.open ? SessionUi.name : "No Session";
+    width: row.preferred-width;
+    height: 24px;
+    border-radius: 5px;
+    border-width: 1px;
+    border-color: ta.has-hover ? Theme.lilac : Theme.lilac.with-alpha(0.55);
+    background: ta.has-hover ? Theme.lilac.with-alpha(0.12) : transparent;
+    row := HorizontalLayout {
+        padding-left: 9px;
+        padding-right: 9px;
+        spacing: 6px;
+        VerticalLayout {
+            alignment: center;
+            Rectangle { width: 8px; height: 8px; border-radius: 2px; background: Theme.lilac; }
+        }
+        Text {
+            text: label;
+            color: Theme.text;
+            font-size: 12px;
+            font-weight: 600;
+            vertical-alignment: center;
+            overflow: elide;
+            max-width: 220px;
+        }
+        Text { text: "▼"; color: Theme.text-dim; font-size: 8px; vertical-alignment: center; }
+    }
+    ta := TouchArea { mouse-cursor: pointer; clicked => { menu.show(); } }
+    menu := PopupWindow {
+        x: 0;
+        y: root.height + 4px;
+        width: 300px;
+        Rectangle {
+            background: Theme.panel-raised;
+            border-radius: Theme.radius;
+            border-width: 1px;
+            border-color: Theme.border;
+            drop-shadow-blur: 10px;
+            drop-shadow-color: Theme.s-00000080;
+        }
+        VerticalLayout {
+            padding: 5px;
+            SessionMenuItem { text: "+ New Session"; strong: true; clicked => { SessionUi.new-session(); } }
+            SessionMenuItem { text: "Open…"; key: SessionUi.mac ? "⌘O" : "Ctrl+O"; clicked => { SessionUi.open-set(); } }
+            SessionMenuItem { text: "Save"; key: SessionUi.mac ? "⌘S" : "Ctrl+S"; clicked => { SessionUi.save(); } }
+            SessionMenuItem { text: "Save As…"; key: SessionUi.mac ? "⇧⌘S" : "Ctrl+Shift+S"; clicked => { SessionUi.save-as(); } }
+            if SessionUi.recent.length > 0: Rectangle {
+                height: 9px;
+                Rectangle { height: 1px; background: Theme.border; }
+            }
+            if SessionUi.recent.length > 0: Text {
+                height: 20px;
+                x: 8px;
+                text: "RECENT";
+                color: Theme.text-dim;
+                font-size: 10px;
+                letter-spacing: 0.6px;
+                vertical-alignment: center;
+            }
+            for r[i] in SessionUi.recent: SessionMenuItem {
+                text: r.name;
+                detail: r.detail;
+                current: r.current;
+                clicked => { SessionUi.open-recent(i); }
+            }
+        }
+    }
+}
+
+// One device in the device bar: a title row (on/off, name, its format,
+// its own window for a plug-in, remove) and up to eight knobs.
+component DeviceCard inherits Rectangle {
+    in property <SessionDevice> device;
+    in property <int> index;
+    in property <color> tint;
+    property <int> shown: min(device.knobs.length, 8);
+    property <length> cell-w: 58px;
+    property <length> cell-h: 48px;
+    width: max(150px, 10px + min(shown, 4) * (cell-w + 3px) - 3px);
+    border-radius: 5px;
+    background: Look.panel;
+    border-width: 1px;
+    border-color: device.on ? tint.with-alpha(0.55) : Look.line;
+    // Title row.
+    Rectangle {
+        y: 0;
+        height: 22px;
+        border-radius: 5px;
+        background: device.on ? tint.with-alpha(0.25) : Look.slot;
+        HorizontalLayout {
+            padding-left: 6px;
+            padding-right: 4px;
+            spacing: 5px;
+            // On and off.
+            VerticalLayout {
+                alignment: center;
+                Rectangle {
+                    width: 11px;
+                    height: 11px;
+                    border-radius: 5.5px;
+                    background: device.on ? tint : transparent;
+                    border-width: 1.5px;
+                    border-color: device.on ? tint : Look.dim;
+                    TouchArea { mouse-cursor: pointer; clicked => { SessionUi.device-on(index, !device.on); } }
+                }
+            }
+            Text {
+                text: device.name;
+                color: device.on ? Theme.text : Look.dim;
+                font-size: 11px;
+                font-weight: 600;
+                vertical-alignment: center;
+                overflow: elide;
+                horizontal-stretch: 1;
+            }
+            // The plug-in's format, as a small dark chip readable on any tint.
+            if device.kind != "Built-in" && device.kind != "": VerticalLayout {
+                alignment: center;
+                Rectangle {
+                    height: 14px;
+                    border-radius: 3px;
+                    background: #00000066;
+                    HorizontalLayout {
+                        padding-left: 4px;
+                        padding-right: 4px;
+                        Text {
+                            text: device.kind;
+                            color: Theme.text.with-alpha(0.85);
+                            font-size: 9px;
+                            font-weight: 700;
+                            vertical-alignment: center;
+                        }
+                    }
+                }
+            }
+            // Opens the plug-in's own window: a box with an arrow out of it.
+            if device.plugin: Rectangle {
+                width: 18px;
+                Path {
+                    width: 11px;
+                    height: 11px;
+                    viewbox-width: 13;
+                    viewbox-height: 13;
+                    commands: "M 5.5 1.5 L 1.5 1.5 L 1.5 11.5 L 11.5 11.5 L 11.5 7.5 M 7.5 1.5 L 11.5 1.5 L 11.5 5.5 M 11.5 1.5 L 5.5 7.5";
+                    stroke: wta.has-hover ? Theme.text : Theme.text.with-alpha(0.7);
+                    stroke-width: 1.5px;
+                    fill: transparent;
+                }
+                wta := TouchArea { mouse-cursor: pointer; clicked => { SessionUi.device-window(index); } }
+            }
+            Rectangle {
+                width: 16px;
+                Text { text: "×"; color: xta.has-hover ? Theme.text : Theme.text.with-alpha(0.7); font-size: 13px; }
+                xta := TouchArea { mouse-cursor: pointer; clicked => { SessionUi.device-remove(index); } }
+            }
+        }
+    }
+    if device.note != "": Text {
+        x: 8px;
+        y: 26px;
+        width: parent.width - 16px;
+        text: device.note;
+        color: Look.dim;
+        font-size: 10px;
+        wrap: word-wrap;
+    }
+    // The knobs in boxes, four to a row and two rows, as Live's macros:
+    // the name on top, the knob, its value under it.
+    for k[i] in device.knobs: Rectangle {
+        visible: i < 8;
+        x: 5px + Math.mod(i, 4) * (cell-w + 3px);
+        y: 26px + floor(i / 4) * (cell-h + 3px);
+        width: cell-w;
+        height: cell-h;
+        border-radius: 3px;
+        border-width: 1px;
+        border-color: Look.line;
+        background: Look.slot;
+        // Name.
+        Rectangle {
+            y: 0;
+            height: 15px;
+            border-radius: 3px;
+            background: Look.slot-hover;
+            Text {
+                x: 3px;
+                width: parent.width - 6px;
+                text: k.name;
+                color: Theme.text;
+                font-size: 10px;
+                horizontal-alignment: center;
+                vertical-alignment: center;
+                overflow: elide;
+            }
+        }
+        if !k.switch: Knob {
+            x: (parent.width - self.width) / 2;
+            y: 15px;
+            size: 22px;
+            ring: Theme.text-dim.with-alpha(0.45);
+            value: k.value;
+            bipolar: k.bipolar;
+            tint: tint;
+            changed(v) => { SessionUi.device-knob(index, i, v); }
+        }
+        if k.switch: Rectangle {
+            x: 4px;
+            y: 19px;
+            width: parent.width - 8px;
+            height: 15px;
+            border-radius: 3px;
+            background: sta.has-hover ? Look.select : Look.panel;
+            sta := TouchArea { mouse-cursor: pointer; clicked => { SessionUi.device-switch(index, i); } }
+        }
+        Text {
+            x: 2px;
+            y: parent.height - 13px;
+            width: parent.width - 4px;
+            height: 12px;
+            text: k.text;
+            color: Theme.text;
+            font-size: 10px;
+            horizontal-alignment: center;
+            overflow: elide;
+        }
+    }
+}
+
+// Under the Session's grid: the picked track's devices in signal order
+// (MIDI effects, the instrument, then audio effects). Devices dragged from
+// the Jam tree land at the end of the chain.
+export component DeviceBar inherits Rectangle {
+    property <int> t: SessionUi.device-track;
+    property <bool> has: t >= 0 && t < SessionUi.tracks.length;
+    property <color> tint: has ? SessionUi.tracks[t].color : Theme.accent;
+    background: Look.panel.with-alpha(0.5);
+    Rectangle { y: 0; height: 1px; background: Look.line; }
+    if has: TrackDrop { track: t; audio: SessionUi.tracks[t].kind == "AUDIO"; }
+    // The track's name, down the left side.
+    Rectangle {
+        x: 0;
+        width: 22px;
+        background: tint.with-alpha(0.8);
+        Text {
+            text: has ? SessionUi.tracks[t].name : "";
+            color: Look.ink;
+            font-size: 10px;
+            font-weight: 700;
+            transform-rotation: -90deg;
+            overflow: elide;
+            width: parent.height - 8px;
+            horizontal-alignment: center;
+        }
+    }
+    Flickable {
+        x: 28px;
+        y: 6px;
+        width: parent.width - 34px;
+        height: parent.height - 12px;
+        content-width: max(self.width, row.preferred-width);
+        row := HorizontalLayout {
+            alignment: start;
+            spacing: 6px;
+            for d[i] in SessionUi.devices: DeviceCard { device: d; index: i; tint: root.tint; }
+            if has: Rectangle {
+                width: 170px;
+                border-radius: 5px;
+                border-width: 1px;
+                border-color: Look.line;
+                Text {
+                    text: SessionUi.devices.length == 0 ? "Drop instruments and effects here" : "Drop more here";
+                    color: Look.faint;
+                    font-size: 11px;
+                    wrap: word-wrap;
+                    width: parent.width - 16px;
+                    horizontal-alignment: center;
+                }
+            }
+        }
+    }
+    if SessionUi.drop-track == t && has: Rectangle {
+        border-width: 2px;
+        border-color: Theme.accent;
+        background: Theme.accent.with-alpha(0.08);
     }
 }

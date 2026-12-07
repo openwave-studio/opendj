@@ -1108,6 +1108,17 @@ fn run_keyboard(
             let note_on = data[0] & 0xF0 == 0x90 && data[2] > 0;
             let note_off = data[0] & 0xF0 == 0x80 || data[0] & 0xF0 == 0x90 && data[2] == 0;
             let key = (data[0] & 15) as usize * 128 + (data[1] & 127) as usize;
+            // The Session takes every note while it shows (a note off for
+            // a note an instrument started still goes to that instrument).
+            if crate::routing::session_keys() && !(note_off && held[key] != NOT_HELD) {
+                if let Some(sink) = shared_in.notes.lock().unwrap().as_ref() {
+                    if note_on {
+                        crate::routing::heard(&name);
+                    }
+                    sink(0, data);
+                }
+                return;
+            }
             let target = if note_off {
                 // A note off goes where its note on went, so no note is
                 // left hanging when the instrument moves meanwhile.
