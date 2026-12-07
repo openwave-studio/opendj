@@ -132,6 +132,10 @@ arc-width = 1.5
 - Text fields use the app's own `LineEdit` (`line_edit.slint`) drawn from the `field`, `field-active`, `field-border` and `field-hint` tokens. std-widgets' `Palette` can't be set beyond dark or light, so it can't carry a skin.
 - The phone remote pages get the base appearance and the accent only, pushed as a `look` event (`{"light", "accent"}`).
 
+## Samples
+
+- Three original sample skins come built in (`crates/skin/samples`, CC0): Ember (dark, orange), Paper (light, ink blue, rounder) and Nocturne (dark, mint, with a high-contrast scheme). They list with the installed skins; their **Copy** button writes an editable copy into `Skins/`, which then takes the sample's place (same id).
+
 ## Loading
 
 - At start and when the window regains focus, openDJ lists `Skins/`: folders with a `skin.toml`, and `.opendjskin` zips (read in memory, never unpacked).

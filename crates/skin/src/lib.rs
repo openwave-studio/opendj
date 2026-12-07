@@ -7,12 +7,20 @@
 
 mod apply;
 mod base;
+mod check;
 mod pack;
 mod style;
 mod tweaks;
 
 pub use base::{resolve_with, shift, Overrides, BASES};
-pub use pack::{load, parse_scheme, scan, scheme_text, Scheme, Skin, EXTENSION, MAX_ZIP, SKIN_API};
+pub use check::{
+    contrast, line_of, low_contrast, renamed, validate, Report, CONTRAST_PAIRS, MAX_PREVIEW,
+    MIN_CONTRAST, RENAMED,
+};
+pub use pack::{
+    bundled, bundled_files, load, parse_scheme, scan, scheme_text, Scheme, Skin, EXTENSION,
+    MAX_ZIP, SKIN_API,
+};
 pub use style::{builtin_style, parse_style, resolve_style, STYLE_NAMES};
 pub use tweaks::{adjust, parse_tweaks, tweaks_text, value_text, Tweak, Tweaks, BUILTIN_ID};
 

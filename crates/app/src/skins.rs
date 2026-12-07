@@ -149,7 +149,14 @@ fn rescan() -> bool {
         if now == s.stamp && !s.stamp.is_empty() {
             return false;
         }
-        let (skins, mut problems) = opendj_skin::scan(&dir, "opendj");
+        let (mut skins, mut problems) = opendj_skin::scan(&dir, "opendj");
+        // The samples that come with openDJ, unless a copy of one is there.
+        let samples: Vec<_> = opendj_skin::bundled()
+            .into_iter()
+            .filter(|b| !skins.iter().any(|k| k.id == b.id))
+            .collect();
+        skins.extend(samples);
+        skins.sort_by_key(|k| k.name.to_lowercase());
         let text = std::fs::read_to_string(dir.join("my-tweaks.toml")).unwrap_or_default();
         let (tweaks, warnings) = opendj_skin::parse_tweaks(&text);
         problems.extend(warnings.into_iter().map(|w| format!("my-tweaks.toml: {w}")));
@@ -166,6 +173,27 @@ fn rescan() -> bool {
         s.stamp = now;
         was || !s.skins.is_empty()
     })
+}
+
+/// Writes a sample skin into the Skins folder as a folder to edit (the copy
+/// then takes the sample's place) and returns its path.
+fn copy_bundled(id: &str, name: &str) -> Result<PathBuf, String> {
+    let files = opendj_skin::bundled_files(id).ok_or("not a sample skin")?;
+    let dir = dir().ok_or("no settings folder")?;
+    let mut to = dir.join(name);
+    let mut n = 2;
+    while to.exists() {
+        to = dir.join(format!("{name} {n}"));
+        n += 1;
+    }
+    for (file, text) in files {
+        let p = to.join(file);
+        if let Some(parent) = p.parent() {
+            std::fs::create_dir_all(parent).map_err(|e| e.to_string())?;
+        }
+        std::fs::write(&p, text).map_err(|e| e.to_string())?;
+    }
+    Ok(to)
 }
 
 /// At start: reads the folder, and notes a safe start.
@@ -401,7 +429,9 @@ pub fn refresh_ui(app: &AppWindow) {
         .iter()
         .map(|k| {
             let mut by = Vec::new();
-            if !k.author.is_empty() {
+            if k.bundled {
+                by.push("Comes with openDJ".to_string());
+            } else if !k.author.is_empty() {
                 by.push(format!("by {}", k.author));
             }
             by.push(k.license.clone());
@@ -425,6 +455,7 @@ pub fn refresh_ui(app: &AppWindow) {
                 schemes: schemes.into(),
                 warnings: k.warnings.join("\n").into(),
                 look: look(&colors_for(Some(&k.id), &first.over, first.light)),
+                bundled: k.bundled,
             }
         })
         .collect();
@@ -552,14 +583,23 @@ pub fn install_ui(app: &AppWindow) {
         }
     });
     ui.on_reveal(|id| {
-        let path = STATE.with_borrow(|s| {
+        let found = STATE.with_borrow(|s| {
             s.skins
                 .iter()
                 .find(|k| k.id == id.as_str())
-                .map(|k| k.source.clone())
+                .map(|k| (k.source.clone(), k.bundled, k.name.clone()))
         });
-        if let Some(p) = path {
-            crate::files::reveal(&p);
+        match found {
+            Some((_, true, name)) => match copy_bundled(&id, &name) {
+                Ok(p) => {
+                    crate::files::reveal(&p);
+                }
+                Err(e) => eprintln!("skins: copy {id}: {e}"),
+            },
+            Some((p, false, _)) => {
+                crate::files::reveal(&p);
+            }
+            None => {}
         }
     });
     let weak = app.as_weak();
@@ -808,4 +848,96 @@ fn inspect_at(app: &AppWindow, x: f32, y: f32) {
     let ui = app.global::<SkinInspect>();
     ui.set_sample(c);
     ui.set_text(lines.join("\n").into());
+}
+
+const SKIN_HELP: &str = "openDJ skin tools
+
+  opendj skin validate <folder, .opendjskin or name in Skins/>
+      Prints each problem as file:line: message. Exits 1 when the skin
+      can't load (unreadable files, no id, name, license or skin_api),
+      0 when there are only warnings.
+  opendj skin list      the skins in openDJ's Skins folder";
+
+/// `opendj skin …`; returns the exit code.
+pub fn command(args: &[String]) -> i32 {
+    match args.first().map(String::as_str) {
+        Some("validate") if args.len() == 2 => validate_command(&args[1]),
+        Some("list") => {
+            let Some(dir) = dir() else {
+                eprintln!("Can't find openDJ's settings folder");
+                return 1;
+            };
+            for app in ["opendj", "studio"] {
+                let (skins, problems) = opendj_skin::scan(&dir, app);
+                for s in skins {
+                    let warn = match s.warnings.len() {
+                        0 => String::new(),
+                        n => format!("  ({n} warning{})", if n == 1 { "" } else { "s" }),
+                    };
+                    println!("{}  {} {}  [{app}]{warn}", s.id, s.name, s.version);
+                }
+                for p in problems {
+                    println!("{p}");
+                }
+            }
+            for s in opendj_skin::bundled() {
+                println!("{}  {} {}  [comes with openDJ]", s.id, s.name, s.version);
+            }
+            0
+        }
+        Some("help" | "--help" | "-h") | None => {
+            println!("{SKIN_HELP}");
+            0
+        }
+        _ => {
+            eprintln!("{SKIN_HELP}");
+            2
+        }
+    }
+}
+
+fn validate_command(target: &str) -> i32 {
+    let mut path = std::path::PathBuf::from(target);
+    // A bare name: look in the Skins folder, as a folder or a zip.
+    if !path.exists() {
+        if let Some(dir) = dir() {
+            let ext = format!("{target}.{}", opendj_skin::EXTENSION);
+            if let Some(p) = [dir.join(target), dir.join(ext)]
+                .into_iter()
+                .find(|p| p.exists())
+            {
+                path = p;
+            }
+        }
+    }
+    if !path.exists() {
+        eprintln!("{target}: no such skin folder or file");
+        return 1;
+    }
+    let report = opendj_skin::validate(&path);
+    for e in &report.errors {
+        println!("error: {e}");
+    }
+    for w in &report.warnings {
+        println!("{w}");
+    }
+    match &report.skin {
+        Some(s) => {
+            let n = report.warnings.len();
+            println!(
+                "{} {}: {} scheme{}, {}",
+                s.name,
+                s.version,
+                s.schemes.len(),
+                if s.schemes.len() == 1 { "" } else { "s" },
+                match n {
+                    0 => "no problems".to_string(),
+                    1 => "1 warning".to_string(),
+                    n => format!("{n} warnings"),
+                }
+            );
+            0
+        }
+        None => 1,
+    }
 }

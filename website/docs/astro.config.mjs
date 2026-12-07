@@ -95,7 +95,7 @@ export default defineConfig({
             'guide/feedback',
           ],
         },
-        { label: 'Developer guide', items: ['dev/build', 'dev/mapping-format', 'dev/controller-mappings'] },
+        { label: 'Developer guide', items: ['dev/build', 'dev/mapping-format', 'dev/controller-mappings', 'dev/skin-tokens'] },
         { label: 'Specs', items: ['spec/controller-mappings'] },
       ],
     }),
