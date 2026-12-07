@@ -263,12 +263,12 @@ component InstrumentScope inherits Rectangle {
         for f in [0.0814, 0.1917, 0.3021, 0.4480, 0.5585, 0.6689, 0.8148, 0.9252]: Rectangle {
             x: parent.width * f;
             width: 1px;
-            background: #ffffff12;
+            background: Theme.scope-grid;
         }
         for share in [0.667, 0.333]: Rectangle {
             y: root.level-y(share);
             height: 1px;
-            background: #ffffff0d;
+            background: Theme.scope-level;
         }
     }
     if !freq: Rectangle { y: parent.height / 2; height: 1px; background: Theme.n-26262a; }
@@ -308,7 +308,7 @@ component InstrumentScope inherits Rectangle {
         y: -self.stroke-width / 2;
         width: parent.width + self.stroke-width;
         height: parent.height + self.stroke-width;
-        stroke: root.bars ? #ffffffcc : root.tint;
+        stroke: root.bars ? Theme.scope-bars-line : root.tint;
         stroke-width: root.bars ? 1.5px : root.line-width;
         commands: InstrumentsUi.slots[inst].scope-line;
     }
@@ -318,7 +318,7 @@ component InstrumentScope inherits Rectangle {
             x: min(parent.width * mark.at + 2px, parent.width - 10px - self.width);
             y: parent.height - self.height - 1px;
             text: mark.text;
-            color: #ffffff73;
+            color: Theme.scope-label;
             font-size: 7px;
             font-weight: 600;
         }
@@ -2244,7 +2244,7 @@ export component LivePanel inherits Rectangle {
     in property <bool> titled;
     in property <string> group;
     in property <color> tint;
-    property <string> input-group: ["[Microphone]", "[Auxiliary1]", "[Instrument1]", "[Auxiliary2]", "[Auxiliary3]", "[Auxiliary4]", "[Auxiliary5]", "[Auxiliary6]", "[Auxiliary7]", "[Auxiliary8]", "[Session]", "[Instrument2]", "[Instrument3]", "[Instrument4]"][live - 1];
+    property <string> input-group: ["[Microphone]", "[Auxiliary1]", "[Instrument1]", "[Auxiliary2]", "[Auxiliary3]", "[Auxiliary4]", "[Auxiliary5]", "[Auxiliary6]", "[Auxiliary7]", "[Auxiliary8]", "[Session1]", "[Instrument2]", "[Instrument3]", "[Instrument4]", "[Session1]", "[Session1]"][live - 1];
     // The Mixer plays whatever strips are on, so it is never "not set up".
     property <bool> ready: live == InstrumentsUi.mixer-live || Controls.value(Controls.resolve(input-group, "input_configured"), Controls.tick) > 0;
     property <float> level: Controls.value(Controls.resolve(group, "vu_meter"), Controls.tick);
@@ -2264,13 +2264,15 @@ export component LivePanel inherits Rectangle {
             LiveIcon { kind: InstrumentsUi.live-icon(live); tint: tint; size: 40px; }
         }
         Text {
-            text: InstrumentsUi.is-instrument(live) ? "Pick an instrument plugin to hear it." : "No input picked for it yet.";
+            text: InstrumentsUi.is-instrument(live) ? "Pick an instrument plugin to hear it."
+                : live == InstrumentsUi.session-live || live == InstrumentsUi.session-track-live ? "No Session playing. Open one in Jam to hear it here."
+                : "No input picked for it yet.";
             color: Theme.c-ff9f0a;
             font-size: 13px;
             horizontal-alignment: center;
             wrap: word-wrap;
         }
-        HorizontalLayout {
+        if live != InstrumentsUi.session-live && live != InstrumentsUi.session-track-live: HorizontalLayout {
             alignment: center;
             GrooveButton {
                 text: InstrumentsUi.is-instrument(live) ? "Settings › Instruments & plugins" : "Settings › Audio";
@@ -2308,7 +2310,7 @@ export component LivePanel inherits Rectangle {
                 LiveIcon { kind: InstrumentsUi.live-icon(live); tint: tint; size: 28px; }
             }
             // The interface input it comes in on; a click picks another.
-            if live != 3: HorizontalLayout {
+            if live != 3 && live != InstrumentsUi.session-live && live != InstrumentsUi.session-track-live: HorizontalLayout {
                 alignment: center;
                 GrooveButton {
                     text: InstrumentsUi.route(live) != "" ? InstrumentsUi.route(live) : "Live input";
@@ -2336,6 +2338,8 @@ export component LivePanel inherits Rectangle {
             }
             if live != 3: Text {
                 text: live == InstrumentsUi.mixer-live ? "The aux inputs that are on, summed through this deck's EQ, filter, effects and fader."
+                    : live == InstrumentsUi.session-live ? "The Session's mix, through this deck's EQ, filter, effects and fader. Unload the deck to give it back its own channel."
+                    : live == InstrumentsUi.session-track-live ? "A Session track, out of the Session's mix and through this deck's EQ, filter, effects and fader, which is its fader in the Session too. Unload the deck to give it back."
                     : "Live through this deck's EQ, filter, effects and fader.";
                 color: Theme.text-dim;
                 font-size: 11px;
@@ -2452,7 +2456,7 @@ export component LiveStrip inherits Rectangle {
     property <string> ig: InstrumentsUi.group-of(inst);
     in property <string> group;
     in property <color> tint;
-    property <string> input-group: ["[Microphone]", "[Auxiliary1]", "[Instrument1]", "[Auxiliary2]", "[Auxiliary3]", "[Auxiliary4]", "[Auxiliary5]", "[Auxiliary6]", "[Auxiliary7]", "[Auxiliary8]", "[Session]", "[Instrument2]", "[Instrument3]", "[Instrument4]"][live - 1];
+    property <string> input-group: ["[Microphone]", "[Auxiliary1]", "[Instrument1]", "[Auxiliary2]", "[Auxiliary3]", "[Auxiliary4]", "[Auxiliary5]", "[Auxiliary6]", "[Auxiliary7]", "[Auxiliary8]", "[Session1]", "[Instrument2]", "[Instrument3]", "[Instrument4]", "[Session1]", "[Session1]"][live - 1];
     // The Mixer plays whatever strips are on, so it is never "not set up".
     property <bool> ready: live == InstrumentsUi.mixer-live || Controls.value(Controls.resolve(input-group, "input_configured"), Controls.tick) > 0;
     property <int> count: Controls.value(Controls.resolve(ig, "num_parameters"), Controls.tick);

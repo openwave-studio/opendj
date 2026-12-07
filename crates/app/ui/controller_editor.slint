@@ -1057,15 +1057,15 @@ export global LightEdit {
 // A colour name's swatch.
 global LightColors {
     public pure function of(name: string) -> color {
-        if name == "red" { return #ff453a; }
-        if name == "amber" || name == "orange" { return #ff9f0a; }
-        if name == "yellow" { return #ffd60a; }
-        if name == "green" { return #30d158; }
-        if name == "blue" { return #0a84ff; }
-        if name == "cyan" { return #64d2ff; }
-        if name == "pink" { return #ff375f; }
-        if name == "purple" { return #bf5af2; }
-        return #e5e5ea;
+        if name == "red" { return Theme.led-red; }
+        if name == "amber" || name == "orange" { return Theme.led-amber; }
+        if name == "yellow" { return Theme.led-yellow; }
+        if name == "green" { return Theme.led-green; }
+        if name == "blue" { return Theme.led-blue; }
+        if name == "cyan" { return Theme.led-cyan; }
+        if name == "pink" { return Theme.led-pink; }
+        if name == "purple" { return Theme.led-purple; }
+        return Theme.led-other;
     }
 }
 

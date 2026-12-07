@@ -184,12 +184,12 @@ global Look {
     out property <color> dim: Theme.text-dim;
     out property <color> faint: Theme.n-48484c;
     out property <color> select: Theme.n-4a4a4d;
-    out property <color> well: Theme.light ? #c8c8d4 : #0b0c0d;
-    out property <color> thumb: Theme.light ? #5d5b69 : #c9cacd;
-    out property <color> queued: #ffd166;
-    out property <color> solo: #5d8cc9;
+    out property <color> well: Theme.session-well;
+    out property <color> thumb: Theme.session-thumb;
+    out property <color> queued: Theme.session-queued;
+    out property <color> solo: Theme.session-solo;
     // Text on a clip or header's full colour.
-    out property <color> ink: #101112;
+    out property <color> ink: Theme.session-ink;
 }
 
 // A knob, dragged up and down; double-click centres a bipolar one.
@@ -337,7 +337,7 @@ component Meter inherits Rectangle {
     background: Look.well;
     clip: true;
     Rectangle {
-        background: @linear-gradient(0deg, #4fc36a 0%, #7ee08a 65%, #ffd166 88%, #ff6b6b 100%);
+        background: @linear-gradient(0deg, Theme.session-meter-low 0%, Theme.session-meter-mid 65%, Theme.session-meter-high 88%, Theme.session-meter-peak 100%);
     }
     Rectangle {
         y: 0;
@@ -510,7 +510,7 @@ component ClipSlot inherits Rectangle {
         y: parent.height - 2px;
         height: 2px;
         width: parent.width * clamp(progress, 0, 1);
-        background: #101112aa;
+        background: Theme.session-progress;
     }
     if slot.state == 0: Rectangle {
         x: 6px;
@@ -669,7 +669,7 @@ export component SessionGrid inherits Rectangle {
                 Rectangle {
                     y: 22px;
                     height: parent.height - 22px;
-                    background: #10111259;
+                    background: Theme.session-tag;
                     Text {
                         x: 6px;
                         width: parent.width - 12px;
@@ -701,10 +701,10 @@ export component SessionGrid inherits Rectangle {
                         height: 15px;
                         y: (parent.height - self.height) / 2;
                         border-radius: 7.5px;
-                        background: t.warning != "" ? #ffb340 : #10111266;
+                        background: t.warning != "" ? Theme.session-warning : Theme.session-tag-fill;
                         Text {
                             text: t.warning != "" ? "!" : "…";
-                            color: t.warning != "" ? #101112 : Look.ink;
+                            color: t.warning != "" ? Theme.session-ink : Look.ink;
                             font-size: 10px;
                             font-weight: 800;
                             horizontal-alignment: center;
@@ -717,7 +717,7 @@ export component SessionGrid inherits Rectangle {
                             body: t.warning != "" ? t.warning : "Its plug-ins are starting.";
                         }
                     }
-                    Text { text: t.kind; color: #10111299; font-size: 9px; font-weight: 700; vertical-alignment: center; }
+                    Text { text: t.kind; color: Theme.session-kind; font-size: 9px; font-weight: 700; vertical-alignment: center; }
                 }
             }
             // Stop button.
@@ -1030,7 +1030,7 @@ export component SessionGrid inherits Rectangle {
     }
     // A track's name, edited over the grid.
     if SessionUi.renaming >= 0 && SessionUi.renaming < SessionUi.tracks.length: Rectangle {
-        background: #00000066;
+        background: Theme.scrim;
         TouchArea { clicked => { SessionUi.renaming = -1; } }
         Rectangle {
             width: 280px;
@@ -1090,7 +1090,7 @@ export component SessionGrid inherits Rectangle {
         }
     }
     if SessionUi.naming: Rectangle {
-        background: #00000088;
+        background: Theme.scrim-deep;
         TouchArea { clicked => { SessionUi.naming = false; } }
         Rectangle {
             width: 320px;
@@ -1345,7 +1345,7 @@ component DeviceCard inherits Rectangle {
                 Rectangle {
                     height: 14px;
                     border-radius: 3px;
-                    background: #00000066;
+                    background: Theme.scrim;
                     HorizontalLayout {
                         padding-left: 4px;
                         padding-right: 4px;

@@ -33,6 +33,7 @@ export { LayoutsUi, LayoutEntry } from "layouts.slint";
 import { CueList } from "cues.slint";
 import { LyricsUi, WaveLyrics, LyricsLane, WaveLine } from "lyrics.slint";
 import { TasksUi, TasksRing } from "tasks.slint";
+import { LiveBar } from "live_bar.slint";
 export { TasksUi, TaskRow, TaskWaiting } from "tasks.slint";
 import { NowPlayingUi } from "nowplaying.slint";
 import { DeckStrip, FourDeckBar } from "fourdeck.slint";
@@ -209,7 +210,7 @@ export component AppWindow inherits Window {
     // The slot under it: the grid editor, or the Stems bar (2-Deck).
     property <bool> slot-shown: (GridEditorUi.shown || (StemsUi.shown && !four)) && !prep && !player && !library-expanded;
     property <length> slot-height: GridEditorUi.shown ? (four ? 96px : 100px) : 58px;
-    property <length> other-rows: 52px + 1px + 1px + deck-rows + 1px + (fx-bar-shown ? fx-bar-height + 1px : 0px) + (slot-shown ? slot-height + 1px : 0px) + 1px + 36px;
+    property <length> other-rows: 52px + 1px + 1px + (live-bar.any ? 35px : 0px) + deck-rows + 1px + (fx-bar-shown ? fx-bar-height + 1px : 0px) + (slot-shown ? slot-height + 1px : 0px) + 1px + 36px;
     // A short window gives way in order: the waveforms step down first
     // (wave-level), keeping about five tracks in the library. When even the
     // lowest step leaves fewer than about three, 4-Deck's pads fold, then
@@ -277,6 +278,28 @@ export component AppWindow inherits Window {
     // The Player layout: one bar, no waveforms or FX bar.
     property <bool> player: layout == 1;
     property <bool> recording: Controls.value(Controls.resolve("[Recording]", "status"), Controls.tick) > 1;
+    // Which decks this layout shows, deck 1 first, for the Live Bar: 4-Deck
+    // all four, Player the deck its bar shows, Prep deck 1, the others (and
+    // any layout with the browser expanded) decks 1 and 2. A deck whose
+    // instrument the Jam source's plugin panel shows is on screen too.
+    property <[bool]> deck-shown: [deck-on-screen(0), deck-on-screen(1), deck-on-screen(2), deck-on-screen(3)];
+    pure function deck-on-screen(deck: int) -> bool {
+        (player ? deck == player-deck : four ? true : prep ? deck == 0 : deck < 2)
+            || (StoreUi.source == 12 && InstrumentsUi.panel-shown && InstrumentsUi.instrument-deck() == deck)
+    }
+    // A Live Bar chip clicked: a layout that shows the deck. Decks 3 and 4
+    // need 4-Deck; 1 and 2 show in 2-Deck. The browser folds back so the
+    // decks show.
+    function show-deck(deck: int) {
+        library-expanded = false;
+        if deck >= 2 || player || prep {
+            let to = deck >= 2 ? 2 : 0;
+            if layout != to {
+                layout = to;
+                layout-changed(to);
+            }
+        }
+    }
     // The compact row shows in 2-Deck Basic, 4-Deck and Prep while the footer
     // button has the library expanded (then with no waveforms).
     property <bool> compact: library-expanded && !player;
@@ -1037,6 +1060,24 @@ export component AppWindow inherits Window {
                     visible: slot-shown && !GridEditorUi.shown;
                 }
                 Rectangle { height: slot-shown ? 1px : 0px; }
+
+                // The Live Bar, over the browser while it has something to
+                // show: what sounds but isn't on screen in this layout.
+                Rectangle {
+                    height: live-bar.any ? 34px : 0px;
+                    visible: live-bar.any;
+                    background: Theme.panel;
+                    live-bar := LiveBar {
+                        padding-left: 8px;
+                        padding-right: 8px;
+                        decks: decks;
+                        shown: deck-shown;
+                        jam-open: StoreUi.source == 12;
+                        session-width: BrowserPanels.side-widths[root.layout] - 16px;
+                        show-deck(deck) => { root.show-deck(deck); }
+                    }
+                }
+                Rectangle { height: live-bar.any ? 1px : 0px; }
 
                 browser := Browser {
                     layout: root.layout;
