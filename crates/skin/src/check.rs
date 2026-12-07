@@ -3,7 +3,7 @@
 //! can't load at all is an error, everything else is a warning and the
 //! skin still applies.
 
-use crate::{builtin, resolve_with, Scheme, Skin, LILAC, NAMES};
+use crate::{palette, resolve_in, Palette, Scheme, Skin, LILAC};
 use slint::Color;
 use std::path::Path;
 
@@ -66,12 +66,17 @@ pub fn contrast(a: Color, b: Color) -> f32 {
 /// order): `(text, background, ratio)`. See-through colours are laid over
 /// the window background first.
 pub fn low_contrast(colors: &[Color]) -> Vec<(&'static str, &'static str, f32)> {
-    let at = |n: &str| NAMES.iter().position(|x| *x == n).map(|i| colors[i]);
-    let Some(window) = at("background") else {
+    low_contrast_in(&palette("opendj"), colors)
+}
+
+/// [`low_contrast`] for an app's colours, in its palette's order.
+pub fn low_contrast_in(p: &Palette, colors: &[Color]) -> Vec<(&'static str, &'static str, f32)> {
+    let at = |n: &str| p.names.iter().position(|x| *x == n).map(|i| colors[i]);
+    let Some(window) = at(p.bases[0].1) else {
         return Vec::new();
     };
     let window = over(window, Color::from_rgb_u8(0, 0, 0));
-    CONTRAST_PAIRS
+    p.contrast
         .iter()
         .filter_map(|(t, b)| {
             let bg = over(at(b)?, window);
@@ -84,9 +89,9 @@ pub fn low_contrast(colors: &[Color]) -> Vec<(&'static str, &'static str, f32)> 
 
 /// Contrast warnings for one scheme, without file or line: one per text
 /// colour, naming each background it's too faint on.
-pub fn scheme_contrast(scheme: &Scheme) -> Vec<String> {
-    let colors = resolve_with(builtin(), scheme.light, LILAC, &scheme.over);
-    let low = low_contrast(&colors);
+pub fn scheme_contrast(p: &Palette, scheme: &Scheme) -> Vec<String> {
+    let colors = resolve_in(p, scheme.light && p.light, LILAC, &scheme.over);
+    let low = low_contrast_in(p, &colors);
     let mut texts: Vec<&str> = low.iter().map(|(t, _, _)| *t).collect();
     texts.dedup();
     texts
@@ -160,7 +165,7 @@ pub fn validate(path: &Path) -> Report {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::resolve;
+    use crate::{builtin, resolve, resolve_with, NAMES};
 
     #[test]
     fn built_in_looks_pass() {

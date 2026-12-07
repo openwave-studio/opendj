@@ -953,6 +953,7 @@ impl Ctx {
         } else {
             if self.window.borrow().is_none() {
                 let Ok(w) = PianoWindow::new() else { return };
+                crate::skin::piano_opened(&w);
                 wire(&w.global::<Piano>(), self);
                 let from = main.global::<Piano>();
                 let p = w.global::<Piano>();

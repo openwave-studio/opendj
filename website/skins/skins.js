@@ -10,7 +10,7 @@
   const date = (iso) => (iso ? new Date(iso).toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" }) : "");
   const count = (n) => (n >= 1000 ? `${(n / 1000).toFixed(1)}K` : String(n || 0));
   const signIn = () => `/auth/github/login?back=${encodeURIComponent(location.pathname + location.search)}`;
-  const TAGS = { dark: "Dark", light: "Light", "high-contrast": "High contrast", daylight: "Booth / daylight", "color-blind": "Color-blind safe" };
+  const TAGS = { dark: "Dark", light: "Light", "high-contrast": "High contrast", daylight: "Booth / daylight", "color-blind": "Color-blind safe", studio: "openDJ Studio" };
   const BASE_NAMES = {
     background: "Background", panel: "Panel", raised: "Raised", line: "Line", text: "Text", "muted-text": "Muted text",
     accent: "Accent", cue: "Cue", "deck-1": "Deck 1", "deck-2": "Deck 2", "deck-3": "Deck 3", "deck-4": "Deck 4",
@@ -126,7 +126,9 @@
       </div>
       <aside class="sk-side">
         <div class="act">
-          <a class="btn btn-primary" href="opendj://skin/${esc(s.slug)}">Open in openDJ</a>
+          ${s.tags.includes("studio")
+            ? `<p class="muted small">A skin for openDJ Studio: download it into openDJ's Skins folder, then pick it in Studio's Skin menu.</p>`
+            : `<a class="btn btn-primary" href="opendj://skin/${esc(s.slug)}">Open in openDJ</a>`}
           <a class="btn btn-ghost" href="${download}">Download .opendjskin${size}</a>
         </div>
         <div class="kv">
