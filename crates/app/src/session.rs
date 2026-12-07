@@ -1291,6 +1291,7 @@ fn set_keys(keys: Option<(Arc<Controls>, usize)>) {
             _ => false,
         };
         if !same {
+            opendj_controllers::routing::set_session_keys(keys.is_some());
             *k = keys;
         }
     }

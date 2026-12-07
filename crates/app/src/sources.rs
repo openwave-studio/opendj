@@ -2901,13 +2901,19 @@ mod tests {
     /// shows its panel but its searches are neither listed nor started.
     #[test]
     fn rail_lists_the_built_in_sources() {
-        let ui = include_str!("../ui/library.slint");
         let lists: Vec<Vec<&str>> = [
-            "property <[string]> names: [",
-            "property <[string]> source-names: [",
+            // The rail (SourceRail) and the browser (Browser).
+            (
+                include_str!("../ui/library_rail.slint"),
+                "property <[string]> names: [",
+            ),
+            (
+                include_str!("../ui/library.slint"),
+                "property <[string]> source-names: [",
+            ),
         ]
         .iter()
-        .map(|start| {
+        .map(|&(ui, start)| {
             let from = ui.find(start).expect(start) + start.len();
             let len = ui[from..].find(']').expect("a closing ]");
             ui[from..from + len]

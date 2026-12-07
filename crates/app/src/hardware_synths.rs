@@ -549,7 +549,7 @@ fn read_names(app: &AppWindow, engine: &AudioEngine, s: &State) {
     let r = s.reading.clone();
     r.done.store(0, Ordering::Relaxed);
     r.total.store(total, Ordering::Relaxed);
-    let synth = engine.hardware_synth().clone();
+    let synth = engine.hardware_synth(0).clone();
     let id = profile.id.clone();
     std::thread::spawn(move || {
         // The MIDI thread opens the synth's port when it loads.
@@ -693,7 +693,7 @@ fn restore_sound(engine: &AudioEngine, s: &mut State) {
     else {
         return;
     };
-    let synth = engine.hardware_synth().clone();
+    let synth = engine.hardware_synth(0).clone();
     synth.program(p.bank_msb, p.program);
     let knobs: Vec<(usize, f64)> = s
         .setup
@@ -752,7 +752,7 @@ fn apply(engine: &AudioEngine, s: &State) {
     let Some(profile) = s.current.as_ref() else {
         return;
     };
-    engine.hardware_synth().set(Some(
+    engine.hardware_synth(0).set(Some(
         profile.hardware_config(&s.setup.port, s.setup.channel),
     ));
 }
@@ -782,7 +782,7 @@ fn pick(app: &AppWindow, engine: &AudioEngine, s: &mut State, at: i32) {
     let Some(p) = s.presets.get(at.max(0) as usize) else {
         return;
     };
-    engine.hardware_synth().program(p.bank_msb, p.program);
+    engine.hardware_synth(0).program(p.bank_msb, p.program);
     s.setup.preset = at;
     // A new sound: no knob moved on it yet.
     s.setup.knobs.clear();

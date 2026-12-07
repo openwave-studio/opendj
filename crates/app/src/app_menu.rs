@@ -627,7 +627,7 @@ pub fn entries() -> Vec<MenuEntry> {
 }
 
 /// The heights of a line and a separator in the ☰ menu (MenuLine and
-/// MenuSeparator in library.slint), to place a submenu beside its line.
+/// MenuSeparator in library_menus.slint), to place a submenu beside its line.
 const LINE_HEIGHT: f32 = 26.0;
 const SEPARATOR_HEIGHT: f32 = 9.0;
 

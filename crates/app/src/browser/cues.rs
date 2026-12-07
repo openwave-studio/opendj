@@ -277,10 +277,46 @@ impl Browser {
             .map(|&i| &self.library[i])
     }
 
-    /// The cues of the deck's track, as the deck has them now.
+    /// Puts `cue` on its pad of the deck.
+    pub(super) fn set_pad(&self, deck: usize, cue: &Hotcue) {
+        let Some(pad) = self
+            .cues
+            .decks
+            .get(deck)
+            .and_then(|d| d.pads.get(cue.number))
+        else {
+            return;
+        };
+        pad.position.set(cue.seconds);
+        pad.end.set(cue.end.unwrap_or(-1.0));
+        pad.kind.set(if cue.end.is_some() {
+            LOOP_TYPE
+        } else {
+            CUE_TYPE
+        });
+        pad.enabled.set_bool(true);
+    }
+
+    /// Empties the deck's pad `number`.
+    pub(super) fn clear_pad(&self, deck: usize, number: usize) {
+        let Some(pad) = self.cues.decks.get(deck).and_then(|d| d.pads.get(number)) else {
+            return;
+        };
+        pad.enabled.set_bool(false);
+        pad.kind.set(0.0);
+        pad.end.set(-1.0);
+    }
+
+    /// The cues of the deck's track, as the deck has them now: the saved
+    /// ones and the Smart cues shown beside them.
     fn deck_cues(&self, deck: usize) -> Vec<Hotcue> {
         match (self.loaded[deck], self.watch[deck].track) {
-            (Some(id), Some((watched, _))) if id == watched => self.watch[deck].saved.clone(),
+            (Some(id), Some((watched, _))) if id == watched => {
+                let w = &self.watch[deck];
+                let mut cues = w.saved.clone();
+                cues.extend(w.smart.iter().cloned());
+                cues
+            }
             _ => self
                 .cue_track(deck)
                 .map(|t| t.info.hotcues.clone())
@@ -432,6 +468,8 @@ impl Browser {
         let w = &mut self.watch[deck];
         if w.track.map(|(t, _)| t) == Some(id) {
             w.saved = cues.clone();
+            // An edit keeps the Smart cues shown with the rest.
+            w.smart.clear();
         }
         if opendj_library::row_id(id).is_some() && self.saved() {
             if let Some(db) = &mut self.db {

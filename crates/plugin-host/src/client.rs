@@ -157,6 +157,7 @@ fn plugin_args(plugin: &Plugin) -> Vec<std::ffi::OsString> {
         ],
         Plugin::Au { id } => vec!["--au".into(), id.into()],
         Plugin::Pd { file } => vec!["--pd".into(), file.clone().into_os_string()],
+        Plugin::Builtin { id } => vec!["--builtin".into(), id.into()],
     }
 }
 
@@ -258,6 +259,8 @@ pub fn presets(
             id.into(),
         ],
         Plugin::Au { id } => vec!["--presets".into(), "--au".into(), id.into()],
+        // openDJ's own instruments list their presets without a helper.
+        Plugin::Builtin { id } if id == crate::fm::ID => return Ok(crate::fm::presets()),
         _ => return Ok(Vec::new()),
     };
     Ok(lines(helper, &args, timeout)?

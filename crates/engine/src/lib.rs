@@ -35,6 +35,7 @@ pub mod groove_dice;
 pub mod groove_fills;
 pub mod groove_pads;
 pub mod growing;
+pub mod guitar;
 pub mod hardware_synth;
 pub mod import;
 pub mod inputs;
@@ -74,6 +75,7 @@ pub mod set_checks;
 pub mod set_fixes;
 pub mod set_render;
 pub mod set_timeline;
+pub mod smart_cues;
 pub mod stem_file;
 pub mod stems;
 pub mod synth;
@@ -170,10 +172,10 @@ pub struct AudioEngine {
     rate: f64,
     /// Runs audio plugins in the effect slots, when the helper is installed.
     plugins: Option<plugins::PluginHost>,
-    /// Notes for the Instrument input.
-    notes: Arc<Mutex<NoteInput>>,
-    /// What the Instrument input plays: notes held and a scope.
-    instrument_view: Arc<InstrumentView>,
+    /// Notes for each instrument input, `[Instrument1]` first.
+    notes: Vec<Arc<Mutex<NoteInput>>>,
+    /// What each instrument plays: notes held and a scope.
+    instrument_views: Vec<Arc<InstrumentView>>,
     /// Each deck's live sound as waveform slices, until the app takes them.
     live_waves: Mutex<Option<[rtrb::Consumer<live_wave::LiveSlice>; NUM_DECKS]>>,
     /// Each Groove Box's hits as played, until the app takes them.
@@ -185,8 +187,10 @@ pub struct AudioEngine {
     /// Picks the outputs MIDI clock goes to.
     midi_clock: midi_clock::MidiClock,
     beat_clock: Arc<midi_clock::BeatClock>,
-    /// A hardware synth the instrument deck plays instead of a plugin.
-    hardware_synth: hardware_synth::HardwareSynth,
+    /// The hardware synth each instrument can play instead of a plugin.
+    hardware_synths: Vec<hardware_synth::HardwareSynth>,
+    /// The guitar each instrument can play: its capture and cabinet.
+    guitars: Vec<guitar::Guitar>,
 }
 
 /// The master output, for broadcasting: a copy of what the speakers get,
@@ -263,8 +267,12 @@ impl AudioEngine {
         let samplers = engine.take_sampler_input().expect("sampler input");
         let visual = engine.visual_positions();
         let plugin_link = engine.take_plugin_link().expect("plugin link");
-        let notes = Arc::new(Mutex::new(engine.take_note_input().expect("note input")));
-        let instrument_view = engine.instrument_view();
+        let notes = (0..inputs::NUM_INSTRUMENTS)
+            .map(|n| Arc::new(Mutex::new(engine.take_note_input(n).expect("note input"))))
+            .collect();
+        let instrument_views = (0..inputs::NUM_INSTRUMENTS)
+            .map(|n| engine.instrument_view(n))
+            .collect();
         let live_waves = engine.take_live_waves().expect("live waves");
         let groove_hits = engine.take_groove_hits().expect("groove hits");
         let plugins = plugin_helper().map(|helper| {
@@ -288,11 +296,13 @@ impl AudioEngine {
             engine.link_handle(),
             &registry,
         );
-        let hardware_synth = hardware_synth::start(
-            engine.take_hardware_link().expect("hardware link"),
-            engine.link_handle(),
-            &registry,
-        );
+        let hardware_synths = engine
+            .take_hardware_links()
+            .expect("hardware links")
+            .into_iter()
+            .map(|link| hardware_synth::start(link, engine.link_handle(), &registry))
+            .collect();
+        let guitars = engine.guitars();
         let output = output::Outputs::new(engine, setup, output::Health::new(&registry));
 
         let loaded: LoadedTracks = Arc::new(RwLock::new(Default::default()));
@@ -321,20 +331,28 @@ impl AudioEngine {
             rate,
             plugins,
             notes,
-            instrument_view,
+            instrument_views,
             live_waves: Mutex::new(Some(live_waves)),
             groove_hits: Mutex::new(Some(groove_hits)),
             broadcast_feed: Mutex::new(broadcast_feed),
             spectrum_feed: Mutex::new(spectrum_feed),
             midi_clock,
             beat_clock,
-            hardware_synth,
+            hardware_synths,
+            guitars,
         }
     }
 
-    /// Loads or unloads a hardware synth on the instrument deck.
-    pub fn hardware_synth(&self) -> hardware_synth::HardwareSynth {
-        self.hardware_synth.clone()
+    /// Loads or unloads a hardware synth on instrument `n` (0 for
+    /// `[Instrument1]`).
+    pub fn hardware_synth(&self, n: usize) -> hardware_synth::HardwareSynth {
+        self.hardware_synths[n.min(self.hardware_synths.len() - 1)].clone()
+    }
+
+    /// Loads the amp capture and cabinet of instrument `n`'s guitar (see
+    /// [`guitar`]).
+    pub fn guitar(&self, n: usize) -> guitar::Guitar {
+        self.guitars[n.min(self.guitars.len() - 1)].clone()
     }
 
     /// MIDI clock out: which outputs it sends to.
@@ -391,37 +409,60 @@ impl AudioEngine {
         }
     }
 
-    /// The Instrument input's plugin key and its whole sound now, for a
-    /// preset (see [`plugins::PluginHost::instrument_sound`]).
-    pub fn instrument_sound(&self) -> Result<(String, Vec<u8>), String> {
+    /// Instrument `n`'s plugin key and its whole sound now, for a preset
+    /// (see [`plugins::PluginHost::instrument_sound`]); `n` 0 is
+    /// `[Instrument1]`.
+    pub fn instrument_sound(&self, n: usize) -> Result<(String, Vec<u8>), String> {
         match &self.plugins {
-            Some(p) => p.instrument_sound(),
+            Some(p) => p.instrument_sound(n),
             None => Err("this build hosts no plugins".into()),
         }
     }
 
-    /// Gives instrument plugin `key` a preset's sound (see
+    /// Gives instrument `n`'s plugin `key` a preset's sound (see
     /// [`plugins::PluginHost::load_instrument_sound`]).
-    pub fn load_instrument_sound(&self, key: &str, data: Vec<u8>) -> Result<(), String> {
+    pub fn load_instrument_sound(&self, n: usize, key: &str, data: Vec<u8>) -> Result<(), String> {
         match &self.plugins {
-            Some(p) => p.load_instrument_sound(key, data),
+            Some(p) => p.load_instrument_sound(n, key, data),
             None => Err("this build hosts no plugins".into()),
         }
     }
 
-    /// Loads one of instrument plugin `key`'s own presets (see
+    /// Loads one of plugin `key`'s own presets on instrument `n` (see
     /// [`plugins::PluginHost::load_instrument_preset`]).
-    pub fn load_instrument_preset(&self, key: &str, reference: &str) -> Result<(), String> {
+    pub fn load_instrument_preset(
+        &self,
+        n: usize,
+        key: &str,
+        reference: &str,
+    ) -> Result<(), String> {
         match &self.plugins {
-            Some(p) => p.load_instrument_preset(key, reference),
+            Some(p) => p.load_instrument_preset(n, key, reference),
             None => Err("this build hosts no plugins".into()),
         }
     }
 
-    /// The playing instrument's display file for the deck (see
-    /// `opendj_plugin_host::display`); none while no instrument plays.
-    pub fn instrument_display(&self) -> Option<std::path::PathBuf> {
-        self.plugins.as_ref()?.instrument_display()
+    /// Hands instrument `n`'s plugin sound `changes` over in order and
+    /// returns at once (see [`plugins::PluginHost::tell`]): the UI never
+    /// waits on the plugin host. A change that fails is shown as an alert
+    /// starting with `what`.
+    pub fn tell_instrument(&self, n: usize, changes: Vec<plugins::SoundChange>, what: &str) {
+        let Some(p) = &self.plugins else {
+            self.alert(format!("{what}: this build hosts no plugins."));
+            return;
+        };
+        let (alerts, what) = (self.alerts.clone(), what.to_string());
+        p.tell(n, changes, move |result| {
+            if let Err(e) = result {
+                alert(&alerts, format!("{what}: {e}."));
+            }
+        });
+    }
+
+    /// Instrument `n`'s display file for the deck (see
+    /// `opendj_plugin_host::display`); none while no plugin plays there.
+    pub fn instrument_display(&self, n: usize) -> Option<std::path::PathBuf> {
+        self.plugins.as_ref()?.instrument_display(n)
     }
 
     /// Effect slot `slot` of unit `unit`'s display file and plugin name.
@@ -429,63 +470,76 @@ impl AudioEngine {
         self.plugins.as_ref()?.slot_display(unit, slot)
     }
 
-    /// The playing instrument's parameter names, for its knobs
-    /// (`[Instrument1],parameterN` is the N-th); empty while none plays.
-    pub fn instrument_parameters(&self) -> Vec<String> {
-        let names = self.hardware_synth.names();
-        if !names.is_empty() {
-            return names;
+    /// Instrument `n`'s parameter names, for its knobs
+    /// (`[InstrumentN],parameterK` is the K-th); empty while none plays.
+    pub fn instrument_parameters(&self, n: usize) -> Vec<String> {
+        if let Some(synth) = self.hardware_synths.get(n) {
+            let names = synth.names();
+            if !names.is_empty() {
+                return names;
+            }
         }
         self.plugins
             .as_ref()
-            .map_or_else(Vec::new, |p| p.instrument_parameters())
+            .map_or_else(Vec::new, |p| p.instrument_parameters(n))
     }
 
-    /// A name for each page of 8 of the playing instrument's knobs, from
-    /// its maker ("" for none); empty while none plays or it names none.
-    pub fn instrument_pages(&self) -> Vec<String> {
+    /// A name for each page of 8 of instrument `n`'s knobs, from its maker
+    /// ("" for none); empty while none plays or it names none.
+    pub fn instrument_pages(&self, n: usize) -> Vec<String> {
         self.plugins
             .as_ref()
-            .map_or_else(Vec::new, |p| p.instrument_pages())
+            .map_or_else(Vec::new, |p| p.instrument_pages(n))
     }
 
-    /// Every parameter of the playing instrument, (id, name), to pick
+    /// Every parameter of instrument `n`'s plugin, (id, name), to pick
     /// from for a knob; empty while none plays.
-    pub fn instrument_all_parameters(&self) -> Vec<(u32, String)> {
+    pub fn instrument_all_parameters(&self, n: usize) -> Vec<(u32, String)> {
         self.plugins
             .as_ref()
-            .map_or_else(Vec::new, |p| p.instrument_all_parameters())
+            .map_or_else(Vec::new, |p| p.instrument_all_parameters(n))
     }
 
-    /// The parameter id each of the playing instrument's knobs turns.
-    pub fn instrument_knob_ids(&self) -> Vec<u32> {
+    /// The parameter id each of instrument `n`'s knobs turns.
+    pub fn instrument_knob_ids(&self, n: usize) -> Vec<u32> {
         self.plugins
             .as_ref()
-            .map_or_else(Vec::new, |p| p.instrument_knob_ids())
+            .map_or_else(Vec::new, |p| p.instrument_knob_ids(n))
     }
 
-    /// The playing instrument's knobs the DJ picked a parameter for:
-    /// (knob from 0, parameter id).
-    pub fn instrument_picks(&self) -> Vec<(usize, u32)> {
+    /// Instrument `n`'s knobs the DJ picked a parameter for: (knob from 0,
+    /// parameter id).
+    pub fn instrument_picks(&self, n: usize) -> Vec<(usize, u32)> {
         self.plugins
             .as_ref()
-            .map_or_else(Vec::new, |p| p.instrument_picks())
+            .map_or_else(Vec::new, |p| p.instrument_picks(n))
     }
 
-    /// Puts parameter `id` on the playing instrument's knob `knob` (from
-    /// 0), or (none) gives it back to the plugin's own choice; the
-    /// instrument restarts with its sound to take it.
-    pub fn pick_instrument_knob(&self, knob: usize, id: Option<u32>) -> Result<(), String> {
+    /// Puts parameter `id` on instrument `n`'s knob `knob` (from 0), or
+    /// (none) gives it back to the plugin's own choice; the instrument
+    /// restarts with its sound to take it.
+    pub fn pick_instrument_knob(
+        &self,
+        n: usize,
+        knob: usize,
+        id: Option<u32>,
+    ) -> Result<(), String> {
         match &self.plugins {
-            Some(p) => p.pick_instrument_knob(knob, id),
+            Some(p) => p.pick_instrument_knob(n, knob, id),
             None => Err("this build hosts no plugins".into()),
         }
     }
 
-    /// Sets all of instrument plugin `key`'s knob picks, as a preset has them.
-    pub fn set_instrument_picks(&self, key: &str, picks: Vec<(usize, u32)>) -> Result<(), String> {
+    /// Sets all of instrument plugin `key`'s knob picks on instrument `n`,
+    /// as a preset has them.
+    pub fn set_instrument_picks(
+        &self,
+        n: usize,
+        key: &str,
+        picks: Vec<(usize, u32)>,
+    ) -> Result<(), String> {
         match &self.plugins {
-            Some(p) => p.set_instrument_picks(key, picks),
+            Some(p) => p.set_instrument_picks(n, key, picks),
             None => Err("this build hosts no plugins".into()),
         }
     }
@@ -513,15 +567,16 @@ impl AudioEngine {
         outputs && clock
     }
 
-    /// Where notes for the Instrument input go in, from any thread.
-    pub fn note_input(&self) -> Arc<Mutex<NoteInput>> {
-        self.notes.clone()
+    /// Where notes for instrument `n` (0 for `[Instrument1]`) go in, from
+    /// any thread.
+    pub fn note_input(&self, n: usize) -> Arc<Mutex<NoteInput>> {
+        self.notes[n.min(self.notes.len() - 1)].clone()
     }
 
-    /// What the Instrument input plays: the notes held and a scope of its
-    /// sound, for the deck playing it to show.
-    pub fn instrument_view(&self) -> Arc<InstrumentView> {
-        self.instrument_view.clone()
+    /// What instrument `n` plays: the notes held and a scope of its sound,
+    /// for the deck playing it to show.
+    pub fn instrument_view(&self, n: usize) -> Arc<InstrumentView> {
+        self.instrument_views[n.min(self.instrument_views.len() - 1)].clone()
     }
 
     /// Each deck's sound while it plays a live source (an input, an

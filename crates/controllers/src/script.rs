@@ -403,7 +403,7 @@ fn natives<'js>(ctx: &Ctx<'js>, host: &Rc<RefCell<Host>>) -> rquickjs::Result<Ob
         if g == crate::browse::GROUP {
             return h.browse_text(&k);
         }
-        crate::texts::text(&g, &k)
+        crate::texts::text(&h.layered(&g), &k)
     });
     native!("timerStop", |h, id: u32| h.timer_stop(id));
     native!("softTakeover", |h, g: String, k: String, on: bool| h

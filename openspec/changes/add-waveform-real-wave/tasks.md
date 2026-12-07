@@ -5,6 +5,7 @@
 - [x] 1.1 Waveform crate: the column cache (detail.rs) used at every zoom up to about 32 bars across when Shape is Real wave, within the per-frame budget; summary beyond that and while columns wait
 - [x] 1.2 Shader: signed fill at all zooms with per-slice band colour (no smoothing); neighbouring columns share a sample, so zoomed right in the wave reads as a thin line; half waveforms from the bottom edge
 - [x] 1.3 Wave panel: SHAPE row (Mirrored | Real wave), hidden with 3-Band, saved as `waveform_shape`; user guide
+- [x] 1.4 Shape row removed after a Mac check: shaded Mirrored read better, and up close it already draws the real wave (add-waveform-detail), so the two looked the same there; a saved `waveform_shape` is ignored
 
 ## 2. Mono style
 
@@ -13,8 +14,7 @@
 
 ## 3. Trace texture
 
-- [ ] 3.1 Per-column density (how often the wave passes each pixel) for Mono with Real wave, as a small texture per view, shaded bright where it lingers
-- [ ] 3.2 Frame time measured with four decks playing and zooming; ship only if it holds
+Dropped with the Real wave shape (step 1.4): it shaded Real wave's columns zoomed out.
 
 ## 4. Overview outline
 
@@ -23,9 +23,9 @@
 
 ## 5. Closer look zoomed in
 
-- [x] 5.1 Large scrolling waveforms keep headroom: the tallest peak fills 72% of the room (WAVE_TOP), all styles and zooms; Real wave samples on a linear scale
+- [x] 5.1 Large scrolling waveforms keep headroom: the tallest peak fills 72% of the room (WAVE_TOP), all styles and zooms; the real wave up close on a linear scale
 - [x] 5.2 RGB on large waveforms: fades to grey as a sound dies away, flashes white where a hit sounds across all bands, and the lows weigh more in the colour mix so about 250 Hz reads orange
-- [x] 5.3 Real wave draws a thicker line (about 3 px) at middle zooms, thin again at the closest
+- [x] 5.3 The real wave up close draws a thicker line (about 3 px) where the cycles crowd together, thin again at the closest
 - [x] 5.4 Zoom range 20 steps shown as 5% to 100%, from about 75 s across to about 0.3 s; saved steps carried over
 
 ## 6. Check

@@ -1363,15 +1363,23 @@ pub(crate) struct EffectRack {
     to_host: rtrb::Producer<Box<Attached>>,
     link: Option<PluginLink>,
     legacy: LegacyFlanger,
-    /// The Instrument input's plugin, as the plugin host attached it.
+    /// Each instrument's own state, `[Instrument1]` first.
+    instruments: Vec<InstrumentSlot>,
+    /// Host time (µs) the buffer being worked out is heard.
+    heard_at: i64,
+}
+
+/// One instrument input's own state in the rack: its plugin or hardware
+/// synth, its notes on their way through scale, chord and arpeggiator, and
+/// what it shows. One per instrument (see [`crate::inputs::INSTRUMENTS`]).
+struct InstrumentSlot {
+    /// Its plugin, as the plugin host attached it.
     instrument: Option<Box<Attached>>,
     /// A hardware synth playing as the instrument instead of the plugin
     /// (see [`crate::hardware_synth`]).
     hardware: crate::hardware_synth::Out,
     /// The MIDI thread's half of `hardware`'s queues, until it is taken.
     hardware_link: Option<crate::hardware_synth::HardwareLink>,
-    /// Host time (µs) the buffer being worked out is heard.
-    heard_at: i64,
     /// Notes for the instrument, from [`NoteInput`], and those waiting to
     /// reach it (kept while it is late, so no note-off is lost).
     notes: rtrb::Consumer<Midi>,
@@ -1401,13 +1409,99 @@ pub(crate) struct EffectRack {
     scope_pos: usize,
     /// The view shows nothing playing.
     view_clear: bool,
-    /// The instrument's block for this buffer went to its helper (see
+    /// Its block for this buffer went to its helper (see
     /// [`EffectRack::start_instrument`]).
-    instrument_sent: bool,
-    /// Frames in a row the instrument has played silence, untouched: past
+    sent: bool,
+    /// Frames in a row it has played silence, untouched: past
     /// [`SLEEP_AFTER`] seconds it sleeps (no blocks go to it) until a note,
     /// a knob or a deck wakes it.
-    instrument_quiet: usize,
+    quiet: usize,
+}
+
+impl InstrumentSlot {
+    fn new(reg: &ControlRegistry, n: usize) -> Self {
+        let (notes_tx, notes) = rtrb::RingBuffer::new(opendj_plugin_host::shm::MAX_EVENTS);
+        let (hardware, hardware_link) =
+            crate::hardware_synth::Out::new(reg, crate::inputs::instrument_group(n));
+        Self {
+            instrument: None,
+            hardware,
+            hardware_link: Some(hardware_link),
+            notes,
+            notes_waiting: Vec::with_capacity(opendj_plugin_host::shm::MAX_EVENTS),
+            note_input: Some(NoteInput { tx: notes_tx }),
+            scale: Box::default(),
+            arp: Box::default(),
+            latch: crate::latch::Latch::default(),
+            arp_in: Vec::with_capacity(opendj_plugin_host::shm::MAX_EVENTS),
+            scale_mask: 0,
+            scale_root: 0,
+            seq_notes: Vec::with_capacity(opendj_plugin_host::shm::MAX_EVENTS),
+            keys: Vec::with_capacity(opendj_plugin_host::shm::MAX_EVENTS),
+            view: Arc::default(),
+            scope_ring: vec![0.0; WAVE_SAMPLES],
+            scope_pos: 0,
+            view_clear: true,
+            sent: false,
+            quiet: 0,
+        }
+    }
+
+    /// Takes the notes played on keys since the last buffer into `keys`.
+    fn take_keys(&mut self) {
+        while self.keys.len() < self.keys.capacity() {
+            match self.notes.pop() {
+                Ok(n) => self.keys.push(n),
+                Err(_) => break,
+            }
+        }
+    }
+
+    /// Shows `buf` (what the instrument just played) and the notes it
+    /// took in its view; nothing when `buf` is none.
+    fn show(&mut self, buf: Option<&[[f32; 2]]>, held: u128, rate: f32) {
+        let Some(buf) = buf else {
+            if !self.view_clear {
+                self.view_clear = true;
+                self.view.set_held(0);
+                self.scope_ring.fill(0.0);
+                for v in self.view.scope.iter().chain(self.view.wave.iter()) {
+                    v.store(0, Ordering::Relaxed);
+                }
+            }
+            return;
+        };
+        self.view_clear = false;
+        self.view.set_held(held);
+        if !self.view.post() {
+            self.scope_from(buf, rate);
+        }
+    }
+
+    /// Adds `buf` to the scope.
+    fn scope_from(&mut self, buf: &[[f32; 2]], rate: f32) {
+        self.view.rate.store(rate.to_bits(), Ordering::Relaxed);
+        for s in buf {
+            self.scope_ring[self.scope_pos] = 0.5 * (s[0] + s[1]);
+            self.scope_pos = (self.scope_pos + 1) % WAVE_SAMPLES;
+        }
+        let per = SCOPE_SAMPLES / SCOPE_BINS;
+        for b in 0..SCOPE_BINS {
+            let (mut lo, mut hi) = (f32::MAX, f32::MIN);
+            for k in 0..per {
+                let at = self.scope_pos + WAVE_SAMPLES - SCOPE_SAMPLES + b * per + k;
+                let v = self.scope_ring[at % WAVE_SAMPLES];
+                lo = lo.min(v);
+                hi = hi.max(v);
+            }
+            self.view.scope[2 * b].store(lo.to_bits(), Ordering::Relaxed);
+            self.view.scope[2 * b + 1].store(hi.to_bits(), Ordering::Relaxed);
+        }
+        for (i, v) in self.view.wave.iter().enumerate() {
+            let x = self.scope_ring[(self.scope_pos + i) % WAVE_SAMPLES];
+            v.store(x.to_bits(), Ordering::Relaxed);
+        }
+    }
 }
 
 /// Seconds of silence, with no notes held and off any deck, before the
@@ -1700,8 +1794,8 @@ pub(crate) struct Attached {
 pub(crate) enum PluginMsg {
     Attach(u16, Box<Attached>),
     Detach(u16),
-    /// The Instrument input's plugin, or none.
-    Instrument(Option<Box<Attached>>),
+    /// Instrument `n`'s plugin (0 for `[Instrument1]`), or none.
+    Instrument(usize, Option<Box<Attached>>),
 }
 
 /// The plugin host's half of the rack's queues: it attaches helpers and
@@ -1736,8 +1830,6 @@ impl EffectRack {
         let (index, n) = instance_indices();
         let (to_engine, from_host) = rtrb::RingBuffer::new(2 * n);
         let (to_host, from_engine) = rtrb::RingBuffer::new(2 * n);
-        let (notes_tx, notes) = rtrb::RingBuffer::new(opendj_plugin_host::shm::MAX_EVENTS);
-        let (hardware, hardware_link) = crate::hardware_synth::Out::new(reg);
         let units: [UnitControls; NUM_EFFECT_UNITS] =
             std::array::from_fn(|u| UnitControls::create(reg, u));
         reg.indicator("[Master]", "num_effectsavailable", KINDS.len() as f64)
@@ -1783,88 +1875,25 @@ impl EffectRack {
                 from_engine,
             }),
             legacy: LegacyFlanger::create(reg),
-            instrument: None,
-            hardware,
-            hardware_link: Some(hardware_link),
+            instruments: (0..crate::inputs::NUM_INSTRUMENTS)
+                .map(|n| InstrumentSlot::new(reg, n))
+                .collect(),
             heard_at: 0,
-            notes,
-            notes_waiting: Vec::with_capacity(opendj_plugin_host::shm::MAX_EVENTS),
-            note_input: Some(NoteInput { tx: notes_tx }),
-            scale: Box::default(),
-            arp: Box::default(),
-            latch: crate::latch::Latch::default(),
-            arp_in: Vec::with_capacity(opendj_plugin_host::shm::MAX_EVENTS),
-            scale_mask: 0,
-            scale_root: 0,
-            seq_notes: Vec::with_capacity(opendj_plugin_host::shm::MAX_EVENTS),
-            keys: Vec::with_capacity(opendj_plugin_host::shm::MAX_EVENTS),
-            view: Arc::default(),
-            scope_ring: vec![0.0; WAVE_SAMPLES],
-            scope_pos: 0,
-            view_clear: true,
-            instrument_sent: false,
-            instrument_quiet: 0,
         }
     }
 
-    /// What the instrument plays, for its deck to show.
-    pub(crate) fn instrument_view(&self) -> Arc<InstrumentView> {
-        self.view.clone()
+    /// What instrument `n` plays, for its deck to show.
+    pub(crate) fn instrument_view(&self, n: usize) -> Arc<InstrumentView> {
+        self.instruments[n].view.clone()
     }
 
-    /// Shows `buf` (what the instrument just played) and the notes it
-    /// took in the instrument's view; nothing when `buf` is none.
-    fn show_instrument(&mut self, buf: Option<&[[f32; 2]]>, held: u128) {
-        let Some(buf) = buf else {
-            if !self.view_clear {
-                self.view_clear = true;
-                self.view.set_held(0);
-                self.scope_ring.fill(0.0);
-                for v in self.view.scope.iter().chain(self.view.wave.iter()) {
-                    v.store(0, Ordering::Relaxed);
-                }
-            }
-            return;
-        };
-        self.view_clear = false;
-        self.view.set_held(held);
-        if !self.view.post() {
-            self.scope_from(buf);
-        }
-    }
-
-    /// Shows the deck playing the instrument after its effects in the
+    /// Shows the deck playing instrument `n` after its effects in its
     /// scope, while it follows that ([`InstrumentView::set_post`]).
-    pub(crate) fn show_instrument_deck(&mut self, buf: &[[f32; 2]]) {
-        if self.view.post() && !self.view_clear {
-            self.scope_from(buf);
-        }
-    }
-
-    /// Adds `buf` to the scope.
-    fn scope_from(&mut self, buf: &[[f32; 2]]) {
-        self.view
-            .rate
-            .store(self.sample_rate.to_bits(), Ordering::Relaxed);
-        for s in buf {
-            self.scope_ring[self.scope_pos] = 0.5 * (s[0] + s[1]);
-            self.scope_pos = (self.scope_pos + 1) % WAVE_SAMPLES;
-        }
-        let per = SCOPE_SAMPLES / SCOPE_BINS;
-        for b in 0..SCOPE_BINS {
-            let (mut lo, mut hi) = (f32::MAX, f32::MIN);
-            for k in 0..per {
-                let at = self.scope_pos + WAVE_SAMPLES - SCOPE_SAMPLES + b * per + k;
-                let v = self.scope_ring[at % WAVE_SAMPLES];
-                lo = lo.min(v);
-                hi = hi.max(v);
-            }
-            self.view.scope[2 * b].store(lo.to_bits(), Ordering::Relaxed);
-            self.view.scope[2 * b + 1].store(hi.to_bits(), Ordering::Relaxed);
-        }
-        for (i, v) in self.view.wave.iter().enumerate() {
-            let x = self.scope_ring[(self.scope_pos + i) % WAVE_SAMPLES];
-            v.store(x.to_bits(), Ordering::Relaxed);
+    pub(crate) fn show_instrument_deck(&mut self, n: usize, buf: &[[f32; 2]]) {
+        let rate = self.sample_rate;
+        let i = &mut self.instruments[n];
+        if i.view.post() && !i.view_clear {
+            i.scope_from(buf, rate);
         }
     }
 
@@ -1896,235 +1925,243 @@ impl EffectRack {
         (pooled + lent) * std::mem::size_of::<f32>()
     }
 
-    /// Where notes for the instrument come in, once.
-    pub(crate) fn take_note_input(&mut self) -> Option<NoteInput> {
-        self.note_input.take()
+    /// Where notes for instrument `n` come in, once.
+    pub(crate) fn take_note_input(&mut self, n: usize) -> Option<NoteInput> {
+        self.instruments[n].note_input.take()
     }
 
-    /// Queues a note for the instrument from the audio thread itself (the
-    /// Instrument input's pads).
-    pub(crate) fn queue_note(&mut self, data: [u8; 3]) {
+    /// Queues a note for instrument `n` from the audio thread itself (its
+    /// input's pads).
+    pub(crate) fn queue_note(&mut self, n: usize, data: [u8; 3]) {
         // In with the keys, so the arpeggiator, HOLD and the sequencer's
         // REC take it too.
-        if self.keys.len() < self.keys.capacity() {
-            self.keys.push(Midi { frame: 0, data });
+        let i = &mut self.instruments[n];
+        if i.keys.len() < i.keys.capacity() {
+            i.keys.push(Midi { frame: 0, data });
         }
     }
 
-    /// Takes the notes played on keys since the last buffer into `keys`.
-    fn take_keys(&mut self) {
-        while self.keys.len() < self.keys.capacity() {
-            match self.notes.pop() {
-                Ok(n) => self.keys.push(n),
-                Err(_) => break,
-            }
-        }
-    }
-
-    /// The scale notes for the instrument move to from now on: a bit per
+    /// The scale notes for instrument `n` move to from now on: a bit per
     /// pitch class from C, 0 for none (see [`crate::scale`]).
     /// `root` is the scale's root, 0 to 11 from C.
-    pub(crate) fn set_scale(&mut self, mask: u16, root: u8) {
-        self.scale_mask = mask;
-        self.scale_root = root;
+    pub(crate) fn set_scale(&mut self, n: usize, mask: u16, root: u8) {
+        let i = &mut self.instruments[n];
+        i.scale_mask = mask;
+        i.scale_root = root;
     }
 
-    /// Runs the step sequencer over this buffer of `frames`, on `target`'s
-    /// beat: its notes go in with the keys' in
+    /// Runs instrument `n`'s step sequencer over this buffer of `frames`,
+    /// on `target`'s beat: its notes go in with the keys' in
     /// [`EffectRack::start_instrument`].
-    pub(crate) fn sequence(&mut self, seq: &mut crate::seq::Seq, frames: usize, target: usize) {
-        self.take_keys();
+    pub(crate) fn sequence(
+        &mut self,
+        n: usize,
+        seq: &mut crate::seq::Seq,
+        frames: usize,
+        target: usize,
+    ) {
+        let transport = self.note_transport(n, target);
+        let rate = self.sample_rate;
+        let i = &mut self.instruments[n];
+        i.take_keys();
         seq.process(
             frames,
-            self.sample_rate,
-            self.note_transport(target),
-            self.scale_root,
-            self.scale_mask,
-            &self.keys,
-            &mut self.seq_notes,
+            rate,
+            transport,
+            i.scale_root,
+            i.scale_mask,
+            &i.keys,
+            &mut i.seq_notes,
         );
     }
 
-    /// The chord each note plays from now on (see [`crate::scale::chord`]),
-    /// and whether the next chord held is learned as `shape`.
-    pub(crate) fn set_chord(&mut self, mode: u8, shape: u32, learn: bool) {
-        self.scale.set_chord(mode, shape, learn);
+    /// The chord each of instrument `n`'s notes plays from now on (see
+    /// [`crate::scale::chord`]), and whether the next chord held is learned
+    /// as `shape`.
+    pub(crate) fn set_chord(&mut self, n: usize, mode: u8, shape: u32, learn: bool) {
+        self.instruments[n].scale.set_chord(mode, shape, learn);
     }
 
     pub(crate) fn sample_rate(&self) -> f32 {
         self.sample_rate
     }
 
-    /// How chords strum and what keys outside the scale do, from now on.
-    pub(crate) fn set_feel(&mut self, feel: crate::scale::Feel) {
-        self.scale.set_feel(feel);
+    /// How instrument `n`'s chords strum and what keys outside the scale
+    /// do, from now on.
+    pub(crate) fn set_feel(&mut self, n: usize, feel: crate::scale::Feel) {
+        self.instruments[n].scale.set_feel(feel);
     }
 
-    /// The arpeggiator's settings from now on. Its `hold` is the
+    /// Instrument `n`'s arpeggiator settings from now on. Its `hold` is the
     /// instrument's HOLD: the arpeggiator's own while it is on, otherwise
     /// [`crate::latch`] keeps the notes played sounding.
-    pub(crate) fn set_arp(&mut self, settings: crate::arp::ArpSettings) {
+    pub(crate) fn set_arp(&mut self, n: usize, settings: crate::arp::ArpSettings) {
+        let i = &mut self.instruments[n];
         if settings.on {
             // The arpeggiator ends every note as it starts.
-            self.latch.forget();
-            self.latch.set(false, &mut self.notes_waiting);
+            i.latch.forget();
+            i.latch.set(false, &mut i.notes_waiting);
         } else {
-            self.latch.set(settings.hold, &mut self.notes_waiting);
+            i.latch.set(settings.hold, &mut i.notes_waiting);
         }
-        self.arp.set(settings, &mut self.notes_waiting);
+        i.arp.set(settings, &mut i.notes_waiting);
     }
 
-    /// The chord just learned, once.
-    pub(crate) fn take_learned_chord(&mut self) -> Option<u32> {
-        self.scale.take_learned()
+    /// The chord instrument `n` just learned, once.
+    pub(crate) fn take_learned_chord(&mut self, n: usize) -> Option<u32> {
+        self.instruments[n].scale.take_learned()
     }
 
-    pub(crate) fn has_instrument(&self) -> bool {
-        self.instrument.is_some() || self.hardware.active()
+    pub(crate) fn has_instrument(&self, n: usize) -> bool {
+        let i = &self.instruments[n];
+        i.instrument.is_some() || i.hardware.active()
     }
 
-    /// A hardware synth plays as the instrument: its sound is the
-    /// Instrument input's audio input, not a plugin's.
-    pub(crate) fn plays_hardware(&self) -> bool {
-        self.hardware.active()
+    /// A hardware synth plays as instrument `n`: its sound is the
+    /// instrument input's audio input, not a plugin's.
+    pub(crate) fn plays_hardware(&self, n: usize) -> bool {
+        self.instruments[n].hardware.active()
     }
 
-    /// The MIDI thread's half of the hardware synth's queues, once.
-    pub(crate) fn take_hardware_link(&mut self) -> Option<crate::hardware_synth::HardwareLink> {
-        self.hardware_link.take()
+    /// The MIDI thread's half of each instrument's hardware synth queues,
+    /// once.
+    pub(crate) fn take_hardware_links(
+        &mut self,
+    ) -> Option<Vec<crate::hardware_synth::HardwareLink>> {
+        self.instruments
+            .iter_mut()
+            .map(|i| i.hardware_link.take())
+            .collect()
     }
 
     /// Host time (µs) the buffer about to be worked out is heard, for the
-    /// hardware synth's notes.
+    /// hardware synths' notes.
     pub(crate) fn set_heard_at(&mut self, heard_at: i64) {
         self.heard_at = heard_at;
     }
 
-    /// The transport the step sequencer and arpeggiator of the instrument
+    /// The transport instrument `n`'s step sequencer and arpeggiator
     /// follow: `target`'s, but ahead by a hardware synth's latency, so its
     /// notes go out early and are heard on the beat.
-    fn note_transport(&self, target: usize) -> Transport {
+    fn note_transport(&self, n: usize, target: usize) -> Transport {
         let mut t = self.transport[target];
-        let ahead = self.hardware.ahead();
+        let ahead = self.instruments[n].hardware.ahead();
         if ahead > 0.0 && t.bpm.is_finite() && t.bpm > 0.0 {
             t.beat += ahead * t.bpm / 60.0;
         }
         t
     }
 
-    /// The first half of playing the instrument: takes the notes that came
+    /// The first half of playing instrument `n`: takes the notes that came
     /// in and hands the plugin its block of `frames`, at the tempo of
     /// `target`, without waiting for it. [`EffectRack::finish_instrument`]
     /// picks the sound up later in the buffer, so the plugin works while
-    /// the decks are worked out. `params` are its knobs (see
+    /// the decks are worked out, beside the other instruments' plugins.
+    /// `params` are its knobs (see
     /// [`crate::inputs::INSTRUMENT_PARAMETERS`]). While it is silent, holds
     /// no notes, gets none and is on no deck (`on_deck`) it sleeps: no block
     /// goes to it at all.
     pub(crate) fn start_instrument(
         &mut self,
+        n: usize,
         frames: usize,
         target: usize,
         params: &[f32],
         on_deck: bool,
     ) {
-        self.instrument_sent = false;
-        let cap = self.arp_in.capacity();
-        self.take_keys();
-        for &n in self.keys.iter().chain(&self.seq_notes) {
-            if self.arp_in.len() < cap {
-                self.scale.map(n, self.scale_mask, &mut self.arp_in);
+        let transport = self.note_transport(n, target);
+        let (rate, heard_at, block_start) = (self.sample_rate, self.heard_at, self.block_start);
+        let t = self.transport[target];
+        let i = &mut self.instruments[n];
+        i.sent = false;
+        let cap = i.arp_in.capacity();
+        i.take_keys();
+        for &note in i.keys.iter().chain(&i.seq_notes) {
+            if i.arp_in.len() < cap {
+                i.scale.map(note, i.scale_mask, &mut i.arp_in);
             }
         }
-        self.scale.flush(frames, &mut self.arp_in);
-        self.keys.clear();
-        self.seq_notes.clear();
-        if self.arp.is_on() {
-            self.arp.process(
-                &self.arp_in,
-                frames,
-                self.sample_rate,
-                self.note_transport(target),
-                &mut self.notes_waiting,
-            );
+        i.scale.flush(frames, &mut i.arp_in);
+        i.keys.clear();
+        i.seq_notes.clear();
+        if i.arp.is_on() {
+            i.arp
+                .process(&i.arp_in, frames, rate, transport, &mut i.notes_waiting);
         } else {
-            self.latch.process(&self.arp_in, &mut self.notes_waiting);
+            i.latch.process(&i.arp_in, &mut i.notes_waiting);
         }
-        self.arp_in.clear();
+        i.arp_in.clear();
         // Keys come at the buffer's start, the sequencer's and the
         // arpeggiator's notes on their steps: the plugin takes them in order.
-        sort_by_frame(&mut self.notes_waiting);
-        if self.hardware.active() {
-            let t = self.transport[target];
+        sort_by_frame(&mut i.notes_waiting);
+        if i.hardware.active() {
             let tempo = if t.playing && t.bpm.is_finite() {
                 t.bpm
             } else {
                 0.0
             };
-            self.hardware.publish(self.heard_at, t.beat, tempo);
-            self.hardware
-                .send(self.heard_at, self.sample_rate, params, &self.notes_waiting);
+            i.hardware.publish(heard_at, t.beat, tempo);
+            i.hardware.send(heard_at, rate, params, &i.notes_waiting);
             return;
         }
-        let Some(a) = self.instrument.as_deref_mut() else {
-            self.notes_waiting.clear();
+        let Some(a) = i.instrument.as_deref_mut() else {
+            i.notes_waiting.clear();
             return;
         };
         let turned = a.send_params(params);
-        let busy = on_deck || turned || !self.notes_waiting.is_empty() || self.view.held() != 0;
+        let busy = on_deck || turned || !i.notes_waiting.is_empty() || i.view.held() != 0;
         if busy {
-            self.instrument_quiet = 0;
+            i.quiet = 0;
         }
-        let asleep = self.instrument_quiet as f32 >= SLEEP_AFTER * self.sample_rate;
-        if asleep || plugin_deadline(self.block_start, frames, self.sample_rate).is_none() {
+        let asleep = i.quiet as f32 >= SLEEP_AFTER * rate;
+        if asleep || plugin_deadline(block_start, frames, rate).is_none() {
             return;
         }
         let [silent, ..] = &mut self.planar;
         silent[..frames].fill(0.0);
-        self.instrument_sent = a
+        i.sent = a
             .conn
-            .send(
-                [&silent[..frames], &silent[..frames]],
-                self.transport[target],
-                &self.notes_waiting,
-            )
+            .send([&silent[..frames], &silent[..frames]], t, &i.notes_waiting)
             .is_ok();
     }
 
-    /// Whether the instrument sleeps: no blocks go to it.
+    /// Whether instrument `n` sleeps: no blocks go to it.
     #[cfg(test)]
-    pub(crate) fn instrument_asleep(&self) -> bool {
-        self.instrument.is_some()
-            && !self.instrument_sent
-            && self.instrument_quiet as f32 >= SLEEP_AFTER * self.sample_rate
+    pub(crate) fn instrument_asleep(&self, n: usize) -> bool {
+        let i = &self.instruments[n];
+        i.instrument.is_some() && !i.sent && i.quiet as f32 >= SLEEP_AFTER * self.sample_rate
     }
 
-    /// The second half for a hardware synth: `buf` holds what came in on
-    /// its input; shows it and the notes it was sent.
-    pub(crate) fn finish_hardware(&mut self, buf: &[[f32; 2]]) {
-        let held = held_after(self.view.held(), &self.notes_waiting);
-        self.notes_waiting.clear();
-        self.show_instrument(Some(buf), held);
+    /// The second half for a hardware synth as instrument `n`: `buf` holds
+    /// what came in on its input; shows it and the notes it was sent.
+    pub(crate) fn finish_hardware(&mut self, n: usize, buf: &[[f32; 2]]) {
+        let rate = self.sample_rate;
+        let i = &mut self.instruments[n];
+        let held = held_after(i.view.held(), &i.notes_waiting);
+        i.notes_waiting.clear();
+        i.show(Some(buf), held, rate);
     }
 
-    /// The second half: the instrument's sound for this buffer into `buf`,
+    /// The second half: instrument `n`'s sound for this buffer into `buf`,
     /// silence without one, while it sleeps or when it is late. True when
     /// it is attached.
-    pub(crate) fn finish_instrument(&mut self, buf: &mut [[f32; 2]]) -> bool {
+    pub(crate) fn finish_instrument(&mut self, n: usize, buf: &mut [[f32; 2]]) -> bool {
         let frames = buf.len();
-        if self.instrument.is_none() {
+        let (rate, block_start) = (self.sample_rate, self.block_start);
+        let i = &mut self.instruments[n];
+        if i.instrument.is_none() {
             buf.fill([0.0; 2]);
-            self.show_instrument(None, 0);
+            i.show(None, 0, rate);
             return false;
         }
-        if !std::mem::take(&mut self.instrument_sent) {
+        if !std::mem::take(&mut i.sent) {
             buf.fill([0.0; 2]);
             return true;
         }
-        let Some(a) = self.instrument.as_deref_mut() else {
+        let Some(a) = i.instrument.as_deref_mut() else {
             return false;
         };
-        let deadline =
-            plugin_deadline(self.block_start, frames, self.sample_rate).unwrap_or_default();
+        let deadline = plugin_deadline(block_start, frames, rate).unwrap_or_default();
         let [_, _, out_l, out_r] = &mut self.planar;
         let out = a
             .conn
@@ -2132,20 +2169,20 @@ impl EffectRack {
         // The helper has this block's notes even when its sound comes too
         // late to play: sending them again would start a note twice, and
         // its one note off would leave the second voice sounding.
-        let held = held_after(self.view.held(), &self.notes_waiting);
-        self.notes_waiting.clear();
+        let held = held_after(i.view.held(), &i.notes_waiting);
+        i.notes_waiting.clear();
         if out.is_wet() {
             let mut peak = 0.0f32;
             for (f, s) in buf.iter_mut().enumerate() {
                 *s = [out_l[f], out_r[f]];
                 peak = peak.max(s[0].abs()).max(s[1].abs());
             }
-            self.instrument_quiet = if peak < SILENCE {
-                self.instrument_quiet.saturating_add(frames)
+            i.quiet = if peak < SILENCE {
+                i.quiet.saturating_add(frames)
             } else {
                 0
             };
-            self.show_instrument(Some(buf), held);
+            i.show(Some(buf), held, rate);
         } else {
             buf.fill([0.0; 2]);
         }
@@ -2169,10 +2206,13 @@ impl EffectRack {
             let (i, new) = match msg {
                 PluginMsg::Attach(i, a) => (i, Some(a)),
                 PluginMsg::Detach(i) => (i, None),
-                PluginMsg::Instrument(a) => {
-                    self.instrument_quiet = 0;
-                    self.instrument_sent = false;
-                    if let Some(old) = std::mem::replace(&mut self.instrument, a) {
+                PluginMsg::Instrument(n, a) => {
+                    let Some(i) = self.instruments.get_mut(n) else {
+                        continue;
+                    };
+                    i.quiet = 0;
+                    i.sent = false;
+                    if let Some(old) = std::mem::replace(&mut i.instrument, a) {
                         let _ = self.to_host.push(old);
                     }
                     continue;
@@ -2201,7 +2241,9 @@ impl EffectRack {
     pub(crate) fn prepare(&mut self, beat_seconds: [f64; TARGETS], now: f64) {
         self.block_start = std::time::Instant::now();
         self.take_plugin_messages();
-        self.hardware.take_changes();
+        for i in &mut self.instruments {
+            i.hardware.take_changes();
+        }
         self.legacy.update(&self.units, &self.slots);
         // `fx_release` lets go of every unit at once, and starts the main
         // mix's brake, spin or cut.
@@ -4731,7 +4773,7 @@ mod tests {
     fn a_hardware_synths_sequencer_and_arp_run_its_latency_ahead() {
         let reg = ControlRegistry::new();
         let mut rack = EffectRack::new(&reg, SR as f64);
-        let mut link = rack.take_hardware_link().unwrap();
+        let mut link = rack.take_hardware_links().unwrap().remove(0);
         let mut t = [Transport::default(); TARGETS];
         t[0] = Transport {
             bpm: 120.0,
@@ -4739,7 +4781,7 @@ mod tests {
             playing: true,
         };
         rack.set_transport(t);
-        assert_eq!(rack.note_transport(0).beat, 8.0);
+        assert_eq!(rack.note_transport(0, 0).beat, 8.0);
         let config = crate::hardware_synth::HardwareConfig::default();
         link.slots
             .push(Some(crate::hardware_synth::Slot::for_test(&config)))
@@ -4749,8 +4791,8 @@ mod tests {
             .set(25.0);
         rack.prepare([0.5; TARGETS], 0.0);
         // 25 ms at 120 BPM is a twentieth of a beat.
-        assert!((rack.note_transport(0).beat - 8.05).abs() < 1e-9);
-        assert!(rack.plays_hardware() && rack.has_instrument());
+        assert!((rack.note_transport(0, 0).beat - 8.05).abs() < 1e-9);
+        assert!(rack.plays_hardware(0) && rack.has_instrument(0));
     }
 
     #[test]

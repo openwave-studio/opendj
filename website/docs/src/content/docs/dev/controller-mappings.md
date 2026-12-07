@@ -23,7 +23,12 @@ issue, and we can ship it from there.
   `crates/controllers/src/prelude.js`. A Mixxx mapping that works in Mixxx
   should work here unchanged. openDJ's own format, `.opendj-mapping`, is a
   superset (see [Controller mapping format](mapping-format.md)); use it only
-  when you need what Mixxx can't say.
+  when you need what Mixxx can't say. Version 2 of it is the open
+  [controller mapping spec](../spec/controller-mappings.md): device files with
+  control names, typed modifiers (hold, toggle, latch, cycle, radio, timed,
+  chord) and conditions on app state. openDJ runs version 2 files too, and
+  `opendj mapping validate|convert|test` checks, converts and tries them from
+  a terminal (see [Command line](../guide/command-line.md#controller-mappings)).
 - **Files.** Everything shipped lives in `res/controllers/`: the
   `<Brand> <Model>.midi.xml` file and its `<Brand>-<Model>-scripts.js`. USB
   HID controllers use `.hid.xml` with a script built on
@@ -113,6 +118,31 @@ issue, and we can ship it from there.
    [CONTRIBUTING.md](https://github.com/openwave-studio/opendj/blob/main/CONTRIBUTING.md)
    says: link the issue (`Fixes #N`), list what works and what doesn't yet,
    and say whether it was tried on the hardware.
+
+## Sharing a mapping on opendj.app
+
+A mapping doesn't have to come in through a pull request. The
+[Gear page](https://opendj.app/gear/) keeps community mappings beside each
+controller's official one:
+
+1. Sign in with GitHub on your controller's page and press **Share your
+   mapping**. Upload the `.opendj-mapping` (or a Mixxx `.midi.xml`), plus any
+   `.js` files it names.
+2. **Check** runs the same validator as `opendj mapping validate` and lists
+   what's wrong; errors block publishing. A mapping that names a device file
+   is checked against the bundled one, and the download carries it, so it
+   works when added from a file.
+3. **Save as draft** keeps it private; **Publish** shows it. A mapping with
+   JavaScript appears after a maintainer reads the script.
+4. Its page lists what it changes compared with the official mapping, with
+   the changed controls marked on the controller's drawing. Upload new
+   versions with release notes; ratings stay, "works for me" reports start
+   over.
+
+Shared mappings are GPL-2.0-or-later, so a maintainer can **Promote to
+official**, which opens a pull request adding it to `res/controllers` with
+you credited. Someone else's mapping can be the start of yours with **Make
+an edit**: your page links back to it.
 
 ## Rules that keep a PR easy to merge
 

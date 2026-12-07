@@ -28,7 +28,7 @@ use crate::controls::alias;
 use crate::dsp::Isolator;
 use crate::effects::EffectRack;
 
-pub const NUM_INPUTS: usize = 11;
+pub const NUM_INPUTS: usize = 14;
 pub const MICROPHONE: usize = 0;
 pub const AUXILIARY: usize = 1;
 /// The instrument plugin, joining the music as the auxiliary inputs do.
@@ -45,9 +45,36 @@ pub const AUXILIARY_7: usize = 8;
 pub const AUXILIARY_8: usize = 9;
 pub const NUM_AUXILIARIES: usize = 8;
 /// The Session (openDJ Studio's clips, see [`SessionSource`]): a channel of
-/// its own that joins the music, as a deck does. Last, so the others keep
-/// their numbers.
+/// its own that joins the music, as a deck does. After the auxiliaries, so
+/// the others keep their numbers.
 pub const SESSION: usize = 10;
+/// The second to fourth instruments, `[Instrument2]` to `[Instrument4]`,
+/// after the Session so saved decks and mappings keep their numbers. A
+/// deck plays one as `live_input` 1 + its input, as any other.
+pub const INSTRUMENT_2: usize = 11;
+pub const INSTRUMENT_3: usize = 12;
+pub const INSTRUMENT_4: usize = 13;
+/// How many instruments play at once: one per deck.
+pub const NUM_INSTRUMENTS: usize = crate::NUM_DECKS;
+/// The instrument inputs, in order: `[Instrument1]` to `[Instrument4]`.
+pub const INSTRUMENTS: [usize; NUM_INSTRUMENTS] =
+    [INSTRUMENT, INSTRUMENT_2, INSTRUMENT_3, INSTRUMENT_4];
+
+/// Which instrument (0 for `[Instrument1]`) an input is, if it is one.
+pub const fn instrument_number(input: usize) -> Option<usize> {
+    match input {
+        INSTRUMENT => Some(0),
+        INSTRUMENT_2 => Some(1),
+        INSTRUMENT_3 => Some(2),
+        INSTRUMENT_4 => Some(3),
+        _ => None,
+    }
+}
+
+/// Instrument `n`'s control group (0 for `[Instrument1]`).
+pub const fn instrument_group(n: usize) -> &'static str {
+    input_group(INSTRUMENTS[n])
+}
 /// The auxiliary inputs, in order.
 pub const AUXILIARIES: [usize; NUM_AUXILIARIES] = [
     AUXILIARY,
@@ -63,9 +90,12 @@ pub const AUXILIARIES: [usize; NUM_AUXILIARIES] = [
 /// `[ChannelN],live_input` for the Mixer: the deck plays the auxiliary
 /// channels, the Mixer's strips, summed (see [`Routing::Mixer`]). After the
 /// inputs' own values, 1 + each input, as it was before the Session came:
-/// saved decks and mappings keep it. No deck plays the Session yet.
+/// saved decks and mappings keep it. No deck plays the Session yet, so its
+/// value is the Mixer's; the instruments after it have their own.
 pub const MIXER: usize = 11;
 const _: () = assert!(MIXER == SESSION + 1);
+/// The highest `live_input`: the last instrument.
+pub const MAX_LIVE_INPUT: usize = INSTRUMENT_4 + 1;
 
 /// The Session's sound: openDJ Studio's engine, which the app runs on a
 /// real-time thread of its own (`opendj-studio-engine`), so a heavy set
@@ -117,6 +147,9 @@ pub const fn input_group(input: usize) -> &'static str {
         "[Auxiliary7]",
         "[Auxiliary8]",
         "[Session1]",
+        "[Instrument2]",
+        "[Instrument3]",
+        "[Instrument4]",
     ][input]
 }
 
@@ -195,19 +228,26 @@ impl Pads {
     }
 
     /// Sends a note on for each pad pressed and a note off for each let go.
-    fn play(&mut self, fx: &mut EffectRack) {
+    /// `decks` are the decks whose KEYBOARD pads play this instrument.
+    fn play(&mut self, fx: &mut EffectRack, instrument: usize, decks: [bool; crate::NUM_DECKS]) {
         let octave = self.octave.get().round() as i32;
         let keyboard = self.keyboard_pads.get_bool();
         for (n, (pad, held)) in self.pads.iter().zip(&mut self.held).enumerate() {
-            let deck_pad = keyboard && n < 8 && self.decks.iter().any(|d| d[n].get_bool());
+            let deck_pad = keyboard
+                && n < 8
+                && self
+                    .decks
+                    .iter()
+                    .zip(decks)
+                    .any(|(d, on)| on && d[n].get_bool());
             match (pad.get_bool() || deck_pad, *held) {
                 (true, None) => {
                     let note = pad_note(n, octave);
-                    fx.queue_note([0x90, note, 100]);
+                    fx.queue_note(instrument, [0x90, note, 100]);
                     *held = Some(note);
                 }
                 (false, Some(note)) => {
-                    fx.queue_note([0x80, note, 0]);
+                    fx.queue_note(instrument, [0x80, note, 0]);
                     *held = None;
                 }
                 _ => {}
@@ -277,7 +317,7 @@ impl InputControls {
             alias(reg, g, "master", g, "main_mix");
             on
         };
-        if input == INSTRUMENT {
+        if instrument_number(input).is_some() {
             // Which instrument plays: 1 + its place in the plugin host's
             // instrument list, 0 for none.
             reg.create(
@@ -381,7 +421,8 @@ impl InputControls {
         // an interface's channels), the microphone and the instrument
         // plugin: `solo` within the Mixer, and `fx` for the strip through
         // the deck's effects.
-        let strip = AUXILIARIES.contains(&input) || input == MICROPHONE || input == INSTRUMENT;
+        let instrument = instrument_number(input).is_some();
+        let strip = AUXILIARIES.contains(&input) || input == MICROPHONE || instrument;
         let pan = strip.then(|| reg.create(g, "pan", 0.0, -1.0, 1.0, Behavior::Linear));
         let solo = strip.then(|| reg.toggle(g, "solo"));
         // On from the start: a strip sounds through its deck's effects as
@@ -394,7 +435,7 @@ impl InputControls {
         // The microphone and the instrument as strips of the Mixer too,
         // while a deck plays it: off by default, so each stays on its own
         // channel (or deck).
-        let mixer = (input == MICROPHONE || input == INSTRUMENT).then(|| reg.toggle(g, "mixer"));
+        let mixer = (input == MICROPHONE || instrument).then(|| reg.toggle(g, "mixer"));
         let peak_db = strip.then(|| {
             let top = f64::from(PEAK_DB_TOP);
             let floor = f64::from(PEAK_DB_FLOOR);
@@ -449,8 +490,7 @@ struct HardwareInput {
 }
 
 impl HardwareInput {
-    fn new(reg: &ControlRegistry, sample_rate: f64) -> Self {
-        let g = input_group(INSTRUMENT);
+    fn new(reg: &ControlRegistry, g: &str, sample_rate: f64) -> Self {
         Self {
             gain_control: reg.create(
                 g,
@@ -471,6 +511,8 @@ impl HardwareInput {
 pub(crate) struct Input {
     c: InputControls,
     index: usize,
+    /// Which instrument it is (0 for `[Instrument1]`); none for the others.
+    instrument: Option<usize>,
     /// The instrument's pads; none for the device inputs.
     pads: Option<Pads>,
     /// The instrument's `parameterN` knobs; empty for the device inputs.
@@ -489,8 +531,13 @@ pub(crate) struct Input {
     seq: Option<crate::seq::Seq>,
     /// The instrument's: a hardware synth's input gain and limiter.
     limit: Option<HardwareInput>,
+    /// The instrument's: a guitar's rig (see [`crate::guitar`]).
+    guitar: Option<Box<crate::guitar::GuitarRig>>,
     /// The master deck's key, for Auto.
     master_key: Option<crate::key::Key>,
+    /// The decks whose KEYBOARD pads play this instrument (see
+    /// [`Input::set_pad_decks`]).
+    pad_decks: [bool; crate::NUM_DECKS],
     feed: Option<InputFeed>,
     /// The Session's sound (see [`SessionSource`]); only for [`SESSION`].
     source: Option<Box<dyn SessionSource>>,
@@ -530,11 +577,13 @@ pub(crate) struct Input {
 
 impl Input {
     pub(crate) fn new(reg: &ControlRegistry, input: usize, sample_rate: f64) -> Self {
+        let instrument = instrument_number(input).is_some();
         Self {
             c: InputControls::create(reg, input),
             index: input,
-            pads: (input == INSTRUMENT).then(|| Pads::create(reg, input_group(input))),
-            scale: (input == INSTRUMENT).then(|| {
+            instrument: instrument_number(input),
+            pads: instrument.then(|| Pads::create(reg, input_group(input))),
+            scale: instrument.then(|| {
                 [
                     "scale_mode",
                     "scale_root",
@@ -547,13 +596,13 @@ impl Input {
                         .expect("the instrument's scale controls exist")
                 })
             }),
-            chord: (input == INSTRUMENT).then(|| {
+            chord: instrument.then(|| {
                 ["chord_mode", "chord_shape", "chord_learn"].map(|k| {
                     reg.get(input_group(input), k)
                         .expect("the instrument's chord controls exist")
                 })
             }),
-            feel: (input == INSTRUMENT).then(|| {
+            feel: instrument.then(|| {
                 [
                     "chord_strum",
                     "chord_crescendo",
@@ -565,7 +614,7 @@ impl Input {
                         .expect("the instrument's strum controls exist")
                 })
             }),
-            arp: (input == INSTRUMENT).then(|| {
+            arp: instrument.then(|| {
                 [
                     "arp",
                     "arp_mode",
@@ -580,12 +629,20 @@ impl Input {
                         .expect("the instrument's arpeggiator controls exist")
                 })
             }),
-            seq: (input == INSTRUMENT).then(|| {
+            seq: instrument.then(|| {
                 crate::seq::Seq::new(crate::seq::SeqControls::new(reg, input_group(input)))
             }),
-            limit: (input == INSTRUMENT).then(|| HardwareInput::new(reg, sample_rate)),
+            limit: instrument.then(|| HardwareInput::new(reg, input_group(input), sample_rate)),
+            guitar: instrument.then(|| {
+                Box::new(crate::guitar::GuitarRig::new(
+                    reg,
+                    input_group(input),
+                    sample_rate,
+                ))
+            }),
             master_key: None,
-            params: if input == INSTRUMENT {
+            pad_decks: [false; crate::NUM_DECKS],
+            params: if instrument {
                 (1..=INSTRUMENT_PARAMETERS)
                     .filter_map(|k| reg.get(input_group(input), &format!("parameter{k}")))
                     .collect()
@@ -613,6 +670,11 @@ impl Input {
             in_mixer: false,
             live: false,
         }
+    }
+
+    /// The app's handle to the instrument's guitar rig.
+    pub(crate) fn guitar_handle(&self) -> Option<crate::guitar::Guitar> {
+        self.guitar.as_ref().map(|g| g.handle())
     }
 
     /// Its `fx` is on: in the Mixer, it goes through the deck's effect
@@ -652,6 +714,11 @@ impl Input {
         self.c.solo.as_ref().is_some_and(|s| s.get_bool())
     }
 
+    /// The decks whose KEYBOARD pads play this instrument from now on.
+    pub(crate) fn set_pad_decks(&mut self, decks: [bool; crate::NUM_DECKS]) {
+        self.pad_decks = decks;
+    }
+
     /// The master deck's key now, which scale mode Auto plays in.
     pub(crate) fn set_master_key(&mut self, key: Option<crate::key::Key>) {
         self.master_key = key;
@@ -686,9 +753,9 @@ impl Input {
         target: usize,
         on_deck: bool,
     ) {
-        if self.index != INSTRUMENT {
+        let Some(n) = self.instrument else {
             return;
-        }
+        };
         if let Some([mode, root, kind, mask_shown, now_shown]) = &self.scale {
             let scale = crate::scale::scale_for(
                 mode.get().round() as u8,
@@ -699,15 +766,16 @@ impl Input {
             let mask = scale.map_or(0, |(r, s)| crate::scale::mask(r, s));
             mask_shown.set(mask as f64);
             now_shown.set(scale.map_or(0.0, |(r, s)| (1 + s * 12 + r as usize) as f64));
-            fx.set_scale(mask, scale.map_or(0, |(r, _)| r));
+            fx.set_scale(n, mask, scale.map_or(0, |(r, _)| r));
         }
         if let Some([mode, shape, learn]) = &self.chord {
-            if let Some(learned) = fx.take_learned_chord() {
+            if let Some(learned) = fx.take_learned_chord(n) {
                 shape.set(learned as f64);
                 learn.set(0.0);
                 mode.set(crate::scale::MINE as f64);
             }
             fx.set_chord(
+                n,
                 mode.get().round() as u8,
                 shape.get().max(0.0) as u32,
                 learn.get() > 0.5,
@@ -715,35 +783,41 @@ impl Input {
         }
         if let Some([strum, crescendo, from, off]) = &self.feel {
             let ms = strum.get().clamp(0.0, crate::scale::MAX_STRUM_MS);
-            fx.set_feel(crate::scale::Feel {
-                strum: (ms / 1000.0 * f64::from(fx.sample_rate())).round() as u32,
-                from: from.get().round() as u8,
-                crescendo: crescendo.get() as f32,
-                mute: off.get() > 0.5,
-            });
+            fx.set_feel(
+                n,
+                crate::scale::Feel {
+                    strum: (ms / 1000.0 * f64::from(fx.sample_rate())).round() as u32,
+                    from: from.get().round() as u8,
+                    crescendo: crescendo.get() as f32,
+                    mute: off.get() > 0.5,
+                },
+            );
         }
         if let Some([on, mode, rate, gate, octaves, hold, swing]) = &self.arp {
-            fx.set_arp(crate::arp::ArpSettings {
-                on: on.get() > 0.5,
-                mode: mode.get().round() as u8,
-                rate: rate.get().round().max(0.0) as usize,
-                gate: gate.get(),
-                octaves: octaves.get().round() as u8,
-                hold: hold.get() > 0.5,
-                swing: swing.get(),
-            });
+            fx.set_arp(
+                n,
+                crate::arp::ArpSettings {
+                    on: on.get() > 0.5,
+                    mode: mode.get().round() as u8,
+                    rate: rate.get().round().max(0.0) as usize,
+                    gate: gate.get(),
+                    octaves: octaves.get().round() as u8,
+                    hold: hold.get() > 0.5,
+                    swing: swing.get(),
+                },
+            );
         }
         if let Some(pads) = &mut self.pads {
-            pads.play(fx);
+            pads.play(fx, n, self.pad_decks);
         }
         if let Some(seq) = &mut self.seq {
-            fx.sequence(seq, frames, target);
+            fx.sequence(n, seq, frames, target);
         }
         let mut params = [0.0f32; INSTRUMENT_PARAMETERS];
         for (p, c) in params.iter_mut().zip(&self.params) {
             *p = c.get() as f32;
         }
-        fx.start_instrument(frames, target, &params, on_deck);
+        fx.start_instrument(n, frames, target, &params, on_deck);
     }
 
     /// Takes in `frames` from the device and runs them through the gain,
@@ -765,7 +839,7 @@ impl Input {
             self.raw.resize(frames, [0.0; 2]);
         }
         let buf = &mut self.buf[..frames];
-        let source = if self.index == INSTRUMENT {
+        let source = if let Some(n) = self.instrument {
             // A hardware synth's sound comes in on the Instrument input
             // route; with a plugin that input is read and let go, so it
             // never stands in the queue.
@@ -773,7 +847,15 @@ impl Input {
                 Some(feed) => pull(feed, &mut self.queue, buf),
                 None => 0,
             };
-            let playing = if fx.plays_hardware() {
+            let guitar = self.guitar.as_deref_mut().filter(|g| g.active());
+            let playing = if let Some(rig) = guitar {
+                // A guitar comes in on the same route and plays through its
+                // rig (gate, amp, cab, tuner) as the instrument's sound.
+                buf[got..].fill([0.0; 2]);
+                rig.process(buf);
+                fx.finish_hardware(n, buf);
+                true
+            } else if fx.plays_hardware(n) {
                 buf[got..].fill([0.0; 2]);
                 // Its own gain (an interface's line input can come in
                 // low) and a limiter after it, before the deck or the strip
@@ -791,12 +873,13 @@ impl Input {
                         }
                     }
                 }
-                fx.finish_hardware(buf);
+                fx.finish_hardware(n, buf);
                 true
             } else {
-                fx.finish_instrument(buf)
+                fx.finish_instrument(n, buf)
             };
-            self.c.configured.set_bool(fx.has_instrument());
+            let guitar = self.guitar.as_ref().is_some_and(|g| g.active());
+            self.c.configured.set_bool(fx.has_instrument(n) || guitar);
             playing
         } else if let Some(source) = &mut self.source {
             source.render(buf);
@@ -1112,6 +1195,36 @@ mod tests {
         assert!(close(p.0, -20.0), "{p:?}");
         // Silence reads the floor.
         assert_eq!(hold_peak((PEAK_DB_FLOOR, 0.0), 0.0, 0.01).0, PEAK_DB_FLOOR);
+    }
+
+    #[test]
+    fn the_instrument_input_plays_a_guitar_through_its_rig() {
+        let reg = ControlRegistry::new();
+        let mut fx = EffectRack::new(&reg, 48_000.0);
+        let mut input = Input::new(&reg, INSTRUMENT, 48_000.0);
+        assert!(input.guitar_handle().is_some());
+        let (f, mut tx) = feed(256);
+        input.set_feed(Some(f));
+        let g = input_group(INSTRUMENT);
+        reg.get(g, "guitar").unwrap().set_bool(true);
+        reg.get(g, "guitar_gate").unwrap().set_bool(false);
+        // Left only, as a guitar on input 1 of a pair: both sides get half.
+        for _ in 0..8 {
+            for _ in 0..256 {
+                tx.push(0.4).unwrap();
+                tx.push(0.0).unwrap();
+            }
+            input.render(256, &mut fx, 0, 256.0 / 48_000.0, Routing::Deck);
+        }
+        let raw = &input.raw[..256];
+        assert!(
+            raw.iter()
+                .all(|s| (s[0] - 0.2).abs() < 1e-4 && s[0] == s[1]),
+            "{:?}",
+            &raw[..4]
+        );
+        assert_eq!(reg.get(g, "input_configured").unwrap().get(), 1.0);
+        assert!(reg.get(g, "guitar_latency").unwrap().get() > 0.0);
     }
 
     fn feed(period: usize) -> (InputFeed, rtrb::Producer<f32>) {

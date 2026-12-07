@@ -6246,6 +6246,8 @@ checksum = "cc4e190f5d26ca7051642629da2c52fc03bde85a03197c99408dcd291734c855"
 dependencies = [
  "equivalent",
  "hashbrown 0.17.1",
+ "serde",
+ "serde_core",
 ]
 
 [[package]]
@@ -6699,7 +6701,7 @@ dependencies = [
 
 [[package]]
 name = "library-bench"
-version = "0.9.7-dev"
+version = "0.9.8-dev"
 dependencies = [
  "opendj-engine",
  "opendj-library",
@@ -7405,6 +7407,17 @@ dependencies = [
  "hashbrown 0.17.1",
  "indexmap",
  "rustc-hash 1.1.0",
+ "thiserror 2.0.21",
+]
+
+[[package]]
+name = "nam-rs"
+version = "0.4.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "90114d7c91b1395084ca8619745e3db3ca3d069dfca706a2984f89a094d46ba7"
+dependencies = [
+ "serde",
+ "serde_json",
  "thiserror 2.0.21",
 ]
 
@@ -8204,7 +8217,7 @@ checksum = "c08d65885ee38876c4f86fa503fb49d7b507c2b62552df7c70b2fce627e06381"
 
 [[package]]
 name = "opendj"
-version = "0.9.7-dev"
+version = "0.9.8-dev"
 dependencies = [
  "base64 0.22.1",
  "chrono",
@@ -8258,7 +8271,7 @@ dependencies = [
 
 [[package]]
 name = "opendj-broadcast"
-version = "0.9.7-dev"
+version = "0.9.8-dev"
 dependencies = [
  "base64 0.22.1",
  "mp3lame-encoder",
@@ -8274,11 +8287,11 @@ dependencies = [
 
 [[package]]
 name = "opendj-control"
-version = "0.9.7-dev"
+version = "0.9.8-dev"
 
 [[package]]
 name = "opendj-controllers"
-version = "0.9.7-dev"
+version = "0.9.8-dev"
 dependencies = [
  "base64 0.22.1",
  "core-foundation-sys",
@@ -8286,6 +8299,7 @@ dependencies = [
  "midir",
  "opendj-control",
  "opendj-engine",
+ "opendj-mapping",
  "opendj-script",
  "roxmltree",
  "rquickjs",
@@ -8295,7 +8309,7 @@ dependencies = [
 
 [[package]]
 name = "opendj-engine"
-version = "0.9.7-dev"
+version = "0.9.8-dev"
 dependencies = [
  "alac-encoder",
  "beat-this",
@@ -8309,6 +8323,7 @@ dependencies = [
  "matrixmultiply",
  "mi-plaits-dsp",
  "midir",
+ "nam-rs",
  "opendj-control",
  "opendj-plugin-host",
  "opendj-separation",
@@ -8327,7 +8342,7 @@ dependencies = [
 
 [[package]]
 name = "opendj-export"
-version = "0.9.7-dev"
+version = "0.9.8-dev"
 dependencies = [
  "base64 0.22.1",
  "chrono",
@@ -8350,7 +8365,7 @@ dependencies = [
 
 [[package]]
 name = "opendj-karaoke-render"
-version = "0.9.7-dev"
+version = "0.9.8-dev"
 dependencies = [
  "image",
  "slint",
@@ -8358,7 +8373,7 @@ dependencies = [
 
 [[package]]
 name = "opendj-library"
-version = "0.9.7-dev"
+version = "0.9.8-dev"
 dependencies = [
  "opendj-engine",
  "regex",
@@ -8367,18 +8382,38 @@ dependencies = [
 ]
 
 [[package]]
+name = "opendj-mapping"
+version = "0.1.0"
+dependencies = [
+ "indexmap",
+ "roxmltree",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "opendj-mapping-wasm"
+version = "0.1.0"
+dependencies = [
+ "opendj-mapping",
+ "serde_json",
+]
+
+[[package]]
 name = "opendj-mcp"
-version = "0.9.7-dev"
+version = "0.9.8-dev"
 dependencies = [
  "chrono",
+ "opendj-controllers",
  "opendj-engine",
  "opendj-library",
+ "opendj-mapping",
  "serde_json",
 ]
 
 [[package]]
 name = "opendj-osc"
-version = "0.9.7-dev"
+version = "0.9.8-dev"
 dependencies = [
  "opendj-control",
  "rosc",
@@ -8394,7 +8429,7 @@ dependencies = [
 
 [[package]]
 name = "opendj-plugin-host"
-version = "0.9.7-dev"
+version = "0.9.8-dev"
 dependencies = [
  "ab_glyph",
  "block2 0.6.2",
@@ -8404,6 +8439,7 @@ dependencies = [
  "libloading 0.8.9",
  "libpd-sys",
  "memmap2",
+ "mi-plaits-dsp",
  "objc2 0.6.5",
  "objc2-foundation 0.3.2",
  "opendj-pd-libs",
@@ -8416,7 +8452,7 @@ dependencies = [
 
 [[package]]
 name = "opendj-plugins"
-version = "0.9.7-dev"
+version = "0.9.8-dev"
 dependencies = [
  "chrono",
  "md5",
@@ -8434,7 +8470,7 @@ dependencies = [
 
 [[package]]
 name = "opendj-push"
-version = "0.9.7-dev"
+version = "0.9.8-dev"
 dependencies = [
  "midir",
  "opendj-studio-engine",
@@ -8446,7 +8482,7 @@ dependencies = [
 
 [[package]]
 name = "opendj-remote"
-version = "0.9.7-dev"
+version = "0.9.8-dev"
 dependencies = [
  "getrandom 0.4.3",
  "if-addrs",
@@ -8458,14 +8494,14 @@ dependencies = [
 
 [[package]]
 name = "opendj-script"
-version = "0.9.7-dev"
+version = "0.9.8-dev"
 dependencies = [
  "opendj-control",
 ]
 
 [[package]]
 name = "opendj-separation"
-version = "0.9.7-dev"
+version = "0.9.8-dev"
 dependencies = [
  "burn",
  "burn-ndarray 0.22.1",
@@ -8482,7 +8518,7 @@ dependencies = [
 
 [[package]]
 name = "opendj-studio"
-version = "0.9.7-dev"
+version = "0.9.8-dev"
 dependencies = [
  "cpal",
  "midir",
@@ -8502,7 +8538,7 @@ dependencies = [
 
 [[package]]
 name = "opendj-studio-engine"
-version = "0.9.7-dev"
+version = "0.9.8-dev"
 dependencies = [
  "audio_thread_priority",
  "base64 0.22.1",
@@ -8522,8 +8558,9 @@ dependencies = [
 
 [[package]]
 name = "opendj-tablet"
-version = "0.9.7-dev"
+version = "0.9.8-dev"
 dependencies = [
+ "block2 0.6.2",
  "objc2 0.6.5",
  "objc2-avf-audio",
  "objc2-foundation 0.3.2",
@@ -8532,13 +8569,16 @@ dependencies = [
  "opendj-control",
  "opendj-controllers",
  "opendj-engine",
+ "opendj-waveform",
+ "serde",
+ "serde_json",
  "slint",
  "slint-build",
 ]
 
 [[package]]
 name = "opendj-test-clap"
-version = "0.9.7-dev"
+version = "0.9.8-dev"
 dependencies = [
  "clack-extensions",
  "clack-plugin",
@@ -8546,14 +8586,14 @@ dependencies = [
 
 [[package]]
 name = "opendj-test-vst3"
-version = "0.9.7-dev"
+version = "0.9.8-dev"
 dependencies = [
  "vst3",
 ]
 
 [[package]]
 name = "opendj-ui"
-version = "0.9.7-dev"
+version = "0.9.8-dev"
 dependencies = [
  "slint",
  "slint-build",
@@ -8561,7 +8601,7 @@ dependencies = [
 
 [[package]]
 name = "opendj-waveform"
-version = "0.9.7-dev"
+version = "0.9.8-dev"
 dependencies = [
  "ab_glyph",
  "bytemuck",
@@ -8837,7 +8877,7 @@ dependencies = [
 
 [[package]]
 name = "phrase-bench"
-version = "0.9.7-dev"
+version = "0.9.8-dev"
 dependencies = [
  "opendj-engine",
  "opendj-library",
@@ -11179,7 +11219,7 @@ checksum = "a2eb9349b6444b326872e140eb1cf5e7c522154d69e7a0ffb0fb81c06b37543f"
 
 [[package]]
 name = "stem-bench"
-version = "0.9.7-dev"
+version = "0.9.8-dev"
 dependencies = [
  "hound",
  "opendj-engine",

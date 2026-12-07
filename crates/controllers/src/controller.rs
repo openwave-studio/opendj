@@ -306,7 +306,7 @@ impl Controller {
             outputs,
             resend_at: Some(Instant::now() + RESEND_AFTER),
             debug: std::env::var_os("OPENDJ_MIDI_DEBUG").is_some(),
-            layers: ([false; 2], 0),
+            layers: ([false; 2], 0, 0),
             rows,
             repeats: Repeats::default(),
         };
@@ -365,9 +365,15 @@ impl Controller {
         self.host.borrow_mut().input = Some((status, control));
         // Pitch bend's second byte is the low half of its value.
         let key = if status & 0xF0 == 0xE0 { 0 } else { control };
+        let registry = self.host.borrow().registry.clone();
+        let taken = self
+            .rows
+            .modifier_message(&registry, status, key, value, Instant::now());
         if let Some(inputs) = self.mapping.inputs.get(&(status, key)).cloned() {
-            for input in self.rows.shown_through(&inputs) {
-                self.process(input, status, control, value);
+            if !taken {
+                for input in self.rows.shown_through(&registry, &inputs) {
+                    self.process(input, status, control, value);
+                }
             }
             self.rows.finish(status, key, value, Instant::now());
         }
@@ -435,7 +441,8 @@ impl Controller {
 
     fn process(&mut self, input: &Input, status: u8, control: u8, value: u8) {
         let opcode = status & 0xF0;
-        if !input.layer.is_empty() && !self.rows.layer_holds(&input.layer) {
+        let registry = self.host.borrow().registry.clone();
+        if !self.rows.input_holds(&registry, input) {
             return;
         }
         if input.action.is_some() {
@@ -455,7 +462,6 @@ impl Controller {
             } else {
                 value as f64 / 127.0
             };
-            let registry = self.host.borrow().registry.clone();
             self.rows
                 .handle(&registry, input, status, control, v, Instant::now());
             return;
@@ -499,7 +505,14 @@ impl Controller {
             } else {
                 ((other as u32) << 7) | value as u32
             };
-            (joint as f64 / 128.0).min(127.0)
+            let v = (joint as f64 / 128.0).min(127.0);
+            // `invert` turns a 14-bit fader round too (a tempo fader whose
+            // top is its lowest value).
+            if input.options.has(Options::INVERT) {
+                127.0 - v
+            } else {
+                v
+            }
         } else if opcode == 0xE0 {
             ((((value as u32) << 7) | control as u32) as f64 / 128.0).min(127.0)
         } else {

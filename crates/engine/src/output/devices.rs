@@ -23,7 +23,9 @@ use std::time::{Duration, Instant};
 
 use cpal::traits::{DeviceTrait, HostTrait};
 
-use super::{device_name, hosts, is_asio, no_audio, OutputDevice};
+#[cfg(any(target_os = "linux", windows))]
+use super::hosts;
+use super::{device_name, is_asio, no_audio, OutputDevice};
 
 /// How much of the devices to scan.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
