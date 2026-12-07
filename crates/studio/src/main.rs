@@ -1739,6 +1739,7 @@ fn set_text(c: &Controls, returns: &[(String, u32)]) -> String {
         returns: returns.to_vec(),
         tracks: c.snapshot(),
         timeline: c.timeline(),
+        decks: Vec::new(),
     };
     serde_json::to_string(&set).unwrap_or_default()
 }
@@ -1765,6 +1766,7 @@ fn save_set(
         returns: returns.to_vec(),
         tracks,
         timeline: c.timeline(),
+        decks: Vec::new(),
     };
     set_file::write(path, &set)?;
     Ok(set_text(c, returns))

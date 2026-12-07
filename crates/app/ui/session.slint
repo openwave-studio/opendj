@@ -44,6 +44,8 @@ export struct SessionTrack {
     loading: bool,
     // Its devices in signal order ("Arpeggiator › Serum › Reverb").
     devices: string,
+    // The deck (1 to 4) that plays it on its own, 0 for none.
+    deck: int,
 }
 
 // A knob on a device in the device bar: its name, where it sits (0..1),
@@ -145,6 +147,8 @@ export global SessionUi {
     // Puts item `item` (see track-item) on track `track`: an instrument
     // takes the place of the track's, an effect goes at the chain's end.
     callback drop-device(track: int, item: int);
+    // What dragging track `track` by its header carries (onto a deck).
+    pure callback track-payload(track: int) -> data-transfer;
     // The track a drag from the Jam tree is over, or -1.
     in-out property <int> drop-track: -1;
     // The track picked by a click on its header: the track keys act on
@@ -588,6 +592,8 @@ component SessionMenuItem inherits Rectangle {
 // fader is in openDJ's mixer). The clips scroll when
 // there are more scenes than fit.
 export component SessionGrid inherits Rectangle {
+    // How many decks the layout shows, for Show on Deck.
+    in property <int> decks: 4;
     property <int> count: SessionUi.tracks.length;
     property <length> col-w: 128px;
     property <length> main: 104px;
@@ -646,6 +652,10 @@ export component SessionGrid inherits Rectangle {
                 y: 0;
                 height: head;
                 background: t.color.with-alpha(0.8);
+                // Dragged onto a deck, the deck plays the track on its own.
+                DragArea {
+                    data: SessionUi.track-payload(i);
+                    allow-copy: true;
                 TouchArea {
                     pointer-event(e) => {
                         if e.kind == PointerEventKind.down {
@@ -660,6 +670,7 @@ export component SessionGrid inherits Rectangle {
                         }
                     }
                     double-clicked => { SessionUi.renaming = i; }
+                }
                 }
                 if SessionUi.focus-track == i: Rectangle {
                     border-width: 2px;
@@ -716,6 +727,24 @@ export component SessionGrid inherits Rectangle {
                             title: t.stand-in != "" ? "Plays the " + t.stand-in : t.warning != "" ? "Not as the set saved it" : "Loading plug-ins";
                             body: t.warning != "" ? t.warning : "Its plug-ins are starting.";
                         }
+                    }
+                    // On a deck of its own: D1 to D4.
+                    if t.deck > 0: Rectangle {
+                        width: 20px;
+                        height: 14px;
+                        y: (parent.height - self.height) / 2;
+                        border-radius: 3px;
+                        background: #00000066;
+                        Text {
+                            text: "D" + t.deck;
+                            color: Theme.text;
+                            font-size: 9px;
+                            font-weight: 800;
+                            horizontal-alignment: center;
+                            vertical-alignment: center;
+                        }
+                        deck-mark := TouchArea {}
+                        TipWatch { hovered: deck-mark.has-hover; title: "On Deck " + t.deck; body: "Its deck's fader is its fader. Back to Session in its menu."; }
                     }
                     Text { text: t.kind; color: Theme.session-kind; font-size: 9px; font-weight: 700; vertical-alignment: center; }
                 }
@@ -981,7 +1010,7 @@ export component SessionGrid inherits Rectangle {
     }
     track-menu := PopupWindow {
         x: min(root.menu-x, root.width - 300px);
-        y: min(root.menu-y, root.height - 330px);
+        y: min(root.menu-y, root.height - 365px);
         width: 292px;
         Rectangle {
             background: Theme.panel-raised;
@@ -1001,6 +1030,37 @@ export component SessionGrid inherits Rectangle {
             if SessionUi.tracks.length > 1: SessionMenuItem { text: "Delete"; key: "Del"; clicked => { SessionUi.track-action(root.menu-track, "delete"); } }
             Rectangle { height: 9px; Rectangle { height: 1px; background: Theme.border; } }
             SessionMenuItem { text: "Rename"; key: SessionUi.mac ? "⌘R" : "Ctrl+R"; clicked => { SessionUi.renaming = root.menu-track; } }
+            Rectangle { height: 9px; Rectangle { height: 1px; background: Theme.border; } }
+            // On a deck of its own (the deck's fader becomes its fader), or
+            // back in the Session only.
+            HorizontalLayout {
+                height: 24px;
+                // Lined up with the items' names.
+                padding-left: 21px;
+                padding-right: 8px;
+                spacing: 4px;
+                Text { text: "Show on Deck"; color: Theme.text; font-size: 12px; vertical-alignment: center; horizontal-stretch: 1; }
+                for d in root.decks: Rectangle {
+                    property <bool> on: root.menu-track >= 0 && root.menu-track < SessionUi.tracks.length && SessionUi.tracks[root.menu-track].deck == d + 1;
+                    width: 26px;
+                    height: 20px;
+                    y: 2px;
+                    border-radius: 4px;
+                    background: on ? Theme.accent : dta.has-hover ? Theme.n-ffffff10 : Theme.control;
+                    Text { text: d + 1; color: on ? Look.ink : Theme.text; font-size: 11px; font-weight: 700; }
+                    dta := TouchArea {
+                        mouse-cursor: pointer;
+                        clicked => {
+                            SessionUi.track-action(root.menu-track, "deck-" + (d + 1));
+                            track-menu.close();
+                        }
+                    }
+                }
+            }
+            if root.menu-track >= 0 && root.menu-track < SessionUi.tracks.length && SessionUi.tracks[root.menu-track].deck > 0: SessionMenuItem {
+                text: "Back to Session";
+                clicked => { SessionUi.track-action(root.menu-track, "back"); }
+            }
             Rectangle { height: 9px; Rectangle { height: 1px; background: Theme.border; } }
             SessionMenuItem { text: "Insert Audio Track"; key: SessionUi.mac ? "⌘T" : "Ctrl+T"; clicked => { SessionUi.track-action(root.menu-track, "insert-audio"); } }
             SessionMenuItem { text: "Insert MIDI Track"; key: SessionUi.mac ? "⇧⌘T" : "Ctrl+Shift+T"; clicked => { SessionUi.track-action(root.menu-track, "insert-midi"); } }
