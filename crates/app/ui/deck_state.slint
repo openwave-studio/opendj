@@ -250,6 +250,9 @@ export struct FxGroup {
 }
 
 export global EffectList {
+    // The `loaded_effect` an effect dragged from the Jam tree loads into a
+    // deck FX slot, or 0 for a drag that isn't one.
+    pure callback dragged-effect(data: data-transfer) -> int;
     // The built-in effects, then the FX plugins the DJ ticked in Settings ›
     // Settings › Plugins (after the built-in effects).
     in property <[string]> names;

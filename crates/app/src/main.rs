@@ -96,6 +96,8 @@ mod mixcloud;
 mod mixcloud_upload;
 mod mixer_keeper;
 mod mixer_picker;
+mod msgpack;
+mod nks;
 mod now_playing;
 mod now_playing_view;
 mod osc;
@@ -1339,6 +1341,10 @@ fn run(graphics: Rc<graphics::Choice>) -> Result<(), Box<dyn std::error::Error>>
             .map(|n| engine.note_input(n))
             .collect();
         c.set_note_sink(Some(std::sync::Arc::new(move |n, data| {
+            // While the Session shows in Jam, they play its picked track.
+            if session::play_keys(data) {
+                return;
+            }
             if let Some(Ok(mut n)) = notes.get(n).map(|n| n.lock()) {
                 n.send(data);
             }
