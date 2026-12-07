@@ -343,42 +343,42 @@ pub fn refresh_ui(app: &AppWindow) {
         });
         *opts = picks;
     }
-    let (installed, problems) = STATE.with_borrow_mut(|s| {
+    // colors_for reads the tweaks, so the skins are copied out first.
+    let (skins, problems) = STATE.with_borrow_mut(|s| {
         s.options = options;
-        let rows: Vec<SkinEntry> = s
-            .skins
-            .iter()
-            .map(|k| {
-                let mut by = Vec::new();
-                if !k.author.is_empty() {
-                    by.push(format!("by {}", k.author));
-                }
-                by.push(k.license.clone());
-                if !k.version.is_empty() {
-                    by.push(k.version.clone());
-                }
-                let schemes = k
-                    .schemes
-                    .iter()
-                    .map(|sc| {
-                        let base = if sc.light { "Light" } else { "Dark" };
-                        format!("{} ({base})", sc.name)
-                    })
-                    .collect::<Vec<_>>()
-                    .join(", ");
-                let first = &k.schemes[0];
-                SkinEntry {
-                    id: k.id.as_str().into(),
-                    name: k.name.as_str().into(),
-                    byline: by.join(" · ").into(),
-                    schemes: schemes.into(),
-                    warnings: k.warnings.join("\n").into(),
-                    look: look(&colors_for(Some(&k.id), &first.over, first.light)),
-                }
-            })
-            .collect();
-        (rows, s.problems.join("\n"))
+        (s.skins.clone(), s.problems.join("\n"))
     });
+    let installed: Vec<SkinEntry> = skins
+        .iter()
+        .map(|k| {
+            let mut by = Vec::new();
+            if !k.author.is_empty() {
+                by.push(format!("by {}", k.author));
+            }
+            by.push(k.license.clone());
+            if !k.version.is_empty() {
+                by.push(k.version.clone());
+            }
+            let schemes = k
+                .schemes
+                .iter()
+                .map(|sc| {
+                    let base = if sc.light { "Light" } else { "Dark" };
+                    format!("{} ({base})", sc.name)
+                })
+                .collect::<Vec<_>>()
+                .join(", ");
+            let first = &k.schemes[0];
+            SkinEntry {
+                id: k.id.as_str().into(),
+                name: k.name.as_str().into(),
+                byline: by.join(" · ").into(),
+                schemes: schemes.into(),
+                warnings: k.warnings.join("\n").into(),
+                look: look(&colors_for(Some(&k.id), &first.over, first.light)),
+            }
+        })
+        .collect();
     ui.set_slots(ModelRc::new(VecModel::from(slots)));
     ui.set_installed(ModelRc::new(VecModel::from(installed)));
     ui.set_problems(problems.into());

@@ -238,6 +238,8 @@ component TweakSlider inherits Rectangle {
     in property <float> from: -1;
     in property <float> origin: 0;
     in property <brush> track: Theme.n-3a3a3e;
+    // The accent fill from `origin`; off for the tint's colour wheel.
+    in property <bool> fill: true;
     callback changed(value: float, done: bool);
     height: 20px;
     min-width: 120px;
@@ -252,7 +254,7 @@ component TweakSlider inherits Rectangle {
         border-radius: Theme.corner(2px);
         background: track;
     }
-    Rectangle {
+    if fill: Rectangle {
         x: thumb / 2 + min(origin-pos, pos) * travel;
         width: abs(pos - origin-pos) * travel;
         height: 4px;
@@ -375,6 +377,7 @@ component TweaksSection inherits Rectangle {
             label: "Tint";
             TweakSlider {
                 from: 0;
+                fill: false;
                 value: SkinsUi.tint-hue;
                 // The colour wheel, so the thumb names the hue.
                 track: @linear-gradient(90deg, #ff6b6b 0%, #ffd56b 17%, #8be36b 33%, #6be3d9 50%, #6b9bff 67%, #c36bff 83%, #ff6b6b 100%);
