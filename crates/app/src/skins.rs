@@ -11,13 +11,16 @@
 //! Dark or Light.
 //!
 //! Settings › Appearance › Theme shows the four choices, each drawn small
-//! in its colours, and the skins found (SkinsUi in skins.slint).
+//! in its colours, the skins found, and My tweaks (`Skins/my-tweaks.toml`,
+//! see `opendj_skin::Tweaks`): brightness, contrast and tint sliders and
+//! the values changed, for every skin or the one in use (SkinsUi in
+//! skins.slint).
 
 use std::cell::RefCell;
 use std::path::PathBuf;
 use std::time::SystemTime;
 
-use opendj_skin::{Overrides, Skin};
+use opendj_skin::{Overrides, Skin, Tweak, Tweaks};
 use serde_json::json;
 use slint::{ComponentHandle, ModelRc, SharedString, VecModel};
 
@@ -42,6 +45,17 @@ struct State {
     stamp: Vec<(PathBuf, Option<SystemTime>)>,
     /// What each Settings choice picks, per slot.
     options: [Vec<Pick>; 4],
+    /// My tweaks, as last read or changed.
+    tweaks: Tweaks,
+    /// Settings' My tweaks edits this skin's section (true) or `[all]`.
+    tweak_this_skin: bool,
+    /// The changed values listed in Settings: (section, table, name).
+    tweak_rows: Vec<(Option<String>, &'static str, String)>,
+}
+
+/// The tweaks file.
+fn tweaks_path() -> Option<PathBuf> {
+    dir().map(|d| d.join("my-tweaks.toml"))
 }
 
 thread_local! {
@@ -95,7 +109,11 @@ fn rescan() -> bool {
         if now == s.stamp && !s.stamp.is_empty() {
             return false;
         }
-        let (skins, problems) = opendj_skin::scan(&dir, "opendj");
+        let (skins, mut problems) = opendj_skin::scan(&dir, "opendj");
+        let text = std::fs::read_to_string(dir.join("my-tweaks.toml")).unwrap_or_default();
+        let (tweaks, warnings) = opendj_skin::parse_tweaks(&text);
+        problems.extend(warnings.into_iter().map(|w| format!("my-tweaks.toml: {w}")));
+        s.tweaks = tweaks;
         for p in problems
             .iter()
             .chain(skins.iter().flat_map(|k| k.warnings.iter()))
@@ -168,6 +186,42 @@ fn slot_for(light: bool) -> usize {
     }
 }
 
+/// The skin in use for Dark or Light, `None` for the built-in look.
+fn active_id(light: bool) -> Option<String> {
+    let (id, scheme) = saved(slot_for(light))??;
+    scheme_over(&id, &scheme, light).map(|_| id)
+}
+
+/// My tweaks for the skin in use.
+pub fn tweak(light: bool) -> Tweak {
+    let id = active_id(light);
+    STATE.with_borrow(|s| s.tweaks.for_skin(id.as_deref()))
+}
+
+/// Writes My tweaks; a failure is logged and shown in Settings.
+fn save_tweaks() {
+    let Some(path) = tweaks_path() else { return };
+    let text = STATE.with_borrow(|s| opendj_skin::tweaks_text(&s.tweaks));
+    let done = std::fs::create_dir_all(path.parent().unwrap_or(&path))
+        .and_then(|_| std::fs::write(&path, text));
+    if let Err(e) = done {
+        eprintln!("skins: can't save my-tweaks.toml: {e}");
+    }
+}
+
+/// The accent picker's colour, kept in My tweaks' `[all]` (`None` removes it).
+pub fn set_tweak_accent(c: Option<slint::Color>) {
+    STATE.with_borrow_mut(|s| match c {
+        Some(c) => {
+            s.tweaks.all.over.base.insert("accent".into(), c);
+        }
+        None => {
+            s.tweaks.all.over.base.remove("accent");
+        }
+    });
+    save_tweaks();
+}
+
 /// The chosen skin's scheme for Dark or Light (the high-contrast one when
 /// the computer asks for more contrast), as changes over the built-in
 /// table.
@@ -195,10 +249,11 @@ fn look(colors: &[slint::Color]) -> SkinLook {
     }
 }
 
-/// The colours a choice resolves to, with the accent picked in Settings
-/// (if any) over the skin's.
-fn colors_for(over: &Overrides, light: bool) -> Vec<slint::Color> {
-    let mut over = over.clone();
+/// The colours a choice resolves to, with My tweaks for that skin, and the
+/// accent picked in Settings (if any) over the skin's.
+fn colors_for(id: Option<&str>, over: &Overrides, light: bool) -> Vec<slint::Color> {
+    let tweak = STATE.with_borrow(|s| s.tweaks.for_skin(id));
+    let mut over = tweak.over_scheme(over);
     let accent = match crate::appearance::picked_accent() {
         Some(v) => {
             over.base.remove("accent");
@@ -210,7 +265,9 @@ fn colors_for(over: &Overrides, light: bool) -> Vec<slint::Color> {
             .copied()
             .unwrap_or(opendj_skin::LILAC),
     };
-    opendj_skin::resolve_with(opendj_skin::builtin(), light, accent, &over)
+    let mut colors = opendj_skin::resolve_with(opendj_skin::builtin(), light, accent, &over);
+    opendj_skin::adjust(&mut colors, &tweak);
+    colors
 }
 
 fn strings(v: Vec<String>) -> ModelRc<SharedString> {
@@ -275,56 +332,134 @@ pub fn refresh_ui(app: &AppWindow) {
             Some((id, _)) if id == BUILTIN => None,
             o => o.clone(),
         };
-        let over = shown
-            .and_then(|(id, scheme)| scheme_over(&id, &scheme, light))
+        let (id, over) = shown
+            .and_then(|(id, scheme)| scheme_over(&id, &scheme, light).map(|o| (Some(id), o)))
             .unwrap_or_default();
         slots.push(SkinSlot {
             title: TITLES[slot].into(),
             choices: strings(names),
             chosen: chosen as i32,
-            look: look(&colors_for(&over, light)),
+            look: look(&colors_for(id.as_deref(), &over, light)),
         });
         *opts = picks;
     }
-    let (installed, problems) = STATE.with_borrow_mut(|s| {
+    // colors_for reads the tweaks, so the skins are copied out first.
+    let (skins, problems) = STATE.with_borrow_mut(|s| {
         s.options = options;
-        let rows: Vec<SkinEntry> = s
-            .skins
-            .iter()
-            .map(|k| {
-                let mut by = Vec::new();
-                if !k.author.is_empty() {
-                    by.push(format!("by {}", k.author));
-                }
-                by.push(k.license.clone());
-                if !k.version.is_empty() {
-                    by.push(k.version.clone());
-                }
-                let schemes = k
-                    .schemes
-                    .iter()
-                    .map(|sc| {
-                        let base = if sc.light { "Light" } else { "Dark" };
-                        format!("{} ({base})", sc.name)
-                    })
-                    .collect::<Vec<_>>()
-                    .join(", ");
-                let first = &k.schemes[0];
-                SkinEntry {
-                    id: k.id.as_str().into(),
-                    name: k.name.as_str().into(),
-                    byline: by.join(" · ").into(),
-                    schemes: schemes.into(),
-                    warnings: k.warnings.join("\n").into(),
-                    look: look(&colors_for(&first.over, first.light)),
-                }
-            })
-            .collect();
-        (rows, s.problems.join("\n"))
+        (s.skins.clone(), s.problems.join("\n"))
     });
+    let installed: Vec<SkinEntry> = skins
+        .iter()
+        .map(|k| {
+            let mut by = Vec::new();
+            if !k.author.is_empty() {
+                by.push(format!("by {}", k.author));
+            }
+            by.push(k.license.clone());
+            if !k.version.is_empty() {
+                by.push(k.version.clone());
+            }
+            let schemes = k
+                .schemes
+                .iter()
+                .map(|sc| {
+                    let base = if sc.light { "Light" } else { "Dark" };
+                    format!("{} ({base})", sc.name)
+                })
+                .collect::<Vec<_>>()
+                .join(", ");
+            let first = &k.schemes[0];
+            SkinEntry {
+                id: k.id.as_str().into(),
+                name: k.name.as_str().into(),
+                byline: by.join(" · ").into(),
+                schemes: schemes.into(),
+                warnings: k.warnings.join("\n").into(),
+                look: look(&colors_for(Some(&k.id), &first.over, first.light)),
+            }
+        })
+        .collect();
     ui.set_slots(ModelRc::new(VecModel::from(slots)));
     ui.set_installed(ModelRc::new(VecModel::from(installed)));
     ui.set_problems(problems.into());
+    refresh_tweaks_ui(app);
+}
+
+/// Fills My tweaks: the section edited, its sliders and changed values.
+fn refresh_tweaks_ui(app: &AppWindow) {
+    let ui = app.global::<SkinsUi>();
+    let light = app.global::<crate::Theme>().get_light();
+    let id = active_id(light);
+    let name = id
+        .as_ref()
+        .and_then(|id| {
+            STATE.with_borrow(|s| s.skins.iter().find(|k| &k.id == id).map(|k| k.name.clone()))
+        })
+        .unwrap_or_else(|| format!("Built-in {}", if light { "Light" } else { "Dark" }));
+    let (labels, t, this) = STATE.with_borrow_mut(|s| {
+        let section = if s.tweak_this_skin {
+            Some(
+                id.clone()
+                    .unwrap_or_else(|| opendj_skin::BUILTIN_ID.to_string()),
+            )
+        } else {
+            None
+        };
+        let t = match &section {
+            None => s.tweaks.all.clone(),
+            Some(k) => s.tweaks.skins.get(k).cloned().unwrap_or_default(),
+        };
+        let mut rows = Vec::new();
+        let mut labels = Vec::new();
+        let mut add = |table: &'static str, mut v: Vec<(String, String)>| {
+            v.sort();
+            for (k, text) in v {
+                labels.push(format!("{k}  {text}"));
+                rows.push((section.clone(), table, k));
+            }
+        };
+        let hex = |c: &slint::Color| format!("#{:02x}{:02x}{:02x}", c.red(), c.green(), c.blue());
+        add(
+            "base-colors",
+            t.over
+                .base
+                .iter()
+                .map(|(k, c)| (k.clone(), hex(c)))
+                .collect(),
+        );
+        add(
+            "colors",
+            t.over
+                .colors
+                .iter()
+                .map(|(k, v)| (k.clone(), opendj_skin::value_text(v)))
+                .collect(),
+        );
+        add(
+            "style",
+            t.over
+                .style
+                .iter()
+                .map(|(k, v)| (k.clone(), v.to_string()))
+                .collect(),
+        );
+        s.tweak_rows = rows;
+        (labels, t, s.tweak_this_skin)
+    });
+    ui.set_tweak_this_skin(this);
+    ui.set_tweak_skin_name(name.into());
+    ui.set_brightness(t.brightness);
+    ui.set_contrast(t.contrast);
+    ui.set_tint_hue(t.tint_hue / 360.0);
+    ui.set_tint_amount(t.tint_amount);
+    ui.set_tweak_values(strings(labels));
+}
+
+/// The section Settings' My tweaks edits.
+fn tweak_section(light: bool) -> Option<String> {
+    STATE
+        .with_borrow(|s| s.tweak_this_skin)
+        .then(|| active_id(light).unwrap_or_else(|| opendj_skin::BUILTIN_ID.to_string()))
 }
 
 /// Settings' callbacks, and the first fill.
@@ -378,6 +513,92 @@ pub fn install_ui(app: &AppWindow) {
             crate::files::reveal(&p);
         }
     });
+    let weak = app.as_weak();
+    ui.on_tweak_scope(move |this| {
+        let Some(app) = weak.upgrade() else { return };
+        STATE.with_borrow_mut(|s| s.tweak_this_skin = this);
+        refresh_tweaks_ui(&app);
+    });
+    let weak = app.as_weak();
+    ui.on_tweak_slider(move |which, value, done| {
+        let Some(app) = weak.upgrade() else { return };
+        let light = app.global::<crate::Theme>().get_light();
+        let section = tweak_section(light);
+        STATE.with_borrow_mut(|s| {
+            let t = s.tweaks.section_mut(section.as_deref());
+            match which {
+                0 => t.brightness = value.clamp(-1.0, 1.0),
+                1 => t.contrast = value.clamp(-1.0, 1.0),
+                2 => t.tint_hue = (value * 360.0).rem_euclid(360.0),
+                _ => t.tint_amount = value.clamp(0.0, 1.0),
+            }
+        });
+        if done {
+            save_tweaks();
+        }
+        crate::appearance::refresh_tokens(&app);
+    });
+    let weak = app.as_weak();
+    ui.on_tweak_remove(move |index| {
+        let Some(app) = weak.upgrade() else { return };
+        let row = STATE.with_borrow(|s| s.tweak_rows.get(index.max(0) as usize).cloned());
+        let Some((section, table, name)) = row else {
+            return;
+        };
+        if section.is_none() && table == "base-colors" && name == "accent" {
+            // The accent picker's colour: the skin's accent shows again.
+            set_tweak_accent(None);
+            crate::appearance::clear_accent(&app);
+            return;
+        }
+        STATE.with_borrow_mut(|s| {
+            let t = s.tweaks.section_mut(section.as_deref());
+            match table {
+                "base-colors" => {
+                    t.over.base.remove(&name);
+                }
+                "colors" => {
+                    t.over.colors.remove(&name);
+                }
+                _ => {
+                    t.over.style.remove(&name);
+                }
+            }
+        });
+        save_tweaks();
+        crate::appearance::refresh_tokens(&app);
+    });
+    let weak = app.as_weak();
+    ui.on_tweak_reset(move || {
+        let Some(app) = weak.upgrade() else { return };
+        let light = app.global::<crate::Theme>().get_light();
+        let section = tweak_section(light);
+        let had_accent = STATE.with_borrow_mut(|s| {
+            let t = s.tweaks.section_mut(section.as_deref());
+            let had = section.is_none() && t.over.base.contains_key("accent");
+            *t = Tweak::default();
+            had
+        });
+        save_tweaks();
+        if had_accent {
+            crate::appearance::clear_accent(&app);
+        } else {
+            crate::appearance::refresh_tokens(&app);
+        }
+    });
+    // The accent saved before My tweaks existed moves into it.
+    let has = STATE.with_borrow(|s| s.tweaks.all.over.base.contains_key("accent"));
+    if let (false, Some(c)) = (has, crate::appearance::picked_accent()) {
+        set_tweak_accent(Some(c));
+    }
+    ui.on_open_tweaks(|| {
+        if let Some(p) = tweaks_path() {
+            if !p.exists() {
+                save_tweaks();
+            }
+            crate::files::reveal(&p);
+        }
+    });
     refresh_ui(app);
 }
 
@@ -410,8 +631,10 @@ fn make_copy(app: &AppWindow) -> Result<PathBuf, String> {
         .collect();
     let id = format!("local.{slug}");
     let over = active(light).unwrap_or_default();
-    let colors = colors_for(&over, light);
-    let style = opendj_skin::resolve_style(&over.style);
+    let id_in_use = active_id(light);
+    let colors = colors_for(id_in_use.as_deref(), &over, light);
+    let tweak = tweak(light);
+    let style = opendj_skin::resolve_style(&tweak.over_scheme(&over).style);
     let scheme = from.map_or(base.to_string(), |(_, s)| s);
     let file = if light { "light" } else { "dark" };
     let manifest = format!(

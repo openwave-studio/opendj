@@ -9,10 +9,12 @@ mod apply;
 mod base;
 mod pack;
 mod style;
+mod tweaks;
 
 pub use base::{resolve_with, shift, Overrides, BASES};
 pub use pack::{load, parse_scheme, scan, scheme_text, Scheme, Skin, EXTENSION, MAX_ZIP, SKIN_API};
 pub use style::{builtin_style, parse_style, resolve_style, STYLE_NAMES};
+pub use tweaks::{adjust, parse_tweaks, tweaks_text, value_text, Tweak, Tweaks, BUILTIN_ID};
 
 pub use apply::NAMES;
 use slint::Color;

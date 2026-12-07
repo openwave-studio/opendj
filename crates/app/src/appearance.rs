@@ -127,7 +127,8 @@ fn set_light(app: &AppWindow, light: bool) {
 pub fn refresh_tokens(app: &AppWindow) {
     let theme = app.global::<Theme>();
     let light = theme.get_light();
-    let mut over = crate::skins::active(light).unwrap_or_default();
+    let tweak = crate::skins::tweak(light);
+    let mut over = tweak.over_scheme(&crate::skins::active(light).unwrap_or_default());
     let skin_accent = over.base.remove("accent").map(to_u32);
     let picked = PICKED.load(Ordering::Relaxed);
     let v = if picked != NONE {
@@ -140,7 +141,8 @@ pub fn refresh_tokens(app: &AppWindow) {
         crate::wave_look::accent_changed();
     }
     theme.set_accent(rgb(v));
-    let colors = opendj_skin::resolve_with(opendj_skin::builtin(), light, rgb(v), &over);
+    let mut colors = opendj_skin::resolve_with(opendj_skin::builtin(), light, rgb(v), &over);
+    opendj_skin::adjust(&mut colors, &tweak);
     opendj_skin::apply_theme!(theme, colors);
     let style = opendj_skin::resolve_style(&over.style);
     opendj_skin::apply_style!(theme, style);
@@ -240,7 +242,14 @@ fn choose_accent(app: &AppWindow, v: u32, custom: bool, save: bool) {
     }
     if save {
         settings::set(ACCENT_KEY, json!(hex(v)));
+        crate::skins::set_tweak_accent(Some(rgb(v)));
     }
+}
+
+/// My tweaks' accent removed: the skin's accent shows again.
+pub fn clear_accent(app: &AppWindow) {
+    settings::set(ACCENT_KEY, json!(""));
+    set_accent(app, None);
 }
 
 /// A lilac shade (`0..=255` per channel) moved onto the accent, as
