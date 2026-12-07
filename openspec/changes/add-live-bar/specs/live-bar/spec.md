@@ -1,7 +1,7 @@
 ## ADDED Requirements
 
 ### Requirement: Live Bar
-A row over the library browser (the Live Bar) SHALL show a chip for each deck that plays (a track playing, or an input, Groove Box, looper or Remix deck on) and that the current layout does not show, and for the Session while it plays outside the Jam source. A chip SHALL show the deck's number in its colour (S for the Session), what it plays, a level meter, and a mute button. Clicking a deck chip SHALL switch to a layout that shows the deck; clicking the Session chip SHALL open the Jam source. With nothing to list the row SHALL not show.
+A row over the library browser (the Live Bar) SHALL show a chip for each deck that plays (a track playing, or an input, Groove Box, looper or Remix deck on) and that the current layout does not show, and for the Session while it plays outside the Jam source. The row SHALL put LIVE in its centre, chips for decks 1 and 3 left of it, chips for decks 2 and 4 right of it, and the Session chip at the right end, about as wide as the side panel. A chip SHALL show the deck's number in its colour (S for the Session), what it plays, a level meter, and a mute button. Clicking a deck chip SHALL switch to a layout that shows the deck; clicking the Session chip SHALL open the Jam source. With nothing to list the row SHALL not show.
 
 #### Scenario: Deck 3 hidden
 - **WHEN** deck 3 plays and the layout is 2-Deck

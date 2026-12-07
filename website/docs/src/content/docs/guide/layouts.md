@@ -121,7 +121,9 @@ view in 2-Deck and 4-Deck.
 Switching layout never stops anything: decks 3 and 4 keep playing when you
 go from 4-Deck to 2-Deck, and so does the Session when you leave the Jam
 source. Whatever plays but isn't on screen shows in the **Live Bar**, a
-row marked **LIVE** over the library:
+row over the library with **LIVE** in the middle. Decks sit on the side
+they sit on in 4-Deck (3 and 1 on the left, 2 and 4 on the right), and the
+Session gets a long chip on the far right, as wide as the side panel:
 
 - a chip for each deck playing that the layout doesn't show, with its
   number in the deck's colour, the track or source it plays, a level meter

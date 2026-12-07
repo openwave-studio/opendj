@@ -21,6 +21,8 @@ component LiveChip inherits Rectangle {
     in property <string> group;
     // The tooltip on the chip: what clicking it does.
     in property <string> tip;
+    // How wide the name may grow before it is cut short.
+    in property <length> label-max: 150px;
     callback clicked();
     property <int> mute-index: Controls.resolve(group, "mute");
     property <bool> muted: Controls.value(mute-index, Controls.tick) > 0;
@@ -74,8 +76,10 @@ component LiveChip inherits Rectangle {
             font-size: 12px;
             vertical-alignment: center;
             overflow: elide;
-            max-width: 150px;
+            max-width: label-max;
         }
+        // Pushes the meter and M to the end of a chip given a width.
+        Rectangle { horizontal-stretch: 1; }
         VuMeter {
             group: root.group;
             vertical: false;
@@ -108,11 +112,12 @@ export component LiveBar inherits HorizontalLayout {
     in property <[bool]> shown: [true, true, true, true];
     // The Jam source is open, showing the Session.
     in property <bool> jam-open;
+    // The Session's chip lines up with the side panel under it.
+    in property <length> session-width: 300px;
     // Something is listed: the bar shows.
     out property <bool> any: listed(0) || listed(1) || listed(2) || listed(3) || session || loose(0) || loose(1) || loose(2) || loose(3);
     callback show-deck(deck: int);
     spacing: 0px;
-    alignment: start;
 
     // The deck plays something: a loaded track playing, or a live source
     // (an input, the Groove Box, the looper, Remix) that sounds. (PLAY on
@@ -158,36 +163,73 @@ export component LiveBar inherits HorizontalLayout {
             && Controls.value(Controls.resolve("[Instrument" + (n + 1) + "]", "vu_meter"), Controls.tick) > 0.002
     }
 
-    // (A layout around each, as a repeater can't hold a condition: an
-    // empty one takes no room, and the chips space themselves.)
-    for deck in 4: HorizontalLayout {
-        padding-right: listed(deck) ? 6px : 0px;
-        if listed(deck): LiveChip {
-            tag: deck + 1;
-            tint: Theme.deck-color(deck);
-            label: name(deck);
-            group: "[Channel" + (deck + 1) + "]";
-            tip: "Show deck " + (deck + 1);
-            clicked => { root.show-deck(deck); }
+    // Left of LIVE: an instrument sounding on no deck, then decks 3 and 1
+    // as 4-Deck has them left of the mixer; right of it decks 2 and 4;
+    // the Session at the far end, as wide as the side panel under it.
+    // (A layout around each chip, as a repeater can't hold a condition:
+    // an empty one takes no room, and the chips space themselves.)
+    HorizontalLayout {
+        horizontal-stretch: 1;
+        alignment: end;
+        for n in 4: HorizontalLayout {
+            padding-right: loose(n) ? 6px : 0px;
+            if loose(n): LiveChip {
+                tag: "I";
+                tint: Theme.accent;
+                label: (n == 0 ? instrument-name : "Instrument " + (n + 1)) + " · no deck";
+                group: "[Instrument" + (n + 1) + "]";
+                tip: "Show in Jam";
+                clicked => { InstrumentsUi.open-panel(); }
+            }
+        }
+        for deck in [2, 0]: HorizontalLayout {
+            padding-right: listed(deck) ? 6px : 0px;
+            if listed(deck): LiveChip {
+                tag: deck + 1;
+                tint: Theme.deck-color(deck);
+                label: name(deck);
+                group: "[Channel" + (deck + 1) + "]";
+                tip: "Show deck " + (deck + 1);
+                clicked => { root.show-deck(deck); }
+            }
         }
     }
-    if session: HorizontalLayout { padding-right: 6px; LiveChip {
-        tag: "S";
-        tint: Theme.accent;
-        label: SessionUi.name != "" ? SessionUi.name : "Session";
-        group: "[Session1]";
-        tip: "Show the Session";
-        clicked => { SessionUi.show-request += 1; }
-    } }
-    for n in 4: HorizontalLayout {
-        padding-right: loose(n) ? 6px : 0px;
-        if loose(n): LiveChip {
-            tag: "I";
+    Text {
+        text: "LIVE";
+        color: Theme.accent;
+        font-size: 11px;
+        font-weight: 700;
+        letter-spacing: 1.5px;
+        vertical-alignment: center;
+        horizontal-alignment: center;
+        min-width: 56px;
+    }
+    HorizontalLayout {
+        horizontal-stretch: 1;
+        alignment: start;
+        for deck in [1, 3]: HorizontalLayout {
+            padding-left: listed(deck) ? 6px : 0px;
+            if listed(deck): LiveChip {
+                tag: deck + 1;
+                tint: Theme.deck-color(deck);
+                label: name(deck);
+                group: "[Channel" + (deck + 1) + "]";
+                tip: "Show deck " + (deck + 1);
+                clicked => { root.show-deck(deck); }
+            }
+        }
+    }
+    if session: HorizontalLayout {
+        padding-left: 10px;
+        LiveChip {
+            width: max(220px, session-width);
+            tag: "S";
             tint: Theme.accent;
-            label: (n == 0 ? instrument-name : "Instrument " + (n + 1)) + " · no deck";
-            group: "[Instrument" + (n + 1) + "]";
-            tip: "Show in Jam";
-            clicked => { InstrumentsUi.open-panel(); }
+            label: "Session · " + (SessionUi.name != "" ? SessionUi.name : "Untitled");
+            label-max: 1000px;
+            group: "[Session1]";
+            tip: "Show the Session";
+            clicked => { SessionUi.show-request += 1; }
         }
     }
 }

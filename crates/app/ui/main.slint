@@ -1051,25 +1051,14 @@ export component AppWindow inherits Window {
                     height: live-bar.any ? 34px : 0px;
                     visible: live-bar.any;
                     background: Theme.panel;
-                    HorizontalLayout {
-                        padding-left: 10px;
-                        padding-right: 10px;
-                        spacing: 10px;
-                        Text {
-                            text: "LIVE";
-                            color: Theme.accent;
-                            font-size: 10px;
-                            font-weight: 700;
-                            letter-spacing: 1px;
-                            vertical-alignment: center;
-                        }
-                        live-bar := LiveBar {
-                            decks: decks;
-                            shown: deck-shown;
-                            jam-open: StoreUi.source == 12;
-                            show-deck(deck) => { root.show-deck(deck); }
-                        }
-                        Rectangle { horizontal-stretch: 1; }
+                    live-bar := LiveBar {
+                        padding-left: 8px;
+                        padding-right: 8px;
+                        decks: decks;
+                        shown: deck-shown;
+                        jam-open: StoreUi.source == 12;
+                        session-width: BrowserPanels.side-widths[root.layout] - 16px;
+                        show-deck(deck) => { root.show-deck(deck); }
                     }
                 }
                 Rectangle { height: live-bar.any ? 1px : 0px; }
