@@ -221,6 +221,23 @@ test("a skin is checked, published, listed and downloaded", async () => {
   assert.equal(r.data.versions[0].schemes.length, 2);
 });
 
+test("Studio skins are tagged and kept out of openDJ's list", async () => {
+  const dana = await addUser(1, "dana");
+  const studio = zip({
+    "skin.toml": `id = "dana.ink"\nname = "Ink"\nversion = "1.0.0"\nlicense = "CC0-1.0"\nskin_api = 1\napp = "studio"\nschemes = ["a.toml"]\n`,
+    "a.toml": `name = "Ink"\n[base-colors]\nbackground = "#0b0e14"\naccent = "#ff7a6b"\n`,
+  });
+  const up = await submit(dana, studio);
+  assert.equal(up.status, 201, JSON.stringify(up.data));
+  assert.equal((await submit(dana, skin())).status, 201);
+  let r = await call(list.onRequestGet, req("/api/skins?app=studio"));
+  assert.deepEqual(r.data.skins.map((s) => s.slug), ["ink"]);
+  assert.ok(r.data.skins[0].tags.includes("studio"));
+  assert.equal(r.data.skins[0].look[0].preview.background, "#0b0e14");
+  r = await call(list.onRequestGet, req("/api/skins?app=opendj"));
+  assert.deepEqual(r.data.skins.map((s) => s.slug), ["sunset"]);
+});
+
 test("the gallery refuses what it doesn't list", async () => {
   const dana = await addUser(1, "dana");
   let r = await submit(dana, skin({ license: "All rights reserved" }));

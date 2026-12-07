@@ -116,7 +116,7 @@
     },
     "colors": {
       "type": "object",
-      "description": "Any token by name: #rrggbb(aa), another token, alpha(token, f), mix(a, b, f) or tint(#rrggbb).",
+      "description": "Any token by name (openDJ's, or Studio's for app = studio): #rrggbb(aa), another token, alpha(token, f), mix(a, b, f) or tint(#rrggbb).",
       "properties": {
         "background": {
           "type": "string",
@@ -1863,6 +1863,234 @@
           "pattern": "^(#[0-9a-fA-F]{6}([0-9a-fA-F]{2})?|[a-z0-9-]+|tint\\\\(#[0-9a-fA-F]{6}\\\\)|alpha\\([a-z0-9-]+, ?[0-9.]+\\)|mix\\([a-z0-9-]+, ?[a-z0-9-]+, ?[0-9.]+\\))$"
         },
         "field-hint": {
+          "type": "string",
+          "pattern": "^(#[0-9a-fA-F]{6}([0-9a-fA-F]{2})?|[a-z0-9-]+|tint\\\\(#[0-9a-fA-F]{6}\\\\)|alpha\\([a-z0-9-]+, ?[0-9.]+\\)|mix\\([a-z0-9-]+, ?[a-z0-9-]+, ?[0-9.]+\\))$"
+        },
+        "bg": {
+          "type": "string",
+          "pattern": "^(#[0-9a-fA-F]{6}([0-9a-fA-F]{2})?|[a-z0-9-]+|tint\\\\(#[0-9a-fA-F]{6}\\\\)|alpha\\([a-z0-9-]+, ?[0-9.]+\\)|mix\\([a-z0-9-]+, ?[a-z0-9-]+, ?[0-9.]+\\))$"
+        },
+        "panel-2": {
+          "type": "string",
+          "pattern": "^(#[0-9a-fA-F]{6}([0-9a-fA-F]{2})?|[a-z0-9-]+|tint\\\\(#[0-9a-fA-F]{6}\\\\)|alpha\\([a-z0-9-]+, ?[0-9.]+\\)|mix\\([a-z0-9-]+, ?[a-z0-9-]+, ?[0-9.]+\\))$"
+        },
+        "slot": {
+          "type": "string",
+          "pattern": "^(#[0-9a-fA-F]{6}([0-9a-fA-F]{2})?|[a-z0-9-]+|tint\\\\(#[0-9a-fA-F]{6}\\\\)|alpha\\([a-z0-9-]+, ?[0-9.]+\\)|mix\\([a-z0-9-]+, ?[a-z0-9-]+, ?[0-9.]+\\))$"
+        },
+        "slot-hover": {
+          "type": "string",
+          "pattern": "^(#[0-9a-fA-F]{6}([0-9a-fA-F]{2})?|[a-z0-9-]+|tint\\\\(#[0-9a-fA-F]{6}\\\\)|alpha\\([a-z0-9-]+, ?[0-9.]+\\)|mix\\([a-z0-9-]+, ?[a-z0-9-]+, ?[0-9.]+\\))$"
+        },
+        "line": {
+          "type": "string",
+          "pattern": "^(#[0-9a-fA-F]{6}([0-9a-fA-F]{2})?|[a-z0-9-]+|tint\\\\(#[0-9a-fA-F]{6}\\\\)|alpha\\([a-z0-9-]+, ?[0-9.]+\\)|mix\\([a-z0-9-]+, ?[a-z0-9-]+, ?[0-9.]+\\))$"
+        },
+        "dim": {
+          "type": "string",
+          "pattern": "^(#[0-9a-fA-F]{6}([0-9a-fA-F]{2})?|[a-z0-9-]+|tint\\\\(#[0-9a-fA-F]{6}\\\\)|alpha\\([a-z0-9-]+, ?[0-9.]+\\)|mix\\([a-z0-9-]+, ?[a-z0-9-]+, ?[0-9.]+\\))$"
+        },
+        "faint": {
+          "type": "string",
+          "pattern": "^(#[0-9a-fA-F]{6}([0-9a-fA-F]{2})?|[a-z0-9-]+|tint\\\\(#[0-9a-fA-F]{6}\\\\)|alpha\\([a-z0-9-]+, ?[0-9.]+\\)|mix\\([a-z0-9-]+, ?[a-z0-9-]+, ?[0-9.]+\\))$"
+        },
+        "accent": {
+          "type": "string",
+          "pattern": "^(#[0-9a-fA-F]{6}([0-9a-fA-F]{2})?|[a-z0-9-]+|tint\\\\(#[0-9a-fA-F]{6}\\\\)|alpha\\([a-z0-9-]+, ?[0-9.]+\\)|mix\\([a-z0-9-]+, ?[a-z0-9-]+, ?[0-9.]+\\))$"
+        },
+        "accent-dark": {
+          "type": "string",
+          "pattern": "^(#[0-9a-fA-F]{6}([0-9a-fA-F]{2})?|[a-z0-9-]+|tint\\\\(#[0-9a-fA-F]{6}\\\\)|alpha\\([a-z0-9-]+, ?[0-9.]+\\)|mix\\([a-z0-9-]+, ?[a-z0-9-]+, ?[0-9.]+\\))$"
+        },
+        "select": {
+          "type": "string",
+          "pattern": "^(#[0-9a-fA-F]{6}([0-9a-fA-F]{2})?|[a-z0-9-]+|tint\\\\(#[0-9a-fA-F]{6}\\\\)|alpha\\([a-z0-9-]+, ?[0-9.]+\\)|mix\\([a-z0-9-]+, ?[a-z0-9-]+, ?[0-9.]+\\))$"
+        },
+        "playing": {
+          "type": "string",
+          "pattern": "^(#[0-9a-fA-F]{6}([0-9a-fA-F]{2})?|[a-z0-9-]+|tint\\\\(#[0-9a-fA-F]{6}\\\\)|alpha\\([a-z0-9-]+, ?[0-9.]+\\)|mix\\([a-z0-9-]+, ?[a-z0-9-]+, ?[0-9.]+\\))$"
+        },
+        "queued": {
+          "type": "string",
+          "pattern": "^(#[0-9a-fA-F]{6}([0-9a-fA-F]{2})?|[a-z0-9-]+|tint\\\\(#[0-9a-fA-F]{6}\\\\)|alpha\\([a-z0-9-]+, ?[0-9.]+\\)|mix\\([a-z0-9-]+, ?[a-z0-9-]+, ?[0-9.]+\\))$"
+        },
+        "effect": {
+          "type": "string",
+          "pattern": "^(#[0-9a-fA-F]{6}([0-9a-fA-F]{2})?|[a-z0-9-]+|tint\\\\(#[0-9a-fA-F]{6}\\\\)|alpha\\([a-z0-9-]+, ?[0-9.]+\\)|mix\\([a-z0-9-]+, ?[a-z0-9-]+, ?[0-9.]+\\))$"
+        },
+        "midi-fx": {
+          "type": "string",
+          "pattern": "^(#[0-9a-fA-F]{6}([0-9a-fA-F]{2})?|[a-z0-9-]+|tint\\\\(#[0-9a-fA-F]{6}\\\\)|alpha\\([a-z0-9-]+, ?[0-9.]+\\)|mix\\([a-z0-9-]+, ?[a-z0-9-]+, ?[0-9.]+\\))$"
+        },
+        "return-a": {
+          "type": "string",
+          "pattern": "^(#[0-9a-fA-F]{6}([0-9a-fA-F]{2})?|[a-z0-9-]+|tint\\\\(#[0-9a-fA-F]{6}\\\\)|alpha\\([a-z0-9-]+, ?[0-9.]+\\)|mix\\([a-z0-9-]+, ?[a-z0-9-]+, ?[0-9.]+\\))$"
+        },
+        "return-b": {
+          "type": "string",
+          "pattern": "^(#[0-9a-fA-F]{6}([0-9a-fA-F]{2})?|[a-z0-9-]+|tint\\\\(#[0-9a-fA-F]{6}\\\\)|alpha\\([a-z0-9-]+, ?[0-9.]+\\)|mix\\([a-z0-9-]+, ?[a-z0-9-]+, ?[0-9.]+\\))$"
+        },
+        "on-text": {
+          "type": "string",
+          "pattern": "^(#[0-9a-fA-F]{6}([0-9a-fA-F]{2})?|[a-z0-9-]+|tint\\\\(#[0-9a-fA-F]{6}\\\\)|alpha\\([a-z0-9-]+, ?[0-9.]+\\)|mix\\([a-z0-9-]+, ?[a-z0-9-]+, ?[0-9.]+\\))$"
+        },
+        "on-text-dim": {
+          "type": "string",
+          "pattern": "^(#[0-9a-fA-F]{6}([0-9a-fA-F]{2})?|[a-z0-9-]+|tint\\\\(#[0-9a-fA-F]{6}\\\\)|alpha\\([a-z0-9-]+, ?[0-9.]+\\)|mix\\([a-z0-9-]+, ?[a-z0-9-]+, ?[0-9.]+\\))$"
+        },
+        "on-text-soft": {
+          "type": "string",
+          "pattern": "^(#[0-9a-fA-F]{6}([0-9a-fA-F]{2})?|[a-z0-9-]+|tint\\\\(#[0-9a-fA-F]{6}\\\\)|alpha\\([a-z0-9-]+, ?[0-9.]+\\)|mix\\([a-z0-9-]+, ?[a-z0-9-]+, ?[0-9.]+\\))$"
+        },
+        "row-alt": {
+          "type": "string",
+          "pattern": "^(#[0-9a-fA-F]{6}([0-9a-fA-F]{2})?|[a-z0-9-]+|tint\\\\(#[0-9a-fA-F]{6}\\\\)|alpha\\([a-z0-9-]+, ?[0-9.]+\\)|mix\\([a-z0-9-]+, ?[a-z0-9-]+, ?[0-9.]+\\))$"
+        },
+        "row-selected-text": {
+          "type": "string",
+          "pattern": "^(#[0-9a-fA-F]{6}([0-9a-fA-F]{2})?|[a-z0-9-]+|tint\\\\(#[0-9a-fA-F]{6}\\\\)|alpha\\([a-z0-9-]+, ?[0-9.]+\\)|mix\\([a-z0-9-]+, ?[a-z0-9-]+, ?[0-9.]+\\))$"
+        },
+        "row-selected-dim": {
+          "type": "string",
+          "pattern": "^(#[0-9a-fA-F]{6}([0-9a-fA-F]{2})?|[a-z0-9-]+|tint\\\\(#[0-9a-fA-F]{6}\\\\)|alpha\\([a-z0-9-]+, ?[0-9.]+\\)|mix\\([a-z0-9-]+, ?[a-z0-9-]+, ?[0-9.]+\\))$"
+        },
+        "arrange-bg": {
+          "type": "string",
+          "pattern": "^(#[0-9a-fA-F]{6}([0-9a-fA-F]{2})?|[a-z0-9-]+|tint\\\\(#[0-9a-fA-F]{6}\\\\)|alpha\\([a-z0-9-]+, ?[0-9.]+\\)|mix\\([a-z0-9-]+, ?[a-z0-9-]+, ?[0-9.]+\\))$"
+        },
+        "arrange-ruler": {
+          "type": "string",
+          "pattern": "^(#[0-9a-fA-F]{6}([0-9a-fA-F]{2})?|[a-z0-9-]+|tint\\\\(#[0-9a-fA-F]{6}\\\\)|alpha\\([a-z0-9-]+, ?[0-9.]+\\)|mix\\([a-z0-9-]+, ?[a-z0-9-]+, ?[0-9.]+\\))$"
+        },
+        "tick-major": {
+          "type": "string",
+          "pattern": "^(#[0-9a-fA-F]{6}([0-9a-fA-F]{2})?|[a-z0-9-]+|tint\\\\(#[0-9a-fA-F]{6}\\\\)|alpha\\([a-z0-9-]+, ?[0-9.]+\\)|mix\\([a-z0-9-]+, ?[a-z0-9-]+, ?[0-9.]+\\))$"
+        },
+        "lane": {
+          "type": "string",
+          "pattern": "^(#[0-9a-fA-F]{6}([0-9a-fA-F]{2})?|[a-z0-9-]+|tint\\\\(#[0-9a-fA-F]{6}\\\\)|alpha\\([a-z0-9-]+, ?[0-9.]+\\)|mix\\([a-z0-9-]+, ?[a-z0-9-]+, ?[0-9.]+\\))$"
+        },
+        "lane-head": {
+          "type": "string",
+          "pattern": "^(#[0-9a-fA-F]{6}([0-9a-fA-F]{2})?|[a-z0-9-]+|tint\\\\(#[0-9a-fA-F]{6}\\\\)|alpha\\([a-z0-9-]+, ?[0-9.]+\\)|mix\\([a-z0-9-]+, ?[a-z0-9-]+, ?[0-9.]+\\))$"
+        },
+        "clip-off": {
+          "type": "string",
+          "pattern": "^(#[0-9a-fA-F]{6}([0-9a-fA-F]{2})?|[a-z0-9-]+|tint\\\\(#[0-9a-fA-F]{6}\\\\)|alpha\\([a-z0-9-]+, ?[0-9.]+\\)|mix\\([a-z0-9-]+, ?[a-z0-9-]+, ?[0-9.]+\\))$"
+        },
+        "clip-off-bar": {
+          "type": "string",
+          "pattern": "^(#[0-9a-fA-F]{6}([0-9a-fA-F]{2})?|[a-z0-9-]+|tint\\\\(#[0-9a-fA-F]{6}\\\\)|alpha\\([a-z0-9-]+, ?[0-9.]+\\)|mix\\([a-z0-9-]+, ?[a-z0-9-]+, ?[0-9.]+\\))$"
+        },
+        "playhead": {
+          "type": "string",
+          "pattern": "^(#[0-9a-fA-F]{6}([0-9a-fA-F]{2})?|[a-z0-9-]+|tint\\\\(#[0-9a-fA-F]{6}\\\\)|alpha\\([a-z0-9-]+, ?[0-9.]+\\)|mix\\([a-z0-9-]+, ?[a-z0-9-]+, ?[0-9.]+\\))$"
+        },
+        "solo": {
+          "type": "string",
+          "pattern": "^(#[0-9a-fA-F]{6}([0-9a-fA-F]{2})?|[a-z0-9-]+|tint\\\\(#[0-9a-fA-F]{6}\\\\)|alpha\\([a-z0-9-]+, ?[0-9.]+\\)|mix\\([a-z0-9-]+, ?[a-z0-9-]+, ?[0-9.]+\\))$"
+        },
+        "solo-bright": {
+          "type": "string",
+          "pattern": "^(#[0-9a-fA-F]{6}([0-9a-fA-F]{2})?|[a-z0-9-]+|tint\\\\(#[0-9a-fA-F]{6}\\\\)|alpha\\([a-z0-9-]+, ?[0-9.]+\\)|mix\\([a-z0-9-]+, ?[a-z0-9-]+, ?[0-9.]+\\))$"
+        },
+        "arm": {
+          "type": "string",
+          "pattern": "^(#[0-9a-fA-F]{6}([0-9a-fA-F]{2})?|[a-z0-9-]+|tint\\\\(#[0-9a-fA-F]{6}\\\\)|alpha\\([a-z0-9-]+, ?[0-9.]+\\)|mix\\([a-z0-9-]+, ?[a-z0-9-]+, ?[0-9.]+\\))$"
+        },
+        "recording": {
+          "type": "string",
+          "pattern": "^(#[0-9a-fA-F]{6}([0-9a-fA-F]{2})?|[a-z0-9-]+|tint\\\\(#[0-9a-fA-F]{6}\\\\)|alpha\\([a-z0-9-]+, ?[0-9.]+\\)|mix\\([a-z0-9-]+, ?[a-z0-9-]+, ?[0-9.]+\\))$"
+        },
+        "meter-low": {
+          "type": "string",
+          "pattern": "^(#[0-9a-fA-F]{6}([0-9a-fA-F]{2})?|[a-z0-9-]+|tint\\\\(#[0-9a-fA-F]{6}\\\\)|alpha\\([a-z0-9-]+, ?[0-9.]+\\)|mix\\([a-z0-9-]+, ?[a-z0-9-]+, ?[0-9.]+\\))$"
+        },
+        "button-light": {
+          "type": "string",
+          "pattern": "^(#[0-9a-fA-F]{6}([0-9a-fA-F]{2})?|[a-z0-9-]+|tint\\\\(#[0-9a-fA-F]{6}\\\\)|alpha\\([a-z0-9-]+, ?[0-9.]+\\)|mix\\([a-z0-9-]+, ?[a-z0-9-]+, ?[0-9.]+\\))$"
+        },
+        "loop-on": {
+          "type": "string",
+          "pattern": "^(#[0-9a-fA-F]{6}([0-9a-fA-F]{2})?|[a-z0-9-]+|tint\\\\(#[0-9a-fA-F]{6}\\\\)|alpha\\([a-z0-9-]+, ?[0-9.]+\\)|mix\\([a-z0-9-]+, ?[a-z0-9-]+, ?[0-9.]+\\))$"
+        },
+        "nav-text": {
+          "type": "string",
+          "pattern": "^(#[0-9a-fA-F]{6}([0-9a-fA-F]{2})?|[a-z0-9-]+|tint\\\\(#[0-9a-fA-F]{6}\\\\)|alpha\\([a-z0-9-]+, ?[0-9.]+\\)|mix\\([a-z0-9-]+, ?[a-z0-9-]+, ?[0-9.]+\\))$"
+        },
+        "popup-border": {
+          "type": "string",
+          "pattern": "^(#[0-9a-fA-F]{6}([0-9a-fA-F]{2})?|[a-z0-9-]+|tint\\\\(#[0-9a-fA-F]{6}\\\\)|alpha\\([a-z0-9-]+, ?[0-9.]+\\)|mix\\([a-z0-9-]+, ?[a-z0-9-]+, ?[0-9.]+\\))$"
+        },
+        "shadow": {
+          "type": "string",
+          "pattern": "^(#[0-9a-fA-F]{6}([0-9a-fA-F]{2})?|[a-z0-9-]+|tint\\\\(#[0-9a-fA-F]{6}\\\\)|alpha\\([a-z0-9-]+, ?[0-9.]+\\)|mix\\([a-z0-9-]+, ?[a-z0-9-]+, ?[0-9.]+\\))$"
+        },
+        "shade": {
+          "type": "string",
+          "pattern": "^(#[0-9a-fA-F]{6}([0-9a-fA-F]{2})?|[a-z0-9-]+|tint\\\\(#[0-9a-fA-F]{6}\\\\)|alpha\\([a-z0-9-]+, ?[0-9.]+\\)|mix\\([a-z0-9-]+, ?[a-z0-9-]+, ?[0-9.]+\\))$"
+        },
+        "veil": {
+          "type": "string",
+          "pattern": "^(#[0-9a-fA-F]{6}([0-9a-fA-F]{2})?|[a-z0-9-]+|tint\\\\(#[0-9a-fA-F]{6}\\\\)|alpha\\([a-z0-9-]+, ?[0-9.]+\\)|mix\\([a-z0-9-]+, ?[a-z0-9-]+, ?[0-9.]+\\))$"
+        },
+        "veil-strong": {
+          "type": "string",
+          "pattern": "^(#[0-9a-fA-F]{6}([0-9a-fA-F]{2})?|[a-z0-9-]+|tint\\\\(#[0-9a-fA-F]{6}\\\\)|alpha\\([a-z0-9-]+, ?[0-9.]+\\)|mix\\([a-z0-9-]+, ?[a-z0-9-]+, ?[0-9.]+\\))$"
+        },
+        "piano-key-white": {
+          "type": "string",
+          "pattern": "^(#[0-9a-fA-F]{6}([0-9a-fA-F]{2})?|[a-z0-9-]+|tint\\\\(#[0-9a-fA-F]{6}\\\\)|alpha\\([a-z0-9-]+, ?[0-9.]+\\)|mix\\([a-z0-9-]+, ?[a-z0-9-]+, ?[0-9.]+\\))$"
+        },
+        "piano-key-black": {
+          "type": "string",
+          "pattern": "^(#[0-9a-fA-F]{6}([0-9a-fA-F]{2})?|[a-z0-9-]+|tint\\\\(#[0-9a-fA-F]{6}\\\\)|alpha\\([a-z0-9-]+, ?[0-9.]+\\)|mix\\([a-z0-9-]+, ?[a-z0-9-]+, ?[0-9.]+\\))$"
+        },
+        "piano-key-line": {
+          "type": "string",
+          "pattern": "^(#[0-9a-fA-F]{6}([0-9a-fA-F]{2})?|[a-z0-9-]+|tint\\\\(#[0-9a-fA-F]{6}\\\\)|alpha\\([a-z0-9-]+, ?[0-9.]+\\)|mix\\([a-z0-9-]+, ?[a-z0-9-]+, ?[0-9.]+\\))$"
+        },
+        "grid-bg": {
+          "type": "string",
+          "pattern": "^(#[0-9a-fA-F]{6}([0-9a-fA-F]{2})?|[a-z0-9-]+|tint\\\\(#[0-9a-fA-F]{6}\\\\)|alpha\\([a-z0-9-]+, ?[0-9.]+\\)|mix\\([a-z0-9-]+, ?[a-z0-9-]+, ?[0-9.]+\\))$"
+        },
+        "grid-row": {
+          "type": "string",
+          "pattern": "^(#[0-9a-fA-F]{6}([0-9a-fA-F]{2})?|[a-z0-9-]+|tint\\\\(#[0-9a-fA-F]{6}\\\\)|alpha\\([a-z0-9-]+, ?[0-9.]+\\)|mix\\([a-z0-9-]+, ?[a-z0-9-]+, ?[0-9.]+\\))$"
+        },
+        "grid-row-black": {
+          "type": "string",
+          "pattern": "^(#[0-9a-fA-F]{6}([0-9a-fA-F]{2})?|[a-z0-9-]+|tint\\\\(#[0-9a-fA-F]{6}\\\\)|alpha\\([a-z0-9-]+, ?[0-9.]+\\)|mix\\([a-z0-9-]+, ?[a-z0-9-]+, ?[0-9.]+\\))$"
+        },
+        "grid-root": {
+          "type": "string",
+          "pattern": "^(#[0-9a-fA-F]{6}([0-9a-fA-F]{2})?|[a-z0-9-]+|tint\\\\(#[0-9a-fA-F]{6}\\\\)|alpha\\([a-z0-9-]+, ?[0-9.]+\\)|mix\\([a-z0-9-]+, ?[a-z0-9-]+, ?[0-9.]+\\))$"
+        },
+        "grid-shade": {
+          "type": "string",
+          "pattern": "^(#[0-9a-fA-F]{6}([0-9a-fA-F]{2})?|[a-z0-9-]+|tint\\\\(#[0-9a-fA-F]{6}\\\\)|alpha\\([a-z0-9-]+, ?[0-9.]+\\)|mix\\([a-z0-9-]+, ?[a-z0-9-]+, ?[0-9.]+\\))$"
+        },
+        "grid-line": {
+          "type": "string",
+          "pattern": "^(#[0-9a-fA-F]{6}([0-9a-fA-F]{2})?|[a-z0-9-]+|tint\\\\(#[0-9a-fA-F]{6}\\\\)|alpha\\([a-z0-9-]+, ?[0-9.]+\\)|mix\\([a-z0-9-]+, ?[a-z0-9-]+, ?[0-9.]+\\))$"
+        },
+        "grid-beat": {
+          "type": "string",
+          "pattern": "^(#[0-9a-fA-F]{6}([0-9a-fA-F]{2})?|[a-z0-9-]+|tint\\\\(#[0-9a-fA-F]{6}\\\\)|alpha\\([a-z0-9-]+, ?[0-9.]+\\)|mix\\([a-z0-9-]+, ?[a-z0-9-]+, ?[0-9.]+\\))$"
+        },
+        "grid-bar": {
+          "type": "string",
+          "pattern": "^(#[0-9a-fA-F]{6}([0-9a-fA-F]{2})?|[a-z0-9-]+|tint\\\\(#[0-9a-fA-F]{6}\\\\)|alpha\\([a-z0-9-]+, ?[0-9.]+\\)|mix\\([a-z0-9-]+, ?[a-z0-9-]+, ?[0-9.]+\\))$"
+        },
+        "note-edge": {
+          "type": "string",
+          "pattern": "^(#[0-9a-fA-F]{6}([0-9a-fA-F]{2})?|[a-z0-9-]+|tint\\\\(#[0-9a-fA-F]{6}\\\\)|alpha\\([a-z0-9-]+, ?[0-9.]+\\)|mix\\([a-z0-9-]+, ?[a-z0-9-]+, ?[0-9.]+\\))$"
+        },
+        "note-selected": {
+          "type": "string",
+          "pattern": "^(#[0-9a-fA-F]{6}([0-9a-fA-F]{2})?|[a-z0-9-]+|tint\\\\(#[0-9a-fA-F]{6}\\\\)|alpha\\([a-z0-9-]+, ?[0-9.]+\\)|mix\\([a-z0-9-]+, ?[a-z0-9-]+, ?[0-9.]+\\))$"
+        },
+        "velocity-bg": {
           "type": "string",
           "pattern": "^(#[0-9a-fA-F]{6}([0-9a-fA-F]{2})?|[a-z0-9-]+|tint\\\\(#[0-9a-fA-F]{6}\\\\)|alpha\\([a-z0-9-]+, ?[0-9.]+\\)|mix\\([a-z0-9-]+, ?[a-z0-9-]+, ?[0-9.]+\\))$"
         }

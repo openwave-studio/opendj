@@ -159,9 +159,10 @@ fn item(v: &Value) -> Option<Item> {
 
 /// The list for a search: (skins, status line).
 fn fetch(query: &str) -> (Vec<Item>, String) {
-    let mut url = format!("{}/api/skins", site());
+    // openDJ's skins only: Studio's are for openDJ Studio.
+    let mut url = format!("{}/api/skins?app=opendj", site());
     if !query.trim().is_empty() {
-        url.push_str(&format!("?q={}", encode(query.trim())));
+        url.push_str(&format!("&q={}", encode(query.trim())));
     }
     let got = agent()
         .get(&url)

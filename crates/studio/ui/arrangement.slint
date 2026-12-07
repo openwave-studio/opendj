@@ -163,7 +163,7 @@ export component ArrangementView inherits Rectangle {
         y: 0;
         width: timeline-width;
         height: over-h;
-        background: #0c0d0e;
+        background: Theme.arrange-bg;
         Image {
             x: 4px;
             y: 3px;
@@ -188,7 +188,7 @@ export component ArrangementView inherits Rectangle {
             y: 2px;
             width: 2px;
             height: parent.height - 4px;
-            background: #ffffff;
+            background: Theme.playhead;
         }
         TouchArea {
             function go() {
@@ -222,7 +222,7 @@ export component ArrangementView inherits Rectangle {
         y: over-h;
         width: timeline-width;
         height: ruler-h;
-        background: #141517;
+        background: Theme.arrange-ruler;
         clip: true;
         for t in ticks: Rectangle {
             x: t.x;
@@ -231,7 +231,7 @@ export component ArrangementView inherits Rectangle {
                 y: t.major ? 0 : parent.height - 8px;
                 height: t.major ? parent.height : 8px;
                 width: 1px;
-                background: t.major ? #3a3d42 : #2a2d30;
+                background: t.major ? Theme.tick-major : Theme.tick;
             }
             if t.bar != "": Text {
                 x: 4px;
@@ -287,7 +287,7 @@ export component ArrangementView inherits Rectangle {
         y: over-h + ruler-h;
         width: timeline-width;
         height: marks-h;
-        background: #121315;
+        background: Theme.lane;
         clip: true;
         for m in marks: Rectangle {
             x: m.x;
@@ -410,12 +410,12 @@ export component ArrangementView inherits Rectangle {
             Rectangle {
                 y: 0;
                 height: t.clip-h;
-                background: #121315;
+                background: Theme.lane;
             }
             Rectangle {
                 y: t.h - 1px;
                 height: 1px;
-                background: #1b1d1f;
+                background: Theme.lane-head;
             }
         }
 
@@ -434,7 +434,7 @@ export component ArrangementView inherits Rectangle {
             Rectangle {
                 y: parent.height - 1px;
                 height: 1px;
-                background: #1b1d1f;
+                background: Theme.lane-head;
             }
         }
 
@@ -451,7 +451,7 @@ export component ArrangementView inherits Rectangle {
             // A song dragged over it from the Collection: lit, to take its
             // place.
             background: SongDrag.owner == 9000 + c.track * 1000 + c.index ? Theme.accent.with-alpha(0.55)
-                : c.off ? #2a2b2e : c.color.darker(0.55);
+                : c.off ? Theme.clip-off : c.color.darker(0.55);
             clip: true;
             // Square corners and no `opacity`: either draws a clipped clip
             // into a texture of its own, and a long clip is wider than the
@@ -465,11 +465,11 @@ export component ArrangementView inherits Rectangle {
             Rectangle {
                 y: 0;
                 height: 15px;
-                background: c.off ? #3a3b3e : c.color;
+                background: c.off ? Theme.clip-off-bar : c.color;
                 Text {
                     x: max(4px, -clip.x + 4px);
                     text: c.name;
-                    color: #101112;
+                    color: Theme.on-text;
                     font-size: 10.5px;
                     font-weight: 700;
                     overflow: elide;
@@ -491,7 +491,7 @@ export component ArrangementView inherits Rectangle {
                 y: 15px;
                 width: parent.width;
                 height: parent.height - 15px;
-                background: #101112a0;
+                background: Theme.veil;
             }
             // Fades.
             property <length> fin: max(0, c.fade-in + (mode == 4 ? d : 0)) * root.ppb * 1px;
@@ -505,7 +505,7 @@ export component ArrangementView inherits Rectangle {
                 // centre the triangle once the fade is wider than tall.
                 viewbox-width: self.width / 1px;
                 viewbox-height: self.height / 1px;
-                fill: #000000a0;
+                fill: Theme.shade;
                 commands: "M 0 0 L \{self.width / 1px} 0 L 0 \{self.height / 1px} Z";
             }
             if fout > 1px: Path {
@@ -515,7 +515,7 @@ export component ArrangementView inherits Rectangle {
                 height: parent.height - 15px;
                 viewbox-width: self.width / 1px;
                 viewbox-height: self.height / 1px;
-                fill: #000000a0;
+                fill: Theme.shade;
                 commands: "M 0 0 L \{self.width / 1px} 0 L \{self.width / 1px} \{self.height / 1px} Z";
             }
             if c.audio: Rectangle {
@@ -659,7 +659,7 @@ export component ArrangementView inherits Rectangle {
                         background: t.muted ? Theme.slot : Theme.accent;
                         Text {
                             text: t.index + 1;
-                            color: t.muted ? Theme.dim : #101112;
+                            color: t.muted ? Theme.dim : Theme.on-text;
                             font-size: 10px;
                             font-weight: 700;
                         }
@@ -669,16 +669,16 @@ export component ArrangementView inherits Rectangle {
                         width: 20px;
                         height: 18px;
                         border-radius: 2px;
-                        background: t.solo ? #5d8cc9 : Theme.slot;
-                        Text { text: "S"; color: t.solo ? #101112 : Theme.text; font-size: 10px; font-weight: 700; }
+                        background: t.solo ? Theme.solo : Theme.slot;
+                        Text { text: "S"; color: t.solo ? Theme.on-text : Theme.text; font-size: 10px; font-weight: 700; }
                         TouchArea { clicked => { root.toggle-solo(t.index); } }
                     }
                     Rectangle {
                         width: 20px;
                         height: 18px;
                         border-radius: 2px;
-                        background: t.armed ? #e85d5d : Theme.slot;
-                        Text { text: "●"; color: t.armed ? #101112 : Theme.dim; font-size: 9px; }
+                        background: t.armed ? Theme.arm : Theme.slot;
+                        Text { text: "●"; color: t.armed ? Theme.on-text : Theme.dim; font-size: 9px; }
                         TouchArea { clicked => { root.toggle-arm(t.index); } }
                     }
                     // Volume: drag sideways.
@@ -689,7 +689,7 @@ export component ArrangementView inherits Rectangle {
                             y: (parent.height - 4px) / 2;
                             height: 4px;
                             border-radius: 2px;
-                            background: #0b0c0d;
+                            background: Theme.well;
                         }
                         Rectangle {
                             x: 0;

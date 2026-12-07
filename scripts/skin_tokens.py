@@ -11,6 +11,9 @@ Writes, from it:
   manifest and scheme files (CC0), for editors that check TOML against one;
 - website/docs/src/content/docs/dev/skin-tokens.md: the token reference.
 
+And the same for openDJ Studio (add-studio-skins) from crates/skin/studio-tokens.toml:
+crates/studio/ui/theme.slint's colours and crates/skin/src/studio_apply.rs.
+
 `--check` only reports whether the files are up to date (exit 1 if not).
 """
 import json
@@ -25,6 +28,10 @@ THEME = ROOT / "crates/app/ui/theme.slint"
 APPLY = ROOT / "crates/skin/src/apply.rs"
 STYLE = ROOT / "crates/skin/style.toml"
 BASE_RS = ROOT / "crates/skin/src/base.rs"
+STUDIO_TOKENS = ROOT / "crates/skin/studio-tokens.toml"
+STUDIO_THEME = ROOT / "crates/studio/ui/theme.slint"
+STUDIO_APPLY = ROOT / "crates/skin/src/studio_apply.rs"
+STUDIO_RS = ROOT / "crates/skin/src/studio.rs"
 SCHEMA = ROOT / "website/schema/skin/1"
 REFERENCE = ROOT / "website/docs/src/content/docs/dev/skin-tokens.md"
 SITE = "https://opendj.app"
@@ -81,15 +88,15 @@ def dark_defaults(table):
     return {n: hexs(get(n)) for n in table}
 
 
-def bases():
+def bases(path=None, const="pub const BASES"):
     """The base colours, `(name, token)`, from base.rs's BASES."""
-    text = BASE_RS.read_text()
-    block = text[text.index("pub const BASES"):]
+    text = (path or BASE_RS).read_text()
+    block = text[text.index(const):]
     block = block[:block.index("];")]
     return re.findall(r'\("([a-z0-9-]+)", "([a-z0-9-]+)"\)', block)
 
 
-def schemas(table, style, base_list):
+def schemas(table, style, base_list, studio_table):
     common = {"$schema": "https://json-schema.org/draft/2020-12/schema"}
     manifest = {
         **common,
@@ -139,8 +146,8 @@ def schemas(table, style, base_list):
             },
             "colors": {
                 "type": "object",
-                "description": "Any token by name: #rrggbb(aa), another token, alpha(token, f), mix(a, b, f) or tint(#rrggbb).",
-                "properties": {n: value for n in table},
+                "description": "Any token by name (openDJ's, or Studio's for app = studio): #rrggbb(aa), another token, alpha(token, f), mix(a, b, f) or tint(#rrggbb).",
+                "properties": {n: value for n in [*table, *[k for k in studio_table if k not in table]]},
                 "additionalProperties": False,
             },
             "style": {
@@ -155,7 +162,7 @@ def schemas(table, style, base_list):
     return {SCHEMA / "skin.json": dump(manifest), SCHEMA / "scheme.json": dump(scheme)}
 
 
-def reference(table, defaults, light, style, base_list):
+def reference(table, defaults, light, style, base_list, studio_table, studio_bases):
     base_of = {t: b for b, t in base_list}
     out = ["---", "title: Skin tokens", "---", "",
            "<!-- Written by scripts/skin_tokens.py from crates/skin/tokens.toml: do not edit. -->", "",
@@ -186,15 +193,22 @@ def reference(table, defaults, light, style, base_list):
             "value. They follow the nearest base colour like the others.", "",
             "| Token | Dark | Light |", "| --- | --- | --- |"]
     out += [f"| `{n}` | `{table[n]['dark']}` | `{table[n]['light']}` |" for n in oneoff]
+    studio_base_of = {t: b for b, t in studio_bases}
+    out += ["", "## openDJ Studio", "",
+            "A skin with `app = \"studio\"` in skin.toml styles openDJ Studio. It uses",
+            "the same base colours, except the deck colours, over Studio's own tokens.",
+            "Studio is Dark only.", "",
+            "| Token | Base colour | Dark |", "| --- | --- | --- |"]
+    for n, t in studio_table.items():
+        b = f"`{studio_base_of[n]}`" if n in studio_base_of else ""
+        out.append(f"| `{n}` | {b} | `{t['dark']}` |")
     return "\n".join(out) + "\n"
 
 
-def main():
-    check = "--check" in sys.argv
-    table = tomllib.loads(TOKENS.read_text())
+def theme_and_apply(table, theme_path, source, const, macro):
+    """The Theme file with each token's default, and the setter module."""
     defaults = dark_defaults(table)
-
-    theme = THEME.read_text()
+    theme = theme_path.read_text()
     pat = re.compile(r"^(\s*)in property <color> ([a-z0-9-]+): [^;]*;$", re.M)
     seen = set()
 
@@ -207,26 +221,36 @@ def main():
     new_theme = pat.sub(line, theme)
     missing = [n for n in table if n not in seen]
     if missing:
-        sys.exit(f"theme.slint has no `in property <color>` for: {', '.join(missing)}")
-
+        sys.exit(f"{theme_path.name} has no `in property <color>` for: {', '.join(missing)}")
     names = list(table)
-    rs = ["// Written by scripts/skin_tokens.py from tokens.toml: do not edit.", "",
-          "/// Every Theme colour token, in the order `apply_theme!` sets them.",
-          f"pub const NAMES: [&str; {len(names)}] = ["]
+    rs = [f"// Written by scripts/skin_tokens.py from {source}: do not edit.", "",
+          f"/// Every Theme colour token, in the order `{macro}!` sets them.",
+          f"pub const {const}: [&str; {len(names)}] = ["]
     rs += [f'    "{n}",' for n in names]
     rs += ["];", "",
-           "/// Sets every token on a Slint `Theme` global from colours in `NAMES` order.",
-           "#[macro_export]", "macro_rules! apply_theme {", "    ($theme:expr, $colors:expr) => {{",
+           f"/// Sets every token on a Slint `Theme` global from colours in `{const}` order.",
+           "#[macro_export]", f"macro_rules! {macro} {{", "    ($theme:expr, $colors:expr) => {{",
            "        let t = &$theme;", "        let c = &$colors;"]
     rs += [f"        t.set_{n.replace('-', '_')}(c[{i}]);" for i, n in enumerate(names)]
     rs += ["    }};", "}", ""]
-    new_apply = "\n".join(rs)
+    return defaults, new_theme, "\n".join(rs)
+
+
+def main():
+    check = "--check" in sys.argv
+    table = tomllib.loads(TOKENS.read_text())
+    defaults, new_theme, new_apply = theme_and_apply(table, THEME, "tokens.toml", "NAMES", "apply_theme")
+    studio_table = tomllib.loads(STUDIO_TOKENS.read_text())
+    _, new_studio_theme, new_studio_apply = theme_and_apply(
+        studio_table, STUDIO_THEME, "studio-tokens.toml", "STUDIO_NAMES", "apply_studio_theme")
+    studio_bases = bases(STUDIO_RS, "pub const STUDIO_BASES")
 
     style = tomllib.loads(STYLE.read_text())
     base_list = bases()
     outputs = {THEME: new_theme, APPLY: new_apply,
-               REFERENCE: reference(table, defaults, None, style, base_list)}
-    outputs.update(schemas(table, style, base_list))
+               STUDIO_THEME: new_studio_theme, STUDIO_APPLY: new_studio_apply,
+               REFERENCE: reference(table, defaults, None, style, base_list, studio_table, studio_bases)}
+    outputs.update(schemas(table, style, base_list, studio_table))
     stale = [p for p, t in outputs.items() if not p.exists() or p.read_text() != t]
     if check:
         if stale:

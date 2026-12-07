@@ -7,7 +7,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 out=website/functions/api/skins
 sources() {
-  find crates/skin/src crates/skin/samples crates/skin/tokens.toml crates/skin/style.toml crates/skin/Cargo.toml \
+  find crates/skin/src crates/skin/samples crates/skin/tokens.toml crates/skin/studio-tokens.toml crates/skin/style.toml crates/skin/Cargo.toml \
     crates/skin-wasm/src crates/skin-wasm/Cargo.toml \
     -type f | LC_ALL=C sort | xargs sha256sum | sha256sum | cut -d' ' -f1
 }
