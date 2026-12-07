@@ -22,6 +22,8 @@ struct State {
     skins: Vec<Skin>,
     problems: Vec<String>,
     stamp: Vec<(PathBuf, Option<SystemTime>)>,
+    /// The skins as read, so a rescan reads only the ones that changed.
+    cache: opendj_skin::ScanCache,
     options: Vec<Pick>,
     /// Popped-out piano rolls, painted with the main window.
     pianos: Vec<slint::Weak<PianoWindow>>,
@@ -38,23 +40,13 @@ fn dir() -> Option<PathBuf> {
 /// Each entry in the folder and its newest change time (a zip, or a folder
 /// and the files one and two levels down).
 fn stamp(dir: &std::path::Path) -> Vec<(PathBuf, Option<SystemTime>)> {
-    let changed = |p: &std::path::Path| {
-        let mut t = std::fs::metadata(p).ok().and_then(|m| m.modified().ok());
-        for e in std::fs::read_dir(p).into_iter().flatten().flatten() {
-            t = t.max(e.metadata().ok().and_then(|m| m.modified().ok()));
-            for f in std::fs::read_dir(e.path()).into_iter().flatten().flatten() {
-                t = t.max(f.metadata().ok().and_then(|m| m.modified().ok()));
-            }
-        }
-        t
-    };
     let mut v: Vec<_> = std::fs::read_dir(dir)
         .into_iter()
         .flatten()
         .flatten()
         .map(|e| {
             let p = e.path();
-            let t = changed(&p);
+            let t = opendj_skin::changed_at(&p);
             (p, t)
         })
         .collect();
@@ -62,17 +54,19 @@ fn stamp(dir: &std::path::Path) -> Vec<(PathBuf, Option<SystemTime>)> {
     v
 }
 
-/// Reads the folder again if anything in it changed; true when it did.
+/// Reads the folder again if anything in it changed, only the skins that
+/// changed (a listing every 2 s otherwise); true when it did.
 fn rescan() -> bool {
     let now = dir().map(|d| stamp(&d)).unwrap_or_default();
     STATE.with_borrow_mut(|s| {
         if now == s.stamp && !s.skins.is_empty() {
             return false;
         }
-        let (mut skins, problems) = match dir() {
-            Some(d) => opendj_skin::scan(&d, "studio"),
+        let (mut skins, problems, cache) = match dir() {
+            Some(d) => opendj_skin::scan_with(&d, "studio", &s.cache),
             None => Default::default(),
         };
+        s.cache = cache;
         let samples: Vec<_> = opendj_skin::bundled_for("studio")
             .into_iter()
             .filter(|b| !skins.iter().any(|k| k.id == b.id))
