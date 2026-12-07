@@ -17,6 +17,7 @@ opendj-broadcast = { path = "../broadcast" }
 opendj-control = { path = "../control" }
 opendj-controllers = { path = "../controllers" }
 opendj-script = { path = "../script" }
+opendj-skin = { path = "../skin" }
 opendj-engine = { path = "../engine" }
 # The Session: openDJ Studio's clips on a channel of their own, without
 # Ableton Link (it follows the master deck).
