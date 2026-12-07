@@ -109,6 +109,11 @@ Where a controller starts depends on what kind it is:
 
 A mapping with a browse-target button switches its controller between these.
 
+**Settings › Controllers** shows your controllers in a card for each kind.
+openDJ takes the kind from the mapping, or guesses it. To change it, open the
+controller in the **Controller Editor** and pick another in **Kind**, next to
+the mapping. The change applies to every controller that uses that mapping.
+
 - **In the browser**, turning moves in the column with the selection, a
   press opens the folder (from the tracks it goes back to the folders), and
   **SHIFT** + press closes it or goes back to the sources. Only a **LOAD**

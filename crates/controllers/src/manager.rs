@@ -68,6 +68,10 @@ pub struct Port {
     pub problem: Option<String>,
     /// It plays instruments: it has no mapping (see [`Controllers::keyboards`]).
     pub keys: bool,
+    /// What kind of controller it is: the running mapping's (or the one
+    /// picked for it), Keys for a keyboard with no mapping, else the one
+    /// picked for its mapping file, else Assignable.
+    pub category: crate::browse::Category,
 }
 
 /// Running controller support. Dropping it stops every controller, which
@@ -227,6 +231,17 @@ impl Controllers {
                 hid: hid_ports.contains_key(name),
                 problem: problems.get(name).cloned(),
                 keys: keyboards.contains(name),
+                category: crate::browse::running_category(name)
+                    .or_else(|| {
+                        keyboards
+                            .contains(name)
+                            .then_some(crate::browse::Category::Keys)
+                    })
+                    .or_else(|| {
+                        let f = path.as_ref()?.file_name()?;
+                        crate::browse::chosen_category(&f.to_string_lossy())
+                    })
+                    .unwrap_or(crate::browse::Category::Assignable),
             })
             .collect();
         ports
@@ -1295,6 +1310,9 @@ fn run_controller(
     };
     controller.publish_positions();
     controller.follow_deck_choice(port);
+    if let Some(f) = mapping_path.file_name() {
+        controller.kind_from(&f.to_string_lossy());
+    }
     eprintln!("{port}: using mapping {mapping_name}");
     connected.lock().unwrap().push(ConnectedController {
         port: port.to_string(),
@@ -1382,6 +1400,9 @@ fn run_hid(
         }
     };
     controller.follow_deck_choice(port);
+    if let Some(f) = mapping_path.file_name() {
+        controller.kind_from(&f.to_string_lossy());
+    }
     eprintln!("{port}: using HID mapping {mapping_name}");
     connected.lock().unwrap().push(ConnectedController {
         port: port.to_string(),
