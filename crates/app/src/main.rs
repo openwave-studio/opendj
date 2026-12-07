@@ -710,6 +710,11 @@ fn main() {
         list_controls();
         return;
     }
+    // `opendj skin validate …`: checks a skin, needs no library or window.
+    if std::env::args().nth(1).as_deref() == Some("skin") {
+        let args: Vec<String> = std::env::args().skip(2).collect();
+        std::process::exit(skins::command(&args));
+    }
     // `opendj search …`, `opendj mcp`: library commands, run headless
     // before the single-instance check, so they work beside a running app.
     if let Some(command) = std::env::args()

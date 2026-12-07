@@ -131,7 +131,7 @@ fn parse_section(t: &toml::Table, w: &mut Vec<String>) -> Tweak {
     }
     let over = match parse_scheme(&scheme.to_string(), false) {
         Ok((s, warnings)) => {
-            w.extend(warnings);
+            w.extend(warnings.into_iter().map(|(_, m)| m));
             s.over
         }
         Err(e) => {

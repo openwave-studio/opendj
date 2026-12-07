@@ -36,6 +36,9 @@ export struct SkinEntry {
     // Problems found while reading it, one per line; empty when none.
     warnings: string,
     look: SkinLook,
+    // One of the sample skins that come with openDJ: its button copies it
+    // into the Skins folder to edit.
+    bundled: bool,
 }
 
 export global SkinsUi {
@@ -228,7 +231,7 @@ component SkinRow inherits Rectangle {
         }
         VerticalLayout {
             alignment: center;
-            SmallButton { text: "Show"; clicked => { SkinsUi.reveal(skin.id); } }
+            SmallButton { text: skin.bundled ? "Copy" : "Show"; clicked => { SkinsUi.reveal(skin.id); } }
         }
     }
 }
