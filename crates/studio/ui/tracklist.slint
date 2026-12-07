@@ -4,6 +4,94 @@
 // clip in the Arrangement) takes its place, and rows drag to reorder.
 
 import { Theme, SearchBox } from "theme.slint";
+import { ListView } from "std-widgets.slint";
+
+// A Check my mix finding: when, what, and whether most would hear it.
+export struct CheckRow {
+    time: string,
+    kind: string,
+    text: string,
+    problem: bool,
+}
+
+// Check my mix: things worth a second listen in the Arrangement, found by
+// rendering it; a click goes there.
+export component CheckPanel inherits Rectangle {
+    in property <[CheckRow]> rows;
+    // What the check is doing, or what it found.
+    in property <string> status;
+    in property <bool> running;
+    callback run();
+    callback row-clicked(int);
+    background: Theme.panel;
+    clip: true;
+    VerticalLayout {
+        Rectangle {
+            height: 44px;
+            HorizontalLayout {
+                padding: 6px;
+                padding-left: 10px;
+                padding-right: 10px;
+                spacing: 8px;
+                Text {
+                    text: root.status;
+                    color: Theme.dim;
+                    font-size: 11px;
+                    vertical-alignment: center;
+                    horizontal-stretch: 1;
+                    wrap: word-wrap;
+                    overflow: elide;
+                }
+                Rectangle {
+                    width: 96px;
+                    height: 26px;
+                    y: (parent.height - self.height) / 2;
+                    border-radius: Theme.radius;
+                    background: root.running ? Theme.slot : run-ta.has-hover ? Theme.slot-hover : Theme.slot;
+                    Text {
+                        text: root.running ? "Checking…" : "Check my mix";
+                        color: root.running ? Theme.dim : Theme.text;
+                        font-size: 11px;
+                        horizontal-alignment: center;
+                        vertical-alignment: center;
+                    }
+                    run-ta := TouchArea {
+                        enabled: !root.running;
+                        clicked => { root.run(); }
+                    }
+                }
+            }
+        }
+        Rectangle { height: 1px; background: Theme.line; }
+        ListView {
+            vertical-stretch: 1;
+            for r[i] in root.rows: Rectangle {
+                height: 40px;
+                background: row-ta.has-hover ? Theme.slot-hover : transparent;
+                HorizontalLayout {
+                    padding-left: 10px;
+                    padding-right: 10px;
+                    spacing: 8px;
+                    Rectangle {
+                        width: 6px;
+                        height: 6px;
+                        y: (parent.height - self.height) / 2;
+                        border-radius: 3px;
+                        background: r.problem ? Theme.effect : Theme.queued;
+                    }
+                    Text { text: r.time; color: Theme.dim; font-size: 11px; vertical-alignment: center; width: 44px; }
+                    VerticalLayout {
+                        alignment: center;
+                        horizontal-stretch: 1;
+                        Text { text: r.kind; color: Theme.text; font-size: 12px; overflow: elide; }
+                        Text { text: r.text; color: Theme.dim; font-size: 11px; overflow: elide; }
+                    }
+                }
+                row-ta := TouchArea { clicked => { root.row-clicked(i); } }
+            }
+        }
+    }
+}
 
 export struct TlRow {
     number: int,

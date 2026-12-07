@@ -72,6 +72,16 @@ fn mix_set() -> Vec<clip::Track> {
         .collect()
 }
 
+/// `seconds` as the song's clock: 1:02:03 or 2:03.
+fn clock_text(seconds: f64) -> String {
+    let s = seconds.max(0.0) as u64;
+    if s >= 3600 {
+        format!("{}:{:02}:{:02}", s / 3600, s / 60 % 60, s % 60)
+    } else {
+        format!("{}:{:02}", s / 60, s % 60)
+    }
+}
+
 /// A set of audio tracks with nothing in the Session: one for mixing,
 /// which opens on the Arrangement and the Tracklist.
 fn is_mix_set(tracks: &[clip::Track]) -> bool {
@@ -1072,6 +1082,84 @@ fn ui(
                 tracklist_ui::locate_row(&c, &mut v.borrow_mut(), row);
             }
         });
+        // Check my mix: renders the Arrangement on a thread, then lists
+        // what it found; a row goes there.
+        {
+            let (c, w) = (controls.clone(), window.as_weak());
+            window.on_check_run(move || {
+                let Some(win) = w.upgrade() else { return };
+                let job = export::Job {
+                    tracks: c.snapshot(),
+                    timeline: c.timeline(),
+                    tempo: c.monitor.tempo(),
+                    main_volume: c.main_volume(),
+                    loudness: None,
+                };
+                win.set_check_rows(ModelRc::new(VecModel::<CheckRow>::default()));
+                win.set_check_running(true);
+                win.set_check_status("Listening through the Arrangement…".into());
+                let w = w.clone();
+                std::thread::spawn(move || {
+                    let w2 = w.clone();
+                    let result = export::check(job, &|x| {
+                        let w = w2.clone();
+                        let _ = slint::invoke_from_event_loop(move || {
+                            if let Some(win) = w.upgrade() {
+                                win.set_check_status(
+                                    format!("Listening through the Arrangement… {:.0}%", x * 100.0)
+                                        .into(),
+                                );
+                            }
+                        });
+                    });
+                    let _ = slint::invoke_from_event_loop(move || {
+                        let Some(win) = w.upgrade() else { return };
+                        win.set_check_running(false);
+                        match result {
+                            Err(e) => win.set_check_status(format!("Not checked: {e}").into()),
+                            Ok(list) => {
+                                let status = match list.len() {
+                                    0 => {
+                                        "Nothing found: no clipping, silence or level jumps.".into()
+                                    }
+                                    1 => "1 thing worth a second listen.".to_string(),
+                                    n => format!("{n} things worth a second listen."),
+                                };
+                                win.set_check_status(status.into());
+                                let rows: Vec<CheckRow> = list
+                                    .iter()
+                                    .map(|(_, f)| CheckRow {
+                                        time: clock_text(f.start).into(),
+                                        kind: f.kind.name().into(),
+                                        text: f.text.clone().into(),
+                                        problem: f.severity
+                                            == opendj_engine::set_checks::Severity::Problem,
+                                    })
+                                    .collect();
+                                win.set_check_rows(ModelRc::new(VecModel::from(rows)));
+                                win.set_check_beats(ModelRc::new(VecModel::from(
+                                    list.iter().map(|(b, _)| *b as f32).collect::<Vec<f32>>(),
+                                )));
+                            }
+                        }
+                    });
+                });
+            });
+        }
+        {
+            let (c, w) = (controls.clone(), window.as_weak());
+            let v = view.clone();
+            window.on_check_clicked(move |row| {
+                let Some(win) = w.upgrade() else { return };
+                if let Some(beat) = win.get_check_beats().row_data(row.max(0) as usize) {
+                    c.locate(beat as f64);
+                    let mut v = v.borrow_mut();
+                    v.follow = false;
+                    v.dirty();
+                    win.set_arr_view_start((beat as f64 - 8.0).max(0.0) as f32);
+                }
+            });
+        }
         window.set_tl_mix_bars(settings::mix_bars() as i32);
         window.on_tl_pick_mix(|bars| settings::save_mix_bars(bars.max(1) as u32));
         let v = view.clone();

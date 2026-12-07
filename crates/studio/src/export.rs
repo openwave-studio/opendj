@@ -20,6 +20,7 @@ use std::time::{Duration, Instant};
 use opendj_engine::dsp::Limiter;
 use opendj_engine::loudness::{LoudnessMeter, TruePeak};
 use opendj_engine::set_chapters::{self, Chapter};
+use opendj_engine::set_checks::{CheckKind, Finding, Severity, Stretch};
 use opendj_studio_engine::arrangement::Timeline;
 use opendj_studio_engine::clip::Track;
 use opendj_studio_engine::engine::{self, Command, Studio};
@@ -372,6 +373,110 @@ fn write_chapters(job: &Job, path: &Path, seconds: f64) -> Vec<std::path::PathBu
         .collect()
 }
 
+/// Check my mix on the Arrangement: renders the song (without writing
+/// it) and finds clipping, silence and level jumps between songs with
+/// openDJ's set checks, plus clips whose file is missing. Each finding
+/// with the beat it starts on, in song order.
+pub fn check(job: Job, progress: &dyn Fn(f64)) -> Result<Vec<(f64, Finding)>, String> {
+    let end = song_end(&job.tracks);
+    if end <= 0.0 {
+        return Err("the Arrangement is empty".into());
+    }
+    let (timeline, tempo) = (job.timeline.clone(), job.tempo);
+    let secs = |beat: f64| timeline.seconds_at(beat, tempo);
+    // Where each song plays alone, for comparing levels.
+    let songs = opendj_studio_engine::tracklist::entries(&job.tracks);
+    let stretches: Vec<Stretch> = songs
+        .iter()
+        .enumerate()
+        .filter_map(|(k, e)| {
+            let from = k
+                .checked_sub(1)
+                .map_or(e.start, |p| e.start.max(songs[p].end));
+            let to = songs.get(k + 1).map_or(e.end, |n| e.end.min(n.start));
+            let s = Stretch {
+                start: secs(from),
+                end: secs(to),
+                title: job.tracks[e.track].arrangement[e.index].clip.name.clone(),
+            };
+            (s.end - s.start >= 3.0).then_some(s)
+        })
+        .collect();
+    let mut found: Vec<Finding> = Vec::new();
+    for t in job.tracks.iter().filter(|t| !t.muted) {
+        for p in &t.arrangement {
+            if let Some(a) = p.clip.audio.as_ref() {
+                if a.data.is_none() && a.stream.is_none() {
+                    found.push(Finding {
+                        kind: CheckKind::Silence,
+                        start: secs(p.start),
+                        end: secs(p.end()),
+                        text: format!("{} plays nothing: its file is missing", p.clip.name),
+                        severity: Severity::Problem,
+                    });
+                }
+            }
+        }
+    }
+    // The song's frames, from a render on a thread of its own.
+    let (tx, rx) = std::sync::mpsc::sync_channel::<Vec<[f32; 2]>>(16);
+    let (ptx, prx) = std::sync::mpsc::channel::<f64>();
+    let worker = std::thread::spawn(move || {
+        let mut block = Vec::with_capacity(BLOCK * 16);
+        let tx2 = tx.clone();
+        let r = pass(
+            &job,
+            end,
+            &mut |f| {
+                block.push(f);
+                if block.len() >= BLOCK * 16 {
+                    let _ = tx2.send(std::mem::replace(
+                        &mut block,
+                        Vec::with_capacity(BLOCK * 16),
+                    ));
+                }
+            },
+            &|x| {
+                let _ = ptx.send(x);
+            },
+        );
+        let _ = tx.send(block);
+        r
+    });
+    let frames = rx.into_iter().flat_map(|b| {
+        while let Ok(x) = prx.try_recv() {
+            progress(x);
+        }
+        b.into_iter()
+    });
+    found.extend(opendj_engine::set_checks::check_audio(
+        frames, RATE, &stretches,
+    ));
+    worker
+        .join()
+        .map_err(|_| "the check stopped".to_string())??;
+    let mut out: Vec<(f64, Finding)> = found
+        .into_iter()
+        .map(|f| (beat_at(&timeline, tempo, f.start), f))
+        .collect();
+    out.sort_by(|a, b| a.0.total_cmp(&b.0));
+    Ok(out)
+}
+
+/// The beat `seconds` into the song falls on, through the tempo lane.
+fn beat_at(timeline: &Timeline, tempo: f64, seconds: f64) -> f64 {
+    let (mut lo, mut hi) = (0.0, seconds * 999.0 / 60.0 + 1.0);
+    for _ in 0..60 {
+        let mid = (lo + hi) / 2.0;
+        if timeline.seconds_at(mid, tempo) < seconds {
+            lo = mid;
+        } else {
+            hi = mid;
+        }
+    }
+    (lo + hi) / 2.0
+}
+
 /// Waits (up to [`WAIT`]) until every stream has the chunks around where
 /// it plays and where it comes in.
 fn wait_for(streams: &[Arc<Stream>]) {
@@ -469,6 +574,28 @@ mod tests {
         // Muted, nothing.
         assert!(render(job(true), &path, &|_| {}).is_err());
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn check_my_mix_finds_the_gap_between_songs() {
+        let mut a = tone_track(false);
+        let mut late = a.arrangement[0].clone();
+        // A second tone 8 beats (4 s) after the first ends.
+        late.start = 10.0;
+        a.arrangement.push(late);
+        let job = Job {
+            tracks: vec![a],
+            timeline: Timeline::default(),
+            tempo: 120.0,
+            main_volume: opendj_studio_engine::recording::fader_position(1.0),
+            loudness: None,
+        };
+        let found = check(job, &|_| {}).unwrap();
+        let gap = found
+            .iter()
+            .find(|(_, f)| f.kind == CheckKind::Silence)
+            .expect("the gap is found");
+        assert!((gap.0 - 2.0).abs() < 0.5, "at beat {}", gap.0);
     }
 
     #[test]

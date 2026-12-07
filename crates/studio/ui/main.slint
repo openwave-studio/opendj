@@ -5,8 +5,8 @@
 import { Theme, Pill, Picker, SearchBox } from "theme.slint";
 import { ArrangementView, ArrTrack, ArrClip, ArrLane, ArrTick, ArrMark } from "arrangement.slint";
 export { ArrTrack, ArrClip, ArrLane, ArrTick, ArrMark }
-import { TracklistPanel, TlRow, ColRow, SongDrag } from "tracklist.slint";
-export { TlRow, ColRow, SongDrag }
+import { TracklistPanel, TlRow, ColRow, SongDrag, CheckPanel, CheckRow } from "tracklist.slint";
+export { TlRow, ColRow, SongDrag, CheckRow }
 export { Theme }
 import { Piano, PianoRoll, PianoWindow, PianoRow, PianoNote, PianoGhost, PianoMark, PianoLegend, PianoLane, PianoMenuItem } from "piano_roll.slint";
 export { Piano, PianoWindow, PianoRow, PianoNote, PianoGhost, PianoMark, PianoLegend, PianoLane, PianoMenuItem }
@@ -2279,6 +2279,14 @@ export component AppWindow inherits Window {
     in property <string> tl-empty;
     // A song being read before it goes in, or why it couldn't.
     in property <string> tl-busy;
+    // Check my mix: its findings, what it is doing, and the asks.
+    in property <[CheckRow]> check-rows;
+    in property <string> check-status: "Renders the Arrangement and lists what's worth a second listen.";
+    in property <bool> check-running;
+    callback check-run();
+    // Each finding's beat, for the click.
+    in-out property <[float]> check-beats;
+    callback check-clicked(int);
     // The Tracklist's mix for songs added, in bars, and its pick.
     in-out property <int> tl-mix-bars: 8;
     callback tl-pick-mix(int);
@@ -2562,6 +2570,7 @@ export component AppWindow inherits Window {
                         alignment: start;
                         Pill { label: "Browser"; on: root.left-tab == 0; clicked => { root.left-tab = 0; } }
                         Pill { label: "Tracklist"; on: root.left-tab == 1; clicked => { root.left-tab = 1; } }
+                        Pill { label: "Check"; on: root.left-tab == 2; clicked => { root.left-tab = 2; } }
                         if root.tl-busy != "": Text {
                             text: root.tl-busy;
                             color: Theme.dim;
@@ -2582,6 +2591,14 @@ export component AppWindow inherits Window {
                     found: root.browser-found;
                     search(t) => { root.browser-search(t); }
                     plugins: root.browser-plugins;
+                }
+                if root.left-tab == 2: CheckPanel {
+                    vertical-stretch: 1;
+                    rows: root.check-rows;
+                    status: root.check-status;
+                    running: root.check-running;
+                    run => { root.check-run(); }
+                    row-clicked(i) => { root.check-clicked(i); }
                 }
                 if root.left-tab == 1: TracklistPanel {
                     vertical-stretch: 1;

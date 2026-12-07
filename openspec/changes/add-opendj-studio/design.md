@@ -381,6 +381,15 @@ https://claude.ai/artifact/APBnGUCygEqYYnbLzvmDbY
   their launch points, not when the window noticed. Takes clear what was
   under them and land as one undo step when Arrangement Record goes off
   or the song stops. Mixer and device moves aren't recorded yet.
+- **Check my mix (built).** A Check tab beside the Browser and Tracklist.
+  Its button renders the Arrangement as Export Audio does (without
+  writing it) on a thread and runs openDJ's set checks over it: clipping,
+  silences over 2 s, and level jumps over 3 LU between the stretches where
+  one song plays alone (from the tracklist), plus clips whose file is
+  missing. Each finding lists its time, kind and text; a click locates
+  there and scrolls the Arrangement to it. The log-only checks (drift,
+  effects left on, mid-phrase jumps) don't apply to a rebuilt set, whose
+  clips are warped onto the beat.
 - **Shipping (built).** openDJ Studio ships inside openDJ's downloads
   (beside `opendj` in the Mac app, the Windows folder and setup, and the
   Linux packages) and the Mixed Set Editor is gone: a recording in Mixed

@@ -91,6 +91,14 @@ log deleted) opens as the mix on one track, with a locator for each
 track on its cue sheet.
 
 
+## Check my mix
+
+The **Check** tab beside the Tracklist listens through the Arrangement for
+you. Press **Check my mix** and Studio plays the set through silently,
+then lists anything worth a second listen: clipping, silences, a song much
+louder or quieter than the one before it, and clips whose file is missing.
+Click a finding to jump there.
+
 ## Recording the Session into the Arrangement
 
 Turn on **● Arr** in Studio's transport and play: every clip you launch
