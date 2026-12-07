@@ -1,22 +1,37 @@
 //! Skins (openspec/changes/add-skin-format): the skins in `<config>/Skins`,
-//! folders and `.opendjskin` zips, and the one chosen for Dark and for
-//! Light, saved as `skin_dark` / `skin_light` = `{"id": …, "scheme": …}`.
+//! folders and `.opendjskin` zips, and the one chosen for each appearance,
+//! saved as `skin_dark`, `skin_light`, `skin_hc_dark` and `skin_hc_light` =
+//! `{"id": …, "scheme": …}`. No Dark or Light choice is the built-in look;
+//! no high-contrast choice is the same as Dark or Light, and the id
+//! `builtin` picks the built-in look there.
 //!
 //! The folder is read at start and again whenever the window regains focus,
 //! so an edited scheme shows without a restart. A chosen skin that's gone,
 //! or a scheme whose base doesn't match the appearance, leaves the built-in
 //! Dark or Light.
+//!
+//! Settings › Appearance › Theme shows the four choices, each drawn small
+//! in its colours, and the skins found (SkinsUi in skins.slint).
 
 use std::cell::RefCell;
 use std::path::PathBuf;
 use std::time::SystemTime;
 
 use opendj_skin::{Overrides, Skin};
+use serde_json::json;
+use slint::{ComponentHandle, ModelRc, SharedString, VecModel};
 
-use crate::{settings, AppWindow};
+use crate::{settings, AppWindow, SkinEntry, SkinLook, SkinSlot, SkinsUi};
 
-pub const DARK_KEY: &str = "skin_dark";
-pub const LIGHT_KEY: &str = "skin_light";
+/// The settings keys, in Settings' order: Dark, Light, High contrast dark,
+/// High contrast light.
+pub const KEYS: [&str; 4] = ["skin_dark", "skin_light", "skin_hc_dark", "skin_hc_light"];
+const TITLES: [&str; 4] = ["Dark", "Light", "High contrast dark", "High contrast light"];
+const BUILTIN: &str = "builtin";
+
+/// A Settings choice: `None` for no choice (the built-in look, or the same
+/// as Dark or Light), else a skin id and scheme name.
+type Pick = Option<(String, String)>;
 
 #[derive(Default)]
 struct State {
@@ -25,6 +40,8 @@ struct State {
     /// What the folder looked like when last read: each entry's path and
     /// change time, so focus changes with nothing new cost one listing.
     stamp: Vec<(PathBuf, Option<SystemTime>)>,
+    /// What each Settings choice picks, per slot.
+    options: [Vec<Pick>; 4],
 }
 
 thread_local! {
@@ -106,16 +123,310 @@ pub fn focus_gained(app: &AppWindow) {
     }
 }
 
-/// The chosen skin's scheme for Dark or Light, as changes over the
-/// built-in table.
-pub fn active(light: bool) -> Option<Overrides> {
+/// Whether the computer asks for more contrast (macOS: Accessibility ›
+/// Display › Increase contrast); elsewhere unknown, so no.
+pub fn high_contrast() -> bool {
+    #[cfg(target_os = "macos")]
+    {
+        objc2_app_kit::NSWorkspace::sharedWorkspace().accessibilityDisplayShouldIncreaseContrast()
+    }
+    #[cfg(not(target_os = "macos"))]
+    {
+        false
+    }
+}
+
+/// The saved choice for a slot: `Some(None)` for the built-in look,
+/// `Some(Some((id, scheme)))` for a skin, `None` for no choice.
+fn saved(slot: usize) -> Option<Pick> {
     let v = settings::load();
-    let choice = v.get(if light { LIGHT_KEY } else { DARK_KEY })?;
-    let id = choice.get("id")?.as_str()?;
-    let scheme = choice.get("scheme").and_then(|s| s.as_str()).unwrap_or("");
+    let c = v.get(KEYS[slot])?;
+    let id = c.get("id")?.as_str()?;
+    if id == BUILTIN {
+        return Some(None);
+    }
+    let scheme = c.get("scheme").and_then(|s| s.as_str()).unwrap_or("");
+    Some(Some((id.to_string(), scheme.to_string())))
+}
+
+/// A skin's scheme, if it's there and starts from `light`.
+fn scheme_over(id: &str, scheme: &str, light: bool) -> Option<Overrides> {
     STATE.with_borrow(|s| {
         let skin = s.skins.iter().find(|k| k.id == id)?;
         let sc = skin.scheme(scheme)?;
         (sc.light == light).then(|| sc.over.clone())
     })
+}
+
+/// The slot in use for an appearance.
+fn slot_for(light: bool) -> usize {
+    let main = light as usize;
+    if high_contrast() && saved(main + 2).is_some() {
+        main + 2
+    } else {
+        main
+    }
+}
+
+/// The chosen skin's scheme for Dark or Light (the high-contrast one when
+/// the computer asks for more contrast), as changes over the built-in
+/// table.
+pub fn active(light: bool) -> Option<Overrides> {
+    let (id, scheme) = saved(slot_for(light))??;
+    scheme_over(&id, &scheme, light)
+}
+
+fn look(colors: &[slint::Color]) -> SkinLook {
+    let at = |n: &str| {
+        opendj_skin::NAMES
+            .iter()
+            .position(|x| *x == n)
+            .map_or(slint::Color::default(), |i| colors[i])
+    };
+    SkinLook {
+        background: at("background"),
+        panel: at("panel"),
+        raised: at("panel-raised"),
+        line: at("border"),
+        text: at("text"),
+        deck1: at("deck1"),
+        deck2: at("deck2"),
+        accent: at("accent"),
+    }
+}
+
+/// The colours a choice resolves to, with the accent picked in Settings
+/// (if any) over the skin's.
+fn colors_for(over: &Overrides, light: bool) -> Vec<slint::Color> {
+    let mut over = over.clone();
+    let accent = match crate::appearance::picked_accent() {
+        Some(v) => {
+            over.base.remove("accent");
+            v
+        }
+        None => over
+            .base
+            .get("accent")
+            .copied()
+            .unwrap_or(opendj_skin::LILAC),
+    };
+    opendj_skin::resolve_with(opendj_skin::builtin(), light, accent, &over)
+}
+
+fn strings(v: Vec<String>) -> ModelRc<SharedString> {
+    ModelRc::new(VecModel::from(
+        v.into_iter().map(SharedString::from).collect::<Vec<_>>(),
+    ))
+}
+
+/// One slot's choices: their names, and what each picks.
+fn slot_choices(slot: usize) -> (Vec<String>, Vec<Pick>) {
+    let light = slot % 2 == 1;
+    let base = if light { "Light" } else { "Dark" };
+    let mut names = Vec::new();
+    let mut picks = Vec::new();
+    if slot >= 2 {
+        names.push(format!("Same as {base}"));
+        picks.push(None);
+        names.push(format!("Built-in {base}"));
+        picks.push(Some((BUILTIN.to_string(), String::new())));
+    } else {
+        names.push(format!("Built-in {base}"));
+        picks.push(None);
+    }
+    STATE.with_borrow(|s| {
+        for k in &s.skins {
+            for sc in k.schemes.iter().filter(|sc| sc.light == light) {
+                names.push(if k.schemes.len() > 1 {
+                    format!("{} · {}", k.name, sc.name)
+                } else {
+                    k.name.clone()
+                });
+                picks.push(Some((k.id.clone(), sc.name.clone())));
+            }
+        }
+    });
+    (names, picks)
+}
+
+/// Fills Settings' Skins block from the folder and the saved choices.
+pub fn refresh_ui(app: &AppWindow) {
+    let ui = app.global::<SkinsUi>();
+    let mut slots = Vec::new();
+    let mut options: [Vec<Pick>; 4] = Default::default();
+    for (slot, opts) in options.iter_mut().enumerate() {
+        let light = slot % 2 == 1;
+        let (names, picks) = slot_choices(slot);
+        let chosen = match saved(slot) {
+            None => 0,
+            Some(None) => 1,
+            Some(Some((id, scheme))) => picks
+                .iter()
+                .position(|o| {
+                    o.as_ref()
+                        .is_some_and(|(i, s)| *i == id && (*s == scheme || scheme.is_empty()))
+                })
+                .unwrap_or(0),
+        };
+        // What it looks like: a high-contrast slot left as Same shows the
+        // Dark or Light choice.
+        let shown = match &picks[chosen] {
+            None if slot >= 2 => saved(slot - 2).flatten(),
+            Some((id, _)) if id == BUILTIN => None,
+            o => o.clone(),
+        };
+        let over = shown
+            .and_then(|(id, scheme)| scheme_over(&id, &scheme, light))
+            .unwrap_or_default();
+        slots.push(SkinSlot {
+            title: TITLES[slot].into(),
+            choices: strings(names),
+            chosen: chosen as i32,
+            look: look(&colors_for(&over, light)),
+        });
+        *opts = picks;
+    }
+    let (installed, problems) = STATE.with_borrow_mut(|s| {
+        s.options = options;
+        let rows: Vec<SkinEntry> = s
+            .skins
+            .iter()
+            .map(|k| {
+                let mut by = Vec::new();
+                if !k.author.is_empty() {
+                    by.push(format!("by {}", k.author));
+                }
+                by.push(k.license.clone());
+                if !k.version.is_empty() {
+                    by.push(k.version.clone());
+                }
+                let schemes = k
+                    .schemes
+                    .iter()
+                    .map(|sc| {
+                        let base = if sc.light { "Light" } else { "Dark" };
+                        format!("{} ({base})", sc.name)
+                    })
+                    .collect::<Vec<_>>()
+                    .join(", ");
+                let first = &k.schemes[0];
+                SkinEntry {
+                    id: k.id.as_str().into(),
+                    name: k.name.as_str().into(),
+                    byline: by.join(" · ").into(),
+                    schemes: schemes.into(),
+                    warnings: k.warnings.join("\n").into(),
+                    look: look(&colors_for(&first.over, first.light)),
+                }
+            })
+            .collect();
+        (rows, s.problems.join("\n"))
+    });
+    ui.set_slots(ModelRc::new(VecModel::from(slots)));
+    ui.set_installed(ModelRc::new(VecModel::from(installed)));
+    ui.set_problems(problems.into());
+}
+
+/// Settings' callbacks, and the first fill.
+pub fn install_ui(app: &AppWindow) {
+    let ui = app.global::<SkinsUi>();
+    let weak = app.as_weak();
+    ui.on_picked(move |slot, index| {
+        let Some(app) = weak.upgrade() else { return };
+        let slot = (slot.max(0) as usize).min(3);
+        let pick = STATE.with_borrow(|s| s.options[slot].get(index.max(0) as usize).cloned());
+        let Some(pick) = pick else { return };
+        settings::set(
+            KEYS[slot],
+            match pick {
+                None => serde_json::Value::Null,
+                Some((id, scheme)) => json!({"id": id, "scheme": scheme}),
+            },
+        );
+        crate::appearance::refresh_tokens(&app);
+    });
+    let weak = app.as_weak();
+    ui.on_make_copy(move || {
+        let Some(app) = weak.upgrade() else { return };
+        match make_copy(&app) {
+            Ok(path) => {
+                rescan();
+                crate::appearance::refresh_tokens(&app);
+                crate::files::reveal(&path);
+            }
+            Err(e) => {
+                eprintln!("skins: make a copy: {e}");
+                app.global::<SkinsUi>()
+                    .set_note(format!("Couldn't make a copy: {e}").into());
+            }
+        }
+    });
+    ui.on_show_folder(|| {
+        if let Some(d) = dir() {
+            let _ = std::fs::create_dir_all(&d);
+            crate::files::reveal(&d);
+        }
+    });
+    ui.on_reveal(|id| {
+        let path = STATE.with_borrow(|s| {
+            s.skins
+                .iter()
+                .find(|k| k.id == id.as_str())
+                .map(|k| k.source.clone())
+        });
+        if let Some(p) = path {
+            crate::files::reveal(&p);
+        }
+    });
+    refresh_ui(app);
+}
+
+/// Writes the look in use, every token and style value, as a new skin
+/// folder that is then chosen for this appearance. Returns its folder.
+fn make_copy(app: &AppWindow) -> Result<PathBuf, String> {
+    let dir = dir().ok_or("no settings folder")?;
+    let light = app.global::<crate::Theme>().get_light();
+    let from = saved(slot_for(light)).flatten().and_then(|(id, scheme)| {
+        STATE.with_borrow(|s| {
+            let k = s.skins.iter().find(|k| k.id == id)?;
+            Some((k.name.clone(), k.scheme(&scheme)?.name.clone()))
+        })
+    });
+    let base = if light { "Light" } else { "Dark" };
+    let stem = match &from {
+        Some((name, _)) => format!("{name} copy"),
+        None => format!("My {base}"),
+    };
+    let (mut folder, mut name, mut n) = (dir.join(&stem), stem.clone(), 1);
+    while folder.exists() {
+        n += 1;
+        name = format!("{stem} {n}");
+        folder = dir.join(&name);
+    }
+    let slug: String = name
+        .to_lowercase()
+        .chars()
+        .map(|c| if c.is_ascii_alphanumeric() { c } else { '-' })
+        .collect();
+    let id = format!("local.{slug}");
+    let over = active(light).unwrap_or_default();
+    let colors = colors_for(&over, light);
+    let style = opendj_skin::resolve_style(&over.style);
+    let scheme = from.map_or(base.to_string(), |(_, s)| s);
+    let file = if light { "light" } else { "dark" };
+    let manifest = format!(
+        "id = \"{id}\"\nname = \"{name}\"\nversion = \"1.0.0\"\n\
+         license = \"CC-BY-SA-4.0\"\nskin_api = {}\napp = \"opendj\"\n\
+         base = \"{file}\"\nschemes = [\"schemes/{file}.toml\"]\n",
+        opendj_skin::SKIN_API
+    );
+    std::fs::create_dir_all(folder.join("schemes")).map_err(|e| e.to_string())?;
+    std::fs::write(folder.join("skin.toml"), manifest).map_err(|e| e.to_string())?;
+    std::fs::write(
+        folder.join(format!("schemes/{file}.toml")),
+        opendj_skin::scheme_text(&scheme, light, &colors, &style),
+    )
+    .map_err(|e| e.to_string())?;
+    settings::set(KEYS[slot_for(light)], json!({"id": id, "scheme": scheme}));
+    Ok(folder)
 }

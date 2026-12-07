@@ -298,6 +298,8 @@ const ROOM_EQ: i32 = 24;
 /// The accent color's swatches and picker (see accent.slint); picks go
 /// straight to appearance.rs through AccentUi.
 const ACCENT: i32 = 25;
+/// The skins for each appearance and the Skins folder (skins.slint).
+const SKINS: i32 = 26;
 /// The Manage menu's clean-ups, in its order.
 const STORAGE_ACTIONS: [&str; 5] = [
     "Clear analysis cache…",

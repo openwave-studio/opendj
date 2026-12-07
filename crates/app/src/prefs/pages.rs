@@ -735,6 +735,12 @@ impl Prefs {
                          and Light. + picks any color; the last one you picked stays in \
                          the row.",
                     ));
+                    items.push(item(
+                        "skins",
+                        SKINS,
+                        "Skins",
+                        "A skin for each appearance, and the skins in the Skins folder.",
+                    ));
                     items.extend([PrefItem {
                         choices: strings(&crate::ui_scale::LABELS),
                         chosen: crate::ui_scale::step() as i32,

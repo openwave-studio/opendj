@@ -12,6 +12,7 @@ import { RoomEqEditor } from "room_eq.slint";
 import { SectionTitle, SegmentBar } from "pills.slint";
 import { SourceIcon } from "source_icon.slint";
 import { AccentSwatches, AccentPicker, AccentUi } from "accent.slint";
+import { SkinsPanel } from "skins.slint";
 
 // One row of a settings page. The app builds the rows for the page shown,
 // or for a search.
@@ -46,7 +47,8 @@ export struct PrefItem {
     // how track colors show: the title, then `choices` as segmented
     // buttons with a small preview of the `chosen` one beside them, 24
     // the Room EQ editor (room_eq.slint), 25 the accent color's swatches
-    // and picker (accent.slint).
+    // and picker (accent.slint), 26 the skins for each appearance and
+    // the Skins folder's skins (skins.slint).
     // (18 is a tag group: ↑ (id + "#up", hidden when `action` is
     // "first"), its name to edit in `value` (typing sends id), Several or
     // One tag per track (`choices`, `chosen`), Tags (id + "#open"; `on`
@@ -1375,6 +1377,7 @@ export component PrefRow inherits Rectangle {
         }
         if item.kind == 21: FolderList { item: item; bright: bright; }
         if item.kind == 23: StorageView { item: item; searching: searching; }
+        if item.kind == 26: SkinsPanel { }
         if item.kind == 22: VerticalLayout {
             spacing: 8px;
             if searching: Text { text: item.page-name; color: Theme.lilac-text; font-size: 10px; font-weight: 600; letter-spacing: 0.4px; }
@@ -1389,7 +1392,7 @@ export component PrefRow inherits Rectangle {
                 TrackColorPreview { mode: item.chosen; }
             }
         }
-        if item.kind != 7 && item.kind != 11 && item.kind != 12 && item.kind != 16 && item.kind != 17 && item.kind != 21 && item.kind != 22 && item.kind != 23 && item.kind != 24: HorizontalLayout {
+        if item.kind != 7 && item.kind != 11 && item.kind != 12 && item.kind != 16 && item.kind != 17 && item.kind != 21 && item.kind != 22 && item.kind != 23 && item.kind != 24 && item.kind != 26: HorizontalLayout {
             spacing: 16px;
             VerticalLayout {
                 horizontal-stretch: 1;
