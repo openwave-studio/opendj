@@ -212,6 +212,9 @@ export component TracklistPanel inherits Rectangle {
     callback song-double-clicked(int);
     // How many Collection rows are selected.
     in property <int> picked-count;
+    // How many bars a song added overlaps the one before; picked here.
+    in property <int> mix-bars: 8;
+    callback pick-mix(int);
     // How tall the Collection is, dragged by the line above it.
     in-out property <float> col-share: 0.46;
     property <length> col-height: root.height * root.col-share;
@@ -229,8 +232,24 @@ export component TracklistPanel inherits Rectangle {
                 HorizontalLayout {
                     padding-left: 10px;
                     padding-right: 10px;
-                    Text { text: root.summary; color: Theme.dim; font-size: 11px; vertical-alignment: center; horizontal-stretch: 1; }
-                    Text { text: "In · Length"; color: Theme.faint; font-size: 11px; vertical-alignment: center; }
+                    spacing: 2px;
+                    Text { text: root.summary; color: Theme.dim; font-size: 11px; vertical-alignment: center; horizontal-stretch: 1; overflow: elide; }
+                    // The mix for songs added: 4, 8, 16 or 32 bars.
+                    Text { text: "Mix"; color: Theme.faint; font-size: 11px; vertical-alignment: center; }
+                    for bars in [4, 8, 16, 32]: Rectangle {
+                        width: 20px;
+                        border-radius: 3px;
+                        background: root.mix-bars == bars ? Theme.select : mix-ta.has-hover ? Theme.panel-2 : transparent;
+                        Text {
+                            text: bars;
+                            color: root.mix-bars == bars ? Theme.text : Theme.dim;
+                            font-size: 11px;
+                            horizontal-alignment: center;
+                            vertical-alignment: center;
+                        }
+                        mix-ta := TouchArea { clicked => { root.pick-mix(bars); } }
+                    }
+                    Text { text: "bars · In · Length"; color: Theme.faint; font-size: 11px; vertical-alignment: center; }
                 }
             }
             Rectangle { height: 1px; background: Theme.line; }

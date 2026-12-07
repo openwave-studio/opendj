@@ -101,6 +101,37 @@ fn from_opendj(v: &Value) -> AudioSettings {
 
 /// Saves the audio settings in `studio.json`, keeping anything else there.
 pub fn save_audio(a: &AudioSettings) {
+    save(
+        "audio",
+        json!({
+            "output": a.output,
+            "input": a.input,
+            "sample_rate": a.sample_rate,
+            "buffer_frames": a.buffer,
+        }),
+    );
+}
+
+/// The mix lengths the Tracklist offers, in bars.
+pub const MIX_BARS: [u32; 4] = [4, 8, 16, 32];
+
+/// How many bars a song added to a mix overlaps the one before: the
+/// Tracklist's choice, 8 until one is made.
+pub fn mix_bars() -> u32 {
+    let own = read(config_dir().map(|d| d.join("studio.json")));
+    own["mix_bars"]
+        .as_u64()
+        .map(|n| n as u32)
+        .filter(|n| MIX_BARS.contains(n))
+        .unwrap_or(8)
+}
+
+pub fn save_mix_bars(bars: u32) {
+    save("mix_bars", json!(bars));
+}
+
+/// Sets `key` in `studio.json`, keeping anything else there.
+fn save(key: &str, value: Value) {
     let Some(dir) = config_dir() else {
         return;
     };
@@ -109,12 +140,7 @@ pub fn save_audio(a: &AudioSettings) {
     if !all.is_object() {
         all = json!({});
     }
-    all["audio"] = json!({
-        "output": a.output,
-        "input": a.input,
-        "sample_rate": a.sample_rate,
-        "buffer_frames": a.buffer,
-    });
+    all[key] = value;
     let _ = std::fs::create_dir_all(&dir);
     if let Ok(text) = serde_json::to_vec_pretty(&all) {
         if let Err(e) = std::fs::write(&path, text) {

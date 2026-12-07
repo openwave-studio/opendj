@@ -97,7 +97,7 @@ Recorded DJ sets open here in place of openDJ's Mixed Set Editor, and export to 
 - [x] 6.5 The Mixed Set Editor removed from openDJ: Recordings and History sets get Open in Studio; pair mixes are still saved from a recording's transitions
 - [ ] 6.6 Mixed-set tools: a Tracklist tab beside the Browser with a Collection pane (drag a track between rows to add it, onto a row or clip to swap it, rows to reorder), Check my mix panel (a click jumps there), a transition as one object (both clips, fades and moves) with the Automix styles as presets, the as-played version kept in a take lane, loudness target and chapters (Mixcloud, YouTube, .cue) from locators on export
 - [ ] 6.7 Export to Ableton Live: an .als writer for the Live 11.0 schema from the arrangement (audio and MIDI tracks, warped and looped clips, tempo, locators, volume and pan automation, the DJ Mixer as EQ Three and Auto Filter); golden-file test; opens in Live 11 and Live 12
-- [ ] 6.8 A History set, playlist or crate opens as an arrangement: tracks alternating on two tracks, warped, overlapping by a chosen number of bars, a locator each
+- [x] 6.8 A History set, playlist or crate opens as an arrangement: tracks alternating on two tracks, warped, overlapping by a chosen number of bars, a locator each
 - [ ] 6.9 Closer rebuilds: control changes stamped with their audio frame, plug-in settings and instrument notes in the log, Mic and Aux to their own files, the deck's place every block during a scratch; a rebuilt unedited set nulls against its recording
-- [ ] 6.10 Recording the Session into the Arrangement
+- [x] 6.10 Recording the Session into the Arrangement
 - [ ] 6.11 User guide page: opening and editing a recorded set, exporting it

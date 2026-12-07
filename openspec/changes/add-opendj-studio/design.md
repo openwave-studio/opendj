@@ -293,7 +293,7 @@ https://claude.ai/artifact/APBnGUCygEqYYnbLzvmDbY
   song dropped in is warped to its beat grid from its first beat, and
   read (streamed from disk when long) before it goes in. Every change
   lays the set out again: each song keeps its length and how long it
-  overlaps the one before (32 beats for one added, with a crossfade on
+  overlaps the one before (the Mix length for one added, with a crossfade on
   its volume lane), the decks take turns in order, and its lane points
   and locator go with it. A swap plays on the same beat, as long as the
   old song or the new one if shorter, and pulls the rest in. Every
@@ -351,6 +351,26 @@ https://claude.ai/artifact/APBnGUCygEqYYnbLzvmDbY
   the clips and devices written for the test set.
   `opendj-studio --export-als <set> <file.als>` does the same without the
   window.
+- **Lists as mixes (built).** A playlist or crate's menu in openDJ has
+  Open in Studio, as does a History session without a recording: openDJ
+  writes the list's files to an `.m3u8` in the temporary folder and opens
+  Studio with it (Studio also opens any `.m3u`/`.m3u8`). Studio finds each
+  file in the collection (moved ones by name) for its beat grid, sets the
+  tempo to the first song's BPM, and lays the songs out with
+  `tracklist::add_list` on two decks, each overlapping the one before by
+  the Tracklist's Mix length (4, 8, 16 or 32 bars, in `studio.json`
+  `mix_bars`, 8 by default; dragged songs use it too), a locator at each
+  song. Files outside the collection come in unwarped.
+- **Arrangement Record (built).** "● Arr" in the transport, beside the
+  slot Record. While it is on and the song plays, each Session clip a
+  track plays becomes an Arrangement clip where it played: from the beat
+  it launched (or recording started) to the beat the track switched or
+  stopped, looped, its offset where the clip was in its loop. The audio
+  thread publishes each track's Session clip anchor and the beat it last
+  switched on (`Monitor::session_clip`, `switched`), so the takes land on
+  their launch points, not when the window noticed. Takes clear what was
+  under them and land as one undo step when Arrangement Record goes off
+  or the song stops. Mixer and device moves aren't recorded yet.
 - **Shipping (built).** openDJ Studio ships inside openDJ's downloads
   (beside `opendj` in the Mac app, the Windows folder and setup, and the
   Linux packages) and the Mixed Set Editor is gone: a recording in Mixed

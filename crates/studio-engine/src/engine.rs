@@ -457,6 +457,12 @@ pub struct Monitor {
     arranged: AtomicU32,
     slots: [AtomicU8; MAX_TRACKS * SCENES],
     progress: [AtomicU32; MAX_TRACKS],
+    /// The beat each track's Session clip counts from (its clip beat 0),
+    /// NaN when none plays: with the slot playing, what Arrangement Record
+    /// writes down.
+    anchors: [AtomicU64; MAX_TRACKS],
+    /// The beat each track last switched clips (or stopped) on.
+    switched: [AtomicU64; MAX_TRACKS],
     stopping: [AtomicBool; MAX_TRACKS],
     /// The stage each track's stage clip is on, 255 for none.
     stages: [AtomicU8; MAX_TRACKS],
@@ -488,6 +494,8 @@ impl Monitor {
             arranged: AtomicU32::new(u32::MAX),
             slots: std::array::from_fn(|_| AtomicU8::new(0)),
             progress: std::array::from_fn(|_| AtomicU32::new((-1f32).to_bits())),
+            anchors: std::array::from_fn(|_| AtomicU64::new(f64::NAN.to_bits())),
+            switched: std::array::from_fn(|_| AtomicU64::new(f64::NAN.to_bits())),
             stopping: std::array::from_fn(|_| AtomicBool::new(false)),
             stages: std::array::from_fn(|_| AtomicU8::new(255)),
             peaks: std::array::from_fn(|_| AtomicU32::new(0)),
@@ -529,6 +537,25 @@ impl Monitor {
             3 => SlotState::Playing,
             _ => SlotState::Empty,
         }
+    }
+
+    /// The Session clip `track` plays and the beat its clip beat 0 falls
+    /// on; None when it plays none (or the Arrangement).
+    pub fn session_clip(&self, track: usize) -> Option<(usize, f64)> {
+        let anchor = f64::from_bits(self.anchors.get(track)?.load(Ordering::Relaxed));
+        if anchor.is_nan() {
+            return None;
+        }
+        (0..SCENES)
+            .find(|&s| self.slot(track, s) == SlotState::Playing)
+            .map(|s| (s, anchor))
+    }
+
+    /// The beat `track` last switched clips or stopped on (NaN before any).
+    pub fn switched(&self, track: usize) -> f64 {
+        self.switched
+            .get(track)
+            .map_or(f64::NAN, |a| f64::from_bits(a.load(Ordering::Relaxed)))
     }
 
     /// How far through its clip `track` is (0..1), or -1 when stopped.
@@ -674,6 +701,8 @@ struct Column {
     /// Scene playing and the beat it launched on.
     playing: Option<(usize, f64)>,
     pending: Option<Pending>,
+    /// The beat it last switched clips on.
+    switched: f64,
     /// Notes sounding and the beat each ends on: the note tracker.
     held: [Held; MAX_HELD],
     held_len: usize,
@@ -753,6 +782,7 @@ fn column(i: usize, t: &Track, audible: bool, rate: f64) -> Column {
     Column {
         playing: None,
         pending: None,
+        switched: f64::NAN,
         held: [Held { pitch: 0, off: 0.0 }; MAX_HELD],
         held_len: 0,
         gain: t.volume.map_or(1.0, crate::control::fader_gain),
@@ -2560,6 +2590,7 @@ impl Engine {
                 push(&mut self.events, at, Kind::AllOff, 255);
                 push(&mut self.events, at, Kind::Unlock, 255);
                 switch = Some((at, c.playing));
+                c.switched = at;
                 c.playing = p.scene.map(|s| (s, p.from.unwrap_or(at)));
                 c.pending = None;
                 from = at;
@@ -2759,6 +2790,12 @@ impl Engine {
                 None => -1.0,
             };
             m.progress[t].store(progress.to_bits(), Ordering::Relaxed);
+            let anchor = match c.playing {
+                Some((s, at)) if s < SCENES => at,
+                _ => f64::NAN,
+            };
+            m.anchors[t].store(anchor.to_bits(), Ordering::Relaxed);
+            m.switched[t].store(c.switched.to_bits(), Ordering::Relaxed);
             let stage = c
                 .playing
                 .and_then(|(s, at)| {

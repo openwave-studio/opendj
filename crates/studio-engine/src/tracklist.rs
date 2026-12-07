@@ -108,8 +108,9 @@ impl Item {
 pub enum Edit {
     /// Move song `from` so it plays at place `to` (counted before the move).
     Move { from: usize, to: usize },
-    /// Put a new song before place `at` (the list's length: at the end).
-    Insert { at: usize, placed: Placed },
+    /// Put a new song before place `at` (the list's length: at the end),
+    /// overlapping the song before by `mix` beats.
+    Insert { at: usize, placed: Placed, mix: f64 },
     /// Play another song at place `at`: on the same beat, keeping the mix
     /// in and out, as long as the old one or the new one's length if less.
     Swap { at: usize, placed: Placed },
@@ -163,9 +164,9 @@ pub fn apply(tracks: &mut [Track], timeline: &mut Timeline, edit: Edit) -> Optio
             }
             to
         }
-        Edit::Insert { at, placed } => {
+        Edit::Insert { at, placed, mix } => {
             let next_mix = items.get(at).map_or(0.0, |i| i.mix_in);
-            let mix_in = if at == 0 { 0.0 } else { MIX_BEATS };
+            let mix_in = if at == 0 { 0.0 } else { mix.max(0.0) };
             items.insert(at, Item::new(placed, mix_in, next_mix));
             at
         }
@@ -212,6 +213,35 @@ pub fn apply(tracks: &mut [Track], timeline: &mut Timeline, edit: Edit) -> Optio
     }
     lay_out(tracks, timeline, &decks, first, origin, items);
     Some(at)
+}
+
+/// Lays `songs` out after the set's songs, in order, the decks taking
+/// turns, each overlapping the one before by `mix` beats, with a locator
+/// at each named after it: a playlist, crate or History set opened as a
+/// mix. Returns how many went in (none without an audio track).
+pub fn add_list(
+    tracks: &mut [Track],
+    timeline: &mut Timeline,
+    songs: Vec<Placed>,
+    mix: f64,
+) -> usize {
+    let before = entries(tracks).len();
+    for placed in songs {
+        let at = entries(tracks).len();
+        if apply(tracks, timeline, Edit::Insert { at, placed, mix }).is_none() {
+            break;
+        }
+    }
+    let list = entries(tracks);
+    for e in &list[before.min(list.len())..] {
+        let name = tracks[e.track].arrangement[e.index].clip.name.clone();
+        timeline.locators.push(Locator {
+            name,
+            beat: e.start,
+        });
+    }
+    timeline.tidy();
+    list.len() - before.min(list.len())
 }
 
 /// Takes the songs out of the tracks, with their lane points and
@@ -498,6 +528,7 @@ mod tests {
             Edit::Insert {
                 at: 1,
                 placed: song("new", 0.0, 80.0),
+                mix: MIX_BEATS,
             },
         );
         let o = order(&tracks);
@@ -543,6 +574,29 @@ mod tests {
     }
 
     #[test]
+    fn a_list_lays_out_with_its_mix_and_a_locator_each() {
+        let a = Track::new("Deck 1", Sound::Audio, vec![]);
+        let b = Track::new("Deck 2", Sound::Audio, vec![]);
+        let (mut tracks, mut t) = (vec![a, b], Timeline::default());
+        let songs = ["one", "two", "three"]
+            .iter()
+            .map(|n| song(n, 0.0, 128.0))
+            .collect();
+        assert_eq!(add_list(&mut tracks, &mut t, songs, 64.0), 3);
+        let o = order(&tracks);
+        let starts: Vec<f64> = o.iter().map(|o| o.1).collect();
+        assert_eq!(starts, [0.0, 64.0, 128.0], "16 bars over each");
+        let decks: Vec<usize> = o.iter().map(|o| o.2).collect();
+        assert_eq!(decks, [0, 1, 0]);
+        let marks: Vec<(&str, f64)> = t
+            .locators
+            .iter()
+            .map(|l| (l.name.as_str(), l.beat))
+            .collect();
+        assert_eq!(marks, [("one", 0.0), ("two", 64.0), ("three", 128.0)]);
+    }
+
+    #[test]
     fn songs_added_to_an_empty_set_take_turns_on_two_decks() {
         let a = Track::new("1 Audio", Sound::Audio, vec![]);
         let b = Track::new("2 Audio", Sound::Audio, vec![]);
@@ -554,6 +608,7 @@ mod tests {
                 Edit::Insert {
                     at: k,
                     placed: song(name, 0.0, 64.0),
+                    mix: MIX_BEATS,
                 },
             );
         }
@@ -568,7 +623,15 @@ mod tests {
         let (mut tracks, mut t) = (vec![a, b], Timeline::default());
         for (k, name) in ["one", "two"].iter().enumerate() {
             let placed = song(name, 0.0, 128.0);
-            apply(&mut tracks, &mut t, Edit::Insert { at: k, placed });
+            apply(
+                &mut tracks,
+                &mut t,
+                Edit::Insert {
+                    at: k,
+                    placed,
+                    mix: MIX_BEATS,
+                },
+            );
         }
         let lane = |t: &Track| -> Vec<(f64, f32)> {
             t.automation[0]

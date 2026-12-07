@@ -22,6 +22,17 @@ played, for a set you streamed or filmed without recording it.
 A History session's menu also has **Open in Studio**, for the recording
 made during that session.
 
+## A list as a mix
+
+Right-click a playlist or crate and pick **Open in Studio** to start a mix
+from it. A History session without a recording opens the same way. Studio
+lays the tracks out in order on two decks, each warped to its beat grid so
+they all play at the first track's tempo, each fading in over the end of
+the one before, with a locator at each. How long they overlap is the
+**Mix** choice at the top of the **Tracklist** (4, 8, 16 or 32 bars), which
+also counts for songs you drag in later. You can also open an `.m3u` or
+`.m3u8` playlist with **File › Open…**.
+
 ## The set in Studio
 
 Studio lays the set out as you played it:
@@ -71,6 +82,14 @@ A recording without a control log (made before openDJ 0.8, or with its
 log deleted) opens as the mix on one track, with a locator for each
 track on its cue sheet.
 
+
+## Recording the Session into the Arrangement
+
+Turn on **● Arr** in Studio's transport and play: every clip you launch
+in the Session is written into the Arrangement where it played, on its
+track, looped for as long as it ran. When you turn **● Arr** off or stop
+the song, the takes land together, and one undo takes them all back out.
+Press **Back to Arrangement** to hear what you recorded.
 
 ## Pair mixes
 

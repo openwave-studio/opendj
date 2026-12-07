@@ -431,6 +431,7 @@ fn add(
         many => format!("Reading {} songs…", many.len()),
     };
     w.set_tl_busy(note.into());
+    let mix = crate::settings::mix_bars() as f64 * 4.0;
     let (c, weak) = (c.clone(), w.as_weak());
     let _ = std::thread::Builder::new()
         .name("studio-add-song".into())
@@ -460,7 +461,11 @@ fn add(
                         if swap && k == 0 {
                             Edit::Swap { at, placed }
                         } else {
-                            Edit::Insert { at: at + k, placed }
+                            Edit::Insert {
+                                at: at + k,
+                                placed,
+                                mix,
+                            }
                         }
                     })
                     .collect();

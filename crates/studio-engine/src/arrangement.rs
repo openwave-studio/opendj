@@ -67,6 +67,28 @@ pub fn tidy(clips: &mut Vec<Placed>) {
     clips.retain(|p| p.length > 1e-9);
 }
 
+/// Takes beats `from..to` out from under `clips`: clips across it are cut
+/// at `from` and go on again from `to`, ones inside it go.
+pub fn clear(clips: &mut Vec<Placed>, from: f64, to: f64) {
+    let mut after = Vec::new();
+    for p in clips.iter_mut() {
+        if p.end() <= from || p.start >= to {
+            continue;
+        }
+        if p.end() > to {
+            let mut rest = p.clone();
+            rest.trim_start(to);
+            rest.fade_in = 0.0;
+            after.push(rest);
+        }
+        p.length = (from - p.start).max(0.0);
+        p.fade_out = p.fade_out.min(p.length);
+    }
+    clips.retain(|p| p.length > 1e-9);
+    clips.extend(after);
+    clips.sort_by(|a, b| a.start.total_cmp(&b.start));
+}
+
 /// The shortest a clip gets when trimmed, in beats.
 pub const MIN_LENGTH: f64 = 1.0 / 16.0;
 

@@ -2149,6 +2149,9 @@ export component AppWindow inherits Window {
     callback undo(bool);
     // The slot being recorded, -1 for none.
     in property <int> rec-track: -1;
+    // Arrangement Record: Session clips played go into the Arrangement.
+    in property <bool> arr-rec;
+    callback toggle-arr-rec();
     in property <int> rec-scene: -1;
     // The piano roll instead of the devices along the bottom, and its height.
     in-out property <bool> notes-shown;
@@ -2224,6 +2227,9 @@ export component AppWindow inherits Window {
     in property <string> tl-empty;
     // A song being read before it goes in, or why it couldn't.
     in property <string> tl-busy;
+    // The Tracklist's mix for songs added, in bars, and its pick.
+    in-out property <int> tl-mix-bars: 8;
+    callback tl-pick-mix(int);
     in property <[ColRow]> col-songs;
     in property <string> col-count;
     in property <string> col-note;
@@ -2434,6 +2440,16 @@ export component AppWindow inherits Window {
                         clicked => { root.record(); }
                     }
                 }
+                // Arrangement Record: what the Session plays is written
+                // into the Arrangement where it played.
+                VerticalLayout {
+                    alignment: center;
+                    Pill {
+                        label: "● Arr";
+                        on: root.arr-rec;
+                        clicked => { root.toggle-arr-rec(); }
+                    }
+                }
                 Readout { value: root.clock; value-width: 64px; }
             }
             HorizontalLayout {
@@ -2531,6 +2547,11 @@ export component AppWindow inherits Window {
                     genres: root.col-genres;
                     row-clicked(i) => { root.tl-row-clicked(i); }
                     row-double-clicked(i) => { root.tl-row-double-clicked(i); }
+                    mix-bars: root.tl-mix-bars;
+                    pick-mix(bars) => {
+                        root.tl-mix-bars = bars;
+                        root.tl-pick-mix(bars);
+                    }
                     search(t) => { root.col-search(t); }
                     toggle-bpm => { root.col-toggle-bpm(); }
                     toggle-key => { root.col-toggle-key(); }
