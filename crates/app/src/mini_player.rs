@@ -32,8 +32,15 @@ pub fn install(app: &AppWindow) {
                     let timer = Timer::default();
                     let (a, w) = (app.as_weak(), m.as_weak());
                     let last = Cell::new((0.0, 0.0));
+                    // Follows the main window's skin, accent and appearance.
+                    let look = Cell::new(crate::appearance::look_generation());
+                    crate::appearance::paint(&m.global::<Theme>());
                     timer.start(TimerMode::Repeated, Duration::from_millis(100), move || {
                         if let (Some(app), Some(m)) = (a.upgrade(), w.upgrade()) {
+                            let now = crate::appearance::look_generation();
+                            if look.replace(now) != now {
+                                crate::appearance::paint(&m.global::<Theme>());
+                            }
                             if m.window().is_visible() {
                                 update(&app, &m);
                                 keep_square(&m, &last);

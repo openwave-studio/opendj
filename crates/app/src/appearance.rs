@@ -147,7 +147,56 @@ pub fn refresh_tokens(app: &AppWindow) {
     opendj_skin::apply_theme!(theme, colors);
     let style = opendj_skin::resolve_style(&over.style);
     opendj_skin::apply_style!(theme, style);
+    LOOK.set(Some(Look {
+        light,
+        accent: rgb(v),
+        colors,
+        style,
+    }));
+    LOOK_GEN.fetch_add(1, Ordering::Relaxed);
     crate::skins::refresh_ui(app);
+}
+
+/// The look last set on the main window, for the app's other windows
+/// (mini player, karaoke): each has its own `Theme` global.
+#[derive(Clone)]
+struct Look {
+    light: bool,
+    accent: slint::Color,
+    colors: Vec<slint::Color>,
+    style: Vec<f32>,
+}
+
+thread_local! {
+    static LOOK: std::cell::RefCell<Option<Look>> = const { std::cell::RefCell::new(None) };
+}
+
+/// Goes up each time the main window's look changes.
+static LOOK_GEN: AtomicU32 = AtomicU32::new(0);
+
+/// Which look the main window has now; a window repaints when it moves.
+pub fn look_generation() -> u32 {
+    LOOK_GEN.load(Ordering::Relaxed)
+}
+
+/// Gives another window's `Theme` the main window's look: appearance,
+/// accent, skin colours and style.
+pub fn paint(theme: &Theme) {
+    let Some(look) = LOOK.with_borrow(|l| l.clone()) else {
+        return;
+    };
+    theme.set_light(look.light);
+    theme.set_accent(look.accent);
+    opendj_skin::apply_theme!(theme, look.colors);
+    opendj_skin::apply_style!(theme, look.style);
+}
+
+/// The look the phone remote pages follow: light or dark, and the accent
+/// (skins colour only the app's own windows).
+pub fn remote_look(app: &AppWindow) -> serde_json::Value {
+    let light = app.global::<Theme>().get_light();
+    let accent = format!("#{:06x}", ACCENT.load(Ordering::Relaxed) & 0xff_ffff);
+    json!({ "light": light, "accent": accent })
 }
 
 /// The accent picked in Settings, if any (else the skin's is used).

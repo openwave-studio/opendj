@@ -128,8 +128,9 @@ arc-width = 1.5
 
 ## Coverage
 
-- Every native window reads `Theme`: main window, Settings, dialogs, Controller Editor and the mini player. Slint `LineEdit` colours are set from tokens through `Palette`.
-- The phone remote pages get the base appearance and the accent only.
+- Every native window reads `Theme`: main window, Settings, dialogs and the Controller Editor live in the main window; the mini player and karaoke windows have their own `Theme` and take the main window's look when they open and whenever it changes.
+- Text fields use the app's own `LineEdit` (`line_edit.slint`) drawn from the `field`, `field-active`, `field-border` and `field-hint` tokens. std-widgets' `Palette` can't be set beyond dark or light, so it can't carry a skin.
+- The phone remote pages get the base appearance and the accent only, pushed as a `look` event (`{"light", "accent"}`).
 
 ## Loading
 

@@ -1,7 +1,7 @@
 // Written by scripts/skin_tokens.py from tokens.toml: do not edit.
 
 /// Every Theme colour token, in the order `apply_theme!` sets them.
-pub const NAMES: [&str; 433] = [
+pub const NAMES: [&str; 437] = [
     "background",
     "panel",
     "card",
@@ -435,6 +435,10 @@ pub const NAMES: [&str; 433] = [
     "f-ffffffd8",
     "f-ffffffe0",
     "f-ffffffe6",
+    "field",
+    "field-active",
+    "field-border",
+    "field-hint",
 ];
 
 /// Sets every token on a Slint `Theme` global from colours in `NAMES` order.
@@ -876,5 +880,9 @@ macro_rules! apply_theme {
         t.set_f_ffffffd8(c[430]);
         t.set_f_ffffffe0(c[431]);
         t.set_f_ffffffe6(c[432]);
+        t.set_field(c[433]);
+        t.set_field_active(c[434]);
+        t.set_field_border(c[435]);
+        t.set_field_hint(c[436]);
     }};
 }
