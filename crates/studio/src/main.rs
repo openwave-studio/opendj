@@ -163,6 +163,30 @@ fn main() {
             }
             std::process::exit(0);
         }
+        // A set or recording's Arrangement to an Ableton Live Set.
+        Some("--export-als") => {
+            let (Some(set), Some(out)) = (args.get(1), args.get(2)) else {
+                eprintln!("--export-als needs a set or recording and a .als file");
+                std::process::exit(2);
+            };
+            let opened = match open_set(std::path::Path::new(set)) {
+                Ok(o) => o,
+                Err(e) => {
+                    eprintln!("{e}");
+                    std::process::exit(1);
+                }
+            };
+            println!(
+                "{}",
+                export::live_set(
+                    std::path::Path::new(out),
+                    &opened.tracks,
+                    &opened.timeline,
+                    opened.tempo
+                )
+            );
+            std::process::exit(0);
+        }
         Some("--push-preview") => {
             let path = args.get(1).map(String::as_str).unwrap_or("push.png");
             std::process::exit(check::push_preview(path));
@@ -170,7 +194,7 @@ fn main() {
         Some(path) if !path.starts_with("--") || path == NEW_MIX => {}
         Some(other) => {
             eprintln!(
-                "unknown option {other}; use a .als file, --check, --render <file.wav>, --export-audio <set> <file.wav>, --link-check, --als-info <file.als> or --push-preview <file.png>"
+                "unknown option {other}; use a .als file, --check, --render <file.wav>, --export-audio <set> <file.wav>, --export-als <set> <file.als>, --link-check, --als-info <file.als> or --push-preview <file.png>"
             );
             std::process::exit(2);
         }
@@ -802,6 +826,26 @@ fn ui(
                                     w.invoke_export_done(done.into());
                                 }
                             });
+                        });
+                    });
+                }
+                // Export Ableton Live Set…: the Arrangement as a Live set.
+                7 => {
+                    let tracks = c.snapshot();
+                    let timeline = c.timeline();
+                    let tempo = c.monitor.tempo();
+                    if export::song_end(&tracks) <= 0.0 {
+                        *n.borrow_mut() = "Nothing on the Arrangement to export".into();
+                        return;
+                    }
+                    let name = format!("{}.als", f.borrow().doc.name);
+                    let w = w.clone();
+                    dialog::save_file("Export as an Ableton Live Set", &name, move |path| {
+                        let text = export::live_set(&path, &tracks, &timeline, tempo);
+                        let _ = slint::invoke_from_event_loop(move || {
+                            if let Some(w) = w.upgrade() {
+                                w.invoke_export_done(text.into());
+                            }
                         });
                     });
                 }

@@ -329,6 +329,24 @@ https://claude.ai/artifact/APBnGUCygEqYYnbLzvmDbY
   a hole. Plug-ins run in helpers the window owns, so their tracks are
   silent in an export for now. `opendj-studio --export-audio <set>
   <file.wav>` does the same without the window.
+- **Export to Ableton Live (audio tracks built).** File › Export Ableton
+  Live Set writes the Arrangement as a gzipped Live 11 set (Live 11 and
+  12 open it). Live checks sets strictly, so the writer starts from a set
+  Live 11.3 saved (the MIT AudioLab template, cut into head, track,
+  returns and tail parts under `als_write/`) and fills in placeholders,
+  handing out fresh automation and pointee ids above the template's and
+  raising `NextPointeeId` past them. Each audio track becomes an
+  AudioTrack with its name, nearest Live colour, volume, pan, mute and
+  clips (warp markers, loop or not, fades, gain); volume and pan lanes
+  become envelopes, the tempo lane the master's tempo envelope, and
+  locators Live locators. A DJ Mixer becomes Utility (trim × fader), EQ
+  Three (a killed band at its floor) and two Auto Filters, the low-pass
+  and high-pass halves of the filter knob on openDJ's sweep curve, each
+  with its lanes. Device XML follows Live's parameter lists as DawVert
+  documents them. MIDI tracks, DJ FX, plug-ins and the other devices are
+  left out and named in the status line; MIDI tracks are next.
+  `opendj-studio --export-als <set> <file.als>` does the same without the
+  window.
 - **Shipping (built).** openDJ Studio ships inside openDJ's downloads
   (beside `opendj` in the Mac app, the Windows folder and setup, and the
   Linux packages) and the Mixed Set Editor is gone: a recording in Mixed

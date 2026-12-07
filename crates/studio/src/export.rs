@@ -72,6 +72,20 @@ pub fn start(job: Job, path: std::path::PathBuf, done: impl FnOnce(String) + Sen
     });
 }
 
+/// Writes the Arrangement as an Ableton Live Set at `path`; returns the
+/// note for the status line, naming what the set leaves out.
+pub fn live_set(path: &Path, tracks: &[Track], timeline: &Timeline, tempo: f64) -> String {
+    let name = path
+        .file_name()
+        .map(|n| n.to_string_lossy().into_owned())
+        .unwrap_or_default();
+    match opendj_studio_engine::als_write::write(path, tracks, timeline, tempo) {
+        Ok(left) if left.is_empty() => format!("Exported {name}"),
+        Ok(left) => format!("Exported {name}, without {}", left.join(", ")),
+        Err(e) => format!("Not exported: {e}"),
+    }
+}
+
 /// Where the song ends, in beats: the end of the last clip that sounds.
 pub fn song_end(tracks: &[Track]) -> f64 {
     let audible = engine::audible(tracks);

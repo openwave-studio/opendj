@@ -57,6 +57,15 @@ for echoes and reverbs to ring out. Muted tracks, such as the
 Reference, are left out. Tracks with plug-ins are silent in an export for
 now.
 
+**File › Export Ableton Live Set…** writes the Arrangement as an `.als`
+set that Ableton Live 11 and 12 open, so you can finish a mix there. Each
+deck's track comes across with its clips (warped and looped as in
+Studio), volume and pan automation, and its DJ Mixer as Utility, EQ Three
+and two Auto Filters with their moves. The tempo, its changes and the
+locators come along too. Things Live has no match for, such as DJ FX and
+plug-ins, are left out, and the status line names them. Keep the set's
+audio files where they are: the Live set points at them.
+
 A recording without a control log (made before openDJ 0.8, or with its
 log deleted) opens as the mix on one track, with a locator for each
 track on its cue sheet.
