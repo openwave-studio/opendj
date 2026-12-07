@@ -357,7 +357,12 @@ mod tests {
         let mut files: Vec<String> = std::fs::read_dir(dir)
             .unwrap()
             .flatten()
-            .filter_map(|e| e.file_name().to_str()?.strip_suffix(".svg").map(String::from))
+            .filter_map(|e| {
+                e.file_name()
+                    .to_str()?
+                    .strip_suffix(".svg")
+                    .map(String::from)
+            })
             .collect();
         files.sort();
         assert_eq!(files, ICON_NAMES, "run scripts/skin_icons.py");
