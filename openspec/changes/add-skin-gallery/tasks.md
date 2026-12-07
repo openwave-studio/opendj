@@ -8,9 +8,9 @@
 
 ## 2. App
 
-- [ ] 2.1 Get skins tab in Settings › Layouts › Skins: list from the gallery, Get, Preview, updates for installed skins
-- [ ] 2.2 `opendj://skin/<slug>` links open in openDJ, download, check and ask before switching
-- [ ] 2.3 User guide: Skins page covers sharing and the gallery
+- [x] 2.1 Get skins tab in Settings › Layouts › Skins: list from the gallery, Get, Preview, updates for installed skins
+- [x] 2.2 `opendj://skin/<slug>` links open in openDJ, download, check and ask before switching
+- [x] 2.3 User guide: Skins page covers sharing and the gallery
 
 ## Workflow follow-up
 

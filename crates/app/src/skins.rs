@@ -91,6 +91,10 @@ struct State {
     tweak_this_skin: bool,
     /// The changed values listed in Settings: (section, table, name).
     tweak_rows: Vec<(Option<String>, &'static str, String)>,
+    /// A gallery skin shown for now (Get skins › Preview), over the
+    /// choice for its appearance until the preview ends or a choice is
+    /// picked; never saved.
+    preview: Option<Skin>,
 }
 
 /// The tweaks file.
@@ -257,8 +261,83 @@ fn slot_for(light: bool) -> usize {
     }
 }
 
+/// The previewed skin's scheme for an appearance, if it has one.
+fn preview_over(light: bool) -> Option<(String, Overrides)> {
+    STATE.with_borrow(|s| {
+        let k = s.preview.as_ref()?;
+        let sc = k.schemes.iter().find(|sc| sc.light == light)?;
+        Some((k.id.clone(), sc.over.clone()))
+    })
+}
+
+/// Shows a skin for now (`None` ends the preview). False when it has no
+/// scheme for the appearance in use, so nothing changes.
+pub fn set_preview(app: &AppWindow, skin: Option<Skin>) -> bool {
+    let light = app.global::<crate::Theme>().get_light();
+    let fits = skin
+        .as_ref()
+        .is_none_or(|k| k.schemes.iter().any(|sc| sc.light == light));
+    if fits {
+        STATE.with_borrow_mut(|s| s.preview = skin);
+        crate::appearance::refresh_tokens(app);
+    }
+    fits
+}
+
+/// The skins found (not the samples): id, version, and whether it's a
+/// folder (someone's own copy, never replaced by an update).
+pub fn installed() -> Vec<(String, String, bool)> {
+    STATE.with_borrow(|s| {
+        s.skins
+            .iter()
+            .filter(|k| !k.bundled)
+            .map(|k| (k.id.clone(), k.version.clone(), k.source.is_dir()))
+            .collect()
+    })
+}
+
+/// Where an installed skin with this id lives, if it's a zip.
+pub fn zip_of(id: &str) -> Option<PathBuf> {
+    STATE.with_borrow(|s| {
+        s.skins
+            .iter()
+            .find(|k| k.id == id && !k.bundled && k.source.is_file())
+            .map(|k| k.source.clone())
+    })
+}
+
+/// Reads the Skins folder again now and redraws.
+pub fn reload(app: &AppWindow) {
+    STATE.with_borrow_mut(|s| s.stamp.clear());
+    rescan();
+    crate::appearance::refresh_tokens(app);
+}
+
+/// Picks a skin for the appearance in use (its first scheme for it), or
+/// for the other one when it has only that. Ends any preview.
+pub fn use_skin(app: &AppWindow, id: &str) {
+    let light = app.global::<crate::Theme>().get_light();
+    let pick = STATE.with_borrow_mut(|s| {
+        s.preview = None;
+        let k = s.skins.iter().find(|k| k.id == id)?;
+        let sc = k
+            .schemes
+            .iter()
+            .find(|sc| sc.light == light)
+            .or(k.schemes.first())?;
+        Some((sc.light, sc.name.clone()))
+    });
+    if let Some((light, scheme)) = pick {
+        settings::set(KEYS[light as usize], json!({"id": id, "scheme": scheme}));
+    }
+    crate::appearance::refresh_tokens(app);
+}
+
 /// The skin in use for Dark or Light, `None` for the built-in look.
 fn active_id(light: bool) -> Option<String> {
+    if let Some((id, _)) = preview_over(light) {
+        return Some(id);
+    }
     let (id, scheme) = saved(slot_for(light))??;
     scheme_over(&id, &scheme, light).map(|_| id)
 }
@@ -303,11 +382,14 @@ pub fn active(light: bool) -> Option<Overrides> {
     if safe() {
         return None;
     }
+    if let Some((_, over)) = preview_over(light) {
+        return Some(over);
+    }
     let (id, scheme) = saved(slot_for(light))??;
     scheme_over(&id, &scheme, light)
 }
 
-fn look(colors: &[slint::Color]) -> SkinLook {
+pub fn look(colors: &[slint::Color]) -> SkinLook {
     let at = |n: &str| {
         opendj_skin::NAMES
             .iter()
@@ -551,6 +633,8 @@ pub fn install_ui(app: &AppWindow) {
         let slot = (slot.max(0) as usize).min(3);
         let pick = STATE.with_borrow(|s| s.options[slot].get(index.max(0) as usize).cloned());
         let Some(pick) = pick else { return };
+        STATE.with_borrow_mut(|s| s.preview = None);
+        crate::gallery::preview_ended(&app);
         settings::set(
             KEYS[slot],
             match pick {
@@ -716,6 +800,7 @@ pub fn install_ui(app: &AppWindow) {
             crate::files::reveal(&p);
         }
     });
+    crate::gallery::install_ui(app);
     refresh_ui(app);
 }
 

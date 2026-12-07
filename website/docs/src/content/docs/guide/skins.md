@@ -36,6 +36,31 @@ a skin you add or edit shows without a restart.
 The accent color you pick under **Accent color** wins over a skin's accent.
 **Reset** there gives the accent back to the skin.
 
+## Getting skins from the gallery
+
+[opendj.app/skins](https://opendj.app/skins/) is the gallery of skins DJs
+share. Each skin has a page with its schemes drawn in Dark and Light, its
+base colors, stars and comments.
+
+In openDJ, **Get skins** at the end of **Settings › Appearance › Theme ›
+Skins** lists the gallery. openDJ asks opendj.app for nothing until you
+press **Show skins**. Then:
+
+- **Preview** shows the skin on the whole app for now, without keeping it.
+  **End preview**, or picking a choice on a card, goes back. A skin made
+  only for Light (or Dark) previews while that appearance is on.
+- **Get** puts the skin in your Skins folder as `<name>.opendjskin`, checked
+  first like `opendj skin validate`. Pressing it during a preview keeps the
+  skin and switches to it. Pick it on a card any time after.
+- **Update** shows when the gallery has a newer version of a skin you got
+  there; it replaces the file. A skin you keep as a folder (your own copy)
+  is never replaced.
+- **Page** opens the skin's page on opendj.app.
+
+**Open in openDJ** on a skin's page does the same from the browser: openDJ
+comes to the front with Settings open, gets the skin and asks before
+switching to it.
+
 ### If a skin goes wrong
 
 Hold **Shift** while openDJ starts (on macOS and Windows), or start it with
@@ -169,3 +194,12 @@ Zip the skin's folder, rename the zip to `.opendjskin`, and share it; a
 `.opendjskin` file stays under 20 MB. Pick a licence that lets others use
 it, such as CC0-1.0 or CC-BY-4.0, and make a look of your own rather than
 a copy of another app's.
+
+To list it in the gallery, sign in with GitHub and use **Share a skin** on
+[opendj.app/skins](https://opendj.app/skins/). The upload is checked like
+`opendj skin validate`: errors stop it, warnings show on its page. The
+gallery takes open licences only (CC0, CC BY, CC BY-SA, GPL, MIT, OFL) and
+original looks: a skin named after another DJ app isn't listed. The id in
+`skin.toml` is yours once uploaded. To publish a new version, raise
+`version` and upload again; openDJ then offers **Update** to everyone who
+got it.
