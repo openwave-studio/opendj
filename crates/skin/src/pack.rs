@@ -358,8 +358,54 @@ pub fn parse_scheme(text: &str, light: bool) -> Result<(Scheme, Vec<String>), St
     Ok((Scheme { name, light, over }, w))
 }
 
+fn hex(c: slint::Color) -> String {
+    let s = format!("#{:02x}{:02x}{:02x}", c.red(), c.green(), c.blue());
+    if c.alpha() == 255 {
+        s
+    } else {
+        format!("{s}{:02x}", c.alpha())
+    }
+}
+
+/// A scheme file holding every colour (in [`crate::NAMES`] order) and style
+/// value (in [`STYLE_NAMES`] order) given: what Settings' Make a copy writes.
+pub fn scheme_text(name: &str, light: bool, colors: &[slint::Color], style: &[f32]) -> String {
+    let base = if light { "light" } else { "dark" };
+    let mut out = String::from(
+        "# Every colour and style value of the look this was copied from.\n\
+         # Change any of them: openDJ shows the change when its window is next\n\
+         # in front. Fewer lines are fine; what's left out keeps the built-in value.\n",
+    );
+    out.push_str(&format!(
+        "name = \"{name}\"\nbase = \"{base}\"\n\n[colors]\n"
+    ));
+    for (n, c) in crate::NAMES.iter().zip(colors) {
+        out.push_str(&format!("{n} = \"{}\"\n", hex(*c)));
+    }
+    out.push_str("\n[style]\n");
+    for (n, v) in STYLE_NAMES.iter().zip(style) {
+        out.push_str(&format!("{n} = {v}\n"));
+    }
+    out
+}
+
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn a_copy_reads_back_as_the_same_look() {
+        for light in [false, true] {
+            let colors = crate::resolve(crate::builtin(), light, crate::LILAC);
+            let style = crate::resolve_style(&Default::default());
+            let text = scheme_text("Copy", light, &colors, &style);
+            let (sc, warnings) = parse_scheme(&text, false).unwrap();
+            assert!(warnings.is_empty(), "{warnings:?}");
+            assert_eq!(sc.light, light);
+            let again = crate::resolve_with(crate::builtin(), light, crate::LILAC, &sc.over);
+            assert_eq!(again, colors);
+            assert_eq!(crate::resolve_style(&sc.over.style), style);
+        }
+    }
+
     use super::*;
 
     fn temp(name: &str) -> PathBuf {

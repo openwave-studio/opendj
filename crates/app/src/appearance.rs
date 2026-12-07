@@ -144,6 +144,13 @@ pub fn refresh_tokens(app: &AppWindow) {
     opendj_skin::apply_theme!(theme, colors);
     let style = opendj_skin::resolve_style(&over.style);
     opendj_skin::apply_style!(theme, style);
+    crate::skins::refresh_ui(app);
+}
+
+/// The accent picked in Settings, if any (else the skin's is used).
+pub fn picked_accent() -> Option<slint::Color> {
+    let v = PICKED.load(Ordering::Relaxed);
+    (v != NONE).then(|| rgb(v))
 }
 
 fn apply(app: &AppWindow) {

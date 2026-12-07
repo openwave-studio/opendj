@@ -1,0 +1,269 @@
+// Settings › Appearance › Theme › Skins (add-skin-format 2.2): the skin
+// for each appearance, drawn small in its own colours, and the skins in the
+// Skins folder. skins.rs fills SkinsUi.
+import { Theme } from "theme.slint";
+import { MenuField } from "mixer.slint";
+
+// The few colours a skin's small picture is drawn in.
+export struct SkinLook {
+    background: color,
+    panel: color,
+    raised: color,
+    line: color,
+    text: color,
+    deck1: color,
+    deck2: color,
+    accent: color,
+}
+
+// One appearance's choice: Dark, Light, High contrast dark or light.
+export struct SkinSlot {
+    title: string,
+    // "Built-in Dark", then each skin's schemes on this base ("Name · Scheme").
+    choices: [string],
+    chosen: int,
+    look: SkinLook,
+}
+
+// A skin in the Skins folder.
+export struct SkinEntry {
+    id: string,
+    name: string,
+    // "by someone · CC-BY-SA-4.0 · 1.2.0"
+    byline: string,
+    // Its schemes and their bases: "Blue (Dark), Paper (Light)".
+    schemes: string,
+    // Problems found while reading it, one per line; empty when none.
+    warnings: string,
+    look: SkinLook,
+}
+
+export global SkinsUi {
+    in property <[SkinSlot]> slots;
+    in property <[SkinEntry]> installed;
+    // Skins that couldn't be read, one per line.
+    in property <string> problems;
+    // Shown over the slots, e.g. when openDJ started with the built-in skin.
+    in property <string> note;
+    callback picked(slot: int, index: int);
+    // Writes the look in use as a new skin and shows it.
+    callback make-copy();
+    callback show-folder();
+    callback reveal(id: string);
+}
+
+// A deck layout drawn in a skin's colours, like the gallery's previews.
+export component SkinThumb inherits Rectangle {
+    in property <SkinLook> look;
+    background: look.background;
+    border-radius: Theme.corner(6px);
+    border-width: 1px;
+    border-color: look.line;
+    clip: true;
+    property <length> pad: self.width * 0.03;
+    property <length> deck-w: (self.width - pad * 4) * 0.4;
+    property <length> deck-h: self.height * 0.48;
+    // Top bar.
+    for i in 3: Rectangle {
+        x: pad + i * (root.width * 0.07);
+        y: pad;
+        width: root.width * 0.055;
+        height: root.height * 0.04;
+        border-radius: Theme.corner(1px);
+        background: look.raised;
+    }
+    // Two decks and the mixer between them.
+    for d in 2: Rectangle {
+        x: d == 0 ? pad : root.width - pad - deck-w;
+        y: root.height * 0.12;
+        width: deck-w;
+        height: deck-h;
+        border-radius: Theme.corner(3px);
+        background: look.panel;
+        Rectangle {
+            x: parent.width * 0.08;
+            y: parent.height * 0.12;
+            width: parent.width * 0.5;
+            height: parent.height * 0.06;
+            border-radius: Theme.corner(1px);
+            background: look.text;
+        }
+        // The waveform.
+        for b in 18: Rectangle {
+            x: parent.width * 0.06 + b * parent.width * 0.049;
+            width: parent.width * 0.028;
+            height: parent.height * (0.16 + 0.18 * abs(sin(b * 47deg)));
+            y: parent.height * 0.45 - self.height / 2;
+            background: d == 0 ? look.deck1 : look.deck2;
+        }
+        // Pads.
+        for p in 4: Rectangle {
+            x: parent.width * 0.06 + p * parent.width * 0.225;
+            y: parent.height * 0.76;
+            width: parent.width * 0.2;
+            height: parent.height * 0.1;
+            border-radius: Theme.corner(1px);
+            background: d == 0 ? look.deck1 : look.deck2;
+        }
+    }
+    Rectangle {
+        x: pad * 2 + deck-w;
+        y: root.height * 0.12;
+        width: root.width - pad * 4 - deck-w * 2;
+        height: deck-h;
+        border-radius: Theme.corner(3px);
+        background: look.panel;
+        for f in 2: Rectangle {
+            x: parent.width * (0.3 + f * 0.3);
+            y: parent.height * 0.15;
+            width: 2px;
+            height: parent.height * 0.7;
+            background: look.line;
+        }
+        for f in 2: Rectangle {
+            x: parent.width * (0.3 + f * 0.3) - 3px;
+            y: parent.height * 0.45;
+            width: 8px;
+            height: 4px;
+            border-radius: Theme.corner(1px);
+            background: look.accent;
+        }
+    }
+    // The library: a selected row in the accent under plain rows.
+    for r in 4: Rectangle {
+        x: pad;
+        y: root.height * (0.66 + r * 0.075);
+        width: root.width - pad * 2;
+        height: root.height * 0.055;
+        border-radius: Theme.corner(1px);
+        background: r == 0 ? look.accent : look.panel;
+    }
+}
+
+component SlotCard inherits Rectangle {
+    in property <SkinSlot> slot;
+    callback picked(index: int);
+    background: Theme.card;
+    border-radius: Theme.radius;
+    VerticalLayout {
+        padding: 8px;
+        spacing: 6px;
+        Text { text: slot.title; color: Theme.text-dim; font-size: 11px; }
+        SkinThumb {
+            look: slot.look;
+            height: (root.width - 16px) * 0.62;
+        }
+        MenuField {
+            title: slot.title;
+            plain: true;
+            align-left: true;
+            text: slot.choices[slot.chosen];
+            choices: slot.choices;
+            chosen: slot.chosen;
+            menu-width: 260px;
+            picked(i) => { root.picked(i); }
+        }
+    }
+}
+
+component SmallButton inherits Rectangle {
+    in property <string> text;
+    callback clicked();
+    height: 26px;
+    min-width: label.preferred-width + 20px;
+    border-radius: Theme.small-radius;
+    background: ta.has-hover ? Theme.pill-hover : Theme.pill;
+    border-width: 1px;
+    border-color: Theme.n-2c2c31;
+    accessible-role: button;
+    accessible-label: root.text;
+    accessible-action-default => { root.clicked(); }
+    label := Text { text: root.text; color: Theme.text; font-size: 12px; }
+    ta := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+    }
+}
+
+component SkinRow inherits Rectangle {
+    in property <SkinEntry> skin;
+    background: Theme.card;
+    border-radius: Theme.radius;
+    HorizontalLayout {
+        padding: 8px;
+        spacing: 12px;
+        SkinThumb { look: skin.look; width: 120px; height: 74px; }
+        VerticalLayout {
+            alignment: center;
+            spacing: 3px;
+            horizontal-stretch: 1;
+            Text { text: skin.name; color: Theme.text; font-size: 13px; font-weight: 600; overflow: elide; }
+            Text { text: skin.byline; color: Theme.text-dim; font-size: 11px; overflow: elide; }
+            Text { text: skin.schemes; color: Theme.text-dim; font-size: 11px; overflow: elide; }
+            if skin.warnings != "": Text {
+                text: skin.warnings;
+                color: Theme.health-check;
+                font-size: 11px;
+                wrap: word-wrap;
+            }
+        }
+        VerticalLayout {
+            alignment: center;
+            SmallButton { text: "Show"; clicked => { SkinsUi.reveal(skin.id); } }
+        }
+    }
+}
+
+// The whole Skins block on the Theme tab.
+export component SkinsPanel inherits VerticalLayout {
+    spacing: 10px;
+    padding-top: 6px;
+    padding-bottom: 6px;
+    HorizontalLayout {
+        spacing: 8px;
+        VerticalLayout {
+            alignment: center;
+            horizontal-stretch: 1;
+            Text { text: "Skins"; color: Theme.text; font-size: 13px; }
+            Text {
+                text: SkinsUi.note != "" ? SkinsUi.note : "A skin for each appearance. Match system switches between them.";
+                color: SkinsUi.note != "" ? Theme.health-check : Theme.text-dim;
+                font-size: 11px;
+                wrap: word-wrap;
+            }
+        }
+        VerticalLayout {
+            alignment: center;
+            SmallButton { text: "Make a copy"; clicked => { SkinsUi.make-copy(); } }
+        }
+        VerticalLayout {
+            alignment: center;
+            SmallButton { text: "Skins folder"; clicked => { SkinsUi.show-folder(); } }
+        }
+    }
+    // Four cards of one width.
+    Rectangle {
+        property <length> card-w: (self.width - 24px) / 4;
+        height: card-w * 0.62 + 66px;
+        for s[i] in SkinsUi.slots: SlotCard {
+            x: i * (parent.card-w + 8px);
+            width: parent.card-w;
+            height: parent.height;
+            slot: s;
+            picked(n) => { SkinsUi.picked(i, n); }
+        }
+    }
+    if SkinsUi.problems != "": Text {
+        text: SkinsUi.problems;
+        color: Theme.health-check;
+        font-size: 11px;
+        wrap: word-wrap;
+    }
+    for s in SkinsUi.installed: SkinRow { skin: s; }
+    if SkinsUi.installed.length == 0: Text {
+        text: "No skins yet. Put a skin folder or .opendjskin file in the Skins folder, or make a copy of this look to start one.";
+        color: Theme.text-dim;
+        font-size: 11px;
+        wrap: word-wrap;
+    }
+}

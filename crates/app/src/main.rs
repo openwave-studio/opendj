@@ -877,6 +877,7 @@ fn run(graphics: Rc<graphics::Choice>) -> Result<(), Box<dyn std::error::Error>>
         // for it.
         skins::install();
         appearance::install(&app);
+        skins::install_ui(&app);
         list_text::install(&app);
         let theme_app = app.as_weak();
         app.window().on_winit_window_event(move |window, event| {

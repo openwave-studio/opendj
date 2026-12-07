@@ -112,7 +112,9 @@ arc-width = 1.5
 ## Preferred skins
 
 - Settings keeps four choices: Dark, Light, High contrast dark, High contrast light, each a skin and scheme (defaults: built-in Dark and Light; the high-contrast slots fall back to them).
-- Match system picks Dark or Light from the OS, and the high-contrast slot when the OS asks for more contrast.
+- Match system picks Dark or Light from the OS, and the high-contrast slot when the OS asks for more contrast. (macOS Increase contrast; other systems don't say, so the high-contrast slots apply there only once a way to ask is added).
+- They sit on Settings › Appearance › Theme as four cards, each drawn small in the chosen scheme's own colours (no preview pictures needed), with the skins found listed under them (name, author, licence, schemes, warnings, Show). A high-contrast slot offers Same as Dark/Light, Built-in, or any scheme on that base.
+- **Make a copy** writes the look in use, every token and style value, as a new skin folder (`My Dark`, `<skin> copy`), chooses it for that appearance and shows it in the file manager.
 
 ## Inspect
 
