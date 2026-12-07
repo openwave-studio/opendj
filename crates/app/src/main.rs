@@ -62,6 +62,7 @@ mod dupe_scan;
 mod edition;
 mod file_drop;
 mod files;
+mod fm_algo;
 mod graphics;
 mod groove_box;
 mod hardware_synths;
@@ -958,6 +959,7 @@ fn run(graphics: Rc<graphics::Choice>) -> Result<(), Box<dyn std::error::Error>>
     instrument_knobs::install(&app, engine.clone());
     let _hardware_synths = hardware_synths::install(&app, engine.clone(), registry.clone());
     let _knob_page = instrument_knobs::follow_page(&app, &registry);
+    let _fm_algo = fm_algo::follow(&app, &registry);
     let _preset_keys = presets::follow_controllers(&app);
     instrument_seq::install(&app, registry.clone());
     let groove_keeper = RefCell::new(groove_box::Keeper::new(&registry));

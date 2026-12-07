@@ -11,6 +11,15 @@ import { Controls, TipWatch } from "controls.slint";
 import { ListView, ScrollView } from "scroll.slint";
 import { SwitchPill } from "pills.slint";
 
+// An operator in openDJ FM's ALGO view: its number (1 to 6) and where its
+// box sits, from 0 to 1 across and down the view.
+export struct FmOperator {
+    op: int,
+    x: float,
+    y: float,
+    carrier: bool,
+}
+
 // One thing to drag onto a deck: a row of the list.
 // A choice in a Mixer strip's input picker.
 export struct PickerRow {
@@ -422,6 +431,20 @@ export global InstrumentsUi {
     // deck after its effects instead of the instrument itself.
     in-out property <bool> scope-freq;
     in-out property <bool> scope-post;
+    // openDJ FM's ALGO view in place of the scope: on (kept while another
+    // instrument plays, which shows the scope), and the algorithm it draws
+    // (`fm-algorithm` 0: the instrument isn't openDJ FM, so no ALGO
+    // button). The app sets the boxes and the lines between them as path
+    // commands in a 1000 by 1000 box: `fm-links` modulator to operator,
+    // `fm-feedback` the feedback loop. `fm-rows` and `fm-columns` size the
+    // boxes.
+    in-out property <bool> scope-algo;
+    in property <int> fm-algorithm;
+    in property <[FmOperator]> fm-operators;
+    in property <string> fm-links;
+    in property <string> fm-feedback;
+    in property <int> fm-rows: 1;
+    in property <int> fm-columns: 1;
     // How the spectrum looks, from the scope's right-click menu: 0 Smooth
     // glow, 1 Bars, 2 Mirror; and whether it shows Hz labels and grid
     // lines. Kept by the app (`scope-look-changed` saves them).

@@ -336,6 +336,7 @@ impl InputControls {
                 reg.create(g, &format!("parameter{k}"), 0.0, 0.0, 1.0, Behavior::Linear);
             }
             reg.indicator(g, "num_parameters", INSTRUMENT_PARAMETERS as f64);
+            fm_readout(reg, g);
             // The page of eight knobs the instrument deck shows, from 0: a
             // keyboard's knobs turn the same ones (the app keeps the two in
             // step).
@@ -1162,6 +1163,15 @@ impl Ducker {
         self.gain += (target - self.gain) * k;
         self.gain
     }
+}
+
+/// openDJ FM's algorithm (1 to 32, 0 when something else plays) and how
+/// much each of its six operators plays now (0 to 1), as `fm_algorithm`
+/// and `fm_op1` to `fm_op6`, for the deck's ALGO view.
+pub(crate) fn fm_readout(reg: &ControlRegistry, group: &str) -> Vec<ControlHandle> {
+    std::iter::once(reg.indicator(group, "fm_algorithm", 32.0))
+        .chain((1..=6).map(|k| reg.indicator(group, &format!("fm_op{k}"), 1.0)))
+        .collect()
 }
 
 #[cfg(test)]

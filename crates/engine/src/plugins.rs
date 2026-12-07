@@ -564,6 +564,10 @@ struct InstrumentState {
     hardware: ControlHandle,
     /// Following the plugin's own changes to its parameters.
     follow: ParamFollow,
+    /// `fm_algorithm` and `fm_op1` to `fm_op6`: openDJ FM's algorithm and
+    /// how bright each operator glows, for the deck's ALGO view (all 0
+    /// for any other instrument).
+    readout: Vec<ControlHandle>,
     policies: HashMap<u16, Policy>,
     disabled: HashSet<u16>,
     /// A plugin's own preset to load once it starts: (key, reference).
@@ -813,6 +817,7 @@ impl Supervisor {
                         num_parameters: get(reg, g, "num_parameters"),
                         hardware: reg.indicator(g, "hardware", 1.0),
                         follow: ParamFollow::default(),
+                        readout: crate::inputs::fm_readout(reg, g),
                         policies: HashMap::new(),
                         disabled: HashSet::new(),
                         pending_preset: None,
@@ -1320,10 +1325,20 @@ impl Supervisor {
                 let (seq, values) = helper.param_values();
                 let k = ins.follow.seen.len();
                 ins.follow.step(&ins.params[..k], seq, &values);
+                let shown = helper.readout();
+                for (i, c) in ins.readout.iter().enumerate() {
+                    let v = shown.get(i).copied().unwrap_or(0.0) as f64;
+                    if c.get() != v {
+                        c.set(v);
+                    }
+                }
             }
             // A hardware synth's knobs are its own (see `hardware_synth`).
             None if ins.num_parameters.get() != 0.0 && !ins.hardware.get_bool() => {
                 ins.num_parameters.set(0.0);
+                for c in &ins.readout {
+                    c.set(0.0);
+                }
                 ins.follow = ParamFollow::default();
                 self.list.lock().unwrap().instrument_info[n] = InstrumentInfo::default();
             }

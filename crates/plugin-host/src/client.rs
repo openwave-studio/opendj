@@ -844,6 +844,14 @@ impl Helper {
         (seq, (0..n).map(|i| shm::load_f32(&h.values[i])).collect())
     }
 
+    /// What the plug-in shows on the deck, as of its last block (see
+    /// `Effect::readout`): empty for most plug-ins.
+    pub fn readout(&self) -> Vec<f32> {
+        let h = self.shm.header();
+        let n = (h.readout_len.load(Ordering::Acquire) as usize).min(shm::MAX_READOUT);
+        h.readout[..n].iter().map(shm::load_f32).collect()
+    }
+
     /// The plugin's name, parameters and latency, as it reported them.
     pub fn info(&self) -> &Info {
         &self.info

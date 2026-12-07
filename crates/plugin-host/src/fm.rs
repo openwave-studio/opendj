@@ -49,6 +49,93 @@ pub const MACROS: [(&str, f32); 8] = [
 /// percussion, organs, pads, strings and brass.
 const BANKS: [&[u8; 4096]; 3] = [&SYX_BANK_0, &SYX_BANK_1, &SYX_BANK_2];
 
+/// What the synth reports after each block (see [`Effect::readout`]): the
+/// algorithm playing (1 to 32), then how bright each operator glows now,
+/// operator 1 first, 0 to 1.
+pub const READOUT: usize = 7;
+
+/// The 32 DX7 algorithms as Plaits encodes them (MIT, Emilie Gillet), one
+/// byte per operator, operator 6 first: bits 0-1 the buffer it writes (0 is
+/// the output), bit 2 adds to it rather than replacing it, bits 4-5 the
+/// buffer it reads its modulation from (0 none, 3 feedback), bit 6 the
+/// feedback's source.
+const OPCODES: [[u8; 6]; 32] = [
+    [0x71, 0x11, 0x11, 0x14, 0x01, 0x14],
+    [0x01, 0x11, 0x11, 0x14, 0x71, 0x14],
+    [0x71, 0x11, 0x14, 0x01, 0x11, 0x14],
+    [0x31, 0x11, 0x54, 0x01, 0x11, 0x14],
+    [0x71, 0x14, 0x01, 0x14, 0x01, 0x14],
+    [0x31, 0x54, 0x01, 0x14, 0x01, 0x14],
+    [0x71, 0x11, 0x05, 0x14, 0x01, 0x14],
+    [0x01, 0x11, 0x75, 0x14, 0x01, 0x14],
+    [0x01, 0x11, 0x05, 0x14, 0x71, 0x14],
+    [0x01, 0x05, 0x14, 0x71, 0x11, 0x14],
+    [0x71, 0x05, 0x14, 0x01, 0x11, 0x14],
+    [0x01, 0x05, 0x05, 0x14, 0x71, 0x14],
+    [0x71, 0x05, 0x05, 0x14, 0x01, 0x14],
+    [0x71, 0x05, 0x11, 0x14, 0x01, 0x14],
+    [0x01, 0x05, 0x11, 0x14, 0x71, 0x14],
+    [0x71, 0x11, 0x02, 0x25, 0x05, 0x14],
+    [0x01, 0x11, 0x02, 0x25, 0x75, 0x14],
+    [0x01, 0x11, 0x11, 0x75, 0x05, 0x14],
+    [0x71, 0x14, 0x14, 0x01, 0x11, 0x14],
+    [0x01, 0x05, 0x14, 0x71, 0x14, 0x14],
+    [0x01, 0x14, 0x14, 0x71, 0x14, 0x14],
+    [0x71, 0x14, 0x14, 0x14, 0x01, 0x14],
+    [0x71, 0x14, 0x14, 0x01, 0x14, 0x04],
+    [0x71, 0x14, 0x14, 0x14, 0x04, 0x04],
+    [0x71, 0x14, 0x14, 0x04, 0x04, 0x04],
+    [0x71, 0x05, 0x14, 0x01, 0x14, 0x04],
+    [0x01, 0x05, 0x14, 0x71, 0x14, 0x04],
+    [0x04, 0x71, 0x11, 0x14, 0x01, 0x14],
+    [0x71, 0x14, 0x01, 0x14, 0x04, 0x04],
+    [0x04, 0x71, 0x11, 0x14, 0x04, 0x04],
+    [0x71, 0x14, 0x04, 0x04, 0x04, 0x04],
+    [0x74, 0x04, 0x04, 0x04, 0x04, 0x04],
+];
+
+/// How an algorithm wires the six operators, numbered 1 to 6 as on a DX7.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Wiring {
+    /// The operators heard (the carriers), lowest first.
+    pub carriers: Vec<u8>,
+    /// `(from, to)`: operator `from` modulates operator `to`.
+    pub links: Vec<(u8, u8)>,
+    /// `(from, to)`: the feedback loop, from `from` back into `to` (the
+    /// same operator for a loop on itself).
+    pub feedback: (u8, u8),
+}
+
+/// The wiring of algorithm `n` (1 to 32; others give algorithm 1's).
+pub fn wiring(n: usize) -> Wiring {
+    let ops = OPCODES[n.clamp(1, 32) - 1];
+    let mut buffers: [Vec<u8>; 4] = Default::default();
+    let mut w = Wiring::default();
+    for (i, code) in ops.iter().enumerate() {
+        let op = 6 - i as u8;
+        if code & 0x40 != 0 {
+            w.feedback.0 = op;
+        }
+        match (code >> 4) & 3 {
+            0 => {}
+            3 => w.feedback.1 = op,
+            from => w
+                .links
+                .extend(buffers[from as usize].iter().map(|&m| (m, op))),
+        }
+        let to = (code & 3) as usize;
+        if to == 0 {
+            w.carriers.push(op);
+        } else if code & 4 != 0 {
+            buffers[to].push(op);
+        } else {
+            buffers[to] = vec![op];
+        }
+    }
+    w.carriers.sort_unstable();
+    w
+}
+
 /// A packed DX7 voice (the 128 bytes a cartridge holds per voice).
 pub type Voice = [u8; SYX_SIZE];
 
@@ -202,6 +289,9 @@ pub struct Synth {
     chorus_phase: f32,
     /// Tone's one-pole low-pass state.
     lp: [f32; 2],
+    /// How loud it played lately, for the operators' glow.
+    loud: f32,
+    readout: [f32; READOUT],
 }
 
 impl Synth {
@@ -241,6 +331,8 @@ impl Synth {
             write: 0,
             chorus_phase: 0.0,
             lp: [0.0; 2],
+            loud: 0.0,
+            readout: [0.0; READOUT],
         }
     }
 
@@ -475,6 +567,35 @@ impl Effect for Synth {
         for e in next {
             self.take_event(e);
         }
+        self.report(&m, l, r);
+    }
+
+    fn readout(&self) -> &[f32] {
+        &self.readout
+    }
+}
+
+impl Synth {
+    /// The algorithm and each operator's glow: its output level in the
+    /// patch, scaled by how loud the synth plays now (it rises at once and
+    /// falls over about a third of a second). Brightness turns the
+    /// modulators up or down, as it does in the sound.
+    fn report(&mut self, m: &[f32; 8], l: &[f32], r: &[f32]) {
+        let peak = l.iter().chain(r).fold(0.0f32, |p, x| p.max(x.abs()));
+        let fall = (-(l.len() as f32) / (0.3 * self.sample_rate)).exp();
+        self.loud = peak.max(self.loud * fall);
+        let loud = (self.loud / 0.4).min(1.0);
+        let algorithm = (self.patch.algorithm as usize).min(31);
+        self.readout[0] = (algorithm + 1) as f32;
+        for (i, op) in self.patch.op.iter().enumerate() {
+            // A carrier writes to the output (buffer 0).
+            let tilt = if OPCODES[algorithm][i] & 3 == 0 {
+                1.0
+            } else {
+                0.5 + m[0]
+            };
+            self.readout[6 - i] = (loud * op.level as f32 / 99.0 * tilt).min(1.0);
+        }
     }
 }
 
@@ -613,6 +734,46 @@ mod tests {
         }
         assert!(tail < 1e-3, "rings out: {tail}");
         assert!(s.slots.iter().all(|v| v.key.is_none()));
+    }
+
+    #[test]
+    fn wiring_matches_the_dx7_algorithms() {
+        // 1: 2 into 1, 6 into 5 into 4 into 3, feedback on 6.
+        let w = wiring(1);
+        assert_eq!(w.carriers, vec![1, 3]);
+        let mut links = w.links.clone();
+        links.sort_unstable();
+        assert_eq!(links, vec![(2, 1), (4, 3), (5, 4), (6, 5)]);
+        assert_eq!(w.feedback, (6, 6));
+        // 4: the loop runs from 4 back into 6.
+        assert_eq!(wiring(4).feedback, (4, 6));
+        // 32: six carriers, nothing modulated.
+        let w = wiring(32);
+        assert_eq!(w.carriers, vec![1, 2, 3, 4, 5, 6]);
+        assert!(w.links.is_empty());
+        for n in 1..=32 {
+            let w = wiring(n);
+            assert!(!w.carriers.is_empty(), "algorithm {n}");
+            assert!(w
+                .links
+                .iter()
+                .all(|&(f, t)| f != t && (1..=6).contains(&f) && (1..=6).contains(&t)));
+        }
+    }
+
+    #[test]
+    fn the_readout_names_the_algorithm_and_glows_while_playing() {
+        let mut s = synth();
+        let m = defaults();
+        run(&mut s, 480, &[], &m);
+        assert_eq!(s.readout().len(), READOUT);
+        // E.PIANO 1 is algorithm 5.
+        assert_eq!(s.readout()[0], 5.0);
+        assert!(s.readout()[1..].iter().all(|&g| g == 0.0));
+        run(&mut s, 4800, &[Midi::note_on(0, 0, 60, 100)], &m);
+        let r = s.readout();
+        assert!(r[1..].iter().any(|&g| g > 0.1), "glows: {r:?}");
+        assert!(r[1..].iter().all(|&g| (0.0..=1.0).contains(&g)));
     }
 
     #[test]
