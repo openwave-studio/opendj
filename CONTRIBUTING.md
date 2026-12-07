@@ -39,7 +39,7 @@ Live preview is for layout and look: the interpreted UI runs slower than the com
 ## UI
 
 - **Use the shared controls.** Power buttons, ‹ › stepper pills, value pills with titled lists, arc knobs and section titles live in `crates/app/ui/pills.slint` and `controls.slint`. Use them rather than drawing a new one in a screen's file; if a screen needs a variant, add it to the shared component.
-- **Colours and control styles come from `Theme`.** Add no hex colour literals outside `crates/app/ui/theme.slint`; when you touch a screen, move the literals in the part you change onto tokens. This keeps Light mode and color schemes (`openspec/changes/add-color-schemes`) reaching every screen.
+- **Colours and control styles come from `Theme`.** Add no hex colour literals outside `crates/app/ui/theme.slint`; when you touch a screen, move the literals in the part you change onto tokens. This keeps Light mode and skins (`openspec/changes/add-skin-format`) reaching every screen.
 
 ## Issues
 
