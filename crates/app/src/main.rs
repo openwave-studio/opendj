@@ -97,6 +97,8 @@ mod mixcloud;
 mod mixcloud_upload;
 mod mixer_keeper;
 mod mixer_picker;
+mod msgpack;
+mod nks;
 mod now_playing;
 mod now_playing_view;
 mod osc;
@@ -632,6 +634,8 @@ pub(crate) const LITE_LAYOUT: i32 = 4;
 /// layouts are redone: the code stays, the menu, its chooser and
 /// controllers leave it out, and a saved 2-Deck Basic opens 2-Deck.
 pub(crate) const LITE_OFFERED: bool = false;
+/// The layouts openDJ Lite offers: 2-Deck and Player.
+pub(crate) const LITE_LAYOUTS: [i32; 2] = [0, 1];
 /// The last layout the menu and controllers can pick.
 const LAST_LAYOUT: i32 = LITE_LAYOUT;
 
@@ -639,7 +643,7 @@ const LAST_LAYOUT: i32 = LITE_LAYOUT;
 /// 2-Deck Basic only while they are offered.
 fn layout_offered(layout: i32) -> bool {
     if edition::LITE {
-        return layout == 0;
+        return LITE_LAYOUTS.contains(&layout);
     }
     (0..=LAST_LAYOUT).contains(&layout)
         && (layout != PREP_LAYOUT || PREP_OFFERED)
@@ -724,7 +728,7 @@ fn main() {
     // Picked before the window opens, from what happened last time.
     let graphics = Rc::new(graphics::choose(settings::config_dir().as_deref()));
     if let Err(e) = run(graphics.clone()) {
-        diagnostics::startup_failed(&e, graphics.pending());
+        diagnostics::startup_failed(&e, graphics.pending(), graphics.drawn());
         std::process::exit(1);
     }
 }
@@ -1343,6 +1347,10 @@ fn run(graphics: Rc<graphics::Choice>) -> Result<(), Box<dyn std::error::Error>>
             .map(|n| engine.note_input(n))
             .collect();
         c.set_note_sink(Some(std::sync::Arc::new(move |n, data| {
+            // While the Session shows in Jam, they play its picked track.
+            if session::play_keys(data) {
+                return;
+            }
             if let Some(Ok(mut n)) = notes.get(n).map(|n| n.lock()) {
                 n.send(data);
             }
@@ -1874,6 +1882,16 @@ fn run(graphics: Rc<graphics::Choice>) -> Result<(), Box<dyn std::error::Error>>
                         info.name, info.backend, info.device_type, info.driver, info.driver_info
                     );
                     diagnostics::set_graphics(format!("{} ({:?})", info.name, info.backend));
+                    graphics::watch(device);
+                    graphics::test_loss(device);
+                    // Set up again after the GPU was lost: what feeds the
+                    // displays comes over from the last device's.
+                    if let Some(old) = gpu.borrow_mut().take() {
+                        live = old.live;
+                        steps = old.steps;
+                        grooves = Some(old.grooves);
+                        knobs = Some(old.knobs);
+                    }
                     let renderer = WaveformRenderer::new(device, queue);
                     let make = |mode| WaveformView::new(device, mode, 1, 1);
                     *gpu.borrow_mut() = Some(Gpu {
@@ -2495,7 +2513,20 @@ fn run(graphics: Rc<graphics::Choice>) -> Result<(), Box<dyn std::error::Error>>
     // The DJ's interface scale, once the window knows its screen.
     ui_scale::install(&app, first_run);
     fit_to_screen(&app);
-    app.run()?;
+    // A GPU lost while openDJ runs (a driver reset, say) ends Slint's event
+    // loop; the window then starts its graphics again on a new device and
+    // the loop runs on, the audio playing throughout.
+    let mut recovery = graphics::Recovery::default();
+    loop {
+        match app.run() {
+            Ok(()) => break,
+            Err(e) if recovery.should_restart(&e, graphics_choice.drawn(), Instant::now()) => {
+                eprintln!("graphics: {e}");
+                recovery.restart(app.window())?;
+            }
+            Err(e) => return Err(e.into()),
+        }
+    }
     // The window's handlers still hold the engine and the controllers, so
     // nothing here is dropped until the very end of the process, when
     // Windows has already ended the other threads: a driver let go of then

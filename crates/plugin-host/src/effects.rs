@@ -210,6 +210,8 @@ pub enum Plugin {
     Au { id: String },
     /// A Pure Data patch (`.pd` file), run in libpd (helper feature `pd`).
     Pd { file: std::path::PathBuf },
+    /// One of openDJ's own instruments, by id ([`crate::fm::ID`]).
+    Builtin { id: String },
 }
 
 /// The test gain's "editor": an empty window of a set size, so the editor
@@ -364,6 +366,8 @@ pub fn load(
             "test-arp" => Ok(test(Box::<Arp>::default(), id, "Octaves", 1.0, 1.0)),
             _ => Err(format!("unknown effect {id:?}")),
         },
+        Plugin::Builtin { id } if id == crate::fm::ID => Ok(crate::fm::load(sample_rate)),
+        Plugin::Builtin { id } => Err(format!("unknown built-in instrument {id:?}")),
         #[cfg(feature = "formats")]
         Plugin::Clap { file, id } => crate::clap::load(file, id, sample_rate, max_frames, picks),
         #[cfg(feature = "formats")]
