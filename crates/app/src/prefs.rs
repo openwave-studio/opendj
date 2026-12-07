@@ -1564,53 +1564,6 @@ fn folder_list(
     }
 }
 
-/// A small outline of a controller for its row on Settings › Controllers,
-/// as Path commands in a 100 × 60 box: its picture's panels and controls
-/// when openDJ has one for the mapping, else a generic two-deck shape.
-fn controller_outline(mapping_file: Option<&str>) -> String {
-    use std::fmt::Write;
-    let Some(layout) = mapping_file.and_then(opendj_controllers::layout::Layout::for_file) else {
-        return "M 6 10 L 94 10 L 94 50 L 6 50 Z M 20 18 A 12 12 0 1 1 19.99 18 Z \
-                M 80 18 A 12 12 0 1 1 79.99 18 Z M 46 18 L 46 42 M 54 18 L 54 42"
-            .to_string();
-    };
-    let (w, h) = (layout.width.max(1.0), layout.height.max(1.0));
-    let scale = (100.0 / w).min(60.0 / h);
-    let (ox, oy) = ((100.0 - w * scale) / 2.0, (60.0 - h * scale) / 2.0);
-    let mut out = String::new();
-    let rect = |out: &mut String, x: f32, y: f32, rw: f32, rh: f32| {
-        let (x0, y0) = (ox + x * scale, oy + y * scale);
-        let (x1, y1) = (x0 + rw * scale, y0 + rh * scale);
-        let _ = write!(
-            out,
-            "M {x0:.1} {y0:.1} L {x1:.1} {y0:.1} L {x1:.1} {y1:.1} L {x0:.1} {y1:.1} Z "
-        );
-    };
-    for p in &layout.panels {
-        rect(&mut out, p[0], p[1], p[2], p[3]);
-    }
-    for p in &layout.parts {
-        if p.round {
-            let r = p.w.min(p.h) * scale / 2.0;
-            let (cx, cy) = (
-                ox + (p.x + p.w / 2.0) * scale,
-                oy + (p.y + p.h / 2.0) * scale,
-            );
-            let _ = write!(
-                out,
-                "M {:.1} {:.1} A {r:.1} {r:.1} 0 1 1 {:.1} {:.1} Z ",
-                cx,
-                cy - r,
-                cx - 0.01,
-                cy - r
-            );
-        } else {
-            rect(&mut out, p.x, p.y, p.w, p.h);
-        }
-    }
-    out.trim_end().to_string()
-}
-
 /// What an imported library is called in its list: the folder its file is
 /// in, as the app's own folder ("VirtualDJ"), or the file's name.
 fn library_name(p: &Path) -> String {

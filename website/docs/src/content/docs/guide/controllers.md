@@ -10,7 +10,8 @@ in. There's nothing to set up.
 mapping for, each with its mapping, **Edit** and **×**. To add another MIDI
 device, such as gear without a mapping, press **+** under the list and pick
 it in the new row; the computer's own ports (macOS's Network Session and IAC
-Driver) come last. **×** takes a controller off the list and stops using it
+Driver) come last. Under each name, a green light and **Connected** say it's
+plugged in and answering; in its place, a short note says what stops it. **×** takes a controller off the list and stops using it
 until you add it again.
 
 If a controller is missing or stops answering (after the computer slept, or a
@@ -57,10 +58,9 @@ The **Pioneer DDJ-FLX4** has a page of its own: [Pioneer DDJ-FLX4](controllers/d
 ## MIDI keyboards and decks
 
 A MIDI device with no mapping, such as a keyboard, plays the instrument
-plugin on a deck (see [Instruments](fx.md#instruments)). Its row in
-**Settings › Controllers** says **Plays instruments**. A controller running
+plugin on a deck (see [Instruments](fx.md#instruments)). A controller running
 a mapping never plays instruments. Neither do a keyboard's DAW or Mackie
-Control port (marked **DAW port: not used**), the computer's own ports, or
+Control port, the computer's own ports, or
 the MIDI side of an HID controller running its HID mapping (except a
 keyboard's, such as the Komplete Kontrol M32's, whose keys keep playing). To
 make any of them play instruments, pick **Play instruments** in its mapping

@@ -58,18 +58,12 @@ impl Prefs {
                         .map_or(0, |i| i + 2 + mappings.len()),
                 };
                 let on = choice != MappingChoice::Off;
-                // Only what needs the DJ: a problem, or no mapping.
-                let detail = match (&port.running, &port.mapping_file) {
-                    _ if !on => String::new(),
-                    (Some(_), _) => String::new(),
-                    _ if port.problem.is_some() => port.problem.clone().unwrap_or_default(),
-                    _ if port.keys => "Plays instruments".to_string(),
-                    (None, None) if routing::is_daw_port(&port.name) => {
-                        "DAW port: not used".to_string()
-                    }
-                    (None, None) => "No mapping found".to_string(),
-                    (None, Some(_)) => String::new(),
-                };
+                // Its second line only says it's connected (with a green
+                // light), or what stops it from working.
+                let detail = port
+                    .problem
+                    .clone()
+                    .unwrap_or_else(|| "Connected".to_string());
                 // Which deck it plays: Auto follows the instrument for
                 // devices that play instruments, as mapped for the rest.
                 let deck = routing::deck_choice(&port.name);
@@ -100,12 +94,6 @@ impl Prefs {
                     (false, None) if on && !port.hid => "Map it",
                     _ => "",
                 };
-                let file = port.mapping_file.clone().or_else(|| {
-                    mappings
-                        .iter()
-                        .find(|(n, _)| Some(n) == port.running.as_ref())
-                        .map(|(_, f)| f.clone())
-                });
                 PrefItem {
                     choices: strings(&choices),
                     chosen: chosen as i32,
@@ -113,7 +101,6 @@ impl Prefs {
                     chosen2: deck_chosen,
                     on,
                     action: action.into(),
-                    value: controller_outline(file.as_deref()).into(),
                     ..item(
                         &format!("controller:{}", port.name),
                         CONTROLLER,
