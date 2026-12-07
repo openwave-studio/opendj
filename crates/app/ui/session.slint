@@ -140,7 +140,7 @@ export global SessionUi {
     // A track's send to return `bus` (0 A, 1 B), 0..1.
     callback set-send(track: int, bus: int, level: float);
     // A drag from the Jam tree: the item it carries that a track takes
-    // (kind * 1000 + index, as the Jam tree's payload), or -1.
+    // (kind * 100000 + index, as the Jam tree's payload), or -1.
     pure callback track-item(data: data-transfer) -> int;
     // Puts item `item` (see track-item) on track `track`: an instrument
     // takes the place of the track's, an effect goes at the chain's end.
@@ -373,8 +373,9 @@ component TrackDrop inherits DropArea {
     in property <int> track;
     in property <bool> audio;
     pure function takes(item: int) -> bool {
-        // Instrument plugins (2) and MIDI effects (12) need a MIDI track.
-        item >= 0 && !(audio && (floor(item / 1000) == 2 || floor(item / 1000) == 12))
+        // Instrument plugins (2), their presets (5) and MIDI effects (12)
+        // need a MIDI track.
+        item >= 0 && !(audio && (floor(item / 100000) == 2 || floor(item / 100000) == 5 || floor(item / 100000) == 12))
     }
     can-drop(e) => { takes(SessionUi.track-item(e.data)) ? DragAction.copy : DragAction.none }
     changed has-drag => {
@@ -913,6 +914,14 @@ export component SessionGrid inherits Rectangle {
         border-color: Theme.accent;
         background: Theme.accent.with-alpha(0.12);
     }
+    // A name dialog closing takes its field away: the keys come back here
+    // (and on to the app's), or nothing would take them.
+    property <bool> asking-name: SessionUi.naming || SessionUi.renaming >= 0;
+    changed asking-name => {
+        if !asking-name {
+            track-keys.focus();
+        }
+    }
     // The track keys, while a track header was the last thing clicked:
     // ⌘X ⌘C ⌘V ⌘D, Delete, ⌘R, and ⌘T / ⇧⌘T insert an audio / MIDI
     // track. Other keys go on to the app's.
@@ -1043,7 +1052,7 @@ export component SessionGrid inherits Rectangle {
                     border-width: 1px;
                     border-color: Theme.lilac;
                     background: Look.well;
-                    TextInput {
+                    rename-input := TextInput {
                         x: 8px;
                         width: parent.width - 16px;
                         text: SessionUi.tracks[SessionUi.renaming].name;
@@ -1064,6 +1073,18 @@ export component SessionGrid inherits Rectangle {
                             reject
                         }
                     }
+                }
+            }
+            // Focus again once the menu that opened this has closed (see
+            // the Save dialog below).
+            property <bool> settle: true;
+            Timer {
+                interval: 60ms;
+                running: settle;
+                triggered => {
+                    settle = false;
+                    rename-input.focus();
+                    rename-input.select-all();
                 }
             }
         }
@@ -1121,6 +1142,19 @@ export component SessionGrid inherits Rectangle {
                     spacing: 6px;
                     SwitchPill { text: "Cancel"; font-size: 11px; on: false; clicked => { SessionUi.naming = false; } }
                     SwitchPill { text: "Save"; font-size: 11px; on: true; clicked => { SessionUi.save-named(name-input.text); } }
+                }
+            }
+            // The menu or key that opened this hands focus back when it
+            // closes, after init: take it again so the name can be typed
+            // straight away.
+            property <bool> settle: true;
+            Timer {
+                interval: 60ms;
+                running: settle;
+                triggered => {
+                    settle = false;
+                    name-input.focus();
+                    name-input.select-all();
                 }
             }
         }
@@ -1305,21 +1339,44 @@ component DeviceCard inherits Rectangle {
                 overflow: elide;
                 horizontal-stretch: 1;
             }
-            if device.kind != "Built-in" && device.kind != "": Text {
-                text: device.kind;
-                color: Look.faint;
-                font-size: 9px;
-                font-weight: 700;
-                vertical-alignment: center;
+            // The plug-in's format, as a small dark chip readable on any tint.
+            if device.kind != "Built-in" && device.kind != "": VerticalLayout {
+                alignment: center;
+                Rectangle {
+                    height: 14px;
+                    border-radius: 3px;
+                    background: #00000066;
+                    HorizontalLayout {
+                        padding-left: 4px;
+                        padding-right: 4px;
+                        Text {
+                            text: device.kind;
+                            color: Theme.text.with-alpha(0.85);
+                            font-size: 9px;
+                            font-weight: 700;
+                            vertical-alignment: center;
+                        }
+                    }
+                }
             }
+            // Opens the plug-in's own window: a box with an arrow out of it.
             if device.plugin: Rectangle {
                 width: 18px;
-                Text { text: "⧉"; color: wta.has-hover ? Theme.text : Look.dim; font-size: 12px; }
+                Path {
+                    width: 11px;
+                    height: 11px;
+                    viewbox-width: 13;
+                    viewbox-height: 13;
+                    commands: "M 5.5 1.5 L 1.5 1.5 L 1.5 11.5 L 11.5 11.5 L 11.5 7.5 M 7.5 1.5 L 11.5 1.5 L 11.5 5.5 M 11.5 1.5 L 5.5 7.5";
+                    stroke: wta.has-hover ? Theme.text : Theme.text.with-alpha(0.7);
+                    stroke-width: 1.5px;
+                    fill: transparent;
+                }
                 wta := TouchArea { mouse-cursor: pointer; clicked => { SessionUi.device-window(index); } }
             }
             Rectangle {
                 width: 16px;
-                Text { text: "×"; color: xta.has-hover ? Theme.text : Look.dim; font-size: 13px; }
+                Text { text: "×"; color: xta.has-hover ? Theme.text : Theme.text.with-alpha(0.7); font-size: 13px; }
                 xta := TouchArea { mouse-cursor: pointer; clicked => { SessionUi.device-remove(index); } }
             }
         }

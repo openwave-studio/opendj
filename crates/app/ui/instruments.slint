@@ -991,6 +991,8 @@ component JamCategory inherits Rectangle {
     in property <string> icon;
     in property <color> tint;
     in property <bool> show-count: true;
+    // Room on the right for a button the row carries (Favorites' reset).
+    in property <length> trailing;
     property <bool> on: InstrumentsUi.category == category;
     property <int> count: category < InstrumentsUi.category-counts.length ? InstrumentsUi.category-counts[category] : 0;
     callback clicked();
@@ -999,7 +1001,7 @@ component JamCategory inherits Rectangle {
     background: on ? Theme.segment-pick : cat-ta.has-hover ? Theme.n-ffffff10 : transparent;
     HorizontalLayout {
         padding-left: 6px;
-        padding-right: 6px;
+        padding-right: 6px + trailing;
         spacing: 7px;
         VerticalLayout {
             alignment: center;
@@ -1171,6 +1173,7 @@ export component JamColumn inherits Rectangle {
                     label: "Favorites";
                     icon: "M 8 2 L 9.8 6 L 14 6.4 L 10.8 9.2 L 11.8 13.5 L 8 11.2 L 4.2 13.5 L 5.2 9.2 L 2 6.4 L 6.2 6 Z";
                     tint: Theme.lilac-text;
+                    trailing: InstrumentsUi.category == 0 ? 20px : 0px;
                     clicked => { column-keys.focus(); InstrumentsUi.set-category(0); }
                     // Reset favorites, while Favorites shows.
                     if InstrumentsUi.category == 0: Rectangle {

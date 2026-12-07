@@ -1262,7 +1262,44 @@ fn start(app: &AppWindow, opened: Opened, rate: f64) {
 }
 
 /// Reads the studio's slot states, progress and meters into the grid.
+/// The Session track MIDI keyboards play while the Session shows in Jam:
+/// its controls and the picked track. None: they play the instrument deck.
+static KEYS: std::sync::Mutex<Option<(Arc<Controls>, usize)>> = std::sync::Mutex::new(None);
+
+/// Plays a MIDI keyboard's message on the picked Session track, if the
+/// Session is showing with a MIDI track picked. Called on the MIDI thread.
+pub(crate) fn play_keys(data: [u8; 3]) -> bool {
+    let Ok(keys) = KEYS.lock() else {
+        return false;
+    };
+    let Some((c, t)) = keys.as_ref() else {
+        return false;
+    };
+    match (data[0] & 0xF0, data[2]) {
+        (0x90, v) if v > 0 => c.note(*t, data[1] & 0x7F, f32::from(v) / 127.0),
+        (0x80 | 0x90, _) => c.note(*t, data[1] & 0x7F, 0.0),
+        _ => c.midi(*t, data),
+    }
+    true
+}
+
+fn set_keys(keys: Option<(Arc<Controls>, usize)>) {
+    if let Ok(mut k) = KEYS.lock() {
+        let same = match (&*k, &keys) {
+            (Some((a, x)), Some((b, y))) => Arc::ptr_eq(a, b) && x == y,
+            (None, None) => true,
+            _ => false,
+        };
+        if !same {
+            *k = keys;
+        }
+    }
+}
+
 fn tick(app: &AppWindow) {
+    if RUNNING.with(|r| r.borrow().is_none()) {
+        set_keys(None);
+    }
     with_running(|r| {
         // Edits the audio thread let go of are freed here.
         while r.trash.pop().is_ok() {}
@@ -1363,6 +1400,12 @@ fn tick(app: &AppWindow) {
             .ok()
             .unwrap_or_else(|| c.selected_track())
             .min(r.tracks.saturating_sub(1));
+        // MIDI keyboards play the picked MIDI track while the Session shows.
+        let midi = c
+            .tracks()
+            .get(picked)
+            .is_some_and(|t| t.sound != Sound::Audio);
+        set_keys((ui.get_shown() && midi).then(|| (c.clone(), picked)));
         if changed || r.checked == 0 || r.device_track != Some(picked) {
             ui.set_device_track(picked as i32);
             r.show_devices(picked);

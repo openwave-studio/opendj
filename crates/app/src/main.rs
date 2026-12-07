@@ -1334,6 +1334,10 @@ fn run(graphics: Rc<graphics::Choice>) -> Result<(), Box<dyn std::error::Error>>
     if let Some(c) = &controllers {
         let notes = engine.note_input();
         c.set_note_sink(Some(std::sync::Arc::new(move |data| {
+            // While the Session shows in Jam, they play its picked track.
+            if session::play_keys(data) {
+                return;
+            }
             if let Ok(mut n) = notes.lock() {
                 n.send(data);
             }

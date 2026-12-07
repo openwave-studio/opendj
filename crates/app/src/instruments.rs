@@ -53,6 +53,10 @@ const FX_PLUGIN: i32 = 11;
 /// One of the Session's MIDI effects, by its place in [`midi_effects`].
 const MIDI_FX: i32 = 12;
 
+/// Session track items: `kind * TRACK_ITEM + index` (see the Session's
+/// `TrackDrop`, which reads the kind back the same way).
+const TRACK_ITEM: i32 = 100_000;
+
 fn payload(kind: i32, index: i32) -> String {
     format!("{LIVE_PAYLOAD}{kind}:{index}")
 }
@@ -65,19 +69,54 @@ fn parse(text: &str) -> Option<i32> {
 }
 
 /// The item a drag's text names that a Session track takes (an instrument
-/// plugin, or an audio or MIDI effect), as `kind * 1000 + index`.
+/// plugin, a plugin preset, or an audio or MIDI effect), as
+/// `kind * TRACK_ITEM + index` (preset libraries run to thousands).
 pub(crate) fn parse_for_track(text: &str) -> Option<i32> {
     let (kind, index) = text.strip_prefix(LIVE_PAYLOAD)?.split_once(':')?;
     let (kind, index): (i32, i32) = (kind.parse().ok()?, index.parse().ok()?);
-    ([PLUGIN, FX, FX_PLUGIN, MIDI_FX].contains(&kind) && (0..1000).contains(&index))
-        .then_some(kind * 1000 + index)
+    if !(0..TRACK_ITEM).contains(&index) {
+        return None;
+    }
+    // A preset: only a plugin's sound a track can load (not a Groove Box's).
+    let preset_ok = || {
+        STATE.with_borrow(|s| {
+            s.presets.get(index as usize).is_some_and(|p| {
+                p.instrument != GROOVE
+                    && p.reference.is_empty()
+                    && s.plugins.iter().any(|x| x.key == p.instrument)
+            })
+        })
+    };
+    let ok = [PLUGIN, FX, FX_PLUGIN, MIDI_FX].contains(&kind) || kind == PRESET && preset_ok();
+    ok.then_some(kind * TRACK_ITEM + index)
 }
 
-/// The device item `kind * 1000 + index` puts on a Session track: a
+/// The `loaded_effect` number a Jam tree effect a drag's text names loads
+/// into a deck FX slot: a ticked effect plugin (or Pd effect), listed after
+/// the built-in effects in the same order, or a Session effect the decks
+/// have too (Reverb, Chorus...).
+pub(crate) fn deck_effect(text: &str) -> Option<i32> {
+    let (kind, index) = text.strip_prefix(LIVE_PAYLOAD)?.split_once(':')?;
+    let (kind, index): (i32, usize) = (kind.parse().ok()?, index.parse().ok()?);
+    let builtin = opendj_engine::AVAILABLE_EFFECTS;
+    let n = match kind {
+        FX_PLUGIN => {
+            STATE.with_borrow(|s| (index < s.effects.len()).then_some(builtin.len() + index))?
+        }
+        FX => {
+            let name = *session_effects().get(index)?;
+            builtin.iter().position(|b| *b == name)?
+        }
+        _ => return None,
+    };
+    i32::try_from(n + 1).ok()
+}
+
+/// The device item `kind * TRACK_ITEM + index` puts on a Session track: a
 /// plug-in (run in its helper) or one of the Session's built-in devices.
 /// None for an item a track doesn't take (a Pd effect, say).
 pub fn track_device(item: i32) -> Option<DeviceInfo> {
-    let (kind, index) = (item / 1000, usize::try_from(item % 1000).ok()?);
+    let (kind, index) = (item / TRACK_ITEM, usize::try_from(item % TRACK_ITEM).ok()?);
     let built_in = |name: &str| {
         let (name, settings) = opendj_studio_engine::devices::catalog()
             .into_iter()
@@ -98,6 +137,17 @@ pub fn track_device(item: i32) -> Option<DeviceInfo> {
         FX_PLUGIN => {
             let f = s.effects.get(index)?;
             plugin_device(&f.key, &f.name, &f.maker, &f.format, false)
+        }
+        // Its plugin, starting with the preset's sound.
+        PRESET => {
+            let preset = s.presets.get(index)?;
+            let p = s.plugins.iter().find(|p| p.key == preset.instrument)?;
+            let mut device = plugin_device(&p.key, &p.base, &p.maker, p.format, true)?;
+            let sound = presets::sound_of(preset)?;
+            if let Some(plugin) = device.plugin.as_mut() {
+                plugin.state = Some(std::sync::Arc::new(sound));
+            }
+            Some(device)
         }
         FX => built_in(session_effects().get(index)?),
         MIDI_FX => built_in(midi_effects().get(index)?),
@@ -380,6 +430,12 @@ pub fn install(app: &AppWindow) {
     });
     ui.on_payload(|kind, index| DataTransfer::from(SharedString::from(payload(kind, index))));
     ui.on_item(|data| data.plain_text().ok().and_then(|t| parse(&t)).unwrap_or(-1));
+    app.global::<crate::EffectList>().on_dragged_effect(|data| {
+        data.plain_text()
+            .ok()
+            .and_then(|t| deck_effect(&t))
+            .unwrap_or(0)
+    });
     let weak = app.as_weak();
     ui.on_open_settings(move |page, tab| {
         if let Some(app) = weak.upgrade() {
@@ -1922,20 +1978,26 @@ mod tests {
 
     #[test]
     fn tracks_take_plugins_and_effects() {
-        assert_eq!(parse_for_track(&payload(PLUGIN, 3)), Some(2003));
-        assert_eq!(parse_for_track(&payload(MIDI_FX, 0)), Some(12000));
+        assert_eq!(
+            parse_for_track(&payload(PLUGIN, 3)),
+            Some(2 * TRACK_ITEM + 3)
+        );
+        assert_eq!(parse_for_track(&payload(MIDI_FX, 0)), Some(12 * TRACK_ITEM));
         assert_eq!(parse_for_track(&payload(KIT, 0)), None, "a deck's");
         let reverb = session_effects()
             .iter()
             .position(|n| *n == "Reverb")
             .unwrap();
-        let d = track_device(FX * 1000 + reverb as i32).unwrap();
+        let d = track_device(FX * TRACK_ITEM + reverb as i32).unwrap();
+        // Decks have a Reverb too: it drops onto a deck FX slot.
+        assert_eq!(deck_effect(&payload(FX, reverb as i32)), Some(2));
+        assert_eq!(deck_effect(&payload(PLUGIN, 0)), None, "an instrument");
         assert!(d.builtin.is_some() && d.plugin.is_none());
         let arp = midi_effects()
             .iter()
             .position(|n| *n == "Arpeggiator")
             .unwrap();
-        let d = track_device(MIDI_FX * 1000 + arp as i32).unwrap();
+        let d = track_device(MIDI_FX * TRACK_ITEM + arp as i32).unwrap();
         assert!(opendj_studio_engine::control::is_midi_effect(&d));
         let d = plugin_device("vst3:/p/Synth.vst3#ABCD", "Synth", "Me", "VST3", true).unwrap();
         let p = d.plugin.unwrap();

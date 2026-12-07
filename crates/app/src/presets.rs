@@ -864,6 +864,19 @@ fn body(instrument: &str, instrument_name: &str) -> Map<String, Value> {
     m
 }
 
+/// The plugin sound `preset` holds, as the plugin host loads it, for a
+/// Session track. None for a Groove Box preset or one the plugin lists
+/// itself (loaded by its reference, which a track can't take yet).
+pub(crate) fn sound_of(preset: &Preset) -> Option<Vec<u8>> {
+    if preset.instrument == GROOVE || !preset.reference.is_empty() {
+        return None;
+    }
+    if preset.from_plugin {
+        return file_state(preset).ok();
+    }
+    plugin_state(&read(&preset.path).ok()?).ok()
+}
+
 /// The sound a plugin preset's body holds.
 fn plugin_state(body: &Map<String, Value>) -> Result<Vec<u8>, String> {
     let text = body["state"].as_str().ok_or("the preset holds no sound")?;

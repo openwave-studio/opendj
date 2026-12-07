@@ -522,6 +522,28 @@ component FxControls inherits HorizontalLayout {
     }
 }
 
+// Takes an effect dragged from the Jam tree into slot `fx`, switched on,
+// and rings the slot while one is over it.
+component FxDrop inherits DropArea {
+    in property <string> fx;
+    property <int> loaded-index: Controls.resolve(fx, "loaded_effect");
+    property <int> enabled-index: Controls.resolve(fx, "enabled");
+    can-drop(e) => { EffectList.dragged-effect(e.data) > 0 ? DragAction.copy : DragAction.none }
+    dropped(e) => {
+        if EffectList.dragged-effect(e.data) > 0 {
+            Controls.set-value(loaded-index, EffectList.dragged-effect(e.data));
+            Controls.set-value(enabled-index, 1);
+        }
+        DragAction.copy
+    }
+    if root.has-drag: Rectangle {
+        border-width: 2px;
+        border-radius: 4px;
+        border-color: Theme.accent;
+        background: Theme.accent.with-alpha(0.08);
+    }
+}
+
 // 2-Deck: one effect as a cell of two rows: the power button and the
 // name pill, then its bands, its controls and D/W.
 component FxCell inherits Rectangle {
@@ -534,6 +556,8 @@ component FxCell inherits Rectangle {
     horizontal-stretch: 1;
     min-width: 0px;
     preferred-width: 0px;
+    // Under the controls, which let drags through to it.
+    FxDrop { fx: root.fx; }
     VerticalLayout {
         padding-top: 6px;
         padding-bottom: 4px;
@@ -562,12 +586,15 @@ component FxStack inherits Rectangle {
     VerticalLayout {
         padding-top: 2px;
         padding-bottom: 2px;
-        for i in 3: FxControls {
+        for i in 3: Rectangle {
             vertical-stretch: 1;
-            fx: "[EffectRack1_EffectUnit" + (deck + 1) + "_Effect" + (i + 1) + "]";
-            title: "Deck " + (root.deck + 1) + " · FX " + (i + 1);
-            tint: Theme.accent;
-            with-name: true;
+            FxDrop { fx: "[EffectRack1_EffectUnit" + (deck + 1) + "_Effect" + (i + 1) + "]"; }
+            FxControls {
+                fx: "[EffectRack1_EffectUnit" + (deck + 1) + "_Effect" + (i + 1) + "]";
+                title: "Deck " + (root.deck + 1) + " · FX " + (i + 1);
+                tint: Theme.accent;
+                with-name: true;
+            }
         }
     }
 }
