@@ -513,17 +513,13 @@ pub const APP_ITEMS: &[Entry] = &[
 ];
 
 /// Whether this build has `action`: openDJ Lite leaves out the remote,
-/// Live sets, the karaoke screen, exports other than M3U8 and the
-/// update check (the App Store updates it).
+/// the karaoke screen, exports other than M3U8 and the update check (the
+/// App Store updates it).
 fn in_edition(action: Action) -> bool {
     !crate::edition::LITE
         || !matches!(
             action,
-            Action::OpenLiveSet
-                | Action::NewSession
-                | Action::SaveSession
-                | Action::SaveSessionAs
-                | Action::Remote
+            Action::Remote
                 | Action::ExportUsb
                 | Action::ExportSpotify
                 | Action::ExportRekordboxXml

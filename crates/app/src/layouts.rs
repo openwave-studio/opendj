@@ -61,10 +61,6 @@ const START: [i32; 4] = [1, 0, 2, 3];
 /// Whether layout `l` exists and is offered (Prep and 2-Deck Basic only
 /// while they are).
 fn offered(l: i32) -> bool {
-    // Lite has 2-Deck and Player for now (4-Deck and Jam come later).
-    if crate::edition::LITE {
-        return crate::LITE_LAYOUTS.contains(&l);
-    }
     ALL.iter().any(|&(n, _, _)| n == l)
         && (l != crate::PREP_LAYOUT || crate::PREP_OFFERED)
         && (l != crate::LITE_LAYOUT || crate::LITE_OFFERED)

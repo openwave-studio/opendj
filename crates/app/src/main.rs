@@ -636,17 +636,12 @@ pub(crate) const LITE_LAYOUT: i32 = 4;
 /// layouts are redone: the code stays, the menu, its chooser and
 /// controllers leave it out, and a saved 2-Deck Basic opens 2-Deck.
 pub(crate) const LITE_OFFERED: bool = false;
-/// The layouts openDJ Lite offers: 2-Deck and Player.
-pub(crate) const LITE_LAYOUTS: [i32; 2] = [0, 1];
 /// The last layout the menu and controllers can pick.
 const LAST_LAYOUT: i32 = LITE_LAYOUT;
 
 /// Whether `layout` is one the menu and controllers offer: Prep and
 /// 2-Deck Basic only while they are offered.
 fn layout_offered(layout: i32) -> bool {
-    if edition::LITE {
-        return LITE_LAYOUTS.contains(&layout);
-    }
     (0..=LAST_LAYOUT).contains(&layout)
         && (layout != PREP_LAYOUT || PREP_OFFERED)
         && (layout != LITE_LAYOUT || LITE_OFFERED)
