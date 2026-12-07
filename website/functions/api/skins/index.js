@@ -2,6 +2,7 @@
 //   ?q=<words>      in the name, description or author
 //   ?tag=<tag>      one of SKIN_TAGS
 //   ?author=<login> one author's
+//   ?app=opendj|studio one app's skins
 //   ?sort=stars|downloads|new|updated (default stars)
 //   ?page=N (48 a page)
 // POST /api/skins: a skin or a new version of one (multipart: file (the
@@ -51,6 +52,12 @@ export const onRequestGet = handle(async ({ request, env }) => {
     if (!SKIN_TAGS.includes(tag)) throw new HttpError(400, "That isn't a tag.");
     where.push("EXISTS (SELECT 1 FROM json_each(s.tags) WHERE value = ?)");
     binds.push(tag);
+  }
+  // ?app=opendj or ?app=studio: skins for one app (Studio's carry the studio tag).
+  const app = url.searchParams.get("app");
+  if (app) {
+    if (app !== "opendj" && app !== "studio") throw new HttpError(400, "app is opendj or studio.");
+    where.push(`${app === "studio" ? "" : "NOT "}EXISTS (SELECT 1 FROM json_each(s.tags) WHERE value = 'studio')`);
   }
   const author = url.searchParams.get("author");
   if (author) {
@@ -156,7 +163,7 @@ export const onRequestPost = handle(async ({ request, env }) => {
 export function refusals(report) {
   if (!report.ok) return report.errors.length ? report.errors : ["The skin can't be read."];
   const out = [];
-  if (report.app !== "opendj") out.push("The gallery takes openDJ skins for now (app = \"opendj\").");
+  if (report.app !== "opendj" && report.app !== "studio") out.push("A skin is for openDJ or openDJ Studio (app = \"opendj\" or \"studio\").");
   if (!/^[a-z0-9][a-z0-9._-]{0,79}$/.test(report.id)) {
     out.push("skin.toml: give the skin an id of lower-case letters, digits, dots and dashes.");
   }

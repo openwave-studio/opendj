@@ -8547,6 +8547,7 @@ dependencies = [
  "opendj-library",
  "opendj-plugin-host",
  "opendj-push",
+ "opendj-skin",
  "opendj-studio-engine",
  "png 0.18.1",
  "rfd",

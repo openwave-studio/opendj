@@ -12,7 +12,7 @@
 //!   length of its JSON report, which `report_ptr()` points at until the
 //!   next call.
 
-use opendj_skin::{builtin, resolve_style, resolve_with, Skin, BASES, LILAC, NAMES, STYLE_NAMES};
+use opendj_skin::{palette, resolve_in, resolve_style, Skin, LILAC, STYLE_NAMES};
 use serde_json::{json, Map, Value};
 
 /// Tokens the gallery's drawn previews use, beside the base colours.
@@ -53,23 +53,67 @@ pub fn report(bytes: &[u8]) -> Value {
     }
 }
 
+/// The Studio token drawn for each preview token: the gallery draws every
+/// skin in the same picture.
+const STUDIO_PREVIEW: [(&str, &str); 15] = [
+    ("background", "bg"),
+    ("panel", "panel"),
+    ("card", "slot"),
+    ("panel-raised", "panel-2"),
+    ("pill", "slot"),
+    ("border", "line"),
+    ("text", "text"),
+    ("text-dim", "dim"),
+    ("selection", "select"),
+    ("deck1", "playing"),
+    ("deck2", "queued"),
+    ("deck3", "effect"),
+    ("deck4", "return-b"),
+    ("wave-well", "grid-bg"),
+    ("knob-arc", "accent"),
+];
+
 fn described(skin: &Skin) -> Value {
+    let pal = palette(&skin.app);
     let schemes: Vec<Value> = skin
         .schemes
         .iter()
         .map(|sc| {
-            let colors = resolve_with(builtin(), sc.light, LILAC, &sc.over);
+            let colors = resolve_in(&pal, sc.light && pal.light, LILAC, &sc.over);
             // The accent isn't a token in the table: it's the scheme's own.
             let accent = sc.over.base.get("accent").copied().unwrap_or(LILAC);
             let at = |n: &str| {
                 if n == "accent" {
                     return Some(hex(accent));
                 }
-                NAMES.iter().position(|x| *x == n).map(|i| hex(colors[i]))
+                let n = match pal.app {
+                    "studio" => STUDIO_PREVIEW
+                        .iter()
+                        .find(|(p, _)| *p == n)
+                        .map_or(n, |(_, t)| *t),
+                    _ => n,
+                };
+                if n == "accent" {
+                    return Some(hex(accent));
+                }
+                pal.names
+                    .iter()
+                    .position(|x| *x == n)
+                    .map(|i| hex(colors[i]))
             };
-            let bases: Map<String, Value> = BASES
+            let tok = |t: &str| {
+                if t == "accent" {
+                    return Some(hex(accent));
+                }
+                pal.names
+                    .iter()
+                    .position(|x| *x == t)
+                    .map(|i| hex(colors[i]))
+            };
+            let bases: Map<String, Value> = pal
+                .bases
                 .iter()
-                .filter_map(|(b, t)| Some((b.to_string(), Value::from(at(t)?))))
+                .filter_map(|(b, t)| Some((b.to_string(), Value::from(tok(t)?))))
                 .collect();
             let preview: Map<String, Value> = PREVIEW
                 .iter()
@@ -81,7 +125,7 @@ fn described(skin: &Skin) -> Value {
                 .zip(style)
                 .map(|(n, v)| (n.to_string(), json!(v)))
                 .collect();
-            let low: Vec<Value> = opendj_skin::low_contrast(&colors)
+            let low: Vec<Value> = opendj_skin::low_contrast_in(&pal, &colors)
                 .into_iter()
                 .map(|(t, b, r)| json!({ "text": t, "on": b, "ratio": (r * 10.0).round() / 10.0 }))
                 .collect();

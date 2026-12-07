@@ -67,6 +67,22 @@ Hold **Shift** while openDJ starts (on macOS and Windows), or start it with
 `--default-skin`, and it opens with the built-in look for that run. A skin
 that has been removed falls back to the built-in Dark or Light.
 
+## Skins for openDJ Studio
+
+openDJ Studio reads the same Skins folder. A skin for Studio says
+`app = "studio"` in its `skin.toml`; openDJ lists only its own skins and
+Studio only its own, so one folder holds both. **Skin** in Studio's top bar
+lists **Built-in**, each Studio skin and scheme, and **Show Skins Folder**.
+Studio comes with one sample, **Ink**: blue-black with a coral accent.
+
+A Studio scheme uses the same `[base-colors]` as an openDJ one, except
+the deck colours, which Studio doesn't have. Its `[colors]` take Studio's
+token names, listed under openDJ Studio in the
+[token reference](../dev/skin-tokens.md). Studio is Dark only for now, and
+of `[style]` it reads `radius`. Studio picks up an edited scheme within two
+seconds, and `opendj skin validate` checks a Studio skin against Studio's
+tokens.
+
 ## My tweaks
 
 **My tweaks**, under the skins, changes any skin a little without editing

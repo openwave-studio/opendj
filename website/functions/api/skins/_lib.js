@@ -13,7 +13,7 @@ export const MAX_COMMENT = 2000;
 
 // Tags a skin can carry. dark, light and high-contrast come from its
 // schemes; the author picks the others.
-export const SKIN_TAGS = ["dark", "light", "high-contrast", "daylight", "color-blind"];
+export const SKIN_TAGS = ["studio", "dark", "light", "high-contrast", "daylight", "color-blind"];
 export const AUTHOR_TAGS = ["daylight", "color-blind"];
 
 // Open licences only: CC0, CC BY, CC BY-SA, GPL, MIT, OFL (fonts), as SPDX
@@ -88,6 +88,8 @@ export function look(report) {
 // Tags from the schemes, plus the author's own picks.
 export function tagsFor(report, picked) {
   const tags = new Set();
+  // openDJ Studio's skins (add-studio-skins); openDJ's Get skins leaves them out.
+  if (report.app === "studio") tags.add("studio");
   for (const s of report.schemes) {
     tags.add(s.base);
     if (/contrast/i.test(s.name)) tags.add("high-contrast");

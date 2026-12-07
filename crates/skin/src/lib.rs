@@ -9,17 +9,19 @@ mod apply;
 mod base;
 mod check;
 mod pack;
+mod studio;
+mod studio_apply;
 mod style;
 mod tweaks;
 
-pub use base::{resolve_with, shift, Overrides, BASES};
+pub use base::{resolve_in, resolve_with, shift, Overrides, BASES};
 pub use check::{
-    contrast, line_of, low_contrast, renamed, validate, Report, CONTRAST_PAIRS, MAX_PREVIEW,
-    MIN_CONTRAST, RENAMED,
+    contrast, line_of, low_contrast, low_contrast_in, renamed, validate, Report, CONTRAST_PAIRS,
+    MAX_PREVIEW, MIN_CONTRAST, RENAMED,
 };
 pub use pack::{
-    bundled, bundled_files, load, load_zip_bytes, parse_scheme, scan, scheme_text, Scheme, Skin,
-    EXTENSION, MAX_ZIP, SKIN_API,
+    bundled, bundled_files, bundled_for, load, load_zip_bytes, parse_scheme, parse_scheme_in, scan,
+    scheme_text, Scheme, Skin, EXTENSION, MAX_ZIP, SKIN_API,
 };
 pub use style::{builtin_style, parse_style, resolve_style, STYLE_NAMES};
 pub use tweaks::{adjust, parse_tweaks, tweaks_text, value_text, Tweak, Tweaks, BUILTIN_ID};
@@ -27,6 +29,46 @@ pub use tweaks::{adjust, parse_tweaks, tweaks_text, value_text, Tweak, Tweaks, B
 pub use apply::NAMES;
 use slint::Color;
 use std::collections::HashMap;
+pub use studio::{studio_table, STUDIO_BASES, STUDIO_CONTRAST_PAIRS, STUDIO_NAMES};
+
+/// One app's tokens: openDJ's or openDJ Studio's. Skins say which with
+/// `app` in skin.toml.
+pub struct Palette {
+    /// `opendj` or `studio`.
+    pub app: &'static str,
+    /// Every token, in the order the app's setter macro sets them.
+    pub names: &'static [&'static str],
+    pub table: &'static HashMap<String, Token>,
+    /// The base colours the app uses, and the token each sets.
+    pub bases: &'static [(&'static str, &'static str)],
+    /// Text and the background it's checked against.
+    pub contrast: &'static [(&'static str, &'static str)],
+    /// Whether the app has a Light appearance.
+    pub light: bool,
+}
+
+/// The palette for a skin's `app`; openDJ's for any other value.
+pub fn palette(app: &str) -> Palette {
+    if app == "studio" {
+        Palette {
+            app: "studio",
+            names: &STUDIO_NAMES,
+            table: studio_table(),
+            bases: &STUDIO_BASES,
+            contrast: &STUDIO_CONTRAST_PAIRS,
+            light: false,
+        }
+    } else {
+        Palette {
+            app: "opendj",
+            names: &NAMES,
+            table: builtin(),
+            bases: &BASES,
+            contrast: &CONTRAST_PAIRS,
+            light: true,
+        }
+    }
+}
 
 /// The accent the built-in skin is drawn around, Electric Lilac.
 pub const LILAC: Color = Color::from_rgb_u8(0xb6, 0x9c, 0xff);
