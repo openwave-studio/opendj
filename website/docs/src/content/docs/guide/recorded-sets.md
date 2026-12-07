@@ -68,6 +68,14 @@ for echoes and reverbs to ring out. Muted tracks, such as the
 Reference, are left out. Tracks with plug-ins are silent in an export for
 now.
 
+Before it asks where to save, Export Audio asks for the loudness: **As
+mixed**, or a target for where the mix is going (**Streaming −14**,
+**Podcasts −16** or **Club −9** LUFS). With a target, Studio measures the
+mix, brings it to that loudness and keeps its peaks under −1 dBTP; the
+status line says if that took heavy limiting. The set's locators become
+chapters beside the file: a `.cue` sheet, a tracklist to paste into
+Mixcloud, and YouTube chapters for a video's description.
+
 **File › Export Ableton Live Set…** writes the Arrangement as an `.als`
 set that Ableton Live 11 and 12 open, so you can finish a mix there. Each
 deck's track comes across with its clips (warped and looped as in

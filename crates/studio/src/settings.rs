@@ -130,6 +130,20 @@ pub fn save_mix_bars(bars: u32) {
     save("mix_bars", json!(bars));
 }
 
+/// The loudness Export Audio last used: 0 as mixed, else 1 + a preset of
+/// `opendj_engine::set_fixes::LOUDNESS_PRESETS`.
+pub fn export_loudness() -> usize {
+    let own = read(config_dir().map(|d| d.join("studio.json")));
+    own["export_loudness"]
+        .as_u64()
+        .map_or(0, |n| n as usize)
+        .min(opendj_engine::set_fixes::LOUDNESS_PRESETS.len())
+}
+
+pub fn save_export_loudness(pick: usize) {
+    save("export_loudness", json!(pick));
+}
+
 /// Sets `key` in `studio.json`, keeping anything else there.
 fn save(key: &str, value: Value) {
     let Some(dir) = config_dir() else {

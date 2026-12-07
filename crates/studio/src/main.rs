@@ -135,8 +135,20 @@ fn main() {
         // A set or recording's Arrangement to a WAV file, without the window.
         Some("--export-audio") => {
             let (Some(set), Some(out)) = (args.get(1), args.get(2)) else {
-                eprintln!("--export-audio needs a set or recording and a .wav file");
+                eprintln!(
+                    "--export-audio needs a set or recording and a .wav file (then --lufs <target> for a loudness target)"
+                );
                 std::process::exit(2);
+            };
+            let loudness = match (args.get(3).map(String::as_str), args.get(4)) {
+                (Some("--lufs"), Some(v)) => match v.parse::<f64>() {
+                    Ok(l) => Some((l, -1.0)),
+                    Err(_) => {
+                        eprintln!("--lufs needs a number, such as -14");
+                        std::process::exit(2);
+                    }
+                },
+                _ => None,
             };
             let opened = match open_set(std::path::Path::new(set)) {
                 Ok(o) => o,
@@ -153,9 +165,18 @@ fn main() {
                     .doc
                     .main_volume
                     .unwrap_or(opendj_studio_engine::recording::fader_position(1.0)),
+                loudness,
             };
             match export::render(job, std::path::Path::new(out), &|_| {}) {
-                Ok(seconds) => println!("wrote {out}: {seconds:.1} s"),
+                Ok(x) => {
+                    println!("wrote {out}: {:.1} s", x.seconds);
+                    if let Some(l) = x.lufs {
+                        println!("loudness {l:.1} LUFS, limiting {:.1} dB", x.limiting_db);
+                    }
+                    for c in &x.chapters {
+                        println!("wrote {}", c.display());
+                    }
+                }
                 Err(e) => {
                     eprintln!("{e}");
                     std::process::exit(1);
@@ -862,18 +883,30 @@ fn ui(
                     }
                 }
                 5 => win.invoke_open_path(NEW_MIX.into()),
-                // Export Audio…: the Arrangement to a WAV file.
+                // Export Audio…: first its loudness, then (8) where.
                 6 => {
+                    if export::song_end(&c.snapshot()) <= 0.0 {
+                        *n.borrow_mut() = "Nothing on the Arrangement to export".into();
+                        return;
+                    }
+                    win.set_export_loudness(settings::export_loudness() as i32);
+                    win.set_export_open(true);
+                }
+                // The Arrangement to a WAV file, at the loudness picked.
+                8 => {
+                    let pick = win.get_export_loudness().max(0) as usize;
+                    settings::save_export_loudness(pick);
+                    let loudness = pick
+                        .checked_sub(1)
+                        .and_then(|k| opendj_engine::set_fixes::LOUDNESS_PRESETS.get(k))
+                        .map(|&(_, lufs, ceiling)| (lufs, ceiling));
                     let job = export::Job {
                         tracks: c.snapshot(),
                         timeline: c.timeline(),
                         tempo: c.monitor.tempo(),
                         main_volume: c.main_volume(),
+                        loudness,
                     };
-                    if export::song_end(&job.tracks) <= 0.0 {
-                        *n.borrow_mut() = "Nothing on the Arrangement to export".into();
-                        return;
-                    }
                     let name = format!("{}.wav", f.borrow().doc.name);
                     let w = w.clone();
                     dialog::save_file("Export the Arrangement as", &name, move |path| {

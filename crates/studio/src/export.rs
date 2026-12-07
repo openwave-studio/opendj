@@ -6,12 +6,20 @@
 //!
 //! Long files play from disk, as they do in the window; the render waits
 //! for each stream's next chunks before going on, so it never skips.
+//!
+//! With a loudness target the song renders twice: once to measure it,
+//! then with the gain that reaches the target and a true-peak limiter at
+//! the ceiling. Beside the file go its chapters, from the locators: a
+//! `.cue` sheet, a tracklist (Mixcloud) and YouTube chapters.
 
 use std::io::{BufWriter, Seek, SeekFrom, Write};
 use std::path::Path;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
+use opendj_engine::dsp::Limiter;
+use opendj_engine::loudness::{LoudnessMeter, TruePeak};
+use opendj_engine::set_chapters::{self, Chapter};
 use opendj_studio_engine::arrangement::Timeline;
 use opendj_studio_engine::clip::Track;
 use opendj_studio_engine::engine::{self, Command, Studio};
@@ -34,6 +42,20 @@ pub struct Job {
     pub tempo: f64,
     /// The main fader, 0..1 (as the window's).
     pub main_volume: f32,
+    /// Loudness to reach: (LUFS, true-peak ceiling in dBTP); None as is.
+    pub loudness: Option<(f64, f64)>,
+}
+
+/// What an export wrote.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Exported {
+    pub seconds: f64,
+    /// The file's loudness, when measured.
+    pub lufs: Option<f64>,
+    /// How far the limiter pulled the loudest peak down, in dB.
+    pub limiting_db: f64,
+    /// The chapter files written beside it.
+    pub chapters: Vec<std::path::PathBuf>,
 }
 
 /// The export running now, for the status line ("" when none).
@@ -62,11 +84,27 @@ pub fn start(job: Job, path: std::path::PathBuf, done: impl FnOnce(String) + Sen
         });
         say(String::new());
         done(match result {
-            Ok(seconds) => format!(
-                "Exported {name} ({}:{:02})",
-                (seconds / 60.0) as u64,
-                (seconds % 60.0) as u64
-            ),
+            Ok(x) => {
+                let mut text = format!(
+                    "Exported {name} ({}:{:02}",
+                    (x.seconds / 60.0) as u64,
+                    (x.seconds % 60.0) as u64
+                );
+                if let Some(l) = x.lufs {
+                    text += &format!(", {l:.1} LUFS");
+                }
+                text.push(')');
+                if x.limiting_db > opendj_engine::set_fixes::LIMITING_WARNING {
+                    text += &format!(
+                        " · the limiter took {:.1} dB off the peaks: a lower target sounds less squashed",
+                        x.limiting_db
+                    );
+                }
+                if !x.chapters.is_empty() {
+                    text += " · chapters beside it";
+                }
+                text
+            }
             Err(e) => format!("Not exported: {e}"),
         });
     });
@@ -97,16 +135,120 @@ pub fn song_end(tracks: &[Track]) -> f64 {
         .fold(0.0, f64::max)
 }
 
-/// Renders `job` to `path`, calling `progress` (0..1) as it goes; returns
-/// the file's length in seconds.
-pub fn render(mut job: Job, path: &Path, progress: &dyn Fn(f64)) -> Result<f64, String> {
+/// Renders `job` to `path`, calling `progress` (0..1) as it goes, then
+/// writes its chapters beside it.
+pub fn render(job: Job, path: &Path, progress: &dyn Fn(f64)) -> Result<Exported, String> {
     let end = song_end(&job.tracks);
     if end <= 0.0 {
         return Err("the Arrangement is empty".into());
     }
+    let file = std::fs::File::create(path).map_err(|e| format!("{}: {e}", path.display()))?;
+    let mut w = BufWriter::new(file);
+    write_header(&mut w, 0).map_err(|e| e.to_string())?;
+    let mut frames: u64 = 0;
+    let mut failed: Option<String> = None;
+    let mut put = |f: [f32; 2]| {
+        if failed.is_some() {
+            return;
+        }
+        for c in f {
+            let v = (c.clamp(-1.0, 1.0) as f64 * 8_388_607.0).round() as i32;
+            if let Err(e) = w.write_all(&v.to_le_bytes()[..3]) {
+                failed = Some(e.to_string());
+            }
+        }
+        frames += 1;
+    };
+    let mut exported = Exported::default();
+    match job.loudness {
+        None => {
+            let mut meter = LoudnessMeter::new(RATE);
+            pass(
+                &job,
+                end,
+                &mut |f| {
+                    meter.push(f);
+                    put(f);
+                },
+                progress,
+            )?;
+            exported.lufs = meter.finish().map(|l| l.lufs as f64);
+        }
+        Some((lufs, ceiling)) => {
+            // Measure, then render again with the gain and the limiter.
+            let mut meter = LoudnessMeter::new(RATE);
+            let mut tp = TruePeak::new();
+            let mut peak = 0f32;
+            pass(
+                &job,
+                end,
+                &mut |f| {
+                    meter.push(f);
+                    peak = peak.max(tp.push(f));
+                },
+                &|x| progress(x / 2.0),
+            )?;
+            let before = meter.finish().map_or(lufs, |l| l.lufs as f64);
+            let gain_db = (lufs - before).clamp(-24.0, 24.0);
+            let peak_db = 20.0 * (peak.max(1e-9) as f64).log10();
+            exported.limiting_db = (peak_db + gain_db - ceiling).max(0.0);
+            let gain = 10f64.powf(gain_db / 20.0) as f32;
+            let mut limiter = Limiter::new(RATE, 10f64.powf(ceiling / 20.0) as f32);
+            let latency = limiter.latency();
+            let mut after = LoudnessMeter::new(RATE);
+            let (mut skipped, mut fed) = (0usize, 0usize);
+            let mut emit = |y: [f32; 2], put: &mut dyn FnMut([f32; 2])| {
+                if skipped < latency {
+                    skipped += 1;
+                } else {
+                    after.push(y);
+                    put(y);
+                }
+            };
+            pass(
+                &job,
+                end,
+                &mut |f| {
+                    fed += 1;
+                    let y = limiter.process(f.map(|v| v * gain));
+                    emit(y, &mut put);
+                },
+                &|x| progress(0.5 + x / 2.0),
+            )?;
+            for _ in 0..latency.min(fed) {
+                let y = limiter.process([0.0; 2]);
+                emit(y, &mut put);
+            }
+            exported.lufs = after.finish().map(|l| l.lufs as f64);
+        }
+    }
+    if let Some(e) = failed {
+        return Err(e);
+    }
+    let data = frames * 6;
+    if data > u32::MAX as u64 - 36 {
+        return Err("longer than a WAV file can hold".into());
+    }
+    w.seek(SeekFrom::Start(0)).map_err(|e| e.to_string())?;
+    write_header(&mut w, data as u32).map_err(|e| e.to_string())?;
+    w.flush().map_err(|e| e.to_string())?;
+    exported.seconds = frames as f64 / RATE;
+    exported.chapters = write_chapters(&job, path, exported.seconds);
+    Ok(exported)
+}
+
+/// Plays the song through once from bar 1 to `end` and on for the tail,
+/// handing every frame to `each`.
+fn pass(
+    job: &Job,
+    end: f64,
+    each: &mut dyn FnMut([f32; 2]),
+    progress: &dyn Fn(f64),
+) -> Result<(), String> {
+    let mut tracks = job.tracks.clone();
     // Its own streams: the window's follow the window's playhead.
     let mut streams: Vec<Arc<Stream>> = Vec::new();
-    for t in &mut job.tracks {
+    for t in &mut tracks {
         for p in &mut t.arrangement {
             let beat = if p.looped {
                 p.offset
@@ -124,12 +266,13 @@ pub fn render(mut job: Job, path: &Path, progress: &dyn Fn(f64)) -> Result<f64, 
         }
     }
     // Loop brace off: the song plays through once.
-    job.timeline.brace.on = false;
-    let (mut s, mut r) = Studio::new(&job.tracks, RATE, job.tempo);
+    let mut timeline = job.timeline.clone();
+    timeline.brace.on = false;
+    let (mut s, mut r) = Studio::new(&tracks, RATE, job.tempo);
     let send = |r: &mut engine::Remote, c: Command| {
         let _ = r.commands.push(c);
     };
-    send(&mut r, Command::Timeline(Box::new(job.timeline.clone())));
+    send(&mut r, Command::Timeline(Box::new(timeline)));
     send(&mut r, Command::Tempo(job.tempo));
     send(
         &mut r,
@@ -137,16 +280,12 @@ pub fn render(mut job: Job, path: &Path, progress: &dyn Fn(f64)) -> Result<f64, 
             job.main_volume.clamp(0.0, 1.0),
         )),
     );
-    send(&mut r, Command::Audible(engine::audible(&job.tracks)));
+    send(&mut r, Command::Audible(engine::audible(&tracks)));
     send(&mut r, Command::Locate(0.0));
     let mut out = vec![[0.0f32; 2]; BLOCK];
     // The commands land, then play from bar 1.
     s.process(&mut out);
     send(&mut r, Command::Play(true));
-
-    let file = std::fs::File::create(path).map_err(|e| format!("{}: {e}", path.display()))?;
-    let mut w = BufWriter::new(file);
-    write_header(&mut w, 0).map_err(|e| e.to_string())?;
     let mut frames: u64 = 0;
     let mut tail: Option<u64> = None;
     let tail_frames = (TAIL_SECONDS * RATE) as u64;
@@ -154,12 +293,8 @@ pub fn render(mut job: Job, path: &Path, progress: &dyn Fn(f64)) -> Result<f64, 
     loop {
         wait_for(&streams);
         s.process(&mut out);
-        for f in &out {
-            for c in f {
-                let v = (c.clamp(-1.0, 1.0) as f64 * 8_388_607.0).round() as i32;
-                w.write_all(&v.to_le_bytes()[..3])
-                    .map_err(|e| e.to_string())?;
-            }
+        for &f in &out {
+            each(f);
         }
         frames += BLOCK as u64;
         let beat = r.monitor.beat();
@@ -173,14 +308,68 @@ pub fn render(mut job: Job, path: &Path, progress: &dyn Fn(f64)) -> Result<f64, 
             progress((beat / end).clamp(0.0, 1.0));
         }
     }
-    let data = frames * 6;
-    if data > u32::MAX as u64 - 36 {
-        return Err("longer than a WAV file can hold".into());
+    Ok(())
+}
+
+/// The song's chapters: a locator each, timed through the tempo lane, its
+/// name split into artist and title at " – " or " - ".
+pub fn chapters(timeline: &Timeline, tempo: f64) -> Vec<Chapter> {
+    timeline
+        .locators
+        .iter()
+        .map(|l| {
+            let name = l.name.trim();
+            let (artist, title) = name
+                .split_once(" – ")
+                .or_else(|| name.split_once(" - "))
+                .map_or(("", name), |(a, t)| (a.trim(), t.trim()));
+            Chapter {
+                start: timeline.seconds_at(l.beat, tempo),
+                artist: artist.to_string(),
+                title: title.to_string(),
+            }
+        })
+        .collect()
+}
+
+/// Writes the chapters beside the file at `path`: `<name>.cue`,
+/// `<name> tracklist.txt` and, when they make YouTube chapters,
+/// `<name> YouTube chapters.txt`. Returns the files written (none without
+/// locators).
+fn write_chapters(job: &Job, path: &Path, seconds: f64) -> Vec<std::path::PathBuf> {
+    let list = chapters(&job.timeline, job.tempo);
+    if list.is_empty() {
+        return Vec::new();
     }
-    w.seek(SeekFrom::Start(0)).map_err(|e| e.to_string())?;
-    write_header(&mut w, data as u32).map_err(|e| e.to_string())?;
-    w.flush().map_err(|e| e.to_string())?;
-    Ok(frames as f64 / RATE)
+    let stem = path
+        .file_stem()
+        .map(|s| s.to_string_lossy().into_owned())
+        .unwrap_or_default();
+    let audio = path
+        .file_name()
+        .map(|s| s.to_string_lossy().into_owned())
+        .unwrap_or_default();
+    let mut files = vec![
+        (
+            path.with_extension("cue"),
+            set_chapters::cue_sheet(&list, &stem, &audio),
+        ),
+        (
+            path.with_file_name(format!("{stem} tracklist.txt")),
+            set_chapters::tracklist(&list),
+        ),
+    ];
+    let (youtube, notes) = set_chapters::youtube(&list, seconds);
+    if !notes.contains(&set_chapters::YoutubeNote::TooFew) {
+        files.push((
+            path.with_file_name(format!("{stem} YouTube chapters.txt")),
+            youtube,
+        ));
+    }
+    files
+        .into_iter()
+        .filter_map(|(p, text)| std::fs::write(&p, text).ok().map(|_| p))
+        .collect()
 }
 
 /// Waits (up to [`WAIT`]) until every stream has the chunks around where
@@ -264,8 +453,9 @@ mod tests {
             timeline: Timeline::default(),
             tempo: 120.0,
             main_volume: opendj_studio_engine::recording::fader_position(1.0),
+            loudness: None,
         };
-        let seconds = render(job(false), &path, &|_| {}).unwrap();
+        let seconds = render(job(false), &path, &|_| {}).unwrap().seconds;
         // One second of song, then the tail.
         assert!((seconds - 1.0 - TAIL_SECONDS).abs() < 0.1, "{seconds}");
         let wav = std::fs::read(&path).unwrap();
@@ -278,6 +468,45 @@ mod tests {
         assert!(after < 0.001, "silence after ({after})");
         // Muted, nothing.
         assert!(render(job(true), &path, &|_| {}).is_err());
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_loudness_target_is_reached_and_locators_become_chapters() {
+        let dir = std::env::temp_dir().join(format!("studio-export-lufs-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("mix.wav");
+        let mut timeline = Timeline::default();
+        for (beat, name) in [(0.0, "One – Tone"), (1.0, "Two – Tone"), (1.5, "Three")] {
+            timeline
+                .locators
+                .push(opendj_studio_engine::arrangement::Locator {
+                    name: name.into(),
+                    beat,
+                });
+        }
+        let job = Job {
+            tracks: vec![tone_track(false)],
+            timeline,
+            tempo: 120.0,
+            main_volume: opendj_studio_engine::recording::fader_position(1.0),
+            loudness: Some((-14.0, -1.0)),
+        };
+        let x = render(job, &path, &|_| {}).unwrap();
+        let lufs = x.lufs.unwrap();
+        assert!((lufs + 14.0).abs() < 1.0, "{lufs}");
+        // The tone's file, with a tail as long as the song.
+        assert!((x.seconds - 1.0 - TAIL_SECONDS).abs() < 0.1);
+        let cue = std::fs::read_to_string(dir.join("mix.cue")).unwrap();
+        assert!(cue.contains("TITLE \"Tone\"") && cue.contains("PERFORMER \"One\""));
+        assert!(
+            cue.contains("INDEX 01 00:00:38"),
+            "beat 1 at 120 BPM: {cue}"
+        );
+        let list = std::fs::read_to_string(dir.join("mix tracklist.txt")).unwrap();
+        assert_eq!(list, "0:00 One - Tone\n0:00 Two - Tone\n0:00 Three\n");
+        // Chapters closer than YouTube allows make none.
+        assert!(!dir.join("mix YouTube chapters.txt").exists());
         let _ = std::fs::remove_dir_all(&dir);
     }
 }

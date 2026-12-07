@@ -328,7 +328,17 @@ https://claude.ai/artifact/APBnGUCygEqYYnbLzvmDbY
   waits for each stream's chunks before every block, so it never reads
   a hole. Plug-ins run in helpers the window owns, so their tracks are
   silent in an export for now. `opendj-studio --export-audio <set>
-  <file.wav>` does the same without the window.
+  <file.wav>` does the same without the window. Before asking where,
+  Export Audio asks the loudness: as mixed, or one of openDJ's presets
+  (streaming −14, podcasts −16, club −9 LUFS, true peaks under −1 dBTP;
+  `--lufs <n>` on the command line). With a target the song renders
+  twice, once to measure it with openDJ's BS.1770 meter, then with the
+  gain that reaches it through openDJ's true-peak limiter; the status
+  line gives the loudness and warns past 3 dB of limiting. Beside the
+  file go its chapters from the locators (a locator's name split into
+  artist and title at " – "): `<name>.cue`, `<name> tracklist.txt` (the
+  Mixcloud form) and, when there are enough for YouTube,
+  `<name> YouTube chapters.txt`, all from `opendj_engine::set_chapters`.
 - **Export to Ableton Live (built).** File › Export Ableton
   Live Set writes the Arrangement as a gzipped Live 11 set (Live 11 and
   12 open it). Live checks sets strictly, so the writer starts from a set

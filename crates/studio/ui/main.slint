@@ -631,6 +631,54 @@ component FileMenu inherits Pill {
     }
 }
 
+// Before Export Audio asks where: the loudness to reach.
+component ExportQuestion inherits Rectangle {
+    // 0 as mixed, 1 streaming, 2 podcasts, 3 club.
+    in-out property <int> loudness;
+    callback answer(bool); // export or cancel
+    background: #000000a0;
+    TouchArea { }
+    Rectangle {
+        width: 420px;
+        height: 200px;
+        background: Theme.panel;
+        border-width: 1px;
+        border-color: Theme.line;
+        border-radius: 4px;
+        VerticalLayout {
+            padding: 16px;
+            spacing: 12px;
+            Text {
+                text: "Export Audio";
+                color: Theme.text;
+                font-size: 14px;
+                font-weight: 600;
+            }
+            Text { text: "Loudness"; color: Theme.dim; font-size: 12px; }
+            HorizontalLayout {
+                spacing: 6px;
+                alignment: start;
+                Pill { label: "As mixed"; on: root.loudness == 0; clicked => { root.loudness = 0; } }
+                Pill { label: "Streaming −14"; on: root.loudness == 1; clicked => { root.loudness = 1; } }
+                Pill { label: "Podcasts −16"; on: root.loudness == 2; clicked => { root.loudness = 2; } }
+                Pill { label: "Club −9"; on: root.loudness == 3; clicked => { root.loudness = 3; } }
+            }
+            Text {
+                text: "Chapters from the locators go beside the file: a .cue sheet, a tracklist and YouTube chapters.";
+                color: Theme.dim;
+                font-size: 11px;
+                wrap: word-wrap;
+            }
+            HorizontalLayout {
+                spacing: 8px;
+                alignment: end;
+                Pill { label: "Cancel"; clicked => { root.answer(false); } }
+                Pill { label: "Export…"; on: true; clicked => { root.answer(true); } }
+            }
+        }
+    }
+}
+
 // Asked before Open… when the set has changes that aren't saved.
 component UnsavedQuestion inherits Rectangle {
     in property <string> name;
@@ -2130,11 +2178,15 @@ export component AppWindow inherits Window {
     in property <string> set-name;
     in property <string> mod-key: "Ctrl+";
     in-out property <bool> confirm-open;
+    // Export Audio's loudness question, and its pick.
+    in-out property <bool> export-open;
+    in-out property <int> export-loudness;
     // What the question leads to without saving: 3 Open…, 5 a new mixed set.
     in-out property <int> confirm-then: 3;
     // File menu: 0 Open…, 1 Save, 2 Save As…, 3 Open… without saving,
     // 4 New Mixed Set, 5 a new mixed set without saving, 6 Export Audio…,
-    // 7 Export Ableton Live Set….
+    // 7 Export Ableton Live Set…, 8 Export Audio's file once its loudness
+    // is picked.
     callback file(int);
     callback save-to(string);
     // An export finished: what came of it, for the status line.
@@ -3173,6 +3225,17 @@ export component AppWindow inherits Window {
         rate-note: root.rate-note;
         picked(field, i) => { root.settings-pick(field, i); }
         close => { root.settings-open = false; }
+    }
+    if root.export-open: ExportQuestion {
+        x: 0;
+        y: 0;
+        width: root.width;
+        height: root.height;
+        loudness <=> root.export-loudness;
+        answer(go) => {
+            root.export-open = false;
+            if go { root.file(8); }
+        }
     }
     if root.confirm-open: UnsavedQuestion {
         x: 0;
