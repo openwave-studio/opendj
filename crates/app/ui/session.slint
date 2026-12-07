@@ -299,7 +299,7 @@ component Fader inherits Rectangle {
     Rectangle {
         x: (parent.width - 4px) / 2;
         width: 4px;
-        border-radius: 2px;
+        border-radius: Theme.corner(2px);
         background: Look.well;
     }
     // 0 dB mark.
@@ -313,7 +313,7 @@ component Fader inherits Rectangle {
     Rectangle {
         y: (1 - clamp(value, 0, 1)) * (parent.height - thumb);
         height: thumb;
-        border-radius: 2px;
+        border-radius: Theme.corner(2px);
         background: ta.pressed ? Theme.text : Look.thumb;
         Rectangle { height: 1px; width: parent.width - 4px; background: Look.bg; }
     }
@@ -353,7 +353,7 @@ component SmallButton inherits Rectangle {
     callback clicked;
     width: 22px;
     height: 18px;
-    border-radius: 2px;
+    border-radius: Theme.corner(2px);
     background: on ? on-color : (ta.has-hover ? Look.slot-hover : Look.slot);
     Text {
         text: label;
@@ -483,7 +483,7 @@ component Strip inherits Rectangle {
             Rectangle {
                 width: 26px;
                 height: 18px;
-                border-radius: 2px;
+                border-radius: Theme.corner(2px);
                 background: active ? Theme.accent : Look.slot;
                 Text { text: number; color: active ? Look.ink : Look.dim; font-size: 10px; font-weight: 700; }
                 TouchArea { clicked => { root.activator(); } }
@@ -551,7 +551,7 @@ component SessionMenuItem inherits Rectangle {
     in property <bool> strong;
     callback clicked();
     height: 24px;
-    border-radius: 4px;
+    border-radius: Theme.corner(4px);
     background: ta.has-hover ? Theme.panel-raised.brighter(0.3) : current ? Look.select : transparent;
     HorizontalLayout {
         padding-left: 8px;
@@ -559,7 +559,7 @@ component SessionMenuItem inherits Rectangle {
         spacing: 7px;
         Rectangle {
             width: 6px;
-            Rectangle { width: 6px; height: 6px; border-radius: 3px; background: current ? Theme.lilac : transparent; }
+            Rectangle { width: 6px; height: 6px; border-radius: Theme.corner(3px); background: current ? Theme.lilac : transparent; }
         }
         Text {
             text: root.text;
@@ -700,7 +700,7 @@ export component SessionGrid inherits Rectangle {
                         width: 15px;
                         height: 15px;
                         y: (parent.height - self.height) / 2;
-                        border-radius: 7.5px;
+                        border-radius: Theme.corner(7.5px);
                         background: t.warning != "" ? Theme.session-warning : Theme.session-tag-fill;
                         Text {
                             text: t.warning != "" ? "!" : "…";
@@ -909,7 +909,7 @@ export component SessionGrid inherits Rectangle {
         y: tracks.y;
         width: col-w;
         height: tracks.height;
-        border-radius: 3px;
+        border-radius: Theme.corner(3px);
         border-width: 2px;
         border-color: Theme.accent;
         background: Theme.accent.with-alpha(0.12);
@@ -1013,7 +1013,7 @@ export component SessionGrid inherits Rectangle {
                     y: 4px + floor(k / 14) * 19px;
                     width: 15px;
                     height: 15px;
-                    border-radius: 2px;
+                    border-radius: Theme.corner(2px);
                     background: c;
                     border-width: sw.has-hover ? 2px : 0px;
                     border-color: Theme.text;
@@ -1048,7 +1048,7 @@ export component SessionGrid inherits Rectangle {
                 Text { text: "Rename track " + (SessionUi.renaming + 1); color: Theme.text; font-size: 13px; font-weight: 600; }
                 Rectangle {
                     height: 28px;
-                    border-radius: 5px;
+                    border-radius: Theme.corner(5px);
                     border-width: 1px;
                     border-color: Theme.lilac;
                     background: Look.well;
@@ -1108,7 +1108,7 @@ export component SessionGrid inherits Rectangle {
                 Text { text: "Save Session as"; color: Theme.text; font-size: 13px; font-weight: 600; }
                 Rectangle {
                     height: 28px;
-                    border-radius: 5px;
+                    border-radius: Theme.corner(5px);
                     border-width: 1px;
                     border-color: Theme.lilac;
                     background: Look.well;
@@ -1228,7 +1228,7 @@ export component SessionMenu inherits Rectangle {
     property <string> label: SessionUi.loading ? "Opening…" : SessionUi.open ? SessionUi.name : "No Session";
     width: row.preferred-width;
     height: 24px;
-    border-radius: 5px;
+    border-radius: Theme.corner(5px);
     border-width: 1px;
     border-color: ta.has-hover ? Theme.lilac : Theme.lilac.with-alpha(0.55);
     background: ta.has-hover ? Theme.lilac.with-alpha(0.12) : transparent;
@@ -1238,7 +1238,7 @@ export component SessionMenu inherits Rectangle {
         spacing: 6px;
         VerticalLayout {
             alignment: center;
-            Rectangle { width: 8px; height: 8px; border-radius: 2px; background: Theme.lilac; }
+            Rectangle { width: 8px; height: 8px; border-radius: Theme.corner(2px); background: Theme.lilac; }
         }
         Text {
             text: label;
@@ -1303,7 +1303,7 @@ component DeviceCard inherits Rectangle {
     property <length> cell-w: 58px;
     property <length> cell-h: 48px;
     width: max(150px, 10px + min(shown, 4) * (cell-w + 3px) - 3px);
-    border-radius: 5px;
+    border-radius: Theme.corner(5px);
     background: Look.panel;
     border-width: 1px;
     border-color: device.on ? tint.with-alpha(0.55) : Look.line;
@@ -1311,7 +1311,7 @@ component DeviceCard inherits Rectangle {
     Rectangle {
         y: 0;
         height: 22px;
-        border-radius: 5px;
+        border-radius: Theme.corner(5px);
         background: device.on ? tint.with-alpha(0.25) : Look.slot;
         HorizontalLayout {
             padding-left: 6px;
@@ -1323,7 +1323,7 @@ component DeviceCard inherits Rectangle {
                 Rectangle {
                     width: 11px;
                     height: 11px;
-                    border-radius: 5.5px;
+                    border-radius: Theme.corner(5.5px);
                     background: device.on ? tint : transparent;
                     border-width: 1.5px;
                     border-color: device.on ? tint : Look.dim;
@@ -1344,7 +1344,7 @@ component DeviceCard inherits Rectangle {
                 alignment: center;
                 Rectangle {
                     height: 14px;
-                    border-radius: 3px;
+                    border-radius: Theme.corner(3px);
                     background: Theme.scrim;
                     HorizontalLayout {
                         padding-left: 4px;
@@ -1398,7 +1398,7 @@ component DeviceCard inherits Rectangle {
         y: 26px + floor(i / 4) * (cell-h + 3px);
         width: cell-w;
         height: cell-h;
-        border-radius: 3px;
+        border-radius: Theme.corner(3px);
         border-width: 1px;
         border-color: Look.line;
         background: Look.slot;
@@ -1406,7 +1406,7 @@ component DeviceCard inherits Rectangle {
         Rectangle {
             y: 0;
             height: 15px;
-            border-radius: 3px;
+            border-radius: Theme.corner(3px);
             background: Look.slot-hover;
             Text {
                 x: 3px;
@@ -1434,7 +1434,7 @@ component DeviceCard inherits Rectangle {
             y: 19px;
             width: parent.width - 8px;
             height: 15px;
-            border-radius: 3px;
+            border-radius: Theme.corner(3px);
             background: sta.has-hover ? Look.select : Look.panel;
             sta := TouchArea { mouse-cursor: pointer; clicked => { SessionUi.device-switch(index, i); } }
         }
@@ -1490,7 +1490,7 @@ export component DeviceBar inherits Rectangle {
             for d[i] in SessionUi.devices: DeviceCard { device: d; index: i; tint: root.tint; }
             if has: Rectangle {
                 width: 170px;
-                border-radius: 5px;
+                border-radius: Theme.corner(5px);
                 border-width: 1px;
                 border-color: Look.line;
                 Text {

@@ -61,7 +61,7 @@ component TaskButton inherits Rectangle {
     property <color> ink: ta.has-hover ? Theme.text : Theme.text-dim;
     width: 24px;
     height: 22px;
-    border-radius: 5px;
+    border-radius: Theme.corner(5px);
     background: ta.pressed ? Theme.control-pressed : ta.has-hover ? Theme.n-38373d : transparent;
     if glyph == 0: Path {
         width: 10px;
@@ -101,13 +101,13 @@ component TaskBar inherits Rectangle {
     in property <float> progress;
     in property <bool> paused;
     height: 4px;
-    border-radius: 2px;
+    border-radius: Theme.corner(2px);
     background: Theme.n-38373d;
     Rectangle {
         x: 0;
         width: parent.width * max(0, min(1, root.progress));
         height: parent.height;
-        border-radius: 2px;
+        border-radius: Theme.corner(2px);
         background: root.paused ? Theme.task-paused : Theme.accent;
         animate width { duration: 400ms; }
     }
@@ -119,7 +119,7 @@ export component TasksPanelBody inherits Rectangle {
     width: 380px;
     height: col.preferred-height;
     background: Theme.panel-raised;
-    border-radius: 10px;
+    border-radius: Theme.corner(10px);
     border-width: 1px;
     border-color: Theme.border;
     drop-shadow-blur: 18px;
@@ -214,7 +214,7 @@ export component TasksPanelBody inherits Rectangle {
                 }
                 for w in task.next: Rectangle {
                     height: 22px;
-                    border-radius: 4px;
+                    border-radius: Theme.corner(4px);
                     background: Theme.pill;
                     HorizontalLayout {
                         padding-left: 8px;
@@ -307,7 +307,7 @@ export component TasksRing inherits Rectangle {
         : TasksUi.tasks.length + " tasks";
     height: 26px;
     width: row.preferred-width;
-    border-radius: 6px;
+    border-radius: Theme.corner(6px);
     background: ta.pressed ? Theme.control-pressed : ta.has-hover ? Theme.n-2a2a2e : transparent;
     row := HorizontalLayout {
         padding-left: 6px;

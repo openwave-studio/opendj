@@ -1280,7 +1280,7 @@ export component AppWindow inherits Window {
                         width: action-text.preferred-width + 22px;
                         height: 26px;
                         background: action-touch.has-hover ? Theme.lilac.brighter(0.15) : Theme.lilac;
-                        border-radius: 13px;
+                        border-radius: Theme.corner(13px);
                         action-text := Text {
                             text: update-action;
                             color: Theme.f-000000;

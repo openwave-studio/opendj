@@ -12,7 +12,7 @@ export component GrooveMenuItem inherits Rectangle {
     in property <bool> checked;
     callback clicked();
     height: detail == "" ? 24px : 36px;
-    border-radius: 6px;
+    border-radius: Theme.corner(6px);
     background: gmta.has-hover ? Theme.n-38373d : checked ? Theme.n-313036 : transparent;
     VerticalLayout {
         x: 22px;
@@ -27,7 +27,7 @@ export component GrooveMenuItem inherits Rectangle {
 
 export component GrooveMenuBackground inherits Rectangle {
     background: Theme.pill-list;
-    border-radius: 9px;
+    border-radius: Theme.corner(9px);
     border-width: 1px;
     border-color: Theme.border;
     drop-shadow-blur: 14px;
@@ -84,7 +84,7 @@ export component GrooveButton inherits Rectangle {
     // The Tron look: a dark pill, lit in lilac (text and border) while on;
     // `tint` stays for callers, the light is always lilac.
     height: 24px;
-    border-radius: 6px;
+    border-radius: Theme.corner(6px);
     // A lit button: filled lilac while on, grey while off; a lilac edge
     // while it blinks (waiting to start).
     border-width: blink && !lit ? 1px : 0px;
@@ -138,8 +138,8 @@ export component PadTab inherits Rectangle {
     property <color> key: on ? Theme.pad-fill-lit : ta.has-hover ? Theme.pad-fill-hover : Theme.pad-fill-empty;
     height: 20px;
     border-radius: flush ? 0px : Theme.pad-radius;
-    border-top-left-radius: flush ? 2px : Theme.pad-radius;
-    border-top-right-radius: flush ? 2px : Theme.pad-radius;
+    border-top-left-radius: flush ? Theme.corner(2px) : Theme.pad-radius;
+    border-top-right-radius: flush ? Theme.corner(2px) : Theme.pad-radius;
     background: flush && Theme.flat ? (on ? Theme.pad-fill : key)
         : flush ? @linear-gradient(180deg, key.brighter(on ? 0.12 : 0.15) 0%, on ? Theme.pad-fill.brighter(0.2) : key.darker(0.08) 100%)
         : on ? Theme.tab-on : ta.has-hover ? Theme.pill-hover : transparent;
@@ -239,13 +239,13 @@ export component NoteSeg inherits Rectangle {
     in property <int> picked: -1;
     callback chose(index: int);
     height: 20px;
-    border-radius: 5px;
+    border-radius: Theme.corner(5px);
     background: Theme.n-111114;
     HorizontalLayout {
         padding: 2px;
         spacing: 2px;
         for o[i] in root.options: Rectangle {
-            border-radius: 3px;
+            border-radius: Theme.corner(3px);
             background: i == root.picked ? Theme.accent : sta.has-hover ? Theme.n-2a2a2d : transparent;
             Text {
                 text: o;
@@ -264,7 +264,7 @@ export component NoteStepper inherits Rectangle {
     in property <length> arrow: 22px;
     callback step(by: int);
     height: 20px;
-    border-radius: 5px;
+    border-radius: Theme.corner(5px);
     background: Theme.n-111114;
     HorizontalLayout {
         Rectangle {

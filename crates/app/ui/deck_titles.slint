@@ -25,7 +25,7 @@ component TitleButton inherits Rectangle {
     height: icon != "" ? 20px : 18px;
     min-width: icon != "" ? 20px : 22px;
     horizontal-stretch: 0;
-    border-radius: icon != "" ? 10px : 6px;
+    border-radius: icon != "" ? Theme.corner(10px) : Theme.corner(6px);
     // An icon button keeps its ring; a word is a lit button: filled lilac
     // while on, grey while off.
     border-width: icon != "" ? 1.5px : 0px;
@@ -90,14 +90,14 @@ component DeckMenuButton inherits Rectangle {
     property <int> editor-index: Controls.resolve(InstrumentsUi.group-of(inst), "show_editor");
     width: 24px;
     height: 22px;
-    border-radius: 4px;
+    border-radius: Theme.corner(4px);
     background: ta.pressed ? Theme.control-pressed : ta.has-hover ? Theme.accent.with-alpha(0.18) : transparent;
     for i in 3: Rectangle {
         x: 4px;
         y: 5px + i * 5px;
         width: 16px;
         height: 1.5px;
-        border-radius: 1px;
+        border-radius: Theme.corner(1px);
         background: Theme.accent;
     }
     ta := TouchArea { mouse-cursor: pointer; clicked => { menu.show(); } }
@@ -140,7 +140,7 @@ component DeckMenuButton inherits Rectangle {
                         property <int> c: row * 8 + k;
                         width: 18px;
                         height: 18px;
-                        border-radius: 9px;
+                        border-radius: Theme.corner(9px);
                         background: StripColors.palette(c);
                         border-width: InstrumentsUi.color-index(root.inst) == c ? 2px : 0px;
                         border-color: Theme.text;
@@ -167,7 +167,7 @@ component PresetHeart inherits Rectangle {
     callback clicked();
     width: 24px;
     height: 22px;
-    border-radius: 4px;
+    border-radius: Theme.corner(4px);
     background: ta.pressed ? Theme.control-pressed : ta.has-hover ? Theme.accent.with-alpha(0.15) : transparent;
     Path {
         width: 16px;
@@ -214,7 +214,7 @@ component SetupChoice inherits Rectangle {
         Text { width: 70px; text: root.label; color: Theme.text-dim; font-size: 12px; vertical-alignment: center; }
         Rectangle {
             horizontal-stretch: 1;
-            border-radius: 6px;
+            border-radius: Theme.corner(6px);
             border-width: 1px;
             border-color: Theme.n-3a3a3d;
             background: cta.has-hover ? Theme.control : Theme.panel;
@@ -265,7 +265,7 @@ component HardwareSetup inherits Rectangle {
     init => { HardwareUi.refresh-setup(); }
     width: 330px;
     height: 338px;
-    border-radius: 8px;
+    border-radius: Theme.corner(8px);
     background: Theme.pill-list;
     border-width: 1px;
     border-color: Theme.border;
@@ -285,7 +285,7 @@ component HardwareSetup inherits Rectangle {
             Rectangle {
                 width: 26px;
                 height: 26px;
-                border-radius: 13px;
+                border-radius: Theme.corner(13px);
                 background: xta.has-hover ? Theme.n-38373d : transparent;
                 Path {
                     width: 10px;
@@ -350,7 +350,7 @@ component HardwareSetup inherits Rectangle {
             // The limiter after the gain, lit while on.
             Rectangle {
                 horizontal-stretch: 1;
-                border-radius: 6px;
+                border-radius: Theme.corner(6px);
                 border-width: 1px;
                 border-color: root.limit ? Theme.accent : Theme.n-3a3a3d;
                 background: root.limit ? Theme.accent.with-alpha(0.18) : lta.has-hover ? Theme.control : transparent;
@@ -378,7 +378,7 @@ component HardwareSetup inherits Rectangle {
             Text { width: 70px; text: "Clock"; color: Theme.text-dim; font-size: 12px; vertical-alignment: center; }
             for c[i] in ["Follow this deck", "Off"]: Rectangle {
                 horizontal-stretch: i == 0 ? 2 : 1;
-                border-radius: 6px;
+                border-radius: Theme.corner(6px);
                 border-width: 1px;
                 border-color: (i == 0) == root.clock ? Theme.accent : Theme.n-3a3a3d;
                 background: (i == 0) == root.clock ? Theme.accent.with-alpha(0.18) : kta.has-hover ? Theme.control : transparent;
@@ -403,7 +403,7 @@ component GuitarSetup inherits Rectangle {
     init => { GuitarUi.refresh-setup(); }
     width: 330px;
     height: 196px;
-    border-radius: 8px;
+    border-radius: Theme.corner(8px);
     background: Theme.pill-list;
     border-width: 1px;
     border-color: Theme.border;
@@ -422,7 +422,7 @@ component GuitarSetup inherits Rectangle {
             Rectangle {
                 width: 26px;
                 height: 26px;
-                border-radius: 13px;
+                border-radius: Theme.corner(13px);
                 background: xta.has-hover ? Theme.n-38373d : transparent;
                 Path {
                     width: 10px;
@@ -556,7 +556,7 @@ export component InstrumentTitle inherits Rectangle {
             Rectangle {
                 width: 52px;
                 height: 22px;
-                border-radius: 4px;
+                border-radius: Theme.corner(4px);
                 border-width: 1px;
                 border-color: GuitarUi.setup-open ? Theme.accent : Theme.n-3a3a3d;
                 background: GuitarUi.setup-open ? Theme.accent.with-alpha(0.18) : gsta.has-hover ? Theme.control : transparent;
@@ -574,7 +574,7 @@ export component InstrumentTitle inherits Rectangle {
             Rectangle {
                 width: 52px;
                 height: 22px;
-                border-radius: 4px;
+                border-radius: Theme.corner(4px);
                 border-width: 1px;
                 border-color: HardwareUi.setup-open ? Theme.accent : Theme.n-3a3a3d;
                 background: HardwareUi.setup-open ? Theme.accent.with-alpha(0.18) : sta.has-hover ? Theme.control : transparent;
@@ -592,7 +592,7 @@ export component InstrumentTitle inherits Rectangle {
             Rectangle {
                 width: 52px;
                 height: 22px;
-                border-radius: 4px;
+                border-radius: Theme.corner(4px);
                 border-width: 1px;
                 property <bool> lit: InstrumentsUi.panel-shown && InstrumentsUi.panel-slot == root.inst;
                 border-color: lit ? Theme.accent : Theme.n-3a3a3d;
@@ -630,7 +630,7 @@ export component InstrumentTitle inherits Rectangle {
             Rectangle {
                 width: root.box;
                 height: 22px;
-                border-radius: 4px;
+                border-radius: Theme.corner(4px);
                 background: Theme.control;
                 HorizontalLayout {
                     PresetStep { text: "‹"; clicked => { HardwareUi.step-preset(-1); } }
@@ -672,7 +672,7 @@ export component InstrumentTitle inherits Rectangle {
             Rectangle {
                 width: root.box;
                 height: 22px;
-                border-radius: 4px;
+                border-radius: Theme.corner(4px);
                 background: Theme.control;
                 HorizontalLayout {
                     PresetStep { text: "‹"; clicked => { GuitarUi.step-rig(-1); } }
@@ -732,7 +732,7 @@ export component InstrumentTitle inherits Rectangle {
                     property <bool> on: GuitarUi.picker-tab == i;
                     height: 24px;
                     horizontal-stretch: 1;
-                    border-radius: 5px;
+                    border-radius: Theme.corner(5px);
                     background: on ? Theme.accent.with-alpha(0.28) : tta.has-hover ? Theme.n-38373d : transparent;
                     Text { text: tab; color: parent.on ? Theme.text : Theme.text-dim; font-size: 10px; font-weight: 700; letter-spacing: 0.6px; }
                     tta := TouchArea { mouse-cursor: pointer; clicked => { GuitarUi.open-picker(i); } }
@@ -763,7 +763,7 @@ export component InstrumentTitle inherits Rectangle {
                                 x: parent.width - 20px;
                                 width: 18px;
                                 height: 18px;
-                                border-radius: 4px;
+                                border-radius: Theme.corner(4px);
                                 background: fta.has-hover ? Theme.n-38373d : transparent;
                                 CloseIcon { size: 8px; }
                             }
@@ -809,7 +809,7 @@ export component InstrumentTitle inherits Rectangle {
                                 x: parent.width - 20px;
                                 width: 18px;
                                 height: 18px;
-                                border-radius: 4px;
+                                border-radius: Theme.corner(4px);
                                 background: Theme.n-38373d;
                                 CloseIcon { size: 8px; }
                             }
@@ -857,7 +857,7 @@ export component InstrumentTitle inherits Rectangle {
                 }
                 Rectangle {
                     width: 60px;
-                    border-radius: 4px;
+                    border-radius: Theme.corner(4px);
                     background: nta.pressed ? Theme.control-pressed : Theme.accent;
                     Text { text: "Save"; color: Theme.f-000000; font-size: 12px; font-weight: 600; }
                     nta := TouchArea {
@@ -893,7 +893,7 @@ export component InstrumentTitle inherits Rectangle {
                 }
                 if HardwareUi.can-read: Rectangle {
                     width: 28px;
-                    border-radius: 6px;
+                    border-radius: Theme.corner(6px);
                     background: rta.has-hover ? Theme.n-38373d : transparent;
                     Text {
                         text: HardwareUi.reading ? Math.round(HardwareUi.read-progress * 100) + "%" : "↻";

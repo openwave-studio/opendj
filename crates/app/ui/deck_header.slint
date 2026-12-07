@@ -19,7 +19,7 @@ export component Cover inherits Rectangle {
     in property <color> tint;
     in property <DeckInfo> info;
     in property <length> size: 96px;
-    in property <length> radius: 4px;
+    in property <length> radius: Theme.corner(4px);
     // What a live deck plays (see InstrumentsUi.live); 0 a track deck.
     in property <int> live: 0;
     // Its menu opens leftward, for a cover on the deck's right.
@@ -191,7 +191,7 @@ component KeyBox inherits VerticalLayout {
     // gains a filled tag, orange up and blue down.
     Rectangle {
         height: compact || slim ? 17px : 19px;
-        border-radius: 5px;
+        border-radius: Theme.corner(5px);
         background: kta.has-hover ? Theme.pill-hover : transparent;
         HorizontalLayout {
             alignment: center;
@@ -209,7 +209,7 @@ component KeyBox inherits VerticalLayout {
                     property <bool> up: info.key-shift.to-float() > 0;
                     height: 13px;
                     width: shift-text.preferred-width + 6px;
-                    border-radius: 3px;
+                    border-radius: Theme.corner(3px);
                     background: up ? Theme.key-up : Theme.key-down;
                     shift-text := Text {
                         text: info.key-shift;
@@ -242,7 +242,7 @@ component KeyBox inherits VerticalLayout {
         }
         Rectangle {
             width: 36px;
-            border-radius: 4px;
+            border-radius: Theme.corner(4px);
             border-width: 1px;
             border-color: matched ? Theme.accent : mta.has-hover ? Theme.text-dim : Theme.n-48484c;
             background: matched ? Theme.accent.with-alpha(0.18) : mta.has-hover ? Theme.pill-hover : transparent;
@@ -295,7 +295,7 @@ component BeatBox inherits HorizontalLayout {
             for i in 4: Rectangle {
                 width: cell;
                 height: cell;
-                border-radius: 2px;
+                border-radius: Theme.corner(2px);
                 background: i != count.beat ? Theme.n-2c2c2f
                     : (i == 0 ? Theme.text : tint).with-alpha(count.playing ? 1 : 0.5);
             }
@@ -305,7 +305,7 @@ component BeatBox inherits HorizontalLayout {
             for i in 4: Rectangle {
                 width: cell;
                 height: 3px;
-                border-radius: 1px;
+                border-radius: Theme.corner(1px);
                 background: count.last-bar ? Theme.accent : i <= count.bar ? tint.with-alpha(0.75) : Theme.n-2c2c2f;
             }
         }
@@ -401,7 +401,7 @@ export component PhraseCounter inherits HorizontalLayout {
             spacing: 3px;
             for i in 4: Rectangle {
                 height: 8px;
-                border-radius: 2px;
+                border-radius: Theme.corner(2px);
                 background: i != count.beat ? Theme.n-3a3a3e : (i == 0 ? Theme.text : lit);
                 opacity: i == count.beat && !count.playing ? 0.5 : 1;
             }
@@ -451,7 +451,7 @@ component PhraseBar inherits Rectangle {
         visible: b.deck == deck;
         x: b.start * root.width;
         width: max(1px, (b.end - b.start) * root.width - 2px);
-        border-radius: 2px;
+        border-radius: Theme.corner(2px);
         // The playing phrase stands out: brighter, solid and outlined.
         background: b.current ? b.color.brighter(hover ? 0.55 : 0.35)
             : hover ? b.color.brighter(0.3).with-alpha(b.past ? 0.4 : 0.55)
@@ -644,7 +644,7 @@ export component Header inherits Rectangle {
             Rectangle {
                 width: 26px;
                 height: 26px;
-                border-radius: 4px;
+                border-radius: Theme.corner(4px);
                 background: number-lit ? tint : nta.pressed ? Theme.control-pressed : Theme.control;
                 border-width: 1px;
                 border-color: tint;

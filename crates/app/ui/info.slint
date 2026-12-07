@@ -163,7 +163,7 @@ component TextButton inherits Rectangle {
     callback clicked();
     width: label.preferred-width + 20px;
     height: 24px;
-    border-radius: 5px;
+    border-radius: Theme.corner(5px);
     background: !enabled ? Theme.panel-raised : primary ? (ta.pressed ? Theme.accent.darker(0.2) : ta.has-hover ? Theme.accent.brighter(0.1) : Theme.accent)
         : ta.pressed ? Theme.control-pressed : ta.has-hover ? Theme.panel-raised.brighter(0.3) : Theme.panel-raised;
     border-width: primary ? 0px : 1px;
@@ -190,7 +190,7 @@ component EditLine inherits Rectangle {
     callback typed(text: string);
     callback left();
     height: 22px;
-    border-radius: 4px;
+    border-radius: Theme.corner(4px);
     background: input.has-focus ? Theme.well : hover.has-hover && enabled ? Theme.n-ffffff0c : transparent;
     border-width: input.has-focus ? 1px : 0px;
     border-color: Theme.accent;
@@ -270,7 +270,7 @@ component ValueLine inherits Rectangle {
     in property <bool> dim;
     callback clicked();
     height: 26px;
-    border-radius: 4px;
+    border-radius: Theme.corner(4px);
     background: ta.has-hover ? Theme.n-38373d : transparent;
     HorizontalLayout {
         padding-left: 10px;
@@ -313,7 +313,7 @@ component Chip inherits Rectangle {
     property <bool> some: !offer && TrackInfo.many > 0 && count < TrackInfo.many;
     height: 22px;
     width: row.preferred-width;
-    border-radius: 11px;
+    border-radius: Theme.corner(11px);
     background: offer ? (ta.has-hover ? Theme.selection : transparent)
         : some ? (ta.has-hover ? Theme.n-ffffff10 : transparent) : Theme.n-4a4a4d;
     border-width: offer || some ? 1px : 0px;
@@ -333,7 +333,7 @@ component Chip inherits Rectangle {
         }
         if has-color && icon < 0: VerticalLayout {
             alignment: center;
-            Rectangle { width: 8px; height: 8px; border-radius: 4px; background: root.tint; }
+            Rectangle { width: 8px; height: 8px; border-radius: Theme.corner(4px); background: root.tint; }
         }
         Text {
             text: root.tag;
@@ -352,7 +352,7 @@ component Chip inherits Rectangle {
             Rectangle {
                 width: 14px;
                 height: 14px;
-                border-radius: 7px;
+                border-radius: Theme.corner(7px);
                 background: x.has-hover ? Theme.n-ffffff20 : transparent;
             }
             Text {
@@ -393,7 +393,7 @@ component TagField inherits VerticalLayout {
         if editable: Rectangle {
             width: field.chips.length == 0 ? 52px : 22px;
             height: 22px;
-            border-radius: 11px;
+            border-radius: Theme.corner(11px);
             background: add-ta.has-hover ? Theme.n-ffffff14 : transparent;
             border-width: 1px;
             border-color: add-ta.has-hover ? Theme.text-dim : Theme.border;
@@ -419,7 +419,7 @@ component TagField inherits VerticalLayout {
                 close-policy: close-on-click-outside;
                 Rectangle {
                     background: Theme.pill-list;
-                    border-radius: 9px;
+                    border-radius: Theme.corner(9px);
                     border-width: 1px;
                     border-color: Theme.border;
                     drop-shadow-blur: 14px;
@@ -430,7 +430,7 @@ component TagField inherits VerticalLayout {
                     spacing: 4px;
                     Rectangle {
                         height: 26px;
-                        border-radius: 4px;
+                        border-radius: Theme.corner(4px);
                         background: Theme.well;
                         border-width: 1px;
                         border-color: Theme.accent;
@@ -485,7 +485,7 @@ component PickValue inherits Rectangle {
     in property <InfoField> field;
     in property <bool> editable;
     height: 24px;
-    border-radius: 4px;
+    border-radius: Theme.corner(4px);
     background: pta.has-hover && editable ? Theme.n-ffffff0c : transparent;
     HorizontalLayout {
         padding-left: 6px;
@@ -523,7 +523,7 @@ component PickValue inherits Rectangle {
         close-policy: close-on-click-outside;
         Rectangle {
             background: Theme.pill-list;
-            border-radius: 9px;
+            border-radius: Theme.corner(9px);
             border-width: 1px;
             border-color: Theme.border;
             drop-shadow-blur: 14px;
@@ -534,7 +534,7 @@ component PickValue inherits Rectangle {
             spacing: 4px;
             if field.menu: Rectangle {
                 height: 26px;
-                border-radius: 4px;
+                border-radius: Theme.corner(4px);
                 background: Theme.well;
                 border-width: 1px;
                 border-color: Theme.accent;
@@ -713,7 +713,7 @@ component InfoCell inherits Rectangle {
                 for c in TrackInfo.suggestions: Rectangle {
                     height: 22px;
                     width: sug.preferred-width + 18px;
-                    border-radius: 11px;
+                    border-radius: Theme.corner(11px);
                     background: sta.has-hover ? Theme.selection : transparent;
                     border-width: 1px;
                     border-color: Theme.accent.with-alpha(0.5);
@@ -736,7 +736,7 @@ component InfoCell inherits Rectangle {
         // One track: a value a look-up found goes back to the track's own.
         if field.kind == 0 && TrackInfo.many == 0 && field.edited: Rectangle {
             width: 22px;
-            border-radius: 4px;
+            border-radius: Theme.corner(4px);
             background: kta.has-hover ? Theme.n-ffffff14 : transparent;
             Text { text: "×"; color: kta.has-hover ? Theme.text : Theme.text-dim; font-size: 13px; }
             kta := TouchArea { clicked => { TrackInfo.keep(field.id); } }
@@ -746,7 +746,7 @@ component InfoCell inherits Rectangle {
         // offers the collection's values for one track too.
         if field.kind == 0 && (TrackInfo.many > 0 || field.menu): Rectangle {
             width: 22px;
-            border-radius: 4px;
+            border-radius: Theme.corner(4px);
             background: vta.has-hover ? Theme.n-ffffff14 : transparent;
             Text {
                 text: "▾";
@@ -767,7 +767,7 @@ component InfoCell inherits Rectangle {
                 height: min(TrackInfo.choices.length * 26px + (TrackInfo.many > 0 ? 66px : 12px), 340px);
                 Rectangle {
                     background: Theme.pill-list;
-                    border-radius: 9px;
+                    border-radius: Theme.corner(9px);
                     border-width: 1px;
                     border-color: Theme.border;
                     drop-shadow-blur: 14px;
@@ -870,7 +870,7 @@ component LookUpButton inherits Rectangle {
     property <bool> tip-mine;
     width: 26px;
     height: 26px;
-    border-radius: 6px;
+    border-radius: Theme.corner(6px);
     background: ta.has-hover && !busy ? Theme.accent.with-alpha(0.14) : transparent;
     Path {
         width: 15px;
@@ -954,7 +954,7 @@ component PreviewBar inherits HorizontalLayout {
     height: 28px;
     Rectangle {
         width: 28px;
-        border-radius: 14px;
+        border-radius: Theme.corner(14px);
         background: play.pressed ? Theme.control-pressed : play.has-hover ? Theme.panel-raised.brighter(0.3) : Theme.panel-raised;
         Path {
             width: 12px;
@@ -971,7 +971,7 @@ component PreviewBar inherits HorizontalLayout {
         if !TrackInfo.has-wave: Rectangle {
             y: (parent.height - self.height) / 2;
             height: 3px;
-            border-radius: 1.5px;
+            border-radius: Theme.corner(1.5px);
             background: Theme.border;
         }
         if !TrackInfo.has-wave: Rectangle {
@@ -979,7 +979,7 @@ component PreviewBar inherits HorizontalLayout {
             y: (parent.height - self.height) / 2;
             width: parent.width * TrackInfo.preview-position;
             height: 3px;
-            border-radius: 1.5px;
+            border-radius: Theme.corner(1.5px);
             background: Theme.accent;
         }
         // The waveform: what has played in its own colors, the rest gray.
@@ -1043,7 +1043,7 @@ component PreviewBar inherits HorizontalLayout {
 component CoverDialog inherits Rectangle {
     property <int> picked: TrackInfo.cover-picked;
     background: Theme.panel-raised;
-    border-radius: 8px;
+    border-radius: Theme.corner(8px);
     border-width: 1px;
     border-color: Theme.border;
     drop-shadow-blur: 24px;
@@ -1064,7 +1064,7 @@ component CoverDialog inherits Rectangle {
             }
             Rectangle {
                 width: 24px;
-                border-radius: 12px;
+                border-radius: Theme.corner(12px);
                 background: close.has-hover ? Theme.control-pressed : transparent;
                 CloseIcon { size: 10px; color: close.has-hover ? Theme.text : Theme.text-dim; }
                 close := TouchArea { clicked => { TrackInfo.cover-open = false; } }
@@ -1078,7 +1078,7 @@ component CoverDialog inherits Rectangle {
                 alignment: start;
                 for c[i] in TrackInfo.covers: Rectangle {
                     width: 150px;
-                    border-radius: 6px;
+                    border-radius: Theme.corner(6px);
                     background: i == picked ? Theme.accent.with-alpha(0.18) : pick.has-hover ? Theme.n-ffffff0a : transparent;
                     border-width: i == picked ? 2px : 0px;
                     border-color: Theme.accent;
@@ -1168,7 +1168,7 @@ export component InfoPanel inherits Rectangle {
             Text { text: "Info"; color: Theme.text; font-size: 15px; font-weight: 600; vertical-alignment: center; }
             Rectangle {
                 width: subject-text.preferred-width + 26px;
-                border-radius: 4px;
+                border-radius: Theme.corner(4px);
                 background: subject-ta.has-hover ? Theme.n-ffffff10 : transparent;
                 subject-text := Text {
                     x: 6px;
@@ -1183,7 +1183,7 @@ export component InfoPanel inherits Rectangle {
                     width: 140px;
                     Rectangle {
                         background: Theme.pill-list;
-                        border-radius: 9px;
+                        border-radius: Theme.corner(9px);
                         border-width: 1px;
                         border-color: Theme.border;
                         drop-shadow-blur: 14px;
@@ -1195,7 +1195,7 @@ export component InfoPanel inherits Rectangle {
                         for s[i] in ["Selected track", "Deck A", "Deck B"]: Rectangle {
                             height: 26px;
                             background: sta.has-hover ? Theme.n-38373d : i == TrackInfo.subject ? Theme.n-313036 : transparent;
-                            border-radius: 6px;
+                            border-radius: Theme.corner(6px);
                             Text {
                                 x: 10px;
                                 text: s;
@@ -1222,7 +1222,7 @@ export component InfoPanel inherits Rectangle {
             height: 72px;
             art := Rectangle {
                 width: 72px;
-                border-radius: 4px;
+                border-radius: Theme.corner(4px);
                 clip: true;
                 background: Theme.control;
                 border-width: art-ta.has-hover && !TrackInfo.has-cover ? 1px : 0px;
@@ -1315,7 +1315,7 @@ export component InfoPanel inherits Rectangle {
                 property <float> shown: list.height / list.content-height;
                 height: max(24px, list.height * shown);
                 y: -list.content-y / (list.content-height - list.height) * (list.height - self.height);
-                border-radius: 2px;
+                border-radius: Theme.corner(2px);
                 background: Theme.n-ffffff40;
             }
         }

@@ -62,7 +62,7 @@ export component PresetNamer inherits PopupWindow {
             }
             Rectangle {
                 width: 60px;
-                border-radius: 4px;
+                border-radius: Theme.corner(4px);
                 background: ota.pressed ? Theme.control-pressed : Theme.accent;
                 Text { text: "Save"; color: Theme.f-000000; font-size: 12px; font-weight: 600; }
                 ota := TouchArea { mouse-cursor: pointer; clicked => { done(); } }
@@ -84,7 +84,7 @@ export component PresetStep inherits Rectangle {
     in property <string> text;
     callback clicked;
     width: 24px;
-    border-radius: 4px;
+    border-radius: Theme.corner(4px);
     background: ta.pressed ? Theme.control-pressed : ta.has-hover ? Theme.n-2a2b2e : Theme.control;
     Text { text: root.text; color: Theme.text; font-size: 16px; }
     ta := TouchArea { mouse-cursor: pointer; clicked => { root.clicked(); } }
@@ -120,7 +120,7 @@ export component PresetBar inherits Rectangle {
         PresetStep { text: "›"; clicked => { PresetUi.step(deck, 1); } }
         save := Rectangle {
             width: 52px;
-            border-radius: 4px;
+            border-radius: Theme.corner(4px);
             border-width: 1px;
             border-color: tint;
             background: sta.pressed ? Theme.control-pressed : sta.has-hover ? Theme.n-2a2b2e : Theme.control;
@@ -180,7 +180,7 @@ component MidiChannel inherits Rectangle {
     in property <int> channel;
     property <bool> picked: InstrumentsUi.midi-channel == channel;
     height: 22px;
-    border-radius: 4px;
+    border-radius: Theme.corner(4px);
     background: picked ? Theme.accent.with-alpha(0.25) : mcta.has-hover ? Theme.n-3a3a3d : Theme.control;
     border-width: 1px;
     border-color: picked ? Theme.accent : transparent;
@@ -270,7 +270,7 @@ export component FormatChip inherits Rectangle {
     width: chip-text.preferred-width + 10px;
     // Badges are one size everywhere: 16 px tall, 10 px text.
     height: 16px;
-    border-radius: 3px;
+    border-radius: Theme.corner(3px);
     border-width: 1px;
     border-color: tint;
     background: tint.with-alpha(0.15);

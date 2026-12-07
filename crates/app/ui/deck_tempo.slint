@@ -82,7 +82,7 @@ export component KeyLockIcon inherits Rectangle {
         y: 8.5px;
         width: 8px;
         height: 6.5px;
-        border-radius: 1.25px;
+        border-radius: Theme.corner(1.25px);
         background: root.ink;
     }
     ta := TouchArea {
@@ -232,7 +232,7 @@ export component TempoPanelMenu inherits Rectangle {
     // A small value pill, as the kit's: the tempo % and its caret.
     height: 18px;
     min-width: rate-row.preferred-width;
-    border-radius: 6px;
+    border-radius: Theme.corner(6px);
     background: ta.has-hover ? Theme.pill-hover : plain ? transparent : Theme.pill;
     border-width: plain ? 0px : 1px;
     border-color: ta.has-hover ? Theme.n-6e58a8 : Theme.n-2c2c31;
@@ -304,7 +304,7 @@ export component TempoPanelMenu inherits Rectangle {
         close-policy: close-on-click-outside;
         Rectangle {
             background: Theme.pill-list;
-            border-radius: Theme.small-radius + 2px;
+            border-radius: Theme.small-radius + Theme.corner(2px);
             border-width: 1px;
             border-color: Theme.border;
             drop-shadow-blur: 14px;

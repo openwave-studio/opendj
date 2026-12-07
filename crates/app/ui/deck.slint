@@ -45,7 +45,7 @@ component BarSegment inherits Rectangle {
         spacing: 5px;
         if dot: VerticalLayout {
             alignment: center;
-            Rectangle { width: 7px; height: 7px; border-radius: 3.5px; background: Theme.f-ef3e6e; }
+            Rectangle { width: 7px; height: 7px; border-radius: Theme.corner(3.5px); background: Theme.f-ef3e6e; }
         }
         if icon != "": Text { text: root.icon; color: root.ink; font-size: 12px; vertical-alignment: center; }
         if !compact: Text { text: root.text; color: root.ink; font-size: 10.5px; font-weight: 600; vertical-alignment: center; }
@@ -322,7 +322,7 @@ export component Deck inherits Rectangle {
 
     // Drop target for tracks dragged from the browser. While any drag is in
     if TrackDrag.active || InstrumentsUi.dragging || TrackDrag.files-over || drop.has-drag: Rectangle {
-        border-radius: Theme.radius + 2px;
+        border-radius: Theme.radius + Theme.corner(2px);
         border-width: drop.has-drag || files-here ? 3px : 2px;
         border-color: drop.has-drag || files-here ? tint : tint.transparentize(0.55);
         background: drop.has-drag || files-here ? tint.transparentize(0.9) : transparent;

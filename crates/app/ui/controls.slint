@@ -74,7 +74,7 @@ export component PickupGhost inherits Rectangle {
     in property <color> tint: Theme.accent;
     in property <int> towards;
     in property <bool> arrow: true;
-    border-radius: 4px;
+    border-radius: Theme.corner(4px);
     border-width: 1.5px;
     border-color: tint;
     background: tint.with-alpha(0.12);
@@ -201,7 +201,7 @@ export component ControlKnob inherits Rectangle {
         from: -135deg;
         to: 135deg;
         stroke: Theme.n-26262a;
-        stroke-width: max(3px, size / 10);
+        stroke-width: max(3px, size / 10) * Theme.arc-width;
     }
     // The thin knobs' track: the whole sweep, under the arc.
     if thin: KnobArc {
@@ -213,7 +213,7 @@ export component ControlKnob inherits Rectangle {
         from: -135deg;
         to: 135deg;
         stroke: Theme.n-3a3a3f;
-        stroke-width: lit ? max(3px, size / 10.5) : max(2px, size / 16);
+        stroke-width: (lit ? max(3px, size / 10.5) : max(2px, size / 16)) * Theme.arc-width;
     }
     cap := Rectangle {
         x: 4px + inset;
@@ -247,7 +247,7 @@ export component ControlKnob inherits Rectangle {
         from: origin-angle;
         to: value-angle;
         stroke: root.arc-color.with-alpha(0.28);
-        stroke-width: max(7px, size / 4.5);
+        stroke-width: max(7px, size / 4.5) * Theme.arc-width;
     }
     if thin && abs(param - origin) > 0.004: KnobArc {
         x: 4px;
@@ -258,7 +258,7 @@ export component ControlKnob inherits Rectangle {
         from: origin-angle;
         to: value-angle;
         stroke: root.arc-color;
-        stroke-width: lit ? max(3px, size / 10.5) : max(2px, size / 16);
+        stroke-width: (lit ? max(3px, size / 10.5) : max(2px, size / 16)) * Theme.arc-width;
     }
     if !thin && abs(param - origin) > 0.004: KnobArc {
         x: 4px + 1px;
@@ -268,7 +268,7 @@ export component ControlKnob inherits Rectangle {
         from: origin-angle;
         to: value-angle;
         stroke: look == 3 ? root.arc-color : Theme.knob-arc;
-        stroke-width: look == 3 ? max(3px, size / 10) : max(2px, size / 11);
+        stroke-width: (look == 3 ? max(3px, size / 10) : max(2px, size / 11)) * Theme.arc-width;
     }
     // Pointer line from near the centre to the rim.
     Path {
@@ -298,7 +298,7 @@ export component ControlKnob inherits Rectangle {
         from: -135deg + hardware * 270deg - 7deg;
         to: -135deg + hardware * 270deg + 7deg;
         stroke: root.tint == Theme.text ? Theme.accent : root.tint;
-        stroke-width: max(3px, size / 9);
+        stroke-width: max(3px, size / 9) * Theme.arc-width;
         stroke-line-cap: butt;
     }
     if !thin && hardware >= 0: PickupDot {
@@ -316,7 +316,7 @@ export component ControlKnob inherits Rectangle {
         y: 0px;
         width: 2px;
         height: 2px;
-        border-radius: 1px;
+        border-radius: Theme.corner(1px);
         background: Theme.text-dim;
     }
 
@@ -431,7 +431,7 @@ export component ControlButton inherits Rectangle {
     // The lit button: filled lilac while on, plain grey while off. Takes
     // over from the looks above.
     in property <bool> pill: false;
-    in property <length> radius: pill ? 6px : Theme.radius;
+    in property <length> radius: pill ? Theme.corner(6px) : Theme.radius;
     // Draw a headphone icon instead of the text, for headphone cue (PFL).
     in property <bool> headphones: false;
     // Or a filled icon: SVG path commands in a 20 x 20 box. Glyphs like ❚❚
@@ -629,7 +629,7 @@ export component ControlFader inherits Rectangle {
         y: vertical ? handle / 2 : (parent.height - 3px) / 2;
         width: vertical ? 3px : travel;
         height: vertical ? travel : 3px;
-        border-radius: 1.5px;
+        border-radius: Theme.corner(1.5px);
         background: glowing && !locked ? glow : Theme.n-050506;
         border-width: 1px;
         border-color: locked ? Theme.automix.with-alpha(0.6) : glowing ? glow : Theme.n-2a2a2d;
@@ -644,7 +644,7 @@ export component ControlFader inherits Rectangle {
         y: vertical ? handle / 2 + (1 - hi) * travel : (parent.height - 4px) / 2;
         width: vertical ? 4px : (hi - lo) * travel;
         height: vertical ? (hi - lo) * travel : 4px;
-        border-radius: 2px;
+        border-radius: Theme.corner(2px);
         background: Theme.automix;
     }
     // Modern: the thin track, lit from the centre (or the bottom) to the cap.
@@ -653,7 +653,7 @@ export component ControlFader inherits Rectangle {
         y: vertical ? handle / 2 : (parent.height - 3px) / 2;
         width: vertical ? 3px : travel;
         height: vertical ? travel : 3px;
-        border-radius: 1.5px;
+        border-radius: Theme.corner(1.5px);
         background: glowing && !locked ? glow.with-alpha(0.45) : Theme.n-3a3a3f;
     }
     // Lit from the centre (or the bottom) to the cap; held, only while it
@@ -666,7 +666,7 @@ export component ControlFader inherits Rectangle {
         y: vertical ? handle / 2 + (1 - hi) * travel : (parent.height - 4px) / 2;
         width: vertical ? 4px : (hi - lo) * travel;
         height: vertical ? (hi - lo) * travel : 4px;
-        border-radius: 2px;
+        border-radius: Theme.corner(2px);
         background: Theme.accent;
     }
     // The controller's fader on the thin track: a short notch across it
@@ -676,7 +676,7 @@ export component ControlFader inherits Rectangle {
         y: vertical ? handle / 2 + (1 - hardware-pos) * travel - 2px : (parent.height - self.height) / 2;
         width: vertical ? min(parent.width - 8px, 22px) : 4px;
         height: vertical ? 4px : min(parent.height - 8px, 22px);
-        border-radius: 2px;
+        border-radius: Theme.corner(2px);
         background: root.tint;
     }
     // The controller's fader, under the handle.
@@ -695,7 +695,7 @@ export component ControlFader inherits Rectangle {
         width: vertical ? parent.width - 4px : handle;
         height: vertical ? handle : parent.height - 4px;
         // The Tron look's refined cap: graphite, a lilac line across it.
-        border-radius: 4px;
+        border-radius: Theme.corner(4px);
         background: vertical
             ? @linear-gradient(180deg, Theme.fader-cap-top 0%, Theme.fader-cap-bottom 100%)
             : @linear-gradient(90deg, Theme.fader-cap-top 0%, Theme.fader-cap-bottom 100%);
@@ -706,7 +706,7 @@ export component ControlFader inherits Rectangle {
         Rectangle {
             width: vertical ? parent.width - 8px : 2px;
             height: vertical ? 2px : parent.height - 8px;
-            border-radius: 1px;
+            border-radius: Theme.corner(1px);
             background: Theme.lilac-text;
         }
     }
@@ -724,7 +724,7 @@ export component ControlFader inherits Rectangle {
         Rectangle {
             width: vertical ? parent.width - 14px : 2px;
             height: vertical ? 2px : parent.height - 14px;
-            border-radius: 1px;
+            border-radius: Theme.corner(1px);
             background: locked ? Theme.n-6e6e73 : touch.has-hover || touch.pressed ? Theme.lilac-text : Theme.n-e4e4e8;
         }
     }
@@ -825,7 +825,7 @@ export component Crossfader inherits Rectangle {
             Rectangle {
                 height: 24px;
                 background: ta.has-hover ? Theme.panel-raised.brighter(0.3) : transparent;
-                border-radius: 4px;
+                border-radius: Theme.corner(4px);
                 Text {
                     x: 10px;
                     text: on ? "Disable crossfader" : "Enable crossfader";
@@ -892,7 +892,7 @@ export component VuMeter inherits Rectangle {
         y: vertical ? root.height - (i + 1) * seg - i * gap : 0px;
         width: vertical ? root.width : seg;
         height: vertical ? seg : root.height;
-        border-radius: 1px;
+        border-radius: Theme.corner(1px);
         background: level < at ? Theme.n-2c2c2f : (at > 0.9 ? Theme.f-ff453a : (at > 0.72 ? Theme.f-ffd60a : Theme.f-30d158));
     }
 }
@@ -1048,7 +1048,7 @@ export component SegmentLine inherits Rectangle {
 // A grouped top bar pill: segments side by side in one outline.
 export component SegmentPill inherits Rectangle {
     background: Theme.pill;
-    border-radius: 10px;
+    border-radius: Theme.corner(10px);
     border-width: 1px;
     border-color: Theme.n-2c2c31;
     height: 32px;
@@ -1068,7 +1068,7 @@ export component HoverTipView inherits Rectangle {
         width: tip.preferred-width;
         height: tip.preferred-height;
         background: Theme.n-0b0b0c;
-        border-radius: 4px;
+        border-radius: Theme.corner(4px);
         border-width: 1px;
         border-color: Theme.n-6a6a70;
         drop-shadow-blur: 8px;
@@ -1114,7 +1114,7 @@ export component KnobTipView inherits Rectangle {
             commands: flip ? "M 0 0 L 6 6 L 0 12 Z" : "M 6 0 L 0 6 L 6 12 Z";
         }
         Rectangle {
-            border-radius: 5px;
+            border-radius: Theme.corner(5px);
             background: Theme.n-2a2b2e;
             drop-shadow-blur: 8px;
             drop-shadow-color: Theme.s-000000a0;
@@ -1153,7 +1153,7 @@ export component PitchReset inherits Rectangle {
         x: points-left ? parent.width - self.width - 1px : 1px;
         width: 8px;
         height: 2px;
-        border-radius: 1px;
+        border-radius: Theme.corner(1px);
         background: lit ? Theme.lilac-text : touch.has-hover ? Theme.text : Theme.n-6e6e73;
     }
     if !notch: Path {
@@ -1215,7 +1215,7 @@ export component SyncButton inherits Rectangle {
     in property <length> font-size: Theme.font-normal;
     // Open the menu leftwards, for a button on the window's right edge.
     in property <bool> menu-right-aligned;
-    in property <length> radius: 7px;
+    in property <length> radius: Theme.corner(7px);
     property <int> index: Controls.resolve(group, "quantize");
     property <int> beats-index: Controls.resolve(group, "quantize_beats");
     property <bool> lit: Controls.value(index, Controls.tick) > 0;
@@ -1242,7 +1242,7 @@ export component SyncButton inherits Rectangle {
         close-policy: close-on-click-outside;
         Rectangle {
             background: Theme.pill-list;
-            border-radius: 9px;
+            border-radius: Theme.corner(9px);
             border-width: 1px;
             border-color: Theme.border;
             drop-shadow-blur: 14px;
@@ -1256,14 +1256,14 @@ export component SyncButton inherits Rectangle {
                 Rectangle {
                     width: 32px;
                     height: 18px;
-                    border-radius: 9px;
+                    border-radius: Theme.corner(9px);
                     background: lit ? Theme.accent : Theme.n-48484c;
                     Rectangle {
                         x: lit ? parent.width - self.width - 2px : 2px;
                         y: 2px;
                         width: 14px;
                         height: 14px;
-                        border-radius: 7px;
+                        border-radius: Theme.corner(7px);
                         background: Theme.n-ffffff;
                     }
                     TouchArea { mouse-cursor: pointer; clicked => { Controls.toggle(index); } }
@@ -1271,7 +1271,7 @@ export component SyncButton inherits Rectangle {
             }
             Rectangle {
                 height: 26px;
-                border-radius: 4px;
+                border-radius: Theme.corner(4px);
                 background: Theme.control;
                 HorizontalLayout {
                     padding: 2px;
@@ -1286,7 +1286,7 @@ export component SyncButton inherits Rectangle {
                     ]: Rectangle {
                         property <bool> on: abs(beats - size.beats) < 0.001;
                         horizontal-stretch: 1;
-                        border-radius: 3px;
+                        border-radius: Theme.corner(3px);
                         background: on ? Theme.accent : sta.has-hover ? Theme.n-38373d : transparent;
                         Text { text: size.label; color: on ? Theme.f-000000 : Theme.text; font-size: 12px; font-weight: on ? 700 : 400; }
                         sta := TouchArea {
@@ -1311,7 +1311,7 @@ export component Switch inherits Rectangle {
     callback toggled(on: bool);
     width: 38px;
     height: 22px;
-    border-radius: 11px;
+    border-radius: Theme.corner(11px);
     background: on ? Theme.accent : Theme.n-3a3a3e;
     animate background { duration: 120ms; }
     Rectangle {
@@ -1319,7 +1319,7 @@ export component Switch inherits Rectangle {
         y: 2px;
         width: 18px;
         height: 18px;
-        border-radius: 9px;
+        border-radius: Theme.corner(9px);
         background: Theme.n-f2f2f7;
         drop-shadow-blur: 2px;
         drop-shadow-color: Theme.s-00000060;

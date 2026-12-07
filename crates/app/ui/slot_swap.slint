@@ -10,7 +10,7 @@ component SlotRow inherits Rectangle {
     property <int> deck: InstrumentsUi.deck-of(inst);
     property <string> name: plugin > 0 && plugin <= EffectList.instruments.length ? EffectList.instruments[plugin - 1] : "Hardware synth or guitar";
     height: 36px;
-    border-radius: 6px;
+    border-radius: Theme.corner(6px);
     background: ta.has-hover ? Theme.accent.with-alpha(0.18) : Theme.control;
     HorizontalLayout {
         padding-left: 12px;
@@ -47,7 +47,7 @@ export component SlotSwapDialog inherits Rectangle {
     Rectangle {
         width: min(420px, root.width - 64px);
         height: box.preferred-height;
-        border-radius: 12px;
+        border-radius: Theme.corner(12px);
         background: Theme.panel;
         border-width: 1px;
         border-color: Theme.border;

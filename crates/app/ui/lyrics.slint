@@ -151,14 +151,14 @@ export component LyricsLane inherits Rectangle {
         y: 2px;
         height: parent.height - 4px;
         visible: self.x < parent.width && self.x + self.width > 0;
-        border-radius: 3px;
+        border-radius: Theme.corner(3px);
         background: now >= line.start && now < line.end ? root.cyan.with-alpha(0.10) : Theme.n-ffffff08;
         for word in line.words: chip := Rectangle {
             property <bool> sung: now >= word.end;
             property <bool> singing: now >= word.start && now < word.end;
             x: (round(word.start * per-second) - round(line.start * per-second)) * 1px;
             width: max(3, round(word.end * per-second) - round(word.start * per-second) - 1) * 1px;
-            border-radius: 2px;
+            border-radius: Theme.corner(2px);
             clip: true;
             background: singing ? root.cyan.with-alpha(0.38) : sung ? root.cyan.with-alpha(0.14) : Theme.n-ffffff1e;
             label := Text {
@@ -208,13 +208,13 @@ component VocalSlider inherits Rectangle {
     property <length> travel: self.width - thumb;
     height: 20px;
     min-width: 60px;
-    Rectangle { x: thumb / 2; width: travel; height: 4px; border-radius: 2px; background: Theme.n-3a3a3e; }
-    Rectangle { x: thumb / 2; width: LyricsUi.vocals * travel; height: 4px; border-radius: 2px; background: Theme.accent; }
+    Rectangle { x: thumb / 2; width: travel; height: 4px; border-radius: Theme.corner(2px); background: Theme.n-3a3a3e; }
+    Rectangle { x: thumb / 2; width: LyricsUi.vocals * travel; height: 4px; border-radius: Theme.corner(2px); background: Theme.accent; }
     Rectangle {
         x: LyricsUi.vocals * travel;
         width: thumb;
         height: 14px;
-        border-radius: 7px;
+        border-radius: Theme.corner(7px);
         background: ta.pressed ? Theme.n-d4d4d8 : Theme.n-f2f2f4;
         drop-shadow-blur: 3px;
         drop-shadow-color: Theme.s-00000080;
@@ -281,7 +281,7 @@ component FindList inherits VerticalLayout {
                     Rectangle {
                         height: 18px;
                         width: kind-text.preferred-width + 12px;
-                        border-radius: 9px;
+                        border-radius: Theme.corner(9px);
                         background: m.kind == 0 ? Theme.accent.with-alpha(0.18) : Theme.n-ffffff10;
                         kind-text := Text {
                             text: ["Synced", "Plain", "Instrumental"][m.kind];
@@ -326,7 +326,7 @@ export component LyricsPanel inherits Rectangle {
             Text { text: "Lyrics"; color: Theme.text; font-size: 15px; font-weight: 600; vertical-alignment: center; }
             Rectangle {
                 width: subject-text.preferred-width + 26px;
-                border-radius: 4px;
+                border-radius: Theme.corner(4px);
                 background: subject-ta.has-hover ? Theme.n-ffffff10 : transparent;
                 subject-text := Text {
                     x: 6px;
@@ -341,7 +341,7 @@ export component LyricsPanel inherits Rectangle {
                     width: 150px;
                     Rectangle {
                         background: Theme.pill-list;
-                        border-radius: 9px;
+                        border-radius: Theme.corner(9px);
                         border-width: 1px;
                         border-color: Theme.border;
                         drop-shadow-blur: 14px;
@@ -353,7 +353,7 @@ export component LyricsPanel inherits Rectangle {
                         for s[i] in ["Playing track", "Selected track", "Deck A", "Deck B"]: Rectangle {
                             height: 26px;
                             background: sta.has-hover ? Theme.n-38373d : i == LyricsUi.subject ? Theme.n-313036 : transparent;
-                            border-radius: 6px;
+                            border-radius: Theme.corner(6px);
                             Text {
                                 x: 10px;
                                 text: s;
@@ -620,7 +620,7 @@ export component PlayerLyrics inherits Rectangle {
             width: min(560px, parent.width - 32px);
             height: min(460px, parent.height - 32px);
             background: Theme.browser;
-            border-radius: 8px;
+            border-radius: Theme.corner(8px);
             border-width: 1px;
             border-color: Theme.border;
             FindList { x: 12px; y: 10px; width: parent.width - 24px; height: parent.height - 20px; }

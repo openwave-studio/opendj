@@ -29,7 +29,7 @@ component LiveChip inherits Rectangle {
     property <bool> muted: Controls.value(mute-index, Controls.tick) > 0;
     property <bool> tip-mine;
     height: 26px;
-    border-radius: 6px;
+    border-radius: Theme.corner(6px);
     background: ta.has-hover ? Theme.n-2a2a2e : Theme.row;
     border-width: 1px;
     border-color: Theme.separator;
@@ -67,9 +67,9 @@ component LiveChip inherits Rectangle {
             y: 3px;
             width: 20px;
             height: 20px;
-            border-radius: 4px;
+            border-radius: Theme.corner(4px);
             background: tint;
-            Text { text: tag; color: #101112; font-size: 11px; font-weight: 700; }
+            Text { text: tag; color: Theme.session-ink; font-size: 11px; font-weight: 700; }
         }
         Text {
             text: label;
@@ -93,13 +93,13 @@ component LiveChip inherits Rectangle {
             y: 2px;
             width: 22px;
             height: 22px;
-            border-radius: 4px;
+            border-radius: Theme.corner(4px);
             background: muted ? Theme.accent : mute-ta.has-hover ? Theme.n-2a2a2e : transparent;
             border-width: 1px;
             border-color: muted ? Theme.accent : Theme.separator;
             accessible-role: button;
             accessible-label: muted ? "Unmute " + tag : "Mute " + tag;
-            Text { text: "M"; color: muted ? #101112 : Theme.text-dim; font-size: 10px; font-weight: 700; }
+            Text { text: "M"; color: muted ? Theme.session-ink : Theme.text-dim; font-size: 10px; font-weight: 700; }
             mute-ta := TouchArea {
                 clicked => { Controls.toggle(mute-index); }
             }
@@ -244,7 +244,7 @@ export component LiveBar inherits HorizontalLayout {
             y: 0px;
             width: 26px;
             height: 26px;
-            border-radius: 6px;
+            border-radius: Theme.corner(6px);
             background: deck-ta.has-hover ? Theme.n-2a2a2e : Theme.row;
             border-width: 1px;
             border-color: Theme.separator;

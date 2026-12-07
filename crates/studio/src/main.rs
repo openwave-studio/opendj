@@ -23,6 +23,7 @@ mod audio;
 mod check;
 mod collection;
 mod dialog;
+mod export;
 mod midi;
 mod peaks;
 mod piano;
@@ -131,6 +132,37 @@ fn main() {
             }
             std::process::exit(0);
         }
+        // A set or recording's Arrangement to a WAV file, without the window.
+        Some("--export-audio") => {
+            let (Some(set), Some(out)) = (args.get(1), args.get(2)) else {
+                eprintln!("--export-audio needs a set or recording and a .wav file");
+                std::process::exit(2);
+            };
+            let opened = match open_set(std::path::Path::new(set)) {
+                Ok(o) => o,
+                Err(e) => {
+                    eprintln!("{e}");
+                    std::process::exit(1);
+                }
+            };
+            let job = export::Job {
+                tracks: opened.tracks,
+                timeline: opened.timeline,
+                tempo: opened.tempo,
+                main_volume: opened
+                    .doc
+                    .main_volume
+                    .unwrap_or(opendj_studio_engine::recording::fader_position(1.0)),
+            };
+            match export::render(job, std::path::Path::new(out), &|_| {}) {
+                Ok(seconds) => println!("wrote {out}: {seconds:.1} s"),
+                Err(e) => {
+                    eprintln!("{e}");
+                    std::process::exit(1);
+                }
+            }
+            std::process::exit(0);
+        }
         Some("--push-preview") => {
             let path = args.get(1).map(String::as_str).unwrap_or("push.png");
             std::process::exit(check::push_preview(path));
@@ -138,7 +170,7 @@ fn main() {
         Some(path) if !path.starts_with("--") || path == NEW_MIX => {}
         Some(other) => {
             eprintln!(
-                "unknown option {other}; use a .als file, --check, --render <file.wav>, --link-check, --als-info <file.als> or --push-preview <file.png>"
+                "unknown option {other}; use a .als file, --check, --render <file.wav>, --export-audio <set> <file.wav>, --link-check, --als-info <file.als> or --push-preview <file.png>"
             );
             std::process::exit(2);
         }
@@ -697,8 +729,17 @@ fn ui(
         });
     }
     {
-        let (c, w, f) = (controls.clone(), window.as_weak(), file.clone());
+        let (c, w, f, n) = (
+            controls.clone(),
+            window.as_weak(),
+            file.clone(),
+            note.clone(),
+        );
         let returns = returns.to_vec();
+        {
+            let n = note.clone();
+            window.on_export_done(move |text| *n.borrow_mut() = text.to_string());
+        }
         window.on_file(move |action| {
             let Some(win) = w.upgrade() else { return };
             match action {
@@ -740,6 +781,30 @@ fn ui(
                     }
                 }
                 5 => win.invoke_open_path(NEW_MIX.into()),
+                // Export Audio…: the Arrangement to a WAV file.
+                6 => {
+                    let job = export::Job {
+                        tracks: c.snapshot(),
+                        timeline: c.timeline(),
+                        tempo: c.monitor.tempo(),
+                        main_volume: c.main_volume(),
+                    };
+                    if export::song_end(&job.tracks) <= 0.0 {
+                        *n.borrow_mut() = "Nothing on the Arrangement to export".into();
+                        return;
+                    }
+                    let name = format!("{}.wav", f.borrow().doc.name);
+                    let w = w.clone();
+                    dialog::save_file("Export the Arrangement as", &name, move |path| {
+                        export::start(job, path, move |done| {
+                            let _ = slint::invoke_from_event_loop(move || {
+                                if let Some(w) = w.upgrade() {
+                                    w.invoke_export_done(done.into());
+                                }
+                            });
+                        });
+                    });
+                }
                 _ => {}
             }
         });
@@ -1632,11 +1697,17 @@ fn ui(
             w.set_load(format!("{:.0}%", monitor.load() * 100.0).into());
             let push = push_status.lock().map(|s| s.clone()).unwrap_or_default();
             let note = note.borrow();
-            let line = [note.as_str(), audio_status.borrow().as_str(), push.as_str()]
-                .into_iter()
-                .filter(|s| !s.is_empty())
-                .collect::<Vec<_>>()
-                .join(" · ");
+            let exporting = export::status();
+            let line = [
+                exporting.as_str(),
+                note.as_str(),
+                audio_status.borrow().as_str(),
+                push.as_str(),
+            ]
+            .into_iter()
+            .filter(|s| !s.is_empty())
+            .collect::<Vec<_>>()
+            .join(" · ");
             if w.get_status().as_str() != line {
                 w.set_status(line.into());
             }

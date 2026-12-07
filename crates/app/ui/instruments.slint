@@ -1013,7 +1013,7 @@ component JamChipButton inherits Rectangle {
     callback clicked();
     height: 18px;
     min-width: label.preferred-width + 12px;
-    border-radius: 3px;
+    border-radius: Theme.corner(3px);
     background: chip.on ? Theme.accent : jcta.has-hover ? Theme.n-3a3a3d : Theme.control;
     label := Text {
         text: chip.name;
@@ -1039,7 +1039,7 @@ component JamRow inherits Rectangle {
     property <color> dim: selected ? Theme.on-row-selection.with-alpha(0.7) : Theme.text-dim;
     property <bool> badge: item.depth == 0 && (item.format == "CLAP" || item.format == "VST3" || item.format == "AU" || item.format == "Pd");
     height: 22px;
-    border-radius: 3px;
+    border-radius: Theme.corner(3px);
     background: selected ? (focused ? Theme.selection : Theme.selection-idle) : row-ta.has-hover ? Theme.n-ffffff10 : transparent;
     DragArea {
         data: InstrumentsUi.payload(item.kind, item.index);
@@ -1077,7 +1077,7 @@ component JamRow inherits Rectangle {
             Rectangle {
                 width: 8px;
                 height: 8px;
-                border-radius: 2px;
+                border-radius: Theme.corner(2px);
                 background: item.tint == 1 ? Theme.stage-inbox
                     : item.tint == 2 ? Theme.stage-prep
                     : item.tint == 3 ? Theme.automix
@@ -1098,7 +1098,7 @@ component JamRow inherits Rectangle {
                 Rectangle {
                     height: 12px;
                     width: badge-label.preferred-width + 6px;
-                    border-radius: 2px;
+                    border-radius: Theme.corner(2px);
                     border-width: 1px;
                     border-color: selected ? Theme.on-row-selection.with-alpha(0.6) : Theme.n-5a5a60;
                     badge-label := Text { text: item.format; color: dim; font-size: 8px; font-weight: 700; }
@@ -1122,7 +1122,7 @@ component JamRow inherits Rectangle {
                 Rectangle {
                     height: 15px;
                     width: format-label.preferred-width + 8px;
-                    border-radius: 3px;
+                    border-radius: Theme.corner(3px);
                     background: f == item.format ? Theme.on-row-selection : format-ta.has-hover ? Theme.on-row-selection.with-alpha(0.25) : transparent;
                     border-width: 1px;
                     border-color: Theme.on-row-selection.with-alpha(0.6);
@@ -1144,7 +1144,7 @@ component JamRow inherits Rectangle {
             Rectangle {
                 height: 15px;
                 width: deck-label.preferred-width + 10px;
-                border-radius: 4px;
+                border-radius: Theme.corner(4px);
                 background: selected ? Theme.on-row-selection : Theme.lilac;
                 deck-label := Text { text: decks; color: Theme.on-selection; font-size: 10px; font-weight: 700; }
             }
@@ -1189,7 +1189,7 @@ component JamCategory inherits Rectangle {
     property <int> count: category < InstrumentsUi.category-counts.length ? InstrumentsUi.category-counts[category] : 0;
     callback clicked();
     height: 22px;
-    border-radius: 3px;
+    border-radius: Theme.corner(3px);
     background: on ? Theme.segment-pick : cat-ta.has-hover ? Theme.n-ffffff10 : transparent;
     HorizontalLayout {
         padding-left: 6px;
@@ -1373,7 +1373,7 @@ export component JamColumn inherits Rectangle {
                         width: 20px;
                         height: 20px;
                         y: 1px;
-                        border-radius: 4px;
+                        border-radius: Theme.corner(4px);
                         background: reset-ta.has-hover ? Theme.n-38373d : transparent;
                         Path {
                             width: 12px;
@@ -1603,7 +1603,7 @@ export component JamColumn inherits Rectangle {
                                 Rectangle {
                                     height: 16px;
                                     width: tag-label.preferred-width + 10px;
-                                    border-radius: 3px;
+                                    border-radius: Theme.corner(3px);
                                     background: Theme.control;
                                     tag-label := Text { text: tag; color: Theme.text.with-alpha(0.82); font-size: 11px; }
                                 }
@@ -1624,7 +1624,7 @@ export component TagChip inherits Rectangle {
     callback clicked();
     height: 22px;
     min-width: label.preferred-width + 16px;
-    border-radius: 11px;
+    border-radius: Theme.corner(11px);
     background: on ? Theme.accent.with-alpha(0.25) : tcta.has-hover ? Theme.n-3a3a3d : Theme.control;
     border-width: 1px;
     border-color: on ? Theme.accent : Theme.border;

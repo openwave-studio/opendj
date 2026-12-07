@@ -78,7 +78,7 @@ component PadFace inherits Rectangle {
         y: (root.height - 24px) / 2 + 21px;
         width: root.width - 2 * root.margin;
         height: 3px;
-        border-radius: 1.5px;
+        border-radius: Theme.corner(1.5px);
         background: root.empty ? Theme.pad-line-empty : root.off ? root.tint.with-alpha(0.25) : root.lit ? root.tint : root.tint.with-alpha(0.85);
         drop-shadow-blur: root.lit ? 8px : 0px;
         drop-shadow-color: root.tint;
@@ -130,7 +130,7 @@ component PanelMenuItem inherits Rectangle {
     callback picked();
     height: 24px;
     background: ta.has-hover ? Theme.n-38373d : current ? Theme.n-313036 : transparent;
-    border-radius: 6px;
+    border-radius: Theme.corner(6px);
     Text {
         x: 10px;
         text: root.text;
@@ -1072,7 +1072,7 @@ component SlicerMenu inherits PopupWindow {
     close-policy: close-on-click-outside;
     Rectangle {
         background: Theme.pill-list;
-        border-radius: 9px;
+        border-radius: Theme.corner(9px);
         border-width: 1px;
         border-color: Theme.border;
         drop-shadow-blur: 14px;
@@ -1091,14 +1091,14 @@ component SlicerMenu inherits PopupWindow {
                 property <length> span: self.width - 16px;
                 // 0 to 3: the step shown (while dragging, where the finger is).
                 property <int> step: ta.pressed ? ta.drag-step : (repeat <= 0.125 ? 0 : repeat <= 0.25 ? 1 : repeat <= 0.5 ? 2 : 3);
-                Rectangle { x: 8px; y: 11px; width: track.span; height: 2px; border-radius: 1px; background: Theme.panel-raised.brighter(0.3); }
-                Rectangle { x: 8px; y: 11px; width: track.span * track.step / 3; height: 2px; border-radius: 1px; background: Theme.accent; }
+                Rectangle { x: 8px; y: 11px; width: track.span; height: 2px; border-radius: Theme.corner(1px); background: Theme.panel-raised.brighter(0.3); }
+                Rectangle { x: 8px; y: 11px; width: track.span * track.step / 3; height: 2px; border-radius: Theme.corner(1px); background: Theme.accent; }
                 for i in 4: Rectangle {
                     x: 8px + track.span * i / 3 - 2px;
                     y: 10px;
                     width: 4px;
                     height: 4px;
-                    border-radius: 2px;
+                    border-radius: Theme.corner(2px);
                     background: i <= track.step ? Theme.accent : Theme.panel-raised.brighter(0.5);
                 }
                 Rectangle {
@@ -1106,7 +1106,7 @@ component SlicerMenu inherits PopupWindow {
                     y: 6px;
                     width: 12px;
                     height: 12px;
-                    border-radius: 6px;
+                    border-radius: Theme.corner(6px);
                     background: Theme.accent;
                 }
                 ta := TouchArea {
@@ -1342,7 +1342,7 @@ component PadSideColumn inherits VerticalLayout {
             close-policy: close-on-click-outside;
             Rectangle {
                 background: Theme.pill-list;
-                border-radius: 9px;
+                border-radius: Theme.corner(9px);
                 border-width: 1px;
                 border-color: Theme.border;
                 drop-shadow-blur: 14px;
@@ -1357,7 +1357,7 @@ component PadSideColumn inherits VerticalLayout {
                 }
                 Rectangle {
                     height: 24px;
-                    border-radius: 5px;
+                    border-radius: Theme.corner(5px);
                     border-width: 1px;
                     border-color: Theme.border;
                     clip: true;
