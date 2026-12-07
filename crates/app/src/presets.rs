@@ -481,6 +481,7 @@ fn plugins_own(
     plugins: &[Instrument],
     listed: &HashMap<String, Vec<(String, String)>>,
     arturia: &[crate::arturia::Found],
+    nks: &[crate::nks::Found],
 ) -> Vec<Preset> {
     let mut out = Vec::new();
     for p in plugins {
@@ -532,6 +533,27 @@ fn plugins_own(
                 });
             }
         }
+        let own_name = if p.plugin_name.trim().is_empty() {
+            &p.name
+        } else {
+            &p.plugin_name
+        };
+        for f in nks
+            .iter()
+            .filter(|f| crate::nks::is_for(f, &p.key, own_name) && crate::nks::loads(f, &p.key))
+        {
+            out.push(Preset {
+                name: f.name.clone(),
+                instrument: p.key.clone(),
+                instrument_name: p.name.clone(),
+                path: f.path.clone(),
+                tags: f.types.iter().chain(&f.characters).cloned().collect(),
+                from_plugin: true,
+                styles: f.styles.clone(),
+                arturia_subtype: f.subtype.clone(),
+                ..Preset::default()
+            });
+        }
     }
     out
 }
@@ -580,6 +602,40 @@ fn read_arturia(app: &AppWindow, plugins: &[Instrument]) {
             };
             let _ = slint::invoke_from_event_loop(move || {
                 STATE.with_borrow_mut(|s| s.arturia = std::rc::Rc::new(found));
+                if let Some(app) = weak.upgrade() {
+                    rescan();
+                    crate::instruments::presets_changed(&app);
+                }
+            });
+        });
+}
+
+/// Reads the keyboard-standard preset files (`crate::nks`) in the
+/// background when a plugin other than Arturia's is listed and what lists
+/// them changed since they were last read; their presets show once read.
+fn read_nks(app: &AppWindow, plugins: &[Instrument]) {
+    if !plugins
+        .iter()
+        .any(|p| !is_arturia(p) && (p.key.starts_with("vst3:") || p.key.starts_with("au:")))
+    {
+        return;
+    }
+    let changed = crate::nks::changed();
+    let stale = STATE.with_borrow_mut(|s| {
+        let stale = changed.is_none() || s.nks_read != changed;
+        s.nks_read = changed;
+        stale
+    });
+    if !stale || changed.is_none() {
+        return;
+    }
+    let weak = app.as_weak();
+    let _ = std::thread::Builder::new()
+        .name("nks presets".into())
+        .spawn(move || {
+            let found = crate::nks::read();
+            let _ = slint::invoke_from_event_loop(move || {
+                STATE.with_borrow_mut(|s| s.nks = std::rc::Rc::new(found));
                 if let Some(app) = weak.upgrade() {
                     rescan();
                     crate::instruments::presets_changed(&app);
@@ -702,6 +758,9 @@ fn file_state(preset: &Preset) -> Result<Vec<u8>, String> {
     if crate::arturia::is_preset(&bytes) {
         return crate::arturia::plugin_state(&preset.instrument, &bytes, &preset.name);
     }
+    if crate::nks::is_preset(&bytes) {
+        return crate::nks::plugin_state(&preset.instrument, &bytes, &preset.name);
+    }
     match format_of(&preset.instrument) {
         Some(("vst3", _)) => plugin_presets::vst3_state(&bytes),
         // An `.aupreset` is the unit's class info, as the AU helper keeps it.
@@ -812,6 +871,19 @@ fn body(instrument: &str, instrument_name: &str) -> Map<String, Value> {
     m
 }
 
+/// The plugin sound `preset` holds, as the plugin host loads it, for a
+/// Session track. None for a Groove Box preset or one the plugin lists
+/// itself (loaded by its reference, which a track can't take yet).
+pub(crate) fn sound_of(preset: &Preset) -> Option<Vec<u8>> {
+    if preset.instrument == GROOVE || !preset.reference.is_empty() {
+        return None;
+    }
+    if preset.from_plugin {
+        return file_state(preset).ok();
+    }
+    plugin_state(&read(&preset.path).ok()?).ok()
+}
+
 /// The sound a plugin preset's body holds.
 fn plugin_state(body: &Map<String, Value>) -> Result<Vec<u8>, String> {
     let text = body["state"].as_str().ok_or("the preset holds no sound")?;
@@ -869,6 +941,10 @@ struct State {
     /// Arturia's library, as last read, and when it had last changed then.
     arturia: std::rc::Rc<Vec<crate::arturia::Found>>,
     arturia_read: Option<std::time::SystemTime>,
+    /// The keyboard-standard preset files, as last read, and when what
+    /// lists them had last changed then.
+    nks: std::rc::Rc<Vec<crate::nks::Found>>,
+    nks_read: Option<std::time::SystemTime>,
     /// Each deck's Groove Box preset.
     groove: Vec<Option<PathBuf>>,
     /// The Instrument input's preset.
@@ -943,7 +1019,7 @@ pub fn all() -> Vec<Preset> {
 /// Lists the presets again from the folder.
 fn rescan() {
     let mut presets = root().map(|r| list_in(&r)).unwrap_or_default();
-    presets.extend(STATE.with_borrow(|s| plugins_own(&s.plugins, &s.listed, &s.arturia)));
+    presets.extend(STATE.with_borrow(|s| plugins_own(&s.plugins, &s.listed, &s.arturia, &s.nks)));
     sort(&mut presets);
     STATE.with_borrow_mut(|s| s.presets = presets);
 }
@@ -953,6 +1029,7 @@ fn rescan() {
 pub fn set_plugins(app: &AppWindow, plugins: Vec<Instrument>) {
     ask_plugins(app, &plugins);
     read_arturia(app, &plugins);
+    read_nks(app, &plugins);
     STATE.with_borrow_mut(|s| s.plugins = plugins);
     rescan();
 }
@@ -1448,6 +1525,26 @@ pub fn install(
             show_picker(&app);
         }
     });
+    // Lighter than `act`: arrowing through a long list loads at each step,
+    // so only the deck's preset bar shows again, not the whole list.
+    let weak = app.as_weak();
+    ui.on_audition(move |index| {
+        let Some(c) = ctx() else {
+            return;
+        };
+        let Some(preset) = STATE.with_borrow(|s| s.presets.get(index as usize).cloned()) else {
+            return;
+        };
+        let Some(deck) = audition_deck(&c, &preset) else {
+            return;
+        };
+        if let Err(e) = c.load(deck, &preset) {
+            c.engine.alert(format!("Preset: {e}."));
+        }
+        if let Some(app) = weak.upgrade() {
+            show(&app);
+        }
+    });
     let a = act;
     ui.on_load(move |deck, index| {
         a(&|c| {
@@ -1457,6 +1554,17 @@ pub fn install(
     });
     show_list(app);
     show(app);
+}
+
+/// The deck a preset selected in the Jam list loads on straight away:
+/// one already playing its instrument and not already on it. Another
+/// instrument takes a double-click or a drag.
+fn audition_deck(ctx: &Ctx, preset: &Preset) -> Option<usize> {
+    (0..opendj_engine::NUM_DECKS).find(|&d| {
+        ctx.instrument(d)
+            .is_some_and(|(key, _)| key == preset.instrument)
+            && ctx.current(d).is_none_or(|p| p.path != preset.path)
+    })
 }
 
 /// The deck playing the instrument plugin, if one does.
@@ -2087,6 +2195,47 @@ mod tests {
     }
 
     #[test]
+    fn keyboard_standard_presets_list_under_plugins_that_take_them() {
+        let lady = crate::nks::Found {
+            name: "Lady".into(),
+            path: PathBuf::from("/nks/Lady.nksf"),
+            product: "Lounge Lizard EP-4".into(),
+            types: vec!["Electric Piano".into()],
+            subtype: "Classic EP".into(),
+            styles: vec!["Warm".into()],
+            characters: vec!["Physical Model".into()],
+            magic: u32::from_be_bytes(*b"LLZ4"),
+            ..crate::nks::Found::default()
+        };
+        let massive = crate::nks::Found {
+            name: "Init".into(),
+            magic: u32::from_be_bytes(*b"Ni$H"),
+            ..crate::nks::Found::default()
+        };
+        let plugin = |key: &str, name: &str| Instrument {
+            key: key.into(),
+            name: name.into(),
+            plugin_name: name.into(),
+            maker: String::new(),
+        };
+        let plugins = [
+            plugin("au:aumu:LLZ4:AAS ", "Lounge Lizard EP-4"),
+            plugin("au:aumu:Ni$H:-NI-", "Massive X"),
+        ];
+        let listed = plugins_own(&plugins, &HashMap::new(), &[], &[lady, massive]);
+        assert_eq!(listed.len(), 1, "Massive X can't take its presets yet");
+        let p = &listed[0];
+        assert_eq!(
+            (p.name.as_str(), p.instrument.as_str()),
+            ("Lady", "au:aumu:LLZ4:AAS ")
+        );
+        assert_eq!(p.tags, ["Electric Piano", "Physical Model"]);
+        assert_eq!(p.arturia_subtype, "Classic EP");
+        assert_eq!(p.styles, ["Warm"]);
+        assert!(p.from_plugin);
+    }
+
+    #[test]
     fn arturia_instruments_list_their_library_presets() {
         let found = |name: &str, folder: &str, analog_lab: bool| crate::arturia::Found {
             name: name.into(),
@@ -2116,7 +2265,7 @@ mod tests {
             plugin("vst3:/x/Analog Lab V.vst3#A", "Analog Lab V", "Arturia"),
             plugin("vst3:/x/Mini V4.vst3#B", "Mini V4", "Someone else"),
         ];
-        let listed = plugins_own(&plugins, &HashMap::new(), &library);
+        let listed = plugins_own(&plugins, &HashMap::new(), &library, &[]);
         let names: Vec<(&str, &str)> = listed
             .iter()
             .map(|p| (p.instrument_name.as_str(), p.name.as_str()))

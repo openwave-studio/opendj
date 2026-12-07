@@ -10,13 +10,27 @@
 //! the threads running devices read them without asking the device watcher.
 
 use std::collections::{HashMap, HashSet};
-use std::sync::atomic::{AtomicU64, AtomicU8, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, AtomicU8, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Instant;
 
 use opendj_control::{ControlHandle, ControlRegistry};
 
 use crate::manager::device_key;
+
+/// While on, MIDI keyboards' notes all go to the note sink as deck 0,
+/// whether or not a deck has an instrument: the app's Session plays them.
+static SESSION_KEYS: AtomicBool = AtomicBool::new(false);
+
+/// Sends every keyboard note to the note sink (the app's Session takes
+/// them) or back to the decks' instruments.
+pub fn set_session_keys(on: bool) {
+    SESSION_KEYS.store(on, Ordering::Relaxed);
+}
+
+pub(crate) fn session_keys() -> bool {
+    SESSION_KEYS.load(Ordering::Relaxed)
+}
 
 /// The decks a device can be moved to.
 pub const DECKS: usize = 4;

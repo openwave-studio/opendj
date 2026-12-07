@@ -16,8 +16,11 @@
 - [ ] 2.3 The Jam tree on the left (Instruments, Presets, Effects), hideable; the rail's Library switches it to a compact track list
 - [ ] 2.4 The Session bar above the footer in other views
 - [x] 2.5 The grid takes the browser area and the right side panel, left rail kept, with a mixer strip per track (pan, fader, meters, activator, solo) and Main (scenes, Stop all, main fader), as openDJ Studio lays them out
-- [ ] 2.7 Saving the Session as it is (tracks, clips, devices, mixer) and opening it again, besides Live sets: a Sessions folder in the Jam tree beside Instruments (the Presets folder may go, presets living under their instrument)
+- [x] 2.7 Saving the Session as it is (tracks, clips, devices, mixer) as openDJ Studio's set file (.odset) in Music/openDJ/Sessions and opening it again, besides Live sets, from the Session menu: Open… ⌘O, Save ⌘S (asks for a name the first time), Save As… ⇧⌘S; it saves itself 30 s after a change (an unnamed one to a recovery file that opens on the next start)
 - [x] 2.6 The Session deck: always right of the Jam tree in the Jam view, with a Session tab (clips and mixer, or a way to open a Live set when empty) and an Instrument tab for the instrument deck's plugin panel
+- [x] 2.8 The Session header across the Jam view, from the rail over the search: the Session's name opens a menu with New Session, Open Live set… and the 8 sets opened lately; Sessions stay out of the Jam tree
+- [x] 2.9 Jam always has a Session: the one open last time, or a new one (2 MIDI tracks, 2 audio tracks, returns A and B, Main); File › New Session
+- [x] 2.10 Returns A (reverb) and B (delay) with a send knob for each on every track, and their strips beside Main; a Live set's own returns come in later
 
 ## 3. Adding to the Session
 
