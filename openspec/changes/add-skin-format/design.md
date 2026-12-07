@@ -107,7 +107,8 @@ arc-width = 1.5
 
 - One file, `Skins/my-tweaks.toml`, with `[all]` for every skin and `["<skin id>"]` sections for one skin; each holds `[base-colors]`, `[colors]` and `[style]` like a scheme. Settings edits it; a value set to `"default"` goes back to the skin's.
 - Brightness, Contrast and Tint (hue and amount) apply to the final colours, except deck, cue and waveform colours, which only follow Brightness.
-- The accent picker writes the accent in `[all]`.
+- The accent picker writes the accent in `[all]`. The accent saved before My tweaks existed moves there at start; removing it from My tweaks brings back the skin's accent.
+- Sliders: brightness and contrast -1..1 (lightness ±0.15, contrast around mid-grey ×1.5 at most, in OKLCH), tint hue in degrees and amount 0..1 (leans a and b towards the hue). Settings edits `[all]` or the section of the skin in use (`[builtin]` for the built-in look), lists each changed value with × to reset it, and has Reset and Edit file. A drag shows each step and saves at its end.
 
 ## Preferred skins
 
