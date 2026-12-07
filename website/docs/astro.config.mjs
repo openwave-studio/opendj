@@ -68,6 +68,7 @@ export default defineConfig({
             'guide/fx',
             'guide/sampler',
             'guide/groove-box',
+            'guide/guitar',
             'guide/stems',
             'guide/layouts',
             'guide/lyrics',
