@@ -25,6 +25,7 @@ pub struct Skin {
     pub name: String,
     pub version: String,
     pub author: String,
+    pub description: String,
     pub license: String,
     /// `opendj` or `studio`.
     pub app: String,
@@ -179,6 +180,10 @@ fn read_zip(path: &Path) -> Result<Files, String> {
         return Err(format!("over {} MB", MAX_ZIP / 1024 / 1024));
     }
     let file = std::fs::File::open(path).map_err(|e| e.to_string())?;
+    read_zip_from(file)
+}
+
+fn read_zip_from<R: std::io::Read + std::io::Seek>(file: R) -> Result<Files, String> {
     let mut zip = zip::ZipArchive::new(file).map_err(|e| e.to_string())?;
     let mut files = HashMap::new();
     let mut total = 0u64;
@@ -259,6 +264,15 @@ pub fn scan(dir: &Path, app: &str) -> (Vec<Skin>, Vec<String>) {
     });
     skins.sort_by_key(|s| s.name.to_lowercase());
     (skins, problems)
+}
+
+/// Reads a `.opendjskin` zip from memory (what opendj.app's gallery checks).
+pub fn load_zip_bytes(bytes: &[u8]) -> Result<Skin, String> {
+    if bytes.len() as u64 > MAX_ZIP {
+        return Err(format!("over {} MB", MAX_ZIP / 1024 / 1024));
+    }
+    let files = read_zip_from(std::io::Cursor::new(bytes))?;
+    load_files(&files, Path::new(""))
 }
 
 /// Reads a skin folder or `.opendjskin` zip.
@@ -384,6 +398,7 @@ fn load_files(files: &Files, path: &Path) -> Result<Skin, String> {
         name,
         version: text_of("version").unwrap_or_default(),
         author: text_of("author").unwrap_or_default(),
+        description: text_of("description").unwrap_or_default(),
         license,
         app,
         light,

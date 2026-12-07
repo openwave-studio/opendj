@@ -111,3 +111,66 @@ CREATE TABLE IF NOT EXISTS limits (
   count INTEGER NOT NULL,
   PRIMARY KEY (user, day, kind)
 );
+
+-- The skin gallery (/api/skins, openspec change add-skin-gallery), in the
+-- same database: sign-in, limits and flags are shared with the mappings.
+-- Flags use kind 'skin' and 'skin_comment'.
+CREATE TABLE IF NOT EXISTS skins (
+  id INTEGER PRIMARY KEY,
+  slug TEXT NOT NULL UNIQUE,
+  skin_id TEXT NOT NULL UNIQUE,    -- the manifest's id
+  name TEXT NOT NULL,
+  description TEXT NOT NULL DEFAULT '',
+  author INTEGER REFERENCES users (id),
+  license TEXT NOT NULL,
+  tags TEXT NOT NULL DEFAULT '[]', -- JSON list (SKIN_TAGS)
+  look TEXT NOT NULL,              -- the latest version's schemes, JSON, for drawn previews
+  status TEXT NOT NULL,            -- published | hidden
+  latest INTEGER NOT NULL DEFAULT 1,
+  version TEXT NOT NULL DEFAULT '',
+  downloads INTEGER NOT NULL DEFAULT 0,
+  created TEXT NOT NULL,
+  updated TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS skins_author ON skins (author);
+
+-- Each upload; the .opendjskin lives in the MAPPING_FILES bucket under file_key.
+CREATE TABLE IF NOT EXISTS skin_versions (
+  id INTEGER PRIMARY KEY,
+  skin INTEGER NOT NULL REFERENCES skins (id),
+  number INTEGER NOT NULL,
+  version TEXT NOT NULL DEFAULT '', -- the manifest's version
+  notes TEXT NOT NULL DEFAULT '',
+  file_key TEXT NOT NULL,
+  size INTEGER NOT NULL,
+  report TEXT NOT NULL,            -- the checker's report, JSON
+  created TEXT NOT NULL,
+  UNIQUE (skin, number)
+);
+
+CREATE TABLE IF NOT EXISTS skin_ratings (
+  skin INTEGER NOT NULL REFERENCES skins (id),
+  user INTEGER NOT NULL REFERENCES users (id),
+  stars INTEGER NOT NULL CHECK (stars BETWEEN 1 AND 5),
+  updated TEXT NOT NULL,
+  PRIMARY KEY (skin, user)
+);
+
+CREATE TABLE IF NOT EXISTS skin_comments (
+  id INTEGER PRIMARY KEY,
+  skin INTEGER NOT NULL REFERENCES skins (id),
+  version INTEGER,
+  parent INTEGER REFERENCES skin_comments (id),
+  user INTEGER REFERENCES users (id),
+  body TEXT NOT NULL,
+  hidden INTEGER NOT NULL DEFAULT 0,
+  created TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS skin_comments_skin ON skin_comments (skin);
+
+CREATE TABLE IF NOT EXISTS skin_downloads (
+  skin INTEGER NOT NULL REFERENCES skins (id),
+  day TEXT NOT NULL,
+  count INTEGER NOT NULL,
+  PRIMARY KEY (skin, day)
+);

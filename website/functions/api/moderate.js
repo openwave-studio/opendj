@@ -1,9 +1,9 @@
-// The maintainers' queue for the mapping directory.
+// The maintainers' queue for the mapping directory and the skin gallery.
 // GET /api/moderate: versions with scripts waiting for review, and open
 //   reports.
 // POST /api/moderate {action, kind, id[, version]}:
 //   approve (mapping + version): publishes a reviewed version;
-//   hide / restore (mapping or comment);
+//   hide / restore (mapping, comment, skin or skin_comment);
 //   resolve (flag): closes a report;
 //   promote (mapping + version): opens a pull request adding the mapping to
 //     res/controllers, crediting its author (needs GITHUB_PROMOTE_TOKEN, a
@@ -72,6 +72,21 @@ export const onRequestPost = handle(async ({ request, env }) => {
     await d
       .prepare(sql)
       .bind(...(kind === "mapping" ? [t, target] : [target]))
+      .run();
+    if (action === "hide") {
+      await d.prepare("UPDATE flags SET resolved = 1 WHERE kind = ? AND target = ?").bind(kind, target).run();
+    }
+    return json({ done: action });
+  }
+  // Skins (the skin gallery) and their comments.
+  if ((action === "hide" || action === "restore") && (kind === "skin" || kind === "skin_comment")) {
+    const sql =
+      kind === "skin"
+        ? `UPDATE skins SET status = '${action === "hide" ? "hidden" : "published"}', updated = ? WHERE id = ?`
+        : `UPDATE skin_comments SET hidden = ${action === "hide" ? 1 : 0} WHERE id = ?`;
+    await d
+      .prepare(sql)
+      .bind(...(kind === "skin" ? [t, target] : [target]))
       .run();
     if (action === "hide") {
       await d.prepare("UPDATE flags SET resolved = 1 WHERE kind = ? AND target = ?").bind(kind, target).run();
