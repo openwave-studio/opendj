@@ -60,6 +60,14 @@ const TRACK_ITEM: i32 = 100_000;
 /// deck's rig. A deck kind, numbered after the Session's.
 const GUITAR: i32 = 13;
 
+/// A Session track dragged from its header onto a deck, by its number.
+const SESSION_TRACK: i32 = 14;
+
+/// What dragging Session track `t` by its header carries.
+pub(crate) fn session_track_payload(t: i32) -> DataTransfer {
+    DataTransfer::from(SharedString::from(payload(SESSION_TRACK, t)))
+}
+
 fn payload(kind: i32, index: i32) -> String {
     format!("{LIVE_PAYLOAD}{kind}:{index}")
 }
@@ -68,8 +76,9 @@ fn payload(kind: i32, index: i32) -> String {
 fn parse(text: &str) -> Option<i32> {
     let (kind, index) = text.strip_prefix(LIVE_PAYLOAD)?.split_once(':')?;
     let (kind, index): (i32, i32) = (kind.parse().ok()?, index.parse().ok()?);
-    (((1..=LAST_KIND).contains(&kind) || kind == GUITAR) && (0..1000).contains(&index))
-        .then_some(kind * 1000 + index)
+    (((1..=LAST_KIND).contains(&kind) || kind == GUITAR || kind == SESSION_TRACK)
+        && (0..1000).contains(&index))
+    .then_some(kind * 1000 + index)
 }
 
 /// The item a drag's text names that a Session track takes (an instrument

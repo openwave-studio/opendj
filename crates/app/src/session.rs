@@ -59,6 +59,8 @@ struct Opened {
     main_volume: f32,
     /// The files each track misses (recordings and samples), by path.
     missing: Vec<Vec<String>>,
+    /// Decks 1 to 4 and the track each plays (1 + its number, 0 none).
+    decks: Vec<u32>,
 }
 
 /// A set that plays.
@@ -131,6 +133,7 @@ impl Running {
         }
         let mut file = SetFile::new(tracks, c.monitor.tempo());
         file.main_volume = c.main_volume();
+        file.decks = self.decks.saved(self.tracks);
         file.returns = self
             .returns
             .iter()
@@ -301,6 +304,7 @@ pub fn install(app: &AppWindow, engine: Rc<AudioEngine>, registry: Arc<ControlRe
         })
     });
     install_device_bar(&ui);
+    ui.on_track_payload(|t| crate::instruments::session_track_payload(t));
     ui.on_track_item(|data| {
         data.plain_text()
             .ok()
@@ -683,6 +687,21 @@ fn track_action(app: &AppWindow, track: i32, action: &str) {
             "insert-audio" | "insert-midi" => {
                 pick = r.add(t + 1, new_track(action == "insert-audio"), Vec::new());
             }
+            // On a deck of its own, or back in the Session only.
+            "back" => {
+                r.decks.back(t, r.tracks);
+                r.controls.bump();
+            }
+            _ if action.starts_with("deck-") => {
+                if let Some(d) = action[5..]
+                    .parse::<usize>()
+                    .ok()
+                    .and_then(|d| d.checked_sub(1))
+                {
+                    r.decks.show(t, d);
+                    r.controls.bump();
+                }
+            }
             _ => {}
         }
         if let Some(p) = pick {
@@ -799,6 +818,7 @@ pub fn new_session(app: &AppWindow) {
             returns: true,
             main_volume: UNITY,
             missing: Vec::new(),
+            decks: Vec::new(),
         },
         rate,
     );
@@ -889,6 +909,7 @@ fn read(path: &Path, rate: f64) -> Result<Opened, String> {
         returns: false,
         main_volume: UNITY,
         missing,
+        decks: Vec::new(),
     })
 }
 
@@ -963,6 +984,7 @@ fn read_session(path: &Path, rate: f64) -> Result<Opened, String> {
         returns: !file.returns.is_empty(),
         main_volume: file.main_volume,
         missing,
+        decks: file.decks,
     })
 }
 
@@ -1141,6 +1163,7 @@ fn start(app: &AppWindow, opened: Opened, rate: f64) {
         returns,
         main_volume,
         missing,
+        decks,
     } = opened;
     let lanes: Vec<SessionTrack> = tracks
         .iter()
@@ -1264,6 +1287,8 @@ fn start(app: &AppWindow, opened: Opened, rate: f64) {
             decks: crate::session_decks::DeckLinks::new(&registry),
         })
     });
+    // A saved Session's tracks go back on the decks they played on.
+    with_running(|r| r.decks.restore(&registry, &decks, r.tracks));
 }
 
 /// Reads the studio's slot states, progress and meters into the grid.
@@ -1398,6 +1423,16 @@ fn tick(app: &AppWindow) {
                 lane.level = level;
                 lane.stopping = stopping;
                 r.lanes.set_row_data(t, lane);
+            }
+        }
+        // Each track's deck, for the badge on its header.
+        for t in 0..r.tracks {
+            let deck = r.decks.deck_of(t, r.tracks).map_or(0, |d| d as i32 + 1);
+            if let Some(mut lane) = r.lanes.row_data(t) {
+                if lane.deck != deck {
+                    lane.deck = deck;
+                    r.lanes.set_row_data(t, lane);
+                }
             }
         }
         // The device bar follows the picked track.

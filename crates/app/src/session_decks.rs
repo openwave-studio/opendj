@@ -97,6 +97,60 @@ impl DeckLinks {
         })
     }
 
+    /// The deck (0 to 3) that plays track `t` on its own, if one does.
+    pub(crate) fn deck_of(&self, t: usize, tracks: usize) -> Option<usize> {
+        (0..DECKS).find(|&d| self.shown(d, tracks) == Some(t))
+    }
+
+    /// Plays track `t` on deck `d` (0 to 3) on its own; the engine takes it
+    /// off any other deck.
+    pub(crate) fn show(&mut self, t: usize, d: usize) {
+        let Some(l) = self.decks.get_mut(d) else {
+            return;
+        };
+        l.track.set((t + 1) as f64);
+        l.live.set(SESSION_TRACK_LIVE as f64);
+        l.seen = None;
+    }
+
+    /// Track `t` back in the Session only: the deck playing it is emptied.
+    pub(crate) fn back(&mut self, t: usize, tracks: usize) {
+        if let Some(d) = self.deck_of(t, tracks) {
+            let l = &mut self.decks[d];
+            l.live.set(0.0);
+            l.track.set(0.0);
+            l.seen = None;
+        }
+    }
+
+    /// Each deck's track for the Session's file: 1 + its number, 0 none.
+    pub(crate) fn saved(&self, tracks: usize) -> Vec<u32> {
+        let decks: Vec<u32> = (0..DECKS)
+            .map(|d| self.shown(d, tracks).map_or(0, |t| t as u32 + 1))
+            .collect();
+        if decks.iter().all(|&t| t == 0) {
+            Vec::new()
+        } else {
+            decks
+        }
+    }
+
+    /// Puts a saved Session's tracks back on their decks, where the deck is
+    /// free: no input on it and no track loaded.
+    pub(crate) fn restore(&mut self, reg: &ControlRegistry, saved: &[u32], tracks: usize) {
+        for (d, &t) in saved.iter().enumerate().take(DECKS) {
+            let t = t as usize;
+            if t == 0 || t > tracks {
+                continue;
+            }
+            let g = format!("[Channel{}]", d + 1);
+            let loaded = reg.get(&g, "track_loaded").is_some_and(|c| c.get_bool());
+            if self.decks[d].live.get().round() as usize == 0 && !loaded {
+                self.show(t - 1, d);
+            }
+        }
+    }
+
     /// After a track came in at `at` (`insert`) or left from there: decks
     /// keep showing the same tracks, and one showing the track that left
     /// is emptied.

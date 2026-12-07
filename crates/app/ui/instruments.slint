@@ -778,6 +778,12 @@ export global InstrumentsUi {
             // its audio input.
             GuitarUi.load();
             Controls.set-value(Controls.resolve("[Channel" + (deck + 1) + "]", "live_input"), 3);
+        } else if item >= 14000 && item < 15000 {
+            // A Session track, on this deck on its own (the engine takes
+            // it off any other deck).
+            Controls.set-value(Controls.resolve("[Channel" + (deck + 1) + "]", "session_track"), Math.mod(item, 1000) + 1);
+            Controls.set-value(Controls.resolve("[Channel" + (deck + 1) + "]", "live_input"), session-track-live);
+            return;
         } else if item >= 7000 && item < 8000 {
             // The engine takes the Mixer off any other deck.
             Controls.set-value(Controls.resolve("[Channel" + (deck + 1) + "]", "live_input"), mixer-live);
