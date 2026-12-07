@@ -344,6 +344,9 @@ impl AudioPlugins {
     /// The folders looked through: the system's usual ones until the DJ
     /// changes the list.
     pub fn folders(&self) -> Vec<PathBuf> {
+        if crate::edition::LITE {
+            return Vec::new();
+        }
         if settings::load()[FOLDERS].is_array() {
             settings::paths(FOLDERS)
         } else {
@@ -371,7 +374,13 @@ impl AudioPlugins {
 
     fn found(&self, keep: fn(&Descriptor) -> bool) -> Vec<Found> {
         let mut out = Vec::new();
-        for f in &self.catalog.files {
+        // openDJ Lite: Audio Units only (see `default_folders`).
+        let files = if crate::edition::LITE {
+            &[][..]
+        } else {
+            &self.catalog.files[..]
+        };
+        for f in files {
             let format = if is_vst3(&f.path) { "VST3" } else { "CLAP" };
             for d in f.found.iter().filter(|d| keep(d)) {
                 let file = f.path.clone();
@@ -1042,10 +1051,15 @@ fn is_plugin(path: &Path) -> bool {
         .is_some_and(|e| e.eq_ignore_ascii_case("vst3") || e.eq_ignore_ascii_case("clap"))
 }
 
-/// The usual plugin folders on this system.
+/// The usual plugin folders on this system. None in openDJ Lite: the App
+/// Sandbox can't load VST3 or CLAP files, so Lite asks only for the Audio
+/// Units the system lists.
 fn default_folders() -> Vec<PathBuf> {
     let home = std::env::var_os("HOME").map(PathBuf::from);
     let mut out = Vec::new();
+    if crate::edition::LITE {
+        return out;
+    }
     if cfg!(target_os = "macos") {
         for kind in ["CLAP", "VST3"] {
             out.push(PathBuf::from(format!("/Library/Audio/Plug-Ins/{kind}")));
