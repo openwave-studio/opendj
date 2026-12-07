@@ -63,6 +63,7 @@ mod edition;
 mod file_drop;
 mod files;
 mod fm_algo;
+mod gallery;
 mod graphics;
 mod groove_box;
 mod guitar;
@@ -81,6 +82,7 @@ mod knob_label;
 mod lastfm;
 mod layouts;
 mod light_edit;
+mod links;
 mod list_picker;
 mod list_text;
 mod live_trace;
@@ -726,7 +728,8 @@ fn main() {
     }
     // Before the log opens: a second openDJ would start a new log over the
     // running one's, then fight it for the audio interface.
-    if !single_instance::check() {
+    // `opendj://skin/…` links wait in the inbox for the running openDJ.
+    if !links::early() || !single_instance::check() {
         return;
     }
     diagnostics::install();
@@ -885,6 +888,7 @@ fn run(graphics: Rc<graphics::Choice>) -> Result<(), Box<dyn std::error::Error>>
         skins::install();
         appearance::install(&app);
         skins::install_ui(&app);
+        links::install(&app);
         list_text::install(&app);
         let theme_app = app.as_weak();
         // Control-click opens right-click menus on a Mac.

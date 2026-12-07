@@ -14,6 +14,8 @@ matrixmultiply = { version = "0.3", features = ["std"] }
 safetensors = "0.8"
 half = "2"
 pollster = "1.0"
+# Burn's own wgpu, to see which GPUs it could pick (lib.rs).
+wgpu = "26"
 
 [target.'cfg(target_os = "macos")'.dependencies]
 burn = { version = "0.20.1", default-features = false, features = ["metal"] }
