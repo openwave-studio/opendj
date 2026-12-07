@@ -92,8 +92,10 @@ knob-arc-width = 2.5
 
 ## Base colours and derived tokens
 
-- The token table gives each token either a fixed value or a rule from a base colour: the base itself, a lightness step, a mix of two bases, or an alpha. The accent rules from add-accent-color are the first of these.
-- Dark and Light are written as base colours plus rules, and the table keeps a pinned value where a rule can't reproduce today's colour exactly, so neither changes by a pixel.
+- There are 17 base colours: `background`, `panel`, `raised`, `line`, `text`, `muted-text`, `accent`, `selection`, `cue`, `deck-1` to `deck-4`, `good`, `warning`, `danger` and `waveform-bg`. Each sets one token (`BASES` in `crates/skin/src/base.rs`).
+- Every token written as a plain colour follows the base nearest to it in the built-in look: greys by OKLCH lightness, colours by hue (within 30°). When a scheme moves that base, the token moves by the same step in OKLCH (lightness by the base's change; a grey takes on the new base's colour cast, a colour turns with the base's hue). Tokens written as another token, `mix` or `alpha` are worked out again from the moved values; the accent's shades follow the accent through `tint`, as in add-accent-color.
+- Colours with a fixed meaning never move: waveform bands, stem colours, controller light swatches, the instrument scope, Settings' pictures and key up/down. Black and white veils (shadows, scrims) stay too.
+- A token whose base keeps its built-in value comes back exactly as built in, so Dark and Light don't change by a pixel (tested).
 - Order: base, scheme base colours, derived tokens, scheme `[colors]`, then My tweaks.
 
 ## My tweaks
