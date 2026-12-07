@@ -16,6 +16,7 @@ use std::sync::mpsc::{self, Receiver};
 use std::time::{Duration, Instant};
 
 use opendj_control::ControlRegistry;
+use opendj_controllers::browse::{self, Category};
 use opendj_controllers::edit::{self, Binding, Buttons, Choice, Does, Encoder};
 use opendj_controllers::format::OpenDjMapping;
 use opendj_controllers::layout::Layout;
@@ -255,6 +256,14 @@ impl Editor {
         g.on_pick(move |i| e.borrow_mut().pick(i.max(0) as usize));
         let e = editor.clone();
         g.on_pick_version(move |i| e.borrow_mut().pick_version(i.max(0) as usize));
+        g.set_categories(ModelRc::new(VecModel::from(
+            Category::ALL
+                .iter()
+                .map(|c| SharedString::from(c.label()))
+                .collect::<Vec<_>>(),
+        )));
+        let e = editor.clone();
+        g.on_set_category(move |i| e.borrow_mut().set_category(i.max(0) as usize));
         let e = editor.clone();
         g.on_dialog_done(move |ok| e.borrow_mut().dialog_done(ok));
         let e = editor.clone();
@@ -617,6 +626,34 @@ impl Editor {
         let app = self.app.upgrade()?;
         let i = app.global::<ControllerEditor>().get_chosen();
         self.choices.get(i.max(0) as usize).map(|(f, _)| f.clone())
+    }
+
+    /// Shows the kind picked for the mapping, else `own`, the mapping's.
+    fn show_category(&self, own: Category) {
+        let Some(app) = self.app.upgrade() else {
+            return;
+        };
+        let kind = self
+            .base()
+            .and_then(|f| browse::chosen_category(&f))
+            .unwrap_or(own);
+        let index = Category::ALL.iter().position(|c| *c == kind).unwrap_or(0);
+        app.global::<ControllerEditor>().set_category(index as i32);
+    }
+
+    /// The Kind menu: kept for the mapping (not changing it), so its
+    /// controllers browse where that kind starts and move to its card in
+    /// Settings › Controllers.
+    fn set_category(&mut self, index: usize) {
+        let (Some(file), Some(kind)) = (self.base(), Category::ALL.get(index).copied()) else {
+            return;
+        };
+        let own = self.view.as_ref().map(|v| v.category);
+        browse::set_chosen_category(&file, (own != Some(kind)).then_some(kind));
+        settings::set_controller_kinds(&browse::chosen_categories());
+        if let Some(app) = self.app.upgrade() {
+            app.global::<ControllerEditor>().set_category(index as i32);
+        }
     }
 
     /// Fills the Mapping menu for the Mixxx mapping `base`: the original,
@@ -1043,6 +1080,7 @@ impl Editor {
                 match result {
                     Ok(v) => {
                         g.set_author(v.author.clone().into());
+                        self.show_category(v.category);
                         g.set_status(if v.notes.is_empty() {
                             "".into()
                         } else {
