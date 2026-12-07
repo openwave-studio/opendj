@@ -75,7 +75,7 @@ export component NowPlayingView inherits Rectangle {
             Rectangle {
                 width: art;
                 height: art;
-                border-radius: 10px;
+                border-radius: Theme.corner(10px);
                 clip: true;
                 drop-shadow-blur: 30px;
                 drop-shadow-color: Theme.s-000000a0;
@@ -165,7 +165,7 @@ export component NowPlayingView inherits Rectangle {
         y: 12px;
         width: 34px;
         height: 34px;
-        border-radius: 17px;
+        border-radius: Theme.corner(17px);
         background: cta.has-hover ? Theme.n-ffffff1a : transparent;
         Path {
             width: 16px;

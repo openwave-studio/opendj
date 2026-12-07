@@ -45,6 +45,9 @@ pub const SWATCHES: [(&str, u32); 8] = [
 ];
 /// The accent in use, `0xRRGGBB`, for colours drawn in Rust.
 static ACCENT: AtomicU32 = AtomicU32::new(LILAC);
+/// The accent picked in Settings, or [`NONE`] to follow the skin's.
+static PICKED: AtomicU32 = AtomicU32::new(NONE);
+const NONE: u32 = u32::MAX;
 /// In Settings order; the index is what's saved.
 pub const LABELS: [&str; 3] = ["Dark", "Light", "Match system"];
 const DARK: u8 = 0;
@@ -118,16 +121,29 @@ fn set_light(app: &AppWindow, light: bool) {
     refresh_tokens(app);
 }
 
-/// Sets every Theme colour from the token table for the appearance and
-/// accent in use.
-fn refresh_tokens(app: &AppWindow) {
+/// Sets every Theme colour and style value from the token table for the
+/// appearance in use, the skin chosen for it (see `skins`) and the accent:
+/// the one picked in Settings, else the skin's, else lilac.
+pub fn refresh_tokens(app: &AppWindow) {
     let theme = app.global::<Theme>();
-    let colors = opendj_skin::resolve(
-        opendj_skin::builtin(),
-        theme.get_light(),
-        theme.get_accent(),
-    );
+    let light = theme.get_light();
+    let mut over = crate::skins::active(light).unwrap_or_default();
+    let skin_accent = over.base.remove("accent").map(to_u32);
+    let picked = PICKED.load(Ordering::Relaxed);
+    let v = if picked != NONE {
+        picked
+    } else {
+        skin_accent.unwrap_or(LILAC)
+    };
+    if ACCENT.swap(v, Ordering::Relaxed) != v {
+        crate::waves::accent_changed();
+        crate::wave_look::accent_changed();
+    }
+    theme.set_accent(rgb(v));
+    let colors = opendj_skin::resolve_with(opendj_skin::builtin(), light, rgb(v), &over);
     opendj_skin::apply_theme!(theme, colors);
+    let style = opendj_skin::resolve_style(&over.style);
+    opendj_skin::apply_style!(theme, style);
 }
 
 fn apply(app: &AppWindow) {
@@ -178,7 +194,7 @@ fn install_accent(app: &AppWindow) {
         ui.set_custom(c);
         ui.set_has_custom(true);
     }
-    let saved = parse_hex(&settings::string(ACCENT_KEY)).map_or(LILAC, to_u32);
+    let saved = parse_hex(&settings::string(ACCENT_KEY)).map(to_u32);
     set_accent(app, saved);
     let weak = app.as_weak();
     ui.on_chose(move |c, custom, save| {
@@ -196,21 +212,17 @@ fn install_accent(app: &AppWindow) {
     });
 }
 
-/// Shows `v` as the accent everywhere.
-fn set_accent(app: &AppWindow, v: u32) {
-    if ACCENT.swap(v, Ordering::Relaxed) != v {
-        crate::waves::accent_changed();
-        crate::wave_look::accent_changed();
-    }
-    app.global::<Theme>().set_accent(rgb(v));
+/// Shows `v` as the accent everywhere; `None` follows the skin's accent.
+fn set_accent(app: &AppWindow, v: Option<u32>) {
+    PICKED.store(v.unwrap_or(NONE), Ordering::Relaxed);
     refresh_tokens(app);
-    app.global::<AccentUi>().set_hex(hex(v).into());
+    app.global::<AccentUi>().set_hex(hex(accent()).into());
 }
 
 /// A swatch or a colour from the picker (`custom`); saved when `save`, so a
 /// drag shows each step but writes the settings once, at its end.
 fn choose_accent(app: &AppWindow, v: u32, custom: bool, save: bool) {
-    set_accent(app, v);
+    set_accent(app, Some(v));
     let ui = app.global::<AccentUi>();
     if custom && !SWATCHES.iter().any(|&(_, s)| s == v) {
         ui.set_custom(rgb(v));

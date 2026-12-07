@@ -2,16 +2,14 @@
 //! wired the way the patch's algorithm wires them, the carriers (the ones
 //! heard) on the bottom row and their modulators stacked above. The synth
 //! reports its algorithm and each operator's glow as
-//! `[Instrument1],fm_algorithm` and `fm_op1` to `fm_op6`; this lays the
-//! boxes out whenever the algorithm changes, and the deck reads the glow.
+//! `[InstrumentN],fm_algorithm` and `fm_op1` to `fm_op6`; this lays out
+//! all 32 algorithms once, and each deck picks its slot's and reads the
+//! glow.
 
-use std::time::Duration;
-
-use opendj_control::ControlRegistry;
 use opendj_engine::plugins::fm;
 use slint::{ComponentHandle, ModelRc};
 
-use crate::{AppWindow, FmOperator, InstrumentsUi};
+use crate::{AppWindow, FmLayout, FmOperator, InstrumentsUi};
 
 /// Where the boxes and lines go, in a 1000 by 1000 box.
 #[derive(Debug, Default, PartialEq)]
@@ -127,40 +125,23 @@ pub fn layout(n: usize) -> Layout {
     }
 }
 
-/// Follows the algorithm openDJ FM plays and lays out its boxes.
-pub fn follow(app: &AppWindow, registry: &ControlRegistry) -> slint::Timer {
-    let timer = slint::Timer::default();
-    let Some(control) = registry.get("[Instrument1]", "fm_algorithm") else {
-        return timer;
-    };
-    let weak = app.as_weak();
-    let mut shown = 0;
-    timer.start(
-        slint::TimerMode::Repeated,
-        Duration::from_millis(50),
-        move || {
-            let n = control.get().round() as i32;
-            if n == shown {
-                return;
+/// Hands the deck all 32 layouts once; each deck picks the one its slot's
+/// `[InstrumentN],fm_algorithm` names.
+pub fn install(app: &AppWindow) {
+    let layouts: Vec<FmLayout> = (1..=32)
+        .map(|n| {
+            let l = layout(n);
+            FmLayout {
+                operators: ModelRc::from(l.operators.as_slice()),
+                links: l.links.into(),
+                feedback: l.feedback.into(),
+                rows: l.rows as i32,
+                columns: l.columns as i32,
             }
-            let Some(app) = weak.upgrade() else {
-                return;
-            };
-            shown = n;
-            let ui = app.global::<InstrumentsUi>();
-            ui.set_fm_algorithm(n);
-            if n < 1 {
-                return;
-            }
-            let l = layout(n as usize);
-            ui.set_fm_operators(ModelRc::from(l.operators.as_slice()));
-            ui.set_fm_links(l.links.into());
-            ui.set_fm_feedback(l.feedback.into());
-            ui.set_fm_rows(l.rows as i32);
-            ui.set_fm_columns(l.columns as i32);
-        },
-    );
-    timer
+        })
+        .collect();
+    app.global::<InstrumentsUi>()
+        .set_fm_layouts(ModelRc::from(layouts.as_slice()));
 }
 
 #[cfg(test)]

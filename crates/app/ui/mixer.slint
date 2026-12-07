@@ -114,7 +114,7 @@ export component MenuField inherits Rectangle {
     measure := Text { visible: false; text: root.text; font-size: 13px; }
     // A value pill (see pills.slint): outlined while hovered or open.
     background: plain ? (ta.has-hover ? Theme.n-ffffff10 : transparent) : ta.has-hover ? Theme.pill-hover : Theme.pill;
-    border-radius: plain ? 6px : 7px;
+    border-radius: plain ? Theme.corner(6px) : Theme.corner(7px);
     border-width: plain ? 0px : 1px;
     border-color: ta.has-hover ? Theme.n-6e58a8 : Theme.n-2c2c31;
     animate border-color { duration: 120ms; }
@@ -168,7 +168,7 @@ export component MenuField inherits Rectangle {
         // The titled list's look (pills.slint).
         Rectangle {
             background: Theme.pill-list;
-            border-radius: 9px;
+            border-radius: Theme.corner(9px);
             border-width: 1px;
             border-color: Theme.border;
             drop-shadow-blur: 14px;
@@ -192,7 +192,7 @@ export component MenuField inherits Rectangle {
                 spacing: 0px;
                 for c[i] in choices: Rectangle {
                     height: 28px;
-                    border-radius: 6px;
+                    border-radius: Theme.corner(6px);
                     background: ita.has-hover ? Theme.n-38373d : i == chosen ? Theme.n-313036 : transparent;
                     Text { x: 10px; width: parent.width - 20px; text: c; color: ita.has-hover ? Theme.menu-hover-text : Theme.menu-current-text; font-size: 12px; overflow: elide; }
                     ita := TouchArea {
@@ -919,7 +919,7 @@ component ModeStack inherits Rectangle {
         close-policy: close-on-click-outside;
         Rectangle {
             background: Theme.pill-list;
-            border-radius: 9px;
+            border-radius: Theme.corner(9px);
             border-width: 1px;
             border-color: Theme.border;
             drop-shadow-blur: 14px;

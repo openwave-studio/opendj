@@ -1,0 +1,454 @@
+//! Skin packages (add-skin-format 2.1): folders and `.opendjskin` zips in
+//! the `Skins/` folder, each with a `skin.toml` manifest and scheme files.
+//!
+//! A zip is read in memory, never unpacked. Anything a scheme gets wrong (an
+//! unknown name, a bad colour, a wrong type) is a warning and the rest of the
+//! scheme still applies; a missing or unreadable manifest refuses the skin.
+
+use crate::{builtin, parse_color, parse_value, Overrides, Value, BASES, STYLE_NAMES};
+use std::collections::HashMap;
+use std::io::Read;
+use std::path::{Path, PathBuf};
+
+/// The skin API this openDJ reads.
+pub const SKIN_API: i64 = 1;
+/// A zip bigger than this is refused.
+pub const MAX_ZIP: u64 = 20 * 1024 * 1024;
+/// A zipped skin's extension.
+pub const EXTENSION: &str = "opendjskin";
+
+/// A skin as read from its manifest.
+#[derive(Clone, Debug)]
+pub struct Skin {
+    pub id: String,
+    pub name: String,
+    pub version: String,
+    pub author: String,
+    pub license: String,
+    /// `opendj` or `studio`.
+    pub app: String,
+    /// The skin's base: Light when true, else Dark.
+    pub light: bool,
+    pub schemes: Vec<Scheme>,
+    /// Preview pictures, as paths inside the skin.
+    pub previews: Vec<String>,
+    /// The folder or zip it came from.
+    pub source: PathBuf,
+    /// Problems found, each `file: message`.
+    pub warnings: Vec<String>,
+}
+
+/// One colour scheme of a skin.
+#[derive(Clone, Debug)]
+pub struct Scheme {
+    pub name: String,
+    /// Starts from Light when true, else Dark.
+    pub light: bool,
+    pub over: Overrides,
+}
+
+impl Skin {
+    /// A scheme by name, or the first.
+    pub fn scheme(&self, name: &str) -> Option<&Scheme> {
+        self.schemes
+            .iter()
+            .find(|s| s.name == name)
+            .or(self.schemes.first())
+    }
+}
+
+/// A skin's files: a folder, or a zip read into memory.
+enum Files {
+    Dir(PathBuf),
+    Zip(HashMap<String, Vec<u8>>),
+}
+
+impl Files {
+    fn read(&self, name: &str) -> Result<String, String> {
+        if !safe(name) {
+            return Err(format!("{name}: not a path inside the skin"));
+        }
+        let bytes = match self {
+            Files::Dir(d) => std::fs::read(d.join(name)).map_err(|e| format!("{name}: {e}"))?,
+            Files::Zip(m) => m
+                .get(name)
+                .cloned()
+                .ok_or_else(|| format!("{name}: not in the skin"))?,
+        };
+        String::from_utf8(bytes).map_err(|_| format!("{name}: not UTF-8 text"))
+    }
+}
+
+/// A relative path that stays inside the skin.
+fn safe(name: &str) -> bool {
+    let p = Path::new(name);
+    !name.is_empty()
+        && p.is_relative()
+        && !name.starts_with('/')
+        && !name.starts_with('\\')
+        && p.components()
+            .all(|c| matches!(c, std::path::Component::Normal(_)))
+}
+
+fn read_zip(path: &Path) -> Result<Files, String> {
+    let size = std::fs::metadata(path).map_err(|e| e.to_string())?.len();
+    if size > MAX_ZIP {
+        return Err(format!("over {} MB", MAX_ZIP / 1024 / 1024));
+    }
+    let file = std::fs::File::open(path).map_err(|e| e.to_string())?;
+    let mut zip = zip::ZipArchive::new(file).map_err(|e| e.to_string())?;
+    let mut files = HashMap::new();
+    let mut total = 0u64;
+    for i in 0..zip.len() {
+        let mut f = zip.by_index(i).map_err(|e| e.to_string())?;
+        if f.is_dir() {
+            continue;
+        }
+        let name = f.name().map_err(|e| e.to_string())?.replace('\\', "/");
+        if f.enclosed_name().is_none() || !safe(&name) {
+            return Err(format!("{name}: a path outside the skin"));
+        }
+        total += f.size();
+        if total > MAX_ZIP {
+            return Err(format!("over {} MB unpacked", MAX_ZIP / 1024 / 1024));
+        }
+        let mut bytes = Vec::with_capacity(f.size() as usize);
+        f.read_to_end(&mut bytes).map_err(|e| e.to_string())?;
+        files.insert(name, bytes);
+    }
+    // A zip of the skin's folder rather than of its contents: look inside.
+    if !files.contains_key("skin.toml") {
+        let tops: std::collections::BTreeSet<&str> = files
+            .keys()
+            .filter_map(|k| k.split_once('/').map(|(t, _)| t))
+            .collect();
+        if let [top] = tops.into_iter().collect::<Vec<_>>()[..] {
+            let prefix = format!("{top}/");
+            if files.contains_key(&format!("{prefix}skin.toml")) {
+                files = files
+                    .into_iter()
+                    .filter_map(|(k, v)| k.strip_prefix(&prefix).map(|k| (k.to_string(), v)))
+                    .collect();
+            }
+        }
+    }
+    Ok(Files::Zip(files))
+}
+
+/// Every skin in `dir` for `app` (`opendj` or `studio`), by name, and the
+/// problems with what couldn't be read, each `file: message`.
+pub fn scan(dir: &Path, app: &str) -> (Vec<Skin>, Vec<String>) {
+    let mut skins = Vec::new();
+    let mut problems = Vec::new();
+    let Ok(entries) = std::fs::read_dir(dir) else {
+        return (skins, problems);
+    };
+    let mut paths: Vec<PathBuf> = entries.flatten().map(|e| e.path()).collect();
+    paths.sort();
+    for p in paths {
+        let is_zip = p.extension().is_some_and(|e| e == EXTENSION);
+        if !(is_zip || p.join("skin.toml").is_file()) {
+            continue;
+        }
+        let file = p
+            .file_name()
+            .unwrap_or_default()
+            .to_string_lossy()
+            .to_string();
+        match load(&p) {
+            Ok(s) if s.app == app => skins.push(s),
+            Ok(_) => {}
+            Err(e) => problems.push(format!("{file}: {e}")),
+        }
+    }
+    // One skin per id: the first by file name wins.
+    let mut seen = std::collections::HashSet::new();
+    skins.retain(|s| {
+        let fresh = seen.insert(s.id.clone());
+        if !fresh {
+            problems.push(format!(
+                "{}: another skin already has the id {}",
+                s.source.display(),
+                s.id
+            ));
+        }
+        fresh
+    });
+    skins.sort_by_key(|s| s.name.to_lowercase());
+    (skins, problems)
+}
+
+/// Reads a skin folder or `.opendjskin` zip.
+pub fn load(path: &Path) -> Result<Skin, String> {
+    let files = if path.is_dir() {
+        Files::Dir(path.to_path_buf())
+    } else {
+        read_zip(path)?
+    };
+    let text = files.read("skin.toml")?;
+    let doc: toml::Table = text
+        .parse()
+        .map_err(|e: toml::de::Error| format!("skin.toml: {}", e.message()))?;
+    let mut warnings = Vec::new();
+    let text_of = |k: &str| doc.get(k).and_then(|v| v.as_str()).map(str::to_string);
+    let need = |k: &str| text_of(k).ok_or_else(|| format!("skin.toml: no {k}"));
+    let id = need("id")?;
+    let name = need("name")?;
+    let license = need("license")?;
+    let api = doc
+        .get("skin_api")
+        .and_then(|v| v.as_integer())
+        .ok_or("skin.toml: no skin_api")?;
+    if api > SKIN_API {
+        return Err(format!(
+            "skin.toml: made for skin API {api}; this openDJ reads {SKIN_API}"
+        ));
+    }
+    let app = text_of("app").unwrap_or_else(|| "opendj".into());
+    let light = match text_of("base").as_deref() {
+        None | Some("dark") => false,
+        Some("light") => true,
+        Some(other) => {
+            warnings.push(format!(
+                "skin.toml: base \"{other}\" is not dark or light; using dark"
+            ));
+            false
+        }
+    };
+    const KNOWN: [&str; 12] = [
+        "id",
+        "name",
+        "version",
+        "author",
+        "license",
+        "skin_api",
+        "app",
+        "base",
+        "schemes",
+        "previews",
+        "options",
+        "description",
+    ];
+    for k in doc.keys().filter(|k| !KNOWN.contains(&k.as_str())) {
+        warnings.push(format!("skin.toml: unknown field {k}"));
+    }
+    let list = |k: &str| -> Vec<String> {
+        doc.get(k)
+            .and_then(|v| v.as_array())
+            .map(|a| {
+                a.iter()
+                    .filter_map(|v| v.as_str().map(str::to_string))
+                    .collect()
+            })
+            .unwrap_or_default()
+    };
+    let mut schemes = Vec::new();
+    for file in list("schemes") {
+        match files.read(&file) {
+            Ok(text) => match parse_scheme(&text, light) {
+                Ok((s, w)) => {
+                    warnings.extend(w.into_iter().map(|m| format!("{file}: {m}")));
+                    schemes.push(s);
+                }
+                Err(e) => warnings.push(format!("{file}: {e}")),
+            },
+            Err(e) => warnings.push(e),
+        }
+    }
+    if schemes.is_empty() {
+        return Err("no scheme could be read".into());
+    }
+    Ok(Skin {
+        id,
+        name,
+        version: text_of("version").unwrap_or_default(),
+        author: text_of("author").unwrap_or_default(),
+        license,
+        app,
+        light,
+        schemes,
+        previews: list("previews"),
+        source: path.to_path_buf(),
+        warnings,
+    })
+}
+
+/// Reads a scheme file; `light` is the skin's base, used when the scheme
+/// doesn't name its own. Returns the scheme and its warnings.
+pub fn parse_scheme(text: &str, light: bool) -> Result<(Scheme, Vec<String>), String> {
+    let doc: toml::Table = text
+        .parse()
+        .map_err(|e: toml::de::Error| e.message().to_string())?;
+    let mut w = Vec::new();
+    let name = doc
+        .get("name")
+        .and_then(|v| v.as_str())
+        .ok_or("no name")?
+        .to_string();
+    let light = match doc.get("base").and_then(|v| v.as_str()) {
+        None => light,
+        Some("dark") => false,
+        Some("light") => true,
+        Some(other) => {
+            w.push(format!("base \"{other}\" is not dark or light"));
+            light
+        }
+    };
+    let mut over = Overrides::default();
+    let table = builtin();
+    for (k, v) in &doc {
+        match k.as_str() {
+            "name" | "base" | "appearance" | "description" => {}
+            "base-colors" => {
+                for (b, v) in v.as_table().into_iter().flatten() {
+                    if !BASES.iter().any(|(n, _)| n == b) {
+                        w.push(format!("unknown base colour {b}"));
+                        continue;
+                    }
+                    match v.as_str().and_then(parse_color) {
+                        Some(c) => {
+                            over.base.insert(b.clone(), c);
+                        }
+                        None => w.push(format!("{b}: not a #rrggbb colour")),
+                    }
+                }
+            }
+            "colors" => {
+                for (n, v) in v.as_table().into_iter().flatten() {
+                    if !table.contains_key(n) {
+                        w.push(format!("unknown token {n}"));
+                        continue;
+                    }
+                    let Some(val) = v.as_str().and_then(parse_value) else {
+                        w.push(format!("{n}: can't read the value"));
+                        continue;
+                    };
+                    let refs: Vec<&str> = match &val {
+                        Value::Token(a) | Value::Alpha(a, _) => vec![a.as_str()],
+                        Value::Mix(a, b, _) => vec![a.as_str(), b.as_str()],
+                        _ => vec![],
+                    };
+                    if let Some(bad) = refs
+                        .iter()
+                        .find(|r| **r != "accent" && !table.contains_key(**r))
+                    {
+                        w.push(format!("{n}: unknown token {bad}"));
+                        continue;
+                    }
+                    over.colors.insert(n.clone(), val);
+                }
+            }
+            "style" => {
+                for (n, v) in v.as_table().into_iter().flatten() {
+                    if !STYLE_NAMES.contains(&n.as_str()) {
+                        w.push(format!("unknown style value {n}"));
+                        continue;
+                    }
+                    match v.as_float().or(v.as_integer().map(|i| i as f64)) {
+                        Some(f) => {
+                            over.style.insert(n.clone(), f as f32);
+                        }
+                        None => w.push(format!("{n}: not a number")),
+                    }
+                }
+            }
+            other => w.push(format!("unknown field {other}")),
+        }
+    }
+    Ok((Scheme { name, light, over }, w))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn temp(name: &str) -> PathBuf {
+        let d = std::env::temp_dir().join(format!("opendj-skin-{name}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        std::fs::create_dir_all(&d).unwrap();
+        d
+    }
+
+    const MANIFEST: &str = r#"
+id = "test.midnight"
+name = "Midnight"
+version = "1.0.0"
+license = "CC0-1.0"
+skin_api = 1
+base = "dark"
+schemes = ["schemes/blue.toml"]
+"#;
+
+    const BLUE: &str = r##"
+name = "Blue"
+[base-colors]
+panel = "#14161c"
+accent = "#5aa0ff"
+nope = "#000000"
+[colors]
+text = "#e8eaf0"
+selection = "mix(panel, accent, 0.5)"
+made-up = "#ffffff"
+[style]
+roundness = 0.5
+"##;
+
+    #[test]
+    fn folder_skin() {
+        let root = temp("folder");
+        let d = root.join("midnight");
+        std::fs::create_dir_all(d.join("schemes")).unwrap();
+        std::fs::write(d.join("skin.toml"), MANIFEST).unwrap();
+        std::fs::write(d.join("schemes/blue.toml"), BLUE).unwrap();
+        std::fs::write(root.join("broken.opendjskin"), b"not a zip").unwrap();
+        let (skins, problems) = scan(&root, "opendj");
+        assert_eq!(skins.len(), 1);
+        assert_eq!(problems.len(), 1, "{problems:?}");
+        let s = &skins[0];
+        assert_eq!(s.id, "test.midnight");
+        let blue = s.scheme("Blue").unwrap();
+        assert!(!blue.light);
+        assert_eq!(blue.over.base.len(), 2);
+        assert_eq!(blue.over.colors.len(), 2);
+        assert_eq!(blue.over.style["roundness"], 0.5);
+        assert_eq!(s.warnings.len(), 2, "{:?}", s.warnings);
+        assert!(scan(&root, "studio").0.is_empty());
+    }
+
+    #[test]
+    fn zip_skin() {
+        let root = temp("zip");
+        let path = root.join("midnight.opendjskin");
+        let f = std::fs::File::create(&path).unwrap();
+        let mut z = zip::ZipWriter::new(f);
+        let opts = zip::write::SimpleFileOptions::default();
+        use std::io::Write;
+        z.start_file("Midnight/skin.toml", opts).unwrap();
+        z.write_all(MANIFEST.as_bytes()).unwrap();
+        z.start_file("Midnight/schemes/blue.toml", opts).unwrap();
+        z.write_all(BLUE.as_bytes()).unwrap();
+        z.finish().unwrap();
+        let s = load(&path).unwrap();
+        assert_eq!(s.name, "Midnight");
+        assert_eq!(s.schemes[0].name, "Blue");
+    }
+
+    #[test]
+    fn unsafe_paths() {
+        assert!(!safe("../x"));
+        assert!(!safe("/etc/passwd"));
+        assert!(!safe("a/../../b"));
+        assert!(safe("schemes/a.toml"));
+    }
+
+    #[test]
+    fn newer_api_refused() {
+        let root = temp("api");
+        std::fs::write(
+            root.join("skin.toml"),
+            MANIFEST.replace("skin_api = 1", "skin_api = 2"),
+        )
+        .unwrap();
+        assert!(load(&root).unwrap_err().contains("skin API 2"));
+    }
+}

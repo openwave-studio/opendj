@@ -36,6 +36,9 @@ Studio lays the set out as you played it:
 - **Your moves as automation**: the trim, EQ, filter and channel fader
   on the DJ Mixer's lanes, and the crossfader, through its curve, on each
   track's volume.
+- **Your effects**: each FX unit you used on a deck becomes a **DJ FX**
+  device on its track, with openDJ's own effects. Switching an effect on
+  and off, and turning its knobs, are on its lanes.
 - **The recording**, muted, on the **Reference** track, to compare with.
 - **A locator** where each track first plays.
 
@@ -48,12 +51,16 @@ fades, change a transition's lanes, drag another track over a clip in the
 **Tracklist** to swap it, and undo any of it. Save it with **File › Save**
 as a Studio set (`.odset`).
 
+**File › Export Audio…** writes the Arrangement as a WAV file (24-bit,
+48 kHz), from the start to the end of the last clip, with a few seconds
+for echoes and reverbs to ring out. Muted tracks, such as the
+Reference, are left out. Tracks with plug-ins are silent in an export for
+now.
+
 A recording without a control log (made before openDJ 0.8, or with its
 log deleted) opens as the mix on one track, with a locator for each
 track on its cue sheet.
 
-Studio is a preview: effect units turning on and off aren't brought in
-yet, and exporting the set as audio comes later.
 
 ## Pair mixes
 

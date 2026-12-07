@@ -29,7 +29,7 @@ component LiveChip inherits Rectangle {
     property <bool> muted: Controls.value(mute-index, Controls.tick) > 0;
     property <bool> tip-mine;
     height: 26px;
-    border-radius: 6px;
+    border-radius: Theme.corner(6px);
     background: ta.has-hover ? Theme.n-2a2a2e : Theme.row;
     border-width: 1px;
     border-color: Theme.separator;
@@ -67,9 +67,9 @@ component LiveChip inherits Rectangle {
             y: 3px;
             width: 20px;
             height: 20px;
-            border-radius: 4px;
+            border-radius: Theme.corner(4px);
             background: tint;
-            Text { text: tag; color: #101112; font-size: 11px; font-weight: 700; }
+            Text { text: tag; color: Theme.session-ink; font-size: 11px; font-weight: 700; }
         }
         Text {
             text: label;
@@ -93,13 +93,13 @@ component LiveChip inherits Rectangle {
             y: 2px;
             width: 22px;
             height: 22px;
-            border-radius: 4px;
+            border-radius: Theme.corner(4px);
             background: muted ? Theme.accent : mute-ta.has-hover ? Theme.n-2a2a2e : transparent;
             border-width: 1px;
             border-color: muted ? Theme.accent : Theme.separator;
             accessible-role: button;
             accessible-label: muted ? "Unmute " + tag : "Mute " + tag;
-            Text { text: "M"; color: muted ? #101112 : Theme.text-dim; font-size: 10px; font-weight: 700; }
+            Text { text: "M"; color: muted ? Theme.session-ink : Theme.text-dim; font-size: 10px; font-weight: 700; }
             mute-ta := TouchArea {
                 clicked => { Controls.toggle(mute-index); }
             }
@@ -139,8 +139,7 @@ export component LiveBar inherits HorizontalLayout {
             : InstrumentsUi.groove(deck) ? "Groove Box"
             : InstrumentsUi.looper(deck) ? "Looper"
             : InstrumentsUi.remix(deck) ? "Remix"
-            : InstrumentsUi.live(deck) == 3 ? instrument-name
-            : InstrumentsUi.live(deck) >= 12 && InstrumentsUi.live(deck) <= 14 ? "Instrument " + (InstrumentsUi.live(deck) - 10)
+            : InstrumentsUi.is-instrument(InstrumentsUi.live(deck)) ? instrument-name(InstrumentsUi.slot-of(InstrumentsUi.live(deck)))
             : InstrumentsUi.live(deck) == 1 ? "Mic"
             : InstrumentsUi.live(deck) == 2 ? "Aux"
             : InstrumentsUi.live(deck) >= 4 && InstrumentsUi.live(deck) <= 10 ? "Aux " + (InstrumentsUi.live(deck) - 2)
@@ -149,23 +148,26 @@ export component LiveBar inherits HorizontalLayout {
             : InstrumentsUi.live(deck) == InstrumentsUi.session-track-live ? "Session · " + InstrumentsUi.session-track-name(deck)
             : "Deck " + (deck + 1)
     }
-    property <string> instrument-name: GuitarUi.playing() ? "Guitar" : HardwareUi.playing() ? HardwareUi.name
-        : InstrumentsUi.instrument() > 0 && InstrumentsUi.instrument() <= InstrumentsUi.plugin-names.length ? InstrumentsUi.plugin-names[InstrumentsUi.instrument() - 1]
-        : "Instrument";
+    // The name of what instrument slot `n` plays (guitar and hardware
+    // synths only play in the first).
+    pure function instrument-name(n: int) -> string {
+        n == 0 && GuitarUi.playing() ? "Guitar" : n == 0 && HardwareUi.playing() ? HardwareUi.name
+            : InstrumentsUi.instrument-in(n) > 0 && InstrumentsUi.instrument-in(n) <= InstrumentsUi.plugin-names.length ? InstrumentsUi.plugin-names[InstrumentsUi.instrument-in(n) - 1]
+            : "Instrument " + (n + 1)
+    }
     property <string> session-name: SessionUi.name != "" ? SessionUi.name : "Untitled";
     // The Session plays where it isn't shown: not in the Jam source, and on
     // no deck (a deck playing it is listed as that deck).
     property <bool> session: SessionUi.open && SessionUi.playing && !jam-open && !on-a-deck(InstrumentsUi.session-live);
     // Instrument `n` (0 for `[Instrument1]`) sounds through its own
-    // channel, on no deck: its `live_input` is 3 for the first, 12 to 14
-    // for the others (1 + the engine's input).
+    // channel, on no deck.
     pure function on-a-deck(live: int) -> bool {
         InstrumentsUi.live(0) == live || InstrumentsUi.live(1) == live || InstrumentsUi.live(2) == live || InstrumentsUi.live(3) == live
     }
     pure function loose(n: int) -> bool {
-        !on-a-deck(n == 0 ? 3 : 11 + n)
-            && Controls.value(Controls.resolve("[Instrument" + (n + 1) + "]", "main_mix"), Controls.tick) > 0
-            && Controls.value(Controls.resolve("[Instrument" + (n + 1) + "]", "vu_meter"), Controls.tick) > 0.002
+        InstrumentsUi.deck-of(n) < 0
+            && Controls.value(Controls.resolve(InstrumentsUi.group-of(n), "main_mix"), Controls.tick) > 0
+            && Controls.value(Controls.resolve(InstrumentsUi.group-of(n), "vu_meter"), Controls.tick) > 0.002
     }
 
     // Left of LIVE: an instrument sounding on no deck, then decks 3 and 1
@@ -181,10 +183,10 @@ export component LiveBar inherits HorizontalLayout {
             if loose(n): LiveChip {
                 tag: "I";
                 tint: Theme.accent;
-                label: (n == 0 ? instrument-name : "Instrument " + (n + 1)) + " · no deck";
-                group: "[Instrument" + (n + 1) + "]";
+                label: instrument-name(n) + " · no deck";
+                group: InstrumentsUi.group-of(n);
                 tip: "Show in Jam";
-                clicked => { InstrumentsUi.open-panel(); }
+                clicked => { InstrumentsUi.open-panel(n); }
             }
         }
         for deck in [2, 0]: HorizontalLayout {
@@ -242,7 +244,7 @@ export component LiveBar inherits HorizontalLayout {
             y: 0px;
             width: 26px;
             height: 26px;
-            border-radius: 6px;
+            border-radius: Theme.corner(6px);
             background: deck-ta.has-hover ? Theme.n-2a2a2e : Theme.row;
             border-width: 1px;
             border-color: Theme.separator;

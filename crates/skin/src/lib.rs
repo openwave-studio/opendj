@@ -6,6 +6,13 @@
 //! [`apply_theme!`]; a skin will later override tokens by name on top.
 
 mod apply;
+mod base;
+mod pack;
+mod style;
+
+pub use base::{resolve_with, shift, Overrides, BASES};
+pub use pack::{load, parse_scheme, scan, Scheme, Skin, EXTENSION, MAX_ZIP, SKIN_API};
+pub use style::{builtin_style, parse_style, resolve_style, STYLE_NAMES};
 
 pub use apply::NAMES;
 use slint::Color;
@@ -150,7 +157,7 @@ pub fn resolve(table: &HashMap<String, Token>, light: bool, accent: Color) -> Ve
         .collect()
 }
 
-fn eval_token<'a>(
+pub(crate) fn eval_token<'a>(
     table: &'a HashMap<String, Token>,
     name: &'a str,
     light: bool,
@@ -219,6 +226,61 @@ mod tests {
         assert_eq!(parse_value("panel"), Some(Value::Token("panel".into())));
         assert_eq!(parse_value("#12345"), None);
         assert_eq!(parse_value("mix(a, b)"), None);
+    }
+
+    #[test]
+    fn no_changes_is_builtin() {
+        let t = builtin();
+        for light in [false, true] {
+            let a = resolve(t, light, LILAC);
+            let b = resolve_with(t, light, LILAC, &Overrides::default());
+            assert_eq!(a, b);
+        }
+    }
+
+    #[test]
+    fn greys_follow_the_panel() {
+        let t = builtin();
+        let idx = |n: &str| NAMES.iter().position(|x| *x == n).unwrap();
+        let before = resolve(t, false, LILAC);
+        let mut over = Overrides::default();
+        // A navy panel and raised: greys near them take on their colour,
+        // text stays put.
+        over.base
+            .insert("panel".into(), Color::from_rgb_u8(0x15, 0x1a, 0x26));
+        over.base
+            .insert("raised".into(), Color::from_rgb_u8(0x1d, 0x23, 0x33));
+        let after = resolve_with(t, false, LILAC, &over);
+        assert_eq!(after[idx("panel")], Color::from_rgb_u8(0x15, 0x1a, 0x26));
+        assert_ne!(after[idx("card")], before[idx("card")]);
+        assert!(after[idx("card")].to_oklch().chroma > 0.02);
+        assert_eq!(after[idx("text")], before[idx("text")]);
+        assert_eq!(after[idx("deck1")], before[idx("deck1")]);
+        // Fixed meanings never move.
+        assert_eq!(after[idx("led-red")], before[idx("led-red")]);
+    }
+
+    #[test]
+    fn scheme_accent_and_token() {
+        let t = builtin();
+        let idx = |n: &str| NAMES.iter().position(|x| *x == n).unwrap();
+        let blue = Color::from_rgb_u8(0x5a, 0xa0, 0xff);
+        let mut over = Overrides::default();
+        over.base.insert("accent".into(), blue);
+        over.colors
+            .insert("text".into(), Value::Color(Color::from_rgb_u8(1, 2, 3)));
+        let got = resolve_with(t, false, LILAC, &over);
+        assert_eq!(got, {
+            let mut want = resolve(t, false, blue);
+            want[idx("text")] = Color::from_rgb_u8(1, 2, 3);
+            // Tokens written as `text` follow it.
+            for (i, n) in NAMES.iter().enumerate() {
+                if t[*n].dark == Value::Token("text".into()) {
+                    want[i] = Color::from_rgb_u8(1, 2, 3);
+                }
+            }
+            want
+        });
     }
 
     #[test]

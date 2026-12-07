@@ -81,20 +81,27 @@ list-selection = "#2f5fa8"
 
 [style]
 radius = 2
-knob-arc-width = 2.5
+arc-width = 1.5
 ```
 
 - Token names are the `Theme` property names in `crates/app/ui/theme.slint`. The token table in Rust is the one list of them; the JSON Schema and **Make a copy** are generated from it, so they can't drift.
 - A scheme's `base` can differ from the skin's (a skin can have a dark and a light scheme).
 - Unknown names, wrong value types and bad colours are warnings: the rest of the scheme applies.
-- The chosen skin and scheme are saved as `skin = "<id>"` and `skin_scheme = "<name>"`. If the skin is gone at start, openDJ falls back to Dark or Light, whichever was the skin's base.
+- If the chosen skin is gone at start, openDJ falls back to the built-in Dark or Light for that appearance.
 - The accent picker still works on top of a skin: a picked accent wins over the scheme's, and **Skin accent** goes back to it.
 
 ## Base colours and derived tokens
 
-- The token table gives each token either a fixed value or a rule from a base colour: the base itself, a lightness step, a mix of two bases, or an alpha. The accent rules from add-accent-color are the first of these.
-- Dark and Light are written as base colours plus rules, and the table keeps a pinned value where a rule can't reproduce today's colour exactly, so neither changes by a pixel.
+- There are 17 base colours: `background`, `panel`, `raised`, `line`, `text`, `muted-text`, `accent`, `selection`, `cue`, `deck-1` to `deck-4`, `good`, `warning`, `danger` and `waveform-bg`. Each sets one token (`BASES` in `crates/skin/src/base.rs`).
+- Every token written as a plain colour follows the base nearest to it in the built-in look: greys by OKLCH lightness, colours by hue (within 30°). When a scheme moves that base, the token moves by the same step in OKLCH (lightness by the base's change; a grey takes on the new base's colour cast, a colour turns with the base's hue). Tokens written as another token, `mix` or `alpha` are worked out again from the moved values; the accent's shades follow the accent through `tint`, as in add-accent-color.
+- Colours with a fixed meaning never move: waveform bands, stem colours, controller light swatches, the instrument scope, Settings' pictures and key up/down. Black and white veils (shadows, scrims) stay too.
+- A token whose base keeps its built-in value comes back exactly as built in, so Dark and Light don't change by a pixel (tested).
 - Order: base, scheme base colours, derived tokens, scheme `[colors]`, then My tweaks.
+
+## Style values
+
+- `crates/skin/style.toml` lists them: `radius`, `pad-radius`, `small-radius` and `glow-blur` and the four font size steps in pixels, and three scales where 1 is the built-in look: `roundness` (every other corner, through `Theme.corner()`), `arc-width` (knob arcs and rings) and `ring-width` (round buttons' rings). Circles drawn as half their size stay circles.
+- A pill's fill is its colour (`pill`, `pill-hover`): a skin wanting outlined pills sets those transparent.
 
 ## My tweaks
 
@@ -125,6 +132,8 @@ knob-arc-width = 2.5
 - At start and when the window regains focus, openDJ lists `Skins/`: folders with a `skin.toml`, and `.opendjskin` zips (read in memory, never unpacked).
 - A zip over 20 MB, or a file in it with `..` or an absolute path, is refused with a warning.
 - Rust parses the active scheme over the base table and sets every `Theme` token in one pass.
+- The choice for each appearance is saved as `skin_dark` / `skin_light` (then the high-contrast pair) = `{"id": …, "scheme": …}`; a scheme whose base doesn't match that appearance is skipped. A focus change re-reads the folder only when a file in it changed.
+- A skin made for a newer `skin_api` is refused; two skins with one id keep the first by file name.
 
 ## Validator
 
