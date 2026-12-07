@@ -3752,6 +3752,74 @@ pub fn color_fx_name(preset: f64) -> &'static str {
 /// middle, in seconds, before the deck stops running it.
 const COLOR_TAIL_SECONDS: f32 = 6.0;
 
+/// One built-in effect on its own, outside the rack, for openDJ Studio's
+/// DJ FX device: a recorded set's deck effects played back as they were.
+/// It fades on and off as a rack slot does, and plays over the whole
+/// signal (no bands).
+pub struct SoloEffect {
+    inst: Instance,
+    loaded: usize,
+    step: f32,
+}
+
+impl SoloEffect {
+    pub fn new(sample_rate: f64) -> Self {
+        Self {
+            inst: Instance::with_memory(sample_rate as f32),
+            loaded: 0,
+            step: fade_step(sample_rate as f32),
+        }
+    }
+
+    /// Once per block: the effect (a `loaded_effect` number, 0 none),
+    /// whether it is on, its parameters as the slot's `parameterK`
+    /// controls hold them, and the beat's length in seconds.
+    pub fn prepare(
+        &mut self,
+        loaded: usize,
+        on: bool,
+        params: &[f32; MAX_PARAMETERS],
+        beat_seconds: f64,
+    ) {
+        if loaded != self.loaded {
+            self.loaded = loaded;
+            self.inst.kind = Kind::from_loaded(loaded as f64);
+            self.inst.reset();
+            self.inst.gain = 0.0;
+        }
+        self.inst.target = if on && self.inst.kind.is_some() {
+            1.0
+        } else {
+            0.0
+        };
+        if self.inst.active() && self.inst.kind.is_some() {
+            let ctx = Ctx {
+                sample_rate: self.inst.rate,
+                beat_seconds: beat_seconds as f32,
+                beat: None,
+                tonic: None,
+            };
+            self.inst.prepare(params, ctx);
+        }
+    }
+
+    /// Whether it sounds (on, or still fading out).
+    pub fn active(&self) -> bool {
+        self.inst.kind.is_some() && (self.inst.gain > 0.0 || self.inst.target > 0.0)
+    }
+
+    #[inline]
+    pub fn process(&mut self, x: [f32; 2]) -> [f32; 2] {
+        if !self.active() {
+            return x;
+        }
+        let g = fade(self.inst.gain, self.inst.target, self.step);
+        self.inst.gain = g;
+        let y = self.inst.process(x);
+        [x[0] + (y[0] - x[0]) * g, x[1] + (y[1] - x[1]) * g]
+    }
+}
+
 /// A deck's Color FX: one bipolar knob, off in the middle. Filter sweeps a
 /// low-pass to the left and a high-pass to the right; Space and Dub Echo send
 /// the sound, filtered the same way but more gently, into a reverb or a
