@@ -22,9 +22,10 @@ impl Prefs {
         let mut ports: Vec<&Port> = self.ports.iter().collect();
         ports.sort_by_key(|p| is_system_port(&p.name));
         let quick = quick_maps();
+        let open = self.open_controller.clone();
         let mut items: Vec<PrefItem> = ports
             .iter()
-            .map(|port| {
+            .flat_map(|port| {
                 let choice = c.choice(&port.name);
                 let matched = c.auto_mapping(&port.name);
                 let mut choices = vec![match &matched {
@@ -94,20 +95,38 @@ impl Prefs {
                     (false, None) if on && !port.hid => "Map it",
                     _ => "",
                 };
-                PrefItem {
-                    choices: strings(&choices),
-                    chosen: chosen as i32,
-                    choices2: strings(&deck_choices),
-                    chosen2: deck_chosen,
-                    on,
-                    action: action.into(),
-                    ..item(
-                        &format!("controller:{}", port.name),
-                        CONTROLLER,
-                        short_port_name(&port.name),
-                        &detail,
-                    )
+                let id = format!("controller:{}", port.name);
+                let is_open = open.as_deref() == Some(port.name.as_str());
+                let mut rows = vec![PrefItem {
+                    value: if is_open { "Done" } else { "Configure" }.into(),
+                    ..item(&id, CONTROLLER, short_port_name(&port.name), &detail)
+                }];
+                // Configure: its switch, mapping, deck and editor, under it.
+                if is_open {
+                    rows.push(switch(&id, "On", "Off stops openDJ listening to it.", on));
+                    rows.push(PrefItem {
+                        choices: strings(&choices),
+                        chosen: chosen as i32,
+                        ..item(&id, MENU, "Mapping", "")
+                    });
+                    rows.push(PrefItem {
+                        choices: strings(&deck_choices),
+                        chosen: deck_chosen,
+                        ..item(&format!("{id}#deck"), MENU, "Deck", "")
+                    });
+                    match action {
+                        "Edit" => rows.push(PrefItem {
+                            action: "Edit…".into(),
+                            ..item(&format!("{id}#edit"), BUTTON, "Mapping editor", "")
+                        }),
+                        "Map it" => rows.push(PrefItem {
+                            action: "Map it…".into(),
+                            ..item(&format!("{id}#quick"), BUTTON, "Quick map", "")
+                        }),
+                        _ => {}
+                    }
                 }
+                rows
             })
             .collect();
         if items.is_empty() {

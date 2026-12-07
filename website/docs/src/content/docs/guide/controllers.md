@@ -7,7 +7,8 @@ controllers that Mixxx supports load their mapping as soon as they're plugged
 in. There's nothing to set up.
 
 **Settings › Controllers** lists the controllers plugged in that openDJ has a
-mapping for, each with its mapping, **Edit** and **×**. To add another MIDI
+mapping for, each with **Configure**. Configure shows its settings under it:
+**On**, its **Mapping**, the **Deck** it plays and the mapping editor. To add another MIDI
 device, such as gear without a mapping, press **+** under the list and pick
 it in the new row; the computer's own ports (macOS's Network Session and IAC
 Driver) come last. Under each name, a green light and **Connected** say it's
@@ -66,7 +67,7 @@ keyboard's, such as the Komplete Kontrol M32's, whose keys keep playing). To
 make any of them play instruments, pick **Play instruments** in its mapping
 menu.
 
-The menu before the mapping picks the deck the device plays:
+Its **Deck** menu picks the deck the device plays:
 
 - **Auto**: follows the instrument for a device that plays instruments, and
   as mapped for the rest. The menu shows which, **Auto · Follow** or

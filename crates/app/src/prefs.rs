@@ -258,8 +258,8 @@ const NOTE: i32 = 6;
 const HEADING: i32 = 7;
 const SEGMENTED: i32 = 8;
 const TEXT: i32 = 9;
-/// A controller: its mapping menu, with Edit (when `action` is set) and
-/// Remove beside it.
+/// A controller: its name, a green light and Connected (or what stops
+/// it) and Configure (`value` its label), pressing id + "#configure".
 const CONTROLLER: i32 = 10;
 const SHORTCUT: i32 = 11;
 /// A tick box, indented by `chosen`; `value` "some" shows a folder partly
@@ -743,6 +743,8 @@ pub struct Prefs {
     /// pressed and the pick row shows; the instrument whose Remove was
     /// pressed, waiting for a second press.
     open_instrument: Option<String>,
+    /// The controller whose settings show under its row (its Configure).
+    open_controller: Option<String>,
     adding_instrument: bool,
     removing_instrument: Option<String>,
     /// The MIDI ports as last shown there (see
@@ -883,6 +885,7 @@ impl Prefs {
             behind_services,
             open_source: None,
             open_instrument: None,
+            open_controller: None,
             adding_instrument: false,
             removing_instrument: None,
             instrument_ports: 0,
