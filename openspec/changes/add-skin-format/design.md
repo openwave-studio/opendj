@@ -6,6 +6,7 @@
 - Skins that ship with openDJ, and skins listed by openDJ, have original looks. Some may come later as add-ons, but none modelled on another DJ app.
 - openDJ Studio gets its own skins in the same format (`app = "studio"`), because most of its widgets differ from openDJ's.
 - Colour scheme files (issue #921) are the first part of this change, not a format of their own.
+- After comparing REAPER, Kodi, BetterDiscord/Vencord, VS Code, Zed, Obsidian, Ableton Live and Winamp, v1.0 also gets base colours, light/dark pairs with preferred skins, My tweaks, Inspect, stable token names with a reference page, safe start, and every native window covered.
 
 ## Principles
 
@@ -67,10 +68,16 @@ default = false
 # schemes/blue.toml
 name = "Blue"
 base = "dark"
+appearance = "dark"
 
-[colors]
-accent = "#5aa0ff"
+[base-colors]          # about 15; every other token is derived from these
+background = "#0d0f14"
 panel = "#14161c"
+text = "#e8eaf0"
+accent = "#5aa0ff"
+
+[colors]               # optional: any full token name, applied last
+list-selection = "#2f5fa8"
 
 [style]
 radius = 2
@@ -83,6 +90,36 @@ knob-arc-width = 2.5
 - The chosen skin and scheme are saved as `skin = "<id>"` and `skin_scheme = "<name>"`. If the skin is gone at start, openDJ falls back to Dark or Light, whichever was the skin's base.
 - The accent picker still works on top of a skin: a picked accent wins over the scheme's, and **Skin accent** goes back to it.
 
+## Base colours and derived tokens
+
+- The token table gives each token either a fixed value or a rule from a base colour: the base itself, a lightness step, a mix of two bases, or an alpha. The accent rules from add-accent-color are the first of these.
+- Dark and Light are written as base colours plus rules, and the table keeps a pinned value where a rule can't reproduce today's colour exactly, so neither changes by a pixel.
+- Order: base, scheme base colours, derived tokens, scheme `[colors]`, then My tweaks.
+
+## My tweaks
+
+- One file, `Skins/my-tweaks.toml`, with `[all]` for every skin and `["<skin id>"]` sections for one skin; each holds `[base-colors]`, `[colors]` and `[style]` like a scheme. Settings edits it; a value set to `"default"` goes back to the skin's.
+- Brightness, Contrast and Tint (hue and amount) apply to the final colours, except deck, cue and waveform colours, which only follow Brightness.
+- The accent picker writes the accent in `[all]`.
+
+## Preferred skins
+
+- Settings keeps four choices: Dark, Light, High contrast dark, High contrast light, each a skin and scheme (defaults: built-in Dark and Light; the high-contrast slots fall back to them).
+- Match system picks Dark or Light from the OS, and the high-contrast slot when the OS asks for more contrast.
+
+## Inspect
+
+- Settings › Layouts has **Inspect skin**; while on, hovering shows a small card with the part's token names and current values, and a click copies them. It runs from a token map built with the UI, so it costs nothing while off.
+
+## Safe start
+
+- Holding Shift while openDJ starts, or `opendj --default-skin`, opens with the built-in Dark and a note in Settings; the saved choice is kept for the next normal start.
+
+## Coverage
+
+- Every native window reads `Theme`: main window, Settings, dialogs, Controller Editor and the mini player. Slint `LineEdit` colours are set from tokens through `Palette`.
+- The phone remote pages get the base appearance and the accent only.
+
 ## Loading
 
 - At start and when the window regains focus, openDJ lists `Skins/`: folders with a `skin.toml`, and `.opendjskin` zips (read in memory, never unpacked).
@@ -91,4 +128,4 @@ knob-arc-width = 2.5
 
 ## Validator
 
-`opendj skin validate <folder or .opendjskin>` prints one line per problem, `file:line: message`, and exits 1 on errors (unreadable files, missing `id`, `name`, `license` or `skin_api`) and 0 on warnings only. Warnings: unknown token or field, wrong type, text under 4.5:1 against its background, a preview over 2 MB. The same check runs when Settings loads a skin.
+`opendj skin validate <folder or .opendjskin>` prints one line per problem, `file:line: message`, and exits 1 on errors (unreadable files, missing `id`, `name`, `license` or `skin_api`) and 0 on warnings only. Warnings: unknown token or field, a renamed token (with its new name), wrong type, text under 4.5:1 against its background, a preview over 2 MB. The same check runs when Settings loads a skin.

@@ -21,6 +21,13 @@ Colour scheme files were planned on their own for v1.0. If they ship in a format
 - The colour literals still written in `.slint` files move onto tokens, except the few kept on purpose (the karaoke screen, the mini player's artwork overlay, brand art and fader caps).
 - Settings › Layouts › Appearance lists Dark, Light, Match system and each skin found, with its schemes. **Make a copy** writes a new skin folder with every token in it and shows it in the file manager. Skins are read again when the window regains focus, so an edit shows without a restart.
 - Checking: a JSON Schema for `skin.toml` and scheme files (CC0), and `opendj skin validate <path>`, which names unknown tokens and fields with their line, low-contrast text (under 4.5:1) and a missing licence. Settings shows the same warnings on the skin's row; a skin with warnings still applies.
+- **Base colours:** a scheme can set about 15 base colours (background, panel, raised, line, text, muted text, accent, deck 1-4, cue, warning, good) and every other token is derived from them, the way add-accent-color derives the lilac shades; full token names stay as overrides on top. A 15-line scheme gives a complete skin.
+- **Light and dark:** each scheme says its `appearance`, and a skin can ship a dark and a light scheme. Settings has preferred skins for Dark, Light, High contrast dark and High contrast light; Match system switches between them as the OS does.
+- **My tweaks:** a personal override file applied over any skin, either for every skin or scoped to one, with a reset per value; Settings adds Brightness, Contrast and Tint sliders, and the accent picker becomes one of these tweaks. **Make a copy** includes the tweaks.
+- **Inspect:** a mode that shows the token names and values under the pointer, with click to copy.
+- **Stable names:** token names stay fixed within `skin_api` 1; a renamed token keeps its old name as an alias with a validator warning. A token reference page (name, what it colours, Dark and Light values) is generated from the token table.
+- **Safe start:** holding Shift at launch, or `opendj --default-skin`, opens with Dark and sets the skin aside for that run.
+- **Coverage:** a skin reaches every native window (main window, Settings, dialogs, Controller Editor, mini player), including Slint's own text fields. The phone remote pages follow only the base appearance and the accent.
 - Skins hold no programs. Anything that runs code stays an add-on or a user script.
 - openDJ ships two or three original sample skins. Bundled and listed skins don't copy another DJ app's look or name.
 
@@ -38,12 +45,14 @@ None.
 
 - Layer 3, assets (SVG icons, knob faces, fader caps, fonts), layer 4, layouts built from parts with typed options, and layer 5, `.slint` widgets through `slint-interpreter`. `design.md` sets out how they fit the same package; each gets its own change after 1.0. Showing and hiding deck sections stays in add-layout-customization, which layer 4 later builds on.
 - openDJ Studio's skin loader and token table: the format reserves `app = "studio"`, and Studio keeps its own theme until a later change.
-- A skins directory on opendj.app and double-click install.
+- A skins directory on opendj.app, double-click install, Export as `.opendjskin` and preview rendering.
+- Typed skin options, layouts per deck, stackable tweak files and an in-app skin builder.
+- Colour-blindness checks for deck and cue colours, and a bundled high-contrast skin.
 - Waveform colours, which keep their own setting.
 
 ## Difficulty
 
-**Medium to large: five PRs.** The token table and the Rust setter are mechanical and checked by screenshots (Dark and Light must not change by a pixel). Moving the last colour literals follows the light-mode sweep. Moving about 720 corner radii onto style tokens is the biggest sweep, also checked by screenshots. The loader, Settings row, validator and schema are small.
+**Large: seven PRs.** The token table and the Rust setter are mechanical and checked by screenshots (Dark and Light must not change by a pixel). Moving the last colour literals follows the light-mode sweep. Moving about 720 corner radii onto style tokens is the biggest sweep, also checked by screenshots. Base colours with derived tokens need care so Dark and Light stay pixel-identical. The loader, Settings row, tweaks, inspect, validator and schema are small to medium.
 
 ## Performance
 
