@@ -17,6 +17,7 @@ title: Keyboard shortcuts
 | <kbd>⌘</kbd> <kbd>,</kbd> (Linux and Windows: <kbd>Ctrl</kbd> <kbd>,</kbd>) | Open or close Settings |
 | <kbd>⇧</kbd> <kbd>⌥</kbd> <kbd>←</kbd> / <kbd>⇧</kbd> <kbd>⌥</kbd> <kbd>→</kbd> (Linux and Windows: <kbd>Shift</kbd> <kbd>Alt</kbd>) | Unload deck 1 or deck 2 (`deck 1 eject`), as ⏏ on the deck's cover does; not while it plays |
 | <kbd>F11</kbd> (Linux and Windows) | Fill the screen with the window, or leave full screen, as **View › Enter Full Screen** does; on macOS use <kbd>⌃</kbd> <kbd>⌘</kbd> <kbd>F</kbd> or the window's green button |
+| <kbd>⌃</kbd>-click (macOS) | Right-click: opens the same menu, on a one-button mouse or a trackpad without secondary click |
 | <kbd>Esc</kbd> | Close Settings; in the browser, hand the keys back to the decks |
 | Media keys (play/pause, next, previous) | In [Player](layouts.md), play or pause, mix into the next track in Up Next, or go back to the start of the track; headphone buttons and the system's Now Playing do the same. Other layouts only with **Media keys in every layout** on in Settings › Controllers › Keyboard |
 

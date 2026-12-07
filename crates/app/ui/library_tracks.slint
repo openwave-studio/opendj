@@ -307,10 +307,9 @@ component HeaderCell inherits Rectangle {
             }
         }
         pointer-event(e) => {
-            // Control-click opens it too, as on a Mac trackpad (Slint calls
-            // the Mac's Control key meta).
-            if e.kind == PointerEventKind.down && (e.button == PointerEventButton.right
-                    || (e.button == PointerEventButton.left && (e.modifiers.control || e.modifiers.meta))) {
+            // Control-click on a Mac arrives as a right-click
+            // (secondary_click.rs).
+            if e.kind == PointerEventKind.down && e.button == PointerEventButton.right {
                 armed = false;
                 menu(self.absolute-position.x - header-x + self.mouse-x, self.mouse-y);
                 return;
@@ -1071,13 +1070,12 @@ export component TrackList inherits Rectangle {
                 }
             }
             // Every column keeps its width; spare room stays at the end,
-            // and right-click (or Control-click) there opens the menu too.
+            // and right-click there opens the menu too.
             Rectangle {
                 horizontal-stretch: 1;
                 TouchArea {
                     pointer-event(e) => {
-                        if e.kind == PointerEventKind.down && (e.button == PointerEventButton.right
-                                || (e.button == PointerEventButton.left && (e.modifiers.control || e.modifiers.meta))) {
+                        if e.kind == PointerEventKind.down && e.button == PointerEventButton.right {
                             column-menu-x = self.absolute-position.x - header.absolute-position.x + self.mouse-x + lv.content-x;
                             column-menu.show();
                         }
