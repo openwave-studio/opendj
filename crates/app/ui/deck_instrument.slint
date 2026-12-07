@@ -2182,7 +2182,7 @@ export component LivePanel inherits Rectangle {
     in property <bool> titled;
     in property <string> group;
     in property <color> tint;
-    property <string> input-group: ["[Microphone]", "[Auxiliary1]", "[Instrument1]", "[Auxiliary2]", "[Auxiliary3]", "[Auxiliary4]", "[Auxiliary5]", "[Auxiliary6]", "[Auxiliary7]", "[Auxiliary8]"][live - 1];
+    property <string> input-group: ["[Microphone]", "[Auxiliary1]", "[Instrument1]", "[Auxiliary2]", "[Auxiliary3]", "[Auxiliary4]", "[Auxiliary5]", "[Auxiliary6]", "[Auxiliary7]", "[Auxiliary8]", "[Session1]", "[Instrument2]", "[Instrument3]", "[Instrument4]", "[Session1]", "[Session1]"][live - 1];
     // The Mixer plays whatever strips are on, so it is never "not set up".
     property <bool> ready: live == InstrumentsUi.mixer-live || Controls.value(Controls.resolve(input-group, "input_configured"), Controls.tick) > 0;
     property <float> level: Controls.value(Controls.resolve(group, "vu_meter"), Controls.tick);
@@ -2202,13 +2202,15 @@ export component LivePanel inherits Rectangle {
             LiveIcon { kind: InstrumentsUi.live-icon(live); tint: tint; size: 40px; }
         }
         Text {
-            text: live == 3 ? "Pick an instrument plugin to hear it." : "No input picked for it yet.";
+            text: live == 3 ? "Pick an instrument plugin to hear it."
+                : live == InstrumentsUi.session-live || live == InstrumentsUi.session-track-live ? "No Session playing. Open one in Jam to hear it here."
+                : "No input picked for it yet.";
             color: Theme.c-ff9f0a;
             font-size: 13px;
             horizontal-alignment: center;
             wrap: word-wrap;
         }
-        HorizontalLayout {
+        if live != InstrumentsUi.session-live && live != InstrumentsUi.session-track-live: HorizontalLayout {
             alignment: center;
             GrooveButton {
                 text: live == 3 ? "Settings › Instruments & plugins" : "Settings › Audio";
@@ -2246,7 +2248,7 @@ export component LivePanel inherits Rectangle {
                 LiveIcon { kind: InstrumentsUi.live-icon(live); tint: tint; size: 28px; }
             }
             // The interface input it comes in on; a click picks another.
-            if live != 3: HorizontalLayout {
+            if live != 3 && live != InstrumentsUi.session-live && live != InstrumentsUi.session-track-live: HorizontalLayout {
                 alignment: center;
                 GrooveButton {
                     text: InstrumentsUi.route(live) != "" ? InstrumentsUi.route(live) : "Live input";
@@ -2274,6 +2276,8 @@ export component LivePanel inherits Rectangle {
             }
             if live != 3: Text {
                 text: live == InstrumentsUi.mixer-live ? "The aux inputs that are on, summed through this deck's EQ, filter, effects and fader."
+                    : live == InstrumentsUi.session-live ? "The Session's mix, through this deck's EQ, filter, effects and fader. Unload the deck to give it back its own channel."
+                    : live == InstrumentsUi.session-track-live ? "A Session track, out of the Session's mix and through this deck's EQ, filter, effects and fader, which is its fader in the Session too. Unload the deck to give it back."
                     : "Live through this deck's EQ, filter, effects and fader.";
                 color: Theme.text-dim;
                 font-size: 11px;
@@ -2384,7 +2388,7 @@ export component LiveStrip inherits Rectangle {
     in property <int> live;
     in property <string> group;
     in property <color> tint;
-    property <string> input-group: ["[Microphone]", "[Auxiliary1]", "[Instrument1]", "[Auxiliary2]", "[Auxiliary3]", "[Auxiliary4]", "[Auxiliary5]", "[Auxiliary6]", "[Auxiliary7]", "[Auxiliary8]"][live - 1];
+    property <string> input-group: ["[Microphone]", "[Auxiliary1]", "[Instrument1]", "[Auxiliary2]", "[Auxiliary3]", "[Auxiliary4]", "[Auxiliary5]", "[Auxiliary6]", "[Auxiliary7]", "[Auxiliary8]", "[Session1]", "[Instrument2]", "[Instrument3]", "[Instrument4]", "[Session1]", "[Session1]"][live - 1];
     // The Mixer plays whatever strips are on, so it is never "not set up".
     property <bool> ready: live == InstrumentsUi.mixer-live || Controls.value(Controls.resolve(input-group, "input_configured"), Controls.tick) > 0;
     property <int> count: Controls.value(Controls.resolve("[Instrument1]", "num_parameters"), Controls.tick);

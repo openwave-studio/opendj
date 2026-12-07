@@ -7,6 +7,7 @@ import { BrowserFocus, BrowserPane } from "browser_focus.slint";
 // stopped one, makes it a track deck again.
 
 import { Theme } from "theme.slint";
+import { SessionUi } from "session.slint";
 import { Controls, TipWatch } from "controls.slint";
 import { ListView, ScrollView } from "scroll.slint";
 import { SwitchPill } from "pills.slint";
@@ -640,6 +641,22 @@ export global InstrumentsUi {
 
     // `live` for a deck playing the Mixer (the engine's inputs::MIXER).
     out property <int> mixer-live: 11;
+    // `live` for a deck playing the Session mix (the engine's
+    // inputs::SESSION_LIVE).
+    out property <int> session-live: 15;
+    // `live` for a deck playing one Session track, `[ChannelN],session_track`
+    // (the engine's inputs::SESSION_TRACK_LIVE).
+    out property <int> session-track-live: 16;
+
+    // The name of the Session track deck `deck` plays.
+    public pure function session-track-name(deck: int) -> string {
+        session-track(deck) >= 0 && session-track(deck) < SessionUi.tracks.length ? SessionUi.tracks[session-track(deck)].name : "Session track"
+    }
+
+    // The Session track deck `deck` plays, from 0; -1 none.
+    public pure function session-track(deck: int) -> int {
+        Controls.value(Controls.resolve("[Channel" + (deck + 1) + "]", "session_track"), Controls.tick) - 1
+    }
 
     // The input deck `deck` plays: 0 none, 1 microphone, 2 aux, 3 instrument,
     // 4 to 10 aux 2 to 8 (1 + the engine's input), 11 the Mixer. A lone
@@ -690,13 +707,14 @@ export global InstrumentsUi {
 
     // The LiveIcon kind for a deck playing `live`.
     public pure function live-icon(live: int) -> int {
-        live == 1 ? 3 : live == 3 ? (GuitarUi.playing() ? 13 : 2) : live == mixer-live ? 7 : 4
+        live == 1 ? 3 : live == 3 ? (GuitarUi.playing() ? 13 : 2) : live == mixer-live || live == session-live || live == session-track-live ? 7 : 4
     }
 
     // The name of what a deck playing `live` plays; `instrument` is the
     // plugin's name.
     public pure function live-name(live: int, instrument: string) -> string {
-        live == 1 ? "Microphone" : live == 2 ? "Aux input" : live == 3 ? (GuitarUi.playing() ? "Guitar" : instrument) : live == mixer-live ? "Mixer" : "Aux " + (live - 2)
+        live == 1 ? "Microphone" : live == 2 ? "Aux input" : live == 3 ? (GuitarUi.playing() ? "Guitar" : instrument) : live == mixer-live ? "Mixer"
+            : live == session-live ? "Session" : live == session-track-live ? "Session track" : live >= 12 && live <= 14 ? "Instrument " + (live - 10) : "Aux " + (live - 2)
     }
 
     // Where input `live` comes from, "M4 · In 3", or "" when not set up.
