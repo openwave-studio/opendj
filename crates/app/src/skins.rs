@@ -24,7 +24,47 @@ use opendj_skin::{Overrides, Skin, Tweak, Tweaks};
 use serde_json::json;
 use slint::{ComponentHandle, ModelRc, SharedString, VecModel};
 
-use crate::{settings, AppWindow, SkinEntry, SkinLook, SkinSlot, SkinsUi};
+use crate::{settings, AppWindow, SkinEntry, SkinInspect, SkinLook, SkinSlot, SkinsUi};
+
+/// Safe start: Shift held at launch or `--default-skin`. The built-in look
+/// with no tweaks, until the next normal start; the choices are kept.
+static SAFE: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+fn safe() -> bool {
+    SAFE.load(std::sync::atomic::Ordering::Relaxed)
+}
+
+/// Whether Shift is held now (macOS and Windows; elsewhere unknown).
+fn shift_held() -> bool {
+    #[cfg(target_os = "macos")]
+    {
+        objc2_app_kit::NSEvent::modifierFlags_class()
+            .contains(objc2_app_kit::NSEventModifierFlags::Shift)
+    }
+    #[cfg(windows)]
+    {
+        use windows_sys::Win32::UI::Input::KeyboardAndMouse::{GetAsyncKeyState, VK_SHIFT};
+        // SAFETY: a plain query of the keyboard's state.
+        unsafe { GetAsyncKeyState(VK_SHIFT as i32) as u16 & 0x8000 != 0 }
+    }
+    #[cfg(not(any(target_os = "macos", windows)))]
+    {
+        false
+    }
+}
+
+thread_local! {
+    /// Every token as last set, in `opendj_skin::NAMES` order, for Inspect.
+    static CURRENT: RefCell<Vec<slint::Color>> = const { RefCell::new(Vec::new()) };
+    /// The window's picture for Inspect, in physical pixels.
+    static SNAPSHOT: RefCell<Option<slint::SharedPixelBuffer<slint::Rgba8Pixel>>> =
+        const { RefCell::new(None) };
+}
+
+/// The colours just set, for Inspect.
+pub fn set_current(colors: &[slint::Color]) {
+    CURRENT.with_borrow_mut(|c| *c = colors.to_vec());
+}
 
 /// The settings keys, in Settings' order: Dark, Light, High contrast dark,
 /// High contrast light.
@@ -128,8 +168,11 @@ fn rescan() -> bool {
     })
 }
 
-/// At start: reads the folder.
+/// At start: reads the folder, and notes a safe start.
 pub fn install() {
+    if shift_held() || std::env::args().any(|a| a == "--default-skin") {
+        SAFE.store(true, std::sync::atomic::Ordering::Relaxed);
+    }
     rescan();
 }
 
@@ -194,6 +237,9 @@ fn active_id(light: bool) -> Option<String> {
 
 /// My tweaks for the skin in use.
 pub fn tweak(light: bool) -> Tweak {
+    if safe() {
+        return Tweak::default();
+    }
     let id = active_id(light);
     STATE.with_borrow(|s| s.tweaks.for_skin(id.as_deref()))
 }
@@ -226,6 +272,9 @@ pub fn set_tweak_accent(c: Option<slint::Color>) {
 /// the computer asks for more contrast), as changes over the built-in
 /// table.
 pub fn active(light: bool) -> Option<Overrides> {
+    if safe() {
+        return None;
+    }
     let (id, scheme) = saved(slot_for(light))??;
     scheme_over(&id, &scheme, light)
 }
@@ -591,6 +640,34 @@ pub fn install_ui(app: &AppWindow) {
     if let (false, Some(c)) = (has, crate::appearance::picked_accent()) {
         set_tweak_accent(Some(c));
     }
+    if safe() {
+        ui.set_note(
+            "Started with the built-in look (Shift held or --default-skin). \
+             Your skins and tweaks are back at the next start."
+                .into(),
+        );
+    }
+    let weak = app.as_weak();
+    ui.on_inspect(move || {
+        let Some(app) = weak.upgrade() else { return };
+        app.global::<crate::Preferences>().set_open(false);
+        app.global::<SkinInspect>().set_text("".into());
+        app.global::<SkinInspect>().set_on(true);
+        snapshot_soon(&app);
+    });
+    let inspect = app.global::<SkinInspect>();
+    let weak = app.as_weak();
+    inspect.on_moved(move |x, y| {
+        let Some(app) = weak.upgrade() else { return };
+        inspect_at(&app, x, y);
+    });
+    let weak = app.as_weak();
+    inspect.on_clicked(move || {
+        if let Some(app) = weak.upgrade() {
+            snapshot_soon(&app);
+        }
+    });
+    inspect.on_ended(|| SNAPSHOT.with_borrow_mut(|s| *s = None));
     ui.on_open_tweaks(|| {
         if let Some(p) = tweaks_path() {
             if !p.exists() {
@@ -652,4 +729,83 @@ fn make_copy(app: &AppWindow) -> Result<PathBuf, String> {
     .map_err(|e| e.to_string())?;
     settings::set(KEYS[slot_for(light)], json!({"id": id, "scheme": scheme}));
     Ok(folder)
+}
+
+/// Takes the window's picture once Settings has closed and the next frame
+/// is drawn.
+fn snapshot_soon(app: &AppWindow) {
+    let weak = app.as_weak();
+    slint::Timer::single_shot(std::time::Duration::from_millis(150), move || {
+        let Some(app) = weak.upgrade() else { return };
+        match app.window().take_snapshot() {
+            Ok(p) => SNAPSHOT.with_borrow_mut(|s| *s = Some(p)),
+            Err(e) => {
+                eprintln!("skins: inspect can't read the window: {e}");
+                app.global::<SkinInspect>()
+                    .set_text("This graphics driver can't show the window's colours.".into());
+            }
+        }
+    });
+}
+
+/// The tokens drawn in `c`: those set to exactly it, else the nearest few.
+pub fn tokens_for(c: slint::Color, current: &[slint::Color]) -> Vec<(String, slint::Color, bool)> {
+    let names = opendj_skin::NAMES;
+    let exact: Vec<_> = names
+        .iter()
+        .zip(current)
+        .filter(|(_, t)| {
+            t.alpha() == 255 && t.red() == c.red() && t.green() == c.green() && t.blue() == c.blue()
+        })
+        .map(|(n, t)| (n.to_string(), *t, true))
+        .collect();
+    if !exact.is_empty() {
+        return exact;
+    }
+    // A colour drawn over another (a veil, a soft fill) matches none: name
+    // the closest opaque ones.
+    let dist = |t: &slint::Color| {
+        let d = |a: u8, b: u8| (a as i32 - b as i32).pow(2);
+        d(t.red(), c.red()) + d(t.green(), c.green()) + d(t.blue(), c.blue())
+    };
+    let mut near: Vec<_> = names
+        .iter()
+        .zip(current)
+        .filter(|(_, t)| t.alpha() == 255 && dist(t) < 12 * 12)
+        .map(|(n, t)| (n.to_string(), *t, false))
+        .collect();
+    near.sort_by_key(|(_, t, _)| dist(t));
+    near.truncate(3);
+    near
+}
+
+fn hex(c: slint::Color) -> String {
+    format!("#{:02x}{:02x}{:02x}", c.red(), c.green(), c.blue())
+}
+
+/// The pointer moved over the window while inspecting.
+fn inspect_at(app: &AppWindow, x: f32, y: f32) {
+    let scale = app.window().scale_factor();
+    let pixel = SNAPSHOT.with_borrow(|s| {
+        let p = s.as_ref()?;
+        let (px, py) = ((x * scale) as u32, (y * scale) as u32);
+        (px < p.width() && py < p.height()).then(|| p.as_slice()[(py * p.width() + px) as usize])
+    });
+    let Some(p) = pixel else { return };
+    let c = slint::Color::from_rgb_u8(p.r, p.g, p.b);
+    let found = CURRENT.with_borrow(|cur| tokens_for(c, cur));
+    let mut lines: Vec<String> = found
+        .iter()
+        .take(6)
+        .map(|(n, t, exact)| format!("{}{n}  {}", if *exact { "" } else { "≈ " }, hex(*t)))
+        .collect();
+    if found.len() > 6 {
+        lines.push(format!("and {} more", found.len() - 6));
+    }
+    if lines.is_empty() {
+        lines.push(format!("{}  (no token: a picture or a blend)", hex(c)));
+    }
+    let ui = app.global::<SkinInspect>();
+    ui.set_sample(c);
+    ui.set_text(lines.join("\n").into());
 }

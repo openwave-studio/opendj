@@ -119,11 +119,12 @@ arc-width = 1.5
 
 ## Inspect
 
-- Settings › Layouts has **Inspect skin**; while on, hovering shows a small card with the part's token names and current values, and a click copies them. It runs from a token map built with the UI, so it costs nothing while off.
+- Settings › Appearance › Skins has **Inspect skin**; it closes Settings and lays a crosshair over the window. A small card beside the pointer shows the colour under it and the tokens set to exactly that colour (or the nearest few, marked ≈, where something is drawn over a blend); a click copies them as `name  #rrggbb` lines; Esc or Done ends it.
+- It reads a picture of the window (Slint's `take_snapshot`) taken when it starts and after each click, against the colours last set; nothing runs while it is off.
 
 ## Safe start
 
-- Holding Shift while openDJ starts, or `opendj --default-skin`, opens with the built-in Dark and a note in Settings; the saved choice is kept for the next normal start.
+- Holding Shift while openDJ starts (macOS and Windows), or `opendj --default-skin` (every system), opens with the built-in look and no tweaks, with a note in Settings; the saved choices are kept for the next normal start.
 
 ## Coverage
 
