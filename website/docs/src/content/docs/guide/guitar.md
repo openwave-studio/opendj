@@ -2,10 +2,10 @@
 title: Guitar
 ---
 
-openDJ can play a guitar on the instrument deck, through a small pedalboard
-built in: a noise gate, a drive, an amp, a cabinet and an output level, with
-a tuner on top. It plays in the mix like any deck, through the deck's
-effects and fader.
+openDJ can play a guitar on the instrument deck, through a rig built in: a
+noise gate, an octave pedal, an amp, a tone stack, a cabinet, low and high
+cuts and an output level, with a tuner on its own page. It plays in the mix
+like any deck, through the deck's effects and fader.
 
 ## Plug in and load
 
@@ -22,38 +22,65 @@ the guitar off. The deck's title shows how late the guitar sounds, in ms,
 from the input to the outputs. A smaller audio buffer (Settings › Audio)
 makes it shorter.
 
-## The pedals
+## The knobs
 
-The pedals run left to right in the order the sound goes through them.
-Each has an LED and a footswitch that turns it on and off.
+The deck looks like an instrument's: **PLAY** shows eight knobs, **TUNE**
+the tuner.
 
-- **GATE** silences hum and hiss between notes. The knob sets how quiet
-  the guitar must get before the gate closes.
-- **DRIVE** sets how hard the guitar hits the amp, from -24 to +24 dB.
-- **AMP** plays an amp capture: a `.nam` file (Neural Amp Modeler).
-  Click **Load…** to pick one. **‹ ›** step through the other captures in
-  the same folder, and **✕ Remove** takes it off. Captures at another
-  sample rate are resampled, and every capture is levelled to the same
-  loudness so switching doesn't jump in volume.
+- **Input** sets how hard the guitar hits the amp, from -24 to +24 dB.
+- **Gate** sets how quiet the guitar must get before the noise gate closes.
+- **Bass**, **Middle** and **Treble** shape the sound after the amp, flat
+  at 5. The round **EQ** button in the bottom row turns them on and off.
+- **Low cut** and **High cut** trim rumble and fizz after the cabinet.
+- **Output** sets the level.
+
+The bottom row:
+
+- **GATE**: its light turns the gate on and off, **‹ ›** set the
+  threshold in 2 dB steps.
+- **AMP** plays an amp capture: a `.nam` file (Neural Amp Modeler). Click
+  the tile's name to pick one. Captures at another sample rate are
+  resampled, and every capture is levelled to the same loudness so
+  switching doesn't jump in volume.
 - **CAB** plays a speaker cabinet from an impulse response (a short WAV,
-  FLAC or AIFF file), picked and stepped the same way. When a capture
-  already includes its cabinet, the CAB pedal turns off on its own;
-  turn it back on to stack both.
-- **LEVEL** sets the output level. Its footswitch is the tuner's.
+  FLAC or AIFF file). When a capture already includes its cabinet, CAB
+  turns off on its own; turn it back on to stack both.
+- **OCT** adds the guitar one octave down (**-1**) or up (**+1**); drag
+  **Mix** to set how much.
 
-The amp and cabinet you picked load again next time you load the guitar.
+Each tile's light turns it on and off.
+
+## Rigs, amps and cabinets
+
+The box in the middle of the deck's title is the rig: an amp, a cabinet and
+every knob, saved under a name. **‹ ›** step through your rigs, and the
+heart saves the sound (over the rig playing, or under a new name). A `*`
+after the name means a knob or a file moved since.
+
+Click the name to open the picker:
+
+- **RIGS** lists your rigs. Hover one and click its ✕ to delete it.
+- **AMPS** and **CABS** list your folders on the left and their files on
+  the right; click a file to hear it. **+ Add folder…** adds a folder, and
+  the folder of any file you load joins on its own. **Load a file…** picks
+  one file anywhere. The search looks through every folder.
+
+The rig, or the amp and cabinet, you played last load again next time you
+load the guitar.
 
 ## Tuner
 
-Press **TUNE** in the strip on top, or the **LEVEL** footswitch. The strip
-shows the note, how far off it is in cents and its pitch; it turns green
-within 3 cents. While **MUTE** is lit the deck is silent as you tune.
-The reference A (440 Hz by default) is in **Guitar setup**.
+Click **TUNE** next to PLAY. The page shows the note, how far off it is in
+cents and its pitch; it turns green within 3 cents. While **MUTE** is lit
+the deck is silent as you tune. The tuner only listens on this page. The
+reference A (440 Hz by default) is in **Guitar setup**.
 
 ## Controllers
 
-Every pedal is a control in `[Instrument1]`, so it can be mapped to a
-controller like any other: `guitar_gate`, `guitar_gate_threshold`,
-`guitar_drive`, `guitar_drive_on`, `guitar_amp`, `guitar_cab`,
+Every knob and switch is a control in `[Instrument1]`, so it can be mapped
+to a controller like any other: `guitar_gate`, `guitar_gate_threshold`,
+`guitar_drive`, `guitar_amp`, `guitar_eq`, `guitar_bass`,
+`guitar_middle`, `guitar_treble`, `guitar_cab`, `guitar_low_cut`,
+`guitar_high_cut`, `guitar_oct`, `guitar_oct_shift`, `guitar_oct_mix`,
 `guitar_level`, `tuner` and `tuner_mute`. See the
 [list of supported controls](https://github.com/openwave-studio/opendj/blob/main/website/docs/supported-controls.txt).

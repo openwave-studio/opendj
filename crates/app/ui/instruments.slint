@@ -318,6 +318,40 @@ export global GuitarUi {
     // Puts the guitar on the instrument deck (see the engine's deck drop).
     callback load();
 
+    // What the deck shows: 0 PLAY (the knobs), 1 TUNE (the tuner, which
+    // only listens while it shows).
+    in-out property <int> view;
+    callback set-view(view: int);
+
+    // Rigs: an amp, a cab and the knobs, saved under a name. `rig` is the
+    // one playing (-1 none), `rig-changed` once a knob or file moved.
+    in property <[string]> rigs;
+    in property <int> rig: -1;
+    in property <bool> rig-changed;
+    callback step-rig(delta: int);
+    callback pick-rig(index: int);
+    // Saves the sound as `name` (over the rig of that name, if any).
+    callback save-rig(name: string);
+    callback delete-rig(index: int);
+
+    // The picker in the title: 0 rigs, 1 amps, 2 cabs. `open-picker` fills
+    // it and bumps `picker-ask`, which shows it.
+    in property <int> picker-tab;
+    in property <int> picker-ask;
+    callback open-picker(tab: int);
+    // Its folders (amps and cabs; a loaded file's folder joins them), the
+    // one shown, and that folder's files with the one playing (-1 none).
+    in property <[string]> folders;
+    in property <int> folder: -1;
+    in property <[string]> files;
+    in property <int> file: -1;
+    in property <string> search;
+    callback set-search(text: string);
+    callback pick-folder(index: int);
+    callback add-folder();
+    callback remove-folder(index: int);
+    callback pick-file(index: int);
+
     public pure function playing() -> bool {
         Controls.value(Controls.resolve("[Instrument1]", "guitar"), Controls.tick) > 0
     }
