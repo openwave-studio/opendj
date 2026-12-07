@@ -390,6 +390,16 @@ https://claude.ai/artifact/APBnGUCygEqYYnbLzvmDbY
   there and scrolls the Arrangement to it. The log-only checks (drift,
   effects left on, mid-phrase jumps) don't apply to a rebuilt set, whose
   clips are warped onto the beat.
+- **Transitions (built).** Each Tracklist row after the first shows how
+  long it mixes in from the song before ("⤳ 8 bars ▾"); a click opens its
+  transition: the length (4, 8, 16 or 32 bars; the songs after it move
+  with it) and a style from Automix's (Smooth, Bass swap, Filter, Cut).
+  A style redraws both songs' moves over the overlap
+  (`tracklist::Edit::Transition`): their volumes, and with the decks' DJ
+  Mixer their low EQ (Bass swap kills the incoming bass until halfway,
+  then swaps) and filter (Filter high-passes the outgoing song away),
+  keeping each song's own EQ and filter level either side. One undo
+  step. The as-played take lane is still to come.
 - **Shipping (built).** openDJ Studio ships inside openDJ's downloads
   (beside `opendj` in the Mac app, the Windows folder and setup, and the
   Linux packages) and the Mixed Set Editor is gone: a recording in Mixed

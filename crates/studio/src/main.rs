@@ -1161,6 +1161,20 @@ fn ui(
             });
         }
         window.set_tl_mix_bars(settings::mix_bars() as i32);
+        {
+            let (c, w) = (controls.clone(), window.as_weak());
+            window.on_tl_transition(move |row, bars, style| {
+                let Some(win) = w.upgrade() else { return };
+                tracklist_ui::transition(
+                    &win,
+                    &c,
+                    row.max(0) as usize,
+                    bars.max(1) as u32,
+                    usize::try_from(style).ok(),
+                    c.monitor.playing(),
+                );
+            });
+        }
         window.on_tl_pick_mix(|bars| settings::save_mix_bars(bars.max(1) as u32));
         let v = view.clone();
         window.on_tl_edited(move |t, i| {

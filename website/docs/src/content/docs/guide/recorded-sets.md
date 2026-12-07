@@ -91,6 +91,17 @@ log deleted) opens as the mix on one track, with a locator for each
 track on its cue sheet.
 
 
+## Transitions
+
+In the **Tracklist**, every song after the first shows how long it mixes in
+from the one before, such as **⤳ 8 bars**. Click it to change the length
+(4 to 32 bars; the songs after it move along) or to redraw the transition
+in one of Automix's styles: **Smooth** fades the two songs across each
+other, **Bass swap** brings the new song in without its bass and swaps
+the basses halfway, **Filter** sweeps the old song out with the filter,
+and **Cut** switches over in a beat halfway through. A style replaces your
+own moves in that stretch; undo brings them back.
+
 ## Check my mix
 
 The **Check** tab beside the Tracklist listens through the Arrangement for

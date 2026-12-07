@@ -2290,6 +2290,8 @@ export component AppWindow inherits Window {
     // The Tracklist's mix for songs added, in bars, and its pick.
     in-out property <int> tl-mix-bars: 8;
     callback tl-pick-mix(int);
+    // A song's transition: row, bars, style (-1 keeps the moves).
+    callback tl-transition(int, int, int);
     in property <[ColRow]> col-songs;
     in property <string> col-count;
     in property <string> col-note;
@@ -2617,6 +2619,7 @@ export component AppWindow inherits Window {
                     row-clicked(i) => { root.tl-row-clicked(i); }
                     row-double-clicked(i) => { root.tl-row-double-clicked(i); }
                     mix-bars: root.tl-mix-bars;
+                    transition(row, bars, style) => { root.tl-transition(row, bars, style); }
                     pick-mix(bars) => {
                         root.tl-mix-bars = bars;
                         root.tl-pick-mix(bars);

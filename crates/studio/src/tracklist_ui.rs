@@ -92,7 +92,11 @@ pub fn refresh(w: &AppWindow, c: &Controls, v: &View, p: &mut Panel, tempo: f64)
     // The Tracklist.
     let mut rows = Vec::with_capacity(list.len());
     let mut reference: Option<Song> = None;
+    let mut prev_end: Option<f64> = None;
     for (k, (e, placed)) in list.iter().enumerate() {
+        // How long it overlaps the songs before, in bars.
+        let mix = prev_end.map(|end| ((end - e.start).max(0.0) / 4.0).round() as i32);
+        prev_end = Some(prev_end.map_or(e.end, |p| p.max(e.end)));
         let song = placed.clip.audio.as_ref().and_then(|a| find(&a.path));
         let selected = v.selected == Some((e.track, e.index));
         if selected || (v.selected.is_none() && k + 1 == list.len()) {
@@ -127,6 +131,14 @@ pub fn refresh(w: &AppWindow, c: &Controls, v: &View, p: &mut Panel, tempo: f64)
                 .into(),
             key: song.as_ref().map(Song::key_text).unwrap_or_default().into(),
             selected,
+            mix: match mix {
+                None => String::new(),
+                Some(0) => "cut".into(),
+                Some(1) => "1 bar".into(),
+                Some(b) => format!("{b} bars"),
+            }
+            .into(),
+            mix_bars: mix.unwrap_or(0),
         });
     }
     let span = match (
@@ -355,6 +367,28 @@ pub fn locate_row(c: &Controls, v: &mut View, row: usize) {
     // Not followed off screen either: the view moves only when asked.
     v.follow = false;
     v.dirty();
+}
+
+/// A song's transition from the one before set from the Tracklist: `bars`
+/// long, drawn in style `style` (an index of `Style::ALL`; none keeps the
+/// moves).
+pub fn transition(
+    w: &AppWindow,
+    c: &Controls,
+    row: usize,
+    bars: u32,
+    style: Option<usize>,
+    playing: bool,
+) {
+    let style = style.and_then(|k| opendj_studio_engine::tracklist::Style::ALL.get(k).copied());
+    let edit = Edit::Transition {
+        at: row,
+        beats: bars.max(1) as f64 * 4.0,
+        style,
+    };
+    if let Some(at) = c.edit_tracklist(edit) {
+        after_edit(w, c, at, playing);
+    }
 }
 
 /// What a drop asks for, before any audio is read.

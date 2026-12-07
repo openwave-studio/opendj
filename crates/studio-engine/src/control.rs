@@ -1075,6 +1075,7 @@ impl Controls {
                 E::Move { from, to } => *from < n && *to <= n && *to != *from && *to != *from + 1,
                 E::Insert { at, .. } => *at <= n,
                 E::Swap { at, .. } | E::Remove { at } => *at < n,
+                E::Transition { at, .. } => *at > 0 && *at < n,
             };
             if !fits {
                 return None;
