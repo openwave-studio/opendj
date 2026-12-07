@@ -3,7 +3,9 @@
 //!
 //! Live checks its sets strictly, so the writer starts from a set Live
 //! 11.3 saved (in `als_write/`, from the MIT-licensed AudioLab project's
-//! template, cut into parts with its sample paths taken out) and fills in:
+//! template, cut into parts with its sample paths taken out; the MIDI
+//! track from the MIT-licensed Max device tools' Live 11.3 test set, with
+//! the audio track's mixer and clip slots) and fills in:
 //!
 //! - an audio track per audio track, with its name, colour, volume, pan
 //!   and mute, and its Arrangement clips: warped through the clip's warp
@@ -13,9 +15,11 @@
 //!   EQ Three (the three bands; a killed band at the bottom) and two Auto
 //!   Filters (the low-pass and high-pass halves of the filter knob), with
 //!   their lanes;
+//! - a MIDI track per note track, its clips as MIDI clips (notes by key,
+//!   velocity, chance, deactivated notes, loop);
 //! - the tempo and its lane, and the locators.
 //!
-//! What Live has no counterpart for here (MIDI tracks for now, DJ FX,
+//! What Live has no counterpart for here (the built-in sounds, DJ FX,
 //! plug-ins and the other built-in devices) is left out and listed.
 
 use std::fmt::Write as _;
@@ -28,6 +32,7 @@ use crate::dj_mixer::{self, DjMixerSettings};
 
 const HEAD: &str = include_str!("als_write/head.xml");
 const TRACK: &str = include_str!("als_write/track.xml");
+const MIDI_TRACK: &str = include_str!("als_write/midi_track.xml");
 const RETURNS: &str = include_str!("als_write/returns.xml");
 const TAIL: &str = include_str!("als_write/tail.xml");
 
@@ -75,10 +80,6 @@ pub fn to_xml(tracks: &[Track], timeline: &Timeline, tempo: f64) -> (String, Lef
     let mut left_out = Vec::new();
     let mut body = String::new();
     for (i, t) in tracks.iter().enumerate() {
-        if t.sound != Sound::Audio {
-            left_out.push(format!("{} (MIDI tracks come later)", t.name));
-            continue;
-        }
         body.push_str(&track(i, t, tempo, &mut ids, &mut left_out));
     }
     let tempo_events = timeline
@@ -233,14 +234,24 @@ fn track(index: usize, t: &Track, tempo: f64, ids: &mut Ids, left_out: &mut Left
             _ => left_out.push(format!("{}: {}", t.name, info.name)),
         }
     }
+    let audio = t.sound == Sound::Audio;
+    if !audio && !t.devices.iter().any(crate::control::is_instrument) {
+        left_out.push(format!("{}: its {} sound", t.name, sound_name(t.sound)));
+    }
     let clips = t
         .arrangement
         .iter()
-        .filter(|p| p.clip.audio.is_some())
+        .filter(|p| p.clip.audio.is_some() == audio)
         .enumerate()
-        .map(|(k, p)| audio_clip(k, p, t.color, tempo))
+        .map(|(k, p)| {
+            if audio {
+                audio_clip(k, p, t.color, tempo)
+            } else {
+                midi_clip(k, p, t.color)
+            }
+        })
         .collect::<String>();
-    let mut xml = TRACK
+    let mut xml = if audio { TRACK } else { MIDI_TRACK }
         .replace("@TRACK@", &(100 + index).to_string())
         .replace("@NAME@", &esc(&t.name))
         .replace("@COLOR@", &live_color(t.color).to_string())
@@ -314,6 +325,65 @@ fn audio_clip(id: usize, p: &Placed, color: Option<u32>, tempo: f64) -> String {
         dfi = p.fade_in == 0.0,
         dfo = p.fade_out == 0.0,
         gain = num(a.gain as f64),
+    );
+    s
+}
+
+/// What a MIDI track's built-in sound is called, for the left-out list.
+fn sound_name(sound: Sound) -> &'static str {
+    match sound {
+        Sound::Drums(kit) => kit,
+        Sound::Bass => "Bass",
+        Sound::Pad => "Pad",
+        Sound::Lead => "Lead",
+        Sound::Audio => "audio",
+    }
+}
+
+/// A note clip as Live's MidiClip: its notes by key, and its loop.
+fn midi_clip(id: usize, p: &Placed, color: Option<u32>) -> String {
+    let c = &p.clip;
+    let (loop_start, loop_end, start_relative) = if p.looped {
+        (c.loop_start, c.loop_start + c.beats, p.offset)
+    } else {
+        (p.offset, p.offset + p.length, 0.0)
+    };
+    let mut keys: Vec<u8> = c.notes.iter().map(|n| n.pitch.min(127)).collect();
+    keys.sort_unstable();
+    keys.dedup();
+    let mut note_id = 1;
+    let mut key_tracks = String::new();
+    for (k, key) in keys.iter().enumerate() {
+        let _ = write!(key_tracks, r#"<KeyTrack Id="{k}"><Notes>"#);
+        for n in c.notes.iter().filter(|n| n.pitch.min(127) == *key) {
+            let _ = write!(
+                key_tracks,
+                r#"<MidiNoteEvent Time="{}" Duration="{}" Velocity="{}" VelocityDeviation="0" OffVelocity="64" Probability="{}" IsEnabled="{}" NoteId="{note_id}" />"#,
+                num(n.start),
+                num(n.length.max(1.0 / 128.0)),
+                num(((n.velocity as f64) * 127.0).round().clamp(1.0, 127.0)),
+                num((n.chance as f64).clamp(0.0, 1.0)),
+                !n.muted,
+            );
+            note_id += 1;
+        }
+        let _ = write!(
+            key_tracks,
+            r#"</Notes><MidiKey Value="{key}" /></KeyTrack>"#
+        );
+    }
+    let mut s = String::new();
+    let _ = write!(
+        s,
+        r#"<MidiClip Id="{id}" Time="{start}"><LomId Value="0" /><LomIdView Value="0" /><CurrentStart Value="{start}" /><CurrentEnd Value="{end}" /><Loop><LoopStart Value="{ls}" /><LoopEnd Value="{le}" /><StartRelative Value="{sr}" /><LoopOn Value="{looped}" /><OutMarker Value="{le}" /><HiddenLoopStart Value="{ls}" /><HiddenLoopEnd Value="{le}" /></Loop><Name Value="{name}" /><Annotation Value="" /><Color Value="{color}" /><LaunchMode Value="0" /><LaunchQuantisation Value="0" /><TimeSignature><TimeSignatures><RemoteableTimeSignature Id="0"><Numerator Value="4" /><Denominator Value="4" /><Time Value="0" /></RemoteableTimeSignature></TimeSignatures></TimeSignature><Envelopes><Envelopes /></Envelopes><ScrollerTimePreserver><LeftTime Value="0" /><RightTime Value="0" /></ScrollerTimePreserver><TimeSelection><AnchorTime Value="0" /><OtherTime Value="0" /></TimeSelection><Legato Value="false" /><Ram Value="false" /><GrooveSettings><GrooveId Value="-1" /></GrooveSettings><Disabled Value="false" /><VelocityAmount Value="0" /><FollowAction><FollowTime Value="4" /><IsLinked Value="true" /><LoopIterations Value="1" /><FollowActionA Value="4" /><FollowActionB Value="0" /><FollowChanceA Value="100" /><FollowChanceB Value="0" /><JumpIndexA Value="1" /><JumpIndexB Value="1" /><FollowActionEnabled Value="false" /></FollowAction><Grid><FixedNumerator Value="1" /><FixedDenominator Value="16" /><GridIntervalPixel Value="20" /><Ntoles Value="2" /><SnapToGrid Value="true" /><Fixed Value="false" /></Grid><FreezeStart Value="0" /><FreezeEnd Value="0" /><IsWarped Value="true" /><TakeId Value="1" /><Notes><KeyTracks>{key_tracks}</KeyTracks><PerNoteEventStore><EventLists /></PerNoteEventStore><NoteProbabilityGroups /><ProbabilityGroupIdGenerator><NextId Value="1" /></ProbabilityGroupIdGenerator><NoteIdGenerator><NextId Value="{note_id}" /></NoteIdGenerator></Notes><BankSelectCoarse Value="-1" /><BankSelectFine Value="-1" /><ProgramChange Value="-1" /><NoteEditorFoldInZoom Value="-1" /><NoteEditorFoldInScroll Value="0" /><NoteEditorFoldOutZoom Value="2648" /><NoteEditorFoldOutScroll Value="-1180" /><NoteEditorFoldScaleZoom Value="-1" /><NoteEditorFoldScaleScroll Value="0" /><ScaleInformation><RootNote Value="0" /><Name Value="Major" /></ScaleInformation><IsInKey Value="false" /><NoteSpellingPreference Value="0" /><AccidentalSpellingPreference Value="3" /><PreferFlatRootNote Value="false" /><ExpressionGrid><FixedNumerator Value="1" /><FixedDenominator Value="16" /><GridIntervalPixel Value="20" /><Ntoles Value="2" /><SnapToGrid Value="false" /><Fixed Value="false" /></ExpressionGrid></MidiClip>"#,
+        start = num(p.start),
+        end = num(p.end()),
+        ls = num(loop_start),
+        le = num(loop_end),
+        sr = num(start_relative),
+        looped = p.looped,
+        name = esc(&c.name),
+        color = live_color(color),
     );
     s
 }
@@ -612,7 +682,7 @@ fn dj_mixer_devices(
 mod tests {
     use super::*;
     use crate::arrangement::Locator;
-    use crate::clip::{AudioClip, Clip, DeviceInfo};
+    use crate::clip::{AudioClip, Clip, DeviceInfo, Note};
 
     fn set() -> (Vec<Track>, Timeline) {
         let mut clip = Clip::new("A & B – One", 64.0, vec![]);
@@ -651,6 +721,14 @@ mod tests {
         ];
         let mut midi = Track::new("Keys", Sound::Lead, vec![]);
         midi.muted = true;
+        let notes = vec![
+            Note::new(0.0, 0.5, 60, 1.0),
+            Note::new(1.0, 0.5, 64, 0.5),
+            Note::new(2.0, 0.5, 60, 0.75),
+        ];
+        let mut riff = Placed::new(8.0, 16.0, Clip::new("Riff", 4.0, notes));
+        riff.looped = true;
+        midi.arrangement = vec![riff];
         let timeline = Timeline {
             locators: vec![Locator {
                 name: "One".into(),
@@ -659,6 +737,43 @@ mod tests {
             ..Default::default()
         };
         (vec![t, midi], timeline)
+    }
+
+    /// The clips and devices written for the test set match the golden
+    /// file (`OPENDJ_BLESS=1` rewrites it after a deliberate change).
+    #[test]
+    fn the_written_tracks_match_the_golden_file() {
+        let (tracks, timeline) = set();
+        let (xml, _) = to_xml(&tracks, &timeline, 124.0);
+        let mut parts = String::new();
+        for tag in [
+            "AudioClip",
+            "MidiClip",
+            "StereoGain",
+            "FilterEQ3",
+            "AutoFilter",
+        ] {
+            let mut from = 0;
+            while let Some(i) = xml[from..].find(&format!("<{tag} ")) {
+                let i = from + i;
+                let end = format!("</{tag}>");
+                let j = i + xml[i..].find(&end).unwrap() + end.len();
+                parts.push_str(&xml[i..j]);
+                parts.push('\n');
+                from = j;
+            }
+        }
+        let golden = concat!(env!("CARGO_MANIFEST_DIR"), "/src/als_write/golden.xml");
+        if std::env::var_os("OPENDJ_BLESS").is_some() {
+            std::fs::write(golden, &parts).unwrap();
+        }
+        let want = std::fs::read_to_string(golden)
+            .unwrap()
+            .replace("\r\n", "\n");
+        assert!(
+            parts == want,
+            "the written XML changed; check it, then bless"
+        );
     }
 
     #[test]
@@ -673,7 +788,26 @@ mod tests {
             .filter(|n| n.has_tag_name("AudioTrack"))
             .collect();
         assert_eq!(audio.len(), 1);
-        assert_eq!(left_out, ["Keys (MIDI tracks come later)"]);
+        assert_eq!(left_out, ["Keys: its Lead sound"]);
+        // The note clip, looped every 4 beats, its notes by key.
+        let riff = doc
+            .descendants()
+            .find(|n| n.has_tag_name("MidiTrack"))
+            .and_then(|t| t.descendants().find(|n| n.has_tag_name("MidiClip")))
+            .expect("a MIDI track with its clip");
+        assert_eq!(riff.attribute("Time"), Some("8"));
+        let keys: Vec<_> = riff
+            .descendants()
+            .filter(|n| n.has_tag_name("KeyTrack"))
+            .collect();
+        assert_eq!(keys.len(), 2);
+        assert_eq!(
+            keys[0]
+                .descendants()
+                .filter(|n| n.has_tag_name("MidiNoteEvent"))
+                .count(),
+            2
+        );
         // The clip, trimmed 8 beats in, warped through its markers.
         let clip = doc
             .descendants()
@@ -721,6 +855,7 @@ mod tests {
                     || n.has_tag_name("ModulationTarget")
                     || n.has_tag_name("Pointee")
                     || n.tag_name().name().ends_with("ModulationTarget")
+                    || n.tag_name().name().starts_with("ControllerTargets")
             })
             .filter_map(|n| n.attribute("Id"))
             .collect();

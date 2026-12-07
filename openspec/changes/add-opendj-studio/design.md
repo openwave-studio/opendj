@@ -329,7 +329,7 @@ https://claude.ai/artifact/APBnGUCygEqYYnbLzvmDbY
   a hole. Plug-ins run in helpers the window owns, so their tracks are
   silent in an export for now. `opendj-studio --export-audio <set>
   <file.wav>` does the same without the window.
-- **Export to Ableton Live (audio tracks built).** File › Export Ableton
+- **Export to Ableton Live (built).** File › Export Ableton
   Live Set writes the Arrangement as a gzipped Live 11 set (Live 11 and
   12 open it). Live checks sets strictly, so the writer starts from a set
   Live 11.3 saved (the MIT AudioLab template, cut into head, track,
@@ -343,8 +343,12 @@ https://claude.ai/artifact/APBnGUCygEqYYnbLzvmDbY
   Three (a killed band at its floor) and two Auto Filters, the low-pass
   and high-pass halves of the filter knob on openDJ's sweep curve, each
   with its lanes. Device XML follows Live's parameter lists as DawVert
-  documents them. MIDI tracks, DJ FX, plug-ins and the other devices are
-  left out and named in the status line; MIDI tracks are next.
+  documents them. Note tracks become MidiTracks (from an MIT Live 11.3
+  test set, given the audio track's mixer and clip slots) with MIDI clips:
+  notes by key with velocity, chance and deactivation, and the loop. The
+  built-in sounds, DJ FX, plug-ins and the other devices are left out and
+  named in the status line. A golden file (`als_write/golden.xml`) holds
+  the clips and devices written for the test set.
   `opendj-studio --export-als <set> <file.als>` does the same without the
   window.
 - **Shipping (built).** openDJ Studio ships inside openDJ's downloads
