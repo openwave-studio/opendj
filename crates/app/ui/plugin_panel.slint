@@ -274,7 +274,7 @@ export component InstrumentsPanel inherits VerticalLayout {
             horizontal-stretch: 1;
             if !plugin && !SessionUi.open: SessionEmpty { vertical-stretch: 1; }
             if !plugin && SessionUi.open: SessionGrid { vertical-stretch: 1; }
-            if !plugin && SessionUi.open: DeviceBar { height: 96px; }
+            if !plugin && SessionUi.open: DeviceBar { height: 140px; }
             if plugin: PluginPanel { deck: InstrumentsUi.instrument-deck(); vertical-stretch: 1; }
         }
     }
