@@ -86,7 +86,7 @@ component GrooveToggle inherits Rectangle {
     in property <color> tint;
     property <int> index: Controls.resolve(group, key);
     property <bool> on: Controls.value(index, Controls.tick) > 0;
-    border-radius: 3px;
+    border-radius: Theme.corner(3px);
     background: on ? tint : gtta.has-hover ? Theme.n-ffffff1c : Theme.s-00000040;
     Text { text: root.text; color: on ? Theme.f-000000 : Theme.text-dim; font-size: 9px; font-weight: 700; }
     gtta := TouchArea { mouse-cursor: pointer; clicked => { Controls.toggle(index); } }
@@ -212,7 +212,7 @@ component GrooveTrack inherits HorizontalLayout {
                 }
             }
         }
-        border-radius: 3px;
+        border-radius: Theme.corner(3px);
         background: tint.with-alpha(empty ? 0.08 : 0.16 + 0.5 * min(1, meter * 2));
         HorizontalLayout {
             padding-left: 6px;
@@ -230,8 +230,8 @@ component GrooveTrack inherits HorizontalLayout {
                         y: 9px;
                         width: 8px;
                         height: 10px;
-                        Rectangle { x: 1px; y: 0px; width: 6px; height: 6px; border-radius: 3px; border-width: 1.5px; border-color: Theme.text; }
-                        Rectangle { y: 4px; width: 8px; height: 6px; border-radius: 1px; background: Theme.text; }
+                        Rectangle { x: 1px; y: 0px; width: 6px; height: 6px; border-radius: Theme.corner(3px); border-width: 1.5px; border-color: Theme.text; }
+                        Rectangle { y: 4px; width: 8px; height: 6px; border-radius: Theme.corner(1px); background: Theme.text; }
                     }
                     ita := TouchArea {
                         mouse-cursor: pointer;
@@ -260,7 +260,7 @@ component GrooveTrack inherits HorizontalLayout {
             y: -self.height - 2px;
             width: tip.preferred-width + 12px;
             height: 18px;
-            border-radius: 4px;
+            border-radius: Theme.corner(4px);
             background: Theme.panel-raised;
             tip := Text { text: sound-name + (locked ? " (locked)" : "") + " · right-click for variations"; color: Theme.text; font-size: 10px; }
         }
@@ -272,7 +272,7 @@ component GrooveTrack inherits HorizontalLayout {
         property <bool> is-maybe: mod(floor(maybe / pow(2, s)), 2) >= 1;
         property <color> lit: is-accent ? tint.brighter(0.45) : is-soft ? tint.with-alpha(0.5) : is-maybe ? tint.with-alpha(0.35) : tint;
         property <bool> here: position == s;
-        border-radius: 2px;
+        border-radius: Theme.corner(2px);
         background: on ? (here ? lit.brighter(0.7) : lit)
             : tint.with-alpha((empty ? 0.07 : 0.15) + (here ? 0.12 : 0) + (mod(s, 4) == 0 ? 0.04 : 0) + (cta.has-hover ? 0.12 : 0));
         border-width: on && (is-accent || is-maybe) ? 1px : 0px;
@@ -329,7 +329,7 @@ component GrooveKickKey inherits Rectangle {
     property <int> note: Controls.value(Controls.resolve(groove-group, "kick_note"), Controls.tick);
     property <[string]> names: ["C", "C#", "D", "Eb", "E", "F", "F#", "G", "Ab", "A", "Bb", "B"];
     height: 22px;
-    border-radius: 4px;
+    border-radius: Theme.corner(4px);
     border-width: 1px;
     border-color: choice > 0 ? tint : Theme.border;
     background: kkta.has-hover ? Theme.n-ffffff1c : Theme.s-00000040;
@@ -347,7 +347,7 @@ component GrooveKickKey inherits Rectangle {
         y: -self.height - 2px;
         width: 210px;
         height: 30px;
-        border-radius: 4px;
+        border-radius: Theme.corner(4px);
         background: Theme.panel-raised;
         Text { text: "Tune the kick to the playing track's key\n(its root or fifth). Click to change."; color: Theme.text; font-size: 10px; horizontal-alignment: center; }
     }
@@ -495,7 +495,7 @@ component GrooveVoice inherits VerticalLayout {
     spacing: 2px;
     Rectangle {
         height: 26px;
-        border-radius: 4px;
+        border-radius: Theme.corner(4px);
         background: tint.with-alpha(0.16 + 0.5 * min(1, meter * 2) + (sta.has-hover ? 0.1 : 0));
         HorizontalLayout {
             padding-left: 5px;
@@ -556,7 +556,7 @@ component GrooveStrip inherits VerticalLayout {
     spacing: 3px;
     Rectangle {
         height: 26px;
-        border-radius: 4px;
+        border-radius: Theme.corner(4px);
         background: tint.with-alpha(0.16 + 0.5 * min(1, meter * 2) + (mta.has-hover ? 0.1 : 0));
         HorizontalLayout {
             padding-left: 5px;
@@ -579,12 +579,12 @@ component GrooveStrip inherits VerticalLayout {
         // The track's meter.
         Rectangle {
             width: 5px;
-            border-radius: 2px;
+            border-radius: Theme.corner(2px);
             background: Theme.n-050506;
             Rectangle {
                 y: parent.height * (1 - min(1, meter));
                 height: parent.height * min(1, meter);
-                border-radius: 2px;
+                border-radius: Theme.corner(2px);
                 background: tint;
             }
         }
@@ -607,7 +607,7 @@ component GrooveTab inherits Rectangle {
     height: 24px;
     min-width: tab-text.preferred-width + 18px;
     // A lit button: filled lilac while on, grey while off.
-    border-radius: 6px;
+    border-radius: Theme.corner(6px);
     background: on ? (gtba.has-hover ? Theme.accent.brighter(0.08) : Theme.accent) : gtba.has-hover ? Theme.segment-pick : Theme.segment-on;
     tab-text := Text { text: root.text; color: on ? Theme.on-selection : gtba.has-hover ? Theme.text : Theme.text-dim; font-size: 11px; font-weight: on ? 600 : 500; }
     gtba := TouchArea { mouse-cursor: pointer; clicked => { root.clicked(); } }
@@ -645,7 +645,7 @@ component GroovePads inherits HorizontalLayout {
             property <int> sound: Controls.value(Controls.resolve(g, "row" + (r + 1) + "_sound"), Controls.tick);
             property <float> meter: Controls.value(Controls.resolve(g, "row" + (r + 1) + "_meter"), Controls.tick);
             vertical-stretch: 1;
-            border-radius: 4px;
+            border-radius: Theme.corner(4px);
             border-width: r == track ? 2px : 0px;
             border-color: GrooveColors.track[r];
             background: GrooveColors.track[r].with-alpha((r == track ? 0.3 : 0.1) + 0.4 * min(1, meter * 2) + (pta.has-hover ? 0.08 : 0));
@@ -679,7 +679,7 @@ component GroovePads inherits HorizontalLayout {
                 y: line * parent.height / 4 + 3px;
                 width: parent.width / 4 - 6px;
                 height: parent.height / 4 - 6px;
-                border-radius: 6px;
+                border-radius: Theme.corner(6px);
                 background: on ? (here ? tint.brighter(0.7) : is-accent ? tint.brighter(0.45) : is-soft ? tint.with-alpha(0.5) : is-maybe ? tint.with-alpha(0.35) : tint)
                     : tint.with-alpha(0.1 + (here ? 0.2 : 0) + (mod(s, 4) == 0 ? 0.05 : 0) + (sta.has-hover ? 0.1 : 0));
                 border-width: here ? 2px : on && (is-accent || is-maybe) ? 1px : 0px;
@@ -743,7 +743,7 @@ component GrooveFillBar inherits HorizontalLayout {
     }
     Rectangle {
         width: 48px;
-        border-radius: 7px;
+        border-radius: Theme.corner(7px);
         border-width: 1px;
         border-color: filling ? Theme.n-6e58a8 : fta.has-hover ? Theme.n-48484c : Theme.n-2c2c31;
         background: fta.pressed ? Theme.accent.with-alpha(0.3) : filling ? Theme.accent.with-alpha(0.12) : Theme.pill;
@@ -763,7 +763,7 @@ component GrooveFillBar inherits HorizontalLayout {
     SectionRule { }
     Rectangle {
         horizontal-stretch: 1;
-        border-radius: 7px;
+        border-radius: Theme.corner(7px);
         border-width: 1px;
         border-color: level > 0 ? Theme.n-6e58a8 : Theme.n-2c2c31;
         background: Theme.s-00000040;
@@ -771,7 +771,7 @@ component GrooveFillBar inherits HorizontalLayout {
             padding: 3px;
             spacing: 2px;
             for i in 16: Rectangle {
-                border-radius: 2px;
+                border-radius: Theme.corner(2px);
                 background: i < level ? tint.with-alpha(0.35 + 0.6 * (i + 1) / 16) : Theme.n-ffffff10;
             }
         }

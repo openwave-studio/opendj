@@ -64,7 +64,7 @@ export component MenuLine inherits Rectangle {
         }
     }
     height: 26px;
-    border-radius: 6px;
+    border-radius: Theme.corner(6px);
     background: (ta.has-hover && enabled) || open ? Theme.n-38373d : transparent;
     property <length> text-x: icon != "" ? 34px : 10px;
     if icon != "": MenuIcon {
@@ -107,7 +107,7 @@ export component MenuLine inherits Rectangle {
 // A popup menu's panel, in the titled list's look (pills.slint).
 export component MenuBackground inherits Rectangle {
     background: Theme.pill-list;
-    border-radius: 9px;
+    border-radius: Theme.corner(9px);
     border-width: 1px;
     border-color: Theme.border;
     drop-shadow-blur: 14px;
@@ -128,7 +128,7 @@ component StageStep inherits Rectangle {
     callback clicked();
     height: 22px;
     width: label.preferred-width + 16px;
-    border-radius: 11px;
+    border-radius: Theme.corner(11px);
     background: here ? tint : ta.has-hover ? tint.transparentize(0.8) : transparent;
     border-width: here ? 0px : 1px;
     border-color: tint.transparentize(0.5);
@@ -302,7 +302,7 @@ export component ListPanel inherits Rectangle {
         Rectangle {
             height: mode == 1 ? 32px : 0px;
             visible: mode == 1;
-            border-radius: 4px;
+            border-radius: Theme.corner(4px);
             background: Theme.n-2c2c30;
             MenuIcon { x: 9px; icon: "search"; color: Theme.text-dim; }
             find-edit := TextInput {
@@ -398,7 +398,7 @@ component TagPanel inherits Rectangle {
         spacing: 2px;
         Rectangle {
             height: 32px;
-            border-radius: 4px;
+            border-radius: Theme.corner(4px);
             background: Theme.n-2c2c30;
             MenuIcon { x: 9px; icon: "search"; color: Theme.text-dim; }
             find-edit := TextInput {
@@ -623,7 +623,7 @@ export component TrackMenu inherits PopupWindow {
                     Rectangle {
                         width: 14px;
                         height: 14px;
-                        border-radius: 7px;
+                        border-radius: Theme.corner(7px);
                         border-width: 1px;
                         border-color: none-ta.has-hover ? Theme.text : Theme.text-dim;
                     }
@@ -649,7 +649,7 @@ export component TrackMenu inherits PopupWindow {
                     y: 2px;
                     width: 26px;
                     height: 22px;
-                    border-radius: 4px;
+                    border-radius: Theme.corner(4px);
                     border-width: 1px;
                     border-color: Theme.deck-color(i);
                     background: dta.has-hover ? Theme.deck-color(i).with-alpha(0.35) : transparent;

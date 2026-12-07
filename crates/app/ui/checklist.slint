@@ -33,7 +33,7 @@ component Box inherits Rectangle {
     in property <bool> auto;
     width: 18px;
     height: 18px;
-    border-radius: 4px;
+    border-radius: Theme.corner(4px);
     border-width: ticked ? 0px : 1.5px;
     border-color: Theme.text-dim;
     background: ticked ? (auto ? Theme.stage-ready.with-alpha(0.55) : Theme.stage-ready) : transparent;

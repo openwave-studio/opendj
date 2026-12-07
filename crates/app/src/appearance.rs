@@ -119,7 +119,7 @@ fn set_light(app: &AppWindow, light: bool) {
 }
 
 /// Sets every Theme colour from the token table for the appearance and
-/// accent in use.
+/// accent in use, and the style values.
 fn refresh_tokens(app: &AppWindow) {
     let theme = app.global::<Theme>();
     let colors = opendj_skin::resolve(
@@ -128,6 +128,8 @@ fn refresh_tokens(app: &AppWindow) {
         theme.get_accent(),
     );
     opendj_skin::apply_theme!(theme, colors);
+    let style = opendj_skin::resolve_style(&Default::default());
+    opendj_skin::apply_style!(theme, style);
 }
 
 fn apply(app: &AppWindow) {

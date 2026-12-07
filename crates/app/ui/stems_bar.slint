@@ -34,7 +34,7 @@ component StemCell inherits HorizontalLayout {
         width: 74px;
         height: 26px;
         y: (parent.height - self.height) / 2;
-        border-radius: 6px;
+        border-radius: Theme.corner(6px);
         background: !available ? Theme.control
             : on ? (bta.pressed ? tint.darker(0.2) : bta.has-hover ? tint.brighter(0.1) : tint)
             : bta.pressed ? Theme.control-pressed : bta.has-hover ? Theme.pill-hover : Theme.control;
@@ -73,21 +73,21 @@ component StemCell inherits HorizontalLayout {
             x: thumb / 2;
             width: parent.travel;
             height: 4px;
-            border-radius: 2px;
+            border-radius: Theme.corner(2px);
             background: Theme.n-2c2c31;
         }
         Rectangle {
             x: 0px;
             width: pos * parent.travel + thumb / 2;
             height: 4px;
-            border-radius: 2px;
+            border-radius: Theme.corner(2px);
             background: !available ? Theme.n-2c2c31 : on ? tint : tint.with-alpha(0.35);
         }
         Rectangle {
             x: pos * parent.travel;
             width: thumb;
             height: 16px;
-            border-radius: 3px;
+            border-radius: Theme.corner(3px);
             background: sta.pressed ? Theme.n-e4e4e8 : sta.has-hover ? Theme.thumb-hover : Theme.thumb;
             drop-shadow-blur: 3px;
             drop-shadow-color: Theme.s-00000080;
@@ -131,7 +131,7 @@ component MixButton inherits Rectangle {
     callback clicked();
     width: 104px;
     height: 23px;
-    border-radius: 6px;
+    border-radius: Theme.corner(6px);
     background: !available ? Theme.control : ta.pressed ? Theme.control-pressed : lit ? Theme.segment-pick : ta.has-hover ? Theme.pill-hover : Theme.control;
     border-width: 1px;
     border-color: lit && available ? Theme.n-6a6a70 : Theme.n-2c2c31;
@@ -165,7 +165,7 @@ component HqRing inherits Rectangle {
     Rectangle {
         width: 26px;
         height: 26px;
-        border-radius: 13px;
+        border-radius: Theme.corner(13px);
         border-width: 2px;
         border-color: info.stem-hq ? Theme.text : ta.has-hover && info.can-prepare-hq ? Theme.n-6a6a70 : Theme.n-38373d;
         background: ta.pressed && info.can-prepare-hq ? Theme.control-pressed : transparent;

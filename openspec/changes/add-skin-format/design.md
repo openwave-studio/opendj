@@ -98,6 +98,11 @@ knob-arc-width = 2.5
 - A token whose base keeps its built-in value comes back exactly as built in, so Dark and Light don't change by a pixel (tested).
 - Order: base, scheme base colours, derived tokens, scheme `[colors]`, then My tweaks.
 
+## Style values
+
+- `crates/skin/style.toml` lists them: `radius`, `pad-radius`, `small-radius` and `glow-blur` and the four font size steps in pixels, and three scales where 1 is the built-in look: `roundness` (every other corner, through `Theme.corner()`), `arc-width` (knob arcs and rings) and `ring-width` (round buttons' rings). Circles drawn as half their size stay circles.
+- A pill's fill is its colour (`pill`, `pill-hover`): a skin wanting outlined pills sets those transparent.
+
 ## My tweaks
 
 - One file, `Skins/my-tweaks.toml`, with `[all]` for every skin and `["<skin id>"]` sections for one skin; each holds `[base-colors]`, `[colors]` and `[style]` like a scheme. Settings edits it; a value set to `"default"` goes back to the skin's.

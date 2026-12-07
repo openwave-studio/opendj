@@ -114,7 +114,7 @@ export component FxDisplayPanel inherits Rectangle {
         y: 3px;
         width: 24px;
         height: 24px;
-        border-radius: 5px;
+        border-radius: Theme.corner(5px);
         background: close.has-hover ? Theme.control : transparent;
         CloseIcon { size: 9px; color: close.has-hover ? Theme.text : Theme.text-dim; }
         close := TouchArea { mouse-cursor: pointer; clicked => { FxDisplay.shown = ""; } }

@@ -11,7 +11,7 @@ export component SourceIcon inherits Rectangle {
     // with their colour.
     width: 30px;
     height: 30px;
-    border-radius: 7px;
+    border-radius: Theme.corner(7px);
     clip: kind == 2 || kind == 3 || kind == 4 || kind == 6 || kind == 8;
     background: kind == 0 ? transparent
         : kind == 1 ? Theme.f-b59aff1f

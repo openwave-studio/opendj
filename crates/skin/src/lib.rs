@@ -7,8 +7,10 @@
 
 mod apply;
 mod base;
+mod style;
 
 pub use base::{resolve_with, shift, Overrides, BASES};
+pub use style::{builtin_style, parse_style, resolve_style, STYLE_NAMES};
 
 pub use apply::NAMES;
 use slint::Color;

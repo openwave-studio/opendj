@@ -67,11 +67,13 @@ fn fixed(name: &str) -> bool {
     .any(|p| name.starts_with(p))
 }
 
-/// What a scheme changes: base colours by base name, and tokens by name.
+/// What a scheme changes: base colours by base name, tokens by name, and
+/// style values by name.
 #[derive(Clone, Debug, Default)]
 pub struct Overrides {
     pub base: HashMap<String, Color>,
     pub colors: HashMap<String, Value>,
+    pub style: HashMap<String, f32>,
 }
 
 /// Chroma under this reads as grey.

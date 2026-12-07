@@ -59,7 +59,7 @@ export component PlayerDeck inherits Rectangle {
         }
     }
     if TrackDrag.active || TrackDrag.files-over || drop.has-drag: Rectangle {
-        border-radius: Theme.radius + 2px;
+        border-radius: Theme.radius + Theme.corner(2px);
         border-width: drop.has-drag || files-here ? 3px : 2px;
         border-color: drop.has-drag || files-here ? tint : tint.transparentize(0.55);
         background: drop.has-drag || files-here ? tint.transparentize(0.9) : transparent;
@@ -161,7 +161,7 @@ component SleepChoice inherits Rectangle {
     in property <string> text;
     callback clicked();
     height: 28px;
-    border-radius: 5px;
+    border-radius: Theme.corner(5px);
     background: sta.has-hover ? Theme.panel-raised.brighter(0.3) : transparent;
     Text {
         x: 12px;
@@ -189,7 +189,7 @@ component BarButton inherits Rectangle {
     callback right-clicked();
     width: 36px;
     height: 36px;
-    border-radius: 18px;
+    border-radius: Theme.corner(18px);
     background: enabled && ta.has-hover ? Theme.n-ffffff14 : transparent;
     out property <color> ink: !enabled ? Theme.text-dim.with-alpha(0.5) : lit ? Theme.accent : ta.has-hover ? Theme.text : Theme.text.with-alpha(0.85);
     @children
@@ -199,7 +199,7 @@ component BarButton inherits Rectangle {
         y: -self.height - 4px;
         width: tip-text.preferred-width + 16px;
         height: 22px;
-        border-radius: 5px;
+        border-radius: Theme.corner(5px);
         background: Theme.panel-raised;
         border-width: 1px;
         border-color: Theme.border;
@@ -307,7 +307,7 @@ export component PlayerBar inherits Rectangle {
                     tint: Theme.deck-color(d);
                     info: info;
                     size: 76px;
-                    radius: 6px;
+                    radius: Theme.corner(6px);
                     TouchArea {
                         mouse-cursor: pointer;
                         clicked => { NowPlayingUi.toggle(); }
@@ -414,7 +414,7 @@ export component PlayerBar inherits Rectangle {
                 Rectangle {
                     width: 44px;
                     height: 44px;
-                    border-radius: 22px;
+                    border-radius: Theme.corner(22px);
                     background: pta.pressed ? Theme.text.darker(0.2) : Theme.text;
                     if playing: Path {
                         width: 18px;
@@ -500,7 +500,7 @@ export component PlayerBar inherits Rectangle {
                         y: (parent.height - 12px) / 2;
                         width: 12px;
                         height: 12px;
-                        border-radius: 6px;
+                        border-radius: Theme.corner(6px);
                         background: Theme.n-ffffff;
                     }
                     if line-ta.has-hover && info.loaded: Rectangle {
@@ -508,7 +508,7 @@ export component PlayerBar inherits Rectangle {
                         y: -self.height - 8px;
                         width: hover-text.preferred-width + 14px;
                         height: 22px;
-                        border-radius: 5px;
+                        border-radius: Theme.corner(5px);
                         background: Theme.panel-raised;
                         border-width: 1px;
                         border-color: Theme.border;
@@ -602,7 +602,7 @@ export component PlayerBar inherits Rectangle {
                             width: 190px;
                             Rectangle {
                                 background: Theme.panel-raised;
-                                border-radius: 8px;
+                                border-radius: Theme.corner(8px);
                                 border-width: 1px;
                                 border-color: Theme.border;
                                 drop-shadow-blur: 10px;
@@ -655,7 +655,7 @@ export component PlayerBar inherits Rectangle {
                     Rectangle {
                         width: 40px;
                         height: 36px;
-                        border-radius: 9px;
+                        border-radius: Theme.corner(9px);
                         property <bool> lit: NowPlayingUi.open;
                         background: lit ? Theme.accent.with-alpha(0.18) : lyta.has-hover ? Theme.n-38373d : transparent;
                         border-width: lit ? 1px : 0px;
@@ -684,7 +684,7 @@ export component PlayerBar inherits Rectangle {
                     Rectangle {
                         width: 40px;
                         height: 36px;
-                        border-radius: 9px;
+                        border-radius: Theme.corner(9px);
                         background: queue-shown ? Theme.accent.with-alpha(0.18) : qta.has-hover ? Theme.n-38373d : transparent;
                         border-width: queue-shown ? 1px : 0px;
                         border-color: Theme.accent;
@@ -719,7 +719,7 @@ export component PlayerBar inherits Rectangle {
                 Rectangle {
                     height: 20px;
                     width: q-text.preferred-width + 14px;
-                    border-radius: 4px;
+                    border-radius: Theme.corner(4px);
                     background: info.lossless ? Theme.accent.with-alpha(0.16) : Theme.n-ffffff12;
                     q-text := Text {
                         text: info.quality;
@@ -764,7 +764,7 @@ export component PlayerBar inherits Rectangle {
         }
     }
     if TrackDrag.active || bar-drop.has-drag: Rectangle {
-        border-radius: Theme.radius + 2px;
+        border-radius: Theme.radius + Theme.corner(2px);
         border-width: bar-drop.has-drag ? 3px : 2px;
         border-color: bar-drop.has-drag ? Theme.accent : Theme.accent.transparentize(0.55);
         background: bar-drop.has-drag ? Theme.accent.transparentize(0.9) : transparent;
@@ -774,7 +774,7 @@ export component PlayerBar inherits Rectangle {
             y: 8px;
             height: 22px;
             width: drop-text.preferred-width + 20px;
-            border-radius: 11px;
+            border-radius: Theme.corner(11px);
             background: Theme.accent;
             drop-text := Text { text: "Play now"; color: Theme.f-ffffff; font-size: 13px; font-weight: 700; }
         }
@@ -888,7 +888,7 @@ component QuickChoice inherits Rectangle {
     in property <string> text;
     callback clicked();
     height: 28px;
-    border-radius: 5px;
+    border-radius: Theme.corner(5px);
     background: ta.has-hover ? Theme.n-ffffff14 : transparent;
     HorizontalLayout {
         padding-left: 12px;
@@ -914,7 +914,7 @@ export component QuickResults inherits Rectangle {
     width: 560px;
     height: frame.preferred-height;
     background: Theme.panel-raised;
-    border-radius: 12px;
+    border-radius: Theme.corner(12px);
     border-width: 1px;
     border-color: Theme.border;
     drop-shadow-blur: 24px;
@@ -947,7 +947,7 @@ export component QuickResults inherits Rectangle {
                     }
                     line := Rectangle {
                         height: 46px;
-                        border-radius: 8px;
+                        border-radius: Theme.corner(8px);
                         property <bool> lit: i == QuickSearch.current;
                         background: lit ? Theme.n-ffffff12 : transparent;
                         // The arrow keys keep the row they are on in view.
@@ -989,7 +989,7 @@ export component QuickResults inherits Rectangle {
                                     width: 34px;
                                     height: 34px;
                                     // Artists round, as other players show them.
-                                    border-radius: r.kind == 1 ? 17px : 5px;
+                                    border-radius: r.kind == 1 ? Theme.corner(17px) : Theme.corner(5px);
                                     clip: true;
                                     background: @linear-gradient(135deg, Theme.accent 0%, Theme.accent.darker(0.6) 60%, Theme.f-101012 100%);
                                     if !r.has-cover: Text { text: r.initials; color: Theme.f-ffffffe0; font-size: 12px; font-weight: 700; }
@@ -1036,7 +1036,7 @@ export component QuickResults inherits Rectangle {
         width: 160px;
         Rectangle {
             background: Theme.panel-raised;
-            border-radius: 8px;
+            border-radius: Theme.corner(8px);
             border-width: 1px;
             border-color: Theme.border;
             drop-shadow-blur: 10px;
