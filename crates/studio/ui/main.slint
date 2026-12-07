@@ -577,7 +577,7 @@ component SmallButton inherits Rectangle {
     ta := TouchArea { clicked => { root.clicked(); } }
 }
 
-// The File menu: Open…, Save and Save As….
+// The File menu: Open…, Save, Save As…, New Mixed Set and Export Audio….
 component FileMenu inherits Pill {
     // "⌘" on macOS, "Ctrl+" elsewhere.
     in property <string> mod-key;
@@ -599,6 +599,7 @@ component FileMenu inherits Pill {
                     { name: "Save", keys: root.mod-key + "S" },
                     { name: "Save As…", keys: "⇧" + root.mod-key + "S" },
                     { name: "New Mixed Set", keys: "" },
+                    { name: "Export Audio…", keys: "" },
                 ]: Rectangle {
                     height: 24px;
                     background: ia.has-hover ? Theme.select : transparent;
@@ -619,8 +620,9 @@ component FileMenu inherits Pill {
                             vertical-alignment: center;
                         }
                     }
-                    // New Mixed Set is the app's action 4 (3 opens).
-                    ia := TouchArea { clicked => { root.action(i == 3 ? 4 : i); } }
+                    // New Mixed Set is the app's action 4 (3 opens),
+                    // Export Audio… its 6.
+                    ia := TouchArea { clicked => { root.action(i == 3 ? 4 : i == 4 ? 6 : i); } }
                 }
             }
         }
@@ -2128,9 +2130,12 @@ export component AppWindow inherits Window {
     in-out property <bool> confirm-open;
     // What the question leads to without saving: 3 Open…, 5 a new mixed set.
     in-out property <int> confirm-then: 3;
-    // File menu: 0 Open…, 1 Save, 2 Save As…, 3 Open… without saving.
+    // File menu: 0 Open…, 1 Save, 2 Save As…, 3 Open… without saving,
+    // 4 New Mixed Set, 5 a new mixed set without saving, 6 Export Audio….
     callback file(int);
     callback save-to(string);
+    // An export finished: what came of it, for the status line.
+    callback export-done(string);
     callback open-path(string);
 
     callback launch-clip(int, int);   // track, scene

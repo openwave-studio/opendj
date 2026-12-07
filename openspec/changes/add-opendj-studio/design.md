@@ -299,7 +299,7 @@ https://claude.ai/artifact/APBnGUCygEqYYnbLzvmDbY
   old song or the new one if shorter, and pulls the rest in. Every
   change is one undo step. The style each song mixes in with and Check
   my mix's warnings join the rows with Check my mix.
-- **Recordings (built, but for FX).** `opendj-engine`'s `set_timeline`
+- **Recordings (built).** `opendj-engine`'s `set_timeline`
   reads the control log into deck clips, lanes, transitions, loops and
   hard moves; the studio turns those into tracks (File › Open on the
   recording's audio file). The song runs at one tempo, the one the set
@@ -313,7 +313,22 @@ https://claude.ai/artifact/APBnGUCygEqYYnbLzvmDbY
   device runs openDJ's own EQ, isolator and filter code, one per deck
   track. The crossfader is not a device: its position goes through the
   crossfader curve into each track's volume lane, which keeps each track
-  self-contained and maps straight onto Live.
+  self-contained and maps straight onto Live. Each effect unit that
+  was on, sent to a deck, with a slot on, becomes a DJ FX device on that
+  deck's track: three slots of openDJ's own effects (`SoloEffect`, the
+  rack's effect code outside the rack) with each slot's effect, on/off
+  (the unit on, sent to the deck and the slot on) and four parameters,
+  then the unit's dry/wet, all as the log's values, so its moves become
+  lanes like the mixer's.
+- **Export Audio (built).** File › Export Audio renders the Arrangement
+  offline to a 24-bit 48 kHz WAV, from bar 1 to the end of the last
+  clip that sounds plus a 3 s tail, with the window's mutes, solos,
+  automation, tempo lane and main volume; the loop brace is ignored.
+  Long files stream from disk with their own streams, and the render
+  waits for each stream's chunks before every block, so it never reads
+  a hole. Plug-ins run in helpers the window owns, so their tracks are
+  silent in an export for now. `opendj-studio --export-audio <set>
+  <file.wav>` does the same without the window.
 - **Shipping (built).** openDJ Studio ships inside openDJ's downloads
   (beside `opendj` in the Mac app, the Windows folder and setup, and the
   Linux packages) and the Mixed Set Editor is gone: a recording in Mixed

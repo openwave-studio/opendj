@@ -13,6 +13,7 @@ pub mod clip;
 pub mod control;
 pub mod conv;
 pub mod devices;
+pub mod dj_fx;
 pub mod dj_mixer;
 pub mod engine;
 pub mod fx;
