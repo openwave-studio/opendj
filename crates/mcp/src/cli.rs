@@ -38,6 +38,7 @@ const HELP: &str = "openDJ library commands (they never touch the decks)
   opendj history --not-played [--days N] [--never] [--where <search>]
   opendj mcp                               MCP server on stdin/stdout for AI assistants
   opendj mapping validate|convert|test …   controller mapping tools (opendj mapping help)
+  opendj skin validate|list …              skin tools (opendj skin help)
 
   --json       print the result as JSON
   --dry-run    say what a change would do without making it

@@ -10,7 +10,7 @@
 //! token, `mix` or `alpha` are worked out again from the moved values; the
 //! accent's shades already follow the accent through `tint`.
 
-use crate::{eval_token, Token, Value, NAMES};
+use crate::{eval_token, Palette, Token, Value, NAMES};
 use slint::Color;
 use std::collections::HashMap;
 
@@ -62,6 +62,7 @@ fn fixed(name: &str) -> bool {
         "track-color-picture",
         "key-up",
         "key-down",
+        "piano-key",
     ]
     .iter()
     .any(|p| name.starts_with(p))
@@ -80,9 +81,19 @@ pub struct Overrides {
 const GREY: f32 = 0.04;
 
 /// Which base a built-in colour follows, if any.
-fn follows(name: &str, c: Color, builtin: &HashMap<&str, Color>) -> Option<&'static str> {
+fn follows(
+    name: &str,
+    c: Color,
+    builtin: &HashMap<&str, Color>,
+    bases: &[(&'static str, &'static str)],
+) -> Option<&'static str> {
     if fixed(name) {
         return None;
+    }
+    // A base's own token follows that base only, so an unset base (say
+    // danger) keeps its colour when a nearby one (deck 2) moves.
+    if let Some((b, _)) = bases.iter().find(|(_, t)| *t == name) {
+        return Some(b);
     }
     let s = c.to_oklch();
     // Pure black or white veils (shadows, scrims, highlights) stay as they are.
@@ -90,14 +101,16 @@ fn follows(name: &str, c: Color, builtin: &HashMap<&str, Color>) -> Option<&'sta
         return None;
     }
     let base_of = |b: &str| {
-        BASES
+        bases
             .iter()
             .find(|(n, _)| *n == b)
             .map(|(_, t)| builtin[*t])
     };
+    let has = |b: &&&str| base_of(b).is_some();
     if s.chroma < GREY {
         NEUTRAL
             .iter()
+            .filter(has)
             .min_by(|a, b| {
                 let da = (base_of(a).unwrap().to_oklch().lightness - s.lightness).abs();
                 let db = (base_of(b).unwrap().to_oklch().lightness - s.lightness).abs();
@@ -112,6 +125,7 @@ fn follows(name: &str, c: Color, builtin: &HashMap<&str, Color>) -> Option<&'sta
         };
         CHROMATIC
             .iter()
+            .filter(has)
             .filter(|b| hue_gap(b) < 30.0)
             .min_by(|a, b| hue_gap(a).total_cmp(&hue_gap(b)))
             .copied()
@@ -142,10 +156,27 @@ pub fn shift(shade: Color, from: Color, to: Color) -> Color {
     Color::from_oklch(lightness, chroma, hue.rem_euclid(360.0), s.alpha)
 }
 
-/// Every token for an appearance, accent and a scheme's changes, in
-/// [`NAMES`] order. With no changes this is [`crate::resolve`].
+/// Every openDJ token for an appearance, accent and a scheme's changes,
+/// in [`NAMES`] order. With no changes this is [`crate::resolve`].
 pub fn resolve_with(
     table: &HashMap<String, Token>,
+    light: bool,
+    accent: Color,
+    over: &Overrides,
+) -> Vec<Color> {
+    resolve_parts(table, &NAMES, &BASES, light, accent, over)
+}
+
+/// Every token of an app ([`crate::palette`]) for an appearance, accent and
+/// a scheme's changes, in the palette's `names` order.
+pub fn resolve_in(p: &Palette, light: bool, accent: Color, over: &Overrides) -> Vec<Color> {
+    resolve_parts(p.table, p.names, p.bases, light, accent, over)
+}
+
+fn resolve_parts(
+    table: &HashMap<String, Token>,
+    names: &[&'static str],
+    bases: &[(&'static str, &'static str)],
     light: bool,
     accent: Color,
     over: &Overrides,
@@ -153,20 +184,21 @@ pub fn resolve_with(
     // A scheme's accent is the accent: every lilac shade follows it.
     let accent = over.base.get("accent").copied().unwrap_or(accent);
     let mut memo = HashMap::new();
-    let builtin: HashMap<&str, Color> = NAMES
+    let builtin: HashMap<&str, Color> = names
         .iter()
         .map(|n| (*n, eval_token(table, n, light, accent, &mut memo, 0)))
         .collect();
     let mut done: HashMap<&str, Color> = HashMap::new();
-    NAMES
+    names
         .iter()
-        .map(|n| finish(table, n, light, accent, over, &builtin, &mut done, 0))
+        .map(|n| finish(table, bases, n, light, accent, over, &builtin, &mut done, 0))
         .collect()
 }
 
 #[allow(clippy::too_many_arguments)]
 fn finish<'a>(
     table: &'a HashMap<String, Token>,
+    bases: &[(&'static str, &'static str)],
     name: &'a str,
     light: bool,
     accent: Color,
@@ -190,9 +222,19 @@ fn finish<'a>(
     }
     let key = key.as_str();
     let get = |n: &'a str, done: &mut HashMap<&'a str, Color>| {
-        finish(table, n, light, accent, over, builtin, done, depth + 1)
+        finish(
+            table,
+            bases,
+            n,
+            light,
+            accent,
+            over,
+            builtin,
+            done,
+            depth + 1,
+        )
     };
-    let base_set = BASES
+    let base_set = bases
         .iter()
         .find(|(_, tok)| *tok == key)
         .and_then(|(b, _)| over.base.get(*b));
@@ -204,9 +246,9 @@ fn finish<'a>(
         match value {
             Value::Color(_) | Value::Tint(_) if own.is_none() => {
                 let c = builtin[key];
-                match follows(key, c, builtin) {
+                match follows(key, c, builtin, bases) {
                     Some(b) => {
-                        let tok = BASES.iter().find(|(n, _)| *n == b).unwrap().1;
+                        let tok = bases.iter().find(|(n, _)| *n == b).unwrap().1;
                         let to = over.base.get(b).copied().unwrap_or(builtin[tok]);
                         shift(c, builtin[tok], to)
                     }

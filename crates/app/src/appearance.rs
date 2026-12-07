@@ -127,7 +127,8 @@ fn set_light(app: &AppWindow, light: bool) {
 pub fn refresh_tokens(app: &AppWindow) {
     let theme = app.global::<Theme>();
     let light = theme.get_light();
-    let mut over = crate::skins::active(light).unwrap_or_default();
+    let tweak = crate::skins::tweak(light);
+    let mut over = tweak.over_scheme(&crate::skins::active(light).unwrap_or_default());
     let skin_accent = over.base.remove("accent").map(to_u32);
     let picked = PICKED.load(Ordering::Relaxed);
     let v = if picked != NONE {
@@ -140,10 +141,68 @@ pub fn refresh_tokens(app: &AppWindow) {
         crate::wave_look::accent_changed();
     }
     theme.set_accent(rgb(v));
-    let colors = opendj_skin::resolve_with(opendj_skin::builtin(), light, rgb(v), &over);
+    let mut colors = opendj_skin::resolve_with(opendj_skin::builtin(), light, rgb(v), &over);
+    opendj_skin::adjust(&mut colors, &tweak);
+    crate::skins::set_current(&colors);
     opendj_skin::apply_theme!(theme, colors);
     let style = opendj_skin::resolve_style(&over.style);
     opendj_skin::apply_style!(theme, style);
+    LOOK.set(Some(Look {
+        light,
+        accent: rgb(v),
+        colors,
+        style,
+    }));
+    LOOK_GEN.fetch_add(1, Ordering::Relaxed);
+    crate::skins::refresh_ui(app);
+}
+
+/// The look last set on the main window, for the app's other windows
+/// (mini player, karaoke): each has its own `Theme` global.
+#[derive(Clone)]
+struct Look {
+    light: bool,
+    accent: slint::Color,
+    colors: Vec<slint::Color>,
+    style: Vec<f32>,
+}
+
+thread_local! {
+    static LOOK: std::cell::RefCell<Option<Look>> = const { std::cell::RefCell::new(None) };
+}
+
+/// Goes up each time the main window's look changes.
+static LOOK_GEN: AtomicU32 = AtomicU32::new(0);
+
+/// Which look the main window has now; a window repaints when it moves.
+pub fn look_generation() -> u32 {
+    LOOK_GEN.load(Ordering::Relaxed)
+}
+
+/// Gives another window's `Theme` the main window's look: appearance,
+/// accent, skin colours and style.
+pub fn paint(theme: &Theme) {
+    let Some(look) = LOOK.with_borrow(|l| l.clone()) else {
+        return;
+    };
+    theme.set_light(look.light);
+    theme.set_accent(look.accent);
+    opendj_skin::apply_theme!(theme, look.colors);
+    opendj_skin::apply_style!(theme, look.style);
+}
+
+/// The look the phone remote pages follow: light or dark, and the accent
+/// (skins colour only the app's own windows).
+pub fn remote_look(app: &AppWindow) -> serde_json::Value {
+    let light = app.global::<Theme>().get_light();
+    let accent = format!("#{:06x}", ACCENT.load(Ordering::Relaxed) & 0xff_ffff);
+    json!({ "light": light, "accent": accent })
+}
+
+/// The accent picked in Settings, if any (else the skin's is used).
+pub fn picked_accent() -> Option<slint::Color> {
+    let v = PICKED.load(Ordering::Relaxed);
+    (v != NONE).then(|| rgb(v))
 }
 
 fn apply(app: &AppWindow) {
@@ -233,7 +292,14 @@ fn choose_accent(app: &AppWindow, v: u32, custom: bool, save: bool) {
     }
     if save {
         settings::set(ACCENT_KEY, json!(hex(v)));
+        crate::skins::set_tweak_accent(Some(rgb(v)));
     }
+}
+
+/// My tweaks' accent removed: the skin's accent shows again.
+pub fn clear_accent(app: &AppWindow) {
+    settings::set(ACCENT_KEY, json!(""));
+    set_accent(app, None);
 }
 
 /// A lilac shade (`0..=255` per channel) moved onto the accent, as

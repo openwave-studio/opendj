@@ -62,6 +62,8 @@ mod dupe_scan;
 mod edition;
 mod file_drop;
 mod files;
+mod fm_algo;
+mod gallery;
 mod graphics;
 mod groove_box;
 mod guitar;
@@ -80,6 +82,7 @@ mod knob_label;
 mod lastfm;
 mod layouts;
 mod light_edit;
+mod links;
 mod list_picker;
 mod list_text;
 mod live_trace;
@@ -709,6 +712,11 @@ fn main() {
         list_controls();
         return;
     }
+    // `opendj skin validate …`: checks a skin, needs no library or window.
+    if std::env::args().nth(1).as_deref() == Some("skin") {
+        let args: Vec<String> = std::env::args().skip(2).collect();
+        std::process::exit(skins::command(&args));
+    }
     // `opendj search …`, `opendj mcp`: library commands, run headless
     // before the single-instance check, so they work beside a running app.
     if let Some(command) = std::env::args()
@@ -719,7 +727,8 @@ fn main() {
     }
     // Before the log opens: a second openDJ would start a new log over the
     // running one's, then fight it for the audio interface.
-    if !single_instance::check() {
+    // `opendj://skin/…` links wait in the inbox for the running openDJ.
+    if !links::early() || !single_instance::check() {
         return;
     }
     diagnostics::install();
@@ -877,6 +886,8 @@ fn run(graphics: Rc<graphics::Choice>) -> Result<(), Box<dyn std::error::Error>>
         // for it.
         skins::install();
         appearance::install(&app);
+        skins::install_ui(&app);
+        links::install(&app);
         list_text::install(&app);
         let theme_app = app.as_weak();
         app.window().on_winit_window_event(move |window, event| {
@@ -971,6 +982,7 @@ fn run(graphics: Rc<graphics::Choice>) -> Result<(), Box<dyn std::error::Error>>
     instrument_knobs::install(&app, engine.clone());
     let _hardware_synths = hardware_synths::install(&app, engine.clone(), registry.clone());
     guitar::install(&app, engine.clone(), registry.clone());
+    fm_algo::install(&app);
     let _preset_keys = presets::follow_controllers(&app);
     instrument_seq::install(&app, registry.clone());
     let groove_keeper = RefCell::new(groove_box::Keeper::new(&registry));

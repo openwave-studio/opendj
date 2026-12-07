@@ -441,6 +441,12 @@ fn run_audio(shm: &Shm, mut fx: Box<dyn Effect>) {
             slot.store(m.pack(), Ordering::Relaxed);
         }
         h.out_events_len.store(n as u32, Ordering::Relaxed);
+        let shown = fx.readout();
+        let n = shown.len().min(shm::MAX_READOUT);
+        for (slot, v) in h.readout.iter().zip(&shown[..n]) {
+            shm::store_f32(slot, *v);
+        }
+        h.readout_len.store(n as u32, Ordering::Relaxed);
         h.process_ns
             .store(start.elapsed().as_nanos() as u64, Ordering::Relaxed);
         h.seq_out.store(seq, Ordering::Release);

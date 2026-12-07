@@ -107,25 +107,34 @@ arc-width = 1.5
 
 - One file, `Skins/my-tweaks.toml`, with `[all]` for every skin and `["<skin id>"]` sections for one skin; each holds `[base-colors]`, `[colors]` and `[style]` like a scheme. Settings edits it; a value set to `"default"` goes back to the skin's.
 - Brightness, Contrast and Tint (hue and amount) apply to the final colours, except deck, cue and waveform colours, which only follow Brightness.
-- The accent picker writes the accent in `[all]`.
+- The accent picker writes the accent in `[all]`. The accent saved before My tweaks existed moves there at start; removing it from My tweaks brings back the skin's accent.
+- Sliders: brightness and contrast -1..1 (lightness ±0.15, contrast around mid-grey ×1.5 at most, in OKLCH), tint hue in degrees and amount 0..1 (leans a and b towards the hue). Settings edits `[all]` or the section of the skin in use (`[builtin]` for the built-in look), lists each changed value with × to reset it, and has Reset and Edit file. A drag shows each step and saves at its end.
 
 ## Preferred skins
 
 - Settings keeps four choices: Dark, Light, High contrast dark, High contrast light, each a skin and scheme (defaults: built-in Dark and Light; the high-contrast slots fall back to them).
-- Match system picks Dark or Light from the OS, and the high-contrast slot when the OS asks for more contrast.
+- Match system picks Dark or Light from the OS, and the high-contrast slot when the OS asks for more contrast. (macOS Increase contrast; other systems don't say, so the high-contrast slots apply there only once a way to ask is added).
+- They sit on Settings › Appearance › Theme as four cards, each drawn small in the chosen scheme's own colours (no preview pictures needed), with the skins found listed under them (name, author, licence, schemes, warnings, Show). A high-contrast slot offers Same as Dark/Light, Built-in, or any scheme on that base.
+- **Make a copy** writes the look in use, every token and style value, as a new skin folder (`My Dark`, `<skin> copy`), chooses it for that appearance and shows it in the file manager.
 
 ## Inspect
 
-- Settings › Layouts has **Inspect skin**; while on, hovering shows a small card with the part's token names and current values, and a click copies them. It runs from a token map built with the UI, so it costs nothing while off.
+- Settings › Appearance › Skins has **Inspect skin**; it closes Settings and lays a crosshair over the window. A small card beside the pointer shows the colour under it and the tokens set to exactly that colour (or the nearest few, marked ≈, where something is drawn over a blend); a click copies them as `name  #rrggbb` lines; Esc or Done ends it.
+- It reads a picture of the window (Slint's `take_snapshot`) taken when it starts and after each click, against the colours last set; nothing runs while it is off.
 
 ## Safe start
 
-- Holding Shift while openDJ starts, or `opendj --default-skin`, opens with the built-in Dark and a note in Settings; the saved choice is kept for the next normal start.
+- Holding Shift while openDJ starts (macOS and Windows), or `opendj --default-skin` (every system), opens with the built-in look and no tweaks, with a note in Settings; the saved choices are kept for the next normal start.
 
 ## Coverage
 
-- Every native window reads `Theme`: main window, Settings, dialogs, Controller Editor and the mini player. Slint `LineEdit` colours are set from tokens through `Palette`.
-- The phone remote pages get the base appearance and the accent only.
+- Every native window reads `Theme`: main window, Settings, dialogs and the Controller Editor live in the main window; the mini player and karaoke windows have their own `Theme` and take the main window's look when they open and whenever it changes.
+- Text fields use the app's own `LineEdit` (`line_edit.slint`) drawn from the `field`, `field-active`, `field-border` and `field-hint` tokens. std-widgets' `Palette` can't be set beyond dark or light, so it can't carry a skin.
+- The phone remote pages get the base appearance and the accent only, pushed as a `look` event (`{"light", "accent"}`).
+
+## Samples
+
+- Three original sample skins come built in (`crates/skin/samples`, CC0): Ember (dark, orange), Paper (light, ink blue, rounder) and Nocturne (dark, mint, with a high-contrast scheme). They list with the installed skins; their **Copy** button writes an editable copy into `Skins/`, which then takes the sample's place (same id).
 
 ## Loading
 

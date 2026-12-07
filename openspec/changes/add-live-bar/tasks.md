@@ -14,7 +14,8 @@
 - [x] 2.2 The Session mix on a deck, the Session's own channel quiet (`add-session-view` 1.4)
 - [x] 2.3 One Session track on a deck through the deck's channel, one fader shared with the Session and Push (`add-session-view` 1.6)
 - [ ] 2.4 A plug-in dropped on a deck becomes a Session track shown on that deck; Eject puts it back in the Session main at the same level
-- [ ] 2.5 The Session view marks a Session track shown on a deck
+- [x] 2.5 The Session view marks a Session track shown on a deck
+- [x] 2.6 From the Session: Show on Deck 1-4 and Back to Session in the track menu, a track header dragged onto a deck, and the track on each deck saved in the Session file (restored onto free decks)
 
 ## 3. Wording
 

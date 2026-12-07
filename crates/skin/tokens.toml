@@ -1735,3 +1735,20 @@ light = "#ffffffe0"
 [f-ffffffe6]
 dark = "#ffffffe6"
 light = "#ffffffe6"
+
+# Text fields (line_edit.slint): fill, fill while typing, outline, hint.
+[field]
+dark = "#ffffff0f"
+light = "#ffffffb3"
+
+[field-active]
+dark = "#1e1e1eb3"
+light = "#ffffff"
+
+[field-border]
+dark = "#ffffff14"
+light = "#0000001a"
+
+[field-hint]
+dark = "#ffffff8b"
+light = "#0000009e"

@@ -3,8 +3,8 @@
 import { Theme } from "theme.slint";
 import { Caption, ControlButton, ControlKnob, Controls, HoverTip, KnobTip } from "controls.slint";
 import { StepperPill } from "pills.slint";
-import { GuitarUi, HardwareUi, InstrumentsUi, KnobLabel, LiveIcon } from "instruments.slint";
-import { LineEdit } from "std-widgets.slint";
+import { FmLayout, GuitarUi, HardwareUi, InstrumentsUi, KnobLabel, LiveIcon } from "instruments.slint";
+import { LineEdit } from "line_edit.slint";
 import { ListView } from "scroll.slint";
 import { BarLabel } from "deck_looper.slint";
 import { StripColors } from "deck_state.slint";
@@ -390,6 +390,121 @@ component ScopeChoice inherits VerticalLayout {
             letter-spacing: 0.4px;
         }
         ta := TouchArea { mouse-cursor: pointer; clicked => { root.chose(i); } }
+    }
+}
+
+// OSC | FREQ side by side, like PLAY | SEQ, and under it ALGO while
+// openDJ FM plays: the scope's spot then draws the patch's operators
+// (FmAlgoView) and OSC | FREQ dims until it is picked again.
+component ScopeModeSwitch inherits VerticalLayout {
+    // The instrument slot shown, 0 for `[Instrument1]`.
+    in property <int> inst;
+    property <bool> fm: Controls.value(Controls.resolve(InstrumentsUi.group-of(inst), "fm_algorithm"), Controls.tick) > 0;
+    property <bool> algo: InstrumentsUi.scope-algo && fm;
+    width: 64px;
+    spacing: 3px;
+    alignment: center;
+    Rectangle {
+        height: 18px;
+        border-radius: Theme.corner(4px);
+        border-width: 1px;
+        border-color: Theme.n-3a3a3d;
+        background: Theme.n-141416;
+        clip: true;
+        opacity: root.algo ? 0.45 : 1;
+        HorizontalLayout {
+            for name[i] in ["OSC", "FREQ"]: Rectangle {
+                property <bool> on: (i == 1) == InstrumentsUi.scope-freq;
+                horizontal-stretch: 1;
+                background: on ? Theme.accent.with-alpha(0.28) : ta.has-hover ? Theme.control : transparent;
+                Text {
+                    text: name;
+                    color: parent.on ? Theme.text : Theme.text-dim;
+                    font-size: 9px;
+                    font-weight: 700;
+                    letter-spacing: 0.4px;
+                }
+                ta := TouchArea {
+                    mouse-cursor: pointer;
+                    clicked => {
+                        InstrumentsUi.scope-freq = i == 1;
+                        InstrumentsUi.scope-algo = false;
+                    }
+                }
+            }
+        }
+    }
+    if root.fm: Rectangle {
+        height: 18px;
+        border-radius: Theme.corner(4px);
+        background: root.algo ? Theme.accent.with-alpha(0.28) : ata.has-hover ? Theme.n-2a2a2d : Theme.n-1a1a1c;
+        border-width: 1px;
+        border-color: root.algo ? Theme.accent : Theme.n-2a2a2d;
+        Text {
+            text: "ALGO";
+            color: root.algo ? Theme.text : Theme.text-dim;
+            font-size: 9px;
+            font-weight: 700;
+            letter-spacing: 0.4px;
+        }
+        ata := TouchArea {
+            mouse-cursor: pointer;
+            clicked => { InstrumentsUi.scope-algo = !InstrumentsUi.scope-algo; }
+        }
+    }
+}
+
+// openDJ FM's algorithm in the scope's spot: the six operators as boxes,
+// carriers (filled) on the bottom row with their modulators above, the
+// lines the patch wires and its feedback loop. Each box glows with how
+// much its operator plays now. fm_algo.rs lays the boxes out.
+component FmAlgoView inherits Rectangle {
+    // The instrument slot shown, 0 for `[Instrument1]`.
+    in property <int> inst;
+    in property <color> tint;
+    property <string> ig: InstrumentsUi.group-of(inst);
+    property <int> algorithm: Controls.value(Controls.resolve(ig, "fm_algorithm"), Controls.tick);
+    property <FmLayout> l: InstrumentsUi.fm-layouts[max(0, algorithm - 1)];
+    property <length> box-w: min(28px, self.width / max(1, l.columns) * 0.6);
+    property <length> box-h: min(16px, self.height / max(1, l.rows) * 0.62);
+    Path {
+        width: parent.width;
+        height: parent.height;
+        viewbox-width: 1000;
+        viewbox-height: 1000;
+        fit: fill;
+        commands: root.l.links;
+        stroke: root.tint.with-alpha(0.55);
+        stroke-width: 1px;
+    }
+    Path {
+        width: parent.width;
+        height: parent.height;
+        viewbox-width: 1000;
+        viewbox-height: 1000;
+        fit: fill;
+        commands: root.l.feedback;
+        stroke: root.tint.with-alpha(0.4);
+        stroke-width: 1px;
+    }
+    for o in root.l.operators: Rectangle {
+        property <float> glow: Controls.value(Controls.resolve(root.ig, "fm_op" + o.op), Controls.tick);
+        x: o.x * root.width - root.box-w / 2;
+        y: o.y * root.height - root.box-h / 2;
+        width: root.box-w;
+        height: root.box-h;
+        border-radius: Theme.corner(3px);
+        border-width: 1px;
+        border-color: root.tint.with-alpha(0.45 + 0.55 * glow);
+        background: o.carrier ? root.tint.with-alpha(0.3 + 0.55 * glow) : Theme.f-08080a.mix(root.tint, 1 - 0.6 * glow);
+        drop-shadow-blur: 8px * glow;
+        drop-shadow-color: root.tint.with-alpha(0.7 * glow);
+        Text {
+            text: o.op;
+            color: Theme.text;
+            font-size: 9px;
+            font-weight: 700;
+        }
     }
 }
 
@@ -2051,6 +2166,8 @@ export component InstrumentRack inherits Rectangle {
     // The instrument slot shown, 0 for `[Instrument1]`.
     in property <int> inst;
     property <string> ig: InstrumentsUi.group-of(inst);
+    // openDJ FM's ALGO view in the scope's place.
+    property <bool> algo: InstrumentsUi.scope-algo && Controls.value(Controls.resolve(ig, "fm_algorithm"), Controls.tick) > 0;
     in property <string> group;
     property <color> hue: StripColors.palette(InstrumentsUi.color-index(inst));
     // PLAY (0) or SEQ (2), as ☰ › Play with used to pick.
@@ -2077,8 +2194,8 @@ export component InstrumentRack inherits Rectangle {
     property <bool> narrow: root.width < 640px;
     property <length> gap: narrow ? 6px : 10px;
     // The sides give way first (down to 104), then the scope (from 320).
-    property <length> side: clamp((root.width - 24px - 320px - 80px - 6 * gap) / 2, 104px, 150px);
-    property <length> scope-width: max(120px, min(320px, root.width - 24px - 2 * side - 80px - 6 * gap));
+    property <length> side: clamp((root.width - 24px - 320px - 128px - 6 * gap) / 2, 104px, 150px);
+    property <length> scope-width: max(120px, min(320px, root.width - 24px - 2 * side - 128px - 6 * gap));
     // One panel on the instrument's color, framed by a thin line in it
     // with a soft glow.
     border-radius: Theme.corner(8px);
@@ -2119,11 +2236,9 @@ export component InstrumentRack inherits Rectangle {
             // and the instrument as it plays (PRE) or the deck after its
             // effects (POST). Each pair sits outside the scope, the same
             // width, so the scope stays on the deck's centre line.
-            ScopeChoice {
-                options: ["OSC", "FREQ"];
-                picked: InstrumentsUi.scope-freq ? 1 : 0;
-                chose(i) => { InstrumentsUi.scope-freq = i == 1; }
-            }
+            // OSC | FREQ (and ALGO for openDJ FM) on the left, PRE / POST
+            // on the right inside the same width.
+            ScopeModeSwitch { inst: root.inst; }
             // A thin edge in the instrument's color with a soft glow, like
             // the deck's own frame.
             Rectangle {
@@ -2141,13 +2256,25 @@ export component InstrumentRack inherits Rectangle {
                     height: parent.height - 2px;
                     border-radius: Theme.corner(13px);
                     clip: true;
-                    InstrumentScope { inst: root.inst; tint: root.hue; full: true; width: parent.width; height: parent.height; }
+                    if !root.algo: InstrumentScope { inst: root.inst; tint: root.hue; full: true; width: parent.width; height: parent.height; }
+                    if root.algo: FmAlgoView {
+                        x: 6px;
+                        y: 4px;
+                        width: parent.width - 12px;
+                        height: parent.height - 8px;
+                        inst: root.inst;
+                        tint: root.hue;
+                    }
                 }
             }
-            ScopeChoice {
-                options: ["PRE", "POST"];
-                picked: InstrumentsUi.scope-post ? 1 : 0;
-                chose(i) => { InstrumentsUi.scope-post = i == 1; }
+            HorizontalLayout {
+                width: 64px;
+                alignment: start;
+                ScopeChoice {
+                    options: ["PRE", "POST"];
+                    picked: InstrumentsUi.scope-post ? 1 : 0;
+                    chose(i) => { InstrumentsUi.scope-post = i == 1; }
+                }
             }
             Rectangle { horizontal-stretch: 1; }
             VerticalLayout {

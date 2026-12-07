@@ -193,6 +193,9 @@ on white, and the Player layout drops its striped rows. **Match system**
 follows your computer's light or dark setting, also when it changes while
 openDJ is open. The mini player and the karaoke screen stay dark.
 
+[Skins](skins.md) change the colors and corners of Dark and Light, or add
+looks of their own; three come with openDJ.
+
 ### Accent color
 
 **Settings › Appearance › Theme › Accent color** changes openDJ's lilac to

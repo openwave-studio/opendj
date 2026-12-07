@@ -114,7 +114,9 @@ const PARTS: i32 = 15;
 pub const AUDIO_PAGE: i32 = 0;
 const DECKS_PAGE: i32 = 1;
 const MIXER_PAGE: i32 = 2;
-const APPEARANCE_PAGE: i32 = 3;
+/// Settings › Appearance, for opening it from elsewhere (Theme is its
+/// first tab).
+pub const APPEARANCE_PAGE: i32 = 3;
 /// Settings › Library, for opening it from elsewhere.
 pub const LIBRARY_PAGE: i32 = 4;
 /// Settings › Sources, for opening it from elsewhere.
@@ -298,6 +300,8 @@ const ROOM_EQ: i32 = 24;
 /// The accent color's swatches and picker (see accent.slint); picks go
 /// straight to appearance.rs through AccentUi.
 const ACCENT: i32 = 25;
+/// The skins for each appearance and the Skins folder (skins.slint).
+const SKINS: i32 = 26;
 /// The Manage menu's clean-ups, in its order.
 const STORAGE_ACTIONS: [&str; 5] = [
     "Clear analysis cache…",

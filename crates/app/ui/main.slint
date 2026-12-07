@@ -17,6 +17,7 @@ import { AppMenu, AppMenuButton } from "appmenu.slint";
 export { AppMenu, MenuEntry } from "appmenu.slint";
 export { LightEdit } from "controller_editor.slint";
 export { AccentUi } from "accent.slint";
+export { SkinsUi, SkinEntry, SkinLook, SkinSlot, SkinInspect, GallerySkin } from "skins.slint";
 export { Edition } from "edition.slint";
 import { Edition } from "edition.slint";
 import { PrepDeck, PrepUi } from "prep.slint";
@@ -47,6 +48,7 @@ import { Browser, BrowserPanels, Folder, TrackRow, SideRow, SideTab, SideTabs, R
 import { Preferences, PreferencesOverlay, PrefItem, ImportWizard, PluginErrors, StorageUi, StoragePart } from "preferences.slint";
 import { UsbExport, UsbExportDialog } from "usb_export.slint";
 import { QuitDialog, QuitPrompt } from "quit.slint";
+import { InspectOverlay, SkinInspect } from "skins.slint";
 import { SlotSwapDialog } from "slot_swap.slint";
 export { QuitPrompt }
 import { StatsDialog, StatsPrompt } from "stats_consent.slint";
@@ -1399,6 +1401,11 @@ export component AppWindow inherits Window {
         }
         // Which instrument a plug-in dropped on a deck swaps out.
         if SlotSwap.open: SlotSwapDialog {
+            width: root.width;
+            height: root.height;
+        }
+        // Inspect skin, over the whole window.
+        if SkinInspect.on: InspectOverlay {
             width: root.width;
             height: root.height;
         }

@@ -5,7 +5,8 @@
 //! unknown name, a bad colour, a wrong type) is a warning and the rest of the
 //! scheme still applies; a missing or unreadable manifest refuses the skin.
 
-use crate::{builtin, parse_color, parse_value, Overrides, Value, BASES, STYLE_NAMES};
+use crate::check::{line_of, renamed, scheme_contrast, MAX_PREVIEW};
+use crate::{parse_color, parse_value, Overrides, Value, BASES, STYLE_NAMES};
 use std::collections::HashMap;
 use std::io::Read;
 use std::path::{Path, PathBuf};
@@ -24,6 +25,7 @@ pub struct Skin {
     pub name: String,
     pub version: String,
     pub author: String,
+    pub description: String,
     pub license: String,
     /// `opendj` or `studio`.
     pub app: String,
@@ -34,8 +36,10 @@ pub struct Skin {
     pub previews: Vec<String>,
     /// The folder or zip it came from.
     pub source: PathBuf,
-    /// Problems found, each `file: message`.
+    /// Problems found, each `file:line: message`.
     pub warnings: Vec<String>,
+    /// One of the sample skins that come with openDJ.
+    pub bundled: bool,
 }
 
 /// One colour scheme of a skin.
@@ -57,13 +61,92 @@ impl Skin {
     }
 }
 
-/// A skin's files: a folder, or a zip read into memory.
+/// A skin's files: a folder, a zip read into memory, or one built in.
 enum Files {
     Dir(PathBuf),
     Zip(HashMap<String, Vec<u8>>),
+    Embedded(&'static [(&'static str, &'static str)]),
+}
+
+/// The sample skins that come with openDJ, by file inside each.
+const BUNDLED: [&[(&str, &str)]; 4] = [
+    &[
+        ("skin.toml", include_str!("../samples/ember/skin.toml")),
+        (
+            "schemes/ember.toml",
+            include_str!("../samples/ember/schemes/ember.toml"),
+        ),
+    ],
+    &[
+        ("skin.toml", include_str!("../samples/paper/skin.toml")),
+        (
+            "schemes/paper.toml",
+            include_str!("../samples/paper/schemes/paper.toml"),
+        ),
+    ],
+    &[
+        ("skin.toml", include_str!("../samples/nocturne/skin.toml")),
+        (
+            "schemes/nocturne.toml",
+            include_str!("../samples/nocturne/schemes/nocturne.toml"),
+        ),
+        (
+            "schemes/high-contrast.toml",
+            include_str!("../samples/nocturne/schemes/high-contrast.toml"),
+        ),
+    ],
+    &[
+        ("skin.toml", include_str!("../samples/ink/skin.toml")),
+        (
+            "schemes/ink.toml",
+            include_str!("../samples/ink/schemes/ink.toml"),
+        ),
+    ],
+];
+
+/// The sample skins that come with openDJ (add-skin-format 2.7). Their
+/// `bundled` is set and `source` is empty.
+pub fn bundled() -> Vec<Skin> {
+    bundled_for("opendj")
+}
+
+/// The sample skins for an app, `opendj` or `studio`.
+pub fn bundled_for(app: &str) -> Vec<Skin> {
+    BUNDLED
+        .iter()
+        .filter_map(|files| load_files(&Files::Embedded(files), Path::new("")).ok())
+        .filter(|s| s.app == app)
+        .map(|mut s| {
+            s.bundled = true;
+            s
+        })
+        .collect()
+}
+
+/// A bundled skin's files, `(path inside the skin, text)`, to write out as
+/// a copy the DJ can edit.
+pub fn bundled_files(id: &str) -> Option<&'static [(&'static str, &'static str)]> {
+    BUNDLED
+        .iter()
+        .copied()
+        .find(|files| load_files(&Files::Embedded(files), Path::new("")).is_ok_and(|s| s.id == id))
 }
 
 impl Files {
+    fn size(&self, name: &str) -> Option<u64> {
+        if !safe(name) {
+            return None;
+        }
+        match self {
+            Files::Dir(d) => std::fs::metadata(d.join(name)).ok().map(|m| m.len()),
+            Files::Zip(m) => m.get(name).map(|b| b.len() as u64),
+            Files::Embedded(f) => f
+                .iter()
+                .find(|(n, _)| *n == name)
+                .map(|(_, t)| t.len() as u64),
+        }
+    }
+
     fn read(&self, name: &str) -> Result<String, String> {
         if !safe(name) {
             return Err(format!("{name}: not a path inside the skin"));
@@ -74,8 +157,22 @@ impl Files {
                 .get(name)
                 .cloned()
                 .ok_or_else(|| format!("{name}: not in the skin"))?,
+            Files::Embedded(f) => f
+                .iter()
+                .find(|(n, _)| *n == name)
+                .map(|(_, t)| t.as_bytes().to_vec())
+                .ok_or_else(|| format!("{name}: not in the skin"))?,
         };
         String::from_utf8(bytes).map_err(|_| format!("{name}: not UTF-8 text"))
+    }
+}
+
+/// `file:line: message`, or `file: message` with no line.
+fn located(file: &str, line: usize, message: &str) -> String {
+    if line > 0 {
+        format!("{file}:{line}: {message}")
+    } else {
+        format!("{file}: {message}")
     }
 }
 
@@ -96,6 +193,10 @@ fn read_zip(path: &Path) -> Result<Files, String> {
         return Err(format!("over {} MB", MAX_ZIP / 1024 / 1024));
     }
     let file = std::fs::File::open(path).map_err(|e| e.to_string())?;
+    read_zip_from(file)
+}
+
+fn read_zip_from<R: std::io::Read + std::io::Seek>(file: R) -> Result<Files, String> {
     let mut zip = zip::ZipArchive::new(file).map_err(|e| e.to_string())?;
     let mut files = HashMap::new();
     let mut total = 0u64;
@@ -178,6 +279,15 @@ pub fn scan(dir: &Path, app: &str) -> (Vec<Skin>, Vec<String>) {
     (skins, problems)
 }
 
+/// Reads a `.opendjskin` zip from memory (what opendj.app's gallery checks).
+pub fn load_zip_bytes(bytes: &[u8]) -> Result<Skin, String> {
+    if bytes.len() as u64 > MAX_ZIP {
+        return Err(format!("over {} MB", MAX_ZIP / 1024 / 1024));
+    }
+    let files = read_zip_from(std::io::Cursor::new(bytes))?;
+    load_files(&files, Path::new(""))
+}
+
 /// Reads a skin folder or `.opendjskin` zip.
 pub fn load(path: &Path) -> Result<Skin, String> {
     let files = if path.is_dir() {
@@ -185,10 +295,17 @@ pub fn load(path: &Path) -> Result<Skin, String> {
     } else {
         read_zip(path)?
     };
+    load_files(&files, path)
+}
+
+fn load_files(files: &Files, path: &Path) -> Result<Skin, String> {
     let text = files.read("skin.toml")?;
-    let doc: toml::Table = text
-        .parse()
-        .map_err(|e: toml::de::Error| format!("skin.toml: {}", e.message()))?;
+    let doc: toml::Table = text.parse().map_err(|e: toml::de::Error| {
+        let line = e
+            .span()
+            .map(|s| text[..s.start.min(text.len())].lines().count().max(1));
+        located("skin.toml", line.unwrap_or(0), e.message())
+    })?;
     let mut warnings = Vec::new();
     let text_of = |k: &str| doc.get(k).and_then(|v| v.as_str()).map(str::to_string);
     let need = |k: &str| text_of(k).ok_or_else(|| format!("skin.toml: no {k}"));
@@ -205,12 +322,22 @@ pub fn load(path: &Path) -> Result<Skin, String> {
         ));
     }
     let app = text_of("app").unwrap_or_else(|| "opendj".into());
+    if app != "opendj" && app != "studio" {
+        warnings.push(located(
+            "skin.toml",
+            line_of(&text, None, "app"),
+            &format!("app \"{app}\" is not opendj or studio"),
+        ));
+    }
+    let pal = crate::palette(&app);
     let light = match text_of("base").as_deref() {
         None | Some("dark") => false,
         Some("light") => true,
         Some(other) => {
-            warnings.push(format!(
-                "skin.toml: base \"{other}\" is not dark or light; using dark"
+            warnings.push(located(
+                "skin.toml",
+                line_of(&text, None, "base"),
+                &format!("base \"{other}\" is not dark or light; using dark"),
             ));
             false
         }
@@ -230,7 +357,11 @@ pub fn load(path: &Path) -> Result<Skin, String> {
         "description",
     ];
     for k in doc.keys().filter(|k| !KNOWN.contains(&k.as_str())) {
-        warnings.push(format!("skin.toml: unknown field {k}"));
+        warnings.push(located(
+            "skin.toml",
+            line_of(&text, None, k),
+            &format!("unknown field {k}"),
+        ));
     }
     let list = |k: &str| -> Vec<String> {
         doc.get(k)
@@ -245,9 +376,27 @@ pub fn load(path: &Path) -> Result<Skin, String> {
     let mut schemes = Vec::new();
     for file in list("schemes") {
         match files.read(&file) {
-            Ok(text) => match parse_scheme(&text, light) {
+            Ok(text) => match parse_scheme_in(&pal, &text, light) {
+                Ok((s, _)) if s.light && !pal.light => warnings.push(located(
+                    &file,
+                    line_of(&text, None, "base"),
+                    &format!(
+                        "{}: openDJ Studio has no Light look yet; use base = \"dark\"",
+                        s.name
+                    ),
+                )),
                 Ok((s, w)) => {
-                    warnings.extend(w.into_iter().map(|m| format!("{file}: {m}")));
+                    warnings.extend(w.into_iter().map(|(l, m)| located(&file, l, &m)));
+                    let line = line_of(&text, Some("colors"), "text").max(line_of(
+                        &text,
+                        Some("base-colors"),
+                        "text",
+                    ));
+                    warnings.extend(
+                        scheme_contrast(&pal, &s)
+                            .into_iter()
+                            .map(|m| located(&file, line, &format!("{}: {m}", s.name))),
+                    );
                     schemes.push(s);
                 }
                 Err(e) => warnings.push(format!("{file}: {e}")),
@@ -258,11 +407,27 @@ pub fn load(path: &Path) -> Result<Skin, String> {
     if schemes.is_empty() {
         return Err("no scheme could be read".into());
     }
+    for p in list("previews") {
+        match files.size(&p) {
+            Some(n) if n > MAX_PREVIEW => warnings.push(format!(
+                "{p}: preview is {:.1} MB; keep it under {} MB",
+                n as f64 / 1024.0 / 1024.0,
+                MAX_PREVIEW / 1024 / 1024
+            )),
+            Some(_) => {}
+            None => warnings.push(located(
+                "skin.toml",
+                line_of(&text, None, "previews"),
+                &format!("preview {p} is not in the skin"),
+            )),
+        }
+    }
     Ok(Skin {
         id,
         name,
         version: text_of("version").unwrap_or_default(),
         author: text_of("author").unwrap_or_default(),
+        description: text_of("description").unwrap_or_default(),
         license,
         app,
         light,
@@ -270,16 +435,34 @@ pub fn load(path: &Path) -> Result<Skin, String> {
         previews: list("previews"),
         source: path.to_path_buf(),
         warnings,
+        bundled: false,
     })
 }
 
 /// Reads a scheme file; `light` is the skin's base, used when the scheme
-/// doesn't name its own. Returns the scheme and its warnings.
-pub fn parse_scheme(text: &str, light: bool) -> Result<(Scheme, Vec<String>), String> {
-    let doc: toml::Table = text
-        .parse()
-        .map_err(|e: toml::de::Error| e.message().to_string())?;
-    let mut w = Vec::new();
+/// doesn't name its own. Returns the scheme and its warnings, each with the
+/// line it's on (0 when it has none).
+pub fn parse_scheme(text: &str, light: bool) -> Result<(Scheme, Vec<(usize, String)>), String> {
+    parse_scheme_in(&crate::palette("opendj"), text, light)
+}
+
+/// [`parse_scheme`] against an app's tokens and base colours.
+pub fn parse_scheme_in(
+    pal: &crate::Palette,
+    text: &str,
+    light: bool,
+) -> Result<(Scheme, Vec<(usize, String)>), String> {
+    let doc: toml::Table = text.parse().map_err(|e: toml::de::Error| {
+        let line = e
+            .span()
+            .map(|s| text[..s.start.min(text.len())].lines().count().max(1));
+        match line {
+            Some(l) => format!("line {l}: {}", e.message()),
+            None => e.message().to_string(),
+        }
+    })?;
+    let mut w: Vec<(usize, String)> = Vec::new();
+    let at = |sec: Option<&str>, key: &str| line_of(text, sec, key);
     let name = doc
         .get("name")
         .and_then(|v| v.as_str())
@@ -290,37 +473,54 @@ pub fn parse_scheme(text: &str, light: bool) -> Result<(Scheme, Vec<String>), St
         Some("dark") => false,
         Some("light") => true,
         Some(other) => {
-            w.push(format!("base \"{other}\" is not dark or light"));
+            w.push((
+                at(None, "base"),
+                format!("base \"{other}\" is not dark or light"),
+            ));
             light
         }
     };
     let mut over = Overrides::default();
-    let table = builtin();
+    let table = pal.table;
     for (k, v) in &doc {
         match k.as_str() {
             "name" | "base" | "appearance" | "description" => {}
             "base-colors" => {
                 for (b, v) in v.as_table().into_iter().flatten() {
-                    if !BASES.iter().any(|(n, _)| n == b) {
-                        w.push(format!("unknown base colour {b}"));
+                    if !pal.bases.iter().any(|(n, _)| n == b) {
+                        let msg = if BASES.iter().any(|(n, _)| n == b) {
+                            format!("openDJ Studio doesn't use the base colour {b}")
+                        } else {
+                            format!("unknown base colour {b}")
+                        };
+                        w.push((at(Some("base-colors"), b), msg));
                         continue;
                     }
                     match v.as_str().and_then(parse_color) {
                         Some(c) => {
                             over.base.insert(b.clone(), c);
                         }
-                        None => w.push(format!("{b}: not a #rrggbb colour")),
+                        None => w.push((
+                            at(Some("base-colors"), b),
+                            format!("{b}: not a #rrggbb colour"),
+                        )),
                     }
                 }
             }
             "colors" => {
                 for (n, v) in v.as_table().into_iter().flatten() {
-                    if !table.contains_key(n) {
-                        w.push(format!("unknown token {n}"));
+                    let line = at(Some("colors"), n);
+                    let n = if table.contains_key(n) {
+                        n.clone()
+                    } else if let Some(new) = renamed(n) {
+                        w.push((line, format!("{n} is now called {new}")));
+                        new.to_string()
+                    } else {
+                        w.push((line, format!("unknown token {n}")));
                         continue;
-                    }
+                    };
                     let Some(val) = v.as_str().and_then(parse_value) else {
-                        w.push(format!("{n}: can't read the value"));
+                        w.push((line, format!("{n}: can't read the value")));
                         continue;
                     };
                     let refs: Vec<&str> = match &val {
@@ -332,34 +532,80 @@ pub fn parse_scheme(text: &str, light: bool) -> Result<(Scheme, Vec<String>), St
                         .iter()
                         .find(|r| **r != "accent" && !table.contains_key(**r))
                     {
-                        w.push(format!("{n}: unknown token {bad}"));
+                        w.push((line, format!("{n}: unknown token {bad}")));
                         continue;
                     }
-                    over.colors.insert(n.clone(), val);
+                    over.colors.insert(n, val);
                 }
             }
             "style" => {
                 for (n, v) in v.as_table().into_iter().flatten() {
                     if !STYLE_NAMES.contains(&n.as_str()) {
-                        w.push(format!("unknown style value {n}"));
+                        w.push((at(Some("style"), n), format!("unknown style value {n}")));
                         continue;
                     }
                     match v.as_float().or(v.as_integer().map(|i| i as f64)) {
                         Some(f) => {
                             over.style.insert(n.clone(), f as f32);
                         }
-                        None => w.push(format!("{n}: not a number")),
+                        None => w.push((at(Some("style"), n), format!("{n}: not a number"))),
                     }
                 }
             }
-            other => w.push(format!("unknown field {other}")),
+            other => w.push((at(None, other), format!("unknown field {other}"))),
         }
     }
     Ok((Scheme { name, light, over }, w))
 }
 
+fn hex(c: slint::Color) -> String {
+    let s = format!("#{:02x}{:02x}{:02x}", c.red(), c.green(), c.blue());
+    if c.alpha() == 255 {
+        s
+    } else {
+        format!("{s}{:02x}", c.alpha())
+    }
+}
+
+/// A scheme file holding every colour (in [`crate::NAMES`] order) and style
+/// value (in [`STYLE_NAMES`] order) given: what Settings' Make a copy writes.
+pub fn scheme_text(name: &str, light: bool, colors: &[slint::Color], style: &[f32]) -> String {
+    let base = if light { "light" } else { "dark" };
+    let mut out = String::from(
+        "# Every colour and style value of the look this was copied from.\n\
+         # Change any of them: openDJ shows the change when its window is next\n\
+         # in front. Fewer lines are fine; what's left out keeps the built-in value.\n",
+    );
+    out.push_str(&format!(
+        "name = \"{name}\"\nbase = \"{base}\"\n\n[colors]\n"
+    ));
+    for (n, c) in crate::NAMES.iter().zip(colors) {
+        out.push_str(&format!("{n} = \"{}\"\n", hex(*c)));
+    }
+    out.push_str("\n[style]\n");
+    for (n, v) in STYLE_NAMES.iter().zip(style) {
+        out.push_str(&format!("{n} = {v}\n"));
+    }
+    out
+}
+
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn a_copy_reads_back_as_the_same_look() {
+        for light in [false, true] {
+            let colors = crate::resolve(crate::builtin(), light, crate::LILAC);
+            let style = crate::resolve_style(&Default::default());
+            let text = scheme_text("Copy", light, &colors, &style);
+            let (sc, warnings) = parse_scheme(&text, false).unwrap();
+            assert!(warnings.is_empty(), "{warnings:?}");
+            assert_eq!(sc.light, light);
+            let again = crate::resolve_with(crate::builtin(), light, crate::LILAC, &sc.over);
+            assert_eq!(again, colors);
+            assert_eq!(crate::resolve_style(&sc.over.style), style);
+        }
+    }
+
     use super::*;
 
     fn temp(name: &str) -> PathBuf {
