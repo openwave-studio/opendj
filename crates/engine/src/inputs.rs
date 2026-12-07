@@ -99,8 +99,12 @@ const _: () = assert!(MIXER == SESSION + 1);
 /// 1 + [`SESSION`], which is the Mixer's (see [`MIXER`]), so after the
 /// instruments.
 pub const SESSION_LIVE: usize = INSTRUMENT_4 + 2;
-/// The highest `live_input`: the Session.
-pub const MAX_LIVE_INPUT: usize = SESSION_LIVE;
+/// `[ChannelN],live_input` for one Session track, `[ChannelN],session_track`
+/// (1 + the track): the Session plays it into the deck's lane (see
+/// [`SessionSource::render_lanes`]) instead of its own channel.
+pub const SESSION_TRACK_LIVE: usize = SESSION_LIVE + 1;
+/// The highest `live_input`: a Session track.
+pub const MAX_LIVE_INPUT: usize = SESSION_TRACK_LIVE;
 
 /// The input a deck's `live_input` plays, if it plays one on its own (not
 /// the Mixer, which sums several).
@@ -108,6 +112,8 @@ pub const fn live_input_source(live: usize) -> Option<usize> {
     match live {
         0 | MIXER => None,
         SESSION_LIVE => Some(SESSION),
+        // The Session's lane, not one of its inputs.
+        SESSION_TRACK_LIVE => None,
         l if l <= NUM_INPUTS => Some(l - 1),
         _ => None,
     }
@@ -121,7 +127,28 @@ pub trait SessionSource: Send {
     /// Fills `out` with the buffer about to be heard: silence when the
     /// Session has nothing ready.
     fn render(&mut self, out: &mut [[f32; 2]]);
+
+    /// As [`SessionSource::render`], and fills each deck's lane with the
+    /// Session track it plays on its own, `wants[deck]` (the track
+    /// leaves `out` for it). Lanes are at least as long as `out`. A source
+    /// without lanes leaves them silent.
+    fn render_lanes(
+        &mut self,
+        out: &mut [[f32; 2]],
+        lanes: &mut SessionLanes,
+        wants: [Option<usize>; crate::NUM_DECKS],
+    ) {
+        let _ = wants;
+        self.render(out);
+        for lane in lanes.iter_mut() {
+            let n = out.len().min(lane.len());
+            lane[..n].fill([0.0; 2]);
+        }
+    }
 }
+
+/// What the Session plays into each deck's lane: one track each.
+pub type SessionLanes = [Vec<[f32; 2]>; crate::NUM_DECKS];
 
 /// The device an auxiliary input's route names when the strip plays the
 /// Mixer deck's own Groove Box instead of an interface's channels.
@@ -557,6 +584,10 @@ pub(crate) struct Input {
     feed: Option<InputFeed>,
     /// The Session's sound (see [`SessionSource`]); only for [`SESSION`].
     source: Option<Box<dyn SessionSource>>,
+    /// The Session's deck lanes this buffer, and the track each deck wants
+    /// in its lane (see [`Input::want_lanes`]).
+    pub(crate) lanes: SessionLanes,
+    lane_wants: [Option<usize>; crate::NUM_DECKS],
     /// It plays the Mixer deck's Groove Box (see [`GROOVE_BOX`]) instead of
     /// a device.
     groove: bool,
@@ -667,6 +698,8 @@ impl Input {
             },
             feed: None,
             source: None,
+            lanes: Default::default(),
+            lane_wants: [None; crate::NUM_DECKS],
             groove: false,
             groove_block: vec![[0.0; 2]; 4096],
             groove_got: 0,
@@ -738,6 +771,12 @@ impl Input {
     /// The master deck's key now, which scale mode Auto plays in.
     pub(crate) fn set_master_key(&mut self, key: Option<crate::key::Key>) {
         self.master_key = key;
+    }
+
+    /// The Session track each deck plays on its own from the next buffer
+    /// (see [`SESSION_TRACK_LIVE`]).
+    pub(crate) fn want_lanes(&mut self, wants: [Option<usize>; crate::NUM_DECKS]) {
+        self.lane_wants = wants;
     }
 
     /// Plays the Session from `source` from now on, or nothing. Returns the
@@ -898,7 +937,12 @@ impl Input {
             self.c.configured.set_bool(fx.has_instrument(n) || guitar);
             playing
         } else if let Some(source) = &mut self.source {
-            source.render(buf);
+            for lane in self.lanes.iter_mut() {
+                if lane.len() < frames {
+                    lane.resize(frames, [0.0; 2]);
+                }
+            }
+            source.render_lanes(buf, &mut self.lanes, self.lane_wants);
             true
         } else if self.groove {
             // Silent while no deck plays the Mixer to render it.
@@ -915,6 +959,12 @@ impl Input {
             self.feed.is_some()
         };
 
+        if self.source.is_none() {
+            // No Session: its lanes are silent too.
+            for lane in self.lanes.iter_mut() {
+                lane.fill([0.0; 2]);
+            }
+        }
         self.raw[..frames].copy_from_slice(buf);
         let on = self.c.on.get_bool();
         let (on, live) = match routing {

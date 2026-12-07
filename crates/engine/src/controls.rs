@@ -302,6 +302,9 @@ pub(crate) struct DeckControls {
     /// own): 0 none, else 1 + the input (see [`crate::inputs`]), so 1 the
     /// microphone, 2 the auxiliary input, 3 the instrument.
     pub(crate) live_input: ControlHandle,
+    /// The Session track it plays while `live_input` is
+    /// [`crate::inputs::SESSION_TRACK_LIVE`]: 0 none, else 1 + the track.
+    pub(crate) session_track: ControlHandle,
     /// The live input's trim before the channel, in dB (-12 to +24), for
     /// gear that comes in quiet (openDJ's own).
     pub(crate) live_trim: ControlHandle,
@@ -605,6 +608,7 @@ impl DeckControls {
                 crate::inputs::MAX_LIVE_INPUT as f64,
                 Behavior::Free,
             ),
+            session_track: reg.create(g, "session_track", 0.0, 0.0, 64.0, Behavior::Free),
             live_trim: reg.create(g, "live_trim", 0.0, -12.0, 24.0, Behavior::Linear),
             live_pan: reg.create(g, "live_pan", 0.0, -1.0, 1.0, Behavior::Linear),
             pitch: reg.create(g, "pitch", 0.0, -6.0, 6.0, Behavior::Linear),

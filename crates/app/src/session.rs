@@ -100,6 +100,8 @@ struct Running {
     knob_models: Vec<Rc<VecModel<SessionKnob>>>,
     shown_devices: Vec<DevRow>,
     device_track: Option<usize>,
+    /// Decks playing the Session's tracks (see [`crate::session_decks`]).
+    decks: crate::session_decks::DeckLinks,
 }
 
 impl Running {
@@ -413,6 +415,7 @@ impl Running {
         let kit = track.kit.is_some();
         let mut lane = lane_of(&track, at);
         let at = self.plugins.add_track(at, track)?;
+        self.decks.tracks_moved(at, true);
         if let Some(info) = self.controls.tracks().get(at) {
             lane.color = color(info.color);
         }
@@ -429,6 +432,7 @@ impl Running {
         if self.plugins.remove_track(at).is_none() {
             return false;
         }
+        self.decks.tracks_moved(at, false);
         self.lanes.remove(at);
         if at < self.missing.len() {
             self.missing.remove(at);
@@ -1257,6 +1261,7 @@ fn start(app: &AppWindow, opened: Opened, rate: f64) {
             knob_models: Vec::new(),
             shown_devices: Vec::new(),
             device_track: None,
+            decks: crate::session_decks::DeckLinks::new(&registry),
         })
     });
 }
@@ -1401,12 +1406,21 @@ fn tick(app: &AppWindow) {
             .ok()
             .unwrap_or_else(|| c.selected_track())
             .min(r.tracks.saturating_sub(1));
-        // MIDI keyboards play the picked MIDI track while the Session shows.
+        // MIDI keyboards play the picked MIDI track while the Session shows,
+        // else a MIDI track a deck plays (when no deck plays a plug-in).
         let midi = c
             .tracks()
             .get(picked)
             .is_some_and(|t| t.sound != Sound::Audio);
-        set_keys((ui.get_shown() && midi).then(|| (c.clone(), picked)));
+        r.decks.sync(&c, r.tracks);
+        let keys = if ui.get_shown() && midi {
+            Some(picked)
+        } else if ui.get_shown() {
+            None
+        } else {
+            r.decks.keys_track(&c, r.tracks)
+        };
+        set_keys(keys.map(|t| (c.clone(), t)));
         if changed || r.checked == 0 || r.device_track != Some(picked) {
             ui.set_device_track(picked as i32);
             r.show_devices(picked);
@@ -1492,6 +1506,7 @@ fn marks(
 
 /// Stops the set and takes it off the channel.
 fn close() {
+    with_running(|r| r.decks.release());
     let engine = ENGINE.with(|e| e.borrow().as_ref().map(|(a, _)| a.clone()));
     if let Some(engine) = engine {
         drop(engine.set_session(None));

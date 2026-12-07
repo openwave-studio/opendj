@@ -146,6 +146,7 @@ export component LiveBar inherits HorizontalLayout {
             : InstrumentsUi.live(deck) >= 4 && InstrumentsUi.live(deck) <= 10 ? "Aux " + (InstrumentsUi.live(deck) - 2)
             : InstrumentsUi.live(deck) == InstrumentsUi.mixer-live ? "Mixer"
             : InstrumentsUi.live(deck) == InstrumentsUi.session-live ? "Session · " + session-name
+            : InstrumentsUi.live(deck) == InstrumentsUi.session-track-live ? "Session · " + InstrumentsUi.session-track-name(deck)
             : "Deck " + (deck + 1)
     }
     property <string> instrument-name: HardwareUi.playing() ? HardwareUi.name

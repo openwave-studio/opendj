@@ -721,7 +721,22 @@ struct Column {
     /// on while the transport is stopped, so an arpeggio plays from the
     /// keys.
     fx_beat: f64,
+    /// The deck lane (see [`DECK_LANES`]) it plays into instead of the
+    /// main mix, and the one it is asked to: it fades out of one before it
+    /// fades into the next.
+    deck: Option<usize>,
+    deck_to: Option<usize>,
+    /// How far it has faded from the main mix into `deck`, 0 to 1.
+    deck_mix: f32,
 }
+
+/// Lanes a track can play into instead of the main mix: one per openDJ
+/// deck, which plays it through its own channel.
+pub const DECK_LANES: usize = 4;
+
+/// The most frames a deck lane holds for one call of [`Studio::process`]
+/// or [`Studio::process_following`]; frames past it aren't kept.
+pub const LANE_FRAMES: usize = 8192;
 
 /// A track's bit in the engine's masks.
 fn bit(track: usize) -> u32 {
@@ -780,6 +795,9 @@ fn column(i: usize, t: &Track, audible: bool, rate: f64) -> Column {
         events_end: None,
         live: Vec::with_capacity(MAX_LIVE),
         fx_beat: 0.0,
+        deck: None,
+        deck_to: None,
+        deck_mix: 0.0,
         rng: 0x9E37_79B9 ^ (i as u32 + 1).wrapping_mul(0x85EB_CA6B),
         instrument: match t.sound {
             // A set's Drum Rack plays its own samples when they loaded.
@@ -1025,6 +1043,10 @@ pub struct Engine {
     timeline: Box<Timeline>,
     /// Returns A and B, when the set has them.
     returns: Option<Box<Returns>>,
+    /// What the tracks shown on decks play, one lane per deck, from
+    /// `lane_at` on for the block being rendered.
+    lanes: Box<[[[f32; 2]; LANE_FRAMES]; DECK_LANES]>,
+    lane_at: usize,
 }
 
 /// How many returns a set has: A and B.
@@ -1154,7 +1176,36 @@ impl Engine {
             out_channels: 0,
             midi_out: None,
             returns: None,
+            lanes: vec![[[0.0; 2]; LANE_FRAMES]; DECK_LANES]
+                .into_boxed_slice()
+                .try_into()
+                .expect("a lane per deck"),
+            lane_at: 0,
         }
+    }
+
+    /// Shows track `wants[d]` on deck lane `d` (none for `None`): it fades
+    /// out of the main mix (or the lane it was on) and into the lane.
+    /// A track asked for by two lanes goes to the first.
+    pub fn set_lanes(&mut self, wants: [Option<usize>; DECK_LANES]) {
+        for (t, c) in self.columns.iter_mut().enumerate() {
+            c.deck_to = wants.iter().position(|&w| w == Some(t));
+        }
+    }
+
+    /// The deck lanes' first `frames`, as rendered since [`Engine::clear_lanes`].
+    pub fn lanes(&self, frames: usize) -> [&[[f32; 2]]; DECK_LANES] {
+        let n = frames.min(LANE_FRAMES);
+        std::array::from_fn(|d| &self.lanes[d][..n])
+    }
+
+    /// Starts the lanes over for a new call: silence, from the first frame.
+    pub fn clear_lanes(&mut self, frames: usize) {
+        let n = frames.min(LANE_FRAMES);
+        for lane in self.lanes.iter_mut() {
+            lane[..n].fill([0.0; 2]);
+        }
+        self.lane_at = 0;
     }
 
     /// Keeps what's kept by track number in step after a track came in at
@@ -1987,6 +2038,11 @@ impl Engine {
             let ch = self.out_channels;
             let sends = self.columns[t].sends;
             let mut returns = self.returns.as_deref_mut();
+            let (mut deck, deck_to, mut deck_mix) = {
+                let c = &self.columns[t];
+                (c.deck, c.deck_to, c.deck_mix)
+            };
+            let lane_at = self.lane_at;
             for (i, (o, s)) in out
                 .iter_mut()
                 .zip(self.scratch[..frames].iter())
@@ -1999,14 +2055,38 @@ impl Engine {
                         (level - ramp).max(target)
                     };
                 }
+                // Out of one lane before into another; into the asked one
+                // once there.
+                if deck != deck_to {
+                    deck_mix = (deck_mix - ramp).max(0.0);
+                    if deck_mix == 0.0 {
+                        deck = deck_to;
+                    }
+                } else if deck.is_some() {
+                    deck_mix = (deck_mix + ramp).min(1.0);
+                }
                 let g = (gain_was + glide * i as f32) * level;
                 let (l, r) = (s[0] * g * pl, s[1] * g * pr);
                 peak_l = peak_l.max(l.abs());
                 peak_r = peak_r.max(r.abs());
                 match (routing.audio_to, ext) {
                     (AudioTo::Main, _) => {
-                        o[0] += l;
-                        o[1] += r;
+                        // On a deck its level is the deck's fader: the
+                        // track's own gain is left out, its mute and solo
+                        // stay. Its sends still feed the returns.
+                        if let Some(lane) = deck.filter(|_| deck_mix > 0.0) {
+                            let k = MASTER * deck_mix * level;
+                            if let Some(x) = self.lanes[lane].get_mut(lane_at + i) {
+                                x[0] += s[0] * k * pl;
+                                x[1] += s[1] * k * pr;
+                            }
+                        }
+                        // Moving from one deck's lane to another's, it
+                        // doesn't pass through the main mix.
+                        let moving = deck.is_some() && deck_to.is_some() && deck != deck_to;
+                        let main = if moving { 0.0 } else { 1.0 - deck_mix };
+                        o[0] += l * main;
+                        o[1] += r * main;
                         if let Some(ret) = returns.as_deref_mut() {
                             for (b, send) in ret.bufs.iter_mut().zip(sends) {
                                 if send > 0.0 {
@@ -2023,7 +2103,9 @@ impl Engine {
                     _ => {}
                 }
             }
-            self.columns[t].level = level;
+            let c = &mut self.columns[t];
+            c.level = level;
+            (c.deck, c.deck_mix) = (deck, deck_mix);
             // Positive floats order like their bits.
             let peak = peak_l.max(peak_r);
             self.monitor.peaks[t].fetch_max(peak.to_bits(), Ordering::Relaxed);
@@ -2077,6 +2159,7 @@ impl Engine {
         sl.fetch_max(peak_l.to_bits(), Ordering::Relaxed);
         sr.fetch_max(peak_r.to_bits(), Ordering::Relaxed);
         self.frames_done += frames as u64;
+        self.lane_at += frames;
         self.publish(end, span.tempo);
     }
 
@@ -2866,6 +2949,7 @@ impl Studio {
         // cost far more CPU (only this thread's flags; cheap to repeat).
         opendj_engine::dsp::flush_denormals();
         out.fill([0.0; 2]);
+        self.engine.clear_lanes(out.len());
         for chunk in out.chunks_mut(MAX_BLOCK) {
             self.block(chunk);
         }
@@ -2878,6 +2962,7 @@ impl Studio {
     pub fn process_following(&mut self, out: &mut [[f32; 2]], lead: Lead) {
         opendj_engine::dsp::flush_denormals();
         out.fill([0.0; 2]);
+        self.engine.clear_lanes(out.len());
         let per_frame = lead.tempo / 60.0 / self.rate;
         let mut beat = lead.beat;
         for chunk in out.chunks_mut(MAX_BLOCK) {
@@ -3728,6 +3813,89 @@ mod tests {
         r.monitor.take_return_peak(0);
         run(&mut studio, 10);
         assert_eq!(r.monitor.take_return_peak(0), 0.0);
+    }
+
+    #[test]
+    fn a_track_on_a_deck_lane_leaves_the_main_mix() {
+        let set = one_note_set();
+        let (mut studio, mut r) = Studio::new(&set, RATE, 120.0);
+        studio.engine.add_returns();
+        r.commands
+            .push(Command::Send {
+                track: 0,
+                bus: 0,
+                level: 1.0,
+            })
+            .ok();
+        r.commands.push(Command::Launch { track: 0, scene: 0 }).ok();
+        let mut out = vec![[0.0f32; 2]; BLOCK];
+        let peak = |b: &[[f32; 2]]| {
+            b.iter()
+                .fold(0.0f32, |p, x| p.max(x[0].abs()).max(x[1].abs()))
+        };
+        // Plays a while (a beat note every 4 beats, 2 s), keeping the loudest of the main mix and of lane 1.
+        let mut play = |studio: &mut Studio, blocks: usize| {
+            let (mut main, mut lane) = (0.0f32, 0.0f32);
+            for _ in 0..blocks {
+                studio.process(&mut out);
+                main = main.max(peak(&out));
+                lane = lane.max(peak(studio.engine.lanes(BLOCK)[1]));
+            }
+            (main, lane)
+        };
+        let (main, lane) = play(&mut studio, 400);
+        assert!(main > 1e-3 && lane == 0.0, "{main} {lane}");
+        // On deck 2's lane: out of the main mix (but for the reverb it
+        // sends to), into the lane.
+        studio.engine.set_lanes([None, Some(0), None, None]);
+        play(&mut studio, 4);
+        r.monitor.take_return_peak(0);
+        let (_, lane) = play(&mut studio, 400);
+        assert!(lane > 1e-3, "the track plays in its lane");
+        assert!(
+            r.monitor.take_return_peak(0) > 1e-4,
+            "its send still feeds the reverb"
+        );
+        // Without the returns the main mix is silent: the track only in its
+        // lane.
+        r.commands
+            .push(Command::ReturnVolume { bus: 0, gain: 0.0 })
+            .ok();
+        play(&mut studio, 20);
+        let (main, _) = play(&mut studio, 400);
+        assert!(main < 1e-4, "{main}");
+        // Back: into the main mix, the lane silent.
+        studio.engine.set_lanes([None; DECK_LANES]);
+        play(&mut studio, 4);
+        let (main, lane) = play(&mut studio, 400);
+        assert!(main > 1e-3 && lane == 0.0, "{main} {lane}");
+    }
+
+    #[test]
+    fn a_track_moves_between_lanes_without_a_jump() {
+        let peak = |b: &[[f32; 2]]| {
+            b.iter()
+                .fold(0.0f32, |p, x| p.max(x[0].abs()).max(x[1].abs()))
+        };
+        let set = one_note_set();
+        let (mut studio, mut r) = Studio::new(&set, RATE, 120.0);
+        r.commands.push(Command::Launch { track: 0, scene: 0 }).ok();
+        run(&mut studio, 100);
+        studio.engine.set_lanes([Some(0), None, None, None]);
+        run(&mut studio, 4);
+        // Lane 1 to lane 3: lane 1 fades out before lane 3 fades in, over
+        // FADE frames each, and they never sound at once.
+        studio.engine.set_lanes([None, None, Some(0), None]);
+        let mut out = vec![[0.0f32; 2]; BLOCK];
+        studio.process(&mut out);
+        let lanes = studio.engine.lanes(BLOCK);
+        let (a, c) = (lanes[0], lanes[2]);
+        assert!(a[FADE..].iter().all(|x| x[0] == 0.0 && x[1] == 0.0));
+        assert!(c[..FADE].iter().all(|x| x[0] == 0.0 && x[1] == 0.0));
+        assert!(peak(&out) == 0.0, "not through the main mix on the way");
+        // Two decks asking for one track: the first gets it.
+        studio.engine.set_lanes([None, Some(0), Some(0), None]);
+        assert_eq!(studio.engine.columns[0].deck_to, Some(1));
     }
 
     #[test]

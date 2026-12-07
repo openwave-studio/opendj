@@ -119,6 +119,7 @@ mod sampler;
 mod sandbox;
 mod scrobble;
 mod session;
+mod session_decks;
 mod settings;
 mod shortcuts;
 mod shutdown;

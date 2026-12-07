@@ -28,3 +28,10 @@ A deck SHALL play the Session mix through its own channel (`[ChannelN],live_inpu
 #### Scenario: Session on deck 2
 - **WHEN** the Session plays and the DJ picks Play on Deck 2
 - **THEN** deck 2's track unloads, the Session is heard through deck 2's fader only, and deck 2 shows "Session"
+
+### Requirement: One Session track on a deck
+A deck SHALL play one Session track (`[ChannelN],live_input` = 16, the track in `[ChannelN],session_track` as 1 + its number) through its own channel, the track leaving the Session's mix while its sends keep feeding the Session's returns. The deck's fader SHALL be the track's level, and the track's Session fader (on screen and on Push) SHALL follow it both ways. Each deck SHALL play at most one Session track and each track SHALL play on at most one deck. A track moving on or off a deck SHALL fade over 128 frames without passing through the Session's mix between two decks. Tracks added or deleted SHALL keep each deck on the same track; deleting a deck's track or closing the Session SHALL empty the deck.
+
+#### Scenario: Synth on deck 2
+- **WHEN** deck 1 plays a track and the DJ shows the Session's synth track on deck 2
+- **THEN** the synth is heard only through deck 2's channel, and moving deck 2's fader moves the synth's fader in the Session

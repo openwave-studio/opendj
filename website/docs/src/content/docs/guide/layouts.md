@@ -145,6 +145,20 @@ it is never heard twice. A deck with a track on it unloads it first. One
 deck plays the Session at a time: picking another deck moves it there.
 **Unload deck** gives the Session its own channel back.
 
+### A Session track on a deck
+
+A deck can also play one Session track, such as your synth on deck 2 while
+deck 1 plays a track. The track leaves the Session's mix and goes through the
+deck's channel. It stays in the Session, so its clips, devices and Push work
+as before. Its sends still feed the Session's reverb and delay.
+
+The deck's fader is the track's fader: moving it in the Session (or on
+Push) moves the deck's, and the other way round. Up to four tracks can be on
+decks at once, one per deck. With no deck playing a plug-in and the Session
+not on screen, MIDI keyboards play the first deck's MIDI Session track.
+Unloading the deck, deleting the track or closing the Session gives the
+track back to the Session.
+
 ## Your layouts
 
 The layout menu offers only **your layouts**. At first that's Player,

@@ -26,7 +26,7 @@ use crate::gridfit::GridMode;
 use crate::groove::{pick_source, GrooveBox};
 use crate::inputs::{
     Ducker, Input, InputFeed, Routing, AUXILIARIES, INSTRUMENT, INSTRUMENTS, MICROPHONE, MIXER,
-    NUM_INPUTS, SESSION, SESSION_LIVE,
+    NUM_INPUTS, SESSION, SESSION_LIVE, SESSION_TRACK_LIVE,
 };
 use crate::key::{self, Key};
 use crate::keyshift::{transpose_factor, KeyShifter, MAX_RATE};
@@ -1413,7 +1413,11 @@ impl Engine {
             if live > 0 && live != self.live_seen[deck] {
                 self.grooves[deck].c.enabled.set_bool(false);
                 for other in (0..NUM_DECKS).filter(|&k| k != deck) {
-                    if self.decks[other].live_input() == live {
+                    // Decks share the Session's lanes, one track each.
+                    let same = live != SESSION_TRACK_LIVE
+                        || self.decks[other].c.session_track.get()
+                            == self.decks[deck].c.session_track.get();
+                    if self.decks[other].live_input() == live && same {
                         self.decks[other].c.live_input.set(0.0);
                         self.live_seen[other] = 0;
                     }
@@ -1431,7 +1435,11 @@ impl Engine {
                 }
                 // An untouched trim is set from what it first plays; the
                 // Mixer's strips have trims of their own.
-                if d.c.live_trim.get() == 0.0 && live != MIXER && live != SESSION_LIVE {
+                if d.c.live_trim.get() == 0.0
+                    && live != MIXER
+                    && live != SESSION_LIVE
+                    && live != SESSION_TRACK_LIVE
+                {
                     d.auto_trim.arm();
                 } else {
                     d.auto_trim.disarm();
@@ -2412,6 +2420,15 @@ impl Engine {
         // 1 + the input each deck plays on its own (the Session's
         // `SESSION_LIVE` too), 0 for none or the Mixer.
         let live_on = source_on.map(|v| crate::inputs::live_input_source(v).map_or(0, |i| i + 1));
+        // Decks playing one Session track each, from the Session's lanes,
+        // and the track each wants (the Session gets the wish with this
+        // buffer and plays it from the next).
+        let lane_on = source_on.map(|v| v == SESSION_TRACK_LIVE);
+        let wants: [Option<usize>; NUM_DECKS] = std::array::from_fn(|i| {
+            let t = self.decks[i].c.session_track.get().round() as usize;
+            (lane_on[i] && t > 0).then(|| t - 1)
+        });
+        self.inputs[SESSION].want_lanes(wants);
         // Decks playing the Mixer: the auxiliary channels summed, each
         // strip at its own level (one deck at a time, see `live_inputs`).
         let mixer_on = source_on.map(|v| v == MIXER);
@@ -3033,6 +3050,7 @@ impl Engine {
         }
         for (i, wave) in self.live_waves.iter_mut().enumerate() {
             if live_on[i] == 0
+                && !lane_on[i]
                 && !mixer_on[i]
                 && !groove_on[i]
                 && !looper_on[i]
@@ -3159,8 +3177,13 @@ impl Engine {
                 }
                 // The Mixer's strips with FX off, kept apart (see below).
                 let mut dry = None;
-                if live_on[i] > 0 || mixer_on[i] {
-                    let x = if mixer_on[i] {
+                if live_on[i] > 0 || mixer_on[i] || lane_on[i] {
+                    let x = if lane_on[i] {
+                        self.inputs[SESSION].lanes[i]
+                            .get(f)
+                            .copied()
+                            .unwrap_or([0.0; 2])
+                    } else if mixer_on[i] {
                         // The strips after their trim, effects, pan and
                         // fader: the deck's own trim, EQ, filter and fader
                         // act on the sums, the Mixer's master; its effect
@@ -3190,6 +3213,7 @@ impl Engine {
                 // A live deck's sound for its waveform, after the trim and
                 // before the EQ, as a track's waveform shows the track.
                 if live_on[i] > 0
+                    || lane_on[i]
                     || mixer_on[i]
                     || groove_on[i]
                     || looper_on[i]
@@ -3212,7 +3236,7 @@ impl Engine {
                 if !external {
                     s = d.sculpt.process(s);
                 }
-                if live_on[i] > 0 || mixer_on[i] || looper_on[i] {
+                if live_on[i] > 0 || lane_on[i] || mixer_on[i] || looper_on[i] {
                     s = d.live_limiter.process(s);
                 }
                 if let Some(x) = dry {
