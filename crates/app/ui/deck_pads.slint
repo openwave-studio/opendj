@@ -6,7 +6,7 @@ import { ControlButton, Controls, HoverTip, Switch } from "controls.slint";
 import { TourMark } from "tourmark.slint";
 import { MapMark } from "mapmark.slint";
 import { ListRow, SectionTitle, SegmentBar, StepperPill, SwitchPill, TitledList } from "pills.slint";
-import { DeckActions, DeckInfo } from "deck_state.slint";
+import { CueNames, DeckActions, DeckInfo } from "deck_state.slint";
 import { PadTab } from "deck_widgets.slint";
 import { InstrumentsUi } from "instruments.slint";
 
@@ -431,29 +431,38 @@ component KeyPad inherits PadFace {
     }
 }
 
-// A hot cue: its time (a saved loop says Loop) over a line in its
+// A hot cue: its name, else its time (a saved loop says Loop), over a line in its
 // color, or only a dark line while it isn't set (pressing sets it).
-// Shift + press deletes a set cue, as on controllers.
+// Shift + press deletes a set cue, as on controllers; right-click names it.
 export component HotcueCell inherits PadFace {
     in property <string> group;
     in property <int> number;
+    in property <int> deck;
+    property <string> name: CueNames.names[deck * 16 + number - 1];
     property <int> index: Controls.resolve(group, "hotcue_" + number + "_activate");
     property <int> clear-index: Controls.resolve(group, "hotcue_" + number + "_clear");
     // The press under way is deleting the cue rather than playing it.
     property <bool> clearing;
+    // Its name is being typed in (right-click a set pad).
+    property <bool> editing;
     property <bool> set: Controls.value(Controls.resolve(group, "hotcue_" + number + "_enabled"), Controls.tick) > 0;
     property <float> seconds: Controls.value(Controls.resolve(group, "hotcue_" + number + "_position"), Controls.tick);
     // A saved loop (hotcue type 4, as in Mixxx).
     property <bool> is-loop: Controls.value(Controls.resolve(group, "hotcue_" + number + "_type"), Controls.tick) == 4;
     property <int> minutes: floor(seconds / 60);
     property <int> secs: floor(mod(seconds, 60));
-    text: (is-loop ? "Loop " : "") + minutes + ":" + (secs < 10 ? "0" : "") + secs;
+    // Its name when it has one, else its time.
+    text: name != "" ? name : (is-loop ? "Loop " : "") + minutes + ":" + (secs < 10 ? "0" : "") + secs;
     empty: !set;
     lit: set && touch.pressed;
     hover: touch.has-hover;
     pressed: touch.pressed;
     touch := TouchArea {
         pointer-event(e) => {
+            if e.button == PointerEventButton.right && e.kind == PointerEventKind.down && set {
+                editing = true;
+                return;
+            }
             if e.button != PointerEventButton.left && e.kind != PointerEventKind.cancel {
                 return;
             }
@@ -478,6 +487,40 @@ export component HotcueCell inherits PadFace {
         }
     }
     MapMark { key: root.group + ",hotcue_" + root.number + "_activate"; }
+    if editing: Rectangle {
+        background: Theme.pad-fill-empty;
+        border-width: 1px;
+        border-color: Theme.lilac;
+        TextInput {
+            x: 6px;
+            width: parent.width - 12px;
+            text: root.name;
+            color: Theme.text;
+            font-size: 12px;
+            vertical-alignment: center;
+            single-line: true;
+            init => {
+                self.focus();
+                self.select-all();
+            }
+            accepted => {
+                CueNames.rename(root.deck, root.number - 1, self.text);
+                root.editing = false;
+            }
+            key-pressed(e) => {
+                if e.text == Key.Escape {
+                    root.editing = false;
+                    return accept;
+                }
+                reject
+            }
+            changed has-focus => {
+                if !self.has-focus {
+                    root.editing = false;
+                }
+            }
+        }
+    }
 }
 
 // One press-and-release part of a LoopStepper.
@@ -917,6 +960,7 @@ component PadPage inherits VerticalLayout {
                     horizontal-stretch: 1;
                     for i in 4: HotcueCell {
                         group: group;
+                        deck: deck;
                         flush: root.flush;
                         number: cue-bank * 8 + row * 4 + i + 1;
                         tint: Theme.hotcues[cue-bank * 8 + row * 4 + i];

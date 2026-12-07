@@ -1,0 +1,131 @@
+# Design
+
+## Decisions (2026-12-06)
+
+- The word is **Skins**, as in VirtualDJ and Mixxx.
+- Skins that ship with openDJ, and skins listed by openDJ, have original looks. Some may come later as add-ons, but none modelled on another DJ app.
+- openDJ Studio gets its own skins in the same format (`app = "studio"`), because most of its widgets differ from openDJ's.
+- Colour scheme files (issue #921) are the first part of this change, not a format of their own.
+- After comparing REAPER, Kodi, BetterDiscord/Vencord, VS Code, Zed, Obsidian, Ableton Live and Winamp, v1.0 also gets base colours, light/dark pairs with preferred skins, My tweaks, Inspect, stable token names with a reference page, safe start, and every native window covered.
+
+## Principles
+
+1. **Override, never copy.** Every skin starts from Dark or Light (and, from layer 4, a built-in layout) and lists only what it changes, so openDJ updates reach old skins.
+2. **One action language.** From layer 4, buttons and menus in a skin run openDJscript, the same lines keyboard shortcuts and controller mappings use.
+3. **Parts, not pixels.** Skins place and style openDJ's real parts (deck waveform, pads, jog, mixer strip, library), so a skin never loses a feature. Waveforms and jogs stay native GPU drawing, styled by tokens.
+4. **Typed and checked.** Every file has a JSON Schema; `opendj skin validate` reports problems with their line before a skin loads.
+5. **Safe to share.** Skins hold no programs.
+6. **Versioned.** `skin_api` in the manifest. A renamed token or part keeps its old name as an alias for one major version, and the validator warns.
+
+## Package
+
+```
+Midnight.opendjskin            zip, or a plain folder in Skins/
+  skin.toml                    manifest and options
+  schemes/dark.toml            colour and style token overrides
+  schemes/blue.toml
+  previews/dark.png            shown in Settings
+  icons/play.svg               layer 3: replaces the built-in icon of that name
+  knobs/face.svg               layer 3
+  fonts/Inter-Tabular.ttf      layer 3, OFL fonts only
+  layouts/performance.toml     layer 4
+  widgets/phase_meter.slint    layer 5
+```
+
+## Layers
+
+| Layer | What a skin can change | Change |
+| --- | --- | --- |
+| 1 Colours | Any `Theme` colour token by name, deck and cue colours, the accent | add-skin-format (v1.0) |
+| 2 Style | Corner radius, ring and arc widths, pill fill, font size steps | add-skin-format (v1.0) |
+| 3 Assets | Icons, knob faces, fader caps, jog rings and fonts by slot name, with built-in fallbacks | later change (v1.x) |
+| 4 Layouts | Start from a built-in layout, then show, hide, move or resize parts in named slots; buttons run openDJscript; typed options shown in Settings | later change (v1.x), building on add-layout-customization |
+| 5 Widgets | `.slint` files loaded with `slint-interpreter`, using only a small public skin API (Deck, Mixer, Library and FX globals plus openDJscript) | after 1.0 |
+
+## Files
+
+```toml
+# skin.toml
+id = "io.github.someone.midnight"
+name = "Midnight"
+version = "1.2.0"
+author = "someone"
+license = "CC-BY-SA-4.0"
+skin_api = 1
+app = "opendj"
+base = "dark"
+schemes = ["schemes/dark.toml", "schemes/blue.toml"]
+previews = ["previews/dark.png"]
+
+# Options are read from layer 4 on; layers 1-2 ignore them.
+[options.show_fx]
+label = "FX panel"
+type = "bool"
+default = false
+```
+
+```toml
+# schemes/blue.toml
+name = "Blue"
+base = "dark"
+appearance = "dark"
+
+[base-colors]          # about 15; every other token is derived from these
+background = "#0d0f14"
+panel = "#14161c"
+text = "#e8eaf0"
+accent = "#5aa0ff"
+
+[colors]               # optional: any full token name, applied last
+list-selection = "#2f5fa8"
+
+[style]
+radius = 2
+knob-arc-width = 2.5
+```
+
+- Token names are the `Theme` property names in `crates/app/ui/theme.slint`. The token table in Rust is the one list of them; the JSON Schema and **Make a copy** are generated from it, so they can't drift.
+- A scheme's `base` can differ from the skin's (a skin can have a dark and a light scheme).
+- Unknown names, wrong value types and bad colours are warnings: the rest of the scheme applies.
+- The chosen skin and scheme are saved as `skin = "<id>"` and `skin_scheme = "<name>"`. If the skin is gone at start, openDJ falls back to Dark or Light, whichever was the skin's base.
+- The accent picker still works on top of a skin: a picked accent wins over the scheme's, and **Skin accent** goes back to it.
+
+## Base colours and derived tokens
+
+- The token table gives each token either a fixed value or a rule from a base colour: the base itself, a lightness step, a mix of two bases, or an alpha. The accent rules from add-accent-color are the first of these.
+- Dark and Light are written as base colours plus rules, and the table keeps a pinned value where a rule can't reproduce today's colour exactly, so neither changes by a pixel.
+- Order: base, scheme base colours, derived tokens, scheme `[colors]`, then My tweaks.
+
+## My tweaks
+
+- One file, `Skins/my-tweaks.toml`, with `[all]` for every skin and `["<skin id>"]` sections for one skin; each holds `[base-colors]`, `[colors]` and `[style]` like a scheme. Settings edits it; a value set to `"default"` goes back to the skin's.
+- Brightness, Contrast and Tint (hue and amount) apply to the final colours, except deck, cue and waveform colours, which only follow Brightness.
+- The accent picker writes the accent in `[all]`.
+
+## Preferred skins
+
+- Settings keeps four choices: Dark, Light, High contrast dark, High contrast light, each a skin and scheme (defaults: built-in Dark and Light; the high-contrast slots fall back to them).
+- Match system picks Dark or Light from the OS, and the high-contrast slot when the OS asks for more contrast.
+
+## Inspect
+
+- Settings › Layouts has **Inspect skin**; while on, hovering shows a small card with the part's token names and current values, and a click copies them. It runs from a token map built with the UI, so it costs nothing while off.
+
+## Safe start
+
+- Holding Shift while openDJ starts, or `opendj --default-skin`, opens with the built-in Dark and a note in Settings; the saved choice is kept for the next normal start.
+
+## Coverage
+
+- Every native window reads `Theme`: main window, Settings, dialogs, Controller Editor and the mini player. Slint `LineEdit` colours are set from tokens through `Palette`.
+- The phone remote pages get the base appearance and the accent only.
+
+## Loading
+
+- At start and when the window regains focus, openDJ lists `Skins/`: folders with a `skin.toml`, and `.opendjskin` zips (read in memory, never unpacked).
+- A zip over 20 MB, or a file in it with `..` or an absolute path, is refused with a warning.
+- Rust parses the active scheme over the base table and sets every `Theme` token in one pass.
+
+## Validator
+
+`opendj skin validate <folder or .opendjskin>` prints one line per problem, `file:line: message`, and exits 1 on errors (unreadable files, missing `id`, `name`, `license` or `skin_api`) and 0 on warnings only. Warnings: unknown token or field, a renamed token (with its new name), wrong type, text under 4.5:1 against its background, a preview over 2 MB. The same check runs when Settings loads a skin.
