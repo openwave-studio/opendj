@@ -136,6 +136,15 @@ Session gets a long chip on the far right, as wide as the side panel:
 
 With nothing to show, the Live Bar is hidden.
 
+### The Session on a deck
+
+The **▾** beside the Session chip plays the Session on a deck: **Play on
+Deck 1** to **4**. The Session then goes through that deck's channel, with
+its EQ, filter, effects, fader and meter, and its own channel goes quiet, so
+it is never heard twice. A deck with a track on it unloads it first. One
+deck plays the Session at a time: picking another deck moves it there.
+**Unload deck** gives the Session its own channel back.
+
 ## Your layouts
 
 The layout menu offers only **your layouts**. At first that's Player,

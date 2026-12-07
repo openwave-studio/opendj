@@ -21,3 +21,10 @@ Switching layout SHALL NOT stop, mute or unload any deck, input or the Session; 
 #### Scenario: 4-Deck to 2-Deck
 - **WHEN** decks 3 and 4 play and the DJ picks 2-Deck
 - **THEN** both keep playing and show as chips in the Live Bar
+
+### Requirement: Session mix on a deck
+A deck SHALL play the Session mix through its own channel (`[ChannelN],live_input` = 15), with the deck's EQ, filter, effects, fader and meter, while the Session's own channel is quiet. One deck at a time SHALL play it: picking it on another deck SHALL move it. Unloading the deck SHALL give the Session its own channel back. The Live Bar's Session chip SHALL offer Play on Deck 1 to 4.
+
+#### Scenario: Session on deck 2
+- **WHEN** the Session plays and the DJ picks Play on Deck 2
+- **THEN** deck 2's track unloads, the Session is heard through deck 2's fader only, and deck 2 shows "Session"

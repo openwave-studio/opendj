@@ -26,7 +26,7 @@ use crate::gridfit::GridMode;
 use crate::groove::{pick_source, GrooveBox};
 use crate::inputs::{
     Ducker, Input, InputFeed, Routing, AUXILIARIES, INSTRUMENT, INSTRUMENTS, MICROPHONE, MIXER,
-    NUM_INPUTS, SESSION,
+    NUM_INPUTS, SESSION, SESSION_LIVE,
 };
 use crate::key::{self, Key};
 use crate::keyshift::{transpose_factor, KeyShifter, MAX_RATE};
@@ -1431,7 +1431,7 @@ impl Engine {
                 }
                 // An untouched trim is set from what it first plays; the
                 // Mixer's strips have trims of their own.
-                if d.c.live_trim.get() == 0.0 && live != MIXER {
+                if d.c.live_trim.get() == 0.0 && live != MIXER && live != SESSION_LIVE {
                     d.auto_trim.arm();
                 } else {
                     d.auto_trim.disarm();
@@ -2409,7 +2409,9 @@ impl Engine {
                 0
             }
         });
-        let live_on = source_on.map(|v| if v == MIXER { 0 } else { v });
+        // 1 + the input each deck plays on its own (the Session's
+        // `SESSION_LIVE` too), 0 for none or the Mixer.
+        let live_on = source_on.map(|v| crate::inputs::live_input_source(v).map_or(0, |i| i + 1));
         // Decks playing the Mixer: the auxiliary channels summed, each
         // strip at its own level (one deck at a time, see `live_inputs`).
         let mixer_on = source_on.map(|v| v == MIXER);

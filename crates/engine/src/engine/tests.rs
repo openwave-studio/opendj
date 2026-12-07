@@ -4714,6 +4714,52 @@ fn the_session_plays_on_its_own_channel() {
 }
 
 #[test]
+fn a_deck_plays_the_session_mix_through_its_channel() {
+    use crate::inputs::{SessionSource, SESSION_LIVE};
+    struct Steady;
+    impl SessionSource for Steady {
+        fn render(&mut self, out: &mut [[f32; 2]]) {
+            out.fill([0.25; 2]);
+        }
+    }
+    let (reg, mut engine, _input) = setup();
+    let ses = |k: &str| reg.get("[Session1]", k).unwrap();
+    let ch = |d: usize, k: &str| reg.get(&format!("[Channel{d}]"), k).unwrap();
+    engine.set_session(Some(Box::new(Steady)));
+    ses("main_mix").set_bool(true);
+    run(&mut engine, 0.05);
+    assert!(run(&mut engine, 0.2) > 0.1);
+    // On deck 2 it plays through the deck: the deck's fader is its level,
+    // and its own channel is quiet (the Session isn't heard twice).
+    ch(2, "live_input").set(SESSION_LIVE as f64);
+    run(&mut engine, 0.05);
+    assert_eq!(ch(2, "live_input").get(), SESSION_LIVE as f64);
+    assert!(run(&mut engine, 0.2) > 0.1, "the Session plays on deck 2");
+    assert!(ch(2, "vu_meter").get() > 0.1);
+    // No auto trim: the Session has its own levels.
+    assert_eq!(ch(2, "live_trim").get(), 0.0);
+    ch(2, "volume").set(0.0);
+    run(&mut engine, 0.1);
+    assert!(
+        run(&mut engine, 0.2) < 1e-4,
+        "the deck's fader turns it down"
+    );
+    // Picked on deck 3, it leaves deck 2.
+    ch(2, "volume").set(1.0);
+    ch(3, "live_input").set(SESSION_LIVE as f64);
+    run(&mut engine, 0.05);
+    assert_eq!(ch(2, "live_input").get(), 0.0);
+    assert!(run(&mut engine, 0.2) > 0.1);
+    // Off the deck, back on its own channel.
+    ch(3, "live_input").set(0.0);
+    run(&mut engine, 0.1);
+    assert!(run(&mut engine, 0.2) > 0.1);
+    ses("volume").set(0.0);
+    run(&mut engine, 0.1);
+    assert!(run(&mut engine, 0.2) < 1e-4);
+}
+
+#[test]
 fn a_mixer_channel_plays_the_mixer_decks_groove_box() {
     use crate::inputs::{AUXILIARIES, MIXER};
     let (reg, mut engine, _input) = setup();

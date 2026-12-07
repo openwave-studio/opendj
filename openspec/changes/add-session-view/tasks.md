@@ -5,7 +5,7 @@
 - [x] 1.1 The Session channel: a source that renders on its own real-time thread, one block ahead, into a channel with its own fader, EQ, effect units and cue; silence on a late block, never a wait
 - [x] 1.2 Follows the leading tempo and beat (master deck, Link, clock in); its own tempo with nothing playing
 - [x] 1.3 Opening a Live set (.als) into the Session (File › Open Live Set…), with its recordings, kits and samples
-- [ ] 1.4 A deck can play the Session, as it plays the Groove Box (`add-live-bar` 2.2)
+- [x] 1.4 A deck can play the Session, as it plays the Groove Box (`add-live-bar` 2.2)
 - [ ] 1.5 A set's plug-in instruments and effects play in the Session, in helper processes
 - [ ] 1.6 One Session track's audio on a deck, with the deck's FX, sync, key and BPM matching and waveform (1.4 sends the Session's main out instead; `add-live-bar` 2.3)
 

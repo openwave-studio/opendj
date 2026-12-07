@@ -90,12 +90,28 @@ pub const AUXILIARIES: [usize; NUM_AUXILIARIES] = [
 /// `[ChannelN],live_input` for the Mixer: the deck plays the auxiliary
 /// channels, the Mixer's strips, summed (see [`Routing::Mixer`]). After the
 /// inputs' own values, 1 + each input, as it was before the Session came:
-/// saved decks and mappings keep it. No deck plays the Session yet, so its
-/// value is the Mixer's; the instruments after it have their own.
+/// saved decks and mappings keep it. So the Session's own value is
+/// [`SESSION_LIVE`]; the instruments after it have their own.
 pub const MIXER: usize = 11;
 const _: () = assert!(MIXER == SESSION + 1);
-/// The highest `live_input`: the last instrument.
-pub const MAX_LIVE_INPUT: usize = INSTRUMENT_4 + 1;
+/// `[ChannelN],live_input` for the Session mix: the deck plays
+/// `[Session1]` through its own channel, which goes quiet meanwhile. Not
+/// 1 + [`SESSION`], which is the Mixer's (see [`MIXER`]), so after the
+/// instruments.
+pub const SESSION_LIVE: usize = INSTRUMENT_4 + 2;
+/// The highest `live_input`: the Session.
+pub const MAX_LIVE_INPUT: usize = SESSION_LIVE;
+
+/// The input a deck's `live_input` plays, if it plays one on its own (not
+/// the Mixer, which sums several).
+pub const fn live_input_source(live: usize) -> Option<usize> {
+    match live {
+        0 | MIXER => None,
+        SESSION_LIVE => Some(SESSION),
+        l if l <= NUM_INPUTS => Some(l - 1),
+        _ => None,
+    }
+}
 
 /// The Session's sound: openDJ Studio's engine, which the app runs on a
 /// real-time thread of its own (`opendj-studio-engine`), so a heavy set
