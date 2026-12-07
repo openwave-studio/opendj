@@ -84,6 +84,11 @@ fn follows(name: &str, c: Color, builtin: &HashMap<&str, Color>) -> Option<&'sta
     if fixed(name) {
         return None;
     }
+    // A base's own token follows that base only, so an unset base (say
+    // danger) keeps its colour when a nearby one (deck 2) moves.
+    if let Some((b, _)) = BASES.iter().find(|(_, t)| *t == name) {
+        return Some(b);
+    }
     let s = c.to_oklch();
     // Pure black or white veils (shadows, scrims, highlights) stay as they are.
     if c.alpha() < 255 && s.chroma < 0.01 && (s.lightness < 0.02 || s.lightness > 0.98) {

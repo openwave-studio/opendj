@@ -8,7 +8,7 @@ cd "$(dirname "$0")"
 
 rm -rf dist
 mkdir -p dist
-cp -R index.html 404.html _redirects favicon.ico style.css home.css site.css main.js site.js _headers assets tutorials about releases privacy stats gear schema \
+cp -R index.html 404.html _redirects favicon.ico style.css home.css site.css main.js site.js _headers assets tutorials about releases privacy stats gear skins schema \
   download faq community make apps credits features dist/
 # Every page gets the shared top bar and footer (partials/), and the apps
 # directory and credits pages their cards (apps/apps.json, credits/credits.json).

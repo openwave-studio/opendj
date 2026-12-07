@@ -1,0 +1,192 @@
+//! `opendj-skin` for opendj.app: the skin gallery's upload Function
+//! (website/functions/api/skins) checks every `.opendjskin` with the same
+//! reader and checks as `opendj skin validate`, and gets the colours it
+//! draws the skin's previews with.
+//!
+//! Build with `scripts/build_skin_wasm.sh`. The module has no imports and a
+//! plain C interface, so it runs in a Cloudflare Function without
+//! wasm-bindgen:
+//!
+//! - `alloc(len) -> ptr` and `dealloc(ptr, len)` for the input bytes;
+//! - `check(ptr, len) -> len` reads a `.opendjskin` (a zip) and returns the
+//!   length of its JSON report, which `report_ptr()` points at until the
+//!   next call.
+
+use opendj_skin::{builtin, resolve_style, resolve_with, Skin, BASES, LILAC, NAMES, STYLE_NAMES};
+use serde_json::{json, Map, Value};
+
+/// Tokens the gallery's drawn previews use, beside the base colours.
+pub const PREVIEW: [&str; 16] = [
+    "background",
+    "panel",
+    "card",
+    "panel-raised",
+    "pill",
+    "border",
+    "text",
+    "text-dim",
+    "accent",
+    "selection",
+    "deck1",
+    "deck2",
+    "deck3",
+    "deck4",
+    "wave-well",
+    "knob-arc",
+];
+
+fn hex(c: slint::Color) -> String {
+    let s = format!("#{:02x}{:02x}{:02x}", c.red(), c.green(), c.blue());
+    if c.alpha() == 255 {
+        s
+    } else {
+        format!("{s}{:02x}", c.alpha())
+    }
+}
+
+/// The report on one upload: whether it can be published, its errors and
+/// warnings, its manifest, and each scheme's colours for the previews.
+pub fn report(bytes: &[u8]) -> Value {
+    match opendj_skin::load_zip_bytes(bytes) {
+        Ok(skin) => described(&skin),
+        Err(e) => json!({ "ok": false, "errors": [e], "warnings": [] }),
+    }
+}
+
+fn described(skin: &Skin) -> Value {
+    let schemes: Vec<Value> = skin
+        .schemes
+        .iter()
+        .map(|sc| {
+            let colors = resolve_with(builtin(), sc.light, LILAC, &sc.over);
+            // The accent isn't a token in the table: it's the scheme's own.
+            let accent = sc.over.base.get("accent").copied().unwrap_or(LILAC);
+            let at = |n: &str| {
+                if n == "accent" {
+                    return Some(hex(accent));
+                }
+                NAMES.iter().position(|x| *x == n).map(|i| hex(colors[i]))
+            };
+            let bases: Map<String, Value> = BASES
+                .iter()
+                .filter_map(|(b, t)| Some((b.to_string(), Value::from(at(t)?))))
+                .collect();
+            let preview: Map<String, Value> = PREVIEW
+                .iter()
+                .filter_map(|t| Some((t.to_string(), Value::from(at(t)?))))
+                .collect();
+            let style = resolve_style(&sc.over.style);
+            let style: Map<String, Value> = STYLE_NAMES
+                .iter()
+                .zip(style)
+                .map(|(n, v)| (n.to_string(), json!(v)))
+                .collect();
+            let low: Vec<Value> = opendj_skin::low_contrast(&colors)
+                .into_iter()
+                .map(|(t, b, r)| json!({ "text": t, "on": b, "ratio": (r * 10.0).round() / 10.0 }))
+                .collect();
+            json!({
+                "name": sc.name,
+                "base": if sc.light { "light" } else { "dark" },
+                "bases": bases,
+                "preview": preview,
+                "style": style,
+                "low_contrast": low,
+                "sets": sc.over.base.len() + sc.over.colors.len() + sc.over.style.len(),
+            })
+        })
+        .collect();
+    json!({
+        "ok": true,
+        "errors": [],
+        "warnings": skin.warnings,
+        "id": skin.id,
+        "name": skin.name,
+        "version": skin.version,
+        "author": skin.author,
+        "description": skin.description,
+        "license": skin.license,
+        "app": skin.app,
+        "base": if skin.light { "light" } else { "dark" },
+        "skin_api": opendj_skin::SKIN_API,
+        "schemes": schemes,
+        "previews": skin.previews,
+    })
+}
+
+#[no_mangle]
+pub extern "C" fn alloc(len: usize) -> *mut u8 {
+    let mut buf = Vec::<u8>::with_capacity(len.max(1));
+    let ptr = buf.as_mut_ptr();
+    std::mem::forget(buf);
+    ptr
+}
+
+/// # Safety
+/// `ptr` and `len` must come from [`alloc`].
+#[no_mangle]
+pub unsafe extern "C" fn dealloc(ptr: *mut u8, len: usize) {
+    drop(Vec::from_raw_parts(ptr, 0, len.max(1)));
+}
+
+static REPORT: std::sync::Mutex<Vec<u8>> = std::sync::Mutex::new(Vec::new());
+
+/// # Safety
+/// The buffer must be `len` bytes written after [`alloc`].
+#[no_mangle]
+pub unsafe extern "C" fn check(ptr: *const u8, len: usize) -> usize {
+    let bytes = std::slice::from_raw_parts(ptr, len);
+    let mut kept = REPORT.lock().unwrap_or_else(|e| e.into_inner());
+    *kept = report(bytes).to_string().into_bytes();
+    kept.len()
+}
+
+/// The last report [`check`] wrote.
+#[no_mangle]
+pub extern "C" fn report_ptr() -> *const u8 {
+    REPORT.lock().unwrap_or_else(|e| e.into_inner()).as_ptr()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::io::Write;
+
+    fn zip(files: &[(&str, &str)]) -> Vec<u8> {
+        let mut buf = std::io::Cursor::new(Vec::new());
+        let mut z = zip::ZipWriter::new(&mut buf);
+        for (n, t) in files {
+            z.start_file(*n, zip::write::SimpleFileOptions::default())
+                .unwrap();
+            z.write_all(t.as_bytes()).unwrap();
+        }
+        z.finish().unwrap();
+        buf.into_inner()
+    }
+
+    #[test]
+    fn reads_a_sample_skin() {
+        let files = opendj_skin::bundled_files("opendj.nocturne").unwrap();
+        let r = report(&zip(files));
+        assert_eq!(r["ok"], true, "{r}");
+        assert_eq!(r["id"], "opendj.nocturne");
+        assert_eq!(r["schemes"].as_array().unwrap().len(), 2);
+        assert_eq!(r["schemes"][0]["bases"]["accent"], "#5ce1b5");
+        assert_eq!(r["schemes"][0]["preview"]["background"], "#0a0f1a");
+    }
+
+    #[test]
+    fn refuses_a_skin_without_a_licence() {
+        let r = report(&zip(&[(
+            "skin.toml",
+            "id = \"a\"\nname = \"A\"\nskin_api = 1\n",
+        )]));
+        assert_eq!(r["ok"], false);
+        assert_eq!(r["errors"][0], "skin.toml: no license");
+    }
+
+    #[test]
+    fn refuses_what_is_not_a_zip() {
+        assert_eq!(report(b"hello")["ok"], false);
+    }
+}

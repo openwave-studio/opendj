@@ -239,4 +239,16 @@ mod tests {
         }
         assert_eq!(skins.iter().map(|s| s.schemes.len()).sum::<usize>(), 4);
     }
+
+    #[test]
+    fn an_unset_base_keeps_its_colour() {
+        let before = resolve(builtin(), false, LILAC);
+        let mut over = crate::Overrides::default();
+        over.base
+            .insert("deck-2".into(), Color::from_rgb_u8(0x7a, 0xa2, 0xff));
+        let after = resolve_with(builtin(), false, LILAC, &over);
+        let at = |n: &str| NAMES.iter().position(|x| *x == n).unwrap();
+        assert_eq!(after[at("danger")], before[at("danger")]);
+        assert_eq!(after[at("health-clear")], before[at("health-clear")]);
+    }
 }

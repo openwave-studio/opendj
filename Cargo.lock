@@ -8527,6 +8527,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "opendj-skin-wasm"
+version = "0.1.0"
+dependencies = [
+ "opendj-skin",
+ "serde_json",
+ "slint",
+ "zip 9.4.2",
+]
+
+[[package]]
 name = "opendj-studio"
 version = "0.9.8-dev"
 dependencies = [
