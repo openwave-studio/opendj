@@ -483,3 +483,75 @@ value. They follow the nearest base colour like the others.
 | `f-ffffffd8` | `#ffffffd8` | `#ffffffd8` |
 | `f-ffffffe0` | `#ffffffe0` | `#ffffffe0` |
 | `f-ffffffe6` | `#ffffffe6` | `#ffffffe6` |
+
+## openDJ Studio
+
+A skin with `app = "studio"` in skin.toml styles openDJ Studio. It uses
+the same base colours, except the deck colours, over Studio's own tokens.
+Studio is Dark only.
+
+| Token | Base colour | Dark |
+| --- | --- | --- |
+| `bg` | `background` | `#101112` |
+| `panel` | `panel` | `#161819` |
+| `panel-2` | `raised` | `#1b1d1f` |
+| `slot` |  | `#1e2022` |
+| `slot-hover` |  | `#26292b` |
+| `line` | `line` | `#2a2d30` |
+| `text` | `text` | `#e8e8ea` |
+| `dim` | `muted-text` | `#8b8d91` |
+| `faint` |  | `#55585c` |
+| `accent` | `accent` | `#b69cff` |
+| `accent-dark` |  | `tint(#8c72d9)` |
+| `select` | `selection` | `#4a4a4d` |
+| `playing` | `good` | `#7ee08a` |
+| `queued` | `warning` | `#ffd166` |
+| `effect` | `cue` | `#ff9f5a` |
+| `midi-fx` |  | `#ffd166` |
+| `return-a` |  | `#8c72d9` |
+| `return-b` |  | `#5d8cc9` |
+| `on-text` |  | `#101112` |
+| `on-text-dim` |  | `alpha(on-text, 0.6)` |
+| `on-text-soft` |  | `alpha(on-text, 0.8)` |
+| `row` |  | `#161819` |
+| `row-alt` |  | `#101112` |
+| `row-selected-text` |  | `#ffffff` |
+| `row-selected-dim` |  | `#ffffffcc` |
+| `well` |  | `#0b0c0d` |
+| `arrange-bg` |  | `#0c0d0e` |
+| `arrange-ruler` |  | `#141517` |
+| `tick` |  | `#2a2d30` |
+| `tick-major` |  | `#3a3d42` |
+| `lane` |  | `#121315` |
+| `lane-head` |  | `#1b1d1f` |
+| `clip-off` |  | `#2a2b2e` |
+| `clip-off-bar` |  | `#3a3b3e` |
+| `playhead` |  | `#ffffff` |
+| `solo` |  | `#5d8cc9` |
+| `solo-bright` |  | `#5aa9e6` |
+| `arm` |  | `#e85d5d` |
+| `danger` | `danger` | `#ff6b6b` |
+| `recording` |  | `#d0453a` |
+| `meter-low` |  | `#4fc36a` |
+| `button-light` |  | `#c9cacd` |
+| `loop-on` |  | `#d9d9dc` |
+| `nav-text` |  | `#c4c5c8` |
+| `popup-border` |  | `#3a3d41` |
+| `shadow` |  | `#00000080` |
+| `shade` |  | `#000000a0` |
+| `veil` |  | `#101112a0` |
+| `veil-strong` |  | `#101112aa` |
+| `piano-key-white` |  | `#e3e1ea` |
+| `piano-key-black` |  | `#2a2c2f` |
+| `piano-key-line` |  | `#121314` |
+| `grid-bg` | `waveform-bg` | `#141516` |
+| `grid-row` |  | `#1b1d1f` |
+| `grid-row-black` |  | `#161718` |
+| `grid-root` |  | `tint(#221f2b)` |
+| `grid-shade` |  | `#00000050` |
+| `grid-line` |  | `#1f2123` |
+| `grid-beat` |  | `#2a2d30` |
+| `grid-bar` |  | `#3b3e42` |
+| `note-edge` |  | `#00000073` |
+| `note-selected` |  | `#ffffff` |
+| `velocity-bg` |  | `#131415` |

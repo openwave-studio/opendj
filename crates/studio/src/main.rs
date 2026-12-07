@@ -31,6 +31,7 @@ mod rack_ui;
 mod samples;
 mod scanned;
 mod settings;
+mod skin;
 mod tracklist_ui;
 
 use std::cell::{Cell, RefCell};
@@ -624,6 +625,7 @@ fn ui(
     let chosen = Rc::new(RefCell::new(chosen));
     let n = set.len();
     let window = AppWindow::new()?;
+    skin::install(&window);
     let monitor = remote.monitor.clone();
     let controls = Arc::new(Controls::new(
         &set,

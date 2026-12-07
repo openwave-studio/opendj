@@ -6,7 +6,7 @@
 //! scheme still applies; a missing or unreadable manifest refuses the skin.
 
 use crate::check::{line_of, renamed, scheme_contrast, MAX_PREVIEW};
-use crate::{builtin, parse_color, parse_value, Overrides, Value, BASES, STYLE_NAMES};
+use crate::{parse_color, parse_value, Overrides, Value, BASES, STYLE_NAMES};
 use std::collections::HashMap;
 use std::io::Read;
 use std::path::{Path, PathBuf};
@@ -69,7 +69,7 @@ enum Files {
 }
 
 /// The sample skins that come with openDJ, by file inside each.
-const BUNDLED: [&[(&str, &str)]; 3] = [
+const BUNDLED: [&[(&str, &str)]; 4] = [
     &[
         ("skin.toml", include_str!("../samples/ember/skin.toml")),
         (
@@ -95,14 +95,27 @@ const BUNDLED: [&[(&str, &str)]; 3] = [
             include_str!("../samples/nocturne/schemes/high-contrast.toml"),
         ),
     ],
+    &[
+        ("skin.toml", include_str!("../samples/ink/skin.toml")),
+        (
+            "schemes/ink.toml",
+            include_str!("../samples/ink/schemes/ink.toml"),
+        ),
+    ],
 ];
 
 /// The sample skins that come with openDJ (add-skin-format 2.7). Their
 /// `bundled` is set and `source` is empty.
 pub fn bundled() -> Vec<Skin> {
+    bundled_for("opendj")
+}
+
+/// The sample skins for an app, `opendj` or `studio`.
+pub fn bundled_for(app: &str) -> Vec<Skin> {
     BUNDLED
         .iter()
         .filter_map(|files| load_files(&Files::Embedded(files), Path::new("")).ok())
+        .filter(|s| s.app == app)
         .map(|mut s| {
             s.bundled = true;
             s
@@ -309,6 +322,14 @@ fn load_files(files: &Files, path: &Path) -> Result<Skin, String> {
         ));
     }
     let app = text_of("app").unwrap_or_else(|| "opendj".into());
+    if app != "opendj" && app != "studio" {
+        warnings.push(located(
+            "skin.toml",
+            line_of(&text, None, "app"),
+            &format!("app \"{app}\" is not opendj or studio"),
+        ));
+    }
+    let pal = crate::palette(&app);
     let light = match text_of("base").as_deref() {
         None | Some("dark") => false,
         Some("light") => true,
@@ -355,7 +376,15 @@ fn load_files(files: &Files, path: &Path) -> Result<Skin, String> {
     let mut schemes = Vec::new();
     for file in list("schemes") {
         match files.read(&file) {
-            Ok(text) => match parse_scheme(&text, light) {
+            Ok(text) => match parse_scheme_in(&pal, &text, light) {
+                Ok((s, _)) if s.light && !pal.light => warnings.push(located(
+                    &file,
+                    line_of(&text, None, "base"),
+                    &format!(
+                        "{}: openDJ Studio has no Light look yet; use base = \"dark\"",
+                        s.name
+                    ),
+                )),
                 Ok((s, w)) => {
                     warnings.extend(w.into_iter().map(|(l, m)| located(&file, l, &m)));
                     let line = line_of(&text, Some("colors"), "text").max(line_of(
@@ -364,7 +393,7 @@ fn load_files(files: &Files, path: &Path) -> Result<Skin, String> {
                         "text",
                     ));
                     warnings.extend(
-                        scheme_contrast(&s)
+                        scheme_contrast(&pal, &s)
                             .into_iter()
                             .map(|m| located(&file, line, &format!("{}: {m}", s.name))),
                     );
@@ -414,6 +443,15 @@ fn load_files(files: &Files, path: &Path) -> Result<Skin, String> {
 /// doesn't name its own. Returns the scheme and its warnings, each with the
 /// line it's on (0 when it has none).
 pub fn parse_scheme(text: &str, light: bool) -> Result<(Scheme, Vec<(usize, String)>), String> {
+    parse_scheme_in(&crate::palette("opendj"), text, light)
+}
+
+/// [`parse_scheme`] against an app's tokens and base colours.
+pub fn parse_scheme_in(
+    pal: &crate::Palette,
+    text: &str,
+    light: bool,
+) -> Result<(Scheme, Vec<(usize, String)>), String> {
     let doc: toml::Table = text.parse().map_err(|e: toml::de::Error| {
         let line = e
             .span()
@@ -443,17 +481,19 @@ pub fn parse_scheme(text: &str, light: bool) -> Result<(Scheme, Vec<(usize, Stri
         }
     };
     let mut over = Overrides::default();
-    let table = builtin();
+    let table = pal.table;
     for (k, v) in &doc {
         match k.as_str() {
             "name" | "base" | "appearance" | "description" => {}
             "base-colors" => {
                 for (b, v) in v.as_table().into_iter().flatten() {
-                    if !BASES.iter().any(|(n, _)| n == b) {
-                        w.push((
-                            at(Some("base-colors"), b),
-                            format!("unknown base colour {b}"),
-                        ));
+                    if !pal.bases.iter().any(|(n, _)| n == b) {
+                        let msg = if BASES.iter().any(|(n, _)| n == b) {
+                            format!("openDJ Studio doesn't use the base colour {b}")
+                        } else {
+                            format!("unknown base colour {b}")
+                        };
+                        w.push((at(Some("base-colors"), b), msg));
                         continue;
                     }
                     match v.as_str().and_then(parse_color) {
