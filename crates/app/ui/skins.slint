@@ -67,6 +67,8 @@ export global SkinsUi {
     callback tweak-remove(index: int);
     callback tweak-reset();
     callback open-tweaks();
+    // Closes Settings and starts Inspect skin.
+    callback inspect();
 }
 
 // A deck layout drawn in a skin's colours, like the gallery's previews.
@@ -427,6 +429,10 @@ export component SkinsPanel inherits VerticalLayout {
         }
         VerticalLayout {
             alignment: center;
+            SmallButton { text: "Inspect skin"; clicked => { SkinsUi.inspect(); } }
+        }
+        VerticalLayout {
+            alignment: center;
             SmallButton { text: "Make a copy"; clicked => { SkinsUi.make-copy(); } }
         }
         VerticalLayout {
@@ -459,5 +465,124 @@ export component SkinsPanel inherits VerticalLayout {
         color: Theme.text-dim;
         font-size: 11px;
         wrap: word-wrap;
+    }
+}
+
+// Inspect skin: the colour under the pointer and the tokens drawn in it,
+// from a picture of the window taken when it starts and after each click.
+export global SkinInspect {
+    in-out property <bool> on;
+    // "panel  #1a1a1c" lines; what a click copies.
+    in property <string> text;
+    in property <color> sample;
+    callback moved(x: length, y: length);
+    // Copied: take a fresh picture.
+    callback clicked();
+    callback ended();
+}
+
+export component InspectOverlay inherits Rectangle {
+    property <length> px;
+    property <length> py;
+    property <bool> copied;
+    fs := FocusScope {
+        init => { self.focus(); }
+        key-pressed(e) => {
+            if e.text == Key.Escape {
+                SkinInspect.on = false;
+                SkinInspect.ended();
+                return accept;
+            }
+            reject
+        }
+        TouchArea {
+            mouse-cursor: crosshair;
+            moved => {
+                root.px = self.mouse-x;
+                root.py = self.mouse-y;
+                root.copied = false;
+                SkinInspect.moved(self.mouse-x, self.mouse-y);
+            }
+            clicked => {
+                copy-field.select-all();
+                copy-field.copy();
+                root.copied = true;
+                SkinInspect.clicked();
+            }
+        }
+    }
+    // What a click copies, through the system clipboard.
+    copy-field := TextInput {
+        visible: false;
+        width: 0px;
+        height: 0px;
+        text: SkinInspect.text;
+    }
+    // The banner, top centre.
+    Rectangle {
+        x: (root.width - self.width) / 2;
+        y: 8px;
+        width: banner.preferred-width + 24px + 70px;
+        height: 32px;
+        border-radius: Theme.radius;
+        background: Theme.card;
+        border-width: 1px;
+        border-color: Theme.accent;
+        drop-shadow-blur: 8px;
+        drop-shadow-color: Theme.scrim;
+        banner := Text {
+            x: 12px;
+            text: "Inspect skin: point at anything to see its colour tokens. Click copies them. Esc ends.";
+            color: Theme.text;
+            font-size: 12px;
+            vertical-alignment: center;
+            height: parent.height;
+        }
+        SmallButton {
+            x: parent.width - self.width - 6px;
+            y: 3px;
+            text: "Done";
+            clicked => {
+                SkinInspect.on = false;
+                SkinInspect.ended();
+            }
+        }
+    }
+    // The card beside the pointer, kept inside the window.
+    if SkinInspect.text != "": Rectangle {
+        x: root.px + 16px + self.width > root.width ? root.px - 16px - self.width : root.px + 16px;
+        y: min(root.py + 16px, root.height - self.height - 4px);
+        width: max(160px, lines.preferred-width + 44px);
+        height: lines.preferred-height + 34px;
+        border-radius: Theme.radius;
+        background: Theme.card;
+        border-width: 1px;
+        border-color: Theme.border;
+        drop-shadow-blur: 8px;
+        drop-shadow-color: Theme.scrim;
+        Rectangle {
+            x: 10px;
+            y: 10px;
+            width: 14px;
+            height: 14px;
+            border-radius: Theme.corner(3px);
+            background: SkinInspect.sample;
+            border-width: 1px;
+            border-color: Theme.border;
+        }
+        lines := Text {
+            x: 32px;
+            y: 9px;
+            text: SkinInspect.text;
+            color: Theme.text;
+            font-size: 12px;
+        }
+        Text {
+            x: 32px;
+            y: parent.height - 20px;
+            text: root.copied ? "Copied" : "Click to copy";
+            color: Theme.text-dim;
+            font-size: 10px;
+        }
     }
 }
