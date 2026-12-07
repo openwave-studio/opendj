@@ -21,6 +21,13 @@ pub trait Effect: Send {
     fn midi_out(&self) -> &[Midi] {
         &[]
     }
+
+    /// A few numbers the plug-in shows on the deck, set by the last
+    /// [`Effect::process`] (openDJ FM: its algorithm and its operators'
+    /// glow, see [`crate::fm::READOUT`]). At most [`crate::shm::MAX_READOUT`].
+    fn readout(&self) -> &[f32] {
+        &[]
+    }
 }
 
 /// The part of a plugin that must stay on the helper's main thread
