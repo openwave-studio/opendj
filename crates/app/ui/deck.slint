@@ -8,10 +8,10 @@ import { Theme } from "theme.slint";
 import { Controls, HoverTip, SyncButton } from "controls.slint";
 import { TourMark } from "tourmark.slint";
 import { RemixPanel } from "remix.slint";
-import { InstrumentsUi } from "instruments.slint";
+import { GuitarUi, InstrumentsUi } from "instruments.slint";
 import { GrooveBox } from "deck_groove.slint";
 import { Header } from "deck_header.slint";
-import { InstrumentRack, LivePanel } from "deck_instrument.slint";
+import { GuitarRack, InstrumentRack, LivePanel } from "deck_instrument.slint";
 import { JogColumn } from "deck_jog.slint";
 import { LooperPanel } from "deck_looper.slint";
 import { LoopUnit, Pads, StemMixButtons } from "deck_pads.slint";
@@ -230,7 +230,9 @@ export component Deck inherits Rectangle {
             // with play and CUE under it beside the mixer. Deck B is the mirror image.
             if mixer-groove-shown: GrooveBox { x: 4px; y: 4px; width: parent.width - 8px; height: parent.height - 8px; deck: deck; group: group; tint: tint; }
             // An instrument plugin, ready: its rack.
-            if plugin && plugin-ready: InstrumentRack { inst: root.inst; x: 6px; y: 6px; width: parent.width - 12px; height: parent.height - 12px; group: group; }
+            // The guitar (first slot only): its tuner, pedalboard and scope.
+            if plugin && plugin-ready && inst == 0 && GuitarUi.playing(): GuitarRack { x: 6px; y: 6px; width: parent.width - 12px; height: parent.height - 12px; group: group; }
+            if plugin && plugin-ready && !(inst == 0 && GuitarUi.playing()): InstrumentRack { inst: root.inst; x: 6px; y: 6px; width: parent.width - 12px; height: parent.height - 12px; group: group; }
             if live > 0 && !mixer-groove-shown && !(plugin && plugin-ready): LivePanel { x: mixer ? 4px : 8px; y: mixer ? 4px : 8px; width: parent.width - (mixer ? 8px : 16px); height: parent.height - (mixer ? 8px : 16px); live: mixer-keys ? 3 : live; titled: plugin; group: group; tint: tint; }
             // The flush deck: the tempo column, the pad block and the bar
             // under both, edge to edge with 1px lines; the jog with Play

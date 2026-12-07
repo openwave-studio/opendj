@@ -768,6 +768,34 @@ pub fn set_controller_decks(choices: &HashMap<String, DeckChoice>) {
     });
 }
 
+/// The kind picked for each mapping in the Controller Editor (Keys, Pads,
+/// …), by the mapping's file name; mappings keeping their own aren't kept.
+pub fn controller_kinds() -> HashMap<String, opendj_controllers::browse::Category> {
+    load()["controller_kinds"]
+        .as_object()
+        .map(|m| {
+            m.iter()
+                .filter_map(|(k, v)| {
+                    Some((
+                        k.clone(),
+                        opendj_controllers::browse::Category::from_slug(v.as_str()?)?,
+                    ))
+                })
+                .collect()
+        })
+        .unwrap_or_default()
+}
+
+pub fn set_controller_kinds(kinds: &HashMap<String, opendj_controllers::browse::Category>) {
+    save(|v| {
+        v["controller_kinds"] = kinds
+            .iter()
+            .map(|(k, c)| (k.clone(), json!(c.slug())))
+            .collect::<serde_json::Map<_, _>>()
+            .into();
+    });
+}
+
 /// The MIDI keyboard (its port name) and channel (1 to 16) that play the
 /// instrument; none and 0 for any.
 pub fn instrument_midi_from() -> (Option<String>, u8) {

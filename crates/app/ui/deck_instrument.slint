@@ -3,7 +3,7 @@
 import { Theme } from "theme.slint";
 import { Caption, ControlButton, ControlKnob, Controls, HoverTip, KnobTip } from "controls.slint";
 import { StepperPill } from "pills.slint";
-import { HardwareUi, InstrumentsUi, KnobLabel, LiveIcon } from "instruments.slint";
+import { GuitarUi, HardwareUi, InstrumentsUi, KnobLabel, LiveIcon } from "instruments.slint";
 import { LineEdit } from "std-widgets.slint";
 import { ListView } from "scroll.slint";
 import { BarLabel } from "deck_looper.slint";
@@ -1641,6 +1641,402 @@ component KnobPageStepper inherits Rectangle {
             width: 20px;
             Text { text: "›"; color: root.page < root.pages - 1 ? Theme.text : Theme.text-dim; font-size: 13px; }
             TouchArea { mouse-cursor: pointer; clicked => { root.picked(min(root.pages - 1, root.page + 1)); } }
+        }
+    }
+}
+
+// PLAY or TUNE on the guitar: its knobs, or the tuner.
+component GuitarViewSwitch inherits Rectangle {
+    height: 22px;
+    min-width: row.preferred-width;
+    border-radius: 5px;
+    border-width: 1px;
+    border-color: Theme.n-3a3a3d;
+    background: Theme.n-141416;
+    clip: true;
+    row := HorizontalLayout {
+        for name[i] in ["PLAY", "TUNE"]: Rectangle {
+            property <bool> on: GuitarUi.view == i;
+            horizontal-stretch: 1;
+            min-width: label.preferred-width + 20px;
+            background: on ? Theme.accent.with-alpha(0.28) : sta.has-hover ? Theme.control : transparent;
+            label := Text { text: name; color: parent.on ? Theme.text : Theme.text-dim; font-size: 10px; font-weight: 700; letter-spacing: 0.6px; }
+            sta := TouchArea { mouse-cursor: pointer; clicked => { GuitarUi.set-view(i); } }
+        }
+    }
+}
+
+// One of the guitar's macro knobs: the rack knob, its name and its value.
+component GuitarKnob inherits VerticalLayout {
+    in property <string> key;
+    in property <string> name;
+    in property <string> value;
+    in property <bool> bipolar;
+    in property <color> tint;
+    in property <length> knob-size: 50px;
+    alignment: center;
+    spacing: 3px;
+    HorizontalLayout {
+        alignment: center;
+        ControlKnob { group: "[Instrument1]"; key: root.key; size: root.knob-size; look: 4; arc-color: root.tint; bipolar: root.bipolar; }
+    }
+    Text {
+        text: root.name;
+        color: Theme.n-d8d8dc;
+        font-family: Theme.title-font;
+        font-weight: 500;
+        font-size: 11.5px;
+        horizontal-alignment: center;
+    }
+    Text { text: root.value; color: Theme.text-dim; font-size: 10px; horizontal-alignment: center; }
+}
+
+// The guitar on the instrument deck (see GuitarUi), laid out as an
+// instrument: PLAY or TUNE on the left, the scope centred, the level on
+// the right; eight macro knobs (PLAY) or the tuner (TUNE); then the gate
+// where the octave is and AMP, CAB and OCT where the Note FX tiles are.
+export component GuitarRack inherits Rectangle {
+    in property <string> group;
+    property <color> hue: StripColors.palette(InstrumentsUi.color-index(0));
+    property <bool> short: root.height < 260px;
+    property <bool> narrow: root.width < 640px;
+    property <length> gap: narrow ? 6px : 10px;
+    property <length> side: clamp((root.width - 24px - 320px - 80px - 6 * gap) / 2, 104px, 150px);
+    property <length> scope-width: max(120px, min(320px, root.width - 24px - 2 * side - 80px - 6 * gap));
+    property <float> vu-left: Controls.value(Controls.resolve(group, "vu_meter_left"), Controls.tick);
+    property <float> vu-right: Controls.value(Controls.resolve(group, "vu_meter_right"), Controls.tick);
+    function value(key: string) -> float {
+        return Controls.value(Controls.resolve("[Instrument1]", key), Controls.tick);
+    }
+    function toggle(key: string) {
+        Controls.set-value(Controls.resolve("[Instrument1]", key), root.value(key) > 0 ? 0 : 1);
+    }
+    function db(v: float) -> string {
+        return (Math.round(v) > 0 ? "+" : "") + Math.round(v) + " dB";
+    }
+    function hz(v: float) -> string {
+        return v >= 1000 ? (Math.round(v / 100) / 10) + " kHz" : Math.round(v) + " Hz";
+    }
+    property <bool> tuning: GuitarUi.view == 1;
+    property <float> pitch: value("tuner_hz");
+    property <int> note: Math.round(value("tuner_note"));
+    property <float> cents: value("tuner_cents");
+    property <bool> heard: root.tuning && root.pitch > 0;
+    property <bool> in-tune: root.heard && abs(root.cents) <= 3;
+    property <[string]> names: ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"];
+    property <int> threshold-index: Controls.resolve("[Instrument1]", "guitar_gate_threshold");
+    property <int> threshold: Math.round(value("guitar_gate_threshold"));
+    property <bool> gate-on: value("guitar_gate") > 0;
+    property <bool> amp-on: value("guitar_amp") > 0;
+    property <bool> amp-loaded: value("guitar_amp_loaded") > 0;
+    property <bool> cab-on: value("guitar_cab") > 0;
+    property <bool> cab-loaded: value("guitar_cab_loaded") > 0;
+    property <bool> amp-has-cab: value("guitar_amp_has_cab") > 0;
+    property <bool> eq-on: value("guitar_eq") > 0;
+    property <bool> oct-on: value("guitar_oct") > 0;
+    property <int> oct-shift-index: Controls.resolve("[Instrument1]", "guitar_oct_shift");
+    property <bool> oct-up: value("guitar_oct_shift") > 0;
+    property <int> oct-mix-index: Controls.resolve("[Instrument1]", "guitar_oct_mix");
+    property <float> oct-mix: value("guitar_oct_mix");
+    border-radius: 8px;
+    background: Theme.well;
+    border-width: 1px;
+    border-color: root.hue.with-alpha(0.55);
+    drop-shadow-blur: 12px;
+    drop-shadow-color: root.hue.with-alpha(0.2);
+    Rectangle {
+        border-radius: root.border-radius;
+        clip: true;
+        background: @radial-gradient(circle, root.hue.with-alpha(0.24) 0%, root.hue.with-alpha(0.11) 45%, root.hue.with-alpha(0.04) 100%);
+    }
+    VerticalLayout {
+        padding: 8px;
+        padding-left: 12px;
+        padding-right: 12px;
+        spacing: 8px;
+        HorizontalLayout {
+            height: root.short ? 48px : 60px;
+            spacing: root.gap;
+            VerticalLayout {
+                width: root.side;
+                spacing: 4px;
+                alignment: start;
+                GuitarViewSwitch { width: parent.width; }
+            }
+            Rectangle { horizontal-stretch: 1; }
+            ScopeChoice {
+                options: ["OSC", "FREQ"];
+                picked: InstrumentsUi.scope-freq ? 1 : 0;
+                chose(i) => { InstrumentsUi.scope-freq = i == 1; }
+            }
+            Rectangle {
+                width: root.scope-width;
+                border-radius: 14px;
+                background: Theme.f-08080a;
+                border-width: 1px;
+                border-color: root.hue.with-alpha(0.6);
+                drop-shadow-blur: 10px;
+                drop-shadow-color: root.hue.with-alpha(0.25);
+                Rectangle {
+                    x: 1px;
+                    y: 1px;
+                    width: parent.width - 2px;
+                    height: parent.height - 2px;
+                    border-radius: 13px;
+                    clip: true;
+                    InstrumentScope { tint: root.hue; full: true; width: parent.width; height: parent.height; }
+                }
+            }
+            ScopeChoice {
+                options: ["PRE", "POST"];
+                picked: InstrumentsUi.scope-post ? 1 : 0;
+                chose(i) => { InstrumentsUi.scope-post = i == 1; }
+            }
+            Rectangle { horizontal-stretch: 1; }
+            VerticalLayout {
+                width: root.side;
+                padding-top: 4px;
+                spacing: 4px;
+                alignment: start;
+                for level in [root.vu-left, root.vu-right]: HorizontalLayout {
+                    alignment: end;
+                    Rectangle {
+                        width: root.narrow ? 60px : 80px;
+                        height: 5px;
+                        border-radius: 2.5px;
+                        background: Theme.n-2a2a2d;
+                        clip: true;
+                        Rectangle {
+                            x: 0;
+                            width: parent.width * clamp(level, 0, 1);
+                            background: level > 0.95 ? Theme.f-ff5e57 : level > 0.8 ? Theme.f-ffd60a : Theme.f-30d158;
+                        }
+                    }
+                }
+                HorizontalLayout {
+                    alignment: end;
+                    padding-top: 2px;
+                    Text {
+                        text: GuitarUi.input-label != "" ? "● " + GuitarUi.input-label : "○ No input";
+                        color: GuitarUi.input-label != "" ? Theme.text-dim : Theme.c-ff9f0a;
+                        font-size: 10px;
+                        overflow: elide;
+                    }
+                }
+            }
+        }
+        // PLAY: the eight macros.
+        if !root.tuning: HorizontalLayout {
+            vertical-stretch: 1;
+            alignment: space-around;
+            GuitarKnob { key: "guitar_drive"; name: "Input"; value: root.db(root.value("guitar_drive")); bipolar: true; tint: root.hue; knob-size: root.short ? 38px : 50px; }
+            GuitarKnob { key: "guitar_gate_threshold"; name: "Gate"; value: root.threshold + " dB"; tint: root.hue; knob-size: root.short ? 38px : 50px; }
+            GuitarKnob { key: "guitar_bass"; name: "Bass"; value: Math.round(root.value("guitar_bass") * 10) / 10; bipolar: true; tint: root.hue; knob-size: root.short ? 38px : 50px; }
+            GuitarKnob { key: "guitar_middle"; name: "Middle"; value: Math.round(root.value("guitar_middle") * 10) / 10; bipolar: true; tint: root.hue; knob-size: root.short ? 38px : 50px; }
+            GuitarKnob { key: "guitar_treble"; name: "Treble"; value: Math.round(root.value("guitar_treble") * 10) / 10; bipolar: true; tint: root.hue; knob-size: root.short ? 38px : 50px; }
+            GuitarKnob { key: "guitar_low_cut"; name: "Low cut"; value: root.value("guitar_low_cut") <= 20.5 ? "Off" : root.hz(root.value("guitar_low_cut")); tint: root.hue; knob-size: root.short ? 38px : 50px; }
+            GuitarKnob { key: "guitar_high_cut"; name: "High cut"; value: root.value("guitar_high_cut") >= 19999 ? "Off" : root.hz(root.value("guitar_high_cut")); tint: root.hue; knob-size: root.short ? 38px : 50px; }
+            GuitarKnob { key: "guitar_level"; name: "Output"; value: root.db(root.value("guitar_level")); tint: root.hue; knob-size: root.short ? 38px : 50px; }
+        }
+        // TUNE: the note, how far off it is (green within 3 cents), its
+        // pitch, and MUTE (the deck silent while tuning).
+        if root.tuning: VerticalLayout {
+            vertical-stretch: 1;
+            alignment: center;
+            spacing: 8px;
+            HorizontalLayout {
+                alignment: center;
+                spacing: 14px;
+                Text {
+                    text: root.heard ? root.names[Math.mod(root.note, 12)] : "–";
+                    color: root.in-tune ? Theme.f-30d158 : root.heard ? Theme.text : Theme.text-dim;
+                    font-size: root.short ? 30px : 44px;
+                    font-weight: 700;
+                    vertical-alignment: center;
+                }
+                Text {
+                    text: root.heard ? (Math.round(root.cents) > 0 ? "+" : "") + Math.round(root.cents) + " ¢" : "Play a string";
+                    color: !root.heard ? Theme.text-dim : root.in-tune ? Theme.f-30d158 : Theme.f-ffb347;
+                    font-size: 16px;
+                    vertical-alignment: center;
+                }
+                Text {
+                    text: (root.heard ? (Math.round(root.pitch * 10) / 10) + " Hz · " : "") + "A = " + Math.round(root.value("tuner_ref"));
+                    color: Theme.text-dim;
+                    font-size: 12px;
+                    vertical-alignment: center;
+                }
+            }
+            HorizontalLayout {
+                alignment: center;
+                Rectangle {
+                    width: min(560px, root.width * 0.7);
+                    height: 18px;
+                    Rectangle { y: 5px; height: 8px; border-radius: 4px; background: Theme.n-2a2a2d; }
+                    Rectangle { x: (parent.width - self.width) / 2; width: 3px; background: root.in-tune ? Theme.f-30d158 : Theme.text-dim; }
+                    if root.heard: Rectangle {
+                        x: (parent.width - self.width) * (0.5 + clamp(root.cents, -50, 50) / 100);
+                        y: 2px;
+                        width: 12px;
+                        height: 14px;
+                        border-radius: 4px;
+                        background: root.in-tune ? Theme.f-30d158 : Theme.f-ffb347;
+                    }
+                }
+            }
+            HorizontalLayout {
+                alignment: center;
+                ScopeChoice {
+                    width: 52px;
+                    options: ["MUTE"];
+                    picked: root.value("tuner_mute") > 0 ? 0 : -1;
+                    chose(i) => { root.toggle("tuner_mute"); }
+                }
+            }
+        }
+        if GuitarUi.note != "": Text {
+            text: GuitarUi.note;
+            color: Theme.c-ff9f0a;
+            font-size: 11px;
+            overflow: elide;
+        }
+        HorizontalLayout {
+            height: root.short ? 58px : 76px;
+            spacing: root.narrow ? 6px : 8px;
+            // The gate: its light turns it on, ‹ › set how quiet the guitar
+            // gets before it closes.
+            VerticalLayout {
+                alignment: center;
+                spacing: 4px;
+                HorizontalLayout {
+                    spacing: 5px;
+                    Rectangle {
+                        width: 9px;
+                        Rectangle {
+                            width: 7px;
+                            height: 7px;
+                            border-radius: 3.5px;
+                            background: root.gate-on ? Theme.accent : Theme.n-6a6a70;
+                            drop-shadow-blur: root.gate-on ? Theme.glow-blur : 0px;
+                            drop-shadow-color: Theme.glow;
+                        }
+                        TouchArea { mouse-cursor: pointer; clicked => { root.toggle("guitar_gate"); } }
+                    }
+                    BarLabel { text: "Gate"; }
+                }
+                StepperPill {
+                    width: root.narrow ? 72px : 84px;
+                    height: 26px;
+                    prev-enabled: root.threshold > -96;
+                    next-enabled: root.threshold < -20;
+                    prev => { Controls.set-value(root.threshold-index, max(-96, root.threshold - 2)); }
+                    next => { Controls.set-value(root.threshold-index, min(-20, root.threshold + 2)); }
+                    Text { horizontal-stretch: 1; text: root.threshold + " dB"; color: Theme.text; font-size: 12px; horizontal-alignment: center; vertical-alignment: center; }
+                }
+            }
+            NoteFxTile {
+                horizontal-stretch: 1;
+                name: "AMP";
+                on: root.amp-on && root.amp-loaded;
+                state: !root.amp-loaded ? "No capture" : !root.amp-on ? "Off" : root.amp-has-cab ? "Amp and cab" : "";
+                toggled => { root.toggle("guitar_amp"); }
+                opened => { GuitarUi.open-picker(1); }
+                Text {
+                    vertical-stretch: 1;
+                    text: GuitarUi.amp-name != "" ? GuitarUi.amp-name : "Pick a capture";
+                    color: GuitarUi.amp-name != "" ? Theme.text : Theme.text-dim;
+                    font-size: 13px;
+                    vertical-alignment: center;
+                    overflow: elide;
+                }
+            }
+            NoteFxTile {
+                horizontal-stretch: 1;
+                name: "CAB";
+                on: root.cab-on && root.cab-loaded;
+                state: root.amp-has-cab && !root.cab-on ? "In the capture" : !root.cab-loaded ? "No cabinet" : !root.cab-on ? "Off" : "";
+                toggled => { root.toggle("guitar_cab"); }
+                opened => { GuitarUi.open-picker(2); }
+                Text {
+                    vertical-stretch: 1;
+                    text: GuitarUi.cab-name != "" ? GuitarUi.cab-name : "Pick an impulse response";
+                    color: GuitarUi.cab-name != "" ? Theme.text : Theme.text-dim;
+                    font-size: 13px;
+                    vertical-alignment: center;
+                    overflow: elide;
+                }
+            }
+            // The octave: down or up, mixed with the dry sound. EQ's light
+            // sits here too (the knobs set it).
+            NoteFxTile {
+                horizontal-stretch: 1;
+                name: "OCT";
+                on: root.oct-on;
+                state: (root.oct-up ? "+1 oct" : "-1 oct") + " · " + Math.round(root.oct-mix * 100) + "%";
+                toggled => { root.toggle("guitar_oct"); }
+                HorizontalLayout {
+                    vertical-stretch: 1;
+                    spacing: 3px;
+                    for shift[i] in ["-1", "+1"]: Rectangle {
+                        property <bool> picked: (i == 1) == root.oct-up;
+                        width: 34px;
+                        border-radius: 3px;
+                        background: picked ? Theme.accent : sta.has-hover ? Theme.n-2a2a2d : Theme.n-222225;
+                        Text { text: shift; color: parent.picked ? Theme.f-1b1230 : Theme.text; font-size: 10px; font-weight: 600; }
+                        sta := TouchArea {
+                            mouse-cursor: pointer;
+                            clicked => { Controls.set-value(root.oct-shift-index, i == 1 ? 1 : -1); }
+                        }
+                    }
+                    Rectangle { width: 6px; }
+                    Text { text: "Mix"; color: Theme.text-dim; font-size: 10px; vertical-alignment: center; }
+                    // Dragging along it sets the mix.
+                    Rectangle {
+                        horizontal-stretch: 1;
+                        Rectangle {
+                            height: 5px;
+                            border-radius: 2.5px;
+                            background: Theme.n-2a2a2d;
+                            Rectangle { x: 0; width: parent.width * clamp(root.oct-mix, 0, 1); border-radius: 2.5px; background: Theme.accent.with-alpha(root.oct-on ? 0.9 : 0.4); }
+                        }
+                        mta := TouchArea {
+                            mouse-cursor: pointer;
+                            pointer-event(e) => {
+                                if e.kind == PointerEventKind.down {
+                                    Controls.set-value(root.oct-mix-index, clamp(self.mouse-x / self.width, 0, 1));
+                                }
+                            }
+                            moved => {
+                                if self.pressed {
+                                    Controls.set-value(root.oct-mix-index, clamp(self.mouse-x / self.width, 0, 1));
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            // EQ on and off: Bass, Middle and Treble on the knobs.
+            VerticalLayout {
+                width: root.narrow ? 40px : 48px;
+                alignment: center;
+                spacing: 4px;
+                HorizontalLayout {
+                    alignment: center;
+                    Rectangle {
+                        width: root.narrow ? 34px : 40px;
+                        height: self.width;
+                        border-radius: self.width / 2;
+                        border-width: 2px;
+                        border-color: root.eq-on ? Theme.accent : eta.has-hover ? Theme.n-6a6a70 : Theme.n-3a3a3d;
+                        background: @radial-gradient(circle, Theme.n-2a2a2d 0%, Theme.n-141416 100%);
+                        drop-shadow-blur: root.eq-on ? 10px : 0px;
+                        drop-shadow-color: Theme.accent.with-alpha(0.35);
+                        Rectangle { width: 9px; height: 9px; border-radius: 4.5px; background: root.eq-on ? Theme.accent : Theme.n-6a6a70; }
+                        eta := TouchArea { mouse-cursor: pointer; clicked => { root.toggle("guitar_eq"); } }
+                    }
+                }
+                Text { text: "EQ"; color: root.eq-on ? Theme.text : Theme.text-dim; font-size: 10px; font-weight: 700; letter-spacing: 0.6px; horizontal-alignment: center; }
+            }
         }
     }
 }

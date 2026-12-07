@@ -1,6 +1,7 @@
 //! Settings › Appearance: Dark, Light or Match system.
 //!
-//! Sets `Theme.light`, which every Theme colour reads, and the window's
+//! Sets `Theme.light` and every Theme colour from the token table
+//! (crates/skin/tokens.toml) for that appearance and the accent, and the window's
 //! native appearance so the title bar matches. Under Match system the
 //! computer's setting is followed, also when it changes while openDJ runs
 //! (winit's `ThemeChanged`, sent on macOS and Windows; elsewhere the
@@ -107,8 +108,26 @@ pub fn choose(app: &AppWindow, index: usize) {
 /// The computer switched between light and dark.
 pub fn system_changed(app: &AppWindow, theme: WindowTheme) {
     if MODE.load(Ordering::Relaxed) == SYSTEM {
-        app.global::<Theme>().set_light(theme == WindowTheme::Light);
+        set_light(app, theme == WindowTheme::Light);
     }
+}
+
+/// Dark or Light: the flag the .slint files read, and every Theme colour.
+fn set_light(app: &AppWindow, light: bool) {
+    app.global::<Theme>().set_light(light);
+    refresh_tokens(app);
+}
+
+/// Sets every Theme colour from the token table for the appearance and
+/// accent in use.
+fn refresh_tokens(app: &AppWindow) {
+    let theme = app.global::<Theme>();
+    let colors = opendj_skin::resolve(
+        opendj_skin::builtin(),
+        theme.get_light(),
+        theme.get_accent(),
+    );
+    opendj_skin::apply_theme!(theme, colors);
 }
 
 fn apply(app: &AppWindow) {
@@ -128,7 +147,7 @@ fn apply(app: &AppWindow) {
             }
         })
         .unwrap_or(m == LIGHT);
-    app.global::<Theme>().set_light(light);
+    set_light(app, light);
     app.global::<LayoutsUi>().set_appearance(m as i32);
 }
 
@@ -184,6 +203,7 @@ fn set_accent(app: &AppWindow, v: u32) {
         crate::wave_look::accent_changed();
     }
     app.global::<Theme>().set_accent(rgb(v));
+    refresh_tokens(app);
     app.global::<AccentUi>().set_hex(hex(v).into());
 }
 
