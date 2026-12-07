@@ -924,10 +924,13 @@ fn validate_command(target: &str) -> i32 {
     match &report.skin {
         Some(s) => {
             let n = report.warnings.len();
+            let name = if s.version.is_empty() {
+                s.name.clone()
+            } else {
+                format!("{} {}", s.name, s.version)
+            };
             println!(
-                "{} {}: {} scheme{}, {}",
-                s.name,
-                s.version,
+                "{name}: {} scheme{}, {}",
                 s.schemes.len(),
                 if s.schemes.len() == 1 { "" } else { "s" },
                 match n {

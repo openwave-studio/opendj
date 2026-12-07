@@ -82,13 +82,25 @@ pub fn low_contrast(colors: &[Color]) -> Vec<(&'static str, &'static str, f32)> 
         .collect()
 }
 
-/// Contrast warnings for one scheme, without file or line.
+/// Contrast warnings for one scheme, without file or line: one per text
+/// colour, naming each background it's too faint on.
 pub fn scheme_contrast(scheme: &Scheme) -> Vec<String> {
     let colors = resolve_with(builtin(), scheme.light, LILAC, &scheme.over);
-    low_contrast(&colors)
+    let low = low_contrast(&colors);
+    let mut texts: Vec<&str> = low.iter().map(|(t, _, _)| *t).collect();
+    texts.dedup();
+    texts
         .into_iter()
-        .map(|(t, b, r)| {
-            format!("{t} on {b} is {r:.1}:1, under {MIN_CONTRAST}:1; make one lighter or darker")
+        .map(|t| {
+            let on: Vec<String> = low
+                .iter()
+                .filter(|(x, _, _)| *x == t)
+                .map(|(_, b, r)| format!("{b} {r:.1}:1"))
+                .collect();
+            format!(
+                "{t} is under {MIN_CONTRAST}:1 against {}; make one lighter or darker",
+                on.join(", ")
+            )
         })
         .collect()
 }
@@ -197,7 +209,10 @@ mod tests {
         let w = r.warnings.join("\n");
         assert!(w.contains("skin.toml:6: unknown field colour"), "{w}");
         assert!(w.contains("schemes/a.toml:4: unknown token txt"), "{w}");
-        assert!(w.contains("schemes/a.toml:5: A: text on background"), "{w}");
+        assert!(
+            w.contains("schemes/a.toml:5: A: text is under 4.5:1 against background"),
+            "{w}"
+        );
     }
 
     #[test]
