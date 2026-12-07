@@ -213,6 +213,9 @@ test("a skin is checked, published, listed and downloaded", async () => {
   r = await call(download.onRequestGet, req("/api/skins/sunset/download"), { slug: "sunset" });
   assert.equal(r.status, 200);
   assert.match(r.res.headers.get("content-disposition"), /sunset\.opendjskin/);
+  // openDJ's Preview isn't a download.
+  r = await call(download.onRequestGet, req("/api/skins/sunset/download?preview=1"), { slug: "sunset" });
+  assert.equal(r.status, 200);
   r = await call(one.onRequestGet, req("/api/skins/sunset"), { slug: "sunset" });
   assert.equal(r.data.skin.downloads, 1);
   assert.equal(r.data.versions[0].schemes.length, 2);

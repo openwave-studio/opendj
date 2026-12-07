@@ -3,6 +3,7 @@
 // Skins folder. skins.rs fills SkinsUi.
 import { Theme } from "theme.slint";
 import { MenuField } from "mixer.slint";
+import { LineEdit } from "line_edit.slint";
 
 // The few colours a skin's small picture is drawn in.
 export struct SkinLook {
@@ -41,6 +42,19 @@ export struct SkinEntry {
     bundled: bool,
 }
 
+// A skin from the gallery on opendj.app (add-skin-gallery 2.1).
+export struct GallerySkin {
+    slug: string,
+    name: string,
+    // "by someone · ★ 4.8 · 1.2K downloads · CC-BY-4.0"
+    byline: string,
+    description: string,
+    look: SkinLook,
+    // 0 Get, 1 installed, 2 an update, 3 downloading.
+    state: int,
+    previewing: bool,
+}
+
 export global SkinsUi {
     in property <[SkinSlot]> slots;
     in property <[SkinEntry]> installed;
@@ -72,6 +86,24 @@ export global SkinsUi {
     callback open-tweaks();
     // Closes Settings and starts Inspect skin.
     callback inspect();
+    // Get skins: nothing is asked of opendj.app until `gallery-open`.
+    in property <bool> gallery-open;
+    in property <[GallerySkin]> gallery;
+    // "Loading…", a failure, or "No skins match."; empty when listed.
+    in property <string> gallery-status;
+    callback open-gallery();
+    callback gallery-search(text: string);
+    callback gallery-get(slug: string);
+    callback gallery-preview(slug: string);
+    callback gallery-end-preview();
+    // Opens the skin's page on opendj.app.
+    callback gallery-page(slug: string);
+    // A skin an opendj://skin link brought: "Sunset is in your Skins folder
+    // now. Switch to it?" Asks before switching; "" for none.
+    in property <string> link-question;
+    in-out property <string> link-id;
+    callback link-use();
+    callback link-dismiss();
 }
 
 // A deck layout drawn in a skin's colours, like the gallery's previews.
@@ -232,6 +264,103 @@ component SkinRow inherits Rectangle {
         VerticalLayout {
             alignment: center;
             SmallButton { text: skin.bundled ? "Copy" : "Show"; clicked => { SkinsUi.reveal(skin.id); } }
+        }
+    }
+}
+
+component GalleryRow inherits Rectangle {
+    in property <GallerySkin> skin;
+    background: skin.previewing ? Theme.selection.transparentize(0.6) : Theme.card;
+    border-radius: Theme.radius;
+    HorizontalLayout {
+        padding: 8px;
+        spacing: 12px;
+        SkinThumb { look: skin.look; width: 120px; height: 74px; }
+        VerticalLayout {
+            alignment: center;
+            spacing: 3px;
+            horizontal-stretch: 1;
+            Text { text: skin.name; color: Theme.text; font-size: 13px; font-weight: 600; overflow: elide; }
+            Text { text: skin.description; color: Theme.text-dim; font-size: 11px; overflow: elide; }
+            Text { text: skin.byline; color: Theme.text-dim; font-size: 11px; overflow: elide; }
+        }
+        VerticalLayout {
+            alignment: center;
+            spacing: 6px;
+            SmallButton {
+                text: skin.state == 1 ? "Installed ✓" : skin.state == 2 ? "Update" : skin.state == 3 ? "Getting…" : "Get";
+                clicked => { if skin.state == 0 || skin.state == 2 { SkinsUi.gallery-get(skin.slug); } }
+            }
+            SmallButton {
+                text: skin.previewing ? "End preview" : "Preview";
+                clicked => {
+                    if skin.previewing { SkinsUi.gallery-end-preview(); } else { SkinsUi.gallery-preview(skin.slug); }
+                }
+            }
+            SmallButton { text: "Page"; clicked => { SkinsUi.gallery-page(skin.slug); } }
+        }
+    }
+}
+
+// Get skins: the gallery on opendj.app, asked for only once opened.
+component GallerySection inherits VerticalLayout {
+    spacing: 8px;
+    HorizontalLayout {
+        spacing: 8px;
+        VerticalLayout {
+            alignment: center;
+            horizontal-stretch: 1;
+            Text { text: "Get skins"; color: Theme.text; font-size: 13px; }
+            Text {
+                text: "Skins DJs share on opendj.app. Preview one here, Get it to keep it.";
+                color: Theme.text-dim;
+                font-size: 11px;
+                wrap: word-wrap;
+            }
+        }
+        if !SkinsUi.gallery-open: VerticalLayout {
+            alignment: center;
+            SmallButton { text: "Show skins"; clicked => { SkinsUi.open-gallery(); } }
+        }
+    }
+    if SkinsUi.gallery-open: LineEdit {
+        placeholder-text: "Search skins";
+        edited(t) => { SkinsUi.gallery-search(t); }
+    }
+    if SkinsUi.gallery-open && SkinsUi.gallery-status != "": Text {
+        text: SkinsUi.gallery-status;
+        color: Theme.text-dim;
+        font-size: 11px;
+        wrap: word-wrap;
+    }
+    if SkinsUi.gallery-open: VerticalLayout {
+        spacing: 8px;
+        for g in SkinsUi.gallery: GalleryRow { skin: g; }
+    }
+}
+
+// A skin an opendj://skin link brought in: asks before switching to it.
+component LinkBanner inherits Rectangle {
+    background: Theme.selection.transparentize(0.5);
+    border-radius: Theme.radius;
+    HorizontalLayout {
+        padding: 10px;
+        spacing: 8px;
+        Text {
+            text: SkinsUi.link-question;
+            color: Theme.text;
+            font-size: 12px;
+            vertical-alignment: center;
+            horizontal-stretch: 1;
+            wrap: word-wrap;
+        }
+        VerticalLayout {
+            alignment: center;
+            SmallButton { text: "Use it"; clicked => { SkinsUi.link-use(); } }
+        }
+        VerticalLayout {
+            alignment: center;
+            SmallButton { text: "Not now"; clicked => { SkinsUi.link-dismiss(); } }
         }
     }
 }
@@ -443,6 +572,7 @@ export component SkinsPanel inherits VerticalLayout {
             SmallButton { text: "Skins folder"; clicked => { SkinsUi.show-folder(); } }
         }
     }
+    if SkinsUi.link-question != "": LinkBanner { }
     // Four cards of one width.
     Rectangle {
         property <length> card-w: (self.width - 24px) / 4;
@@ -469,6 +599,7 @@ export component SkinsPanel inherits VerticalLayout {
         font-size: 11px;
         wrap: word-wrap;
     }
+    GallerySection { }
 }
 
 // Inspect skin: the colour under the pointer and the tokens drawn in it,

@@ -1,5 +1,6 @@
-// GET /api/skins/:slug/download[?number=N]: the .opendjskin. No sign-in
-// needed; openDJ's Get skins and opendj://skin links fetch it here.
+// GET /api/skins/:slug/download[?number=N][&preview=1]: the .opendjskin.
+// No sign-in needed; openDJ's Get skins and opendj://skin links fetch it
+// here. A preview (openDJ showing it for now) isn't counted as a download.
 
 import { HttpError, currentUser, day, db, handle } from "../../mappings/_lib.js";
 import { canSee, findSkin } from "../_lib.js";
@@ -15,7 +16,7 @@ export const onRequestGet = handle(async ({ request, env, params }) => {
   if (!v) throw new HttpError(404, "No such version.");
   const obj = await env.MAPPING_FILES?.get(v.file_key);
   if (!obj) throw new HttpError(404, "The file is missing.");
-  if (s.status === "published") {
+  if (s.status === "published" && url.searchParams.get("preview") !== "1") {
     await d.batch([
       d.prepare("UPDATE skins SET downloads = downloads + 1 WHERE id = ?").bind(s.id),
       d

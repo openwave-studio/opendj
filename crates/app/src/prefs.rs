@@ -114,7 +114,9 @@ const PARTS: i32 = 15;
 pub const AUDIO_PAGE: i32 = 0;
 const DECKS_PAGE: i32 = 1;
 const MIXER_PAGE: i32 = 2;
-const APPEARANCE_PAGE: i32 = 3;
+/// Settings › Appearance, for opening it from elsewhere (Theme is its
+/// first tab).
+pub const APPEARANCE_PAGE: i32 = 3;
 /// Settings › Library, for opening it from elsewhere.
 pub const LIBRARY_PAGE: i32 = 4;
 /// Settings › Sources, for opening it from elsewhere.
