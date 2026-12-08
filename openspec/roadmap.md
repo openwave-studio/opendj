@@ -142,6 +142,7 @@ Released so far: v0.1.0 and v0.2.0 (2026-10-15, 2026-10-20) and v0.3.0 (prepared
 - [add-guitar-source](changes/add-guitar-source/proposal.md) (a guitar as an instrument deck source from an audio input, with a built-in amp from `.nam` captures, a cabinet impulse response, noise gate, tuner and a latency readout; after a review of guitar rigs, a user request, issue #1414, 2026-12-06)
 - [add-live-bar](changes/add-live-bar/proposal.md) (nothing plays out of sight: a Live Bar in the footer for hidden decks, the Session and instruments on no deck; a layout switch never stops sound; a deck plays a Track, a Session track or the Session mix with one shared fader; standard wording; a user request after a design talk, issue #1419, 2026-12-06)
 - [add-waveform-quality](changes/add-waveform-quality/proposal.md) (Settings › Appearance › Waveforms Quality: Auto, High or Low; Low draws the summary only without white attacks, at one pixel per point and at most 60 Hz; Auto steps down after the first 10 s of play miss 16.7 ms frames, at once on a CPU adapter, and remembers it; a user request, issue #1462, 2026-12-08)
+- [improve-waveform-lyrics](changes/improve-waveform-lyrics/proposal.md) (lyrics on the waveforms readable in a mix: a cyan bar under every sung stretch at any zoom, words at their own width only near the play line, then overview line ticks and a timing nudge; a user request after a design review, issue #1503, 2026-12-08)
 
 ## v1.0 · Ready for any DJ switching over
 
