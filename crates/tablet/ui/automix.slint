@@ -1,0 +1,325 @@
+// The Automix panel under the decks: the desktop's Automix (the same code,
+// mixing decks A and B through the crossfader) with its list of tracks to
+// come. Tracks go on the list with the + at the end of a Library row.
+
+import { ListView } from "std-widgets.slint";
+import { Theme } from "../../app/ui/theme.slint";
+import { Segments } from "panels.slint";
+
+// A track on the Automix list.
+export struct QueueRow {
+    title: string,
+    artist: string,
+    time: string,
+}
+
+component Pill inherits Rectangle {
+    in property <string> text;
+    in property <bool> lit;
+    in property <bool> enabled: true;
+    in property <length> font-size: 14px;
+    callback clicked();
+    height: 44px;
+    border-radius: Theme.radius;
+    border-width: lit ? 0px : 1px;
+    border-color: Theme.border;
+    background: lit ? Theme.accent : pill-touch.pressed ? Theme.control-pressed : Theme.control;
+    opacity: enabled ? 1 : 0.4;
+    Text {
+        text: root.text;
+        color: root.lit ? Theme.on-selection : Theme.text;
+        font-size: root.font-size;
+        font-weight: 600;
+    }
+    pill-touch := TouchArea {
+        enabled: root.enabled;
+        clicked => {
+            root.clicked();
+        }
+    }
+}
+
+component Label inherits Text {
+    color: Theme.label;
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.5px;
+    vertical-alignment: center;
+}
+
+// ‹ 16 bars ›: the mix length, one step at a time.
+component LengthStepper inherits Rectangle {
+    in property <[string]> names;
+    in property <int> chosen;
+    callback picked(int);
+    height: 44px;
+    border-radius: Theme.radius;
+    background: Theme.well;
+    HorizontalLayout {
+        Rectangle {
+            width: 52px;
+            background: prev-touch.pressed ? Theme.control-pressed : transparent;
+            border-radius: Theme.radius;
+            Text {
+                text: "‹";
+                color: root.chosen > 0 ? Theme.text : Theme.text-dim;
+                font-size: 22px;
+            }
+            prev-touch := TouchArea {
+                clicked => {
+                    if root.chosen > 0 {
+                        root.picked(root.chosen - 1);
+                    }
+                }
+            }
+        }
+        Text {
+            horizontal-stretch: 1;
+            text: root.names[root.chosen];
+            color: Theme.text;
+            font-size: 15px;
+            font-weight: 600;
+            horizontal-alignment: center;
+            vertical-alignment: center;
+        }
+        Rectangle {
+            width: 52px;
+            background: next-touch.pressed ? Theme.control-pressed : transparent;
+            border-radius: Theme.radius;
+            Text {
+                text: "›";
+                color: root.chosen < root.names.length - 1 ? Theme.text : Theme.text-dim;
+                font-size: 22px;
+            }
+            next-touch := TouchArea {
+                clicked => {
+                    if root.chosen < root.names.length - 1 {
+                        root.picked(root.chosen + 1);
+                    }
+                }
+            }
+        }
+    }
+}
+
+export component AutomixPanel inherits Rectangle {
+    in property <bool> on;
+    in property <string> status;
+    in property <int> length;
+    in property <int> style;
+    in property <bool> repeat;
+    in property <string> next;
+    in property <string> next-in;
+    in property <[QueueRow]> queue;
+    callback toggle();
+    callback mix-now();
+    callback skip();
+    callback set-length(int);
+    callback set-style(int);
+    callback set-repeat(bool);
+    callback add-all();
+    callback clear();
+    callback remove(int);
+    background: Theme.n-000000;
+    HorizontalLayout {
+        spacing: 1px;
+        // How it mixes.
+        Rectangle {
+            width: 440px;
+            background: Theme.panel;
+            VerticalLayout {
+                padding: 16px;
+                spacing: 12px;
+                alignment: start;
+                HorizontalLayout {
+                    spacing: 10px;
+                    Pill {
+                        width: 150px;
+                        text: "AUTOMIX";
+                        lit: root.on;
+                        font-size: 15px;
+                        clicked => {
+                            root.toggle();
+                        }
+                    }
+                    Pill {
+                        horizontal-stretch: 1;
+                        text: "Mix now";
+                        enabled: root.on;
+                        clicked => {
+                            root.mix-now();
+                        }
+                    }
+                    Pill {
+                        horizontal-stretch: 1;
+                        text: "Skip";
+                        enabled: root.on && root.queue.length > 0;
+                        clicked => {
+                            root.skip();
+                        }
+                    }
+                }
+                HorizontalLayout {
+                    spacing: 10px;
+                    Label {
+                        width: 56px;
+                        text: "LENGTH";
+                    }
+                    LengthStepper {
+                        horizontal-stretch: 1;
+                        names: ["0 s", "12 s", "15 s", "30 s", "16 bars", "32 bars", "Phrases"];
+                        chosen: root.length;
+                        picked(i) => {
+                            root.set-length(i);
+                        }
+                    }
+                    Pill {
+                        width: 100px;
+                        text: "Repeat";
+                        lit: root.repeat;
+                        clicked => {
+                            root.set-repeat(!root.repeat);
+                        }
+                    }
+                }
+                HorizontalLayout {
+                    spacing: 10px;
+                    Label {
+                        width: 56px;
+                        text: "STYLE";
+                    }
+                    Segments {
+                        horizontal-stretch: 1;
+                        height: 44px;
+                        font-size: 13px;
+                        choices: ["Smooth", "Bass swap", "Filter", "Cut"];
+                        chosen: root.style;
+                        picked(i) => {
+                            root.set-style(i);
+                        }
+                    }
+                }
+                Text {
+                    text: root.status;
+                    color: Theme.text-dim;
+                    font-size: 13px;
+                    wrap: word-wrap;
+                }
+            }
+        }
+        // The tracks to come.
+        Rectangle {
+            horizontal-stretch: 1;
+            background: Theme.panel;
+            VerticalLayout {
+                HorizontalLayout {
+                    height: 56px;
+                    padding-left: 16px;
+                    padding-right: 16px;
+                    spacing: 10px;
+                    Label {
+                        text: "UP NEXT · " + root.queue.length;
+                    }
+                    Text {
+                        horizontal-stretch: 1;
+                        text: root.next == "" ? "" : root.next + (root.next-in == "" ? "" : "  ·  " + root.next-in);
+                        color: Theme.lilac-text;
+                        font-size: 14px;
+                        vertical-alignment: center;
+                        overflow: elide;
+                    }
+                    Pill {
+                        y: 6px;
+                        width: 96px;
+                        text: "Add all";
+                        clicked => {
+                            root.add-all();
+                        }
+                    }
+                    Pill {
+                        y: 6px;
+                        width: 80px;
+                        text: "Clear";
+                        enabled: root.queue.length > 0;
+                        clicked => {
+                            root.clear();
+                        }
+                    }
+                }
+                Rectangle {
+                    height: 1px;
+                    background: Theme.separator;
+                }
+                if root.queue.length == 0: Text {
+                    vertical-stretch: 1;
+                    text: "Tap + on a track in Library to add it, or Add all.";
+                    color: Theme.text-dim;
+                    font-size: 14px;
+                    horizontal-alignment: center;
+                    vertical-alignment: center;
+                }
+                if root.queue.length > 0: ListView {
+                    vertical-stretch: 1;
+                    for row[i] in root.queue: Rectangle {
+                        height: 44px;
+                        background: Math.mod(i, 2) == 0 ? Theme.row : Theme.row-alt;
+                        HorizontalLayout {
+                            padding-left: 16px;
+                            spacing: 12px;
+                            Text {
+                                width: 24px;
+                                text: i + 1;
+                                color: Theme.text-dim;
+                                font-size: 14px;
+                                horizontal-alignment: right;
+                                vertical-alignment: center;
+                            }
+                            Text {
+                                horizontal-stretch: 3;
+                                preferred-width: 0px;
+                                min-width: 0px;
+                                text: row.title;
+                                color: Theme.text;
+                                font-size: 16px;
+                                vertical-alignment: center;
+                                overflow: elide;
+                            }
+                            Text {
+                                horizontal-stretch: 2;
+                                preferred-width: 0px;
+                                min-width: 0px;
+                                text: row.artist;
+                                color: Theme.text-dim;
+                                font-size: 15px;
+                                vertical-alignment: center;
+                                overflow: elide;
+                            }
+                            Text {
+                                width: 48px;
+                                text: row.time;
+                                color: Theme.text;
+                                font-size: 15px;
+                                horizontal-alignment: right;
+                                vertical-alignment: center;
+                            }
+                            Rectangle {
+                                width: 52px;
+                                background: remove-touch.pressed ? Theme.control-pressed : transparent;
+                                Text {
+                                    text: "✕";
+                                    color: Theme.text-dim;
+                                    font-size: 15px;
+                                }
+                                remove-touch := TouchArea {
+                                    clicked => {
+                                        root.remove(i);
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

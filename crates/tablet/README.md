@@ -10,7 +10,7 @@ roll pads, the loop unit, the tempo fader with key lock and the phrase
 counter. Hot cues are kept between launches in `tablet-cues.json` in the
 config folder; beat grids are kept with the analysis. The screen stays
 awake while the app is open, and the sound comes back after a call.
-Under the decks, Library, Mixer and FX switch the panel: the track list;
+Under the decks, Library, Mixer, FX and Automix switch the panel: the track list;
 the desktop's mixer (gain, EQ, filter, faders, crossfader) with each
 deck's Color FX; or each deck's three effects and the Beat FX. A Pad FX
 page on the pads plays an effect while a pad is held.
@@ -19,6 +19,11 @@ high-quality stems made on the iPad's GPU (or asked for with Make HQ
 stems on the Mixer panel); NI STEM files play their own. The models are
 downloaded the first time a deck needs them (`src/models.rs`). The
 Stems page on the pads mutes stems, as the desktop's stem pads do.
+Automix is the desktop's own (`crates/app/src/automix.rs`, shared as
+it is): the Automix panel switches it on, mixes now or skips, and picks
+the mix length and style; + at the end of a Library row puts a track on
+its list, and Add all puts the whole folder there. It keeps mixing while
+the app is in the background.
 The Wave menu picks the waveforms' look as the desktop's Wave panel does
 (RGB in either palette, 3-Band or Mono), drawn on the CPU as the
 desktop's shader draws it (`src/wave.rs`).

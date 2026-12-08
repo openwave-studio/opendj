@@ -9,8 +9,9 @@ import { Theme } from "../../app/ui/theme.slint";
 import { Controls, ControlFader, SyncButton } from "../../app/ui/controls.slint";
 import { BeatCount, DeckInfo, EffectList, HotcueCell, KeyLockIcon, PadCell, PadEffect, PadFxButton, PadTab, PhraseCounter, StemPad, StemPadSpec, StepperPart } from "../../app/ui/deck.slint";
 import { FxChoice, FxPanel, MixerPanel, Segments } from "panels.slint";
+import { AutomixPanel, QueueRow } from "automix.slint";
 
-export { Controls, EffectList, FxChoice }
+export { Controls, EffectList, FxChoice, QueueRow }
 
 export struct DeckView {
     loaded: bool,
@@ -899,7 +900,30 @@ export component AppWindow inherits Window {
     callback wave-look(int, int);
     // Makes high-quality stems for a deck's track.
     callback make-hq(int);
-    // The panel under the decks: 0 the tracks, 1 the mixer, 2 the effects.
+    // Automix, as the desktop shows it (see the shared automix.rs).
+    in property <bool> automix-on;
+    in property <string> automix-status;
+    in property <int> automix-length;
+    in property <int> automix-style;
+    in property <bool> automix-repeat;
+    in property <int> automix-queued;
+    in property <int> automix-live: -1;
+    in property <int> automix-into: -1;
+    in property <string> automix-next;
+    in property <string> automix-next-in;
+    in property <[QueueRow]> automix-list;
+    callback automix-toggle();
+    callback automix-mix-now();
+    callback automix-skip();
+    callback automix-set-length(int);
+    callback automix-set-style(int);
+    callback automix-set-repeat(bool);
+    callback queue-add(int);
+    callback queue-add-all();
+    callback queue-clear();
+    callback queue-remove(int);
+    // The panel under the decks: 0 the tracks, 1 the mixer, 2 the effects,
+    // 3 Automix.
     in-out property <int> panel;
     // The effects to pick from, in the desktop's list order.
     in property <[FxChoice]> effects;
@@ -1065,12 +1089,12 @@ export component AppWindow inherits Window {
                     padding-top: 6px;
                     padding-bottom: 6px;
                     spacing: 10px;
-                    // What the panel shows: the tracks, the mixer or the
-                    // effects.
+                    // What the panel shows: the tracks, the mixer, the
+                    // effects or Automix.
                     Segments {
-                        width: 252px;
+                        width: 340px;
                         font-size: 13px;
-                        choices: ["Library", "Mixer", "FX"];
+                        choices: ["Library", "Mixer", "FX", "Automix"];
                         chosen: root.panel;
                         picked(i) => {
                             root.panel = i;
@@ -1083,7 +1107,7 @@ export component AppWindow inherits Window {
                         font-weight: 600;
                         vertical-alignment: center;
                         overflow: elide;
-                        max-width: 200px;
+                        max-width: 150px;
                     }
                     Text {
                         text: root.status != "" ? root.status : root.rows.length + " Songs";
@@ -1176,6 +1200,9 @@ export component AppWindow inherits Window {
                                 horizontal-alignment: left;
                                 vertical-alignment: center;
                             }
+                            Rectangle {
+                                width: 44px;
+                            }
                         }
                         Rectangle {
                             height: 1px;
@@ -1234,10 +1261,31 @@ export component AppWindow inherits Window {
                                         font-size: 16px;
                                         vertical-alignment: center;
                                     }
+                                    // Room for the + over it.
+                                    Rectangle {
+                                        width: 44px;
+                                    }
                                 }
                                 TouchArea {
                                     clicked => {
                                         root.select(i);
+                                    }
+                                }
+                                // + puts the track on the Automix list.
+                                Rectangle {
+                                    x: parent.width - 16px - 44px;
+                                    width: 44px;
+                                    background: add-touch.pressed ? Theme.control-pressed : transparent;
+                                    border-radius: Theme.radius;
+                                    Text {
+                                        text: "+";
+                                        color: picked ? Theme.on-row-selection : Theme.lilac-text;
+                                        font-size: 22px;
+                                    }
+                                    add-touch := TouchArea {
+                                        clicked => {
+                                            root.queue-add(i);
+                                        }
                                     }
                                 }
                             }
@@ -1255,6 +1303,45 @@ export component AppWindow inherits Window {
                         width: parent.width;
                         height: parent.height;
                         choices: root.effects;
+                    }
+                    if root.panel == 3: AutomixPanel {
+                        width: parent.width;
+                        height: parent.height;
+                        on: root.automix-on;
+                        status: root.automix-status;
+                        length: root.automix-length;
+                        style: root.automix-style;
+                        repeat: root.automix-repeat;
+                        next: root.automix-next;
+                        next-in: root.automix-next-in;
+                        queue: root.automix-list;
+                        toggle => {
+                            root.automix-toggle();
+                        }
+                        mix-now => {
+                            root.automix-mix-now();
+                        }
+                        skip => {
+                            root.automix-skip();
+                        }
+                        set-length(i) => {
+                            root.automix-set-length(i);
+                        }
+                        set-style(i) => {
+                            root.automix-set-style(i);
+                        }
+                        set-repeat(on) => {
+                            root.automix-set-repeat(on);
+                        }
+                        add-all => {
+                            root.queue-add-all();
+                        }
+                        clear => {
+                            root.queue-clear();
+                        }
+                        remove(i) => {
+                            root.queue-remove(i);
+                        }
                     }
                 }
             }

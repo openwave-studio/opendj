@@ -28,4 +28,4 @@
 - [x] 3.5 The desktop's waveform looks from a Wave menu (RGB in both palettes, 3-Band, Mono), with headroom, RGB's grey fade and white attacks, edge shading, the peak overview and the grid behind
 - [x] 3.6 Mixer and FX panels beside the track list: the desktop's mixer with each deck's Color FX; each deck's three effects and the Beat FX; a Pad FX pad page
 - [x] 3.7 Stems: instant stems on load and high-quality stems on the iPad's GPU (models downloaded on first use), or NI STEM files; a Stems page on the pads and a Make HQ stems button on the Mixer panel
-- [ ] 3.8 Automix
+- [x] 3.8 Automix: the desktop's Automix (shared code) mixing decks A and B, an Automix panel with on/off, Mix now, Skip, length, style, Repeat and its list; + on a Library row adds a track

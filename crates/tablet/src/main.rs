@@ -4,7 +4,8 @@
 //! phrase counter, hot cue pads in two banks, beat loops, beat jumps and
 //! loop rolls, the loop unit, the tempo fader with key lock and SYNC), the
 //! tracks in one folder, a crossfader and waveforms, in the desktop app's
-//! look; hot cues are kept between launches. And, for now, two
+//! look; hot cues are kept between launches. Under the decks, panels for
+//! the desktop's mixer, the effects, stems and the desktop's Automix. And, for now, two
 //! controllers: the Pioneer DDJ-FLX4 and the Allen & Heath Xone:K2 (see
 //! `controllers.txt`), whose browse knobs and LOAD buttons pick and load
 //! tracks. The desktop app's other parts (plugin hosting, add-on programs,
@@ -18,10 +19,19 @@
 #[allow(dead_code)]
 #[path = "../../app/src/beat_counter.rs"]
 mod beat_counter;
+// The desktop's Automix, shared as it is: it mixes decks A and B through
+// the crossfader, from the tablet's own list (see `Queue`).
+#[allow(dead_code)]
+#[path = "../../app/src/automix.rs"]
+mod automix;
+#[allow(dead_code)]
+#[path = "../../app/src/automix_phrases.rs"]
+mod automix_phrases;
 mod cues;
 mod folder;
 mod models;
 mod session;
+mod settings;
 mod wave;
 
 use std::cell::{Cell, RefCell};
@@ -408,6 +418,106 @@ struct State {
     /// Each deck's phrases for the counter, and the track (by address) and
     /// how much of its waveform they were found from.
     phrases: [(usize, usize, Phrases); DECKS],
+    /// The Automix list.
+    queue: Queue,
+}
+
+/// The tracks Automix plays next. Each gets its own id when it is added,
+/// so the same track can be on the list twice, and a rescan, which numbers
+/// the folder's tracks again, doesn't mix them up.
+#[derive(Default)]
+struct Queue {
+    tracks: Vec<Arc<Track>>,
+    next_id: usize,
+    /// Bumped on every change, to list it again.
+    version: u64,
+}
+
+impl Queue {
+    /// Ids well clear of the folder's (its file numbers).
+    const FIRST_ID: usize = 1 << 40;
+
+    fn add(&mut self, track: &Track) {
+        let mut t = track.clone();
+        t.id = Self::FIRST_ID + self.next_id;
+        self.next_id += 1;
+        self.tracks.push(Arc::new(t));
+        self.version += 1;
+    }
+
+    fn remove_at(&mut self, index: usize) {
+        if index < self.tracks.len() {
+            self.tracks.remove(index);
+            self.version += 1;
+        }
+    }
+
+    fn clear(&mut self) {
+        self.tracks.clear();
+        self.version += 1;
+    }
+
+    fn rows(&self) -> ModelRc<QueueRow> {
+        let rows: Vec<QueueRow> = self
+            .tracks
+            .iter()
+            .map(|t| QueueRow {
+                title: t.title.clone().into(),
+                artist: t.artist.clone().into(),
+                time: clock(t.duration).into(),
+            })
+            .collect();
+        ModelRc::new(VecModel::from(rows))
+    }
+}
+
+/// Automix's view of the tablet: the list, and the engine to load with
+/// (with the hot cues saved for the track, as LOAD does).
+struct AutomixHost<'a> {
+    queue: &'a mut Queue,
+    engine: &'a AudioEngine,
+    cues: &'a cues::CueStore,
+}
+
+impl automix::Host for AutomixHost<'_> {
+    fn track_at(&self, index: usize) -> Option<Arc<Track>> {
+        self.queue.tracks.get(index).cloned()
+    }
+
+    fn queued(&self) -> usize {
+        self.queue.tracks.len()
+    }
+
+    fn remove(&mut self, id: usize) {
+        if let Some(i) = self.queue.tracks.iter().position(|t| t.id == id) {
+            self.queue.remove_at(i);
+        }
+    }
+
+    fn requeue(&mut self, id: usize) {
+        if let Some(i) = self.queue.tracks.iter().position(|t| t.id == id) {
+            let t = self.queue.tracks.remove(i);
+            self.queue.tracks.push(t);
+            self.queue.version += 1;
+        }
+    }
+
+    fn load(&mut self, deck: usize, track: Arc<Track>) {
+        self.engine.load_track(deck, with_cues(&track, self.cues));
+    }
+}
+
+/// The track with the hot cues saved for it, if there are any.
+fn with_cues(track: &Arc<Track>, store: &cues::CueStore) -> Arc<Track> {
+    let saved = path_of(track).map(|p| store.get(p));
+    match saved.filter(|c| !c.is_empty()) {
+        Some(hotcues) => {
+            let mut t = (**track).clone();
+            t.info.hotcues = hotcues;
+            Arc::new(t)
+        }
+        None => track.clone(),
+    }
 }
 
 /// The stems part of a deck's info, as the desktop fills it: the stems
@@ -425,7 +535,10 @@ fn stem_info(track: &Track) -> DeckInfo {
     DeckInfo {
         loaded: true,
         stem_names: ModelRc::new(VecModel::from(stems.map_or(Vec::new(), |s| {
-            s.info.iter().map(|i| SharedString::from(i.name.as_str())).collect()
+            s.info
+                .iter()
+                .map(|i| SharedString::from(i.name.as_str()))
+                .collect()
         }))),
         stem_colors: ModelRc::new(VecModel::from(stems.map_or(Vec::new(), |s| {
             s.info
@@ -640,6 +753,7 @@ fn main() -> Result<(), slint::PlatformError> {
         folder: music_folder(),
         cloud: HashSet::new(),
         phrases: Default::default(),
+        queue: Queue::default(),
     }));
     let cue_store = Rc::new(RefCell::new(cues::CueStore::open()));
     // The waveforms' look, as the desktop's Wave panel.
@@ -680,15 +794,7 @@ fn main() -> Result<(), slint::PlatformError> {
                 return;
             }
             // With the hot cues saved for it.
-            let saved = path_of(track).map(|p| cue_store.borrow().get(p));
-            let track = match saved.filter(|c| !c.is_empty()) {
-                Some(hotcues) => {
-                    let mut t = (**track).clone();
-                    t.info.hotcues = hotcues;
-                    Arc::new(t)
-                }
-                None => track.clone(),
-            };
+            let track = with_cues(track, &cue_store.borrow());
             if !engine.load_track(deck, track) {
                 if let Some(w) = window.upgrade() {
                     w.set_status("That deck is playing: pause it first".into());
@@ -738,6 +844,61 @@ fn main() -> Result<(), slint::PlatformError> {
         window.on_rescan(move || scan(window_weak.clone(), state.clone()));
     }
     window.on_pick_folder(folder::pick);
+
+    // Automix: the desktop's, on the tablet's list.
+    let automix = Rc::new(RefCell::new(automix::AutoMix::new(&registry)));
+    {
+        let a = automix.clone();
+        window.on_automix_toggle(move || a.borrow_mut().toggle());
+        let a = automix.clone();
+        window.on_automix_mix_now(move || a.borrow_mut().mix_now());
+        let a = automix.clone();
+        window.on_automix_skip(move || a.borrow_mut().skip());
+        let a = automix.clone();
+        window.on_automix_set_length(move |i| a.borrow_mut().set_length(i.max(0) as usize));
+        let a = automix.clone();
+        window.on_automix_set_style(move |i| a.borrow_mut().set_style(i.max(0) as usize));
+        let a = automix.clone();
+        window.on_automix_set_repeat(move |on| a.borrow_mut().set_repeat(on));
+    }
+    {
+        let (state, window_weak) = (state.clone(), window.as_weak());
+        window.on_queue_add(move |i| {
+            let mut s = state.borrow_mut();
+            let s = &mut *s;
+            let Some(track) = s.tracks.get(i.max(0) as usize) else {
+                return;
+            };
+            if let Some(path) = path_of(track).filter(|p| s.cloud.contains(*p)) {
+                folder::download(path);
+                if let Some(w) = window_weak.upgrade() {
+                    w.set_status("That track is still downloading from iCloud".into());
+                }
+                return;
+            }
+            s.queue.add(track);
+        });
+    }
+    {
+        let state = state.clone();
+        window.on_queue_add_all(move || {
+            let mut s = state.borrow_mut();
+            let s = &mut *s;
+            for t in &s.tracks {
+                if !path_of(t).is_some_and(|p| s.cloud.contains(p)) {
+                    s.queue.add(t);
+                }
+            }
+        });
+    }
+    {
+        let state = state.clone();
+        window.on_queue_clear(move || state.borrow_mut().queue.clear());
+    }
+    {
+        let state = state.clone();
+        window.on_queue_remove(move |i| state.borrow_mut().queue.remove_at(i.max(0) as usize));
+    }
     {
         let (engine, loaded) = (engine.clone(), engine.loaded_tracks());
         window.on_make_hq(move |d| {
@@ -759,6 +920,8 @@ fn main() -> Result<(), slint::PlatformError> {
         let visual = engine.visual_positions();
         let loaded = engine.loaded_tracks();
         let mut frames = 0u32;
+        let mut last_frame = Instant::now();
+        let mut shown_queue = u64::MAX;
         frame.start(
             slint::TimerMode::Repeated,
             Duration::from_millis(16),
@@ -768,6 +931,19 @@ fn main() -> Result<(), slint::PlatformError> {
                 };
                 frames = frames.wrapping_add(1);
                 let now = Instant::now();
+                let dt = now.duration_since(last_frame).as_secs_f64();
+                last_frame = now;
+                // Automix carries on in the background too.
+                {
+                    let tracks = loaded.read().map(|t| t.clone()).unwrap_or_default();
+                    let mut s = state.borrow_mut();
+                    let mut host = AutomixHost {
+                        queue: &mut s.queue,
+                        engine: &engine,
+                        cues: &cue_store.borrow(),
+                    };
+                    automix.borrow_mut().tick(&mut host, &tracks, dt.min(0.1));
+                }
                 // A call or Siri stopped the outputs and has ended.
                 if frames.is_multiple_of(30) && session::take_resumed() {
                     engine.set_outputs(&audio_setup(channels));
@@ -951,6 +1127,14 @@ fn main() -> Result<(), slint::PlatformError> {
                     });
                 }
                 w.set_decks(ModelRc::new(VecModel::from(views)));
+                automix.borrow().show(&w, &tracks);
+                {
+                    let s = state.borrow();
+                    if s.queue.version != shown_queue {
+                        shown_queue = s.queue.version;
+                        w.set_automix_list(s.queue.rows());
+                    }
+                }
                 w.set_crossfader(crossfader.get() as f32);
             },
         );

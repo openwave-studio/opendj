@@ -43,5 +43,9 @@ objc2 = "0.6"
 objc2-ui-kit = { version = "0.3", default-features = false, features = ["std", "UIApplication", "UIResponder", "UIDocumentPickerViewController", "UIViewController", "UIView", "UIWindow", "UIScene", "UIWindowScene", "objc2-uniform-type-identifiers"] }
 objc2-uniform-type-identifiers = { version = "0.3", default-features = false, features = ["std", "UTType", "UTCoreTypes"] }
 
+[dev-dependencies]
+# The shared Automix's tests write test tracks.
+hound = "3"
+
 [build-dependencies]
 slint-build = "~1.18"
