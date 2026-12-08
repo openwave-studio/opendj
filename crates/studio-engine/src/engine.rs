@@ -340,6 +340,10 @@ pub struct MidiOut {
     pub data: [u8; 3],
 }
 
+/// The most tracks put in order for sidechains (see
+/// [`Studio::play_order`]).
+const ORDER_CAPACITY: usize = 64;
+
 /// The most sound card channels the studio takes in or sends out.
 pub const MAX_CHANNELS: usize = 32;
 
@@ -733,6 +737,9 @@ struct Column {
     audio_scene: Option<usize>,
     /// The player's output before its gain.
     audio_buf: Vec<[f32; 2]>,
+    /// Its sound this block after its devices, before its fader: what a
+    /// sidechain on another track listens to.
+    key: Vec<[f32; 2]>,
     /// Plug-ins in chain order.
     // Boxed as they arrive, so taking one in never frees on this thread.
     #[allow(clippy::vec_box)]
@@ -802,6 +809,7 @@ fn column(i: usize, t: &Track, audible: bool, rate: f64) -> Column {
         } else {
             Vec::new()
         },
+        key: vec![[0.0; 2]; MAX_BLOCK],
         slots: {
             let mut slots = Vec::with_capacity(MAX_SLOTS);
             // The studio's own devices are there from the start; the
@@ -1044,6 +1052,9 @@ pub struct Engine {
     notes_in: Vec<crate::midifx::NoteEvent>,
     notes_out: Vec<crate::midifx::NoteEvent>,
     scratch: Vec<[f32; 2]>,
+    /// The order the tracks play in this block: a sidechain's source
+    /// before the tracks that listen to it.
+    order: Vec<usize>,
     frames_done: u64,
     main_gain: f32,
     monitor: Arc<Monitor>,
@@ -1188,6 +1199,7 @@ impl Engine {
             notes_in: Vec::with_capacity(MAX_EVENTS),
             notes_out: Vec::with_capacity(MAX_EVENTS),
             scratch: vec![[0.0; 2]; MAX_BLOCK],
+            order: Vec::with_capacity(ORDER_CAPACITY),
             frames_done: 0,
             main_gain: 1.0,
             monitor,
@@ -1879,7 +1891,9 @@ impl Engine {
                 b[..frames].fill([0.0; 2]);
             }
         }
-        for t in 0..self.columns.len() {
+        self.play_order();
+        for k in 0..self.order.len() {
+            let t = self.order[k];
             let routing = self.columns[t].routing;
             // Notes going out over MIDI leave the track's own sound quiet,
             // and so does an External Instrument without a MIDI out.
@@ -2048,6 +2062,11 @@ impl Engine {
             }
             self.listen(t, frames);
             self.run_plugins(t, frames, transport, deadline);
+            {
+                let c = &mut self.columns[t];
+                let n = frames.min(c.key.len());
+                c.key[..n].copy_from_slice(&self.scratch[..n]);
+            }
             self.fade_for_edit(t, frames);
             let (gain_was, gain) = (self.columns[t].gain_was, self.columns[t].gain);
             self.columns[t].gain_was = gain;
@@ -2383,6 +2402,30 @@ impl Engine {
         }
     }
 
+    /// Puts the tracks in the order they play this block: every track a
+    /// sidechain listens to first, so it hears this block's sound. Never
+    /// allocates (past [`ORDER_CAPACITY`] tracks they play as they are).
+    fn play_order(&mut self) {
+        let n = self.columns.len();
+        self.order.clear();
+        if n > ORDER_CAPACITY || n > 64 {
+            self.order.extend(0..n.min(self.order.capacity()));
+            return;
+        }
+        let mut keys = 0u64;
+        for c in &self.columns {
+            for slot in &c.slots {
+                if let (SlotKind::Builtin(d), true) = (&slot.kind, slot.on) {
+                    if let Some(src) = d.sidechain().filter(|&s| s < n) {
+                        keys |= 1 << src;
+                    }
+                }
+            }
+        }
+        self.order.extend((0..n).filter(|t| keys & (1 << t) != 0));
+        self.order.extend((0..n).filter(|t| keys & (1 << t) == 0));
+    }
+
     fn run_plugins(&mut self, t: usize, frames: usize, transport: Transport, deadline: Instant) {
         // What the plug-ins send (a sequencer's notes) goes to the track's
         // MIDI To port, on its channel.
@@ -2391,12 +2434,25 @@ impl Engine {
         } else {
             None
         };
+        // The other tracks, for a sidechain to listen to.
+        let (before, rest) = self.columns.split_at_mut(t);
+        let Some((col, after)) = rest.split_first_mut() else {
+            return;
+        };
+        let key_of = |s: usize| -> Option<&[[f32; 2]]> {
+            let c = match s.cmp(&t) {
+                std::cmp::Ordering::Less => before.get(s),
+                std::cmp::Ordering::Greater => after.get(s - t - 1),
+                std::cmp::Ordering::Equal => None,
+            }?;
+            c.key.get(..frames)
+        };
         let Column {
             slots,
             midi,
             planar,
             ..
-        } = &mut *self.columns[t];
+        } = &mut **col;
         if slots.is_empty() {
             midi.clear();
             return;
@@ -2422,7 +2478,10 @@ impl Engine {
                     } else if slot.on {
                         d.at_beat(transport.beat);
                         d.until(transport.playing, deadline);
-                        d.process(scratch, transport.bpm);
+                        match d.sidechain().and_then(key_of) {
+                            Some(key) => d.process_keyed(scratch, key, transport.bpm),
+                            None => d.process(scratch, transport.bpm),
+                        }
                     }
                     continue;
                 }
@@ -4574,6 +4633,70 @@ mod tests {
         assert!(full > 0.1, "full {full}");
         assert!((half / full - 0.5).abs() < 0.1, "{half} vs {full}");
         assert!(at(4.5) < 1e-4, "after: {}", at(4.5));
+    }
+
+    #[test]
+    fn a_sidechained_compressor_ducks_under_another_track() {
+        use crate::arrangement::Placed;
+        use crate::clip::{AudioClip, DeviceInfo};
+        use crate::devices::{CompressorSettings, Settings};
+        let rate = 48_000.0;
+        let steady = |name: &str, v: f32| {
+            let frames = vec![[v; 2]; 2 * 48_000];
+            let mut clip = Clip::new(name, 4.0, Vec::new());
+            clip.audio = Some(AudioClip {
+                path: format!("{name}.wav").into(),
+                stream: None,
+                data: Some(Arc::new(opendj_engine::track::Audio::from_frames(
+                    48_000, frames,
+                ))),
+                warp: vec![(0.0, 0.0), (1.0, 0.5)],
+                start: 0.0,
+                gain: 1.0,
+                vinyl: false,
+            });
+            let mut t = Track::new(name, Sound::Audio, vec![None; SCENES]);
+            t.arrangement = vec![Placed::new(0.0, 4.0, clip)];
+            t
+        };
+        let peak_of = |sidechain: Option<usize>| {
+            // The bass listens to the kick, which comes after it.
+            let mut bass = steady("bass", 0.1);
+            bass.devices.push(DeviceInfo {
+                name: "Compressor".into(),
+                kind: "Built-in".into(),
+                on: true,
+                plugin: None,
+                builtin: Some(Settings::Compressor(CompressorSettings {
+                    threshold: 0.05,
+                    ratio: 20.0,
+                    attack_ms: 0.1,
+                    release_ms: 50.0,
+                    makeup_db: 0.0,
+                    knee_db: 0.0,
+                    dry_wet: 1.0,
+                    sidechain,
+                })),
+            });
+            let kick = steady("kick", 0.9);
+            let (mut studio, mut r) = Studio::new(&[bass, kick], rate, 120.0);
+            r.commands.push(Command::Play(true)).ok();
+            let mut out = vec![[0.0f32; 2]; BLOCK];
+            for _ in 0..(rate as usize / 2 / BLOCK) {
+                studio.process(&mut out);
+            }
+            r.monitor.take_peak(0);
+            for _ in 0..4 {
+                studio.process(&mut out);
+            }
+            r.monitor.take_peak(0)
+        };
+        let alone = peak_of(None);
+        let ducked = peak_of(Some(1));
+        // On its own, the bass is under the threshold; the kick pushes it
+        // far down.
+        assert!(alone > 0.05, "{alone}");
+        assert!(ducked < alone / 5.0, "{ducked} vs {alone}");
     }
 
     #[test]

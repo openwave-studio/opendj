@@ -41,6 +41,9 @@ pub enum Unit {
     Key,
     /// Hundredths of a semitone.
     Cents,
+    /// Another track of the set, or none (0): a sidechain's source.
+    /// Shown by its name (see [`set_track_names`]).
+    Track,
     Plain,
     Toggle,
     Choice(&'static [&'static str]),
@@ -100,7 +103,19 @@ impl Param {
 
     /// A switch (on/off or a list) rather than a knob.
     pub fn is_switch(&self) -> bool {
-        matches!(self.unit, Unit::Toggle | Unit::Choice(_))
+        matches!(self.unit, Unit::Toggle | Unit::Choice(_) | Unit::Track)
+    }
+
+    /// A pick of the set's tracks, or none: `track` from 0.
+    pub fn track(name: impl Into<String>, track: Option<usize>) -> Param {
+        let max = TRACK_NAMES.lock().map_or(0, |n| n.len()) as f32;
+        Param::knob(
+            name,
+            track.map_or(0.0, |t| t as f32 + 1.0),
+            0.0,
+            max,
+            Unit::Track,
+        )
     }
 
     /// The value as a knob's position, 0..1.
@@ -128,6 +143,7 @@ impl Param {
             Unit::Note
             | Unit::Toggle
             | Unit::Choice(_)
+            | Unit::Track
             | Unit::Semitones
             | Unit::Count
             | Unit::Key => v.round(),
@@ -178,8 +194,35 @@ impl Param {
                 .copied()
                 .unwrap_or("")
                 .into(),
+            Unit::Track => match v.round() as usize {
+                0 => "None".into(),
+                k => TRACK_NAMES
+                    .lock()
+                    .ok()
+                    .and_then(|n| n.get(k - 1).cloned())
+                    .unwrap_or_else(|| format!("Track {k}")),
+            },
         }
     }
+}
+
+/// The set's track names, for picking a sidechain's source: the window
+/// keeps them up to date.
+static TRACK_NAMES: std::sync::Mutex<Vec<String>> = std::sync::Mutex::new(Vec::new());
+
+/// Sets the track names a [`Unit::Track`] setting shows and picks from.
+pub fn set_track_names(names: Vec<String>) {
+    if let Ok(mut n) = TRACK_NAMES.lock() {
+        if *n != names {
+            *n = names;
+        }
+    }
+}
+
+/// A setting's track (`Unit::Track` value) as an index, or none.
+fn track_of(v: f32) -> Option<usize> {
+    let k = v.round();
+    (k >= 1.0).then(|| k as usize - 1)
 }
 
 /// The studio's own devices a track can take from the browser, by the
@@ -230,6 +273,7 @@ pub fn catalog() -> Vec<(&'static str, Settings)> {
                 makeup_db: 0.0,
                 knee_db: 6.0,
                 dry_wet: 1.0,
+                sidechain: None,
             }),
         ),
         ("Delay", Settings::Delay(fx::DelaySettings::default())),
@@ -800,6 +844,10 @@ pub struct CompressorSettings {
     pub knee_db: f32,
     /// 0..1.
     pub dry_wet: f32,
+    /// The track whose sound drives it (a kick ducking a bass), else its
+    /// own.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sidechain: Option<usize>,
 }
 
 impl CompressorSettings {
@@ -812,11 +860,13 @@ impl CompressorSettings {
             Param::knob("Knee", self.knee_db, 0.0, 18.0, Unit::Db),
             Param::knob("Makeup", self.makeup_db, -36.0, 36.0, Unit::Db).bipolar(),
             Param::knob("Dry/Wet", self.dry_wet, 0.0, 1.0, Unit::Percent),
+            Param::track("Sidechain", self.sidechain),
         ]
     }
 
     fn set(&mut self, i: usize, v: f32) {
         match i {
+            7 => self.sidechain = track_of(v),
             0 => self.threshold = from_db(v),
             1 => self.ratio = v.max(1.0),
             2 => self.attack_ms = v.max(0.01),
@@ -956,6 +1006,22 @@ impl Device {
     pub fn until(&mut self, playing: bool, deadline: std::time::Instant) {
         if let Device::Rack(r) = self {
             r.until(playing, deadline);
+        }
+    }
+
+    /// The track whose sound drives it, if it listens to another one.
+    pub fn sidechain(&self) -> Option<usize> {
+        match self {
+            Device::Compressor(c) => c.s.sidechain,
+            _ => None,
+        }
+    }
+
+    /// As [`Device::process`], with the sidechain's sound in `key`.
+    pub fn process_keyed(&mut self, buf: &mut [[f32; 2]], key: &[[f32; 2]], tempo: f64) {
+        match self {
+            Device::Compressor(c) => c.process_keyed(buf, Some(key)),
+            other => other.process(buf, tempo),
         }
     }
 
@@ -1174,9 +1240,16 @@ impl Compressor {
     }
 
     pub(crate) fn process(&mut self, buf: &mut [[f32; 2]]) {
+        self.process_keyed(buf, None);
+    }
+
+    /// As `process`, its level read from `key` (another track's sound,
+    /// the same length) when there is one.
+    pub(crate) fn process_keyed(&mut self, buf: &mut [[f32; 2]], key: Option<&[[f32; 2]]>) {
         let wet = self.s.dry_wet.clamp(0.0, 1.0);
-        for f in buf.iter_mut() {
-            let level = f[0].abs().max(f[1].abs());
+        for (i, f) in buf.iter_mut().enumerate() {
+            let k = key.and_then(|k| k.get(i)).unwrap_or(f);
+            let level = k[0].abs().max(k[1].abs());
             let want = self.curve(db(level));
             // Falling gain is the attack; rising, the release.
             let c = if want < self.reduction {
@@ -1283,6 +1356,7 @@ mod tests {
             makeup_db: 0.0,
             knee_db: 0.0,
             dry_wet: 1.0,
+            sidechain: None,
         };
         let mut d = Device::new(&Settings::Compressor(s.clone()), 48_000.0);
         // 0 dB in: 20 dB over, so 15 dB down.
@@ -1316,6 +1390,7 @@ mod tests {
                 makeup_db: 0.0,
                 knee_db: 6.0,
                 dry_wet: 1.0,
+                sidechain: None,
             }),
             Settings::Delay(fx::DelaySettings::default()),
             Settings::Reverb(fx::ReverbSettings::default()),

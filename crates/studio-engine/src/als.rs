@@ -511,6 +511,7 @@ fn builtin(d: Node) -> Option<crate::devices::Settings> {
             makeup_db: num("Gain").unwrap_or(0.0),
             knee_db: num("Knee").unwrap_or(6.0),
             dry_wet: num("DryWet").unwrap_or(1.0),
+            sidechain: None,
         }),
         "Delay" => {
             // Live's synced choices, in sixteenths.

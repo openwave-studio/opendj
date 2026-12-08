@@ -2065,6 +2065,12 @@ fn ui(
                 w.set_main_volume(controls.main_volume());
                 w.set_quantize(controls.quantize().label().into());
             }
+            if changed {
+                // The Compressor's Sidechain switch names the tracks.
+                opendj_studio_engine::devices::set_track_names(
+                    controls.tracks().iter().map(|i| i.name.clone()).collect(),
+                );
+            }
             for t in 0..tracks.row_count() {
                 if let Some(mut row) = tracks.row_data(t) {
                     let progress = monitor.progress(t);
