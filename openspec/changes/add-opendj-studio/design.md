@@ -399,7 +399,11 @@ https://claude.ai/artifact/APBnGUCygEqYYnbLzvmDbY
   Mixer their low EQ (Bass swap kills the incoming bass until halfway,
   then swaps) and filter (Filter high-passes the outgoing song away),
   keeping each song's own EQ and filter level either side. One undo
-  step. The as-played take lane is still to come.
+  step. The first time a style redraws a transition, the song coming in
+  keeps how it was played (`Placed::as_played`: the overlap and both
+  songs' lane points over it, saved in the set); "↺ As played" in the
+  same menu puts it back. A song that follows a different one after a
+  reorder, insert or swap drops it.
 - **Shipping (built).** openDJ Studio ships inside openDJ's downloads
   (beside `opendj` in the Mac app, the Windows folder and setup, and the
   Linux packages) and the Mixed Set Editor is gone: a recording in Mixed

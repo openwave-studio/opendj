@@ -109,6 +109,8 @@ export struct TlRow {
     // and its length in bars.
     mix: string,
     mix-bars: int,
+    // A style redrew its transition: how it was played can come back.
+    played: bool,
 }
 
 export struct ColRow {
@@ -308,7 +310,8 @@ export component TracklistPanel inherits Rectangle {
     in property <int> mix-bars: 8;
     callback pick-mix(int);
     // A song's transition from the one before: its length in bars and a
-    // style (0 Smooth, 1 Bass swap, 2 Filter, 3 Cut; -1 keeps the moves).
+    // style (0 Smooth, 1 Bass swap, 2 Filter, 3 Cut, 4 as played; -1 keeps
+    // the moves).
     callback transition(int, int, int);
     property <int> tr-row: -1;
     property <length> tr-y;
@@ -321,7 +324,7 @@ export component TracklistPanel inherits Rectangle {
 
     tr-menu := PopupWindow {
         x: root.width - 260px - 8px;
-        y: min(root.tr-y, root.height - 120px);
+        y: min(root.tr-y, root.height - 150px);
         width: 260px;
         close-policy: close-on-click-outside;
         Rectangle {
@@ -353,6 +356,16 @@ export component TracklistPanel inherits Rectangle {
                         label: name;
                         clicked => {
                             root.transition(root.tr-row, root.tr-row >= 0 ? root.rows[root.tr-row].mix-bars : 8, k);
+                            tr-menu.close();
+                        }
+                    }
+                }
+                if root.tr-row >= 0 && root.rows[root.tr-row].played: HorizontalLayout {
+                    alignment: start;
+                    Pill {
+                        label: "↺ As played";
+                        clicked => {
+                            root.transition(root.tr-row, root.rows[root.tr-row].mix-bars, 4);
                             tr-menu.close();
                         }
                     }

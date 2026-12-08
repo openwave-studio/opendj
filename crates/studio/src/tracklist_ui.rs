@@ -139,6 +139,7 @@ pub fn refresh(w: &AppWindow, c: &Controls, v: &View, p: &mut Panel, tempo: f64)
             }
             .into(),
             mix_bars: mix.unwrap_or(0),
+            played: placed.as_played.is_some(),
         });
     }
     let span = match (
@@ -370,8 +371,8 @@ pub fn locate_row(c: &Controls, v: &mut View, row: usize) {
 }
 
 /// A song's transition from the one before set from the Tracklist: `bars`
-/// long, drawn in style `style` (an index of `Style::ALL`; none keeps the
-/// moves).
+/// long, drawn in style `style` (an index of `Style::ALL`, past them as
+/// played; none keeps the moves).
 pub fn transition(
     w: &AppWindow,
     c: &Controls,
@@ -380,7 +381,8 @@ pub fn transition(
     style: Option<usize>,
     playing: bool,
 ) {
-    let style = style.and_then(|k| opendj_studio_engine::tracklist::Style::ALL.get(k).copied());
+    use opendj_studio_engine::tracklist::Style;
+    let style = style.map(|k| Style::ALL.get(k).copied().unwrap_or(Style::AsPlayed));
     let edit = Edit::Transition {
         at: row,
         beats: bars.max(1) as f64 * 4.0,

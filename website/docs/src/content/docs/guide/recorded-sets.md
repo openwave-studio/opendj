@@ -100,7 +100,9 @@ in one of Automix's styles: **Smooth** fades the two songs across each
 other, **Bass swap** brings the new song in without its bass and swaps
 the basses halfway, **Filter** sweeps the old song out with the filter,
 and **Cut** switches over in a beat halfway through. A style replaces your
-own moves in that stretch; undo brings them back.
+own moves in that stretch, but Studio keeps how you played it: **↺ As
+played** in the same menu brings your moves back, even after you've
+saved and reopened the set.
 
 ## Check my mix
 

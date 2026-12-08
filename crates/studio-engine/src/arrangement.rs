@@ -30,6 +30,23 @@ pub struct Placed {
     #[serde(default, skip_serializing_if = "is_zero")]
     pub fade_out: f64,
     pub clip: Clip,
+    /// The transition into it as the DJ played it, kept the first time a
+    /// style redraws it so it can be brought back.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub as_played: Option<AsPlayed>,
+}
+
+/// A transition's moves as played: how long the songs overlapped and the
+/// lane points of both over the overlap.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct AsPlayed {
+    /// The overlap, in beats.
+    pub mix: f64,
+    /// The outgoing song's points, in beats from the overlap's start.
+    pub out: Vec<(Target, Vec<Point>)>,
+    /// The incoming song's points, in beats from its start.
+    #[serde(rename = "in")]
+    pub inn: Vec<(Target, Vec<Point>)>,
 }
 
 impl Placed {
@@ -42,6 +59,7 @@ impl Placed {
             fade_in: 0.0,
             fade_out: 0.0,
             clip,
+            as_played: None,
         }
     }
 
