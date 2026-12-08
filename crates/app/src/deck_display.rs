@@ -1176,31 +1176,30 @@ pub(crate) fn tempo_labels_near(
         .collect()
 }
 
-/// The tooltip for the phrase at `seconds`: its kind, then its length in
-/// bars and where it starts and ends.
+/// The tooltip for the phrase at `seconds`: its kind, then (in grey) its
+/// length in bars, or where it starts and ends when there is no tempo.
 pub(crate) fn phrase_tip(phrases: &Phrases, track: &Track, seconds: f64) -> Option<PhraseTip> {
     let i = phrases.iter().rposition(|(start, _)| *start <= seconds)?;
     let (start, kind) = phrases[i];
     let end = phrases.get(i + 1).map_or(track.duration, |(s, _)| *s);
     let title = match kind {
-        PhraseKind::Intro => "INTRO",
-        PhraseKind::Build => "BUILD-UP",
-        PhraseKind::Drop => "DROP",
-        PhraseKind::Breakdown => "BREAKDOWN",
-        PhraseKind::Outro => "OUTRO",
-        PhraseKind::Chorus => "CHORUS",
-        PhraseKind::Verse => "VERSE",
+        PhraseKind::Intro => "Intro",
+        PhraseKind::Build => "Build-up",
+        PhraseKind::Drop => "Drop",
+        PhraseKind::Breakdown => "Breakdown",
+        PhraseKind::Outro => "Outro",
+        PhraseKind::Chorus => "Chorus",
+        PhraseKind::Verse => "Verse",
     };
     let mmss = |s: f64| {
         let s = s.max(0.0).round() as u64;
         format!("{}:{:02}", s / 60, s % 60)
     };
-    let range = format!("{} – {}", mmss(start), mmss(end));
     let bars = phrase_bars(track, start, end);
     let body = if track.bpm > 0.0 && bars >= 1.0 {
-        format!("{bars} bars · {range}")
+        format!("{bars} bars")
     } else {
-        range
+        format!("{} – {}", mmss(start), mmss(end))
     };
     Some(PhraseTip {
         title: title.into(),

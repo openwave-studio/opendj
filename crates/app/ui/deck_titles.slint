@@ -1,6 +1,6 @@
 // Deck title bars for the instrument, Groove Box, Remix and Mixer decks.
 import { CloseIcon, Theme } from "theme.slint";
-import { Controls, HoverTip } from "controls.slint";
+import { Controls, HoverTip, TipWatch } from "controls.slint";
 import { StepperPill } from "pills.slint";
 import { RemixMode, RemixSource } from "remix.slint";
 import { PresetBox } from "preset_picker.slint";
@@ -18,7 +18,7 @@ component TitleButton inherits Rectangle {
     in property <string> icon;
     // On: lilac, as the deck's lit buttons.
     in property <bool> lit;
-    // A hover tip's title, right-aligned under the button's right edge.
+    // Its tooltip; none when empty.
     in property <string> tip;
     callback clicked();
     // An icon alone (⏏) is a small round button, as the power button.
@@ -50,25 +50,9 @@ component TitleButton inherits Rectangle {
         }
     }
     ta := TouchArea {
-        changed has-hover => {
-            if root.tip != "" && self.has-hover {
-                HoverTip.title = root.tip;
-                HoverTip.body = "";
-                HoverTip.right-aligned = true;
-                HoverTip.x = self.absolute-position.x + self.width;
-                HoverTip.y = self.absolute-position.y + self.height + 4px;
-                HoverTip.shown = true;
-            } else if root.tip != "" && HoverTip.title == root.tip {
-                HoverTip.shown = false;
-            }
-        }
-        clicked => {
-            if root.tip != "" {
-                HoverTip.shown = false;
-            }
-            root.clicked();
-        }
+        clicked => { root.clicked(); }
     }
+    TipWatch { hovered: ta.has-hover; pressed: ta.pressed; title: root.tip; }
 }
 
 // The ☰ that starts every live deck's title (an instrument plugin, the
@@ -181,23 +165,9 @@ component PresetHeart inherits Rectangle {
     }
     ta := TouchArea {
         mouse-cursor: pointer;
-        changed has-hover => {
-            if self.has-hover {
-                HoverTip.title = root.saved ? "Save over this preset" : "Save as a preset";
-                HoverTip.body = "";
-                HoverTip.right-aligned = false;
-                HoverTip.x = self.absolute-position.x;
-                HoverTip.y = self.absolute-position.y + self.height + 4px;
-                HoverTip.shown = true;
-            } else {
-                HoverTip.shown = false;
-            }
-        }
-        clicked => {
-            HoverTip.shown = false;
-            root.clicked();
-        }
+        clicked => { root.clicked(); }
     }
+    TipWatch { hovered: ta.has-hover; pressed: ta.pressed; title: root.saved ? "Save over preset" : "Save as preset"; }
 }
 
 // One line of a hardware synth's setup: its name, then what is picked,

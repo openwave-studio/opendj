@@ -854,25 +854,21 @@ export component FolderTree inherits Rectangle {
                     alignment: center;
                     RefreshButton {
                         icon: "M 8 3 L 8 13 M 3 8 L 13 8";
-                        tip-leftwards: false;
-                        tip-title: "Start new session";
-                        tip-body: "Clears the played marks. The next track you play starts a new session.";
+                        tip: "Start new session";
                         activated => { LibraryEdit.start-new-session(); }
                     }
                 }
                 if tab == 0 && source == 0 && !HealthUi.view: VerticalLayout {
                     alignment: center;
                     RefreshButton {
-                        tip-title: "Update library";
-                        tip-body: "Looks for new and changed tracks in your music folders.";
+                        tip: "Update library";
                         activated => { LibraryEdit.update-collection(); }
                     }
                 }
                 if tab == 0 && StoreUi.streaming && StoreUi.stream(source) && spotify-connected: VerticalLayout {
                     alignment: center;
                     RefreshButton {
-                        tip-title: "Refresh";
-                        tip-body: "Reloads your playlists from the service.";
+                        tip: "Reload playlists";
                         activated => { spotify-refresh(); }
                     }
                 }

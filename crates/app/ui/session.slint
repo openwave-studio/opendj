@@ -724,8 +724,9 @@ export component SessionGrid inherits Rectangle {
                         mark := TouchArea {}
                         TipWatch {
                             hovered: mark.has-hover;
-                            title: t.stand-in != "" ? "Plays the " + t.stand-in : t.warning != "" ? "Not as the set saved it" : "Loading plug-ins";
-                            body: t.warning != "" ? t.warning : "Its plug-ins are starting.";
+                            // A warning lists what differs, a line a device:
+                            // the one tip longer than a line.
+                            title: t.stand-in != "" ? "Plays the " + t.stand-in : t.warning != "" ? t.warning : "Loading plug-ins";
                         }
                     }
                     // On a deck of its own: D1 to D4.
@@ -744,7 +745,7 @@ export component SessionGrid inherits Rectangle {
                             vertical-alignment: center;
                         }
                         deck-mark := TouchArea {}
-                        TipWatch { hovered: deck-mark.has-hover; title: "On Deck " + t.deck; body: "Its deck's fader is its fader. Back to Session in its menu."; }
+                        TipWatch { hovered: deck-mark.has-hover; pressed: deck-mark.pressed; title: "On deck " + t.deck; }
                     }
                     Text { text: t.kind; color: Theme.session-kind; font-size: 9px; font-weight: 700; vertical-alignment: center; }
                 }
