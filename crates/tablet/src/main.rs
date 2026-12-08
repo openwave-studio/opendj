@@ -175,7 +175,6 @@ struct DeckControls {
     cue_lit: ControlHandle,
     position: ControlHandle,
     bpm: ControlHandle,
-    pfl: ControlHandle,
     rate: ControlHandle,
     rate_range: ControlHandle,
     rate_dir: ControlHandle,
@@ -200,7 +199,6 @@ impl DeckControls {
             cue_lit: get("cue_indicator"),
             position: get("playposition"),
             bpm: get("bpm"),
-            pfl: get("pfl"),
             rate: get("rate"),
             rate_range: get("rateRange"),
             rate_dir: get("rate_dir"),
@@ -719,9 +717,6 @@ fn main() -> Result<(), slint::PlatformError> {
     // There is only a track list: LOAD buttons load rather than open a
     // folder (the Xone:K2 mapping asks which pane has focus; 3 is tracks).
     registry.free("[Library]", "focused_widget").set(3.0);
-    let crossfader = registry
-        .get("[Master]", "crossfader")
-        .expect("the engine has a crossfader");
 
     let controllers = match controllers_dir() {
         Some(dir) => Some(opendj_controllers::Controllers::start(
@@ -816,15 +811,7 @@ fn main() -> Result<(), slint::PlatformError> {
     }
     {
         let decks = decks.clone();
-        window.on_pfl(move |d| decks[d as usize].pfl.toggle());
-    }
-    {
-        let decks = decks.clone();
         window.on_seek(move |d, at| decks[d as usize].position.set(at.clamp(0.0, 1.0) as f64));
-    }
-    {
-        let crossfader = crossfader.clone();
-        window.on_crossfade(move |v| crossfader.set(v as f64));
     }
     {
         let (state, window_weak) = (state.clone(), window.as_weak());
@@ -1045,10 +1032,7 @@ fn main() -> Result<(), slint::PlatformError> {
                 let mut views = Vec::with_capacity(DECKS);
                 for (d, c) in decks.iter().enumerate() {
                     let Some(track) = &tracks[d] else {
-                        views.push(DeckView {
-                            pfl: c.pfl.get_bool(),
-                            ..Default::default()
-                        });
+                        views.push(DeckView::default());
                         continue;
                     };
                     let (seconds, _) = visual.position(d, now);
@@ -1105,7 +1089,6 @@ fn main() -> Result<(), slint::PlatformError> {
                         loop_size: c.loop_text(track).into(),
                         count,
                         cue_lit: c.cue_lit.get_bool(),
-                        pfl: c.pfl.get_bool(),
                         has_cover: cover.is_some(),
                         cover: cover.clone().unwrap_or_default(),
                         initials: initials(track).into(),
@@ -1135,7 +1118,6 @@ fn main() -> Result<(), slint::PlatformError> {
                         w.set_automix_list(s.queue.rows());
                     }
                 }
-                w.set_crossfader(crossfader.get() as f32);
             },
         );
     }
