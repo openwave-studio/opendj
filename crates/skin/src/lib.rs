@@ -21,8 +21,9 @@ pub use check::{
     MAX_PREVIEW, MIN_CONTRAST, RENAMED,
 };
 pub use pack::{
-    bundled, bundled_files, bundled_for, load, load_zip_bytes, parse_scheme, parse_scheme_in, scan,
-    scheme_text, Scheme, Skin, EXTENSION, MAX_ZIP, SKIN_API,
+    bundled, bundled_files, bundled_for, changed_at, load, load_zip_bytes, parse_scheme,
+    parse_scheme_in, scan, scan_with, scheme_text, ScanCache, Scheme, Skin, EXTENSION, MAX_ZIP,
+    SKIN_API,
 };
 pub use style::{builtin_style, parse_style, resolve_style, STYLE_NAMES};
 pub use tweaks::{adjust, parse_tweaks, tweaks_text, value_text, Tweak, Tweaks, BUILTIN_ID};

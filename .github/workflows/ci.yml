@@ -31,6 +31,7 @@ jobs:
     runs-on: ubuntu-24.04
     outputs:
       code: ${{ (github.event_name != 'pull_request' && github.event_name != 'merge_group') || steps.filter.outputs.code == 'true' }}
+      waveform: ${{ steps.filter.outputs.waveform == 'true' }}
     steps:
       # The merge queue has no pull request to ask for its files, so it
       # compares the queued commit with the main it was rebased on.
@@ -51,6 +52,8 @@ jobs:
               - "!docs/**"
               - "!openspec/**"
               - "!**/*.md"
+            waveform:
+              - "crates/waveform/**"
 
   test:
     needs: changes
@@ -129,6 +132,54 @@ jobs:
         run: |
           free -h
           grep -H . /sys/fs/cgroup/app-build/memory.peak /sys/fs/cgroup/app-build/memory.events /sys/fs/cgroup/app-build/memory.swap.peak 2>/dev/null || true
+
+  waveform-bench:
+    # Times whole frames of waveforms (crates/waveform/examples/frame_bench.rs)
+    # on lavapipe, a software Vulkan driver, for main and for the pull
+    # request on the same machine, three runs each taken in turn, and fails
+    # if a layout draws more than 15% slower. Software drawing is what
+    # computers without a working GPU get, where slow shaders hurt most.
+    needs: changes
+    if: github.event_name == 'pull_request' && needs.changes.outputs.waveform == 'true'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - name: Install lavapipe
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y mesa-vulkan-drivers
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          save-if: false
+      - name: Build the bench for main and for this pull request
+        run: |
+          head=$(git rev-parse HEAD)
+          git checkout -q ${{ github.event.pull_request.base.sha }}
+          if [ -f crates/waveform/examples/frame_bench.rs ]; then
+            cargo build --release -p opendj-waveform --example frame_bench
+            cp target/release/examples/frame_bench "$RUNNER_TEMP/bench-main"
+          fi
+          git checkout -q "$head"
+          cargo build --release -p opendj-waveform --example frame_bench
+          cp target/release/examples/frame_bench "$RUNNER_TEMP/bench-pr"
+      - name: Time main and this pull request
+        run: |
+          cd "$RUNNER_TEMP"
+          for i in 1 2 3; do
+            if [ -x bench-main ]; then ./bench-main --json main-$i.json; fi
+            ./bench-pr --json pr-$i.json
+          done
+      - name: Compare
+        run: |
+          if [ ! -f "$RUNNER_TEMP/main-1.json" ]; then
+            echo "main has no frame bench yet: nothing to compare."
+            exit 0
+          fi
+          python3 scripts/waveform-bench-compare.py \
+            --base "$RUNNER_TEMP"/main-*.json --head "$RUNNER_TEMP"/pr-*.json
 
   windows:
     if: github.event_name != 'pull_request' && github.event_name != 'merge_group'

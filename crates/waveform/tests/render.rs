@@ -7,8 +7,8 @@
 use std::sync::Arc;
 
 use opendj_waveform::{
-    steady_grid, wgpu, Extras, Frame, GpuTrack, KeyLabel, Mode, Palette, PhraseKind, StemLayout,
-    StemRole, Style, TempoLabel, WaveformRenderer, WaveformView,
+    steady_grid, wgpu, Extras, Frame, GpuTrack, KeyLabel, Mode, Palette, PhraseKind, Quality,
+    StemLayout, StemRole, Style, TempoLabel, WaveformRenderer, WaveformView,
 };
 
 /// Builds the coarser levels the way the analyser does (peaks by maximum;
@@ -1903,6 +1903,18 @@ fn draws_the_real_wave_zoomed_right_in() {
             assert!(
                 (a - b).abs() <= 0.05 * a.max(b),
                 "{style:?} at {x}: {a} {b}"
+            );
+        }
+        // At Low quality, with the audio: the summary too.
+        view.set_samples(Some(Arc::new(Sine)));
+        view.set_quality(Quality::Low);
+        view.render(&device, &queue, &renderer, Some(&frame(0.4)), 1.0);
+        let px = read_back(&device, &queue, &view);
+        for x in (0..w).step_by(37) {
+            let (a, b) = halves(&px, x);
+            assert!(
+                (a - b).abs() <= 0.05 * a.max(b),
+                "{style:?} Low at {x}: {a} {b}"
             );
         }
     }
