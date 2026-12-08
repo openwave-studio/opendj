@@ -199,6 +199,25 @@ the scheme. Keep each file a plain picture under 256 KB. openDJ refuses a
 file with scripts, animation or links to anything outside it, keeps the
 built-in icon instead, and reports the file and line.
 
+### Control faces
+
+A skin can also draw the knobs, faders and jog with its own pictures, one
+SVG file each:
+
+| File | Draws |
+| --- | --- |
+| `knobs/face.svg` | every knob's face, drawn pointing straight up (the knob's middle); it turns with the knob |
+| `faders/cap.svg` | the channel and tempo faders' cap, upright |
+| `faders/crossfader-cap.svg` | the crossfader's cap |
+| `jog/ring.svg` | the jog's platter, turning with the record |
+| `jog/center.svg` | the jog's centre, under its readouts; it stays still |
+
+Faces keep their own colours. Draw them square for knobs and the jog; caps
+are fitted into the space the built-in cap takes. The arcs round knobs,
+the jog's progress ring and the fader tracks stay, drawn in your scheme's
+colours. Leave a file out and that control keeps its built-in look. The
+same checks as icons apply.
+
 ### Finding a color's name
 
 **Inspect skin** closes Settings and shows, wherever you point, the color
