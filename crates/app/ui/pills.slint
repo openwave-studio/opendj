@@ -49,13 +49,11 @@ export component ValuePill inherits Rectangle {
 }
 
 // The small ▾ in a value pill.
-export component PillCaret inherits Path {
+export component PillCaret inherits Image {
     width: 7px;
     height: 4px;
-    viewbox-width: 7;
-    viewbox-height: 4;
-    commands: "M 0 0 L 7 0 L 3.5 4 Z";
-    fill: Theme.lilac-text.with-alpha(0.7);
+    source: Icons.caret;
+    colorize: Theme.lilac-text.with-alpha(0.7);
 }
 
 // A row in a titled list: lit (tinted, the text in its color) when it is
@@ -191,16 +189,11 @@ export component PowerButton inherits Rectangle {
     drop-shadow-color: on && filled ? lit.with-alpha(0.55) : Theme.glow;
     border-width: 1.5px * Theme.ring-width;
     border-color: on ? (filled ? lit : Theme.accent) : Theme.n-48484c;
-    Path {
+    Image {
         width: root.size * 0.5;
         height: root.size * 0.5;
-        viewbox-width: 20;
-        viewbox-height: 20;
-        commands: "M 10 2 L 10 9 M 5.4 5 A 7 7 0 1 0 14.6 5";
-        stroke: root.on && root.filled ? root.ink : root.on ? Theme.lilac-text : root.active ? Theme.n-a8a8ad : Theme.n-58585d;
-        stroke-width: 2px;
-        stroke-line-cap: round;
-        fill: transparent;
+        source: Icons.power;
+        colorize: root.on && root.filled ? root.ink : root.on ? Theme.lilac-text : root.active ? Theme.n-a8a8ad : Theme.n-58585d;
     }
     ta := TouchArea {
         mouse-cursor: pointer;

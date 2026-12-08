@@ -23,6 +23,8 @@ use crate::tracklist::REFERENCE;
 pub const DECK_COLORS: [u32; 4] = [0x5d8cc9, 0xff8a65, 0x81c784, 0xba68c8];
 /// The Reference track's.
 const REFERENCE_COLOR: u32 = 0x9e9e9e;
+/// The take lane holding each deck as the set played it.
+pub const AS_PLAYED: &str = "As played";
 /// The song's tempo when the log doesn't give one.
 const FALLBACK_TEMPO: f64 = 120.0;
 /// Log changes closer than this are thinned to one lane point.
@@ -155,6 +157,9 @@ pub fn from_timeline(t: &SetTimeline, audio: &Path, scratches: bool, slots: usiz
             }
         }
         crate::arrangement::tidy(&mut track.arrangement);
+        // The set as it was played, to comp back from after editing.
+        let played = crate::takes::Take::new(AS_PLAYED, track.arrangement.clone());
+        crate::takes::keep(&mut track.takes, played);
         tracks.push(track);
     }
     tracks.push(reference(audio, length, tempo, slots));
@@ -712,6 +717,8 @@ mod tests {
         // pitch move at 30 s (4% faster after).
         let d1 = &o.tracks[0];
         assert_eq!(d1.arrangement.len(), 1);
+        assert_eq!(d1.takes.len(), 1);
+        assert_eq!(d1.takes[0].name, AS_PLAYED);
         let p = &d1.arrangement[0];
         assert_eq!(p.clip.name, "A – One");
         assert!((p.length - 70.0 * 125.0 / 60.0).abs() < 1e-6);

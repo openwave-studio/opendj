@@ -105,6 +105,10 @@ fn a_kind_picked_for_a_mapping_moves_its_browse_target() {
     controller.poll(Instant::now());
     assert_eq!(controller.kind(), Category::Pads);
     assert_eq!(get(&reg, "[Browse_test]", "target"), 3.0);
+    // The app says so in the window.
+    assert!(browse::take_switches()
+        .iter()
+        .any(|(d, t)| d == "test" && *t == browse::Target::Focus));
     browse::set_chosen_category(file, None);
     controller.poll(Instant::now());
     assert_eq!(controller.kind(), Category::Decks);

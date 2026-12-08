@@ -10,6 +10,23 @@ roll pads, the loop unit, the tempo fader with key lock and the phrase
 counter. Hot cues are kept between launches in `tablet-cues.json` in the
 config folder; beat grids are kept with the analysis. The screen stays
 awake while the app is open, and the sound comes back after a call.
+The desktop's mixer sits between the two decks (gain, EQ, filter,
+faders with meters, headphone cue, crossfader). Under the decks, Library
+and FX switch the panel. Library is the desktop's library parts: the rail,
+a tree of All Tracks and the music folder's folders, the track list, and
+the side panel with Automix. A double tap loads a track on a deck that
+isn't playing; + Automix puts the picked track on Automix's list. FX has
+each deck's three effects under it as cards, and the Beat FX and both
+decks' Color FX under the mixer. A Pad FX page on the pads plays an effect
+while a pad is held.
+Stems: a track has instant stems a moment after it loads, and
+high-quality stems made on the iPad's GPU (or asked for with + HQ beside
+the Stems pad page); NI STEM files play their own. The models are
+downloaded the first time a deck needs them (`src/models.rs`). The
+Stems page on the pads mutes stems, as the desktop's stem pads do.
+Automix is the desktop's own (`crates/app/src/automix.rs`, shared as
+it is), in the side panel. It keeps mixing while the app is in the
+background.
 The Wave menu picks the waveforms' look as the desktop's Wave panel does
 (RGB in either palette, 3-Band or Mono), drawn on the CPU as the
 desktop's shader draws it (`src/wave.rs`).
@@ -19,8 +36,8 @@ Controllers, for now: the **Pioneer DDJ-FLX4** (Mixxx's mapping) and the
 and LOAD buttons pick and load tracks. Add another by listing its files in
 `controllers.txt`.
 
-Left out on purpose: the library database, crates and playlists, effects
-UI, stems, recording, add-ons, the plugin host and HID controllers.
+Left out on purpose: the library database, crates and playlists,
+recording, add-ons, the plugin host and HID controllers.
 
 This build is for personal use, installed from Xcode. It is not for the
 App Store: openDJ is GPL and contains Mixxx code, and the App Store's terms

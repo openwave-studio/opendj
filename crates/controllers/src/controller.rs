@@ -55,6 +55,8 @@ pub struct Controller {
     kind_file: Option<String>,
     /// [`crate::browse::chosen_generation`] when the kind was last looked at.
     kind_seen: u64,
+    /// The browse target at the last poll, to say when it changes.
+    browsing: Option<crate::browse::Target>,
 }
 
 /// The device an HID mapping talks to when there is none (a test, or the
@@ -321,6 +323,7 @@ impl Controller {
             own_kind,
             kind_file: None,
             kind_seen: crate::browse::chosen_generation(),
+            browsing: None,
         };
         let id = serde_str(&c.name);
         for p in c.prefixes.clone() {
@@ -589,6 +592,7 @@ impl Controller {
             }
         }
         crate::browse::set_running_category(&self.name, Some(self.kind));
+        self.browsing = Some(self.host.borrow().browse_target());
     }
 
     /// Its kind.
@@ -618,6 +622,13 @@ impl Controller {
     pub fn poll(&mut self, now: Instant) {
         self.follow_kind();
         self.host.borrow().step_browse_target();
+        // Switched by a button, a script or a new kind: say so (not at
+        // start, nor while it's only being read in the editor).
+        let browsing = self.host.borrow().browse_target();
+        if self.browsing.is_some_and(|t| t != browsing) && self.kind_file.is_some() {
+            crate::browse::note_switch(&self.name, browsing);
+        }
+        self.browsing = Some(browsing);
         self.host.borrow_mut().refresh_shift();
         self.rows.shift = self.host.borrow().shift;
         self.host.borrow_mut().process_scratch(now);

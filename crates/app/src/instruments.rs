@@ -53,6 +53,10 @@ const FX_PLUGIN: i32 = 11;
 /// One of the Session's MIDI effects, by its place in [`midi_effects`].
 const MIDI_FX: i32 = 12;
 
+/// Deck items (see `parse` and `InstrumentsUi.drop`): `kind * ITEM +
+/// index`. Preset libraries run to thousands, so not `* 1000`.
+const ITEM: i32 = 100_000;
+
 /// Session track items: `kind * TRACK_ITEM + index` (see the Session's
 /// `TrackDrop`, which reads the kind back the same way).
 const TRACK_ITEM: i32 = 100_000;
@@ -72,13 +76,13 @@ fn payload(kind: i32, index: i32) -> String {
     format!("{LIVE_PAYLOAD}{kind}:{index}")
 }
 
-/// The item a drag's text names, as `kind * 1000 + index`.
+/// The item a drag's text names, as `kind * ITEM + index`.
 fn parse(text: &str) -> Option<i32> {
     let (kind, index) = text.strip_prefix(LIVE_PAYLOAD)?.split_once(':')?;
     let (kind, index): (i32, i32) = (kind.parse().ok()?, index.parse().ok()?);
     (((1..=LAST_KIND).contains(&kind) || kind == GUITAR || kind == SESSION_TRACK)
-        && (0..1000).contains(&index))
-    .then_some(kind * 1000 + index)
+        && (0..ITEM).contains(&index))
+    .then_some(kind * ITEM + index)
 }
 
 /// The item a drag's text names that a Session track takes (an instrument
@@ -459,7 +463,7 @@ pub fn install(app: &AppWindow) {
     let weak = app.as_weak();
     ui.on_played(move |item| {
         STATE.with_borrow_mut(|s| {
-            if let Some(key) = recent_key(s, item / 1000, item % 1000) {
+            if let Some(key) = recent_key(s, item / ITEM, item % ITEM) {
                 remember(&mut s.recent, key);
                 crate::settings::set("instruments_recent", serde_json::json!(s.recent));
             }
@@ -1858,13 +1862,16 @@ mod tests {
 
     #[test]
     fn payloads_read_back_as_their_items() {
-        assert_eq!(parse(&payload(1, 2)), Some(1002));
-        assert_eq!(parse(&payload(2, 0)), Some(2000));
-        assert_eq!(parse(&payload(MIXER, 0)), Some(7000));
-        assert_eq!(parse(&payload(REMIX, 0)), Some(8000));
-        assert_eq!(parse(&payload(HARDWARE, 1)), Some(9001));
+        assert_eq!(parse(&payload(1, 2)), Some(100_002));
+        assert_eq!(parse(&payload(2, 0)), Some(200_000));
+        assert_eq!(parse(&payload(MIXER, 0)), Some(700_000));
+        assert_eq!(parse(&payload(REMIX, 0)), Some(800_000));
+        assert_eq!(parse(&payload(HARDWARE, 1)), Some(900_001));
         assert_eq!(parse("opendj-row:3"), None);
-        assert_eq!(parse(&payload(GUITAR, 0)), Some(13000));
+        assert_eq!(parse(&payload(GUITAR, 0)), Some(1_300_000));
+        // Preset libraries run to thousands: the 4,321st still drops.
+        assert_eq!(parse(&payload(PRESET, 4321)), Some(504_321));
+        assert_eq!(parse(&payload(PRESET, ITEM)), None);
         assert_eq!(parse("opendj-live:11:0"), None);
         assert_eq!(parse("opendj-live:1:x"), None);
     }
@@ -2086,12 +2093,12 @@ mod tests {
         let rows = filtered(&s).rows;
         assert_eq!(rows[0].problem, "");
         assert_eq!(rows[1].problem, "Not plugged in");
-        assert_eq!(rows[0].kind * 1000 + rows[0].index, 9000);
+        assert_eq!(rows[0].kind * ITEM + rows[0].index, 900_000);
         assert_eq!(
             recent_key(&s, HARDWARE, 1).unwrap(),
             "hardware:moog-messenger"
         );
-        assert_eq!(parse(&payload(HARDWARE, 1)), Some(9001));
+        assert_eq!(parse(&payload(HARDWARE, 1)), Some(900_001));
     }
 
     #[test]

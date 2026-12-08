@@ -86,6 +86,7 @@ export { GuitarUi, HardwareUi, HwPreset, InstrumentSlotView, InstrumentsUi, Slot
 
 import { ClockPill, FooterButton, FxButton, JogsButton, LayoutPill, MapBar, MasterPill, MicButton, OnAirButton, PadsButton, RecordButton, SlotButton, WaveformsButton } from "main_bars.slint";
 import { Waveform } from "wave_view.slint";
+import { Icons } from "icons.slint";
 export { MacroLanes } from "wave_view.slint";
 
 export component AppWindow inherits Window {
@@ -1163,7 +1164,7 @@ export component AppWindow inherits Window {
                                 lit: !BrowserPanels.lists-hidden[root.layout];
                                 tip: self.lit ? "Hide Lists" : "Show Lists";
                                 // A window with its left panel.
-                                icon: "M 2 4 L 18 4 L 18 16 L 2 16 Z M 7.5 4 L 7.5 16 M 3.8 7 L 5.8 7 M 3.8 9.5 L 5.8 9.5 M 3.8 12 L 5.8 12";
+                                icon: Icons.lists-panel;
                                 clicked => {
                                     BrowserPanels.lists-hidden[root.layout] = !BrowserPanels.lists-hidden[root.layout];
                                     BrowserPanels.changed();
@@ -1174,8 +1175,8 @@ export component AppWindow inherits Window {
                                 lit: library-expanded;
                                 tip: library-expanded ? "Shrink Browser" : "Expand Browser";
                                 // A screen with an arrow pointing up, or down to fold back.
-                                icon: "M 2 4 L 18 4 L 18 16 L 2 16 Z M 10 13 L 10 7 M 7 10 L 10 7 L 13 10";
-                                lit-icon: "M 2 4 L 18 4 L 18 16 L 2 16 Z M 10 7 L 10 13 M 7 10 L 10 13 L 13 10";
+                                icon: Icons.browser-expand;
+                                lit-icon: Icons.browser-shrink;
                                 clicked => { library-expanded = !library-expanded; }
                             }
                         }
@@ -1188,7 +1189,7 @@ export component AppWindow inherits Window {
                                 y: 5px;
                                 lit: side-panel-visible;
                                 // A list.
-                                icon: "M 6 5 L 18 5 M 6 10 L 18 10 M 6 15 L 18 15 M 2 5 L 3 5 M 2 10 L 3 10 M 2 15 L 3 15";
+                                icon: Icons.side-panel;
                                 clicked => { side-panel-visible = !side-panel-visible; }
                             }
                         }
