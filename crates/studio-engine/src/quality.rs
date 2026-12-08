@@ -591,6 +591,8 @@ fn stolen_and_ended_notes_fade_instead_of_clicking() {
                 .iter()
                 .position(|t| t.1 == "Sine")
                 .unwrap() as u16;
+            w.osc[1].on = false;
+            w.sub_on = false;
             w.voices = 2;
             w.attack_ms = 5.0;
         }

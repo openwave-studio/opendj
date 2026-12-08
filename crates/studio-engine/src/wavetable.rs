@@ -95,9 +95,8 @@ fn build(i: usize) -> Table {
             let top = 1024 >> level;
             wide.iter_mut().for_each(|c| *c = Default::default());
             // No DC: an offset would thump on every note.
-            for h in 1..spectrum.len().min(top + 1).min(wide.len() - 1) {
-                wide[h] = spectrum[h];
-            }
+            let n = spectrum.len().min(top + 1).min(wide.len() - 1);
+            wide[1..n].copy_from_slice(&spectrum[1..n]);
             inv.process(&mut wide, &mut out).expect("ifft");
             let dst = (k * LEVELS + level) * LEN;
             // The forward pass scales by AKWF_LEN; undo it.
@@ -109,8 +108,7 @@ fn build(i: usize) -> Table {
     Table { frames, data }
 }
 
-const NONE: OnceLock<Table> = OnceLock::new();
-static BUILT: [OnceLock<Table>; 64] = [NONE; 64];
+static BUILT: [OnceLock<Table>; 64] = [const { OnceLock::new() }; 64];
 /// Tables asked for from the audio thread, one bit each.
 static WANTED: AtomicU64 = AtomicU64::new(0);
 static BUILDER: Once = Once::new();
