@@ -27,7 +27,7 @@ Any deck can become an instrument. Jam brings live music into a DJ set:
 - **Groove Box**: a drum machine with classic kits, fills and pad controller support.
 - **Sampler and looper**: trigger samples and record loops that stay in time with the mix.
 - **Pure Data** patches as instruments and effects.
-- Everything follows the master tempo and key, and plays from a keyboard, pads or your DJ controller.
+- Everything stays in time with the mix and plays from a keyboard, pads or your DJ controller.
 
 See every feature on [opendj.app/features](https://opendj.app/features/), or
 [make your own](https://opendj.app/make/) add-on, skin or DJ app on openDJ.
