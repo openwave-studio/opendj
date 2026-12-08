@@ -7,9 +7,10 @@ import { Theme } from "../../app/ui/theme.slint";
 // The desktop's control-bound parts: they read and press engine controls
 // by name through `Controls`, which main.rs binds to the engine.
 import { Controls, ControlFader, SyncButton } from "../../app/ui/controls.slint";
-import { BeatCount, HotcueCell, KeyLockIcon, PadCell, PadTab, PhraseCounter, StepperPart } from "../../app/ui/deck.slint";
+import { BeatCount, EffectList, HotcueCell, KeyLockIcon, PadCell, PadEffect, PadFxButton, PadTab, PhraseCounter, StepperPart } from "../../app/ui/deck.slint";
+import { FxChoice, FxPanel, MixerPanel, Segments } from "panels.slint";
 
-export { Controls }
+export { Controls, EffectList, FxChoice }
 
 export struct DeckView {
     loaded: bool,
@@ -259,6 +260,19 @@ component PadBlock inherits Rectangle {
     property <[string]> loop-names: ["1/4", "1/2", "1", "2", "4", "8", "16", "32"];
     property <[string]> rolls: ["0.0625", "0.125", "0.25", "0.5", "1", "2", "4", "8"];
     property <[string]> roll-names: ["1/16", "1/8", "1/4", "1/2", "1", "2", "4", "8"];
+    // The desktop's Pad FX 1 page.
+    property <[PadEffect]> pad-fx: [
+        { effect: 1, meta: 0.6, text: "Echo" },
+        { effect: 2, meta: 0.7, text: "Reverb" },
+        { effect: 3, meta: 0.2, text: "Low pass" },
+        { effect: 3, meta: 0.8, text: "High pass" },
+        { effect: 4, meta: 0.7, text: "Flanger" },
+        { effect: 6, meta: 0.7, text: "Phaser" },
+        { effect: 5, meta: 0.7, text: "Crush" },
+        { effect: 1, meta: 1.0, text: "Echo max" },
+    ];
+    // The deck, from 0, for the Pad FX unit.
+    property <int> deck: root.group == "[Channel2]" ? 1 : 0;
     background: Theme.key-bed;
     HorizontalLayout {
         spacing: 1px;
@@ -291,7 +305,7 @@ component PadBlock inherits Rectangle {
             HorizontalLayout {
                 height: 30px;
                 spacing: 1px;
-                for name[t] in ["Hot cues", "Beat loop", "Beat jump", "Loop roll"]: PadTab {
+                for name[t] in ["Hot cues", "Beat loop", "Beat jump", "Loop roll", "Pad FX"]: PadTab {
                     height: 30px;
                     horizontal-stretch: 1;
                     flush: true;
@@ -349,6 +363,18 @@ component PadBlock inherits Rectangle {
                         group: root.group;
                         key: "beatlooproll_" + root.rolls[row * 4 + i] + "_activate";
                         text: root.roll-names[row * 4 + i];
+                        tint: root.tint;
+                    }
+                }
+                // Pad FX: an effect while the pad is held, as the desktop's
+                // Pad FX 1 page.
+                if root.tab == 4: HorizontalLayout {
+                    spacing: 1px;
+                    for i in 4: PadFxButton {
+                        horizontal-stretch: 1;
+                        flush: true;
+                        deck: root.deck;
+                        fx: root.pad-fx[row * 4 + i];
                         tint: root.tint;
                     }
                 }
@@ -739,36 +765,6 @@ component Pill inherits Rectangle {
     }
 }
 
-// A row of choices, one picked, as the desktop Wave panel's segments.
-component Segments inherits Rectangle {
-    in property <[string]> choices;
-    in property <int> chosen;
-    callback picked(int);
-    height: 40px;
-    border-radius: Theme.radius;
-    background: Theme.well;
-    HorizontalLayout {
-        padding: 3px;
-        spacing: 3px;
-        for c[i] in root.choices: Rectangle {
-            horizontal-stretch: 1;
-            border-radius: Theme.radius - 2px;
-            background: i == root.chosen ? Theme.accent : seg-touch.pressed ? Theme.control-pressed : transparent;
-            Text {
-                text: c;
-                color: i == root.chosen ? Theme.on-selection : Theme.text;
-                font-size: 14px;
-                font-weight: i == root.chosen ? 600 : 500;
-            }
-            seg-touch := TouchArea {
-                clicked => {
-                    root.picked(i);
-                }
-            }
-        }
-    }
-}
-
 // The waveforms' look, as the desktop's Wave panel: STYLE, and for RGB
 // its COLOR.
 component WaveMenu inherits Rectangle {
@@ -870,6 +866,10 @@ export component AppWindow inherits Window {
     in property <int> wave-style;
     in property <int> wave-palette;
     callback wave-look(int, int);
+    // The panel under the decks: 0 the tracks, 1 the mixer, 2 the effects.
+    in-out property <int> panel;
+    // The effects to pick from, in the desktop's list order.
+    in property <[FxChoice]> effects;
 
     VerticalLayout {
         // The top bar: what's connected on the left, the logo in the middle.
@@ -1032,6 +1032,17 @@ export component AppWindow inherits Window {
                     padding-top: 6px;
                     padding-bottom: 6px;
                     spacing: 10px;
+                    // What the panel shows: the tracks, the mixer or the
+                    // effects.
+                    Segments {
+                        width: 252px;
+                        font-size: 13px;
+                        choices: ["Library", "Mixer", "FX"];
+                        chosen: root.panel;
+                        picked(i) => {
+                            root.panel = i;
+                        }
+                    }
                     Text {
                         text: root.folder != "" ? root.folder : "Library";
                         color: Theme.text;
@@ -1039,7 +1050,7 @@ export component AppWindow inherits Window {
                         font-weight: 600;
                         vertical-alignment: center;
                         overflow: elide;
-                        max-width: 280px;
+                        max-width: 200px;
                     }
                     Text {
                         text: root.status != "" ? root.status : root.rows.length + " Songs";
@@ -1079,118 +1090,134 @@ export component AppWindow inherits Window {
                         }
                     }
                 }
-                // Column headings.
-                HorizontalLayout {
-                    height: 28px;
-                    padding-left: 16px;
-                    padding-right: 16px;
-                    spacing: 12px;
-                    Text {
-                        horizontal-stretch: 3;
-                        preferred-width: 0px;
-                        min-width: 0px;
-                        text: "Title";
-                        color: Theme.label;
-                        font-size: 13px;
-                        vertical-alignment: center;
-                    }
-                    Text {
-                        horizontal-stretch: 2;
-                        preferred-width: 0px;
-                        min-width: 0px;
-                        text: "Artist";
-                        color: Theme.label;
-                        font-size: 13px;
-                        vertical-alignment: center;
-                    }
-                    Text {
-                        width: 56px;
-                        text: "Length";
-                        color: Theme.label;
-                        font-size: 13px;
-                        horizontal-alignment: right;
-                        vertical-alignment: center;
-                    }
-                    Text {
-                        width: 48px;
-                        text: "Bpm";
-                        color: Theme.label;
-                        font-size: 13px;
-                        horizontal-alignment: right;
-                        vertical-alignment: center;
-                    }
-                    Text {
-                        width: 40px;
-                        text: "Key";
-                        color: Theme.label;
-                        font-size: 13px;
-                        horizontal-alignment: left;
-                        vertical-alignment: center;
-                    }
-                }
+                // The panel: the track list, or the mixer or effects over it
+                // (the list stays, so the picked row keeps its place).
                 Rectangle {
-                    height: 1px;
-                    background: Theme.separator;
-                }
-                list := ListView {
                     vertical-stretch: 1;
-                    for row[i] in root.rows: Rectangle {
-                        height: 44px;
-                        property <bool> picked: i == root.selected;
-                        background: picked ? Theme.selection : (Math.mod(i, 2) == 0 ? Theme.row : Theme.row-alt);
+                    VerticalLayout {
+                        // Column headings.
                         HorizontalLayout {
+                            height: 28px;
                             padding-left: 16px;
                             padding-right: 16px;
                             spacing: 12px;
                             Text {
                                 horizontal-stretch: 3;
-                        preferred-width: 0px;
-                        min-width: 0px;
-                                text: row.title;
-                                color: picked ? Theme.on-row-selection : Theme.text;
-                                font-size: 16px;
+                                preferred-width: 0px;
+                                min-width: 0px;
+                                text: "Title";
+                                color: Theme.label;
+                                font-size: 13px;
                                 vertical-alignment: center;
-                                overflow: elide;
                             }
                             Text {
                                 horizontal-stretch: 2;
-                        preferred-width: 0px;
-                        min-width: 0px;
-                                text: row.artist;
-                                color: picked ? Theme.on-row-selection : Theme.text;
-                                font-size: 16px;
+                                preferred-width: 0px;
+                                min-width: 0px;
+                                text: "Artist";
+                                color: Theme.label;
+                                font-size: 13px;
                                 vertical-alignment: center;
-                                overflow: elide;
                             }
                             Text {
                                 width: 56px;
-                                text: row.time;
-                                color: picked ? Theme.on-row-selection : Theme.text;
-                                font-size: 16px;
+                                text: "Length";
+                                color: Theme.label;
+                                font-size: 13px;
                                 horizontal-alignment: right;
                                 vertical-alignment: center;
                             }
                             Text {
                                 width: 48px;
-                                text: row.bpm;
-                                color: picked ? Theme.on-row-selection : Theme.text;
-                                font-size: 16px;
+                                text: "Bpm";
+                                color: Theme.label;
+                                font-size: 13px;
                                 horizontal-alignment: right;
                                 vertical-alignment: center;
                             }
                             Text {
                                 width: 40px;
-                                text: row.key;
-                                color: picked ? Theme.on-row-selection : Theme.text;
-                                font-size: 16px;
+                                text: "Key";
+                                color: Theme.label;
+                                font-size: 13px;
+                                horizontal-alignment: left;
                                 vertical-alignment: center;
                             }
                         }
-                        TouchArea {
-                            clicked => {
-                                root.select(i);
+                        Rectangle {
+                            height: 1px;
+                            background: Theme.separator;
+                        }
+                        list := ListView {
+                            vertical-stretch: 1;
+                            for row[i] in root.rows: Rectangle {
+                                height: 44px;
+                                property <bool> picked: i == root.selected;
+                                background: picked ? Theme.selection : (Math.mod(i, 2) == 0 ? Theme.row : Theme.row-alt);
+                                HorizontalLayout {
+                                    padding-left: 16px;
+                                    padding-right: 16px;
+                                    spacing: 12px;
+                                    Text {
+                                        horizontal-stretch: 3;
+                                preferred-width: 0px;
+                                min-width: 0px;
+                                        text: row.title;
+                                        color: picked ? Theme.on-row-selection : Theme.text;
+                                        font-size: 16px;
+                                        vertical-alignment: center;
+                                        overflow: elide;
+                                    }
+                                    Text {
+                                        horizontal-stretch: 2;
+                                preferred-width: 0px;
+                                min-width: 0px;
+                                        text: row.artist;
+                                        color: picked ? Theme.on-row-selection : Theme.text;
+                                        font-size: 16px;
+                                        vertical-alignment: center;
+                                        overflow: elide;
+                                    }
+                                    Text {
+                                        width: 56px;
+                                        text: row.time;
+                                        color: picked ? Theme.on-row-selection : Theme.text;
+                                        font-size: 16px;
+                                        horizontal-alignment: right;
+                                        vertical-alignment: center;
+                                    }
+                                    Text {
+                                        width: 48px;
+                                        text: row.bpm;
+                                        color: picked ? Theme.on-row-selection : Theme.text;
+                                        font-size: 16px;
+                                        horizontal-alignment: right;
+                                        vertical-alignment: center;
+                                    }
+                                    Text {
+                                        width: 40px;
+                                        text: row.key;
+                                        color: picked ? Theme.on-row-selection : Theme.text;
+                                        font-size: 16px;
+                                        vertical-alignment: center;
+                                    }
+                                }
+                                TouchArea {
+                                    clicked => {
+                                        root.select(i);
+                                    }
+                                }
                             }
                         }
+                    }
+                    if root.panel == 1: MixerPanel {
+                        width: parent.width;
+                        height: parent.height;
+                    }
+                    if root.panel == 2: FxPanel {
+                        width: parent.width;
+                        height: parent.height;
+                        choices: root.effects;
                     }
                 }
             }

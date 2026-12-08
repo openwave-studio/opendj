@@ -21,13 +21,13 @@ struct Pad {
 // 6 to 9 for decks 1 to 4), turns it on and routes the unit to the deck;
 // letting go turns it off again.
 // A STEMS pad: a stem (1 to 5), or one of StemPads.
-struct StemPadSpec {
+export struct StemPadSpec {
     stem: int,
     text: string,
     tint: color,
 }
 
-struct PadEffect {
+export struct PadEffect {
     // loaded_effect: 1 Echo, 2 Reverb, 3 Filter, 4 Flanger, 5 Bitcrusher, 6 Phaser
     effect: int,
     // Where the effect's meta knob sits while held.
@@ -85,7 +85,7 @@ component PadFace inherits Rectangle {
     }
 }
 
-component PadFxButton inherits PadFace {
+export component PadFxButton inherits PadFace {
     in property <int> deck;
     in property <PadEffect> fx;
     property <string> unit: "[EffectRack1_EffectUnit" + (deck + 6) + "]";
@@ -162,7 +162,7 @@ export global StemPads {
 // mutes it, so its tail rings on; a second press brings it back dry.
 // The levels are on the mixer's knobs in stems mode. Right-click for
 // high-quality stems.
-component StemPad inherits PadFace {
+export component StemPad inherits PadFace {
     in property <int> deck;
     in property <DeckInfo> info;
     // 1 to 5 for a stem ([ChannelN_StemM]), else one of STEM-PAD-*.

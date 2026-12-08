@@ -26,3 +26,6 @@
 - [ ] 3.3 Android tablet build: entry point, APK, Android MIDI, Storage Access Framework
 - [ ] 3.4 Library from the SD card, read-only, with the desktop's analysis, cues and lists
 - [x] 3.5 The desktop's waveform looks from a Wave menu (RGB in both palettes, 3-Band, Mono), with headroom, RGB's grey fade and white attacks, edge shading, the peak overview and the grid behind
+- [x] 3.6 Mixer and FX panels beside the track list: the desktop's mixer with each deck's Color FX; each deck's three effects and the Beat FX; a Pad FX pad page
+- [ ] 3.7 Stems: made on the iPad's GPU or from NI STEM files, stem pads, stem knobs
+- [ ] 3.8 Automix

@@ -357,6 +357,39 @@ fn bind_controls(window: &AppWindow, registry: Arc<ControlRegistry>) -> impl Fn(
 /// A track's phrases, earliest first, as the beat counter takes them.
 type Phrases = Vec<(f64, opendj_waveform::PhraseKind)>;
 
+/// The built-in effects, for the FX panel and the Pad FX pads: their
+/// names by `loaded_effect`, each one's second knob named, and the picker's
+/// list in the desktop's order (by kind, then A to Z).
+fn show_effects(window: &AppWindow) {
+    use opendj_engine::{parameter_names, AVAILABLE_EFFECTS, EFFECT_MENU_ORDER};
+    let list = window.global::<EffectList>();
+    let names: Vec<SharedString> = AVAILABLE_EFFECTS.iter().map(|&n| n.into()).collect();
+    list.set_names(ModelRc::new(VecModel::from(names)));
+    list.set_builtin_count(AVAILABLE_EFFECTS.len() as i32);
+    let params = list.get_slider_params();
+    let labels: Vec<SharedString> = (0..AVAILABLE_EFFECTS.len())
+        .map(|i| {
+            let p = params.row_data(i).unwrap_or(-1);
+            usize::try_from(p)
+                .ok()
+                .and_then(|p| parameter_names((i + 1) as f64).get(p).copied())
+                .unwrap_or("")
+                .into()
+        })
+        .collect();
+    list.set_slider_labels(ModelRc::new(VecModel::from(labels)));
+    let choices: Vec<FxChoice> = EFFECT_MENU_ORDER
+        .iter()
+        .filter_map(|&n| {
+            Some(FxChoice {
+                name: (*AVAILABLE_EFFECTS.get(n.checked_sub(1)?)?).into(),
+                number: n as i32,
+            })
+        })
+        .collect();
+    window.set_effects(ModelRc::new(VecModel::from(choices)));
+}
+
 /// What the screen shows that isn't in a control.
 struct State {
     tracks: Vec<Arc<Track>>,
@@ -549,6 +582,7 @@ fn main() -> Result<(), slint::PlatformError> {
 
     let window = AppWindow::new()?;
     let controls_version = bind_controls(&window, registry.clone());
+    show_effects(&window);
     let mut last_version = u64::MAX;
     window.set_can_pick_folder(folder::CAN_PICK);
     window.set_outputs(outputs_text(channels).into());
