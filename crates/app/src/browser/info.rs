@@ -60,7 +60,7 @@ const FILE_TAB: i32 = 2;
 /// what it found.
 enum LookupEvent {
     Step(Step),
-    Done(Result<Found, Miss>),
+    Done(Box<Result<Found, Miss>>),
 }
 
 pub(super) struct InfoState {
@@ -1491,7 +1491,7 @@ impl Browser {
                 let found = crate::lookup::look_up_with(&query, &|s| {
                     let _ = steps.send(LookupEvent::Step(s));
                 });
-                let _ = tx.send(LookupEvent::Done(found));
+                let _ = tx.send(LookupEvent::Done(Box::new(found)));
             });
         if spawned.is_err() {
             return;
@@ -1519,7 +1519,7 @@ impl Browser {
                     }
                 }
                 LookupEvent::Done(r) => {
-                    result = Some(r);
+                    result = Some(*r);
                     break;
                 }
             }
