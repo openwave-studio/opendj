@@ -131,9 +131,7 @@ impl Browser {
     /// streamed tracks.
     fn mixes_well(&mut self, at: usize, skip: &HashSet<usize>) -> Vec<usize> {
         let t = &self.library[at];
-        let playing = self
-            .playing_reference()
-            .filter(|(id, ..)| *id == t.id);
+        let playing = self.playing_reference().filter(|(id, ..)| *id == t.id);
         // The deck's key, shifted or sped up, when it is the track playing.
         let after = Item {
             bpm: t.bpm,

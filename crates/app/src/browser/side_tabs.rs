@@ -295,9 +295,7 @@ mod tests {
         let tabs = from_saved(None);
         assert_eq!(
             names(&tabs),
-            [
-                "Queue", "Lists", "Info", "Tags", "Match", "Tonight", "Notes", "Requests", "Lyrics"
-            ]
+            ["Queue", "Lists", "Info", "Tags", "Match", "Tonight", "Notes", "Requests", "Lyrics"]
         );
         let on: Vec<&str> = tabs
             .iter()

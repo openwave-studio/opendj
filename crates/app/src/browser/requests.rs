@@ -132,7 +132,10 @@ impl Browser {
     ) {
         let ui = app.global::<RequestsUi>();
         ui.set_kinds(ModelRc::new(VecModel::from(
-            KINDS.iter().map(|k| SharedString::from(*k)).collect::<Vec<_>>(),
+            KINDS
+                .iter()
+                .map(|k| SharedString::from(*k))
+                .collect::<Vec<_>>(),
         )));
         let w = with.clone();
         ui.on_add(move |text, kind, note| {
@@ -372,7 +375,10 @@ impl Browser {
 
     /// Puts a request with no track on Wanted, to buy or download.
     fn want_request(&mut self, i: i32) {
-        let Some(r) = usize::try_from(i).ok().and_then(|i| self.requests.list.get(i)) else {
+        let Some(r) = usize::try_from(i)
+            .ok()
+            .and_then(|i| self.requests.list.get(i))
+        else {
             return;
         };
         let (artist, title) = halves(&r.text).unwrap_or((String::new(), r.text.clone()));

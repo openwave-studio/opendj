@@ -218,8 +218,12 @@ impl Browser {
     /// A track arrived on `deck`: a short note if it was played already.
     pub(super) fn note_load(&mut self, deck: usize, id: usize) {
         let never = self.never_play(id);
-        self.played.notes[deck] = (self.played.at.contains_key(&id) || never)
-            .then(|| (Instant::now() + if never { NEVER_NOTE_FOR } else { NOTE_FOR }, id));
+        self.played.notes[deck] = (self.played.at.contains_key(&id) || never).then(|| {
+            (
+                Instant::now() + if never { NEVER_NOTE_FOR } else { NOTE_FOR },
+                id,
+            )
+        });
         self.show_notes();
     }
 
