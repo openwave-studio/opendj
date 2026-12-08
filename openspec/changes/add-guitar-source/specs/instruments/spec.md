@@ -56,3 +56,14 @@ The deck SHALL save the amp capture, the cabinet and the knobs as a named rig, s
 #### Scenario: Recall a rig
 - **WHEN** the player saves a rig "Lead", turns the drive, then picks "Lead" again
 - **THEN** the drive returns to where "Lead" kept it and the name no longer shows as changed
+
+### Requirement: Guitar looper
+The guitar deck SHALL have a LOOP page with two loops, A and B, that record the guitar after its rig and play under it. Each loop SHALL keep its overdubs as layers that can be undone and redone, and SHALL play at half, normal or double speed, backwards, or over its first half only. A loop SHALL record a free length (until tapped again) or a number of bars at the mix's tempo, starting at once, on the next bar line (optionally after a bar of clicks), or on the first note heard. The looper SHALL capture the last bars heard into an empty loop and save a loop as a WAV file.
+
+#### Scenario: Overdub and undo
+- **WHEN** the player records a one-bar loop, overdubs a pass and taps UNDO
+- **THEN** the loop plays as first recorded, and REDO brings the overdub back
+
+#### Scenario: Second loop in time
+- **WHEN** loop A plays and the player picks B and taps record with Start on the next bar
+- **THEN** B starts recording on the next bar line and both loops play together

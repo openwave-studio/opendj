@@ -357,10 +357,12 @@ export global GuitarUi {
     // Puts the guitar on the instrument deck (see the engine's deck drop).
     callback load();
 
-    // What the deck shows: 0 PLAY (the knobs), 1 TUNE (the tuner, which
-    // only listens while it shows).
+    // What the deck shows: 0 PLAY (the knobs), 1 LOOP (the looper), 2
+    // TUNE (the tuner, which only listens while it shows).
     in-out property <int> view;
     callback set-view(view: int);
+    // SAVE WAV on the LOOP page: loop 0 A or 1 B.
+    callback save-loop(which: int);
 
     // Rigs: an amp, a cab and the knobs, saved under a name. `rig` is the
     // one playing (-1 none), `rig-changed` once a knob or file moved.
