@@ -25,16 +25,11 @@ See every feature on [opendj.app/features](https://opendj.app/features/).
 
 ## Controllers
 
-Over 200 MIDI controllers work as soon as they're plugged in, through
-[Mixxx](https://mixxx.org)'s controller mappings. About 80 popular ones get
-extra care, each with a picture and a guide in the Controller Editor:
-Pioneer DJ and AlphaTheta, Native Instruments Traktor Kontrol, Denon DJ,
-Numark, Hercules, Reloop, Xone:K2 and more
-([full list](https://opendj.app/gear/)). USB HID controllers work too,
-including Traktor Kontrol S2 to S8, D2, F1, X1 MK3, Z1, MX2 and the Maschine
-Mikro MK3. Map anything else in the Controller Editor, with a wizard and a
-Map mode table. On Linux, the .deb and .rpm set up the USB permissions, or add
-the udev rule that comes with the other downloads.
+Over 200 controllers work as soon as they're plugged in, about 60 of them
+from Pioneer DJ and AlphaTheta, plus Hercules, Numark, Reloop, Native
+Instruments Traktor Kontrol, Denon DJ, Behringer, Novation, Akai and more.
+Anything else can be mapped in the Controller Editor.
+See the full list on [opendj.app/gear](https://opendj.app/gear/).
 
 ## Streaming services and add-ons
 
