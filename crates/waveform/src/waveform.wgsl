@@ -75,6 +75,7 @@ struct Params {
     key_value: array<vec4<u32>, 4>,    // glyphs (5 bits each, 0-9 digits, 10+ letters), count at bit 20, wheel number at 24
     key_count: vec4<u32>,              // x: how many
     glyph_advance: array<vec4<f32>, 6>, // each glyph's advance in the atlas: digits, then A B C D E F G m d # b
+    quality: vec4<f32>,                // x: 1 = Low, for slow graphics: no white attacks
 };
 
 @group(0) @binding(0) var<uniform> p: Params;
@@ -989,6 +990,9 @@ fn rgb_live_color(s: Slice, bin: f32) -> vec3<f32> {
     let share = w / (w.x + w.y + w.z);
     let spread = 3.0 * min(share.x, min(share.y, share.z));
     let loud = smoothstep(QUIET_FROM, QUIET_TO, s.peak.w);
+    if (p.quality.x > 0.5) {
+        return mix(QUIET_GREY, band_color(s), loud);
+    }
     let before = sample_range(bin - ATTACK_BACK.x, bin - ATTACK_BACK.y);
     let rise = s.peak.w / max(before.peak.w, 0.01);
     let attack = smoothstep(ATTACK_RISE.x, ATTACK_RISE.y, rise);

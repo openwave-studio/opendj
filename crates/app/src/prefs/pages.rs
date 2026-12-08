@@ -688,6 +688,26 @@ impl Prefs {
                             settings::flag(crate::wave_look::GAIN_KEY, true),
                         ),
                     ]);
+                    {
+                        use crate::wave_quality as wq;
+                        items.push(PrefItem {
+                            choices: strings(&wq::LABELS),
+                            chosen: wq::choice() as i32,
+                            ..item(
+                                wq::KEY,
+                                SEGMENTED,
+                                "Quality",
+                                &format!(
+                                    "Low draws less, for computers that stutter: no close-up \
+                                     wave or white attacks, the large waveforms at standard \
+                                     resolution and at most 60 frames a second. Auto switches \
+                                     to Low when frames come too slowly while a deck first \
+                                     plays. {}",
+                                    wq::auto_note()
+                                ),
+                            )
+                        });
+                    }
                 }
                 if shows(1) {
                     let on = app.global::<crate::WaveLook>().get_phrases() > 0;
