@@ -461,7 +461,6 @@ export global InstrumentsUi {
     callback reset-favorites();
     // The line under the Instruments list that opens Settings ›
     // Instruments, "" for none.
-    in property <string> add-synth-text;
     // Opens menu `facet`, or closes it.
     callback toggle-facet(facet: int);
     // Picks `value` in menu `facet`, or takes it off.
@@ -1008,7 +1007,7 @@ component JamMenuButton inherits Rectangle {
     property <bool> lit: facet.open || facet.picked > 0;
     height: 20px;
     // Never wider than the column: a long pick is cut.
-    max-width: 236px;
+    max-width: 196px;
     border-radius: Theme.corner(3px);
     background: facet.open ? Theme.control-pressed : mta.has-hover ? Theme.n-3a3a3d : Theme.control;
     border-width: 1px;
@@ -1039,8 +1038,8 @@ component JamMenuButton inherits Rectangle {
 
 // A row of the Jam list, 22 px as in a DAW's browser: an arrow that opens
 // an instrument's presets under it, a colour square for what plays, the
-// name, the maker dimmed, the plugin's format, the decks it is on and its
-// star. A preset sits in a little under its instrument.
+// name, the plugin's format (or what is missing, in orange), the decks it
+// is on and its star. A preset sits in a little under its instrument.
 component JamRow inherits Rectangle {
     in property <LiveItem> item;
     in property <bool> selected;
@@ -1116,8 +1115,8 @@ component JamRow inherits Rectangle {
                 }
             }
             Text {
-                text: item.problem != "" ? item.problem : item.depth > 0 ? "" : item.maker;
-                color: item.problem != "" ? Theme.c-ff9f0a : dim;
+                text: item.problem;
+                color: Theme.c-ff9f0a;
                 font-size: 11px;
                 vertical-alignment: center;
                 overflow: elide;
@@ -1239,8 +1238,7 @@ component JamCategory inherits Rectangle {
 
 // The Jam column on the left: search over everything, then the
 // categories down the left (Favorites and Recent, then the library's
-// kinds of thing) and beside them the category's filter menus, its rows
-// and the picked row's tags.
+// kinds of thing) and beside them the category's filter menus and rows.
 export component JamColumn inherits Rectangle {
     // How many decks are shown, for double-click.
     in property <int> decks;
@@ -1275,7 +1273,7 @@ export component JamColumn inherits Rectangle {
     property <bool> has-current: current >= 0 && current < InstrumentsUi.rows.length;
 
     background: Theme.browser;
-    width: 410px;
+    width: 370px;
 
     // Double-click or Return: anything a deck plays goes onto a free deck.
     function load(item: LiveItem) {
@@ -1538,48 +1536,6 @@ export component JamColumn inherits Rectangle {
                             current = i;
                             root.load(it);
                         }
-                    }
-                }
-                // Hardware synths are added in Settings › Instruments.
-                if InstrumentsUi.add-synth-text != "": Rectangle {
-                    height: 26px;
-                    Text {
-                        x: 8px;
-                        text: InstrumentsUi.add-synth-text;
-                        color: add-ta.has-hover ? Theme.text : Theme.lilac-text;
-                        font-size: 12px;
-                        vertical-alignment: center;
-                    }
-                    add-ta := TouchArea {
-                        mouse-cursor: pointer;
-                        clicked => { InstrumentsUi.open-settings(InstrumentsUi.instruments-page, 3); }
-                    }
-                }
-                // The picked row's tags.
-                Rectangle {
-                    height: 24px;
-                    Rectangle { y: 0; height: 1px; background: Theme.separator; }
-                    HorizontalLayout {
-                        padding-left: 6px;
-                        padding-right: 6px;
-                        spacing: 4px;
-                        Text { text: "Tags:"; color: Theme.text-dim; font-size: 11px; vertical-alignment: center; }
-                        if has-current: HorizontalLayout {
-                            spacing: 3px;
-                            alignment: start;
-                            horizontal-stretch: 1;
-                            for tag in InstrumentsUi.rows[current].tags: VerticalLayout {
-                                alignment: center;
-                                Rectangle {
-                                    height: 16px;
-                                    width: tag-label.preferred-width + 10px;
-                                    border-radius: Theme.corner(3px);
-                                    background: Theme.control;
-                                    tag-label := Text { text: tag; color: Theme.text.with-alpha(0.82); font-size: 11px; }
-                                }
-                            }
-                        }
-                        if !has-current: Rectangle { horizontal-stretch: 1; }
                     }
                 }
             }

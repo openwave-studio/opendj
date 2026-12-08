@@ -1528,7 +1528,7 @@ fn filtered(s: &State) -> Listing {
 
 /// How wide the column's chips may run before the next line: the list
 /// beside the categories, less its padding.
-const CHIP_LINE: f32 = 236.0;
+const CHIP_LINE: f32 = 196.0;
 
 /// A chip's width as the column draws it: 11 px text, 6 px each side, 3 px
 /// apart. An estimate, so a line breaks a little early rather than late.
@@ -1734,16 +1734,6 @@ pub(crate) fn refresh(app: &AppWindow) {
         ui.set_empty_text(empty.into());
         ui.set_empty_page(page);
         ui.set_empty_tab(tab);
-        // Hardware synths are added in Settings, from under the list.
-        let add_synth = s.category == CAT_INSTRUMENTS && s.search.trim().is_empty();
-        ui.set_add_synth_text(
-            if add_synth {
-                "+ Add a hardware synth"
-            } else {
-                ""
-            }
-            .into(),
-        );
     });
 }
 
