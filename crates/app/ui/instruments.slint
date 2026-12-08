@@ -787,6 +787,17 @@ export global InstrumentsUi {
     public pure function format(inst: int) -> string {
         instrument-in(inst) > 0 && instrument-in(inst) <= plugin-formats.length ? plugin-formats[instrument-in(inst) - 1] : ""
     }
+    // Slot `inst` plays a CLAP, VST3 or AU plugin, which has a window of
+    // its own (Pd patches and openDJ's own synths draw in the panel).
+    public pure function has-window(inst: int) -> bool {
+        format(inst) == "CLAP" || format(inst) == "VST3" || format(inst) == "AU"
+    }
+    // Shows every parameter of slot `inst` as sliders in the plugin panel,
+    // a view for checking what the plugin exposes.
+    public function show-parameters(inst: int) {
+        panel-controls = true;
+        open-panel(inst);
+    }
 
     // The item is playing on deck `deck`.
     public pure function on-deck(deck: int, kind: int, index: int) -> bool {
