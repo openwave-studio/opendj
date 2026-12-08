@@ -21,7 +21,8 @@ openDJ is in beta. The latest release is **v0.9.7**; v0.9.8 is next, and a night
 - **Record and broadcast**: record your mix, export it for Mixcloud, or stream to Icecast and Shoutcast with a loudness meter and an OBS overlay.
 - **Your way**: an accent color, light mode, keyboard shortcuts you can change, a command line and MCP server for library work, OSC, MIDI clock and Ableton Link.
 
-See every feature on [opendj.app/features](https://opendj.app/features/).
+See every feature on [opendj.app/features](https://opendj.app/features/), or
+[make your own](https://opendj.app/make/) add-on, skin or DJ app on openDJ.
 
 ## Controllers
 
@@ -30,14 +31,6 @@ from Pioneer DJ and AlphaTheta, plus Hercules, Numark, Reloop, Native
 Instruments Traktor Kontrol, Denon DJ, Behringer, Novation, Akai and more.
 Anything else can be mapped in the Controller Editor.
 See the full list on [opendj.app/gear](https://opendj.app/gear/).
-
-## Streaming services and add-ons
-
-Spotify, TIDAL, Apple Music, SoundCloud and Mixcloud can be browsed, and
-tracks you have as files play from your library. Plex, Navidrome and Jellyfin
-servers play directly. Add-ons can bring in more sources; see
-[Make](https://opendj.app/make/) to build your own add-on, skin or even your
-own DJ app on openDJ.
 
 ## Coming next
 
