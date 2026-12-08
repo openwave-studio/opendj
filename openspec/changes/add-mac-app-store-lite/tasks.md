@@ -11,6 +11,7 @@
 ## 2. Sandbox
 
 - [x] 2.1 Music folder picked in a native open panel on first run and in Settings, kept as a security-scoped bookmark and reopened on launch
+- [x] 2.1a Audio files dragged in from Finder keep a security-scoped bookmark each (unless a kept folder covers them), so they still play after a restart
 - [x] 2.2 Settings, library, analysis cache and recordings in the app's container
 - [x] 2.3 Native open and save panels replace AppleScript pickers
 - [x] 2.4 No online lyrics lookup in Lite (LRCLIB's lyrics aren't licensed); Player layout offered beside 2-Deck

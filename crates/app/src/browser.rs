@@ -1343,10 +1343,14 @@ pub fn file_stem(path: &Path) -> String {
 }
 
 fn dropped_file(data: &DataTransfer) -> Option<PathBuf> {
-    data.file_paths()
+    let path = data
+        .file_paths()
         .ok()?
         .find(|p| is_audio(p))
-        .map(Path::to_path_buf)
+        .map(Path::to_path_buf)?;
+    // openDJ Lite: still readable after a restart.
+    crate::sandbox::keep(&path);
+    Some(path)
 }
 
 fn pick(library_len: usize, seed: usize, count: usize) -> Vec<usize> {
