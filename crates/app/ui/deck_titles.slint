@@ -68,7 +68,6 @@ component DeckMenuButton inherits Rectangle {
     callback tags();
     property <string> preset: PresetUi.name(deck);
     property <int> keys-index: Controls.resolve(InstrumentsUi.group-of(inst), "keyboard_pads");
-    property <int> editor-index: Controls.resolve(InstrumentsUi.group-of(inst), "show_editor");
     width: 24px;
     height: 22px;
     border-radius: Theme.corner(4px);
@@ -129,10 +128,10 @@ component DeckMenuButton inherits Rectangle {
                     }
                 }
             }
-            if kind == 0: GrooveMenuItem {
-                text: "Open plugin window";
-                checked: Controls.value(editor-index, Controls.tick) > 0;
-                clicked => { Controls.toggle(editor-index); }
+            if kind == 0 && InstrumentsUi.format(inst) != "": GrooveMenuItem {
+                text: "Show All Parameters";
+                checked: InstrumentsUi.panel-shown && InstrumentsUi.panel-slot == root.inst && (InstrumentsUi.panel-controls || !InstrumentsUi.has-display);
+                clicked => { InstrumentsUi.show-parameters(root.inst); }
             }
             if kind == 0: Rectangle { height: 9px; Rectangle { height: 1px; background: Theme.border; } }
             GrooveMenuItem { text: "Unload deck"; clicked => { DeckActions.eject(root.deck); } }
@@ -542,23 +541,32 @@ export component InstrumentTitle inherits Rectangle {
         }
         if root.ready && !root.hardware && !root.guitar: VerticalLayout {
             alignment: center;
-            // Opens the plugin in the browser's plugin panel, lit while it
-            // shows; the panel's own header opens its window.
+            // A CLAP, VST3 or AU plugin: opens its own window, lit while
+            // open. A Pd patch or openDJ's own synth: opens the browser's
+            // plugin panel on its display, lit while it shows. Every
+            // parameter as sliders is in the ☰ menu (Show All Parameters).
             Rectangle {
                 width: 52px;
                 height: 22px;
                 border-radius: Theme.corner(4px);
                 border-width: 1px;
-                property <bool> lit: InstrumentsUi.panel-shown && InstrumentsUi.panel-slot == root.inst;
+                property <bool> window: InstrumentsUi.has-window(root.inst);
+                property <int> editor: Controls.resolve(InstrumentsUi.group-of(root.inst), "show_editor");
+                property <bool> lit: window
+                    ? Controls.value(editor, Controls.tick) > 0
+                    : InstrumentsUi.panel-shown && InstrumentsUi.panel-slot == root.inst;
                 border-color: lit ? Theme.accent : Theme.n-3a3a3d;
                 background: lit ? Theme.accent.with-alpha(0.18) : ota.has-hover ? Theme.control : transparent;
                 Text { text: "OPEN"; color: parent.lit ? Theme.text : Theme.text-dim; font-size: 10px; font-weight: 700; }
                 ota := TouchArea {
                     mouse-cursor: pointer;
                     clicked => {
-                        if parent.lit {
+                        if parent.window {
+                            Controls.toggle(parent.editor);
+                        } else if parent.lit {
                             InstrumentsUi.panel-open = false;
                         } else {
+                            InstrumentsUi.panel-controls = false;
                             InstrumentsUi.open-panel(root.inst);
                         }
                     }
