@@ -4,6 +4,7 @@ import { ControlKnob, Controls, TipWatch } from "controls.slint";
 import { SwitchPill } from "pills.slint";
 import { InstrumentsUi } from "instruments.slint";
 import { EffectList, FxRow } from "deck_state.slint";
+import { Icons } from "icons.slint";
 
 // An effect kind's icon, 16 by 16, drawn as what the effect does to the
 // sound: fading delay taps, a hit and its fading reflections, a filter with
@@ -145,7 +146,7 @@ component MenuIconButton inherits Rectangle {
         mouse-cursor: pointer;
         clicked => { root.clicked(); }
     }
-    TipWatch { hovered: bta.has-hover; title: root.tip; }
+    TipWatch { hovered: bta.has-hover; pressed: bta.pressed; title: root.tip; }
 }
 
 // The effect picker: a title naming the slot with a reset arrow
@@ -239,16 +240,11 @@ export component EffectMenu inherits VerticalLayout {
             spacing: 7px;
             VerticalLayout {
                 alignment: center;
-                Path {
+                Image {
                     width: 12px;
                     height: 12px;
-                    viewbox-width: 12;
-                    viewbox-height: 12;
-                    commands: "M5 1.2A3.8 3.8 0 1 0 5 8.8A3.8 3.8 0 1 0 5 1.2ZM8 8L11 11";
-                    stroke: Theme.n-6e6e73;
-                    stroke-width: 1.4px;
-                    stroke-line-cap: round;
-                    fill: transparent;
+                    source: Icons.search-small;
+                    colorize: Theme.n-6e6e73;
                 }
             }
             Rectangle {
@@ -337,16 +333,12 @@ export component FxSlot inherits HorizontalLayout {
                 }
             }
         }
-        Path {
-            x: parent.width - 18px;
+        Image {
             width: 10px;
             height: 10px;
-            viewbox-width: 10;
-            viewbox-height: 10;
-            stroke: on ? Theme.f-ffffff : ata.has-hover ? Theme.text : Theme.text-dim;
-            stroke-width: 1.5px;
-            fill: transparent;
-            commands: "M 1.5 3.5 L 5 7 L 8.5 3.5";
+            x: parent.width - 18px;
+            source: Icons.chevron-down;
+            colorize: on ? Theme.f-ffffff : ata.has-hover ? Theme.text : Theme.text-dim;
         }
         ata := TouchArea {
             x: parent.width - 24px;
@@ -369,15 +361,11 @@ export component FxSlot inherits HorizontalLayout {
             visible: beats > 0;
             Rectangle {
                 width: 16px;
-                Path {
+                Image {
                     width: 7px;
                     height: 12px;
-                    viewbox-width: 7;
-                    viewbox-height: 12;
-                    commands: "M 6 1 L 1 6 L 6 11";
-                    stroke: beats > 0 && lta.has-hover ? Theme.text : Theme.text-dim;
-                    stroke-width: 1.5px;
-                    fill: transparent;
+                    source: Icons.chevron-left-tall;
+                    colorize: beats > 0 && lta.has-hover ? Theme.text : Theme.text-dim;
                 }
                 lta := TouchArea {
                     clicked => {
@@ -398,15 +386,11 @@ export component FxSlot inherits HorizontalLayout {
             }
             Rectangle {
                 width: 16px;
-                Path {
+                Image {
                     width: 7px;
                     height: 12px;
-                    viewbox-width: 7;
-                    viewbox-height: 12;
-                    commands: "M 1 1 L 6 6 L 1 11";
-                    stroke: beats > 0 && rta.has-hover ? Theme.text : Theme.text-dim;
-                    stroke-width: 1.5px;
-                    fill: transparent;
+                    source: Icons.chevron-right-tall;
+                    colorize: beats > 0 && rta.has-hover ? Theme.text : Theme.text-dim;
                 }
                 rta := TouchArea {
                     clicked => {

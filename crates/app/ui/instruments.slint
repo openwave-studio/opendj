@@ -11,6 +11,7 @@ import { SessionUi } from "session.slint";
 import { Controls, TipWatch } from "controls.slint";
 import { ListView, ScrollView } from "scroll.slint";
 import { SwitchPill } from "pills.slint";
+import { Icons } from "icons.slint";
 
 // An operator in openDJ FM's ALGO view: its number (1 to 6) and where its
 // box sits, from 0 to 1 across and down the view.
@@ -904,139 +905,60 @@ export component LiveIcon inherits Rectangle {
     width: size;
     height: size;
     // A keyboard: the rail's Jam button and instrument plugins.
-    if kind == 0 || kind == 2: Path {
+    if kind == 0 || kind == 2: Image {
         width: parent.width;
         height: parent.height;
-        viewbox-width: 30;
-        viewbox-height: 30;
-        stroke: tint;
-        stroke-width: 1.5px;
-        stroke-line-join: round;
-        fill: transparent;
-        commands: "M 4 8 L 26 8 L 26 23 L 4 23 Z M 9.5 15.5 L 9.5 23 M 15 15.5 L 15 23 M 20.5 15.5 L 20.5 23";
-    }
-    if kind == 0 || kind == 2: Path {
-        width: parent.width;
-        height: parent.height;
-        viewbox-width: 30;
-        viewbox-height: 30;
-        fill: tint;
-        commands: "M 8 8 L 11 8 L 11 15.5 L 8 15.5 Z M 13.5 8 L 16.5 8 L 16.5 15.5 L 13.5 15.5 Z M 19 8 L 22 8 L 22 15.5 L 19 15.5 Z";
+        source: Icons.keyboard;
+        colorize: tint;
     }
     // The Groove Box: a grid of step pads, two of them lit.
-    if kind == 1: Path {
+    if kind == 1: Image {
         width: parent.width;
         height: parent.height;
-        viewbox-width: 30;
-        viewbox-height: 30;
-        stroke: tint;
-        stroke-width: 1.4px;
-        stroke-line-join: round;
-        fill: transparent;
-        commands: "M 5 5 L 13 5 L 13 13 L 5 13 Z M 17 5 L 25 5 L 25 13 L 17 13 Z M 5 17 L 13 17 L 13 25 L 5 25 Z M 17 17 L 25 17 L 25 25 L 17 25 Z";
-    }
-    if kind == 1: Path {
-        width: parent.width;
-        height: parent.height;
-        viewbox-width: 30;
-        viewbox-height: 30;
-        fill: tint;
-        commands: "M 7 7 L 11 7 L 11 11 L 7 11 Z M 19 19 L 23 19 L 23 23 L 19 23 Z";
+        source: Icons.groove-box;
+        colorize: tint;
     }
     // The Looper: a loop going round, with its play head.
-    if kind == 6: Path {
+    if kind == 6: Image {
         width: parent.width;
         height: parent.height;
-        viewbox-width: 30;
-        viewbox-height: 30;
-        stroke: tint;
-        stroke-width: 1.5px;
-        stroke-line-cap: round;
-        stroke-line-join: round;
-        fill: transparent;
-        commands: "M 22.5 9 A 9 9 0 1 0 24 15 M 22.5 4.5 L 22.5 9 L 18 9";
-    }
-    if kind == 6: Path {
-        width: parent.width;
-        height: parent.height;
-        viewbox-width: 30;
-        viewbox-height: 30;
-        fill: tint;
-        commands: "M 12 11 L 19 15 L 12 19 Z";
+        source: Icons.looper;
+        colorize: tint;
     }
     // The Remix deck: its SCENE wheel, a ring round a disc, turned part way.
-    if kind == 8: Path {
+    if kind == 8: Image {
         width: parent.width;
         height: parent.height;
-        viewbox-width: 30;
-        viewbox-height: 30;
-        stroke: tint;
-        stroke-width: 1.5px;
-        stroke-line-cap: round;
-        fill: transparent;
-        commands: "M 15 4 A 11 11 0 1 1 14.99 4 Z M 15 9.5 A 5.5 5.5 0 1 1 14.99 9.5 Z M 15 4 L 15 9.5 M 24.5 20.5 L 19.8 17.8 M 5.5 20.5 L 10.2 17.8";
-    }
-    if kind == 8: Path {
-        width: parent.width;
-        height: parent.height;
-        viewbox-width: 30;
-        viewbox-height: 30;
-        stroke: tint;
-        stroke-width: 2.4px;
-        stroke-line-cap: round;
-        fill: transparent;
-        commands: "M 15 7.5 A 7.5 7.5 0 0 1 22.5 15";
+        source: Icons.remix-deck;
+        colorize: tint;
     }
     // The microphone.
-    if kind == 3: Path {
+    if kind == 3: Image {
         width: parent.width;
         height: parent.height;
-        viewbox-width: 30;
-        viewbox-height: 30;
-        stroke: tint;
-        stroke-width: 1.5px;
-        stroke-line-cap: round;
-        stroke-line-join: round;
-        fill: transparent;
-        commands: "M 11.5 8 A 3.5 3.5 0 0 1 18.5 8 L 18.5 15 A 3.5 3.5 0 0 1 11.5 15 Z M 8 14 A 7 7 0 0 0 22 14 M 15 21 L 15 25 M 11 25 L 19 25";
+        source: Icons.microphone;
+        colorize: tint;
     }
     // The Mixer: three lines, like a mixer's channels.
-    if kind == 7: Path {
+    if kind == 7: Image {
         width: parent.width;
         height: parent.height;
-        viewbox-width: 30;
-        viewbox-height: 30;
-        stroke: tint;
-        stroke-width: 1.5px;
-        stroke-line-cap: round;
-        fill: transparent;
-        commands: "M 8 5 L 8 25 M 15 5 L 15 25 M 22 5 L 22 25";
+        source: Icons.mixer;
+        colorize: tint;
     }
     // The guitar: a body and its neck, tilted.
-    if kind == 13: Path {
+    if kind == 13: Image {
         width: parent.width;
         height: parent.height;
-        viewbox-width: 30;
-        viewbox-height: 30;
-        stroke: tint;
-        stroke-width: 1.5px;
-        stroke-line-cap: round;
-        stroke-line-join: round;
-        fill: transparent;
-        commands: "M 14 12.5 C 11 10 6.5 11 7 15 C 3.5 16.5 3.5 22 7.5 23 C 8.5 27 14 27 15 23 C 19 23 20 18.5 17.5 16 C 18 14.5 16 12 14 12.5 Z M 11 19 A 1.8 1.8 0 1 1 10.99 19 Z M 13.5 16.5 L 23.5 6.5 M 22 4.5 L 25.5 8";
+        source: Icons.guitar;
+        colorize: tint;
     }
     // The aux input: a cable's jack.
-    if kind == 4: Path {
+    if kind == 4: Image {
         width: parent.width;
         height: parent.height;
-        viewbox-width: 30;
-        viewbox-height: 30;
-        stroke: tint;
-        stroke-width: 1.5px;
-        stroke-line-cap: round;
-        stroke-line-join: round;
-        fill: transparent;
-        commands: "M 13 4 L 17 4 L 17 9 L 13 9 Z M 12 9 L 18 9 L 18 17 L 12 17 Z M 15 17 L 15 20 C 15 24 9 24 9 27 M 14 6.5 L 16 6.5";
+        source: Icons.aux-jack;
+        colorize: tint;
     }
 }
 
@@ -1091,13 +1013,11 @@ component JamRow inherits Rectangle {
         // Opens the presets under it.
         if item.depth == 0: Rectangle {
             width: 12px;
-            if item.expand > 0: Path {
+            if item.expand > 0: Image {
                 width: 8px;
                 height: 8px;
-                viewbox-width: 8;
-                viewbox-height: 8;
-                fill: arrow-ta.has-hover ? Theme.text : dim;
-                commands: item.expand == 2 ? "M 0 2 L 8 2 L 4 7 Z" : "M 2 0 L 7 4 L 2 8 Z";
+                source: item.expand == 2 ? Icons.disclosure-open : Icons.disclosure-closed;
+                colorize: arrow-ta.has-hover ? Theme.text : dim;
             }
             arrow-ta := TouchArea {
                 enabled: item.expand > 0;
@@ -1408,23 +1328,17 @@ export component JamColumn inherits Rectangle {
                         y: 1px;
                         border-radius: Theme.corner(4px);
                         background: reset-ta.has-hover ? Theme.n-38373d : transparent;
-                        Path {
+                        Image {
                             width: 12px;
                             height: 12px;
-                            viewbox-width: 16;
-                            viewbox-height: 16;
-                            commands: "M2.5 8A5.5 5.5 0 1 0 4.2 4M2 1.5V4.5H5";
-                            stroke: reset-ta.has-hover ? Theme.text : Theme.n-8e8e93;
-                            stroke-width: 1.4px;
-                            stroke-line-cap: round;
-                            stroke-line-join: round;
-                            fill: transparent;
+                            source: Icons.reset;
+                            colorize: reset-ta.has-hover ? Theme.text : Theme.n-8e8e93;
                         }
                         reset-ta := TouchArea {
                             mouse-cursor: pointer;
                             clicked => { root.asking = true; }
                         }
-                        TipWatch { hovered: reset-ta.has-hover; title: "Reset favorites"; }
+                        TipWatch { hovered: reset-ta.has-hover; pressed: reset-ta.pressed; title: "Reset favorites"; }
                     }
                 }
                 JamCategory {
@@ -1498,13 +1412,11 @@ export component JamColumn inherits Rectangle {
                                 }
                                 VerticalLayout {
                                     alignment: center;
-                                    Path {
+                                    Image {
                                         width: 7px;
                                         height: 7px;
-                                        viewbox-width: 8;
-                                        viewbox-height: 8;
-                                        fill: Theme.text-dim;
-                                        commands: facet.open ? "M 0 2 L 8 2 L 4 7 Z" : "M 2 0 L 7 4 L 2 8 Z";
+                                        source: facet.open ? Icons.disclosure-open : Icons.disclosure-closed;
+                                        colorize: Theme.text-dim;
                                     }
                                 }
                                 if !facet.open: HorizontalLayout {

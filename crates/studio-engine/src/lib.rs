@@ -13,6 +13,7 @@ pub mod autofilter;
 pub mod clip;
 pub mod control;
 pub mod conv;
+pub mod dawproject;
 pub mod devices;
 pub mod dj_fx;
 pub mod dj_mixer;

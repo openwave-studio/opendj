@@ -8,6 +8,7 @@ import { SourceIcon } from "source_icon.slint";
 import { MenuBackground, MenuLine, MenuSeparator } from "library_menus.slint";
 import { FolderIcon, Placeholder, RefreshButton } from "library_rail.slint";
 import { FilesUi, Folder, HealthUi, KeepGoingUi, LibraryEdit, ListText, StoreUi, TrackDrag, WantedUi } from "library_state.slint";
+import { Icons } from "icons.slint";
 
 // The purchase inbox, under the stores: what it's doing, on or off, and
 // what it does with what arrives.
@@ -155,17 +156,13 @@ component Padlock inherits Rectangle {
     in property <color> tint;
     width: 10px;
     height: 12px;
-    Path {
-        x: 1.5px;
-        y: 0px;
+    Image {
         width: 7px;
         height: 6px;
-        viewbox-width: 7;
-        viewbox-height: 6;
-        stroke: tint;
-        stroke-width: 1.4px;
-        fill: transparent;
-        commands: "M 0.7 6 L 0.7 3.5 A 2.8 2.8 0 0 1 6.3 3.5 L 6.3 6";
+        x: 1.5px;
+        y: 0px;
+        source: Icons.padlock-shackle;
+        colorize: tint;
     }
     Rectangle {
         y: 5px;
@@ -861,25 +858,21 @@ export component FolderTree inherits Rectangle {
                     alignment: center;
                     RefreshButton {
                         icon: "M 8 3 L 8 13 M 3 8 L 13 8";
-                        tip-leftwards: false;
-                        tip-title: "Start new session";
-                        tip-body: "Clears the played marks. The next track you play starts a new session.";
+                        tip: "Start new session";
                         activated => { LibraryEdit.start-new-session(); }
                     }
                 }
                 if tab == 0 && source == 0 && !HealthUi.view: VerticalLayout {
                     alignment: center;
                     RefreshButton {
-                        tip-title: "Update library";
-                        tip-body: "Looks for new and changed tracks in your music folders.";
+                        tip: "Update library";
                         activated => { LibraryEdit.update-collection(); }
                     }
                 }
                 if tab == 0 && StoreUi.streaming && StoreUi.stream(source) && spotify-connected: VerticalLayout {
                     alignment: center;
                     RefreshButton {
-                        tip-title: "Refresh";
-                        tip-body: "Reloads your playlists from the service.";
+                        tip: "Reload playlists";
                         activated => { spotify-refresh(); }
                     }
                 }
@@ -1086,16 +1079,11 @@ export component FolderTree inherits Rectangle {
                             width: 12px;
                             // Disclosure arrow, drawn so every font shows it the same:
                             // right when closed, down when open, as in Finder.
-                            if f.children > 0: Path {
+                            if f.children > 0: Image {
                                 width: 10px;
                                 height: 10px;
-                                viewbox-width: 10;
-                                viewbox-height: 10;
-                                stroke: Theme.text-dim;
-                                stroke-width: 1.6px;
-                                stroke-line-cap: round;
-                                fill: transparent;
-                                commands: f.children == 2 ? "M 2 3.5 L 5 6.5 L 8 3.5" : "M 3.5 2 L 6.5 5 L 3.5 8";
+                                source: f.children == 2 ? Icons.chevron-down-small : Icons.chevron-right-small;
+                                colorize: Theme.text-dim;
                             }
                                 TouchArea { clicked => { tree-keys.focus(); toggle(i); } }
                         }

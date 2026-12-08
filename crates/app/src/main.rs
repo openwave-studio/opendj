@@ -123,6 +123,7 @@ mod sample_store;
 mod sampler;
 mod sandbox;
 mod scrobble;
+mod secondary_click;
 mod session;
 mod session_decks;
 mod settings;
@@ -155,6 +156,7 @@ mod usage;
 mod vocal_pass;
 mod wall_clock;
 mod wave_look;
+mod wave_quality;
 mod wave_samples;
 mod waveform_height;
 mod waveform_zoom;
@@ -890,8 +892,13 @@ fn run(graphics: Rc<graphics::Choice>) -> Result<(), Box<dyn std::error::Error>>
         links::install(&app);
         list_text::install(&app);
         let theme_app = app.as_weak();
+        // Control-click opens right-click menus on a Mac.
+        let mut control_click = secondary_click::ControlClick::default();
         app.window().on_winit_window_event(move |window, event| {
             file_drop.window_event(window, event);
+            if control_click.window_event(window, event) == EventResult::PreventDefault {
+                return EventResult::PreventDefault;
+            }
             // Moved to a screen with another scale: the interface scale
             // goes back on top of it.
             if let slint::winit_030::winit::event::WindowEvent::ScaleFactorChanged { .. } = event {
@@ -1017,6 +1024,7 @@ fn run(graphics: Rc<graphics::Choice>) -> Result<(), Box<dyn std::error::Error>>
         track_end::load();
         quit_prompt::load();
         wave_look::load();
+        wave_quality::load();
         wave_look::install(&app);
         let app_weak = app.as_weak();
         vocal_pass::start(move || {
@@ -1890,6 +1898,8 @@ fn run(graphics: Rc<graphics::Choice>) -> Result<(), Box<dyn std::error::Error>>
         }));
         let mut knobs = Some(macro_lanes::KnobHandles::new(&registry));
         let mut paging = paging::Paging::new(&registry);
+        // When the last frame started drawing, for Low quality's 60 Hz.
+        let frame_started = std::cell::Cell::new(None::<Instant>);
         app.window()
             .set_rendering_notifier(move |state, api| match (state, api) {
                 (
@@ -1902,6 +1912,10 @@ fn run(graphics: Rc<graphics::Choice>) -> Result<(), Box<dyn std::error::Error>>
                         info.name, info.backend, info.device_type, info.driver, info.driver_info
                     );
                     diagnostics::set_graphics(format!("{} ({:?})", info.name, info.backend));
+                    wave_quality::set_adapter(
+                        &info.name,
+                        info.device_type == opendj_waveform::wgpu::DeviceType::Cpu,
+                    );
                     graphics::watch(device);
                     graphics::test_loss(device);
                     // Set up again after the GPU was lost: what feeds the
@@ -1943,6 +1957,7 @@ fn run(graphics: Rc<graphics::Choice>) -> Result<(), Box<dyn std::error::Error>>
                 }
                 (slint::RenderingState::BeforeRendering, _) => {
                     ui_load::render_start();
+                    frame_started.set(Some(Instant::now()));
                     let mut gpu = gpu.borrow_mut();
                     let (Some(app), Some(gpu)) = (app_weak.upgrade(), gpu.as_mut()) else {
                         return;
@@ -1965,19 +1980,47 @@ fn run(graphics: Rc<graphics::Choice>) -> Result<(), Box<dyn std::error::Error>>
                         scale,
                         frame_timer,
                         clocks,
-                        || format!("{}, {}", ui_load::take_report(), paging.report()),
+                        || {
+                            format!(
+                                "{}, {}, quality {:?}",
+                                ui_load::take_report(),
+                                paging.report(),
+                                wave_quality::quality()
+                            )
+                        },
                     );
                 }
                 (slint::RenderingState::AfterRendering, _) => {
-                    ui_load::render_end();
+                    let took = ui_load::render_end();
                     // The first frame is on screen: these graphics work here.
                     graphics.drew();
+                    let gpu = gpu.borrow();
+                    let moving = gpu.as_ref().is_some_and(|g| g.moving);
+                    let now = Instant::now();
+                    if let Some(took) = took {
+                        wave_quality::frame_drawn(took, moving, now);
+                    }
                     // While a deck moves, draw again as soon as the display
                     // can show it, rather than on the UI timer, which beats
                     // against the display's refresh and makes motion uneven.
-                    let moving = gpu.borrow().as_ref().is_some_and(|g| g.moving);
-                    if let (true, Some(app)) = (moving, app_weak.upgrade()) {
-                        app.window().request_redraw();
+                    // At Low quality on a fast display, a 60 Hz frame later.
+                    let (true, Some(app)) = (moving, app_weak.upgrade()) else {
+                        return;
+                    };
+                    let refresh = gpu.as_ref().and_then(|g| g.frame_timer.refresh_hz());
+                    let wait = frame_started
+                        .get()
+                        .and_then(|last| wave_quality::next_frame_in(last, now, refresh));
+                    match wait {
+                        Some(wait) => {
+                            let app_weak = app_weak.clone();
+                            slint::Timer::single_shot(wait, move || {
+                                if let Some(app) = app_weak.upgrade() {
+                                    app.window().request_redraw();
+                                }
+                            });
+                        }
+                        None => app.window().request_redraw(),
                     }
                 }
                 _ => {}
@@ -2212,6 +2255,19 @@ fn run(graphics: Rc<graphics::Choice>) -> Result<(), Box<dyn std::error::Error>>
                 // The newest alert shows for a while; a click closes it.
                 if let Some(message) = alert_engine.take_alerts().pop() {
                     app.set_alert(message.into());
+                    alert_until.set(Some(Instant::now() + ALERT_SECONDS));
+                } else if let Some((device, target)) =
+                    opendj_controllers::browse::take_switches().pop()
+                {
+                    // A controller switched what its browse knob moves.
+                    app.set_alert(
+                        format!(
+                            "{} now browses {}.",
+                            short_port_name(&device),
+                            target.describe()
+                        )
+                        .into(),
+                    );
                     alert_until.set(Some(Instant::now() + ALERT_SECONDS));
                 } else if alert_until.get().is_some_and(|t| Instant::now() >= t) {
                     alert_until.set(None);

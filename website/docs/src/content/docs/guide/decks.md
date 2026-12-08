@@ -99,6 +99,22 @@ picked in the menu.
 large waveform taller or shorter as you turn its gain knob.
 The overview keeps its height.
 
+**Settings › Appearance › Waveform › Quality** is **Auto** at first. **Low**
+draws less, for computers whose waveforms stutter (most often ones drawing
+without a working graphics card):
+
+- no close-up wave from the audio when zoomed right in,
+- no white flashes on hits in RGB,
+- the large waveforms at standard resolution on high-resolution screens,
+- at most 60 frames a second on faster displays.
+
+**Auto** starts at **High** and times the window's frames for the first ten
+seconds a deck plays. If more than one frame in twenty takes longer than a
+60 Hz frame (16.7 ms), it switches to **Low** and starts at **Low** on that
+computer from then on. On a computer with no graphics card it starts at
+**Low**. The row's **i** says what Auto chose. Pick **Auto** again to make
+it time the frames again, or **High** to always draw everything.
+
 ### Waveform zoom
 
 The large scrolling waveforms zoom in twenty steps of 5%, from **5%** (about

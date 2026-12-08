@@ -141,6 +141,7 @@ Released so far: v0.1.0 and v0.2.0 (2026-10-15, 2026-10-20) and v0.3.0 (prepared
 - [add-key-changes](changes/add-key-changes/proposal.md) (key changes within a track: found from the key network over time, bar by bar with a Viterbi pass; the deck plays the key under the playhead, the library lists the first; labels above the overview and on the phrase flags; a user request, issue #1340, 2026-12-02; moved to v0.9.8 2026-12-05)
 - [add-guitar-source](changes/add-guitar-source/proposal.md) (a guitar as an instrument deck source from an audio input, with a built-in amp from `.nam` captures, a cabinet impulse response, noise gate, tuner and a latency readout; after a review of guitar rigs, a user request, issue #1414, 2026-12-06)
 - [add-live-bar](changes/add-live-bar/proposal.md) (nothing plays out of sight: a Live Bar in the footer for hidden decks, the Session and instruments on no deck; a layout switch never stops sound; a deck plays a Track, a Session track or the Session mix with one shared fader; standard wording; a user request after a design talk, issue #1419, 2026-12-06)
+- [add-waveform-quality](changes/add-waveform-quality/proposal.md) (Settings › Appearance › Waveforms Quality: Auto, High or Low; Low draws the summary only without white attacks, at one pixel per point and at most 60 Hz; Auto steps down after the first 10 s of play miss 16.7 ms frames, at once on a CPU adapter, and remembers it; a user request, issue #1462, 2026-12-08)
 
 ## v1.0 · Ready for any DJ switching over
 
@@ -194,6 +195,7 @@ Released so far: v0.1.0 and v0.2.0 (2026-10-15, 2026-10-20) and v0.3.0 (prepared
 
 ## v1.x · after 1.0
 
+- [add-skin-assets](changes/add-skin-assets/proposal.md) (skin layer 3: every icon named and stored as SVG, skins replace icons by name, knob/fader/jog faces and open-licence fonts, with SVG safety checks; a user request, issue #1457, 2026-12-07)
 - [add-karaoke](changes/add-karaoke/proposal.md)
 - [add-library-cloud-sync](changes/add-library-cloud-sync/proposal.md)
 - [add-track-suggestions](changes/add-track-suggestions/proposal.md)

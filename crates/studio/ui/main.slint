@@ -578,7 +578,7 @@ component SmallButton inherits Rectangle {
 }
 
 // The File menu: Open…, Save, Save As…, New Mixed Set, Export Audio… and
-// Export Ableton Live Set….
+// Export Ableton Live Set… and Export DAWproject….
 component FileMenu inherits Pill {
     // "⌘" on macOS, "Ctrl+" elsewhere.
     in property <string> mod-key;
@@ -602,6 +602,7 @@ component FileMenu inherits Pill {
                     { name: "New Mixed Set", keys: "" },
                     { name: "Export Audio…", keys: "" },
                     { name: "Export Ableton Live Set…", keys: "" },
+                    { name: "Export DAWproject…", keys: "" },
                 ]: Rectangle {
                     height: 24px;
                     background: ia.has-hover ? Theme.select : transparent;
@@ -623,8 +624,9 @@ component FileMenu inherits Pill {
                         }
                     }
                     // New Mixed Set is the app's action 4 (3 opens),
-                    // Export Audio… its 6, Export Ableton Live Set… its 7.
-                    ia := TouchArea { clicked => { root.action(i == 3 ? 4 : i == 4 ? 6 : i == 5 ? 7 : i); } }
+                    // Export Audio… its 6, Export Ableton Live Set… its 7,
+                    // Export DAWproject… its 9.
+                    ia := TouchArea { clicked => { root.action(i == 3 ? 4 : i == 4 ? 6 : i == 5 ? 7 : i == 6 ? 9 : i); } }
                 }
             }
         }

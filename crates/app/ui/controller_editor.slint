@@ -11,6 +11,7 @@ import { MenuField } from "mixer.slint";
 import { SearchField, CloseButton, Switch } from "preferences.slint";
 import { ListView, ScrollView } from "scroll.slint";
 import { MapMode, MapChip } from "mapmark.slint";
+import { Icons } from "icons.slint";
 
 // A row of the Controls or Lights list, or a heading above them: a group
 // (Deck, Pads, Mixer…) or a category within it (Hot cues, Loops…).
@@ -1458,15 +1459,11 @@ export component ControllerEditorOverlay inherits Rectangle {
                                 Text { text: ControllerEditor.part-filter; color: Theme.lilac-text; font-size: 12px; font-weight: 600; vertical-alignment: center; }
                                 VerticalLayout {
                                     alignment: center;
-                                    Path {
+                                    Image {
                                         width: 8px;
                                         height: 8px;
-                                        viewbox-width: 10;
-                                        viewbox-height: 10;
-                                        commands: "M 1 1 L 9 9 M 9 1 L 1 9";
-                                        stroke: Theme.lilac;
-                                        stroke-width: 1.6px;
-                                        fill: transparent;
+                                        source: Icons.close;
+                                        colorize: Theme.lilac;
                                     }
                                 }
                             }

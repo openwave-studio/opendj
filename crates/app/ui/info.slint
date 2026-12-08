@@ -2,9 +2,10 @@
 // deck), its tags and the library's own fields, editable in place, with a
 // preview player for the headphones and a cover art search.
 import { Theme, EdgeLine, CloseIcon } from "theme.slint";
-import { HoverTip } from "controls.slint";
+import { TipWatch } from "controls.slint";
 import { CrateIcon } from "crate_icon.slint";
 import { MenuTitle } from "pills.slint";
+import { Icons } from "icons.slint";
 
 // A tag in a tag field, and how many of the tracks shown have it.
 export struct TagChip {
@@ -584,18 +585,14 @@ component PickValue inherits Rectangle {
 // hover, and an arrow that shows the file in Finder or Explorer.
 component FolderValue inherits HorizontalLayout {
     in property <InfoField> field;
-    property <bool> tip-mine;
-    property <bool> arrow-tip;
     spacing: 6px;
     VerticalLayout {
         alignment: center;
-        Path {
+        Image {
             width: 16px;
             height: 14px;
-            viewbox-width: 16;
-            viewbox-height: 14;
-            fill: Theme.accent;
-            commands: "M 1 2.5 Q 1 1 2.5 1 L 6 1 L 7.5 2.5 L 13.5 2.5 Q 15 2.5 15 4 L 15 11.5 Q 15 13 13.5 13 L 2.5 13 Q 1 13 1 11.5 Z";
+            source: Icons.folder;
+            colorize: Theme.accent;
         }
     }
     name := Text {
@@ -605,59 +602,26 @@ component FolderValue inherits HorizontalLayout {
         font-size: 13px;
         vertical-alignment: center;
         overflow: elide;
-        nta := TouchArea {
-            changed has-hover => {
-                if !self.has-hover && root.tip-mine && !root.arrow-tip {
-                    root.tip-mine = false;
-                    HoverTip.shown = false;
-                }
-            }
-        }
+        nta := TouchArea {}
+        // The whole path: the one long tip, as it can't be shorter.
+        TipWatch { hovered: nta.has-hover; title: field.hint != "" ? field.hint : field.value; }
     }
     VerticalLayout {
         alignment: center;
         arrow := Rectangle {
             width: 18px;
             height: 18px;
-            Path {
+            Image {
                 width: 16px;
                 height: 16px;
-                viewbox-width: 16;
-                viewbox-height: 16;
-                stroke: ata.has-hover ? Theme.text : Theme.text-dim;
-                stroke-width: 1.2px;
-                fill: transparent;
-                commands: "M 8 1.5 A 6.5 6.5 0 1 1 7.99 1.5 Z M 4.5 8 L 11 8 M 8.5 5.5 L 11 8 L 8.5 10.5";
+                source: Icons.go;
+                colorize: ata.has-hover ? Theme.text : Theme.text-dim;
             }
             ata := TouchArea {
                 mouse-cursor: pointer;
-                clicked => {
-                    root.tip-mine = false;
-                    HoverTip.shown = false;
-                    TrackInfo.reveal();
-                }
-                changed has-hover => {
-                    if !self.has-hover && root.tip-mine && root.arrow-tip {
-                        root.tip-mine = false;
-                        HoverTip.shown = false;
-                    }
-                }
+                clicked => { TrackInfo.reveal(); }
             }
-        }
-    }
-    // The whole path over the name; what the arrow does over the arrow.
-    Timer {
-        interval: 600ms;
-        running: (nta.has-hover || ata.has-hover) && !root.tip-mine;
-        triggered => {
-            root.tip-mine = true;
-            root.arrow-tip = ata.has-hover;
-            HoverTip.title = ata.has-hover ? field.action : field.value;
-            HoverTip.body = ata.has-hover ? "" : field.hint;
-            HoverTip.right-aligned = true;
-            HoverTip.x = root.absolute-position.x + root.width;
-            HoverTip.y = root.absolute-position.y + root.height + 6px;
-            HoverTip.shown = true;
+            TipWatch { hovered: ata.has-hover; pressed: ata.pressed; title: field.action; }
         }
     }
 }
@@ -867,52 +831,22 @@ component InfoCell inherits Rectangle {
 component LookUpButton inherits Rectangle {
     in property <bool> busy;
     callback clicked();
-    property <bool> tip-mine;
     width: 26px;
     height: 26px;
     border-radius: Theme.corner(6px);
     background: ta.has-hover && !busy ? Theme.accent.with-alpha(0.14) : transparent;
-    Path {
+    Image {
         width: 15px;
         height: 15px;
-        viewbox-width: 16;
-        viewbox-height: 16;
-        stroke: busy || ta.has-hover ? Theme.accent : Theme.text-dim;
-        stroke-width: 1.5px;
-        stroke-line-cap: round;
-        fill: transparent;
-        commands: "M 7 2.5 A 4.5 4.5 0 1 1 6.99 2.5 Z M 10.3 10.3 L 14 14";
+        source: Icons.search;
+        colorize: busy || ta.has-hover ? Theme.accent : Theme.text-dim;
     }
     ta := TouchArea {
         enabled: !root.busy;
         mouse-cursor: pointer;
-        clicked => {
-            if root.tip-mine {
-                root.tip-mine = false;
-                HoverTip.shown = false;
-            }
-            root.clicked();
-        }
-        changed has-hover => {
-            if !self.has-hover && root.tip-mine {
-                root.tip-mine = false;
-                HoverTip.shown = false;
-            }
-        }
+        clicked => { root.clicked(); }
     }
-    Timer {
-        interval: 600ms;
-        running: ta.has-hover && !root.tip-mine;
-        triggered => {
-            root.tip-mine = true;
-            HoverTip.title = "Look up online";
-            HoverTip.body = "Fills artist, album, year and genre.\nNothing changes until Apply.";
-            HoverTip.right-aligned = true;
-            HoverTip.x = root.absolute-position.x + root.width;
-            HoverTip.y = root.absolute-position.y + root.height + 6px;
-            HoverTip.shown = true;
-        }
-    }
+    TipWatch { hovered: ta.has-hover; pressed: ta.pressed; title: "Look up online"; }
 }
 
 // A line of the list: one field, or two short ones side by side in two
@@ -956,13 +890,11 @@ component PreviewBar inherits HorizontalLayout {
         width: 28px;
         border-radius: Theme.corner(14px);
         background: play.pressed ? Theme.control-pressed : play.has-hover ? Theme.panel-raised.brighter(0.3) : Theme.panel-raised;
-        Path {
+        Image {
             width: 12px;
             height: 12px;
-            viewbox-width: 12;
-            viewbox-height: 12;
-            fill: TrackInfo.preview-playing ? Theme.accent : Theme.text;
-            commands: TrackInfo.preview-playing ? "M 1.5 1 L 4.5 1 L 4.5 11 L 1.5 11 Z M 7.5 1 L 10.5 1 L 10.5 11 L 7.5 11 Z" : "M 2.5 0.5 L 11 6 L 2.5 11.5 Z";
+            source: TrackInfo.preview-playing ? Icons.preview-pause : Icons.preview-play;
+            colorize: TrackInfo.preview-playing ? Theme.accent : Theme.text;
         }
         play := TouchArea { clicked => { TrackInfo.preview-toggle(); } }
     }

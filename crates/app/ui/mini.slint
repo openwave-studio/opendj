@@ -9,6 +9,7 @@
 // globals with the main one: mini_player.rs copies what is playing into
 // its properties and runs its buttons on the main window.
 import { Theme } from "theme.slint";
+import { Icons } from "icons.slint";
 
 component MiniButton inherits Rectangle {
     in property <bool> enabled: true;
@@ -196,14 +197,11 @@ export component MiniPlayer inherits Window {
                 y: root.height - self.height;
                 width: 18px;
                 height: 18px;
-                Path {
+                Image {
                     width: 10px;
                     height: 10px;
-                    viewbox-width: 10;
-                    viewbox-height: 10;
-                    stroke: Theme.f-ffffff80;
-                    stroke-width: 1.2px;
-                    commands: "M 9 3 L 3 9 M 9 6 L 6 9";
+                    source: Icons.resize-grip;
+                    colorize: Theme.f-ffffff80;
                 }
                 TouchArea {
                     mouse-cursor: nwse-resize;

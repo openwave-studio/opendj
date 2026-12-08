@@ -203,7 +203,8 @@ Copies are tracks with the same artist, title and remix, ignoring case,
 punctuation and "Original Mix", or tracks that sound the same. openDJ
 listens to the first two minutes of each file in the background, once, and
 again only when the file changes, so a renamed `Track 03.mp3` is found as
-a copy of the tagged FLAC it came from. A match by sound is always Sure.
+a copy of the tagged FLAC it came from. While it listens, the Background
+tasks panel shows a **Health: duplicates** row. A match by sound is always Sure.
 On a Mac, files that iCloud has taken off the disk are skipped. openDJ
 sorts the copies into groups by what tells them apart:
 

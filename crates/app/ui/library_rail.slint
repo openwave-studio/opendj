@@ -1,11 +1,12 @@
 // The source rail beside the browser and its small pieces.
 import { BrowserFocus, BrowserPane } from "browser_focus.slint";
 import { Theme } from "theme.slint";
-import { HoverTip } from "controls.slint";
+import { TipWatch } from "controls.slint";
 import { SourceUi } from "sources.slint";
 import { CrateIcon, CrateColors } from "crate_icon.slint";
 import { SourceIcon } from "source_icon.slint";
 import { HealthUi, RailOrder } from "library_state.slint";
+import { Icons } from "icons.slint";
 
 // Glyph per node kind, the collection's stages in their colors.
 export component FolderIcon inherits Rectangle {
@@ -28,48 +29,32 @@ export component FolderIcon inherits Rectangle {
     // Bandcamp, in the stores list.
     if kind == 6: Image { width: 18px; height: 18px; source: @image-url("icons/bandcamp.png"); }
     // Cloud drive: a cloud outline.
-    if kind == 9: Path {
+    if kind == 9: Image {
         width: 18px;
         height: 18px;
-        viewbox-width: 18;
-        viewbox-height: 18;
-        stroke: Theme.text;
-        stroke-width: 1.5px;
-        fill: transparent;
-        commands: "M 5 14 A 3 3 0 0 1 4.6 8 A 4.5 4.5 0 0 1 13 6.8 A 3.6 3.6 0 0 1 13.6 14 Z";
+        source: Icons.cloud;
+        colorize: Theme.text;
     }
     // Artist: a head and shoulders.
-    if kind == 20: Path {
+    if kind == 20: Image {
         width: 18px;
         height: 18px;
-        viewbox-width: 18;
-        viewbox-height: 18;
-        stroke: Theme.text;
-        stroke-width: 1.5px;
-        fill: transparent;
-        commands: "M 9 2.5 A 3.2 3.2 0 1 1 8.99 2.5 Z M 2.5 16 A 6.5 5.5 0 0 1 15.5 16";
+        source: Icons.artist;
+        colorize: Theme.text;
     }
     // Album: a record.
-    if kind == 15: Path {
+    if kind == 15: Image {
         width: 18px;
         height: 18px;
-        viewbox-width: 18;
-        viewbox-height: 18;
-        stroke: Theme.text;
-        stroke-width: 1.5px;
-        fill: transparent;
-        commands: "M 9 2 A 7 7 0 1 1 8.99 2 Z M 9 7.5 A 1.5 1.5 0 1 1 8.99 7.5 Z";
+        source: Icons.album;
+        colorize: Theme.text;
     }
     // Mixed sets: a long waveform.
-    if kind == 16: Path {
+    if kind == 16: Image {
         width: 18px;
         height: 18px;
-        viewbox-width: 18;
-        viewbox-height: 18;
-        stroke: Theme.text;
-        stroke-width: 1.5px;
-        fill: transparent;
-        commands: "M 2 8 L 2 10 M 5 5 L 5 13 M 8 7 L 8 11 M 11 3 L 11 15 M 14 6 L 14 12 M 17 8 L 17 10";
+        source: Icons.mixed-set;
+        colorize: Theme.text;
     }
     // Crate: an open box seen from the front, with its slats, or the icon
     // the DJ picked for it, in its color.
@@ -77,16 +62,11 @@ export component FolderIcon inherits Rectangle {
     // Playlist: lines of a running order with a note, so it reads apart
     // from a folder and from a crate's slatted box. Always this icon.
     if kind == 2: Rectangle {
-        Path {
+        Image {
             width: 18px;
             height: 18px;
-            viewbox-width: 18;
-            viewbox-height: 18;
-            stroke: Theme.text;
-            stroke-width: 1.6px;
-            stroke-line-cap: round;
-            fill: transparent;
-            commands: "M 2 4 L 11 4 M 2 8.5 L 11 8.5 M 2 13 L 7.5 13 M 14.5 13.5 L 14.5 3.5 L 17 5";
+            source: Icons.playlist;
+            colorize: Theme.text;
         }
         Rectangle {
             x: 10.6px;
@@ -132,23 +112,17 @@ export component FolderIcon inherits Rectangle {
     // In Prep: a half-filled circle, drawn, as fonts' ◐ differ (macOS
     // falls back to one that shows stacked bars).
     if kind == 11: Rectangle {
-        Path {
+        Image {
             width: 18px;
             height: 18px;
-            viewbox-width: 18;
-            viewbox-height: 18;
-            fill: Theme.stage-prep;
-            commands: "M 9 3 A 6 6 0 0 0 9 15 Z";
+            source: Icons.half-circle;
+            colorize: Theme.stage-prep;
         }
-        Path {
+        Image {
             width: 18px;
             height: 18px;
-            viewbox-width: 18;
-            viewbox-height: 18;
-            stroke: Theme.stage-prep;
-            stroke-width: 1.5px;
-            fill: transparent;
-            commands: "M 9 3 A 6 6 0 1 1 8.99 3 Z";
+            source: Icons.circle;
+            colorize: Theme.stage-prep;
         }
     }
     if kind != 1 && kind != 2 && kind != 6 && kind != 7 && kind != 9 && kind != 11 && kind != 12 && kind != 21 && kind != 14 && kind != 15 && kind != 16 && kind != 17 && kind != 18 && kind != 20 && kind != 24: Text {
@@ -190,48 +164,17 @@ component HealthIcon inherits Rectangle {
 component RailButton inherits Rectangle {
     in property <bool> selected;
     in property <string> tip;
-    in property <string> tip-body;
-    property <bool> tip-mine;
-    // Clicked: no tip until the pointer leaves, so it doesn't come back
-    // over the panel that just opened.
-    property <bool> tip-done;
     callback clicked();
     height: 42px;
     border-radius: Theme.corner(8px);
     background: selected ? Theme.n-3a3a3d : (ta.has-hover ? Theme.n-262629 : transparent);
     @children
     ta := TouchArea {
-        clicked => {
-            if tip-mine {
-                tip-mine = false;
-                HoverTip.shown = false;
-            }
-            tip-done = true;
-            root.clicked();
-        }
-        changed has-hover => {
-            if !self.has-hover {
-                tip-done = false;
-                if tip-mine {
-                    tip-mine = false;
-                    HoverTip.shown = false;
-                }
-            }
-        }
+        clicked => { root.clicked(); }
     }
-    Timer {
-        interval: 600ms;
-        running: tip != "" && ta.has-hover && !tip-mine && !tip-done;
-        triggered => {
-            tip-mine = true;
-            HoverTip.title = tip;
-            HoverTip.body = tip-body;
-            HoverTip.right-aligned = false;
-            HoverTip.x = root.absolute-position.x + root.width + 8px;
-            HoverTip.y = root.absolute-position.y + 6px;
-            HoverTip.shown = true;
-        }
-    }
+    // Clicked: no tip until the pointer leaves, so it doesn't come back
+    // over the panel that just opened.
+    TipWatch { hovered: ta.has-hover; pressed: ta.pressed; title: root.tip; }
 }
 
 // Circling arrows at the top right of the Collection sidebar: looks for
@@ -239,17 +182,12 @@ component RailButton inherits Rectangle {
 // The round-arrow refresh button at the top right of the side panel: Update
 // collection under Library, reload playlists under a streaming service.
 export component RefreshButton inherits Rectangle {
-    in property <string> tip-title;
-    in property <string> tip-body;
+    in property <string> tip;
     // Another icon in the same button, drawn in a 16-unit box; it doesn't
     // spin when clicked.
     in property <string> icon;
-    // The tip opens leftwards from the button's right edge, or rightwards
-    // from its left edge where there's no room on the left.
-    in property <bool> tip-leftwards: true;
     callback activated();
     property <int> turns;
-    property <bool> tip-mine;
     width: 22px;
     height: 22px;
     border-radius: Theme.corner(5px);
@@ -272,26 +210,8 @@ export component RefreshButton inherits Rectangle {
             turns += 1;
             activated();
         }
-        changed has-hover => {
-            if !self.has-hover && tip-mine {
-                tip-mine = false;
-                HoverTip.shown = false;
-            }
-        }
     }
-    Timer {
-        interval: 600ms;
-        running: uta.has-hover && !tip-mine;
-        triggered => {
-            tip-mine = true;
-            HoverTip.title = tip-title;
-            HoverTip.body = tip-body;
-            HoverTip.right-aligned = tip-leftwards;
-            HoverTip.x = root.absolute-position.x + (tip-leftwards ? root.width : 0px);
-            HoverTip.y = root.absolute-position.y + root.height + 6px;
-            HoverTip.shown = true;
-        }
-    }
+    TipWatch { hovered: uta.has-hover; pressed: uta.pressed; title: root.tip; }
 }
 
 // A drag handle: two columns of three dots, as in macOS lists.
@@ -515,22 +435,6 @@ export component SourceRail inherits Rectangle {
     // order. OneLibrary (7) isn't a source: openDJ writes it when exporting
     // to a USB stick. Bandcamp (5) and Beatport (6) wait for the stores.
 
-    // What each source is, for its tooltip.
-    property <[string]> tips: [
-        "Every track in your library.",
-        "Browse the folders on your computer.",
-        "Search and browse Spotify.",
-        "Search and browse TIDAL.",
-        "Search and browse Apple Music.",
-        "Bandcamp and the other stores you buy from.",
-        "Search and browse Beatport.",
-        "Browse a OneLibrary collection.",
-        "Search and browse SoundCloud.",
-        "The albums in your Albums folder.",
-        "Your own recordings and the long mixes in your Recordings folder.",
-        "Search and browse Mixcloud.",
-        "The Groove Box, instrument plugins and inputs, to drag onto a deck."
-    ];
     width: 52px;
     border-width: rail-keys.has-focus ? 1px : 0px;
     border-color: Theme.accent;
@@ -559,7 +463,6 @@ export component SourceRail inherits Rectangle {
                         y: 0;
                         selected: RailOrder.cursor == -2 ? 0 == source && !HealthUi.view : RailOrder.cursor == 0;
                         tip: names[0];
-                        tip-body: tips[0];
                         SourceIcon { kind: 0; }
                         clicked => { root.activate-entry(0); }
                     }
@@ -575,7 +478,6 @@ export component SourceRail inherits Rectangle {
                         y: 0;
                         selected: RailOrder.cursor == -2 ? source == 0 && HealthUi.view : RailOrder.cursor == -1;
                         tip: "Library Health";
-                        tip-body: "Checks your library for duplicates, missing files and poor tags.";
                         HealthIcon {}
                         clicked => { root.activate-entry(-1); }
                     }
@@ -583,7 +485,6 @@ export component SourceRail inherits Rectangle {
                         y: 0;
                         selected: RailOrder.cursor == -2 ? i == source : RailOrder.cursor == i;
                         tip: i < names.length ? names[i] : SourceUi.sources[i - names.length].name;
-                        tip-body: i < names.length ? tips[i] : "From an add-on.";
                         RailIcon { kind: i; built-ins: names.length; }
                         clicked => { root.activate-entry(i); }
                     }
@@ -595,7 +496,6 @@ export component SourceRail inherits Rectangle {
                         y: 0;
                         selected: RailOrder.cursor == -2 ? i == source : RailOrder.cursor == i;
                         tip: i < names.length ? names[i] : SourceUi.sources[i - names.length].name;
-                        tip-body: i < names.length ? tips[i] : "From an add-on.";
                         RailIcon { kind: i; built-ins: names.length; }
                         clicked => { root.activate-entry(i); }
                     }

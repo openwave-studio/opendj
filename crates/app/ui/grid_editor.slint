@@ -4,9 +4,10 @@
 // edited, and Prep one side under its waveform. The waveform pencil's
 // popover shows and hides it.
 import { Theme } from "theme.slint";
-import { Controls, HoverTip } from "controls.slint";
+import { Controls, TipWatch } from "controls.slint";
 import { DeckInfo } from "deck.slint";
 import { ListRow, PillCaret, SectionTitle, TitledList } from "pills.slint";
+import { Icons } from "icons.slint";
 
 // Whether the bar shows, and the deck it was opened from (the one side
 // 4-Deck shows).
@@ -149,15 +150,11 @@ component AnchorIcon inherits Rectangle {
     height: 14px;
     if move == 0: Rectangle { x: 2px; y: 0; width: 6px; height: 6px; border-radius: Theme.corner(3px); background: Theme.text; }
     if move == 0: Rectangle { x: 4px; y: 6px; width: 2px; height: 8px; background: Theme.accent; }
-    if remove: Path {
+    if remove: Image {
         width: 10px;
         height: 14px;
-        viewbox-width: 10;
-        viewbox-height: 14;
-        commands: "M 1 13 L 9 1";
-        stroke: Theme.f-ff6b6b;
-        stroke-width: 1.5px;
-        fill: transparent;
+        source: Icons.strike;
+        colorize: Theme.f-ff6b6b;
     }
     if move != 0: StepIcon { dir: move; }
 }
@@ -187,7 +184,7 @@ component GridCell inherits Rectangle {
     in property <bool> enabled: true;
     // What it does and its key, shown on hover.
     in property <string> tip;
-    property <bool> tip-mine;
+    in property <string> tip-key;
     callback clicked();
     horizontal-stretch: 1;
     vertical-stretch: 1;
@@ -220,26 +217,8 @@ component GridCell inherits Rectangle {
             }
             root.clicked();
         }
-        changed has-hover => {
-            if !self.has-hover && tip-mine {
-                tip-mine = false;
-                HoverTip.shown = false;
-            }
-        }
     }
-    Timer {
-        interval: 600ms;
-        running: tip != "" && ta.has-hover && !tip-mine;
-        triggered => {
-            tip-mine = true;
-            HoverTip.title = "";
-            HoverTip.body = tip;
-            HoverTip.right-aligned = false;
-            HoverTip.x = root.absolute-position.x;
-            HoverTip.y = root.absolute-position.y + root.height + 6px;
-            HoverTip.shown = true;
-        }
-    }
+    TipWatch { hovered: ta.has-hover; pressed: ta.pressed; title: root.tip; key: root.tip-key; }
 }
 
 component CellText inherits Text {
@@ -288,7 +267,7 @@ component GridType inherits VerticalLayout {
     property <int> mode: Controls.value(mode-index, Controls.tick);
     GridCell {
         enabled: root.enabled;
-        tip: "The grid type: Auto follows the music's tempo where it drifts, Fixed keeps one tempo, Flexible keeps every anchor";
+        tip: "Grid type";
         clicked => { type-menu.show(); }
         CellText { text: mode == 1 ? "Fixed" : mode == 2 ? "Flex" : "Auto"; }
         PillCaret { y: (parent.height - 4px) / 2; }
@@ -327,7 +306,7 @@ component OuterColumn inherits VerticalLayout {
         group: group;
         key: "beats_reset";
         enabled: live;
-        tip: "Put back the grid analysis found";
+        tip: "Reset to detected grid";
         CellText { text: "Reset"; color: live ? Theme.f-ff6b6b : Theme.n-48484c; }
     }
 }
@@ -368,14 +347,14 @@ export component GridEditorSide inherits HorizontalLayout {
                 vertical-alignment: center;
             }
             VLine { }
-            GridCell { group: group; key: "bpm_tap"; enabled: live; tip: "Tap along to set the tempo  (T)"; CellText { text: "Tap"; } }
+            GridCell { group: group; key: "bpm_tap"; enabled: live; tip: "Tap tempo"; tip-key: "T"; CellText { text: "Tap"; } }
         }
         HLine { }
         HorizontalLayout {
             vertical-stretch: 1;
-            GridCell { group: group; key: "beats_scale_half"; enabled: live; tip: "Half the tempo"; CellText { text: "½"; } }
+            GridCell { group: group; key: "beats_scale_half"; enabled: live; tip: "Half tempo"; CellText { text: "½"; } }
             VLine { }
-            GridCell { group: group; key: "beats_scale_double"; enabled: live; tip: "Double the tempo"; CellText { text: "×2"; } }
+            GridCell { group: group; key: "beats_scale_double"; enabled: live; tip: "Double tempo"; CellText { text: "×2"; } }
         }
     }
     VLine { }
@@ -387,7 +366,7 @@ export component GridEditorSide inherits HorizontalLayout {
         opacity: live ? 1 : 0.45;
         GroupHead { title: "Downbeat"; }
         HLine { }
-        GridCell { group: group; key: "beats_downbeat_here"; enabled: live; tip: "Make the beat at the play line bar 1  (B)"; CellText { text: "Set"; } DownbeatIcon { y: round((parent.height - self.height) / 1px / 2) * 1px; } }
+        GridCell { group: group; key: "beats_downbeat_here"; enabled: live; tip: "Bar 1 at play line"; tip-key: "B"; CellText { text: "Set"; } DownbeatIcon { y: round((parent.height - self.height) / 1px / 2) * 1px; } }
         HLine { }
         HorizontalLayout {
             vertical-stretch: 1;
@@ -407,16 +386,16 @@ export component GridEditorSide inherits HorizontalLayout {
         HLine { }
         HorizontalLayout {
             vertical-stretch: 1;
-            GridCell { group: group; key: "beats_section_add"; enabled: live; tip: "Add an anchor here, where the tempo changes"; CellText { text: "Add"; } AnchorIcon { y: round((parent.height - self.height) / 1px / 2) * 1px; } }
+            GridCell { group: group; key: "beats_section_add"; enabled: live; tip: "Add tempo anchor"; CellText { text: "Add"; } AnchorIcon { y: round((parent.height - self.height) / 1px / 2) * 1px; } }
             VLine { }
-            GridCell { group: group; key: "beats_section_remove"; enabled: live && info.grid-sections > 1; tip: "Remove the anchor here"; AnchorIcon { remove: true; opacity: info.grid-sections > 1 ? 1 : 0.4; y: round((parent.height - self.height) / 1px / 2) * 1px; } }
+            GridCell { group: group; key: "beats_section_remove"; enabled: live && info.grid-sections > 1; tip: "Remove anchor"; AnchorIcon { remove: true; opacity: info.grid-sections > 1 ? 1 : 0.4; y: round((parent.height - self.height) / 1px / 2) * 1px; } }
         }
         HLine { }
         HorizontalLayout {
             vertical-stretch: 1;
-            GridCell { group: group; key: "beats_anchor_earlier"; enabled: live; tip: "Move the nearest anchor earlier"; AnchorIcon { move: -1; y: round((parent.height - self.height) / 1px / 2) * 1px; } }
+            GridCell { group: group; key: "beats_anchor_earlier"; enabled: live; tip: "Move anchor earlier"; AnchorIcon { move: -1; y: round((parent.height - self.height) / 1px / 2) * 1px; } }
             VLine { }
-            GridCell { group: group; key: "beats_anchor_later"; enabled: live; tip: "Move the nearest anchor later"; AnchorIcon { move: 1; y: round((parent.height - self.height) / 1px / 2) * 1px; } }
+            GridCell { group: group; key: "beats_anchor_later"; enabled: live; tip: "Move anchor later"; AnchorIcon { move: 1; y: round((parent.height - self.height) / 1px / 2) * 1px; } }
         }
     }
     VLine { }
@@ -430,16 +409,16 @@ export component GridEditorSide inherits HorizontalLayout {
         HLine { }
         HorizontalLayout {
             vertical-stretch: 1;
-            GridCell { group: group; key: "beats_translate_curpos"; enabled: live; tip: "Put a beat at the play line"; CellText { text: "Set"; } GridOneIcon { y: round((parent.height - self.height) / 1px / 2) * 1px; } }
+            GridCell { group: group; key: "beats_translate_curpos"; enabled: live; tip: "Beat at play line"; CellText { text: "Set"; } GridOneIcon { y: round((parent.height - self.height) / 1px / 2) * 1px; } }
             VLine { }
-            GridCell { group: group; key: "beats_clear"; enabled: live; tip: "No grid, for a track with no steady beat (Undo or Reset brings it back)"; CellText { text: "Clear"; } }
+            GridCell { group: group; key: "beats_clear"; enabled: live; tip: "No grid, for beatless tracks"; CellText { text: "Clear"; } }
         }
         HLine { }
         HorizontalLayout {
             vertical-stretch: 1;
-            GridCell { group: group; key: "beats_translate_earlier"; enabled: live; tip: "Nudge the grid earlier  ([)"; NudgeIcon { dir: -1; y: round((parent.height - self.height) / 1px / 2) * 1px; } }
+            GridCell { group: group; key: "beats_translate_earlier"; enabled: live; tip: "Nudge grid earlier"; tip-key: "["; NudgeIcon { dir: -1; y: round((parent.height - self.height) / 1px / 2) * 1px; } }
             VLine { }
-            GridCell { group: group; key: "beats_translate_later"; enabled: live; tip: "Nudge the grid later  (])"; NudgeIcon { dir: 1; y: round((parent.height - self.height) / 1px / 2) * 1px; } }
+            GridCell { group: group; key: "beats_translate_later"; enabled: live; tip: "Nudge grid later"; tip-key: "]"; NudgeIcon { dir: 1; y: round((parent.height - self.height) / 1px / 2) * 1px; } }
         }
     }
     if !reset-left: VLine { }

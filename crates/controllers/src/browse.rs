@@ -91,6 +91,15 @@ impl Target {
         }
     }
 
+    /// What it moves, in words: "your tracks", …
+    pub fn describe(self) -> &'static str {
+        match self {
+            Target::Library => "your tracks",
+            Target::Instrument => "the instrument's presets",
+            Target::Focus => "what you last clicked",
+        }
+    }
+
     pub fn next(self) -> Self {
         match self {
             Target::Library => Target::Instrument,
@@ -238,6 +247,19 @@ static CHOSEN: Mutex<Option<HashMap<String, Category>>> = Mutex::new(None);
 static CHOSEN_GEN: AtomicU64 = AtomicU64::new(0);
 /// The kind each running device has, by device key.
 static RUNNING: Mutex<Option<HashMap<String, Category>>> = Mutex::new(None);
+
+/// Devices whose browse target changed while running, with the new target,
+/// for the app to say so.
+static SWITCHES: Mutex<Vec<(String, Target)>> = Mutex::new(Vec::new());
+
+pub(crate) fn note_switch(device: &str, target: Target) {
+    SWITCHES.lock().unwrap().push((device.to_string(), target));
+}
+
+/// The target switches since the last call, oldest first.
+pub fn take_switches() -> Vec<(String, Target)> {
+    std::mem::take(&mut *SWITCHES.lock().unwrap())
+}
 
 /// The kind the DJ picked for the mapping in `file`, if any.
 pub fn chosen_category(file: &str) -> Option<Category> {

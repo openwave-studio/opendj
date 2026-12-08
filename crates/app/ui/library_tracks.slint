@@ -3,12 +3,13 @@ import { BrowserFocus, BrowserPane } from "browser_focus.slint";
 import { LineEdit } from "line_edit.slint";
 import { ListView, ScrollView } from "scroll.slint";
 import { Theme, EdgeLine } from "theme.slint";
-import { HoverTip } from "controls.slint";
+import { TipWatch } from "controls.slint";
 import { FilterBar, FilterUi, LeavePrompt, SaveListPopup, SuggestionList } from "filters.slint";
 import { TourMark } from "tourmark.slint";
 import { MatchMenu, MenuBackground, MenuLine, MenuSeparator, TrackMenu } from "library_menus.slint";
 import { Placeholder } from "library_rail.slint";
 import { AlbumsUi, BuyUi, CatalogSearch, ColumnUi, LibraryEdit, ListText, StoreUi, StreamMatch, TrackDrag, TrackRow, WantedUi } from "library_state.slint";
+import { Icons } from "icons.slint";
 
 // A choice on a catalog result's right-click menu.
 component CatalogChoice inherits Rectangle {
@@ -227,41 +228,18 @@ component PlayedCheck inherits Rectangle {
     in property <string> played;
     in property <bool> selected;
     callback clicked();
-    property <bool> tip-mine;
     width: 16px;
     height: 16px;
-    Path {
+    Image {
         width: 11px;
         height: 11px;
-        viewbox-width: 12;
-        viewbox-height: 12;
-        stroke: selected ? Theme.on-row-selection : Theme.lilac;
-        stroke-width: 2px;
-        fill: transparent;
-        commands: "M 1.5 6.5 L 4.5 9.5 L 10.5 2.5";
+        source: Icons.tick-played;
+        colorize: selected ? Theme.on-row-selection : Theme.lilac;
     }
     cta := TouchArea {
         clicked => { root.clicked(); }
-        changed has-hover => {
-            if !self.has-hover && tip-mine {
-                tip-mine = false;
-                HoverTip.shown = false;
-            }
-        }
     }
-    Timer {
-        interval: 400ms;
-        running: cta.has-hover && !tip-mine;
-        triggered => {
-            tip-mine = true;
-            HoverTip.title = "Played " + played;
-            HoverTip.body = "In this session";
-            HoverTip.right-aligned = false;
-            HoverTip.x = root.absolute-position.x;
-            HoverTip.y = root.absolute-position.y + root.height + 6px;
-            HoverTip.shown = true;
-        }
-    }
+    TipWatch { hovered: cta.has-hover; pressed: cta.pressed; title: "Played " + played; }
 }
 
 component HeaderCell inherits Rectangle {
@@ -307,10 +285,9 @@ component HeaderCell inherits Rectangle {
             }
         }
         pointer-event(e) => {
-            // Control-click opens it too, as on a Mac trackpad (Slint calls
-            // the Mac's Control key meta).
-            if e.kind == PointerEventKind.down && (e.button == PointerEventButton.right
-                    || (e.button == PointerEventButton.left && (e.modifiers.control || e.modifiers.meta))) {
+            // Control-click on a Mac arrives as a right-click
+            // (secondary_click.rs).
+            if e.kind == PointerEventKind.down && e.button == PointerEventButton.right {
                 armed = false;
                 menu(self.absolute-position.x - header-x + self.mouse-x, self.mouse-y);
                 return;
@@ -1003,16 +980,11 @@ export component TrackList inherits Rectangle {
                         border-width: 1.5px;
                         background: FilterUi.shown && !results ? Theme.n-ffffff14 : transparent;
                         border-color: lit ? Theme.accent : (fta.has-hover ? Theme.text-dim : Theme.border);
-                        Path {
+                        Image {
                             width: 16px;
                             height: 16px;
-                            viewbox-width: 20;
-                            viewbox-height: 20;
-                            stroke: lit ? Theme.accent : Theme.text-dim;
-                            stroke-width: 2.2px;
-                            stroke-line-cap: round;
-                            fill: transparent;
-                            commands: "M 4 5.5 L 16 5.5 M 6.5 10 L 13.5 10 M 9 14.5 L 11 14.5";
+                            source: Icons.filter;
+                            colorize: lit ? Theme.accent : Theme.text-dim;
                         }
                         fta := TouchArea {
                             mouse-cursor: pointer;
@@ -1071,13 +1043,12 @@ export component TrackList inherits Rectangle {
                 }
             }
             // Every column keeps its width; spare room stays at the end,
-            // and right-click (or Control-click) there opens the menu too.
+            // and right-click there opens the menu too.
             Rectangle {
                 horizontal-stretch: 1;
                 TouchArea {
                     pointer-event(e) => {
-                        if e.kind == PointerEventKind.down && (e.button == PointerEventButton.right
-                                || (e.button == PointerEventButton.left && (e.modifiers.control || e.modifiers.meta))) {
+                        if e.kind == PointerEventKind.down && e.button == PointerEventButton.right {
                             column-menu-x = self.absolute-position.x - header.absolute-position.x + self.mouse-x + lv.content-x;
                             column-menu.show();
                         }

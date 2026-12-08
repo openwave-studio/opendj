@@ -10,6 +10,7 @@ use crate::{parse_color, parse_value, Overrides, Value, BASES, STYLE_NAMES};
 use std::collections::HashMap;
 use std::io::Read;
 use std::path::{Path, PathBuf};
+use std::time::SystemTime;
 
 /// The skin API this openDJ reads.
 pub const SKIN_API: i64 = 1;
@@ -239,10 +240,41 @@ fn read_zip_from<R: std::io::Read + std::io::Seek>(file: R) -> Result<Files, Str
 /// Every skin in `dir` for `app` (`opendj` or `studio`), by name, and the
 /// problems with what couldn't be read, each `file: message`.
 pub fn scan(dir: &Path, app: &str) -> (Vec<Skin>, Vec<String>) {
+    let (skins, problems, _) = scan_with(dir, app, &ScanCache::default());
+    (skins, problems)
+}
+
+/// Skins already read, by path and change time ([`changed_at`]), so a
+/// rescan reads again only the skins that changed.
+#[derive(Clone, Default)]
+pub struct ScanCache(HashMap<PathBuf, (Option<SystemTime>, Result<Skin, String>)>);
+
+/// The newest change time under `p`: a zip, or a folder and the files one
+/// and two levels down.
+pub fn changed_at(p: &Path) -> Option<SystemTime> {
+    let m = std::fs::metadata(p).ok()?;
+    let mut t = m.modified().ok();
+    if m.is_dir() {
+        for e in std::fs::read_dir(p).into_iter().flatten().flatten() {
+            t = t.max(e.metadata().ok().and_then(|m| m.modified().ok()));
+            if e.path().is_dir() {
+                for f in std::fs::read_dir(e.path()).into_iter().flatten().flatten() {
+                    t = t.max(f.metadata().ok().and_then(|m| m.modified().ok()));
+                }
+            }
+        }
+    }
+    t
+}
+
+/// [`scan`], reading only the entries whose change time differs from the
+/// cache's; returns the cache for next time.
+pub fn scan_with(dir: &Path, app: &str, cache: &ScanCache) -> (Vec<Skin>, Vec<String>, ScanCache) {
     let mut skins = Vec::new();
     let mut problems = Vec::new();
+    let mut next = ScanCache::default();
     let Ok(entries) = std::fs::read_dir(dir) else {
-        return (skins, problems);
+        return (skins, problems, next);
     };
     let mut paths: Vec<PathBuf> = entries.flatten().map(|e| e.path()).collect();
     paths.sort();
@@ -256,11 +288,17 @@ pub fn scan(dir: &Path, app: &str) -> (Vec<Skin>, Vec<String>) {
             .unwrap_or_default()
             .to_string_lossy()
             .to_string();
-        match load(&p) {
-            Ok(s) if s.app == app => skins.push(s),
+        let time = changed_at(&p);
+        let read = match cache.0.get(&p) {
+            Some((t, r)) if *t == time && time.is_some() => r.clone(),
+            _ => load(&p),
+        };
+        match &read {
+            Ok(s) if s.app == app => skins.push(s.clone()),
             Ok(_) => {}
             Err(e) => problems.push(format!("{file}: {e}")),
         }
+        next.0.insert(p, (time, read));
     }
     // One skin per id: the first by file name wins.
     let mut seen = std::collections::HashSet::new();
@@ -276,7 +314,7 @@ pub fn scan(dir: &Path, app: &str) -> (Vec<Skin>, Vec<String>) {
         fresh
     });
     skins.sort_by_key(|s| s.name.to_lowercase());
-    (skins, problems)
+    (skins, problems, next)
 }
 
 /// Reads a `.opendjskin` zip from memory (what opendj.app's gallery checks).
@@ -659,6 +697,35 @@ roundness = 0.5
         assert_eq!(blue.over.style["roundness"], 0.5);
         assert_eq!(s.warnings.len(), 2, "{:?}", s.warnings);
         assert!(scan(&root, "studio").0.is_empty());
+    }
+
+    #[test]
+    fn rescan_reads_only_changed_skins() {
+        let root = temp("rescan");
+        let d = root.join("midnight");
+        std::fs::create_dir_all(d.join("schemes")).unwrap();
+        std::fs::write(d.join("skin.toml"), MANIFEST).unwrap();
+        std::fs::write(d.join("schemes/blue.toml"), BLUE).unwrap();
+        let (skins, _, mut cache) = scan_with(&root, "opendj", &ScanCache::default());
+        assert_eq!(skins.len(), 1);
+        // Unchanged: the cached read is used, not the files.
+        cache.0.get_mut(&d).unwrap().1 = Err("from cache".into());
+        let (skins, problems, cache) = scan_with(&root, "opendj", &cache);
+        assert!(skins.is_empty());
+        assert_eq!(problems, ["midnight: from cache"]);
+        // A newer file in the skin: read again.
+        let later = std::time::SystemTime::now() + std::time::Duration::from_secs(5);
+        let f = std::fs::File::options()
+            .write(true)
+            .open(d.join("schemes/blue.toml"))
+            .unwrap();
+        f.set_modified(later).unwrap();
+        let (skins, problems, cache) = scan_with(&root, "opendj", &cache);
+        assert_eq!(skins.len(), 1, "{problems:?}");
+        // Removed skins leave the cache.
+        std::fs::remove_dir_all(&d).unwrap();
+        let (skins, _, cache) = scan_with(&root, "opendj", &cache);
+        assert!(skins.is_empty() && cache.0.is_empty());
     }
 
     #[test]

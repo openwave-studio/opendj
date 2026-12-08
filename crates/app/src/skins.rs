@@ -5,7 +5,8 @@
 //! no high-contrast choice is the same as Dark or Light, and the id
 //! `builtin` picks the built-in look there.
 //!
-//! The folder is read at start and again whenever the window regains focus,
+//! The folder is read at start and again (on another thread, only the skins
+//! that changed) whenever the window regains focus,
 //! so an edited scheme shows without a restart. A chosen skin that's gone,
 //! or a scheme whose base doesn't match the appearance, leaves the built-in
 //! Dark or Light.
@@ -82,7 +83,9 @@ struct State {
     problems: Vec<String>,
     /// What the folder looked like when last read: each entry's path and
     /// change time, so focus changes with nothing new cost one listing.
-    stamp: Vec<(PathBuf, Option<SystemTime>)>,
+    stamp: Stamp,
+    /// The skins as read, so a rescan reads only the ones that changed.
+    cache: opendj_skin::ScanCache,
     /// What each Settings choice picks, per slot.
     options: [Vec<Pick>; 4],
     /// My tweaks, as last read or changed.
@@ -111,33 +114,17 @@ pub fn dir() -> Option<PathBuf> {
     settings::config_dir().map(|d| d.join("Skins"))
 }
 
-/// The newest change time under `p` (a zip, or a folder and its files one
-/// and two levels down).
-fn changed(p: &std::path::Path) -> Option<SystemTime> {
-    let m = std::fs::metadata(p).ok()?;
-    let mut t = m.modified().ok();
-    if m.is_dir() {
-        for e in std::fs::read_dir(p).into_iter().flatten().flatten() {
-            let mut sub = e.metadata().ok().and_then(|m| m.modified().ok());
-            if e.path().is_dir() {
-                for f in std::fs::read_dir(e.path()).into_iter().flatten().flatten() {
-                    sub = sub.max(f.metadata().ok().and_then(|m| m.modified().ok()));
-                }
-            }
-            t = t.max(sub);
-        }
-    }
-    t
-}
+type Stamp = Vec<(PathBuf, Option<SystemTime>)>;
 
-fn stamp(dir: &std::path::Path) -> Vec<(PathBuf, Option<SystemTime>)> {
+/// Each entry of the folder and its change time (`opendj_skin::changed_at`).
+fn stamp(dir: &std::path::Path) -> Stamp {
     let mut v: Vec<_> = std::fs::read_dir(dir)
         .into_iter()
         .flatten()
         .flatten()
         .map(|e| {
             let p = e.path();
-            let t = changed(&p);
+            let t = opendj_skin::changed_at(&p);
             (p, t)
         })
         .collect();
@@ -145,39 +132,81 @@ fn stamp(dir: &std::path::Path) -> Vec<(PathBuf, Option<SystemTime>)> {
     v
 }
 
-/// Reads the folder again if anything in it changed; true when it did.
-fn rescan() -> bool {
-    let Some(dir) = dir() else { return false };
-    let now = stamp(&dir);
+/// The folder as read, off the window's thread or on it.
+struct Read {
+    stamp: Stamp,
+    skins: Vec<Skin>,
+    problems: Vec<String>,
+    cache: opendj_skin::ScanCache,
+    tweaks: String,
+}
+
+/// Reads the folder if it differs from `was` (None: always), reading again
+/// only the skins whose files changed since `cache`.
+fn read(
+    dir: &std::path::Path,
+    was: Option<&Stamp>,
+    cache: &opendj_skin::ScanCache,
+) -> Option<Read> {
+    let now = stamp(dir);
+    if was.is_some_and(|w| *w == now && !w.is_empty()) {
+        return None;
+    }
+    let (skins, problems, cache) = opendj_skin::scan_with(dir, "opendj", cache);
+    let tweaks = std::fs::read_to_string(dir.join("my-tweaks.toml")).unwrap_or_default();
+    Some(Read {
+        stamp: now,
+        skins,
+        problems,
+        cache,
+        tweaks,
+    })
+}
+
+/// Takes in a folder read; true when there is (or was) a skin to show.
+fn take(r: Read) -> bool {
+    let Read {
+        stamp,
+        mut skins,
+        mut problems,
+        cache,
+        tweaks,
+    } = r;
+    // The samples that come with openDJ, unless a copy of one is there.
+    let samples: Vec<_> = opendj_skin::bundled()
+        .into_iter()
+        .filter(|b| !skins.iter().any(|k| k.id == b.id))
+        .collect();
+    skins.extend(samples);
+    skins.sort_by_key(|k| k.name.to_lowercase());
+    let (tweaks, warnings) = opendj_skin::parse_tweaks(&tweaks);
+    problems.extend(warnings.into_iter().map(|w| format!("my-tweaks.toml: {w}")));
+    for p in problems
+        .iter()
+        .chain(skins.iter().flat_map(|k| k.warnings.iter()))
+    {
+        eprintln!("skins: {p}");
+    }
     STATE.with_borrow_mut(|s| {
-        if now == s.stamp && !s.stamp.is_empty() {
-            return false;
-        }
-        let (mut skins, mut problems) = opendj_skin::scan(&dir, "opendj");
-        // The samples that come with openDJ, unless a copy of one is there.
-        let samples: Vec<_> = opendj_skin::bundled()
-            .into_iter()
-            .filter(|b| !skins.iter().any(|k| k.id == b.id))
-            .collect();
-        skins.extend(samples);
-        skins.sort_by_key(|k| k.name.to_lowercase());
-        let text = std::fs::read_to_string(dir.join("my-tweaks.toml")).unwrap_or_default();
-        let (tweaks, warnings) = opendj_skin::parse_tweaks(&text);
-        problems.extend(warnings.into_iter().map(|w| format!("my-tweaks.toml: {w}")));
         s.tweaks = tweaks;
-        for p in problems
-            .iter()
-            .chain(skins.iter().flat_map(|k| k.warnings.iter()))
-        {
-            eprintln!("skins: {p}");
-        }
         let was = !s.stamp.is_empty() || !s.skins.is_empty();
         s.skins = skins;
         s.problems = problems;
-        s.stamp = now;
+        s.stamp = stamp;
+        s.cache = cache;
         was || !s.skins.is_empty()
     })
 }
+
+/// Reads the folder again now if anything in it changed; true when it did.
+fn rescan() -> bool {
+    let Some(dir) = dir() else { return false };
+    let (was, cache) = STATE.with_borrow(|s| (s.stamp.clone(), s.cache.clone()));
+    read(&dir, Some(&was), &cache).is_some_and(take)
+}
+
+/// A background read of the folder is running.
+static READING: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
 /// Writes a sample skin into the Skins folder as a folder to edit (the copy
 /// then takes the sample's place) and returns its path.
@@ -208,11 +237,37 @@ pub fn install() {
     rescan();
 }
 
-/// The window regained focus: reads the folder again and, if something
-/// changed, sets the colours again.
+/// The window regained focus: reads the folder again on another thread
+/// (zips can be large) and, if something changed, sets the colours again.
 pub fn focus_gained(app: &AppWindow) {
-    if rescan() {
-        crate::appearance::refresh_tokens(app);
+    use std::sync::atomic::Ordering;
+    let Some(dir) = dir() else { return };
+    if READING.swap(true, Ordering::AcqRel) {
+        return;
+    }
+    let (was, cache) = STATE.with_borrow(|s| (s.stamp.clone(), s.cache.clone()));
+    let weak = app.as_weak();
+    let spawned = std::thread::Builder::new()
+        .name("skins-scan".into())
+        .spawn(move || {
+            let found = read(&dir, Some(&was), &cache);
+            let Some(found) = found else {
+                READING.store(false, Ordering::Release);
+                return;
+            };
+            let _ = weak.upgrade_in_event_loop(move |app| {
+                READING.store(false, Ordering::Release);
+                // Read again meanwhile (Get skins, Make a copy): that's newer.
+                if STATE.with_borrow(|s| s.stamp != was) {
+                    return;
+                }
+                if take(found) {
+                    crate::appearance::refresh_tokens(&app);
+                }
+            });
+        });
+    if spawned.is_err() {
+        READING.store(false, Ordering::Release);
     }
 }
 
