@@ -14,6 +14,11 @@ Under the decks, Library, Mixer and FX switch the panel: the track list;
 the desktop's mixer (gain, EQ, filter, faders, crossfader) with each
 deck's Color FX; or each deck's three effects and the Beat FX. A Pad FX
 page on the pads plays an effect while a pad is held.
+Stems: a track has instant stems a moment after it loads, and
+high-quality stems made on the iPad's GPU (or asked for with Make HQ
+stems on the Mixer panel); NI STEM files play their own. The models are
+downloaded the first time a deck needs them (`src/models.rs`). The
+Stems page on the pads mutes stems, as the desktop's stem pads do.
 The Wave menu picks the waveforms' look as the desktop's Wave panel does
 (RGB in either palette, 3-Band or Mono), drawn on the CPU as the
 desktop's shader draws it (`src/wave.rs`).

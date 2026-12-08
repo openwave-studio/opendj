@@ -20,6 +20,7 @@
 mod beat_counter;
 mod cues;
 mod folder;
+mod models;
 mod session;
 mod wave;
 
@@ -409,6 +410,47 @@ struct State {
     phrases: [(usize, usize, Phrases); DECKS],
 }
 
+/// The stems part of a deck's info, as the desktop fills it: the stems
+/// playing, whether high-quality ones are being made, and how far along.
+fn stem_info(track: &Track) -> DeckInfo {
+    use opendj_engine::stems::{self, Quality, Separation};
+    let stems = track.audio.as_ref().and_then(|a| a.stems());
+    let hq = stems.is_some_and(|s| s.playing_quality() == Quality::High);
+    let separation = path_of(track).and_then(stems::separation);
+    let busy = matches!(
+        separation,
+        Some(Separation::Waiting | Separation::Running | Separation::Done)
+    );
+    let file = path_of(track).is_some();
+    DeckInfo {
+        loaded: true,
+        stem_names: ModelRc::new(VecModel::from(stems.map_or(Vec::new(), |s| {
+            s.info.iter().map(|i| SharedString::from(i.name.as_str())).collect()
+        }))),
+        stem_colors: ModelRc::new(VecModel::from(stems.map_or(Vec::new(), |s| {
+            s.info
+                .iter()
+                .map(|i| slint::Color::from_argb_encoded(0xff00_0000 | i.color))
+                .collect()
+        }))),
+        stem_status: match &separation {
+            Some(Separation::Failed(e)) => e.as_str().into(),
+            _ => SharedString::new(),
+        },
+        stem_hq: hq,
+        stem_preparing: busy && !hq,
+        stem_progress: path_of(track)
+            .and_then(|path| {
+                stems::separating()
+                    .filter(|(p, _)| p == path)
+                    .map(|(_, done)| done)
+            })
+            .unwrap_or(-1.0),
+        can_prepare_hq: file && !hq && !busy,
+        ..Default::default()
+    }
+}
+
 fn path_of(track: &Track) -> Option<&std::path::Path> {
     match &track.source {
         opendj_engine::Source::File(p) => Some(p),
@@ -544,6 +586,7 @@ fn arrived(w: &AppWindow, s: &mut State) {
 
 fn main() -> Result<(), slint::PlatformError> {
     session::start();
+    models::install();
     let mut channels = session::channels();
     let registry = ControlRegistry::new();
     let engine = Rc::new(AudioEngine::start(registry.clone(), &audio_setup(channels)));
@@ -695,6 +738,18 @@ fn main() -> Result<(), slint::PlatformError> {
         window.on_rescan(move || scan(window_weak.clone(), state.clone()));
     }
     window.on_pick_folder(folder::pick);
+    {
+        let (engine, loaded) = (engine.clone(), engine.loaded_tracks());
+        window.on_make_hq(move |d| {
+            let track = loaded
+                .read()
+                .ok()
+                .and_then(|t| t.get(d as usize).cloned().flatten());
+            if let Some(track) = track {
+                engine.prepare_hq_stems(&track);
+            }
+        });
+    }
     scan(window.as_weak(), state.clone());
 
     // Every frame: the controller's browsing, the decks, the waveforms.
@@ -884,6 +939,7 @@ fn main() -> Result<(), slint::PlatformError> {
                         } else {
                             0.0
                         },
+                        info: stem_info(track),
                         wave: Image::from_rgba8(wave::detail(
                             track,
                             look.get(),

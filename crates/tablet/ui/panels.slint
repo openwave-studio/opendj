@@ -4,7 +4,7 @@
 
 import { Theme } from "../../app/ui/theme.slint";
 import { Controls, ControlKnob } from "../../app/ui/controls.slint";
-import { EffectList, StepperPart } from "../../app/ui/deck.slint";
+import { DeckInfo, EffectList, StepperPart } from "../../app/ui/deck.slint";
 import { Mixer } from "../../app/ui/mixer.slint";
 
 // An effect in the picker: its name and `loaded_effect` number.
@@ -380,10 +380,68 @@ component ColorFxPick inherits Rectangle {
     }
 }
 
+// A deck's stems: how they were made (instant on load, or high quality),
+// and a button to make high-quality ones. The pads' Stems page plays them,
+// the mixer's knobs in Stems mode set their levels.
+component StemsCard inherits Rectangle {
+    in property <DeckInfo> info;
+    in property <int> deck;
+    in property <color> tint;
+    callback make-hq();
+    property <bool> has: info.stem-names.length > 0;
+    property <string> state: !info.loaded ? "No track"
+        : info.stem-hq ? "High quality"
+        : info.stem-preparing ? (info.stem-progress >= 0 ? "Making high quality: " + Math.round(info.stem-progress * 100) + "%" : "High quality: waiting")
+        : info.stem-status != "" ? info.stem-status
+        : has ? "Instant (made on load)" : "Making instant stems…";
+    VerticalLayout {
+        spacing: 6px;
+        Text {
+            text: "STEMS · DECK " + (root.deck == 0 ? "A" : "B");
+            color: Theme.label;
+            font-size: 11px;
+            font-weight: 600;
+            letter-spacing: 0.5px;
+        }
+        HorizontalLayout {
+            spacing: 10px;
+            height: 44px;
+            Text {
+                horizontal-stretch: 1;
+                text: root.state;
+                color: root.info.stem-hq ? Theme.lilac-text : Theme.text;
+                font-size: 14px;
+                vertical-alignment: center;
+                overflow: elide;
+            }
+            if root.info.can-prepare-hq: Rectangle {
+                width: 150px;
+                border-radius: Theme.radius;
+                border-width: 1px;
+                border-color: Theme.border;
+                background: hq-touch.pressed ? Theme.control-pressed : Theme.control;
+                Text {
+                    text: "Make HQ stems";
+                    color: Theme.text;
+                    font-size: 14px;
+                    font-weight: 600;
+                }
+                hq-touch := TouchArea {
+                    clicked => {
+                        root.make-hq();
+                    }
+                }
+            }
+        }
+    }
+}
+
 // The mixer panel: the desktop's mixer in the middle (gain, EQ and filter
 // knobs, channel faders with meters, headphone cue, crossfader; the knob
 // mode switches EQ, stems and sculpt), each deck's Color FX on its side.
 export component MixerPanel inherits Rectangle {
+    in property <[DeckInfo]> infos;
+    callback make-hq(int);
     background: Theme.n-000000;
     HorizontalLayout {
         spacing: 1px;
@@ -393,7 +451,16 @@ export component MixerPanel inherits Rectangle {
             VerticalLayout {
                 padding: 16px;
                 alignment: start;
+                spacing: 18px;
                 ColorFxPick { deck: 0; tint: Theme.deck1; }
+                StemsCard {
+                    deck: 0;
+                    tint: Theme.deck1;
+                    info: root.infos[0];
+                    make-hq => {
+                        root.make-hq(0);
+                    }
+                }
             }
         }
         Mixer { }
@@ -403,7 +470,16 @@ export component MixerPanel inherits Rectangle {
             VerticalLayout {
                 padding: 16px;
                 alignment: start;
+                spacing: 18px;
                 ColorFxPick { deck: 1; tint: Theme.deck2; }
+                StemsCard {
+                    deck: 1;
+                    tint: Theme.deck2;
+                    info: root.infos[1];
+                    make-hq => {
+                        root.make-hq(1);
+                    }
+                }
             }
         }
     }

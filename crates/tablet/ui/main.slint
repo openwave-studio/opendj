@@ -7,7 +7,7 @@ import { Theme } from "../../app/ui/theme.slint";
 // The desktop's control-bound parts: they read and press engine controls
 // by name through `Controls`, which main.rs binds to the engine.
 import { Controls, ControlFader, SyncButton } from "../../app/ui/controls.slint";
-import { BeatCount, EffectList, HotcueCell, KeyLockIcon, PadCell, PadEffect, PadFxButton, PadTab, PhraseCounter, StepperPart } from "../../app/ui/deck.slint";
+import { BeatCount, DeckInfo, EffectList, HotcueCell, KeyLockIcon, PadCell, PadEffect, PadFxButton, PadTab, PhraseCounter, StemPad, StemPadSpec, StepperPart } from "../../app/ui/deck.slint";
 import { FxChoice, FxPanel, MixerPanel, Segments } from "panels.slint";
 
 export { Controls, EffectList, FxChoice }
@@ -39,6 +39,9 @@ export struct DeckView {
     loop-size: string,
     // The beat and phrase counter in the header.
     count: BeatCount,
+    // The track's stems, as the desktop's deck has them (only `loaded` and
+    // the stem fields are filled in).
+    info: DeckInfo,
 }
 
 export struct Row {
@@ -271,6 +274,19 @@ component PadBlock inherits Rectangle {
         { effect: 5, meta: 0.7, text: "Crush" },
         { effect: 1, meta: 1.0, text: "Echo max" },
     ];
+    // The desktop's Stems page: the four stems, then Acapella,
+    // Instrumental and the two echo outs.
+    property <[StemPadSpec]> stem-pads: [
+        { stem: 4, text: "Vocals", tint: Theme.stem-vocal },
+        { stem: 3, text: "Melody", tint: Theme.stem-instru },
+        { stem: 2, text: "Bass", tint: Theme.stem-bass },
+        { stem: 1, text: "Drums", tint: Theme.stem-kick },
+        { stem: 0, text: "Acapella", tint: Theme.n-a9aaab },
+        { stem: -1, text: "Instrumental", tint: Theme.n-a9aaab },
+        { stem: -3, text: "Vocal echo", tint: Theme.stem-vocal },
+        { stem: -4, text: "Drum echo", tint: Theme.stem-kick },
+    ];
+    in property <DeckInfo> info;
     // The deck, from 0, for the Pad FX unit.
     property <int> deck: root.group == "[Channel2]" ? 1 : 0;
     background: Theme.key-bed;
@@ -305,7 +321,7 @@ component PadBlock inherits Rectangle {
             HorizontalLayout {
                 height: 30px;
                 spacing: 1px;
-                for name[t] in ["Hot cues", "Beat loop", "Beat jump", "Loop roll", "Pad FX"]: PadTab {
+                for name[t] in ["Hot cues", "Beat loop", "Beat jump", "Loop roll", "Pad FX", "Stems"]: PadTab {
                     height: 30px;
                     horizontal-stretch: 1;
                     flush: true;
@@ -364,6 +380,20 @@ component PadBlock inherits Rectangle {
                         key: "beatlooproll_" + root.rolls[row * 4 + i] + "_activate";
                         text: root.roll-names[row * 4 + i];
                         tint: root.tint;
+                    }
+                }
+                if root.tab == 5: HorizontalLayout {
+                    spacing: 1px;
+                    for i in 4: StemPad {
+                        horizontal-stretch: 1;
+                        flush: true;
+                        deck: root.deck;
+                        info: root.info;
+                        stem: root.stem-pads[row * 4 + i].stem;
+                        text: root.stem-pads[row * 4 + i].text;
+                        show-quality: row == 0 && i == 3;
+                        tint: root.stem-pads[row * 4 + i].stem > 0 && root.stem-pads[row * 4 + i].stem <= root.info.stem-colors.length
+                            ? root.info.stem-colors[root.stem-pads[row * 4 + i].stem - 1] : root.stem-pads[row * 4 + i].tint;
                     }
                 }
                 // Pad FX: an effect while the pad is held, as the desktop's
@@ -556,6 +586,7 @@ component DeckPanel inherits Rectangle {
                 mirrored: root.mirrored;
                 tab <=> root.tab;
                 bank <=> root.bank;
+                info: root.deck.info;
             }
             if root.mirrored: TempoColumn {
                 group: root.group;
@@ -866,6 +897,8 @@ export component AppWindow inherits Window {
     in property <int> wave-style;
     in property <int> wave-palette;
     callback wave-look(int, int);
+    // Makes high-quality stems for a deck's track.
+    callback make-hq(int);
     // The panel under the decks: 0 the tracks, 1 the mixer, 2 the effects.
     in-out property <int> panel;
     // The effects to pick from, in the desktop's list order.
@@ -1213,6 +1246,10 @@ export component AppWindow inherits Window {
                     if root.panel == 1: MixerPanel {
                         width: parent.width;
                         height: parent.height;
+                        infos: [root.decks[0].info, root.decks[1].info];
+                        make-hq(d) => {
+                            root.make-hq(d);
+                        }
                     }
                     if root.panel == 2: FxPanel {
                         width: parent.width;

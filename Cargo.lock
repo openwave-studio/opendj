@@ -8594,8 +8594,10 @@ dependencies = [
  "opendj-waveform",
  "serde",
  "serde_json",
+ "sha2 0.11.1",
  "slint",
  "slint-build",
+ "ureq",
 ]
 
 [[package]]
