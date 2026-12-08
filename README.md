@@ -41,7 +41,7 @@ See the full list on [opendj.app/gear](https://opendj.app/gear/).
 
 ## Coming next
 
-- **openDJ Studio**: a DJ-oriented DAW for making tracks, edits and sets, with your recorded mixes opening in it as arrangements. An early version is in the downloads.
+- **openDJ Studio**: a DJ-oriented DAW for making tracks, edits and sets. It opens and edits Ableton Live sets, and your recorded mixes open in it as arrangements. An early version is in the downloads.
 - **openDJ Lite** for the Mac App Store.
 - Skins you can share, and an iPad app.
 
