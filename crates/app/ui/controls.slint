@@ -80,21 +80,17 @@ export component PickupGhost inherits Rectangle {
     border-color: tint;
     background: tint.with-alpha(0.12);
     property <length> a: min(self.width, self.height) - 6px;
-    if arrow && towards == 0: Path {
-        width: a; height: a; viewbox-width: 10; viewbox-height: 10; fill: tint;
-        commands: "M 5 1.5 L 9 8.5 L 1 8.5 Z";
+    if arrow && towards == 0: Image {
+        width: a; height: a; source: Icons.arrow-up; colorize: tint;
     }
-    if arrow && towards == 1: Path {
-        width: a; height: a; viewbox-width: 10; viewbox-height: 10; fill: tint;
-        commands: "M 1 1.5 L 9 1.5 L 5 8.5 Z";
+    if arrow && towards == 1: Image {
+        width: a; height: a; source: Icons.arrow-down; colorize: tint;
     }
-    if arrow && towards == 2: Path {
-        width: a; height: a; viewbox-width: 10; viewbox-height: 10; fill: tint;
-        commands: "M 1.5 5 L 8.5 1 L 8.5 9 Z";
+    if arrow && towards == 2: Image {
+        width: a; height: a; source: Icons.arrow-left; colorize: tint;
     }
-    if arrow && towards == 3: Path {
-        width: a; height: a; viewbox-width: 10; viewbox-height: 10; fill: tint;
-        commands: "M 1.5 1 L 8.5 5 L 1.5 9 Z";
+    if arrow && towards == 3: Image {
+        width: a; height: a; source: Icons.arrow-right; colorize: tint;
     }
 }
 
@@ -376,35 +372,17 @@ export component ControlKnob inherits Rectangle {
 }
 
 // The headphone icon, openDJ's own: a round headband with two cups
-// tilted outward. Drawn on a 24-unit grid; strokes scale with `size`.
+// tilted outward (Icons.headphones); it scales with `size`.
 export component HeadphoneIcon inherits Rectangle {
     in property <length> size: 16px;
     in property <color> tint: Theme.text;
-    property <float> k: size / 24px;
     width: size;
     height: size;
-    Path {
+    Image {
         width: root.size;
         height: root.size;
-        viewbox-width: 24;
-        viewbox-height: 24;
-        stroke: root.tint;
-        stroke-width: 1.6px * k;
-        stroke-line-cap: round;
-        fill: transparent;
-        commands: "M 4.2 19 A 10 10 0 1 1 19.8 19";
-    }
-    // Each cup a rounded bar 3.55 wide and 10 tall, tilted 14°.
-    Path {
-        width: root.size;
-        height: root.size;
-        viewbox-width: 24;
-        viewbox-height: 24;
-        stroke: root.tint;
-        stroke-width: 3.55px * k;
-        stroke-line-cap: round;
-        fill: transparent;
-        commands: "M 5.87 14.37 L 7.43 20.63 M 18.13 14.37 L 16.57 20.63";
+        source: Icons.headphones;
+        colorize: root.tint;
     }
 }
 
@@ -435,12 +413,11 @@ export component ControlButton inherits Rectangle {
     in property <length> radius: pill ? Theme.corner(6px) : Theme.radius;
     // Draw a headphone icon instead of the text, for headphone cue (PFL).
     in property <bool> headphones: false;
-    // Or a filled icon: SVG path commands in a 20 x 20 box. Glyphs like ❚❚
-    // are missing from some system fonts, so icons are drawn.
-    in property <string> icon;
-    // The icon while lit, e.g. pause on a playing deck's play button. (A
-    // Path doesn't redraw when its commands change, so each icon is its own.)
-    in property <string> lit-icon: icon;
+    // Or a filled icon from Icons. Glyphs like ❚❚ are missing from some
+    // system fonts, so icons are drawn.
+    in property <image> icon;
+    // The icon while lit, e.g. pause on a playing deck's play button.
+    in property <image> lit-icon: icon;
     // Pressed instead while Shift is held, as a momentary push (Shift+SYNC
     // syncs once).
     in property <string> shift-key;
@@ -472,7 +449,7 @@ export component ControlButton inherits Rectangle {
     border-color: pill ? transparent
         : lit || outline ? root.tint : Theme.border;
 
-    if !headphones && icon == "": Text {
+    if !headphones && icon.width == 0: Text {
         text: root.text;
         font-size: root.font-size;
         font-weight: pill ? (lit ? 600 : 500) : 700;
@@ -480,21 +457,11 @@ export component ControlButton inherits Rectangle {
         horizontal-alignment: center;
         vertical-alignment: center;
     }
-    if icon != "" && !lit: Path {
+    if icon.width > 0: Image {
         width: 18px;
         height: 18px;
-        viewbox-width: 20;
-        viewbox-height: 20;
-        fill: label-color;
-        commands: icon;
-    }
-    if icon != "" && lit: Path {
-        width: 18px;
-        height: 18px;
-        viewbox-width: 20;
-        viewbox-height: 20;
-        fill: label-color;
-        commands: lit-icon;
+        source: lit ? lit-icon : icon;
+        colorize: label-color;
     }
     if headphones: HeadphoneIcon { size: min(16px, root.height - 4px); tint: label-color; }
 

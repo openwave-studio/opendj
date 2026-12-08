@@ -215,9 +215,8 @@ component RailButton inherits Rectangle {
 export component RefreshButton inherits Rectangle {
     in property <string> tip-title;
     in property <string> tip-body;
-    // Another icon in the same button, drawn in a 16-unit box; it doesn't
-    // spin when clicked.
-    in property <string> icon;
+    // Another icon in the same button; it doesn't spin when clicked.
+    in property <image> icon;
     // The tip opens leftwards from the button's right edge, or rightwards
     // from its left edge where there's no room on the left.
     in property <bool> tip-leftwards: true;
@@ -228,17 +227,13 @@ export component RefreshButton inherits Rectangle {
     height: 22px;
     border-radius: Theme.corner(5px);
     background: uta.has-hover ? Theme.n-2a2a2e : transparent;
-    Path {
+    Image {
         width: 14px;
         height: 14px;
-        viewbox-width: 16;
-        viewbox-height: 16;
-        stroke: uta.has-hover ? Theme.text : Theme.text-dim;
-        stroke-width: 1.5px;
-        fill: transparent;
-        transform-rotation: icon != "" ? 0deg : turns * 360deg;
+        colorize: uta.has-hover ? Theme.text : Theme.text-dim;
+        transform-rotation: icon.width > 0 ? 0deg : turns * 360deg;
         animate transform-rotation { duration: 700ms; easing: ease-in-out; }
-        commands: icon != "" ? icon : "M 13.5 6.5 A 5.8 5.8 0 0 0 2.6 6 M 2.5 9.5 A 5.8 5.8 0 0 0 13.4 10 M 13.6 2.5 L 13.6 6.5 L 9.6 6.5 M 2.4 13.5 L 2.4 9.5 L 6.4 9.5";
+        source: icon.width > 0 ? icon : Icons.refresh;
     }
     uta := TouchArea {
         mouse-cursor: pointer;
