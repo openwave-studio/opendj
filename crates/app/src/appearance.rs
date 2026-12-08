@@ -144,6 +144,10 @@ pub fn refresh_tokens(app: &AppWindow) {
     let mut colors = opendj_skin::resolve_with(opendj_skin::builtin(), light, rgb(v), &over);
     opendj_skin::adjust(&mut colors, &tweak);
     crate::skins::set_current(&colors);
+    crate::skin_icons::set(
+        &app.global::<crate::Icons>(),
+        &crate::skins::active_icons(light),
+    );
     opendj_skin::apply_theme!(theme, colors);
     let style = opendj_skin::resolve_style(&over.style);
     opendj_skin::apply_style!(theme, style);

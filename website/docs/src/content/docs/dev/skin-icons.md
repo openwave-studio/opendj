@@ -6,13 +6,12 @@ title: Skin icons
 
 Every built-in icon, by the name a skin uses for its file in `icons/`
 (`icons/play.svg` replaces `play`). Names stay the same within a skin
-API version. Skins can't load icons yet: this is the list to draw
-against while that support is built.
+API version.
 
 A one-colour icon is drawn white and the app colours it with the
 token it uses in that place, so it follows the scheme: draw yours
 white too, on a transparent background. Full-colour icons are drawn
-as they are. Under each name is the size the app draws it at, in
+as they are, and so is a skin's picture for one. Under each name is the size the app draws it at, in
 points; keep the same proportions.
 
 ## One colour (262)

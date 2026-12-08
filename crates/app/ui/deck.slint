@@ -3,6 +3,7 @@
 // the loop controls, and the jog with play and CUE under it beside the
 // mixer. Deck B is mirrored.
 // Large artwork, flat dark controls, white pointers.
+import { Icons } from "icons.slint";
 import { LibraryEdit, TrackDrag } from "library.slint";
 import { Theme } from "theme.slint";
 import { Controls, HoverTip, SyncButton, TipWatch } from "controls.slint";
@@ -114,7 +115,7 @@ component DeckBar inherits Rectangle {
         y: 1px;
         width: root.auto-w;
         height: root.height - 1px;
-        glyph: @image-url("icons/smart-cues.svg");
+        glyph: Icons.smart-cues;
         // Icon only; the name is in the tooltip.
         text: "Smart Cues";
         compact: true;
