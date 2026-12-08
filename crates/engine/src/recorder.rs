@@ -979,7 +979,9 @@ fn write_inputs(
             for (k, sink) in sinks.iter_mut().enumerate() {
                 one.clear();
                 one.extend(
-                    buf.chunks_exact(INPUT_SAMPLES)
+                    buf.as_chunks::<INPUT_SAMPLES>()
+                        .0
+                        .iter()
                         .flat_map(|f| [f[2 * k], f[2 * k + 1]]),
                 );
                 if sink.is_none() {

@@ -4124,7 +4124,9 @@ fn a_recording_keeps_the_microphone_on_its_own() {
     let n = crate::recorder::INPUT_SAMPLES;
     assert!(all.len() >= n * 512, "{}", all.len());
     let channel = |k: usize| -> Vec<f32> {
-        all.chunks_exact(n)
+        all.as_chunks::<{ crate::recorder::INPUT_SAMPLES }>()
+            .0
+            .iter()
             .flat_map(|f| [f[2 * k], f[2 * k + 1]])
             .collect()
     };
