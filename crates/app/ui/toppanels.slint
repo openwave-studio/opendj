@@ -9,20 +9,15 @@ import { AudioSettings, Knob } from "mixer.slint";
 import { Preferences } from "preferences.slint";
 import { RoomEqUi } from "room_eq.slint";
 import { MapMode } from "mapmark.slint";
+import { Icons } from "icons.slint";
 
 // A speaker, with one or two waves; for the ends of a level slider.
-component SpeakerIcon inherits Path {
+component SpeakerIcon inherits Image {
     in property <bool> loud;
     width: 14px;
     height: 12px;
-    viewbox-width: 14;
-    viewbox-height: 12;
-    fill: transparent;
-    stroke: Theme.text-dim;
-    stroke-width: 1.2px;
-    commands: loud
-        ? "M 1 4 L 3.5 4 L 6.5 1.5 L 6.5 10.5 L 3.5 8 L 1 8 Z M 8.5 4 A 2.5 2.5 0 0 1 8.5 8 M 10.5 2 A 5 5 0 0 1 10.5 10"
-        : "M 1 4 L 3.5 4 L 6.5 1.5 L 6.5 10.5 L 3.5 8 L 1 8 Z";
+    source: loud ? Icons.speaker-loud : Icons.speaker-quiet;
+    colorize: Theme.text-dim;
 }
 
 // A horizontal level slider in the style of macOS's volume slider: a thin

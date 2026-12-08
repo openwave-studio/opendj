@@ -5,13 +5,17 @@ Every `.svg` in crates/app/ui/icons is one icon, named by its file name
 (`play.svg` is `Icons.play`). Writes, from that folder:
 - crates/app/ui/icons.slint: the `Icons` global, an `in property <image>`
   per icon defaulting to its file (a skin's icon replaces it from Rust);
-- crates/skin/src/icons.rs: the icon names in order, for skins.
+- crates/skin/src/icons.rs: the icon names in order, for skins;
+- website/docs/src/content/docs/dev/skin-icons.md: the icon reference,
+  every name with its picture.
 
 Built-in icons are one colour, drawn white: places draw them with
 `colorize` set to a Theme colour, so they follow the scheme.
 
 `--check` only reports whether the files are up to date (exit 1 if not).
 """
+import base64
+import re
 import sys
 from pathlib import Path
 
@@ -19,6 +23,59 @@ ROOT = Path(__file__).resolve().parent.parent
 ICONS = ROOT / "crates/app/ui/icons"
 SLINT = ROOT / "crates/app/ui/icons.slint"
 RUST = ROOT / "crates/skin/src/icons.rs"
+REFERENCE = ROOT / "website/docs/src/content/docs/dev/skin-icons.md"
+
+# Colours a one-colour icon is drawn in; anything else makes it full colour.
+WHITE = {"#fff", "#ffffff"}
+
+
+def one_colour(svg: str) -> bool:
+    return {c.lower() for c in re.findall(r"#[0-9a-fA-F]{3,8}\b", svg)} <= WHITE
+
+
+def reference(names: list[str]) -> str:
+    """The icon reference page: each icon on a dark tile, as in the app."""
+    mono, full = [], []
+    for n in names:
+        svg = (ICONS / f"{n}.svg").read_text()
+        data = base64.b64encode(svg.encode()).decode()
+        size = re.search(r'<svg[^>]*\bwidth="([\d.]+)"[^>]*\bheight="([\d.]+)"', svg)
+        px = f"<br>{size[1]} × {size[2]}" if size else ""
+        tile = (f'<figure class="skin-icon"><img src="data:image/svg+xml;base64,{data}" alt="">'
+                f"<figcaption><code>{n}</code>{px}</figcaption></figure>")
+        (mono if one_colour(svg) else full).append(tile)
+    lines = [
+        "---",
+        "title: Skin icons",
+        "---",
+        "",
+        "<!-- Written by scripts/skin_icons.py from crates/app/ui/icons: do not edit. -->",
+        "",
+        "Every built-in icon, by the name a skin uses for its file in `icons/`",
+        "(`icons/play.svg` replaces `play`). Names stay the same within a skin",
+        "API version. Skins can't load icons yet: this is the list to draw",
+        "against while that support is built.",
+        "",
+        "A one-colour icon is drawn white and the app colours it with the",
+        "token it uses in that place, so it follows the scheme: draw yours",
+        "white too, on a transparent background. Full-colour icons are drawn",
+        "as they are. Under each name is the size the app draws it at, in",
+        "points; keep the same proportions.",
+        "",
+        f"## One colour ({len(mono)})",
+        "",
+        '<div class="skin-icons">',
+        *mono,
+        "</div>",
+        "",
+        f"## Full colour ({len(full)})",
+        "",
+        '<div class="skin-icons">',
+        *full,
+        "</div>",
+        "",
+    ]
+    return "\n".join(lines)
 
 
 def main() -> int:
@@ -33,7 +90,7 @@ def main() -> int:
             "pub const ICON_NAMES: &[&str] = &["]
     rust += [f'    "{n}",' for n in names]
     rust += ["];", ""]
-    out = {SLINT: "\n".join(slint), RUST: "\n".join(rust)}
+    out = {SLINT: "\n".join(slint), RUST: "\n".join(rust), REFERENCE: reference(names)}
     stale = [p for p, t in out.items() if not p.exists() or p.read_text() != t]
     if "--check" in sys.argv:
         for p in stale:

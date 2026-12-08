@@ -638,6 +638,41 @@ impl Plugins {
         Some(gone)
     }
 
+    /// Puts `track` in place of track `at` (see
+    /// [`Controls::replace_track`]): the old track's helpers stop and the
+    /// new one's plug-ins start. Returns the track replaced.
+    pub fn replace_track(&self, at: usize, track: Track) -> Option<Track> {
+        let mut book = self.entries.lock().ok()?;
+        let devices = track.devices.clone();
+        let gone = self
+            .controls
+            .replace_track(at, track, f64::from(self.rate))?;
+        let (stopping, kept): (Vec<Entry>, Vec<Entry>) = std::mem::take(&mut book.entries)
+            .into_iter()
+            .partition(|e| e.track == at);
+        book.entries = kept;
+        let mut jobs = Vec::new();
+        for (d, device) in devices.iter().enumerate() {
+            for (inner, p) in plugins_of(device) {
+                let id = book.add(at, d, inner, &p.name, self.first_state());
+                jobs.push((id, p));
+            }
+        }
+        drop(book);
+        drop(stopping);
+        for (id, p) in jobs {
+            self.launch(id, p);
+        }
+        Some(gone)
+    }
+
+    /// Whether any plug-in is still starting.
+    pub fn loading(&self) -> bool {
+        self.entries
+            .lock()
+            .is_ok_and(|b| b.entries.iter().any(|e| e.state == State::Loading))
+    }
+
     /// The state of a device's plug-in; None when it has none.
     pub fn state(&self, track: usize, device: usize) -> Option<State> {
         self.state_of(track, device, None)

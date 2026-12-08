@@ -1,8 +1,9 @@
 //! File › Export Audio: the Arrangement rendered offline to a 24-bit WAV
 //! file, from bar 1 to the end of its last clip and a few seconds of tail,
 //! with the tracks' mutes and solos, automation, tempo lane and main
-//! volume as the window has them. Plug-ins run in helpers the window
-//! owns, so their tracks are left silent for now.
+//! volume as the window has them. The tracks' plug-ins start in helpers
+//! of the render's own, and each block waits for them, so they sound as
+//! they do in the window.
 //!
 //! Long files play from disk, as they do in the window; the render waits
 //! for each stream's next chunks before going on, so it never skips.
@@ -23,18 +24,23 @@ use opendj_engine::set_chapters::{self, Chapter};
 use opendj_engine::set_checks::{CheckKind, Finding, Severity, Stretch};
 use opendj_studio_engine::arrangement::Timeline;
 use opendj_studio_engine::clip::Track;
+use opendj_studio_engine::control::Controls;
 use opendj_studio_engine::engine::{self, Command, Studio};
+use opendj_studio_engine::plugins::{self, Plugins};
 use opendj_studio_engine::stream::Stream;
 
 /// The rate exports are written at.
 pub const RATE: f64 = 48_000.0;
 /// Seconds rendered after the last clip ends, for tails.
-const TAIL_SECONDS: f64 = 3.0;
+pub const TAIL_SECONDS: f64 = 3.0;
 /// Frames rendered at a time.
 const BLOCK: usize = 512;
 /// How long a stream may take to load its next chunks before the render
 /// goes on without them.
 const WAIT: Duration = Duration::from_secs(5);
+/// How long the plug-ins may take to start before the render goes on
+/// without the ones still loading.
+const PLUGINS_WAIT: Duration = Duration::from_secs(60);
 
 /// What to render: the window's set as it is now.
 pub struct Job {
@@ -66,7 +72,7 @@ pub fn status() -> String {
 
 static STATUS: Mutex<String> = Mutex::new(String::new());
 
-fn say(text: String) {
+pub(crate) fn say(text: String) {
     if let Ok(mut s) = STATUS.lock() {
         *s = text;
     }
@@ -269,24 +275,61 @@ fn pass(
     // Loop brace off: the song plays through once.
     let mut timeline = job.timeline.clone();
     timeline.brace.on = false;
-    let (mut s, mut r) = Studio::new(&tracks, RATE, job.tempo);
-    let send = |r: &mut engine::Remote, c: Command| {
-        let _ = r.commands.push(c);
-    };
-    send(&mut r, Command::Timeline(Box::new(timeline)));
-    send(&mut r, Command::Tempo(job.tempo));
-    send(
-        &mut r,
-        Command::MainVolume(opendj_studio_engine::control::fader_gain(
-            job.main_volume.clamp(0.0, 1.0),
-        )),
-    );
-    send(&mut r, Command::Audible(engine::audible(&tracks)));
-    send(&mut r, Command::Locate(0.0));
+    let (mut s, r) = Studio::new(&tracks, RATE, job.tempo);
+    s.patient();
+    let engine::Remote {
+        commands,
+        monitor,
+        trash: _trash,
+        ..
+    } = r;
     let mut out = vec![[0.0f32; 2]; BLOCK];
-    // The commands land, then play from bar 1.
+    // With plug-ins, the commands go through the render's own controls,
+    // which the plug-ins attach through once their helpers are up.
+    let has_plugins = tracks.iter().any(|t| {
+        t.devices.iter().any(|d| {
+            d.plugin.is_some()
+                || matches!(
+                    d.builtin,
+                    Some(opendj_studio_engine::devices::Settings::Rack(_))
+                )
+        })
+    });
+    let mut raw = None;
+    let mut _plugins = None;
+    let controls = if has_plugins && plugins::helper_path().is_some() {
+        let c = Arc::new(Controls::new(&tracks, &[], commands, monitor.clone()));
+        let p = Plugins::start(&tracks, RATE as u32, c.clone());
+        let started = Instant::now();
+        progress(0.0);
+        while p.loading() && started.elapsed() < PLUGINS_WAIT {
+            s.process(&mut out);
+            std::thread::sleep(Duration::from_millis(5));
+        }
+        _plugins = Some(p);
+        Some(c)
+    } else {
+        raw = Some(commands);
+        None
+    };
+    let mut send = |cmd: Command| match (&controls, raw.as_mut()) {
+        (Some(c), _) => c.send(cmd),
+        (None, Some(q)) => {
+            let _ = q.push(cmd);
+        }
+        (None, None) => {}
+    };
+    send(Command::Timeline(Box::new(timeline)));
+    send(Command::Tempo(job.tempo));
+    send(Command::MainVolume(
+        opendj_studio_engine::control::fader_gain(job.main_volume.clamp(0.0, 1.0)),
+    ));
+    send(Command::Audible(engine::audible(&tracks)));
+    send(Command::Locate(0.0));
+    // The commands (and plug-ins attaching) land, then play from bar 1.
     s.process(&mut out);
-    send(&mut r, Command::Play(true));
+    s.process(&mut out);
+    send(Command::Play(true));
     let mut frames: u64 = 0;
     let mut tail: Option<u64> = None;
     let tail_frames = (TAIL_SECONDS * RATE) as u64;
@@ -298,7 +341,7 @@ fn pass(
             each(f);
         }
         frames += BLOCK as u64;
-        let beat = r.monitor.beat();
+        let beat = monitor.beat();
         match tail {
             None if beat >= end => tail = Some(frames + tail_frames),
             Some(stop) if frames >= stop => break,

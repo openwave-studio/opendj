@@ -16,12 +16,11 @@ import { MapMode } from "mapmark.slint";
 import { Icons } from "icons.slint";
 
 // An icon button in the footer, lit while its panel is open or expanded.
-// The icons are drawn (SVG path commands in a 20 x 20 box).
+// The icons are from Icons, drawn in the button's ink.
 export component FooterButton inherits Rectangle {
-    in property <string> icon;
-    // Drawn instead of `icon` while lit. (A Path doesn't redraw when its
-    // commands change, so each icon is its own.)
-    in property <string> lit-icon: icon;
+    in property <image> icon;
+    // Drawn instead of `icon` while lit.
+    in property <image> lit-icon: icon;
     in property <bool> lit;
     // Named in a tooltip after a moment's hover.
     in property <string> tip;
@@ -31,8 +30,7 @@ export component FooterButton inherits Rectangle {
     height: 26px;
     border-radius: Theme.corner(5px);
     background: ta.pressed ? Theme.control-pressed : ta.has-hover ? Theme.n-2a2a2e : transparent;
-    if !lit: Path { width: 18px; height: 18px; viewbox-width: 20; viewbox-height: 20; stroke: ink; stroke-width: 1.5px; fill: transparent; commands: icon; }
-    if lit: Path { width: 18px; height: 18px; viewbox-width: 20; viewbox-height: 20; stroke: ink; stroke-width: 1.5px; fill: transparent; commands: lit-icon; }
+    Image { width: 18px; height: 18px; source: lit ? lit-icon : icon; colorize: ink; }
     ta := TouchArea {
         clicked => { root.clicked(); }
     }
@@ -857,13 +855,11 @@ export component MasterPill inherits Rectangle {
             width: 26px;
             background: arrow.pressed ? Theme.control-pressed : arrow.has-hover ? Theme.n-ffffff10 : transparent;
             Rectangle { x: 0; width: 1px; background: Theme.n-2c2c31; }
-            Path {
+            Image {
                 width: 8px;
                 height: 5px;
-                commands: "M 0 0 L 4 4 L 8 0";
-                stroke: arrow.has-hover ? Theme.text : Theme.text-dim;
-                stroke-width: 1.4px;
-                fill: transparent;
+                source: Icons.chevron-down-flat;
+                colorize: arrow.has-hover ? Theme.text : Theme.text-dim;
             }
             arrow := TouchArea {
                 mouse-cursor: pointer;

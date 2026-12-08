@@ -196,20 +196,13 @@ component Menu inherits Rectangle {
 }
 
 // What a search looks for, drawn: a magnifier, a record, or a list.
-component KindIcon inherits Path {
+component KindIcon inherits Image {
     in property <int> kind;
     in property <color> color: Theme.text-dim;
     width: 16px;
     height: 16px;
-    viewbox-width: 16;
-    viewbox-height: 16;
-    stroke: color;
-    stroke-width: 1.5px;
-    stroke-line-cap: round;
-    fill: transparent;
-    commands: kind == 2 ? "M 8 2 A 6 6 0 1 1 7.99 2 Z M 8 6.5 A 1.5 1.5 0 1 1 7.99 6.5 Z"
-        : kind == 4 ? "M 2.5 4 L 13.5 4 M 2.5 8 L 13.5 8 M 2.5 12 L 9.5 12"
-        : "M 7 2.5 A 4.5 4.5 0 1 1 6.99 2.5 Z M 10.3 10.3 L 14 14";
+    source: kind == 2 ? Icons.result-album : kind == 4 ? Icons.result-playlist : Icons.result-search;
+    colorize: color;
 }
 
 // A chip to pick one of a few: a soft lilac tint while picked, grey while
@@ -273,29 +266,19 @@ component NavRow inherits Rectangle {
 }
 
 // An arrow into a tray.
-component DownloadIcon inherits Path {
+component DownloadIcon inherits Image {
     width: 16px;
     height: 16px;
-    viewbox-width: 16;
-    viewbox-height: 16;
-    stroke: Theme.text-dim;
-    stroke-width: 1.5px;
-    stroke-line-cap: round;
-    fill: transparent;
-    commands: "M 8 2 L 8 10 M 4.5 6.5 L 8 10 L 11.5 6.5 M 2.5 11 L 2.5 13.5 L 13.5 13.5 L 13.5 11";
+    source: Icons.download;
+    colorize: Theme.text-dim;
 }
 
 // An arrow out of a tray: sharing.
-component ShareIcon inherits Path {
+component ShareIcon inherits Image {
     width: 16px;
     height: 16px;
-    viewbox-width: 16;
-    viewbox-height: 16;
-    stroke: Theme.text-dim;
-    stroke-width: 1.5px;
-    stroke-line-cap: round;
-    fill: transparent;
-    commands: "M 8 10 L 8 2 M 4.5 5.5 L 8 2 L 11.5 5.5 M 2.5 11 L 2.5 13.5 L 13.5 13.5 L 13.5 11";
+    source: Icons.share;
+    colorize: Theme.text-dim;
 }
 
 // Left of the results: the source's saved searches, a + for a new one,
@@ -470,16 +453,12 @@ component RowButton inherits Rectangle {
 }
 
 // A cloud: filled when the file is in the cache.
-component Cloud inherits Path {
+component Cloud inherits Image {
     in property <bool> filled;
     width: 16px;
     height: 12px;
-    viewbox-width: 16;
-    viewbox-height: 12;
-    stroke-width: 1.3px;
-    stroke: filled ? Theme.accent : Theme.text-dim;
-    fill: filled ? Theme.accent : transparent;
-    commands: "M 4.5 11 L 12 11 A 3 3 0 0 0 12.3 5 A 4.2 4.2 0 0 0 4.3 4.6 A 3.2 3.2 0 0 0 4.5 11 Z";
+    source: filled ? Icons.cloud-cache-filled : Icons.cloud-cache;
+    colorize: filled ? Theme.accent : Theme.text-dim;
 }
 
 // On a file a source can let the DJ hear before downloading: play it in

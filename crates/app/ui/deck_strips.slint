@@ -250,16 +250,11 @@ component InputPicker inherits PopupWindow {
 // A small clock beside a Mixer channel's name: it comes from another
 // interface than the main output's, on that interface's own clock, so it
 // can drift (its input picker says so).
-component ClockMark inherits Path {
+component ClockMark inherits Image {
     width: 10px;
     height: 10px;
-    viewbox-width: 30;
-    viewbox-height: 30;
-    stroke: Theme.text-dim;
-    stroke-width: 1.2px;
-    stroke-line-cap: round;
-    fill: transparent;
-    commands: "M 15 3 A 12 12 0 1 1 14.99 3 Z M 15 8 L 15 15 L 20 18";
+    source: Icons.clock-small;
+    colorize: Theme.text-dim;
 }
 
 // A Mixer strip's number square: lilac while it is on, grey when off; a

@@ -3,8 +3,8 @@
 // track's devices along the bottom.
 
 import { Theme, Pill, Picker, SearchBox } from "theme.slint";
-import { ArrangementView, ArrTrack, ArrClip, ArrLane, ArrTick, ArrMark } from "arrangement.slint";
-export { ArrTrack, ArrClip, ArrLane, ArrTick, ArrMark }
+import { ArrangementView, ArrTrack, ArrClip, ArrLane, ArrTake, ArrTakeClip, ArrTick, ArrMark } from "arrangement.slint";
+export { ArrTrack, ArrClip, ArrLane, ArrTake, ArrTakeClip, ArrTick, ArrMark }
 import { TracklistPanel, TlRow, ColRow, SongDrag, CheckPanel, CheckRow } from "tracklist.slint";
 export { TlRow, ColRow, SongDrag, CheckRow }
 export { Theme }
@@ -2312,6 +2312,13 @@ export component AppWindow inherits Window {
     callback io-pick(int, int, int);
     // Track, 0 In, 1 Auto, 2 Off.
     callback set-monitor(int, int);
+    // Freeze or unfreeze an Arrangement track; a freeze or unfreeze is
+    // ready to swap in.
+    callback arr-freeze(int);
+    callback arr-freeze-done();
+    callback arr-new-take(int);
+    callback arr-take-pick(int, int, float, float);
+    callback arr-remove-take(int, int);
     callback toggle-arm(int);
     callback toggle-mute(int);
     callback toggle-solo(int);
@@ -2408,6 +2415,8 @@ export component AppWindow inherits Window {
     in property <[ArrTrack]> arr-tracks;
     in property <[ArrClip]> arr-clips;
     in property <[ArrLane]> arr-lanes;
+    in property <[ArrTake]> arr-takes;
+    in property <[ArrTakeClip]> arr-take-clips;
     in property <[ArrTick]> arr-ticks;
     in property <[ArrMark]> arr-marks;
     in property <image> arr-overview;
@@ -2723,6 +2732,8 @@ export component AppWindow inherits Window {
                     tracks: root.arr-tracks;
                     clips: root.arr-clips;
                     lanes: root.arr-lanes;
+                    takes: root.arr-takes;
+                    take-clips: root.arr-take-clips;
                     ticks: root.arr-ticks;
                     marks: root.arr-marks;
                     overview: root.arr-overview;
@@ -2744,6 +2755,10 @@ export component AppWindow inherits Window {
                     toggle-mute(t) => { root.toggle-mute(t); }
                     toggle-solo(t) => { root.toggle-solo(t); }
                     toggle-arm(t) => { root.toggle-arm(t); }
+                    freeze(t) => { root.arr-freeze(t); }
+                    new-take(t) => { root.arr-new-take(t); }
+                    take-pick(t, k, a, b) => { root.arr-take-pick(t, k, a, b); }
+                    remove-take(t, k) => { root.arr-remove-take(t, k); }
                     fold(t) => { root.arr-fold(t); }
                     volume(t, v) => { root.mix(t, 0, v); }
                     add-locator => { root.arr-add-locator(); }

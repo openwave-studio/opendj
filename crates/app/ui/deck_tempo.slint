@@ -90,14 +90,12 @@ export component KeyLockIcon inherits Rectangle {
 }
 
 // A ▾ like a menu's, after a tempo or a range.
-component TempoChevron inherits Path {
+component TempoChevron inherits Image {
     in property <bool> hover;
     width: 6px;
     height: 4px;
-    commands: "M 0 0 L 3 3.5 L 6 0";
-    stroke: hover ? Theme.text : Theme.text-dim;
-    stroke-width: 1.2px;
-    fill: transparent;
+    source: Icons.chevron-tiny;
+    colorize: hover ? Theme.text : Theme.text-dim;
 }
 
 // The Range row of a tempo menu, "Range  8% ▾": a click lists the tempo
