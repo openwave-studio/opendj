@@ -5,7 +5,8 @@ Every `.svg` in crates/app/ui/icons is one icon, named by its file name
 (`play.svg` is `Icons.play`). Writes, from that folder:
 - crates/app/ui/icons.slint: the `Icons` global, an `in property <image>`
   per icon defaulting to its file (a skin's icon replaces it from Rust);
-- crates/skin/src/icons.rs: the icon names in order, for skins;
+- crates/skin/src/icons.rs: the icon names in order, for skins, and the
+  `set_icon!`/`get_icon!` macros that reach an icon by name;
 - website/docs/src/content/docs/dev/skin-icons.md: the icon reference,
   every name with its picture.
 
@@ -53,13 +54,12 @@ def reference(names: list[str]) -> str:
         "",
         "Every built-in icon, by the name a skin uses for its file in `icons/`",
         "(`icons/play.svg` replaces `play`). Names stay the same within a skin",
-        "API version. Skins can't load icons yet: this is the list to draw",
-        "against while that support is built.",
+        "API version.",
         "",
         "A one-colour icon is drawn white and the app colours it with the",
         "token it uses in that place, so it follows the scheme: draw yours",
         "white too, on a transparent background. Full-colour icons are drawn",
-        "as they are. Under each name is the size the app draws it at, in",
+        "as they are, and so is a skin's picture for one. Under each name is the size the app draws it at, in",
         "points; keep the same proportions.",
         "",
         f"## One colour ({len(mono)})",
@@ -90,6 +90,25 @@ def main() -> int:
             "pub const ICON_NAMES: &[&str] = &["]
     rust += [f'    "{n}",' for n in names]
     rust += ["];", ""]
+    # Setting and reading an icon by name on a window's Icons global.
+    rust += ["/// Sets an icon by name on an `Icons` global; false for an unknown name.",
+             "#[macro_export]",
+             "macro_rules! set_icon {",
+             "    ($icons:expr, $name:expr, $image:expr) => {{",
+             "        let i = &$icons;",
+             "        match $name {"]
+    for n in names:
+        rust += [f'            "{n}" => {{', f'                i.set_{n.replace("-", "_")}($image);',
+                 "                true", "            }"]
+    rust += ["            _ => false,", "        }", "    }};", "}", "",
+             "/// An icon by name from an `Icons` global.",
+             "#[macro_export]",
+             "macro_rules! get_icon {",
+             "    ($icons:expr, $name:expr) => {{",
+             "        let i = &$icons;",
+             "        match $name {"]
+    rust += [f'            "{n}" => Some(i.get_{n.replace("-", "_")}()),' for n in names]
+    rust += ["            _ => None,", "        }", "    }};", "}", ""]
     out = {SLINT: "\n".join(slint), RUST: "\n".join(rust), REFERENCE: reference(names)}
     stale = [p for p, t in out.items() if not p.exists() or p.read_text() != t]
     if "--check" in sys.argv:

@@ -195,6 +195,8 @@ export global RailOrder {
 // One side panel tab in the chooser that its titles' right-click opens.
 export struct SideTab {
     name: string,
+    // What it is for, under the name in the chooser.
+    about: string,
     // The tab's number, as SidePanel's `tab` has it (Lyrics is 6).
     i: int,
     on: bool,
@@ -353,6 +355,9 @@ export struct Choice {
 // lines (the lists from 1), `current` the one shown and `name` its name;
 // `shows-list` whether the Playlist tab has a playlist.
 export global SidelistUi {
+    // The Lists tab last shown: 1 Picks, 7 a playlist; the tab title
+    // opens it again.
+    in-out property <int> last: 1;
     in property <[Choice]> choices;
     in property <int> current;
     in property <string> name;
@@ -369,6 +374,52 @@ export global SidelistUi {
     // tab, and showing it there.
     pure callback accepts-list(data: data-transfer) -> bool;
     callback show-list(data: data-transfer);
+}
+
+// The Match tab: whether it follows the selected track instead of the
+// track playing now.
+export global MatchUi {
+    in property <bool> selection;
+    callback set-selection(selection: bool);
+}
+
+// The Notes tab: one text pad, saved a moment after typing stops.
+export global NotesUi {
+    in-out property <string> text;
+    callback save(text: string);
+}
+
+// A line of the Requests tab.
+export struct RequestRow {
+    // 0 Guest, 1 Must, 2 Sing, 3 Never (RequestsUi.kinds).
+    kind: int,
+    title: string,
+    artist: string,
+    // Who asked, when, or the singer.
+    note: string,
+    // A track in the library answers it.
+    found: bool,
+    played: bool,
+    // When it was played ("23:41").
+    when: string,
+}
+
+// The Requests tab: guest requests, must-plays, do-not-plays and singers.
+export global RequestsUi {
+    in property <[RequestRow]> rows;
+    in property <[string]> kinds;
+    // Requests not played yet (Never lines left out).
+    in property <int> waiting;
+    callback add(text: string, kind: int, note: string);
+    callback remove(i: int);
+    callback set-kind(i: int, kind: int);
+    callback set-played(i: int, played: bool);
+    callback load(i: int);
+    // Searches the whole library for it.
+    callback find(i: int);
+    // Puts it on Wanted.
+    callback want(i: int);
+    callback clear-played();
 }
 
 // The lists panel's and the side panel's widths and whether the DJ hid

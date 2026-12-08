@@ -39,6 +39,10 @@ impl Browser {
             linked_to: None,
             linked: Vec::new(),
             link_rows: 0,
+            match_selection: side_match::follows_selection_saved(),
+            match_subject: None,
+            match_cache: None,
+            requests: Default::default(),
             engine,
             play: std::array::from_fn(|d| {
                 registry.get(&deck_group(d), "play").expect("play control")
@@ -430,6 +434,8 @@ impl Browser {
                     }
                 } else if sidelist::is_list_tab(tab) {
                     b.remove_from_sidelist(tab, first, last);
+                } else if tab == TONIGHT_TAB {
+                    // What was played stays played.
                 } else if first < b.side[tab].len() {
                     let end = (last + 1).min(b.side[tab].len());
                     b.side[tab].drain(first..end);
@@ -963,6 +969,9 @@ impl Browser {
         Self::install_lyrics(app, &with);
         Self::install_track_menu(&edit, &with);
         Self::install_played(&edit, &with);
+        Self::install_match(app, &with);
+        Self::install_notes(app, &with);
+        Self::install_requests(app, &with);
         Self::install_keep_going(&app.global::<crate::KeepGoingUi>(), &with);
         Self::install_up_next(&app.global::<crate::UpNextUi>(), &with);
         Self::install_pages(&app.global::<crate::PageUi>(), &with);
