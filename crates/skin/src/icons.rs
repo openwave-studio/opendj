@@ -231,6 +231,7 @@ pub const ICON_NAMES: &[&str] = &[
     "side-panel",
     "sleep",
     "sleep-fill",
+    "smart-cues",
     "speaker",
     "speaker-loud",
     "speaker-quiet",
