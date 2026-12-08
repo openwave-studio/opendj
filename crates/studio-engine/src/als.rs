@@ -1513,6 +1513,7 @@ fn audio_clip(c: Node, tempo: f64, folder: &Path) -> Option<Clip> {
         warp,
         start,
         gain: number(c, "SampleVolume").unwrap_or(1.0) as f32,
+        vinyl: false,
     });
     Some(clip)
 }

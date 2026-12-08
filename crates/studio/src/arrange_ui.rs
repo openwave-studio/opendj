@@ -237,7 +237,7 @@ fn draw_clip(
             }
             let t0 = a.seconds(c0.max(0.0), tempo).0;
             let t1 = if c1 >= c0 { a.seconds(c1, tempo).0 } else { t0 };
-            let v = pk.max(t0, t1) * a.gain.max(0.0);
+            let v = pk.max(t0.min(t1), t0.max(t1)) * a.gain.max(0.0);
             let half = (v.min(1.0) * (mid - 1.0)).max(0.5);
             cv.column(
                 x,

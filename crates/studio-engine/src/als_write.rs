@@ -238,10 +238,16 @@ fn track(index: usize, t: &Track, tempo: f64, ids: &mut Ids, left_out: &mut Left
     if !audio && !t.devices.iter().any(crate::control::is_instrument) {
         left_out.push(format!("{}: its {} sound", t.name, sound_name(t.sound)));
     }
+    // A scratch played from the track runs backwards, which Live's warp
+    // can't: it's left out.
+    let scratch = |p: &&Placed| p.clip.audio.as_ref().is_some_and(|a| a.vinyl);
+    if t.arrangement.iter().any(|p| scratch(&p)) {
+        left_out.push(format!("{}: scratches", t.name));
+    }
     let clips = t
         .arrangement
         .iter()
-        .filter(|p| p.clip.audio.is_some() == audio)
+        .filter(|p| p.clip.audio.is_some() == audio && !scratch(p))
         .enumerate()
         .map(|(k, p)| {
             if audio {
@@ -693,6 +699,7 @@ mod tests {
             warp: vec![(0.0, 10.0), (64.0, 40.0)],
             start: 0.0,
             gain: 1.0,
+            vinyl: false,
         });
         let mut placed = Placed::new(16.0, 32.0, clip);
         placed.offset = 8.0;

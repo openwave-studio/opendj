@@ -3576,6 +3576,7 @@ impl Engine {
                 let s = d.seconds();
                 d.c.playposition.set(s / track.duration);
                 d.last_written_position = d.c.playposition.get();
+                self.record.place(i, s, frames);
             }
             self.visual.publish(i, d.seconds(), d.velocity, buffer_end);
             let at_cue = (d.seconds() - d.c.cue_point.get()).abs() < 0.01;

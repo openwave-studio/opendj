@@ -89,6 +89,7 @@ impl Song {
             warp,
             start: 0.0,
             gain: 1.0,
+            vinyl: false,
         });
         Placed::new(0.0, beats, clip)
     }

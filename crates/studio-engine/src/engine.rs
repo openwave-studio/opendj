@@ -31,6 +31,7 @@ use std::time::{Duration, Instant};
 use opendj_plugin_host::{Connection, Midi, Transport};
 
 use crate::arrangement::{Arranged, Lane, Target, Timeline};
+
 #[cfg(test)]
 use crate::clip::TRACKS;
 use crate::clip::{AudioTo, Clip, Io, Lock, Monitoring, Sound, Track, MAX_TRACKS, SCENES};
@@ -2651,16 +2652,30 @@ impl Engine {
         let buf = &mut c.audio_buf[f0..f1];
         buf.fill([0.0; 2]);
         let looping = Some((lo * rate, hi * rate));
-        match (audio, stream) {
-            (Some(d), _) => {
-                stretch.render(d, sec * rate, speed, rate / self.rate, 1.0, looping, buf)
+        if a.vinyl {
+            // As a record: the file's place every frame, its pitch with it.
+            stretch.stop();
+            let at = |i: usize| a.place(a.start + pos + i as f64 * beats_per_frame) * rate;
+            match (audio, stream) {
+                (Some(d), _) => vinyl(d, at, buf),
+                (None, Some(s)) => {
+                    s.play_from(at(0));
+                    vinyl(s, at, buf);
+                }
+                (None, None) => {}
             }
-            (None, Some(s)) => {
-                // The loader keeps the stretch from here on decoded.
-                s.play_from(sec * rate);
-                stretch.render(s, sec * rate, speed, rate / self.rate, 1.0, looping, buf);
+        } else {
+            match (audio, stream) {
+                (Some(d), _) => {
+                    stretch.render(d, sec * rate, speed, rate / self.rate, 1.0, looping, buf)
+                }
+                (None, Some(s)) => {
+                    // The loader keeps the stretch from here on decoded.
+                    s.play_from(sec * rate);
+                    stretch.render(s, sec * rate, speed, rate / self.rate, 1.0, looping, buf);
+                }
+                (None, None) => {}
             }
-            (None, None) => {}
         }
         let n = buf.len();
         let ramp = FADE.min(n);
@@ -3134,6 +3149,35 @@ impl Clock {
     }
 }
 
+/// Fills `buf` from `src` at frame `at(i)` (fractional, any direction) for
+/// each frame `i`, interpolated: a record under a hand.
+fn vinyl<F: opendj_engine::engine::Frames + ?Sized>(
+    src: &F,
+    at: impl Fn(usize) -> f64,
+    buf: &mut [[f32; 2]],
+) {
+    for (i, out) in buf.iter_mut().enumerate() {
+        let x = at(i);
+        let k = x.floor();
+        let f = (x - k) as f32;
+        let k = k as isize;
+        let p = [
+            src.frame_at(k - 1),
+            src.frame_at(k),
+            src.frame_at(k + 1),
+            src.frame_at(k + 2),
+        ];
+        for c in 0..2 {
+            // Catmull-Rom between the two frames either side.
+            let (y0, y1, y2, y3) = (p[0][c], p[1][c], p[2][c], p[3][c]);
+            let c1 = 0.5 * (y2 - y0);
+            let c2 = y0 - 2.5 * y1 + 2.0 * y2 - 0.5 * y3;
+            let c3 = 0.5 * (y3 - y0) + 1.5 * (y1 - y2);
+            out[c] = ((c3 * f + c2) * f + c1) * f + y1;
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -3428,6 +3472,7 @@ mod tests {
             warp: vec![(0.0, 0.0), (1.0, 0.5)],
             start: 0.0,
             gain: 1.0,
+            vinyl: false,
         });
         let mut slots = vec![None; SCENES];
         slots[0] = Some(clip);
@@ -4498,6 +4543,7 @@ mod tests {
             warp: vec![(0.0, 0.0), (1.0, 0.5)],
             start: 0.0,
             gain: 1.0,
+            vinyl: false,
         });
         let mut p = Placed::new(2.0, 2.0, clip);
         p.fade_in = 1.0;
@@ -4521,6 +4567,46 @@ mod tests {
         assert!(full > 0.1, "full {full}");
         assert!((half / full - 0.5).abs() < 0.1, "{half} vs {full}");
         assert!(at(4.5) < 1e-4, "after: {}", at(4.5));
+    }
+
+    #[test]
+    fn a_vinyl_clip_plays_its_file_backwards_where_its_markers_go() {
+        use crate::arrangement::Placed;
+        use crate::clip::AudioClip;
+        let rate = 48_000.0;
+        // Two seconds rising steadily from 0 to 1.
+        let n = 2 * 48_000;
+        let frames: Vec<[f32; 2]> = (0..n).map(|i| [i as f32 / n as f32; 2]).collect();
+        let mut clip = Clip::new("scratch", 2.0, Vec::new());
+        clip.audio = Some(AudioClip {
+            path: "one.wav".into(),
+            stream: None,
+            data: Some(Arc::new(opendj_engine::track::Audio::from_frames(
+                48_000, frames,
+            ))),
+            // Pulled back from 1.5 s to 0.5 s over two beats.
+            warp: vec![(0.0, 1.5), (2.0, 0.5)],
+            start: 0.0,
+            gain: 1.0,
+            vinyl: true,
+        });
+        let mut t = Track::new("Deck 1", Sound::Audio, vec![None; SCENES]);
+        t.arrangement = vec![Placed::new(0.0, 2.0, clip)];
+        let (mut studio, mut r) = Studio::new(&[t], rate, 120.0);
+        r.commands.push(Command::Play(true)).ok();
+        let mut out = vec![[0.0f32; 2]; BLOCK];
+        let mut heard = Vec::new();
+        for _ in 0..(rate as usize / BLOCK) {
+            studio.process(&mut out);
+            heard.extend(out.iter().map(|f| f[0]));
+        }
+        let fpb = frames_per_beat(120.0);
+        let at = |beat: f64| heard[(beat * fpb) as usize];
+        // Half a beat in it's at 1.25 s (0.625), one and a half at 0.75 s
+        // (0.375): falling, as the file runs backwards.
+        let (a, b) = (at(0.5), at(1.5));
+        assert!(a > b && b > 0.0, "{a} {b}");
+        assert!((b / a - 0.6).abs() < 0.02, "{a} {b}");
     }
 
     #[test]
@@ -4550,6 +4636,7 @@ mod tests {
             warp: vec![(0.0, 0.0), (1.0, 0.5)],
             start: 0.0,
             gain: 1.0,
+            vinyl: false,
         });
         let mut t = Track::new("Set", Sound::Audio, vec![None; SCENES]);
         t.arrangement = vec![Placed::new(0.0, 140.0, clip)];

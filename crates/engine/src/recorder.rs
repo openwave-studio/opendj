@@ -10,9 +10,10 @@
 //! A logger thread writes `<name>.controls.jsonl`: one line per control
 //! change (`[Channel1],volume` and so on), stamped with the time in the
 //! recording, plus a line for each track loaded on a deck, and `pos` lines
-//! with each loaded deck's place in its track: one a second, and one
+//! with each loaded deck's place in its track: one a second, one
 //! whenever the deck jumps (a hot cue, a seek on the waveform, a loop going
-//! round). That is enough to rebuild the set later, e.g. as an Ableton Live
+//! round), and one every audio block while it doesn't play steadily (a
+//! scratch, a backspin, a brake, a nudge). That is enough to rebuild the set later, e.g. as an Ableton Live
 //! set. When the recording
 //! stops it also writes `<name>.cue`, listing each track from the moment it
 //! became audible, and `<name>.tracklist.txt`, the same as `0:00 Artist -
@@ -67,6 +68,12 @@ const JUMP_SECONDS: f64 = 0.1;
 
 /// Faster than any pitch fader or scratch moves through a track.
 const MAX_SPEED: f64 = 4.0;
+
+/// A deck whose place strays further than this from where its last two
+/// places said it would be (seconds of its track) isn't playing steadily:
+/// a scratch, a nudge, a brake. Its place is logged every time the audio
+/// moves it until it plays steadily again, so a rebuild can follow it.
+const UNSTEADY_SECONDS: f64 = 0.01;
 
 /// A deck counts as audible from this channel fader position up.
 const AUDIBLE_VOLUME: f64 = 0.05;
@@ -131,6 +138,47 @@ struct Shared {
     frames: AtomicU64,
     /// Frames lost because the writer fell behind.
     dropped: AtomicU64,
+    /// Each deck's place in its track, stamped with the recorded frame it
+    /// was at, set by the audio thread after every block that moved it.
+    places: [Place; NUM_DECKS],
+}
+
+/// A deck's place and the recorded frame it was at, written by the audio
+/// thread and read by the logger (a sequence lock: odd while writing).
+#[derive(Default)]
+struct Place {
+    seq: AtomicU64,
+    seconds: AtomicU64,
+    frame: AtomicU64,
+}
+
+impl Place {
+    fn write(&self, seconds: f64, frame: u64) {
+        self.seq.fetch_add(1, Ordering::AcqRel);
+        self.seconds.store(seconds.to_bits(), Ordering::Release);
+        self.frame.store(frame, Ordering::Release);
+        self.seq.fetch_add(1, Ordering::AcqRel);
+    }
+
+    /// The place, its frame and its sequence number (0: never written).
+    fn read(&self) -> Option<(f64, u64, u64)> {
+        for _ in 0..8 {
+            let a = self.seq.load(Ordering::Acquire);
+            if a == 0 {
+                return None;
+            }
+            if a % 2 == 1 {
+                std::hint::spin_loop();
+                continue;
+            }
+            let s = f64::from_bits(self.seconds.load(Ordering::Acquire));
+            let f = self.frame.load(Ordering::Acquire);
+            if self.seq.load(Ordering::Acquire) == a {
+                return Some((s, f, a));
+            }
+        }
+        None
+    }
 }
 
 /// The audio thread's end: copies the master pair out while recording.
@@ -143,6 +191,19 @@ impl RecordTap {
     /// Whether the tap is copying: while recording, for the recorder's tap.
     pub(crate) fn is_active(&self) -> bool {
         self.shared.active.load(Ordering::Acquire)
+    }
+
+    /// Deck `deck` is `seconds` into its track at the end of the block of
+    /// `frames` about to be pushed: kept, stamped with that frame, for the
+    /// control log. Wait-free.
+    pub(crate) fn place(&self, deck: usize, seconds: f64, frames: usize) {
+        if !self.shared.active.load(Ordering::Acquire) {
+            return;
+        }
+        if let Some(p) = self.shared.places.get(deck) {
+            let at = self.shared.frames.load(Ordering::Acquire) + frames as u64;
+            p.write(seconds, at);
+        }
     }
 
     /// Copies the first pair of `out` (the master) if recording.
@@ -901,6 +962,23 @@ fn jumped(from: f64, to: f64, dt: f64) -> bool {
     (to - from).abs() > dt * MAX_SPEED + JUMP_SECONDS
 }
 
+/// Whether a deck at `s` seconds into its track at time `t` is where its
+/// last two places said it would be.
+fn steady(last: [Option<(f64, f64, bool)>; 2], s: f64, t: f64) -> bool {
+    match last {
+        [Some((s0, t0, _)), Some((s1, t1, _))] if t1 > t0 && t > t1 => {
+            let speed = (s1 - s0) / (t1 - t0);
+            (s - (s1 + speed * (t - t1))).abs() <= UNSTEADY_SECONDS
+        }
+        _ => true,
+    }
+}
+
+/// A place in a track as logged: to a tenth of a millisecond.
+fn fine(s: f64) -> f64 {
+    (s * 10_000.0).round() / 10_000.0
+}
+
 /// A track on the cue sheet: when it became audible.
 struct CueEntry {
     frame: u64,
@@ -961,6 +1039,12 @@ fn log_controls(
         });
     // Per deck: the place last looked at, when, and when it was last logged.
     let mut place: [Option<(f64, f64, f64)>; NUM_DECKS] = [None; NUM_DECKS];
+    // Per deck: the last two places the audio moved it to (place, time,
+    // logged), to tell steady playing from a scratch.
+    let mut moved: [[Option<(f64, f64, bool)>; 2]; NUM_DECKS] = [[None; 2]; NUM_DECKS];
+    let mut seen_seq: [u64; NUM_DECKS] = [0; NUM_DECKS];
+    let scratching: [Option<ControlHandle>; NUM_DECKS] =
+        std::array::from_fn(|d| registry.get(&deck_group(d), "scratch2_enable"));
     let mut on_deck: [Option<(Loaded, bool)>; NUM_DECKS] = Default::default();
     let mut cues: Vec<CueEntry> = Vec::new();
     let mut last_rescan = Instant::now();
@@ -1012,23 +1096,54 @@ fn log_controls(
         for (d, (position, duration, loaded)) in places.iter().enumerate() {
             if !loaded.get_bool() || duration.get() <= 0.0 {
                 place[d] = None;
+                moved[d] = [None; 2];
                 continue;
             }
-            let s = position.get() * duration.get();
-            let log = match place[d] {
-                None => true,
-                Some((from, seen, logged)) => jumped(from, s, t - seen) || t - logged >= POS_EVERY,
+            // A new place from the audio thread, stamped with the frame
+            // it was at; else the deck's control, stamped now.
+            let (s, t, fresh) = match inner.shared.places[d].read() {
+                Some((s, frame, seq)) if seq != seen_seq[d] => {
+                    seen_seq[d] = seq;
+                    (s, (frame as f64 / rate * 10_000.0).round() / 10_000.0, true)
+                }
+                _ => (position.get() * duration.get(), t, false),
             };
+            let mut unsteady = false;
+            if fresh {
+                let scratch = scratching[d].as_ref().is_some_and(|h| h.get_bool());
+                unsteady = scratch || !steady(moved[d], s, t);
+                if unsteady {
+                    // Where it was before it strayed, if that wasn't logged.
+                    if let Some((before, at, false)) = moved[d][1] {
+                        line(
+                            &mut out,
+                            json!({ "t": at, "pos": { "deck": d + 1, "s": fine(before) } }),
+                        );
+                        if let Some(m) = &mut moved[d][1] {
+                            m.2 = true;
+                        }
+                    }
+                }
+            }
+            let log = unsteady
+                || match place[d] {
+                    None => true,
+                    Some((from, seen, logged)) => {
+                        jumped(from, s, t - seen) || t - logged >= POS_EVERY
+                    }
+                };
             let logged = if log {
-                let s = (s * 1000.0).round() / 1000.0;
                 line(
                     &mut out,
-                    json!({ "t": t, "pos": { "deck": d + 1, "s": s } }),
+                    json!({ "t": t, "pos": { "deck": d + 1, "s": fine(s) } }),
                 );
                 t
             } else {
                 place[d].map_or(t, |p| p.2)
             };
+            if fresh && moved[d][1].is_none_or(|m| t > m.1) {
+                moved[d] = [moved[d][1], Some((s, t, log))];
+            }
             place[d] = Some((s, t, logged));
         }
         for (d, (play, volume)) in decks.iter().enumerate() {
@@ -1300,6 +1415,24 @@ mod tests {
         assert!(logged_indicator("hotcue_12_position"));
         assert!(!logged_indicator("hotcue_x_position"));
         assert!(!logged_indicator("VuMeter"));
+    }
+
+    #[test]
+    fn steady_playing_and_scratches() {
+        let at = |s: f64, t: f64| Some((s, t, true));
+        // Playing at any steady speed follows the last two places.
+        assert!(steady([at(10.0, 1.0), at(10.01, 1.01)], 10.02, 1.02));
+        assert!(steady([at(10.0, 1.0), at(10.012, 1.01)], 10.024, 1.02));
+        assert!(
+            steady([at(10.0, 1.0), at(10.0, 1.01)], 10.0, 1.02),
+            "paused"
+        );
+        // A hand on the platter pulling back, or a brake, doesn't.
+        assert!(!steady([at(10.0, 1.0), at(10.01, 1.01)], 9.99, 1.02));
+        assert!(!steady([at(10.0, 1.0), at(10.01, 1.01)], 10.0, 1.02));
+        // With fewer than two places there's nothing to go by.
+        assert!(steady([None, at(10.0, 1.0)], 3.0, 1.01));
+        assert_eq!(fine(1.234_567), 1.2346);
     }
 
     #[test]

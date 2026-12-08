@@ -93,7 +93,14 @@ enum What {
     Loop { start: f64, end: f64, speed: f64 },
     /// A stretch of the recording itself (a scratch kept).
     Recording,
+    /// A scratch played from the track, through the deck's places as
+    /// logged: (seconds into the recording, seconds into the track).
+    Scratch(Vec<(f64, f64)>),
 }
+
+/// A hard move whose log has a place at least this often (seconds) plays
+/// from the track rather than as a stretch of the recording.
+const FOLLOW_GAP: f64 = 0.05;
 
 /// Builds the tracks from a read log.
 pub fn from_timeline(t: &SetTimeline, audio: &Path, scratches: bool, slots: usize) -> Opened {
@@ -231,6 +238,7 @@ fn reference(audio: &Path, length: f64, tempo: f64, slots: usize) -> Track {
         warp: vec![(0.0, 0.0), (beats, length)],
         start: 0.0,
         gain: 1.0,
+        vinyl: false,
     });
     let mut track = Track::new(REFERENCE, Sound::Audio, vec![None; slots]);
     track.color = Some(REFERENCE_COLOR);
@@ -287,7 +295,20 @@ fn runs(t: &SetTimeline, deck: usize, scratches: bool) -> Vec<Run> {
         .filter(|m| m.deck == deck && m.end > m.start)
     {
         cut(&mut runs, t, deck, m.start, m.end);
-        if scratches {
+        let file = m
+            .track
+            .and_then(|k| t.tracks.get(k))
+            .and_then(|l| l.path.as_ref())
+            .is_some_and(|p| p.exists());
+        if file && m.followed(FOLLOW_GAP) {
+            runs.push(Run {
+                track: m.track.unwrap_or(0),
+                start: m.start,
+                end: m.end,
+                from: m.path[0].1,
+                what: What::Scratch(m.path.clone()),
+            });
+        } else if scratches {
             runs.push(Run {
                 track: m.track.unwrap_or(0),
                 start: m.start,
@@ -378,6 +399,7 @@ fn placed(t: &SetTimeline, deck: usize, run: &Run, audio: &Path, tempo: f64) -> 
         warp,
         start: loop_start,
         gain: 1.0,
+        vinyl: false,
     };
     match run.what {
         What::Play => {
@@ -421,6 +443,18 @@ fn placed(t: &SetTimeline, deck: usize, run: &Run, audio: &Path, tempo: f64) -> 
             p.looped = true;
             p.offset = beat(((run.from - ls) / speed).max(0.0)) % round;
             Some(p)
+        }
+        What::Scratch(ref places) => {
+            let path = lt.and_then(|l| l.path.clone())?;
+            let warp = places
+                .iter()
+                .map(|&(at, s)| (beat(at - run.start), s))
+                .collect();
+            let mut clip = Clip::new(&format!("{name} (scratch)"), length, Vec::new());
+            let mut audio = file(&path, warp, 0.0);
+            audio.vinyl = true;
+            clip.audio = Some(audio);
+            Some(Placed::new(start, length, clip))
         }
         What::Recording => {
             let mut clip = Clip::new(&format!("{name} (scratch)"), length, Vec::new());
@@ -698,6 +732,55 @@ mod tests {
             r#"{"t":100,"end":true}"#,
         ];
         lines.join("\n")
+    }
+
+    #[test]
+    fn a_scratch_logged_every_block_plays_from_the_track() {
+        let dir = std::env::temp_dir().join(format!("odj-scratch-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let song = dir.join("one.wav");
+        std::fs::write(&song, b"").unwrap();
+        let mut lines = vec![
+            r#"{"opendj_recording":1,"started":"2026-12-08T20:00:00Z","audio":"set.wav"}"#
+                .to_string(),
+            r#"{"t":0,"snapshot":{"[Channel1],volume":1}}"#.to_string(),
+            format!(
+                r#"{{"t":0,"load":{{"deck":1,"artist":"A","title":"One","path":{:?},"bpm":120,"key":"8A"}}}}"#,
+                song.display().to_string()
+            ),
+            r#"{"t":0,"c":"[Channel1],play","v":1}"#.to_string(),
+            r#"{"t":0,"pos":{"deck":1,"s":10}}"#.to_string(),
+            r#"{"t":20,"pos":{"deck":1,"s":30}}"#.to_string(),
+            r#"{"t":20,"c":"[Channel1],scratch2_enable","v":1}"#.to_string(),
+        ];
+        // A hand pulls the record back half a second and lets it go, a
+        // place every 10 ms.
+        for k in 1..=50 {
+            let t = 20.0 + k as f64 * 0.01;
+            let s = if k <= 25 {
+                30.0 - k as f64 * 0.02
+            } else {
+                29.5 + (k - 25) as f64 * 0.02
+            };
+            lines.push(format!(r#"{{"t":{t:.2},"pos":{{"deck":1,"s":{s:.2}}}}}"#));
+        }
+        lines.push(r#"{"t":20.5,"c":"[Channel1],scratch2_enable","v":0}"#.to_string());
+        lines.push(r#"{"t":40,"c":"[Channel1],play","v":0}"#.to_string());
+        lines.push(r#"{"t":40,"end":true}"#.to_string());
+        let t = SetTimeline::parse(&lines.join("\n")).expect("log reads");
+        let o = from_timeline(&t, Path::new("/rec/set.wav"), true, 8);
+        let scratch = o.tracks[0]
+            .arrangement
+            .iter()
+            .find(|p| p.clip.audio.as_ref().is_some_and(|a| a.vinyl))
+            .expect("the scratch, from the track");
+        let a = scratch.clip.audio.as_ref().unwrap();
+        assert_eq!(a.path, song);
+        // Where the hand was: back to 29.5 s at 20.25 s, then forward.
+        assert!((scratch.start - 20.0 * 2.0).abs() < 1e-6);
+        assert!((a.place(0.25 * 2.0) - 29.5).abs() < 1e-6, "{:?}", a.warp);
+        assert!((a.place(0.5 * 2.0) - 30.0).abs() < 1e-6);
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]
