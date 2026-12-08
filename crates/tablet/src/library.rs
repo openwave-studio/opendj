@@ -44,7 +44,8 @@ pub fn setup(w: &AppWindow) {
     ui.set_min_width(420.0);
     let tabs = w.global::<SideTabs>();
     tabs.set_tabs(ModelRc::new(VecModel::from(vec![SideTab {
-        name: "Automix".into(),
+        name: "Queue".into(),
+        about: "".into(),
         i: 0,
         on: true,
         pos: 0,
