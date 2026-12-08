@@ -30,6 +30,10 @@ export struct ArrTrack {
     lanes: int,
     // Playing a Session clip instead of the Arrangement.
     off: bool,
+    // Frozen: playing a render of itself, its plug-ins stopped; being
+    // frozen now.
+    frozen: bool,
+    freezing: bool,
 }
 
 export struct ArrClip {
@@ -123,6 +127,7 @@ export component ArrangementView inherits Rectangle {
     callback toggle-mute(int);
     callback toggle-solo(int);
     callback toggle-arm(int);
+    callback freeze(int);
     callback fold(int);
     callback volume(int, float);
     callback add-locator();
@@ -680,6 +685,17 @@ export component ArrangementView inherits Rectangle {
                         background: t.armed ? Theme.arm : Theme.slot;
                         Text { text: "●"; color: t.armed ? Theme.on-text : Theme.dim; font-size: 9px; }
                         TouchArea { clicked => { root.toggle-arm(t.index); } }
+                    }
+                    // Freeze: render the track and stop its plug-ins; again
+                    // to unfreeze.
+                    Rectangle {
+                        width: 20px;
+                        height: 18px;
+                        border-radius: 2px;
+                        background: t.frozen ? Theme.frozen : Theme.slot;
+                        opacity: t.freezing ? 0.5 : 1;
+                        Text { text: "❄"; color: t.frozen ? Theme.on-text : Theme.dim; font-size: 10px; }
+                        TouchArea { clicked => { root.freeze(t.index); } }
                     }
                     // Volume: drag sideways.
                     Rectangle {

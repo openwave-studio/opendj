@@ -54,8 +54,17 @@ as a Studio set (`.odset`).
 **File › Export Audio…** writes the Arrangement as a WAV file (24-bit,
 48 kHz), from the start to the end of the last clip, with a few seconds
 for echoes and reverbs to ring out. Muted tracks, such as the
-Reference, are left out. Tracks with plug-ins are silent in an export for
-now.
+Reference, are left out. Plug-ins play in the export as they do in the
+window (they start first, so an export with many takes a moment to
+begin).
+
+**Freeze a track** with the ❄ button in its header on the Arrangement:
+the track is rendered on its own (its clips, devices and plug-ins, with
+its knob moves) to a file in a "Frozen" folder beside the set, then plays
+that file and its plug-ins stop, which frees the processor for the rest
+of the set. Its fader, pan, sends and mute still work while it is frozen,
+but its clips and devices can't be changed. Press ❄ again to unfreeze it:
+the track comes back as it was, plug-in sounds included.
 
 **File › Export DAWproject…** writes the Arrangement as a `.dawproject`
 file, which Bitwig Studio, Studio One and Cubase open. The tracks, clips

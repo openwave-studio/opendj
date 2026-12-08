@@ -362,12 +362,21 @@ taken); the format is Bitwig's DAWproject (MIT).
   their lanes, clip gain and curve shapes are listed as left out. The
   tests check the XML links up; the output validates against the
   format's `Project.xsd`.
-- **Freeze (planned).** Freezing renders the track alone (its clips,
-  devices and plug-ins, pre-fader, no sends) offline with plug-ins started
-  in their own helpers for the render, to a WAV in the set's folder. The
-  frozen track keeps the original in the set file and plays one audio
-  clip of the render; volume, pan, sends and mute stay live. Unfreezing
-  puts the original back and restarts its plug-ins.
+- **Freeze (built).** The ❄ button in an Arrangement header renders the
+  track alone (its clips, devices, plug-ins and knob lanes; at unity,
+  centred, no sends) through Export Audio's offline render, to a WAV in
+  a `Frozen` folder beside the set (`~/Music/openDJ/Studio/Frozen` for an
+  unsaved set). Offline renders now start the tracks' plug-ins in helpers
+  of their own, wait for them, and give each block as long as it needs
+  (`Studio::patient`), so Export Audio plays plug-ins too. The frozen
+  track (`freeze.rs`) is an audio track playing one clip of the render,
+  warped a bar at a time to the song's seconds; it keeps the original in
+  `Track::frozen`, which the set file saves. Volume and pan (and their
+  lanes), sends, mute and solo stay live. Its Arrangement can't be edited
+  or recorded on. `Controls::replace_track` / `Plugins::replace_track`
+  swap the track in place while the set plays (undo starts over, as for
+  adding a track); unfreezing puts the original back, its mixer as moved
+  while frozen, and its plug-ins start again with their kept sounds.
 - **Take lanes (planned).** Builds on Arrangement Record (6.10): a pass
   over bars that already hold a recording becomes a new take instead of
   replacing it. The track keeps its takes; the comp is the list of

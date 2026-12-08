@@ -536,6 +536,8 @@ pub fn refresh(
             folded,
             lanes: shown.len() as i32,
             off,
+            frozen: c.frozen(t),
+            freezing: crate::freeze::freezing().is_some_and(|n| n == td.name.as_str()),
         });
         overview.push((placed, color));
         y += clip_h + lanes_h;

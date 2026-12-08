@@ -2254,6 +2254,10 @@ export component AppWindow inherits Window {
     callback io-pick(int, int, int);
     // Track, 0 In, 1 Auto, 2 Off.
     callback set-monitor(int, int);
+    // Freeze or unfreeze an Arrangement track; a freeze or unfreeze is
+    // ready to swap in.
+    callback arr-freeze(int);
+    callback arr-freeze-done();
     callback toggle-arm(int);
     callback toggle-mute(int);
     callback toggle-solo(int);
@@ -2648,6 +2652,7 @@ export component AppWindow inherits Window {
                     toggle-mute(t) => { root.toggle-mute(t); }
                     toggle-solo(t) => { root.toggle-solo(t); }
                     toggle-arm(t) => { root.toggle-arm(t); }
+                    freeze(t) => { root.arr-freeze(t); }
                     fold(t) => { root.arr-fold(t); }
                     volume(t, v) => { root.mix(t, 0, v); }
                     add-locator => { root.arr-add-locator(); }

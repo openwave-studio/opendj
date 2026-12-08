@@ -446,7 +446,8 @@ impl Controls {
         }
     }
 
-    pub(crate) fn send(&self, cmd: Command) {
+    /// Sends a command to the audio thread.
+    pub fn send(&self, cmd: Command) {
         let pushed = self.commands.lock().map(|mut q| q.push(cmd).is_ok());
         if !matches!(pushed, Ok(true)) {
             eprintln!("command queue full");
@@ -586,6 +587,80 @@ impl Controls {
         self.send(Command::Audible(crate::engine::audible(&set)));
         drop(set);
         self.tracks_moved(at, false);
+        self.bump();
+        Some(gone)
+    }
+
+    /// Whether track `track` is frozen (see [`crate::freeze`]).
+    pub fn frozen(&self, track: usize) -> bool {
+        self.set
+            .lock()
+            .is_ok_and(|s| s.get(track).is_some_and(|t| t.frozen.is_some()))
+    }
+
+    /// Puts `track` in place of track `at` while the set plays (a track
+    /// frozen or unfrozen) and returns the one it replaced. Undo starts
+    /// over.
+    pub fn replace_track(&self, at: usize, mut track: Track, rate: f64) -> Option<Track> {
+        let mut set = self.set.lock().ok()?;
+        if at >= set.len() {
+            return None;
+        }
+        let color = track
+            .color
+            .or(set[at].color)
+            .unwrap_or_else(|| crate::als::color(at));
+        track.color = Some(color);
+        store(&self.mix[at][0], track.volume.unwrap_or(UNITY));
+        store(&self.mix[at][1], track.pan);
+        store(&self.mix[at][2], track.sends[0]);
+        store(&self.mix[at][3], track.sends[1]);
+        let params = track
+            .params
+            .unwrap_or_else(|| sound::default_params(track.sound));
+        for (k, v) in params.iter().enumerate() {
+            store(&self.params[at][k], *v);
+        }
+        let column = crate::engine::NewTrack::new(&track, rate);
+        let mut gone = std::mem::replace(&mut set[at], track.clone());
+        if let Ok(mut chains) = self.chains.lock() {
+            if let Some(c) = chains.get_mut(at) {
+                gone.devices = std::mem::replace(c, track.devices.clone());
+            }
+        }
+        if let Ok(mut io) = self.io.lock() {
+            if let Some(i) = io.get_mut(at) {
+                gone.io = std::mem::replace(i, track.io.clone());
+            }
+        }
+        if let Ok(mut tracks) = self.tracks.write() {
+            let list = Arc::make_mut(&mut tracks);
+            if let Some(info) = list.get_mut(at) {
+                *info = TrackInfo::of(&track, color);
+            }
+        }
+        // Out and in again: the audio thread swaps the column.
+        let mut without = set.clone();
+        without.remove(at);
+        self.send(Command::RemoveTrack {
+            at,
+            program: Program::compile(&without),
+        });
+        self.send(Command::AddTrack {
+            at,
+            track: column,
+            program: Program::compile(&set),
+        });
+        self.send(Command::Audible(crate::engine::audible(&set)));
+        drop(set);
+        if let Ok(mut rec) = self.recording.lock() {
+            if rec.as_ref().is_some_and(|r| r.track == at) {
+                *rec = None;
+            }
+        }
+        if let Ok(mut undo) = self.undo.lock() {
+            *undo = History::default();
+        }
         self.bump();
         Some(gone)
     }
@@ -1064,7 +1139,8 @@ impl Controls {
         let Ok(mut set) = self.set.lock() else {
             return false;
         };
-        if track >= set.len() {
+        // A frozen track plays its render: unfreeze it to edit.
+        if track >= set.len() || set[track].frozen.is_some() {
             return false;
         }
         self.checkpoint(&set, Edit::Arrangement(track));
@@ -1271,7 +1347,7 @@ impl Controls {
         let Some(info) = tracks.get(track) else {
             return false;
         };
-        if info.sound == Sound::Audio || scene >= SCENES {
+        if info.sound == Sound::Audio || scene >= SCENES || self.frozen(track) {
             return false;
         }
         let new = !self.has_clip(track, scene);
