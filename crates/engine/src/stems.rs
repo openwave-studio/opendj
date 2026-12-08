@@ -1088,6 +1088,9 @@ fn start_worker() -> Result<(), String> {
         .get_or_init(|| {
             std::thread::Builder::new()
                 .name("stem-separation".into())
+                // The models' deep call chains (unoptimised builds, the
+                // GPU set-up on a phone or tablet) outgrow the 2 MB default.
+                .stack_size(16 * 1024 * 1024)
                 .spawn(separate_queued)
                 .map(|_| ())
                 .map_err(|e| e.to_string())
