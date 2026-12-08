@@ -758,7 +758,9 @@ mod tests {
         let bpm: f32 = std::env::var("OPENDJ_FX_BPM").map_or(125.0, |b| b.parse().unwrap());
         let bytes = std::fs::read(input).unwrap();
         let x: Vec<[f32; 2]> = bytes
-            .chunks_exact(8)
+            .as_chunks::<8>()
+            .0
+            .iter()
             .map(|c| {
                 let f = |b: &[u8]| f32::from_le_bytes(b.try_into().unwrap());
                 [f(&c[..4]), f(&c[4..])]
