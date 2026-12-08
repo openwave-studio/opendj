@@ -484,6 +484,7 @@ impl Gpu {
         flags: bool,
         tracks: &[Option<Arc<Track>>; NUM_DECKS],
         decks: &Decks,
+        wave_scale: f32,
         scale: f32,
     ) {
         let gpu = match &self.live_tracks[d] {
@@ -539,7 +540,7 @@ impl Gpu {
             &self.queue,
             &self.renderer,
             Some(&frame),
-            scale,
+            wave_scale,
         );
         self.overview[d].set_track(&self.device, &self.renderer, None);
         self.overview[d].render(&self.device, &self.queue, &self.renderer, None, scale);
@@ -571,9 +572,25 @@ impl Gpu {
             }
         }
         let scale = app.window().scale_factor();
-        let px = |l: f32| (l * scale).round().max(1.0) as u32;
-        let (ww, wh) = (px(app.get_waveform_width()), px(app.get_waveform_height()));
-        let (ow, oh) = (px(app.get_overview_width()), px(app.get_overview_height()));
+        // At Low quality the large waveforms draw at one pixel per point,
+        // and the window scales them up.
+        let quality = crate::wave_quality::quality();
+        let wave_scale = match quality {
+            opendj_waveform::Quality::Low => scale.min(1.0),
+            opendj_waveform::Quality::High => scale,
+        };
+        let px = |l: f32, s: f32| (l * s).round().max(1.0) as u32;
+        let (ww, wh) = (
+            px(app.get_waveform_width(), wave_scale),
+            px(app.get_waveform_height(), wave_scale),
+        );
+        let (ow, oh) = (
+            px(app.get_overview_width(), scale),
+            px(app.get_overview_height(), scale),
+        );
+        for v in self.scrolling.iter_mut().chain(self.overview.iter_mut()) {
+            v.set_quality(quality);
+        }
         let now = Instant::now();
         let mut changed = !self.images_set;
         self.moving = false;
@@ -880,7 +897,7 @@ impl Gpu {
                 self.samples[d] = None;
                 self.scrolling[d].set_samples(None);
                 let leader = leader.map(|l| (l, clocks[l].0));
-                self.draw_live(d, w, leader, show_flags, tracks, decks, scale);
+                self.draw_live(d, w, leader, show_flags, tracks, decks, wave_scale, scale);
                 continue;
             }
             // The overview's phrase bar, or the scrolling waveform's flags.
@@ -919,9 +936,9 @@ impl Gpu {
             };
             self.samples[d] = samples.clone();
             self.scrolling[d].set_samples(samples.map(|s| s as Arc<dyn opendj_waveform::Samples>));
-            for (view, frame) in [
-                (&mut self.scrolling[d], scrolling_frame.as_ref()),
-                (&mut self.overview[d], overview_frame.as_ref()),
+            for (view, frame, scale) in [
+                (&mut self.scrolling[d], scrolling_frame.as_ref(), wave_scale),
+                (&mut self.overview[d], overview_frame.as_ref(), scale),
             ] {
                 view.set_track(&self.device, &self.renderer, gpu_track.as_ref());
                 view.render(&self.device, &self.queue, &self.renderer, frame, scale);

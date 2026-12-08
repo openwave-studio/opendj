@@ -24,6 +24,17 @@ pub use wgpu;
 
 pub const TEXTURE_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba8Unorm;
 
+/// How much a view draws (see [`WaveformView::set_quality`]).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Quality {
+    /// Everything.
+    #[default]
+    High,
+    /// The summary only, for slow graphics: no close-up wave from the
+    /// samples, and RGB without its white attacks.
+    Low,
+}
+
 /// How the waveform is coloured.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum Style {
@@ -476,6 +487,7 @@ struct Params {
     /// Each glyph's advance in the text atlas, in atlas pixels: the digits,
     /// then [`KEY_GLYPHS`].
     glyph_advance: [[f32; 4]; 6],
+    quality: [f32; 4],
 }
 
 /// The colours [`MarkKind::Level`]'s `color` 1 to 8 picks, as sRGB hex.
@@ -1104,6 +1116,7 @@ pub struct WaveformView {
     /// read by the picture (scrolling views; 1×1 on overviews); made on
     /// the first frame.
     columns: Option<ColumnTextures>,
+    quality: Quality,
 }
 
 /// A view's column textures (see `columns` in the shader).
@@ -1171,6 +1184,7 @@ impl WaveformView {
             detail_texture,
             detail_upload: Vec::new(),
             columns: None,
+            quality: Quality::High,
         }
     }
 
@@ -1180,6 +1194,11 @@ impl WaveformView {
     /// the view's [`GpuTrack`] was made from.
     pub fn set_samples(&mut self, samples: Option<Arc<dyn Samples>>) {
         self.detail.set_samples(samples);
+    }
+
+    /// How much to draw: [`Quality::Low`] for slow graphics.
+    pub fn set_quality(&mut self, quality: Quality) {
+        self.quality = quality;
     }
 
     pub fn set_style(&mut self, style: Style) {
@@ -1406,6 +1425,7 @@ impl WaveformView {
             key_value: [[0; 4]; MAX_KEYS / 4],
             key_count: [0; 4],
             glyph_advance: renderer.digits.glyphs,
+            quality: [f32::from(self.quality == Quality::Low), 0.0, 0.0, 0.0],
         };
         if self.mode == Mode::Scrolling && self.live {
             match self.live_look {
@@ -1663,6 +1683,7 @@ impl WaveformView {
         let w = params.bins_per_pixel;
         let Some(top) = top.filter(|_| {
             self.mode == Mode::Scrolling
+                && self.quality == Quality::High
                 && !self.live
                 && self.style != Style::Bands
                 && !stems

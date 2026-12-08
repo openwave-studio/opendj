@@ -18,7 +18,7 @@ use std::sync::Arc;
 use std::time::Instant;
 
 use opendj_waveform::{
-    steady_grid, wgpu, Frame, GpuTrack, Mode, Palette, PhraseKind, Samples, Style,
+    steady_grid, wgpu, Frame, GpuTrack, Mode, Palette, PhraseKind, Quality, Samples, Style,
     WaveformRenderer, WaveformView,
 };
 
@@ -33,6 +33,7 @@ const SLICES_PER_SECOND: f64 = 1000.0;
 struct Layout {
     name: &'static str,
     views: Vec<(Mode, Style, u32, u32, f64)>,
+    quality: Quality,
 }
 
 fn layouts() -> Vec<Layout> {
@@ -43,20 +44,36 @@ fn layouts() -> Vec<Layout> {
         views.extend([(Mode::Overview, style, 940, 40, SECONDS); 4]);
         views
     };
-    let mut two_close = vec![(Mode::Scrolling, Style::Rgb, 1920, 220, 1.0); 2];
-    two_close.extend([(Mode::Overview, Style::Rgb, 940, 48, SECONDS); 2]);
+    let two_close = || {
+        let mut views = vec![(Mode::Scrolling, Style::Rgb, 1920, 220, 1.0); 2];
+        views.extend([(Mode::Overview, Style::Rgb, 940, 48, SECONDS); 2]);
+        views
+    };
     vec![
         Layout {
             name: "4 decks RGB",
             views: four(Style::Rgb),
+            quality: Quality::High,
         },
         Layout {
             name: "4 decks 3-Band",
             views: four(Style::Bands),
+            quality: Quality::High,
         },
         Layout {
             name: "2 decks RGB close-up",
-            views: two_close,
+            views: two_close(),
+            quality: Quality::High,
+        },
+        Layout {
+            name: "4 decks RGB Low",
+            views: four(Style::Rgb),
+            quality: Quality::Low,
+        },
+        Layout {
+            name: "2 decks RGB close-up Low",
+            views: two_close(),
+            quality: Quality::Low,
         },
     ]
 }
@@ -93,6 +110,7 @@ fn main() {
             .map(|&(mode, style, w, h, seconds)| {
                 let mut view = WaveformView::new(&device, mode, w, h);
                 view.set_style(style);
+                view.set_quality(layout.quality);
                 view.set_palette(match style {
                     Style::Bands => Palette::bands(0),
                     _ => Palette::rgb(0),

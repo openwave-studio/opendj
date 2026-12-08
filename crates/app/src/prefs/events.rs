@@ -503,6 +503,12 @@ impl Prefs {
                     }
                 }
             }
+            crate::wave_quality::KEY => {
+                crate::wave_quality::choose(index);
+                if let Some(app) = self.app.upgrade() {
+                    app.window().request_redraw();
+                }
+            }
             "track_color" => {
                 if let Some(app) = self.app.upgrade() {
                     app.global::<crate::ColumnUi>()
