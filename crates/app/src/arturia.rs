@@ -23,8 +23,6 @@ pub struct Found {
     /// The instrument folder it is in ("Mini V4", "Pigments"): the
     /// plugin's own name.
     pub folder: String,
-    /// Made for Analog Lab too, which plays the other instruments' sounds.
-    pub analog_lab: bool,
     /// Its sound type, as `crate::presets::TYPES` names it.
     pub types: Vec<String>,
     /// The library's own type and sub-type, as it writes them ("Keys",
@@ -87,14 +85,13 @@ pub fn read(dir: &Path) -> Result<Vec<Found>, String> {
                     r.get::<_, String>(1)?,
                     r.get::<_, String>(2)?,
                     r.get::<_, i64>(3)?,
-                    r.get::<_, i64>(4)?,
+                    r.get::<_, String>(4)?,
                     r.get::<_, String>(5)?,
-                    r.get::<_, String>(6)?,
                 ))
             })
             .map_err(err)?;
         for row in rows.flatten() {
-            let (id, name, file, liked, analog_lab, kind, subtype) = row;
+            let (id, name, file, liked, kind, subtype) = row;
             let Some((folder, path)) = locate(dir, &file) else {
                 continue;
             };
@@ -103,7 +100,6 @@ pub fn read(dir: &Path) -> Result<Vec<Found>, String> {
                 name,
                 path,
                 folder,
-                analog_lab: analog_lab != 0,
                 types: sound_types(&kind),
                 arturia_type: kind,
                 arturia_subtype: subtype,
@@ -317,7 +313,7 @@ mod tests {
         let tines = &found[1];
         assert_eq!(tines.types, ["Electric Piano"]);
         assert_eq!(tines.styles, ["Punchy"]);
-        assert!(tines.analog_lab && !tines.liked);
+        assert!(!tines.liked);
         let _ = std::fs::remove_dir_all(dir);
     }
 
