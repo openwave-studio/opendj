@@ -10,16 +10,15 @@ openDJ is in beta. The latest release is **v0.9.7**; v0.9.8 is next, and a night
 
 ## What's in it
 
-- **Decks**: two or four, with 16 hot cues, loops, slicer, slip, sync, key lock and key shift, a phrase bar, and smooth GPU waveforms. Layouts for 2-Deck, 4-Deck, Prep and Player.
-- **Mixer and effects**: 3-band EQ, Color FX on the filter, a beat-locked FX bar, Remix FX, and your own CLAP, VST3 and Audio Unit plugins.
-- **Stems** on every track: instant stems on load, high quality ones in the background, with a stems bar on the deck.
-- **Automix** that mixes through a list for you, run from the app or from your phone.
-- **Library**: your music folders with stages (Inbox, In Prep, Play Ready), crates, playlists, smart lists, tag groups, batch editing and forgiving search, plus **Library Health** to fix missing files, duplicates and poor tags.
-- **Imports** from rekordbox, VirtualDJ, Traktor, Mixxx, djay Pro and the Music app with your cues, grids and lists; exports to Engine DJ USB, rekordbox XML and playlist files.
-- **Jam**: play instruments, a Groove Box drum machine, the sampler, a looper, Pure Data patches and hardware synths right on the decks.
-- **openDJ Studio**: a companion app for making music, with a piano roll, MIDI recording and Push 2 support. Your recorded sets open in it as arrangements.
-- **Record and broadcast**: record your mix, export it for Mixcloud, or stream to Icecast and Shoutcast with a loudness meter and an OBS overlay.
-- **Your way**: an accent color, light mode, keyboard shortcuts you can change, a command line and MCP server for library work, OSC, MIDI clock and Ableton Link.
+- **Decks and mixer**: two or four decks, sync, loops, pads and effects, with smooth waveforms and your own plugins.
+- **Stems** on every track, ready as soon as it loads.
+- **Automix** that mixes through a list for you.
+- **Library** that keeps your music tidy, with Library Health to fix missing files, duplicates and tags.
+- **Imports** from the DJ apps you already use, keeping your cues, grids and lists, and exports to USB for club gear.
+- **Jam**: play instruments, drum machines, samples and loops alongside your tracks.
+- **openDJ Studio**: a companion app for making music, which opens your recorded sets.
+- **Record and stream** your mixes.
+- **Make it yours** with add-ons, skins, scripts and an accent color.
 
 See every feature on [opendj.app/features](https://opendj.app/features/), or
 [make your own](https://opendj.app/make/) add-on, skin or DJ app on openDJ.
