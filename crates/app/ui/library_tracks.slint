@@ -3,7 +3,7 @@ import { BrowserFocus, BrowserPane } from "browser_focus.slint";
 import { LineEdit } from "line_edit.slint";
 import { ListView, ScrollView } from "scroll.slint";
 import { Theme, EdgeLine } from "theme.slint";
-import { HoverTip } from "controls.slint";
+import { TipWatch } from "controls.slint";
 import { FilterBar, FilterUi, LeavePrompt, SaveListPopup, SuggestionList } from "filters.slint";
 import { TourMark } from "tourmark.slint";
 import { MatchMenu, MenuBackground, MenuLine, MenuSeparator, TrackMenu } from "library_menus.slint";
@@ -228,7 +228,6 @@ component PlayedCheck inherits Rectangle {
     in property <string> played;
     in property <bool> selected;
     callback clicked();
-    property <bool> tip-mine;
     width: 16px;
     height: 16px;
     Image {
@@ -239,26 +238,8 @@ component PlayedCheck inherits Rectangle {
     }
     cta := TouchArea {
         clicked => { root.clicked(); }
-        changed has-hover => {
-            if !self.has-hover && tip-mine {
-                tip-mine = false;
-                HoverTip.shown = false;
-            }
-        }
     }
-    Timer {
-        interval: 400ms;
-        running: cta.has-hover && !tip-mine;
-        triggered => {
-            tip-mine = true;
-            HoverTip.title = "Played " + played;
-            HoverTip.body = "In this session";
-            HoverTip.right-aligned = false;
-            HoverTip.x = root.absolute-position.x;
-            HoverTip.y = root.absolute-position.y + root.height + 6px;
-            HoverTip.shown = true;
-        }
-    }
+    TipWatch { hovered: cta.has-hover; pressed: cta.pressed; title: "Played " + played; }
 }
 
 component HeaderCell inherits Rectangle {

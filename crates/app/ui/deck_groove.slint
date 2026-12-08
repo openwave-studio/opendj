@@ -1,6 +1,6 @@
 // The Groove Box deck: tracks, voices, pads, fills and tempo.
 import { Theme } from "theme.slint";
-import { ControlFader, ControlKnob, Controls } from "controls.slint";
+import { ControlFader, ControlKnob, Controls, TipWatch } from "controls.slint";
 import { ArcKnob, MenuTitle, SegmentBar, StepperPill } from "pills.slint";
 import { ListView, ScrollView } from "scroll.slint";
 import { GroovePreset } from "deck_presets.slint";
@@ -268,15 +268,7 @@ component GrooveTrack inherits HorizontalLayout {
                 }
             }
         }
-        if ita.has-hover: Rectangle {
-            x: 4px;
-            y: -self.height - 2px;
-            width: tip.preferred-width + 12px;
-            height: 18px;
-            border-radius: Theme.corner(4px);
-            background: Theme.panel-raised;
-            tip := Text { text: sound-name + (locked ? " (locked)" : "") + " · right-click for variations"; color: Theme.text; font-size: 10px; }
-        }
+        TipWatch { hovered: ita.has-hover; pressed: ita.pressed; title: sound-name + (locked ? " (locked)" : ""); }
     }
     for s in 16: Rectangle {
         property <bool> on: mod(floor(bits / pow(2, s)), 2) >= 1;
@@ -356,14 +348,7 @@ component GrooveKickKey inherits Rectangle {
         horizontal-alignment: center;
     }
     kkta := TouchArea { mouse-cursor: pointer; clicked => { Controls.set-value(index, mod(choice + 1, 3)); } }
-    if kkta.has-hover: Rectangle {
-        y: -self.height - 2px;
-        width: 210px;
-        height: 30px;
-        border-radius: Theme.corner(4px);
-        background: Theme.panel-raised;
-        Text { text: "Tune the kick to the playing track's key\n(its root or fifth). Click to change."; color: Theme.text; font-size: 10px; horizontal-alignment: center; }
-    }
+    TipWatch { hovered: kkta.has-hover; pressed: kkta.pressed; title: "Kick follows the key"; }
 }
 
 // The Groove Box's tempo in the top bar: lit while it follows the mix.

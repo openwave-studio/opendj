@@ -10,7 +10,7 @@
 // tooltip. The FX button in the top bar shows and hides the bar.
 import { Theme } from "theme.slint";
 import { TourMark } from "tourmark.slint";
-import { ControlButton, Controls, HoverTip, PickupDot, PickupGhost, TipWatch } from "controls.slint";
+import { ControlButton, Controls, PickupDot, PickupGhost, TipWatch } from "controls.slint";
 import { EffectList, EffectMenu } from "deck.slint";
 import { MapMark } from "mapmark.slint";
 import { FxDisplay } from "plugin_display.slint";
@@ -38,7 +38,7 @@ component BeatChooser inherits StepperPill {
             vertical-alignment: center;
         }
         beat-hover := TouchArea { }
-        TipWatch { hovered: beat-hover.has-hover; title: "Beats"; body: "How long the effect's beat is"; }
+        TipWatch { hovered: beat-hover.has-hover; pressed: beat-hover.pressed; title: "Beat length"; }
     }
 }
 
@@ -109,7 +109,7 @@ component ParamSlider inherits Rectangle {
             accept
         }
     }
-    TipWatch { hovered: touch.has-hover && !touch.pressed; title: root.name; }
+    TipWatch { hovered: touch.has-hover; pressed: touch.pressed; title: root.name; }
 }
 
 // D/W as an arc: a thick ring, filled in the tint as far as it is turned.
@@ -140,7 +140,7 @@ component DwKnob inherits Rectangle {
             accept
         }
     }
-    TipWatch { hovered: ta.has-hover && !ta.pressed; title: "D/W"; body: "Dry/wet: how much of the effect you hear"; }
+    TipWatch { hovered: ta.has-hover; pressed: ta.pressed; title: "Dry/wet"; }
 }
 
 // One effect: the effect chooser on top, ON, beats or slider and D/W under it.
@@ -176,7 +176,7 @@ component BandBars inherits Rectangle {
         mouse-cursor: pointer;
         clicked => { list.show(); }
     }
-    TipWatch { hovered: ta.has-hover; title: "Band"; body: "The bands the effect works on"; }
+    TipWatch { hovered: ta.has-hover; pressed: ta.pressed; title: "Effect bands"; }
     MapMark { key: root.fx + ",band"; }
     list := PopupWindow {
         x: 0px;
@@ -655,7 +655,7 @@ component ReleaseButton inherits Rectangle {
             }
         }
     }
-    TipWatch { hovered: ta.has-hover && !root.firing; title: "Release · " + (mode == 1 ? "Brake" : mode == 2 ? "Spin" : mode == 3 ? "Cut" : "Echo"); body: "Hold to let go of every effect. Right-click: how it lets go"; }
+    TipWatch { hovered: ta.has-hover && !root.firing; title: "Release all FX"; key: mode == 1 ? "Brake" : mode == 2 ? "Spin" : mode == 3 ? "Cut" : "Echo"; }
     MapMark { key: "[Master],fx_release"; }
     list := PopupWindow {
         x: 0px;

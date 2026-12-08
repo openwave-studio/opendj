@@ -5,7 +5,7 @@ import { Theme } from "theme.slint";
 import { ListRow, TitledList } from "pills.slint";
 import { GridEditIcon, GridEditorUi, StemsUi } from "grid_editor.slint";
 import { TourMark } from "tourmark.slint";
-import { Controls, VuMeter, ControlKnob, HoverTip, ViewSegment } from "controls.slint";
+import { Controls, VuMeter, ControlKnob, TipWatch, ViewSegment } from "controls.slint";
 import { AudioSettings, ModeIcon } from "mixer.slint";
 import { MasterPanel, MicPanel, OnAirPanel, BroadcastState, AirTime } from "toppanels.slint";
 import { WaveHeightList } from "wave_height.slint";
@@ -22,10 +22,8 @@ export component FooterButton inherits Rectangle {
     // Drawn instead of `icon` while lit.
     in property <image> lit-icon: icon;
     in property <bool> lit;
-    // Named in a tooltip beside it after a moment's hover.
+    // Named in a tooltip after a moment's hover.
     in property <string> tip;
-    in property <string> tip-body;
-    property <bool> tip-mine;
     callback clicked();
     property <color> ink: lit ? Theme.accent : ta.has-hover ? Theme.text : Theme.text-dim;
     width: 34px;
@@ -35,26 +33,8 @@ export component FooterButton inherits Rectangle {
     Image { width: 18px; height: 18px; source: lit ? lit-icon : icon; colorize: ink; }
     ta := TouchArea {
         clicked => { root.clicked(); }
-        changed has-hover => {
-            if !self.has-hover && tip-mine {
-                tip-mine = false;
-                HoverTip.shown = false;
-            }
-        }
     }
-    Timer {
-        interval: 600ms;
-        running: tip != "" && ta.has-hover && !tip-mine;
-        triggered => {
-            tip-mine = true;
-            HoverTip.title = tip;
-            HoverTip.body = tip-body;
-            HoverTip.right-aligned = false;
-            HoverTip.x = root.absolute-position.x + root.width + 6px;
-            HoverTip.y = root.absolute-position.y - 8px;
-            HoverTip.shown = true;
-        }
-    }
+    TipWatch { hovered: ta.has-hover; pressed: ta.pressed; title: root.tip; }
 }
 
 // MIC: puts the microphone on (`[Microphone],talkover`), lit amber while it
@@ -70,7 +50,7 @@ export component MicButton inherits ViewSegment {
     property <bool> on: Controls.value(on-index, Controls.tick) > 0;
     property <bool> configured: Controls.value(Controls.resolve("[Microphone]", "input_configured"), Controls.tick) > 0;
     pad: 9px;
-    tip: "Mic (right-click for its settings)";
+    tip: "Mic";
     clicked => { Controls.toggle(on-index); }
     right-clicked => { panel.show(); }
     // A microphone on a stand, in the mic colour while it's on.
@@ -610,7 +590,7 @@ export component WaveformsButton inherits ViewSegment {
     in property <int> fits: 10;
     callback changed-to(on: bool);
     lit: on;
-    tip: "Waveforms (right-click for size and look)";
+    tip: "Waveforms";
     property <int> requests: WaveLook.open-requests;
     changed requests => { sizes.show(); }
     clicked => {

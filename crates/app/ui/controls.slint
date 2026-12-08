@@ -386,6 +386,94 @@ export component HeadphoneIcon inherits Rectangle {
     }
 }
 
+// The app's one tooltip, shown above everything else (see HoverTipView in
+// the main window): a short name in one line, with the key that does the
+// same in grey, centred under the control (above it near the window's
+// bottom). Controls show it through TipWatch.
+export global HoverTip {
+    in-out property <bool> shown;
+    in-out property <string> title;
+    // The keyboard shortcut, e.g. "D"; empty for none.
+    in-out property <string> key;
+    // The control's middle and its top and bottom edges, in window
+    // coordinates.
+    in-out property <length> x;
+    in-out property <length> top;
+    in-out property <length> bottom;
+    // A tip was shown a moment ago: the next one comes at once, as the
+    // pointer moves along a row of controls.
+    in-out property <bool> warm;
+    out property <duration> delay: warm ? 60ms : 600ms;
+    public function show(title: string, key: string, x: length, top: length, bottom: length) {
+        self.title = title;
+        self.key = key;
+        self.x = x;
+        self.top = top;
+        self.bottom = bottom;
+        self.warm = true;
+        self.shown = true;
+    }
+    public function hide() {
+        self.shown = false;
+    }
+}
+
+// Shows the tooltip for the control it covers after a moment's hover. It
+// fills its parent, which must not be a layout.
+export component TipWatch inherits Rectangle {
+    in property <bool> hovered;
+    // A press hides the tip until the pointer leaves and comes back.
+    in property <bool> pressed;
+    in property <string> title;
+    in property <string> key;
+    property <bool> mine;
+    property <bool> done;
+    changed hovered => {
+        if !self.hovered {
+            self.done = false;
+            if self.mine {
+                self.mine = false;
+                HoverTip.hide();
+            }
+        }
+    }
+    changed pressed => {
+        if self.pressed {
+            self.done = true;
+            if self.mine {
+                self.mine = false;
+                HoverTip.hide();
+            }
+        }
+    }
+    changed title => {
+        if self.mine && HoverTip.shown {
+            HoverTip.title = self.title;
+        }
+    }
+    Timer {
+        interval: HoverTip.delay;
+        running: root.title != "" && root.hovered && !root.pressed && !root.done && !root.mine;
+        triggered => {
+            root.mine = true;
+            HoverTip.show(root.title, root.key, root.absolute-position.x + root.width / 2,
+                root.absolute-position.y, root.absolute-position.y + root.height);
+        }
+    }
+}
+
+// The tooltip's chip, for the few places that draw their own (a popup
+// menu, which sits above HoverTipView, or another window): the same grey
+// as the knob callout, no outline.
+export component TipChip inherits Rectangle {
+    background: Theme.n-2a2b2e;
+    border-radius: Theme.corner(6px);
+    drop-shadow-blur: 10px;
+    drop-shadow-offset-y: 3px;
+    drop-shadow-color: Theme.s-000000a0;
+    @children
+}
+
 // Flat dark button with a thin border. When its light is on, the label and
 // border take the tint.
 export component ControlButton inherits Rectangle {
@@ -421,12 +509,10 @@ export component ControlButton inherits Rectangle {
     // Pressed instead while Shift is held, as a momentary push (Shift+SYNC
     // syncs once).
     in property <string> shift-key;
-    // A tip shown after hovering a moment, as on key lock; none when the
-    // title is empty.
-    in property <string> tip-title;
-    in property <string> tip-body;
-    in property <bool> tip-right-aligned: false;
-    property <bool> tip-mine;
+    // Its tooltip (see TipWatch), and the key that does the same; none
+    // when empty.
+    in property <string> tip;
+    in property <string> tip-key;
     // A right-click, for a button with a menu (SYNC's quantize).
     callback right-clicked();
     property <int> shift-index: shift-key == "" ? -1 : Controls.resolve(group, shift-key);
@@ -494,26 +580,8 @@ export component ControlButton inherits Rectangle {
                 Controls.toggle(index);
             }
         }
-        changed has-hover => {
-            if !self.has-hover && tip-mine {
-                tip-mine = false;
-                HoverTip.shown = false;
-            }
-        }
     }
-    Timer {
-        interval: 600ms;
-        running: tip-title != "" && touch.has-hover && !tip-mine;
-        triggered => {
-            tip-mine = true;
-            HoverTip.title = tip-title;
-            HoverTip.body = tip-body;
-            HoverTip.right-aligned = tip-right-aligned;
-            HoverTip.x = root.absolute-position.x + (tip-right-aligned ? root.width : 0px);
-            HoverTip.y = root.absolute-position.y + root.height + 6px;
-            HoverTip.shown = true;
-        }
-    }
+    TipWatch { hovered: touch.has-hover; pressed: touch.pressed; title: root.tip; key: root.tip-key; }
     TourMark { id: root.tour-id; }
     MapMark { key: root.group + "," + root.key; }
 }
@@ -926,47 +994,6 @@ export component StereoMeter inherits HorizontalLayout {
     VuMeter { group: group; key: "VuMeterR"; width: 4px; }
 }
 
-// A tooltip shown above everything else (see HoverTipView in the main
-// window): a title and a line or two, next to the point it was asked for.
-export global HoverTip {
-    in-out property <bool> shown;
-    in-out property <string> title;
-    in-out property <string> body;
-    // Where it goes, in window coordinates: its top left corner, or its
-    // top right one when right-aligned.
-    in-out property <bool> right-aligned;
-    in-out property <length> x;
-    in-out property <length> y;
-}
-
-// Names the control it covers in a tooltip after a moment's hover, as the
-// labels it replaces did. It fills its parent, which must not be a layout.
-export component TipWatch inherits Rectangle {
-    in property <bool> hovered;
-    in property <string> title;
-    in property <string> body;
-    property <bool> mine;
-    changed hovered => {
-        if !self.hovered && self.mine {
-            self.mine = false;
-            HoverTip.shown = false;
-        }
-    }
-    Timer {
-        interval: 600ms;
-        running: root.title != "" && root.hovered && !root.mine;
-        triggered => {
-            root.mine = true;
-            HoverTip.title = root.title;
-            HoverTip.body = root.body;
-            HoverTip.right-aligned = false;
-            HoverTip.x = root.absolute-position.x;
-            HoverTip.y = root.absolute-position.y + root.height + 6px;
-            HoverTip.shown = true;
-        }
-    }
-}
-
 // One part of a grouped top bar pill (the view pill, the status pill): an
 // icon or a short word, grey while off and white on a lighter fill while
 // on. Click and right-click are its own; `tip` names it after a moment.
@@ -1004,7 +1031,7 @@ export component ViewSegment inherits Rectangle {
         alignment: center;
         @children
     }
-    TipWatch { hovered: seg-ta.has-hover && !seg-ta.pressed; title: root.tip; }
+    TipWatch { hovered: seg-ta.has-hover; pressed: seg-ta.pressed; title: root.tip; }
 }
 
 // The thin line between two segments of a grouped pill.
@@ -1030,23 +1057,27 @@ export component SegmentPill inherits Rectangle {
 }
 
 export component HoverTipView inherits Rectangle {
+    // The last tip went a moment ago: the next one waits again.
+    Timer {
+        interval: 500ms;
+        running: HoverTip.warm && !HoverTip.shown;
+        triggered => { HoverTip.warm = false; }
+    }
     if HoverTip.shown: Rectangle {
-        x: HoverTip.x - root.absolute-position.x - (HoverTip.right-aligned ? self.width : 0px);
-        y: HoverTip.y - root.absolute-position.y;
-        width: tip.preferred-width;
-        height: tip.preferred-height;
-        background: Theme.n-0b0b0c;
-        border-radius: Theme.corner(4px);
-        border-width: 1px;
-        border-color: Theme.n-6a6a70;
-        drop-shadow-blur: 8px;
-        drop-shadow-color: Theme.s-000000a0;
-        tip := VerticalLayout {
-            padding: 8px;
-            spacing: 2px;
-            if HoverTip.title != "": Text { text: HoverTip.title; color: Theme.text; font-size: 12px; font-weight: 700; }
-            if HoverTip.body != "": Text { text: HoverTip.body; color: HoverTip.title != "" ? Theme.text-dim : Theme.text; font-size: 12px; }
-        }
+        property <bool> above: HoverTip.bottom + 6px + self.height > root.absolute-position.y + root.height - 4px;
+        x: clamp(HoverTip.x - self.width / 2 - root.absolute-position.x, 4px, max(4px, root.width - self.width - 4px));
+        y: (above ? HoverTip.top - 6px - self.height : HoverTip.bottom + 6px) - root.absolute-position.y;
+        width: tip-row.preferred-width;
+        height: max(24px, tip-row.preferred-height);
+        TipChip { tip-row := HorizontalLayout {
+            padding-left: 9px;
+            padding-right: 9px;
+            padding-top: 4px;
+            padding-bottom: 4px;
+            spacing: 10px;
+            Text { text: HoverTip.title; color: Theme.text; font-size: 12px; vertical-alignment: center; }
+            if HoverTip.key != "": Text { text: HoverTip.key; color: Theme.text-dim; font-size: 12px; vertical-alignment: center; }
+        } }
     }
 }
 
@@ -1110,7 +1141,6 @@ export component PitchReset inherits Rectangle {
     property <int> index: Controls.resolve(group, "rate_reset");
     property <int> rate-index: Controls.resolve(group, "rate");
     property <bool> lit: Controls.value(index, Controls.tick) > 0;
-    property <bool> tip-mine;
     // A click just now: another one soon is a double-click.
     property <bool> armed;
     width: 12px;
@@ -1142,31 +1172,13 @@ export component PitchReset inherits Rectangle {
                 Controls.toggle(index);
             }
         }
-        changed has-hover => {
-            if !self.has-hover && tip-mine {
-                tip-mine = false;
-                HoverTip.shown = false;
-            }
-        }
     }
     Timer {
         interval: 400ms;
         running: armed;
         triggered => { armed = false; }
     }
-    Timer {
-        interval: 600ms;
-        running: touch.has-hover && !tip-mine;
-        triggered => {
-            tip-mine = true;
-            HoverTip.title = "PITCH RESET";
-            HoverTip.body = "Slowly bring the pitch back to 0%. Click again to stop.\nDouble-click to bring it back immediately";
-            HoverTip.right-aligned = points-left;
-            HoverTip.x = root.absolute-position.x + (points-left ? root.width : 0px);
-            HoverTip.y = root.absolute-position.y + root.height + 6px;
-            HoverTip.shown = true;
-        }
-    }
+    TipWatch { hovered: touch.has-hover; pressed: touch.pressed; title: "Pitch to 0%"; }
 }
 
 // SYNC (Shift-click syncs once). A right-click opens the deck's quantize:

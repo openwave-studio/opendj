@@ -1332,7 +1332,7 @@ export component JamColumn inherits Rectangle {
                             mouse-cursor: pointer;
                             clicked => { root.asking = true; }
                         }
-                        TipWatch { hovered: reset-ta.has-hover; title: "Reset favorites"; }
+                        TipWatch { hovered: reset-ta.has-hover; pressed: reset-ta.pressed; title: "Reset favorites"; }
                     }
                 }
                 JamCategory {

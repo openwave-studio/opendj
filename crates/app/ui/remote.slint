@@ -171,7 +171,7 @@ export component RemoteButton inherits ViewSegment {
     // off, lilac while it waits for a phone, green once one is connected.
     property <color> tint: !shown ? root.ink : RemoteUi.connected ? Theme.play-lit : Theme.lilac;
     pad: 9px;
-    tip: !shown ? "Remote" : RemoteUi.connected ? "Remote: connected" : "Remote: waiting for a phone";
+    tip: !shown ? "Remote" : RemoteUi.connected ? "Remote connected" : "Waiting for a phone";
     clicked => {
         RemoteUi.opened();
         panel.show();
