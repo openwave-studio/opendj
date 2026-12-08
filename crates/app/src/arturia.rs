@@ -71,7 +71,7 @@ pub fn read(dir: &Path) -> Result<Vec<Found>, String> {
         let mut q = db
             .prepare(
                 "SELECT p.key_id, p.name, p.file_path, IFNULL(p.favorite, 0),
-                        IFNULL(p.analoglab_factory, 0), IFNULL(t.name, ''), IFNULL(s.name, '')
+                        IFNULL(t.name, ''), IFNULL(s.name, '')
                  FROM Preset_Id p
                  LEFT JOIN Types_V2 t ON t.key_id = p.type_v2
                  LEFT JOIN Subtypes_V2 s ON s.key_id = p.subtype_v2
