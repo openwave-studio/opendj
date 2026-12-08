@@ -84,13 +84,28 @@ Each cue sits on a bar line and is named after the phrase it is in, such as
 **Build** or **Drop + 16**. A pad stays empty when the track has no such
 part.
 
-Turn them on with **✦ Smart Cues** in the 2-Deck deck bar, or in
+Turn them on with the **Smart Cues** button (a sparkle) in the 2-Deck deck bar, or in
 **Settings › Decks › Smart Cues**, which also sets the **Bank** (B by
 default, so pads 1–8 stay yours) and the **Number of cues**. Your own cues
-are never moved or deleted: in Bank A, a pad that holds one keeps it.
+are never moved or deleted: a pad that holds one keeps it. Turn on **Hide own
+cues** to let the Smart cues take the whole bank; your cues there come back
+when Smart Cues are off.
 
 Smart cues are not saved on their own. Move, delete, rename or recolor any
-one of them and the whole set is saved as your own cues.
+one of them, or press **K** in Prep, and the whole set is saved as your own
+cues. Own cues the set covered are then kept as memory cues.
+
+Right-click the Smart Cues button for the bank menu, which works on the bank
+the pads show:
+
+- **Save Smart Cues**: keep the set shown.
+- **Fill empty pads**: put Smart cues on the bank's empty pads only.
+- **Sort bank**: renumber the bank's cues in time order.
+- **Clear bank**: remove the bank's cues.
+
+To place Smart cues on many tracks at once, pick them in the library,
+right-click and choose **Save Smart Cues**. Tracks not analysed yet are
+skipped.
 
 ## Slicer
 

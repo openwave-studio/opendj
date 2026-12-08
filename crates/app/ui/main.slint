@@ -457,6 +457,11 @@ export component AppWindow inherits Window {
             PrepUi.ready();
             return true;
         }
+        // K keeps deck 1's Smart cues.
+        if !shift && (text == "k" || text == "K") {
+            SmartCuesUi.bank(0, 0);
+            return true;
+        }
         let n = text == "1" || text == "!" ? 1 : text == "2" || text == "@" ? 2 : text == "3" || text == "#" ? 3 : text == "4" || text == "$" ? 4
             : text == "5" || text == "%" ? 5 : text == "6" || text == "^" ? 6 : text == "7" || text == "&" ? 7 : text == "8" || text == "*" ? 8 : 0;
         if n > 0 {
