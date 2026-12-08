@@ -45,6 +45,69 @@ fn rows(all: &[(u32, String)], knob_ids: &[u32], text: &str) -> Vec<(u32, String
         .collect()
 }
 
+/// The main sound controls, in knob order, each as the words one of the
+/// plugin's parameter names should hold (any of the alternatives): page 1
+/// the filter, envelope and LFO, page 2 the colour and the effects.
+const RECOMMENDED: &[&[&str]] = &[
+    &["cutoff", "filter freq", "filter 1 freq", "brightness"],
+    &["resonance", "reso", "emphasis"],
+    &["env amount", "env amt", "filter env", "env depth"],
+    &["attack"],
+    &["decay"],
+    &["sustain"],
+    &["release"],
+    &["lfo rate", "lfo 1 rate", "lfo speed", "lfo1 rate"],
+    &["drive", "distortion", "saturation"],
+    &["detune"],
+    &["glide", "portamento"],
+    &["lfo amount", "lfo depth", "lfo 1 amount", "lfo1 amount"],
+    &["chorus"],
+    &["delay"],
+    &["reverb"],
+    &["volume", "master level", "output"],
+];
+
+/// Words that mark a parameter as no sound control.
+const NOT_SOUND: &[&str] = &[
+    "bypass", "midi", "program", "preset", "bank", "tempo", "sync",
+];
+
+/// The recommended picks from `all` (the plugin's every parameter): for
+/// each of [`RECOMMENDED`] in turn, the first parameter whose name holds
+/// one of its words, on the next knob; missing ones are skipped.
+fn recommended(all: &[(u32, String)]) -> Vec<(usize, u32)> {
+    let names: Vec<(u32, String)> = all
+        .iter()
+        .map(|(id, n)| (*id, n.to_lowercase()))
+        .filter(|(_, n)| !NOT_SOUND.iter().any(|w| n.contains(w)))
+        .collect();
+    let mut picks: Vec<(usize, u32)> = Vec::new();
+    for words in RECOMMENDED {
+        let found = names.iter().find(|(id, n)| {
+            !picks.iter().any(|&(_, p)| p == *id) && words.iter().any(|w| n.contains(w))
+        });
+        if let Some((id, _)) = found {
+            picks.push((picks.len(), *id));
+        }
+    }
+    picks
+}
+
+/// `picks` with knobs `a` and `b` (from 0) trading parameters: each takes
+/// the id the other turns now (`ids`, every knob's), as picks of their own.
+fn swapped(picks: &[(usize, u32)], ids: &[u32], a: usize, b: usize) -> Option<Vec<(usize, u32)>> {
+    let (&ia, &ib) = (ids.get(a)?, ids.get(b)?);
+    let mut out: Vec<(usize, u32)> = picks
+        .iter()
+        .copied()
+        .filter(|&(k, id)| k != a && k != b && id != ia && id != ib)
+        .collect();
+    out.push((a, ib));
+    out.push((b, ia));
+    out.sort_unstable();
+    Some(out)
+}
+
 /// Lists instrument `inst`'s parameters matching `text` in the plugin
 /// panel.
 fn list(app: &AppWindow, engine: &AudioEngine, inst: usize, text: &str) {
@@ -94,6 +157,43 @@ pub fn install(app: &AppWindow, engine: Rc<AudioEngine>) {
     ui.on_list_params(move |inst, text| {
         if let Some(app) = weak.upgrade() {
             list(&app, &e, inst.max(0) as usize, &text);
+        }
+    });
+    let e = engine.clone();
+    ui.on_swap_knobs(move |inst, a, b| {
+        let n = inst.max(0) as usize;
+        if a == b || a < 0 || b < 0 {
+            return;
+        }
+        let Some(picks) = swapped(
+            &e.instrument_picks(n),
+            &e.instrument_knob_ids(n),
+            a as usize,
+            b as usize,
+        ) else {
+            return;
+        };
+        if let Err(err) = e.repick_instrument(n, picks) {
+            eprintln!("instrument knobs {} and {}: {err}", a + 1, b + 1);
+        }
+    });
+    let e = engine.clone();
+    ui.on_reset_knobs(move |inst| {
+        if let Err(err) = e.repick_instrument(inst.max(0) as usize, Vec::new()) {
+            eprintln!("instrument knobs back to the plugin's own: {err}");
+        }
+    });
+    let e = engine.clone();
+    ui.on_recommend_knobs(move |inst| {
+        let n = inst.max(0) as usize;
+        // A plugin whose maker laid out pages has them as its own order.
+        let picks = if e.instrument_pages(n).is_empty() {
+            recommended(&e.instrument_all_parameters(n))
+        } else {
+            Vec::new()
+        };
+        if let Err(err) = e.repick_instrument(n, picks) {
+            eprintln!("instrument knobs recommended: {err}");
         }
     });
     ui.on_pick_knob(move |inst, knob, id| {
@@ -157,6 +257,40 @@ mod tests {
         assert_eq!(ids("filter"), [1, 2]);
         assert_eq!(ids("res FIL"), [2]);
         assert!(ids("lfo").is_empty());
+    }
+
+    #[test]
+    fn recommended_knobs_follow_the_sound_controls_by_name() {
+        let all: Vec<(u32, String)> = [
+            "Bypass",
+            "MIDI Channel",
+            "Osc 1 Wave",
+            "Filter Cutoff",
+            "Filter Resonance",
+            "Amp Attack",
+            "Amp Release",
+            "Filter Attack",
+        ]
+        .iter()
+        .enumerate()
+        .map(|(i, n)| (i as u32, n.to_string()))
+        .collect();
+        // Cutoff, resonance, the first attack and release, on knobs 0-3.
+        assert_eq!(recommended(&all), vec![(0, 3), (1, 4), (2, 5), (3, 6)]);
+        assert!(recommended(&[(0, "Bypass".into())]).is_empty());
+    }
+
+    #[test]
+    fn swapping_two_knobs_trades_their_parameters() {
+        // Knob 0 turns 10 (its own choice), knob 1 turns 20 (picked), knob
+        // 2 turns 30 (picked).
+        let picks = vec![(1, 20), (2, 30)];
+        let ids = [10, 20, 30];
+        assert_eq!(
+            swapped(&picks, &ids, 0, 1),
+            Some(vec![(0, 20), (1, 10), (2, 30)])
+        );
+        assert_eq!(swapped(&picks, &ids, 0, 5), None);
     }
 
     #[test]

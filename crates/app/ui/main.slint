@@ -284,12 +284,10 @@ export component AppWindow inherits Window {
     property <bool> recording: Controls.value(Controls.resolve("[Recording]", "status"), Controls.tick) > 1;
     // Which decks this layout shows, deck 1 first, for the Live Bar: 4-Deck
     // all four, Player the deck its bar shows, Prep deck 1, the others (and
-    // any layout with the browser expanded) decks 1 and 2. A deck whose
-    // instrument the Jam source's plugin panel shows is on screen too.
+    // any layout with the browser expanded) decks 1 and 2.
     property <[bool]> deck-shown: [deck-on-screen(0), deck-on-screen(1), deck-on-screen(2), deck-on-screen(3)];
     pure function deck-on-screen(deck: int) -> bool {
-        (player ? deck == player-deck : four ? true : prep ? deck == 0 : deck < 2)
-            || (StoreUi.source == 12 && InstrumentsUi.panel-shown && InstrumentsUi.instrument-deck() == deck)
+        player ? deck == player-deck : four ? true : prep ? deck == 0 : deck < 2
     }
     // A Live Bar chip clicked: a layout that shows the deck. Decks 3 and 4
     // need 4-Deck; 1 and 2 show in 2-Deck. The browser folds back so the

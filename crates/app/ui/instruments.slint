@@ -524,6 +524,13 @@ export global InstrumentsUi {
     // Puts parameter `id` on knob `knob` (from 0) of instrument slot
     // `inst`; -1 gives the knob back to the plugin's own choice.
     callback pick-knob(inst: int, knob: int, id: int);
+    // Knobs `a` and `b` (from 0) of slot `inst` trade parameters.
+    callback swap-knobs(inst: int, a: int, b: int);
+    // Every knob of slot `inst` back to the plugin's own choice (no picks).
+    callback reset-knobs(inst: int);
+    // Slot `inst`'s recommended knobs: its maker's pages where it has
+    // them, else the main sound controls found by name.
+    callback recommend-knobs(inst: int);
     // The page of eight knobs slot `inst`'s deck shows, from 0
     // (`[InstrumentN],knob_page`); the macro lanes follow the same page.
     public pure function knob-page(inst: int) -> int {
@@ -545,12 +552,13 @@ export global InstrumentsUi {
     in-out property <length> display-area-width;
     in-out property <length> display-area-height;
     callback display-mouse(x: length, y: length, kind: int);
-    // The plugin panel in the browser area (plugin_panel.slint): asked
-    // for, actually on screen (the Jam source shows it), and showing the
-    // sliders rather than the display. `open-panel` also brings the Jam
-    // source up (`panel-request` tells the browser).
+    // The plugin's view on its deck (DeckParams in plugin_panel.slint), in
+    // the macro rack's place: asked for, on screen (an instrument plays
+    // the slot on a deck), and showing the parameters rather than the
+    // display. `panel-request` brings the Jam source up (the Live Bar's
+    // chip for an instrument on no deck).
     in-out property <bool> panel-open;
-    in-out property <bool> panel-shown;
+    out property <bool> panel-shown: panel-open && instrument-deck() >= 0;
     in-out property <bool> panel-controls;
     in-out property <int> panel-request;
     // The instrument slot the panel shows: the one whose OPEN was pressed
@@ -559,7 +567,6 @@ export global InstrumentsUi {
     public function open-panel(inst: int) {
         panel-slot = inst;
         panel-open = true;
-        panel-request += 1;
     }
     // The deck the panel's instrument plays on, from 0; -1 while on none.
     public pure function instrument-deck() -> int {
@@ -819,8 +826,8 @@ export global InstrumentsUi {
     public pure function has-window(inst: int) -> bool {
         format(inst) == "CLAP" || format(inst) == "VST3" || format(inst) == "AU"
     }
-    // Shows every parameter of slot `inst` as sliders in the plugin panel,
-    // a view for checking what the plugin exposes.
+    // Map Macros: every parameter of slot `inst` on its deck, with the
+    // macro knob that turns each.
     public function show-parameters(inst: int) {
         panel-controls = true;
         open-panel(inst);
