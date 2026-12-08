@@ -47,7 +47,17 @@ pub struct Skin {
     /// Its control faces, by [`FACES`] name (`knob`, `fader-cap` …); only
     /// the ones that passed the SVG checks.
     pub faces: Vec<(String, Vec<u8>)>,
+    /// Its font files from `fonts/` (path inside the skin, bytes), when
+    /// their licence allows sharing them.
+    pub fonts: Vec<(String, Vec<u8>)>,
+    /// The family for the interface (`[fonts] ui`), if the skin sets one.
+    pub ui_font: Option<String>,
+    /// The family for readouts (`[fonts] numbers`), if the skin sets one.
+    pub number_font: Option<String>,
 }
+
+/// A font file bigger than this is refused.
+pub const MAX_FONT: u64 = 4 * 1024 * 1024;
 
 /// The control faces a skin can draw, by name, and the file each is read
 /// from (add-skin-assets 2.2).
@@ -226,6 +236,56 @@ fn read_faces(files: &Files, app: &str, warnings: &mut Vec<String>) -> Vec<(Stri
         }
     }
     faces
+}
+
+/// Whether a font licence lets a skin share its fonts: the SIL Open Font
+/// Licence or Apache 2.0.
+fn open_font_licence(text: &str) -> bool {
+    let t = text.to_ascii_lowercase();
+    t.contains("sil open font license") || t.contains("apache license")
+}
+
+/// A skin's `fonts/*.ttf` and `*.otf`, if their licence allows it: the
+/// skin's `license` is OFL-1.1 or Apache-2.0, or a licence text beside them
+/// (`fonts/*.txt`) is one of those.
+fn read_fonts(files: &Files, license: &str, warnings: &mut Vec<String>) -> Vec<(String, Vec<u8>)> {
+    let mut list = files.list("fonts/");
+    list.sort();
+    let is_font = |f: &str| {
+        let f = f.to_ascii_lowercase();
+        f.ends_with(".ttf") || f.ends_with(".otf")
+    };
+    if !list.iter().any(|f| is_font(f)) {
+        return Vec::new();
+    }
+    let by_manifest = license.contains("OFL-1.1") || license.contains("Apache-2.0");
+    let by_text = list
+        .iter()
+        .filter(|f| f.to_ascii_lowercase().ends_with(".txt"))
+        .any(|f| files.read(f).is_ok_and(|t| open_font_licence(&t)));
+    if !by_manifest && !by_text {
+        warnings.push(
+            "fonts/: no open font licence found (license = \"OFL-1.1\" or \"Apache-2.0\", \
+             or the font's OFL.txt in fonts/); the built-in fonts stay"
+                .into(),
+        );
+        return Vec::new();
+    }
+    let mut fonts = Vec::new();
+    for file in list.into_iter().filter(|f| is_font(f)) {
+        match files.size(&file) {
+            Some(n) if n > MAX_FONT => warnings.push(format!(
+                "{file}: {:.1} MB; keep a font under {} MB",
+                n as f64 / 1024.0 / 1024.0,
+                MAX_FONT / 1024 / 1024
+            )),
+            _ => match files.bytes(&file) {
+                Ok(b) => fonts.push((file, b)),
+                Err(e) => warnings.push(e),
+            },
+        }
+    }
+    fonts
 }
 
 impl Files {
@@ -505,7 +565,8 @@ fn load_files(files: &Files, path: &Path) -> Result<Skin, String> {
             false
         }
     };
-    const KNOWN: [&str; 12] = [
+    const KNOWN: [&str; 13] = [
+        "fonts",
         "id",
         "name",
         "version",
@@ -587,6 +648,30 @@ fn load_files(files: &Files, path: &Path) -> Result<Skin, String> {
     }
     let icons = read_icons(files, &app, &mut warnings);
     let faces = read_faces(files, &app, &mut warnings);
+    let font_name = |k: &str| {
+        doc.get("fonts")
+            .and_then(|f| f.get(k))
+            .and_then(|v| v.as_str())
+            .map(str::to_string)
+    };
+    let (ui_font, number_font) = (font_name("ui"), font_name("numbers"));
+    if let Some(t) = doc.get("fonts").and_then(|v| v.as_table()) {
+        for k in t.keys().filter(|k| *k != "ui" && *k != "numbers") {
+            warnings.push(located(
+                "skin.toml",
+                line_of(&text, Some("fonts"), k),
+                &format!("unknown field {k} in [fonts] (ui, numbers)"),
+            ));
+        }
+    }
+    let fonts = read_fonts(files, &license, &mut warnings);
+    if (ui_font.is_some() || number_font.is_some()) && fonts.is_empty() {
+        warnings.push(located(
+            "skin.toml",
+            line_of(&text, None, "fonts"),
+            "[fonts] names a font but the skin brings none openDJ can use",
+        ));
+    }
     Ok(Skin {
         id,
         name,
@@ -601,6 +686,9 @@ fn load_files(files: &Files, path: &Path) -> Result<Skin, String> {
         source: path.to_path_buf(),
         icons,
         faces,
+        fonts,
+        ui_font,
+        number_font,
         warnings,
         bundled: false,
     })
@@ -932,6 +1020,49 @@ roundness = 0.5
         ];
         check(&files, false);
         check(&files, true);
+    }
+
+    #[test]
+    fn skin_fonts() {
+        let font = b"not checked here: the app reads the font";
+        let skin = |license: &str, extra: &[(&str, &[u8])]| {
+            let root = temp(&format!("fonts-{}", extra.len()));
+            let _ = std::fs::remove_dir_all(&root);
+            std::fs::create_dir_all(root.join("schemes")).unwrap();
+            std::fs::create_dir_all(root.join("fonts")).unwrap();
+            let manifest = MANIFEST.replace("CC0-1.0", license)
+                + "[fonts]\nui = \"Chivo\"\nnumbers = \"Chivo Mono\"\nheadings = \"X\"\n";
+            std::fs::write(root.join("skin.toml"), manifest).unwrap();
+            std::fs::write(root.join("schemes/blue.toml"), BLUE).unwrap();
+            std::fs::write(root.join("fonts/Chivo-Regular.ttf"), font).unwrap();
+            for (n, b) in extra {
+                std::fs::write(root.join(n), b).unwrap();
+            }
+            load(&root).unwrap()
+        };
+        // An open licence in the manifest.
+        let s = skin("OFL-1.1", &[]);
+        assert_eq!(s.ui_font.as_deref(), Some("Chivo"));
+        assert_eq!(s.number_font.as_deref(), Some("Chivo Mono"));
+        assert_eq!(s.fonts.len(), 1);
+        assert!(s
+            .warnings
+            .iter()
+            .any(|w| w.contains("unknown field headings")));
+        // Another licence and no licence text: no fonts.
+        let s = skin("CC-BY-4.0", &[("fonts/notes.txt", b"hello")]);
+        assert!(s.fonts.is_empty());
+        assert!(s
+            .warnings
+            .iter()
+            .any(|w| w.contains("no open font licence")));
+        // The font's own OFL text beside it.
+        let ofl: &[u8] = b"Copyright ...\nSIL OPEN FONT LICENSE Version 1.1\n";
+        let s = skin(
+            "CC-BY-4.0",
+            &[("fonts/notes.txt", b"hi"), ("fonts/OFL.txt", ofl)],
+        );
+        assert_eq!(s.fonts.len(), 1);
     }
 
     #[test]

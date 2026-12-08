@@ -400,11 +400,11 @@ fn active_id(light: bool) -> Option<String> {
 /// A skin's own pictures: its icons and its control faces, by name.
 pub type Assets = (Vec<(String, Vec<u8>)>, Vec<(String, Vec<u8>)>);
 
-/// The skin in use's own icons and control faces for Dark or Light (none
-/// in a safe start).
-pub fn active_assets(light: bool) -> Assets {
+/// Something from the skin in use for Dark or Light (none in a safe
+/// start, or with the built-in look).
+fn with_active<R>(light: bool, f: impl FnOnce(&Skin) -> R) -> Option<R> {
     if safe() {
-        return Assets::default();
+        return None;
     }
     STATE.with_borrow(|s| {
         if let Some(k) = s
@@ -412,17 +412,32 @@ pub fn active_assets(light: bool) -> Assets {
             .as_ref()
             .filter(|k| k.schemes.iter().any(|sc| sc.light == light))
         {
-            return (k.icons.clone(), k.faces.clone());
+            return Some(f(k));
         }
         let Some(Some((id, scheme))) = saved(slot_for(light)) else {
-            return Assets::default();
+            return None;
         };
         s.skins
             .iter()
             .find(|k| k.id == id && k.scheme(&scheme).is_some_and(|sc| sc.light == light))
-            .map(|k| (k.icons.clone(), k.faces.clone()))
-            .unwrap_or_default()
+            .map(f)
     })
+}
+
+/// The skin in use's own icons and control faces for Dark or Light.
+pub fn active_assets(light: bool) -> Assets {
+    with_active(light, |k| (k.icons.clone(), k.faces.clone())).unwrap_or_default()
+}
+
+/// The skin in use's fonts for Dark or Light, if it names any.
+pub fn active_fonts(light: bool) -> Option<crate::skin_fonts::Wanted> {
+    with_active(light, |k| crate::skin_fonts::Wanted {
+        id: k.id.clone(),
+        files: k.fonts.clone(),
+        ui: k.ui_font.clone(),
+        numbers: k.number_font.clone(),
+    })
+    .filter(|w| w.ui.is_some() || w.numbers.is_some())
 }
 
 /// My tweaks for the skin in use.
@@ -1082,7 +1097,17 @@ fn validate_command(target: &str) -> i32 {
         eprintln!("{target}: no such skin folder or file");
         return 1;
     }
-    let report = opendj_skin::validate(&path);
+    let mut report = opendj_skin::validate(&path);
+    if let Some(k) = &report.skin {
+        report
+            .warnings
+            .extend(crate::skin_fonts::problems(&crate::skin_fonts::Wanted {
+                id: k.id.clone(),
+                files: k.fonts.clone(),
+                ui: k.ui_font.clone(),
+                numbers: k.number_font.clone(),
+            }));
+    }
     for e in &report.errors {
         println!("error: {e}");
     }
