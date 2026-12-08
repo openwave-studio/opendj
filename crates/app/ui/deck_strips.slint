@@ -6,6 +6,7 @@ import { MenuTitle } from "pills.slint";
 import { InstrumentsUi, LiveIcon, MixerStripInfo } from "instruments.slint";
 import { StripColors } from "deck_state.slint";
 import { GrooveMenuBackground, GrooveMenuItem } from "deck_widgets.slint";
+import { Icons } from "icons.slint";
 
 // A Mixer strip's meter column: a dB scale, one bar (mono) or two
 // (stereo), a line at the peak, and the strip's fader as an arrow on the
@@ -67,15 +68,13 @@ component StripMeter inherits Rectangle {
     }
     // The fader: an arrow pointing at the bars, at its level.
     property <length> arrow-x: bars-x + (stereo ? 2 * bar + 1px : bar) + 2px;
-    Path {
-        x: arrow-x;
-        y: top + (1 - at(fader-db)) * scale-height - 5px;
+    Image {
         width: 9px;
         height: 10px;
-        viewbox-width: 9;
-        viewbox-height: 10;
-        fill: drag.pressed || drag.has-hover ? tint : Theme.text;
-        commands: "M 0 5 L 9 0 L 9 10 Z";
+        x: arrow-x;
+        y: top + (1 - at(fader-db)) * scale-height - 5px;
+        source: Icons.level-arrow;
+        colorize: drag.pressed || drag.has-hover ? tint : Theme.text;
     }
     drag := TouchArea {
         x: arrow-x - 2px;

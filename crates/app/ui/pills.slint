@@ -6,6 +6,7 @@
 import { Theme } from "theme.slint";
 import { KnobArc } from "controls.slint";
 import { MapMark } from "mapmark.slint";
+import { Icons } from "icons.slint";
 
 // Three short bars, high on top and low at the bottom: the bands an effect
 // works on, each lit in its band's color, or all lilac for the whole signal.
@@ -125,16 +126,11 @@ export component StepArrow inherits Rectangle {
     in property <string> map-key;
     callback clicked();
     width: 22px;
-    Path {
+    Image {
         width: 5px;
         height: 9px;
-        viewbox-width: 5;
-        viewbox-height: 9;
-        commands: root.next ? "M 1 1 L 4 4.5 L 1 8" : "M 4 1 L 1 4.5 L 4 8";
-        stroke: !root.enabled ? Theme.n-3a3a3e : ta.pressed ? Theme.text-dim : ta.has-hover ? Theme.text : Theme.n-a8a8ad;
-        stroke-width: 1.5px;
-        stroke-line-cap: round;
-        fill: transparent;
+        source: root.next ? Icons.step-right : Icons.step-left;
+        colorize: !root.enabled ? Theme.n-3a3a3e : ta.pressed ? Theme.text-dim : ta.has-hover ? Theme.text : Theme.n-a8a8ad;
     }
     ta := TouchArea {
         mouse-cursor: root.enabled ? MouseCursor.pointer : MouseCursor.default;
