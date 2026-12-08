@@ -25,7 +25,7 @@ fn write_notes(path: &std::path::Path, text: &str) {
         let _ = std::fs::create_dir_all(dir);
     }
     let part = path.with_extension("txt.part");
-    let written = std::fs::write(&part, text).and_then(|_| std::fs::rename(&part, &path));
+    let written = std::fs::write(&part, text).and_then(|_| std::fs::rename(&part, path));
     if let Err(e) = written {
         eprintln!("can't save the notes: {e}");
     }
