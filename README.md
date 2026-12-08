@@ -15,10 +15,19 @@ openDJ is in beta. The latest release is **v0.9.7**; v0.9.8 is next, and a night
 - **Automix** that mixes through a list for you.
 - **Library** that keeps your music tidy, with Library Health to fix missing files, duplicates and tags.
 - **Imports** from the DJ apps you already use, keeping your cues, grids and lists, and exports to USB for club gear.
-- **Jam**: play instruments, drum machines, samples and loops alongside your tracks.
 - **openDJ Studio**: a companion app for making music, which opens your recorded sets.
 - **Record and stream** your mixes.
 - **Make it yours** with add-ons, skins, scripts and an accent color.
+
+## Jam: play live over your mix
+
+Any deck can become an instrument. Jam brings live music into a DJ set:
+
+- **Instruments**: your CLAP, VST3 and Audio Unit synths, or hardware synths over MIDI, with presets, scales, chords, an arpeggiator and a step sequencer.
+- **Groove Box**: a drum machine with classic kits, fills and pad controller support.
+- **Sampler and looper**: trigger samples and record loops that stay in time with the mix.
+- **Pure Data** patches as instruments and effects.
+- Everything follows the master tempo and key, and plays from a keyboard, pads or your DJ controller.
 
 See every feature on [opendj.app/features](https://opendj.app/features/), or
 [make your own](https://opendj.app/make/) add-on, skin or DJ app on openDJ.
