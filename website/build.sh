@@ -27,4 +27,6 @@ python3 tools/gear.py .. dist
 mkdir -p dist/gear/devices && cp ../res/controllers/devices/*.opendj-device dist/gear/devices/
 # /llms.txt and /llms-full.txt for AI tools, from the docs and the Make and FAQ pages.
 python3 tools/llms.py dist
+# /sitemap.xml and /robots.txt so search engines find every page.
+python3 tools/sitemap.py dist
 echo "Built $(find dist -type f | wc -l) files into website/dist"
