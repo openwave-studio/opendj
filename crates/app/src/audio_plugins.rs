@@ -1456,12 +1456,23 @@ mod menu_tests {
         );
         assert_eq!(rows[0].label, "Delay & Echo");
         assert!(rows.iter().all(|r| r.label != "Other"));
-        // Two columns: Delay, Reverb and Filter first, the rest beside them.
+        // Two columns: Delay and Reverb first, the rest beside them.
         let second = rows.iter().position(|r| r.column == 1).unwrap();
-        assert_eq!(rows[second].label, "Modulation");
+        assert_eq!(rows[second].label, "Filter & EQ");
         assert!(rows[second..].iter().all(|r| r.column == 1));
-        // A to Z within a kind: Echo, Echo Out, Filter Echo, Spiral.
-        let first: Vec<&str> = rows[1..5].iter().map(|r| r.label.as_str()).collect();
-        assert_eq!(first, ["Echo", "Echo Out", "Filter Echo", "Spiral"]);
+        // A to Z within a kind.
+        let first: Vec<&str> = rows[1..8].iter().map(|r| r.label.as_str()).collect();
+        assert_eq!(
+            first,
+            [
+                "Echo",
+                "Echo Out",
+                "Filter Echo",
+                "Multi Tap",
+                "Reverse Echo",
+                "Spiral",
+                "Tape Echo"
+            ]
+        );
     }
 }
