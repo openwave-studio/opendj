@@ -24,6 +24,7 @@ mod check;
 mod collection;
 mod dialog;
 mod export;
+mod freeze;
 mod midi;
 mod peaks;
 mod piano;
@@ -1112,6 +1113,117 @@ fn ui(
             if let Some(start) = arrange_ui::edit_clip(&c, t, i, what, value as f64) {
                 v.borrow_mut().selected = arrange_ui::find(&c, t, start).map(|i| (t, i));
             }
+        });
+        // Freeze a track, or unfreeze a frozen one. The render (or the
+        // reload) runs on its own thread; its result waits in
+        // `freeze::finished` until the window's thread swaps the track.
+        let (c, p, n) = (controls.clone(), plugins.clone(), note.clone());
+        window.on_arr_freeze_done(move || {
+            for done in freeze::finished() {
+                let t = done.track;
+                let what = if done.was_frozen {
+                    "Unfrozen"
+                } else {
+                    "Frozen"
+                };
+                *n.borrow_mut() = match done.result {
+                    Ok(new) => {
+                        let same = c.tracks().get(t).is_some_and(|i| i.name == done.name)
+                            && c.frozen(t) == done.was_frozen;
+                        if same && p.replace_track(t, new).is_some() {
+                            format!("{what} {}", done.name)
+                        } else {
+                            format!("Not {}: the track changed", what.to_lowercase())
+                        }
+                    }
+                    Err(e) => format!("Not {}: {e}", what.to_lowercase()),
+                };
+            }
+        });
+        let (c, p, n, f, wk) = (
+            controls.clone(),
+            plugins.clone(),
+            note.clone(),
+            file.clone(),
+            window.as_weak(),
+        );
+        window.on_arr_freeze(move |t| {
+            let t = t as usize;
+            let Some(mut track) = c.snapshot().into_iter().nth(t) else {
+                return;
+            };
+            let tell = {
+                let wk = wk.clone();
+                move || {
+                    let wk = wk.clone();
+                    let _ = slint::invoke_from_event_loop(move || {
+                        if let Some(w) = wk.upgrade() {
+                            w.invoke_arr_freeze_done();
+                        }
+                    });
+                }
+            };
+            if track.frozen.is_some() {
+                std::thread::spawn(move || {
+                    let result = freeze::thaw(&track, rate).ok_or_else(|| "not frozen".to_string());
+                    freeze::finish(freeze::Done {
+                        track: t,
+                        name: track.name.clone(),
+                        was_frozen: true,
+                        result,
+                    });
+                    tell();
+                });
+                return;
+            }
+            if freeze::busy() {
+                *n.borrow_mut() = "Another track is freezing".into();
+                return;
+            }
+            if !opendj_studio_engine::freeze::can_freeze(&track) {
+                *n.borrow_mut() = format!("Nothing on {}'s Arrangement to freeze", track.name);
+                return;
+            }
+            // Its plug-ins' sounds as they are now, to render and to keep.
+            for (d, info) in track.devices.iter_mut().enumerate() {
+                p.keep_sounds(t, d, info);
+            }
+            let folder = freeze::folder(f.borrow().doc.path.as_deref());
+            let name = track.name.clone();
+            freeze::start(
+                track,
+                c.timeline(),
+                c.monitor.tempo(),
+                folder,
+                move |result| {
+                    freeze::finish(freeze::Done {
+                        track: t,
+                        name,
+                        was_frozen: false,
+                        result,
+                    });
+                    tell();
+                },
+            );
+        });
+        let (c, n) = (controls.clone(), note.clone());
+        window.on_arr_new_take(move |t| {
+            let t = t.max(0) as usize;
+            *n.borrow_mut() = match c.new_take(t) {
+                Some(name) => {
+                    format!("Kept the comp as {name}: edit away, pick it back from its lane")
+                }
+                None if c.frozen(t) => "Unfreeze the track to keep a take".into(),
+                None => "Nothing on the Arrangement to keep as a take".into(),
+            };
+        });
+        let c = controls.clone();
+        window.on_arr_take_pick(move |t, k, a, b| {
+            arrange_ui::pick_take(&c, t.max(0) as usize, k.max(0) as usize, a as f64, b as f64);
+        });
+        let c = controls.clone();
+        window.on_arr_remove_take(move |t, k| {
+            c.remove_take(t.max(0) as usize, k.max(0) as usize);
         });
         let v = view.clone();
         window.on_arr_fold(move |t| {
