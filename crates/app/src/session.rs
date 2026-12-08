@@ -32,7 +32,7 @@ use opendj_engine::AudioEngine;
 use opendj_studio_engine::als;
 use opendj_studio_engine::clip::{Sound, Track, SCENES};
 use opendj_studio_engine::control::{pan_text, Controls, Mix, UNITY};
-use opendj_studio_engine::engine::{MidiOut, SlotState, Studio, Trash};
+use opendj_studio_engine::engine::{MidiOut, Quantize, SlotState, Studio, Trash};
 use opendj_studio_engine::plugins::{Plugins, State};
 use opendj_studio_engine::session::{self, SessionThread};
 use opendj_studio_engine::set_file::{self, SetFile};
@@ -248,6 +248,7 @@ pub fn install(app: &AppWindow, engine: Rc<AudioEngine>, registry: Arc<ControlRe
         })
     });
     ui.on_stop_all(|| with_running(|r| r.controls.stop_all()));
+    install_bar(&ui);
     ui.on_set_volume(|track, position| {
         with_running(|r| {
             if let Some(t) = track_of(r, track) {
@@ -1473,8 +1474,83 @@ fn tick(app: &AppWindow) {
         }
         ui.set_playing(m.playing());
         ui.set_blink(m.beat().rem_euclid(1.0) < 0.5);
+        let beat = m.beat();
+        ui.set_tempo_text(format!("{:.2}", m.tempo()).into());
+        ui.set_position_text(position_text(beat).into());
+        ui.set_beat_in_bar(beat.max(0.0).rem_euclid(4.0).floor() as i32);
+        ui.set_recording(c.recording().is_some());
+        let key = c.key();
+        ui.set_key_root(i32::from(key.root % 12));
+        ui.set_key_scale(key.scale as i32);
+        ui.set_key_text(
+            format!(
+                "{} {}",
+                opendj_studio_engine::scale::NOTE_NAMES[usize::from(key.root % 12)],
+                key.scale().name
+            )
+            .into(),
+        );
+        ui.set_quantize_text(c.quantize().label().into());
         ui.set_main_level(meter(ui.get_main_level(), m.take_main_peak()));
     });
+}
+
+/// The Session bar's transport, key and quantize.
+fn install_bar(ui: &SessionUi) {
+    use opendj_studio_engine::scale::{NOTE_NAMES, SCALES};
+    let strings = |v: Vec<SharedString>| ModelRc::new(VecModel::from(v));
+    ui.set_key_roots(strings(NOTE_NAMES.iter().map(|&n| n.into()).collect()));
+    ui.set_key_scales(strings(SCALES.iter().map(|s| s.name.into()).collect()));
+    ui.set_quantize_options(strings(QUANTIZE.iter().map(|q| q.label().into()).collect()));
+    ui.on_transport_play(|| with_running(|r| r.controls.set_playing(true)));
+    ui.on_transport_stop(|| {
+        with_running(|r| {
+            r.controls.stop_all();
+            r.controls.set_playing(false);
+        })
+    });
+    ui.on_transport_record(|| {
+        with_running(|r| {
+            let c = &r.controls;
+            let (t, s) = c.recording().unwrap_or_else(|| c.steps_slot());
+            c.record(t, s);
+        })
+    });
+    ui.on_pick_key_root(|root| {
+        with_running(|r| r.controls.edit_key(|k| k.root = root.clamp(0, 11) as u8))
+    });
+    ui.on_pick_key_scale(|scale| {
+        with_running(|r| {
+            r.controls
+                .edit_key(|k| k.scale = (scale.max(0) as usize).min(SCALES.len() - 1))
+        })
+    });
+    ui.on_pick_quantize(|index| {
+        let Some(&want) = usize::try_from(index).ok().and_then(|i| QUANTIZE.get(i)) else {
+            return;
+        };
+        with_running(|r| {
+            // The engine steps through its choices; step to the one picked.
+            for _ in 0..QUANTIZE.len() {
+                if r.controls.quantize() == want {
+                    break;
+                }
+                r.controls.next_quantize();
+            }
+        })
+    });
+}
+
+/// Launch quantize's choices, in the menu's order.
+const QUANTIZE: [Quantize; 3] = [Quantize::Bar, Quantize::Beat, Quantize::Off];
+
+/// Where `beat` is as bar.beat.sixteenth, counted from 1 in 4/4.
+fn position_text(beat: f64) -> String {
+    let beat = beat.max(0.0);
+    let bar = (beat / 4.0).floor() as i64 + 1;
+    let in_bar = beat.rem_euclid(4.0);
+    let sixteenth = (in_bar.fract() * 4.0).floor() as i64 + 1;
+    format!("{bar}.{}.{sixteenth}", in_bar.floor() as i64 + 1)
 }
 
 /// How many ticks apart the tracks' marks are checked (about twice a
@@ -1560,6 +1636,13 @@ fn closed(app: &AppWindow) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_position_counts_bars_beats_and_sixteenths_from_one() {
+        assert_eq!(position_text(0.0), "1.1.1");
+        assert_eq!(position_text(5.5), "2.2.3");
+        assert_eq!(position_text(-1.0), "1.1.1");
+    }
 
     #[test]
     fn a_new_session_has_two_midi_and_two_audio_tracks() {
