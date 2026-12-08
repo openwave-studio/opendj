@@ -52,3 +52,25 @@ Live preview is for layout and look: the interpreted UI runs slower than the com
 
 - Bugs and feature ideas: use the issue templates.
 - Tester calls (for example a controller we don't own) stay open until someone has tried the hardware.
+
+## Release notes
+
+`docs/release-notes.md` becomes the release's page on GitHub. Start it with a short **Highlights** block that a visitor can take in at a glance, then the summary paragraph and the full list:
+
+```markdown
+## Highlights
+
+![openDJ 0.9.8](https://raw.githubusercontent.com/openwave-studio/opendj/main/docs/screenshot.jpg)
+
+- 🎛️ **The biggest change** in one line.
+- 🧭 **The second one.**
+- 🎨 **The third one.**
+
+[Download](https://opendj.app/download/) · [Discord](https://discord.gg/Q628RYTCy) · [Full notes below](#whats-new)
+
+---
+```
+
+Three lines at most, each a thing a DJ would notice, with a picture or GIF of the newest feature when there is one.
+
+Store listings in `packaging/` (Homebrew cask, winget, Flatpak) carry the version and checksums of a release; after a release, bump them or let the stores' bots do it.

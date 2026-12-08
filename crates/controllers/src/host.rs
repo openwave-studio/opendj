@@ -703,6 +703,16 @@ impl Host {
         self.fresh_browsing.get()
     }
 
+    /// What this device browses now.
+    pub(crate) fn browse_target(&self) -> crate::browse::Target {
+        crate::browse::Target::from_value(
+            self.registry
+                .free(&crate::browse::device_group(&self.name), "target")
+                .get(),
+        )
+        .unwrap_or(crate::browse::Target::Library)
+    }
+
     pub(crate) fn set_browse_target(&self, target: crate::browse::Target) {
         self.registry
             .free(&crate::browse::device_group(&self.name), "target")

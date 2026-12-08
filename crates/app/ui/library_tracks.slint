@@ -350,20 +350,12 @@ component ViewSwitch inherits HorizontalLayout {
         height: 26px;
         border-radius: Theme.corner(4px);
         background: vta.has-hover ? Theme.n-ffffff14 : transparent;
-        Path {
+        Image {
             width: 16px;
             height: 16px;
-            viewbox-width: 16;
-            viewbox-height: 16;
-            property <color> c: covers == AlbumsUi.covers ? Theme.accent : Theme.text-dim;
-            stroke: covers ? transparent : c;
-            stroke-width: 1.8px;
-            stroke-line-cap: round;
-            fill: covers ? c : transparent;
             // Three lines, or four squares.
-            commands: covers
-                ? "M 1 1 L 6.5 1 L 6.5 6.5 L 1 6.5 Z M 9.5 1 L 15 1 L 15 6.5 L 9.5 6.5 Z M 1 9.5 L 6.5 9.5 L 6.5 15 L 1 15 Z M 9.5 9.5 L 15 9.5 L 15 15 L 9.5 15 Z"
-                : "M 1.5 3 L 14.5 3 M 1.5 8 L 14.5 8 M 1.5 13 L 14.5 13";
+            source: covers ? Icons.view-covers : Icons.view-list;
+            colorize: covers == AlbumsUi.covers ? Theme.accent : Theme.text-dim;
         }
         vta := TouchArea {
             mouse-cursor: pointer;

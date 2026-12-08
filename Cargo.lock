@@ -8576,6 +8576,7 @@ dependencies = [
  "serde",
  "serde_json",
  "tempfile",
+ "zip 9.4.2",
 ]
 
 [[package]]
@@ -8583,6 +8584,7 @@ name = "opendj-tablet"
 version = "0.9.8-dev"
 dependencies = [
  "block2 0.6.2",
+ "hound",
  "objc2 0.6.5",
  "objc2-avf-audio",
  "objc2-foundation 0.3.2",
@@ -8594,8 +8596,10 @@ dependencies = [
  "opendj-waveform",
  "serde",
  "serde_json",
+ "sha2 0.11.1",
  "slint",
  "slint-build",
+ "ureq",
 ]
 
 [[package]]

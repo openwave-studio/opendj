@@ -17,8 +17,8 @@ use crate::audio_plugins::Found;
 use crate::presets::{self, Preset, GROOVE};
 use crate::tree_navigation::Direction;
 use crate::{
-    settings, AppWindow, InstrumentsUi, JamChip, JamFacet, JamLine, LiveItem, MixerStripInfo,
-    Preferences, RemixUi,
+    settings, AppWindow, InstrumentsUi, JamChip, JamFacet, JamLine, JamMenuLine, LiveItem,
+    MixerStripInfo, Preferences, RemixUi,
 };
 use crate::{BrowserFocus, BrowserPane};
 
@@ -53,6 +53,10 @@ const FX_PLUGIN: i32 = 11;
 /// One of the Session's MIDI effects, by its place in [`midi_effects`].
 const MIDI_FX: i32 = 12;
 
+/// Deck items (see `parse` and `InstrumentsUi.drop`): `kind * ITEM +
+/// index`. Preset libraries run to thousands, so not `* 1000`.
+const ITEM: i32 = 100_000;
+
 /// Session track items: `kind * TRACK_ITEM + index` (see the Session's
 /// `TrackDrop`, which reads the kind back the same way).
 const TRACK_ITEM: i32 = 100_000;
@@ -72,13 +76,13 @@ fn payload(kind: i32, index: i32) -> String {
     format!("{LIVE_PAYLOAD}{kind}:{index}")
 }
 
-/// The item a drag's text names, as `kind * 1000 + index`.
+/// The item a drag's text names, as `kind * ITEM + index`.
 fn parse(text: &str) -> Option<i32> {
     let (kind, index) = text.strip_prefix(LIVE_PAYLOAD)?.split_once(':')?;
     let (kind, index): (i32, i32) = (kind.parse().ok()?, index.parse().ok()?);
     (((1..=LAST_KIND).contains(&kind) || kind == GUITAR || kind == SESSION_TRACK)
-        && (0..1000).contains(&index))
-    .then_some(kind * 1000 + index)
+        && (0..ITEM).contains(&index))
+    .then_some(kind * ITEM + index)
 }
 
 /// The item a drag's text names that a Session track takes (an instrument
@@ -459,7 +463,7 @@ pub fn install(app: &AppWindow) {
     let weak = app.as_weak();
     ui.on_played(move |item| {
         STATE.with_borrow_mut(|s| {
-            if let Some(key) = recent_key(s, item / 1000, item % 1000) {
+            if let Some(key) = recent_key(s, item / ITEM, item % ITEM) {
                 remember(&mut s.recent, key);
                 crate::settings::set("instruments_recent", serde_json::json!(s.recent));
             }
@@ -518,8 +522,11 @@ pub fn install(app: &AppWindow) {
     let weak = app.as_weak();
     ui.on_toggle_facet(move |facet| {
         update(&weak, |s| {
+            // One open at a time: its chips show under the menu buttons.
             let f = facet as usize;
-            if !s.open_facets.remove(&f) {
+            let was_open = s.open_facets.contains(&f);
+            s.open_facets.clear();
+            if !was_open {
                 s.open_facets.insert(f);
             }
         })
@@ -1529,6 +1536,46 @@ fn chip_width(text: &str) -> f32 {
     text.chars().count() as f32 * 6.2 + 12.0 + 3.0
 }
 
+/// A filter menu's button text: its name, with its one pick ("Maker:
+/// Arturia") or how many are picked ("Genre (3)").
+fn menu_label(name: &str, picks: &[JamChip]) -> String {
+    match picks {
+        [] => name.to_string(),
+        [one] => format!("{name}: {}", one.name),
+        more => format!("{name} ({})", more.len()),
+    }
+}
+
+/// A menu button's width as the column draws it: 11 px text, the arrow,
+/// 6 px each side, 4 px apart. An estimate, breaking a little early.
+fn menu_width(label: &str) -> f32 {
+    label.chars().count() as f32 * 6.2 + 12.0 + 12.0 + 4.0
+}
+
+/// The shown menus' buttons, by index in `facets`, broken into lines that
+/// fit the column (a long one-pick label is cut to fit).
+fn menu_lines(facets: &[JamFacet]) -> Vec<JamMenuLine> {
+    let mut lines: Vec<Vec<i32>> = Vec::new();
+    let mut width = CHIP_LINE;
+    for (f, facet) in facets.iter().enumerate().filter(|(_, m)| m.shown) {
+        let w = menu_width(&facet.label).min(CHIP_LINE);
+        if width + w > CHIP_LINE {
+            lines.push(Vec::new());
+            width = 0.0;
+        }
+        width += w;
+        if let Some(line) = lines.last_mut() {
+            line.push(f as i32);
+        }
+    }
+    lines
+        .into_iter()
+        .map(|menus| JamMenuLine {
+            facets: ModelRc::new(VecModel::from(menus)),
+        })
+        .collect()
+}
+
 /// Breaks menu `facet`'s chips into lines that fit the column; `sub`
 /// lines (sub-types) sit indented.
 fn chip_lines(values: &[(String, usize, bool)], facet: usize, sub: bool) -> Vec<JamLine> {
@@ -1665,6 +1712,7 @@ pub(crate) fn refresh(app: &AppWindow) {
                     }
                 }
                 JamFacet {
+                    label: menu_label(facet.name, &picks).into(),
                     name: facet.name.into(),
                     shown: !facet.values.is_empty() && f != SUBTYPE,
                     open: s.open_facets.contains(&f),
@@ -1675,6 +1723,7 @@ pub(crate) fn refresh(app: &AppWindow) {
             })
             .collect();
         ui.set_rows(ModelRc::new(VecModel::from(rows)));
+        ui.set_menu_lines(ModelRc::new(VecModel::from(menu_lines(&facets))));
         ui.set_facets(ModelRc::new(VecModel::from(facets)));
         ui.set_category(s.category);
         ui.set_category_counts(ModelRc::new(VecModel::from(
@@ -1858,13 +1907,16 @@ mod tests {
 
     #[test]
     fn payloads_read_back_as_their_items() {
-        assert_eq!(parse(&payload(1, 2)), Some(1002));
-        assert_eq!(parse(&payload(2, 0)), Some(2000));
-        assert_eq!(parse(&payload(MIXER, 0)), Some(7000));
-        assert_eq!(parse(&payload(REMIX, 0)), Some(8000));
-        assert_eq!(parse(&payload(HARDWARE, 1)), Some(9001));
+        assert_eq!(parse(&payload(1, 2)), Some(100_002));
+        assert_eq!(parse(&payload(2, 0)), Some(200_000));
+        assert_eq!(parse(&payload(MIXER, 0)), Some(700_000));
+        assert_eq!(parse(&payload(REMIX, 0)), Some(800_000));
+        assert_eq!(parse(&payload(HARDWARE, 1)), Some(900_001));
         assert_eq!(parse("opendj-row:3"), None);
-        assert_eq!(parse(&payload(GUITAR, 0)), Some(13000));
+        assert_eq!(parse(&payload(GUITAR, 0)), Some(1_300_000));
+        // Preset libraries run to thousands: the 4,321st still drops.
+        assert_eq!(parse(&payload(PRESET, 4321)), Some(504_321));
+        assert_eq!(parse(&payload(PRESET, ITEM)), None);
         assert_eq!(parse("opendj-live:11:0"), None);
         assert_eq!(parse("opendj-live:1:x"), None);
     }
@@ -2086,12 +2138,12 @@ mod tests {
         let rows = filtered(&s).rows;
         assert_eq!(rows[0].problem, "");
         assert_eq!(rows[1].problem, "Not plugged in");
-        assert_eq!(rows[0].kind * 1000 + rows[0].index, 9000);
+        assert_eq!(rows[0].kind * ITEM + rows[0].index, 900_000);
         assert_eq!(
             recent_key(&s, HARDWARE, 1).unwrap(),
             "hardware:moog-messenger"
         );
-        assert_eq!(parse(&payload(HARDWARE, 1)), Some(9001));
+        assert_eq!(parse(&payload(HARDWARE, 1)), Some(900_001));
     }
 
     #[test]
@@ -2366,5 +2418,55 @@ mod tests {
         assert_eq!(route(""), "");
         assert_eq!(route("M4 unavailable"), "");
         assert_eq!(route("M4 can't record In 3 at 44.1 kHz"), "");
+    }
+
+    #[test]
+    fn filter_menus_are_buttons_on_lines_that_fit() {
+        let chip = |name: &str| JamChip {
+            name: name.into(),
+            count: 1,
+            on: true,
+            facet: 0,
+        };
+        assert_eq!(menu_label("Maker", &[]), "Maker");
+        assert_eq!(menu_label("Maker", &[chip("Arturia")]), "Maker: Arturia");
+        assert_eq!(
+            menu_label("Genre", &[chip("House"), chip("Ambient")]),
+            "Genre (2)"
+        );
+        let menu = |name: &str, shown: bool| JamFacet {
+            name: name.into(),
+            label: name.into(),
+            shown,
+            ..JamFacet::default()
+        };
+        let facets: Vec<JamFacet> = [
+            "Kind",
+            "Maker",
+            "Format",
+            "Sound type",
+            "Subtype",
+            "Genre",
+            "Style",
+            "Character",
+        ]
+        .iter()
+        .map(|n| menu(n, *n != "Subtype"))
+        .collect();
+        let lines = menu_lines(&facets);
+        let shown: Vec<Vec<i32>> = lines.iter().map(|l| l.facets.iter().collect()).collect();
+        // 7 rows of 22 px before; at most 3 lines of 20 px now.
+        assert!(
+            shown.len() <= 3,
+            "seven menus fit on three lines: {shown:?}"
+        );
+        assert!(!shown.concat().contains(&4), "a hidden menu has no button");
+        for line in &shown {
+            let width: f32 = line
+                .iter()
+                .map(|&f| menu_width(&facets[f as usize].label))
+                .sum();
+            assert!(width <= CHIP_LINE);
+        }
     }
 }

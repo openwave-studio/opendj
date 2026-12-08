@@ -3,8 +3,8 @@
 // track's devices along the bottom.
 
 import { Theme, Pill, Picker, SearchBox } from "theme.slint";
-import { ArrangementView, ArrTrack, ArrClip, ArrLane, ArrTick, ArrMark } from "arrangement.slint";
-export { ArrTrack, ArrClip, ArrLane, ArrTick, ArrMark }
+import { ArrangementView, ArrTrack, ArrClip, ArrLane, ArrTake, ArrTakeClip, ArrTick, ArrMark } from "arrangement.slint";
+export { ArrTrack, ArrClip, ArrLane, ArrTake, ArrTakeClip, ArrTick, ArrMark }
 import { TracklistPanel, TlRow, ColRow, SongDrag } from "tracklist.slint";
 export { TlRow, ColRow, SongDrag }
 export { Theme }
@@ -577,7 +577,8 @@ component SmallButton inherits Rectangle {
     ta := TouchArea { clicked => { root.clicked(); } }
 }
 
-// The File menu: Open…, Save, Save As…, New Mixed Set and Export Audio….
+// The File menu: Open…, Save, Save As…, New Mixed Set, Export Audio… and
+// Export DAWproject….
 component FileMenu inherits Pill {
     // "⌘" on macOS, "Ctrl+" elsewhere.
     in property <string> mod-key;
@@ -600,6 +601,7 @@ component FileMenu inherits Pill {
                     { name: "Save As…", keys: "⇧" + root.mod-key + "S" },
                     { name: "New Mixed Set", keys: "" },
                     { name: "Export Audio…", keys: "" },
+                    { name: "Export DAWproject…", keys: "" },
                 ]: Rectangle {
                     height: 24px;
                     background: ia.has-hover ? Theme.select : transparent;
@@ -621,8 +623,8 @@ component FileMenu inherits Pill {
                         }
                     }
                     // New Mixed Set is the app's action 4 (3 opens),
-                    // Export Audio… its 6.
-                    ia := TouchArea { clicked => { root.action(i == 3 ? 4 : i == 4 ? 6 : i); } }
+                    // Export Audio… its 6, Export DAWproject… its 9.
+                    ia := TouchArea { clicked => { root.action(i == 3 ? 4 : i == 4 ? 6 : i == 5 ? 9 : i); } }
                 }
             }
         }
@@ -2252,6 +2254,13 @@ export component AppWindow inherits Window {
     callback io-pick(int, int, int);
     // Track, 0 In, 1 Auto, 2 Off.
     callback set-monitor(int, int);
+    // Freeze or unfreeze an Arrangement track; a freeze or unfreeze is
+    // ready to swap in.
+    callback arr-freeze(int);
+    callback arr-freeze-done();
+    callback arr-new-take(int);
+    callback arr-take-pick(int, int, float, float);
+    callback arr-remove-take(int, int);
     callback toggle-arm(int);
     callback toggle-mute(int);
     callback toggle-solo(int);
@@ -2335,6 +2344,8 @@ export component AppWindow inherits Window {
     in property <[ArrTrack]> arr-tracks;
     in property <[ArrClip]> arr-clips;
     in property <[ArrLane]> arr-lanes;
+    in property <[ArrTake]> arr-takes;
+    in property <[ArrTakeClip]> arr-take-clips;
     in property <[ArrTick]> arr-ticks;
     in property <[ArrMark]> arr-marks;
     in property <image> arr-overview;
@@ -2625,6 +2636,8 @@ export component AppWindow inherits Window {
                     tracks: root.arr-tracks;
                     clips: root.arr-clips;
                     lanes: root.arr-lanes;
+                    takes: root.arr-takes;
+                    take-clips: root.arr-take-clips;
                     ticks: root.arr-ticks;
                     marks: root.arr-marks;
                     overview: root.arr-overview;
@@ -2646,6 +2659,10 @@ export component AppWindow inherits Window {
                     toggle-mute(t) => { root.toggle-mute(t); }
                     toggle-solo(t) => { root.toggle-solo(t); }
                     toggle-arm(t) => { root.toggle-arm(t); }
+                    freeze(t) => { root.arr-freeze(t); }
+                    new-take(t) => { root.arr-new-take(t); }
+                    take-pick(t, k, a, b) => { root.arr-take-pick(t, k, a, b); }
+                    remove-take(t, k) => { root.arr-remove-take(t, k); }
                     fold(t) => { root.arr-fold(t); }
                     volume(t, v) => { root.mix(t, 0, v); }
                     add-locator => { root.arr-add-locator(); }
