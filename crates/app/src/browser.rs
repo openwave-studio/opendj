@@ -1449,8 +1449,6 @@ fn sample_tree(n: usize) -> Vec<Node> {
 const LINKED_TAB: usize = 2;
 /// The side panel's Tags tab: the Info tab's tag fields on their own.
 const TAGS_SIDE_TAB: usize = 8;
-/// The side panel's Notes tab: one text pad.
-const NOTES_TAB: usize = 9;
 /// The side panel's Requests tab.
 const REQUESTS_TAB: usize = 10;
 /// The side panel's Tonight tab: tracks played in this History session.
