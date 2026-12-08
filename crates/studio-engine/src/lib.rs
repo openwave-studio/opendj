@@ -59,3 +59,5 @@ pub mod stream;
 pub mod synth_profile;
 pub mod takes;
 pub mod tracklist;
+pub mod wavetable;
+mod akwf_tables;
