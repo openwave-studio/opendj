@@ -205,6 +205,7 @@ jobs:
         with:
           name: release-macos
           path: dist/openDJ-*-macos.zip
+          retention-days: 3
 
   macos-lite:
     # openDJ Lite as a download for testing (OpenSpec add-mac-app-store-lite):
@@ -283,6 +284,7 @@ jobs:
         with:
           name: lite-macos
           path: dist/openDJ-Lite-*-macos.zip
+          retention-days: 3
 
   macos-appstore:
     # openDJ Lite for the Mac App Store (OpenSpec add-mac-app-store-lite):
@@ -451,6 +453,7 @@ jobs:
             dist/*.AppImage
             dist/*.deb
             dist/*.rpm
+          retention-days: 3
 
   windows:
     # A setup .exe (per-user, no admin) and a portable zip, for x64 PCs.
@@ -566,6 +569,7 @@ jobs:
           path: |
             dist/*.zip
             dist/*-setup.exe
+          retention-days: 3
 
   publish:
     if: github.ref_type == 'tag'
