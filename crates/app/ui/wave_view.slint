@@ -547,8 +547,10 @@ export component Waveform inherits Rectangle {
                 HorizontalLayout {
                     alignment: center;
                     spacing: 8px;
-                    DownbeatIcon { y: (parent.height - self.height) / 2; }
-                    Text { text: "Set Downbeat"; color: Theme.lilac-text; font-size: 13px; font-weight: 500; vertical-alignment: center; }
+                    // On the accent-coloured button: its text colour, whatever
+                    // the accent.
+                    DownbeatIcon { y: (parent.height - self.height) / 2; ink: Theme.on-selection; beats: Theme.on-selection.transparentize(0.45); }
+                    Text { text: "Set Downbeat"; color: Theme.on-selection; font-size: 13px; font-weight: 600; vertical-alignment: center; }
                 }
             }
             if !locked: HorizontalLayout {

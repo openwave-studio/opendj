@@ -132,12 +132,16 @@ component StepIcon inherits Image {
 export component DownbeatIcon inherits Rectangle {
     in property <int> dir;
     in property <bool> lit: true;
+    // The downbeat line's colour, and the beats' (on an accent-coloured
+    // button both need the button's text colour to show).
+    in property <color> ink: Theme.accent;
+    in property <color> beats: Theme.n-58585d;
     width: dir == 0 ? 15px : 14px;
     height: 14px;
-    if dir == 0: Rectangle { x: 0; width: 2px; background: lit ? Theme.accent : Theme.n-58585d; }
-    if dir == 0: Rectangle { x: 6px; width: 1px; background: Theme.n-58585d; }
-    if dir == 0: Rectangle { x: 10px; width: 1px; background: Theme.n-58585d; }
-    if dir == 0: Rectangle { x: 14px; width: 1px; background: Theme.n-58585d; }
+    if dir == 0: Rectangle { x: 0; width: 2px; background: lit ? ink : Theme.n-58585d; }
+    if dir == 0: Rectangle { x: 6px; width: 1px; background: beats; }
+    if dir == 0: Rectangle { x: 10px; width: 1px; background: beats; }
+    if dir == 0: Rectangle { x: 14px; width: 1px; background: beats; }
     if dir != 0: StepIcon { dir: dir; colorize: lit ? Theme.accent : Theme.n-58585d; }
 }
 
