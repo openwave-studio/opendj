@@ -5,7 +5,8 @@
 // the next tracks with Do next, Pause all, and what happens while a deck
 // plays.
 import { Theme } from "theme.slint";
-import { KnobArc, HoverTip } from "controls.slint";
+import { KnobArc } from "controls.slint";
+import { InfoButton } from "info_button.slint";
 import { SwitchPill, SectionTitle } from "pills.slint";
 
 // A track waiting its turn: its id, for Do next, and what to call it.
@@ -260,22 +261,15 @@ export component TasksPanelBody inherits Rectangle {
                 color: Theme.text-dim;
                 font-size: 11.5px;
                 vertical-alignment: center;
-                horizontal-stretch: 1;
-                wp-tip := TouchArea {
-                    changed has-hover => {
-                        if self.has-hover {
-                            HoverTip.title = "While a deck plays";
-                            HoverTip.body = "Slow down: one core, resting between tracks (and between parts of a track for HQ stems). Pause: waits until the decks stop. Keep going: full speed.";
-                            HoverTip.right-aligned = false;
-                            HoverTip.x = self.absolute-position.x;
-                            HoverTip.y = self.absolute-position.y - 64px;
-                            HoverTip.shown = true;
-                        } else {
-                            HoverTip.shown = false;
-                        }
-                    }
+                horizontal-stretch: 0;
+            }
+            VerticalLayout {
+                alignment: center;
+                InfoButton {
+                    text: "Slow down: one core, resting between tracks (and between parts of a track for HQ stems). Pause: waits until the decks stop. Keep going: full speed.";
                 }
             }
+            Rectangle { horizontal-stretch: 1; }
             SwitchPill {
                 text: TasksUi.while-playing == 1 ? "Pause" : TasksUi.while-playing == 2 ? "Keep going" : "Slow down";
                 font-size: 11px;

@@ -5,7 +5,7 @@
 // Large artwork, flat dark controls, white pointers.
 import { LibraryEdit, TrackDrag } from "library.slint";
 import { Theme } from "theme.slint";
-import { Controls, HoverTip, SyncButton } from "controls.slint";
+import { Controls, HoverTip, SyncButton, TipWatch } from "controls.slint";
 import { TourMark } from "tourmark.slint";
 import { RemixPanel } from "remix.slint";
 import { GuitarUi, InstrumentsUi } from "instruments.slint";
@@ -35,8 +35,6 @@ component BarSegment inherits Rectangle {
     in property <string> text;
     in property <bool> compact;
     in property <bool> on;
-    in property <string> tip;
-    in property <string> tip-body;
     callback clicked();
     background: on ? Theme.lit-fill : ta.pressed ? Theme.control-pressed : ta.has-hover ? Theme.pill-hover : transparent;
     property <color> ink: on ? Theme.lilac-text : ta.has-hover ? Theme.text : Theme.text-dim;
@@ -52,20 +50,10 @@ component BarSegment inherits Rectangle {
     }
     ta := TouchArea {
         mouse-cursor: pointer;
-        changed has-hover => {
-            if self.has-hover {
-                HoverTip.title = root.tip;
-                HoverTip.body = root.tip-body;
-                HoverTip.right-aligned = false;
-                HoverTip.x = self.absolute-position.x;
-                HoverTip.y = self.absolute-position.y - 30px;
-                HoverTip.shown = true;
-            } else {
-                HoverTip.shown = false;
-            }
-        }
         clicked => { root.clicked(); }
     }
+    // Named only once its label has gone.
+    TipWatch { hovered: ta.has-hover; pressed: ta.pressed; title: root.compact ? root.text : ""; }
 }
 
 // The 2-Deck deck's bar along its foot, from the tempo column to the jog:
@@ -118,8 +106,6 @@ component DeckBar inherits Rectangle {
         text: "Smart Cues";
         compact: root.compact;
         on: SmartCuesUi.on;
-        tip: "Smart Cues";
-        tip-body: "Hot cues placed from the track's phrases: Start, Intro end, All in, Build, Drop, Break, Drop 2 and Outro. Your own cues stay. They're saved once you change one.";
         clicked => { SmartCuesUi.toggle(); }
     }
     if hotcues: Rectangle { x: mirrored ? root.width - root.sync-w - 2px - root.auto-w : root.sync-w + 1px + root.auto-w; y: 1px; width: 1px; background: Theme.key-bed; }

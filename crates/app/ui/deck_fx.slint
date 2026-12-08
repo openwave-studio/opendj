@@ -145,7 +145,7 @@ component MenuIconButton inherits Rectangle {
         mouse-cursor: pointer;
         clicked => { root.clicked(); }
     }
-    TipWatch { hovered: bta.has-hover; title: root.tip; }
+    TipWatch { hovered: bta.has-hover; pressed: bta.pressed; title: root.tip; }
 }
 
 // The effect picker: a title naming the slot with a reset arrow

@@ -13,7 +13,7 @@ import { NowPlayingUi } from "nowplaying.slint";
 import { PageUi } from "pages.slint";
 import { LineEdit } from "line_edit.slint";
 import { ScrollView } from "scroll.slint";
-import { ControlButton, ControlFader, Controls, StereoMeter, SyncButton } from "controls.slint";
+import { ControlButton, ControlFader, Controls, StereoMeter, SyncButton, TipChip, TipWatch } from "controls.slint";
 import { Cover, DeckInfo, Header, Jog, PlayButton } from "deck.slint";
 import { LevelSlider } from "toppanels.slint";
 import { Knob, ModeMenu, SideKnob } from "mixer.slint";
@@ -182,8 +182,9 @@ component BarButton inherits Rectangle {
     in property <bool> enabled: true;
     // Switched on (Repeat): drawn in the accent.
     in property <bool> lit: false;
-    // Shown under the button on hover, e.g. "Turn on repeat".
+    // Its tooltip (above it: the bar sits at the window's bottom) and key.
     in property <string> tip;
+    in property <string> tip-key;
     callback clicked();
     // The right button, for a menu (the heart's lists).
     callback right-clicked();
@@ -193,18 +194,6 @@ component BarButton inherits Rectangle {
     background: enabled && ta.has-hover ? Theme.n-ffffff14 : transparent;
     out property <color> ink: !enabled ? Theme.text-dim.with-alpha(0.5) : lit ? Theme.accent : ta.has-hover ? Theme.text : Theme.text.with-alpha(0.85);
     @children
-    if tip != "" && ta.has-hover: Rectangle {
-        // Above: the bar sits at the bottom of the window.
-        x: (parent.width - self.width) / 2;
-        y: -self.height - 4px;
-        width: tip-text.preferred-width + 16px;
-        height: 22px;
-        border-radius: Theme.corner(5px);
-        background: Theme.panel-raised;
-        border-width: 1px;
-        border-color: Theme.border;
-        tip-text := Text { text: tip; color: Theme.text; font-size: 11px; }
-    }
     ta := TouchArea {
         mouse-cursor: enabled ? pointer : default;
         clicked => {
@@ -218,6 +207,7 @@ component BarButton inherits Rectangle {
             }
         }
     }
+    TipWatch { hovered: ta.has-hover; pressed: ta.pressed; title: root.tip; key: root.tip-key; }
 }
 
 // The Player layout's one bar (104 px), along the bottom of the window as
@@ -361,7 +351,7 @@ export component PlayerBar inherits Rectangle {
                 property <bool> loved: LibraryEdit.deck-favorites[d];
                 add := BarButton {
                     lit: loved;
-                    tip: loved ? "In Favorites · right-click for crates" : "Add to Favorites · right-click for crates";
+                    tip: loved ? "In Favorites" : "Add to Favorites";
                     clicked => { LibraryEdit.favorite-deck(d); }
                     right-clicked => {
                         if LibraryEdit.has-lists {
@@ -506,12 +496,10 @@ export component PlayerBar inherits Rectangle {
                     if line-ta.has-hover && info.loaded: Rectangle {
                         x: clamp(line-ta.mouse-x, 0, parent.width) - self.width / 2;
                         y: -self.height - 8px;
-                        width: hover-text.preferred-width + 14px;
-                        height: 22px;
-                        border-radius: Theme.corner(5px);
-                        background: Theme.panel-raised;
-                        border-width: 1px;
-                        border-color: Theme.border;
+                        width: hover-text.preferred-width + 18px;
+                        height: 24px;
+                        // The tooltip's chip.
+                        TipChip {}
                         hover-text := Text { text: scrubbing ? elapsed : hover-time; color: Theme.text; font-size: 12px; }
                     }
                     line-ta := TouchArea {
@@ -635,7 +623,8 @@ export component PlayerBar inherits Rectangle {
                 VerticalLayout {
                     alignment: center;
                     mini := BarButton {
-                        tip: "Mini player  (⇧⌘M)";
+                        tip: "Mini player";
+                        tip-key: "⇧⌘M";
                         clicked => { mini-player(); }
                         Path {
                             width: 20px;

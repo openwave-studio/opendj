@@ -62,7 +62,7 @@ component StemCell inherits HorizontalLayout {
                 }
             }
         }
-        TipWatch { hovered: bta.has-hover && !bta.pressed; title: root.text; body: "Click to mute or bring back; Shift-click to hear it alone"; }
+        TipWatch { hovered: bta.has-hover; pressed: bta.pressed; title: "Mute"; key: "⇧ Solo"; }
     }
     // The level, in the stem's colour.
     Rectangle {
@@ -118,7 +118,7 @@ component StemCell inherits HorizontalLayout {
                 accept
             }
         }
-        TipWatch { hovered: sta.has-hover && !sta.pressed; title: root.text + " level"; body: "Double-click to reset"; }
+        TipWatch { hovered: sta.has-hover; pressed: sta.pressed; title: root.text + " level"; }
     }
 }
 
@@ -127,7 +127,6 @@ component MixButton inherits Rectangle {
     in property <string> text;
     in property <bool> lit;
     in property <bool> available;
-    in property <string> tip;
     callback clicked();
     width: 104px;
     height: 23px;
@@ -148,7 +147,6 @@ component MixButton inherits Rectangle {
         mouse-cursor: pointer;
         clicked => { root.clicked(); }
     }
-    TipWatch { hovered: ta.has-hover && !ta.pressed; title: root.text; body: root.tip; }
 }
 
 // The HQ ring: grey and filling while high-quality stems are made, white
@@ -201,10 +199,9 @@ component HqRing inherits Rectangle {
     }
     TipWatch {
         hovered: ta.has-hover;
-        title: info.stem-hq ? "High-quality stems"
-            : info.stem-preparing ? (info.stem-progress >= 0 ? "Making HQ stems " + Math.round(info.stem-progress * 100) + "%" : "Waiting to make HQ stems")
-            : !available ? "No stems yet" : "Quick stems";
-        body: info.stem-hq || info.stem-preparing || !available ? info.stem-status : info.can-prepare-hq ? "Click to make high-quality stems" : info.stem-status;
+        title: info.stem-status != "" ? "HQ stems failed" : info.stem-hq ? "HQ stems"
+            : info.stem-preparing ? (info.stem-progress >= 0 ? "Making HQ stems " + Math.round(info.stem-progress * 100) + "%" : "Waiting for HQ stems")
+            : !available ? "No stems yet" : info.can-prepare-hq ? "Make HQ stems" : "Quick stems";
     }
 }
 
@@ -253,8 +250,8 @@ component StemsSide inherits HorizontalLayout {
     if inner-left: VerticalLayout {
         alignment: center;
         spacing: 4px;
-        MixButton { text: "Acapella"; lit: acapella; available: available; tip: "Only the vocals; again for every stem"; clicked => { set-all(true, acapella); } }
-        MixButton { text: "Instrumental"; lit: instrumental; available: available; tip: "Everything but the vocals; again for every stem"; clicked => { set-all(instrumental, true); } }
+        MixButton { text: "Acapella"; lit: acapella; available: available; clicked => { set-all(true, acapella); } }
+        MixButton { text: "Instrumental"; lit: instrumental; available: available; clicked => { set-all(instrumental, true); } }
     }
     // The track's own colour for a stem, else the default one.
     StemCell { deck: deck; stem: 4; text: "Vocals"; available: available; tint: info.stem-colors.length >= 4 ? info.stem-colors[3] : Theme.stem-vocal; solo => { solo(4); } }
@@ -264,8 +261,8 @@ component StemsSide inherits HorizontalLayout {
     if !inner-left: VerticalLayout {
         alignment: center;
         spacing: 4px;
-        MixButton { text: "Acapella"; lit: acapella; available: available; tip: "Only the vocals; again for every stem"; clicked => { set-all(true, acapella); } }
-        MixButton { text: "Instrumental"; lit: instrumental; available: available; tip: "Everything but the vocals; again for every stem"; clicked => { set-all(instrumental, true); } }
+        MixButton { text: "Acapella"; lit: acapella; available: available; clicked => { set-all(true, acapella); } }
+        MixButton { text: "Instrumental"; lit: instrumental; available: available; clicked => { set-all(instrumental, true); } }
     }
     if inner-left: HqRing { deck: deck; info: info; available: available; y: (parent.height - self.height) / 2; }
 }
