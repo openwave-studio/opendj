@@ -48,7 +48,7 @@ use crate::dsp::Biquad;
 
 /// The engine frames the rig works on at a time; longer buffers go in
 /// pieces, so its scratch memory is sized once.
-const CHUNK: usize = 512;
+pub const CHUNK: usize = 512;
 
 /// The level a capture is brought to when it says how loud it is: NAM's
 /// own reference, -18 dBFS RMS.
@@ -62,7 +62,7 @@ pub const MAX_IR_SECONDS: f64 = 0.2;
 const IR_TAIL_DB: f32 = -70.0;
 
 /// The Cab block's partition: its latency, in frames.
-const CAB_BLOCK: usize = 64;
+pub const CAB_BLOCK: usize = 64;
 
 /// What the resamplers add, in frames at the engine's rate: two for each
 /// cubic, and the queue between them.
@@ -260,7 +260,7 @@ impl Amp {
     }
 
     /// Runs `io` (at most [`CHUNK`] samples) through the capture in place.
-    fn process(&mut self, io: &mut [f32]) {
+    pub fn process(&mut self, io: &mut [f32]) {
         match &mut self.resample {
             None => self.model.process_buffer(io),
             Some(r) => {
@@ -371,7 +371,8 @@ impl Cab {
         })
     }
 
-    fn process(&mut self, io: &mut [f32]) {
+    /// Runs `io` through the cabinet in place, [`CAB_BLOCK`] frames late.
+    pub fn process(&mut self, io: &mut [f32]) {
         for x in io {
             self.window[CAB_BLOCK + self.at] = *x;
             *x = self.out[self.at];

@@ -68,6 +68,21 @@ Click the name to open the picker:
 The rig, or the amp and cabinet, you played last load again next time you
 load the guitar.
 
+## Amp and Cab on Session tracks
+
+The amp and the cabinet are also built-in devices for any Session or
+openDJ Studio track: drag **Amp** or **Cab** from the audio effects in the
+Jam list (or Studio's browser) onto a track, like Saturator or EQ. The chip in the device's title shows the file it plays;
+click it to pick a `.nam` capture (Amp) or an impulse response (Cab).
+Changing the file keeps the knobs.
+
+- **Amp**: Input, Bass, Middle, Treble and Output.
+- **Cab**: Low cut, High cut and Output.
+
+Put Amp then Cab on an audio track that listens to your guitar input, or
+on a recorded clip to re-amp it. The set keeps each device's file and
+reads it again when it opens.
+
 ## Tuner
 
 Click **TUNE** next to PLAY. The page shows the note, how far off it is in

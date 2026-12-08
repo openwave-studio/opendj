@@ -1365,9 +1365,35 @@ fn ui(
         });
     }
     {
-        let p = plugins.clone();
+        let (p, c) = (plugins.clone(), controls.clone());
         window.on_open_device(move |t, d| {
-            p.toggle_window(t as usize, d as usize);
+            let (t, d) = (t as usize, d as usize);
+            match c.builtin(t, d) {
+                // An Amp or Cab: pick the file it plays, kept with its knobs.
+                Some(mut s) if s.file_label().is_some() => {
+                    let prompt = match s {
+                        devices::Settings::Amp(_) => "Pick an amp capture (.nam)",
+                        _ => "Pick a cabinet impulse response",
+                    };
+                    let (p, c) = (p.clone(), c.clone());
+                    dialog::open_file(prompt, move |path| {
+                        // The rate only checks the file plays.
+                        if let Err(e) = s.pick_file(&path, 48_000.0) {
+                            eprintln!("{}: {e}", path.display());
+                            return;
+                        }
+                        let Some(mut info) = c.devices(t).get(d).cloned() else {
+                            return;
+                        };
+                        if info.builtin.as_mut().is_some_and(|now| now.take_file(s)) {
+                            p.replace(t, d, info);
+                        }
+                    });
+                }
+                _ => {
+                    p.toggle_window(t, d);
+                }
+            }
         });
     }
     {
@@ -2294,11 +2320,14 @@ fn track_row(
                 }
                 Some(s) => s.text(),
                 None if d.plugin.is_some() => "Plug-in".to_string(),
-                None if builtin.is_some() => String::new(),
-                None if d.name.ends_with("Drum Rack)") || d.name == "Drum Rack" => {
-                    "Its pads play as the track's kit".to_string()
-                }
-                None => "Live device: no built-in match yet".to_string(),
+                None => match builtin.as_ref().and_then(|b| b.file_label()) {
+                    Some(file) => file,
+                    None if builtin.is_some() => String::new(),
+                    None if d.name.ends_with("Drum Rack)") || d.name == "Drum Rack" => {
+                        "Its pads play as the track's kit".to_string()
+                    }
+                    None => "Live device: no built-in match yet".to_string(),
+                },
             };
             let before = old.and_then(|o| {
                 if i < o.midi_count as usize {
@@ -2315,7 +2344,8 @@ fn track_row(
                     on: d.on,
                     instrument: control::is_instrument(d),
                     midi: control::is_midi_effect(d),
-                    can_open: running,
+                    // An Amp or Cab opens its file picker.
+                    can_open: running || builtin.as_ref().is_some_and(|b| b.file_label().is_some()),
                     open_chain: open.filter(|o| o.0 == i).map_or(-1, |o| o.1 as i32),
                     mapping: rack_ui::mapping(t, i).map_or(-1, |m| m as i32),
                     ..DeviceData::default()

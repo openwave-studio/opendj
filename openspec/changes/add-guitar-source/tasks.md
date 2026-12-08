@@ -15,3 +15,7 @@
 - [x] 2.3 Docs page for playing a guitar through openDJ
 - [x] 2.4 Deck as an instrument rack: 8 macro knobs, GATE / AMP / CAB / OCT row, PLAY and TUNE pages
 - [x] 2.5 Rigs in the title (save, step, changed mark) and the RIGS / AMPS / CABS picker with folders
+
+## 3. Session and Studio
+
+- [x] 3.1 Amp and Cab as built-in devices on Session and Studio tracks (capture or impulse response picked from the device card, saved in the set, the same engine as the deck)
