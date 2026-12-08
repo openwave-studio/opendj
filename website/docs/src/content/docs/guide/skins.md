@@ -218,6 +218,34 @@ the jog's progress ring and the fader tracks stay, drawn in your scheme's
 colours. Leave a file out and that control keeps its built-in look. The
 same checks as icons apply.
 
+### Fonts
+
+A skin can set the interface font and the font for readouts (BPM, times,
+pitch). Put the font files in `fonts/` and name their families in
+`skin.toml`:
+
+```toml
+[fonts]
+ui = "Chivo"
+numbers = "Chivo Mono"
+```
+
+```
+Sunset/
+  skin.toml
+  fonts/Chivo-Regular.ttf
+  fonts/Chivo-Bold.ttf
+  fonts/ChivoMono-Regular.ttf
+  fonts/OFL.txt
+```
+
+Only fonts you may share are used: the skin's `license` is `OFL-1.1` or
+`Apache-2.0`, or the font's own licence text (such as `OFL.txt`) is in
+`fonts/`. Bring each weight you want as its own `.ttf` or `.otf` file,
+under 4 MB each. The numbers font gets digits of one width, so readouts
+don't jitter: a font with tabular digits (most UI fonts have them) or a
+monospaced one works. Leave `[fonts]` out and openDJ keeps its own fonts.
+
 ### Finding a color's name
 
 **Inspect skin** closes Settings and shows, wherever you point, the color
