@@ -10,9 +10,11 @@ import { Controls, ControlFader, SyncButton } from "../../app/ui/controls.slint"
 import { BeatCount, DeckInfo, EffectList, HotcueCell, KeyLockIcon, PadCell, PadEffect, PadFxButton, PadTab, PhraseCounter, StemPad, StemPadSpec, StepperPart } from "../../app/ui/deck.slint";
 import { FxChoice, FxPanel, Segments } from "panels.slint";
 import { Mixer } from "../../app/ui/mixer.slint";
-import { AutomixPanel, QueueRow } from "automix.slint";
+import { TabletLibrary } from "library.slint";
+import { ColumnUi, Folder, HealthUi, LibraryEdit, RailOrder, SideRow, SideTabs, TrackRow } from "../../app/ui/library_state.slint";
 
-export { Controls, EffectList, FxChoice, QueueRow }
+export { Controls, EffectList, FxChoice, LibraryEdit, ColumnUi, SideTabs, RailOrder, HealthUi, FilterUi }
+import { FilterUi } from "../../app/ui/filters.slint";
 
 export struct DeckView {
     loaded: bool,
@@ -43,14 +45,6 @@ export struct DeckView {
     // The track's stems, as the desktop's deck has them (only `loaded` and
     // the stem fields are filled in).
     info: DeckInfo,
-}
-
-export struct Row {
-    title: string,
-    artist: string,
-    bpm: string,
-    key: string,
-    time: string,
 }
 
 // A flat dark button with a thin border, as the desktop's ControlButton:
@@ -781,8 +775,13 @@ export component AppWindow inherits Window {
     preferred-width: 1194px;
     preferred-height: 834px;
     in property <[DeckView]> decks: [{}, {}];
-    in property <[Row]> rows;
-    in property <int> selected: -1;
+    in property <[TrackRow]> rows;
+    in-out property <int> selected: -1;
+    // The tree beside the track list, and the folder open in it.
+    in property <[Folder]> folders;
+    in property <int> current-folder;
+    // How long the listed tracks last together.
+    in property <string> duration;
     in property <string> status;
     /// The music folder's name.
     in property <string> folder;
@@ -795,7 +794,10 @@ export component AppWindow inherits Window {
     callback play(int);
     callback cue(int, bool);
     callback seek(int, float);
-    callback select(int);
+    callback select-folder(int);
+    callback toggle-folder(int);
+    // A track double-tapped: on the deck that isn't playing.
+    callback activate(int);
     callback load(int);
     callback rescan();
     callback pick-folder();
@@ -816,7 +818,8 @@ export component AppWindow inherits Window {
     in property <int> automix-into: -1;
     in property <string> automix-next;
     in property <string> automix-next-in;
-    in property <[QueueRow]> automix-list;
+    in property <[SideRow]> automix-list;
+    in property <string> automix-total;
     callback automix-toggle();
     callback automix-mix-now();
     callback automix-skip();
@@ -824,10 +827,8 @@ export component AppWindow inherits Window {
     callback automix-set-style(int);
     callback automix-set-repeat(bool);
     callback queue-add(int);
-    callback queue-add-all();
-    callback queue-clear();
-    callback queue-remove(int);
-    // The panel under the decks: 0 the tracks, 1 the effects, 2 Automix.
+    callback queue-remove(int, int);
+    // The panel under the decks: 0 the library, 1 the effects.
     in-out property <int> panel;
     // The effects to pick from, in the desktop's list order.
     in property <[FxChoice]> effects;
@@ -992,45 +993,43 @@ export component AppWindow inherits Window {
             height: 1px;
             background: Theme.edge;
         }
-        // The tracks in the folder, as the desktop's track list.
+        // The library, as the desktop's, or the effects.
         Rectangle {
             vertical-stretch: 1;
             background: Theme.browser;
             VerticalLayout {
                 HorizontalLayout {
-                    height: 52px;
-                    padding-left: 16px;
-                    padding-right: 16px;
-                    padding-top: 6px;
-                    padding-bottom: 6px;
+                    height: 48px;
+                    padding-left: 12px;
+                    padding-right: 12px;
+                    padding-top: 5px;
+                    padding-bottom: 5px;
                     spacing: 10px;
-                    // What the panel shows: the tracks, the mixer, the
-                    // effects or Automix.
                     Segments {
-                        width: 270px;
+                        width: 180px;
+                        height: 38px;
                         font-size: 13px;
-                        choices: ["Library", "FX", "Automix"];
+                        choices: ["Library", "FX"];
                         chosen: root.panel;
                         picked(i) => {
                             root.panel = i;
                         }
                     }
                     Text {
-                        text: root.folder != "" ? root.folder : "Library";
-                        color: Theme.text;
-                        font-size: 17px;
-                        font-weight: 600;
-                        vertical-alignment: center;
-                        overflow: elide;
-                        max-width: 150px;
-                    }
-                    Text {
-                        text: root.status != "" ? root.status : root.rows.length + " Songs";
+                        text: root.status;
                         color: Theme.text-dim;
                         font-size: 14px;
                         vertical-alignment: center;
                         overflow: elide;
                         horizontal-stretch: 1;
+                    }
+                    Button {
+                        text: "+ Automix";
+                        width: 110px;
+                        font-size: 14px;
+                        down => {
+                            root.queue-add(root.selected);
+                        }
                     }
                     Button {
                         text: "Load A";
@@ -1053,193 +1052,60 @@ export component AppWindow inherits Window {
                         }
                     }
                 }
-                // The panel: the track list, or the mixer or effects over it
-                // (the list stays, so the picked row keeps its place).
                 Rectangle {
                     vertical-stretch: 1;
-                    VerticalLayout {
-                        // Column headings.
-                        HorizontalLayout {
-                            height: 28px;
-                            padding-left: 16px;
-                            padding-right: 16px;
-                            spacing: 12px;
-                            Text {
-                                horizontal-stretch: 3;
-                                preferred-width: 0px;
-                                min-width: 0px;
-                                text: "Title";
-                                color: Theme.label;
-                                font-size: 13px;
-                                vertical-alignment: center;
-                            }
-                            Text {
-                                horizontal-stretch: 2;
-                                preferred-width: 0px;
-                                min-width: 0px;
-                                text: "Artist";
-                                color: Theme.label;
-                                font-size: 13px;
-                                vertical-alignment: center;
-                            }
-                            Text {
-                                width: 56px;
-                                text: "Length";
-                                color: Theme.label;
-                                font-size: 13px;
-                                horizontal-alignment: right;
-                                vertical-alignment: center;
-                            }
-                            Text {
-                                width: 48px;
-                                text: "Bpm";
-                                color: Theme.label;
-                                font-size: 13px;
-                                horizontal-alignment: right;
-                                vertical-alignment: center;
-                            }
-                            Text {
-                                width: 40px;
-                                text: "Key";
-                                color: Theme.label;
-                                font-size: 13px;
-                                horizontal-alignment: left;
-                                vertical-alignment: center;
-                            }
-                            Rectangle {
-                                width: 44px;
-                            }
+                    library := TabletLibrary {
+                        width: parent.width;
+                        height: parent.height;
+                        visible: root.panel == 0;
+                        folders: root.folders;
+                        current-folder: root.current-folder;
+                        rows: root.rows;
+                        selected <=> root.selected;
+                        folder-name: root.folder;
+                        duration: root.duration;
+                        side-rows: root.automix-list;
+                        side-total: root.automix-total;
+                        automix-on: root.automix-on;
+                        automix-status: root.automix-status;
+                        automix-length: root.automix-length;
+                        automix-style: root.automix-style;
+                        automix-repeat: root.automix-repeat;
+                        select-folder(i) => {
+                            root.select-folder(i);
                         }
-                        Rectangle {
-                            height: 1px;
-                            background: Theme.separator;
+                        toggle-folder(i) => {
+                            root.toggle-folder(i);
                         }
-                        list := ListView {
-                            vertical-stretch: 1;
-                            for row[i] in root.rows: Rectangle {
-                                height: 44px;
-                                property <bool> picked: i == root.selected;
-                                background: picked ? Theme.selection : (Math.mod(i, 2) == 0 ? Theme.row : Theme.row-alt);
-                                HorizontalLayout {
-                                    padding-left: 16px;
-                                    padding-right: 16px;
-                                    spacing: 12px;
-                                    Text {
-                                        horizontal-stretch: 3;
-                                preferred-width: 0px;
-                                min-width: 0px;
-                                        text: row.title;
-                                        color: picked ? Theme.on-row-selection : Theme.text;
-                                        font-size: 16px;
-                                        vertical-alignment: center;
-                                        overflow: elide;
-                                    }
-                                    Text {
-                                        horizontal-stretch: 2;
-                                preferred-width: 0px;
-                                min-width: 0px;
-                                        text: row.artist;
-                                        color: picked ? Theme.on-row-selection : Theme.text;
-                                        font-size: 16px;
-                                        vertical-alignment: center;
-                                        overflow: elide;
-                                    }
-                                    Text {
-                                        width: 56px;
-                                        text: row.time;
-                                        color: picked ? Theme.on-row-selection : Theme.text;
-                                        font-size: 16px;
-                                        horizontal-alignment: right;
-                                        vertical-alignment: center;
-                                    }
-                                    Text {
-                                        width: 48px;
-                                        text: row.bpm;
-                                        color: picked ? Theme.on-row-selection : Theme.text;
-                                        font-size: 16px;
-                                        horizontal-alignment: right;
-                                        vertical-alignment: center;
-                                    }
-                                    Text {
-                                        width: 40px;
-                                        text: row.key;
-                                        color: picked ? Theme.on-row-selection : Theme.text;
-                                        font-size: 16px;
-                                        vertical-alignment: center;
-                                    }
-                                    // Room for the + over it.
-                                    Rectangle {
-                                        width: 44px;
-                                    }
-                                }
-                                TouchArea {
-                                    clicked => {
-                                        root.select(i);
-                                    }
-                                }
-                                // + puts the track on the Automix list.
-                                Rectangle {
-                                    x: parent.width - 16px - 44px;
-                                    width: 44px;
-                                    background: add-touch.pressed ? Theme.control-pressed : transparent;
-                                    border-radius: Theme.radius;
-                                    Text {
-                                        text: "+";
-                                        color: picked ? Theme.on-row-selection : Theme.lilac-text;
-                                        font-size: 22px;
-                                    }
-                                    add-touch := TouchArea {
-                                        clicked => {
-                                            root.queue-add(i);
-                                        }
-                                    }
-                                }
-                            }
+                        activate(i) => {
+                            root.activate(i);
+                        }
+                        side-remove(first, last) => {
+                            root.queue-remove(first, last);
+                        }
+                        automix-toggle => {
+                            root.automix-toggle();
+                        }
+                        automix-mix-now => {
+                            root.automix-mix-now();
+                        }
+                        automix-skip => {
+                            root.automix-skip();
+                        }
+                        automix-set-length(i) => {
+                            root.automix-set-length(i);
+                        }
+                        automix-set-style(i) => {
+                            root.automix-set-style(i);
+                        }
+                        automix-set-repeat(on) => {
+                            root.automix-set-repeat(on);
                         }
                     }
                     if root.panel == 1: FxPanel {
                         width: parent.width;
                         height: parent.height;
                         choices: root.effects;
-                    }
-                    if root.panel == 2: AutomixPanel {
-                        width: parent.width;
-                        height: parent.height;
-                        on: root.automix-on;
-                        status: root.automix-status;
-                        length: root.automix-length;
-                        style: root.automix-style;
-                        repeat: root.automix-repeat;
-                        next: root.automix-next;
-                        next-in: root.automix-next-in;
-                        queue: root.automix-list;
-                        toggle => {
-                            root.automix-toggle();
-                        }
-                        mix-now => {
-                            root.automix-mix-now();
-                        }
-                        skip => {
-                            root.automix-skip();
-                        }
-                        set-length(i) => {
-                            root.automix-set-length(i);
-                        }
-                        set-style(i) => {
-                            root.automix-set-style(i);
-                        }
-                        set-repeat(on) => {
-                            root.automix-set-repeat(on);
-                        }
-                        add-all => {
-                            root.queue-add-all();
-                        }
-                        clear => {
-                            root.queue-clear();
-                        }
-                        remove(i) => {
-                            root.queue-remove(i);
-                        }
                     }
                 }
             }
@@ -1248,10 +1114,6 @@ export component AppWindow inherits Window {
 
     // Keeps the picked row in view when the controller's browse knob moves it.
     public function show-row(index: int) {
-        if (index * 44px < -list.content-y) {
-            list.content-y = -index * 44px;
-        } else if ((index + 1) * 44px > -list.content-y + list.visible-height) {
-            list.content-y = -((index + 1) * 44px - list.visible-height);
-        }
+        library.show-row(index);
     }
 }

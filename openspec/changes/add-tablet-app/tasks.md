@@ -26,6 +26,7 @@
 - [ ] 3.3 Android tablet build: entry point, APK, Android MIDI, Storage Access Framework
 - [ ] 3.4 Library from the SD card, read-only, with the desktop's analysis, cues and lists
 - [x] 3.5 The desktop's waveform looks from a Wave menu (RGB in both palettes, 3-Band, Mono), with headroom, RGB's grey fade and white attacks, edge shading, the peak overview and the grid behind
-- [x] 3.6 Mixer and FX panels beside the track list: the desktop's mixer with each deck's Color FX; each deck's three effects and the Beat FX; a Pad FX pad page
-- [x] 3.7 Stems: instant stems on load and high-quality stems on the iPad's GPU (models downloaded on first use), or NI STEM files; a Stems page on the pads and a Make HQ stems button on the Mixer panel
-- [x] 3.8 Automix: the desktop's Automix (shared code) mixing decks A and B, an Automix panel with on/off, Mix now, Skip, length, style, Repeat and its list; + on a Library row adds a track
+- [x] 3.6 The desktop's mixer between the decks; an FX panel under them (each deck's three effects as cards, Beat FX and Color FX under the mixer); a Pad FX pad page
+- [x] 3.7 Stems: instant stems on load and high-quality stems on the iPad's GPU (models downloaded on first use), or NI STEM files; a Stems page on the pads, whose side column makes high-quality stems
+- [x] 3.8 Automix: the desktop's Automix (shared code) mixing decks A and B, in the desktop's side panel (Automix tab) beside the track list; + Automix adds the picked track
+- [x] 3.9 The library under the decks in the desktop's parts: the source rail, the folder tree (All Tracks and the music folder's folders), the track list with its columns and deck marks, and the side panel; a double tap loads on a deck that isn't playing
