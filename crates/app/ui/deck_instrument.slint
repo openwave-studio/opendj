@@ -1,7 +1,7 @@
 // The instrument deck: knobs, scope, keyboard, scale, chord and arp,
 // the step sequencer, the rack, and the Live panel and strip.
 import { Theme } from "theme.slint";
-import { Caption, ControlButton, ControlKnob, Controls, HoverTip, KnobTip } from "controls.slint";
+import { Caption, ControlButton, ControlKnob, Controls, KnobTip, TipWatch } from "controls.slint";
 import { StepperPill } from "pills.slint";
 import { FmLayout, GuitarUi, HardwareUi, InstrumentsUi, KnobLabel, LiveIcon } from "instruments.slint";
 import { LineEdit } from "line_edit.slint";
@@ -86,7 +86,6 @@ component ParamKnob inherits Rectangle {
     // its full name then in a tooltip.
     property <KnobLabel> label: InstrumentsUi.knob-label(index < count ? InstrumentsUi.slots[inst].param-names[index] : "", root.width - 2px, rack ? 11.5 : 10.5, rack ? 2 : 1);
     property <length> line: rack ? 14px : 13px;
-    property <bool> tip-mine;
     // This knob's value shows in the KnobTip callout.
     property <bool> tip-owner;
     width: rack ? max(66px, knob-size + 30px) : 64px;
@@ -163,32 +162,14 @@ component ParamKnob inherits Rectangle {
         horizontal-alignment: center;
         vertical-alignment: top;
         overflow: clip;
-        TouchArea {
+        name-ta := TouchArea {
             pointer-event(e) => {
                 if e.kind == PointerEventKind.down && e.button == PointerEventButton.right {
                     picker.show();
                 }
             }
-            changed has-hover => {
-                if !self.has-hover && root.tip-mine {
-                    root.tip-mine = false;
-                    HoverTip.shown = false;
-                }
-            }
-            Timer {
-                interval: 600ms;
-                running: root.label.cut && parent.has-hover && !root.tip-mine;
-                triggered => {
-                    root.tip-mine = true;
-                    HoverTip.title = "";
-                    HoverTip.body = InstrumentsUi.slots[inst].param-names[root.index];
-                    HoverTip.right-aligned = false;
-                    HoverTip.x = name.absolute-position.x;
-                    HoverTip.y = name.absolute-position.y + name.height + 4px;
-                    HoverTip.shown = true;
-                }
-            }
         }
+        TipWatch { hovered: name-ta.has-hover && root.label.cut; title: InstrumentsUi.slots[inst].param-names[root.index]; }
     }
     picker := KnobPicker { inst: root.inst; knob: index; x: 0; y: root.height; }
 }

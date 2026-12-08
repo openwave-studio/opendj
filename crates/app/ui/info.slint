@@ -2,7 +2,7 @@
 // deck), its tags and the library's own fields, editable in place, with a
 // preview player for the headphones and a cover art search.
 import { Theme, EdgeLine, CloseIcon } from "theme.slint";
-import { HoverTip } from "controls.slint";
+import { TipWatch } from "controls.slint";
 import { CrateIcon } from "crate_icon.slint";
 import { MenuTitle } from "pills.slint";
 
@@ -584,8 +584,6 @@ component PickValue inherits Rectangle {
 // hover, and an arrow that shows the file in Finder or Explorer.
 component FolderValue inherits HorizontalLayout {
     in property <InfoField> field;
-    property <bool> tip-mine;
-    property <bool> arrow-tip;
     spacing: 6px;
     VerticalLayout {
         alignment: center;
@@ -605,14 +603,9 @@ component FolderValue inherits HorizontalLayout {
         font-size: 13px;
         vertical-alignment: center;
         overflow: elide;
-        nta := TouchArea {
-            changed has-hover => {
-                if !self.has-hover && root.tip-mine && !root.arrow-tip {
-                    root.tip-mine = false;
-                    HoverTip.shown = false;
-                }
-            }
-        }
+        nta := TouchArea {}
+        // The whole path: the one long tip, as it can't be shorter.
+        TipWatch { hovered: nta.has-hover; title: field.hint != "" ? field.hint : field.value; }
     }
     VerticalLayout {
         alignment: center;
@@ -631,33 +624,9 @@ component FolderValue inherits HorizontalLayout {
             }
             ata := TouchArea {
                 mouse-cursor: pointer;
-                clicked => {
-                    root.tip-mine = false;
-                    HoverTip.shown = false;
-                    TrackInfo.reveal();
-                }
-                changed has-hover => {
-                    if !self.has-hover && root.tip-mine && root.arrow-tip {
-                        root.tip-mine = false;
-                        HoverTip.shown = false;
-                    }
-                }
+                clicked => { TrackInfo.reveal(); }
             }
-        }
-    }
-    // The whole path over the name; what the arrow does over the arrow.
-    Timer {
-        interval: 600ms;
-        running: (nta.has-hover || ata.has-hover) && !root.tip-mine;
-        triggered => {
-            root.tip-mine = true;
-            root.arrow-tip = ata.has-hover;
-            HoverTip.title = ata.has-hover ? field.action : field.value;
-            HoverTip.body = ata.has-hover ? "" : field.hint;
-            HoverTip.right-aligned = true;
-            HoverTip.x = root.absolute-position.x + root.width;
-            HoverTip.y = root.absolute-position.y + root.height + 6px;
-            HoverTip.shown = true;
+            TipWatch { hovered: ata.has-hover; pressed: ata.pressed; title: field.action; }
         }
     }
 }
@@ -885,7 +854,6 @@ component Spinner inherits Rectangle {
 component LookUpButton inherits Rectangle {
     in property <bool> busy;
     callback clicked();
-    property <bool> tip-mine;
     width: 26px;
     height: 26px;
     border-radius: Theme.corner(6px);
@@ -905,33 +873,9 @@ component LookUpButton inherits Rectangle {
     ta := TouchArea {
         enabled: !root.busy;
         mouse-cursor: pointer;
-        clicked => {
-            if root.tip-mine {
-                root.tip-mine = false;
-                HoverTip.shown = false;
-            }
-            root.clicked();
-        }
-        changed has-hover => {
-            if !self.has-hover && root.tip-mine {
-                root.tip-mine = false;
-                HoverTip.shown = false;
-            }
-        }
+        clicked => { root.clicked(); }
     }
-    Timer {
-        interval: 600ms;
-        running: ta.has-hover && !root.tip-mine && !root.busy;
-        triggered => {
-            root.tip-mine = true;
-            HoverTip.title = "Look up online";
-            HoverTip.body = "";
-            HoverTip.right-aligned = true;
-            HoverTip.x = root.absolute-position.x + root.width;
-            HoverTip.y = root.absolute-position.y + root.height + 6px;
-            HoverTip.shown = true;
-        }
-    }
+    TipWatch { hovered: ta.has-hover; pressed: ta.pressed; title: "Look up online"; }
 }
 
 // A line of the list: one field, or two short ones side by side in two

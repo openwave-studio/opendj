@@ -1,6 +1,6 @@
 // The jog wheel and its section: jog, grid mode picker, PLAY and CUE.
 import { Theme } from "theme.slint";
-import { ControlButton, Controls, HoverTip, Switch } from "controls.slint";
+import { ControlButton, Controls, HoverTip, Switch, TipChip, TipWatch } from "controls.slint";
 import { TourMark } from "tourmark.slint";
 import { MapMark } from "mapmark.slint";
 import { TitledList } from "pills.slint";
@@ -393,14 +393,14 @@ export component Jog inherits Rectangle {
         close-policy: close-on-click-outside;
         list := TitledList {
             title: "Jog";
-            j1 := JogMenuSwitch { group: group; key: "vinyl_mode"; text: "Vinyl"; detail: "The top holds the track."; }
-            j2 := JogMenuSwitch { group: group; key: "slip_enabled"; text: "Slip"; detail: "Tricks keep the track in time."; }
+            j1 := JogMenuSwitch { group: group; key: "vinyl_mode"; text: "Vinyl"; detail: "Jog top holds the track"; }
+            j2 := JogMenuSwitch { group: group; key: "slip_enabled"; text: "Slip"; detail: "Track plays on underneath"; }
             Rectangle { height: 9px; Rectangle { height: 1px; background: Theme.border; } }
             Text { text: "Matching"; color: Theme.text; font-size: 13px; font-weight: 700; height: 24px; vertical-alignment: top; x: 8px; }
-            m1 := DeckAutoSwitch { id: "bpm_match_on_load"; text: "Match BPM"; detail: "A track loaded while another deck plays takes its tempo."; on: DeckAuto.bpm; }
-            m2 := DeckAutoSwitch { id: "key_match_on_load"; text: "Match Key"; detail: "A track loaded while another deck plays is shifted to mix in key."; on: DeckAuto.key; }
-            m3 := DeckAutoSwitch { id: "sync_on_play"; text: "Sync on Play"; detail: "PLAY lines the beats up with the other deck once."; on: DeckAuto.sync; }
-            m4 := DeckAutoSwitch { id: "keylock_default"; text: "Key Lock"; detail: "Tracks load with key lock on."; on: DeckAuto.pitch; }
+            m1 := DeckAutoSwitch { id: "bpm_match_on_load"; text: "Match BPM"; detail: "Loads at the playing tempo"; on: DeckAuto.bpm; }
+            m2 := DeckAutoSwitch { id: "key_match_on_load"; text: "Match Key"; detail: "Loads in a matching key"; on: DeckAuto.key; }
+            m3 := DeckAutoSwitch { id: "sync_on_play"; text: "Sync on Play"; detail: "Play syncs the beats once"; on: DeckAuto.sync; }
+            m4 := DeckAutoSwitch { id: "keylock_default"; text: "Key Lock"; detail: "Loads with key lock on"; on: DeckAuto.pitch; }
         }
         // The window's tooltip layer sits under popups, so the menu draws
         // its own tooltip under the hovered line, after the usual pause.
@@ -408,7 +408,7 @@ export component Jog inherits Rectangle {
         property <bool> tip-shown;
         changed hovered => { self.tip-shown = false; }
         Timer {
-            interval: 600ms;
+            interval: HoverTip.delay;
             running: jog-menu.hovered > 0 && !jog-menu.tip-shown;
             triggered => { jog-menu.tip-shown = true; }
         }
@@ -422,28 +422,17 @@ export component Jog inherits Rectangle {
             x: 16px;
             y: row-bottom + 6px;
             width: tip.preferred-width;
-            height: tip.preferred-height;
-            background: Theme.n-0b0b0c;
-            border-radius: Theme.corner(4px);
-            border-width: 1px;
-            border-color: Theme.n-6a6a70;
-            drop-shadow-blur: 8px;
-            drop-shadow-color: Theme.s-000000a0;
-            tip := VerticalLayout {
-                padding: 8px;
-                spacing: 2px;
-                Text {
-                    text: hovered == 1 ? j1.text : hovered == 2 ? j2.text : hovered == 3 ? m1.text : hovered == 4 ? m2.text : hovered == 5 ? m3.text : m4.text;
-                    color: Theme.text;
-                    font-size: 12px;
-                    font-weight: 700;
-                }
+            height: 24px;
+            TipChip { tip := HorizontalLayout {
+                padding-left: 9px;
+                padding-right: 9px;
                 Text {
                     text: hovered == 1 ? j1.detail : hovered == 2 ? j2.detail : hovered == 3 ? m1.detail : hovered == 4 ? m2.detail : hovered == 5 ? m3.detail : m4.detail;
-                    color: Theme.text-dim;
-                    font-size: 11px;
+                    color: Theme.text;
+                    font-size: 12px;
+                    vertical-alignment: center;
                 }
-            }
+            } }
         }
     }
     // Elapsed over remaining, right-aligned to each other so the digits
@@ -498,16 +487,12 @@ export component JogPill inherits Rectangle {
     in property <string> group;
     in property <string> key;
     in property <string> text;
-    in property <string> tip-title;
-    in property <string> tip-body;
-    // Deck B: the tip opens towards the middle.
-    in property <bool> tip-right-aligned;
+    in property <string> tip;
     property <int> index: Controls.resolve(group, key);
     property <bool> on: Controls.value(index, Controls.tick) > 0;
     property <bool> slipping: key == "slip_enabled"
         && Controls.value(Controls.resolve(group, "slip_position"), Controls.tick) >= 0
         && Controls.value(Controls.resolve(group, "play"), Controls.tick) > 0;
-    property <bool> tip-mine;
     width: label.preferred-width + 12px;
     height: 18px;
     // A lit button: filled lilac while on (dimming in time while slipping),
@@ -527,26 +512,8 @@ export component JogPill inherits Rectangle {
         clicked => {
             Controls.set-value(index, on ? 0 : 1);
         }
-        changed has-hover => {
-            if !self.has-hover && tip-mine {
-                tip-mine = false;
-                HoverTip.shown = false;
-            }
-        }
     }
-    Timer {
-        interval: 700ms;
-        running: ta.has-hover && !tip-mine;
-        triggered => {
-            tip-mine = true;
-            HoverTip.title = root.tip-title;
-            HoverTip.body = root.tip-body;
-            HoverTip.right-aligned = tip-right-aligned;
-            HoverTip.x = root.absolute-position.x + (tip-right-aligned ? root.width : 0px);
-            HoverTip.y = root.absolute-position.y + root.height + 6px;
-            HoverTip.shown = true;
-        }
-    }
+    TipWatch { hovered: ta.has-hover; pressed: ta.pressed; title: root.tip; }
     MapMark { key: root.group + "," + root.key; }
 }
 
@@ -575,9 +542,7 @@ component JogSection inherits VerticalLayout {
             group: group;
             key: "slip_enabled";
             text: "Slip";
-            tip-title: "Slip";
-            tip-body: "Scratch, loop, hold a hot cue, reverse or pause,\nthen carry on as if the track had played on.\nRight-click the jog for Vinyl and Slip.";
-            tip-right-aligned: mirrored;
+            tip: "Turn Slip off";
             x: parent.width - self.width;
             y: 0px;
         }

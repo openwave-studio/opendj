@@ -151,12 +151,8 @@ component DeckCover inherits TouchArea {
             mouse-cursor: pointer;
             changed has-hover => {
                 if self.has-hover {
-                    HoverTip.title = "Unload deck";
-                    HoverTip.body = "";
-                    HoverTip.right-aligned = mirrored;
-                    HoverTip.x = mirrored ? self.absolute-position.x + self.width : self.absolute-position.x;
-                    HoverTip.y = self.absolute-position.y + self.height + 4px;
-                    HoverTip.shown = true;
+                    HoverTip.show("Unload deck", "", self.absolute-position.x + self.width / 2,
+                        self.absolute-position.y, self.absolute-position.y + self.height);
                     tip-mine = true;
                 } else {
                     tip-mine = false;
@@ -603,13 +599,9 @@ export component Header inherits Rectangle {
         }
     }
     function show-tip() {
-        // Beside the pointer, on whichever side has more room.
-        HoverTip.title = phrase-tip.title;
-        HoverTip.body = phrase-tip.body;
-        HoverTip.right-aligned = ota.mouse-x > ota.width / 2;
-        HoverTip.x = ota.absolute-position.x + ota.mouse-x;
-        HoverTip.y = ov.absolute-position.y + ov.height + 6px;
-        HoverTip.shown = true;
+        // Under the pointer: the phrase, and its length in grey.
+        HoverTip.show(phrase-tip.title, phrase-tip.body, ota.absolute-position.x + ota.mouse-x,
+            ov.absolute-position.y, ov.absolute-position.y + ov.height);
     }
     function hide-tip() {
         if tip-mine {
@@ -854,7 +846,7 @@ export component Header inherits Rectangle {
                     }
                 }
                 Timer {
-                    interval: 600ms;
+                    interval: HoverTip.delay;
                     running: ota.has-hover && !ota.pressed && !tip-mine && phrase-tip.title != "";
                     triggered => {
                         tip-mine = true;

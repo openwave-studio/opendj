@@ -7,7 +7,7 @@
 // brings it on screen. Switching layout never stops anything: what the new
 // layout hides shows here.
 import { Theme } from "theme.slint";
-import { Controls, VuMeter, HoverTip } from "controls.slint";
+import { Controls, VuMeter, TipWatch } from "controls.slint";
 import { DeckInfo } from "deck_state.slint";
 import { GuitarUi, HardwareUi, InstrumentsUi } from "instruments.slint";
 import { SessionUi } from "session.slint";
@@ -27,7 +27,6 @@ component LiveChip inherits Rectangle {
     callback clicked();
     property <int> mute-index: Controls.resolve(group, "mute");
     property <bool> muted: Controls.value(mute-index, Controls.tick) > 0;
-    property <bool> tip-mine;
     height: 26px;
     border-radius: Theme.corner(6px);
     background: ta.has-hover ? Theme.n-2a2a2e : Theme.row;
@@ -38,26 +37,8 @@ component LiveChip inherits Rectangle {
     ta := TouchArea {
         mouse-cursor: pointer;
         clicked => { root.clicked(); }
-        changed has-hover => {
-            if !self.has-hover && tip-mine {
-                tip-mine = false;
-                HoverTip.shown = false;
-            }
-        }
     }
-    Timer {
-        interval: 600ms;
-        running: tip != "" && ta.has-hover && !tip-mine;
-        triggered => {
-            tip-mine = true;
-            HoverTip.title = tip;
-            HoverTip.body = "";
-            HoverTip.right-aligned = false;
-            HoverTip.x = root.absolute-position.x;
-            HoverTip.y = root.absolute-position.y - 40px;
-            HoverTip.shown = true;
-        }
-    }
+    TipWatch { hovered: ta.has-hover; pressed: ta.pressed; title: root.tip; }
     HorizontalLayout {
         padding-left: 3px;
         padding-right: 3px;
@@ -236,7 +217,7 @@ export component LiveBar inherits HorizontalLayout {
             label: "Session · " + session-name;
             label-max: 1000px;
             group: "[Session1]";
-            tip: "Show the Session";
+            tip: "Show Session";
             clicked => { SessionUi.show-request += 1; }
         }
         // Plays the Session mix through a deck's channel instead of its own.
