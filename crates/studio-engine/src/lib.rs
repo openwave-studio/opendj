@@ -18,6 +18,7 @@ pub mod devices;
 pub mod dj_fx;
 pub mod dj_mixer;
 pub mod engine;
+pub mod fm_synth;
 pub mod freeze;
 pub mod fx;
 pub mod kit;

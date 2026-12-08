@@ -64,6 +64,25 @@ Where each device lives, and the bar it has to clear.
   allocation while chords play and steal, finite at the extremes, silent
   after all-notes-off, no clicks on steal or end) and `instrument_bench`
   (Simpler: about 160 ns per frame with eight notes and the filter on).
+- **Sidechain.** A Compressor (or Glue Compressor) can listen to another
+  track: each block the engine plays the tracks that key a sidechain
+  first, keeps their sound, and hands it to the compressor as its level
+  source, so ducking adds no latency. A loop of sidechains falls back to
+  track order.
+- **openDJ's effects as devices.** Chorus-Ensemble, Phaser-Flanger and
+  Redux run openDJ's deck effects (`SoloEffect`) with their knobs and a
+  Dry/Wet; Live sets open them with their Dry/Wet and mode, the other
+  knobs starting where openDJ's do. Auto Pan and Beat Repeat are the
+  studio's own and follow the song's beat (`Device::at_beat`); stopped,
+  Beat Repeat doesn't catch.
+- **FM.** openDJ FM, the synth decks play, runs in the engine as a
+  built-in instrument (it is our own code, so no helper). A Live
+  Operator opens on it: its four oscillators go on four of the six
+  operators, in the DX7 algorithm wired like Operator's (found by search
+  over the 32), with the other two silent; coarse and fine tuning, fixed
+  frequency, level, envelope times and levels, velocity and the strongest
+  feedback carry over. Operator's other waveforms, filter and LFO don't:
+  the DX7 has sine operators only.
 - **Samples.** The browser's Samples list holds the audio files in the
   set's folder, `~/Music/openDJ/Samples` and a Live User Library's
   Samples. Dropping one on a MIDI track

@@ -67,6 +67,10 @@
 - [x] 2.53 Track activators and solos (window and Push); Push's Mute, Solo, Metronome, Tap Tempo, New, Duplicate and Double Loop
 - [x] 2.54 Push's Record, Fixed Length and Undo (on recording into slots and the set's undo)
 - [ ] 2.55 Push's Automate, once clips carry knob automation
+- [x] 2.56 Compressor sidechain (any track drives it; sidechain sources play first in each block, so no added latency) and Glue Compressor (stepped ratio, attack and release with Auto, Range, Soft Clip), read from the set
+- [x] 2.57 Chorus-Ensemble, Phaser-Flanger and Redux on openDJ's Chorus, Phaser, Flanger and Bitcrusher; Auto Pan and Beat Repeat on the song's beat; read from the set
+- [x] 2.58 FM: openDJ FM (six operators, the DX7's 32 algorithms, 96 factory sounds, eight macros) as a built-in instrument, and Live's Operator opened on it (oscillators, envelopes, tuning, feedback and algorithm carried over)
+- [ ] 2.59 Hear the sidechain, Glue Compressor, the effects above, FM and opened Operator sets on macOS
 
 ## 3. Clip editing
 
