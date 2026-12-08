@@ -473,7 +473,7 @@ export component FolderTree inherits Rectangle {
             }
             if source == 0 && menu-locked: MenuSeparator {}
             if source == 0 && tab == 0 && menu-kind == 2: MenuLine {
-                text: "Show in Playlist Tab";
+                text: "Show in Lists Tab";
                 clicked => {
                     LibraryEdit.show-in-sidelist(menu-index);
                     folder-menu.close();

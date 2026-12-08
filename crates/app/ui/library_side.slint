@@ -1,63 +1,27 @@
-// The browser's side panel: Automix, Shortlist, Playlist and more.
+// The browser's side panel: Queue, Lists, Info, Tags and the tabs the DJ
+// switches on (Match, Tonight, Notes, Requests, Lyrics).
 import { ListView } from "scroll.slint";
 import { Theme, EdgeLine } from "theme.slint";
 import { InfoPanel } from "info.slint";
 import { CueList } from "cues.slint";
 import { LyricsPanel } from "lyrics.slint";
+import { MixChips, NotesPanel, RequestsPanel, SmallButton } from "library_side_tabs.slint";
 import { TourMark } from "tourmark.slint";
 import { ListRow, PillCaret, PowerButton, StepperPill, SwitchPill, TitledList, ValuePill } from "pills.slint";
 import { MenuBackground, MenuLine, MenuSeparator } from "library_menus.slint";
 import { DragGrip, SourceMenuTitle, Switch } from "library_rail.slint";
-import { Choice, KeepGoingUi, ListText, SideRow, SideTabs, SidelistUi, TrackDrag, UpNextUi } from "library_state.slint";
-
-// Starts and stops Automix: a play triangle and the word, cyan while on.
-// A small flat button with a word on it.
-component SmallButton inherits Rectangle {
-    in property <string> text;
-    // Names it for the guided tour (see TourMark).
-    in property <string> tour-id;
-    // Switched on (Repeat): drawn in the accent.
-    in property <bool> lit;
-    callback clicked();
-    width: label.preferred-width + 20px;
-    height: 24px;
-    // A lit button: filled lilac while switched on, plain grey otherwise.
-    border-radius: Theme.corner(6px);
-    background: lit ? (ta.has-hover ? Theme.accent.brighter(0.08) : Theme.accent) : ta.pressed ? Theme.control-pressed : ta.has-hover ? Theme.segment-pick : Theme.segment-on;
-    label := Text { text: root.text; color: lit ? Theme.on-selection : Theme.text; font-size: 12px; font-weight: lit ? 600 : 500; }
-    ta := TouchArea { clicked => { root.clicked(); } }
-    TourMark { id: root.tour-id; }
-}
-
-
-// A row of small choices, one lit: Up Next's mix length or style.
-component MixChips inherits HorizontalLayout {
-    in property <[string]> names;
-    in property <int> current;
-    callback picked(value: int);
-    spacing: 3px;
-    padding-left: 4px;
-    padding-right: 4px;
-    for n[i] in names: Rectangle {
-        height: 22px;
-        horizontal-stretch: 1;
-        min-width: t.preferred-width + 8px;
-        // Pick one: the current one filled grey, as joined segments.
-        border-radius: Theme.corner(6px);
-        background: i == current ? Theme.segment-pick : ta.has-hover ? Theme.n-ffffff10 : Theme.segment-track;
-        t := Text { text: n; color: i == current ? Theme.text : Theme.text-dim; font-size: 11px; font-weight: 600; }
-        ta := TouchArea { mouse-cursor: pointer; clicked => { root.picked(i); } }
-    }
-}
+import { Choice, KeepGoingUi, ListText, MatchUi, SideRow, SideTabs, SidelistUi, TrackDrag, UpNextUi } from "library_state.slint";
 
 export component SidePanel inherits Rectangle {
     in property <[SideRow]> rows;
     in property <string> total;
-    // 0 Automix, 1 Shortlist, 2 Related, 3 Info (the selected track's
-    // details, see info.slint), 4 and 5 (were Cues and Checklist, no longer
-    // shown),
-    // 6 Lyrics (the playing track's lyrics, see lyrics.slint), 7 Playlist
-    // (one of the DJ's playlists, to change it).
+    // 0 Queue (Automix's list), 1 Lists showing Picks, 2 Match (tracks
+    // that mix, linked versions, played with), 3 Info (the selected
+    // track's details, see info.slint), 4 and 5 (were Cues and Checklist,
+    // no longer shown), 6 Lyrics (see lyrics.slint), 7 Lists showing one
+    // of the DJ's playlists, to change it, 8 Tags (Info's tag fields),
+    // 9 Notes, 10 Requests (see library_side_tabs.slint), 11 Tonight
+    // (played this session).
     in-out property <int> tab: 0;
     callback activate(row: int);
     // Takes out the rows `first` to `last`.
@@ -134,7 +98,14 @@ export component SidePanel inherits Rectangle {
         selected = removed-at >= 0 && rows.length > 0 ? min(removed-at, rows.length - 1) : -1;
         removed-at = -1;
     }
-    changed tab => { selected = -1; }
+    changed tab => {
+        selected = -1;
+        if tab == 1 || tab == 7 {
+            SidelistUi.last = tab;
+        }
+    }
+    // Many tabs on: smaller words, so they fit.
+    property <int> shown-count: CueList.prep ? SideTabs.on-count : SideTabs.on-count-plain;
     // Takes out the picked rows.
     function remove-picked() {
         removed-at = first-picked;
@@ -161,7 +132,9 @@ export component SidePanel inherits Rectangle {
             // in the DJ's order. A tab switched off folds to nothing, unless
             // it is the one open (Show Info opens Info even when it's off).
             for t in SideTabs.tabs: Rectangle {
-                property <bool> shown: (t.on || t.i == tab) && (CueList.prep ? t.pos : t.pos-plain) >= 0;
+                // Lists is lit for Picks and for a playlist alike.
+                property <bool> open: t.i == tab || (t.i == 1 && tab == 7);
+                property <bool> shown: (t.on || open) && (CueList.prep ? t.pos : t.pos-plain) >= 0;
                 horizontal-stretch: shown ? 1 : 0;
                 preferred-width: shown ? tab-word.preferred-width + 8px : 0px;
                 min-width: shown ? tab-word.preferred-width + 4px : 0px;
@@ -169,12 +142,12 @@ export component SidePanel inherits Rectangle {
                 visible: shown;
                 property <string> name: t.name;
                 property <int> i: t.i;
-                property <bool> on: i == tab;
+                property <bool> on: open;
                 background: tta.has-hover && !on ? Theme.n-ffffff08 : transparent;
                 tab-word := Text {
                     text: name;
                     color: on ? Theme.lilac-text : tta.has-hover ? Theme.text : Theme.text-dim;
-                    font-size: 12px;
+                    font-size: shown-count > 6 ? 11px : 12px;
                     font-weight: on ? 600 : 500;
                     horizontal-alignment: center;
                     vertical-alignment: center;
@@ -186,7 +159,7 @@ export component SidePanel inherits Rectangle {
                 }
                 // Right-click a title to pick the tabs and their order.
                 tta := TouchArea {
-                    clicked => { tab = i; }
+                    clicked => { tab = i == 1 ? SidelistUi.last : i; }
                     pointer-event(e) => {
                         if e.button == PointerEventButton.right && e.kind == PointerEventKind.down {
                             tabs-menu-x = parent.x + self.mouse-x;
@@ -195,33 +168,34 @@ export component SidePanel inherits Rectangle {
                     }
                 }
                 TourMark { id: i == 0 ? "ui,side_automix" : ""; }
-                // Tracks dropped on Automix, Shortlist or Playlist go to the
-                // end of its list; held there a moment, the tab opens so
-                // they can go in at a spot. A playlist dropped on the
-                // Playlist tab shows there.
-                if i == 0 || i == 1 || i == 7: Rectangle {
+                // Tracks dropped on Queue or Lists go to the end of its
+                // list (Picks or the playlist shown); held there a moment,
+                // the tab opens so they can go in at a spot. A playlist
+                // dropped on Lists shows there.
+                if i == 0 || i == 1: Rectangle {
+                    property <int> into: i == 1 ? SidelistUi.last : i;
                     tab-drop := DropArea {
                         can-drop(e) => {
-                            if i == 7 && SidelistUi.accepts-list(e.data) {
+                            if i == 1 && SidelistUi.accepts-list(e.data) {
                                 return DragAction.copy;
                             }
-                            (i != 7 || SidelistUi.shows-list) && TrackDrag.accepts(e.data) ? DragAction.copy : DragAction.none
+                            (into != 7 || SidelistUi.shows-list) && TrackDrag.accepts(e.data) ? DragAction.copy : DragAction.none
                         }
                         dropped(e) => {
-                            if i == 7 && SidelistUi.accepts-list(e.data) {
+                            if i == 1 && SidelistUi.accepts-list(e.data) {
                                 SidelistUi.show-list(e.data);
                                 tab = 7;
                                 return DragAction.copy;
                             }
-                            SidelistUi.drop-on-tab(i, e.data, TrackDrag.alt-held);
+                            SidelistUi.drop-on-tab(into, e.data, TrackDrag.alt-held);
                             TrackDrag.active = false;
                             DragAction.copy
                         }
                     }
                     Timer {
                         interval: 700ms;
-                        running: tab-drop.has-drag && tab != i;
-                        triggered => { tab = i; }
+                        running: tab-drop.has-drag && tab != into;
+                        triggered => { tab = into; }
                     }
                 }
             }
@@ -312,7 +286,12 @@ export component SidePanel inherits Rectangle {
                                 }
                             }
                         }
-                        Text { text: t.name; color: Theme.text; font-size: 15px; vertical-alignment: center; horizontal-stretch: 1; }
+                        VerticalLayout {
+                            horizontal-stretch: 1;
+                            alignment: center;
+                            Text { text: t.name; color: Theme.text; font-size: 14px; }
+                            if t.about != "": Text { text: t.about; color: Theme.text-dim; font-size: 11px; overflow: elide; }
+                        }
                         VerticalLayout {
                             alignment: center;
                             Switch {
@@ -359,7 +338,16 @@ export component SidePanel inherits Rectangle {
             }
         }
     }
-    if tab == 3: InfoPanel {
+    if tab == 3 || tab == 8: InfoPanel {
+        y: tab-bar.height;
+        height: parent.height - tab-bar.height;
+        tags-only: tab == 8;
+    }
+    if tab == 9: NotesPanel {
+        y: tab-bar.height;
+        height: parent.height - tab-bar.height;
+    }
+    if tab == 10: RequestsPanel {
         y: tab-bar.height;
         height: parent.height - tab-bar.height;
     }
@@ -371,7 +359,7 @@ export component SidePanel inherits Rectangle {
         y: tab-bar.height;
         width: parent.width;
         height: parent.height - tab-bar.height;
-        visible: tab < 3 || tab == 7;
+        visible: tab < 3 || tab == 7 || tab == 11;
         key-pressed(e) => {
             // ⌘A (Ctrl+A on Linux and Windows) picks every row, to drag or remove them all.
             if (e.text == "a" || e.text == "A") && e.modifiers.control && !e.modifiers.alt && !e.modifiers.shift {
@@ -414,12 +402,22 @@ export component SidePanel inherits Rectangle {
                     }
                 }
                 // No title: the tab above already names the list.
-                // The Playlist tab: which playlist, as a picker.
-                if tab == 7: VerticalLayout {
+                // Lists: Picks or which playlist, as a picker.
+                if tab == 1 || tab == 7: VerticalLayout {
                     alignment: center;
                     SmallButton {
-                        text: SidelistUi.name + " ▾";
+                        text: (tab == 1 ? "Picks" : SidelistUi.name) + " ▾";
                         clicked => { sidelist-menu.show(); }
+                    }
+                }
+                // Match: about the track playing now, or the one selected.
+                if tab == 2: VerticalLayout {
+                    alignment: center;
+                    MixChips {
+                        width: 150px;
+                        names: ["Playing", "Selected"];
+                        current: MatchUi.selection ? 1 : 0;
+                        picked(v) => { MatchUi.set-selection(v == 1); }
                     }
                 }
                 Text { text: total; color: Theme.label; font-size: 12px; vertical-alignment: center; horizontal-stretch: 1; overflow: elide; }
@@ -600,7 +598,7 @@ export component SidePanel inherits Rectangle {
                             vertical-alignment: center;
                         }
                         if !c.header: MenuLine {
-                            text: (c.value == SidelistUi.current ? "✓ " : "") + c.text;
+                            text: (c.value == (tab == 1 ? 0 : SidelistUi.current) ? "✓ " : "") + c.text;
                             clicked => {
                                 SidelistUi.pick(c.value);
                                 sidelist-menu.close();
@@ -778,7 +776,7 @@ export component SidePanel inherits Rectangle {
                     }
                 }
                 // Where a dropped track goes in.
-                if drop-at >= 0 && tab != 2: Rectangle {
+                if drop-at >= 0 && tab != 2 && tab != 11: Rectangle {
                     x: 4px;
                     y: max(0px, min(parent.height - 2px, drop-at * row-height + lv.content-y - 1px));
                     width: parent.width - 8px;
@@ -788,11 +786,12 @@ export component SidePanel inherits Rectangle {
                 if rows.length == 0: Text {
                     x: 8px;
                     width: parent.width - 16px;
-                    text: tab == 0 ? "Empty. Drag tracks here, or right-click a track and choose Add to Automix."
-                        : tab == 1 ? "Empty. Drag tracks here or onto the Shortlist tab, or pick tracks and press S. Save keeps it as a playlist."
-                        : tab == 7 ? (SidelistUi.shows-list ? "Empty. Drag tracks here or onto the Playlist tab to add them to this playlist." : "Pick a playlist with the button above, or drag one here from the sidebar, to change it here.")
-                        : total == "" ? "Select a track in the browser to see the tracks linked to it and those played next to it."
-                        : "Nothing linked yet. Drag tracks here to link them to this one; tracks played next to it in your history show up here too.";
+                    text: tab == 0 ? "Empty. Drag tracks here, or right-click a track and choose Add to Queue."
+                        : tab == 1 ? "Empty. Drag tracks here or onto the Lists tab, or pick tracks and press S. Save keeps them as a playlist."
+                        : tab == 7 ? (SidelistUi.shows-list ? "Empty. Drag tracks here or onto the Lists tab to add them to this playlist." : "Pick a playlist with the button above, or drag one here from the sidebar, to change it here.")
+                        : tab == 11 ? "Nothing played yet in this session."
+                        : total == "" ? (MatchUi.selection ? "Select a track in the browser to see what mixes with it." : "Load a track, or select one, to see what mixes with it.")
+                        : "Nothing found. Drag tracks here to link them to this one as versions.";
                     color: Theme.text-dim;
                     font-size: 12px;
                     wrap: word-wrap;
@@ -801,13 +800,13 @@ export component SidePanel inherits Rectangle {
                 drop := DropArea {
                     can-drop(e) => {
                         drag-y = e.position.y;
-                        if tab == 7 && SidelistUi.accepts-list(e.data) {
+                        if (tab == 1 || tab == 7) && SidelistUi.accepts-list(e.data) {
                             return DragAction.copy;
                         }
-                        (tab != 7 || SidelistUi.shows-list) && TrackDrag.accepts(e.data) ? DragAction.copy : DragAction.none
+                        tab != 11 && (tab != 7 || SidelistUi.shows-list) && TrackDrag.accepts(e.data) ? DragAction.copy : DragAction.none
                     }
                     dropped(e) => {
-                        if tab == 7 && SidelistUi.accepts-list(e.data) {
+                        if (tab == 1 || tab == 7) && SidelistUi.accepts-list(e.data) {
                             SidelistUi.show-list(e.data);
                             return DragAction.copy;
                         }
@@ -852,7 +851,7 @@ export component SidePanel inherits Rectangle {
                     row-menu.close();
                 }
             }
-            MenuLine {
+            if tab != 11: MenuLine {
                 text: tab == 2 ? "Unlink" : "Remove";
                 text-color: Theme.c-ff6961;
                 clicked => {
