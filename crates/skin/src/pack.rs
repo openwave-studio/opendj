@@ -44,7 +44,20 @@ pub struct Skin {
     /// Its own icons from `icons/<name>.svg`, by built-in icon name; only
     /// the ones that passed the SVG checks.
     pub icons: Vec<(String, Vec<u8>)>,
+    /// Its control faces, by [`FACES`] name (`knob`, `fader-cap` …); only
+    /// the ones that passed the SVG checks.
+    pub faces: Vec<(String, Vec<u8>)>,
 }
+
+/// The control faces a skin can draw, by name, and the file each is read
+/// from (add-skin-assets 2.2).
+pub const FACES: [(&str, &str); 5] = [
+    ("knob", "knobs/face.svg"),
+    ("fader-cap", "faders/cap.svg"),
+    ("crossfader-cap", "faders/crossfader-cap.svg"),
+    ("jog-center", "jog/center.svg"),
+    ("jog-ring", "jog/ring.svg"),
+];
 
 /// One colour scheme of a skin.
 #[derive(Clone, Debug)]
@@ -173,6 +186,46 @@ fn read_icons(files: &Files, app: &str, warnings: &mut Vec<String>) -> Vec<(Stri
         }
     }
     icons
+}
+
+/// A skin's control faces that openDJ can draw, by name; a warning for
+/// each one that's refused, and for any other file in their folders.
+fn read_faces(files: &Files, app: &str, warnings: &mut Vec<String>) -> Vec<(String, Vec<u8>)> {
+    let mut faces = Vec::new();
+    let mut found: Vec<String> = ["knobs/", "faders/", "jog/"]
+        .iter()
+        .flat_map(|d| files.list(d))
+        .collect();
+    found.sort();
+    for file in found {
+        let Some((name, _)) = FACES.iter().find(|(_, f)| *f == file) else {
+            let names: Vec<&str> = FACES.iter().map(|(_, f)| *f).collect();
+            warnings.push(format!(
+                "{file}: not a control face openDJ draws ({})",
+                names.join(", ")
+            ));
+            continue;
+        };
+        if app != "opendj" {
+            warnings.push(format!(
+                "{file}: openDJ Studio doesn't use control faces yet"
+            ));
+            continue;
+        }
+        let Ok(bytes) = files.bytes(&file) else {
+            warnings.push(format!("{file}: can't be read"));
+            continue;
+        };
+        match crate::check_svg(&bytes) {
+            Ok(()) => faces.push((name.to_string(), bytes)),
+            Err((line, why)) => warnings.push(located(
+                &file,
+                line,
+                &format!("{why}; the built-in look stays"),
+            )),
+        }
+    }
+    faces
 }
 
 impl Files {
@@ -533,6 +586,7 @@ fn load_files(files: &Files, path: &Path) -> Result<Skin, String> {
         }
     }
     let icons = read_icons(files, &app, &mut warnings);
+    let faces = read_faces(files, &app, &mut warnings);
     Ok(Skin {
         id,
         name,
@@ -546,6 +600,7 @@ fn load_files(files: &Files, path: &Path) -> Result<Skin, String> {
         previews: list("previews"),
         source: path.to_path_buf(),
         icons,
+        faces,
         warnings,
         bundled: false,
     })
@@ -856,14 +911,24 @@ roundness = 0.5
                 w.contains("icons/rocket.svg: no built-in icon is called rocket"),
                 "{w}"
             );
+            let faces: Vec<&str> = s.faces.iter().map(|(n, _)| n.as_str()).collect();
+            assert_eq!(faces, ["knob"]);
+            assert!(
+                w.contains("faders/cap.svg:1: <script> is not allowed"),
+                "{w}"
+            );
+            assert!(w.contains("jog/wheel.svg: not a control face"), "{w}");
         };
-        let files: [(&str, &[u8]); 6] = [
+        let files: [(&str, &[u8]); 9] = [
             ("skin.toml", MANIFEST.as_bytes()),
             ("schemes/blue.toml", BLUE.as_bytes()),
             ("icons/play.svg", play.as_bytes()),
             ("icons/close.svg", b"<svg><script>x</script></svg>"),
             ("icons/rocket.svg", play.as_bytes()),
             ("icons/notes.txt", b"not an icon"),
+            ("knobs/face.svg", play.as_bytes()),
+            ("faders/cap.svg", b"<svg><script>x</script></svg>"),
+            ("jog/wheel.svg", play.as_bytes()),
         ];
         check(&files, false);
         check(&files, true);

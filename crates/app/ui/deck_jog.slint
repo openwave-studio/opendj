@@ -1,4 +1,5 @@
 // The jog wheel and its section: jog, grid mode picker, PLAY and CUE.
+import { Faces } from "faces.slint";
 import { Theme } from "theme.slint";
 import { ControlButton, Controls, HoverTip, Switch, TipChip, TipWatch } from "controls.slint";
 import { TourMark } from "tourmark.slint";
@@ -296,8 +297,16 @@ export component Jog inherits Rectangle {
             }
         }
     }
+    // A skin's platter picture, turning with the record.
+    if Faces.jog-ring.width > 0: Image {
+        width: parent.width;
+        height: parent.height;
+        source: Faces.jog-ring;
+        image-fit: contain;
+        transform-rotation: info.loaded ? spin : 0deg;
+    }
     // The platter: lit from above, a soft shadow under it.
-    Rectangle {
+    if Faces.jog-ring.width == 0: Rectangle {
         border-radius: self.width / 2;
         background: @linear-gradient(180deg, Theme.platter-top 0%, Theme.platter-bottom 100%);
         border-width: 1px;
@@ -330,7 +339,14 @@ export component Jog inherits Rectangle {
         MoveTo { x: 50 + 40 * sin(spin); y: 50 - 40 * cos(spin); }
         LineTo { x: 50 + 49 * sin(spin); y: 50 - 49 * cos(spin); }
     }
-    Rectangle {
+    // A skin's centre picture, still, under the readouts.
+    if Faces.jog-center.width > 0: Image {
+        width: parent.width * 0.74;
+        height: self.width;
+        source: Faces.jog-center;
+        image-fit: contain;
+    }
+    if Faces.jog-center.width == 0: Rectangle {
         width: parent.width * 0.74;
         height: self.width;
         border-radius: self.width / 2;

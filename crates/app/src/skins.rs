@@ -397,10 +397,14 @@ fn active_id(light: bool) -> Option<String> {
     scheme_over(&id, &scheme, light).map(|_| id)
 }
 
-/// The skin in use's own icons for Dark or Light (none in a safe start).
-pub fn active_icons(light: bool) -> Vec<(String, Vec<u8>)> {
+/// A skin's own pictures: its icons and its control faces, by name.
+pub type Assets = (Vec<(String, Vec<u8>)>, Vec<(String, Vec<u8>)>);
+
+/// The skin in use's own icons and control faces for Dark or Light (none
+/// in a safe start).
+pub fn active_assets(light: bool) -> Assets {
     if safe() {
-        return Vec::new();
+        return Assets::default();
     }
     STATE.with_borrow(|s| {
         if let Some(k) = s
@@ -408,15 +412,15 @@ pub fn active_icons(light: bool) -> Vec<(String, Vec<u8>)> {
             .as_ref()
             .filter(|k| k.schemes.iter().any(|sc| sc.light == light))
         {
-            return k.icons.clone();
+            return (k.icons.clone(), k.faces.clone());
         }
         let Some(Some((id, scheme))) = saved(slot_for(light)) else {
-            return Vec::new();
+            return Assets::default();
         };
         s.skins
             .iter()
             .find(|k| k.id == id && k.scheme(&scheme).is_some_and(|sc| sc.light == light))
-            .map(|k| k.icons.clone())
+            .map(|k| (k.icons.clone(), k.faces.clone()))
             .unwrap_or_default()
     })
 }
