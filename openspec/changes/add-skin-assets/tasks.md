@@ -2,7 +2,7 @@
 
 ## 1. Built-in icons
 
-- [ ] 1.1 Name every icon and move its inline path to `crates/app/ui/icons/<name>.svg`, drawn through an `Icons` global with the colour token it uses today; screenshots before and after match
+- [x] 1.1 Name every icon and move its inline path to `crates/app/ui/icons/<name>.svg`, drawn through an `Icons` global with the colour token it uses today; screenshots before and after match
 - [x] 1.2 Icon names listed in the token reference with a picture of each
 
 ## 2. Skin assets

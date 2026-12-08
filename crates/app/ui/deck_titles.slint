@@ -16,38 +16,34 @@ import { Icons } from "icons.slint";
 // title row.
 component TitleButton inherits Rectangle {
     in property <string> text;
-    in property <string> icon;
+    in property <image> icon;
     // On: lilac, as the deck's lit buttons.
     in property <bool> lit;
     // Its tooltip; none when empty.
     in property <string> tip;
     callback clicked();
     // An icon alone (⏏) is a small round button, as the power button.
-    height: icon != "" ? 20px : 18px;
-    min-width: icon != "" ? 20px : 22px;
+    height: icon.width > 0 ? 20px : 18px;
+    min-width: icon.width > 0 ? 20px : 22px;
     horizontal-stretch: 0;
-    border-radius: icon != "" ? Theme.corner(10px) : Theme.corner(6px);
+    border-radius: icon.width > 0 ? Theme.corner(10px) : Theme.corner(6px);
     // An icon button keeps its ring; a word is a lit button: filled lilac
     // while on, grey while off.
-    border-width: icon != "" ? 1.5px : 0px;
+    border-width: icon.width > 0 ? 1.5px : 0px;
     border-color: ta.has-hover ? Theme.accent : Theme.n-48484c;
-    background: icon != "" ? (ta.pressed ? Theme.control-pressed : ta.has-hover ? Theme.pill-hover : Theme.pill)
+    background: icon.width > 0 ? (ta.pressed ? Theme.control-pressed : ta.has-hover ? Theme.pill-hover : Theme.pill)
         : lit ? Theme.accent : ta.pressed ? Theme.control-pressed : ta.has-hover ? Theme.segment-pick : Theme.segment-on;
     HorizontalLayout {
-        padding-left: icon != "" ? 0px : 6px;
-        padding-right: icon != "" ? 0px : 6px;
+        padding-left: icon.width > 0 ? 0px : 6px;
+        padding-right: icon.width > 0 ? 0px : 6px;
         alignment: center;
-        if icon == "": Text { text: text; color: lit ? Theme.on-selection : Theme.text; font-size: text == "+" ? 13px : 9px; font-weight: 700; vertical-alignment: center; }
-        if icon != "": Path {
+        if icon.width == 0: Text { text: text; color: lit ? Theme.on-selection : Theme.text; font-size: text == "+" ? 13px : 9px; font-weight: 700; vertical-alignment: center; }
+        if icon.width > 0: Image {
             width: 11px;
             height: 11px;
             y: (parent.height - self.height) / 2;
-            viewbox-width: 24;
-            viewbox-height: 24;
-            stroke: ta.has-hover ? Theme.lilac-text : Theme.n-a8a8ad;
-            stroke-width: 2.4px;
-            fill: transparent;
-            commands: icon;
+            source: icon;
+            colorize: ta.has-hover ? Theme.lilac-text : Theme.n-a8a8ad;
         }
     }
     ta := TouchArea {
@@ -154,15 +150,11 @@ component PresetHeart inherits Rectangle {
     height: 22px;
     border-radius: Theme.corner(4px);
     background: ta.pressed ? Theme.control-pressed : ta.has-hover ? Theme.accent.with-alpha(0.15) : transparent;
-    Path {
+    Image {
         width: 16px;
         height: 15px;
-        viewbox-width: 16;
-        viewbox-height: 15;
-        commands: "M 8 13.6 C 8 13.6 1.2 9.4 1.2 4.9 A 3.4 3.4 0 0 1 8 3.4 A 3.4 3.4 0 0 1 14.8 4.9 C 14.8 9.4 8 13.6 8 13.6 Z";
-        fill: root.saved ? Theme.accent : transparent;
-        stroke: Theme.accent;
-        stroke-width: 1.4px;
+        source: root.saved ? Icons.heart-filled : Icons.heart;
+        colorize: Theme.accent;
     }
     ta := TouchArea {
         mouse-cursor: pointer;
@@ -576,7 +568,7 @@ export component InstrumentTitle inherits Rectangle {
         VerticalLayout {
             alignment: center;
             TitleButton {
-                icon: "M 5 13 L 12 5 L 19 13 Z M 5 18.5 L 19 18.5";
+                icon: Icons.eject-outline;
                 tip: "Unload deck";
                 clicked => { DeckActions.eject(root.deck); }
             }
@@ -993,7 +985,7 @@ export component GrooveTitle inherits Rectangle {
         if !playing: VerticalLayout {
             alignment: center;
             TitleButton {
-                icon: "M 5 13 L 12 5 L 19 13 Z M 5 18.5 L 19 18.5";
+                icon: Icons.eject-outline;
                 tip: "Unload deck";
                 clicked => { DeckActions.eject(root.deck); }
             }
@@ -1020,7 +1012,7 @@ export component RemixTitle inherits Rectangle {
         VerticalLayout {
             alignment: center;
             TitleButton {
-                icon: "M 5 13 L 12 5 L 19 13 Z M 5 18.5 L 19 18.5";
+                icon: Icons.eject-outline;
                 tip: "Unload deck";
                 clicked => { DeckActions.eject(root.deck); }
             }
@@ -1080,7 +1072,7 @@ export component MixerTitle inherits Rectangle {
         VerticalLayout {
             alignment: center;
             TitleButton {
-                icon: "M 5 13 L 12 5 L 19 13 Z M 5 18.5 L 19 18.5";
+                icon: Icons.eject-outline;
                 tip: "Unload deck";
                 clicked => { DeckActions.eject(root.deck); }
             }

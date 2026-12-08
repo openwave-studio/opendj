@@ -1606,10 +1606,22 @@ component SeqPanel inherits HorizontalLayout {
                 alignment: center;
                 SeqLaneLen { inst: root.inst; slot: root.slot; lane: root.lane; pattern-len: root.len; }
             }
-            NoteSeg {
-                width: root.compact ? 150px : 210px;
+            // Two tab bars with fixed names, not one whose names follow
+            // `compact`: `compact` comes from the deck's width, which the
+            // window's layout marks as changed on every tick while the
+            // sequencer plays, and a list worked out again is a new list,
+            // so the tabs were rebuilt each step and dropped the click.
+            if root.compact: NoteSeg {
+                width: 150px;
                 height: 16px;
-                options: root.compact ? ["CHN", "VEL", "OCT", "GATE", "SLD"] : ["CHANCE", "VEL", "OCT", "GATE", "SLIDE"];
+                options: ["CHN", "VEL", "OCT", "GATE", "SLD"];
+                picked: root.tab;
+                chose(i) => { root.tab = i; }
+            }
+            if !root.compact: NoteSeg {
+                width: 210px;
+                height: 16px;
+                options: ["CHANCE", "VEL", "OCT", "GATE", "SLIDE"];
                 picked: root.tab;
                 chose(i) => { root.tab = i; }
             }
