@@ -15,7 +15,6 @@ openDJ is in beta. The latest release is **v0.9.7**; v0.9.8 is next, and a night
 - **Automix** that mixes through a list for you.
 - **Library** that keeps your music tidy, with Library Health to fix missing files, duplicates and tags.
 - **Imports** from the DJ apps you already use, keeping your cues, grids and lists, and exports to USB for club gear.
-- **openDJ Studio**: a companion app for making music, which opens your recorded sets.
 - **Record and stream** your mixes.
 - **Make it yours** with add-ons, skins, scripts and an accent color.
 
@@ -42,8 +41,11 @@ See the full list on [opendj.app/gear](https://opendj.app/gear/).
 
 ## Coming next
 
-openDJ Lite for the Mac App Store, skins you can share, an iPad app, and
-the [roadmap](openspec/roadmap.md) toward 1.0.
+- **openDJ Studio**: a DJ-oriented DAW for making tracks, edits and sets, with your recorded mixes opening in it as arrangements. An early version is in the downloads.
+- **openDJ Lite** for the Mac App Store.
+- Skins you can share, and an iPad app.
+
+See the [roadmap](openspec/roadmap.md) toward 1.0.
 
 ## Beta testing
 
