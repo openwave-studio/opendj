@@ -862,8 +862,26 @@ component InfoCell inherits Rectangle {
     }
 }
 
-// The header's Look up online: a magnifier, lilac on hover and while
-// looking, with a tooltip.
+// A small ring that turns while something is under way.
+component Spinner inherits Rectangle {
+    width: 12px;
+    height: 12px;
+    Path {
+        width: parent.width;
+        height: parent.height;
+        viewbox-width: 16;
+        viewbox-height: 16;
+        stroke: Theme.accent;
+        stroke-width: 2px;
+        stroke-line-cap: round;
+        fill: transparent;
+        commands: "M 8 2 A 6 6 0 1 1 2 8";
+        transform-rotation: mod(animation-tick() / 1ms, 900) / 900 * 360deg;
+    }
+}
+
+// The header's Look up online: a magnifier, lilac on hover, that turns
+// into a spinner while looking, with a short tooltip.
 component LookUpButton inherits Rectangle {
     in property <bool> busy;
     callback clicked();
@@ -871,18 +889,19 @@ component LookUpButton inherits Rectangle {
     width: 26px;
     height: 26px;
     border-radius: Theme.corner(6px);
-    background: ta.has-hover && !busy ? Theme.accent.with-alpha(0.14) : transparent;
-    Path {
+    background: ta.has-hover && !busy ? Theme.n-ffffff0c : transparent;
+    if !root.busy: Path {
         width: 15px;
         height: 15px;
         viewbox-width: 16;
         viewbox-height: 16;
-        stroke: busy || ta.has-hover ? Theme.accent : Theme.text-dim;
+        stroke: ta.has-hover ? Theme.accent : Theme.text-dim;
         stroke-width: 1.5px;
         stroke-line-cap: round;
         fill: transparent;
         commands: "M 7 2.5 A 4.5 4.5 0 1 1 6.99 2.5 Z M 10.3 10.3 L 14 14";
     }
+    if root.busy: Spinner { width: 14px; height: 14px; }
     ta := TouchArea {
         enabled: !root.busy;
         mouse-cursor: pointer;
@@ -902,11 +921,11 @@ component LookUpButton inherits Rectangle {
     }
     Timer {
         interval: 600ms;
-        running: ta.has-hover && !root.tip-mine;
+        running: ta.has-hover && !root.tip-mine && !root.busy;
         triggered => {
             root.tip-mine = true;
             HoverTip.title = "Look up online";
-            HoverTip.body = "Fills artist, album, year and genre.\nNothing changes until Apply.";
+            HoverTip.body = "";
             HoverTip.right-aligned = true;
             HoverTip.x = root.absolute-position.x + root.width;
             HoverTip.y = root.absolute-position.y + root.height + 6px;
@@ -1288,6 +1307,25 @@ export component InfoPanel inherits Rectangle {
                 background: Theme.separator;
             }
         }
+        // What a look-up is doing, what it found, or what an Apply did:
+        // above the fields, where it's seen.
+        if TrackInfo.has-track && (TrackInfo.status != "" || TrackInfo.looking-up): HorizontalLayout {
+            padding-top: 2px;
+            padding-bottom: 2px;
+            spacing: 6px;
+            if TrackInfo.looking-up: VerticalLayout {
+                alignment: start;
+                padding-top: 2px;
+                Spinner { }
+            }
+            Text {
+                horizontal-stretch: 1;
+                text: TrackInfo.status;
+                color: TrackInfo.status-ok ? Theme.text-dim : Theme.danger;
+                font-size: 12px;
+                wrap: word-wrap;
+            }
+        }
         if TrackInfo.has-track: Rectangle {
             vertical-stretch: 1;
             list := Flickable {
@@ -1300,12 +1338,6 @@ export component InfoPanel inherits Rectangle {
                     spacing: 2px;
                     alignment: start;
                     for l in TrackInfo.fields: InfoRow { line: l; editable: TrackInfo.editable; }
-                    if TrackInfo.status != "": Text {
-                        text: TrackInfo.status;
-                        color: TrackInfo.status-ok ? Theme.text-dim : Theme.danger;
-                        font-size: 12px;
-                        wrap: word-wrap;
-                    }
                 }
             }
             // A thin scroll bar, while there is more to see.

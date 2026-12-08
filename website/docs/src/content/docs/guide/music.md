@@ -877,6 +877,13 @@ title. Below, three tabs keep everything in view without scrolling:
 openDJ remembers the tab you were on. Tags go into the file as well as your
 library.
 
+The magnifier at the top right looks the track up online. It turns into a
+spinner, and a line above the fields says what it's doing (listening to the
+track, searching MusicBrainz, checking Discogs, finding the genre), then what
+it found. Fields it would change are marked ● and wait for **Apply**. It
+needs an artist and a title to search by, unless you add an AcoustID key in
+**Settings › Library** so it can match the track by its sound.
+
 Pick several tracks and **Info** edits them together. A field they share
 shows its value; one that differs says how many values it has. Type a value
 to give it to them all, or click **▾** to pick one of the values they have
