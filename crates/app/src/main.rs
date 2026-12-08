@@ -130,6 +130,7 @@ mod settings;
 mod shortcuts;
 mod shutdown;
 mod single_instance;
+mod skin_icons;
 mod skins;
 mod sleep_timer;
 mod smooth;
@@ -2255,6 +2256,19 @@ fn run(graphics: Rc<graphics::Choice>) -> Result<(), Box<dyn std::error::Error>>
                 // The newest alert shows for a while; a click closes it.
                 if let Some(message) = alert_engine.take_alerts().pop() {
                     app.set_alert(message.into());
+                    alert_until.set(Some(Instant::now() + ALERT_SECONDS));
+                } else if let Some((device, target)) =
+                    opendj_controllers::browse::take_switches().pop()
+                {
+                    // A controller switched what its browse knob moves.
+                    app.set_alert(
+                        format!(
+                            "{} now browses {}.",
+                            short_port_name(&device),
+                            target.describe()
+                        )
+                        .into(),
+                    );
                     alert_until.set(Some(Instant::now() + ALERT_SECONDS));
                 } else if alert_until.get().is_some_and(|t| Instant::now() >= t) {
                     alert_until.set(None);

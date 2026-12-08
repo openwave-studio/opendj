@@ -9,23 +9,20 @@ import { MapMode, MapEntry } from "mapmark.slint";
 import { SearchField } from "preferences.slint";
 import { ListView } from "scroll.slint";
 import { ControllerEditor, RowEditor, LightSwatch, LightEdit, LightPanel } from "controller_editor.slint";
+import { Icons } from "icons.slint";
 
 // The kind of control, as a small grey glyph: a button, a fader, a knob
 // or a jog wheel.
-component KindIcon inherits Path {
+component KindIcon inherits Image {
     in property <string> kind;
     in property <color> ink: Theme.text-dim;
     width: 14px;
     height: 14px;
-    viewbox-width: 14;
-    viewbox-height: 14;
-    fill: kind == "fader" || kind == "jog" ? transparent : ink;
-    stroke: kind == "fader" || kind == "jog" ? ink : transparent;
-    stroke-width: 1.3px;
-    commands: kind == "fader" ? "M 4 1 L 4 13 M 10 1 L 10 13 M 2.5 4 L 5.5 4 M 8.5 9 L 11.5 9"
-        : kind == "jog" ? "M 1.5 7 A 5.5 5.5 0 1 0 12.5 7 A 5.5 5.5 0 1 0 1.5 7 M 5.5 7 A 1.5 1.5 0 1 0 8.5 7 A 1.5 1.5 0 1 0 5.5 7"
-        : kind == "knob" || kind == "encoder" ? "M 1.5 7 A 5.5 5.5 0 1 0 12.5 7 A 5.5 5.5 0 1 0 1.5 7 Z"
-        : "M 4 3 L 10 3 A 2 2 0 0 1 12 5 L 12 9 A 2 2 0 0 1 10 11 L 4 11 A 2 2 0 0 1 2 9 L 2 5 A 2 2 0 0 1 4 3 Z";
+    source: kind == "fader" ? Icons.map-fader
+        : kind == "jog" ? Icons.map-jog
+        : kind == "knob" || kind == "encoder" ? Icons.map-knob
+        : Icons.map-button;
+    colorize: ink;
 }
 
 component ColumnButton inherits Rectangle {
@@ -193,15 +190,11 @@ component MapRow inherits Rectangle {
                 }
             }
             clicked => { MapMode.remove(index); }
-            if ta.has-hover || rm.has-hover || lit: Path {
+            if ta.has-hover || rm.has-hover || lit: Image {
                 width: 9px;
                 height: 9px;
-                viewbox-width: 10;
-                viewbox-height: 10;
-                commands: "M 1 1 L 9 9 M 9 1 L 1 9";
-                stroke: rm.has-hover ? Theme.n-ffffff : Theme.n-ffffff.with-alpha(0.7);
-                stroke-width: 1.5px;
-                fill: transparent;
+                source: Icons.close-thin;
+                colorize: rm.has-hover ? Theme.n-ffffff : Theme.n-ffffff.with-alpha(0.7);
             }
         }
     }
@@ -244,15 +237,11 @@ export component MapColumn inherits Rectangle {
                 height: 28px;
                 border-radius: Theme.corner(7px);
                 background: fta.has-hover ? Theme.n-ffffff10 : transparent;
-                Path {
+                Image {
                     width: 10px;
                     height: 10px;
-                    viewbox-width: 10;
-                    viewbox-height: 10;
-                    commands: "M 3 1 L 7 5 L 3 9";
-                    stroke: Theme.text-dim;
-                    stroke-width: 1.6px;
-                    fill: transparent;
+                    source: Icons.chevron-right;
+                    colorize: Theme.text-dim;
                 }
                 fta := TouchArea { mouse-cursor: pointer; clicked => { MapMode.column-open = false; } }
             }

@@ -3,43 +3,18 @@
 import { LineEdit } from "line_edit.slint";
 import { ScrollView } from "scroll.slint";
 import { Theme } from "theme.slint";
+import { SmartCuesUi } from "deck_state.slint";
 import { FilesUi, FixNamesUi, HealthUi, KeepGoingUi, LibraryEdit, StoreUi, StreamMatch, WantedUi } from "library_state.slint";
+import { Icons } from "icons.slint";
 
 // A line drawing for the track menu, 16 px, by name.
-component MenuIcon inherits Path {
+component MenuIcon inherits Image {
     in property <string> icon;
     in property <color> color: Theme.text;
     width: 16px;
     height: 16px;
-    viewbox-width: 16;
-    viewbox-height: 16;
-    stroke: color;
-    stroke-width: 1.4px;
-    fill: transparent;
-    commands: icon == "plus" ? "M 8 3 L 8 13 M 3 8 L 13 8"
-        : icon == "automix" ? "M 2 4 L 11 4 M 2 8 L 8 8 M 2 12 L 8 12 M 10.5 7.5 L 14.5 10.5 L 10.5 13.5 Z"
-        : icon == "minus" ? "M 8 2 A 6 6 0 1 1 7.99 2 Z M 5 8 L 11 8"
-        : icon == "artist" ? "M 8 2.5 A 2.8 2.8 0 1 1 7.99 2.5 Z M 2.5 14.5 Q 8 6.5 13.5 14.5"
-        : icon == "album" ? "M 8 2 A 6 6 0 1 1 7.99 2 Z M 8 6.5 A 1.5 1.5 0 1 1 7.99 6.5 Z"
-        : icon == "list" ? "M 2 4 L 14 4 M 2 8 L 14 8 M 2 12 L 9 12"
-        : icon == "crate" ? "M 2 5 L 14 5 L 14 14 L 2 14 Z M 2 9.5 L 14 9.5 M 6 5 L 6 3 L 10 3 L 10 5"
-        : icon == "info" ? "M 8 2 A 6 6 0 1 1 7.99 2 Z M 8 7 L 8 11.5 M 8 4.5 L 8 5.2"
-        : icon == "deck" ? "M 8 2 A 6 6 0 1 1 7.99 2 Z M 8 7 A 1 1 0 1 1 7.99 7 Z M 8 8 L 11.5 4.5"
-        : icon == "back" ? "M 13 8 L 3.5 8 M 7.5 4 L 3.5 8 L 7.5 12"
-        : icon == "forward" ? "M 3 8 L 12.5 8 M 8.5 4 L 12.5 8 L 8.5 12"
-        : icon == "hide" ? "M 1.5 8 Q 8 1.5 14.5 8 Q 8 14.5 1.5 8 Z M 8 6.2 A 1.8 1.8 0 1 1 7.99 6.2 Z M 3 13.5 L 13 2.5"
-        : icon == "analyze" ? "M 2 7 L 2 9 M 5 4 L 5 12 M 8 6 L 8 10 M 11 2.5 L 11 13.5 M 14 6.5 L 14 9.5"
-        : icon == "stems" ? "M 8 2 L 14 5 L 8 8 L 2 5 Z M 2 8 L 8 11 L 14 8 M 2 11 L 8 14 L 14 11"
-        : icon == "folder" ? "M 2 4 L 6 4 L 7.5 5.5 L 14 5.5 L 14 13 L 2 13 Z"
-        : icon == "quarantine" ? "M 8 1.8 L 14 4 L 14 8 Q 14 12.5 8 14.5 Q 2 12.5 2 8 L 2 4 Z M 6 6 L 10 10 M 10 6 L 6 10"
-        : icon == "download" ? "M 8 2 L 8 10.5 M 4.5 7 L 8 10.5 L 11.5 7 M 3 14 L 13 14"
-        : icon == "store" ? "M 3 5.5 L 13 5.5 L 12 14 L 4 14 Z M 6 5.5 Q 6 2 8 2 Q 10 2 10 5.5"
-        : icon == "search" ? "M 7 2.5 A 4.5 4.5 0 1 1 6.99 2.5 Z M 10.3 10.3 L 14 14"
-        : icon == "play" ? "M 4.5 3 L 12.5 8 L 4.5 13 Z"
-        : icon == "fix" ? "M 3 8.5 L 6.5 12 L 13 4.5"
-        : icon == "link" ? "M 7 9 L 9 7 M 5.5 7.5 L 3.8 9.2 A 2.2 2.2 0 0 0 6.8 12.2 L 8.5 10.5 M 10.5 8.5 L 12.2 6.8 A 2.2 2.2 0 0 0 9.2 3.8 L 7.5 5.5"
-        : icon == "chevron" ? "M 6 4 L 10 8 L 6 12"
-        : "";
+    source: icon == "plus" ? Icons.menu-plus : icon == "automix" ? Icons.menu-automix : icon == "minus" ? Icons.menu-minus : icon == "artist" ? Icons.menu-artist : icon == "album" ? Icons.menu-album : icon == "list" ? Icons.menu-list : icon == "crate" ? Icons.menu-crate : icon == "info" ? Icons.menu-info : icon == "deck" ? Icons.menu-deck : icon == "back" ? Icons.menu-back : icon == "forward" ? Icons.menu-forward : icon == "hide" ? Icons.menu-hide : icon == "analyze" ? Icons.menu-analyze : icon == "stems" ? Icons.menu-stems : icon == "folder" ? Icons.menu-folder : icon == "quarantine" ? Icons.menu-quarantine : icon == "download" ? Icons.menu-download : icon == "store" ? Icons.menu-store : icon == "search" ? Icons.menu-search : icon == "play" ? Icons.menu-play : icon == "fix" ? Icons.menu-fix : icon == "link" ? Icons.menu-link : icon == "chevron" ? Icons.menu-chevron : @image-url("");
+    colorize: color;
 }
 
 // A line of a popup menu, with an icon (or the room for one) when `icon`
@@ -665,7 +640,7 @@ export component TrackMenu inherits PopupWindow {
             }
             MenuLine {
                 icon: "automix";
-                text: "Add to Automix";
+                text: "Add to Queue";
                 entered => { panel = 0; }
                 clicked => {
                     LibraryEdit.add-to-automix(track-row, track-last);
@@ -872,6 +847,15 @@ export component TrackMenu inherits PopupWindow {
                 entered => { panel = 0; }
                 clicked => {
                     LibraryEdit.analyze(track-row, track-last);
+                    root.close();
+                }
+            }
+            MenuLine {
+                icon: "analyze";
+                text: "Save Smart Cues";
+                entered => { panel = 0; }
+                clicked => {
+                    SmartCuesUi.save-rows(track-row, track-last);
                     root.close();
                 }
             }

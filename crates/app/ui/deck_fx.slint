@@ -4,32 +4,27 @@ import { ControlKnob, Controls, TipWatch } from "controls.slint";
 import { SwitchPill } from "pills.slint";
 import { InstrumentsUi } from "instruments.slint";
 import { EffectList, FxRow } from "deck_state.slint";
+import { Icons } from "icons.slint";
 
 // An effect kind's icon, 16 by 16, drawn as what the effect does to the
 // sound: fading delay taps, a hit and its fading reflections, a filter with
 // its resonance bump, two offset waves, a clipped wave, a compressor's knee
 // with its threshold, beats, or a ring. Dots are zero-length strokes with
 // round caps.
-export component KindIcon inherits Path {
+export component KindIcon inherits Image {
     in property <int> kind;
     in property <color> tint: Theme.text;
     width: 14px;
     height: 14px;
-    viewbox-width: 16;
-    viewbox-height: 16;
-    commands: kind == 0 ? "M2 2V14M6 4V12M10 6V10M13.5 7V9"
-        : kind == 1 ? "M2 3V13M4.55 6a0.45 0.45 0 1 0 0.9 0a0.45 0.45 0 1 0 -0.9 0M5.05 10a0.45 0.45 0 1 0 0.9 0a0.45 0.45 0 1 0 -0.9 0M7.55 8a0.45 0.45 0 1 0 0.9 0a0.45 0.45 0 1 0 -0.9 0M8.05 11.5a0.45 0.45 0 1 0 0.9 0a0.45 0.45 0 1 0 -0.9 0M10.05 9.5a0.45 0.45 0 1 0 0.9 0a0.45 0.45 0 1 0 -0.9 0M12.05 11a0.45 0.45 0 1 0 0.9 0a0.45 0.45 0 1 0 -0.9 0M13.55 12.5a0.45 0.45 0 1 0 0.9 0a0.45 0.45 0 1 0 -0.9 0"
-        : kind == 2 ? "M1.5 8H7.5Q9.5 8 10.5 5Q11.5 9 14.5 13"
-        : kind == 3 ? "M1.5 7q2-5 4.5 0t4.5 0 4-1M1.5 11q2-5 4.5 0t4.5 0 4-1"
-        : kind == 4 ? "M1 9.5Q2 3.5 4 3.5H6.5Q8 3.5 8 8T9.5 12.5H12Q14 12.5 15 6.5"
-        : kind == 5 ? "M2 14L8 8Q9.5 6.5 14 5.5M7.3 8a0.7 0.7 0 1 0 1.4 0a0.7 0.7 0 1 0 -1.4 0"
-        : kind == 6 ? "M2.5 12V5M6 12V8M9.5 12V4M13 12V9"
-        : "M4.5 8a3.5 3.5 0 1 0 7 0a3.5 3.5 0 1 0 -7 0";
-    stroke: tint;
-    stroke-width: kind == 6 ? 1.8px : kind == 1 ? 1.6px : 1.4px;
-    stroke-line-cap: round;
-    stroke-line-join: round;
-    fill: transparent;
+    source: kind == 0 ? Icons.fx-delay
+        : kind == 1 ? Icons.fx-reverb
+        : kind == 2 ? Icons.fx-filter
+        : kind == 3 ? Icons.fx-modulation
+        : kind == 4 ? Icons.fx-distortion
+        : kind == 5 ? Icons.fx-dynamics
+        : kind == 6 ? Icons.fx-beat
+        : Icons.fx-other;
+    colorize: tint;
 }
 
 // A line of the effect picker: a kind's heading, or an effect with its
@@ -98,19 +93,14 @@ component FxMenuRow inherits Rectangle {
         if !heading: Rectangle {
             width: 18px;
             // A drawn star (a text one can come out as a coloured emoji).
-            Path {
+            Image {
                 x: (parent.width - self.width) / 2;
                 y: (parent.height - self.height) / 2;
                 width: 12px;
                 height: 12px;
-                viewbox-width: 16;
-                viewbox-height: 16;
                 visible: line.fav || ta.has-hover || star-ta.has-hover;
-                commands: "M8 1.5L9.9 5.6L14.4 6.1L11 9.1L12 13.6L8 11.3L4 13.6L5 9.1L1.6 6.1L6.1 5.6Z";
-                fill: line.fav ? (star-ta.has-hover ? Theme.n-8e8e93 : Theme.text) : transparent;
-                stroke: line.fav ? transparent : star-ta.has-hover ? Theme.text : Theme.n-6e6e73;
-                stroke-width: 1.2px;
-                stroke-line-join: round;
+                source: line.fav ? Icons.star-filled : Icons.star;
+                colorize: line.fav ? (star-ta.has-hover ? Theme.n-8e8e93 : Theme.text) : star-ta.has-hover ? Theme.text : Theme.n-6e6e73;
             }
             star-ta := TouchArea {
                 mouse-cursor: pointer;
@@ -123,23 +113,17 @@ component FxMenuRow inherits Rectangle {
 // A small square icon button in the picker's title row.
 component MenuIconButton inherits Rectangle {
     in property <string> tip;
-    in property <string> commands;
+    in property <image> icon;
     callback clicked();
     width: 24px;
     height: 24px;
     border-radius: Theme.corner(6px);
     background: bta.has-hover ? Theme.n-38373d : transparent;
-    Path {
+    Image {
         width: 14px;
         height: 14px;
-        viewbox-width: 16;
-        viewbox-height: 16;
-        commands: root.commands;
-        stroke: bta.has-hover ? Theme.text : Theme.n-8e8e93;
-        stroke-width: 1.4px;
-        stroke-line-cap: round;
-        stroke-line-join: round;
-        fill: transparent;
+        source: root.icon;
+        colorize: bta.has-hover ? Theme.text : Theme.n-8e8e93;
     }
     bta := TouchArea {
         mouse-cursor: pointer;
@@ -179,12 +163,12 @@ export component EffectMenu inherits VerticalLayout {
         }
         if tab == 0 && !asking: MenuIconButton {
             tip: "Reset favorites";
-            commands: "M2.5 8A5.5 5.5 0 1 0 4.2 4M2 1.5V4.5H5";
+            icon: Icons.reset-small;
             clicked => { root.asking = true; }
         }
         MenuIconButton {
             tip: "Plugins";
-            commands: "M 8 5.5 A 2.5 2.5 0 1 1 7.99 5.5 Z M 8 1.5 L 8 3.5 M 8 12.5 L 8 14.5 M 1.5 8 L 3.5 8 M 12.5 8 L 14.5 8 M 3.4 3.4 L 4.8 4.8 M 11.2 11.2 L 12.6 12.6 M 3.4 12.6 L 4.8 11.2 M 11.2 4.8 L 12.6 3.4 M 8 3.5 A 4.5 4.5 0 1 1 7.99 3.5 Z";
+            icon: Icons.plugins;
             clicked => { InstrumentsUi.open-settings(InstrumentsUi.plugins-page, 2); }
         }
     }
@@ -239,16 +223,11 @@ export component EffectMenu inherits VerticalLayout {
             spacing: 7px;
             VerticalLayout {
                 alignment: center;
-                Path {
+                Image {
                     width: 12px;
                     height: 12px;
-                    viewbox-width: 12;
-                    viewbox-height: 12;
-                    commands: "M5 1.2A3.8 3.8 0 1 0 5 8.8A3.8 3.8 0 1 0 5 1.2ZM8 8L11 11";
-                    stroke: Theme.n-6e6e73;
-                    stroke-width: 1.4px;
-                    stroke-line-cap: round;
-                    fill: transparent;
+                    source: Icons.search-small;
+                    colorize: Theme.n-6e6e73;
                 }
             }
             Rectangle {
@@ -337,16 +316,12 @@ export component FxSlot inherits HorizontalLayout {
                 }
             }
         }
-        Path {
-            x: parent.width - 18px;
+        Image {
             width: 10px;
             height: 10px;
-            viewbox-width: 10;
-            viewbox-height: 10;
-            stroke: on ? Theme.f-ffffff : ata.has-hover ? Theme.text : Theme.text-dim;
-            stroke-width: 1.5px;
-            fill: transparent;
-            commands: "M 1.5 3.5 L 5 7 L 8.5 3.5";
+            x: parent.width - 18px;
+            source: Icons.chevron-down;
+            colorize: on ? Theme.f-ffffff : ata.has-hover ? Theme.text : Theme.text-dim;
         }
         ata := TouchArea {
             x: parent.width - 24px;
@@ -369,15 +344,11 @@ export component FxSlot inherits HorizontalLayout {
             visible: beats > 0;
             Rectangle {
                 width: 16px;
-                Path {
+                Image {
                     width: 7px;
                     height: 12px;
-                    viewbox-width: 7;
-                    viewbox-height: 12;
-                    commands: "M 6 1 L 1 6 L 6 11";
-                    stroke: beats > 0 && lta.has-hover ? Theme.text : Theme.text-dim;
-                    stroke-width: 1.5px;
-                    fill: transparent;
+                    source: Icons.chevron-left-tall;
+                    colorize: beats > 0 && lta.has-hover ? Theme.text : Theme.text-dim;
                 }
                 lta := TouchArea {
                     clicked => {
@@ -398,15 +369,11 @@ export component FxSlot inherits HorizontalLayout {
             }
             Rectangle {
                 width: 16px;
-                Path {
+                Image {
                     width: 7px;
                     height: 12px;
-                    viewbox-width: 7;
-                    viewbox-height: 12;
-                    commands: "M 1 1 L 6 6 L 1 11";
-                    stroke: beats > 0 && rta.has-hover ? Theme.text : Theme.text-dim;
-                    stroke-width: 1.5px;
-                    fill: transparent;
+                    source: Icons.chevron-right-tall;
+                    colorize: beats > 0 && rta.has-hover ? Theme.text : Theme.text-dim;
                 }
                 rta := TouchArea {
                     clicked => {

@@ -596,8 +596,8 @@ impl Prefs {
                                     "smart_cues_bank",
                                     SEGMENTED,
                                     "Bank",
-                                    "Bank B keeps pads 1-8 for your own cues. In Bank A, a pad \
-                                     with your own cue keeps it.",
+                                    "Bank B keeps pads 1-8 for your own cues. A pad with your \
+                                     own cue keeps it, unless Hide own cues is on.",
                                 )
                             },
                             PrefItem {
@@ -612,6 +612,14 @@ impl Prefs {
                                     "How many of the eight to place, from Start on.",
                                 )
                             },
+                            switch(
+                                "smart_cues_hide",
+                                "Hide own cues",
+                                "Smart cues take every pad of their bank. Your own cues there \
+                                 come back when Smart Cues are off, and become memory cues if \
+                                 you keep the Smart cues.",
+                                settings::flag("smart_cues_hide", false),
+                            ),
                         ]);
                     }
                 }

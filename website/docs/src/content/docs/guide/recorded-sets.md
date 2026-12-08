@@ -54,8 +54,35 @@ as a Studio set (`.odset`).
 **File › Export Audio…** writes the Arrangement as a WAV file (24-bit,
 48 kHz), from the start to the end of the last clip, with a few seconds
 for echoes and reverbs to ring out. Muted tracks, such as the
-Reference, are left out. Tracks with plug-ins are silent in an export for
-now.
+Reference, are left out. Plug-ins play in the export as they do in the
+window (they start first, so an export with many takes a moment to
+begin).
+
+**Freeze a track** with the ❄ button in its header on the Arrangement:
+the track is rendered on its own (its clips, devices and plug-ins, with
+its knob moves) to a file in a "Frozen" folder beside the set, then plays
+that file and its plug-ins stop, which frees the processor for the rest
+of the set. Its fader, pan, sends and mute still work while it is frozen,
+but its clips and devices can't be changed. Press ❄ again to unfreeze it:
+the track comes back as it was, plug-in sounds included.
+
+**Take lanes** sit under a track and hold other versions of it to comp
+from. A rebuilt set gets an "As played" take on each deck, so you can
+always bring back what really happened after editing. Press **+ Take** in
+a track's header to keep its Arrangement as it is now, then edit freely.
+On a take lane, drag across a stretch to play that part of the take, or
+click one of its clips to play all of it; the parts meet with short
+fades so nothing clicks. Every pick undoes, takes save with the set, and
+**×** lets a take go (the track keeps what it plays).
+
+**File › Export DAWproject…** writes the Arrangement as a `.dawproject`
+file, which Bitwig Studio, Studio One and Cubase open. The tracks, clips
+(warped, looped and faded), volume and pan moves, tempo changes and
+locators go in, with the audio files packed inside so the one file is all
+you need to send. Plug-ins go in by name and load with their default
+sound if the other program has them. Built-in sounds and devices, such as
+the DJ Mixer's EQ and filter, can't go in; the status line lists what was
+left out.
 
 A recording without a control log (made before openDJ 0.8, or with its
 log deleted) opens as the mix on one track, with a locator for each

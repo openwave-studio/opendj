@@ -13,6 +13,7 @@ import { SectionTitle, SegmentBar } from "pills.slint";
 import { SourceIcon } from "source_icon.slint";
 import { AccentSwatches, AccentPicker, AccentUi } from "accent.slint";
 import { SkinsPanel } from "skins.slint";
+import { Icons } from "icons.slint";
 
 // One row of a settings page. The app builds the rows for the page shown,
 // or for a search.
@@ -205,27 +206,11 @@ component PageIcon inherits Rectangle {
     height: 24px;
     border-radius: Theme.corner(7px);
     background: kind < Theme.page-icons.length ? Theme.page-icons[kind] : Theme.n-3a3a3d;
-    Path {
+    Image {
         width: 16px;
         height: 16px;
-        viewbox-width: 24;
-        viewbox-height: 24;
-        fill: transparent;
-        stroke: white;
-        stroke-width: 2.2px;
-        // Audio: a speaker. Decks: play. Mixer: three faders. Appearance: a
-        // waveform. Library: notes. Sources: a signal. Controllers: a
-        // controller. Instruments & plugins: keys. Help & Privacy: a sun of
-        // settings.
-        commands: kind == 0 ? "M 4 9 L 4 15 L 8 15 L 13 19 L 13 5 L 8 9 Z M 17 9 A 4 4 0 0 1 17 15"
-            : kind == 1 ? "M 8 5 L 19 12 L 8 19 Z"
-            : kind == 2 ? "M 6 4 L 6 20 M 12 4 L 12 20 M 18 4 L 18 20 M 4 9 L 8 9 M 10 15 L 14 15 M 16 7 L 20 7"
-            : kind == 3 ? "M 3 12 L 5 12 L 7 6 L 10 18 L 13 9 L 15 14 L 17 12 L 21 12"
-            : kind == 4 ? "M 9 18 L 9 5 L 20 3 L 20 16 M 3 18 A 3 3 0 1 0 9 18 A 3 3 0 1 0 3 18 M 14 16 A 3 3 0 1 0 20 16 A 3 3 0 1 0 14 16"
-            : kind == 5 ? "M 5 12 A 7 7 0 0 1 19 12 M 8.5 12 A 3.5 3.5 0 0 1 15.5 12 M 10.5 16 A 1.5 1.5 0 1 0 13.5 16 A 1.5 1.5 0 1 0 10.5 16"
-            : kind == 6 ? "M 5 6 L 19 6 Q 21 6 21 8 L 21 16 Q 21 18 19 18 L 5 18 Q 3 18 3 16 L 3 8 Q 3 6 5 6 Z M 6 12 A 2 2 0 1 0 10 12 A 2 2 0 1 0 6 12 M 14 10 L 18 10 M 14 14 L 18 14"
-            : kind == 7 ? "M 5 5 L 19 5 Q 21 5 21 7 L 21 17 Q 21 19 19 19 L 5 19 Q 3 19 3 17 L 3 7 Q 3 5 5 5 Z M 8 5 L 8 14 M 12 5 L 12 14 M 16 5 L 16 14"
-            : "M 9 12 A 3 3 0 1 0 15 12 A 3 3 0 1 0 9 12 M 12 2 L 12 5 M 12 19 L 12 22 M 2 12 L 5 12 M 19 12 L 22 12 M 5 5 L 7 7 M 17 17 L 19 19 M 5 19 L 7 17 M 17 7 L 19 5";
+        source: kind == 0 ? Icons.page-audio : kind == 1 ? Icons.page-decks : kind == 2 ? Icons.page-mixer : kind == 3 ? Icons.page-appearance : kind == 4 ? Icons.page-library : kind == 5 ? Icons.page-sources : kind == 6 ? Icons.page-controllers : kind == 7 ? Icons.page-instruments : Icons.page-help;
+        colorize: white;
     }
 }
 
@@ -263,81 +248,79 @@ component ChoicePicture inherits Rectangle {
     opacity: lit ? 1 : 0.55;
     width: 44px;
     height: 26px;
-    if pic == "pics:xfader": Path {
-        viewbox-width: 44;
-        viewbox-height: 26;
-        fill: transparent;
-        stroke: root.ink;
-        stroke-width: 1.6px;
-        commands: index == 0 ? "M 2 4 C 24 4 32 12 42 22 M 2 22 C 12 12 20 4 42 4"
-            : index == 1 ? "M 2 4 L 42 22 M 2 22 L 42 4"
-            : "M 2 4 L 38 4 L 42 22 M 2 22 L 6 4 L 42 4";
+    if pic == "pics:xfader": Image {
+        width: parent.width;
+        height: parent.height;
+        source: index == 0 ? Icons.xfader-smooth
+            : index == 1 ? Icons.xfader-linear
+            : Icons.xfader-scratch;
+        colorize: root.ink;
     }
-    if pic == "pics:wave" && index == 0: Path {
-        viewbox-width: 44;
-        viewbox-height: 26;
-        fill: Theme.c-ff6b6b.with-alpha(0.85);
-        commands: "M 2 13 L 6 9 L 9 13 L 12 5 L 15 13 L 18 8 L 21 13 L 24 3 L 27 13 L 30 7 L 33 13 L 36 10 L 39 13 L 42 11 L 42 15 L 39 13 L 36 16 L 33 13 L 30 19 L 27 13 L 24 23 L 21 13 L 18 18 L 15 13 L 12 21 L 9 13 L 6 17 Z";
+    if pic == "pics:wave" && index == 0: Image {
+        width: parent.width;
+        height: parent.height;
+        source: Icons.wave-low;
+        colorize: Theme.c-ff6b6b.with-alpha(0.85);
     }
-    if pic == "pics:wave" && index == 0: Path {
-        viewbox-width: 44;
-        viewbox-height: 26;
-        fill: Theme.f-30c158.with-alpha(0.9);
-        commands: "M 2 13 L 9 10 L 15 13 L 21 8 L 27 13 L 33 10 L 42 13 L 33 16 L 27 13 L 21 18 L 15 13 L 9 16 Z";
+    if pic == "pics:wave" && index == 0: Image {
+        width: parent.width;
+        height: parent.height;
+        source: Icons.wave-mid;
+        colorize: Theme.f-30c158.with-alpha(0.9);
     }
-    if pic == "pics:wave" && index == 0: Path {
-        viewbox-width: 44;
-        viewbox-height: 26;
-        fill: Theme.track-color-picture;
-        commands: "M 2 13 L 9 11.5 L 15 13 L 21 11 L 27 13 L 33 11.5 L 42 13 L 33 14.5 L 27 13 L 21 15 L 15 13 L 9 14.5 Z";
+    if pic == "pics:wave" && index == 0: Image {
+        width: parent.width;
+        height: parent.height;
+        source: Icons.wave-high;
+        colorize: Theme.track-color-picture;
     }
-    if pic == "pics:wave" && index == 1: Path {
-        viewbox-width: 44;
-        viewbox-height: 26;
-        fill: Theme.band-low;
-        commands: "M 2 13 L 6 9 L 9 13 L 12 5 L 15 13 L 18 8 L 21 13 L 24 3 L 27 13 L 30 7 L 33 13 L 36 10 L 39 13 L 42 11 L 42 15 L 39 13 L 36 16 L 33 13 L 30 19 L 27 13 L 24 23 L 21 13 L 18 18 L 15 13 L 12 21 L 9 13 L 6 17 Z";
+    if pic == "pics:wave" && index == 1: Image {
+        width: parent.width;
+        height: parent.height;
+        source: Icons.wave-low;
+        colorize: Theme.band-low;
     }
-    if pic == "pics:wave" && index == 1: Path {
-        viewbox-width: 44;
-        viewbox-height: 26;
-        fill: Theme.band-mid;
-        commands: "M 2 13 L 9 10 L 15 13 L 21 8 L 27 13 L 33 10 L 42 13 L 33 16 L 27 13 L 21 18 L 15 13 L 9 16 Z";
+    if pic == "pics:wave" && index == 1: Image {
+        width: parent.width;
+        height: parent.height;
+        source: Icons.wave-mid;
+        colorize: Theme.band-mid;
     }
-    if pic == "pics:wave" && index == 1: Path {
-        viewbox-width: 44;
-        viewbox-height: 26;
-        fill: Theme.band-high;
-        commands: "M 2 13 L 9 11.5 L 15 13 L 21 11 L 27 13 L 33 11.5 L 42 13 L 33 14.5 L 27 13 L 21 15 L 15 13 L 9 14.5 Z";
+    if pic == "pics:wave" && index == 1: Image {
+        width: parent.width;
+        height: parent.height;
+        source: Icons.wave-high;
+        colorize: Theme.band-high;
     }
-    if pic == "pics:wave" && index == 2: Path {
-        viewbox-width: 44;
-        viewbox-height: 26;
-        fill: Theme.stem-kick;
-        commands: "M 2 4 L 8 2 L 14 4 L 20 1.5 L 26 4 L 32 2.5 L 42 4 L 32 5.5 L 26 4 L 20 6.5 L 14 4 L 8 6 Z";
+    if pic == "pics:wave" && index == 2: Image {
+        width: parent.width;
+        height: parent.height;
+        source: Icons.wave-stem-1;
+        colorize: Theme.stem-kick;
     }
-    if pic == "pics:wave" && index == 2: Path {
-        viewbox-width: 44;
-        viewbox-height: 26;
-        fill: Theme.stem-bass;
-        commands: "M 2 10 L 8 8 L 14 10 L 20 7.5 L 26 10 L 32 8.5 L 42 10 L 32 11.5 L 26 10 L 20 12.5 L 14 10 L 8 12 Z";
+    if pic == "pics:wave" && index == 2: Image {
+        width: parent.width;
+        height: parent.height;
+        source: Icons.wave-stem-2;
+        colorize: Theme.stem-bass;
     }
-    if pic == "pics:wave" && index == 2: Path {
-        viewbox-width: 44;
-        viewbox-height: 26;
-        fill: Theme.stem-instru;
-        commands: "M 2 16 L 8 14 L 14 16 L 20 13.5 L 26 16 L 32 14.5 L 42 16 L 32 17.5 L 26 16 L 20 18.5 L 14 16 L 8 18 Z";
+    if pic == "pics:wave" && index == 2: Image {
+        width: parent.width;
+        height: parent.height;
+        source: Icons.wave-stem-3;
+        colorize: Theme.stem-instru;
     }
-    if pic == "pics:wave" && index == 2: Path {
-        viewbox-width: 44;
-        viewbox-height: 26;
-        fill: Theme.stem-vocal;
-        commands: "M 2 22 L 8 20 L 14 22 L 20 19.5 L 26 22 L 32 20.5 L 42 22 L 32 23.5 L 26 22 L 20 24.5 L 14 22 L 8 24 Z";
+    if pic == "pics:wave" && index == 2: Image {
+        width: parent.width;
+        height: parent.height;
+        source: Icons.wave-stem-4;
+        colorize: Theme.stem-vocal;
     }
-    if pic == "pics:wave" && index == 3: Path {
-        viewbox-width: 44;
-        viewbox-height: 26;
-        fill: Theme.accent;
-        commands: "M 2 13 L 6 9 L 9 13 L 12 5 L 15 13 L 18 8 L 21 13 L 24 3 L 27 13 L 30 7 L 33 13 L 36 10 L 39 13 L 42 11 L 42 15 L 39 13 L 36 16 L 33 13 L 30 19 L 27 13 L 24 23 L 21 13 L 18 18 L 15 13 L 12 21 L 9 13 L 6 17 Z";
+    if pic == "pics:wave" && index == 3: Image {
+        width: parent.width;
+        height: parent.height;
+        source: Icons.wave-low;
+        colorize: Theme.accent;
     }
     // Track color: two list rows, the first in the track's color as a
     // dot, a strip down its left or a tint, or none.
@@ -401,16 +384,13 @@ component ChoicePicture inherits Rectangle {
         height: 2px;
         background: root.ink;
     }
-    if pic == "pics:cue": Path {
-        viewbox-width: 44;
-        viewbox-height: 26;
-        fill: transparent;
-        stroke: root.ink;
-        stroke-width: 1.6px;
+    if pic == "pics:cue": Image {
+        width: parent.width;
+        height: parent.height;
         // Hold: a play arrow over a held key. Return: an arrow going on
         // and coming back to its mark.
-        commands: index == 0 ? "M 17 4 L 17 15 L 27 9.5 Z M 12 20 L 32 20 M 12 23 L 32 23"
-            : "M 8 4 L 8 22 M 8 9 L 34 9 M 30 5 L 34 9 L 30 13 M 34 17 L 8 17 M 12 13 L 8 17 L 12 21";
+        source: index == 0 ? Icons.cue-hold : Icons.cue-return;
+        colorize: root.ink;
     }
 }
 
@@ -606,16 +586,12 @@ export component SearchField inherits Rectangle {
     background: Theme.well;
     border-width: 1px;
     border-color: input.has-focus ? Theme.accent : Theme.separator;
-    Path {
-        x: 9px;
+    Image {
         width: 14px;
         height: 14px;
-        viewbox-width: 24;
-        viewbox-height: 24;
-        commands: "M 3 10 A 7 7 0 1 0 17 10 A 7 7 0 1 0 3 10 M 15 15 L 21 21";
-        stroke: Theme.text-dim;
-        stroke-width: 2.2px;
-        fill: transparent;
+        x: 9px;
+        source: Icons.search-large;
+        colorize: Theme.text-dim;
     }
     Text {
         x: 30px;
@@ -641,13 +617,11 @@ export component SearchField inherits Rectangle {
 // One setting: its name and a line on what it does on the left, the
 // control on the right.
 // A folder, filled, as in Finder's lists.
-component FolderIcon inherits Path {
+component FolderIcon inherits Image {
     width: 16px;
     height: 14px;
-    viewbox-width: 16;
-    viewbox-height: 14;
-    fill: Theme.accent;
-    commands: "M 1 2.5 Q 1 1 2.5 1 L 6 1 L 7.5 2.5 L 13.5 2.5 Q 15 2.5 15 4 L 15 11.5 Q 15 13 13.5 13 L 2.5 13 Q 1 13 1 11.5 Z";
+    source: Icons.folder-filled;
+    colorize: Theme.accent;
 }
 
 // The icon beside a folder list's title: the sidebar's icon for a stage (its
@@ -666,23 +640,17 @@ component StageIcon inherits Rectangle {
         vertical-alignment: center;
     }
     if kind == 11: Rectangle {
-        Path {
+        Image {
             width: 16px;
             height: 16px;
-            viewbox-width: 18;
-            viewbox-height: 18;
-            fill: Theme.stage-prep;
-            commands: "M 9 3 A 6 6 0 0 0 9 15 Z";
+            source: Icons.half-circle;
+            colorize: Theme.stage-prep;
         }
-        Path {
+        Image {
             width: 16px;
             height: 16px;
-            viewbox-width: 18;
-            viewbox-height: 18;
-            stroke: Theme.stage-prep;
-            stroke-width: 1.5px;
-            fill: transparent;
-            commands: "M 9 3 A 6 6 0 1 1 8.99 3 Z";
+            source: Icons.circle;
+            colorize: Theme.stage-prep;
         }
     }
 }
@@ -698,15 +666,11 @@ component RoundAdd inherits Rectangle {
     background: ta.pressed ? Theme.control-pressed : ta.has-hover ? Theme.pill-hover : Theme.pill;
     border-width: 1px;
     border-color: ta.has-hover ? Theme.n-48484c : Theme.n-2c2c31;
-    Path {
+    Image {
         width: 10px;
         height: 10px;
-        viewbox-width: 10;
-        viewbox-height: 10;
-        stroke: Theme.text;
-        stroke-width: 1.5px;
-        fill: transparent;
-        commands: root.glyph == "scan" ? "M 8.5 3 A 4 4 0 1 0 9 6 M 8.5 0.5 L 8.5 3 L 6 3" : "M 0 5 L 10 5 M 5 0 L 5 10";
+        source: root.glyph == "scan" ? Icons.rescan : Icons.plus;
+        colorize: Theme.text;
     }
     ta := TouchArea { mouse-cursor: pointer; clicked => { root.clicked(); } }
 }
@@ -799,15 +763,11 @@ component FolderList inherits VerticalLayout {
                 Rectangle {
                     width: 16px;
                     height: 16px;
-                    Path {
+                    Image {
                         width: 16px;
                         height: 16px;
-                        viewbox-width: 16;
-                        viewbox-height: 16;
-                        stroke: ata.has-hover ? Theme.text : Theme.text-dim;
-                        stroke-width: 1.2px;
-                        fill: transparent;
-                        commands: "M 8 1.5 A 6.5 6.5 0 1 1 7.99 1.5 Z M 4.5 8 L 11 8 M 8.5 5.5 L 11 8 L 8.5 10.5";
+                        source: Icons.go;
+                        colorize: ata.has-hover ? Theme.text : Theme.text-dim;
                     }
                     ata := TouchArea {
                         mouse-cursor: pointer;
@@ -863,14 +823,12 @@ component StorageView inherits VerticalLayout {
                 padding-right: 8px;
                 spacing: 6px;
                 Text { text: "Manage"; color: Theme.text; font-size: 12px; vertical-alignment: center; horizontal-stretch: 1; }
-                Path {
+                Image {
                     width: 8px;
                     height: 5px;
                     y: (parent.height - self.height) / 2;
-                    commands: "M 0 0 L 4 4.5 L 8 0";
-                    stroke: Theme.text-dim;
-                    stroke-width: 1.5px;
-                    fill: transparent;
+                    source: Icons.chevron-down-wide;
+                    colorize: Theme.text-dim;
                 }
             }
             mta := TouchArea { mouse-cursor: pointer; clicked => { menu.show(); } }
@@ -1054,16 +1012,12 @@ export component PrefRow inherits Rectangle {
         // under it, pressing id.
         if item.kind == 7: HorizontalLayout {
             spacing: 6px;
-            if item.action != "": Path {
+            if item.action != "": Image {
                 width: 10px;
                 height: 10px;
                 y: 2px;
-                viewbox-width: 10;
-                viewbox-height: 10;
-                stroke: Theme.text-dim;
-                stroke-width: 1.4px;
-                fill: transparent;
-                commands: item.action == "open" ? "M 1.5 3.5 L 5 7 L 8.5 3.5" : "M 3.5 1.5 L 7 5 L 3.5 8.5";
+                source: item.action == "open" ? Icons.chevron-down : Icons.chevron-right-short;
+                colorize: Theme.text-dim;
             }
             if item.card != 8: SectionTitle {
                 title: item.title;
@@ -1157,13 +1111,11 @@ export component PrefRow inherits Rectangle {
             }
             if item.chosen < 2: Rectangle {
                 width: 16px;
-                if item.action != "": Path {
+                if item.action != "": Image {
                     width: 8px;
                     height: 8px;
-                    viewbox-width: 8;
-                    viewbox-height: 8;
-                    fill: Theme.text-dim;
-                    commands: item.action == "▾" ? "M 0 2 L 8 2 L 4 7 Z" : "M 2 0 L 7 4 L 2 8 Z";
+                    source: item.action == "▾" ? Icons.disclosure-open : Icons.disclosure-closed;
+                    colorize: Theme.text-dim;
                 }
                 if item.action != "": TouchArea {
                     mouse-cursor: pointer;
@@ -1270,15 +1222,11 @@ export component PrefRow inherits Rectangle {
                     if item.value == "star": Rectangle {
                         border-radius: Theme.corner(7px);
                         background: Theme.n-3a3a3d;
-                        Path {
+                        Image {
                             width: 18px;
                             height: 18px;
-                            viewbox-width: 24;
-                            viewbox-height: 24;
-                            fill: transparent;
-                            stroke: white;
-                            stroke-width: 1.8px;
-                            commands: "M 3 6 L 21 6 L 21 18 L 3 18 Z M 3 12 L 21 12 M 8 12 L 8 18 M 13 12 L 13 18 M 6.5 9 L 7 9 M 10.5 9 L 11 9 M 14.5 9 L 18 9";
+                            source: Icons.synth-keys;
+                            colorize: white;
                         }
                     }
                     if item.chosen2 < 0 && item.value != "star": Rectangle {
@@ -1363,15 +1311,11 @@ export component PrefRow inherits Rectangle {
             // show (the row opens them).
             Rectangle {
                 width: 12px;
-                if item.action != "": Path {
+                if item.action != "": Image {
                     width: 10px;
                     height: 10px;
-                    viewbox-width: 10;
-                    viewbox-height: 10;
-                    fill: transparent;
-                    stroke: Theme.text-dim;
-                    stroke-width: 1.5px;
-                    commands: item.action == "▾" ? "M 2 3.5 L 5 6.5 L 8 3.5" : "M 3.5 2 L 6.5 5 L 3.5 8";
+                    source: item.action == "▾" ? Icons.chevron-down-small : Icons.chevron-right-small;
+                    colorize: Theme.text-dim;
                 }
             }
         }
@@ -1609,15 +1553,11 @@ export component CloseButton inherits Rectangle {
     height: 26px;
     border-radius: Theme.corner(13px);
     background: ta.has-hover ? Theme.n-38373d : transparent;
-    Path {
+    Image {
         width: 10px;
         height: 10px;
-        viewbox-width: 10;
-        viewbox-height: 10;
-        commands: "M 1 1 L 9 9 M 9 1 L 1 9";
-        stroke: ta.has-hover ? Theme.text : Theme.text-dim;
-        stroke-width: 1.6px;
-        fill: transparent;
+        source: Icons.close-thin;
+        colorize: ta.has-hover ? Theme.text : Theme.text-dim;
     }
     ta := TouchArea {
         mouse-cursor: pointer;

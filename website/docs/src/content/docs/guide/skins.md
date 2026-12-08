@@ -178,6 +178,46 @@ each scheme file names itself with `name`, and may set its own `base`.
 The large deck waveforms keep their own color setting (**Wave** in the top
 bar) in every skin.
 
+### Icons
+
+A skin can bring its own icons: put `icons/<name>.svg` in it, named after
+the built-in icon it replaces (`icons/play.svg` replaces every play icon).
+Every icon the skin leaves out stays built in. [Skin icons](../dev/skin-icons.md)
+lists every name with its picture and the size it's drawn at.
+
+```
+Sunset/
+  skin.toml
+  schemes/sunset.toml
+  icons/play.svg
+  icons/pause.svg
+```
+
+Draw one-colour icons in white on a transparent background: openDJ colours
+them from your scheme, the same way it colours its own, so they change with
+the scheme. Keep each file a plain picture under 256 KB. openDJ refuses a
+file with scripts, animation or links to anything outside it, keeps the
+built-in icon instead, and reports the file and line.
+
+### Control faces
+
+A skin can also draw the knobs, faders and jog with its own pictures, one
+SVG file each:
+
+| File | Draws |
+| --- | --- |
+| `knobs/face.svg` | every knob's face, drawn pointing straight up (the knob's middle); it turns with the knob |
+| `faders/cap.svg` | the channel and tempo faders' cap, upright |
+| `faders/crossfader-cap.svg` | the crossfader's cap |
+| `jog/ring.svg` | the jog's platter, turning with the record |
+| `jog/center.svg` | the jog's centre, under its readouts; it stays still |
+
+Faces keep their own colours. Draw them square for knobs and the jog; caps
+are fitted into the space the built-in cap takes. The arcs round knobs,
+the jog's progress ring and the fader tracks stay, drawn in your scheme's
+colours. Leave a file out and that control keeps its built-in look. The
+same checks as icons apply.
+
 ### Finding a color's name
 
 **Inspect skin** closes Settings and shows, wherever you point, the color
@@ -195,8 +235,9 @@ opendj skin validate Sunset
 It takes a skin's name in the Skins folder, a folder or a `.opendjskin`
 file, and prints one line per problem, `file:line: message`: an unknown or
 misspelt name, a renamed token (with its new name), a value that can't be
-read, text with contrast under 4.5:1 against what it sits on, or a preview
-over 2 MB. These are warnings: the rest of the skin still applies. It exits
+read, text with contrast under 4.5:1 against what it sits on, a preview
+over 2 MB, or an icon with no built-in icon of its name or that openDJ
+refuses. These are warnings: the rest of the skin still applies. It exits
 with 1 only when the skin can't load at all (no `id`, `name`, `license` or
 `skin_api`, or files it can't read).
 

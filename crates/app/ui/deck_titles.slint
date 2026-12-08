@@ -10,43 +10,40 @@ import { ListView } from "scroll.slint";
 import { FormatChip, MidiFromButton, PresetNamer, PresetStep, PresetTagger } from "deck_presets.slint";
 import { DeckActions, EffectList, StripColors } from "deck_state.slint";
 import { GrooveMenuBackground, GrooveMenuItem } from "deck_widgets.slint";
+import { Icons } from "icons.slint";
 
 // A small square button with a line icon or a glyph, for the Mixer's
 // title row.
 component TitleButton inherits Rectangle {
     in property <string> text;
-    in property <string> icon;
+    in property <image> icon;
     // On: lilac, as the deck's lit buttons.
     in property <bool> lit;
     // Its tooltip; none when empty.
     in property <string> tip;
     callback clicked();
     // An icon alone (⏏) is a small round button, as the power button.
-    height: icon != "" ? 20px : 18px;
-    min-width: icon != "" ? 20px : 22px;
+    height: icon.width > 0 ? 20px : 18px;
+    min-width: icon.width > 0 ? 20px : 22px;
     horizontal-stretch: 0;
-    border-radius: icon != "" ? Theme.corner(10px) : Theme.corner(6px);
+    border-radius: icon.width > 0 ? Theme.corner(10px) : Theme.corner(6px);
     // An icon button keeps its ring; a word is a lit button: filled lilac
     // while on, grey while off.
-    border-width: icon != "" ? 1.5px : 0px;
+    border-width: icon.width > 0 ? 1.5px : 0px;
     border-color: ta.has-hover ? Theme.accent : Theme.n-48484c;
-    background: icon != "" ? (ta.pressed ? Theme.control-pressed : ta.has-hover ? Theme.pill-hover : Theme.pill)
+    background: icon.width > 0 ? (ta.pressed ? Theme.control-pressed : ta.has-hover ? Theme.pill-hover : Theme.pill)
         : lit ? Theme.accent : ta.pressed ? Theme.control-pressed : ta.has-hover ? Theme.segment-pick : Theme.segment-on;
     HorizontalLayout {
-        padding-left: icon != "" ? 0px : 6px;
-        padding-right: icon != "" ? 0px : 6px;
+        padding-left: icon.width > 0 ? 0px : 6px;
+        padding-right: icon.width > 0 ? 0px : 6px;
         alignment: center;
-        if icon == "": Text { text: text; color: lit ? Theme.on-selection : Theme.text; font-size: text == "+" ? 13px : 9px; font-weight: 700; vertical-alignment: center; }
-        if icon != "": Path {
+        if icon.width == 0: Text { text: text; color: lit ? Theme.on-selection : Theme.text; font-size: text == "+" ? 13px : 9px; font-weight: 700; vertical-alignment: center; }
+        if icon.width > 0: Image {
             width: 11px;
             height: 11px;
             y: (parent.height - self.height) / 2;
-            viewbox-width: 24;
-            viewbox-height: 24;
-            stroke: ta.has-hover ? Theme.lilac-text : Theme.n-a8a8ad;
-            stroke-width: 2.4px;
-            fill: transparent;
-            commands: icon;
+            source: icon;
+            colorize: ta.has-hover ? Theme.lilac-text : Theme.n-a8a8ad;
         }
     }
     ta := TouchArea {
@@ -71,7 +68,6 @@ component DeckMenuButton inherits Rectangle {
     callback tags();
     property <string> preset: PresetUi.name(deck);
     property <int> keys-index: Controls.resolve(InstrumentsUi.group-of(inst), "keyboard_pads");
-    property <int> editor-index: Controls.resolve(InstrumentsUi.group-of(inst), "show_editor");
     width: 24px;
     height: 22px;
     border-radius: Theme.corner(4px);
@@ -132,10 +128,10 @@ component DeckMenuButton inherits Rectangle {
                     }
                 }
             }
-            if kind == 0: GrooveMenuItem {
-                text: "Open plugin window";
-                checked: Controls.value(editor-index, Controls.tick) > 0;
-                clicked => { Controls.toggle(editor-index); }
+            if kind == 0 && InstrumentsUi.format(inst) != "": GrooveMenuItem {
+                text: "Show All Parameters";
+                checked: InstrumentsUi.panel-shown && InstrumentsUi.panel-slot == root.inst && (InstrumentsUi.panel-controls || !InstrumentsUi.has-display);
+                clicked => { InstrumentsUi.show-parameters(root.inst); }
             }
             if kind == 0: Rectangle { height: 9px; Rectangle { height: 1px; background: Theme.border; } }
             GrooveMenuItem { text: "Unload deck"; clicked => { DeckActions.eject(root.deck); } }
@@ -153,15 +149,11 @@ component PresetHeart inherits Rectangle {
     height: 22px;
     border-radius: Theme.corner(4px);
     background: ta.pressed ? Theme.control-pressed : ta.has-hover ? Theme.accent.with-alpha(0.15) : transparent;
-    Path {
+    Image {
         width: 16px;
         height: 15px;
-        viewbox-width: 16;
-        viewbox-height: 15;
-        commands: "M 8 13.6 C 8 13.6 1.2 9.4 1.2 4.9 A 3.4 3.4 0 0 1 8 3.4 A 3.4 3.4 0 0 1 14.8 4.9 C 14.8 9.4 8 13.6 8 13.6 Z";
-        fill: root.saved ? Theme.accent : transparent;
-        stroke: Theme.accent;
-        stroke-width: 1.4px;
+        source: root.saved ? Icons.heart-filled : Icons.heart;
+        colorize: Theme.accent;
     }
     ta := TouchArea {
         mouse-cursor: pointer;
@@ -257,15 +249,11 @@ component HardwareSetup inherits Rectangle {
                 height: 26px;
                 border-radius: Theme.corner(13px);
                 background: xta.has-hover ? Theme.n-38373d : transparent;
-                Path {
+                Image {
                     width: 10px;
                     height: 10px;
-                    viewbox-width: 10;
-                    viewbox-height: 10;
-                    commands: "M 1 1 L 9 9 M 9 1 L 1 9";
-                    stroke: xta.has-hover ? Theme.text : Theme.text-dim;
-                    stroke-width: 1.6px;
-                    fill: transparent;
+                    source: Icons.close-thin;
+                    colorize: xta.has-hover ? Theme.text : Theme.text-dim;
                 }
                 xta := TouchArea {
                     mouse-cursor: pointer;
@@ -394,15 +382,11 @@ component GuitarSetup inherits Rectangle {
                 height: 26px;
                 border-radius: Theme.corner(13px);
                 background: xta.has-hover ? Theme.n-38373d : transparent;
-                Path {
+                Image {
                     width: 10px;
                     height: 10px;
-                    viewbox-width: 10;
-                    viewbox-height: 10;
-                    commands: "M 1 1 L 9 9 M 9 1 L 1 9";
-                    stroke: xta.has-hover ? Theme.text : Theme.text-dim;
-                    stroke-width: 1.6px;
-                    fill: transparent;
+                    source: Icons.close-thin;
+                    colorize: xta.has-hover ? Theme.text : Theme.text-dim;
                 }
                 xta := TouchArea {
                     mouse-cursor: pointer;
@@ -557,23 +541,32 @@ export component InstrumentTitle inherits Rectangle {
         }
         if root.ready && !root.hardware && !root.guitar: VerticalLayout {
             alignment: center;
-            // Opens the plugin in the browser's plugin panel, lit while it
-            // shows; the panel's own header opens its window.
+            // A CLAP, VST3 or AU plugin: opens its own window, lit while
+            // open. A Pd patch or openDJ's own synth: opens the browser's
+            // plugin panel on its display, lit while it shows. Every
+            // parameter as sliders is in the ☰ menu (Show All Parameters).
             Rectangle {
                 width: 52px;
                 height: 22px;
                 border-radius: Theme.corner(4px);
                 border-width: 1px;
-                property <bool> lit: InstrumentsUi.panel-shown && InstrumentsUi.panel-slot == root.inst;
+                property <bool> window: InstrumentsUi.has-window(root.inst);
+                property <int> editor: Controls.resolve(InstrumentsUi.group-of(root.inst), "show_editor");
+                property <bool> lit: window
+                    ? Controls.value(editor, Controls.tick) > 0
+                    : InstrumentsUi.panel-shown && InstrumentsUi.panel-slot == root.inst;
                 border-color: lit ? Theme.accent : Theme.n-3a3a3d;
                 background: lit ? Theme.accent.with-alpha(0.18) : ota.has-hover ? Theme.control : transparent;
                 Text { text: "OPEN"; color: parent.lit ? Theme.text : Theme.text-dim; font-size: 10px; font-weight: 700; }
                 ota := TouchArea {
                     mouse-cursor: pointer;
                     clicked => {
-                        if parent.lit {
+                        if parent.window {
+                            Controls.toggle(parent.editor);
+                        } else if parent.lit {
                             InstrumentsUi.panel-open = false;
                         } else {
+                            InstrumentsUi.panel-controls = false;
                             InstrumentsUi.open-panel(root.inst);
                         }
                     }
@@ -583,7 +576,7 @@ export component InstrumentTitle inherits Rectangle {
         VerticalLayout {
             alignment: center;
             TitleButton {
-                icon: "M 5 13 L 12 5 L 19 13 Z M 5 18.5 L 19 18.5";
+                icon: Icons.eject-outline;
                 tip: "Unload deck";
                 clicked => { DeckActions.eject(root.deck); }
             }
@@ -1000,7 +993,7 @@ export component GrooveTitle inherits Rectangle {
         if !playing: VerticalLayout {
             alignment: center;
             TitleButton {
-                icon: "M 5 13 L 12 5 L 19 13 Z M 5 18.5 L 19 18.5";
+                icon: Icons.eject-outline;
                 tip: "Unload deck";
                 clicked => { DeckActions.eject(root.deck); }
             }
@@ -1027,7 +1020,7 @@ export component RemixTitle inherits Rectangle {
         VerticalLayout {
             alignment: center;
             TitleButton {
-                icon: "M 5 13 L 12 5 L 19 13 Z M 5 18.5 L 19 18.5";
+                icon: Icons.eject-outline;
                 tip: "Unload deck";
                 clicked => { DeckActions.eject(root.deck); }
             }
@@ -1087,7 +1080,7 @@ export component MixerTitle inherits Rectangle {
         VerticalLayout {
             alignment: center;
             TitleButton {
-                icon: "M 5 13 L 12 5 L 19 13 Z M 5 18.5 L 19 18.5";
+                icon: Icons.eject-outline;
                 tip: "Unload deck";
                 clicked => { DeckActions.eject(root.deck); }
             }

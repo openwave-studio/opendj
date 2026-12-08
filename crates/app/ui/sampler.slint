@@ -6,6 +6,7 @@ import { LineEdit } from "line_edit.slint";
 import { ScrollView } from "scroll.slint";
 import { Theme } from "theme.slint";
 import { Controls, ControlKnob } from "controls.slint";
+import { Icons } from "icons.slint";
 
 export struct SamplerPad {
     name: string,
@@ -605,14 +606,12 @@ component SamplerPadCell inherits Rectangle {
                                     border-radius: Theme.corner(10px);
                                     border-width: 1.5px;
                                     border-color: play-ta.has-hover ? Theme.accent : Theme.text;
-                                    Path {
-                                        x: 7px;
+                                    Image {
                                         width: 7px;
                                         height: 8px;
-                                        viewbox-width: 7;
-                                        viewbox-height: 8;
-                                        fill: play-ta.has-hover ? Theme.accent : Theme.text;
-                                        commands: "M 0 0 L 7 4 L 0 8 Z";
+                                        x: 7px;
+                                        source: Icons.play-tiny;
+                                        colorize: play-ta.has-hover ? Theme.accent : Theme.text;
                                     }
                                 }
                                 play-ta := TouchArea { clicked => { SamplerUi.preview(i); } }
