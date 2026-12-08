@@ -12,7 +12,7 @@ The Jam source SHALL list instruments and presets in one narrow column with, fro
 - **THEN** the list shows only presets tagged Pad and Warm, from every instrument, with the count above it
 
 ### Requirement: Filter menus
-The filter menus SHALL be, in order, Sound type, Genre, Style, Character, Instrument and Maker, each folding open as a group of chips. A closed menu SHALL show the chips picked in it on its header and nothing else. Each menu SHALL offer only values that still match the other picks and the search. Sound type, Genre, Style and Character SHALL use Arturia's lists, so its presets and openDJ's share one set of tags; picking a sound type SHALL show its sub-types as an indented row of chips inside the Sound type menu.
+The filter menus SHALL be, in order, Sound type, Genre, Style, Character, Instrument and Maker, each a small button on one or two wrapping lines above the list; clicking one SHALL open its chips under the buttons, one menu at a time. A button SHALL show its one pick ("Maker: Arturia") or how many are picked ("Genre (3)"). Each menu SHALL offer only values that still match the other picks and the search. Sound type, Genre, Style and Character SHALL use Arturia's lists, so its presets and openDJ's share one set of tags; picking a sound type SHALL show its sub-types as an indented row of chips inside the Sound type menu.
 
 #### Scenario: Sub-types under a picked type
 - **WHEN** Keys is picked under Sound type
@@ -20,11 +20,11 @@ The filter menus SHALL be, in order, Sound type, Genre, Style, Character, Instru
 
 #### Scenario: Closed menu with picks
 - **WHEN** House and Ambient are picked under Genre and the menu is closed
-- **THEN** its header shows House and Ambient as chips
+- **THEN** its button reads "Genre (2)"
 
 #### Scenario: Closed menu with no picks
 - **WHEN** nothing is picked under Style and the menu is closed
-- **THEN** its header shows only its name
+- **THEN** its button shows only its name
 
 ### Requirement: Loading from the column
 Clicking a row SHALL select it; double-clicking SHALL load it on a free deck; dragging it onto a deck SHALL load it there. Selecting a preset, by click or arrow key, SHALL load it straight away on a deck already playing its instrument, so presets can be heard one after another; a preset of another instrument SHALL need a double-click or a drag.

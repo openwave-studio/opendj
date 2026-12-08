@@ -130,6 +130,7 @@ mod settings;
 mod shortcuts;
 mod shutdown;
 mod single_instance;
+mod skin_icons;
 mod skins;
 mod sleep_timer;
 mod smooth;

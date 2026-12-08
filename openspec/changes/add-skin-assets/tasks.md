@@ -7,9 +7,10 @@
 
 ## 2. Skin assets
 
-- [ ] 2.1 Skin icons by name from `icons/`, SVG checks (size, scripts, animation, outside links), fallback to built-in, `full-color` list, Inspect shows the icon name
+- [x] 2.1 Skin icons by name from `icons/` in the theme's colours, SVG checks (size, scripts, animation, outside links), fallback to built-in
 - [ ] 2.2 Knob face, fader and crossfader caps, jog centre and ring from `knobs/`, `faders/`, `jog/`
 - [ ] 2.3 Fonts from `fonts/` for the interface and numbers, open licences only, tabular digits for numbers
+- [ ] 2.4 Inspect shows the name of the icon under the pointer
 
 ## 3. Checking and sharing
 

@@ -397,6 +397,30 @@ fn active_id(light: bool) -> Option<String> {
     scheme_over(&id, &scheme, light).map(|_| id)
 }
 
+/// The skin in use's own icons for Dark or Light (none in a safe start).
+pub fn active_icons(light: bool) -> Vec<(String, Vec<u8>)> {
+    if safe() {
+        return Vec::new();
+    }
+    STATE.with_borrow(|s| {
+        if let Some(k) = s
+            .preview
+            .as_ref()
+            .filter(|k| k.schemes.iter().any(|sc| sc.light == light))
+        {
+            return k.icons.clone();
+        }
+        let Some(Some((id, scheme))) = saved(slot_for(light)) else {
+            return Vec::new();
+        };
+        s.skins
+            .iter()
+            .find(|k| k.id == id && k.scheme(&scheme).is_some_and(|sc| sc.light == light))
+            .map(|k| k.icons.clone())
+            .unwrap_or_default()
+    })
+}
+
 /// My tweaks for the skin in use.
 pub fn tweak(light: bool) -> Tweak {
     if safe() {
