@@ -1,7 +1,7 @@
 ## ADDED Requirements
 
 ### Requirement: Skin assets
-A skin SHALL be able to replace any of openDJ's named icons with an SVG file of the same name, give knobs, faders, the crossfader and the jog a face picture, and bring open-licence fonts for the interface and for numbers. Everything a skin leaves out SHALL stay built in. Replaced icons SHALL take their colour from the theme unless the skin marks them full colour. SVG files SHALL be refused if they hold scripts, animation or links outside the file, and assets over the size limits or unreadable SHALL fall back to the built-in ones with a warning. `opendj skin validate` SHALL report unknown icon names and asset problems with their file. Skins SHALL NOT run code.
+A skin SHALL be able to replace any of openDJ's named icons with an SVG file of the same name, give knobs, faders, the crossfader and the jog a face picture, and bring open-licence fonts for the interface and for numbers. Everything a skin leaves out SHALL stay built in. Replaced icons SHALL take their colour from the theme, as the built-in ones do (a skin draws them in white). SVG files SHALL be refused if they hold scripts, animation or links outside the file, and assets over the size limits or unreadable SHALL fall back to the built-in ones with a warning. `opendj skin validate` SHALL report unknown icon names and asset problems with their file. Skins SHALL NOT run code.
 
 #### Scenario: A skin's own icons
 - **WHEN** a skin holds `icons/play.svg` and `icons/cue.svg` and the DJ picks it

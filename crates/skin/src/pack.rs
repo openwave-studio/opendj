@@ -41,6 +41,9 @@ pub struct Skin {
     pub warnings: Vec<String>,
     /// One of the sample skins that come with openDJ.
     pub bundled: bool,
+    /// Its own icons from `icons/<name>.svg`, by built-in icon name; only
+    /// the ones that passed the SVG checks.
+    pub icons: Vec<(String, Vec<u8>)>,
 }
 
 /// One colour scheme of a skin.
@@ -133,7 +136,90 @@ pub fn bundled_files(id: &str) -> Option<&'static [(&'static str, &'static str)]
         .find(|files| load_files(&Files::Embedded(files), Path::new("")).is_ok_and(|s| s.id == id))
 }
 
+/// A skin's `icons/*.svg` that openDJ can draw, by name; a warning for
+/// each one that's refused or has no built-in icon of that name.
+fn read_icons(files: &Files, app: &str, warnings: &mut Vec<String>) -> Vec<(String, Vec<u8>)> {
+    let mut icons = Vec::new();
+    let mut names = files.list("icons/");
+    names.sort();
+    for file in names {
+        let Some(name) = file
+            .strip_prefix("icons/")
+            .and_then(|f| f.strip_suffix(".svg"))
+        else {
+            continue;
+        };
+        if app != "opendj" {
+            warnings.push(format!("{file}: openDJ Studio doesn't use skin icons yet"));
+            continue;
+        }
+        if !crate::ICON_NAMES.contains(&name) {
+            warnings.push(format!(
+                "{file}: no built-in icon is called {name}; see the Skin icons reference"
+            ));
+            continue;
+        }
+        let Ok(bytes) = files.bytes(&file) else {
+            warnings.push(format!("{file}: can't be read"));
+            continue;
+        };
+        match crate::check_svg(&bytes) {
+            Ok(()) => icons.push((name.to_string(), bytes)),
+            Err((line, why)) => warnings.push(located(
+                &file,
+                line,
+                &format!("{why}; the built-in icon stays"),
+            )),
+        }
+    }
+    icons
+}
+
 impl Files {
+    /// The files directly in a folder of the skin (`prefix` ends in `/`),
+    /// as paths inside the skin.
+    fn list(&self, prefix: &str) -> Vec<String> {
+        match self {
+            Files::Dir(d) => std::fs::read_dir(d.join(prefix))
+                .into_iter()
+                .flatten()
+                .flatten()
+                .filter(|e| e.file_type().is_ok_and(|t| t.is_file()))
+                .filter_map(|e| e.file_name().into_string().ok())
+                .map(|n| format!("{prefix}{n}"))
+                .collect(),
+            Files::Zip(m) => m
+                .keys()
+                .filter(|k| k.strip_prefix(prefix).is_some_and(|n| !n.contains('/')))
+                .cloned()
+                .collect(),
+            Files::Embedded(f) => f
+                .iter()
+                .map(|(n, _)| *n)
+                .filter(|k| k.strip_prefix(prefix).is_some_and(|n| !n.contains('/')))
+                .map(str::to_string)
+                .collect(),
+        }
+    }
+
+    fn bytes(&self, name: &str) -> Result<Vec<u8>, String> {
+        if !safe(name) {
+            return Err(format!("{name}: not a path inside the skin"));
+        }
+        match self {
+            Files::Dir(d) => std::fs::read(d.join(name)).map_err(|e| format!("{name}: {e}")),
+            Files::Zip(m) => m
+                .get(name)
+                .cloned()
+                .ok_or_else(|| format!("{name}: not in the skin")),
+            Files::Embedded(f) => f
+                .iter()
+                .find(|(n, _)| *n == name)
+                .map(|(_, t)| t.as_bytes().to_vec())
+                .ok_or_else(|| format!("{name}: not in the skin")),
+        }
+    }
+
     fn size(&self, name: &str) -> Option<u64> {
         if !safe(name) {
             return None;
@@ -149,21 +235,7 @@ impl Files {
     }
 
     fn read(&self, name: &str) -> Result<String, String> {
-        if !safe(name) {
-            return Err(format!("{name}: not a path inside the skin"));
-        }
-        let bytes = match self {
-            Files::Dir(d) => std::fs::read(d.join(name)).map_err(|e| format!("{name}: {e}"))?,
-            Files::Zip(m) => m
-                .get(name)
-                .cloned()
-                .ok_or_else(|| format!("{name}: not in the skin"))?,
-            Files::Embedded(f) => f
-                .iter()
-                .find(|(n, _)| *n == name)
-                .map(|(_, t)| t.as_bytes().to_vec())
-                .ok_or_else(|| format!("{name}: not in the skin"))?,
-        };
+        let bytes = self.bytes(name)?;
         String::from_utf8(bytes).map_err(|_| format!("{name}: not UTF-8 text"))
     }
 }
@@ -460,6 +532,7 @@ fn load_files(files: &Files, path: &Path) -> Result<Skin, String> {
             )),
         }
     }
+    let icons = read_icons(files, &app, &mut warnings);
     Ok(Skin {
         id,
         name,
@@ -472,6 +545,7 @@ fn load_files(files: &Files, path: &Path) -> Result<Skin, String> {
         schemes,
         previews: list("previews"),
         source: path.to_path_buf(),
+        icons,
         warnings,
         bundled: false,
     })
@@ -744,6 +818,55 @@ roundness = 0.5
         let s = load(&path).unwrap();
         assert_eq!(s.name, "Midnight");
         assert_eq!(s.schemes[0].name, "Blue");
+    }
+
+    #[test]
+    fn skin_icons() {
+        let play = r##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M6 4l14 8-14 8z" fill="#fff"/></svg>"##;
+        let check = |files: &[(&str, &[u8])], zipped: bool| {
+            let root = temp(if zipped { "icons-zip" } else { "icons-dir" });
+            let path = if zipped {
+                let path = root.join("midnight.opendjskin");
+                let mut z = zip::ZipWriter::new(std::fs::File::create(&path).unwrap());
+                let opts = zip::write::SimpleFileOptions::default();
+                use std::io::Write;
+                for (n, b) in files {
+                    z.start_file(*n, opts).unwrap();
+                    z.write_all(b).unwrap();
+                }
+                z.finish().unwrap();
+                path
+            } else {
+                for (n, b) in files {
+                    let p = root.join(n);
+                    std::fs::create_dir_all(p.parent().unwrap()).unwrap();
+                    std::fs::write(p, b).unwrap();
+                }
+                root
+            };
+            let s = load(&path).unwrap();
+            let names: Vec<&str> = s.icons.iter().map(|(n, _)| n.as_str()).collect();
+            assert_eq!(names, ["play"]);
+            let w = s.warnings.join("\n");
+            assert!(
+                w.contains("icons/close.svg:1: <script> is not allowed"),
+                "{w}"
+            );
+            assert!(
+                w.contains("icons/rocket.svg: no built-in icon is called rocket"),
+                "{w}"
+            );
+        };
+        let files: [(&str, &[u8]); 6] = [
+            ("skin.toml", MANIFEST.as_bytes()),
+            ("schemes/blue.toml", BLUE.as_bytes()),
+            ("icons/play.svg", play.as_bytes()),
+            ("icons/close.svg", b"<svg><script>x</script></svg>"),
+            ("icons/rocket.svg", play.as_bytes()),
+            ("icons/notes.txt", b"not an icon"),
+        ];
+        check(&files, false);
+        check(&files, true);
     }
 
     #[test]
