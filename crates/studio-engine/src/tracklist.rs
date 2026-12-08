@@ -36,7 +36,7 @@ pub fn entries(tracks: &[Track]) -> Vec<Entry> {
     let mut out: Vec<Entry> = tracks
         .iter()
         .enumerate()
-        .filter(|(_, t)| t.name != REFERENCE)
+        .filter(|(_, t)| !beside_the_songs(t))
         .flat_map(|(ti, t)| {
             t.arrangement
                 .iter()
@@ -63,7 +63,23 @@ pub fn entries(tracks: &[Track]) -> Vec<Entry> {
 pub fn can_add(tracks: &[Track]) -> bool {
     tracks
         .iter()
-        .any(|t| t.name != REFERENCE && t.sound == crate::clip::Sound::Audio)
+        .any(|t| !beside_the_songs(t) && t.sound == crate::clip::Sound::Audio)
+}
+
+/// The Reference, and a recorded set's Mic and Aux tracks: they play
+/// beside the songs, not in the tracklist.
+pub fn beside_the_songs(t: &Track) -> bool {
+    t.name == REFERENCE || t.arrangement.iter().any(is_input)
+}
+
+/// Whether a clip plays a recorded set's Mic or Aux input.
+pub fn is_input(p: &Placed) -> bool {
+    p.clip.audio.as_ref().is_some_and(|a| {
+        a.path
+            .parent()
+            .and_then(|d| d.file_name())
+            .is_some_and(|d| d == opendj_engine::recorder::INPUTS_DIR)
+    })
 }
 
 /// A song lifted out of the Arrangement to be laid out again.
@@ -173,7 +189,7 @@ pub fn apply(tracks: &mut [Track], timeline: &mut Timeline, edit: Edit) -> Optio
     // in. Songs only play on audio tracks.
     while decks.len() < 2 {
         let spare = tracks.iter().enumerate().position(|(i, t)| {
-            t.name != REFERENCE && !decks.contains(&i) && t.sound == crate::clip::Sound::Audio
+            !beside_the_songs(t) && !decks.contains(&i) && t.sound == crate::clip::Sound::Audio
         });
         match spare {
             Some(i) => decks.push(i),

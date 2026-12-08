@@ -42,14 +42,19 @@ Studio lays the set out as you played it:
   channel fader, so the set sounds as it did.
 - **The tracks you played**, from their original files, as clips on the
   deck they played on. Each clip is warped through every pitch fader move,
-  so it plays where and how it played. A loop is one looped clip; a
-  scratch or backspin is a clip of the recording itself.
+  so it plays where and how it played. A loop is one looped clip. A
+  scratch or backspin plays from the track too, following your hand on
+  the platter, in recordings from openDJ 0.9.8 on (in older ones it's a
+  clip of the recording itself).
 - **Your moves as automation**: the trim, EQ, filter and channel fader
   on the DJ Mixer's lanes, and the crossfader, through its curve, on each
   track's volume.
 - **Your effects**: each FX unit you used on a deck becomes a **DJ FX**
   device on its track, with openDJ's own effects. Switching an effect on
   and off, and turning its knobs, are on its lanes.
+- **Your mic and Aux inputs**, each on a track of its own (**Mic**,
+  **Aux 1** and so on), in recordings from openDJ 0.9.8 on: openDJ keeps
+  each input that made a sound in its own file beside the recording.
 - **The recording**, muted, on the **Reference** track, to compare with.
 - **A locator** where each track first plays.
 
@@ -82,8 +87,9 @@ deck's track comes across with its clips (warped and looped as in
 Studio), volume and pan automation, and its DJ Mixer as Utility, EQ Three
 and two Auto Filters with their moves. The tempo, its changes and the
 locators come along too, and note tracks arrive as MIDI tracks with their
-clips. Things Live has no match for, such as DJ FX, plug-ins and Studio's
-built-in sounds, are left out, and the status line names them. Keep the set's
+clips. Things Live has no match for, such as DJ FX, plug-ins, scratches
+and Studio's built-in sounds, are left out, and the status line names
+them. Keep the set's
 audio files where they are: the Live set points at them.
 
 A recording without a control log (made before openDJ 0.8, or with its

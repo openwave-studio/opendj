@@ -457,6 +457,8 @@ pub fn refresh(
             shown.len() as f32 * lane_h
         };
         let off = !following(t);
+        let beside = td.name.as_str() == opendj_studio_engine::tracklist::REFERENCE
+            || placed.iter().any(opendj_studio_engine::tracklist::is_input);
         for (i, p) in placed.iter().enumerate() {
             if p.end() < b0 || p.start > b1 {
                 continue;
@@ -500,8 +502,7 @@ pub fn refresh(
                 fade_out: p.fade_out as f32,
                 selected: v.selected == Some((t, i)),
                 audio: p.clip.audio.is_some(),
-                song: p.clip.audio.is_some()
-                    && td.name.as_str() != opendj_studio_engine::tracklist::REFERENCE,
+                song: p.clip.audio.is_some() && !beside,
                 off,
             });
         }

@@ -164,6 +164,17 @@ pub fn from_timeline(t: &SetTimeline, audio: &Path, scratches: bool, slots: usiz
         crate::arrangement::tidy(&mut track.arrangement);
         tracks.push(track);
     }
+    // The microphone and Aux inputs, each from its own file.
+    for (name, path) in opendj_engine::recorder::input_files(audio) {
+        let mut t = reference(&path, length, tempo, slots);
+        t.name = name.to_string();
+        t.muted = false;
+        t.color = None;
+        if let Some(p) = t.arrangement.first_mut() {
+            p.clip.name = name.to_string();
+        }
+        tracks.push(t);
+    }
     tracks.push(reference(audio, length, tempo, slots));
 
     // A locator where each track first plays.
@@ -780,6 +791,26 @@ mod tests {
         assert!((scratch.start - 20.0 * 2.0).abs() < 1e-6);
         assert!((a.place(0.25 * 2.0) - 29.5).abs() < 1e-6, "{:?}", a.warp);
         assert!((a.place(0.5 * 2.0) - 30.0).abs() < 1e-6);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn the_mic_recorded_beside_the_set_gets_its_own_track() {
+        let dir = std::env::temp_dir().join(format!("odj-inputs-{}", std::process::id()));
+        let inputs = dir.join(opendj_engine::recorder::INPUTS_DIR);
+        std::fs::create_dir_all(&inputs).unwrap();
+        let audio = dir.join("set.wav");
+        std::fs::write(&audio, b"").unwrap();
+        std::fs::write(inputs.join("set Mic.flac"), b"").unwrap();
+        let t = SetTimeline::parse(&log()).expect("log reads");
+        let o = from_timeline(&t, &audio, true, 8);
+        let names: Vec<&str> = o.tracks.iter().map(|t| t.name.as_str()).collect();
+        assert_eq!(names, ["Deck 1", "Deck 2", "Mic", REFERENCE]);
+        let mic = &o.tracks[2];
+        assert!(!mic.muted);
+        assert!(crate::tracklist::beside_the_songs(mic));
+        // The tracklist is still the two songs.
+        assert_eq!(crate::tracklist::entries(&o.tracks).len(), 2);
         let _ = std::fs::remove_dir_all(&dir);
     }
 

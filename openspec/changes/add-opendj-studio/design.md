@@ -306,7 +306,8 @@ https://claude.ai/artifact/APBnGUCygEqYYnbLzvmDbY
   starts at, so song time is the recording's time: each clip is warped,
   with a marker wherever the pitch fader moved, to play where and as its
   deck played it. A loop is one looped clip; a scratch is a clip of the
-  recording on its deck; a stretch played backwards is left out. A
+  recording on its deck (or, logged densely enough, of the track: see
+  Closer rebuilds); a stretch played backwards is left out. A
   setting's log changes become lane points, thinned to 10 ms, with a
   point holding the old value before a jump. Clips use the original files (the default
   chosen), the recording sits muted on a Reference track. The DJ Mixer
@@ -404,6 +405,26 @@ https://claude.ai/artifact/APBnGUCygEqYYnbLzvmDbY
   songs' lane points over it, saved in the set); "↺ As played" in the
   same menu puts it back. A song that follows a different one after a
   reorder, insert or swap drops it.
+- **Closer rebuilds (part built).** The recorder takes each deck's place
+  from the audio thread, stamped with the recorded frame at the end of
+  the block that moved it (a sequence lock per deck in the record tap),
+  and logs it every block while the deck strays more than 10 ms from
+  where its last two places said it would be (a scratch, a backspin, a
+  brake, a nudge), plus once a second and on jumps as before. A hard
+  move keeps its path of places (`HardMove::path`); one with a place at
+  least every 50 ms, whose track file is there, opens as a clip of the
+  track that plays as a record (`AudioClip::vinyl`: the file's place at
+  every frame from the warp markers, backwards too, Catmull-Rom
+  interpolated) instead of a stretch of the recording. The Live export
+  leaves those out (Live's warp can't run backwards) and says so. The
+  microphone and the eight Aux inputs are recorded as they join the mix
+  (after their level) to their own FLAC files in a hidden
+  `.openDJ inputs` folder beside the recording (hidden so the library
+  doesn't list them), each from the moment it first makes a sound with
+  silence before, so it lines up; Studio opens each as a track of its own
+  ("Mic", "Aux 1"), outside the tracklist. Still to come: plug-in
+  settings and instrument notes in the log, and a null test of a rebuilt
+  unedited set against its recording.
 - **Shipping (built).** openDJ Studio ships inside openDJ's downloads
   (beside `opendj` in the Mac app, the Windows folder and setup, and the
   Linux packages) and the Mixed Set Editor is gone: a recording in Mixed

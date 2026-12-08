@@ -128,6 +128,58 @@ pub fn default_dir() -> PathBuf {
         .join("Recordings")
 }
 
+/// The live inputs recorded to their own files beside the mix: the
+/// microphone and the auxiliary inputs, in this order, named so.
+pub(crate) const RECORDED_INPUTS: [usize; 1 + crate::inputs::NUM_AUXILIARIES] = {
+    let mut all = [crate::inputs::MICROPHONE; 1 + crate::inputs::NUM_AUXILIARIES];
+    let mut i = 0;
+    while i < crate::inputs::NUM_AUXILIARIES {
+        all[i + 1] = crate::inputs::AUXILIARIES[i];
+        i += 1;
+    }
+    all
+};
+
+/// The file name each recorded input gets, after the recording's.
+pub const INPUT_NAMES: [&str; 1 + crate::inputs::NUM_AUXILIARIES] = [
+    "Mic", "Aux 1", "Aux 2", "Aux 3", "Aux 4", "Aux 5", "Aux 6", "Aux 7", "Aux 8",
+];
+
+/// Samples (interleaved stereo, each input in turn) per frame of the
+/// inputs' buffer.
+pub(crate) const INPUT_SAMPLES: usize = RECORDED_INPUTS.len() * 2;
+
+/// An input starts its own file once it's louder than this (-80 dB).
+const INPUT_SOUND: f32 = 1e-4;
+
+/// Where a recording's inputs are: a hidden folder beside it, so the
+/// library doesn't list them as tracks. Named `<recording> Mic.flac` and so
+/// on, as long as the recording from its start.
+pub fn input_files(audio: &Path) -> Vec<(&'static str, PathBuf)> {
+    let (log, _) = crate::set_timeline::log_paths(audio);
+    let stem = log
+        .file_name()
+        .map(|n| {
+            n.to_string_lossy()
+                .trim_end_matches(".controls.jsonl")
+                .to_string()
+        })
+        .unwrap_or_default();
+    let dir = inputs_dir(audio);
+    INPUT_NAMES
+        .iter()
+        .map(|n| (*n, dir.join(format!("{stem} {n}.flac"))))
+        .filter(|(_, p)| p.is_file())
+        .collect()
+}
+
+/// The hidden folder beside a recording that holds its inputs.
+pub const INPUTS_DIR: &str = ".openDJ inputs";
+
+fn inputs_dir(audio: &Path) -> PathBuf {
+    audio.with_file_name(INPUTS_DIR)
+}
+
 /// What the audio thread and the writer share.
 #[derive(Default)]
 struct Shared {
@@ -185,6 +237,8 @@ impl Place {
 pub(crate) struct RecordTap {
     tx: rtrb::Producer<f32>,
     shared: Arc<Shared>,
+    /// The recorder's: the live inputs, `INPUT_SAMPLES` a frame.
+    inputs: Option<rtrb::Producer<f32>>,
 }
 
 impl RecordTap {
@@ -203,6 +257,25 @@ impl RecordTap {
         if let Some(p) = self.shared.places.get(deck) {
             let at = self.shared.frames.load(Ordering::Acquire) + frames as u64;
             p.write(seconds, at);
+        }
+    }
+
+    /// Copies the inputs' block (`INPUT_SAMPLES` a frame) if recording.
+    /// Wait-free; drops it if the writer has fallen behind.
+    pub(crate) fn push_inputs(&mut self, samples: &[f32]) {
+        let Some(tx) = self.inputs.as_mut() else {
+            return;
+        };
+        if !self.shared.active.load(Ordering::Acquire) || tx.slots() < samples.len() {
+            return;
+        }
+        if let Ok(mut chunk) = tx.write_chunk_uninit(samples.len()) {
+            let (a, b) = chunk.as_mut_slices();
+            for (slot, &s) in a.iter_mut().chain(b.iter_mut()).zip(samples) {
+                slot.write(s);
+            }
+            // SAFETY: every slot of both slices was written just above.
+            unsafe { chunk.commit_all() };
         }
     }
 
@@ -242,15 +315,30 @@ pub(crate) fn tap(sample_rate: f64) -> (RecordTap, Feed) {
         RecordTap {
             tx,
             shared: shared.clone(),
+            inputs: None,
         },
-        Feed { rx, shared },
+        Feed {
+            rx,
+            shared,
+            inputs: None,
+        },
     )
+}
+
+/// The recorder's tap: the master, and the live inputs beside it.
+pub(crate) fn record_tap(sample_rate: f64) -> (RecordTap, Feed) {
+    let (mut tap, mut feed) = tap(sample_rate);
+    let (tx, rx) = rtrb::RingBuffer::new((sample_rate * BUFFER_SECONDS) as usize * INPUT_SAMPLES);
+    tap.inputs = Some(tx);
+    feed.inputs = Some(rx);
+    (tap, feed)
 }
 
 /// The ring buffer's reading end.
 pub(crate) struct Feed {
     rx: rtrb::Consumer<f32>,
     shared: Arc<Shared>,
+    inputs: Option<rtrb::Consumer<f32>>,
 }
 
 impl Feed {
@@ -259,6 +347,18 @@ impl Feed {
     /// broadcast) switch their own tap on.
     pub(crate) fn set_active(&self, on: bool) {
         self.shared.active.store(on, Ordering::Release);
+    }
+
+    /// Empties the inputs' buffer (`INPUT_SAMPLES` a frame), for tests.
+    #[cfg(test)]
+    pub(crate) fn drain_inputs(&mut self) -> Vec<f32> {
+        let mut out = Vec::new();
+        if let Some(rx) = self.inputs.as_mut() {
+            while let Ok(s) = rx.pop() {
+                out.push(s);
+            }
+        }
+        out
     }
 
     /// Moves every sample waiting in the buffer (interleaved stereo) onto
@@ -315,6 +415,7 @@ struct Session {
     stop: Arc<AtomicBool>,
     writer: JoinHandle<()>,
     logger: JoinHandle<()>,
+    inputs: Option<JoinHandle<()>>,
     loads: Sender<Loaded>,
     first_file: PathBuf,
     parts: Arc<Mutex<Vec<Part>>>,
@@ -323,6 +424,8 @@ struct Session {
 struct State {
     settings: RecordSettings,
     feed: Option<Feed>,
+    /// The live inputs' end of the recorder's tap.
+    inputs: Option<rtrb::Consumer<f32>>,
     session: Option<Session>,
     last_error: Option<String>,
     last_file: Option<PathBuf>,
@@ -353,9 +456,10 @@ impl Recorder {
     pub(crate) fn new(
         registry: &Arc<ControlRegistry>,
         rate: f64,
-        feed: Feed,
+        mut feed: Feed,
         loaded: LoadedTracks,
     ) -> Self {
+        let inputs = feed.inputs.take();
         let toggle = registry.push("[Recording]", "toggle_recording");
         let inner = Arc::new(Inner {
             rate,
@@ -367,6 +471,7 @@ impl Recorder {
             state: Mutex::new(State {
                 settings: RecordSettings::default(),
                 feed: Some(feed),
+                inputs,
                 session: None,
                 last_error: None,
                 last_file: None,
@@ -476,6 +581,16 @@ impl Recorder {
                 .spawn(move || write_audio(inner, feed, sink, settings, base, parts, stop))
                 .map_err(|e| e.to_string())?
         };
+        let inputs = state.inputs.take().map(|mut rx| {
+            while rx.pop().is_ok() {}
+            let inner = self.0.clone();
+            let stop = stop.clone();
+            let audio = first_file.clone();
+            std::thread::Builder::new()
+                .name("record-inputs".into())
+                .spawn(move || write_inputs(inner, rx, audio, stop))
+                .expect("spawn record inputs")
+        });
         let logger = {
             let inner = self.0.clone();
             let stop = stop.clone();
@@ -492,6 +607,7 @@ impl Recorder {
             stop,
             writer,
             logger,
+            inputs,
             loads,
             first_file: first_file.clone(),
             parts,
@@ -506,6 +622,9 @@ impl Recorder {
         self.0.shared.active.store(false, Ordering::Release);
         session.stop.store(true, Ordering::Release);
         let _ = session.writer.join();
+        if let Some(inputs) = session.inputs {
+            let _ = inputs.join();
+        }
         let _ = session.logger.join();
         self.0.status.set(0.0);
         let parts = session
@@ -813,6 +932,109 @@ impl Sink for FlacSink {
     fn full(&self, _frames: usize) -> bool {
         false
     }
+}
+
+/// Writes each live input to its own FLAC file (see [`input_files`]) from
+/// the moment it first makes a sound, silence before, so every file lines
+/// up with the recording. Inputs that stay silent get no file.
+fn write_inputs(
+    inner: Arc<Inner>,
+    mut rx: rtrb::Consumer<f32>,
+    audio: PathBuf,
+    stop: Arc<AtomicBool>,
+) {
+    let n = RECORDED_INPUTS.len();
+    let dir = inputs_dir(&audio);
+    let (log, _) = crate::set_timeline::log_paths(&audio);
+    let stem = log
+        .file_name()
+        .map(|f| {
+            f.to_string_lossy()
+                .trim_end_matches(".controls.jsonl")
+                .to_string()
+        })
+        .unwrap_or_default();
+    let settings = RecordSettings {
+        format: RecordFormat::Flac,
+        ..inner.state.lock().unwrap().settings.clone()
+    };
+    let mut sinks: Vec<Option<Box<dyn Sink>>> = (0..n).map(|_| None).collect();
+    let mut buf: Vec<f32> = Vec::with_capacity(16_384);
+    let mut one: Vec<f32> = Vec::with_capacity(8_192);
+    let mut frames: u64 = 0;
+    let mut last_sync = Instant::now();
+    let mut failed = false;
+    loop {
+        let stopping = stop.load(Ordering::Acquire);
+        let avail = rx.slots() / INPUT_SAMPLES * INPUT_SAMPLES;
+        if avail > 0 && !failed {
+            buf.clear();
+            if let Ok(chunk) = rx.read_chunk(avail) {
+                let (a, b) = chunk.as_slices();
+                buf.extend_from_slice(a);
+                buf.extend_from_slice(b);
+                chunk.commit_all();
+            }
+            let count = buf.len() / INPUT_SAMPLES;
+            for (k, sink) in sinks.iter_mut().enumerate() {
+                one.clear();
+                one.extend(
+                    buf.chunks_exact(INPUT_SAMPLES)
+                        .flat_map(|f| [f[2 * k], f[2 * k + 1]]),
+                );
+                if sink.is_none() {
+                    if !one.iter().any(|s| s.abs() > INPUT_SOUND) {
+                        continue;
+                    }
+                    let path = dir.join(format!("{stem} {}.flac", INPUT_NAMES[k]));
+                    let opened = std::fs::create_dir_all(&dir)
+                        .and_then(|_| open_sink(&path, &settings, inner.rate));
+                    match opened {
+                        Ok(mut s) => {
+                            // Silence up to here, so it lines up.
+                            let silence = vec![0.0f32; 2 * 4096];
+                            let mut left = frames as usize;
+                            while left > 0 && !failed {
+                                let m = left.min(4096);
+                                failed = s.write(&silence[..2 * m]).is_err();
+                                left -= m;
+                            }
+                            *sink = Some(s);
+                        }
+                        Err(e) => {
+                            eprintln!("could not record {}: {e}", INPUT_NAMES[k]);
+                            failed = true;
+                            continue;
+                        }
+                    }
+                }
+                if let Some(s) = sink.as_mut() {
+                    failed |= s.write(&one).is_err();
+                }
+            }
+            frames += count as u64;
+        }
+        if stopping {
+            if avail == 0 || failed {
+                break;
+            }
+            continue;
+        }
+        if last_sync.elapsed() >= SYNC_EVERY {
+            last_sync = Instant::now();
+            for s in sinks.iter_mut().flatten() {
+                let _ = s.sync();
+            }
+        }
+        if avail == 0 {
+            std::thread::sleep(Duration::from_millis(20));
+        }
+    }
+    for s in sinks.into_iter().flatten() {
+        let _ = s.finish();
+    }
+    // Hand the buffer back for the next recording.
+    inner.state.lock().unwrap().inputs = Some(rx);
 }
 
 fn write_audio(
@@ -1396,6 +1618,9 @@ mod tests {
             assert!(cue.contains("INDEX 01 00:00:"), "{cue}");
             let list = std::fs::read_to_string(sibling(&base, ".tracklist.txt")).unwrap();
             assert!(list.starts_with("0:00 Someone - Test \"Tone\"\n"), "{list}");
+            // The inputs stayed silent: no files for them.
+            assert!(input_files(&file).is_empty());
+            assert!(!inputs_dir(&file).exists());
             let (n, files) = rec.finished();
             assert_eq!(n, 1);
             assert_eq!(files, vec![file.clone()]);

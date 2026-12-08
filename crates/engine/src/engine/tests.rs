@@ -4110,6 +4110,32 @@ fn the_test_tone_beeps_in_the_master_or_the_headphones() {
 }
 
 #[test]
+fn a_recording_keeps_the_microphone_on_its_own() {
+    let (reg, mut engine, _input) = setup();
+    let mic = |k: &str| reg.get("[Microphone]", k).unwrap();
+    let (feed, mut tx) = mic_feed();
+    engine.set_input(MICROPHONE, Some(feed));
+    mic("talkover").set_bool(true);
+    mic("volume").set(0.5);
+    let mut rec = engine.take_record_feed().unwrap();
+    rec.set_active(true);
+    talk(&mut engine, &mut tx, 0.3, sine(1000.0, 0.5));
+    let all = rec.drain_inputs();
+    let n = crate::recorder::INPUT_SAMPLES;
+    assert!(all.len() >= n * 512, "{}", all.len());
+    let channel = |k: usize| -> Vec<f32> {
+        all.chunks_exact(n)
+            .flat_map(|f| [f[2 * k], f[2 * k + 1]])
+            .collect()
+    };
+    let voice = channel(0);
+    // At its fader's level, and the auxiliary inputs silent.
+    let level = level_at(&voice[voice.len() / 2..], 1000.0);
+    assert!((level - 0.25).abs() < 0.03, "{level}");
+    assert!(peak(&channel(1)) < 1e-6);
+}
+
+#[test]
 fn the_microphone_is_heard_while_talkover_is_on() {
     let (reg, mut engine, _input) = setup();
     let mic = |k: &str| reg.get("[Microphone]", k).unwrap();
