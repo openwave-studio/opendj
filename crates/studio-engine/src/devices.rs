@@ -16,6 +16,9 @@ use crate::midifx::{MidiFx, MidiSettings};
 use crate::rack::{Rack, RackSettings};
 use crate::saturator::{Saturator, SaturatorSettings};
 use crate::simpler::{Simpler, SimplerSettings};
+use crate::stock_fx::{
+    AutoPan, AutoPanSettings, BeatRepeat, BeatRepeatSettings, Wrap, WrapSettings, Wrapped,
+};
 use opendj_plugin_host::shm::Midi;
 
 /// How a setting reads and moves.
@@ -265,16 +268,11 @@ pub fn catalog() -> Vec<(&'static str, Settings)> {
         ),
         (
             "Compressor",
-            Settings::Compressor(CompressorSettings {
-                threshold: 0.25,
-                ratio: 4.0,
-                attack_ms: 10.0,
-                release_ms: 100.0,
-                makeup_db: 0.0,
-                knee_db: 6.0,
-                dry_wet: 1.0,
-                sidechain: None,
-            }),
+            Settings::Compressor(CompressorSettings::default()),
+        ),
+        (
+            "Glue Compressor",
+            Settings::Compressor(CompressorSettings::glue()),
         ),
         ("Delay", Settings::Delay(fx::DelaySettings::default())),
         (
@@ -308,6 +306,20 @@ pub fn catalog() -> Vec<(&'static str, Settings)> {
             Settings::Overdrive(fx::OverdriveSettings::default()),
         ),
         ("Roar", Settings::Roar(fx::RoarSettings::default())),
+        (
+            "Chorus-Ensemble",
+            Settings::Wrapped(WrapSettings::new(Wrap::Chorus)),
+        ),
+        (
+            "Phaser-Flanger",
+            Settings::Wrapped(WrapSettings::new(Wrap::PhaserFlanger)),
+        ),
+        ("Redux", Settings::Wrapped(WrapSettings::new(Wrap::Redux))),
+        ("Auto Pan", Settings::AutoPan(AutoPanSettings::default())),
+        (
+            "Beat Repeat",
+            Settings::BeatRepeat(BeatRepeatSettings::default()),
+        ),
         ("DJ Mixer", Settings::DjMixer(DjMixerSettings::default())),
         ("DJ FX", Settings::DjFx(DjFxSettings::default())),
     ];
@@ -357,6 +369,10 @@ pub enum Settings {
     AutoFilter(AutoFilterSettings),
     DjMixer(DjMixerSettings),
     DjFx(DjFxSettings),
+    /// Chorus-Ensemble, Phaser-Flanger or Redux, on openDJ's effects.
+    Wrapped(WrapSettings),
+    AutoPan(AutoPanSettings),
+    BeatRepeat(BeatRepeatSettings),
     Midi(MidiSettings),
     Simpler(SimplerSettings),
     Rack(RackSettings),
@@ -428,6 +444,12 @@ impl Settings {
                 let on = e.bands.iter().filter(|b| b.on).count();
                 format!("{on} bands")
             }
+            Settings::Compressor(c) if c.glue => format!(
+                "{:.1} dB · {:.0}:1{}",
+                db(c.threshold),
+                c.ratio,
+                if c.soft_clip { " · soft clip" } else { "" }
+            ),
             Settings::Compressor(c) => format!(
                 "{:.1} dB · {:.1}:1 · {:.0}/{:.0} ms",
                 db(c.threshold),
@@ -445,6 +467,9 @@ impl Settings {
             Settings::AutoFilter(a) => a.summary(),
             Settings::DjMixer(m) => m.summary(),
             Settings::DjFx(f) => f.summary(),
+            Settings::Wrapped(w) => w.summary(),
+            Settings::AutoPan(a) => a.summary(),
+            Settings::BeatRepeat(b) => b.summary(),
             Settings::Midi(m) => m.summary(),
             Settings::Simpler(x) => x.summary(),
             Settings::Rack(r) => r.summary(),
@@ -469,6 +494,9 @@ impl Settings {
             Settings::AutoFilter(a) => a.params(),
             Settings::DjMixer(m) => m.params(),
             Settings::DjFx(f) => f.params(),
+            Settings::Wrapped(w) => w.params(),
+            Settings::AutoPan(a) => a.params(),
+            Settings::BeatRepeat(b) => b.params(),
             Settings::Midi(m) => m.params(),
             Settings::Simpler(x) => x.params(),
             Settings::Rack(r) => r.params(),
@@ -517,6 +545,9 @@ impl Settings {
             Settings::AutoFilter(a) => a.set(i, v),
             Settings::DjMixer(m) => m.set(i, v),
             Settings::DjFx(f) => f.set(i, v),
+            Settings::Wrapped(w) => w.set(i, v),
+            Settings::AutoPan(a) => a.set(i, v),
+            Settings::BeatRepeat(b) => b.set(i, v),
             Settings::Midi(m) => m.set(i, v),
             Settings::Simpler(x) => x.set(i, v),
             Settings::Rack(r) => r.set(i, v),
@@ -848,10 +879,108 @@ pub struct CompressorSettings {
     /// own.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub sidechain: Option<usize>,
+    /// Glue Compressor: a bus compressor with stepped ratio, attack and
+    /// release, a range and a soft clip.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub glue: bool,
+    /// The most it turns down, dB (Glue's Range).
+    #[serde(default = "full_range")]
+    pub range_db: f32,
+    /// Rounds off peaks over 0 dB on the way out (Glue's Soft Clip).
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub soft_clip: bool,
+}
+
+fn is_false(b: &bool) -> bool {
+    !*b
+}
+
+fn full_range() -> f32 {
+    GLUE_RANGE
+}
+
+/// Glue Compressor's Range at its widest, dB.
+pub const GLUE_RANGE: f32 = 70.0;
+/// Glue Compressor's steps, as Live lists them.
+pub const GLUE_RATIOS: [f32; 3] = [2.0, 4.0, 10.0];
+const GLUE_RATIO_NAMES: &[&str] = &["2:1", "4:1", "10:1"];
+pub const GLUE_ATTACKS_MS: [f32; 7] = [0.01, 0.1, 0.3, 1.0, 3.0, 10.0, 30.0];
+const GLUE_ATTACK_NAMES: &[&str] = &[
+    "0.01 ms", "0.1 ms", "0.3 ms", "1 ms", "3 ms", "10 ms", "30 ms",
+];
+/// The last step is Auto (0 here): it lets go faster after a short peak
+/// than after a long squeeze.
+pub const GLUE_RELEASES_MS: [f32; 7] = [100.0, 200.0, 400.0, 600.0, 800.0, 1200.0, 0.0];
+const GLUE_RELEASE_NAMES: &[&str] = &["0.1 s", "0.2 s", "0.4 s", "0.6 s", "0.8 s", "1.2 s", "Auto"];
+
+/// The step nearest `v`.
+fn step_of(steps: &[f32], v: f32) -> usize {
+    steps
+        .iter()
+        .enumerate()
+        .min_by(|a, b| (a.1 - v).abs().total_cmp(&(b.1 - v).abs()))
+        .map_or(0, |(i, _)| i)
+}
+
+/// The step a choice knob's value picks.
+fn step(steps: &[f32], v: f32) -> f32 {
+    steps[(v.round().max(0.0) as usize).min(steps.len() - 1)]
+}
+
+impl Default for CompressorSettings {
+    fn default() -> Self {
+        CompressorSettings {
+            threshold: 0.25,
+            ratio: 4.0,
+            attack_ms: 10.0,
+            release_ms: 100.0,
+            makeup_db: 0.0,
+            knee_db: 6.0,
+            dry_wet: 1.0,
+            sidechain: None,
+            glue: false,
+            range_db: GLUE_RANGE,
+            soft_clip: false,
+        }
+    }
 }
 
 impl CompressorSettings {
+    /// Glue Compressor as it opens.
+    pub fn glue() -> Self {
+        CompressorSettings {
+            threshold: from_db(-10.0),
+            ratio: 4.0,
+            attack_ms: 10.0,
+            release_ms: 0.0,
+            knee_db: 3.0,
+            glue: true,
+            ..Default::default()
+        }
+    }
+
     fn params(&self) -> Vec<Param> {
+        if self.glue {
+            return vec![
+                Param::knob("Threshold", db(self.threshold), -40.0, 0.0, Unit::Db),
+                Param::choice("Ratio", step_of(&GLUE_RATIOS, self.ratio), GLUE_RATIO_NAMES),
+                Param::choice(
+                    "Attack",
+                    step_of(&GLUE_ATTACKS_MS, self.attack_ms),
+                    GLUE_ATTACK_NAMES,
+                ),
+                Param::choice(
+                    "Release",
+                    step_of(&GLUE_RELEASES_MS, self.release_ms),
+                    GLUE_RELEASE_NAMES,
+                ),
+                Param::knob("Range", self.range_db, 0.0, GLUE_RANGE, Unit::Db),
+                Param::knob("Makeup", self.makeup_db, 0.0, 20.0, Unit::Db),
+                Param::knob("Dry/Wet", self.dry_wet, 0.0, 1.0, Unit::Percent),
+                Param::track("Sidechain", self.sidechain),
+                Param::toggle("Soft Clip", self.soft_clip),
+            ];
+        }
         vec![
             Param::knob("Threshold", db(self.threshold), -60.0, 0.0, Unit::Db),
             Param::knob("Ratio", self.ratio, 1.0, 100.0, Unit::Ratio).log(),
@@ -865,6 +994,19 @@ impl CompressorSettings {
     }
 
     fn set(&mut self, i: usize, v: f32) {
+        if self.glue {
+            match i {
+                1 => self.ratio = step(&GLUE_RATIOS, v),
+                2 => self.attack_ms = step(&GLUE_ATTACKS_MS, v),
+                3 => self.release_ms = step(&GLUE_RELEASES_MS, v),
+                4 => self.range_db = v.clamp(0.0, GLUE_RANGE),
+                8 => self.soft_clip = on(v),
+                _ => {}
+            }
+            if matches!(i, 1..=4 | 8) {
+                return;
+            }
+        }
         match i {
             7 => self.sidechain = track_of(v),
             0 => self.threshold = from_db(v),
@@ -894,6 +1036,9 @@ pub enum Device {
     AutoFilter(Box<AutoFilter>),
     DjMixer(Box<DjMixer>),
     DjFx(Box<DjFx>),
+    Wrapped(Box<Wrapped>),
+    AutoPan(Box<AutoPan>),
+    BeatRepeat(Box<BeatRepeat>),
     /// Works on notes, before the instrument; passes the sound through.
     Midi(Box<MidiFx>),
     /// Plays a sample from the track's notes (see [`Device::play`]).
@@ -924,6 +1069,9 @@ impl Device {
             Settings::AutoFilter(a) => Device::AutoFilter(Box::new(AutoFilter::new(a, rate))),
             Settings::DjMixer(m) => Device::DjMixer(Box::new(DjMixer::new(m, rate))),
             Settings::DjFx(f) => Device::DjFx(Box::new(DjFx::new(f, rate))),
+            Settings::Wrapped(w) => Device::Wrapped(Box::new(Wrapped::new(w, rate))),
+            Settings::AutoPan(a) => Device::AutoPan(Box::new(AutoPan::new(a, rate))),
+            Settings::BeatRepeat(b) => Device::BeatRepeat(Box::new(BeatRepeat::new(b, rate))),
             Settings::Midi(m) => Device::Midi(Box::new(MidiFx::new(m))),
             Settings::Simpler(x) => Device::Simpler(Box::new(Simpler::new(x, rate))),
             Settings::Rack(r) => Device::Rack(Box::new(Rack::new(r, rate))),
@@ -954,6 +1102,9 @@ impl Device {
             Device::AutoFilter(a) => a.set(i, v),
             Device::DjMixer(m) => m.set(i, v),
             Device::DjFx(f) => f.set(i, v),
+            Device::Wrapped(w) => w.set(i, v),
+            Device::AutoPan(a) => a.set(i, v),
+            Device::BeatRepeat(b) => b.set(i, v),
             Device::Midi(m) => m.set(i, v),
             Device::Simpler(x) => x.set(i, v),
             Device::Rack(r) => r.set(i, v),
@@ -996,8 +1147,11 @@ impl Device {
     /// The song's beat at the start of the next block (a rack's MIDI
     /// effects follow it).
     pub fn at_beat(&mut self, beat: f64) {
-        if let Device::Rack(r) = self {
-            r.at_beat(beat);
+        match self {
+            Device::Rack(r) => r.at_beat(beat),
+            Device::AutoPan(a) => a.at_beat(beat),
+            Device::BeatRepeat(b) => b.at_beat(beat),
+            _ => {}
         }
     }
 
@@ -1060,6 +1214,9 @@ impl Device {
             Device::AutoFilter(a) => a.process(buf, tempo),
             Device::DjMixer(m) => m.process(buf),
             Device::DjFx(f) => f.process(buf, tempo),
+            Device::Wrapped(w) => w.process(buf, tempo),
+            Device::AutoPan(a) => a.process(buf, tempo),
+            Device::BeatRepeat(b) => b.process(buf, tempo),
             Device::Midi(_) | Device::Simpler(_) | Device::Plugin(_) => {}
             Device::Rack(r) => r.process(buf, tempo),
             Device::External(e) => {
@@ -1195,6 +1352,11 @@ pub struct Compressor {
     makeup: f32,
     /// Gain reduction now, dB (0 or less).
     reduction: f32,
+    /// Auto release: how much of the last second it spent squeezing, 0..1.
+    held: f32,
+    held_coef: f32,
+    /// Auto release's fastest and slowest.
+    auto: (f32, f32),
 }
 
 impl Compressor {
@@ -1207,6 +1369,9 @@ impl Compressor {
             release: 0.0,
             makeup: 1.0,
             reduction: 0.0,
+            held: 0.0,
+            held_coef: 0.0,
+            auto: (0.0, 0.0),
         };
         c.retune();
         c
@@ -1219,6 +1384,8 @@ impl Compressor {
         self.attack = coef(self.s.attack_ms);
         self.release = coef(self.s.release_ms);
         self.makeup = from_db(self.s.makeup_db);
+        self.held_coef = coef(1000.0);
+        self.auto = (coef(100.0), coef(1200.0));
     }
 
     /// Gain reduction (dB, 0 or less) for a level `x` dB.
@@ -1250,23 +1417,79 @@ impl Compressor {
         for (i, f) in buf.iter_mut().enumerate() {
             let k = key.and_then(|k| k.get(i)).unwrap_or(f);
             let level = k[0].abs().max(k[1].abs());
-            let want = self.curve(db(level));
+            let mut want = self.curve(db(level));
+            if self.s.glue {
+                want = want.max(-self.s.range_db);
+            }
             // Falling gain is the attack; rising, the release.
             let c = if want < self.reduction {
                 self.attack
+            } else if self.s.release_ms <= 0.0 {
+                // Auto: quick after a peak, slow after a long squeeze.
+                let squeezing = if want < -0.5 { 1.0 } else { 0.0 };
+                self.held = squeezing + (self.held - squeezing) * self.held_coef;
+                self.auto.0 + (self.auto.1 - self.auto.0) * self.held
             } else {
                 self.release
             };
             self.reduction = want + (self.reduction - want) * c;
             let g = from_db(self.reduction) * self.makeup;
             *f = [f[0] * (1.0 - wet + wet * g), f[1] * (1.0 - wet + wet * g)];
+            if self.s.soft_clip {
+                *f = [soft_clip(f[0]), soft_clip(f[1])];
+            }
         }
+    }
+}
+
+/// Leaves the sound alone up to -6 dB, then rounds it off so nothing
+/// passes 0 dB.
+fn soft_clip(x: f32) -> f32 {
+    const KNEE: f32 = 0.5;
+    let a = x.abs();
+    if a <= KNEE {
+        x
+    } else {
+        let over = (a - KNEE) / (1.0 - KNEE);
+        (KNEE + (1.0 - KNEE) * over.tanh()).copysign(x)
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn glue_steps_its_ratio_and_holds_its_range() {
+        let mut s = CompressorSettings::glue();
+        let p = s.params();
+        assert_eq!(p[1].text(), "4:1");
+        s.set(1, 2.0);
+        assert_eq!(s.ratio, 10.0);
+        s.set(3, 6.0);
+        assert_eq!(s.release_ms, 0.0);
+        assert_eq!(s.params()[3].text(), "Auto");
+        // A loud tone at 10:1 would come down ~40 dB; Range holds it to 6.
+        s.threshold = from_db(-40.0);
+        s.range_db = 6.0;
+        let mut d = Device::new(&Settings::Compressor(s), 48_000.0);
+        let mut buf = sine(100.0, 0.9, 48_000);
+        d.process(&mut buf, 120.0);
+        let late = peak(&buf[40_000..]);
+        assert!((db(late) - db(0.9) + 6.0).abs() < 0.5, "{}", db(late));
+    }
+
+    #[test]
+    fn glue_soft_clip_keeps_peaks_under_full_scale() {
+        let mut s = CompressorSettings::glue();
+        s.threshold = 1.0;
+        s.makeup_db = 12.0;
+        s.soft_clip = true;
+        let mut d = Device::new(&Settings::Compressor(s), 48_000.0);
+        let mut buf = sine(100.0, 0.9, 4_800);
+        d.process(&mut buf, 120.0);
+        assert!(peak(&buf) <= 1.0);
+    }
 
     fn sine(freq: f32, amp: f32, n: usize) -> Vec<[f32; 2]> {
         (0..n)
@@ -1356,7 +1579,7 @@ mod tests {
             makeup_db: 0.0,
             knee_db: 0.0,
             dry_wet: 1.0,
-            sidechain: None,
+            ..Default::default()
         };
         let mut d = Device::new(&Settings::Compressor(s.clone()), 48_000.0);
         // 0 dB in: 20 dB over, so 15 dB down.
@@ -1390,7 +1613,7 @@ mod tests {
                 makeup_db: 0.0,
                 knee_db: 6.0,
                 dry_wet: 1.0,
-                sidechain: None,
+                ..Default::default()
             }),
             Settings::Delay(fx::DelaySettings::default()),
             Settings::Reverb(fx::ReverbSettings::default()),

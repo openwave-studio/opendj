@@ -1358,7 +1358,7 @@ impl Roar {
                     makeup_db: 0.0,
                     knee_db: 6.0,
                     dry_wet: 1.0,
-                    sidechain: None,
+                    ..Default::default()
                 },
                 rate,
             ),

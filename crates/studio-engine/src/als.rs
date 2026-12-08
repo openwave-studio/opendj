@@ -439,6 +439,10 @@ fn device(d: Node) -> DeviceInfo {
         "Compressor2" => "Compressor",
         "GlueCompressor" => "Glue Compressor",
         "Redux2" => "Redux",
+        "Chorus2" => "Chorus-Ensemble",
+        "PhaserNew" => "Phaser-Flanger",
+        "AutoPan" | "AutoPan2" => "Auto Pan",
+        "BeatRepeat" => "Beat Repeat",
         "StereoGain" => "Utility",
         "SpectrumAnalyzer" => "Spectrum",
         "MidiScale" => "Scale",
@@ -468,11 +472,33 @@ fn device(d: Node) -> DeviceInfo {
     }
 }
 
+/// A device on one of openDJ's effects, with a Live device's Dry/Wet.
+fn wrapped(
+    kind: crate::stock_fx::Wrap,
+    flanger: bool,
+    dry_wet: Option<f32>,
+) -> crate::devices::Settings {
+    let mut s = crate::stock_fx::WrapSettings::new(kind);
+    if flanger {
+        s.set(0, 1.0);
+    }
+    s.dry_wet = dry_wet.map_or(1.0, |v| v.clamp(0.0, 1.0));
+    crate::devices::Settings::Wrapped(s)
+}
+
+/// Live's synced LFO rates (1/16 up to 8 bars, its step numbers), in
+/// beats.
+fn live_beat_rate(step: f32) -> f64 {
+    const BEATS: [f64; 10] = [0.25, 0.5, 1.0, 2.0, 4.0, 8.0, 16.0, 32.0, 0.125, 0.0625];
+    BEATS[(step.round().max(0.0) as usize).min(BEATS.len() - 1)]
+}
+
 /// The studio's own device for a Live device it matches, with the set's
 /// settings.
 fn builtin(d: Node) -> Option<crate::devices::Settings> {
     use crate::devices::*;
     use crate::fx;
+    use crate::stock_fx::Wrap;
     let num = |p: &str| number(d, &format!("{p}/Manual")).map(|v| v as f32);
     let flag = |p: &str| value(d, &format!("{p}/Manual")) == Some("true");
     Some(match d.tag_name().name() {
@@ -511,8 +537,65 @@ fn builtin(d: Node) -> Option<crate::devices::Settings> {
             makeup_db: num("Gain").unwrap_or(0.0),
             knee_db: num("Knee").unwrap_or(6.0),
             dry_wet: num("DryWet").unwrap_or(1.0),
-            sidechain: None,
+            ..Default::default()
         }),
+        // Live's modulation and lo-fi effects open on openDJ's own: their
+        // Dry/Wet and mode carry over, the knobs start where openDJ's do.
+        "Chorus2" | "Chorus" => wrapped(Wrap::Chorus, false, num("DryWet")),
+        "PhaserNew" => {
+            // Its modes: Phaser, Flanger, Doubler (a short flanger).
+            let flanger = num("Mode").is_some_and(|m| m >= 0.5);
+            wrapped(Wrap::PhaserFlanger, flanger, num("DryWet"))
+        }
+        "Phaser" => wrapped(Wrap::PhaserFlanger, false, num("DryWet")),
+        "Flanger" => wrapped(Wrap::PhaserFlanger, true, num("DryWet")),
+        "Redux2" | "Redux" => wrapped(Wrap::Redux, false, num("DryWet")),
+        "AutoPan" | "AutoPan2" => {
+            let lfo = |p: &str| num(&format!("Lfo/{p}"));
+            Settings::AutoPan(crate::stock_fx::AutoPanSettings {
+                amount: lfo("LfoAmount").unwrap_or(0.5),
+                // Rate type 1 is synced, in Live's beat-rate steps.
+                sync: lfo("RateType") == Some(1.0),
+                rate_hz: lfo("Frequency").unwrap_or(1.0),
+                beats: lfo("BeatRate").map_or(1.0, live_beat_rate),
+                phase: lfo("Phase").unwrap_or(180.0),
+                offset: lfo("Offset").unwrap_or(0.0),
+                shape: lfo("Type").map_or(0, |t| t.clamp(0.0, 2.0) as u8),
+            })
+        }
+        "BeatRepeat" => {
+            let d = crate::stock_fx::BeatRepeatSettings::default();
+            let whole =
+                |p: &str, or: u8, hi: f32| num(p).map_or(or, |v| v.round().clamp(0.0, hi) as u8);
+            Settings::BeatRepeat(crate::stock_fx::BeatRepeatSettings {
+                interval: whole("Interval", d.interval, 7.0),
+                offset: whole("Offset", d.offset, 15.0),
+                grid: whole("Grid", d.grid, 8.0),
+                chance: num("Chance").unwrap_or(d.chance),
+                gate: whole("Gate", d.gate, 64.0).max(1),
+                mode: whole("MixType", d.mode, 2.0),
+                volume: num("Volume").map_or(d.volume, |v| v.clamp(0.0, 1.0)),
+                decay: num("Decay").map_or(d.decay, |v| v.clamp(0.0, 1.0)),
+            })
+        }
+        "GlueCompressor" => {
+            // Ratio, Attack and Release are Live's step numbers.
+            let pick = |p: &str, steps: &[f32], or: usize| {
+                let i = num(p).map_or(or, |v| v.round().max(0.0) as usize);
+                steps[i.min(steps.len() - 1)]
+            };
+            Settings::Compressor(CompressorSettings {
+                threshold: from_db(num("Threshold").unwrap_or(0.0)),
+                ratio: pick("Ratio", &GLUE_RATIOS, 1),
+                attack_ms: pick("Attack", &GLUE_ATTACKS_MS, 5),
+                release_ms: pick("Release", &GLUE_RELEASES_MS, 6),
+                makeup_db: num("Makeup").unwrap_or(0.0),
+                range_db: num("Range").map_or(GLUE_RANGE, |r| r.abs().min(GLUE_RANGE)),
+                dry_wet: num("DryWet").unwrap_or(1.0),
+                soft_clip: flag("PeakClipIn"),
+                ..CompressorSettings::glue()
+            })
+        }
         "Delay" => {
             // Live's synced choices, in sixteenths.
             const SIXTEENTHS: [f64; 8] = [1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 8.0, 16.0];

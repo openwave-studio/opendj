@@ -4676,6 +4676,7 @@ mod tests {
                     knee_db: 0.0,
                     dry_wet: 1.0,
                     sidechain,
+                    ..Default::default()
                 })),
             });
             let kick = steady("kick", 0.9);

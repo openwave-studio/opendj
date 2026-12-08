@@ -150,6 +150,12 @@ pub fn parameter_names(loaded_effect: f64) -> &'static [&'static str] {
     Kind::from_loaded(loaded_effect).map_or(&[], |k| MANIFESTS[k as usize].names)
 }
 
+/// An effect's parameters as they start (0..1), in [`parameter_names`]
+/// order.
+pub fn parameter_defaults(loaded_effect: f64) -> &'static [f64] {
+    Kind::from_loaded(loaded_effect).map_or(&[], |k| MANIFESTS[k as usize].defaults)
+}
+
 /// Signal paths an effect unit can be routed to: the decks, the main mix,
 /// then the inputs (see [`crate::inputs`]).
 pub(crate) const TARGETS: usize = NUM_DECKS + 1 + NUM_INPUTS;
