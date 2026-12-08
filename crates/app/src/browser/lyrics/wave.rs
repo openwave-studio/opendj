@@ -129,12 +129,13 @@ pub(super) fn wave_words(lines: &[Line], width: impl Fn(&str) -> f32) -> Vec<Wor
 }
 
 /// The stretches someone sings: each line from its first word to its
-/// last, lines closer than half a second joined.
+/// last, lines less than a second apart joined (most lines end well
+/// before the next starts, and a bar broken at every line reads as noise).
 pub(super) fn spans(words: &[Word]) -> Vec<WaveSpan> {
     let mut out: Vec<WaveSpan> = Vec::new();
     for w in words {
         match out.last_mut() {
-            Some(last) if !w.first || w.start - last.end < 0.5 => {
+            Some(last) if !w.first || w.start - last.end < 1.0 => {
                 last.end = last.end.max(w.end);
             }
             _ => out.push(WaveSpan {

@@ -2,7 +2,7 @@
 
 ## 1. Lane
 
-- [x] 1.1 Cyan bar under each sung stretch from the timed lyrics, at any zoom, lines under 0.5 s apart joined
+- [x] 1.1 Cyan bar under each sung stretch from the timed lyrics, at any zoom, lines under 1 s apart joined
 - [x] 1.2 Words only from 2 s before the play line to 6 s after, fading at the ends, just above the bar
 - [x] 1.3 Words at their own width, moved along when they would overlap the word before; wider gap between lines
 - [x] 1.4 Only the words near the play line given to the lane, laid out again when the zoom or tempo changes

@@ -13,7 +13,7 @@ The lyrics lane on the large waveforms (add-waveform-lyrics) is hard to read in 
 
 ## What Changes
 
-- **A cyan bar under every stretch someone sings**, from the timed lyrics: each line from its first word to its last, with lines less than half a second apart joined. It shows at any zoom, like Vocals › Bar, and needs no analysis.
+- **A cyan bar under every stretch someone sings**, from the timed lyrics: each line from its first word to its last, with lines less than a second apart joined. It shows at any zoom, like Vocals › Bar, and needs no analysis.
 - **Words only near the play line**, from 2 seconds before it to 6 after, fading in and out at the ends, sitting just above the bar.
 - **Each word at its own width**, on a small dark backing, 11 px. A word that would overlap the one before is moved along just after it, so no word is cut. A new line keeps a wider gap. Zoomed in, every word sits at its own time.
 - The colours stay: words sung cyan, the word being sung white and filling with cyan, words to come grey.
