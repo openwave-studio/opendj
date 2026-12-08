@@ -662,13 +662,14 @@ const OTHER: usize = KINDS.len() - 1;
 /// The built-in effects' kinds, by name.
 fn builtin_kind(name: &str) -> usize {
     match name {
-        "Echo" | "Echo Out" | "Spiral" | "Filter Echo" | "Tape Echo" => 0,
+        "Echo" | "Echo Out" | "Spiral" | "Filter Echo" | "Tape Echo" | "Reverse Echo"
+        | "Multi Tap" => 0,
         "Reverb" | "Hall" | "Rev Roll" | "Resonator" => 1,
-        "Filter" | "Ladder" | "Solo" => 2,
+        "Filter" | "Ladder" | "Solo" | "Shepard" => 2,
         "Flanger" | "Phaser" | "Chorus" => 3,
         "Bitcrusher" | "Drive" | "Noise" => 4,
         "Ducker" => 5,
-        "Gate" | "Roll" | "Brake" | "Rhythm" => 6,
+        "Gate" | "Roll" | "Brake" | "Rhythm" | "Stretch" => 6,
         _ => OTHER,
     }
 }
