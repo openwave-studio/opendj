@@ -7,6 +7,7 @@ import { TrackInfo } from "info.slint";
 import { TourMark } from "tourmark.slint";
 import { MenuBackground, MenuLine } from "library_menus.slint";
 import { BuyUi, Choice, CleanupUi, FixNamesUi, HealthCard, HealthUi, LibraryEdit, ListsUi, RailOrder } from "library_state.slint";
+import { Icons } from "icons.slint";
 
 component HealthButton inherits Rectangle {
     in property <string> text;
@@ -969,14 +970,12 @@ component Dropdown inherits Rectangle {
         spacing: 6px;
         Text { text: label; color: Theme.text-dim; font-size: 10px; font-weight: 600; letter-spacing: 0.5px; vertical-alignment: center; }
         Text { horizontal-stretch: 1; text: root.text; color: Theme.text; font-size: 12px; font-weight: 600; vertical-alignment: center; overflow: elide; }
-        Path {
+        Image {
             width: 8px;
             height: 5px;
             y: (parent.height - self.height) / 2;
-            commands: "M 0 0 L 4 4.5 L 8 0";
-            stroke: Theme.text-dim;
-            stroke-width: 1.5px;
-            fill: transparent;
+            source: Icons.chevron-down-wide;
+            colorize: Theme.text-dim;
         }
     }
     ta := TouchArea { clicked => { RailOrder.refresh(); menu.show(); } }

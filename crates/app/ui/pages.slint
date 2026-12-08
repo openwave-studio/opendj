@@ -482,15 +482,17 @@ export component HomeButton inherits Rectangle {
         height: 34px;
         border-radius: Theme.corner(17px);
         background: hta.has-hover ? Theme.n-ffffff24 : Theme.n-ffffff12;
-        Path {
+        if on: Image {
             width: 18px;
             height: 18px;
-            viewbox-width: 18;
-            viewbox-height: 18;
-            stroke: on ? Theme.accent : Theme.text;
-            stroke-width: 1.7px;
-            fill: on ? Theme.accent.with-alpha(0.25) : transparent;
-            commands: "M 2.5 8.5 L 9 2.8 L 15.5 8.5 L 15.5 15.5 L 11 15.5 L 11 11 L 7 11 L 7 15.5 L 2.5 15.5 Z";
+            source: Icons.home-fill;
+            colorize: Theme.accent.with-alpha(0.25);
+        }
+        Image {
+            width: 18px;
+            height: 18px;
+            source: Icons.home;
+            colorize: on ? Theme.accent : Theme.text;
         }
         hta := TouchArea {
             mouse-cursor: pointer;
