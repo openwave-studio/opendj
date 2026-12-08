@@ -6,6 +6,7 @@ import { ScrollView } from "scroll.slint";
 import { Theme, CloseIcon } from "theme.slint";
 import { TourMark } from "tourmark.slint";
 import { CrateIcon } from "crate_icon.slint";
+import { Icons } from "icons.slint";
 
 export struct FilterChip {
     // The field: "genre", "tag1", "bpm".
@@ -341,16 +342,11 @@ component Check inherits Rectangle {
     border-width: on ? 0px : 1.5px;
     border-color: Theme.text-dim;
     background: on ? Theme.accent : transparent;
-    if on: Path {
+    if on: Image {
         width: 10px;
         height: 10px;
-        viewbox-width: 10;
-        viewbox-height: 10;
-        stroke: Theme.on-selection;
-        stroke-width: 1.8px;
-        stroke-line-cap: round;
-        fill: transparent;
-        commands: "M 1.5 5.2 L 4 7.6 L 8.6 2.4";
+        source: Icons.tick;
+        colorize: Theme.on-selection;
     }
 }
 

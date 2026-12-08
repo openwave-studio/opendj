@@ -6,6 +6,7 @@
 import { Theme } from "theme.slint";
 import { Tour } from "tourmark.slint";
 import { PrefItem, PrefRow, Button, CloseButton, ImportWizard, ImportWizardDialog } from "preferences.slint";
+import { Icons } from "icons.slint";
 
 export { Tour }
 
@@ -37,15 +38,11 @@ component PartRow inherits Rectangle {
                 border-width: current || passed ? 0px : 1.5px;
                 border-color: Theme.text-dim;
                 background: current ? Theme.lilac : passed ? Theme.lilac.with-alpha(0.35) : transparent;
-                if passed: Path {
+                if passed: Image {
                     width: 10px;
                     height: 8px;
-                    viewbox-width: 10;
-                    viewbox-height: 8;
-                    commands: "M 1 4 L 4 7 L 9 1";
-                    stroke: Theme.text;
-                    stroke-width: 1.6px;
-                    fill: transparent;
+                    source: Icons.tick-step;
+                    colorize: Theme.text;
                 }
             }
         }
