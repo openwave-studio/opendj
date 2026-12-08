@@ -509,9 +509,9 @@ impl Wavetable {
         v.gain = 1.0 - self.s.velocity * (1.0 - velocity.clamp(0.0, 1.0));
         v.age = self.notes;
         // Unison voices start apart, so they don't sum to one loud wave.
-        for o in 0..2 {
-            for u in 1..MAX_UNISON {
-                v.phase[o][u] = self.random();
+        for osc in v.phase.iter_mut() {
+            for ph in osc.iter_mut().skip(1) {
+                *ph = self.random();
             }
         }
         self.voices[slot] = v;
