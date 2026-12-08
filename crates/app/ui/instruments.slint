@@ -236,6 +236,15 @@ export struct ParamMatch {
     name: string,
 }
 
+// One row of the plugin panel's full parameter list: the parameter, and
+// the knob (from 0: page knob / 8, M knob % 8 + 1) that turns it, -1 for
+// none.
+export struct ParamRow {
+    id: int,
+    name: string,
+    knob: int,
+}
+
 // One preset in the hardware synth picker: its place in the synth's list,
 // number ("042", or "3" in a bank) and name.
 export struct HwPreset {
@@ -491,6 +500,14 @@ export global InstrumentsUi {
     // `search-params`' text.
     in property <[ParamMatch]> param-matches;
     callback search-params(inst: int, text: string);
+    // Every parameter of instrument slot `inst` whose name holds each word
+    // of `text` (all of them for ""), for the plugin panel's list, with the
+    // knob that turns each; `all-params-total` counts them all, whatever
+    // `text` is. The app lists them again when a knob changes.
+    in property <[ParamRow]> all-params;
+    in property <int> all-params-total;
+    in-out property <string> all-params-text;
+    callback list-params(inst: int, text: string);
     // The step sequencer's lane tools: fills lane `lane` (the engine's
     // numbering: 0 on, 1 chance, 2 pitch, 3 vel, 4 oct, 5 gate, 6 slide) of
     // instrument slot `inst`'s pattern `slot` at random, or clears it.

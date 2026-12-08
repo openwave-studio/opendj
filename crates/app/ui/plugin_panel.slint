@@ -8,10 +8,13 @@ import { Theme, CloseIcon } from "theme.slint";
 import { Controls } from "controls.slint";
 import { DisplayView } from "plugin_display.slint";
 import { SegmentBar } from "pills.slint";
-import { InstrumentsUi, JamColumn } from "instruments.slint";
+import { InstrumentsUi, JamColumn, ParamRow } from "instruments.slint";
 import { SessionUi, SessionGrid, SessionEmpty, SessionMenu, DeviceBar } from "session.slint";
 import { PresetBox } from "preset_picker.slint";
 import { Icons } from "icons.slint";
+import { LineEdit } from "line_edit.slint";
+import { ListView } from "scroll.slint";
+import { GrooveMenuBackground, GrooveMenuItem } from "deck_widgets.slint";
 
 // The plugin's format, as on the instrument deck's title.
 component Chip inherits Rectangle {
@@ -81,37 +84,190 @@ component ParamSlider inherits Rectangle {
     }
 }
 
-// The plugin's parameters as sliders, a column for each page of eight,
-// named as the plugin names its pages.
+global KnobNames {
+    // "P2 · M5" for knob 12 (from 0): the page and the macro knob on it.
+    public pure function of(knob: int) -> string {
+        "P" + (floor(knob / 8) + 1) + " · M" + (Math.mod(knob, 8) + 1)
+    }
+}
+
+// Puts parameter `id` on one of the instrument's 32 knobs: a row per page,
+// a button per macro knob; the one turning it now is lit. Remove gives a
+// knob the DJ picked back to the plugin's own choice.
+component KnobAssign inherits PopupWindow {
+    in property <int> id;
+    in property <string> name;
+    in property <int> knob;
+    property <int> inst: InstrumentsUi.panel-slot;
+    property <int> knobs: InstrumentsUi.slots[inst].knob-ids.length;
+    width: 300px;
+    close-policy: close-on-click-outside;
+    GrooveMenuBackground { }
+    VerticalLayout {
+        padding: 10px;
+        spacing: 6px;
+        Text { text: root.name; color: Theme.text; font-size: 12px; font-weight: 600; overflow: elide; }
+        Text { text: "Turn it with macro knob…"; color: Theme.text-dim; font-size: 11px; }
+        for p in ceil(root.knobs / 8): HorizontalLayout {
+            spacing: 4px;
+            Text { width: 22px; text: "P" + (p + 1); color: Theme.lilac-text; font-size: 10px; font-weight: 700; vertical-alignment: center; }
+            for m in min(8, root.knobs - p * 8): Rectangle {
+                property <int> k: p * 8 + m;
+                property <bool> on: k == root.knob;
+                width: 28px;
+                height: 22px;
+                border-radius: Theme.corner(4px);
+                border-width: 1px;
+                border-color: on ? Theme.accent : Theme.n-3a3a3d;
+                background: on ? Theme.accent.with-alpha(0.25) : kta.has-hover ? Theme.control : transparent;
+                Text { text: "M" + (m + 1); color: parent.on ? Theme.text : Theme.text-dim; font-size: 10px; font-weight: 700; }
+                kta := TouchArea {
+                    mouse-cursor: pointer;
+                    clicked => {
+                        InstrumentsUi.pick-knob(root.inst, parent.k, root.id);
+                        root.close();
+                    }
+                }
+            }
+        }
+        if root.knob >= 0 && root.knob < InstrumentsUi.slots[root.inst].knob-picked.length && InstrumentsUi.slots[root.inst].knob-picked[root.knob]: GrooveMenuItem {
+            text: "Give " + KnobNames.of(root.knob) + " back to the plugin";
+            clicked => {
+                InstrumentsUi.pick-knob(root.inst, root.knob, -1);
+                root.close();
+            }
+        }
+    }
+}
+
+// One row of the full list: the parameter's name, then the macro knob
+// that turns it (lit) or Assign, which picks one.
+component ParamListRow inherits Rectangle {
+    in property <ParamRow> param;
+    height: 26px;
+    border-radius: Theme.corner(4px);
+    background: rta.has-hover ? Theme.control.with-alpha(0.5) : transparent;
+    rta := TouchArea { }
+    HorizontalLayout {
+        padding-left: 8px;
+        padding-right: 4px;
+        spacing: 8px;
+        Text {
+            horizontal-stretch: 1;
+            text: root.param.name;
+            color: root.param.knob >= 0 ? Theme.text : Theme.n-d8d8dc;
+            font-size: 11px;
+            vertical-alignment: center;
+            overflow: elide;
+        }
+        VerticalLayout {
+            alignment: center;
+            chip := Rectangle {
+                property <bool> on: root.param.knob >= 0;
+                width: 70px;
+                height: 20px;
+                border-radius: Theme.corner(4px);
+                border-width: 1px;
+                border-color: on ? Theme.accent : cta.has-hover ? Theme.n-3a3a3d : transparent;
+                background: on ? Theme.accent.with-alpha(0.18) : cta.has-hover ? Theme.control : transparent;
+                Text {
+                    text: chip.on ? KnobNames.of(root.param.knob) : "Assign";
+                    color: chip.on ? Theme.text : cta.has-hover ? Theme.text : Theme.text-dim;
+                    font-size: 10px;
+                    font-weight: 700;
+                }
+                cta := TouchArea { mouse-cursor: pointer; clicked => { assign.show(); } }
+            }
+        }
+    }
+    assign := KnobAssign { id: root.param.id; name: root.param.name; knob: root.param.knob; x: root.width - 300px; y: root.height; }
+}
+
+// The macro knobs as sliders, a column for each page of eight (named as
+// the plugin names its pages), and under them every parameter the plugin
+// has, searchable, each with the knob that turns it: a click there puts
+// it on another one.
 component PluginControls inherits Rectangle {
     property <int> count: InstrumentsUi.slots[InstrumentsUi.panel-slot].param-names.length;
     property <int> pages: ceil(count / 8);
-    if count == 0: Text {
+    init => {
+        InstrumentsUi.all-params-text = "";
+        InstrumentsUi.list-params(InstrumentsUi.panel-slot, "");
+    }
+    // Lists again for another instrument, or the same one's parameters
+    // once known.
+    property <int> shown: InstrumentsUi.panel-slot * 10000 + InstrumentsUi.instrument-in(InstrumentsUi.panel-slot) * 100 + count;
+    changed shown => { InstrumentsUi.list-params(InstrumentsUi.panel-slot, InstrumentsUi.all-params-text); }
+    if count == 0 && InstrumentsUi.all-params-total == 0: Text {
         text: InstrumentsUi.instrument-in(InstrumentsUi.panel-slot) > 0 ? "This plugin shows no parameters. The expand button opens its own window." : "No instrument plugin plays on this deck.";
         color: Theme.text-dim;
         font-size: 13px;
     }
-    if count > 0: HorizontalLayout {
+    if count > 0 || InstrumentsUi.all-params-total > 0: VerticalLayout {
         padding: 12px;
         spacing: 12px;
-        for p in pages: Rectangle {
-            horizontal-stretch: 1;
-            max-width: 360px;
+        if count > 0: HorizontalLayout {
+            spacing: 12px;
+            alignment: start;
+            for p in pages: Rectangle {
+                horizontal-stretch: 1;
+                max-width: 360px;
+                border-radius: Theme.radius;
+                background: Theme.panel;
+                VerticalLayout {
+                    padding: 10px;
+                    spacing: 6px;
+                    alignment: start;
+                    Text {
+                        text: "P" + (p + 1) + " · " + (p < InstrumentsUi.slots[InstrumentsUi.panel-slot].page-names.length && InstrumentsUi.slots[InstrumentsUi.panel-slot].page-names[p] != "" ? InstrumentsUi.slots[InstrumentsUi.panel-slot].page-names[p] : "PAGE " + (p + 1));
+                        color: Theme.lilac-text;
+                        font-size: 10px;
+                        font-weight: 600;
+                        letter-spacing: 0.6px;
+                        overflow: elide;
+                    }
+                    for k in min(8, root.count - p * 8): HorizontalLayout {
+                        spacing: 6px;
+                        Text { width: 20px; text: "M" + (k + 1); color: Theme.text-dim; font-size: 10px; font-weight: 700; vertical-alignment: center; }
+                        ParamSlider { horizontal-stretch: 1; index: p * 8 + k; }
+                    }
+                }
+            }
+        }
+        if InstrumentsUi.all-params-total > 0: Rectangle {
+            vertical-stretch: 1;
             border-radius: Theme.radius;
             background: Theme.panel;
             VerticalLayout {
                 padding: 10px;
                 spacing: 6px;
-                alignment: start;
-                Text {
-                    text: p < InstrumentsUi.slots[InstrumentsUi.panel-slot].page-names.length && InstrumentsUi.slots[InstrumentsUi.panel-slot].page-names[p] != "" ? InstrumentsUi.slots[InstrumentsUi.panel-slot].page-names[p] : "PAGE " + (p + 1);
-                    color: Theme.lilac-text;
-                    font-size: 10px;
-                    font-weight: 600;
-                    letter-spacing: 0.6px;
-                    overflow: elide;
+                HorizontalLayout {
+                    spacing: 10px;
+                    Text {
+                        text: "ALL PARAMETERS · " + InstrumentsUi.all-params-total;
+                        color: Theme.lilac-text;
+                        font-size: 10px;
+                        font-weight: 600;
+                        letter-spacing: 0.6px;
+                        vertical-alignment: center;
+                    }
+                    Rectangle { horizontal-stretch: 1; }
+                    LineEdit {
+                        width: 240px;
+                        height: 26px;
+                        font-size: 12px;
+                        placeholder-text: "Search parameters";
+                        text: InstrumentsUi.all-params-text;
+                        edited(text) => {
+                            InstrumentsUi.all-params-text = text;
+                            InstrumentsUi.list-params(InstrumentsUi.panel-slot, text);
+                        }
+                    }
                 }
-                for k in min(8, root.count - p * 8): ParamSlider { index: p * 8 + k; }
+                ListView {
+                    vertical-stretch: 1;
+                    for r in InstrumentsUi.all-params: ParamListRow { param: r; }
+                }
             }
         }
     }
