@@ -17,8 +17,8 @@ use crate::audio_plugins::Found;
 use crate::presets::{self, Preset, GROOVE};
 use crate::tree_navigation::Direction;
 use crate::{
-    settings, AppWindow, InstrumentsUi, JamChip, JamFacet, JamLine, LiveItem, MixerStripInfo,
-    Preferences, RemixUi,
+    settings, AppWindow, InstrumentsUi, JamChip, JamFacet, JamLine, JamMenuLine, LiveItem,
+    MixerStripInfo, Preferences, RemixUi,
 };
 use crate::{BrowserFocus, BrowserPane};
 
@@ -518,8 +518,11 @@ pub fn install(app: &AppWindow) {
     let weak = app.as_weak();
     ui.on_toggle_facet(move |facet| {
         update(&weak, |s| {
+            // One open at a time: its chips show under the menu buttons.
             let f = facet as usize;
-            if !s.open_facets.remove(&f) {
+            let was_open = s.open_facets.contains(&f);
+            s.open_facets.clear();
+            if !was_open {
                 s.open_facets.insert(f);
             }
         })
@@ -1529,6 +1532,46 @@ fn chip_width(text: &str) -> f32 {
     text.chars().count() as f32 * 6.2 + 12.0 + 3.0
 }
 
+/// A filter menu's button text: its name, with its one pick ("Maker:
+/// Arturia") or how many are picked ("Genre (3)").
+fn menu_label(name: &str, picks: &[JamChip]) -> String {
+    match picks {
+        [] => name.to_string(),
+        [one] => format!("{name}: {}", one.name),
+        more => format!("{name} ({})", more.len()),
+    }
+}
+
+/// A menu button's width as the column draws it: 11 px text, the arrow,
+/// 6 px each side, 4 px apart. An estimate, breaking a little early.
+fn menu_width(label: &str) -> f32 {
+    label.chars().count() as f32 * 6.2 + 12.0 + 12.0 + 4.0
+}
+
+/// The shown menus' buttons, by index in `facets`, broken into lines that
+/// fit the column (a long one-pick label is cut to fit).
+fn menu_lines(facets: &[JamFacet]) -> Vec<JamMenuLine> {
+    let mut lines: Vec<Vec<i32>> = Vec::new();
+    let mut width = CHIP_LINE;
+    for (f, facet) in facets.iter().enumerate().filter(|(_, m)| m.shown) {
+        let w = menu_width(&facet.label).min(CHIP_LINE);
+        if width + w > CHIP_LINE {
+            lines.push(Vec::new());
+            width = 0.0;
+        }
+        width += w;
+        if let Some(line) = lines.last_mut() {
+            line.push(f as i32);
+        }
+    }
+    lines
+        .into_iter()
+        .map(|menus| JamMenuLine {
+            facets: ModelRc::new(VecModel::from(menus)),
+        })
+        .collect()
+}
+
 /// Breaks menu `facet`'s chips into lines that fit the column; `sub`
 /// lines (sub-types) sit indented.
 fn chip_lines(values: &[(String, usize, bool)], facet: usize, sub: bool) -> Vec<JamLine> {
@@ -1665,6 +1708,7 @@ pub(crate) fn refresh(app: &AppWindow) {
                     }
                 }
                 JamFacet {
+                    label: menu_label(facet.name, &picks).into(),
                     name: facet.name.into(),
                     shown: !facet.values.is_empty() && f != SUBTYPE,
                     open: s.open_facets.contains(&f),
@@ -1675,6 +1719,7 @@ pub(crate) fn refresh(app: &AppWindow) {
             })
             .collect();
         ui.set_rows(ModelRc::new(VecModel::from(rows)));
+        ui.set_menu_lines(ModelRc::new(VecModel::from(menu_lines(&facets))));
         ui.set_facets(ModelRc::new(VecModel::from(facets)));
         ui.set_category(s.category);
         ui.set_category_counts(ModelRc::new(VecModel::from(
@@ -2366,5 +2411,55 @@ mod tests {
         assert_eq!(route(""), "");
         assert_eq!(route("M4 unavailable"), "");
         assert_eq!(route("M4 can't record In 3 at 44.1 kHz"), "");
+    }
+
+    #[test]
+    fn filter_menus_are_buttons_on_lines_that_fit() {
+        let chip = |name: &str| JamChip {
+            name: name.into(),
+            count: 1,
+            on: true,
+            facet: 0,
+        };
+        assert_eq!(menu_label("Maker", &[]), "Maker");
+        assert_eq!(menu_label("Maker", &[chip("Arturia")]), "Maker: Arturia");
+        assert_eq!(
+            menu_label("Genre", &[chip("House"), chip("Ambient")]),
+            "Genre (2)"
+        );
+        let menu = |name: &str, shown: bool| JamFacet {
+            name: name.into(),
+            label: name.into(),
+            shown,
+            ..JamFacet::default()
+        };
+        let facets: Vec<JamFacet> = [
+            "Kind",
+            "Maker",
+            "Format",
+            "Sound type",
+            "Subtype",
+            "Genre",
+            "Style",
+            "Character",
+        ]
+        .iter()
+        .map(|n| menu(n, *n != "Subtype"))
+        .collect();
+        let lines = menu_lines(&facets);
+        let shown: Vec<Vec<i32>> = lines.iter().map(|l| l.facets.iter().collect()).collect();
+        // 7 rows of 22 px before; at most 3 lines of 20 px now.
+        assert!(
+            shown.len() <= 3,
+            "seven menus fit on three lines: {shown:?}"
+        );
+        assert!(!shown.concat().contains(&4), "a hidden menu has no button");
+        for line in &shown {
+            let width: f32 = line
+                .iter()
+                .map(|&f| menu_width(&facets[f as usize].label))
+                .sum();
+            assert!(width <= CHIP_LINE);
+        }
     }
 }

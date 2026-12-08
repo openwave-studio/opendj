@@ -132,6 +132,11 @@ export struct TagGroup {
 }
 
 // A line of chips, as the app breaks them to fit the column.
+// A line of filter menu buttons: their places in `InstrumentsUi.facets`.
+export struct JamMenuLine {
+    facets: [int],
+}
+
 export struct JamLine {
     chips: [JamChip],
     // Sub-types of the picked sound types, set in a little.
@@ -142,6 +147,8 @@ export struct JamLine {
 // closed, and every value in lines.
 export struct JamFacet {
     name: string,
+    // Its button's text: the name, with its one pick or how many.
+    label: string,
     // Some row has a value for it (a maker's Genre or Style may not).
     shown: bool,
     open: bool,
@@ -436,6 +443,8 @@ export global InstrumentsUi {
     in property <[LiveItem]> rows;
     in-out property <int> current-item: -1;
     in property <[JamFacet]> facets;
+    // The shown menus' buttons, in lines that fit the column.
+    in property <[JamMenuLine]> menu-lines;
     in property <string> count-text;
     in property <bool> filtered;
     // Text for an empty list, and the Settings page that fills it: 7 Plugins,
@@ -1057,6 +1066,45 @@ component JamChipButton inherits Rectangle {
     jcta := TouchArea { mouse-cursor: pointer; clicked => { root.clicked(); } }
 }
 
+// A filter menu's button: its name (with what is picked), an arrow, lilac
+// while open or while anything is picked in it.
+component JamMenuButton inherits Rectangle {
+    in property <JamFacet> facet;
+    callback clicked();
+    property <bool> lit: facet.open || facet.picked > 0;
+    height: 20px;
+    // Never wider than the column: a long pick is cut.
+    max-width: 236px;
+    border-radius: Theme.corner(3px);
+    background: facet.open ? Theme.control-pressed : mta.has-hover ? Theme.n-3a3a3d : Theme.control;
+    border-width: 1px;
+    border-color: lit ? Theme.accent : transparent;
+    HorizontalLayout {
+        padding-left: 6px;
+        padding-right: 6px;
+        spacing: 4px;
+        Text {
+            text: facet.label;
+            color: lit ? Theme.text : Theme.text.with-alpha(0.82);
+            font-size: 11px;
+            vertical-alignment: center;
+            overflow: elide;
+        }
+        VerticalLayout {
+            alignment: center;
+            Path {
+                width: 7px;
+                height: 7px;
+                viewbox-width: 8;
+                viewbox-height: 8;
+                fill: Theme.text-dim;
+                commands: facet.open ? "M 0 2 L 8 2 L 4 7 Z" : "M 2 0 L 7 4 L 2 8 Z";
+            }
+        }
+    }
+    mta := TouchArea { mouse-cursor: pointer; clicked => { root.clicked(); } }
+}
+
 // A row of the Jam list, 22 px as in a DAW's browser: an arrow that opens
 // an instrument's presets under it, a colour square for what plays, the
 // name, the maker dimmed, the plugin's format, the decks it is on and its
@@ -1477,64 +1525,29 @@ export component JamColumn inherits Rectangle {
             VerticalLayout {
                 horizontal-stretch: 1;
                 spacing: 0px;
-                // The filter menus: any open at once; a closed one shows its
-                // picks on its line.
-                for facet[f] in InstrumentsUi.facets: VerticalLayout {
+                // The filter menus as small buttons on a line or two; the
+                // one open shows its chips under them.
+                VerticalLayout {
                     vertical-stretch: 0;
-                    if facet.shown: VerticalLayout {
-                        vertical-stretch: 0;
-                        Rectangle {
-                            height: 22px;
-                            HorizontalLayout {
-                                padding-left: 4px;
-                                padding-right: 4px;
-                                spacing: 5px;
-                                alignment: stretch;
-                                Text {
-                                    text: facet.name;
-                                    color: facet.open || facet.picked > 0 ? Theme.text : Theme.text.with-alpha(0.82);
-                                    font-size: 12px;
-                                    vertical-alignment: center;
-                                }
-                                VerticalLayout {
-                                    alignment: center;
-                                    Path {
-                                        width: 7px;
-                                        height: 7px;
-                                        viewbox-width: 8;
-                                        viewbox-height: 8;
-                                        fill: Theme.text-dim;
-                                        commands: facet.open ? "M 0 2 L 8 2 L 4 7 Z" : "M 2 0 L 7 4 L 2 8 Z";
-                                    }
-                                }
-                                if !facet.open: HorizontalLayout {
-                                    horizontal-stretch: 1;
-                                    spacing: 3px;
-                                    padding-left: 2px;
-                                    alignment: start;
-                                    for chip in facet.picks: VerticalLayout {
-                                        alignment: center;
-                                        JamChipButton {
-                                            chip: chip;
-                                            clicked => { InstrumentsUi.toggle-value(chip.facet, chip.name); }
-                                        }
-                                    }
-                                }
-                                if facet.open: Rectangle { horizontal-stretch: 1; }
-                            }
-                            TouchArea {
-                                z: -1;
-                                mouse-cursor: pointer;
+                    padding: 4px;
+                    spacing: 0px;
+                    VerticalLayout {
+                        spacing: 4px;
+                        for line in InstrumentsUi.menu-lines: HorizontalLayout {
+                            spacing: 4px;
+                            alignment: start;
+                            for f in line.facets: JamMenuButton {
+                                facet: InstrumentsUi.facets[f];
                                 clicked => { InstrumentsUi.toggle-facet(f); }
                             }
-                            Rectangle { y: parent.height - 1px; height: 1px; background: Theme.separator; }
                         }
-                        if facet.open: ScrollView {
-                            height: min(facet.lines.length * 21px + 8px, 128px);
+                    }
+                    for facet[f] in InstrumentsUi.facets: VerticalLayout {
+                        vertical-stretch: 0;
+                        if facet.shown && facet.open: ScrollView {
+                            height: min(facet.lines.length * 21px + 4px, 128px);
                             VerticalLayout {
-                                padding-left: 4px;
                                 padding-top: 4px;
-                                padding-bottom: 4px;
                                 spacing: 3px;
                                 alignment: start;
                                 for line in facet.lines: HorizontalLayout {
@@ -1546,10 +1559,16 @@ export component JamColumn inherits Rectangle {
                                         clicked => { InstrumentsUi.toggle-value(chip.facet, chip.name); }
                                     }
                                 }
+                                if facet.lines.length == 0: Text {
+                                    text: "Nothing to pick here yet.";
+                                    color: Theme.text-dim;
+                                    font-size: 11px;
+                                }
                             }
                         }
                     }
                 }
+                Rectangle { height: 1px; background: Theme.separator; }
                 // The list's header: the count, and Clear while anything is
                 // picked.
                 Rectangle {
