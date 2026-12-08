@@ -125,7 +125,7 @@ export component PadFxButton inherits PadFace {
 }
 
 // A line in the menu of pad panels.
-component PanelMenuItem inherits Rectangle {
+export component PanelMenuItem inherits Rectangle {
     in property <string> text;
     in property <bool> current;
     callback picked();
@@ -1490,7 +1490,7 @@ export component Pads inherits HorizontalLayout {
     property <int> cue-bank: Controls.value(hotcue-page-index, Controls.tick);
     property <bool> hold: false;
     property <bool> hold2: false;
-    // A Hot cues page is open (the bar shows ✦ Smart Cues).
+    // A Hot cues page is open (the bar shows the Smart Cues button).
     out property <bool> on-hotcues: page == 0 || (two && page2 == 0);
     // The open page has a setting (Bank, ×1, Match, Roll).
     property <bool> has-setting: page == 2 || page == 3 || page == 5 || page == 8 || page == 9

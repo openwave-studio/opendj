@@ -588,9 +588,9 @@ struct CueWatch {
     /// Smart cues on the pads, not saved until the DJ keeps them (see
     /// `smart_cues`).
     smart: Vec<Hotcue>,
-    /// The Smart Cues settings (bank, number) `smart` was placed with;
+    /// The Smart Cues settings `smart` was placed with;
     /// None before they were placed or while Smart Cues are off.
-    smart_for: Option<(usize, usize)>,
+    smart_for: Option<smart_cues::Placing>,
     /// Seconds played since it was loaded, and whether that was recorded.
     played: f64,
     recorded: bool,
