@@ -377,8 +377,16 @@ taken); the format is Bitwig's DAWproject (MIT).
   swap the track in place while the set plays (undo starts over, as for
   adding a track); unfreezing puts the original back, its mixer as moved
   while frozen, and its plug-ins start again with their kept sounds.
-- **Take lanes (planned).** Builds on Arrangement Record (6.10): a pass
-  over bars that already hold a recording becomes a new take instead of
-  replacing it. The track keeps its takes; the comp is the list of
-  (take, range) picks, compiled to placed clips with short crossfades.
+- **Take lanes (built).** `Track::takes` holds up to 8 `takes::Take`s
+  (a name and placed clips) under the track; the track's own clips are
+  the comp, what plays, so playback, export and freeze need nothing new.
+  Picking take k from beat a to b (`takes::pick`) cuts the comp's clips
+  out of a..b and puts the take's clips cut to a..b there, with 1/16-beat
+  fades on audio at both joins, as one undo step (`Controls::pick_take`).
+  Takes come from "+ Take" (the comp as it is now) and from a rebuilt
+  recorded set ("As played", each deck as the log has it). A frozen
+  track's takes stay with the original and come back on unfreeze.
+  `als::decode_audio` shares the comp's decoded audio with take clips of
+  the same file. Next (6.15): Arrangement Record keeps a pass over bars
+  that already hold a recording as a new take.
 

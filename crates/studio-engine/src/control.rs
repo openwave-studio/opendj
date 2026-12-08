@@ -1185,6 +1185,82 @@ impl Controls {
         self.bump();
     }
 
+    // ----------------------------------------------------- take lanes
+
+    /// `track`'s take lanes, oldest first (see [`crate::takes`]).
+    pub fn takes(&self, track: usize) -> Vec<crate::takes::Take> {
+        self.set
+            .lock()
+            .ok()
+            .and_then(|s| s.get(track).map(|t| t.takes.clone()))
+            .unwrap_or_default()
+    }
+
+    /// Changes `track`'s comp and takes as one undo step. False, and no
+    /// change, for a track that isn't there or is frozen, or that `fits`
+    /// says no to.
+    fn edit_takes(
+        &self,
+        track: usize,
+        fits: impl FnOnce(&Track) -> bool,
+        f: impl FnOnce(&mut Vec<Placed>, &mut Vec<crate::takes::Take>) -> bool,
+    ) -> bool {
+        let fits = self
+            .set
+            .lock()
+            .is_ok_and(|s| s.get(track).is_some_and(|t| t.frozen.is_none() && fits(t)));
+        if !fits {
+            return false;
+        }
+        let mut done = false;
+        self.edit_arrangements(|tracks, _| {
+            let t = &mut tracks[track];
+            done = f(&mut t.arrangement, &mut t.takes);
+        });
+        done
+    }
+
+    /// Keeps `track`'s comp as it is now as a new take, to try other
+    /// versions against. Its name; None when the comp is empty.
+    pub fn new_take(&self, track: usize) -> Option<String> {
+        let mut name = None;
+        self.edit_takes(
+            track,
+            |t| !t.arrangement.is_empty(),
+            |comp, takes| {
+                let n = crate::takes::next_name(takes);
+                crate::takes::keep(takes, crate::takes::Take::new(&n, comp.clone()));
+                name = Some(n);
+                true
+            },
+        );
+        name
+    }
+
+    /// Plays take `take` from song beat `a` to `b` in `track`'s comp.
+    pub fn pick_take(&self, track: usize, take: usize, a: f64, b: f64) -> bool {
+        let fits = |t: &Track| take < t.takes.len() && b > a;
+        self.edit_takes(track, fits, |comp, takes| match takes.get(take) {
+            Some(t) => {
+                crate::takes::pick(comp, t, a.max(0.0), b);
+                true
+            }
+            _ => false,
+        })
+    }
+
+    /// Takes take lane `take` off `track`; the comp keeps what it has.
+    pub fn remove_take(&self, track: usize, take: usize) -> bool {
+        self.edit_takes(
+            track,
+            |t| take < t.takes.len(),
+            |_, takes| {
+                takes.remove(take);
+                true
+            },
+        )
+    }
+
     /// Where the Arrangement's last clip ends, in beats (0 when empty).
     pub fn song_end(&self) -> f64 {
         self.set.lock().map_or(0.0, |s| {
@@ -1912,6 +1988,37 @@ mod tests {
         ));
         assert_eq!(c.param_name(0, 1), "Length");
         assert!(c.has_clip(0, 0));
+    }
+
+    #[test]
+    fn takes_comp_and_undo() {
+        use crate::arrangement::Placed;
+        use crate::clip::Clip;
+        let mut set = crate::clip::demo_set();
+        set[0].arrangement = vec![Placed::new(0.0, 8.0, Clip::new("one", 8.0, Vec::new()))];
+        let (tx, _rx) = rtrb::RingBuffer::new(256);
+        let monitor = crate::engine::Studio::new(&set, 48_000.0, 120.0).1.monitor;
+        let c = Controls::new(&set, &[0; 4], tx, monitor);
+        // No take from an empty comp, and no undo step for it.
+        assert_eq!(c.new_take(1), None);
+        assert!(!c.can_undo());
+        assert_eq!(c.new_take(0).as_deref(), Some("Take 1"));
+        // Play something else, then pick the first pass back in the middle.
+        c.edit_arrangement(0, |clips, _| {
+            clips[0].clip.name = "two".into();
+        });
+        assert!(c.pick_take(0, 0, 2.0, 4.0));
+        let names: Vec<_> = c
+            .arrangement(0)
+            .iter()
+            .map(|p| p.clip.name.clone())
+            .collect();
+        assert_eq!(names, ["two", "one", "two"]);
+        assert!(!c.pick_take(0, 3, 0.0, 1.0));
+        assert!(c.undo(false));
+        assert_eq!(c.arrangement(0).len(), 1);
+        assert!(c.remove_take(0, 0));
+        assert!(c.takes(0).is_empty());
     }
 
     #[test]

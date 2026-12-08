@@ -66,6 +66,15 @@ of the set. Its fader, pan, sends and mute still work while it is frozen,
 but its clips and devices can't be changed. Press ❄ again to unfreeze it:
 the track comes back as it was, plug-in sounds included.
 
+**Take lanes** sit under a track and hold other versions of it to comp
+from. A rebuilt set gets an "As played" take on each deck, so you can
+always bring back what really happened after editing. Press **+ Take** in
+a track's header to keep its Arrangement as it is now, then edit freely.
+On a take lane, drag across a stretch to play that part of the take, or
+click one of its clips to play all of it; the parts meet with short
+fades so nothing clicks. Every pick undoes, takes save with the set, and
+**×** lets a take go (the track keeps what it plays).
+
 **File › Export DAWproject…** writes the Arrangement as a `.dawproject`
 file, which Bitwig Studio, Studio One and Cubase open. The tracks, clips
 (warped, looped and faded), volume and pan moves, tempo changes and

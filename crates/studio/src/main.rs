@@ -1206,6 +1206,25 @@ fn ui(
                 },
             );
         });
+        let (c, n) = (controls.clone(), note.clone());
+        window.on_arr_new_take(move |t| {
+            let t = t.max(0) as usize;
+            *n.borrow_mut() = match c.new_take(t) {
+                Some(name) => {
+                    format!("Kept the comp as {name}: edit away, pick it back from its lane")
+                }
+                None if c.frozen(t) => "Unfreeze the track to keep a take".into(),
+                None => "Nothing on the Arrangement to keep as a take".into(),
+            };
+        });
+        let c = controls.clone();
+        window.on_arr_take_pick(move |t, k, a, b| {
+            arrange_ui::pick_take(&c, t.max(0) as usize, k.max(0) as usize, a as f64, b as f64);
+        });
+        let c = controls.clone();
+        window.on_arr_remove_take(move |t, k| {
+            c.remove_take(t.max(0) as usize, k.max(0) as usize);
+        });
         let v = view.clone();
         window.on_arr_fold(move |t| {
             let mut v = v.borrow_mut();

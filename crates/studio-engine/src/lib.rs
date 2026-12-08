@@ -57,4 +57,5 @@ pub mod sound;
 pub mod steps;
 pub mod stream;
 pub mod synth_profile;
+pub mod takes;
 pub mod tracklist;
