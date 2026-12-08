@@ -343,3 +343,33 @@ https://claude.ai/artifact/APBnGUCygEqYYnbLzvmDbY
 - **Export.** The .als writer saves what the arrangement holds, in the
   Live 11.0 schema, with device XML copied from sets Live saved.
   DAWproject can follow from the same model.
+
+### DAWproject, freeze and take lanes (2026-12-08)
+
+From a review of Suhina's DAW (GPL-3, used as a reference only, no code
+taken); the format is Bitwig's DAWproject (MIT).
+
+- **DAWproject export (built).** `studio-engine/src/dawproject.rs` writes
+  `project.xml` and `metadata.xml` by hand (no new XML crate) and packs
+  every audio file the Arrangement plays under `audio/`, stored without
+  compression. Times are in beats; an audio clip is `Warps` (beats to file
+  seconds, our warp markers as they are) around its `Audio`; a looped clip
+  sets `loopStart`/`loopEnd` and `playStart`. Volume is linear gain
+  (`fader_gain`), pan normalized, sends linear. Plug-ins go in by id
+  (`Vst3Plugin` class id, `ClapPlugin` id, `AuPlugin` codes) without their
+  saved sound: our packed VST3 component+controller state is not a
+  `.vstpreset`. Built-in sounds and devices (the DJ Mixer included),
+  their lanes, clip gain and curve shapes are listed as left out. The
+  tests check the XML links up; the output validates against the
+  format's `Project.xsd`.
+- **Freeze (planned).** Freezing renders the track alone (its clips,
+  devices and plug-ins, pre-fader, no sends) offline with plug-ins started
+  in their own helpers for the render, to a WAV in the set's folder. The
+  frozen track keeps the original in the set file and plays one audio
+  clip of the render; volume, pan, sends and mute stay live. Unfreezing
+  puts the original back and restarts its plug-ins.
+- **Take lanes (planned).** Builds on Arrangement Record (6.10): a pass
+  over bars that already hold a recording becomes a new take instead of
+  replacing it. The track keeps its takes; the comp is the list of
+  (take, range) picks, compiled to placed clips with short crossfades.
+

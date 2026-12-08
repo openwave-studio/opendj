@@ -14,8 +14,8 @@
 // The engine's modules, under their old paths.
 use opendj_push as push;
 pub use opendj_studio_engine::{
-    als, clip, control, conv, devices, engine, fx, link, plugins, rack, scale, set_file, simpler,
-    sound, steps,
+    als, clip, control, conv, dawproject, devices, engine, fx, link, plugins, rack, scale,
+    set_file, simpler, sound, steps,
 };
 
 mod arrange_ui;
@@ -164,6 +164,44 @@ fn main() {
             }
             std::process::exit(0);
         }
+        // A set or recording's Arrangement to a DAWproject file.
+        Some("--export-dawproject") => {
+            let (Some(set), Some(out)) = (args.get(1), args.get(2)) else {
+                eprintln!("--export-dawproject needs a set or recording and a .dawproject file");
+                std::process::exit(2);
+            };
+            let opened = match open_set(std::path::Path::new(set)) {
+                Ok(o) => o,
+                Err(e) => {
+                    eprintln!("{e}");
+                    std::process::exit(1);
+                }
+            };
+            let project = dawproject::Project {
+                name: &opened.doc.name,
+                tracks: &opened.tracks,
+                returns: &opened.returns,
+                timeline: &opened.timeline,
+                tempo: opened.tempo,
+                main_volume: opened
+                    .doc
+                    .main_volume
+                    .unwrap_or(opendj_studio_engine::recording::fader_position(1.0)),
+            };
+            match dawproject::write(std::path::Path::new(out), &project) {
+                Ok(w) => {
+                    println!("wrote {out}: {} audio files", w.files);
+                    for l in w.left_out {
+                        println!("left out: {l}");
+                    }
+                }
+                Err(e) => {
+                    eprintln!("{e}");
+                    std::process::exit(1);
+                }
+            }
+            std::process::exit(0);
+        }
         Some("--push-preview") => {
             let path = args.get(1).map(String::as_str).unwrap_or("push.png");
             std::process::exit(check::push_preview(path));
@@ -171,7 +209,7 @@ fn main() {
         Some(path) if !path.starts_with("--") || path == NEW_MIX => {}
         Some(other) => {
             eprintln!(
-                "unknown option {other}; use a .als file, --check, --render <file.wav>, --export-audio <set> <file.wav>, --link-check, --als-info <file.als> or --push-preview <file.png>"
+                "unknown option {other}; use a .als file, --check, --render <file.wav>, --export-audio <set> <file.wav>, --export-dawproject <set> <file.dawproject>, --link-check, --als-info <file.als> or --push-preview <file.png>"
             );
             std::process::exit(2);
         }
@@ -799,6 +837,53 @@ fn ui(
                     let w = w.clone();
                     dialog::save_file("Export the Arrangement as", &name, move |path| {
                         export::start(job, path, move |done| {
+                            let _ = slint::invoke_from_event_loop(move || {
+                                if let Some(w) = w.upgrade() {
+                                    w.invoke_export_done(done.into());
+                                }
+                            });
+                        });
+                    });
+                }
+                // Export DAWproject…: the Arrangement for other DAWs.
+                9 => {
+                    let tracks = c.snapshot();
+                    if export::song_end(&tracks) <= 0.0 {
+                        *n.borrow_mut() = "Nothing on the Arrangement to export".into();
+                        return;
+                    }
+                    let timeline = c.timeline();
+                    let tempo = c.monitor.tempo();
+                    let main_volume = c.main_volume();
+                    let returns = returns.clone();
+                    let set_name = f.borrow().doc.name.clone();
+                    let name = format!("{set_name}.{}", dawproject::EXTENSION);
+                    let w = w.clone();
+                    dialog::save_file("Export the Arrangement as", &name, move |path| {
+                        // Packing the audio can take a while: off the window's thread.
+                        std::thread::spawn(move || {
+                            let project = dawproject::Project {
+                                name: &set_name,
+                                tracks: &tracks,
+                                returns: &returns,
+                                timeline: &timeline,
+                                tempo,
+                                main_volume,
+                            };
+                            let file = path
+                                .file_name()
+                                .map(|n| n.to_string_lossy().into_owned())
+                                .unwrap_or_default();
+                            let done = match dawproject::write(&path, &project) {
+                                Ok(written) if written.left_out.is_empty() => {
+                                    format!("Exported {file}")
+                                }
+                                Ok(written) => format!(
+                                    "Exported {file}; left out: {}",
+                                    written.left_out.join(", ")
+                                ),
+                                Err(e) => format!("Not exported: {e}"),
+                            };
                             let _ = slint::invoke_from_event_loop(move || {
                                 if let Some(w) = w.upgrade() {
                                     w.invoke_export_done(done.into());

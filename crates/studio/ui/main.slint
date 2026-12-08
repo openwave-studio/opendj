@@ -577,7 +577,8 @@ component SmallButton inherits Rectangle {
     ta := TouchArea { clicked => { root.clicked(); } }
 }
 
-// The File menu: Open…, Save, Save As…, New Mixed Set and Export Audio….
+// The File menu: Open…, Save, Save As…, New Mixed Set, Export Audio… and
+// Export DAWproject….
 component FileMenu inherits Pill {
     // "⌘" on macOS, "Ctrl+" elsewhere.
     in property <string> mod-key;
@@ -600,6 +601,7 @@ component FileMenu inherits Pill {
                     { name: "Save As…", keys: "⇧" + root.mod-key + "S" },
                     { name: "New Mixed Set", keys: "" },
                     { name: "Export Audio…", keys: "" },
+                    { name: "Export DAWproject…", keys: "" },
                 ]: Rectangle {
                     height: 24px;
                     background: ia.has-hover ? Theme.select : transparent;
@@ -621,8 +623,8 @@ component FileMenu inherits Pill {
                         }
                     }
                     // New Mixed Set is the app's action 4 (3 opens),
-                    // Export Audio… its 6.
-                    ia := TouchArea { clicked => { root.action(i == 3 ? 4 : i == 4 ? 6 : i); } }
+                    // Export Audio… its 6, Export DAWproject… its 9.
+                    ia := TouchArea { clicked => { root.action(i == 3 ? 4 : i == 4 ? 6 : i == 5 ? 9 : i); } }
                 }
             }
         }
