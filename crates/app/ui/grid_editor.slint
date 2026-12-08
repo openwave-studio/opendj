@@ -7,6 +7,7 @@ import { Theme } from "theme.slint";
 import { Controls, TipWatch } from "controls.slint";
 import { DeckInfo } from "deck.slint";
 import { ListRow, PillCaret, SectionTitle, TitledList } from "pills.slint";
+import { Icons } from "icons.slint";
 
 // Whether the bar shows, and the deck it was opened from (the one side
 // 4-Deck shows).
@@ -25,31 +26,21 @@ export global StemsUi {
 }
 
 // Four lines: the stems.
-export component StemsIcon inherits Path {
+export component StemsIcon inherits Image {
     in property <color> ink;
     width: 14px;
     height: 12px;
-    viewbox-width: 14;
-    viewbox-height: 12;
-    fill: transparent;
-    stroke: ink;
-    stroke-width: 1.4px;
-    stroke-line-cap: round;
-    commands: "M 1 1.5 L 13 1.5 M 1 4.5 L 13 4.5 M 1 7.5 L 13 7.5 M 1 10.5 L 13 10.5";
+    source: Icons.stems-lines;
+    colorize: ink;
 }
 
 // Beat lines with the waveform's pencil: the grid editor.
-export component GridEditIcon inherits Path {
+export component GridEditIcon inherits Image {
     in property <color> ink;
     width: 16px;
     height: 14px;
-    viewbox-width: 16;
-    viewbox-height: 14;
-    fill: transparent;
-    stroke: ink;
-    stroke-width: 1.4px;
-    stroke-line-cap: round;
-    commands: "M 2 3 L 2 13 M 6 3 L 6 13 M 10 3 L 10 13 M 9.5 9.5 L 14 1.5 L 15.3 2.3 L 10.8 10.3 L 9.3 10.9 Z";
+    source: Icons.grid-edit;
+    colorize: ink;
 }
 
 // One side of the Stems | Grid switch.
@@ -149,15 +140,11 @@ component AnchorIcon inherits Rectangle {
     height: 14px;
     if move == 0: Rectangle { x: 2px; y: 0; width: 6px; height: 6px; border-radius: Theme.corner(3px); background: Theme.text; }
     if move == 0: Rectangle { x: 4px; y: 6px; width: 2px; height: 8px; background: Theme.accent; }
-    if remove: Path {
+    if remove: Image {
         width: 10px;
         height: 14px;
-        viewbox-width: 10;
-        viewbox-height: 14;
-        commands: "M 1 13 L 9 1";
-        stroke: Theme.f-ff6b6b;
-        stroke-width: 1.5px;
-        fill: transparent;
+        source: Icons.strike;
+        colorize: Theme.f-ff6b6b;
     }
     if move != 0: StepIcon { dir: move; }
 }

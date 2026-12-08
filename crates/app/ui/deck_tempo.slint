@@ -5,6 +5,7 @@ import { MapMark } from "mapmark.slint";
 import { ListRow, PillCaret, TitledList, ValuePill } from "pills.slint";
 import { DeckInfo } from "deck_state.slint";
 import { PadTab } from "deck_widgets.slint";
+import { Icons } from "icons.slint";
 
 // The column beside the tempo fader: pitch reset at its middle, level
 // with 0%.
@@ -65,17 +66,13 @@ export component KeyLockIcon inherits Rectangle {
     property <color> ink: on ? Theme.lilac : ta.has-hover ? Theme.text-dim : Theme.text-dim.with-alpha(0.6);
     width: 12px;
     height: 18px;
-    Path {
-        x: 0.5px;
-        y: 1.5px;
+    Image {
         width: 11px;
         height: 15px;
-        viewbox-width: 11;
-        viewbox-height: 15;
-        commands: "M 3.2 7 V 4.6 A 2.3 2.3 0 0 1 7.8 4.6 V 7";
-        stroke: root.ink;
-        stroke-width: 1.25px;
-        fill: transparent;
+        x: 0.5px;
+        y: 1.5px;
+        source: Icons.key-lock-shackle;
+        colorize: root.ink;
     }
     Rectangle {
         x: 2px;
@@ -93,14 +90,12 @@ export component KeyLockIcon inherits Rectangle {
 }
 
 // A ▾ like a menu's, after a tempo or a range.
-component TempoChevron inherits Path {
+component TempoChevron inherits Image {
     in property <bool> hover;
     width: 6px;
     height: 4px;
-    commands: "M 0 0 L 3 3.5 L 6 0";
-    stroke: hover ? Theme.text : Theme.text-dim;
-    stroke-width: 1.2px;
-    fill: transparent;
+    source: Icons.chevron-tiny;
+    colorize: hover ? Theme.text : Theme.text-dim;
 }
 
 // The Range row of a tempo menu, "Range  8% ▾": a click lists the tempo
@@ -464,15 +459,11 @@ export component TempoPanelMenu inherits Rectangle {
                                 spacing: 6px;
                                 Rectangle {
                                     width: 12px;
-                                    if (root.draft-mode >= 0 ? root.draft-mode : root.mode) == item.id: Path {
+                                    if (root.draft-mode >= 0 ? root.draft-mode : root.mode) == item.id: Image {
                                         width: 11px;
                                         height: 9px;
-                                        viewbox-width: 11;
-                                        viewbox-height: 9;
-                                        commands: "M 1 4.6 L 4 7.5 L 10 1";
-                                        stroke: Theme.lilac;
-                                        stroke-width: 1.6px;
-                                        fill: transparent;
+                                        source: Icons.check;
+                                        colorize: Theme.lilac;
                                     }
                                 }
                                 Text { text: item.text; color: (root.draft-mode >= 0 ? root.draft-mode : root.mode) == item.id || mta.has-hover ? Theme.text : Theme.text-dim; font-size: 12px; vertical-alignment: center; horizontal-stretch: 1; }

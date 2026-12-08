@@ -128,3 +128,25 @@ The studio SHALL write its arrangement as an Ableton Live set (.als, Live 11.0 s
 #### Scenario: An edited set in Live
 - **WHEN** a recorded set is opened, a transition shortened, and the arrangement exported and opened in Live 12
 - **THEN** Live shows the same tracks, clips and locators, with the shortened transition
+
+### Requirement: Export DAWproject
+The studio SHALL write its arrangement as a DAWproject file (a zip with the project, its metadata and the audio it plays) with its tracks, returns and main channel, note and warped audio clips with loops, offsets and fades, volume and pan automation, the tempo lane, locators, and its plug-ins by id. What the format can't hold SHALL be listed after the export.
+
+#### Scenario: A set in another DAW
+- **WHEN** an arrangement with a plug-in instrument track and a warped audio track is exported as DAWproject and opened in a DAW that reads the format
+- **THEN** that DAW shows the same tracks, clips, tempo and markers, plays the audio in time and loads the plug-in if installed
+
+### Requirement: Freeze a track
+The studio SHALL freeze a track: render its arrangement with its devices and plug-ins to a file, play that file in its place and unload its plug-ins, keeping its volume, pan, sends and mute live. Unfreezing SHALL bring the track back exactly as it was.
+
+#### Scenario: Freeing a heavy synth
+- **WHEN** a track playing a plug-in instrument is frozen
+- **THEN** it sounds the same, its plug-in stops using the processor, and unfreezing brings the plug-in back with its sound
+
+### Requirement: Take lanes
+The studio SHALL keep every pass recorded over the same bars as a take lane under the track, and SHALL let parts of different takes be picked into one comp that the track plays, with short crossfades where parts meet. Takes and picks SHALL save with the set and every pick SHALL undo.
+
+#### Scenario: Comping a performance
+- **WHEN** a phrase is recorded three times and the first half of take 2 and the second half of take 3 are picked
+- **THEN** the track plays take 2 then take 3 across the phrase with no click at the join
+

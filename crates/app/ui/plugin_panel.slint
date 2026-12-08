@@ -11,6 +11,7 @@ import { SegmentBar } from "pills.slint";
 import { InstrumentsUi, JamColumn } from "instruments.slint";
 import { SessionUi, SessionGrid, SessionEmpty, SessionMenu, DeviceBar } from "session.slint";
 import { PresetBox } from "preset_picker.slint";
+import { Icons } from "icons.slint";
 
 // The plugin's format, as on the instrument deck's title.
 component Chip inherits Rectangle {
@@ -192,16 +193,11 @@ export component PluginPanel inherits Rectangle {
                     width: 30px;
                     border-radius: Theme.corner(6px);
                     background: pta.has-hover ? Theme.control : transparent;
-                    Path {
+                    Image {
                         width: 13px;
                         height: 13px;
-                        viewbox-width: 13;
-                        viewbox-height: 13;
-                        // A box with an arrow out of its corner.
-                        commands: "M 5.5 1.5 L 1.5 1.5 L 1.5 11.5 L 11.5 11.5 L 11.5 7.5 M 7.5 1.5 L 11.5 1.5 L 11.5 5.5 M 11.5 1.5 L 5.5 7.5";
-                        stroke: pop.lit ? Theme.accent : pta.has-hover ? Theme.text : Theme.text-dim;
-                        stroke-width: 1.5px;
-                        fill: transparent;
+                        source: Icons.open-window;
+                        colorize: pop.lit ? Theme.accent : pta.has-hover ? Theme.text : Theme.text-dim;
                     }
                     pta := TouchArea {
                         mouse-cursor: pointer;

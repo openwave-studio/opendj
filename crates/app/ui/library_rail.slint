@@ -6,6 +6,7 @@ import { SourceUi } from "sources.slint";
 import { CrateIcon, CrateColors } from "crate_icon.slint";
 import { SourceIcon } from "source_icon.slint";
 import { HealthUi, RailOrder } from "library_state.slint";
+import { Icons } from "icons.slint";
 
 // Glyph per node kind, the collection's stages in their colors.
 export component FolderIcon inherits Rectangle {
@@ -28,48 +29,32 @@ export component FolderIcon inherits Rectangle {
     // Bandcamp, in the stores list.
     if kind == 6: Image { width: 18px; height: 18px; source: @image-url("icons/bandcamp.png"); }
     // Cloud drive: a cloud outline.
-    if kind == 9: Path {
+    if kind == 9: Image {
         width: 18px;
         height: 18px;
-        viewbox-width: 18;
-        viewbox-height: 18;
-        stroke: Theme.text;
-        stroke-width: 1.5px;
-        fill: transparent;
-        commands: "M 5 14 A 3 3 0 0 1 4.6 8 A 4.5 4.5 0 0 1 13 6.8 A 3.6 3.6 0 0 1 13.6 14 Z";
+        source: Icons.cloud;
+        colorize: Theme.text;
     }
     // Artist: a head and shoulders.
-    if kind == 20: Path {
+    if kind == 20: Image {
         width: 18px;
         height: 18px;
-        viewbox-width: 18;
-        viewbox-height: 18;
-        stroke: Theme.text;
-        stroke-width: 1.5px;
-        fill: transparent;
-        commands: "M 9 2.5 A 3.2 3.2 0 1 1 8.99 2.5 Z M 2.5 16 A 6.5 5.5 0 0 1 15.5 16";
+        source: Icons.artist;
+        colorize: Theme.text;
     }
     // Album: a record.
-    if kind == 15: Path {
+    if kind == 15: Image {
         width: 18px;
         height: 18px;
-        viewbox-width: 18;
-        viewbox-height: 18;
-        stroke: Theme.text;
-        stroke-width: 1.5px;
-        fill: transparent;
-        commands: "M 9 2 A 7 7 0 1 1 8.99 2 Z M 9 7.5 A 1.5 1.5 0 1 1 8.99 7.5 Z";
+        source: Icons.album;
+        colorize: Theme.text;
     }
     // Mixed sets: a long waveform.
-    if kind == 16: Path {
+    if kind == 16: Image {
         width: 18px;
         height: 18px;
-        viewbox-width: 18;
-        viewbox-height: 18;
-        stroke: Theme.text;
-        stroke-width: 1.5px;
-        fill: transparent;
-        commands: "M 2 8 L 2 10 M 5 5 L 5 13 M 8 7 L 8 11 M 11 3 L 11 15 M 14 6 L 14 12 M 17 8 L 17 10";
+        source: Icons.mixed-set;
+        colorize: Theme.text;
     }
     // Crate: an open box seen from the front, with its slats, or the icon
     // the DJ picked for it, in its color.
@@ -77,16 +62,11 @@ export component FolderIcon inherits Rectangle {
     // Playlist: lines of a running order with a note, so it reads apart
     // from a folder and from a crate's slatted box. Always this icon.
     if kind == 2: Rectangle {
-        Path {
+        Image {
             width: 18px;
             height: 18px;
-            viewbox-width: 18;
-            viewbox-height: 18;
-            stroke: Theme.text;
-            stroke-width: 1.6px;
-            stroke-line-cap: round;
-            fill: transparent;
-            commands: "M 2 4 L 11 4 M 2 8.5 L 11 8.5 M 2 13 L 7.5 13 M 14.5 13.5 L 14.5 3.5 L 17 5";
+            source: Icons.playlist;
+            colorize: Theme.text;
         }
         Rectangle {
             x: 10.6px;
@@ -132,23 +112,17 @@ export component FolderIcon inherits Rectangle {
     // In Prep: a half-filled circle, drawn, as fonts' ◐ differ (macOS
     // falls back to one that shows stacked bars).
     if kind == 11: Rectangle {
-        Path {
+        Image {
             width: 18px;
             height: 18px;
-            viewbox-width: 18;
-            viewbox-height: 18;
-            fill: Theme.stage-prep;
-            commands: "M 9 3 A 6 6 0 0 0 9 15 Z";
+            source: Icons.half-circle;
+            colorize: Theme.stage-prep;
         }
-        Path {
+        Image {
             width: 18px;
             height: 18px;
-            viewbox-width: 18;
-            viewbox-height: 18;
-            stroke: Theme.stage-prep;
-            stroke-width: 1.5px;
-            fill: transparent;
-            commands: "M 9 3 A 6 6 0 1 1 8.99 3 Z";
+            source: Icons.circle;
+            colorize: Theme.stage-prep;
         }
     }
     if kind != 1 && kind != 2 && kind != 6 && kind != 7 && kind != 9 && kind != 11 && kind != 12 && kind != 21 && kind != 14 && kind != 15 && kind != 16 && kind != 17 && kind != 18 && kind != 20 && kind != 24: Text {
@@ -209,26 +183,21 @@ component RailButton inherits Rectangle {
 // collection under Library, reload playlists under a streaming service.
 export component RefreshButton inherits Rectangle {
     in property <string> tip;
-    // Another icon in the same button, drawn in a 16-unit box; it doesn't
-    // spin when clicked.
-    in property <string> icon;
+    // Another icon in the same button; it doesn't spin when clicked.
+    in property <image> icon;
     callback activated();
     property <int> turns;
     width: 22px;
     height: 22px;
     border-radius: Theme.corner(5px);
     background: uta.has-hover ? Theme.n-2a2a2e : transparent;
-    Path {
+    Image {
         width: 14px;
         height: 14px;
-        viewbox-width: 16;
-        viewbox-height: 16;
-        stroke: uta.has-hover ? Theme.text : Theme.text-dim;
-        stroke-width: 1.5px;
-        fill: transparent;
-        transform-rotation: icon != "" ? 0deg : turns * 360deg;
+        colorize: uta.has-hover ? Theme.text : Theme.text-dim;
+        transform-rotation: icon.width > 0 ? 0deg : turns * 360deg;
         animate transform-rotation { duration: 700ms; easing: ease-in-out; }
-        commands: icon != "" ? icon : "M 13.5 6.5 A 5.8 5.8 0 0 0 2.6 6 M 2.5 9.5 A 5.8 5.8 0 0 0 13.4 10 M 13.6 2.5 L 13.6 6.5 L 9.6 6.5 M 2.4 13.5 L 2.4 9.5 L 6.4 9.5";
+        source: icon.width > 0 ? icon : Icons.refresh;
     }
     uta := TouchArea {
         mouse-cursor: pointer;
