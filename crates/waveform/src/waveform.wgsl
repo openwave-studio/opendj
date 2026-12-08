@@ -69,7 +69,7 @@ struct Params {
     look: vec4<f32>,                   // live instrument deck: x look (0 track, 1 lilac, 2 layers in look_color), y scope points (0 = none), z 1 = Notes view, w its bottom note
     look_color: vec4<f32>,             // the instrument's colour, for look 2
     scope: array<vec4<f32>, 64>,       // the scope right of the play line, oldest first, -1 to 1
-    look_extra: vec4<f32>,             // x: 1 = a backdrop behind the scope, fading down; y: 1 = scroll in whole pixels
+    look_extra: vec4<f32>,             // x: 1 = a backdrop behind the scope, fading down; y: 1 = scroll in whole pixels; z: 1 = the column textures hold this frame's columns, from column w
     phrase_key: array<vec4<u32>, 8>,   // the key after each phrase's name (as key_value), 0 = none
     key_at: array<vec4<f32>, 4>,       // each key label on its own, in slices
     key_value: array<vec4<u32>, 4>,    // glyphs (5 bits each, 0-9 digits, 10+ letters), count at bit 20, wheel number at 24
@@ -87,6 +87,14 @@ struct Params {
 // under each screen column (column x at x % DETAIL_ROW, x / DETAIL_ROW);
 // min > max where it isn't known yet.
 @group(0) @binding(4) var detail: texture_2d<f32>;
+// Scrolling: each column's summary and colour, worked out once a frame by
+// fs_columns before the picture is drawn (see `columns`). Column first + j
+// is at texel (j % ROW, j / ROW); `first` is look_extra.w.
+@group(1) @binding(0) var column_peak: texture_2d<f32>;
+@group(1) @binding(1) var column_rms: texture_2d<f32>;
+@group(1) @binding(2) var column_ink: texture_2d<f32>;
+// Columns the column textures hold: the widest view and a few either side.
+const COLUMNS: i32 = 10240;
 const ROW: u32 = 2048u;
 const DETAIL_ROW: i32 = 2048;
 
@@ -441,6 +449,9 @@ fn sample_level(lvl: u32, a: f32, b: f32) -> Slice {
 struct Columns {
     a: Slice,
     b: Slice,
+    // Each column's colour (wave_ink).
+    ink_a: vec4<f32>,
+    ink_b: vec4<f32>,
     t: f32,
     // Where column a starts and how wide a column is, in slices.
     start: f32,
@@ -451,13 +462,59 @@ fn columns(bin: f32) -> Columns {
     let w = p.bins_per_pixel;
     if (p.mode != 0u) {
         let s = sample_range(bin - 0.5 * w, bin + 0.5 * w);
-        return Columns(s, s, 0.0, bin - 0.5 * w, w);
+        let ink = wave_ink(s, bin);
+        return Columns(s, s, ink, ink, 0.0, bin - 0.5 * w, w);
     }
     let c = bin / w - 0.5;
     let i = floor(c);
+    if (p.look_extra.z > 0.5) {
+        // Worked out once for each column by fs_columns, rather than again
+        // for every pixel down it.
+        let ja = column_index(i);
+        let jb = column_index(i + 1.0);
+        let a = Slice(textureLoad(column_peak, ja, 0), textureLoad(column_rms, ja, 0));
+        let b = Slice(textureLoad(column_peak, jb, 0), textureLoad(column_rms, jb, 0));
+        var ink_a = textureLoad(column_ink, ja, 0);
+        var ink_b = textureLoad(column_ink, jb, 0);
+        if (p.style == 2u) {
+            // Mono's colour changes at the play position, within a column.
+            ink_a = wave_ink(a, bin);
+            ink_b = wave_ink(b, bin);
+        }
+        return Columns(a, b, ink_a, ink_b, c - i, i * w, w);
+    }
     let a = sample_range(i * w, (i + 1.0) * w);
     let b = sample_range((i + 1.0) * w, (i + 2.0) * w);
-    return Columns(a, b, c - i, i * w, w);
+    return Columns(a, b, wave_ink(a, bin), wave_ink(b, bin), c - i, i * w, w);
+}
+
+// Where column `i` is in the column textures.
+fn column_index(i: f32) -> vec2<i32> {
+    let j = clamp(i32(i - p.look_extra.w), 0, COLUMNS - 1);
+    return vec2<i32>(j % i32(ROW), j / i32(ROW));
+}
+
+struct ColumnOut {
+    @location(0) peak: vec4<f32>,
+    @location(1) rms: vec4<f32>,
+    @location(2) ink: vec4<f32>,
+};
+
+// One column of a scrolling view a pixel (see `columns`): its summary and
+// colour, for the picture drawn after it. Drawing every pixel down a
+// column worked these out again each time, the colour's look back for an
+// attack included, two hundred times over on a tall waveform.
+@fragment
+fn fs_columns(@builtin(position) frag: vec4<f32>) -> ColumnOut {
+    let j = floor(frag.x) + f32(ROW) * floor(frag.y);
+    let i = p.look_extra.w + j;
+    let w = p.bins_per_pixel;
+    let s = sample_range(i * w, (i + 1.0) * w);
+    var ink = vec4<f32>(0.0);
+    if (p.style != 2u) {
+        ink = wave_ink(s, (i + 0.5) * w);
+    }
+    return ColumnOut(s.peak, s.rms, ink);
 }
 
 // The play position the scrolling picture is drawn at: snapped so the
@@ -988,7 +1045,7 @@ fn live_look(base: vec3<f32>, s: Slice, d: f32, span: f32) -> vec3<f32> {
     return over(c, layers[2], fill(mids * 0.35, d) * 0.8);
 }
 
-fn wave(base: vec3<f32>, s: Slice, bin: f32, d: f32, span: f32) -> vec3<f32> {
+fn wave(base: vec3<f32>, s: Slice, ink: vec4<f32>, d: f32, span: f32) -> vec3<f32> {
     if (p.live == 1u && p.look.x > 0.5) {
         return live_look(base, s, d, span);
     }
@@ -996,7 +1053,6 @@ fn wave(base: vec3<f32>, s: Slice, bin: f32, d: f32, span: f32) -> vec3<f32> {
         return three_band(base, s, d, span);
     }
     // One solid shape (the RMS body, without a peak outline).
-    let ink = wave_ink(s, bin);
     let rms_h = shape(s) * span;
     return over(base, shaded(ink, d / max(rms_h, 1.0), bass_glare(s)), fill(rms_h, d));
 }
@@ -1021,8 +1077,7 @@ fn sample_height(v: f32) -> f32 {
 // about a third of a millisecond a pixel out) the line is drawn about three
 // pixels wide, so the wave reads as a solid stroke; closer in it stays a
 // thin line.
-fn detail_wave(base: vec3<f32>, s: Slice, bin: f32, x: f32, yy: f32, d: f32, span: f32, mm: vec2<f32>) -> vec3<f32> {
-    let ink = wave_ink(s, bin);
+fn detail_wave(base: vec3<f32>, s: Slice, ink: vec4<f32>, x: f32, yy: f32, d: f32, span: f32, mm: vec2<f32>) -> vec3<f32> {
     let lo = sample_height(mm.x) * span;
     let hi = sample_height(mm.y) * span;
     if (p.half == 1u) {
@@ -1267,19 +1322,19 @@ fn fs_main(@builtin(position) frag: vec4<f32>) -> @location(0) vec4<f32> {
                 color = mix(stem_layers(color, ha, -1.0, ta, d), stem_layers(color, hb, -1.0, tb, d), cols.t);
             }
         } else {
-            let summary = mix(wave(color, cols.a, bin, d, span), wave(color, cols.b, bin, d, span), cols.t);
+            let summary = mix(wave(color, cols.a, cols.ink_a, d, span), wave(color, cols.b, cols.ink_b, d, span), cols.t);
             // Zoomed right in, the real wave takes over from the summary.
             var real = summary;
             let k_detail = select(0.0, close_zoom(), p.detail > 0.5 && p.style != 1u);
             if (k_detail > 0.0) {
                 let mm = detail_at(x);
                 if (mm.x <= mm.y) {
-                    real = detail_wave(color, cols.a, bin, x, half_h - y, d, span, mm);
+                    real = detail_wave(color, cols.a, cols.ink_a, x, half_h - y, d, span, mm);
                     // Between pixels: blended with the next column's picture,
                     // as the summary is.
                     let mb = detail_at(x + 1.0);
                     if (cols.t > 0.0 && mb.x <= mb.y) {
-                        let rb = detail_wave(color, cols.b, bin, x + 1.0, half_h - y, d, span, mb);
+                        let rb = detail_wave(color, cols.b, cols.ink_b, x + 1.0, half_h - y, d, span, mb);
                         real = mix(real, rb, cols.t);
                     }
                 }
