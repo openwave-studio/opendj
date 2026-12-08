@@ -320,6 +320,7 @@ jobs:
         with:
           name: opendj-macos
           path: dist/opendj-macos.zip
+          retention-days: 7
 
   windows-app:
     if: github.event_name != 'pull_request' && github.event_name != 'merge_group'
@@ -369,3 +370,4 @@ jobs:
           path: |
             dist/*.zip
             dist/*-setup.exe
+          retention-days: 7

@@ -1040,8 +1040,8 @@ component JamMenuButton inherits Rectangle {
 
 // A row of the Jam list, 22 px as in a DAW's browser: an arrow that opens
 // an instrument's presets under it, a colour square for what plays, the
-// name, the plugin's format (or what is missing, in orange), the decks it
-// is on and its star. A preset sits in a little under its instrument.
+// name, the plugin's format (or an orange ! saying what is missing), the
+// decks it is on and its star. A preset sits in a little under its instrument.
 component JamRow inherits Rectangle {
     in property <LiveItem> item;
     in property <bool> selected;
@@ -1116,14 +1116,21 @@ component JamRow inherits Rectangle {
                     badge-label := Text { text: item.format; color: dim; font-size: 8px; font-weight: 700; }
                 }
             }
-            Text {
-                text: item.problem;
-                color: Theme.c-ff9f0a;
-                font-size: 11px;
-                vertical-alignment: center;
-                overflow: elide;
-                horizontal-stretch: 1;
+            // What's missing ("No input picked"), as an orange ! that
+            // says it on hover.
+            if item.problem != "": VerticalLayout {
+                alignment: center;
+                Rectangle {
+                    width: 13px;
+                    height: 13px;
+                    border-radius: 6.5px;
+                    background: Theme.c-ff9f0a;
+                    Text { text: "!"; color: Theme.n-101112; font-size: 10px; font-weight: 800; }
+                    problem-ta := TouchArea { }
+                    TipWatch { hovered: problem-ta.has-hover; pressed: problem-ta.pressed; title: item.problem; }
+                }
             }
+            Rectangle { horizontal-stretch: 1; }
         }
         // The formats a plugin is ticked in, on its row while selected.
         if selected && item.formats.length > 1: HorizontalLayout {
