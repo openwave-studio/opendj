@@ -57,6 +57,15 @@ for echoes and reverbs to ring out. Muted tracks, such as the
 Reference, are left out. Tracks with plug-ins are silent in an export for
 now.
 
+**File › Export DAWproject…** writes the Arrangement as a `.dawproject`
+file, which Bitwig Studio, Studio One and Cubase open. The tracks, clips
+(warped, looped and faded), volume and pan moves, tempo changes and
+locators go in, with the audio files packed inside so the one file is all
+you need to send. Plug-ins go in by name and load with their default
+sound if the other program has them. Built-in sounds and devices, such as
+the DJ Mixer's EQ and filter, can't go in; the status line lists what was
+left out.
+
 A recording without a control log (made before openDJ 0.8, or with its
 log deleted) opens as the mix on one track, with a locator for each
 track on its cue sheet.
