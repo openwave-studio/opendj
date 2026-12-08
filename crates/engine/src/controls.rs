@@ -182,9 +182,9 @@ pub(crate) struct DeckControls {
     /// beatloop_N_enabled lights, by loop size in beats.
     pub(crate) beatloop_lights: Vec<(f64, ControlHandle)>,
     pub(crate) pushes: Vec<Push>,
-    /// `[Instrument1],keyboard_pads`: the KEYBOARD pads play the instrument
-    /// rather than the deck.
-    pub(crate) instrument_pads: ControlHandle,
+    /// Each instrument's `keyboard_pads`: the KEYBOARD pads play that
+    /// instrument rather than the deck.
+    pub(crate) instrument_pads: [ControlHandle; crate::inputs::NUM_INSTRUMENTS],
     pub(crate) eq: [ControlHandle; 3],
     pub(crate) eq_kill: [ControlHandle; 3],
     pub(crate) filter: ControlHandle,
@@ -305,6 +305,9 @@ pub(crate) struct DeckControls {
     /// own): 0 none, else 1 + the input (see [`crate::inputs`]), so 1 the
     /// microphone, 2 the auxiliary input, 3 the instrument.
     pub(crate) live_input: ControlHandle,
+    /// The Session track it plays while `live_input` is
+    /// [`crate::inputs::SESSION_TRACK_LIVE`]: 0 none, else 1 + the track.
+    pub(crate) session_track: ControlHandle,
     /// The live input's trim before the channel, in dB (-12 to +24), for
     /// gear that comes in quiet (openDJ's own).
     pub(crate) live_trim: ControlHandle,
@@ -497,7 +500,9 @@ impl DeckControls {
                 })
                 .collect(),
             pushes: deck_pushes(reg, g),
-            instrument_pads: reg.toggle("[Instrument1]", "keyboard_pads"),
+            instrument_pads: std::array::from_fn(|n| {
+                reg.toggle(crate::inputs::instrument_group(n), "keyboard_pads")
+            }),
             eq: [1, 2, 3].map(|n| {
                 reg.create(
                     &eqg,
@@ -604,9 +609,10 @@ impl DeckControls {
                 "live_input",
                 0.0,
                 0.0,
-                crate::inputs::MIXER as f64,
+                crate::inputs::MAX_LIVE_INPUT as f64,
                 Behavior::Free,
             ),
+            session_track: reg.create(g, "session_track", 0.0, 0.0, 64.0, Behavior::Free),
             live_trim: reg.create(g, "live_trim", 0.0, -12.0, 24.0, Behavior::Linear),
             live_pan: reg.create(g, "live_pan", 0.0, -1.0, 1.0, Behavior::Linear),
             pitch: reg.create(g, "pitch", 0.0, -6.0, 6.0, Behavior::Linear),

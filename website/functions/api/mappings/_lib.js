@@ -207,7 +207,7 @@ export async function turnstile(env, token, request) {
   if (!env.TURNSTILE_SECRET) throw new HttpError(503, "The bot check isn't set up yet.");
   if (!token) throw new HttpError(400, "Complete the bot check first.");
   const form = new FormData();
-  form.set("secret", env.TURNSTILE_SECRET);
+  form.set("secret", String(env.TURNSTILE_SECRET).trim());
   form.set("response", token);
   const ip = request.headers.get("cf-connecting-ip");
   if (ip) form.set("remoteip", ip);
@@ -216,7 +216,12 @@ export async function turnstile(env, token, request) {
     body: form,
   });
   const out = await res.json().catch(() => ({}));
-  if (!out.success) throw new HttpError(400, "The bot check didn't pass. Try again.");
+  if (!out.success) {
+    const codes = (out["error-codes"] || []).join(", ");
+    // invalid-input-secret / missing-input-secret mean the server's key is wrong, not the visitor.
+    if (/secret/.test(codes)) throw new HttpError(503, `The bot check is set up wrong on the server (${codes}).`);
+    throw new HttpError(400, `The bot check didn't pass${codes ? ` (${codes})` : ""}. Try again.`);
+  }
 }
 
 // --- Validation (crates/mapping-wasm) ---

@@ -1,6 +1,7 @@
 //! Settings › Appearance: Dark, Light or Match system.
 //!
-//! Sets `Theme.light`, which every Theme colour reads, and the window's
+//! Sets `Theme.light` and every Theme colour from the token table
+//! (crates/skin/tokens.toml) for that appearance and the accent, and the window's
 //! native appearance so the title bar matches. Under Match system the
 //! computer's setting is followed, also when it changes while openDJ runs
 //! (winit's `ThemeChanged`, sent on macOS and Windows; elsewhere the
@@ -44,6 +45,9 @@ pub const SWATCHES: [(&str, u32); 8] = [
 ];
 /// The accent in use, `0xRRGGBB`, for colours drawn in Rust.
 static ACCENT: AtomicU32 = AtomicU32::new(LILAC);
+/// The accent picked in Settings, or [`NONE`] to follow the skin's.
+static PICKED: AtomicU32 = AtomicU32::new(NONE);
+const NONE: u32 = u32::MAX;
 /// In Settings order; the index is what's saved.
 pub const LABELS: [&str; 3] = ["Dark", "Light", "Match system"];
 const DARK: u8 = 0;
@@ -107,8 +111,102 @@ pub fn choose(app: &AppWindow, index: usize) {
 /// The computer switched between light and dark.
 pub fn system_changed(app: &AppWindow, theme: WindowTheme) {
     if MODE.load(Ordering::Relaxed) == SYSTEM {
-        app.global::<Theme>().set_light(theme == WindowTheme::Light);
+        set_light(app, theme == WindowTheme::Light);
     }
+}
+
+/// Dark or Light: the flag the .slint files read, and every Theme colour.
+fn set_light(app: &AppWindow, light: bool) {
+    app.global::<Theme>().set_light(light);
+    refresh_tokens(app);
+}
+
+/// Sets every Theme colour and style value from the token table for the
+/// appearance in use, the skin chosen for it (see `skins`) and the accent:
+/// the one picked in Settings, else the skin's, else lilac.
+pub fn refresh_tokens(app: &AppWindow) {
+    let theme = app.global::<Theme>();
+    let light = theme.get_light();
+    let tweak = crate::skins::tweak(light);
+    let mut over = tweak.over_scheme(&crate::skins::active(light).unwrap_or_default());
+    let skin_accent = over.base.remove("accent").map(to_u32);
+    let picked = PICKED.load(Ordering::Relaxed);
+    let v = if picked != NONE {
+        picked
+    } else {
+        skin_accent.unwrap_or(LILAC)
+    };
+    if ACCENT.swap(v, Ordering::Relaxed) != v {
+        crate::waves::accent_changed();
+        crate::wave_look::accent_changed();
+    }
+    theme.set_accent(rgb(v));
+    let mut colors = opendj_skin::resolve_with(opendj_skin::builtin(), light, rgb(v), &over);
+    opendj_skin::adjust(&mut colors, &tweak);
+    crate::skins::set_current(&colors);
+    crate::skin_icons::set(
+        &app.global::<crate::Icons>(),
+        &crate::skins::active_icons(light),
+    );
+    opendj_skin::apply_theme!(theme, colors);
+    let style = opendj_skin::resolve_style(&over.style);
+    opendj_skin::apply_style!(theme, style);
+    LOOK.set(Some(Look {
+        light,
+        accent: rgb(v),
+        colors,
+        style,
+    }));
+    LOOK_GEN.fetch_add(1, Ordering::Relaxed);
+    crate::skins::refresh_ui(app);
+}
+
+/// The look last set on the main window, for the app's other windows
+/// (mini player, karaoke): each has its own `Theme` global.
+#[derive(Clone)]
+struct Look {
+    light: bool,
+    accent: slint::Color,
+    colors: Vec<slint::Color>,
+    style: Vec<f32>,
+}
+
+thread_local! {
+    static LOOK: std::cell::RefCell<Option<Look>> = const { std::cell::RefCell::new(None) };
+}
+
+/// Goes up each time the main window's look changes.
+static LOOK_GEN: AtomicU32 = AtomicU32::new(0);
+
+/// Which look the main window has now; a window repaints when it moves.
+pub fn look_generation() -> u32 {
+    LOOK_GEN.load(Ordering::Relaxed)
+}
+
+/// Gives another window's `Theme` the main window's look: appearance,
+/// accent, skin colours and style.
+pub fn paint(theme: &Theme) {
+    let Some(look) = LOOK.with_borrow(|l| l.clone()) else {
+        return;
+    };
+    theme.set_light(look.light);
+    theme.set_accent(look.accent);
+    opendj_skin::apply_theme!(theme, look.colors);
+    opendj_skin::apply_style!(theme, look.style);
+}
+
+/// The look the phone remote pages follow: light or dark, and the accent
+/// (skins colour only the app's own windows).
+pub fn remote_look(app: &AppWindow) -> serde_json::Value {
+    let light = app.global::<Theme>().get_light();
+    let accent = format!("#{:06x}", ACCENT.load(Ordering::Relaxed) & 0xff_ffff);
+    json!({ "light": light, "accent": accent })
+}
+
+/// The accent picked in Settings, if any (else the skin's is used).
+pub fn picked_accent() -> Option<slint::Color> {
+    let v = PICKED.load(Ordering::Relaxed);
+    (v != NONE).then(|| rgb(v))
 }
 
 fn apply(app: &AppWindow) {
@@ -128,7 +226,7 @@ fn apply(app: &AppWindow) {
             }
         })
         .unwrap_or(m == LIGHT);
-    app.global::<Theme>().set_light(light);
+    set_light(app, light);
     app.global::<LayoutsUi>().set_appearance(m as i32);
 }
 
@@ -159,7 +257,7 @@ fn install_accent(app: &AppWindow) {
         ui.set_custom(c);
         ui.set_has_custom(true);
     }
-    let saved = parse_hex(&settings::string(ACCENT_KEY)).map_or(LILAC, to_u32);
+    let saved = parse_hex(&settings::string(ACCENT_KEY)).map(to_u32);
     set_accent(app, saved);
     let weak = app.as_weak();
     ui.on_chose(move |c, custom, save| {
@@ -177,20 +275,17 @@ fn install_accent(app: &AppWindow) {
     });
 }
 
-/// Shows `v` as the accent everywhere.
-fn set_accent(app: &AppWindow, v: u32) {
-    if ACCENT.swap(v, Ordering::Relaxed) != v {
-        crate::waves::accent_changed();
-        crate::wave_look::accent_changed();
-    }
-    app.global::<Theme>().set_accent(rgb(v));
-    app.global::<AccentUi>().set_hex(hex(v).into());
+/// Shows `v` as the accent everywhere; `None` follows the skin's accent.
+fn set_accent(app: &AppWindow, v: Option<u32>) {
+    PICKED.store(v.unwrap_or(NONE), Ordering::Relaxed);
+    refresh_tokens(app);
+    app.global::<AccentUi>().set_hex(hex(accent()).into());
 }
 
 /// A swatch or a colour from the picker (`custom`); saved when `save`, so a
 /// drag shows each step but writes the settings once, at its end.
 fn choose_accent(app: &AppWindow, v: u32, custom: bool, save: bool) {
-    set_accent(app, v);
+    set_accent(app, Some(v));
     let ui = app.global::<AccentUi>();
     if custom && !SWATCHES.iter().any(|&(_, s)| s == v) {
         ui.set_custom(rgb(v));
@@ -201,7 +296,14 @@ fn choose_accent(app: &AppWindow, v: u32, custom: bool, save: bool) {
     }
     if save {
         settings::set(ACCENT_KEY, json!(hex(v)));
+        crate::skins::set_tweak_accent(Some(rgb(v)));
     }
+}
+
+/// My tweaks' accent removed: the skin's accent shows again.
+pub fn clear_accent(app: &AppWindow) {
+    settings::set(ACCENT_KEY, json!(""));
+    set_accent(app, None);
 }
 
 /// A lilac shade (`0..=255` per channel) moved onto the accent, as

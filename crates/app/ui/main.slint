@@ -6,7 +6,7 @@ import { DownbeatIcon, GridEditIcon, GridEditorBar, GridEditorUi, StemsIcon, Ste
 import { StemsBar } from "stems_bar.slint";
 import { TourMark } from "tourmark.slint";
 import { Controls, ControlButton, VuMeter, ControlKnob, HoverTipView, HoverTip, KnobTipView, ViewSegment, SegmentLine, SegmentPill } from "controls.slint";
-import { Deck, DeckInfo, GridModePicker, PadsUi, EffectList, FxRow, FxTag, FxGroup, DeckActions, SmartCuesUi, PhraseView, PhraseTip, PhraseBars, PhraseBlock, BeatCounter, BeatCount, GrooveUi, GrooveKit, GrooveGenre, GrooveName } from "deck.slint";
+import { Deck, DeckInfo, GridModePicker, PadsUi, EffectList, FxRow, FxTag, FxGroup, DeckActions, CueNames, SmartCuesUi, PhraseView, PhraseTip, PhraseBars, PhraseBlock, BeatCounter, BeatCount, GrooveUi, GrooveKit, GrooveGenre, GrooveName } from "deck.slint";
 import { Mixer, ExternalMixer, AudioSettings, OutputRow, MixerMode, InputSettings, InputRow, ModeIcon } from "mixer.slint";
 import { MasterPanel, MicPanel, OnAirPanel, BroadcastState, BroadcastStation, AirTime } from "toppanels.slint";
 import { PlayerBar, PlayerDeck, PlayerMixer, TopSearch, QuickResults, QuickSearch, QuickRow } from "player.slint";
@@ -17,7 +17,9 @@ import { AppMenu, AppMenuButton } from "appmenu.slint";
 export { AppMenu, MenuEntry } from "appmenu.slint";
 export { LightEdit } from "controller_editor.slint";
 export { AccentUi } from "accent.slint";
+export { SkinsUi, SkinEntry, SkinLook, SkinSlot, SkinInspect, GallerySkin } from "skins.slint";
 export { Edition } from "edition.slint";
+export { Icons } from "icons.slint";
 import { Edition } from "edition.slint";
 import { PrepDeck, PrepUi } from "prep.slint";
 import { WaveZoom, ZoomBar, ZoomReadout } from "zoom.slint";
@@ -33,6 +35,7 @@ export { LayoutsUi, LayoutEntry } from "layouts.slint";
 import { CueList } from "cues.slint";
 import { LyricsUi, WaveLyrics, LyricsLane, WaveLine } from "lyrics.slint";
 import { TasksUi, TasksRing } from "tasks.slint";
+import { LiveBar } from "live_bar.slint";
 export { TasksUi, TaskRow, TaskWaiting } from "tasks.slint";
 import { NowPlayingUi } from "nowplaying.slint";
 import { DeckStrip, FourDeckBar } from "fourdeck.slint";
@@ -41,11 +44,13 @@ import { FxBar } from "fxbar.slint";
 import { FxDisplay, FxDisplayPanel } from "plugin_display.slint";
 export { FxDisplay }
 import { RemixUi } from "remix.slint";
-import { HardwareUi, HwPreset, InstrumentsUi, KnobLabel, LiveItem, ParamMatch, PresetItem, PresetUi } from "instruments.slint";
-import { Browser, BrowserPanels, Folder, TrackRow, SideRow, SideTab, SideTabs, RailOrder, DragGrip, TrackDrag, LibraryEdit, MoveTarget, SidelistUi, Choice, KeepGoingUi, UpNextUi, MenuListRow, MenuTag, StoreUi, StreamMatch, CatalogSearch, CatalogRow, WantedUi, FilesUi, AlbumsUi, AlbumTile, ColumnUi, ListColumn, ListCue, ListText, HealthUi, HealthCard, HealthStage, HealthLine, HealthArea, HealthHold, HealthStep, HealthChip, HealthReview, CleanupUi, CleanupRow, FixNamesUi, GenreRow, TagGroupCard, ListIssueRow, ListsUi, BuyUi, BuyGroup, BuyRow } from "library.slint";
+import { GuitarUi, HardwareUi, HwPreset, InstrumentSlotView, InstrumentsUi, KnobLabel, LiveItem, ParamMatch, PresetItem, PresetUi, SlotSwap } from "instruments.slint";
+import { Browser, BrowserPanels, Folder, TrackRow, SideRow, SideTab, SideTabs, RailOrder, DragGrip, TrackDrag, LibraryEdit, MoveTarget, SidelistUi, Choice, KeepGoingUi, UpNextUi, MenuListRow, MenuTag, StoreUi, StreamMatch, CatalogSearch, CatalogRow, WantedUi, FilesUi, AlbumsUi, AlbumTile, ColumnUi, ListColumn, ListCue, ListText, HealthUi, HealthCard, HealthStage, HealthLine, HealthArea, HealthHold, HealthStep, HealthChip, HealthReview, CleanupUi, CleanupRow, FixNamesUi, GenreRow, TagGroupCard, ListIssueRow, ListsUi, MatchUi, NotesUi, RequestRow, RequestsUi, BuyUi, BuyGroup, BuyRow } from "library.slint";
 import { Preferences, PreferencesOverlay, PrefItem, ImportWizard, PluginErrors, StorageUi, StoragePart } from "preferences.slint";
 import { UsbExport, UsbExportDialog } from "usb_export.slint";
 import { QuitDialog, QuitPrompt } from "quit.slint";
+import { InspectOverlay, SkinInspect } from "skins.slint";
+import { SlotSwapDialog } from "slot_swap.slint";
 export { QuitPrompt }
 import { StatsDialog, StatsPrompt } from "stats_consent.slint";
 export { StatsPrompt }
@@ -62,7 +67,8 @@ export { SamplerUi, SamplerPad, SamplePack, SampleChoice } from "sampler.slint";
 export { ColumnUi, ListColumn, ListCue, ListText }
 export { Tour, TourSetup }
 export { MapMode }
-export { SessionUi, SessionTrack, SessionSlot } from "session.slint";
+export { SessionUi, SessionTrack, SessionSlot, SessionRecent, SessionDevice, SessionKnob } from "session.slint";
+import { SessionUi } from "session.slint";
 export { PrepUi }
 export { CueList, CueRow } from "cues.slint";
 export { ChecklistUi, CheckRow } from "checklist.slint";
@@ -77,10 +83,11 @@ export { MixerMode, InputSettings, InputRow }
 export { BroadcastState, BroadcastStation }
 export { RemixUi }
 export { BrowserFocus, BrowserPane }
-export { HardwareUi, HwPreset, InstrumentsUi, KnobLabel, LiveItem, ParamMatch, PresetItem, PresetUi, Theme, Controls, DeckActions, SmartCuesUi, PhraseView, PhraseTip, PhraseBars, PhraseBlock, BeatCounter, BeatCount, GrooveUi, GrooveKit, GrooveGenre, GrooveName, AudioSettings, OutputRow, EffectList, FxRow, FxTag, FxGroup, KeyNotation, DeckInfo, Folder, TrackRow, SideRow, SideTab, SideTabs, RailOrder, BrowserPanels, TrackDrag, LibraryEdit, MoveTarget, SidelistUi, Choice, KeepGoingUi, UpNextUi, MenuListRow, MenuTag, StoreUi, StreamMatch, CatalogSearch, CatalogRow, WantedUi, FilesUi, AlbumsUi, AlbumTile, HealthUi, HealthCard, HealthStage, HealthLine, HealthArea, HealthHold, HealthStep, HealthChip, HealthReview, CleanupUi, CleanupRow, FixNamesUi, GenreRow, TagGroupCard, ListIssueRow, ListsUi, BuyUi, BuyGroup, BuyRow, Preferences, PrefItem, ImportWizard, PluginErrors, StorageUi, StoragePart, ControllerEditor, EditorRow, EditorPart, EditorPanel, EditorOption, EditorSetting, UsbExport }
+export { GuitarUi, HardwareUi, HwPreset, InstrumentSlotView, InstrumentsUi, SlotSwap, KnobLabel, LiveItem, ParamMatch, PresetItem, PresetUi, Theme, Controls, DeckActions, CueNames, SmartCuesUi, PhraseView, PhraseTip, PhraseBars, PhraseBlock, BeatCounter, BeatCount, GrooveUi, GrooveKit, GrooveGenre, GrooveName, AudioSettings, OutputRow, EffectList, FxRow, FxTag, FxGroup, KeyNotation, DeckInfo, Folder, TrackRow, SideRow, SideTab, SideTabs, RailOrder, BrowserPanels, TrackDrag, LibraryEdit, MoveTarget, SidelistUi, Choice, KeepGoingUi, UpNextUi, MenuListRow, MenuTag, StoreUi, StreamMatch, CatalogSearch, CatalogRow, WantedUi, FilesUi, AlbumsUi, AlbumTile, HealthUi, HealthCard, HealthStage, HealthLine, HealthArea, HealthHold, HealthStep, HealthChip, HealthReview, CleanupUi, CleanupRow, FixNamesUi, GenreRow, TagGroupCard, ListIssueRow, ListsUi, MatchUi, NotesUi, RequestRow, RequestsUi, BuyUi, BuyGroup, BuyRow, Preferences, PrefItem, ImportWizard, PluginErrors, StorageUi, StoragePart, ControllerEditor, EditorRow, EditorPart, EditorPanel, EditorOption, EditorSetting, UsbExport }
 
 import { ClockPill, FooterButton, FxButton, JogsButton, LayoutPill, MapBar, MasterPill, MicButton, OnAirButton, PadsButton, RecordButton, SlotButton, WaveformsButton } from "main_bars.slint";
 import { Waveform } from "wave_view.slint";
+import { Icons } from "icons.slint";
 export { MacroLanes } from "wave_view.slint";
 
 export component AppWindow inherits Window {
@@ -207,7 +214,7 @@ export component AppWindow inherits Window {
     // The slot under it: the grid editor, or the Stems bar (2-Deck).
     property <bool> slot-shown: (GridEditorUi.shown || (StemsUi.shown && !four)) && !prep && !player && !library-expanded;
     property <length> slot-height: GridEditorUi.shown ? (four ? 96px : 100px) : 58px;
-    property <length> other-rows: 52px + 1px + 1px + deck-rows + 1px + (fx-bar-shown ? fx-bar-height + 1px : 0px) + (slot-shown ? slot-height + 1px : 0px) + 1px + 36px;
+    property <length> other-rows: 52px + 1px + 1px + (live-bar.any ? 35px : 0px) + deck-rows + 1px + (fx-bar-shown ? fx-bar-height + 1px : 0px) + (slot-shown ? slot-height + 1px : 0px) + 1px + 36px;
     // A short window gives way in order: the waveforms step down first
     // (wave-level), keeping about five tracks in the library. When even the
     // lowest step leaves fewer than about three, 4-Deck's pads fold, then
@@ -275,6 +282,28 @@ export component AppWindow inherits Window {
     // The Player layout: one bar, no waveforms or FX bar.
     property <bool> player: layout == 1;
     property <bool> recording: Controls.value(Controls.resolve("[Recording]", "status"), Controls.tick) > 1;
+    // Which decks this layout shows, deck 1 first, for the Live Bar: 4-Deck
+    // all four, Player the deck its bar shows, Prep deck 1, the others (and
+    // any layout with the browser expanded) decks 1 and 2. A deck whose
+    // instrument the Jam source's plugin panel shows is on screen too.
+    property <[bool]> deck-shown: [deck-on-screen(0), deck-on-screen(1), deck-on-screen(2), deck-on-screen(3)];
+    pure function deck-on-screen(deck: int) -> bool {
+        (player ? deck == player-deck : four ? true : prep ? deck == 0 : deck < 2)
+            || (StoreUi.source == 12 && InstrumentsUi.panel-shown && InstrumentsUi.instrument-deck() == deck)
+    }
+    // A Live Bar chip clicked: a layout that shows the deck. Decks 3 and 4
+    // need 4-Deck; 1 and 2 show in 2-Deck. The browser folds back so the
+    // decks show.
+    function show-deck(deck: int) {
+        library-expanded = false;
+        if deck >= 2 || player || prep {
+            let to = deck >= 2 ? 2 : 0;
+            if layout != to {
+                layout = to;
+                layout-changed(to);
+            }
+        }
+    }
     // The compact row shows in 2-Deck Basic, 4-Deck and Prep while the footer
     // button has the library expanded (then with no waveforms).
     property <bool> compact: library-expanded && !player;
@@ -645,6 +674,20 @@ export component AppWindow inherits Window {
             // ⇧⌘M (Ctrl+Shift+M on Linux and Windows): the mini player.
             if (e.text == "m" || e.text == "M") && e.modifiers.control && e.modifiers.shift && !e.modifiers.alt && !Preferences.open {
                 mini-player();
+                return accept;
+            }
+            // ⌘S and ⇧⌘S (Ctrl+S, Ctrl+Shift+S): save the Session; ⌘O
+            // (Ctrl+O) opens one or a Live set.
+            if (e.text == "s" || e.text == "S") && e.modifiers.control && !e.modifiers.alt && !Preferences.open && SessionUi.open {
+                if e.modifiers.shift {
+                    SessionUi.save-as();
+                } else {
+                    SessionUi.save();
+                }
+                return accept;
+            }
+            if (e.text == "o" || e.text == "O") && e.modifiers.control && !e.modifiers.shift && !e.modifiers.alt && !Preferences.open {
+                SessionUi.open-set();
                 return accept;
             }
             // ⌘L (Ctrl+L): MIDI Map on and off.
@@ -1022,6 +1065,24 @@ export component AppWindow inherits Window {
                 }
                 Rectangle { height: slot-shown ? 1px : 0px; }
 
+                // The Live Bar, over the browser while it has something to
+                // show: what sounds but isn't on screen in this layout.
+                Rectangle {
+                    height: live-bar.any ? 34px : 0px;
+                    visible: live-bar.any;
+                    background: Theme.panel;
+                    live-bar := LiveBar {
+                        padding-left: 8px;
+                        padding-right: 8px;
+                        decks: decks;
+                        shown: deck-shown;
+                        jam-open: StoreUi.source == 12;
+                        session-width: BrowserPanels.side-widths[root.layout] - 16px;
+                        show-deck(deck) => { root.show-deck(deck); }
+                    }
+                }
+                Rectangle { height: live-bar.any ? 1px : 0px; }
+
                 browser := Browser {
                     layout: root.layout;
                     side-wanted => { side-panel-visible = true; }
@@ -1099,7 +1160,7 @@ export component AppWindow inherits Window {
                                 lit: !BrowserPanels.lists-hidden[root.layout];
                                 tip: self.lit ? "Hide Lists" : "Show Lists";
                                 // A window with its left panel.
-                                icon: "M 2 4 L 18 4 L 18 16 L 2 16 Z M 7.5 4 L 7.5 16 M 3.8 7 L 5.8 7 M 3.8 9.5 L 5.8 9.5 M 3.8 12 L 5.8 12";
+                                icon: Icons.lists-panel;
                                 clicked => {
                                     BrowserPanels.lists-hidden[root.layout] = !BrowserPanels.lists-hidden[root.layout];
                                     BrowserPanels.changed();
@@ -1109,10 +1170,9 @@ export component AppWindow inherits Window {
                                 y: 5px;
                                 lit: library-expanded;
                                 tip: library-expanded ? "Shrink Browser" : "Expand Browser";
-                                tip-body: "Also from a controller or key: expand_browser";
                                 // A screen with an arrow pointing up, or down to fold back.
-                                icon: "M 2 4 L 18 4 L 18 16 L 2 16 Z M 10 13 L 10 7 M 7 10 L 10 7 L 13 10";
-                                lit-icon: "M 2 4 L 18 4 L 18 16 L 2 16 Z M 10 7 L 10 13 M 7 10 L 10 13 L 13 10";
+                                icon: Icons.browser-expand;
+                                lit-icon: Icons.browser-shrink;
                                 clicked => { library-expanded = !library-expanded; }
                             }
                         }
@@ -1125,7 +1185,7 @@ export component AppWindow inherits Window {
                                 y: 5px;
                                 lit: side-panel-visible;
                                 // A list.
-                                icon: "M 6 5 L 18 5 M 6 10 L 18 10 M 6 15 L 18 15 M 2 5 L 3 5 M 2 10 L 3 10 M 2 15 L 3 15";
+                                icon: Icons.side-panel;
                                 clicked => { side-panel-visible = !side-panel-visible; }
                             }
                         }
@@ -1223,7 +1283,7 @@ export component AppWindow inherits Window {
                         width: action-text.preferred-width + 22px;
                         height: 26px;
                         background: action-touch.has-hover ? Theme.lilac.brighter(0.15) : Theme.lilac;
-                        border-radius: 13px;
+                        border-radius: Theme.corner(13px);
                         action-text := Text {
                             text: update-action;
                             color: Theme.f-000000;
@@ -1337,6 +1397,16 @@ export component AppWindow inherits Window {
         }
         // openDJ Lite's one-time question about usage stats.
         if StatsPrompt.open: StatsDialog {
+            width: root.width;
+            height: root.height;
+        }
+        // Which instrument a plug-in dropped on a deck swaps out.
+        if SlotSwap.open: SlotSwapDialog {
+            width: root.width;
+            height: root.height;
+        }
+        // Inspect skin, over the whole window.
+        if SkinInspect.on: InspectOverlay {
             width: root.width;
             height: root.height;
         }

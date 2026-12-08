@@ -62,8 +62,11 @@ mod dupe_scan;
 mod edition;
 mod file_drop;
 mod files;
+mod fm_algo;
+mod gallery;
 mod graphics;
 mod groove_box;
+mod guitar;
 mod hardware_synths;
 mod inbox;
 mod instrument_art;
@@ -71,6 +74,7 @@ mod instrument_knobs;
 mod instrument_midi;
 mod instrument_scope;
 mod instrument_seq;
+mod instrument_slots;
 mod instruments;
 mod karaoke_look;
 mod keep_going;
@@ -78,6 +82,7 @@ mod knob_label;
 mod lastfm;
 mod layouts;
 mod light_edit;
+mod links;
 mod list_picker;
 mod list_text;
 mod live_trace;
@@ -96,6 +101,8 @@ mod mixcloud;
 mod mixcloud_upload;
 mod mixer_keeper;
 mod mixer_picker;
+mod msgpack;
+mod nks;
 mod now_playing;
 mod now_playing_view;
 mod osc;
@@ -116,11 +123,15 @@ mod sample_store;
 mod sampler;
 mod sandbox;
 mod scrobble;
+mod secondary_click;
 mod session;
+mod session_decks;
 mod settings;
 mod shortcuts;
 mod shutdown;
 mod single_instance;
+mod skin_icons;
+mod skins;
 mod sleep_timer;
 mod smooth;
 mod sound_scan;
@@ -146,6 +157,7 @@ mod usage;
 mod vocal_pass;
 mod wall_clock;
 mod wave_look;
+mod wave_quality;
 mod wave_samples;
 mod waveform_height;
 mod waveform_zoom;
@@ -637,16 +649,19 @@ const LAST_LAYOUT: i32 = LITE_LAYOUT;
 /// Whether `layout` is one the menu and controllers offer: Prep and
 /// 2-Deck Basic only while they are offered.
 fn layout_offered(layout: i32) -> bool {
-    if edition::LITE {
-        return layout == 0;
-    }
     (0..=LAST_LAYOUT).contains(&layout)
         && (layout != PREP_LAYOUT || PREP_OFFERED)
         && (layout != LITE_LAYOUT || LITE_OFFERED)
 }
 
-/// `[ChannelN],live_input` for a deck playing the instrument plugin.
-const INSTRUMENT_INPUT: f64 = 3.0;
+/// The instrument slot (0 for `[Instrument1]`) a deck playing
+/// `[ChannelN],live_input` `live` shows: 3, then 12 to 14 (1 + the engine's
+/// input).
+fn instrument_slot(live: f64) -> Option<usize> {
+    [3.0, 12.0, 13.0, 14.0]
+        .iter()
+        .position(|&v| v == live.round())
+}
 /// Each deck's colour (Theme.deck1 to deck4 in theme.slint), as RGBA, for
 /// the marks on a live deck's waveform.
 const DECK_COLORS: [[f32; 4]; NUM_DECKS] = [
@@ -700,6 +715,11 @@ fn main() {
         list_controls();
         return;
     }
+    // `opendj skin validate …`: checks a skin, needs no library or window.
+    if std::env::args().nth(1).as_deref() == Some("skin") {
+        let args: Vec<String> = std::env::args().skip(2).collect();
+        std::process::exit(skins::command(&args));
+    }
     // `opendj search …`, `opendj mcp`: library commands, run headless
     // before the single-instance check, so they work beside a running app.
     if let Some(command) = std::env::args()
@@ -710,14 +730,15 @@ fn main() {
     }
     // Before the log opens: a second openDJ would start a new log over the
     // running one's, then fight it for the audio interface.
-    if !single_instance::check() {
+    // `opendj://skin/…` links wait in the inbox for the running openDJ.
+    if !links::early() || !single_instance::check() {
         return;
     }
     diagnostics::install();
     // Picked before the window opens, from what happened last time.
     let graphics = Rc::new(graphics::choose(settings::config_dir().as_deref()));
     if let Err(e) = run(graphics.clone()) {
-        diagnostics::startup_failed(&e, graphics.pending());
+        diagnostics::startup_failed(&e, graphics.pending(), graphics.drawn());
         std::process::exit(1);
     }
 }
@@ -864,17 +885,32 @@ fn run(graphics: Rc<graphics::Choice>) -> Result<(), Box<dyn std::error::Error>>
         // openDJ Lite hides what its sandbox can't run (no remote, mic or
         // Link in the top bar and MASTER panel).
         app.global::<Edition>().set_lite(edition::LITE);
-        // Dark, Light or Match system, as last picked.
+        // Dark, Light or Match system, as last picked, in the skin chosen
+        // for it.
+        skins::install();
         appearance::install(&app);
+        skins::install_ui(&app);
+        links::install(&app);
         list_text::install(&app);
         let theme_app = app.as_weak();
+        // Control-click opens right-click menus on a Mac.
+        let mut control_click = secondary_click::ControlClick::default();
         app.window().on_winit_window_event(move |window, event| {
             file_drop.window_event(window, event);
+            if control_click.window_event(window, event) == EventResult::PreventDefault {
+                return EventResult::PreventDefault;
+            }
             // Moved to a screen with another scale: the interface scale
             // goes back on top of it.
             if let slint::winit_030::winit::event::WindowEvent::ScaleFactorChanged { .. } = event {
                 if let Some(app) = theme_app.upgrade() {
                     ui_scale::screen_changed(&app);
+                }
+            }
+            // Back in front: a skin edited meanwhile shows.
+            if let slint::winit_030::winit::event::WindowEvent::Focused(true) = event {
+                if let Some(app) = theme_app.upgrade() {
+                    skins::focus_gained(&app);
                 }
             }
             if let slint::winit_030::winit::event::WindowEvent::ThemeChanged(theme) = event {
@@ -953,7 +989,8 @@ fn run(graphics: Rc<graphics::Choice>) -> Result<(), Box<dyn std::error::Error>>
     presets::install(&app, engine.clone(), registry.clone());
     instrument_knobs::install(&app, engine.clone());
     let _hardware_synths = hardware_synths::install(&app, engine.clone(), registry.clone());
-    let _knob_page = instrument_knobs::follow_page(&app, &registry);
+    guitar::install(&app, engine.clone(), registry.clone());
+    fm_algo::install(&app);
     let _preset_keys = presets::follow_controllers(&app);
     instrument_seq::install(&app, registry.clone());
     let groove_keeper = RefCell::new(groove_box::Keeper::new(&registry));
@@ -988,6 +1025,7 @@ fn run(graphics: Rc<graphics::Choice>) -> Result<(), Box<dyn std::error::Error>>
         track_end::load();
         quit_prompt::load();
         wave_look::load();
+        wave_quality::load();
         wave_look::install(&app);
         let app_weak = app.as_weak();
         vocal_pass::start(move || {
@@ -1269,6 +1307,7 @@ fn run(graphics: Rc<graphics::Choice>) -> Result<(), Box<dyn std::error::Error>>
         opendj_controllers::jog_feel::set_feel(&key, feel);
     }
     opendj_controllers::routing::load_deck_choices(settings::controller_decks());
+    opendj_controllers::browse::load_chosen_categories(settings::controller_kinds());
     // Controllers with screens (the DDJ-FLX10's jogs) draw the decks' waveforms.
     {
         let loaded = engine.loaded_tracks();
@@ -1330,11 +1369,18 @@ fn run(graphics: Rc<graphics::Choice>) -> Result<(), Box<dyn std::error::Error>>
                 .collect()
         });
     }
-    // MIDI keyboards (devices with no mapping) play the Instrument input.
+    // MIDI keyboards (devices with no mapping) play the instrument of the
+    // deck they follow or are pinned to.
     if let Some(c) = &controllers {
-        let notes = engine.note_input();
-        c.set_note_sink(Some(std::sync::Arc::new(move |data| {
-            if let Ok(mut n) = notes.lock() {
+        let notes: Vec<_> = (0..opendj_engine::NUM_DECKS)
+            .map(|n| engine.note_input(n))
+            .collect();
+        c.set_note_sink(Some(std::sync::Arc::new(move |n, data| {
+            // While the Session shows in Jam, they play its picked track.
+            if session::play_keys(data) {
+                return;
+            }
+            if let Some(Ok(mut n)) = notes.get(n).map(|n| n.lock()) {
                 n.send(data);
             }
         })));
@@ -1342,13 +1388,13 @@ fn run(graphics: Rc<graphics::Choice>) -> Result<(), Box<dyn std::error::Error>>
     // The instrument deck's pitch bend and mod wheel strips.
     {
         let ui = app.global::<InstrumentsUi>();
-        let notes = engine.note_input();
+        let notes = engine.note_input(0);
         ui.on_bend(move |v| {
             if let Ok(mut n) = notes.lock() {
                 n.send(instruments::bend_message(v));
             }
         });
-        let notes = engine.note_input();
+        let notes = engine.note_input(0);
         ui.on_modwheel(move |v| {
             if let Ok(mut n) = notes.lock() {
                 n.send(instruments::modwheel_message(v));
@@ -1396,15 +1442,28 @@ fn run(graphics: Rc<graphics::Choice>) -> Result<(), Box<dyn std::error::Error>>
     // device that shouldn't is easy to spot (Settings › Controllers turns it
     // off or gives it a deck).
     let _midi_from = instrument_midi::install(&app, controllers.clone());
-    // The instrument's notes and scope, for the deck playing it.
+    // Each instrument's notes and scope, for the deck playing it.
+    instrument_slots::install(&app);
+    instrument_scope::install(&app);
     let instrument_timer = slint::Timer::default();
     {
-        let (weak, view) = (app.as_weak(), engine.instrument_view());
-        let mut last_held = u128::MAX;
-        let mut quiet = false;
-        let mut last_choice = (false, false, instrument_scope::Style::Smooth);
-        let mut scope = instrument_scope::Scope::default();
-        instrument_scope::install(&app);
+        struct Shown {
+            view: std::sync::Arc<opendj_engine::InstrumentView>,
+            held: u128,
+            quiet: bool,
+            choice: (bool, bool, instrument_scope::Style),
+            scope: instrument_scope::Scope,
+        }
+        let weak = app.as_weak();
+        let mut shown: Vec<Shown> = (0..instrument_slots::SLOTS)
+            .map(|n| Shown {
+                view: engine.instrument_view(n),
+                held: u128::MAX,
+                quiet: false,
+                choice: (false, false, instrument_scope::Style::Smooth),
+                scope: instrument_scope::Scope::default(),
+            })
+            .collect();
         instrument_timer.start(
             slint::TimerMode::Repeated,
             Duration::from_millis(40),
@@ -1413,38 +1472,49 @@ fn run(graphics: Rc<graphics::Choice>) -> Result<(), Box<dyn std::error::Error>>
                     return;
                 };
                 let ui = app.global::<InstrumentsUi>();
-                let held = view.held();
-                if held != last_held {
-                    last_held = held;
-                    let keys: Vec<bool> = (36..84).map(|n| held >> n & 1 == 1).collect();
-                    ui.set_held(slint::ModelRc::from(keys.as_slice()));
-                }
                 let (freq, post) = (ui.get_scope_freq(), ui.get_scope_post());
                 let style = instrument_scope::Style::from_index(ui.get_scope_style());
-                view.set_post(post);
-                let silent = view.scope().iter().all(|&(lo, hi)| lo == 0.0 && hi == 0.0);
-                let choice = (freq, post, style);
-                if silent && quiet && choice == last_choice && (!freq || scope.settled()) {
-                    return;
+                for (n, s) in shown.iter_mut().enumerate() {
+                    let held = s.view.held();
+                    if held != s.held {
+                        s.held = held;
+                        let keys: Vec<bool> = (36..84).map(|k| held >> k & 1 == 1).collect();
+                        instrument_slots::update(&app, n, |v| {
+                            v.held = slint::ModelRc::from(keys.as_slice());
+                        });
+                    }
+                    s.view.set_post(post);
+                    let silent = s
+                        .view
+                        .scope()
+                        .iter()
+                        .all(|&(lo, hi)| lo == 0.0 && hi == 0.0);
+                    let choice = (freq, post, style);
+                    if silent && s.quiet && choice == s.choice && (!freq || s.scope.settled()) {
+                        continue;
+                    }
+                    s.quiet = silent;
+                    s.choice = choice;
+                    let frame = if freq {
+                        s.scope
+                            .spectrum(&instrument_scope::spectrum_db(&s.view), style)
+                    } else {
+                        s.scope.wave(&s.view.wave())
+                    };
+                    instrument_slots::update(&app, n, |v| {
+                        v.scope = frame.fill.into();
+                        v.scope_line = frame.line.into();
+                    });
                 }
-                quiet = silent;
-                last_choice = choice;
-                let frame = if freq {
-                    scope.spectrum(&instrument_scope::spectrum_db(&view), style)
-                } else {
-                    scope.wave(&view.wave())
-                };
-                ui.set_scope(frame.fill.into());
-                ui.set_scope_line(frame.line.into());
             },
         );
     }
     let players_timer = slint::Timer::default();
     {
         let (weak, engine) = (app.as_weak(), engine.clone());
-        let mut param_names: Vec<String> = Vec::new();
-        let mut page_names: Vec<String> = Vec::new();
-        let mut knobs = Default::default();
+        let mut param_names: Vec<Vec<String>> = vec![Vec::new(); instrument_slots::SLOTS];
+        let mut page_names: Vec<Vec<String>> = vec![Vec::new(); instrument_slots::SLOTS];
+        let mut knobs = vec![Default::default(); instrument_slots::SLOTS];
         players_timer.start(
             slint::TimerMode::Repeated,
             Duration::from_millis(500),
@@ -1465,21 +1535,27 @@ fn run(graphics: Rc<graphics::Choice>) -> Result<(), Box<dyn std::error::Error>>
                 if ui.get_playing_from().as_str() != name {
                     ui.set_playing_from(name.into());
                 }
-                let names = engine.instrument_parameters();
-                if names != param_names {
-                    let model: Vec<slint::SharedString> =
-                        names.iter().map(|n| n.as_str().into()).collect();
-                    ui.set_param_names(slint::ModelRc::from(model.as_slice()));
-                    param_names = names;
+                for n in 0..instrument_slots::SLOTS {
+                    let names = engine.instrument_parameters(n);
+                    if names != param_names[n] {
+                        let model: Vec<slint::SharedString> =
+                            names.iter().map(|n| n.as_str().into()).collect();
+                        instrument_slots::update(&app, n, |v| {
+                            v.param_names = slint::ModelRc::from(model.as_slice());
+                        });
+                        param_names[n] = names;
+                    }
+                    let pages = engine.instrument_pages(n);
+                    if pages != page_names[n] {
+                        let model: Vec<slint::SharedString> =
+                            pages.iter().map(|n| n.as_str().into()).collect();
+                        instrument_slots::update(&app, n, |v| {
+                            v.page_names = slint::ModelRc::from(model.as_slice());
+                        });
+                        page_names[n] = pages;
+                    }
+                    instrument_knobs::show(&app, &engine, n, &mut knobs[n]);
                 }
-                let pages = engine.instrument_pages();
-                if pages != page_names {
-                    let model: Vec<slint::SharedString> =
-                        pages.iter().map(|n| n.as_str().into()).collect();
-                    ui.set_page_names(slint::ModelRc::from(model.as_slice()));
-                    page_names = pages;
-                }
-                instrument_knobs::show(&app, &engine, &mut knobs);
             },
         );
     }
@@ -1814,13 +1890,17 @@ fn run(graphics: Rc<graphics::Choice>) -> Result<(), Box<dyn std::error::Error>>
         let decks = decks.clone();
         let loaded = loaded.clone();
         let mut live = engine.take_live_waves().map(live_trace::LiveTraces::new);
-        let instrument = engine.instrument_view();
+        let instruments: Vec<_> = (0..instrument_slots::SLOTS)
+            .map(|n| engine.instrument_view(n))
+            .collect();
         let mut steps = engine.take_groove_hits().map(step_lanes::StepLanes::new);
         let mut grooves = Some(std::array::from_fn(|d| {
             step_lanes::GrooveHandles::new(&registry, d)
         }));
         let mut knobs = Some(macro_lanes::KnobHandles::new(&registry));
         let mut paging = paging::Paging::new(&registry);
+        // When the last frame started drawing, for Low quality's 60 Hz.
+        let frame_started = std::cell::Cell::new(None::<Instant>);
         app.window()
             .set_rendering_notifier(move |state, api| match (state, api) {
                 (
@@ -1833,6 +1913,20 @@ fn run(graphics: Rc<graphics::Choice>) -> Result<(), Box<dyn std::error::Error>>
                         info.name, info.backend, info.device_type, info.driver, info.driver_info
                     );
                     diagnostics::set_graphics(format!("{} ({:?})", info.name, info.backend));
+                    wave_quality::set_adapter(
+                        &info.name,
+                        info.device_type == opendj_waveform::wgpu::DeviceType::Cpu,
+                    );
+                    graphics::watch(device);
+                    graphics::test_loss(device);
+                    // Set up again after the GPU was lost: what feeds the
+                    // displays comes over from the last device's.
+                    if let Some(old) = gpu.borrow_mut().take() {
+                        live = old.live;
+                        steps = old.steps;
+                        grooves = Some(old.grooves);
+                        knobs = Some(old.knobs);
+                    }
                     let renderer = WaveformRenderer::new(device, queue);
                     let make = |mode| WaveformView::new(device, mode, 1, 1);
                     *gpu.borrow_mut() = Some(Gpu {
@@ -1849,7 +1943,7 @@ fn run(graphics: Rc<graphics::Choice>) -> Result<(), Box<dyn std::error::Error>>
                         frame_timer: Default::default(),
                         frame_stats: Default::default(),
                         live: live.take(),
-                        instrument: instrument.clone(),
+                        instruments: instruments.clone(),
                         steps: steps.take(),
                         grooves: grooves.take().expect("groove handles"),
                         knobs: knobs.take().expect("knob handles"),
@@ -1864,6 +1958,7 @@ fn run(graphics: Rc<graphics::Choice>) -> Result<(), Box<dyn std::error::Error>>
                 }
                 (slint::RenderingState::BeforeRendering, _) => {
                     ui_load::render_start();
+                    frame_started.set(Some(Instant::now()));
                     let mut gpu = gpu.borrow_mut();
                     let (Some(app), Some(gpu)) = (app_weak.upgrade(), gpu.as_mut()) else {
                         return;
@@ -1886,19 +1981,47 @@ fn run(graphics: Rc<graphics::Choice>) -> Result<(), Box<dyn std::error::Error>>
                         scale,
                         frame_timer,
                         clocks,
-                        || format!("{}, {}", ui_load::take_report(), paging.report()),
+                        || {
+                            format!(
+                                "{}, {}, quality {:?}",
+                                ui_load::take_report(),
+                                paging.report(),
+                                wave_quality::quality()
+                            )
+                        },
                     );
                 }
                 (slint::RenderingState::AfterRendering, _) => {
-                    ui_load::render_end();
+                    let took = ui_load::render_end();
                     // The first frame is on screen: these graphics work here.
                     graphics.drew();
+                    let gpu = gpu.borrow();
+                    let moving = gpu.as_ref().is_some_and(|g| g.moving);
+                    let now = Instant::now();
+                    if let Some(took) = took {
+                        wave_quality::frame_drawn(took, moving, now);
+                    }
                     // While a deck moves, draw again as soon as the display
                     // can show it, rather than on the UI timer, which beats
                     // against the display's refresh and makes motion uneven.
-                    let moving = gpu.borrow().as_ref().is_some_and(|g| g.moving);
-                    if let (true, Some(app)) = (moving, app_weak.upgrade()) {
-                        app.window().request_redraw();
+                    // At Low quality on a fast display, a 60 Hz frame later.
+                    let (true, Some(app)) = (moving, app_weak.upgrade()) else {
+                        return;
+                    };
+                    let refresh = gpu.as_ref().and_then(|g| g.frame_timer.refresh_hz());
+                    let wait = frame_started
+                        .get()
+                        .and_then(|last| wave_quality::next_frame_in(last, now, refresh));
+                    match wait {
+                        Some(wait) => {
+                            let app_weak = app_weak.clone();
+                            slint::Timer::single_shot(wait, move || {
+                                if let Some(app) = app_weak.upgrade() {
+                                    app.window().request_redraw();
+                                }
+                            });
+                        }
+                        None => app.window().request_redraw(),
                     }
                 }
                 _ => {}
@@ -2133,6 +2256,19 @@ fn run(graphics: Rc<graphics::Choice>) -> Result<(), Box<dyn std::error::Error>>
                 // The newest alert shows for a while; a click closes it.
                 if let Some(message) = alert_engine.take_alerts().pop() {
                     app.set_alert(message.into());
+                    alert_until.set(Some(Instant::now() + ALERT_SECONDS));
+                } else if let Some((device, target)) =
+                    opendj_controllers::browse::take_switches().pop()
+                {
+                    // A controller switched what its browse knob moves.
+                    app.set_alert(
+                        format!(
+                            "{} now browses {}.",
+                            short_port_name(&device),
+                            target.describe()
+                        )
+                        .into(),
+                    );
                     alert_until.set(Some(Instant::now() + ALERT_SECONDS));
                 } else if alert_until.get().is_some_and(|t| Instant::now() >= t) {
                     alert_until.set(None);
@@ -2454,7 +2590,20 @@ fn run(graphics: Rc<graphics::Choice>) -> Result<(), Box<dyn std::error::Error>>
     // The DJ's interface scale, once the window knows its screen.
     ui_scale::install(&app, first_run);
     fit_to_screen(&app);
-    app.run()?;
+    // A GPU lost while openDJ runs (a driver reset, say) ends Slint's event
+    // loop; the window then starts its graphics again on a new device and
+    // the loop runs on, the audio playing throughout.
+    let mut recovery = graphics::Recovery::default();
+    loop {
+        match app.run() {
+            Ok(()) => break,
+            Err(e) if recovery.should_restart(&e, graphics_choice.drawn(), Instant::now()) => {
+                eprintln!("graphics: {e}");
+                recovery.restart(app.window())?;
+            }
+            Err(e) => return Err(e.into()),
+        }
+    }
     // The window's handlers still hold the engine and the controllers, so
     // nothing here is dropped until the very end of the process, when
     // Windows has already ended the other threads: a driver let go of then

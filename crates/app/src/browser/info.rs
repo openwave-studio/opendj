@@ -59,6 +59,8 @@ const FILE_TAB: i32 = 2;
 pub(super) struct InfoState {
     /// 0 the selected track, 1 deck A, 2 deck B.
     pub(super) subject: i32,
+    /// The side panel shows the Tags tab, not Info.
+    pub(super) tags_side: bool,
     /// The library's copy of the track shown, and where it is in `library`.
     pub(super) shown: Option<(usize, Arc<Track>)>,
     fields: Rc<VecModel<InfoLine>>,
@@ -107,6 +109,7 @@ impl InfoState {
         let (picked_tx, picked_rx) = mpsc::channel();
         Self {
             subject: 0,
+            tags_side: false,
             shown: None,
             fields: Rc::new(VecModel::default()),
             cover_job: None,
@@ -1003,6 +1006,18 @@ impl Browser {
         ui.on_save_cover(move |i| w(&|b| b.save_cover(i.max(0) as usize)));
     }
 
+    /// The fields shown: the tag fields on the Tags tab; on the Info tab,
+    /// Track or File (Tags has its own tab now).
+    fn shown_info_tab(&self) -> i32 {
+        if self.info.tags_side {
+            TAGS_TAB
+        } else if self.info.tab == TAGS_TAB {
+            TRACK_TAB
+        } else {
+            self.info.tab
+        }
+    }
+
     /// Where in `library` the track the Info tab shows is.
     fn info_index(&self) -> Option<usize> {
         self.info.shown.as_ref().map(|(i, _)| *i)
@@ -1021,8 +1036,14 @@ impl Browser {
 
     /// Keeps the Info tab up to date; called every frame.
     pub(super) fn poll_info(&mut self, app: &AppWindow, tab: usize) {
-        if tab != INFO_TAB {
+        let on_tags = tab == TAGS_SIDE_TAB;
+        if tab != INFO_TAB && !on_tags {
             return;
+        }
+        // The Tags tab shows Info's tag fields on their own.
+        if on_tags != self.info.tags_side {
+            self.info.tags_side = on_tags;
+            self.refresh_info(app);
         }
         let subject = self.info_subject(app);
         let now = subject.map(|i| (i, self.library[i].clone()));
@@ -1135,7 +1156,7 @@ impl Browser {
     pub(super) fn refresh_info(&mut self, app: &AppWindow) {
         let ui = app.global::<TrackInfo>();
         ui.set_subject(self.info.subject);
-        ui.set_tab(self.info.tab);
+        ui.set_tab(self.shown_info_tab());
         let edited: Vec<bool> = (TRACK_TAB..=FILE_TAB)
             .map(|tab| {
                 self.info
@@ -1173,7 +1194,7 @@ impl Browser {
                 f.edited = true;
             }
         }
-        let fields = shown_fields(fields, self.info.tab);
+        let fields = shown_fields(fields, self.shown_info_tab());
         self.show_info_fields(fields);
     }
 
@@ -1303,7 +1324,7 @@ impl Browser {
                 many_fields(&tracks, &self.info.pending, self.camelot, writable_files),
                 self.list_fields(),
             ),
-            self.info.tab,
+            self.shown_info_tab(),
         );
         self.show_info_fields(fields);
     }

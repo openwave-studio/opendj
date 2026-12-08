@@ -47,6 +47,16 @@ pub struct Controller {
     rows: ScriptRows,
     /// HID: the last input report, to skip repeats.
     repeats: Repeats,
+    /// Its kind (see [`crate::browse::Category`]) and the mapping's own.
+    kind: crate::browse::Category,
+    own_kind: crate::browse::Category,
+    /// The mapping file a kind picked in the Controller Editor is kept
+    /// under, once [`Self::kind_from`] names it.
+    kind_file: Option<String>,
+    /// [`crate::browse::chosen_generation`] when the kind was last looked at.
+    kind_seen: u64,
+    /// The browse target at the last poll, to say when it changes.
+    browsing: Option<crate::browse::Target>,
 }
 
 /// The device an HID mapping talks to when there is none (a test, or the
@@ -232,8 +242,8 @@ impl Controller {
         device: Option<Rc<dyn Io>>,
     ) -> Result<Self, String> {
         let host = Rc::new(RefCell::new(Host::new(registry, name.to_string())));
-        host.borrow()
-            .start_browsing(crate::browse::Category::of(&mapping, name));
+        let own_kind = crate::browse::Category::of(&mapping, name);
+        host.borrow().start_browsing(own_kind);
         if mapping.is_hid() {
             host.borrow_mut().hid = Some(HidLink {
                 io: device.unwrap_or_else(|| Rc::new(NoDevice)),
@@ -306,9 +316,14 @@ impl Controller {
             outputs,
             resend_at: Some(Instant::now() + RESEND_AFTER),
             debug: std::env::var_os("OPENDJ_MIDI_DEBUG").is_some(),
-            layers: ([false; 2], 0),
+            layers: ([false; 2], 0, 0),
             rows,
             repeats: Repeats::default(),
+            kind: own_kind,
+            own_kind,
+            kind_file: None,
+            kind_seen: crate::browse::chosen_generation(),
+            browsing: None,
         };
         let id = serde_str(&c.name);
         for p in c.prefixes.clone() {
@@ -505,7 +520,14 @@ impl Controller {
             } else {
                 ((other as u32) << 7) | value as u32
             };
-            (joint as f64 / 128.0).min(127.0)
+            let v = (joint as f64 / 128.0).min(127.0);
+            // `invert` turns a 14-bit fader round too (a tempo fader whose
+            // top is its lowest value).
+            if input.options.has(Options::INVERT) {
+                127.0 - v
+            } else {
+                v
+            }
         } else if opcode == 0xE0 {
             ((((value as u32) << 7) | control as u32) as f64 / 128.0).min(127.0)
         } else {
@@ -556,8 +578,57 @@ impl Controller {
     }
 
     /// Runs timers, scratching, connection callbacks and LED outputs.
+    /// Takes the kind picked for the mapping in `file` (its Mixxx mapping's
+    /// file name), if the DJ picked one, and keeps following it.
+    pub fn kind_from(&mut self, file: &str) {
+        self.kind_file = Some(file.to_string());
+        let want = crate::browse::chosen_category(file).unwrap_or(self.own_kind);
+        if want != self.kind {
+            self.kind = want;
+            // A device plugged in again keeps its target; a new one starts
+            // where its kind starts.
+            if self.host.borrow().fresh_browsing() {
+                self.host.borrow().set_browse_target(want.browse_target());
+            }
+        }
+        crate::browse::set_running_category(&self.name, Some(self.kind));
+        self.browsing = Some(self.host.borrow().browse_target());
+    }
+
+    /// Its kind.
+    pub fn kind(&self) -> crate::browse::Category {
+        self.kind
+    }
+
+    /// A kind picked in the Controller Editor while it runs: it moves to
+    /// where that kind starts browsing.
+    fn follow_kind(&mut self) {
+        let generation = crate::browse::chosen_generation();
+        if generation == self.kind_seen {
+            return;
+        }
+        self.kind_seen = generation;
+        let Some(file) = &self.kind_file else {
+            return;
+        };
+        let want = crate::browse::chosen_category(file).unwrap_or(self.own_kind);
+        if want != self.kind {
+            self.kind = want;
+            self.host.borrow().set_browse_target(want.browse_target());
+            crate::browse::set_running_category(&self.name, Some(want));
+        }
+    }
+
     pub fn poll(&mut self, now: Instant) {
+        self.follow_kind();
         self.host.borrow().step_browse_target();
+        // Switched by a button, a script or a new kind: say so (not at
+        // start, nor while it's only being read in the editor).
+        let browsing = self.host.borrow().browse_target();
+        if self.browsing.is_some_and(|t| t != browsing) && self.kind_file.is_some() {
+            crate::browse::note_switch(&self.name, browsing);
+        }
+        self.browsing = Some(browsing);
         self.host.borrow_mut().refresh_shift();
         self.rows.shift = self.host.borrow().shift;
         self.host.borrow_mut().process_scratch(now);
@@ -668,6 +739,7 @@ impl Controller {
     /// and lets go of any deck this controller still holds by its jog.
     pub fn shutdown(&mut self) {
         crate::pickup::forget_port(&self.name);
+        crate::browse::set_running_category(&self.name, None);
         for p in self.prefixes.clone() {
             if self.script.has_function(&format!("{p}.shutdown")) {
                 self.script.eval(&format!("{p}.shutdown()"));

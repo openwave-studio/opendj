@@ -344,6 +344,9 @@ impl AudioPlugins {
     /// The folders looked through: the system's usual ones until the DJ
     /// changes the list.
     pub fn folders(&self) -> Vec<PathBuf> {
+        if crate::edition::LITE {
+            return Vec::new();
+        }
         if settings::load()[FOLDERS].is_array() {
             settings::paths(FOLDERS)
         } else {
@@ -371,7 +374,13 @@ impl AudioPlugins {
 
     fn found(&self, keep: fn(&Descriptor) -> bool) -> Vec<Found> {
         let mut out = Vec::new();
-        for f in &self.catalog.files {
+        // openDJ Lite: Audio Units only (see `default_folders`).
+        let files = if crate::edition::LITE {
+            &[][..]
+        } else {
+            &self.catalog.files[..]
+        };
+        for f in files {
             let format = if is_vst3(&f.path) { "VST3" } else { "CLAP" };
             for d in f.found.iter().filter(|d| keep(d)) {
                 let file = f.path.clone();
@@ -530,13 +539,17 @@ impl AudioPlugins {
             .collect()
     }
 
-    /// The ticked instruments, in the instrument picker's order.
+    /// The ticked instruments, in the instrument picker's order, after
+    /// openDJ's own (always there, so not in Settings' list).
     pub fn chosen_instruments(&self) -> Vec<Found> {
         let shown = self.shown();
-        self.instruments()
-            .into_iter()
-            .filter(|f| shown.contains(&f.key))
-            .collect()
+        let mut out = builtins(Descriptor::is_instrument);
+        out.extend(
+            self.instruments()
+                .into_iter()
+                .filter(|f| shown.contains(&f.key)),
+        );
+        out
     }
 
     /// Hands the ticked effects to the engine and the FX lists, after the
@@ -602,6 +615,18 @@ impl AudioPlugins {
             app.global::<EffectList>()
                 .set_instruments(ModelRc::new(VecModel::from(names)));
             crate::instruments::show_plugins(&app, &instruments, &list_names(&instruments));
+            crate::instruments::show_effects(
+                &app,
+                chosen
+                    .iter()
+                    .map(|f| crate::instruments::Effect {
+                        key: f.key.clone(),
+                        name: f.name.clone(),
+                        maker: f.vendor.clone(),
+                        format: f.format.to_string(),
+                    })
+                    .collect(),
+            );
             refresh_picker(&app);
         }
     }
@@ -954,6 +979,29 @@ fn pd_patches(folder: &Path, keep: fn(&Descriptor) -> bool) -> Vec<Found> {
     out
 }
 
+/// openDJ's own instruments that `keep` accepts: openDJ FM.
+fn builtins(keep: fn(&Descriptor) -> bool) -> Vec<Found> {
+    use opendj_engine::plugins::fm;
+    let d = Descriptor {
+        id: fm::ID.into(),
+        name: fm::NAME.into(),
+        vendor: "openDJ".into(),
+        version: String::new(),
+        features: vec!["instrument".into(), "synthesizer".into()],
+    };
+    if !keep(&d) {
+        return Vec::new();
+    }
+    vec![Found {
+        key: format!("builtin:{}", fm::ID),
+        name: d.name,
+        vendor: d.vendor,
+        format: "openDJ",
+        plugin: Plugin::Builtin { id: fm::ID.into() },
+        features: d.features,
+    }]
+}
+
 /// The names to show in a chooser: a plugin ticked in more than one format
 /// says which, as in "Pro-Q 3 · VST3".
 fn list_names(list: &[Found]) -> Vec<String> {
@@ -1015,10 +1063,15 @@ fn is_plugin(path: &Path) -> bool {
         .is_some_and(|e| e.eq_ignore_ascii_case("vst3") || e.eq_ignore_ascii_case("clap"))
 }
 
-/// The usual plugin folders on this system.
+/// The usual plugin folders on this system. None in openDJ Lite: the App
+/// Sandbox can't load VST3 or CLAP files, so Lite asks only for the Audio
+/// Units the system lists.
 fn default_folders() -> Vec<PathBuf> {
     let home = std::env::var_os("HOME").map(PathBuf::from);
     let mut out = Vec::new();
+    if crate::edition::LITE {
+        return out;
+    }
     if cfg!(target_os = "macos") {
         for kind in ["CLAP", "VST3"] {
             out.push(PathBuf::from(format!("/Library/Audio/Plug-Ins/{kind}")));

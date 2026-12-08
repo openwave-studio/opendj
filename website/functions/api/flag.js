@@ -1,4 +1,4 @@
-// POST /api/flag {kind: "mapping"|"comment", id, reason}: report something
+// POST /api/flag {kind: "mapping"|"comment"|"skin"|"skin_comment", id, reason}: report something
 // to the maintainers. One report per user and item.
 
 import { HttpError, body, db, handle, json, now, requireUser, spend, text } from "./mappings/_lib.js";
@@ -6,8 +6,8 @@ import { HttpError, body, db, handle, json, now, requireUser, spend, text } from
 export const onRequestPost = handle(async ({ request, env }) => {
   const user = await requireUser(request, env);
   const b = await body(request);
-  const table = { mapping: "mappings", comment: "comments" }[b.kind];
-  if (!table) throw new HttpError(400, "Report a mapping or a comment.");
+  const table = { mapping: "mappings", comment: "comments", skin: "skins", skin_comment: "skin_comments" }[b.kind];
+  if (!table) throw new HttpError(400, "Report a mapping, a skin or a comment.");
   const reason = text(b.reason, 500);
   if (!reason) throw new HttpError(400, "Say what's wrong.");
   const d = db(env);

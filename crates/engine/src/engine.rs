@@ -25,8 +25,8 @@ use crate::effects::{
 use crate::gridfit::GridMode;
 use crate::groove::{pick_source, GrooveBox};
 use crate::inputs::{
-    Ducker, Input, InputFeed, Routing, AUXILIARIES, INSTRUMENT, MICROPHONE, MIXER, NUM_INPUTS,
-    SESSION,
+    Ducker, Input, InputFeed, Routing, AUXILIARIES, INSTRUMENT, INSTRUMENTS, MICROPHONE, MIXER,
+    NUM_INPUTS, SESSION, SESSION_LIVE, SESSION_TRACK_LIVE,
 };
 use crate::key::{self, Key};
 use crate::keyshift::{transpose_factor, KeyShifter, MAX_RATE};
@@ -919,6 +919,7 @@ impl Engine {
             live_trim: 1.0,
             live_pan: 0.0,
             side_before_live: None,
+            pads_instrument: 0,
             auto_trim: AutoTrim::default(),
             eq_gains: [1.0; 3],
             pregain: 1.0,
@@ -1413,7 +1414,11 @@ impl Engine {
             if live > 0 && live != self.live_seen[deck] {
                 self.grooves[deck].c.enabled.set_bool(false);
                 for other in (0..NUM_DECKS).filter(|&k| k != deck) {
-                    if self.decks[other].live_input() == live {
+                    // Decks share the Session's lanes, one track each.
+                    let same = live != SESSION_TRACK_LIVE
+                        || self.decks[other].c.session_track.get()
+                            == self.decks[deck].c.session_track.get();
+                    if self.decks[other].live_input() == live && same {
                         self.decks[other].c.live_input.set(0.0);
                         self.live_seen[other] = 0;
                     }
@@ -1431,7 +1436,11 @@ impl Engine {
                 }
                 // An untouched trim is set from what it first plays; the
                 // Mixer's strips have trims of their own.
-                if d.c.live_trim.get() == 0.0 && live != MIXER {
+                if d.c.live_trim.get() == 0.0
+                    && live != MIXER
+                    && live != SESSION_LIVE
+                    && live != SESSION_TRACK_LIVE
+                {
                     d.auto_trim.arm();
                 } else {
                     d.auto_trim.disarm();
@@ -2095,20 +2104,32 @@ impl Engine {
         self.fx.take_plugin_link()
     }
 
-    /// The hardware synth's MIDI thread's queues, for
-    /// [`crate::hardware_synth::start`]; there is one, taken once.
-    pub fn take_hardware_link(&mut self) -> Option<crate::hardware_synth::HardwareLink> {
-        self.fx.take_hardware_link()
+    /// Each instrument's hardware synth MIDI thread's queues, for
+    /// [`crate::hardware_synth::start`]; taken once.
+    pub fn take_hardware_links(&mut self) -> Option<Vec<crate::hardware_synth::HardwareLink>> {
+        self.fx.take_hardware_links()
     }
 
-    /// What the Instrument input plays, for its deck to show.
-    pub fn instrument_view(&self) -> std::sync::Arc<crate::effects::InstrumentView> {
-        self.fx.instrument_view()
+    /// The app's handle to each instrument's guitar capture and cabinet.
+    pub fn guitars(&self) -> Vec<crate::guitar::Guitar> {
+        crate::inputs::INSTRUMENTS
+            .iter()
+            .map(|&i| {
+                self.inputs[i]
+                    .guitar_handle()
+                    .expect("every instrument input has a guitar rig")
+            })
+            .collect()
     }
 
-    /// Where notes for the Instrument input come in; there is one, taken once.
-    pub fn take_note_input(&mut self) -> Option<crate::effects::NoteInput> {
-        self.fx.take_note_input()
+    /// What instrument `n` plays, for its deck to show.
+    pub fn instrument_view(&self, n: usize) -> std::sync::Arc<crate::effects::InstrumentView> {
+        self.fx.instrument_view(n)
+    }
+
+    /// Where notes for instrument `n` come in; taken once.
+    pub fn take_note_input(&mut self, n: usize) -> Option<crate::effects::NoteInput> {
+        self.fx.take_note_input(n)
     }
 
     /// Stops every playing deck, where it is.
@@ -2401,7 +2422,18 @@ impl Engine {
                 0
             }
         });
-        let live_on = source_on.map(|v| if v == MIXER { 0 } else { v });
+        // 1 + the input each deck plays on its own (the Session's
+        // `SESSION_LIVE` too), 0 for none or the Mixer.
+        let live_on = source_on.map(|v| crate::inputs::live_input_source(v).map_or(0, |i| i + 1));
+        // Decks playing one Session track each, from the Session's lanes,
+        // and the track each wants (the Session gets the wish with this
+        // buffer and plays it from the next).
+        let lane_on = source_on.map(|v| v == SESSION_TRACK_LIVE);
+        let wants: [Option<usize>; NUM_DECKS] = std::array::from_fn(|i| {
+            let t = self.decks[i].c.session_track.get().round() as usize;
+            (lane_on[i] && t > 0).then(|| t - 1)
+        });
+        self.inputs[SESSION].want_lanes(wants);
         // Decks playing the Mixer: the auxiliary channels summed, each
         // strip at its own level (one deck at a time, see `live_inputs`).
         let mixer_on = source_on.map(|v| v == MIXER);
@@ -2423,8 +2455,19 @@ impl Engine {
         // The instrument plugin gets its block now and plays while the decks
         // are worked out below; the inputs render once that is done.
         self.fx.set_heard_at(self.link.heard_at);
+        // A deck's KEYBOARD pads play the instrument it plays, or the first
+        // one while it plays none.
+        let pads_play: [usize; NUM_DECKS] =
+            std::array::from_fn(|d| match live_on[d].checked_sub(1) {
+                Some(i) if crate::inputs::instrument_number(i).is_some() => i,
+                _ => INSTRUMENT,
+            });
+        for (d, &p) in self.decks.iter_mut().zip(&pads_play) {
+            d.pads_instrument = crate::inputs::instrument_number(p).unwrap_or(0);
+        }
         for (i, input) in self.inputs.iter_mut().enumerate() {
             input.set_master_key(master_key);
+            input.set_pad_decks(pads_play.map(|p| p == i));
             let on_deck = live_on.contains(&(i + 1)) || looper_in.contains(&(i + 1));
             input.start(frames, &mut self.fx, input_target(i), on_deck);
         }
@@ -3012,6 +3055,7 @@ impl Engine {
         }
         for (i, wave) in self.live_waves.iter_mut().enumerate() {
             if live_on[i] == 0
+                && !lane_on[i]
                 && !mixer_on[i]
                 && !groove_on[i]
                 && !looper_on[i]
@@ -3138,8 +3182,13 @@ impl Engine {
                 }
                 // The Mixer's strips with FX off, kept apart (see below).
                 let mut dry = None;
-                if live_on[i] > 0 || mixer_on[i] {
-                    let x = if mixer_on[i] {
+                if live_on[i] > 0 || mixer_on[i] || lane_on[i] {
+                    let x = if lane_on[i] {
+                        self.inputs[SESSION].lanes[i]
+                            .get(f)
+                            .copied()
+                            .unwrap_or([0.0; 2])
+                    } else if mixer_on[i] {
                         // The strips after their trim, effects, pan and
                         // fader: the deck's own trim, EQ, filter and fader
                         // act on the sums, the Mixer's master; its effect
@@ -3169,6 +3218,7 @@ impl Engine {
                 // A live deck's sound for its waveform, after the trim and
                 // before the EQ, as a track's waveform shows the track.
                 if live_on[i] > 0
+                    || lane_on[i]
                     || mixer_on[i]
                     || groove_on[i]
                     || looper_on[i]
@@ -3191,7 +3241,7 @@ impl Engine {
                 if !external {
                     s = d.sculpt.process(s);
                 }
-                if live_on[i] > 0 || mixer_on[i] || looper_on[i] {
+                if live_on[i] > 0 || lane_on[i] || mixer_on[i] || looper_on[i] {
                     s = d.live_limiter.process(s);
                 }
                 if let Some(x) = dry {
@@ -3213,9 +3263,11 @@ impl Engine {
             };
             self.fx.process_blocks(&mut blocks);
         }
-        // The instrument's scope can follow its deck after the effects.
-        if let Some(i) = (0..NUM_DECKS).find(|&i| live_on[i] == crate::inputs::INSTRUMENT + 1) {
-            self.fx.show_instrument_deck(&deck_buf[i][..frames]);
+        // Each instrument's scope can follow its deck after the effects.
+        for (n, &input) in INSTRUMENTS.iter().enumerate() {
+            if let Some(i) = (0..NUM_DECKS).find(|&i| live_on[i] == input + 1) {
+                self.fx.show_instrument_deck(n, &deck_buf[i][..frames]);
+            }
         }
         let preview_main = self.preview.on_main();
         // The Mixer's dry strips join its deck after the deck's effects.
@@ -3292,7 +3344,7 @@ impl Engine {
             };
             // The auxiliary inputs, the instrument and the Session play
             // with the music.
-            for input in [INSTRUMENT, SESSION].into_iter().chain(AUXILIARIES) {
+            for input in INSTRUMENTS.into_iter().chain([SESSION]).chain(AUXILIARIES) {
                 let inp = &self.inputs[input];
                 let a = inp.buf[f];
                 // A Mixer strip is in its deck's sound instead.

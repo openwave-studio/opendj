@@ -114,7 +114,9 @@ const PARTS: i32 = 15;
 pub const AUDIO_PAGE: i32 = 0;
 const DECKS_PAGE: i32 = 1;
 const MIXER_PAGE: i32 = 2;
-const APPEARANCE_PAGE: i32 = 3;
+/// Settings › Appearance, for opening it from elsewhere (Theme is its
+/// first tab).
+pub const APPEARANCE_PAGE: i32 = 3;
 /// Settings › Library, for opening it from elsewhere.
 pub const LIBRARY_PAGE: i32 = 4;
 /// Settings › Sources, for opening it from elsewhere.
@@ -150,10 +152,13 @@ pub const STAGES_TAB: usize = 0;
 /// Audio › Broadcast.
 const BROADCAST_TAB: usize = 3;
 
-/// Whether this build has part `p`: openDJ Lite has no Sources, scrobbling,
-/// Plugins or Broadcast.
+/// Whether this build has part `p`: openDJ Lite has no Sources, scrobbling
+/// or Broadcast, and Plugins only when built with `lite-au`.
 fn part_offered(p: i32) -> bool {
-    !crate::edition::LITE || !matches!(p, SOURCES | PLAYER | AUDIO_PLUGINS | BROADCAST)
+    if p == AUDIO_PLUGINS {
+        return crate::edition::PLUGINS;
+    }
+    !crate::edition::LITE || !matches!(p, SOURCES | PLAYER | BROADCAST)
 }
 
 /// A page's tabs, each with the parts it shows and the part's own tab. A
@@ -258,8 +263,8 @@ const NOTE: i32 = 6;
 const HEADING: i32 = 7;
 const SEGMENTED: i32 = 8;
 const TEXT: i32 = 9;
-/// A controller: its mapping menu, with Edit (when `action` is set) and
-/// Remove beside it.
+/// A controller: its name, a green light and Connected (or what stops
+/// it) and Configure (`value` its label), pressing id + "#configure".
 const CONTROLLER: i32 = 10;
 const SHORTCUT: i32 = 11;
 /// A tick box, indented by `chosen`; `value` "some" shows a folder partly
@@ -295,6 +300,8 @@ const ROOM_EQ: i32 = 24;
 /// The accent color's swatches and picker (see accent.slint); picks go
 /// straight to appearance.rs through AccentUi.
 const ACCENT: i32 = 25;
+/// The skins for each appearance and the Skins folder (skins.slint).
+const SKINS: i32 = 26;
 /// The Manage menu's clean-ups, in its order.
 const STORAGE_ACTIONS: [&str; 5] = [
     "Clear analysis cache…",
@@ -743,6 +750,8 @@ pub struct Prefs {
     /// pressed and the pick row shows; the instrument whose Remove was
     /// pressed, waiting for a second press.
     open_instrument: Option<String>,
+    /// The controller whose settings show under its row (its Configure).
+    open_controller: Option<String>,
     adding_instrument: bool,
     removing_instrument: Option<String>,
     /// The MIDI ports as last shown there (see
@@ -883,6 +892,7 @@ impl Prefs {
             behind_services,
             open_source: None,
             open_instrument: None,
+            open_controller: None,
             adding_instrument: false,
             removing_instrument: None,
             instrument_ports: 0,
@@ -1564,53 +1574,6 @@ fn folder_list(
     }
 }
 
-/// A small outline of a controller for its row on Settings › Controllers,
-/// as Path commands in a 100 × 60 box: its picture's panels and controls
-/// when openDJ has one for the mapping, else a generic two-deck shape.
-fn controller_outline(mapping_file: Option<&str>) -> String {
-    use std::fmt::Write;
-    let Some(layout) = mapping_file.and_then(opendj_controllers::layout::Layout::for_file) else {
-        return "M 6 10 L 94 10 L 94 50 L 6 50 Z M 20 18 A 12 12 0 1 1 19.99 18 Z \
-                M 80 18 A 12 12 0 1 1 79.99 18 Z M 46 18 L 46 42 M 54 18 L 54 42"
-            .to_string();
-    };
-    let (w, h) = (layout.width.max(1.0), layout.height.max(1.0));
-    let scale = (100.0 / w).min(60.0 / h);
-    let (ox, oy) = ((100.0 - w * scale) / 2.0, (60.0 - h * scale) / 2.0);
-    let mut out = String::new();
-    let rect = |out: &mut String, x: f32, y: f32, rw: f32, rh: f32| {
-        let (x0, y0) = (ox + x * scale, oy + y * scale);
-        let (x1, y1) = (x0 + rw * scale, y0 + rh * scale);
-        let _ = write!(
-            out,
-            "M {x0:.1} {y0:.1} L {x1:.1} {y0:.1} L {x1:.1} {y1:.1} L {x0:.1} {y1:.1} Z "
-        );
-    };
-    for p in &layout.panels {
-        rect(&mut out, p[0], p[1], p[2], p[3]);
-    }
-    for p in &layout.parts {
-        if p.round {
-            let r = p.w.min(p.h) * scale / 2.0;
-            let (cx, cy) = (
-                ox + (p.x + p.w / 2.0) * scale,
-                oy + (p.y + p.h / 2.0) * scale,
-            );
-            let _ = write!(
-                out,
-                "M {:.1} {:.1} A {r:.1} {r:.1} 0 1 1 {:.1} {:.1} Z ",
-                cx,
-                cy - r,
-                cx - 0.01,
-                cy - r
-            );
-        } else {
-            rect(&mut out, p.x, p.y, p.w, p.h);
-        }
-    }
-    out.trim_end().to_string()
-}
-
 /// What an imported library is called in its list: the folder its file is
 /// in, as the app's own folder ("VirtualDJ"), or the file's name.
 fn library_name(p: &Path) -> String {
@@ -1857,7 +1820,7 @@ fn open_dialog(prompt: &str, folder: bool, picked: impl FnOnce(PathBuf) + Send +
 
 /// The path picked in the system's dialog, or `None` if it was cancelled.
 #[cfg(windows)]
-fn system_dialog(prompt: &str, folder: bool) -> Option<PathBuf> {
+pub(crate) fn system_dialog(prompt: &str, folder: bool) -> Option<PathBuf> {
     let dialog = rfd::FileDialog::new().set_title(prompt);
     if folder {
         dialog.pick_folder()
@@ -1868,7 +1831,7 @@ fn system_dialog(prompt: &str, folder: bool) -> Option<PathBuf> {
 
 /// The path picked in the system's dialog, or `None` if it was cancelled.
 #[cfg(not(windows))]
-fn system_dialog(prompt: &str, folder: bool) -> Option<PathBuf> {
+pub(crate) fn system_dialog(prompt: &str, folder: bool) -> Option<PathBuf> {
     let output = if cfg!(target_os = "macos") {
         let what = if folder { "folder" } else { "file" };
         std::process::Command::new("osascript")

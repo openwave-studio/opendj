@@ -10,6 +10,7 @@ import { WaveHeight } from "wave_height.slint";
 import { WaveLook } from "wave_look.slint";
 import { WaveLyrics, LyricsLane, WaveLine } from "lyrics.slint";
 import { InstrumentsUi } from "instruments.slint";
+import { Icons } from "icons.slint";
 
 // An instrument deck's large waveform: its view and look, and its macro
 // lanes (its knobs drawn as lines, 2-Deck Basic only, a colour each).
@@ -47,7 +48,7 @@ component MacroLabel inherits HorizontalLayout {
         width: 7px;
         height: 7px;
         y: (parent.height - self.height) / 2;
-        border-radius: 1px;
+        border-radius: Theme.corner(1px);
         background: moved ? tint : tint.with-alpha(0.35);
     }
     if name != "": Text {
@@ -166,10 +167,11 @@ export component Waveform inherits Rectangle {
     // deck keeps its step lanes.)
     property <bool> groove: deck >= 0 && Controls.value(Controls.resolve("[Groove" + (deck + 1) + "]", "enabled"), Controls.tick) > 0;
     property <bool> live-knobs: deck >= 0 && !groove && Controls.value(duration-index, Controls.tick) <= 0
-        && InstrumentsUi.live(deck) == 3;
+        && InstrumentsUi.is-instrument(InstrumentsUi.live(deck));
+    property <int> inst: max(0, InstrumentsUi.slot-of(InstrumentsUi.live(deck)));
     property <int> live-view: live-knobs ? MacroLanes.view[deck] : 0;
     property <bool> macros: live-view == 1;
-    property <int> page: InstrumentsUi.knob-page;
+    property <int> page: InstrumentsUi.knob-page(inst);
     background: Theme.well;
     clip: true;
     Image { width: parent.width; height: parent.height; source: source; image-fit: fill; }
@@ -245,8 +247,8 @@ export component Waveform inherits Rectangle {
             y: i * parent.height / 8;
             height: parent.height / 8;
             width: parent.width;
-            name: InstrumentsUi.param-names[page * 8 + i];
-            value: Controls.value(Controls.resolve("[Instrument1]", "parameter" + (page * 8 + i + 1)), Controls.tick);
+            name: InstrumentsUi.slots[inst].param-names[page * 8 + i];
+            value: Controls.value(Controls.resolve(InstrumentsUi.group-of(inst), "parameter" + (page * 8 + i + 1)), Controls.tick);
             tint: MacroLanes.colors[i];
             moved: MacroLanes.moved[i];
         }
@@ -301,7 +303,7 @@ export component Waveform inherits Rectangle {
             ]: Rectangle {
                 height: 24px;
                 background: zta.has-hover && item.enabled ? Theme.panel-raised.brighter(0.3) : transparent;
-                border-radius: 4px;
+                border-radius: Theme.corner(4px);
                 Text {
                     x: 10px;
                     text: item.text;
@@ -350,7 +352,7 @@ export component Waveform inherits Rectangle {
                 padding-bottom: 2px;
                 for b in [{ text: "−", by: -1 }, { text: "", by: 0 }, { text: "+", by: 1 }]: Rectangle {
                     property <bool> enabled: b.by < 0 ? WaveHeight.level > 1 : b.by > 0 ? WaveHeight.level < WaveHeight.steps : false;
-                    border-radius: 4px;
+                    border-radius: Theme.corner(4px);
                     background: b.by == 0 ? transparent : hta.has-hover && enabled ? Theme.panel-raised.brighter(0.3) : Theme.panel-raised.brighter(0.12);
                     Text {
                         text: b.by == 0 ? WaveHeight.level : b.text;
@@ -382,7 +384,7 @@ export component Waveform inherits Rectangle {
                 for item[i] in ["Lilac", "Instrument color"]: Rectangle {
                     height: 24px;
                     background: lta.has-hover ? Theme.panel-raised.brighter(0.3) : transparent;
-                    border-radius: 4px;
+                    border-radius: Theme.corner(4px);
                     Text {
                         x: 10px;
                         text: item;
@@ -410,7 +412,7 @@ export component Waveform inherits Rectangle {
             if live-knobs: Rectangle {
                 height: 24px;
                 background: bta.has-hover ? Theme.panel-raised.brighter(0.3) : transparent;
-                border-radius: 4px;
+                border-radius: Theme.corner(4px);
                 Text {
                     x: 10px;
                     text: "Scope fade";
@@ -451,7 +453,7 @@ export component Waveform inherits Rectangle {
                 for n in [2, 3, 4]: Rectangle {
                     property <bool> on: MacroLanes.octaves[deck] == n;
                     width: 22px;
-                    border-radius: 4px;
+                    border-radius: Theme.corner(4px);
                     background: on ? Theme.accent : ota.has-hover ? Theme.panel-raised.brighter(0.3) : Theme.panel-raised.brighter(0.12);
                     Text {
                         text: n;
@@ -473,19 +475,15 @@ export component Waveform inherits Rectangle {
         y: parent.height - self.height - 5px;
         width: 24px;
         height: 22px;
-        border-radius: 5px;
+        border-radius: Theme.corner(5px);
         background: pta.pressed ? Theme.control-pressed : pta.has-hover ? Theme.s-000000c0 : transparent;
         // A pencil, point down to the left.
-        Path {
+        Image {
             width: 14px;
             height: 14px;
-            viewbox-width: 16;
-            viewbox-height: 16;
-            stroke: grid-open ? Theme.accent : Theme.text;
-            stroke-width: 1.4px;
-            fill: transparent;
             opacity: grid-open || pta.has-hover ? 1 : 0.4;
-            commands: "M 2 14 L 2.8 10.6 L 10.8 2.6 L 13.4 5.2 L 5.4 13.2 Z M 9.2 4.2 L 11.8 6.8";
+            source: Icons.grid-pencil;
+            colorize: grid-open ? Theme.accent : Theme.text;
         }
         pta := TouchArea {
             mouse-cursor: pointer;
@@ -512,7 +510,7 @@ export component Waveform inherits Rectangle {
         close-policy: close-on-click-outside;
         Rectangle {
             background: Theme.pill-list;
-            border-radius: 9px;
+            border-radius: Theme.corner(9px);
             border-width: 1px;
             border-color: Theme.border;
             drop-shadow-blur: 14px;
@@ -549,8 +547,10 @@ export component Waveform inherits Rectangle {
                 HorizontalLayout {
                     alignment: center;
                     spacing: 8px;
-                    DownbeatIcon { y: (parent.height - self.height) / 2; }
-                    Text { text: "Set Downbeat"; color: Theme.lilac-text; font-size: 13px; font-weight: 500; vertical-alignment: center; }
+                    // On the accent-coloured button: its text colour, whatever
+                    // the accent.
+                    DownbeatIcon { y: (parent.height - self.height) / 2; ink: Theme.on-selection; beats: Theme.on-selection.transparentize(0.45); }
+                    Text { text: "Set Downbeat"; color: Theme.on-selection; font-size: 13px; font-weight: 600; vertical-alignment: center; }
                 }
             }
             if !locked: HorizontalLayout {
@@ -588,42 +588,30 @@ export component Waveform inherits Rectangle {
         y: 4px;
         width: 24px;
         height: 18px;
-        border-radius: 4px;
+        border-radius: Theme.corner(4px);
         background: kta.pressed ? Theme.control-pressed : kta.has-hover ? Theme.n-2a2b2e : Theme.s-000000a0;
         border-width: 1px;
         border-color: live-view > 0 ? Theme.accent : transparent;
         // Wave: a waveform.
-        if live-view == 0: Path {
+        if live-view == 0: Image {
             width: 14px;
             height: 12px;
-            viewbox-width: 14;
-            viewbox-height: 12;
-            stroke: ink;
-            stroke-width: 1.3px;
-            fill: transparent;
-            commands: "M 0 6 L 2 6 M 2 4 L 2 8 M 4.5 1 L 4.5 11 M 7 3 L 7 9 M 9.5 0.5 L 9.5 11.5 M 12 4.5 L 12 7.5 M 12 6 L 14 6";
+            source: Icons.view-wave;
+            colorize: ink;
         }
         // Knobs: three sliders.
-        if live-view == 1: Path {
+        if live-view == 1: Image {
             width: 14px;
             height: 12px;
-            viewbox-width: 14;
-            viewbox-height: 12;
-            stroke: ink;
-            stroke-width: 1.3px;
-            fill: transparent;
-            commands: "M 0 2 L 14 2 M 0 6 L 14 6 M 0 10 L 14 10 M 4 0.5 L 4 3.5 M 10 4.5 L 10 7.5 M 6 8.5 L 6 11.5";
+            source: Icons.view-knobs;
+            colorize: ink;
         }
         // Notes: notes as capsules on rows.
-        if live-view == 2: Path {
+        if live-view == 2: Image {
             width: 14px;
             height: 12px;
-            viewbox-width: 14;
-            viewbox-height: 12;
-            stroke: ink;
-            stroke-width: 2.2px;
-            fill: transparent;
-            commands: "M 1.5 10 L 6 10 M 5 6 L 12.5 6 M 8 2 L 11 2";
+            source: Icons.view-notes;
+            colorize: ink;
         }
         kta := TouchArea {
             mouse-cursor: pointer;
@@ -649,13 +637,13 @@ export component Waveform inherits Rectangle {
             }
             if !info.fetch-failed: Rectangle {
                 height: 4px;
-                border-radius: 2px;
+                border-radius: Theme.corner(2px);
                 background: Theme.n-ffffff14;
                 Rectangle {
                     x: 0px;
                     width: parent.width * clamp(info.fetch-progress, 0, 1);
                     height: parent.height;
-                    border-radius: 2px;
+                    border-radius: Theme.corner(2px);
                     background: Theme.accent;
                     animate width { duration: 200ms; }
                 }

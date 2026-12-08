@@ -732,7 +732,7 @@ tracks in it. **Show in playlist** lists the crates and playlists a track
 is in and opens the one you pick.
 
 Hold <kbd>⌥</kbd> (Alt on Windows and Linux) as you drop tracks dragged out
-of the open list, the Shortlist or the Playlist tab to **move** them: they go into the list
+of the open list or the Lists tab to **move** them: they go into the list
 you drop them on and leave the one they came from. The row you hover says
 **Add 3** or **Move 3**. A playlist leaves out tracks it already has; the
 note that says so has **Add them again** to add them anyway.
@@ -754,27 +754,56 @@ A track can be in as many crates as you like, and the **Crates** column
 `crate:yoga` for tracks in a crate with "yoga" in its name, `crate:=yoga`
 for that crate only, and `crate:""` for tracks in no crate yet.
 
-### Shortlist and Playlist tabs
+### The side panel
 
-Two tabs of the side panel hold a list beside the track list, so you can
-build it while you browse anywhere else.
+The panel on the right of the track list has tabs. **Queue**, **Lists**,
+**Info** and **Tags** show at first; right-click the tab titles to switch
+on **Match**, **Tonight**, **Notes**, **Requests** and **Lyrics**, switch
+any off, or drag them into another order.
 
-The **Shortlist** is a scratch list, kept until you clear it, even after
-you quit. Drag tracks into it, or pick tracks and press <kbd>S</kbd>; drag
-its rows to change their order, and Delete takes the picked ones out.
-**Clear** by its title empties it, and **Save** keeps it as a playlist at
-the top of Playlists, opens that in the Playlist tab and starts a new,
-empty Shortlist.
+- **Queue** is the list [Automix](automix.md) plays.
+- **Lists** holds a list beside the track list, so you can build it while
+  you browse anywhere else (see below).
+- **Info** shows the selected track's fields (**Track**) and its file
+  (**File**); **Tags** its stage, crates and tags, to tag tracks quickly.
+- **Match** is about the track playing now (or, with **Selected**, the
+  track selected in the list): its versions, the tracks you played next to
+  it, and the 30 tracks in your library that mix best with it, by key and
+  tempo. Tracks on a deck and tracks played tonight are left out. Drop a
+  track on it to link the two as versions.
+- **Tonight** lists the tracks played in this [History](#history) session,
+  the last one first, with the time each was played.
+- **Notes** is a text pad for the gig, saved as you type.
+- **Requests** is one list of requests for the gig: what guests ask for
+  (**Guest**), songs that must play (**Must**), songs that must not
+  (**Never**) and karaoke singers (**Sing**). Press **+ Add**, type
+  "Artist - Title" (either way round, or just the title), pick the kind
+  and add who asked or when. Each line says whether your library has it:
+  drag a found one to a deck or double-click it to load it; right-click a
+  missing one to find it or put it on Wanted. A request is struck through
+  once its track has played, or when you mark it played. A deck that loads
+  a track on a **Never** line says **On Do not play**.
 
-The **Playlist** tab works on one of your saved playlists. Pick it with
-the button at the top, drag it from the tree onto the Playlist tab, or
-right-click it and choose **Show in Playlist Tab**. What you drop,
-reorder or take out there changes that playlist straight away. Taking out
-every track asks first; anything else has **Undo** and ⌘Z (Ctrl+Z).
+### Lists tab
 
-Drop tracks on the **Automix**, **Shortlist** or **Playlist** tab title to
-add them to the end of its list. Hold them over the title for a moment and
-the tab opens, so you can drop them at a spot in the list instead.
+The **Lists** tab shows **Picks** or one of your playlists; the button at
+its top picks which.
+
+**Picks** is a scratch list, kept until you clear it, even after you quit.
+Drag tracks into it, or pick tracks and press <kbd>S</kbd>; drag its rows
+to change their order, and Delete takes the picked ones out. **Clear**
+empties it, and **Save** keeps it as a playlist named Picks at the top of
+Playlists, shows that in the tab and starts new, empty Picks.
+
+Pick a playlist with the button at the top, drag it from the tree onto the
+Lists tab, or right-click it and choose **Show in Lists Tab**. What you
+drop, reorder or take out there changes that playlist straight away.
+Taking out every track asks first; anything else has **Undo** and ⌘Z
+(Ctrl+Z).
+
+Drop tracks on the **Queue** or **Lists** tab title to add them to the end
+of its list. Hold them over the title for a moment and the tab opens, so
+you can drop them at a spot in the list instead.
 
 ### History
 

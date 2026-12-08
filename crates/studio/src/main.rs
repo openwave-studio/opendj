@@ -14,8 +14,8 @@
 // The engine's modules, under their old paths.
 use opendj_push as push;
 pub use opendj_studio_engine::{
-    als, clip, control, conv, devices, engine, fx, link, plugins, rack, scale, set_file, simpler,
-    sound, steps,
+    als, clip, control, conv, dawproject, devices, engine, fx, link, plugins, rack, scale,
+    set_file, simpler, sound, steps,
 };
 
 mod arrange_ui;
@@ -23,6 +23,8 @@ mod audio;
 mod check;
 mod collection;
 mod dialog;
+mod export;
+mod freeze;
 mod midi;
 mod peaks;
 mod piano;
@@ -30,6 +32,7 @@ mod rack_ui;
 mod samples;
 mod scanned;
 mod settings;
+mod skin;
 mod tracklist_ui;
 
 use std::cell::{Cell, RefCell};
@@ -131,6 +134,75 @@ fn main() {
             }
             std::process::exit(0);
         }
+        // A set or recording's Arrangement to a WAV file, without the window.
+        Some("--export-audio") => {
+            let (Some(set), Some(out)) = (args.get(1), args.get(2)) else {
+                eprintln!("--export-audio needs a set or recording and a .wav file");
+                std::process::exit(2);
+            };
+            let opened = match open_set(std::path::Path::new(set)) {
+                Ok(o) => o,
+                Err(e) => {
+                    eprintln!("{e}");
+                    std::process::exit(1);
+                }
+            };
+            let job = export::Job {
+                tracks: opened.tracks,
+                timeline: opened.timeline,
+                tempo: opened.tempo,
+                main_volume: opened
+                    .doc
+                    .main_volume
+                    .unwrap_or(opendj_studio_engine::recording::fader_position(1.0)),
+            };
+            match export::render(job, std::path::Path::new(out), &|_| {}) {
+                Ok(seconds) => println!("wrote {out}: {seconds:.1} s"),
+                Err(e) => {
+                    eprintln!("{e}");
+                    std::process::exit(1);
+                }
+            }
+            std::process::exit(0);
+        }
+        // A set or recording's Arrangement to a DAWproject file.
+        Some("--export-dawproject") => {
+            let (Some(set), Some(out)) = (args.get(1), args.get(2)) else {
+                eprintln!("--export-dawproject needs a set or recording and a .dawproject file");
+                std::process::exit(2);
+            };
+            let opened = match open_set(std::path::Path::new(set)) {
+                Ok(o) => o,
+                Err(e) => {
+                    eprintln!("{e}");
+                    std::process::exit(1);
+                }
+            };
+            let project = dawproject::Project {
+                name: &opened.doc.name,
+                tracks: &opened.tracks,
+                returns: &opened.returns,
+                timeline: &opened.timeline,
+                tempo: opened.tempo,
+                main_volume: opened
+                    .doc
+                    .main_volume
+                    .unwrap_or(opendj_studio_engine::recording::fader_position(1.0)),
+            };
+            match dawproject::write(std::path::Path::new(out), &project) {
+                Ok(w) => {
+                    println!("wrote {out}: {} audio files", w.files);
+                    for l in w.left_out {
+                        println!("left out: {l}");
+                    }
+                }
+                Err(e) => {
+                    eprintln!("{e}");
+                    std::process::exit(1);
+                }
+            }
+            std::process::exit(0);
+        }
         Some("--push-preview") => {
             let path = args.get(1).map(String::as_str).unwrap_or("push.png");
             std::process::exit(check::push_preview(path));
@@ -138,7 +210,7 @@ fn main() {
         Some(path) if !path.starts_with("--") || path == NEW_MIX => {}
         Some(other) => {
             eprintln!(
-                "unknown option {other}; use a .als file, --check, --render <file.wav>, --link-check, --als-info <file.als> or --push-preview <file.png>"
+                "unknown option {other}; use a .als file, --check, --render <file.wav>, --export-audio <set> <file.wav>, --export-dawproject <set> <file.dawproject>, --link-check, --als-info <file.als> or --push-preview <file.png>"
             );
             std::process::exit(2);
         }
@@ -592,6 +664,7 @@ fn ui(
     let chosen = Rc::new(RefCell::new(chosen));
     let n = set.len();
     let window = AppWindow::new()?;
+    skin::install(&window);
     let monitor = remote.monitor.clone();
     let controls = Arc::new(Controls::new(
         &set,
@@ -697,8 +770,17 @@ fn ui(
         });
     }
     {
-        let (c, w, f) = (controls.clone(), window.as_weak(), file.clone());
+        let (c, w, f, n) = (
+            controls.clone(),
+            window.as_weak(),
+            file.clone(),
+            note.clone(),
+        );
         let returns = returns.to_vec();
+        {
+            let n = note.clone();
+            window.on_export_done(move |text| *n.borrow_mut() = text.to_string());
+        }
         window.on_file(move |action| {
             let Some(win) = w.upgrade() else { return };
             match action {
@@ -740,6 +822,77 @@ fn ui(
                     }
                 }
                 5 => win.invoke_open_path(NEW_MIX.into()),
+                // Export Audio…: the Arrangement to a WAV file.
+                6 => {
+                    let job = export::Job {
+                        tracks: c.snapshot(),
+                        timeline: c.timeline(),
+                        tempo: c.monitor.tempo(),
+                        main_volume: c.main_volume(),
+                    };
+                    if export::song_end(&job.tracks) <= 0.0 {
+                        *n.borrow_mut() = "Nothing on the Arrangement to export".into();
+                        return;
+                    }
+                    let name = format!("{}.wav", f.borrow().doc.name);
+                    let w = w.clone();
+                    dialog::save_file("Export the Arrangement as", &name, move |path| {
+                        export::start(job, path, move |done| {
+                            let _ = slint::invoke_from_event_loop(move || {
+                                if let Some(w) = w.upgrade() {
+                                    w.invoke_export_done(done.into());
+                                }
+                            });
+                        });
+                    });
+                }
+                // Export DAWproject…: the Arrangement for other DAWs.
+                9 => {
+                    let tracks = c.snapshot();
+                    if export::song_end(&tracks) <= 0.0 {
+                        *n.borrow_mut() = "Nothing on the Arrangement to export".into();
+                        return;
+                    }
+                    let timeline = c.timeline();
+                    let tempo = c.monitor.tempo();
+                    let main_volume = c.main_volume();
+                    let returns = returns.clone();
+                    let set_name = f.borrow().doc.name.clone();
+                    let name = format!("{set_name}.{}", dawproject::EXTENSION);
+                    let w = w.clone();
+                    dialog::save_file("Export the Arrangement as", &name, move |path| {
+                        // Packing the audio can take a while: off the window's thread.
+                        std::thread::spawn(move || {
+                            let project = dawproject::Project {
+                                name: &set_name,
+                                tracks: &tracks,
+                                returns: &returns,
+                                timeline: &timeline,
+                                tempo,
+                                main_volume,
+                            };
+                            let file = path
+                                .file_name()
+                                .map(|n| n.to_string_lossy().into_owned())
+                                .unwrap_or_default();
+                            let done = match dawproject::write(&path, &project) {
+                                Ok(written) if written.left_out.is_empty() => {
+                                    format!("Exported {file}")
+                                }
+                                Ok(written) => format!(
+                                    "Exported {file}; left out: {}",
+                                    written.left_out.join(", ")
+                                ),
+                                Err(e) => format!("Not exported: {e}"),
+                            };
+                            let _ = slint::invoke_from_event_loop(move || {
+                                if let Some(w) = w.upgrade() {
+                                    w.invoke_export_done(done.into());
+                                }
+                            });
+                        });
+                    });
+                }
                 _ => {}
             }
         });
@@ -960,6 +1113,117 @@ fn ui(
             if let Some(start) = arrange_ui::edit_clip(&c, t, i, what, value as f64) {
                 v.borrow_mut().selected = arrange_ui::find(&c, t, start).map(|i| (t, i));
             }
+        });
+        // Freeze a track, or unfreeze a frozen one. The render (or the
+        // reload) runs on its own thread; its result waits in
+        // `freeze::finished` until the window's thread swaps the track.
+        let (c, p, n) = (controls.clone(), plugins.clone(), note.clone());
+        window.on_arr_freeze_done(move || {
+            for done in freeze::finished() {
+                let t = done.track;
+                let what = if done.was_frozen {
+                    "Unfrozen"
+                } else {
+                    "Frozen"
+                };
+                *n.borrow_mut() = match done.result {
+                    Ok(new) => {
+                        let same = c.tracks().get(t).is_some_and(|i| i.name == done.name)
+                            && c.frozen(t) == done.was_frozen;
+                        if same && p.replace_track(t, new).is_some() {
+                            format!("{what} {}", done.name)
+                        } else {
+                            format!("Not {}: the track changed", what.to_lowercase())
+                        }
+                    }
+                    Err(e) => format!("Not {}: {e}", what.to_lowercase()),
+                };
+            }
+        });
+        let (c, p, n, f, wk) = (
+            controls.clone(),
+            plugins.clone(),
+            note.clone(),
+            file.clone(),
+            window.as_weak(),
+        );
+        window.on_arr_freeze(move |t| {
+            let t = t as usize;
+            let Some(mut track) = c.snapshot().into_iter().nth(t) else {
+                return;
+            };
+            let tell = {
+                let wk = wk.clone();
+                move || {
+                    let wk = wk.clone();
+                    let _ = slint::invoke_from_event_loop(move || {
+                        if let Some(w) = wk.upgrade() {
+                            w.invoke_arr_freeze_done();
+                        }
+                    });
+                }
+            };
+            if track.frozen.is_some() {
+                std::thread::spawn(move || {
+                    let result = freeze::thaw(&track, rate).ok_or_else(|| "not frozen".to_string());
+                    freeze::finish(freeze::Done {
+                        track: t,
+                        name: track.name.clone(),
+                        was_frozen: true,
+                        result,
+                    });
+                    tell();
+                });
+                return;
+            }
+            if freeze::busy() {
+                *n.borrow_mut() = "Another track is freezing".into();
+                return;
+            }
+            if !opendj_studio_engine::freeze::can_freeze(&track) {
+                *n.borrow_mut() = format!("Nothing on {}'s Arrangement to freeze", track.name);
+                return;
+            }
+            // Its plug-ins' sounds as they are now, to render and to keep.
+            for (d, info) in track.devices.iter_mut().enumerate() {
+                p.keep_sounds(t, d, info);
+            }
+            let folder = freeze::folder(f.borrow().doc.path.as_deref());
+            let name = track.name.clone();
+            freeze::start(
+                track,
+                c.timeline(),
+                c.monitor.tempo(),
+                folder,
+                move |result| {
+                    freeze::finish(freeze::Done {
+                        track: t,
+                        name,
+                        was_frozen: false,
+                        result,
+                    });
+                    tell();
+                },
+            );
+        });
+        let (c, n) = (controls.clone(), note.clone());
+        window.on_arr_new_take(move |t| {
+            let t = t.max(0) as usize;
+            *n.borrow_mut() = match c.new_take(t) {
+                Some(name) => {
+                    format!("Kept the comp as {name}: edit away, pick it back from its lane")
+                }
+                None if c.frozen(t) => "Unfreeze the track to keep a take".into(),
+                None => "Nothing on the Arrangement to keep as a take".into(),
+            };
+        });
+        let c = controls.clone();
+        window.on_arr_take_pick(move |t, k, a, b| {
+            arrange_ui::pick_take(&c, t.max(0) as usize, k.max(0) as usize, a as f64, b as f64);
+        });
+        let c = controls.clone();
+        window.on_arr_remove_take(move |t, k| {
+            c.remove_take(t.max(0) as usize, k.max(0) as usize);
         });
         let v = view.clone();
         window.on_arr_fold(move |t| {
@@ -1632,11 +1896,17 @@ fn ui(
             w.set_load(format!("{:.0}%", monitor.load() * 100.0).into());
             let push = push_status.lock().map(|s| s.clone()).unwrap_or_default();
             let note = note.borrow();
-            let line = [note.as_str(), audio_status.borrow().as_str(), push.as_str()]
-                .into_iter()
-                .filter(|s| !s.is_empty())
-                .collect::<Vec<_>>()
-                .join(" · ");
+            let exporting = export::status();
+            let line = [
+                exporting.as_str(),
+                note.as_str(),
+                audio_status.borrow().as_str(),
+                push.as_str(),
+            ]
+            .into_iter()
+            .filter(|s| !s.is_empty())
+            .collect::<Vec<_>>()
+            .join(" · ");
             if w.get_status().as_str() != line {
                 w.set_status(line.into());
             }
@@ -1668,6 +1938,7 @@ fn set_text(c: &Controls, returns: &[(String, u32)]) -> String {
         returns: returns.to_vec(),
         tracks: c.snapshot(),
         timeline: c.timeline(),
+        decks: Vec::new(),
     };
     serde_json::to_string(&set).unwrap_or_default()
 }
@@ -1694,6 +1965,7 @@ fn save_set(
         returns: returns.to_vec(),
         tracks,
         timeline: c.timeline(),
+        decks: Vec::new(),
     };
     set_file::write(path, &set)?;
     Ok(set_text(c, returns))
@@ -1999,7 +2271,7 @@ fn track_row(
     t: usize,
     old: Option<&TrackData>,
 ) -> TrackData {
-    let info = &c.tracks[t];
+    let info = &c.tracks()[t];
     let devices = c.devices(t);
     // MIDI effects lead the chain; they show before the instrument.
     let midi_count = control::midi_effects(&devices);

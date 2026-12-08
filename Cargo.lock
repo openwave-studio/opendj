@@ -7411,6 +7411,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "nam-rs"
+version = "0.4.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "90114d7c91b1395084ca8619745e3db3ca3d069dfca706a2984f89a094d46ba7"
+dependencies = [
+ "serde",
+ "serde_json",
+ "thiserror 2.0.21",
+]
+
+[[package]]
 name = "natord"
 version = "1.0.9"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -8232,6 +8243,7 @@ dependencies = [
  "opendj-push",
  "opendj-remote",
  "opendj-script",
+ "opendj-skin",
  "opendj-studio-engine",
  "opendj-ui",
  "opendj-waveform",
@@ -8312,6 +8324,7 @@ dependencies = [
  "matrixmultiply",
  "mi-plaits-dsp",
  "midir",
+ "nam-rs",
  "opendj-control",
  "opendj-plugin-host",
  "opendj-separation",
@@ -8427,6 +8440,7 @@ dependencies = [
  "libloading 0.8.9",
  "libpd-sys",
  "memmap2",
+ "mi-plaits-dsp",
  "objc2 0.6.5",
  "objc2-foundation 0.3.2",
  "opendj-pd-libs",
@@ -8501,6 +8515,26 @@ dependencies = [
  "pollster",
  "realfft",
  "safetensors 0.8.0",
+ "wgpu 26.0.1",
+]
+
+[[package]]
+name = "opendj-skin"
+version = "0.9.8-dev"
+dependencies = [
+ "slint",
+ "toml 0.9.12+spec-1.1.0",
+ "zip 9.4.2",
+]
+
+[[package]]
+name = "opendj-skin-wasm"
+version = "0.1.0"
+dependencies = [
+ "opendj-skin",
+ "serde_json",
+ "slint",
+ "zip 9.4.2",
 ]
 
 [[package]]
@@ -8513,6 +8547,7 @@ dependencies = [
  "opendj-library",
  "opendj-plugin-host",
  "opendj-push",
+ "opendj-skin",
  "opendj-studio-engine",
  "png 0.18.1",
  "rfd",
@@ -8541,6 +8576,7 @@ dependencies = [
  "serde",
  "serde_json",
  "tempfile",
+ "zip 9.4.2",
 ]
 
 [[package]]
@@ -8548,6 +8584,7 @@ name = "opendj-tablet"
 version = "0.9.8-dev"
 dependencies = [
  "block2 0.6.2",
+ "hound",
  "objc2 0.6.5",
  "objc2-avf-audio",
  "objc2-foundation 0.3.2",
@@ -8559,8 +8596,10 @@ dependencies = [
  "opendj-waveform",
  "serde",
  "serde_json",
+ "sha2 0.11.1",
  "slint",
  "slint-build",
+ "ureq",
 ]
 
 [[package]]
@@ -10644,9 +10683,9 @@ dependencies = [
 
 [[package]]
 name = "serde_json"
-version = "1.0.154"
+version = "1.0.157"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "e7e9cc8b1b85264074fbcc02a88680c4096b1e47df8f739dceb03bf482f04bd6"
+checksum = "debc07d7854b58dfc9e9b75c1ed833dbc8fa7e5a1458fc0c7e33d217567eb9cc"
 dependencies = [
  "itoa",
  "memchr",

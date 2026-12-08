@@ -16,7 +16,7 @@ import { TrackList } from "library_tracks.slint";
 import { FolderTree } from "library_tree.slint";
 export { ListPanel, MenuBackground, MenuLine, MenuSeparator } from "library_menus.slint";
 export { DragGrip } from "library_rail.slint";
-export { AlbumTile, AlbumsUi, BrowserPanels, BuyGroup, BuyRow, BuyUi, CatalogRow, CatalogSearch, Choice, CleanupRow, CleanupUi, ColumnUi, FilesUi, FixNamesUi, Folder, GenreRow, HealthArea, HealthCard, HealthChip, HealthHold, HealthLine, HealthReview, HealthStage, HealthStep, HealthUi, KeepGoingUi, LibraryEdit, ListColumn, ListCue, ListIssueRow, ListText, ListsUi, MenuListRow, MenuTag, MoveTarget, RailOrder, SideRow, SideTab, SideTabs, SidelistUi, StoreUi, StreamMatch, TagGroupCard, TrackDrag, TrackRow, UpNextUi, WantedUi } from "library_state.slint";
+export { AlbumTile, AlbumsUi, BrowserPanels, BuyGroup, BuyRow, BuyUi, CatalogRow, CatalogSearch, Choice, CleanupRow, CleanupUi, ColumnUi, FilesUi, FixNamesUi, Folder, GenreRow, HealthArea, HealthCard, HealthChip, HealthHold, HealthLine, HealthReview, HealthStage, HealthStep, HealthUi, KeepGoingUi, LibraryEdit, ListColumn, ListCue, ListIssueRow, ListText, ListsUi, MatchUi, MenuListRow, MenuTag, MoveTarget, NotesUi, RequestRow, RequestsUi, RailOrder, SideRow, SideTab, SideTabs, SidelistUi, StoreUi, StreamMatch, TagGroupCard, TrackDrag, TrackRow, UpNextUi, WantedUi } from "library_state.slint";
 
 // A panel's draggable edge: 6 px wide, a resize cursor, a lilac line
 // while hovered or dragged. `dragged` gives the move since the last one.
@@ -66,6 +66,7 @@ export component Browser inherits HorizontalLayout {
     init => {
         BrowserFocus.folders-available = folders-available;
         BrowserFocus.content-available = content-available;
+        SessionUi.shown = session-shown;
     }
     in property <[Folder]> folders;
     in property <int> current-folder;
@@ -199,6 +200,8 @@ export component Browser inherits HorizontalLayout {
     // The Session deck (clips and mixer), likewise in the side panel's place:
     // the Jam source always shows it.
     property <bool> session-shown: instruments-source && !now-playing && !plugin-panel;
+    // Jam always has a Session: the last one, or a new one the first time.
+    changed session-shown => { SessionUi.shown = session-shown; if session-shown && !SessionUi.open && !SessionUi.loading { SessionUi.start-default(); } }
     // Asked for from a deck: the Jam source comes up.
     property <int> panel-request: InstrumentsUi.panel-request;
     changed panel-request => {

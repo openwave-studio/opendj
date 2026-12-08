@@ -68,6 +68,10 @@ pub struct Port {
     pub problem: Option<String>,
     /// It plays instruments: it has no mapping (see [`Controllers::keyboards`]).
     pub keys: bool,
+    /// What kind of controller it is: the running mapping's (or the one
+    /// picked for it), Keys for a keyboard with no mapping, else the one
+    /// picked for its mapping file, else Assignable.
+    pub category: crate::browse::Category,
 }
 
 /// Running controller support. Dropping it stops every controller, which
@@ -82,9 +86,10 @@ pub struct Controllers {
     thread: Mutex<Option<JoinHandle<()>>>,
 }
 
-/// Where notes from MIDI keyboards go: the instrument plugin. Called on the
-/// device's MIDI thread with each channel message (status, two data bytes).
-pub type NoteSink = Arc<dyn Fn([u8; 3]) + Send + Sync>;
+/// Where notes from MIDI keyboards go: an instrument. Called on the
+/// device's MIDI thread with the instrument (0 for `[Instrument1]`) and each
+/// channel message (status, two data bytes).
+pub type NoteSink = Arc<dyn Fn(usize, [u8; 3]) + Send + Sync>;
 
 /// What the device thread and the app share besides `connected`.
 #[derive(Default)]
@@ -226,6 +231,17 @@ impl Controllers {
                 hid: hid_ports.contains_key(name),
                 problem: problems.get(name).cloned(),
                 keys: keyboards.contains(name),
+                category: crate::browse::running_category(name)
+                    .or_else(|| {
+                        keyboards
+                            .contains(name)
+                            .then_some(crate::browse::Category::Keys)
+                    })
+                    .or_else(|| {
+                        let f = path.as_ref()?.file_name()?;
+                        crate::browse::chosen_category(&f.to_string_lossy())
+                    })
+                    .unwrap_or(crate::browse::Category::Assignable),
             })
             .collect();
         ports
@@ -1072,6 +1088,9 @@ fn run_keyboard(
     let (name, shared_in) = (port.to_string(), shared.clone());
     let route = crate::routing::route(port);
     let device = crate::routing::device_hash(port);
+    // The instrument each held note (channel * 128 + note) went to.
+    const NOT_HELD: u8 = u8::MAX;
+    let mut held = vec![NOT_HELD; 16 * 128];
     let conn = input.connect(
         &in_port,
         "openDJ keys",
@@ -1102,18 +1121,44 @@ fn run_keyboard(
                 }
             }
             let note_on = data[0] & 0xF0 == 0x90 && data[2] > 0;
-            // Pinned to a deck without the instrument: nothing reaches it,
-            // but note offs still do so no note is left hanging.
-            let choice = crate::routing::DeckChoice::from_u8(route.load(Ordering::Relaxed));
             let note_off = data[0] & 0xF0 == 0x80 || data[0] & 0xF0 == 0x90 && data[2] == 0;
-            if !(watch.plays(choice) && crate::routing::from_source(device, data[0])) && !note_off {
+            let key = (data[0] & 15) as usize * 128 + (data[1] & 127) as usize;
+            // The Session takes every note while it shows (a note off for
+            // a note an instrument started still goes to that instrument).
+            if crate::routing::session_keys() && !(note_off && held[key] != NOT_HELD) {
+                if let Some(sink) = shared_in.notes.lock().unwrap().as_ref() {
+                    if note_on {
+                        crate::routing::heard(&name);
+                    }
+                    sink(0, data);
+                }
                 return;
             }
+            let target = if note_off {
+                // A note off goes where its note on went, so no note is
+                // left hanging when the instrument moves meanwhile.
+                match held[key] {
+                    NOT_HELD => None,
+                    n => Some(n as usize),
+                }
+            } else {
+                // An instrument set to take this keyboard or channel plays
+                // it; else the one its deck choice reaches. Pinned to a
+                // deck without an instrument: nothing reaches it.
+                let choice = crate::routing::DeckChoice::from_u8(route.load(Ordering::Relaxed));
+                crate::routing::instrument_for(device, data[0], watch.target(choice))
+            };
+            let Some(n) = target else {
+                return;
+            };
             if let Some(sink) = shared_in.notes.lock().unwrap().as_ref() {
                 if note_on {
                     crate::routing::heard(&name);
+                    held[key] = n as u8;
+                } else if note_off {
+                    held[key] = NOT_HELD;
                 }
-                sink(data);
+                sink(n, data);
             }
         },
         (),
@@ -1265,6 +1310,9 @@ fn run_controller(
     };
     controller.publish_positions();
     controller.follow_deck_choice(port);
+    if let Some(f) = mapping_path.file_name() {
+        controller.kind_from(&f.to_string_lossy());
+    }
     eprintln!("{port}: using mapping {mapping_name}");
     connected.lock().unwrap().push(ConnectedController {
         port: port.to_string(),
@@ -1352,6 +1400,9 @@ fn run_hid(
         }
     };
     controller.follow_deck_choice(port);
+    if let Some(f) = mapping_path.file_name() {
+        controller.kind_from(&f.to_string_lossy());
+    }
     eprintln!("{port}: using HID mapping {mapping_name}");
     connected.lock().unwrap().push(ConnectedController {
         port: port.to_string(),

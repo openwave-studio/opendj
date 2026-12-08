@@ -503,6 +503,12 @@ impl Prefs {
                     }
                 }
             }
+            crate::wave_quality::KEY => {
+                crate::wave_quality::choose(index);
+                if let Some(app) = self.app.upgrade() {
+                    app.window().request_redraw();
+                }
+            }
             "track_color" => {
                 if let Some(app) = self.app.upgrade() {
                     app.global::<crate::ColumnUi>()
@@ -811,7 +817,8 @@ impl Prefs {
             return;
         }
         if let Some(source) = id
-            .strip_prefix("stream_sign_out:")
+            .strip_prefix("source:")
+            .and_then(|i| i.strip_suffix("#sign-out"))
             .and_then(|i| i.parse().ok())
         {
             if let Some(app) = self.app.upgrade() {
@@ -921,6 +928,12 @@ impl Prefs {
                     if let Some(app) = self.app.upgrade() {
                         app.global::<crate::MapMode>().invoke_quick_map(port.into());
                     }
+                }
+                // Configure: shows (or hides) its settings under its row.
+                "configure" => {
+                    self.open_controller =
+                        (self.open_controller.as_deref() != Some(port)).then(|| port.to_string());
+                    self.refresh();
                 }
                 _ => {}
             }

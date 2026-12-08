@@ -5,7 +5,7 @@ import { Theme } from "theme.slint";
 import { ListRow, TitledList } from "pills.slint";
 import { GridEditIcon, GridEditorUi, StemsUi } from "grid_editor.slint";
 import { TourMark } from "tourmark.slint";
-import { Controls, VuMeter, ControlKnob, HoverTip, ViewSegment } from "controls.slint";
+import { Controls, VuMeter, ControlKnob, TipWatch, ViewSegment } from "controls.slint";
 import { AudioSettings, ModeIcon } from "mixer.slint";
 import { MasterPanel, MicPanel, OnAirPanel, BroadcastState, AirTime } from "toppanels.slint";
 import { WaveHeightList } from "wave_height.slint";
@@ -13,49 +13,28 @@ import { WaveLook } from "wave_look.slint";
 import { LayoutsUi, LayoutEntry } from "layouts.slint";
 import { DragGrip } from "library.slint";
 import { MapMode } from "mapmark.slint";
+import { Icons } from "icons.slint";
 
 // An icon button in the footer, lit while its panel is open or expanded.
-// The icons are drawn (SVG path commands in a 20 x 20 box).
+// The icons are from Icons, drawn in the button's ink.
 export component FooterButton inherits Rectangle {
-    in property <string> icon;
-    // Drawn instead of `icon` while lit. (A Path doesn't redraw when its
-    // commands change, so each icon is its own.)
-    in property <string> lit-icon: icon;
+    in property <image> icon;
+    // Drawn instead of `icon` while lit.
+    in property <image> lit-icon: icon;
     in property <bool> lit;
-    // Named in a tooltip beside it after a moment's hover.
+    // Named in a tooltip after a moment's hover.
     in property <string> tip;
-    in property <string> tip-body;
-    property <bool> tip-mine;
     callback clicked();
     property <color> ink: lit ? Theme.accent : ta.has-hover ? Theme.text : Theme.text-dim;
     width: 34px;
     height: 26px;
-    border-radius: 5px;
+    border-radius: Theme.corner(5px);
     background: ta.pressed ? Theme.control-pressed : ta.has-hover ? Theme.n-2a2a2e : transparent;
-    if !lit: Path { width: 18px; height: 18px; viewbox-width: 20; viewbox-height: 20; stroke: ink; stroke-width: 1.5px; fill: transparent; commands: icon; }
-    if lit: Path { width: 18px; height: 18px; viewbox-width: 20; viewbox-height: 20; stroke: ink; stroke-width: 1.5px; fill: transparent; commands: lit-icon; }
+    Image { width: 18px; height: 18px; source: lit ? lit-icon : icon; colorize: ink; }
     ta := TouchArea {
         clicked => { root.clicked(); }
-        changed has-hover => {
-            if !self.has-hover && tip-mine {
-                tip-mine = false;
-                HoverTip.shown = false;
-            }
-        }
     }
-    Timer {
-        interval: 600ms;
-        running: tip != "" && ta.has-hover && !tip-mine;
-        triggered => {
-            tip-mine = true;
-            HoverTip.title = tip;
-            HoverTip.body = tip-body;
-            HoverTip.right-aligned = false;
-            HoverTip.x = root.absolute-position.x + root.width + 6px;
-            HoverTip.y = root.absolute-position.y - 8px;
-            HoverTip.shown = true;
-        }
-    }
+    TipWatch { hovered: ta.has-hover; pressed: ta.pressed; title: root.tip; }
 }
 
 // MIC: puts the microphone on (`[Microphone],talkover`), lit amber while it
@@ -71,21 +50,17 @@ export component MicButton inherits ViewSegment {
     property <bool> on: Controls.value(on-index, Controls.tick) > 0;
     property <bool> configured: Controls.value(Controls.resolve("[Microphone]", "input_configured"), Controls.tick) > 0;
     pad: 9px;
-    tip: "Mic (right-click for its settings)";
+    tip: "Mic";
     clicked => { Controls.toggle(on-index); }
     right-clicked => { panel.show(); }
     // A microphone on a stand, in the mic colour while it's on.
     VerticalLayout {
         alignment: center;
-        Path {
+        Image {
             width: 12px;
             height: 16px;
-            viewbox-width: 12;
-            viewbox-height: 16;
-            stroke: on ? Theme.mic : root.ink;
-            stroke-width: 1.5px;
-            fill: transparent;
-            commands: "M 3.5 3 A 2.5 2.5 0 0 1 8.5 3 L 8.5 7.5 A 2.5 2.5 0 0 1 3.5 7.5 Z M 1 7 A 5 5 0 0 0 11 7 M 6 12 L 6 15 M 3 15 L 9 15";
+            source: Icons.microphone-stand;
+            colorize: on ? Theme.mic : root.ink;
         }
     }
     if on && configured: VerticalLayout {
@@ -105,7 +80,7 @@ component MapBarButton inherits Rectangle {
     height: 26px;
     y: 7px;
     width: tl.preferred-width;
-    border-radius: 6px;
+    border-radius: Theme.corner(6px);
     background: primary ? (ta.has-hover ? Theme.lilac.brighter(0.1) : Theme.lilac) : ta.has-hover ? Theme.n-ffffff20 : Theme.n-ffffff12;
     tl := HorizontalLayout {
         padding-left: 12px;
@@ -125,7 +100,7 @@ component MapBarButton inherits Rectangle {
 export component MapBar inherits Rectangle {
     height: 40px;
     width: bl.preferred-width;
-    border-radius: 10px;
+    border-radius: Theme.corner(10px);
     background: Theme.f-2a2236;
     border-width: 1px;
     border-color: Theme.lilac;
@@ -174,7 +149,7 @@ export component RecordButton inherits ViewSegment {
         Rectangle {
             width: 9px;
             height: 9px;
-            border-radius: 4.5px;
+            border-radius: Theme.corner(4.5px);
             background: on ? Theme.danger : root.ink;
             // A slow blink while recording.
             opacity: on && mod(animation-tick() / 1ms, 1400) > 900 ? 0.35 : 1.0;
@@ -199,7 +174,7 @@ export component OnAirButton inherits Rectangle {
     property <float> seconds: Controls.value(Controls.resolve("[Broadcast]", "on_air_seconds"), Controls.tick);
     property <color> light: status == 2 ? Theme.f-e5484d : status == 3 ? Theme.n-7a7a80 : Theme.f-f5a524;
     background: ta.pressed ? Theme.control-pressed : on ? Theme.f-e5484d.with-alpha(0.16) : ta.has-hover ? Theme.pill-hover : Theme.pill;
-    border-radius: 10px;
+    border-radius: Theme.corner(10px);
     border-width: 1px;
     border-color: on ? light : Theme.n-2c2c31;
     height: 32px;
@@ -210,18 +185,13 @@ export component OnAirButton inherits Rectangle {
         padding-right: 12px;
         spacing: 7px;
         // A mast sending out waves.
-        Path {
+        Image {
             width: 16px;
             height: 16px;
             y: (parent.height - self.height) / 2;
-            viewbox-width: 24;
-            viewbox-height: 24;
-            fill: transparent;
-            stroke: on ? light : Theme.text-dim;
-            stroke-width: 2px;
-            commands: "M 10.5 9 A 1.5 1.5 0 1 0 13.5 9 A 1.5 1.5 0 1 0 10.5 9 M 12 10.5 L 12 21 M 8.5 5.5 A 5 5 0 0 0 8.5 12.5 M 15.5 5.5 A 5 5 0 0 1 15.5 12.5 M 5.5 3 A 8.5 8.5 0 0 0 5.5 15 M 18.5 3 A 8.5 8.5 0 0 1 18.5 15";
-            // Pulses while connecting.
             opacity: on && status != 2 && mod(animation-tick() / 1ms, 1000) > 600 ? 0.4 : 1.0;
+            source: Icons.on-air;
+            colorize: on ? light : Theme.text-dim;
         }
         Text {
             text: on ? AirTime.text(seconds) : "ON AIR";
@@ -261,18 +231,18 @@ component LayoutIcon inherits Rectangle {
     if kind != 3: Rectangle {
         border-width: 1.5px;
         border-color: tint;
-        border-radius: 2px;
+        border-radius: Theme.corner(2px);
     }
     if kind == 0: HorizontalLayout {
         padding: 3.5px;
         spacing: 2px;
-        Rectangle { background: tint; border-radius: 1px; }
-        Rectangle { background: tint; border-radius: 1px; }
+        Rectangle { background: tint; border-radius: Theme.corner(1px); }
+        Rectangle { background: tint; border-radius: Theme.corner(1px); }
     }
     if kind == 1: HorizontalLayout {
         padding: 3.5px;
         spacing: 2px;
-        Rectangle { width: 6px; background: tint; border-radius: 1px; }
+        Rectangle { width: 6px; background: tint; border-radius: Theme.corner(1px); }
         VerticalLayout {
             alignment: center;
             spacing: 2px;
@@ -287,41 +257,27 @@ component LayoutIcon inherits Rectangle {
         HorizontalLayout {
             spacing: 2px;
             vertical-stretch: 1;
-            Rectangle { background: tint; border-radius: 1px; }
-            Rectangle { background: tint; border-radius: 1px; }
+            Rectangle { background: tint; border-radius: Theme.corner(1px); }
+            Rectangle { background: tint; border-radius: Theme.corner(1px); }
         }
         Rectangle { height: 1.5px; background: tint; }
     }
     if kind == 2: HorizontalLayout {
         padding: 3.5px;
         spacing: 1.5px;
-        for _ in 4: Rectangle { background: tint; border-radius: 0.5px; }
+        for _ in 4: Rectangle { background: tint; border-radius: Theme.corner(0.5px); }
     }
-    if kind == 4: Path {
+    if kind == 4: Image {
         width: 22px;
         height: 16px;
-        viewbox-width: 22;
-        viewbox-height: 16;
-        stroke: tint;
-        stroke-width: 1.5px;
-        commands: "M 7 4 L 7 12 M 11 4 L 11 12 M 15 4 L 15 12";
+        source: Icons.layout-prep-beats;
+        colorize: tint;
     }
-    if kind == 3: Path {
+    if kind == 3: Image {
         width: 22px;
         height: 16px;
-        viewbox-width: 22;
-        viewbox-height: 16;
-        stroke: tint;
-        stroke-width: 1.5px;
-        commands: "M 2 2 L 20 2 M 2 14 L 20 14 M 2 8 L 7 8 M 15 8 L 20 8";
-    }
-    if kind == 3: Path {
-        width: 22px;
-        height: 16px;
-        viewbox-width: 22;
-        viewbox-height: 16;
-        fill: tint;
-        commands: "M 8.5 4.5 L 14 8 L 8.5 11.5 Z";
+        source: Icons.layout-automix;
+        colorize: tint;
     }
 }
 
@@ -333,7 +289,7 @@ component LayoutItem inherits Rectangle {
     in property <bool> enabled: true;
     callback picked();
     height: 32px;
-    border-radius: 6px;
+    border-radius: Theme.corner(6px);
     background: enabled && ta.has-hover ? Theme.panel-raised.brighter(0.3) : transparent;
     property <color> tint: !enabled ? Theme.text-dim.with-alpha(0.5) : ta.has-hover ? Theme.menu-hover-text : Theme.menu-current-text;
     HorizontalLayout {
@@ -360,14 +316,14 @@ component LayoutItem inherits Rectangle {
 component AppearanceRow inherits Rectangle {
     property <[string]> names: ["Dark", "Light", "Auto"];
     height: 28px;
-    border-radius: 7px;
+    border-radius: Theme.corner(7px);
     background: Theme.n-ffffff0d;
     HorizontalLayout {
         padding: 2px;
         spacing: 2px;
         for name[i] in names: Rectangle {
             property <bool> on: LayoutsUi.appearance == i;
-            border-radius: 5px;
+            border-radius: Theme.corner(5px);
             background: on ? Theme.accent.with-alpha(0.18) : ta.has-hover ? Theme.n-ffffff0d : transparent;
             border-width: on ? 1px : 0px;
             border-color: Theme.accent;
@@ -386,18 +342,13 @@ component LayoutPencil inherits Rectangle {
     callback clicked();
     width: 22px;
     height: 22px;
-    border-radius: 5px;
+    border-radius: Theme.corner(5px);
     background: lit ? Theme.accent.with-alpha(0.18) : ta.has-hover ? Theme.panel-raised.brighter(0.3) : transparent;
-    Path {
+    Image {
         width: 14px;
         height: 14px;
-        viewbox-width: 16;
-        viewbox-height: 16;
-        fill: transparent;
-        stroke: lit ? Theme.accent : ta.has-hover ? Theme.text : Theme.text-dim;
-        stroke-width: 1.4px;
-        stroke-line-join: round;
-        commands: "M 10.5 2.5 L 13.5 5.5 L 5.5 13.5 L 2 14 L 2.5 10.5 Z M 9 4 L 12 7";
+        source: Icons.pencil;
+        colorize: lit ? Theme.accent : ta.has-hover ? Theme.text : Theme.text-dim;
     }
     ta := TouchArea {
         mouse-cursor: pointer;
@@ -411,13 +362,13 @@ component LayoutSwitch inherits Rectangle {
     callback toggled();
     width: 34px;
     height: 20px;
-    border-radius: 10px;
+    border-radius: Theme.corner(10px);
     background: on ? Theme.accent : Theme.n-48484a;
     Rectangle {
         x: on ? 16px : 2px;
         width: 16px;
         height: 16px;
-        border-radius: 8px;
+        border-radius: Theme.corner(8px);
         // The knob stays white in Light too, as macOS draws it.
         background: Theme.f-ffffff;
     }
@@ -441,7 +392,7 @@ component LayoutChooser inherits Rectangle {
     height: list.preferred-height;
     Rectangle {
         background: Theme.n-2a2a2d;
-        border-radius: 12px;
+        border-radius: Theme.corner(12px);
         border-width: 1px;
         border-color: Theme.border;
         drop-shadow-blur: 16px;
@@ -523,7 +474,7 @@ component LayoutChooser inherits Rectangle {
                 y: max(0px, min(parent.height - row-h, drag-from * row-h + drag-dy));
                 width: parent.width;
                 height: row-h;
-                border-radius: 8px;
+                border-radius: Theme.corner(8px);
                 background: Theme.n-36363b;
                 drop-shadow-blur: 10px;
                 drop-shadow-color: Theme.s-00000080;
@@ -541,7 +492,7 @@ component LayoutChooser inherits Rectangle {
         Rectangle { height: 9px; Rectangle { height: 1px; background: Theme.border; } }
         Rectangle {
             height: 32px;
-            border-radius: 8px;
+            border-radius: Theme.corner(8px);
             background: rta.has-hover ? Theme.n-ffffff0d : transparent;
             Text { x: 6px; text: "Reset to default"; color: rta.has-hover ? Theme.text : Theme.text-dim; font-size: 13px; vertical-alignment: center; }
             rta := TouchArea { mouse-cursor: pointer; clicked => { LayoutsUi.reset(); } }
@@ -557,7 +508,7 @@ export component LayoutPill inherits Rectangle {
     in-out property <int> layout;
     callback changed-to(layout: int);
     background: ta.has-hover ? Theme.pill-hover : Theme.pill;
-    border-radius: 10px;
+    border-radius: Theme.corner(10px);
     border-width: 1px;
     border-color: ta.has-hover ? Theme.n-48484c : Theme.n-2c2c31;
     height: 32px;
@@ -579,7 +530,7 @@ export component LayoutPill inherits Rectangle {
         width: 180px;
         Rectangle {
             background: Theme.panel-raised;
-            border-radius: 10px;
+            border-radius: Theme.corner(10px);
             border-width: 1px;
             border-color: Theme.border;
             drop-shadow-blur: 12px;
@@ -639,7 +590,7 @@ export component WaveformsButton inherits ViewSegment {
     in property <int> fits: 10;
     callback changed-to(on: bool);
     lit: on;
-    tip: "Waveforms (right-click for size and look)";
+    tip: "Waveforms";
     property <int> requests: WaveLook.open-requests;
     changed requests => { sizes.show(); }
     clicked => {
@@ -650,14 +601,11 @@ export component WaveformsButton inherits ViewSegment {
     // A small waveform.
     VerticalLayout {
         alignment: center;
-        Path {
+        Image {
             width: 16px;
             height: 12px;
-            viewbox-width: 16;
-            viewbox-height: 12;
-            stroke: root.ink;
-            stroke-width: 1.5px;
-            commands: "M 1 5 L 1 7 M 4 3 L 4 9 M 7 0.5 L 7 11.5 M 10 2 L 10 10 M 13 4 L 13 8 M 15.5 5.5 L 15.5 6.5";
+            source: Icons.waveform;
+            colorize: root.ink;
         }
     }
     sizes := PopupWindow {
@@ -667,7 +615,7 @@ export component WaveformsButton inherits ViewSegment {
         close-policy: close-on-click-outside;
         Rectangle {
             background: Theme.pill-list;
-            border-radius: 9px;
+            border-radius: Theme.corner(9px);
             border-width: 1px;
             border-color: Theme.border;
             drop-shadow-blur: 14px;
@@ -750,16 +698,11 @@ export component SlotButton inherits ViewSegment {
     // The caret: a short list of the two bars.
     if !grid-only: Rectangle {
         width: 10px;
-        Path {
+        Image {
             width: 7px;
             height: 4px;
-            viewbox-width: 7;
-            viewbox-height: 4;
-            commands: "M 0.5 0.5 L 3.5 3.5 L 6.5 0.5";
-            stroke: caret-ta.has-hover ? Theme.text : root.ink;
-            stroke-width: 1.3px;
-            stroke-line-cap: round;
-            fill: transparent;
+            source: Icons.caret-down;
+            colorize: caret-ta.has-hover ? Theme.text : root.ink;
         }
         caret-ta := TouchArea {
             x: -4px;
@@ -826,7 +769,7 @@ export component PadsButton inherits ViewSegment {
             for pad in 4: Rectangle {
                 width: 4px;
                 height: 4px;
-                border-radius: 1px;
+                border-radius: Theme.corner(1px);
                 background: root.ink;
             }
         }
@@ -850,13 +793,13 @@ export component JogsButton inherits ViewSegment {
         Rectangle {
             width: 14px;
             height: 14px;
-            border-radius: 7px;
+            border-radius: Theme.corner(7px);
             border-width: 1.5px;
             border-color: root.ink;
             Rectangle {
                 width: 4px;
                 height: 4px;
-                border-radius: 2px;
+                border-radius: Theme.corner(2px);
                 background: root.ink;
             }
         }
@@ -878,7 +821,7 @@ export component MasterPill inherits Rectangle {
     // One pill: the master knob, the left and right meters, then a ▾ that
     // opens the Master panel (as a right-click on the knob does).
     background: Theme.pill;
-    border-radius: 10px;
+    border-radius: Theme.corner(10px);
     border-width: 1px;
     border-color: arrow.has-hover ? Theme.n-48484c : Theme.n-2c2c31;
     height: 32px;
@@ -912,13 +855,11 @@ export component MasterPill inherits Rectangle {
             width: 26px;
             background: arrow.pressed ? Theme.control-pressed : arrow.has-hover ? Theme.n-ffffff10 : transparent;
             Rectangle { x: 0; width: 1px; background: Theme.n-2c2c31; }
-            Path {
+            Image {
                 width: 8px;
                 height: 5px;
-                commands: "M 0 0 L 4 4 L 8 0";
-                stroke: arrow.has-hover ? Theme.text : Theme.text-dim;
-                stroke-width: 1.4px;
-                fill: transparent;
+                source: Icons.chevron-down-flat;
+                colorize: arrow.has-hover ? Theme.text : Theme.text-dim;
             }
             arrow := TouchArea {
                 mouse-cursor: pointer;
@@ -936,7 +877,7 @@ export component MasterPill inherits Rectangle {
 export component ClockPill inherits Rectangle {
     in property <string> clock;
     background: Theme.pill;
-    border-radius: 10px;
+    border-radius: Theme.corner(10px);
     border-width: 1px;
     border-color: Theme.n-2c2c31;
     height: 32px;

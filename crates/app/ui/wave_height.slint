@@ -75,14 +75,14 @@ component WaveSlider inherits HorizontalLayout {
         property <length> span: self.width - 16px;
         property <float> at: (at-level - 1) / (steps - 1);
         // A thin track, filled in lilac up to a small lilac thumb.
-        Rectangle { x: 8px; y: 13px; width: track.span; height: 2px; border-radius: 1px; background: Theme.panel-raised.brighter(0.3); }
-        Rectangle { x: 8px; y: 13px; width: track.span * track.at; height: 2px; border-radius: 1px; background: Theme.accent; }
+        Rectangle { x: 8px; y: 13px; width: track.span; height: 2px; border-radius: Theme.corner(1px); background: Theme.panel-raised.brighter(0.3); }
+        Rectangle { x: 8px; y: 13px; width: track.span * track.at; height: 2px; border-radius: Theme.corner(1px); background: Theme.accent; }
         Rectangle {
             x: 8px + track.span * track.at - 6px;
             y: 8px;
             width: 12px;
             height: 12px;
-            border-radius: 6px;
+            border-radius: Theme.corner(6px);
             background: Theme.accent;
         }
         keys := FocusScope {
@@ -147,7 +147,7 @@ component WaveSegments inherits Rectangle {
     callback picked(index: int);
     height: 34px;
     horizontal-stretch: 1;
-    border-radius: 8px;
+    border-radius: Theme.corner(8px);
     background: Theme.segment-track;
     HorizontalLayout {
         padding: 2px;
@@ -157,7 +157,7 @@ component WaveSegments inherits Rectangle {
             horizontal-stretch: 1;
             min-width: 0px;
             preferred-width: 0px;
-            border-radius: 6px;
+            border-radius: Theme.corner(6px);
             background: on ? Theme.segment-pick : sta.has-hover ? Theme.n-ffffff10 : transparent;
             HorizontalLayout {
                 alignment: center;
@@ -167,7 +167,7 @@ component WaveSegments inherits Rectangle {
                     spacing: 3px;
                     padding-top: 10px;
                     padding-bottom: 10px;
-                    for sw in swatches[i]: Rectangle { width: 6px; border-radius: 1.5px; background: sw; }
+                    for sw in swatches[i]: Rectangle { width: 6px; border-radius: Theme.corner(1.5px); background: sw; }
                 }
                 if i >= swatches.length: Text {
                     text: c;
@@ -199,14 +199,14 @@ component TintDots inherits HorizontalLayout {
         height: 26px;
         y: 4px;
         Rectangle {
-            border-radius: 13px;
+            border-radius: Theme.corner(13px);
             border-width: 2px;
             border-color: i == root.chosen ? Theme.text : ta.has-hover ? Theme.border : transparent;
         }
         Rectangle {
             width: 16px;
             height: 16px;
-            border-radius: 8px;
+            border-radius: Theme.corner(8px);
             background: c;
         }
         ta := TouchArea {
@@ -459,7 +459,7 @@ export component WaveHeightGrip inherits Rectangle {
         y: strip-top + (strip-height - self.height) / 2;
         width: max(self.height, number.preferred-width + 20px);
         height: 26px;
-        border-radius: 13px;
+        border-radius: Theme.corner(13px);
         background: Theme.s-000000c0;
         border-width: 1px;
         border-color: dragging ? Theme.accent : Theme.border;
@@ -480,7 +480,7 @@ export component WaveHeightGrip inherits Rectangle {
         y: strip-top + strip-height - 3px;
         width: 40px;
         height: 5px;
-        border-radius: 2.5px;
+        border-radius: Theme.corner(2.5px);
         background: Theme.accent;
         opacity: grip.has-hover || dragging ? 1 : 0;
         animate opacity { duration: 120ms; }

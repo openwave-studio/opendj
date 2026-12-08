@@ -93,6 +93,31 @@ fn ddj_flx4_browses_with_the_shared_browse_actions() {
 }
 
 #[test]
+fn a_kind_picked_for_a_mapping_moves_its_browse_target() {
+    use opendj_controllers::browse::{self, Category};
+    let (reg, mut controller) = load("Pioneer-DDJ-FLX4.midi.xml");
+    // Kept under a file name of its own, so no other test sees the pick.
+    let file = "Kind-Test.midi.xml";
+    controller.kind_from(file);
+    assert_eq!(controller.kind(), Category::Decks);
+    assert_eq!(browse::running_category("test"), Some(Category::Decks));
+    browse::set_chosen_category(file, Some(Category::Pads));
+    controller.poll(Instant::now());
+    assert_eq!(controller.kind(), Category::Pads);
+    assert_eq!(get(&reg, "[Browse_test]", "target"), 3.0);
+    // The app says so in the window.
+    assert!(browse::take_switches()
+        .iter()
+        .any(|(d, t)| d == "test" && *t == browse::Target::Focus));
+    browse::set_chosen_category(file, None);
+    controller.poll(Instant::now());
+    assert_eq!(controller.kind(), Category::Decks);
+    assert_eq!(get(&reg, "[Browse_test]", "target"), 1.0);
+    controller.shutdown();
+    assert_eq!(browse::running_category("test"), None);
+}
+
+#[test]
 fn ddj_400_jog_bend_and_vinyl_mode() {
     let (reg, mut c) = load("Pioneer-DDJ-400.midi.xml");
     for channel in 0..2 {

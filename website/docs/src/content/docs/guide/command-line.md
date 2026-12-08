@@ -68,6 +68,16 @@ A recording for `test` has one message per line, the time in milliseconds
 then the message in hex: `250 90 0B 7F`. A line `state deck1.playing 1` sets
 what the app would report, for conditions that read it.
 
+### Skins
+
+`opendj skin` checks skins and needs no library. See the
+[skin tokens](../dev/skin-tokens.md) for every name a scheme can set.
+
+| Command | What it does |
+| --- | --- |
+| `opendj skin validate Sunset` | Checks a skin folder, `.opendjskin` file or a skin's name in the Skins folder. Prints each problem as `file:line: message`: unknown or renamed names, wrong values, text under 4.5:1 against its background, previews over 2 MB. Exits with 1 only when the skin can't load. |
+| `opendj skin list` | The skins in openDJ's Skins folder, with their warnings counted. |
+
 ### Analysis and stems wait while you play
 
 `analyze` and `stems` never run while a deck plays in openDJ. Start a batch

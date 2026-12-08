@@ -30,7 +30,7 @@ pub struct LiveSet {
 }
 
 /// Live's 70 clip and track colours, by index.
-const PALETTE: [u32; 70] = [
+pub const PALETTE: [u32; 70] = [
     0xFF94A6, 0xFFA529, 0xCC9927, 0xF7F47C, 0xBFFB00, 0x1AFF2F, 0x25FFA8, 0x5CFFE8, 0x8BC5FF,
     0x5480E4, 0x92A7FF, 0xD86CE4, 0xE553A0, 0xFFFFFF, 0xFF3636, 0xF66C03, 0x99724B, 0xFFF034,
     0x87FF67, 0x3DC300, 0x00BFAF, 0x19E9FF, 0x10A4EE, 0x007DC0, 0x886CE4, 0xB677C6, 0xFF39D4,
@@ -1543,6 +1543,56 @@ pub fn decode_audio(tracks: &mut [Track]) -> Vec<String> {
             session.chain(arranged)
         })
         .collect();
+    let mut missing = decode_jobs(&mut jobs);
+    drop(jobs);
+    // Take lanes mostly hold the same files as the comp: share what's
+    // read, and read the rest.
+    let mut read: std::collections::HashMap<PathBuf, AudioClip> = std::collections::HashMap::new();
+    for t in tracks.iter() {
+        let clips = t
+            .slots
+            .iter()
+            .flatten()
+            .chain(t.arrangement.iter().map(|p| &p.clip));
+        for a in clips.filter_map(|c| c.audio.as_ref()) {
+            if a.data.is_some() || a.stream.is_some() {
+                read.entry(a.path.clone()).or_insert_with(|| a.clone());
+            }
+        }
+    }
+    let mut jobs: Vec<(&mut AudioClip, Option<f64>)> = Vec::new();
+    for t in tracks.iter_mut() {
+        for p in t.takes.iter_mut().flat_map(|k| k.clips.iter_mut()) {
+            let beat = if p.looped {
+                p.offset
+            } else {
+                p.offset - p.clip.audio.as_ref().map_or(0.0, |a| a.start)
+            };
+            let Some(a) = p.clip.audio.as_mut() else {
+                continue;
+            };
+            if let Some(r) = read.get(&a.path) {
+                a.data = r.data.clone();
+                a.stream = r.stream.clone();
+            } else {
+                let entry = a.seconds(a.start + beat, 120.0).0;
+                jobs.push((a, Some(entry)));
+            }
+        }
+    }
+    missing.extend(decode_jobs(&mut jobs));
+    missing.sort();
+    missing.dedup();
+    missing
+}
+
+/// Reads each clip's file, a few at a time: from disk as it plays when
+/// it's long and has an entry point, else whole. The files that couldn't
+/// be read.
+fn decode_jobs(jobs: &mut [(&mut AudioClip, Option<f64>)]) -> Vec<String> {
+    if jobs.is_empty() {
+        return Vec::new();
+    }
     let threads = std::thread::available_parallelism().map_or(2, |n| n.get().min(6));
     let chunk = jobs.len().div_ceil(threads).max(1);
     let mut missing = Vec::new();
@@ -1572,8 +1622,6 @@ pub fn decode_audio(tracks: &mut [Track]) -> Vec<String> {
             missing.extend(h.join().unwrap_or_default());
         }
     });
-    missing.sort();
-    missing.dedup();
     missing
 }
 

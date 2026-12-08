@@ -381,7 +381,7 @@ pub static VERBS: &[Verb] = &[
         App,
         TakesDeck::No,
         &[],
-        "Add the tracks picked in the browser to the end of the Shortlist",
+        "Add the tracks picked in the browser to the end of Picks",
     ),
     def(
         "show_info",

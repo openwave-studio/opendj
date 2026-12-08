@@ -20,9 +20,19 @@
 //! [`Choice::select`] tries the other backends, and when none has a GPU,
 //! draws with the processor (WARP on Windows, llvmpipe on Linux) and says
 //! so once the window is up.
+//!
+//! The GPU can also go away while openDJ runs: Windows resets a GPU that
+//! stops answering for two seconds (TDR), and a driver update, a sleeping
+//! laptop or a display unplugged from the GPU drawing it can do the same.
+//! wgpu then reports a lost device, which Slint gives back as an error that
+//! ends its event loop ("WGPU surface validation error in
+//! get_current_texture"). [`Recovery`] lets the window start its graphics
+//! again on a new device instead, while the music plays on.
 
 use std::cell::Cell;
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::time::{Duration, Instant};
 
 use slint::wgpu_30::{wgpu, WGPUConfiguration, WGPUSettings};
 
@@ -249,6 +259,11 @@ impl Choice {
         selector(first.configuration()).select()
     }
 
+    /// The window has drawn at least one frame.
+    pub fn drawn(&self) -> bool {
+        self.drawn.get()
+    }
+
     /// The window was about to open but hasn't drawn yet.
     pub fn pending(&self) -> bool {
         self.armed.get() && !self.drawn.get()
@@ -280,6 +295,100 @@ impl Choice {
             let _ = std::fs::write(kept, backend.name());
         }
     }
+}
+
+/// The GPU device the window draws with was lost, as wgpu told
+/// [`watch`]'s callback.
+static LOST: AtomicBool = AtomicBool::new(false);
+
+/// Hears from wgpu when the window's GPU device is lost, and says why in
+/// the log. Call it with each device Slint sets up.
+pub fn watch(device: &wgpu::Device) {
+    LOST.store(false, Ordering::Relaxed);
+    device.set_device_lost_callback(|reason, message| {
+        eprintln!("graphics: the GPU device was lost ({reason:?}): {message}");
+        LOST.store(true, Ordering::Relaxed);
+    });
+}
+
+/// `error`, which ended Slint's event loop, says the window's GPU device
+/// was lost. Slint 1.18 reports a lost device as a validation error when it
+/// asks the surface for the next frame.
+fn device_lost(error: &dyn std::fmt::Display, told: bool) -> bool {
+    told || error.to_string().contains("get_current_texture")
+}
+
+/// Slint destroys a hidden window, its graphics with it, instead of only
+/// hiding it, while this is set. Showing it again makes a new window on a
+/// new GPU device.
+const DESTROY_ON_HIDE: &str = "SLINT_DESTROY_WINDOW_ON_HIDE";
+
+/// At most this many graphics restarts in [`WINDOW`]: a GPU that keeps
+/// failing ends openDJ with the error rather than flickering forever.
+const RESTARTS: usize = 3;
+const WINDOW: Duration = Duration::from_secs(600);
+
+/// Starts the window's graphics again after the GPU device was lost.
+#[derive(Default)]
+pub struct Recovery {
+    restarts: Vec<Instant>,
+}
+
+impl Recovery {
+    /// Whether openDJ should restart the window's graphics after `error`
+    /// ended the event loop at `now`: the window had drawn, the error is a
+    /// lost GPU device, and it hasn't happened too often lately.
+    pub fn should_restart(
+        &mut self,
+        error: &dyn std::fmt::Display,
+        drawn: bool,
+        now: Instant,
+    ) -> bool {
+        if !drawn || !device_lost(error, LOST.load(Ordering::Relaxed)) {
+            return false;
+        }
+        self.restarts.retain(|t| now.duration_since(*t) < WINDOW);
+        if self.restarts.len() >= RESTARTS {
+            eprintln!("graphics: lost the GPU {RESTARTS} times in 10 minutes; giving up");
+            return false;
+        }
+        self.restarts.push(now);
+        true
+    }
+
+    /// Takes `window` down with its lost graphics and puts it up again, to
+    /// draw on a new device once the event loop runs again.
+    pub fn restart(&self, window: &slint::Window) -> Result<(), slint::PlatformError> {
+        eprintln!("graphics: starting the window's graphics again on a new GPU device");
+        // Only for this hide, which reads it on this thread. std's own
+        // reads elsewhere take the same lock as this write.
+        std::env::set_var(DESTROY_ON_HIDE, "1");
+        let hidden = window.hide();
+        std::env::remove_var(DESTROY_ON_HIDE);
+        hidden?;
+        window.show()
+    }
+}
+
+/// For trying the recovery: `OPENDJ_TEST_GPU_LOSS=<seconds>` destroys the
+/// window's GPU device that long after it is set up, as a GPU reset would.
+pub fn test_loss(device: &wgpu::Device) {
+    let Some(after) = std::env::var("OPENDJ_TEST_GPU_LOSS")
+        .ok()
+        .and_then(|s| s.trim().parse::<f64>().ok())
+    else {
+        return;
+    };
+    let device = device.clone();
+    let timer = slint::Timer::default();
+    eprintln!("graphics: losing the GPU device in {after} s (OPENDJ_TEST_GPU_LOSS)");
+    timer.start(
+        slint::TimerMode::SingleShot,
+        Duration::from_secs_f64(after.max(0.0)),
+        move || device.destroy(),
+    );
+    // Lives until it fires; one per device set up.
+    std::mem::forget(timer);
 }
 
 #[cfg(test)]
@@ -326,6 +435,32 @@ mod tests {
               for the requested backends. Set SLINT_WGPU_CPU=1 to allow CPU adapters."
         ));
         assert!(!no_gpu(&"Error creating wgpu window surface: lost"));
+    }
+
+    #[test]
+    fn a_lost_device_is_recognised() {
+        assert!(device_lost(
+            &"WGPU surface validation error in get_current_texture",
+            false
+        ));
+        assert!(device_lost(&"anything", true));
+        assert!(!device_lost(&"Error creating wgpu window surface", false));
+    }
+
+    #[test]
+    fn graphics_restart_only_after_drawing_and_not_forever() {
+        let error = "WGPU surface validation error in get_current_texture";
+        let mut recovery = Recovery::default();
+        let t = Instant::now();
+        // Before the first frame, the start fallback handles it.
+        assert!(!recovery.should_restart(&error, false, t));
+        assert!(!recovery.should_restart(&"some other error", true, t));
+        for i in 0..RESTARTS {
+            assert!(recovery.should_restart(&error, true, t + Duration::from_secs(i as u64)));
+        }
+        assert!(!recovery.should_restart(&error, true, t + Duration::from_secs(60)));
+        // Ten minutes on, it may again.
+        assert!(recovery.should_restart(&error, true, t + WINDOW + Duration::from_secs(5)));
     }
 
     #[test]

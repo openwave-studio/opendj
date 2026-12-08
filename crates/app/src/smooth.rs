@@ -109,6 +109,11 @@ impl FrameTimer {
         due
     }
 
+    /// The display's refresh rate in Hz, when the system says.
+    pub fn refresh_hz(&self) -> Option<f64> {
+        self.refresh.map(|r| 1.0 / r)
+    }
+
     /// Sets the display's refresh rate, as `wants_refresh_rate` asks.
     ///
     /// The refresh interval is the frame interval: a frame that misses a
