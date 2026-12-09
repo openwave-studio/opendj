@@ -1094,6 +1094,7 @@ export component AppWindow inherits Window {
                     // bar hides it.
                     FxBar {
                         four: four;
+                        under-mixer: Layout.order[3] == Layout.order[2] + 1;
                         height: library-expanded || !fx-bar-shown || player ? 0px : fx-bar-height;
                         visible: !library-expanded && fx-bar-shown && !player;
                     }
