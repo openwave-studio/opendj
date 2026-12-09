@@ -37,8 +37,8 @@ controls = "band.sampler.show"
 
 ## How it is drawn
 
-- Slint can't build components from data at run time without the interpreter (layer 5). Layouts therefore pick from what is compiled in: `main.slint` draws the bands with `for band in Layout.bands` and an `if` per band kind, and each part reads its style from a `LayoutStyle` global (`LayoutStyle.pads == 1` draws bars). A built-in layout is the same model filled from Rust, so built-in and skin layouts share one path.
-- Band order changes rebuild those bands (their state lives in globals and Rust already, so nothing is lost).
+- Slint can't build components from data at run time without the interpreter (layer 5). Layouts therefore pick from what is compiled in: every band is one element in `main.slint`, placed at the top of the window plus the heights of the bands before it in the `Layout` global's order (`Layout.order[kind]` = position). The library band takes the room left. Each part reads its style from a `LayoutStyle` global (`LayoutStyle.pads == 1` draws bars). A built-in layout is the same model filled from Rust, so built-in and skin layouts share one path.
+- Moving a band moves the element, so nothing is rebuilt and no state is lost (the waveform and overview images, open menus, scroll places).
 - Heights are steps or shares, never pixels, so a layout fits every window size the base layout fits. The window minimum stays 1280 × 720.
 
 ## Base and override
