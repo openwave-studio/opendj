@@ -78,6 +78,18 @@ pub fn set_style(
         _ => 0,
     });
     ui.set_jog_bpm(d.jog_bpm.unwrap_or(true));
+    let header: Vec<i32> = d
+        .header
+        .iter()
+        .flatten()
+        .filter_map(|h| {
+            ["key-sync", "beat-sync", "master"]
+                .iter()
+                .position(|n| n == h)
+        })
+        .map(|i| i as i32)
+        .collect();
+    ui.set_header(ModelRc::new(VecModel::from(header)));
     let (gain, places) = mixer_places(mixer_knobs);
     ui.set_mixer_gain(gain);
     ui.set_mixer_knobs(ModelRc::new(VecModel::from(places)));

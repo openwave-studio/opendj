@@ -40,7 +40,7 @@ use crate::sampler::{SamplerInput, Samplers};
 use crate::stems::{Stems, MAX_STEMS};
 use crate::tap_tempo::{tap_time, TapTempo};
 use crate::track::{Audio, MarkerKind, Track};
-use crate::vinyl::{Decoder, Follow, Vinyl};
+use crate::vinyl::{DeckState, Decoder, Follow, Vinyl, CUEING_CUE};
 use crate::visual::VisualPositions;
 use crate::{NUM_DECKS, NUM_HOTCUES};
 
@@ -859,7 +859,7 @@ impl Engine {
             .set(sample_rate);
         let decks = std::array::from_fn(|d| Deck {
             c: DeckControls::create(registry, d),
-            vinyl: Vinyl::new(registry, d),
+            vinyl: Vinyl::new(registry, d, BLOCK),
             track: None,
             audio: None,
             pos: 0.0,
@@ -1132,14 +1132,15 @@ impl Engine {
         self.decks[deck].vinyl.set_feed(feed)
     }
 
-    /// Deck `deck` reads its timecode with `decoder` from now on, or not at
-    /// all. Returns the old one, to be dropped off the audio thread.
+    /// Deck `deck` reads its timecode with `decoder` from now on, with
+    /// `lead_in` seconds of record before the track, or not at all. Returns the old one, to be dropped off the audio thread.
     pub(crate) fn set_vinyl_decoder(
         &mut self,
         deck: usize,
         decoder: Option<Box<Decoder>>,
+        lead_in: f64,
     ) -> Option<Box<Decoder>> {
-        self.decks[deck].vinyl.set_decoder(decoder)
+        self.decks[deck].vinyl.set_decoder(decoder, lead_in)
     }
 
     /// The Session plays from `source`, or nothing. Returns the old one, to
@@ -2317,7 +2318,7 @@ impl Engine {
         // Timecode is read before the decks take their controls, so the
         // record moves the deck in the buffer it was heard in.
         for d in &mut self.decks {
-            d.vinyl.decode();
+            d.vinyl.decode(frames);
         }
         self.remix_decks();
         for d in &mut self.decks {
@@ -3203,6 +3204,10 @@ impl Engine {
                 }
                 if looper_on[i] {
                     s = looper_buf[i][f];
+                }
+                // A record played through: the input in place of the track.
+                if let Some(pass) = d.vinyl.passing() {
+                    s = pass[f];
                 }
                 if remix_at == Some(i) {
                     let x = match remix_src {

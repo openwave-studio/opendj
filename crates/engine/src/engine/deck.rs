@@ -232,6 +232,7 @@ impl Deck {
     /// cue point, a seek): a jump out of an active loop ends it, as in
     /// Mixxx, rather than the loop pulling the playhead back in.
     pub(super) fn seek(&mut self, seconds: f64) {
+        self.vinyl.deck_moved(self.c.play.get_bool());
         self.set_seconds(seconds);
         if self.c.loop_enabled.get_bool() && self.loop_end > self.loop_start {
             let at = self.seconds();
@@ -1272,23 +1273,55 @@ impl Deck {
     /// jumps the deck for a needle drop and turns `play` on and off with
     /// the record. Jog and pitch fader are ignored meanwhile, as in Mixxx.
     pub(super) fn vinyl_velocity(&mut self, dt: f64) -> Option<f64> {
-        let duration = self.track.as_ref().map_or(0.0, |t| t.duration);
-        let v = match self.vinyl.follow(self.seconds(), duration, dt) {
+        let state = DeckState {
+            seconds: self.seconds(),
+            duration: self.track.as_ref().map_or(0.0, |t| t.duration),
+            playing: self.c.play.get_bool(),
+            looping: self.c.loop_enabled.get_bool() && self.loop_end > self.loop_start,
+        };
+        let v = match self.vinyl.follow(state, dt) {
             Follow::Off => return None,
             Follow::Speed(v) => v,
             Follow::Jump(seconds, v) => {
                 self.set_seconds(seconds);
                 v
             }
+            Follow::Cue {
+                record,
+                speed,
+                cueing,
+            } => {
+                if let Some(at) = self.vinyl_cue(record, cueing) {
+                    self.set_seconds(at);
+                }
+                speed
+            }
         };
         self.jog_pending = 0.0;
         self.jog_in = 0.0;
         self.jog_rate = 0.0;
-        let moving = self.vinyl.moving(v);
-        if moving != self.c.play.get_bool() {
-            self.c.play.set_bool(moving);
+        if self.vinyl.drives_play() {
+            let moving = self.vinyl.moving(v);
+            if moving != self.c.play.get_bool() {
+                self.c.play.set_bool(moving);
+            }
         }
         Some(v)
+    }
+
+    /// Where a needle drop at `record` seconds takes the deck in relative
+    /// mode: its cue point, or the hot cue nearest to `record`
+    /// (`vinylcontrol_cueing`), as in Mixxx.
+    fn vinyl_cue(&self, record: f64, cueing: u8) -> Option<f64> {
+        if cueing == CUEING_CUE {
+            return self.track.is_some().then(|| self.c.cue_point.get());
+        }
+        self.c
+            .hotcues
+            .iter()
+            .filter(|h| h.enabled.get_bool())
+            .map(|h| h.position.get())
+            .min_by(|a, b| (a - record).abs().total_cmp(&(b - record).abs()))
     }
 
     /// Takes the `jog` units that came in over the last `dt` seconds and
