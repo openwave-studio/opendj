@@ -350,6 +350,41 @@ impl Controller {
         }
     }
 
+    /// The scripts' own objects as JSON, functions left out, for telling
+    /// whether a message changed what a script keeps (see [`crate::lift`]).
+    pub fn script_state(&self) -> String {
+        let mut out = String::new();
+        for p in &self.prefixes {
+            let code = format!(
+                "(function () {{ var seen = new WeakSet(); try {{ return JSON.stringify({p}, function (k, v) {{ \
+                 if (typeof v === 'function') return undefined; \
+                 if (v && typeof v === 'object') {{ if (seen.has(v)) return '~'; seen.add(v); }} \
+                 return v; }}) || ''; }} catch (e) {{ return 'error ' + e; }} }})()"
+            );
+            out.push_str(&self.script.eval_string(&code).unwrap_or_default());
+            out.push('\n');
+        }
+        out
+    }
+
+    /// Starts noting the controls scripts read, for [`Self::take_reads`].
+    pub fn start_reads(&mut self) {
+        self.host.borrow_mut().reads = Some(Vec::new());
+    }
+
+    /// The controls scripts read since the last call (as they named them).
+    pub fn take_reads(&mut self) -> Vec<opendj_control::ConfigKey> {
+        match &mut self.host.borrow_mut().reads {
+            Some(r) => std::mem::take(r),
+            None => Vec::new(),
+        }
+    }
+
+    /// The mapping the controller runs.
+    pub fn mapping(&self) -> &Mapping {
+        &self.mapping
+    }
+
     pub fn mapping_name(&self) -> &str {
         &self.mapping.name
     }
