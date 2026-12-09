@@ -155,6 +155,34 @@ fn described(skin: &Skin) -> Value {
         "skin_api": opendj_skin::SKIN_API,
         "schemes": schemes,
         "previews": skin.previews,
+        "assets": assets(skin),
+    })
+}
+
+/// Icons the gallery draws on a skin's page, at most, each at most this big.
+const SHOWN_ICONS: usize = 24;
+const SHOWN_ICON_BYTES: usize = 16 * 1024;
+
+/// What a skin brings beside colours (add-skin-assets): its icon names,
+/// control faces and fonts, and a few icons' pictures for its page. Every
+/// picture here passed the SVG checks.
+fn assets(skin: &Skin) -> Value {
+    let shown: Map<String, Value> = skin
+        .icons
+        .iter()
+        .filter(|(_, svg)| svg.len() <= SHOWN_ICON_BYTES)
+        .take(SHOWN_ICONS)
+        .filter_map(|(n, svg)| Some((n.clone(), Value::from(std::str::from_utf8(svg).ok()?))))
+        .collect();
+    json!({
+        "icons": skin.icons.iter().map(|(n, _)| n.as_str()).collect::<Vec<_>>(),
+        "faces": skin.faces.iter().map(|(n, _)| n.as_str()).collect::<Vec<_>>(),
+        "fonts": {
+            "ui": skin.ui_font,
+            "numbers": skin.number_font,
+            "files": skin.fonts.iter().map(|(f, _)| f.as_str()).collect::<Vec<_>>(),
+        },
+        "icon_pictures": shown,
     })
 }
 
@@ -196,16 +224,31 @@ mod tests {
     use super::*;
     use std::io::Write;
 
-    fn zip(files: &[(&str, &str)]) -> Vec<u8> {
+    fn zip<T: AsRef<[u8]>>(files: &[(&str, T)]) -> Vec<u8> {
         let mut buf = std::io::Cursor::new(Vec::new());
         let mut z = zip::ZipWriter::new(&mut buf);
         for (n, t) in files {
             z.start_file(*n, zip::write::SimpleFileOptions::default())
                 .unwrap();
-            z.write_all(t.as_bytes()).unwrap();
+            z.write_all(t.as_ref()).unwrap();
         }
         z.finish().unwrap();
         buf.into_inner()
+    }
+
+    #[test]
+    fn lists_a_skins_assets() {
+        let files = opendj_skin::bundled_files("opendj.circuit").unwrap();
+        let r = report(&zip(files));
+        assert_eq!(r["ok"], true, "{r}");
+        let a = &r["assets"];
+        assert!(a["icons"].as_array().unwrap().iter().any(|n| n == "play"));
+        assert_eq!(a["faces"][0], "knob");
+        assert_eq!(a["fonts"]["numbers"], "Share Tech Mono");
+        assert!(a["icon_pictures"]["play"]
+            .as_str()
+            .unwrap()
+            .starts_with("<svg"));
     }
 
     #[test]

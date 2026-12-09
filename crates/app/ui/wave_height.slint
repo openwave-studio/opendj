@@ -130,7 +130,7 @@ component WaveSlider inherits HorizontalLayout {
         width: 40px;
         text: root.readout;
         color: Theme.text;
-        font-family: "Inter Tabular";
+        font-family: Theme.number-font;
         font-size: 12.5px;
         horizontal-alignment: right;
         vertical-alignment: center;
@@ -305,8 +305,10 @@ export component WaveHeightList inherits VerticalLayout {
     if WaveLook.color == 0: WaveRow {
         title: "COLOR";
         WaveSegments {
-            choices: ["Red-Amber", "Red-Green-Blue"];
-            swatches: [[Theme.f-c8372d, Theme.f-f0a830, Theme.f-b4e4ff], [Theme.f-e8322a, Theme.f-3cd25a, Theme.f-3c82ff]];
+            choices: WaveLook.skin-colors.length > 0 ? ["Red-Amber", "Red-Green-Blue", "Skin"] : ["Red-Amber", "Red-Green-Blue"];
+            swatches: WaveLook.skin-colors.length > 0
+                ? [[Theme.f-c8372d, Theme.f-f0a830, Theme.f-b4e4ff], [Theme.f-e8322a, Theme.f-3cd25a, Theme.f-3c82ff], WaveLook.skin-colors]
+                : [[Theme.f-c8372d, Theme.f-f0a830, Theme.f-b4e4ff], [Theme.f-e8322a, Theme.f-3cd25a, Theme.f-3c82ff]];
             chosen: WaveLook.rgb-palette;
             picked(i) => {
                 WaveLook.pick-rgb-palette(i);
@@ -318,8 +320,10 @@ export component WaveHeightList inherits VerticalLayout {
     if WaveLook.color == 1: WaveRow {
         title: "COLOR";
         WaveSegments {
-            choices: ["Blue-Orange", "Lilac-Cyan"];
-            swatches: [[Theme.f-0050e0, Theme.f-f8a000, Theme.f-f0e8d0], [Theme.f-b69cff, Theme.f-22c7e0, Theme.f-f4fbff]];
+            choices: WaveLook.skin-colors.length > 0 ? ["Blue-Orange", "Lilac-Cyan", "Skin"] : ["Blue-Orange", "Lilac-Cyan"];
+            swatches: WaveLook.skin-colors.length > 0
+                ? [[Theme.f-0050e0, Theme.f-f8a000, Theme.f-f0e8d0], [Theme.f-b69cff, Theme.f-22c7e0, Theme.f-f4fbff], WaveLook.skin-colors]
+                : [[Theme.f-0050e0, Theme.f-f8a000, Theme.f-f0e8d0], [Theme.f-b69cff, Theme.f-22c7e0, Theme.f-f4fbff]];
             chosen: WaveLook.palette;
             picked(i) => {
                 WaveLook.pick-palette(i);
@@ -468,7 +472,7 @@ export component WaveHeightGrip inherits Rectangle {
         number := Text {
             text: dragging ? nearest(drag-height) : shown;
             color: Theme.text;
-            font-family: "Inter Tabular";
+            font-family: Theme.number-font;
             font-size: 14px;
             font-weight: 700;
         }

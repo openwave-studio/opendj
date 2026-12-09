@@ -98,3 +98,119 @@ pub fn paint(icons: &Icons) {
         }
     });
 }
+
+/// For Inspect skin: which icon draws each pixel of the window, as the
+/// icon's place in `ICON_NAMES` plus one (0 where none does), or None when
+/// the window can't be read. `base` is the window's picture as it is.
+///
+/// Each pass draws the window once with some icons left see-through (the
+/// same size, so nothing moves): those whose number has that bit set. A
+/// pixel that changes in a pass is drawn by an icon with that bit, so nine
+/// passes name every icon. The window on screen never shows a pass: each
+/// picture is taken off screen and every icon is put back before the next
+/// frame.
+pub fn icon_map(
+    window: &slint::Window,
+    icons: &Icons,
+    base: &slint::SharedPixelBuffer<slint::Rgba8Pixel>,
+) -> Option<Vec<u16>> {
+    let names = opendj_skin::ICON_NAMES;
+    let shown: Vec<slint::Image> = names
+        .iter()
+        .map(|n| opendj_skin::get_icon!(icons, *n).unwrap_or_default())
+        .collect();
+    let mut clear: HashMap<(u32, u32), slint::Image> = HashMap::new();
+    let mut see_through = |image: &slint::Image| {
+        let size = image.size();
+        clear
+            .entry((size.width, size.height))
+            .or_insert_with(|| {
+                slint::Image::from_rgba8(slint::SharedPixelBuffer::new(
+                    size.width.max(1),
+                    size.height.max(1),
+                ))
+            })
+            .clone()
+    };
+    let (w, h) = (base.width(), base.height());
+    let mut map = vec![0u16; (w * h) as usize];
+    let bits = usize::BITS - names.len().leading_zeros();
+    let mut ok = true;
+    for bit in 0..bits {
+        for (i, name) in names.iter().enumerate() {
+            if (i + 1) >> bit & 1 == 1 {
+                opendj_skin::set_icon!(icons, *name, see_through(&shown[i]));
+            }
+        }
+        let pass = window.take_snapshot();
+        for (i, name) in names.iter().enumerate() {
+            if (i + 1) >> bit & 1 == 1 {
+                opendj_skin::set_icon!(icons, *name, shown[i].clone());
+            }
+        }
+        let Ok(pass) = pass else {
+            ok = false;
+            break;
+        };
+        if pass.width() != w || pass.height() != h {
+            ok = false;
+            break;
+        }
+        for ((code, a), b) in map.iter_mut().zip(base.as_slice()).zip(pass.as_slice()) {
+            if a != b {
+                *code |= 1 << bit;
+            }
+        }
+    }
+    ok.then_some(map)
+}
+
+/// The icon nearest `(x, y)` (physical pixels) in an `icon_map`, looking
+/// up to `reach` pixels away so a point inside an outline still counts.
+pub fn icon_at(map: &[u16], width: u32, x: u32, y: u32, reach: u32) -> Option<&'static str> {
+    let height = map.len() as u32 / width.max(1);
+    let at = |x: u32, y: u32| -> Option<&'static str> {
+        let code = *map.get((y * width + x) as usize)? as usize;
+        (code > 0)
+            .then(|| opendj_skin::ICON_NAMES.get(code - 1).copied())
+            .flatten()
+    };
+    if x >= width || y >= height {
+        return None;
+    }
+    if let Some(n) = at(x, y) {
+        return Some(n);
+    }
+    let mut best: Option<(u32, &'static str)> = None;
+    for dy in -(reach as i64)..=reach as i64 {
+        for dx in -(reach as i64)..=reach as i64 {
+            let (px, py) = (x as i64 + dx, y as i64 + dy);
+            if px < 0 || py < 0 || px >= width as i64 || py >= height as i64 {
+                continue;
+            }
+            let d = (dx * dx + dy * dy) as u32;
+            if d > reach * reach || best.is_some_and(|(b, _)| b <= d) {
+                continue;
+            }
+            if let Some(n) = at(px as u32, py as u32) {
+                best = Some((d, n));
+            }
+        }
+    }
+    best.map(|(_, n)| n)
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn finds_the_nearest_icon() {
+        // A 6x3 map: icon 1 ("acapella") at (4, 1).
+        let mut map = vec![0u16; 18];
+        map[6 + 4] = 1;
+        let first = opendj_skin::ICON_NAMES[0];
+        assert_eq!(super::icon_at(&map, 6, 4, 1, 0), Some(first));
+        assert_eq!(super::icon_at(&map, 6, 3, 1, 2), Some(first));
+        assert_eq!(super::icon_at(&map, 6, 0, 1, 2), None);
+        assert_eq!(super::icon_at(&map, 6, 9, 1, 2), None);
+    }
+}
