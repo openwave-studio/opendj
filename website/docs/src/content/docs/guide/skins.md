@@ -253,6 +253,15 @@ under 4 MB each. The numbers font gets digits of one width, so readouts
 don't jitter: a font with tabular digits (most UI fonts have them) or a
 monospaced one works. Leave `[fonts]` out and openDJ keeps its own fonts.
 
+### Making a skin with an AI assistant
+
+[opendj.app/skins/llms.md](https://opendj.app/skins/llms.md) tells an AI
+assistant everything it needs to write a skin: the files, colors, icons,
+faces and fonts, and the rules a skin follows. Give it that file (or its
+address) with a description or a picture of the look you want, then put
+the folder it writes in your Skins folder and check it with
+`opendj skin validate`.
+
 ### Finding a color's name
 
 **Inspect skin** closes Settings and shows, wherever you point, the color
