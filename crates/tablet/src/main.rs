@@ -685,12 +685,26 @@ fn arrived(w: &AppWindow, s: &mut State) {
     }
 }
 
+/// Starts the engine on a thread of its own with room to build it: the
+/// engine is a few hundred KB, built by value, and an unoptimised build
+/// overflows iPadOS's 1 MB main-thread stack (EXC_BAD_ACCESS in
+/// `Engine::new`). The desktop's main thread has 8 MB.
+fn start_engine(registry: Arc<ControlRegistry>, setup: AudioSetup) -> AudioEngine {
+    std::thread::Builder::new()
+        .name("engine-start".into())
+        .stack_size(64 * 1024 * 1024)
+        .spawn(move || AudioEngine::start(registry, &setup))
+        .expect("can't start a thread for the engine")
+        .join()
+        .unwrap_or_else(|e| std::panic::resume_unwind(e))
+}
+
 fn main() -> Result<(), slint::PlatformError> {
     session::start();
     models::install();
     let mut channels = session::channels();
     let registry = ControlRegistry::new();
-    let engine = Rc::new(AudioEngine::start(registry.clone(), &audio_setup(channels)));
+    let engine = Rc::new(start_engine(registry.clone(), audio_setup(channels)));
 
     // The browser's controls, before any controller mapping looks for them.
     let decks: [DeckControls; DECKS] = std::array::from_fn(|d| DeckControls::new(&registry, d));
