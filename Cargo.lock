@@ -8618,6 +8618,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "opendj-timecode"
+version = "0.9.8-dev"
+
+[[package]]
 name = "opendj-ui"
 version = "0.9.8-dev"
 dependencies = [
