@@ -1119,6 +1119,8 @@ fn run(graphics: Rc<graphics::Choice>) -> Result<(), Box<dyn std::error::Error>>
         let browser = browser.clone();
         let app_weak = app.as_weak();
         app.on_layout_changed(move |layout| {
+            // A skin layout picked sets its own again after this.
+            layouts::built_in_picked();
             layout_control.set(layout as f64);
             settings::set("layout", serde_json::json!(layout));
             reset_layers(layout);
@@ -1130,7 +1132,6 @@ fn run(graphics: Rc<graphics::Choice>) -> Result<(), Box<dyn std::error::Error>>
             }
         });
     }
-    layout_bands::install(&app);
     // The layout menu's chooser.
     {
         let app_weak = app.as_weak();
@@ -2239,6 +2240,7 @@ fn run(graphics: Rc<graphics::Choice>) -> Result<(), Box<dyn std::error::Error>>
                     && layout_offered(layout)
                 {
                     app.set_layout(layout);
+                    layouts::built_in_picked();
                     settings::set("layout", serde_json::json!(layout));
                     reset_layers(layout);
                     if layout == PREP_LAYOUT {

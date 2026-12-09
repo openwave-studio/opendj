@@ -8,7 +8,7 @@
 ## 2. Layout files
 
 - [x] 2.1 `layouts/*.toml` parsed and checked in `crates/skin` (base, bands, heights, deck and mixer styles, options), with file:line warnings
-- [ ] 2.2 Skin layouts in the layout menu and Settings › Layouts; band order, show and height applied; safe start skips them
+- [x] 2.2 Skin layouts in the layout menu, under the DJ's layouts (the menu is where layouts are chosen; there is no Settings › Layouts page); band order, show and height applied; safe start skips them
 
 ## 3. New bands
 
