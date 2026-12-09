@@ -357,10 +357,12 @@ export global GuitarUi {
     // Puts the guitar on the instrument deck (see the engine's deck drop).
     callback load();
 
-    // What the deck shows: 0 PLAY (the knobs), 1 TUNE (the tuner, which
-    // only listens while it shows).
+    // What the deck shows: 0 PLAY (the knobs), 1 LOOP (the looper), 2
+    // TUNE (the tuner, which only listens while it shows).
     in-out property <int> view;
     callback set-view(view: int);
+    // SAVE WAV on the LOOP page: loop 0 A or 1 B.
+    callback save-loop(which: int);
 
     // Rigs: an amp, a cab and the knobs, saved under a name. `rig` is the
     // one playing (-1 none), `rig-changed` once a knob or file moved.
@@ -909,6 +911,10 @@ export global InstrumentsUi {
             Controls.set-value(Controls.resolve("[Channel" + (deck + 1) + "]", "session_track"), Math.mod(item, 100000) + 1);
             Controls.set-value(Controls.resolve("[Channel" + (deck + 1) + "]", "live_input"), session-track-live);
             return;
+        } else if item >= 1500000 && item < 1600000 {
+            // The whole Session (its Main dragged here).
+            Controls.set-value(Controls.resolve("[Channel" + (deck + 1) + "]", "live_input"), session-live);
+            return;
         } else if item >= 700000 && item < 800000 {
             // The engine takes the Mixer off any other deck.
             Controls.set-value(Controls.resolve("[Channel" + (deck + 1) + "]", "live_input"), mixer-live);
@@ -1038,8 +1044,8 @@ component JamMenuButton inherits Rectangle {
 
 // A row of the Jam list, 22 px as in a DAW's browser: an arrow that opens
 // an instrument's presets under it, a colour square for what plays, the
-// name, the plugin's format (or what is missing, in orange), the decks it
-// is on and its star. A preset sits in a little under its instrument.
+// name, the plugin's format (or an orange ! saying what is missing), the
+// decks it is on and its star. A preset sits in a little under its instrument.
 component JamRow inherits Rectangle {
     in property <LiveItem> item;
     in property <bool> selected;
@@ -1114,14 +1120,21 @@ component JamRow inherits Rectangle {
                     badge-label := Text { text: item.format; color: dim; font-size: 8px; font-weight: 700; }
                 }
             }
-            Text {
-                text: item.problem;
-                color: Theme.c-ff9f0a;
-                font-size: 11px;
-                vertical-alignment: center;
-                overflow: elide;
-                horizontal-stretch: 1;
+            // What's missing ("No input picked"), as an orange ! that
+            // says it on hover.
+            if item.problem != "": VerticalLayout {
+                alignment: center;
+                Rectangle {
+                    width: 13px;
+                    height: 13px;
+                    border-radius: 6.5px;
+                    background: Theme.c-ff9f0a;
+                    Text { text: "!"; color: Theme.n-101112; font-size: 10px; font-weight: 800; }
+                    problem-ta := TouchArea { }
+                    TipWatch { hovered: problem-ta.has-hover; pressed: problem-ta.pressed; title: item.problem; }
+                }
             }
+            Rectangle { horizontal-stretch: 1; }
         }
         // The formats a plugin is ticked in, on its row while selected.
         if selected && item.formats.length > 1: HorizontalLayout {

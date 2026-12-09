@@ -67,9 +67,17 @@ const GUITAR: i32 = 13;
 /// A Session track dragged from its header onto a deck, by its number.
 const SESSION_TRACK: i32 = 14;
 
+/// The whole Session, its Main dragged onto a deck.
+const SESSION_MIX: i32 = 15;
+
 /// What dragging Session track `t` by its header carries.
 pub(crate) fn session_track_payload(t: i32) -> DataTransfer {
     DataTransfer::from(SharedString::from(payload(SESSION_TRACK, t)))
+}
+
+/// What dragging the Session's Main by its header carries.
+pub(crate) fn session_mix_payload() -> DataTransfer {
+    DataTransfer::from(SharedString::from(payload(SESSION_MIX, 0)))
 }
 
 fn payload(kind: i32, index: i32) -> String {
@@ -80,7 +88,10 @@ fn payload(kind: i32, index: i32) -> String {
 fn parse(text: &str) -> Option<i32> {
     let (kind, index) = text.strip_prefix(LIVE_PAYLOAD)?.split_once(':')?;
     let (kind, index): (i32, i32) = (kind.parse().ok()?, index.parse().ok()?);
-    (((1..=LAST_KIND).contains(&kind) || kind == GUITAR || kind == SESSION_TRACK)
+    (((1..=LAST_KIND).contains(&kind)
+        || kind == GUITAR
+        || kind == SESSION_TRACK
+        || kind == SESSION_MIX)
         && (0..ITEM).contains(&index))
     .then_some(kind * ITEM + index)
 }
@@ -1904,6 +1915,8 @@ mod tests {
         assert_eq!(parse(&payload(HARDWARE, 1)), Some(900_001));
         assert_eq!(parse("opendj-row:3"), None);
         assert_eq!(parse(&payload(GUITAR, 0)), Some(1_300_000));
+        assert_eq!(parse(&payload(SESSION_TRACK, 2)), Some(1_400_002));
+        assert_eq!(parse(&payload(SESSION_MIX, 0)), Some(1_500_000));
         // Preset libraries run to thousands: the 4,321st still drops.
         assert_eq!(parse(&payload(PRESET, 4321)), Some(504_321));
         assert_eq!(parse(&payload(PRESET, ITEM)), None);

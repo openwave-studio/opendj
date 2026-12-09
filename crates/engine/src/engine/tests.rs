@@ -4774,8 +4774,10 @@ fn a_deck_plays_one_session_track_from_its_lane() {
             &mut self,
             out: &mut [[f32; 2]],
             lanes: &mut SessionLanes,
+            cue: &mut [[f32; 2]],
             wants: [Option<usize>; crate::NUM_DECKS],
         ) {
+            cue[..out.len()].fill([0.0; 2]);
             *self.0.lock().unwrap() = wants;
             let shown = wants.contains(&Some(0));
             out.fill(if shown { [0.0; 2] } else { [0.2; 2] });

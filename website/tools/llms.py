@@ -147,6 +147,8 @@ SITE_PAGES = [
     ("Features", "/features/", None, "Everything openDJ does, one page per area: decks, library, analysis, stems, effects, Jam, Automix, imports."),
     ("Make it yours", "/make/", "make/index.html",
      "Customize openDJ (skins, scripts, mappings) or build your own DJ app from its crates."),
+    ("Making a skin with AI", "/skins/llms.md", None,
+     "Instructions for AI assistants that write openDJ skins: files, colours, icons, faces, fonts, rules."),
     ("Questions", "/faq/", "faq/index.html", "Frequently asked questions about openDJ."),
     ("Open-source apps", "/apps/", None, "A directory of other open-source DJ, DAW and music apps."),
     ("Community", "/community/", None, "Discord, GitHub Discussions and ways to help out."),
