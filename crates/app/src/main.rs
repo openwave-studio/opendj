@@ -1132,7 +1132,6 @@ fn run(graphics: Rc<graphics::Choice>) -> Result<(), Box<dyn std::error::Error>>
             }
         });
     }
-    layout_bands::install(&app);
     // The layout menu's chooser.
     {
         let app_weak = app.as_weak();
