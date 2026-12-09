@@ -48,11 +48,13 @@ fn decode(args: &[String]) {
     let mut raw = Vec::new();
     std::io::stdin().read_to_end(&mut raw).unwrap();
     let pcm: Vec<i16> = raw
-        .chunks_exact(2)
-        .map(|b| i16::from_ne_bytes([b[0], b[1]]))
+        .as_chunks::<2>()
+        .0
+        .iter()
+        .map(|b| i16::from_ne_bytes(*b))
         .collect();
     let mut out = std::io::BufWriter::new(std::io::stdout());
-    for (i, frame) in pcm.chunks_exact(2).enumerate() {
+    for (i, frame) in pcm.as_chunks::<2>().0.iter().enumerate() {
         decoder.submit_i16(frame);
         let n = i + 1;
         if n % EVERY == 0 {

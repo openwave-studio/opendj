@@ -65,7 +65,7 @@ impl Generator {
     /// speed (negative plays backwards).
     pub fn render(&mut self, speed: f64, out: &mut [f32]) {
         let step = speed * self.def.resolution as f64 / self.sample_rate;
-        for frame in out.chunks_exact_mut(2) {
+        for frame in out.as_chunks_mut::<2>().0 {
             self.cycles += step;
             let (primary, secondary) = self.sample();
             let (l, r) = if self.def.flags & SWITCH_PRIMARY != 0 {

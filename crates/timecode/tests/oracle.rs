@@ -86,7 +86,7 @@ fn decodes_as_xwax_does() {
         let mut decoder = Decoder::new(Arc::new(Lookup::build(format)), settings);
         let pcm = scenes::render(format, scene);
         let mut checked = 0;
-        for (i, frame) in pcm.chunks_exact(2).enumerate() {
+        for (i, frame) in pcm.as_chunks::<2>().0.iter().enumerate() {
             decoder.submit_i16(frame);
             let n = i + 1;
             let Some(line) = want.peek() else { break };

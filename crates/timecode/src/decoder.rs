@@ -370,14 +370,14 @@ impl Decoder {
 
     /// Decodes interleaved stereo frames of 16-bit samples.
     pub fn submit_i16(&mut self, pcm: &[i16]) {
-        for frame in pcm.chunks_exact(2) {
+        for frame in pcm.as_chunks::<2>().0 {
             self.process_frame((frame[0] as i32) << 16, (frame[1] as i32) << 16);
         }
     }
 
     /// Decodes interleaved stereo frames of float samples (full scale ±1.0).
     pub fn submit_f32(&mut self, pcm: &[f32]) {
-        for frame in pcm.chunks_exact(2) {
+        for frame in pcm.as_chunks::<2>().0 {
             self.process_frame(to_i32(frame[0]), to_i32(frame[1]));
         }
     }
