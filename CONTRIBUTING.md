@@ -40,6 +40,7 @@ Live preview is for layout and look: the interpreted UI runs slower than the com
 
 - **Use the shared controls.** Power buttons, ‹ › stepper pills, value pills with titled lists, arc knobs and section titles live in `crates/app/ui/pills.slint` and `controls.slint`. Use them rather than drawing a new one in a screen's file; if a screen needs a variant, add it to the shared component.
 - **Colours and control styles come from `Theme`.** Add no hex colour literals outside the token table: a new colour is a token in `crates/skin/tokens.toml` (Dark and Light value), then `scripts/skin_tokens.py` writes it into `theme.slint`; corners are `Theme.radius`, `Theme.small-radius`, `Theme.pad-radius` or `Theme.corner(4px)` (scaled by a skin's roundness), never a bare `border-radius: 4px`; when you touch a screen, move the literals in the part you change onto tokens. This keeps Light mode and skins (`openspec/changes/add-skin-format`) reaching every screen.
+- **Icons are SVG files, not inline paths.** A new icon is `crates/app/ui/icons/<name>.svg`, drawn white and named after what it means (`play`, `folder`), then `scripts/skin_icons.py` adds it to the `Icons` global; draw it with `Image { source: Icons.<name>; colorize: <a Theme colour>; }` so skins can replace it (`openspec/changes/add-skin-assets`). Keep `Path` for shapes drawn from data (meters, arcs, scopes).
 
 ## Frame time
 
@@ -51,3 +52,25 @@ Live preview is for layout and look: the interpreted UI runs slower than the com
 
 - Bugs and feature ideas: use the issue templates.
 - Tester calls (for example a controller we don't own) stay open until someone has tried the hardware.
+
+## Release notes
+
+`docs/release-notes.md` becomes the release's page on GitHub. Start it with a short **Highlights** block that a visitor can take in at a glance, then the summary paragraph and the full list:
+
+```markdown
+## Highlights
+
+![openDJ 0.9.8](https://raw.githubusercontent.com/openwave-studio/opendj/main/docs/screenshot.jpg)
+
+- 🎛️ **The biggest change** in one line.
+- 🧭 **The second one.**
+- 🎨 **The third one.**
+
+[Download](https://opendj.app/download/) · [Discord](https://discord.gg/Q628RYTCy) · [Full notes below](#whats-new)
+
+---
+```
+
+Three lines at most, each a thing a DJ would notice, with a picture or GIF of the newest feature when there is one.
+
+Store listings in `packaging/` (Homebrew cask, winget, Flatpak) carry the version and checksums of a release; after a release, bump them or let the stores' bots do it.

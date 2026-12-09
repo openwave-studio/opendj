@@ -13,14 +13,14 @@ import { WaveLook } from "wave_look.slint";
 import { LayoutsUi, LayoutEntry } from "layouts.slint";
 import { DragGrip } from "library.slint";
 import { MapMode } from "mapmark.slint";
+import { Icons } from "icons.slint";
 
 // An icon button in the footer, lit while its panel is open or expanded.
-// The icons are drawn (SVG path commands in a 20 x 20 box).
+// The icons are from Icons, drawn in the button's ink.
 export component FooterButton inherits Rectangle {
-    in property <string> icon;
-    // Drawn instead of `icon` while lit. (A Path doesn't redraw when its
-    // commands change, so each icon is its own.)
-    in property <string> lit-icon: icon;
+    in property <image> icon;
+    // Drawn instead of `icon` while lit.
+    in property <image> lit-icon: icon;
     in property <bool> lit;
     // Named in a tooltip after a moment's hover.
     in property <string> tip;
@@ -30,8 +30,7 @@ export component FooterButton inherits Rectangle {
     height: 26px;
     border-radius: Theme.corner(5px);
     background: ta.pressed ? Theme.control-pressed : ta.has-hover ? Theme.n-2a2a2e : transparent;
-    if !lit: Path { width: 18px; height: 18px; viewbox-width: 20; viewbox-height: 20; stroke: ink; stroke-width: 1.5px; fill: transparent; commands: icon; }
-    if lit: Path { width: 18px; height: 18px; viewbox-width: 20; viewbox-height: 20; stroke: ink; stroke-width: 1.5px; fill: transparent; commands: lit-icon; }
+    Image { width: 18px; height: 18px; source: lit ? lit-icon : icon; colorize: ink; }
     ta := TouchArea {
         clicked => { root.clicked(); }
     }
@@ -57,15 +56,11 @@ export component MicButton inherits ViewSegment {
     // A microphone on a stand, in the mic colour while it's on.
     VerticalLayout {
         alignment: center;
-        Path {
+        Image {
             width: 12px;
             height: 16px;
-            viewbox-width: 12;
-            viewbox-height: 16;
-            stroke: on ? Theme.mic : root.ink;
-            stroke-width: 1.5px;
-            fill: transparent;
-            commands: "M 3.5 3 A 2.5 2.5 0 0 1 8.5 3 L 8.5 7.5 A 2.5 2.5 0 0 1 3.5 7.5 Z M 1 7 A 5 5 0 0 0 11 7 M 6 12 L 6 15 M 3 15 L 9 15";
+            source: Icons.microphone-stand;
+            colorize: on ? Theme.mic : root.ink;
         }
     }
     if on && configured: VerticalLayout {
@@ -165,7 +160,7 @@ export component RecordButton inherits ViewSegment {
         color: Theme.text;
         font-size: 12px;
         font-weight: 500;
-        font-family: "Inter Tabular";
+        font-family: Theme.number-font;
         vertical-alignment: center;
     }
 }
@@ -190,18 +185,13 @@ export component OnAirButton inherits Rectangle {
         padding-right: 12px;
         spacing: 7px;
         // A mast sending out waves.
-        Path {
+        Image {
             width: 16px;
             height: 16px;
             y: (parent.height - self.height) / 2;
-            viewbox-width: 24;
-            viewbox-height: 24;
-            fill: transparent;
-            stroke: on ? light : Theme.text-dim;
-            stroke-width: 2px;
-            commands: "M 10.5 9 A 1.5 1.5 0 1 0 13.5 9 A 1.5 1.5 0 1 0 10.5 9 M 12 10.5 L 12 21 M 8.5 5.5 A 5 5 0 0 0 8.5 12.5 M 15.5 5.5 A 5 5 0 0 1 15.5 12.5 M 5.5 3 A 8.5 8.5 0 0 0 5.5 15 M 18.5 3 A 8.5 8.5 0 0 1 18.5 15";
-            // Pulses while connecting.
             opacity: on && status != 2 && mod(animation-tick() / 1ms, 1000) > 600 ? 0.4 : 1.0;
+            source: Icons.on-air;
+            colorize: on ? light : Theme.text-dim;
         }
         Text {
             text: on ? AirTime.text(seconds) : "ON AIR";
@@ -277,31 +267,17 @@ component LayoutIcon inherits Rectangle {
         spacing: 1.5px;
         for _ in 4: Rectangle { background: tint; border-radius: Theme.corner(0.5px); }
     }
-    if kind == 4: Path {
+    if kind == 4: Image {
         width: 22px;
         height: 16px;
-        viewbox-width: 22;
-        viewbox-height: 16;
-        stroke: tint;
-        stroke-width: 1.5px;
-        commands: "M 7 4 L 7 12 M 11 4 L 11 12 M 15 4 L 15 12";
+        source: Icons.layout-prep-beats;
+        colorize: tint;
     }
-    if kind == 3: Path {
+    if kind == 3: Image {
         width: 22px;
         height: 16px;
-        viewbox-width: 22;
-        viewbox-height: 16;
-        stroke: tint;
-        stroke-width: 1.5px;
-        commands: "M 2 2 L 20 2 M 2 14 L 20 14 M 2 8 L 7 8 M 15 8 L 20 8";
-    }
-    if kind == 3: Path {
-        width: 22px;
-        height: 16px;
-        viewbox-width: 22;
-        viewbox-height: 16;
-        fill: tint;
-        commands: "M 8.5 4.5 L 14 8 L 8.5 11.5 Z";
+        source: Icons.layout-automix;
+        colorize: tint;
     }
 }
 
@@ -368,16 +344,11 @@ component LayoutPencil inherits Rectangle {
     height: 22px;
     border-radius: Theme.corner(5px);
     background: lit ? Theme.accent.with-alpha(0.18) : ta.has-hover ? Theme.panel-raised.brighter(0.3) : transparent;
-    Path {
+    Image {
         width: 14px;
         height: 14px;
-        viewbox-width: 16;
-        viewbox-height: 16;
-        fill: transparent;
-        stroke: lit ? Theme.accent : ta.has-hover ? Theme.text : Theme.text-dim;
-        stroke-width: 1.4px;
-        stroke-line-join: round;
-        commands: "M 10.5 2.5 L 13.5 5.5 L 5.5 13.5 L 2 14 L 2.5 10.5 Z M 9 4 L 12 7";
+        source: Icons.pencil;
+        colorize: lit ? Theme.accent : ta.has-hover ? Theme.text : Theme.text-dim;
     }
     ta := TouchArea {
         mouse-cursor: pointer;
@@ -630,14 +601,11 @@ export component WaveformsButton inherits ViewSegment {
     // A small waveform.
     VerticalLayout {
         alignment: center;
-        Path {
+        Image {
             width: 16px;
             height: 12px;
-            viewbox-width: 16;
-            viewbox-height: 12;
-            stroke: root.ink;
-            stroke-width: 1.5px;
-            commands: "M 1 5 L 1 7 M 4 3 L 4 9 M 7 0.5 L 7 11.5 M 10 2 L 10 10 M 13 4 L 13 8 M 15.5 5.5 L 15.5 6.5";
+            source: Icons.waveform;
+            colorize: root.ink;
         }
     }
     sizes := PopupWindow {
@@ -730,16 +698,11 @@ export component SlotButton inherits ViewSegment {
     // The caret: a short list of the two bars.
     if !grid-only: Rectangle {
         width: 10px;
-        Path {
+        Image {
             width: 7px;
             height: 4px;
-            viewbox-width: 7;
-            viewbox-height: 4;
-            commands: "M 0.5 0.5 L 3.5 3.5 L 6.5 0.5";
-            stroke: caret-ta.has-hover ? Theme.text : root.ink;
-            stroke-width: 1.3px;
-            stroke-line-cap: round;
-            fill: transparent;
+            source: Icons.caret-down;
+            colorize: caret-ta.has-hover ? Theme.text : root.ink;
         }
         caret-ta := TouchArea {
             x: -4px;
@@ -892,13 +855,11 @@ export component MasterPill inherits Rectangle {
             width: 26px;
             background: arrow.pressed ? Theme.control-pressed : arrow.has-hover ? Theme.n-ffffff10 : transparent;
             Rectangle { x: 0; width: 1px; background: Theme.n-2c2c31; }
-            Path {
+            Image {
                 width: 8px;
                 height: 5px;
-                commands: "M 0 0 L 4 4 L 8 0";
-                stroke: arrow.has-hover ? Theme.text : Theme.text-dim;
-                stroke-width: 1.4px;
-                fill: transparent;
+                source: Icons.chevron-down-flat;
+                colorize: arrow.has-hover ? Theme.text : Theme.text-dim;
             }
             arrow := TouchArea {
                 mouse-cursor: pointer;
@@ -925,6 +886,6 @@ export component ClockPill inherits Rectangle {
     HorizontalLayout {
         padding-left: 12px;
         padding-right: 12px;
-        Text { text: clock; color: Theme.text; font-size: 13px; font-weight: 500; font-family: "Inter Tabular"; vertical-alignment: center; }
+        Text { text: clock; color: Theme.text; font-size: 13px; font-weight: 500; font-family: Theme.number-font; vertical-alignment: center; }
     }
 }

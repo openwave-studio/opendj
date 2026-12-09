@@ -75,6 +75,9 @@ pub struct Overrides {
     pub base: HashMap<String, Color>,
     pub colors: HashMap<String, Value>,
     pub style: HashMap<String, f32>,
+    /// The waveforms' band colours (`[waveform]`: `low`, `mid`, `high`),
+    /// offered as the Wave menu's Skin palette.
+    pub waveform: HashMap<String, Color>,
 }
 
 /// Chroma under this reads as grey.

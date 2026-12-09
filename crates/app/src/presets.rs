@@ -563,11 +563,15 @@ fn is_arturia(p: &Instrument) -> bool {
     p.maker.to_lowercase().contains("arturia")
 }
 
-/// Whether Arturia instrument `p` plays library preset `f`: those in its
-/// own folder, and for Analog Lab those made for it too.
+/// Whether Arturia instrument `p` plays library preset `f`: only those in
+/// its own folder. A preset file is one instrument's saved sound, so it
+/// loads as that instrument's state and no other's. Analog Lab lists the
+/// other instruments' sounds too ("made for Analog Lab"), but its own
+/// state wraps each sound with the engine it plays on; handed another
+/// instrument's file as is, it keeps playing its last sound while openDJ
+/// shows the new name. Those sounds show under their own instrument.
 fn arturia_plays(p: &Instrument, f: &crate::arturia::Found) -> bool {
     f.folder.eq_ignore_ascii_case(p.plugin_name.trim())
-        || (f.analog_lab && p.plugin_name.to_lowercase().starts_with("analog lab"))
 }
 
 /// Reads Arturia's library in the background when an Arturia instrument
@@ -2333,11 +2337,10 @@ mod tests {
 
     #[test]
     fn arturia_instruments_list_their_library_presets() {
-        let found = |name: &str, folder: &str, analog_lab: bool| crate::arturia::Found {
+        let found = |name: &str, folder: &str| crate::arturia::Found {
             name: name.into(),
             path: PathBuf::from(format!("/lib/{folder}/Factory/{name}")),
             folder: folder.into(),
-            analog_lab,
             types: vec!["Bass".into()],
             genres: vec!["Techno".into()],
             styles: vec!["Warm".into()],
@@ -2347,8 +2350,11 @@ mod tests {
             arturia_subtype: "Bass Line".into(),
         };
         let library = [
-            found("Kick", "Mini V4", false),
-            found("Tines", "Stage-73 V2", true),
+            found("Kick", "Mini V4"),
+            // Made for Analog Lab too, but a Stage-73 V2 sound: Analog
+            // Lab can't take its file as its state.
+            found("Tines", "Stage-73 V2"),
+            found("Harsch Bass", "Analog Lab V"),
         ];
         let plugin = |key: &str, name: &str, maker: &str| Instrument {
             key: key.into(),
@@ -2366,7 +2372,10 @@ mod tests {
             .iter()
             .map(|p| (p.instrument_name.as_str(), p.name.as_str()))
             .collect();
-        assert_eq!(names, [("Mini V4", "Kick"), ("Analog Lab V", "Tines")]);
+        assert_eq!(
+            names,
+            [("Mini V4", "Kick"), ("Analog Lab V", "Harsch Bass")]
+        );
         let kick = &listed[0];
         assert!(kick.from_plugin && kick.liked);
         assert_eq!(kick.arturia_subtype, "Bass Line");

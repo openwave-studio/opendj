@@ -18,6 +18,9 @@
 - [x] 1.11 Audio FX lists the Session's own effects and the ticked effect plugins and Pd effects; MIDI FX the Session's MIDI effects (Sessions live in the Session's own menu, add-session-view 2.8)
 - [ ] 1.12 Places (Samples, the user's folders) and the open Live set's devices as a collection
 - [ ] 1.13 Effects, MIDI effects and instruments dragged onto a Session track (with the Session's devices bar)
+- [x] 1.14 Filter menus as small buttons on wrapping lines (the open one's chips under them), each showing its pick or pick count
+- [x] 1.15 A narrower column (370 px): rows without the maker name, no tags bar or "Add a hardware synth" line under the list
+- [x] 1.16 What a row lacks ("No input picked") as an orange ! that says it on hover
 
 ## 2. More tags
 

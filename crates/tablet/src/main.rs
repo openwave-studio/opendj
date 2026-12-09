@@ -4,7 +4,8 @@
 //! phrase counter, hot cue pads in two banks, beat loops, beat jumps and
 //! loop rolls, the loop unit, the tempo fader with key lock and SYNC), the
 //! tracks in one folder, a crossfader and waveforms, in the desktop app's
-//! look; hot cues are kept between launches. And, for now, two
+//! look; hot cues are kept between launches. Under the decks, panels for
+//! the desktop's mixer, the effects, stems and the desktop's Automix. And, for now, two
 //! controllers: the Pioneer DDJ-FLX4 and the Allen & Heath Xone:K2 (see
 //! `controllers.txt`), whose browse knobs and LOAD buttons pick and load
 //! tracks. The desktop app's other parts (plugin hosting, add-on programs,
@@ -18,9 +19,20 @@
 #[allow(dead_code)]
 #[path = "../../app/src/beat_counter.rs"]
 mod beat_counter;
+// The desktop's Automix, shared as it is: it mixes decks A and B through
+// the crossfader, from the tablet's own list (see `Queue`).
+#[allow(dead_code)]
+#[path = "../../app/src/automix.rs"]
+mod automix;
+#[allow(dead_code)]
+#[path = "../../app/src/automix_phrases.rs"]
+mod automix_phrases;
 mod cues;
 mod folder;
+mod library;
+mod models;
 mod session;
+mod settings;
 mod wave;
 
 use std::cell::{Cell, RefCell};
@@ -164,7 +176,6 @@ struct DeckControls {
     cue_lit: ControlHandle,
     position: ControlHandle,
     bpm: ControlHandle,
-    pfl: ControlHandle,
     rate: ControlHandle,
     rate_range: ControlHandle,
     rate_dir: ControlHandle,
@@ -189,7 +200,6 @@ impl DeckControls {
             cue_lit: get("cue_indicator"),
             position: get("playposition"),
             bpm: get("bpm"),
-            pfl: get("pfl"),
             rate: get("rate"),
             rate_range: get("rateRange"),
             rate_dir: get("rate_dir"),
@@ -357,10 +367,47 @@ fn bind_controls(window: &AppWindow, registry: Arc<ControlRegistry>) -> impl Fn(
 /// A track's phrases, earliest first, as the beat counter takes them.
 type Phrases = Vec<(f64, opendj_waveform::PhraseKind)>;
 
+/// The built-in effects, for the FX panel and the Pad FX pads: their
+/// names by `loaded_effect`, each one's second knob named, and the picker's
+/// list in the desktop's order (by kind, then A to Z).
+fn show_effects(window: &AppWindow) {
+    use opendj_engine::{parameter_names, AVAILABLE_EFFECTS, EFFECT_MENU_ORDER};
+    let list = window.global::<EffectList>();
+    let names: Vec<SharedString> = AVAILABLE_EFFECTS.iter().map(|&n| n.into()).collect();
+    list.set_names(ModelRc::new(VecModel::from(names)));
+    list.set_builtin_count(AVAILABLE_EFFECTS.len() as i32);
+    let params = list.get_slider_params();
+    let labels: Vec<SharedString> = (0..AVAILABLE_EFFECTS.len())
+        .map(|i| {
+            let p = params.row_data(i).unwrap_or(-1);
+            usize::try_from(p)
+                .ok()
+                .and_then(|p| parameter_names((i + 1) as f64).get(p).copied())
+                .unwrap_or("")
+                .into()
+        })
+        .collect();
+    list.set_slider_labels(ModelRc::new(VecModel::from(labels)));
+    let choices: Vec<FxChoice> = EFFECT_MENU_ORDER
+        .iter()
+        .filter_map(|&n| {
+            Some(FxChoice {
+                name: (*AVAILABLE_EFFECTS.get(n.checked_sub(1)?)?).into(),
+                number: n as i32,
+            })
+        })
+        .collect();
+    window.set_effects(ModelRc::new(VecModel::from(choices)));
+}
+
 /// What the screen shows that isn't in a control.
 struct State {
     tracks: Vec<Arc<Track>>,
-    selected: Option<usize>,
+    /// The tree's open folder and the tracks listed from it.
+    listing: library::Listing,
+    /// The tracks on the decks when the list was last shown, by path, to
+    /// mark their rows.
+    on_decks: Vec<Option<PathBuf>>,
     /// Each deck's overview, and what it was drawn from: the track (by
     /// address) and how much of its waveform there was.
     overviews: [(usize, usize, Image); DECKS],
@@ -374,6 +421,140 @@ struct State {
     /// Each deck's phrases for the counter, and the track (by address) and
     /// how much of its waveform they were found from.
     phrases: [(usize, usize, Phrases); DECKS],
+    /// The Automix list.
+    queue: Queue,
+}
+
+/// The tracks Automix plays next. Each gets its own id when it is added,
+/// so the same track can be on the list twice, and a rescan, which numbers
+/// the folder's tracks again, doesn't mix them up.
+#[derive(Default)]
+struct Queue {
+    tracks: Vec<Arc<Track>>,
+    next_id: usize,
+    /// Bumped on every change, to list it again.
+    version: u64,
+}
+
+impl Queue {
+    /// Ids well clear of the folder's (its file numbers).
+    const FIRST_ID: usize = 1 << 40;
+
+    fn add(&mut self, track: &Track) {
+        let mut t = track.clone();
+        t.id = Self::FIRST_ID + self.next_id;
+        self.next_id += 1;
+        self.tracks.push(Arc::new(t));
+        self.version += 1;
+    }
+
+    fn remove_at(&mut self, index: usize) {
+        if index < self.tracks.len() {
+            self.tracks.remove(index);
+            self.version += 1;
+        }
+    }
+
+    /// Takes out rows `first` to `last`.
+    fn remove_rows(&mut self, first: usize, last: usize) {
+        if first < self.tracks.len() {
+            self.tracks.drain(first..=last.min(self.tracks.len() - 1));
+            self.version += 1;
+        }
+    }
+}
+
+/// Automix's view of the tablet: the list, and the engine to load with
+/// (with the hot cues saved for the track, as LOAD does).
+struct AutomixHost<'a> {
+    queue: &'a mut Queue,
+    engine: &'a AudioEngine,
+    cues: &'a cues::CueStore,
+}
+
+impl automix::Host for AutomixHost<'_> {
+    fn track_at(&self, index: usize) -> Option<Arc<Track>> {
+        self.queue.tracks.get(index).cloned()
+    }
+
+    fn queued(&self) -> usize {
+        self.queue.tracks.len()
+    }
+
+    fn remove(&mut self, id: usize) {
+        if let Some(i) = self.queue.tracks.iter().position(|t| t.id == id) {
+            self.queue.remove_at(i);
+        }
+    }
+
+    fn requeue(&mut self, id: usize) {
+        if let Some(i) = self.queue.tracks.iter().position(|t| t.id == id) {
+            let t = self.queue.tracks.remove(i);
+            self.queue.tracks.push(t);
+            self.queue.version += 1;
+        }
+    }
+
+    fn load(&mut self, deck: usize, track: Arc<Track>) {
+        self.engine.load_track(deck, with_cues(&track, self.cues));
+    }
+}
+
+/// The track with the hot cues saved for it, if there are any.
+fn with_cues(track: &Arc<Track>, store: &cues::CueStore) -> Arc<Track> {
+    let saved = path_of(track).map(|p| store.get(p));
+    match saved.filter(|c| !c.is_empty()) {
+        Some(hotcues) => {
+            let mut t = (**track).clone();
+            t.info.hotcues = hotcues;
+            Arc::new(t)
+        }
+        None => track.clone(),
+    }
+}
+
+/// The stems part of a deck's info, as the desktop fills it: the stems
+/// playing, whether high-quality ones are being made, and how far along.
+fn stem_info(track: &Track) -> DeckInfo {
+    use opendj_engine::stems::{self, Quality, Separation};
+    let stems = track.audio.as_ref().and_then(|a| a.stems());
+    let hq = stems.is_some_and(|s| s.playing_quality() == Quality::High);
+    let separation = path_of(track).and_then(stems::separation);
+    let busy = matches!(
+        separation,
+        Some(Separation::Waiting | Separation::Running | Separation::Done)
+    );
+    let file = path_of(track).is_some();
+    DeckInfo {
+        loaded: true,
+        stem_names: ModelRc::new(VecModel::from(stems.map_or(Vec::new(), |s| {
+            s.info
+                .iter()
+                .map(|i| SharedString::from(i.name.as_str()))
+                .collect()
+        }))),
+        stem_colors: ModelRc::new(VecModel::from(stems.map_or(Vec::new(), |s| {
+            s.info
+                .iter()
+                .map(|i| slint::Color::from_argb_encoded(0xff00_0000 | i.color))
+                .collect()
+        }))),
+        stem_status: match &separation {
+            Some(Separation::Failed(e)) => e.as_str().into(),
+            _ => SharedString::new(),
+        },
+        stem_hq: hq,
+        stem_preparing: busy && !hq,
+        stem_progress: path_of(track)
+            .and_then(|path| {
+                stems::separating()
+                    .filter(|(p, _)| p == path)
+                    .map(|(_, done)| done)
+            })
+            .unwrap_or(-1.0),
+        can_prepare_hq: file && !hq && !busy,
+        ..Default::default()
+    }
 }
 
 fn path_of(track: &Track) -> Option<&std::path::Path> {
@@ -383,30 +564,24 @@ fn path_of(track: &Track) -> Option<&std::path::Path> {
     }
 }
 
-fn row(t: &Track, in_cloud: bool) -> Row {
-    Row {
-        title: t.title.clone().into(),
-        artist: t.artist.clone().into(),
-        bpm: if t.bpm > 0.0 {
-            format!("{:.1}", t.bpm).into()
-        } else {
-            SharedString::new()
-        },
-        key: t.key.clone().into(),
-        time: if in_cloud {
-            "iCloud".into()
-        } else {
-            clock(t.duration).into()
-        },
+impl State {
+    /// The track on list row `row`.
+    fn picked(&self, row: i32) -> Option<&Arc<Track>> {
+        let i = *self.listing.shown.get(usize::try_from(row).ok()?)?;
+        self.tracks.get(i)
     }
 }
 
-fn rows(tracks: &[Arc<Track>], cloud: &HashSet<PathBuf>) -> ModelRc<Row> {
-    let rows: Vec<Row> = tracks
-        .iter()
-        .map(|t| row(t, path_of(t).is_some_and(|p| cloud.contains(p))))
-        .collect();
-    ModelRc::new(VecModel::from(rows))
+/// Lists the open folder's tracks, and the tree beside them.
+fn show_library(w: &AppWindow, s: &State) {
+    w.set_folders(s.listing.tree());
+    w.set_current_folder(s.listing.current as i32);
+    w.set_rows(s.listing.rows(&s.tracks, &s.cloud, &s.on_decks));
+    w.set_folder(s.listing.name().into());
+    w.set_duration(s.listing.duration(&s.tracks));
+    let n = s.listing.shown.len() as i32;
+    let at = w.get_selected();
+    w.set_selected(if n == 0 { -1 } else { at.clamp(0, n - 1) });
 }
 
 /// What the status line says about the iCloud downloads.
@@ -458,10 +633,7 @@ fn scan(window: slint::Weak<AppWindow>, state: Rc<RefCell<State>>) {
             let Some(w) = window.upgrade() else {
                 return;
             };
-            w.set_rows(rows(&tracks, &cloud));
             let mut s = state.borrow_mut();
-            s.selected = (!tracks.is_empty()).then_some(0);
-            w.set_selected(s.selected.map_or(-1, |i| i as i32));
             w.set_status(if tracks.is_empty() {
                 if folder::CAN_PICK {
                     "No tracks here: tap Folder to pick your music, or copy it into openDJ's folder in the Files app"
@@ -474,6 +646,10 @@ fn scan(window: slint::Weak<AppWindow>, state: Rc<RefCell<State>>) {
             });
             s.tracks = tracks;
             s.cloud = cloud;
+            let s = &mut *s;
+            s.listing.refresh(&s.folder, &s.tracks);
+            w.set_selected(0);
+            show_library(&w, s);
         },
     );
 }
@@ -493,17 +669,17 @@ fn arrived(w: &AppWindow, s: &mut State) {
     if here.is_empty() {
         return;
     }
-    let model = w.get_rows();
-    for (i, t) in s.tracks.iter_mut().enumerate() {
+    for t in s.tracks.iter_mut() {
         if path_of(t).is_some_and(|p| here.iter().any(|h| h == p)) {
             let path = path_of(t).map(|p| p.to_path_buf()).unwrap_or_default();
             *t = Arc::new(opendj_engine::scan::read_track(t.id, &path));
-            model.set_row_data(i, row(t, false));
         }
     }
     for p in &here {
         s.cloud.remove(p);
     }
+    // In place: the rows keep their order, so the list doesn't jump.
+    w.set_rows(s.listing.rows(&s.tracks, &s.cloud, &s.on_decks));
     if s.status.is_none() {
         w.set_status(cloud_status(s.cloud.len()));
     }
@@ -511,6 +687,7 @@ fn arrived(w: &AppWindow, s: &mut State) {
 
 fn main() -> Result<(), slint::PlatformError> {
     session::start();
+    models::install();
     let mut channels = session::channels();
     let registry = ControlRegistry::new();
     let engine = Rc::new(AudioEngine::start(registry.clone(), &audio_setup(channels)));
@@ -530,9 +707,6 @@ fn main() -> Result<(), slint::PlatformError> {
     // There is only a track list: LOAD buttons load rather than open a
     // folder (the Xone:K2 mapping asks which pane has focus; 3 is tracks).
     registry.free("[Library]", "focused_widget").set(3.0);
-    let crossfader = registry
-        .get("[Master]", "crossfader")
-        .expect("the engine has a crossfader");
 
     let controllers = match controllers_dir() {
         Some(dir) => Some(opendj_controllers::Controllers::start(
@@ -548,7 +722,9 @@ fn main() -> Result<(), slint::PlatformError> {
     };
 
     let window = AppWindow::new()?;
+    library::setup(&window);
     let controls_version = bind_controls(&window, registry.clone());
+    show_effects(&window);
     let mut last_version = u64::MAX;
     window.set_can_pick_folder(folder::CAN_PICK);
     window.set_outputs(outputs_text(channels).into());
@@ -556,13 +732,15 @@ fn main() -> Result<(), slint::PlatformError> {
 
     let state = Rc::new(RefCell::new(State {
         tracks: Vec::new(),
-        selected: None,
+        listing: library::Listing::default(),
+        on_decks: Vec::new(),
         overviews: Default::default(),
         covers: Default::default(),
         status: None,
         folder: music_folder(),
         cloud: HashSet::new(),
         phrases: Default::default(),
+        queue: Queue::default(),
     }));
     let cue_store = Rc::new(RefCell::new(cues::CueStore::open()));
     // The waveforms' look, as the desktop's Wave panel.
@@ -592,30 +770,21 @@ fn main() -> Result<(), slint::PlatformError> {
         let cue_store = cue_store.clone();
         move |deck: usize| {
             let s = state.borrow();
-            let Some(track) = s.selected.and_then(|i| s.tracks.get(i)) else {
+            let Some(w) = window.upgrade() else {
+                return;
+            };
+            let Some(track) = s.picked(w.get_selected()) else {
                 return;
             };
             if let Some(path) = path_of(track).filter(|p| s.cloud.contains(*p)) {
                 folder::download(path);
-                if let Some(w) = window.upgrade() {
-                    w.set_status("That track is still downloading from iCloud".into());
-                }
+                w.set_status("That track is still downloading from iCloud".into());
                 return;
             }
             // With the hot cues saved for it.
-            let saved = path_of(track).map(|p| cue_store.borrow().get(p));
-            let track = match saved.filter(|c| !c.is_empty()) {
-                Some(hotcues) => {
-                    let mut t = (**track).clone();
-                    t.info.hotcues = hotcues;
-                    Arc::new(t)
-                }
-                None => track.clone(),
-            };
+            let track = with_cues(track, &cue_store.borrow());
             if !engine.load_track(deck, track) {
-                if let Some(w) = window.upgrade() {
-                    w.set_status("That deck is playing: pause it first".into());
-                }
+                w.set_status("That deck is playing: pause it first".into());
             }
         }
     };
@@ -633,22 +802,29 @@ fn main() -> Result<(), slint::PlatformError> {
     }
     {
         let decks = decks.clone();
-        window.on_pfl(move |d| decks[d as usize].pfl.toggle());
-    }
-    {
-        let decks = decks.clone();
         window.on_seek(move |d, at| decks[d as usize].position.set(at.clamp(0.0, 1.0) as f64));
     }
     {
-        let crossfader = crossfader.clone();
-        window.on_crossfade(move |v| crossfader.set(v as f64));
-    }
-    {
         let (state, window_weak) = (state.clone(), window.as_weak());
-        window.on_select(move |i| {
-            state.borrow_mut().selected = Some(i as usize);
-            if let Some(w) = window_weak.upgrade() {
-                w.set_selected(i);
+        window.on_select_folder(move |row| {
+            let Some(w) = window_weak.upgrade() else {
+                return;
+            };
+            let mut s = state.borrow_mut();
+            let s = &mut *s;
+            s.listing.open(row.max(0) as usize, &s.folder, &s.tracks);
+            w.set_selected(0);
+            show_library(&w, s);
+        });
+    }
+    // The folders have no folders to fold.
+    window.on_toggle_folder(|_| {});
+    {
+        // A double tap loads the track on a deck that isn't playing, A first.
+        let (load, decks) = (load.clone(), decks.clone());
+        window.on_activate(move |_| {
+            if let Some(d) = (0..DECKS).find(|&d| !decks[d].play.get_bool()) {
+                load(d);
             }
         });
     }
@@ -661,6 +837,63 @@ fn main() -> Result<(), slint::PlatformError> {
         window.on_rescan(move || scan(window_weak.clone(), state.clone()));
     }
     window.on_pick_folder(folder::pick);
+
+    // Automix: the desktop's, on the tablet's list.
+    let automix = Rc::new(RefCell::new(automix::AutoMix::new(&registry)));
+    {
+        let a = automix.clone();
+        window.on_automix_toggle(move || a.borrow_mut().toggle());
+        let a = automix.clone();
+        window.on_automix_mix_now(move || a.borrow_mut().mix_now());
+        let a = automix.clone();
+        window.on_automix_skip(move || a.borrow_mut().skip());
+        let a = automix.clone();
+        window.on_automix_set_length(move |i| a.borrow_mut().set_length(i.max(0) as usize));
+        let a = automix.clone();
+        window.on_automix_set_style(move |i| a.borrow_mut().set_style(i.max(0) as usize));
+        let a = automix.clone();
+        window.on_automix_set_repeat(move |on| a.borrow_mut().set_repeat(on));
+    }
+    {
+        let (state, window_weak) = (state.clone(), window.as_weak());
+        window.on_queue_add(move |row| {
+            let mut s = state.borrow_mut();
+            let s = &mut *s;
+            let Some(track) = s.picked(row).cloned() else {
+                return;
+            };
+            let track = &track;
+            if let Some(path) = path_of(track).filter(|p| s.cloud.contains(*p)) {
+                folder::download(path);
+                if let Some(w) = window_weak.upgrade() {
+                    w.set_status("That track is still downloading from iCloud".into());
+                }
+                return;
+            }
+            s.queue.add(track);
+        });
+    }
+    {
+        let state = state.clone();
+        window.on_queue_remove(move |first, last| {
+            state
+                .borrow_mut()
+                .queue
+                .remove_rows(first.max(0) as usize, last.max(0) as usize)
+        });
+    }
+    {
+        let (engine, loaded) = (engine.clone(), engine.loaded_tracks());
+        window.on_make_hq(move |d| {
+            let track = loaded
+                .read()
+                .ok()
+                .and_then(|t| t.get(d as usize).cloned().flatten());
+            if let Some(track) = track {
+                engine.prepare_hq_stems(&track);
+            }
+        });
+    }
     scan(window.as_weak(), state.clone());
 
     // Every frame: the controller's browsing, the decks, the waveforms.
@@ -670,6 +903,8 @@ fn main() -> Result<(), slint::PlatformError> {
         let visual = engine.visual_positions();
         let loaded = engine.loaded_tracks();
         let mut frames = 0u32;
+        let mut last_frame = Instant::now();
+        let mut shown_queue = u64::MAX;
         frame.start(
             slint::TimerMode::Repeated,
             Duration::from_millis(16),
@@ -679,6 +914,19 @@ fn main() -> Result<(), slint::PlatformError> {
                 };
                 frames = frames.wrapping_add(1);
                 let now = Instant::now();
+                let dt = now.duration_since(last_frame).as_secs_f64();
+                last_frame = now;
+                // Automix carries on in the background too.
+                {
+                    let tracks = loaded.read().map(|t| t.clone()).unwrap_or_default();
+                    let mut s = state.borrow_mut();
+                    let mut host = AutomixHost {
+                        queue: &mut s.queue,
+                        engine: &engine,
+                        cues: &cue_store.borrow(),
+                    };
+                    automix.borrow_mut().tick(&mut host, &tracks, dt.min(0.1));
+                }
                 // A call or Siri stopped the outputs and has ended.
                 if frames.is_multiple_of(30) && session::take_resumed() {
                     engine.set_outputs(&audio_setup(channels));
@@ -725,14 +973,13 @@ fn main() -> Result<(), slint::PlatformError> {
                 // The browse knob and the LOAD buttons.
                 let steps: f64 = browse.iter().map(|(c, sign)| take(c) * sign).sum();
                 if steps != 0.0 {
-                    let mut s = state.borrow_mut();
-                    if !s.tracks.is_empty() {
-                        let last = s.tracks.len() as i64 - 1;
-                        let at = s.selected.map_or(0, |i| i as i64) + steps.round() as i64;
-                        let at = at.clamp(0, last) as usize;
-                        s.selected = Some(at);
-                        w.set_selected(at as i32);
-                        w.invoke_show_row(at as i32);
+                    let s = state.borrow();
+                    if !s.listing.shown.is_empty() {
+                        let last = s.listing.shown.len() as i64 - 1;
+                        let at = w.get_selected().max(0) as i64 + steps.round() as i64;
+                        let at = at.clamp(0, last) as i32;
+                        w.set_selected(at);
+                        w.invoke_show_row(at);
                     }
                 }
                 for (d, c) in decks.iter().enumerate() {
@@ -780,10 +1027,7 @@ fn main() -> Result<(), slint::PlatformError> {
                 let mut views = Vec::with_capacity(DECKS);
                 for (d, c) in decks.iter().enumerate() {
                     let Some(track) = &tracks[d] else {
-                        views.push(DeckView {
-                            pfl: c.pfl.get_bool(),
-                            ..Default::default()
-                        });
+                        views.push(DeckView::default());
                         continue;
                     };
                     let (seconds, _) = visual.position(d, now);
@@ -840,7 +1084,6 @@ fn main() -> Result<(), slint::PlatformError> {
                         loop_size: c.loop_text(track).into(),
                         count,
                         cue_lit: c.cue_lit.get_bool(),
-                        pfl: c.pfl.get_bool(),
                         has_cover: cover.is_some(),
                         cover: cover.clone().unwrap_or_default(),
                         initials: initials(track).into(),
@@ -850,6 +1093,7 @@ fn main() -> Result<(), slint::PlatformError> {
                         } else {
                             0.0
                         },
+                        info: stem_info(track),
                         wave: Image::from_rgba8(wave::detail(
                             track,
                             look.get(),
@@ -861,7 +1105,29 @@ fn main() -> Result<(), slint::PlatformError> {
                     });
                 }
                 w.set_decks(ModelRc::new(VecModel::from(views)));
-                w.set_crossfader(crossfader.get() as f32);
+                automix.borrow().show(&w, &tracks);
+                // The list marks the tracks on the decks.
+                {
+                    let on: Vec<Option<PathBuf>> = tracks
+                        .iter()
+                        .take(DECKS)
+                        .map(|t| t.as_deref().and_then(path_of).map(|p| p.to_path_buf()))
+                        .collect();
+                    let mut s = state.borrow_mut();
+                    if s.on_decks != on {
+                        s.on_decks = on;
+                        w.set_rows(s.listing.rows(&s.tracks, &s.cloud, &s.on_decks));
+                    }
+                }
+                {
+                    let s = state.borrow();
+                    if s.queue.version != shown_queue {
+                        shown_queue = s.queue.version;
+                        let (rows, total) = library::side_rows(&s.queue.tracks);
+                        w.set_automix_list(rows);
+                        w.set_automix_total(total);
+                    }
+                }
             },
         );
     }

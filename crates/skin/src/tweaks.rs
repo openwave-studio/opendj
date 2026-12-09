@@ -38,7 +38,10 @@ pub struct Tweak {
 
 impl PartialEq for Overrides {
     fn eq(&self, other: &Self) -> bool {
-        self.base == other.base && self.colors == other.colors && self.style == other.style
+        self.base == other.base
+            && self.colors == other.colors
+            && self.style == other.style
+            && self.waveform == other.waveform
     }
 }
 

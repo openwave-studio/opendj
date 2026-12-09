@@ -7,6 +7,7 @@ import { Theme } from "theme.slint";
 import { Controls, TipWatch } from "controls.slint";
 import { DeckInfo } from "deck.slint";
 import { ListRow, PillCaret, SectionTitle, TitledList } from "pills.slint";
+import { Icons } from "icons.slint";
 
 // Whether the bar shows, and the deck it was opened from (the one side
 // 4-Deck shows).
@@ -25,31 +26,21 @@ export global StemsUi {
 }
 
 // Four lines: the stems.
-export component StemsIcon inherits Path {
+export component StemsIcon inherits Image {
     in property <color> ink;
     width: 14px;
     height: 12px;
-    viewbox-width: 14;
-    viewbox-height: 12;
-    fill: transparent;
-    stroke: ink;
-    stroke-width: 1.4px;
-    stroke-line-cap: round;
-    commands: "M 1 1.5 L 13 1.5 M 1 4.5 L 13 4.5 M 1 7.5 L 13 7.5 M 1 10.5 L 13 10.5";
+    source: Icons.stems-lines;
+    colorize: ink;
 }
 
 // Beat lines with the waveform's pencil: the grid editor.
-export component GridEditIcon inherits Path {
+export component GridEditIcon inherits Image {
     in property <color> ink;
     width: 16px;
     height: 14px;
-    viewbox-width: 16;
-    viewbox-height: 14;
-    fill: transparent;
-    stroke: ink;
-    stroke-width: 1.4px;
-    stroke-line-cap: round;
-    commands: "M 2 3 L 2 13 M 6 3 L 6 13 M 10 3 L 10 13 M 9.5 9.5 L 14 1.5 L 15.3 2.3 L 10.8 10.3 L 9.3 10.9 Z";
+    source: Icons.grid-edit;
+    colorize: ink;
 }
 
 // One side of the Stems | Grid switch.
@@ -131,12 +122,16 @@ component StepIcon inherits Image {
 export component DownbeatIcon inherits Rectangle {
     in property <int> dir;
     in property <bool> lit: true;
+    // The downbeat line's colour, and the beats' (on an accent-coloured
+    // button both need the button's text colour to show).
+    in property <color> ink: Theme.accent;
+    in property <color> beats: Theme.n-58585d;
     width: dir == 0 ? 15px : 14px;
     height: 14px;
-    if dir == 0: Rectangle { x: 0; width: 2px; background: lit ? Theme.accent : Theme.n-58585d; }
-    if dir == 0: Rectangle { x: 6px; width: 1px; background: Theme.n-58585d; }
-    if dir == 0: Rectangle { x: 10px; width: 1px; background: Theme.n-58585d; }
-    if dir == 0: Rectangle { x: 14px; width: 1px; background: Theme.n-58585d; }
+    if dir == 0: Rectangle { x: 0; width: 2px; background: lit ? ink : Theme.n-58585d; }
+    if dir == 0: Rectangle { x: 6px; width: 1px; background: beats; }
+    if dir == 0: Rectangle { x: 10px; width: 1px; background: beats; }
+    if dir == 0: Rectangle { x: 14px; width: 1px; background: beats; }
     if dir != 0: StepIcon { dir: dir; colorize: lit ? Theme.accent : Theme.n-58585d; }
 }
 
@@ -149,15 +144,11 @@ component AnchorIcon inherits Rectangle {
     height: 14px;
     if move == 0: Rectangle { x: 2px; y: 0; width: 6px; height: 6px; border-radius: Theme.corner(3px); background: Theme.text; }
     if move == 0: Rectangle { x: 4px; y: 6px; width: 2px; height: 8px; background: Theme.accent; }
-    if remove: Path {
+    if remove: Image {
         width: 10px;
         height: 14px;
-        viewbox-width: 10;
-        viewbox-height: 14;
-        commands: "M 1 13 L 9 1";
-        stroke: Theme.f-ff6b6b;
-        stroke-width: 1.5px;
-        fill: transparent;
+        source: Icons.strike;
+        colorize: Theme.f-ff6b6b;
     }
     if move != 0: StepIcon { dir: move; }
 }
@@ -345,7 +336,7 @@ export component GridEditorSide inherits HorizontalLayout {
                 text: info.loaded ? info.bpm : "--";
                 color: Theme.text;
                 font-size: 13px;
-                font-family: "Inter Tabular";
+                font-family: Theme.number-font;
                 horizontal-alignment: center;
                 vertical-alignment: center;
             }

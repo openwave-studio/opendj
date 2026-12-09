@@ -8,6 +8,7 @@
 import { Theme } from "theme.slint";
 import { LyricsUi, PlayerLyrics, SmallButton } from "lyrics.slint";
 import { KaraokeColumn, PlayerKaraoke } from "karaoke.slint";
+import { Icons } from "icons.slint";
 
 export global NowPlayingUi {
     in-out property <bool> open;
@@ -167,14 +168,11 @@ export component NowPlayingView inherits Rectangle {
         height: 34px;
         border-radius: Theme.corner(17px);
         background: cta.has-hover ? Theme.n-ffffff1a : transparent;
-        Path {
+        Image {
             width: 16px;
             height: 16px;
-            viewbox-width: 16;
-            viewbox-height: 16;
-            stroke: Theme.text;
-            stroke-width: 1.8px;
-            commands: "M 3 6 L 8 11 L 13 6";
+            source: Icons.chevron-down-large;
+            colorize: Theme.text;
         }
         cta := TouchArea {
             mouse-cursor: pointer;

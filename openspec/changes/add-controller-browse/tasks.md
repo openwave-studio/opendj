@@ -15,7 +15,7 @@
 
 ## 2. Feedback
 
-- [ ] 2.1 Cursor item and target name as controller texts; target change shown in the status line
+- [x] 2.1 Cursor item and target name as controller texts; target change shown in the status line (the window's notice: "DDJ-FLX4 now browses the instrument's presets.")
 
 ## 3. Mappings and docs
 

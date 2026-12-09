@@ -130,6 +130,8 @@ mod settings;
 mod shortcuts;
 mod shutdown;
 mod single_instance;
+mod skin_fonts;
+mod skin_icons;
 mod skins;
 mod sleep_timer;
 mod smooth;
@@ -824,6 +826,9 @@ fn run(graphics: Rc<graphics::Choice>) -> Result<(), Box<dyn std::error::Error>>
     let _ = slint::set_xdg_app_id("app.opendj.openDJ");
     // San Francisco on macOS; registered before any window.
     let ui_family = ui_font::install();
+    if let Some(family) = ui_family {
+        skin_fonts::set_default_ui(family);
+    }
 
     let registry = ControlRegistry::new();
     // Not found yet (or the thread didn't start), the device lists are
@@ -1055,9 +1060,8 @@ fn run(graphics: Rc<graphics::Choice>) -> Result<(), Box<dyn std::error::Error>>
             }
         });
     }
-    if let Some(family) = ui_family {
-        app.global::<Theme>().set_font_family(family.into());
-    }
+    // The interface and numbers fonts: the skin's, else openDJ's own.
+    skin_fonts::paint(&app.global::<Theme>());
     install_audio_settings(&app, engine.clone());
 
     let controls_version = bind_controls(&app, registry.clone());
@@ -2255,6 +2259,19 @@ fn run(graphics: Rc<graphics::Choice>) -> Result<(), Box<dyn std::error::Error>>
                 // The newest alert shows for a while; a click closes it.
                 if let Some(message) = alert_engine.take_alerts().pop() {
                     app.set_alert(message.into());
+                    alert_until.set(Some(Instant::now() + ALERT_SECONDS));
+                } else if let Some((device, target)) =
+                    opendj_controllers::browse::take_switches().pop()
+                {
+                    // A controller switched what its browse knob moves.
+                    app.set_alert(
+                        format!(
+                            "{} now browses {}.",
+                            short_port_name(&device),
+                            target.describe()
+                        )
+                        .into(),
+                    );
                     alert_until.set(Some(Instant::now() + ALERT_SECONDS));
                 } else if alert_until.get().is_some_and(|t| Instant::now() >= t) {
                     alert_until.set(None);

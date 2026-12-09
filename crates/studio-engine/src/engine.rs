@@ -2897,6 +2897,13 @@ impl Studio {
         self.rate
     }
 
+    /// For offline renders (exports, freezing): plug-in helpers get as
+    /// long as they need for each block instead of playing it dry when
+    /// late, since blocks come faster than real time.
+    pub fn patient(&mut self) {
+        self.engine.budget = 1_000.0;
+    }
+
     /// Takes `channels` of sound card input from `ring` (interleaved), as
     /// an input stream fills it.
     pub fn set_input(&mut self, ring: rtrb::Consumer<f32>, channels: usize) {
