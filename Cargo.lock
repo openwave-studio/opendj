@@ -8328,6 +8328,7 @@ dependencies = [
  "opendj-control",
  "opendj-plugin-host",
  "opendj-separation",
+ "opendj-timecode",
  "rayon",
  "rten",
  "rtrb",
