@@ -501,7 +501,8 @@ pub fn scale_chord_arp() -> RackSettings {
     // Chord's shifts 3 and 4 add a seventh and a ninth once the Scale
     // moves them into the key; Spread lifts the third an octave; Rate
     // runs from a quarter (9) to a 32nd (1) on `fx::NOTES`.
-    let macros: [(&str, f32, &[(usize, usize, f32, f32)]); 8] = [
+    type Targets<'a> = &'a [(usize, usize, f32, f32)];
+    let macros: [(&str, f32, Targets<'_>); 8] = [
         ("Root", 0.0, &[(SCALE_AT, 0, 0.0, 11.0)]),
         ("Scale", 1.0 / last_scale, &[(SCALE_AT, 1, 0.0, last_scale)]),
         (
