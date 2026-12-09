@@ -1,0 +1,30 @@
+# Tasks
+
+## 1. Bands
+
+- [ ] 1.1 The built-in 2-Deck layout drawn from a bands model (`Layout` global), with no visible change; screenshots before and after
+- [ ] 1.2 The other built-in layouts on the same model
+
+## 2. Layout files
+
+- [ ] 2.1 `layouts/*.toml` parsed and checked in `crates/skin` (base, bands, heights, deck and mixer styles, options), with file:line warnings
+- [ ] 2.2 Skin layouts in the layout menu and Settings › Layouts; band order, show and height applied; safe start skips them
+
+## 3. New bands
+
+- [ ] 3.1 Sampler strip band (8 or 16 slots)
+- [ ] 3.2 Mic strip band
+- [ ] 3.3 FX bar as a band that can sit above the waveforms, shown and hidden from the top bar
+
+## 4. Part styles
+
+- [ ] 4.1 Pads as solid colour bars, with or without cue times
+- [ ] 4.2 Deck header buttons chosen by the layout (Key sync, Beat sync, Master)
+- [ ] 4.3 Transport rings beside the jog, BPM inside the jog, tempo fader beside the jog
+- [ ] 4.4 Mixer knob rows chosen by the layout
+
+## 5. Options and sharing
+
+- [ ] 5.1 Typed layout options in Settings › Appearance
+- [ ] 5.2 `opendj skin validate`, JSON Schema, skin-wasm and gallery cover layouts
+- [ ] 5.3 Skins guide and `website/skins/llms.md` cover layouts; an original sample layout
