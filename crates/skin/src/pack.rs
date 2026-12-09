@@ -92,43 +92,24 @@ impl Skin {
 enum Files {
     Dir(PathBuf),
     Zip(HashMap<String, Vec<u8>>),
-    Embedded(&'static [(&'static str, &'static str)]),
+    Embedded(&'static [(&'static str, &'static [u8])]),
 }
 
 /// The sample skins that come with openDJ, by file inside each.
-const BUNDLED: [&[(&str, &str)]; 4] = [
-    &[
-        ("skin.toml", include_str!("../samples/ember/skin.toml")),
-        (
-            "schemes/ember.toml",
-            include_str!("../samples/ember/schemes/ember.toml"),
-        ),
-    ],
-    &[
-        ("skin.toml", include_str!("../samples/paper/skin.toml")),
-        (
-            "schemes/paper.toml",
-            include_str!("../samples/paper/schemes/paper.toml"),
-        ),
-    ],
-    &[
-        ("skin.toml", include_str!("../samples/nocturne/skin.toml")),
-        (
-            "schemes/nocturne.toml",
-            include_str!("../samples/nocturne/schemes/nocturne.toml"),
-        ),
-        (
-            "schemes/high-contrast.toml",
-            include_str!("../samples/nocturne/schemes/high-contrast.toml"),
-        ),
-    ],
-    &[
-        ("skin.toml", include_str!("../samples/ink/skin.toml")),
-        (
-            "schemes/ink.toml",
-            include_str!("../samples/ink/schemes/ink.toml"),
-        ),
-    ],
+/// Each sample's files, `(path inside the skin, bytes)`. A sample's fonts
+/// are binary, so every file is embedded as bytes.
+macro_rules! sample {
+    ($dir:literal: $($file:literal),+ $(,)?) => {
+        &[$(($file, include_bytes!(concat!("../samples/", $dir, "/", $file)))),+]
+    };
+}
+
+const BUNDLED: [&[(&str, &[u8])]; 5] = [
+    sample!("ember": "skin.toml", "schemes/ember.toml"),
+    sample!("paper": "skin.toml", "schemes/paper.toml"),
+    sample!("nocturne": "skin.toml", "schemes/high-contrast.toml", "schemes/nocturne.toml"),
+    sample!("ink": "skin.toml", "schemes/ink.toml"),
+    sample!("circuit": "skin.toml", "fonts/OFL.txt", "fonts/ShareTechMono-Regular.ttf", "icons/close.svg", "icons/deck-play.svg", "icons/eject.svg", "icons/folder.svg", "icons/headphones.svg", "icons/next.svg", "icons/pause.svg", "icons/play.svg", "icons/plus.svg", "icons/power.svg", "icons/previous.svg", "icons/search.svg", "icons/settings.svg", "icons/star-filled.svg", "icons/star.svg", "knobs/face.svg", "schemes/circuit.toml"),
 ];
 
 /// The sample skins that come with openDJ (add-skin-format 2.7). Their
@@ -150,9 +131,9 @@ pub fn bundled_for(app: &str) -> Vec<Skin> {
         .collect()
 }
 
-/// A bundled skin's files, `(path inside the skin, text)`, to write out as
+/// A bundled skin's files, `(path inside the skin, bytes)`, to write out as
 /// a copy the DJ can edit.
-pub fn bundled_files(id: &str) -> Option<&'static [(&'static str, &'static str)]> {
+pub fn bundled_files(id: &str) -> Option<&'static [(&'static str, &'static [u8])]> {
     BUNDLED
         .iter()
         .copied()
@@ -328,7 +309,7 @@ impl Files {
             Files::Embedded(f) => f
                 .iter()
                 .find(|(n, _)| *n == name)
-                .map(|(_, t)| t.as_bytes().to_vec())
+                .map(|(_, t)| t.to_vec())
                 .ok_or_else(|| format!("{name}: not in the skin")),
         }
     }

@@ -17,13 +17,16 @@ and openDJ uses it whenever that appearance is on: Dark and Light follow the
 high-contrast cards are used when macOS has **Increase contrast** on.
 
 Under the cards is every skin openDJ found, with its author, licence,
-version and schemes, and any problems with it in amber. Three come with
+version and schemes, and any problems with it in amber. Four come with
 openDJ:
 
 - **Ember**: warm charcoal with an orange glow and squarer corners.
 - **Paper**: warm off-white with ink blue and rounder corners, for daylight.
 - **Nocturne**: deep navy with mint, plus **Nocturne High Contrast** for the
   high-contrast dark card.
+- **Circuit**: graphite and lime with its own squared-off icons, notched
+  knobs and Share Tech Mono readouts, to show what a skin's icons, faces and
+  fonts can do.
 
 **Copy** on one of these puts an editable copy in your Skins folder; the
 copy then takes its place in the list. **Show** opens a skin you installed.
@@ -180,6 +183,10 @@ bar) in every skin.
 
 ### Icons
 
+The sample skin **Circuit** (Settings › Appearance › Skins) uses every
+kind of asset below: its own icons, a knob face and a font for readouts.
+Copy it to see how the files are laid out.
+
 A skin can bring its own icons: put `icons/<name>.svg` in it, named after
 the built-in icon it replaces (`icons/play.svg` replaces every play icon).
 Every icon the skin leaves out stays built in. [Skin icons](../dev/skin-icons.md)
@@ -249,8 +256,9 @@ monospaced one works. Leave `[fonts]` out and openDJ keeps its own fonts.
 ### Finding a color's name
 
 **Inspect skin** closes Settings and shows, wherever you point, the color
-there and the token names drawn in it. Click to copy them, then paste them
-into your scheme. **Esc** ends it.
+there and the token names drawn in it, and over an icon the icon's name
+(the `icons/<name>.svg` that replaces it). Click to copy them, then paste
+them into your scheme. **Esc** ends it.
 
 ### Checking a skin
 
