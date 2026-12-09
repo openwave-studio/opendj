@@ -28,7 +28,7 @@ use opendj_control::{ControlHandle, ControlRegistry};
 use opendj_engine::key::Key;
 use opendj_engine::{deck_group, eq_group, quick_effect_group, Track, NUM_DECKS, NUM_HOTCUES};
 use opendj_remote::Server;
-use opendj_waveform::{Style, BAND_PALETTES, RGB_PALETTES};
+use opendj_waveform::{Style, RGB_PALETTES};
 use serde_json::{json, Value};
 
 use crate::browser::Browser;
@@ -325,10 +325,10 @@ fn wave_look() -> Value {
         format!("#{:02x}{:02x}{:02x}", b(c[0]), b(c[1]), b(c[2]))
     };
     let (style, colors) = match crate::wave_look::style() {
-        Style::Bands => (
-            "bands",
-            BAND_PALETTES[crate::wave_look::palette_index().min(BAND_PALETTES.len() - 1)],
-        ),
+        Style::Bands => {
+            let p = crate::wave_look::palette();
+            ("bands", [p.low, p.mid, p.high])
+        }
         _ => {
             let p = crate::wave_look::palette();
             let rgb = if matches!(crate::wave_look::style(), Style::Rgb) {
