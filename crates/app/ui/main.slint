@@ -45,7 +45,7 @@ import { FxBar } from "fxbar.slint";
 import { FxDisplay, FxDisplayPanel } from "plugin_display.slint";
 export { FxDisplay }
 import { RemixUi } from "remix.slint";
-import { GuitarUi, HardwareUi, HwPreset, InstrumentSlotView, InstrumentsUi, KnobLabel, LiveItem, ParamMatch, PresetItem, PresetUi, SlotSwap } from "instruments.slint";
+import { GuitarUi, HardwareUi, HwPreset, InstrumentSlotView, InstrumentsUi, KnobLabel, LiveItem, ParamMatch, ParamRow, PresetItem, PresetUi, SlotSwap } from "instruments.slint";
 import { Browser, BrowserPanels, Folder, TrackRow, SideRow, SideTab, SideTabs, RailOrder, DragGrip, TrackDrag, LibraryEdit, MoveTarget, SidelistUi, Choice, KeepGoingUi, UpNextUi, MenuListRow, MenuTag, StoreUi, StreamMatch, CatalogSearch, CatalogRow, WantedUi, FilesUi, AlbumsUi, AlbumTile, ColumnUi, ListColumn, ListCue, ListText, HealthUi, HealthCard, HealthStage, HealthLine, HealthArea, HealthHold, HealthStep, HealthChip, HealthReview, CleanupUi, CleanupRow, FixNamesUi, GenreRow, TagGroupCard, ListIssueRow, ListsUi, MatchUi, NotesUi, RequestRow, RequestsUi, BuyUi, BuyGroup, BuyRow } from "library.slint";
 import { Preferences, PreferencesOverlay, PrefItem, ImportWizard, PluginErrors, StorageUi, StoragePart } from "preferences.slint";
 import { UsbExport, UsbExportDialog } from "usb_export.slint";
@@ -84,7 +84,7 @@ export { MixerMode, InputSettings, InputRow }
 export { BroadcastState, BroadcastStation }
 export { RemixUi }
 export { BrowserFocus, BrowserPane }
-export { GuitarUi, HardwareUi, HwPreset, InstrumentSlotView, InstrumentsUi, SlotSwap, KnobLabel, LiveItem, ParamMatch, PresetItem, PresetUi, Theme, Controls, DeckActions, CueNames, SmartCuesUi, PhraseView, PhraseTip, PhraseBars, PhraseBlock, BeatCounter, BeatCount, GrooveUi, GrooveKit, GrooveGenre, GrooveName, AudioSettings, OutputRow, EffectList, FxRow, FxTag, FxGroup, KeyNotation, DeckInfo, Folder, TrackRow, SideRow, SideTab, SideTabs, RailOrder, BrowserPanels, TrackDrag, LibraryEdit, MoveTarget, SidelistUi, Choice, KeepGoingUi, UpNextUi, MenuListRow, MenuTag, StoreUi, StreamMatch, CatalogSearch, CatalogRow, WantedUi, FilesUi, AlbumsUi, AlbumTile, HealthUi, HealthCard, HealthStage, HealthLine, HealthArea, HealthHold, HealthStep, HealthChip, HealthReview, CleanupUi, CleanupRow, FixNamesUi, GenreRow, TagGroupCard, ListIssueRow, ListsUi, MatchUi, NotesUi, RequestRow, RequestsUi, BuyUi, BuyGroup, BuyRow, Preferences, PrefItem, ImportWizard, PluginErrors, StorageUi, StoragePart, ControllerEditor, EditorRow, EditorPart, EditorPanel, EditorOption, EditorSetting, UsbExport }
+export { GuitarUi, HardwareUi, HwPreset, InstrumentSlotView, InstrumentsUi, SlotSwap, KnobLabel, LiveItem, ParamMatch, ParamRow, PresetItem, PresetUi, Theme, Controls, DeckActions, CueNames, SmartCuesUi, PhraseView, PhraseTip, PhraseBars, PhraseBlock, BeatCounter, BeatCount, GrooveUi, GrooveKit, GrooveGenre, GrooveName, AudioSettings, OutputRow, EffectList, FxRow, FxTag, FxGroup, KeyNotation, DeckInfo, Folder, TrackRow, SideRow, SideTab, SideTabs, RailOrder, BrowserPanels, TrackDrag, LibraryEdit, MoveTarget, SidelistUi, Choice, KeepGoingUi, UpNextUi, MenuListRow, MenuTag, StoreUi, StreamMatch, CatalogSearch, CatalogRow, WantedUi, FilesUi, AlbumsUi, AlbumTile, HealthUi, HealthCard, HealthStage, HealthLine, HealthArea, HealthHold, HealthStep, HealthChip, HealthReview, CleanupUi, CleanupRow, FixNamesUi, GenreRow, TagGroupCard, ListIssueRow, ListsUi, MatchUi, NotesUi, RequestRow, RequestsUi, BuyUi, BuyGroup, BuyRow, Preferences, PrefItem, ImportWizard, PluginErrors, StorageUi, StoragePart, ControllerEditor, EditorRow, EditorPart, EditorPanel, EditorOption, EditorSetting, UsbExport }
 
 import { ClockPill, FooterButton, FxButton, JogsButton, LayoutPill, MapBar, MasterPill, MicButton, OnAirButton, PadsButton, RecordButton, StemsButton, GridButton, WaveformsButton } from "main_bars.slint";
 import { Waveform } from "wave_view.slint";
@@ -287,12 +287,10 @@ export component AppWindow inherits Window {
     property <bool> recording: Controls.value(Controls.resolve("[Recording]", "status"), Controls.tick) > 1;
     // Which decks this layout shows, deck 1 first, for the Live Bar: 4-Deck
     // all four, Player the deck its bar shows, Prep deck 1, the others (and
-    // any layout with the browser expanded) decks 1 and 2. A deck whose
-    // instrument the Jam source's plugin panel shows is on screen too.
+    // any layout with the browser expanded) decks 1 and 2.
     property <[bool]> deck-shown: [deck-on-screen(0), deck-on-screen(1), deck-on-screen(2), deck-on-screen(3)];
     pure function deck-on-screen(deck: int) -> bool {
-        (player ? deck == player-deck : four ? true : prep ? deck == 0 : deck < 2)
-            || (StoreUi.source == 12 && InstrumentsUi.panel-shown && InstrumentsUi.instrument-deck() == deck)
+        player ? deck == player-deck : four ? true : prep ? deck == 0 : deck < 2
     }
     // A Live Bar chip clicked: a layout that shows the deck. Decks 3 and 4
     // need 4-Deck; 1 and 2 show in 2-Deck. The browser folds back so the

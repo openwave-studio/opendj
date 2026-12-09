@@ -532,6 +532,7 @@
 [Channel1],pad_slot_7
 [Channel1],pad_slot_8
 [Channel1],pad_tab
+[Channel1],passthrough
 [Channel1],peak_indicator
 [Channel1],pfl
 [Channel1],pitch
@@ -615,6 +616,7 @@
 [Channel1],sync_leader
 [Channel1],track_loaded
 [Channel1],vinyl_mode
+[Channel1],vinylcontrol_cueing
 [Channel1],vinylcontrol_enabled
 [Channel1],vinylcontrol_mode
 [Channel1],vinylcontrol_status
@@ -945,6 +947,7 @@
 [Channel2],pad_slot_7
 [Channel2],pad_slot_8
 [Channel2],pad_tab
+[Channel2],passthrough
 [Channel2],peak_indicator
 [Channel2],pfl
 [Channel2],pitch
@@ -1028,6 +1031,7 @@
 [Channel2],sync_leader
 [Channel2],track_loaded
 [Channel2],vinyl_mode
+[Channel2],vinylcontrol_cueing
 [Channel2],vinylcontrol_enabled
 [Channel2],vinylcontrol_mode
 [Channel2],vinylcontrol_status
@@ -1358,6 +1362,7 @@
 [Channel3],pad_slot_7
 [Channel3],pad_slot_8
 [Channel3],pad_tab
+[Channel3],passthrough
 [Channel3],peak_indicator
 [Channel3],pfl
 [Channel3],pitch
@@ -1441,6 +1446,7 @@
 [Channel3],sync_leader
 [Channel3],track_loaded
 [Channel3],vinyl_mode
+[Channel3],vinylcontrol_cueing
 [Channel3],vinylcontrol_enabled
 [Channel3],vinylcontrol_mode
 [Channel3],vinylcontrol_status
@@ -1771,6 +1777,7 @@
 [Channel4],pad_slot_7
 [Channel4],pad_slot_8
 [Channel4],pad_tab
+[Channel4],passthrough
 [Channel4],peak_indicator
 [Channel4],pfl
 [Channel4],pitch
@@ -1854,6 +1861,7 @@
 [Channel4],sync_leader
 [Channel4],track_loaded
 [Channel4],vinyl_mode
+[Channel4],vinylcontrol_cueing
 [Channel4],vinylcontrol_enabled
 [Channel4],vinylcontrol_mode
 [Channel4],vinylcontrol_status

@@ -19,6 +19,7 @@ pub mod arp;
 mod auto_trim;
 pub mod background;
 pub mod bandwidth;
+pub mod beatphase;
 pub mod beats;
 pub mod beatthis;
 pub mod cache;
@@ -543,6 +544,15 @@ impl AudioEngine {
     ) -> Result<(), String> {
         match &self.plugins {
             Some(p) => p.pick_instrument_knob(n, knob, id),
+            None => Err("this build hosts no plugins".into()),
+        }
+    }
+
+    /// Sets all of the knob picks of the plugin instrument `n` plays at
+    /// once; empty gives every knob back to the plugin's own choice.
+    pub fn repick_instrument(&self, n: usize, picks: Vec<(usize, u32)>) -> Result<(), String> {
+        match &self.plugins {
+            Some(p) => p.repick_instrument(n, picks),
             None => Err("this build hosts no plugins".into()),
         }
     }
