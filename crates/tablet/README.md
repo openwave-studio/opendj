@@ -31,6 +31,12 @@ The Wave menu picks the waveforms' look as the desktop's Wave panel does
 (RGB in either palette, 3-Band or Mono), drawn on the CPU as the
 desktop's shader draws it (`src/wave.rs`).
 
+The AUDIO pill opens where the sound goes: the output iPadOS plays
+through and its channels, the master's and the headphones' channel pairs
+(1-2 and 3-4 on a controller's own sound card, at first) and the buffer
+size. High-quality stems are made only when asked for (+ HQ), on the GPU
+through wgpu (Core ML is used on Macs only).
+
 Controllers, for now: the **Pioneer DDJ-FLX4** (Mixxx's mapping) and the
 **Allen & Heath Xone:K2** (openDJ's two-deck mapping). Their browse knobs
 and LOAD buttons pick and load tracks. Add another by listing its files in
