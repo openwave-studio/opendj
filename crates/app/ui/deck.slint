@@ -14,6 +14,7 @@ import { GrooveBox } from "deck_groove.slint";
 import { Header } from "deck_header.slint";
 import { GuitarRack, InstrumentRack, LivePanel } from "deck_instrument.slint";
 import { JogColumn } from "deck_jog.slint";
+import { LayoutStyle } from "layout_bands.slint";
 import { LooperPanel } from "deck_looper.slint";
 import { LoopUnit, PanelMenuItem, Pads, StemMixButtons } from "deck_pads.slint";
 import { DeckInfo, SmartCuesUi, StripColors } from "deck_state.slint";
@@ -279,17 +280,17 @@ export component Deck inherits Rectangle {
                     HorizontalLayout {
                         vertical-stretch: 1;
                         spacing: 0px;
-                        if !mirrored: VerticalLayout {
+                        if !mirrored && LayoutStyle.tempo == 0: VerticalLayout {
                             width: 82px;
                             padding-top: 7px;
                             padding-bottom: 8px;
                             alignment: stretch;
                             HorizontalLayout { alignment: center; vertical-stretch: 1; Pitch { group: group; info: info; tint: tint; sync: false; } }
                         }
-                        if !mirrored: Rectangle { width: 1px; background: Theme.key-bed; }
+                        if !mirrored && LayoutStyle.tempo == 0: Rectangle { width: 1px; background: Theme.key-bed; }
                         pads := Pads { deck: deck; group: group; info: info; flush: true; mirrored: mirrored; two: LibraryEdit.window-width >= 2000px; horizontal-stretch: 1; }
-                        if mirrored: Rectangle { width: 1px; background: Theme.key-bed; }
-                        if mirrored: VerticalLayout {
+                        if mirrored && LayoutStyle.tempo == 0: Rectangle { width: 1px; background: Theme.key-bed; }
+                        if mirrored && LayoutStyle.tempo == 0: VerticalLayout {
                             width: 82px;
                             padding-top: 7px;
                             padding-bottom: 8px;

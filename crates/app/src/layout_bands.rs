@@ -62,16 +62,52 @@ pub fn set_default(app: &AppWindow) {
 
 /// The deck parts' styles from a skin layout's `[deck]`; `None` (a
 /// built-in layout) and anything it leaves out keep the built-in styles.
-pub fn set_style(app: &AppWindow, deck: Option<&opendj_skin::DeckStyle>) {
+pub fn set_style(
+    app: &AppWindow,
+    deck: Option<&opendj_skin::DeckStyle>,
+    mixer_knobs: Option<&[String]>,
+) {
     let ui = app.global::<LayoutStyle>();
     let d = deck.cloned().unwrap_or_default();
     ui.set_pads(i32::from(d.pads.as_deref() == Some("bars")));
     ui.set_pad_times(d.pad_times.unwrap_or(true));
+    ui.set_transport(i32::from(d.transport.as_deref() == Some("rings")));
+    ui.set_tempo(match d.tempo.as_deref() {
+        Some("beside-jog") => 1,
+        Some("hidden") => 2,
+        _ => 0,
+    });
+    ui.set_jog_bpm(d.jog_bpm.unwrap_or(true));
+    let (gain, places) = mixer_places(mixer_knobs);
+    ui.set_mixer_gain(gain);
+    ui.set_mixer_knobs(ModelRc::new(VecModel::from(places)));
+}
+
+/// A layout's `[mixer] knobs` as whether the gain (trim) knobs show and
+/// the side knobs' places (0 high, 1 mid, 2 low, 3 filter) top to bottom;
+/// `None` is the built-in mixer.
+pub fn mixer_places(knobs: Option<&[String]>) -> (bool, Vec<i32>) {
+    let Some(knobs) = knobs else {
+        return (true, vec![0, 1, 2, 3]);
+    };
+    let places = knobs
+        .iter()
+        .filter_map(|k| ["high", "mid", "low", "filter"].iter().position(|n| n == k))
+        .map(|p| p as i32)
+        .collect();
+    (knobs.iter().any(|k| k == "trim"), places)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn mixer_rows() {
+        assert_eq!(mixer_places(None), (true, vec![0, 1, 2, 3]));
+        let k: Vec<String> = ["filter", "low", "high"].map(String::from).to_vec();
+        assert_eq!(mixer_places(Some(&k)), (false, vec![3, 2, 0]));
+    }
 
     #[test]
     fn starting_order() {
