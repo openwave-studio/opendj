@@ -65,9 +65,9 @@ struct Opened {
 }
 
 /// A set that plays.
-struct Running {
+pub(crate) struct Running {
     /// The set's clips, mixer and devices, shared with Push.
-    controls: Arc<Controls>,
+    pub(crate) controls: Arc<Controls>,
     /// Edits the audio thread let go of, freed on the UI thread.
     trash: rtrb::Consumer<Trash>,
     /// Notes for tracks' MIDI To ports, which openDJ doesn't open yet.
@@ -76,7 +76,7 @@ struct Running {
     _push: opendj_push::Push,
     /// Kept for as long as the set is open; dropping it stops the thread.
     _thread: SessionThread,
-    tracks: usize,
+    pub(crate) tracks: usize,
     scenes: usize,
     slots: Rc<VecModel<SessionSlot>>,
     lanes: Rc<VecModel<SessionTrack>>,
@@ -90,13 +90,13 @@ struct Running {
     /// Saves the Session every [`AUTOSAVE`] while it has changes.
     _autosave: slint::Timer,
     /// The set's plug-ins, running in their helpers.
-    plugins: Plugins,
+    pub(crate) plugins: Plugins,
     /// The files each track misses, by path.
     missing: Vec<Vec<String>>,
     /// Each track's Drum Rack or Simpler samples came in.
     kits: Vec<bool>,
     /// Ticks since the tracks' marks were last checked.
-    checked: u32,
+    pub(crate) checked: u32,
     /// The device bar: its rows, each device's knobs, what they show, and
     /// for which track.
     devices: Rc<VecModel<SessionDevice>>,
@@ -106,7 +106,9 @@ struct Running {
     /// A file an Amp or Cab couldn't play: its track, device and why.
     file_error: Option<(usize, usize, String)>,
     /// Decks playing the Session's tracks (see [`crate::session_decks`]).
-    decks: crate::session_decks::DeckLinks,
+    pub(crate) decks: crate::session_decks::DeckLinks,
+    /// Those decks' faces (see [`crate::session_faces`]).
+    pub(crate) faces: crate::session_faces::Faces,
 }
 
 impl Running {
@@ -308,6 +310,7 @@ pub fn install(app: &AppWindow, engine: Rc<AudioEngine>, registry: Arc<ControlRe
         })
     });
     install_device_bar(&ui);
+    crate::session_faces::install(&ui);
     ui.on_track_payload(crate::instruments::session_track_payload);
     ui.on_track_item(|data| {
         data.plain_text()
@@ -452,7 +455,7 @@ pub(crate) fn with_controls<R>(f: impl FnOnce(&Arc<Controls>) -> R) -> Option<R>
     RUNNING.with(|r| r.borrow().as_ref().map(|r| f(&r.controls)))
 }
 
-fn with_running(f: impl FnOnce(&mut Running)) {
+pub(crate) fn with_running(f: impl FnOnce(&mut Running)) {
     RUNNING.with(|r| {
         if let Some(r) = r.borrow_mut().as_mut() {
             f(r);
@@ -596,7 +599,7 @@ impl Running {
 
 /// A device as the device bar shows it, kept to tell what changed.
 #[derive(Clone, PartialEq)]
-struct DevRow {
+pub(crate) struct DevRow {
     name: String,
     kind: String,
     on: bool,
@@ -611,7 +614,7 @@ struct DevRow {
 const CARD_KNOBS: usize = 8;
 
 /// Track `t`'s devices for the device bar.
-fn device_rows(
+pub(crate) fn device_rows(
     c: &Controls,
     plugins: &Plugins,
     t: usize,
@@ -679,62 +682,81 @@ fn device_rows(
         .collect()
 }
 
-impl Running {
-    /// Shows track `t`'s devices in the device bar, changing only what
-    /// changed, so a knob being dragged stays under the pointer.
-    fn show_devices(&mut self, t: usize) {
-        let rows = device_rows(&self.controls, &self.plugins, t, self.file_error.as_ref());
-        let same_list = self.device_track == Some(t) && rows.len() == self.shown_devices.len();
-        let row = |r: &DevRow, knobs: &Rc<VecModel<SessionKnob>>| SessionDevice {
-            name: r.name.as_str().into(),
-            kind: r.kind.as_str().into(),
-            on: r.on,
-            plugin: r.plugin,
-            file: r.file.as_str().into(),
-            note: r.note.as_str().into(),
-            knobs: ModelRc::from(knobs.clone()),
-        };
-        if !same_list {
-            self.knob_models = rows
-                .iter()
-                .map(|r| Rc::new(VecModel::from(r.knobs.clone())))
-                .collect();
-            let list: Vec<SessionDevice> = rows
-                .iter()
-                .zip(&self.knob_models)
-                .map(|(r, k)| row(r, k))
-                .collect();
-            self.devices.set_vec(list);
+/// Shows `rows` in `devices` (each device's knobs in `knob_models`), where
+/// `shown` is what they show now: only what changed, so a knob being
+/// dragged stays under the pointer. `same_list`: the rows are the same
+/// track's devices as before, in the same number.
+pub(crate) fn show_rows(
+    devices: &VecModel<SessionDevice>,
+    knob_models: &mut Vec<Rc<VecModel<SessionKnob>>>,
+    shown: &[DevRow],
+    same_list: bool,
+    rows: &[DevRow],
+) {
+    let row = |r: &DevRow, knobs: &Rc<VecModel<SessionKnob>>| SessionDevice {
+        name: r.name.as_str().into(),
+        kind: r.kind.as_str().into(),
+        on: r.on,
+        plugin: r.plugin,
+        file: r.file.as_str().into(),
+        note: r.note.as_str().into(),
+        knobs: ModelRc::from(knobs.clone()),
+    };
+    if !same_list || shown.len() != rows.len() {
+        *knob_models = rows
+            .iter()
+            .map(|r| Rc::new(VecModel::from(r.knobs.clone())))
+            .collect();
+        let list: Vec<SessionDevice> = rows
+            .iter()
+            .zip(knob_models.iter())
+            .map(|(r, k)| row(r, k))
+            .collect();
+        devices.set_vec(list);
+        return;
+    }
+    for (i, (new, old)) in rows.iter().zip(shown).enumerate() {
+        if new == old {
+            continue;
+        }
+        let knobs = &knob_models[i];
+        if new.knobs.len() != old.knobs.len() {
+            knobs.set_vec(new.knobs.clone());
         } else {
-            for (i, (new, old)) in rows.iter().zip(&self.shown_devices).enumerate() {
-                if new == old {
-                    continue;
-                }
-                let knobs = &self.knob_models[i];
-                if new.knobs.len() != old.knobs.len() {
-                    knobs.set_vec(new.knobs.clone());
-                } else {
-                    for (k, (a, b)) in new.knobs.iter().zip(&old.knobs).enumerate() {
-                        if a != b {
-                            knobs.set_row_data(k, a.clone());
-                        }
-                    }
-                }
-                let head = |r: &DevRow| {
-                    (
-                        r.name.clone(),
-                        r.kind.clone(),
-                        r.on,
-                        r.plugin,
-                        r.file.clone(),
-                        r.note.clone(),
-                    )
-                };
-                if head(new) != head(old) {
-                    self.devices.set_row_data(i, row(new, knobs));
+            for (k, (a, b)) in new.knobs.iter().zip(&old.knobs).enumerate() {
+                if a != b {
+                    knobs.set_row_data(k, a.clone());
                 }
             }
         }
+        let head = |r: &DevRow| {
+            (
+                r.name.clone(),
+                r.kind.clone(),
+                r.on,
+                r.plugin,
+                r.file.clone(),
+                r.note.clone(),
+            )
+        };
+        if head(new) != head(old) {
+            devices.set_row_data(i, row(new, knobs));
+        }
+    }
+}
+
+impl Running {
+    /// Shows track `t`'s devices in the device bar.
+    fn show_devices(&mut self, t: usize) {
+        let rows = device_rows(&self.controls, &self.plugins, t, self.file_error.as_ref());
+        let same_list = self.device_track == Some(t);
+        show_rows(
+            &self.devices,
+            &mut self.knob_models,
+            &self.shown_devices,
+            same_list,
+            &rows,
+        );
         self.shown_devices = rows;
         self.device_track = Some(t);
     }
@@ -1448,6 +1470,8 @@ fn start(app: &AppWindow, opened: Opened, rate: f64) {
     ui.set_returns(ModelRc::from(return_lanes.clone()));
     let devices = Rc::new(VecModel::default());
     ui.set_devices(ModelRc::from(devices.clone()));
+    let faces = crate::session_faces::Faces::new();
+    ui.set_deck_faces(faces.model());
     ui.set_open(true);
     let timer = slint::Timer::default();
     let weak = app.as_weak();
@@ -1492,6 +1516,7 @@ fn start(app: &AppWindow, opened: Opened, rate: f64) {
             file_error: None,
             device_track: None,
             decks: crate::session_decks::DeckLinks::new(&registry),
+            faces,
         })
     });
     // A saved Session's tracks go back on the decks they played on.
@@ -1674,6 +1699,10 @@ fn tick(app: &AppWindow) {
             ui.set_device_track(picked as i32);
             r.show_devices(picked);
         }
+        // Decks that play a track on their own show its chain.
+        let shown = r.decks.all_shown(r.tracks);
+        r.faces
+            .update(&c, &r.plugins, &r.lanes, shown, changed || r.checked == 0);
         r.checked = (r.checked + 1) % MARKS_EVERY;
         for b in 0..r.returns.row_count() {
             let Some(mut lane) = r.returns.row_data(b) else {
@@ -1855,6 +1884,7 @@ fn closed(app: &AppWindow) {
     ui.set_tracks(ModelRc::default());
     ui.set_slots(ModelRc::default());
     ui.set_returns(ModelRc::default());
+    ui.set_deck_faces(ModelRc::default());
 }
 
 #[cfg(test)]

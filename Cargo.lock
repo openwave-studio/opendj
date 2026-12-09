@@ -8328,6 +8328,7 @@ dependencies = [
  "opendj-control",
  "opendj-plugin-host",
  "opendj-separation",
+ "opendj-timecode",
  "rayon",
  "rten",
  "rtrb",
@@ -8616,6 +8617,10 @@ version = "0.9.8-dev"
 dependencies = [
  "vst3",
 ]
+
+[[package]]
+name = "opendj-timecode"
+version = "0.9.8-dev"
 
 [[package]]
 name = "opendj-ui"

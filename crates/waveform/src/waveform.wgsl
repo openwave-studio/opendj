@@ -119,6 +119,8 @@ const CUE_ORANGE = vec3<f32>(1.0, 0.6, 0.1);
 const MONO_LILAC = vec3<f32>(0.714, 0.612, 1.0);
 const MONO_MIX = vec3<f32>(0.357, 0.298, 0.541);
 const MONO_GREY = vec3<f32>(0.40, 0.40, 0.44);
+// How far the Wave panel's Mono lightens towards white where the highs lead.
+const MONO_HIGH_WHITE: f32 = 0.35;
 // Blue style: the body, and what it lightens towards where the highs are loud.
 // 3-Band weights (see three_band): the mids and highs against the lows,
 // and how much darker the mid colour is where the low and the mids overlap.
@@ -969,11 +971,15 @@ fn wave_ink(s: Slice, bin: f32) -> vec4<f32> {
         return vec4<f32>(mix(BLUE_BODY, BLUE_HIGHS, highs * 0.8), 0.0);
     }
     if (p.style == 5u) {
-        // Mono: the tint, dim where the lows lead, near white where the
-        // highs do.
-        let tone = clamp((s.rms.y * 0.6 + s.rms.z * 1.6) / max(s.rms.w, 0.05), 0.0, 1.0);
+        // Mono: the tint, dimmer where it is quiet, lightened towards
+        // white only where the highs are loud (a hi-hat, a snare's crack).
+        // The highs' share is taken without the analyser's lift: with it,
+        // most music read as bright and the tint washed out to white.
         let tint = p.low_color.rgb;
-        return vec4<f32>(mix(tint * 0.55, mix(tint, vec3<f32>(1.0), 0.85), tone), 1.0);
+        let loud = smoothstep(QUIET_FROM, QUIET_TO, s.peak.w);
+        let highs = s.rms.z / BAND_LIFT.z / max(s.rms.w, 0.05);
+        let white = MONO_HIGH_WHITE * smoothstep(0.1, 0.5, highs);
+        return vec4<f32>(mix(tint * (0.45 + 0.55 * loud), vec3<f32>(1.0), white), 1.0);
     }
     // RGB, and Stems for a track without them.
     if (p.style == 0u && p.mode == 0u && p.live == 0u) {

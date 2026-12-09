@@ -80,6 +80,7 @@ mod karaoke_look;
 mod keep_going;
 mod knob_label;
 mod lastfm;
+mod layout_bands;
 mod layouts;
 mod light_edit;
 mod links;
@@ -126,6 +127,7 @@ mod scrobble;
 mod secondary_click;
 mod session;
 mod session_decks;
+mod session_faces;
 mod settings;
 mod shortcuts;
 mod shutdown;
@@ -1118,6 +1120,8 @@ fn run(graphics: Rc<graphics::Choice>) -> Result<(), Box<dyn std::error::Error>>
         let browser = browser.clone();
         let app_weak = app.as_weak();
         app.on_layout_changed(move |layout| {
+            // A skin layout picked sets its own again after this.
+            layouts::built_in_picked();
             layout_control.set(layout as f64);
             settings::set("layout", serde_json::json!(layout));
             reset_layers(layout);
@@ -2237,6 +2241,7 @@ fn run(graphics: Rc<graphics::Choice>) -> Result<(), Box<dyn std::error::Error>>
                     && layout_offered(layout)
                 {
                     app.set_layout(layout);
+                    layouts::built_in_picked();
                     settings::set("layout", serde_json::json!(layout));
                     reset_layers(layout);
                     if layout == PREP_LAYOUT {

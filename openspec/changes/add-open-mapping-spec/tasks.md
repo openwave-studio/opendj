@@ -24,7 +24,7 @@
 ## 4. Device files
 
 - [x] 4.1 Generate device files for bundled controllers from the layout drawings and mappings
-- [ ] 4.2 Check the DDJ-FLX4, Xone K2 and Midi Fighter Twister by hand; port their openDJ mappings to version 2
+- [x] 4.2 Check the DDJ-FLX4, Xone K2 and Midi Fighter Twister by hand; port their openDJ mappings to version 2
 
 ## 5. Conversion tools
 
@@ -34,6 +34,6 @@
 
 ## 6. Publish
 
-- [ ] 6.1 Spec pages and schema URLs on opendj.app; changelog
-- [ ] 6.2 Mapping author guide updated (`dev/controller-mappings.md`), with an AGENTS.md section for AI tools
-- [ ] 6.3 Community directory on opendj.app (see add-mapping-directory)
+- [x] 6.1 Spec pages and schema URLs on opendj.app; changelog
+- [x] 6.2 Mapping author guide updated (`dev/controller-mappings.md`), with an AGENTS.md section for AI tools
+- [x] 6.3 Community directory on opendj.app (see add-mapping-directory)
