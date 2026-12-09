@@ -300,7 +300,14 @@ pub fn refresh(app: &AppWindow) {
     match &showing {
         Some((_, l)) => {
             let names: Vec<&str> = l.bands.iter().map(String::as_str).collect();
-            crate::layout_bands::set(app, &names);
+            let hidden: Vec<&str> = l
+                .band
+                .iter()
+                .filter(|(_, b)| b.show == Some(false))
+                .map(|(n, _)| n.as_str())
+                .collect();
+            let slots = l.band("sampler").and_then(|b| b.slots).unwrap_or(8) as i32;
+            crate::layout_bands::set_with(app, &names, &hidden, slots);
         }
         None => crate::layout_bands::set_default(app),
     }

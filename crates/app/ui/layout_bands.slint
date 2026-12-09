@@ -2,10 +2,15 @@
 // main.slint places each band by its position here; layout_bands.rs fills
 // it. Kinds: 0 top bar, 1 waveforms, 2 decks (with the mixer), 3 FX bar,
 // 4 tools (grid editor or Stems bar), 5 library (with the Live Bar, the
-// footer and Player's bar).
+// footer and Player's bar), 6 sampler strip, 7 mic strip. The last two
+// show only in a skin layout that lists them.
 export global Layout {
     // order[kind] is that band's position, top first: every kind once.
-    in property <[int]> order: [0, 1, 2, 3, 4, 5];
+    in property <[int]> order: [0, 1, 2, 3, 4, 5, 6, 7];
+    // The sampler strip and its slots (8 or 16), and the mic strip.
+    in property <bool> sampler: false;
+    in property <int> sampler-slots: 8;
+    in property <bool> mic: false;
 }
 
 // The deck parts' styles a layout picks (layouts.rs fills them from a skin
