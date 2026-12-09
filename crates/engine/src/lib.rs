@@ -36,6 +36,7 @@ pub mod groove_fills;
 pub mod groove_pads;
 pub mod growing;
 pub mod guitar;
+pub mod guitar_loop;
 pub mod hardware_synth;
 pub mod import;
 pub mod inputs;

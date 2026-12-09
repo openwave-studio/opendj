@@ -391,6 +391,11 @@ pub fn use_skin(app: &AppWindow, id: &str) {
 }
 
 /// The skin in use for Dark or Light, `None` for the built-in look.
+/// The id of the skin in use for Dark or Light (or previewed), if any.
+pub fn active_skin_id(light: bool) -> Option<String> {
+    active_id(light)
+}
+
 fn active_id(light: bool) -> Option<String> {
     if let Some((id, _)) = preview_over(light) {
         return Some(id);

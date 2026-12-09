@@ -722,6 +722,21 @@ impl Input {
         }
     }
 
+    /// The looper's own tempo when the guitar's looper is running and
+    /// wants the mix's tempo.
+    pub(crate) fn guitar_loop_bpm(&self) -> Option<f64> {
+        self.guitar
+            .as_ref()
+            .filter(|g| g.looping())
+            .map(|g| g.loop_bpm())
+    }
+
+    pub(crate) fn set_guitar_tempo(&mut self, tempo: crate::groove::Source) {
+        if let Some(g) = &mut self.guitar {
+            g.set_tempo(tempo);
+        }
+    }
+
     /// The app's handle to the instrument's guitar rig.
     pub(crate) fn guitar_handle(&self) -> Option<crate::guitar::Guitar> {
         self.guitar.as_ref().map(|g| g.handle())
