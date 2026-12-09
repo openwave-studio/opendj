@@ -152,6 +152,9 @@ enum SoundRequest {
     /// Puts parameter id (none: the plugin's own choice) on a knob of the
     /// playing instrument.
     Pick(usize, usize, Option<u32>, Sender<Result<(), String>>),
+    /// All the knob picks of the playing instrument at once (empty: every
+    /// knob back to the plugin's own choice).
+    Repick(usize, Vec<(usize, u32)>, Sender<Result<(), String>>),
     /// All of plugin `key`'s knob picks, as a preset has them.
     Picks(usize, String, Vec<(usize, u32)>, Sender<Result<(), String>>),
     /// One of plugin `key`'s own presets, by the reference its preset list
@@ -323,6 +326,13 @@ impl PluginHost {
         id: Option<u32>,
     ) -> Result<(), String> {
         self.ask(|tx| SoundRequest::Pick(n, knob, id, tx))
+    }
+
+    /// Sets all of the knob picks of the plugin instrument `n` plays (empty
+    /// gives every knob back to the plugin's own choice), restarting it
+    /// once if they changed.
+    pub fn repick_instrument(&self, n: usize, picks: Vec<(usize, u32)>) -> Result<(), String> {
+        self.ask(|tx| SoundRequest::Repick(n, picks, tx))
     }
 
     /// Sets all of instrument plugin `key`'s knob picks (a preset's) on
@@ -884,6 +894,20 @@ impl Supervisor {
                             let key = ins.running_key.clone();
                             let picks = with_pick(kept_picks(&self.list, &key), knob, id);
                             self.repick(n, &key, picks);
+                            Ok(())
+                        }
+                        _ => Err("no instrument is playing".into()),
+                    };
+                    let _ = tx.send(result);
+                }
+                SoundRequest::Repick(n, mut picks, tx) => {
+                    let result = match self.instruments.get(n) {
+                        Some(ins) if ins.running.is_some() => {
+                            let key = ins.running_key.clone();
+                            picks.sort_unstable();
+                            if kept_picks(&self.list, &key) != picks {
+                                self.repick(n, &key, picks);
+                            }
                             Ok(())
                         }
                         _ => Err("no instrument is playing".into()),
