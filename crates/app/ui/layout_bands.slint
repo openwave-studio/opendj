@@ -32,4 +32,7 @@ export global LayoutStyle {
     // 1 mid, 2 low, 3 filter; and whether the gain (trim) knobs show.
     in property <[int]> mixer-knobs: [0, 1, 2, 3];
     in property <bool> mixer-gain: true;
+    // Labelled buttons in the deck header's title row, left to right:
+    // 0 key sync, 1 beat sync, 2 master. None in the built-in layouts.
+    in property <[int]> header: [];
 }
