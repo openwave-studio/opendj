@@ -1107,7 +1107,7 @@ pub fn command(args: &[String]) -> i32 {
 
 /// What a skin brings beside colours and style, for `opendj skin validate`:
 /// "Assets: 12 icons, 1 control face (knob), fonts (ui Caladea, numbers
-/// JetBrains Mono)". None when it brings nothing more.
+/// JetBrains Mono), 1 layout (Performance)". None when it brings nothing more.
 fn assets_line(s: &opendj_skin::Skin) -> Option<String> {
     let plural =
         |n: usize, one: &str, many: &str| format!("{n} {}", if n == 1 { one } else { many });
@@ -1132,6 +1132,14 @@ fn assets_line(s: &opendj_skin::Skin) -> Option<String> {
     }
     if !fonts.is_empty() {
         parts.push(format!("fonts ({})", fonts.join(", ")));
+    }
+    if !s.layouts.is_empty() {
+        let names: Vec<&str> = s.layouts.iter().map(|l| l.name.as_str()).collect();
+        parts.push(format!(
+            "{} ({})",
+            plural(s.layouts.len(), "layout", "layouts"),
+            names.join(", ")
+        ));
     }
     (!parts.is_empty()).then(|| format!("Assets: {}", parts.join(", ")))
 }
