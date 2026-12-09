@@ -304,6 +304,7 @@ pub fn refresh(app: &AppWindow) {
         }
         None => crate::layout_bands::set_default(app),
     }
+    crate::layout_bands::set_style(app, showing.as_ref().map(|(_, l)| &l.deck));
     let ui = app.global::<LayoutsUi>();
     ui.set_current(showing.as_ref().map_or(current, |(n, _)| *n));
     ui.set_current_name(

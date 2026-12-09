@@ -9,7 +9,7 @@
 
 use slint::{ComponentHandle, ModelRc, VecModel};
 
-use crate::{AppWindow, Layout};
+use crate::{AppWindow, Layout, LayoutStyle};
 
 /// The band names, in the starting order: index = the kind main.slint
 /// knows the band by.
@@ -58,6 +58,15 @@ pub fn set_default(app: &AppWindow) {
     let list = std::env::var("OPENDJ_BANDS").unwrap_or_default();
     let names: Vec<&str> = list.split(',').map(str::trim).collect();
     set(app, &names);
+}
+
+/// The deck parts' styles from a skin layout's `[deck]`; `None` (a
+/// built-in layout) and anything it leaves out keep the built-in styles.
+pub fn set_style(app: &AppWindow, deck: Option<&opendj_skin::DeckStyle>) {
+    let ui = app.global::<LayoutStyle>();
+    let d = deck.cloned().unwrap_or_default();
+    ui.set_pads(i32::from(d.pads.as_deref() == Some("bars")));
+    ui.set_pad_times(d.pad_times.unwrap_or(true));
 }
 
 #[cfg(test)]
