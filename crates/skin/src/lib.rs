@@ -13,6 +13,7 @@ mod pack;
 mod studio;
 mod studio_apply;
 mod style;
+mod svg;
 mod tweaks;
 
 pub use base::{resolve_in, resolve_with, shift, Overrides, BASES};
@@ -22,8 +23,8 @@ pub use check::{
 };
 pub use pack::{
     bundled, bundled_files, bundled_for, changed_at, load, load_zip_bytes, parse_scheme,
-    parse_scheme_in, scan, scan_with, scheme_text, ScanCache, Scheme, Skin, EXTENSION, MAX_ZIP,
-    SKIN_API,
+    parse_scheme_in, scan, scan_with, scheme_text, ScanCache, Scheme, Skin, EXTENSION, FACES,
+    MAX_FONT, MAX_ZIP, SKIN_API, WAVEFORM_BANDS,
 };
 pub use style::{builtin_style, parse_style, resolve_style, STYLE_NAMES};
 pub use tweaks::{adjust, parse_tweaks, tweaks_text, value_text, Tweak, Tweaks, BUILTIN_ID};
@@ -33,6 +34,7 @@ pub use icons::ICON_NAMES;
 use slint::Color;
 use std::collections::HashMap;
 pub use studio::{studio_table, STUDIO_BASES, STUDIO_CONTRAST_PAIRS, STUDIO_NAMES};
+pub use svg::{check_svg, MAX_ICON};
 
 /// One app's tokens: openDJ's or openDJ Studio's. Skins say which with
 /// `app` in skin.toml.

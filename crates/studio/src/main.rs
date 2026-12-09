@@ -2310,11 +2310,17 @@ fn device_row(
             .map(|(_, k)| k.clone())
             .collect(),
     };
+    // Switches on the left; Wavetable's lists (its waves) are knobs only.
+    let lists_as_knobs = matches!(s, devices::Settings::Wavetable(_));
     let switches: Vec<KnobData> = params
         .iter()
         .zip(&all)
-        .filter(|(p, _)| p.is_switch())
-        .map(|(_, k)| k.clone())
+        .enumerate()
+        .filter(|(i, (p, _))| {
+            p.is_switch()
+                && !(lists_as_knobs && layout.as_ref().is_some_and(|(order, _)| order.contains(i)))
+        })
+        .map(|(_, (_, k))| k.clone())
         .collect();
     let eq = matches!(s, devices::Settings::Eq8(_));
     let rows = if knobs.len() > 8 {

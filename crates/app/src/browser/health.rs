@@ -1366,7 +1366,7 @@ impl Browser {
         }
         self.refresh_dupes();
         format!(
-            "Linked {} as versions. Each shows the others on its Related tab.",
+            "Linked {} as versions. Each shows the others on its Match tab.",
             tracks(n)
         )
     }

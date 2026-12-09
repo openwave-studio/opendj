@@ -121,6 +121,15 @@ def schemas(table, style, base_list, studio_table):
             "previews": {"type": "array", "items": {"type": "string"},
                          "description": "Pictures inside the skin, each under 2 MB."},
             "options": {"type": "object"},
+            "fonts": {
+                "type": "object",
+                "description": "Font families from the skin's fonts/ folder (OFL or Apache licence only).",
+                "properties": {
+                    "ui": {"type": "string", "description": "The interface font's family."},
+                    "numbers": {"type": "string", "description": "The readouts' font family (BPM, times, pitch)."},
+                },
+                "additionalProperties": False,
+            },
         },
         "additionalProperties": False,
     }
@@ -153,6 +162,12 @@ def schemas(table, style, base_list, studio_table):
             "style": {
                 "type": "object",
                 "properties": {n: {"type": "number", "default": v} for n, v in style.items()},
+                "additionalProperties": False,
+            },
+            "waveform": {
+                "type": "object",
+                "description": "The waveforms' band colours, offered as the Skin colour under Wave (RGB and 3-Band) and picked when the skin is.",
+                "properties": {b: {**color, "description": f"The {b} band."} for b in ("low", "mid", "high")},
                 "additionalProperties": False,
             },
         },

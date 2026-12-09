@@ -3,6 +3,7 @@
 import { LineEdit } from "line_edit.slint";
 import { ScrollView } from "scroll.slint";
 import { Theme } from "theme.slint";
+import { SmartCuesUi } from "deck_state.slint";
 import { FilesUi, FixNamesUi, HealthUi, KeepGoingUi, LibraryEdit, StoreUi, StreamMatch, WantedUi } from "library_state.slint";
 import { Icons } from "icons.slint";
 
@@ -639,7 +640,7 @@ export component TrackMenu inherits PopupWindow {
             }
             MenuLine {
                 icon: "automix";
-                text: "Add to Automix";
+                text: "Add to Queue";
                 entered => { panel = 0; }
                 clicked => {
                     LibraryEdit.add-to-automix(track-row, track-last);
@@ -846,6 +847,15 @@ export component TrackMenu inherits PopupWindow {
                 entered => { panel = 0; }
                 clicked => {
                     LibraryEdit.analyze(track-row, track-last);
+                    root.close();
+                }
+            }
+            MenuLine {
+                icon: "analyze";
+                text: "Save Smart Cues";
+                entered => { panel = 0; }
+                clicked => {
+                    SmartCuesUi.save-rows(track-row, track-last);
                     root.close();
                 }
             }

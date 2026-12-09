@@ -1076,6 +1076,9 @@ component CoverDialog inherits Rectangle {
 // The Info tab's content.
 export component InfoPanel inherits Rectangle {
     property <length> menu-y;
+    // The Tags tab: the tag fields alone, without the preview or the
+    // Track and File switch.
+    in property <bool> tags-only;
     if !TrackInfo.has-track: VerticalLayout {
         alignment: center;
         padding: 20px;
@@ -1097,7 +1100,7 @@ export component InfoPanel inherits Rectangle {
         HorizontalLayout {
             height: 30px;
             spacing: 6px;
-            Text { text: "Info"; color: Theme.text; font-size: 15px; font-weight: 600; vertical-alignment: center; }
+            // No title: the tab above names it.
             Rectangle {
                 width: subject-text.preferred-width + 26px;
                 border-radius: Theme.corner(4px);
@@ -1190,34 +1193,27 @@ export component InfoPanel inherits Rectangle {
                 }
             }
         }
-        if TrackInfo.has-track && TrackInfo.many == 0: PreviewBar { }
-        // The tabs: the names, the DJ's tags, the file.
-        if TrackInfo.has-track: Rectangle {
-            height: 28px;
-            HorizontalLayout {
-                for name[i] in ["Track", "Tags", "File"]: Rectangle {
-                    horizontal-stretch: 1;
-                    property <bool> on: i == TrackInfo.tab;
-                    background: tab-ta.has-hover && !on ? Theme.n-ffffff08 : transparent;
-                    Text {
-                        // A change waiting for Apply on a tab not shown.
-                        text: (TrackInfo.tab-edited[i] ? "● " : "") + name;
-                        color: on ? Theme.lilac-text : tab-ta.has-hover || TrackInfo.tab-edited[i] ? Theme.text : Theme.text-dim;
-                        font-size: 12px;
-                        font-weight: 600;
-                    }
-                    Rectangle {
-                        y: parent.height - self.height;
-                        height: 2px;
-                        background: on ? Theme.accent : transparent;
-                    }
-                    tab-ta := TouchArea { clicked => { TrackInfo.set-tab(i); } }
+        if TrackInfo.has-track && TrackInfo.many == 0 && !tags-only: PreviewBar { }
+        // Track or File, as two small switches (the tags have their own
+        // side panel tab).
+        if TrackInfo.has-track && !tags-only: HorizontalLayout {
+            height: 24px;
+            spacing: 6px;
+            alignment: start;
+            for name[k] in ["Track", "File"]: Rectangle {
+                property <int> i: k * 2;
+                property <bool> on: i == TrackInfo.tab;
+                width: chip-word.preferred-width + 20px;
+                border-radius: Theme.corner(12px);
+                background: on ? Theme.accent.with-alpha(0.18) : chip-ta.has-hover ? Theme.n-ffffff10 : Theme.n-ffffff08;
+                chip-word := Text {
+                    // A change waiting for Apply on the one not shown.
+                    text: (TrackInfo.tab-edited[i] ? "● " : "") + name;
+                    color: on ? Theme.lilac-text : chip-ta.has-hover || TrackInfo.tab-edited[i] ? Theme.text : Theme.text-dim;
+                    font-size: 12px;
+                    font-weight: 600;
                 }
-            }
-            Rectangle {
-                y: parent.height - 1px;
-                height: 1px;
-                background: Theme.separator;
+                chip-ta := TouchArea { mouse-cursor: pointer; clicked => { TrackInfo.set-tab(i); } }
             }
         }
         if TrackInfo.has-track: Rectangle {

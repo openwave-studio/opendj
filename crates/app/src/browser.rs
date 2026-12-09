@@ -66,10 +66,13 @@ mod prep;
 mod rail_order;
 mod recordings;
 mod rekordbox_xml;
+mod requests;
 mod rows;
 mod rules;
 mod sets;
 mod side;
+mod side_match;
+mod side_notes;
 mod side_tabs;
 mod sidelist;
 mod smart_cues;
@@ -585,9 +588,9 @@ struct CueWatch {
     /// Smart cues on the pads, not saved until the DJ keeps them (see
     /// `smart_cues`).
     smart: Vec<Hotcue>,
-    /// The Smart Cues settings (bank, number) `smart` was placed with;
+    /// The Smart Cues settings `smart` was placed with;
     /// None before they were placed or while Smart Cues are off.
-    smart_for: Option<(usize, usize)>,
+    smart_for: Option<smart_cues::Placing>,
     /// Seconds played since it was loaded, and whether that was recorded.
     played: f64,
     recorded: bool,
@@ -637,7 +640,7 @@ pub struct Browser {
     /// The decks the layout shows: 4 in 4-Deck, else 2. "Load on a free
     /// deck" picks among these.
     decks_shown: usize,
-    side: [Vec<usize>; 8],
+    side: [Vec<usize>; 12],
     /// The DJ's lists picked with shift- or ⌘-click in the tree, to move
     /// together.
     list_picks: Vec<i64>,
@@ -651,6 +654,13 @@ pub struct Browser {
     linked: Vec<Option<usize>>,
     /// How many of `linked`'s rows (heading included) are linked tracks.
     link_rows: usize,
+    /// The Match tab: whether it follows the selected track instead of the
+    /// deck, the track it shows, and its last "Mixes well" list.
+    match_selection: bool,
+    match_subject: Option<usize>,
+    match_cache: Option<(side_match::MatchStamp, Vec<usize>)>,
+    /// The Requests tab's list.
+    requests: requests::Requests,
     engine: Rc<AudioEngine>,
     play: [ControlHandle; NUM_DECKS],
     /// The key each deck plays in, with its shift.
@@ -1333,10 +1343,14 @@ pub fn file_stem(path: &Path) -> String {
 }
 
 fn dropped_file(data: &DataTransfer) -> Option<PathBuf> {
-    data.file_paths()
+    let path = data
+        .file_paths()
         .ok()?
         .find(|p| is_audio(p))
-        .map(Path::to_path_buf)
+        .map(Path::to_path_buf)?;
+    // openDJ Lite: still readable after a restart.
+    crate::sandbox::keep(&path);
+    Some(path)
 }
 
 fn pick(library_len: usize, seed: usize, count: usize) -> Vec<usize> {
@@ -1434,8 +1448,15 @@ fn sample_tree(n: usize) -> Vec<Node> {
     v
 }
 
-/// The side panel's third tab, after Automix and Sidelist.
+/// The side panel's Match tab: tracks that mix with the deck, the
+/// track's linked versions and what was played next to it.
 const LINKED_TAB: usize = 2;
+/// The side panel's Tags tab: the Info tab's tag fields on their own.
+const TAGS_SIDE_TAB: usize = 8;
+/// The side panel's Requests tab.
+const REQUESTS_TAB: usize = 10;
+/// The side panel's Tonight tab: tracks played in this History session.
+const TONIGHT_TAB: usize = 11;
 
 fn short_time(seconds: f64) -> SharedString {
     fmt_time(seconds)

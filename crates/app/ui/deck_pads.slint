@@ -22,13 +22,13 @@ struct Pad {
 // 6 to 9 for decks 1 to 4), turns it on and routes the unit to the deck;
 // letting go turns it off again.
 // A STEMS pad: a stem (1 to 5), or one of StemPads.
-struct StemPadSpec {
+export struct StemPadSpec {
     stem: int,
     text: string,
     tint: color,
 }
 
-struct PadEffect {
+export struct PadEffect {
     // loaded_effect: 1 Echo, 2 Reverb, 3 Filter, 4 Flanger, 5 Bitcrusher, 6 Phaser
     effect: int,
     // Where the effect's meta knob sits while held.
@@ -86,7 +86,7 @@ component PadFace inherits Rectangle {
     }
 }
 
-component PadFxButton inherits PadFace {
+export component PadFxButton inherits PadFace {
     in property <int> deck;
     in property <PadEffect> fx;
     property <string> unit: "[EffectRack1_EffectUnit" + (deck + 6) + "]";
@@ -125,7 +125,7 @@ component PadFxButton inherits PadFace {
 }
 
 // A line in the menu of pad panels.
-component PanelMenuItem inherits Rectangle {
+export component PanelMenuItem inherits Rectangle {
     in property <string> text;
     in property <bool> current;
     callback picked();
@@ -163,7 +163,7 @@ export global StemPads {
 // mutes it, so its tail rings on; a second press brings it back dry.
 // The levels are on the mixer's knobs in stems mode. Right-click for
 // high-quality stems.
-component StemPad inherits PadFace {
+export component StemPad inherits PadFace {
     in property <int> deck;
     in property <DeckInfo> info;
     // 1 to 5 for a stem ([ChannelN_StemM]), else one of STEM-PAD-*.
@@ -1490,7 +1490,7 @@ export component Pads inherits HorizontalLayout {
     property <int> cue-bank: Controls.value(hotcue-page-index, Controls.tick);
     property <bool> hold: false;
     property <bool> hold2: false;
-    // A Hot cues page is open (the bar shows ✦ Smart Cues).
+    // A Hot cues page is open (the bar shows the Smart Cues button).
     out property <bool> on-hotcues: page == 0 || (two && page2 == 0);
     // The open page has a setting (Bank, ×1, Match, Roll).
     property <bool> has-setting: page == 2 || page == 3 || page == 5 || page == 8 || page == 9

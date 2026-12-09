@@ -35,11 +35,13 @@ pub fn install(app: &AppWindow) {
                     // Follows the main window's skin, accent and appearance.
                     let look = Cell::new(crate::appearance::look_generation());
                     crate::appearance::paint(&m.global::<Theme>());
+                    crate::skin_icons::paint(&m.global::<crate::Icons>());
                     timer.start(TimerMode::Repeated, Duration::from_millis(100), move || {
                         if let (Some(app), Some(m)) = (a.upgrade(), w.upgrade()) {
                             let now = crate::appearance::look_generation();
                             if look.replace(now) != now {
                                 crate::appearance::paint(&m.global::<Theme>());
+                                crate::skin_icons::paint(&m.global::<crate::Icons>());
                             }
                             if m.window().is_visible() {
                                 update(&app, &m);

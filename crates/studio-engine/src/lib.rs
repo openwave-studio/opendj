@@ -45,6 +45,7 @@ pub mod link {
         }
     }
 }
+mod akwf_tables;
 pub mod plugins;
 #[cfg(test)]
 mod quality;
@@ -62,3 +63,4 @@ pub mod stream;
 pub mod synth_profile;
 pub mod takes;
 pub mod tracklist;
+pub mod wavetable;

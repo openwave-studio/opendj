@@ -135,6 +135,12 @@ fn info(name: &str, s: Settings) -> crate::clip::DeviceInfo {
 fn fill(s: &mut Settings) {
     use crate::rack::{Branch, Kind};
     let Settings::Rack(r) = s else {
+        // Wavetable: its second oscillator and sub on, so their knobs
+        // count too.
+        if let Settings::Wavetable(w) = s {
+            w.osc[1].on = true;
+            w.sub_on = true;
+        }
         if let Settings::Simpler(x) = s {
             x.sample = Some(test_sample());
             x.path = Some("test.wav".into());
@@ -587,6 +593,18 @@ fn stolen_and_ended_notes_fade_instead_of_clicking() {
             *f = crate::fm_synth::FmSettings::own(crate::fm_synth::from_operator(
                 &oscs, 0, 0, "Sine",
             ));
+        }
+        // Wavetable: a sine, which the smoothness bound below is for (a
+        // saw's own edge is steeper than any click).
+        if let Settings::Wavetable(w) = &mut s {
+            w.osc[0].table = crate::wavetable::TABLES
+                .iter()
+                .position(|t| t.1 == "Sine")
+                .unwrap() as u16;
+            w.osc[1].on = false;
+            w.sub_on = false;
+            w.voices = 2;
+            w.attack_ms = 5.0;
         }
         let mut d = Device::new(&s, RATE);
         let mut out = Vec::new();

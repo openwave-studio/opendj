@@ -20,6 +20,7 @@ use crate::simpler::{Simpler, SimplerSettings};
 use crate::stock_fx::{
     AutoPan, AutoPanSettings, BeatRepeat, BeatRepeatSettings, Wrap, WrapSettings, Wrapped,
 };
+use crate::wavetable::{Wavetable, WavetableSettings};
 use opendj_plugin_host::shm::Midi;
 
 /// How a setting reads and moves.
@@ -248,6 +249,10 @@ pub fn catalog() -> Vec<(&'static str, Settings)> {
         ("Simpler", Settings::Simpler(SimplerSettings::default())),
         ("FM", Settings::Fm(FmSettings::default())),
         (
+            "Wavetable",
+            Settings::Wavetable(WavetableSettings::default()),
+        ),
+        (
             "Instrument Rack",
             Settings::Rack(RackSettings::new(crate::rack::Kind::Instrument)),
         ),
@@ -343,7 +348,7 @@ impl Settings {
     /// Makes its own sound from the notes, in the chain (not hardware).
     pub fn plays_notes(&self) -> bool {
         match self {
-            Settings::Simpler(_) | Settings::Fm(_) => true,
+            Settings::Simpler(_) | Settings::Fm(_) | Settings::Wavetable(_) => true,
             Settings::Rack(r) => r.plays_notes(),
             _ => false,
         }
@@ -379,6 +384,7 @@ pub enum Settings {
     Simpler(SimplerSettings),
     /// openDJ FM, the studio's Operator.
     Fm(FmSettings),
+    Wavetable(WavetableSettings),
     Rack(RackSettings),
     External(ExternalSettings),
 }
@@ -477,6 +483,7 @@ impl Settings {
             Settings::Midi(m) => m.summary(),
             Settings::Simpler(x) => x.summary(),
             Settings::Fm(f) => f.summary(),
+            Settings::Wavetable(x) => x.summary(),
             Settings::Rack(r) => r.summary(),
             Settings::External(e) => e.summary(),
         }
@@ -505,6 +512,7 @@ impl Settings {
             Settings::Midi(m) => m.params(),
             Settings::Simpler(x) => x.params(),
             Settings::Fm(f) => f.params(),
+            Settings::Wavetable(x) => x.params(),
             Settings::Rack(r) => r.params(),
             Settings::External(e) => e.params(),
         }
@@ -528,6 +536,7 @@ impl Settings {
             Settings::Simpler(_) => {
                 Some((vec![3, 4, 5, 6, 11, 7, 8, 9, 10, 12, 13, 14, 15, 16, 17], 5))
             }
+            Settings::Wavetable(_) => Some(WavetableSettings::knob_layout()),
             // A rack's panel shows its macros; its chains have their list.
             Settings::Rack(_) => Some(((0..crate::rack::MACROS).collect(), 4)),
             _ => None,
@@ -557,6 +566,7 @@ impl Settings {
             Settings::Midi(m) => m.set(i, v),
             Settings::Simpler(x) => x.set(i, v),
             Settings::Fm(f) => f.set(i, v),
+            Settings::Wavetable(x) => x.set(i, v),
             Settings::Rack(r) => r.set(i, v),
             Settings::External(e) => e.set(i, v),
         }
@@ -1051,6 +1061,8 @@ pub enum Device {
     /// Plays a sample from the track's notes (see [`Device::play`]).
     Simpler(Box<Simpler>),
     Fm(Box<Fm>),
+    /// Plays the notes on wavetable oscillators (see [`Device::play`]).
+    Wavetable(Box<Wavetable>),
     /// Chains side by side (see [`crate::rack`]).
     Rack(Box<Rack>),
     /// A plug-in inside a rack: its helper joins once it's up (see
@@ -1083,6 +1095,7 @@ impl Device {
             Settings::Midi(m) => Device::Midi(Box::new(MidiFx::new(m))),
             Settings::Simpler(x) => Device::Simpler(Box::new(Simpler::new(x, rate))),
             Settings::Fm(f) => Device::Fm(Box::new(Fm::new(f, rate))),
+            Settings::Wavetable(x) => Device::Wavetable(Box::new(Wavetable::new(x, rate))),
             Settings::Rack(r) => Device::Rack(Box::new(Rack::new(r, rate))),
             Settings::External(e) => Device::External(e.clone()),
         }
@@ -1117,6 +1130,7 @@ impl Device {
             Device::Midi(m) => m.set(i, v),
             Device::Simpler(x) => x.set(i, v),
             Device::Fm(f) => f.set(i, v),
+            Device::Wavetable(x) => x.set(i, v),
             Device::Rack(r) => r.set(i, v),
             Device::External(e) => e.set(i, v),
             Device::Plugin(_) => {}
@@ -1134,7 +1148,7 @@ impl Device {
     /// Whether it plays the track's notes itself (see [`Device::play`]).
     pub fn plays_notes(&self) -> bool {
         match self {
-            Device::Simpler(_) | Device::Fm(_) => true,
+            Device::Simpler(_) | Device::Fm(_) | Device::Wavetable(_) => true,
             Device::Rack(r) => r.plays_notes(),
             Device::Plugin(h) => h.instrument,
             _ => false,
@@ -1150,6 +1164,10 @@ impl Device {
                 x.play(midi, buf);
             }
             Device::Fm(f) => f.play(midi, buf),
+            Device::Wavetable(x) => {
+                buf.fill([0.0; 2]);
+                x.play(midi, buf);
+            }
             Device::Rack(r) => r.play(midi, buf, tempo),
             _ => {}
         }
@@ -1228,7 +1246,11 @@ impl Device {
             Device::Wrapped(w) => w.process(buf, tempo),
             Device::AutoPan(a) => a.process(buf, tempo),
             Device::BeatRepeat(b) => b.process(buf, tempo),
-            Device::Midi(_) | Device::Simpler(_) | Device::Fm(_) | Device::Plugin(_) => {}
+            Device::Midi(_)
+            | Device::Simpler(_)
+            | Device::Fm(_)
+            | Device::Wavetable(_)
+            | Device::Plugin(_) => {}
             Device::Rack(r) => r.process(buf, tempo),
             Device::External(e) => {
                 let g = from_db(e.gain_db);
