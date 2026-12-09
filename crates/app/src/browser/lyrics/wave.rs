@@ -384,7 +384,7 @@ mod tests {
             first: true,
         };
         // Two seconds at 100 px a second: 200 px, longer than the text.
-        assert_eq!(pack(&[held.clone()], 100.0), [(10.0, 200.0)]);
+        assert_eq!(pack(std::slice::from_ref(&held), 100.0), [(10.0, 200.0)]);
         // Zoomed far out the text is the longer.
         assert_eq!(pack(&[held], 10.0), [(10.0, 40.0)]);
     }
