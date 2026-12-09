@@ -136,9 +136,10 @@ export global WaveLyrics {
 // The lyrics along the bottom of a big waveform, scrolling with the audio.
 // A cyan bar runs under every stretch someone sings, so the vocals coming
 // show at any zoom. Over it, only near the play line (from 2 seconds
-// before to 6 after, fading in and out), the words, each at its own width
-// and kept clear of the one before: words already sung are cyan, and the
-// word being sung is white and fills with cyan as it is sung. Everything
+// before to 6 after, fading in and out), the words, each in a box as long
+// as it is sung (never narrower than its text) and kept clear of the one
+// before: words already sung are cyan, and the
+// words to come are white, and the word being sung fills with cyan as it is sung. Everything
 // sits on whole physical pixels, moved together by the playhead, so the
 // words don't shimmer and step no more than a screen pixel at a time.
 export component LyricsLane inherits Rectangle {
@@ -158,7 +159,7 @@ export component LyricsLane inherits Rectangle {
     property <length> bar: 4px;
     init => { WaveLyrics.scale(deck, per-second); }
     changed per-second => { WaveLyrics.scale(deck, per-second); }
-    height: 23px;
+    height: 24px;
     clip: true;
     for span in spans: Rectangle {
         property <float> left: origin + round(span.start * per-second);
@@ -178,17 +179,27 @@ export component LyricsLane inherits Rectangle {
         x: (origin + round(word.x)) * 1px;
         width: word.w * 1px;
         y: parent.height - root.bar - 2px - self.height;
-        height: 16px;
+        height: 17px;
         visible: self.x < parent.width && self.x + self.width > 0;
         opacity: ahead < -1.2 ? max(0, 1 - (-1.2 - ahead) / 0.8) : ahead > 4.5 ? max(0, 1 - (ahead - 4.5) / 1.5) : 1;
         border-radius: Theme.corner(3px);
         clip: true;
-        background: singing ? root.cyan.with-alpha(0.45) : Theme.s-000000a8;
+        background: Theme.s-000000a8;
+        // The box runs for as long as the word is sung, tinted cyan, and
+        // fills as it is sung.
+        Rectangle {
+            background: root.cyan.with-alpha(sung ? 0.12 : 0.2);
+        }
+        if singing: Rectangle {
+            x: 0;
+            width: parent.width * clamp((now - word.start) / max(word.end - word.start, 0.01), 0, 1);
+            background: root.cyan.with-alpha(0.35);
+        }
         label := Text {
             x: 4px;
             text: word.text;
-            color: sung ? root.cyan : singing ? Theme.text : Theme.text-dim;
-            font-size: 11px;
+            color: sung ? root.cyan : Theme.text;
+            font-size: 12px;
             font-weight: 600;
             vertical-alignment: center;
         }
@@ -201,7 +212,7 @@ export component LyricsLane inherits Rectangle {
                 x: 4px;
                 text: word.text;
                 color: root.cyan;
-                font-size: 11px;
+                font-size: 12px;
                 font-weight: 600;
                 vertical-alignment: center;
             }

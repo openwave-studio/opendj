@@ -37,7 +37,7 @@ pub fn set_shown(on: bool) {
 static SCALES: [AtomicU32; NUM_DECKS] = [const { AtomicU32::new(0) }; NUM_DECKS];
 
 /// The words' size in the lane, in pixels, and the room around each.
-const FONT: f32 = 11.0;
+const FONT: f32 = 12.0;
 const PAD: f32 = 8.0;
 /// The least room between words of a line, and between lines, in pixels.
 const WORD_GAP: f32 = 3.0;
@@ -53,7 +53,8 @@ pub(super) struct Word {
     pub start: f32,
     pub end: f32,
     pub text: String,
-    /// Pixels wide, room around it included.
+    /// The text's width in pixels, room around it included: the least the
+    /// word's box takes.
     pub w: f32,
     /// The first word of its line.
     pub first: bool,
@@ -65,8 +66,9 @@ struct Deck {
     id: Option<usize>,
     job: Option<Receiver<Option<Lyrics>>>,
     words: Vec<Word>,
-    /// Where each word is drawn, in seconds into the track, at `scale`.
-    at: Vec<f32>,
+    /// Where each word is drawn, in seconds into the track, and how wide
+    /// its box is in pixels, at `scale`.
+    at: Vec<(f32, f32)>,
     scale: f32,
     spans: Option<ModelRc<WaveSpan>>,
     /// The words given to the lane.
@@ -148,9 +150,11 @@ pub(super) fn spans(words: &[Word]) -> Vec<WaveSpan> {
 }
 
 /// Where each word is drawn, in seconds into the track, at `per_second`
-/// pixels a second: at its own time, or just after the word before when
-/// that one would overlap it. Never earlier than the word before.
-pub(super) fn pack(words: &[Word], per_second: f32) -> Vec<f32> {
+/// pixels a second, and how wide its box is in pixels. Each box runs for
+/// as long as the word is sung, so a held word shows long, but never
+/// narrower than its text. A word starts at its own time, or just after the
+/// box before when that one would overlap it; never earlier.
+pub(super) fn pack(words: &[Word], per_second: f32) -> Vec<(f32, f32)> {
     let per_second = per_second.max(0.01);
     let mut free = f32::MIN;
     words
@@ -158,17 +162,18 @@ pub(super) fn pack(words: &[Word], per_second: f32) -> Vec<f32> {
         .map(|w| {
             let gap = if w.first { LINE_GAP } else { WORD_GAP };
             let at = w.start.max(free + gap / per_second);
-            free = at + w.w / per_second;
-            at
+            let width = w.w.max(((w.end - at) * per_second).round());
+            free = at + width / per_second;
+            (at, width)
         })
         .collect()
 }
 
 /// The words shown with the play line at `now`: those drawn from
 /// [`BEFORE`] seconds before it to [`AFTER`] after.
-pub(super) fn near(at: &[f32], now: f32) -> (usize, usize) {
-    let lo = at.partition_point(|&a| a < now - BEFORE);
-    let hi = at.partition_point(|&a| a <= now + AFTER);
+pub(super) fn near(at: &[(f32, f32)], now: f32) -> (usize, usize) {
+    let lo = at.partition_point(|a| a.0 < now - BEFORE);
+    let hi = at.partition_point(|a| a.0 <= now + AFTER);
     (lo, hi.max(lo))
 }
 
@@ -271,8 +276,8 @@ impl Browser {
                             start: w.start,
                             end: w.end,
                             text: w.text.as_str().into(),
-                            x: (deck.at[i] * scale).round(),
-                            w: w.w,
+                            x: (deck.at[i].0 * scale).round(),
+                            w: deck.at[i].1,
                         }
                     })
                     .collect();
@@ -357,20 +362,36 @@ mod tests {
             word(10.2, false),
             word(20.0, true),
         ];
-        // 100 px a second: each word needs 0.4 s and a 3 px gap.
+        // 100 px a second: each word's text needs 0.4 s and a 3 px gap.
         let at = pack(&words, 100.0);
-        assert_eq!(at[0], 10.0);
-        assert!((at[1] - 10.43).abs() < 1e-4, "{}", at[1]);
-        assert!((at[2] - 10.86).abs() < 1e-4, "{}", at[2]);
-        assert_eq!(at[3], 20.0, "a word with room keeps its own time");
+        assert_eq!(at[0], (10.0, 40.0));
+        assert!((at[1].0 - 10.43).abs() < 1e-4, "{:?}", at[1]);
+        assert!((at[2].0 - 10.86).abs() < 1e-4, "{:?}", at[2]);
+        assert_eq!(at[3].0, 20.0, "a word with room keeps its own time");
         // Zoomed in, every word has room.
         let at = pack(&words, 1000.0);
-        assert_eq!(&at[..3], &[10.0, 10.1, 10.2]);
+        let starts: Vec<f32> = at[..3].iter().map(|a| a.0).collect();
+        assert_eq!(starts, [10.0, 10.1, 10.2]);
+    }
+
+    #[test]
+    fn held_words_get_long_boxes() {
+        let held = Word {
+            start: 10.0,
+            end: 12.0,
+            text: "creep".into(),
+            w: 40.0,
+            first: true,
+        };
+        // Two seconds at 100 px a second: 200 px, longer than the text.
+        assert_eq!(pack(&[held.clone()], 100.0), [(10.0, 200.0)]);
+        // Zoomed far out the text is the longer.
+        assert_eq!(pack(&[held], 10.0), [(10.0, 40.0)]);
     }
 
     #[test]
     fn only_words_near_the_play_line_show() {
-        let at = [1.0, 5.0, 9.0, 10.0, 15.0, 16.5, 30.0];
+        let at = [1.0, 5.0, 9.0, 10.0, 15.0, 16.5, 30.0].map(|a| (a, 10.0));
         assert_eq!(near(&at, 10.0), (2, 5));
         assert_eq!(near(&at, 100.0), (7, 7));
         assert_eq!(near(&at, 0.0), (0, 2));
