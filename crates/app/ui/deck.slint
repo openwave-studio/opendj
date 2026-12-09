@@ -10,10 +10,12 @@ import { Controls, HoverTip, SyncButton, TipWatch } from "controls.slint";
 import { TourMark } from "tourmark.slint";
 import { RemixPanel } from "remix.slint";
 import { GuitarUi, InstrumentsUi } from "instruments.slint";
+import { SessionTrackFace, SessionUi } from "session.slint";
 import { GrooveBox } from "deck_groove.slint";
 import { Header } from "deck_header.slint";
 import { GuitarRack, InstrumentRack, LivePanel } from "deck_instrument.slint";
 import { JogColumn } from "deck_jog.slint";
+import { LayoutStyle } from "layout_bands.slint";
 import { LooperPanel } from "deck_looper.slint";
 import { LoopUnit, PanelMenuItem, Pads, StemMixButtons } from "deck_pads.slint";
 import { DeckInfo, SmartCuesUi, StripColors } from "deck_state.slint";
@@ -203,6 +205,8 @@ export component Deck inherits Rectangle {
     property <int> inst: InstrumentsUi.slot-of(live);
     property <bool> plugin: inst >= 0;
     property <bool> plugin-ready: plugin && Controls.value(Controls.resolve(InstrumentsUi.group-of(inst), "input_configured"), Controls.tick) > 0;
+    // A Session track it plays on its own, with the Session open.
+    property <bool> session-face: live == InstrumentsUi.session-track-live && deck < SessionUi.deck-faces.length && SessionUi.deck-faces[deck].track >= 0;
     // The Mixer deck shows the instrument's panel instead of its strips.
     property <bool> mixer-keys: mixer && InstrumentsUi.mixer-view == 1 && InstrumentsUi.in-mixer("[Instrument1]", Controls.tick);
     // Or its Groove Box's panel, while a channel plays it.
@@ -256,7 +260,10 @@ export component Deck inherits Rectangle {
             // The guitar (first slot only): its tuner, pedalboard and scope.
             if plugin && plugin-ready && inst == 0 && GuitarUi.playing(): GuitarRack { x: 6px; y: 6px; width: parent.width - 12px; height: parent.height - 12px; group: group; }
             if plugin && plugin-ready && !(inst == 0 && GuitarUi.playing()): InstrumentRack { inst: root.inst; x: 6px; y: 6px; width: parent.width - 12px; height: parent.height - 12px; group: group; }
-            if live > 0 && !mixer-groove-shown && !(plugin && plugin-ready): LivePanel { x: mixer ? 4px : 8px; y: mixer ? 4px : 8px; width: parent.width - (mixer ? 8px : 16px); height: parent.height - (mixer ? 8px : 16px); live: mixer-keys ? 3 : live; titled: plugin; group: group; tint: tint; }
+            // A Session track on its own: its chain and the picked device's
+            // knobs, like an instrument deck.
+            if session-face: SessionTrackFace { x: 6px; y: 6px; width: parent.width - 12px; height: parent.height - 12px; deck: deck; short: parent.height < 232px; tiny: parent.height < 182px; }
+            if live > 0 && !mixer-groove-shown && !(plugin && plugin-ready) && !session-face: LivePanel { x: mixer ? 4px : 8px; y: mixer ? 4px : 8px; width: parent.width - (mixer ? 8px : 16px); height: parent.height - (mixer ? 8px : 16px); live: mixer-keys ? 3 : live; titled: plugin; group: group; tint: tint; }
             // The flush deck: the tempo column, the pad block and the bar
             // under both, edge to edge with 1px lines; the jog with Play
             // and CUE in its own section beside the mixer. 2-Deck always
@@ -279,17 +286,17 @@ export component Deck inherits Rectangle {
                     HorizontalLayout {
                         vertical-stretch: 1;
                         spacing: 0px;
-                        if !mirrored: VerticalLayout {
+                        if !mirrored && LayoutStyle.tempo == 0: VerticalLayout {
                             width: 82px;
                             padding-top: 7px;
                             padding-bottom: 8px;
                             alignment: stretch;
                             HorizontalLayout { alignment: center; vertical-stretch: 1; Pitch { group: group; info: info; tint: tint; sync: false; } }
                         }
-                        if !mirrored: Rectangle { width: 1px; background: Theme.key-bed; }
+                        if !mirrored && LayoutStyle.tempo == 0: Rectangle { width: 1px; background: Theme.key-bed; }
                         pads := Pads { deck: deck; group: group; info: info; flush: true; mirrored: mirrored; two: LibraryEdit.window-width >= 2000px; horizontal-stretch: 1; }
-                        if mirrored: Rectangle { width: 1px; background: Theme.key-bed; }
-                        if mirrored: VerticalLayout {
+                        if mirrored && LayoutStyle.tempo == 0: Rectangle { width: 1px; background: Theme.key-bed; }
+                        if mirrored && LayoutStyle.tempo == 0: VerticalLayout {
                             width: 82px;
                             padding-top: 7px;
                             padding-bottom: 8px;

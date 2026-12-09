@@ -37,6 +37,7 @@ pub mod groove_fills;
 pub mod groove_pads;
 pub mod growing;
 pub mod guitar;
+pub mod guitar_loop;
 pub mod hardware_synth;
 pub mod import;
 pub mod inputs;
@@ -83,6 +84,7 @@ pub mod synth;
 pub mod tags;
 mod tap_tempo;
 pub mod track;
+pub mod vinyl;
 mod visual;
 pub mod vocals;
 pub mod word_timing;
@@ -127,6 +129,7 @@ pub use track::{
     MarkerKind, OverviewSlice, Source, Track, TrackTag, Waveform, WaveformBin, MEMORY_CUE,
     WAVEFORM_RATE,
 };
+pub use vinyl::VinylSetup;
 pub use visual::VisualPositions;
 
 /// The tracks currently loaded on each deck, with their audio, readable by the
@@ -375,6 +378,20 @@ impl AudioEngine {
         source: Option<Box<dyn inputs::SessionSource>>,
     ) -> Option<Box<dyn inputs::SessionSource>> {
         self.output.borrow().set_session(source)
+    }
+
+    /// Deck `deck` (0 to 3) reads timecode vinyl as `setup` says, from its
+    /// timecode input ([`InputRole::Vinyl1`] to `Vinyl4`), or not at all.
+    /// The record drives the deck while `vinylcontrol_enabled` is on. Fails
+    /// for an unknown timecode, and in openDJ Lite, which has no decoder.
+    pub fn set_vinyl(&self, deck: usize, setup: Option<&VinylSetup>) -> Result<(), String> {
+        self.output.borrow().set_vinyl(deck, setup)
+    }
+
+    /// The timecodes this build reads: each name for [`VinylSetup`] and its
+    /// description. None in openDJ Lite.
+    pub fn vinyl_timecodes() -> Vec<(&'static str, &'static str)> {
+        vinyl::timecodes()
     }
 
     /// The master output for broadcasting; there is only one, so later

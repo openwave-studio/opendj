@@ -186,6 +186,7 @@ fn entry(l: i32, on: bool, locked: bool) -> LayoutEntry {
         .unwrap_or(ALL[1]);
     LayoutEntry {
         layout: l,
+        base: l,
         name: name.into(),
         detail: detail.into(),
         on,
@@ -197,13 +198,133 @@ fn model(list: impl IntoIterator<Item = LayoutEntry>) -> ModelRc<LayoutEntry> {
     ModelRc::new(VecModel::from(list.into_iter().collect::<Vec<_>>()))
 }
 
+/// A skin layout's number in the menu: this plus its place in the skin.
+const SKIN_FIRST: i32 = 100;
+
+/// Where the skin layout showing is kept: {"skin": id, "file": path}.
+const SKIN_KEY: &str = "skin_layout";
+
+/// The skin in use for the appearance showing, and its layouts (none in a
+/// safe start).
+fn skin_layouts(app: &AppWindow) -> (Option<String>, Vec<opendj_skin::SkinLayout>) {
+    let light = app.global::<crate::Theme>().get_light();
+    let id = crate::skins::active_skin_id(light);
+    (id, crate::skins::active_layouts(light))
+}
+
+/// The skin layout showing, as saved: the skin's id and the file.
+fn saved_skin_layout() -> Option<(String, String)> {
+    let s = settings::load();
+    let v = &s[SKIN_KEY];
+    Some((
+        v["skin"].as_str()?.to_string(),
+        v["file"].as_str()?.to_string(),
+    ))
+}
+
+/// Which of `list` (the layouts of skin `id`) shows, with its number in
+/// the menu: the saved one, while its skin is in use and its base is the
+/// layout showing.
+fn showing_in(
+    saved: Option<(String, String)>,
+    id: Option<&str>,
+    list: &[opendj_skin::SkinLayout],
+    layout: i32,
+) -> Option<(i32, opendj_skin::SkinLayout)> {
+    let (skin, file) = saved?;
+    if id != Some(skin.as_str()) {
+        return None;
+    }
+    let i = list.iter().position(|l| l.file == file)?;
+    (list[i].base_layout() == layout).then(|| (SKIN_FIRST + i as i32, list[i].clone()))
+}
+
+/// A built-in layout was picked (or the layout changed some other way):
+/// no skin layout shows any more.
+pub fn built_in_picked() {
+    if saved_skin_layout().is_some() {
+        settings::set(SKIN_KEY, serde_json::Value::Null);
+    }
+}
+
+/// The waveform step for a band height.
+fn wave_level(height: &str) -> i32 {
+    match height {
+        "small" => 2,
+        "medium" => 4,
+        "large" => 6,
+        _ => 8,
+    }
+}
+
+/// Shows skin layout number `n`: its base layout through `switch`, then
+/// what it shows or hides and how tall (refresh sets its band order).
+fn pick_skin(app: &AppWindow, n: i32, switch: &dyn Fn(i32)) {
+    let (Some(id), list) = skin_layouts(app) else {
+        return;
+    };
+    let Some(l) = usize::try_from(n - SKIN_FIRST)
+        .ok()
+        .and_then(|i| list.get(i))
+    else {
+        return;
+    };
+    let base = l.base_layout();
+    if app.get_layout() != base {
+        switch(base);
+    }
+    settings::set(SKIN_KEY, serde_json::json!({ "skin": id, "file": l.file }));
+    if let Some(on) = l.band("fx-bar").and_then(|b| b.show) {
+        app.set_fx_bar_visible(on);
+        app.invoke_fx_bar_visible_changed(on);
+    }
+    if let Some(w) = l.band("waveforms") {
+        if let Some(on) = w.show {
+            app.set_waveforms_visible(on);
+            app.invoke_waveforms_visible_changed(on);
+        }
+        if let Some(h) = &w.height {
+            app.global::<crate::WaveHeight>()
+                .invoke_set_level(base, wave_level(h));
+        }
+    }
+}
+
 /// Fills the layout menu and its chooser from the saved
 /// list and the layout showing. Call it whenever either changes.
 pub fn refresh(app: &AppWindow) {
     let current = app.get_layout();
     let list = load();
+    let (id, skins) = skin_layouts(app);
+    let showing = showing_in(saved_skin_layout(), id.as_deref(), &skins, current);
+    match &showing {
+        Some((_, l)) => {
+            let names: Vec<&str> = l.bands.iter().map(String::as_str).collect();
+            crate::layout_bands::set(app, &names);
+        }
+        None => crate::layout_bands::set_default(app),
+    }
+    crate::layout_bands::set_style(
+        app,
+        showing.as_ref().map(|(_, l)| &l.deck),
+        showing.as_ref().and_then(|(_, l)| l.mixer_knobs.as_deref()),
+    );
     let ui = app.global::<LayoutsUi>();
-    ui.set_current(current);
+    ui.set_current(showing.as_ref().map_or(current, |(n, _)| *n));
+    ui.set_current_name(
+        showing
+            .as_ref()
+            .map_or(String::new(), |(_, l)| l.name.clone())
+            .into(),
+    );
+    ui.set_skin_menu(model(skins.iter().enumerate().map(|(i, l)| LayoutEntry {
+        layout: SKIN_FIRST + i as i32,
+        base: l.base_layout(),
+        name: l.name.as_str().into(),
+        detail: Default::default(),
+        on: true,
+        locked: false,
+    })));
     // The menu also shows the layout in use when it isn't one of the DJ's
     // (the tour, or a mapping that sets a layout by number), at the end.
     let mut shown = on_of(&list);
@@ -221,8 +342,18 @@ pub fn refresh(app: &AppWindow) {
 /// changes the layout as the menu does.
 pub fn install(app: &AppWindow, switch: impl Fn(i32) + 'static) {
     let ui = app.global::<LayoutsUi>();
+    let switch = std::rc::Rc::new(switch);
+    let weak = app.as_weak();
+    let sw = switch.clone();
+    ui.on_pick_skin(move |n| {
+        if let Some(app) = weak.upgrade() {
+            pick_skin(&app, n, &*sw);
+            refresh(&app);
+        }
+    });
     let weak = app.as_weak();
     ui.on_pick(move |l| {
+        built_in_picked();
         switch(l);
         if let Some(app) = weak.upgrade() {
             refresh(&app);
@@ -317,6 +448,22 @@ mod tests {
         assert_eq!(ons(&list), vec![2, 1]);
         assert!(!list.iter().any(|t| t.0 == 3 || t.0 == 9));
         assert_eq!(list.len(), 4);
+    }
+
+    #[test]
+    fn a_skin_layout_shows_only_with_its_skin_and_base() {
+        let text = "name = \"Club\"\nbase = \"4-deck\"\n";
+        let (l, _) = opendj_skin::parse_layout("layouts/club.toml", text).unwrap();
+        let list = vec![l];
+        let saved = || Some(("ember".to_string(), "layouts/club.toml".to_string()));
+        assert_eq!(
+            showing_in(saved(), Some("ember"), &list, 2).map(|t| t.0),
+            Some(SKIN_FIRST)
+        );
+        // Another skin in use, or a built-in layout picked since.
+        assert!(showing_in(saved(), Some("paper"), &list, 2).is_none());
+        assert!(showing_in(saved(), Some("ember"), &list, 0).is_none());
+        assert!(showing_in(None, Some("ember"), &list, 2).is_none());
     }
 
     #[test]

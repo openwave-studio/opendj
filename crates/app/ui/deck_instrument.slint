@@ -7,6 +7,7 @@ import { FmLayout, GuitarUi, HardwareUi, InstrumentsUi, KnobLabel, LiveIcon } fr
 import { LineEdit } from "line_edit.slint";
 import { ListView } from "scroll.slint";
 import { BarLabel } from "deck_looper.slint";
+import { GuitarLoopPage, GuitarLoopRow } from "deck_guitar_loop.slint";
 import { StripColors } from "deck_state.slint";
 import { MixerStrips, SlimMixerStrips } from "deck_strips.slint";
 import { DiceIcon, GrooveButton, GrooveMenuBackground, GrooveMenuItem, ModeIcon, NoteSeg, NoteStepper } from "deck_widgets.slint";
@@ -1753,7 +1754,7 @@ component KnobPageStepper inherits Rectangle {
     }
 }
 
-// PLAY or TUNE on the guitar: its knobs, or the tuner.
+// PLAY, LOOP or TUNE on the guitar: its knobs, the looper, or the tuner.
 component GuitarViewSwitch inherits Rectangle {
     height: 22px;
     min-width: row.preferred-width;
@@ -1763,7 +1764,7 @@ component GuitarViewSwitch inherits Rectangle {
     background: Theme.n-141416;
     clip: true;
     row := HorizontalLayout {
-        for name[i] in ["PLAY", "TUNE"]: Rectangle {
+        for name[i] in ["PLAY", "LOOP", "TUNE"]: Rectangle {
             property <bool> on: GuitarUi.view == i;
             horizontal-stretch: 1;
             min-width: label.preferred-width + 20px;
@@ -1825,7 +1826,8 @@ export component GuitarRack inherits Rectangle {
     function hz(v: float) -> string {
         return v >= 1000 ? (Math.round(v / 100) / 10) + " kHz" : Math.round(v) + " Hz";
     }
-    property <bool> tuning: GuitarUi.view == 1;
+    property <bool> tuning: GuitarUi.view == 2;
+    property <bool> looping: GuitarUi.view == 1;
     property <float> pitch: value("tuner_hz");
     property <int> note: Math.round(value("tuner_note"));
     property <float> cents: value("tuner_cents");
@@ -1934,7 +1936,7 @@ export component GuitarRack inherits Rectangle {
             }
         }
         // PLAY: the eight macros.
-        if !root.tuning: HorizontalLayout {
+        if GuitarUi.view == 0: HorizontalLayout {
             vertical-stretch: 1;
             alignment: space-around;
             GuitarKnob { key: "guitar_drive"; name: "Input"; value: root.db(root.value("guitar_drive")); bipolar: true; tint: root.hue; knob-size: root.short ? 38px : 50px; }
@@ -2002,13 +2004,20 @@ export component GuitarRack inherits Rectangle {
                 }
             }
         }
+        // LOOP: loops A and B and their transport.
+        if root.looping: GuitarLoopPage { vertical-stretch: 1; tint: root.hue; short: root.short; }
         if GuitarUi.note != "": Text {
             text: GuitarUi.note;
             color: Theme.c-ff9f0a;
             font-size: 11px;
             overflow: elide;
         }
-        HorizontalLayout {
+        if root.looping: GuitarLoopRow {
+            height: root.short ? 58px : 76px;
+            narrow: root.narrow;
+            save-loop(w) => { GuitarUi.save-loop(w); }
+        }
+        if !root.looping: HorizontalLayout {
             height: root.short ? 58px : 76px;
             spacing: root.narrow ? 6px : 8px;
             // The gate: its light turns it on, ‹ › set how quiet the guitar

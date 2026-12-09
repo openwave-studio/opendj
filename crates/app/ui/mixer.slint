@@ -2,6 +2,7 @@
 // controllers only), gain and channel
 // faders in the middle with the main meter between them, crossfader below.
 // Dark knobs with white pointers, ticked faders.
+import { LayoutStyle } from "layout_bands.slint";
 import { Theme, EdgeLine, CloseIcon } from "theme.slint";
 import { TourMark } from "tourmark.slint";
 import { Caption, Controls, ControlButton, ControlFader, ControlKnob, Crossfader, CueHeadphones, PillMeter, StereoMeter, VuMeter } from "controls.slint";
@@ -944,7 +945,7 @@ component SideColumn inherits VerticalLayout {
     in property <int> deck;
     width: 48px;
     alignment: space-around;
-    for place in 4: SideKnob { deck: deck; place: place; caps: true; }
+    for place in LayoutStyle.mixer-knobs: SideKnob { deck: deck; place: place; caps: true; }
 }
 
 // The channels: four knobs down the outsides (EQ, stems or sculpt; see
@@ -962,13 +963,13 @@ component ChannelGrid inherits HorizontalLayout {
             VerticalLayout {
                 width: 36px;
                 alignment: start;
-                Knob { group: "[Channel1]"; key: "pregain"; label: "Gain"; size: 28px; look: 4; readout: 1; caps: true; arc-color: Theme.accent; }
+                if LayoutStyle.mixer-gain: Knob { group: "[Channel1]"; key: "pregain"; label: "Gain"; size: 28px; look: 4; readout: 1; caps: true; arc-color: Theme.accent; }
             }
             VerticalLayout { alignment: start; padding-top: 2px; ModeStack { } }
             VerticalLayout {
                 width: 36px;
                 alignment: start;
-                Knob { group: "[Channel2]"; key: "pregain"; label: "Gain"; size: 28px; look: 4; readout: 1; caps: true; arc-color: Theme.accent; }
+                if LayoutStyle.mixer-gain: Knob { group: "[Channel2]"; key: "pregain"; label: "Gain"; size: 28px; look: 4; readout: 1; caps: true; arc-color: Theme.accent; }
             }
         }
         HorizontalLayout {

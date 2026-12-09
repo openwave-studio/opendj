@@ -2267,3 +2267,55 @@ fn rgb_fades_quiet_parts_to_grey_and_leaves_headroom() {
         "all bands at once is near white: {r} {g} {b}"
     );
 }
+
+/// The Wave panel's Mono keeps its tint on a loud mix with strong mids
+/// and highs (the analyser lifts both): it lightens a little where the
+/// highs are loud, never to near white.
+#[test]
+fn mono_keeps_its_tint_on_a_bright_mix() {
+    let Some((device, queue)) = gpu() else {
+        eprintln!("no GPU adapter; skipping");
+        return;
+    };
+    let renderer = WaveformRenderer::new(&device, &queue);
+    let track = Arc::new(GpuTrack::new(
+        &device,
+        &queue,
+        &renderer,
+        1,
+        &levels(vec![[200, 220, 190, 240, 180, 190, 160, 205]; 30_000]),
+        1000.0,
+    ));
+    let (w, h) = (256u32, 100u32);
+    let mut view = WaveformView::new(&device, Mode::Scrolling, w, h);
+    view.set_style(Style::Tone);
+    view.set_palette(Palette {
+        // Lilac.
+        low: [0.714, 0.612, 1.0, 1.0],
+        ..Palette::default()
+    });
+    view.set_track(&device, &renderer, Some(&track));
+    let frame = Frame {
+        play_seconds: 15.0,
+        visible_seconds: 4.0,
+        duration: 30.0,
+        first_bar_beat: 0.0,
+        grid: steady_grid(0.0, 0.0),
+        cue: None,
+        loop_range: None,
+        loop_marking: None,
+        hotcues: [None; 16],
+        slip: None,
+        gain: 1.0,
+        tempos: Vec::new(),
+        keys: Vec::new(),
+        phrases: Vec::new(),
+    };
+    view.render(&device, &queue, &renderer, Some(&frame), 1.0);
+    let px = read_back(&device, &queue, &view);
+    // A quarter in, just off the centre line.
+    let i = (((h / 2 + 3) * w + w / 4) * 4) as usize;
+    let (r, g, b) = (px[i] as i32, px[i + 1] as i32, px[i + 2] as i32);
+    assert!(b > 150, "lit: {r} {g} {b}");
+    assert!(b - g > 40, "still lilac, not white: {r} {g} {b}");
+}

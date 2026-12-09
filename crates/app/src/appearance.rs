@@ -144,9 +144,24 @@ pub fn refresh_tokens(app: &AppWindow) {
     let mut colors = opendj_skin::resolve_with(opendj_skin::builtin(), light, rgb(v), &over);
     opendj_skin::adjust(&mut colors, &tweak);
     crate::skins::set_current(&colors);
+    let wave: Vec<(String, u32)> = over
+        .waveform
+        .iter()
+        .map(|(n, c)| {
+            let v = ((c.red() as u32) << 16) | ((c.green() as u32) << 8) | c.blue() as u32;
+            (n.clone(), v)
+        })
+        .collect();
+    if crate::wave_look::set_skin_colours(crate::skins::active_skin_id(light).as_deref(), &wave) {
+        crate::wave_look::refresh(app);
+        crate::waves::accent_changed();
+    }
+    // The skin's layouts in the layout menu, and the one showing.
+    crate::layouts::refresh(app);
     let (icons, faces) = crate::skins::active_assets(light);
     crate::skin_icons::set(&app.global::<crate::Icons>(), &icons);
     crate::skin_icons::set_faces(&app.global::<crate::Faces>(), &faces);
+    crate::skin_fonts::set(&theme, crate::skins::active_fonts(light));
     opendj_skin::apply_theme!(theme, colors);
     let style = opendj_skin::resolve_style(&over.style);
     opendj_skin::apply_style!(theme, style);
@@ -192,6 +207,7 @@ pub fn paint(theme: &Theme) {
     theme.set_accent(look.accent);
     opendj_skin::apply_theme!(theme, look.colors);
     opendj_skin::apply_style!(theme, look.style);
+    crate::skin_fonts::paint(theme);
 }
 
 /// The look the phone remote pages follow: light or dark, and the accent

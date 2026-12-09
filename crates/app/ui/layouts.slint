@@ -6,6 +6,8 @@ export struct LayoutEntry {
     // The value of `layout`: 0 2-Deck, 1 Player, 2 4-Deck, 3 Prep,
     // 4 2-Deck Basic.
     layout: int,
+    // The built-in layout it draws as: itself, or a skin layout's base.
+    base: int,
     name: string,
     // What it's for.
     detail: string,
@@ -21,8 +23,14 @@ export global LayoutsUi {
     in property <[LayoutEntry]> menu;
     // Every layout, on or off, in the chooser's order (the menu's pencil).
     in property <[LayoutEntry]> all;
-    // The layout showing.
+    // The layout showing: a built-in layout's number, or a skin layout's
+    // (100 and up).
     in property <int> current;
+    // The skin layouts of the skin in use, after the DJ's layouts in the
+    // menu, and the name of the one showing ("" for a built-in layout).
+    in property <[LayoutEntry]> skin-menu;
+    in property <string> current-name;
+    callback pick-skin(layout: int);
     // Switch to a layout.
     callback pick(layout: int);
     // The chooser: switches a layout on or off, drags one `by` rows, and

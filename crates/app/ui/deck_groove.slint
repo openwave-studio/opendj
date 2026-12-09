@@ -391,7 +391,7 @@ component GrooveTempo inherits Rectangle {
                 color: following ? Theme.lilac-text : Theme.text;
                 font-size: 12px;
                 font-weight: 600;
-                font-family: "Inter Tabular";
+                font-family: Theme.number-font;
             }
             Text {
                 text: scale < 0.75 && follow ? "½× BPM" : scale > 1.5 && follow ? "2× BPM" : "BPM";

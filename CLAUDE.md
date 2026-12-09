@@ -10,3 +10,10 @@ Follow [CONTRIBUTING.md](CONTRIBUTING.md). The rules agents most often miss:
 - When an OpenSpec change's step ships, tick it in `openspec/changes/<name>/tasks.md` in the same PR. Don't write progress ("in progress", "built", PR numbers) in `openspec/roadmap.md`: `scripts/roadmap.py` works it out from `tasks.md`. Edit the roadmap only to add a change or move it between releases.
 
 Adding a controller: follow [Writing a controller mapping](website/docs/src/content/docs/dev/controller-mappings.md).
+
+## Controller mappings (for AI tools)
+
+- Spec: `website/docs/src/content/docs/spec/controller-mappings.md`; schemas: `website/schema/controller-mapping/2/{device,mapping}.json`.
+- Name controls from the controller's device file in `res/controllers/devices/`, never invent names. Files with `"generated": false` were checked by hand: edit them, don't regenerate.
+- Check your work with `opendj mapping validate <file>` and `opendj mapping test <file> <recording>`; convert other apps' files with `opendj mapping convert`.
+- Prefer plain rows, modifiers and conditions over JavaScript: shared mappings with scripts wait for a maintainer review.
