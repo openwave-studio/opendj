@@ -6,7 +6,10 @@ use std::sync::atomic::AtomicUsize;
 use opendj_timecode::{Format, Generator, Lookup};
 
 use super::*;
-use crate::vinyl::{build_decoder, VinylSetup, MODE_RELATIVE, STATUS_NO_SIGNAL, STATUS_OK};
+use crate::vinyl::{
+    build_decoder, VinylSetup, CUEING_CUE, CUEING_HOTCUE, MODE_CONSTANT, MODE_RELATIVE,
+    STATUS_NO_SIGNAL, STATUS_OFF, STATUS_OK, STATUS_SPEED,
+};
 
 const SR: f64 = 48_000.0;
 const BUFFER: usize = 512;
@@ -42,6 +45,11 @@ impl Turntable {
 /// An engine with a minute-long track on deck 1 and a turntable wired to
 /// it, with vinyl control on.
 fn rig() -> (Arc<ControlRegistry>, Engine, EngineInput, Turntable) {
+    rig_with(0.0)
+}
+
+/// [`rig`] with `lead_in` seconds of record before the track.
+fn rig_with(lead_in: f64) -> (Arc<ControlRegistry>, Engine, EngineInput, Turntable) {
     let reg = ControlRegistry::new();
     let (mut engine, mut input) = Engine::new(&reg, SR);
     let seconds = 60.0;
@@ -60,9 +68,10 @@ fn rig() -> (Arc<ControlRegistry>, Engine, EngineInput, Turntable) {
         timecode: "serato_2a".into(),
         rpm45: false,
         phono: false,
+        lead_in,
     };
     assert!(engine
-        .set_vinyl_decoder(0, Some(build_decoder(&setup, SR).unwrap()))
+        .set_vinyl_decoder(0, Some(build_decoder(&setup, SR).unwrap()), lead_in)
         .is_none());
     let (tx, rx) = rtrb::RingBuffer::new(48_000);
     let feed = InputFeed {
@@ -97,6 +106,10 @@ fn spin(engine: &mut Engine, turntable: &mut Turntable, seconds: f64) {
 
 fn control(reg: &ControlRegistry, item: &str) -> f64 {
     reg.get("[Channel1]", item).unwrap().get()
+}
+
+fn set(reg: &ControlRegistry, item: &str, value: f64) {
+    reg.get("[Channel1]", item).unwrap().set(value);
 }
 
 #[test]
@@ -183,7 +196,99 @@ fn switched_off_the_record_lets_the_deck_be() {
     // Loaded and cued, it stays there while the record turns.
     let cued = engine.decks[0].seconds();
     spin(&mut engine, &mut tt, 1.0);
-    assert_eq!(control(&reg, "vinylcontrol_status"), 0.0);
+    assert_eq!(control(&reg, "vinylcontrol_status"), STATUS_OFF);
     assert_eq!(control(&reg, "play"), 0.0);
     assert_eq!(engine.decks[0].seconds(), cued);
+}
+
+#[test]
+fn the_lead_in_holds_the_deck_at_the_start() {
+    let (reg, mut engine, _input, mut tt) = rig_with(5.0);
+    tt.generator.set_position_ms(2_000.0);
+    spin(&mut engine, &mut tt, 1.0);
+    // Three seconds into the record, two before the track.
+    assert_eq!(engine.decks[0].seconds(), 0.0);
+    assert_eq!(control(&reg, "play"), 0.0);
+    spin(&mut engine, &mut tt, 3.0);
+    // Past the lead-in, the track plays from its start.
+    assert_eq!(control(&reg, "play"), 1.0);
+    let at = engine.decks[0].seconds();
+    assert!((at - (tt.seconds() - 5.0)).abs() < 0.05, "deck {at}");
+}
+
+#[test]
+fn a_needle_drop_cues_in_relative_mode() {
+    let (reg, mut engine, _input, mut tt) = rig();
+    set(&reg, "vinylcontrol_mode", MODE_RELATIVE as f64);
+    spin(&mut engine, &mut tt, 1.0);
+    // The cue point.
+    set(&reg, "vinylcontrol_cueing", CUEING_CUE as f64);
+    set(&reg, "cue_point", 20.0);
+    tt.generator.set_position_ms(45_000.0);
+    spin(&mut engine, &mut tt, 0.5);
+    let at = engine.decks[0].seconds();
+    assert!((at - 20.5).abs() < 0.1, "deck {at}");
+    // The hot cue nearest to where the needle lands.
+    set(&reg, "vinylcontrol_cueing", CUEING_HOTCUE as f64);
+    for (n, at) in [(1, 8.0), (2, 30.0), (3, 50.0)] {
+        set(&reg, &format!("hotcue_{n}_enabled"), 1.0);
+        set(&reg, &format!("hotcue_{n}_position"), at);
+    }
+    tt.generator.set_position_ms(33_000.0);
+    spin(&mut engine, &mut tt, 0.5);
+    let at = engine.decks[0].seconds();
+    assert!((at - 30.5).abs() < 0.1, "deck {at}");
+}
+
+#[test]
+fn near_the_records_end_the_deck_keeps_going() {
+    let (reg, mut engine, _input, mut tt) = rig();
+    let lookup = Arc::new(Lookup::build(Format::from_name("serato_2a").unwrap()));
+    let safe = opendj_timecode::Decoder::new(lookup, opendj_timecode::Settings::new(SR as u32))
+        .safe_ms() as f64;
+    spin(&mut engine, &mut tt, 1.0);
+    tt.generator.set_position_ms(safe + 1_000.0);
+    spin(&mut engine, &mut tt, 0.5);
+    assert_eq!(control(&reg, "vinylcontrol_mode"), MODE_CONSTANT as f64);
+    assert_eq!(control(&reg, "vinylcontrol_status"), STATUS_SPEED);
+    assert_eq!(control(&reg, "play"), 1.0);
+    // The needle lifted and put back at the start: the deck played on
+    // meanwhile, and now follows in relative mode.
+    tt.lifted = true;
+    spin(&mut engine, &mut tt, 0.5);
+    assert_eq!(control(&reg, "play"), 1.0);
+    tt.lifted = false;
+    tt.generator.set_position_ms(1_000.0);
+    spin(&mut engine, &mut tt, 0.5);
+    assert_eq!(control(&reg, "vinylcontrol_mode"), MODE_RELATIVE as f64);
+    assert_eq!(control(&reg, "vinylcontrol_status"), STATUS_OK);
+}
+
+#[test]
+fn a_loop_switches_absolute_to_relative() {
+    let (reg, mut engine, _input, mut tt) = rig();
+    spin(&mut engine, &mut tt, 1.0);
+    set(&reg, "beatloop_4_activate", 1.0);
+    spin(&mut engine, &mut tt, 0.2);
+    assert_eq!(control(&reg, "loop_enabled"), 1.0);
+    assert_eq!(control(&reg, "vinylcontrol_mode"), MODE_RELATIVE as f64);
+}
+
+#[test]
+fn passthrough_plays_the_input_and_drives_nothing() {
+    let (reg, mut engine, _input, mut tt) = rig();
+    for (key, value) in [("gain", 1.0), ("headMix", 0.0)] {
+        reg.get("[Master]", key).unwrap().set(value);
+    }
+    set(&reg, "passthrough", 1.0);
+    let mut out = vec![0.0f32; BUFFER * 2];
+    let mut peak = 0.0f32;
+    for _ in 0..(SR / BUFFER as f64) as usize {
+        tt.spin();
+        engine.process(&mut out, 2);
+        peak = out.iter().fold(peak, |p, v| p.max(v.abs()));
+    }
+    assert!(peak > 0.1, "peak {peak}");
+    assert_eq!(control(&reg, "vinylcontrol_status"), STATUS_OFF);
+    assert_eq!(control(&reg, "play"), 0.0);
 }

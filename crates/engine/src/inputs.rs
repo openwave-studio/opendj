@@ -1103,7 +1103,7 @@ const QUEUE_SLACK: usize = 64;
 const QUEUE_WINDOW: usize = 16_384;
 
 /// How full an input's queue runs, to keep its delay down.
-struct Queue {
+pub(crate) struct Queue {
     /// Waiting for the queue to fill before playing from it.
     filling: bool,
     /// The fewest frames left queued after a read in this window.
@@ -1137,7 +1137,7 @@ fn skip(feed: &mut InputFeed, frames: usize) {
 /// output buffer before playing, and every window it drops what was never
 /// needed, the queue's low point less [`QUEUE_SLACK`]. A device running
 /// ahead is cut back at once.
-fn pull(feed: &mut InputFeed, q: &mut Queue, out: &mut [[f32; 2]]) -> usize {
+pub(crate) fn pull(feed: &mut InputFeed, q: &mut Queue, out: &mut [[f32; 2]]) -> usize {
     let n = pull_inner(feed, q, out);
     feed.queued.store(feed.rx.slots() / 2, Ordering::Relaxed);
     n
