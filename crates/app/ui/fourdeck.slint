@@ -199,7 +199,7 @@ export component TempoMenu inherits Rectangle {
         padding-left: 6px;
         padding-right: 6px;
         spacing: 4px;
-        Text { text: rate; color: ta.has-hover ? Theme.text : Theme.text-dim; font-size: 10px; font-family: "Inter Tabular"; vertical-alignment: center; }
+        Text { text: rate; color: ta.has-hover ? Theme.text : Theme.text-dim; font-size: 10px; font-family: Theme.number-font; vertical-alignment: center; }
         VerticalLayout { alignment: center; PillCaret { } }
     }
     ta := TouchArea { mouse-cursor: pointer; clicked => { menu.show(); } }

@@ -160,7 +160,7 @@ export component RecordButton inherits ViewSegment {
         color: Theme.text;
         font-size: 12px;
         font-weight: 500;
-        font-family: "Inter Tabular";
+        font-family: Theme.number-font;
         vertical-alignment: center;
     }
 }
@@ -886,6 +886,6 @@ export component ClockPill inherits Rectangle {
     HorizontalLayout {
         padding-left: 12px;
         padding-right: 12px;
-        Text { text: clock; color: Theme.text; font-size: 13px; font-weight: 500; font-family: "Inter Tabular"; vertical-alignment: center; }
+        Text { text: clock; color: Theme.text; font-size: 13px; font-weight: 500; font-family: Theme.number-font; vertical-alignment: center; }
     }
 }
