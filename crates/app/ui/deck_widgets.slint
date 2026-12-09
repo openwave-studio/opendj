@@ -181,7 +181,9 @@ export component PlayButton inherits Rectangle {
     // A plain on and off, as on a CDJ: fading each blink would keep the
     // window redrawing most of the time.
     property <bool> blink: Controls.paused-blink(group, Controls.blink, Controls.tick);
-    border-radius: Theme.radius;
+    // Round in a layout's transport rings.
+    in property <length> radius: Theme.radius;
+    border-radius: radius;
     property <bool> outlined: playing || blink;
     border-width: outlined ? 2px : 1px;
     border-color: outlined ? Theme.play-lit : Theme.border;

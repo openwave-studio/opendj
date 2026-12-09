@@ -16,4 +16,15 @@ export global LayoutStyle {
     in property <int> pads: 0;
     // Pads show a cue's time when it has no name.
     in property <bool> pad-times: true;
+    // Play and CUE: 0 buttons under the jog, 1 round buttons beside it.
+    in property <int> transport: 0;
+    // The tempo fader: 0 at the deck's outer edge, 1 thin beside the jog,
+    // 2 hidden.
+    in property <int> tempo: 0;
+    // The jog shows the BPM in its centre.
+    in property <bool> jog-bpm: true;
+    // The 2-Deck mixer's knobs down each side, top to bottom: 0 high,
+    // 1 mid, 2 low, 3 filter; and whether the gain (trim) knobs show.
+    in property <[int]> mixer-knobs: [0, 1, 2, 3];
+    in property <bool> mixer-gain: true;
 }
