@@ -14,6 +14,7 @@ import { SessionTrackFace, SessionUi } from "session.slint";
 import { GrooveBox } from "deck_groove.slint";
 import { Header } from "deck_header.slint";
 import { GuitarRack, InstrumentRack, LivePanel } from "deck_instrument.slint";
+import { DeckParams } from "plugin_panel.slint";
 import { JogColumn } from "deck_jog.slint";
 import { LayoutStyle } from "layout_bands.slint";
 import { LooperPanel } from "deck_looper.slint";
@@ -259,7 +260,11 @@ export component Deck inherits Rectangle {
             // An instrument plugin, ready: its rack.
             // The guitar (first slot only): its tuner, pedalboard and scope.
             if plugin && plugin-ready && inst == 0 && GuitarUi.playing(): GuitarRack { x: 6px; y: 6px; width: parent.width - 12px; height: parent.height - 12px; group: group; }
-            if plugin && plugin-ready && !(inst == 0 && GuitarUi.playing()): InstrumentRack { inst: root.inst; x: 6px; y: 6px; width: parent.width - 12px; height: parent.height - 12px; group: group; }
+            // ☰ › Map Macros (or OPEN on a Pd patch): the plugin's
+            // view in the rack's place.
+            property <bool> params: InstrumentsUi.panel-open && InstrumentsUi.panel-slot == root.inst;
+            if plugin && plugin-ready && !(inst == 0 && GuitarUi.playing()) && !params: InstrumentRack { inst: root.inst; x: 6px; y: 6px; width: parent.width - 12px; height: parent.height - 12px; group: group; }
+            if plugin && plugin-ready && !(inst == 0 && GuitarUi.playing()) && params: DeckParams { inst: root.inst; tint: StripColors.palette(InstrumentsUi.color-index(root.inst)); x: 6px; y: 6px; width: parent.width - 12px; height: parent.height - 12px; }
             // A Session track on its own: its chain and the picked device's
             // knobs, like an instrument deck.
             if session-face: SessionTrackFace { x: 6px; y: 6px; width: parent.width - 12px; height: parent.height - 12px; deck: deck; short: parent.height < 232px; tiny: parent.height < 182px; }
