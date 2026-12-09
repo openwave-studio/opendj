@@ -30,8 +30,9 @@ use std::time::Duration;
 use opendj_control::ControlRegistry;
 use opendj_engine::AudioEngine;
 use opendj_studio_engine::als;
-use opendj_studio_engine::clip::{Sound, Track, SCENES};
+use opendj_studio_engine::clip::{MidiFrom, Sound, Track, SCENES};
 use opendj_studio_engine::control::{pan_text, Controls, Mix, UNITY};
+use opendj_studio_engine::devices::Settings;
 use opendj_studio_engine::engine::{MidiOut, SlotState, Studio, Trash};
 use opendj_studio_engine::plugins::{Plugins, State};
 use opendj_studio_engine::session::{self, SessionThread};
@@ -102,6 +103,8 @@ struct Running {
     knob_models: Vec<Rc<VecModel<SessionKnob>>>,
     shown_devices: Vec<DevRow>,
     device_track: Option<usize>,
+    /// A file an Amp or Cab couldn't play: its track, device and why.
+    file_error: Option<(usize, usize, String)>,
     /// Decks playing the Session's tracks (see [`crate::session_decks`]).
     decks: crate::session_decks::DeckLinks,
 }
@@ -330,9 +333,7 @@ pub fn install(app: &AppWindow, engine: Rc<AudioEngine>, registry: Arc<ControlRe
     ui.on_toggle_return_mute(|bus| with_running(|r| r.return_strip(bus, |l| l.mute = !l.mute)));
     ui.on_set_pan(|track, pan| {
         with_running(|r| {
-            let pan = pan.clamp(0.0, 1.0);
-            // Snaps to the centre near it.
-            let pan = if (pan - 0.5).abs() < 0.03 { 0.5 } else { pan };
+            let pan = snap_pan(pan);
             if let Some(t) = track_of(r, track) {
                 r.controls.set_mix(t, Mix::Pan, pan);
             }
@@ -353,6 +354,94 @@ pub fn install(app: &AppWindow, engine: Rc<AudioEngine>, registry: Arc<ControlRe
             }
         })
     });
+    // Cues add up too, as a DJ mixer's.
+    ui.on_toggle_cue(|track| {
+        with_running(|r| {
+            let Some(t) = track_of(r, track) else { return };
+            if let Some(mut lane) = r.lanes.row_data(t) {
+                lane.cue = !lane.cue;
+                r.controls.set_cue(t, lane.cue);
+                r.lanes.set_row_data(t, lane);
+            }
+        })
+    });
+    ui.on_set_input(|track, index| {
+        with_running(|r| {
+            let Some(t) = track_of(r, track) else { return };
+            let midi = r
+                .controls
+                .tracks()
+                .get(t)
+                .is_some_and(|i| i.sound != Sound::Audio);
+            if !midi {
+                return;
+            }
+            let from = if index == 0 {
+                MidiFrom::All
+            } else {
+                MidiFrom::None
+            };
+            r.controls.edit_io(t, |io| io.midi_from = from.clone());
+            if let Some(mut lane) = r.lanes.row_data(t) {
+                lane.input = input_text(true, &from).into();
+                r.lanes.set_row_data(t, lane);
+            }
+        })
+    });
+    let weak = app.as_weak();
+    ui.on_reset_peak(move |which| {
+        if which == -1 {
+            if let Some(app) = weak.upgrade() {
+                app.global::<SessionUi>().set_main_peak(NO_PEAK);
+            }
+            return;
+        }
+        with_running(|r| {
+            let (model, at) = match usize::try_from(which) {
+                Ok(t) => (&r.lanes, t),
+                Err(_) => (&r.returns, (-2 - which) as usize),
+            };
+            if let Some(mut lane) = model.row_data(at) {
+                lane.peak = NO_PEAK;
+                model.set_row_data(at, lane);
+            }
+        })
+    });
+    let weak = app.as_weak();
+    ui.on_set_main_pan(move |pan| {
+        let pan = snap_pan(pan);
+        with_running(|r| r.controls.set_main_pan(pan));
+        if let Some(app) = weak.upgrade() {
+            let ui = app.global::<SessionUi>();
+            ui.set_main_pan(pan);
+            ui.set_main_pan_text(pan_text(pan).into());
+        }
+    });
+    ui.on_set_return_pan(|bus, pan| {
+        let pan = snap_pan(pan);
+        with_running(|r| {
+            r.controls.set_return_pan(bus.max(0) as usize, pan);
+            if let Some(mut lane) = usize::try_from(bus)
+                .ok()
+                .and_then(|b| r.returns.row_data(b))
+            {
+                lane.pan = pan;
+                lane.pan_text = pan_text(pan).into();
+                r.returns.set_row_data(bus as usize, lane);
+            }
+        })
+    });
+    ui.on_mix_payload(crate::instruments::session_mix_payload);
+}
+
+/// A pan, snapped to the centre near it.
+fn snap_pan(pan: f32) -> f32 {
+    let pan = pan.clamp(0.0, 1.0);
+    if (pan - 0.5).abs() < 0.03 {
+        0.5
+    } else {
+        pan
+    }
 }
 
 /// The open set's controls (clips, mixer, devices, the selected track),
@@ -391,7 +480,43 @@ fn lane_of(t: &Track, i: usize) -> SessionTrack {
         solo: t.solo,
         send_a: t.sends[0],
         send_b: t.sends[1],
+        peak: NO_PEAK,
+        input: input_text(t.sound != Sound::Audio, &t.io.midi_from).into(),
+        inputs: input_choices(t.sound != Sound::Audio),
         ..SessionTrack::default()
+    }
+}
+
+/// A strip's peak before anything played.
+const NO_PEAK: f32 = -200.0;
+
+/// What the input picker says a track listens to.
+fn input_text(midi: bool, from: &MidiFrom) -> String {
+    match from {
+        _ if !midi => "No input".into(),
+        MidiFrom::All => "All MIDI".into(),
+        MidiFrom::Port(name) => name.clone(),
+        MidiFrom::None => "No input".into(),
+    }
+}
+
+/// The input picker's choices: a MIDI track plays the MIDI keyboards (while
+/// it is the picked track) or nothing. An audio track takes no input yet.
+fn input_choices(midi: bool) -> ModelRc<SharedString> {
+    let choices: Vec<SharedString> = if midi {
+        vec!["All MIDI".into(), "No input".into()]
+    } else {
+        vec!["No input".into()]
+    };
+    ModelRc::new(VecModel::from(choices))
+}
+
+/// A peak in dB, louder of the last one and `peak` (linear).
+fn peak_db(last: f32, peak: f32) -> f32 {
+    if peak > 0.0 {
+        last.max(20.0 * peak.log10())
+    } else {
+        last
     }
 }
 
@@ -475,6 +600,8 @@ struct DevRow {
     kind: String,
     on: bool,
     plugin: bool,
+    /// The file an Amp or Cab plays (empty for other devices).
+    file: String,
     note: String,
     knobs: Vec<SessionKnob>,
 }
@@ -483,7 +610,12 @@ struct DevRow {
 const CARD_KNOBS: usize = 8;
 
 /// Track `t`'s devices for the device bar.
-fn device_rows(c: &Controls, plugins: &Plugins, t: usize) -> Vec<DevRow> {
+fn device_rows(
+    c: &Controls,
+    plugins: &Plugins,
+    t: usize,
+    file_error: Option<&(usize, usize, String)>,
+) -> Vec<DevRow> {
     c.devices(t)
         .iter()
         .enumerate()
@@ -517,6 +649,14 @@ fn device_rows(c: &Controls, plugins: &Plugins, t: usize) -> Vec<DevRow> {
                     })
                     .unwrap_or_default()
             };
+            // A file it couldn't play says so on its chip, as the knobs
+            // fill the card.
+            let file = match info.builtin.as_ref().and_then(|b| b.file_label()) {
+                Some(_) if file_error.is_some_and(|e| e.0 == t && e.1 == d) => {
+                    "Can't play that file".into()
+                }
+                label => label.unwrap_or_default(),
+            };
             let note = match plugins.state(t, d) {
                 Some(State::Running) => String::new(),
                 Some(state) => state.text(),
@@ -530,6 +670,7 @@ fn device_rows(c: &Controls, plugins: &Plugins, t: usize) -> Vec<DevRow> {
                 kind: info.kind.clone(),
                 on: info.on,
                 plugin: info.plugin.is_some(),
+                file,
                 note,
                 knobs,
             }
@@ -541,13 +682,14 @@ impl Running {
     /// Shows track `t`'s devices in the device bar, changing only what
     /// changed, so a knob being dragged stays under the pointer.
     fn show_devices(&mut self, t: usize) {
-        let rows = device_rows(&self.controls, &self.plugins, t);
+        let rows = device_rows(&self.controls, &self.plugins, t, self.file_error.as_ref());
         let same_list = self.device_track == Some(t) && rows.len() == self.shown_devices.len();
         let row = |r: &DevRow, knobs: &Rc<VecModel<SessionKnob>>| SessionDevice {
             name: r.name.as_str().into(),
             kind: r.kind.as_str().into(),
             on: r.on,
             plugin: r.plugin,
+            file: r.file.as_str().into(),
             note: r.note.as_str().into(),
             knobs: ModelRc::from(knobs.clone()),
         };
@@ -583,6 +725,7 @@ impl Running {
                         r.kind.clone(),
                         r.on,
                         r.plugin,
+                        r.file.clone(),
                         r.note.clone(),
                     )
                 };
@@ -607,17 +750,77 @@ fn on_device(device: i32, f: impl FnOnce(&mut Running, usize, usize)) {
     });
 }
 
+/// Asks for the file an Amp (a `.nam` capture) or Cab (an impulse
+/// response) plays, reads it off the UI thread, and swaps the device for
+/// one that plays it, keeping its knobs.
+fn pick_device_file(t: usize, d: usize, settings: Settings) {
+    let prompt = match settings {
+        Settings::Amp(_) => "Pick an amp capture (.nam)",
+        _ => "Pick a cabinet impulse response",
+    };
+    let (tx, rx) = std::sync::mpsc::channel();
+    std::thread::spawn(move || {
+        let Some(path) = crate::prefs::system_dialog(prompt, false) else {
+            return;
+        };
+        let mut s = settings;
+        // The rate only checks the file plays; the device makes its own.
+        let picked = s.pick_file(&path, 48_000.0).map(|()| s);
+        let _ = tx.send(picked);
+    });
+    let timer = Rc::new(slint::Timer::default());
+    let keep = timer.clone();
+    timer.start(
+        slint::TimerMode::Repeated,
+        std::time::Duration::from_millis(100),
+        move || match rx.try_recv() {
+            Ok(picked) => {
+                keep.stop();
+                with_running(|r| {
+                    let Some(mut info) = r.controls.devices(t).get(d).cloned() else {
+                        return;
+                    };
+                    let taken = match (info.builtin.as_mut(), picked) {
+                        (_, Err(e)) => {
+                            eprintln!("Session device file: {e}");
+                            r.file_error = Some((t, d, e));
+                            r.checked = 0;
+                            r.controls.bump();
+                            return;
+                        }
+                        (Some(now), Ok(new)) => now.take_file(new),
+                        (None, Ok(_)) => false,
+                    };
+                    // The device moved or changed while the dialog was up.
+                    if !taken {
+                        return;
+                    }
+                    r.file_error = None;
+                    r.plugins.replace(t, d, info);
+                    r.checked = 0;
+                });
+            }
+            Err(std::sync::mpsc::TryRecvError::Empty) => {}
+            Err(_) => keep.stop(),
+        },
+    );
+}
+
 /// Hooks the device bar up.
 fn install_device_bar(ui: &SessionUi) {
     ui.on_device_on(|d, on| on_device(d, |r, t, d| r.controls.set_device_on(t, d, on)));
     ui.on_device_remove(|d| {
         on_device(d, |r, t, d| {
             r.plugins.remove(t, d);
+            r.file_error = None;
         })
     });
     ui.on_device_window(|d| {
-        on_device(d, |r, t, d| {
-            r.plugins.toggle_window(t, d);
+        on_device(d, |r, t, d| match r.controls.builtin(t, d) {
+            Some(s) if s.file_label().is_some() => pick_device_file(t, d, s),
+            _ => {
+                r.plugins.toggle_window(t, d);
+            }
         })
     });
     ui.on_device_knob(|d, k, value| {
@@ -1174,6 +1377,8 @@ fn start(app: &AppWindow, opened: Opened, rate: f64) {
                 color: color(RETURN_COLOR),
                 volume: UNITY,
                 pan: 0.5,
+                pan_text: pan_text(0.5).into(),
+                peak: NO_PEAK,
                 ..SessionTrack::default()
             })
             .collect()
@@ -1233,6 +1438,10 @@ fn start(app: &AppWindow, opened: Opened, rate: f64) {
     ui.set_scenes(scenes as i32);
     ui.set_main_volume(main_volume);
     ui.set_main_level(0.0);
+    ui.set_main_level_r(0.0);
+    ui.set_main_peak(NO_PEAK);
+    ui.set_main_pan(0.5);
+    ui.set_main_pan_text(pan_text(0.5).into());
     ui.set_tracks(ModelRc::from(lanes.clone()));
     ui.set_slots(ModelRc::from(slots.clone()));
     ui.set_returns(ModelRc::from(return_lanes.clone()));
@@ -1279,6 +1488,7 @@ fn start(app: &AppWindow, opened: Opened, rate: f64) {
             devices,
             knob_models: Vec::new(),
             shown_devices: Vec::new(),
+            file_error: None,
             device_track: None,
             decks: crate::session_decks::DeckLinks::new(&registry),
         })
@@ -1369,10 +1579,14 @@ fn tick(app: &AppWindow) {
                 continue;
             };
             let progress = m.progress(t);
-            let level = meter(lane.level, m.take_peak(t));
+            let [pl, pr] = m.take_peaks(t);
+            let (level, level_r) = (meter(lane.level, pl), meter(lane.level_r, pr));
+            let peak = peak_db(lane.peak, pl.max(pr));
             let stopping = m.stopping(t);
             let mut dirty = (lane.progress - progress).abs() > 0.002
                 || (lane.level - level).abs() > 0.002
+                || (lane.level_r - level_r).abs() > 0.002
+                || (lane.peak - peak).abs() > 0.05
                 || lane.stopping != stopping;
             if changed {
                 let (volume, pan) = (c.mix(t, Mix::Volume), c.mix(t, Mix::Pan));
@@ -1417,6 +1631,8 @@ fn tick(app: &AppWindow) {
             if dirty {
                 lane.progress = progress;
                 lane.level = level;
+                lane.level_r = level_r;
+                lane.peak = peak;
                 lane.stopping = stopping;
                 r.lanes.set_row_data(t, lane);
             }
@@ -1442,7 +1658,8 @@ fn tick(app: &AppWindow) {
         let midi = c
             .tracks()
             .get(picked)
-            .is_some_and(|t| t.sound != Sound::Audio);
+            .is_some_and(|t| t.sound != Sound::Audio)
+            && c.io(picked).midi_from != MidiFrom::None;
         r.decks.sync(&c, r.tracks);
         let keys = if ui.get_shown() && midi {
             Some(picked)
@@ -1461,9 +1678,13 @@ fn tick(app: &AppWindow) {
             let Some(mut lane) = r.returns.row_data(b) else {
                 continue;
             };
-            let level = meter(lane.level, m.take_return_peak(b));
-            if (lane.level - level).abs() > 0.002 {
+            let p = m.take_return_peak(b);
+            let level = meter(lane.level, p);
+            let peak = peak_db(lane.peak, p);
+            if (lane.level - level).abs() > 0.002 || (lane.peak - peak).abs() > 0.05 {
                 lane.level = level;
+                lane.level_r = level;
+                lane.peak = peak;
                 r.returns.set_row_data(b, lane);
             }
         }
@@ -1473,7 +1694,10 @@ fn tick(app: &AppWindow) {
         }
         ui.set_playing(m.playing());
         ui.set_blink(m.beat().rem_euclid(1.0) < 0.5);
-        ui.set_main_level(meter(ui.get_main_level(), m.take_main_peak()));
+        let [ml, mr] = m.take_main_peaks();
+        ui.set_main_level(meter(ui.get_main_level(), ml));
+        ui.set_main_level_r(meter(ui.get_main_level_r(), mr));
+        ui.set_main_peak(peak_db(ui.get_main_peak(), ml.max(mr)));
     });
 }
 

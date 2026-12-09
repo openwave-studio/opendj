@@ -143,12 +143,16 @@ Deck 1** to **4**. The Session then goes through that deck's channel, with
 its EQ, filter, effects, fader and meter, and its own channel goes quiet, so
 it is never heard twice. A deck with a track on it unloads it first. One
 deck plays the Session at a time: picking another deck moves it there.
-**Unload deck** gives the Session its own channel back.
+**Unload deck** gives the Session its own channel back. In Jam you can also
+drag the Session's **Main** (the header above its scene buttons) onto a deck.
 
 ### A Session track on a deck
 
 A deck can also play one Session track, such as your synth on deck 2 while
-deck 1 plays a track. The track leaves the Session's mix and goes through the
+deck 1 plays a track: drag the track's name onto the deck, or right-click
+it (hold it on a touch screen) and pick **Show on Deck**. Its header then
+shows the deck's number on a dark badge; tap it to bring the track
+back. The track leaves the Session's mix and goes through the
 deck's channel. It stays in the Session, so its clips, devices and Push work
 as before. Its sends still feed the Session's reverb and delay.
 
@@ -158,6 +162,29 @@ decks at once, one per deck. With no deck playing a plug-in and the Session
 not on screen, MIDI keyboards play the first deck's MIDI Session track.
 Unloading the deck, deleting the track or closing the Session gives the
 track back to the Session.
+
+### The Session's mixer
+
+Each Session track has a strip under its clips, sized for a finger as much
+as a mouse. Top to bottom:
+
+- **🎧** plays the track in your headphones, before its fader and mute, so
+  you can hear a muted track before you bring it in. Main's 🎧 plays the
+  whole Session there. Several can be on at once.
+- **●** arms the track for recording (greyed until recording into clips
+  comes), **S** solos it and **M** mutes it.
+- The **input**: a MIDI track plays your MIDI keyboards while it's the
+  picked track (**All MIDI**), or never (**No input**).
+- **A** and **B** send the track to the reverb and delay returns, and the
+  **pan** bar places it left or right. Drag them sideways; double-click (or
+  double-tap) resets them.
+- The fader's level and the **peak**, in dB. The peak turns orange near
+  0 dB and red over it; click it to start it over.
+- The stereo meter and, beside it, the **level bar**: the fader. Drag it up
+  or down from anywhere on it; double-click sets 0 dB.
+
+When the Session panel is short, the input folds away first, then the
+sends; the fader never gets smaller.
 
 ## Your layouts
 

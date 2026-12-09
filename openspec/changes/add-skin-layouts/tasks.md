@@ -7,7 +7,7 @@
 
 ## 2. Layout files
 
-- [ ] 2.1 `layouts/*.toml` parsed and checked in `crates/skin` (base, bands, heights, deck and mixer styles, options), with file:line warnings
+- [x] 2.1 `layouts/*.toml` parsed and checked in `crates/skin` (base, bands, heights, deck and mixer styles, options), with file:line warnings
 - [ ] 2.2 Skin layouts in the layout menu and Settings › Layouts; band order, show and height applied; safe start skips them
 
 ## 3. New bands

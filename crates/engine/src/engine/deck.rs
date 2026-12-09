@@ -435,6 +435,8 @@ impl Deck {
         self.slip_cue = None;
         self.hotcue_request = None;
         self.pending_hotcue = None;
+        self.previewing = None;
+        self.cup_held = false;
         self.c.slip_position.set(-1.0);
         self.rolling = false;
         self.stop_slicer();
@@ -566,8 +568,12 @@ impl Deck {
         }
         if let Some(version) = self.previewing {
             if self.c.play.version() != version {
-                // Play pressed (or stopped) during the preview: leave it so.
+                // PLAY pressed during the preview latches playback, as on
+                // CDJs: PLAY is a toggle and the preview already plays, so
+                // the press arrives as a stop. The engine's own stops (track
+                // end, pause, unload) end the preview first.
                 self.previewing = None;
+                self.c.play.set_bool(true);
             } else if !self.c.cue_default.get_bool() {
                 self.previewing = None;
                 self.c.play.set_bool(false);
@@ -820,6 +826,7 @@ impl Deck {
                         let start = self.loop_start;
                         self.set_seconds(start);
                     }
+                    self.previewing = None;
                     self.c.play.set_bool(false);
                 }
                 Action::BeatJump(n) => self.jump(beats_from(now, n)),

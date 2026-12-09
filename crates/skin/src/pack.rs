@@ -54,6 +54,9 @@ pub struct Skin {
     pub ui_font: Option<String>,
     /// The family for readouts (`[fonts] numbers`), if the skin sets one.
     pub number_font: Option<String>,
+    /// Its layouts from `layouts/*.toml`, by file name; only the ones that
+    /// could be read.
+    pub layouts: Vec<crate::SkinLayout>,
 }
 
 /// A font file bigger than this is refused.
@@ -181,6 +184,43 @@ fn read_icons(files: &Files, app: &str, warnings: &mut Vec<String>) -> Vec<(Stri
 
 /// A skin's control faces that openDJ can draw, by name; a warning for
 /// each one that's refused, and for any other file in their folders.
+/// The skin's `layouts/*.toml`, in file name order; a second layout with
+/// the same name is skipped.
+fn read_layouts(files: &Files, app: &str, warnings: &mut Vec<String>) -> Vec<crate::SkinLayout> {
+    let mut names = files.list("layouts/");
+    names.retain(|n| n.ends_with(".toml"));
+    names.sort();
+    if app == "studio" && !names.is_empty() {
+        warnings.push("layouts/: openDJ Studio has no skin layouts; skipped".into());
+        return Vec::new();
+    }
+    let mut out: Vec<crate::SkinLayout> = Vec::new();
+    for file in names {
+        let text = match files.read(&file) {
+            Ok(t) => t,
+            Err(e) => {
+                warnings.push(e);
+                continue;
+            }
+        };
+        match crate::parse_layout(&file, &text) {
+            Ok((l, w)) => {
+                warnings.extend(w);
+                if out.iter().any(|o| o.name == l.name) {
+                    warnings.push(format!(
+                        "{file}: another layout is already named \"{}\"; skipped",
+                        l.name
+                    ));
+                } else {
+                    out.push(l);
+                }
+            }
+            Err(e) => warnings.push(e),
+        }
+    }
+    out
+}
+
 fn read_faces(files: &Files, app: &str, warnings: &mut Vec<String>) -> Vec<(String, Vec<u8>)> {
     let mut faces = Vec::new();
     let mut found: Vec<String> = ["knobs/", "faders/", "jog/"]
@@ -653,6 +693,7 @@ fn load_files(files: &Files, path: &Path) -> Result<Skin, String> {
             "[fonts] names a font but the skin brings none openDJ can use",
         ));
     }
+    let layouts = read_layouts(files, &app, &mut warnings);
     Ok(Skin {
         id,
         name,
@@ -670,6 +711,7 @@ fn load_files(files: &Files, path: &Path) -> Result<Skin, String> {
         fonts,
         ui_font,
         number_font,
+        layouts,
         warnings,
         bundled: false,
     })

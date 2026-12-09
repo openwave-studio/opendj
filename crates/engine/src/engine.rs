@@ -2152,7 +2152,8 @@ impl Engine {
 
     /// Stops every playing deck, where it is.
     pub(crate) fn pause_decks(&mut self) {
-        for d in &self.decks {
+        for d in &mut self.decks {
+            d.previewing = None;
             d.c.play.set_bool(false);
         }
     }
@@ -3008,6 +3009,16 @@ impl Engine {
             .iter()
             .position(|&m| m)
             .filter(|_| strips[MICROPHONE]);
+        // A guitar's looper keeps to the mix's bars, as the Loopers do.
+        if self.inputs.iter().any(|i| i.guitar_loop_bpm().is_some()) {
+            let (leader, _) = self.leading_beat();
+            let link_beat = link.map(|m| (m.tempo, m.beat));
+            for input in &mut self.inputs {
+                if let Some(bpm) = input.guitar_loop_bpm() {
+                    input.set_guitar_tempo(crate::groove::pick_source(leader, link_beat, bpm));
+                }
+            }
+        }
         for (i, input) in self.inputs.iter_mut().enumerate() {
             if let Some(m) = groove_strip.filter(|_| input.plays_groove()) {
                 input.take_groove(&groove_buf[m][..frames]);
@@ -3384,6 +3395,11 @@ impl Engine {
                     cue[0] += a[0];
                     cue[1] += a[1];
                 }
+                // The Session's tracks cued on their own strips.
+                if let Some(c) = inp.session_cue.get(f) {
+                    cue[0] += c[0];
+                    cue[1] += c[1];
+                }
             }
             for (v, k) in main.iter_mut().zip(keep) {
                 *v = *v * ducked + k;
@@ -3571,6 +3587,7 @@ impl Engine {
                 d.declick = None;
             }
             if ended[i] {
+                d.previewing = None;
                 d.c.play.set_bool(false);
             }
             // Paused with a track: play blinks, as on Pioneer players.
