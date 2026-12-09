@@ -164,6 +164,12 @@ def schemas(table, style, base_list, studio_table):
                 "properties": {n: {"type": "number", "default": v} for n, v in style.items()},
                 "additionalProperties": False,
             },
+            "waveform": {
+                "type": "object",
+                "description": "The waveforms' band colours, offered as the Skin colour under Wave (RGB and 3-Band) and picked when the skin is.",
+                "properties": {b: {**color, "description": f"The {b} band."} for b in ("low", "mid", "high")},
+                "additionalProperties": False,
+            },
         },
         "additionalProperties": False,
     }

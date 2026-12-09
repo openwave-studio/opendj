@@ -14,6 +14,9 @@ export global WaveLook {
     in property <int> palette;
     // RGB's palette: 0 Red-Amber, 1 Red-Green-Blue.
     in property <int> rgb-palette;
+    // The skin's waveform colours (low, mid, high), offered as Skin (2) in
+    // both palette rows; empty when the skin sets none.
+    in property <[color]> skin-colors;
     // How the Stems look lays the stems out: 0 Layered, 1 Split.
     in property <int> stem-layout;
     // Drawn from the bottom edge up rather than mirrored about the middle.
