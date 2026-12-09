@@ -12,8 +12,8 @@
 
 ## 3. New bands
 
-- [ ] 3.1 Sampler strip band (8 or 16 slots)
-- [ ] 3.2 Mic strip band
+- [x] 3.1 Sampler strip band (8 or 16 slots)
+- [x] 3.2 Mic strip band
 - [x] 3.3 FX bar as a band that can sit above the waveforms, shown and hidden from the top bar (its BEAT FX tab, which sits across the line above it, hides when the decks aren't above it)
 
 ## 4. Part styles
@@ -25,6 +25,6 @@
 
 ## 5. Options and sharing
 
-- [ ] 5.1 Typed layout options in Settings › Appearance
-- [ ] 5.2 `opendj skin validate`, JSON Schema, skin-wasm and gallery cover layouts
-- [ ] 5.3 Skins guide and `website/skins/llms.md` cover layouts; an original sample layout
+- [x] 5.1 Typed layout options in Settings › Appearance
+- [x] 5.2 `opendj skin validate`, JSON Schema, skin-wasm and gallery cover layouts
+- [x] 5.3 Skins guide and `website/skins/llms.md` cover layouts; an original sample layout

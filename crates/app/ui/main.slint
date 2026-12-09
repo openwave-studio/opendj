@@ -8,7 +8,7 @@ import { TourMark } from "tourmark.slint";
 import { Controls, ControlButton, VuMeter, ControlKnob, HoverTipView, HoverTip, KnobTipView, ViewSegment, SegmentLine, SegmentPill } from "controls.slint";
 import { Deck, DeckInfo, GridModePicker, PadsUi, EffectList, FxRow, FxTag, FxGroup, DeckActions, CueNames, SmartCuesUi, PhraseView, PhraseTip, PhraseBars, PhraseBlock, BeatCounter, BeatCount, GrooveUi, GrooveKit, GrooveGenre, GrooveName } from "deck.slint";
 import { Mixer, ExternalMixer, AudioSettings, OutputRow, MixerMode, InputSettings, InputRow, ModeIcon } from "mixer.slint";
-import { MasterPanel, MicPanel, OnAirPanel, BroadcastState, BroadcastStation, AirTime } from "toppanels.slint";
+import { MasterPanel, MicPanel, MicStrip, OnAirPanel, BroadcastState, BroadcastStation, AirTime } from "toppanels.slint";
 import { PlayerBar, PlayerDeck, PlayerMixer, TopSearch, QuickResults, QuickSearch, QuickRow } from "player.slint";
 export { QuickSearch, QuickRow, SleepUi } from "player.slint";
 export { MiniPlayer } from "mini.slint";
@@ -17,7 +17,7 @@ import { AppMenu, AppMenuButton } from "appmenu.slint";
 export { AppMenu, MenuEntry } from "appmenu.slint";
 export { LightEdit } from "controller_editor.slint";
 export { AccentUi } from "accent.slint";
-export { SkinsUi, SkinEntry, SkinLook, SkinSlot, SkinInspect, GallerySkin } from "skins.slint";
+export { SkinsUi, LayoutOptionRow, SkinEntry, SkinLook, SkinSlot, SkinInspect, GallerySkin } from "skins.slint";
 export { Edition } from "edition.slint";
 export { Icons } from "icons.slint";
 export { Faces } from "faces.slint";
@@ -65,6 +65,7 @@ export { SourceUi, SourceTab, SearchItem, FoundRow, QueueLine, StatusLine } from
 export { TrackInfo, InfoField, InfoLine, TagChip, CoverChoice, ValueChoice } from "info.slint";
 export { FilterUi, FilterChip, FilterChoice, FilterSuggestion } from "filters.slint";
 export { SamplerUi, SamplerPad, SamplePack, SampleChoice } from "sampler.slint";
+import { SamplerStrip } from "sampler.slint";
 export { ColumnUi, ListColumn, ListCue, ListText }
 export { Tour, TourSetup }
 export { MapMode }
@@ -805,6 +806,31 @@ export component AppWindow inherits Window {
                         + (Layout.order[3] < Layout.order[k] ? fx-band.height : 0px)
                         + (Layout.order[4] < Layout.order[k] ? tools-band.height : 0px)
                         + (Layout.order[5] < Layout.order[k] ? library-band.height : 0px)
+                        + (Layout.order[6] < Layout.order[k] ? sampler-band.height : 0px)
+                        + (Layout.order[7] < Layout.order[k] ? mic-band.height : 0px)
+                }
+
+                // The sampler and mic strips, with a line under each; only
+                // in a skin layout that lists them.
+                sampler-band := VerticalLayout {
+                    x: 0px;
+                    width: parent.width;
+                    y: band-top(6);
+                    height: Layout.sampler && !library-expanded && !player ? 51px : 0px;
+                    visible: self.height > 0;
+                    spacing: 0px;
+                    SamplerStrip { slots: Layout.sampler-slots; height: 50px; }
+                    Rectangle { height: 1px; }
+                }
+                mic-band := VerticalLayout {
+                    x: 0px;
+                    width: parent.width;
+                    y: band-top(7);
+                    height: Layout.mic && !library-expanded && !player && !Edition.lite ? 47px : 0px;
+                    visible: self.height > 0;
+                    spacing: 0px;
+                    MicStrip { height: 46px; }
+                    Rectangle { height: 1px; }
                 }
 
                 top-band := VerticalLayout {
@@ -1125,7 +1151,7 @@ export component AppWindow inherits Window {
                     x: 0px;
                     width: parent.width;
                     y: band-top(5);
-                    height: parent.height - top-band.height - wave-band.height - deck-band.height - fx-band.height - tools-band.height;
+                    height: parent.height - top-band.height - wave-band.height - deck-band.height - fx-band.height - tools-band.height - sampler-band.height - mic-band.height;
                     spacing: 0px;
                     // The Live Bar, over the browser while it has something to
                     // show: what sounds but isn't on screen in this layout.

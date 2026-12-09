@@ -248,6 +248,9 @@ mod tests {
         assert_eq!(circuit.faces.len(), 1);
         assert_eq!(circuit.number_font.as_deref(), Some("Share Tech Mono"));
         assert_eq!(circuit.fonts.len(), 1);
+        assert_eq!(circuit.layouts.len(), 1);
+        assert_eq!(circuit.layouts[0].name, "Circuit Stage");
+        assert_eq!(circuit.layouts[0].options.len(), 3);
     }
 
     #[test]

@@ -124,6 +124,69 @@ fn control_kind(path: &str) -> Option<&'static str> {
     }
 }
 
+/// The values a choice option on `path` may offer.
+fn allowed_choices(path: &str) -> Vec<&'static str> {
+    let parts: Vec<&str> = path.split('.').collect();
+    match parts.as_slice() {
+        ["band", _, "height"] => BAND_HEIGHTS.to_vec(),
+        ["band", "sampler", "slots"] => vec!["8", "16"],
+        ["deck", k] => DECK_CHOICES
+            .iter()
+            .find(|(n, _)| n == k)
+            .map_or(Vec::new(), |(_, w)| w.to_vec()),
+        _ => Vec::new(),
+    }
+}
+
+impl SkinLayout {
+    /// The layout with each option set: `value(id)` gives the DJ's pick,
+    /// `None` keeps the option's default. A value an option doesn't offer
+    /// counts as its default.
+    pub fn with_options(&self, value: impl Fn(&str) -> Option<String>) -> SkinLayout {
+        let mut l = self.clone();
+        for o in &self.options {
+            let v = value(&o.id)
+                .filter(|v| match o.kind.as_str() {
+                    "switch" => v == "true" || v == "false",
+                    _ => o.choices.contains(v),
+                })
+                .unwrap_or_else(|| o.default.clone());
+            l.set(&o.controls, &v);
+        }
+        l
+    }
+
+    /// Sets what `path` names (an option's `controls`) to `v`.
+    fn set(&mut self, path: &str, v: &str) {
+        let on = v == "true";
+        let parts: Vec<&str> = path.split('.').collect();
+        match parts.as_slice() {
+            ["band", b, key] => {
+                let i = match self.band.iter().position(|(n, _)| n == b) {
+                    Some(i) => i,
+                    None => {
+                        self.band.push((b.to_string(), BandSettings::default()));
+                        self.band.len() - 1
+                    }
+                };
+                let s = &mut self.band[i].1;
+                match *key {
+                    "show" => s.show = Some(on),
+                    "height" => s.height = Some(v.to_string()),
+                    "slots" => s.slots = v.parse().ok(),
+                    _ => {}
+                }
+            }
+            ["deck", "pad-times"] => self.deck.pad_times = Some(on),
+            ["deck", "jog-bpm"] => self.deck.jog_bpm = Some(on),
+            ["deck", "pads"] => self.deck.pads = Some(v.to_string()),
+            ["deck", "transport"] => self.deck.transport = Some(v.to_string()),
+            ["deck", "tempo"] => self.deck.tempo = Some(v.to_string()),
+            _ => {}
+        }
+    }
+}
+
 /// Reads a layout file; `file` is its path inside the skin. Returns the
 /// layout and its warnings, each `file:line: message`; an error when the
 /// file isn't TOML or has no name.
@@ -389,6 +452,15 @@ fn read_options(
             _ if kind == "switch" => "true".into(),
             _ => choices.first().cloned().unwrap_or_default(),
         };
+        let allowed = allowed_choices(&controls);
+        if let Some(bad) = choices.iter().find(|c| !allowed.contains(&c.as_str())) {
+            warn.push(at(
+                file,
+                l,
+                &format!("option {id}: {bad} isn't one of {}", names(&allowed)),
+            ));
+            continue;
+        }
         if kind == "choice" && (choices.is_empty() || !choices.contains(&default)) {
             warn.push(at(
                 file,
@@ -567,5 +639,29 @@ controls = "band.sampler.show"
     fn no_name_is_an_error() {
         assert!(parse_layout("layouts/x.toml", "base = \"lite\"").is_err());
         assert!(parse_layout("layouts/x.toml", "name = ").is_err());
+    }
+
+    #[test]
+    fn options_set_what_they_control() {
+        let text = format!(
+            "{SAMPLE}\n[[option]]\nid = \"pads\"\nlabel = \"Pads\"\nkind = \"choice\"\nchoices = [\"tiles\", \"bars\"]\ndefault = \"bars\"\ncontrols = \"deck.pads\"\n\n[[option]]\nid = \"wave\"\nlabel = \"Waveforms\"\nkind = \"choice\"\nchoices = [\"medium\", \"huge\"]\ncontrols = \"band.waveforms.height\"\n"
+        );
+        let (l, w) = parse_layout("layouts/p.toml", &text).unwrap();
+        assert_eq!(l.options.len(), 2, "{w:?}");
+        assert!(w[0].contains("option wave: huge isn't one of"), "{w:?}");
+        // Defaults.
+        let d = l.with_options(|_| None);
+        assert_eq!(d.band("sampler").unwrap().show, Some(true));
+        assert_eq!(d.deck.pads.as_deref(), Some("bars"));
+        // The DJ's picks; a value not offered is the default.
+        let p = l.with_options(|id| match id {
+            "sampler" => Some("false".into()),
+            "pads" => Some("dots".into()),
+            _ => None,
+        });
+        assert_eq!(p.band("sampler").unwrap().show, Some(false));
+        assert_eq!(p.deck.pads.as_deref(), Some("bars"));
+        let t = l.with_options(|id| (id == "pads").then(|| "tiles".into()));
+        assert_eq!(t.deck.pads.as_deref(), Some("tiles"));
     }
 }
