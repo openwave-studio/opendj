@@ -8,7 +8,9 @@ Every `.svg` in crates/app/ui/icons is one icon, named by its file name
 - crates/skin/src/icons.rs: the icon names in order, for skins, and the
   `set_icon!`/`get_icon!` macros that reach an icon by name;
 - website/docs/src/content/docs/dev/skin-icons.md: the icon reference,
-  every name with its picture.
+  every name with its picture;
+- website/skins/icon-names.txt: the same list as plain text (name, size,
+  one or full colour), for people and AI tools that can't see pictures.
 
 Built-in icons are one colour, drawn white: places draw them with
 `colorize` set to a Theme colour, so they follow the scheme.
@@ -25,6 +27,7 @@ ICONS = ROOT / "crates/app/ui/icons"
 SLINT = ROOT / "crates/app/ui/icons.slint"
 RUST = ROOT / "crates/skin/src/icons.rs"
 REFERENCE = ROOT / "website/docs/src/content/docs/dev/skin-icons.md"
+NAMES_TXT = ROOT / "website/skins/icon-names.txt"
 
 # Colours a one-colour icon is drawn in; anything else makes it full colour.
 WHITE = {"#fff", "#ffffff"}
@@ -78,6 +81,23 @@ def reference(names: list[str]) -> str:
     return "\n".join(lines)
 
 
+def names_text(names: list[str]) -> str:
+    """Every icon as one plain line: name, drawn size, one or full colour."""
+    lines = [
+        "# openDJ skin icon names (skin API 1). Written by scripts/skin_icons.py: do not edit.",
+        "# A skin's icons/<name>.svg replaces the built-in icon <name>.",
+        "# Columns: name, size the app draws it at (width x height, points), colour.",
+        "# one-colour: draw it white (#fff) on transparent; the app colours it from the scheme.",
+        "# full-colour: drawn as it is (logos).",
+    ]
+    for n in names:
+        svg = (ICONS / f"{n}.svg").read_text()
+        size = re.search(r'<svg[^>]*\bwidth="([\d.]+)"[^>]*\bheight="([\d.]+)"', svg)
+        px = f"{size[1]}x{size[2]}" if size else "-"
+        lines.append(f"{n}\t{px}\t{'one-colour' if one_colour(svg) else 'full-colour'}")
+    return "\n".join(lines) + "\n"
+
+
 def main() -> int:
     names = sorted(p.stem for p in ICONS.glob("*.svg"))
     slint = ["// Written by scripts/skin_icons.py from crates/app/ui/icons: do not edit.",
@@ -109,7 +129,8 @@ def main() -> int:
              "        match $name {"]
     rust += [f'            "{n}" => Some(i.get_{n.replace("-", "_")}()),' for n in names]
     rust += ["            _ => None,", "        }", "    }};", "}", ""]
-    out = {SLINT: "\n".join(slint), RUST: "\n".join(rust), REFERENCE: reference(names)}
+    out = {SLINT: "\n".join(slint), RUST: "\n".join(rust), REFERENCE: reference(names),
+           NAMES_TXT: names_text(names)}
     stale = [p for p, t in out.items() if not p.exists() or p.read_text() != t]
     if "--check" in sys.argv:
         for p in stale:

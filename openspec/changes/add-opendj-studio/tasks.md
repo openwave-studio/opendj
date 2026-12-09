@@ -41,7 +41,7 @@
 - [ ] 2.27 Hear the set's 808 and 606 kits and its EQ, Utility, Compressor, Delay, Echo, reverbs, Overdrive and Roar on macOS
 - [x] 2.28 Panels for the studio's own devices: their settings as knobs and switches, editable while playing; EQ Eight's curve with draggable bands; filter curves for Delay, Overdrive and the reverbs
 - [x] 2.29 Hybrid Reverb's convolution: the set's room from Live's app, blended with the plate in its routing
-- [ ] 2.30 Chord and Scale MIDI effects, and a Wavetable instrument read from the set
+- [x] 2.30 Chord and Scale MIDI effects, and a Wavetable instrument read from the set (add-studio-wavetable)
 - [x] 2.31 External Instrument: a MIDI track's notes out to a hardware synth and its sound back from an input, sent early by the hardware's latency, read from the set
 - [x] 2.32 Plug-ins' MIDI out passed back from the helper (CLAP and VST3), to a track's MIDI To
 - [ ] 2.34 MIDI out from Audio Units and Pd patches
@@ -67,6 +67,7 @@
 - [x] 2.53 Track activators and solos (window and Push); Push's Mute, Solo, Metronome, Tap Tempo, New, Duplicate and Double Loop
 - [x] 2.54 Push's Record, Fixed Length and Undo (on recording into slots and the set's undo)
 - [ ] 2.55 Push's Automate, once clips carry knob automation
+- [x] 2.60 MIDI Effect Racks (the fourth rack, beside Audio Effect, Instrument and Drum): chains of MIDI effects side by side, their notes merged, eight macros, read from the set; a ready-made Scale · Chord · Arp rack in the browser
 
 ## 3. Clip editing
 

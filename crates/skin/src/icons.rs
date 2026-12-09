@@ -231,6 +231,7 @@ pub const ICON_NAMES: &[&str] = &[
     "side-panel",
     "sleep",
     "sleep-fill",
+    "smart-cues",
     "speaker",
     "speaker-loud",
     "speaker-quiet",
@@ -1196,6 +1197,10 @@ macro_rules! set_icon {
                 i.set_sleep_fill($image);
                 true
             }
+            "smart-cues" => {
+                i.set_smart_cues($image);
+                true
+            }
             "speaker" => {
                 i.set_speaker($image);
                 true
@@ -1600,6 +1605,7 @@ macro_rules! get_icon {
             "side-panel" => Some(i.get_side_panel()),
             "sleep" => Some(i.get_sleep()),
             "sleep-fill" => Some(i.get_sleep_fill()),
+            "smart-cues" => Some(i.get_smart_cues()),
             "speaker" => Some(i.get_speaker()),
             "speaker-loud" => Some(i.get_speaker_loud()),
             "speaker-quiet" => Some(i.get_speaker_quiet()),

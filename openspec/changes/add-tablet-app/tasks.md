@@ -30,3 +30,4 @@
 - [x] 3.7 Stems: instant stems on load and high-quality stems on the iPad's GPU (models downloaded on first use), or NI STEM files; a Stems page on the pads, whose side column makes high-quality stems
 - [x] 3.8 Automix: the desktop's Automix (shared code) mixing decks A and B, in the desktop's side panel (Automix tab) beside the track list; + Automix adds the picked track
 - [x] 3.9 The library under the decks in the desktop's parts: the source rail, the folder tree (All Tracks and the music folder's folders), the track list with its columns and deck marks, and the side panel; a double tap loads on a deck that isn't playing
+- [x] 3.10 An AUDIO menu on the AUDIO pill: the output and its channels, the master's and headphones' channel pairs, and the buffer size, kept between launches

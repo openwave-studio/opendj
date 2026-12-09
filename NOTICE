@@ -24,6 +24,12 @@ Copyright (C) 2001-2026 Mixxx Development Team and licensed under the
 GNU General Public License, version 2 or later. Files that port Mixxx
 code or maths say so in their header and keep that licence.
 
+The timecode decoder for DVS (crates/timecode) is a port of the timecoder
+from xwax, Copyright (C) Mark Hills, as Mixxx ships and extends it in
+lib/xwax (Copyright (C) the Mixxx Development Team). xwax is licensed under
+the GNU General Public License, version 3 only, so that crate is too. The app
+store permission above does not cover it, and openDJ Lite leaves it out.
+
 The controller mappings and scripts in res/controllers are copied from
 Mixxx unchanged and keep their authors' copyright notices; see
 res/controllers/README.md.

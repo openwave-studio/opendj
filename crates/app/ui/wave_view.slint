@@ -8,7 +8,7 @@ import { DeckInfo } from "deck.slint";
 import { WaveZoom, ZoomReadout } from "zoom.slint";
 import { WaveHeight } from "wave_height.slint";
 import { WaveLook } from "wave_look.slint";
-import { WaveLyrics, LyricsLane, WaveLine } from "lyrics.slint";
+import { WaveLyrics, LyricsLane } from "lyrics.slint";
 import { InstrumentsUi } from "instruments.slint";
 import { Icons } from "icons.slint";
 
@@ -253,13 +253,16 @@ export component Waveform inherits Rectangle {
             moved: MacroLanes.moved[i];
         }
     }
-    // The track's timed lyrics along the bottom, under the play line.
-    property <[WaveLine]> lyric-lines: lyrics-deck >= 0 && lyrics-deck < WaveLyrics.decks.length ? WaveLyrics.decks[lyrics-deck].lines : [];
-    if WaveLyrics.shown && lyric-lines.length > 0 && !macros: LyricsLane {
+    // The track's timed lyrics along the bottom: the sung stretches as a
+    // bar, the words near the play line over it.
+    property <bool> lyrics-here: lyrics-deck >= 0 && lyrics-deck < WaveLyrics.decks.length;
+    if WaveLyrics.shown && lyrics-here && WaveLyrics.decks[lyrics-deck].spans.length > 0 && !macros: LyricsLane {
         x: 0;
         y: parent.height - self.height;
         width: parent.width;
-        lines: lyric-lines;
+        deck: lyrics-deck;
+        spans: WaveLyrics.decks[lyrics-deck].spans;
+        words: WaveLyrics.decks[lyrics-deck].words;
         now: WaveLyrics.now(lyrics-deck);
         visible-seconds: root.visible-seconds;
     }
@@ -316,7 +319,7 @@ export component Waveform inherits Rectangle {
                     x: parent.width - self.width - 10px;
                     text: WaveZoom.percent(WaveZoom.level);
                     color: Theme.text-dim;
-                    font-family: "Inter Tabular";
+                    font-family: Theme.number-font;
                     font-size: 11px;
                     vertical-alignment: center;
                 }
@@ -357,7 +360,7 @@ export component Waveform inherits Rectangle {
                     Text {
                         text: b.by == 0 ? WaveHeight.level : b.text;
                         color: b.by == 0 || enabled ? Theme.text : Theme.text-dim;
-                        font-family: "Inter Tabular";
+                        font-family: Theme.number-font;
                         font-size: b.by == 0 ? 12px : 14px;
                         font-weight: b.by == 0 ? 700 : 500;
                     }
@@ -458,7 +461,7 @@ export component Waveform inherits Rectangle {
                     Text {
                         text: n;
                         color: on ? Theme.f-ffffff : Theme.text;
-                        font-family: "Inter Tabular";
+                        font-family: Theme.number-font;
                         font-size: 11px;
                         font-weight: 700;
                     }

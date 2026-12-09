@@ -80,6 +80,7 @@ mod karaoke_look;
 mod keep_going;
 mod knob_label;
 mod lastfm;
+mod layout_bands;
 mod layouts;
 mod light_edit;
 mod links;
@@ -126,10 +127,12 @@ mod scrobble;
 mod secondary_click;
 mod session;
 mod session_decks;
+mod session_faces;
 mod settings;
 mod shortcuts;
 mod shutdown;
 mod single_instance;
+mod skin_fonts;
 mod skin_icons;
 mod skins;
 mod sleep_timer;
@@ -825,6 +828,9 @@ fn run(graphics: Rc<graphics::Choice>) -> Result<(), Box<dyn std::error::Error>>
     let _ = slint::set_xdg_app_id("app.opendj.openDJ");
     // San Francisco on macOS; registered before any window.
     let ui_family = ui_font::install();
+    if let Some(family) = ui_family {
+        skin_fonts::set_default_ui(family);
+    }
 
     let registry = ControlRegistry::new();
     // Not found yet (or the thread didn't start), the device lists are
@@ -1056,9 +1062,8 @@ fn run(graphics: Rc<graphics::Choice>) -> Result<(), Box<dyn std::error::Error>>
             }
         });
     }
-    if let Some(family) = ui_family {
-        app.global::<Theme>().set_font_family(family.into());
-    }
+    // The interface and numbers fonts: the skin's, else openDJ's own.
+    skin_fonts::paint(&app.global::<Theme>());
     install_audio_settings(&app, engine.clone());
 
     let controls_version = bind_controls(&app, registry.clone());
@@ -1115,6 +1120,8 @@ fn run(graphics: Rc<graphics::Choice>) -> Result<(), Box<dyn std::error::Error>>
         let browser = browser.clone();
         let app_weak = app.as_weak();
         app.on_layout_changed(move |layout| {
+            // A skin layout picked sets its own again after this.
+            layouts::built_in_picked();
             layout_control.set(layout as f64);
             settings::set("layout", serde_json::json!(layout));
             reset_layers(layout);
@@ -2234,6 +2241,7 @@ fn run(graphics: Rc<graphics::Choice>) -> Result<(), Box<dyn std::error::Error>>
                     && layout_offered(layout)
                 {
                     app.set_layout(layout);
+                    layouts::built_in_picked();
                     settings::set("layout", serde_json::json!(layout));
                     reset_layers(layout);
                     if layout == PREP_LAYOUT {

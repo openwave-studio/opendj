@@ -588,9 +588,9 @@ struct CueWatch {
     /// Smart cues on the pads, not saved until the DJ keeps them (see
     /// `smart_cues`).
     smart: Vec<Hotcue>,
-    /// The Smart Cues settings (bank, number) `smart` was placed with;
+    /// The Smart Cues settings `smart` was placed with;
     /// None before they were placed or while Smart Cues are off.
-    smart_for: Option<(usize, usize)>,
+    smart_for: Option<smart_cues::Placing>,
     /// Seconds played since it was loaded, and whether that was recorded.
     played: f64,
     recorded: bool,
@@ -1343,10 +1343,14 @@ pub fn file_stem(path: &Path) -> String {
 }
 
 fn dropped_file(data: &DataTransfer) -> Option<PathBuf> {
-    data.file_paths()
+    let path = data
+        .file_paths()
         .ok()?
         .find(|p| is_audio(p))
-        .map(Path::to_path_buf)
+        .map(Path::to_path_buf)?;
+    // openDJ Lite: still readable after a restart.
+    crate::sandbox::keep(&path);
+    Some(path)
 }
 
 fn pick(library_len: usize, seed: usize, count: usize) -> Vec<usize> {
