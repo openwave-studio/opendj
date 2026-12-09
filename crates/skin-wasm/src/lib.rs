@@ -164,7 +164,8 @@ const SHOWN_ICONS: usize = 24;
 const SHOWN_ICON_BYTES: usize = 16 * 1024;
 
 /// What a skin brings beside colours (add-skin-assets): its icon names,
-/// control faces and fonts, and a few icons' pictures for its page. Every
+/// control faces and fonts, a few icons' pictures for its page, and its
+/// layouts (add-skin-layouts). Every
 /// picture here passed the SVG checks.
 fn assets(skin: &Skin) -> Value {
     let shown: Map<String, Value> = skin
@@ -183,6 +184,13 @@ fn assets(skin: &Skin) -> Value {
             "files": skin.fonts.iter().map(|(f, _)| f.as_str()).collect::<Vec<_>>(),
         },
         "icon_pictures": shown,
+        "layouts": skin.layouts.iter().map(|l| json!({
+            "file": l.file,
+            "name": l.name,
+            "base": l.base,
+            "bands": l.bands,
+            "options": l.options.iter().map(|o| o.label.as_str()).collect::<Vec<_>>(),
+        })).collect::<Vec<_>>(),
     })
 }
 
@@ -275,5 +283,24 @@ mod tests {
     #[test]
     fn refuses_what_is_not_a_zip() {
         assert_eq!(report(b"hello")["ok"], false);
+    }
+
+    #[test]
+    fn lists_a_skins_layouts() {
+        let mut files: Vec<(&str, Vec<u8>)> = opendj_skin::bundled_files("opendj.circuit")
+            .unwrap()
+            .iter()
+            .map(|(n, t)| (*n, t.to_vec()))
+            .collect();
+        files.push((
+            "layouts/stage.toml",
+            b"name = \"Stage\"\nbase = \"2-deck\"\nbands = [\"top-bar\", \"fx-bar\", \"waveforms\", \"decks\", \"library\"]\n[[option]]\nid = \"fx\"\nlabel = \"FX bar\"\ncontrols = \"band.fx-bar.show\"\n".to_vec(),
+        ));
+        let r = report(&zip(&files));
+        let l = &r["assets"]["layouts"][0];
+        assert_eq!(l["name"], "Stage", "{r}");
+        assert_eq!(l["base"], "2-deck");
+        assert_eq!(l["bands"][1], "fx-bar");
+        assert_eq!(l["options"][0], "FX bar");
     }
 }

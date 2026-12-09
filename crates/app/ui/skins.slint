@@ -4,6 +4,7 @@
 import { Theme } from "theme.slint";
 import { MenuField } from "mixer.slint";
 import { LineEdit } from "line_edit.slint";
+import { Switch } from "controls.slint";
 
 // The few colours a skin's small picture is drawn in.
 export struct SkinLook {
@@ -55,7 +56,23 @@ export struct GallerySkin {
     previewing: bool,
 }
 
+// An option of the skin layout showing (add-skin-layouts 5.1): a switch
+// or a choice its file offers.
+export struct LayoutOptionRow {
+    id: string,
+    label: string,
+    switch: bool,
+    on: bool,
+    choices: [string],
+    chosen: int,
+}
+
 export global SkinsUi {
+    // The skin layout showing and its options; empty when it has none.
+    in property <string> layout-name;
+    in property <[LayoutOptionRow]> layout-options;
+    // `value` is "true"/"false" for a switch, the choice for a choice.
+    callback layout-option(id: string, value: string);
     in property <[SkinSlot]> slots;
     in property <[SkinEntry]> installed;
     // Skins that couldn't be read, one per line.
@@ -542,6 +559,42 @@ component TweaksSection inherits Rectangle {
 }
 
 // The whole Skins block on the Theme tab.
+// The options of the skin layout showing.
+component LayoutOptions inherits Rectangle {
+    background: Theme.card;
+    border-radius: Theme.radius;
+    VerticalLayout {
+        padding: 10px;
+        spacing: 6px;
+        Text { text: "Layout options"; color: Theme.text; font-size: 12px; }
+        Text {
+            text: "Set by the " + SkinsUi.layout-name + " layout. They stay with it.";
+            color: Theme.text-dim;
+            font-size: 11px;
+            wrap: word-wrap;
+        }
+        for o in SkinsUi.layout-options: TweakRow {
+            label: o.label;
+            if o.switch: VerticalLayout {
+                alignment: center;
+                Switch {
+                    on: o.on;
+                    toggled(on) => { SkinsUi.layout-option(o.id, on ? "true" : "false"); }
+                }
+            }
+            if !o.switch: MenuField {
+                width: 160px;
+                text: o.choices[o.chosen];
+                choices: o.choices;
+                chosen: o.chosen;
+                title: o.label;
+                picked(i) => { SkinsUi.layout-option(o.id, o.choices[i]); }
+            }
+            Rectangle { horizontal-stretch: 1; }
+        }
+    }
+}
+
 export component SkinsPanel inherits VerticalLayout {
     spacing: 10px;
     padding-top: 6px;
@@ -586,6 +639,7 @@ export component SkinsPanel inherits VerticalLayout {
         }
     }
     TweaksSection { }
+    if SkinsUi.layout-options.length > 0: LayoutOptions { }
     if SkinsUi.problems != "": Text {
         text: SkinsUi.problems;
         color: Theme.health-check;
