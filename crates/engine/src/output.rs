@@ -1348,7 +1348,7 @@ impl Outputs {
             .engine
             .lock()
             .map_err(|_| "The engine stopped".to_string())?
-            .set_vinyl_decoder(deck, decoder);
+            .set_vinyl_decoder(deck, decoder, setup.map_or(0.0, |s| s.lead_in));
         drop(old);
         Ok(())
     }
