@@ -195,6 +195,18 @@ pub enum Command {
         track: usize,
         pan: f32,
     },
+    /// The main mix's pan, 0 (left) to 1 (right).
+    MainPan(f32),
+    /// Return `bus`'s pan, 0 (left) to 1 (right).
+    ReturnPan {
+        bus: usize,
+        pan: f32,
+    },
+    /// A track heard in the headphones (see [`Engine::cue`]).
+    Cue {
+        track: usize,
+        on: bool,
+    },
     /// An instrument knob, 0..1 (see `sound::params`).
     Param {
         track: usize,
@@ -460,10 +472,11 @@ pub struct Monitor {
     stopping: [AtomicBool; MAX_TRACKS],
     /// The stage each track's stage clip is on, 255 for none.
     stages: [AtomicU8; MAX_TRACKS],
-    /// Each track's peak since the UI last read it, after its fader.
-    peaks: [AtomicU32; MAX_TRACKS],
-    /// The main output's peak since the UI last read it.
-    main_peak: AtomicU32,
+    /// Each track's left and right peaks since the UI last read them,
+    /// after its fader.
+    peaks: [[AtomicU32; 2]; MAX_TRACKS],
+    /// The main output's left and right peaks since the UI last read them.
+    main_peak: [AtomicU32; 2],
     /// Each return's peak since the UI last read it.
     return_peaks: [AtomicU32; RETURNS],
     /// The same peaks, left and right, for a control surface's meters
@@ -490,8 +503,8 @@ impl Monitor {
             progress: std::array::from_fn(|_| AtomicU32::new((-1f32).to_bits())),
             stopping: std::array::from_fn(|_| AtomicBool::new(false)),
             stages: std::array::from_fn(|_| AtomicU8::new(255)),
-            peaks: std::array::from_fn(|_| AtomicU32::new(0)),
-            main_peak: AtomicU32::new(0),
+            peaks: std::array::from_fn(|_| [AtomicU32::new(0), AtomicU32::new(0)]),
+            main_peak: [AtomicU32::new(0), AtomicU32::new(0)],
             return_peaks: std::array::from_fn(|_| AtomicU32::new(0)),
             surface_peaks: std::array::from_fn(|_| [AtomicU32::new(0), AtomicU32::new(0)]),
             surface_main_peaks: [AtomicU32::new(0), AtomicU32::new(0)],
@@ -550,12 +563,27 @@ impl Monitor {
 
     /// `track`'s peak since the last call, and starts a new one.
     pub fn take_peak(&self, track: usize) -> f32 {
-        f32::from_bits(self.peaks[track].swap(0, Ordering::Relaxed))
+        let [l, r] = self.take_peaks(track);
+        l.max(r)
+    }
+
+    /// `track`'s left and right peaks since the last call (as
+    /// [`Monitor::take_peak`]).
+    pub fn take_peaks(&self, track: usize) -> [f32; 2] {
+        self.peaks
+            .get(track)
+            .map_or([0.0; 2], |p| p.each_ref().map(take))
     }
 
     /// The main output's peak since the last call.
     pub fn take_main_peak(&self) -> f32 {
-        f32::from_bits(self.main_peak.swap(0, Ordering::Relaxed))
+        let [l, r] = self.take_main_peaks();
+        l.max(r)
+    }
+
+    /// The main output's left and right peaks since the last call.
+    pub fn take_main_peaks(&self) -> [f32; 2] {
+        self.main_peak.each_ref().map(take)
     }
 
     /// Return `bus`'s peak since the last call.
@@ -728,6 +756,9 @@ struct Column {
     deck_to: Option<usize>,
     /// How far it has faded from the main mix into `deck`, 0 to 1.
     deck_mix: f32,
+    /// Heard in the headphones: its sound before its fader and mute goes
+    /// to the cue lane.
+    cue: bool,
 }
 
 /// Lanes a track can play into instead of the main mix: one per openDJ
@@ -798,6 +829,7 @@ fn column(i: usize, t: &Track, audible: bool, rate: f64) -> Column {
         deck: None,
         deck_to: None,
         deck_mix: 0.0,
+        cue: false,
         rng: 0x9E37_79B9 ^ (i as u32 + 1).wrapping_mul(0x85EB_CA6B),
         instrument: match t.sound {
             // A set's Drum Rack plays its own samples when they loaded.
@@ -1046,7 +1078,11 @@ pub struct Engine {
     /// What the tracks shown on decks play, one lane per deck, from
     /// `lane_at` on for the block being rendered.
     lanes: Box<[[[f32; 2]; LANE_FRAMES]; DECK_LANES]>,
+    /// What the cued tracks play, for the headphones, as the lanes.
+    cue: Box<[[f32; 2]; LANE_FRAMES]>,
     lane_at: usize,
+    /// Left and right gains from the main pan.
+    main_pan: [f32; 2],
 }
 
 /// How many returns a set has: A and B.
@@ -1059,6 +1095,8 @@ struct Returns {
     delay: crate::fx::Delay,
     bufs: [Vec<[f32; 2]>; RETURNS],
     gain: [f32; RETURNS],
+    /// Left and right gains from each return's pan.
+    pan: [[f32; 2]; RETURNS],
 }
 
 impl Returns {
@@ -1076,6 +1114,7 @@ impl Returns {
             delay: crate::fx::Delay::new(&delay, rate),
             bufs: std::array::from_fn(|_| vec![[0.0; 2]; MAX_BLOCK]),
             gain: [1.0; RETURNS],
+            pan: [[1.0; 2]; RETURNS],
         }
     }
 }
@@ -1180,7 +1219,12 @@ impl Engine {
                 .into_boxed_slice()
                 .try_into()
                 .expect("a lane per deck"),
+            cue: vec![[0.0; 2]; LANE_FRAMES]
+                .into_boxed_slice()
+                .try_into()
+                .expect("a cue lane"),
             lane_at: 0,
+            main_pan: [1.0; 2],
         }
     }
 
@@ -1199,12 +1243,19 @@ impl Engine {
         std::array::from_fn(|d| &self.lanes[d][..n])
     }
 
+    /// The cue lane's first `frames`: the cued tracks before their
+    /// faders, for the headphones.
+    pub fn cue(&self, frames: usize) -> &[[f32; 2]] {
+        &self.cue[..frames.min(LANE_FRAMES)]
+    }
+
     /// Starts the lanes over for a new call: silence, from the first frame.
     pub fn clear_lanes(&mut self, frames: usize) {
         let n = frames.min(LANE_FRAMES);
         for lane in self.lanes.iter_mut() {
             lane[..n].fill([0.0; 2]);
         }
+        self.cue[..n].fill([0.0; 2]);
         self.lane_at = 0;
     }
 
@@ -1469,6 +1520,22 @@ impl Engine {
                 }
                 None
             }
+            Command::MainPan(pan) => {
+                self.main_pan = pan_gains(pan);
+                None
+            }
+            Command::ReturnPan { bus, pan } => {
+                if let Some(p) = self.returns.as_mut().and_then(|r| r.pan.get_mut(bus)) {
+                    *p = pan_gains(pan);
+                }
+                None
+            }
+            Command::Cue { track, on } => {
+                if let Some(c) = self.columns.get_mut(track) {
+                    c.cue = on;
+                }
+                None
+            }
             Command::Param {
                 track,
                 index,
@@ -1522,7 +1589,9 @@ impl Engine {
                     }
                     self.monitor.progress[last].store((-1.0f32).to_bits(), Ordering::Relaxed);
                     self.monitor.stopping[last].store(false, Ordering::Relaxed);
-                    self.monitor.peaks[last].store(0, Ordering::Relaxed);
+                    for p in &self.monitor.peaks[last] {
+                        p.store(0, Ordering::Relaxed);
+                    }
                 }
                 let old = std::mem::replace(&mut self.program, program);
                 let _ = self.trash.push(Trash::Program(old));
@@ -2043,6 +2112,17 @@ impl Engine {
                 (c.deck, c.deck_to, c.deck_mix)
             };
             let lane_at = self.lane_at;
+            // Cued, it plays in the headphones before its fader and mute,
+            // so a muted track can be heard before it comes in.
+            if self.columns[t].cue {
+                for (x, s) in self.cue[lane_at.min(LANE_FRAMES)..]
+                    .iter_mut()
+                    .zip(&self.scratch[..frames])
+                {
+                    x[0] += s[0] * MASTER * pl;
+                    x[1] += s[1] * MASTER * pr;
+                }
+            }
             for (i, (o, s)) in out
                 .iter_mut()
                 .zip(self.scratch[..frames].iter())
@@ -2107,8 +2187,9 @@ impl Engine {
             c.level = level;
             (c.deck, c.deck_mix) = (deck, deck_mix);
             // Positive floats order like their bits.
-            let peak = peak_l.max(peak_r);
-            self.monitor.peaks[t].fetch_max(peak.to_bits(), Ordering::Relaxed);
+            let [peak_lt, peak_rt] = &self.monitor.peaks[t];
+            peak_lt.fetch_max(peak_l.to_bits(), Ordering::Relaxed);
+            peak_rt.fetch_max(peak_r.to_bits(), Ordering::Relaxed);
             let [sl, sr] = &self.monitor.surface_peaks[t];
             sl.fetch_max(peak_l.to_bits(), Ordering::Relaxed);
             sr.fetch_max(peak_r.to_bits(), Ordering::Relaxed);
@@ -2119,9 +2200,10 @@ impl Engine {
             r.delay.process(&mut b[..frames], span.tempo);
             for (bus, buf) in r.bufs.iter().enumerate() {
                 let g = r.gain[bus];
+                let [gl, gr] = r.pan[bus];
                 let mut peak = 0.0f32;
                 for (o, x) in out.iter_mut().zip(&buf[..frames]) {
-                    let (l, rr) = (x[0] * g, x[1] * g);
+                    let (l, rr) = (x[0] * g * gl, x[1] * g * gr);
                     o[0] += l;
                     o[1] += rr;
                     peak = peak.max(l.abs()).max(rr.abs());
@@ -2145,16 +2227,17 @@ impl Engine {
         }
         self.edits = edits;
         let gain = MASTER * self.main_gain;
+        let [ml, mr] = self.main_pan;
         let (mut peak_l, mut peak_r) = (0.0f32, 0.0f32);
         for o in out.iter_mut() {
-            o[0] = soft_clip(o[0] * gain);
-            o[1] = soft_clip(o[1] * gain);
+            o[0] = soft_clip(o[0] * gain * ml);
+            o[1] = soft_clip(o[1] * gain * mr);
             peak_l = peak_l.max(o[0].abs());
             peak_r = peak_r.max(o[1].abs());
         }
-        self.monitor
-            .main_peak
-            .fetch_max(peak_l.max(peak_r).to_bits(), Ordering::Relaxed);
+        let [main_l, main_r] = &self.monitor.main_peak;
+        main_l.fetch_max(peak_l.to_bits(), Ordering::Relaxed);
+        main_r.fetch_max(peak_r.to_bits(), Ordering::Relaxed);
         let [sl, sr] = &self.monitor.surface_main_peaks;
         sl.fetch_max(peak_l.to_bits(), Ordering::Relaxed);
         sr.fetch_max(peak_r.to_bits(), Ordering::Relaxed);
@@ -4416,6 +4499,50 @@ mod tests {
             assert!(f.abs_diff(want) <= 1, "{a:?}");
         }
         assert_eq!(ons(&s, 62).len(), 2);
+    }
+
+    #[test]
+    fn a_cued_track_plays_in_the_cue_lane_with_its_fader_down() {
+        let mut set = arranged_set(0.0, 32.0);
+        set[1].arrangement[0].looped = true;
+        let (mut s, mut r) = Studio::new(&set, RATE, 120.0);
+        r.commands
+            .push(Command::Volume {
+                track: 1,
+                gain: 0.0,
+            })
+            .ok();
+        r.commands.push(Command::Cue { track: 1, on: true }).ok();
+        r.commands.push(Command::Play(true)).ok();
+        let mut out = vec![[0.0; 2]; BLOCK];
+        let blocks = (3.0 * frames_per_beat(120.0)) as usize / BLOCK;
+        let mut cued = 0.0f32;
+        // The first block glides down from the track's own fader.
+        s.process(&mut out);
+        r.monitor.take_peak(1);
+        for _ in 1..blocks {
+            s.process(&mut out);
+            cued = s
+                .engine
+                .cue(BLOCK)
+                .iter()
+                .fold(cued, |m, x| m.max(x[0].abs()));
+        }
+        assert!(cued > 0.01, "the cue lane hears it: {cued}");
+        // Its fader is down: nothing of it in the main mix.
+        assert!(r.monitor.take_peak(1) < 1e-4);
+        r.commands
+            .push(Command::Cue {
+                track: 1,
+                on: false,
+            })
+            .ok();
+        s.process(&mut out);
+        assert!(s
+            .engine
+            .cue(BLOCK)
+            .iter()
+            .all(|x| x[0] == 0.0 && x[1] == 0.0));
     }
 
     #[test]

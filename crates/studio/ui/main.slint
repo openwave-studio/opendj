@@ -166,8 +166,14 @@ export struct TrackData {
     rack-chain: int,
     chain-name: string,
     inner: [DeviceData],
-    // Meter, 0..1 on a dB scale.
+    // Meter, 0..1 on a dB scale: left (and the mono peak) and right.
     level: float,
+    level-r: float,
+    // The loudest since the peak was last reset, in dB; below -120 for
+    // none yet.
+    peak: float,
+    // Heard in the cue (outputs 3 and 4).
+    cue: bool,
     // Fader position 0..1 (0 dB at 60/66) and as text.
     volume: float,
     volume-text: string,
@@ -843,15 +849,276 @@ component IoSection inherits Rectangle {
     }
 }
 
-// A mixer strip: sends, pan, fader with meter, activator, solo and arm.
-// Values come from the model; `free` strips (returns, not connected yet)
-// keep their own.
+// The mixer strip, the same as openDJ's Session (crates/app/ui/session.slint): built to be played
+// by touch, so every control is a finger wide. Top to bottom: the cue
+// (headphones), arm, solo and mute, the input, sends A and B, the pan,
+// the fader's and the peak's dB, and Live's narrow stereo meter beside a
+// level bar twice its width that is the fader, with the dB scale.
+// Rows a strip doesn't have stay blank, so every meter starts level.
+// When the panel runs short, the input folds away first, then the sends.
+
+// The height of a strip's rows.
+global Strips {
+    out property <length> cue: 26px;
+    out property <length> buttons: 28px;
+    out property <length> row: 24px;
+    out property <length> io: 26px;
+    out property <length> gap: 3px;
+    out property <length> pad: 4px;
+    // The input shows from this strip height on, the sends from this.
+    out property <length> io-from: 300px;
+    out property <length> sends-from: 250px;
+    out property <color> cue-on: Theme.queued;
+    out property <color> mute-on: Theme.accent;
+    out property <color> clip: Theme.danger;
+}
+
+// A touch button that fills its row's share.
+component StripButton inherits Rectangle {
+    in property <string> label;
+    in property <bool> on;
+    in property <bool> enabled: true;
+    in property <color> on-color: Theme.accent;
+    in property <image> icon;
+    in property <bool> has-icon;
+    in property <string> tip;
+    callback clicked;
+    border-radius: 3px;
+    background: !enabled ? Theme.slot.darker(0.25) : on ? on-color : (ta.has-hover ? Theme.slot-hover : Theme.slot);
+    if !has-icon: Text {
+        text: label;
+        color: !enabled ? Theme.faint : on ? Theme.on-text : Theme.text;
+        font-size: 12px;
+        font-weight: 700;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+    }
+    if has-icon: Image {
+        width: 16px;
+        height: 16px;
+        source: root.icon;
+        colorize: on ? Theme.on-text : Theme.dim;
+    }
+    ta := TouchArea {
+        enabled: root.enabled;
+        mouse-cursor: root.enabled ? pointer : default;
+        clicked => { root.clicked(); }
+    }
+}
+
+// A send: a bar as wide as the strip, filled to the amount. Dragged
+// sideways from where it is (a touch never jumps it), double-tapped back
+// to none.
+component SendBar inherits Rectangle {
+    in property <string> label;
+    in property <float> value;
+    in property <color> tint;
+    callback changed(float);
+    property <float> start-value;
+    height: Strips.row;
+    border-radius: 3px;
+    background: Theme.well;
+    border-width: 1px;
+    border-color: Theme.line;
+    clip: true;
+    Rectangle {
+        x: 0;
+        width: parent.width * clamp(root.value, 0, 1);
+        background: root.tint.with-alpha(0.55);
+    }
+    Text {
+        x: 6px;
+        text: root.label;
+        color: Theme.text;
+        font-size: 11px;
+        font-weight: 700;
+        vertical-alignment: center;
+    }
+    Text {
+        x: parent.width - self.width - 6px;
+        text: round(root.value * 100) + "%";
+        color: Theme.dim;
+        font-size: 10px;
+        vertical-alignment: center;
+    }
+    TouchArea {
+        mouse-cursor: ew-resize;
+        pointer-event(e) => {
+            if e.kind == PointerEventKind.down {
+                root.start-value = root.value;
+            }
+        }
+        moved => {
+            root.changed(clamp(root.start-value + (self.mouse-x - self.pressed-x) / root.width, 0, 1));
+        }
+        double-clicked => { root.changed(0); }
+    }
+}
+
+// The pan, as Bitwig's: a bar with the centre marked and a mark in the
+// track's colour where it sits. Dragged sideways, double-tapped to the
+// centre.
+component PanBar inherits Rectangle {
+    in property <float> value: 0.5;
+    in property <string> text: "C";
+    in property <color> tint;
+    callback changed(float);
+    property <float> start-value;
+    height: Strips.row;
+    border-radius: 3px;
+    background: Theme.well;
+    border-width: 1px;
+    border-color: Theme.line;
+    Rectangle {
+        x: (parent.width - 1px) / 2;
+        y: 3px;
+        width: 1px;
+        height: parent.height - 6px;
+        background: Theme.faint;
+    }
+    Rectangle {
+        x: clamp(root.value, 0, 1) * (parent.width - 8px) + 2px;
+        y: 3px;
+        width: 4px;
+        height: parent.height - 6px;
+        border-radius: 1px;
+        background: root.tint;
+    }
+    Text {
+        x: parent.width - self.width - 5px;
+        text: root.text;
+        color: Theme.dim;
+        font-size: 9px;
+        vertical-alignment: center;
+    }
+    TouchArea {
+        mouse-cursor: ew-resize;
+        pointer-event(e) => {
+            if e.kind == PointerEventKind.down {
+                root.start-value = root.value;
+            }
+        }
+        moved => {
+            root.changed(clamp(root.start-value + (self.mouse-x - self.pressed-x) / root.width, 0, 1));
+        }
+        double-clicked => { root.changed(0.5); }
+    }
+}
+
+// One side of the stereo meter, 0..1 over -60..+6 dB.
+component MeterBar inherits Rectangle {
+    in property <float> level;
+    background: Theme.well.brighter(0.4);
+    clip: true;
+    Rectangle {
+        y: parent.height * (1 - clamp(root.level, 0, 1));
+        height: parent.height * clamp(root.level, 0, 1);
+        clip: true;
+        Rectangle {
+            y: -parent.y;
+            height: root.height;
+            background: @linear-gradient(0deg, Theme.meter-low 0%, Theme.playing 65%, Theme.queued 88%, Theme.danger 100%);
+        }
+    }
+}
+
+// Live's meter, the level bar (the fader) twice its width, and the dB
+// scale. The fader runs -inf..+6 dB with 0 dB at 60/66, as the meter's
+// scale does, so the bar's top reads on the same scale. Dragged up and
+// down from where it is, double-tapped to 0 dB.
+component LevelMeter inherits Rectangle {
+    in property <float> left;
+    in property <float> right;
+    in property <float> volume: 60 / 66;
+    in property <color> tint;
+    callback changed(float);
+    property <float> start-value;
+    property <length> well: 16px;
+    property <length> bar: 2 * well;
+    property <length> scale: 18px;
+    property <length> x0: (self.width - well - bar - scale - 6px) / 2;
+    // A dB value's height on the scale.
+    pure function at(db: float) -> length {
+        self.height * (6 - db) / 66
+    }
+    Rectangle {
+        x: root.x0;
+        width: root.well;
+        border-radius: 3px;
+        border-width: 1px;
+        border-color: Theme.line;
+        background: Theme.well;
+        MeterBar { x: 2px; y: 2px; width: (parent.width - 6px) / 2; height: parent.height - 4px; level: root.left; }
+        MeterBar { x: parent.width / 2 + 1px; y: 2px; width: (parent.width - 6px) / 2; height: parent.height - 4px; level: root.right; }
+    }
+    Rectangle {
+        x: root.x0 + root.well + 3px;
+        width: root.bar;
+        border-radius: 3px;
+        border-width: 1px;
+        border-color: Theme.line;
+        background: Theme.well;
+        clip: true;
+        Rectangle {
+            y: parent.height * (1 - clamp(root.volume, 0, 1));
+            height: parent.height - self.y;
+            background: root.tint.mix(Theme.well, 0.45);
+            Rectangle { y: 0; height: 2px; background: root.tint; }
+        }
+        bar-ta := TouchArea {
+            mouse-cursor: ns-resize;
+            pointer-event(e) => {
+                if e.kind == PointerEventKind.down {
+                    root.start-value = root.volume;
+                }
+            }
+            moved => {
+                root.changed(clamp(root.start-value + (self.pressed-y - self.mouse-y) / root.height, 0, 1));
+            }
+            double-clicked => { root.changed(60 / 66); }
+        }
+    }
+    // The scale, a dashed line with the dB marks.
+    Rectangle {
+        x: root.x0 + root.well + root.bar + 6px;
+        width: 1px;
+        background: Theme.faint.with-alpha(0.6);
+    }
+    for db in [0, 12, 24, 36, 48, 60]: Text {
+        x: root.x0 + root.well + root.bar + 8px;
+        y: clamp(root.at(-db) - 6px, 0, root.height - 12px);
+        height: 12px;
+        text: db;
+        color: Theme.dim;
+        font-size: 9px;
+        vertical-alignment: center;
+    }
+}
+
+// A fader position (0..1, 0 dB at 60/66) as dB text.
+global StripText {
+    public pure function fader-db(v: float) -> string {
+        v <= 0.001 ? "-inf" : (round((6 - (1 - v) * 66) * 10) / 10)
+    }
+    // A peak in dB as text: "-inf" for none.
+    public pure function peak-db(db: float) -> string {
+        db < -120 ? "-inf" : (round(db * 10) / 10)
+    }
+}
+
+
+// A mixer strip: cue, arm, solo and mute, sends, pan, the dB readouts and
+// the meter with its level bar. Values come from the model; `free` strips
+// (returns, not connected yet) keep their own.
 component Strip inherits Rectangle {
     in property <color> tint;
-    in property <string> number;
     in property <float> level;
+    in property <float> level-r: level;
+    in property <float> peak: -200;
     in property <bool> sends: true;
     in property <bool> arm: true;
+    in property <bool> solo-button: arm;
+    in property <bool> has-cue: true;
     in property <bool> free;
     in property <float> volume: 60 / 66;
     in property <float> pan: 0.5;
@@ -861,101 +1128,115 @@ component Strip inherits Rectangle {
     in property <bool> armed;
     in property <bool> active: true;
     in property <bool> solo;
+    in property <bool> cue;
     // Which control (0 volume, 1 pan, 2 send A, 3 send B) and its value.
     callback changed(int, float);
     callback arm-toggled();
     callback active-toggled();
     callback solo-toggled();
+    callback cue-toggled();
+    callback peak-reset();
     property <float> fader: free ? local-volume : volume;
     property <float> local-volume: 60 / 66;
+    property <float> local-pan: 0.5;
     // Returns aren't connected yet: their buttons keep their own state.
     property <bool> local-active: true;
-    property <bool> local-solo;
     property <bool> is-active: free ? local-active : active;
-    property <bool> is-solo: free ? local-solo : solo;
+    property <bool> show-sends: sends && root.height >= Strips.sends-from;
     background: tint.with-alpha(0.10);
     VerticalLayout {
-        padding: 4px;
-        spacing: 2px;
-        HorizontalLayout {
-            alignment: center;
-            spacing: -14px;
-            height: 44px;
-            if sends: Knob {
-                label: "A";
-                size: 24px;
-                tint: Theme.return-a;
-                value: root.send-a;
-                changed(v) => { root.changed(2, v); }
-            }
-            if sends: Knob {
-                label: "B";
-                size: 24px;
-                tint: Theme.return-b;
-                value: root.send-b;
-                changed(v) => { root.changed(3, v); }
-            }
+        padding: Strips.pad;
+        spacing: Strips.gap;
+        if !root.has-cue: Rectangle { height: Strips.cue; }
+        if root.has-cue: StripButton {
+            height: Strips.cue;
+            has-icon: true;
+            icon: @image-url("../../app/ui/icons/headphones.svg");
+            on: root.cue;
+            on-color: Strips.cue-on;
+            clicked => { root.cue-toggled(); }
         }
         HorizontalLayout {
-            alignment: center;
-            Knob {
-                size: 24px;
-                bipolar: true;
-                free: root.free;
-                value: root.pan;
-                display: root.free ? "" : root.pan-text;
-                label: "Pan";
-                changed(v) => { root.changed(1, v); }
+            height: Strips.buttons;
+            spacing: 2px;
+            if root.arm: StripButton {
+                label: "●";
+                on: root.armed;
+                on-color: Theme.arm;
+                clicked => { root.arm-toggled(); }
+            }
+            if root.solo-button: StripButton {
+                label: "S";
+                on: root.solo;
+                on-color: Theme.solo;
+                clicked => { root.solo-toggled(); }
+            }
+            StripButton {
+                label: "M";
+                on: !root.is-active;
+                on-color: Strips.mute-on;
+                clicked => {
+                    if root.free { root.local-active = !root.local-active; } else { root.active-toggled(); }
+                }
             }
         }
-        HorizontalLayout {
-            alignment: center;
-            spacing: 6px;
-            vertical-stretch: 1;
+        if root.show-sends: SendBar {
+            label: "A";
+            value: root.send-a;
+            tint: Theme.return-a;
+            changed(v) => { root.changed(2, v); }
+        }
+        if root.show-sends: SendBar {
+            label: "B";
+            value: root.send-b;
+            tint: Theme.return-b;
+            changed(v) => { root.changed(3, v); }
+        }
+        if !root.sends && root.height >= Strips.sends-from: Rectangle { height: 2 * Strips.row + Strips.gap; }
+        PanBar {
+            value: root.free ? root.local-pan : root.pan;
+            text: root.free ? "" : root.pan-text;
+            tint: root.tint;
+            changed(v) => {
+                root.local-pan = v;
+                root.changed(1, v);
+            }
+        }
+        Rectangle {
+            height: 14px;
             Text {
-                width: 30px;
-                text: fader <= 0.001 ? "-inf" : (round((6 - (1 - fader) * 66) * 10) / 10);
+                x: 2px;
+                text: StripText.fader-db(root.fader);
                 color: Theme.dim;
                 font-size: 10px;
-                horizontal-alignment: right;
-                vertical-alignment: top;
+                vertical-alignment: center;
             }
-            Fader {
-                value: root.fader;
-                free: root.free;
-                changed(v) => {
-                    root.local-volume = v;
-                    root.changed(0, v);
-                }
+            Text {
+                x: parent.width - self.width - 2px;
+                text: StripText.peak-db(root.peak);
+                color: root.peak >= 0 ? Strips.clip : root.peak > -1 ? Theme.effect : Theme.dim;
+                font-size: 10px;
+                font-weight: root.peak > -1 ? 700 : 400;
+                vertical-alignment: center;
+                TouchArea { clicked => { root.peak-reset(); } }
             }
-            Meter { level: root.level; }
-            Meter { level: root.level; }
         }
-        HorizontalLayout {
-            alignment: center;
-            spacing: 3px;
-            height: 20px;
-            Rectangle {
-                width: 26px;
-                height: 18px;
-                border-radius: 2px;
-                background: is-active ? Theme.accent : Theme.slot;
-                Text { text: number; color: is-active ? Theme.on-text : Theme.dim; font-size: 10px; font-weight: 700; }
-                TouchArea {
-                    clicked => {
-                        if root.free { root.local-active = !root.local-active; } else { root.active-toggled(); }
-                    }
-                }
+        LevelMeter {
+            vertical-stretch: 1;
+            min-height: 40px;
+            left: root.level;
+            right: root.level-r;
+            volume: root.fader;
+            tint: root.tint;
+            changed(v) => {
+                root.local-volume = v;
+                root.changed(0, v);
             }
-            SmallButton {
-                label: "S";
-                on: is-solo;
-                on-color: Theme.return-b;
-                clicked => {
-                    if root.free { root.local-solo = !root.local-solo; } else { root.solo-toggled(); }
-                }
-            }
-            if arm: SmallButton { label: "●"; on: armed; on-color: Theme.danger; clicked => { root.arm-toggled(); } }
+        }
+        Rectangle {
+            height: 3px;
+            border-radius: 1px;
+            background: root.tint;
         }
     }
 }
@@ -2172,6 +2453,8 @@ export component AppWindow inherits Window {
     in property <string> status;
     in property <bool> blink;
     in property <float> main-level;
+    in property <float> main-level-r;
+    in property <float> main-peak: -200;
     // Set from the shared controls: the window and Push both select.
     in property <int> selected-track: 0;
     in property <int> selected-scene: -1;
@@ -2264,6 +2547,10 @@ export component AppWindow inherits Window {
     callback toggle-arm(int);
     callback toggle-mute(int);
     callback toggle-solo(int);
+    // A track's cue (outputs 3 and 4), and starting a peak over: a
+    // track's, or Main's (-1).
+    callback toggle-cue(int);
+    callback reset-peak(int);
     // Settings opened (the device lists are read again); a setting picked
     // (0 output, 1 input, 2 sample rate, 3 buffer) and its option.
     callback settings-opened();
@@ -2675,13 +2962,14 @@ export component AppWindow inherits Window {
                 session := Rectangle {
                     visible: !root.arrangement-shown;
                     background: Theme.bg;
-                    property <length> col-w: 128px;
-                    property <length> ret: 104px;
-                    property <length> main: 104px;
+                    // Every column as narrow as Live's.
+                    property <length> col-w: 100px;
+                    property <length> ret: 100px;
+                    property <length> main: 100px;
                     property <length> gap: 2px;
                     property <length> head: 24px;
                     property <length> row-h: 22px;
-                    property <length> mixer: 186px;
+                    property <length> mixer: 270px;
                     property <length> stop-y: head + gap + scenes * (row-h + gap);
                     property <length> ret-x: self.width - main - 2 * (ret + gap) - gap;
                     property <length> main-x: self.width - main;
@@ -2786,8 +3074,12 @@ export component AppWindow inherits Window {
                             y: session.mixer-y;
                             height: session.mixer;
                             tint: t.color;
-                            number: i + 1;
                             level: t.level;
+                            level-r: t.level-r;
+                            peak: t.peak;
+                            cue: t.cue;
+                            cue-toggled => { root.toggle-cue(i); }
+                            peak-reset => { root.reset-peak(i); }
                             armed: t.armed;
                             arm-toggled => { root.toggle-arm(i); }
                             active: !t.muted;
@@ -2863,9 +3155,9 @@ export component AppWindow inherits Window {
                             y: session.mixer-y;
                             height: session.mixer;
                             tint: r.color;
-                            number: r.letter;
                             sends: false;
                             arm: false;
+                            has-cue: false;
                             free: true;
                             level: 0;
                         }
@@ -2929,10 +3221,13 @@ export component AppWindow inherits Window {
                             y: session.mixer-y;
                             height: session.mixer;
                             tint: Theme.accent;
-                            number: "M";
                             sends: false;
                             arm: false;
+                            has-cue: false;
                             level: root.main-level;
+                            level-r: root.main-level-r;
+                            peak: root.main-peak;
+                            peak-reset => { root.reset-peak(-1); }
                             volume: root.main-volume;
                             changed(which, v) => {
                                 if which == 0 {

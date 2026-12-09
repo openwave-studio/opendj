@@ -3355,6 +3355,11 @@ impl Engine {
                     cue[0] += a[0];
                     cue[1] += a[1];
                 }
+                // The Session's tracks cued on their own strips.
+                if let Some(c) = inp.session_cue.get(f) {
+                    cue[0] += c[0];
+                    cue[1] += c[1];
+                }
             }
             for (v, k) in main.iter_mut().zip(keep) {
                 *v = *v * ducked + k;

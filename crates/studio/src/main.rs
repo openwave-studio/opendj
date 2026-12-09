@@ -111,6 +111,18 @@ fn meter(last: f32, peak: f32) -> f32 {
     now.max(last - 0.01)
 }
 
+/// A strip's peak before anything played.
+const NO_PEAK: f32 = -200.0;
+
+/// A peak in dB, louder of the last one and `peak` (linear).
+fn peak_db(last: f32, peak: f32) -> f32 {
+    if peak > 0.0 {
+        last.max(20.0 * peak.log10())
+    } else {
+        last
+    }
+}
+
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
     match args.first().map(String::as_str) {
@@ -1321,6 +1333,33 @@ fn ui(
         window.on_toggle_solo(move |t| c.toggle_solo(t as usize, false));
     }
     {
+        // Cues add up, as a DJ mixer's; the cue plays on outputs 3 and 4.
+        let c = controls.clone();
+        let weak = window.as_weak();
+        window.on_toggle_cue(move |t| {
+            let Some(w) = weak.upgrade() else { return };
+            let rows = w.get_tracks();
+            if let Some(mut row) = rows.row_data(t as usize) {
+                row.cue = !row.cue;
+                c.set_cue(t as usize, row.cue);
+                rows.set_row_data(t as usize, row);
+            }
+        });
+        let weak = window.as_weak();
+        window.on_reset_peak(move |t| {
+            let Some(w) = weak.upgrade() else { return };
+            if t < 0 {
+                w.set_main_peak(NO_PEAK);
+                return;
+            }
+            let rows = w.get_tracks();
+            if let Some(mut row) = rows.row_data(t as usize) {
+                row.peak = NO_PEAK;
+                rows.set_row_data(t as usize, row);
+            }
+        });
+    }
+    {
         let c = controls.clone();
         window.on_device_param(move |t, d, i, n| {
             let (t, d, i) = (t as usize, d as usize, i as usize);
@@ -1823,12 +1862,18 @@ fn ui(
                 if let Some(mut row) = tracks.row_data(t) {
                     let progress = monitor.progress(t);
                     let stopping = monitor.stopping(t);
-                    let level = meter(row.level, monitor.take_peak(t));
+                    let [pl, pr] = monitor.take_peaks(t);
+                    let level = meter(row.level, pl);
+                    let level_r = meter(row.level_r, pr);
+                    let peak = peak_db(row.peak, pl.max(pr));
                     if changed {
                         row = TrackData {
                             progress: row.progress,
                             stopping: row.stopping,
                             level: row.level,
+                            level_r: row.level_r,
+                            peak: row.peak,
+                            cue: row.cue,
                             ..track_row(&controls, &plugins, t, Some(&row))
                         };
                     }
@@ -1836,10 +1881,14 @@ fn ui(
                         || (row.progress - progress).abs() > 0.002
                         || row.stopping != stopping
                         || (row.level - level).abs() > 0.005
+                        || (row.level_r - level_r).abs() > 0.005
+                        || (row.peak - peak).abs() > 0.05
                     {
                         row.progress = progress;
                         row.stopping = stopping;
                         row.level = level;
+                        row.level_r = level_r;
+                        row.peak = peak;
                         tracks.set_row_data(t, row);
                     }
                 }
@@ -1883,7 +1932,10 @@ fn ui(
                     &|t| monitor.arranged(t),
                 );
             }
-            w.set_main_level(meter(w.get_main_level(), monitor.take_main_peak()));
+            let [ml, mr] = monitor.take_main_peaks();
+            w.set_main_level(meter(w.get_main_level(), ml));
+            w.set_main_level_r(meter(w.get_main_level_r(), mr));
+            w.set_main_peak(peak_db(w.get_main_peak(), ml.max(mr)));
             let beat = monitor.beat();
             let bar = (beat / engine::QUANTUM).floor();
             let in_bar = beat.rem_euclid(engine::QUANTUM).floor();
@@ -2428,6 +2480,9 @@ fn track_row(
                     .is_some_and(devices::Settings::plays_notes)
         }),
         level: 0.0,
+        level_r: 0.0,
+        peak: old.map_or(NO_PEAK, |o| o.peak),
+        cue: old.is_some_and(|o| o.cue),
         volume,
         volume_text: control::fader_text(volume).into(),
         pan,
