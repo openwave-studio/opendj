@@ -4,7 +4,7 @@
 
 **[Download](https://opendj.app/download/)** · [Nightly build](https://github.com/openwave-studio/opendj/releases/tag/nightly) · [Website](https://opendj.app) · [User guide](https://opendj.app/docs/) · [Discord](https://discord.gg/Q628RYTCy) · [Discussions](https://github.com/openwave-studio/opendj/discussions)
 
-![openDJ](docs/screenshot.jpg)
+![openDJ mixing two tracks: sync, a filter sweep, a beat loop and a crossfade](docs/demo.gif)
 
 openDJ is in beta. The latest release is **v0.9.7**; v0.9.8 is next, and a nightly build comes out of `main` every night. Windows is a preview.
 
