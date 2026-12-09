@@ -151,7 +151,7 @@ drag the Session's **Main** (the header above its scene buttons) onto a deck.
 A deck can also play one Session track, such as your synth on deck 2 while
 deck 1 plays a track: drag the track's name onto the deck, or right-click
 it (hold it on a touch screen) and pick **Show on Deck**. Its header then
-shows the deck's number in the deck's colour; tap it to bring the track
+shows the deck's number on a dark badge; tap it to bring the track
 back. The track leaves the Session's mix and goes through the
 deck's channel. It stays in the Session, so its clips, devices and Push work
 as before. Its sends still feed the Session's reverb and delay.

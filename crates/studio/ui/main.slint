@@ -1241,6 +1241,18 @@ component Strip inherits Rectangle {
     }
 }
 
+// A filled play triangle.
+component PlayMark inherits Path {
+    width: 9px;
+    height: 10px;
+    viewbox-width: 9;
+    viewbox-height: 10;
+    commands: "M 0 0 L 9 5 L 0 10 Z";
+}
+
+// One clip slot, drawn like Live: a launch cell on the left with a
+// solid triangle (green while the clip plays), the clip in its track
+// colour, and a solid stop square in an empty slot.
 component ClipSlot inherits Rectangle {
     in property <SlotData> data;
     in property <bool> blink;
@@ -1251,54 +1263,55 @@ component ClipSlot inherits Rectangle {
     callback launch;
     // Double-click: the clip's notes (an empty slot gets a new clip).
     callback open;
+    property <bool> playing: data.state == SlotState.playing;
+    property <bool> queued: data.state == SlotState.queued;
+    property <bool> empty: data.state == SlotState.empty;
     background: recording ? Theme.recording
-        : data.state == SlotState.empty
-        ? (ta.has-hover ? Theme.slot-hover : Theme.slot)
-        : (data.state == SlotState.playing ? data.color : data.color.with-alpha(ta.has-hover ? 0.5 : 0.34));
-    border-width: data.state == SlotState.queued ? 1px : (selected ? 1px : 0px);
-    border-color: data.state == SlotState.queued
-        ? (blink ? Theme.queued : Theme.queued.with-alpha(0.25))
-        : Theme.text;
+        : empty ? (ta.has-hover ? Theme.slot-hover : Theme.slot)
+        : (ta.has-hover ? data.color.brighter(0.12) : data.color);
     clip: true;
-    if data.state == SlotState.playing && progress >= 0: Rectangle {
-        x: 0;
-        y: parent.height - 2px;
-        height: 2px;
-        width: parent.width * progress;
-        background: Theme.veil-strong;
-    }
     if recording: Text {
         x: 6px;
         text: "●";
         color: Theme.on-text;
         font-size: 10px;
     }
-    if data.state == SlotState.empty && !recording: Rectangle {
-        x: 6px;
-        width: 6px;
-        height: 6px;
-        border-width: 1px;
-        border-color: Theme.faint;
+    if empty && !recording: Rectangle {
+        x: 7px;
+        width: 9px;
+        height: 9px;
+        background: ta.has-hover ? Theme.faint.brighter(0.3) : Theme.faint;
     }
-    if data.state != SlotState.empty && !recording: HorizontalLayout {
-        padding-left: 6px;
-        padding-right: 6px;
-        spacing: 5px;
-        Text {
-            text: data.state == SlotState.playing ? "▶" : "▷";
-            color: data.state == SlotState.playing ? Theme.on-text : Theme.text;
-            font-size: 10px;
-            vertical-alignment: center;
-            width: 10px;
+    if !empty && !recording: Rectangle {
+        x: 0;
+        width: 24px;
+        background: playing ? Theme.on-text : Theme.on-text.with-alpha(0.22);
+        PlayMark {
+            fill: playing ? Theme.playing
+                : queued ? (blink ? Theme.queued : Theme.queued.with-alpha(0.35))
+                : Theme.on-text.with-alpha(0.7);
         }
-        Text {
-            text: data.name;
-            color: data.state == SlotState.playing ? Theme.on-text : Theme.text;
-            font-size: 11px;
-            font-weight: data.state == SlotState.playing ? 700 : 500;
-            vertical-alignment: center;
-            overflow: elide;
-        }
+    }
+    if !empty && !recording: Text {
+        x: 30px;
+        width: parent.width - 34px;
+        text: data.name;
+        color: Theme.on-text;
+        font-size: 11px;
+        font-weight: playing ? 700 : 500;
+        vertical-alignment: center;
+        overflow: elide;
+    }
+    if playing && progress >= 0: Rectangle {
+        x: 24px;
+        y: parent.height - 2px;
+        height: 2px;
+        width: (parent.width - 24px) * clamp(progress, 0, 1);
+        background: Theme.veil-strong;
+    }
+    if queued || selected: Rectangle {
+        border-width: 1px;
+        border-color: queued ? (blink ? Theme.queued : Theme.queued.with-alpha(0.25)) : Theme.text;
     }
     ta := TouchArea {
         clicked => { root.launch(); }
@@ -3016,7 +3029,7 @@ export component AppWindow inherits Window {
                                     overflow: elide;
                                     horizontal-stretch: 1;
                                 }
-                                Text { text: t.kind; color: Theme.on-text-dim; font-size: 9px; font-weight: 700; vertical-alignment: center; }
+                                if t.kind != "MIDI": Text { text: t.kind; color: Theme.on-text-dim; font-size: 9px; font-weight: 700; vertical-alignment: center; }
                             }
                             TouchArea { clicked => { root.select(i, selected-scene); } }
                         }

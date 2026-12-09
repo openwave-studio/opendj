@@ -344,51 +344,65 @@ component TrackDrop inherits DropArea {
     }
 }
 
+// A filled play triangle.
+component PlayMark inherits Path {
+    width: 9px;
+    height: 10px;
+    viewbox-width: 9;
+    viewbox-height: 10;
+    commands: "M 0 0 L 9 5 L 0 10 Z";
+}
+
+// One clip slot, drawn like Live: a launch cell on the left with a
+// solid triangle (green while the clip plays), the clip in its track
+// colour, and a solid stop square in an empty slot.
 component ClipSlot inherits Rectangle {
     in property <SessionSlot> slot;
     in property <color> tint;
     in property <float> progress: -1;
     callback launch;
     property <bool> playing: slot.state == 3;
+    property <bool> queued: slot.state == 2;
     background: slot.state == 0
         ? (ta.has-hover ? Look.slot-hover : Look.slot)
-        : (playing ? tint : tint.with-alpha(ta.has-hover ? 0.5 : 0.34));
-    border-width: slot.state == 2 ? 1px : 0px;
-    border-color: SessionUi.blink ? Look.queued : Look.queued.with-alpha(0.25);
+        : (ta.has-hover ? tint.brighter(0.12) : tint);
     clip: true;
-    if playing && progress >= 0: Rectangle {
+    if slot.state == 0: Rectangle {
+        x: 7px;
+        width: 9px;
+        height: 9px;
+        background: ta.has-hover ? Look.faint.brighter(0.3) : Look.faint;
+    }
+    if slot.state != 0: Rectangle {
         x: 0;
+        width: 24px;
+        background: playing ? Look.ink : Look.ink.with-alpha(0.22);
+        PlayMark {
+            fill: playing ? Theme.session-meter-low
+                : queued ? (SessionUi.blink ? Look.queued : Look.queued.with-alpha(0.35))
+                : Look.ink.with-alpha(0.7);
+        }
+    }
+    if slot.state != 0: Text {
+        x: 30px;
+        width: parent.width - 34px;
+        text: slot.name;
+        color: Look.ink;
+        font-size: 11px;
+        font-weight: playing ? 700 : 500;
+        vertical-alignment: center;
+        overflow: elide;
+    }
+    if playing && progress >= 0: Rectangle {
+        x: 24px;
         y: parent.height - 2px;
         height: 2px;
-        width: parent.width * clamp(progress, 0, 1);
+        width: (parent.width - 24px) * clamp(progress, 0, 1);
         background: Theme.session-progress;
     }
-    if slot.state == 0: Rectangle {
-        x: 6px;
-        width: 6px;
-        height: 6px;
+    if queued: Rectangle {
         border-width: 1px;
-        border-color: Look.faint;
-    }
-    if slot.state != 0: HorizontalLayout {
-        padding-left: 6px;
-        padding-right: 6px;
-        spacing: 5px;
-        Text {
-            text: playing ? "▶" : "▷";
-            color: playing ? Look.ink : Theme.text;
-            font-size: 10px;
-            vertical-alignment: center;
-            width: 10px;
-        }
-        Text {
-            text: slot.name;
-            color: playing ? Look.ink : Theme.text;
-            font-size: 11px;
-            font-weight: playing ? 700 : 500;
-            vertical-alignment: center;
-            overflow: elide;
-        }
+        border-color: SessionUi.blink ? Look.queued : Look.queued.with-alpha(0.25);
     }
     ta := TouchArea { clicked => { root.launch(); } }
 }
@@ -879,7 +893,7 @@ export component SessionGrid inherits Rectangle {
     property <length> main: 100px;
     property <length> gap: 2px;
     // The name row, and the track's devices under it.
-    property <length> head: 38px;
+    property <length> head: 28px;
     // Where the track menu opens, and for which track.
     property <int> menu-track: -1;
     property <length> menu-x;
@@ -980,26 +994,11 @@ export component SessionGrid inherits Rectangle {
                     border-width: 2px;
                     border-color: Look.ink;
                 }
-                // Its devices, in signal order.
-                Rectangle {
-                    y: 22px;
-                    height: parent.height - 22px;
-                    background: Theme.session-tag;
-                    Text {
-                        x: 6px;
-                        width: parent.width - (t.deck > 0 ? 44px : 12px);
-                        text: t.devices != "" ? t.devices : "Drop devices here";
-                        color: t.devices != "" ? Look.ink : Look.ink.with-alpha(0.6);
-                        font-size: 10px;
-                        vertical-alignment: center;
-                        overflow: elide;
-                    }
-                }
                 HorizontalLayout {
                     y: 0;
-                    height: 22px;
+                    height: parent.height;
                     padding-left: 6px;
-                    padding-right: 6px;
+                    padding-right: t.deck > 0 ? 36px : 6px;
                     spacing: 5px;
                     Text {
                         text: (i + 1) + " " + t.name;
@@ -1033,25 +1032,21 @@ export component SessionGrid inherits Rectangle {
                             title: t.stand-in != "" ? "Plays the " + t.stand-in : t.warning != "" ? t.warning : "Loading plug-ins";
                         }
                     }
-                    if t.deck == 0: Text { text: t.kind; color: Theme.session-kind; font-size: 9px; font-weight: 700; vertical-alignment: center; }
+                    if t.deck == 0 && t.kind != "MIDI": Text { text: t.kind; color: Theme.session-kind; font-size: 9px; font-weight: 700; vertical-alignment: center; }
                 }
-                // On a deck of its own: the deck's number in its colour, as
-                // the browser marks a track on a deck. A tap brings it back.
+                // On a deck of its own: the deck's number on a dark badge.
+                // A tap brings it back.
                 if t.deck > 0: Rectangle {
                     x: parent.width - self.width - 4px;
-                    y: 4px;
-                    width: 30px;
-                    height: parent.height - 8px;
+                    y: 3px;
+                    width: 28px;
+                    height: parent.height - 6px;
                     border-radius: Theme.corner(5px);
-                    background: Theme.deck-color(t.deck - 1);
-                    border-width: 1px;
-                    border-color: Theme.f-ffffff.with-alpha(0.35);
-                    drop-shadow-blur: 4px;
-                    drop-shadow-color: Theme.s-00000080;
+                    background: Look.ink.with-alpha(0.8);
                     Text {
                         text: t.deck;
                         color: Theme.f-ffffff;
-                        font-size: 16px;
+                        font-size: 14px;
                         font-weight: 800;
                         horizontal-alignment: center;
                         vertical-alignment: center;
@@ -1204,13 +1199,6 @@ export component SessionGrid inherits Rectangle {
                 color: Theme.text;
                 font-size: 12px;
                 font-weight: 700;
-            }
-            Text {
-                x: 6px;
-                y: parent.height - 16px;
-                text: "Drag onto a deck";
-                color: Look.dim;
-                font-size: 9px;
             }
             TipWatch { hovered: main-ta.has-hover; pressed: main-ta.pressed; title: "Drag onto a deck to play the Session there"; }
         }
