@@ -121,6 +121,15 @@ def schemas(table, style, base_list, studio_table):
             "previews": {"type": "array", "items": {"type": "string"},
                          "description": "Pictures inside the skin, each under 2 MB."},
             "options": {"type": "object"},
+            "fonts": {
+                "type": "object",
+                "description": "Font families from the skin's fonts/ folder (OFL or Apache licence only).",
+                "properties": {
+                    "ui": {"type": "string", "description": "The interface font's family."},
+                    "numbers": {"type": "string", "description": "The readouts' font family (BPM, times, pitch)."},
+                },
+                "additionalProperties": False,
+            },
         },
         "additionalProperties": False,
     }

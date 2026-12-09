@@ -130,7 +130,7 @@ component WaveSlider inherits HorizontalLayout {
         width: 40px;
         text: root.readout;
         color: Theme.text;
-        font-family: "Inter Tabular";
+        font-family: Theme.number-font;
         font-size: 12.5px;
         horizontal-alignment: right;
         vertical-alignment: center;
@@ -468,7 +468,7 @@ export component WaveHeightGrip inherits Rectangle {
         number := Text {
             text: dragging ? nearest(drag-height) : shown;
             color: Theme.text;
-            font-family: "Inter Tabular";
+            font-family: Theme.number-font;
             font-size: 14px;
             font-weight: 700;
         }

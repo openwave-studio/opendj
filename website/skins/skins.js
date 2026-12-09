@@ -6,6 +6,17 @@
 (() => {
   const $ = (s) => document.querySelector(s);
   const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+
+  // What a skin brings, for its page: colours and style always, then its
+  // icons, control faces and fonts (add-skin-assets).
+  const layers = (a) => {
+    const out = ["Colors", "Style"];
+    if (a?.icons?.length) out.push(`Icons (${a.icons.length})`);
+    if (a?.faces?.length) out.push(`Control faces (${a.faces.length})`);
+    const f = [a?.fonts?.ui, a?.fonts?.numbers].filter(Boolean);
+    if (f.length && a.fonts.files?.length) out.push(`Fonts (${[...new Set(f)].join(", ")})`);
+    return out.join(" · ");
+  };
   const page = document.body.dataset.page;
   const date = (iso) => (iso ? new Date(iso).toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" }) : "");
   const count = (n) => (n >= 1000 ? `${(n / 1000).toFixed(1)}K` : String(n || 0));
@@ -101,6 +112,8 @@
     }
     const s = d.skin;
     const latest = d.versions[0] || { warnings: [], schemes: [] };
+    const a = latest.assets;
+    const pics = Object.entries(a?.icon_pictures || {});
     document.title = `${s.name} · Skins · openDJ`;
     $("#title").textContent = s.name;
     const first = s.look[0] || {};
@@ -121,6 +134,7 @@
         <div class="sk-big" id="big">${preview(first)}</div>
         <div class="sk-thumbs">${s.look.map((x, i) => `<button type="button" data-i="${i}" aria-pressed="${i === 0}" title="${esc(x.name)}">${preview(x)}</button>`).join("")}</div>
         <div class="sk-box"><h4>Base colors <span class="muted small" id="pal-name">${esc(first.name || "")}</span></h4><div class="pal" id="pal"></div></div>
+        ${pics.length ? `<div class="sk-box"><h4>Icons <span class="muted small">${a.icons.length > pics.length ? `${pics.length} of ${a.icons.length}` : a.icons.length}</span></h4><div class="sk-icons">${pics.map(([n, svg]) => `<figure title="${esc(n)}"><img alt="" src="data:image/svg+xml,${esc(encodeURIComponent(svg))}"><figcaption>${esc(n)}</figcaption></figure>`).join("")}</div></div>` : ""}
         <div class="sk-box"><h4>Checks</h4><ul class="checks">${checks.join("")}</ul></div>
         ${s.description ? `<div class="sk-box"><h4>About</h4><p>${esc(s.description)}</p></div>` : ""}
       </div>
@@ -140,7 +154,7 @@
           <div><span>Downloads</span>${s.downloads}</div>
           <div><span>Works with</span>openDJ 1.0 and later</div>
           <div><span>Skin API</span>${latest.skin_api || 1}</div>
-          <div class="full"><span>Layers</span>Colors · Style</div>
+          <div class="full"><span>Layers</span>${esc(layers(a))}</div>
           <div class="full"><span>Licence</span>${esc(s.license)}</div>
           <div class="full"><span>Report a problem</span><form id="flag" class="flagc"><input name="reason" maxlength="500" required placeholder="What's wrong?"> <button class="link small">Send</button></form></div>
           ${own(d, user) ? `<div class="full"><span>Yours</span>Share a new version by uploading it with a higher version in skin.toml. <button class="link small" id="remove" type="button">Take it down</button></div>` : ""}
@@ -290,6 +304,7 @@
       const lines = [];
       if (report?.ok) {
         lines.push(`<li class="ok">✓ ${esc(report.name)} ${esc(report.version)} · ${report.schemes.length} scheme${report.schemes.length === 1 ? "" : "s"} · ${esc(report.license)}</li>`);
+        lines.push(`<li class="ok">✓ ${esc(layers(report.assets))}</li>`);
         for (const sc of report.schemes) lines.push(`<li>${preview(sc).replace('class="pv"', 'class="pv" style="width:180px;display:inline-grid"')} ${esc(sc.name)}</li>`);
       }
       for (const p of problems || []) lines.push(`<li class="err">✗ ${esc(p)}</li>`);

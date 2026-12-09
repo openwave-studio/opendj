@@ -147,6 +147,7 @@ pub fn refresh_tokens(app: &AppWindow) {
     let (icons, faces) = crate::skins::active_assets(light);
     crate::skin_icons::set(&app.global::<crate::Icons>(), &icons);
     crate::skin_icons::set_faces(&app.global::<crate::Faces>(), &faces);
+    crate::skin_fonts::set(&theme, crate::skins::active_fonts(light));
     opendj_skin::apply_theme!(theme, colors);
     let style = opendj_skin::resolve_style(&over.style);
     opendj_skin::apply_style!(theme, style);
@@ -192,6 +193,7 @@ pub fn paint(theme: &Theme) {
     theme.set_accent(look.accent);
     opendj_skin::apply_theme!(theme, look.colors);
     opendj_skin::apply_style!(theme, look.style);
+    crate::skin_fonts::paint(theme);
 }
 
 /// The look the phone remote pages follow: light or dark, and the accent
