@@ -123,6 +123,10 @@ fn controllers_dir() -> Option<PathBuf> {
     let _ = std::fs::remove_dir_all(&to);
     std::fs::create_dir_all(&to).ok()?;
     for file in controller_files() {
+        // Device files go in a `devices` folder, where mappings find them.
+        if let Some(dir) = to.join(file).parent() {
+            let _ = std::fs::create_dir_all(dir);
+        }
         if let Err(e) = std::fs::copy(from.join(file), to.join(file)) {
             eprintln!("controller file {file}: {e}");
         }
@@ -130,28 +134,40 @@ fn controllers_dir() -> Option<PathBuf> {
     Some(to)
 }
 
-/// The outputs for a device with `channels` channels: the master on 1-2,
-/// and with four or more (a controller's own sound card) the headphones
-/// on 3-4.
+/// The outputs for a device with `channels` channels, as picked in the
+/// AUDIO menu: the master on its pair and the headphones on theirs (on a
+/// controller's own four-channel sound card, 1-2 and 3-4 at first).
 fn audio_setup(channels: u16) -> AudioSetup {
+    let audio = settings::audio().fitted(channels);
     let mut setup = AudioSetup::default();
-    if channels >= 4 {
+    setup.routes[0].pair = audio.master;
+    if let Some(pair) = audio.phones {
         setup.routes.push(Route {
             role: Role::Headphones,
             device: String::new(),
-            pair: 1,
+            pair,
         });
     }
+    setup.buffer_frames = Some(settings::BUFFERS[audio.buffer]);
+    session::set_buffer(settings::BUFFERS[audio.buffer]);
     setup
 }
 
 /// What the AUDIO pill says for `channels`.
 fn outputs_text(channels: u16) -> String {
-    if channels >= 4 {
-        "Master 1-2 · Phones 3-4".into()
-    } else {
-        "Master 1-2 · no phones".into()
-    }
+    settings::audio().fitted(channels).text()
+}
+
+/// Shows the AUDIO menu's state: the output, its channels, the picks.
+fn show_audio(w: &AppWindow, channels: u16) {
+    let audio = settings::audio().fitted(channels);
+    w.set_outputs(outputs_text(channels).into());
+    w.set_phones(audio.phones.is_some());
+    w.set_audio_device(session::output_name().into());
+    w.set_audio_channels(channels as i32);
+    w.set_audio_master(audio.master as i32);
+    w.set_audio_phones(audio.phones.map_or(-1, i32::from));
+    w.set_audio_buffer(audio.buffer as i32);
 }
 
 /// Up to two letters for a cover tile: the artist's initials, else the
@@ -702,6 +718,9 @@ fn start_engine(registry: Arc<ControlRegistry>, setup: AudioSetup) -> AudioEngin
 fn main() -> Result<(), slint::PlatformError> {
     session::start();
     models::install();
+    // High-quality stems only when asked for (+ HQ on the Stems pads): on a
+    // tablet they take minutes of GPU and memory the decks need.
+    opendj_engine::separation::set_hq_auto(false);
     let mut channels = session::channels();
     let registry = ControlRegistry::new();
     let engine = Rc::new(start_engine(registry.clone(), audio_setup(channels)));
@@ -741,8 +760,22 @@ fn main() -> Result<(), slint::PlatformError> {
     show_effects(&window);
     let mut last_version = u64::MAX;
     window.set_can_pick_folder(folder::CAN_PICK);
-    window.set_outputs(outputs_text(channels).into());
-    window.set_phones(channels >= 4);
+    show_audio(&window, channels);
+    {
+        let (engine, window_weak) = (engine.clone(), window.as_weak());
+        window.on_audio_pick(move |master, phones, buffer| {
+            settings::set_audio(settings::Audio {
+                master: master.max(0) as u16,
+                phones: u16::try_from(phones).ok(),
+                buffer: buffer.max(0) as usize,
+            });
+            let channels = session::channels();
+            engine.set_outputs(&audio_setup(channels));
+            if let Some(w) = window_weak.upgrade() {
+                show_audio(&w, channels);
+            }
+        });
+    }
 
     let state = Rc::new(RefCell::new(State {
         tracks: Vec::new(),
@@ -1027,8 +1060,7 @@ fn main() -> Result<(), slint::PlatformError> {
                         channels = now_channels;
                         engine.set_outputs(&audio_setup(channels));
                     }
-                    w.set_outputs(outputs_text(channels).into());
-                    w.set_phones(channels >= 4);
+                    show_audio(&w, channels);
                     session::keep_awake();
                 }
 
@@ -1200,5 +1232,22 @@ mod tests {
         for f in files {
             assert!(res.join(f).is_file(), "{f} is in res/controllers");
         }
+    }
+
+    /// The Xone:K2's mapping (format 2) finds its device file where the
+    /// app copies the files, as the iPad build bundles them.
+    #[test]
+    fn the_k2_mapping_finds_its_device_file() {
+        let res = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../res/controllers");
+        let dir = std::env::temp_dir().join(format!("tablet-controllers-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        for f in controller_files() {
+            std::fs::create_dir_all(dir.join(f).parent().unwrap()).unwrap();
+            std::fs::copy(res.join(f), dir.join(f)).unwrap();
+        }
+        let k2 = dir.join("Allen and Heath Xone K2 - 2 Decks.opendj-mapping");
+        let read = opendj_controllers::format::OpenDjMapping::read(&k2);
+        let _ = std::fs::remove_dir_all(&dir);
+        assert!(read.is_ok(), "{:?}", read.err());
     }
 }
