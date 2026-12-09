@@ -71,6 +71,7 @@
 - [x] 2.57 Chorus-Ensemble, Phaser-Flanger and Redux on openDJ's Chorus, Phaser, Flanger and Bitcrusher; Auto Pan and Beat Repeat on the song's beat; read from the set
 - [x] 2.58 FM: openDJ FM (six operators, the DX7's 32 algorithms, 96 factory sounds, eight macros) as a built-in instrument, and Live's Operator opened on it (oscillators, envelopes, tuning, feedback and algorithm carried over)
 - [ ] 2.59 Hear the sidechain, Glue Compressor, the effects above, FM and opened Operator sets on macOS
+- [x] 2.60 MIDI Effect Racks (the fourth rack, beside Audio Effect, Instrument and Drum): chains of MIDI effects side by side, their notes merged, eight macros, read from the set; a ready-made Scale · Chord · Arp rack in the browser
 
 ## 3. Clip editing
 

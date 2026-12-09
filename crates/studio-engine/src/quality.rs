@@ -131,7 +131,8 @@ fn info(name: &str, s: Settings) -> crate::clip::DeviceInfo {
 /// Racks come empty from the catalog; checked with chains in them: an
 /// effect rack with a reverb, a delay into a saturator and a utility; an
 /// instrument rack split across the keys; a drum rack whose hats choke
-/// each other.
+/// each other; a MIDI effect rack with a chord into a scale beside an
+/// arpeggio and an empty chain. A ready-made rack keeps its own.
 fn fill(s: &mut Settings) {
     use crate::rack::{Branch, Kind};
     let Settings::Rack(r) = s else {
@@ -147,6 +148,9 @@ fn fill(s: &mut Settings) {
         }
         return;
     };
+    if !r.branches.is_empty() {
+        return;
+    }
     let simpler = || {
         let mut s = fresh("Simpler");
         fill(&mut s);
@@ -171,6 +175,14 @@ fn fill(s: &mut Settings) {
                 r.branches.push(Branch {
                     devices,
                     keys,
+                    ..Default::default()
+                });
+            }
+        }
+        Kind::Midi => {
+            for chain in [vec!["Chord", "Scale"], vec!["Arpeggiator"], vec![]] {
+                r.branches.push(Branch {
+                    devices: chain.into_iter().map(|n| info(n, fresh(n))).collect(),
                     ..Default::default()
                 });
             }

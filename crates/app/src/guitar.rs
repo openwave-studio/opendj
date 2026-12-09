@@ -619,12 +619,30 @@ fn apply_rig(
     load_pedals(app, engine, state);
 }
 
-/// Shows PLAY (0) or TUNE (1); the tuner listens only on TUNE.
-fn set_view(app: &AppWindow, reg: &ControlRegistry, view: i32) {
+/// The deck's pages.
+const VIEW_LOOP: i32 = 1;
+const VIEW_TUNE: i32 = 2;
+
+/// Shows PLAY (0), LOOP (1) or TUNE (2): the tuner listens only on TUNE,
+/// and the looper gets its memory the first time LOOP shows.
+fn set_view(app: &AppWindow, engine: &AudioEngine, reg: &ControlRegistry, view: i32) {
     app.global::<GuitarUi>().set_view(view);
     if let Some(c) = reg.get(GROUP, "tuner") {
-        c.set_bool(view == 1);
+        c.set_bool(view == VIEW_TUNE);
     }
+    if view == VIEW_LOOP {
+        engine.guitar(0).enable_looper();
+    }
+}
+
+/// Where a saved loop goes: a Loops folder beside the recordings, named
+/// for the loop, its tempo and when.
+fn loop_path(dir: &Path, which: i32, bpm: f64, now: &str) -> PathBuf {
+    let letter = if which == 0 { "A" } else { "B" };
+    dir.join(format!(
+        "Guitar loop {letter} {} BPM {now}.wav",
+        (bpm * 10.0).round() / 10.0
+    ))
 }
 
 /// Puts the guitar on the instrument slot: the plugin and any hardware
@@ -638,7 +656,7 @@ fn load(app: &AppWindow, engine: &AudioEngine, reg: &ControlRegistry, state: &Rc
     if let Some(c) = reg.get(GROUP, "guitar") {
         c.set_bool(true);
     }
-    set_view(app, reg, 0);
+    set_view(app, engine, reg, 0);
     let saved = settings::load();
     let first = saved[KEY].is_null();
     let (device, rig) = {
@@ -792,11 +810,37 @@ pub fn install(app: &AppWindow, engine: Rc<AudioEngine>, reg: Arc<ControlRegistr
         show_setup(&app, &mut s);
     });
 
-    let (weak, r) = (app.as_weak(), reg.clone());
+    let (weak, e, r) = (app.as_weak(), engine.clone(), reg.clone());
     ui.on_set_view(move |v| {
         if let Some(app) = weak.upgrade() {
-            set_view(&app, &r, v);
+            set_view(&app, &e, &r, v);
         }
+    });
+
+    // SAVE WAV: the loop as heard, written off the UI thread.
+    let (weak, e, r) = (app.as_weak(), engine.clone(), reg.clone());
+    ui.on_save_loop(move |which| {
+        let guitar = e.guitar(0);
+        let bpm = r.get(GROUP, "loop_bpm").map_or(120.0, |c| c.get());
+        let dir = settings::recording()
+            .dir
+            .parent()
+            .map(|d| d.join("Loops"))
+            .unwrap_or_else(|| opendj_engine::recorder::default_dir().join("Loops"));
+        let now = chrono::Local::now().format("%Y-%m-%d %H.%M.%S").to_string();
+        let path = loop_path(&dir, which, bpm, &now);
+        let weak = weak.clone();
+        std::thread::spawn(move || {
+            let note = match guitar.save_loop(which.max(0) as usize, &path) {
+                Ok(_) => format!("Saved {}", path.display()),
+                Err(e) => format!("The loop wasn't saved: {e}"),
+            };
+            let _ = slint::invoke_from_event_loop(move || {
+                if let Some(app) = weak.upgrade() {
+                    app.global::<GuitarUi>().set_note(note.into());
+                }
+            });
+        });
     });
 
     // Rigs.
@@ -1056,6 +1100,15 @@ mod tests {
             ["cab"]
         );
         std::fs::remove_dir_all(&dir).ok();
+    }
+
+    #[test]
+    fn a_saved_loop_is_named_for_its_loop_and_tempo() {
+        let p = loop_path(Path::new("/m/Loops"), 1, 119.96, "2026-12-08 11.30.00");
+        assert_eq!(
+            p,
+            Path::new("/m/Loops/Guitar loop B 120 BPM 2026-12-08 11.30.00.wav")
+        );
     }
 
     #[test]

@@ -30,7 +30,7 @@ use std::time::Duration;
 use opendj_control::ControlRegistry;
 use opendj_engine::AudioEngine;
 use opendj_studio_engine::als;
-use opendj_studio_engine::clip::{Sound, Track, SCENES};
+use opendj_studio_engine::clip::{MidiFrom, Sound, Track, SCENES};
 use opendj_studio_engine::control::{pan_text, Controls, Mix, UNITY};
 use opendj_studio_engine::engine::{MidiOut, SlotState, Studio, Trash};
 use opendj_studio_engine::plugins::{Plugins, State};
@@ -330,9 +330,7 @@ pub fn install(app: &AppWindow, engine: Rc<AudioEngine>, registry: Arc<ControlRe
     ui.on_toggle_return_mute(|bus| with_running(|r| r.return_strip(bus, |l| l.mute = !l.mute)));
     ui.on_set_pan(|track, pan| {
         with_running(|r| {
-            let pan = pan.clamp(0.0, 1.0);
-            // Snaps to the centre near it.
-            let pan = if (pan - 0.5).abs() < 0.03 { 0.5 } else { pan };
+            let pan = snap_pan(pan);
             if let Some(t) = track_of(r, track) {
                 r.controls.set_mix(t, Mix::Pan, pan);
             }
@@ -353,6 +351,94 @@ pub fn install(app: &AppWindow, engine: Rc<AudioEngine>, registry: Arc<ControlRe
             }
         })
     });
+    // Cues add up too, as a DJ mixer's.
+    ui.on_toggle_cue(|track| {
+        with_running(|r| {
+            let Some(t) = track_of(r, track) else { return };
+            if let Some(mut lane) = r.lanes.row_data(t) {
+                lane.cue = !lane.cue;
+                r.controls.set_cue(t, lane.cue);
+                r.lanes.set_row_data(t, lane);
+            }
+        })
+    });
+    ui.on_set_input(|track, index| {
+        with_running(|r| {
+            let Some(t) = track_of(r, track) else { return };
+            let midi = r
+                .controls
+                .tracks()
+                .get(t)
+                .is_some_and(|i| i.sound != Sound::Audio);
+            if !midi {
+                return;
+            }
+            let from = if index == 0 {
+                MidiFrom::All
+            } else {
+                MidiFrom::None
+            };
+            r.controls.edit_io(t, |io| io.midi_from = from.clone());
+            if let Some(mut lane) = r.lanes.row_data(t) {
+                lane.input = input_text(true, &from).into();
+                r.lanes.set_row_data(t, lane);
+            }
+        })
+    });
+    let weak = app.as_weak();
+    ui.on_reset_peak(move |which| {
+        if which == -1 {
+            if let Some(app) = weak.upgrade() {
+                app.global::<SessionUi>().set_main_peak(NO_PEAK);
+            }
+            return;
+        }
+        with_running(|r| {
+            let (model, at) = match usize::try_from(which) {
+                Ok(t) => (&r.lanes, t),
+                Err(_) => (&r.returns, (-2 - which) as usize),
+            };
+            if let Some(mut lane) = model.row_data(at) {
+                lane.peak = NO_PEAK;
+                model.set_row_data(at, lane);
+            }
+        })
+    });
+    let weak = app.as_weak();
+    ui.on_set_main_pan(move |pan| {
+        let pan = snap_pan(pan);
+        with_running(|r| r.controls.set_main_pan(pan));
+        if let Some(app) = weak.upgrade() {
+            let ui = app.global::<SessionUi>();
+            ui.set_main_pan(pan);
+            ui.set_main_pan_text(pan_text(pan).into());
+        }
+    });
+    ui.on_set_return_pan(|bus, pan| {
+        let pan = snap_pan(pan);
+        with_running(|r| {
+            r.controls.set_return_pan(bus.max(0) as usize, pan);
+            if let Some(mut lane) = usize::try_from(bus)
+                .ok()
+                .and_then(|b| r.returns.row_data(b))
+            {
+                lane.pan = pan;
+                lane.pan_text = pan_text(pan).into();
+                r.returns.set_row_data(bus as usize, lane);
+            }
+        })
+    });
+    ui.on_mix_payload(crate::instruments::session_mix_payload);
+}
+
+/// A pan, snapped to the centre near it.
+fn snap_pan(pan: f32) -> f32 {
+    let pan = pan.clamp(0.0, 1.0);
+    if (pan - 0.5).abs() < 0.03 {
+        0.5
+    } else {
+        pan
+    }
 }
 
 /// The open set's controls (clips, mixer, devices, the selected track),
@@ -391,7 +477,43 @@ fn lane_of(t: &Track, i: usize) -> SessionTrack {
         solo: t.solo,
         send_a: t.sends[0],
         send_b: t.sends[1],
+        peak: NO_PEAK,
+        input: input_text(t.sound != Sound::Audio, &t.io.midi_from).into(),
+        inputs: input_choices(t.sound != Sound::Audio),
         ..SessionTrack::default()
+    }
+}
+
+/// A strip's peak before anything played.
+const NO_PEAK: f32 = -200.0;
+
+/// What the input picker says a track listens to.
+fn input_text(midi: bool, from: &MidiFrom) -> String {
+    match from {
+        _ if !midi => "No input".into(),
+        MidiFrom::All => "All MIDI".into(),
+        MidiFrom::Port(name) => name.clone(),
+        MidiFrom::None => "No input".into(),
+    }
+}
+
+/// The input picker's choices: a MIDI track plays the MIDI keyboards (while
+/// it is the picked track) or nothing. An audio track takes no input yet.
+fn input_choices(midi: bool) -> ModelRc<SharedString> {
+    let choices: Vec<SharedString> = if midi {
+        vec!["All MIDI".into(), "No input".into()]
+    } else {
+        vec!["No input".into()]
+    };
+    ModelRc::new(VecModel::from(choices))
+}
+
+/// A peak in dB, louder of the last one and `peak` (linear).
+fn peak_db(last: f32, peak: f32) -> f32 {
+    if peak > 0.0 {
+        last.max(20.0 * peak.log10())
+    } else {
+        last
     }
 }
 
@@ -1174,6 +1296,8 @@ fn start(app: &AppWindow, opened: Opened, rate: f64) {
                 color: color(RETURN_COLOR),
                 volume: UNITY,
                 pan: 0.5,
+                pan_text: pan_text(0.5).into(),
+                peak: NO_PEAK,
                 ..SessionTrack::default()
             })
             .collect()
@@ -1233,6 +1357,10 @@ fn start(app: &AppWindow, opened: Opened, rate: f64) {
     ui.set_scenes(scenes as i32);
     ui.set_main_volume(main_volume);
     ui.set_main_level(0.0);
+    ui.set_main_level_r(0.0);
+    ui.set_main_peak(NO_PEAK);
+    ui.set_main_pan(0.5);
+    ui.set_main_pan_text(pan_text(0.5).into());
     ui.set_tracks(ModelRc::from(lanes.clone()));
     ui.set_slots(ModelRc::from(slots.clone()));
     ui.set_returns(ModelRc::from(return_lanes.clone()));
@@ -1369,10 +1497,14 @@ fn tick(app: &AppWindow) {
                 continue;
             };
             let progress = m.progress(t);
-            let level = meter(lane.level, m.take_peak(t));
+            let [pl, pr] = m.take_peaks(t);
+            let (level, level_r) = (meter(lane.level, pl), meter(lane.level_r, pr));
+            let peak = peak_db(lane.peak, pl.max(pr));
             let stopping = m.stopping(t);
             let mut dirty = (lane.progress - progress).abs() > 0.002
                 || (lane.level - level).abs() > 0.002
+                || (lane.level_r - level_r).abs() > 0.002
+                || (lane.peak - peak).abs() > 0.05
                 || lane.stopping != stopping;
             if changed {
                 let (volume, pan) = (c.mix(t, Mix::Volume), c.mix(t, Mix::Pan));
@@ -1417,6 +1549,8 @@ fn tick(app: &AppWindow) {
             if dirty {
                 lane.progress = progress;
                 lane.level = level;
+                lane.level_r = level_r;
+                lane.peak = peak;
                 lane.stopping = stopping;
                 r.lanes.set_row_data(t, lane);
             }
@@ -1442,7 +1576,8 @@ fn tick(app: &AppWindow) {
         let midi = c
             .tracks()
             .get(picked)
-            .is_some_and(|t| t.sound != Sound::Audio);
+            .is_some_and(|t| t.sound != Sound::Audio)
+            && c.io(picked).midi_from != MidiFrom::None;
         r.decks.sync(&c, r.tracks);
         let keys = if ui.get_shown() && midi {
             Some(picked)
@@ -1461,9 +1596,13 @@ fn tick(app: &AppWindow) {
             let Some(mut lane) = r.returns.row_data(b) else {
                 continue;
             };
-            let level = meter(lane.level, m.take_return_peak(b));
-            if (lane.level - level).abs() > 0.002 {
+            let p = m.take_return_peak(b);
+            let level = meter(lane.level, p);
+            let peak = peak_db(lane.peak, p);
+            if (lane.level - level).abs() > 0.002 || (lane.peak - peak).abs() > 0.05 {
                 lane.level = level;
+                lane.level_r = level;
+                lane.peak = peak;
                 r.returns.set_row_data(b, lane);
             }
         }
@@ -1473,7 +1612,10 @@ fn tick(app: &AppWindow) {
         }
         ui.set_playing(m.playing());
         ui.set_blink(m.beat().rem_euclid(1.0) < 0.5);
-        ui.set_main_level(meter(ui.get_main_level(), m.take_main_peak()));
+        let [ml, mr] = m.take_main_peaks();
+        ui.set_main_level(meter(ui.get_main_level(), ml));
+        ui.set_main_level_r(meter(ui.get_main_level_r(), mr));
+        ui.set_main_peak(peak_db(ui.get_main_peak(), ml.max(mr)));
     });
 }
 

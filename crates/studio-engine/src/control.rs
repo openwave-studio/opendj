@@ -1987,6 +1987,28 @@ impl Controls {
         self.bump();
     }
 
+    /// The main mix's pan, 0 (left) to 1 (right).
+    pub fn set_main_pan(&self, pan: f32) {
+        self.send(Command::MainPan(pan.clamp(0.0, 1.0)));
+        self.bump();
+    }
+
+    /// Return `bus`'s pan, 0 (left) to 1 (right).
+    pub fn set_return_pan(&self, bus: usize, pan: f32) {
+        self.send(Command::ReturnPan {
+            bus,
+            pan: pan.clamp(0.0, 1.0),
+        });
+        self.bump();
+    }
+
+    /// Plays track `track` in the headphones (before its fader and mute),
+    /// or stops.
+    pub fn set_cue(&self, track: usize, on: bool) {
+        self.send(Command::Cue { track, on });
+        self.bump();
+    }
+
     // ----------------------------------------------------- instruments
 
     pub fn param(&self, track: usize, index: usize) -> f32 {
