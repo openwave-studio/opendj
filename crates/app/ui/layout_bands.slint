@@ -1,0 +1,19 @@
+// The window's rows, "bands", and their order (see the skin-layouts spec).
+// main.slint places each band by its position here; layout_bands.rs fills
+// it. Kinds: 0 top bar, 1 waveforms, 2 decks (with the mixer), 3 FX bar,
+// 4 tools (grid editor or Stems bar), 5 library (with the Live Bar, the
+// footer and Player's bar).
+export global Layout {
+    // order[kind] is that band's position, top first: every kind once.
+    in property <[int]> order: [0, 1, 2, 3, 4, 5];
+}
+
+// The deck parts' styles a layout picks (layouts.rs fills them from a skin
+// layout's [deck] and [mixer]; the built-in layouts keep the defaults).
+export global LayoutStyle {
+    // Hot cue pads: 0 tiles (a name or time over a colour line), 1 bars
+    // (solid in the cue's colour).
+    in property <int> pads: 0;
+    // Pads show a cue's time when it has no name.
+    in property <bool> pad-times: true;
+}

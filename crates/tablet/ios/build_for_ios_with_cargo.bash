@@ -45,7 +45,9 @@ rm -rf "$MAPPINGS"
 mkdir -p "$MAPPINGS"
 grep -v '^#' "$SRCROOT/../controllers.txt" | while IFS= read -r FILE; do
     if [[ -n "$FILE" ]]; then
-        cp "$SRCROOT/../../../res/controllers/$FILE" "$MAPPINGS/"
+        # Keeping its folder (devices/...).
+        mkdir -p "$(dirname "$MAPPINGS/$FILE")"
+        cp "$SRCROOT/../../../res/controllers/$FILE" "$MAPPINGS/$FILE"
     fi
 done
 

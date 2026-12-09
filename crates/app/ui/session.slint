@@ -77,6 +77,8 @@ export struct SessionDevice {
     on: bool,
     // A plug-in: it has a window of its own.
     plugin: bool,
+    // The file an Amp or Cab plays, or what to pick ("" for other devices).
+    file: string,
     // Loading, missing, failed: why it doesn't play as saved.
     note: string,
     knobs: [SessionKnob],
@@ -1793,6 +1795,30 @@ component DeviceCard inherits Rectangle {
                             vertical-alignment: center;
                         }
                     }
+                }
+            }
+            // An Amp's capture or a Cab's impulse response: click to pick
+            // another.
+            if device.file != "": VerticalLayout {
+                alignment: center;
+                Rectangle {
+                    height: 14px;
+                    max-width: 90px;
+                    border-radius: Theme.corner(3px);
+                    background: fta.has-hover ? Look.select : Theme.scrim;
+                    HorizontalLayout {
+                        padding-left: 4px;
+                        padding-right: 4px;
+                        Text {
+                            text: device.file;
+                            color: Theme.text.with-alpha(0.85);
+                            font-size: 9px;
+                            font-weight: 700;
+                            vertical-alignment: center;
+                            overflow: elide;
+                        }
+                    }
+                    fta := TouchArea { mouse-cursor: pointer; clicked => { SessionUi.device-window(index); } }
                 }
             }
             // Opens the plug-in's own window: a box with an arrow out of it.

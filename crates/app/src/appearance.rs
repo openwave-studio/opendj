@@ -156,6 +156,8 @@ pub fn refresh_tokens(app: &AppWindow) {
         crate::wave_look::refresh(app);
         crate::waves::accent_changed();
     }
+    // The skin's layouts in the layout menu, and the one showing.
+    crate::layouts::refresh(app);
     let (icons, faces) = crate::skins::active_assets(light);
     crate::skin_icons::set(&app.global::<crate::Icons>(), &icons);
     crate::skin_icons::set_faces(&app.global::<crate::Faces>(), &faces);

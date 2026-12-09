@@ -692,6 +692,9 @@ component ReleaseButton inherits Rectangle {
 // FX sections of Pioneer controllers drive the same controls.
 component BeatFxSection inherits Rectangle {
     in property <bool> four;
+    // The BEAT FX tab, across the line over the bar: only right under the
+    // mixer (a skin layout can put the bar elsewhere).
+    in property <bool> tab: true;
     property <string> unit: "[EffectRack1_EffectUnit5]";
     property <string> fx: "[EffectRack1_EffectUnit5_Effect1]";
     // No box of its own: the same hairlines as the deck effects part it
@@ -720,7 +723,7 @@ component BeatFxSection inherits Rectangle {
             VerticalLayout { alignment: center; horizontal-stretch: 0; ReleaseButton { } }
         }
     }
-    if !four: Rectangle {
+    if !four && tab: Rectangle {
         x: (root.width - self.width) / 2;
         y: root.edge - self.height / 2;
         width: tab-text.preferred-width + 12px;
@@ -743,6 +746,9 @@ export component FxBar inherits Rectangle {
     // 4-Deck: decks 3 and 1 left of the Beat FX, 2 and 4 right of it, each
     // deck's effects stacked.
     in property <bool> four;
+    // Right under the decks and mixer, where the BEAT FX tab hangs from
+    // the mixer.
+    in property <bool> under-mixer: true;
     background: Theme.n-000000;
     height: four ? 96px : 72px;
     if !four: HorizontalLayout {
@@ -755,7 +761,7 @@ export component FxBar inherits Rectangle {
             preferred-width: 400px;
             for i in 3: FxCell { unit: 0; slot: i; tint: Theme.accent; }
         }
-        BeatFxSection { }
+        BeatFxSection { tab: root.under-mixer; }
         HorizontalLayout {
             spacing: 1px;
             horizontal-stretch: 1;

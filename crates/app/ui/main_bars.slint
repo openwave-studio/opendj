@@ -519,7 +519,7 @@ export component LayoutPill inherits Rectangle {
         padding-right: 14px;
         spacing: 8px;
         VerticalLayout { alignment: center; LayoutIcon { kind: layout == 3 ? 4 : layout == 4 ? 5 : layout; } }
-        Text { text: layout == 1 ? "Player" : layout == 2 ? "4-Deck" : layout == 3 ? "Prep" : layout == 4 ? "2-Deck Basic" : "2-Deck"; color: Theme.text; font-size: 13px; font-weight: 600; vertical-alignment: center; }
+        Text { text: LayoutsUi.current-name != "" ? LayoutsUi.current-name : layout == 1 ? "Player" : layout == 2 ? "4-Deck" : layout == 3 ? "Prep" : layout == 4 ? "2-Deck Basic" : "2-Deck"; color: Theme.text; font-size: 13px; font-weight: 600; vertical-alignment: center; }
     }
     ta := TouchArea {
         mouse-cursor: pointer;
@@ -556,10 +556,21 @@ export component LayoutPill inherits Rectangle {
             for e in LayoutsUi.menu: LayoutItem {
                 kind: e.layout == 3 ? 4 : e.layout == 4 ? 5 : e.layout;
                 text: e.name;
-                current: layout == e.layout;
+                current: LayoutsUi.current == e.layout;
                 picked => {
                     layout = e.layout;
                     changed-to(e.layout);
+                }
+            }
+            // The skin's layouts, each drawn as its base layout.
+            if LayoutsUi.skin-menu.length > 0: Rectangle { height: 9px; Rectangle { height: 1px; background: Theme.border; } }
+            for e in LayoutsUi.skin-menu: LayoutItem {
+                kind: e.base == 3 ? 4 : e.base == 4 ? 5 : e.base;
+                text: e.name;
+                current: LayoutsUi.current == e.layout;
+                picked => {
+                    menu.close();
+                    LayoutsUi.pick-skin(e.layout);
                 }
             }
             Rectangle { height: 9px; Rectangle { height: 1px; background: Theme.border; } }
@@ -583,7 +594,7 @@ export component LayoutPill inherits Rectangle {
 
 // Shows or hides the large scrolling waveforms above the decks: a
 // waveform icon, lit while they show. Hidden, the room goes to the browser.
-// A right-click opens their height and look.
+// The caret (or a right-click) opens their height and look.
 export component WaveformsButton inherits ViewSegment {
     in-out property <bool> on;
     // The highest step the window has room for now.
@@ -598,6 +609,7 @@ export component WaveformsButton inherits ViewSegment {
         changed-to(on);
     }
     right-clicked => { sizes.show(); }
+    pad: 8px;
     // A small waveform.
     VerticalLayout {
         alignment: center;
@@ -606,6 +618,22 @@ export component WaveformsButton inherits ViewSegment {
             height: 12px;
             source: Icons.waveform;
             colorize: root.ink;
+        }
+    }
+    // The caret at the pill's right end: the waveforms' height and look.
+    Rectangle {
+        width: 10px;
+        Image {
+            width: 7px;
+            height: 4px;
+            source: Icons.caret-down;
+            colorize: caret-ta.has-hover ? Theme.text : root.ink;
+        }
+        caret-ta := TouchArea {
+            x: -4px;
+            width: parent.width + 12px;
+            mouse-cursor: pointer;
+            clicked => { sizes.show(); }
         }
     }
     sizes := PopupWindow {
@@ -658,86 +686,40 @@ export component FxButton inherits ViewSegment {
     TourMark { id: "ui,fx_button"; }
 }
 
-// Shows or hides the slot under the FX bar: the Stems bar (2-Deck) or the
-// grid editor. The icon is the bar it holds (the mixer's stems drum, or
-// beat lines with the pencil), lit while it shows; the caret picks one
-// from a short list. Closed, it remembers the last pick. In 4-Deck
-// (`grid-only`) it is only the grid editor, with no caret.
-export component SlotButton inherits ViewSegment {
-    in property <bool> grid-only;
-    property <bool> grid: grid-only || GridEditorUi.shown || (!StemsUi.shown && StemsUi.last-grid);
-    lit: GridEditorUi.shown || (StemsUi.shown && !grid-only);
-    tip: grid ? "Grid editor" : "Stems bar";
-    pad: grid-only ? 10px : 8px;
-    function open(pick-grid: bool) {
-        StemsUi.last-grid = pick-grid;
-        if pick-grid {
-            GridEditorUi.shown = true;
+// Shows or hides the Stems bar under the FX bar (2-Deck only): the
+// mixer's stems drum, lit while it shows. It shares that slot with the
+// grid editor, so showing one hides the other.
+export component StemsButton inherits ViewSegment {
+    lit: StemsUi.shown && !GridEditorUi.shown;
+    tip: "Stems bar";
+    clicked => {
+        if root.lit {
+            StemsUi.shown = false;
         } else {
             GridEditorUi.shown = false;
             StemsUi.shown = true;
         }
     }
-    clicked => {
-        if grid-only {
-            GridEditorUi.shown = !GridEditorUi.shown;
-        } else if root.lit {
-            StemsUi.last-grid = GridEditorUi.shown;
-            GridEditorUi.shown = false;
-            StemsUi.shown = false;
-        } else {
-            open(StemsUi.last-grid);
-        }
-    }
-    right-clicked => { if !grid-only { menu.show(); } }
     VerticalLayout {
         alignment: center;
-        if grid: GridEditIcon { ink: root.ink; }
-        if !grid: ModeIcon { mode: 1; ink: root.ink; width: 16px; height: 16px; }
+        ModeIcon { mode: 1; ink: root.ink; width: 16px; height: 16px; }
     }
-    // The caret: a short list of the two bars.
-    if !grid-only: Rectangle {
-        width: 10px;
-        Image {
-            width: 7px;
-            height: 4px;
-            source: Icons.caret-down;
-            colorize: caret-ta.has-hover ? Theme.text : root.ink;
+}
+
+// Shows or hides the grid editor under the FX bar: beat lines with the
+// pencil, lit while it shows. In 2-Deck it takes the Stems bar's place.
+export component GridButton inherits ViewSegment {
+    lit: GridEditorUi.shown;
+    tip: "Grid editor";
+    clicked => {
+        if !GridEditorUi.shown {
+            StemsUi.shown = false;
         }
-        caret-ta := TouchArea {
-            x: -4px;
-            width: parent.width + 12px;
-            mouse-cursor: pointer;
-            clicked => { menu.show(); }
-        }
+        GridEditorUi.shown = !GridEditorUi.shown;
     }
-    menu := PopupWindow {
-        x: 0;
-        y: root.height + 6px;
-        width: 180px;
-        TitledList {
-            title: "Show";
-            stems-row := ListRow {
-                selected: !root.grid;
-                clicked => { root.open(false); menu.close(); }
-                HorizontalLayout {
-                    padding-left: 8px;
-                    spacing: 9px;
-                    VerticalLayout { alignment: center; ModeIcon { mode: 1; ink: stems-row.ink; width: 16px; height: 16px; } }
-                    Text { text: "Stems"; color: stems-row.ink; font-size: 13px; vertical-alignment: center; }
-                }
-            }
-            grid-row := ListRow {
-                selected: root.grid;
-                clicked => { root.open(true); menu.close(); }
-                HorizontalLayout {
-                    padding-left: 8px;
-                    spacing: 9px;
-                    VerticalLayout { alignment: center; GridEditIcon { ink: grid-row.ink; } }
-                    Text { text: "Grid Editor"; color: grid-row.ink; font-size: 13px; vertical-alignment: center; }
-                }
-            }
-        }
+    VerticalLayout {
+        alignment: center;
+        GridEditIcon { ink: root.ink; }
     }
 }
 

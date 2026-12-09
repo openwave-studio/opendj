@@ -87,7 +87,7 @@ impl Faces {
                 }
                 continue;
             };
-            let rows = device_rows(c, plugins, t);
+            let rows = device_rows(c, plugins, t, None);
             show_rows(&face.devices, &mut face.knobs, &face.rows, !moved, &rows);
             face.rows = rows;
             face.track = Some(t);
