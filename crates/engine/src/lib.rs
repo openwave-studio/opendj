@@ -547,6 +547,22 @@ impl AudioEngine {
         }
     }
 
+    /// Follows the values of instrument `n`'s parameters `ids` (up to 32;
+    /// empty stops), read by [`AudioEngine::instrument_watched`].
+    pub fn watch_instrument(&self, n: usize, ids: Vec<u32>) {
+        if let Some(p) = &self.plugins {
+            p.watch_instrument(n, ids);
+        }
+    }
+
+    /// The followed parameters' ids and values from 0 to 1 (-1 not read
+    /// yet).
+    pub fn instrument_watched(&self, n: usize) -> (Vec<u32>, Vec<f32>) {
+        self.plugins
+            .as_ref()
+            .map_or_else(Default::default, |p| p.instrument_watched(n))
+    }
+
     /// Sets all of the knob picks of the plugin instrument `n` plays at
     /// once; empty gives every knob back to the plugin's own choice.
     pub fn repick_instrument(&self, n: usize, picks: Vec<(usize, u32)>) -> Result<(), String> {
