@@ -86,7 +86,7 @@ export { RemixUi }
 export { BrowserFocus, BrowserPane }
 export { GuitarUi, HardwareUi, HwPreset, InstrumentSlotView, InstrumentsUi, SlotSwap, KnobLabel, LiveItem, ParamMatch, PresetItem, PresetUi, Theme, Controls, DeckActions, CueNames, SmartCuesUi, PhraseView, PhraseTip, PhraseBars, PhraseBlock, BeatCounter, BeatCount, GrooveUi, GrooveKit, GrooveGenre, GrooveName, AudioSettings, OutputRow, EffectList, FxRow, FxTag, FxGroup, KeyNotation, DeckInfo, Folder, TrackRow, SideRow, SideTab, SideTabs, RailOrder, BrowserPanels, TrackDrag, LibraryEdit, MoveTarget, SidelistUi, Choice, KeepGoingUi, UpNextUi, MenuListRow, MenuTag, StoreUi, StreamMatch, CatalogSearch, CatalogRow, WantedUi, FilesUi, AlbumsUi, AlbumTile, HealthUi, HealthCard, HealthStage, HealthLine, HealthArea, HealthHold, HealthStep, HealthChip, HealthReview, CleanupUi, CleanupRow, FixNamesUi, GenreRow, TagGroupCard, ListIssueRow, ListsUi, MatchUi, NotesUi, RequestRow, RequestsUi, BuyUi, BuyGroup, BuyRow, Preferences, PrefItem, ImportWizard, PluginErrors, StorageUi, StoragePart, ControllerEditor, EditorRow, EditorPart, EditorPanel, EditorOption, EditorSetting, UsbExport }
 
-import { ClockPill, FooterButton, FxButton, JogsButton, LayoutPill, MapBar, MasterPill, MicButton, OnAirButton, PadsButton, RecordButton, SlotButton, WaveformsButton } from "main_bars.slint";
+import { ClockPill, FooterButton, FxButton, JogsButton, LayoutPill, MapBar, MasterPill, MicButton, OnAirButton, PadsButton, RecordButton, StemsButton, GridButton, WaveformsButton } from "main_bars.slint";
 import { Waveform } from "wave_view.slint";
 import { Icons } from "icons.slint";
 export { MacroLanes } from "wave_view.slint";
@@ -833,18 +833,21 @@ export component AppWindow inherits Window {
                         LayoutPill { layout <=> root.layout; changed-to(l) => { layout-changed(l); } }
                         // Prep always shows its waveform and never the FX bar,
                         // so neither button is offered there.
-                        // One view pill: waveforms, FX bar, grid editor, then
-                        // pads and jogs where the layout has them.
+                        // One view pill: stems (2-Deck), grid editor, FX bar,
+                        // pads and jogs where the layout has them, then the
+                        // waveforms, whose caret closes the pill on the right.
                         if !player && layout != 3: SegmentPill {
-                            WaveformsButton { on <=> root.waveforms-visible; fits: wave-fits; changed-to(on) => { waveforms-visible-changed(on); } }
+                            if layout != 2: StemsButton { }
+                            if layout != 2: SegmentLine { }
+                            GridButton { }
                             SegmentLine { }
                             FxButton { on <=> root.fx-bar-visible; folded: fx-folded; unfold => { fx-unfold = true; } changed-to(on) => { fx-bar-visible-changed(on); } }
-                            SegmentLine { }
-                            SlotButton { grid-only: layout == 2; }
                             if layout == 2 || layout == 4: SegmentLine { }
                             if layout == 2 || layout == 4: PadsButton { on <=> root.pads-visible; folded: pads-folded; unfold => { pads-unfold = true; } changed-to(on) => { pads-visible-changed(on); } }
                             if layout == 4: SegmentLine { }
                             if layout == 4: JogsButton { on <=> root.jogs-visible; changed-to(on) => { jogs-visible-changed(on); } }
+                            SegmentLine { }
+                            WaveformsButton { on <=> root.waveforms-visible; fits: wave-fits; changed-to(on) => { waveforms-visible-changed(on); } }
                         }
                         if !player: Rectangle { horizontal-stretch: 1; }
                         // Between the pills, centred on the window (as the
