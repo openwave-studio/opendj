@@ -34,6 +34,9 @@ pub(super) struct Deck {
     pub(super) bpmlock_seen: u32,
     /// The `beats_mode` version last seen, likewise.
     pub(super) beats_mode_seen: u32,
+    /// The `beats_edit` version last seen: starting to edit a locked grid
+    /// unlocks it.
+    pub(super) beats_edit_seen: u32,
     /// The metronome: the last grid beat it passed, and the click playing
     /// (samples into it, and its pitch).
     pub(super) metronome_beat: f64,
@@ -541,6 +544,14 @@ impl Deck {
             let on = self.c.bpmlock.get_bool();
             if on != track.info.grid_locked {
                 self.grid_edit = Some((GridEdit::Lock(on), self.seconds()));
+            }
+        }
+        // The pencil or G on a locked grid: the DJ means to edit it, so it
+        // unlocks rather than staying shut.
+        if self.c.beats_edit.version() != self.beats_edit_seen {
+            self.beats_edit_seen = self.c.beats_edit.version();
+            if self.c.beats_edit.get_bool() && track.info.grid_locked {
+                self.grid_edit = Some((GridEdit::Lock(false), self.seconds()));
             }
         }
         if self.c.beats_mode.version() != self.beats_mode_seen {
