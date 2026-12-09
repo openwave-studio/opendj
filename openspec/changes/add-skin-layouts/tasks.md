@@ -3,7 +3,7 @@
 ## 1. Bands
 
 - [x] 1.1 The built-in 2-Deck layout drawn from a bands model (`Layout` global), with no visible change; screenshots before and after
-- [ ] 1.2 The other built-in layouts on the same model
+- [x] 1.2 The other built-in layouts on the same model
 
 ## 2. Layout files
 
