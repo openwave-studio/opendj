@@ -788,11 +788,32 @@ pub fn parse_scheme_in(
                     }
                 }
             }
+            "waveform" => {
+                for (n, v) in v.as_table().into_iter().flatten() {
+                    let line = at(Some("waveform"), n);
+                    if !WAVEFORM_BANDS.contains(&n.as_str()) {
+                        w.push((
+                            line,
+                            format!("unknown waveform colour {n} (low, mid or high)"),
+                        ));
+                        continue;
+                    }
+                    match v.as_str().and_then(parse_color) {
+                        Some(c) => {
+                            over.waveform.insert(n.clone(), c);
+                        }
+                        None => w.push((line, format!("{n}: not a #rrggbb colour"))),
+                    }
+                }
+            }
             other => w.push((at(None, other), format!("unknown field {other}"))),
         }
     }
     Ok((Scheme { name, light, over }, w))
 }
+
+/// The waveform band colours a scheme's `[waveform]` can set.
+pub const WAVEFORM_BANDS: [&str; 3] = ["low", "mid", "high"];
 
 fn hex(c: slint::Color) -> String {
     let s = format!("#{:02x}{:02x}{:02x}", c.red(), c.green(), c.blue());
@@ -827,6 +848,20 @@ pub fn scheme_text(name: &str, light: bool, colors: &[slint::Color], style: &[f3
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn scheme_waveform_colours() {
+        let text =
+            "name = \"W\"\n[waveform]\nlow = \"#0050e0\"\nhigh = \"#ffffff\"\ntop = \"#000000\"\n";
+        let (sc, w) = crate::parse_scheme(text, false).unwrap();
+        assert_eq!(sc.over.waveform.len(), 2);
+        assert_eq!(
+            sc.over.waveform["low"],
+            slint::Color::from_rgb_u8(0x00, 0x50, 0xe0)
+        );
+        assert_eq!(w.len(), 1, "{w:?}");
+        assert!(w[0].1.contains("top"));
+    }
+
     #[test]
     fn a_copy_reads_back_as_the_same_look() {
         for light in [false, true] {

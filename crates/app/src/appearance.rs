@@ -144,6 +144,18 @@ pub fn refresh_tokens(app: &AppWindow) {
     let mut colors = opendj_skin::resolve_with(opendj_skin::builtin(), light, rgb(v), &over);
     opendj_skin::adjust(&mut colors, &tweak);
     crate::skins::set_current(&colors);
+    let wave: Vec<(String, u32)> = over
+        .waveform
+        .iter()
+        .map(|(n, c)| {
+            let v = ((c.red() as u32) << 16) | ((c.green() as u32) << 8) | c.blue() as u32;
+            (n.clone(), v)
+        })
+        .collect();
+    if crate::wave_look::set_skin_colours(crate::skins::active_skin_id(light).as_deref(), &wave) {
+        crate::wave_look::refresh(app);
+        crate::waves::accent_changed();
+    }
     let (icons, faces) = crate::skins::active_assets(light);
     crate::skin_icons::set(&app.global::<crate::Icons>(), &icons);
     crate::skin_icons::set_faces(&app.global::<crate::Faces>(), &faces);

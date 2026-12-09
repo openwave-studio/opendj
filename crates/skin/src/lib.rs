@@ -24,7 +24,7 @@ pub use check::{
 pub use pack::{
     bundled, bundled_files, bundled_for, changed_at, load, load_zip_bytes, parse_scheme,
     parse_scheme_in, scan, scan_with, scheme_text, ScanCache, Scheme, Skin, EXTENSION, FACES,
-    MAX_FONT, MAX_ZIP, SKIN_API,
+    MAX_FONT, MAX_ZIP, SKIN_API, WAVEFORM_BANDS,
 };
 pub use style::{builtin_style, parse_style, resolve_style, STYLE_NAMES};
 pub use tweaks::{adjust, parse_tweaks, tweaks_text, value_text, Tweak, Tweaks, BUILTIN_ID};
