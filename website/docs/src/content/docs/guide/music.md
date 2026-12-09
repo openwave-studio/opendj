@@ -328,8 +328,12 @@ labels** in the drop-down on the waveforms button.
 
 **Lock** (key **L** in Prep) keeps a grid as it is: a locked grid can't be edited,
 and analysing the track again leaves it alone. Grids imported from another
-app come in locked; **Unlock** in the Edit Grid popover frees one.
-**Reset** throws away your edits or the imported grid and uses openDJ's own. A detected grid that fits the beats poorly says **Check
+app come in locked (from Mixxx, only the ones you locked there); **Unlock**
+in the Edit Grid popover frees one, and so does starting to edit it.
+**Reset** throws away your edits or the imported grid and uses openDJ's own.
+For many tracks at once, right-click them and pick **Grid › Use openDJ's
+Grid**: openDJ analyses them again and replaces imported or edited grids
+with its own, locked so the next import sync leaves them alone. A detected grid that fits the beats poorly says **Check
 by ear** in the Edit Grid popover.
 
 To check a grid by ear, turn on the click (key **M** in Prep): the deck
@@ -376,7 +380,9 @@ pencil opened it, and Prep shows deck 1's. At each outer edge are the grid
   one a little earlier or later: the beats either side stretch to meet it.
 - **Grid**: **Set** puts a beat at the play line, **Clear** takes the grid
   away (for a track with no steady beat; Undo or **Reset** brings it back),
-  and the arrows nudge the whole grid a little earlier or later.
+  the arrows nudge the whole grid a little earlier or later, and **½**
+  between them moves it half a beat, for a grid sitting on the off-beat
+  hats instead of the kick.
 
 Point at a button to see what it does, and its key.
 
