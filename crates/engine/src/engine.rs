@@ -2129,7 +2129,8 @@ impl Engine {
 
     /// Stops every playing deck, where it is.
     pub(crate) fn pause_decks(&mut self) {
-        for d in &self.decks {
+        for d in &mut self.decks {
+            d.previewing = None;
             d.c.play.set_bool(false);
         }
     }
@@ -3552,6 +3553,7 @@ impl Engine {
                 d.declick = None;
             }
             if ended[i] {
+                d.previewing = None;
                 d.c.play.set_bool(false);
             }
             // Paused with a track: play blinks, as on Pioneer players.
