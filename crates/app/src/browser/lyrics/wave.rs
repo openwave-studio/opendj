@@ -153,18 +153,31 @@ pub(super) fn spans(words: &[Word]) -> Vec<WaveSpan> {
 /// pixels a second, and how wide its box is in pixels. Each box runs for
 /// as long as the word is sung, so a held word shows long, but never
 /// narrower than its text. A word starts at its own time, or just after the
-/// box before when that one would overlap it; never earlier.
+/// text before when that one would overlap it; never earlier.
 pub(super) fn pack(words: &[Word], per_second: f32) -> Vec<(f32, f32)> {
     let per_second = per_second.max(0.01);
+    // Where each word starts: only the text needs room.
     let mut free = f32::MIN;
-    words
+    let at: Vec<f32> = words
         .iter()
         .map(|w| {
             let gap = if w.first { LINE_GAP } else { WORD_GAP };
             let at = w.start.max(free + gap / per_second);
-            let width = w.w.max(((w.end - at) * per_second).round());
-            free = at + width / per_second;
-            (at, width)
+            free = at + w.w / per_second;
+            at
+        })
+        .collect();
+    // Each box then runs on while the word is sung, up to just before the
+    // next word's box.
+    at.iter()
+        .enumerate()
+        .map(|(i, &a)| {
+            let w = &words[i];
+            let sung = (w.end - a) * per_second;
+            let room = at
+                .get(i + 1)
+                .map_or(f32::MAX, |n| (n - a) * per_second - 2.0);
+            (a, w.w.max(sung.min(room).round()))
         })
         .collect()
 }
