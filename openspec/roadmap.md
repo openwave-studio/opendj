@@ -194,6 +194,7 @@ Released so far: v0.1.0 and v0.2.0 (2026-10-15, 2026-10-20) and v0.3.0 (prepared
 - [add-fm-synth](changes/add-fm-synth/proposal.md) (a built-in FM instrument on `mi-plaits-dsp`'s DX7-compatible voice: 8 voices, eight macros instead of an operator editor, 96 factory patches and .syx import; a user request after a review of custom firmwares for a small FM synth, issue #1257, 2026-12-01)
 - [add-open-mapping-spec](changes/add-open-mapping-spec/proposal.md) (openDJ Controller Mappings as an open spec: device files with named controls, mapping files and user overrides, typed modifiers and conditions, a JSON Schema on opendj.app, the `opendj-mapping` reference crate and `opendj mapping convert | validate | test`; issue #1393, a user request 2026-12-05)
 - [add-mapping-directory](changes/add-mapping-directory/proposal.md) (a community controller mapping directory on opendj.app next to the official mappings: GitHub sign-in, submissions validated against the open spec, scripts reviewed, ratings, works-for-me reports and comments, promote to official; issue #1394, a user request 2026-12-05)
+- [move-mappings-to-v2](changes/move-mappings-to-v2/proposal.md) (the bundled controller mappings on version 2: a converter that lifts script handlers which only set one control into plain bindings, checked by running the original and the converted mapping side by side, names from device files, folders in one run; then the mappings moved in batches; issue #1559, a user request 2026-12-09)
 
 ## v1.x · after 1.0
 
