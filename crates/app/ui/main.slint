@@ -89,8 +89,8 @@ export { GuitarUi, HardwareUi, HwPreset, InstrumentSlotView, InstrumentsUi, Slot
 import { ClockPill, FooterButton, FxButton, JogsButton, LayoutPill, MapBar, MasterPill, MicButton, OnAirButton, PadsButton, RecordButton, StemsButton, GridButton, WaveformsButton } from "main_bars.slint";
 import { Waveform } from "wave_view.slint";
 import { Icons } from "icons.slint";
-import { Layout } from "layout_bands.slint";
-export { Layout } from "layout_bands.slint";
+import { Layout, LayoutStyle } from "layout_bands.slint";
+export { Layout, LayoutStyle } from "layout_bands.slint";
 export { MacroLanes } from "wave_view.slint";
 
 export component AppWindow inherits Window {
@@ -1094,6 +1094,7 @@ export component AppWindow inherits Window {
                     // bar hides it.
                     FxBar {
                         four: four;
+                        under-mixer: Layout.order[3] == Layout.order[2] + 1;
                         height: library-expanded || !fx-bar-shown || player ? 0px : fx-bar-height;
                         visible: !library-expanded && fx-bar-shown && !player;
                     }

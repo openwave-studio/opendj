@@ -1,15 +1,15 @@
 //! The window's bands: the rows main.slint stacks top to bottom (top bar,
 //! waveforms, decks, FX bar, tools, library) and their order, in the
-//! `Layout` global. Every built-in layout uses the starting order; skin
-//! layouts (the skin-layouts spec) will set their own.
+//! `Layout` global. Every built-in layout uses the starting order.
 //!
-//! Until layout files land, `OPENDJ_BANDS` (a comma-separated band list,
-//! such as `top-bar,fx-bar,waveforms,decks,tools,library`) sets the order
-//! for testing. Bands it leaves out keep their places after the ones named.
+//! A skin layout (layouts.rs) sets its own order. Without one,
+//! `OPENDJ_BANDS` (a comma-separated band list, such as
+//! `top-bar,fx-bar,waveforms,decks,tools,library`) sets it for testing.
+//! Bands left out keep their places after the ones named.
 
 use slint::{ComponentHandle, ModelRc, VecModel};
 
-use crate::{AppWindow, Layout};
+use crate::{AppWindow, Layout, LayoutStyle};
 
 /// The band names, in the starting order: index = the kind main.slint
 /// knows the band by.
@@ -46,18 +46,27 @@ pub fn order(names: &[&str]) -> Vec<i32> {
     pos
 }
 
-/// Puts the bands in `names`' order.
+/// Puts the bands in `names`' order; names openDJ doesn't draw as a band
+/// yet (`sampler`, `mic`) are skipped.
 pub fn set(app: &AppWindow, names: &[&str]) {
     app.global::<Layout>()
         .set_order(ModelRc::new(VecModel::from(order(names))));
 }
 
-/// At start: the order from `OPENDJ_BANDS`, if set.
-pub fn install(app: &AppWindow) {
-    if let Ok(list) = std::env::var("OPENDJ_BANDS") {
-        let names: Vec<&str> = list.split(',').map(str::trim).collect();
-        set(app, &names);
-    }
+/// The built-in order, or the one in `OPENDJ_BANDS` if set.
+pub fn set_default(app: &AppWindow) {
+    let list = std::env::var("OPENDJ_BANDS").unwrap_or_default();
+    let names: Vec<&str> = list.split(',').map(str::trim).collect();
+    set(app, &names);
+}
+
+/// The deck parts' styles from a skin layout's `[deck]`; `None` (a
+/// built-in layout) and anything it leaves out keep the built-in styles.
+pub fn set_style(app: &AppWindow, deck: Option<&opendj_skin::DeckStyle>) {
+    let ui = app.global::<LayoutStyle>();
+    let d = deck.cloned().unwrap_or_default();
+    ui.set_pads(i32::from(d.pads.as_deref() == Some("bars")));
+    ui.set_pad_times(d.pad_times.unwrap_or(true));
 }
 
 #[cfg(test)]

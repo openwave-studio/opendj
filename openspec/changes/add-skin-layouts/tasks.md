@@ -8,17 +8,17 @@
 ## 2. Layout files
 
 - [x] 2.1 `layouts/*.toml` parsed and checked in `crates/skin` (base, bands, heights, deck and mixer styles, options), with file:line warnings
-- [ ] 2.2 Skin layouts in the layout menu and Settings › Layouts; band order, show and height applied; safe start skips them
+- [x] 2.2 Skin layouts in the layout menu, under the DJ's layouts (the menu is where layouts are chosen; there is no Settings › Layouts page); band order, show and height applied; safe start skips them
 
 ## 3. New bands
 
 - [ ] 3.1 Sampler strip band (8 or 16 slots)
 - [ ] 3.2 Mic strip band
-- [ ] 3.3 FX bar as a band that can sit above the waveforms, shown and hidden from the top bar (its BEAT FX tab, which sits across the line above it, hides when the decks aren't above it)
+- [x] 3.3 FX bar as a band that can sit above the waveforms, shown and hidden from the top bar (its BEAT FX tab, which sits across the line above it, hides when the decks aren't above it)
 
 ## 4. Part styles
 
-- [ ] 4.1 Pads as solid colour bars, with or without cue times
+- [x] 4.1 Pads as solid colour bars, with or without cue times
 - [ ] 4.2 Deck header buttons chosen by the layout (Key sync, Beat sync, Master)
 - [ ] 4.3 Transport rings beside the jog, BPM inside the jog, tempo fader beside the jog
 - [ ] 4.4 Mixer knob rows chosen by the layout

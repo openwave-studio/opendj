@@ -404,6 +404,12 @@ fn active_id(light: bool) -> Option<String> {
     scheme_over(&id, &scheme, light).map(|_| id)
 }
 
+/// The layouts of the skin in use for Dark or Light (none in a safe
+/// start, or with the built-in look).
+pub fn active_layouts(light: bool) -> Vec<opendj_skin::SkinLayout> {
+    with_active(light, |s| s.layouts.clone()).unwrap_or_default()
+}
+
 /// A skin's own pictures: its icons and its control faces, by name.
 pub type Assets = (Vec<(String, Vec<u8>)>, Vec<(String, Vec<u8>)>);
 
