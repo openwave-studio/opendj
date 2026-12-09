@@ -70,8 +70,9 @@ Under them, each row's choices sit side by side, one click each:
     bass at the middle, vocals and hi-hats on the outside) or **Split**
     (three small waveforms on the large ones: drums, music and vocals; the
     overviews stay stacked). A track shows RGB until its stems are ready.
-  - **Mono**: one color, dim where the bass leads and near white where the
-    highs do, so you read the sound by brightness alone. A **Color** row
+  - **Mono**: one color, dimmer where the track is quiet and lighter
+    where the highs are loud (hi-hats, a snare's crack), so you read the
+    sound by brightness alone. A **Color** row
     under it picks **Accent** (the default: your accent color, from
     Settings › Appearance), **White** (grey to white) or **Custom** (one of
     the accent swatches, picked in a row of dots under it).
