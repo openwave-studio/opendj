@@ -91,6 +91,14 @@ issue, and we can ship it from there.
    messages it sends in `midi` (`"90 0B"`, `"SHIFT|90 47"`). Copy the shape
    of an existing layout. Register it in the `LAYOUTS` list in
    `crates/controllers/src/layout.rs` (bump the array length).
+   **Device file.** Run `python3 scripts/device_files.py`: it writes
+   `res/controllers/devices/<model>.opendj-device`, the version 2
+   [device file](../spec/controller-mappings.md#device-files) that names every
+   control (`deck1.play`, `mixer.ch1.eq.high`) and its messages and lights.
+   Version 2 mappings, overrides and the Gear page's change list use these
+   names. Once you've checked it against the maker's MIDI chart (labels,
+   SHIFT and pad-mode messages, LED notes), set `"generated": false` so the
+   script leaves it alone, and keep it current by hand after that.
 5. **Listing and guide.** Add the controller to
    `crates/controllers/support.json` with status `"beta"` (it becomes
    `"supported"` once someone has tried it on the hardware) and a one-line
@@ -113,6 +121,7 @@ issue, and we can ship it from there.
    - Add the port name to `matches_ports_to_mappings` in
      `crates/controllers/src/manager.rs`, so the match is checked.
 8. **Check and open the PR.** Run `cargo fmt --check`,
+   `python3 scripts/device_files.py --check`,
    `cargo clippy -p opendj-controllers --all-targets -- -D warnings` and
    `cargo test -p opendj-controllers`. Then open the pull request as
    [CONTRIBUTING.md](https://github.com/openwave-studio/opendj/blob/main/CONTRIBUTING.md)
