@@ -267,12 +267,21 @@ pub fn catalog() -> Vec<(&'static str, Settings)> {
         ("DJ Mixer", Settings::DjMixer(DjMixerSettings::default())),
         ("DJ FX", Settings::DjFx(DjFxSettings::default())),
     ];
-    // The MIDI effects, which go before the instrument.
+    // The MIDI effects, which go before the instrument, then the rack
+    // that holds them side by side and its ready-made preset.
     list.extend(
         MidiSettings::catalog()
             .into_iter()
             .map(|(n, m)| (n, Settings::Midi(m))),
     );
+    list.push((
+        "MIDI Effect Rack",
+        Settings::Rack(RackSettings::new(crate::rack::Kind::Midi)),
+    ));
+    list.push((
+        crate::rack::SCALE_CHORD_ARP,
+        Settings::Rack(crate::rack::scale_chord_arp()),
+    ));
     list
 }
 
@@ -293,7 +302,11 @@ impl Settings {
 
     /// Changes the notes on their way to the instrument.
     pub fn is_midi_effect(&self) -> bool {
-        matches!(self, Settings::Midi(_))
+        match self {
+            Settings::Midi(_) => true,
+            Settings::Rack(r) => r.is_midi_effect(),
+            _ => false,
+        }
     }
 }
 
@@ -964,6 +977,43 @@ impl Device {
         match self {
             Device::Midi(m) => Some(m),
             _ => None,
+        }
+    }
+
+    /// Whether it changes notes on their way to the instrument (a MIDI
+    /// effect, or a MIDI Effect Rack).
+    pub fn is_midi_effect(&self) -> bool {
+        match self {
+            Device::Midi(_) => true,
+            Device::Rack(r) => r.is_midi_effect(),
+            _ => false,
+        }
+    }
+
+    /// A MIDI effect (or MIDI Effect Rack) turns `input` (notes in order,
+    /// in `lo..hi`) into `out`. Returns false, leaving `out` alone, for a
+    /// device that doesn't work on notes. Never allocates.
+    pub fn run_notes(
+        &mut self,
+        input: &[crate::midifx::NoteEvent],
+        out: &mut Vec<crate::midifx::NoteEvent>,
+        hi: f64,
+        bpm: f64,
+    ) -> bool {
+        match self {
+            Device::Midi(m) => m.run(input, out, hi, bpm),
+            Device::Rack(r) if r.is_midi_effect() => r.run_notes(input, out, hi, bpm),
+            _ => return false,
+        }
+        true
+    }
+
+    /// Ends what a MIDI effect holds (it was bypassed or removed).
+    pub fn reset_notes(&mut self) {
+        match self {
+            Device::Midi(m) => m.reset(),
+            Device::Rack(r) => r.reset_notes(),
+            _ => {}
         }
     }
 

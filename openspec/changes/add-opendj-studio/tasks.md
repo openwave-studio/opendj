@@ -67,6 +67,7 @@
 - [x] 2.53 Track activators and solos (window and Push); Push's Mute, Solo, Metronome, Tap Tempo, New, Duplicate and Double Loop
 - [x] 2.54 Push's Record, Fixed Length and Undo (on recording into slots and the set's undo)
 - [ ] 2.55 Push's Automate, once clips carry knob automation
+- [x] 2.60 MIDI Effect Racks (the fourth rack, beside Audio Effect, Instrument and Drum): chains of MIDI effects side by side, their notes merged, eight macros, read from the set; a ready-made Scale · Chord · Arp rack in the browser
 
 ## 3. Clip editing
 

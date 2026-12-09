@@ -952,23 +952,19 @@ fn plugin_tint(p: &Plugin) -> i32 {
 
 /// The Session's own audio effects, by name: what its devices bar takes.
 fn session_effects() -> Vec<&'static str> {
-    const INSTRUMENTS: [&str; 4] = [
-        "External Instrument",
-        "Simpler",
-        "Instrument Rack",
-        "Drum Rack",
-    ];
     opendj_studio_engine::devices::catalog()
         .into_iter()
+        .filter(|(_, s)| !s.is_instrument() && !s.is_midi_effect())
         .map(|(name, _)| name)
-        .filter(|name| !INSTRUMENTS.contains(name))
         .collect()
 }
 
-/// The Session's MIDI effects, by name.
+/// The Session's MIDI effects, by name, then the MIDI Effect Rack and its
+/// ready-made presets.
 fn midi_effects() -> Vec<&'static str> {
-    opendj_studio_engine::midifx::MidiSettings::catalog()
+    opendj_studio_engine::devices::catalog()
         .into_iter()
+        .filter(|(_, s)| s.is_midi_effect())
         .map(|(name, _)| name)
         .collect()
 }
@@ -1181,7 +1177,12 @@ fn entries(s: &State) -> Vec<Entry> {
                 kind: MIDI_FX,
                 index: i as i32,
                 name: name.into(),
-                r#type: "MIDI effect".into(),
+                r#type: match name {
+                    "MIDI Effect Rack" => "Rack",
+                    opendj_studio_engine::rack::SCALE_CHORD_ARP => "Rack preset",
+                    _ => "MIDI effect",
+                }
+                .into(),
                 maker: "openDJ".into(),
                 format: "Built in".into(),
                 tint: TINT_MIDI,
