@@ -491,6 +491,8 @@ pub(crate) struct Host {
     /// and `[Main]` are resolved). Writes soft takeover drops still count.
     /// For the Controller Editor, which wants to know what a script does.
     pub(crate) trace: Option<Vec<(ConfigKey, f64)>>,
+    /// While set, every control a script reads (see [`crate::lift`]).
+    pub(crate) reads: Option<Vec<ConfigKey>>,
     /// openDJ: notes a script moved with `midi.routeNote`, by MIDI channel:
     /// a pad pressed on the device acts as the note it is routed to, and that
     /// note's lights show on it. For pad mode buttons that open a pad page
@@ -552,6 +554,7 @@ impl Host {
             shift: 0,
             instrument: 0,
             trace: None,
+            reads: None,
         }
     }
 
@@ -819,6 +822,16 @@ impl Host {
             Some(p) => t.set(t.value_for_parameter(p)),
             None if self.soft_has(group, key) => {}
             None => t.set(t.value_for_parameter(p)),
+        }
+    }
+
+    /// Notes a script read while [`Self::reads`] is on.
+    pub(crate) fn note_read(&mut self, group: &str, key: &str) {
+        if let Some(r) = &mut self.reads {
+            let k = ConfigKey::new(group, key);
+            if !r.contains(&k) {
+                r.push(k);
+            }
         }
     }
 

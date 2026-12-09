@@ -8406,6 +8406,7 @@ name = "opendj-mcp"
 version = "0.9.8-dev"
 dependencies = [
  "chrono",
+ "opendj-control",
  "opendj-controllers",
  "opendj-engine",
  "opendj-library",
