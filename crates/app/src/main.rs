@@ -126,6 +126,7 @@ mod scrobble;
 mod secondary_click;
 mod session;
 mod session_decks;
+mod session_faces;
 mod settings;
 mod shortcuts;
 mod shutdown;

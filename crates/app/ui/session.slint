@@ -82,6 +82,25 @@ export struct SessionDevice {
     knobs: [SessionKnob],
 }
 
+// A deck that plays one Session track on its own (decks 1-4, in order):
+// the track's chain as chips, the device picked on the deck (its knobs
+// show), and on a MIDI track which parts of its Scale · Chord · Arp rack
+// are on.
+export struct DeckFace {
+    // The track, -1 for none.
+    track: int,
+    color: color,
+    midi: bool,
+    picked: int,
+    devices: [SessionDevice],
+    // The Scale · Chord · Arp rack's place in the chain (-1 for none), and
+    // its parts on.
+    rack: int,
+    scale: bool,
+    chord: bool,
+    arp: bool,
+}
+
 // A Live set in the Session menu's Recent list.
 export struct SessionRecent {
     name: string,
@@ -199,6 +218,19 @@ export global SessionUi {
     callback device-knob(device: int, knob: int, value: float);
     callback device-switch(device: int, knob: int);
     callback set-track-color(track: int, index: int);
+    // The decks' Session track faces (see DeckFace), one per deck.
+    in property <[DeckFace]> deck-faces;
+    // On deck `deck`'s face: a chain chip picked, a knob of device
+    // `device` to `value` (0..1), a switch stepped, a plug-in's window,
+    // a device on or off.
+    callback deck-pick(deck: int, device: int);
+    callback deck-knob(deck: int, device: int, knob: int, value: float);
+    callback deck-switch(deck: int, device: int, knob: int);
+    callback deck-window(deck: int, device: int);
+    // Part 0 (Scale), 1 (Chord) or 2 (Arp) of the track's Scale · Chord ·
+    // Arp rack on or off; the first press puts the rack before the
+    // instrument with only that part on.
+    callback deck-part(deck: int, part: int);
     callback set-return-volume(bus: int, position: float);
     callback toggle-return-mute(bus: int);
 }
@@ -1908,5 +1940,191 @@ export component DeviceBar inherits Rectangle {
         border-width: 2px;
         border-color: Theme.accent;
         background: Theme.accent.with-alpha(0.08);
+    }
+}
+
+// A deck playing a Session track on its own: like an instrument deck, the
+// picked device's knobs (the instrument at first) with OPEN for a
+// plug-in's window, the track's chain as chips to pick another device,
+// and on a MIDI track SCALE, CHORD and ARP, the parts of its Scale · Chord
+// · Arp rack (▾ picks the rack to show its knobs). Fills its parent.
+export component SessionTrackFace inherits Rectangle {
+    in property <int> deck;
+    property <DeckFace> face: deck >= 0 && deck < SessionUi.deck-faces.length ? SessionUi.deck-faces[deck] : { track: -1 };
+    property <color> hue: face.color;
+    property <bool> has-pick: face.picked >= 0 && face.picked < face.devices.length;
+    property <SessionDevice> device: has-pick ? face.devices[face.picked] : { };
+    property <int> shown: min(device.knobs.length, 8);
+    // A short deck (a small window): rows packed tighter. Tiny: 4-Deck's
+    // strip, smaller knobs too. Set from outside, as the face's own height
+    // comes from its layout in 4-Deck.
+    in property <bool> short;
+    in property <bool> tiny;
+    border-radius: Theme.corner(8px);
+    background: Theme.well;
+    border-width: 1px;
+    border-color: hue.with-alpha(0.55);
+    drop-shadow-blur: 12px;
+    drop-shadow-color: hue.with-alpha(0.2);
+    Rectangle {
+        border-radius: root.border-radius;
+        clip: true;
+        background: @radial-gradient(circle, hue.with-alpha(0.22) 0%, hue.with-alpha(0.1) 45%, hue.with-alpha(0.03) 100%);
+    }
+    VerticalLayout {
+        padding: root.tiny ? 5px : 8px;
+        padding-left: root.tiny ? 6px : 12px;
+        padding-right: root.tiny ? 6px : 12px;
+        spacing: root.short ? 3px : 8px;
+        // The chain, in signal order; the picked chip is lit. OPEN on the
+        // right opens the picked plug-in's window.
+        HorizontalLayout {
+            height: root.tiny ? 20px : 26px;
+            spacing: 5px;
+            if !root.tiny: Text {
+                text: "CHAIN";
+                color: Look.dim;
+                font-size: 9px;
+                font-weight: 700;
+                letter-spacing: 0.6px;
+                vertical-alignment: center;
+            }
+            for d[i] in face.devices: Rectangle {
+                property <bool> lit: i == face.picked;
+                width: min(150px, label.preferred-width + 18px);
+                border-radius: Theme.corner(5px);
+                background: lit ? hue.with-alpha(0.3) : cta.has-hover ? Look.slot-hover : Look.slot;
+                border-width: 1px;
+                border-color: lit ? hue : Look.line;
+                opacity: d.on ? 1 : 0.5;
+                label := Text {
+                    x: 9px;
+                    width: parent.width - 18px;
+                    text: d.name;
+                    color: lit ? Theme.text : Theme.text.with-alpha(0.8);
+                    font-size: 11px;
+                    font-weight: lit ? 700 : 500;
+                    vertical-alignment: center;
+                    overflow: elide;
+                }
+                cta := TouchArea { mouse-cursor: pointer; clicked => { SessionUi.deck-pick(root.deck, i); } }
+            }
+            Rectangle { horizontal-stretch: 1; }
+            if device.plugin: Rectangle {
+                width: 58px;
+                border-radius: Theme.corner(6px);
+                border-width: 1px;
+                border-color: hue;
+                background: ota.has-hover ? hue.with-alpha(0.2) : transparent;
+                Text { text: "OPEN"; color: hue; font-size: 11px; font-weight: 700; }
+                ota := TouchArea { mouse-cursor: pointer; clicked => { SessionUi.deck-window(root.deck, face.picked); } }
+            }
+        }
+        // The picked device's knobs, up to eight across, as on an
+        // instrument deck; why it doesn't play, if it doesn't.
+        Rectangle {
+            vertical-stretch: 1;
+            if device.note != "": Text {
+                y: 0;
+                width: parent.width;
+                text: device.note;
+                color: Theme.c-ff9f0a;
+                font-size: 11px;
+                horizontal-alignment: center;
+                wrap: word-wrap;
+            }
+            if !has-pick || root.shown == 0: Text {
+                text: face.devices.length == 0 ? "This track has no devices yet. Drop an instrument on it in the Session."
+                    : "No knobs to show for " + device.name + ".";
+                color: Look.dim;
+                font-size: 12px;
+                horizontal-alignment: center;
+                wrap: word-wrap;
+                width: parent.width - 20px;
+            }
+            HorizontalLayout {
+                alignment: space-around;
+                // Eight at most (the rows carry no more).
+                for k[i] in device.knobs: VerticalLayout {
+                    horizontal-stretch: 1;
+                    alignment: center;
+                    spacing: 3px;
+                    if !k.switch: HorizontalLayout {
+                        alignment: center;
+                        Knob {
+                            label: k.name;
+                            display: k.text;
+                            size: root.tiny ? 22px : root.short ? 30px : 40px;
+                            value: k.value;
+                            bipolar: k.bipolar;
+                            tint: root.hue;
+                            ring: Theme.text-dim.with-alpha(0.45);
+                            changed(v) => { SessionUi.deck-knob(root.deck, face.picked, i, v); }
+                        }
+                    }
+                    if k.switch: VerticalLayout {
+                        alignment: center;
+                        spacing: 3px;
+                        Text { text: k.name; color: Look.dim; font-size: 10px; horizontal-alignment: center; overflow: elide; }
+                        HorizontalLayout {
+                            alignment: center;
+                            Rectangle {
+                                width: root.tiny ? 40px : 64px;
+                                height: 22px;
+                                border-radius: Theme.corner(5px);
+                                background: sta.has-hover ? Look.select : Look.slot;
+                                border-width: 1px;
+                                border-color: Look.line;
+                                Text { text: k.text; color: Theme.text; font-size: 10px; overflow: elide; }
+                                sta := TouchArea { mouse-cursor: pointer; clicked => { SessionUi.deck-switch(root.deck, face.picked, i); } }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        // A MIDI track: SCALE, CHORD and ARP switch the parts of its Scale
+        // · Chord · Arp rack; ▾ shows the rack's knobs.
+        if face.midi: HorizontalLayout {
+            height: root.tiny ? 20px : 28px;
+            alignment: center;
+            spacing: root.tiny ? 4px : 8px;
+            for part[p] in ["SCALE", "CHORD", "ARP"]: Rectangle {
+                property <bool> on: p == 0 ? face.scale : p == 1 ? face.chord : face.arp;
+                width: root.tiny ? 76px : 92px;
+                border-radius: Theme.corner(14px);
+                background: on ? root.hue : pta.has-hover ? Look.slot-hover : Look.slot;
+                border-width: 1px;
+                border-color: on ? root.hue : Look.line;
+                pta := TouchArea { mouse-cursor: pointer; clicked => { SessionUi.deck-part(root.deck, p); } }
+                HorizontalLayout {
+                    padding-left: 12px;
+                    padding-right: 4px;
+                    Text {
+                        text: part;
+                        color: on ? Look.ink : Theme.text.with-alpha(0.8);
+                        font-size: 11px;
+                        font-weight: 800;
+                        letter-spacing: 0.5px;
+                        vertical-alignment: center;
+                        horizontal-stretch: 1;
+                    }
+                    Rectangle {
+                        width: 22px;
+                        Text { text: "▾"; color: on ? Look.ink : Look.dim; font-size: 11px; }
+                        TouchArea {
+                            mouse-cursor: pointer;
+                            clicked => {
+                                if face.rack >= 0 {
+                                    SessionUi.deck-pick(root.deck, face.rack);
+                                } else {
+                                    SessionUi.deck-part(root.deck, p);
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
     }
 }
