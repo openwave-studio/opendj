@@ -32,6 +32,7 @@ use opendj_engine::AudioEngine;
 use opendj_studio_engine::als;
 use opendj_studio_engine::clip::{MidiFrom, Sound, Track, SCENES};
 use opendj_studio_engine::control::{pan_text, Controls, Mix, UNITY};
+use opendj_studio_engine::devices::Settings;
 use opendj_studio_engine::engine::{MidiOut, Quantize, SlotState, Studio, Trash};
 use opendj_studio_engine::plugins::{Plugins, State};
 use opendj_studio_engine::session::{self, SessionThread};
@@ -102,6 +103,8 @@ struct Running {
     knob_models: Vec<Rc<VecModel<SessionKnob>>>,
     shown_devices: Vec<DevRow>,
     device_track: Option<usize>,
+    /// A file an Amp or Cab couldn't play: its track, device and why.
+    file_error: Option<(usize, usize, String)>,
     /// Decks playing the Session's tracks (see [`crate::session_decks`]).
     decks: crate::session_decks::DeckLinks,
 }
@@ -598,6 +601,8 @@ struct DevRow {
     kind: String,
     on: bool,
     plugin: bool,
+    /// The file an Amp or Cab plays (empty for other devices).
+    file: String,
     note: String,
     knobs: Vec<SessionKnob>,
 }
@@ -606,7 +611,12 @@ struct DevRow {
 const CARD_KNOBS: usize = 8;
 
 /// Track `t`'s devices for the device bar.
-fn device_rows(c: &Controls, plugins: &Plugins, t: usize) -> Vec<DevRow> {
+fn device_rows(
+    c: &Controls,
+    plugins: &Plugins,
+    t: usize,
+    file_error: Option<&(usize, usize, String)>,
+) -> Vec<DevRow> {
     c.devices(t)
         .iter()
         .enumerate()
@@ -640,6 +650,14 @@ fn device_rows(c: &Controls, plugins: &Plugins, t: usize) -> Vec<DevRow> {
                     })
                     .unwrap_or_default()
             };
+            // A file it couldn't play says so on its chip, as the knobs
+            // fill the card.
+            let file = match info.builtin.as_ref().and_then(|b| b.file_label()) {
+                Some(_) if file_error.is_some_and(|e| e.0 == t && e.1 == d) => {
+                    "Can't play that file".into()
+                }
+                label => label.unwrap_or_default(),
+            };
             let note = match plugins.state(t, d) {
                 Some(State::Running) => String::new(),
                 Some(state) => state.text(),
@@ -653,6 +671,7 @@ fn device_rows(c: &Controls, plugins: &Plugins, t: usize) -> Vec<DevRow> {
                 kind: info.kind.clone(),
                 on: info.on,
                 plugin: info.plugin.is_some(),
+                file,
                 note,
                 knobs,
             }
@@ -664,13 +683,14 @@ impl Running {
     /// Shows track `t`'s devices in the device bar, changing only what
     /// changed, so a knob being dragged stays under the pointer.
     fn show_devices(&mut self, t: usize) {
-        let rows = device_rows(&self.controls, &self.plugins, t);
+        let rows = device_rows(&self.controls, &self.plugins, t, self.file_error.as_ref());
         let same_list = self.device_track == Some(t) && rows.len() == self.shown_devices.len();
         let row = |r: &DevRow, knobs: &Rc<VecModel<SessionKnob>>| SessionDevice {
             name: r.name.as_str().into(),
             kind: r.kind.as_str().into(),
             on: r.on,
             plugin: r.plugin,
+            file: r.file.as_str().into(),
             note: r.note.as_str().into(),
             knobs: ModelRc::from(knobs.clone()),
         };
@@ -706,6 +726,7 @@ impl Running {
                         r.kind.clone(),
                         r.on,
                         r.plugin,
+                        r.file.clone(),
                         r.note.clone(),
                     )
                 };
@@ -730,17 +751,77 @@ fn on_device(device: i32, f: impl FnOnce(&mut Running, usize, usize)) {
     });
 }
 
+/// Asks for the file an Amp (a `.nam` capture) or Cab (an impulse
+/// response) plays, reads it off the UI thread, and swaps the device for
+/// one that plays it, keeping its knobs.
+fn pick_device_file(t: usize, d: usize, settings: Settings) {
+    let prompt = match settings {
+        Settings::Amp(_) => "Pick an amp capture (.nam)",
+        _ => "Pick a cabinet impulse response",
+    };
+    let (tx, rx) = std::sync::mpsc::channel();
+    std::thread::spawn(move || {
+        let Some(path) = crate::prefs::system_dialog(prompt, false) else {
+            return;
+        };
+        let mut s = settings;
+        // The rate only checks the file plays; the device makes its own.
+        let picked = s.pick_file(&path, 48_000.0).map(|()| s);
+        let _ = tx.send(picked);
+    });
+    let timer = Rc::new(slint::Timer::default());
+    let keep = timer.clone();
+    timer.start(
+        slint::TimerMode::Repeated,
+        std::time::Duration::from_millis(100),
+        move || match rx.try_recv() {
+            Ok(picked) => {
+                keep.stop();
+                with_running(|r| {
+                    let Some(mut info) = r.controls.devices(t).get(d).cloned() else {
+                        return;
+                    };
+                    let taken = match (info.builtin.as_mut(), picked) {
+                        (_, Err(e)) => {
+                            eprintln!("Session device file: {e}");
+                            r.file_error = Some((t, d, e));
+                            r.checked = 0;
+                            r.controls.bump();
+                            return;
+                        }
+                        (Some(now), Ok(new)) => now.take_file(new),
+                        (None, Ok(_)) => false,
+                    };
+                    // The device moved or changed while the dialog was up.
+                    if !taken {
+                        return;
+                    }
+                    r.file_error = None;
+                    r.plugins.replace(t, d, info);
+                    r.checked = 0;
+                });
+            }
+            Err(std::sync::mpsc::TryRecvError::Empty) => {}
+            Err(_) => keep.stop(),
+        },
+    );
+}
+
 /// Hooks the device bar up.
 fn install_device_bar(ui: &SessionUi) {
     ui.on_device_on(|d, on| on_device(d, |r, t, d| r.controls.set_device_on(t, d, on)));
     ui.on_device_remove(|d| {
         on_device(d, |r, t, d| {
             r.plugins.remove(t, d);
+            r.file_error = None;
         })
     });
     ui.on_device_window(|d| {
-        on_device(d, |r, t, d| {
-            r.plugins.toggle_window(t, d);
+        on_device(d, |r, t, d| match r.controls.builtin(t, d) {
+            Some(s) if s.file_label().is_some() => pick_device_file(t, d, s),
+            _ => {
+                r.plugins.toggle_window(t, d);
+            }
         })
     });
     ui.on_device_knob(|d, k, value| {
@@ -1408,6 +1489,7 @@ fn start(app: &AppWindow, opened: Opened, rate: f64) {
             devices,
             knob_models: Vec::new(),
             shown_devices: Vec::new(),
+            file_error: None,
             device_track: None,
             decks: crate::session_decks::DeckLinks::new(&registry),
         })

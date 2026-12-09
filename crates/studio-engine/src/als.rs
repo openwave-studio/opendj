@@ -259,13 +259,14 @@ fn read_track(
 }
 
 /// A device's name and kind.
-/// The devices a chain's device node stands for: itself, or, for a rack
-/// with a single chain, the devices in that chain (a rack used only to
-/// group effects).
+/// The devices a chain's device node stands for: itself, or, for an
+/// audio effect or instrument rack with a single chain, the devices in
+/// that chain (a rack used only to group effects). A MIDI Effect Rack
+/// stays a rack, with its macros.
 fn devices(d: Node) -> Vec<DeviceInfo> {
     let rack = matches!(
         d.tag_name().name(),
-        "AudioEffectGroupDevice" | "InstrumentGroupDevice" | "MidiEffectGroupDevice"
+        "AudioEffectGroupDevice" | "InstrumentGroupDevice"
     );
     if rack {
         let branches: Vec<Node> = child(d, "Branches")
@@ -706,6 +707,7 @@ fn builtin(d: Node) -> Option<crate::devices::Settings> {
         // A rack with one chain came in as its devices (see `devices`).
         "AudioEffectGroupDevice" => Settings::Rack(rack(d, crate::rack::Kind::Audio)),
         "InstrumentGroupDevice" => Settings::Rack(rack(d, crate::rack::Kind::Instrument)),
+        "MidiEffectGroupDevice" => Settings::Rack(rack(d, crate::rack::Kind::Midi)),
         // Its pads come in with the kit, once their samples are decoded
         // (`load_kits`).
         "DrumGroupDevice" => Settings::Rack(rack(d, crate::rack::Kind::Drum)),
@@ -1256,7 +1258,8 @@ fn simpler(d: Node) -> Option<crate::simpler::SimplerSettings> {
     Some(s)
 }
 
-/// Decodes every Simpler's sample at `rate`; returns those not found.
+/// Decodes every Simpler's sample at `rate`, and reads every Amp's capture
+/// and Cab's impulse response; returns the files not found.
 pub fn load_simplers(tracks: &mut [Track], rate: f64) -> Vec<String> {
     let mut missing = Vec::new();
     for t in tracks.iter_mut() {
@@ -1275,6 +1278,17 @@ fn simplers(devices: &mut [DeviceInfo], rate: f64, missing: &mut Vec<String>) {
                 match opendj_engine::sampler::Sample::load(&path, rate) {
                     Ok(x) => s.sample = Some(Arc::new(x)),
                     Err(_) => missing.push(path.display().to_string()),
+                }
+            }
+            // Amps' captures and Cabs' impulse responses, the same way.
+            Some(crate::devices::Settings::Amp(a)) => {
+                if a.load().is_err() {
+                    missing.extend(a.path.as_ref().map(|p| p.display().to_string()));
+                }
+            }
+            Some(crate::devices::Settings::Cab(c)) => {
+                if c.load().is_err() {
+                    missing.extend(c.path.as_ref().map(|p| p.display().to_string()));
                 }
             }
             Some(crate::devices::Settings::Rack(r)) => {
