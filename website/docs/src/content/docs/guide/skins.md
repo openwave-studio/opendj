@@ -264,11 +264,70 @@ under 4 MB each. The numbers font gets digits of one width, so readouts
 don't jitter: a font with tabular digits (most UI fonts have them) or a
 monospaced one works. Leave `[fonts]` out and openDJ keeps its own fonts.
 
+### Layouts
+
+A skin can also bring layouts: files in `layouts/` that start from a
+built-in layout and change only what they name. They show in the layout
+menu (the layout pill at the top left) under the skin's name, next to the
+built-in ones, while the skin is in use.
+
+```toml
+#:schema https://opendj.app/schema/skin/1/layout.json
+name = "Stage"
+base = "2-deck"
+bands = ["top-bar", "waveforms", "decks", "fx-bar", "mic", "tools", "library"]
+
+[band.waveforms]
+height = "xl"
+
+[band.fx-bar]
+show = false
+
+[deck]
+header = ["master"]
+transport = "rings"
+
+[[option]]
+id = "mic"
+label = "Mic strip"
+kind = "switch"
+default = true
+controls = "band.mic.show"
+```
+
+- `base` is the layout it starts from: `2-deck`, `player`, `4-deck` or
+  `lite`. Anything the file leaves out stays as in that layout.
+- `bands` lists the window's strips from top to bottom: `top-bar`,
+  `waveforms`, `decks`, `fx-bar`, `tools` (the grid editor and Stems bar),
+  `sampler`, `mic` and `library`. The library takes the room left.
+  `sampler` and `mic` show only in a layout that lists them.
+- `[band.<name>]` sets `show` (shown when the layout is picked; the top
+  bar's buttons still switch it), `height` for the waveforms (`small`,
+  `medium`, `large` or `xl`) and `slots` for the sampler (8 or 16).
+- `[deck]` picks a built-in style for each deck part: `pads` (`tiles` or
+  `bars`), `pad-times`, `transport` (`buttons` or `rings` beside the jog),
+  `jog-bpm`, `tempo` (`edge`, `beside-jog` or `hidden`) and `header`, the
+  labelled buttons in each deck's header (`key-sync`, `beat-sync`,
+  `master`).
+- `[mixer] knobs` sets the mixer's knob rows from `trim`, `high`, `mid`,
+  `low` and `filter`.
+- Each `[[option]]` shows in **Settings › Appearance › Theme › Layout
+  options** while the layout shows: a `switch` for a `show` or a deck
+  switch, a `choice` (with `choices`) for a height, the sampler's slots or a
+  deck style. `controls` names what it sets, like `band.mic.show` or
+  `deck.pads`. openDJ keeps each DJ's choices with the layout.
+
+A layout only arranges parts openDJ already has, and holds no code. A
+misspelt or unknown name is a warning with its file and line, and the base
+layout fills in. Starting with **Shift** (safe start) skips skin layouts.
+The Circuit sample skin comes with one, Circuit Stage: copy it to see the
+file.
+
 ### Making a skin with an AI assistant
 
 [opendj.app/skins/llms.md](https://opendj.app/skins/llms.md) tells an AI
 assistant everything it needs to write a skin: the files, colors, icons,
-faces and fonts, and the rules a skin follows. Give it that file (or its
+faces, fonts and layouts, and the rules a skin follows. Give it that file (or its
 address) with a description or a picture of the look you want, then put
 the folder it writes in your Skins folder and check it with
 `opendj skin validate`.

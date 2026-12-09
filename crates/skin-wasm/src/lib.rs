@@ -287,20 +287,12 @@ mod tests {
 
     #[test]
     fn lists_a_skins_layouts() {
-        let mut files: Vec<(&str, Vec<u8>)> = opendj_skin::bundled_files("opendj.circuit")
-            .unwrap()
-            .iter()
-            .map(|(n, t)| (*n, t.to_vec()))
-            .collect();
-        files.push((
-            "layouts/stage.toml",
-            b"name = \"Stage\"\nbase = \"2-deck\"\nbands = [\"top-bar\", \"fx-bar\", \"waveforms\", \"decks\", \"library\"]\n[[option]]\nid = \"fx\"\nlabel = \"FX bar\"\ncontrols = \"band.fx-bar.show\"\n".to_vec(),
-        ));
-        let r = report(&zip(&files));
+        let files = opendj_skin::bundled_files("opendj.circuit").unwrap();
+        let r = report(&zip(files));
         let l = &r["assets"]["layouts"][0];
-        assert_eq!(l["name"], "Stage", "{r}");
+        assert_eq!(l["name"], "Circuit Stage", "{r}");
         assert_eq!(l["base"], "2-deck");
-        assert_eq!(l["bands"][1], "fx-bar");
-        assert_eq!(l["options"][0], "FX bar");
+        assert_eq!(l["bands"][1], "waveforms");
+        assert_eq!(l["options"][0], "Mic strip");
     }
 }

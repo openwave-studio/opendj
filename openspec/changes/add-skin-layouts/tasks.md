@@ -27,4 +27,4 @@
 
 - [x] 5.1 Typed layout options in Settings › Appearance
 - [x] 5.2 `opendj skin validate`, JSON Schema, skin-wasm and gallery cover layouts
-- [ ] 5.3 Skins guide and `website/skins/llms.md` cover layouts; an original sample layout
+- [x] 5.3 Skins guide and `website/skins/llms.md` cover layouts; an original sample layout
