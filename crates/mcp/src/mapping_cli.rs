@@ -494,14 +494,29 @@ mod tests {
         assert!(String::from_utf8(xml_out)
             .unwrap()
             .contains("<MixxxControllerPreset"));
+        // The bundled device file gave the rows control names; `test`
+        // finds it in a devices folder beside the mapping.
+        let device = device_beside(&xml).expect("the FLX4 device file");
+        assert_eq!(m.device.as_deref(), Some(device.name.as_str()));
+        let devices = tmp.join("devices");
+        std::fs::create_dir_all(&devices).unwrap();
+        std::fs::copy(
+            root.join("devices/Pioneer DDJ-FLX4.opendj-device"),
+            devices.join("Pioneer DDJ-FLX4.opendj-device"),
+        )
+        .unwrap();
         // Play a press of the first bound row's message.
-        let row = m
+        let midi = m
             .rows
             .iter()
-            .find(|r| r.bind.is_some() && r.midi.as_deref().is_some_and(|t| t.starts_with('9')))
+            .filter(|r| r.bind.is_some())
+            .find_map(|r| {
+                let c = device.controls.get(r.control.as_deref()?)?;
+                c.midi.clone().filter(|t| t.starts_with('9'))
+            })
             .unwrap();
         let rec = tmp.join("rec.txt");
-        std::fs::write(&rec, format!("0 {} 7F\n", row.midi.as_deref().unwrap())).unwrap();
+        std::fs::write(&rec, format!("0 {midi} 7F\n")).unwrap();
         let a = args(&[v2.to_str().unwrap(), rec.to_str().unwrap()]);
         let mut played = Vec::new();
         assert_eq!(test(&a, &mut played, &mut err).unwrap(), 0);
