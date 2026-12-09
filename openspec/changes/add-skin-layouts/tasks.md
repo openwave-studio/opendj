@@ -19,7 +19,7 @@
 ## 4. Part styles
 
 - [x] 4.1 Pads as solid colour bars, with or without cue times
-- [ ] 4.2 Deck header buttons chosen by the layout (Key sync, Beat sync, Master)
+- [x] 4.2 Deck header buttons chosen by the layout (Key sync, Beat sync, Master)
 - [x] 4.3 Transport rings beside the jog, BPM inside the jog, tempo fader beside the jog
 - [x] 4.4 Mixer knob rows chosen by the layout (2-Deck mixer: gain and the four side knobs)
 
