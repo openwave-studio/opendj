@@ -5,6 +5,8 @@ use super::*;
 
 pub(super) struct Deck {
     pub(super) c: DeckControls,
+    /// Timecode vinyl driving the deck, when switched on.
+    pub(super) vinyl: Vinyl,
     pub(super) track: Option<Arc<Track>>,
     pub(super) audio: Option<Arc<Audio>>,
     /// Play position in source frames.
@@ -1222,6 +1224,9 @@ impl Deck {
         if self.c.scrub_enable.get_bool() {
             return self.scrub_velocity(dt);
         }
+        if let Some(v) = self.vinyl_velocity(dt) {
+            return v;
+        }
         if self.c.scratch2_enable.get_bool() {
             // Jog still counts while the wheel is touched, as in Mixxx;
             // mappings such as the DDJ-FLX4's send SHIFT + turn as fast
@@ -1250,6 +1255,29 @@ impl Deck {
         // search moves the position.
         let jog = self.jog_rate_step(dt, if playing { 1.0 } else { JOG_PAUSED });
         v + jog + self.jog_step(dt)
+    }
+
+    /// The speed the timecode record sets, if it drives the deck: it also
+    /// jumps the deck for a needle drop and turns `play` on and off with
+    /// the record. Jog and pitch fader are ignored meanwhile, as in Mixxx.
+    pub(super) fn vinyl_velocity(&mut self, dt: f64) -> Option<f64> {
+        let duration = self.track.as_ref().map_or(0.0, |t| t.duration);
+        let v = match self.vinyl.follow(self.seconds(), duration, dt) {
+            Follow::Off => return None,
+            Follow::Speed(v) => v,
+            Follow::Jump(seconds, v) => {
+                self.set_seconds(seconds);
+                v
+            }
+        };
+        self.jog_pending = 0.0;
+        self.jog_in = 0.0;
+        self.jog_rate = 0.0;
+        let moving = self.vinyl.moving(v);
+        if moving != self.c.play.get_bool() {
+            self.c.play.set_bool(moving);
+        }
+        Some(v)
     }
 
     /// Takes the `jog` units that came in over the last `dt` seconds and
