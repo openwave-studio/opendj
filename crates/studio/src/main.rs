@@ -2171,6 +2171,7 @@ fn device_row(
             Kind::Audio => 1,
             Kind::Instrument => 2,
             Kind::Drum => 3,
+            Kind::Midi => 4,
         };
         let chains: Vec<ChainData> = r
             .branches

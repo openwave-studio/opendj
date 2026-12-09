@@ -939,7 +939,7 @@ impl Column {
     fn midi_effects(&self) -> bool {
         self.slots
             .iter()
-            .any(|s| s.on && matches!(&s.kind, SlotKind::Builtin(crate::devices::Device::Midi(_))))
+            .any(|s| s.on && matches!(&s.kind, SlotKind::Builtin(d) if d.is_midi_effect()))
     }
 
     fn push_midi(&mut self, m: Midi) {
@@ -2570,9 +2570,9 @@ impl Engine {
         self.events.truncate(kept);
         for slot in col.slots.iter_mut().filter(|s| s.on) {
             if let SlotKind::Builtin(d) = &mut slot.kind {
-                if let Some(fx) = d.midi_mut() {
+                if d.is_midi_effect() {
                     next.clear();
-                    fx.run(notes, next, hi, bpm);
+                    d.run_notes(notes, next, hi, bpm);
                     std::mem::swap(notes, next);
                 }
             }
@@ -4152,6 +4152,40 @@ mod tests {
             .collect();
         let half = (0.5 * frames_per_beat(120.0)) as u64;
         assert_eq!(offs, [(half, 72), (half, 79)]);
+    }
+
+    /// A MIDI Effect Rack's chains each change the clip's note, side by
+    /// side: one moves it up an octave, the empty one passes it as it is.
+    #[test]
+    fn a_midi_effect_rack_merges_its_chains_notes() {
+        use crate::midifx::MidiSettings;
+        use crate::rack::{Branch, Kind, RackSettings};
+        let mut rack = RackSettings::new(Kind::Midi);
+        rack.branches.push(Branch {
+            devices: vec![builtin(
+                "Pitch",
+                true,
+                crate::devices::Settings::Midi(MidiSettings::Pitch { shift: 12 }),
+            )],
+            ..Default::default()
+        });
+        rack.branches.push(Branch::default());
+        let mut set = one_note_set();
+        set[0].devices = vec![builtin(
+            "MIDI Effect Rack",
+            true,
+            crate::devices::Settings::Rack(rack),
+        )];
+        let (mut s, mut r) = Studio::new(&set, RATE, 120.0);
+        s.engine.keep_log(64);
+        r.commands.push(Command::Launch { track: 0, scene: 0 }).ok();
+        run(&mut s, (1.0 * RATE) as usize / BLOCK);
+        let log = s.engine.log();
+        let mut ons: Vec<u8> = log.iter().filter(|e| e.on).map(|e| e.pitch).collect();
+        ons.sort();
+        assert_eq!(ons, [60, 72]);
+        let offs = log.iter().filter(|e| !e.on).count();
+        assert_eq!(offs, 2, "both notes end");
     }
 
     /// A Simpler plays the clip's notes in place of the track's own sound:

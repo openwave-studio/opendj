@@ -259,13 +259,14 @@ fn read_track(
 }
 
 /// A device's name and kind.
-/// The devices a chain's device node stands for: itself, or, for a rack
-/// with a single chain, the devices in that chain (a rack used only to
-/// group effects).
+/// The devices a chain's device node stands for: itself, or, for an
+/// audio effect or instrument rack with a single chain, the devices in
+/// that chain (a rack used only to group effects). A MIDI Effect Rack
+/// stays a rack, with its macros.
 fn devices(d: Node) -> Vec<DeviceInfo> {
     let rack = matches!(
         d.tag_name().name(),
-        "AudioEffectGroupDevice" | "InstrumentGroupDevice" | "MidiEffectGroupDevice"
+        "AudioEffectGroupDevice" | "InstrumentGroupDevice"
     );
     if rack {
         let branches: Vec<Node> = child(d, "Branches")
@@ -706,6 +707,7 @@ fn builtin(d: Node) -> Option<crate::devices::Settings> {
         // A rack with one chain came in as its devices (see `devices`).
         "AudioEffectGroupDevice" => Settings::Rack(rack(d, crate::rack::Kind::Audio)),
         "InstrumentGroupDevice" => Settings::Rack(rack(d, crate::rack::Kind::Instrument)),
+        "MidiEffectGroupDevice" => Settings::Rack(rack(d, crate::rack::Kind::Midi)),
         // Its pads come in with the kit, once their samples are decoded
         // (`load_kits`).
         "DrumGroupDevice" => Settings::Rack(rack(d, crate::rack::Kind::Drum)),
