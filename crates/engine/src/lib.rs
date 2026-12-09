@@ -547,6 +547,15 @@ impl AudioEngine {
         }
     }
 
+    /// Sets all of the knob picks of the plugin instrument `n` plays at
+    /// once; empty gives every knob back to the plugin's own choice.
+    pub fn repick_instrument(&self, n: usize, picks: Vec<(usize, u32)>) -> Result<(), String> {
+        match &self.plugins {
+            Some(p) => p.repick_instrument(n, picks),
+            None => Err("this build hosts no plugins".into()),
+        }
+    }
+
     /// Sets all of instrument plugin `key`'s knob picks on instrument `n`,
     /// as a preset has them.
     pub fn set_instrument_picks(
