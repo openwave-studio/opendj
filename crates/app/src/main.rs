@@ -63,6 +63,7 @@ mod edition;
 mod file_drop;
 mod files;
 mod fm_algo;
+mod frame_pace;
 mod gallery;
 mod graphics;
 mod groove_box;
@@ -1981,6 +1982,7 @@ fn run(graphics: Rc<graphics::Choice>) -> Result<(), Box<dyn std::error::Error>>
                         ..
                     } = gpu;
                     let scale = app.window().scale_factor();
+                    let refresh = frame_timer.refresh_hz();
                     frame_stats.frame(
                         start,
                         start.elapsed(),
@@ -1990,10 +1992,14 @@ fn run(graphics: Rc<graphics::Choice>) -> Result<(), Box<dyn std::error::Error>>
                         clocks,
                         || {
                             format!(
-                                "{}, {}, quality {:?}",
+                                "{}, {}, quality {:?}, {}",
                                 ui_load::take_report(),
                                 paging.report(),
-                                wave_quality::quality()
+                                wave_quality::quality(),
+                                frame_pace::report(
+                                    refresh,
+                                    wave_quality::quality() == opendj_waveform::Quality::Low
+                                )
                             )
                         },
                     );
@@ -2005,20 +2011,23 @@ fn run(graphics: Rc<graphics::Choice>) -> Result<(), Box<dyn std::error::Error>>
                     let gpu = gpu.borrow();
                     let moving = gpu.as_ref().is_some_and(|g| g.moving);
                     let now = Instant::now();
+                    let refresh = gpu.as_ref().and_then(|g| g.frame_timer.refresh_hz());
                     if let Some(took) = took {
                         wave_quality::frame_drawn(took, moving, now);
+                        frame_pace::frame_drawn(took, moving, refresh, now);
                     }
                     // While a deck moves, draw again as soon as the display
                     // can show it, rather than on the UI timer, which beats
                     // against the display's refresh and makes motion uneven.
-                    // At Low quality on a fast display, a 60 Hz frame later.
+                    // On a fast display, whole refreshes later when the
+                    // window can't keep up with every one, or at Low.
                     let (true, Some(app)) = (moving, app_weak.upgrade()) else {
                         return;
                     };
-                    let refresh = gpu.as_ref().and_then(|g| g.frame_timer.refresh_hz());
+                    let low = wave_quality::quality() == opendj_waveform::Quality::Low;
                     let wait = frame_started
                         .get()
-                        .and_then(|last| wave_quality::next_frame_in(last, now, refresh));
+                        .and_then(|last| frame_pace::next_frame_in(last, now, refresh, low));
                     match wait {
                         Some(wait) => {
                             let app_weak = app_weak.clone();
