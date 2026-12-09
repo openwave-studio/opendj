@@ -118,6 +118,11 @@ warning = "#ffb020"
 danger = "#ff5a5f"
 waveform-bg = "#0c0908"
 
+[waveform]                  # optional: the waveforms' band colours
+low = "#0050e0"
+mid = "#f8a000"
+high = "#f0e8d0"
+
 [colors]                    # optional: single tokens by name
 knob-arc = "accent"
 card = "mix(panel, raised, 0.5)"
@@ -176,7 +181,10 @@ The full list of tokens, with their built-in Dark and Light values, is at
 Set single tokens only when the person asks for something the base
 colours can't do.
 
-The large deck waveforms keep their own colour setting in every skin.
+`[waveform]` sets the waveforms' band colours, `low`, `mid` and `high`
+(`#rrggbb`). openDJ picks them for the DJ the first time the skin is
+picked; they show as **Skin** under **Wave** for the RGB and 3-Band
+looks. Bass is usually the darkest or most saturated, highs the lightest.
 
 ### Style
 

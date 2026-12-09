@@ -178,8 +178,19 @@ lists every name with its built-in Dark and Light value.
 A skin can have several schemes, such as a normal and a high-contrast one;
 each scheme file names itself with `name`, and may set its own `base`.
 
-The large deck waveforms keep their own color setting (**Wave** in the top
-bar) in every skin.
+A scheme can also give the waveforms their band colors:
+
+```toml
+[waveform]
+low = "#0050e0"
+mid = "#f8a000"
+high = "#f0e8d0"
+```
+
+They show as **Skin** under **Wave** in the top bar, beside the built-in
+colors for **RGB** and **3-Band**, and are picked for you the first time you
+pick the skin. Pick any other colors there afterwards and openDJ keeps your
+choice. A band the scheme leaves out keeps the built-in color.
 
 ### Icons
 
