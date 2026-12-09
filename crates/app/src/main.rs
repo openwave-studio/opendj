@@ -80,6 +80,7 @@ mod karaoke_look;
 mod keep_going;
 mod knob_label;
 mod lastfm;
+mod layout_bands;
 mod layouts;
 mod light_edit;
 mod links;
@@ -1129,6 +1130,7 @@ fn run(graphics: Rc<graphics::Choice>) -> Result<(), Box<dyn std::error::Error>>
             }
         });
     }
+    layout_bands::install(&app);
     // The layout menu's chooser.
     {
         let app_weak = app.as_weak();

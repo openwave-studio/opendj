@@ -2,8 +2,8 @@
 
 ## 1. Bands
 
-- [ ] 1.1 The built-in 2-Deck layout drawn from a bands model (`Layout` global), with no visible change; screenshots before and after
-- [ ] 1.2 The other built-in layouts on the same model
+- [x] 1.1 The built-in 2-Deck layout drawn from a bands model (`Layout` global), with no visible change; screenshots before and after
+- [x] 1.2 The other built-in layouts on the same model
 
 ## 2. Layout files
 
@@ -14,7 +14,7 @@
 
 - [ ] 3.1 Sampler strip band (8 or 16 slots)
 - [ ] 3.2 Mic strip band
-- [ ] 3.3 FX bar as a band that can sit above the waveforms, shown and hidden from the top bar
+- [ ] 3.3 FX bar as a band that can sit above the waveforms, shown and hidden from the top bar (its BEAT FX tab, which sits across the line above it, hides when the decks aren't above it)
 
 ## 4. Part styles
 
