@@ -357,10 +357,12 @@ export global GuitarUi {
     // Puts the guitar on the instrument deck (see the engine's deck drop).
     callback load();
 
-    // What the deck shows: 0 PLAY (the knobs), 1 TUNE (the tuner, which
-    // only listens while it shows).
+    // What the deck shows: 0 PLAY (the knobs), 1 LOOP (the looper), 2
+    // TUNE (the tuner, which only listens while it shows).
     in-out property <int> view;
     callback set-view(view: int);
+    // SAVE WAV on the LOOP page: loop 0 A or 1 B.
+    callback save-loop(which: int);
 
     // Rigs: an amp, a cab and the knobs, saved under a name. `rig` is the
     // one playing (-1 none), `rig-changed` once a knob or file moved.
@@ -908,6 +910,10 @@ export global InstrumentsUi {
             // it off any other deck).
             Controls.set-value(Controls.resolve("[Channel" + (deck + 1) + "]", "session_track"), Math.mod(item, 100000) + 1);
             Controls.set-value(Controls.resolve("[Channel" + (deck + 1) + "]", "live_input"), session-track-live);
+            return;
+        } else if item >= 1500000 && item < 1600000 {
+            // The whole Session (its Main dragged here).
+            Controls.set-value(Controls.resolve("[Channel" + (deck + 1) + "]", "live_input"), session-live);
             return;
         } else if item >= 700000 && item < 800000 {
             // The engine takes the Mixer off any other deck.
