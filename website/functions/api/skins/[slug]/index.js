@@ -42,6 +42,7 @@ export const onRequestGet = handle(async ({ request, env, params }) => {
         skin_api: r.skin_api,
         warnings: r.warnings,
         schemes: r.schemes.map((sc) => ({ name: sc.name, base: sc.base, sets: sc.sets, low_contrast: sc.low_contrast })),
+        assets: r.assets || null,
         created: v.created,
       };
     }),

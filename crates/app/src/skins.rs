@@ -60,6 +60,8 @@ thread_local! {
     /// The window's picture for Inspect, in physical pixels.
     static SNAPSHOT: RefCell<Option<slint::SharedPixelBuffer<slint::Rgba8Pixel>>> =
         const { RefCell::new(None) };
+    /// Which icon draws each pixel of SNAPSHOT (`skin_icons::icon_map`).
+    static ICON_MAP: RefCell<Option<Vec<u16>>> = const { RefCell::new(None) };
 }
 
 /// The colours just set, for Inspect.
@@ -889,7 +891,10 @@ pub fn install_ui(app: &AppWindow) {
             snapshot_soon(&app);
         }
     });
-    inspect.on_ended(|| SNAPSHOT.with_borrow_mut(|s| *s = None));
+    inspect.on_ended(|| {
+        SNAPSHOT.with_borrow_mut(|s| *s = None);
+        ICON_MAP.with_borrow_mut(|m| *m = None);
+    });
     ui.on_open_tweaks(|| {
         if let Some(p) = tweaks_path() {
             if !p.exists() {
@@ -961,7 +966,12 @@ fn snapshot_soon(app: &AppWindow) {
     slint::Timer::single_shot(std::time::Duration::from_millis(150), move || {
         let Some(app) = weak.upgrade() else { return };
         match app.window().take_snapshot() {
-            Ok(p) => SNAPSHOT.with_borrow_mut(|s| *s = Some(p)),
+            Ok(p) => {
+                let map =
+                    crate::skin_icons::icon_map(app.window(), &app.global::<crate::Icons>(), &p);
+                ICON_MAP.with_borrow_mut(|m| *m = map);
+                SNAPSHOT.with_borrow_mut(|s| *s = Some(p));
+            }
             Err(e) => {
                 eprintln!("skins: inspect can't read the window: {e}");
                 app.global::<SkinInspect>()
@@ -1009,10 +1019,17 @@ fn hex(c: slint::Color) -> String {
 /// The pointer moved over the window while inspecting.
 fn inspect_at(app: &AppWindow, x: f32, y: f32) {
     let scale = app.window().scale_factor();
-    let pixel = SNAPSHOT.with_borrow(|s| {
-        let p = s.as_ref()?;
-        let (px, py) = ((x * scale) as u32, (y * scale) as u32);
-        (px < p.width() && py < p.height()).then(|| p.as_slice()[(py * p.width() + px) as usize])
+    let (px, py) = ((x * scale) as u32, (y * scale) as u32);
+    let (pixel, icon) = SNAPSHOT.with_borrow(|s| {
+        let Some(p) = s.as_ref() else {
+            return (None, None);
+        };
+        let pixel = (px < p.width() && py < p.height())
+            .then(|| p.as_slice()[(py * p.width() + px) as usize]);
+        let reach = (6.0 * scale).round() as u32;
+        let icon = ICON_MAP
+            .with_borrow(|m| crate::skin_icons::icon_at(m.as_deref()?, p.width(), px, py, reach));
+        (pixel, icon)
     });
     let Some(p) = pixel else { return };
     let c = slint::Color::from_rgb_u8(p.r, p.g, p.b);
@@ -1027,6 +1044,10 @@ fn inspect_at(app: &AppWindow, x: f32, y: f32) {
     }
     if lines.is_empty() {
         lines.push(format!("{}  (no token: a picture or a blend)", hex(c)));
+    }
+    // The icon here, by the name a skin's icons/<name>.svg replaces.
+    if let Some(name) = icon {
+        lines.insert(0, format!("icon  {name}"));
     }
     let ui = app.global::<SkinInspect>();
     ui.set_sample(c);
@@ -1077,6 +1098,37 @@ pub fn command(args: &[String]) -> i32 {
             2
         }
     }
+}
+
+/// What a skin brings beside colours and style, for `opendj skin validate`:
+/// "Assets: 12 icons, 1 control face (knob), fonts (ui Caladea, numbers
+/// JetBrains Mono)". None when it brings nothing more.
+fn assets_line(s: &opendj_skin::Skin) -> Option<String> {
+    let plural =
+        |n: usize, one: &str, many: &str| format!("{n} {}", if n == 1 { one } else { many });
+    let mut parts = Vec::new();
+    if !s.icons.is_empty() {
+        parts.push(plural(s.icons.len(), "icon", "icons"));
+    }
+    if !s.faces.is_empty() {
+        let names: Vec<&str> = s.faces.iter().map(|(n, _)| n.as_str()).collect();
+        parts.push(format!(
+            "{} ({})",
+            plural(s.faces.len(), "control face", "control faces"),
+            names.join(", ")
+        ));
+    }
+    let mut fonts = Vec::new();
+    if let Some(f) = &s.ui_font {
+        fonts.push(format!("ui {f}"));
+    }
+    if let Some(f) = &s.number_font {
+        fonts.push(format!("numbers {f}"));
+    }
+    if !fonts.is_empty() {
+        parts.push(format!("fonts ({})", fonts.join(", ")));
+    }
+    (!parts.is_empty()).then(|| format!("Assets: {}", parts.join(", ")))
 }
 
 fn validate_command(target: &str) -> i32 {
@@ -1132,6 +1184,9 @@ fn validate_command(target: &str) -> i32 {
                     n => format!("{n} warnings"),
                 }
             );
+            if let Some(line) = assets_line(s) {
+                println!("{line}");
+            }
             0
         }
         None => 1,
