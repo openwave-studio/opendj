@@ -379,6 +379,7 @@ impl Prefs {
                     },
                 ]
                 .into_iter()
+                .chain(self.analysis_cache.items())
                 .chain(self.stems_items())
                 .collect()
             }

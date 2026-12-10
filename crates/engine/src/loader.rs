@@ -195,11 +195,11 @@ pub fn analyse_file(track: &Track, fresh: bool) -> Result<Track, String> {
         base.info.fixed_grid = false;
     }
     if beatthis::wanted(&analysis) && grid_replaceable(&base) {
-        let decoded = match audio.take() {
+        let decoded = match audio.as_ref() {
             Some(a) => a,
-            None => decode(path)?,
+            None => audio.insert(decode(path)?),
         };
-        match beatthis::refine(&mut analysis, &decoded, hint) {
+        match beatthis::refine(&mut analysis, decoded, hint) {
             Ok(()) => {
                 changed = true;
                 base.info.fixed_grid = false;
@@ -207,16 +207,25 @@ pub fn analyse_file(track: &Track, fresh: bool) -> Result<Track, String> {
             Err(e) => eprintln!("no beats from Beat This!: {e}"),
         }
     }
+    let mut t = with_analysis(&base, &analysis, detected);
+    let detect_phrases = !phrases::imported(&t);
+    if detect_phrases && cache::needs_waveform_detail(&analysis.waveform) {
+        if let Some(decoded) = &audio {
+            cache::restore_waveform_detail(&mut analysis.waveform, decoded, || true);
+        } else {
+            cache::restore_file_waveform_detail(&mut analysis, path)?;
+        }
+        changed |= !cache::compact_analysis_enabled();
+    }
     if changed {
         cache::store(path, &analysis);
     }
-    let mut t = with_analysis(&base, &analysis, detected);
     let finest = analysis.waveform.levels.first().map_or(0, Vec::len);
     if t.duration <= 0.0 && analysis.waveform.bins_per_second > 0.0 && finest > 0 {
         t.duration = finest as f64 / analysis.waveform.bins_per_second;
     }
     t.waveform = Arc::new(analysis.waveform);
-    if !phrases::imported(&t) {
+    if detect_phrases {
         let found = phrases::to_markers(&phrases::detect(&t), t.duration);
         t.info.markers = phrases::with_phrases(&t.info.markers, found);
     }
@@ -784,15 +793,19 @@ fn load(shared: &Arc<Shared>, deck: usize, generation: u64, base: &Track) -> Res
             }
         }
         Ok(match (cached, analyser) {
-            (Some(mut c), _) if redetect => {
-                c.key = detect_key(&audio, detector).or(c.key);
-                c.key_detector = detector;
-                if let Some(path) = path {
+            (Some(mut c), _) => {
+                let detailed = cache::restore_waveform_detail(&mut c.waveform, &audio, latest);
+                if redetect && latest() {
+                    c.key = detect_key(&audio, detector).or(c.key);
+                    c.key_detector = detector;
+                }
+                if let Some(path) = path.filter(|_| {
+                    latest() && (redetect || (detailed && !cache::compact_analysis_enabled()))
+                }) {
                     cache::store(path, &c);
                 }
                 c
             }
-            (Some(c), _) => c,
             (None, Some(a)) => {
                 let analysis = a.finish(analysis_hint(base));
                 if let Some(path) = path {

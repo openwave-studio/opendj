@@ -402,6 +402,11 @@ impl Prefs {
                 settings::set("bpm_max", json!(hi));
                 analysis::set_bpm_range(lo, hi);
             }
+            "compact_analysis_cache" if index < 2 => {
+                settings::set("compact_analysis_cache", json!(index == 1));
+                apply_analysis_cache_settings();
+                self.analysis_cache.disarm();
+            }
             "sources_cache_gb" => {
                 let Some(&gb) = SOURCES_CACHE_GB.get(index) else {
                     return;
@@ -761,6 +766,9 @@ impl Prefs {
     }
 
     pub(super) fn pressed(&mut self, id: &str) {
+        if self.analysis_cache_pressed(id) {
+            return;
+        }
         if self.instruments_pressed(id) {
             return;
         }
