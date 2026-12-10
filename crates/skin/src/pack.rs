@@ -108,11 +108,11 @@ macro_rules! sample {
 }
 
 const BUNDLED: [&[(&str, &[u8])]; 5] = [
-    sample!("ember": "skin.toml", "schemes/ember.toml"),
-    sample!("paper": "skin.toml", "schemes/paper.toml"),
-    sample!("nocturne": "skin.toml", "schemes/high-contrast.toml", "schemes/nocturne.toml"),
+    sample!("ember": "skin.toml", "schemes/ember-light.toml", "schemes/ember.toml"),
+    sample!("paper": "skin.toml", "schemes/paper-night.toml", "schemes/paper.toml"),
+    sample!("nocturne": "skin.toml", "schemes/daybreak.toml", "schemes/high-contrast.toml", "schemes/nocturne.toml"),
     sample!("ink": "skin.toml", "schemes/ink.toml"),
-    sample!("circuit": "skin.toml", "fonts/OFL.txt", "fonts/ShareTechMono-Regular.ttf", "icons/close.svg", "icons/deck-play.svg", "icons/eject.svg", "icons/folder.svg", "icons/headphones.svg", "icons/next.svg", "icons/pause.svg", "icons/play.svg", "icons/plus.svg", "icons/power.svg", "icons/previous.svg", "icons/search.svg", "icons/settings.svg", "icons/star-filled.svg", "icons/star.svg", "knobs/face.svg", "layouts/stage.toml", "schemes/circuit.toml"),
+    sample!("circuit": "skin.toml", "fonts/OFL.txt", "fonts/ShareTechMono-Regular.ttf", "icons/close.svg", "icons/deck-play.svg", "icons/eject.svg", "icons/folder.svg", "icons/headphones.svg", "icons/next.svg", "icons/pause.svg", "icons/play.svg", "icons/plus.svg", "icons/power.svg", "icons/previous.svg", "icons/search.svg", "icons/settings.svg", "icons/star-filled.svg", "icons/star.svg", "knobs/face.svg", "layouts/stage.toml", "schemes/circuit-light.toml", "schemes/circuit.toml"),
 ];
 
 /// The sample skins that come with openDJ (add-skin-format 2.7). Their
@@ -652,6 +652,22 @@ fn load_files(files: &Files, path: &Path) -> Result<Skin, String> {
     if schemes.is_empty() {
         return Err("no scheme could be read".into());
     }
+    // A skin covers both appearances; one with a single side shows it in
+    // both (openDJ Studio is dark only).
+    if pal.light {
+        let dark = schemes.iter().any(|s| !s.light);
+        let light = schemes.iter().any(|s| s.light);
+        if !(dark && light) {
+            let (has, lacks) = if dark {
+                ("dark", "light")
+            } else {
+                ("light", "dark")
+            };
+            warnings.push(format!(
+                "schemes: no {lacks} scheme, so the {has} one shows in Light and Dark; add one with base = \"{lacks}\""
+            ));
+        }
+    }
     for p in list("previews") {
         match files.size(&p) {
             Some(n) if n > MAX_PREVIEW => warnings.push(format!(
@@ -970,7 +986,8 @@ roundness = 0.5
         assert_eq!(blue.over.base.len(), 2);
         assert_eq!(blue.over.colors.len(), 2);
         assert_eq!(blue.over.style["roundness"], 0.5);
-        assert_eq!(s.warnings.len(), 2, "{:?}", s.warnings);
+        assert_eq!(s.warnings.len(), 3, "{:?}", s.warnings);
+        assert!(s.warnings[2].starts_with("schemes: no light scheme"));
         assert!(scan(&root, "studio").0.is_empty());
     }
 
