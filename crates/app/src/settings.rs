@@ -551,6 +551,95 @@ pub fn import_groups(importer: &dyn opendj_plugins::LibraryImport) -> Vec<&'stat
         .collect()
 }
 
+/// The setting that says whether `importer` brings in `part`.
+pub fn import_part_key(importer: &str, part: opendj_plugins::ImportPart) -> String {
+    format!("import:{importer}:part:{}", part.id())
+}
+
+/// The parts the DJ wants `importer` to bring in: all its app has unless
+/// they switched some off.
+pub fn import_parts(
+    importer: &dyn opendj_plugins::LibraryImport,
+) -> Vec<opendj_plugins::ImportPart> {
+    let v = load();
+    importer
+        .parts()
+        .into_iter()
+        .filter(|p| {
+            v[import_part_key(importer.id(), *p).as_str()]
+                .as_bool()
+                .unwrap_or(true)
+        })
+        .collect()
+}
+
+/// The setting that says `importer` reads the other app's library once
+/// (when set up, when its options change and on Import again) rather than
+/// whenever it changes.
+pub fn import_once_key(importer: &str) -> String {
+    format!("import_once:{importer}")
+}
+
+pub fn import_once(importer: &str) -> bool {
+    flag(&import_once_key(importer), false)
+}
+
+/// Raised by Import again, so an import read once is read again.
+pub fn import_again_key(importer: &str) -> String {
+    format!("import_again:{importer}")
+}
+
+pub fn import_cues_key(importer: &str) -> String {
+    format!("import_cues:{importer}")
+}
+
+/// Whose cues a track keeps; Merge unless the DJ says.
+pub fn import_cue_rule(importer: &str) -> opendj_plugins::CueRule {
+    opendj_plugins::CueRule::from_id(
+        load()[import_cues_key(importer).as_str()]
+            .as_str()
+            .unwrap_or(""),
+    )
+}
+
+pub fn import_grid_key(importer: &str) -> String {
+    format!("import_grid:{importer}")
+}
+
+/// Whose beat grid a track keeps; the other app's unless edited here,
+/// unless the DJ says.
+pub fn import_grid_rule(importer: &str) -> opendj_plugins::GridRule {
+    opendj_plugins::GridRule::from_id(
+        load()[import_grid_key(importer).as_str()]
+            .as_str()
+            .unwrap_or(""),
+    )
+}
+
+/// Everything the DJ chose for `importer` that the library import takes.
+pub fn import_options(
+    importer: &dyn opendj_plugins::LibraryImport,
+) -> opendj_plugins::ImportOptions {
+    let id = importer.id();
+    let mut parts = import_parts(importer);
+    // Parts the app doesn't keep have nothing to bring in, but what isn't
+    // there can't be lost either: tracks always come in when the app has no
+    // part for them.
+    if !importer
+        .parts()
+        .contains(&opendj_plugins::ImportPart::NewTracks)
+    {
+        parts.push(opendj_plugins::ImportPart::NewTracks);
+    }
+    opendj_plugins::ImportOptions {
+        parts,
+        theirs_win: import_theirs_win(id),
+        cues: import_cue_rule(id),
+        grid: import_grid_rule(id),
+        want_streamed: import_wants_streamed(id),
+    }
+}
+
 /// The setting with the lists the DJ ticked or unticked for `importer`, by
 /// [`ImportedList::key`](opendj_plugins::ImportedList::key): only those that
 /// differ from what comes in by default are kept.

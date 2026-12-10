@@ -16,6 +16,7 @@
 use std::path::Path;
 
 use opendj_engine::beats::BeatGrid;
+use opendj_engine::import::ImportPart;
 use opendj_engine::{Hotcue, Source, Track};
 
 use crate::{ImportedLibrary, LibraryImport, ListGroup};
@@ -54,6 +55,17 @@ impl LibraryImport for Serato {
 
     fn missing_hint(&self) -> &str {
         "Serato DJ 4 or newer keeps its library in master.sqlite, in Library/Application Support/Serato/Library in your home folder. Open your library once in Serato DJ 4 or 5 first."
+    }
+
+    fn parts(&self) -> Vec<ImportPart> {
+        vec![
+            ImportPart::NewTracks,
+            ImportPart::HotCues,
+            ImportPart::Loops,
+            ImportPart::Grids,
+            ImportPart::Colors,
+            ImportPart::Ratings,
+        ]
     }
 
     fn list_groups(&self) -> Vec<ListGroup> {

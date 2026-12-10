@@ -437,22 +437,38 @@ in the top bar: **Overview** for the bars, **Waveform** for the flags,
 
 ## Bringing in a VirtualDJ library
 
-Press **Set up…** next to **Import from VirtualDJ** in **Settings ›
-Library › Import**. That tab is always there and lists every DJ app openDJ
-can bring a library in from.
-Three steps follow:
+Open **Settings › Library › Import**. It lists every DJ app openDJ can
+bring a library in from: the ones you set up first, then the ones found on
+this computer. Click **VirtualDJ** to open
+its options under it:
 
-1. **Find your library.** openDJ looks for `database.xml` in
-   `~/Library/Application Support/VirtualDJ` (or `~/.vdj` on Linux) and
-   shows what it holds. Choose another file if yours is elsewhere.
-2. **Choose which lists come across.** Every playlist, virtual folder,
-   filter folder (as a smart list) and history session is in a tree with a
-   tick box. Ticking a folder ticks everything in it, and **All lists** at
-   the top does the lot. History is grouped by year. Everything starts
-   ticked except filter folders, whose searches may not mean quite the same
-   here. Lists you add in VirtualDJ later come in ticked.
-3. **Choose whose tags win** when a track's title, rating or color differ:
-   VirtualDJ's, while you still use it, or openDJ's.
+- **VirtualDJ library.** openDJ looks for `database.xml` in
+  `~/Library/Application Support/VirtualDJ` (or `~/.vdj` on Linux). Choose
+  another file if yours is elsewhere.
+- **Bring in.** **Everything**; **Tracks and lists**, which leaves cues,
+  loops and grids out for prepping again here; or **Prep only**, which puts
+  cues, loops and grids on tracks you already have and adds no tracks or
+  lists. **Custom** shows when your ticks match none of them.
+- **What comes in.** A switch for each part VirtualDJ keeps: new tracks,
+  hot cues, saved loops, beat grids, colors, ratings and plays (rekordbox
+  adds memory cues and phrases). A part you switch off later leaves what
+  already came in as it is.
+- **Lists › Choose…** Every playlist, virtual folder, filter folder (as a
+  smart list) and history session is in a tree with a tick box. Ticking a
+  folder ticks everything in it, and **All lists** at the top does the lot.
+  History is grouped by year. Everything starts ticked except filter
+  folders, whose searches may not mean quite the same here. Lists you add in
+  VirtualDJ later come in ticked.
+- **Updates.** **Keep in sync** reads VirtualDJ's library again each time
+  openDJ starts after it changed. **Import once** reads it now, and again
+  only when you press **Import again**, for moving over for good.
+- **When tags differ:** VirtualDJ's titles, ratings and colors win while you
+  still use it, or openDJ's.
+- **Cues:** **Merge** keeps cues you set in openDJ and takes VirtualDJ's on
+  the rest. **VirtualDJ** replaces yours. **openDJ** only takes VirtualDJ's
+  on tracks with no cues.
+- **Beat grids:** VirtualDJ's unless you edited the grid here, or
+  **openDJ**, which only takes VirtualDJ's on tracks with no grid.
 
 Press **Import**. Each track keeps VirtualDJ's tags, stars, color, comment,
 play count, dates, BPM, beat grid, key, hot cues with their names and
@@ -462,20 +478,19 @@ into a **VirtualDJ** folder, and history into the History tab. A VirtualDJ
 folder that holds songs itself becomes a folder whose first list, with the
 same name, holds those songs.
 
-openDJ only ever reads VirtualDJ's files. If you keep using VirtualDJ,
-openDJ checks its files each time it starts and brings in what changed.
+openDJ only ever reads VirtualDJ's files. With **Keep in sync**, openDJ
+checks its files each time it starts and brings in what changed.
 Tracks are matched by their file, so nothing is added twice. Grids and cues
 you edited in openDJ are kept. The VirtualDJ folder is made again each time,
 so change those lists in VirtualDJ, or copy one out of the folder to keep
 editing it in openDJ.
 
-Once it's on, VirtualDJ's section of the Import tab opens up with these
-choices and the two buttons below. **Lists › Choose…** opens the tree again
-to change which lists come in. **Stop** leaves what came in but
-stops updating it. **Remove…** takes out
+Once it's on, VirtualDJ's switch in the list is on and its options stay
+there to change; each change brings it in again. The switch, or **Stop**,
+leaves what came in but stops updating it. **Remove…** takes out
 the VirtualDJ folder and history, VirtualDJ's cues, grids and markers, and
 the tracks only VirtualDJ had. Tracks in your own lists or music folder
-stay. Either one closes the section again, back to **Set up…**.
+stay.
 
 ### Lists of online tracks
 
@@ -923,6 +938,13 @@ title. Below, three tabs keep everything in view without scrolling:
 
 openDJ remembers the tab you were on. Tags go into the file as well as your
 library.
+
+The magnifier at the top right looks the track up online. It turns into a
+spinner, and a line above the fields says what it's doing (listening to the
+track, searching MusicBrainz, checking Discogs, finding the genre), then what
+it found. Fields it would change are marked ● and wait for **Apply**. It
+needs an artist and a title to search by, unless you add an AcoustID key in
+**Settings › Library** so it can match the track by its sound.
 
 Pick several tracks and **Info** edits them together. A field they share
 shows its value; one that differs says how many values it has. Type a value
