@@ -498,7 +498,7 @@ fn apple_time(seconds: Option<f64>) -> Option<i64> {
 }
 
 /// "2026-11-10", in UTC.
-fn day_name(unix: i64) -> String {
+pub(crate) fn day_name(unix: i64) -> String {
     // Howard Hinnant's days-to-civil.
     let z = unix.div_euclid(86_400) + 719_468;
     let era = z.div_euclid(146_097);

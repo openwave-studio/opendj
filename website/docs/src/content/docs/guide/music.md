@@ -439,7 +439,7 @@ in the top bar: **Overview** for the bars, **Waveform** for the flags,
 
 Open **Settings › Library › Import**. It lists every DJ app openDJ can
 bring a library in from: the ones you set up first, then the ones found on
-this computer. Serato DJ is marked coming soon. Click **VirtualDJ** to open
+this computer. Click **VirtualDJ** to open
 its options under it:
 
 - **VirtualDJ library.** openDJ looks for `database.xml` in
@@ -634,6 +634,24 @@ grid starts there. Playlists come in a **djay Pro** folder, in djay's order
 and with djay's folders, and djay's history comes as one session per set.
 Tracks streamed from TIDAL, Beatport, SoundCloud or Spotify show in their
 lists as streamed tracks, with their artist, title and length.
+
+## Bringing in a Serato DJ library
+
+**Import from Serato DJ** works the same way for Serato DJ Pro and Serato
+DJ Lite 4 and 5. openDJ reads a copy of Serato's library, `master.sqlite`
+in `Library/Application Support/Serato/Library` in your home folder, so
+Serato can stay open and its library is never changed. A library from
+Serato 3 or older needs opening once in Serato 4 or 5 first, which brings
+it up to date.
+
+Each track keeps its tags, BPM, key, rating, color, play count and the date
+it was added. Hot cues 1 to 8 (with their names and the colors Serato
+shows), saved loops (on pads 9 to 16, in Serato's loop order), the beat grid
+and its lock, and the track gain come from the file's own Serato tags, the
+same ones Serato reads. Crates come in with their sub-crates in folders,
+smart crates (off at first) as the tracks they last held, and each History
+session as a day of history. Tracks streamed from Spotify, TIDAL and other
+services show in their lists as streamed tracks.
 
 ## Bringing in an iTunes or Music library
 
