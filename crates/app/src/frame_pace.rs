@@ -7,10 +7,12 @@
 //! stutter even though most frames are on time. An even 60 frames a second
 //! looks smoother, so the pacer drops to every other refresh while too many
 //! frames run long, and tries every refresh again once they are well under.
+//! While paced, the UI timer's work runs just before each paced frame, so
+//! its changes don't draw frames of their own in between.
 //! Separate from Settings › Waveforms › Quality: drawing the waveforms is a
 //! small part of the window's frame.
 
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::time::{Duration, Instant};
 
 /// Displays at least this fast get paced; slower ones draw every refresh.
@@ -41,6 +43,26 @@ struct Pacer {
 
 thread_local! {
     static PACER: RefCell<Pacer> = RefCell::new(Pacer::default());
+    /// When a paced frame last ran the UI timer's work.
+    static FRAME_TICK: Cell<Option<Instant>> = const { Cell::new(None) };
+}
+
+/// The UI timer leaves its work to paced frames while they come: its own
+/// changes (meters, clocks, the waveforms' moves) would otherwise draw a
+/// frame of their own between two paced ones, back to uneven steps.
+const FRAME_TICKS_FOR: Duration = Duration::from_millis(40);
+
+/// A paced frame is about to run the UI timer's work.
+pub fn tick_from_frame(now: Instant) {
+    FRAME_TICK.with(|t| t.set(Some(now)));
+}
+
+/// Whether the UI timer should do its work itself at `now`.
+pub fn tick_on_timer(now: Instant) -> bool {
+    FRAME_TICK.with(|t| {
+        t.get()
+            .is_none_or(|at| now.saturating_duration_since(at) > FRAME_TICKS_FOR)
+    })
 }
 
 impl Pacer {
@@ -205,6 +227,15 @@ mod tests {
         run_on(&mut p, Instant::now(), 10.0, 14.0, 60.0, 60.0);
         assert!(!p.half);
         assert_eq!(p.refreshes(Some(60.0), true), 1);
+    }
+
+    #[test]
+    fn ui_timer_waits_while_paced_frames_tick() {
+        let t = Instant::now();
+        assert!(tick_on_timer(t));
+        tick_from_frame(t);
+        assert!(!tick_on_timer(t + Duration::from_millis(16)));
+        assert!(tick_on_timer(t + Duration::from_millis(50)));
     }
 
     #[test]
