@@ -6,6 +6,7 @@
 //! a new setting in one section touches only that file. The rest of a
 //! section, still here, moves out as it's next changed.
 
+mod analysis_cache;
 mod audio;
 mod backups;
 mod broadcasting;
@@ -22,6 +23,7 @@ mod sources;
 mod storage;
 mod tags;
 
+pub(crate) use analysis_cache::apply_analysis_cache_settings;
 use broadcasting::{
     air_ceiling_item, lastfm_items, loudness_target_item, scrobble_items, station_field,
 };
@@ -474,6 +476,7 @@ pub fn apply_saved(registry: &ControlRegistry) {
     analysis::set_bpm_range(lo, hi);
     key::set_detector(key_detector());
     beatthis::set_enabled(settings::flag("neural_beats", true));
+    apply_analysis_cache_settings();
     opendj_engine::gridfit::set_default_mode(grid_mode());
     separation::set_on_load(settings::flag("stems_on_load", true));
     separation::set_hq_auto(settings::flag("hq_stems_auto", true));
@@ -736,6 +739,7 @@ pub struct Prefs {
     storage_pending: Option<usize>,
     /// What the last clean-up freed.
     storage_note: String,
+    analysis_cache: analysis_cache::AnalysisCache,
     /// What the last Back up now or Restore did, shown on its row.
     backup_note: String,
     /// Back up now runs on its own thread; its outcome comes back here.
@@ -890,6 +894,7 @@ impl Prefs {
             removing_tag: None,
             storage_pending: None,
             storage_note: String::new(),
+            analysis_cache: analysis_cache::AnalysisCache::default(),
             backup_note: String::new(),
             backup_tx,
             backup_rx,
@@ -1020,6 +1025,9 @@ impl Prefs {
             if shown {
                 self.refresh();
             }
+        }
+        if self.analysis_cache.poll() {
+            self.refresh();
         }
         let mut tested = crate::storage::take_fresh() | crate::lastfm::take_fresh();
         while let Ok((id, note)) = self.tested_rx.try_recv() {

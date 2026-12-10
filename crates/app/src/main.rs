@@ -776,6 +776,7 @@ fn library_command(command: &str) -> i32 {
         marker: Some(opendj_mcp::change_marker(&dir)),
         grouping: settings::field_names().grouping,
     };
+    prefs::apply_analysis_cache_settings();
     let args: Vec<String> = std::env::args().skip(1).collect();
     opendj_mcp::cli::run(&args, &config)
 }
