@@ -57,6 +57,7 @@ mod controller_editor;
 mod cover_scan;
 mod coverart;
 mod deck_display;
+mod deck_memory;
 mod diagnostics;
 mod dupe_scan;
 mod edition;
@@ -2461,6 +2462,7 @@ fn run(graphics: Rc<graphics::Choice>) -> Result<(), Box<dyn std::error::Error>>
                 b.poll_prep();
                 ui_load::lap("browser.poll_prep");
                 b.keep(&tracks, 0.016);
+                b.tick_memory();
                 ui_load::lap("browser.keep");
                 let mut host = browser::AutomixHost {
                     browser: &mut b,
