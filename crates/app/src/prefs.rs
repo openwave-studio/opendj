@@ -50,7 +50,7 @@ use opendj_engine::{
 use opendj_engine::{DeviceScan, GridMode};
 use opendj_library::query;
 use opendj_plugins::source::DOWNLOAD_FOLDER;
-use opendj_plugins::{LibraryImport, Plugin, SettingKind};
+use opendj_plugins::{CueRule, GridRule, ImportPart, LibraryImport, Plugin, SettingKind};
 use serde_json::json;
 use slint::{ComponentHandle, ModelRc, SharedString, VecModel};
 
@@ -788,6 +788,8 @@ pub struct Prefs {
     wizard: Option<WizardState>,
     /// The import whose Remove was pressed once, waiting for a second press.
     removing: Option<String>,
+    /// The app whose import options are open on Settings › Library › Import.
+    open_import: Option<String>,
     /// What the last change of a shortcut's key did, shown on the page.
     shortcut_note: String,
     /// What Add mapping from file did last (Settings › Controllers).
@@ -908,6 +910,7 @@ impl Prefs {
             aux_added: 0,
             wizard: None,
             removing: None,
+            open_import: None,
             shortcut_note: String::new(),
             mapping_note: String::new(),
             audio_plugins,

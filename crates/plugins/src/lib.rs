@@ -19,7 +19,9 @@
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
-pub use opendj_engine::import::{ImportedLibrary, ImportedList, ListGroup};
+pub use opendj_engine::import::{
+    CueRule, GridRule, ImportOptions, ImportPart, ImportedLibrary, ImportedList, ListGroup,
+};
 
 pub mod archive;
 pub mod bandcamp;
@@ -35,6 +37,7 @@ pub mod musicbrainz;
 pub mod plex;
 pub mod rekordbox;
 pub mod remote;
+pub mod serato;
 mod server;
 pub mod source;
 pub mod subsonic;
@@ -296,6 +299,11 @@ pub trait LibraryImport: Send {
     /// on or off.
     fn list_groups(&self) -> Vec<ListGroup> {
         Vec::new()
+    }
+    /// The parts of a library its app keeps, which the DJ can choose to
+    /// bring in or leave out. All of them by default.
+    fn parts(&self) -> Vec<ImportPart> {
+        ImportPart::ALL.to_vec()
     }
     /// What [`LibraryImport::read`] would bring in from `database`, as a
     /// line for the DJ, before they choose to import it. Empty when the
