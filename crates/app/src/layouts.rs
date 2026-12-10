@@ -387,6 +387,43 @@ fn model_of<T: Clone + 'static>(list: impl IntoIterator<Item = T>) -> ModelRc<T>
     ModelRc::new(VecModel::from(list.into_iter().collect::<Vec<_>>()))
 }
 
+/// Changes the layout, as the layout menu does.
+type Switch = std::rc::Rc<dyn Fn(i32)>;
+
+thread_local! {
+    /// How the layout menu changes the layout, for `skin_loaded`.
+    static SWITCH: std::cell::RefCell<Option<Switch>> =
+        const { std::cell::RefCell::new(None) };
+}
+
+/// A skin was just loaded: show its layout, the one built on the layout in
+/// use if it has one, else its first. A skin without layouts leaves the
+/// layout as it is.
+pub fn skin_loaded(app: &AppWindow) {
+    let (_, list) = skin_layouts(app);
+    let Some(i) = pick_for(&list, app.get_layout()) else {
+        refresh(app);
+        return;
+    };
+    let Some(switch) = SWITCH.with_borrow(|s| s.clone()) else {
+        return;
+    };
+    pick_skin(app, SKIN_FIRST + i as i32, &*switch);
+    refresh(app);
+}
+
+/// Which of a skin's layouts to show on loading it while `layout` shows.
+fn pick_for(list: &[opendj_skin::SkinLayout], layout: i32) -> Option<usize> {
+    if list.is_empty() {
+        return None;
+    }
+    Some(
+        list.iter()
+            .position(|l| l.base_layout() == layout)
+            .unwrap_or(0),
+    )
+}
+
 /// Fills the layout menu and its chooser from the saved
 /// list and the layout showing. Call it whenever either changes.
 pub fn refresh(app: &AppWindow) {
@@ -462,7 +499,8 @@ pub fn refresh(app: &AppWindow) {
 /// changes the layout as the menu does.
 pub fn install(app: &AppWindow, switch: impl Fn(i32) + 'static) {
     let ui = app.global::<LayoutsUi>();
-    let switch = std::rc::Rc::new(switch);
+    let switch: std::rc::Rc<dyn Fn(i32)> = std::rc::Rc::new(switch);
+    SWITCH.with_borrow_mut(|s| *s = Some(switch.clone()));
     let weak = app.as_weak();
     let sw = switch.clone();
     ui.on_pick_skin(move |n| {
@@ -592,6 +630,21 @@ mod tests {
         assert!(showing_in(saved(), Some("paper"), &list, 2).is_none());
         assert!(showing_in(saved(), Some("ember"), &list, 0).is_none());
         assert!(showing_in(None, Some("ember"), &list, 2).is_none());
+    }
+
+    #[test]
+    fn loading_a_skin_shows_its_layout_for_the_deck_count_in_use() {
+        let lay = |base: &str| {
+            let text = format!("name = \"L\"\nbase = \"{base}\"\n");
+            opendj_skin::parse_layout("layouts/l.toml", &text)
+                .unwrap()
+                .0
+        };
+        let list = [lay("2-deck"), lay("4-deck")];
+        assert_eq!(pick_for(&list, 2), Some(1));
+        assert_eq!(pick_for(&list, 0), Some(0));
+        assert_eq!(pick_for(&list, 1), Some(0));
+        assert_eq!(pick_for(&[], 0), None);
     }
 
     #[test]

@@ -201,6 +201,7 @@ Released so far: v0.1.0 and v0.2.0 (2026-10-15, 2026-10-20) and v0.3.0 (prepared
 
 - [add-skin-assets](changes/add-skin-assets/proposal.md) (skin layer 3: every icon named and stored as SVG, skins replace icons by name, knob/fader/jog faces and open-licence fonts, with SVG safety checks; a user request, issue #1457, 2026-12-07)
 - [add-skin-layouts](changes/add-skin-layouts/proposal.md) (skin layer 4: layout files over a built-in layout set band order, visibility and height, where deck parts go and which built-in style each uses, mixer knob rows and typed options; a user request, issue #1531, 2026-12-09)
+- [simplify-skin-settings](changes/simplify-skin-settings/proposal.md) (Settings › Appearance: a Theme tab with only appearance, accent and scale, and a Skins tab with the current skin, Adjust skin, Load/Uninstall, a Get more skins panel with chips, and skin-maker tools folded; one skin for both appearances; a user request after mockups, issue #1578, 2026-12-10)
 - [add-karaoke](changes/add-karaoke/proposal.md)
 - [add-library-cloud-sync](changes/add-library-cloud-sync/proposal.md)
 - [add-track-suggestions](changes/add-track-suggestions/proposal.md)

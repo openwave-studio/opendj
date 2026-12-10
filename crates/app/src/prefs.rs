@@ -74,6 +74,11 @@ const APPEARANCE_TABS: [&str; 5] = ["Waveform", "Phrases", "Decks", "Library", "
 /// The Appearance part's Theme tab: Light or Dark, the accent color and
 /// the interface scale.
 const THEME_TAB: usize = 5;
+/// The Appearance part's Skins tab, after Theme: the skin in use, the
+/// DJ's skins and Get more skins.
+const SKINS_TAB: usize = 6;
+/// Settings › Appearance › Skins as a page tab, for opening it from elsewhere.
+pub const SKINS_PAGE_TAB: i32 = 1;
 const CONTROLLERS: i32 = 4;
 const KEYBOARD: i32 = 5;
 const LIBRARY: i32 = 6;
@@ -171,15 +176,19 @@ fn page_tabs(page: i32) -> Vec<(&'static str, Vec<(i32, usize)>)> {
         ],
         MIXER_PAGE => vec![("", vec![(MIXER, 0)])],
         // The decks' header joins the decks' looks.
-        APPEARANCE_PAGE => std::iter::once(("Theme", vec![(LAYOUTS, THEME_TAB)]))
-            .chain(APPEARANCE_TABS.iter().enumerate().map(|(t, &name)| {
-                let mut parts = vec![(LAYOUTS, t)];
-                if t == 2 {
-                    parts.push((DECKS, 2));
-                }
-                (name, parts)
-            }))
-            .collect(),
+        APPEARANCE_PAGE => [
+            ("Theme", vec![(LAYOUTS, THEME_TAB)]),
+            ("Skins", vec![(LAYOUTS, SKINS_TAB)]),
+        ]
+        .into_iter()
+        .chain(APPEARANCE_TABS.iter().enumerate().map(|(t, &name)| {
+            let mut parts = vec![(LAYOUTS, t)];
+            if t == 2 {
+                parts.push((DECKS, 2));
+            }
+            (name, parts)
+        }))
+        .collect(),
         LIBRARY_PAGE => vec![
             ("General", vec![(LIBRARY, 0), (LIBRARY, 1)]),
             ("Analysis", vec![(ANALYSIS, 0)]),
