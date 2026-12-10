@@ -286,7 +286,8 @@ in any list; In Prep keeps its own set. Load a track and work through it:
 
 Keys in Prep: **Enter** Play Ready, next; **Tab** and **Shift-Tab** next and
 previous phrase (8 bars at a time when the track has no phrases); **←** and
-**→** four bars; **1**–**8** set or jump to a hot cue
+**→** four bars; **Shift+←** and **Shift+→** the memory cue before and
+after; **1**–**8** set or jump to a hot cue
 (Shift clears it); **B** Bar 1 here; **T** tap; **M** the click; **[** and **]**
 move the grid; **−** and **=** tempo; **L** lock; **C** or **Shift+T** memory cue. As in
 rekordbox, **Z** plays and pauses, **A** is CUE, and **D**, **F** and **G** set the

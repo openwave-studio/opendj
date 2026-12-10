@@ -249,6 +249,11 @@ pub(crate) struct DeckControls {
     /// Not in Mixxx: a saved loop to play next, its start and end in
     /// seconds, for `saved_loop_activate` (Prep's Loops pads).
     pub(crate) saved_loop: [ControlHandle; 2],
+    /// Not in Mixxx: to the memory cue before (`memory_prev`) or after
+    /// (`memory_next`) the playhead, as a CDJ's CALL buttons. The app
+    /// handles them, as memory cues live in the library.
+    #[allow(dead_code)]
+    pub(crate) memory_call: [ControlHandle; 2],
     /// Moves the loop by that many beats (Mixxx's loop_move), or by that many
     /// of its own lengths (openDJ's loop_move_loops, VirtualDJ's loop_move).
     pub(crate) loop_move: [ControlHandle; 2],
@@ -569,6 +574,7 @@ impl DeckControls {
             loop_scale: reg.create(g, "loop_scale", 0.0, 0.0, 64.0, Behavior::Free),
             saved_loop: ["saved_loop_start", "saved_loop_end"]
                 .map(|k| reg.create(g, k, -1.0, -1.0, 36000.0, Behavior::Free)),
+            memory_call: ["memory_prev", "memory_next"].map(|k| reg.push(g, k)),
             loop_move: ["loop_move", "loop_move_loops"]
                 .map(|k| reg.create(g, k, 0.0, -512.0, 512.0, Behavior::Free)),
             grid_move: reg.create(g, "beats_translate_by", 0.0, -60.0, 60.0, Behavior::Free),

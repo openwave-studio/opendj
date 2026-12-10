@@ -57,6 +57,7 @@ mod controller_editor;
 mod cover_scan;
 mod coverart;
 mod deck_display;
+mod deck_memory;
 mod diagnostics;
 mod dupe_scan;
 mod edition;
@@ -2461,6 +2462,7 @@ fn run(graphics: Rc<graphics::Choice>) -> Result<(), Box<dyn std::error::Error>>
                 b.poll_prep();
                 ui_load::lap("browser.poll_prep");
                 b.keep(&tracks, 0.016);
+                b.tick_memory();
                 ui_load::lap("browser.keep");
                 let mut host = browser::AutomixHost {
                     browser: &mut b,
@@ -2766,26 +2768,31 @@ fn sync_library(library_path: Option<PathBuf>, tx: std::sync::mpsc::Sender<Vec<A
                         continue;
                     };
                     let groups = settings::import_groups(importer.as_ref());
-                    let theirs = settings::import_theirs_win(importer.id());
-                    let want_streamed = settings::import_wants_streamed(importer.id());
+                    let options = settings::import_options(importer.as_ref());
                     let choices = settings::import_list_choices(importer.id());
                     // Made the DJ's own: no lists come in to replace them.
                     let lists_mine =
                         settings::flag(&settings::import_lists_mine_key(importer.id()), false);
                     let mut picked: Vec<_> = choices.iter().collect();
                     picked.sort();
-                    // Changing what comes in, or whose tags win, brings it in again.
-                    let stamp = format!(
-                        "{}|{}|{theirs}|{want_streamed}|{picked:?}",
-                        importer.stamp(&database),
-                        groups.join(",")
-                    );
-                    match db.import_with(
+                    // Changing what comes in, or who wins, brings it in again;
+                    // so does a change to the other app's library, unless it
+                    // is read once (then only Import again does).
+                    let changed = if settings::import_once(importer.id()) {
+                        format!(
+                            "once:{}:{}",
+                            database.display(),
+                            settings::load()[settings::import_again_key(importer.id()).as_str()]
+                        )
+                    } else {
+                        importer.stamp(&database)
+                    };
+                    let stamp = format!("{changed}|{}|{options:?}|{picked:?}", groups.join(","));
+                    match db.import_options(
                         importer.id(),
                         importer.title(),
                         &stamp,
-                        theirs,
-                        want_streamed,
+                        &options,
                         || {
                             let mut library = importer.read(&database, &groups)?;
                             library.lists.retain(|l| {

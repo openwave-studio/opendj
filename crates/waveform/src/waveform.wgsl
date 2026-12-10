@@ -76,6 +76,8 @@ struct Params {
     key_count: vec4<u32>,              // x: how many
     glyph_advance: array<vec4<f32>, 6>, // each glyph's advance in the atlas: digits, then A B C D E F G m d # b
     quality: vec4<f32>,                // x: 1 = Low, for slow graphics: no white attacks
+    memory: array<vec4<f32>, 16>,      // memory cues: x where, y a saved loop's end (< x = none), z colour 0xRRGGBB
+    memory_count: vec4<u32>,           // x: how many
 };
 
 @group(0) @binding(0) var<uniform> p: Params;
@@ -1658,6 +1660,35 @@ fn fs_main(@builtin(position) frag: vec4<f32>) -> @location(0) vec4<f32> {
         let edge = edge_dist;
         let flag = clamp(5.0 * k - abs(x - cx) - edge * 0.8 + 0.5, 0.0, 1.0);
         color = over(color, CUE_ORANGE, max(line(x, cx, 0.5 * k) * 0.8, flag));
+    }
+
+    // Memory cues and saved loops, under the hot cues: a thin line in the
+    // cue's colour with a small triangle standing on the bottom edge (as
+    // the track list's mini waveforms mark them), and a saved loop's span
+    // as a band along the bottom.
+    if (p.style != 2u && y < wave_h) {
+        for (var i = 0u; i < min(p.memory_count.x, 16u); i = i + 1u) {
+            let m = p.memory[i];
+            let packed = u32(m.z);
+            let c = vec3<f32>(
+                f32((packed >> 16u) & 255u),
+                f32((packed >> 8u) & 255u),
+                f32(packed & 255u),
+            ) / 255.0;
+            let mx = bin_x(m.x);
+            if (m.y > m.x) {
+                let ex = bin_x(m.y);
+                let band = clamp(min(x - mx, ex - x) + 0.5, 0.0, 1.0)
+                    * select(0.0, 1.0, y >= wave_h - 3.0 * k);
+                color = over(color, c, band * 0.55);
+                color = over(color, c, line(x, ex, 0.5 * k) * 0.5);
+            }
+            // The triangle: 7 wide, 5 tall, its point up.
+            let up = wave_h - y;
+            let tri = clamp(3.5 * k - abs(x - mx) - up * 0.7 + 0.5, 0.0, 1.0);
+            let a = max(line(x, mx, 0.5 * k) * 0.6, select(0.0, tri, up < 5.0 * k));
+            color = over(color, c, a);
+        }
     }
 
     // Hotcues: a coloured line with a flag at the top.

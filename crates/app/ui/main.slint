@@ -477,6 +477,11 @@ export component AppWindow inherits Window {
             PrepUi.phrase(shift || text == Key.Backtab ? -1 : 1);
             return true;
         }
+        // Shift+arrows: the memory cue before or after (CALL).
+        if shift && (text == Key.LeftArrow || text == Key.RightArrow) {
+            press(text == Key.RightArrow ? "memory_next" : "memory_prev");
+            return true;
+        }
         if text == Key.LeftArrow || text == Key.RightArrow {
             press(text == Key.RightArrow ? "beatjump_16_forward" : "beatjump_16_backward");
             return true;
