@@ -357,13 +357,6 @@ impl Prefs {
                 });
             }
         }
-        items.push(item("", HEADING, "COMING SOON", ""));
-        for (title, _) in COMING_IMPORTS {
-            items.push(PrefItem {
-                value: "Coming soon".into(),
-                ..item("", BUTTON, &format!("Import from {title}"), "")
-            });
-        }
         items
     }
 

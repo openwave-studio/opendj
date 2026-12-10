@@ -354,6 +354,7 @@ pub fn importers() -> Vec<Box<dyn LibraryImport>> {
         Box::new(mixxx::Mixxx),
         Box::new(traktor::Traktor),
         Box::new(djay::Djay),
+        Box::new(serato::Serato),
         Box::new(itunes_library::ItunesLibrary),
     ]
 }

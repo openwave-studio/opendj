@@ -18,15 +18,85 @@ use std::path::Path;
 use opendj_engine::beats::BeatGrid;
 use opendj_engine::{Hotcue, Source, Track};
 
+use crate::{ImportedLibrary, LibraryImport, ListGroup};
+
 pub mod autotags;
 pub mod beatgrid;
 mod colours;
+pub mod library;
 pub mod markers2;
 pub mod tags;
 
 /// Serato keeps 8 hot cues and, apart from them, 8 saved loops; the loops
 /// go on openDJ's second bank of pads (9 to 16) in the same order.
 pub const LOOP_PADS_FROM: usize = 8;
+
+/// Brings a Serato DJ 4 or 5 library in at start, when the DJ turns it on
+/// in Settings › Library › Import: its tracks with the cues, loops, grid
+/// and colour in their tags, its crates and smart crates (as the tracks
+/// they held), and its History, with streamed tracks as placeholders.
+/// It reads a copy of `master.sqlite` (see [`library`]) and never writes
+/// Serato's files.
+pub struct Serato;
+
+impl LibraryImport for Serato {
+    fn id(&self) -> &str {
+        "serato"
+    }
+
+    fn title(&self) -> &str {
+        "Serato DJ"
+    }
+
+    fn database(&self) -> Option<std::path::PathBuf> {
+        library::default_database()
+    }
+
+    fn missing_hint(&self) -> &str {
+        "Serato DJ 4 or newer keeps its library in master.sqlite, in Library/Application Support/Serato/Library in your home folder. Open your library once in Serato DJ 4 or 5 first."
+    }
+
+    fn list_groups(&self) -> Vec<ListGroup> {
+        vec![
+            ListGroup {
+                id: library::CRATES,
+                title: "Crates",
+                detail: "Your Serato crates, with their sub-crates in folders.",
+                on_by_default: true,
+            },
+            ListGroup {
+                id: library::SMART,
+                title: "Smart crates",
+                detail: "As lists of the tracks each one held in Serato.",
+                on_by_default: false,
+            },
+            ListGroup {
+                id: library::HISTORY,
+                title: "History",
+                detail: "Every session you played in Serato, in the History tab.",
+                on_by_default: true,
+            },
+        ]
+    }
+
+    fn stamp(&self, database: &Path) -> String {
+        crate::mixxx::sqlite_stamp(database)
+    }
+
+    fn preview(&self, database: &Path) -> Result<String, String> {
+        library::preview(database)
+    }
+
+    fn read(&self, database: &Path, groups: &[&str]) -> Result<ImportedLibrary, String> {
+        let lib = library::read(database, groups, Path::exists)?;
+        eprintln!(
+            "Serato library: {} tracks here, {} lists",
+            lib.tracks.len(),
+            lib.lists.len()
+        );
+        Ok(lib)
+    }
+}
 
 /// What Serato keeps in one file's tags, on Serato's timeline.
 #[derive(Clone, Debug, Default, PartialEq)]
