@@ -35,6 +35,7 @@ pub mod musicbrainz;
 pub mod plex;
 pub mod rekordbox;
 pub mod remote;
+pub mod serato;
 mod server;
 pub mod source;
 pub mod subsonic;
