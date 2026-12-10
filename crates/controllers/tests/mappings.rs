@@ -462,6 +462,25 @@ fn ddj_flx4() {
 }
 
 #[test]
+fn ddj_400_cue_loop_call_calls_memory_cues_unless_a_loop_plays() {
+    let (reg, mut c) = load("Pioneer-DDJ-400.midi.xml");
+    // No loop: CALL presses memory_prev and memory_next (the app answers).
+    c.receive(&[0x90, 0x51, 0x7F]);
+    c.receive(&[0x90, 0x51, 0x00]);
+    assert_eq!(get(&reg, "[Channel1]", "memory_prev"), 1.0);
+    c.receive(&[0x90, 0x53, 0x7F]);
+    assert_eq!(get(&reg, "[Channel1]", "memory_next"), 1.0);
+    assert_eq!(get(&reg, "[Channel1]", "loop_scale"), 0.0);
+    // A loop playing: halve and double it, as before.
+    reg.get("[Channel1]", "memory_prev").unwrap().set(0.0);
+    reg.get("[Channel1]", "loop_enabled").unwrap().set(1.0);
+    c.receive(&[0x90, 0x51, 0x7F]);
+    assert_eq!(get(&reg, "[Channel1]", "loop_scale"), 0.5);
+    assert_eq!(get(&reg, "[Channel1]", "memory_prev"), 0.0);
+    assert!(c.errors().is_empty());
+}
+
+#[test]
 fn ddj_flx4_left_side_moves_to_deck_3() {
     let (reg, mut c) = load("Pioneer-DDJ-FLX4.midi.xml");
     settle(&mut c, 10);

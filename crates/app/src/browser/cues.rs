@@ -38,11 +38,16 @@ struct Pad {
 /// A deck's controls the tab reads and sets.
 pub(super) struct DeckCues {
     pads: Vec<Pad>,
-    playposition: ControlHandle,
-    duration: ControlHandle,
-    loop_enabled: ControlHandle,
-    loop_start: ControlHandle,
-    loop_end: ControlHandle,
+    pub(super) playposition: ControlHandle,
+    pub(super) duration: ControlHandle,
+    pub(super) loop_enabled: ControlHandle,
+    pub(super) loop_start: ControlHandle,
+    pub(super) loop_end: ControlHandle,
+    /// The main cue point and play, for CALL while paused.
+    pub(super) cue_point: ControlHandle,
+    pub(super) play: ControlHandle,
+    /// CALL: presses of `memory_prev` and `memory_next`.
+    pub(super) memory_call: [crate::automix::Press; 2],
     /// The saved loop to play, and the press that plays it.
     saved_loop: [ControlHandle; 2],
     saved_loop_activate: ControlHandle,
@@ -82,6 +87,10 @@ impl CueState {
                     loop_enabled: c("loop_enabled"),
                     loop_start: c("loop_start_position"),
                     loop_end: c("loop_end_position"),
+                    cue_point: c("cue_point"),
+                    play: c("play"),
+                    memory_call: ["memory_prev", "memory_next"]
+                        .map(|k| crate::automix::Press::new(c(k))),
                     saved_loop: [c("saved_loop_start"), c("saved_loop_end")],
                     saved_loop_activate: c("saved_loop_activate"),
                     bank: c("hotcue_page"),
@@ -99,7 +108,7 @@ impl CueState {
 }
 
 /// The colour a cue shows: its own, else its pad's, else lilac.
-fn shown_color(c: &Hotcue) -> u32 {
+pub(super) fn shown_color(c: &Hotcue) -> u32 {
     c.color.unwrap_or(if c.is_memory() {
         MEMORY_COLOR
     } else {
@@ -344,7 +353,7 @@ impl Browser {
 
     /// The cues of the deck's track, as the deck has them now: the saved
     /// ones and the Smart cues shown beside them.
-    fn deck_cues(&self, deck: usize) -> Vec<Hotcue> {
+    pub(super) fn deck_cues(&self, deck: usize) -> Vec<Hotcue> {
         match (self.loaded[deck], self.watch[deck].track) {
             (Some(id), Some((watched, _))) if id == watched => {
                 super::smart_cues::shown(&self.watch[deck])

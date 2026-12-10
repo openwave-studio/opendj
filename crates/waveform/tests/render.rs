@@ -7,8 +7,8 @@
 use std::sync::Arc;
 
 use opendj_waveform::{
-    steady_grid, wgpu, Extras, Frame, GpuTrack, KeyLabel, Mode, Palette, PhraseKind, Quality,
-    StemLayout, StemRole, Style, TempoLabel, WaveformRenderer, WaveformView,
+    steady_grid, wgpu, Extras, Frame, GpuTrack, KeyLabel, MemoryMark, Mode, Palette, PhraseKind,
+    Quality, StemLayout, StemRole, Style, TempoLabel, WaveformRenderer, WaveformView,
 };
 
 /// Builds the coarser levels the way the analyser does (peaks by maximum;
@@ -115,6 +115,7 @@ fn renders_scrolling_and_overview() {
                     h[7] = Some(60.0);
                     h
                 },
+                memory: Vec::new(),
                 slip: None,
                 gain: 1.0,
                 tempos: Vec::new(),
@@ -169,6 +170,7 @@ fn long_tracks_fall_back_to_a_coarser_level() {
         loop_range: None,
         loop_marking: None,
         hotcues: [None; 16],
+        memory: Vec::new(),
         slip: None,
         gain: 1.0,
         tempos: Vec::new(),
@@ -220,6 +222,7 @@ fn draws_beat_grid() {
         loop_range: None,
         loop_marking: None,
         hotcues: [None; 16],
+        memory: Vec::new(),
         slip: None,
         gain: 1.0,
         tempos: Vec::new(),
@@ -286,6 +289,7 @@ fn draws_every_tempo_section_in_a_wide_view() {
             loop_range: None,
             loop_marking: None,
             hotcues: [None; 16],
+            memory: Vec::new(),
             slip: None,
             gain: 1.0,
             tempos: Vec::new(),
@@ -333,6 +337,7 @@ fn draws_bar_numbers() {
         loop_range: None,
         loop_marking: None,
         hotcues: [None; 16],
+        memory: Vec::new(),
         slip: None,
         gain: 1.0,
         tempos: Vec::new(),
@@ -367,6 +372,77 @@ fn draws_bar_numbers() {
 /// Phrases show as a bar along the bottom of the overview in their colours:
 /// deep blue for the intro, rose for the drop, with the minute dots above it.
 /// Each starts exactly on its bar, with the gap at the end of the one before.
+/// Memory cues draw a line with a triangle on the bottom edge, and a saved
+/// loop a band along the bottom, in their own colour.
+#[test]
+fn draws_memory_cues_and_saved_loops() {
+    let Some((device, queue)) = gpu() else {
+        eprintln!("no GPU adapter; skipping");
+        return;
+    };
+    let renderer = WaveformRenderer::new(&device, &queue);
+    let track = Arc::new(GpuTrack::new(
+        &device,
+        &queue,
+        &renderer,
+        1,
+        &levels(vec![[0; 8]; 100_000]),
+        1000.0,
+    ));
+    let (w, h) = (512u32, 40u32);
+    let mut view = WaveformView::new(&device, Mode::Overview, w, h);
+    view.set_track(&device, &renderer, Some(&track));
+    let frame = Frame {
+        play_seconds: 0.0,
+        visible_seconds: 8.0,
+        duration: 100.0,
+        first_bar_beat: 0.0,
+        grid: steady_grid(0.0, 0.0),
+        cue: None,
+        loop_range: None,
+        loop_marking: None,
+        hotcues: [None; 16],
+        memory: vec![
+            MemoryMark {
+                seconds: 25.0,
+                end: Some(35.0),
+                color: 0x00FF00,
+            },
+            MemoryMark {
+                seconds: 75.0,
+                end: None,
+                color: 0xFF0000,
+            },
+        ],
+        slip: None,
+        gain: 1.0,
+        tempos: Vec::new(),
+        keys: Vec::new(),
+        phrases: Vec::new(),
+    };
+    view.render(&device, &queue, &renderer, Some(&frame), 1.0);
+    let data = read_back(&device, &queue, &view);
+    let px = |x: u32, y: u32| {
+        let i = ((y * w + x) * 4) as usize;
+        [data[i], data[i + 1], data[i + 2]]
+    };
+    // The memory cue at 75 s (x 384): its triangle on the bottom edge,
+    // nothing a few pixels to the side.
+    let bottom = (h - 8..h).map(|y| px(384, y)).max_by_key(|p| p[0]).unwrap();
+    assert!(
+        bottom[0] > 150 && bottom[1] < 80,
+        "memory cue triangle: {bottom:?}"
+    );
+    let beside = px(396, h - 2);
+    assert!(beside[0] < 60, "nothing beside it: {beside:?}");
+    // The saved loop from 25 to 35 s (x 128 to 179): a green band along the
+    // bottom in its middle, not up top.
+    let band = (h - 8..h).map(|y| px(154, y)).max_by_key(|p| p[1]).unwrap();
+    assert!(band[1] > 100 && band[0] < 80, "saved loop band: {band:?}");
+    let top = px(154, 2);
+    assert!(top[1] < 60, "band only along the bottom: {top:?}");
+}
+
 #[test]
 fn draws_phrase_bars() {
     let Some((device, queue)) = gpu() else {
@@ -395,6 +471,7 @@ fn draws_phrase_bars() {
         loop_range: None,
         loop_marking: None,
         hotcues: [None; 16],
+        memory: Vec::new(),
         slip: None,
         gain: 1.0,
         tempos: Vec::new(),
@@ -466,6 +543,7 @@ fn short_overview_draws_no_phrase_bar() {
         loop_range: None,
         loop_marking: None,
         hotcues: [None; 16],
+        memory: Vec::new(),
         slip: None,
         gain: 1.0,
         tempos: Vec::new(),
@@ -517,6 +595,7 @@ fn draws_mono_played_rest_and_mix() {
         loop_range: None,
         loop_marking: None,
         hotcues: [None; 16],
+        memory: Vec::new(),
         slip: None,
         gain: 1.0,
         tempos: Vec::new(),
@@ -618,6 +697,7 @@ fn draws_live_lanes() {
         loop_range: None,
         loop_marking: None,
         hotcues: [None; 16],
+        memory: Vec::new(),
         slip: None,
         gain: 1.0,
         tempos: Vec::new(),
@@ -704,6 +784,7 @@ fn draws_knob_levels() {
         loop_range: None,
         loop_marking: None,
         hotcues: [None; 16],
+        memory: Vec::new(),
         slip: None,
         gain: 1.0,
         tempos: Vec::new(),
@@ -773,6 +854,7 @@ fn draws_phrase_flags() {
         loop_range: None,
         loop_marking: None,
         hotcues: [None; 16],
+        memory: Vec::new(),
         slip: None,
         gain: 1.0,
         // The drop starts at x = 768 (2 s right of the middle, 128 px a second).
@@ -872,6 +954,7 @@ fn peaks_keep_their_height_between_pixels() {
             loop_range: None,
             loop_marking: None,
             hotcues: [None; 16],
+            memory: Vec::new(),
             slip: None,
             gain: 1.0,
             tempos: Vec::new(),
@@ -940,6 +1023,7 @@ fn glides_between_pixels_zoomed_right_out() {
             loop_range: None,
             loop_marking: None,
             hotcues: [None; 16],
+            memory: Vec::new(),
             slip: None,
             gain: 1.0,
             tempos: Vec::new(),
@@ -1080,6 +1164,7 @@ fn tints_the_sung_parts() {
             loop_range: None,
             loop_marking: None,
             hotcues: [None; 16],
+            memory: Vec::new(),
             slip: None,
             gain: 1.0,
             tempos: Vec::new(),
@@ -1139,6 +1224,7 @@ fn draws_each_stem_in_its_color() {
         loop_range: None,
         loop_marking: None,
         hotcues: [None; 16],
+        memory: Vec::new(),
         slip: None,
         gain: 1.0,
         tempos: Vec::new(),
@@ -1239,6 +1325,7 @@ fn lays_stems_out_in_lanes_or_stacked() {
         loop_range: None,
         loop_marking: None,
         hotcues: [None; 16],
+        memory: Vec::new(),
         slip: None,
         gain: 1.0,
         tempos: Vec::new(),
@@ -1309,6 +1396,7 @@ fn three_band_keeps_the_highs_small() {
         loop_range: None,
         loop_marking: None,
         hotcues: [None; 16],
+        memory: Vec::new(),
         slip: None,
         gain: 1.0,
         tempos: Vec::new(),
@@ -1386,6 +1474,7 @@ fn three_band_overview_follows_loudness() {
         loop_range: None,
         loop_marking: None,
         hotcues: [None; 16],
+        memory: Vec::new(),
         slip: None,
         gain: 1.0,
         tempos: Vec::new(),
@@ -1460,6 +1549,7 @@ fn overview_holds_the_highs_down() {
             loop_range: None,
             loop_marking: None,
             hotcues: [None; 16],
+            memory: Vec::new(),
             slip: None,
             gain: 1.0,
             tempos: Vec::new(),
@@ -1568,6 +1658,7 @@ fn scrolling_stays_crisp_in_every_look() {
                 loop_range: None,
                 loop_marking: None,
                 hotcues: [None; 16],
+                memory: Vec::new(),
                 slip: None,
                 gain: 1.0,
                 tempos: Vec::new(),
@@ -1646,6 +1737,7 @@ fn draws_tempo_labels_alone_and_in_phrase_flags() {
         loop_range: None,
         loop_marking: None,
         hotcues: [None; 16],
+        memory: Vec::new(),
         slip: None,
         gain: 1.0,
         phrases: vec![(0.0, PhraseKind::Intro), (32.0, PhraseKind::Drop)],
@@ -1732,6 +1824,7 @@ fn draws_key_labels_on_phrase_flags_and_alone() {
         loop_range: None,
         loop_marking: None,
         hotcues: [None; 16],
+        memory: Vec::new(),
         slip: None,
         gain: 1.0,
         phrases: vec![(0.0, PhraseKind::Intro), (32.0, PhraseKind::Drop)],
@@ -1845,6 +1938,7 @@ fn draws_the_real_wave_zoomed_right_in() {
         loop_range: None,
         loop_marking: None,
         hotcues: [None; 16],
+        memory: Vec::new(),
         slip: None,
         gain: 1.0,
         tempos: Vec::new(),
@@ -1983,6 +2077,7 @@ fn keeps_the_summary_zoomed_out() {
         loop_range: None,
         loop_marking: None,
         hotcues: [None; 16],
+        memory: Vec::new(),
         slip: None,
         gain: 1.0,
         tempos: Vec::new(),
@@ -2031,6 +2126,7 @@ fn live_frame() -> Frame {
         loop_range: None,
         loop_marking: None,
         hotcues: [None; 16],
+        memory: Vec::new(),
         slip: None,
         gain: 1.0,
         tempos: Vec::new(),
@@ -2230,6 +2326,7 @@ fn rgb_fades_quiet_parts_to_grey_and_leaves_headroom() {
             loop_range: None,
             loop_marking: None,
             hotcues: [None; 16],
+            memory: Vec::new(),
             slip: None,
             gain: 1.0,
             tempos: Vec::new(),
@@ -2305,6 +2402,7 @@ fn mono_keeps_its_tint_on_a_bright_mix() {
         loop_range: None,
         loop_marking: None,
         hotcues: [None; 16],
+        memory: Vec::new(),
         slip: None,
         gain: 1.0,
         tempos: Vec::new(),
