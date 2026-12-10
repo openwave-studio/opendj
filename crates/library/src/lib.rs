@@ -3212,7 +3212,7 @@ mod tests {
     fn parts_left_out_stay_as_they_came_in() {
         let mut lib = Library::in_memory().unwrap();
         let track = prepped_track("/m/a.mp3");
-        import_opts(&mut lib, "1", &ImportOptions::default(), &[track.clone()]);
+        import_opts(&mut lib, "1", &ImportOptions::default(), &[track]);
         let a = by_path(&lib, "/m/a.mp3").unwrap();
         assert_eq!(a.info.hotcues.len(), 3);
         assert!(a.info.markers.iter().any(|m| m.kind == MarkerKind::Phrase));
@@ -3231,7 +3231,7 @@ mod tests {
             ImportPart::Colors,
             ImportPart::Ratings,
         ]);
-        import_opts(&mut lib, "2", &options, &[bare.clone()]);
+        import_opts(&mut lib, "2", &options, &[bare]);
         let a = by_path(&lib, "/m/a.mp3").unwrap();
         // The loop part still comes in, so only the loop went.
         let numbers: Vec<_> = a.info.hotcues.iter().map(|c| c.number).collect();
@@ -3309,7 +3309,7 @@ mod tests {
             end: None,
             color: None,
         };
-        lib.save_cues(id, &[own.clone()]).unwrap();
+        lib.save_cues(id, &[own]).unwrap();
         let names = |lib: &Library| -> Vec<String> {
             by_path(lib, "/m/a.mp3")
                 .unwrap()

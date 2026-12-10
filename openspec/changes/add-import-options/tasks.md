@@ -2,11 +2,11 @@
 
 ## 1. Parts and sync mode
 
-- [ ] 1.1 `LibraryImport::parts()`: the parts each importer has (new tracks, hot cues, memory cues, saved loops, grids, phrases, colours, ratings and plays)
-- [ ] 1.2 Library import honours parts: a part off leaves what came in alone; new tracks off adds none
-- [ ] 1.3 Who wins per part: tags, cues (merge, theirs, mine), grid (theirs unless edited, mine)
-- [ ] 1.4 Keep in sync or Import once, with Import again
-- [ ] 1.5 One page per app in Settings › Library › Import with presets, replacing the three-step wizard; music guide updated
+- [x] 1.1 `LibraryImport::parts()`: the parts each importer has (new tracks, hot cues, memory cues, saved loops, grids, phrases, colours, ratings and plays)
+- [x] 1.2 Library import honours parts: a part off leaves what came in alone; new tracks off adds none
+- [x] 1.3 Who wins per part: tags, cues (merge, theirs, mine), grid (theirs unless edited, mine)
+- [x] 1.4 Keep in sync or Import once, with Import again
+- [x] 1.5 One page per app in Settings › Library › Import with presets, replacing the three-step wizard; music guide updated
 
 ## 2. Preview, report and fixes
 
