@@ -36,7 +36,7 @@ None.
 ## Out of Scope
 
 - Serato DJ before 4.0: its `History/Sessions` files, `Serato Markers_` tags without a `Serato Markers2` tag, and libraries never opened in Serato 4 or 5.
-- Serato DJ Lite, Serato Studio and Serato DJ Intro libraries, unless they turn out to be the same files.
+- Serato Studio and Serato DJ Intro libraries. (Serato DJ Lite 4 and 5 use the same files as Serato DJ Pro, so they are in.)
 - Writing back to Serato (tags or crates) or writing a OneLibrary stick from the import side. openDJ's USB export already writes OneLibrary.
 - Serato's stems, Flip and video data.
 - Serato DJ's Apple Music and streaming entries beyond keeping them as Wanted placeholders, as other imports do.

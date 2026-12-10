@@ -50,7 +50,7 @@ use opendj_engine::{
 use opendj_engine::{DeviceScan, GridMode};
 use opendj_library::query;
 use opendj_plugins::source::DOWNLOAD_FOLDER;
-use opendj_plugins::{LibraryImport, Plugin, SettingKind};
+use opendj_plugins::{CueRule, GridRule, ImportPart, LibraryImport, Plugin, SettingKind};
 use serde_json::json;
 use slint::{ComponentHandle, ModelRc, SharedString, VecModel};
 
@@ -83,9 +83,6 @@ const IMPORT_TAB: usize = 3;
 const HEALTH_TAB: usize = 4;
 /// The library part's Storage tab: the storage bar and backups.
 const STORAGE_TAB: usize = 5;
-/// Other DJ apps whose libraries openDJ can't bring in yet, listed on the
-/// Import tab so the DJ sees what's coming.
-const COMING_IMPORTS: [(&str, &str); 1] = [("Serato DJ", "Tracks, cues, loops and crates.")];
 const ANALYSIS: i32 = 7;
 /// Where music comes from: the rail's sources, their sign-ins, download
 /// folders and the cache they share.
@@ -788,6 +785,8 @@ pub struct Prefs {
     wizard: Option<WizardState>,
     /// The import whose Remove was pressed once, waiting for a second press.
     removing: Option<String>,
+    /// The app whose import options are open on Settings › Library › Import.
+    open_import: Option<String>,
     /// What the last change of a shortcut's key did, shown on the page.
     shortcut_note: String,
     /// What Add mapping from file did last (Settings › Controllers).
@@ -908,6 +907,7 @@ impl Prefs {
             aux_added: 0,
             wizard: None,
             removing: None,
+            open_import: None,
             shortcut_note: String::new(),
             mapping_note: String::new(),
             audio_plugins,

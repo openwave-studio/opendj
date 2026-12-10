@@ -2,9 +2,9 @@
 
 Research note: `/mnt/project-files/notes/serato-import-research.md` (project files, not in the repo). This design covers the Serato importer; the OneLibrary importer follows the rekordbox import and needs no separate design.
 
-## Scope: Serato DJ Pro 4 and 5 only
+## Scope: Serato DJ 4 and 5 only
 
-Serato DJ Pro 4.0 moved its library into SQLite. Serato 5.0 (2026-10-20) kept that and added Lucid Beatgrids, Cue Loops and Open Streaming. Libraries from Serato 3 and older are out: a DJ still on 3.x opens their library once in Serato 4 or 5, which converts it (and its History) into `master.sqlite`.
+Serato DJ Pro 4.0 moved its library into SQLite, and Serato DJ Lite uses the same files. Serato 5.0 (2026-10-20) kept that and added Lucid Beatgrids, Cue Loops and Open Streaming. Libraries from Serato 3 and older are out: a DJ still on 3.x opens their library once in Serato 4 or 5, which converts it (and its History) into `master.sqlite`.
 
 ## Where the data is
 
@@ -20,9 +20,20 @@ Serato DJ Pro 4.0 moved its library into SQLite. Serato 5.0 (2026-10-20) kept th
 
 External drives keep their own `_Serato_` folder at the drive root for the tracks on that drive; tracks there appear in `master.sqlite` too when the drive was connected (to confirm). Windows paths (`%USERPROFILE%\Music\_Serato_`, Serato's app-data folder) are to be confirmed on a Windows install before that path is turned on.
 
-The table layout of `master.sqlite` isn't published. Task 1.1 maps it from a copy of a real Serato 5 library and records it here before the reader is written. Where `master.sqlite` can't be opened or its layout isn't recognised (a newer Serato), the importer falls back to `database V2` and the `.crate` files, which every Serato 4 and 5 still writes, says so on the preview line, and skips History.
+The table layout of `master.sqlite` isn't published; it is mapped below. Where `master.sqlite` can't be opened or its layout isn't recognised (a newer Serato), the importer falls back to `database V2` and the `.crate` files, which every Serato 4 and 5 still writes, says so on the preview line, and skips History.
 
 `master.sqlite` is copied (with any `-wal` and `-shm` files) to a temporary folder and opened read-only, as the djay import does, so a running Serato is never disturbed.
+
+## `master.sqlite` layout
+
+Mapped from a real Serato DJ Lite 5.1 library (schema 203, upgraded from Serato DJ 4.0); the reader's module comment (`crates/plugins/src/serato/library.rs`) keeps the column list.
+
+- `location`: one row per drive, `path` empty. The boot drive's own list is `root.sqlite` beside `master.sqlite` (its `asset` rows are `master`'s with `location_id` 1); each music drive keeps `<drive>/_Serato_/Library/location.sqlite`, and Serato's log names it when it connects. The reader finds a file by trying its path on the boot drive, then on each mounted drive.
+- `asset`: every track, sample, plugin and streamed track (`type` `audio`, `video`, `plugin`, `pattern.drum`, ...; `format` `mp3` ... or `streaming`). `portable_id` is the path from the drive's root without the leading `/`, or `streaming://spotify/<id>` for a streamed track. Tags as shown, `bpm`, `key` ("Am", "C#"), `length_ms`, `rating` 0–1, `color` (the stored track colour, `FFFFFF` for none), `time_added`, `dj_play_count`, `is_beatgrid_locked`. Cues, loops and grids are not here: they stay in the files' tags.
+- `space` and `space_asset`: Serato's browser sections. "Serato Library" holds the DJ's own tracks and crates; the others are iTunes, each streaming service (a Spotify-linked library holds tens of thousands of cached Spotify tracks and playlists), Stems, Serato's samples, patterns and plugins. Only "Serato Library" is imported: the Music app and streaming services have importers and sources of their own.
+- `container`: crates by `parent_id` and `list_order`, each in a space with a root (`type` 0); crates are `type` 1. A smart crate has a `smart_crate_rules` row: JSON `{"spaces", "conjunction", "live_updates", "rules": [{"type", "attribute", "operation", "value"}]}`; the only one seen is Serato's own Stems crate, so smart crates come in as the tracks they held until more rules are seen (task 1.7).
+- `location_container` + `container_asset`: a crate's tracks per drive, by `list_order`.
+- `history_session` (`start_time`, `name` like "11/17/26") and `history_entry`: each load with its own copy of the track's tags, `portable_id`, `start_time`, `deck`, `played`, `app_name` ("Serato DJ", "Serato DJ Lite") and `app_version`. Only entries with `played` set come in.
 
 ## Tag containers
 
