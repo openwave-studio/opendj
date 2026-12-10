@@ -8,6 +8,9 @@ impl Prefs {
         if self.instruments_toggled(id, on) {
             return;
         }
+        if self.import_toggled(id, on) {
+            return;
+        }
         if crate::midi_clock::toggled(&self.registry, id, on) {
             self.refresh();
             return;
@@ -163,6 +166,9 @@ impl Prefs {
 
     pub(super) fn picked(&mut self, id: &str, index: usize) {
         if self.instruments_picked(id, index) {
+            return;
+        }
+        if self.import_picked(id, index) {
             return;
         }
         if karaoke::picked(id, index) {
