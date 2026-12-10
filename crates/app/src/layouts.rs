@@ -387,9 +387,12 @@ fn model_of<T: Clone + 'static>(list: impl IntoIterator<Item = T>) -> ModelRc<T>
     ModelRc::new(VecModel::from(list.into_iter().collect::<Vec<_>>()))
 }
 
+/// Changes the layout, as the layout menu does.
+type Switch = std::rc::Rc<dyn Fn(i32)>;
+
 thread_local! {
     /// How the layout menu changes the layout, for `skin_loaded`.
-    static SWITCH: std::cell::RefCell<Option<std::rc::Rc<dyn Fn(i32)>>> =
+    static SWITCH: std::cell::RefCell<Option<Switch>> =
         const { std::cell::RefCell::new(None) };
 }
 
