@@ -7,9 +7,11 @@ use std::sync::{Arc, Mutex};
 use opendj_engine::{Hotcue, NUM_DECKS};
 use opendj_waveform::{MemoryMark, MAX_MEMORY};
 
-/// Each deck's track id and the marks it shows.
-static MARKS: Mutex<[Option<(usize, Arc<[MemoryMark]>)>; NUM_DECKS]> =
-    Mutex::new([const { None }; NUM_DECKS]);
+/// A deck's track id and the marks it shows.
+type Shown = Option<(usize, Arc<[MemoryMark]>)>;
+
+/// What each deck shows.
+static MARKS: Mutex<[Shown; NUM_DECKS]> = Mutex::new([const { None }; NUM_DECKS]);
 
 /// The marks `cues` give: their memory cues and saved loops, earliest
 /// first, at most [`MAX_MEMORY`], each in `color(cue)`.
