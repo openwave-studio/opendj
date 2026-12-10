@@ -89,6 +89,54 @@ impl Skin {
             .find(|s| s.name == name)
             .or(self.schemes.first())
     }
+
+    /// What the skin brings, as the short chips Get more skins and the
+    /// Skins tab show: "Full skin" or "Colors", its sides, "High contrast",
+    /// "Icons", "Font", "Knob faces" and a chip per layout base.
+    pub fn chips(&self) -> Vec<String> {
+        let mut out = Vec::new();
+        let full = !self.icons.is_empty() && !self.faces.is_empty() && !self.layouts.is_empty();
+        out.push(if full { "Full skin" } else { "Colors" }.to_string());
+        let dark = self.schemes.iter().any(|s| !s.light);
+        let light = self.schemes.iter().any(|s| s.light);
+        out.push(
+            match (dark, light) {
+                (true, true) => "Dark + Light",
+                (false, true) => "Light only",
+                _ => "Dark only",
+            }
+            .into(),
+        );
+        if self
+            .schemes
+            .iter()
+            .any(|s| s.name.to_ascii_lowercase().contains("contrast"))
+        {
+            out.push("High contrast".into());
+        }
+        if !self.icons.is_empty() {
+            out.push("Icons".into());
+        }
+        if self.ui_font.is_some() || self.number_font.is_some() {
+            out.push("Font".into());
+        }
+        if !self.faces.is_empty() {
+            out.push("Knob faces".into());
+        }
+        for l in &self.layouts {
+            let chip = match l.base.as_str() {
+                "4-deck" => "4-Deck layout",
+                "player" => "Player layout",
+                "lite" => "Lite layout",
+                _ => "2-Deck layout",
+            }
+            .to_string();
+            if !out.contains(&chip) {
+                out.push(chip);
+            }
+        }
+        out
+    }
 }
 
 /// A skin's files: a folder, a zip read into memory, or one built in.
@@ -1157,5 +1205,23 @@ roundness = 0.5
         )
         .unwrap();
         assert!(load(&root).unwrap_err().contains("skin API 2"));
+    }
+
+    #[test]
+    fn chips_say_what_a_skin_brings() {
+        let all = bundled();
+        let by = |id: &str| all.iter().find(|s| s.id == id).unwrap().chips();
+        assert_eq!(by("opendj.ember"), ["Colors", "Dark + Light"]);
+        let circuit = by("opendj.circuit");
+        assert_eq!(circuit[0], "Full skin");
+        for c in [
+            "Dark + Light",
+            "Icons",
+            "Font",
+            "Knob faces",
+            "2-Deck layout",
+        ] {
+            assert!(circuit.iter().any(|x| x == c), "{c} missing: {circuit:?}");
+        }
     }
 }

@@ -55,6 +55,7 @@ ureq = { version = "3", features = ["json"] }
 write-fonts = "0.50"
 # Sample packs travel as .opendjpack zips.
 zip = { version = "9", default-features = false, features = ["deflate"] }
+trash = "5"
 
 [target.'cfg(unix)'.dependencies]
 libc = "0.2"

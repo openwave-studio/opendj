@@ -23,9 +23,9 @@ use std::time::SystemTime;
 
 use opendj_skin::{Overrides, Skin, Tweak, Tweaks};
 use serde_json::json;
-use slint::{ComponentHandle, ModelRc, SharedString, VecModel};
+use slint::{ComponentHandle, Model, ModelRc, SharedString, VecModel};
 
-use crate::{settings, AppWindow, SkinEntry, SkinInspect, SkinLook, SkinSlot, SkinsUi};
+use crate::{settings, AppWindow, SkinCard, SkinEntry, SkinInspect, SkinLook, SkinSlot, SkinsUi};
 
 /// Safe start: Shift held at launch or `--default-skin`. The built-in look
 /// with no tweaks, until the next normal start; the choices are kept.
@@ -96,7 +96,7 @@ struct State {
     tweak_this_skin: bool,
     /// The changed values listed in Settings: (section, table, name).
     tweak_rows: Vec<(Option<String>, &'static str, String)>,
-    /// A gallery skin shown for now (Get skins › Preview), over the
+    /// A gallery skin shown for now (Get more skins › Preview), over the
     /// choice for its appearance until the preview ends or a choice is
     /// picked; never saved.
     preview: Option<Skin>,
@@ -259,7 +259,7 @@ pub fn focus_gained(app: &AppWindow) {
             };
             let _ = weak.upgrade_in_event_loop(move |app| {
                 READING.store(false, Ordering::Release);
-                // Read again meanwhile (Get skins, Make a copy): that's newer.
+                // Read again meanwhile (Get more skins, Make a copy): that's newer.
                 if STATE.with_borrow(|s| s.stamp != was) {
                     return;
                 }
@@ -673,6 +673,123 @@ fn slot_choices(slot: usize) -> (Vec<String>, Vec<Pick>) {
     (names, picks)
 }
 
+/// What a skin brings, for its row: "Colors, icons, font, 1 layout · Dark
+/// and Light".
+pub fn brings(k: &Skin) -> String {
+    k.chips().join(" · ")
+}
+
+/// openDJ's own look as a row.
+fn builtin_card(light: bool) -> SkinCard {
+    SkinCard {
+        id: BUILTIN.into(),
+        name: "openDJ".into(),
+        what: "The default look · Dark + Light".into(),
+        look: look(&colors_for(None, &Overrides::default(), light)),
+        can_uninstall: false,
+        bundled: true,
+    }
+}
+
+/// A skin as a row, drawn in the scheme it shows in `light`.
+fn card(k: &Skin, light: bool) -> SkinCard {
+    let sc = side_scheme(k, light, "").unwrap_or(&k.schemes[0]);
+    SkinCard {
+        id: k.id.as_str().into(),
+        name: k.name.as_str().into(),
+        what: brings(k).into(),
+        look: look(&colors_for(Some(&k.id), &sc.over, sc.light)),
+        can_uninstall: !k.bundled,
+        bundled: k.bundled,
+    }
+}
+
+/// The Skins tab: the current skin, its schemes on the side showing, and
+/// the other skins (openDJ first when it isn't the current one).
+fn refresh_cards(app: &AppWindow, skins: &[Skin]) {
+    let ui = app.global::<SkinsUi>();
+    let light = app.global::<crate::Theme>().get_light();
+    let saved = chosen();
+    let current = saved.as_ref().and_then(|(id, d, l)| {
+        let k = skins.iter().find(|k| k.id == *id)?;
+        Some((k, if light { l.clone() } else { d.clone() }))
+    });
+    let mut list = Vec::new();
+    match &current {
+        Some((k, picked)) => {
+            let mut c = card(k, light);
+            if let Some(sc) = side_scheme(k, light, picked) {
+                c.look = look(&colors_for(Some(&k.id), &sc.over, sc.light));
+            }
+            ui.set_current(c);
+            ui.set_current_default(false);
+            let side = side_scheme(k, light, picked).map_or(light, |sc| sc.light);
+            let names: Vec<String> = k
+                .schemes
+                .iter()
+                .filter(|sc| sc.light == side)
+                .map(|sc| sc.name.clone())
+                .collect();
+            let at = side_scheme(k, light, picked)
+                .and_then(|sc| names.iter().position(|n| *n == sc.name))
+                .unwrap_or(0);
+            ui.set_schemes(strings(names));
+            ui.set_scheme_chosen(at as i32);
+            list.push(builtin_card(light));
+        }
+        None => {
+            ui.set_current(builtin_card(light));
+            ui.set_current_default(true);
+            ui.set_schemes(strings(Vec::new()));
+            ui.set_scheme_chosen(0);
+        }
+    }
+    let current_id = current.as_ref().map(|(k, _)| k.id.clone());
+    // Your own first, then the samples that come with openDJ.
+    for bundled in [false, true] {
+        for k in skins.iter().filter(|k| k.bundled == bundled) {
+            if Some(&k.id) != current_id.as_ref() {
+                list.push(card(k, light));
+            }
+        }
+    }
+    let samples: Vec<SkinCard> = skins
+        .iter()
+        .filter(|k| k.bundled)
+        .map(|k| card(k, light))
+        .collect();
+    ui.set_list(ModelRc::new(VecModel::from(list)));
+    ui.set_samples(ModelRc::new(VecModel::from(samples)));
+}
+
+/// Loads a skin (BUILTIN for openDJ's own) in both appearances and shows
+/// its layout.
+pub fn load(app: &AppWindow, id: &str) {
+    STATE.with_borrow_mut(|s| s.preview = None);
+    crate::gallery::preview_ended(app);
+    save_skin((id != BUILTIN).then_some(id));
+    crate::appearance::refresh_tokens(app);
+    crate::layouts::skin_loaded(app);
+}
+
+/// Moves a skin from the Skins folder to the Trash; the skin in use goes
+/// back to openDJ's own first.
+fn uninstall(app: &AppWindow, id: &str) -> Result<(), String> {
+    let source = STATE.with_borrow(|s| {
+        s.skins
+            .iter()
+            .find(|k| k.id == id && !k.bundled)
+            .map(|k| k.source.clone())
+    });
+    let source = source.ok_or("it came with openDJ")?;
+    if chosen().is_some_and(|(i, _, _)| i == id) {
+        load(app, BUILTIN);
+    }
+    trash::delete(&source).map_err(|e| e.to_string())?;
+    reload(app);
+    Ok(())
+}
+
 /// Fills Settings' Skins block from the folder and the saved choices.
 pub fn refresh_ui(app: &AppWindow) {
     let ui = app.global::<SkinsUi>();
@@ -751,6 +868,7 @@ pub fn refresh_ui(app: &AppWindow) {
         .collect();
     ui.set_slots(ModelRc::new(VecModel::from(slots)));
     ui.set_installed(ModelRc::new(VecModel::from(installed)));
+    refresh_cards(app, &skins);
     ui.set_problems(problems.into());
     refresh_tweaks_ui(app);
 }
@@ -900,6 +1018,37 @@ pub fn install_ui(app: &AppWindow) {
             }
             None => {}
         }
+    });
+    let weak = app.as_weak();
+    ui.on_load(move |id| {
+        let Some(app) = weak.upgrade() else { return };
+        load(&app, &id);
+    });
+    let weak = app.as_weak();
+    ui.on_uninstall(move |id| {
+        let Some(app) = weak.upgrade() else { return };
+        if let Err(e) = uninstall(&app, &id) {
+            eprintln!("skins: uninstall {id}: {e}");
+            app.global::<SkinsUi>()
+                .set_note(format!("Couldn't uninstall the skin: {e}").into());
+        }
+        crate::gallery::refresh(&app);
+    });
+    let weak = app.as_weak();
+    ui.on_pick_scheme(move |i| {
+        let Some(app) = weak.upgrade() else { return };
+        let ui = app.global::<SkinsUi>();
+        if let Some(name) = ui.get_schemes().row_data(i.max(0) as usize) {
+            set_scheme(&app, &name);
+        }
+    });
+    ui.on_open_guide(|which| {
+        let url = match which {
+            0 => "https://opendj.app/docs/guide/skins/",
+            1 => "https://opendj.app/skins/llms.md",
+            _ => "https://opendj.app/skins/submit/",
+        };
+        crate::sandbox::open_url(url);
     });
     let weak = app.as_weak();
     ui.on_tweak_scope(move |this| {

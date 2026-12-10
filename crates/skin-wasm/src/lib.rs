@@ -156,6 +156,7 @@ fn described(skin: &Skin) -> Value {
         "schemes": schemes,
         "previews": skin.previews,
         "assets": assets(skin),
+        "chips": skin.chips(),
     })
 }
 
