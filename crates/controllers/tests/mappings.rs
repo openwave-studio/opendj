@@ -521,25 +521,30 @@ fn ddj_flx4_left_side_moves_to_deck_3() {
 
 #[test]
 fn four_deck_mappings_ignore_the_deck_switches() {
-    let (reg, mut c) = load("Allen and Heath Xone K2.midi.xml");
+    let (reg, mut c) = load("Allen and Heath Xone K2.opendj-mapping");
     settle(&mut c, 50);
     if let Some(l) = reg.get("[Controller]", "deck3") {
         l.set(1.0);
     }
-    c.receive(&[0xBD, 0x10, 0x00]);
-    c.receive(&[0xBD, 0x10, 0x01]);
+    // A plain fader row picks up: the fader comes from the top (where the
+    // volume is) down to the bottom, as a hand would.
+    for v in (0x01..=0x7F).rev() {
+        c.receive(&[0xBD, 0x10, v]);
+    }
     c.poll(Instant::now());
     assert!(get(&reg, "[Channel1]", "volume") < 0.05);
 }
 
 #[test]
 fn xone_k2() {
-    let (reg, mut c) = load("Allen and Heath Xone K2.midi.xml");
+    let (reg, mut c) = load("Allen and Heath Xone K2.opendj-mapping");
     settle(&mut c, 50);
     // MIDI channel 14 is the layout with deck A on the left column, two
     // effect units in the middle and deck B on the right. Faders are CC 16-19.
-    c.receive(&[0xBD, 0x10, 0x00]);
-    c.receive(&[0xBD, 0x10, 0x01]);
+    // Plain fader rows pick up: from the top, where the volume is, down.
+    for v in (0x01..=0x7F).rev() {
+        c.receive(&[0xBD, 0x10, v]);
+    }
     c.poll(Instant::now());
     let v = get(&reg, "[Channel1]", "volume");
     assert!(v < 0.05, "deck A fader down: {v}");
