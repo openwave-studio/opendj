@@ -167,7 +167,10 @@ export component LiveBar inherits HorizontalLayout {
                 label: instrument-name(n) + " · no deck";
                 group: InstrumentsUi.group-of(n);
                 tip: "Show in Jam";
-                clicked => { InstrumentsUi.open-panel(n); }
+                clicked => {
+                    InstrumentsUi.open-panel(n);
+                    InstrumentsUi.panel-request += 1;
+                }
             }
         }
         for deck in [2, 0]: HorizontalLayout {

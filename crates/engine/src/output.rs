@@ -32,6 +32,11 @@ use crate::engine::{Engine, MIX_CHANNELS, OUTPUT_CHANNELS};
 use crate::inputs::{
     InputFeed, AUXILIARIES, GROOVE_BOX, INSTRUMENT, MICROPHONE, NUM_AUXILIARIES, NUM_INPUTS,
 };
+use crate::NUM_DECKS;
+
+/// The engine's inputs and then the decks' timecode inputs: every
+/// [`InputRole::index`].
+const NUM_SLOTS: usize = NUM_INPUTS + NUM_DECKS;
 
 /// What an output plays, each a stereo pair of the buffer the engine
 /// renders: the mixes, or one deck or the sampler on its own (for a DAW or
@@ -125,12 +130,20 @@ pub enum InputRole {
     Auxiliary8,
     /// A hardware synth the instrument deck plays (see
     /// [`crate::hardware_synth`]): its sound comes back here. Mono or a
-    /// pair, as the auxiliary inputs. Last, so the others keep their place.
+    /// pair, as the auxiliary inputs. After the others, so they keep their
+    /// place.
     Instrument,
+    /// A turntable or CDJ playing timecode for deck 1 to 4 (DVS, see
+    /// [`crate::vinyl`]): stereo, always. Last, so the others keep their
+    /// place.
+    Vinyl1,
+    Vinyl2,
+    Vinyl3,
+    Vinyl4,
 }
 
 impl InputRole {
-    pub const ALL: [InputRole; 10] = [
+    pub const ALL: [InputRole; 14] = [
         InputRole::Microphone,
         InputRole::Auxiliary,
         InputRole::Auxiliary2,
@@ -141,6 +154,18 @@ impl InputRole {
         InputRole::Auxiliary7,
         InputRole::Auxiliary8,
         InputRole::Instrument,
+        InputRole::Vinyl1,
+        InputRole::Vinyl2,
+        InputRole::Vinyl3,
+        InputRole::Vinyl4,
+    ];
+
+    /// The timecode inputs, by deck.
+    pub const VINYLS: [InputRole; NUM_DECKS] = [
+        InputRole::Vinyl1,
+        InputRole::Vinyl2,
+        InputRole::Vinyl3,
+        InputRole::Vinyl4,
     ];
 
     /// The auxiliary inputs, in order.
@@ -167,6 +192,10 @@ impl InputRole {
             InputRole::Auxiliary7 => "auxiliary7",
             InputRole::Auxiliary8 => "auxiliary8",
             InputRole::Instrument => "instrument",
+            InputRole::Vinyl1 => "vinyl1",
+            InputRole::Vinyl2 => "vinyl2",
+            InputRole::Vinyl3 => "vinyl3",
+            InputRole::Vinyl4 => "vinyl4",
         }
     }
 
@@ -174,13 +203,23 @@ impl InputRole {
         InputRole::ALL.into_iter().find(|r| r.name() == name)
     }
 
-    /// Its input in the engine (see [`crate::inputs`]).
+    /// Its input in the engine (see [`crate::inputs`]); a timecode input,
+    /// which feeds its deck's decoder rather than an input channel, comes
+    /// after them: [`NUM_INPUTS`] plus its deck.
     pub fn index(self) -> usize {
+        if let Some(d) = self.vinyl_deck() {
+            return NUM_INPUTS + d;
+        }
         match self.aux_number() {
             Some(n) => AUXILIARIES[n - 1],
             None if self == InputRole::Instrument => INSTRUMENT,
             None => MICROPHONE,
         }
+    }
+
+    /// The deck (0 to 3) a timecode input drives.
+    pub fn vinyl_deck(self) -> Option<usize> {
+        InputRole::VINYLS.iter().position(|r| *r == self)
     }
 
     /// 1 for the first auxiliary input to 8 for the last; none for the
@@ -195,6 +234,11 @@ impl InputRole {
     /// Whether it can take one channel or two (the auxiliary inputs).
     pub fn can_be_stereo(self) -> bool {
         self != InputRole::Microphone
+    }
+
+    /// Whether it always takes two channels (timecode needs both).
+    pub fn must_be_stereo(self) -> bool {
+        self.vinyl_deck().is_some()
     }
 }
 
@@ -213,7 +257,9 @@ pub struct InputRoute {
 impl InputRoute {
     /// Channels it takes from the device.
     pub fn channels(&self) -> u16 {
-        if self.mono || !self.role.can_be_stereo() {
+        if self.role.must_be_stereo() {
+            2
+        } else if self.mono || !self.role.can_be_stereo() {
             1
         } else {
             2
@@ -727,13 +773,13 @@ pub(crate) struct Outputs {
     watched: Option<(String, Option<Opened>)>,
     /// Each input's state, by [`InputRole::index`]: its device and format,
     /// what is wrong, or empty when it has no device.
-    input_status: [String; NUM_INPUTS],
+    input_status: [String; NUM_SLOTS],
     /// Whether each open input has sent anything but silence yet. macOS
     /// sends silence to an app not allowed to use the microphone.
-    heard: [Option<Arc<AtomicBool>>; NUM_INPUTS],
+    heard: [Option<Arc<AtomicBool>>; NUM_SLOTS],
     /// Each open input's queue and callback size, in frames (see
     /// [`InputFeed`]): how far behind it is heard.
-    delays: [Option<(Arc<AtomicUsize>, Arc<AtomicUsize>)>; NUM_INPUTS],
+    delays: [Option<(Arc<AtomicUsize>, Arc<AtomicUsize>)>; NUM_SLOTS],
     health: Arc<Health>,
     /// The setup the outputs were last opened with, to reopen a lost device.
     setup: AudioSetup,
@@ -844,11 +890,15 @@ impl Outputs {
         self.input_lost.store(false, Ordering::Release);
         // Kept for reopening them after their device resets.
         self.setup.inputs = setup.inputs.clone();
-        let mut feeds: [Option<InputFeed>; NUM_INPUTS] = Default::default();
+        let mut feeds: [Option<InputFeed>; NUM_SLOTS] = Default::default();
         self.input_status = Default::default();
         // Strips playing the Mixer deck's Groove Box open no device.
-        let mut grooves = [false; NUM_INPUTS];
-        for r in setup.inputs.iter().filter(|r| r.device == GROOVE_BOX) {
+        let mut grooves = [false; NUM_SLOTS];
+        for r in setup
+            .inputs
+            .iter()
+            .filter(|r| r.device == GROOVE_BOX && r.role.vinyl_deck().is_none())
+        {
             grooves[r.role.index()] = true;
             self.input_status[r.role.index()] = GROOVE_BOX.to_string();
         }
@@ -874,8 +924,12 @@ impl Outputs {
         let mut old = Vec::new();
         if let Ok(mut engine) = self.engine.lock() {
             for (i, feed) in feeds.into_iter().enumerate() {
-                engine.set_input_groove(i, grooves[i]);
-                old.push(engine.set_input(i, feed));
+                if i < NUM_INPUTS {
+                    engine.set_input_groove(i, grooves[i]);
+                    old.push(engine.set_input(i, feed));
+                } else {
+                    old.push(engine.set_vinyl_feed(i - NUM_INPUTS, feed));
+                }
             }
         }
         drop(old);
@@ -1274,6 +1328,29 @@ impl Outputs {
         source: Option<Box<dyn crate::inputs::SessionSource>>,
     ) -> Option<Box<dyn crate::inputs::SessionSource>> {
         self.engine.lock().ok()?.set_session(source)
+    }
+
+    /// Deck `deck` reads timecode as `setup` says, or not at all (see
+    /// [`crate::vinyl`]). The decoder is made here, off the audio thread,
+    /// and the old one dropped here too.
+    pub(crate) fn set_vinyl(
+        &self,
+        deck: usize,
+        setup: Option<&crate::vinyl::VinylSetup>,
+    ) -> Result<(), String> {
+        if deck >= NUM_DECKS {
+            return Err(format!("No deck {}", deck + 1));
+        }
+        let decoder = setup
+            .map(|s| crate::vinyl::build_decoder(s, self.rate))
+            .transpose()?;
+        let old = self
+            .engine
+            .lock()
+            .map_err(|_| "The engine stopped".to_string())?
+            .set_vinyl_decoder(deck, decoder, setup.map_or(0.0, |s| s.lead_in));
+        drop(old);
+        Ok(())
     }
 
     pub(crate) fn realtime_denied(&self) -> bool {

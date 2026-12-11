@@ -1392,7 +1392,7 @@ fn device(name: &str) -> Option<Device> {
     match name.to_ascii_uppercase().as_str() {
         "PIFLX4" | "DDJ-FLX4" | "DDJFLX4" => Some(Device {
             name: "Pioneer DDJ-FLX4",
-            layout: Layout::for_file("Pioneer-DDJ-FLX4.midi.xml")?,
+            layout: Layout::for_file("Pioneer-DDJ-FLX4.opendj-mapping")?,
             colors: Vec::new(),
             color_notes: false,
             places: flx4_places,
@@ -1412,7 +1412,7 @@ fn device(name: &str) -> Option<Device> {
         }),
         "FIGHTERTW" | "MIDIFIGHTERTWISTER" => Some(Device {
             name: "DJ TechTools Midi Fighter Twister",
-            layout: Layout::for_file("DJ TechTools MIDI Fighter Twister.midi.xml")?,
+            layout: Layout::for_file("DJ TechTools MIDI Fighter Twister.opendj-mapping")?,
             colors: colors(&[
                 ("blue", 1),
                 ("cyan", 30),

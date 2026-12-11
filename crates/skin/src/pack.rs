@@ -54,6 +54,9 @@ pub struct Skin {
     pub ui_font: Option<String>,
     /// The family for readouts (`[fonts] numbers`), if the skin sets one.
     pub number_font: Option<String>,
+    /// Its layouts from `layouts/*.toml`, by file name; only the ones that
+    /// could be read.
+    pub layouts: Vec<crate::SkinLayout>,
 }
 
 /// A font file bigger than this is refused.
@@ -86,6 +89,54 @@ impl Skin {
             .find(|s| s.name == name)
             .or(self.schemes.first())
     }
+
+    /// What the skin brings, as the short chips Get more skins and the
+    /// Skins tab show: "Full skin" or "Colors", its sides, "High contrast",
+    /// "Icons", "Font", "Knob faces" and a chip per layout base.
+    pub fn chips(&self) -> Vec<String> {
+        let mut out = Vec::new();
+        let full = !self.icons.is_empty() && !self.faces.is_empty() && !self.layouts.is_empty();
+        out.push(if full { "Full skin" } else { "Colors" }.to_string());
+        let dark = self.schemes.iter().any(|s| !s.light);
+        let light = self.schemes.iter().any(|s| s.light);
+        out.push(
+            match (dark, light) {
+                (true, true) => "Dark + Light",
+                (false, true) => "Light only",
+                _ => "Dark only",
+            }
+            .into(),
+        );
+        if self
+            .schemes
+            .iter()
+            .any(|s| s.name.to_ascii_lowercase().contains("contrast"))
+        {
+            out.push("High contrast".into());
+        }
+        if !self.icons.is_empty() {
+            out.push("Icons".into());
+        }
+        if self.ui_font.is_some() || self.number_font.is_some() {
+            out.push("Font".into());
+        }
+        if !self.faces.is_empty() {
+            out.push("Knob faces".into());
+        }
+        for l in &self.layouts {
+            let chip = match l.base.as_str() {
+                "4-deck" => "4-Deck layout",
+                "player" => "Player layout",
+                "lite" => "Lite layout",
+                _ => "2-Deck layout",
+            }
+            .to_string();
+            if !out.contains(&chip) {
+                out.push(chip);
+            }
+        }
+        out
+    }
 }
 
 /// A skin's files: a folder, a zip read into memory, or one built in.
@@ -105,11 +156,11 @@ macro_rules! sample {
 }
 
 const BUNDLED: [&[(&str, &[u8])]; 5] = [
-    sample!("ember": "skin.toml", "schemes/ember.toml"),
-    sample!("paper": "skin.toml", "schemes/paper.toml"),
-    sample!("nocturne": "skin.toml", "schemes/high-contrast.toml", "schemes/nocturne.toml"),
+    sample!("ember": "skin.toml", "schemes/ember-light.toml", "schemes/ember.toml"),
+    sample!("paper": "skin.toml", "schemes/paper-night.toml", "schemes/paper.toml"),
+    sample!("nocturne": "skin.toml", "schemes/daybreak.toml", "schemes/high-contrast.toml", "schemes/nocturne.toml"),
     sample!("ink": "skin.toml", "schemes/ink.toml"),
-    sample!("circuit": "skin.toml", "fonts/OFL.txt", "fonts/ShareTechMono-Regular.ttf", "icons/close.svg", "icons/deck-play.svg", "icons/eject.svg", "icons/folder.svg", "icons/headphones.svg", "icons/next.svg", "icons/pause.svg", "icons/play.svg", "icons/plus.svg", "icons/power.svg", "icons/previous.svg", "icons/search.svg", "icons/settings.svg", "icons/star-filled.svg", "icons/star.svg", "knobs/face.svg", "schemes/circuit.toml"),
+    sample!("circuit": "skin.toml", "fonts/OFL.txt", "fonts/ShareTechMono-Regular.ttf", "icons/close.svg", "icons/deck-play.svg", "icons/eject.svg", "icons/folder.svg", "icons/headphones.svg", "icons/next.svg", "icons/pause.svg", "icons/play.svg", "icons/plus.svg", "icons/power.svg", "icons/previous.svg", "icons/search.svg", "icons/settings.svg", "icons/star-filled.svg", "icons/star.svg", "knobs/face.svg", "layouts/stage.toml", "schemes/circuit-light.toml", "schemes/circuit.toml"),
 ];
 
 /// The sample skins that come with openDJ (add-skin-format 2.7). Their
@@ -181,6 +232,43 @@ fn read_icons(files: &Files, app: &str, warnings: &mut Vec<String>) -> Vec<(Stri
 
 /// A skin's control faces that openDJ can draw, by name; a warning for
 /// each one that's refused, and for any other file in their folders.
+/// The skin's `layouts/*.toml`, in file name order; a second layout with
+/// the same name is skipped.
+fn read_layouts(files: &Files, app: &str, warnings: &mut Vec<String>) -> Vec<crate::SkinLayout> {
+    let mut names = files.list("layouts/");
+    names.retain(|n| n.ends_with(".toml"));
+    names.sort();
+    if app == "studio" && !names.is_empty() {
+        warnings.push("layouts/: openDJ Studio has no skin layouts; skipped".into());
+        return Vec::new();
+    }
+    let mut out: Vec<crate::SkinLayout> = Vec::new();
+    for file in names {
+        let text = match files.read(&file) {
+            Ok(t) => t,
+            Err(e) => {
+                warnings.push(e);
+                continue;
+            }
+        };
+        match crate::parse_layout(&file, &text) {
+            Ok((l, w)) => {
+                warnings.extend(w);
+                if out.iter().any(|o| o.name == l.name) {
+                    warnings.push(format!(
+                        "{file}: another layout is already named \"{}\"; skipped",
+                        l.name
+                    ));
+                } else {
+                    out.push(l);
+                }
+            }
+            Err(e) => warnings.push(e),
+        }
+    }
+    out
+}
+
 fn read_faces(files: &Files, app: &str, warnings: &mut Vec<String>) -> Vec<(String, Vec<u8>)> {
     let mut faces = Vec::new();
     let mut found: Vec<String> = ["knobs/", "faders/", "jog/"]
@@ -612,6 +700,22 @@ fn load_files(files: &Files, path: &Path) -> Result<Skin, String> {
     if schemes.is_empty() {
         return Err("no scheme could be read".into());
     }
+    // A skin covers both appearances; one with a single side shows it in
+    // both (openDJ Studio is dark only).
+    if pal.light {
+        let dark = schemes.iter().any(|s| !s.light);
+        let light = schemes.iter().any(|s| s.light);
+        if !(dark && light) {
+            let (has, lacks) = if dark {
+                ("dark", "light")
+            } else {
+                ("light", "dark")
+            };
+            warnings.push(format!(
+                "schemes: no {lacks} scheme, so the {has} one shows in Light and Dark; add one with base = \"{lacks}\""
+            ));
+        }
+    }
     for p in list("previews") {
         match files.size(&p) {
             Some(n) if n > MAX_PREVIEW => warnings.push(format!(
@@ -653,6 +757,7 @@ fn load_files(files: &Files, path: &Path) -> Result<Skin, String> {
             "[fonts] names a font but the skin brings none openDJ can use",
         ));
     }
+    let layouts = read_layouts(files, &app, &mut warnings);
     Ok(Skin {
         id,
         name,
@@ -670,6 +775,7 @@ fn load_files(files: &Files, path: &Path) -> Result<Skin, String> {
         fonts,
         ui_font,
         number_font,
+        layouts,
         warnings,
         bundled: false,
     })
@@ -928,7 +1034,8 @@ roundness = 0.5
         assert_eq!(blue.over.base.len(), 2);
         assert_eq!(blue.over.colors.len(), 2);
         assert_eq!(blue.over.style["roundness"], 0.5);
-        assert_eq!(s.warnings.len(), 2, "{:?}", s.warnings);
+        assert_eq!(s.warnings.len(), 3, "{:?}", s.warnings);
+        assert!(s.warnings[2].starts_with("schemes: no light scheme"));
         assert!(scan(&root, "studio").0.is_empty());
     }
 
@@ -1098,5 +1205,23 @@ roundness = 0.5
         )
         .unwrap();
         assert!(load(&root).unwrap_err().contains("skin API 2"));
+    }
+
+    #[test]
+    fn chips_say_what_a_skin_brings() {
+        let all = bundled();
+        let by = |id: &str| all.iter().find(|s| s.id == id).unwrap().chips();
+        assert_eq!(by("opendj.ember"), ["Colors", "Dark + Light"]);
+        let circuit = by("opendj.circuit");
+        assert_eq!(circuit[0], "Full skin");
+        for c in [
+            "Dark + Light",
+            "Icons",
+            "Font",
+            "Knob faces",
+            "2-Deck layout",
+        ] {
+            assert!(circuit.iter().any(|x| x == c), "{c} missing: {circuit:?}");
+        }
     }
 }

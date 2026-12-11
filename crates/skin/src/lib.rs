@@ -9,6 +9,7 @@ mod apply;
 mod base;
 mod check;
 mod icons;
+mod layout;
 mod pack;
 mod studio;
 mod studio_apply;
@@ -20,6 +21,10 @@ pub use base::{resolve_in, resolve_with, shift, Overrides, BASES};
 pub use check::{
     contrast, line_of, low_contrast, low_contrast_in, renamed, validate, Report, CONTRAST_PAIRS,
     MAX_PREVIEW, MIN_CONTRAST, RENAMED,
+};
+pub use layout::{
+    parse_layout, BandSettings, DeckStyle, LayoutOption, SkinLayout, BAND_HEIGHTS, DECK_HEADER,
+    LAYOUT_BANDS, LAYOUT_BASES, MIXER_KNOBS,
 };
 pub use pack::{
     bundled, bundled_files, bundled_for, changed_at, load, load_zip_bytes, parse_scheme,

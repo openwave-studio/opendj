@@ -155,7 +155,12 @@ used last.
   network.
 - Only paired phones can control openDJ. Under **Paired phones** in the
   REMOTE panel you can see which are connected and **Remove** any of them.
-- After five wrong codes or PINs in a row, pairing stops for a minute.
+- After five wrong codes or PINs in a row, pairing stops for a minute. Each
+  further pause in a row is twice as long (up to 15 minutes) until a phone
+  pairs.
+- The remote only answers devices on your own network (and VPNs such as
+  Tailscale). Requests from the internet, say through a router's port
+  forward, are turned away.
 - The remote uses plain HTTP on your network. On a public network, anyone
   watching the traffic could see it; use a network you trust (see below).
 

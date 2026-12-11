@@ -691,3 +691,29 @@ export component SamplerPanel inherits Rectangle {
         }
     }
 }
+
+// The sampler strip, a band a skin layout can show (Layout.sampler): the
+// first 8 or 16 slots in one row, played and filled as on the SAMPLER pad
+// page.
+export component SamplerStrip inherits Rectangle {
+    in property <int> slots: 8;
+    background: Theme.panel;
+    HorizontalLayout {
+        padding: 5px;
+        padding-left: 8px;
+        padding-right: 8px;
+        spacing: 5px;
+        Text { text: "SAMPLER"; color: Theme.text-dim; font-size: 10px; font-weight: 700; letter-spacing: 0.6px; vertical-alignment: center; width: 62px; }
+        for i in slots: SamplerPadCell {
+            slot: i;
+            pad: SamplerUi.pads[i];
+            tint: Theme.hotcues[mod(i, 8)];
+            horizontal-stretch: 1;
+            min-width: 0px;
+            preferred-width: 0px;
+            border-radius: Theme.pad-radius;
+            border-width: 1px;
+            border-color: Theme.n-2c2c31;
+        }
+    }
+}
