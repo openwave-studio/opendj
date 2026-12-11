@@ -43,6 +43,9 @@ struct Pacer {
 
 thread_local! {
     static PACER: RefCell<Pacer> = RefCell::new(Pacer::default());
+    /// The first paced frame's time, which the motion's steps count from,
+    /// the last step shown, and steps since the last report.
+    static STEPS: Cell<(Option<Instant>, Option<Instant>, u32)> = const { Cell::new((None, None, 0)) };
     /// When a paced frame last ran the UI timer's work.
     static FRAME_TICK: Cell<Option<Instant>> = const { Cell::new(None) };
 }
@@ -51,6 +54,32 @@ thread_local! {
 /// changes (meters, clocks, the waveforms' moves) would otherwise draw a
 /// frame of their own between two paced ones, back to uneven steps.
 const FRAME_TICKS_FOR: Duration = Duration::from_millis(40);
+
+/// The time to draw moving things for, given when the frame shows.
+///
+/// Frames still come in between paced ones (Slint's animations, a control
+/// that changed), and each moved the waveforms a little: uneven steps
+/// again. While paced, motion moves in whole steps of the paced interval
+/// instead, counted from a fixed start, so a frame in between shows the
+/// same place as the one before it and every step is the same length.
+pub fn motion_time(shown_at: Instant, refresh_hz: Option<f64>, low: bool) -> Instant {
+    let n = PACER.with_borrow(|p| p.refreshes(refresh_hz, low));
+    STEPS.with(|cell| {
+        let (anchor, last, steps) = cell.get();
+        let Some(hz) = refresh_hz.filter(|_| n > 1) else {
+            cell.set((None, None, steps + u32::from(last != Some(shown_at))));
+            return shown_at;
+        };
+        let anchor = anchor.unwrap_or(shown_at);
+        let step = n as f64 / hz;
+        // Half a refresh of slack: shown times land on refreshes, give or
+        // take the timer's easing.
+        let since = shown_at.saturating_duration_since(anchor).as_secs_f64() + 0.5 / hz;
+        let at = anchor + Duration::from_secs_f64((since / step).floor() * step);
+        cell.set((Some(anchor), Some(at), steps + u32::from(last != Some(at))));
+        at
+    })
+}
 
 /// A paced frame is about to run the UI timer's work.
 pub fn tick_from_frame(now: Instant) {
@@ -147,9 +176,14 @@ pub fn frame_drawn(took: Duration, moving: bool, refresh_hz: Option<f64>, now: I
 /// For the frame log.
 pub fn report(refresh_hz: Option<f64>, low: bool) -> String {
     let n = PACER.with_borrow(|p| p.refreshes(refresh_hz, low));
+    let steps = STEPS.with(|cell| {
+        let (anchor, last, steps) = cell.get();
+        cell.set((anchor, last, 0));
+        steps
+    });
     match refresh_hz {
-        Some(hz) => format!("pace {:.0} fps", hz / n as f64),
-        None => "pace unknown".to_string(),
+        Some(hz) => format!("pace {:.0} fps ({steps} moves)", hz / n as f64),
+        None => format!("pace unknown ({steps} moves)"),
     }
 }
 
@@ -236,6 +270,24 @@ mod tests {
         tick_from_frame(t);
         assert!(!tick_on_timer(t + Duration::from_millis(16)));
         assert!(tick_on_timer(t + Duration::from_millis(50)));
+    }
+
+    #[test]
+    fn frames_between_paced_ones_show_the_same_place() {
+        let t = Instant::now();
+        let refresh = Duration::from_secs_f64(1.0 / 120.0);
+        // Low: every other refresh.
+        let times: Vec<Instant> = (0..8)
+            .map(|i| motion_time(t + refresh * i, Some(120.0), true))
+            .collect();
+        for pair in times.chunks(2) {
+            assert_eq!(pair[0], pair[1]);
+        }
+        let step = times[2].duration_since(times[0]).as_secs_f64();
+        assert!((step - 2.0 / 120.0).abs() < 1e-6);
+        // A shown time eased a little early still counts as its refresh.
+        let early = t + refresh * 2 - Duration::from_micros(500);
+        assert_eq!(motion_time(early, Some(120.0), true), times[2]);
     }
 
     #[test]
