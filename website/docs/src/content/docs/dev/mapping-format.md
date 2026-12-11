@@ -26,7 +26,7 @@ version 1 file reads as version 2.
   "name": "DDJ-FLX4 Nahuel 2026",
   "author": "Your Name",
   "controller": { "name": "Pioneer DDJ-FLX4", "ports": ["DDJ-FLX4"], "layout": "flx4" },
-  "based_on": "Pioneer-DDJ-FLX4.midi.xml",
+  "based_on": "Pioneer-DDJ-FLX4.opendj-mapping",
   "imported": { "app": "VirtualDJ", "file": "Pioneer DDJ-FLX4 - DDJ-FLX4 Nahuel 2026.xml", "date": "2026-10-29" },
   "rows": [
     { "midi": "97 04", "name": "HOTCUE_PAD5", "script": "deck 1 play_pause" },

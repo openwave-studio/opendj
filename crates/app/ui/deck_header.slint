@@ -608,6 +608,12 @@ export component Header inherits Rectangle {
     property <float> groove-bpm: Controls.value(Controls.resolve(groove-group, "bpm"), Controls.tick);
     property <bool> playing: Controls.value(Controls.resolve(group, "play"), Controls.tick) > 0;
     property <bool> groove-following: Controls.value(Controls.resolve(groove-group, "following"), Controls.tick) > 0;
+    // Timecode vinyl drives the deck: its mode (0 absolute, 1 relative,
+    // 2 constant) shows as a chip by the title, bright while the record
+    // is read, dim with no signal.
+    property <bool> vinyl: Controls.value(Controls.resolve(group, "vinylcontrol_enabled"), Controls.tick) > 0;
+    property <int> vinyl-mode: Controls.value(Controls.resolve(group, "vinylcontrol_mode"), Controls.tick);
+    property <int> vinyl-status: Controls.value(Controls.resolve(group, "vinylcontrol_status"), Controls.tick);
     property <string> looper-group: "[Looper" + (deck + 1) + "]";
     property <bool> looper: Controls.value(Controls.resolve(looper-group, "enabled"), Controls.tick) > 0;
     property <float> looper-bpm: Controls.value(Controls.resolve(looper-group, "bpm"), Controls.tick);
@@ -724,6 +730,23 @@ export component Header inherits Rectangle {
                                 border-radius: self.height / 2;
                                 background: Theme.lilac;
                                 note-text := Text { text: played-note; color: Theme.f-1a1424; font-size: compact ? 10px : 11px; font-weight: 700; }
+                            }
+                        }
+                        if vinyl: VerticalLayout {
+                            alignment: center;
+                            Rectangle {
+                                property <color> ink: vinyl-status == 1 ? tint : vinyl-status == 2 ? Theme.text : Theme.text-dim;
+                                height: vinyl-text.preferred-height + 4px;
+                                width: vinyl-text.preferred-width + 12px;
+                                border-radius: self.height / 2;
+                                border-width: 1px;
+                                border-color: self.ink;
+                                vinyl-text := Text {
+                                    text: vinyl-mode == 1 ? "REL" : vinyl-mode == 2 ? "CONST" : "ABS";
+                                    color: parent.ink;
+                                    font-size: compact ? 9px : 10px;
+                                    font-weight: 700;
+                                }
                             }
                         }
                         if played-note != "": Rectangle { horizontal-stretch: 1; }

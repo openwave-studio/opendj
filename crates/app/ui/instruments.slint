@@ -250,6 +250,9 @@ export struct ParamRow {
     id: int,
     name: string,
     knob: int,
+    // From 0 to 1 while the row is on screen and its value is read; -1
+    // otherwise.
+    value: float,
 }
 
 // One preset in the hardware synth picker: its place in the synth's list,
@@ -518,6 +521,9 @@ export global InstrumentsUi {
     in property <int> all-params-total;
     in-out property <string> all-params-text;
     callback list-params(inst: int, text: string);
+    // The list's rows `first` to `first + count - 1` are on screen: their
+    // values are followed (up to 32).
+    callback watch-rows(inst: int, first: int, count: int);
     // The step sequencer's lane tools: fills lane `lane` (the engine's
     // numbering: 0 on, 1 chance, 2 pitch, 3 vel, 4 oct, 5 gate, 6 slide) of
     // instrument slot `inst`'s pattern `slot` at random, or clears it.
