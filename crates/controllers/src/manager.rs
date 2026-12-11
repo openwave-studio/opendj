@@ -1771,18 +1771,12 @@ mod tests {
             ("Terminal Mix 2", "Reloop Terminal Mix 2-4.opendj-mapping"),
             ("Terminal Mix 4", "Reloop Terminal Mix 2-4.opendj-mapping"),
             // The APCs' Control ports on macOS, Linux and Windows.
-            (
-                "APC Key 25 mk2 Control",
-                "Akai APC Key 25 mk2.midi.xml",
-            ),
+            ("APC Key 25 mk2 Control", "Akai APC Key 25 mk2.midi.xml"),
             (
                 "APC Key 25 mk2:APC Key 25 mk2 APC Key 25 mk2 C 24:1",
                 "Akai APC Key 25 mk2.midi.xml",
             ),
-            (
-                "MIDIIN2 (APC Key 25 mk2)",
-                "Akai APC Key 25 mk2.midi.xml",
-            ),
+            ("MIDIIN2 (APC Key 25 mk2)", "Akai APC Key 25 mk2.midi.xml"),
             ("APC mini mk2 Control", "Akai APC mini mk2.midi.xml"),
             (
                 "APC mini mk2:APC mini mk2 APC mini mk2 Contr 24:0",
