@@ -23,9 +23,9 @@ use std::time::SystemTime;
 
 use opendj_skin::{Overrides, Skin, Tweak, Tweaks};
 use serde_json::json;
-use slint::{ComponentHandle, ModelRc, SharedString, VecModel};
+use slint::{ComponentHandle, Model, ModelRc, SharedString, VecModel};
 
-use crate::{settings, AppWindow, SkinEntry, SkinInspect, SkinLook, SkinSlot, SkinsUi};
+use crate::{settings, AppWindow, SkinCard, SkinEntry, SkinInspect, SkinLook, SkinSlot, SkinsUi};
 
 /// Safe start: Shift held at launch or `--default-skin`. The built-in look
 /// with no tweaks, until the next normal start; the choices are kept.
@@ -60,6 +60,8 @@ thread_local! {
     /// The window's picture for Inspect, in physical pixels.
     static SNAPSHOT: RefCell<Option<slint::SharedPixelBuffer<slint::Rgba8Pixel>>> =
         const { RefCell::new(None) };
+    /// Which icon draws each pixel of SNAPSHOT (`skin_icons::icon_map`).
+    static ICON_MAP: RefCell<Option<Vec<u16>>> = const { RefCell::new(None) };
 }
 
 /// The colours just set, for Inspect.
@@ -94,7 +96,7 @@ struct State {
     tweak_this_skin: bool,
     /// The changed values listed in Settings: (section, table, name).
     tweak_rows: Vec<(Option<String>, &'static str, String)>,
-    /// A gallery skin shown for now (Get skins › Preview), over the
+    /// A gallery skin shown for now (Get more skins › Preview), over the
     /// choice for its appearance until the preview ends or a choice is
     /// picked; never saved.
     preview: Option<Skin>,
@@ -257,7 +259,7 @@ pub fn focus_gained(app: &AppWindow) {
             };
             let _ = weak.upgrade_in_event_loop(move |app| {
                 READING.store(false, Ordering::Release);
-                // Read again meanwhile (Get skins, Make a copy): that's newer.
+                // Read again meanwhile (Get more skins, Make a copy): that's newer.
                 if STATE.with_borrow(|s| s.stamp != was) {
                     return;
                 }
@@ -284,9 +286,86 @@ pub fn high_contrast() -> bool {
     }
 }
 
+/// Where the skin in use is kept, for both appearances:
+/// {"id": id, "dark": scheme, "light": scheme}; id "builtin" for openDJ's
+/// own look. A scheme left empty is the skin's first on that side.
+pub const SKIN_KEY: &str = "skin";
+
+/// The skin in use as saved: its id and the scheme picked for Dark and for
+/// Light. Before `SKIN_KEY` existed each appearance had its own key
+/// (`skin_dark`, `skin_light`): those are read until the first pick.
+fn chosen() -> Option<(String, String, String)> {
+    chosen_in(&settings::load())
+}
+
+fn chosen_in(v: &serde_json::Value) -> Option<(String, String, String)> {
+    let text = |c: &serde_json::Value, k: &str| {
+        c.get(k).and_then(|x| x.as_str()).unwrap_or("").to_string()
+    };
+    if let Some(c) = v.get(SKIN_KEY).filter(|c| c.is_object()) {
+        let id = text(c, "id");
+        return (!id.is_empty() && id != BUILTIN).then(|| (id, text(c, "dark"), text(c, "light")));
+    }
+    let old = |k: &str| {
+        let c = v.get(k)?;
+        let id = text(c, "id");
+        (!id.is_empty() && id != BUILTIN).then(|| (id, text(c, "scheme")))
+    };
+    let (dark, light) = (old(KEYS[0]), old(KEYS[1]));
+    let id = dark.as_ref().or(light.as_ref())?.0.clone();
+    let side = |o: Option<(String, String)>| o.filter(|(i, _)| *i == id).map(|(_, s)| s);
+    let (d, l) = (
+        side(dark).unwrap_or_default(),
+        side(light).unwrap_or_default(),
+    );
+    Some((id, d, l))
+}
+
+/// The scheme of `k` that shows in an appearance: `name` if it's on that
+/// side, else the first on that side; a skin with one side shows that side
+/// in both.
+fn side_scheme<'a>(k: &'a Skin, light: bool, name: &str) -> Option<&'a opendj_skin::Scheme> {
+    k.scheme(name)
+        .filter(|sc| sc.light == light)
+        .or_else(|| k.schemes.iter().find(|sc| sc.light == light))
+        .or_else(|| k.schemes.first())
+}
+
+/// Which side shows when the appearance asks for `light`: that one, unless
+/// the skin in use has only the other.
+pub fn side_for(light: bool) -> bool {
+    if safe() {
+        return light;
+    }
+    STATE.with_borrow(|s| {
+        if let Some(k) = s.preview.as_ref() {
+            return side_scheme(k, light, "").map_or(light, |sc| sc.light);
+        }
+        let Some((id, d, l)) = chosen() else {
+            return light;
+        };
+        s.skins
+            .iter()
+            .find(|k| k.id == id)
+            .and_then(|k| side_scheme(k, light, if light { &l } else { &d }))
+            .map_or(light, |sc| sc.light)
+    })
+}
+
 /// The saved choice for a slot: `Some(None)` for the built-in look,
-/// `Some(Some((id, scheme)))` for a skin, `None` for no choice.
+/// `Some(Some((id, scheme)))` for a skin, `None` for no choice. Dark and
+/// Light come from the one skin in use; the high-contrast slots keep their
+/// own keys.
 fn saved(slot: usize) -> Option<Pick> {
+    if slot < 2 {
+        let light = slot == 1;
+        let (id, d, l) = chosen()?;
+        let scheme = STATE.with_borrow(|s| {
+            let k = s.skins.iter().find(|k| k.id == id)?;
+            side_scheme(k, light, if light { &l } else { &d }).map(|sc| sc.name.clone())
+        })?;
+        return Some(Some((id, scheme)));
+    }
     let v = settings::load();
     let c = v.get(KEYS[slot])?;
     let id = c.get("id")?.as_str()?;
@@ -295,6 +374,41 @@ fn saved(slot: usize) -> Option<Pick> {
     }
     let scheme = c.get("scheme").and_then(|s| s.as_str()).unwrap_or("");
     Some(Some((id.to_string(), scheme.to_string())))
+}
+
+/// Uses skin `id` in both appearances (`None` for openDJ's own look),
+/// keeping the schemes picked before when it's the same skin.
+fn save_skin(id: Option<&str>) {
+    let Some(id) = id else {
+        settings::set(SKIN_KEY, json!({"id": BUILTIN}));
+        return;
+    };
+    let (d, l) = chosen()
+        .filter(|(i, _, _)| i == id)
+        .map(|(_, d, l)| (d, l))
+        .unwrap_or_default();
+    settings::set(SKIN_KEY, json!({"id": id, "dark": d, "light": l}));
+}
+
+/// Picks scheme `name` of the skin in use for its side.
+pub fn set_scheme(app: &AppWindow, name: &str) {
+    let Some((id, mut d, mut l)) = chosen() else {
+        return;
+    };
+    let light = STATE.with_borrow(|s| {
+        s.skins
+            .iter()
+            .find(|k| k.id == id)
+            .and_then(|k| k.scheme(name))
+            .map(|sc| sc.light)
+    });
+    match light {
+        Some(true) => l = name.to_string(),
+        Some(false) => d = name.to_string(),
+        None => return,
+    }
+    settings::set(SKIN_KEY, json!({"id": id, "dark": d, "light": l}));
+    crate::appearance::refresh_tokens(app);
 }
 
 /// A skin's scheme, if it's there and starts from `light`.
@@ -328,10 +442,8 @@ fn preview_over(light: bool) -> Option<(String, Overrides)> {
 /// Shows a skin for now (`None` ends the preview). False when it has no
 /// scheme for the appearance in use, so nothing changes.
 pub fn set_preview(app: &AppWindow, skin: Option<Skin>) -> bool {
-    let light = app.global::<crate::Theme>().get_light();
-    let fits = skin
-        .as_ref()
-        .is_none_or(|k| k.schemes.iter().any(|sc| sc.light == light));
+    // A skin with one side previews that side in either appearance.
+    let fits = skin.as_ref().is_none_or(|k| !k.schemes.is_empty());
     if fits {
         STATE.with_borrow_mut(|s| s.preview = skin);
         crate::appearance::refresh_tokens(app);
@@ -368,33 +480,74 @@ pub fn reload(app: &AppWindow) {
     crate::appearance::refresh_tokens(app);
 }
 
-/// Picks a skin for the appearance in use (its first scheme for it), or
-/// for the other one when it has only that. Ends any preview.
+/// Uses a skin in both appearances. Ends any preview.
 pub fn use_skin(app: &AppWindow, id: &str) {
-    let light = app.global::<crate::Theme>().get_light();
-    let pick = STATE.with_borrow_mut(|s| {
-        s.preview = None;
-        let k = s.skins.iter().find(|k| k.id == id)?;
-        let sc = k
-            .schemes
-            .iter()
-            .find(|sc| sc.light == light)
-            .or(k.schemes.first())?;
-        Some((sc.light, sc.name.clone()))
-    });
-    if let Some((light, scheme)) = pick {
-        settings::set(KEYS[light as usize], json!({"id": id, "scheme": scheme}));
-    }
+    STATE.with_borrow_mut(|s| s.preview = None);
+    save_skin(Some(id));
     crate::appearance::refresh_tokens(app);
 }
 
 /// The skin in use for Dark or Light, `None` for the built-in look.
+/// The id of the skin in use for Dark or Light (or previewed), if any.
+pub fn active_skin_id(light: bool) -> Option<String> {
+    active_id(light)
+}
+
 fn active_id(light: bool) -> Option<String> {
     if let Some((id, _)) = preview_over(light) {
         return Some(id);
     }
     let (id, scheme) = saved(slot_for(light))??;
     scheme_over(&id, &scheme, light).map(|_| id)
+}
+
+/// The layouts of the skin in use for Dark or Light (none in a safe
+/// start, or with the built-in look).
+pub fn active_layouts(light: bool) -> Vec<opendj_skin::SkinLayout> {
+    with_active(light, |s| s.layouts.clone()).unwrap_or_default()
+}
+
+/// A skin's own pictures: its icons and its control faces, by name.
+pub type Assets = (Vec<(String, Vec<u8>)>, Vec<(String, Vec<u8>)>);
+
+/// Something from the skin in use for Dark or Light (none in a safe
+/// start, or with the built-in look).
+fn with_active<R>(light: bool, f: impl FnOnce(&Skin) -> R) -> Option<R> {
+    if safe() {
+        return None;
+    }
+    STATE.with_borrow(|s| {
+        if let Some(k) = s
+            .preview
+            .as_ref()
+            .filter(|k| k.schemes.iter().any(|sc| sc.light == light))
+        {
+            return Some(f(k));
+        }
+        let Some(Some((id, scheme))) = saved(slot_for(light)) else {
+            return None;
+        };
+        s.skins
+            .iter()
+            .find(|k| k.id == id && k.scheme(&scheme).is_some_and(|sc| sc.light == light))
+            .map(f)
+    })
+}
+
+/// The skin in use's own icons and control faces for Dark or Light.
+pub fn active_assets(light: bool) -> Assets {
+    with_active(light, |k| (k.icons.clone(), k.faces.clone())).unwrap_or_default()
+}
+
+/// The skin in use's fonts for Dark or Light, if it names any.
+pub fn active_fonts(light: bool) -> Option<crate::skin_fonts::Wanted> {
+    with_active(light, |k| crate::skin_fonts::Wanted {
+        id: k.id.clone(),
+        files: k.fonts.clone(),
+        ui: k.ui_font.clone(),
+        numbers: k.number_font.clone(),
+    })
+    .filter(|w| w.ui.is_some() || w.numbers.is_some())
 }
 
 /// My tweaks for the skin in use.
@@ -520,6 +673,123 @@ fn slot_choices(slot: usize) -> (Vec<String>, Vec<Pick>) {
     (names, picks)
 }
 
+/// What a skin brings, for its row: "Colors, icons, font, 1 layout · Dark
+/// and Light".
+pub fn brings(k: &Skin) -> String {
+    k.chips().join(" · ")
+}
+
+/// openDJ's own look as a row.
+fn builtin_card(light: bool) -> SkinCard {
+    SkinCard {
+        id: BUILTIN.into(),
+        name: "openDJ".into(),
+        what: "The default look · Dark + Light".into(),
+        look: look(&colors_for(None, &Overrides::default(), light)),
+        can_uninstall: false,
+        bundled: true,
+    }
+}
+
+/// A skin as a row, drawn in the scheme it shows in `light`.
+fn card(k: &Skin, light: bool) -> SkinCard {
+    let sc = side_scheme(k, light, "").unwrap_or(&k.schemes[0]);
+    SkinCard {
+        id: k.id.as_str().into(),
+        name: k.name.as_str().into(),
+        what: brings(k).into(),
+        look: look(&colors_for(Some(&k.id), &sc.over, sc.light)),
+        can_uninstall: !k.bundled,
+        bundled: k.bundled,
+    }
+}
+
+/// The Skins tab: the current skin, its schemes on the side showing, and
+/// the other skins (openDJ first when it isn't the current one).
+fn refresh_cards(app: &AppWindow, skins: &[Skin]) {
+    let ui = app.global::<SkinsUi>();
+    let light = app.global::<crate::Theme>().get_light();
+    let saved = chosen();
+    let current = saved.as_ref().and_then(|(id, d, l)| {
+        let k = skins.iter().find(|k| k.id == *id)?;
+        Some((k, if light { l.clone() } else { d.clone() }))
+    });
+    let mut list = Vec::new();
+    match &current {
+        Some((k, picked)) => {
+            let mut c = card(k, light);
+            if let Some(sc) = side_scheme(k, light, picked) {
+                c.look = look(&colors_for(Some(&k.id), &sc.over, sc.light));
+            }
+            ui.set_current(c);
+            ui.set_current_default(false);
+            let side = side_scheme(k, light, picked).map_or(light, |sc| sc.light);
+            let names: Vec<String> = k
+                .schemes
+                .iter()
+                .filter(|sc| sc.light == side)
+                .map(|sc| sc.name.clone())
+                .collect();
+            let at = side_scheme(k, light, picked)
+                .and_then(|sc| names.iter().position(|n| *n == sc.name))
+                .unwrap_or(0);
+            ui.set_schemes(strings(names));
+            ui.set_scheme_chosen(at as i32);
+            list.push(builtin_card(light));
+        }
+        None => {
+            ui.set_current(builtin_card(light));
+            ui.set_current_default(true);
+            ui.set_schemes(strings(Vec::new()));
+            ui.set_scheme_chosen(0);
+        }
+    }
+    let current_id = current.as_ref().map(|(k, _)| k.id.clone());
+    // Your own first, then the samples that come with openDJ.
+    for bundled in [false, true] {
+        for k in skins.iter().filter(|k| k.bundled == bundled) {
+            if Some(&k.id) != current_id.as_ref() {
+                list.push(card(k, light));
+            }
+        }
+    }
+    let samples: Vec<SkinCard> = skins
+        .iter()
+        .filter(|k| k.bundled)
+        .map(|k| card(k, light))
+        .collect();
+    ui.set_list(ModelRc::new(VecModel::from(list)));
+    ui.set_samples(ModelRc::new(VecModel::from(samples)));
+}
+
+/// Loads a skin (BUILTIN for openDJ's own) in both appearances and shows
+/// its layout.
+pub fn load(app: &AppWindow, id: &str) {
+    STATE.with_borrow_mut(|s| s.preview = None);
+    crate::gallery::preview_ended(app);
+    save_skin((id != BUILTIN).then_some(id));
+    crate::appearance::refresh_tokens(app);
+    crate::layouts::skin_loaded(app);
+}
+
+/// Moves a skin from the Skins folder to the Trash; the skin in use goes
+/// back to openDJ's own first.
+fn uninstall(app: &AppWindow, id: &str) -> Result<(), String> {
+    let source = STATE.with_borrow(|s| {
+        s.skins
+            .iter()
+            .find(|k| k.id == id && !k.bundled)
+            .map(|k| k.source.clone())
+    });
+    let source = source.ok_or("it came with openDJ")?;
+    if chosen().is_some_and(|(i, _, _)| i == id) {
+        load(app, BUILTIN);
+    }
+    trash::delete(&source).map_err(|e| e.to_string())?;
+    reload(app);
+    Ok(())
+}
+
 /// Fills Settings' Skins block from the folder and the saved choices.
 pub fn refresh_ui(app: &AppWindow) {
     let ui = app.global::<SkinsUi>();
@@ -598,6 +868,7 @@ pub fn refresh_ui(app: &AppWindow) {
         .collect();
     ui.set_slots(ModelRc::new(VecModel::from(slots)));
     ui.set_installed(ModelRc::new(VecModel::from(installed)));
+    refresh_cards(app, &skins);
     ui.set_problems(problems.into());
     refresh_tweaks_ui(app);
 }
@@ -690,13 +961,20 @@ pub fn install_ui(app: &AppWindow) {
         let Some(pick) = pick else { return };
         STATE.with_borrow_mut(|s| s.preview = None);
         crate::gallery::preview_ended(&app);
-        settings::set(
-            KEYS[slot],
-            match pick {
-                None => serde_json::Value::Null,
-                Some((id, scheme)) => json!({"id": id, "scheme": scheme}),
-            },
-        );
+        if slot < 2 {
+            save_skin(pick.as_ref().map(|(id, _)| id.as_str()));
+            if let Some((_, scheme)) = &pick {
+                set_scheme(&app, scheme);
+            }
+        } else {
+            settings::set(
+                KEYS[slot],
+                match pick {
+                    None => serde_json::Value::Null,
+                    Some((id, scheme)) => json!({"id": id, "scheme": scheme}),
+                },
+            );
+        }
         crate::appearance::refresh_tokens(&app);
     });
     let weak = app.as_weak();
@@ -740,6 +1018,37 @@ pub fn install_ui(app: &AppWindow) {
             }
             None => {}
         }
+    });
+    let weak = app.as_weak();
+    ui.on_load(move |id| {
+        let Some(app) = weak.upgrade() else { return };
+        load(&app, &id);
+    });
+    let weak = app.as_weak();
+    ui.on_uninstall(move |id| {
+        let Some(app) = weak.upgrade() else { return };
+        if let Err(e) = uninstall(&app, &id) {
+            eprintln!("skins: uninstall {id}: {e}");
+            app.global::<SkinsUi>()
+                .set_note(format!("Couldn't uninstall the skin: {e}").into());
+        }
+        crate::gallery::refresh(&app);
+    });
+    let weak = app.as_weak();
+    ui.on_pick_scheme(move |i| {
+        let Some(app) = weak.upgrade() else { return };
+        let ui = app.global::<SkinsUi>();
+        if let Some(name) = ui.get_schemes().row_data(i.max(0) as usize) {
+            set_scheme(&app, &name);
+        }
+    });
+    ui.on_open_guide(|which| {
+        let url = match which {
+            0 => "https://opendj.app/docs/guide/skins/",
+            1 => "https://opendj.app/skins/llms.md",
+            _ => "https://opendj.app/skins/submit/",
+        };
+        crate::sandbox::open_url(url);
     });
     let weak = app.as_weak();
     ui.on_tweak_scope(move |this| {
@@ -846,7 +1155,10 @@ pub fn install_ui(app: &AppWindow) {
             snapshot_soon(&app);
         }
     });
-    inspect.on_ended(|| SNAPSHOT.with_borrow_mut(|s| *s = None));
+    inspect.on_ended(|| {
+        SNAPSHOT.with_borrow_mut(|s| *s = None);
+        ICON_MAP.with_borrow_mut(|m| *m = None);
+    });
     ui.on_open_tweaks(|| {
         if let Some(p) = tweaks_path() {
             if !p.exists() {
@@ -907,7 +1219,13 @@ fn make_copy(app: &AppWindow) -> Result<PathBuf, String> {
         opendj_skin::scheme_text(&scheme, light, &colors, &style),
     )
     .map_err(|e| e.to_string())?;
-    settings::set(KEYS[slot_for(light)], json!({"id": id, "scheme": scheme}));
+    match slot_for(light) {
+        slot if slot < 2 => settings::set(
+            SKIN_KEY,
+            json!({"id": id, "dark": if light { "" } else { scheme.as_str() }, "light": if light { scheme.as_str() } else { "" }}),
+        ),
+        slot => settings::set(KEYS[slot], json!({"id": id, "scheme": scheme})),
+    }
     Ok(folder)
 }
 
@@ -918,7 +1236,12 @@ fn snapshot_soon(app: &AppWindow) {
     slint::Timer::single_shot(std::time::Duration::from_millis(150), move || {
         let Some(app) = weak.upgrade() else { return };
         match app.window().take_snapshot() {
-            Ok(p) => SNAPSHOT.with_borrow_mut(|s| *s = Some(p)),
+            Ok(p) => {
+                let map =
+                    crate::skin_icons::icon_map(app.window(), &app.global::<crate::Icons>(), &p);
+                ICON_MAP.with_borrow_mut(|m| *m = map);
+                SNAPSHOT.with_borrow_mut(|s| *s = Some(p));
+            }
             Err(e) => {
                 eprintln!("skins: inspect can't read the window: {e}");
                 app.global::<SkinInspect>()
@@ -966,10 +1289,17 @@ fn hex(c: slint::Color) -> String {
 /// The pointer moved over the window while inspecting.
 fn inspect_at(app: &AppWindow, x: f32, y: f32) {
     let scale = app.window().scale_factor();
-    let pixel = SNAPSHOT.with_borrow(|s| {
-        let p = s.as_ref()?;
-        let (px, py) = ((x * scale) as u32, (y * scale) as u32);
-        (px < p.width() && py < p.height()).then(|| p.as_slice()[(py * p.width() + px) as usize])
+    let (px, py) = ((x * scale) as u32, (y * scale) as u32);
+    let (pixel, icon) = SNAPSHOT.with_borrow(|s| {
+        let Some(p) = s.as_ref() else {
+            return (None, None);
+        };
+        let pixel = (px < p.width() && py < p.height())
+            .then(|| p.as_slice()[(py * p.width() + px) as usize]);
+        let reach = (6.0 * scale).round() as u32;
+        let icon = ICON_MAP
+            .with_borrow(|m| crate::skin_icons::icon_at(m.as_deref()?, p.width(), px, py, reach));
+        (pixel, icon)
     });
     let Some(p) = pixel else { return };
     let c = slint::Color::from_rgb_u8(p.r, p.g, p.b);
@@ -984,6 +1314,10 @@ fn inspect_at(app: &AppWindow, x: f32, y: f32) {
     }
     if lines.is_empty() {
         lines.push(format!("{}  (no token: a picture or a blend)", hex(c)));
+    }
+    // The icon here, by the name a skin's icons/<name>.svg replaces.
+    if let Some(name) = icon {
+        lines.insert(0, format!("icon  {name}"));
     }
     let ui = app.global::<SkinInspect>();
     ui.set_sample(c);
@@ -1036,6 +1370,45 @@ pub fn command(args: &[String]) -> i32 {
     }
 }
 
+/// What a skin brings beside colours and style, for `opendj skin validate`:
+/// "Assets: 12 icons, 1 control face (knob), fonts (ui Caladea, numbers
+/// JetBrains Mono), 1 layout (Performance)". None when it brings nothing more.
+fn assets_line(s: &opendj_skin::Skin) -> Option<String> {
+    let plural =
+        |n: usize, one: &str, many: &str| format!("{n} {}", if n == 1 { one } else { many });
+    let mut parts = Vec::new();
+    if !s.icons.is_empty() {
+        parts.push(plural(s.icons.len(), "icon", "icons"));
+    }
+    if !s.faces.is_empty() {
+        let names: Vec<&str> = s.faces.iter().map(|(n, _)| n.as_str()).collect();
+        parts.push(format!(
+            "{} ({})",
+            plural(s.faces.len(), "control face", "control faces"),
+            names.join(", ")
+        ));
+    }
+    let mut fonts = Vec::new();
+    if let Some(f) = &s.ui_font {
+        fonts.push(format!("ui {f}"));
+    }
+    if let Some(f) = &s.number_font {
+        fonts.push(format!("numbers {f}"));
+    }
+    if !fonts.is_empty() {
+        parts.push(format!("fonts ({})", fonts.join(", ")));
+    }
+    if !s.layouts.is_empty() {
+        let names: Vec<&str> = s.layouts.iter().map(|l| l.name.as_str()).collect();
+        parts.push(format!(
+            "{} ({})",
+            plural(s.layouts.len(), "layout", "layouts"),
+            names.join(", ")
+        ));
+    }
+    (!parts.is_empty()).then(|| format!("Assets: {}", parts.join(", ")))
+}
+
 fn validate_command(target: &str) -> i32 {
     let mut path = std::path::PathBuf::from(target);
     // A bare name: look in the Skins folder, as a folder or a zip.
@@ -1054,7 +1427,17 @@ fn validate_command(target: &str) -> i32 {
         eprintln!("{target}: no such skin folder or file");
         return 1;
     }
-    let report = opendj_skin::validate(&path);
+    let mut report = opendj_skin::validate(&path);
+    if let Some(k) = &report.skin {
+        report
+            .warnings
+            .extend(crate::skin_fonts::problems(&crate::skin_fonts::Wanted {
+                id: k.id.clone(),
+                files: k.fonts.clone(),
+                ui: k.ui_font.clone(),
+                numbers: k.number_font.clone(),
+            }));
+    }
     for e in &report.errors {
         println!("error: {e}");
     }
@@ -1079,8 +1462,38 @@ fn validate_command(target: &str) -> i32 {
                     n => format!("{n} warnings"),
                 }
             );
+            if let Some(line) = assets_line(s) {
+                println!("{line}");
+            }
             0
         }
         None => 1,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn one_skin_for_both_appearances_and_the_old_keys_move() {
+        let some =
+            |id: &str, d: &str, l: &str| Some((id.to_string(), d.to_string(), l.to_string()));
+        let v = json!({"skin": {"id": "a.b", "dark": "Night", "light": ""}});
+        assert_eq!(chosen_in(&v), some("a.b", "Night", ""));
+        assert_eq!(chosen_in(&json!({"skin": {"id": BUILTIN}})), None);
+        // Saved before: the Dark skin wins, with its Light scheme if the
+        // same skin was picked there.
+        let old = json!({
+            "skin_dark": {"id": "a.b", "scheme": "Night"},
+            "skin_light": {"id": "a.b", "scheme": "Day"},
+        });
+        assert_eq!(chosen_in(&old), some("a.b", "Night", "Day"));
+        let other = json!({
+            "skin_dark": {"id": "builtin"},
+            "skin_light": {"id": "c.d", "scheme": "Day"},
+        });
+        assert_eq!(chosen_in(&other), some("c.d", "", "Day"));
+        assert_eq!(chosen_in(&json!({})), None);
     }
 }

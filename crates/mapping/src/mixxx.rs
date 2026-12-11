@@ -111,11 +111,18 @@ pub fn read(xml: &str) -> Result<Mapping, String> {
     let mut inputs = Vec::new();
     if let Some(cs) = child(controller, "controls") {
         for c in cs.children().filter(|c| c.has_tag_name("control")) {
-            let (Some(status), Some(number)) = (
-                text(c, "status").as_deref().and_then(int),
-                text(c, "midino").as_deref().and_then(int),
-            ) else {
+            let Some(status) = text(c, "status").as_deref().and_then(int) else {
                 continue;
+            };
+            // SysEx reaches a script's incomingData, never a binding.
+            if status >= 0xF0 {
+                continue;
+            }
+            // As in Mixxx: a missing number is 0, and pitch bend's is part
+            // of its value, whatever the mapping wrote.
+            let number = match status & 0xF0 {
+                0xE0 => 0,
+                _ => text(c, "midino").as_deref().and_then(int).unwrap_or(0),
             };
             let key = text(c, "key").unwrap_or_default();
             if key.is_empty() {

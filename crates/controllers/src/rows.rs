@@ -272,7 +272,8 @@ impl ScriptRows {
     /// `shift` over no layer, `shift & m1=2` over `shift`.
     ///
     /// Version 2 mappings: of each kind of press, only the holding row with
-    /// the most terms acts, the last listed on a tie.
+    /// the most terms acts, the last listed on a tie; rows with no
+    /// condition all act.
     pub(crate) fn shown_through<'i>(
         &self,
         registry: &ControlRegistry,
@@ -289,7 +290,9 @@ impl ScriptRows {
                 .filter(|(n, i)| {
                     !holding.iter().enumerate().any(|(m, o)| {
                         o.when == i.when
-                            && (o.terms > i.terms || (o.terms == i.terms && m > *n))
+                            // Rows with no condition all act, as a Mixxx
+                            // mapping's bindings on one message do.
+                            && (o.terms > i.terms || (o.terms == i.terms && i.terms > 0 && m > *n))
                             // The two halves of a 14-bit control both act.
                             && o.options.has(Options::FOURTEEN_BIT_LSB)
                                 == i.options.has(Options::FOURTEEN_BIT_LSB)

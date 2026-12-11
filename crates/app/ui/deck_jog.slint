@@ -1,4 +1,5 @@
 // The jog wheel and its section: jog, grid mode picker, PLAY and CUE.
+import { Faces } from "faces.slint";
 import { Theme } from "theme.slint";
 import { ControlButton, Controls, HoverTip, Switch, TipChip, TipWatch } from "controls.slint";
 import { TourMark } from "tourmark.slint";
@@ -7,6 +8,8 @@ import { TitledList } from "pills.slint";
 import { DeckAuto } from "deck_auto.slint";
 import { DeckInfo } from "deck_state.slint";
 import { PlayButton } from "deck_widgets.slint";
+import { LayoutStyle } from "layout_bands.slint";
+import { Pitch } from "deck_tempo.slint";
 
 component Arc inherits Path {
     in property <angle> from;
@@ -296,8 +299,16 @@ export component Jog inherits Rectangle {
             }
         }
     }
+    // A skin's platter picture, turning with the record.
+    if Faces.jog-ring.width > 0: Image {
+        width: parent.width;
+        height: parent.height;
+        source: Faces.jog-ring;
+        image-fit: contain;
+        transform-rotation: info.loaded ? spin : 0deg;
+    }
     // The platter: lit from above, a soft shadow under it.
-    Rectangle {
+    if Faces.jog-ring.width == 0: Rectangle {
         border-radius: self.width / 2;
         background: @linear-gradient(180deg, Theme.platter-top 0%, Theme.platter-bottom 100%);
         border-width: 1px;
@@ -330,7 +341,14 @@ export component Jog inherits Rectangle {
         MoveTo { x: 50 + 40 * sin(spin); y: 50 - 40 * cos(spin); }
         LineTo { x: 50 + 49 * sin(spin); y: 50 - 49 * cos(spin); }
     }
-    Rectangle {
+    // A skin's centre picture, still, under the readouts.
+    if Faces.jog-center.width > 0: Image {
+        width: parent.width * 0.74;
+        height: self.width;
+        source: Faces.jog-center;
+        image-fit: contain;
+    }
+    if Faces.jog-center.width == 0: Rectangle {
         width: parent.width * 0.74;
         height: self.width;
         border-radius: self.width / 2;
@@ -357,14 +375,14 @@ export component Jog inherits Rectangle {
         text: info.rate;
         color: Theme.n-9e9ea3;
         font-size: 9.5px * scale;
-        font-family: "Inter Tabular";
+        font-family: Theme.number-font;
         font-weight: 500;
         horizontal-alignment: center;
         vertical-alignment: center;
     }
     // The tempo (the grid is edited from the waveform's pencil). A grid
     // whose tempo changes within the track shows a small dot beside it.
-    if !plain: Text {
+    if !plain && LayoutStyle.jog-bpm: Text {
         y: parent.height / 2 - 20px * scale;
         height: 20px * scale;
         width: parent.width;
@@ -375,7 +393,7 @@ export component Jog inherits Rectangle {
         horizontal-alignment: center;
         vertical-alignment: center;
     }
-    if !plain && info.grid-sections > 1: Rectangle {
+    if !plain && LayoutStyle.jog-bpm && info.grid-sections > 1: Rectangle {
         x: parent.width / 2 + 27px * scale;
         y: parent.height / 2 - 11px * scale;
         width: 4px * scale;
@@ -446,7 +464,7 @@ export component Jog inherits Rectangle {
             text: info.loaded ? info.elapsed : "00:00.0";
             color: Theme.n-9e9ea3;
             font-size: 10px * scale;
-            font-family: "Inter Tabular";
+            font-family: Theme.number-font;
             font-weight: 500;
             horizontal-alignment: right;
             vertical-alignment: center;
@@ -456,7 +474,7 @@ export component Jog inherits Rectangle {
             text: "-" + (info.loaded ? info.remaining : "00:00.0");
             color: Theme.text;
             font-size: 10px * scale;
-            font-family: "Inter Tabular";
+            font-family: Theme.number-font;
             font-weight: 600;
             horizontal-alignment: right;
             vertical-alignment: center;
@@ -552,6 +570,18 @@ component JogSection inherits VerticalLayout {
     if transport: Transport { group: group; tint: tint; }
 }
 
+// Play and CUE as round buttons, CUE above Play, at the jog's foot.
+component RingTransport inherits VerticalLayout {
+    in property <string> group;
+    in property <color> tint;
+    alignment: end;
+    spacing: 10px;
+    padding-bottom: 6px;
+    ControlButton { group: group; key: "cue_default"; text: "CUE"; momentary: true; tint: Theme.cue-lit; outline-when-lit: true; font-size: 12px; width: 52px; height: 52px; radius: 26px; tour-id: group + ",cue_default"; }
+    PlayButton { group: group; tint: tint; width: 52px; height: 52px; radius: 26px; tour-id: group + ",play"; }
+}
+
+
 // The jog over Play and CUE, in the deck's bar: as tall as the bar under
 // the pads, so Play and CUE sit level with the loop and SYNC.
 export component JogColumn inherits VerticalLayout {
@@ -560,10 +590,23 @@ export component JogColumn inherits VerticalLayout {
     in property <color> tint;
     in property <angle> spin;
     in property <bool> mirrored;
+    // A layout's styles: Play and CUE as rings beside the jog (on the
+    // deck's outer side), the tempo fader beside it (the mixer's side).
+    property <bool> rings: LayoutStyle.transport == 1;
+    property <bool> tempo-beside: LayoutStyle.tempo == 1;
     spacing: 8px;
-    JogSection { group: group; info: info; tint: tint; spin: spin; mirrored: mirrored; transport: false; vertical-stretch: 1; }
-    Rectangle {
+    HorizontalLayout {
+        vertical-stretch: 1;
+        spacing: 8px;
+        if rings && !mirrored: RingTransport { group: group; tint: tint; }
+        if tempo-beside && mirrored: Pitch { group: group; info: info; tint: tint; mirrored: true; sync: false; }
+        JogSection { group: group; info: info; tint: tint; spin: spin; mirrored: mirrored; transport: false; horizontal-stretch: 1; }
+        if tempo-beside && !mirrored: Pitch { group: group; info: info; tint: tint; sync: false; }
+        if rings && mirrored: RingTransport { group: group; tint: tint; }
+    }
+    if !rings: Rectangle {
         height: 42px;
         Transport { y: 5px; width: parent.width; height: 32px; group: group; tint: tint; }
     }
 }
+

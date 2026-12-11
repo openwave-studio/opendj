@@ -10,6 +10,7 @@ import { CueNames, DeckActions, DeckInfo } from "deck_state.slint";
 import { PadTab } from "deck_widgets.slint";
 import { InstrumentsUi } from "instruments.slint";
 import { Icons } from "icons.slint";
+import { LayoutStyle } from "layout_bands.slint";
 
 struct Pad {
     key: string,
@@ -22,13 +23,13 @@ struct Pad {
 // 6 to 9 for decks 1 to 4), turns it on and routes the unit to the deck;
 // letting go turns it off again.
 // A STEMS pad: a stem (1 to 5), or one of StemPads.
-struct StemPadSpec {
+export struct StemPadSpec {
     stem: int,
     text: string,
     tint: color,
 }
 
-struct PadEffect {
+export struct PadEffect {
     // loaded_effect: 1 Echo, 2 Reverb, 3 Filter, 4 Flanger, 5 Bitcrusher, 6 Phaser
     effect: int,
     // Where the effect's meta knob sits while held.
@@ -50,31 +51,37 @@ component PadFace inherits Rectangle {
     in property <bool> pressed;
     // In the 2-Deck deck's flush block: square, the block's lines between.
     in property <bool> flush;
+    // Solid in its colour (a layout's pad bars) while set.
+    in property <bool> bar;
+    property <bool> solid: bar && !empty && !off;
     property <bool> narrow: root.width < 72px;
     border-radius: flush ? 0px : Theme.pad-radius;
-    property <color> fill: pressed && !empty && !off ? Theme.control-pressed
+    property <color> fill: solid ? (pressed ? tint.darker(0.25) : lit || hover ? tint.brighter(0.15) : tint)
+        : pressed && !empty && !off ? Theme.control-pressed
         : lit ? Theme.pad-fill-lit
         : empty || off ? Theme.pad-fill-empty
         : hover ? Theme.pad-fill-hover : Theme.pad-fill;
     // Flush: lit from above like the knobs (a pressed pad sits flat).
-    background: flush && !(pressed && !empty && !off) ? @linear-gradient(180deg, fill.brighter(0.2 * Theme.depth) 0%, fill.darker(0.08 * Theme.depth) 100%) : fill;
-    if flush && !(pressed && !empty && !off): Rectangle { y: 0px; height: 1px; background: Theme.key-hi; }
+    background: flush && !solid && !(pressed && !empty && !off) ? @linear-gradient(180deg, fill.brighter(0.2 * Theme.depth) 0%, fill.darker(0.08 * Theme.depth) 100%) : fill;
+    if flush && !solid && !(pressed && !empty && !off): Rectangle { y: 0px; height: 1px; background: Theme.key-hi; }
     property <length> margin: root.narrow ? 7px : 10px;
     // The name and the line, 24 px together, centred.
     Text {
         x: root.margin;
-        y: (root.height - 24px) / 2;
+        y: root.solid ? (root.height - 15px) / 2 : (root.height - 24px) / 2;
         width: root.width - 2 * root.margin;
         height: 15px;
         text: root.empty ? "" : root.text;
-        color: root.off ? Theme.text-dim.with-alpha(0.5) : root.lit || root.hover ? Theme.text : Theme.pad-text;
+        // On a bar: white on a dark colour, dark on a light one (as the
+        // Stems bar's buttons).
+        color: root.solid ? (root.tint.to-hsv().value < 0.7 ? Theme.n-ffffff : Theme.f-000000.with-alpha(0.82)) : root.off ? Theme.text-dim.with-alpha(0.5) : root.lit || root.hover ? Theme.text : Theme.pad-text;
         font-size: root.narrow ? 11px : 12px;
         font-weight: root.lit ? 600 : 500;
         horizontal-alignment: center;
         vertical-alignment: center;
         overflow: elide;
     }
-    Rectangle {
+    if !root.solid: Rectangle {
         x: root.margin;
         y: (root.height - 24px) / 2 + 21px;
         width: root.width - 2 * root.margin;
@@ -86,7 +93,7 @@ component PadFace inherits Rectangle {
     }
 }
 
-component PadFxButton inherits PadFace {
+export component PadFxButton inherits PadFace {
     in property <int> deck;
     in property <PadEffect> fx;
     property <string> unit: "[EffectRack1_EffectUnit" + (deck + 6) + "]";
@@ -125,7 +132,7 @@ component PadFxButton inherits PadFace {
 }
 
 // A line in the menu of pad panels.
-component PanelMenuItem inherits Rectangle {
+export component PanelMenuItem inherits Rectangle {
     in property <string> text;
     in property <bool> current;
     callback picked();
@@ -163,7 +170,7 @@ export global StemPads {
 // mutes it, so its tail rings on; a second press brings it back dry.
 // The levels are on the mixer's knobs in stems mode. Right-click for
 // high-quality stems.
-component StemPad inherits PadFace {
+export component StemPad inherits PadFace {
     in property <int> deck;
     in property <DeckInfo> info;
     // 1 to 5 for a stem ([ChannelN_StemM]), else one of STEM-PAD-*.
@@ -452,8 +459,10 @@ export component HotcueCell inherits PadFace {
     property <bool> is-loop: Controls.value(Controls.resolve(group, "hotcue_" + number + "_type"), Controls.tick) == 4;
     property <int> minutes: floor(seconds / 60);
     property <int> secs: floor(mod(seconds, 60));
-    // Its name when it has one, else its time.
-    text: name != "" ? name : (is-loop ? "Loop " : "") + minutes + ":" + (secs < 10 ? "0" : "") + secs;
+    // Its name when it has one, else its time (unless the layout hides
+    // times).
+    text: name != "" ? name : !LayoutStyle.pad-times ? "" : (is-loop ? "Loop " : "") + minutes + ":" + (secs < 10 ? "0" : "") + secs;
+    bar: LayoutStyle.pads == 1;
     empty: !set;
     lit: set && touch.pressed;
     hover: touch.has-hover;
@@ -1490,7 +1499,7 @@ export component Pads inherits HorizontalLayout {
     property <int> cue-bank: Controls.value(hotcue-page-index, Controls.tick);
     property <bool> hold: false;
     property <bool> hold2: false;
-    // A Hot cues page is open (the bar shows ✦ Smart Cues).
+    // A Hot cues page is open (the bar shows the Smart Cues button).
     out property <bool> on-hotcues: page == 0 || (two && page2 == 0);
     // The open page has a setting (Bank, ×1, Match, Roll).
     property <bool> has-setting: page == 2 || page == 3 || page == 5 || page == 8 || page == 9

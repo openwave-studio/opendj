@@ -446,7 +446,8 @@ impl Controls {
         }
     }
 
-    pub(crate) fn send(&self, cmd: Command) {
+    /// Sends a command to the audio thread.
+    pub fn send(&self, cmd: Command) {
         let pushed = self.commands.lock().map(|mut q| q.push(cmd).is_ok());
         if !matches!(pushed, Ok(true)) {
             eprintln!("command queue full");
@@ -586,6 +587,80 @@ impl Controls {
         self.send(Command::Audible(crate::engine::audible(&set)));
         drop(set);
         self.tracks_moved(at, false);
+        self.bump();
+        Some(gone)
+    }
+
+    /// Whether track `track` is frozen (see [`crate::freeze`]).
+    pub fn frozen(&self, track: usize) -> bool {
+        self.set
+            .lock()
+            .is_ok_and(|s| s.get(track).is_some_and(|t| t.frozen.is_some()))
+    }
+
+    /// Puts `track` in place of track `at` while the set plays (a track
+    /// frozen or unfrozen) and returns the one it replaced. Undo starts
+    /// over.
+    pub fn replace_track(&self, at: usize, mut track: Track, rate: f64) -> Option<Track> {
+        let mut set = self.set.lock().ok()?;
+        if at >= set.len() {
+            return None;
+        }
+        let color = track
+            .color
+            .or(set[at].color)
+            .unwrap_or_else(|| crate::als::color(at));
+        track.color = Some(color);
+        store(&self.mix[at][0], track.volume.unwrap_or(UNITY));
+        store(&self.mix[at][1], track.pan);
+        store(&self.mix[at][2], track.sends[0]);
+        store(&self.mix[at][3], track.sends[1]);
+        let params = track
+            .params
+            .unwrap_or_else(|| sound::default_params(track.sound));
+        for (k, v) in params.iter().enumerate() {
+            store(&self.params[at][k], *v);
+        }
+        let column = crate::engine::NewTrack::new(&track, rate);
+        let mut gone = std::mem::replace(&mut set[at], track.clone());
+        if let Ok(mut chains) = self.chains.lock() {
+            if let Some(c) = chains.get_mut(at) {
+                gone.devices = std::mem::replace(c, track.devices.clone());
+            }
+        }
+        if let Ok(mut io) = self.io.lock() {
+            if let Some(i) = io.get_mut(at) {
+                gone.io = std::mem::replace(i, track.io.clone());
+            }
+        }
+        if let Ok(mut tracks) = self.tracks.write() {
+            let list = Arc::make_mut(&mut tracks);
+            if let Some(info) = list.get_mut(at) {
+                *info = TrackInfo::of(&track, color);
+            }
+        }
+        // Out and in again: the audio thread swaps the column.
+        let mut without = set.clone();
+        without.remove(at);
+        self.send(Command::RemoveTrack {
+            at,
+            program: Program::compile(&without),
+        });
+        self.send(Command::AddTrack {
+            at,
+            track: column,
+            program: Program::compile(&set),
+        });
+        self.send(Command::Audible(crate::engine::audible(&set)));
+        drop(set);
+        if let Ok(mut rec) = self.recording.lock() {
+            if rec.as_ref().is_some_and(|r| r.track == at) {
+                *rec = None;
+            }
+        }
+        if let Ok(mut undo) = self.undo.lock() {
+            *undo = History::default();
+        }
         self.bump();
         Some(gone)
     }
@@ -1064,7 +1139,8 @@ impl Controls {
         let Ok(mut set) = self.set.lock() else {
             return false;
         };
-        if track >= set.len() {
+        // A frozen track plays its render: unfreeze it to edit.
+        if track >= set.len() || set[track].frozen.is_some() {
             return false;
         }
         self.checkpoint(&set, Edit::Arrangement(track));
@@ -1107,6 +1183,82 @@ impl Controls {
         self.send(Command::Program(Program::compile(&set)));
         drop(set);
         self.bump();
+    }
+
+    // ----------------------------------------------------- take lanes
+
+    /// `track`'s take lanes, oldest first (see [`crate::takes`]).
+    pub fn takes(&self, track: usize) -> Vec<crate::takes::Take> {
+        self.set
+            .lock()
+            .ok()
+            .and_then(|s| s.get(track).map(|t| t.takes.clone()))
+            .unwrap_or_default()
+    }
+
+    /// Changes `track`'s comp and takes as one undo step. False, and no
+    /// change, for a track that isn't there or is frozen, or that `fits`
+    /// says no to.
+    fn edit_takes(
+        &self,
+        track: usize,
+        fits: impl FnOnce(&Track) -> bool,
+        f: impl FnOnce(&mut Vec<Placed>, &mut Vec<crate::takes::Take>) -> bool,
+    ) -> bool {
+        let fits = self
+            .set
+            .lock()
+            .is_ok_and(|s| s.get(track).is_some_and(|t| t.frozen.is_none() && fits(t)));
+        if !fits {
+            return false;
+        }
+        let mut done = false;
+        self.edit_arrangements(|tracks, _| {
+            let t = &mut tracks[track];
+            done = f(&mut t.arrangement, &mut t.takes);
+        });
+        done
+    }
+
+    /// Keeps `track`'s comp as it is now as a new take, to try other
+    /// versions against. Its name; None when the comp is empty.
+    pub fn new_take(&self, track: usize) -> Option<String> {
+        let mut name = None;
+        self.edit_takes(
+            track,
+            |t| !t.arrangement.is_empty(),
+            |comp, takes| {
+                let n = crate::takes::next_name(takes);
+                crate::takes::keep(takes, crate::takes::Take::new(&n, comp.clone()));
+                name = Some(n);
+                true
+            },
+        );
+        name
+    }
+
+    /// Plays take `take` from song beat `a` to `b` in `track`'s comp.
+    pub fn pick_take(&self, track: usize, take: usize, a: f64, b: f64) -> bool {
+        let fits = |t: &Track| take < t.takes.len() && b > a;
+        self.edit_takes(track, fits, |comp, takes| match takes.get(take) {
+            Some(t) => {
+                crate::takes::pick(comp, t, a.max(0.0), b);
+                true
+            }
+            _ => false,
+        })
+    }
+
+    /// Takes take lane `take` off `track`; the comp keeps what it has.
+    pub fn remove_take(&self, track: usize, take: usize) -> bool {
+        self.edit_takes(
+            track,
+            |t| take < t.takes.len(),
+            |_, takes| {
+                takes.remove(take);
+                true
+            },
+        )
     }
 
     /// Where the Arrangement's last clip ends, in beats (0 when empty).
@@ -1271,7 +1423,7 @@ impl Controls {
         let Some(info) = tracks.get(track) else {
             return false;
         };
-        if info.sound == Sound::Audio || scene >= SCENES {
+        if info.sound == Sound::Audio || scene >= SCENES || self.frozen(track) {
             return false;
         }
         let new = !self.has_clip(track, scene);
@@ -1680,6 +1832,28 @@ impl Controls {
         self.bump();
     }
 
+    /// The main mix's pan, 0 (left) to 1 (right).
+    pub fn set_main_pan(&self, pan: f32) {
+        self.send(Command::MainPan(pan.clamp(0.0, 1.0)));
+        self.bump();
+    }
+
+    /// Return `bus`'s pan, 0 (left) to 1 (right).
+    pub fn set_return_pan(&self, bus: usize, pan: f32) {
+        self.send(Command::ReturnPan {
+            bus,
+            pan: pan.clamp(0.0, 1.0),
+        });
+        self.bump();
+    }
+
+    /// Plays track `track` in the headphones (before its fader and mute),
+    /// or stops.
+    pub fn set_cue(&self, track: usize, on: bool) {
+        self.send(Command::Cue { track, on });
+        self.bump();
+    }
+
     // ----------------------------------------------------- instruments
 
     pub fn param(&self, track: usize, index: usize) -> f32 {
@@ -1836,6 +2010,37 @@ mod tests {
         ));
         assert_eq!(c.param_name(0, 1), "Length");
         assert!(c.has_clip(0, 0));
+    }
+
+    #[test]
+    fn takes_comp_and_undo() {
+        use crate::arrangement::Placed;
+        use crate::clip::Clip;
+        let mut set = crate::clip::demo_set();
+        set[0].arrangement = vec![Placed::new(0.0, 8.0, Clip::new("one", 8.0, Vec::new()))];
+        let (tx, _rx) = rtrb::RingBuffer::new(256);
+        let monitor = crate::engine::Studio::new(&set, 48_000.0, 120.0).1.monitor;
+        let c = Controls::new(&set, &[0; 4], tx, monitor);
+        // No take from an empty comp, and no undo step for it.
+        assert_eq!(c.new_take(1), None);
+        assert!(!c.can_undo());
+        assert_eq!(c.new_take(0).as_deref(), Some("Take 1"));
+        // Play something else, then pick the first pass back in the middle.
+        c.edit_arrangement(0, |clips, _| {
+            clips[0].clip.name = "two".into();
+        });
+        assert!(c.pick_take(0, 0, 2.0, 4.0));
+        let names: Vec<_> = c
+            .arrangement(0)
+            .iter()
+            .map(|p| p.clip.name.clone())
+            .collect();
+        assert_eq!(names, ["two", "one", "two"]);
+        assert!(!c.pick_take(0, 3, 0.0, 1.0));
+        assert!(c.undo(false));
+        assert_eq!(c.arrangement(0).len(), 1);
+        assert!(c.remove_take(0, 0));
+        assert!(c.takes(0).is_empty());
     }
 
     #[test]

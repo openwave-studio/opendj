@@ -5,6 +5,8 @@ use super::*;
 
 pub(super) struct Deck {
     pub(super) c: DeckControls,
+    /// Timecode vinyl driving the deck, when switched on.
+    pub(super) vinyl: Vinyl,
     pub(super) track: Option<Arc<Track>>,
     pub(super) audio: Option<Arc<Audio>>,
     /// Play position in source frames.
@@ -32,6 +34,9 @@ pub(super) struct Deck {
     pub(super) bpmlock_seen: u32,
     /// The `beats_mode` version last seen, likewise.
     pub(super) beats_mode_seen: u32,
+    /// The `beats_edit` version last seen: starting to edit a locked grid
+    /// unlocks it.
+    pub(super) beats_edit_seen: u32,
     /// The metronome: the last grid beat it passed, and the click playing
     /// (samples into it, and its pitch).
     pub(super) metronome_beat: f64,
@@ -227,6 +232,7 @@ impl Deck {
     /// cue point, a seek): a jump out of an active loop ends it, as in
     /// Mixxx, rather than the loop pulling the playhead back in.
     pub(super) fn seek(&mut self, seconds: f64) {
+        self.vinyl.deck_moved(self.c.play.get_bool());
         self.set_seconds(seconds);
         if self.c.loop_enabled.get_bool() && self.loop_end > self.loop_start {
             let at = self.seconds();
@@ -433,6 +439,8 @@ impl Deck {
         self.slip_cue = None;
         self.hotcue_request = None;
         self.pending_hotcue = None;
+        self.previewing = None;
+        self.cup_held = false;
         self.c.slip_position.set(-1.0);
         self.rolling = false;
         self.stop_slicer();
@@ -539,6 +547,14 @@ impl Deck {
                 self.grid_edit = Some((GridEdit::Lock(on), self.seconds()));
             }
         }
+        // The pencil or G on a locked grid: the DJ means to edit it, so it
+        // unlocks rather than staying shut.
+        if self.c.beats_edit.version() != self.beats_edit_seen {
+            self.beats_edit_seen = self.c.beats_edit.version();
+            if self.c.beats_edit.get_bool() && track.info.grid_locked {
+                self.grid_edit = Some((GridEdit::Lock(false), self.seconds()));
+            }
+        }
         if self.c.beats_mode.version() != self.beats_mode_seen {
             self.beats_mode_seen = self.c.beats_mode.version();
             let mode = GridMode::from_id(self.c.beats_mode.get().round() as u8);
@@ -564,8 +580,12 @@ impl Deck {
         }
         if let Some(version) = self.previewing {
             if self.c.play.version() != version {
-                // Play pressed (or stopped) during the preview: leave it so.
+                // PLAY pressed during the preview latches playback, as on
+                // CDJs: PLAY is a toggle and the preview already plays, so
+                // the press arrives as a stop. The engine's own stops (track
+                // end, pause, unload) end the preview first.
                 self.previewing = None;
+                self.c.play.set_bool(true);
             } else if !self.c.cue_default.get_bool() {
                 self.previewing = None;
                 self.c.play.set_bool(false);
@@ -818,6 +838,7 @@ impl Deck {
                         let start = self.loop_start;
                         self.set_seconds(start);
                     }
+                    self.previewing = None;
                     self.c.play.set_bool(false);
                 }
                 Action::BeatJump(n) => self.jump(beats_from(now, n)),
@@ -1215,6 +1236,9 @@ impl Deck {
         if self.c.scrub_enable.get_bool() {
             return self.scrub_velocity(dt);
         }
+        if let Some(v) = self.vinyl_velocity(dt) {
+            return v;
+        }
         if self.c.scratch2_enable.get_bool() {
             // Jog still counts while the wheel is touched, as in Mixxx;
             // mappings such as the DDJ-FLX4's send SHIFT + turn as fast
@@ -1243,6 +1267,61 @@ impl Deck {
         // search moves the position.
         let jog = self.jog_rate_step(dt, if playing { 1.0 } else { JOG_PAUSED });
         v + jog + self.jog_step(dt)
+    }
+
+    /// The speed the timecode record sets, if it drives the deck: it also
+    /// jumps the deck for a needle drop and turns `play` on and off with
+    /// the record. Jog and pitch fader are ignored meanwhile, as in Mixxx.
+    pub(super) fn vinyl_velocity(&mut self, dt: f64) -> Option<f64> {
+        let state = DeckState {
+            seconds: self.seconds(),
+            duration: self.track.as_ref().map_or(0.0, |t| t.duration),
+            playing: self.c.play.get_bool(),
+            looping: self.c.loop_enabled.get_bool() && self.loop_end > self.loop_start,
+        };
+        let v = match self.vinyl.follow(state, dt) {
+            Follow::Off => return None,
+            Follow::Speed(v) => v,
+            Follow::Jump(seconds, v) => {
+                self.set_seconds(seconds);
+                v
+            }
+            Follow::Cue {
+                record,
+                speed,
+                cueing,
+            } => {
+                if let Some(at) = self.vinyl_cue(record, cueing) {
+                    self.set_seconds(at);
+                }
+                speed
+            }
+        };
+        self.jog_pending = 0.0;
+        self.jog_in = 0.0;
+        self.jog_rate = 0.0;
+        if self.vinyl.drives_play() {
+            let moving = self.vinyl.moving(v);
+            if moving != self.c.play.get_bool() {
+                self.c.play.set_bool(moving);
+            }
+        }
+        Some(v)
+    }
+
+    /// Where a needle drop at `record` seconds takes the deck in relative
+    /// mode: its cue point, or the hot cue nearest to `record`
+    /// (`vinylcontrol_cueing`), as in Mixxx.
+    fn vinyl_cue(&self, record: f64, cueing: u8) -> Option<f64> {
+        if cueing == CUEING_CUE {
+            return self.track.is_some().then(|| self.c.cue_point.get());
+        }
+        self.c
+            .hotcues
+            .iter()
+            .filter(|h| h.enabled.get_bool())
+            .map(|h| h.position.get())
+            .min_by(|a, b| (a - record).abs().total_cmp(&(b - record).abs()))
     }
 
     /// Takes the `jog` units that came in over the last `dt` seconds and

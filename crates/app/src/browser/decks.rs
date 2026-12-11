@@ -196,8 +196,9 @@ impl Browser {
 
     pub(super) fn side_tab(&self) -> usize {
         let tab = self.app.upgrade().map(|a| a.get_side_tab()).unwrap_or(0);
-        if tab == sidelist::PLAYLIST_TAB as i32 {
-            return sidelist::PLAYLIST_TAB;
+        // The track lists past Info; the other tabs fill themselves.
+        if tab == sidelist::PLAYLIST_TAB as i32 || tab == TONIGHT_TAB as i32 {
+            return tab as usize;
         }
         tab.clamp(0, info::INFO_TAB as i32) as usize
     }
@@ -652,10 +653,11 @@ impl Browser {
     /// and the side panel when they change.
     pub fn set_loaded(&mut self, app: &AppWindow, loaded: [Option<usize>; NUM_DECKS]) {
         let shown = app.get_side_tab().max(0) as usize;
+        self.requests_tab_shown(shown == REQUESTS_TAB && app.get_side_panel_visible());
         self.poll_info(app, shown);
         self.poll_lyrics(app, shown);
         self.poll_wave_lyrics(app);
-        let tab = shown.min(info::INFO_TAB);
+        let tab = self.side_tab();
         // The Linked tab follows the track selected in the list.
         let selected = usize::try_from(app.get_current_track())
             .ok()
@@ -753,7 +755,9 @@ impl Browser {
                 && t.grid != entry.grid
                 && !t.grid.is_empty();
             let key_changed = entry.key != t.key || entry.info.key_detected != t.info.key_detected;
-            let lock_changed = entry.info.grid_locked != t.info.grid_locked;
+            // "Use openDJ's grid": the analysed grid comes in locked.
+            let locked = t.info.grid_locked || (analysed && self.lock_when_analysed.remove(&t.id));
+            let lock_changed = entry.info.grid_locked != locked;
             let mode_changed = entry.info.grid_mode != t.info.grid_mode;
             if !(analysed
                 || edited
@@ -771,7 +775,7 @@ impl Browser {
             e.bpm = t.bpm;
             e.key = t.key.clone();
             e.info.key_detected = t.info.key_detected;
-            e.info.grid_locked = t.info.grid_locked;
+            e.info.grid_locked = locked;
             e.info.grid_mode = t.info.grid_mode;
             if analysed || edited {
                 e.set_grid(t.grid.clone());
@@ -782,7 +786,7 @@ impl Browser {
             }
             if let (true, Some(db)) = (saved, &self.db) {
                 let mut result = if lock_changed {
-                    db.set_grid_locked(t.id, t.info.grid_locked)
+                    db.set_grid_locked(t.id, locked)
                 } else {
                     Ok(())
                 };

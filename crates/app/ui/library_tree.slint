@@ -183,6 +183,8 @@ export component FolderTree inherits Rectangle {
     // Which source the rail has selected; only the collection has lists yet.
     in property <int> source;
     in-out property <int> tab;
+    // The Lists and History tabs over the library (the tablet has no history).
+    in property <bool> show-tabs: true;
     in property <bool> spotify-connected;
     in property <string> spotify-user;
     in property <string> spotify-status;
@@ -473,7 +475,7 @@ export component FolderTree inherits Rectangle {
             }
             if source == 0 && menu-locked: MenuSeparator {}
             if source == 0 && tab == 0 && menu-kind == 2: MenuLine {
-                text: "Show in Playlist Tab";
+                text: "Show in Lists Tab";
                 clicked => {
                     LibraryEdit.show-in-sidelist(menu-index);
                     folder-menu.close();
@@ -792,7 +794,7 @@ export component FolderTree inherits Rectangle {
         // underlined in the accent when selected. Only over the collection:
         // the history is the collection's, not Files', a store's or
         // Library Health's.
-        if !HealthUi.view && source == 0: HorizontalLayout {
+        if !HealthUi.view && source == 0 && show-tabs: HorizontalLayout {
             height: 38px;
             for name[i] in ["Lists", "History"]: Rectangle {
                 property <bool> on: i == tab;

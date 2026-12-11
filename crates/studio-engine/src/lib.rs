@@ -17,7 +17,9 @@ pub mod devices;
 pub mod dj_fx;
 pub mod dj_mixer;
 pub mod engine;
+pub mod freeze;
 pub mod fx;
+pub mod guitar_dev;
 pub mod kit;
 pub mod limiter;
 #[cfg(feature = "link")]
@@ -42,6 +44,7 @@ pub mod link {
         }
     }
 }
+mod akwf_tables;
 pub mod plugins;
 #[cfg(test)]
 mod quality;
@@ -56,4 +59,6 @@ pub mod sound;
 pub mod steps;
 pub mod stream;
 pub mod synth_profile;
+pub mod takes;
 pub mod tracklist;
+pub mod wavetable;

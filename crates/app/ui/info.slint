@@ -826,21 +826,40 @@ component InfoCell inherits Rectangle {
     }
 }
 
-// The header's Look up online: a magnifier, lilac on hover and while
-// looking, with a tooltip.
+// A small ring that turns while something is under way.
+component Spinner inherits Rectangle {
+    width: 12px;
+    height: 12px;
+    Path {
+        width: parent.width;
+        height: parent.height;
+        viewbox-width: 16;
+        viewbox-height: 16;
+        stroke: Theme.accent;
+        stroke-width: 2px;
+        stroke-line-cap: round;
+        fill: transparent;
+        commands: "M 8 2 A 6 6 0 1 1 2 8";
+        transform-rotation: mod(animation-tick() / 1ms, 900) / 900 * 360deg;
+    }
+}
+
+// The header's Look up online: a magnifier, lilac on hover, that turns
+// into a spinner while looking, with a short tooltip.
 component LookUpButton inherits Rectangle {
     in property <bool> busy;
     callback clicked();
     width: 26px;
     height: 26px;
     border-radius: Theme.corner(6px);
-    background: ta.has-hover && !busy ? Theme.accent.with-alpha(0.14) : transparent;
-    Image {
+    background: ta.has-hover && !busy ? Theme.n-ffffff0c : transparent;
+    if !root.busy: Image {
         width: 15px;
         height: 15px;
         source: Icons.search;
-        colorize: busy || ta.has-hover ? Theme.accent : Theme.text-dim;
+        colorize: ta.has-hover ? Theme.accent : Theme.text-dim;
     }
+    if root.busy: Spinner { width: 14px; height: 14px; }
     ta := TouchArea {
         enabled: !root.busy;
         mouse-cursor: pointer;
@@ -1076,6 +1095,9 @@ component CoverDialog inherits Rectangle {
 // The Info tab's content.
 export component InfoPanel inherits Rectangle {
     property <length> menu-y;
+    // The Tags tab: the tag fields alone, without the preview or the
+    // Track and File switch.
+    in property <bool> tags-only;
     if !TrackInfo.has-track: VerticalLayout {
         alignment: center;
         padding: 20px;
@@ -1097,7 +1119,7 @@ export component InfoPanel inherits Rectangle {
         HorizontalLayout {
             height: 30px;
             spacing: 6px;
-            Text { text: "Info"; color: Theme.text; font-size: 15px; font-weight: 600; vertical-alignment: center; }
+            // No title: the tab above names it.
             Rectangle {
                 width: subject-text.preferred-width + 26px;
                 border-radius: Theme.corner(4px);
@@ -1190,34 +1212,46 @@ export component InfoPanel inherits Rectangle {
                 }
             }
         }
-        if TrackInfo.has-track && TrackInfo.many == 0: PreviewBar { }
-        // The tabs: the names, the DJ's tags, the file.
-        if TrackInfo.has-track: Rectangle {
-            height: 28px;
-            HorizontalLayout {
-                for name[i] in ["Track", "Tags", "File"]: Rectangle {
-                    horizontal-stretch: 1;
-                    property <bool> on: i == TrackInfo.tab;
-                    background: tab-ta.has-hover && !on ? Theme.n-ffffff08 : transparent;
-                    Text {
-                        // A change waiting for Apply on a tab not shown.
-                        text: (TrackInfo.tab-edited[i] ? "● " : "") + name;
-                        color: on ? Theme.lilac-text : tab-ta.has-hover || TrackInfo.tab-edited[i] ? Theme.text : Theme.text-dim;
-                        font-size: 12px;
-                        font-weight: 600;
-                    }
-                    Rectangle {
-                        y: parent.height - self.height;
-                        height: 2px;
-                        background: on ? Theme.accent : transparent;
-                    }
-                    tab-ta := TouchArea { clicked => { TrackInfo.set-tab(i); } }
+        if TrackInfo.has-track && TrackInfo.many == 0 && !tags-only: PreviewBar { }
+        // Track or File, as two small switches (the tags have their own
+        // side panel tab).
+        if TrackInfo.has-track && !tags-only: HorizontalLayout {
+            height: 24px;
+            spacing: 6px;
+            alignment: start;
+            for name[k] in ["Track", "File"]: Rectangle {
+                property <int> i: k * 2;
+                property <bool> on: i == TrackInfo.tab;
+                width: chip-word.preferred-width + 20px;
+                border-radius: Theme.corner(12px);
+                background: on ? Theme.accent.with-alpha(0.18) : chip-ta.has-hover ? Theme.n-ffffff10 : Theme.n-ffffff08;
+                chip-word := Text {
+                    // A change waiting for Apply on the one not shown.
+                    text: (TrackInfo.tab-edited[i] ? "● " : "") + name;
+                    color: on ? Theme.lilac-text : chip-ta.has-hover || TrackInfo.tab-edited[i] ? Theme.text : Theme.text-dim;
+                    font-size: 12px;
+                    font-weight: 600;
                 }
+                chip-ta := TouchArea { mouse-cursor: pointer; clicked => { TrackInfo.set-tab(i); } }
             }
-            Rectangle {
-                y: parent.height - 1px;
-                height: 1px;
-                background: Theme.separator;
+        }
+        // What a look-up is doing, what it found, or what an Apply did:
+        // above the fields, where it's seen.
+        if TrackInfo.has-track && (TrackInfo.status != "" || TrackInfo.looking-up): HorizontalLayout {
+            padding-top: 2px;
+            padding-bottom: 2px;
+            spacing: 6px;
+            if TrackInfo.looking-up: VerticalLayout {
+                alignment: start;
+                padding-top: 2px;
+                Spinner { }
+            }
+            Text {
+                horizontal-stretch: 1;
+                text: TrackInfo.status;
+                color: TrackInfo.status-ok ? Theme.text-dim : Theme.danger;
+                font-size: 12px;
+                wrap: word-wrap;
             }
         }
         if TrackInfo.has-track: Rectangle {
@@ -1232,12 +1266,6 @@ export component InfoPanel inherits Rectangle {
                     spacing: 2px;
                     alignment: start;
                     for l in TrackInfo.fields: InfoRow { line: l; editable: TrackInfo.editable; }
-                    if TrackInfo.status != "": Text {
-                        text: TrackInfo.status;
-                        color: TrackInfo.status-ok ? Theme.text-dim : Theme.danger;
-                        font-size: 12px;
-                        wrap: word-wrap;
-                    }
                 }
             }
             // A thin scroll bar, while there is more to see.

@@ -10,9 +10,10 @@
 ## Loading
 
 - On skin change, openDJ reads the skin's `icons/*.svg` with `slint::Image::load_from_svg_data` (zips are read in memory, as schemes are) and sets the matching `Icons` property; names the skin leaves out get the built-in image back.
+- Skin icons are one colour, drawn white, and take the theme token of the place they're drawn in, like the built-in ones. A list of icons kept in their own colours would need every place that draws an icon to know its name; it waits until a skin needs it.
 - Before loading, each SVG is checked: under 256 KB, parses with usvg, and has no `<script>`, `<foreignObject>`, animation elements, event attributes or `href` outside the file (`#id` only). A failing file is skipped with a `file:line` warning.
-- Knob, fader and jog faces work the same way through image properties on the controls; with none set the controls draw as today.
-- Fonts are registered with the fontique collection the app already uses for its own font (`ui_font.rs`), after a licence check (OFL-1.1 or Apache-2.0 in the manifest's `license`, or an `OFL.txt` beside the font). The numbers font goes through the same tabular-digits step as openDJ's font.
+- Knob, fader and jog faces work the same way through a `Faces` global of image properties; with none set (an empty image) the controls draw as today. Faces keep their own colours. A knob face is drawn pointing straight up (the middle of its sweep) and turned to the value; the jog ring turns with the record, the jog centre stays still. Arcs, the jog progress ring and fader tracks stay built in.
+- Fonts are registered with the fontique collection the app already uses for its own font (`ui_font.rs`), after a licence check (OFL-1.1 or Apache-2.0 in the manifest's `license`, or a licence text in `fonts/` that is the SIL Open Font License or Apache License), once per file and under 4 MB each. The numbers font goes through the same tabular-digits step as openDJ's font, under a family name of its own (`openDJ Numbers <skin id>`); a monospaced font is renamed only. Every readout draws with `Theme.number-font`; the interface with `Theme.font-family`.
 
 ## Package
 
@@ -21,7 +22,6 @@ Midnight.opendjskin
   skin.toml
   schemes/dark.toml
   icons/play.svg          replaces the built-in "play" icon
-  icons/logo.svg          kept in colour: [icons] full-color = ["logo"]
   knobs/face.svg
   faders/cap.svg
   faders/crossfader-cap.svg
@@ -32,9 +32,6 @@ Midnight.opendjskin
 
 ```toml
 # skin.toml (additions)
-[icons]
-full-color = ["logo"]
-
 [fonts]
 ui = "Chivo"
 numbers = "Chivo Mono"

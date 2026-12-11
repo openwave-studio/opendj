@@ -20,10 +20,16 @@ export global AccentUi {
     callback chose(c: color, custom: bool, save: bool);
     // A color typed into the picker's field.
     callback hex-typed(text: string);
+    // No accent picked: the skin's own shows (else lilac). The first dot.
+    in property <bool> follows-skin: true;
+    in property <color> skin-accent;
+    callback follow-skin();
 }
 
 component Dot inherits Rectangle {
     in property <color> fill;
+    // The skin's accent: a dark middle tells it from the swatches.
+    in property <bool> hollow;
     in property <bool> picked;
     in property <string> name;
     callback clicked();
@@ -45,6 +51,12 @@ component Dot inherits Rectangle {
         height: 18px;
         border-radius: Theme.corner(9px);
         background: root.fill;
+        if root.hollow: Rectangle {
+            width: 8px;
+            height: 8px;
+            border-radius: Theme.corner(4px);
+            background: Theme.panel;
+        }
     }
     ta := TouchArea {
         mouse-cursor: pointer;
@@ -56,16 +68,23 @@ component Dot inherits Rectangle {
 export component AccentSwatches inherits HorizontalLayout {
     spacing: 4px;
     alignment: end;
+    Dot {
+        fill: AccentUi.skin-accent;
+        hollow: true;
+        name: "Skin's accent";
+        picked: AccentUi.follows-skin;
+        clicked => { AccentUi.follow-skin(); }
+    }
     for c[i] in AccentUi.swatches: Dot {
         fill: c;
         name: AccentUi.names[i];
-        picked: Theme.accent == c;
+        picked: !AccentUi.follows-skin && Theme.accent == c;
         clicked => { AccentUi.chose(c, false, true); }
     }
     if AccentUi.has-custom: Dot {
         fill: AccentUi.custom;
         name: "Your color";
-        picked: Theme.accent == AccentUi.custom;
+        picked: !AccentUi.follows-skin && Theme.accent == AccentUi.custom;
         clicked => { AccentUi.chose(AccentUi.custom, true, true); }
     }
     Rectangle {

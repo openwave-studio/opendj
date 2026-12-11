@@ -41,7 +41,7 @@
 - [ ] 2.27 Hear the set's 808 and 606 kits and its EQ, Utility, Compressor, Delay, Echo, reverbs, Overdrive and Roar on macOS
 - [x] 2.28 Panels for the studio's own devices: their settings as knobs and switches, editable while playing; EQ Eight's curve with draggable bands; filter curves for Delay, Overdrive and the reverbs
 - [x] 2.29 Hybrid Reverb's convolution: the set's room from Live's app, blended with the plate in its routing
-- [ ] 2.30 Chord and Scale MIDI effects, and a Wavetable instrument read from the set
+- [x] 2.30 Chord and Scale MIDI effects, and a Wavetable instrument read from the set (add-studio-wavetable)
 - [x] 2.31 External Instrument: a MIDI track's notes out to a hardware synth and its sound back from an input, sent early by the hardware's latency, read from the set
 - [x] 2.32 Plug-ins' MIDI out passed back from the helper (CLAP and VST3), to a track's MIDI To
 - [ ] 2.34 MIDI out from Audio Units and Pd patches
@@ -67,6 +67,7 @@
 - [x] 2.53 Track activators and solos (window and Push); Push's Mute, Solo, Metronome, Tap Tempo, New, Duplicate and Double Loop
 - [x] 2.54 Push's Record, Fixed Length and Undo (on recording into slots and the set's undo)
 - [ ] 2.55 Push's Automate, once clips carry knob automation
+- [x] 2.60 MIDI Effect Racks (the fourth rack, beside Audio Effect, Instrument and Drum): chains of MIDI effects side by side, their notes merged, eight macros, read from the set; a ready-made Scale · Chord · Arp rack in the browser
 
 ## 3. Clip editing
 
@@ -102,5 +103,6 @@ Recorded DJ sets open here in place of openDJ's Mixed Set Editor, and export to 
 - [ ] 6.10 Recording the Session into the Arrangement
 - [ ] 6.11 User guide page: opening and editing a recorded set, exporting it
 - [x] 6.12 Export DAWproject (File › Export DAWproject… and `--export-dawproject`): tracks, returns and main with volume, pan, mute, solo and sends; note and warped audio clips with loops, offsets and fades; volume and pan lanes, the tempo lane and locators; plug-ins by id; the audio packed inside; what the format can't hold listed after the export
-- [ ] 6.13 Freeze a track: its Arrangement rendered with its devices and plug-ins to a file in the set's folder, the track then plays that file and its plug-ins unload; unfreeze brings the track back as it was; a frozen track's clips and devices can't be edited until it is unfrozen
-- [ ] 6.14 Take lanes and comping: each pass recorded over the same bars (Arrangement Record, or the as-played version of a rebuilt set) is kept as a take lane under the track; a drag across a take picks that part, the parts join with short crossfades and the track plays the comp; takes save with the set and every pick undoes
+- [x] 6.13 Freeze a track: its Arrangement rendered with its devices and plug-ins to a file in the set's folder, the track then plays that file and its plug-ins unload; unfreeze brings the track back as it was; a frozen track's clips and devices can't be edited until it is unfrozen
+- [x] 6.14 Take lanes and comping: take lanes under a track (the comp kept as a take with + Take, and the as-played version of a rebuilt set); a drag across a take picks that part, a click picks its clip, the parts join with short crossfades and the track plays the comp; takes save with the set and every pick undoes
+- [ ] 6.15 Arrangement Record keeps each pass over bars that already hold a recording as a new take instead of replacing it

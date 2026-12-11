@@ -13,7 +13,7 @@ use opendj_engine::{
 use slint::{Color, ComponentHandle, ModelRc, SharedString, VecModel};
 
 use super::Browser;
-use crate::{AppWindow, CueList, CueNames, CueRow};
+use crate::{AppWindow, CueList, CueNames, CueRow, SmartCuesUi};
 
 /// The hot cue colours, as `Theme.hotcues`, for pads and the colour dot.
 pub(super) const PALETTE: [u32; 8] = [
@@ -36,20 +36,27 @@ struct Pad {
 }
 
 /// A deck's controls the tab reads and sets.
-struct DeckCues {
+pub(super) struct DeckCues {
     pads: Vec<Pad>,
-    playposition: ControlHandle,
-    duration: ControlHandle,
-    loop_enabled: ControlHandle,
-    loop_start: ControlHandle,
-    loop_end: ControlHandle,
+    pub(super) playposition: ControlHandle,
+    pub(super) duration: ControlHandle,
+    pub(super) loop_enabled: ControlHandle,
+    pub(super) loop_start: ControlHandle,
+    pub(super) loop_end: ControlHandle,
+    /// The main cue point and play, for CALL while paused.
+    pub(super) cue_point: ControlHandle,
+    pub(super) play: ControlHandle,
+    /// CALL: presses of `memory_prev` and `memory_next`.
+    pub(super) memory_call: [crate::automix::Press; 2],
     /// The saved loop to play, and the press that plays it.
     saved_loop: [ControlHandle; 2],
     saved_loop_activate: ControlHandle,
+    /// The hot cue bank shown: 0 = A, 1 = B.
+    pub(super) bank: ControlHandle,
 }
 
 pub(super) struct CueState {
-    decks: Vec<DeckCues>,
+    pub(super) decks: Vec<DeckCues>,
     /// The cues shown, in their order in the list.
     rows: Vec<Hotcue>,
     /// What the list was made from, so it is made again only on a change.
@@ -80,8 +87,13 @@ impl CueState {
                     loop_enabled: c("loop_enabled"),
                     loop_start: c("loop_start_position"),
                     loop_end: c("loop_end_position"),
+                    cue_point: c("cue_point"),
+                    play: c("play"),
+                    memory_call: ["memory_prev", "memory_next"]
+                        .map(|k| crate::automix::Press::new(c(k))),
                     saved_loop: [c("saved_loop_start"), c("saved_loop_end")],
                     saved_loop_activate: c("saved_loop_activate"),
+                    bank: c("hotcue_page"),
                 }
             })
             .collect();
@@ -96,7 +108,7 @@ impl CueState {
 }
 
 /// The colour a cue shows: its own, else its pad's, else lilac.
-fn shown_color(c: &Hotcue) -> u32 {
+pub(super) fn shown_color(c: &Hotcue) -> u32 {
     c.color.unwrap_or(if c.is_memory() {
         MEMORY_COLOR
     } else {
@@ -278,6 +290,16 @@ impl Browser {
         ui.on_mix_pad(move |which, clear| w(&|b| b.press_mix_pad(which, clear)));
         let w = with.clone();
         ui.on_memory_pad(move |slot, clear| w(&|b| b.press_memory_pad(slot, clear)));
+        // The Smart Cues bank menu, and Save Smart Cues on list rows.
+        let smart = app.global::<SmartCuesUi>();
+        let w = with.clone();
+        smart.on_bank(move |deck, action| {
+            if let Ok(deck) = usize::try_from(deck) {
+                w(&|b| b.smart_bank(deck, action))
+            }
+        });
+        let w = with.clone();
+        smart.on_save_rows(move |first, last| w(&|b| b.save_smart_rows(first, last)));
     }
 
     /// The deck the tab follows: deck 1 in Prep.
@@ -331,13 +353,10 @@ impl Browser {
 
     /// The cues of the deck's track, as the deck has them now: the saved
     /// ones and the Smart cues shown beside them.
-    fn deck_cues(&self, deck: usize) -> Vec<Hotcue> {
+    pub(super) fn deck_cues(&self, deck: usize) -> Vec<Hotcue> {
         match (self.loaded[deck], self.watch[deck].track) {
             (Some(id), Some((watched, _))) if id == watched => {
-                let w = &self.watch[deck];
-                let mut cues = w.saved.clone();
-                cues.extend(w.smart.iter().cloned());
-                cues
+                super::smart_cues::shown(&self.watch[deck])
             }
             _ => self
                 .cue_track(deck)
@@ -482,15 +501,21 @@ impl Browser {
 
     /// Changes the deck's cues with `change`, saves them and sets the pads
     /// whose cue changed.
-    fn change_cues(&mut self, deck: usize, change: impl FnOnce(&mut Vec<Hotcue>)) {
+    pub(super) fn change_cues(&mut self, deck: usize, change: impl FnOnce(&mut Vec<Hotcue>)) {
         let Some(id) = self.loaded[deck] else {
             return;
         };
         let before = self.deck_cues(deck);
         let mut cues = before.clone();
         change(&mut cues);
-        if cues == before {
+        let watched = self.watch[deck].track.map(|(t, _)| t) == Some(id);
+        // An unchanged list still keeps a Smart set shown (Save Smart Cues).
+        if cues == before && !(watched && !self.watch[deck].smart.is_empty()) {
             return;
+        }
+        if watched {
+            // Own cues the kept Smart cues covered become memory cues.
+            super::smart_cues::keep_hidden(&self.watch[deck], &mut cues);
         }
         // The pads first, so the deck's next look at them finds these cues.
         let d = &self.cues.decks[deck];

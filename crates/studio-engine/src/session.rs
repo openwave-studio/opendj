@@ -55,6 +55,8 @@ struct Block {
     data: Box<[[f32; 2]]>,
     /// The deck lanes, [`MAX_FRAMES`] each, one after the other.
     lanes: Box<[[f32; 2]]>,
+    /// The cued tracks, for the headphones.
+    cue: Box<[[f32; 2]]>,
 }
 
 impl Block {
@@ -64,6 +66,7 @@ impl Block {
             frames: 0,
             data: vec![[0.0; 2]; MAX_FRAMES].into_boxed_slice(),
             lanes: vec![[0.0; 2]; MAX_FRAMES * DECK_LANES].into_boxed_slice(),
+            cue: vec![[0.0; 2]; MAX_FRAMES].into_boxed_slice(),
         })
     }
 }
@@ -109,16 +112,17 @@ impl SessionFeed {
 impl SessionSource for SessionFeed {
     fn render(&mut self, out: &mut [[f32; 2]]) {
         let mut none: SessionLanes = Default::default();
-        self.play(out, &mut none, [None; DECK_LANES]);
+        self.play(out, &mut none, &mut [], [None; DECK_LANES]);
     }
 
     fn render_lanes(
         &mut self,
         out: &mut [[f32; 2]],
         lanes: &mut SessionLanes,
+        cue: &mut [[f32; 2]],
         wants: [Option<usize>; DECK_LANES],
     ) {
-        self.play(out, lanes, wants);
+        self.play(out, lanes, cue, wants);
     }
 }
 
@@ -130,6 +134,7 @@ impl SessionFeed {
         &mut self,
         out: &mut [[f32; 2]],
         lanes: &mut SessionLanes,
+        cue: &mut [[f32; 2]],
         wants: [Option<usize>; DECK_LANES],
     ) {
         out.fill([0.0; 2]);
@@ -138,6 +143,8 @@ impl SessionFeed {
             let n = frames.min(lane.len());
             lane[..n].fill([0.0; 2]);
         }
+        let n = frames.min(cue.len());
+        cue[..n].fill([0.0; 2]);
         let mut heard = false;
         // Blocks for buffers already gone are dropped; the one for this
         // buffer plays.
@@ -154,6 +161,8 @@ impl SessionFeed {
                     let from = &block.lanes[d * MAX_FRAMES..d * MAX_FRAMES + m];
                     lane[..m].copy_from_slice(from);
                 }
+                let m = n.min(cue.len());
+                cue[..m].copy_from_slice(&block.cue[..m]);
                 heard = true;
             }
             // The queue has room for every block there is.
@@ -216,6 +225,8 @@ impl Worker {
         for (d, lane) in self.studio.engine.lanes(r.frames).iter().enumerate() {
             block.lanes[d * MAX_FRAMES..d * MAX_FRAMES + lane.len()].copy_from_slice(lane);
         }
+        let cue = self.studio.engine.cue(r.frames);
+        block.cue[..cue.len()].copy_from_slice(cue);
         let span = r.frames as f64 / self.rate;
         if span > 0.0 {
             let load = started.elapsed().as_secs_f64() / span;
@@ -437,7 +448,7 @@ mod tests {
         let wants = [None, None, None, Some(0)];
         let (mut main, mut lane, mut others) = (false, false, false);
         for i in 0..40 {
-            feed.render_lanes(&mut out, &mut lanes, wants);
+            feed.render_lanes(&mut out, &mut lanes, &mut [], wants);
             worker.step();
             // The fade over, after the first blocks.
             if i > 2 {
@@ -451,7 +462,7 @@ mod tests {
         // Asked back: the main mix again.
         let (mut main, mut lane) = (false, false);
         for i in 0..40 {
-            feed.render_lanes(&mut out, &mut lanes, [None; DECK_LANES]);
+            feed.render_lanes(&mut out, &mut lanes, &mut [], [None; DECK_LANES]);
             worker.step();
             if i > 2 {
                 main |= first_sound(&out).is_some();
