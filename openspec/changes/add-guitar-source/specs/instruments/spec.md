@@ -67,3 +67,14 @@ The guitar deck SHALL have a LOOP page with two loops, A and B, that record the 
 #### Scenario: Second loop in time
 - **WHEN** loop A plays and the player picks B and taps record with Start on the next bar
 - **THEN** B starts recording on the next bar line and both loops play together
+
+### Requirement: Amp and Cab devices
+Session and Studio tracks SHALL offer Amp (a `.nam` capture with input, bass, middle, treble and output) and Cab (an impulse response with low cut, high cut and output) as built-in devices, playing through the same amp and cabinet engine as the guitar deck. The device card SHALL show the file it plays and open a file picker when clicked, keep the knobs when the file changes, and refuse a file it can't play without changing the sound. A set SHALL keep each device's file path and knobs and read the file again on open.
+
+#### Scenario: Amp on a Session track
+- **WHEN** the player adds Amp to a Session track and picks a capture from its card
+- **THEN** the card shows the capture's name and the track plays through it
+
+#### Scenario: A file that isn't a capture
+- **WHEN** the player picks a text file that isn't a `.nam` capture for an Amp
+- **THEN** the card says it can't play that file and the device keeps its last capture

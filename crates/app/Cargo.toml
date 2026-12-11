@@ -55,6 +55,7 @@ ureq = { version = "3", features = ["json"] }
 write-fonts = "0.50"
 # Sample packs travel as .opendjpack zips.
 zip = { version = "9", default-features = false, features = ["deflate"] }
+trash = "5"
 
 [target.'cfg(unix)'.dependencies]
 libc = "0.2"
@@ -106,9 +107,9 @@ usage-stats = []
 pd = []
 # openDJ Lite, the sandboxed Mac App Store build (src/edition.rs): no
 # add-ons, store or streaming sources, imports, updater or command line, and
-# only the 2-Deck layout. No Ableton Link either: its GPL code stays out
-# of the binary (opendj-engine's `no-link`).
-lite = ["opendj-engine/no-link"]
+# only the 2-Deck layout. No Ableton Link or timecode vinyl either: their
+# GPL code stays out of the binary (opendj-engine's `no-link`, `no-dvs`).
+lite = ["opendj-engine/no-link", "opendj-engine/no-dvs"]
 # openDJ Lite with Audio Unit plugins (AUv3 and sandbox-safe AUv2) through
 # the plugin helper, sandboxed like the app. Not in the App Store build yet:
 # a manual Release run with "lite_au" ticked makes a TestFlight build with it.

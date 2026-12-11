@@ -4,6 +4,8 @@
 common-controller-scripts.js
 lodash.mixxx.js
 midi-components-0.0.js
-Pioneer-DDJ-FLX4.midi.xml
+Pioneer-DDJ-FLX4.opendj-mapping
 Pioneer-DDJ-FLX4-script.js
 Allen and Heath Xone K2 - 2 Decks.opendj-mapping
+# Its device file: the K2's control names to MIDI (mapping format 2).
+devices/Allen & Heath Xone K2.opendj-device

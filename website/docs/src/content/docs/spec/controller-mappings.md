@@ -214,8 +214,10 @@ its import report. Apps SHOULD publish which words they support.
 **Which row acts.** When a control is used, every row for that control and
 that `when` whose condition holds is a candidate; the one whose condition has
 the most terms acts (`shift & padmode == loops` wins over `padmode == loops`,
-which wins over a row with no `if`). On a tie, the row listed last acts.
-Lights follow the same rule.
+which wins over a row with no `if`). On a tie, the row listed last acts,
+except that rows with no `if` all act when none with an `if` does (as the
+bindings of a Mixxx mapping on one message all act). Lights follow the same
+rule.
 
 ## Layers
 
@@ -312,5 +314,6 @@ and `opendj mapping validate` checks a file from the command line.
 
 | Version | Date | What changed |
 | --- | --- | --- |
+| 2.0 draft | 2026-12-09 | Rows with no `if` on one control all act, so Mixxx mappings with two bindings on a message read the same. |
 | 2.0 draft | 2026-12-05 | Device files, control names, typed modifiers, conditions with app state, layers, overrides by control name. |
 | 1 | 2026-10-29 | openDJ's first format (MIDI messages, variable layers, script rows and lights). |

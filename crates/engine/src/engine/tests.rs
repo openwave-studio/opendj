@@ -3665,15 +3665,41 @@ fn cue_previews_while_held_unless_set_and_return() {
     run(&mut engine, 0.05);
     assert!(!ctl("play").get_bool());
     assert!((seconds() - ctl("cue_point").get()).abs() < 1e-9);
-    // Play pressed during the preview keeps it playing.
-    ctl("cue_default").set_bool(true);
-    run(&mut engine, 0.1);
-    ctl("play").set_bool(false);
-    ctl("play").set_bool(true);
+    // Play pressed during the preview keeps it playing, whether the press
+    // toggles play (seen as a stop, as from a controller's PLAY or the
+    // deck's button) or sets it on again.
+    for press in [&[false][..], &[false, true]] {
+        ctl("play").set_bool(false);
+        ctl("playposition").set(0.2);
+        run(&mut engine, 0.05);
+        ctl("cue_default").set_bool(true);
+        run(&mut engine, 0.1);
+        for &on in press {
+            ctl("play").set_bool(on);
+        }
+        run(&mut engine, 0.05);
+        assert!(ctl("play").get_bool(), "{press:?}");
+        let latched = seconds();
+        ctl("cue_default").set_bool(false);
+        run(&mut engine, 0.1);
+        assert!(ctl("play").get_bool(), "{press:?}");
+        assert!(seconds() > latched, "{press:?}");
+        // A second press stops it as usual.
+        ctl("play").toggle();
+        run(&mut engine, 0.05);
+        assert!(!ctl("play").get_bool(), "{press:?}");
+    }
+    // The track ending during a preview stops it for good.
+    ctl("playposition").set(0.97);
     run(&mut engine, 0.05);
+    ctl("cue_default").set_bool(true);
+    run(&mut engine, 0.6);
+    assert!(!ctl("play").get_bool());
     ctl("cue_default").set_bool(false);
-    run(&mut engine, 0.1);
-    assert!(ctl("play").get_bool());
+    run(&mut engine, 0.05);
+    assert!(!ctl("play").get_bool());
+    ctl("playposition").set(0.2);
+    run(&mut engine, 0.05);
     // Numark (set and return): no preview.
     ctl("cue_default").set_bool(true);
     run(&mut engine, 0.05);

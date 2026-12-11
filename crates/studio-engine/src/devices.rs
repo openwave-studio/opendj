@@ -12,6 +12,7 @@ use crate::dj_fx::{DjFx, DjFxSettings};
 use crate::dj_mixer::{DjMixer, DjMixerSettings};
 use crate::fm_synth::{Fm, FmSettings};
 use crate::fx;
+use crate::guitar_dev::{AmpDevice, AmpSettings, CabDevice, CabSettings};
 use crate::limiter::{Limiter, LimiterSettings};
 use crate::midifx::{MidiFx, MidiSettings};
 use crate::rack::{Rack, RackSettings};
@@ -306,6 +307,8 @@ pub fn catalog() -> Vec<(&'static str, Settings)> {
             "Saturator",
             Settings::Saturator(SaturatorSettings::default()),
         ),
+        ("Amp", Settings::Amp(AmpSettings::default())),
+        ("Cab", Settings::Cab(CabSettings::default())),
         ("Limiter", Settings::Limiter(LimiterSettings::default())),
         ("Gate", Settings::Gate(fx::GateSettings::default())),
         (
@@ -386,6 +389,9 @@ pub enum Settings {
     Roar(fx::RoarSettings),
     Limiter(LimiterSettings),
     Saturator(SaturatorSettings),
+    /// A guitar amp capture and a cabinet (see [`crate::guitar_dev`]).
+    Amp(AmpSettings),
+    Cab(CabSettings),
     AutoFilter(AutoFilterSettings),
     DjMixer(DjMixerSettings),
     DjFx(DjFxSettings),
@@ -447,6 +453,48 @@ impl ExternalSettings {
 }
 
 impl Settings {
+    /// For a device that plays a file (Amp: a capture, Cab: an impulse
+    /// response), the file's name, or what to pick when there is none.
+    pub fn file_label(&self) -> Option<String> {
+        match self {
+            Settings::Amp(a) => {
+                Some(crate::guitar_dev::stem(&a.path).unwrap_or_else(|| "Pick capture".into()))
+            }
+            Settings::Cab(c) => {
+                Some(crate::guitar_dev::stem(&c.path).unwrap_or_else(|| "Pick IR".into()))
+            }
+            _ => None,
+        }
+    }
+
+    /// Loads the file a device plays: refused for any other device and for
+    /// a file it can't play.
+    pub fn pick_file(&mut self, path: &std::path::Path, rate: f64) -> Result<(), String> {
+        match self {
+            Settings::Amp(a) => a.pick(path, rate),
+            Settings::Cab(c) => c.pick(path, rate),
+            _ => Err("This device plays no file".into()),
+        }
+    }
+
+    /// Takes the file `from` plays (see [`Self::pick_file`]), keeping this
+    /// device's knobs; false when `from` is another kind of device.
+    pub fn take_file(&mut self, from: Settings) -> bool {
+        match (self, from) {
+            (Settings::Amp(now), Settings::Amp(new)) => {
+                now.path = new.path;
+                now.capture = new.capture;
+                true
+            }
+            (Settings::Cab(now), Settings::Cab(new)) => {
+                now.path = new.path;
+                now.ir = new.ir;
+                true
+            }
+            _ => false,
+        }
+    }
+
     /// What the device row says about it.
     pub fn summary(&self) -> String {
         match self {
@@ -487,6 +535,8 @@ impl Settings {
             Settings::Roar(r) => r.summary(),
             Settings::Limiter(l) => l.summary(),
             Settings::Saturator(s) => s.summary(),
+            Settings::Amp(a) => a.summary(),
+            Settings::Cab(c) => c.summary(),
             Settings::AutoFilter(a) => a.summary(),
             Settings::DjMixer(m) => m.summary(),
             Settings::DjFx(f) => f.summary(),
@@ -516,6 +566,8 @@ impl Settings {
             Settings::Roar(r) => r.params(),
             Settings::Limiter(l) => l.params(),
             Settings::Saturator(s) => s.params(),
+            Settings::Amp(a) => a.params(),
+            Settings::Cab(c) => c.params(),
             Settings::AutoFilter(a) => a.params(),
             Settings::DjMixer(m) => m.params(),
             Settings::DjFx(f) => f.params(),
@@ -570,6 +622,8 @@ impl Settings {
             Settings::Roar(r) => r.set(i, v),
             Settings::Limiter(l) => l.set(i, v),
             Settings::Saturator(s) => s.set(i, v),
+            Settings::Amp(a) => a.set(i, v),
+            Settings::Cab(c) => c.set(i, v),
             Settings::AutoFilter(a) => a.set(i, v),
             Settings::DjMixer(m) => m.set(i, v),
             Settings::DjFx(f) => f.set(i, v),
@@ -1063,6 +1117,8 @@ pub enum Device {
     Roar(Box<fx::Roar>),
     Limiter(Box<Limiter>),
     Saturator(Box<Saturator>),
+    Amp(Box<AmpDevice>),
+    Cab(Box<CabDevice>),
     AutoFilter(Box<AutoFilter>),
     DjMixer(Box<DjMixer>),
     DjFx(Box<DjFx>),
@@ -1099,6 +1155,8 @@ impl Device {
             Settings::Roar(r) => Device::Roar(Box::new(fx::Roar::new(r, rate))),
             Settings::Limiter(l) => Device::Limiter(Box::new(Limiter::new(l, rate))),
             Settings::Saturator(s) => Device::Saturator(Box::new(Saturator::new(s, rate))),
+            Settings::Amp(a) => Device::Amp(Box::new(AmpDevice::new(a, rate))),
+            Settings::Cab(c) => Device::Cab(Box::new(CabDevice::new(c, rate))),
             Settings::AutoFilter(a) => Device::AutoFilter(Box::new(AutoFilter::new(a, rate))),
             Settings::DjMixer(m) => Device::DjMixer(Box::new(DjMixer::new(m, rate))),
             Settings::DjFx(f) => Device::DjFx(Box::new(DjFx::new(f, rate))),
@@ -1134,6 +1192,8 @@ impl Device {
             Device::Roar(r) => r.set(i, v),
             Device::Limiter(l) => l.set(i, v),
             Device::Saturator(s) => s.set(i, v),
+            Device::Amp(a) => a.set(i, v),
+            Device::Cab(c) => c.set(i, v),
             Device::AutoFilter(a) => a.set(i, v),
             Device::DjMixer(m) => m.set(i, v),
             Device::DjFx(f) => f.set(i, v),
@@ -1272,6 +1332,7 @@ impl Device {
         match self {
             Device::Limiter(l) => l.latency(),
             Device::Saturator(s) => s.latency(),
+            Device::Cab(c) => c.latency(),
             Device::Rack(r) => r.latency(),
             _ => 0,
         }
@@ -1290,6 +1351,8 @@ impl Device {
             Device::Roar(r) => r.process(buf),
             Device::Limiter(l) => l.process(buf),
             Device::Saturator(s) => s.process(buf),
+            Device::Amp(a) => a.process(buf),
+            Device::Cab(c) => c.process(buf),
             Device::AutoFilter(a) => a.process(buf, tempo),
             Device::DjMixer(m) => m.process(buf),
             Device::DjFx(f) => f.process(buf, tempo),

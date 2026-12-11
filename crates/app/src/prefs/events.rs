@@ -5,7 +5,13 @@ use super::*;
 
 impl Prefs {
     pub(super) fn toggled(&mut self, id: &str, on: bool) {
+        if self.vinyl_toggled(id, on) {
+            return;
+        }
         if self.instruments_toggled(id, on) {
+            return;
+        }
+        if self.import_toggled(id, on) {
             return;
         }
         if crate::midi_clock::toggled(&self.registry, id, on) {
@@ -162,7 +168,13 @@ impl Prefs {
     }
 
     pub(super) fn picked(&mut self, id: &str, index: usize) {
+        if self.vinyl_picked(id, index) {
+            return;
+        }
         if self.instruments_picked(id, index) {
+            return;
+        }
+        if self.import_picked(id, index) {
             return;
         }
         if karaoke::picked(id, index) {
@@ -395,6 +407,11 @@ impl Prefs {
                 settings::set("bpm_min", json!(lo));
                 settings::set("bpm_max", json!(hi));
                 analysis::set_bpm_range(lo, hi);
+            }
+            "compact_analysis_cache" if index < 2 => {
+                settings::set("compact_analysis_cache", json!(index == 1));
+                apply_analysis_cache_settings();
+                self.analysis_cache.disarm();
             }
             "sources_cache_gb" => {
                 let Some(&gb) = SOURCES_CACHE_GB.get(index) else {
@@ -755,6 +772,9 @@ impl Prefs {
     }
 
     pub(super) fn pressed(&mut self, id: &str) {
+        if self.analysis_cache_pressed(id) {
+            return;
+        }
         if self.instruments_pressed(id) {
             return;
         }

@@ -154,8 +154,28 @@ def join_14bit(plain, kind):
     return plain
 
 
+def v2_info(path):
+    """The same for a mapping moved to version 2: its lights name controls
+    of the device file made before, or give their MIDI."""
+    data = json.loads(path.read_text())
+    ctl = data.get("controller") or {}
+    device = {}
+    for f in (MAPPINGS / "devices").glob("*.opendj-device"):
+        d = json.loads(f.read_text())
+        if d.get("mapping") == path.name:
+            device = d.get("controls", {})
+    lit = set()
+    for light in data.get("lights", []):
+        midi = light.get("midi") or ((device.get(light.get("control")) or {}).get("light") or {}).get("midi")
+        if midi:
+            lit.add(" ".join(midi.split()[:2]))
+    return data.get("name"), ctl.get("category"), [], lit
+
+
 def mixxx_info(path):
     """Name, category, ports, and the messages its outputs send to."""
+    if path.suffix == ".opendj-mapping":
+        return v2_info(path) if path.exists() else (None, None, [], set())
     try:
         root = ET.parse(path).getroot()
     except (ET.ParseError, FileNotFoundError):
@@ -180,7 +200,7 @@ def device_for(layout):
     mapping = MAPPINGS / layout["file"]
     name, category, ports, lit = mixxx_info(mapping)
     if not name:
-        name = re.sub(r"\.(midi|hid)\.xml$", "", layout["file"]).replace("-", " ")
+        name = re.sub(r"\.((midi|hid)\.xml|opendj-mapping)$", "", layout["file"]).replace("-", " ")
     channel = layout.get("channel")
     controls = {}
     parts = {}

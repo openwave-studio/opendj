@@ -587,6 +587,9 @@ export global LibraryEdit {
     // Gives the tracks a grid mode (Auto 0, Fixed 1, Flexible 2) and fits
     // their grids again in it.
     callback set-grid-mode(first: int, last: int, mode: int);
+    // Replaces the tracks' imported or edited grids with this app's
+    // analysis, kept locked.
+    callback use-own-grid(first: int, last: int);
     // Analyses every track of the tree's row `row`.
     callback analyze-all(row: int);
     // Prepares high-quality stems for every track under sidebar row `row`.

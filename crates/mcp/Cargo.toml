@@ -7,6 +7,7 @@ license.workspace = true
 
 [dependencies]
 chrono = { version = "0.4.45", default-features = false, features = ["clock"] }
+opendj-control = { path = "../control" }
 opendj-controllers = { path = "../controllers" }
 opendj-engine = { path = "../engine" }
 opendj-library = { path = "../library" }

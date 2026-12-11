@@ -8,13 +8,15 @@
   const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 
   // What a skin brings, for its page: colours and style always, then its
-  // icons, control faces and fonts (add-skin-assets).
+  // icons, control faces and fonts (add-skin-assets) and layouts
+  // (add-skin-layouts).
   const layers = (a) => {
     const out = ["Colors", "Style"];
     if (a?.icons?.length) out.push(`Icons (${a.icons.length})`);
     if (a?.faces?.length) out.push(`Control faces (${a.faces.length})`);
     const f = [a?.fonts?.ui, a?.fonts?.numbers].filter(Boolean);
     if (f.length && a.fonts.files?.length) out.push(`Fonts (${[...new Set(f)].join(", ")})`);
+    if (a?.layouts?.length) out.push(`Layouts (${a.layouts.length})`);
     return out.join(" · ");
   };
   const page = document.body.dataset.page;
@@ -22,6 +24,7 @@
   const count = (n) => (n >= 1000 ? `${(n / 1000).toFixed(1)}K` : String(n || 0));
   const signIn = () => `/auth/github/login?back=${encodeURIComponent(location.pathname + location.search)}`;
   const TAGS = { dark: "Dark", light: "Light", "high-contrast": "High contrast", daylight: "Booth / daylight", "color-blind": "Color-blind safe", studio: "openDJ Studio" };
+  const BASE_LAYOUTS = { "2-deck": "2-Deck", player: "Player", "4-deck": "4-Deck", lite: "Lite" };
   const BASE_NAMES = {
     background: "Background", panel: "Panel", raised: "Raised", line: "Line", text: "Text", "muted-text": "Muted text",
     accent: "Accent", cue: "Cue", "deck-1": "Deck 1", "deck-2": "Deck 2", "deck-3": "Deck 3", "deck-4": "Deck 4",
@@ -60,7 +63,7 @@
     const first = s.look[0] || {};
     const rating = s.rating ? `<span class="star">★</span> ${s.rating.average} · ` : "";
     return `<a class="sk-card" href="/skins/${esc(s.slug)}/">${preview(first)}${swatch(first)}<div class="cb">
-      <h3>${esc(s.name)}</h3><p>${esc(s.description)}</p>${tags(s.tags)}
+      <h3>${esc(s.name)}</h3><p>${esc(s.description)}</p>${tags(s.chips?.length ? s.chips : s.tags)}
       <div class="sk-meta"><span>${esc(s.author.login || "former user")}</span><span>${rating}⤓ ${count(s.downloads)}</span></div></div></a>`;
   }
 
@@ -135,6 +138,7 @@
         <div class="sk-thumbs">${s.look.map((x, i) => `<button type="button" data-i="${i}" aria-pressed="${i === 0}" title="${esc(x.name)}">${preview(x)}</button>`).join("")}</div>
         <div class="sk-box"><h4>Base colors <span class="muted small" id="pal-name">${esc(first.name || "")}</span></h4><div class="pal" id="pal"></div></div>
         ${pics.length ? `<div class="sk-box"><h4>Icons <span class="muted small">${a.icons.length > pics.length ? `${pics.length} of ${a.icons.length}` : a.icons.length}</span></h4><div class="sk-icons">${pics.map(([n, svg]) => `<figure title="${esc(n)}"><img alt="" src="data:image/svg+xml,${esc(encodeURIComponent(svg))}"><figcaption>${esc(n)}</figcaption></figure>`).join("")}</div></div>` : ""}
+        ${a?.layouts?.length ? `<div class="sk-box"><h4>Layouts</h4><ul class="sk-layouts">${a.layouts.map((l) => `<li><b>${esc(l.name)}</b> <span class="muted small">from ${esc(BASE_LAYOUTS[l.base] || l.base)}${l.options.length ? ` · options: ${esc(l.options.join(", "))}` : ""}</span></li>`).join("")}</ul></div>` : ""}
         <div class="sk-box"><h4>Checks</h4><ul class="checks">${checks.join("")}</ul></div>
         ${s.description ? `<div class="sk-box"><h4>About</h4><p>${esc(s.description)}</p></div>` : ""}
       </div>
@@ -146,6 +150,7 @@
           <a class="btn btn-ghost" href="${download}">Download .opendjskin${size}</a>
         </div>
         <div class="kv">
+          ${s.chips?.length ? `<div><span>Brings</span>${tags(s.chips)}</div>` : ""}
           <div><span>Author</span>${s.author.login ? `<a href="/skins/?q=${encodeURIComponent(s.author.login)}">${esc(s.author.login)}</a>` : "former user"}</div>
           <div><span>Stars</span>${s.rating ? `<span class="star">★</span> ${s.rating.average} (${s.rating.count})` : "Not rated yet"}</div>
           <div><span>Version</span>${esc(s.version)}</div>

@@ -40,6 +40,7 @@ use crate::sampler::{SamplerInput, Samplers};
 use crate::stems::{Stems, MAX_STEMS};
 use crate::tap_tempo::{tap_time, TapTempo};
 use crate::track::{Audio, MarkerKind, Track};
+use crate::vinyl::{DeckState, Decoder, Follow, Vinyl, CUEING_CUE};
 use crate::visual::VisualPositions;
 use crate::{NUM_DECKS, NUM_HOTCUES};
 
@@ -860,6 +861,7 @@ impl Engine {
             .set(sample_rate);
         let decks = std::array::from_fn(|d| Deck {
             c: DeckControls::create(registry, d),
+            vinyl: Vinyl::new(registry, d, BLOCK),
             track: None,
             audio: None,
             pos: 0.0,
@@ -875,6 +877,7 @@ impl Engine {
             tapped: None,
             bpmlock_seen: 0,
             beats_mode_seen: 0,
+            beats_edit_seen: 0,
             metronome_beat: f64::NAN,
             click: None,
             velocity: 0.0,
@@ -1119,6 +1122,28 @@ impl Engine {
     /// audio thread.
     pub(crate) fn set_input(&mut self, input: usize, feed: Option<InputFeed>) -> Option<InputFeed> {
         self.inputs[input].set_feed(feed)
+    }
+
+    /// Deck `deck`'s timecode comes from `feed` from now on, or from
+    /// nothing (see [`crate::vinyl`]). Returns the old feed, to be dropped
+    /// off the audio thread.
+    pub(crate) fn set_vinyl_feed(
+        &mut self,
+        deck: usize,
+        feed: Option<InputFeed>,
+    ) -> Option<InputFeed> {
+        self.decks[deck].vinyl.set_feed(feed)
+    }
+
+    /// Deck `deck` reads its timecode with `decoder` from now on, with
+    /// `lead_in` seconds of record before the track, or not at all. Returns the old one, to be dropped off the audio thread.
+    pub(crate) fn set_vinyl_decoder(
+        &mut self,
+        deck: usize,
+        decoder: Option<Box<Decoder>>,
+        lead_in: f64,
+    ) -> Option<Box<Decoder>> {
+        self.decks[deck].vinyl.set_decoder(decoder, lead_in)
     }
 
     /// The Session plays from `source`, or nothing. Returns the old one, to
@@ -2132,7 +2157,8 @@ impl Engine {
 
     /// Stops every playing deck, where it is.
     pub(crate) fn pause_decks(&mut self) {
-        for d in &self.decks {
+        for d in &mut self.decks {
+            d.previewing = None;
             d.c.play.set_bool(false);
         }
     }
@@ -2292,6 +2318,11 @@ impl Engine {
         self.apply_commands();
         self.eject();
         self.live_inputs();
+        // Timecode is read before the decks take their controls, so the
+        // record moves the deck in the buffer it was heard in.
+        for d in &mut self.decks {
+            d.vinyl.decode(frames);
+        }
         self.remix_decks();
         for d in &mut self.decks {
             d.change_rate_range();
@@ -2643,7 +2674,8 @@ impl Engine {
             };
             // Play and stop act at once, as in Mixxx; scratching, jog and
             // search speeds ramp across the buffer.
-            let held = d.c.scratch2_enable.get_bool() || d.c.scrub_enable.get_bool();
+            let held =
+                d.c.scratch2_enable.get_bool() || d.c.scrub_enable.get_bool() || d.vinyl.active();
             // Holding the overview cuts the sound at once instead of winding
             // down through what the deck was playing.
             let from = if d.c.seek_hold.get_bool() || (playing != d.was_playing && !held) {
@@ -3176,6 +3208,10 @@ impl Engine {
                 if looper_on[i] {
                     s = looper_buf[i][f];
                 }
+                // A record played through: the input in place of the track.
+                if let Some(pass) = d.vinyl.passing() {
+                    s = pass[f];
+                }
                 if remix_at == Some(i) {
                     let x = match remix_src {
                         Some(Source::Deck(k)) => deck_buf[k][f],
@@ -3560,6 +3596,7 @@ impl Engine {
                 d.declick = None;
             }
             if ended[i] {
+                d.previewing = None;
                 d.c.play.set_bool(false);
             }
             // Paused with a track: play blinks, as on Pioneer players.
@@ -3713,3 +3750,5 @@ impl DryChain {
 
 #[cfg(test)]
 mod tests;
+#[cfg(all(test, feature = "dvs", not(feature = "no-dvs")))]
+mod vinyl_tests;

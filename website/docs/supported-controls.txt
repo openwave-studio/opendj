@@ -317,6 +317,7 @@
 [Channel1],beats_translate_by
 [Channel1],beats_translate_curpos
 [Channel1],beats_translate_earlier
+[Channel1],beats_translate_half
 [Channel1],beats_translate_later
 [Channel1],beats_undo_adjustment
 [Channel1],beatsync
@@ -519,6 +520,8 @@
 [Channel1],loop_out
 [Channel1],loop_scale
 [Channel1],loop_start_position
+[Channel1],memory_next
+[Channel1],memory_prev
 [Channel1],metronome
 [Channel1],mute
 [Channel1],orientation
@@ -532,6 +535,7 @@
 [Channel1],pad_slot_7
 [Channel1],pad_slot_8
 [Channel1],pad_tab
+[Channel1],passthrough
 [Channel1],peak_indicator
 [Channel1],pfl
 [Channel1],pitch
@@ -615,6 +619,10 @@
 [Channel1],sync_leader
 [Channel1],track_loaded
 [Channel1],vinyl_mode
+[Channel1],vinylcontrol_cueing
+[Channel1],vinylcontrol_enabled
+[Channel1],vinylcontrol_mode
+[Channel1],vinylcontrol_status
 [Channel1],volume
 [Channel1],vu_meter
 [Channel1],vu_meter_left
@@ -727,6 +735,7 @@
 [Channel2],beats_translate_by
 [Channel2],beats_translate_curpos
 [Channel2],beats_translate_earlier
+[Channel2],beats_translate_half
 [Channel2],beats_translate_later
 [Channel2],beats_undo_adjustment
 [Channel2],beatsync
@@ -929,6 +938,8 @@
 [Channel2],loop_out
 [Channel2],loop_scale
 [Channel2],loop_start_position
+[Channel2],memory_next
+[Channel2],memory_prev
 [Channel2],metronome
 [Channel2],mute
 [Channel2],orientation
@@ -942,6 +953,7 @@
 [Channel2],pad_slot_7
 [Channel2],pad_slot_8
 [Channel2],pad_tab
+[Channel2],passthrough
 [Channel2],peak_indicator
 [Channel2],pfl
 [Channel2],pitch
@@ -1025,6 +1037,10 @@
 [Channel2],sync_leader
 [Channel2],track_loaded
 [Channel2],vinyl_mode
+[Channel2],vinylcontrol_cueing
+[Channel2],vinylcontrol_enabled
+[Channel2],vinylcontrol_mode
+[Channel2],vinylcontrol_status
 [Channel2],volume
 [Channel2],vu_meter
 [Channel2],vu_meter_left
@@ -1137,6 +1153,7 @@
 [Channel3],beats_translate_by
 [Channel3],beats_translate_curpos
 [Channel3],beats_translate_earlier
+[Channel3],beats_translate_half
 [Channel3],beats_translate_later
 [Channel3],beats_undo_adjustment
 [Channel3],beatsync
@@ -1339,6 +1356,8 @@
 [Channel3],loop_out
 [Channel3],loop_scale
 [Channel3],loop_start_position
+[Channel3],memory_next
+[Channel3],memory_prev
 [Channel3],metronome
 [Channel3],mute
 [Channel3],orientation
@@ -1352,6 +1371,7 @@
 [Channel3],pad_slot_7
 [Channel3],pad_slot_8
 [Channel3],pad_tab
+[Channel3],passthrough
 [Channel3],peak_indicator
 [Channel3],pfl
 [Channel3],pitch
@@ -1435,6 +1455,10 @@
 [Channel3],sync_leader
 [Channel3],track_loaded
 [Channel3],vinyl_mode
+[Channel3],vinylcontrol_cueing
+[Channel3],vinylcontrol_enabled
+[Channel3],vinylcontrol_mode
+[Channel3],vinylcontrol_status
 [Channel3],volume
 [Channel3],vu_meter
 [Channel3],vu_meter_left
@@ -1547,6 +1571,7 @@
 [Channel4],beats_translate_by
 [Channel4],beats_translate_curpos
 [Channel4],beats_translate_earlier
+[Channel4],beats_translate_half
 [Channel4],beats_translate_later
 [Channel4],beats_undo_adjustment
 [Channel4],beatsync
@@ -1749,6 +1774,8 @@
 [Channel4],loop_out
 [Channel4],loop_scale
 [Channel4],loop_start_position
+[Channel4],memory_next
+[Channel4],memory_prev
 [Channel4],metronome
 [Channel4],mute
 [Channel4],orientation
@@ -1762,6 +1789,7 @@
 [Channel4],pad_slot_7
 [Channel4],pad_slot_8
 [Channel4],pad_tab
+[Channel4],passthrough
 [Channel4],peak_indicator
 [Channel4],pfl
 [Channel4],pitch
@@ -1845,6 +1873,10 @@
 [Channel4],sync_leader
 [Channel4],track_loaded
 [Channel4],vinyl_mode
+[Channel4],vinylcontrol_cueing
+[Channel4],vinylcontrol_enabled
+[Channel4],vinylcontrol_mode
+[Channel4],vinylcontrol_status
 [Channel4],volume
 [Channel4],vu_meter
 [Channel4],vu_meter_left
@@ -7626,3 +7658,4 @@
 [Skin],waveform_height_down
 [Skin],waveform_height_set_default
 [Skin],waveform_height_up
+[VinylControl],gain

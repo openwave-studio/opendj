@@ -312,6 +312,7 @@ impl Prefs {
                 }
                 items
             }
+            VINYL => self.vinyl_items(),
             LIBRARY => self.library_page(tab),
             ANALYSIS => {
                 let (lo, hi) = bpm_range();
@@ -379,6 +380,7 @@ impl Prefs {
                     },
                 ]
                 .into_iter()
+                .chain(self.analysis_cache.items())
                 .chain(self.stems_items())
                 .collect()
             }
@@ -760,14 +762,9 @@ impl Prefs {
                         ACCENT,
                         "Accent color",
                         "The color of lit buttons, selected rows and highlights, in Dark \
-                         and Light. + picks any color; the last one you picked stays in \
+                         and Light. Skin's accent uses the color the skin in use comes \
+                         with; + picks any color, and the last one you picked stays in \
                          the row.",
-                    ));
-                    items.push(item(
-                        "skins",
-                        SKINS,
-                        "Skins",
-                        "A skin for each appearance, and the skins in the Skins folder.",
                     ));
                     items.extend([PrefItem {
                         choices: strings(&crate::ui_scale::LABELS),
@@ -781,6 +778,16 @@ impl Prefs {
                              uses the largest that fits.",
                         )
                     }]);
+                }
+                if shows(SKINS_TAB) {
+                    items.push(item(
+                        "skins",
+                        SKINS,
+                        "Skins",
+                        "The skin in use and the skins you have. A skin can change colors, \
+                         icons, the font, control faces and the layout; Theme's \
+                         appearance, accent and scale stay yours.",
+                    ));
                 }
                 if shows(2) {
                     items.extend([PrefItem {

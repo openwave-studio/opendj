@@ -16,3 +16,7 @@
 - [x] 2.4 Deck as an instrument rack: 8 macro knobs, GATE / AMP / CAB / OCT row, PLAY and TUNE pages
 - [x] 2.5 Rigs in the title (save, step, changed mark) and the RIGS / AMPS / CABS picker with folders
 - [x] 2.6 LOOP page: loops A and B with layers, undo and redo, speed, reverse and half, free or bar length, start now, next bar or on the first note, click and count-in, capture and SAVE WAV
+
+## 3. Session and Studio
+
+- [x] 3.1 Amp and Cab as built-in devices on Session and Studio tracks (capture or impulse response picked from the device card, saved in the set, the same engine as the deck)

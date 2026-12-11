@@ -1389,7 +1389,8 @@ fn simpler(d: Node) -> Option<crate::simpler::SimplerSettings> {
     Some(s)
 }
 
-/// Decodes every Simpler's sample at `rate`; returns those not found.
+/// Decodes every Simpler's sample at `rate`, and reads every Amp's capture
+/// and Cab's impulse response; returns the files not found.
 pub fn load_simplers(tracks: &mut [Track], rate: f64) -> Vec<String> {
     let mut missing = Vec::new();
     for t in tracks.iter_mut() {
@@ -1408,6 +1409,17 @@ fn simplers(devices: &mut [DeviceInfo], rate: f64, missing: &mut Vec<String>) {
                 match opendj_engine::sampler::Sample::load(&path, rate) {
                     Ok(x) => s.sample = Some(Arc::new(x)),
                     Err(_) => missing.push(path.display().to_string()),
+                }
+            }
+            // Amps' captures and Cabs' impulse responses, the same way.
+            Some(crate::devices::Settings::Amp(a)) => {
+                if a.load().is_err() {
+                    missing.extend(a.path.as_ref().map(|p| p.display().to_string()));
+                }
+            }
+            Some(crate::devices::Settings::Cab(c)) => {
+                if c.load().is_err() {
+                    missing.extend(c.path.as_ref().map(|p| p.display().to_string()));
                 }
             }
             Some(crate::devices::Settings::Rack(r)) => {

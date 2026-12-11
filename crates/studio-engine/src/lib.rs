@@ -21,6 +21,7 @@ pub mod engine;
 pub mod fm_synth;
 pub mod freeze;
 pub mod fx;
+pub mod guitar_dev;
 pub mod kit;
 pub mod limiter;
 #[cfg(feature = "link")]
