@@ -2518,7 +2518,10 @@ fn run(graphics: Rc<graphics::Choice>) -> Result<(), Box<dyn std::error::Error>>
             // Row by row and only when it differs: a whole new model
             // would make everything on the decks lay out and draw again.
             for (d, track) in tracks.iter().enumerate() {
-                let track = track.as_deref();
+                // A track just dropped or LOADed shows its name and tags
+                // at once, from the library, while its file opens.
+                let asked = opendj_engine::loader::asked(d);
+                let track = asked.as_deref().or(track.as_deref());
                 let mut info = decks.info(d, track, camelot);
                 if let Some(image) = covers.borrow_mut()[d].get(track) {
                     info.cover = image;
