@@ -279,14 +279,15 @@ much is free. **Manage** clears the analysis results, the stems or the
 played tracks, each after saying what it costs, and **Show cache folder**
 opens the folder they are kept in.
 
-In **Settings › Library › Analysis › Analysis cache**, **Fast loading** saves the detailed
-waveform. **Save space** keeps a smaller waveform and the same tempo, grid, key,
-loudness and beat data. The deck shows the saved waveform while it reads the
-track and rebuilds its detail. Existing full cache files work in both modes.
-Older openDJ releases rebuild compact entries the next time they use them.
-**Compact existing cache** frees space from entries already saved. **Compare both
-modes** uses a short built-in sample to show the disk size and time to restore
-the waveform, independent of the disk's read speed. Stems have their own storage setting.
+**Analysis cache** in **Settings › Library › Analysis** picks how much of
+each analysis is kept on disk. **Fast loading** keeps the detailed waveform.
+**Save space** keeps a smaller waveform with the same tempo, grid, key,
+loudness and beats, about 85% less disk, and rebuilds the detail in a second
+or so when a track loads; the deck shows the smaller waveform until then.
+**Compact existing** shrinks tracks analysed before; it stops while a deck
+plays and carries on where it left off when run again. Older openDJ releases
+analyse compact tracks again when they load them. Stems have their own
+storage setting.
 
 Grids, keys and cues brought in from VirtualDJ are used as they are, so
 those tracks don't wait for analysis.

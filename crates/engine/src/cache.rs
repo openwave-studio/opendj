@@ -10,7 +10,7 @@ use std::fs;
 use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::time::{Duration, Instant, UNIX_EPOCH};
+use std::time::UNIX_EPOCH;
 
 use flate2::read::ZlibDecoder;
 use flate2::write::ZlibEncoder;
@@ -676,43 +676,6 @@ fn compact_analysis_dir(
     Ok((count, saved, skipped))
 }
 
-pub struct AnalysisCacheBenchmark {
-    pub full_bytes: usize,
-    pub compact_bytes: usize,
-    pub full_read: Duration,
-    pub compact_read_and_restore: Duration,
-    pub fresh_analysis: Duration,
-}
-
-/// Compares both representations of the same 20-second synthetic track.
-/// Runs in memory and does not touch the library or the cache.
-pub fn benchmark_analysis_cache() -> std::io::Result<AnalysisCacheBenchmark> {
-    let audio = crate::synth::render_with(124.0, 0.2, 20.0, 1);
-    let start = Instant::now();
-    let analysis = crate::analysis::analyse(&audio, None);
-    let fresh_analysis = start.elapsed();
-    let full = compressed(&analysis, false)?;
-    let compact = compressed(&analysis, true)?;
-    let start = Instant::now();
-    let read = |data: &[u8]| {
-        read_analysis(data)
-            .ok_or_else(|| std::io::Error::other("could not read the benchmark sample"))
-    };
-    std::hint::black_box(read(&full)?);
-    let full_read = start.elapsed();
-    let start = Instant::now();
-    let mut restored = read(&compact)?;
-    restore_waveform_detail(&mut restored.waveform, &audio, || true);
-    std::hint::black_box(restored);
-    Ok(AnalysisCacheBenchmark {
-        full_bytes: full.len(),
-        compact_bytes: compact.len(),
-        full_read,
-        compact_read_and_restore: start.elapsed(),
-        fresh_analysis,
-    })
-}
-
 fn decode(data: &[u8]) -> Option<Analysis> {
     if let Some(payload) = data.strip_prefix(COMPACT_MAGIC) {
         let analysis = decode_native(payload)?;
@@ -1075,19 +1038,5 @@ mod tests {
         assert_eq!(decoded.waveform.bins_per_second, 125.0);
         assert_eq!(decoded.grid, full.grid);
         fs::remove_dir_all(dir).unwrap();
-    }
-
-    #[test]
-    fn cache_benchmark_compares_identical_audio_in_both_modes() {
-        let sample = benchmark_analysis_cache().unwrap();
-        assert!(sample.compact_bytes < sample.full_bytes);
-        println!(
-            "Full: {} bytes in {:?}. Compact: {} bytes in {:?}. Fresh: {:?}.",
-            sample.full_bytes,
-            sample.full_read,
-            sample.compact_bytes,
-            sample.compact_read_and_restore,
-            sample.fresh_analysis,
-        );
     }
 }

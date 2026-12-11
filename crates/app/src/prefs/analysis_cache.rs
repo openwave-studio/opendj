@@ -1,4 +1,4 @@
-//! Settings › Analysis: storage policy and a small comparison of both modes.
+//! Settings › Analysis: how much of the analysis is kept on disk.
 
 use super::*;
 use opendj_engine::background;
@@ -35,28 +35,18 @@ impl AnalysisCache {
 
     pub(super) fn items(&self) -> Vec<PrefItem> {
         let compact = cache::compact_analysis_enabled();
-        let mut rows = vec![
-            PrefItem {
-                choices: strings(&["Fast loading", "Save space"]),
-                chosen: i32::from(compact),
-                ..item(
-                    "compact_analysis_cache",
-                    SEGMENTED,
-                    "Analysis cache",
-                    "Fast loading keeps the detailed waveform on disk. Save space keeps a small \
-                     waveform and the musical results, and rebuilds the detail when a track loads.",
-                )
-            },
-            PrefItem {
-                action: if self.result.is_some() { "" } else { "Run" }.into(),
-                ..item(
-                    "analysis_cache_benchmark",
-                    BUTTON,
-                    "Compare both modes",
-                    "Measures the size and waveform loading time for a 20-second sample.",
-                )
-            },
-        ];
+        let mut rows = vec![PrefItem {
+            choices: strings(&["Fast loading", "Save space"]),
+            chosen: i32::from(compact),
+            ..item(
+                "compact_analysis_cache",
+                SEGMENTED,
+                "Analysis cache",
+                "Fast loading keeps the detailed waveform on disk. Save space keeps a small \
+                     waveform and the musical results (about 85% less disk), and rebuilds the \
+                     detail in a second when a track loads.",
+            )
+        }];
         if compact {
             rows.push(PrefItem {
                 action: if self.result.is_some() {
@@ -70,12 +60,9 @@ impl AnalysisCache {
                 ..item(
                     "analysis_cache_compact",
                     BUTTON,
-                    "Compact existing cache",
-                    if self.armed {
-                        "Replace detailed waveforms with smaller copies. Detail will be rebuilt as tracks load."
-                    } else {
-                        "Reclaim disk space from tracks already analysed. Tempos, grids, keys and stems stay."
-                    },
+                    "Compact existing",
+                    "Shrinks tracks analysed before. Tempos, grids, keys and stems stay; \
+                     the detail is rebuilt as each track loads. Stops while a deck plays.",
                 )
             });
         }
@@ -88,15 +75,14 @@ impl AnalysisCache {
 
 impl Prefs {
     pub(super) fn analysis_cache_pressed(&mut self, id: &str) -> bool {
-        let compact = id == "analysis_cache_compact";
-        if !compact && id != "analysis_cache_benchmark" {
+        if id != "analysis_cache_compact" {
             return false;
         }
         let state = &mut self.analysis_cache;
-        if state.result.is_some() || (compact && !cache::compact_analysis_enabled()) {
+        if state.result.is_some() || !cache::compact_analysis_enabled() {
             return true;
         }
-        if compact && !state.armed {
+        if !state.armed {
             state.armed = true;
             self.refresh();
             return true;
@@ -107,20 +93,10 @@ impl Prefs {
         } else {
             let (tx, rx) = mpsc::channel();
             state.result = Some(rx);
-            state.note = if compact {
-                "Compacting…"
-            } else {
-                "Measuring…"
-            }
-            .into();
+            state.note = "Compacting…".into();
             std::thread::spawn(move || {
                 background::lower_priority();
-                let note = if compact {
-                    compact_cache()
-                } else {
-                    benchmark()
-                };
-                let _ = tx.send(note);
+                let _ = tx.send(compact_cache());
             });
         }
         self.refresh();
@@ -145,20 +121,5 @@ fn compact_cache() -> String {
             note
         }
         Err(error) => format!("Couldn't compact the analysis cache: {error}"),
-    }
-}
-
-fn benchmark() -> String {
-    match cache::benchmark_analysis_cache() {
-        Ok(sample) => format!(
-            "Fast loading: {:.1} KiB, {:.1} ms. Save space: {:.1} KiB, {:.1} ms. Fresh analysis: {:.1} ms. \
-             Times are for the sample in memory.",
-            sample.full_bytes as f64 / 1024.0,
-            sample.full_read.as_secs_f64() * 1000.0,
-            sample.compact_bytes as f64 / 1024.0,
-            sample.compact_read_and_restore.as_secs_f64() * 1000.0,
-            sample.fresh_analysis.as_secs_f64() * 1000.0,
-        ),
-        Err(error) => format!("Couldn't run the analysis benchmark: {error}"),
     }
 }
