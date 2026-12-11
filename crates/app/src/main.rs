@@ -53,6 +53,7 @@ mod backup;
 mod beat_counter;
 mod broadcast;
 mod browser;
+mod controller_audio;
 mod controller_editor;
 mod cover_scan;
 mod coverart;
@@ -1363,6 +1364,11 @@ fn run(graphics: Rc<graphics::Choice>) -> Result<(), Box<dyn std::error::Error>>
             None
         }
     };
+    // A controller with its own sound card: asked once whether to play
+    // through it.
+    let _controller_audio = controllers
+        .as_ref()
+        .map(|c| controller_audio::install(&app, engine.clone(), registry.clone(), c.clone()));
     // Bug reports name the controllers plugged in, and the mapping each runs.
     if let Some(c) = &controllers {
         let c = Rc::downgrade(c);
