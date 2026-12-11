@@ -159,6 +159,7 @@ mod ui_load;
 mod ui_scale;
 mod update;
 mod usage;
+mod vinyl;
 mod vocal_pass;
 mod wall_clock;
 mod wave_look;
@@ -1434,6 +1435,10 @@ fn run(graphics: Rc<graphics::Choice>) -> Result<(), Box<dyn std::error::Error>>
     let map_mode = map_mode::Mapper::install(&app, controllers.clone());
     prefs::apply_saved(&registry);
     room_eq::apply_saved(&registry);
+    // Timecode vinyl: each deck's decoder, as saved.
+    for (deck, e) in vinyl::apply(&engine, &registry) {
+        eprintln!("vinyl deck {}: {e}", deck + 1);
+    }
     let _room_eq = room_eq::install(&app, registry.clone(), &engine);
     let _levels = prefs::remember_levels(registry.clone());
     if let Some(note) = restored {
@@ -1455,6 +1460,7 @@ fn run(graphics: Rc<graphics::Choice>) -> Result<(), Box<dyn std::error::Error>>
     // Each instrument's notes and scope, for the deck playing it.
     instrument_slots::install(&app);
     instrument_scope::install(&app);
+    let _vinyl_scope = vinyl::install_scope(&app, prefs::AUDIO_PAGE, prefs::VINYL_TAB as i32);
     let instrument_timer = slint::Timer::default();
     {
         struct Shown {
@@ -1690,6 +1696,19 @@ fn run(graphics: Rc<graphics::Choice>) -> Result<(), Box<dyn std::error::Error>>
             status: {
                 let engine = engine.clone();
                 Box::new(move || engine.input_status())
+            },
+            vinyl: {
+                let engine = engine.clone();
+                let registry = registry.clone();
+                Box::new(move |deck| {
+                    vinyl::apply_deck(
+                        &engine,
+                        &registry,
+                        deck,
+                        &vinyl::load(deck),
+                        &settings::audio_setup(),
+                    )
+                })
             },
         },
         audio_plugins.clone(),
