@@ -242,12 +242,15 @@ mod tests {
             assert!(s.warnings.is_empty(), "{}: {:?}", s.id, s.warnings);
             assert!(crate::bundled_files(&s.id).is_some());
         }
-        assert_eq!(skins.iter().map(|s| s.schemes.len()).sum::<usize>(), 5);
+        assert_eq!(skins.iter().map(|s| s.schemes.len()).sum::<usize>(), 9);
         let circuit = skins.iter().find(|s| s.id == "opendj.circuit").unwrap();
         assert!(circuit.icons.len() >= 10, "{:?}", circuit.icons.len());
         assert_eq!(circuit.faces.len(), 1);
         assert_eq!(circuit.number_font.as_deref(), Some("Share Tech Mono"));
         assert_eq!(circuit.fonts.len(), 1);
+        assert_eq!(circuit.layouts.len(), 1);
+        assert_eq!(circuit.layouts[0].name, "Circuit Stage");
+        assert_eq!(circuit.layouts[0].options.len(), 3);
     }
 
     #[test]

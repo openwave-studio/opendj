@@ -1,5 +1,6 @@
 //! The window's bands: the rows main.slint stacks top to bottom (top bar,
-//! waveforms, decks, FX bar, tools, library) and their order, in the
+//! waveforms, decks, FX bar, tools, library, and in a skin layout that
+//! lists them the sampler and mic strips) and their order, in the
 //! `Layout` global. Every built-in layout uses the starting order.
 //!
 //! A skin layout (layouts.rs) sets its own order. Without one,
@@ -13,13 +14,15 @@ use crate::{AppWindow, Layout, LayoutStyle};
 
 /// The band names, in the starting order: index = the kind main.slint
 /// knows the band by.
-pub const BANDS: [&str; 6] = [
+pub const BANDS: [&str; 8] = [
     "top-bar",
     "waveforms",
     "decks",
     "fx-bar",
     "tools",
     "library",
+    "sampler",
+    "mic",
 ];
 
 /// Each kind's position, top first, for `names` in order: unknown and
@@ -46,11 +49,21 @@ pub fn order(names: &[&str]) -> Vec<i32> {
     pos
 }
 
-/// Puts the bands in `names`' order; names openDJ doesn't draw as a band
-/// yet (`sampler`, `mic`) are skipped.
+/// Puts the bands in `names`' order. The sampler and mic strips show only
+/// when named (and not switched off in `hidden`).
 pub fn set(app: &AppWindow, names: &[&str]) {
-    app.global::<Layout>()
-        .set_order(ModelRc::new(VecModel::from(order(names))));
+    set_with(app, names, &[], 8);
+}
+
+/// [`set`], with the bands the layout hides (`show = false`) and the
+/// sampler strip's slots.
+pub fn set_with(app: &AppWindow, names: &[&str], hidden: &[&str], slots: i32) {
+    let ui = app.global::<Layout>();
+    ui.set_order(ModelRc::new(VecModel::from(order(names))));
+    let shown = |b: &str| names.contains(&b) && !hidden.contains(&b);
+    ui.set_sampler(shown("sampler"));
+    ui.set_sampler_slots(if slots == 16 { 16 } else { 8 });
+    ui.set_mic(shown("mic"));
 }
 
 /// The built-in order, or the one in `OPENDJ_BANDS` if set.
@@ -78,6 +91,18 @@ pub fn set_style(
         _ => 0,
     });
     ui.set_jog_bpm(d.jog_bpm.unwrap_or(true));
+    let header: Vec<i32> = d
+        .header
+        .iter()
+        .flatten()
+        .filter_map(|h| {
+            ["key-sync", "beat-sync", "master"]
+                .iter()
+                .position(|n| n == h)
+        })
+        .map(|i| i as i32)
+        .collect();
+    ui.set_header(ModelRc::new(VecModel::from(header)));
     let (gain, places) = mixer_places(mixer_knobs);
     ui.set_mixer_gain(gain);
     ui.set_mixer_knobs(ModelRc::new(VecModel::from(places)));
@@ -111,14 +136,14 @@ mod tests {
 
     #[test]
     fn starting_order() {
-        assert_eq!(order(&[]), vec![0, 1, 2, 3, 4, 5]);
-        assert_eq!(order(&BANDS), vec![0, 1, 2, 3, 4, 5]);
+        assert_eq!(order(&[]), vec![0, 1, 2, 3, 4, 5, 6, 7]);
+        assert_eq!(order(&BANDS), vec![0, 1, 2, 3, 4, 5, 6, 7]);
     }
 
     #[test]
     fn fx_bar_on_top_and_unknowns_skipped() {
-        // FX bar first, then the waveforms; the rest follow in order.
-        let o = order(&["fx-bar", "sampler", "waveforms", "fx-bar"]);
-        assert_eq!(o, vec![2, 1, 3, 0, 4, 5]);
+        // FX bar, sampler, then the waveforms; the rest follow in order.
+        let o = order(&["fx-bar", "sampler", "lights", "waveforms", "fx-bar"]);
+        assert_eq!(o, vec![3, 2, 4, 0, 5, 6, 1, 7]);
     }
 }

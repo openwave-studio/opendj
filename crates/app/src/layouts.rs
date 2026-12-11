@@ -9,7 +9,7 @@
 
 use slint::{ComponentHandle, ModelRc, VecModel};
 
-use crate::{settings, AppWindow, LayoutEntry, LayoutsUi};
+use crate::{settings, AppWindow, LayoutEntry, LayoutOptionRow, LayoutsUi, SkinsUi};
 
 /// A layout in the chooser: its number and whether it is switched on.
 type Row = (i32, bool);
@@ -204,6 +204,35 @@ const SKIN_FIRST: i32 = 100;
 /// Where the skin layout showing is kept: {"skin": id, "file": path}.
 const SKIN_KEY: &str = "skin_layout";
 
+/// Where the DJ's layout options are kept: {"<skin>/<file>": {id: value}}.
+const OPTIONS_KEY: &str = "skin_layout_options";
+
+/// The DJ's value for option `id` of layout `file` in skin `skin`.
+fn saved_option(skin: &str, file: &str, id: &str) -> Option<String> {
+    settings::load()[OPTIONS_KEY][format!("{skin}/{file}")][id]
+        .as_str()
+        .map(str::to_string)
+}
+
+/// Keeps the DJ's value for an option.
+fn save_option(skin: &str, file: &str, id: &str, value: &str) {
+    let mut all = settings::load()[OPTIONS_KEY].clone();
+    if !all.is_object() {
+        all = serde_json::json!({});
+    }
+    let key = format!("{skin}/{file}");
+    if !all[&key].is_object() {
+        all[&key] = serde_json::json!({});
+    }
+    all[&key][id] = value.into();
+    settings::set(OPTIONS_KEY, all);
+}
+
+/// Skin layout `l` of skin `skin` with the DJ's option values set.
+fn with_saved(skin: &str, l: &opendj_skin::SkinLayout) -> opendj_skin::SkinLayout {
+    l.with_options(|id| saved_option(skin, &l.file, id))
+}
+
 /// The skin in use for the appearance showing, and its layouts (none in a
 /// safe start).
 fn skin_layouts(app: &AppWindow) -> (Option<String>, Vec<opendj_skin::SkinLayout>) {
@@ -269,25 +298,130 @@ fn pick_skin(app: &AppWindow, n: i32, switch: &dyn Fn(i32)) {
     else {
         return;
     };
+    let l = with_saved(&id, l);
     let base = l.base_layout();
     if app.get_layout() != base {
         switch(base);
     }
     settings::set(SKIN_KEY, serde_json::json!({ "skin": id, "file": l.file }));
-    if let Some(on) = l.band("fx-bar").and_then(|b| b.show) {
-        app.set_fx_bar_visible(on);
-        app.invoke_fx_bar_visible_changed(on);
+    for path in [
+        "band.fx-bar.show",
+        "band.waveforms.show",
+        "band.waveforms.height",
+    ] {
+        apply_band(app, &l, path);
     }
-    if let Some(w) = l.band("waveforms") {
-        if let Some(on) = w.show {
-            app.set_waveforms_visible(on);
-            app.invoke_waveforms_visible_changed(on);
+}
+
+/// Sets what the layout says for `path`, one of the band settings the
+/// window keeps itself (the FX bar and waveforms switches, the waveform
+/// height); the rest follow from `refresh`.
+fn apply_band(app: &AppWindow, l: &opendj_skin::SkinLayout, path: &str) {
+    match path {
+        "band.fx-bar.show" => {
+            if let Some(on) = l.band("fx-bar").and_then(|b| b.show) {
+                app.set_fx_bar_visible(on);
+                app.invoke_fx_bar_visible_changed(on);
+            }
         }
-        if let Some(h) = &w.height {
-            app.global::<crate::WaveHeight>()
-                .invoke_set_level(base, wave_level(h));
+        "band.waveforms.show" => {
+            if let Some(on) = l.band("waveforms").and_then(|b| b.show) {
+                app.set_waveforms_visible(on);
+                app.invoke_waveforms_visible_changed(on);
+            }
         }
+        "band.waveforms.height" => {
+            if let Some(h) = l.band("waveforms").and_then(|b| b.height.as_ref()) {
+                app.global::<crate::WaveHeight>()
+                    .invoke_set_level(l.base_layout(), wave_level(h));
+            }
+        }
+        _ => {}
     }
+}
+
+/// An option of the skin layout showing changed in Settings.
+fn option_changed(app: &AppWindow, id: &str, value: &str) {
+    let (Some(skin), list) = skin_layouts(app) else {
+        return;
+    };
+    let Some((_, l)) = showing_in(saved_skin_layout(), Some(&skin), &list, app.get_layout()) else {
+        return;
+    };
+    let Some(o) = l.options.iter().find(|o| o.id == id) else {
+        return;
+    };
+    save_option(&skin, &l.file, id, value);
+    apply_band(app, &with_saved(&skin, &l), &o.controls);
+    refresh(app);
+}
+
+/// Settings' rows for the options of `l` (as set, `set`).
+fn option_rows(
+    l: &opendj_skin::SkinLayout,
+    set: impl Fn(&str) -> Option<String>,
+) -> Vec<LayoutOptionRow> {
+    l.options
+        .iter()
+        .map(|o| {
+            let v = set(&o.id)
+                .filter(|v| o.choices.contains(v) || o.kind == "switch")
+                .unwrap_or_else(|| o.default.clone());
+            LayoutOptionRow {
+                id: o.id.as_str().into(),
+                label: o.label.as_str().into(),
+                switch: o.kind == "switch",
+                on: v == "true",
+                choices: model_of(
+                    o.choices
+                        .iter()
+                        .map(|c| slint::SharedString::from(c.as_str())),
+                ),
+                chosen: o.choices.iter().position(|c| *c == v).unwrap_or(0) as i32,
+            }
+        })
+        .collect()
+}
+
+fn model_of<T: Clone + 'static>(list: impl IntoIterator<Item = T>) -> ModelRc<T> {
+    ModelRc::new(VecModel::from(list.into_iter().collect::<Vec<_>>()))
+}
+
+/// Changes the layout, as the layout menu does.
+type Switch = std::rc::Rc<dyn Fn(i32)>;
+
+thread_local! {
+    /// How the layout menu changes the layout, for `skin_loaded`.
+    static SWITCH: std::cell::RefCell<Option<Switch>> =
+        const { std::cell::RefCell::new(None) };
+}
+
+/// A skin was just loaded: show its layout, the one built on the layout in
+/// use if it has one, else its first. A skin without layouts leaves the
+/// layout as it is.
+pub fn skin_loaded(app: &AppWindow) {
+    let (_, list) = skin_layouts(app);
+    let Some(i) = pick_for(&list, app.get_layout()) else {
+        refresh(app);
+        return;
+    };
+    let Some(switch) = SWITCH.with_borrow(|s| s.clone()) else {
+        return;
+    };
+    pick_skin(app, SKIN_FIRST + i as i32, &*switch);
+    refresh(app);
+}
+
+/// Which of a skin's layouts to show on loading it while `layout` shows.
+fn pick_for(list: &[opendj_skin::SkinLayout], layout: i32) -> Option<usize> {
+    if list.is_empty() {
+        return None;
+    }
+    Some(
+        list.iter()
+            .position(|l| l.base_layout() == layout)
+            .unwrap_or(0),
+    )
 }
 
 /// Fills the layout menu and its chooser from the saved
@@ -296,11 +430,34 @@ pub fn refresh(app: &AppWindow) {
     let current = app.get_layout();
     let list = load();
     let (id, skins) = skin_layouts(app);
-    let showing = showing_in(saved_skin_layout(), id.as_deref(), &skins, current);
+    let shown = showing_in(saved_skin_layout(), id.as_deref(), &skins, current);
+    let skins_ui = app.global::<SkinsUi>();
+    match (&shown, &id) {
+        (Some((_, l)), Some(skin)) => {
+            skins_ui.set_layout_name(l.name.as_str().into());
+            skins_ui
+                .set_layout_options(model_of(option_rows(l, |o| saved_option(skin, &l.file, o))));
+        }
+        _ => {
+            skins_ui.set_layout_name(Default::default());
+            skins_ui.set_layout_options(model_of(Vec::new()));
+        }
+    }
+    let showing = match (shown, &id) {
+        (Some((n, l)), Some(skin)) => Some((n, with_saved(skin, &l))),
+        _ => None,
+    };
     match &showing {
         Some((_, l)) => {
             let names: Vec<&str> = l.bands.iter().map(String::as_str).collect();
-            crate::layout_bands::set(app, &names);
+            let hidden: Vec<&str> = l
+                .band
+                .iter()
+                .filter(|(_, b)| b.show == Some(false))
+                .map(|(n, _)| n.as_str())
+                .collect();
+            let slots = l.band("sampler").and_then(|b| b.slots).unwrap_or(8) as i32;
+            crate::layout_bands::set_with(app, &names, &hidden, slots);
         }
         None => crate::layout_bands::set_default(app),
     }
@@ -342,7 +499,8 @@ pub fn refresh(app: &AppWindow) {
 /// changes the layout as the menu does.
 pub fn install(app: &AppWindow, switch: impl Fn(i32) + 'static) {
     let ui = app.global::<LayoutsUi>();
-    let switch = std::rc::Rc::new(switch);
+    let switch: std::rc::Rc<dyn Fn(i32)> = std::rc::Rc::new(switch);
+    SWITCH.with_borrow_mut(|s| *s = Some(switch.clone()));
     let weak = app.as_weak();
     let sw = switch.clone();
     ui.on_pick_skin(move |n| {
@@ -382,6 +540,14 @@ pub fn install(app: &AppWindow, switch: impl Fn(i32) + 'static) {
     let c = change.clone();
     ui.on_reset(move || c(&|_, current| reset(current)));
     let weak = app.as_weak();
+    app.global::<SkinsUi>().on_layout_option({
+        let weak = app.as_weak();
+        move |id, value| {
+            if let Some(app) = weak.upgrade() {
+                option_changed(&app, &id, &value);
+            }
+        }
+    });
     ui.on_appearance_picked(move |m| {
         if let Some(app) = weak.upgrade() {
             crate::appearance::choose(&app, m.max(0) as usize);
@@ -464,6 +630,21 @@ mod tests {
         assert!(showing_in(saved(), Some("paper"), &list, 2).is_none());
         assert!(showing_in(saved(), Some("ember"), &list, 0).is_none());
         assert!(showing_in(None, Some("ember"), &list, 2).is_none());
+    }
+
+    #[test]
+    fn loading_a_skin_shows_its_layout_for_the_deck_count_in_use() {
+        let lay = |base: &str| {
+            let text = format!("name = \"L\"\nbase = \"{base}\"\n");
+            opendj_skin::parse_layout("layouts/l.toml", &text)
+                .unwrap()
+                .0
+        };
+        let list = [lay("2-deck"), lay("4-deck")];
+        assert_eq!(pick_for(&list, 2), Some(1));
+        assert_eq!(pick_for(&list, 0), Some(0));
+        assert_eq!(pick_for(&list, 1), Some(0));
+        assert_eq!(pick_for(&[], 0), None);
     }
 
     #[test]

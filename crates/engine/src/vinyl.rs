@@ -6,14 +6,34 @@
 //! decks play, by [`opendj_timecode`] (a port of xwax's decoder), so the
 //! record steers the buffer it was heard in, with no thread in between.
 //! The deck then plays as a record does (no key lock, speed ramped across
-//! the buffer), at the record's speed, and in absolute mode is pulled onto
-//! the record's position: gently while it plays, with a jump for a needle
-//! drop.
+//! the buffer), at the record's speed. The modes are Mixxx's:
+//!
+//! - **Absolute:** the deck plays where the needle is, pulled gently onto
+//!   the record's position while it plays, with a jump for a needle drop.
+//!   A loop, or a jump made on the deck (a hot cue, a seek) while it plays,
+//!   switches to relative, as the record can't follow them.
+//! - **Relative:** the deck follows the record's speed only. A needle drop
+//!   goes to the cue point or the nearest hot cue, with
+//!   `vinylcontrol_cueing` 1 or 2, else nowhere.
+//! - **Constant:** the deck keeps the speed the record had, with `play`
+//!   starting and stopping it. Absolute mode turns to constant near the end
+//!   of the record, so the needle can go back to the start, and relative
+//!   once it reads a position there again.
+//!
+//! In either of the first two, the needle in the lead-in (the record's
+//! first seconds, [`VinylSetup::lead_in`]) holds the deck at the track's
+//! start, ready to play. Lifting the needle stops the deck where it is;
+//! `play` follows the record.
+//!
+//! `[ChannelN],passthrough` plays the input instead, as a normal record
+//! on a mixer channel would sound, and the record drives nothing.
 //!
 //! The controls are Mixxx's: `[ChannelN],vinylcontrol_enabled`,
-//! `vinylcontrol_mode` (0 absolute, 1 relative, 2 constant) and
-//! `vinylcontrol_status` (0 off, 1 timecode read, 2 speed only, 3 no
-//! signal), with `[VinylControl],gain` boosting quiet inputs.
+//! `vinylcontrol_mode` (0 absolute, 1 relative, 2 constant),
+//! `vinylcontrol_cueing` (0 off, 1 cue point, 2 hot cue),
+//! `vinylcontrol_status` (0 off, 1 timecode read, 2 speed only or record
+//! end, 3 no signal) and `passthrough`, with `[VinylControl],gain` boosting
+//! quiet inputs.
 //!
 //! The decoder is GPL-3.0-only, which the app store permission doesn't
 //! cover, so openDJ Lite builds the engine with `no-dvs`: there a deck
@@ -25,7 +45,7 @@ use std::sync::atomic::Ordering;
 use opendj_control::{Behavior, ControlHandle, ControlRegistry};
 
 use crate::controls::deck_group;
-use crate::inputs::InputFeed;
+use crate::inputs::{pull, InputFeed, Queue};
 
 #[cfg(all(feature = "dvs", not(feature = "no-dvs")))]
 pub(crate) use opendj_timecode::Decoder;
@@ -35,8 +55,7 @@ pub(crate) use stand_in::Decoder;
 
 /// `vinylcontrol_mode`: the deck plays where the record is.
 pub const MODE_ABSOLUTE: u8 = 0;
-/// The deck follows the record's speed and its moves, but not where it is:
-/// a needle drop doesn't seek.
+/// The deck follows the record's speed, but not where it is.
 pub const MODE_RELATIVE: u8 = 1;
 /// The deck keeps the speed the record had when this mode was picked.
 pub const MODE_CONSTANT: u8 = 2;
@@ -45,7 +64,8 @@ pub const MODE_CONSTANT: u8 = 2;
 pub const STATUS_OFF: f64 = 0.0;
 /// Position and speed read off the record.
 pub const STATUS_OK: f64 = 1.0;
-/// Speed only: the position bits don't check out (yet).
+/// Speed only: the position bits don't check out (yet), or the needle is
+/// near the record's end (constant mode until it goes back).
 pub const STATUS_SPEED: f64 = 2.0;
 /// Nothing on the input: the needle is up, or the input is too quiet.
 pub const STATUS_NO_SIGNAL: f64 = 3.0;
@@ -53,8 +73,8 @@ pub const STATUS_NO_SIGNAL: f64 = 3.0;
 /// The level under which the decoder stops reading speed (xwax's), and the
 /// needle counts as lifted.
 const LIFT_DB: f64 = -45.0;
-/// A position this far from the deck's, in seconds, is a needle drop (or a
-/// seek on the deck): jump there.
+/// A position this far from where the record was heading, or in absolute
+/// mode from the deck's, in seconds, is a needle drop.
 const JUMP_SECONDS: f64 = 0.5;
 /// Seconds over which a playing deck is pulled onto the record's position.
 const PULL_SECONDS: f64 = 0.25;
@@ -65,10 +85,17 @@ const MAX_PULL: f64 = 0.1;
 const MOVING: f64 = 0.05;
 const STOPPED: f64 = 0.02;
 
+/// `vinylcontrol_cueing`: a needle drop in relative mode goes nowhere,
+pub const CUEING_OFF: u8 = 0;
+/// to the cue point,
+pub const CUEING_CUE: u8 = 1;
+/// or to the hot cue nearest to where the needle landed.
+pub const CUEING_HOTCUE: u8 = 2;
+
 /// What a deck's timecode is: the record (a name from
 /// [`opendj_timecode::Format::from_name`], such as `serato_2a` or
 /// `traktor_a`), its speed and the input's level.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct VinylSetup {
     pub timecode: String,
     /// The record turns at 45 rpm rather than 33⅓.
@@ -76,6 +103,9 @@ pub struct VinylSetup {
     /// The input is straight from a turntable, at phono level, rather than
     /// a line (a CDJ, or a mixer's phono preamp).
     pub phono: bool,
+    /// Seconds of the record before the track starts (Mixxx's lead-in
+    /// time): the needle there holds the deck at the track's start.
+    pub lead_in: f64,
 }
 
 /// The timecode names this build can read, for settings to offer; none in
@@ -134,6 +164,17 @@ pub(crate) fn build_decoder(_: &VinylSetup, _: f64) -> Result<Box<Decoder>, Stri
     Err("Timecode vinyl isn't part of this edition of openDJ".to_string())
 }
 
+/// What the deck is doing, for the record to steer it.
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct DeckState {
+    /// Seconds into the track.
+    pub(crate) seconds: f64,
+    /// The track's length in seconds.
+    pub(crate) duration: f64,
+    pub(crate) playing: bool,
+    pub(crate) looping: bool,
+}
+
 /// What the record asks of its deck this buffer.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) enum Follow {
@@ -143,40 +184,59 @@ pub(crate) enum Follow {
     Speed(f64),
     /// Jump to this many seconds into the track, then play at this speed.
     Jump(f64, f64),
+    /// Relative mode, cueing on: the needle dropped at `record` seconds;
+    /// the deck goes to its cue point or nearest hot cue, then plays at
+    /// `speed`.
+    Cue { record: f64, speed: f64, cueing: u8 },
 }
 
 /// One deck's timecode: its controls, decoder and input.
 pub(crate) struct Vinyl {
     enabled: ControlHandle,
     mode: ControlHandle,
+    cueing: ControlHandle,
     status: ControlHandle,
+    passthrough: ControlHandle,
     gain: ControlHandle,
     decoder: Option<Box<Decoder>>,
     feed: Option<InputFeed>,
-    /// Relative mode: the track's position less the record's.
-    offset: Option<f64>,
+    lead_in: f64,
+    /// Passthrough's queue and this buffer's audio from the input.
+    queue: Queue,
+    pass: Vec<[f32; 2]>,
+    /// Where the record was last buffer and the speed it went at, to see
+    /// the needle jump.
+    last: Option<(f64, f64)>,
     /// The mode last buffer, to see it change.
     last_mode: u8,
     /// Constant mode: the speed the deck keeps.
     constant: f64,
+    /// Constant mode because the needle neared the record's end.
+    at_end: bool,
     /// The record is turning: `play` is on.
     moving: bool,
 }
 
 impl Vinyl {
-    pub(crate) fn new(reg: &ControlRegistry, deck: usize) -> Self {
+    pub(crate) fn new(reg: &ControlRegistry, deck: usize, max_frames: usize) -> Self {
         let g = deck_group(deck);
         let g = g.as_str();
         Self {
             enabled: reg.create(g, "vinylcontrol_enabled", 0.0, 0.0, 1.0, Behavior::Toggle),
             mode: reg.create(g, "vinylcontrol_mode", 0.0, 0.0, 2.0, Behavior::Free),
+            cueing: reg.create(g, "vinylcontrol_cueing", 0.0, 0.0, 2.0, Behavior::Free),
             status: reg.indicator(g, "vinylcontrol_status", 3.0),
+            passthrough: reg.create(g, "passthrough", 0.0, 0.0, 1.0, Behavior::Toggle),
             gain: reg.create("[VinylControl]", "gain", 1.0, 1.0, 32.0, Behavior::Linear),
             decoder: None,
             feed: None,
-            offset: None,
+            lead_in: 0.0,
+            queue: Queue::default(),
+            pass: vec![[0.0; 2]; max_frames],
+            last: None,
             last_mode: MODE_ABSOLUTE,
             constant: 0.0,
+            at_end: false,
             moving: false,
         }
     }
@@ -184,44 +244,69 @@ impl Vinyl {
     /// Reads from `feed` from now on, or from nothing. Returns the old one,
     /// to be dropped off the audio thread.
     pub(crate) fn set_feed(&mut self, feed: Option<InputFeed>) -> Option<InputFeed> {
+        self.queue = Queue::default();
         std::mem::replace(&mut self.feed, feed)
     }
 
-    /// Decodes with `decoder` from now on, or with nothing. Returns the old
-    /// one, to be dropped off the audio thread.
-    pub(crate) fn set_decoder(&mut self, decoder: Option<Box<Decoder>>) -> Option<Box<Decoder>> {
-        self.offset = None;
+    /// Decodes with `decoder` from now on, with `lead_in` seconds of record
+    /// before the track, or with nothing. Returns the old one, to be dropped
+    /// off the audio thread.
+    pub(crate) fn set_decoder(
+        &mut self,
+        decoder: Option<Box<Decoder>>,
+        lead_in: f64,
+    ) -> Option<Box<Decoder>> {
+        self.last = None;
+        self.lead_in = lead_in.max(0.0);
         std::mem::replace(&mut self.decoder, decoder)
     }
 
     /// Whether the record drives the deck: switched on, with a decoder and
-    /// an input.
+    /// an input, and not passing the input through.
     pub(crate) fn active(&self) -> bool {
-        self.enabled.get_bool() && self.decoder.is_some() && self.feed.is_some()
+        self.enabled.get_bool()
+            && self.decoder.is_some()
+            && self.feed.is_some()
+            && !self.passthrough.get_bool()
     }
 
-    /// Hands the decoder everything the input sent since the last buffer.
-    /// Reading it all keeps the delay to the input's own callback: the
-    /// decoder needs every sample, not a buffer's worth.
-    pub(crate) fn decode(&mut self) {
-        let (Some(feed), Some(decoder)) = (&mut self.feed, &mut self.decoder) else {
-            // Without a decoder the queue is still emptied, so turning one
-            // on doesn't start half a second behind.
-            if let Some(feed) = &mut self.feed {
-                let n = feed.rx.slots();
-                if let Ok(chunk) = feed.rx.read_chunk(n) {
-                    chunk.commit_all();
-                }
-            }
+    /// The input's audio for this buffer, while the deck plays it through
+    /// (`passthrough`): what [`Vinyl::decode`] read.
+    pub(crate) fn passing(&self) -> Option<&[[f32; 2]]> {
+        (self.passthrough.get_bool() && self.feed.is_some()).then_some(&self.pass[..])
+    }
+
+    /// Hands the decoder everything the input sent since the last buffer of
+    /// `frames`. Reading it all keeps the delay to the input's own callback:
+    /// the decoder needs every sample, not a buffer's worth. Passing the
+    /// input through, a buffer's worth is read instead, kept as short as
+    /// the other inputs keep theirs, and heard.
+    pub(crate) fn decode(&mut self, frames: usize) {
+        let Some(feed) = &mut self.feed else {
             return;
         };
         let gain = self.gain.get() as f32;
+        if self.passthrough.get_bool() {
+            let len = frames.min(self.pass.len());
+            let out = &mut self.pass[..len];
+            let n = pull(feed, &mut self.queue, out);
+            out[n..].fill([0.0; 2]);
+            if let Some(decoder) = &mut self.decoder {
+                for f in &out[..n] {
+                    decoder.submit_frame(f[0] * gain, f[1] * gain);
+                }
+            }
+            return;
+        }
+        self.queue = Queue::default();
         let n = feed.rx.slots() & !1;
         if let Ok(chunk) = feed.rx.read_chunk(n) {
-            let (a, b) = chunk.as_slices();
-            for half in [a, b] {
-                for f in half.as_chunks::<2>().0 {
-                    decoder.submit_frame(f[0] * gain, f[1] * gain);
+            if let Some(decoder) = &mut self.decoder {
+                let (a, b) = chunk.as_slices();
+                for half in [a, b] {
+                    for f in half.as_chunks::<2>().0 {
+                        decoder.submit_frame(f[0] * gain, f[1] * gain);
+                    }
                 }
             }
             chunk.commit_all();
@@ -229,59 +314,117 @@ impl Vinyl {
         feed.queued.store(0, Ordering::Relaxed);
     }
 
-    /// Where the record wants the deck, now at `seconds` into a track of
-    /// `duration` seconds, for a buffer of `dt` seconds; sets
+    /// The deck did something the record can't follow (a jump on the
+    /// deck while it plays, a loop): absolute mode turns relative, as in
+    /// Mixxx. A jump also isn't a needle drop.
+    pub(crate) fn deck_moved(&mut self, playing: bool) {
+        if self.active() && self.mode() == MODE_ABSOLUTE && playing {
+            self.mode.set(MODE_RELATIVE as f64);
+        }
+    }
+
+    fn mode(&self) -> u8 {
+        self.mode.get().round().clamp(0.0, 2.0) as u8
+    }
+
+    /// Where the record wants the deck this buffer of `dt` seconds; sets
     /// `vinylcontrol_status`.
-    pub(crate) fn follow(&mut self, seconds: f64, duration: f64, dt: f64) -> Follow {
+    pub(crate) fn follow(&mut self, deck: DeckState, dt: f64) -> Follow {
         if !self.active() {
             self.status.set(STATUS_OFF);
-            self.offset = None;
+            self.last = None;
             self.moving = false;
+            self.at_end = false;
             return Follow::Off;
         }
         let Some(decoder) = &self.decoder else {
             return Follow::Off;
         };
-        let mode = self.mode.get().round().clamp(0.0, 2.0) as u8;
+        if deck.looping && self.mode() == MODE_ABSOLUTE {
+            self.mode.set(MODE_RELATIVE as f64);
+        }
+        let mut mode = self.mode();
         let pitch = decoder.pitch();
         let lifted = decoder.level_db() < LIFT_DB;
-        let position = decoder.position();
+        let safe = decoder.safe_ms() as f64 / 1000.0;
+        // Where the record is at the start of this buffer, in track
+        // seconds: the position was read `age` ago, and it has moved on
+        // at `pitch` since.
+        let record = decoder
+            .position()
+            .filter(|_| !lifted)
+            .map(|p| (p.ms as f64 / 1000.0 + pitch * p.age, p.ms as f64 / 1000.0));
+        if mode != self.last_mode {
+            self.last_mode = mode;
+            self.constant = pitch;
+            self.at_end = false;
+        }
+        // Near the record's end, keep playing at a steady speed so the
+        // needle can go back to the start; relative once it reads there.
+        if mode == MODE_ABSOLUTE && deck.playing && record.is_some_and(|(_, raw)| raw > safe) {
+            mode = MODE_CONSTANT;
+            self.mode.set(mode as f64);
+            self.last_mode = mode;
+            self.constant = pitch;
+            self.at_end = true;
+        } else if self.at_end && record.is_some_and(|(_, raw)| raw <= safe) {
+            mode = MODE_RELATIVE;
+            self.mode.set(mode as f64);
+            self.last_mode = mode;
+            self.at_end = false;
+        }
         self.status.set(if lifted {
             STATUS_NO_SIGNAL
-        } else if position.is_some() {
+        } else if record.is_some() && !self.at_end {
             STATUS_OK
         } else {
             STATUS_SPEED
         });
-        if mode != self.last_mode {
-            self.last_mode = mode;
-            self.offset = None;
-            self.constant = pitch;
-        }
         if mode == MODE_CONSTANT {
-            return Follow::Speed(self.constant);
+            self.last = None;
+            return Follow::Speed(if deck.playing { self.constant } else { 0.0 });
         }
         if lifted {
+            self.last = None;
             return Follow::Speed(0.0);
         }
-        let Some(p) = position else {
+        let Some((at, _)) = record else {
+            self.last = None;
             return Follow::Speed(pitch);
         };
-        // Where the record is at the start of this buffer: the position was
-        // read `age` ago, and it has moved on at `pitch` since.
-        let record = p.ms as f64 / 1000.0 + pitch * p.age;
-        let target = match mode {
-            MODE_RELATIVE => record + *self.offset.get_or_insert(seconds - record),
-            _ => record,
-        };
-        let err = target - seconds;
+        let at = at - self.lead_in;
+        // Whether the needle landed somewhere else since last buffer.
+        let dropped = self
+            .last
+            .replace((at, pitch))
+            .is_none_or(|(was, speed)| (at - (was + speed * dt)).abs() > JUMP_SECONDS);
+        // In the lead-in: wait at the track's start.
+        if at < 0.0 {
+            return if deck.seconds > 1e-3 {
+                Follow::Jump(0.0, 0.0)
+            } else {
+                Follow::Speed(0.0)
+            };
+        }
+        if mode == MODE_RELATIVE {
+            let cueing = self.cueing.get().round() as u8;
+            return if dropped && cueing != CUEING_OFF {
+                Follow::Cue {
+                    record: at,
+                    speed: pitch,
+                    cueing,
+                }
+            } else {
+                Follow::Speed(pitch)
+            };
+        }
+        // Past the track's end the deck waits there.
+        if at >= deck.duration {
+            return Follow::Speed(0.0);
+        }
+        let err = at - deck.seconds;
         if err.abs() > JUMP_SECONDS {
-            if mode == MODE_RELATIVE {
-                // A needle drop moves nothing: the track carries on from here.
-                self.offset = Some(seconds - record);
-                return Follow::Speed(pitch);
-            }
-            return Follow::Jump(target.clamp(0.0, duration.max(0.0)), pitch);
+            return Follow::Jump(at, pitch);
         }
         // Scratching, the record's position lags its speed: follow the
         // speed alone and pull back once it settles.
@@ -289,6 +432,12 @@ impl Vinyl {
             return Follow::Speed(pitch);
         }
         Follow::Speed(pitch + (err / PULL_SECONDS).clamp(-MAX_PULL, MAX_PULL))
+    }
+
+    /// Whether the record sets `play` this buffer: not in constant mode,
+    /// where `play` starts and stops the deck.
+    pub(crate) fn drives_play(&self) -> bool {
+        self.active() && self.mode() != MODE_CONSTANT
     }
 
     /// Whether the deck should be playing at `speed`: on once the record
@@ -325,6 +474,9 @@ mod stand_in {
             match *self {}
         }
         pub(crate) fn scratching(&self) -> bool {
+            match *self {}
+        }
+        pub(crate) fn safe_ms(&self) -> i32 {
             match *self {}
         }
         pub(crate) fn position(&self) -> Option<Position> {

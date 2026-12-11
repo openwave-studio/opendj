@@ -177,6 +177,7 @@ fn frame(play: f64, seconds: f64) -> Frame {
         loop_range: None,
         loop_marking: None,
         hotcues,
+        memory: Vec::new(),
         slip: None,
         gain: 1.0,
         phrases: (0..10)

@@ -347,6 +347,7 @@ impl Decks {
                 let (enabled, position) = &h.hotcues[i];
                 enabled.get_bool().then(|| position.get())
             }),
+            memory: crate::deck_memory::get(deck, t.id),
             slip: Some(h.slip_position.get()).filter(|&s| s >= 0.0),
             gain: wave_look::gain_scale(h.pregain.get()),
             phrases,
@@ -527,6 +528,7 @@ impl Gpu {
             loop_range: None,
             loop_marking: None,
             hotcues: [None; NUM_HOTCUES],
+            memory: Vec::new(),
             slip: None,
             gain: 1.0,
             phrases,

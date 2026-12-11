@@ -19,6 +19,7 @@ pub mod arp;
 mod auto_trim;
 pub mod background;
 pub mod bandwidth;
+pub mod beatphase;
 pub mod beats;
 pub mod beatthis;
 pub mod cache;
@@ -855,9 +856,15 @@ impl AudioEngine {
             );
             return false;
         }
+        // The deck shows the track's name and tags from now on, before its
+        // file is even opened.
+        loader::ask(deck, &track);
+        let _ = self.requests.send(loader::LoadRequest {
+            deck,
+            track: track.clone(),
+        });
         self.recorder.track_loaded(deck, &track);
         self.prepare_hq_stems_auto(&track, true);
-        let _ = self.requests.send(loader::LoadRequest { deck, track });
         true
     }
 
