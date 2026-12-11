@@ -1712,12 +1712,17 @@ mod cache_tests {
         assert_eq!(cached(&path)["a"], 1);
         // Read from memory while the file stays as it was.
         assert_eq!(cached(&path)["a"], 1);
-        // Another program (or a restored backup) changes the file.
+        // Another program changes the file: seen once the copy is
+        // RECHECK old (a restored backup calls `forget` to be seen at once).
         std::fs::write(&path, r#"{"a":22}"#).unwrap();
+        std::thread::sleep(RECHECK + std::time::Duration::from_millis(20));
         assert_eq!(cached(&path)["a"], 22);
         // A missing file reads as empty, never as the old settings.
         std::fs::remove_file(&path).unwrap();
-        assert_eq!(cached(&path), json!({}));
+        std::thread::sleep(RECHECK + std::time::Duration::from_millis(20));
+        assert_eq!(*cached(&path), json!({}));
+        // Looked at without a copy.
+        assert!(read(|v| v.is_object()));
         let _ = std::fs::remove_dir_all(&dir);
     }
 }
