@@ -22,6 +22,7 @@ mod privacy;
 mod sources;
 mod storage;
 mod tags;
+mod vinyl;
 
 pub(crate) use analysis_cache::apply_analysis_cache_settings;
 use broadcasting::{
@@ -110,8 +111,10 @@ const PRIVACY: i32 = 12;
 const INSTRUMENTS: i32 = 13;
 /// The media keys, shown on Controllers › Keyboard.
 const MEDIA_KEYS: i32 = 14;
+/// Timecode vinyl (DVS), on Settings › Audio › Vinyl.
+const VINYL: i32 = 15;
 /// How many parts there are.
-const PARTS: i32 = 15;
+const PARTS: i32 = 16;
 
 // Settings' pages, in the order of the sidebar (PAGE_NAMES).
 /// Settings › Audio, for opening it from elsewhere.
@@ -155,14 +158,16 @@ const PAGE_GROUPS: [&str; 9] = ["Play", "", "", "", "Music", "", "Gear", "", " "
 pub const STAGES_TAB: usize = 0;
 /// Audio › Broadcast.
 const BROADCAST_TAB: usize = 3;
+/// Audio › Vinyl, after Broadcast (neither is in openDJ Lite).
+pub const VINYL_TAB: usize = 4;
 
-/// Whether this build has part `p`: openDJ Lite has no Sources, scrobbling
-/// or Broadcast, and Plugins only when built with `lite-au`.
+/// Whether this build has part `p`: openDJ Lite has no Sources, scrobbling,
+/// Broadcast or timecode vinyl, and Plugins only when built with `lite-au`.
 fn part_offered(p: i32) -> bool {
     if p == AUDIO_PLUGINS {
         return crate::edition::PLUGINS;
     }
-    !crate::edition::LITE || !matches!(p, SOURCES | PLAYER | BROADCAST)
+    !crate::edition::LITE || !matches!(p, SOURCES | PLAYER | BROADCAST | VINYL)
 }
 
 /// A page's tabs, each with the parts it shows and the part's own tab. A
@@ -205,6 +210,7 @@ fn page_tabs(page: i32) -> Vec<(&'static str, Vec<(i32, usize)>)> {
             ("Recording", vec![(AUDIO, 1)]),
             ("Room EQ", vec![(AUDIO, 2)]),
             ("Broadcast", vec![(BROADCAST, 0), (BROADCAST, 1)]),
+            ("Vinyl", vec![(VINYL, 0)]),
         ],
         CONTROLLERS_PAGE => vec![
             ("Controllers", vec![(CONTROLLERS, 0)]),
@@ -426,6 +432,7 @@ pub fn apply_saved(registry: &ControlRegistry) {
         f(settings::flag("head_split", false)),
     );
     set("[Master]", "deck_tap", settings::number("deck_tap", 1.0));
+    set("[VinylControl]", "gain", vinyl::boost_saved());
     // An Auxiliary input taken away since falls back to the mix.
     let source = settings::number("record_source", 0.0) as u8;
     let source = if record_sources(&settings::audio_setup(), &settings::mixer_names())
@@ -822,6 +829,12 @@ pub struct Prefs {
     station_notes: std::collections::HashMap<String, String>,
     tested_tx: Sender<(String, String)>,
     tested_rx: Receiver<(String, String)>,
+    /// The deck Settings › Audio › Vinyl shows (0 to 3).
+    vinyl_deck: usize,
+    /// What went wrong setting that deck's vinyl up, if anything.
+    vinyl_note: String,
+    /// Each deck's `vinylcontrol_status` as last shown.
+    vinyl_shown: [f64; NUM_DECKS],
 }
 
 /// One inputs-table row's menus: its role, the devices ("" for None), and
@@ -832,6 +845,9 @@ type InputMenu = (InputRole, Vec<String>, Vec<(u16, bool)>);
 pub struct InputHooks {
     pub changed: Box<dyn Fn()>,
     pub status: Box<dyn Fn() -> Vec<String>>,
+    /// Sets deck N's timecode vinyl up again as saved (see
+    /// [`crate::vinyl::apply_deck`]).
+    pub vinyl: Box<dyn Fn(usize) -> Result<(), String>>,
 }
 
 impl Prefs {
@@ -933,6 +949,9 @@ impl Prefs {
             station_notes: Default::default(),
             tested_tx,
             tested_rx,
+            vinyl_deck: 0,
+            vinyl_note: String::new(),
+            vinyl_shown: [0.0; NUM_DECKS],
         }));
         let p = prefs.clone();
         g.on_changed(move || p.borrow_mut().shown());
@@ -1029,6 +1048,7 @@ impl Prefs {
         if self.analysis_cache.poll() {
             self.refresh();
         }
+        self.vinyl_poll();
         let mut tested = crate::storage::take_fresh() | crate::lastfm::take_fresh();
         while let Ok((id, note)) = self.tested_rx.try_recv() {
             self.station_notes.insert(id, note);
