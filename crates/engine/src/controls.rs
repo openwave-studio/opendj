@@ -729,6 +729,10 @@ pub(crate) fn deck_pushes(reg: &ControlRegistry, g: &str) -> Vec<Push> {
             Action::Grid(GridEdit::Shift(0.005)),
         ),
         (
+            "beats_translate_half".into(),
+            Action::Grid(GridEdit::HalfBeat),
+        ),
+        (
             "beats_adjust_faster".into(),
             Action::Grid(GridEdit::Tempo(0.01)),
         ),

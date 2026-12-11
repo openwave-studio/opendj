@@ -875,6 +875,7 @@ impl Engine {
             tapped: None,
             bpmlock_seen: 0,
             beats_mode_seen: 0,
+            beats_edit_seen: 0,
             metronome_beat: f64::NAN,
             click: None,
             velocity: 0.0,
