@@ -75,6 +75,18 @@ export async function check(env, bytes) {
 }
 
 // The schemes as the previews draw them.
+// What a skin brings ("Full skin", "Dark + Light", "Icons" …), from the
+// latest version's report; reports from before chips get the sides only.
+export function chips(s) {
+  try {
+    const c = s.chips_json ? JSON.parse(s.chips_json) : null;
+    if (Array.isArray(c)) return c.filter((x) => typeof x === "string").slice(0, 12);
+  } catch {}
+  const bases = new Set((JSON.parse(s.look || "[]") || []).map((l) => l.base));
+  const sides = bases.has("dark") && bases.has("light") ? "Dark + Light" : bases.has("light") ? "Light only" : "Dark only";
+  return ["Colors", sides];
+}
+
 export function look(report) {
   return report.schemes.map((s) => ({
     name: s.name,
@@ -112,7 +124,9 @@ export function newer(a, b) {
 
 export const SKIN_COLUMNS = `s.*, u.login AS author_login, u.avatar AS author_avatar,
   (SELECT AVG(stars) FROM skin_ratings r WHERE r.skin = s.id) AS rating_avg,
-  (SELECT COUNT(*) FROM skin_ratings r WHERE r.skin = s.id) AS rating_count`;
+  (SELECT COUNT(*) FROM skin_ratings r WHERE r.skin = s.id) AS rating_count,
+  (SELECT json_extract(v.report, '$.chips') FROM skin_versions v
+     WHERE v.skin = s.id AND v.number = s.latest) AS chips_json`;
 
 export const SKIN_FROM = "FROM skins s LEFT JOIN users u ON u.id = s.author AND u.deleted = 0";
 
@@ -127,6 +141,7 @@ export function shape(s) {
     license: s.license,
     tags: JSON.parse(s.tags),
     look: JSON.parse(s.look),
+    chips: chips(s),
     status: s.status,
     version: s.version,
     number: s.latest,

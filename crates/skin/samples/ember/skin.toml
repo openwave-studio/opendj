@@ -9,4 +9,4 @@ description = "Warm charcoal with an orange glow, squarer corners."
 license = "CC0-1.0"
 skin_api = 1
 base = "dark"
-schemes = ["schemes/ember.toml"]
+schemes = ["schemes/ember.toml", "schemes/ember-light.toml"]

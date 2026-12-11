@@ -7,37 +7,64 @@ its knob arcs and rings. The layout stays the same. A skin is a few small
 text files, so anyone can make one, share it, and keep it in version
 control. Skins never run code.
 
+## Theme and Skins
+
+**Settings › Appearance** has two tabs for how openDJ looks:
+
+- **Theme** is yours, whatever the skin: **Appearance** (Dark, Light or
+  **Match system**), **Accent color** and **Interface scale**. A skin never
+  changes these.
+- **Skins** is where you pick a skin, adjust it a little, get more, and
+  make your own.
+
+One skin covers both appearances: it comes with a Dark side and a Light
+side, and Appearance picks which one shows. A skin made for only one side
+still loads; switching Appearance then leaves it as it is.
+
+**Accent color** starts on **Skin's accent**, the color the skin in use
+comes with. Pick another and it stays when you change skins; pick
+**Skin's accent** again to follow the skin.
+
 ## Picking a skin
 
-**Settings › Appearance › Theme › Skins** has four cards: **Dark**,
-**Light**, **High contrast dark** and **High contrast light**. Each is drawn
-small in the colors of the skin it uses. Pick a skin and scheme on a card,
-and openDJ uses it whenever that appearance is on: Dark and Light follow the
-**Theme** setting (or your computer, with **Match system**), and the
-high-contrast cards are used when macOS has **Increase contrast** on.
+The **Skins** tab starts with **Current skin**: a picture of the skin in
+use, its name and what it brings (only colors, or icons, a font, control
+faces and layouts too). openDJ's own look is called **openDJ**.
 
-Under the cards is every skin openDJ found, with its author, licence,
-version and schemes, and any problems with it in amber. Four come with
-openDJ:
+**Adjust skin**, at the bottom right of that card, opens:
 
-- **Ember**: warm charcoal with an orange glow and squarer corners.
-- **Paper**: warm off-white with ink blue and rounder corners, for daylight.
-- **Nocturne**: deep navy with mint, plus **Nocturne High Contrast** for the
-  high-contrast dark card.
+- **Color scheme**, when the skin has more than one for the appearance
+  showing (a skin can have several Dark ones, say Blue and Amber).
+- **Brightness**, **Contrast**, **Tint** and **Tint amount**, which change
+  the skin a little without editing it (see [Adjusting a skin](#adjusting-a-skin)).
+- The options of the skin's layout, if it has one.
+
+**Your skins** lists every other skin you have, each with a picture, its
+name and what it brings. **openDJ** is always first while another skin is
+in use, so going back is one click. **Load** switches to a skin at once:
+it keeps your accent and adjustments, shows the skin's color scheme for the
+appearance in use, and, if the skin has layouts, switches to the one made
+for the number of decks you use (else its first). openDJ remembers the
+skin when it restarts.
+
+**Uninstall** moves a skin you added to the Trash; if it is in use, openDJ
+loads **openDJ** first. The samples that come with openDJ can't be
+uninstalled. Four come with it:
+
+- **Ember**: warm charcoal with an orange glow and squarer corners, and
+  Ember Light.
+- **Paper**: warm off-white with ink blue and rounder corners, and Paper
+  Night.
+- **Nocturne**: deep navy with mint, Daybreak for Light, and **Nocturne
+  High Contrast**.
 - **Circuit**: graphite and lime with its own squared-off icons, notched
   knobs and Share Tech Mono readouts, to show what a skin's icons, faces and
   fonts can do.
 
-**Copy** on one of these puts an editable copy in your Skins folder; the
-copy then takes its place in the list. **Show** opens a skin you installed.
-**Skins folder** opens the folder itself.
-
-To install a skin, put its folder or its `.opendjskin` file in the Skins
-folder. openDJ looks again whenever its window comes back to the front, so
-a skin you add or edit shows without a restart.
-
-The accent color you pick under **Accent color** wins over a skin's accent.
-**Reset** there gives the accent back to the skin.
+To install a skin by hand, put its folder or its `.opendjskin` file in the
+Skins folder (**Make your own skin › Skins folder**). openDJ looks again
+whenever its window comes back to the front, so a skin you add or edit
+shows without a restart.
 
 ## Getting skins from the gallery
 
@@ -45,20 +72,23 @@ The accent color you pick under **Accent color** wins over a skin's accent.
 share. Each skin has a page with its schemes drawn in Dark and Light, its
 base colors, stars and comments.
 
-In openDJ, **Get skins** at the end of **Settings › Appearance › Theme ›
-Skins** lists the gallery. openDJ asks opendj.app for nothing until you
-press **Show skins**. Then:
+In openDJ, **Get more skins** beside **Your skins** opens the gallery over
+the Skins tab. openDJ asks opendj.app for nothing until you open it. Each
+skin shows a large picture, chips for what it brings (**Full skin** or
+**Colors**, **Dark + Light** or **Dark only**, **High contrast**, **Icons**,
+**Font**, **Knob faces**, **4-Deck layout** …), its description, author,
+stars, downloads and when it was last updated. Search, or sort by
+**Popular**, **New** or **Updated**. The buttons on the right:
 
+- **Install** puts the skin in your Skins folder as `<name>.opendjskin`,
+  checked first like `opendj skin validate`, and loads it.
 - **Preview** shows the skin on the whole app for now, without keeping it.
-  **End preview**, or picking a choice on a card, goes back. A skin made
-  only for Light (or Dark) previews while that appearance is on.
-- **Get** puts the skin in your Skins folder as `<name>.opendjskin`, checked
-  first like `opendj skin validate`. Pressing it during a preview keeps the
-  skin and switches to it. Pick it on a card any time after.
+  **End preview**, **Done** or loading a skin goes back.
 - **Update** shows when the gallery has a newer version of a skin you got
   there; it replaces the file. A skin you keep as a folder (your own copy)
   is never replaced.
-- **Page** opens the skin's page on opendj.app.
+- **Load** and **Uninstall** show for a skin you already have.
+- **Page ↗** opens the skin's page on opendj.app.
 
 **Open in openDJ** on a skin's page does the same from the browser: openDJ
 comes to the front with Settings open, gets the skin and asks before
@@ -86,23 +116,26 @@ of `[style]` it reads `radius`. Studio picks up an edited scheme within two
 seconds, and `opendj skin validate` checks a Studio skin against Studio's
 tokens.
 
-## My tweaks
+## Adjusting a skin
 
-**My tweaks**, under the skins, changes any skin a little without editing
-it, for every skin or only for the one in use (**All skins** or **This
-skin**):
+**Adjust skin** changes the skin in use a little without editing it:
 
 - **Brightness** and **Contrast** move every color lighter or darker, and
   further from or nearer to mid grey.
-- **Tint** leans every color towards a hue, by **Amount**.
+- **Tint** leans every color towards a hue, by **Tint amount**.
 
 Deck, cue and waveform colors only follow Brightness, so decks keep their
-colors. Each change is listed with **×** to undo it, **Reset** clears them,
-and **Edit file** opens `my-tweaks.toml` in the Skins folder, where any
-color can be changed by name as in a scheme. Tweaks stay when a skin is
-updated.
+colors. **Reset** clears them. The changes are kept per skin in
+`my-tweaks.toml` in the Skins folder, where any color can also be changed
+by name as in a scheme, and they stay when a skin is updated.
 
 ## Making a skin
+
+**Make your own skin**, folded at the end of the Skins tab, has the tools
+for making skins: **Make a copy**, **Inspect skin**, **Skins folder**, a
+copy button for each sample, the **High contrast** pickers, any problems
+openDJ found in your skins, and the **Skins guide**, **AI skin guide** and
+**Share a skin** buttons.
 
 The quickest start is **Make a copy**: it writes the look you have now,
 every color and style value, into a new skin in the Skins folder. Edit its
@@ -175,8 +208,14 @@ color by its token name, and `[style]` sets corners (`radius`,
 `glow-blur` and the font size steps. [Skin tokens](../dev/skin-tokens.md)
 lists every name with its built-in Dark and Light value.
 
-A skin can have several schemes, such as a normal and a high-contrast one;
-each scheme file names itself with `name`, and may set its own `base`.
+A skin can have several schemes; each scheme file names itself with
+`name`, and may set its own `base`. Give a skin at least one Dark and one
+Light scheme: Appearance is an accessibility choice, and a skin with only
+one side gets a warning from `opendj skin validate` and the gallery (it
+still loads, and shows that side in both). More schemes on a side show in
+**Adjust skin › Color scheme**; a scheme with "contrast" in its name can be
+picked for the computer's high-contrast mode under **Make your own skin ›
+High contrast**.
 
 A scheme can also give the waveforms their band colors:
 
@@ -264,11 +303,70 @@ under 4 MB each. The numbers font gets digits of one width, so readouts
 don't jitter: a font with tabular digits (most UI fonts have them) or a
 monospaced one works. Leave `[fonts]` out and openDJ keeps its own fonts.
 
+### Layouts
+
+A skin can also bring layouts: files in `layouts/` that start from a
+built-in layout and change only what they name. They show in the layout
+menu (the layout pill at the top left) under the skin's name, next to the
+built-in ones, while the skin is in use.
+
+```toml
+#:schema https://opendj.app/schema/skin/1/layout.json
+name = "Stage"
+base = "2-deck"
+bands = ["top-bar", "waveforms", "decks", "fx-bar", "mic", "tools", "library"]
+
+[band.waveforms]
+height = "xl"
+
+[band.fx-bar]
+show = false
+
+[deck]
+header = ["master"]
+transport = "rings"
+
+[[option]]
+id = "mic"
+label = "Mic strip"
+kind = "switch"
+default = true
+controls = "band.mic.show"
+```
+
+- `base` is the layout it starts from: `2-deck`, `player`, `4-deck` or
+  `lite`. Anything the file leaves out stays as in that layout.
+- `bands` lists the window's strips from top to bottom: `top-bar`,
+  `waveforms`, `decks`, `fx-bar`, `tools` (the grid editor and Stems bar),
+  `sampler`, `mic` and `library`. The library takes the room left.
+  `sampler` and `mic` show only in a layout that lists them.
+- `[band.<name>]` sets `show` (shown when the layout is picked; the top
+  bar's buttons still switch it), `height` for the waveforms (`small`,
+  `medium`, `large` or `xl`) and `slots` for the sampler (8 or 16).
+- `[deck]` picks a built-in style for each deck part: `pads` (`tiles` or
+  `bars`), `pad-times`, `transport` (`buttons` or `rings` beside the jog),
+  `jog-bpm`, `tempo` (`edge`, `beside-jog` or `hidden`) and `header`, the
+  labelled buttons in each deck's header (`key-sync`, `beat-sync`,
+  `master`).
+- `[mixer] knobs` sets the mixer's knob rows from `trim`, `high`, `mid`,
+  `low` and `filter`.
+- Each `[[option]]` shows under **Settings › Appearance › Skins › Adjust
+  skin** while the layout shows: a `switch` for a `show` or a deck
+  switch, a `choice` (with `choices`) for a height, the sampler's slots or a
+  deck style. `controls` names what it sets, like `band.mic.show` or
+  `deck.pads`. openDJ keeps each DJ's choices with the layout.
+
+A layout only arranges parts openDJ already has, and holds no code. A
+misspelt or unknown name is a warning with its file and line, and the base
+layout fills in. Starting with **Shift** (safe start) skips skin layouts.
+The Circuit sample skin comes with one, Circuit Stage: copy it to see the
+file.
+
 ### Making a skin with an AI assistant
 
 [opendj.app/skins/llms.md](https://opendj.app/skins/llms.md) tells an AI
 assistant everything it needs to write a skin: the files, colors, icons,
-faces and fonts, and the rules a skin follows. Give it that file (or its
+faces, fonts and layouts, and the rules a skin follows. Give it that file (or its
 address) with a description or a picture of the look you want, then put
 the folder it writes in your Skins folder and check it with
 `opendj skin validate`.

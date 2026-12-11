@@ -221,9 +221,10 @@ impl Player {
     }
 
     /// The rows that act for a message key and `when`: of those whose
-    /// condition holds, the one with most terms (the last on a tie).
-    fn best(&self, k: (u8, u8), when: &str, continuous: Option<bool>) -> Option<&RowRt> {
-        let mut best: Option<&RowRt> = None;
+    /// condition holds, the one with most terms (the last on a tie); rows
+    /// with no condition all act.
+    fn best(&self, k: (u8, u8), when: &str, continuous: Option<bool>) -> Vec<&RowRt> {
+        let mut best: Vec<&RowRt> = Vec::new();
         for r in &self.rows {
             if r.key != k || r.when != when || continuous.is_some_and(|c| c != r.continuous) {
                 continue;
@@ -231,8 +232,11 @@ impl Player {
             if !self.holds(&r.condition) {
                 continue;
             }
-            if best.is_none_or(|b| r.terms >= b.terms) {
-                best = Some(r);
+            match best.first().map(|b| b.terms) {
+                None => best.push(r),
+                Some(t) if r.terms > t || (r.terms == t && t > 0) => best = vec![r],
+                Some(t) if r.terms == t => best.push(r),
+                Some(_) => {}
             }
         }
         best
@@ -248,7 +252,7 @@ impl Player {
             .collect();
         for (k, t) in due {
             self.long_done.insert(k);
-            if let Some(r) = self.best(k, "long", None) {
+            for r in self.best(k, "long", None) {
                 out.push(Acted {
                     at: t + LONG_PRESS,
                     midi: [k.0, k.1, 0x7F],
@@ -299,14 +303,17 @@ impl Player {
             return out;
         }
         // A fader or knob: every message is a move.
-        if let Some(r) = self.best(k, "press", Some(true)) {
-            out.push(Acted {
-                at,
-                midi: bytes,
-                when: "press".into(),
-                target: r.target.clone(),
-                action: r.action.clone(),
-            });
+        let moves = self.best(k, "press", Some(true));
+        if !moves.is_empty() {
+            for r in moves {
+                out.push(Acted {
+                    at,
+                    midi: bytes,
+                    when: "press".into(),
+                    target: r.target.clone(),
+                    action: r.action.clone(),
+                });
+            }
             return out;
         }
         let pressed = status & 0xF0 != 0x80 && value > 0;
@@ -332,7 +339,7 @@ impl Player {
             }
         }
         for when in whens {
-            if let Some(r) = self.best(k, when, Some(false)) {
+            for r in self.best(k, when, Some(false)) {
                 out.push(Acted {
                     at,
                     midi: bytes,

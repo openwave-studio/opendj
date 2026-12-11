@@ -14,11 +14,18 @@ pub const HELP: &str = "openDJ controller mapping tools
   opendj mapping validate <file…> [--device <file>]
       Checks device files and mappings (version 1 or 2, or Mixxx .midi.xml)
       against the spec. Exits 1 when a file has errors.
-  opendj mapping convert <file> [--to v2|mixxx] [--device <file>] [--out <file>]
+  opendj mapping convert <file> [--to v2|mixxx] [--device <file>] [--out <file>] [--keep-scripts]
+  opendj mapping convert <file…|folder> --out-dir <folder> [--to v2|mixxx] [--keep-scripts]
       Reads a VirtualDJ mapper, Traktor .tsi, rekordbox .csv, djay Pro
       .djayMidiMapping, Mixxx .midi.xml or openDJ mapping and writes it as a
       version 2 mapping (the default) or a Mixxx .midi.xml. With a device
-      file, rows get its control names. What didn't convert is listed.
+      file (given, named by the mapping, or one in a devices folder beside
+      it made from the same Mixxx file), rows get its control names. Script
+      handlers of a Mixxx mapping that only set one control become plain
+      bindings, checked by running both versions side by side
+      (--keep-scripts leaves them). What didn't convert is listed. Given a
+      folder or several files, converts each into --out-dir with the
+      scripts they use, and prints a table.
   opendj mapping test <mapping> <recording> [--device <file>]
       Plays recorded MIDI through the mapping and prints what each message
       does. A recording has one message per line, 'ms status data1 data2'
@@ -33,6 +40,8 @@ struct Args {
     device: Option<PathBuf>,
     to: Option<String>,
     out: Option<PathBuf>,
+    out_dir: Option<PathBuf>,
+    keep_scripts: bool,
 }
 
 fn parse(args: &[String]) -> Result<Args, String> {
@@ -41,6 +50,8 @@ fn parse(args: &[String]) -> Result<Args, String> {
         device: None,
         to: None,
         out: None,
+        out_dir: None,
+        keep_scripts: false,
     };
     let mut it = args.iter();
     while let Some(w) = it.next() {
@@ -53,6 +64,8 @@ fn parse(args: &[String]) -> Result<Args, String> {
             "--device" => a.device = Some(value("--device")?.into()),
             "--to" => a.to = Some(value("--to")?),
             "--out" => a.out = Some(value("--out")?.into()),
+            "--out-dir" => a.out_dir = Some(value("--out-dir")?.into()),
+            "--keep-scripts" => a.keep_scripts = true,
             f if f.starts_with("--") => return Err(format!("Unknown option {f}")),
             _ => a.plain.push(w.clone()),
         }
@@ -188,23 +201,96 @@ fn read_any(path: &Path) -> Result<(Mapping, Vec<String>), String> {
     Ok((m, notes))
 }
 
-fn convert(a: &Args, out: &mut impl Write, err: &mut impl Write) -> Result<i32, String> {
-    let [file] = a.plain.as_slice() else {
-        return Err(
-            "Usage: opendj mapping convert <file> [--to v2|mixxx] [--device <file>] [--out <file>]"
-                .into(),
-        );
-    };
-    let path = Path::new(file);
+/// What converting one file did, for the folder table.
+#[derive(Default)]
+struct Converted {
+    text: String,
+    notes: Vec<String>,
+    rows: usize,
+    scripted_before: usize,
+    scripted_after: usize,
+    named: usize,
+    scripts: Vec<String>,
+}
+
+/// The app's controls, made once (the engine creates them) and copied for
+/// every run of a mapping while lifting.
+fn controls_template() -> std::sync::Arc<opendj_control::ControlRegistry> {
+    let reg = opendj_control::ControlRegistry::new();
+    let engine = opendj_engine::engine::Engine::new(&reg, 44_100.0);
+    // Only its controls are wanted; it is never run.
+    std::mem::forget(engine);
+    reg
+}
+
+/// The bundled device file made from the Mixxx mapping at `path`: one in
+/// a `devices` folder beside it whose `mapping` is the file's name.
+fn device_beside(path: &Path) -> Option<Device> {
+    let name = path.file_name()?.to_str()?;
+    fn stem(s: &str) -> &str {
+        s.strip_suffix(".midi.xml")
+            .or_else(|| s.strip_suffix(".opendj-mapping"))
+            .unwrap_or(s)
+    }
+    let dir = path.parent()?.join("devices");
+    for e in std::fs::read_dir(dir).ok()?.flatten() {
+        let p = e.path();
+        if p.extension().and_then(|x| x.to_str()) != Some("opendj-device") {
+            continue;
+        }
+        let Ok(text) = std::fs::read_to_string(&p) else {
+            continue;
+        };
+        if !text.contains(stem(name)) {
+            continue;
+        }
+        if let Ok(d) = Device::from_json(&text) {
+            // Named as a Mixxx file, or as the version 2 file it became.
+            if d.extra.get("mapping").and_then(|v| v.as_str()).map(stem) == Some(stem(name)) {
+                return Some(d);
+            }
+        }
+    }
+    None
+}
+
+fn convert_one(
+    path: &Path,
+    a: &Args,
+    template: &mut Option<std::sync::Arc<opendj_control::ControlRegistry>>,
+) -> Result<Converted, String> {
     let (mut m, mut notes) = read_any(path)?;
+    let scripted = |m: &Mapping| m.rows.iter().filter(|r| r.js.is_some()).count();
+    let scripted_before = scripted(&m);
+    let is_mixxx = path
+        .to_str()
+        .is_some_and(|p| p.to_ascii_lowercase().ends_with(".midi.xml"));
+    if is_mixxx && !a.keep_scripts && scripted_before > 0 {
+        let runtime = opendj_controllers::Mapping::load(path)?;
+        let t = template.get_or_insert_with(controls_template).clone();
+        let report = opendj_controllers::lift::lift(&runtime, &|| {
+            opendj_controllers::lift::copy_registry(&t)
+        });
+        let n = opendj_controllers::lift::apply_to_v2(&mut m, &report.lifted);
+        if n > 0 {
+            notes.push(format!(
+                "{n} script rows became plain bindings (checked against the scripts)."
+            ));
+        }
+    }
     let device = match &a.device {
         Some(d) => Some(read_device(d)?),
-        None => device_for(&m, path, &None).ok().flatten(),
+        None => match device_for(&m, path, &None).ok().flatten() {
+            Some(d) => Some(d),
+            None if is_mixxx => device_beside(path),
+            None => None,
+        },
     };
+    let mut named = 0;
     if let (Some(d), None) = (&device, &m.device) {
-        let n = opendj_mapping::upgrade::name_controls(&mut m, d);
+        named = opendj_mapping::upgrade::name_controls(&mut m, d);
         notes.push(format!(
-            "{n} rows, lights and modifiers got {}'s control names.",
+            "{named} rows, lights and modifiers got {}'s control names.",
             d.name
         ));
     }
@@ -217,19 +303,122 @@ fn convert(a: &Args, out: &mut impl Write, err: &mut impl Write) -> Result<i32, 
         }
         other => return Err(format!("--to {other}: use v2 or mixxx")),
     };
+    Ok(Converted {
+        text,
+        notes,
+        rows: m.rows.len(),
+        scripted_before,
+        scripted_after: scripted(&m),
+        named,
+        scripts: m.scripts.iter().map(|s| s.file.clone()).collect(),
+    })
+}
+
+fn convert(a: &Args, out: &mut impl Write, err: &mut impl Write) -> Result<i32, String> {
+    let many = a.plain.len() > 1 || a.plain.first().is_some_and(|p| Path::new(p).is_dir());
+    if a.plain.is_empty() || (many && a.out_dir.is_none()) {
+        return Err(
+            "Usage: opendj mapping convert <file> [--to v2|mixxx] [--device <file>] [--out <file>]\n   or: opendj mapping convert <file…|folder> --out-dir <folder>"
+                .into(),
+        );
+    }
+    let mut template = None;
+    if many || a.out_dir.is_some() {
+        return convert_many(a, &mut template, out);
+    }
+    let c = convert_one(Path::new(&a.plain[0]), a, &mut template)?;
     match &a.out {
-        Some(p) => std::fs::write(p, &text).map_err(|e| format!("{}: {e}", p.display()))?,
+        Some(p) => std::fs::write(p, &c.text).map_err(|e| format!("{}: {e}", p.display()))?,
         None => {
-            let _ = write!(out, "{text}");
+            let _ = write!(out, "{}", c.text);
         }
     }
-    if !notes.is_empty() {
-        let _ = writeln!(err, "Not converted or changed ({}):", notes.len());
-        for n in &notes {
+    if !c.notes.is_empty() {
+        let _ = writeln!(err, "Not converted or changed ({}):", c.notes.len());
+        for n in &c.notes {
             let _ = writeln!(err, "  {n}");
         }
     }
     Ok(0)
+}
+
+/// Converts every mapping given (a folder's `.midi.xml` files) into
+/// `--out-dir`, copying the scripts they use, and prints a table.
+fn convert_many(
+    a: &Args,
+    template: &mut Option<std::sync::Arc<opendj_control::ControlRegistry>>,
+    out: &mut impl Write,
+) -> Result<i32, String> {
+    let dir = a.out_dir.clone().unwrap_or_default();
+    std::fs::create_dir_all(&dir).map_err(|e| format!("{}: {e}", dir.display()))?;
+    let mut files = Vec::new();
+    for p in &a.plain {
+        let p = PathBuf::from(p);
+        if p.is_dir() {
+            let mut found: Vec<_> = std::fs::read_dir(&p)
+                .map_err(|e| format!("{}: {e}", p.display()))?
+                .flatten()
+                .map(|e| e.path())
+                .filter(|f| {
+                    f.to_str()
+                        .is_some_and(|s| s.to_ascii_lowercase().ends_with(".midi.xml"))
+                })
+                .collect();
+            found.sort();
+            files.extend(found);
+        } else {
+            files.push(p);
+        }
+    }
+    let ext = if a.to.as_deref() == Some("mixxx") {
+        "midi.xml"
+    } else {
+        "opendj-mapping"
+    };
+    let (mut rows, mut before, mut after, mut failed) = (0, 0, 0, 0);
+    let _ = writeln!(
+        out,
+        "{:<48} {:>5} {:>14} {:>6}",
+        "File", "Rows", "Script rows", "Named"
+    );
+    for f in &files {
+        let name = f.file_name().and_then(|n| n.to_str()).unwrap_or_default();
+        let c = match convert_one(f, a, template) {
+            Ok(c) => c,
+            Err(e) => {
+                failed += 1;
+                let _ = writeln!(out, "{name:<48} error: {e}");
+                continue;
+            }
+        };
+        let stem = name
+            .strip_suffix(".midi.xml")
+            .or_else(|| name.rsplit_once('.').map(|(s, _)| s))
+            .unwrap_or(name);
+        let target = dir.join(format!("{stem}.{ext}"));
+        std::fs::write(&target, &c.text).map_err(|e| format!("{}: {e}", target.display()))?;
+        for s in &c.scripts {
+            let (from, to) = (f.with_file_name(s), dir.join(s));
+            if from.exists() && !to.exists() && from != to {
+                let _ = std::fs::copy(&from, &to);
+            }
+        }
+        rows += c.rows;
+        before += c.scripted_before;
+        after += c.scripted_after;
+        let _ = writeln!(
+            out,
+            "{name:<48} {:>5} {:>6} -> {:>5} {:>6}",
+            c.rows, c.scripted_before, c.scripted_after, c.named
+        );
+    }
+    let _ = writeln!(
+        out,
+        "\n{} files, {failed} failed: {rows} rows, script rows {before} -> {after} ({} lifted).",
+        files.len(),
+        before - after
+    );
+    Ok(if failed > 0 { 1 } else { 0 })
 }
 
 fn test(a: &Args, out: &mut impl Write, err: &mut impl Write) -> Result<i32, String> {
@@ -287,17 +476,26 @@ mod tests {
     #[test]
     fn converts_a_mixxx_mapping_and_tests_it() {
         let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../res/controllers");
-        let xml = std::fs::read_dir(&root)
-            .unwrap()
-            .flatten()
-            .map(|e| e.path())
-            .find(|p| {
-                p.to_string_lossy().contains("DDJ-FLX4")
-                    && p.to_string_lossy().ends_with(".midi.xml")
-            })
-            .unwrap();
         let tmp = std::env::temp_dir().join(format!("opendj-mapping-cli-{}", std::process::id()));
-        std::fs::create_dir_all(&tmp).unwrap();
+        // The FLX4's Mixxx file as it was before it moved to version 2,
+        // with the device file beside it as the bundled ones sit.
+        let src = tmp.join("mixxx");
+        std::fs::create_dir_all(src.join("devices")).unwrap();
+        let xml = src.join("Pioneer-DDJ-FLX4.midi.xml");
+        std::fs::copy(
+            Path::new(env!("CARGO_MANIFEST_DIR"))
+                .join("../controllers/tests/fixtures/Pioneer-DDJ-FLX4.midi.xml"),
+            &xml,
+        )
+        .unwrap();
+        std::fs::copy(
+            root.join("devices/Pioneer DDJ-FLX4.opendj-device"),
+            src.join("devices/Pioneer DDJ-FLX4.opendj-device"),
+        )
+        .unwrap();
+        for script in ["Pioneer-DDJ-FLX4-script.js", "common-controller-scripts.js"] {
+            std::fs::copy(root.join(script), src.join(script)).unwrap();
+        }
         let v2 = tmp.join("flx4.opendj-mapping");
         let (mut out, mut err) = (Vec::new(), Vec::new());
         let a = args(&[xml.to_str().unwrap(), "--out", v2.to_str().unwrap()]);
@@ -311,14 +509,29 @@ mod tests {
         assert!(String::from_utf8(xml_out)
             .unwrap()
             .contains("<MixxxControllerPreset"));
+        // The bundled device file gave the rows control names; `test`
+        // finds it in a devices folder beside the mapping.
+        let device = device_beside(&xml).expect("the FLX4 device file");
+        assert_eq!(m.device.as_deref(), Some(device.name.as_str()));
+        let devices = tmp.join("devices");
+        std::fs::create_dir_all(&devices).unwrap();
+        std::fs::copy(
+            root.join("devices/Pioneer DDJ-FLX4.opendj-device"),
+            devices.join("Pioneer DDJ-FLX4.opendj-device"),
+        )
+        .unwrap();
         // Play a press of the first bound row's message.
-        let row = m
+        let midi = m
             .rows
             .iter()
-            .find(|r| r.bind.is_some() && r.midi.as_deref().is_some_and(|t| t.starts_with('9')))
+            .filter(|r| r.bind.is_some())
+            .find_map(|r| {
+                let c = device.controls.get(r.control.as_deref()?)?;
+                c.midi.clone().filter(|t| t.starts_with('9'))
+            })
             .unwrap();
         let rec = tmp.join("rec.txt");
-        std::fs::write(&rec, format!("0 {} 7F\n", row.midi.as_deref().unwrap())).unwrap();
+        std::fs::write(&rec, format!("0 {midi} 7F\n")).unwrap();
         let a = args(&[v2.to_str().unwrap(), rec.to_str().unwrap()]);
         let mut played = Vec::new();
         assert_eq!(test(&a, &mut played, &mut err).unwrap(), 0);
