@@ -227,6 +227,11 @@ fn controls_template() -> std::sync::Arc<opendj_control::ControlRegistry> {
 /// a `devices` folder beside it whose `mapping` is the file's name.
 fn device_beside(path: &Path) -> Option<Device> {
     let name = path.file_name()?.to_str()?;
+    fn stem(s: &str) -> &str {
+        s.strip_suffix(".midi.xml")
+            .or_else(|| s.strip_suffix(".opendj-mapping"))
+            .unwrap_or(s)
+    }
     let dir = path.parent()?.join("devices");
     for e in std::fs::read_dir(dir).ok()?.flatten() {
         let p = e.path();
@@ -236,11 +241,12 @@ fn device_beside(path: &Path) -> Option<Device> {
         let Ok(text) = std::fs::read_to_string(&p) else {
             continue;
         };
-        if !text.contains(name) {
+        if !text.contains(stem(name)) {
             continue;
         }
         if let Ok(d) = Device::from_json(&text) {
-            if d.extra.get("mapping").and_then(|v| v.as_str()) == Some(name) {
+            // Named as a Mixxx file, or as the version 2 file it became.
+            if d.extra.get("mapping").and_then(|v| v.as_str()).map(stem) == Some(stem(name)) {
                 return Some(d);
             }
         }
@@ -470,17 +476,26 @@ mod tests {
     #[test]
     fn converts_a_mixxx_mapping_and_tests_it() {
         let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../res/controllers");
-        let xml = std::fs::read_dir(&root)
-            .unwrap()
-            .flatten()
-            .map(|e| e.path())
-            .find(|p| {
-                p.to_string_lossy().contains("DDJ-FLX4")
-                    && p.to_string_lossy().ends_with(".midi.xml")
-            })
-            .unwrap();
         let tmp = std::env::temp_dir().join(format!("opendj-mapping-cli-{}", std::process::id()));
-        std::fs::create_dir_all(&tmp).unwrap();
+        // The FLX4's Mixxx file as it was before it moved to version 2,
+        // with the device file beside it as the bundled ones sit.
+        let src = tmp.join("mixxx");
+        std::fs::create_dir_all(src.join("devices")).unwrap();
+        let xml = src.join("Pioneer-DDJ-FLX4.midi.xml");
+        std::fs::copy(
+            Path::new(env!("CARGO_MANIFEST_DIR"))
+                .join("../controllers/tests/fixtures/Pioneer-DDJ-FLX4.midi.xml"),
+            &xml,
+        )
+        .unwrap();
+        std::fs::copy(
+            root.join("devices/Pioneer DDJ-FLX4.opendj-device"),
+            src.join("devices/Pioneer DDJ-FLX4.opendj-device"),
+        )
+        .unwrap();
+        for script in ["Pioneer-DDJ-FLX4-script.js", "common-controller-scripts.js"] {
+            std::fs::copy(root.join(script), src.join(script)).unwrap();
+        }
         let v2 = tmp.join("flx4.opendj-mapping");
         let (mut out, mut err) = (Vec::new(), Vec::new());
         let a = args(&[xml.to_str().unwrap(), "--out", v2.to_str().unwrap()]);
