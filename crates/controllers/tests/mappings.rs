@@ -1172,7 +1172,7 @@ fn mixtrack_platinum_fx_screens() {
 /// controls Mixxx later dropped, which openDJ keeps for it.
 #[test]
 fn numark_v7_reaches_its_old_controls() {
-    let (reg, mut c) = load("Numark V7.midi.xml");
+    let (reg, mut c) = load("Numark V7.opendj-mapping");
     settle(&mut c, 4000);
     let press = |c: &mut Controller, note: u8| {
         c.receive(&[0x90, note, 0x7F]);
@@ -1237,10 +1237,10 @@ fn pioneer_pads_play_slicer_and_freeze_tabs() {
         "Pioneer-DDJ-FLX2.opendj-mapping",
         "Pioneer-DDJ-800.opendj-mapping",
         "Pioneer-DDJ-FLX6.opendj-mapping",
-        "Pioneer-DDJ-FLX10.midi.xml",
+        "Pioneer-DDJ-FLX10.opendj-mapping",
         "Pioneer-DDJ-GRV6.opendj-mapping",
-        "Pioneer-DDJ-1000.midi.xml",
-        "Pioneer-DDJ-REV5.midi.xml",
+        "Pioneer-DDJ-1000.opendj-mapping",
+        "Pioneer-DDJ-REV5.opendj-mapping",
     ] {
         let (reg, mut c) = load(file);
         settle(&mut c, 50);
@@ -1917,8 +1917,8 @@ fn ddj_rx_family_sound_color_fx() {
 #[test]
 fn xdj_r1_and_rr_pitch_color_fx() {
     for (file, msg) in [
-        ("Pioneer-XDJ-R1.midi.xml", [0x94, 0x4F, 0x7F]),
-        ("Pioneer-XDJ-RR.midi.xml", [0xB4, 0x56, 0x7F]),
+        ("Pioneer-XDJ-R1.opendj-mapping", [0x94, 0x4F, 0x7F]),
+        ("Pioneer-XDJ-RR.opendj-mapping", [0xB4, 0x56, 0x7F]),
     ] {
         let (reg, mut c) = load(file);
         settle(&mut c, 50);
@@ -2137,7 +2137,7 @@ fn xdj_az_decks_mixer_pads_and_beat_fx() {
 
 #[test]
 fn opus_quad_decks_hot_cues_mixer_and_jog_rings() {
-    let (reg, mut c) = load("Pioneer-OPUS-QUAD.midi.xml");
+    let (reg, mut c) = load("Pioneer-OPUS-QUAD.opendj-mapping");
     settle(&mut c, 50);
     c.take_output();
 
@@ -2236,7 +2236,7 @@ fn opus_quad_decks_hot_cues_mixer_and_jog_rings() {
 
 #[test]
 fn ddj_flx10_decks_mixer_fx_and_displays() {
-    let (reg, mut c) = load("Pioneer-DDJ-FLX10.midi.xml");
+    let (reg, mut c) = load("Pioneer-DDJ-FLX10.opendj-mapping");
     settle(&mut c, 50);
     let out = c.take_output();
     assert!(
@@ -2358,7 +2358,7 @@ fn ddj_flx10_decks_mixer_fx_and_displays() {
 
 #[test]
 fn ddj_flx10_pad_colours_lights_and_jog_scale() {
-    let (reg, mut c) = load("Pioneer-DDJ-FLX10.midi.xml");
+    let (reg, mut c) = load("Pioneer-DDJ-FLX10.opendj-mapping");
     settle(&mut c, 50);
     c.take_output();
 
@@ -2428,7 +2428,7 @@ fn ddj_flx10_pad_colours_lights_and_jog_scale() {
 
 #[test]
 fn ddj_flx10_browse_loops_deck_select_and_search() {
-    let (reg, mut c) = load("Pioneer-DDJ-FLX10.midi.xml");
+    let (reg, mut c) = load("Pioneer-DDJ-FLX10.opendj-mapping");
     settle(&mut c, 50);
 
     // BROWSE press (sent as LOAD for the side's deck): in the folders it
@@ -2502,7 +2502,7 @@ fn ddj_flx10_browse_loops_deck_select_and_search() {
 /// deck's channel.
 #[test]
 fn ddj_1000_decks_buttons_and_jog_displays() {
-    let (reg, mut c) = load("Pioneer-DDJ-1000.midi.xml");
+    let (reg, mut c) = load("Pioneer-DDJ-1000.opendj-mapping");
     settle(&mut c, 50);
     let out = c.take_output();
     assert!(
@@ -2711,7 +2711,7 @@ fn djm_club_mixers_follow_faders_and_input_select() {
     assert_eq!(get(&reg, "[Channel1]", "orientation"), 1.0);
 
     // The euphonia's rotary volumes.
-    let (reg, mut c) = load("AlphaTheta-euphonia.midi.xml");
+    let (reg, mut c) = load("AlphaTheta-euphonia.opendj-mapping");
     c.receive(&[0xB0, 0x11, 0x7F]);
     assert_eq!(get(&reg, "[Channel1]", "volume"), 1.0);
     c.receive(&[0x90, 0x33, 0x7F]);
@@ -2817,7 +2817,7 @@ fn djm_t1_and_plx_crss12_decks_and_pads() {
     assert_eq!(c.errors(), Vec::<String>::new());
 
     // The PLX-CRSS12 set to deck 2: pads on channel 9.
-    let (reg, mut c) = load("Pioneer-PLX-CRSS12.midi.xml");
+    let (reg, mut c) = load("Pioneer-PLX-CRSS12.opendj-mapping");
     c.receive(&[0x98, 0x07, 0x7F]);
     assert_eq!(get(&reg, "[Channel2]", "hotcue_8_activate"), 1.0);
     c.receive(&[0x98, 0x07, 0x00]);
@@ -2939,7 +2939,7 @@ fn ddj_flx2_decks_mixer_and_pad_modes() {
 /// openDJ's DDJ-REV5 mapping: the DDJ-FLX6's, moved to the REV5's messages.
 #[test]
 fn ddj_rev5_four_decks() {
-    let file = "Pioneer-DDJ-REV5.midi.xml";
+    let file = "Pioneer-DDJ-REV5.opendj-mapping";
     let (reg, mut c) = load(file);
     settle(&mut c, 50);
     pioneer_deck_basics(
@@ -3064,15 +3064,45 @@ type AllInOne = (&'static str, u8, (u8, u8), (u8, u8));
 #[test]
 fn pioneer_all_in_ones_play_mix_and_run_every_control() {
     let units: [AllInOne; 8] = [
-        ("Pioneer-XDJ-RX.midi.xml", 0x00, (0xB4, 0x11), (0x90, 0x18)),
-        ("Pioneer-XDJ-RX2.midi.xml", 0x00, (0xB4, 0x11), (0x95, 0x00)),
-        ("Pioneer-XDJ-RR.midi.xml", 0x00, (0xB4, 0x11), (0x95, 0x00)),
-        ("Pioneer-XDJ-XZ.midi.xml", 0x00, (0xB4, 0x11), (0x95, 0x00)),
-        ("Pioneer-XDJ-AERO.midi.xml", 0x0B, (0xB6, 0x13), (0, 0)),
-        ("Pioneer-XDJ-R1.midi.xml", 0x0B, (0xB6, 0x13), (0, 0)),
-        ("Pioneer-XDJ-AN.midi.xml", 0x00, (0xB4, 0x11), (0x95, 0x00)),
         (
-            "AlphaTheta-OMNIS-DUO.midi.xml",
+            "Pioneer-XDJ-RX.opendj-mapping",
+            0x00,
+            (0xB4, 0x11),
+            (0x90, 0x18),
+        ),
+        (
+            "Pioneer-XDJ-RX2.opendj-mapping",
+            0x00,
+            (0xB4, 0x11),
+            (0x95, 0x00),
+        ),
+        (
+            "Pioneer-XDJ-RR.opendj-mapping",
+            0x00,
+            (0xB4, 0x11),
+            (0x95, 0x00),
+        ),
+        (
+            "Pioneer-XDJ-XZ.opendj-mapping",
+            0x00,
+            (0xB4, 0x11),
+            (0x95, 0x00),
+        ),
+        (
+            "Pioneer-XDJ-AERO.opendj-mapping",
+            0x0B,
+            (0xB6, 0x13),
+            (0, 0),
+        ),
+        ("Pioneer-XDJ-R1.opendj-mapping", 0x0B, (0xB6, 0x13), (0, 0)),
+        (
+            "Pioneer-XDJ-AN.opendj-mapping",
+            0x00,
+            (0xB4, 0x11),
+            (0x95, 0x00),
+        ),
+        (
+            "AlphaTheta-OMNIS-DUO.opendj-mapping",
             0x00,
             (0xB4, 0x11),
             (0x95, 0x00),
@@ -3117,7 +3147,7 @@ fn pioneer_all_in_ones_play_mix_and_run_every_control() {
 
 #[test]
 fn omnis_duo_hands_its_mixer_to_opendj() {
-    let (_reg, mut c) = load("AlphaTheta-OMNIS-DUO.midi.xml");
+    let (_reg, mut c) = load("AlphaTheta-OMNIS-DUO.opendj-mapping");
     let out = c.take_output();
     assert!(
         out.iter().any(|m| m[..] == [0xB4, 0x65, 0x00]),
@@ -3133,7 +3163,7 @@ fn omnis_duo_hands_its_mixer_to_opendj() {
 
 #[test]
 fn xdj_xz_jog_displays_and_load_lights() {
-    let (reg, mut c) = load("Pioneer-XDJ-XZ.midi.xml");
+    let (reg, mut c) = load("Pioneer-XDJ-XZ.opendj-mapping");
     settle(&mut c, 50);
     c.take_output();
     reg.get("[Channel3]", "track_loaded").unwrap().set(1.0);
@@ -3162,7 +3192,7 @@ fn xdj_xz_jog_displays_and_load_lights() {
 
 #[test]
 fn xdj_aero_deck_fx_runs_an_effect_unit_per_deck() {
-    let (reg, mut c) = load("Pioneer-XDJ-AERO.midi.xml");
+    let (reg, mut c) = load("Pioneer-XDJ-AERO.opendj-mapping");
     let fx1 = "[EffectRack1_EffectUnit1_Effect1]";
     let fx2 = "[EffectRack1_EffectUnit2_Effect1]";
     // FX 1 ECHO (94 48) loads the echo and turns it on; pressing it again
@@ -3239,7 +3269,7 @@ fn numark_ns4fx_second_pad_mode_on_every_deck() {
 /// built-in mapping): pad modes, the FILTER knob and the pads' second notes.
 #[test]
 fn numark_party_mix_mkii_notes() {
-    let (reg, mut c) = load("Numark-Party-Mix-MKII.midi.xml");
+    let (reg, mut c) = load("Numark-Party-Mix-MKII.opendj-mapping");
     settle(&mut c, 50);
     // FILTER turns the deck's quick effect.
     for v in (0..=0x40u8).rev() {
@@ -3286,8 +3316,8 @@ fn denon_mappings_take_every_message_cleanly() {
 fn pitch_bend_reaches_its_binding_at_any_value() {
     for (file, status, group) in [
         ("Denon-MC6000MK2.opendj-mapping", 0xE0u8, "[Channel1]"),
-        ("Denon MC3000.midi.xml", 0xE0, "[Channel1]"),
-        ("Denon DN SC2000.midi.xml", 0xE1, "[Channel2]"),
+        ("Denon MC3000.opendj-mapping", 0xE0, "[Channel1]"),
+        ("Denon DN SC2000.opendj-mapping", 0xE1, "[Channel2]"),
     ] {
         let (reg, mut c) = load(file);
         settle(&mut c, 20);
@@ -3403,7 +3433,7 @@ fn hercules_inpulse_300_mk2_buttons() {
 /// NEURAL MIX pads solo a stem, and loops and samplers follow the pads.
 #[test]
 fn hercules_mix_ultra_neural_mix_and_pads() {
-    let (reg, mut c) = load("Hercules DJControl Mix Ultra.midi.xml");
+    let (reg, mut c) = load("Hercules DJControl Mix Ultra.opendj-mapping");
     settle(&mut c, 50);
     let press = |c: &mut Controller, s: u8, n: u8| {
         c.receive(&[s, n, 0x7F]);

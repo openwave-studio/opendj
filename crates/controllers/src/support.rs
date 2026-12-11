@@ -91,7 +91,7 @@ mod tests {
             status("Pioneer-DDJ-400.opendj-mapping"),
             Some(Status::Supported)
         );
-        assert_eq!(status("Numark V7.midi.xml"), Some(Status::Beta));
+        assert_eq!(status("Numark V7.opendj-mapping"), Some(Status::Beta));
         assert_eq!(status("Akai MPD24.midi.xml"), None);
     }
 

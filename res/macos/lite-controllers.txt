@@ -13,8 +13,8 @@
 # crates/controllers/tests/lite.rs checks this list.
 Allen and Heath Xone K2 - 2 Decks.opendj-mapping
 Allen and Heath Xone K2 - Mixer.opendj-mapping
-AlphaTheta-euphonia.midi.xml
-Hercules DJControl Mix Ultra.midi.xml
+AlphaTheta-euphonia.opendj-mapping
+Hercules DJControl Mix Ultra.opendj-mapping
 Hercules-DJControl-Mix-Ultra-scripts.js
 Pioneer-DDJ-ERGO.opendj-mapping
 Pioneer-DDJ-WeGO-script.js
@@ -26,16 +26,16 @@ Pioneer-DJM-250MK2.opendj-mapping
 Pioneer-DJM-450.opendj-mapping
 Pioneer-DJM-750MK2.opendj-mapping
 Pioneer-DJM-900NXS2.opendj-mapping
-Pioneer-DJM-A9.midi.xml
+Pioneer-DJM-A9.opendj-mapping
 Pioneer-DJM-S11.opendj-mapping
 Pioneer-DJM-S7.opendj-mapping
 Pioneer-DJM-S9.opendj-mapping
 Pioneer-DJM-T1.opendj-mapping
 Pioneer-DJM-TOUR1.opendj-mapping
-Pioneer-DJM-V10.midi.xml
+Pioneer-DJM-V10.opendj-mapping
 Pioneer-DJM-V5.opendj-mapping
 Pioneer-DJM-script.js
-Pioneer-PLX-CRSS12.midi.xml
+Pioneer-PLX-CRSS12.opendj-mapping
 Reloop Beatmix.opendj-mapping
 Reloop Beatpad 2.opendj-mapping
 Reloop Buddy.opendj-mapping

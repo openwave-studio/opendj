@@ -169,7 +169,8 @@ def v2_info(path):
         midi = light.get("midi") or ((device.get(light.get("control")) or {}).get("light") or {}).get("midi")
         if midi:
             lit.add(" ".join(midi.split()[:2]))
-    return data.get("name"), ctl.get("category"), [], lit
+    name = re.sub(r"\s*-\s*Mixxx Mapping$", "", (data.get("name") or "").strip())
+    return name, ctl.get("category"), [], lit
 
 
 def mixxx_info(path):
