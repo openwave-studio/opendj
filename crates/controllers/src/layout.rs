@@ -349,14 +349,14 @@ mod tests {
     #[test]
     fn layouts_parse_and_find_controls() {
         for file in [
-            "Pioneer-DDJ-FLX4.midi.xml",
+            "Pioneer-DDJ-FLX4.opendj-mapping",
             "Allen and Heath Xone K2.midi.xml",
-            "DJ TechTools MIDI Fighter Twister.midi.xml",
+            "DJ TechTools MIDI Fighter Twister.opendj-mapping",
         ] {
             let l = Layout::for_file(file).unwrap_or_else(|| panic!("{file}"));
             assert!(!l.parts.is_empty());
         }
-        let flx = Layout::for_file("Pioneer-DDJ-FLX4.midi.xml").unwrap();
+        let flx = Layout::for_file("Pioneer-DDJ-FLX4.opendj-mapping").unwrap();
         let (p, m) = flx.find(0x90, 0x0E).unwrap();
         assert_eq!(
             (p.label.as_str(), m.layer.as_str()),

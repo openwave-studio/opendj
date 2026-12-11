@@ -12,6 +12,7 @@ import { Theme } from "theme.slint";
 import { SwitchPill } from "pills.slint";
 import { TipWatch, Controls } from "controls.slint";
 import { Icons } from "icons.slint";
+import { ScrollView } from "scroll.slint";
 
 export struct SessionTrack {
     name: string,
@@ -122,6 +123,26 @@ export global SessionUi {
     in property <bool> open;
     in property <bool> loading;
     in property <bool> playing;
+    // The Session bar: the tempo it follows ("124.00"), where it is
+    // ("12.3.1", bar.beat.sixteenth), the beat in the bar (0 to 3), its
+    // key ("A Minor"), launch quantize ("1 Bar") and a clip recording.
+    in property <string> tempo-text: "120.00";
+    in property <string> position-text: "1.1.1";
+    in property <int> beat-in-bar;
+    in property <string> key-text: "C Major";
+    in property <[string]> key-roots;
+    in property <[string]> key-scales;
+    in property <int> key-root;
+    in property <int> key-scale;
+    in property <string> quantize-text: "1 Bar";
+    in property <[string]> quantize-options: ["1 Bar", "1/4", "None"];
+    in property <bool> recording;
+    callback transport-play();
+    callback transport-stop();
+    callback transport-record();
+    callback pick-key-root(root: int);
+    callback pick-key-scale(scale: int);
+    callback pick-quantize(index: int);
     // On for the first half of each beat: queued clips blink with it.
     in property <bool> blink;
     in property <string> name;
@@ -2150,6 +2171,232 @@ export component SessionTrackFace inherits Rectangle {
                         }
                     }
                 }
+            }
+        }
+    }
+}
+
+// A box on the Session bar: a dim label, its value and, for a menu, an
+// arrow.
+component BarBox inherits Rectangle {
+    in property <string> label;
+    in property <string> value;
+    in property <bool> menu;
+    in property <bool> big;
+    out property <bool> hovered: bta.has-hover;
+    callback clicked();
+    width: row.preferred-width;
+    height: 24px;
+    border-radius: Theme.corner(5px);
+    border-width: 1px;
+    border-color: menu && bta.has-hover ? Theme.lilac.with-alpha(0.55) : Theme.border;
+    background: menu && bta.has-hover ? Theme.n-ffffff10 : transparent;
+    bta := TouchArea {
+        enabled: menu;
+        mouse-cursor: menu ? pointer : default;
+        clicked => { root.clicked(); }
+    }
+    row := HorizontalLayout {
+        padding-left: 8px;
+        padding-right: 8px;
+        spacing: 5px;
+        if label != "": Text { text: label; color: Theme.text-dim; font-size: 11px; vertical-alignment: center; }
+        Text { text: value; color: Theme.text; font-size: big ? 13px : 11px; font-weight: big ? 600 : 400; vertical-alignment: center; }
+        if menu: Text { text: "▼"; color: Theme.text-dim; font-size: 8px; vertical-alignment: center; }
+    }
+}
+
+// A transport button on the Session bar.
+component BarButton inherits Rectangle {
+    in property <string> glyph;
+    in property <color> tint;
+    in property <bool> on;
+    in property <string> tip;
+    callback clicked();
+    width: 28px;
+    height: 24px;
+    border-radius: Theme.corner(5px);
+    background: on ? tint.with-alpha(0.25) : tta.has-hover ? Theme.n-38373d : Theme.control;
+    Text { text: glyph; color: tint; font-size: 11px; }
+    tta := TouchArea { mouse-cursor: pointer; clicked => { root.clicked(); } }
+    TipWatch { hovered: tta.has-hover; pressed: tta.pressed; title: tip; }
+}
+
+// A line in one of the Session bar's menus.
+component BarMenuItem inherits Rectangle {
+    in property <string> text;
+    in property <bool> current;
+    callback clicked();
+    height: 22px;
+    border-radius: Theme.corner(4px);
+    background: mta.has-hover ? Theme.selection : current ? Theme.n-ffffff10 : transparent;
+    Text {
+        x: 8px;
+        text: root.text;
+        color: mta.has-hover ? Theme.on-row-selection : current ? Theme.lilac-text : Theme.text;
+        font-size: 11px;
+        vertical-alignment: center;
+    }
+    mta := TouchArea { mouse-cursor: pointer; clicked => { root.clicked(); } }
+}
+
+component BarMenuBackground inherits Rectangle {
+    background: Theme.panel-raised;
+    border-radius: Theme.radius;
+    border-width: 1px;
+    border-color: Theme.border;
+    drop-shadow-blur: 10px;
+    drop-shadow-color: Theme.s-00000080;
+}
+
+// The Session bar over the Session: its set menu, the tempo it follows
+// (the master deck's), its key, launch quantize, play, stop and record,
+// where it is, and the Session | Arrange switch.
+export component SessionBar inherits HorizontalLayout {
+    spacing: 8px;
+    alignment: stretch;
+    VerticalLayout { alignment: center; SessionMenu {} }
+    Rectangle { width: 1px; Rectangle { height: 20px; background: Theme.border; } }
+    VerticalLayout {
+        alignment: center;
+        BarBox {
+            label: "BPM";
+            value: SessionUi.tempo-text;
+            big: true;
+        }
+    }
+    VerticalLayout {
+        alignment: center;
+        HorizontalLayout {
+            spacing: 0px;
+            Rectangle {
+                width: tempo-label.preferred-width + 8px;
+                height: 14px;
+                border-radius: Theme.corner(3px);
+                border-width: 1px;
+                border-color: Theme.lilac.with-alpha(0.6);
+                tempo-label := Text { text: "MASTER"; color: Theme.lilac-text; font-size: 9px; font-weight: 700; }
+                tempo-ta := TouchArea { }
+                TipWatch { hovered: tempo-ta.has-hover; pressed: tempo-ta.pressed; title: "Follows the master deck"; }
+            }
+        }
+    }
+    VerticalLayout {
+        alignment: center;
+        key-box := BarBox {
+            label: "Key";
+            value: SessionUi.key-text;
+            menu: true;
+            clicked => { key-menu.show(); }
+            key-menu := PopupWindow {
+                x: 0;
+                y: parent.height + 4px;
+                width: 260px;
+                BarMenuBackground { }
+                VerticalLayout {
+                    padding: 5px;
+                    spacing: 4px;
+                    // The twelve roots, six to a line.
+                    Rectangle {
+                        height: 46px;
+                        for r[i] in SessionUi.key-roots: Rectangle {
+                            x: mod(i, 6) * 42px;
+                            y: floor(i / 6) * 24px;
+                            width: 40px;
+                            height: 22px;
+                            border-radius: Theme.corner(4px);
+                            background: i == SessionUi.key-root ? Theme.selection : rta.has-hover ? Theme.n-38373d : Theme.control;
+                            Text { text: r; color: i == SessionUi.key-root ? Theme.on-row-selection : Theme.text; font-size: 11px; }
+                            rta := TouchArea { mouse-cursor: pointer; clicked => { SessionUi.pick-key-root(i); } }
+                        }
+                    }
+                    Rectangle { height: 1px; background: Theme.border; }
+                    ScrollView {
+                        height: 220px;
+                        VerticalLayout {
+                            alignment: start;
+                            for sc[i] in SessionUi.key-scales: BarMenuItem {
+                                text: sc;
+                                current: i == SessionUi.key-scale;
+                                clicked => { SessionUi.pick-key-scale(i); }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    VerticalLayout {
+        alignment: center;
+        BarBox {
+            label: "Quantize";
+            value: SessionUi.quantize-text;
+            menu: true;
+            clicked => { q-menu.show(); }
+            q-menu := PopupWindow {
+                x: 0;
+                y: parent.height + 4px;
+                width: 120px;
+                BarMenuBackground { }
+                VerticalLayout {
+                    padding: 5px;
+                    for q[i] in SessionUi.quantize-options: BarMenuItem {
+                        text: q;
+                        current: q == SessionUi.quantize-text;
+                        clicked => { SessionUi.pick-quantize(i); }
+                    }
+                }
+            }
+        }
+    }
+    Rectangle { width: 1px; Rectangle { height: 20px; background: Theme.border; } }
+    VerticalLayout {
+        alignment: center;
+        HorizontalLayout {
+            spacing: 4px;
+            BarButton { glyph: "▶"; tint: Theme.stage-ready; on: SessionUi.playing; tip: "Play the Session"; clicked => { SessionUi.transport-play(); } }
+            BarButton { glyph: "■"; tint: Theme.text; tip: "Stop the Session"; clicked => { SessionUi.transport-stop(); } }
+            BarButton { glyph: "●"; tint: Theme.c-ff453a; on: SessionUi.recording; tip: "Record a clip"; clicked => { SessionUi.transport-record(); } }
+        }
+    }
+    VerticalLayout {
+        alignment: center;
+        BarBox {
+            value: SessionUi.position-text;
+            big: true;
+        }
+    }
+    VerticalLayout {
+        alignment: center;
+        HorizontalLayout {
+            spacing: 2px;
+            for b in 4: Rectangle {
+                width: 6px;
+                height: 6px;
+                border-radius: Theme.corner(1px);
+                background: SessionUi.playing && b <= SessionUi.beat-in-bar ? Theme.lilac : Theme.n-3a3a3d;
+            }
+        }
+    }
+    Rectangle { horizontal-stretch: 1; }
+    VerticalLayout {
+        alignment: center;
+        HorizontalLayout {
+            Rectangle {
+                width: s-label.preferred-width + 20px;
+                height: 24px;
+                border-radius: Theme.corner(5px);
+                background: Theme.selection;
+                s-label := Text { text: "Session"; color: Theme.on-row-selection; font-size: 11px; }
+            }
+            Rectangle {
+                width: a-label.preferred-width + 20px;
+                height: 24px;
+                border-radius: Theme.corner(5px);
+                background: Theme.control;
+                a-label := Text { text: "Arrange"; color: Theme.text-dim.with-alpha(0.6); font-size: 11px; }
+                ata := TouchArea { }
+                TipWatch { hovered: ata.has-hover; pressed: ata.pressed; title: "Not built yet"; }
             }
         }
     }

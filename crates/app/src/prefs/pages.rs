@@ -312,6 +312,7 @@ impl Prefs {
                 }
                 items
             }
+            VINYL => self.vinyl_items(),
             LIBRARY => self.library_page(tab),
             ANALYSIS => {
                 let (lo, hi) = bpm_range();
@@ -379,6 +380,7 @@ impl Prefs {
                     },
                 ]
                 .into_iter()
+                .chain(self.analysis_cache.items())
                 .chain(self.stems_items())
                 .collect()
             }
