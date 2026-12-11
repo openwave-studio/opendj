@@ -156,6 +156,7 @@ fn described(skin: &Skin) -> Value {
         "schemes": schemes,
         "previews": skin.previews,
         "assets": assets(skin),
+        "chips": skin.chips(),
     })
 }
 
@@ -265,7 +266,7 @@ mod tests {
         let r = report(&zip(files));
         assert_eq!(r["ok"], true, "{r}");
         assert_eq!(r["id"], "opendj.nocturne");
-        assert_eq!(r["schemes"].as_array().unwrap().len(), 2);
+        assert_eq!(r["schemes"].as_array().unwrap().len(), 3);
         assert_eq!(r["schemes"][0]["bases"]["accent"], "#5ce1b5");
         assert_eq!(r["schemes"][0]["preview"]["background"], "#0a0f1a");
     }
