@@ -57,6 +57,7 @@ mod controller_editor;
 mod cover_scan;
 mod coverart;
 mod deck_display;
+mod deck_memory;
 mod diagnostics;
 mod dupe_scan;
 mod edition;
@@ -2461,6 +2462,7 @@ fn run(graphics: Rc<graphics::Choice>) -> Result<(), Box<dyn std::error::Error>>
                 b.poll_prep();
                 ui_load::lap("browser.poll_prep");
                 b.keep(&tracks, 0.016);
+                b.tick_memory();
                 ui_load::lap("browser.keep");
                 let mut host = browser::AutomixHost {
                     browser: &mut b,
@@ -2503,7 +2505,10 @@ fn run(graphics: Rc<graphics::Choice>) -> Result<(), Box<dyn std::error::Error>>
                 // Row by row and only when it differs: a whole new model
                 // would make everything on the decks lay out and draw again.
                 for (d, track) in tracks.iter().enumerate() {
-                    let track = track.as_deref();
+                    // A track just dropped or LOADed shows its name and tags
+                    // at once, from the library, while its file opens.
+                    let asked = opendj_engine::loader::asked(d);
+                    let track = asked.as_deref().or(track.as_deref());
                     let mut info = decks.info(d, track, camelot);
                     if let Some(image) = covers.borrow_mut()[d].get(track) {
                         info.cover = image;

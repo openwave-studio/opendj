@@ -9,4 +9,4 @@ description = "Deep navy with mint, and a high-contrast scheme for dark rooms."
 license = "CC0-1.0"
 skin_api = 1
 base = "dark"
-schemes = ["schemes/nocturne.toml", "schemes/high-contrast.toml"]
+schemes = ["schemes/nocturne.toml", "schemes/daybreak.toml", "schemes/high-contrast.toml"]

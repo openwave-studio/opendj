@@ -520,6 +520,8 @@
 [Channel1],loop_out
 [Channel1],loop_scale
 [Channel1],loop_start_position
+[Channel1],memory_next
+[Channel1],memory_prev
 [Channel1],metronome
 [Channel1],mute
 [Channel1],orientation
@@ -936,6 +938,8 @@
 [Channel2],loop_out
 [Channel2],loop_scale
 [Channel2],loop_start_position
+[Channel2],memory_next
+[Channel2],memory_prev
 [Channel2],metronome
 [Channel2],mute
 [Channel2],orientation
@@ -1352,6 +1356,8 @@
 [Channel3],loop_out
 [Channel3],loop_scale
 [Channel3],loop_start_position
+[Channel3],memory_next
+[Channel3],memory_prev
 [Channel3],metronome
 [Channel3],mute
 [Channel3],orientation
@@ -1768,6 +1774,8 @@
 [Channel4],loop_out
 [Channel4],loop_scale
 [Channel4],loop_start_position
+[Channel4],memory_next
+[Channel4],memory_prev
 [Channel4],metronome
 [Channel4],mute
 [Channel4],orientation

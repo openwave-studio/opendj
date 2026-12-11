@@ -18,14 +18,17 @@ pictures and font files.
 
 A skin is a folder, or the same folder zipped and renamed
 `<name>.opendjskin` (under 20 MB). The DJ puts it in openDJ's Skins folder
-(**Settings › Appearance › Theme › Skins › Skins folder**) and picks it on
-one of the four cards there: Dark, Light, High contrast dark, High
-contrast light.
+(**Settings › Appearance › Skins › Make your own skin › Skins folder**)
+and presses **Load** on it under **Your skins**. One skin covers both
+appearances: the DJ's Dark/Light setting picks which side shows. The
+DJ's accent, Dark/Light and interface scale are their own; a skin never
+changes them (its accent shows while the DJ keeps **Skin's accent**).
 
 ```
 Sunset/
   skin.toml                 required: what the skin is
-  schemes/sunset.toml       required: at least one colour scheme
+  schemes/sunset.toml       required: a dark scheme
+  schemes/sunset-light.toml required: a light scheme (base = "light")
   previews/sunset.png       optional: picture for the gallery, under 2 MB
   icons/<name>.svg          optional: replaces the built-in icon <name>
   knobs/face.svg            optional: control faces (see below)
@@ -37,8 +40,8 @@ Sunset/
   layouts/<name>.toml       optional: layouts (see below)
 ```
 
-Start small: `skin.toml` plus one scheme with only `[base-colors]` is
-already a complete, good-looking skin. Add icons, faces and fonts only
+Start small: `skin.toml` plus a dark and a light scheme with only
+`[base-colors]` is already a complete, good-looking skin. Add icons, faces and fonts only
 when the person asks for them. The same goes for layouts.
 
 ## Rules you must follow
@@ -208,10 +211,15 @@ doesn't grow to fit.
 
 ### More than one scheme
 
-A skin can hold several schemes, such as a normal and a high-contrast
-one, or a dark and a light one. List each file in `schemes`; each names
-itself with `name` and may set its own `base`. A light scheme in a dark
-skin says `base = "light"`.
+Every skin needs at least one dark and one light scheme: Dark/Light is an
+accessibility setting, so always write both, even when the person
+describes only one (make the other side from the same colours: swap the
+backgrounds and text, keep the accent). A skin with one side only gets a
+warning and shows that side in both. List each file in `schemes`; each
+names itself with `name` and may set its own `base`. A light scheme in a
+dark skin says `base = "light"`. More schemes on a side (say a blue and
+an amber dark one) show in the DJ's **Color scheme** menu; a scheme with
+"contrast" in its name is for the computer's high-contrast mode.
 
 ## Icons
 
@@ -347,7 +355,7 @@ Don't promise a look the keys above can't give.
    first lines so editors check the files as the person types.
 3. Install: put the folder in openDJ's Skins folder. openDJ looks again
    when its window comes back to the front, so edits show without a
-   restart. Then pick the skin on the Dark (or Light) card.
+   restart. Then press **Load** on it in Settings › Appearance › Skins.
 4. To find a colour's token name, the person can use **Inspect skin** in
    Settings: it shows the colour, token names and icon name under the
    pointer.

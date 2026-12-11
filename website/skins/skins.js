@@ -63,7 +63,7 @@
     const first = s.look[0] || {};
     const rating = s.rating ? `<span class="star">★</span> ${s.rating.average} · ` : "";
     return `<a class="sk-card" href="/skins/${esc(s.slug)}/">${preview(first)}${swatch(first)}<div class="cb">
-      <h3>${esc(s.name)}</h3><p>${esc(s.description)}</p>${tags(s.tags)}
+      <h3>${esc(s.name)}</h3><p>${esc(s.description)}</p>${tags(s.chips?.length ? s.chips : s.tags)}
       <div class="sk-meta"><span>${esc(s.author.login || "former user")}</span><span>${rating}⤓ ${count(s.downloads)}</span></div></div></a>`;
   }
 
@@ -150,6 +150,7 @@
           <a class="btn btn-ghost" href="${download}">Download .opendjskin${size}</a>
         </div>
         <div class="kv">
+          ${s.chips?.length ? `<div><span>Brings</span>${tags(s.chips)}</div>` : ""}
           <div><span>Author</span>${s.author.login ? `<a href="/skins/?q=${encodeURIComponent(s.author.login)}">${esc(s.author.login)}</a>` : "former user"}</div>
           <div><span>Stars</span>${s.rating ? `<span class="star">★</span> ${s.rating.average} (${s.rating.count})` : "Not rated yet"}</div>
           <div><span>Version</span>${esc(s.version)}</div>

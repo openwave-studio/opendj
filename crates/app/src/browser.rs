@@ -55,6 +55,7 @@ mod list_moves;
 mod lists_edit;
 mod lyrics;
 mod matching;
+mod memory_call;
 mod mix_export;
 mod navigation;
 mod pages;

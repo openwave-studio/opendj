@@ -117,16 +117,25 @@ pub fn system_changed(app: &AppWindow, theme: WindowTheme) {
 
 /// Dark or Light: the flag the .slint files read, and every Theme colour.
 fn set_light(app: &AppWindow, light: bool) {
-    app.global::<Theme>().set_light(light);
+    ASKED.store(light as u8, Ordering::Relaxed);
     refresh_tokens(app);
 }
+
+/// The appearance asked for (0 Dark, 1 Light, 2 not set yet). The one
+/// showing can differ: a skin with only one side shows it in both.
+static ASKED: AtomicU8 = AtomicU8::new(2);
 
 /// Sets every Theme colour and style value from the token table for the
 /// appearance in use, the skin chosen for it (see `skins`) and the accent:
 /// the one picked in Settings, else the skin's, else lilac.
 pub fn refresh_tokens(app: &AppWindow) {
     let theme = app.global::<Theme>();
-    let light = theme.get_light();
+    let asked = match ASKED.load(Ordering::Relaxed) {
+        2 => theme.get_light(),
+        a => a == 1,
+    };
+    let light = crate::skins::side_for(asked);
+    theme.set_light(light);
     let tweak = crate::skins::tweak(light);
     let mut over = tweak.over_scheme(&crate::skins::active(light).unwrap_or_default());
     let skin_accent = over.base.remove("accent").map(to_u32);
@@ -141,6 +150,9 @@ pub fn refresh_tokens(app: &AppWindow) {
         crate::wave_look::accent_changed();
     }
     theme.set_accent(rgb(v));
+    let ui = app.global::<AccentUi>();
+    ui.set_follows_skin(picked == NONE);
+    ui.set_skin_accent(rgb(skin_accent.unwrap_or(LILAC)));
     let mut colors = opendj_skin::resolve_with(opendj_skin::builtin(), light, rgb(v), &over);
     opendj_skin::adjust(&mut colors, &tweak);
     crate::skins::set_current(&colors);
@@ -278,6 +290,12 @@ fn install_accent(app: &AppWindow) {
     ui.on_chose(move |c, custom, save| {
         let Some(app) = weak.upgrade() else { return };
         choose_accent(&app, to_u32(c), custom, save);
+    });
+    let weak = app.as_weak();
+    ui.on_follow_skin(move || {
+        let Some(app) = weak.upgrade() else { return };
+        crate::skins::set_tweak_accent(None);
+        clear_accent(&app);
     });
     let weak = app.as_weak();
     ui.on_hex_typed(move |text| {
