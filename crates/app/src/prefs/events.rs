@@ -5,6 +5,9 @@ use super::*;
 
 impl Prefs {
     pub(super) fn toggled(&mut self, id: &str, on: bool) {
+        if self.vinyl_toggled(id, on) {
+            return;
+        }
         if self.instruments_toggled(id, on) {
             return;
         }
@@ -165,6 +168,9 @@ impl Prefs {
     }
 
     pub(super) fn picked(&mut self, id: &str, index: usize) {
+        if self.vinyl_picked(id, index) {
+            return;
+        }
         if self.instruments_picked(id, index) {
             return;
         }
