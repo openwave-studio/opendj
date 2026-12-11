@@ -10,20 +10,25 @@ agent at <https://opendj.app/skins/llms.md>.
 ## What a skin is
 
 A skin changes how openDJ looks. It can change the colours, corners and
-line weights, the icons, the faces of knobs, faders and the jog, and the
-fonts. It cannot move or resize anything, and it never runs code: it is
-TOML text plus SVG pictures and font files.
+line weights, the icons, the faces of knobs, faders and the jog, the
+fonts, and the layout: the order of the window's strips and which
+built-in style each deck part uses. It cannot draw new parts or place
+anything by pixels, and it never runs code: it is TOML text plus SVG
+pictures and font files.
 
 A skin is a folder, or the same folder zipped and renamed
 `<name>.opendjskin` (under 20 MB). The DJ puts it in openDJ's Skins folder
-(**Settings › Appearance › Theme › Skins › Skins folder**) and picks it on
-one of the four cards there: Dark, Light, High contrast dark, High
-contrast light.
+(**Settings › Appearance › Skins › Make your own skin › Skins folder**)
+and presses **Load** on it under **Your skins**. One skin covers both
+appearances: the DJ's Dark/Light setting picks which side shows. The
+DJ's accent, Dark/Light and interface scale are their own; a skin never
+changes them (its accent shows while the DJ keeps **Skin's accent**).
 
 ```
 Sunset/
   skin.toml                 required: what the skin is
-  schemes/sunset.toml       required: at least one colour scheme
+  schemes/sunset.toml       required: a dark scheme
+  schemes/sunset-light.toml required: a light scheme (base = "light")
   previews/sunset.png       optional: picture for the gallery, under 2 MB
   icons/<name>.svg          optional: replaces the built-in icon <name>
   knobs/face.svg            optional: control faces (see below)
@@ -32,11 +37,12 @@ Sunset/
   jog/ring.svg
   jog/center.svg
   fonts/*.ttf, *.otf        optional: fonts, plus their licence text
+  layouts/<name>.toml       optional: layouts (see below)
 ```
 
-Start small: `skin.toml` plus one scheme with only `[base-colors]` is
-already a complete, good-looking skin. Add icons, faces and fonts only
-when the person asks for them.
+Start small: `skin.toml` plus a dark and a light scheme with only
+`[base-colors]` is already a complete, good-looking skin. Add icons, faces and fonts only
+when the person asks for them. The same goes for layouts.
 
 ## Rules you must follow
 
@@ -205,10 +211,15 @@ doesn't grow to fit.
 
 ### More than one scheme
 
-A skin can hold several schemes, such as a normal and a high-contrast
-one, or a dark and a light one. List each file in `schemes`; each names
-itself with `name` and may set its own `base`. A light scheme in a dark
-skin says `base = "light"`.
+Every skin needs at least one dark and one light scheme: Dark/Light is an
+accessibility setting, so always write both, even when the person
+describes only one (make the other side from the same colours: swap the
+backgrounds and text, keep the accent). A skin with one side only gets a
+warning and shows that side in both. List each file in `schemes`; each
+names itself with `name` and may set its own `base`. A light scheme in a
+dark skin says `base = "light"`. More schemes on a side (say a blue and
+an amber dark one) show in the DJ's **Color scheme** menu; a scheme with
+"contrast" in its name is for the computer's high-contrast mode.
 
 ## Icons
 
@@ -277,18 +288,74 @@ You can't attach font files in a chat. Name the font, link its page (for
 example on Google Fonts or the font's GitHub), and tell the person which
 files to download into `fonts/`, including the licence file.
 
+## Layouts
+
+A layout file in `layouts/` starts from a built-in layout and changes only
+what it names. It shows in openDJ's layout menu while the skin is in use.
+Write one only when the person wants things arranged differently (for
+example "waveforms on top" or "FX bar under the decks"); colours alone
+never need one.
+
+```toml
+#:schema https://opendj.app/schema/skin/1/layout.json
+name = "Stage"
+base = "2-deck"
+bands = ["top-bar", "waveforms", "decks", "fx-bar", "mic", "tools", "library"]
+
+[band.waveforms]
+height = "xl"
+
+[band.fx-bar]
+show = false
+
+[deck]
+header = ["master"]
+transport = "rings"
+
+[[option]]
+id = "mic"
+label = "Mic strip"
+kind = "switch"
+default = true
+controls = "band.mic.show"
+```
+
+- `name` (required): its name in the layout menu.
+- `base` (required): `2-deck`, `player`, `4-deck` or `lite`.
+- `bands`: top to bottom, each at most once, from `top-bar`, `waveforms`,
+  `decks`, `fx-bar`, `tools`, `sampler`, `mic`, `library`. Keep `top-bar`
+  first and `library` last unless asked otherwise; the library takes the
+  room left. `sampler` and `mic` show only when listed.
+- `[band.<name>]`: `show = true|false`; `height` for `waveforms` only
+  (`small`, `medium`, `large`, `xl`); `slots` for `sampler` only (8 or 16).
+- `[deck]`: `pads` (`tiles`, `bars`), `pad-times` (true/false),
+  `transport` (`buttons`, `rings`), `jog-bpm` (true/false), `tempo`
+  (`edge`, `beside-jog`, `hidden`), `header` (a list from `key-sync`,
+  `beat-sync`, `master`).
+- `[mixer] knobs`: a list from `trim`, `high`, `mid`, `low`, `filter`.
+- `[[option]]`: shown in Settings while the layout shows. `id`, `label`,
+  `kind` (`switch` or `choice`), `default`, `choices` (for a choice), and
+  `controls`: `band.<band>.show` (switch), `band.<band>.height` or
+  `band.sampler.slots` (choice), `deck.pad-times` or `deck.jog-bpm`
+  (switch), `deck.pads`, `deck.transport` or `deck.tempo` (choice). A
+  choice's `choices` must be values that setting takes.
+
+There are no other keys: no pixel sizes, positions, new controls or code.
+Don't promise a look the keys above can't give.
+
 ## Checking and installing
 
 1. If you can run commands, check the skin with openDJ:
    `opendj skin validate path/to/Sunset`. It prints each problem as
    `file:line: message`, then a summary line. Fix every warning you can.
 2. Otherwise, check against the JSON Schemas yourself:
-   <https://opendj.app/schema/skin/1/skin.json> and
-   <https://opendj.app/schema/skin/1/scheme.json>. Keep the `#:schema`
+   <https://opendj.app/schema/skin/1/skin.json>,
+   <https://opendj.app/schema/skin/1/scheme.json> and
+   <https://opendj.app/schema/skin/1/layout.json>. Keep the `#:schema`
    first lines so editors check the files as the person types.
 3. Install: put the folder in openDJ's Skins folder. openDJ looks again
    when its window comes back to the front, so edits show without a
-   restart. Then pick the skin on the Dark (or Light) card.
+   restart. Then press **Load** on it in Settings › Appearance › Skins.
 4. To find a colour's token name, the person can use **Inspect skin** in
    Settings: it shows the colour, token names and icon name under the
    pointer.

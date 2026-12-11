@@ -536,7 +536,7 @@
             </control>
 
             <control>
-                <description>CUE/LOOP CALL LEFT (DECK1) - press - half active loop</description>
+                <description>CUE/LOOP CALL LEFT (DECK1) - press - half active loop, else memory cue before</description>
                 <group>[Channel1]</group>
                 <key>PioneerDDJ400.cueLoopCallLeft</key>
                 <status>0x90</status>
@@ -557,7 +557,7 @@
             </control>
 
             <control>
-                <description>CUE/LOOP CALL LEFT (DECK2) - press - half active loop</description>
+                <description>CUE/LOOP CALL LEFT (DECK2) - press - half active loop, else memory cue before</description>
                 <group>[Channel2]</group>
                 <key>PioneerDDJ400.cueLoopCallLeft</key>
                 <status>0x91</status>
@@ -578,7 +578,7 @@
             </control>
 
             <control>
-                <description>CUE/LOOP CALL LEFT (DECK1) - press - double active loop</description>
+                <description>CUE/LOOP CALL LEFT (DECK1) - press - double active loop, else memory cue before</description>
                 <group>[Channel1]</group>
                 <key>PioneerDDJ400.cueLoopCallRight</key>
                 <status>0x90</status>
@@ -599,7 +599,7 @@
             </control>
 
             <control>
-                <description>CUE/LOOP CALL LEFT (DECK2) - press - double active loop</description>
+                <description>CUE/LOOP CALL LEFT (DECK2) - press - double active loop, else memory cue before</description>
                 <group>[Channel2]</group>
                 <key>PioneerDDJ400.cueLoopCallRight</key>
                 <status>0x91</status>

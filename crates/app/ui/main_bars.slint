@@ -519,7 +519,7 @@ export component LayoutPill inherits Rectangle {
         padding-right: 14px;
         spacing: 8px;
         VerticalLayout { alignment: center; LayoutIcon { kind: layout == 3 ? 4 : layout == 4 ? 5 : layout; } }
-        Text { text: layout == 1 ? "Player" : layout == 2 ? "4-Deck" : layout == 3 ? "Prep" : layout == 4 ? "2-Deck Basic" : "2-Deck"; color: Theme.text; font-size: 13px; font-weight: 600; vertical-alignment: center; }
+        Text { text: LayoutsUi.current-name != "" ? LayoutsUi.current-name : layout == 1 ? "Player" : layout == 2 ? "4-Deck" : layout == 3 ? "Prep" : layout == 4 ? "2-Deck Basic" : "2-Deck"; color: Theme.text; font-size: 13px; font-weight: 600; vertical-alignment: center; }
     }
     ta := TouchArea {
         mouse-cursor: pointer;
@@ -556,10 +556,21 @@ export component LayoutPill inherits Rectangle {
             for e in LayoutsUi.menu: LayoutItem {
                 kind: e.layout == 3 ? 4 : e.layout == 4 ? 5 : e.layout;
                 text: e.name;
-                current: layout == e.layout;
+                current: LayoutsUi.current == e.layout;
                 picked => {
                     layout = e.layout;
                     changed-to(e.layout);
+                }
+            }
+            // The skin's layouts, each drawn as its base layout.
+            if LayoutsUi.skin-menu.length > 0: Rectangle { height: 9px; Rectangle { height: 1px; background: Theme.border; } }
+            for e in LayoutsUi.skin-menu: LayoutItem {
+                kind: e.base == 3 ? 4 : e.base == 4 ? 5 : e.base;
+                text: e.name;
+                current: LayoutsUi.current == e.layout;
+                picked => {
+                    menu.close();
+                    LayoutsUi.pick-skin(e.layout);
                 }
             }
             Rectangle { height: 9px; Rectangle { height: 1px; background: Theme.border; } }

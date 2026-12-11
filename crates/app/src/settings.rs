@@ -33,17 +33,34 @@ fn path() -> Option<PathBuf> {
 }
 
 pub fn load() -> Value {
-    path().map_or_else(|| json!({}), |p| cached(&p))
+    read(Value::clone)
+}
+
+/// Looks at the settings without copying them: UI timers ask for single
+/// settings many times a frame, and a copy of the whole tree each time
+/// (see [`load`]) cost the main thread milliseconds a frame.
+pub fn read<R>(f: impl FnOnce(&Value) -> R) -> R {
+    match path() {
+        Some(p) => f(&cached(&p)),
+        None => f(&json!({})),
+    }
 }
 
 /// The file as last read, with the size and change time it had then.
 struct Cached {
     path: PathBuf,
     stamp: Option<(std::time::SystemTime, u64)>,
-    value: Value,
+    /// When the stamp was last looked at.
+    checked: std::time::Instant,
+    value: std::sync::Arc<Value>,
 }
 
 static CACHE: std::sync::Mutex<Option<Cached>> = std::sync::Mutex::new(None);
+
+/// How long a read trusts the file not to have changed without looking.
+/// openDJ's own saves are seen at once ([`save`] forgets the copy); this
+/// only delays an edit made by another program.
+const RECHECK: std::time::Duration = std::time::Duration::from_millis(500);
 
 /// The file's change time and size, which tell whether it changed since it
 /// was last read.
@@ -52,21 +69,26 @@ fn stamp(path: &std::path::Path) -> Option<(std::time::SystemTime, u64)> {
     Some((m.modified().ok()?, m.len()))
 }
 
-/// The settings in `path`, read again only when the file has changed: UI
-/// timers ask for settings many times a second, and reading and parsing
-/// the file each time cost the main thread frames.
-fn cached(path: &std::path::Path) -> Value {
-    let now = stamp(path);
+/// The settings in `path`, read again only when the file has changed, and
+/// looked at on disk at most every [`RECHECK`].
+fn cached(path: &std::path::Path) -> std::sync::Arc<Value> {
     let mut cache = CACHE.lock().unwrap_or_else(|e| e.into_inner());
-    if let Some(c) = cache.as_ref() {
-        if c.path == path && now.is_some() && c.stamp == now {
+    if let Some(c) = cache.as_mut().filter(|c| c.path == path) {
+        if c.checked.elapsed() < RECHECK {
+            return c.value.clone();
+        }
+        let now = stamp(path);
+        if now.is_some() && c.stamp == now {
+            c.checked = std::time::Instant::now();
             return c.value.clone();
         }
     }
-    let value = load_from(path);
+    let now = stamp(path);
+    let value = std::sync::Arc::new(load_from(path));
     *cache = Some(Cached {
         path: path.to_path_buf(),
         stamp: now,
+        checked: std::time::Instant::now(),
         value: value.clone(),
     });
     value
@@ -87,7 +109,7 @@ pub fn load_from(path: &std::path::Path) -> Value {
 
 /// Whether keys are shown in Camelot notation (the default) or as notes.
 pub fn camelot_keys() -> bool {
-    load()["camelot_keys"].as_bool().unwrap_or(true)
+    read(|v| v["camelot_keys"].as_bool().unwrap_or(true))
 }
 
 pub fn set_camelot_keys(on: bool) {
@@ -181,7 +203,7 @@ pub fn set_automix_style(i: usize) {
 
 /// Automix puts each track back at the end of its list once played.
 pub fn automix_repeat() -> bool {
-    load()["automix_repeat"].as_bool().unwrap_or(false)
+    read(|v| v["automix_repeat"].as_bool().unwrap_or(false))
 }
 
 pub fn set_automix_repeat(on: bool) {
@@ -427,7 +449,7 @@ pub fn set_mixer_name(n: usize, name: &str) {
 
 /// A saved number, or `default`.
 pub fn number(key: &str, default: f64) -> f64 {
-    load()[key].as_f64().unwrap_or(default)
+    read(|v| v[key].as_f64().unwrap_or(default))
 }
 
 /// The folders open in the collection's tree (see `Browser::node_key`):
@@ -450,7 +472,7 @@ pub fn set_open_folders(keys: &[String]) {
 /// The DJ's Discogs personal access token, which lets the cover search
 /// look on Discogs; empty for none.
 pub fn discogs_token() -> String {
-    load()["discogs_token"].as_str().unwrap_or("").to_string()
+    read(|v| v["discogs_token"].as_str().unwrap_or("").to_string())
 }
 
 pub fn set_discogs_token(token: &str) {
@@ -460,7 +482,7 @@ pub fn set_discogs_token(token: &str) {
 /// The DJ's AcoustID application key, which lets the online lookup
 /// recognise tracks by their sound; empty for none.
 pub fn acoustid_key() -> String {
-    load()["acoustid_key"].as_str().unwrap_or("").to_string()
+    read(|v| v["acoustid_key"].as_str().unwrap_or("").to_string())
 }
 
 pub fn set_acoustid_key(key: &str) {
@@ -469,12 +491,12 @@ pub fn set_acoustid_key(key: &str) {
 
 /// A saved switch, or `default`.
 pub fn flag(key: &str, default: bool) -> bool {
-    load()[key].as_bool().unwrap_or(default)
+    read(|v| v[key].as_bool().unwrap_or(default))
 }
 
 /// A saved text, or "".
 pub fn string(key: &str) -> String {
-    load()[key].as_str().unwrap_or_default().to_string()
+    read(|v| v[key].as_str().unwrap_or_default().to_string())
 }
 
 /// The setting that says whether an importer runs at all; off until the DJ
@@ -549,6 +571,95 @@ pub fn import_groups(importer: &dyn opendj_plugins::LibraryImport) -> Vec<&'stat
         })
         .map(|g| g.id)
         .collect()
+}
+
+/// The setting that says whether `importer` brings in `part`.
+pub fn import_part_key(importer: &str, part: opendj_plugins::ImportPart) -> String {
+    format!("import:{importer}:part:{}", part.id())
+}
+
+/// The parts the DJ wants `importer` to bring in: all its app has unless
+/// they switched some off.
+pub fn import_parts(
+    importer: &dyn opendj_plugins::LibraryImport,
+) -> Vec<opendj_plugins::ImportPart> {
+    let v = load();
+    importer
+        .parts()
+        .into_iter()
+        .filter(|p| {
+            v[import_part_key(importer.id(), *p).as_str()]
+                .as_bool()
+                .unwrap_or(true)
+        })
+        .collect()
+}
+
+/// The setting that says `importer` reads the other app's library once
+/// (when set up, when its options change and on Import again) rather than
+/// whenever it changes.
+pub fn import_once_key(importer: &str) -> String {
+    format!("import_once:{importer}")
+}
+
+pub fn import_once(importer: &str) -> bool {
+    flag(&import_once_key(importer), false)
+}
+
+/// Raised by Import again, so an import read once is read again.
+pub fn import_again_key(importer: &str) -> String {
+    format!("import_again:{importer}")
+}
+
+pub fn import_cues_key(importer: &str) -> String {
+    format!("import_cues:{importer}")
+}
+
+/// Whose cues a track keeps; Merge unless the DJ says.
+pub fn import_cue_rule(importer: &str) -> opendj_plugins::CueRule {
+    opendj_plugins::CueRule::from_id(
+        load()[import_cues_key(importer).as_str()]
+            .as_str()
+            .unwrap_or(""),
+    )
+}
+
+pub fn import_grid_key(importer: &str) -> String {
+    format!("import_grid:{importer}")
+}
+
+/// Whose beat grid a track keeps; the other app's unless edited here,
+/// unless the DJ says.
+pub fn import_grid_rule(importer: &str) -> opendj_plugins::GridRule {
+    opendj_plugins::GridRule::from_id(
+        load()[import_grid_key(importer).as_str()]
+            .as_str()
+            .unwrap_or(""),
+    )
+}
+
+/// Everything the DJ chose for `importer` that the library import takes.
+pub fn import_options(
+    importer: &dyn opendj_plugins::LibraryImport,
+) -> opendj_plugins::ImportOptions {
+    let id = importer.id();
+    let mut parts = import_parts(importer);
+    // Parts the app doesn't keep have nothing to bring in, but what isn't
+    // there can't be lost either: tracks always come in when the app has no
+    // part for them.
+    if !importer
+        .parts()
+        .contains(&opendj_plugins::ImportPart::NewTracks)
+    {
+        parts.push(opendj_plugins::ImportPart::NewTracks);
+    }
+    opendj_plugins::ImportOptions {
+        parts,
+        theirs_win: import_theirs_win(id),
+        cues: import_cue_rule(id),
+        grid: import_grid_rule(id),
+        want_streamed: import_wants_streamed(id),
+    }
 }
 
 /// The setting with the lists the DJ ticked or unticked for `importer`, by
@@ -1209,7 +1320,7 @@ pub fn set_filter_key_match(i: usize) {
 /// column (the default), 1 a strip at the row's edge, 2 the row tinted,
 /// 3 not at all. `None` before it was ever set.
 pub fn track_color() -> Option<u8> {
-    load()["track_color"].as_u64().map(|m| m.min(3) as u8)
+    read(|v| v["track_color"].as_u64().map(|m| m.min(3) as u8))
 }
 
 pub fn set_track_color(mode: u8) {
@@ -1498,7 +1609,7 @@ pub fn show_key(key: &str, camelot: bool) -> String {
 
 /// Whether the phone remote was on when openDJ last quit; off at first.
 pub fn remote_on() -> bool {
-    load()["remote_on"].as_bool().unwrap_or(false)
+    read(|v| v["remote_on"].as_bool().unwrap_or(false))
 }
 
 pub fn set_remote_on(on: bool) {
@@ -1601,12 +1712,17 @@ mod cache_tests {
         assert_eq!(cached(&path)["a"], 1);
         // Read from memory while the file stays as it was.
         assert_eq!(cached(&path)["a"], 1);
-        // Another program (or a restored backup) changes the file.
+        // Another program changes the file: seen once the copy is
+        // RECHECK old (a restored backup calls `forget` to be seen at once).
         std::fs::write(&path, r#"{"a":22}"#).unwrap();
+        std::thread::sleep(RECHECK + std::time::Duration::from_millis(20));
         assert_eq!(cached(&path)["a"], 22);
         // A missing file reads as empty, never as the old settings.
         std::fs::remove_file(&path).unwrap();
-        assert_eq!(cached(&path), json!({}));
+        std::thread::sleep(RECHECK + std::time::Duration::from_millis(20));
+        assert_eq!(*cached(&path), json!({}));
+        // Looked at without a copy.
+        assert!(read(|v| v.is_object()));
         let _ = std::fs::remove_dir_all(&dir);
     }
 }

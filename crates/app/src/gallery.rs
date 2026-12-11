@@ -52,6 +52,10 @@ struct Item {
     description: String,
     version: String,
     byline: String,
+    /// What it brings: "Full skin", "Dark + Light", "Icons" …
+    chips: Vec<String>,
+    /// "Updated Dec 9, 2026"; empty when the site didn't say.
+    updated: String,
     /// (light, colours by token) per scheme.
     looks: Vec<(bool, Vec<(String, slint::Color)>)>,
 }
@@ -60,6 +64,8 @@ struct Item {
 struct State {
     items: Vec<Item>,
     status: String,
+    /// The order asked for: 0 popular, 1 new, 2 updated.
+    sort: i32,
     /// Slugs being downloaded.
     getting: Vec<String>,
     previewing: Option<String>,
@@ -153,14 +159,46 @@ fn item(v: &Value) -> Option<Item> {
         description: s("description"),
         version: s("version"),
         byline: by.join(" · "),
+        chips: v
+            .get("chips")
+            .and_then(Value::as_array)
+            .into_iter()
+            .flatten()
+            .filter_map(|c| Some(c.as_str()?.to_string()))
+            .take(12)
+            .collect(),
+        updated: updated_text(&s("updated")),
         looks,
     })
 }
 
+/// "Updated Dec 9, 2026" from the site's ISO time; empty when unreadable.
+fn updated_text(iso: &str) -> String {
+    const MONTHS: [&str; 12] = [
+        "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
+    ];
+    let mut parts = iso.get(..10).unwrap_or("").split('-');
+    let (Some(y), Some(m), Some(d)) = (parts.next(), parts.next(), parts.next()) else {
+        return String::new();
+    };
+    let (Ok(m), Ok(d)) = (m.parse::<usize>(), d.parse::<u32>()) else {
+        return String::new();
+    };
+    match MONTHS.get(m.wrapping_sub(1)) {
+        Some(name) if y.len() == 4 => format!("Updated {name} {d}, {y}"),
+        _ => String::new(),
+    }
+}
+
 /// The list for a search: (skins, status line).
-fn fetch(query: &str) -> (Vec<Item>, String) {
+fn fetch(query: &str, sort: i32) -> (Vec<Item>, String) {
     // openDJ's skins only: Studio's are for openDJ Studio.
-    let mut url = format!("{}/api/skins?app=opendj", site());
+    let order = match sort {
+        1 => "new",
+        2 => "updated",
+        _ => "downloads",
+    };
+    let mut url = format!("{}/api/skins?app=opendj&sort={order}", site());
     if !query.trim().is_empty() {
         url.push_str(&format!("&q={}", encode(query.trim())));
     }
@@ -288,7 +326,15 @@ fn show(app: &AppWindow) {
             .iter()
             .map(|it| GallerySkin {
                 slug: it.slug.as_str().into(),
+                skin_id: it.skin_id.as_str().into(),
                 name: it.name.as_str().into(),
+                chips: ModelRc::new(VecModel::from(
+                    it.chips
+                        .iter()
+                        .map(|c| c.as_str().into())
+                        .collect::<Vec<slint::SharedString>>(),
+                )),
+                updated: it.updated.as_str().into(),
                 byline: it.byline.as_str().into(),
                 description: it.description.as_str().into(),
                 look: thumb(it, light),
@@ -313,10 +359,11 @@ fn set_status(app: &AppWindow, text: impl Into<String>) {
 
 fn search(app: &AppWindow, query: String) {
     let asked = ASKED.fetch_add(1, Ordering::Relaxed) + 1;
+    let sort = STATE.with_borrow(|s| s.sort);
     set_status(app, "Loading…");
     let weak = app.as_weak();
     std::thread::spawn(move || {
-        let (items, status) = fetch(&query);
+        let (items, status) = fetch(&query, sort);
         let _ = weak.upgrade_in_event_loop(move |app| {
             if ASKED.load(Ordering::Relaxed) != asked {
                 return;
@@ -328,6 +375,11 @@ fn search(app: &AppWindow, query: String) {
             show(&app);
         });
     });
+}
+
+/// Shows the list again, e.g. after a skin was uninstalled.
+pub fn refresh(app: &AppWindow) {
+    show(app);
 }
 
 /// The preview ended because a choice was picked.
@@ -365,10 +417,10 @@ pub fn get(app: &AppWindow, slug: String, link: bool) {
                         let light = app.global::<crate::Theme>().get_light();
                         ui.set_link_id(id.into());
                         ui.set_link_question(link_question(&skin, &name, light).into());
-                    } else if STATE.with_borrow(|s| s.previewing.as_deref() == Some(&*slug)) {
-                        // Got while previewing it: keep it.
+                    } else {
+                        // Install loads it, like Load in Your skins.
                         STATE.with_borrow_mut(|s| s.previewing = None);
-                        crate::skins::use_skin(&app, &id);
+                        crate::skins::load(&app, &id);
                     }
                 }
                 Err(e) => {
@@ -436,7 +488,7 @@ pub fn open_link(app: &AppWindow, url: &str) {
         return;
     };
     app.global::<crate::Preferences>()
-        .invoke_show_tab(crate::prefs::APPEARANCE_PAGE, 0);
+        .invoke_show_tab(crate::prefs::APPEARANCE_PAGE, crate::prefs::SKINS_PAGE_TAB);
     get(app, slug, true);
 }
 
@@ -460,6 +512,21 @@ pub fn install_ui(app: &AppWindow) {
         if let Some(app) = weak.upgrade() {
             search(&app, text.to_string());
         }
+    });
+    let weak = app.as_weak();
+    ui.on_gallery_order(move |sort, text| {
+        let Some(app) = weak.upgrade() else { return };
+        STATE.with_borrow_mut(|s| s.sort = sort);
+        search(&app, text.to_string());
+    });
+    let weak = app.as_weak();
+    ui.on_close_gallery(move || {
+        let Some(app) = weak.upgrade() else { return };
+        if STATE.with_borrow_mut(|s| s.previewing.take()).is_some() {
+            crate::skins::set_preview(&app, None);
+        }
+        app.global::<SkinsUi>().set_gallery_open(false);
+        show(&app);
     });
     let weak = app.as_weak();
     ui.on_gallery_get(move |slug| {
@@ -537,10 +604,14 @@ mod tests {
             "slug": "ember-night", "skin_id": "someone.ember", "name": "Ember night",
             "description": "Warm", "author": {"login": "someone"}, "license": "CC0-1.0",
             "rating": {"average": 4.5, "count": 2}, "downloads": 1234, "version": "1.2.0",
+            "chips": ["Colors", "Dark only"], "updated": "2026-12-09T10:00:00.000Z",
             "look": [{"name": "Dark", "base": "dark", "preview": {"background": "#101010", "accent": "#ff8800"}}]
         });
         let it = item(&v).unwrap();
         assert_eq!(it.byline, "by someone · ★ 4.5 · 1.2K downloads · CC0-1.0");
+        assert_eq!(it.chips, ["Colors", "Dark only"]);
+        assert_eq!(it.updated, "Updated Dec 9, 2026");
+        assert_eq!(updated_text("soon"), "");
         let look = thumb(&it, true);
         assert_eq!(look.accent, slint::Color::from_rgb_u8(0xff, 0x88, 0x00));
         let installed = vec![("someone.ember".to_string(), "1.0.0".to_string(), false)];

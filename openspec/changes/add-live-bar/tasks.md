@@ -16,8 +16,9 @@
 - [ ] 2.4 A plug-in dropped on a deck becomes a Session track shown on that deck; Eject puts it back in the Session main at the same level
 - [x] 2.5 The Session view marks a Session track shown on a deck
 - [x] 2.6 From the Session: Show on Deck 1-4 and Back to Session in the track menu, a track header dragged onto a deck, and the track on each deck saved in the Session file (restored onto free decks)
-- [ ] 2.7 A Session track whose instrument is a plug-in shows the instrument's face on its deck (preset bar, OPEN, knobs), with a line of chips for its chain; the preset bar and knobs follow the picked chip
-- [ ] 2.8 SCALE, CHORD and ARP on a deck playing a Session track switch the parts of the track's Scale · Chord · Arp rack (loaded before the instrument on the first press); each one's ▾ opens that part's picker
+- [x] 2.7 A Session track on its own on a deck shows an instrument-style face: the picked device's knobs (the instrument at first), OPEN for a plug-in's window, and a line of chips for its chain to pick another device
+- [x] 2.8 SCALE, CHORD and ARP on that face switch the parts of the track's Scale · Chord · Arp rack (put before the instrument on the first press with only that part on); ▾ shows the rack's knobs
+- [ ] 2.9 The face's preset bar follows the picked chip (the plug-in's presets, the rack's own), and each of SCALE, CHORD and ARP opens its own picker
 
 ## 3. Wording
 

@@ -64,6 +64,18 @@ and colors, and are written to the stick in a
 [USB export](usb-export.md). Players have eight hot cues, so hot cues 9–16 go
 to the stick as memory cues.
 
+### Memory cues
+
+Memory cues and saved loops are markers on no pad, such as the ones a
+rekordbox library brings in. The waveforms show each as a thin line with a
+small triangle on the bottom edge, in its color, and a saved loop's length as
+a band along the bottom. To step through them, map a controller's CALL
+buttons (or any buttons) to `memory_prev` and `memory_next`, or press
+**Shift+←** and **Shift+→** in Prep. On a paused deck the cue point moves
+there too, so CUE comes back to it; a playing deck jumps and plays on. A
+saved loop is set up but not turned on: press the loop button to play it.
+Add, name and remove them in the side panel's **Cues** tab.
+
 ### Smart Cues
 
 Smart Cues place hot cues from the track's phrases when it loads, always on

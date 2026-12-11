@@ -327,42 +327,58 @@ impl Prefs {
     }
 
     /// Settings › Library › Import: each DJ app openDJ can bring a library
-    /// in from. One not set up offers Set up…; once it's on, its own
-    /// settings open up under its name. Apps still to come say so.
+    /// in from, set-up ones first, with its state and a switch. Clicking
+    /// one opens its options under it: its library, a preset, the parts it
+    /// has, how it keeps up and who wins. Apps still to come say so.
     pub(super) fn import_items(&self) -> Vec<PrefItem> {
         let mut items = vec![item(
             "",
             NOTE,
             "",
-            "Bring in another DJ app's library: its tracks, cues, grids and lists join your library. openDJ \
-             keeps them up to date while you still use that app.",
+            "Bring in another DJ app's library: its tracks, cues, grids and lists join your \
+             library. Choose an app to pick what comes in.",
         )];
         if !self.import_note.is_empty() {
             items.push(item("", NOTE, "", &self.import_note));
         }
-        for importer in crate::stores::importers() {
-            let title = importer.title();
-            items.push(item("", HEADING, &title.to_uppercase(), ""));
-            if settings::import_enabled(importer.id()) {
-                items.extend(self.import_rows(importer.as_ref()));
+        let mut importers = crate::stores::importers();
+        // Set up first, then found on this computer, each in the usual order.
+        importers.sort_by_key(|i| {
+            if settings::import_enabled(i.id()) {
+                0
+            } else if settings::import_database(i.as_ref()).is_some_and(|d| d.exists()) {
+                1
             } else {
-                items.push(PrefItem {
-                    action: "Set up…".into(),
-                    ..item(
-                        &format!("import_start:{}", importer.id()),
-                        BUTTON,
-                        &format!("Import from {title}"),
-                        "",
-                    )
-                });
+                2
             }
-        }
-        items.push(item("", HEADING, "COMING SOON", ""));
-        for (title, _) in COMING_IMPORTS {
+        });
+        for importer in importers {
+            let (id, title) = (importer.id(), importer.title());
+            let on = settings::import_enabled(id);
+            let found = settings::import_database(importer.as_ref()).is_some_and(|d| d.exists());
+            let detail = match (on, settings::import_once(id)) {
+                (true, false) => "Keeps in sync",
+                (true, true) => "Imported once",
+                (false, _) if found => "Found on this computer",
+                (false, _) => "Not found",
+            };
+            let open = self.open_import.as_deref() == Some(id);
             items.push(PrefItem {
-                value: "Coming soon".into(),
-                ..item("", BUTTON, &format!("Import from {title}"), "")
+                on,
+                chosen: i32::from(on),
+                chosen2: -1,
+                value: title
+                    .chars()
+                    .next()
+                    .map(String::from)
+                    .unwrap_or_default()
+                    .into(),
+                action: if open { "▾" } else { "▸" }.into(),
+                ..item(&format!("import_app:{id}"), SOURCE_ROW, title, detail)
             });
+            if open {
+                items.extend(self.import_rows(importer.as_ref()));
+            }
         }
         items
     }
@@ -476,8 +492,12 @@ impl Prefs {
 
     /// What an import that is on shows: where it reads from, which lists
     /// come in, whose tags win, and ways to stop or remove it.
+    /// One app's import options, under its row: its library, a preset,
+    /// the parts it has and its lists, how it keeps up and who wins, then
+    /// Import (or Import again, Stop and Remove once it's on).
     pub(super) fn import_rows(&self, importer: &dyn LibraryImport) -> Vec<PrefItem> {
         let (id, title) = (importer.id(), importer.title());
+        let on = settings::import_enabled(id);
         // The library's file, shown by the folder it's in (VirtualDJ's
         // database.xml as "VirtualDJ"); + picks another.
         let db = settings::import_database(importer);
@@ -486,23 +506,39 @@ impl Prefs {
             ..folder_list(
                 &settings::import_database_key(id),
                 &format!("{title} library"),
-                "",
+                importer.missing_hint(),
                 &db.into_iter().collect::<Vec<_>>(),
                 true,
                 false,
             )
         }];
+        rows.push(PrefItem {
+            choices: strings(&PRESETS.map(|(name, _)| name)),
+            chosen: preset_of(importer) as i32,
+            ..item(
+                &format!("import_preset:{id}"),
+                SEGMENTED,
+                "Bring in",
+                "Tracks and lists leaves cues and grids out. Prep only puts cues, loops and \
+                 grids on tracks you already have.",
+            )
+        });
+        rows.push(item("", HEADING, "WHAT COMES IN", ""));
+        let parts = settings::import_parts(importer);
+        for part in importer.parts() {
+            rows.push(switch(
+                &settings::import_part_key(id, part),
+                part.title(),
+                part_detail(part),
+                parts.contains(&part),
+            ));
+        }
         if !importer.list_groups().is_empty() {
             rows.push(PrefItem {
                 action: "Choose…".into(),
                 ..item(&format!("import_lists:{id}"), BUTTON, "Lists", "")
             });
         }
-        rows.push(theirs_row(
-            &settings::import_theirs_key(id),
-            title,
-            settings::import_theirs_win(id),
-        ));
         // Mixxx has no streamed tracks.
         if id != "mixxx" {
             rows.push(switch(
@@ -511,6 +547,76 @@ impl Prefs {
                 "",
                 settings::import_wants_streamed(id),
             ));
+        }
+        rows.push(item("", HEADING, "KEEP IN SYNC", ""));
+        rows.push(PrefItem {
+            choices: strings(&["Keep in sync", "Import once"]),
+            chosen: i32::from(settings::import_once(id)),
+            ..item(
+                &settings::import_once_key(id),
+                SEGMENTED,
+                "Updates",
+                &format!(
+                    "Keep in sync reads {title}'s library again each time openDJ starts after \
+                     it changed. Import once reads it now, and again only when you ask."
+                ),
+            )
+        });
+        rows.push(theirs_row(
+            &settings::import_theirs_key(id),
+            title,
+            settings::import_theirs_win(id),
+        ));
+        rows.push(PrefItem {
+            choices: strings(&["Merge", title, "openDJ"]),
+            chosen: match settings::import_cue_rule(id) {
+                CueRule::Merge => 0,
+                CueRule::Theirs => 1,
+                CueRule::Mine => 2,
+            },
+            ..item(
+                &settings::import_cues_key(id),
+                SEGMENTED,
+                "Cues",
+                &format!(
+                    "Merge keeps cues you set here. {title} replaces them. openDJ only takes \
+                     {title}'s on tracks with no cues."
+                ),
+            )
+        });
+        let unless_edited = format!("{title} unless edited");
+        rows.push(PrefItem {
+            choices: strings(&[unless_edited.as_str(), "openDJ"]),
+            chosen: i32::from(settings::import_grid_rule(id) == GridRule::Mine),
+            ..item(
+                &settings::import_grid_key(id),
+                SEGMENTED,
+                "Beat grids",
+                &format!("openDJ only takes {title}'s grid on tracks with none."),
+            )
+        });
+        if !on {
+            rows.push(PrefItem {
+                action: "Import".into(),
+                ..item(
+                    &format!("import_start:{id}"),
+                    BUTTON,
+                    &format!("Import from {title}"),
+                    "",
+                )
+            });
+            return rows;
+        }
+        if settings::import_once(id) {
+            rows.push(PrefItem {
+                action: "Import again".into(),
+                ..item(
+                    &format!("import_again:{id}"),
+                    BUTTON,
+                    "Import again",
+                    &format!("Reads {title}'s library now."),
+                )
+            });
         }
         rows.push(PrefItem {
             action: "Stop".into(),
@@ -533,11 +639,96 @@ impl Prefs {
         rows
     }
 
+    /// Turns `importer` on with the options on its page, and brings its
+    /// library in.
+    fn start_import(&mut self, importer: &dyn LibraryImport) {
+        let (id, title) = (importer.id(), importer.title());
+        self.open_import = Some(id.to_string());
+        if settings::import_database(importer).is_none() {
+            self.import_note = format!("Choose {title}'s library first.");
+            return;
+        }
+        settings::set(&settings::import_remove_key(id), json!(false));
+        // Turned on afresh, its lists come in again.
+        settings::set(&settings::import_lists_mine_key(id), json!(false));
+        settings::set(&settings::import_enabled_key(id), json!(true));
+        (self.rescan)();
+        self.library_note =
+            format!("Bringing in {title}… tracks appear in your library when it is done.");
+        self.import_note = self.library_note.clone();
+    }
+
+    /// A preset, Keep in sync or Import once, or who wins, picked on an
+    /// app's import page. Returns false for ids that aren't those.
+    pub(super) fn import_picked(&mut self, id: &str, index: usize) -> bool {
+        if let Some(i) = id.strip_prefix("import_preset:").and_then(importer) {
+            // Custom is what the ticks say; picking it changes nothing.
+            let Some((_, Some(preset))) = PRESETS.get(index) else {
+                self.refresh();
+                return true;
+            };
+            for part in i.parts() {
+                settings::set(
+                    &settings::import_part_key(i.id(), part),
+                    json!(preset.has(part)),
+                );
+            }
+            for g in i.list_groups() {
+                settings::set(
+                    &settings::import_group_key(i.id(), g.id),
+                    json!(preset.lists && g.on_by_default),
+                );
+            }
+        } else if let Some(i) = id.strip_prefix("import_once:").and_then(importer) {
+            settings::set(&settings::import_once_key(i.id()), json!(index == 1));
+        } else if let Some(i) = id.strip_prefix("import_cues:").and_then(importer) {
+            let rule = [CueRule::Merge, CueRule::Theirs, CueRule::Mine][index.min(2)];
+            settings::set(&settings::import_cues_key(i.id()), json!(rule.id()));
+        } else if let Some(i) = id.strip_prefix("import_grid:").and_then(importer) {
+            let rule = [GridRule::TheirsUnlessEdited, GridRule::Mine][index.min(1)];
+            settings::set(&settings::import_grid_key(i.id()), json!(rule.id()));
+        } else {
+            return false;
+        }
+        (self.rescan)();
+        self.library_note = "Updating what comes in from other apps…".into();
+        self.import_note = self.library_note.clone();
+        self.refresh();
+        true
+    }
+
+    /// An app's switch on Settings › Library › Import: on imports it with
+    /// the options on its page, off stops it.
+    pub(super) fn import_toggled(&mut self, id: &str, on: bool) -> bool {
+        let Some(i) = id.strip_prefix("import_app:").and_then(importer) else {
+            return false;
+        };
+        if on {
+            self.start_import(i.as_ref());
+        } else {
+            settings::set(&settings::import_enabled_key(i.id()), json!(false));
+        }
+        self.refresh();
+        true
+    }
+
     /// A button or menu in the import wizard, or one of an import's own.
     /// Returns false for ids that aren't the importers'.
     pub(super) fn import_pressed(&mut self, id: &str) -> bool {
-        if let Some(i) = id.strip_prefix("import_start:").and_then(importer) {
-            self.wizard = Some(WizardState::new(i.as_ref()));
+        if let Some(i) = id
+            .strip_prefix("import_app:")
+            .and_then(|i| i.strip_suffix("#fold"))
+        {
+            self.open_import = (self.open_import.as_deref() != Some(i)).then(|| i.to_string());
+        } else if let Some(i) = id.strip_prefix("import_start:").and_then(importer) {
+            self.start_import(i.as_ref());
+        } else if let Some(i) = id.strip_prefix("import_again:").and_then(importer) {
+            let key = settings::import_again_key(i.id());
+            let again = settings::load()[key.as_str()].as_u64().unwrap_or(0);
+            settings::set(&key, json!(again + 1));
+            (self.rescan)();
+            self.library_note = format!("Bringing in {} again…", i.title());
+            self.import_note = self.library_note.clone();
         } else if let Some(i) = id.strip_prefix("import_stop:").and_then(importer) {
             settings::set(&settings::import_enabled_key(i.id()), json!(false));
         } else if let Some(i) = id.strip_prefix("import_remove:").and_then(importer) {
@@ -671,5 +862,87 @@ impl Prefs {
             i.title()
         );
         self.import_note = self.library_note.clone();
+    }
+}
+
+/// The presets on an app's import page, by name; Custom (None) is any
+/// other set of ticks.
+const PRESETS: [(&str, Option<Preset>); 4] = [
+    (
+        "Everything",
+        Some(Preset {
+            prep: true,
+            library: true,
+            lists: true,
+        }),
+    ),
+    (
+        "Tracks and lists",
+        Some(Preset {
+            prep: false,
+            library: true,
+            lists: true,
+        }),
+    ),
+    (
+        "Prep only",
+        Some(Preset {
+            prep: true,
+            library: false,
+            lists: false,
+        }),
+    ),
+    ("Custom", None),
+];
+
+/// What a preset brings in: prep (cues, loops, grids and phrases), the
+/// library side (new tracks, colors, ratings) and lists.
+#[derive(Clone, Copy)]
+struct Preset {
+    prep: bool,
+    library: bool,
+    lists: bool,
+}
+
+impl Preset {
+    fn has(self, part: ImportPart) -> bool {
+        if part.is_prep() {
+            self.prep
+        } else {
+            self.library
+        }
+    }
+}
+
+/// The preset `importer`'s ticks match, else Custom.
+fn preset_of(importer: &dyn LibraryImport) -> usize {
+    let parts = settings::import_parts(importer);
+    let groups = settings::import_groups(importer);
+    PRESETS
+        .iter()
+        .position(|(_, p)| {
+            p.is_some_and(|p| {
+                importer
+                    .parts()
+                    .into_iter()
+                    .all(|part| p.has(part) == parts.contains(&part))
+                    && importer
+                        .list_groups()
+                        .iter()
+                        .all(|g| (p.lists && g.on_by_default) == groups.contains(&g.id))
+            })
+        })
+        .unwrap_or(PRESETS.len() - 1)
+}
+
+/// What a part brings in, under its switch.
+fn part_detail(part: ImportPart) -> &'static str {
+    match part {
+        ImportPart::NewTracks => "Off, only tracks you already have get the rest.",
+        ImportPart::HotCues => "With their names and colors.",
+        ImportPart::Grids => "Come in locked; grids you edited here stay.",
+        ImportPart::Colors => "Track colors.",
+        ImportPart::Ratings => "Stars, play counts and when last played.",
+        ImportPart::MemoryCues | ImportPart::Loops | ImportPart::Phrases => "",
     }
 }

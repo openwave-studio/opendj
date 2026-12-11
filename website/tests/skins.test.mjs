@@ -207,6 +207,7 @@ test("a skin is checked, published, listed and downloaded", async () => {
   assert.deepEqual(s.tags, ["dark", "high-contrast", "daylight"]);
   assert.equal(s.look[0].bases.accent, "#ff8a4c");
   assert.equal(s.author.login, "dana");
+  assert.deepEqual(s.chips, ["Colors", "Dark only", "High contrast"]);
   assert.equal((await call(list.onRequestGet, req("/api/skins?tag=light"))).data.skins.length, 0);
   assert.equal((await call(list.onRequestGet, req("/api/skins?q=suns"))).data.skins.length, 1);
 

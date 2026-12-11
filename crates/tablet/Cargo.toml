@@ -33,7 +33,7 @@ slint = "~1.18"
 slint = { version = "~1.18", default-features = false, features = ["std", "compat-1-2", "backend-winit", "renderer-skia"] }
 # The audio session: play with the ringer off, and use all four of a
 # controller's output channels (master and headphones).
-objc2-avf-audio = { version = "0.3", default-features = false, features = ["std", "AVAudioSession", "AVAudioSessionTypes"] }
+objc2-avf-audio = { version = "0.3", default-features = false, features = ["std", "AVAudioSession", "AVAudioSessionRoute", "AVAudioSessionTypes"] }
 objc2-foundation = { version = "0.3", default-features = false, features = ["std", "block2", "NSArray", "NSData", "NSDictionary", "NSEnumerator", "NSError", "NSFileManager", "NSNotification", "NSOperation", "NSSet", "NSString", "NSURL", "NSValue"] }
 # Told when a call or Siri interruption ends (see src/session.rs).
 block2 = "0.6"

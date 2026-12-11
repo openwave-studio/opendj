@@ -57,6 +57,7 @@ mod controller_editor;
 mod cover_scan;
 mod coverart;
 mod deck_display;
+mod deck_memory;
 mod diagnostics;
 mod dupe_scan;
 mod edition;
@@ -80,6 +81,7 @@ mod karaoke_look;
 mod keep_going;
 mod knob_label;
 mod lastfm;
+mod layout_bands;
 mod layouts;
 mod light_edit;
 mod links;
@@ -126,6 +128,7 @@ mod scrobble;
 mod secondary_click;
 mod session;
 mod session_decks;
+mod session_faces;
 mod settings;
 mod shortcuts;
 mod shutdown;
@@ -1118,6 +1121,8 @@ fn run(graphics: Rc<graphics::Choice>) -> Result<(), Box<dyn std::error::Error>>
         let browser = browser.clone();
         let app_weak = app.as_weak();
         app.on_layout_changed(move |layout| {
+            // A skin layout picked sets its own again after this.
+            layouts::built_in_picked();
             layout_control.set(layout as f64);
             settings::set("layout", serde_json::json!(layout));
             reset_layers(layout);
@@ -2237,6 +2242,7 @@ fn run(graphics: Rc<graphics::Choice>) -> Result<(), Box<dyn std::error::Error>>
                     && layout_offered(layout)
                 {
                     app.set_layout(layout);
+                    layouts::built_in_picked();
                     settings::set("layout", serde_json::json!(layout));
                     reset_layers(layout);
                     if layout == PREP_LAYOUT {
@@ -2456,6 +2462,7 @@ fn run(graphics: Rc<graphics::Choice>) -> Result<(), Box<dyn std::error::Error>>
                 b.poll_prep();
                 ui_load::lap("browser.poll_prep");
                 b.keep(&tracks, 0.016);
+                b.tick_memory();
                 ui_load::lap("browser.keep");
                 let mut host = browser::AutomixHost {
                     browser: &mut b,
@@ -2498,7 +2505,10 @@ fn run(graphics: Rc<graphics::Choice>) -> Result<(), Box<dyn std::error::Error>>
                 // Row by row and only when it differs: a whole new model
                 // would make everything on the decks lay out and draw again.
                 for (d, track) in tracks.iter().enumerate() {
-                    let track = track.as_deref();
+                    // A track just dropped or LOADed shows its name and tags
+                    // at once, from the library, while its file opens.
+                    let asked = opendj_engine::loader::asked(d);
+                    let track = asked.as_deref().or(track.as_deref());
                     let mut info = decks.info(d, track, camelot);
                     if let Some(image) = covers.borrow_mut()[d].get(track) {
                         info.cover = image;
@@ -2761,26 +2771,31 @@ fn sync_library(library_path: Option<PathBuf>, tx: std::sync::mpsc::Sender<Vec<A
                         continue;
                     };
                     let groups = settings::import_groups(importer.as_ref());
-                    let theirs = settings::import_theirs_win(importer.id());
-                    let want_streamed = settings::import_wants_streamed(importer.id());
+                    let options = settings::import_options(importer.as_ref());
                     let choices = settings::import_list_choices(importer.id());
                     // Made the DJ's own: no lists come in to replace them.
                     let lists_mine =
                         settings::flag(&settings::import_lists_mine_key(importer.id()), false);
                     let mut picked: Vec<_> = choices.iter().collect();
                     picked.sort();
-                    // Changing what comes in, or whose tags win, brings it in again.
-                    let stamp = format!(
-                        "{}|{}|{theirs}|{want_streamed}|{picked:?}",
-                        importer.stamp(&database),
-                        groups.join(",")
-                    );
-                    match db.import_with(
+                    // Changing what comes in, or who wins, brings it in again;
+                    // so does a change to the other app's library, unless it
+                    // is read once (then only Import again does).
+                    let changed = if settings::import_once(importer.id()) {
+                        format!(
+                            "once:{}:{}",
+                            database.display(),
+                            settings::load()[settings::import_again_key(importer.id()).as_str()]
+                        )
+                    } else {
+                        importer.stamp(&database)
+                    };
+                    let stamp = format!("{changed}|{}|{options:?}|{picked:?}", groups.join(","));
+                    match db.import_options(
                         importer.id(),
                         importer.title(),
                         &stamp,
-                        theirs,
-                        want_streamed,
+                        &options,
                         || {
                             let mut library = importer.read(&database, &groups)?;
                             library.lists.retain(|l| {

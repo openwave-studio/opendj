@@ -10,6 +10,7 @@ import { CueNames, DeckActions, DeckInfo } from "deck_state.slint";
 import { PadTab } from "deck_widgets.slint";
 import { InstrumentsUi } from "instruments.slint";
 import { Icons } from "icons.slint";
+import { LayoutStyle } from "layout_bands.slint";
 
 struct Pad {
     key: string,
@@ -50,31 +51,37 @@ component PadFace inherits Rectangle {
     in property <bool> pressed;
     // In the 2-Deck deck's flush block: square, the block's lines between.
     in property <bool> flush;
+    // Solid in its colour (a layout's pad bars) while set.
+    in property <bool> bar;
+    property <bool> solid: bar && !empty && !off;
     property <bool> narrow: root.width < 72px;
     border-radius: flush ? 0px : Theme.pad-radius;
-    property <color> fill: pressed && !empty && !off ? Theme.control-pressed
+    property <color> fill: solid ? (pressed ? tint.darker(0.25) : lit || hover ? tint.brighter(0.15) : tint)
+        : pressed && !empty && !off ? Theme.control-pressed
         : lit ? Theme.pad-fill-lit
         : empty || off ? Theme.pad-fill-empty
         : hover ? Theme.pad-fill-hover : Theme.pad-fill;
     // Flush: lit from above like the knobs (a pressed pad sits flat).
-    background: flush && !(pressed && !empty && !off) ? @linear-gradient(180deg, fill.brighter(0.2 * Theme.depth) 0%, fill.darker(0.08 * Theme.depth) 100%) : fill;
-    if flush && !(pressed && !empty && !off): Rectangle { y: 0px; height: 1px; background: Theme.key-hi; }
+    background: flush && !solid && !(pressed && !empty && !off) ? @linear-gradient(180deg, fill.brighter(0.2 * Theme.depth) 0%, fill.darker(0.08 * Theme.depth) 100%) : fill;
+    if flush && !solid && !(pressed && !empty && !off): Rectangle { y: 0px; height: 1px; background: Theme.key-hi; }
     property <length> margin: root.narrow ? 7px : 10px;
     // The name and the line, 24 px together, centred.
     Text {
         x: root.margin;
-        y: (root.height - 24px) / 2;
+        y: root.solid ? (root.height - 15px) / 2 : (root.height - 24px) / 2;
         width: root.width - 2 * root.margin;
         height: 15px;
         text: root.empty ? "" : root.text;
-        color: root.off ? Theme.text-dim.with-alpha(0.5) : root.lit || root.hover ? Theme.text : Theme.pad-text;
+        // On a bar: white on a dark colour, dark on a light one (as the
+        // Stems bar's buttons).
+        color: root.solid ? (root.tint.to-hsv().value < 0.7 ? Theme.n-ffffff : Theme.f-000000.with-alpha(0.82)) : root.off ? Theme.text-dim.with-alpha(0.5) : root.lit || root.hover ? Theme.text : Theme.pad-text;
         font-size: root.narrow ? 11px : 12px;
         font-weight: root.lit ? 600 : 500;
         horizontal-alignment: center;
         vertical-alignment: center;
         overflow: elide;
     }
-    Rectangle {
+    if !root.solid: Rectangle {
         x: root.margin;
         y: (root.height - 24px) / 2 + 21px;
         width: root.width - 2 * root.margin;
@@ -452,8 +459,10 @@ export component HotcueCell inherits PadFace {
     property <bool> is-loop: Controls.value(Controls.resolve(group, "hotcue_" + number + "_type"), Controls.tick) == 4;
     property <int> minutes: floor(seconds / 60);
     property <int> secs: floor(mod(seconds, 60));
-    // Its name when it has one, else its time.
-    text: name != "" ? name : (is-loop ? "Loop " : "") + minutes + ":" + (secs < 10 ? "0" : "") + secs;
+    // Its name when it has one, else its time (unless the layout hides
+    // times).
+    text: name != "" ? name : !LayoutStyle.pad-times ? "" : (is-loop ? "Loop " : "") + minutes + ":" + (secs < 10 ? "0" : "") + secs;
+    bar: LayoutStyle.pads == 1;
     empty: !set;
     lit: set && touch.pressed;
     hover: touch.has-hover;

@@ -19,6 +19,7 @@ pub mod arp;
 mod auto_trim;
 pub mod background;
 pub mod bandwidth;
+pub mod beatphase;
 pub mod beats;
 pub mod beatthis;
 pub mod cache;
@@ -83,6 +84,7 @@ pub mod synth;
 pub mod tags;
 mod tap_tempo;
 pub mod track;
+pub mod vinyl;
 mod visual;
 pub mod vocals;
 pub mod word_timing;
@@ -127,6 +129,7 @@ pub use track::{
     MarkerKind, OverviewSlice, Source, Track, TrackTag, Waveform, WaveformBin, MEMORY_CUE,
     WAVEFORM_RATE,
 };
+pub use vinyl::VinylSetup;
 pub use visual::VisualPositions;
 
 /// The tracks currently loaded on each deck, with their audio, readable by the
@@ -377,6 +380,20 @@ impl AudioEngine {
         self.output.borrow().set_session(source)
     }
 
+    /// Deck `deck` (0 to 3) reads timecode vinyl as `setup` says, from its
+    /// timecode input ([`InputRole::Vinyl1`] to `Vinyl4`), or not at all.
+    /// The record drives the deck while `vinylcontrol_enabled` is on. Fails
+    /// for an unknown timecode, and in openDJ Lite, which has no decoder.
+    pub fn set_vinyl(&self, deck: usize, setup: Option<&VinylSetup>) -> Result<(), String> {
+        self.output.borrow().set_vinyl(deck, setup)
+    }
+
+    /// The timecodes this build reads: each name for [`VinylSetup`] and its
+    /// description. None in openDJ Lite.
+    pub fn vinyl_timecodes() -> Vec<(&'static str, &'static str)> {
+        vinyl::timecodes()
+    }
+
     /// The master output for broadcasting; there is only one, so later
     /// calls get `None`.
     pub fn take_master_feed(&self) -> Option<MasterFeed> {
@@ -527,6 +544,15 @@ impl AudioEngine {
     ) -> Result<(), String> {
         match &self.plugins {
             Some(p) => p.pick_instrument_knob(n, knob, id),
+            None => Err("this build hosts no plugins".into()),
+        }
+    }
+
+    /// Sets all of the knob picks of the plugin instrument `n` plays at
+    /// once; empty gives every knob back to the plugin's own choice.
+    pub fn repick_instrument(&self, n: usize, picks: Vec<(usize, u32)>) -> Result<(), String> {
+        match &self.plugins {
+            Some(p) => p.repick_instrument(n, picks),
             None => Err("this build hosts no plugins".into()),
         }
     }
@@ -814,9 +840,15 @@ impl AudioEngine {
             );
             return false;
         }
+        // The deck shows the track's name and tags from now on, before its
+        // file is even opened.
+        loader::ask(deck, &track);
+        let _ = self.requests.send(loader::LoadRequest {
+            deck,
+            track: track.clone(),
+        });
         self.recorder.track_loaded(deck, &track);
         self.prepare_hq_stems_auto(&track, true);
-        let _ = self.requests.send(loader::LoadRequest { deck, track });
         true
     }
 

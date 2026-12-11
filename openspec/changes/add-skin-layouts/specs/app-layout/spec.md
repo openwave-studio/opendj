@@ -11,6 +11,10 @@ A skin SHALL be able to hold layout files that start from a built-in layout and 
 - **WHEN** a layout sets `pads = "bars"` and `pad-times = false`
 - **THEN** each deck's hot cues show as solid bars in their cue colours without times, and every other deck part keeps the base layout's style
 
+#### Scenario: A layout option
+- **WHEN** the layout showing has an option `sampler` (a switch on `band.sampler.show`) and the DJ turns it off in Settings › Appearance
+- **THEN** the sampler strip hides, and it stays hidden the next time that layout shows
+
 #### Scenario: An unknown band
 - **WHEN** a layout lists a band `lights` that openDJ doesn't have
 - **THEN** the layout still loads without it, and `opendj skin validate` names the file and line
