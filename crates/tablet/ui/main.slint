@@ -882,6 +882,7 @@ export component AppWindow inherits Window {
     // The tree beside the track list, and the folder open in it.
     in property <[Folder]> folders;
     in property <int> current-folder;
+    in property <bool> shared;
     // How long the listed tracks last together.
     in property <string> duration;
     in property <string> status;
@@ -1177,6 +1178,7 @@ export component AppWindow inherits Window {
                         visible: root.panel == 0;
                         folders: root.folders;
                         current-folder: root.current-folder;
+                        shared: root.shared;
                         rows: root.rows;
                         selected <=> root.selected;
                         folder-name: root.folder;
