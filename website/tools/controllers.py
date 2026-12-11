@@ -12,9 +12,11 @@ Usage: controllers.py <res/controllers> <website/docs>
 
 import html
 import json
+import shutil
 import re
 import sys
 import xml.etree.ElementTree as ET
+import zipfile
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent))
@@ -23,10 +25,19 @@ from controller_figure import numbered  # noqa: E402
 MIXXX_MANUAL = "https://manual.mixxx.org/2.4/en/hardware/controllers/{}"
 ISSUE_URL = "https://github.com/openwave-studio/opendj/issues/new?template=controller.yml"
 STATUS = {
-    "supported": "**Supported.** Tried on the hardware.",
+    "supported": "**Supported.** Every control is mapped. [Let us know]({}) if something misbehaves on yours.",
     "beta": "**Beta.** [Let us know]({}) if you run into any issues.",
-    "planned": "**Coming soon.** openDJ doesn't have a mapping for this controller yet.",
+    "planned": "**Coming soon.** openDJ doesn't have a finished mapping for this controller yet.",
 }
+
+# Each MIDI mapping's download (a zip, see write_download), for openDJ Lite,
+# which ships only openDJ's own mappings, or for another computer.
+DOWNLOAD = ("**[Download this mapping]({})** to add it in openDJ Lite or on another computer: "
+            "in openDJ, choose **Add mapping from file…** in **Settings › Controllers** and pick "
+            "the zip.")
+DOWNLOADS_DIR = "mapping-files"
+# A fixed date inside the zips, so they're the same from one build to the next.
+ZIP_DATE = (2026, 1, 1, 0, 0, 0)
 
 SHIFT = re.compile(r"\s*\+\s*shift\b|\bshift\s*\+\s*|\s*\(shift(ed)?\)", re.I)
 DECK = re.compile(r"\s*\((?:deck|ch|channel)\s*\d\)", re.I)
@@ -147,7 +158,7 @@ def md(text):
 # their gear sits together, and Traktor gear comes under Native Instruments.
 MAKERS = [("Pioneer", "Pioneer DJ and AlphaTheta"), ("AlphaTheta", "Pioneer DJ and AlphaTheta"),
           ("Native Instruments", "Native Instruments"), ("Allen & Heath", "Allen & Heath"),
-          ("DJ TechTools", "DJ TechTools")]
+          ("DJ TechTools", "DJ TechTools"), ("Klark Teknik", "Klark Teknik (Behringer)")]
 
 
 def maker(name):
@@ -192,6 +203,9 @@ def parse_description(text):
 class Mapping:
     def __init__(self, path, supported):
         self.path = path
+        if path.suffix == ".opendj-mapping":
+            self.read_v2(path, supported)
+            return
         builder = ET.TreeBuilder(insert_comments=True)
         root = ET.parse(path, ET.XMLParser(target=builder)).getroot()
         info = root.find("info")
@@ -202,6 +216,8 @@ class Mapping:
         self.manual = text("manual")
         self.forums = text("forums")
         self.hid = root.find(".//controller") is not None and path.name.endswith(".hid.xml")
+        # The script files it names, for its download.
+        self.scripts = [f.get("filename") for f in root.iter("file") if f.get("filename")]
 
         # Rows in file order: (section, name, shift, action, unsupported).
         self.rows = []
@@ -253,6 +269,56 @@ class Mapping:
             where = section if sections else group_section(group)
             self.rows.append((where, name, shift, action, unsupported))
 
+    def read_v2(self, path, supported):
+        """A bundled mapping moved from Mixxx to version 2: its rows keep
+        the Mixxx descriptions, so its page is made the same way."""
+        data = json.loads(path.read_text())
+        self.name = data.get("name") or path.stem
+        self.author = data.get("author", "")
+        self.description = data.get("description", "")
+        self.manual = data.get("mixxx_manual", "")
+        self.forums = data.get("mixxx_forums", "")
+        self.hid = False
+        self.device = data.get("device", "")
+        self.scripts = [s["file"] for s in data.get("scripts", []) if s.get("file")]
+        self.rows = []
+        self.undescribed = 0
+        self.mapped = 0
+        self.missing = 0
+        self.scripted = 0
+        for row in data.get("rows", []):
+            if "bind" in row:
+                group, _, key = row["bind"].partition(",")
+            else:
+                group, key = row.get("group", ""), row.get("js", "")
+            scripted = "js" in row
+            unsupported = False
+            self.scripted += scripted
+            if not scripted and supported is not None:
+                self.mapped += 1
+                if f"{group},{key}" not in supported:
+                    self.missing += 1
+                    unsupported = True
+            desc = (row.get("description") or "").strip()
+            if not desc:
+                self.undescribed += 1
+                continue
+            name, shift, action = parse_description(desc)
+            if re.search(r"\bLSB\b", action):
+                continue
+            action = re.sub(r"\s*\bMSB\b", "", action).strip()
+            if GESTURE.match(action) or not action or action == key:
+                if re.match(r"shift\b", DECK.sub("", name).strip(), re.I):
+                    action = "Hold for the actions in the SHIFT column"
+                elif key_label(group, key):
+                    action = key_label(group, key)
+                elif not scripted:
+                    action = f"`{group} {key}`"
+            if not action:
+                self.undescribed += 1
+                continue
+            self.rows.append((group_section(group), name, shift, action, unsupported))
+
     @property
     def documented(self):
         total = len(self.rows) + self.undescribed
@@ -286,10 +352,12 @@ class Mapping:
         sections = list(dict.fromkeys(l["section"] for l in lines))
         return [(l["section"], l) for s in sections for l in lines if l["section"] == s]
 
-    def page(self, status=None, guide=None, figure=None):
-        out = front_matter(self.name, status)
+    def page(self, status=None, guide=None, figure=None, download=None, photo=None):
+        out = front_matter(self.name, status) + photo_line(self.name, photo)
         if status:
             out += [STATUS[status].format(ISSUE_URL), ""]
+        if download:
+            out += [DOWNLOAD.format(download), ""]
         if guide:
             out += [guide.strip(), ""]
         if figure:
@@ -362,6 +430,47 @@ class Mapping:
         return "\n".join(out)
 
 
+def write_download(m, controllers, out_dir):
+    """Writes the mapping's zip: its .midi.xml, the scripts it names and
+    common-controller-scripts.js, which every mapping loads first. Returns
+    its address on the site, or None for a mapping that can't be offered."""
+    if m.hid or not m.path.name.endswith((".midi.xml", ".opendj-mapping")):
+        return None
+    files = [m.path.name, "common-controller-scripts.js"] + m.scripts
+    # A version 2 mapping names its controls from its device file.
+    if getattr(m, "device", ""):
+        device = device_file(controllers, m.device)
+        if device is None:
+            print(f"no download for {m.path.name}: no device file", file=sys.stderr)
+            return None
+        files.append(device)
+    files = list(dict.fromkeys(f for f in files
+                               if ("/" not in f or f.startswith("devices/")) and "\\" not in f))
+    if any(not (controllers / f).is_file() for f in files):
+        print(f"no download for {m.path.name}: a script is missing", file=sys.stderr)
+        return None
+    name = f"{slug(m.path)}.zip"
+    with zipfile.ZipFile(out_dir / name, "w", zipfile.ZIP_DEFLATED) as z:
+        for f in files:
+            info = zipfile.ZipInfo(f.removeprefix("devices/"), ZIP_DATE)
+            info.compress_type = zipfile.ZIP_DEFLATED
+            z.writestr(info, (controllers / f).read_bytes())
+    return f"/docs/{DOWNLOADS_DIR}/{name}"
+
+
+def device_file(controllers, name):
+    """The device file called `name`, as a path under `controllers`."""
+    for f in sorted((controllers / "devices").glob("*.opendj-device")):
+        if f.stem == name or json.loads(f.read_text()).get("name") == name:
+            return f"devices/{f.name}"
+    return None
+
+
+def photo_line(name, photo):
+    """The controller's top-view photo, from website/docs/photos."""
+    return [f"![The {html.escape(name)}](photos/{photo})", ""] if photo else []
+
+
 def figure_section(name, figure):
     """The controller's picture with a number on each control, and what each
     number does."""
@@ -389,8 +498,8 @@ class OwnMapping:
         self.name = data.get("name") or path.stem
         self.author = data.get("author", "")
 
-    def page(self, status=None, guide=None, figure=None):
-        out = front_matter(self.name, status)
+    def page(self, status=None, guide=None, figure=None, photo=None):
+        out = front_matter(self.name, status) + photo_line(self.name, photo)
         if status:
             out += [STATUS[status].format(ISSUE_URL), ""]
         if guide:
@@ -415,6 +524,12 @@ def main():
     figures_out.mkdir(exist_ok=True)
     for old in figures_out.glob("*.svg"):
         old.unlink()
+    # Top-view photos, one per controller, named by its page's slug.
+    photos_in = docs / "photos"
+    photos_out = out / "photos"
+    photos_out.mkdir(exist_ok=True)
+    for old in photos_out.glob("*.webp"):
+        old.unlink()
 
     mappings = []
     paths = list(controllers.glob("*.midi.xml")) + list(controllers.glob("*.hid.xml"))
@@ -424,7 +539,12 @@ def main():
         except ET.ParseError as e:
             print(f"skipping {path.name}: {e}", file=sys.stderr)
     for path in sorted(controllers.glob("*.opendj-mapping")):
-        mappings.append(OwnMapping(path))
+        # One moved from Mixxx keeps its info and descriptions; openDJ's own
+        # have a guide.
+        data = json.loads(path.read_text())
+        moved = (any(k.startswith("mixxx_") for k in data)
+                 or any(r.get("description") for r in data.get("rows", [])))
+        mappings.append(Mapping(path, supported) if moved else OwnMapping(path))
     mappings.sort(key=lambda m: m.name.lower())
 
     # The controllers openDJ looks after itself, and their hand-written guides.
@@ -441,10 +561,15 @@ def main():
             if file:
                 layouts[file] = layout
     functions = docs / "figures" / "functions"
+    downloads = docs / "public" / DOWNLOADS_DIR
+    downloads.mkdir(parents=True, exist_ok=True)
+    for old in downloads.glob("*.zip"):
+        old.unlink()
 
     index = front_matter("Supported controllers") + [
              "openDJ uses Mixxx's controller mappings, so these MIDI and USB HID controllers "
-             "load their mapping as soon as they're plugged in.", "",
+             "load their mapping as soon as they're plugged in. Browse them with photos, by "
+             "brand and type, on the [Gear page](https://opendj.app/gear/).", "",
              "## Popular controllers", "",
              "openDJ looks after these itself: each has a picture in the Controller Editor and "
              f"a guide. **Beta** ones are new: [let us know]({ISSUE_URL}) if you run into any "
@@ -476,8 +601,14 @@ def main():
                                  json.loads((functions / f"{m.path.name}.json").read_text()))
             (figures_out / f"{s}.svg").write_text(svg)
             figure = (f"{s}.svg", rows)
+        kwargs = {}
+        if (photos_in / f"{s}.webp").exists():
+            shutil.copyfile(photos_in / f"{s}.webp", photos_out / f"{s}.webp")
+            kwargs["photo"] = f"{s}.webp"
+        if isinstance(m, Mapping):
+            kwargs["download"] = write_download(m, controllers, downloads)
         page = m.page(status.get(m.path.name), guide.read_text() if guide.exists() else None,
-                      figure)
+                      figure, **kwargs)
         (out / f"{s}.md").write_text(page)
         listed = "Yes" if m.documented else "Not yet"
         index.append(f"| [{md(m.name)}]({s}.md) | {md(m.author) or '–'} | {listed} |")

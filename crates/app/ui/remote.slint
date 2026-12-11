@@ -3,7 +3,9 @@
 // and off and shows the QR code a phone scans to pair, the PIN for typing
 // instead, and the paired phones with Remove.
 import { Theme, EdgeLine } from "theme.slint";
+import { ViewSegment } from "controls.slint";
 import { Switch } from "preferences.slint";
+import { Icons } from "icons.slint";
 
 export struct RemoteDevice {
     id: string,
@@ -51,7 +53,7 @@ component DeviceRow inherits HorizontalLayout {
         Rectangle {
             width: 8px;
             height: 8px;
-            border-radius: 4px;
+            border-radius: Theme.corner(4px);
             background: device.connected ? Theme.play-lit : Theme.n-48484c;
         }
     }
@@ -73,7 +75,7 @@ export component RemotePanel inherits PopupWindow {
     close-policy: close-on-click-outside;
     Rectangle {
         background: Theme.pill-list;
-        border-radius: 9px;
+        border-radius: Theme.corner(9px);
         border-width: 1px;
         border-color: Theme.border;
         drop-shadow-blur: 14px;
@@ -118,7 +120,7 @@ export component RemotePanel inherits PopupWindow {
                 Rectangle {
                     width: 196px;
                     height: 196px;
-                    border-radius: 10px;
+                    border-radius: Theme.corner(10px);
                     background: Theme.n-ffffff;
                     clip: true;
                     Image { source: RemoteUi.qr; width: 196px; height: 196px; image-rendering: pixelated; }
@@ -156,63 +158,31 @@ export component RemotePanel inherits PopupWindow {
     }
 }
 
-// The top bar button: a phone, no label. Outlined while on, green
-// once a phone is connected.
-// A small QR code: the remote's sign.
-component QrIcon inherits Rectangle {
-    in property <color> ink;
-    width: 12px;
-    height: 12px;
-    for c in [{x: 0, y: 0}, {x: 7, y: 0}, {x: 0, y: 7}]: Rectangle {
-        x: c.x * 1px;
-        y: c.y * 1px;
-        width: 5px;
-        height: 5px;
-        border-width: 1.5px;
-        border-color: ink;
-        border-radius: 1px;
-    }
-    for d in [{x: 8, y: 8}, {x: 10, y: 10}, {x: 10, y: 7}, {x: 7, y: 10}]: Rectangle {
-        x: d.x * 1px;
-        y: d.y * 1px;
-        width: 2px;
-        height: 2px;
-        background: ink;
-    }
-}
-
 // The phone remote's pill, only while the remote is on: lilac, green once
 // a phone is connected. A click opens its panel, as File › Remote… does.
-export component RemoteButton inherits Rectangle {
+export component RemoteButton inherits ViewSegment {
     property <bool> shown: RemoteUi.on;
-    property <color> tint: RemoteUi.connected ? Theme.play-lit : Theme.lilac;
     property <int> requests: RemoteUi.open-requests;
     changed requests => {
         RemoteUi.opened();
         panel.show();
     }
-    background: !shown ? transparent : ta.pressed ? Theme.control-pressed : tint.with-alpha(0.16);
-    border-radius: 10px;
-    border-width: shown ? 1px : 0px;
-    border-color: tint;
-    height: 32px;
-    y: 10px;
-    horizontal-stretch: 0;
-    width: shown ? row.preferred-width : 0px;
-    row := HorizontalLayout {
-        visible: shown;
-        padding-left: 12px;
-        padding-right: 12px;
-        spacing: 7px;
-        VerticalLayout { alignment: center; QrIcon { ink: tint; } }
-        Text { text: "Remote"; color: tint; font-size: 12px; font-weight: 500; vertical-alignment: center; }
+    // Always there, as a phone sending waves: grey while the remote is
+    // off, lilac while it waits for a phone, green once one is connected.
+    property <color> tint: !shown ? root.ink : RemoteUi.connected ? Theme.play-lit : Theme.lilac;
+    pad: 9px;
+    tip: !shown ? "Remote" : RemoteUi.connected ? "Remote connected" : "Waiting for a phone";
+    clicked => {
+        RemoteUi.opened();
+        panel.show();
     }
-    ta := TouchArea {
-        enabled: shown;
-        mouse-cursor: pointer;
-        clicked => {
-            RemoteUi.opened();
-            panel.show();
+    VerticalLayout {
+        alignment: center;
+        Image {
+            width: 18px;
+            height: 16px;
+            source: Icons.phone;
+            colorize: root.tint;
         }
     }
     panel := RemotePanel {

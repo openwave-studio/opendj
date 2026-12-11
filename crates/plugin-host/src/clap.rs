@@ -41,7 +41,8 @@ use clack_extensions::state::{HostState, HostStateImpl, PluginState};
 use clack_extensions::thread_check::{HostThreadCheck, HostThreadCheckImpl};
 use clack_extensions::timer::{HostTimer, HostTimerImpl, PluginTimer, TimerId};
 use clack_host::events::event_types::{
-    MidiEvent, NoteOffEvent, NoteOnEvent, ParamValueEvent, TransportEvent, TransportFlags,
+    MidiEvent, NoteExpressionEvent, NoteExpressionType, NoteOffEvent, NoteOnEvent, ParamValueEvent,
+    TransportEvent, TransportFlags,
 };
 use clack_host::events::Match;
 use clack_host::events::{EventFlags, EventHeader};
@@ -495,6 +496,9 @@ struct ClapMain {
     resizable: bool,
     /// The shared parameters' ids, for reading their values back.
     param_ids: Vec<ClapId>,
+    /// Every parameter's id and range, by its number, for the values
+    /// openDJ follows (see `MainThread::values_of`).
+    ranges: std::collections::HashMap<u32, (ClapId, f64, f64)>,
 }
 
 impl ClapMain {
@@ -625,6 +629,24 @@ impl MainThread for ClapMain {
             if let Some(v) = ext.get_value(&handle, *id) {
                 *o = v;
             }
+        }
+        true
+    }
+
+    fn values_of(&mut self, ids: &[u32], out: &mut [f64]) -> bool {
+        let handle = self.instance.plugin_handle();
+        let Some(ext) = handle.get_extension::<PluginParams>() else {
+            return false;
+        };
+        for (o, id) in out.iter_mut().zip(ids) {
+            *o = self
+                .ranges
+                .get(id)
+                .and_then(|&(cid, min, max)| {
+                    ext.get_value(&handle, cid)
+                        .map(|v| crate::effects::normalized(v, min, max))
+                })
+                .unwrap_or(-1.0);
         }
         true
     }
@@ -847,6 +869,7 @@ pub fn load(
     let mut params = Vec::new();
     let mut listed = Vec::new();
     let mut page_list = Vec::new();
+    let mut ranges = std::collections::HashMap::new();
     if let Some(ext) = handle.get_extension::<PluginParams>() {
         let mut all = Vec::new();
         let mut buf = ParamInfoBuffer::new();
@@ -872,6 +895,10 @@ pub fn load(
                 },
             ));
         }
+        ranges = all
+            .iter()
+            .map(|(id, p)| (p.id, (*id, p.min, p.max)))
+            .collect();
         let pages = remote_controls(&handle);
         let mut on_pages: Vec<u32> = Vec::new();
         for id in pages.iter().flat_map(|(_, ids)| ids) {
@@ -924,6 +951,7 @@ pub fn load(
             gui: None,
             resizable: false,
             param_ids: params.iter().map(|(id, _)| *id).collect(),
+            ranges,
         })),
         info: Info {
             name,
@@ -1051,7 +1079,9 @@ impl Effect for ClapEffect {
             }
         }
         // Notes in CLAP's own events, which every instrument takes; other
-        // MIDI (controllers, pitch bend) as it is.
+        // MIDI (controllers, pitch bend) as it is. Polyphonic aftertouch
+        // goes both ways, as a note's pressure and as MIDI: it's a level,
+        // so a plug-in that reads both hears the same.
         for n in notes {
             let pckn = |ch: u8, key: u8| Pckn::new(0u16, ch as u16, key as u16, Match::All);
             if let Some((ch, key, vel)) = n.as_note_on() {
@@ -1061,6 +1091,14 @@ impl Effect for ClapEffect {
                 self.events
                     .push(&NoteOffEvent::new(n.frame, pckn(ch, key), 0.0));
             } else {
+                if n.data[0] & 0xf0 == 0xa0 {
+                    self.events.push(&NoteExpressionEvent::new(
+                        n.frame,
+                        pckn(n.data[0] & 15, n.data[1]),
+                        NoteExpressionType::Pressure,
+                        n.data[2] as f64 / 127.0,
+                    ));
+                }
                 self.events.push(&MidiEvent::new(n.frame, 0, n.data));
             }
         }

@@ -143,6 +143,24 @@ impl When {
     }
 }
 
+/// How a knob, fader or encoder's values are shaped before they reach the
+/// control, as set in the row editor's Advanced: openDJ mappings only.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Feel {
+    /// The part of the control's range the hardware covers, 0 to 1.
+    pub range: Option<(f64, f64)>,
+    /// How much a knob or fader's moves are smoothed, 0 (none) to 0.9.
+    pub smooth: f64,
+    /// An encoder's steps times this; 0 for as sent.
+    pub speed: f64,
+}
+
+impl Feel {
+    pub fn is_plain(&self) -> bool {
+        *self == Feel::default()
+    }
+}
+
 #[derive(Clone, Debug, Default)]
 pub struct Input {
     pub group: String,
@@ -157,8 +175,17 @@ pub struct Input {
     /// as `(name, value)`; a value of `None` means anything above 0.
     pub layer: Vec<(String, Option<f64>)>,
     pub when: When,
+    /// Version 2 mappings: the row's condition, layers expanded; it acts
+    /// while this holds instead of `layer`.
+    pub condition: Option<opendj_mapping::Condition>,
+    /// The condition as the file writes it (`shift & padmode == loops`),
+    /// for showing and editing it.
+    pub if_text: String,
+    /// How many terms the condition has: the holding row with most acts.
+    pub terms: usize,
     /// The control's name in the app the row came from (`PLAY_PAUSE`).
     pub name: String,
+    pub feel: Feel,
 }
 
 /// Lights an LED while a control's value is within `min..=max`, or, in an
@@ -179,6 +206,10 @@ pub struct Output {
     pub script: Option<String>,
     /// What `color 'name'` sends.
     pub colors: Vec<(String, u8)>,
+    /// Version 2 mappings: the light shows while this holds (the one with
+    /// most terms, of those on the same LED), and is off otherwise.
+    pub condition: Option<opendj_mapping::Condition>,
+    pub terms: usize,
     /// The colours are added to the note, sent at full velocity, as on the
     /// Xone K2 (red on the note, amber 36 above, green 72 above).
     pub color_notes: bool,
@@ -231,6 +262,16 @@ pub struct Mapping {
     /// The USB HID devices an HID mapping (`.hid.xml`) is for, from
     /// `<info><devices>`. Empty for MIDI mappings.
     pub products: Vec<crate::hid::Product>,
+    /// What kind of controller it is (`category="decks"` on
+    /// `<controller>`), when the mapping says.
+    pub category: Option<crate::browse::Category>,
+    /// Version 2 mappings: their typed modifiers.
+    pub modifiers: Vec<crate::modifiers::Def>,
+    /// Version 2 mappings: of the rows of a message whose conditions hold,
+    /// only those with the most terms act (the last listed on a tie),
+    /// rather than version 1's rule of a layer beating the layers it
+    /// contains.
+    pub most_terms: bool,
 }
 
 /// Parses `0x7F`, `127` or `0177` the way Qt's `toInt(&ok, 0)` does.
@@ -287,6 +328,9 @@ impl Mapping {
         if is_opendj_file(path) {
             return Self::load_opendj(path);
         }
+        if let Some(moved) = moved_to_v2(path) {
+            return Self::load_opendj(&moved);
+        }
         let xml = std::fs::read_to_string(path).map_err(|e| e.to_string())?;
         let mut m = Self::parse(&xml, path.parent().unwrap_or(Path::new(".")))?;
         m.path = path.to_path_buf();
@@ -311,6 +355,9 @@ impl Mapping {
     /// Reads just the `<info><name>` of a mapping, for matching devices
     /// without parsing every file in full.
     pub fn read_name(path: &Path) -> Option<String> {
+        if let Some(moved) = moved_to_v2(path) {
+            return Self::read_name(&moved);
+        }
         if is_opendj_file(path) {
             let v: serde_json::Value = serde_json::from_slice(&std::fs::read(path).ok()?).ok()?;
             return v["name"].as_str().map(str::to_string);
@@ -319,6 +366,36 @@ impl Mapping {
         let doc = parse_xml(&xml).ok()?;
         let info = child(doc.root_element(), "info")?;
         text(info, "name").map(str::to_string)
+    }
+
+    /// The MIDI port names a mapping lists (`<info><ports><port>`, an
+    /// openDJ addition Mixxx ignores): it matches only those ports. Empty
+    /// for most mappings, which match by their name.
+    pub fn read_ports(path: &Path) -> Vec<String> {
+        if is_opendj_file(path) {
+            return Vec::new();
+        }
+        let Ok(xml) = std::fs::read_to_string(path) else {
+            return Vec::new();
+        };
+        // Most mappings have none: don't parse them for it.
+        if !xml.contains("<ports>") {
+            return Vec::new();
+        }
+        let Ok(doc) = parse_xml(&xml) else {
+            return Vec::new();
+        };
+        child(doc.root_element(), "info")
+            .and_then(|i| child(i, "ports"))
+            .map(|p| {
+                p.children()
+                    .filter(|n| n.has_tag_name("port"))
+                    .filter_map(|n| n.text())
+                    .map(|t| t.trim().to_string())
+                    .filter(|t| !t.is_empty())
+                    .collect()
+            })
+            .unwrap_or_default()
     }
 
     /// Parses mapping XML; script files are looked up in `dir`.
@@ -342,6 +419,9 @@ impl Mapping {
             .unwrap_or_default();
 
         let controller = child(root, "controller").ok_or("no <controller> element")?;
+        let category = controller
+            .attribute("category")
+            .and_then(crate::browse::Category::from_slug);
         let mut scripts = vec![ScriptFile {
             path: dir.join(REQUIRED_SCRIPT),
             prefix: String::new(),
@@ -436,8 +516,32 @@ impl Mapping {
             outputs,
             variables: Vec::new(),
             products,
+            category,
+            modifiers: Vec::new(),
+            most_terms: false,
         })
     }
+}
+
+/// The version 2 file a bundled Mixxx mapping was moved to: for a
+/// `X.midi.xml` that is gone, a `X.opendj-mapping` beside it. Settings and
+/// DJs' own mappings that name the old file keep working.
+pub fn moved_to_v2(path: &Path) -> Option<PathBuf> {
+    if path.exists() {
+        return None;
+    }
+    let name = path.file_name()?.to_str()?;
+    let stem = name.strip_suffix(".midi.xml")?;
+    let v2 = path.with_file_name(format!("{stem}.opendj-mapping"));
+    v2.exists().then_some(v2)
+}
+
+/// For a bundled `X.opendj-mapping`, the `X.midi.xml` it was before it
+/// moved to version 2: settings and DJs' own mappings saved before then
+/// name that one.
+pub fn old_name(file: &str) -> Option<String> {
+    file.strip_suffix(".opendj-mapping")
+        .map(|stem| format!("{stem}.midi.xml"))
 }
 
 /// A `<description>`, with the line breaks and indents of the XML squashed.
@@ -447,6 +551,22 @@ fn description(node: roxmltree::Node) -> String {
         .split_whitespace()
         .collect::<Vec<_>>()
         .join(" ")
+}
+
+/// The settings and their descriptions in a Mixxx `<settings>` element,
+/// as a version 2 file keeps it (`settings.mixxx_xml`).
+pub(crate) fn settings_from_xml(xml: &str) -> (Vec<(String, SettingValue)>, Vec<SettingDef>) {
+    let Ok(doc) = roxmltree::Document::parse(xml) else {
+        return (Vec::new(), Vec::new());
+    };
+    let options: Vec<roxmltree::Node> = doc
+        .descendants()
+        .filter(|n| n.has_tag_name("option"))
+        .collect();
+    (
+        options.iter().filter_map(|o| parse_setting(*o)).collect(),
+        options.iter().filter_map(|o| setting_def(*o)).collect(),
+    )
 }
 
 fn setting_def(o: roxmltree::Node) -> Option<SettingDef> {
@@ -585,15 +705,23 @@ mod tests {
         let o = &m.outputs[0];
         assert_eq!((o.status, o.control, o.on, o.off), (0x90, 0x0B, 0x7F, 0));
         assert_eq!((o.min, o.max), (0.5, 1.0));
+        assert_eq!(m.category, None);
+        assert_eq!(
+            crate::browse::Category::of(&m, "Test Pad"),
+            crate::browse::Category::Decks
+        );
+        let pads = XML.replacen("<controller", "<controller category=\"pads\"", 1);
+        let m = Mapping::parse(&pads, Path::new("/maps")).unwrap();
+        assert_eq!(m.category, Some(crate::browse::Category::Pads));
     }
 
     #[test]
     fn reads_the_bundled_mappings() {
         let dir = crate::default_mappings_dir().expect("bundled mappings");
         for file in [
-            "Pioneer-DDJ-FLX4.midi.xml",
+            "Pioneer-DDJ-FLX4.opendj-mapping",
             "Allen and Heath Xone K2.midi.xml",
-            "DJ TechTools MIDI Fighter Twister.midi.xml",
+            "DJ TechTools MIDI Fighter Twister.opendj-mapping",
         ] {
             let m = Mapping::load(&dir.join(file)).unwrap();
             assert!(!m.inputs.is_empty(), "{file}");

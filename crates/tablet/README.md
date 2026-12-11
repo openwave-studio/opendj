@@ -2,15 +2,62 @@
 
 A very small openDJ on the same engine as the desktop app, in its look
 (the same theme, fonts, logo and waveform colours): two decks, the tracks
-in one folder, play, cue, sync, headphone cue, a crossfader and waveforms.
+in one folder, a crossfader and waveforms. The decks are laid out as the
+desktop 2-Deck's, for the 11" iPad, and reuse its control-bound parts
+(`crates/app/ui/controls.slint` and `deck.slint`): play, cue, SYNC,
+headphone cue, hot cues in banks A and B, beat loop, beat jump and loop
+roll pads, the loop unit, the tempo fader with key lock and the phrase
+counter. Hot cues are kept between launches in `tablet-cues.json` in the
+config folder; beat grids are kept with the analysis. The screen stays
+awake while the app is open, and the sound comes back after a call.
+The desktop's mixer sits between the two decks (gain, EQ, filter,
+faders with meters, headphone cue, crossfader). Under the decks, Library
+and FX switch the panel. Library is the desktop's library parts: the rail,
+a tree of All Tracks and the music folder's folders, the track list, and
+the side panel with Automix. A double tap loads a track on a deck that
+isn't playing; + Automix puts the picked track on Automix's list. FX has
+each deck's three effects under it as cards, and the Beat FX and both
+decks' Color FX under the mixer. A Pad FX page on the pads plays an effect
+while a pad is held.
+Stems: a track has instant stems a moment after it loads, and
+high-quality stems made on the iPad's GPU (or asked for with + HQ beside
+the Stems pad page); NI STEM files play their own. The models are
+downloaded the first time a deck needs them (`src/models.rs`). The
+Stems page on the pads mutes stems, as the desktop's stem pads do.
+Automix is the desktop's own (`crates/app/src/automix.rs`, shared as
+it is), in the side panel. It keeps mixing while the app is in the
+background.
+The Wave menu picks the waveforms' look as the desktop's Wave panel does
+(RGB in either palette, 3-Band or Mono), drawn on the CPU as the
+desktop's shader draws it (`src/wave.rs`).
+
+The AUDIO pill opens where the sound goes: the output iPadOS plays
+through and its channels, the master's and the headphones' channel pairs
+(1-2 and 3-4 on a controller's own sound card, at first) and the buffer
+size. High-quality stems are made only when asked for (+ HQ), on the GPU
+through wgpu (Core ML is used on Macs only).
+
+Your Mac's library comes along in its backups. The desktop app backs the
+library up once a day (Settings › Library › Backups); put that backup
+folder on the SD card with your music, or in iCloud Drive inside your
+music folder. When the iPad reads the music folder, it looks for the
+newest `.opendjbackup` in it (three folders deep) or in openDJ's own
+folder, copies the library out of it (`tablet-library.sqlite` in the
+config folder) and lists it: the tree gets the Mac's crates, playlists,
+smart lists and imported lists above the folders, and the tracks bring
+their beat grids, keys, hot cues, loops and phrases. Tracks are matched to
+the iPad's files by the end of their path, so the card's `Collection`
+folder can be iCloud's `DB`. The library is read-only on the iPad; hot
+cues set there are kept in `tablet-cues.json` and win over the Mac's. The
+refresh button by Library reads the newest backup again (`src/shared.rs`).
 
 Controllers, for now: the **Pioneer DDJ-FLX4** (Mixxx's mapping) and the
 **Allen & Heath Xone:K2** (openDJ's two-deck mapping). Their browse knobs
 and LOAD buttons pick and load tracks. Add another by listing its files in
 `controllers.txt`.
 
-Left out on purpose: the library database, crates and playlists, effects
-UI, stems, recording, add-ons, the plugin host and HID controllers.
+Left out on purpose: changing the library (crates, playlists, grids)
+on the iPad, history, recording, add-ons, the plugin host and HID controllers.
 
 This build is for personal use, installed from Xcode. It is not for the
 App Store: openDJ is GPL and contains Mixxx code, and the App Store's terms

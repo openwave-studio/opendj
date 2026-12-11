@@ -41,7 +41,7 @@ fn has(v: &MappingView, name: &str, target: &str, control: &str, layer: &str) ->
 
 #[test]
 fn ddj_flx4() {
-    let v = view("Pioneer-DDJ-FLX4.midi.xml");
+    let v = view("Pioneer-DDJ-FLX4.opendj-mapping");
     dump(&v);
     assert!(has(&v, "Play / pause", "Deck 1", "PLAY/PAUSE", ""));
     assert!(has(&v, "Hot cue 2", "Deck 1", "PAD 2", "Hot cue"));
@@ -83,7 +83,7 @@ fn xone_k2() {
 
 #[test]
 fn midi_fighter_twister() {
-    let v = view("DJ TechTools MIDI Fighter Twister.midi.xml");
+    let v = view("DJ TechTools MIDI Fighter Twister.opendj-mapping");
     dump(&v);
     assert!(has(&v, "High EQ", "Deck 1", "ENCODER 2", "Bank 1"));
     assert!(has(&v, "Gain", "Deck 2", "ENCODER 4", "Bank 1"));
@@ -99,7 +99,7 @@ fn midi_fighter_twister() {
 /// the controller sends it in, never "SHIFT + SHIFT".
 #[test]
 fn ddj_sb3_shift_layers() {
-    let v = view("Pioneer-DDJ-SB3.midi.xml");
+    let v = view("Pioneer-DDJ-SB3.opendj-mapping");
     dump(&v);
     assert!(v.rows.iter().all(|r| !r.layer.contains("SHIFT + SHIFT")));
     assert!(has(&v, "Play / pause", "Deck 1", "PLAY/PAUSE", ""));
@@ -173,4 +173,55 @@ fn traktor_hid_pictures_say_what_controls_do() {
             .any(|r| r.function.name == "Play / pause" && r.control == "PLAY");
         assert!(play, "{file}");
     }
+}
+
+/// A version 2 mapping: conditions and modifiers show in the table, and
+/// an "Only when" change over it keeps its condition.
+#[test]
+fn version_2_conditions_and_modifiers_show() {
+    let dir = std::env::temp_dir().join(format!("opendj-view-v2-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::write(
+        dir.join("Tiny.opendj-device"),
+        r#"{ "format": "opendj-device", "version": 2, "name": "Tiny",
+             "controls": {
+               "shift": { "kind": "button", "midi": "90 3F" },
+               "mode": { "kind": "button", "midi": "90 40" },
+               "deck1.play": { "kind": "button", "midi": "90 0B" },
+               "deck1.pad1": { "kind": "pad", "midi": "97 00" } } }"#,
+    )
+    .unwrap();
+    let path = dir.join("Tiny.opendj-mapping");
+    std::fs::write(
+        &path,
+        r#"{ "format": "opendj-mapping", "version": 2, "name": "Tiny", "device": "Tiny",
+             "modifiers": {
+               "shift": { "type": "hold", "control": "shift" },
+               "padmode": { "type": "cycle", "states": ["hotcues", "loops"], "next": "mode" } },
+             "rows": [
+               { "control": "deck1.play", "bind": "[Channel1],play" },
+               { "control": "deck1.play", "if": "shift & deck1.playing", "bind": "[Channel1],cue_gotoandstop" },
+               { "control": "deck1.pad1", "if": "padmode == loops", "script": "deck 1 loop 4" } ] }"#,
+    )
+    .unwrap();
+    let reg = ControlRegistry::new();
+    let _engine = opendj_engine::engine::Engine::new(&reg, 44_100.0);
+    let v = build(&path, reg).unwrap();
+    dump(&v);
+    assert!(v.conditions);
+    let layers: Vec<&str> = v.rows.iter().map(|r| r.layer.as_str()).collect();
+    assert!(layers.contains(&"SHIFT + DECK1 PLAYING"), "{layers:?}");
+    assert!(layers.contains(&"PADMODE LOOPS"), "{layers:?}");
+    let cycle = v.modifiers.iter().find(|m| m.name == "padmode").unwrap();
+    assert_eq!(
+        (cycle.kind.as_str(), cycle.values.as_str()),
+        ("Cycle", "hotcues → loops")
+    );
+    assert!(v
+        .rows
+        .iter()
+        .any(|r| r.function.name == "Cycle modifier: padmode next"));
+    let loops = v.rows.iter().find(|r| r.layer == "PADMODE LOOPS").unwrap();
+    assert_eq!(loops.sources[0].layer_text(), "padmode == loops");
+    std::fs::remove_dir_all(&dir).ok();
 }

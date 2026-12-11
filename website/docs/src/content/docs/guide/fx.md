@@ -15,7 +15,7 @@ beat grid: a gate opens on the beat, and a roll starts on it.
 
 ## The FX bar
 
-The **FX** button in the top bar, beside **WAVEFORMS**, shows or hides the
+**FX** in the top bar, beside the waveform icon, shows or hides the
 FX bar. It runs the width of the window, under the decks and above the
 browser: each deck's three effects across that deck's width, and the Beat
 FX in the middle, under the mixer. Each effect takes two rows, and its
@@ -78,6 +78,7 @@ that deck.
 | Ducker | Dips the sound on every beat and swells it back, like a pumping compressor |
 | Rhythm | Cuts the beat into slices and replays some from a little earlier, for a new rhythm |
 | Solo | Plays only the bands chosen in Band, muting the rest |
+| Resonator | The music strikes a bank of tuned metal and string resonances that ring on in the track's key. Structure goes from string-like to bell-like, Brightness opens the overtones, Decay sets how long it rings |
 
 ## Release
 
@@ -103,13 +104,13 @@ taking in the track, and its echo or reverb rings out for a few beats.
 ## Beat FX
 
 The **BEAT FX** cell under the mixer is one effect on its own. Pick it by
-name, choose where it plays with **1**, **2**, **1+2** or **MST** (deck 1,
-deck 2, both, or the main mix), then use **ON**, its beats and **D/W** as on
-a deck effect. In 4-Deck the row reads **1 · 2 · 3 · 4 · MST**.
+name, then use **ON**, its beats and **D/W** as on a deck effect. It plays
+on decks 1 and 2 until a controller picks where it goes.
 
 A Pioneer controller's BEAT FX section plays it: DDJ-FLX4, DDJ-FLX6,
-DDJ-FLX10, DDJ-400, DDJ-800, XDJ-RX3 and XDJ-AZ. CH SELECT picks the deck,
-and on **MASTER** (or **MST**) the main mix.
+DDJ-FLX10, DDJ-400, DDJ-800, XDJ-RX3 and XDJ-AZ. CH SELECT picks the deck
+(and, where the switch has it, **MASTER** the main mix): the effect plays
+only where the switch points.
 
 When an effect changes from anywhere but its own list (a controller's FX
 SELECT, the arrows, OSC), its name glows for a moment. On the Beat FX a
@@ -129,7 +130,7 @@ The controller’s **BEAT FX** section controls the Beat FX under the mixer:
   knobs, move through the on-screen value to pick it up.
 - **BEAT ◀ / ▶** halve or double the effect’s beat length, within its range.
 - **CH SELECT** routes it to deck **1**, deck **2** or **MASTER** (the main
-  mix, **MST** on screen).
+  mix).
 - **ON/OFF** toggles the effect; **SHIFT + ON/OFF** releases its tail.
 - **SHIFT + BEAT ◀** returns to automatic tempo; **SHIFT + BEAT ▶** taps
   the effect tempo.
@@ -180,7 +181,7 @@ off in **Settings › Decks** under **Auto reset on load** (see
 openDJ runs CLAP and VST3 plugins, and Audio Units on a Mac. Nothing is
 loaded until you ask:
 
-1. Open **Settings › Plugins**, check the folders on the **Folders** tab
+1. Open **Settings › Instruments & plugins**, check the folders on the **Folders** tab
    and press **Scan**. Each file is opened once in a separate helper, a few
    at a time, so a broken plugin only fails its own row.
 2. On the **Effects** tab, tick the effects you want. Plugins are grouped by
@@ -214,7 +215,7 @@ playing either way.
 
 ### Instruments
 
-Tick an instrument on the **Instruments** tab of **Settings › Plugins**,
+Tick an instrument on the **Instruments** tab of **Settings › Instruments & plugins**,
 then click **Jam** in the rail and drag it from the list onto a deck (see
 [Jam on a deck](decks.md#jam-on-a-deck)). It plays through that deck's
 channel, with its EQ, filter, effects and fader.

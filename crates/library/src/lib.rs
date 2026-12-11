@@ -16,7 +16,10 @@ use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use opendj_engine::beats::BeatGrid;
-use opendj_engine::import::{ImportedLibrary, ImportedList, ImportedListKind, StreamedTrack};
+use opendj_engine::import::{
+    CueRule, GridRule, ImportOptions, ImportPart, ImportedLibrary, ImportedList, ImportedListKind,
+    StreamedTrack,
+};
 use opendj_engine::{Hotcue, LibraryInfo, Marker, MarkerKind, Source, Track, MEMORY_CUE};
 use rusqlite::{params, Connection, OptionalExtension};
 
@@ -32,7 +35,9 @@ pub mod pair_mixes;
 pub mod playlist_files;
 pub mod query;
 pub mod relocate;
+pub mod rules;
 pub mod sets;
+pub mod smart;
 pub mod stages;
 pub mod tags;
 
@@ -70,7 +75,7 @@ const STARTER_SMART_LISTS: [(&str, &str); 4] = [
     ("Never played", "played:0"),
 ];
 
-/// Starter smart lists Collection Health took over: taken out of the tree
+/// Starter smart lists Library Health took over: taken out of the tree
 /// when the DJ left them as they came.
 const RETIRED_SMART_LISTS: [(&str, &str); 2] = [
     ("Duplicates", "is:duplicate"),
@@ -335,6 +340,8 @@ pub struct Playlist {
     /// The icon the DJ picked for it by name (see [`LIST_ICONS`]); None for
     /// its kind's own.
     pub icon: Option<String>,
+    /// How many of its tracks a smart list keeps, and which; None for all.
+    pub limit: Option<smart::Limit>,
 }
 
 /// Icons a crate can wear in the sidebar, by the name the library keeps.
@@ -471,6 +478,23 @@ fn mtime(path: &Path) -> i64 {
         .map_or(0, |d| d.as_secs() as i64)
 }
 
+/// How many scanned tracks one write saves: small enough that a save from
+/// the UI waiting behind it waits a moment, not seconds.
+const SYNC_BATCH: usize = 200;
+
+/// The modification time of each file track, read before a write begins:
+/// a sleeping or network drive can take seconds to answer, and the library
+/// stays locked for other writes as long as a write is open.
+fn stamps(tracks: &[Track]) -> HashMap<&Path, i64> {
+    tracks
+        .iter()
+        .filter_map(|t| match &t.source {
+            Source::File(path) => Some((path.as_path(), mtime(path))),
+            _ => None,
+        })
+        .collect()
+}
+
 fn path_text(path: &Path) -> String {
     path.to_string_lossy().into_owned()
 }
@@ -589,8 +613,14 @@ impl Library {
         // Tracks once hidden from the Inbox (a stage since retired) go back
         // to it; quarantine is the way to put a track aside now.
         db.execute_batch("UPDATE tracks SET stage = 'inbox' WHERE stage = 'dismissed'")?;
-        // A list's colour and icon, which the DJ picks in the sidebar.
-        for (name, definition) in [("color", "color INTEGER"), ("icon", "icon TEXT")] {
+        // A list's colour and icon, which the DJ picks in the sidebar, and a
+        // smart list's limit.
+        for (name, definition) in [
+            ("color", "color INTEGER"),
+            ("icon", "icon TEXT"),
+            ("limit_count", "limit_count INTEGER"),
+            ("limit_by", "limit_by TEXT"),
+        ] {
             let has = db
                 .prepare("SELECT 1 FROM pragma_table_info('playlists') WHERE name = ?1")?
                 .exists([name])?;
@@ -661,16 +691,45 @@ impl Library {
         if version < 2 {
             lib.add_starter_smart_lists()?;
         }
+        if lib.meta("smart_lists_folder").is_none() {
+            lib.make_smart_lists_folder()?;
+        }
         Ok(lib)
     }
 
-    /// A few useful smart lists, so the DJ sees what they can do. They sit
-    /// at the top level, which the browser shows under "Smart Lists".
+    /// A few useful smart lists, so the DJ sees what they can do. They go
+    /// in a "Smart Lists" folder (see `make_smart_lists_folder`).
     fn add_starter_smart_lists(&self) -> Result<(), Error> {
         for (name, query) in STARTER_SMART_LISTS {
             self.create_smart_list(name, None, query)?;
         }
         Ok(())
+    }
+
+    /// Smart lists once all sat in a "Smart Lists" folder the browser made
+    /// up; they can go anywhere now. Once, the DJ's own smart lists at the
+    /// top go into a real folder of that name, so they stay where they
+    /// were and can be moved from there.
+    fn make_smart_lists_folder(&self) -> Result<(), Error> {
+        let top: Vec<i64> = self
+            .db
+            .prepare(
+                "SELECT id FROM playlists
+                  WHERE kind = 3 AND parent IS NULL AND (source IS NULL OR source = ?1)
+                  ORDER BY position, id",
+            )?
+            .query_map([sets::TOP_PLAYLIST], |r| r.get(0))?
+            .collect::<Result<_, _>>()?;
+        if !top.is_empty() {
+            let folder = self.create_playlist("Smart Lists", None, PlaylistKind::Folder)?;
+            for (position, id) in top.iter().enumerate() {
+                self.db.execute(
+                    "UPDATE playlists SET parent = ?2, position = ?3 WHERE id = ?1",
+                    params![id, folder, position as i64],
+                )?;
+            }
+        }
+        self.set_meta("smart_lists_folder", "1")
     }
 
     fn meta(&self, key: &str) -> Option<String> {
@@ -801,6 +860,7 @@ impl Library {
                         grid_from: grid_source.unwrap_or_default(),
                         grid_locked: r.get(33)?,
                         grid_unsure: r.get(34)?,
+                        grid_open: false,
                         grid_mode: opendj_engine::GridMode::from_name(&r.get::<_, String>(35)?),
                         added: r.get(16)?,
                         missing: false,
@@ -849,6 +909,15 @@ impl Library {
     /// changed.
     pub fn sync(&mut self, scanned: &[Track]) -> Result<SyncReport, Error> {
         let mut report = SyncReport::default();
+        for batch in scanned.chunks(SYNC_BATCH) {
+            self.sync_batch(batch, &mut report)?;
+        }
+        Ok(report)
+    }
+
+    /// One short write of [`Library::sync`].
+    fn sync_batch(&mut self, scanned: &[Track], report: &mut SyncReport) -> Result<(), Error> {
+        let stamps = stamps(scanned);
         let tx = self.db.transaction()?;
         {
             let mut find = tx.prepare("SELECT id, file_mtime FROM tracks WHERE path = ?1")?;
@@ -869,7 +938,7 @@ impl Library {
                     continue;
                 };
                 let p = path_text(path);
-                let stamp = mtime(path);
+                let stamp = stamps.get(path.as_path()).copied().unwrap_or(0);
                 let found: Option<(i64, i64)> = find
                     .query_row([&p], |r| Ok((r.get(0)?, r.get(1)?)))
                     .optional()?;
@@ -908,7 +977,7 @@ impl Library {
             }
         }
         tx.commit()?;
-        Ok(report)
+        Ok(())
     }
 
     /// Brings in another app's library (`source` names the app, `title` is
@@ -945,21 +1014,40 @@ impl Library {
         want_streamed: bool,
         read: impl FnOnce() -> Result<ImportedLibrary, String>,
     ) -> Result<Option<SyncReport>, String> {
+        let options = ImportOptions {
+            theirs_win,
+            want_streamed,
+            ..ImportOptions::default()
+        };
+        self.import_options(source, title, stamp, &options, read)
+    }
+
+    /// [`Library::import`] with the DJ's choices for this app: which parts
+    /// come in, and who wins where the library has its own.
+    pub fn import_options(
+        &mut self,
+        source: &str,
+        title: &str,
+        stamp: &str,
+        options: &ImportOptions,
+        read: impl FnOnce() -> Result<ImportedLibrary, String>,
+    ) -> Result<Option<SyncReport>, String> {
         let key = format!("import_stamp:{source}");
         if self.meta(&key).as_deref() == Some(stamp) {
             return Ok(None);
         }
         let imported = read()?;
+        let stamps = stamps(&imported.tracks);
         let mut report = SyncReport::default();
         let tx = self.db.transaction().map_err(|e| e.to_string())?;
-        import_tracks(&tx, source, &imported.tracks, theirs_win, &mut report)
+        import_tracks(&tx, source, &imported.tracks, &stamps, options, &mut report)
             .map_err(|e| e.to_string())?;
         import_lists(
             &tx,
             source,
             title,
             &imported.lists,
-            want_streamed,
+            options.want_streamed,
             &mut report,
         )
         .map_err(|e| e.to_string())?;
@@ -997,7 +1085,7 @@ impl Library {
             [source],
         )?;
         tx.execute(
-            "UPDATE tracks SET grid = NULL, grid_source = NULL WHERE grid_source = ?1",
+            "UPDATE tracks SET grid = NULL, grid_source = NULL, grid_locked = 0 WHERE grid_source = ?1",
             [source],
         )?;
         let tracks: Vec<(i64, String, bool)> = tx
@@ -1039,6 +1127,7 @@ impl Library {
     /// library's copies in the same order. Files it has already keep their
     /// rows.
     pub fn add_files(&mut self, tracks: &[Track]) -> Result<Vec<Track>, Error> {
+        let stamps = stamps(tracks);
         let tx = self.db.transaction()?;
         let mut out = Vec::with_capacity(tracks.len());
         {
@@ -1067,7 +1156,7 @@ impl Library {
                     track.bpm,
                     track.key,
                     track.rating as i64,
-                    mtime(path),
+                    stamps.get(path.as_path()).copied().unwrap_or(0),
                     now()
                 ])?;
                 let id: i64 = find.query_row([&p], |r| r.get(0))?;
@@ -1341,7 +1430,8 @@ impl Library {
     /// children, siblings in order.
     pub fn playlists(&self) -> Result<Vec<Playlist>, Error> {
         let mut q = self.db.prepare(
-            "SELECT id, parent, name, kind, query, created, source, color, icon
+            "SELECT id, parent, name, kind, query, created, source, color, icon,
+                    limit_count, limit_by
                  FROM playlists ORDER BY position, id",
         )?;
         let all: Vec<Playlist> = q
@@ -1356,6 +1446,15 @@ impl Library {
                     source: r.get(6)?,
                     color: r.get::<_, Option<i64>>(7)?.map(|c| c as u32 & 0xff_ffff),
                     icon: r.get(8)?,
+                    limit: match (r.get::<_, Option<i64>>(9)?, r.get::<_, Option<String>>(10)?) {
+                        (Some(n), Some(by)) if n > 0 => {
+                            smart::LimitBy::from_name(&by).map(|by| smart::Limit {
+                                count: n as u32,
+                                by,
+                            })
+                        }
+                        _ => None,
+                    },
                 })
             })?
             .collect::<Result<_, _>>()?;
@@ -1408,6 +1507,19 @@ impl Library {
         self.db.execute(
             "UPDATE playlists SET query = ?2 WHERE id = ?1",
             params![id, query.trim()],
+        )?;
+        Ok(())
+    }
+
+    /// Changes how many of its tracks a smart list keeps; None keeps all.
+    pub fn set_limit(&self, id: i64, limit: Option<smart::Limit>) -> Result<(), Error> {
+        self.db.execute(
+            "UPDATE playlists SET limit_count = ?2, limit_by = ?3 WHERE id = ?1",
+            params![
+                id,
+                limit.map(|l| l.count as i64),
+                limit.map(|l| l.by.name())
+            ],
         )?;
         Ok(())
     }
@@ -1976,6 +2088,24 @@ impl Library {
         plays
     }
 
+    /// Every track in every history session, as (session, track, when it
+    /// was played), each session's in the order played. Imported sessions
+    /// may have no times.
+    pub fn history_plays(&self) -> Result<Vec<(i64, usize, Option<i64>)>, Error> {
+        let mut q = self.db.prepare(
+            "SELECT t.playlist_id, t.track_id, t.played_at FROM playlist_tracks t
+               JOIN playlists p ON p.id = t.playlist_id
+              WHERE p.kind = 2 AND p.parent IS NOT NULL
+              ORDER BY t.playlist_id, t.position",
+        )?;
+        let plays = q
+            .query_map([], |r| {
+                Ok((r.get(0)?, track_id(r.get::<_, i64>(1)?), r.get(2)?))
+            })?
+            .collect();
+        plays
+    }
+
     /// Takes a track out of a history session, as if it had not been
     /// played there. Its play count stays.
     pub fn unrecord_play(&self, session: i64, id: usize) -> Result<(), Error> {
@@ -2316,9 +2446,17 @@ fn import_tracks(
     tx: &rusqlite::Transaction,
     source: &str,
     tracks: &[Track],
-    theirs_win: bool,
+    stamps: &HashMap<&Path, i64>,
+    options: &ImportOptions,
     report: &mut SyncReport,
 ) -> Result<(), Error> {
+    let theirs_win = options.theirs_win;
+    let colors = options.has(ImportPart::Colors);
+    let ratings = options.has(ImportPart::Ratings);
+    // The cues of the parts that come in, for the statements below: cues of
+    // the parts left out stay as they are.
+    let cue_kinds = cue_kinds_sql(&options.parts);
+    let takes_cues = cue_kinds != "0";
     // The other apps brought in before this one.
     let others: HashSet<String> = tx
         .prepare("SELECT substr(key, 14) FROM meta WHERE key LIKE 'import_stamp:%'")?
@@ -2341,11 +2479,11 @@ fn import_tracks(
                 title = CASE WHEN ?18 OR title = '' THEN ?3 ELSE title END,
                 album = CASE WHEN ?18 OR album = '' THEN ?4 ELSE album END,
                 genre = CASE WHEN ?18 OR genre = '' THEN ?5 ELSE genre END,
-                rating = CASE WHEN ?18 OR rating = 0 THEN ?6 ELSE rating END,
-                color = CASE WHEN ?18 OR color IS NULL THEN ?7 ELSE color END,
+                rating = CASE WHEN NOT ?22 THEN rating WHEN ?18 OR rating = 0 THEN ?6 ELSE rating END,
+                color = CASE WHEN NOT ?21 THEN color WHEN ?18 OR color IS NULL THEN ?7 ELSE color END,
                 comment = CASE WHEN ?18 OR comment = '' THEN ?8 ELSE comment END,
                 grouping = CASE WHEN ?18 OR grouping = '' THEN ?9 ELSE grouping END,
-                play_count = MAX(play_count, ?11),
+                play_count = CASE WHEN ?22 THEN MAX(play_count, ?11) ELSE play_count END,
                 source = CASE WHEN ?20 THEN source ELSE ?14 END,
                 duration = CASE WHEN ?12 > 0 AND (NOT ?20 OR duration <= 0) THEN ?12 ELSE duration END,
                 key_source = CASE WHEN ?13 != '' AND (NOT ?20 OR key = '') THEN ?14 ELSE key_source END,
@@ -2354,10 +2492,13 @@ fn import_tracks(
          WHERE id = ?1",
     )?;
     let mut set_grid = tx.prepare(
-        "UPDATE tracks SET grid = ?2, bpm = ?3, grid_source = ?4, grid_locked = 1
+        "UPDATE tracks SET grid = ?2, bpm = ?3, grid_source = ?4,
+                grid_locked = CASE WHEN ?6 THEN grid_locked ELSE 1 END
          WHERE id = ?1 AND (grid_source IS NULL OR grid_source != 'user')
-           AND (grid_locked = 0 OR grid_source = ?4)",
+           AND (grid_locked = 0 OR grid_source = ?4)
+           AND (NOT ?5 OR grid IS NULL OR grid = '' OR grid_source = ?4)",
     )?;
+    let grid_mine = options.grid == GridRule::Mine;
     let mut grid_source = tx.prepare("SELECT grid_source FROM tracks WHERE id = ?1")?;
     let mut user_cues =
         tx.prepare("SELECT COUNT(*) FROM cues WHERE track_id = ?1 AND source = 'user'")?;
@@ -2370,12 +2511,17 @@ fn import_tracks(
     )?;
     let mut set_dates = tx.prepare(
         "UPDATE tracks SET added = CASE WHEN ?5 THEN MIN(added, COALESCE(?2, added)) ELSE COALESCE(?2, added) END,
-                last_played = NULLIF(MAX(COALESCE(last_played, 0), COALESCE(?3, 0)), 0),
+                last_played = CASE WHEN ?6 THEN NULLIF(MAX(COALESCE(last_played, 0), COALESCE(?3, 0)), 0) ELSE last_played END,
                 gain = CASE WHEN ?5 THEN COALESCE(gain, ?4) ELSE COALESCE(?4, gain) END
          WHERE id = ?1",
     )?;
-    let mut clear_markers =
-        tx.prepare("DELETE FROM markers WHERE track_id = ?1 AND source = ?2")?;
+    // Phrases left out stay as they came in before.
+    let phrases = options.has(ImportPart::Phrases);
+    let mut clear_markers = tx.prepare(if phrases {
+        "DELETE FROM markers WHERE track_id = ?1 AND source = ?2"
+    } else {
+        "DELETE FROM markers WHERE track_id = ?1 AND source = ?2 AND kind != 'phrase'"
+    })?;
     let mut other_markers =
         tx.prepare("SELECT COUNT(*) FROM markers WHERE track_id = ?1 AND source != ?2")?;
     let mut add_marker = tx.prepare(
@@ -2383,8 +2529,19 @@ fn import_tracks(
          VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
     )?;
     // Cues other apps brought in stay: they are memory cues of theirs.
-    let mut clear_own_cues = tx.prepare("DELETE FROM cues WHERE track_id = ?1 AND source = ?2")?;
-    let mut clear_cues = tx.prepare("DELETE FROM cues WHERE track_id = ?1 AND source != 'user'")?;
+    let mut clear_own_cues = tx.prepare(&format!(
+        "DELETE FROM cues WHERE track_id = ?1 AND source = ?2 AND ({cue_kinds})"
+    ))?;
+    let mut clear_cues = tx.prepare(&format!(
+        "DELETE FROM cues WHERE track_id = ?1 AND source != 'user' AND ({cue_kinds})"
+    ))?;
+    let mut clear_all_cues = tx.prepare(&format!(
+        "DELETE FROM cues WHERE track_id = ?1 AND ({cue_kinds})"
+    ))?;
+    // Cues of these parts from anywhere but this app, the DJ's own too.
+    let mut cues_elsewhere = tx.prepare(&format!(
+        "SELECT COUNT(*) FROM cues WHERE track_id = ?1 AND source != ?2 AND ({cue_kinds})"
+    ))?;
     let mut add_cue = tx.prepare(
         "INSERT OR REPLACE INTO cues (track_id, number, seconds, name, color, end_seconds, source)
          VALUES (?1, ?2, ?3, ?4, ?7, ?5, ?6)",
@@ -2409,8 +2566,14 @@ fn import_tracks(
                     report.matched += 1;
                     (id, true)
                 }
+                None if !options.has(ImportPart::NewTracks) => continue,
                 None => {
-                    insert.execute(params![p, mtime(path), now(), source])?;
+                    insert.execute(params![
+                        p,
+                        stamps.get(path.as_path()).copied().unwrap_or(0),
+                        now(),
+                        source
+                    ])?;
                     report.added += 1;
                     (tx.last_insert_rowid(), false)
                 }
@@ -2436,19 +2599,60 @@ fn import_tracks(
             "",
             theirs_win && !guest,
             "",
-            guest
+            guest,
+            colors,
+            ratings
         ])?;
         tags::import_track_tags(tx, source, id, &t.info, theirs_win && !guest)?;
         let grid = t.beat_grid();
-        if t.info.fixed_grid && !grid.is_empty() {
+        if options.has(ImportPart::Grids) && t.info.fixed_grid && !grid.is_empty() {
             let from: Option<String> = grid_source.query_row([id], |r| r.get(0))?;
             let taken = from.is_some_and(|f| f != source && others.contains(&f));
             if !(guest && taken) {
-                set_grid.execute(params![id, grid.to_text(), t.bpm, source])?;
+                set_grid.execute(params![
+                    id,
+                    grid.to_text(),
+                    t.bpm,
+                    source,
+                    grid_mine,
+                    t.info.grid_open
+                ])?;
             }
         }
+        let cues: Vec<&Hotcue> = t
+            .info
+            .hotcues
+            .iter()
+            .filter(|c| options.takes_cue(c))
+            .collect();
+        let mut add = |c: &Hotcue, number: i64| {
+            add_cue.execute(params![
+                id,
+                number,
+                c.seconds,
+                c.name,
+                c.end,
+                source,
+                c.color.map(|c| c as i64)
+            ])
+        };
         let mine: i64 = user_cues.query_row([id], |r| r.get(0))?;
-        if guest {
+        if !takes_cues {
+            // No cue parts come in: the cues stay as they are.
+        } else if options.cues == CueRule::Theirs {
+            clear_all_cues.execute([id])?;
+            for c in &cues {
+                add(c, c.number as i64)?;
+            }
+        } else if options.cues == CueRule::Mine {
+            let elsewhere: i64 = cues_elsewhere.query_row(params![id, source], |r| r.get(0))?;
+            if elsewhere == 0 {
+                clear_own_cues.execute(params![id, source])?;
+                for c in &cues {
+                    add(c, c.number as i64)?;
+                }
+            }
+        } else if guest {
             clear_own_cues.execute(params![id, source])?;
             let theirs: i64 =
                 other_hot_cues.query_row(params![id, source, MEMORY_CUE as i64], |r| r.get(0))?;
@@ -2456,35 +2660,19 @@ fn import_tracks(
             // come in as memory cues, after any it has.
             let mut next: i64 =
                 next_memory.query_row(params![id, MEMORY_CUE as i64], |r| r.get(0))?;
-            for c in &t.info.hotcues {
+            for c in &cues {
                 let number = if theirs == 0 && !c.is_memory() {
                     c.number as i64
                 } else {
                     next += 1;
                     next - 1
                 };
-                add_cue.execute(params![
-                    id,
-                    number,
-                    c.seconds,
-                    c.name,
-                    c.end,
-                    source,
-                    c.color.map(|c| c as i64)
-                ])?;
+                add(c, number)?;
             }
         } else if mine == 0 {
             clear_cues.execute([id])?;
-            for c in &t.info.hotcues {
-                add_cue.execute(params![
-                    id,
-                    c.number as i64,
-                    c.seconds,
-                    c.name,
-                    c.end,
-                    source,
-                    c.color.map(|c| c as i64)
-                ])?;
+            for c in &cues {
+                add(c, c.number as i64)?;
             }
         }
         set_details(tx, id, &t.info, false)?;
@@ -2495,7 +2683,8 @@ fn import_tracks(
             (t.info.added > 0).then_some(t.info.added),
             t.info.last_played,
             t.info.gain_db.map(f64::from),
-            guest
+            guest,
+            ratings
         ])?;
         clear_markers.execute(params![id, source])?;
         // A guest's phrases and sections would repeat the first app's.
@@ -2505,7 +2694,12 @@ fn import_tracks(
             0
         };
         if taken == 0 {
-            for m in &t.info.markers {
+            // Key changes are found again on load, never stored.
+            for m in
+                t.info.markers.iter().filter(|m| {
+                    m.kind != MarkerKind::Key && (phrases || m.kind != MarkerKind::Phrase)
+                })
+            {
                 add_marker.execute(params![
                     id,
                     m.kind.name(),
@@ -2519,6 +2713,28 @@ fn import_tracks(
         }
     }
     Ok(())
+}
+
+/// The SQL condition on the `cues` table for the cue parts in `parts`:
+/// hot cues have no end and a number below the memory cues, memory cues
+/// no end, saved loops an end. "0" when none of them come in.
+fn cue_kinds_sql(parts: &[ImportPart]) -> String {
+    let kinds: Vec<String> = parts
+        .iter()
+        .filter_map(|p| match p {
+            ImportPart::HotCues => Some(format!("(end_seconds IS NULL AND number < {MEMORY_CUE})")),
+            ImportPart::MemoryCues => {
+                Some(format!("(end_seconds IS NULL AND number >= {MEMORY_CUE})"))
+            }
+            ImportPart::Loops => Some("(end_seconds IS NOT NULL)".to_string()),
+            _ => None,
+        })
+        .collect();
+    if kinds.is_empty() {
+        "0".to_string()
+    } else {
+        kinds.join(" OR ")
+    }
 }
 
 /// The library's songs by artist and title, to find another app's copy of
@@ -2857,6 +3073,17 @@ mod tests {
     }
 
     #[test]
+    fn a_big_scan_is_saved_in_short_writes() {
+        let mut lib = Library::in_memory().unwrap();
+        let scanned: Vec<Track> = (0..SYNC_BATCH * 2 + 7)
+            .map(|i| file_track(&format!("/m/{i}.mp3"), &format!("T{i}")))
+            .collect();
+        assert_eq!(lib.sync(&scanned).unwrap().added, scanned.len());
+        assert_eq!(lib.sync(&scanned).unwrap(), SyncReport::default());
+        assert_eq!(lib.tracks(|_| true).unwrap().len(), scanned.len());
+    }
+
+    #[test]
     fn scans_add_new_files_once() {
         let mut lib = Library::in_memory().unwrap();
         let scanned = [file_track("/m/a.mp3", "A"), file_track("/m/b.mp3", "B")];
@@ -2932,6 +3159,240 @@ mod tests {
             ..Default::default()
         };
         t
+    }
+
+    /// `imported_track` with a memory cue and a saved loop besides its hot
+    /// cue, a phrase, and a beat grid.
+    fn prepped_track(path: &str) -> Track {
+        let mut t = imported_track(path);
+        t.info.hotcues.push(Hotcue {
+            number: MEMORY_CUE,
+            seconds: 8.0,
+            name: "Intro".into(),
+            end: None,
+            color: None,
+        });
+        t.info.hotcues.push(Hotcue {
+            number: 1,
+            seconds: 64.0,
+            name: "Loop".into(),
+            end: Some(68.0),
+            color: None,
+        });
+        t.info.markers.push(Marker {
+            kind: MarkerKind::Phrase,
+            seconds: 0.0,
+            end: Some(30.0),
+            name: "Intro".into(),
+            color: None,
+            detected: false,
+        });
+        t
+    }
+
+    fn import_opts(lib: &mut Library, stamp: &str, options: &ImportOptions, tracks: &[Track]) {
+        lib.import_options("other", "Other", stamp, options, || {
+            Ok(ImportedLibrary {
+                tracks: tracks.to_vec(),
+                lists: Vec::new(),
+            })
+        })
+        .unwrap();
+    }
+
+    fn by_path(lib: &Library, path: &str) -> Option<Track> {
+        lib.tracks(|_| true)
+            .unwrap()
+            .into_iter()
+            .find(|t| matches!(&t.source, Source::File(p) if p == Path::new(path)))
+    }
+
+    fn without(parts: &[ImportPart]) -> ImportOptions {
+        ImportOptions {
+            parts: ImportPart::ALL
+                .into_iter()
+                .filter(|p| !parts.contains(p))
+                .collect(),
+            ..ImportOptions::default()
+        }
+    }
+
+    #[test]
+    fn parts_left_out_stay_as_they_came_in() {
+        let mut lib = Library::in_memory().unwrap();
+        let track = prepped_track("/m/a.mp3");
+        import_opts(&mut lib, "1", &ImportOptions::default(), &[track]);
+        let a = by_path(&lib, "/m/a.mp3").unwrap();
+        assert_eq!(a.info.hotcues.len(), 3);
+        assert!(a.info.markers.iter().any(|m| m.kind == MarkerKind::Phrase));
+
+        // The other app drops its cues, phrases and colour, but the DJ left
+        // those parts out: what came in before stays.
+        let mut bare = imported_track("/m/a.mp3");
+        bare.info.hotcues.clear();
+        bare.info.color = Some(0x0000ff);
+        bare.rating = 1;
+        bare.info.fixed_grid = false;
+        let options = without(&[
+            ImportPart::HotCues,
+            ImportPart::MemoryCues,
+            ImportPart::Phrases,
+            ImportPart::Colors,
+            ImportPart::Ratings,
+        ]);
+        import_opts(&mut lib, "2", &options, &[bare]);
+        let a = by_path(&lib, "/m/a.mp3").unwrap();
+        // The loop part still comes in, so only the loop went.
+        let numbers: Vec<_> = a.info.hotcues.iter().map(|c| c.number).collect();
+        assert_eq!(numbers, [0, MEMORY_CUE]);
+        assert!(a.info.markers.iter().any(|m| m.kind == MarkerKind::Phrase));
+        assert_eq!(a.info.color, Some(0xff8800));
+        assert_eq!(a.rating, 4);
+    }
+
+    #[test]
+    fn grids_left_out_or_mine_keep_the_librarys_grid() {
+        let mut lib = Library::in_memory().unwrap();
+        lib.sync(&[file_track("/m/a.mp3", "A")]).unwrap();
+        import_opts(
+            &mut lib,
+            "1",
+            &without(&[ImportPart::Grids]),
+            &[prepped_track("/m/a.mp3")],
+        );
+        let a = by_path(&lib, "/m/a.mp3").unwrap();
+        assert!(!a.info.fixed_grid);
+        assert_eq!(a.info.grid_from, "");
+
+        // openDJ's grid wins: an analysed grid stays.
+        let grid = BeatGrid::new(vec![GridMarker {
+            seconds: 0.5,
+            bpm: 120.0,
+        }]);
+        lib.db
+            .execute(
+                "UPDATE tracks SET grid = ?1, bpm = 120, grid_source = 'analysis' WHERE id = ?2",
+                params![grid.to_text(), (a.id - ID_BASE) as i64],
+            )
+            .unwrap();
+        let mine = ImportOptions {
+            grid: GridRule::Mine,
+            ..ImportOptions::default()
+        };
+        import_opts(&mut lib, "2", &mine, &[prepped_track("/m/a.mp3")]);
+        assert_eq!(by_path(&lib, "/m/a.mp3").unwrap().grid, grid);
+        // The app's grid otherwise.
+        import_opts(
+            &mut lib,
+            "3",
+            &ImportOptions::default(),
+            &[prepped_track("/m/a.mp3")],
+        );
+        assert_eq!(by_path(&lib, "/m/a.mp3").unwrap().info.grid_from, "other");
+    }
+
+    #[test]
+    fn new_tracks_left_out_add_none() {
+        let mut lib = Library::in_memory().unwrap();
+        lib.sync(&[file_track("/m/a.mp3", "A")]).unwrap();
+        let options = without(&[ImportPart::NewTracks]);
+        import_opts(
+            &mut lib,
+            "1",
+            &options,
+            &[prepped_track("/m/a.mp3"), prepped_track("/m/b.mp3")],
+        );
+        assert!(by_path(&lib, "/m/b.mp3").is_none());
+        assert_eq!(by_path(&lib, "/m/a.mp3").unwrap().info.hotcues.len(), 3);
+    }
+
+    #[test]
+    fn cue_rules_decide_whose_cues_stay() {
+        let mut lib = Library::in_memory().unwrap();
+        lib.sync(&[file_track("/m/a.mp3", "A")]).unwrap();
+        let id = by_path(&lib, "/m/a.mp3").unwrap().id;
+        let own = Hotcue {
+            number: 4,
+            seconds: 12.0,
+            name: "Mine".into(),
+            end: None,
+            color: None,
+        };
+        lib.save_cues(id, &[own]).unwrap();
+        let names = |lib: &Library| -> Vec<String> {
+            by_path(lib, "/m/a.mp3")
+                .unwrap()
+                .info
+                .hotcues
+                .iter()
+                .map(|c| c.name.clone())
+                .collect()
+        };
+        // openDJ's: the track has cues, so the app's stay out.
+        let rule = |cues| ImportOptions {
+            cues,
+            ..ImportOptions::default()
+        };
+        import_opts(
+            &mut lib,
+            "1",
+            &rule(CueRule::Mine),
+            &[prepped_track("/m/a.mp3")],
+        );
+        assert_eq!(names(&lib), ["Mine"]);
+        // Merge: the DJ set cues here, so the app's stay out too.
+        import_opts(
+            &mut lib,
+            "2",
+            &rule(CueRule::Merge),
+            &[prepped_track("/m/a.mp3")],
+        );
+        assert_eq!(names(&lib), ["Mine"]);
+        // The app's: they replace the DJ's.
+        import_opts(
+            &mut lib,
+            "3",
+            &rule(CueRule::Theirs),
+            &[prepped_track("/m/a.mp3")],
+        );
+        assert_eq!(names(&lib), ["Drop", "Loop", "Intro"]);
+    }
+
+    #[test]
+    fn grids_left_unlocked_in_the_other_app_come_in_unlocked() {
+        let mut lib = Library::in_memory().unwrap();
+        let mut open = imported_track("/m/a.mp3");
+        open.info.grid_open = true;
+        open.title = "a".into();
+        let mut shut = imported_track("/m/b.mp3");
+        shut.title = "b".into();
+        let other = vec![open, shut];
+        let read = || {
+            Ok(ImportedLibrary {
+                tracks: other.clone(),
+                lists: Vec::new(),
+            })
+        };
+        lib.import("other", "Other", "1", read).unwrap().unwrap();
+        let tracks = lib.tracks(|_| true).unwrap();
+        let locked = |title: &str| {
+            let t = tracks.iter().find(|t| t.title == title).unwrap();
+            assert!(t.info.fixed_grid);
+            t.info.grid_locked
+        };
+        assert!(!locked("a"));
+        assert!(locked("b"));
+        // The DJ locks it here: the next sync keeps the lock.
+        let a = tracks.iter().find(|t| t.title == "a").unwrap();
+        lib.set_grid_locked(a.id, true).unwrap();
+        lib.import("other", "Other", "2", read).unwrap();
+        let a = lib
+            .tracks(|_| true)
+            .unwrap()
+            .into_iter()
+            .find(|t| t.title == "a")
+            .unwrap();
+        assert!(a.info.grid_locked);
     }
 
     #[test]
@@ -3022,10 +3483,13 @@ mod tests {
     #[test]
     fn removes_an_import_and_keeps_the_djs_tracks() {
         let mut lib = Library::in_memory().unwrap();
+        let mut gridded = imported_track("/m/kept.mp3");
+        gridded.set_grid(BeatGrid::constant(128.0, 0.25));
+        gridded.info.fixed_grid = true;
         let read = || {
             Ok(ImportedLibrary {
                 tracks: vec![
-                    imported_track("/m/kept.mp3"),
+                    gridded.clone(),
                     imported_track("/m/listed.mp3"),
                     imported_track("/vdj/only.mp3"),
                 ],
@@ -3071,6 +3535,10 @@ mod tests {
         let tracks = lib.tracks(|_| true).unwrap();
         assert_eq!(tracks.len(), 2);
         assert!(tracks.iter().all(|t| t.info.hotcues.is_empty()));
+        // Its grids go, and so do their locks: analysis gives them new ones.
+        assert!(tracks
+            .iter()
+            .all(|t| t.grid.is_empty() && !t.info.grid_locked));
         // The import can come back in.
         assert!(lib.import("vdj", "VirtualDJ", "1", read).unwrap().is_some());
     }
@@ -3654,7 +4122,8 @@ mod tests {
             &tx,
             "virtualdj",
             &[imported],
-            true,
+            &HashMap::new(),
+            &ImportOptions::default(),
             &mut SyncReport::default(),
         )
         .unwrap();
@@ -3723,12 +4192,62 @@ mod tests {
     }
 
     #[test]
+    fn smart_lists_at_the_top_go_in_a_real_folder_once() {
+        let lib = Library::in_memory().unwrap();
+        let all = lib.playlists().unwrap();
+        let folder = all
+            .iter()
+            .find(|p| p.name == "Smart Lists" && p.kind == PlaylistKind::Folder)
+            .expect("a Smart Lists folder");
+        let smart: Vec<_> = all
+            .iter()
+            .filter(|p| p.kind == PlaylistKind::Smart)
+            .collect();
+        assert!(!smart.is_empty());
+        assert!(smart.iter().all(|p| p.parent == Some(folder.id)));
+        // Made at the top later, a smart list stays there.
+        let id = lib.create_smart_list("Top", None, "bpm:120").unwrap();
+        if lib.meta("smart_lists_folder").is_none() {
+            lib.make_smart_lists_folder().unwrap();
+        }
+        let p = lib
+            .playlists()
+            .unwrap()
+            .into_iter()
+            .find(|p| p.id == id)
+            .unwrap();
+        assert_eq!(p.parent, None);
+    }
+
+    #[test]
+    fn a_smart_list_keeps_its_limit() {
+        let lib = Library::in_memory().unwrap();
+        let id = lib.create_smart_list("Peak", None, "bpm:124-128").unwrap();
+        let limit = smart::Limit {
+            count: 50,
+            by: smart::LimitBy::Random(9),
+        };
+        lib.set_limit(id, Some(limit)).unwrap();
+        let get = || {
+            lib.playlists()
+                .unwrap()
+                .into_iter()
+                .find(|p| p.id == id)
+                .unwrap()
+        };
+        assert_eq!(get().limit, Some(limit));
+        lib.set_limit(id, None).unwrap();
+        assert_eq!(get().limit, None);
+    }
+
+    #[test]
     fn smart_lists_and_missing_files() {
         let mut lib = Library::in_memory().unwrap();
         let starters: Vec<(String, Option<String>)> = lib
             .playlists()
             .unwrap()
             .into_iter()
+            .filter(|p| p.kind == PlaylistKind::Smart)
             .map(|p| (p.name, p.query))
             .collect();
         assert_eq!(starters.len(), STARTER_SMART_LISTS.len());
@@ -3803,7 +4322,8 @@ mod tests {
         let lib = Library::open(&path).unwrap();
         let lists = lib.playlists().unwrap();
         assert_eq!(lists[0].name, "Old list");
-        assert_eq!(lists.len(), 1 + STARTER_SMART_LISTS.len());
+        // The starters, in their Smart Lists folder.
+        assert_eq!(lists.len(), 2 + STARTER_SMART_LISTS.len());
         drop(lib);
         // Opening again doesn't add them twice.
         assert_eq!(
@@ -3975,7 +4495,7 @@ mod tests {
             .playlists()
             .unwrap()
             .into_iter()
-            .filter(|p| p.kind != PlaylistKind::Smart)
+            .filter(|p| p.kind != PlaylistKind::Smart && p.name != "Smart Lists")
             .map(|p| p.name)
             .collect();
         assert_eq!(names, ["Sets", "Friday", "Openers"]);

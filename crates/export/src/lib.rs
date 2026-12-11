@@ -413,13 +413,16 @@ fn put_track(
         .unwrap_or("track")
         .to_string();
 
-    let analysis = match cache::load(source) {
+    let mut analysis = match cache::load(source) {
         Some(a) => a,
         None => {
             loader::analyse_file(track, false)?;
             cache::load(source).ok_or("couldn't analyse it")?
         }
     };
+    if options.pioneer() {
+        cache::restore_file_waveform_detail(&mut analysis, source)?;
+    }
     let grid = grid_for(track, &analysis);
     let finest = analysis.waveform.levels.first().map_or(0, Vec::len);
     let duration = if track.duration > 0.0 {
@@ -450,14 +453,17 @@ fn put_track(
         let mp3_frames = (file_type(source) == 1)
             .then(|| mp3::frames(source))
             .flatten();
+        // On rekordbox's timeline, which for some MP3s runs later.
+        let lead = opendj_engine::decode::rekordbox_offset(source);
+        let rekordbox_cues: Vec<Hotcue> = cues.iter().map(|c| c.shifted(lead)).collect();
         let files = anlz::build(
             &anlz_stem,
             anlz::TrackAnalysis {
                 stick_path: &stick_path,
-                beats: anlz::beats(&grid, duration),
+                beats: anlz::beats(&grid.shifted(lead), duration + lead),
                 bpm,
-                cues: &cues,
-                waveforms: wave::waveforms(&analysis.waveform, duration),
+                cues: &rekordbox_cues,
+                waveforms: wave::waveforms(&analysis.waveform, duration, lead),
                 mp3_frames,
             },
         )

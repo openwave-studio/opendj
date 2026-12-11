@@ -11,6 +11,7 @@
 //! - [`effects`]: what a helper can run. For now only test effects (gain,
 //!   crash, hang, slow) that prove the isolation; CLAP, VST3 and AU plugins
 //!   follow, as planned in the `add-audio-plugin-hosting` change.
+//! - [`fm`]: openDJ FM, the built-in FM synth.
 //! - [`pd_patch`]: what a Pure Data patch offers, read from its text;
 //!   `pd` (feature `pd`, experimental) runs it in libpd, and `pd_display`
 //!   draws its Lua displays.
@@ -26,6 +27,7 @@ pub mod client;
 pub mod descriptor;
 pub mod display;
 pub mod effects;
+pub mod fm;
 #[cfg(feature = "pd")]
 pub mod pd;
 #[cfg(feature = "pd")]
@@ -47,6 +49,22 @@ pub use descriptor::Descriptor;
 pub use effects::{Info, Param, Plugin};
 pub use policy::{Action, Limits, Policy};
 pub use shm::Midi;
+
+static SYSTEM_LOOP: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// Marks that the platform's own event loop now runs the main thread (on
+/// macOS, once a plugin window was made). From then on, code called from
+/// that loop must not spin the main run loop in its default mode itself:
+/// the loop's queued work would run inside its own handler, and winit
+/// aborts the helper when that happens.
+pub fn set_system_loop() {
+    SYSTEM_LOOP.store(true, std::sync::atomic::Ordering::Relaxed);
+}
+
+/// True once [`set_system_loop`] was called.
+pub fn system_loop() -> bool {
+    SYSTEM_LOOP.load(std::sync::atomic::Ordering::Relaxed)
+}
 
 /// Ends the helper at once with `code`, after flushing what it printed.
 ///

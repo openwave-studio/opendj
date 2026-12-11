@@ -24,6 +24,17 @@ pub use wgpu;
 
 pub const TEXTURE_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba8Unorm;
 
+/// How much a view draws (see [`WaveformView::set_quality`]).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Quality {
+    /// Everything.
+    #[default]
+    High,
+    /// The summary only, for slow graphics: no close-up wave from the
+    /// samples, and RGB without its white attacks.
+    Low,
+}
+
 /// How the waveform is coloured.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum Style {
@@ -43,6 +54,9 @@ pub enum Style {
     /// the stem levels a [`GpuTrack`] has (see [`Extras`]); [`Style::Rgb`]
     /// for a track without them.
     Stems,
+    /// One tint (the palette's `low`) shaded from dim where the lows lead
+    /// to near white where the highs do: the Wave panel's Mono.
+    Tone,
 }
 
 /// Stems a waveform draws at most, as the engine plays them.
@@ -145,7 +159,12 @@ pub struct Frame {
     /// Where a loop being marked out starts (after loop in, before loop
     /// out); drawn up to the play position.
     pub loop_marking: Option<f64>,
-    pub hotcues: [Option<f64>; 8],
+    /// Hot cues 1 to 16.
+    pub hotcues: [Option<f64>; 16],
+    /// Memory cues and saved loops, earliest first, at most
+    /// [`MAX_MEMORY`]: a thin line with a small triangle standing on the
+    /// bottom edge, and a saved loop's span as a band along the bottom.
+    pub memory: Vec<MemoryMark>,
     /// Where the silent playhead is while slip mode holds the track
     /// elsewhere; drawn as a ghost play line.
     pub slip: Option<f64>,
@@ -163,6 +182,84 @@ pub struct Frame {
     /// ("DROP · 124"). The overview draws a tick along its top at each.
     /// At most [`MAX_TEMPOS`].
     pub tempos: Vec<TempoLabel>,
+    /// Where a track that changes key moves to another, earliest first:
+    /// the scrolling waveform puts the new key on the phrase flag within
+    /// [`KEY_MERGE_SECONDS`], else on a tab of its own; the overview draws
+    /// a tick in the key's colour along its top. At most [`MAX_KEYS`].
+    pub keys: Vec<KeyLabel>,
+}
+
+/// Memory cues and saved loops the shader draws at once.
+pub const MAX_MEMORY: usize = 16;
+
+/// A memory cue or saved loop on the waveform: where it is, where a saved
+/// loop ends, and its colour (0xRRGGBB).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct MemoryMark {
+    pub seconds: f64,
+    pub end: Option<f64>,
+    pub color: u32,
+}
+
+/// Key labels the shader draws at once: a track has few key changes.
+pub const MAX_KEYS: usize = 16;
+
+/// How near a phrase start, in seconds, a key label joins its flag (key
+/// changes snap to phrase starts, so they meet exactly or not at all).
+pub const KEY_MERGE_SECONDS: f64 = 0.05;
+
+/// The characters a key label can use, after the digits: Camelot ("3B"),
+/// Open Key ("4d", "11m") and note names ("D#", "Bbm").
+const KEY_GLYPHS: [char; 11] = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'm', 'd', '#', 'b'];
+
+/// A key label: where the key changes, the new key as the settings write it
+/// (up to four of the digits and [`KEY_GLYPHS`]), and its number on the
+/// Camelot wheel (1 to 12), which picks its colour.
+#[derive(Clone, Debug, PartialEq)]
+pub struct KeyLabel {
+    pub seconds: f64,
+    pub text: String,
+    pub wheel: u8,
+}
+
+impl KeyLabel {
+    /// The value the shader draws: up to four glyphs of five bits (0-9 the
+    /// digits, then [`KEY_GLYPHS`]), their count at bit 20, the wheel
+    /// number at bit 24, and the top bit set; 0 for nothing drawable.
+    fn code(&self) -> u32 {
+        let glyphs: Vec<u32> = self
+            .text
+            .chars()
+            .filter_map(|c| match c {
+                '0'..='9' => Some(c as u32 - '0' as u32),
+                _ => KEY_GLYPHS
+                    .iter()
+                    .position(|&g| g == c)
+                    .map(|i| 10 + i as u32),
+            })
+            .take(4)
+            .collect();
+        if glyphs.is_empty() {
+            return 0;
+        }
+        let mut code = 1 << 31 | (glyphs.len() as u32) << 20 | (self.wheel.min(12) as u32) << 24;
+        for (i, g) in glyphs.iter().enumerate() {
+            code |= g << (5 * i);
+        }
+        code
+    }
+}
+
+/// Which phrase each key label joins (an index into `phrases`), if any.
+pub fn key_phrases(phrases: &[(f64, PhraseKind)], keys: &[KeyLabel]) -> Vec<Option<usize>> {
+    keys.iter()
+        .map(|k| {
+            phrases
+                .iter()
+                .take(MAX_PHRASES)
+                .position(|(s, _)| (s - k.seconds).abs() <= KEY_MERGE_SECONDS)
+        })
+        .collect()
 }
 
 /// Tempo labels the shader draws at once: those in and around the view.
@@ -255,9 +352,11 @@ impl PhraseKind {
     }
 }
 
-/// Tempo sections the shader draws at once: enough for any view, since a
-/// section is at least a few beats long.
-pub const GRID_SECTIONS: usize = 4;
+/// Tempo sections the shader draws at once. A section is at least four
+/// beats long, so the widest zoom (about 75 s) can hold dozens of them on a
+/// drifting grid: with too few, the grid past the last one was drawn at its
+/// tempo and slid each time the play position crossed into a new section.
+pub const GRID_SECTIONS: usize = 64;
 
 /// Where a stretch of steady beats starts, its tempo, and the number of its
 /// first beat (beat 0 is a bar line, then every fourth).
@@ -307,11 +406,11 @@ struct Params {
     mid_color: [f32; 4],
     high_color: [f32; 4],
     background: [f32; 4],
-    hotcues: [[f32; 4]; 2],
-    grid_start: [f32; 4],
-    grid_beat: [f32; 4],
-    grid_index: [f32; 4],
-    grid_bar: [f32; 4],
+    hotcues: [[f32; 4]; 4],
+    grid_start: [[f32; 4]; GRID_SECTIONS / 4],
+    grid_beat: [[f32; 4]; GRID_SECTIONS / 4],
+    grid_index: [[f32; 4]; GRID_SECTIONS / 4],
+    grid_bar: [[f32; 4]; GRID_SECTIONS / 4],
     /// The text atlas: cell width and height, the digits' advance and
     /// height, in atlas pixels.
     digit: [f32; 4],
@@ -381,6 +480,35 @@ struct Params {
     stem_place: [[f32; 4]; MAX_STEMS],
     /// How the stems are laid out: 0 stacked, 1 in lanes.
     stem_layout: [f32; 4],
+    /// A live instrument deck's look: x the [`LiveLook`] (0 a track's
+    /// colours, 1 lilac, 2 layers in `look_color`), y the scope's
+    /// points (0 for none), z 1 for the Notes view, w the Notes view's
+    /// bottom note (fractional while the window slides).
+    look: [f32; 4],
+    look_color: [f32; 4],
+    /// The scope right of the play line: [`SCOPE_POINTS`] samples, oldest
+    /// first, from -1 to 1.
+    scope: [[f32; 4]; SCOPE_POINTS / 4],
+    /// x: the scope's backdrop (see [`ScopeBackdrop`]); y: 1 to scroll in
+    /// whole pixels (see [`SNAP_PIXELS_PER_SECOND`]).
+    look_extra: [f32; 4],
+    /// The key a phrase's flag shows after its name (see [`KeyLabel::code`]),
+    /// 0 for none.
+    phrase_key: [[u32; 4]; MAX_PHRASES / 4],
+    /// Each key label drawn on its own: where it is, in slices, and its
+    /// value; `key_count[0]` of them.
+    key_at: [[f32; 4]; MAX_KEYS / 4],
+    key_value: [[u32; 4]; MAX_KEYS / 4],
+    key_count: [u32; 4],
+    /// Each glyph's advance in the text atlas, in atlas pixels: the digits,
+    /// then [`KEY_GLYPHS`].
+    glyph_advance: [[f32; 4]; 6],
+    quality: [f32; 4],
+    /// Each memory cue: x where it is, y where a saved loop ends (< x for
+    /// none), z its colour (0xRRGGBB, exact in an f32); `memory_count[0]`
+    /// of them.
+    memory: [[f32; 4]; MAX_MEMORY],
+    memory_count: [u32; 4],
 }
 
 /// The colours [`MarkKind::Level`]'s `color` 1 to 8 picks, as sRGB hex.
@@ -391,6 +519,34 @@ pub const LEVEL_COLORS: [u32; 8] = [
 
 /// Marks the shader draws at once (see [`Lanes`]).
 pub const MAX_MARKS: usize = 256;
+
+/// Points the scope right of a live instrument deck's play line is drawn
+/// through (see [`WaveformView::set_scope`]).
+pub const SCOPE_POINTS: usize = 256;
+
+/// How a live instrument deck's waveform is drawn.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub enum LiveLook {
+    /// In the deck's waveform style, as a track is.
+    #[default]
+    Track,
+    /// Lilac: a violet body, lilac mids and a near-white core.
+    Lilac,
+    /// The same three layers in this colour (RGBA): the body darker, the
+    /// mids in it, the core a pale tint of it.
+    Colored([f32; 4]),
+}
+
+/// What lies behind the scope right of a live instrument deck's play line,
+/// in the look's colour.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub enum ScopeBackdrop {
+    /// Nothing: the scope is an open line.
+    #[default]
+    None,
+    /// Brighter at the top, fading down.
+    Fade,
+}
 
 /// What a mark on a live deck's lanes is, which sets how it is drawn.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -406,8 +562,7 @@ pub enum MarkKind {
     /// Part of a fill still to come: outlined in the lit colour.
     FillComing,
     /// A knob's value over the mark's span, from 0 at the row's foot to 1
-    /// at its top, going from `from` to `to`: a line with a faint fill
-    /// under it. `color` 0 draws it in the marks' colour; 1 to 8 in one of
+    /// at its top, going from `from` to `to`: a line. `color` 0 draws it in the marks' colour; 1 to 8 in one of
     /// eight colours each (see [`LEVEL_COLORS`]), for several knobs on one
     /// lane.
     Level { from: f32, to: f32, color: u8 },
@@ -456,6 +611,11 @@ pub struct Lanes {
     /// The marks' colour, and the colour of held notes and fills, as RGBA.
     pub color: [f32; 4],
     pub lit: [f32; 4],
+    /// The Notes view: each mark's `lane` is its MIDI note, drawn as a
+    /// capsule tinted by its octave over a band per octave, on
+    /// `count` rows from this note up (fractional while the window slides
+    /// an octave). Notes outside the rows sit faded on the row nearer them.
+    pub notes: Option<f32>,
 }
 
 /// Levels the shader can address; the coarsest is 2^15 slices per texel pair,
@@ -544,6 +704,11 @@ impl Palette {
 pub struct WaveformRenderer {
     pipeline: wgpu::RenderPipeline,
     layout: wgpu::BindGroupLayout,
+    /// The scrolling views' column pass (`fs_columns`), and the layout of
+    /// the column textures the picture reads. None where the GPU can't draw
+    /// into half-float textures: there each pixel works its columns out.
+    columns: Option<wgpu::RenderPipeline>,
+    column_layout: wgpu::BindGroupLayout,
     max_rows: u32,
     digits: DigitAtlas,
 }
@@ -605,9 +770,23 @@ impl WaveformRenderer {
                 },
             ],
         });
+        let column_entry = |binding| wgpu::BindGroupLayoutEntry {
+            binding,
+            visibility: wgpu::ShaderStages::FRAGMENT,
+            ty: wgpu::BindingType::Texture {
+                sample_type: wgpu::TextureSampleType::Float { filterable: false },
+                view_dimension: wgpu::TextureViewDimension::D2,
+                multisampled: false,
+            },
+            count: None,
+        };
+        let column_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+            label: Some("waveform columns"),
+            entries: &[column_entry(0), column_entry(1), column_entry(2)],
+        });
         let pipeline_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
             label: Some("waveform"),
-            bind_group_layouts: &[Some(&layout)],
+            bind_group_layouts: &[Some(&layout), Some(&column_layout)],
             immediate_size: 0,
         });
         let pipeline = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
@@ -635,9 +814,50 @@ impl WaveformRenderer {
             multiview_mask: None,
             cache: None,
         });
+        let columns = draws_half_floats(device).then(|| {
+            let layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
+                label: Some("waveform columns"),
+                bind_group_layouts: &[Some(&layout)],
+                immediate_size: 0,
+            });
+            let target = |format| {
+                Some(wgpu::ColorTargetState {
+                    format,
+                    blend: None,
+                    write_mask: wgpu::ColorWrites::ALL,
+                })
+            };
+            device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+                label: Some("waveform columns"),
+                layout: Some(&layout),
+                vertex: wgpu::VertexState {
+                    module: &shader,
+                    entry_point: Some("vs_main"),
+                    buffers: &[],
+                    compilation_options: Default::default(),
+                },
+                fragment: Some(wgpu::FragmentState {
+                    module: &shader,
+                    entry_point: Some("fs_columns"),
+                    targets: &[
+                        target(COLUMN_LEVELS),
+                        target(COLUMN_LEVELS),
+                        target(COLUMN_INK),
+                    ],
+                    compilation_options: Default::default(),
+                }),
+                primitive: wgpu::PrimitiveState::default(),
+                depth_stencil: None,
+                multisample: wgpu::MultisampleState::default(),
+                multiview_mask: None,
+                cache: None,
+            })
+        });
         Self {
             pipeline,
             layout,
+            columns,
+            column_layout,
             max_rows: device.limits().max_texture_dimension_2d,
             digits: DigitAtlas::new(device, queue),
         }
@@ -903,11 +1123,49 @@ pub struct WaveformView {
     grid_edit: bool,
     /// Lanes of marks over the waveform (see [`WaveformView::set_lanes`]).
     lanes: Option<Lanes>,
+    /// A live instrument deck's look and scope (see
+    /// [`WaveformView::set_live_look`] and [`WaveformView::set_scope`]).
+    live_look: LiveLook,
+    scope: Option<[f32; SCOPE_POINTS]>,
+    backdrop: ScopeBackdrop,
     /// The real wave's columns (scrolling views), and the texture they go
     /// to: [`DETAIL_ROW`] columns a row, a row for 1×1 on overviews.
     detail: detail::Columns,
     detail_texture: wgpu::Texture,
     detail_upload: Vec<[f32; 2]>,
+    /// Each column's summary and colour, written by the column pass and
+    /// read by the picture (scrolling views; 1×1 on overviews); made on
+    /// the first frame.
+    columns: Option<ColumnTextures>,
+    quality: Quality,
+}
+
+/// A view's column textures (see `columns` in the shader).
+struct ColumnTextures {
+    targets: [wgpu::TextureView; 3],
+    bind: wgpu::BindGroup,
+}
+
+impl ColumnTextures {
+    fn new(device: &wgpu::Device, renderer: &WaveformRenderer, mode: Mode) -> Self {
+        let (w, h) = match mode {
+            Mode::Scrolling => (COLUMN_ROW, COLUMN_ROWS),
+            Mode::Overview => (1, 1),
+        };
+        let targets = [COLUMN_LEVELS, COLUMN_LEVELS, COLUMN_INK].map(|format| {
+            column_texture(device, w, h, format, renderer.columns.is_some())
+                .create_view(&wgpu::TextureViewDescriptor::default())
+        });
+        let bind = device.create_bind_group(&wgpu::BindGroupDescriptor {
+            label: Some("waveform columns"),
+            layout: &renderer.column_layout,
+            entries: &[0, 1, 2].map(|i| wgpu::BindGroupEntry {
+                binding: i as u32,
+                resource: wgpu::BindingResource::TextureView(&targets[i]),
+            }),
+        });
+        Self { targets, bind }
+    }
 }
 
 impl WaveformView {
@@ -940,9 +1198,14 @@ impl WaveformView {
             live: false,
             grid_edit: false,
             lanes: None,
+            live_look: LiveLook::Track,
+            scope: None,
+            backdrop: ScopeBackdrop::None,
             detail: detail::Columns::default(),
             detail_texture,
             detail_upload: Vec::new(),
+            columns: None,
+            quality: Quality::High,
         }
     }
 
@@ -952,6 +1215,11 @@ impl WaveformView {
     /// the view's [`GpuTrack`] was made from.
     pub fn set_samples(&mut self, samples: Option<Arc<dyn Samples>>) {
         self.detail.set_samples(samples);
+    }
+
+    /// How much to draw: [`Quality::Low`] for slow graphics.
+    pub fn set_quality(&mut self, quality: Quality) {
+        self.quality = quality;
     }
 
     pub fn set_style(&mut self, style: Style) {
@@ -1013,6 +1281,24 @@ impl WaveformView {
     /// hits), or none.
     pub fn set_lanes(&mut self, lanes: Option<Lanes>) {
         self.lanes = lanes;
+    }
+
+    /// How a live instrument deck's waveform is drawn (scrolling only).
+    pub fn set_live_look(&mut self, look: LiveLook) {
+        self.live_look = look;
+    }
+
+    /// The scope drawn right of a live deck's play line, where nothing has
+    /// played yet: [`SCOPE_POINTS`] samples from -1 to 1, oldest first,
+    /// tapering to the centre line at both ends, on the same loudness
+    /// curve as the waveform. None for none. Scrolling only.
+    pub fn set_scope(&mut self, scope: Option<[f32; SCOPE_POINTS]>) {
+        self.scope = scope;
+    }
+
+    /// What lies behind the scope (see [`WaveformView::set_scope`]).
+    pub fn set_scope_backdrop(&mut self, backdrop: ScopeBackdrop) {
+        self.backdrop = backdrop;
     }
 
     /// The colour behind the waveform, as RGBA from 0 to 1.
@@ -1100,6 +1386,7 @@ impl WaveformView {
                 Style::Mono => 2,
                 Style::Blue => 3,
                 Style::Stems => 4,
+                Style::Tone => 5,
             },
             scale,
             spread: DIGIT_SPREAD,
@@ -1107,11 +1394,11 @@ impl WaveformView {
             mid_color: self.palette.mid,
             high_color: self.palette.high,
             background: self.palette.background,
-            hotcues: [[-1.0; 4]; 2],
-            grid_start: [0.0; 4],
-            grid_beat: [0.0; 4],
-            grid_index: [0.0; 4],
-            grid_bar: [0.0; 4],
+            hotcues: [[-1.0; 4]; 4],
+            grid_start: [[0.0; 4]; GRID_SECTIONS / 4],
+            grid_beat: [[0.0; 4]; GRID_SECTIONS / 4],
+            grid_index: [[0.0; 4]; GRID_SECTIONS / 4],
+            grid_bar: [[0.0; 4]; GRID_SECTIONS / 4],
             digit: renderer.digits.metrics,
             level_offset: track.map_or([[0; 4]; 4], |t| t.level_offset),
             level_len: track.map_or([[0; 4]; 4], |t| t.level_len),
@@ -1150,7 +1437,39 @@ impl WaveformView {
             tempo_count: [0; 4],
             stem_place: [[0.0; 4]; MAX_STEMS],
             stem_layout: [0.0; 4],
+            look: [0.0; 4],
+            look_color: [0.0; 4],
+            scope: [[0.0; 4]; SCOPE_POINTS / 4],
+            look_extra: [0.0; 4],
+            phrase_key: [[0; 4]; MAX_PHRASES / 4],
+            key_at: [[0.0; 4]; MAX_KEYS / 4],
+            key_value: [[0; 4]; MAX_KEYS / 4],
+            key_count: [0; 4],
+            glyph_advance: renderer.digits.glyphs,
+            quality: [f32::from(self.quality == Quality::Low), 0.0, 0.0, 0.0],
+            memory: [[-1.0; 4]; MAX_MEMORY],
+            memory_count: [0; 4],
         };
+        if self.mode == Mode::Scrolling && self.live {
+            match self.live_look {
+                LiveLook::Track => {}
+                LiveLook::Lilac => params.look[0] = 1.0,
+                LiveLook::Colored(c) => {
+                    params.look[0] = 2.0;
+                    params.look_color = c;
+                }
+            }
+            params.look_extra[0] = match self.backdrop {
+                ScopeBackdrop::None => 0.0,
+                ScopeBackdrop::Fade => 1.0,
+            };
+            if let Some(scope) = &self.scope {
+                params.look[1] = SCOPE_POINTS as f32;
+                for (i, v) in scope.iter().enumerate() {
+                    params.scope[i / 4][i % 4] = v.clamp(-1.0, 1.0);
+                }
+            }
+        }
         if let (Some(t), Style::Stems) = (track, self.style) {
             params.stems = t.stems;
             params.stem_colors = t.stem_colors;
@@ -1169,6 +1488,10 @@ impl WaveformView {
             params.lane_tint = std::array::from_fn(|i| (l.tinted >> (32 * i)) as u32);
             params.mark_color = l.color;
             params.lit_color = l.lit;
+            if let Some(bottom) = l.notes {
+                params.look[2] = 1.0;
+                params.look[3] = bottom;
+            }
         }
         if let Some((a, b)) = self.mix.filter(|_| self.style == Style::Mono) {
             params.mix_start_bin = a * num_bins as f32;
@@ -1180,6 +1503,10 @@ impl WaveformView {
                 Mode::Overview => num_bins as f64 / w as f64,
             };
             params.bins_per_pixel = bins_per_pixel as f32;
+            // Whole pixels only where the picture moves a few a frame.
+            if bins_per_second / bins_per_pixel >= SNAP_PIXELS_PER_SECOND {
+                params.look_extra[1] = 1.0;
+            }
             let play_bin = f.play_seconds * bins_per_second;
             // Not rounded to whole pixels: the shader keeps each column on the
             // same slices and moves the picture smoothly between pixels.
@@ -1188,11 +1515,13 @@ impl WaveformView {
                 if section.bpm <= 0.0 {
                     break;
                 }
-                params.grid_start[k] = to_bin(section.seconds);
-                params.grid_beat[k] = to_bin(60.0 / section.bpm);
+                let (r, c) = (k / 4, k % 4);
+                params.grid_start[r][c] = to_bin(section.seconds);
+                params.grid_beat[r][c] = to_bin(60.0 / section.bpm);
                 // Only the bar position matters, which keeps the float exact.
-                params.grid_index[k] = section.beat.rem_euclid(4.0) as f32;
-                params.grid_bar[k] = ((section.beat - f.first_bar_beat) / 4.0).floor() as f32 + 1.0;
+                params.grid_index[r][c] = section.beat.rem_euclid(4.0) as f32;
+                params.grid_bar[r][c] =
+                    ((section.beat - f.first_bar_beat) / 4.0).floor() as f32 + 1.0;
                 params.grid_count = k as u32 + 1;
             }
             params.cue_bin = f.cue.map(to_bin).unwrap_or(-1.0);
@@ -1208,6 +1537,15 @@ impl WaveformView {
             params.gain = f.gain;
             for (i, hc) in f.hotcues.iter().enumerate() {
                 params.hotcues[i / 4][i % 4] = hc.map(to_bin).unwrap_or(-1.0);
+            }
+            for (i, m) in f.memory.iter().take(MAX_MEMORY).enumerate() {
+                params.memory[i] = [
+                    to_bin(m.seconds),
+                    m.end.map(to_bin).unwrap_or(-1.0),
+                    (m.color & 0xFF_FFFF) as f32,
+                    0.0,
+                ];
+                params.memory_count[0] = i as u32 + 1;
             }
             for (i, (seconds, kind)) in f.phrases.iter().take(MAX_PHRASES).enumerate() {
                 params.phrase_start[i / 4][i % 4] = to_bin(*seconds);
@@ -1237,6 +1575,30 @@ impl WaveformView {
                 }
                 params.tempo_count[0] = n as u32;
             }
+            // Key labels: on the overview a tick along the top; scrolling,
+            // on a phrase flag or a tab of their own.
+            let joins = if self.mode == Mode::Overview {
+                vec![None; f.keys.len()]
+            } else {
+                key_phrases(&f.phrases, &f.keys)
+            };
+            let mut n = 0;
+            for (key, join) in f.keys.iter().zip(joins) {
+                let code = key.code();
+                if code == 0 {
+                    continue;
+                }
+                match join {
+                    Some(i) => params.phrase_key[i / 4][i % 4] = code,
+                    None if n < MAX_KEYS => {
+                        params.key_at[n / 4][n % 4] = to_bin(key.seconds);
+                        params.key_value[n / 4][n % 4] = code;
+                        n += 1;
+                    }
+                    None => {}
+                }
+            }
+            params.key_count[0] = n as u32;
             if let Some(l) = &self.lanes {
                 for (i, m) in l.marks.iter().take(MAX_MARKS).enumerate() {
                     params.marks[i] =
@@ -1249,7 +1611,22 @@ impl WaveformView {
             }
             self.detail_columns(queue, &mut params, bins_per_second);
         }
+        // Scrolling over a track: the column pass first works out each
+        // column on screen, from the one left of the left edge's.
+        let column_rows = (renderer.columns.is_some()
+            && self.mode == Mode::Scrolling
+            && params.num_bins > 0
+            && params.bins_per_pixel > 0.0)
+            .then(|| {
+                let at = params.play_bin / params.bins_per_pixel - params.size[0] * params.needle;
+                params.look_extra[2] = 1.0;
+                params.look_extra[3] = at.floor() - 2.0;
+                (w + 5).min(COLUMN_ROW * COLUMN_ROWS).div_ceil(COLUMN_ROW)
+            });
         queue.write_buffer(&self.params, 0, bytemuck::bytes_of(&params));
+        let columns = self
+            .columns
+            .get_or_insert_with(|| ColumnTextures::new(device, renderer, self.mode));
 
         let fallback;
         let bind = match &self.track {
@@ -1271,6 +1648,32 @@ impl WaveformView {
         let mut encoder = device.create_command_encoder(&wgpu::CommandEncoderDescriptor {
             label: Some("waveform"),
         });
+        if let (Some(rows), Some(pipeline)) = (column_rows, &renderer.columns) {
+            let target = |view| {
+                Some(wgpu::RenderPassColorAttachment {
+                    view,
+                    depth_slice: None,
+                    resolve_target: None,
+                    ops: wgpu::Operations {
+                        load: wgpu::LoadOp::Load,
+                        store: wgpu::StoreOp::Store,
+                    },
+                })
+            };
+            let [peak, rms, ink] = &columns.targets;
+            let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+                label: Some("waveform columns"),
+                color_attachments: &[target(peak), target(rms), target(ink)],
+                depth_stencil_attachment: None,
+                timestamp_writes: None,
+                occlusion_query_set: None,
+                multiview_mask: None,
+            });
+            pass.set_pipeline(pipeline);
+            pass.set_bind_group(0, bind, &[]);
+            pass.set_scissor_rect(0, 0, COLUMN_ROW, rows);
+            pass.draw(0..3, 0..1);
+        }
         {
             let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
                 label: Some("waveform"),
@@ -1290,6 +1693,7 @@ impl WaveformView {
             });
             pass.set_pipeline(&renderer.pipeline);
             pass.set_bind_group(0, bind, &[]);
+            pass.set_bind_group(1, &columns.bind, &[]);
             pass.draw(0..3, 0..1);
         }
         queue.submit(Some(encoder.finish()));
@@ -1299,6 +1703,8 @@ impl WaveformView {
 impl WaveformView {
     /// Zoomed right in on a scrolling view with the track's audio: works
     /// out the real wave's columns on screen and hands them to the shader.
+    /// Never on a live deck: its trace has no audio of its own, and an
+    /// earlier track's would draw as a ghost behind it.
     fn detail_columns(&mut self, queue: &wgpu::Queue, params: &mut Params, bins_per_second: f64) {
         let stems = self.style == Style::Stems && params.stems[3] > 0.5;
         let top = self
@@ -1309,6 +1715,8 @@ impl WaveformView {
         let w = params.bins_per_pixel;
         let Some(top) = top.filter(|_| {
             self.mode == Mode::Scrolling
+                && self.quality == Quality::High
+                && !self.live
                 && self.style != Style::Bands
                 && !stems
                 && w < DETAIL_FROM_BINS_PER_PIXEL
@@ -1317,10 +1725,19 @@ impl WaveformView {
             return;
         };
         // The column at the left edge, as the shader's view_bin() snaps
-        // the picture (WGSL's round() rounds halves to even).
+        // the picture (WGSL's round() rounds halves to even), or the one
+        // under it while it glides between pixels; then each pixel also
+        // reads the column after its own.
         let cx = params.size[0] * params.needle;
-        let first = (params.play_bin / w - cx).round_ties_even() as i64;
-        let count = (self.size.0 as usize).min((DETAIL_ROW * DETAIL_ROWS) as usize);
+        let at = params.play_bin / w - cx;
+        let snapped = params.look_extra[1] > 0.5;
+        let first = if snapped {
+            at.round_ties_even()
+        } else {
+            at.floor()
+        } as i64;
+        let count =
+            (self.size.0 as usize + usize::from(!snapped)).min((DETAIL_ROW * DETAIL_ROWS) as usize);
         let cols = self.detail.update(first, count, w, bins_per_second);
         let rows = count.div_ceil(DETAIL_ROW as usize);
         self.detail_upload.clear();
@@ -1346,9 +1763,59 @@ impl WaveformView {
                 depth_or_array_layers: 1,
             },
         );
+        // Faded in zoomed right in (`close_zoom` in the shader).
         params.detail = 1.0;
         params.detail_scale = 1.0 / top;
     }
+}
+
+/// Columns a row of the column textures; matches `ROW` in the shader.
+const COLUMN_ROW: u32 = 2048;
+/// Rows of them: the widest view (8192 pixels) and a few columns either
+/// side; `COLUMNS` in the shader.
+const COLUMN_ROWS: u32 = 5;
+/// The column textures' formats: the summary's levels (linear, so finer
+/// than the 8-bit summary's square roots allow), and the colour.
+const COLUMN_LEVELS: wgpu::TextureFormat = wgpu::TextureFormat::Rgba16Float;
+const COLUMN_INK: wgpu::TextureFormat = wgpu::TextureFormat::Rgba8Unorm;
+
+fn column_texture(
+    device: &wgpu::Device,
+    width: u32,
+    height: u32,
+    format: wgpu::TextureFormat,
+    drawn: bool,
+) -> wgpu::Texture {
+    let mut usage = wgpu::TextureUsages::TEXTURE_BINDING;
+    if drawn {
+        usage |= wgpu::TextureUsages::RENDER_ATTACHMENT;
+    }
+    device.create_texture(&wgpu::TextureDescriptor {
+        label: Some("waveform columns"),
+        size: wgpu::Extent3d {
+            width,
+            height,
+            depth_or_array_layers: 1,
+        },
+        mip_level_count: 1,
+        sample_count: 1,
+        dimension: wgpu::TextureDimension::D2,
+        format,
+        usage,
+        view_formats: &[],
+    })
+}
+
+/// Whether the GPU can draw into the column textures: every backend but
+/// some OpenGL drivers.
+fn draws_half_floats(device: &wgpu::Device) -> bool {
+    use std::future::Future;
+    let scope = device.push_error_scope(wgpu::ErrorFilter::Validation);
+    drop(column_texture(device, 1, 1, COLUMN_LEVELS, true));
+    let error = std::pin::pin!(scope.pop());
+    let mut cx = std::task::Context::from_waker(std::task::Waker::noop());
+    // Native devices answer at once.
+    matches!(error.poll(&mut cx), std::task::Poll::Ready(None))
 }
 
 /// Columns a row of the detail texture; matches `DETAIL_ROW` in the shader.
@@ -1358,6 +1825,12 @@ const DETAIL_ROWS: u32 = 4;
 /// The real wave is drawn below this many slices a pixel, fading in to
 /// 1 (`close_zoom` in the shader).
 const DETAIL_FROM_BINS_PER_PIXEL: f32 = 4.0;
+/// Scrolling at least this many screen pixels a second of track, the
+/// picture moves in whole pixels, crisp each frame. Slower (the widest
+/// zooms, under about two pixels a frame) whole pixels came unevenly, one
+/// frame in three or four standing still, each deck on different frames,
+/// so the waveforms seemed to shake: there it glides between pixels.
+const SNAP_PIXELS_PER_SECOND: f64 = 120.0;
 
 fn detail_texture(device: &wgpu::Device, width: u32, height: u32) -> wgpu::Texture {
     device.create_texture(&wgpu::TextureDescriptor {
@@ -1476,6 +1949,8 @@ struct DigitAtlas {
     size: [f32; 2],
     /// Each phrase name's width, from its row's left edge plus the spread.
     words: [[f32; 4]; 2],
+    /// Each glyph's advance (the digits, then [`KEY_GLYPHS`]).
+    glyphs: [[f32; 4]; 6],
 }
 
 impl DigitAtlas {
@@ -1527,6 +2002,10 @@ impl DigitAtlas {
         for (i, w) in atlas.words.iter().enumerate() {
             words[i / 4][i % 4] = *w;
         }
+        let mut glyphs = [[0.0; 4]; 6];
+        for (i, w) in atlas.glyphs.iter().enumerate() {
+            glyphs[i / 4][i % 4] = *w;
+        }
         Self {
             view: texture.create_view(&wgpu::TextureViewDescriptor::default()),
             sampler,
@@ -1538,6 +2017,7 @@ impl DigitAtlas {
             ],
             size: [width as f32, height as f32],
             words,
+            glyphs,
         }
     }
 }
@@ -1553,6 +2033,8 @@ struct TextField {
     advance: f32,
     digit_h: f32,
     words: [f32; 7],
+    /// Each glyph's advance: the digits, then [`KEY_GLYPHS`].
+    glyphs: [f32; 21],
 }
 
 /// Rasterizes the digits and the phrase names and turns them into a
@@ -1571,6 +2053,12 @@ fn text_field() -> TextField {
         )
     };
     let digits: Vec<Option<OutlinedGlyph>> = ('0'..='9').map(|c| glyph(c, 0.0)).collect();
+    // The key labels' letters, a cell each on the row after the names.
+    let letters: Vec<Option<OutlinedGlyph>> = KEY_GLYPHS.iter().map(|&c| glyph(c, 0.0)).collect();
+    let mut glyph_advance = [0.0f32; 21];
+    for (i, c) in ('0'..='9').chain(KEY_GLYPHS).enumerate() {
+        glyph_advance[i] = scaled.h_advance(scaled.glyph_id(c));
+    }
     // Each name laid out with its advances and kerning.
     let mut words: Vec<(Vec<OutlinedGlyph>, f32)> = Vec::new();
     for kind in PhraseKind::ALL {
@@ -1599,13 +2087,15 @@ fn text_field() -> TextField {
     let wbottom = words
         .iter()
         .flat_map(|(g, _)| g.iter().map(|g| g.px_bounds().max.y))
+        .chain(letters.iter().flatten().map(|g| g.px_bounds().max.y))
         .fold(bottom, f32::max);
     let pad = DIGIT_SPREAD as usize;
-    let cell_w = advance.ceil() as usize + 2 * pad;
+    // Cells wide enough for the widest letter (an m).
+    let cell_w = glyph_advance.iter().fold(advance, |a, &b| a.max(b)).ceil() as usize + 2 * pad;
     let cell_h = (wbottom - top).ceil() as usize + 2 * pad;
     let widest = words.iter().map(|(_, w)| *w).fold(0.0, f32::max);
-    let width = (cell_w * 10).max(widest.ceil() as usize + 2 * pad);
-    let height = cell_h * (1 + words.len());
+    let width = (cell_w * KEY_GLYPHS.len().max(10)).max(widest.ceil() as usize + 2 * pad);
+    let height = cell_h * (2 + words.len());
     let mut cover = vec![0f32; width * height];
     let mut draw = |g: &OutlinedGlyph, left: f32, row: usize| {
         let r = g.px_bounds();
@@ -1625,6 +2115,11 @@ fn text_field() -> TextField {
     for (i, (glyphs, _)) in words.iter().enumerate() {
         for g in glyphs {
             draw(g, DIGIT_SPREAD, i + 1);
+        }
+    }
+    for (i, g) in letters.iter().enumerate() {
+        if let Some(g) = g {
+            draw(g, (i * cell_w) as f32 + DIGIT_SPREAD, 1 + words.len());
         }
     }
     // Then the distance to the nearest pixel on the other side of the edge,
@@ -1668,6 +2163,7 @@ fn text_field() -> TextField {
         advance,
         digit_h,
         words: widths,
+        glyphs: glyph_advance,
     }
 }
 
@@ -1706,10 +2202,10 @@ mod tests {
     #[test]
     fn the_atlas_holds_the_digits_and_every_phrase_name() {
         let t = text_field();
-        assert_eq!(t.height, t.cell_h * 8);
-        assert!(t.width >= t.cell_w * 10);
+        assert_eq!(t.height, t.cell_h * 9);
+        assert!(t.width >= t.cell_w * 11);
         // Every row has some ink, and each name fits the atlas.
-        for row in 0..8 {
+        for row in 0..9 {
             let ink = (row * t.cell_h..(row + 1) * t.cell_h)
                 .flat_map(|y| t.field[y * t.width..(y + 1) * t.width].iter())
                 .any(|&v| v > 128);
@@ -1720,5 +2216,27 @@ mod tests {
         }
         // CHORUS is the widest name, DROP the narrowest.
         assert!(t.words[5] > t.words[2]);
+        // Every key glyph is in the font, and an m is wider than a 1.
+        assert!(t.glyphs.iter().all(|&w| w > 0.0));
+        assert!(t.glyphs[10 + 7] > t.glyphs[1]);
+    }
+
+    #[test]
+    fn key_labels_pack_their_glyphs_and_colour() {
+        let k = |t: &str| {
+            KeyLabel {
+                seconds: 0.0,
+                text: t.into(),
+                wheel: 3,
+            }
+            .code()
+        };
+        let c = k("12B");
+        assert_eq!(c >> 31, 1);
+        assert_eq!((c >> 20) & 0xf, 3);
+        assert_eq!((c >> 24) & 0xf, 3);
+        assert_eq!([c & 31, (c >> 5) & 31, (c >> 10) & 31], [1, 2, 11]);
+        assert_eq!((k("Bbm") >> 10) & 31, 10 + 7);
+        assert_eq!(k("?"), 0);
     }
 }

@@ -49,7 +49,7 @@ fn settle(c: &mut Controller, ms: u64) {
 
 #[test]
 fn ddj_400_browse_keeps_signed_steps_and_distinct_press_directions() {
-    let (reg, mut controller) = load("Pioneer-DDJ-400.midi.xml");
+    let (reg, mut controller) = load("Pioneer-DDJ-400.opendj-mapping");
     let vertical = reg.free("[Library]", "MoveVertical");
     let forward = reg.free("[Library]", "MoveFocusForward");
     let backward = reg.free("[Library]", "MoveFocusBackward");
@@ -72,8 +72,54 @@ fn ddj_400_browse_keeps_signed_steps_and_distinct_press_directions() {
 }
 
 #[test]
+fn ddj_flx4_browses_with_the_shared_browse_actions() {
+    let (reg, mut controller) = load("Pioneer-DDJ-FLX4.opendj-mapping");
+    // A DJ controller starts on the library.
+    let moved = reg.free("[BrowseLibrary]", "move");
+    controller.receive(&[0xB6, 0x40, 0x01]);
+    controller.receive(&[0xB6, 0x40, 0x7F]);
+    controller.receive(&[0xB6, 0x40, 0x7F]);
+    assert_eq!(moved.get(), -1.0);
+    for note in [0x41, 0x42] {
+        controller.receive(&[0x96, note, 0x7F]);
+        controller.receive(&[0x96, note, 0x00]);
+    }
+    assert_eq!(get(&reg, "[BrowseLibrary]", "enter"), 1.0);
+    assert_eq!(get(&reg, "[BrowseLibrary]", "back"), 1.0);
+    // Its LOAD buttons still load tracks whatever it browses.
+    controller.receive(&[0x96, 0x46, 0x7F]);
+    assert_eq!(get(&reg, "[Channel1]", "LoadSelectedTrack"), 1.0);
+    assert!(controller.errors().is_empty());
+}
+
+#[test]
+fn a_kind_picked_for_a_mapping_moves_its_browse_target() {
+    use opendj_controllers::browse::{self, Category};
+    let (reg, mut controller) = load("Pioneer-DDJ-FLX4.opendj-mapping");
+    // Kept under a file name of its own, so no other test sees the pick.
+    let file = "Kind-Test.midi.xml";
+    controller.kind_from(file);
+    assert_eq!(controller.kind(), Category::Decks);
+    assert_eq!(browse::running_category("test"), Some(Category::Decks));
+    browse::set_chosen_category(file, Some(Category::Pads));
+    controller.poll(Instant::now());
+    assert_eq!(controller.kind(), Category::Pads);
+    assert_eq!(get(&reg, "[Browse_test]", "target"), 3.0);
+    // The app says so in the window.
+    assert!(browse::take_switches()
+        .iter()
+        .any(|(d, t)| d == "test" && *t == browse::Target::Focus));
+    browse::set_chosen_category(file, None);
+    controller.poll(Instant::now());
+    assert_eq!(controller.kind(), Category::Decks);
+    assert_eq!(get(&reg, "[Browse_test]", "target"), 1.0);
+    controller.shutdown();
+    assert_eq!(browse::running_category("test"), None);
+}
+
+#[test]
 fn ddj_400_jog_bend_and_vinyl_mode() {
-    let (reg, mut c) = load("Pioneer-DDJ-400.midi.xml");
+    let (reg, mut c) = load("Pioneer-DDJ-400.opendj-mapping");
     for channel in 0..2 {
         let group = format!("[Channel{}]", channel + 1);
         // Rim and untouched platter send signed ticks, never position nudges.
@@ -109,7 +155,7 @@ fn ddj_400_jog_bend_and_vinyl_mode() {
 #[test]
 fn ddj_400_slip_release_waits_for_wheel_stop() {
     for channel in 0..2 {
-        let (reg, mut c) = load("Pioneer-DDJ-400.midi.xml");
+        let (reg, mut c) = load("Pioneer-DDJ-400.opendj-mapping");
         let group = format!("[Channel{}]", channel + 1);
         reg.get(&group, "vinyl_mode").unwrap().set(1.0);
         reg.get(&group, "track_loaded").unwrap().set(1.0);
@@ -144,7 +190,7 @@ fn ddj_400_slip_release_waits_for_wheel_stop() {
 #[test]
 fn ddj_400_backspin_follows_the_wheel_without_slip() {
     for channel in 0..2 {
-        let (reg, mut c) = load("Pioneer-DDJ-400.midi.xml");
+        let (reg, mut c) = load("Pioneer-DDJ-400.opendj-mapping");
         let group = format!("[Channel{}]", channel + 1);
         for key in ["vinyl_mode", "track_loaded", "play"] {
             reg.get(&group, key).unwrap().set(1.0);
@@ -184,7 +230,7 @@ fn ddj_400_backspin_follows_the_wheel_without_slip() {
 #[test]
 fn ddj_400_stopped_release_resumes_playback_and_allows_rim_bend() {
     for (wait_before_release, wait_after_release) in [(45, 0), (0, 25)] {
-        let (reg, mut c) = load("Pioneer-DDJ-400.midi.xml");
+        let (reg, mut c) = load("Pioneer-DDJ-400.opendj-mapping");
         let group = "[Channel1]";
         for key in ["vinyl_mode", "track_loaded", "play"] {
             reg.get(group, key).unwrap().set(1.0);
@@ -207,7 +253,7 @@ fn ddj_400_stopped_release_resumes_playback_and_allows_rim_bend() {
 
 #[test]
 fn ddj_400_normalizes_coasting_ticks_to_platter_ticks() {
-    let (reg, mut c) = load("Pioneer-DDJ-400.midi.xml");
+    let (reg, mut c) = load("Pioneer-DDJ-400.opendj-mapping");
     for channel in 0..2 {
         let group = format!("[Channel{}]", channel + 1);
         for key in ["vinyl_mode", "track_loaded"] {
@@ -233,7 +279,7 @@ fn ddj_400_beat_fx() {
     let (mut engine, _) = opendj_engine::engine::Engine::new(&reg, 44_100.0);
     let path = default_mappings_dir()
         .unwrap()
-        .join("Pioneer-DDJ-400.midi.xml");
+        .join("Pioneer-DDJ-400.opendj-mapping");
     let mut c = Controller::new("test", Mapping::load(&path).unwrap(), reg.clone()).unwrap();
     let unit = "[EffectRack1_EffectUnit5]";
     let slot = "[EffectRack1_EffectUnit5_Effect1]";
@@ -321,7 +367,7 @@ fn ddj_400_tempo_range_keeps_the_tempo() {
     let (mut engine, _input) = opendj_engine::engine::Engine::new(&reg, 44_100.0);
     let path = default_mappings_dir()
         .unwrap()
-        .join("Pioneer-DDJ-400.midi.xml");
+        .join("Pioneer-DDJ-400.opendj-mapping");
     let mut c = Controller::new("test", Mapping::load(&path).unwrap(), reg.clone()).unwrap();
     assert!(c.errors().is_empty(), "{:?}", c.errors());
     let ranges = [0.04, 0.06, 0.08, 0.10, 0.16, 0.24, 0.50, 1.00];
@@ -361,7 +407,7 @@ fn ddj_400_tempo_range_keeps_the_tempo() {
 
 #[test]
 fn ddj_flx4() {
-    let (reg, mut c) = load("Pioneer-DDJ-FLX4.midi.xml");
+    let (reg, mut c) = load("Pioneer-DDJ-FLX4.opendj-mapping");
     let out = c.take_output();
     assert!(!out.is_empty(), "init lights the LEDs");
 
@@ -416,8 +462,27 @@ fn ddj_flx4() {
 }
 
 #[test]
+fn ddj_400_cue_loop_call_calls_memory_cues_unless_a_loop_plays() {
+    let (reg, mut c) = load("Pioneer-DDJ-400.opendj-mapping");
+    // No loop: CALL presses memory_prev and memory_next (the app answers).
+    c.receive(&[0x90, 0x51, 0x7F]);
+    c.receive(&[0x90, 0x51, 0x00]);
+    assert_eq!(get(&reg, "[Channel1]", "memory_prev"), 1.0);
+    c.receive(&[0x90, 0x53, 0x7F]);
+    assert_eq!(get(&reg, "[Channel1]", "memory_next"), 1.0);
+    assert_eq!(get(&reg, "[Channel1]", "loop_scale"), 0.0);
+    // A loop playing: halve and double it, as before.
+    reg.get("[Channel1]", "memory_prev").unwrap().set(0.0);
+    reg.get("[Channel1]", "loop_enabled").unwrap().set(1.0);
+    c.receive(&[0x90, 0x51, 0x7F]);
+    assert_eq!(get(&reg, "[Channel1]", "loop_scale"), 0.5);
+    assert_eq!(get(&reg, "[Channel1]", "memory_prev"), 0.0);
+    assert!(c.errors().is_empty());
+}
+
+#[test]
 fn ddj_flx4_left_side_moves_to_deck_3() {
-    let (reg, mut c) = load("Pioneer-DDJ-FLX4.midi.xml");
+    let (reg, mut c) = load("Pioneer-DDJ-FLX4.opendj-mapping");
     settle(&mut c, 10);
     c.take_output();
     reg.get("[Controller]", "deck3").unwrap().set(1.0);
@@ -486,7 +551,7 @@ fn xone_k2() {
 
 #[test]
 fn midi_fighter_twister_drives_the_effects() {
-    let (reg, mut c) = load("DJ TechTools MIDI Fighter Twister.midi.xml");
+    let (reg, mut c) = load("DJ TechTools MIDI Fighter Twister.opendj-mapping");
     settle(&mut c, 50);
     let fx = "[EffectRack1_EffectUnit1_Effect1]";
     // Effect 1 of unit 1: knob (CC 0x11) is its meta. Turning it sends each
@@ -807,7 +872,7 @@ fn input_handlers_get_their_messages() {
 
 #[test]
 fn ddj_flx4_mixer_pads_and_eq_modes() {
-    let (reg, mut c) = load("Pioneer-DDJ-FLX4.midi.xml");
+    let (reg, mut c) = load("Pioneer-DDJ-FLX4.opendj-mapping");
     settle(&mut c, 50);
     // Tempo fader pushed from the middle to the top: rate +1, which
     // rate_dir turns into slower (soft takeover wants it moved, not set).
@@ -905,7 +970,7 @@ fn ddj_flx4_mixer_pads_and_eq_modes() {
 
 #[test]
 fn ddj_flx4_pad_modes() {
-    let (reg, mut c) = load("Pioneer-DDJ-FLX4.midi.xml");
+    let (reg, mut c) = load("Pioneer-DDJ-FLX4.opendj-mapping");
     settle(&mut c, 50);
     // Each of the eight pad mode buttons opens its tab on the screen by
     // place: 1-4, and 5-8 with SHIFT.
@@ -1002,7 +1067,7 @@ fn ddj_flx4_pad_modes() {
 
 #[test]
 fn ddj_flx4_sampler_pads_follow_the_page() {
-    let (reg, mut c) = load("Pioneer-DDJ-FLX4.midi.xml");
+    let (reg, mut c) = load("Pioneer-DDJ-FLX4.opendj-mapping");
     settle(&mut c, 50);
     // Page 1: the left and right pads play slots 1-8 alike.
     c.receive(&[0x97, 0x30, 0x7F]);
@@ -1033,7 +1098,7 @@ fn ddj_flx4_sampler_pads_follow_the_page() {
 
 #[test]
 fn ddj_flx4_pads_follow_the_tabs() {
-    let (reg, mut c) = load("Pioneer-DDJ-FLX4.midi.xml");
+    let (reg, mut c) = load("Pioneer-DDJ-FLX4.opendj-mapping");
     settle(&mut c, 50);
     reg.get("[Channel1]", "stem_count").unwrap().set(4.0);
     // STEMS in tab 4: SAMPLER opens it, and its pads mute stems (pad 1 the vocals).
@@ -1086,7 +1151,7 @@ fn looked_after_mappings_start_cleanly() {
 /// time over SysEx.
 #[test]
 fn mixtrack_platinum_fx_screens() {
-    let (reg, mut c) = load("Numark Mixtrack Platinum FX.midi.xml");
+    let (reg, mut c) = load("Numark Mixtrack Platinum FX.opendj-mapping");
     settle(&mut c, 20);
     c.take_output();
     reg.get("[Channel1]", "duration").unwrap().set(200.0);
@@ -1138,7 +1203,7 @@ fn numark_v7_reaches_its_old_controls() {
 fn pickup_shows_where_the_hardware_is() {
     use opendj_control::ConfigKey;
     use opendj_controllers::pickup;
-    let (reg, mut c) = load("Pioneer-DDJ-FLX4.midi.xml");
+    let (reg, mut c) = load("Pioneer-DDJ-FLX4.opendj-mapping");
     c.publish_positions();
     settle(&mut c, 10);
     // Deck 2's channel fader brought to the middle: it picked up.
@@ -1165,8 +1230,71 @@ fn pickup_shows_where_the_hardware_is() {
 }
 
 #[test]
+fn pioneer_pads_play_slicer_and_freeze_tabs() {
+    // The DDJ family: SLICER in tab 1, FREEZE in tab 2, on deck 1's pads.
+    for file in [
+        "Pioneer-DDJ-FLX4.opendj-mapping",
+        "Pioneer-DDJ-FLX2.opendj-mapping",
+        "Pioneer-DDJ-800.opendj-mapping",
+        "Pioneer-DDJ-FLX6.opendj-mapping",
+        "Pioneer-DDJ-FLX10.midi.xml",
+        "Pioneer-DDJ-GRV6.opendj-mapping",
+        "Pioneer-DDJ-1000.midi.xml",
+        "Pioneer-DDJ-REV5.midi.xml",
+    ] {
+        let (reg, mut c) = load(file);
+        settle(&mut c, 50);
+        reg.get("[Channel1]", "pad_slot_1").unwrap().set(10.0);
+        reg.get("[Channel1]", "pad_slot_2").unwrap().set(11.0);
+        settle(&mut c, 5);
+        // HOT CUE pad 3: slice 3, held.
+        c.receive(&[0x97, 0x02, 0x7F]);
+        assert_eq!(get(&reg, "[Channel1]", "slicer_3_activate"), 1.0, "{file}");
+        assert_eq!(get(&reg, "[Channel1]", "hotcue_3_activate"), 0.0, "{file}");
+        c.receive(&[0x97, 0x02, 0x00]);
+        assert_eq!(get(&reg, "[Channel1]", "slicer_3_activate"), 0.0, "{file}");
+        // The slice playing lights its pad.
+        c.take_output();
+        reg.get("[Channel1]", "slicer_5_status").unwrap().set(1.0);
+        settle(&mut c, 5);
+        let out = c.take_output();
+        assert!(
+            out.iter().any(|m| m[..] == [0x97, 0x04, 0x7F]),
+            "{file}: {out:x?}"
+        );
+        // PAD FX 1 pad 8: the last eighth of the beat.
+        c.receive(&[0x97, 0x17, 0x7F]);
+        assert_eq!(get(&reg, "[Channel1]", "freeze_8_activate"), 1.0, "{file}");
+        c.receive(&[0x97, 0x17, 0x00]);
+        assert_eq!(get(&reg, "[Channel1]", "freeze_8_activate"), 0.0, "{file}");
+        assert_eq!(c.errors(), Vec::<String>::new(), "{file}");
+        c.shutdown();
+    }
+    // The XDJs: SLICER in HOT CUE's tab. The XDJ-AZ sends pads 5-8 on a
+    // second pad channel, the XDJ-RX3 all eight on one.
+    for (file, pad6) in [
+        ("Pioneer-XDJ-AZ.midi.xml", [0x99, 0x13]),
+        ("Pioneer-XDJ-RX3.midi.xml", [0x95, 0x05]),
+    ] {
+        let (reg, mut c) = load(file);
+        settle(&mut c, 50);
+        reg.get("[Channel1]", "pad_slot_1").unwrap().set(10.0);
+        settle(&mut c, 5);
+        c.receive(&[0x95, 0x00, 0x7F]);
+        assert_eq!(get(&reg, "[Channel1]", "slicer_1_activate"), 1.0, "{file}");
+        c.receive(&[0x95, 0x00, 0x00]);
+        c.receive(&[pad6[0], pad6[1], 0x7F]);
+        assert_eq!(get(&reg, "[Channel1]", "slicer_6_activate"), 1.0, "{file}");
+        c.receive(&[pad6[0], pad6[1], 0x00]);
+        assert_eq!(get(&reg, "[Channel1]", "hotcue_6_activate"), 0.0, "{file}");
+        assert_eq!(c.errors(), Vec::<String>::new(), "{file}");
+        c.shutdown();
+    }
+}
+
+#[test]
 fn ddj_flx6_four_decks_and_mixer() {
-    let (reg, mut c) = load("Pioneer-DDJ-FLX6.midi.xml");
+    let (reg, mut c) = load("Pioneer-DDJ-FLX6.opendj-mapping");
     settle(&mut c, 50);
     c.take_output();
 
@@ -1266,7 +1394,7 @@ fn ddj_flx6_four_decks_and_mixer() {
 
 #[test]
 fn ddj_grv6_decks_beat_fx_and_groove_circuit() {
-    let (reg, mut c) = load("Pioneer-DDJ-GRV6.midi.xml");
+    let (reg, mut c) = load("Pioneer-DDJ-GRV6.opendj-mapping");
     settle(&mut c, 50);
     c.take_output();
 
@@ -1578,7 +1706,7 @@ fn a_controller_follows_the_instrument_to_its_deck() {
 fn a_mixxx_mapping_follows_too() {
     use opendj_controllers::routing::{set_deck_choice, DeckChoice};
     const PORT: &str = "Follow Test FLX4";
-    let (reg, mut c) = load("Pioneer-DDJ-FLX4.midi.xml");
+    let (reg, mut c) = load("Pioneer-DDJ-FLX4.opendj-mapping");
     c.follow_deck_choice(PORT);
     set_deck_choice(PORT, DeckChoice::Deck(3));
     c.poll(Instant::now());
@@ -1593,13 +1721,13 @@ fn a_mixxx_mapping_follows_too() {
 #[test]
 fn ddj_sx_family_plays_and_mixes() {
     for file in [
-        "Pioneer DDJ-SX.midi.xml",
-        "Pioneer DDJ-SX2.midi.xml",
-        "Pioneer DDJ-RX.midi.xml",
-        "Pioneer DDJ-SZ.midi.xml",
-        "Pioneer DDJ-RZ.midi.xml",
-        "Pioneer DDJ-RZX.midi.xml",
-        "Pioneer DDJ-RR.midi.xml",
+        "Pioneer DDJ-SX.opendj-mapping",
+        "Pioneer DDJ-SX2.opendj-mapping",
+        "Pioneer DDJ-RX.opendj-mapping",
+        "Pioneer DDJ-SZ.opendj-mapping",
+        "Pioneer DDJ-RZ.opendj-mapping",
+        "Pioneer DDJ-RZX.opendj-mapping",
+        "Pioneer DDJ-RR.opendj-mapping",
     ] {
         let (reg, mut c) = load(file);
         settle(&mut c, 50);
@@ -1635,7 +1763,7 @@ fn ddj_sx_family_plays_and_mixes() {
 /// pads on channel 8, deck 2's on 9, SHIFT adding 8 to the note.
 #[test]
 fn ddj_rb_pads_and_effects() {
-    let (reg, mut c) = load("Pioneer-DDJ-RB.midi.xml");
+    let (reg, mut c) = load("Pioneer-DDJ-RB.opendj-mapping");
     settle(&mut c, 50);
     c.receive(&[0x91, 0x0B, 0x7F]);
     c.receive(&[0x91, 0x0B, 0x00]);
@@ -1678,11 +1806,11 @@ fn ddj_rb_pads_and_effects() {
 #[test]
 fn ddj_wego_family_and_ergo() {
     for file in [
-        "Pioneer-DDJ-WeGO.midi.xml",
-        "Pioneer-DDJ-WeGO2.midi.xml",
-        "Pioneer-DDJ-WeGO3.midi.xml",
-        "Pioneer-DDJ-WeGO4.midi.xml",
-        "Pioneer-DDJ-ERGO.midi.xml",
+        "Pioneer-DDJ-WeGO.opendj-mapping",
+        "Pioneer-DDJ-WeGO2.opendj-mapping",
+        "Pioneer-DDJ-WeGO3.opendj-mapping",
+        "Pioneer-DDJ-WeGO4.opendj-mapping",
+        "Pioneer-DDJ-ERGO.opendj-mapping",
     ] {
         let (reg, mut c) = load(file);
         settle(&mut c, 50);
@@ -1725,7 +1853,7 @@ fn ddj_wego_family_and_ergo() {
 /// On the DDJ-RX, note 0x35 on a deck channel is QUANTIZE.
 #[test]
 fn ddj_rx_quantize() {
-    let (reg, mut c) = load("Pioneer DDJ-RX.midi.xml");
+    let (reg, mut c) = load("Pioneer DDJ-RX.opendj-mapping");
     settle(&mut c, 50);
     let before = get(&reg, "[Channel3]", "quantize");
     c.receive(&[0x92, 0x35, 0x7F]);
@@ -1753,10 +1881,10 @@ fn ddj_rx_family_sound_color_fx() {
         )
     };
     for (file, pitch, other, preset) in [
-        ("Pioneer DDJ-RX.midi.xml", 0x02, 0x00, 4.0),
-        ("Pioneer DDJ-RZ.midi.xml", 0x02, 0x00, 2.0),
-        ("Pioneer DDJ-RZX.midi.xml", 0x24, 0x01, 3.0),
-        ("Pioneer DDJ-SZ.midi.xml", 0x01, 0x00, 3.0),
+        ("Pioneer DDJ-RX.opendj-mapping", 0x02, 0x00, 4.0),
+        ("Pioneer DDJ-RZ.opendj-mapping", 0x02, 0x00, 2.0),
+        ("Pioneer DDJ-RZX.opendj-mapping", 0x24, 0x01, 3.0),
+        ("Pioneer DDJ-SZ.opendj-mapping", 0x01, 0x00, 3.0),
     ] {
         let (reg, mut c) = load(file);
         settle(&mut c, 50);
@@ -1815,7 +1943,7 @@ fn xdj_r1_and_rr_pitch_color_fx() {
 /// the chosen one lights.
 #[test]
 fn ddj_800_color_fx() {
-    let (reg, mut c) = load("Pioneer-DDJ-800.midi.xml");
+    let (reg, mut c) = load("Pioneer-DDJ-800.opendj-mapping");
     settle(&mut c, 50);
     let cfx = |reg: &ControlRegistry, deck: usize| {
         get(
@@ -1843,7 +1971,7 @@ fn ddj_800_color_fx() {
 /// messages, plus its own buttons and Beat FX switches.
 #[test]
 fn ddj_800_decks_mixer_and_beat_fx() {
-    let (reg, mut c) = load("Pioneer-DDJ-800.midi.xml");
+    let (reg, mut c) = load("Pioneer-DDJ-800.opendj-mapping");
     settle(&mut c, 50);
     let out = c.take_output();
     assert!(
@@ -2154,6 +2282,18 @@ fn ddj_flx10_decks_mixer_fx_and_displays() {
     let fx = "[EffectRack1_EffectUnit5_Effect1]";
     c.receive(&[0x94, 0x47, 0x7F]);
     assert_eq!(get(&reg, fx, "enabled"), 1.0);
+    // The FLX10 keeps ON/OFF itself and sends the state on 94 46.
+    c.receive(&[0x94, 0x46, 0x00]);
+    assert_eq!(get(&reg, fx, "enabled"), 0.0);
+    c.take_output();
+    c.receive(&[0x94, 0x46, 0x7F]);
+    assert_eq!(get(&reg, fx, "enabled"), 1.0);
+    settle(&mut c, 2);
+    let out = c.take_output();
+    assert!(
+        out.iter().any(|m| m[..] == [0x94, 0x46, 0x7F]),
+        "Beat FX state sent back: {out:x?}"
+    );
     c.receive(&[0x94, 0x24, 0x7F]);
     assert_eq!(get(&reg, fx, "loaded_effect"), 2.0);
     c.receive(&[0x94, 0x12, 0x7F]);
@@ -2480,7 +2620,7 @@ fn ddj_1000_decks_buttons_and_jog_displays() {
 
 #[test]
 fn ddj_400_secondary_pad_modes() {
-    let (reg, mut c) = load("Pioneer-DDJ-400.midi.xml");
+    let (reg, mut c) = load("Pioneer-DDJ-400.opendj-mapping");
     for (deck, status) in [(1, 0x97), (2, 0x99)] {
         let group = format!("[Channel{deck}]");
         for shifted in 0..=1 {
@@ -2512,7 +2652,7 @@ fn ddj_400_secondary_pad_modes() {
 
 #[test]
 fn numark_ns4fx_sync_loops_and_crossfader_assign() {
-    let (reg, mut c) = load("Numark NS4FX.midi.xml");
+    let (reg, mut c) = load("Numark NS4FX.opendj-mapping");
     settle(&mut c, 50);
     c.take_output();
     let version = |key: &str| reg.get("[Channel1]", key).unwrap().version();
@@ -2547,7 +2687,7 @@ fn numark_ns4fx_sync_loops_and_crossfader_assign() {
 
 #[test]
 fn djm_club_mixers_follow_faders_and_input_select() {
-    let (reg, mut c) = load("Pioneer-DJM-900NXS2.midi.xml");
+    let (reg, mut c) = load("Pioneer-DJM-900NXS2.opendj-mapping");
     // CH3 fader (B0 13) up: on air while INPUT SELECT is on USB A.
     c.receive(&[0xB0, 0x13, 0x7F]);
     assert_eq!(get(&reg, "[Channel3]", "volume"), 1.0);
@@ -2581,7 +2721,7 @@ fn djm_club_mixers_follow_faders_and_input_select() {
 
 #[test]
 fn djm_s9_pads_loops_effects_and_14_bit_faders() {
-    let (reg, mut c) = load("Pioneer-DJM-S9.midi.xml");
+    let (reg, mut c) = load("Pioneer-DJM-S9.opendj-mapping");
     settle(&mut c, 20);
     c.take_output();
 
@@ -2656,7 +2796,7 @@ fn djm_s9_pads_loops_effects_and_14_bit_faders() {
 
 #[test]
 fn djm_t1_and_plx_crss12_decks_and_pads() {
-    let (reg, mut c) = load("Pioneer-DJM-T1.midi.xml");
+    let (reg, mut c) = load("Pioneer-DJM-T1.opendj-mapping");
     c.receive(&[0x90, 0x04, 0x7F]);
     c.receive(&[0x90, 0x04, 0x00]);
     assert_eq!(get(&reg, "[Channel2]", "play"), 1.0);
@@ -2766,7 +2906,7 @@ fn pioneer_deck_basics(file: &str, reg: &ControlRegistry, c: &mut Controller, m:
 /// buttons.
 #[test]
 fn ddj_flx2_decks_mixer_and_pad_modes() {
-    let file = "Pioneer-DDJ-FLX2.midi.xml";
+    let file = "Pioneer-DDJ-FLX2.opendj-mapping";
     let (reg, mut c) = load(file);
     settle(&mut c, 50);
     pioneer_deck_basics(
@@ -2830,7 +2970,7 @@ fn ddj_rev5_four_decks() {
 /// openDJ's DDJ-SR and DDJ-SP1 mappings: Mixxx's DDJ-SX mapping, moved.
 #[test]
 fn ddj_sr_and_sp1() {
-    let file = "Pioneer DDJ-SR.midi.xml";
+    let file = "Pioneer DDJ-SR.opendj-mapping";
     let (reg, mut c) = load(file);
     settle(&mut c, 50);
     pioneer_deck_basics(
@@ -2853,7 +2993,7 @@ fn ddj_sr_and_sp1() {
     every_message_runs_cleanly(file, &mut c);
     c.shutdown();
 
-    let file = "Pioneer DDJ-SP1.midi.xml";
+    let file = "Pioneer DDJ-SP1.opendj-mapping";
     let (reg, mut c) = load(file);
     settle(&mut c, 50);
     c.receive(&[0x99, 0x00, 0x7F]);
@@ -2867,7 +3007,10 @@ fn ddj_sr_and_sp1() {
 /// the DDJ-FLX6's, for four decks, with hot cues 9 to 16 on the second row.
 #[test]
 fn ddj_xp1_and_xp2_pads_for_four_decks() {
-    for file in ["Pioneer-DDJ-XP1.midi.xml", "Pioneer-DDJ-XP2.midi.xml"] {
+    for file in [
+        "Pioneer-DDJ-XP1.opendj-mapping",
+        "Pioneer-DDJ-XP2.opendj-mapping",
+    ] {
         let (reg, mut c) = load(file);
         settle(&mut c, 50);
         // Deck 4's pad 1 and deck 1's pad 12 in HOT CUE mode.
@@ -2898,8 +3041,8 @@ fn ddj_xp1_and_xp2_pads_for_four_decks() {
 #[test]
 fn ddj_sb_and_sb2() {
     for (file, deck, play) in [
-        ("Pioneer-DDJ-SB.midi.xml", "[Channel2]", [0x91, 0x0B]),
-        ("Pioneer-DDJ-SB2.midi.xml", "[Channel4]", [0x93, 0x0B]),
+        ("Pioneer-DDJ-SB.opendj-mapping", "[Channel2]", [0x91, 0x0B]),
+        ("Pioneer-DDJ-SB2.opendj-mapping", "[Channel4]", [0x93, 0x0B]),
     ] {
         let (reg, mut c) = load(file);
         settle(&mut c, 50);
@@ -3057,7 +3200,7 @@ fn numark_mappings_take_every_message_cleanly() {
 /// in and out buttons and the pads after an unfinished pad mode.
 #[test]
 fn numark_ns4fx_second_pad_mode_on_every_deck() {
-    let (reg, mut c) = load("Numark NS4FX.midi.xml");
+    let (reg, mut c) = load("Numark NS4FX.opendj-mapping");
     settle(&mut c, 50);
     c.take_output();
     for status in [0x94u8, 0x95, 0x96, 0x97] {
@@ -3142,7 +3285,7 @@ fn denon_mappings_take_every_message_cleanly() {
 #[test]
 fn pitch_bend_reaches_its_binding_at_any_value() {
     for (file, status, group) in [
-        ("Denon-MC6000MK2.midi.xml", 0xE0u8, "[Channel1]"),
+        ("Denon-MC6000MK2.opendj-mapping", 0xE0u8, "[Channel1]"),
         ("Denon MC3000.midi.xml", 0xE0, "[Channel1]"),
         ("Denon DN SC2000.midi.xml", 0xE1, "[Channel2]"),
     ] {
@@ -3166,7 +3309,7 @@ fn pitch_bend_reaches_its_binding_at_any_value() {
 /// 0xB1/0xB2 0x0C no longer call a script function that doesn't exist.
 #[test]
 fn hercules_inpulse_200_sampler_stop() {
-    let (reg, mut c) = load("Hercules_DJControl_Inpulse_200.midi.xml");
+    let (reg, mut c) = load("Hercules_DJControl_Inpulse_200.opendj-mapping");
     settle(&mut c, 50);
     for (status, sampler) in [(0x96u8, "[Sampler1]"), (0x97, "[Sampler5]")] {
         let stop = reg.get(sampler, "cue_gotoandstop").unwrap();
@@ -3185,7 +3328,7 @@ fn hercules_inpulse_200_sampler_stop() {
 /// (a pad mutes a stem, SHIFT and a pad plays it alone).
 #[test]
 fn hercules_inpulse_200_mk2_loops_and_stems() {
-    let (reg, mut c) = load("Hercules_DJControl_Inpulse_200_MK2.midi.xml");
+    let (reg, mut c) = load("Hercules_DJControl_Inpulse_200_MK2.opendj-mapping");
     settle(&mut c, 50);
     let press = |c: &mut Controller, s: u8, n: u8| {
         c.receive(&[s, n, 0x7F]);
@@ -3230,7 +3373,7 @@ fn hercules_inpulse_200_mk2_loops_and_stems() {
 /// range, and the FX knobs are DEPTH (dry/wet) then BEAT.
 #[test]
 fn hercules_inpulse_300_mk2_buttons() {
-    let (reg, mut c) = load("Hercules_DJControl_Inpulse_300_MK2.midi.xml");
+    let (reg, mut c) = load("Hercules_DJControl_Inpulse_300_MK2.opendj-mapping");
     settle(&mut c, 50);
     let loop_on = reg.get("[Channel1]", "beatloop_activate").unwrap();
     let before = loop_on.version();
@@ -3322,7 +3465,7 @@ fn reloop_mappings_take_every_message_cleanly() {
 /// deck's effect unit too, and the VU meters reach the controller.
 #[test]
 fn reloop_mixtour_hot_cues_fx_and_meters() {
-    let (reg, mut c) = load("Reloop Mixtour.midi.xml");
+    let (reg, mut c) = load("Reloop Mixtour.opendj-mapping");
     settle(&mut c, 50);
     let press = |c: &mut Controller, s: u8, n: u8| {
         c.receive(&[s, n, 0x7F]);
@@ -3362,7 +3505,7 @@ fn reloop_mixtour_hot_cues_fx_and_meters() {
 /// volumes, and the pads start in hot cue mode's colour.
 #[test]
 fn reloop_mixtour_pro_pad_modes_and_stems_eq() {
-    let (reg, mut c) = load("Reloop Mixtour Pro.midi.xml");
+    let (reg, mut c) = load("Reloop Mixtour Pro.opendj-mapping");
     // Hot cue mode's dimmed colour on every pad at start.
     let out = c.take_output();
     assert!(out.contains(&vec![0x94, 0x14, 48]), "{out:?}");
@@ -3442,7 +3585,7 @@ fn reloop_djay_mappings_pad_modes_stems_and_fx() {
         };
 
     // Ready: hot cues first, in hot cue mode's dimmed colour.
-    let (reg, mut c) = load("Reloop Ready.midi.xml");
+    let (reg, mut c) = load("Reloop Ready.opendj-mapping");
     let out = c.take_output();
     assert!(out.contains(&vec![0x94, 0x14, 48]), "{out:?}");
     settle(&mut c, 50);
@@ -3488,7 +3631,7 @@ fn reloop_djay_mappings_pad_modes_stems_and_fx() {
     c.shutdown();
 
     // Buddy: STEMS makes FILTER the drums' level.
-    let (reg, mut c) = load("Reloop Buddy.midi.xml");
+    let (reg, mut c) = load("Reloop Buddy.opendj-mapping");
     settle(&mut c, 50);
     press(&mut c, 0x90, 0x23);
     c.receive(&[0xB0, 0x1A, 0x00]);
@@ -3501,7 +3644,7 @@ fn reloop_djay_mappings_pad_modes_stems_and_fx() {
 
     // Mixon 8 Pro: PITCH PLAY (note 0x0F) makes the pads play the hot cue
     // at other keys; STEMS (note 0x24) mutes stems.
-    let (reg, mut c) = load("Reloop Mixon 8 Pro.midi.xml");
+    let (reg, mut c) = load("Reloop Mixon 8 Pro.opendj-mapping");
     settle(&mut c, 50);
     assert!(fires(
         &reg,
@@ -3534,7 +3677,7 @@ fn reloop_djay_mappings_pad_modes_stems_and_fx() {
     c.shutdown();
 
     // Mixon 4: each pad mode sends its own notes.
-    let (reg, mut c) = load("Reloop Mixon 4.midi.xml");
+    let (reg, mut c) = load("Reloop Mixon 4.opendj-mapping");
     settle(&mut c, 50);
     assert!(fires(
         &reg,
@@ -3554,4 +3697,232 @@ fn reloop_djay_mappings_pad_modes_stems_and_fx() {
     ));
     assert_eq!(c.errors(), Vec::<String>::new());
     c.shutdown();
+}
+
+#[test]
+fn ddj_flx4_ch_select_sends_the_beat_fx_to_one_deck() {
+    let reg = ControlRegistry::new();
+    let (mut engine, _) = opendj_engine::engine::Engine::new(&reg, 44_100.0);
+    let path = default_mappings_dir()
+        .unwrap()
+        .join("Pioneer-DDJ-FLX4.opendj-mapping");
+    let mut c = Controller::new("test", Mapping::load(&path).unwrap(), reg.clone()).unwrap();
+    let unit = "[EffectRack1_EffectUnit5]";
+    // Each position (CH1 on 0x94, CH2 on 0x95) routes the Beat FX there
+    // alone; the note off for the position left behind changes nothing.
+    for (off, on, route, target) in [
+        ([0x95, 0x11, 0x00], [0x94, 0x10, 0x7f], 1.0, "Channel1"),
+        ([0x94, 0x10, 0x00], [0x95, 0x11, 0x7f], 2.0, "Channel2"),
+        ([0x95, 0x11, 0x00], [0x94, 0x10, 0x7f], 1.0, "Channel1"),
+    ] {
+        c.receive(&off);
+        c.receive(&on);
+        engine.process(&mut [0.0; 128], 2);
+        assert_eq!(get(&reg, unit, "route"), route);
+        for t in ["Channel1", "Channel2", "Master"] {
+            assert_eq!(
+                get(&reg, unit, &format!("group_[{t}]_enable")),
+                if t == target { 1.0 } else { 0.0 },
+                "{t} after moving to {target}"
+            );
+        }
+    }
+}
+
+/// HOT CUE pads play and light the deck's bank (`hotcue_page`); HOT CUE
+/// pressed again flips it.
+#[test]
+fn ddj_flx4_hot_cue_banks() {
+    let (reg, mut c) = load("Pioneer-DDJ-FLX4.opendj-mapping");
+    settle(&mut c, 10);
+    // Bank A: pad 1 is hot cue 1, SHIFT + pad 1 deletes it.
+    c.receive(&[0x97, 0x00, 0x7F]);
+    assert_eq!(get(&reg, "[Channel1]", "hotcue_1_activate"), 1.0);
+    c.receive(&[0x97, 0x00, 0x00]);
+    assert_eq!(get(&reg, "[Channel1]", "hotcue_1_activate"), 0.0);
+    c.receive(&[0x98, 0x00, 0x7F]);
+    assert_eq!(get(&reg, "[Channel1]", "hotcue_1_clear"), 1.0);
+    c.receive(&[0x98, 0x00, 0x00]);
+    // HOT CUE again (the pads start in hot cue mode) flips to bank B.
+    c.receive(&[0x90, 0x1B, 0x7F]);
+    c.receive(&[0x90, 0x1B, 0x00]);
+    assert_eq!(get(&reg, "[Channel1]", "hotcue_page"), 1.0);
+    assert_eq!(get(&reg, "[Channel2]", "hotcue_page"), 0.0);
+    c.receive(&[0x97, 0x02, 0x7F]);
+    assert_eq!(get(&reg, "[Channel1]", "hotcue_11_activate"), 1.0);
+    assert_eq!(get(&reg, "[Channel1]", "hotcue_3_activate"), 0.0);
+    c.receive(&[0x97, 0x02, 0x00]);
+    // Pad 3 lights for hot cue 11, with and without SHIFT.
+    c.take_output();
+    reg.get("[Channel1]", "hotcue_11_status").unwrap().set(1.0);
+    settle(&mut c, 5);
+    let out = c.take_output();
+    assert!(out.iter().any(|m| m[..] == [0x97, 0x02, 0x7F]), "{out:x?}");
+    assert!(out.iter().any(|m| m[..] == [0x98, 0x02, 0x7F]), "{out:x?}");
+    // Back to bank A, where hot cue 3 is not set: pad 3 goes dark.
+    reg.get("[Channel1]", "hotcue_page").unwrap().set(0.0);
+    settle(&mut c, 5);
+    let out = c.take_output();
+    assert!(out.iter().any(|m| m[..] == [0x97, 0x02, 0x00]), "{out:x?}");
+    // Deck 2 stays on bank A.
+    c.receive(&[0x99, 0x00, 0x7F]);
+    assert_eq!(get(&reg, "[Channel2]", "hotcue_1_activate"), 1.0);
+    c.receive(&[0x99, 0x00, 0x00]);
+    assert_eq!(c.errors(), Vec::<String>::new());
+}
+
+/// The APC Key 25 mk2 runs the instrument deck and Groove Box: knobs turn
+/// the instrument's knobs (relative steps), the top rows are the Groove
+/// Box's pads, the bottom rows the sequencer's steps, with their lights.
+#[test]
+fn apc_key_25_mk2_instrument_and_groove_box() {
+    let (reg, mut c) = load("Akai APC Key 25 mk2.midi.xml");
+    let set = |g: &str, k: &str, v: f64| reg.get(g, k).unwrap().set(v);
+    set("[Channel2]", "live_input", 3.0);
+    set("[Instrument1]", "num_parameters", 16.0);
+    set("[Groove1]", "enabled", 1.0);
+    settle(&mut c, 60);
+
+    // Knob 1, three steps up, then one down: relative, two's complement.
+    let before = get(&reg, "[Instrument1]", "parameter1");
+    c.receive(&[0xB0, 0x30, 0x03]);
+    c.receive(&[0xB0, 0x30, 0x7F]);
+    let after = get(&reg, "[Instrument1]", "parameter1");
+    assert!((after - before - 0.02).abs() < 1e-9, "{before} -> {after}");
+    // RIGHT: the next knob page, so knob 1 turns knob 9.
+    c.receive(&[0x90, 0x43, 0x7F]);
+    c.receive(&[0x80, 0x43, 0x00]);
+    assert_eq!(get(&reg, "[Instrument1]", "knob_page"), 1.0);
+    let nine = get(&reg, "[Instrument1]", "parameter9");
+    c.receive(&[0xB0, 0x30, 0x05]);
+    assert!(get(&reg, "[Instrument1]", "parameter9") > nine);
+    // VOLUME: the knobs set the Groove Box rows' levels; DEVICE: back.
+    c.receive(&[0x90, 0x44, 0x7F]);
+    reg.get("[Groove1]", "row3_level")
+        .unwrap()
+        .set_parameter(0.5);
+    let level = reg.get("[Groove1]", "row3_level").unwrap().get_parameter();
+    c.receive(&[0xB0, 0x32, 0x7B]);
+    assert!(reg.get("[Groove1]", "row3_level").unwrap().get_parameter() < level);
+    c.receive(&[0x90, 0x47, 0x7F]);
+
+    // Top left pad: Groove Box pad 1; second row's first pad: pad 9.
+    c.receive(&[0x90, 0x20, 0x7F]);
+    assert_eq!(get(&reg, "[Groove1]", "pad1"), 1.0);
+    c.receive(&[0x80, 0x20, 0x00]);
+    assert_eq!(get(&reg, "[Groove1]", "pad1"), 0.0);
+    c.receive(&[0x90, 0x18, 0x7F]);
+    assert_eq!(get(&reg, "[Groove1]", "pad9"), 1.0);
+    c.receive(&[0x80, 0x18, 0x00]);
+    // Third row picks the Groove Box row; SHIFT mutes it.
+    c.receive(&[0x90, 0x14, 0x7F]);
+    assert_eq!(get(&reg, "[Groove1]", "row_selected"), 5.0);
+    c.receive(&[0x90, 0x62, 0x7F]);
+    c.receive(&[0x90, 0x13, 0x7F]);
+    c.receive(&[0x80, 0x62, 0x00]);
+    assert_eq!(get(&reg, "[Groove1]", "row4_mute"), 1.0);
+    // Scene 2: the pads play the sounds.
+    c.receive(&[0x90, 0x53, 0x7F]);
+    assert_eq!(get(&reg, "[Groove1]", "pad_mode"), 1.0);
+    // PLAY starts the Groove Box's deck; SHIFT + PLAY the sequencer.
+    c.receive(&[0x90, 0x5B, 0x7F]);
+    assert_eq!(get(&reg, "[Channel1]", "play"), 1.0);
+    c.receive(&[0x90, 0x62, 0x7F]);
+    c.receive(&[0x90, 0x5B, 0x7F]);
+    c.receive(&[0x80, 0x62, 0x00]);
+    assert_eq!(get(&reg, "[Instrument1]", "seq"), 1.0);
+    // STOP ALL CLIPS stops both.
+    c.receive(&[0x90, 0x51, 0x7F]);
+    assert_eq!(get(&reg, "[Channel1]", "play"), 0.0);
+    assert_eq!(get(&reg, "[Instrument1]", "seq"), 0.0);
+
+    // Bottom rows: the sequencer's steps 1-8 (row 4) and 9-16 (row 5).
+    let on2 = get(&reg, "[Instrument1]", "seq1_on_2");
+    c.receive(&[0x90, 0x09, 0x7F]);
+    assert_ne!(get(&reg, "[Instrument1]", "seq1_on_2"), on2);
+    // A new pattern plays every beat: step 10 starts off.
+    c.receive(&[0x90, 0x01, 0x7F]);
+    assert_eq!(get(&reg, "[Instrument1]", "seq1_on_10"), 1.0);
+    // SHIFT + step 12: the pattern is 12 steps long.
+    c.receive(&[0x90, 0x62, 0x7F]);
+    c.receive(&[0x90, 0x03, 0x7F]);
+    c.receive(&[0x80, 0x62, 0x00]);
+    assert_eq!(get(&reg, "[Instrument1]", "seq1_len"), 12.0);
+
+    // Lights: Groove Box pads from their colours, the knob target button.
+    c.take_output();
+    set("[Groove1]", "pad1_color", 3.0);
+    set("[Groove1]", "pad2_color", 12.0);
+    settle(&mut c, 120);
+    let out = c.take_output();
+    let lit = |m: [u8; 3]| out.iter().any(|o| o[..] == m);
+    assert!(lit([0x96, 0x20, 13]), "{out:x?}");
+    assert!(lit([0x9E, 0x21, 116]), "{out:x?}");
+    c.receive(&[0x90, 0x45, 0x7F]);
+    // Long enough for the 50 ms light timer to come round again.
+    settle(&mut c, 400);
+    let out = c.take_output();
+    let lit = |m: [u8; 3]| out.iter().any(|o| o[..] == m);
+    assert!(
+        lit([0x90, 0x45, 0x01]) && lit([0x90, 0x47, 0x00]),
+        "{out:x?}"
+    );
+    assert_eq!(c.errors(), Vec::<String>::new());
+}
+
+/// The APC mini mk2: faders pick up the instrument's knobs, and its grid
+/// adds Groove Box mutes and the instrument's pads.
+#[test]
+fn apc_mini_mk2_faders_and_grid() {
+    let (reg, mut c) = load("Akai APC mini mk2.midi.xml");
+    let set = |g: &str, k: &str, v: f64| reg.get(g, k).unwrap().set(v);
+    set("[Channel1]", "live_input", 3.0);
+    set("[Instrument1]", "num_parameters", 8.0);
+    set("[Instrument1]", "parameter2", 0.5);
+    set("[Groove2]", "enabled", 1.0);
+    settle(&mut c, 60);
+
+    // Fader 2 far from the knob: nothing, until it reaches it.
+    c.receive(&[0xB0, 0x31, 0x00]);
+    assert_eq!(get(&reg, "[Instrument1]", "parameter2"), 0.5);
+    c.receive(&[0xB0, 0x31, 0x50]);
+    c.receive(&[0xB0, 0x31, 0x7F]);
+    assert_eq!(get(&reg, "[Instrument1]", "parameter2"), 1.0);
+    // Fader 9: the instrument deck's volume, once it picks up.
+    set("[Channel1]", "volume", 0.0);
+    c.receive(&[0xB0, 0x38, 0x00]);
+    c.receive(&[0xB0, 0x38, 0x7F]);
+    assert!(get(&reg, "[Channel1]", "volume") > 0.0);
+
+    // Row 1 (top): Groove Box pads 1-8 on deck 2's Groove Box.
+    c.receive(&[0x90, 0x38, 0x7F]);
+    assert_eq!(get(&reg, "[Groove2]", "pad1"), 1.0);
+    c.receive(&[0x80, 0x38, 0x00]);
+    // Row 4: mute row 3.
+    c.receive(&[0x90, 0x22, 0x7F]);
+    assert_eq!(get(&reg, "[Groove2]", "row3_mute"), 1.0);
+    // Row 5: the sequencer's step 1.
+    let on1 = get(&reg, "[Instrument1]", "seq1_on_1");
+    c.receive(&[0x90, 0x18, 0x7F]);
+    assert_ne!(get(&reg, "[Instrument1]", "seq1_on_1"), on1);
+    // Bottom row: instrument pad 1, held while pressed; row 7: pad 9.
+    c.receive(&[0x90, 0x00, 0x7F]);
+    assert_eq!(get(&reg, "[Instrument1]", "pad_1"), 1.0);
+    c.receive(&[0x80, 0x00, 0x00]);
+    assert_eq!(get(&reg, "[Instrument1]", "pad_1"), 0.0);
+    c.receive(&[0x90, 0x08, 0x7F]);
+    assert_eq!(get(&reg, "[Instrument1]", "pad_9"), 1.0);
+    c.receive(&[0x80, 0x08, 0x00]);
+    // Scene 6: the Groove Box's deck plays; SHIFT + scene 6 records.
+    c.receive(&[0x90, 0x75, 0x7F]);
+    assert_eq!(get(&reg, "[Channel2]", "play"), 1.0);
+    c.receive(&[0x90, 0x7A, 0x7F]);
+    c.receive(&[0x90, 0x75, 0x7F]);
+    c.receive(&[0x80, 0x7A, 0x00]);
+    assert_eq!(get(&reg, "[Groove2]", "record"), 1.0);
+    assert_eq!(get(&reg, "[Channel2]", "play"), 1.0);
+    // Scene 7: the sequencer.
+    c.receive(&[0x90, 0x76, 0x7F]);
+    assert_eq!(get(&reg, "[Instrument1]", "seq"), 1.0);
+    assert_eq!(c.errors(), Vec::<String>::new());
 }

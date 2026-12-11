@@ -56,6 +56,13 @@ impl Prefs {
         let row = |i: i32, title: &str, status: i32, detail: &str, arrow: &str| PrefItem {
             on: shown(i),
             chosen: status,
+            chosen2: source_icon(title),
+            value: title
+                .chars()
+                .next()
+                .map(String::from)
+                .unwrap_or_default()
+                .into(),
             action: arrow.into(),
             ..item(&format!("source:{i}"), SOURCE_ROW, title, detail)
         };
@@ -64,14 +71,14 @@ impl Prefs {
         // openDJ's own sources, then everything outside it, as in the
         // rail's "..." menu.
         items.push(item("", HEADING, "BUILT-IN", ""));
-        for name in ["Collection", "Files", "Albums", "Recordings", "Jam"] {
+        for name in ["Library", "Files", "Albums", "Recordings", "Jam"] {
             if let Some(i) = place(name) {
                 items.push(row(i, name, 0, "", ""));
             }
         }
         // Everything else in one section: the streaming services, the DJ's
         // own servers, free music (the stores come later) and add-ons.
-        items.push(item("", HEADING, "EXTERNAL", ""));
+        items.push(item("", HEADING, "STREAMING", ""));
         if crate::browser::STREAMING_ENABLED {
             for &(source, name, id) in crate::browser::STREAMS.iter() {
                 let signed_in = crate::spotify::Saved::load(&format!("{id}.json"))
@@ -84,42 +91,30 @@ impl Prefs {
                 } else {
                     (0, "Not signed in".to_string())
                 };
-                items.push(row(source, name, status, &detail, fold(source)));
-                if open(source) && addon {
-                    items.push(item(
-                        "",
-                        NOTE,
-                        "",
-                        &format!(
-                            "An add-on signs in to {name} for you: sign in from {name} in \
-                             the rail. Your playlists and search show there, and a \
-                             double-click, a drag onto a deck or Download fetches a track \
-                             into your Inbox."
-                        ),
-                    ));
-                } else if open(source) {
-                    items.push(item(
-                        "",
-                        NOTE,
-                        "",
-                        &format!(
-                            "Sign in from {name} in the rail. Its playlists show there, and \
-                             tracks also in your collection can be played. {name} is browse \
-                             only: nothing downloads and nothing is cached."
-                        ),
-                    ));
-                    if signed_in {
-                        items.push(PrefItem {
-                            action: "Sign out".into(),
-                            ..item(
-                                &format!("stream_sign_out:{source}"),
-                                BUTTON,
-                                &format!("Sign out of {name}"),
-                                "Your playlists there are forgotten here until you sign in again.",
-                            )
-                        });
-                    }
-                }
+                // Nothing to open: the help sits behind ⓘ and Sign out on
+                // the row.
+                let help = if addon {
+                    format!(
+                        "An add-on signs in to {name} for you: sign in from {name} in the \
+                         rail. Your playlists and search show there, and a double-click, a \
+                         drag onto a deck or Download fetches a track into your Inbox."
+                    )
+                } else {
+                    format!(
+                        "Sign in from {name} in the rail. Its playlists show there, and \
+                         tracks also in your library can be played. {name} is browse only: \
+                         nothing downloads and nothing is cached."
+                    )
+                };
+                items.push(PrefItem {
+                    choices: strings(&[help]),
+                    choices2: if signed_in && !addon {
+                        strings(&["Sign out"])
+                    } else {
+                        Default::default()
+                    },
+                    ..row(source, name, status, &detail, "")
+                });
             }
         }
 
@@ -167,7 +162,7 @@ impl Prefs {
                     detail.push_str(&format!(" · {} cached", size(cached)));
                 }
                 let folder = match config.get(DOWNLOAD_FOLDER).trim() {
-                    "" => format!("Downloaded/{name}"),
+                    "" => crate::sources::default_download_folder(name),
                     set => set.to_string(),
                 };
                 if plugin.settings().iter().any(|s| s.key == DOWNLOAD_FOLDER) {
@@ -214,11 +209,35 @@ impl Prefs {
         let Some(app) = self.app.upgrade() else {
             return;
         };
+        // The Library always shows.
+        if i == 0 && !on {
+            return;
+        }
         let shown = app.get_sources_shown();
         if i < 0 || i as usize >= slint::Model::row_count(&shown) {
             return;
         }
         slint::Model::set_row_data(&shown, i as usize, on);
         app.invoke_source_shown_changed(i, on);
+    }
+}
+
+/// A source's icon in the rail's numbering (SourceIcon), by its name; -1
+/// for one without its own, shown as its initial.
+fn source_icon(name: &str) -> i32 {
+    match name {
+        "Library" => 0,
+        "Files" => 1,
+        "Spotify" => 2,
+        "TIDAL" => 3,
+        "Apple Music" => 4,
+        "Bandcamp" => 5,
+        "Beatport" => 6,
+        "SoundCloud" => 8,
+        "Albums" => 9,
+        "Recordings" => 10,
+        "Mixcloud" => 11,
+        "Jam" => 12,
+        _ => -1,
     }
 }

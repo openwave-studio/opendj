@@ -4,18 +4,21 @@ title: Phone remote
 
 Control Automix from your phone while you're away from the laptop: see
 what's playing, change what comes next, skip a track or turn the music
-down. Your phone opens a page openDJ serves, so there's no app to install.
+down. Or put an iPad beside your controller and play it as an extra deck
+(see [Use an iPad as a deck](#use-an-ipad-as-a-deck)). Your phone or tablet
+opens a page openDJ serves, so there's no app to install.
 
 ## Pair your phone
 
 1. Make sure your phone and the computer are on the same Wi-Fi.
-2. Choose **File › Remote…** (the ☰ menu on Windows and Linux) and switch
-   the remote on.
+2. Click the phone icon at the left of the top bar's status pill (or choose
+   **File › Remote…**, the ☰ menu on Windows and Linux) and switch the
+   remote on.
 3. Scan the QR code with your phone's camera and open the link.
 
-That's it: the phone shows the remote. While the remote is on, a **Remote**
-pill shows in the top bar, left of **Mic**; it turns green while a phone is
-connected, and a click on it opens the panel again. Next time, just open the same page again (add it to your home
+That's it: the phone shows the remote. The phone icon is grey while the
+remote is off, lilac while it waits for a phone and green while one is
+connected; a click on it opens the panel again. Next time, just open the same page again (add it to your home
 screen to make that one tap); the phone stays paired.
 
 The QR code works once, for two minutes; a fresh one appears each time you
@@ -67,7 +70,7 @@ then everything up next, each with its cover.
 
 ### Add tracks
 
-Tap **+** in the queue to see your whole collection, sorted by title; keep
+Tap **+** in the queue to see your whole library, sorted by title; keep
 scrolling and more tracks load. Type to search it, with the same search as
 the browser (try `bpm:120-124`, `key:8A` or `crate:Warm-up`). Tap **+** on
 a result to add it to the end of the queue, or **Next** to play it next.
@@ -86,13 +89,64 @@ the search clears itself for next time.
 Everything the phone does shows in openDJ straight away, and the other way
 round.
 
+## Use an iPad as a deck
+
+The **Deck** tab turns a tablet or phone into one of openDJ's decks: for
+example deck 3 beside a two-channel controller such as the DDJ-FLX4. It
+talks to openDJ directly, so there's nothing to map and no MIDI to set up.
+
+On an iPad, or a phone on its side, a top bar like openDJ's sits along the
+top: the page picker on the left (Automix and Deck), the logo in the
+middle, and on the Deck page the deck buttons, **LOAD** and the time on the
+right. On a phone upright, the pages are tabs along the bottom. A tablet
+opens on **Deck**, a phone on **Automix**; the page remembers the one you
+used last.
+
+- **1 2 3 4** pick the deck. It starts on deck 3. A green line under a
+  number means that deck is playing.
+- The header shows the deck as openDJ does: cover, title and artist, bar
+  and beat, time left, tempo and key. **‹ ›** beside the key shift it a
+  semitone, **MATCH** matches it to the other deck and **RESET** puts it
+  back. The key turns green when it mixes with the deck playing.
+- **LOAD** lists your library. Tap a track to load it onto the deck. If
+  the deck is playing with its fader up, tap it a second time to load it
+  anyway. On an iPad the list shows tempo, key and time beside each title;
+  keys that mix with the deck playing are green. The buttons over the list
+  narrow it down: **Mixes with deck**, the playing track's **Key** or
+  **BPM**, **★★★ and up** and **Not played**.
+- The waveforms use the colours picked in openDJ (RGB or 3-Band). The big
+  one scrolls with the music, with beats and bars, hot cues and the loop
+  shaded; the overview under the title shows the whole track. Its play
+  position drifts by 10 to 30 ms over Wi-Fi, fine for buttons and pads;
+  there's no scratching from the page.
+- The tempo fader is on the left, down for faster as on a player, with
+  **KEY** (key lock) and **RESET**. On a phone it's a slider: right is
+  faster.
+- **SYNC**, **Q** (quantize), **SLIP**, **REV** (held), **NUDGE** (hold ◀
+  or ▶ to slow down or speed up a moment), **▶❙❙** and **CUE**.
+- **Pads**: **Hot Cue** (tap an empty pad to set one, hold a set one for a
+  second to clear it), **Loop** (1/4 to 32 beats) and **Beat Jump** (back on
+  the top row, forward on the bottom).
+- Under the pads: loop **IN** and **OUT**, the loop size (‹ › halve and
+  double, the middle starts a loop), **RELOOP**, and beat jump (the middle
+  changes the jump size).
+- The channel strip on the right is one side of the 2-Deck mixer: **HI**,
+  **MID**, **LOW** and **FILTER** (double tap a knob for the middle),
+  **GAIN**, the volume fader, the level meter and 🎧 for headphones. On a
+  phone it's a row at the bottom.
+
 ## Phones and safety
 
 - The remote is off until you switch it on, and only works on your local
   network.
 - Only paired phones can control openDJ. Under **Paired phones** in the
   REMOTE panel you can see which are connected and **Remove** any of them.
-- After five wrong codes or PINs in a row, pairing stops for a minute.
+- After five wrong codes or PINs in a row, pairing stops for a minute. Each
+  further pause in a row is twice as long (up to 15 minutes) until a phone
+  pairs.
+- The remote only answers devices on your own network (and VPNs such as
+  Tailscale). Requests from the internet, say through a router's port
+  forward, are turned away.
 - The remote uses plain HTTP on your network. On a public network, anyone
   watching the traffic could see it; use a network you trust (see below).
 

@@ -23,7 +23,9 @@ use std::time::{Duration, Instant};
 
 use cpal::traits::{DeviceTrait, HostTrait};
 
-use super::{device_name, hosts, is_asio, no_audio, OutputDevice};
+#[cfg(any(target_os = "linux", windows))]
+use super::hosts;
+use super::{device_name, is_asio, no_audio, OutputDevice};
 
 /// How much of the devices to scan.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -92,7 +94,15 @@ pub fn scan_devices(what: DeviceScan) {
     }
     let started = Instant::now();
     let host = cpal::default_host();
-    let system = found(&host, "", None);
+    #[allow(unused_mut)]
+    let mut system = found(&host, "", None);
+    // With PipeWire, raw ALSA cards follow PipeWire's devices.
+    #[cfg(target_os = "linux")]
+    if let Some((prefix, alsa)) = hosts().into_iter().find(|(p, _)| *p == super::ALSA_PREFIX) {
+        let raw = found(&alsa, prefix, None);
+        system.outputs.extend(raw.outputs);
+        system.inputs.extend(raw.inputs);
+    }
     let default_output = host.default_output_device().map(|d| device_name(&d));
     let system_time = started.elapsed();
     let asio = match what {
@@ -318,13 +328,23 @@ fn max_channels<I: Iterator<Item = cpal::SupportedStreamConfigRange>, E>(
 /// The ASIO drivers' devices, the devices themselves and how long it took;
 /// `None` where there is no ASIO.
 #[allow(clippy::type_complexity)]
+#[cfg(windows)]
 fn scan_asio() -> Option<(Found, Vec<(String, cpal::Device)>, Duration)> {
-    let (prefix, host) = hosts().into_iter().find(|(p, _)| !p.is_empty())?;
+    let (prefix, host) = hosts()
+        .into_iter()
+        .find(|(p, _)| *p == super::ASIO_PREFIX)?;
     let _asio = asio_guard();
     let started = Instant::now();
     let mut kept = Vec::new();
     let found = found(&host, prefix, Some(&mut kept));
     Some((found, kept, started.elapsed()))
+}
+
+/// No ASIO outside Windows.
+#[cfg(not(windows))]
+#[allow(clippy::type_complexity)]
+fn scan_asio() -> Option<(Found, Vec<(String, cpal::Device)>, Duration)> {
+    None
 }
 
 /// Puts `new` into `list`: entries of the same name are replaced, others

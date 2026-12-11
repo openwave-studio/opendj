@@ -1,4 +1,4 @@
-// The large waveforms' zoom: twenty steps of 5%, shared by every large
+// The large waveforms' zoom: twenty steps (5% to 100%), shared by every large
 // waveform in every layout (Prep's included), set from the mouse wheel or
 // trackpad over a waveform, the bar down the left edge of the stacked
 // waveforms, ⌘= / ⌘− / ⌘0, the View menu and controllers. The app keeps
@@ -8,7 +8,8 @@
 import { Theme } from "theme.slint";
 
 export global WaveZoom {
-    // The step, 1 (widest) to `steps` (tightest), shown as 5% to 100%.
+    // The step, 1 (widest) to `steps` (tightest), shown as a percentage of
+    // the tightest.
     in property <int> level: 8;
     in property <int> steps: 20;
     // The step it starts on, and goes back to with ⌘0.
@@ -17,8 +18,8 @@ export global WaveZoom {
     // through the steps in between as the zoom glides.
     in property <float> seconds: 10;
     // Where the zoom is now, as a step that can fall between two (10 s
-    // across is the default step; each step is √1.5 tighter).
-    out property <float> position: clamp(default-level + log(10 / max(seconds, 0.01), 1.224744871), 1, steps);
+    // across is the default step; each step is about 1.33 times tighter).
+    out property <float> position: clamp(default-level + log(10 / max(seconds, 0.01), 1.333882189), 1, steps);
     // Counts each change, so the step can show a moment.
     in property <int> changes;
     // The deck group whose large waveform the pointer is over, or "": the
@@ -39,7 +40,7 @@ export global WaveZoom {
         set-level(default-level);
     }
     public pure function percent(level: int) -> string {
-        level * 5 + "%"
+        round(level * 100 / steps) + "%"
     }
 }
 
@@ -71,7 +72,7 @@ export component ZoomBar inherits Rectangle {
         y: track-top - 3px;
         width: 6px;
         height: track-height + 6px;
-        border-radius: 3px;
+        border-radius: Theme.corner(3px);
         background: active ? Theme.f-d4d4d8 : Theme.f-b8b8bec0;
         drop-shadow-blur: 4px;
         drop-shadow-color: Theme.f-00000080;
@@ -82,7 +83,7 @@ export component ZoomBar inherits Rectangle {
         y: track-top + (WaveZoom.position - 1) / (WaveZoom.steps - 1) * track-height - self.height / 2;
         width: 14px;
         height: 14px;
-        border-radius: 7px;
+        border-radius: Theme.corner(7px);
         background: Theme.accent;
         border-width: 2px;
         border-color: Theme.f-ffffff;
@@ -112,7 +113,7 @@ export component ZoomReadout inherits Rectangle {
     in property <bool> shown;
     width: label.preferred-width + 16px;
     height: 20px;
-    border-radius: 10px;
+    border-radius: Theme.corner(10px);
     background: Theme.s-000000c0;
     border-width: 1px;
     border-color: Theme.border;
@@ -121,7 +122,7 @@ export component ZoomReadout inherits Rectangle {
     label := Text {
         text: "Zoom " + WaveZoom.percent(WaveZoom.level);
         color: Theme.text;
-        font-family: "Inter Tabular";
+        font-family: Theme.number-font;
         font-size: 11px;
         font-weight: 600;
     }

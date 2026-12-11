@@ -3,6 +3,8 @@
 //! background. Both run on burn, on the GPU (Metal on macOS, Vulkan on Linux)
 //! or on the CPU. See openspec/changes/improve-stem-separation.
 
+#[cfg(target_vendor = "apple")]
+pub mod coreml;
 pub mod htdemucs;
 pub mod rates;
 pub mod spleeter;
@@ -41,6 +43,41 @@ pub fn set_gpu_cache_dir(dir: std::path::PathBuf) {
 pub fn set_gpu_cache_dir(_dir: std::path::PathBuf) {}
 
 pub use demucs_core::dsp::resample::resample_channel as resample;
+
+/// Whether the GPUs burn can separate on (through Vulkan, as on Windows)
+/// are all built into the processor: no graphics card of its own among
+/// them, or no GPU at all.
+#[cfg(windows)]
+pub fn gpu_is_integrated_only() -> bool {
+    let instance = wgpu::Instance::new(&wgpu::InstanceDescriptor {
+        backends: wgpu::Backends::VULKAN,
+        ..Default::default()
+    });
+    let types: Vec<wgpu::DeviceType> = instance
+        .enumerate_adapters(wgpu::Backends::VULKAN)
+        .iter()
+        .map(|a| a.get_info().device_type)
+        .collect();
+    integrated_only(&types)
+}
+
+#[cfg(any(windows, test))]
+fn integrated_only(types: &[wgpu::DeviceType]) -> bool {
+    !types.contains(&wgpu::DeviceType::DiscreteGpu)
+}
+
+#[cfg(test)]
+mod gpu_tests {
+    use wgpu::DeviceType::*;
+
+    #[test]
+    fn a_graphics_card_beside_the_built_in_gpu_counts() {
+        assert!(super::integrated_only(&[IntegratedGpu]));
+        assert!(super::integrated_only(&[]));
+        assert!(super::integrated_only(&[IntegratedGpu, Cpu]));
+        assert!(!super::integrated_only(&[IntegratedGpu, DiscreteGpu]));
+    }
+}
 
 #[cfg(all(
     test,

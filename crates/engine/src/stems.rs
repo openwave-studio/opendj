@@ -604,17 +604,45 @@ pub fn find(path: &Path) -> Option<StemSource> {
 const ALIGNED: &str = "aligned";
 
 /// Marks the stems in `dir` as made at the track's own rate, sample for
-/// sample with it.
+/// sample with it, and not on the Neural Engine (the mark says "2"; see
+/// [`from_the_neural_engine`]).
 pub(crate) fn mark_aligned(dir: &Path) {
-    let _ = std::fs::write(dir.join(ALIGNED), b"");
+    let _ = std::fs::write(dir.join(ALIGNED), b"2");
+}
+
+/// When HQ stems started running on the Neural Engine on Macs
+/// (2026-11-28 02:00 UTC). It computes only in fp16, and its stems came out
+/// audibly wrong (14 to 26 dB from the CPU's), so muting one left most of
+/// it in.
+const NEURAL_ENGINE_FROM: u64 = 1_795_831_200;
+
+/// Whether the stems in `dir` may have been separated on the Neural Engine:
+/// marked aligned with the old empty mark on a Mac since it was used. They
+/// are made again (on the GPU now).
+fn from_the_neural_engine(dir: &Path) -> bool {
+    if !cfg!(target_vendor = "apple") {
+        return false;
+    }
+    let mark = dir.join(ALIGNED);
+    let Ok(meta) = std::fs::metadata(&mark) else {
+        return false;
+    };
+    let made = meta
+        .modified()
+        .ok()
+        .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
+        .map_or(0, |d| d.as_secs());
+    meta.len() == 0 && made >= NEURAL_ENGINE_FROM
 }
 
 /// Whether the stems in `dir` came from a separation that stretched tracks
 /// not at 44.1 kHz: before [`ALIGNED`] marks, HTDemucs was told every track
 /// was at 44.1 kHz, so its stems drifted off any other track and played
-/// over it. 44.1 kHz stems from then are fine; others are made again.
+/// over it. 44.1 kHz stems from then are fine; others are made again. So
+/// are stems the Neural Engine may have made.
 fn is_stale(dir: &Path, first: &Path) -> bool {
-    !dir.join(ALIGNED).is_file() && flac_rate(first).is_some_and(|r| r != 44_100)
+    (!dir.join(ALIGNED).is_file() && flac_rate(first).is_some_and(|r| r != 44_100))
+        || from_the_neural_engine(dir)
 }
 
 /// A FLAC file's sample rate, from its STREAMINFO block (always first).
@@ -962,6 +990,35 @@ pub type Live = Box<dyn Fn() -> Vec<(Arc<crate::track::Audio>, usize)> + Send>;
 /// Separations waiting, in the order they will run.
 static QUEUE: Mutex<VecDeque<(PathBuf, Live, Done)>> = Mutex::new(VecDeque::new());
 static ADDED: Condvar = Condvar::new();
+/// Longest rest between two of the model's chunks while a deck plays.
+const MOST_CHUNK_REST: std::time::Duration = std::time::Duration::from_secs(5);
+
+/// Waits while a deck is loading a track (see [`crate::loader::loading`]),
+/// for at most [`MOST_LOAD_WAIT`], so the load has the disk, the cores
+/// and the GPU to itself.
+fn wait_for_loads(keep_going: impl Fn() -> bool) {
+    let until = std::time::Instant::now() + MOST_LOAD_WAIT;
+    while crate::loader::loading() && keep_going() && std::time::Instant::now() < until {
+        std::thread::sleep(std::time::Duration::from_millis(50));
+    }
+}
+
+/// The longest a separation waits for decks loading at a time: loads
+/// end within seconds, but a DJ loading track after track mustn't hold
+/// stems off for ever.
+const MOST_LOAD_WAIT: std::time::Duration = std::time::Duration::from_secs(20);
+
+/// While a deck plays (and the DJ hasn't chosen Keep going), rests as long
+/// as the last chunk took, up to [`MOST_CHUNK_REST`]: separating then takes
+/// about twice as long and leaves the GPU and the cores free half the
+/// time. Ends early when the deck stops or the separation is stopped.
+fn rest_between_chunks(worked: std::time::Duration, keep_going: impl Fn() -> bool) {
+    let until = std::time::Instant::now() + worked.min(MOST_CHUNK_REST);
+    while background::slow_down() && keep_going() && std::time::Instant::now() < until {
+        std::thread::sleep(std::time::Duration::from_millis(50));
+    }
+}
+
 /// The separation running and how far it is (0 to 1).
 static RUNNING: Mutex<Option<(PathBuf, f32)>> = Mutex::new(None);
 /// Moves on with each [`stop_separations`]; a separation started before
@@ -979,21 +1036,48 @@ pub fn separate(
     live: impl Fn() -> Vec<(Arc<crate::track::Audio>, usize)> + Send + 'static,
     done: impl FnOnce(Result<StemSource, String>) + Send + 'static,
 ) {
-    if matches!(
-        separation(path),
-        Some(Separation::Running | Separation::Waiting)
-    ) {
-        return;
+    queue(path, Box::new(live), Box::new(done), false);
+}
+
+/// As [`separate`], but ahead of every separation waiting (a track just
+/// loaded on a deck, wanted before a batch from Analyze); one already
+/// waiting moves to the front.
+pub fn separate_first(
+    path: &Path,
+    live: impl Fn() -> Vec<(Arc<crate::track::Audio>, usize)> + Send + 'static,
+    done: impl FnOnce(Result<StemSource, String>) + Send + 'static,
+) {
+    queue(path, Box::new(live), Box::new(done), true);
+}
+
+fn queue(path: &Path, live: Live, done: Done, first: bool) {
+    match separation(path) {
+        Some(Separation::Running) => return,
+        Some(Separation::Waiting) => {
+            if first {
+                let mut q = QUEUE.lock().unwrap();
+                if let Some(i) = q.iter().position(|(p, _, _)| p == path) {
+                    let job = q.remove(i).expect("found above");
+                    q.push_front(job);
+                }
+            }
+            return;
+        }
+        _ => {}
     }
     if let Err(e) = start_worker() {
         set_job(path, Separation::Failed(e.to_string()));
         return;
     }
     set_job(path, Separation::Waiting);
-    QUEUE
-        .lock()
-        .unwrap()
-        .push_back((path.to_owned(), Box::new(live), Box::new(done)));
+    let mut q = QUEUE.lock().unwrap();
+    let job = (path.to_owned(), live, done);
+    if first {
+        q.push_front(job);
+    } else {
+        q.push_back(job);
+    }
+    drop(q);
     ADDED.notify_one();
 }
 
@@ -1004,6 +1088,9 @@ fn start_worker() -> Result<(), String> {
         .get_or_init(|| {
             std::thread::Builder::new()
                 .name("stem-separation".into())
+                // The models' deep call chains (unoptimised builds, the
+                // GPU set-up on a phone or tablet) outgrow the 2 MB default.
+                .stack_size(16 * 1024 * 1024)
                 .spawn(separate_queued)
                 .map(|_| ())
                 .map_err(|e| e.to_string())
@@ -1029,8 +1116,13 @@ pub fn warm_up_when_idle() {
 }
 
 /// The separation thread: one file after another, pausing between the
-/// model's chunks while the DJ has HQ stems paused.
+/// model's chunks while the DJ has HQ stems paused. It runs at low
+/// priority, and while a deck plays (with While a deck plays on Slow
+/// down) it rests between chunks, so the decks, the waveforms and the
+/// rest of the UI get the GPU and the cores first; not while a deck waits
+/// for this track's stems.
 fn separate_queued() {
+    background::lower_priority();
     loop {
         let (path, live, done) = {
             let mut q = QUEUE.lock().unwrap_or_else(|e| e.into_inner());
@@ -1050,21 +1142,33 @@ fn separate_queued() {
         let stop = STOPS.load(Ordering::Relaxed);
         let keep_going = || STOPS.load(Ordering::Relaxed) == stop;
         background::wait_while_held(Task::Stems, keep_going);
+        // A track loading (often this one) first: it reads the file and
+        // analyses it, and the deck takes these stems once it has it.
+        wait_for_loads(keep_going);
         if !keep_going() {
             continue;
         }
+        // One heavy job across openDJ processes: a command-line batch
+        // finishes its track first (it stops as soon as a deck plays).
+        let _heavy = background::heavy_lock();
         set_job(&path, Separation::Running);
         *RUNNING.lock().unwrap() = Some((path.clone(), 0.0));
+        let mut chunk_started = std::time::Instant::now();
         let mut progress = |done: usize, total: usize| {
             if let Some((_, p)) = RUNNING.lock().unwrap().as_mut() {
                 *p = done as f32 / total.max(1) as f32;
             }
+            if live().is_empty() {
+                rest_between_chunks(chunk_started.elapsed(), keep_going);
+            }
             background::wait_while_held(Task::Stems, keep_going);
+            wait_for_loads(keep_going);
+            chunk_started = std::time::Instant::now();
         };
-        let live = live();
+        let on_decks = live();
         let result =
-            crate::separation::separate_hq_watched(&path, &live, &mut progress, &keep_going);
-        drop(live);
+            crate::separation::separate_hq_watched(&path, &on_decks, &mut progress, &keep_going);
+        drop(on_decks);
         *RUNNING.lock().unwrap() = None;
         if !keep_going() {
             forget_job(&path);
@@ -1470,6 +1574,10 @@ mod tests {
         }
         mark_aligned(&dir);
         assert!(!is_stale(&dir, &file));
+        // The old empty mark, written since the Neural Engine was used: made
+        // again on a Mac only.
+        std::fs::write(dir.join(ALIGNED), b"").unwrap();
+        assert_eq!(is_stale(&dir, &file), cfg!(target_vendor = "apple"));
         let _ = std::fs::remove_dir_all(dir);
     }
 

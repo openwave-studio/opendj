@@ -50,14 +50,14 @@ The menu at the top left of the window switches layouts:
   shows it in lilac, such as **⤵ 32 bars · Cut**.
   Click the artist on the bar, an artist in the search box's results, or
   **Go to Artist** in a track's menu, and their **page** opens over the
-  list: their tracks in your collection, most played first, and their
+  list: their tracks in your library, most played first, and their
   albums, newest first. Click an album (or **Go to Album**) for its page,
   with its tracks in order. **Play** plays the page now, **Shuffle** in a
   random order, and **Mix** in the order that mixes best by key and
   tempo; clicking a track plays it now (on an album, with the rest after
   it). The arrow at the top left goes back; picking a list closes the page.
   Player opens on **Home**: what you played and added lately, your
-  crates and playlists, and mixes made from your collection by genre and
+  crates and playlists, and mixes made from your library by genre and
   decade (each a page of up to 50 tracks in the order that mixes best).
   Crates and mixes show four of their tracks' covers with their name on
   a bar. The
@@ -79,7 +79,7 @@ The menu at the top left of the window switches layouts:
   macOS, the media overlay on Windows, the desktop's media controls on
   Linux) work Player as its buttons do, and show the track with its art.
   The DJ layouts leave them alone unless **Media keys in every layout** is
-  on in **Settings › Player**, so a headphone button can't stop a deck
+  on in **Settings › Controllers › Keyboard**, so a headphone button can't stop a deck
   in the middle of a set.
   The top bar keeps to search. The search box (**⌘F**) is Player's only
   search box: it filters the track list and shows the best matches as you
@@ -116,6 +116,76 @@ The menu at the top left of the window switches layouts:
 The button at the bottom left of the window hides the decks for a compact
 view in 2-Deck and 4-Deck.
 
+## The Live Bar
+
+Switching layout never stops anything: decks 3 and 4 keep playing when you
+go from 4-Deck to 2-Deck, and so does the Session when you leave the Jam
+source. Whatever plays but isn't on screen shows in the **Live Bar**, a
+row over the library with **LIVE** in the middle. Decks sit on the side
+they sit on in 4-Deck (3 and 1 on the left, 2 and 4 on the right), and the
+Session gets a long chip on the far right, as wide as the side panel:
+
+- a chip for each deck playing that the layout doesn't show, with its
+  number in the deck's colour, the track or source it plays, a level meter
+  and **M** to mute it. Click it to switch to a layout that shows the deck
+  (4-Deck for decks 3 and 4).
+- **S** for the Session while it plays and the Jam source isn't open.
+  Click it to open the Jam source.
+- **I** for the instrument when it sounds through its own channel on no
+  deck. Click it to open the Jam source.
+
+With nothing to show, the Live Bar is hidden.
+
+### The Session on a deck
+
+The **▾** beside the Session chip plays the Session on a deck: **Play on
+Deck 1** to **4**. The Session then goes through that deck's channel, with
+its EQ, filter, effects, fader and meter, and its own channel goes quiet, so
+it is never heard twice. A deck with a track on it unloads it first. One
+deck plays the Session at a time: picking another deck moves it there.
+**Unload deck** gives the Session its own channel back. In Jam you can also
+drag the Session's **Main** (the header above its scene buttons) onto a deck.
+
+### A Session track on a deck
+
+A deck can also play one Session track, such as your synth on deck 2 while
+deck 1 plays a track: drag the track's name onto the deck, or right-click
+it (hold it on a touch screen) and pick **Show on Deck**. Its header then
+shows the deck's number on a dark badge; tap it to bring the track
+back. The track leaves the Session's mix and goes through the
+deck's channel. It stays in the Session, so its clips, devices and Push work
+as before. Its sends still feed the Session's reverb and delay.
+
+The deck's fader is the track's fader: moving it in the Session (or on
+Push) moves the deck's, and the other way round. Up to four tracks can be on
+decks at once, one per deck. With no deck playing a plug-in and the Session
+not on screen, MIDI keyboards play the first deck's MIDI Session track.
+Unloading the deck, deleting the track or closing the Session gives the
+track back to the Session.
+
+### The Session's mixer
+
+Each Session track has a strip under its clips, sized for a finger as much
+as a mouse. Top to bottom:
+
+- **🎧** plays the track in your headphones, before its fader and mute, so
+  you can hear a muted track before you bring it in. Main's 🎧 plays the
+  whole Session there. Several can be on at once.
+- **●** arms the track for recording (greyed until recording into clips
+  comes), **S** solos it and **M** mutes it.
+- The **input**: a MIDI track plays your MIDI keyboards while it's the
+  picked track (**All MIDI**), or never (**No input**).
+- **A** and **B** send the track to the reverb and delay returns, and the
+  **pan** bar places it left or right. Drag them sideways; double-click (or
+  double-tap) resets them.
+- The fader's level and the **peak**, in dB. The peak turns orange near
+  0 dB and red over it; click it to start it over.
+- The stereo meter and, beside it, the **level bar**: the fader. Drag it up
+  or down from anywhere on it; double-click sets 0 dB.
+
+When the Session panel is short, the input folds away first, then the
+sends; the fader never gets smaller.
+
 ## Your layouts
 
 The layout menu offers only **your layouts**. At first that's Player,
@@ -140,7 +210,7 @@ called 2-Deck. Your layouts carry over.
 
 ## Appearance
 
-**Settings › Appearance** picks **Dark**, **Light** or **Match
+**Settings › Appearance › Theme** picks **Dark**, **Light** or **Match
 system**, and so does the row at the foot of the layout menu (**Auto**
 there is Match system). Dark is the default. Light is easier to read in daylight and at
 outdoor gigs: panels, the library, buttons and Settings turn light, while
@@ -149,6 +219,31 @@ they read best there. Lilac text turns a deeper lilac so it stays readable
 on white, and the Player layout drops its striped rows. **Match system**
 follows your computer's light or dark setting, also when it changes while
 openDJ is open. The mini player and the karaoke screen stay dark.
+
+[Skins](skins.md) change the colors and corners of Dark and Light, or add
+looks of their own; three come with openDJ.
+
+### Accent color
+
+**Settings › Appearance › Theme › Accent color** changes openDJ's lilac to
+another color: lit buttons and switches, selected rows, tabs, key marks
+and other highlights all follow it, in Dark and in Light. Click a dot to
+pick **Lilac**, **Blue**, **Cyan**, **Mint**, **Lime**, **Amber**,
+**Coral** or **Pink**. They are all as light as lilac, so text stays as
+easy to read. **+** opens a picker for any color: drag in the square and
+along the rainbow strip, or type a hex code such as `#7CB4FF` and press
+Return; **Reset** goes back to lilac. The last color you picked yourself
+stays as a dot after the others. The list waveforms' **Accent shades**
+follow the accent too. The logo, the deck waveforms, cue and track colors
+and the karaoke screen's colors keep their own.
+
+### Buttons
+
+**Settings › Appearance › Decks › Buttons** sets how the deck's pads, page tabs and
+bottom bar are drawn. **Flat** (the default) draws them as plain fills.
+**Raised** lights them from above, with a thin highlight on each key and a
+platter under the jog, so they look like keys you press. The layout is the
+same in both.
 
 ## Prep
 
@@ -191,7 +286,8 @@ in any list; In Prep keeps its own set. Load a track and work through it:
 
 Keys in Prep: **Enter** Play Ready, next; **Tab** and **Shift-Tab** next and
 previous phrase (8 bars at a time when the track has no phrases); **←** and
-**→** four bars; **1**–**8** set or jump to a hot cue
+**→** four bars; **Shift+←** and **Shift+→** the memory cue before and
+after; **1**–**8** set or jump to a hot cue
 (Shift clears it); **B** Bar 1 here; **T** tap; **M** the click; **[** and **]**
 move the grid; **−** and **=** tempo; **L** lock; **C** or **Shift+T** memory cue. As in
 rekordbox, **Z** plays and pauses, **A** is CUE, and **D**, **F** and **G** set the

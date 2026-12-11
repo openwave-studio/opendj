@@ -147,10 +147,11 @@ extern "C" {
     ) -> OSStatus;
     fn AudioComponentCopyName(inComponent: AudioComponent, outName: *mut CFStringRef) -> OSStatus;
     fn AudioComponentGetVersion(inComponent: AudioComponent, outVersion: *mut u32) -> OSStatus;
-    fn AudioComponentInstanceNew(
+    fn AudioComponentInstantiate(
         inComponent: AudioComponent,
-        outInstance: *mut AudioUnit,
-    ) -> OSStatus;
+        inOptions: u32,
+        inCompletionHandler: &block2::Block<dyn Fn(AudioUnit, OSStatus)>,
+    );
     fn AudioUnitSetProperty(
         inUnit: AudioUnit,
         inID: u32,
@@ -396,6 +397,9 @@ struct AuMain {
     view: Option<editor::View>,
     /// The shared parameters' ids, for reading their values back.
     param_ids: Vec<u32>,
+    /// Every parameter's range, by its id, for the values openDJ follows
+    /// (see `MainThread::values_of`).
+    ranges: std::collections::HashMap<u32, (f64, f64)>,
 }
 
 impl MainThread for AuMain {
@@ -461,6 +465,23 @@ impl MainThread for AuMain {
                 == 0
             {
                 *o = v as f64;
+            }
+        }
+        true
+    }
+
+    fn values_of(&mut self, ids: &[u32], out: &mut [f64]) -> bool {
+        for (o, id) in out.iter_mut().zip(ids) {
+            *o = -1.0;
+            let Some(&(min, max)) = self.ranges.get(id) else {
+                continue;
+            };
+            let mut v = 0.0f32;
+            // SAFETY: as in `param_values`.
+            if unsafe { AudioUnitGetParameter(self.unit, *id, kAudioUnitScope_Global, 0, &mut v) }
+                == 0
+            {
+                *o = crate::effects::normalized(v as f64, min, max);
             }
         }
         true
@@ -540,6 +561,12 @@ impl MainThread for AuMain {
     }
 
     fn idle(&mut self) {
+        // Once the system's loop runs the main thread it already does the
+        // plugin's main-thread work; running it again from inside that
+        // loop's handler aborts the helper.
+        if crate::system_loop() {
+            return;
+        }
         // SAFETY: runs the main thread's run loop briefly; called on it.
         unsafe {
             CFRunLoopRunInMode(kCFRunLoopDefaultMode, 0.0, 1);
@@ -794,9 +821,18 @@ mod editor {
             return None;
         }
         // The answer may come later, through the main run loop.
+        // Inside the system's loop, wait in another of its common modes, so
+        // the main queue is served but the loop's own queued work (default
+        // mode only) doesn't run inside its handler.
+        let modal = NSString::from_str("NSModalPanelRunLoopMode");
+        let mode = if crate::system_loop() {
+            &*modal as *const NSString as CFStringRef
+        } else {
+            kCFRunLoopDefaultMode
+        };
         let end = std::time::Instant::now() + std::time::Duration::from_secs(3);
         while !done.get() && std::time::Instant::now() < end {
-            CFRunLoopRunInMode(kCFRunLoopDefaultMode, 0.05, 1);
+            CFRunLoopRunInMode(mode, 0.05, 1);
         }
         let controller = got.borrow_mut().take()?;
         let view: Option<Retained<AnyObject>> = msg_send![&*controller, view];
@@ -914,10 +950,14 @@ pub fn presets(id: &str) -> Result<Vec<(String, String)>, String> {
         if comp.is_null() {
             return Err(format!("no Audio Unit {id:?} is installed"));
         }
-        let mut unit: AudioUnit = ptr::null_mut();
-        check(AudioComponentInstanceNew(comp, &mut unit), "starting it")?;
+        let unit = instantiate(comp).map_err(|r| format!("starting it failed ({r})"))?;
         let mut found = Vec::new();
         each_factory_preset(unit, |p| {
+            // AUv3 extensions start their list with a "---" placeholder
+            // numbered -1.
+            if p.presetNumber < 0 {
+                return;
+            }
             found.push((
                 cf_string(p.presetName),
                 format!("{FACTORY}{}", p.presetNumber),
@@ -926,6 +966,76 @@ pub fn presets(id: &str) -> Result<Vec<(String, String)>, String> {
         Ok(found)
     }
 }
+
+/// Makes an instance of `comp`, waiting for it on the main thread's run
+/// loop. AUv3 app extensions (Mac Catalyst ones especially) only start
+/// this way: they load in their own process over XPC, and the old
+/// synchronous `AudioComponentInstanceNew` refuses them on the main thread
+/// with `kAudioUnitErr_CannotDoInCurrentContext` (-10863). Plain AUv2
+/// components start the same way.
+///
+/// # Safety
+/// `comp` comes from the registry; called on the helper's main thread
+/// before the system's loop runs it.
+unsafe fn instantiate(comp: AudioComponent) -> Result<AudioUnit, OSStatus> {
+    // In the App Sandbox (openDJ Lite) an AUv2 loads in process only when
+    // it says it's sandbox-safe, and most don't: they fail with
+    // `invalidComponentID` (-3000). macOS can run them in its own hosting
+    // process instead, as sandboxed hosts do, so ask for that there.
+    let sandboxed = std::env::var_os("APP_SANDBOX_CONTAINER_ID").is_some();
+    let first = instantiate_with(comp, if sandboxed { LOAD_OUT_OF_PROCESS } else { 0 });
+    match first {
+        Err(INVALID_COMPONENT) if !sandboxed => instantiate_with(comp, LOAD_OUT_OF_PROCESS),
+        other => other,
+    }
+}
+
+/// `kAudioComponentInstantiation_LoadOutOfProcess`.
+const LOAD_OUT_OF_PROCESS: u32 = 1;
+/// `invalidComponentID`: the unit can't load here (in the sandbox, not
+/// sandbox-safe).
+const INVALID_COMPONENT: OSStatus = -3000;
+
+/// [`instantiate`] with `options`.
+///
+/// # Safety
+/// As [`instantiate`].
+unsafe fn instantiate_with(comp: AudioComponent, options: u32) -> Result<AudioUnit, OSStatus> {
+    use std::sync::{Arc, Mutex};
+    /// Some extensions take seconds the first time they open.
+    const WAIT: std::time::Duration = std::time::Duration::from_secs(20);
+    let got: Arc<Mutex<Option<(usize, OSStatus)>>> = Arc::default();
+    let block = {
+        let got = got.clone();
+        block2::RcBlock::new(move |unit: AudioUnit, r: OSStatus| {
+            if let Ok(mut g) = got.lock() {
+                *g = Some((unit as usize, r));
+            }
+        })
+    };
+    // Options 0: out of process for AUv3, as macOS prefers; AUv2 in
+    // process. LOAD_OUT_OF_PROCESS: both out of process.
+    AudioComponentInstantiate(comp, options, &block);
+    let end = std::time::Instant::now() + WAIT;
+    loop {
+        if let Some((unit, r)) = got.lock().ok().and_then(|g| *g) {
+            return if r == 0 && unit != 0 {
+                Ok(unit as AudioUnit)
+            } else if r != 0 {
+                Err(r)
+            } else {
+                Err(kAudioUnitErr_FailedInitialization)
+            };
+        }
+        if std::time::Instant::now() >= end {
+            return Err(kAudioUnitErr_FailedInitialization);
+        }
+        CFRunLoopRunInMode(kCFRunLoopDefaultMode, 0.01, 1);
+    }
+}
+
+/// "It didn't start in time / gave no unit."
+const kAudioUnitErr_FailedInitialization: OSStatus = -10875;
 
 fn check(r: OSStatus, what: &str) -> Result<(), String> {
     if r == 0 {
@@ -955,11 +1065,7 @@ pub fn load(
         if comp.is_null() {
             return Err(format!("no Audio Unit {id:?} is installed"));
         }
-        let mut unit: AudioUnit = ptr::null_mut();
-        check(
-            AudioComponentInstanceNew(comp, &mut unit),
-            &format!("starting {name}"),
-        )?;
+        let unit = instantiate(comp).map_err(|r| format!("starting {name} failed ({r})"))?;
         let format = AudioStreamBasicDescription {
             mSampleRate: sample_rate as f64,
             mFormatID: kAudioFormatLinearPCM,
@@ -1123,6 +1229,7 @@ pub fn load(
             }
         }
 
+        let ranges = params.iter().map(|(id, p)| (*id, (p.min, p.max))).collect();
         // The DJ's picks first, then the plugin's own order.
         let listed = arrange(&mut params, &[], picks);
 
@@ -1140,6 +1247,7 @@ pub fn load(
                 unit,
                 view: None,
                 param_ids: params.iter().map(|(id, _)| *id).collect(),
+                ranges,
             })),
             info: Info {
                 name,

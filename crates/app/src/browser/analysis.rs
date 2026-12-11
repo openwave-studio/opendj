@@ -104,7 +104,7 @@ impl Browser {
         edit.on_analyze(move |first, last| {
             w(&|b| {
                 let picked = b.picked_rows(first, last);
-                b.analyze(&picked);
+                b.analyze(&picked, true);
             })
         });
         let w = with.clone();
@@ -120,7 +120,9 @@ impl Browser {
                     .into_iter()
                     .filter(|&t| !b.is_mixed_set(&b.library[t]))
                     .collect();
-                b.analyze(&tracks);
+                // Tracks analysed before keep their analysis: only Analyze
+                // Track analyses one again from scratch.
+                b.analyze(&tracks, false);
             })
         });
         let w = with.clone();
@@ -152,6 +154,13 @@ impl Browser {
             })
         });
         let w = with.clone();
+        edit.on_use_own_grid(move |first, last| {
+            w(&|b| {
+                let picked = b.picked_rows(first, last);
+                b.use_own_grid(&picked);
+            })
+        });
+        let w = with.clone();
         edit.on_prepare_hq_stems(move |first, last| {
             w(&|b| {
                 for i in b.picked_rows(first, last) {
@@ -178,6 +187,36 @@ impl Browser {
                 | Contents::Dir(_)
                 | Contents::Health(None)
         )
+    }
+
+    /// Replaces library tracks' (by index) grids with this app's analysis,
+    /// afresh, whatever brought them (an import, the DJ's edits, a lock);
+    /// the new grid is locked once it arrives (see
+    /// [`Browser::learn_analysis`]). A track on a deck is left to the
+    /// deck's Edit Grid Reset.
+    fn use_own_grid(&mut self, indices: &[usize]) {
+        let mut queued = Vec::new();
+        for &i in indices {
+            let Some(t) = self.library.get(i) else {
+                continue;
+            };
+            if !matches!(t.source, Source::File(_))
+                || is_browsed(t)
+                || self.loaded.contains(&Some(t.id))
+            {
+                continue;
+            }
+            // Taken for an analysed grid, unlocked: analysing afresh then
+            // replaces it, and saving the new one clears the old.
+            let mut q = (**t).clone();
+            q.info.fixed_grid = true;
+            q.info.grid_analysed = true;
+            q.info.grid_locked = false;
+            self.lock_when_analysed.insert(t.id);
+            queued.push(Arc::new(q));
+        }
+        self.analysis.add_fresh(&queued);
+        self.show_analysis();
     }
 
     /// Gives library tracks (by index) a grid mode and fits their grids
@@ -218,15 +257,34 @@ impl Browser {
         self.show_analysis();
     }
 
-    /// Queues library tracks (by index) to be analysed afresh.
-    pub(super) fn analyze(&mut self, indices: &[usize]) {
+    /// Queues library tracks (by index) to be analysed: afresh with
+    /// `fresh` (Analyze Track), else from their cached analysis when they
+    /// have one (Analyze All).
+    pub(super) fn analyze(&mut self, indices: &[usize], fresh: bool) {
+        // Files shown in Folders join the collection first, as loading one
+        // does: the analysis is kept with the collection's tracks, so a
+        // browsed file was left out and nothing was analysed.
+        if self.adopt(indices) > 0 {
+            self.refresh_rows();
+        }
         let tracks: Vec<Arc<Track>> = indices
             .iter()
             .filter_map(|&i| self.library.get(i))
             .filter(|t| matches!(t.source, Source::File(_)) && !is_browsed(t))
             .cloned()
             .collect();
-        self.analysis.add_fresh(&tracks);
+        if fresh {
+            self.analysis.add_fresh(&tracks);
+        } else {
+            self.analysis.add_all(&tracks);
+        }
+        // High-quality stems too, in the background tasks panel's queue
+        // (Settings › Analysis › High quality stems); not for mixed sets.
+        for t in &tracks {
+            if !self.is_mixed_set(t) {
+                self.engine.prepare_hq_stems_auto(t, false);
+            }
+        }
         self.show_analysis();
     }
 

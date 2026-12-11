@@ -8,10 +8,27 @@ distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY;
 without even the implied warranty of MERCHANTABILITY or FITNESS FOR A
 PARTICULAR PURPOSE.
 
+As an additional permission, the copyright holders of openDJ allow builds
+of openDJ to be distributed through app stores, such as the Mac App Store,
+under those stores' terms, as long as the corresponding source code stays
+available under GPL-2.0-or-later. Every outside contributor whose code is
+in such a build agreed to this (issue #1227).
+
+openDJ Lite, the Mac App Store build (`--features lite`), leaves out the
+controller mappings copied from Mixxx and Ableton Link, whose authors gave
+no such permission, and uses Slint under the Slint Royalty-free License
+(credited in its About window) instead of the GPL.
+
 Its control names, controller mapping format and behaviour follow Mixxx, which is
 Copyright (C) 2001-2026 Mixxx Development Team and licensed under the
 GNU General Public License, version 2 or later. Files that port Mixxx
 code or maths say so in their header and keep that licence.
+
+The timecode decoder for DVS (crates/timecode) is a port of the timecoder
+from xwax, Copyright (C) Mark Hills, as Mixxx ships and extends it in
+lib/xwax (Copyright (C) the Mixxx Development Team). xwax is licensed under
+the GNU General Public License, version 3 only, so that crate is too. The app
+store permission above does not cover it, and openDJ Lite leaves it out.
 
 The controller mappings and scripts in res/controllers are copied from
 Mixxx unchanged and keep their authors' copyright notices; see
@@ -34,6 +51,10 @@ The Windows build includes Steinberg's ASIO SDK (ASIO is a trademark and
 software of Steinberg Media Technologies GmbH), used under the GNU General
 Public License, version 3. The full text of version 3 ships with the
 Windows build as LICENSE-GPL3.txt (res/windows/LICENSE-GPL3.txt).
+
+The Windows build also ships Microsoft's DirectX Shader Compiler
+(dxcompiler.dll and dxil.dll) from the redistributable files of the Windows
+SDK, as separate libraries the graphics library loads at run time.
 
 Ableton Link is Copyright Ableton AG and is used under the GNU General
 Public License, version 2 or later.

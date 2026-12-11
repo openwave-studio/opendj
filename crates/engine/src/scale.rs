@@ -353,6 +353,25 @@ impl NoteMapper {
                     self.learned = 0;
                 }
             }
+        } else if m.data[0] & 0xf0 == 0xa0 {
+            // A key's pressure goes to the notes it plays (all of a chord's),
+            // or as it is for a key the scale didn't take.
+            let (ch, key) = ((m.data[0] & 15) as usize, (m.data[1] & 127) as usize);
+            let notes = self.to[ch][key];
+            if notes == 0 {
+                if self.muted[ch] >> key & 1 == 0 && out.len() < out.capacity() {
+                    out.push(m);
+                }
+                return;
+            }
+            for n in (0..128).filter(|n| notes >> n & 1 == 1) {
+                if out.len() < out.capacity() {
+                    out.push(Midi {
+                        frame: m.frame,
+                        data: [m.data[0], n as u8, m.data[2]],
+                    });
+                }
+            }
         } else {
             if m.data[0] & 0xf0 == 0xb0 && matches!(m.data[1], 120 | 123) {
                 // Everything stops: forget every note (without the
@@ -494,6 +513,33 @@ mod tests {
         s.set_chord(POWER, DEFAULT_SHAPE, false);
         let off = play(&mut s, Midi::note_off(0, 0, 60), mask(0, 0));
         assert_eq!(off, [[0x80, 60, 0], [0x80, 64, 0], [0x80, 67, 0]]);
+    }
+
+    #[test]
+    fn pressure_follows_the_notes_a_key_plays() {
+        let mut s = NoteMapper::default();
+        let c_major = mask(0, 0);
+        play(&mut s, Midi::note_on(0, 0, 61, 100), c_major);
+        let at = |v| Midi {
+            frame: 0,
+            data: [0xA0, 61, v],
+        };
+        assert_eq!(play(&mut s, at(80), c_major), [[0xA0, 60, 80]]);
+        // A chord: every note gets the key's pressure.
+        s.set_chord(TRIAD, DEFAULT_SHAPE, false);
+        play(&mut s, Midi::note_on(0, 0, 62, 100), c_major);
+        let chord = play(
+            &mut s,
+            Midi {
+                frame: 0,
+                data: [0xA0, 62, 50],
+            },
+            c_major,
+        );
+        assert_eq!(chord, [[0xA0, 62, 50], [0xA0, 65, 50], [0xA0, 69, 50]]);
+        // After the key is let go its pressure passes as it is.
+        play(&mut s, Midi::note_off(0, 0, 61), c_major);
+        assert_eq!(play(&mut s, at(10), c_major), [[0xA0, 61, 10]]);
     }
 
     #[test]

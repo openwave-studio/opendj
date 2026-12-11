@@ -32,6 +32,10 @@ pub struct Waveform {
     /// The track's harmony over time, for finding where its chords change
     /// (see [`crate::phrases`]); empty for analyses from before it was kept.
     pub chroma: Chroma,
+    /// How strongly each key sounds over time, for finding where the key
+    /// changes (see [`crate::key_changes`]); empty for analyses from before
+    /// it was kept.
+    pub keys: KeyTimeline,
 }
 
 /// How strongly each of the 12 pitch classes (C first) sounds, in steps of
@@ -40,6 +44,17 @@ pub struct Waveform {
 pub struct Chroma {
     pub per_second: f64,
     pub steps: Vec<[u8; 12]>,
+}
+
+/// The key network's 24 scores (in [`crate::key::Key::index`] order:
+/// majors from C, then minors) for each step of `1 / per_second` seconds,
+/// the first step centred `offset` seconds in. Higher means likelier;
+/// only their order within a step and their sums over steps matter.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct KeyTimeline {
+    pub per_second: f64,
+    pub offset: f64,
+    pub steps: Vec<[f32; 24]>,
 }
 
 impl Waveform {
@@ -72,6 +87,7 @@ impl Waveform {
             bins_per_second,
             levels,
             chroma: Chroma::default(),
+            keys: KeyTimeline::default(),
         }
     }
 
@@ -379,6 +395,9 @@ pub struct LibraryInfo {
     pub grid_from: String,
     /// The DJ locked the grid: edits and analysis leave it alone.
     pub grid_locked: bool,
+    /// An import's grid that the DJ left unlocked in the other app: it
+    /// comes in unlocked, where imported grids otherwise come in locked.
+    pub grid_open: bool,
     /// The analysed grid fits the beats poorly: worth checking by ear.
     pub grid_unsure: bool,
     /// How the DJ wants the track's grid to follow its tempo; None for the
@@ -551,6 +570,15 @@ impl Hotcue {
     pub fn is_memory(&self) -> bool {
         self.number >= MEMORY_CUE
     }
+
+    /// The same cue or loop `seconds` later.
+    pub fn shifted(&self, seconds: f64) -> Hotcue {
+        Hotcue {
+            seconds: self.seconds + seconds,
+            end: self.end.map(|e| e + seconds),
+            ..self.clone()
+        }
+    }
 }
 
 /// A point or stretch of a track that isn't a cue: a named section, a
@@ -578,6 +606,9 @@ pub enum MarkerKind {
     Phrase,
     /// Where Automix starts, fades or cuts (VirtualDJ's automix points).
     Automix,
+    /// Where the track moves to another key (found on load, never stored):
+    /// `name` is the new key in Camelot, `end` where it moves on.
+    Key,
 }
 
 impl MarkerKind {
@@ -586,11 +617,12 @@ impl MarkerKind {
             Self::Section => "section",
             Self::Phrase => "phrase",
             Self::Automix => "automix",
+            Self::Key => "key",
         }
     }
 
     pub fn from_name(name: &str) -> Option<Self> {
-        [Self::Section, Self::Phrase, Self::Automix]
+        [Self::Section, Self::Phrase, Self::Automix, Self::Key]
             .into_iter()
             .find(|k| k.name() == name)
     }
@@ -617,6 +649,23 @@ impl Track {
             self.first_beat = grid.first_beat();
         }
         self.grid = grid;
+    }
+
+    /// Moves the grid, cues, loops and markers `seconds` later (earlier
+    /// when negative), as between openDJ's timeline and another app's.
+    pub fn shift_times(&mut self, seconds: f64) {
+        if seconds == 0.0 {
+            return;
+        }
+        self.first_beat += seconds;
+        self.grid = self.grid.shifted(seconds);
+        for c in &mut self.info.hotcues {
+            *c = c.shifted(seconds);
+        }
+        for m in &mut self.info.markers {
+            m.seconds += seconds;
+            m.end = m.end.map(|e| e + seconds);
+        }
     }
 
     /// The beat grid as a list of markers: the stored one, or the steady

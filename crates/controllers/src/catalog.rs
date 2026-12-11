@@ -69,6 +69,8 @@ enum Group {
     FxSlot(u32, u32),
     Main,
     Library,
+    /// `[Browse]` and the groups it resolves to.
+    Browse,
     AutoDj,
     Skin,
     Mic(u32),
@@ -154,6 +156,7 @@ fn parse_group(group: &str) -> Group {
     match inner {
         "Master" | "Main" | "Headphone" => Group::Main,
         "Library" | "Playlist" => Group::Library,
+        _ if crate::browse::is_browse_group(group) => Group::Browse,
         "AutoDJ" => Group::AutoDj,
         "Skin" => Group::Skin,
         "Recording" => Group::Recording,
@@ -246,10 +249,10 @@ fn deck_function(key: &str, target: &str) -> Function {
         return f("Hot cues", &format!("Go to hot cue {n}"));
     }
     if let Some(n) = middle(key, "slicer_", "_activate") {
-        return f("Pads", &format!("Slicer beat {n}"));
+        return f("Pads", &format!("Slicer slice {n}"));
     }
     if let Some(n) = middle(key, "slicer_", "_status") {
-        return f("Pads", &format!("Slicer beat {n} playing"));
+        return f("Pads", &format!("Slicer slice {n} playing"));
     }
     if let Some(n) = middle(key, "freeze_", "_activate") {
         return f("Pads", &format!("Freeze slice {n}"));
@@ -302,6 +305,7 @@ fn deck_function(key: &str, target: &str) -> Function {
         "jog" => ("Jog & scratch", "Jog nudge"),
         "jog_bend" => ("Jog & scratch", "Jog rim bend"),
         "jog_search" => ("Jog & scratch", "Jog search"),
+        "jog_scratch" => ("Jog & scratch", "Platter turn (degrees)"),
         "scratch2" => ("Jog & scratch", "Scratch"),
         "scratch2_enable" => ("Jog & scratch", "Scratch (platter touch)"),
         "wheel" => ("Jog & scratch", "Jog wheel"),
@@ -366,7 +370,9 @@ fn deck_function(key: &str, target: &str) -> Function {
         "beats_translate_curpos" => ("Tempo & sync", "Move grid to playhead"),
         "beats_translate_earlier" => ("Tempo & sync", "Move grid earlier"),
         "beats_translate_later" => ("Tempo & sync", "Move grid later"),
+        "beats_translate_half" => ("Tempo & sync", "Move grid half a beat"),
         "beats_translate_by" => ("Tempo & sync", "Move grid by seconds"),
+        "beats_set_bpm" => ("Tempo & sync", "Set the track BPM"),
         "keylock" => ("Key", "Key lock"),
         "pitch" | "pitch_adjust" => ("Key", "Key shift"),
         "pitch_up" | "pitch_adjust_up" => ("Key", "Key up"),
@@ -375,6 +381,7 @@ fn deck_function(key: &str, target: &str) -> Function {
         "pitch_down_small" => ("Key", "Key down a little"),
         "pitch_set_default" | "pitch_adjust_set_default" | "reset_key" => ("Key", "Reset key"),
         "sync_key" => ("Key", "Match key"),
+        "key_match" => ("Key", "KEY: mix with the other deck"),
         "volume" => ("Mixer", "Channel fader"),
         "volume_set_default" => ("Mixer", "Reset channel fader"),
         "pregain" => ("Mixer", "Gain"),
@@ -386,7 +393,12 @@ fn deck_function(key: &str, target: &str) -> Function {
         "talkover" => ("Mic & aux", "Talk over"),
         "pad_panel" => ("Pads", "Pad mode"),
         "pad_tab" => ("Pads", "Pad tab"),
+        "hotcue_page" => ("Pads", "Hot cue bank"),
+        "sampler_page" => ("Pads", "Sampler bank"),
         "slicer_enabled" => ("Pads", "Slicer on"),
+        "slicer_loop" => ("Pads", "Slicer loop"),
+        "slicer_beats" => ("Pads", "Slicer range"),
+        "slicer_repeat" => ("Pads", "Slicer repeat length"),
         k if k.starts_with("pad_slot_") => ("Pads", "Pad tab page"),
         "waveform_zoom" => ("View", "Waveform zoom"),
         "waveform_zoom_up" => ("View", "Zoom waveform in"),
@@ -610,6 +622,29 @@ pub fn describe(group: &str, key: &str) -> Function {
             };
             Function::new("Browser", n, "Browser")
         }
+        Group::Browse => {
+            let n = match key {
+                "move" => "Browse".into(),
+                "move_up" => "Browse up".into(),
+                "move_down" => "Browse down".into(),
+                "step" => "Next / previous".into(),
+                "step_next" => "Next".into(),
+                "step_prev" => "Previous".into(),
+                "column" => "Column left / right".into(),
+                "column_next" => "Next column".into(),
+                "column_prev" => "Previous column".into(),
+                "enter" => "Open".into(),
+                "back" => "Back".into(),
+                "load" => "Load".into(),
+                "target" => "Browse target".into(),
+                "target_next" => "Next browse target".into(),
+                _ => match key.strip_prefix("load_deck") {
+                    Some(d) => format!("Load to deck {d}"),
+                    None => humanize(key),
+                },
+            };
+            Function::new("Browser", n, "Browser")
+        }
         Group::AutoDj => {
             let n = match key {
                 "enabled" => "Automix on".into(),
@@ -764,6 +799,10 @@ mod tests {
         assert_eq!(
             d("[Library]", "MoveVertical"),
             ("Browser", "Scroll list".into(), "Browser".into())
+        );
+        assert_eq!(
+            d("[Browse]", "load_deck2"),
+            ("Browser", "Load to deck 2".into(), "Browser".into())
         );
         assert_eq!(
             d("[Sampler3]", "cue_gotoandplay"),

@@ -12,6 +12,11 @@ have and Mixxx doesn't (one-line openDJscript actions, shift layers, long
 press, LED scripts with colors, variables). A mapping can stand alone or be
 **based on** a Mixxx mapping and hold only what it changes.
 
+Version 2, an open spec with device files, named controls and typed
+modifiers, is described in the
+[openDJ Controller Mapping spec](../spec/controller-mappings.md). Every
+version 1 file reads as version 2.
+
 ## A small example
 
 ```json
@@ -21,7 +26,7 @@ press, LED scripts with colors, variables). A mapping can stand alone or be
   "name": "DDJ-FLX4 Nahuel 2026",
   "author": "Your Name",
   "controller": { "name": "Pioneer DDJ-FLX4", "ports": ["DDJ-FLX4"], "layout": "flx4" },
-  "based_on": "Pioneer-DDJ-FLX4.midi.xml",
+  "based_on": "Pioneer-DDJ-FLX4.opendj-mapping",
   "imported": { "app": "VirtualDJ", "file": "Pioneer DDJ-FLX4 - DDJ-FLX4 Nahuel 2026.xml", "date": "2026-10-29" },
   "rows": [
     { "midi": "97 04", "name": "HOTCUE_PAD5", "script": "deck 1 play_pause" },

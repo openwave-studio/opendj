@@ -22,24 +22,29 @@ use opendj_engine::vocals::Levels;
 use opendj_engine::{
     deck_group, deck_outputs_split, default_output_device, effect_group, output_devices,
     sample_library, AudioEngine, AudioSetup, Role, Route, Source, Track, VisualPositions, Waveform,
-    AVAILABLE_EFFECTS, COLOR_FX, EFFECTS_PER_UNIT, NUM_DECKS, WAVEFORM_RATE,
+    AVAILABLE_EFFECTS, COLOR_FX, EFFECTS_PER_UNIT, NUM_DECKS, NUM_HOTCUES, WAVEFORM_RATE,
 };
 use opendj_library::Library;
 use opendj_plugins::source::{QueryKind, SourceQuery};
 use opendj_waveform::{
-    steady_grid, wgpu, Extras, Frame, GpuTrack, GridSection, Mode, Palette, PhraseKind, TempoLabel,
-    WaveformRenderer, WaveformView, GRID_SECTIONS, MAX_TEMPOS,
+    steady_grid, wgpu, Extras, Frame, GpuTrack, GridSection, KeyLabel, LiveLook, Mode, Palette,
+    PhraseKind, ScopeBackdrop, TempoLabel, WaveformRenderer, WaveformView, GRID_SECTIONS,
+    MAX_TEMPOS,
 };
 use slint::{ComponentHandle, Model, ModelRc, SharedString, VecModel};
 use smooth::{FrameStats, FrameTimer, SmoothClock};
 
-slint::include_modules!();
+// The built-in skin, compiled in its own crate (crates/ui) so that a change
+// here doesn't recompile the generated UI.
+use opendj_ui::*;
 
+mod added_mappings;
 mod analysis_queue;
 mod app_menu;
 mod appearance;
 mod apple_music;
 mod art;
+mod arturia;
 mod audio_plugins;
 mod automix;
 mod automix_order;
@@ -51,22 +56,36 @@ mod browser;
 mod controller_editor;
 mod cover_scan;
 mod coverart;
+mod deck_display;
+mod deck_memory;
 mod diagnostics;
 mod dupe_scan;
+mod edition;
 mod file_drop;
 mod files;
+mod fm_algo;
+mod frame_pace;
+mod gallery;
 mod graphics;
 mod groove_box;
+mod guitar;
+mod hardware_synths;
 mod inbox;
 mod instrument_art;
 mod instrument_knobs;
 mod instrument_midi;
+mod instrument_scope;
 mod instrument_seq;
+mod instrument_slots;
 mod instruments;
 mod karaoke_look;
 mod keep_going;
+mod knob_label;
 mod lastfm;
+mod layout_bands;
 mod layouts;
+mod light_edit;
+mod links;
 mod list_picker;
 mod list_text;
 mod live_trace;
@@ -85,6 +104,8 @@ mod mixcloud;
 mod mixcloud_upload;
 mod mixer_keeper;
 mod mixer_picker;
+mod msgpack;
+mod nks;
 mod now_playing;
 mod now_playing_view;
 mod osc;
@@ -97,15 +118,25 @@ mod presets;
 mod put_back;
 mod quality;
 mod quick_search;
+mod quit_prompt;
 mod remote;
+mod remote_deck;
 mod room_eq;
+mod sample_store;
 mod sampler;
+mod sandbox;
 mod scrobble;
+mod secondary_click;
 mod session;
+mod session_decks;
+mod session_faces;
 mod settings;
 mod shortcuts;
 mod shutdown;
 mod single_instance;
+mod skin_fonts;
+mod skin_icons;
+mod skins;
 mod sleep_timer;
 mod smooth;
 mod sound_scan;
@@ -127,13 +158,17 @@ mod ui_font;
 mod ui_load;
 mod ui_scale;
 mod update;
+mod usage;
+mod vinyl;
 mod vocal_pass;
 mod wall_clock;
 mod wave_look;
+mod wave_quality;
 mod wave_samples;
 mod waveform_height;
 mod waveform_zoom;
 mod waves;
+use deck_display::*;
 
 /// Fills the master and headphone output menus and switches devices when
 /// one is picked. The menus list the devices as last scanned (see
@@ -625,8 +660,14 @@ fn layout_offered(layout: i32) -> bool {
         && (layout != LITE_LAYOUT || LITE_OFFERED)
 }
 
-/// `[ChannelN],live_input` for a deck playing the instrument plugin.
-const INSTRUMENT_INPUT: f64 = 3.0;
+/// The instrument slot (0 for `[Instrument1]`) a deck playing
+/// `[ChannelN],live_input` `live` shows: 3, then 12 to 14 (1 + the engine's
+/// input).
+fn instrument_slot(live: f64) -> Option<usize> {
+    [3.0, 12.0, 13.0, 14.0]
+        .iter()
+        .position(|&v| v == live.round())
+}
 /// Each deck's colour (Theme.deck1 to deck4 in theme.slint), as RGBA, for
 /// the marks on a live deck's waveform.
 const DECK_COLORS: [[f32; 4]; NUM_DECKS] = [
@@ -635,6 +676,21 @@ const DECK_COLORS: [[f32; 4]; NUM_DECKS] = [
     [0.188, 0.820, 0.345, 1.0],
     [1.0, 0.839, 0.039, 1.0],
 ];
+
+/// The Mixer strips' palette (StripColors.palette in deck_state.slint), as sRGB:
+/// an instrument's own color is a place in it.
+const STRIP_PALETTE: [u32; 16] = [
+    0xff6b5e, 0xff9f0a, 0xffd60a, 0x30d158, 0x64d2ff, 0x5e5ce6, 0xbf5af2, 0xff375f, 0xff8fab,
+    0xc9a27e, 0xb4e05a, 0x63e6be, 0x7cc4ff, 0xb69cff, 0xff7ae1, 0x98989d,
+];
+
+/// A place in [`STRIP_PALETTE`] as RGBA from 0 to 1 (wrapping, as the
+/// palette does).
+fn strip_color(index: i32) -> [f32; 4] {
+    let hex = STRIP_PALETTE[index.rem_euclid(16) as usize];
+    let c = |shift: u32| ((hex >> shift) & 0xff) as f32 / 255.0;
+    [c(16), c(8), c(0), 1.0]
+}
 
 /// Seconds shown across a live deck's scrolling waveform (an input, an
 /// instrument, the Groove Box), whose trace keeps about this much. Track
@@ -665,24 +721,30 @@ fn main() {
         list_controls();
         return;
     }
+    // `opendj skin validate …`: checks a skin, needs no library or window.
+    if std::env::args().nth(1).as_deref() == Some("skin") {
+        let args: Vec<String> = std::env::args().skip(2).collect();
+        std::process::exit(skins::command(&args));
+    }
     // `opendj search …`, `opendj mcp`: library commands, run headless
     // before the single-instance check, so they work beside a running app.
     if let Some(command) = std::env::args()
         .nth(1)
-        .filter(|a| opendj_mcp::is_command(a))
+        .filter(|a| !edition::LITE && opendj_mcp::is_command(a))
     {
         std::process::exit(library_command(&command));
     }
     // Before the log opens: a second openDJ would start a new log over the
     // running one's, then fight it for the audio interface.
-    if !single_instance::check() {
+    // `opendj://skin/…` links wait in the inbox for the running openDJ.
+    if !links::early() || !single_instance::check() {
         return;
     }
     diagnostics::install();
     // Picked before the window opens, from what happened last time.
     let graphics = Rc::new(graphics::choose(settings::config_dir().as_deref()));
     if let Err(e) = run(graphics.clone()) {
-        diagnostics::startup_failed(&e, graphics.pending());
+        diagnostics::startup_failed(&e, graphics.pending(), graphics.drawn());
         std::process::exit(1);
     }
 }
@@ -716,11 +778,14 @@ fn library_command(command: &str) -> i32 {
         marker: Some(opendj_mcp::change_marker(&dir)),
         grouping: settings::field_names().grouping,
     };
+    prefs::apply_analysis_cache_settings();
     let args: Vec<String> = std::env::args().skip(1).collect();
     opendj_mcp::cli::run(&args, &config)
 }
 
 fn run(graphics: Rc<graphics::Choice>) -> Result<(), Box<dyn std::error::Error>> {
+    // openDJ Lite: the folders picked in earlier runs, readable again.
+    sandbox::open_saved();
     // Before any thread starts: Beat This! takes a few cores, not all.
     opendj_engine::background::configure();
     // Windows wakes sleeping threads only every 15.6 ms unless asked for
@@ -731,6 +796,22 @@ fn run(graphics: Rc<graphics::Choice>) -> Result<(), Box<dyn std::error::Error>>
     unsafe {
         windows_sys::Win32::Media::timeBeginPeriod(1);
     }
+    // The graphics, first: with no GPU this may set an environment
+    // variable, which is only safe before other threads start.
+    graphics.select(|configuration| {
+        let backend = slint::BackendSelector::new().require_wgpu_30(configuration);
+        // On macOS the app draws under a hidden title bar: only
+        // the traffic lights stay, over the top bar.
+        #[cfg(target_os = "macos")]
+        let backend = backend.with_winit_window_attributes_hook(|attributes| {
+            use slint::winit_030::winit::platform::macos::WindowAttributesExtMacOS;
+            attributes
+                .with_titlebar_transparent(true)
+                .with_title_hidden(true)
+                .with_fullsize_content_view(true)
+        });
+        backend
+    })?;
     // The audio devices, found while the window gets ready and before any
     // output opens: listing ASIO devices loads each installed driver in
     // turn, which takes a while and can cut off a Windows Audio stream
@@ -746,23 +827,14 @@ fn run(graphics: Rc<graphics::Choice>) -> Result<(), Box<dyn std::error::Error>>
     // Before anything is saved: no settings yet means a first start, which
     // gets the guided tour.
     let first_run = settings::load().as_object().is_none_or(|m| m.is_empty());
-    let backend = slint::BackendSelector::new().require_wgpu_30(graphics.backend.configuration());
-    // On macOS the app draws under a hidden title bar: only
-    // the traffic lights stay, over the top bar.
-    #[cfg(target_os = "macos")]
-    let backend = backend.with_winit_window_attributes_hook(|attributes| {
-        use slint::winit_030::winit::platform::macos::WindowAttributesExtMacOS;
-        attributes
-            .with_titlebar_transparent(true)
-            .with_title_hidden(true)
-            .with_fullsize_content_view(true)
-    });
-    backend.select()?;
     // Wayland and X11 match the window to app.opendj.openDJ.desktop by
     // this, for the dock icon and name.
     let _ = slint::set_xdg_app_id("app.opendj.openDJ");
     // San Francisco on macOS; registered before any window.
     let ui_family = ui_font::install();
+    if let Some(family) = ui_family {
+        skin_fonts::set_default_ui(family);
+    }
 
     let registry = ControlRegistry::new();
     // Not found yet (or the thread didn't start), the device lists are
@@ -797,9 +869,12 @@ fn run(graphics: Rc<graphics::Choice>) -> Result<(), Box<dyn std::error::Error>>
         }
         settings::publish_tag_groups(db);
     }
+    // Every saved track shows as there at first: checking each file waits on
+    // a sleeping, slow or network drive, so the window opens first and the
+    // browser marks the missing ones once a background check is done.
     let saved: Vec<Arc<Track>> = db
         .as_ref()
-        .and_then(|db| db.all_tracks(Path::exists).ok())
+        .and_then(|db| db.all_tracks(|_| true).ok())
         .unwrap_or_default()
         .into_iter()
         .map(Arc::new)
@@ -817,17 +892,35 @@ fn run(graphics: Rc<graphics::Choice>) -> Result<(), Box<dyn std::error::Error>>
         // An image dropped on a deck playing an instrument becomes its art.
         let dropped = file_drop.files();
         instrument_art::install(&app, move || std::mem::take(&mut *dropped.borrow_mut()));
-        // Dark, Light or Match system, as last picked.
+        // openDJ Lite hides what its sandbox can't run (no remote, mic or
+        // Link in the top bar and MASTER panel).
+        app.global::<Edition>().set_lite(edition::LITE);
+        // Dark, Light or Match system, as last picked, in the skin chosen
+        // for it.
+        skins::install();
         appearance::install(&app);
+        skins::install_ui(&app);
+        links::install(&app);
         list_text::install(&app);
         let theme_app = app.as_weak();
+        // Control-click opens right-click menus on a Mac.
+        let mut control_click = secondary_click::ControlClick::default();
         app.window().on_winit_window_event(move |window, event| {
             file_drop.window_event(window, event);
+            if control_click.window_event(window, event) == EventResult::PreventDefault {
+                return EventResult::PreventDefault;
+            }
             // Moved to a screen with another scale: the interface scale
             // goes back on top of it.
             if let slint::winit_030::winit::event::WindowEvent::ScaleFactorChanged { .. } = event {
                 if let Some(app) = theme_app.upgrade() {
                     ui_scale::screen_changed(&app);
+                }
+            }
+            // Back in front: a skin edited meanwhile shows.
+            if let slint::winit_030::winit::event::WindowEvent::Focused(true) = event {
+                if let Some(app) = theme_app.upgrade() {
+                    skins::focus_gained(&app);
                 }
             }
             if let slint::winit_030::winit::event::WindowEvent::ThemeChanged(theme) = event {
@@ -905,7 +998,9 @@ fn run(graphics: Rc<graphics::Choice>) -> Result<(), Box<dyn std::error::Error>>
     mixer_picker::install(&app, engine.clone());
     presets::install(&app, engine.clone(), registry.clone());
     instrument_knobs::install(&app, engine.clone());
-    let _knob_page = instrument_knobs::follow_page(&app, &registry);
+    let _hardware_synths = hardware_synths::install(&app, engine.clone(), registry.clone());
+    guitar::install(&app, engine.clone(), registry.clone());
+    fm_algo::install(&app);
     let _preset_keys = presets::follow_controllers(&app);
     instrument_seq::install(&app, registry.clone());
     let groove_keeper = RefCell::new(groove_box::Keeper::new(&registry));
@@ -936,8 +1031,11 @@ fn run(graphics: Rc<graphics::Choice>) -> Result<(), Box<dyn std::error::Error>>
     {
         let counter = app.global::<BeatCounter>();
         counter.set_mode(beat_counter_mode());
+        counter.set_phase_meter(settings::flag("phase_meter", false));
         track_end::load();
+        quit_prompt::load();
         wave_look::load();
+        wave_quality::load();
         wave_look::install(&app);
         let app_weak = app.as_weak();
         vocal_pass::start(move || {
@@ -968,9 +1066,8 @@ fn run(graphics: Rc<graphics::Choice>) -> Result<(), Box<dyn std::error::Error>>
             }
         });
     }
-    if let Some(family) = ui_family {
-        app.global::<Theme>().set_font_family(family.into());
-    }
+    // The interface and numbers fonts: the skin's, else openDJ's own.
+    skin_fonts::paint(&app.global::<Theme>());
     install_audio_settings(&app, engine.clone());
 
     let controls_version = bind_controls(&app, registry.clone());
@@ -992,11 +1089,13 @@ fn run(graphics: Rc<graphics::Choice>) -> Result<(), Box<dyn std::error::Error>>
         .set_mic_unit(opendj_engine::MIC_FX_UNIT as i32);
     app.global::<EffectList>()
         .set_builtin_rows(ModelRc::new(VecModel::from(audio_plugins::builtin_rows())));
+    audio_plugins::init_picker(&app);
     // Plugins the DJ ticked join the FX lists after the built-in effects.
     let audio_plugins = Rc::new(RefCell::new(audio_plugins::AudioPlugins::new(
         &app,
         engine.clone(),
     )));
+    audio_plugins.borrow_mut().scan_on_start();
     {
         let engine = engine.clone();
         app.global::<DeckActions>()
@@ -1016,6 +1115,7 @@ fn run(graphics: Rc<graphics::Choice>) -> Result<(), Box<dyn std::error::Error>>
         engine.clone(),
         &registry,
     );
+    browser.borrow_mut().check_missing();
     // Opening Prep shows the In Prep list (the layout menu; a controller's
     // VIEW is handled on the timer below).
     {
@@ -1024,6 +1124,8 @@ fn run(graphics: Rc<graphics::Choice>) -> Result<(), Box<dyn std::error::Error>>
         let browser = browser.clone();
         let app_weak = app.as_weak();
         app.on_layout_changed(move |layout| {
+            // A skin layout picked sets its own again after this.
+            layouts::built_in_picked();
             layout_control.set(layout as f64);
             settings::set("layout", serde_json::json!(layout));
             reset_layers(layout);
@@ -1064,6 +1166,14 @@ fn run(graphics: Rc<graphics::Choice>) -> Result<(), Box<dyn std::error::Error>>
             .takes_links(SPOTIFY_SITE)
             .unwrap_or_default();
         ui.set_downloads_to(to.into());
+        // "Download from TIDAL" on Wanted rows, when an add-on plays TIDAL.
+        let service = if sources.borrow().takes_links(browser::TIDAL_SITE).is_some() {
+            "TIDAL"
+        } else {
+            ""
+        };
+        app.global::<WantedUi>()
+            .set_downloads_service(service.into());
         let b = browser.clone();
         ui.on_open_playlist(move |i| {
             if let Some(link) = b.borrow().spotify_playlist_link(i as usize) {
@@ -1208,6 +1318,7 @@ fn run(graphics: Rc<graphics::Choice>) -> Result<(), Box<dyn std::error::Error>>
         opendj_controllers::jog_feel::set_feel(&key, feel);
     }
     opendj_controllers::routing::load_deck_choices(settings::controller_decks());
+    opendj_controllers::browse::load_chosen_categories(settings::controller_kinds());
     // Controllers with screens (the DDJ-FLX10's jogs) draw the decks' waveforms.
     {
         let loaded = engine.loaded_tracks();
@@ -1240,9 +1351,10 @@ fn run(graphics: Rc<graphics::Choice>) -> Result<(), Box<dyn std::error::Error>>
         )));
     }
     let controllers = match opendj_controllers::default_mappings_dir() {
-        Some(dir) => Some(Rc::new(opendj_controllers::Controllers::start(
+        Some(dir) => Some(Rc::new(opendj_controllers::Controllers::start_with_added(
             registry.clone(),
             dir,
+            added_mappings::dir(),
             settings::controller_mappings(),
             settings::controller_versions(),
         ))),
@@ -1268,11 +1380,18 @@ fn run(graphics: Rc<graphics::Choice>) -> Result<(), Box<dyn std::error::Error>>
                 .collect()
         });
     }
-    // MIDI keyboards (devices with no mapping) play the Instrument input.
+    // MIDI keyboards (devices with no mapping) play the instrument of the
+    // deck they follow or are pinned to.
     if let Some(c) = &controllers {
-        let notes = engine.note_input();
-        c.set_note_sink(Some(std::sync::Arc::new(move |data| {
-            if let Ok(mut n) = notes.lock() {
+        let notes: Vec<_> = (0..opendj_engine::NUM_DECKS)
+            .map(|n| engine.note_input(n))
+            .collect();
+        c.set_note_sink(Some(std::sync::Arc::new(move |n, data| {
+            // While the Session shows in Jam, they play its picked track.
+            if session::play_keys(data) {
+                return;
+            }
+            if let Some(Ok(mut n)) = notes.get(n).map(|n| n.lock()) {
                 n.send(data);
             }
         })));
@@ -1280,13 +1399,13 @@ fn run(graphics: Rc<graphics::Choice>) -> Result<(), Box<dyn std::error::Error>>
     // The instrument deck's pitch bend and mod wheel strips.
     {
         let ui = app.global::<InstrumentsUi>();
-        let notes = engine.note_input();
+        let notes = engine.note_input(0);
         ui.on_bend(move |v| {
             if let Ok(mut n) = notes.lock() {
                 n.send(instruments::bend_message(v));
             }
         });
-        let notes = engine.note_input();
+        let notes = engine.note_input(0);
         ui.on_modwheel(move |v| {
             if let Ok(mut n) = notes.lock() {
                 n.send(instruments::modwheel_message(v));
@@ -1316,23 +1435,51 @@ fn run(graphics: Rc<graphics::Choice>) -> Result<(), Box<dyn std::error::Error>>
     let map_mode = map_mode::Mapper::install(&app, controllers.clone());
     prefs::apply_saved(&registry);
     room_eq::apply_saved(&registry);
+    // Timecode vinyl: each deck's decoder, as saved.
+    for (deck, e) in vinyl::apply(&engine, &registry) {
+        eprintln!("vinyl deck {}: {e}", deck + 1);
+    }
     let _room_eq = room_eq::install(&app, registry.clone(), &engine);
     let _levels = prefs::remember_levels(registry.clone());
     if let Some(note) = restored {
         engine.alert(note);
+    }
+    if graphics.on_cpu() {
+        engine.alert(
+            "No graphics card found that openDJ can use, so the processor draws the \
+             screen and waveforms may stutter. Installing or updating the graphics \
+             driver should fix it."
+                .into(),
+        );
     }
     // Which MIDI keyboard plays the instrument: shown on the instrument
     // deck, and said once when a keyboard plays it for the first time, so a
     // device that shouldn't is easy to spot (Settings › Controllers turns it
     // off or gives it a deck).
     let _midi_from = instrument_midi::install(&app, controllers.clone());
-    // The instrument's notes and scope, for the deck playing it.
+    // Each instrument's notes and scope, for the deck playing it.
+    instrument_slots::install(&app);
+    instrument_scope::install(&app);
+    let _vinyl_scope = vinyl::install_scope(&app, prefs::AUDIO_PAGE, prefs::VINYL_TAB as i32);
     let instrument_timer = slint::Timer::default();
     {
-        let (weak, view) = (app.as_weak(), engine.instrument_view());
-        let mut last_held = u128::MAX;
-        let mut quiet = false;
-        let mut last_choice = (false, false);
+        struct Shown {
+            view: std::sync::Arc<opendj_engine::InstrumentView>,
+            held: u128,
+            quiet: bool,
+            choice: (bool, bool, instrument_scope::Style),
+            scope: instrument_scope::Scope,
+        }
+        let weak = app.as_weak();
+        let mut shown: Vec<Shown> = (0..instrument_slots::SLOTS)
+            .map(|n| Shown {
+                view: engine.instrument_view(n),
+                held: u128::MAX,
+                quiet: false,
+                choice: (false, false, instrument_scope::Style::Smooth),
+                scope: instrument_scope::Scope::default(),
+            })
+            .collect();
         instrument_timer.start(
             slint::TimerMode::Repeated,
             Duration::from_millis(40),
@@ -1341,36 +1488,49 @@ fn run(graphics: Rc<graphics::Choice>) -> Result<(), Box<dyn std::error::Error>>
                     return;
                 };
                 let ui = app.global::<InstrumentsUi>();
-                let held = view.held();
-                if held != last_held {
-                    last_held = held;
-                    let keys: Vec<bool> = (36..84).map(|n| held >> n & 1 == 1).collect();
-                    ui.set_held(slint::ModelRc::from(keys.as_slice()));
-                }
                 let (freq, post) = (ui.get_scope_freq(), ui.get_scope_post());
-                view.set_post(post);
-                let scope = view.scope();
-                let silent = scope.iter().all(|&(lo, hi)| lo == 0.0 && hi == 0.0);
-                if silent && quiet && (freq, post) == last_choice {
-                    return;
+                let style = instrument_scope::Style::from_index(ui.get_scope_style());
+                for (n, s) in shown.iter_mut().enumerate() {
+                    let held = s.view.held();
+                    if held != s.held {
+                        s.held = held;
+                        let keys: Vec<bool> = (36..84).map(|k| held >> k & 1 == 1).collect();
+                        instrument_slots::update(&app, n, |v| {
+                            v.held = slint::ModelRc::from(keys.as_slice());
+                        });
+                    }
+                    s.view.set_post(post);
+                    let silent = s
+                        .view
+                        .scope()
+                        .iter()
+                        .all(|&(lo, hi)| lo == 0.0 && hi == 0.0);
+                    let choice = (freq, post, style);
+                    if silent && s.quiet && choice == s.choice && (!freq || s.scope.settled()) {
+                        continue;
+                    }
+                    s.quiet = silent;
+                    s.choice = choice;
+                    let frame = if freq {
+                        s.scope
+                            .spectrum(&instrument_scope::spectrum_db(&s.view), style)
+                    } else {
+                        s.scope.wave(&s.view.wave())
+                    };
+                    instrument_slots::update(&app, n, |v| {
+                        v.scope = frame.fill.into();
+                        v.scope_line = frame.line.into();
+                    });
                 }
-                quiet = silent;
-                last_choice = (freq, post);
-                let path = if freq {
-                    spectrum_path(&view.spectrum(64))
-                } else {
-                    scope_path(&scope)
-                };
-                ui.set_scope(path.into());
             },
         );
     }
     let players_timer = slint::Timer::default();
     {
         let (weak, engine) = (app.as_weak(), engine.clone());
-        let mut param_names: Vec<String> = Vec::new();
-        let mut page_names: Vec<String> = Vec::new();
-        let mut knobs = Default::default();
+        let mut param_names: Vec<Vec<String>> = vec![Vec::new(); instrument_slots::SLOTS];
+        let mut page_names: Vec<Vec<String>> = vec![Vec::new(); instrument_slots::SLOTS];
+        let mut knobs = vec![Default::default(); instrument_slots::SLOTS];
         players_timer.start(
             slint::TimerMode::Repeated,
             Duration::from_millis(500),
@@ -1391,21 +1551,27 @@ fn run(graphics: Rc<graphics::Choice>) -> Result<(), Box<dyn std::error::Error>>
                 if ui.get_playing_from().as_str() != name {
                     ui.set_playing_from(name.into());
                 }
-                let names = engine.instrument_parameters();
-                if names != param_names {
-                    let model: Vec<slint::SharedString> =
-                        names.iter().map(|n| n.as_str().into()).collect();
-                    ui.set_param_names(slint::ModelRc::from(model.as_slice()));
-                    param_names = names;
+                for n in 0..instrument_slots::SLOTS {
+                    let names = engine.instrument_parameters(n);
+                    if names != param_names[n] {
+                        let model: Vec<slint::SharedString> =
+                            names.iter().map(|n| n.as_str().into()).collect();
+                        instrument_slots::update(&app, n, |v| {
+                            v.param_names = slint::ModelRc::from(model.as_slice());
+                        });
+                        param_names[n] = names;
+                    }
+                    let pages = engine.instrument_pages(n);
+                    if pages != page_names[n] {
+                        let model: Vec<slint::SharedString> =
+                            pages.iter().map(|n| n.as_str().into()).collect();
+                        instrument_slots::update(&app, n, |v| {
+                            v.page_names = slint::ModelRc::from(model.as_slice());
+                        });
+                        page_names[n] = pages;
+                    }
+                    instrument_knobs::show(&app, &engine, n, &mut knobs[n]);
                 }
-                let pages = engine.instrument_pages();
-                if pages != page_names {
-                    let model: Vec<slint::SharedString> =
-                        pages.iter().map(|n| n.as_str().into()).collect();
-                    ui.set_page_names(slint::ModelRc::from(model.as_slice()));
-                    page_names = pages;
-                }
-                instrument_knobs::show(&app, &engine, &mut knobs);
             },
         );
     }
@@ -1419,6 +1585,80 @@ fn run(graphics: Rc<graphics::Choice>) -> Result<(), Box<dyn std::error::Error>>
         Duration::from_secs(3600),
         backup::run_if_due,
     );
+    // Weekly usage stats: a sample of the controls each minute, and a send
+    // once a week when no deck plays (see usage.rs).
+    let usage_timer = slint::Timer::default();
+    {
+        let weak = app.as_weak();
+        let registry = registry.clone();
+        let controllers = controllers.as_ref().map(Rc::downgrade);
+        let sample = move || {
+            let app = weak.upgrade()?;
+            let on =
+                |group: &str, key: &str| registry.get(group, key).is_some_and(|c| c.get() > 0.5);
+            let decks = (0..opendj_engine::NUM_DECKS).map(opendj_engine::deck_group);
+            let any = |key: &str| decks.clone().any(|g| on(&g, key));
+            let mut features = Vec::new();
+            for (seen, name) in [
+                (on("[AutoDJ]", "enabled"), "automix"),
+                (any("sync_enabled"), "sync"),
+                (any("loop_enabled"), "loops"),
+                (any("slip_enabled"), "slip"),
+                (any("slicer_enabled"), "slicer"),
+                (
+                    (1..=16).any(|n| on(&format!("[Sampler{n}]"), "play")),
+                    "sampler",
+                ),
+                (
+                    registry
+                        .get("[Recording]", "status")
+                        .is_some_and(|c| c.get() >= 2.0),
+                    "recording",
+                ),
+                (on("[Master]", "external_mixer"), "external_mixer"),
+            ] {
+                if seen {
+                    features.push(name);
+                }
+            }
+            let bundled = opendj_controllers::default_mappings_dir();
+            let controllers = controllers
+                .as_ref()
+                .and_then(|c| c.upgrade())
+                .map(|c| {
+                    c.ports()
+                        .into_iter()
+                        .filter(|p| p.running.is_some())
+                        .map(|p| {
+                            let ours = match (&bundled, &p.mapping_file) {
+                                (Some(dir), Some(file)) => dir.join(file).is_file(),
+                                _ => false,
+                            };
+                            p.running.filter(|_| ours)
+                        })
+                        .collect()
+                })
+                .unwrap_or_default();
+            Some(usage::Sample {
+                playing: any("play"),
+                layout: layouts::name(app.get_layout()),
+                features,
+                controllers,
+                dropouts: registry
+                    .get("[App]", "audio_latency_overload_count")
+                    .map_or(0, |c| c.get() as u64),
+            })
+        };
+        if let Some(s) = sample() {
+            usage::send_if_due(s.playing);
+        }
+        usage_timer.start(slint::TimerMode::Repeated, usage::SAMPLE_EVERY, move || {
+            if let Some(s) = sample() {
+                usage::sample(&s);
+                usage::send_if_due(s.playing);
+            }
+        });
+    }
     instruments::show_routes(&app, &engine.input_status(), &engine.status());
     let prefs = prefs::Prefs::install(
         &app,
@@ -1457,6 +1697,19 @@ fn run(graphics: Rc<graphics::Choice>) -> Result<(), Box<dyn std::error::Error>>
                 let engine = engine.clone();
                 Box::new(move || engine.input_status())
             },
+            vinyl: {
+                let engine = engine.clone();
+                let registry = registry.clone();
+                Box::new(move |deck| {
+                    vinyl::apply_deck(
+                        &engine,
+                        &registry,
+                        deck,
+                        &vinyl::load(deck),
+                        &settings::audio_setup(),
+                    )
+                })
+            },
         },
         audio_plugins.clone(),
         broadcast.clone(),
@@ -1483,7 +1736,8 @@ fn run(graphics: Rc<graphics::Choice>) -> Result<(), Box<dyn std::error::Error>>
         timer
     };
     // Library commands and the MCP server (`opendj tag …`) touch a marker
-    // file after a change; the browser reads the library again when it moves.
+    // file after a change; the browser reads the library again when it
+    // moves. They also learn here whether a deck plays.
     let _library_marker_timer = settings::config_dir().map(|dir| {
         let marker = opendj_mcp::change_marker(&dir);
         let modified = |p: &std::path::Path| std::fs::metadata(p).and_then(|m| m.modified()).ok();
@@ -1494,6 +1748,8 @@ fn run(graphics: Rc<graphics::Choice>) -> Result<(), Box<dyn std::error::Error>>
             slint::TimerMode::Repeated,
             std::time::Duration::from_secs(1),
             move || {
+                // Command-line stems and analysis wait while a deck plays.
+                opendj_engine::background::publish_playing();
                 let now = modified(&marker);
                 // Busy (a menu open): try again on the next tick.
                 if now != seen {
@@ -1563,21 +1819,92 @@ fn run(graphics: Rc<graphics::Choice>) -> Result<(), Box<dyn std::error::Error>>
     let loaded = engine.loaded_tracks();
     let visual = engine.visual_positions();
 
-    // The switch on an instrument or Groove Box deck's waveform between its
-    // notes or steps and its knobs as macro lanes.
+    // An instrument deck's large waveform: its view (Wave, Knobs or Notes,
+    // the button at its top right steps through them), and from its
+    // right-click menu its look, the Notes view's octaves and the scope's
+    // backdrop, a deck each, kept in the settings.
     {
-        let app_weak = app.as_weak();
-        app.global::<MacroLanes>().on_toggle(move |deck| {
-            let Some(app) = app_weak.upgrade() else {
-                return;
-            };
-            let ui = app.global::<MacroLanes>();
-            let mut shown: Vec<bool> = ui.get_shown().iter().collect();
-            if let Some(s) = shown.get_mut(deck.max(0) as usize) {
-                *s = !*s;
+        /// Each list: its settings key, its choices (from `first`), its
+        /// default.
+        #[derive(Clone, Copy, PartialEq)]
+        enum List {
+            View,
+            Look,
+            Octaves,
+            Backdrop,
+        }
+        impl List {
+            fn spec(self) -> (&'static str, i32, i32, i32) {
+                match self {
+                    List::View => ("instrument_wave_view", 0, 2, 0),
+                    List::Look => ("instrument_wave_look", 0, 1, 0),
+                    List::Octaves => (
+                        "instrument_wave_octaves",
+                        2,
+                        4,
+                        live_trace::DEFAULT_OCTAVES as i32,
+                    ),
+                    List::Backdrop => ("instrument_wave_backdrop", 0, 1, 0),
+                }
             }
-            ui.set_shown(ModelRc::new(VecModel::from(shown)));
+            fn get(self, ui: &MacroLanes) -> ModelRc<i32> {
+                match self {
+                    List::View => ui.get_view(),
+                    List::Look => ui.get_look(),
+                    List::Octaves => ui.get_octaves(),
+                    List::Backdrop => ui.get_backdrop(),
+                }
+            }
+            fn set(self, ui: &MacroLanes, list: Vec<i32>) {
+                let list = ModelRc::new(VecModel::from(list));
+                match self {
+                    List::View => ui.set_view(list),
+                    List::Look => ui.set_look(list),
+                    List::Octaves => ui.set_octaves(list),
+                    List::Backdrop => ui.set_backdrop(list),
+                }
+            }
+        }
+        let ui = app.global::<MacroLanes>();
+        for list in [List::View, List::Look, List::Octaves, List::Backdrop] {
+            let (key, first, last, default) = list.spec();
+            let v = settings::load()[key].clone();
+            let saved = (0..NUM_DECKS)
+                .map(|d| {
+                    v[d].as_i64()
+                        .map_or(default, |n| (n as i32).clamp(first, last))
+                })
+                .collect();
+            list.set(&ui, saved);
+        }
+        // Sets deck `deck`'s entry in one of the lists, and saves it.
+        let pick = |app: &AppWindow, list: List, deck: i32, to: &dyn Fn(i32) -> i32| {
+            let ui = app.global::<MacroLanes>();
+            let (key, first, last, _) = list.spec();
+            let mut values: Vec<i32> = list.get(&ui).iter().collect();
+            if let Some(v) = values.get_mut(deck.max(0) as usize) {
+                *v = to(*v).clamp(first, last);
+            }
+            settings::set(key, serde_json::json!(values));
+            list.set(&ui, values);
             app.window().request_redraw();
+        };
+        let app_weak = app.as_weak();
+        ui.on_cycle(move |deck| {
+            if let Some(app) = app_weak.upgrade() {
+                pick(&app, List::View, deck, &|v| (v + 1) % 3);
+            }
+        });
+        let app_weak = app.as_weak();
+        ui.on_choose(move |what, deck, value| {
+            let list = match what.as_str() {
+                "look" => List::Look,
+                "octaves" => List::Octaves,
+                _ => List::Backdrop,
+            };
+            if let Some(app) = app_weak.upgrade() {
+                pick(&app, list, deck, &|_| value);
+            }
         });
     }
 
@@ -1586,22 +1913,28 @@ fn run(graphics: Rc<graphics::Choice>) -> Result<(), Box<dyn std::error::Error>>
     // play position is as close as possible to when the frame is shown.
     let gpu: Rc<RefCell<Option<Gpu>>> = Rc::new(RefCell::new(None));
     let graphics_choice = graphics.clone();
+    // The UI timer's work, also run just before a paced frame (see
+    // `frame_pace`), so its changes land in that frame instead of drawing
+    // one of their own in between.
+    let ui_tick: UiTick = Default::default();
     {
         let gpu = gpu.clone();
         let app_weak = app.as_weak();
         let decks = decks.clone();
         let loaded = loaded.clone();
+        let ui_tick = ui_tick.clone();
         let mut live = engine.take_live_waves().map(live_trace::LiveTraces::new);
-        let instrument = engine.instrument_view();
+        let instruments: Vec<_> = (0..instrument_slots::SLOTS)
+            .map(|n| engine.instrument_view(n))
+            .collect();
         let mut steps = engine.take_groove_hits().map(step_lanes::StepLanes::new);
         let mut grooves = Some(std::array::from_fn(|d| {
             step_lanes::GrooveHandles::new(&registry, d)
         }));
         let mut knobs = Some(macro_lanes::KnobHandles::new(&registry));
         let mut paging = paging::Paging::new(&registry);
-        let scale_mask = registry
-            .get("[Instrument1]", "scale_mask")
-            .expect("the instrument's scale mask");
+        // When the last frame started drawing, for paced frames.
+        let frame_started = std::cell::Cell::new(None::<Instant>);
         app.window()
             .set_rendering_notifier(move |state, api| match (state, api) {
                 (
@@ -1614,6 +1947,20 @@ fn run(graphics: Rc<graphics::Choice>) -> Result<(), Box<dyn std::error::Error>>
                         info.name, info.backend, info.device_type, info.driver, info.driver_info
                     );
                     diagnostics::set_graphics(format!("{} ({:?})", info.name, info.backend));
+                    wave_quality::set_adapter(
+                        &info.name,
+                        info.device_type == opendj_waveform::wgpu::DeviceType::Cpu,
+                    );
+                    graphics::watch(device);
+                    graphics::test_loss(device);
+                    // Set up again after the GPU was lost: what feeds the
+                    // displays comes over from the last device's.
+                    if let Some(old) = gpu.borrow_mut().take() {
+                        live = old.live;
+                        steps = old.steps;
+                        grooves = Some(old.grooves);
+                        knobs = Some(old.knobs);
+                    }
                     let renderer = WaveformRenderer::new(device, queue);
                     let make = |mode| WaveformView::new(device, mode, 1, 1);
                     *gpu.borrow_mut() = Some(Gpu {
@@ -1630,21 +1977,22 @@ fn run(graphics: Rc<graphics::Choice>) -> Result<(), Box<dyn std::error::Error>>
                         frame_timer: Default::default(),
                         frame_stats: Default::default(),
                         live: live.take(),
-                        instrument: instrument.clone(),
+                        instruments: instruments.clone(),
                         steps: steps.take(),
                         grooves: grooves.take().expect("groove handles"),
                         knobs: knobs.take().expect("knob handles"),
-                        scale_mask: scale_mask.clone(),
                         macros: Default::default(),
                         knobs_moved: Default::default(),
                         live_tracks: Default::default(),
                         moving: false,
                         images_set: false,
+                        phrase_blocks: Default::default(),
                         look: 0,
                     });
                 }
                 (slint::RenderingState::BeforeRendering, _) => {
                     ui_load::render_start();
+                    frame_started.set(Some(Instant::now()));
                     let mut gpu = gpu.borrow_mut();
                     let (Some(app), Some(gpu)) = (app_weak.upgrade(), gpu.as_mut()) else {
                         return;
@@ -1660,6 +2008,7 @@ fn run(graphics: Rc<graphics::Choice>) -> Result<(), Box<dyn std::error::Error>>
                         ..
                     } = gpu;
                     let scale = app.window().scale_factor();
+                    let refresh = frame_timer.refresh_hz();
                     frame_stats.frame(
                         start,
                         start.elapsed(),
@@ -1667,23 +2016,75 @@ fn run(graphics: Rc<graphics::Choice>) -> Result<(), Box<dyn std::error::Error>>
                         scale,
                         frame_timer,
                         clocks,
-                        || format!("{}, {}", ui_load::take_report(), paging.report()),
+                        || {
+                            format!(
+                                "{}, {}, quality {:?}, {}",
+                                ui_load::take_report(),
+                                paging.report(),
+                                wave_quality::quality(),
+                                frame_pace::report(
+                                    refresh,
+                                    wave_quality::quality() == opendj_waveform::Quality::Low
+                                )
+                            )
+                        },
                     );
                 }
                 (slint::RenderingState::AfterRendering, _) => {
-                    ui_load::render_end();
+                    let took = ui_load::render_end();
                     // The first frame is on screen: these graphics work here.
                     graphics.drew();
+                    let gpu = gpu.borrow();
+                    let moving = gpu.as_ref().is_some_and(|g| g.moving);
+                    let now = Instant::now();
+                    let refresh = gpu.as_ref().and_then(|g| g.frame_timer.refresh_hz());
+                    if let Some(took) = took {
+                        wave_quality::frame_drawn(took, moving, now);
+                        frame_pace::frame_drawn(took, moving, refresh, now);
+                    }
                     // While a deck moves, draw again as soon as the display
                     // can show it, rather than on the UI timer, which beats
                     // against the display's refresh and makes motion uneven.
-                    let moving = gpu.borrow().as_ref().is_some_and(|g| g.moving);
-                    if let (true, Some(app)) = (moving, app_weak.upgrade()) {
-                        app.window().request_redraw();
+                    // On a fast display, whole refreshes later when the
+                    // window can't keep up with every one, or at Low.
+                    let (true, Some(app)) = (moving, app_weak.upgrade()) else {
+                        return;
+                    };
+                    let low = wave_quality::quality() == opendj_waveform::Quality::Low;
+                    let wait = frame_started
+                        .get()
+                        .and_then(|last| frame_pace::next_frame_in(last, now, refresh, low));
+                    match wait {
+                        Some(wait) => {
+                            let app_weak = app_weak.clone();
+                            let ui_tick = ui_tick.clone();
+                            slint::Timer::single_shot(wait, move || {
+                                frame_pace::tick_from_frame(Instant::now());
+                                run_ui_tick(&ui_tick);
+                                if let Some(app) = app_weak.upgrade() {
+                                    app.window().request_redraw();
+                                }
+                            });
+                        }
+                        None => app.window().request_redraw(),
                     }
                 }
                 _ => {}
             })?;
+    }
+
+    // Smart Cues on or off, from the 2-Deck deck bar.
+    {
+        let smart = app.global::<SmartCuesUi>();
+        smart.set_on(browser::smart_cues_chosen().is_some());
+        let weak = app.as_weak();
+        smart.on_toggle(move || {
+            let on = !settings::flag("smart_cues", false);
+            settings::set("smart_cues", serde_json::json!(on));
+            if let Some(app) = weak.upgrade() {
+                app.global::<SmartCuesUi>().set_on(on);
+            }
+        });
     }
 
     // The overview's tooltip: the phrase under the pointer.
@@ -1719,6 +2120,23 @@ fn run(graphics: Rc<graphics::Choice>) -> Result<(), Box<dyn std::error::Error>>
     let play_controls: Vec<ControlHandle> = (0..NUM_DECKS)
         .filter_map(|d| registry.get(&deck_group(d), "play"))
         .collect();
+    // Closing the window or picking Quit mid-set asks first.
+    {
+        let play = play_controls.clone();
+        let recorder = recorder.clone();
+        let broadcast = broadcast.clone();
+        usage::ask_consent(&app);
+        quit_prompt::install(&app, move || quit_prompt::Busy {
+            decks: play
+                .iter()
+                .enumerate()
+                .filter(|(_, c)| c.get() > 0.5)
+                .map(|(i, _)| i + 1)
+                .collect(),
+            recording: recorder.is_recording(),
+            on_air: broadcast.as_ref().is_some_and(|b| b.is_on_air()),
+        });
+    }
     {
         let update = update.clone();
         let installing = installing.clone();
@@ -1820,353 +2238,378 @@ fn run(graphics: Rc<graphics::Choice>) -> Result<(), Box<dyn std::error::Error>>
     let quitting_controllers = controllers.clone();
     {
         let app_weak = app.as_weak();
+        let tick: Box<dyn FnMut()> = Box::new(move || {
+            let Some(app) = app_weak.upgrade() else {
+                return;
+            };
+            ui_load::tick_start();
+            // The skin reads controls through `tick`; moving it makes
+            // every one of them look again, so only when one changed.
+            for (h, frames) in &pad_requests {
+                if h.get() < 0.0 {
+                    frames.set(0);
+                } else if frames.get() >= 3 {
+                    h.set(-1.0);
+                    frames.set(0);
+                } else {
+                    frames.set(frames.get() + 1);
+                }
+            }
+            let version = controls_version();
+            let controls_changed = shown_controls.replace(version) != version;
+            if controls_changed {
+                app.global::<Controls>()
+                    .set_tick(app.global::<Controls>().get_tick().wrapping_add(1));
+            }
+            app.global::<Controls>()
+                .set_blink(start.elapsed().as_millis() / 500 % 2 == 1);
+            // VIEW: on to the next of the DJ's layouts, applied below.
+            if layout_next_version.replace(layout_next.version()) != layout_next.version()
+                && layout_next.get_bool()
+            {
+                layout_control.set(layouts::next(app.get_layout()) as f64);
+            }
+            // Only when a controller moved it since the last look.
+            let layout = layout_control.get() as i32;
+            if layout_version.replace(layout_control.version()) != layout_control.version()
+                && layout != app.get_layout()
+                && layout_offered(layout)
+            {
+                app.set_layout(layout);
+                layouts::built_in_picked();
+                settings::set("layout", serde_json::json!(layout));
+                reset_layers(layout);
+                if layout == PREP_LAYOUT {
+                    browser.borrow_mut().show_in_prep();
+                }
+                layouts::refresh(&app);
+            }
+            if big_browser_version.get() != big_browser.version() {
+                app.set_library_expanded(big_browser.get_bool());
+            } else if big_browser.get_bool() != app.get_library_expanded() {
+                big_browser.set_bool(app.get_library_expanded());
+            }
+            big_browser_version.set(big_browser.version());
+            if xfader_version.replace(xfader_enabled.version()) != xfader_enabled.version() {
+                let on = xfader_enabled.get_bool();
+                if settings::flag("xfader_enabled", true) != on {
+                    settings::set("xfader_enabled", serde_json::json!(on));
+                }
+            }
+            // The newest alert shows for a while; a click closes it.
+            if let Some(message) = alert_engine.take_alerts().pop() {
+                app.set_alert(message.into());
+                alert_until.set(Some(Instant::now() + ALERT_SECONDS));
+            } else if let Some((device, target)) = opendj_controllers::browse::take_switches().pop()
+            {
+                // A controller switched what its browse knob moves.
+                app.set_alert(
+                    format!(
+                        "{} now browses {}.",
+                        short_port_name(&device),
+                        target.describe()
+                    )
+                    .into(),
+                );
+                alert_until.set(Some(Instant::now() + ALERT_SECONDS));
+            } else if alert_until.get().is_some_and(|t| Instant::now() >= t) {
+                alert_until.set(None);
+                app.set_alert("".into());
+            }
+            if let Ok(release) = update_check.try_recv() {
+                app.set_update_action(
+                    if release.asset.is_some() {
+                        "Install & restart".to_string()
+                    } else if let Some(package) = &release.package {
+                        format!("Download {}", package.kind)
+                    } else {
+                        "Download".to_string()
+                    }
+                    .into(),
+                );
+                *update.borrow_mut() = Some(release);
+            }
+            let progress = installing
+                .borrow()
+                .as_ref()
+                .and_then(|rx| rx.try_recv().ok());
+            match progress {
+                Some(update::Progress::Status(s)) => app.set_update_status(s.into()),
+                Some(update::Progress::Done) => update_ready.set(true),
+                Some(update::Progress::Failed(message)) => {
+                    installing.take();
+                    // The button opens the release page from now on.
+                    if let Some(r) = update.borrow_mut().as_mut() {
+                        r.asset = None;
+                    }
+                    app.set_update_status("".into());
+                    app.set_update_action("Download".into());
+                    app.set_alert(message.into());
+                    alert_until.set(Some(Instant::now() + ALERT_SECONDS));
+                }
+                None => {}
+            }
+            let playing = play_controls.iter().any(|c| c.get() > 0.5);
+            opendj_engine::background::set_playing(playing);
+            if update_ready.get() {
+                if playing {
+                    app.set_update_status("Restarts when the decks stop".into());
+                } else {
+                    update_ready.set(false);
+                    update::relaunch();
+                    let _ = slint::quit_event_loop();
+                }
+            }
+            // Never pops up mid-set; an install under way stays in view.
+            let shown = match &*update.borrow() {
+                Some(r) if !playing || installing.borrow().is_some() => r.version.clone(),
+                _ => String::new(),
+            };
+            if app.get_update_version() != shown.as_str() {
+                app.set_update_version(shown.into());
+            }
+            browser.borrow_mut().poll_missing();
+            browser.borrow_mut().poll_relink_files();
+            if let Ok(scanned) = scan_rx.try_recv() {
+                browser.borrow_mut().set_library(scanned);
+                // Started in Prep: the In Prep list, once the library is in.
+                if app.get_layout() == PREP_LAYOUT && !prep_shown.replace(true) {
+                    browser.borrow_mut().show_in_prep();
+                }
+            }
+            ui_load::lap("start of tick");
+            browser.borrow_mut().poll_controllers(&app);
+            ui_load::lap("browser.poll_controllers");
+            // A recording that just stopped shows in Mixed Sets.
+            let (finished, files) = finished_recorder.finished();
+            if finished != recordings_seen.get() {
+                recordings_seen.set(finished);
+                browser.borrow_mut().add_recordings(&files);
+            }
+            browser.borrow_mut().poll_mix_export(&app);
+            ui_load::lap("browser.poll_mix_export");
+            browser.borrow_mut().poll_streams();
+            ui_load::lap("browser.poll_streams");
+            browser.borrow_mut().poll_stores(&app);
+            ui_load::lap("browser.poll_stores");
+            for track in sources.borrow_mut().poll() {
+                browser.borrow_mut().add_imported(track);
+            }
+            for update in sources.borrow_mut().take_play_updates() {
+                browser.borrow_mut().stream_update(update);
+            }
+            let plays = browser.borrow_mut().take_stream_plays();
+            for play in plays {
+                sources.borrow_mut().play_link(play);
+            }
+            for path in sources.borrow_mut().take_loads() {
+                browser.borrow_mut().load_cached(&path);
+            }
+            for action in sources.borrow_mut().take_preview_actions() {
+                browser.borrow().preview_download(action);
+            }
+            browser.borrow_mut().poll_art();
+            ui_load::lap("browser.poll_art");
+            browser.borrow_mut().poll_waves();
+            ui_load::lap("browser.poll_waves");
+            browser.borrow_mut().poll_analysis();
+            ui_load::lap("browser.poll_analysis");
+            browser.borrow_mut().poll_tasks();
+            ui_load::lap("browser.poll_tasks");
+            browser.borrow_mut().poll_usb_export();
+            ui_load::lap("browser.poll_usb_export");
+            browser.borrow_mut().poll_playlist_files();
+            ui_load::lap("browser.poll_playlist_files");
+            browser.borrow_mut().poll_stem_files();
+            ui_load::lap("browser.poll_stem_files");
+            browser.borrow_mut().poll_inbox_albums();
+            ui_load::lap("browser.poll_inbox_albums");
+            browser.borrow_mut().poll_rekordbox_xml();
+            ui_load::lap("browser.poll_rekordbox_xml");
+            browser.borrow_mut().poll_covers();
+            ui_load::lap("browser.poll_covers");
+            browser.borrow_mut().poll_sounds();
+            ui_load::lap("browser.poll_sounds");
+            browser.borrow_mut().poll_dupe_files();
+            ui_load::lap("browser.poll_dupe_files");
+            browser.borrow_mut().poll_located();
+            ui_load::lap("browser.poll_located");
+            browser.borrow_mut().poll_cleanup();
+            ui_load::lap("browser.poll_cleanup");
+            browser.borrow_mut().poll_files();
+            ui_load::lap("browser.poll_files");
+            sampler.borrow_mut().poll();
+            ui_load::lap("sampler.poll");
+            prefs.borrow_mut().poll();
+            ui_load::lap("prefs.poll");
+            tour.borrow_mut().poll();
+            ui_load::lap("tour.poll");
+            controller_editor.borrow_mut().poll();
+            ui_load::lap("controller_editor.poll");
+            map_mode.borrow_mut().poll();
+            ui_load::lap("map_mode.poll");
+            prep_click
+                .borrow_mut()
+                .tick(app.get_layout() == PREP_LAYOUT);
+            ui_load::lap("prep_click.tick");
+            if let Some(c) = &controllers {
+                let names: Vec<String> = c.connected().into_iter().map(|c| c.port).collect();
+                let status = if names.is_empty() {
+                    "None".to_string()
+                } else {
+                    names
+                        .iter()
+                        .map(|n| short_port_name(n))
+                        .collect::<Vec<_>>()
+                        .join(" · ")
+                };
+                let settings = app.global::<AudioSettings>();
+                if settings.get_controllers() != status.as_str() {
+                    settings.set_controllers(status.into());
+                }
+            }
+            ui_load::lap("controllers status");
+            let tracks = loaded.read().unwrap().clone();
+            put_back.borrow_mut().tick(&app, &tracks);
+            ui_load::lap("put_back.tick");
+            let camelot = app.global::<KeyNotation>().get_camelot();
+            let mut b = browser.borrow_mut();
+            b.set_camelot(camelot);
+            b.set_decks_shown(if app.get_layout() == FOUR_DECK_LAYOUT {
+                4
+            } else {
+                2
+            });
+            b.set_loaded(
+                &app,
+                std::array::from_fn(|d| tracks[d].as_ref().map(|t| t.id)),
+            );
+            ui_load::lap("browser.set_loaded");
+            b.learn_deck_phrases(&tracks);
+            ui_load::lap("browser.learn_deck_phrases");
+            b.learn_analysis(&tracks);
+            ui_load::lap("browser.learn_analysis");
+            let fetches = b.deck_fetches();
+            b.show_row_fetches();
+            ui_load::lap("browser.show_row_fetches");
+            b.poll_prep();
+            ui_load::lap("browser.poll_prep");
+            b.keep(&tracks, 0.016);
+            b.tick_memory();
+            ui_load::lap("browser.keep");
+            let mut host = browser::AutomixHost {
+                browser: &mut b,
+                engine: &engine,
+            };
+            let now = Instant::now();
+            let dt = now.duration_since(last_tick.replace(now)).as_secs_f64();
+            if host.browser.take_album_request() {
+                automix.borrow_mut().play_album();
+            }
+            let player = app.get_layout() == PLAYER_LAYOUT;
+            let shown = app.get_player_deck().clamp(0, NUM_DECKS as i32 - 1) as usize;
+            let playing = tracks[shown].as_ref().map(|t| t.id);
+            host.browser
+                .keep_going_tick(player, &automix.borrow(), playing);
+            if let Some(mixes) = host.browser.take_mixes() {
+                automix.borrow_mut().set_overrides(mixes);
+            }
+            if host.browser.take_keep_going_automix() {
+                automix.borrow_mut().set_enabled(true);
+            }
+            ui_load::lap("keep_going");
+            automix.borrow_mut().tick(&mut host, &tracks, dt.min(0.1));
+            ui_load::lap("automix.tick");
+            remote.borrow_mut().tick(
+                &app,
+                &mut automix.borrow_mut(),
+                &mut b,
+                &tracks,
+                dt.min(0.1),
+            );
+            quick
+                .borrow_mut()
+                .tick(&app, &mut automix.borrow_mut(), &mut b, &tracks);
+            ui_load::lap("remote + quick");
+            automix.borrow().show(&app, &tracks);
+            let automix_spans = automix.borrow().spans(&tracks);
+            drop(b);
+            ui_load::lap("automix.show");
+            // Row by row and only when it differs: a whole new model
+            // would make everything on the decks lay out and draw again.
+            for (d, track) in tracks.iter().enumerate() {
+                // A track just dropped or LOADed shows its name and tags
+                // at once, from the library, while its file opens.
+                let asked = opendj_engine::loader::asked(d);
+                let track = asked.as_deref().or(track.as_deref());
+                let mut info = decks.info(d, track, camelot);
+                if let Some(image) = covers.borrow_mut()[d].get(track) {
+                    info.cover = image;
+                    info.has_cover = true;
+                }
+                let (tag, lossless) = qualities.borrow_mut().get(d, track);
+                info.quality = tag.into();
+                info.lossless = lossless;
+                // Automix's next mix, shaded on the overview. Rounded so
+                // small tempo changes don't lay the deck out again.
+                if let Some((from, to)) = automix_spans[d] {
+                    let round = |f: f64| ((f * 2000.0).round() / 2000.0) as f32;
+                    info.automix_from = round(from);
+                    info.automix_to = round(to);
+                }
+                // A streamed track downloading to load here shows its
+                // own name, and how it goes over the waveform.
+                if let Some(f) = &fetches[d] {
+                    info.title = f.title.as_str().into();
+                    info.artist = f.artist.as_str().into();
+                    info.fetching = true;
+                    info.fetch_note = f.note.as_str().into();
+                    info.fetch_progress = f.progress;
+                    info.fetch_failed = f.failed;
+                }
+                if !deck_rows
+                    .row_data(d)
+                    .is_some_and(|old| same_deck_info(&old, &info))
+                {
+                    deck_rows.set_row_data(d, info);
+                }
+            }
+            ui_load::lap("deck rows");
+            let clock = wall_clock::format(chrono::Local::now().time(), twenty_four_hour);
+            if app.get_clock() != clock.as_str() {
+                app.set_clock(clock.into());
+            }
+            // The waveforms are drawn outside Slint, so it can't tell
+            // when they change: redraw when a deck moved, a track or its
+            // waveform changed, or a control did (cues, loops, zoom).
+            // While a deck plays, each frame asks for the next itself.
+            let now = Instant::now();
+            let at: [f64; NUM_DECKS] = std::array::from_fn(|d| positions.position(d, now).0);
+            let moved = at != shown_positions.replace(at);
+            let mut shown = shown_tracks.borrow_mut();
+            let loaded_changed = shown.iter().zip(tracks.iter()).any(|(a, b)| match (a, b) {
+                (Some(a), Some(b)) => !Arc::ptr_eq(a, b),
+                (None, None) => false,
+                _ => true,
+            });
+            if loaded_changed {
+                *shown = tracks.clone();
+            }
+            if controls_changed || moved || loaded_changed {
+                app.window().request_redraw();
+            }
+            ui_load::tick_end();
+        });
+        *ui_tick.borrow_mut() = Some(tick);
+        let ui_tick = ui_tick.clone();
         timer.start(
             slint::TimerMode::Repeated,
             Duration::from_millis(16),
             move || {
-                let Some(app) = app_weak.upgrade() else {
-                    return;
-                };
-                ui_load::tick_start();
-                // The skin reads controls through `tick`; moving it makes
-                // every one of them look again, so only when one changed.
-                for (h, frames) in &pad_requests {
-                    if h.get() < 0.0 {
-                        frames.set(0);
-                    } else if frames.get() >= 3 {
-                        h.set(-1.0);
-                        frames.set(0);
-                    } else {
-                        frames.set(frames.get() + 1);
-                    }
+                // Paced frames run it themselves while a deck moves.
+                if frame_pace::tick_on_timer(Instant::now()) {
+                    run_ui_tick(&ui_tick);
                 }
-                let version = controls_version();
-                let controls_changed = shown_controls.replace(version) != version;
-                if controls_changed {
-                    app.global::<Controls>()
-                        .set_tick(app.global::<Controls>().get_tick().wrapping_add(1));
-                }
-                app.global::<Controls>()
-                    .set_blink(start.elapsed().as_millis() / 500 % 2 == 1);
-                // VIEW: on to the next of the DJ's layouts, applied below.
-                if layout_next_version.replace(layout_next.version()) != layout_next.version()
-                    && layout_next.get_bool()
-                {
-                    layout_control.set(layouts::next(app.get_layout()) as f64);
-                }
-                // Only when a controller moved it since the last look.
-                let layout = layout_control.get() as i32;
-                if layout_version.replace(layout_control.version()) != layout_control.version()
-                    && layout != app.get_layout()
-                    && layout_offered(layout)
-                {
-                    app.set_layout(layout);
-                    settings::set("layout", serde_json::json!(layout));
-                    reset_layers(layout);
-                    if layout == PREP_LAYOUT {
-                        browser.borrow_mut().show_in_prep();
-                    }
-                    layouts::refresh(&app);
-                }
-                if big_browser_version.get() != big_browser.version() {
-                    app.set_library_expanded(big_browser.get_bool());
-                } else if big_browser.get_bool() != app.get_library_expanded() {
-                    big_browser.set_bool(app.get_library_expanded());
-                }
-                big_browser_version.set(big_browser.version());
-                if xfader_version.replace(xfader_enabled.version()) != xfader_enabled.version() {
-                    let on = xfader_enabled.get_bool();
-                    if settings::flag("xfader_enabled", true) != on {
-                        settings::set("xfader_enabled", serde_json::json!(on));
-                    }
-                }
-                // The newest alert shows for a while; a click closes it.
-                if let Some(message) = alert_engine.take_alerts().pop() {
-                    app.set_alert(message.into());
-                    alert_until.set(Some(Instant::now() + ALERT_SECONDS));
-                } else if alert_until.get().is_some_and(|t| Instant::now() >= t) {
-                    alert_until.set(None);
-                    app.set_alert("".into());
-                }
-                if let Ok(release) = update_check.try_recv() {
-                    app.set_update_action(
-                        if release.asset.is_some() {
-                            "Install & restart".to_string()
-                        } else if let Some(package) = &release.package {
-                            format!("Download {}", package.kind)
-                        } else {
-                            "Download".to_string()
-                        }
-                        .into(),
-                    );
-                    *update.borrow_mut() = Some(release);
-                }
-                let progress = installing
-                    .borrow()
-                    .as_ref()
-                    .and_then(|rx| rx.try_recv().ok());
-                match progress {
-                    Some(update::Progress::Status(s)) => app.set_update_status(s.into()),
-                    Some(update::Progress::Done) => update_ready.set(true),
-                    Some(update::Progress::Failed(message)) => {
-                        installing.take();
-                        // The button opens the release page from now on.
-                        if let Some(r) = update.borrow_mut().as_mut() {
-                            r.asset = None;
-                        }
-                        app.set_update_status("".into());
-                        app.set_update_action("Download".into());
-                        app.set_alert(message.into());
-                        alert_until.set(Some(Instant::now() + ALERT_SECONDS));
-                    }
-                    None => {}
-                }
-                let playing = play_controls.iter().any(|c| c.get() > 0.5);
-                opendj_engine::background::set_playing(playing);
-                if update_ready.get() {
-                    if playing {
-                        app.set_update_status("Restarts when the decks stop".into());
-                    } else {
-                        update_ready.set(false);
-                        update::relaunch();
-                        let _ = slint::quit_event_loop();
-                    }
-                }
-                // Never pops up mid-set; an install under way stays in view.
-                let shown = match &*update.borrow() {
-                    Some(r) if !playing || installing.borrow().is_some() => r.version.clone(),
-                    _ => String::new(),
-                };
-                if app.get_update_version() != shown.as_str() {
-                    app.set_update_version(shown.into());
-                }
-                if let Ok(scanned) = scan_rx.try_recv() {
-                    browser.borrow_mut().set_library(scanned);
-                    // Started in Prep: the In Prep list, once the library is in.
-                    if app.get_layout() == PREP_LAYOUT && !prep_shown.replace(true) {
-                        browser.borrow_mut().show_in_prep();
-                    }
-                }
-                ui_load::lap("start of tick");
-                browser.borrow_mut().poll_controllers(&app);
-                ui_load::lap("browser.poll_controllers");
-                // A recording that just stopped shows in Mixed Sets.
-                let (finished, files) = finished_recorder.finished();
-                if finished != recordings_seen.get() {
-                    recordings_seen.set(finished);
-                    browser.borrow_mut().add_recordings(&files);
-                }
-                browser.borrow_mut().poll_mix_export(&app);
-                ui_load::lap("browser.poll_mix_export");
-                browser.borrow_mut().poll_mixed_set(&app);
-                ui_load::lap("browser.poll_mixed_set");
-                browser.borrow_mut().poll_streams();
-                ui_load::lap("browser.poll_streams");
-                browser.borrow_mut().poll_stores(&app);
-                ui_load::lap("browser.poll_stores");
-                for track in sources.borrow_mut().poll() {
-                    browser.borrow_mut().add_imported(track);
-                }
-                for update in sources.borrow_mut().take_play_updates() {
-                    browser.borrow_mut().stream_update(update);
-                }
-                let plays = browser.borrow_mut().take_stream_plays();
-                for play in plays {
-                    sources.borrow_mut().play_link(play);
-                }
-                for path in sources.borrow_mut().take_loads() {
-                    browser.borrow_mut().load_cached(&path);
-                }
-                for action in sources.borrow_mut().take_preview_actions() {
-                    browser.borrow().preview_download(action);
-                }
-                browser.borrow_mut().poll_art();
-                ui_load::lap("browser.poll_art");
-                browser.borrow_mut().poll_waves();
-                ui_load::lap("browser.poll_waves");
-                browser.borrow_mut().poll_analysis();
-                ui_load::lap("browser.poll_analysis");
-                browser.borrow_mut().poll_tasks();
-                ui_load::lap("browser.poll_tasks");
-                browser.borrow_mut().poll_usb_export();
-                ui_load::lap("browser.poll_usb_export");
-                browser.borrow_mut().poll_playlist_files();
-                ui_load::lap("browser.poll_playlist_files");
-                browser.borrow_mut().poll_stem_files();
-                ui_load::lap("browser.poll_stem_files");
-                browser.borrow_mut().poll_inbox_albums();
-                ui_load::lap("browser.poll_inbox_albums");
-                browser.borrow_mut().poll_rekordbox_xml();
-                ui_load::lap("browser.poll_rekordbox_xml");
-                browser.borrow_mut().poll_covers();
-                ui_load::lap("browser.poll_covers");
-                browser.borrow_mut().poll_sounds();
-                ui_load::lap("browser.poll_sounds");
-                browser.borrow_mut().poll_dupe_files();
-                ui_load::lap("browser.poll_dupe_files");
-                browser.borrow_mut().poll_located();
-                ui_load::lap("browser.poll_located");
-                browser.borrow_mut().poll_cleanup();
-                ui_load::lap("browser.poll_cleanup");
-                browser.borrow_mut().poll_files();
-                ui_load::lap("browser.poll_files");
-                sampler.borrow_mut().poll();
-                ui_load::lap("sampler.poll");
-                prefs.borrow_mut().poll();
-                ui_load::lap("prefs.poll");
-                tour.borrow_mut().poll();
-                ui_load::lap("tour.poll");
-                controller_editor.borrow_mut().poll();
-                ui_load::lap("controller_editor.poll");
-                map_mode.borrow_mut().poll();
-                ui_load::lap("map_mode.poll");
-                prep_click
-                    .borrow_mut()
-                    .tick(app.get_layout() == PREP_LAYOUT);
-                ui_load::lap("prep_click.tick");
-                if let Some(c) = &controllers {
-                    let names: Vec<String> = c.connected().into_iter().map(|c| c.port).collect();
-                    let status = if names.is_empty() {
-                        "None".to_string()
-                    } else {
-                        names
-                            .iter()
-                            .map(|n| short_port_name(n))
-                            .collect::<Vec<_>>()
-                            .join(" · ")
-                    };
-                    let settings = app.global::<AudioSettings>();
-                    if settings.get_controllers() != status.as_str() {
-                        settings.set_controllers(status.into());
-                    }
-                }
-                ui_load::lap("controllers status");
-                let tracks = loaded.read().unwrap().clone();
-                put_back.borrow_mut().tick(&app, &tracks);
-                ui_load::lap("put_back.tick");
-                let camelot = app.global::<KeyNotation>().get_camelot();
-                let mut b = browser.borrow_mut();
-                b.set_camelot(camelot);
-                b.set_decks_shown(if app.get_layout() == FOUR_DECK_LAYOUT {
-                    4
-                } else {
-                    2
-                });
-                b.set_loaded(
-                    &app,
-                    std::array::from_fn(|d| tracks[d].as_ref().map(|t| t.id)),
-                );
-                ui_load::lap("browser.set_loaded");
-                b.learn_deck_phrases(&tracks);
-                ui_load::lap("browser.learn_deck_phrases");
-                b.learn_analysis(&tracks);
-                ui_load::lap("browser.learn_analysis");
-                let fetches = b.deck_fetches();
-                b.show_row_fetches();
-                ui_load::lap("browser.show_row_fetches");
-                b.poll_prep();
-                ui_load::lap("browser.poll_prep");
-                b.keep(&tracks, 0.016);
-                ui_load::lap("browser.keep");
-                let mut host = browser::AutomixHost {
-                    browser: &mut b,
-                    engine: &engine,
-                };
-                let now = Instant::now();
-                let dt = now.duration_since(last_tick.replace(now)).as_secs_f64();
-                if host.browser.take_album_request() {
-                    automix.borrow_mut().play_album();
-                }
-                let player = app.get_layout() == PLAYER_LAYOUT;
-                let shown = app.get_player_deck().clamp(0, NUM_DECKS as i32 - 1) as usize;
-                let playing = tracks[shown].as_ref().map(|t| t.id);
-                host.browser
-                    .keep_going_tick(player, &automix.borrow(), playing);
-                if let Some(mixes) = host.browser.take_mixes() {
-                    automix.borrow_mut().set_overrides(mixes);
-                }
-                if host.browser.take_keep_going_automix() {
-                    automix.borrow_mut().set_enabled(true);
-                }
-                ui_load::lap("keep_going");
-                automix.borrow_mut().tick(&mut host, &tracks, dt.min(0.1));
-                ui_load::lap("automix.tick");
-                remote.borrow_mut().tick(
-                    &app,
-                    &mut automix.borrow_mut(),
-                    &mut b,
-                    &tracks,
-                    dt.min(0.1),
-                );
-                quick
-                    .borrow_mut()
-                    .tick(&app, &mut automix.borrow_mut(), &mut b, &tracks);
-                ui_load::lap("remote + quick");
-                automix.borrow().show(&app, &tracks);
-                let automix_spans = automix.borrow().spans(&tracks);
-                drop(b);
-                ui_load::lap("automix.show");
-                // Row by row and only when it differs: a whole new model
-                // would make everything on the decks lay out and draw again.
-                for (d, track) in tracks.iter().enumerate() {
-                    let track = track.as_deref();
-                    let mut info = decks.info(d, track, camelot);
-                    if let Some(image) = covers.borrow_mut()[d].get(track) {
-                        info.cover = image;
-                        info.has_cover = true;
-                    }
-                    let (tag, lossless) = qualities.borrow_mut().get(d, track);
-                    info.quality = tag.into();
-                    info.lossless = lossless;
-                    // Automix's next mix, shaded on the overview. Rounded so
-                    // small tempo changes don't lay the deck out again.
-                    if let Some((from, to)) = automix_spans[d] {
-                        let round = |f: f64| ((f * 2000.0).round() / 2000.0) as f32;
-                        info.automix_from = round(from);
-                        info.automix_to = round(to);
-                    }
-                    // A streamed track downloading to load here shows its
-                    // own name, and how it goes over the waveform.
-                    if let Some(f) = &fetches[d] {
-                        info.title = f.title.as_str().into();
-                        info.artist = f.artist.as_str().into();
-                        info.fetching = true;
-                        info.fetch_note = f.note.as_str().into();
-                        info.fetch_progress = f.progress;
-                        info.fetch_failed = f.failed;
-                    }
-                    if !deck_rows
-                        .row_data(d)
-                        .is_some_and(|old| same_deck_info(&old, &info))
-                    {
-                        deck_rows.set_row_data(d, info);
-                    }
-                }
-                ui_load::lap("deck rows");
-                let clock = wall_clock::format(chrono::Local::now().time(), twenty_four_hour);
-                if app.get_clock() != clock.as_str() {
-                    app.set_clock(clock.into());
-                }
-                // The waveforms are drawn outside Slint, so it can't tell
-                // when they change: redraw when a deck moved, a track or its
-                // waveform changed, or a control did (cues, loops, zoom).
-                // While a deck plays, each frame asks for the next itself.
-                let now = Instant::now();
-                let at: [f64; NUM_DECKS] = std::array::from_fn(|d| positions.position(d, now).0);
-                let moved = at != shown_positions.replace(at);
-                let mut shown = shown_tracks.borrow_mut();
-                let loaded_changed = shown.iter().zip(tracks.iter()).any(|(a, b)| match (a, b) {
-                    (Some(a), Some(b)) => !Arc::ptr_eq(a, b),
-                    (None, None) => false,
-                    _ => true,
-                });
-                if loaded_changed {
-                    *shown = tracks.clone();
-                }
-                if controls_changed || moved || loaded_changed {
-                    app.window().request_redraw();
-                }
-                ui_load::tick_end();
             },
         );
     }
@@ -2204,7 +2647,20 @@ fn run(graphics: Rc<graphics::Choice>) -> Result<(), Box<dyn std::error::Error>>
     // The DJ's interface scale, once the window knows its screen.
     ui_scale::install(&app, first_run);
     fit_to_screen(&app);
-    app.run()?;
+    // A GPU lost while openDJ runs (a driver reset, say) ends Slint's event
+    // loop; the window then starts its graphics again on a new device and
+    // the loop runs on, the audio playing throughout.
+    let mut recovery = graphics::Recovery::default();
+    loop {
+        match app.run() {
+            Ok(()) => break,
+            Err(e) if recovery.should_restart(&e, graphics_choice.drawn(), Instant::now()) => {
+                eprintln!("graphics: {e}");
+                recovery.restart(app.window())?;
+            }
+            Err(e) => return Err(e.into()),
+        }
+    }
     // The window's handlers still hold the engine and the controllers, so
     // nothing here is dropped until the very end of the process, when
     // Windows has already ended the other threads: a driver let go of then
@@ -2245,32 +2701,16 @@ fn run(graphics: Rc<graphics::Choice>) -> Result<(), Box<dyn std::error::Error>>
 /// files have changed since last time. The tracks as saved are then sent to `tx`,
 /// for the browser to show.
 fn sync_library(library_path: Option<PathBuf>, tx: std::sync::mpsc::Sender<Vec<Arc<Track>>>) {
-    let music: Vec<PathBuf> = settings::music_folders()
-        .into_iter()
-        .filter(|d| d.is_dir())
-        .collect();
+    // Read on the UI thread; everything that touches the drives (even
+    // whether a folder is there) waits on a thread of its own, as a
+    // sleeping or network drive can take seconds to answer.
+    let music_folders = settings::music_folders();
     let folders = settings::stage_folders();
-    // The music folders, the stage folders (the albums folder with them)
-    // and the mixed sets folder, each folder once: one inside another
-    // (Downloads/Soulseek, a stage folder in a music folder) is scanned
-    // with it.
-    let mut wanted: Vec<PathBuf> = Vec::new();
-    for dir in music.iter().cloned().chain(
-        folders
-            .all()
-            .into_iter()
-            .map(Path::to_path_buf)
-            .chain(settings::mixed_sets_folder())
-            .filter(|d| d.is_dir()),
-    ) {
-        if !wanted.contains(&dir) {
-            wanted.push(dir);
-        }
-    }
-    let dirs: Vec<PathBuf> = wanted
-        .iter()
-        .filter(|dir| !wanted.iter().any(|d| d != *dir && dir.starts_with(d)))
-        .cloned()
+    let other_folders: Vec<PathBuf> = folders
+        .all()
+        .into_iter()
+        .map(Path::to_path_buf)
+        .chain(settings::mixed_sets_folder())
         .collect();
     let move_files = settings::move_files();
     let importers = stores::enabled_importers();
@@ -2280,28 +2720,48 @@ fn sync_library(library_path: Option<PathBuf>, tx: std::sync::mpsc::Sender<Vec<A
         .map(|i| i.id().to_string())
         .filter(|id| settings::flag(&settings::import_remove_key(id), false))
         .collect();
-    // ~/Music before the scan noted its folders: the only one it could
-    // have looked through without the DJ choosing it.
-    let before = library_path
-        .as_deref()
-        .and_then(|p| Library::open(p).ok())
-        .map(|db| {
-            db.scanned_folders().unwrap_or_else(|| {
-                opendj_engine::scan::default_music_dir()
-                    .into_iter()
-                    .collect()
-            })
-        })
-        .unwrap_or_default();
-    // Folders scanned before and not now: what was found only there goes.
-    let dropped: Vec<PathBuf> = before
-        .into_iter()
-        .filter(|old| !dirs.iter().any(|d| old.starts_with(d)))
-        .collect();
-    if dirs.is_empty() && importers.is_empty() && removed.is_empty() && dropped.is_empty() {
-        return;
-    }
     std::thread::spawn(move || {
+        let music: Vec<PathBuf> = music_folders.into_iter().filter(|d| d.is_dir()).collect();
+        // The music folders, the stage folders (the albums folder with
+        // them) and the mixed sets folder, each folder once: one inside
+        // another (Downloads/Soulseek, a stage folder in a music folder) is
+        // scanned with it.
+        let mut wanted: Vec<PathBuf> = Vec::new();
+        for dir in music
+            .iter()
+            .cloned()
+            .chain(other_folders.into_iter().filter(|d| d.is_dir()))
+        {
+            if !wanted.contains(&dir) {
+                wanted.push(dir);
+            }
+        }
+        let dirs: Vec<PathBuf> = wanted
+            .iter()
+            .filter(|dir| !wanted.iter().any(|d| d != *dir && dir.starts_with(d)))
+            .cloned()
+            .collect();
+        // ~/Music before the scan noted its folders: the only one it could
+        // have looked through without the DJ choosing it.
+        let before = library_path
+            .as_deref()
+            .and_then(|p| Library::open(p).ok())
+            .map(|db| {
+                db.scanned_folders().unwrap_or_else(|| {
+                    opendj_engine::scan::default_music_dir()
+                        .into_iter()
+                        .collect()
+                })
+            })
+            .unwrap_or_default();
+        // Folders scanned before and not now: what was found only there goes.
+        let dropped: Vec<PathBuf> = before
+            .into_iter()
+            .filter(|old| !dirs.iter().any(|d| old.starts_with(d)))
+            .collect();
+        if dirs.is_empty() && importers.is_empty() && removed.is_empty() && dropped.is_empty() {
+            return;
+        }
         let mut scanned = Vec::new();
         for dir in &dirs {
             let next = SAMPLE_LIBRARY_SIZE + scanned.len();
@@ -2355,26 +2815,31 @@ fn sync_library(library_path: Option<PathBuf>, tx: std::sync::mpsc::Sender<Vec<A
                         continue;
                     };
                     let groups = settings::import_groups(importer.as_ref());
-                    let theirs = settings::import_theirs_win(importer.id());
-                    let want_streamed = settings::import_wants_streamed(importer.id());
+                    let options = settings::import_options(importer.as_ref());
                     let choices = settings::import_list_choices(importer.id());
                     // Made the DJ's own: no lists come in to replace them.
                     let lists_mine =
                         settings::flag(&settings::import_lists_mine_key(importer.id()), false);
                     let mut picked: Vec<_> = choices.iter().collect();
                     picked.sort();
-                    // Changing what comes in, or whose tags win, brings it in again.
-                    let stamp = format!(
-                        "{}|{}|{theirs}|{want_streamed}|{picked:?}",
-                        importer.stamp(&database),
-                        groups.join(",")
-                    );
-                    match db.import_with(
+                    // Changing what comes in, or who wins, brings it in again;
+                    // so does a change to the other app's library, unless it
+                    // is read once (then only Import again does).
+                    let changed = if settings::import_once(importer.id()) {
+                        format!(
+                            "once:{}:{}",
+                            database.display(),
+                            settings::load()[settings::import_again_key(importer.id()).as_str()]
+                        )
+                    } else {
+                        importer.stamp(&database)
+                    };
+                    let stamp = format!("{changed}|{}|{options:?}|{picked:?}", groups.join(","));
+                    match db.import_options(
                         importer.id(),
                         importer.title(),
                         &stamp,
-                        theirs,
-                        want_streamed,
+                        &options,
                         || {
                             let mut library = importer.read(&database, &groups)?;
                             library.lists.retain(|l| {
@@ -2386,7 +2851,7 @@ fn sync_library(library_path: Option<PathBuf>, tx: std::sync::mpsc::Sender<Vec<A
                         Ok(Some(r)) => eprintln!(
                             "{}: {} tracks added, {} updated, {} matched to a copy already \
                              here; {} lists, folders and sessions ({} streamed tracks standing \
-                             in, {} already in the collection, {} entries without a file here \
+                             in, {} already in the library, {} entries without a file here \
                              left out)",
                             importer.id(),
                             r.added,
@@ -2428,7 +2893,7 @@ fn sync_library(library_path: Option<PathBuf>, tx: std::sync::mpsc::Sender<Vec<A
             Some(Err(e)) => {
                 eprintln!("can't update the library: {e}");
                 // The saved collection stays, as it was last time: the bare
-                // scan has no lists, stages or Collection Health.
+                // scan has no lists, stages or Library Health.
                 let saved = library_path
                     .as_deref()
                     .and_then(|p| Library::open(p).ok())
@@ -2633,1223 +3098,12 @@ mod time_tests {
     }
 }
 
-/// How long an alert stays on screen.
-const ALERT_SECONDS: Duration = Duration::from_secs(8);
-
-/// A deck's playing speed from its tempo fader (`rate`), range and
-/// direction, as the engine works it out.
-pub(crate) fn speed(rate: &ControlHandle, range: &ControlHandle, dir: &ControlHandle) -> f64 {
-    let dir = if dir.get() < 0.0 { -1.0 } else { 1.0 };
-    1.0 + rate.get() * range.get() * dir
-}
-
-pub(crate) fn fmt_time(seconds: f64) -> String {
-    // Round to tenths first, so 479.96 s reads 8:00.0 rather than 7:60.0.
-    let tenths = (seconds.max(0.0) * 10.0).round() as u64;
-    format!("{}:{:02}.{}", tenths / 600, tenths / 10 % 60, tenths % 10)
-}
-
-/// Like fmt_time with two-digit minutes, "02:00.8", as the jog shows times.
-fn fmt_clock(seconds: f64) -> String {
-    let tenths = (seconds.max(0.0) * 10.0).round() as u64;
-    format!(
-        "{:02}:{:02}.{}",
-        tenths / 600,
-        tenths / 10 % 60,
-        tenths % 10
-    )
-}
-
-/// Whole seconds, as the deck header shows times: "7:59". Remaining time
-/// counts down to 0:00 only when the track ends, so it rounds up.
-fn fmt_seconds(seconds: f64, round_up: bool) -> String {
-    let s = seconds.max(0.0);
-    let s = if round_up {
-        (s - 1e-6).ceil()
-    } else {
-        s.round()
-    } as u64;
-    format!("{}:{:02}", s / 60, s % 60)
-}
-
-/// Handles to the controls the deck displays and waveforms read every frame.
-struct DeckHandles {
-    play: ControlHandle,
-    /// The input played instead of a track (0 for none), and whether the
-    /// deck is a Groove Box: either way it plays live.
-    live_input: ControlHandle,
-    groove: ControlHandle,
-    /// The deck plays its Looper.
-    looper: ControlHandle,
-    /// Non-zero on the sync leader.
-    sync_leader: ControlHandle,
-    playposition: ControlHandle,
-    rate: ControlHandle,
-    rate_range: ControlHandle,
-    rate_dir: ControlHandle,
-    bpm: ControlHandle,
-    cue_point: ControlHandle,
-    loop_enabled: ControlHandle,
-    loop_start: ControlHandle,
-    loop_end: ControlHandle,
-    loop_in_pending: ControlHandle,
-    /// The silent playhead while slipping, in seconds (-1 for none).
-    slip_position: ControlHandle,
-    beatloop_size: ControlHandle,
-    /// The gain knob, which sizes the waveforms when Size follows gain is on.
-    pregain: ControlHandle,
-    keylock: ControlHandle,
-    /// Grid edit mode (the pencil) and the grid lock: an unlocked grid in
-    /// edit mode is drawn louder.
-    beats_edit: ControlHandle,
-    bpmlock: ControlHandle,
-    /// Key shift in semitones, the key being played and the file's key.
-    pitch: ControlHandle,
-    key: ControlHandle,
-    file_key: ControlHandle,
-    hotcues: Vec<(ControlHandle, ControlHandle)>,
-    /// loaded_effect of each slot of the effect unit shown under this deck.
-    effects: Vec<ControlHandle>,
-    /// The lists the deck shows, kept between frames: the UI rebuilds the
-    /// rows of a replaced list, which would drop a click in progress.
-    effect_names: Rc<VecModel<SharedString>>,
-    key_menu: Rc<VecModel<KeyItem>>,
-    key_menu_all: Rc<VecModel<KeyItem>>,
-    stem_names: Rc<VecModel<SharedString>>,
-    stem_colors: Rc<VecModel<slint::Color>>,
-}
-
-/// `model` as a list for the UI, with its rows replaced only when `items` differ.
-fn kept<T: Clone + PartialEq + 'static>(model: &Rc<VecModel<T>>, items: Vec<T>) -> ModelRc<T> {
-    if model.iter().ne(items.iter().cloned()) {
-        model.set_vec(items);
-    }
-    ModelRc::from(model.clone())
-}
-
-struct Decks([DeckHandles; NUM_DECKS]);
-
-impl Decks {
-    fn new(reg: &ControlRegistry) -> Self {
-        Self(std::array::from_fn(|d| {
-            let g = deck_group(d);
-            let c = |k: &str| {
-                reg.get(&g, k)
-                    .unwrap_or_else(|| panic!("missing control {g},{k}"))
-            };
-            DeckHandles {
-                play: c("play"),
-                live_input: c("live_input"),
-                groove: reg
-                    .get(&format!("[Groove{}]", d + 1), "enabled")
-                    .expect("groove box control"),
-                looper: reg
-                    .get(&opendj_engine::looper::looper_group(d), "enabled")
-                    .expect("looper control"),
-                sync_leader: c("sync_leader"),
-                playposition: c("playposition"),
-                rate: c("rate"),
-                rate_range: c("rateRange"),
-                rate_dir: c("rate_dir"),
-                bpm: c("bpm"),
-                cue_point: c("cue_point"),
-                loop_enabled: c("loop_enabled"),
-                loop_start: c("loop_start_position"),
-                loop_end: c("loop_end_position"),
-                loop_in_pending: c("loop_in_pending"),
-                slip_position: c("slip_position"),
-                beatloop_size: c("beatloop_size"),
-                pregain: c("pregain"),
-                keylock: c("keylock"),
-                beats_edit: c("beats_edit"),
-                bpmlock: c("bpmlock"),
-                pitch: c("pitch"),
-                key: c("key"),
-                file_key: c("file_key"),
-                hotcues: (1..=8)
-                    .map(|n| {
-                        (
-                            c(&format!("hotcue_{n}_enabled")),
-                            c(&format!("hotcue_{n}_position")),
-                        )
-                    })
-                    .collect(),
-                effects: (0..EFFECTS_PER_UNIT)
-                    .map(|s| {
-                        reg.get(&effect_group(d, s), "loaded_effect")
-                            .expect("effect slot control")
-                    })
-                    .collect(),
-                effect_names: Default::default(),
-                key_menu: Default::default(),
-                key_menu_all: Default::default(),
-                stem_names: Default::default(),
-                stem_colors: Default::default(),
-            }
-        }))
-    }
-
-    /// The key menu's entries: the keys the deck can be shifted to, from
-    /// `range` semitones down to `range` up, marking the current shift and
-    /// the keys that mix with the other deck's.
-    fn key_menu(&self, deck: usize, range: i32, camelot: bool) -> Vec<KeyItem> {
-        let h = &self.0[deck];
-        let Some(file) = Key::from_mixxx_number(h.file_key.get()) else {
-            return Vec::new();
-        };
-        let speed = speed(&h.rate, &h.rate_range, &h.rate_dir);
-        let base = file.playing(0.0, speed, h.keylock.get_bool());
-        // The deck it pairs with: 1 with 2, 3 with 4.
-        let other = Key::from_mixxx_number(self.0[deck ^ 1].key.get());
-        let current = h.pitch.get().round() as i32;
-        (-range..=range)
-            .map(|shift| {
-                let key = base.transpose(shift);
-                KeyItem {
-                    shift,
-                    text: format!("{shift:+}  {}", key.label(camelot)).into(),
-                    compatible: other.is_some_and(|o| key.compatible(o)),
-                    current: shift == current,
-                }
-            })
-            .collect()
-    }
-
-    fn info(&self, deck: usize, track: Option<&Track>, camelot: bool) -> DeckInfo {
-        let h = &self.0[deck];
-        let effects = kept(
-            &h.effect_names,
-            h.effects
-                .iter()
-                .map(|c| SharedString::from(audio_plugins::effect_name(c.get())))
-                .collect(),
-        );
-        let range = format!("{:.0}%", h.rate_range.get() * 100.0).into();
-        let rate = format!(
-            "{:+.1}%",
-            (speed(&h.rate, &h.rate_range, &h.rate_dir) - 1.0) * 100.0
-        )
-        .into();
-        let Some(t) = track else {
-            return DeckInfo {
-                rate,
-                range,
-                effects,
-                ..Default::default()
-            };
-        };
-        let pos = h.playposition.get() * t.duration;
-        let end_flash = track_end::flash(
-            t.duration - pos,
-            h.play.get_bool(),
-            h.loop_enabled.get_bool(),
-            track_end::seconds(),
-        );
-        let size = h.beatloop_size.get();
-        // A loop made with IN and OUT shows its own length while it plays;
-        // the box goes back to the beat loop size when it ends.
-        let manual_beats = h
-            .loop_enabled
-            .get_bool()
-            .then(|| t.beat_at(h.loop_end.get()) - t.beat_at(h.loop_start.get()))
-            .filter(|beats| (beats - size).abs() > 0.01);
-        let stems = t.audio.as_ref().and_then(|a| a.stems());
-        let initials: String = t
-            .artist
-            .split_whitespace()
-            .filter_map(|w| w.chars().next())
-            .take(2)
-            .collect();
-        DeckInfo {
-            loaded: true,
-            title: t.title.clone().into(),
-            artist: t.artist.clone().into(),
-            initials: initials.into(),
-            // Filled in by the caller, which keeps the decoded images.
-            cover: Default::default(),
-            has_cover: false,
-            bpm: if t.bpm > 0.0 {
-                format!("{:.1}", h.bpm.get())
-            } else {
-                "--".into()
-            }
-            .into(),
-            rate,
-            range,
-            grid_sections: t.grid.markers().len().max(1) as i32,
-            grid_source: grid_source(&t.info.grid_from).into(),
-            grid_unsure: t.info.grid_unsure,
-            stem_names: kept(
-                &h.stem_names,
-                stems.map_or(Vec::new(), |s| {
-                    s.info.iter().map(|i| i.name.clone().into()).collect()
-                }),
-            ),
-            stem_colors: kept(
-                &h.stem_colors,
-                stems.map_or(Vec::new(), |s| {
-                    s.info
-                        .iter()
-                        .map(|i| slint::Color::from_argb_encoded(0xff00_0000 | i.color))
-                        .collect()
-                }),
-            ),
-            stem_status: match &t.source {
-                Source::File(path) => match stems::separation(path) {
-                    Some(stems::Separation::Failed(e)) => e.into(),
-                    _ => "".into(),
-                },
-                _ => "".into(),
-            },
-            stem_hq: stems.is_some_and(|s| s.playing_quality() == stems::Quality::High),
-            stem_preparing: match &t.source {
-                // Running, or done and the stems still loading.
-                Source::File(path) => {
-                    matches!(
-                        stems::separation(path),
-                        Some(
-                            stems::Separation::Waiting
-                                | stems::Separation::Running
-                                | stems::Separation::Done
-                        )
-                    ) && !stems.is_some_and(|s| s.playing_quality() == stems::Quality::High)
-                }
-                _ => false,
-            },
-            stem_progress: match &t.source {
-                Source::File(path) => stems::separating()
-                    .filter(|(p, _)| p == path)
-                    .map_or(-1.0, |(_, done)| done),
-                _ => -1.0,
-            },
-            can_prepare_hq: match &t.source {
-                Source::File(path) => {
-                    !stems.is_some_and(|s| s.playing_quality() == stems::Quality::High)
-                        && !matches!(
-                            stems::separation(path),
-                            Some(
-                                stems::Separation::Waiting
-                                    | stems::Separation::Running
-                                    | stems::Separation::Done
-                            )
-                        )
-                }
-                _ => false,
-            },
-            // The key being played, with any shift; a tag that isn't a key
-            // is shown as it is.
-            key: match Key::from_mixxx_number(h.key.get()) {
-                Some(k) => k.label(camelot),
-                None => t.key.clone(),
-            }
-            .into(),
-            key_wheel: Key::from_mixxx_number(h.key.get())
-                .or_else(|| Key::parse(&t.key))
-                .map_or(0, |k| k.camelot_number() as i32),
-            key_shift: match h.pitch.get().round() as i32 {
-                0 => String::new(),
-                n => format!("{n:+}"),
-            }
-            .into(),
-            key_menu: kept(&h.key_menu, self.key_menu(deck, 3, camelot)),
-            key_menu_all: kept(&h.key_menu_all, self.key_menu(deck, 6, camelot)),
-            elapsed: fmt_clock(pos).into(),
-            remaining: fmt_clock(t.duration - pos).into(),
-            remaining_seconds: fmt_seconds(t.duration - pos, true).into(),
-            total: fmt_seconds(t.duration, false).into(),
-            duration: t.duration as f32,
-            loop_size: loop_label(match manual_beats {
-                Some(beats) => beats,
-                None => size,
-            }),
-            progress: (pos / t.duration) as f32,
-            end_flash_time: end_flash && track_end::style().time(),
-            end_flash_ring: end_flash && track_end::style().ring(),
-            // Filled in by the caller, from Automix.
-            automix_from: 0.0,
-            automix_to: 0.0,
-            effects,
-            // Filled in by the caller, which reads each file once.
-            quality: Default::default(),
-            lossless: false,
-            // Filled in by the caller, while a streamed track downloads.
-            fetching: false,
-            fetch_note: Default::default(),
-            fetch_progress: 0.0,
-            fetch_failed: false,
-        }
-    }
-
-    /// `seconds`: what the scrolling waveform shows across at normal speed
-    /// (the shared zoom's).
-    fn frame(
-        &self,
-        deck: usize,
-        t: &Track,
-        play_seconds: f64,
-        phrases: Phrases,
-        seconds: f64,
-    ) -> Frame {
-        let h = &self.0[deck];
-        Frame {
-            play_seconds,
-            // Show more of the track when it plays faster, so synced decks'
-            // beats are the same distance apart on screen.
-            visible_seconds: seconds * speed(&h.rate, &h.rate_range, &h.rate_dir),
-            duration: t.duration,
-            first_bar_beat: first_bar_beat(t),
-            grid: if t.grid.is_empty() {
-                steady_grid(t.bpm, t.first_beat)
-            } else {
-                let half = seconds.max(VISIBLE_SECONDS) * 2.0;
-                t.grid
-                    .sections_in::<GRID_SECTIONS>(play_seconds - half, play_seconds + half)
-                    .map(|s| s.map(|(seconds, bpm, beat)| GridSection { seconds, bpm, beat }))
-            },
-            cue: Some(h.cue_point.get()),
-            loop_range: h
-                .loop_enabled
-                .get_bool()
-                .then(|| (h.loop_start.get(), h.loop_end.get())),
-            loop_marking: h.loop_in_pending.get_bool().then(|| h.loop_start.get()),
-            hotcues: std::array::from_fn(|i| {
-                let (enabled, position) = &h.hotcues[i];
-                enabled.get_bool().then(|| position.get())
-            }),
-            slip: Some(h.slip_position.get()).filter(|&s| s >= 0.0),
-            gain: wave_look::gain_scale(h.pregain.get()),
-            phrases,
-            tempos: Vec::new(),
-        }
-    }
-}
-
-/// A deck's album art as a Slint image, made once per cover.
-#[derive(Default)]
-struct CoverImage(Option<(Arc<Cover>, slint::Image)>);
-
-impl CoverImage {
-    fn get(&mut self, track: Option<&Track>) -> Option<slint::Image> {
-        let Some(cover) = track.and_then(|t| t.cover.clone()) else {
-            self.0 = None;
-            return None;
-        };
-        match &self.0 {
-            Some((c, image)) if Arc::ptr_eq(c, &cover) => Some(image.clone()),
-            _ => {
-                let pixels = slint::SharedPixelBuffer::<slint::Rgba8Pixel>::clone_from_slice(
-                    &cover.rgba,
-                    cover.width,
-                    cover.height,
-                );
-                let image = slint::Image::from_rgba8(pixels);
-                self.0 = Some((cover, image.clone()));
-                Some(image)
-            }
-        }
-    }
-}
-
-/// Whether two deck infos show the same. Their lists are new models each
-/// time, which never compare equal, so they are compared by their rows; and
-/// Slint never finds two empty images equal, so those are compared by size.
-fn same_deck_info(old: &DeckInfo, new: &DeckInfo) -> bool {
-    fn same<T: Clone + PartialEq + 'static>(a: &ModelRc<T>, b: &ModelRc<T>) -> bool {
-        a.row_count() == b.row_count() && a.iter().eq(b.iter())
-    }
-    let lists_same = same(&old.key_menu, &new.key_menu)
-        && same(&old.key_menu_all, &new.key_menu_all)
-        && same(&old.stem_names, &new.stem_names)
-        && same(&old.stem_colors, &new.stem_colors)
-        && same(&old.effects, &new.effects);
-    let no_cover = |i: &slint::Image| i.size() == Default::default();
-    let covers_same = old.cover == new.cover || (no_cover(&old.cover) && no_cover(&new.cover));
-    // Everything else, with the lists and covers (compared above) the same.
-    let blank = slint::Image::from_rgba8(slint::SharedPixelBuffer::new(1, 1));
-    let rest = |i: &DeckInfo| DeckInfo {
-        key_menu: Default::default(),
-        key_menu_all: Default::default(),
-        stem_names: Default::default(),
-        stem_colors: Default::default(),
-        effects: Default::default(),
-        cover: blank.clone(),
-        ..i.clone()
-    };
-    lists_same && covers_same && rest(old) == rest(new)
-}
-
-/// Where each phrase starts and its kind, as the waveforms draw them.
-type Phrases = Vec<(f64, PhraseKind)>;
-
-/// A track's tempo labels: where each is and its tempo (see
-/// `BeatGrid::tempo_labels`).
-type TempoLabels = Arc<[(f64, f64)]>;
-
-/// A track on the GPU, with the waveform, vocal levels and stem levels it
-/// came from.
-type Uploaded = (
-    Arc<GpuTrack>,
-    Arc<Waveform>,
-    Option<Arc<Levels>>,
-    Option<Arc<stem_levels::Levels>>,
-);
-
-struct Gpu {
-    /// The [`wave_look::version`] the views were last set to.
-    look: u32,
-    device: wgpu::Device,
-    queue: wgpu::Queue,
-    renderer: WaveformRenderer,
-    scrolling: [WaveformView; NUM_DECKS],
-    overview: [WaveformView; NUM_DECKS],
-    /// Each deck's track on the GPU, shared by its two views, and the
-    /// waveform and vocal levels it was uploaded from. While a track is
-    /// being analysed its waveform grows, and each new version is uploaded
-    /// again, as it is once its vocals are found.
-    tracks: [Option<Uploaded>; NUM_DECKS],
-    /// Each deck's decoded audio, for the real wave when zoomed right in.
-    samples: [Option<Arc<wave_samples::DeckSamples>>; NUM_DECKS],
-    /// Each deck's phrases and the track they were found for, found again
-    /// when the track changes (a new analysis or a grid edit replaces it).
-    phrases: [Option<(Arc<Track>, Phrases)>; NUM_DECKS],
-    /// Each deck's tempo labels, the track and whether its grid was being
-    /// edited when they were picked (every marker then).
-    tempos: [Option<(Arc<Track>, bool, TempoLabels)>; NUM_DECKS],
-    /// Each deck's drawn position, steadier than the engine's as read.
-    clocks: [SmoothClock; NUM_DECKS],
-    /// When each frame will show, steadier than when it is drawn.
-    frame_timer: FrameTimer,
-    /// How smoothly frames come, for the log.
-    frame_stats: FrameStats,
-    /// The sound of decks playing live, and each one's waveform on the GPU.
-    live: Option<live_trace::LiveTraces>,
-    /// The notes the Instrument input holds, for its deck's note roll.
-    instrument: Arc<opendj_engine::InstrumentView>,
-    /// The Groove Box decks' step lanes, and their Groove Boxes' controls.
-    steps: Option<step_lanes::StepLanes>,
-    grooves: [step_lanes::GrooveHandles; NUM_DECKS],
-    /// The knobs the macro lanes follow, and their values so far.
-    knobs: macro_lanes::KnobHandles,
-    /// The instrument's scale now, whose rows its note roll tints.
-    scale_mask: ControlHandle,
-    macros: macro_lanes::MacroLanes,
-    /// Which of the knobs drew a line last, as the list beside them shows.
-    knobs_moved: [bool; macro_lanes::KNOBS],
-    live_tracks: [Option<Arc<GpuTrack>>; NUM_DECKS],
-    /// Whether a deck was moving in the last frame drawn.
-    moving: bool,
-    images_set: bool,
-}
-
-impl Gpu {
-    /// Draws live deck `d`'s sound up to its play line on its scrolling
-    /// waveform, on the beats of `leader` (a deck and its drawn position),
-    /// with the leader's phrases where `flags` is set.
-    #[allow(clippy::too_many_arguments)]
-    fn draw_live(
-        &mut self,
-        d: usize,
-        w: live_trace::Window,
-        leader: Option<(usize, f64)>,
-        flags: bool,
-        tracks: &[Option<Arc<Track>>; NUM_DECKS],
-        decks: &Decks,
-        scale: f32,
-    ) {
-        let gpu = match &self.live_tracks[d] {
-            Some(g) if g.rewrite(&self.queue, &w.levels) => g.clone(),
-            _ => {
-                let g = Arc::new(GpuTrack::new(
-                    &self.device,
-                    &self.queue,
-                    &self.renderer,
-                    usize::MAX - d,
-                    &w.levels,
-                    WAVEFORM_RATE,
-                ));
-                self.live_tracks[d] = Some(g.clone());
-                g
-            }
-        };
-        let lead = leader.and_then(|(l, seconds)| Some((tracks[l].as_ref()?, l, seconds)));
-        let lead_speed = |l: usize| {
-            let h = &decks.0[l];
-            speed(&h.rate, &h.rate_range, &h.rate_dir)
-        };
-        let grid = lead.map_or([None; GRID_SECTIONS], |(t, l, seconds)| {
-            live_trace::track_grid(t, seconds, lead_speed(l), w.play_seconds)
-        });
-        let phrases = match lead {
-            Some((t, l, seconds)) if flags => {
-                let found = self.phrases(l, t);
-                live_trace::track_phrases(t, seconds, lead_speed(l), w.play_seconds, &found)
-            }
-            _ => Vec::new(),
-        };
-        let frame = Frame {
-            play_seconds: w.play_seconds,
-            visible_seconds: VISIBLE_SECONDS,
-            duration: w.play_seconds,
-            first_bar_beat: lead.map_or(0.0, |(t, _, _)| first_bar_beat(t)),
-            grid,
-            cue: None,
-            loop_range: None,
-            loop_marking: None,
-            hotcues: [None; 8],
-            slip: None,
-            gain: 1.0,
-            phrases,
-            tempos: Vec::new(),
-        };
-        self.scrolling[d].set_lanes(w.lanes);
-        self.scrolling[d].set_track(&self.device, &self.renderer, Some(&gpu));
-        self.scrolling[d].render(
-            &self.device,
-            &self.queue,
-            &self.renderer,
-            Some(&frame),
-            scale,
-        );
-        self.overview[d].set_track(&self.device, &self.renderer, None);
-        self.overview[d].render(&self.device, &self.queue, &self.renderer, None, scale);
-        self.moving = true;
-    }
-
-    fn render(
-        &mut self,
-        app: &AppWindow,
-        decks: &Decks,
-        tracks: &[Option<Arc<Track>>; NUM_DECKS],
-        visual: &VisualPositions,
-    ) {
-        // The waveforms button's look choices, when they change.
-        if self.look != wave_look::version() {
-            self.look = wave_look::version();
-            let (style, palette, half) =
-                (wave_look::style(), wave_look::palette(), wave_look::half());
-            let vocals = wave_look::show_vocals();
-            let needle = wave_look::needle();
-            let stem_layout = wave_look::stem_layout();
-            for v in self.scrolling.iter_mut().chain(self.overview.iter_mut()) {
-                v.set_style(style);
-                v.set_stem_layout(stem_layout);
-                v.set_palette(palette);
-                v.set_half(half);
-                v.set_needle(needle);
-                v.set_show_vocals(vocals);
-            }
-        }
-        let scale = app.window().scale_factor();
-        let px = |l: f32| (l * scale).round().max(1.0) as u32;
-        let (ww, wh) = (px(app.get_waveform_width()), px(app.get_waveform_height()));
-        let (ow, oh) = (px(app.get_overview_width()), px(app.get_overview_height()));
-        let now = Instant::now();
-        let mut changed = !self.images_set;
-        self.moving = false;
-        let four = app.get_layout() == FOUR_DECK_LAYOUT;
-        let macros_shown = app.global::<MacroLanes>().get_shown();
-        // The large waveforms' shared zoom, gliding to a new step: the next
-        // frame comes at once until it gets there.
-        let (zoom, gliding) = waveform_zoom::now(now);
-        self.moving |= gliding;
-        // Prep's large waveform (deck 1) shows, always editing the grid.
-        let prep_shown = app.get_layout() == PREP_LAYOUT && !app.get_library_expanded();
-        let ui_zoom = app.global::<WaveZoom>();
-        if ui_zoom.get_seconds() != zoom as f32 {
-            ui_zoom.set_seconds(zoom as f32);
-        }
-        // The Player bar shows the waveform alone, without the phrase bar.
-        let show_phrases =
-            app.global::<PhraseView>().get_visible() && app.get_layout() != PLAYER_LAYOUT;
-        // Phrase flags on the scrolling waveforms, live decks' included.
-        let show_flags = app.global::<PhraseView>().get_waveform_visible();
-        let player = app.get_layout() == PLAYER_LAYOUT;
-        let overview_background = if app.get_layout() == PLAYER_LAYOUT {
-            PLAYER_OVERVIEW_BACKGROUND
-        } else {
-            Palette::default().background
-        };
-        // Every deck's drawn position first: a live deck draws the leading
-        // deck's beats.
-        // Worked out for when the frame will show, not when it is drawn.
-        if self.frame_timer.wants_refresh_rate(now) {
-            use slint::winit_030::WinitWindowAccessor;
-            let hz = app
-                .window()
-                .with_winit_window(|w| w.current_monitor()?.refresh_rate_millihertz());
-            self.frame_timer
-                .set_refresh_rate(hz.flatten().map(|mhz| mhz as f64 / 1000.0));
-        }
-        let shown_at = self.frame_timer.next(now);
-        let clocks: [(f64, f64); NUM_DECKS] = std::array::from_fn(|d| {
-            let (position, speed) = visual.position(d, shown_at);
-            (self.clocks[d].next(position, speed, shown_at), speed)
-        });
-        // Decks playing an input, an instrument or the Groove Box.
-        let live: [bool; NUM_DECKS] = std::array::from_fn(|d| {
-            let h = &decks.0[d];
-            tracks[d].is_none()
-                && (h.live_input.get() > 0.0 || h.groove.get_bool() || h.looper.get_bool())
-        });
-        if let Some(traces) = self.live.as_mut() {
-            traces.poll(live);
-        }
-        // Decks playing their Groove Box, for the step lanes.
-        let groove: [bool; NUM_DECKS] = std::array::from_fn(|d| {
-            let h = &decks.0[d];
-            live[d] && h.groove.get_bool() && h.live_input.get() <= 0.0 && !h.looper.get_bool()
-        });
-        if let Some(steps) = self.steps.as_mut() {
-            steps.poll(groove);
-        }
-        // The leading deck: the sync leader if it plays, else the first
-        // playing deck with a tempo.
-        let playing = (0..NUM_DECKS).filter(|&d| {
-            decks.0[d].play.get_bool() && tracks[d].as_ref().is_some_and(|t| t.bpm > 0.0)
-        });
-        let leader = playing
-            .clone()
-            .find(|&d| decks.0[d].sync_leader.get() > 0.0)
-            .or_else(|| playing.clone().next());
-        for (d, track) in tracks.iter().enumerate() {
-            changed |= self.scrolling[d].resize(&self.device, ww, wh);
-            changed |= self.overview[d].resize(&self.device, ow, oh);
-            self.overview[d].set_background(overview_background);
-            let track = track.as_ref().filter(|t| !t.waveform.is_empty());
-            let show_vocals = wave_look::show_vocals();
-            let stems_look = wave_look::style() == opendj_waveform::Style::Stems;
-            // The stems' levels once they are complete: for the Stems look,
-            // and for Vocals › Bar from high-quality stems' vocal stem.
-            let found = track
-                .and_then(|t| t.audio.as_ref()?.stems())
-                .filter(|s| {
-                    stems_look || (show_vocals && s.current().quality == stems::Quality::High)
-                })
-                .and_then(stem_levels::levels);
-            // Vocals › Bar: the vocal stem's level, else the vocal pass's
-            // once it has the file.
-            let hq_vocals = found
-                .as_ref()
-                .filter(|_| show_vocals)
-                .and_then(|f| f.vocals.clone());
-            let (vocals, vocal_rate) = match (hq_vocals, track.map(|t| &t.source)) {
-                (Some(v), _) => (Some(v), stem_levels::RATE),
-                (None, Some(Source::File(path))) if show_vocals => {
-                    (vocal_pass::levels(path), opendj_engine::vocals::RATE)
-                }
-                _ => (None, opendj_engine::vocals::RATE),
-            };
-            let same_vocals = |v: &Option<Arc<Levels>>| match (v, &vocals) {
-                (Some(a), Some(b)) => Arc::ptr_eq(a, b),
-                (None, None) => true,
-                // Kept on the GPU when Vocals › Bar is off: the view hides them.
-                (Some(_), None) => !show_vocals,
-                _ => false,
-            };
-            let stems = found.filter(|_| stems_look);
-            let same_stems = |v: &Option<Arc<stem_levels::Levels>>| match (v, &stems) {
-                (Some(a), Some(b)) => Arc::ptr_eq(a, b),
-                (None, None) => true,
-                // Kept on the GPU in other looks, which don't draw them.
-                (Some(_), None) => !stems_look,
-                _ => false,
-            };
-            let gpu_track = match (track, &self.tracks[d]) {
-                (None, _) => None,
-                // Uploaded already, unless the waveform has grown since or
-                // its vocals or stem levels have come.
-                (Some(t), Some((g, w, v, s)))
-                    if g.id() == t.id
-                        && Arc::ptr_eq(w, &t.waveform)
-                        && same_vocals(v)
-                        && same_stems(s) =>
-                {
-                    Some((g.clone(), w.clone(), v.clone(), s.clone()))
-                }
-                (Some(t), _) => Some((
-                    Arc::new(GpuTrack::with_extras(
-                        &self.device,
-                        &self.queue,
-                        &self.renderer,
-                        t.id,
-                        &t.waveform.levels,
-                        t.waveform.bins_per_second,
-                        Extras {
-                            vocals: vocals.as_deref().map_or(&[], |v| v.as_slice()),
-                            vocal_rate,
-                            stems: stems.as_deref().map_or(&[], |s| s.levels.as_slice()),
-                            stem_rate: stem_levels::RATE,
-                            stem_colors: stems.as_deref().map_or(&[], |s| s.colors.as_slice()),
-                            stem_roles: stems.as_deref().map_or(&[], |s| s.roles.as_slice()),
-                        },
-                    )),
-                    t.waveform.clone(),
-                    vocals.clone(),
-                    stems.clone(),
-                )),
-            };
-            self.tracks[d] = gpu_track.clone();
-            let gpu_track = gpu_track.map(|(g, ..)| g);
-            let (play_seconds, speed) = clocks[d];
-            self.moving |= track.is_some() && speed != 0.0;
-            // A slip's silent playhead runs on even while the deck is paused.
-            self.moving |= track.is_some() && decks.0[d].slip_position.get() >= 0.0;
-            let phrases = match track {
-                Some(t) if show_phrases || show_flags => self.phrases(d, t),
-                _ => Vec::new(),
-            };
-            // The phase meter: this deck against the leading deck.
-            let fader = |x: usize| {
-                let h = &decks.0[x];
-                crate::speed(&h.rate, &h.rate_range, &h.rate_dir)
-            };
-            let phase = match (tracks[d].as_ref(), leader) {
-                (Some(_), Some(l)) if l == d => PhaseMeter::Master,
-                (Some(t), Some(l)) => tracks[l]
-                    .as_ref()
-                    .and_then(|r| {
-                        beat_counter::phase((t, play_seconds, fader(d)), (r, clocks[l].0, fader(l)))
-                    })
-                    .map_or(PhaseMeter::None, |p| {
-                        PhaseMeter::Follower(p, decks.0[d].rate_dir.get() < 0.0)
-                    }),
-                _ => PhaseMeter::None,
-            };
-            self.beat_count(app, d, track, play_seconds, speed != 0.0, &phrases, phase);
-            let flags = if show_flags {
-                phrases.clone()
-            } else {
-                Vec::new()
-            };
-            let phrases = if show_phrases { phrases } else { Vec::new() };
-            let frame = track.map(|t| decks.frame(d, t, play_seconds, phrases, zoom));
-            // The jog marker turns with the same smoothed clock as the
-            // waveform, set here as each frame is drawn rather than on the UI
-            // timer, whose ticks beat against the display. A 33 rpm record
-            // turns once every 1.8 s.
-            let spin = (play_seconds / 1.8).rem_euclid(1.0) as f32 * 360.0;
-            let spin = if track.is_some() { spin } else { 0.0 };
-            match d {
-                0 => app.set_spin_1(spin),
-                1 => app.set_spin_2(spin),
-                // Decks 3 and 4 have no jog.
-                _ => {}
-            }
-            // The lyrics under the waveform move with it.
-            let lyrics = app.global::<WaveLyrics>();
-            let at = play_seconds as f32;
-            match d {
-                0 => lyrics.set_now_1(at),
-                1 => lyrics.set_now_2(at),
-                2 => lyrics.set_now_3(at),
-                _ => lyrics.set_now_4(at),
-            }
-            // Decks 3 and 4 show only in 4-Deck.
-            if d >= 2 && !four {
-                continue;
-            }
-            // An instrument deck's notes, for its note roll.
-            let held = (decks.0[d].live_input.get().round() == INSTRUMENT_INPUT)
-                .then(|| self.instrument.held());
-            if let (Some(_), Some(traces)) = (held, self.live.as_mut()) {
-                traces.set_scale(d, self.scale_mask.get().round() as u16);
-            }
-            let window = live[d]
-                .then(|| {
-                    let color = DECK_COLORS[d];
-                    self.live
-                        .as_mut()
-                        .and_then(|t| t.window(d, now, held, color))
-                })
-                .flatten();
-            // A Groove Box deck's step lanes, in place of a note roll.
-            let window = window.map(|mut w| {
-                if let (true, Some(steps)) = (groove[d], self.steps.as_mut()) {
-                    let state = self.grooves[d].state();
-                    let start = w.clock - w.play_seconds;
-                    let ahead = VISIBLE_SECONDS * (1.0 - wave_look::needle() as f64);
-                    w.lanes = Some(steps.lanes(d, &state, start, w.clock, ahead, DECK_COLORS[d]));
-                }
-                w
-            });
-            // Or an instrument deck's knobs as macro lanes, where its switch
-            // is on (2-Deck Basic only).
-            let page = (held.is_some() && !groove[d] && !four)
-                .then(|| app.global::<InstrumentsUi>().get_knob_page().max(0) as usize)
-                .filter(|_| macros_shown.row_data(d).unwrap_or(false));
-            let window = match (window, page) {
-                (Some(mut w), Some(page)) => {
-                    let values = self.knobs.values(page);
-                    self.macros.note(d, page, w.clock, values);
-                    let start = w.clock - w.play_seconds;
-                    let back = VISIBLE_SECONDS * wave_look::needle() as f64;
-                    let (lanes, moved) = self.macros.lanes(d, start, w.clock, back, DECK_COLORS[d]);
-                    if moved != self.knobs_moved {
-                        self.knobs_moved = moved;
-                        let model = VecModel::from(moved.to_vec());
-                        app.global::<MacroLanes>().set_moved(ModelRc::new(model));
-                    }
-                    w.lanes = Some(lanes);
-                    Some(w)
-                }
-                (window, _) => {
-                    self.macros.clear(d);
-                    window
-                }
-            };
-            self.scrolling[d].set_live(window.is_some());
-            // Grid edit mode (Prep's deck 1 always), while the grid is unlocked.
-            let prep_deck = prep_shown && d == 0;
-            let h = &decks.0[d];
-            let grid_edit = (h.beats_edit.get_bool() || prep_deck) && !h.bpmlock.get_bool();
-            self.scrolling[d].set_grid_edit(grid_edit);
-            if window.is_none() {
-                self.scrolling[d].set_lanes(None);
-            }
-            if let Some(w) = window {
-                let leader = leader.map(|l| (l, clocks[l].0));
-                self.draw_live(d, w, leader, show_flags, tracks, decks, scale);
-                continue;
-            }
-            // The overview's phrase bar, or the scrolling waveform's flags.
-            // With the scrolling waveform's tempo labels, where they show.
-            let tempos = match track {
-                Some(t) if wave_look::tempo_labels() => self.tempos(d, t, grid_edit),
-                _ => Arc::from([]),
-            };
-            let scrolling_frame = frame.as_ref().map(|f| Frame {
-                phrases: flags,
-                tempos: tempo_labels_near(&tempos, f, f.visible_seconds, grid_edit),
-                ..f.clone()
-            });
-            // Size follows gain sizes the large waveform only: the overview
-            // keeps its height.
-            let overview_frame = frame.as_ref().map(|f| Frame {
-                gain: 1.0,
-                // Not on the Player's scrubber, nor while editing.
-                tempos: if grid_edit || player {
-                    Vec::new()
-                } else {
-                    tempo_labels_near(&tempos, f, f64::INFINITY, false)
-                },
-                ..f.clone()
-            });
-            // The decoded audio, for the real wave up close.
-            let audio = track.and_then(|t| t.audio.as_ref());
-            let samples = match (audio, &self.samples[d]) {
-                (Some(a), Some(s)) if Arc::ptr_eq(a, s.audio()) => Some(s.clone()),
-                (Some(a), _) => Some(wave_samples::DeckSamples::new(a.clone())),
-                (None, _) => None,
-            };
-            self.samples[d] = samples.clone();
-            self.scrolling[d].set_samples(samples.map(|s| s as Arc<dyn opendj_waveform::Samples>));
-            for (view, frame) in [
-                (&mut self.scrolling[d], scrolling_frame.as_ref()),
-                (&mut self.overview[d], overview_frame.as_ref()),
-            ] {
-                view.set_track(&self.device, &self.renderer, gpu_track.as_ref());
-                view.render(&self.device, &self.queue, &self.renderer, frame, scale);
-            }
-        }
-        if changed {
-            let img = |v: &WaveformView| {
-                slint::Image::try_from(v.texture()).expect("import waveform texture")
-            };
-            app.set_waveform_1(img(&self.scrolling[0]));
-            app.set_waveform_2(img(&self.scrolling[1]));
-            app.set_waveform_3(img(&self.scrolling[2]));
-            app.set_waveform_4(img(&self.scrolling[3]));
-            app.set_overview_1(img(&self.overview[0]));
-            app.set_overview_2(img(&self.overview[1]));
-            app.set_overview_3(img(&self.overview[2]));
-            app.set_overview_4(img(&self.overview[3]));
-            self.images_set = true;
-        }
-    }
-}
-
-/// What a deck's phase meter shows.
-enum PhaseMeter {
-    /// Nothing to compare with: a muted line.
-    None,
-    /// The deck the others are compared with: a muted line marked MASTER.
-    Master,
-    /// Against the leading deck, and whether its tempo fader speeds up
-    /// going down (so the tempo guide's arrow points down for faster).
-    Follower(beat_counter::Phase, bool),
-}
-
-impl PhaseMeter {
-    fn fill(&self, c: &mut BeatCount) {
-        match *self {
-            PhaseMeter::None => c.phase = 0,
-            PhaseMeter::Master => c.phase = 1,
-            PhaseMeter::Follower(p, down_faster) => {
-                c.phase = 2;
-                c.phase_fine = p.fine as f32;
-                let ms = p.ms.round() as i64;
-                // Only whole beats off read as text; the marker and its
-                // color show the fine offset.
-                c.phase_text = if p.beats != 0 {
-                    format!(
-                        "{:+} {}",
-                        p.beats,
-                        if p.beats.abs() == 1 { "BEAT" } else { "BEATS" }
-                    )
-                    .replace('-', "−")
-                } else {
-                    String::new()
-                }
-                .into();
-                c.phase_tone = if p.beats != 0 || ms.abs() >= 35 {
-                    2
-                } else if ms.abs() >= 10 {
-                    1
-                } else {
-                    0
-                };
-                // Up lights when the fader must go up.
-                c.tempo_arrow = match (p.tempo, down_faster) {
-                    (0, _) => 0,
-                    (t, true) => -t as i32,
-                    (t, false) => t as i32,
-                };
-            }
-        }
-    }
-}
-
-impl Gpu {
-    /// Updates deck `d`'s beat counter from the same smoothed position the
-    /// waveforms are drawn at, so its squares change on the beat.
-    #[allow(clippy::too_many_arguments)]
-    fn beat_count(
-        &mut self,
-        app: &AppWindow,
-        d: usize,
-        track: Option<&Arc<Track>>,
-        seconds: f64,
-        playing: bool,
-        drawn: &Phrases,
-        phase: PhaseMeter,
-    ) {
-        let global = app.global::<BeatCounter>();
-        let mode = global.get_mode();
-        let count = match track {
-            Some(t) if mode != beat_counter::MODE_OFF => {
-                // The overview's phrases, found even while it hides them.
-                let phrases = if mode != beat_counter::MODE_PHRASES {
-                    Vec::new()
-                } else if drawn.is_empty() {
-                    self.phrases(d, t)
-                } else {
-                    drawn.clone()
-                };
-                beat_counter::count(t, seconds, &phrases)
-            }
-            _ => None,
-        };
-        let mut shown = match count {
-            None => BeatCount::default(),
-            Some(c) => BeatCount {
-                shown: true,
-                playing,
-                beat: c.beat as i32,
-                bar: c.bar_in_group as i32,
-                last_bar: c.bars_left == 1,
-                label: c.label().into(),
-                countdown: c.countdown().into(),
-                next_color: c
-                    .next
-                    .map_or(slint::Color::from_rgb_u8(0x9e, 0x9e, 0xa3), |k| {
-                        slint::Color::from_argb_encoded(0xff00_0000 | beat_counter::kind_color(k))
-                    }),
-                kind_name: c.kind.map_or("BEAT", beat_counter::kind_name).into(),
-                has_kind: c.kind.is_some(),
-                kind_color: c.kind.map_or(slint::Color::default(), |k| {
-                    slint::Color::from_argb_encoded(0xff00_0000 | beat_counter::kind_color(k))
-                }),
-                ..Default::default()
-            },
-        };
-        phase.fill(&mut shown);
-        let model = global.get_decks();
-        if model.row_data(d).as_ref() != Some(&shown) {
-            model.set_row_data(d, shown);
-        }
-    }
-
-    /// Deck `d`'s phrases for the waveforms, found once per track: the
-    /// library's until its waveform is ready, then found from the waveform
-    /// and the grid as they are now.
-    /// Deck `d`'s tempo labels for `t`, every marker while `editing`;
-    /// picked again when the track or editing changes.
-    fn tempos(&mut self, d: usize, t: &Arc<Track>, editing: bool) -> TempoLabels {
-        match &self.tempos[d] {
-            Some((cached, e, l)) if Arc::ptr_eq(cached, t) && *e == editing => l.clone(),
-            _ => {
-                let l: TempoLabels = t.grid.tempo_labels(t.duration, editing).into();
-                self.tempos[d] = Some((t.clone(), editing, l.clone()));
-                l
-            }
-        }
-    }
-
-    fn phrases(&mut self, d: usize, t: &Arc<Track>) -> Phrases {
-        match &self.phrases[d] {
-            Some((cached, p)) if Arc::ptr_eq(cached, t) => p.clone(),
-            _ => {
-                let p = beat_counter::track_phrases(t);
-                self.phrases[d] = Some((t.clone(), p.clone()));
-                p
-            }
-        }
-    }
-}
-
-/// The tempo labels within `reach` seconds of the play position, at most
-/// as many as a waveform draws; to a tenth of a BPM while the grid is
-/// `editing`.
-fn tempo_labels_near(
-    labels: &[(f64, f64)],
-    f: &Frame,
-    reach: f64,
-    editing: bool,
-) -> Vec<TempoLabel> {
-    let (from, to) = (f.play_seconds - reach, f.play_seconds + reach);
-    labels
-        .iter()
-        .filter(|(s, _)| (from..to).contains(s))
-        .take(MAX_TEMPOS)
-        .map(|&(seconds, bpm)| TempoLabel {
-            seconds,
-            bpm,
-            tenths: editing,
-        })
-        .collect()
-}
-
-/// The tooltip for the phrase at `seconds`: its kind, then its length in
-/// bars and where it starts and ends.
-fn phrase_tip(phrases: &Phrases, track: &Track, seconds: f64) -> Option<PhraseTip> {
-    let i = phrases.iter().rposition(|(start, _)| *start <= seconds)?;
-    let (start, kind) = phrases[i];
-    let end = phrases.get(i + 1).map_or(track.duration, |(s, _)| *s);
-    let title = match kind {
-        PhraseKind::Intro => "INTRO",
-        PhraseKind::Build => "BUILD-UP",
-        PhraseKind::Drop => "DROP",
-        PhraseKind::Breakdown => "BREAKDOWN",
-        PhraseKind::Outro => "OUTRO",
-        PhraseKind::Chorus => "CHORUS",
-        PhraseKind::Verse => "VERSE",
-    };
-    let mmss = |s: f64| {
-        let s = s.max(0.0).round() as u64;
-        format!("{}:{:02}", s / 60, s % 60)
-    };
-    let range = format!("{} – {}", mmss(start), mmss(end));
-    let bars = phrase_bars(track, start, end);
-    let body = if track.bpm > 0.0 && bars >= 1.0 {
-        format!("{bars} bars · {range}")
-    } else {
-        range
-    };
-    Some(PhraseTip {
-        title: title.into(),
-        body: body.into(),
-    })
-}
-
-/// How many bars a phrase from `start` to `end` (seconds) spans, counted
-/// on the track's grid from bar 1: the first phrase starts at 0:00, so the
-/// beats before bar 1's line (a pickup) don't make it a bar longer.
-fn phrase_bars(track: &Track, start: f64, end: f64) -> f64 {
-    if track.bpm <= 0.0 {
-        return 0.0;
-    }
-    let bar_one = (track.beat_at(0.0) / 4.0 - 1e-6).ceil() * 4.0;
-    let from = track.beat_at(start).max(bar_one);
-    ((track.beat_at(end) - from) / 4.0).round().max(0.0)
-}
-
-/// Where a track's grid came from, as the grid menu says it.
-fn grid_source(from: &str) -> String {
-    match from {
-        "" | "analysis" => "Detected".into(),
-        "user" => "Edited".into(),
-        "vdj" | "virtualdj" => "From VirtualDJ".into(),
-        "mixxx" => "From Mixxx".into(),
-        app => format!("From {app}"),
-    }
-}
-
-use beat_counter::first_bar_beat;
-
-/// What the deck headers' beat counter shows, as Settings › Decks keeps it.
-pub fn beat_counter_mode() -> i32 {
-    settings::number("beat_counter", beat_counter::MODE_PHRASES as f64).clamp(0.0, 2.0) as i32
-}
-
-/// A loop length in beats, as the loop box shows it: 4, 2.5 or 1/8.
-fn loop_label(beats: f64) -> SharedString {
-    if beats >= 1.0 {
-        format!("{}", (beats * 100.0).round() / 100.0)
-    } else {
-        format!("1/{}", (1.0 / beats).round())
-    }
-    .into()
-}
-
 /// File › Export › Mixcloud…: makes the mixed set picked in the list into a
 /// Mixcloud MP3 with its tracklist (see `browser::mix_export`). Says so if
 /// no mixed set is picked. For any menu that offers it.
 pub(crate) fn export_mixcloud(app: &AppWindow) {
     app.global::<FilesUi>()
         .invoke_export_mixcloud(app.get_current_track());
-}
-
-/// Path commands for the instrument's scope in a 128 by 32 box: its
-/// outline, along each bin's highest sample and back along the lowest.
-fn scope_path(bins: &[(f32, f32)]) -> String {
-    use std::fmt::Write;
-    let y = |v: f32| 16.0 - 15.0 * v.clamp(-1.0, 1.0);
-    let last = bins.len().saturating_sub(1).max(1) as f32;
-    let x = |i: usize| i as f32 * 128.0 / last;
-    let mut out = String::with_capacity(bins.len() * 28);
-    for (i, &(_, hi)) in bins.iter().enumerate() {
-        let _ = write!(
-            out,
-            "{} {:.1} {:.1} ",
-            if i == 0 { 'M' } else { 'L' },
-            x(i),
-            y(hi)
-        );
-    }
-    for (i, &(lo, _)) in bins.iter().enumerate().rev() {
-        let _ = write!(out, "L {:.1} {:.1} ", x(i), y(lo));
-    }
-    out.push('Z');
-    out
-}
-
-/// Path commands for the instrument's spectrum in the scope's 128 by 32
-/// box: an area rising from the bottom, low notes on the left.
-fn spectrum_path(bands: &[f32]) -> String {
-    use std::fmt::Write;
-    let last = bands.len().saturating_sub(1).max(1) as f32;
-    let mut out = String::with_capacity(bands.len() * 16 + 16);
-    out.push_str("M 0 32 ");
-    for (i, &v) in bands.iter().enumerate() {
-        let _ = write!(
-            out,
-            "L {:.1} {:.1} ",
-            i as f32 * 128.0 / last,
-            32.0 - 31.0 * v.clamp(0.0, 1.0)
-        );
-    }
-    out.push_str("L 128 32 Z");
-    out
 }
 
 #[cfg(test)]
@@ -3922,5 +3176,17 @@ mod output_device_tests {
         );
         move_to_device(&mut s, 0, "MacBook Pro Speakers", 2);
         assert_eq!(s.routes[0], route(Role::Master, "MacBook Pro Speakers", 0));
+    }
+}
+
+/// The UI timer's work, once it is set up.
+type UiTick = Rc<RefCell<Option<Box<dyn FnMut()>>>>;
+
+fn run_ui_tick(tick: &UiTick) {
+    // Never into itself: a frame drawn from inside the tick waits for the next.
+    if let Ok(mut tick) = tick.try_borrow_mut() {
+        if let Some(tick) = tick.as_mut() {
+            tick();
+        }
     }
 }

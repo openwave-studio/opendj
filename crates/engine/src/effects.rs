@@ -28,7 +28,7 @@ use crate::inputs::{input_group, MICROPHONE, NUM_INPUTS};
 use crate::tap_tempo::{tap_time, TapTempo};
 
 /// Mixxx's built-in effects that this engine implements, in `loaded_effect` order.
-pub const AVAILABLE_EFFECTS: [&str; 22] = [
+pub const AVAILABLE_EFFECTS: [&str; 23] = [
     "Echo",
     "Reverb",
     "Filter",
@@ -51,6 +51,7 @@ pub const AVAILABLE_EFFECTS: [&str; 22] = [
     "Ducker",
     "Rhythm",
     "Solo",
+    "Resonator",
 ];
 
 /// The built-in effects' `loaded_effect` numbers in the order the effect
@@ -58,8 +59,8 @@ pub const AVAILABLE_EFFECTS: [&str; 22] = [
 /// distortion, rhythm), then A to Z. `next_effect`, `prev_effect` and
 /// `effect_selector` step through them in this order, then through the
 /// plugins; the numbers themselves never change.
-pub const EFFECT_MENU_ORDER: [usize; 22] = [
-    1, 9, 18, 12, 19, 16, 17, 2, 3, 15, 22, 14, 4, 6, 5, 13, 11, 20, 10, 7, 21, 8,
+pub const EFFECT_MENU_ORDER: [usize; 23] = [
+    1, 9, 18, 12, 19, 16, 23, 17, 2, 3, 15, 22, 14, 4, 6, 5, 13, 11, 20, 10, 7, 21, 8,
 ];
 
 /// The effect `step` places from `current` in list order, over the built-in
@@ -350,9 +351,10 @@ enum Kind {
     Ducker,
     Rhythm,
     Solo,
+    Resonator,
 }
 
-const KINDS: [Kind; 22] = [
+const KINDS: [Kind; 23] = [
     Kind::Echo,
     Kind::Reverb,
     Kind::Filter,
@@ -375,6 +377,7 @@ const KINDS: [Kind; 22] = [
     Kind::Ducker,
     Kind::Rhythm,
     Kind::Solo,
+    Kind::Resonator,
 ];
 
 impl Kind {
@@ -405,7 +408,8 @@ impl Kind {
             | Kind::Drive
             | Kind::Ladder
             | Kind::Ducker
-            | Kind::Solo => Memory::None,
+            | Kind::Solo
+            | Kind::Resonator => Memory::None,
         }
     }
 }
@@ -416,7 +420,7 @@ struct Manifest {
     defaults: &'static [f64],
 }
 
-const MANIFESTS: [Manifest; 22] = [
+const MANIFESTS: [Manifest; 23] = [
     Manifest {
         names: &["Time", "Feedback", "Ping Pong", "Send"],
         // Time: 1/2 beat.
@@ -512,6 +516,10 @@ const MANIFESTS: [Manifest; 22] = [
         names: &[],
         defaults: &[],
     },
+    Manifest {
+        names: &["Structure", "Brightness", "Decay", "Send"],
+        defaults: &[0.25, 0.6, 0.5, 1.0],
+    },
 ];
 
 /// The beat switch's range: 1/16 to 64 beats, as powers of two. Each effect
@@ -542,7 +550,8 @@ fn time_parameter(kind: Kind) -> Option<(usize, i32, i32, bool)> {
         | Kind::Drive
         | Kind::Ladder
         | Kind::Hall
-        | Kind::Solo => None,
+        | Kind::Solo
+        | Kind::Resonator => None,
     }
 }
 
@@ -563,7 +572,9 @@ fn beat_limit(kind: Option<Kind>, hi: i32, beat_fx: bool) -> i32 {
 /// at 0 and turning up sweeps its high-pass.
 fn link(kind: Kind, meta: f64) -> [Option<f64>; MAX_PARAMETERS] {
     match kind {
-        Kind::Echo | Kind::Reverb | Kind::Hall | Kind::TapeEcho => [None, None, None, Some(meta)],
+        Kind::Echo | Kind::Reverb | Kind::Hall | Kind::TapeEcho | Kind::Resonator => {
+            [None, None, None, Some(meta)]
+        }
         Kind::Ducker => [Some(meta), None, None, None],
         // Its pattern is the FX bar's slider; Solo has nothing to turn.
         Kind::Rhythm | Kind::Solo => [None; MAX_PARAMETERS],
@@ -1015,6 +1026,9 @@ struct Ctx {
     /// beats, if it has one and the unit follows it (not a tapped tempo).
     /// Gates, LFOs and rolls lock to it.
     beat: Option<f64>,
+    /// The target's key root, 0..12 from C, if it has a key; the Resonator
+    /// tunes to it.
+    tonic: Option<u8>,
 }
 
 /// Phase errors (in cycles) bigger than this are a jump (a seek, a loop, a
@@ -1090,6 +1104,7 @@ struct Instance {
     tape_echo: remix_fx::TapeEcho,
     ducker: remix_fx::Ducker,
     rhythm: remix_fx::Rhythm,
+    resonator: resonator::Resonator,
 }
 
 impl Instance {
@@ -1129,6 +1144,7 @@ impl Instance {
             tape_echo: remix_fx::TapeEcho::new(sample_rate),
             ducker: remix_fx::Ducker::default(),
             rhythm: remix_fx::Rhythm::new(sample_rate),
+            resonator: resonator::Resonator::new(sample_rate),
         }
     }
 
@@ -1229,6 +1245,7 @@ impl Instance {
             Some(Kind::TapeEcho) => self.tape_echo.reset(&mut self.mem),
             Some(Kind::Ducker) => self.ducker = remix_fx::Ducker::default(),
             Some(Kind::Rhythm) => self.rhythm.reset(&mut self.mem),
+            Some(Kind::Resonator) => self.resonator.reset(),
             Some(Kind::Solo) => {}
             None => {}
         }
@@ -1263,6 +1280,7 @@ impl Instance {
             Some(Kind::TapeEcho) => self.tape_echo.prepare(p, ctx),
             Some(Kind::Ducker) => self.ducker.prepare(p, ctx),
             Some(Kind::Rhythm) => self.rhythm.prepare(p, ctx),
+            Some(Kind::Resonator) => self.resonator.prepare(p, ctx),
             Some(Kind::Solo) => {}
             None => {}
         }
@@ -1291,6 +1309,7 @@ impl Instance {
             Some(Kind::TapeEcho) => self.tape_echo.process(&mut self.mem, x),
             Some(Kind::Ducker) => self.ducker.process(x),
             Some(Kind::Rhythm) => self.rhythm.process(&mut self.mem, x),
+            Some(Kind::Resonator) => self.resonator.process(x),
             // Solo keeps its bands and drops the rest (see `process_bands`).
             Some(Kind::Solo) => x,
             None => x,
@@ -1316,6 +1335,8 @@ pub(crate) struct EffectRack {
     /// Each target's beat-grid position at the start of this buffer (see
     /// [`EffectRack::set_beats`]).
     beats: [Option<f64>; TARGETS],
+    /// Each target's key root (see [`EffectRack::set_tonics`]).
+    tonics: [Option<u8>; TARGETS],
     /// Scratch for [`EffectRack::process_blocks`]: a unit's wet signal and
     /// released tails, [`BLOCK`] frames for each of up to [`PARALLEL`]
     /// blocks, made up front.
@@ -1342,15 +1363,23 @@ pub(crate) struct EffectRack {
     to_host: rtrb::Producer<Box<Attached>>,
     link: Option<PluginLink>,
     legacy: LegacyFlanger,
-    /// The Instrument input's plugin, as the plugin host attached it.
+    /// Each instrument's own state, `[Instrument1]` first.
+    instruments: Vec<InstrumentSlot>,
+    /// Host time (µs) the buffer being worked out is heard.
+    heard_at: i64,
+}
+
+/// One instrument input's own state in the rack: its plugin or hardware
+/// synth, its notes on their way through scale, chord and arpeggiator, and
+/// what it shows. One per instrument (see [`crate::inputs::INSTRUMENTS`]).
+struct InstrumentSlot {
+    /// Its plugin, as the plugin host attached it.
     instrument: Option<Box<Attached>>,
     /// A hardware synth playing as the instrument instead of the plugin
     /// (see [`crate::hardware_synth`]).
     hardware: crate::hardware_synth::Out,
     /// The MIDI thread's half of `hardware`'s queues, until it is taken.
     hardware_link: Option<crate::hardware_synth::HardwareLink>,
-    /// Host time (µs) the buffer being worked out is heard.
-    heard_at: i64,
     /// Notes for the instrument, from [`NoteInput`], and those waiting to
     /// reach it (kept while it is late, so no note-off is lost).
     notes: rtrb::Consumer<Midi>,
@@ -1380,13 +1409,99 @@ pub(crate) struct EffectRack {
     scope_pos: usize,
     /// The view shows nothing playing.
     view_clear: bool,
-    /// The instrument's block for this buffer went to its helper (see
+    /// Its block for this buffer went to its helper (see
     /// [`EffectRack::start_instrument`]).
-    instrument_sent: bool,
-    /// Frames in a row the instrument has played silence, untouched: past
+    sent: bool,
+    /// Frames in a row it has played silence, untouched: past
     /// [`SLEEP_AFTER`] seconds it sleeps (no blocks go to it) until a note,
     /// a knob or a deck wakes it.
-    instrument_quiet: usize,
+    quiet: usize,
+}
+
+impl InstrumentSlot {
+    fn new(reg: &ControlRegistry, n: usize) -> Self {
+        let (notes_tx, notes) = rtrb::RingBuffer::new(opendj_plugin_host::shm::MAX_EVENTS);
+        let (hardware, hardware_link) =
+            crate::hardware_synth::Out::new(reg, crate::inputs::instrument_group(n));
+        Self {
+            instrument: None,
+            hardware,
+            hardware_link: Some(hardware_link),
+            notes,
+            notes_waiting: Vec::with_capacity(opendj_plugin_host::shm::MAX_EVENTS),
+            note_input: Some(NoteInput { tx: notes_tx }),
+            scale: Box::default(),
+            arp: Box::default(),
+            latch: crate::latch::Latch::default(),
+            arp_in: Vec::with_capacity(opendj_plugin_host::shm::MAX_EVENTS),
+            scale_mask: 0,
+            scale_root: 0,
+            seq_notes: Vec::with_capacity(opendj_plugin_host::shm::MAX_EVENTS),
+            keys: Vec::with_capacity(opendj_plugin_host::shm::MAX_EVENTS),
+            view: Arc::default(),
+            scope_ring: vec![0.0; WAVE_SAMPLES],
+            scope_pos: 0,
+            view_clear: true,
+            sent: false,
+            quiet: 0,
+        }
+    }
+
+    /// Takes the notes played on keys since the last buffer into `keys`.
+    fn take_keys(&mut self) {
+        while self.keys.len() < self.keys.capacity() {
+            match self.notes.pop() {
+                Ok(n) => self.keys.push(n),
+                Err(_) => break,
+            }
+        }
+    }
+
+    /// Shows `buf` (what the instrument just played) and the notes it
+    /// took in its view; nothing when `buf` is none.
+    fn show(&mut self, buf: Option<&[[f32; 2]]>, held: u128, rate: f32) {
+        let Some(buf) = buf else {
+            if !self.view_clear {
+                self.view_clear = true;
+                self.view.set_held(0);
+                self.scope_ring.fill(0.0);
+                for v in self.view.scope.iter().chain(self.view.wave.iter()) {
+                    v.store(0, Ordering::Relaxed);
+                }
+            }
+            return;
+        };
+        self.view_clear = false;
+        self.view.set_held(held);
+        if !self.view.post() {
+            self.scope_from(buf, rate);
+        }
+    }
+
+    /// Adds `buf` to the scope.
+    fn scope_from(&mut self, buf: &[[f32; 2]], rate: f32) {
+        self.view.rate.store(rate.to_bits(), Ordering::Relaxed);
+        for s in buf {
+            self.scope_ring[self.scope_pos] = 0.5 * (s[0] + s[1]);
+            self.scope_pos = (self.scope_pos + 1) % WAVE_SAMPLES;
+        }
+        let per = SCOPE_SAMPLES / SCOPE_BINS;
+        for b in 0..SCOPE_BINS {
+            let (mut lo, mut hi) = (f32::MAX, f32::MIN);
+            for k in 0..per {
+                let at = self.scope_pos + WAVE_SAMPLES - SCOPE_SAMPLES + b * per + k;
+                let v = self.scope_ring[at % WAVE_SAMPLES];
+                lo = lo.min(v);
+                hi = hi.max(v);
+            }
+            self.view.scope[2 * b].store(lo.to_bits(), Ordering::Relaxed);
+            self.view.scope[2 * b + 1].store(hi.to_bits(), Ordering::Relaxed);
+        }
+        for (i, v) in self.view.wave.iter().enumerate() {
+            let x = self.scope_ring[(self.scope_pos + i) % WAVE_SAMPLES];
+            v.store(x.to_bits(), Ordering::Relaxed);
+        }
+    }
 }
 
 /// Seconds of silence, with no notes held and off any deck, before the
@@ -1402,6 +1517,9 @@ pub const SCOPE_SAMPLES: usize = SCOPE_BINS * 16;
 /// Samples the spectrum looks at: about 170 ms at 48 kHz, so its lowest
 /// bands (6 Hz apart) still tell the bass notes apart.
 pub const WAVE_SAMPLES: usize = 8192;
+/// How far either side of its frequency each point of
+/// [`InstrumentView::spectrum`] reaches: a twelfth of an octave each way.
+const SPECTRUM_SPREAD: f32 = 1.059_463_1;
 
 /// What the instrument plays, written on the audio thread each buffer for
 /// the app to show: the notes held and a scope of its sound.
@@ -1457,53 +1575,16 @@ impl InstrumentView {
             .collect()
     }
 
-    /// The spectrum of [`InstrumentView::wave`] in `bands` bands spaced
-    /// evenly in pitch from 30 Hz to 16 kHz, low first, each 0 (-84 dB or
-    /// quieter) to 1 (full scale). Tilted up 3 dB an octave about 1 kHz,
-    /// as analysers show it, so a mix reads level rather than falling to
-    /// the right.
-    pub fn spectrum(&self, bands: usize) -> Vec<f32> {
-        use rustfft::num_complex::Complex;
-        let wave = self.wave();
-        let n = wave.len();
-        let rate = f32::from_bits(self.rate.load(Ordering::Relaxed)).max(1.0);
-        let mut buf: Vec<Complex<f32>> = wave
-            .iter()
-            .enumerate()
-            .map(|(i, &x)| {
-                let w = 0.5 - 0.5 * (std::f32::consts::TAU * i as f32 / n as f32).cos();
-                Complex::new(x * w, 0.0)
-            })
-            .collect();
-        rustfft::FftPlanner::new()
-            .plan_fft_forward(n)
-            .process(&mut buf);
-        // A full-scale sine through the Hann window peaks at n / 4.
-        let norm = 4.0 / n as f32;
-        let mag: Vec<f32> = buf[..n / 2].iter().map(|c| c.norm() * norm).collect();
-        let (lo, hi) = (30.0f32, 16_000.0f32.min(rate / 2.0));
-        let bin = |f: f32| (f * n as f32 / rate).clamp(1.0, (n / 2 - 2) as f32);
-        (0..bands)
-            .map(|b| {
-                let at = |t: f32| lo * (hi / lo).powf(t / bands as f32);
-                let (f0, f1) = (at(b as f32), at(b as f32 + 1.0));
-                let (a, z) = (bin(f0), bin(f1));
-                // A band narrower than a bin reads the bins about its
-                // middle (interpolated); a wider one its loudest bin.
-                let peak = if z - a < 1.0 {
-                    let c = bin((f0 * f1).sqrt());
-                    let (i, t) = (c.floor() as usize, c.fract());
-                    mag[i] * (1.0 - t) + mag[i + 1] * t
-                } else {
-                    (a.ceil() as usize..=z.floor() as usize)
-                        .map(|k| mag[k])
-                        .fold(0.0, f32::max)
-                };
-                let tilt = 3.0 * ((f0 * f1).sqrt() / 1000.0).log2();
-                let db = 20.0 * peak.max(1e-9).log10() + tilt;
-                ((db + 84.0) / 84.0).clamp(0.0, 1.0)
-            })
-            .collect()
+    /// The spectrum of [`InstrumentView::wave`] at `points` frequencies
+    /// spaced evenly in pitch from 30 Hz to 16 kHz, low first, in dB. Each
+    /// point is the power averaged over about a sixth of an octave around it (never under three FFT bins), so the
+    /// bass harmonics show as rounded hills and the top as one smooth
+    /// slope rather than a spike per bin. Tilted up 3 dB an octave about
+    /// 1 kHz, as analysers show it, so a mix reads level rather than
+    /// falling to the right.
+    pub fn spectrum(&self, points: usize) -> Vec<f32> {
+        let rate = f32::from_bits(self.rate.load(Ordering::Relaxed));
+        spectrum_of(&self.wave(), rate, points)
     }
 
     /// Whether the scope follows the deck after its effects (true) or the
@@ -1520,6 +1601,59 @@ impl InstrumentView {
         self.held[0].store(held as u64, Ordering::Relaxed);
         self.held[1].store((held >> 64) as u64, Ordering::Relaxed);
     }
+}
+
+/// [`InstrumentView::spectrum`] of any `wave` at `rate`.
+pub fn spectrum_of(wave: &[f32], rate: f32, points: usize) -> Vec<f32> {
+    use rustfft::num_complex::Complex;
+    let n = wave.len();
+    let rate = rate.max(1.0);
+    let mut buf: Vec<Complex<f32>> = wave
+        .iter()
+        .enumerate()
+        .map(|(i, &x)| {
+            let w = 0.5 - 0.5 * (std::f32::consts::TAU * i as f32 / n as f32).cos();
+            Complex::new(x * w, 0.0)
+        })
+        .collect();
+    rustfft::FftPlanner::new()
+        .plan_fft_forward(n)
+        .process(&mut buf);
+    // A full-scale sine through the Hann window peaks at n / 4.
+    let norm = 4.0 / n as f32;
+    let power: Vec<f32> = buf[..n / 2]
+        .iter()
+        .map(|c| (c.norm() * norm).powi(2))
+        .collect();
+    let (lo, hi) = (30.0f32, 16_000.0f32.min(rate / 2.0));
+    let hz_per_bin = rate / n as f32;
+    let last = (n / 2 - 1) as f32;
+    let bin = |f: f32| (f / hz_per_bin).clamp(1.0, last);
+    let steps = points.saturating_sub(1).max(1) as f32;
+    (0..points)
+        .map(|p| {
+            let f = lo * (hi / lo).powf(p as f32 / steps);
+            let below = (f * SPECTRUM_SPREAD.recip()).min(f - 1.5 * hz_per_bin);
+            let above = (f * SPECTRUM_SPREAD).max(f + 1.5 * hz_per_bin);
+            // A Gaussian in pitch, falling to a third at the window's edges.
+            let sigma = (above / f).log2() / 1.2;
+            let (mut sum, mut weights) = (0.0f32, 0.0f32);
+            let (first, last) = (
+                bin(below.max(1.0)).floor() as usize,
+                bin(above).ceil() as usize,
+            );
+            for (k, &p) in power.iter().enumerate().take(last + 1).skip(first) {
+                let octaves = ((k as f32 * hz_per_bin).max(1.0) / f).log2() / sigma;
+                let w = (-0.5 * octaves * octaves).exp();
+                sum += w * p;
+                weights += w;
+            }
+            let tilt = 3.0 * (f / 1000.0).log2();
+            // A lone tone's power spreads over the window, so it reads a
+            // little under its level; 3 dB back makes up some of that.
+            10.0 * (2.0 * sum / weights.max(1e-9)).max(1e-12).log10() + tilt
+        })
+        .collect()
 }
 
 /// `held` after the note messages in `notes` (any channel); All Notes Off
@@ -1660,8 +1794,8 @@ pub(crate) struct Attached {
 pub(crate) enum PluginMsg {
     Attach(u16, Box<Attached>),
     Detach(u16),
-    /// The Instrument input's plugin, or none.
-    Instrument(Option<Box<Attached>>),
+    /// Instrument `n`'s plugin (0 for `[Instrument1]`), or none.
+    Instrument(usize, Option<Box<Attached>>),
 }
 
 /// The plugin host's half of the rack's queues: it attaches helpers and
@@ -1696,8 +1830,6 @@ impl EffectRack {
         let (index, n) = instance_indices();
         let (to_engine, from_host) = rtrb::RingBuffer::new(2 * n);
         let (to_host, from_engine) = rtrb::RingBuffer::new(2 * n);
-        let (notes_tx, notes) = rtrb::RingBuffer::new(opendj_plugin_host::shm::MAX_EVENTS);
-        let (hardware, hardware_link) = crate::hardware_synth::Out::new(reg);
         let units: [UnitControls; NUM_EFFECT_UNITS] =
             std::array::from_fn(|u| UnitControls::create(reg, u));
         reg.indicator("[Master]", "num_effectsavailable", KINDS.len() as f64)
@@ -1717,6 +1849,7 @@ impl EffectRack {
             index,
             active: [[false; TARGETS]; NUM_EFFECT_UNITS],
             beats: [None; TARGETS],
+            tonics: [None; TARGETS],
             wet: vec![[0.0; 2]; BLOCK * PARALLEL],
             tails: vec![[0.0; 2]; BLOCK * PARALLEL],
             rest: vec![[0.0; 2]; BLOCK * PARALLEL],
@@ -1742,88 +1875,25 @@ impl EffectRack {
                 from_engine,
             }),
             legacy: LegacyFlanger::create(reg),
-            instrument: None,
-            hardware,
-            hardware_link: Some(hardware_link),
+            instruments: (0..crate::inputs::NUM_INSTRUMENTS)
+                .map(|n| InstrumentSlot::new(reg, n))
+                .collect(),
             heard_at: 0,
-            notes,
-            notes_waiting: Vec::with_capacity(opendj_plugin_host::shm::MAX_EVENTS),
-            note_input: Some(NoteInput { tx: notes_tx }),
-            scale: Box::default(),
-            arp: Box::default(),
-            latch: crate::latch::Latch::default(),
-            arp_in: Vec::with_capacity(opendj_plugin_host::shm::MAX_EVENTS),
-            scale_mask: 0,
-            scale_root: 0,
-            seq_notes: Vec::with_capacity(opendj_plugin_host::shm::MAX_EVENTS),
-            keys: Vec::with_capacity(opendj_plugin_host::shm::MAX_EVENTS),
-            view: Arc::default(),
-            scope_ring: vec![0.0; WAVE_SAMPLES],
-            scope_pos: 0,
-            view_clear: true,
-            instrument_sent: false,
-            instrument_quiet: 0,
         }
     }
 
-    /// What the instrument plays, for its deck to show.
-    pub(crate) fn instrument_view(&self) -> Arc<InstrumentView> {
-        self.view.clone()
+    /// What instrument `n` plays, for its deck to show.
+    pub(crate) fn instrument_view(&self, n: usize) -> Arc<InstrumentView> {
+        self.instruments[n].view.clone()
     }
 
-    /// Shows `buf` (what the instrument just played) and the notes it
-    /// took in the instrument's view; nothing when `buf` is none.
-    fn show_instrument(&mut self, buf: Option<&[[f32; 2]]>, held: u128) {
-        let Some(buf) = buf else {
-            if !self.view_clear {
-                self.view_clear = true;
-                self.view.set_held(0);
-                self.scope_ring.fill(0.0);
-                for v in self.view.scope.iter().chain(self.view.wave.iter()) {
-                    v.store(0, Ordering::Relaxed);
-                }
-            }
-            return;
-        };
-        self.view_clear = false;
-        self.view.set_held(held);
-        if !self.view.post() {
-            self.scope_from(buf);
-        }
-    }
-
-    /// Shows the deck playing the instrument after its effects in the
+    /// Shows the deck playing instrument `n` after its effects in its
     /// scope, while it follows that ([`InstrumentView::set_post`]).
-    pub(crate) fn show_instrument_deck(&mut self, buf: &[[f32; 2]]) {
-        if self.view.post() && !self.view_clear {
-            self.scope_from(buf);
-        }
-    }
-
-    /// Adds `buf` to the scope.
-    fn scope_from(&mut self, buf: &[[f32; 2]]) {
-        self.view
-            .rate
-            .store(self.sample_rate.to_bits(), Ordering::Relaxed);
-        for s in buf {
-            self.scope_ring[self.scope_pos] = 0.5 * (s[0] + s[1]);
-            self.scope_pos = (self.scope_pos + 1) % WAVE_SAMPLES;
-        }
-        let per = SCOPE_SAMPLES / SCOPE_BINS;
-        for b in 0..SCOPE_BINS {
-            let (mut lo, mut hi) = (f32::MAX, f32::MIN);
-            for k in 0..per {
-                let at = self.scope_pos + WAVE_SAMPLES - SCOPE_SAMPLES + b * per + k;
-                let v = self.scope_ring[at % WAVE_SAMPLES];
-                lo = lo.min(v);
-                hi = hi.max(v);
-            }
-            self.view.scope[2 * b].store(lo.to_bits(), Ordering::Relaxed);
-            self.view.scope[2 * b + 1].store(hi.to_bits(), Ordering::Relaxed);
-        }
-        for (i, v) in self.view.wave.iter().enumerate() {
-            let x = self.scope_ring[(self.scope_pos + i) % WAVE_SAMPLES];
-            v.store(x.to_bits(), Ordering::Relaxed);
+    pub(crate) fn show_instrument_deck(&mut self, n: usize, buf: &[[f32; 2]]) {
+        let rate = self.sample_rate;
+        let i = &mut self.instruments[n];
+        if i.view.post() && !i.view_clear {
+            i.scope_from(buf, rate);
         }
     }
 
@@ -1832,6 +1902,12 @@ impl EffectRack {
     /// (no track, no tempo, the inputs); those targets' effects run free.
     pub(crate) fn set_beats(&mut self, beats: [Option<f64>; TARGETS]) {
         self.beats = beats;
+    }
+
+    /// Each target's key root, 0..12 from C, as it plays now (`None` for a
+    /// target with no key). The Resonator tunes to it.
+    pub(crate) fn set_tonics(&mut self, tonics: [Option<u8>; TARGETS]) {
+        self.tonics = tonics;
     }
 
     /// Bytes of delay memory the rack holds, lent out or not.
@@ -1849,235 +1925,243 @@ impl EffectRack {
         (pooled + lent) * std::mem::size_of::<f32>()
     }
 
-    /// Where notes for the instrument come in, once.
-    pub(crate) fn take_note_input(&mut self) -> Option<NoteInput> {
-        self.note_input.take()
+    /// Where notes for instrument `n` come in, once.
+    pub(crate) fn take_note_input(&mut self, n: usize) -> Option<NoteInput> {
+        self.instruments[n].note_input.take()
     }
 
-    /// Queues a note for the instrument from the audio thread itself (the
-    /// Instrument input's pads).
-    pub(crate) fn queue_note(&mut self, data: [u8; 3]) {
+    /// Queues a note for instrument `n` from the audio thread itself (its
+    /// input's pads).
+    pub(crate) fn queue_note(&mut self, n: usize, data: [u8; 3]) {
         // In with the keys, so the arpeggiator, HOLD and the sequencer's
         // REC take it too.
-        if self.keys.len() < self.keys.capacity() {
-            self.keys.push(Midi { frame: 0, data });
+        let i = &mut self.instruments[n];
+        if i.keys.len() < i.keys.capacity() {
+            i.keys.push(Midi { frame: 0, data });
         }
     }
 
-    /// Takes the notes played on keys since the last buffer into `keys`.
-    fn take_keys(&mut self) {
-        while self.keys.len() < self.keys.capacity() {
-            match self.notes.pop() {
-                Ok(n) => self.keys.push(n),
-                Err(_) => break,
-            }
-        }
-    }
-
-    /// The scale notes for the instrument move to from now on: a bit per
+    /// The scale notes for instrument `n` move to from now on: a bit per
     /// pitch class from C, 0 for none (see [`crate::scale`]).
     /// `root` is the scale's root, 0 to 11 from C.
-    pub(crate) fn set_scale(&mut self, mask: u16, root: u8) {
-        self.scale_mask = mask;
-        self.scale_root = root;
+    pub(crate) fn set_scale(&mut self, n: usize, mask: u16, root: u8) {
+        let i = &mut self.instruments[n];
+        i.scale_mask = mask;
+        i.scale_root = root;
     }
 
-    /// Runs the step sequencer over this buffer of `frames`, on `target`'s
-    /// beat: its notes go in with the keys' in
+    /// Runs instrument `n`'s step sequencer over this buffer of `frames`,
+    /// on `target`'s beat: its notes go in with the keys' in
     /// [`EffectRack::start_instrument`].
-    pub(crate) fn sequence(&mut self, seq: &mut crate::seq::Seq, frames: usize, target: usize) {
-        self.take_keys();
+    pub(crate) fn sequence(
+        &mut self,
+        n: usize,
+        seq: &mut crate::seq::Seq,
+        frames: usize,
+        target: usize,
+    ) {
+        let transport = self.note_transport(n, target);
+        let rate = self.sample_rate;
+        let i = &mut self.instruments[n];
+        i.take_keys();
         seq.process(
             frames,
-            self.sample_rate,
-            self.note_transport(target),
-            self.scale_root,
-            self.scale_mask,
-            &self.keys,
-            &mut self.seq_notes,
+            rate,
+            transport,
+            i.scale_root,
+            i.scale_mask,
+            &i.keys,
+            &mut i.seq_notes,
         );
     }
 
-    /// The chord each note plays from now on (see [`crate::scale::chord`]),
-    /// and whether the next chord held is learned as `shape`.
-    pub(crate) fn set_chord(&mut self, mode: u8, shape: u32, learn: bool) {
-        self.scale.set_chord(mode, shape, learn);
+    /// The chord each of instrument `n`'s notes plays from now on (see
+    /// [`crate::scale::chord`]), and whether the next chord held is learned
+    /// as `shape`.
+    pub(crate) fn set_chord(&mut self, n: usize, mode: u8, shape: u32, learn: bool) {
+        self.instruments[n].scale.set_chord(mode, shape, learn);
     }
 
     pub(crate) fn sample_rate(&self) -> f32 {
         self.sample_rate
     }
 
-    /// How chords strum and what keys outside the scale do, from now on.
-    pub(crate) fn set_feel(&mut self, feel: crate::scale::Feel) {
-        self.scale.set_feel(feel);
+    /// How instrument `n`'s chords strum and what keys outside the scale
+    /// do, from now on.
+    pub(crate) fn set_feel(&mut self, n: usize, feel: crate::scale::Feel) {
+        self.instruments[n].scale.set_feel(feel);
     }
 
-    /// The arpeggiator's settings from now on. Its `hold` is the
+    /// Instrument `n`'s arpeggiator settings from now on. Its `hold` is the
     /// instrument's HOLD: the arpeggiator's own while it is on, otherwise
     /// [`crate::latch`] keeps the notes played sounding.
-    pub(crate) fn set_arp(&mut self, settings: crate::arp::ArpSettings) {
+    pub(crate) fn set_arp(&mut self, n: usize, settings: crate::arp::ArpSettings) {
+        let i = &mut self.instruments[n];
         if settings.on {
             // The arpeggiator ends every note as it starts.
-            self.latch.forget();
-            self.latch.set(false, &mut self.notes_waiting);
+            i.latch.forget();
+            i.latch.set(false, &mut i.notes_waiting);
         } else {
-            self.latch.set(settings.hold, &mut self.notes_waiting);
+            i.latch.set(settings.hold, &mut i.notes_waiting);
         }
-        self.arp.set(settings, &mut self.notes_waiting);
+        i.arp.set(settings, &mut i.notes_waiting);
     }
 
-    /// The chord just learned, once.
-    pub(crate) fn take_learned_chord(&mut self) -> Option<u32> {
-        self.scale.take_learned()
+    /// The chord instrument `n` just learned, once.
+    pub(crate) fn take_learned_chord(&mut self, n: usize) -> Option<u32> {
+        self.instruments[n].scale.take_learned()
     }
 
-    pub(crate) fn has_instrument(&self) -> bool {
-        self.instrument.is_some() || self.hardware.active()
+    pub(crate) fn has_instrument(&self, n: usize) -> bool {
+        let i = &self.instruments[n];
+        i.instrument.is_some() || i.hardware.active()
     }
 
-    /// A hardware synth plays as the instrument: its sound is the
-    /// Instrument input's audio input, not a plugin's.
-    pub(crate) fn plays_hardware(&self) -> bool {
-        self.hardware.active()
+    /// A hardware synth plays as instrument `n`: its sound is the
+    /// instrument input's audio input, not a plugin's.
+    pub(crate) fn plays_hardware(&self, n: usize) -> bool {
+        self.instruments[n].hardware.active()
     }
 
-    /// The MIDI thread's half of the hardware synth's queues, once.
-    pub(crate) fn take_hardware_link(&mut self) -> Option<crate::hardware_synth::HardwareLink> {
-        self.hardware_link.take()
+    /// The MIDI thread's half of each instrument's hardware synth queues,
+    /// once.
+    pub(crate) fn take_hardware_links(
+        &mut self,
+    ) -> Option<Vec<crate::hardware_synth::HardwareLink>> {
+        self.instruments
+            .iter_mut()
+            .map(|i| i.hardware_link.take())
+            .collect()
     }
 
     /// Host time (µs) the buffer about to be worked out is heard, for the
-    /// hardware synth's notes.
+    /// hardware synths' notes.
     pub(crate) fn set_heard_at(&mut self, heard_at: i64) {
         self.heard_at = heard_at;
     }
 
-    /// The transport the step sequencer and arpeggiator of the instrument
+    /// The transport instrument `n`'s step sequencer and arpeggiator
     /// follow: `target`'s, but ahead by a hardware synth's latency, so its
     /// notes go out early and are heard on the beat.
-    fn note_transport(&self, target: usize) -> Transport {
+    fn note_transport(&self, n: usize, target: usize) -> Transport {
         let mut t = self.transport[target];
-        let ahead = self.hardware.ahead();
+        let ahead = self.instruments[n].hardware.ahead();
         if ahead > 0.0 && t.bpm.is_finite() && t.bpm > 0.0 {
             t.beat += ahead * t.bpm / 60.0;
         }
         t
     }
 
-    /// The first half of playing the instrument: takes the notes that came
+    /// The first half of playing instrument `n`: takes the notes that came
     /// in and hands the plugin its block of `frames`, at the tempo of
     /// `target`, without waiting for it. [`EffectRack::finish_instrument`]
     /// picks the sound up later in the buffer, so the plugin works while
-    /// the decks are worked out. `params` are its knobs (see
+    /// the decks are worked out, beside the other instruments' plugins.
+    /// `params` are its knobs (see
     /// [`crate::inputs::INSTRUMENT_PARAMETERS`]). While it is silent, holds
     /// no notes, gets none and is on no deck (`on_deck`) it sleeps: no block
     /// goes to it at all.
     pub(crate) fn start_instrument(
         &mut self,
+        n: usize,
         frames: usize,
         target: usize,
         params: &[f32],
         on_deck: bool,
     ) {
-        self.instrument_sent = false;
-        let cap = self.arp_in.capacity();
-        self.take_keys();
-        for &n in self.keys.iter().chain(&self.seq_notes) {
-            if self.arp_in.len() < cap {
-                self.scale.map(n, self.scale_mask, &mut self.arp_in);
+        let transport = self.note_transport(n, target);
+        let (rate, heard_at, block_start) = (self.sample_rate, self.heard_at, self.block_start);
+        let t = self.transport[target];
+        let i = &mut self.instruments[n];
+        i.sent = false;
+        let cap = i.arp_in.capacity();
+        i.take_keys();
+        for &note in i.keys.iter().chain(&i.seq_notes) {
+            if i.arp_in.len() < cap {
+                i.scale.map(note, i.scale_mask, &mut i.arp_in);
             }
         }
-        self.scale.flush(frames, &mut self.arp_in);
-        self.keys.clear();
-        self.seq_notes.clear();
-        if self.arp.is_on() {
-            self.arp.process(
-                &self.arp_in,
-                frames,
-                self.sample_rate,
-                self.note_transport(target),
-                &mut self.notes_waiting,
-            );
+        i.scale.flush(frames, &mut i.arp_in);
+        i.keys.clear();
+        i.seq_notes.clear();
+        if i.arp.is_on() {
+            i.arp
+                .process(&i.arp_in, frames, rate, transport, &mut i.notes_waiting);
         } else {
-            self.latch.process(&self.arp_in, &mut self.notes_waiting);
+            i.latch.process(&i.arp_in, &mut i.notes_waiting);
         }
-        self.arp_in.clear();
+        i.arp_in.clear();
         // Keys come at the buffer's start, the sequencer's and the
         // arpeggiator's notes on their steps: the plugin takes them in order.
-        sort_by_frame(&mut self.notes_waiting);
-        if self.hardware.active() {
-            let t = self.transport[target];
+        sort_by_frame(&mut i.notes_waiting);
+        if i.hardware.active() {
             let tempo = if t.playing && t.bpm.is_finite() {
                 t.bpm
             } else {
                 0.0
             };
-            self.hardware.publish(self.heard_at, t.beat, tempo);
-            self.hardware
-                .send(self.heard_at, self.sample_rate, params, &self.notes_waiting);
+            i.hardware.publish(heard_at, t.beat, tempo);
+            i.hardware.send(heard_at, rate, params, &i.notes_waiting);
             return;
         }
-        let Some(a) = self.instrument.as_deref_mut() else {
-            self.notes_waiting.clear();
+        let Some(a) = i.instrument.as_deref_mut() else {
+            i.notes_waiting.clear();
             return;
         };
         let turned = a.send_params(params);
-        let busy = on_deck || turned || !self.notes_waiting.is_empty() || self.view.held() != 0;
+        let busy = on_deck || turned || !i.notes_waiting.is_empty() || i.view.held() != 0;
         if busy {
-            self.instrument_quiet = 0;
+            i.quiet = 0;
         }
-        let asleep = self.instrument_quiet as f32 >= SLEEP_AFTER * self.sample_rate;
-        if asleep || plugin_deadline(self.block_start, frames, self.sample_rate).is_none() {
+        let asleep = i.quiet as f32 >= SLEEP_AFTER * rate;
+        if asleep || plugin_deadline(block_start, frames, rate).is_none() {
             return;
         }
         let [silent, ..] = &mut self.planar;
         silent[..frames].fill(0.0);
-        self.instrument_sent = a
+        i.sent = a
             .conn
-            .send(
-                [&silent[..frames], &silent[..frames]],
-                self.transport[target],
-                &self.notes_waiting,
-            )
+            .send([&silent[..frames], &silent[..frames]], t, &i.notes_waiting)
             .is_ok();
     }
 
-    /// Whether the instrument sleeps: no blocks go to it.
+    /// Whether instrument `n` sleeps: no blocks go to it.
     #[cfg(test)]
-    pub(crate) fn instrument_asleep(&self) -> bool {
-        self.instrument.is_some()
-            && !self.instrument_sent
-            && self.instrument_quiet as f32 >= SLEEP_AFTER * self.sample_rate
+    pub(crate) fn instrument_asleep(&self, n: usize) -> bool {
+        let i = &self.instruments[n];
+        i.instrument.is_some() && !i.sent && i.quiet as f32 >= SLEEP_AFTER * self.sample_rate
     }
 
-    /// The second half for a hardware synth: `buf` holds what came in on
-    /// its input; shows it and the notes it was sent.
-    pub(crate) fn finish_hardware(&mut self, buf: &[[f32; 2]]) {
-        let held = held_after(self.view.held(), &self.notes_waiting);
-        self.notes_waiting.clear();
-        self.show_instrument(Some(buf), held);
+    /// The second half for a hardware synth as instrument `n`: `buf` holds
+    /// what came in on its input; shows it and the notes it was sent.
+    pub(crate) fn finish_hardware(&mut self, n: usize, buf: &[[f32; 2]]) {
+        let rate = self.sample_rate;
+        let i = &mut self.instruments[n];
+        let held = held_after(i.view.held(), &i.notes_waiting);
+        i.notes_waiting.clear();
+        i.show(Some(buf), held, rate);
     }
 
-    /// The second half: the instrument's sound for this buffer into `buf`,
+    /// The second half: instrument `n`'s sound for this buffer into `buf`,
     /// silence without one, while it sleeps or when it is late. True when
     /// it is attached.
-    pub(crate) fn finish_instrument(&mut self, buf: &mut [[f32; 2]]) -> bool {
+    pub(crate) fn finish_instrument(&mut self, n: usize, buf: &mut [[f32; 2]]) -> bool {
         let frames = buf.len();
-        if self.instrument.is_none() {
+        let (rate, block_start) = (self.sample_rate, self.block_start);
+        let i = &mut self.instruments[n];
+        if i.instrument.is_none() {
             buf.fill([0.0; 2]);
-            self.show_instrument(None, 0);
+            i.show(None, 0, rate);
             return false;
         }
-        if !std::mem::take(&mut self.instrument_sent) {
+        if !std::mem::take(&mut i.sent) {
             buf.fill([0.0; 2]);
             return true;
         }
-        let Some(a) = self.instrument.as_deref_mut() else {
+        let Some(a) = i.instrument.as_deref_mut() else {
             return false;
         };
-        let deadline =
-            plugin_deadline(self.block_start, frames, self.sample_rate).unwrap_or_default();
+        let deadline = plugin_deadline(block_start, frames, rate).unwrap_or_default();
         let [_, _, out_l, out_r] = &mut self.planar;
         let out = a
             .conn
@@ -2085,20 +2169,20 @@ impl EffectRack {
         // The helper has this block's notes even when its sound comes too
         // late to play: sending them again would start a note twice, and
         // its one note off would leave the second voice sounding.
-        let held = held_after(self.view.held(), &self.notes_waiting);
-        self.notes_waiting.clear();
+        let held = held_after(i.view.held(), &i.notes_waiting);
+        i.notes_waiting.clear();
         if out.is_wet() {
             let mut peak = 0.0f32;
             for (f, s) in buf.iter_mut().enumerate() {
                 *s = [out_l[f], out_r[f]];
                 peak = peak.max(s[0].abs()).max(s[1].abs());
             }
-            self.instrument_quiet = if peak < SILENCE {
-                self.instrument_quiet.saturating_add(frames)
+            i.quiet = if peak < SILENCE {
+                i.quiet.saturating_add(frames)
             } else {
                 0
             };
-            self.show_instrument(Some(buf), held);
+            i.show(Some(buf), held, rate);
         } else {
             buf.fill([0.0; 2]);
         }
@@ -2122,10 +2206,13 @@ impl EffectRack {
             let (i, new) = match msg {
                 PluginMsg::Attach(i, a) => (i, Some(a)),
                 PluginMsg::Detach(i) => (i, None),
-                PluginMsg::Instrument(a) => {
-                    self.instrument_quiet = 0;
-                    self.instrument_sent = false;
-                    if let Some(old) = std::mem::replace(&mut self.instrument, a) {
+                PluginMsg::Instrument(n, a) => {
+                    let Some(i) = self.instruments.get_mut(n) else {
+                        continue;
+                    };
+                    i.quiet = 0;
+                    i.sent = false;
+                    if let Some(old) = std::mem::replace(&mut i.instrument, a) {
                         let _ = self.to_host.push(old);
                     }
                     continue;
@@ -2154,7 +2241,9 @@ impl EffectRack {
     pub(crate) fn prepare(&mut self, beat_seconds: [f64; TARGETS], now: f64) {
         self.block_start = std::time::Instant::now();
         self.take_plugin_messages();
-        self.hardware.take_changes();
+        for i in &mut self.instruments {
+            i.hardware.take_changes();
+        }
         self.legacy.update(&self.units, &self.slots);
         // `fx_release` lets go of every unit at once, and starts the main
         // mix's brake, spin or cut.
@@ -2261,6 +2350,7 @@ impl EffectRack {
                                 sample_rate: self.sample_rate,
                                 beat_seconds: beat_seconds[t] as f32,
                                 beat: if bpm > 0.0 { None } else { self.beats[t] },
+                                tonic: self.tonics[t],
                             };
                             inst.prepare(&params, ctx);
                             if let Some(a) = self.attached[i as usize].as_deref_mut() {
@@ -3662,6 +3752,74 @@ pub fn color_fx_name(preset: f64) -> &'static str {
 /// middle, in seconds, before the deck stops running it.
 const COLOR_TAIL_SECONDS: f32 = 6.0;
 
+/// One built-in effect on its own, outside the rack, for openDJ Studio's
+/// DJ FX device: a recorded set's deck effects played back as they were.
+/// It fades on and off as a rack slot does, and plays over the whole
+/// signal (no bands).
+pub struct SoloEffect {
+    inst: Instance,
+    loaded: usize,
+    step: f32,
+}
+
+impl SoloEffect {
+    pub fn new(sample_rate: f64) -> Self {
+        Self {
+            inst: Instance::with_memory(sample_rate as f32),
+            loaded: 0,
+            step: fade_step(sample_rate as f32),
+        }
+    }
+
+    /// Once per block: the effect (a `loaded_effect` number, 0 none),
+    /// whether it is on, its parameters as the slot's `parameterK`
+    /// controls hold them, and the beat's length in seconds.
+    pub fn prepare(
+        &mut self,
+        loaded: usize,
+        on: bool,
+        params: &[f32; MAX_PARAMETERS],
+        beat_seconds: f64,
+    ) {
+        if loaded != self.loaded {
+            self.loaded = loaded;
+            self.inst.kind = Kind::from_loaded(loaded as f64);
+            self.inst.reset();
+            self.inst.gain = 0.0;
+        }
+        self.inst.target = if on && self.inst.kind.is_some() {
+            1.0
+        } else {
+            0.0
+        };
+        if self.inst.active() && self.inst.kind.is_some() {
+            let ctx = Ctx {
+                sample_rate: self.inst.rate,
+                beat_seconds: beat_seconds as f32,
+                beat: None,
+                tonic: None,
+            };
+            self.inst.prepare(params, ctx);
+        }
+    }
+
+    /// Whether it sounds (on, or still fading out).
+    pub fn active(&self) -> bool {
+        self.inst.kind.is_some() && (self.inst.gain > 0.0 || self.inst.target > 0.0)
+    }
+
+    #[inline]
+    pub fn process(&mut self, x: [f32; 2]) -> [f32; 2] {
+        if !self.active() {
+            return x;
+        }
+        let g = fade(self.inst.gain, self.inst.target, self.step);
+        self.inst.gain = g;
+        let y = self.inst.process(x);
+        [x[0] + (y[0] - x[0]) * g, x[1] + (y[1] - x[1]) * g]
+    }
+}
+
 /// A deck's Color FX: one bipolar knob, off in the middle. Filter sweeps a
 /// low-pass to the left and a high-pass to the right; Space and Dub Echo send
 /// the sound, filtered the same way but more gently, into a reverb or a
@@ -3750,6 +3908,7 @@ impl ColorFx {
             sample_rate: self.sample_rate,
             beat_seconds: beat_seconds as f32,
             beat: None,
+            tonic: None,
         };
         let p = match preset {
             // Decay, bandwidth, damping, send.
@@ -4076,6 +4235,7 @@ impl StemFx {
             sample_rate: self.sample_rate,
             beat_seconds: beat_seconds as f32,
             beat: None,
+            tonic: None,
         };
         let p = match preset {
             // Decay, bandwidth, damping, send: a big, slightly dark hall.
@@ -4278,6 +4438,7 @@ mod extra;
 pub(crate) mod remix;
 mod remix_fx;
 mod remix_pads;
+mod resonator;
 mod scenes;
 
 #[cfg(test)]
@@ -4287,38 +4448,53 @@ mod bench;
 mod tests {
     use super::*;
 
-    #[test]
-    fn the_spectrum_peaks_at_a_sine() {
+    fn sine_view(hz: f32, level: f32) -> InstrumentView {
         let view = InstrumentView::default();
         for (i, v) in view.wave.iter().enumerate() {
-            let x = 0.5 * (std::f32::consts::TAU * 1000.0 * i as f32 / 48_000.0).sin();
+            let x = level * (std::f32::consts::TAU * hz * i as f32 / 48_000.0).sin();
             v.store(x.to_bits(), Ordering::Relaxed);
         }
-        let bands = view.spectrum(64);
-        let peak = (0..64)
-            .max_by(|&a, &b| bands[a].total_cmp(&bands[b]))
-            .unwrap();
-        // 30 Hz to 16 kHz in 64 steps: 1 kHz falls in band 35.
-        assert!((34..=36).contains(&peak), "peak in band {peak}");
-        assert!(bands[peak] > 0.85, "about -6 dB: {}", bands[peak]);
-        assert!(bands[5] < 0.5, "quiet far from it");
+        view
+    }
+
+    fn loudest(points: &[f32]) -> usize {
+        (0..points.len())
+            .max_by(|&a, &b| points[a].total_cmp(&points[b]))
+            .unwrap()
+    }
+
+    #[test]
+    fn the_spectrum_peaks_at_a_sine() {
+        let points = sine_view(1000.0, 0.5).spectrum(160);
+        let peak = loudest(&points);
+        // 30 Hz to 16 kHz over 160 points: 1 kHz is point 89.
+        assert!((88..=90).contains(&peak), "peak at point {peak}");
+        // A -6 dB tone, spread over a sixth of an octave (no tilt at 1 kHz).
+        assert!(
+            (-18.0..=-8.0).contains(&points[peak]),
+            "level {}",
+            points[peak]
+        );
+        assert!(points[10] < points[peak] - 40.0, "quiet far from it");
     }
 
     #[test]
     fn the_spectrum_shows_the_bass() {
-        let view = InstrumentView::default();
-        for (i, v) in view.wave.iter().enumerate() {
-            let x = 0.5 * (std::f32::consts::TAU * 60.0 * i as f32 / 48_000.0).sin();
-            v.store(x.to_bits(), Ordering::Relaxed);
-        }
-        let bands = view.spectrum(64);
-        let peak = (0..64)
-            .max_by(|&a, &b| bands[a].total_cmp(&bands[b]))
-            .unwrap();
-        // 60 Hz is one octave above 30 Hz: band 7 of 64.
-        assert!((6..=8).contains(&peak), "peak in band {peak}");
-        assert!(bands[peak] > 0.7, "loud: {}", bands[peak]);
-        assert!(bands[30] < 0.3, "quiet far above it: {}", bands[30]);
+        let points = sine_view(60.0, 0.5).spectrum(160);
+        let peak = loudest(&points);
+        // 60 Hz is one octave above 30 Hz: point 18 of 160.
+        assert!((16..=20).contains(&peak), "peak at point {peak}");
+        assert!(points[80] < points[peak] - 30.0, "quiet far above it");
+    }
+
+    #[test]
+    fn the_spectrum_rounds_each_harmonic() {
+        // Neighbours of a peak fall off smoothly rather than jumping
+        // between a bin and the gap beside it.
+        let points = sine_view(440.0, 0.5).spectrum(160);
+        let peak = loudest(&points);
+        assert!(points[peak - 1] > points[peak] - 12.0);
+        assert!(points[peak + 1] > points[peak] - 12.0);
     }
 
     #[test]
@@ -4463,6 +4639,7 @@ mod tests {
         sample_rate: SR,
         beat_seconds: 0.5,
         beat: None,
+        tonic: None,
     };
 
     /// An instance of `kind` with its default parameters, fed `input` frames.
@@ -4664,7 +4841,7 @@ mod tests {
     fn a_hardware_synths_sequencer_and_arp_run_its_latency_ahead() {
         let reg = ControlRegistry::new();
         let mut rack = EffectRack::new(&reg, SR as f64);
-        let mut link = rack.take_hardware_link().unwrap();
+        let mut link = rack.take_hardware_links().unwrap().remove(0);
         let mut t = [Transport::default(); TARGETS];
         t[0] = Transport {
             bpm: 120.0,
@@ -4672,7 +4849,7 @@ mod tests {
             playing: true,
         };
         rack.set_transport(t);
-        assert_eq!(rack.note_transport(0).beat, 8.0);
+        assert_eq!(rack.note_transport(0, 0).beat, 8.0);
         let config = crate::hardware_synth::HardwareConfig::default();
         link.slots
             .push(Some(crate::hardware_synth::Slot::for_test(&config)))
@@ -4682,8 +4859,8 @@ mod tests {
             .set(25.0);
         rack.prepare([0.5; TARGETS], 0.0);
         // 25 ms at 120 BPM is a twentieth of a beat.
-        assert!((rack.note_transport(0).beat - 8.05).abs() < 1e-9);
-        assert!(rack.plays_hardware() && rack.has_instrument());
+        assert!((rack.note_transport(0, 0).beat - 8.05).abs() < 1e-9);
+        assert!(rack.plays_hardware(0) && rack.has_instrument(0));
     }
 
     #[test]

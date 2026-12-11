@@ -9,6 +9,8 @@
 //! controllers (the Traktor Kontrol range) run Mixxx's `.hid.xml` mappings
 //! the same way, with `controller.sendOutputReport` and its kin; see [`hid`].
 
+pub mod added;
+pub mod browse;
 pub mod catalog;
 mod controller;
 pub mod edit;
@@ -20,8 +22,11 @@ pub mod import;
 pub mod jog_feel;
 pub mod layout;
 pub mod learn;
+pub mod lift;
+pub mod lights;
 mod manager;
 pub mod mapping;
+pub mod modifiers;
 mod ni_agent;
 pub mod own;
 pub mod pickup;
@@ -40,8 +45,8 @@ use std::path::PathBuf;
 pub use controller::Controller;
 pub use host::{LAYER_GROUP, LAYER_KEYS};
 pub use manager::{
-    device_key, is_own_file, list_mappings, match_mapping, ConnectedController, Controllers,
-    MappingChoice, NoteSink, Port,
+    all_mappings, device_key, is_own_file, list_mappings, match_mapping, ConnectedController,
+    Controllers, MappingChoice, NoteSink, Port,
 };
 pub use mapping::Mapping;
 

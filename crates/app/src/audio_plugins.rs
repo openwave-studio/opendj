@@ -2,8 +2,8 @@
 //! finding them, remembering what was found, and which ones the DJ wants
 //! in the FX lists.
 //!
-//! Nothing is scanned at start-up. Scan, in Settings › Plugins,
-//! looks through the plugin folders and checks each new or changed file in
+//! Nothing is scanned at start-up unless "Scan when openDJ starts" is on.
+//! Scan, in Settings › Instruments & plugins › Setup, looks through the plugin folders and checks each new or changed file in
 //! a throwaway helper process, so a plugin that crashes or hangs while it is
 //! looked at only fails its own row. What was found is kept in
 //! `audio-plugins.json` beside the settings, by file size and date, so the
@@ -21,7 +21,10 @@ use serde_json::{json, Value};
 use slint::{ComponentHandle, Model, ModelRc, SharedString, VecModel};
 
 use crate::settings;
-use crate::{AppWindow, EffectList, FxGroup, FxRow};
+
+/// Setting: scan the plugin folders each time openDJ starts.
+pub const SCAN_ON_START: &str = "plugin_scan_on_start";
+use crate::{AppWindow, EffectList, FxGroup, FxRow, FxTag};
 
 /// Settings keys: the folders looked through, and the effects shown.
 pub const FOLDERS: &str = "audio_plugin_folders";
@@ -75,6 +78,219 @@ enum Progress {
 thread_local! {
     /// The names of the plugins in the FX lists, for [`effect_name`].
     static NAMES: std::cell::RefCell<Vec<String>> = const { std::cell::RefCell::new(Vec::new()) };
+    /// The effect picker's effects and its search text.
+    static PICKER: std::cell::RefCell<Picker> = std::cell::RefCell::new(Picker::default());
+}
+
+/// Settings: the starred effects by label; missing means the built-in
+/// effects (the default, and what Reset favorites goes back to).
+const FAVORITES: &str = "fx_favorites";
+/// Settings: for a plugin installed in more than one format, the format
+/// a click on its name loads, by plugin name.
+const FORMATS: &str = "fx_formats";
+
+/// An effect in the picker: built in, or a plugin with its formats (each
+/// format with its place in EffectList.names).
+#[derive(Clone, Debug, PartialEq)]
+struct PickerItem {
+    label: String,
+    kind: usize,
+    builtin: bool,
+    formats: Vec<(&'static str, usize)>,
+}
+
+#[derive(Default)]
+struct Picker {
+    items: Vec<PickerItem>,
+    query: String,
+}
+
+/// The picker's effects: the built-in ones, then each ticked plugin once
+/// by name, with its formats in the order AU, VST3, CLAP, Pd.
+fn picker_items(chosen: &[Found]) -> Vec<PickerItem> {
+    let mut items: Vec<PickerItem> = AVAILABLE_EFFECTS
+        .iter()
+        .enumerate()
+        .map(|(i, n)| PickerItem {
+            label: n.to_string(),
+            kind: builtin_kind(n),
+            builtin: true,
+            formats: vec![("", i)],
+        })
+        .collect();
+    let order = |f: &str| {
+        ["AU", "VST3", "CLAP", "Pd"]
+            .iter()
+            .position(|o| *o == f)
+            .unwrap_or(9)
+    };
+    for (i, f) in chosen.iter().enumerate() {
+        let index = AVAILABLE_EFFECTS.len() + i;
+        match items
+            .iter_mut()
+            .find(|it| !it.builtin && it.label == f.name)
+        {
+            Some(it) => it.formats.push((f.format, index)),
+            None => items.push(PickerItem {
+                label: f.name.clone(),
+                kind: plugin_kind(&f.features, &f.name),
+                builtin: false,
+                formats: vec![(f.format, index)],
+            }),
+        }
+    }
+    for it in &mut items {
+        it.formats.sort_by_key(|(f, _)| order(f));
+    }
+    items
+}
+
+/// The starred labels: the saved list, else the built-in effects.
+fn favorites(items: &[PickerItem]) -> Vec<String> {
+    match settings::load()[FAVORITES].as_array() {
+        Some(a) => a
+            .iter()
+            .filter_map(|v| v.as_str().map(String::from))
+            .collect(),
+        None => items
+            .iter()
+            .filter(|i| i.builtin)
+            .map(|i| i.label.clone())
+            .collect(),
+    }
+}
+
+/// The picker's rows: All (headings per kind, filtered by `query`) and
+/// Favorites (starred, no headings), in kind order then A to Z.
+fn picker_rows(
+    items: &[PickerItem],
+    favs: &[String],
+    formats: &Value,
+    query: &str,
+) -> (Vec<FxRow>, Vec<FxRow>) {
+    let query = query.trim().to_lowercase();
+    let mut sorted: Vec<&PickerItem> = items.iter().collect();
+    sorted.sort_by_key(|i| (i.kind, i.label.to_lowercase()));
+    let row = |it: &PickerItem| {
+        let preferred = formats[&it.label].as_str();
+        let index = it
+            .formats
+            .iter()
+            .find(|(f, _)| Some(*f) == preferred)
+            .unwrap_or(&it.formats[0])
+            .1;
+        let tags: Vec<FxTag> = if it.builtin {
+            Vec::new()
+        } else {
+            it.formats
+                .iter()
+                .map(|(f, i)| FxTag {
+                    label: (*f).into(),
+                    index: *i as i32,
+                })
+                .collect()
+        };
+        FxRow {
+            label: it.label.as_str().into(),
+            index: index as i32,
+            kind: it.kind as i32,
+            fav: favs.contains(&it.label),
+            tags: ModelRc::new(VecModel::from(tags)),
+            ..Default::default()
+        }
+    };
+    let mut all = Vec::new();
+    let mut last_kind = usize::MAX;
+    for it in sorted
+        .iter()
+        .filter(|i| query.is_empty() || i.label.to_lowercase().contains(&query))
+    {
+        if it.kind != last_kind {
+            last_kind = it.kind;
+            all.push(FxRow {
+                label: KINDS[it.kind].into(),
+                index: -1,
+                kind: it.kind as i32,
+                ..Default::default()
+            });
+        }
+        all.push(row(it));
+    }
+    let favorites = sorted
+        .iter()
+        .filter(|i| favs.contains(&i.label))
+        .map(|i| row(i))
+        .collect();
+    (all, favorites)
+}
+
+/// Shows the picker's rows from what it holds and the settings.
+fn refresh_picker(app: &AppWindow) {
+    let (all, favs) = PICKER.with_borrow(|p| {
+        let settings = settings::load();
+        picker_rows(&p.items, &favorites(&p.items), &settings[FORMATS], &p.query)
+    });
+    let list = app.global::<EffectList>();
+    list.set_all_rows(ModelRc::new(VecModel::from(all)));
+    list.set_favorite_rows(ModelRc::new(VecModel::from(favs)));
+}
+
+/// Sets up the effect picker: its effects (built in until plugins are
+/// published), search, stars, Reset favorites and format choice.
+pub fn init_picker(app: &AppWindow) {
+    PICKER.with_borrow_mut(|p| p.items = picker_items(&[]));
+    let list = app.global::<EffectList>();
+    let weak = app.as_weak();
+    list.on_search(move |text| {
+        PICKER.with_borrow_mut(|p| p.query = text.to_string());
+        if let Some(app) = weak.upgrade() {
+            refresh_picker(&app);
+        }
+    });
+    let weak = app.as_weak();
+    list.on_star(move |label| {
+        let mut favs = PICKER.with_borrow(|p| favorites(&p.items));
+        let label = label.to_string();
+        match favs.iter().position(|f| *f == label) {
+            Some(i) => {
+                favs.remove(i);
+            }
+            None => favs.push(label),
+        }
+        settings::set(FAVORITES, json!(favs));
+        if let Some(app) = weak.upgrade() {
+            refresh_picker(&app);
+        }
+    });
+    let weak = app.as_weak();
+    list.on_reset_favorites(move || {
+        settings::set(FAVORITES, Value::Null);
+        if let Some(app) = weak.upgrade() {
+            refresh_picker(&app);
+        }
+    });
+    let weak = app.as_weak();
+    list.on_prefer(move |label, index| {
+        let format = PICKER.with_borrow(|p| {
+            p.items
+                .iter()
+                .find(|i| i.label == label.as_str())
+                .and_then(|i| i.formats.iter().find(|(_, x)| *x as i32 == index))
+                .map(|(f, _)| *f)
+        });
+        if let Some(format) = format {
+            let mut formats = settings::load()[FORMATS].clone();
+            if !formats.is_object() {
+                formats = json!({});
+            }
+            formats[label.as_str()] = json!(format);
+            settings::set(FORMATS, formats);
+        }
+        if let Some(app) = weak.upgrade() {
+            refresh_picker(&app);
+        }
+    });
+    refresh_picker(app);
 }
 
 /// The name of what a slot's `loaded_effect` holds: a built-in effect or a
@@ -112,6 +328,14 @@ impl AudioPlugins {
         p
     }
 
+    /// Scans in the background at start-up when the DJ turned that on.
+    pub fn scan_on_start(&mut self) {
+        let on = settings::load()[SCAN_ON_START].as_bool().unwrap_or(false);
+        if on && self.available() {
+            self.start_scan();
+        }
+    }
+
     /// Whether the plugin helper came with this copy of openDJ.
     pub fn available(&self) -> bool {
         self.engine.plugins_available()
@@ -120,6 +344,9 @@ impl AudioPlugins {
     /// The folders looked through: the system's usual ones until the DJ
     /// changes the list.
     pub fn folders(&self) -> Vec<PathBuf> {
+        if crate::edition::LITE {
+            return Vec::new();
+        }
         if settings::load()[FOLDERS].is_array() {
             settings::paths(FOLDERS)
         } else {
@@ -147,7 +374,13 @@ impl AudioPlugins {
 
     fn found(&self, keep: fn(&Descriptor) -> bool) -> Vec<Found> {
         let mut out = Vec::new();
-        for f in &self.catalog.files {
+        // openDJ Lite: Audio Units only (see `default_folders`).
+        let files = if crate::edition::LITE {
+            &[][..]
+        } else {
+            &self.catalog.files[..]
+        };
+        for f in files {
             let format = if is_vst3(&f.path) { "VST3" } else { "CLAP" };
             for d in f.found.iter().filter(|d| keep(d)) {
                 let file = f.path.clone();
@@ -306,13 +539,17 @@ impl AudioPlugins {
             .collect()
     }
 
-    /// The ticked instruments, in the instrument picker's order.
+    /// The ticked instruments, in the instrument picker's order, after
+    /// openDJ's own (always there, so not in Settings' list).
     pub fn chosen_instruments(&self) -> Vec<Found> {
         let shown = self.shown();
-        self.instruments()
-            .into_iter()
-            .filter(|f| shown.contains(&f.key))
-            .collect()
+        let mut out = builtins(Descriptor::is_instrument);
+        out.extend(
+            self.instruments()
+                .into_iter()
+                .filter(|f| shown.contains(&f.key)),
+        );
+        out
     }
 
     /// Hands the ticked effects to the engine and the FX lists, after the
@@ -322,6 +559,7 @@ impl AudioPlugins {
         self.engine.set_plugins(chosen.iter().map(entry).collect());
         let effect_names = list_names(&chosen);
         NAMES.with(|n| *n.borrow_mut() = effect_names.clone());
+        PICKER.with_borrow_mut(|p| p.items = picker_items(&chosen));
         let instruments = self.chosen_instruments();
         self.engine
             .set_instruments(instruments.iter().map(entry).collect());
@@ -377,6 +615,19 @@ impl AudioPlugins {
             app.global::<EffectList>()
                 .set_instruments(ModelRc::new(VecModel::from(names)));
             crate::instruments::show_plugins(&app, &instruments, &list_names(&instruments));
+            crate::instruments::show_effects(
+                &app,
+                chosen
+                    .iter()
+                    .map(|f| crate::instruments::Effect {
+                        key: f.key.clone(),
+                        name: f.name.clone(),
+                        maker: f.vendor.clone(),
+                        format: f.format.to_string(),
+                    })
+                    .collect(),
+            );
+            refresh_picker(&app);
         }
     }
 }
@@ -412,7 +663,7 @@ const OTHER: usize = KINDS.len() - 1;
 fn builtin_kind(name: &str) -> usize {
     match name {
         "Echo" | "Echo Out" | "Spiral" | "Filter Echo" | "Tape Echo" => 0,
-        "Reverb" | "Hall" | "Rev Roll" => 1,
+        "Reverb" | "Hall" | "Rev Roll" | "Resonator" => 1,
         "Filter" | "Ladder" | "Solo" => 2,
         "Flanger" | "Phaser" | "Chorus" => 3,
         "Bitcrusher" | "Drive" | "Noise" => 4,
@@ -542,6 +793,7 @@ fn grouped(items: Vec<MenuItem>) -> Vec<FxRow> {
             kind: k as i32,
             column,
             group: SharedString::new(),
+            ..Default::default()
         });
         rows.extend(these.into_iter().map(|(label, index, _)| FxRow {
             label: label.as_str().into(),
@@ -549,6 +801,7 @@ fn grouped(items: Vec<MenuItem>) -> Vec<FxRow> {
             kind: k as i32,
             column,
             group: SharedString::new(),
+            ..Default::default()
         }));
     }
     rows
@@ -657,6 +910,7 @@ fn plugin_groups(chosen: &[Found], names: &[String]) -> (Vec<FxGroup>, Vec<FxRow
             kind: k as i32,
             column: 0,
             group: key.as_str().into(),
+            ..Default::default()
         }));
     }
     (groups, rows)
@@ -725,6 +979,29 @@ fn pd_patches(folder: &Path, keep: fn(&Descriptor) -> bool) -> Vec<Found> {
     out
 }
 
+/// openDJ's own instruments that `keep` accepts: openDJ FM.
+fn builtins(keep: fn(&Descriptor) -> bool) -> Vec<Found> {
+    use opendj_engine::plugins::fm;
+    let d = Descriptor {
+        id: fm::ID.into(),
+        name: fm::NAME.into(),
+        vendor: "openDJ".into(),
+        version: String::new(),
+        features: vec!["instrument".into(), "synthesizer".into()],
+    };
+    if !keep(&d) {
+        return Vec::new();
+    }
+    vec![Found {
+        key: format!("builtin:{}", fm::ID),
+        name: d.name,
+        vendor: d.vendor,
+        format: "openDJ",
+        plugin: Plugin::Builtin { id: fm::ID.into() },
+        features: d.features,
+    }]
+}
+
 /// The names to show in a chooser: a plugin ticked in more than one format
 /// says which, as in "Pro-Q 3 · VST3".
 fn list_names(list: &[Found]) -> Vec<String> {
@@ -786,10 +1063,15 @@ fn is_plugin(path: &Path) -> bool {
         .is_some_and(|e| e.eq_ignore_ascii_case("vst3") || e.eq_ignore_ascii_case("clap"))
 }
 
-/// The usual plugin folders on this system.
+/// The usual plugin folders on this system. None in openDJ Lite: the App
+/// Sandbox can't load VST3 or CLAP files, so Lite asks only for the Audio
+/// Units the system lists.
 fn default_folders() -> Vec<PathBuf> {
     let home = std::env::var_os("HOME").map(PathBuf::from);
     let mut out = Vec::new();
+    if crate::edition::LITE {
+        return out;
+    }
     if cfg!(target_os = "macos") {
         for kind in ["CLAP", "VST3"] {
             out.push(PathBuf::from(format!("/Library/Audio/Plug-Ins/{kind}")));

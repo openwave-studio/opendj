@@ -84,6 +84,8 @@ struct LookupBatch {
     /// Tracks nothing matched, and those whose service couldn't be reached.
     not_found: usize,
     unreachable: usize,
+    /// AcoustID turned the key in Settings down.
+    bad_key: bool,
     /// Of `total`, how many were found by the sound and by name.
     by_sound: usize,
     /// Files in iCloud only: looked up by name, not fingerprinted.
@@ -129,7 +131,7 @@ impl Review {
 
 /// Whether a field counts as empty: nothing in it, or nothing worth
 /// keeping ("Unknown Artist", "Track 01").
-fn blank(value: &str) -> bool {
+pub(super) fn blank(value: &str) -> bool {
     value.trim().is_empty() || says_nothing(value)
 }
 
@@ -185,7 +187,7 @@ struct CoverBatch {
 #[derive(Default)]
 pub(super) struct CleanupState {
     review: Vec<Pending>,
-    /// Collection Health's Tags page.
+    /// Library Health's Tags page.
     pub(super) tags: super::tag_health::TagsPage,
     covers: Option<CoverBatch>,
     lookups: Option<LookupBatch>,
@@ -519,7 +521,7 @@ impl Browser {
         self.cleanup.kind = Review::CleanUp;
         self.refresh_cleanup_ui();
         if self.cleanup.review.is_empty() {
-            "Nothing to clean up with the rules turned on in Settings › Collection.".into()
+            "Nothing to clean up with the rules turned on in Settings › Library.".into()
         } else {
             String::new()
         }
@@ -640,7 +642,7 @@ impl Browser {
         let mut s = format!("Changed {}.", tracks(n));
         if unwritten > 0 {
             s += &format!(
-                " {} couldn't be written to the file (not on this computer, or locked), only to your collection.",
+                " {} couldn't be written to the file (not on this computer, or locked), only to your library.",
                 tracks(unwritten)
             );
         }
@@ -826,7 +828,7 @@ impl Browser {
         if jobs.is_empty() {
             return if key.is_empty() {
                 "These tracks have no artist and title to look up by, in their tags or file names. \
-                 An AcoustID key in Settings › Collection lets openDJ recognise them by their sound."
+                 An AcoustID key in Settings › Library lets openDJ recognise them by their sound."
                     .into()
             } else {
                 "None of these files is on this computer, and they have no artist and title to look up by."
@@ -852,6 +854,7 @@ impl Browser {
             back: 0,
             not_found: 0,
             unreachable: 0,
+            bad_key: false,
             by_sound: 0,
             offloaded,
             names,
@@ -909,6 +912,10 @@ impl Browser {
                 }
                 Err(Miss::NotFound) => batch.not_found += 1,
                 Err(Miss::Unreachable) => batch.unreachable += 1,
+                Err(Miss::BadKey) => {
+                    batch.not_found += 1;
+                    batch.bad_key = true;
+                }
             }
         }
         if !news {
@@ -1061,6 +1068,10 @@ fn lookup_summary(batch: &LookupBatch, nothing_new: bool) -> String {
             batch.unreachable
         );
     }
+    if batch.bad_key {
+        s += " AcoustID didn't accept the key in Settings › Library: it needs an application \
+              key (acoustid.org/new-application), not your user key.";
+    }
     if batch.offloaded > 0 {
         s += &format!(
             " {} are in iCloud only, so they were looked up by name, not by their sound.",
@@ -1068,7 +1079,7 @@ fn lookup_summary(batch: &LookupBatch, nothing_new: bool) -> String {
         );
     }
     if settings::acoustid_key().is_empty() && found < total {
-        s += " An AcoustID key (Settings › Collection) recognises tracks by their sound.";
+        s += " An AcoustID key (Settings › Library) recognises tracks by their sound.";
     }
     if nothing_new && found > 0 {
         s += " Nothing new for them.";

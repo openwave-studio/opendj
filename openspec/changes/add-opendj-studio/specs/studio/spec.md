@@ -69,7 +69,7 @@ On a drum track, Push 2's Note view SHALL be a step sequencer for the selected s
 - **THEN** the clip holds one note of the selected sound from beat 0 lasting three sixteenths
 
 ### Requirement: Plug-ins on tracks
-Each track SHALL have a chain of plug-in slots run in `opendj-plugin-host` helper processes, in the set's device order: a plug-in instrument SHALL play the track's notes in place of the built-in sound, and plug-in effects SHALL process the track's sound in turn. A Live set's Audio Unit and VST3 devices SHALL start with the sound saved in the set, found by their id (or, failing that, by name) where plug-ins are installed; a device that is off in the set SHALL start off. A plug-in that isn't installed, doesn't start or stops SHALL leave its slot silent or dry and SHALL be named in the device row. Each plug-in device SHALL switch on and off and open its own window from the device row. Live's Wavetable SHALL be replaced by Vital, from Vital's first sound.
+Each track SHALL have a chain of plug-in slots run in `opendj-plugin-host` helper processes, in the set's device order: a plug-in instrument SHALL play the track's notes in place of the built-in sound, and plug-in effects SHALL process the track's sound in turn. A Live set's Audio Unit and VST3 devices SHALL start with the sound saved in the set, found by their id (or, failing that, by name) where plug-ins are installed; a device that is off in the set SHALL start off. A plug-in that isn't installed, doesn't start or stops SHALL leave its slot silent or dry and SHALL be named in the device row. Each plug-in device SHALL switch on and off and open its own window from the device row. Live's Wavetable SHALL play on Studio's built-in Wavetable device (see add-studio-wavetable).
 
 #### Scenario: A set's synth with its sound
 - **WHEN** a set whose MIDI track holds Prophet-5 V is opened on a Mac with Prophet-5 V installed
@@ -107,3 +107,46 @@ A Live set's Drum Rack SHALL play each pad's own sample, found beside the set, w
 #### Scenario: A synced delay
 - **WHEN** a track's Delay is synced to 3/16 and the set plays at 120 BPM
 - **THEN** its repeats come 375 ms apart, and follow the tempo when it changes
+
+### Requirement: Arrangement
+The studio SHALL have an Arrangement view beside the Session: tracks hold clips placed in song time, each a window onto its MIDI notes or audio file that can be moved, trimmed, slipped, split and faded, with automation lanes for mixer and device settings, a tempo lane and locators. A track SHALL play either its Session clip or the Arrangement, and Back to Arrangement SHALL return every track to the Arrangement. Arrangement audio SHALL stream from disk so a two-hour arrangement plays without loading its files into memory. The arrangement SHALL be saved in the set file and every edit SHALL undo.
+
+#### Scenario: Tightening an intro
+- **WHEN** the start of a clip is dragged two bars later with snapping on
+- **THEN** the clip starts two bars later on the next downbeat and its audio from that point plays in time
+
+### Requirement: Open a recorded DJ set
+The studio SHALL open a recording made in openDJ as an arrangement rebuilt from its control log: one audio track per deck with a DJ Mixer device (openDJ's gain, EQ or isolator, filter and fader), clips from the original track files cut at jumps, loops as looped clips, the logged mixer moves as automation (the crossfader folded into each track's volume), the recording on a muted Reference track, and a locator per track. A recording without a control log SHALL open as the mix on one track with a locator per track from its cue sheet.
+
+#### Scenario: A rebuilt set sounds like the recording
+- **WHEN** a recorded set with a hot cue jump, a loop and EQ moves is opened and played
+- **THEN** the deck tracks together sound like the recording on the Reference track, apart from effects that were not logged
+
+### Requirement: Export to Ableton Live
+The studio SHALL write its arrangement as an Ableton Live set (.als, Live 11.0 schema) that opens in Live 11 and 12, with its tracks, warped and looped clips, tempo, locators, and volume and pan automation; a DJ Mixer's EQ and filter automation SHALL go to EQ Three and Auto Filter.
+
+#### Scenario: An edited set in Live
+- **WHEN** a recorded set is opened, a transition shortened, and the arrangement exported and opened in Live 12
+- **THEN** Live shows the same tracks, clips and locators, with the shortened transition
+
+### Requirement: Export DAWproject
+The studio SHALL write its arrangement as a DAWproject file (a zip with the project, its metadata and the audio it plays) with its tracks, returns and main channel, note and warped audio clips with loops, offsets and fades, volume and pan automation, the tempo lane, locators, and its plug-ins by id. What the format can't hold SHALL be listed after the export.
+
+#### Scenario: A set in another DAW
+- **WHEN** an arrangement with a plug-in instrument track and a warped audio track is exported as DAWproject and opened in a DAW that reads the format
+- **THEN** that DAW shows the same tracks, clips, tempo and markers, plays the audio in time and loads the plug-in if installed
+
+### Requirement: Freeze a track
+The studio SHALL freeze a track: render its arrangement with its devices and plug-ins to a file, play that file in its place and unload its plug-ins, keeping its volume, pan, sends and mute live. Unfreezing SHALL bring the track back exactly as it was.
+
+#### Scenario: Freeing a heavy synth
+- **WHEN** a track playing a plug-in instrument is frozen
+- **THEN** it sounds the same, its plug-in stops using the processor, and unfreezing brings the plug-in back with its sound
+
+### Requirement: Take lanes
+The studio SHALL keep every pass recorded over the same bars as a take lane under the track, and SHALL let parts of different takes be picked into one comp that the track plays, with short crossfades where parts meet. Takes and picks SHALL save with the set and every pick SHALL undo.
+
+#### Scenario: Comping a performance
+- **WHEN** a phrase is recorded three times and the first half of take 2 and the second half of take 3 are picked
+- **THEN** the track plays take 2 then take 3 across the phrase with no click at the join
+

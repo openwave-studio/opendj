@@ -5,7 +5,8 @@ use crate::beats::GridEdit;
 use opendj_control::{Behavior, ConfigKey, ControlHandle, ControlRegistry};
 
 pub const NUM_DECKS: usize = 4;
-pub const NUM_HOTCUES: usize = 8;
+/// Hot cues per deck, in two banks of eight (`hotcue_page`): 1-8 and 9-16.
+pub const NUM_HOTCUES: usize = 16;
 /// Units 1 to 4 are the decks' effects, 5 the Beat FX (see
 /// [`BEAT_FX_UNIT`]), 6 to 9 the decks' pad FX (see [`pad_fx_unit`]) and 10
 /// the microphone's (see [`MIC_FX_UNIT`]).
@@ -143,6 +144,11 @@ pub(crate) struct DeckControls {
     /// `1 + rate * rateRange * rate_dir`. -1, the app's default, slows the
     /// deck down as the fader goes up, as on Pioneer players.
     pub(crate) rate_dir: ControlHandle,
+    /// `speed`: how fast the deck plays now, 1 at normal speed. Usually
+    /// what the tempo fader says, but a synced deck can play faster or
+    /// slower than its fader's range reaches, with the fader at its end.
+    /// Read-only; the app's waveforms, tempo and phase readouts use it.
+    pub(crate) speed: ControlHandle,
     /// Pitch reset: while on, the tempo glides back to 0% and the control
     /// turns itself off when it gets there.
     pub(crate) rate_reset: ControlHandle,
@@ -176,9 +182,9 @@ pub(crate) struct DeckControls {
     /// beatloop_N_enabled lights, by loop size in beats.
     pub(crate) beatloop_lights: Vec<(f64, ControlHandle)>,
     pub(crate) pushes: Vec<Push>,
-    /// `[Instrument1],keyboard_pads`: the KEYBOARD pads play the instrument
-    /// rather than the deck.
-    pub(crate) instrument_pads: ControlHandle,
+    /// Each instrument's `keyboard_pads`: the KEYBOARD pads play that
+    /// instrument rather than the deck.
+    pub(crate) instrument_pads: [ControlHandle; crate::inputs::NUM_INSTRUMENTS],
     pub(crate) eq: [ControlHandle; 3],
     pub(crate) eq_kill: [ControlHandle; 3],
     pub(crate) filter: ControlHandle,
@@ -213,6 +219,11 @@ pub(crate) struct DeckControls {
     /// Fast search steps (SHIFT + jog on openDJ's own Pioneer mappings):
     /// each unit moves the play position by 10 ms, whether playing or not.
     pub(crate) jog_search: ControlHandle,
+    /// Hand on the on-screen platter while `scratch2_enable` is on: degrees
+    /// turned since the engine last looked, a turn being 1.8 s of track as
+    /// on a 33 rpm record. The deck follows it like a record under the hand,
+    /// audible at any speed. The engine zeroes it.
+    pub(crate) jog_scratch: ControlHandle,
     /// Fast seek speed while non-zero, in multiples of normal speed.
     pub(crate) rate_search: ControlHandle,
     /// rate_temp_up, rate_temp_down, rate_temp_up_small, rate_temp_down_small.
@@ -238,24 +249,42 @@ pub(crate) struct DeckControls {
     /// Not in Mixxx: a saved loop to play next, its start and end in
     /// seconds, for `saved_loop_activate` (Prep's Loops pads).
     pub(crate) saved_loop: [ControlHandle; 2],
+    /// Not in Mixxx: to the memory cue before (`memory_prev`) or after
+    /// (`memory_next`) the playhead, as a CDJ's CALL buttons. The app
+    /// handles them, as memory cues live in the library.
+    #[allow(dead_code)]
+    pub(crate) memory_call: [ControlHandle; 2],
     /// Moves the loop by that many beats (Mixxx's loop_move), or by that many
     /// of its own lengths (openDJ's loop_move_loops, VirtualDJ's loop_move).
     pub(crate) loop_move: [ControlHandle; 2],
     /// Set to N to move the beat grid N seconds later (negative: earlier),
     /// as a drag of the waveform does; the engine zeroes it.
     pub(crate) grid_move: ControlHandle,
+    /// Not in Mixxx: sets the track's tempo where the deck is to this many
+    /// BPM (a typed BPM, as `bpm_tap` does by tapping). Zero means no
+    /// pending request.
+    pub(crate) grid_set_bpm: ControlHandle,
     pub(crate) eject: ControlHandle,
     pub(crate) beatsync: ControlHandle,
     /// beatlooproll_N_activate by size, plus beatlooproll_activate as size 0
     /// (meaning beatloop_size). Each loops while held.
     pub(crate) rolls: Vec<(f64, ControlHandle, Edge)>,
-    /// SLICER (openDJ's own): while on, the 8 beats from where it was
-    /// switched on loop, one beat on each pad.
+    /// SLICER (openDJ's own): while on, the 4 or 8 beats from where it was
+    /// switched on loop (or move on with the track), an eighth on each pad.
     pub(crate) slicer_enabled: ControlHandle,
-    /// `slicer_N_activate`: plays beat N of the section, in time, while held.
+    /// `slicer_N_activate`: plays slice N of the section, in time, while held.
     pub(crate) slicer_pads: [(ControlHandle, Edge); 8],
-    /// `slicer_N_status`: beat N of the section is playing (the pad's light).
+    /// `slicer_N_status`: slice N of the section is playing (the pad's light).
     pub(crate) slicer_status: [ControlHandle; 8],
+    /// `slicer_loop`: on (the default), the section loops; off, it moves
+    /// on with the track, a section at a time (Ongoing).
+    pub(crate) slicer_loop: ControlHandle,
+    /// `slicer_beats`: the section's length, 4 or 8 beats (the default),
+    /// an eighth of it on each pad.
+    pub(crate) slicer_beats: ControlHandle,
+    /// `slicer_repeat`: what a held pad repeats from its slice's start, in
+    /// beats (1/8 to 1, 1/2 by default), at most the slice.
+    pub(crate) slicer_repeat: ControlHandle,
     /// `freeze_N_activate` (openDJ's own): repeats the Nth eighth of the
     /// beat playing when the first pad went down, while held (slip).
     pub(crate) freeze_pads: [(ControlHandle, Edge); 8],
@@ -278,6 +307,9 @@ pub(crate) struct DeckControls {
     /// own): 0 none, else 1 + the input (see [`crate::inputs`]), so 1 the
     /// microphone, 2 the auxiliary input, 3 the instrument.
     pub(crate) live_input: ControlHandle,
+    /// The Session track it plays while `live_input` is
+    /// [`crate::inputs::SESSION_TRACK_LIVE`]: 0 none, else 1 + the track.
+    pub(crate) session_track: ControlHandle,
     /// The live input's trim before the channel, in dB (-12 to +24), for
     /// gear that comes in quiet (openDJ's own).
     pub(crate) live_trim: ControlHandle,
@@ -291,6 +323,12 @@ pub(crate) struct DeckControls {
     pub(crate) file_key: ControlHandle,
     pub(crate) sync_key: ControlHandle,
     pub(crate) sync_key_edge: Edge,
+    /// The deck's KEY button (openDJ's own): shifts the key, up to two
+    /// semitones, to mix with the other deck's; pressed again, back to the
+    /// track's own key. `key_matched` is 1 while that shift holds.
+    pub(crate) key_match: ControlHandle,
+    pub(crate) key_match_edge: Edge,
+    pub(crate) key_matched: ControlHandle,
 }
 
 impl DeckControls {
@@ -336,6 +374,9 @@ impl DeckControls {
         // Which 8 sampler slots the deck's SAMPLER pads play: 0 slots 1-8,
         // 1 slots 9-16.
         reg.create(g, "sampler_page", 0.0, 0.0, 1.0, Behavior::Free);
+        // Which bank of hot cues the deck's HOT CUES pads show and play: 0
+        // hot cues 1-8, 1 hot cues 9-16.
+        reg.create(g, "hotcue_page", 0.0, 0.0, 1.0, Behavior::Free);
         alias(reg, g, "pitch_adjust", g, "pitch");
         // Mixxx's old name for reloop_toggle, which many mappings still use.
         alias(reg, g, "reloop_exit", g, "reloop_toggle");
@@ -425,6 +466,7 @@ impl DeckControls {
             rate_range: reg.create(g, "rateRange", 0.08, 0.01, 1.0, Behavior::Linear),
             rate_range_set: reg.create(g, "rate_range_set", 0.0, 0.0, 1.0, Behavior::Free),
             rate_dir: reg.create(g, "rate_dir", 1.0, -1.0, 1.0, Behavior::Free),
+            speed: reg.create(g, "speed", 1.0, 0.0, 4.0, Behavior::Indicator),
             rate_reset: reg.toggle(g, "rate_reset"),
             rate_set_zero: reg.push(g, "rate_set_zero"),
             playposition: reg.create(g, "playposition", 0.0, 0.0, 1.0, Behavior::Linear),
@@ -460,7 +502,9 @@ impl DeckControls {
                 })
                 .collect(),
             pushes: deck_pushes(reg, g),
-            instrument_pads: reg.toggle("[Instrument1]", "keyboard_pads"),
+            instrument_pads: std::array::from_fn(|n| {
+                reg.toggle(crate::inputs::instrument_group(n), "keyboard_pads")
+            }),
             eq: [1, 2, 3].map(|n| {
                 reg.create(
                     &eqg,
@@ -506,6 +550,7 @@ impl DeckControls {
             jog: reg.create(g, "jog", 0.0, -1e6, 1e6, Behavior::Free),
             jog_bend: reg.create(g, "jog_bend", 0.0, -1e6, 1e6, Behavior::Free),
             jog_search: reg.create(g, "jog_search", 0.0, -1e6, 1e6, Behavior::Free),
+            jog_scratch: reg.create(g, "jog_scratch", 0.0, -1e6, 1e6, Behavior::Free),
             rate_search: reg.create(g, "rateSearch", 0.0, -300.0, 300.0, Behavior::Free),
             rate_temp: ["up", "down", "up_small", "down_small"]
                 .map(|k| reg.push(g, &format!("rate_temp_{k}"))),
@@ -529,9 +574,11 @@ impl DeckControls {
             loop_scale: reg.create(g, "loop_scale", 0.0, 0.0, 64.0, Behavior::Free),
             saved_loop: ["saved_loop_start", "saved_loop_end"]
                 .map(|k| reg.create(g, k, -1.0, -1.0, 36000.0, Behavior::Free)),
+            memory_call: ["memory_prev", "memory_next"].map(|k| reg.push(g, k)),
             loop_move: ["loop_move", "loop_move_loops"]
                 .map(|k| reg.create(g, k, 0.0, -512.0, 512.0, Behavior::Free)),
             grid_move: reg.create(g, "beats_translate_by", 0.0, -60.0, 60.0, Behavior::Free),
+            grid_set_bpm: reg.create(g, "beats_set_bpm", 0.0, 0.0, 300.0, Behavior::Free),
             eject: reg.push(g, "eject"),
             beatsync: reg.push(g, "beatsync"),
             rolls,
@@ -545,6 +592,9 @@ impl DeckControls {
             slicer_status: std::array::from_fn(|n| {
                 reg.indicator(g, &format!("slicer_{}_status", n + 1), 1.0)
             }),
+            slicer_loop: reg.create(g, "slicer_loop", 1.0, 0.0, 1.0, Behavior::Toggle),
+            slicer_beats: reg.create(g, "slicer_beats", 8.0, 4.0, 8.0, Behavior::Free),
+            slicer_repeat: reg.create(g, "slicer_repeat", 0.5, 0.125, 1.0, Behavior::Free),
             freeze_pads: std::array::from_fn(|n| {
                 (
                     reg.push(g, &format!("freeze_{}_activate", n + 1)),
@@ -561,9 +611,10 @@ impl DeckControls {
                 "live_input",
                 0.0,
                 0.0,
-                crate::inputs::MIXER as f64,
+                crate::inputs::MAX_LIVE_INPUT as f64,
                 Behavior::Free,
             ),
+            session_track: reg.create(g, "session_track", 0.0, 0.0, 64.0, Behavior::Free),
             live_trim: reg.create(g, "live_trim", 0.0, -12.0, 24.0, Behavior::Linear),
             live_pan: reg.create(g, "live_pan", 0.0, -1.0, 1.0, Behavior::Linear),
             pitch: reg.create(g, "pitch", 0.0, -6.0, 6.0, Behavior::Linear),
@@ -571,6 +622,9 @@ impl DeckControls {
             file_key: reg.indicator(g, "file_key", 24.0),
             sync_key: reg.push(g, "sync_key"),
             sync_key_edge: Edge::default(),
+            key_match: reg.push(g, "key_match"),
+            key_match_edge: Edge::default(),
+            key_matched: reg.indicator(g, "key_matched", 1.0),
         }
     }
 }
@@ -673,6 +727,10 @@ pub(crate) fn deck_pushes(reg: &ControlRegistry, g: &str) -> Vec<Push> {
         (
             "beats_translate_later".into(),
             Action::Grid(GridEdit::Shift(0.005)),
+        ),
+        (
+            "beats_translate_half".into(),
+            Action::Grid(GridEdit::HalfBeat),
         ),
         (
             "beats_adjust_faster".into(),

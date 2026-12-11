@@ -68,6 +68,10 @@ pub struct Port {
     pub problem: Option<String>,
     /// It plays instruments: it has no mapping (see [`Controllers::keyboards`]).
     pub keys: bool,
+    /// What kind of controller it is: the running mapping's (or the one
+    /// picked for it), Keys for a keyboard with no mapping, else the one
+    /// picked for its mapping file, else Assignable.
+    pub category: crate::browse::Category,
 }
 
 /// Running controller support. Dropping it stops every controller, which
@@ -75,15 +79,17 @@ pub struct Port {
 pub struct Controllers {
     connected: Arc<Mutex<Vec<ConnectedController>>>,
     shared: Arc<Shared>,
-    mappings: Vec<(String, PathBuf)>,
+    /// Where the bundled mappings are.
+    dir: PathBuf,
     stop: Arc<AtomicBool>,
     /// The device thread, until [`Controllers::shut_down`].
     thread: Mutex<Option<JoinHandle<()>>>,
 }
 
-/// Where notes from MIDI keyboards go: the instrument plugin. Called on the
-/// device's MIDI thread with each channel message (status, two data bytes).
-pub type NoteSink = Arc<dyn Fn([u8; 3]) + Send + Sync>;
+/// Where notes from MIDI keyboards go: an instrument. Called on the
+/// device's MIDI thread with the instrument (0 for `[Instrument1]`) and each
+/// channel message (status, two data bytes).
+pub type NoteSink = Arc<dyn Fn(usize, [u8; 3]) + Send + Sync>;
 
 /// What the device thread and the app share besides `connected`.
 #[derive(Default)]
@@ -108,6 +114,11 @@ struct Shared {
     /// Set by [`Controllers::refresh`]: every device is closed and the
     /// system's MIDI device list is read again from scratch.
     reconnect: AtomicBool,
+    /// Every MIDI mapping there is: the bundled ones, then the ones the DJ
+    /// added from a file (see [`Controllers::added_dir`]).
+    mappings: Mutex<Vec<(String, PathBuf)>>,
+    /// Where mappings added from a file live, if anywhere.
+    added_dir: Mutex<Option<PathBuf>>,
     /// The HID controllers plugged in, by port name: the name of the
     /// mapping Automatic picks for each.
     hid_ports: Mutex<HashMap<String, String>>,
@@ -140,29 +151,55 @@ impl Controllers {
         choices: HashMap<String, MappingChoice>,
         versions: HashMap<String, PathBuf>,
     ) -> Self {
+        Self::start_with_added(registry, mappings_dir, None, choices, versions)
+    }
+
+    /// As [`Controllers::start`], also reading the mappings the DJ added
+    /// from a file in `added_dir` (see [`all_mappings`]).
+    pub fn start_with_added(
+        registry: Arc<ControlRegistry>,
+        mappings_dir: PathBuf,
+        added_dir: Option<PathBuf>,
+        choices: HashMap<String, MappingChoice>,
+        versions: HashMap<String, PathBuf>,
+    ) -> Self {
         let connected = Arc::new(Mutex::new(Vec::new()));
         let shared = Arc::new(Shared {
             choices: Mutex::new(choices),
             versions: Mutex::new(versions),
+            mappings: Mutex::new(all_mappings(&mappings_dir, added_dir.as_deref())),
+            added_dir: Mutex::new(added_dir),
             ..Default::default()
         });
         let stop = Arc::new(AtomicBool::new(false));
-        let mappings = list_mappings(&mappings_dir);
         let thread = {
             let (connected, shared, stop) = (connected.clone(), shared.clone(), stop.clone());
-            let (dir, mappings) = (mappings_dir, mappings.clone());
+            let dir = mappings_dir.clone();
             std::thread::Builder::new()
                 .name("midi-devices".into())
-                .spawn(move || watch_devices(registry, dir, mappings, connected, shared, stop))
+                .spawn(move || watch_devices(registry, dir, connected, shared, stop))
                 .expect("spawn MIDI device thread")
         };
         Self {
             connected,
             shared,
-            mappings,
+            dir: mappings_dir,
             stop,
             thread: Mutex::new(Some(thread)),
         }
+    }
+
+    /// Where mappings added from a file live, if anywhere.
+    pub fn added_dir(&self) -> Option<PathBuf> {
+        self.shared.added_dir.lock().unwrap().clone()
+    }
+
+    /// Reads the mappings again (after one was added from a file) and finds
+    /// controllers again, so a plugged-in controller picks it up.
+    pub fn reload_mappings(&self) {
+        let added = self.added_dir();
+        *self.shared.mappings.lock().unwrap() = all_mappings(&self.dir, added.as_deref());
+        self.refresh();
     }
 
     pub fn connected(&self) -> Vec<ConnectedController> {
@@ -194,6 +231,17 @@ impl Controllers {
                 hid: hid_ports.contains_key(name),
                 problem: problems.get(name).cloned(),
                 keys: keyboards.contains(name),
+                category: crate::browse::running_category(name)
+                    .or_else(|| {
+                        keyboards
+                            .contains(name)
+                            .then_some(crate::browse::Category::Keys)
+                    })
+                    .or_else(|| {
+                        let f = path.as_ref()?.file_name()?;
+                        crate::browse::chosen_category(&f.to_string_lossy())
+                    })
+                    .unwrap_or(crate::browse::Category::Assignable),
             })
             .collect();
         ports
@@ -212,7 +260,10 @@ impl Controllers {
 
     /// Every mapping there is: its name and file name.
     pub fn mappings(&self) -> Vec<(String, String)> {
-        self.mappings
+        self.shared
+            .mappings
+            .lock()
+            .unwrap()
             .iter()
             .filter_map(|(name, path)| {
                 Some((
@@ -228,8 +279,9 @@ impl Controllers {
         if let Some(name) = self.shared.hid_ports.lock().unwrap().get(port) {
             return Some(name.clone());
         }
-        let path = match_mapping(port, &self.mappings)?;
-        self.mappings
+        let mappings = self.shared.mappings.lock().unwrap();
+        let path = match_mapping(port, &mappings)?;
+        mappings
             .iter()
             .find(|(_, p)| p == path)
             .map(|(n, _)| n.clone())
@@ -431,14 +483,35 @@ fn bare_numbers(name: &str) -> Vec<String> {
 /// "Allen&Heath Xone K1/K2/K3"); among those, one whose model numbers are
 /// all in the port's name comes first ("DJControl Inpulse 300" → "Hercules
 /// DJControl Inpulse 300", not "… 200"), then the most specific name.
+///
+/// A mapping that lists its ports (`<info><ports>`, for a controller with
+/// two ports that look alike, one of them for keys) matches only those: a
+/// port whose words are the same as one listed, whatever their order or
+/// the numbers the system adds.
 pub fn match_mapping<'a>(port: &str, mappings: &'a [(String, PathBuf)]) -> Option<&'a Path> {
     let port_tokens = tokens(port);
     if port_tokens.is_empty() {
         return None;
     }
+    let same_words = |a: &[String], b: &[String]| {
+        a.iter().all(|t| b.contains(t)) && b.iter().all(|t| a.contains(t))
+    };
+    let listed: Vec<(&Path, Vec<String>)> = mappings
+        .iter()
+        .map(|(_, path)| (path.as_path(), Mapping::read_ports(path)))
+        .collect();
+    if let Some((path, _)) = listed
+        .iter()
+        .find(|(_, ports)| ports.iter().any(|p| same_words(&tokens(p), &port_tokens)))
+    {
+        return Some(path);
+    }
     let port_numbers = model_numbers(port);
     mappings
         .iter()
+        .zip(&listed)
+        .filter(|(_, (_, ports))| ports.is_empty())
+        .map(|(m, _)| m)
         .filter_map(|(name, path)| {
             let m = tokens(name);
             let missing = model_numbers(name)
@@ -458,6 +531,19 @@ pub fn match_mapping<'a>(port: &str, mappings: &'a [(String, PathBuf)]) -> Optio
         })
         .min_by_key(|(rank, _)| *rank)
         .map(|(_, p)| p.as_path())
+}
+
+/// The bundled MIDI mappings in `dir`, then the ones the DJ added from a
+/// file in `added`: an added mapping takes the place of a bundled one of
+/// the same name.
+pub fn all_mappings(dir: &Path, added: Option<&Path>) -> Vec<(String, PathBuf)> {
+    let added = added.map(list_mappings).unwrap_or_default();
+    let mut out: Vec<_> = list_mappings(dir)
+        .into_iter()
+        .filter(|(name, _)| !added.iter().any(|(n, _)| n == name))
+        .collect();
+    out.extend(added);
+    out
 }
 
 /// Names of all MIDI mappings in `dir`.
@@ -570,7 +656,10 @@ struct Device {
 /// The own mapping run in place of the Mixxx mapping at `path`, if any.
 fn own_for(path: &Path, versions: &HashMap<String, PathBuf>) -> Option<PathBuf> {
     let file = path.file_name()?.to_string_lossy();
-    versions.get(file.as_ref()).filter(|p| p.is_file()).cloned()
+    let old = crate::mapping::old_name(&file);
+    std::iter::once(file.as_ref())
+        .chain(old.as_deref())
+        .find_map(|f| versions.get(f).filter(|p| p.is_file()).cloned())
 }
 
 /// Whether `file` is one of the DJ's own mappings rather than a Mixxx one.
@@ -607,9 +696,24 @@ fn pick_mapping(
     mappings: &[(String, PathBuf)],
     choices: &HashMap<String, MappingChoice>,
 ) -> Option<PathBuf> {
+    // A file picked by name: an added mapping's, else a bundled one's.
+    let named = |f: &str| {
+        mappings
+            .iter()
+            .map(|(_, p)| p)
+            .find(|p| p.file_name().is_some_and(|n| n == f) && !p.starts_with(dir))
+            .cloned()
+            .or_else(|| {
+                let p = dir.join(f);
+                match p.is_file() {
+                    true => Some(p),
+                    false => crate::mapping::moved_to_v2(&p),
+                }
+            })
+    };
     match choices.get(&device_key(port)) {
         Some(MappingChoice::Off | MappingChoice::Instrument) => None,
-        Some(MappingChoice::File(f)) if dir.join(f).is_file() => Some(dir.join(f)),
+        Some(MappingChoice::File(f)) if named(f).is_some() => named(f),
         Some(MappingChoice::Own(p)) if p.is_file() => Some(p.clone()),
         _ => match_mapping(port, mappings).map(Path::to_path_buf),
     }
@@ -618,7 +722,6 @@ fn pick_mapping(
 fn watch_devices(
     registry: Arc<ControlRegistry>,
     dir: PathBuf,
-    mappings: Vec<(String, PathBuf)>,
     connected: Arc<Mutex<Vec<ConnectedController>>>,
     shared: Arc<Shared>,
     stop: Arc<AtomicBool>,
@@ -685,6 +788,7 @@ fn watch_devices(
             ports.extend(stand_ins.iter().map(|s| s.name.clone()));
             let mut picked: Vec<(String, Option<PathBuf>)> = {
                 let choices = shared.choices.lock().unwrap();
+                let mappings = shared.mappings.lock().unwrap();
                 ports
                     .iter()
                     .map(|p| (p.clone(), pick_mapping(p, &dir, &mappings, &choices)))
@@ -993,6 +1097,9 @@ fn run_keyboard(
     let (name, shared_in) = (port.to_string(), shared.clone());
     let route = crate::routing::route(port);
     let device = crate::routing::device_hash(port);
+    // The instrument each held note (channel * 128 + note) went to.
+    const NOT_HELD: u8 = u8::MAX;
+    let mut held = vec![NOT_HELD; 16 * 128];
     let conn = input.connect(
         &in_port,
         "openDJ keys",
@@ -1023,18 +1130,44 @@ fn run_keyboard(
                 }
             }
             let note_on = data[0] & 0xF0 == 0x90 && data[2] > 0;
-            // Pinned to a deck without the instrument: nothing reaches it,
-            // but note offs still do so no note is left hanging.
-            let choice = crate::routing::DeckChoice::from_u8(route.load(Ordering::Relaxed));
             let note_off = data[0] & 0xF0 == 0x80 || data[0] & 0xF0 == 0x90 && data[2] == 0;
-            if !(watch.plays(choice) && crate::routing::from_source(device, data[0])) && !note_off {
+            let key = (data[0] & 15) as usize * 128 + (data[1] & 127) as usize;
+            // The Session takes every note while it shows (a note off for
+            // a note an instrument started still goes to that instrument).
+            if crate::routing::session_keys() && !(note_off && held[key] != NOT_HELD) {
+                if let Some(sink) = shared_in.notes.lock().unwrap().as_ref() {
+                    if note_on {
+                        crate::routing::heard(&name);
+                    }
+                    sink(0, data);
+                }
                 return;
             }
+            let target = if note_off {
+                // A note off goes where its note on went, so no note is
+                // left hanging when the instrument moves meanwhile.
+                match held[key] {
+                    NOT_HELD => None,
+                    n => Some(n as usize),
+                }
+            } else {
+                // An instrument set to take this keyboard or channel plays
+                // it; else the one its deck choice reaches. Pinned to a
+                // deck without an instrument: nothing reaches it.
+                let choice = crate::routing::DeckChoice::from_u8(route.load(Ordering::Relaxed));
+                crate::routing::instrument_for(device, data[0], watch.target(choice))
+            };
+            let Some(n) = target else {
+                return;
+            };
             if let Some(sink) = shared_in.notes.lock().unwrap().as_ref() {
                 if note_on {
                     crate::routing::heard(&name);
+                    held[key] = n as u8;
+                } else if note_off {
+                    held[key] = NOT_HELD;
                 }
-                sink(data);
+                sink(n, data);
             }
         },
         (),
@@ -1186,6 +1319,9 @@ fn run_controller(
     };
     controller.publish_positions();
     controller.follow_deck_choice(port);
+    if let Some(f) = mapping_path.file_name() {
+        controller.kind_from(&f.to_string_lossy());
+    }
     eprintln!("{port}: using mapping {mapping_name}");
     connected.lock().unwrap().push(ConnectedController {
         port: port.to_string(),
@@ -1273,6 +1409,9 @@ fn run_hid(
         }
     };
     controller.follow_deck_choice(port);
+    if let Some(f) = mapping_path.file_name() {
+        controller.kind_from(&f.to_string_lossy());
+    }
     eprintln!("{port}: using HID mapping {mapping_name}");
     connected.lock().unwrap().push(ConnectedController {
         port: port.to_string(),
@@ -1399,6 +1538,63 @@ fn stand_in_devices() -> Vec<StandIn> {
 mod tests {
     use super::*;
 
+    /// Mappings added from a file come after the bundled ones, take the
+    /// place of a bundled one with the same name, and can be picked by
+    /// file name.
+    #[test]
+    fn added_mappings_join_the_bundled_ones() {
+        let root = std::env::temp_dir().join(format!("opendj-added-maps-{}", std::process::id()));
+        let (bundled, added) = (root.join("bundled"), root.join("added"));
+        std::fs::create_dir_all(&bundled).unwrap();
+        std::fs::create_dir_all(&added).unwrap();
+        let xml = |name: &str| {
+            format!(
+                "<MixxxControllerPreset><info><name>{name}</name></info></MixxxControllerPreset>"
+            )
+        };
+        std::fs::write(
+            bundled.join("Pioneer-DDJ-FLX4.midi.xml"),
+            xml("Pioneer DDJ-FLX4"),
+        )
+        .unwrap();
+        std::fs::write(bundled.join("Numark NS6.midi.xml"), xml("Numark NS6")).unwrap();
+        std::fs::write(
+            added.join("Pioneer DDJ-FLX4 Mixxx.midi.xml"),
+            xml("Pioneer DDJ-FLX4"),
+        )
+        .unwrap();
+        std::fs::write(
+            added.join("Numark Mixtrack Platinum FX.midi.xml"),
+            xml("Numark Mixtrack Platinum FX"),
+        )
+        .unwrap();
+        let all = all_mappings(&bundled, Some(&added));
+        let names: Vec<&str> = all.iter().map(|(n, _)| n.as_str()).collect();
+        assert_eq!(
+            names,
+            [
+                "Numark NS6",
+                "Numark Mixtrack Platinum FX",
+                "Pioneer DDJ-FLX4"
+            ]
+        );
+        let flx4 = match_mapping("DDJ-FLX4", &all).unwrap();
+        assert!(flx4.starts_with(&added), "{flx4:?}");
+        let platinum = match_mapping("Mixtrack Platinum FX", &all).unwrap();
+        assert!(platinum.starts_with(&added));
+        let mut choices = HashMap::new();
+        choices.insert(
+            device_key("Some Pad"),
+            MappingChoice::File("Numark Mixtrack Platinum FX.midi.xml".into()),
+        );
+        assert_eq!(
+            pick_mapping("Some Pad", &bundled, &all, &choices),
+            Some(added.join("Numark Mixtrack Platinum FX.midi.xml"))
+        );
+        assert_eq!(all_mappings(&bundled, None).len(), 2);
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
     #[test]
     fn only_devices_with_nothing_else_to_do_play_instruments() {
         let off = MappingChoice::Off;
@@ -1450,8 +1646,11 @@ mod tests {
                 .map(|p| p.file_name().unwrap().to_string_lossy().into_owned())
         };
         for (port, file) in [
-            ("DDJ-FLX4", "Pioneer-DDJ-FLX4.midi.xml"),
-            ("DDJ-FLX4:DDJ-FLX4 MIDI 1 24:0", "Pioneer-DDJ-FLX4.midi.xml"),
+            ("DDJ-FLX4", "Pioneer-DDJ-FLX4.opendj-mapping"),
+            (
+                "DDJ-FLX4:DDJ-FLX4 MIDI 1 24:0",
+                "Pioneer-DDJ-FLX4.opendj-mapping",
+            ),
             // openDJ's own K2 mapping comes before Mixxx's.
             (
                 "XONE:K2",
@@ -1461,20 +1660,20 @@ mod tests {
                 "XONE:K2:XONE:K2 MIDI 1 28:0",
                 "Allen and Heath Xone K2 - 2 Decks.opendj-mapping",
             ),
-            ("PIONEER DDJ-SX", "Pioneer DDJ-SX.midi.xml"),
-            ("PIONEER DDJ-SX2", "Pioneer DDJ-SX2.midi.xml"),
-            ("PIONEER DDJ-RX", "Pioneer DDJ-RX.midi.xml"),
-            ("DDJ-RB", "Pioneer-DDJ-RB.midi.xml"),
-            ("DDJ-RR", "Pioneer DDJ-RR.midi.xml"),
-            ("DDJ-RZ", "Pioneer DDJ-RZ.midi.xml"),
-            ("DDJ-RZX", "Pioneer DDJ-RZX.midi.xml"),
-            ("PIONEER DDJ-SZ", "Pioneer DDJ-SZ.midi.xml"),
-            ("PIONEER DDJ-ERGO", "Pioneer-DDJ-ERGO.midi.xml"),
-            ("PIONEER DDJ-WeGO", "Pioneer-DDJ-WeGO.midi.xml"),
-            ("PIONEER DDJ-WeGO2", "Pioneer-DDJ-WeGO2.midi.xml"),
-            ("DDJ-WeGO3", "Pioneer-DDJ-WeGO3.midi.xml"),
-            ("DDJ-WeGO4", "Pioneer-DDJ-WeGO4.midi.xml"),
-            ("PIONEER DDJ-800", "Pioneer-DDJ-800.midi.xml"),
+            ("PIONEER DDJ-SX", "Pioneer DDJ-SX.opendj-mapping"),
+            ("PIONEER DDJ-SX2", "Pioneer DDJ-SX2.opendj-mapping"),
+            ("PIONEER DDJ-RX", "Pioneer DDJ-RX.opendj-mapping"),
+            ("DDJ-RB", "Pioneer-DDJ-RB.opendj-mapping"),
+            ("DDJ-RR", "Pioneer DDJ-RR.opendj-mapping"),
+            ("DDJ-RZ", "Pioneer DDJ-RZ.opendj-mapping"),
+            ("DDJ-RZX", "Pioneer DDJ-RZX.opendj-mapping"),
+            ("PIONEER DDJ-SZ", "Pioneer DDJ-SZ.opendj-mapping"),
+            ("PIONEER DDJ-ERGO", "Pioneer-DDJ-ERGO.opendj-mapping"),
+            ("PIONEER DDJ-WeGO", "Pioneer-DDJ-WeGO.opendj-mapping"),
+            ("PIONEER DDJ-WeGO2", "Pioneer-DDJ-WeGO2.opendj-mapping"),
+            ("DDJ-WeGO3", "Pioneer-DDJ-WeGO3.opendj-mapping"),
+            ("DDJ-WeGO4", "Pioneer-DDJ-WeGO4.opendj-mapping"),
+            ("PIONEER DDJ-800", "Pioneer-DDJ-800.opendj-mapping"),
             ("DDJ-1000", "Pioneer-DDJ-1000.midi.xml"),
             ("XDJ-AZ", "Pioneer-XDJ-AZ.midi.xml"),
             ("OPUS-QUAD", "Pioneer-OPUS-QUAD.midi.xml"),
@@ -1489,55 +1688,58 @@ mod tests {
             ("XDJ-AN", "Pioneer-XDJ-AN.midi.xml"),
             ("OMNIS-DUO", "AlphaTheta-OMNIS-DUO.midi.xml"),
             ("DDJ-FLX10", "Pioneer-DDJ-FLX10.midi.xml"),
-            ("DDJ-FLX6", "Pioneer-DDJ-FLX6.midi.xml"),
-            ("DDJ-GRV6", "Pioneer-DDJ-GRV6.midi.xml"),
-            ("DDJ-GRV6:DDJ-GRV6 MIDI 1 24:0", "Pioneer-DDJ-GRV6.midi.xml"),
+            ("DDJ-FLX6", "Pioneer-DDJ-FLX6.opendj-mapping"),
+            ("DDJ-GRV6", "Pioneer-DDJ-GRV6.opendj-mapping"),
+            (
+                "DDJ-GRV6:DDJ-GRV6 MIDI 1 24:0",
+                "Pioneer-DDJ-GRV6.opendj-mapping",
+            ),
             ("XDJ-RX3", "Pioneer-XDJ-RX3.midi.xml"),
-            ("DDJ-400", "Pioneer-DDJ-400.midi.xml"),
-            ("DDJ-200", "Pioneer DDJ-200.midi.xml"),
-            ("DJM-900NXS2", "Pioneer-DJM-900NXS2.midi.xml"),
-            ("DJM-250MK2", "Pioneer-DJM-250MK2.midi.xml"),
+            ("DDJ-400", "Pioneer-DDJ-400.opendj-mapping"),
+            ("DDJ-200", "Pioneer DDJ-200.opendj-mapping"),
+            ("DJM-900NXS2", "Pioneer-DJM-900NXS2.opendj-mapping"),
+            ("DJM-250MK2", "Pioneer-DJM-250MK2.opendj-mapping"),
             ("DJM-V10", "Pioneer-DJM-V10.midi.xml"),
-            ("DJM-TOUR1", "Pioneer-DJM-TOUR1.midi.xml"),
-            ("Pioneer DJ DJM-S9", "Pioneer-DJM-S9.midi.xml"),
-            ("DJM-S11", "Pioneer-DJM-S11.midi.xml"),
-            ("PIONEER DJM-T1", "Pioneer-DJM-T1.midi.xml"),
+            ("DJM-TOUR1", "Pioneer-DJM-TOUR1.opendj-mapping"),
+            ("Pioneer DJ DJM-S9", "Pioneer-DJM-S9.opendj-mapping"),
+            ("DJM-S11", "Pioneer-DJM-S11.opendj-mapping"),
+            ("PIONEER DJM-T1", "Pioneer-DJM-T1.opendj-mapping"),
             ("EUPHONIA", "AlphaTheta-euphonia.midi.xml"),
             ("PLX-CRSS12", "Pioneer-PLX-CRSS12.midi.xml"),
-            ("DDJ-FLX2", "Pioneer-DDJ-FLX2.midi.xml"),
+            ("DDJ-FLX2", "Pioneer-DDJ-FLX2.opendj-mapping"),
             ("DDJ-REV5", "Pioneer-DDJ-REV5.midi.xml"),
-            ("PIONEER DDJ-SR", "Pioneer DDJ-SR.midi.xml"),
-            ("PIONEER DDJ-SP1", "Pioneer DDJ-SP1.midi.xml"),
-            ("DDJ-XP1", "Pioneer-DDJ-XP1.midi.xml"),
-            ("DDJ-XP2", "Pioneer-DDJ-XP2.midi.xml"),
-            ("PIONEER DDJ-SB", "Pioneer-DDJ-SB.midi.xml"),
-            ("PIONEER DDJ-SB2", "Pioneer-DDJ-SB2.midi.xml"),
+            ("PIONEER DDJ-SR", "Pioneer DDJ-SR.opendj-mapping"),
+            ("PIONEER DDJ-SP1", "Pioneer DDJ-SP1.opendj-mapping"),
+            ("DDJ-XP1", "Pioneer-DDJ-XP1.opendj-mapping"),
+            ("DDJ-XP2", "Pioneer-DDJ-XP2.opendj-mapping"),
+            ("PIONEER DDJ-SB", "Pioneer-DDJ-SB.opendj-mapping"),
+            ("PIONEER DDJ-SB2", "Pioneer-DDJ-SB2.opendj-mapping"),
             (
                 "Midi Fighter Twister",
-                "DJ TechTools MIDI Fighter Twister.midi.xml",
+                "DJ TechTools MIDI Fighter Twister.opendj-mapping",
             ),
             (
                 "Midi Fighter Twister:Midi Fighter Twister MIDI 1 32:0",
-                "DJ TechTools MIDI Fighter Twister.midi.xml",
+                "DJ TechTools MIDI Fighter Twister.opendj-mapping",
             ),
             // Hercules names its ports by model number alone.
             (
                 "DJControl Inpulse 200",
-                "Hercules_DJControl_Inpulse_200.midi.xml",
+                "Hercules_DJControl_Inpulse_200.opendj-mapping",
             ),
             (
                 "DJControl Inpulse 300",
-                "Hercules_DJControl_Inpulse_300.midi.xml",
+                "Hercules_DJControl_Inpulse_300.opendj-mapping",
             ),
             (
                 "DJControl Inpulse 300:DJControl Inpulse 300 MIDI 1 20:0",
-                "Hercules_DJControl_Inpulse_300.midi.xml",
+                "Hercules_DJControl_Inpulse_300.opendj-mapping",
             ),
             (
                 "DJControl Inpulse 500",
-                "Hercules_DJControl_Inpulse_500.midi.xml",
+                "Hercules_DJControl_Inpulse_500.opendj-mapping",
             ),
-            ("DJCONTROL MIX", "Hercules DJControl MIX.midi.xml"),
+            ("DJCONTROL MIX", "Hercules DJControl MIX.opendj-mapping"),
             (
                 "DJControl Mix Ultra",
                 "Hercules DJControl Mix Ultra.midi.xml",
@@ -1549,29 +1751,55 @@ mod tests {
             ),
             (
                 "DJControl Inpulse 200 Mk2",
-                "Hercules_DJControl_Inpulse_200_MK2.midi.xml",
+                "Hercules_DJControl_Inpulse_200_MK2.opendj-mapping",
             ),
             // Port names from djay Pro's built-in Reloop mappings.
-            ("MIXTOUR", "Reloop Mixtour.midi.xml"),
-            ("Reloop Mixtour Pro", "Reloop Mixtour Pro.midi.xml"),
-            ("Reloop Ready", "Reloop Ready.midi.xml"),
-            ("Reloop Buddy", "Reloop Buddy.midi.xml"),
-            ("Mixon 4", "Reloop Mixon 4.midi.xml"),
-            ("Reloop Mixon 8 Pro", "Reloop Mixon 8 Pro.midi.xml"),
-            ("Reloop Beatpad2", "Reloop Beatpad 2.midi.xml"),
-            ("Reloop BeatMix", "Reloop Beatmix.midi.xml"),
-            ("Reloop ELITE", "Reloop Elite.midi.xml"),
-            ("RP8000", "Reloop RP-8000.midi.xml"),
-            ("RP8000mk2", "Reloop RP-8000 MK2.midi.xml"),
-            ("Beatmix 2", "Reloop-Beatmix-2-4-MK2.midi.xml"),
-            ("Beatmix 4", "Reloop-Beatmix-2-4-MK2.midi.xml"),
-            ("Reloop Beatpad", "Reloop Beatpad.midi.xml"),
-            ("Terminal Mix 2", "Reloop Terminal Mix 2-4.midi.xml"),
-            ("Terminal Mix 4", "Reloop Terminal Mix 2-4.midi.xml"),
+            ("MIXTOUR", "Reloop Mixtour.opendj-mapping"),
+            ("Reloop Mixtour Pro", "Reloop Mixtour Pro.opendj-mapping"),
+            ("Reloop Ready", "Reloop Ready.opendj-mapping"),
+            ("Reloop Buddy", "Reloop Buddy.opendj-mapping"),
+            ("Mixon 4", "Reloop Mixon 4.opendj-mapping"),
+            ("Reloop Mixon 8 Pro", "Reloop Mixon 8 Pro.opendj-mapping"),
+            ("Reloop Beatpad2", "Reloop Beatpad 2.opendj-mapping"),
+            ("Reloop BeatMix", "Reloop Beatmix.opendj-mapping"),
+            ("Reloop ELITE", "Reloop Elite.opendj-mapping"),
+            ("RP8000", "Reloop RP-8000.opendj-mapping"),
+            ("RP8000mk2", "Reloop RP-8000 MK2.opendj-mapping"),
+            ("Beatmix 2", "Reloop-Beatmix-2-4-MK2.opendj-mapping"),
+            ("Beatmix 4", "Reloop-Beatmix-2-4-MK2.opendj-mapping"),
+            ("Reloop Beatpad", "Reloop Beatpad.opendj-mapping"),
+            ("Terminal Mix 2", "Reloop Terminal Mix 2-4.opendj-mapping"),
+            ("Terminal Mix 4", "Reloop Terminal Mix 2-4.opendj-mapping"),
+            // The APCs' Control ports on macOS, Linux and Windows.
+            ("APC Key 25 mk2 Control", "Akai APC Key 25 mk2.midi.xml"),
+            (
+                "APC Key 25 mk2:APC Key 25 mk2 APC Key 25 mk2 C 24:1",
+                "Akai APC Key 25 mk2.midi.xml",
+            ),
+            ("MIDIIN2 (APC Key 25 mk2)", "Akai APC Key 25 mk2.midi.xml"),
+            ("APC mini mk2 Control", "Akai APC mini mk2.midi.xml"),
+            (
+                "APC mini mk2:APC mini mk2 APC mini mk2 Contr 24:0",
+                "Akai APC mini mk2.midi.xml",
+            ),
+            ("MIDIIN2 (APC mini mk2)", "Akai APC mini mk2.midi.xml"),
         ] {
             assert_eq!(name(port).as_deref(), Some(file), "{port}");
         }
         assert_eq!(name("Generic USB MIDI 1"), None);
+        // Their Keys / Notes ports take no mapping: they play instruments.
+        // The APCs list their ports, so on Windows the first port (keys),
+        // named like the device, isn't taken by the name either.
+        for port in [
+            "APC Key 25 mk2 Keys",
+            "APC Key 25 mk2:APC Key 25 mk2 APC Key 25 mk2 K 24:0",
+            "APC Key 25 mk2",
+            "APC mini mk2",
+            "APC mini mk2 Notes",
+            "APC mini mk2:APC mini mk2 APC mini mk2 Notes 24:1",
+        ] {
+            assert_eq!(name(port), None, "{port}");
+        }
     }
 
     #[test]

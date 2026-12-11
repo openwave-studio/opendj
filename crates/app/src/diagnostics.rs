@@ -58,11 +58,18 @@ fn logs_hint() -> String {
         .unwrap_or_else(|| "the openDJ settings folder".into())
 }
 
-/// openDJ couldn't start: says why in the log and, without a terminal to
-/// see it in, in a message too, with where the logs are. `graphics` says the
-/// window hadn't drawn yet, so the next start tries another graphics mode.
-pub fn startup_failed(error: &dyn std::fmt::Display, graphics: bool) {
-    eprintln!("openDJ couldn't start: {error}");
+/// openDJ couldn't start, or stopped after it had: says why in the log and,
+/// without a terminal to see it in, in a message too, with where the logs
+/// are. `graphics` says the window hadn't drawn yet, so the next start tries
+/// another graphics mode; `ran` says the window had drawn, so openDJ had
+/// started and stopped later.
+pub fn startup_failed(error: &dyn std::fmt::Display, graphics: bool, ran: bool) {
+    let what = if ran {
+        "openDJ stopped"
+    } else {
+        "openDJ couldn't start"
+    };
+    eprintln!("{what}: {error}");
     #[cfg(windows)]
     if !std::io::stderr().is_terminal() {
         let again = if graphics {
@@ -71,7 +78,7 @@ pub fn startup_failed(error: &dyn std::fmt::Display, graphics: bool) {
             "The"
         };
         let text = format!(
-            "openDJ couldn't start: {error}\n\n{again} logs in {} say more; \
+            "{what}: {error}\n\n{again} logs in {} say more; \
              please attach them to a bug report.",
             logs_hint()
         );
@@ -267,6 +274,15 @@ thread_local! {
     /// Where bug reports read the controllers plugged in now.
     static CONTROLLERS: std::cell::RefCell<Option<ControllerList>> =
         const { std::cell::RefCell::new(None) };
+}
+
+/// The graphics backend the window renders with ("Metal", "Vulkan",
+/// "Dx12", "Gl"), once known; for usage stats, which send no adapter name.
+pub fn graphics_backend() -> Option<&'static str> {
+    let g = GRAPHICS.lock().ok()?;
+    ["Metal", "Vulkan", "Dx12", "Gl"]
+        .into_iter()
+        .find(|b| g.ends_with(&format!("({b})")))
 }
 
 /// Remembers the graphics adapter, e.g. "Apple M2 (Metal)", for bug reports.

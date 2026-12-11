@@ -31,6 +31,8 @@ pub struct Controller {
     prefixes: Vec<String>,
     /// The first half of a 14-bit pair, waiting for the second.
     fourteen_bit: Vec<(Input, u8)>,
+    /// Each smoothed knob or fader's last value sent on, by its message.
+    smoothed: std::collections::HashMap<(u8, u8), f64>,
     outputs: Vec<OutputState>,
     /// When to send every LED again. Some controllers (the DDJ-FLX4) ignore
     /// what arrives while they are still starting up, so the states sent
@@ -45,6 +47,16 @@ pub struct Controller {
     rows: ScriptRows,
     /// HID: the last input report, to skip repeats.
     repeats: Repeats,
+    /// Its kind (see [`crate::browse::Category`]) and the mapping's own.
+    kind: crate::browse::Category,
+    own_kind: crate::browse::Category,
+    /// The mapping file a kind picked in the Controller Editor is kept
+    /// under, once [`Self::kind_from`] names it.
+    kind_file: Option<String>,
+    /// [`crate::browse::chosen_generation`] when the kind was last looked at.
+    kind_seen: u64,
+    /// The browse target at the last poll, to say when it changes.
+    browsing: Option<crate::browse::Target>,
 }
 
 /// The device an HID mapping talks to when there is none (a test, or the
@@ -153,7 +165,55 @@ fn parameter_for_midi(midi: f64) -> f64 {
     }
 }
 
+/// A knob or fader's 0-127 value within `range` (0 to 1 of the control).
+fn in_range(range: Option<(f64, f64)>, v: f64) -> f64 {
+    match range {
+        Some((lo, hi)) => (lo + v / 127.0 * (hi - lo)).clamp(0.0, 1.0) * 127.0,
+        None => v,
+    }
+}
+
 impl Controller {
+    /// Applies a row's feel (range, smoothing, encoder speed) to the value
+    /// worked out for it, `prev` being the control's value now.
+    fn shape(&mut self, input: &Input, key: (u8, u8), prev: f64, v: f64) -> f64 {
+        let feel = input.feel;
+        let o = input.options;
+        if o.has(Options::BUTTON) || o.has(Options::SWITCH) {
+            return v;
+        }
+        if is_absolute(o) {
+            let v = in_range(feel.range, v);
+            if feel.smooth <= 0.0 {
+                return v;
+            }
+            // The ends go through as they are, so a fader pushed all the
+            // way gets there.
+            let lo = in_range(feel.range, 0.0);
+            let hi = in_range(feel.range, 127.0);
+            let s = if v <= lo.min(hi) || v >= lo.max(hi) {
+                v
+            } else {
+                let last = self.smoothed.get(&key).copied().unwrap_or(v);
+                last + (v - last) * (1.0 - feel.smooth.clamp(0.0, 0.9))
+            };
+            self.smoothed.insert(key, s);
+            return s;
+        }
+        if feel.speed <= 0.0 {
+            return v;
+        }
+        if o.has(Options::SELECT_KNOB) || o.has(Options::SPREAD64) {
+            return v * feel.speed;
+        }
+        let out = prev + (v - prev) * feel.speed;
+        if o.has(Options::ROT64) || o.has(Options::ROT64_INV) || o.has(Options::ROT64_FAST) {
+            out.clamp(0.0, 127.0)
+        } else {
+            out
+        }
+    }
+
     /// Loads the mapping's scripts and calls their `init` functions.
     pub fn new(
         name: &str,
@@ -182,6 +242,8 @@ impl Controller {
         device: Option<Rc<dyn Io>>,
     ) -> Result<Self, String> {
         let host = Rc::new(RefCell::new(Host::new(registry, name.to_string())));
+        let own_kind = crate::browse::Category::of(&mapping, name);
+        host.borrow().start_browsing(own_kind);
         if mapping.is_hid() {
             host.borrow_mut().hid = Some(HidLink {
                 io: device.unwrap_or_else(|| Rc::new(NoDevice)),
@@ -250,12 +312,18 @@ impl Controller {
             script,
             prefixes,
             fourteen_bit: Vec::new(),
+            smoothed: std::collections::HashMap::new(),
             outputs,
             resend_at: Some(Instant::now() + RESEND_AFTER),
             debug: std::env::var_os("OPENDJ_MIDI_DEBUG").is_some(),
-            layers: ([false; 2], 0),
+            layers: ([false; 2], 0, 0),
             rows,
             repeats: Repeats::default(),
+            kind: own_kind,
+            own_kind,
+            kind_file: None,
+            kind_seen: crate::browse::chosen_generation(),
+            browsing: None,
         };
         let id = serde_str(&c.name);
         for p in c.prefixes.clone() {
@@ -280,6 +348,41 @@ impl Controller {
             Some(t) => std::mem::take(t),
             None => Vec::new(),
         }
+    }
+
+    /// The scripts' own objects as JSON, functions left out, for telling
+    /// whether a message changed what a script keeps (see [`crate::lift`]).
+    pub fn script_state(&self) -> String {
+        let mut out = String::new();
+        for p in &self.prefixes {
+            let code = format!(
+                "(function () {{ var seen = new WeakSet(); try {{ return JSON.stringify({p}, function (k, v) {{ \
+                 if (typeof v === 'function') return undefined; \
+                 if (v && typeof v === 'object') {{ if (seen.has(v)) return '~'; seen.add(v); }} \
+                 return v; }}) || ''; }} catch (e) {{ return 'error ' + e; }} }})()"
+            );
+            out.push_str(&self.script.eval_string(&code).unwrap_or_default());
+            out.push('\n');
+        }
+        out
+    }
+
+    /// Starts noting the controls scripts read, for [`Self::take_reads`].
+    pub fn start_reads(&mut self) {
+        self.host.borrow_mut().reads = Some(Vec::new());
+    }
+
+    /// The controls scripts read since the last call (as they named them).
+    pub fn take_reads(&mut self) -> Vec<opendj_control::ConfigKey> {
+        match &mut self.host.borrow_mut().reads {
+            Some(r) => std::mem::take(r),
+            None => Vec::new(),
+        }
+    }
+
+    /// The mapping the controller runs.
+    pub fn mapping(&self) -> &Mapping {
+        &self.mapping
     }
 
     pub fn mapping_name(&self) -> &str {
@@ -312,9 +415,15 @@ impl Controller {
         self.host.borrow_mut().input = Some((status, control));
         // Pitch bend's second byte is the low half of its value.
         let key = if status & 0xF0 == 0xE0 { 0 } else { control };
+        let registry = self.host.borrow().registry.clone();
+        let taken = self
+            .rows
+            .modifier_message(&registry, status, key, value, Instant::now());
         if let Some(inputs) = self.mapping.inputs.get(&(status, key)).cloned() {
-            for input in self.rows.shown_through(&inputs) {
-                self.process(input, status, control, value);
+            if !taken {
+                for input in self.rows.shown_through(&registry, &inputs) {
+                    self.process(input, status, control, value);
+                }
             }
             self.rows.finish(status, key, value, Instant::now());
         }
@@ -382,7 +491,8 @@ impl Controller {
 
     fn process(&mut self, input: &Input, status: u8, control: u8, value: u8) {
         let opcode = status & 0xF0;
-        if !input.layer.is_empty() && !self.rows.layer_holds(&input.layer) {
+        let registry = self.host.borrow().registry.clone();
+        if !self.rows.input_holds(&registry, input) {
             return;
         }
         if input.action.is_some() {
@@ -402,7 +512,6 @@ impl Controller {
             } else {
                 value as f64 / 127.0
             };
-            let registry = self.host.borrow().registry.clone();
             self.rows
                 .handle(&registry, input, status, control, v, Instant::now());
             return;
@@ -446,11 +555,24 @@ impl Controller {
             } else {
                 ((other as u32) << 7) | value as u32
             };
-            (joint as f64 / 128.0).min(127.0)
+            let v = (joint as f64 / 128.0).min(127.0);
+            // `invert` turns a 14-bit fader round too (a tempo fader whose
+            // top is its lowest value).
+            if input.options.has(Options::INVERT) {
+                127.0 - v
+            } else {
+                v
+            }
         } else if opcode == 0xE0 {
             ((((value as u32) << 7) | control as u32) as f64 / 128.0).min(127.0)
         } else {
             compute_value(input.options, target.midi_parameter(), value as f64)
+        };
+        let new_value = if input.feel.is_plain() {
+            new_value
+        } else {
+            let prev = target.midi_parameter();
+            self.shape(input, (status, control), prev, new_value)
         };
         let note_off = opcode == 0x80
             && !(input.options.has(Options::BUTTON) || input.options.has(Options::SWITCH));
@@ -491,7 +613,57 @@ impl Controller {
     }
 
     /// Runs timers, scratching, connection callbacks and LED outputs.
+    /// Takes the kind picked for the mapping in `file` (its Mixxx mapping's
+    /// file name), if the DJ picked one, and keeps following it.
+    pub fn kind_from(&mut self, file: &str) {
+        self.kind_file = Some(file.to_string());
+        let want = crate::browse::chosen_category(file).unwrap_or(self.own_kind);
+        if want != self.kind {
+            self.kind = want;
+            // A device plugged in again keeps its target; a new one starts
+            // where its kind starts.
+            if self.host.borrow().fresh_browsing() {
+                self.host.borrow().set_browse_target(want.browse_target());
+            }
+        }
+        crate::browse::set_running_category(&self.name, Some(self.kind));
+        self.browsing = Some(self.host.borrow().browse_target());
+    }
+
+    /// Its kind.
+    pub fn kind(&self) -> crate::browse::Category {
+        self.kind
+    }
+
+    /// A kind picked in the Controller Editor while it runs: it moves to
+    /// where that kind starts browsing.
+    fn follow_kind(&mut self) {
+        let generation = crate::browse::chosen_generation();
+        if generation == self.kind_seen {
+            return;
+        }
+        self.kind_seen = generation;
+        let Some(file) = &self.kind_file else {
+            return;
+        };
+        let want = crate::browse::chosen_category(file).unwrap_or(self.own_kind);
+        if want != self.kind {
+            self.kind = want;
+            self.host.borrow().set_browse_target(want.browse_target());
+            crate::browse::set_running_category(&self.name, Some(want));
+        }
+    }
+
     pub fn poll(&mut self, now: Instant) {
+        self.follow_kind();
+        self.host.borrow().step_browse_target();
+        // Switched by a button, a script or a new kind: say so (not at
+        // start, nor while it's only being read in the editor).
+        let browsing = self.host.borrow().browse_target();
+        if self.browsing.is_some_and(|t| t != browsing) && self.kind_file.is_some() {
+            crate::browse::note_switch(&self.name, browsing);
+        }
+        self.browsing = Some(browsing);
         self.host.borrow_mut().refresh_shift();
         self.rows.shift = self.host.borrow().shift;
         self.host.borrow_mut().process_scratch(now);
@@ -602,6 +774,7 @@ impl Controller {
     /// and lets go of any deck this controller still holds by its jog.
     pub fn shutdown(&mut self) {
         crate::pickup::forget_port(&self.name);
+        crate::browse::set_running_category(&self.name, None);
         for p in self.prefixes.clone() {
             if self.script.has_function(&format!("{p}.shutdown")) {
                 self.script.eval(&format!("{p}.shutdown()"));
@@ -624,4 +797,18 @@ fn serde_str(s: &str) -> String {
     }
     out.push('"');
     out
+}
+
+#[cfg(test)]
+mod feel_tests {
+    use super::in_range;
+
+    #[test]
+    fn a_range_squeezes_the_hardware_into_part_of_the_control() {
+        assert_eq!(in_range(None, 64.0), 64.0);
+        assert!((in_range(Some((0.25, 0.75)), 0.0) - 31.75).abs() < 1e-9);
+        assert!((in_range(Some((0.25, 0.75)), 127.0) - 95.25).abs() < 1e-9);
+        // Upside down works too.
+        assert!((in_range(Some((1.0, 0.0)), 127.0)).abs() < 1e-9);
+    }
 }

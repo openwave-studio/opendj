@@ -41,7 +41,8 @@ eight scenes of Session clips. Audio clips play their recordings (found
 next to the set, as Live saves them) following their warp markers at the
 studio's tempo, keeping their key. Audio Unit and VST3 plug-ins run (each in
 an `opendj-plugin-host` helper process, as in openDJ) with the sound the set
-saved; Wavetable becomes Vital. Click a device's name to open its window, its
+saved; Live's Wavetable plays on Studio's own Wavetable device (Adventure
+Kid Waveforms, CC0). Click a device's name to open its window, its
 square to switch it on or off. Live's own devices are listed until they have
 built-in matches; MIDI tracks without a plug-in instrument play a built-in
 stand-in (a drum kit for Drum Racks). The Arrangement, group
@@ -54,10 +55,11 @@ Shift with them jumps by eight.
 The engine is its own crate, `crates/studio-engine` (`opendj-studio-engine`),
 with no sound card, MIDI port or UI, so openDJ can play a set as its Session
 deck. `Studio::process_following` renders on a leader's beat and tempo
-(openDJ's master) instead of the studio's own clock or Link. This crate adds
-the sound card (`audio.rs`), MIDI ports (`midi.rs`), Push (`push/`), the
-settings and the window. The modules below are in the engine crate unless
-they're under `src/push/` or named as the app's.
+(openDJ's master) instead of the studio's own clock or Link. Push is a crate
+of its own too, `crates/push` (`opendj-push`), so openDJ's Session deck can
+use it. This crate adds the sound card (`audio.rs`), MIDI ports (`midi.rs`),
+the settings and the window. The modules below are in the engine crate
+unless they're named as the app's or as Push's.
 
 - `clip.rs`: clips and the demo set (the model, no sample rate).
 - `engine.rs`: the audio thread's side. The model is compiled into an
@@ -97,7 +99,8 @@ they're under `src/push/` or named as the app's.
 The design follows a review of Suhina, transit, maolan and Ardour
 (`notes/daw-architecture-review.md` in the project files).
 
-openDJ never depends on this app crate, only on `opendj-studio-engine`.
+openDJ never depends on this app crate, only on `opendj-studio-engine` and
+`opendj-push`.
 
 ## Inputs and outputs
 
@@ -123,10 +126,13 @@ output's rate. `OPENDJ_NO_INPUT=1` leaves it closed.
 Plug in a Push 2 (with its power supply, for full brightness) and the
 studio picks it up within two seconds; Ableton Live doesn't need to run.
 If Live is open, set Push's Control Surface to None in Live's preferences,
-or Live takes the lights back.
+or Live takes the lights back. openDJ's Session deck drives Push the same
+way while a set is open there (the code is `crates/push`, shared).
 
 - Pads: the clip grid (Session) or the selected instrument (Note: a
-  keyboard in the set's key; Octave buttons shift it).
+  keyboard in the set's key; Octave buttons shift it). Each pad's pressure
+  is sent as polyphonic aftertouch to the note it plays, for instruments
+  and plug-ins that take it.
 - Note on a drum track is the drum sequencer: the top four rows are 32
   steps of the selected sound, the bottom-left 4x4 plays and picks sounds,
   the bottom-right 4x4 shows the clip's pages (tap to see one, hold one and
@@ -153,8 +159,12 @@ or Live takes the lights back.
   its devices, the encoders turn eight of its settings (pages over the
   screen, or Page left and right). On a rack the encoders turn its macros
   and the buttons over the screen go into its chains; the first button
-  under the screen comes back out.
-- Mix: the encoders turn volume, pan and sends across the tracks (press
+  under the screen comes back out. On a plug-in the first page is its
+  macros (the eight knobs an instrument deck shows), then its other knobs,
+  named with its maker's pages where it has them.
+- Mix: the encoders turn volume, pan and sends across the tracks; on
+  Volume each track and Main show a stereo meter with its held peaks and
+  the fader beside it, as in Live (press
   Mix again or use Page for the next control); the buttons over the screen
   stop a track and those under it select one. The master encoder is the main volume, the tempo encoder
   the tempo; hold Shift for fine steps.
@@ -179,9 +189,9 @@ or Live takes the lights back.
   clip's loop, notes and all.
 
 `opendj-studio --push-preview push.png` draws what the screen shows.
-Code: `src/push/` (`surface.rs` for the controls and lights, with
+Code: `crates/push/src/` (`surface.rs` for the controls and lights, with
 `surface/view.rs` for what the pads do and `surface/mode.rs` for the
 encoders and the buttons by the screen; `display.rs`
-and `ui/push.slint` for the screen, drawn by Slint's software renderer),
+and `crates/push/ui/push.slint` for the screen, drawn by Slint's software renderer),
 the engine's `steps.rs` for stage clips and `scale.rs` for scales and layouts; the protocol is Ableton's Push 2 MIDI and Display
 Interface Manual.

@@ -308,6 +308,7 @@ fn start_input(
         SampleFormat::F32 => build_input::<f32>(&device, &config, tx),
         SampleFormat::I16 => build_input::<i16>(&device, &config, tx),
         SampleFormat::I32 => build_input::<i32>(&device, &config, tx),
+        SampleFormat::I24 => build_input::<cpal::I24>(&device, &config, tx),
         other => Err(format!("unsupported input format {other:?}")),
     }?;
     stream.play().map_err(|e| e.to_string())?;
@@ -361,6 +362,7 @@ fn start_output(
         SampleFormat::F32 => build::<f32>(device, config, size, shared),
         SampleFormat::I16 => build::<i16>(device, config, size, shared),
         SampleFormat::I32 => build::<i32>(device, config, size, shared),
+        SampleFormat::I24 => build::<cpal::I24>(device, config, size, shared),
         other => Err(format!("unsupported sample format {other:?}")),
     }?;
     stream.play().map_err(|e| e.to_string())?;
@@ -403,9 +405,16 @@ where
                     let buf = &mut stereo[..frames];
                     studio.process(buf);
                     let ext = studio.engine.ext(frames);
+                    // The cued tracks play on outputs 3 and 4 (headphones),
+                    // when the device has them.
+                    let cue = studio.engine.cue(frames);
                     for (f, (frame, s)) in chunk.chunks_mut(channels).zip(buf.iter()).enumerate() {
                         for (c, d) in frame.iter_mut().enumerate() {
-                            let main = if c < 2 { s[c] } else { 0.0 };
+                            let main = match c {
+                                0 | 1 => s[c],
+                                2 | 3 => cue.get(f).map_or(0.0, |x| x[c - 2]),
+                                _ => 0.0,
+                            };
                             let e = ext.get(f * channels + c).copied().unwrap_or(0.0);
                             *d = T::from_sample((main + e).clamp(-1.0, 1.0));
                         }

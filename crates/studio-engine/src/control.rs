@@ -6,8 +6,9 @@
 use std::sync::atomic::{
     AtomicBool, AtomicI32, AtomicU32, AtomicU64, AtomicU8, AtomicUsize, Ordering,
 };
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, RwLock};
 
+use crate::arrangement::{Lane, Placed, Timeline};
 use crate::clip::{Clip, DeviceInfo, Io, Note, Sound, Track, MAX_TRACKS, SCENES};
 use crate::devices::Settings;
 use crate::engine::{Command, Monitor, Program, Quantize, Routing};
@@ -59,6 +60,25 @@ pub struct TrackInfo {
 }
 
 impl TrackInfo {
+    /// What a track shows of itself, in colour `color` unless it has one.
+    pub fn of(t: &Track, color: u32) -> TrackInfo {
+        TrackInfo {
+            name: t.name.clone(),
+            color: t.color.unwrap_or(color),
+            sound: t.sound,
+            pads: t.kit.as_ref().map_or(Vec::new(), |k| {
+                let mut pads: Vec<(u8, String)> = k
+                    .pads
+                    .iter()
+                    .filter(|p| p.on && p.sample.is_some())
+                    .map(|p| (p.note, p.name.clone()))
+                    .collect();
+                pads.sort();
+                pads
+            }),
+        }
+    }
+
     pub fn drums(&self) -> bool {
         matches!(self.sound, Sound::Drums(_))
     }
@@ -129,10 +149,41 @@ fn floats<const N: usize>(v: f32) -> [AtomicU32; N] {
     std::array::from_fn(|_| AtomicU32::new(v.to_bits()))
 }
 
+/// One of a plug-in's knobs, as a control surface shows it.
+#[derive(Clone, Debug, PartialEq)]
+pub struct PluginKnob {
+    pub name: String,
+    /// Where it sits, 0..1.
+    pub value: f32,
+}
+
+/// A device's plug-in knobs for a control surface: the knobs the plug-in
+/// shares in order (its macros first: the eight an instrument deck shows,
+/// then the rest), and a name for each page of eight where its maker gave
+/// one.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct PluginPage {
+    pub knobs: Vec<PluginKnob>,
+    pub pages: Vec<String>,
+}
+
+/// Where a control surface reads and turns the running plug-ins' knobs
+/// (the set's `Plugins`, which live outside the controls).
+pub trait PluginKnobs: Send + Sync {
+    /// The knobs of the plug-in at `device` on `track`; None when it isn't
+    /// a running plug-in.
+    fn knobs(&self, track: usize, device: usize) -> Option<PluginPage>;
+    /// Sets knob `index` to `value` (0..1).
+    fn set(&self, track: usize, device: usize, index: usize, value: f32);
+}
+
 pub struct Controls {
     commands: Mutex<rtrb::Producer<Command>>,
+    /// The running plug-ins' knobs, once the set's plug-ins started.
+    plugin_knobs: Mutex<Option<Arc<dyn PluginKnobs>>>,
     pub monitor: Arc<Monitor>,
-    pub tracks: Vec<TrackInfo>,
+    /// The tracks' names, colours and sounds; see [`Controls::tracks`].
+    tracks: RwLock<Arc<Vec<TrackInfo>>>,
     /// The clips, as last sent to the audio thread.
     set: Mutex<Vec<Track>>,
     mix: [[AtomicU32; 4]; MAX_TRACKS],
@@ -161,6 +212,8 @@ pub struct Controls {
     /// The set before each clip or mixer edit, latest last, and the ones
     /// undone.
     undo: Mutex<History>,
+    /// The song's tempo lane, locators and loop brace.
+    timeline: Mutex<Timeline>,
 }
 
 /// Recording notes into a slot.
@@ -184,8 +237,10 @@ const OPEN_LENGTH: f64 = 1024.0;
 
 #[derive(Default)]
 struct History {
-    undo: Vec<Vec<Track>>,
-    redo: Vec<Vec<Track>>,
+    /// The set and the song's timeline (locators, tempo lane) before each
+    /// step.
+    undo: Vec<(Vec<Track>, Timeline)>,
+    redo: Vec<(Vec<Track>, Timeline)>,
     /// What the last checkpoint was for and when: edits to the same thing
     /// close together are one step (a knob drag, notes being drawn).
     last: Option<(Edit, std::time::Instant)>,
@@ -196,6 +251,7 @@ struct History {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Edit {
     Clip(usize, usize),
+    Arrangement(usize),
     Mixer,
     Record,
     Other,
@@ -219,21 +275,7 @@ impl Controls {
         let tracks: Vec<TrackInfo> = set
             .iter()
             .enumerate()
-            .map(|(i, t)| TrackInfo {
-                name: t.name.clone(),
-                color: t.color.or(colors.get(i).copied()).unwrap_or(0xb69cff),
-                sound: t.sound,
-                pads: t.kit.as_ref().map_or(Vec::new(), |k| {
-                    let mut pads: Vec<(u8, String)> = k
-                        .pads
-                        .iter()
-                        .filter(|p| p.on && p.sample.is_some())
-                        .map(|p| (p.note, p.name.clone()))
-                        .collect();
-                    pads.sort();
-                    pads
-                }),
-            })
+            .map(|(i, t)| TrackInfo::of(t, t.color.or(colors.get(i).copied()).unwrap_or(0xb69cff)))
             .collect();
         let params = std::array::from_fn(|t| {
             let defaults = set.get(t).map_or([0.5; PARAMS], |tr| {
@@ -243,8 +285,9 @@ impl Controls {
         });
         Controls {
             commands: Mutex::new(commands),
+            plugin_knobs: Mutex::new(None),
             monitor,
-            tracks,
+            tracks: RwLock::new(Arc::new(tracks)),
             set: Mutex::new(set.to_vec()),
             mix: std::array::from_fn(|t| {
                 let [v, p, a, b]: [AtomicU32; 4] = floats(0.0);
@@ -269,6 +312,7 @@ impl Controls {
             recording: Mutex::new(None),
             fixed_bars: AtomicU32::new(0),
             undo: Mutex::new(History::default()),
+            timeline: Mutex::new(Timeline::default()),
         }
     }
 
@@ -291,7 +335,7 @@ impl Controls {
             track.sends = [self.mix(t, Mix::SendA), self.mix(t, Mix::SendB)];
             track.params = Some(std::array::from_fn(|i| self.param(t, i)));
             if track.color.is_none() {
-                track.color = self.tracks.get(t).map(|i| i.color);
+                track.color = self.tracks().get(t).map(|i| i.color);
             }
         }
         set
@@ -301,7 +345,7 @@ impl Controls {
     /// track: a Drum Rack's pads from C1 up, as Live lays them out, or the
     /// built-in kit's sounds.
     pub fn drum_note(&self, track: usize, i: usize) -> Option<u8> {
-        match self.tracks.get(track) {
+        match self.tracks().get(track) {
             Some(t) if !t.pads.is_empty() => (i < 16).then_some(36 + i as u8),
             _ => crate::sound::DRUM_NOTES.get(i).copied(),
         }
@@ -312,7 +356,7 @@ impl Controls {
         let Some(note) = self.drum_note(track, i) else {
             return "Pad".into();
         };
-        match self.tracks.get(track) {
+        match self.tracks().get(track) {
             Some(t) if !t.pads.is_empty() => t
                 .pads
                 .iter()
@@ -350,7 +394,7 @@ impl Controls {
                 return;
             };
             f(io);
-            if self.tracks[track].sound != Sound::Audio {
+            if self.tracks()[track].sound != Sound::Audio {
                 io.audio_in = None;
             }
             Routing::from(&*io)
@@ -363,7 +407,7 @@ impl Controls {
     /// disarms it.
     pub fn toggle_arm(&self, track: usize) {
         let arm = !self.io(track).armed;
-        for t in 0..self.tracks.len() {
+        for t in 0..self.tracks().len() {
             let was = self.io(t).armed;
             let now = if t == track { arm } else { was && !arm };
             if now != was {
@@ -372,17 +416,292 @@ impl Controls {
         }
     }
 
+    /// Lets control surfaces reach the running plug-ins' knobs.
+    pub fn set_plugin_knobs(&self, knobs: Arc<dyn PluginKnobs>) {
+        if let Ok(mut k) = self.plugin_knobs.lock() {
+            *k = Some(knobs);
+        }
+    }
+
+    /// The knobs of the plug-in at `device` on `track`, if it runs.
+    pub fn plugin_knobs(&self, track: usize, device: usize) -> Option<PluginPage> {
+        let k = self.plugin_knobs.lock().ok()?.clone()?;
+        k.knobs(track, device)
+    }
+
+    /// Turns knob `index` of the plug-in at `device` on `track` to `value`
+    /// (0..1).
+    pub fn set_plugin_knob(&self, track: usize, device: usize, index: usize, value: f32) {
+        let k = self.plugin_knobs.lock().ok().and_then(|k| k.clone());
+        if let Some(k) = k {
+            k.set(track, device, index, value.clamp(0.0, 1.0));
+            self.bump();
+        }
+    }
+
     /// A controller's MIDI message (other than a note) for a track.
     pub fn midi(&self, track: usize, data: [u8; 3]) {
-        if track < self.tracks.len() {
+        if track < self.tracks().len() {
             self.send(Command::Midi { track, data });
         }
     }
 
-    pub(crate) fn send(&self, cmd: Command) {
+    /// Sends a command to the audio thread.
+    pub fn send(&self, cmd: Command) {
         let pushed = self.commands.lock().map(|mut q| q.push(cmd).is_ok());
         if !matches!(pushed, Ok(true)) {
             eprintln!("command queue full");
+        }
+    }
+
+    /// The tracks' names, colours and sounds as they are now: tracks come
+    /// and go while the set plays.
+    pub fn tracks(&self) -> Arc<Vec<TrackInfo>> {
+        self.tracks.read().map(|t| t.clone()).unwrap_or_default()
+    }
+
+    /// Changes track `track`'s entry in [`Controls::tracks`].
+    fn edit_info(&self, track: usize, f: impl FnOnce(&mut TrackInfo)) {
+        if let Ok(mut tracks) = self.tracks.write() {
+            if let Some(info) = Arc::make_mut(&mut tracks).get_mut(track) {
+                f(info);
+            }
+        }
+    }
+
+    /// Renames track `track` (what a save keeps, and what Push shows).
+    pub fn set_track_name(&self, track: usize, name: &str) {
+        if let Some(t) = self.set.lock().ok().as_mut().and_then(|s| s.get_mut(track)) {
+            t.name = name.to_string();
+        }
+        self.edit_info(track, |i| i.name = name.to_string());
+        self.bump();
+    }
+
+    /// Gives track `track` colour `color` (0xRRGGBB).
+    pub fn set_track_color(&self, track: usize, color: u32) {
+        if let Some(t) = self.set.lock().ok().as_mut().and_then(|s| s.get_mut(track)) {
+            t.color = Some(color);
+        }
+        self.edit_info(track, |i| i.color = color);
+        self.bump();
+    }
+
+    /// Puts `track` in at `at` (the tracks from there on move up one) while
+    /// the set plays, its clips, devices and mixer as it has them; at the
+    /// end when `at` is past it. `rate` is the engine's. Returns where it
+    /// went; None when the set has [`MAX_TRACKS`] already. Undo starts
+    /// over, as its steps hold the set as it was.
+    pub fn add_track(&self, at: usize, mut track: Track, rate: f64) -> Option<usize> {
+        let mut set = self.set.lock().ok()?;
+        if set.len() >= MAX_TRACKS {
+            return None;
+        }
+        let at = at.min(set.len());
+        let color = track.color.unwrap_or_else(|| crate::als::color(at));
+        track.color = Some(color);
+        // The mixer and knobs from `at` on move up one.
+        for t in (at + 1..=set.len()).rev() {
+            for k in 0..4 {
+                store(&self.mix[t][k], load(&self.mix[t - 1][k]));
+            }
+            for k in 0..PARAMS {
+                store(&self.params[t][k], load(&self.params[t - 1][k]));
+            }
+        }
+        store(&self.mix[at][0], track.volume.unwrap_or(UNITY));
+        store(&self.mix[at][1], track.pan);
+        store(&self.mix[at][2], track.sends[0]);
+        store(&self.mix[at][3], track.sends[1]);
+        let params = track
+            .params
+            .unwrap_or_else(|| sound::default_params(track.sound));
+        for (k, v) in params.iter().enumerate() {
+            store(&self.params[at][k], *v);
+        }
+        let column = crate::engine::NewTrack::new(&track, rate);
+        if let Ok(mut chains) = self.chains.lock() {
+            let n = chains.len();
+            chains.insert(at.min(n), track.devices.clone());
+        }
+        if let Ok(mut io) = self.io.lock() {
+            let n = io.len();
+            io.insert(at.min(n), track.io.clone());
+        }
+        if let Ok(mut tracks) = self.tracks.write() {
+            let list = Arc::make_mut(&mut tracks);
+            list.insert(at.min(list.len()), TrackInfo::of(&track, color));
+        }
+        set.insert(at, track);
+        self.send(Command::AddTrack {
+            at,
+            track: column,
+            program: Program::compile(&set),
+        });
+        self.send(Command::Audible(crate::engine::audible(&set)));
+        drop(set);
+        // After the set's lock: Push takes these locks the other way round.
+        self.tracks_moved(at, true);
+        self.bump();
+        Some(at)
+    }
+
+    /// Takes track `at` out while the set plays (the ones after move down
+    /// one) and returns it; None for the set's last track. Undo starts
+    /// over.
+    pub fn remove_track(&self, at: usize) -> Option<Track> {
+        let mut set = self.set.lock().ok()?;
+        if at >= set.len() || set.len() <= 1 {
+            return None;
+        }
+        let mut gone = set.remove(at);
+        let len = set.len();
+        for t in at..len {
+            for k in 0..4 {
+                store(&self.mix[t][k], load(&self.mix[t + 1][k]));
+            }
+            for k in 0..PARAMS {
+                store(&self.params[t][k], load(&self.params[t + 1][k]));
+            }
+        }
+        if let Ok(mut chains) = self.chains.lock() {
+            if at < chains.len() {
+                gone.devices = chains.remove(at);
+            }
+        }
+        if let Ok(mut io) = self.io.lock() {
+            if at < io.len() {
+                gone.io = io.remove(at);
+            }
+        }
+        if let Ok(mut tracks) = self.tracks.write() {
+            let list = Arc::make_mut(&mut tracks);
+            if at < list.len() {
+                list.remove(at);
+            }
+        }
+        self.send(Command::RemoveTrack {
+            at,
+            program: Program::compile(&set),
+        });
+        self.send(Command::Audible(crate::engine::audible(&set)));
+        drop(set);
+        self.tracks_moved(at, false);
+        self.bump();
+        Some(gone)
+    }
+
+    /// Whether track `track` is frozen (see [`crate::freeze`]).
+    pub fn frozen(&self, track: usize) -> bool {
+        self.set
+            .lock()
+            .is_ok_and(|s| s.get(track).is_some_and(|t| t.frozen.is_some()))
+    }
+
+    /// Puts `track` in place of track `at` while the set plays (a track
+    /// frozen or unfrozen) and returns the one it replaced. Undo starts
+    /// over.
+    pub fn replace_track(&self, at: usize, mut track: Track, rate: f64) -> Option<Track> {
+        let mut set = self.set.lock().ok()?;
+        if at >= set.len() {
+            return None;
+        }
+        let color = track
+            .color
+            .or(set[at].color)
+            .unwrap_or_else(|| crate::als::color(at));
+        track.color = Some(color);
+        store(&self.mix[at][0], track.volume.unwrap_or(UNITY));
+        store(&self.mix[at][1], track.pan);
+        store(&self.mix[at][2], track.sends[0]);
+        store(&self.mix[at][3], track.sends[1]);
+        let params = track
+            .params
+            .unwrap_or_else(|| sound::default_params(track.sound));
+        for (k, v) in params.iter().enumerate() {
+            store(&self.params[at][k], *v);
+        }
+        let column = crate::engine::NewTrack::new(&track, rate);
+        let mut gone = std::mem::replace(&mut set[at], track.clone());
+        if let Ok(mut chains) = self.chains.lock() {
+            if let Some(c) = chains.get_mut(at) {
+                gone.devices = std::mem::replace(c, track.devices.clone());
+            }
+        }
+        if let Ok(mut io) = self.io.lock() {
+            if let Some(i) = io.get_mut(at) {
+                gone.io = std::mem::replace(i, track.io.clone());
+            }
+        }
+        if let Ok(mut tracks) = self.tracks.write() {
+            let list = Arc::make_mut(&mut tracks);
+            if let Some(info) = list.get_mut(at) {
+                *info = TrackInfo::of(&track, color);
+            }
+        }
+        // Out and in again: the audio thread swaps the column.
+        let mut without = set.clone();
+        without.remove(at);
+        self.send(Command::RemoveTrack {
+            at,
+            program: Program::compile(&without),
+        });
+        self.send(Command::AddTrack {
+            at,
+            track: column,
+            program: Program::compile(&set),
+        });
+        self.send(Command::Audible(crate::engine::audible(&set)));
+        drop(set);
+        if let Ok(mut rec) = self.recording.lock() {
+            if rec.as_ref().is_some_and(|r| r.track == at) {
+                *rec = None;
+            }
+        }
+        if let Ok(mut undo) = self.undo.lock() {
+            *undo = History::default();
+        }
+        self.bump();
+        Some(gone)
+    }
+
+    /// Keeps the picked track and a recording on their tracks once a track
+    /// came in at `at` (`insert`) or left from there, and starts undo over.
+    fn tracks_moved(&self, at: usize, insert: bool) {
+        let picked = self.selected_track.load(Ordering::Relaxed);
+        let picked = if insert {
+            if picked >= at {
+                picked + 1
+            } else {
+                picked
+            }
+        } else if picked > at {
+            picked - 1
+        } else {
+            picked
+        };
+        let count = self.tracks().len();
+        self.selected_track
+            .store(picked.min(count.saturating_sub(1)), Ordering::Relaxed);
+        if let Ok(mut rec) = self.recording.lock() {
+            let keep = match rec.as_mut() {
+                Some(r) if insert && r.track >= at => {
+                    r.track += 1;
+                    true
+                }
+                Some(r) if !insert && r.track == at => false,
+                Some(r) if !insert && r.track > at => {
+                    r.track -= 1;
+                    true
+                }
+                _ => true,
+            };
+            if !keep {
+                *rec = None;
+            }
+        }
+        if let Ok(mut undo) = self.undo.lock() {
+            *undo = History::default();
         }
     }
 
@@ -721,6 +1040,282 @@ impl Controls {
         self.bump();
     }
 
+    // ----------------------------------------------------- arrangement
+
+    /// `track`'s clips on the Arrangement, sorted by start.
+    pub fn arrangement(&self, track: usize) -> Vec<Placed> {
+        self.set
+            .lock()
+            .ok()
+            .and_then(|s| s.get(track).map(|t| t.arrangement.clone()))
+            .unwrap_or_default()
+    }
+
+    /// `track`'s automation lanes.
+    pub fn automation(&self, track: usize) -> Vec<Lane> {
+        self.set
+            .lock()
+            .ok()
+            .and_then(|s| s.get(track).map(|t| t.automation.clone()))
+            .unwrap_or_default()
+    }
+
+    /// The mixed set's songs in the order they come in, with their clips
+    /// (see [`crate::tracklist`]).
+    pub fn songs(&self) -> Vec<(crate::tracklist::Entry, Placed)> {
+        self.set.lock().map_or_else(
+            |_| Vec::new(),
+            |s| {
+                crate::tracklist::entries(&s)
+                    .into_iter()
+                    .map(|e| {
+                        let p = s[e.track].arrangement[e.index].clone();
+                        (e, p)
+                    })
+                    .collect()
+            },
+        )
+    }
+
+    /// Whether the set has an audio track for songs to play on.
+    pub fn can_add_songs(&self) -> bool {
+        self.set.lock().is_ok_and(|s| crate::tracklist::can_add(&s))
+    }
+
+    /// Reorders, adds or swaps a song in the tracklist (an undo step),
+    /// laying the set out again. The song's place afterwards; None (and
+    /// nothing changes) when the edit's place isn't in the list.
+    pub fn edit_tracklist(&self, edit: crate::tracklist::Edit) -> Option<usize> {
+        self.edit_tracklist_all(vec![edit])
+    }
+
+    /// Several Tracklist edits in turn, as one undo step: songs added
+    /// together undo together. None, and no change, when any of them
+    /// doesn't fit; else where the first one put its song.
+    pub fn edit_tracklist_all(&self, edits: Vec<crate::tracklist::Edit>) -> Option<usize> {
+        use crate::tracklist::Edit as E;
+        let (mut n, has_deck) = self.set.lock().ok().map(|s| {
+            (
+                crate::tracklist::entries(&s).len(),
+                crate::tracklist::can_add(&s),
+            )
+        })?;
+        if !has_deck || edits.is_empty() {
+            return None;
+        }
+        for edit in &edits {
+            let fits = match edit {
+                E::Move { from, to } => *from < n && *to <= n && *to != *from && *to != *from + 1,
+                E::Insert { at, .. } => *at <= n,
+                E::Swap { at, .. } | E::Remove { at } => *at < n,
+            };
+            if !fits {
+                return None;
+            }
+            match edit {
+                E::Insert { .. } => n += 1,
+                E::Remove { .. } => n -= 1,
+                _ => {}
+            }
+        }
+        let mut first = None;
+        self.edit_arrangements(|tracks, timeline| {
+            for edit in edits {
+                let at = crate::tracklist::apply(tracks, timeline, edit);
+                first = first.or(at);
+            }
+        });
+        first
+    }
+
+    /// Changes `track`'s Arrangement clips and lanes (an undo step), then
+    /// tidies them (sorted, overlaps cut) and sends the set to the audio
+    /// thread. False for a track that isn't there.
+    pub fn edit_arrangement(
+        &self,
+        track: usize,
+        f: impl FnOnce(&mut Vec<Placed>, &mut Vec<Lane>),
+    ) -> bool {
+        let Ok(mut set) = self.set.lock() else {
+            return false;
+        };
+        // A frozen track plays its render: unfreeze it to edit.
+        if track >= set.len() || set[track].frozen.is_some() {
+            return false;
+        }
+        self.checkpoint(&set, Edit::Arrangement(track));
+        let t = &mut set[track];
+        f(&mut t.arrangement, &mut t.automation);
+        crate::arrangement::tidy(&mut t.arrangement);
+        for lane in &mut t.automation {
+            lane.points.sort_by(|a, b| a.beat.total_cmp(&b.beat));
+        }
+        t.automation.retain(|l| !l.points.is_empty());
+        self.send(Command::Program(Program::compile(&set)));
+        drop(set);
+        self.bump();
+        true
+    }
+
+    /// Changes the Arrangement on any tracks and the song's timeline as one
+    /// undo step that never joins another (a clip moved, split, deleted;
+    /// a locator added), then tidies every track and sends the set and
+    /// the timeline to the audio thread.
+    pub fn edit_arrangements(&self, f: impl FnOnce(&mut [Track], &mut Timeline)) {
+        let Ok(mut set) = self.set.lock() else {
+            return;
+        };
+        self.checkpoint(&set, Edit::Other);
+        let Ok(mut timeline) = self.timeline.lock() else {
+            return;
+        };
+        f(&mut set, &mut timeline);
+        timeline.tidy();
+        for t in set.iter_mut() {
+            crate::arrangement::tidy(&mut t.arrangement);
+            for lane in &mut t.automation {
+                lane.points.sort_by(|a, b| a.beat.total_cmp(&b.beat));
+            }
+            t.automation.retain(|l| !l.points.is_empty());
+        }
+        self.send(Command::Timeline(Box::new(timeline.clone())));
+        drop(timeline);
+        self.send(Command::Program(Program::compile(&set)));
+        drop(set);
+        self.bump();
+    }
+
+    // ----------------------------------------------------- take lanes
+
+    /// `track`'s take lanes, oldest first (see [`crate::takes`]).
+    pub fn takes(&self, track: usize) -> Vec<crate::takes::Take> {
+        self.set
+            .lock()
+            .ok()
+            .and_then(|s| s.get(track).map(|t| t.takes.clone()))
+            .unwrap_or_default()
+    }
+
+    /// Changes `track`'s comp and takes as one undo step. False, and no
+    /// change, for a track that isn't there or is frozen, or that `fits`
+    /// says no to.
+    fn edit_takes(
+        &self,
+        track: usize,
+        fits: impl FnOnce(&Track) -> bool,
+        f: impl FnOnce(&mut Vec<Placed>, &mut Vec<crate::takes::Take>) -> bool,
+    ) -> bool {
+        let fits = self
+            .set
+            .lock()
+            .is_ok_and(|s| s.get(track).is_some_and(|t| t.frozen.is_none() && fits(t)));
+        if !fits {
+            return false;
+        }
+        let mut done = false;
+        self.edit_arrangements(|tracks, _| {
+            let t = &mut tracks[track];
+            done = f(&mut t.arrangement, &mut t.takes);
+        });
+        done
+    }
+
+    /// Keeps `track`'s comp as it is now as a new take, to try other
+    /// versions against. Its name; None when the comp is empty.
+    pub fn new_take(&self, track: usize) -> Option<String> {
+        let mut name = None;
+        self.edit_takes(
+            track,
+            |t| !t.arrangement.is_empty(),
+            |comp, takes| {
+                let n = crate::takes::next_name(takes);
+                crate::takes::keep(takes, crate::takes::Take::new(&n, comp.clone()));
+                name = Some(n);
+                true
+            },
+        );
+        name
+    }
+
+    /// Plays take `take` from song beat `a` to `b` in `track`'s comp.
+    pub fn pick_take(&self, track: usize, take: usize, a: f64, b: f64) -> bool {
+        let fits = |t: &Track| take < t.takes.len() && b > a;
+        self.edit_takes(track, fits, |comp, takes| match takes.get(take) {
+            Some(t) => {
+                crate::takes::pick(comp, t, a.max(0.0), b);
+                true
+            }
+            _ => false,
+        })
+    }
+
+    /// Takes take lane `take` off `track`; the comp keeps what it has.
+    pub fn remove_take(&self, track: usize, take: usize) -> bool {
+        self.edit_takes(
+            track,
+            |t| take < t.takes.len(),
+            |_, takes| {
+                takes.remove(take);
+                true
+            },
+        )
+    }
+
+    /// Where the Arrangement's last clip ends, in beats (0 when empty).
+    pub fn song_end(&self) -> f64 {
+        self.set.lock().map_or(0.0, |s| {
+            s.iter()
+                .filter_map(|t| t.arrangement.last().map(|p| p.end()))
+                .fold(0.0, f64::max)
+        })
+    }
+
+    pub fn timeline(&self) -> Timeline {
+        self.timeline.lock().map(|t| t.clone()).unwrap_or_default()
+    }
+
+    /// Changes the tempo lane, locators or loop brace and sends them to
+    /// the audio thread.
+    pub fn edit_timeline(&self, f: impl FnOnce(&mut Timeline)) {
+        let Ok(mut t) = self.timeline.lock() else {
+            return;
+        };
+        f(&mut t);
+        t.tidy();
+        self.send(Command::Timeline(Box::new(t.clone())));
+        drop(t);
+        self.bump();
+    }
+
+    /// Moves the song position to `beat`: at once while playing, else
+    /// where play starts.
+    pub fn locate(&self, beat: f64) {
+        self.send(Command::Locate(beat.max(0.0)));
+        self.bump();
+    }
+
+    /// The previous (or, with `next`, the next) locator from the song
+    /// position, and moves there. A locator less than a beat behind
+    /// counts as here, so pressing twice steps back past it.
+    pub fn jump_to_locator(&self, next: bool) -> Option<f64> {
+        let now = self.monitor.beat();
+        let t = self.timeline.lock().ok()?;
+        let beat = if next {
+            t.locators.iter().find(|l| l.beat > now + 1e-6)?.beat
+        } else {
+            t.locators.iter().rev().find(|l| l.beat < now - 1.0)?.beat
+        };
+        drop(t);
+        self.locate(beat);
+        Some(beat)
+    }
+
+    /// Every track plays the Arrangement again.
+    pub fn back_to_arrangement(&self) {
+        self.send(Command::BackToArrangement);
+        self.bump();
+    }
+
     // ------------------------------------------------------------ undo
 
     /// Keeps the set as it is before an edit, for undo. Edits to the same
@@ -737,7 +1332,8 @@ impl Controls {
         if joined {
             return;
         }
-        h.undo.push(set.to_vec());
+        let timeline = self.timeline();
+        h.undo.push((set.to_vec(), timeline));
         if h.undo.len() > UNDO_STEPS {
             h.undo.remove(0);
         }
@@ -763,14 +1359,22 @@ impl Controls {
         let Ok(mut h) = self.undo.lock() else {
             return false;
         };
-        let Some(back) = (if redo { h.redo.pop() } else { h.undo.pop() }) else {
+        let Some((back, timeline)) = (if redo { h.redo.pop() } else { h.undo.pop() }) else {
             return false;
         };
         let now = std::mem::replace(&mut *set, back);
+        let now_timeline = match self.timeline.lock() {
+            Ok(mut t) => {
+                let before = std::mem::replace(&mut *t, timeline);
+                self.send(Command::Timeline(Box::new(t.clone())));
+                before
+            }
+            Err(_) => Timeline::default(),
+        };
         if redo {
-            h.undo.push(now);
+            h.undo.push((now, now_timeline));
         } else {
-            h.redo.push(now);
+            h.redo.push((now, now_timeline));
         }
         h.last = None;
         drop(h);
@@ -815,10 +1419,11 @@ impl Controls {
             return true;
         }
         self.end_recording(true);
-        let Some(info) = self.tracks.get(track) else {
+        let tracks = self.tracks();
+        let Some(info) = tracks.get(track) else {
             return false;
         };
-        if info.sound == Sound::Audio || scene >= SCENES {
+        if info.sound == Sound::Audio || scene >= SCENES || self.frozen(track) {
             return false;
         }
         let new = !self.has_clip(track, scene);
@@ -1137,7 +1742,7 @@ impl Controls {
 
     /// Plays `pitch` on `track`'s instrument now; velocity 0 ends it.
     pub fn note(&self, track: usize, pitch: u8, velocity: f32) {
-        if track < self.tracks.len() {
+        if track < self.tracks().len() {
             self.send(Command::Note {
                 track,
                 pitch,
@@ -1158,7 +1763,7 @@ impl Controls {
     }
 
     pub fn select(&self, track: usize, scene: Option<usize>) {
-        if track < self.tracks.len() {
+        if track < self.tracks().len() {
             self.selected_track.store(track, Ordering::Relaxed);
         }
         self.selected_scene.store(
@@ -1190,9 +1795,29 @@ impl Controls {
                 gain: fader_gain(v),
             }),
             Mix::Pan => self.send(Command::Pan { track, pan: v }),
-            // Returns come later: the sends are kept and shown.
-            Mix::SendA | Mix::SendB => {}
+            // To returns A and B, when the set has them.
+            Mix::SendA => self.send(Command::Send {
+                track,
+                bus: 0,
+                level: v,
+            }),
+            Mix::SendB => self.send(Command::Send {
+                track,
+                bus: 1,
+                level: v,
+            }),
         }
+        self.bump();
+    }
+
+    /// Return `bus`'s fader (0..1), or none while `muted`.
+    pub fn set_return_volume(&self, bus: usize, value: f32, muted: bool) {
+        let gain = if muted {
+            0.0
+        } else {
+            fader_gain(value.clamp(0.0, 1.0))
+        };
+        self.send(Command::ReturnVolume { bus, gain });
         self.bump();
     }
 
@@ -1204,6 +1829,28 @@ impl Controls {
         let v = value.clamp(0.0, 1.0);
         store(&self.main, v);
         self.send(Command::MainVolume(fader_gain(v)));
+        self.bump();
+    }
+
+    /// The main mix's pan, 0 (left) to 1 (right).
+    pub fn set_main_pan(&self, pan: f32) {
+        self.send(Command::MainPan(pan.clamp(0.0, 1.0)));
+        self.bump();
+    }
+
+    /// Return `bus`'s pan, 0 (left) to 1 (right).
+    pub fn set_return_pan(&self, bus: usize, pan: f32) {
+        self.send(Command::ReturnPan {
+            bus,
+            pan: pan.clamp(0.0, 1.0),
+        });
+        self.bump();
+    }
+
+    /// Plays track `track` in the headphones (before its fader and mute),
+    /// or stops.
+    pub fn set_cue(&self, track: usize, on: bool) {
+        self.send(Command::Cue { track, on });
         self.bump();
     }
 
@@ -1232,18 +1879,18 @@ impl Controls {
 
     /// Knob `index` of `track` at `value`, as text.
     pub fn param_text_at(&self, track: usize, index: usize, value: f32) -> String {
-        let drums = self.tracks.get(track).is_some_and(|t| t.drums());
+        let drums = self.tracks().get(track).is_some_and(|t| t.drums());
         sound::param_text(drums, index, value)
     }
 
     /// Knob `index` of `track` as text.
     pub fn param_text(&self, track: usize, index: usize) -> String {
-        let drums = self.tracks.get(track).is_some_and(|t| t.drums());
+        let drums = self.tracks().get(track).is_some_and(|t| t.drums());
         sound::param_text(drums, index, self.param(track, index))
     }
 
     pub fn param_name(&self, track: usize, index: usize) -> &'static str {
-        let drums = self.tracks.get(track).is_some_and(|t| t.drums());
+        let drums = self.tracks().get(track).is_some_and(|t| t.drums());
         sound::params(drums)[index.min(PARAMS - 1)]
     }
 }
@@ -1363,6 +2010,37 @@ mod tests {
         ));
         assert_eq!(c.param_name(0, 1), "Length");
         assert!(c.has_clip(0, 0));
+    }
+
+    #[test]
+    fn takes_comp_and_undo() {
+        use crate::arrangement::Placed;
+        use crate::clip::Clip;
+        let mut set = crate::clip::demo_set();
+        set[0].arrangement = vec![Placed::new(0.0, 8.0, Clip::new("one", 8.0, Vec::new()))];
+        let (tx, _rx) = rtrb::RingBuffer::new(256);
+        let monitor = crate::engine::Studio::new(&set, 48_000.0, 120.0).1.monitor;
+        let c = Controls::new(&set, &[0; 4], tx, monitor);
+        // No take from an empty comp, and no undo step for it.
+        assert_eq!(c.new_take(1), None);
+        assert!(!c.can_undo());
+        assert_eq!(c.new_take(0).as_deref(), Some("Take 1"));
+        // Play something else, then pick the first pass back in the middle.
+        c.edit_arrangement(0, |clips, _| {
+            clips[0].clip.name = "two".into();
+        });
+        assert!(c.pick_take(0, 0, 2.0, 4.0));
+        let names: Vec<_> = c
+            .arrangement(0)
+            .iter()
+            .map(|p| p.clip.name.clone())
+            .collect();
+        assert_eq!(names, ["two", "one", "two"]);
+        assert!(!c.pick_take(0, 3, 0.0, 1.0));
+        assert!(c.undo(false));
+        assert_eq!(c.arrangement(0).len(), 1);
+        assert!(c.remove_take(0, 0));
+        assert!(c.takes(0).is_empty());
     }
 
     #[test]
@@ -1506,6 +2184,84 @@ mod tests {
         assert!(c.undo(false), "the three edits, as one");
         assert_eq!(c.notes(0, 0).map(|n| n.1.len()), before);
         assert!(!c.undo(false));
+    }
+
+    #[test]
+    fn arrangement_edits_undo_one_at_a_time_with_their_locators() {
+        use crate::arrangement::{Locator, Placed};
+        let set = crate::clip::demo_set();
+        let (_studio, c) = live(&set);
+        let clip = crate::clip::Clip::new("c", 4.0, vec![]);
+        for k in 0..2 {
+            c.edit_arrangements(|tracks, t| {
+                tracks[0]
+                    .arrangement
+                    .push(Placed::new(k as f64 * 8.0, 8.0, clip.clone()));
+                t.locators.push(Locator {
+                    name: format!("{k}"),
+                    beat: k as f64 * 8.0,
+                });
+            });
+        }
+        assert_eq!(c.arrangement(0).len(), 2);
+        assert!(c.undo(false), "the second edit alone");
+        assert_eq!(c.arrangement(0).len(), 1);
+        assert_eq!(c.timeline().locators.len(), 1);
+        assert!(c.undo(true));
+        assert_eq!(c.timeline().locators.len(), 2);
+    }
+
+    #[test]
+    fn a_tracklist_edit_is_one_undo_step() {
+        use crate::arrangement::Placed;
+        use crate::tracklist::Edit;
+        let song = |name: &str, length: f64| {
+            let mut clip = crate::clip::Clip::new(name, length, vec![]);
+            clip.audio = Some(crate::clip::AudioClip {
+                path: format!("{name}.wav").into(),
+                data: None,
+                stream: None,
+                warp: Vec::new(),
+                start: 0.0,
+                gain: 1.0,
+            });
+            Placed::new(0.0, length, clip)
+        };
+        // Songs play on audio tracks only: the demo set has none.
+        let (_demo, c) = live(&crate::clip::demo_set());
+        let first = Edit::Insert {
+            at: 0,
+            placed: song("a", 64.0),
+        };
+        assert_eq!(c.edit_tracklist(first), None);
+        let decks: Vec<Track> = (1..=2)
+            .map(|n| Track::new(&format!("Deck {n}"), Sound::Audio, vec![None; SCENES]))
+            .collect();
+        let (_studio, c) = live(&decks);
+        assert_eq!(
+            c.edit_tracklist(Edit::Insert {
+                at: 0,
+                placed: song("a", 64.0)
+            }),
+            Some(0)
+        );
+        assert_eq!(
+            c.edit_tracklist(Edit::Insert {
+                at: 1,
+                placed: song("b", 64.0)
+            }),
+            Some(1)
+        );
+        let names = |c: &Controls| -> Vec<String> {
+            c.songs().into_iter().map(|(_, p)| p.clip.name).collect()
+        };
+        assert_eq!(names(&c), ["a", "b"]);
+        // Nowhere to go: no change, no undo step.
+        assert_eq!(c.edit_tracklist(Edit::Move { from: 0, to: 1 }), None);
+        assert_eq!(c.edit_tracklist(Edit::Move { from: 1, to: 0 }), Some(0));
+        assert_eq!(names(&c), ["b", "a"]);
+        assert!(c.undo(false));
+        assert_eq!(names(&c), ["a", "b"]);
     }
 
     #[test]

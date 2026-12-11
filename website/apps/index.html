@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Open-source music apps · openDJ</title>
+  <meta name="description" content="openDJ is the official build of openDJ. Here are other free and open-source DJ, DAW, groove, synth and live-coding apps we like.">
+  <meta name="color-scheme" content="dark">
+  <meta name="theme-color" content="#0e0d17">
+  <link rel="icon" href="/favicon.ico" sizes="48x48">
+  <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/assets/apple-touch-icon.png">
+  <meta property="og:title" content="Open-source music apps · openDJ">
+  <meta property="og:description" content="openDJ is the official build of openDJ. Here are other free and open-source DJ, DAW, groove, synth and live-coding apps we like.">
+  <meta property="og:image" content="https://opendj.app/assets/og.png">
+  <meta property="og:url" content="https://opendj.app/apps/">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="stylesheet" href="/style.css?v=202612051">
+  <link rel="stylesheet" href="/site.css?v=202612052">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+
+<header class="nav">
+  <div class="wrap nav-inner">
+    <a class="brand" href="/" aria-label="openDJ home">
+      <img class="lockup" src="/assets/lockup.svg" alt="openDJ" width="163" height="30">
+    </a>
+    <nav class="nav-links" aria-label="Main" onclick="if(event.target.closest('a'))this.closest('.nav').classList.remove('open')">
+      <a href="/features/" data-nav="features">Features</a>
+      <a href="/gear/" data-nav="gear">Gear</a>
+      <a href="/docs/" data-nav="learn">Learn</a>
+      <a href="/make/" data-nav="make">Make</a>
+      <a href="/community/" data-nav="community" aria-current="page">Community</a>
+    </nav>
+    <a class="nav-discord" href="https://discord.gg/Q628RYTCy"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/></svg>Join Discord</a>
+    <a class="btn btn-primary btn-sm" href="/download/">Download</a>
+    <button class="nav-toggle" type="button" aria-label="Menu" aria-expanded="false" onclick="var n=this.closest('.nav'),o=n.classList.toggle('open');this.setAttribute('aria-expanded',o)"><span></span><span></span><span></span></button>
+  </div>
+</header>
+
+<main id="main">
+  <div class="wrap page-end">
+    <header class="ph">
+      <p class="kicker">Community · Apps</p>
+      <h1>Open-source music software</h1>
+      <p class="lede">openDJ is our app. These are other people's, and we like them a lot. Every one is free and open source. For the projects inside openDJ, see <a href="/credits/">Built on open source</a>.</p>
+    </header>
+    <div class="tile-grid cols-3 family">
+      <div class="box"><h3>openDJ</h3><p>The official build. DJ software for Mac, Windows and Linux.</p><a class="btn btn-primary btn-sm" href="/download/">Download</a></div>
+      <div class="box"><h3>openDJ Studio</h3><p>Clips, a piano roll and Push 2, for making the music you play. In development.</p><a class="btn btn-ghost btn-sm" href="https://github.com/openwave-studio/opendj/tree/main/crates/studio">Follow along</a></div>
+      <div class="box"><h3>Built on openDJ</h3><p>Forks and hybrids people make from openDJ's parts. Made one? Tell us.</p><a class="btn btn-ghost btn-sm" href="https://github.com/openwave-studio/opendj/discussions">Add yours</a></div>
+    </div>
+    <div class="filters">
+      <label class="visually-hidden" for="app-q">Search apps</label>
+      <input id="app-q" type="search" placeholder="Search, e.g. drum machine" autocomplete="off" data-app-search>
+      <button class="app-chip" type="button" data-cat="" aria-pressed="true">All</button><button class="app-chip" type="button" data-cat="dj" aria-pressed="false">DJ</button><button class="app-chip" type="button" data-cat="daw" aria-pressed="false">DAW</button><button class="app-chip" type="button" data-cat="groove" aria-pressed="false">Groove</button><button class="app-chip" type="button" data-cat="synths" aria-pressed="false">Synths</button><button class="app-chip" type="button" data-cat="code" aria-pressed="false">Code</button><button class="app-chip" type="button" data-cat="tools" aria-pressed="false">Tools</button>
+    </div>
+    <p class="app-count" data-app-count aria-live="polite">17 apps</p>
+    <div class="tile-grid cols-3" data-apps>
+<!-- apps:begin -->
+      <a class="box app-card" href="https://mixxx.org" data-cat="dj" data-repo="mixxxdj/mixxx"><span class="top"><h3>Mixxx</h3><span class="cat">DJ</span></span><p>The long-running open-source DJ app openDJ grew out of.</p><span class="foot">GPL-2.0-or-later · Mac, Windows, Linux</span></a>
+      <a class="box app-card" href="https://github.com/OpenRsG/OpenFadeR" data-cat="dj" data-repo="OpenRsG/OpenFadeR"><span class="top"><h3>OpenFadeR</h3><span class="cat">DJ</span></span><p>Two or four decks, stems, library imports and USB export, in Rust with a Slint UI. Runs on a Raspberry Pi too.</p><span class="foot">AGPL-3.0 · Mac, Windows, Linux, Raspberry Pi</span></a>
+      <a class="box app-card" href="https://xwax.org" data-cat="dj"><span class="top"><h3>xwax</h3><span class="cat">DJ</span></span><p>Timecode vinyl (DVS) for Linux, lean and fast.</p><span class="foot">GPL-3.0 · Linux</span></a>
+      <a class="box app-card" href="https://ardour.org" data-cat="daw" data-repo="Ardour/ardour"><span class="top"><h3>Ardour</h3><span class="cat">DAW</span></span><p>A full recording, editing and mixing studio.</p><span class="foot">GPL-2.0-or-later · Mac, Windows, Linux</span></a>
+      <a class="box app-card" href="https://lmms.io" data-cat="daw" data-repo="LMMS/lmms"><span class="top"><h3>LMMS</h3><span class="cat">DAW</span></span><p>Pattern-based beat making with built-in synths.</p><span class="foot">GPL-2.0-or-later · Mac, Windows, Linux</span></a>
+      <a class="box app-card" href="https://www.zrythm.org" data-cat="daw" data-repo="zrythm/zrythm"><span class="top"><h3>Zrythm</h3><span class="cat">DAW</span></span><p>A modern DAW built around automation.</p><span class="foot">AGPL-3.0 · Mac, Windows, Linux</span></a>
+      <a class="box app-card" href="https://www.giadamusic.com" data-cat="groove" data-repo="monocasual/giada"><span class="top"><h3>Giada</h3><span class="cat">Groove</span></span><p>A live loop machine for performers.</p><span class="foot">GPL-3.0 · Mac, Windows, Linux</span></a>
+      <a class="box app-card" href="https://hydrogen-music.org" data-cat="groove" data-repo="hydrogen-music/hydrogen"><span class="top"><h3>Hydrogen</h3><span class="cat">Groove</span></span><p>Drum machine and pattern sequencer.</p><span class="foot">GPL-2.0-or-later · Mac, Windows, Linux</span></a>
+      <a class="box app-card" href="https://cardinal.kx.studio" data-cat="synths" data-repo="DISTRHO/Cardinal"><span class="top"><h3>Cardinal</h3><span class="cat">Synths</span></span><p>A modular rack, packed as one plugin.</p><span class="foot">GPL-3.0 · Mac, Windows, Linux</span></a>
+      <a class="box app-card" href="https://asb2m10.github.io/dexed/" data-cat="synths" data-repo="asb2m10/dexed"><span class="top"><h3>Dexed</h3><span class="cat">Synths</span></span><p>FM synth modelled on a classic six-operator.</p><span class="foot">GPL-3.0 · Mac, Windows, Linux</span></a>
+      <a class="box app-card" href="https://surge-synthesizer.github.io" data-cat="synths" data-repo="surge-synthesizer/surge"><span class="top"><h3>Surge XT</h3><span class="cat">Synths</span></span><p>Hybrid synth, as a plugin or standalone.</p><span class="foot">GPL-3.0 · Mac, Windows, Linux</span></a>
+      <a class="box app-card" href="https://puredata.info" data-cat="code" data-repo="pure-data/pure-data"><span class="top"><h3>Pure Data</h3><span class="cat">Code</span></span><p>Visual patching for sound. Runs openDJ&#x27;s Pd effects.</p><span class="foot">BSD-3-Clause · Mac, Windows, Linux</span></a>
+      <a class="box app-card" href="https://sonic-pi.net" data-cat="code" data-repo="sonic-pi-net/sonic-pi"><span class="top"><h3>Sonic Pi</h3><span class="cat">Code</span></span><p>Live-code music, made for learning.</p><span class="foot">MIT · Mac, Windows, Linux</span></a>
+      <a class="box app-card" href="https://supercollider.github.io" data-cat="code" data-repo="supercollider/supercollider"><span class="top"><h3>SuperCollider</h3><span class="cat">Code</span></span><p>A language for sound synthesis and live coding.</p><span class="foot">GPL-3.0 · Mac, Windows, Linux</span></a>
+      <a class="box app-card" href="https://www.audacityteam.org" data-cat="tools" data-repo="audacity/audacity"><span class="top"><h3>Audacity</h3><span class="cat">Tools</span></span><p>Record and edit audio files.</p><span class="foot">GPL-3.0 · Mac, Windows, Linux</span></a>
+      <a class="box app-card" href="https://kx.studio/Applications:Carla" data-cat="tools" data-repo="falkTX/Carla"><span class="top"><h3>Carla</h3><span class="cat">Tools</span></span><p>Plugin host and patchbay.</p><span class="foot">GPL-2.0-or-later · Mac, Windows, Linux</span></a>
+      <a class="box app-card" href="https://www.navidrome.org" data-cat="tools" data-repo="navidrome/navidrome"><span class="top"><h3>Navidrome</h3><span class="cat">Tools</span></span><p>Stream your own music library. openDJ can play from it.</p><span class="foot">GPL-3.0 · Server</span></a>
+<!-- apps:end -->
+    </div>
+    <section class="sec">
+      <div class="band">
+        <div><h2>Missing one?</h2><p>Suggest it in Discussions, or add it to <code>website/apps/apps.json</code> in a pull request. It needs an open-source licence; we check before listing.</p></div>
+        <div class="btn-row"><a class="btn btn-primary btn-sm" href="https://github.com/openwave-studio/opendj/discussions/new/choose">Suggest an app</a><a class="btn btn-ghost btn-sm" href="https://github.com/openwave-studio/opendj/edit/main/website/apps/apps.json">Edit apps.json</a></div>
+      </div>
+    </section>
+  </div>
+</main>
+
+<footer class="footer">
+  <div class="wrap footer-inner">
+    <div class="footer-brand">
+      <a class="brand" href="/"><img class="lockup" src="/assets/lockup.svg" alt="openDJ" width="152" height="28"></a>
+      <p>Free, open-source DJ software for macOS, Linux and Windows.</p>
+      <p class="made">Built with love in Oakland, CA by <a href="/about/">DJ Nahuel</a>.</p>
+    </div>
+    <div class="footer-col">
+      <h4>Product</h4>
+      <a href="/features/">Features</a>
+      <a href="/download/">Download</a>
+      <a href="/releases/">Release notes</a>
+      <a href="/gear/">Gear</a>
+    </div>
+    <div class="footer-col">
+      <h4>Learn</h4>
+      <a href="/docs/">Docs</a>
+      <a href="/tutorials/">Tutorials</a>
+      <a href="/faq/">Questions</a>
+      <a href="https://github.com/openwave-studio/opendj/issues/new/choose">Report a problem</a>
+    </div>
+    <div class="footer-col">
+      <h4>Make</h4>
+      <a href="/make/">Make it yours</a>
+      <a href="/apps/">Open-source apps</a>
+      <a href="/credits/">Built on</a>
+      <a href="https://github.com/openwave-studio/opendj">Source code</a>
+      <a href="https://github.com/openwave-studio/opendj#building-from-source">Build from source</a>
+      <a href="https://github.com/openwave-studio/opendj/blob/main/LICENSE">Licence (GPL-2.0+)</a>
+    </div>
+    <div class="footer-col">
+      <h4>Community</h4>
+      <a href="https://discord.gg/Q628RYTCy">Discord</a>
+      <a href="https://github.com/openwave-studio/opendj/discussions">Discussions</a>
+      <a href="/community/">Help out</a>
+      <a href="/about/">About</a>
+      <a href="https://buymeacoffee.com/opendj">Buy me a coffee</a>
+      <a href="/privacy/">Privacy</a>
+    </div>
+  </div>
+  <div class="wrap fine">
+    <p>openDJ is not affiliated with or endorsed by the Mixxx project. Ableton Link is a trademark of Ableton AG. VST is a trademark of Steinberg Media Technologies GmbH. Other names are trademarks of their owners.</p>
+  </div>
+</footer>
+
+<script src="/site.js?v=202612051" defer></script>
+</body>
+</html>

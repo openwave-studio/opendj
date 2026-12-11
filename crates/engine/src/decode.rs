@@ -26,6 +26,184 @@ pub fn decode(path: &Path) -> Result<Audio, String> {
     Ok(Arc::try_unwrap(audio).unwrap_or_else(|_| unreachable!("the writer is gone")))
 }
 
+/// How much later the same sound is in rekordbox than in openDJ, in
+/// seconds, for the file at `path`: what to add to a time going to
+/// rekordbox (a stick, its XML) and take off one coming from it. Only MP3s
+/// differ. openDJ decodes them gaplessly, cutting the encoder and decoder
+/// delay a LAME tag names (1105 samples for LAME's usual 576); rekordbox
+/// keeps it, and also plays an `Info` header frame with a table of contents
+/// (LAME's and ffmpeg's CBR) as a frame of silence, where it skips a `Xing`
+/// frame as openDJ does. Measured against rekordbox 7's own waveforms by
+/// Bake'n Deck (MIT licence, Copyright (c) Masanari Higashi). 0 for other
+/// files and for files that can't be read.
+pub fn rekordbox_offset(path: &Path) -> f64 {
+    mp3_lead(path, |head| {
+        (head.tag == *b"Info" && head.toc).then_some(head.samples)
+    })
+}
+
+/// How much later the same sound is in Traktor than in openDJ, in seconds,
+/// for the file at `path`, like [`rekordbox_offset`]. Traktor keeps the
+/// encoder and decoder delay too, and plays a `Xing` or `Info` header
+/// frame, which openDJ skips, as a frame of silence: about 51 ms for a
+/// LAME-tagged MP3. Measured by Backspn (its issue #7). 0 for other files
+/// and for files that can't be read.
+pub fn traktor_offset(path: &Path) -> f64 {
+    mp3_lead(path, |head| Some(head.samples))
+}
+
+/// The seconds an MP3 plays before openDJ's first sample in another app:
+/// what Symphonia cuts from its start, plus the samples `frame` counts for
+/// its leading header frame. 0 for other files and for files that can't be
+/// read.
+fn mp3_lead(path: &Path, frame: impl Fn(&HeaderFrame) -> Option<u32>) -> f64 {
+    use std::io::{Seek, SeekFrom};
+    use symphonia::core::codecs::audio::well_known::CODEC_ID_MP3;
+    let lead = || -> Option<(u32, u32)> {
+        let ext = path.extension().and_then(|e| e.to_str())?;
+        if !ext.eq_ignore_ascii_case("mp3") {
+            return None;
+        }
+        let mut file = File::open(path).ok()?;
+        let header = header_frame(&mut file).and_then(|h| frame(&h)).unwrap_or(0);
+        file.seek(SeekFrom::Start(0)).ok()?;
+        let mss = MediaSourceStream::new(Box::new(file), MediaSourceStreamOptions::default());
+        let mut hint = Hint::new();
+        hint.with_extension(ext);
+        let format = symphonia::default::get_probe()
+            .probe(
+                &hint,
+                mss,
+                FormatOptions::default(),
+                MetadataOptions::default(),
+            )
+            .ok()?;
+        let track = format.default_track(TrackType::Audio)?;
+        let Some(CodecParameters::Audio(params)) = &track.codec_params else {
+            return None;
+        };
+        let rate = params.sample_rate.filter(|&r| r > 0)?;
+        (params.codec == CODEC_ID_MP3).then(|| (track.delay.unwrap_or(0) + header, rate))
+    };
+    lead().map_or(0.0, |(frames, rate)| f64::from(frames) / f64::from(rate))
+}
+
+/// An MP3's first frame when it is a `Xing` or `Info` header rather than
+/// music, which Symphonia skips (it plays a `VBRI` one).
+struct HeaderFrame {
+    tag: [u8; 4],
+    /// Whether it has a table of contents.
+    toc: bool,
+    /// The frame's samples: 1152 for MPEG-1, 576 for MPEG-2 and 2.5.
+    samples: u32,
+}
+
+/// How much later the same sound is in Serato DJ than in openDJ, in
+/// seconds, for the file at `path`, like [`rekordbox_offset`]: one MP3
+/// frame (1152 samples for MPEG-1, 576 for MPEG-2), whatever its header.
+/// This is what Mixxx measured for its FFmpeg and MAD decoders (26 ms at
+/// 44.1 kHz, 24 ms at 48 kHz; Mixxx's `SeratoTags::guessTimingOffsetMillis`),
+/// which cut a LAME tag's delay as openDJ does; still to be checked against
+/// Serato itself. 0 for other files and for files that can't be read.
+pub fn serato_offset(path: &Path) -> f64 {
+    let ext = path.extension().and_then(|e| e.to_str()).unwrap_or("");
+    if !ext.eq_ignore_ascii_case("mp3") {
+        return 0.0;
+    }
+    let Ok(mut file) = File::open(path) else {
+        return 0.0;
+    };
+    first_frame(&mut file).map_or(0.0, |(buf, start)| {
+        let (samples, rate) = frame_samples(&buf[start..]);
+        f64::from(samples) / f64::from(rate)
+    })
+}
+
+/// The samples in the MPEG Layer III frame `b` starts with, and its rate.
+fn frame_samples(b: &[u8]) -> (u32, u32) {
+    let version = (b[1] >> 3) & 3;
+    let rates = match version {
+        3 => [44100, 48000, 32000],
+        2 => [22050, 24000, 16000],
+        _ => [11025, 12000, 8000],
+    };
+    let samples = if version == 3 { 1152 } else { 576 };
+    (samples, rates[usize::from((b[2] >> 2) & 3).min(2)])
+}
+
+/// The first MP3 frame of `file` that another follows, so a stray sync
+/// isn't taken for it, after any ID3v2 tag: the bytes read from where the
+/// tag ends, and where the frame starts in them.
+fn first_frame(file: &mut File) -> Option<(Vec<u8>, usize)> {
+    use std::io::{Read, Seek, SeekFrom};
+    let mut head = |at: u64| -> Option<Vec<u8>> {
+        file.seek(SeekFrom::Start(at)).ok()?;
+        let mut buf = Vec::new();
+        file.by_ref().take(64 * 1024).read_to_end(&mut buf).ok()?;
+        Some(buf)
+    };
+    let mut buf = head(0)?;
+    if buf.starts_with(b"ID3") && buf.len() >= 10 {
+        let size = buf[6..10]
+            .iter()
+            .fold(0u64, |n, &b| n << 7 | u64::from(b & 0x7f));
+        let footer = if buf[5] & 0x10 != 0 { 10 } else { 0 };
+        buf = head(10 + size + footer)?;
+    }
+    let start = (0..buf.len()).find(|&i| {
+        mp3_frame(&buf[i..])
+            .is_some_and(|(len, _)| buf.get(i + len..).and_then(mp3_frame).is_some())
+    })?;
+    Some((buf, start))
+}
+
+/// The header frame `file` starts with, if any.
+fn header_frame(file: &mut File) -> Option<HeaderFrame> {
+    let (buf, start) = first_frame(file)?;
+    let (_, side_info) = mp3_frame(&buf[start..])?;
+    let mpeg1 = (buf[start + 1] >> 3) & 3 == 3;
+    let samples = if mpeg1 { 1152 } else { 576 };
+    let head = buf.get(start + 4 + side_info..start + 12 + side_info)?;
+    let tag: [u8; 4] = head[..4].try_into().ok()?;
+    (tag == *b"Xing" || tag == *b"Info").then_some(HeaderFrame {
+        tag,
+        toc: head[7] & 4 != 0,
+        samples,
+    })
+}
+
+/// The length and side information size of the MPEG Layer III frame that
+/// `b` starts with.
+fn mp3_frame(b: &[u8]) -> Option<(usize, usize)> {
+    const MPEG1: [usize; 15] = [
+        0, 32, 40, 48, 56, 64, 80, 96, 112, 128, 160, 192, 224, 256, 320,
+    ];
+    const MPEG2: [usize; 15] = [0, 8, 16, 24, 32, 40, 48, 56, 64, 80, 96, 112, 128, 144, 160];
+    if b.len() < 4 || b[0] != 0xff || b[1] & 0xe0 != 0xe0 {
+        return None;
+    }
+    let version = (b[1] >> 3) & 3; // 3 MPEG-1, 2 MPEG-2, 0 MPEG-2.5
+    let layer3 = (b[1] >> 1) & 3 == 1;
+    let bitrate = (b[2] >> 4) as usize;
+    let rate = ((b[2] >> 2) & 3) as usize;
+    if version == 1 || !layer3 || bitrate == 0 || bitrate == 15 || rate == 3 {
+        return None;
+    }
+    let (kbps, rates, per_kbit) = match version {
+        3 => (MPEG1[bitrate], [44100, 48000, 32000], 144),
+        2 => (MPEG2[bitrate], [22050, 24000, 16000], 72),
+        _ => (MPEG2[bitrate], [11025, 12000, 8000], 72),
+    };
+    let len = per_kbit * kbps * 1000 / rates[rate] + ((b[2] >> 1) & 1) as usize;
+    let mono = b[3] >> 6 == 3;
+    let side_info = match (version == 3, mono) {
+        (true, false) => 32,
+        (true, true) | (false, false) => 17,
+        (false, true) => 9,
+    };
+    Some((len, side_info))
+}
+
 /// An opened file, ready to decode into an [`Audio`] that can play while the
 /// rest is still decoding.
 pub struct Decoder {
@@ -126,6 +304,36 @@ impl Decoder {
         Ok((to.required_ts.get() - to.actual_ts.get()).max(0) as u64)
     }
 
+    /// Moves to frame `frame` of the file, for [`Decoder::next_stereo`] to
+    /// go on from there. Returns how many frames the decoder gives before
+    /// that frame (it starts at the packet holding it), to be skipped.
+    /// Exact to the frame where [`Decoder::seek`]'s seconds may round.
+    pub fn seek_frame(&mut self, frame: u64) -> Result<u64, String> {
+        use symphonia::core::formats::{SeekMode, SeekTo};
+        use symphonia::core::units::Time;
+        let rate = self.writer.audio().sample_rate.max(1) as f64;
+        // Half a frame in, so rounding can't land a frame early.
+        let secs = if frame == 0 {
+            0.0
+        } else {
+            (frame as f64 + 0.5) / rate
+        };
+        let time = Time::try_from_secs_f64(secs)
+            .ok_or_else(|| format!("{}: can't seek to frame {frame}", self.path.display()))?;
+        let to = self
+            .format
+            .seek(
+                SeekMode::Accurate,
+                SeekTo::Time {
+                    time,
+                    track_id: Some(self.track_id),
+                },
+            )
+            .map_err(|e| format!("{}: {e}", self.path.display()))?;
+        self.decoder.reset();
+        Ok((frame as i64 - to.actual_ts.get()).max(0) as u64)
+    }
+
     /// The audio being decoded; frames appear in it as [`Decoder::run`] goes.
     pub fn audio(&self) -> &Arc<Audio> {
         self.writer.audio()
@@ -139,6 +347,48 @@ impl Decoder {
     pub fn seconds(&self) -> Option<f64> {
         let a = self.writer.audio();
         (self.length_known && a.sample_rate > 0).then(|| a.len() as f64 / a.sample_rate as f64)
+    }
+
+    /// Decodes the next packet into `stereo` (interleaved left, right),
+    /// replacing what it held. Returns the packet's sample rate, or None at
+    /// the end of the file. With [`Decoder::seek`], for reading a long file
+    /// a stretch at a time.
+    pub fn next_stereo(&mut self, stereo: &mut Vec<f32>) -> Result<Option<u32>, String> {
+        let path = self.path.clone();
+        let err = |e: Error| format!("{}: {e}", path.display());
+        let mut buf: Vec<f32> = Vec::new();
+        loop {
+            let packet = match self.format.next_packet() {
+                Ok(Some(p)) => p,
+                Ok(None) => return Ok(None),
+                Err(Error::IoError(e)) if e.kind() == std::io::ErrorKind::UnexpectedEof => {
+                    return Ok(None)
+                }
+                Err(e) => return Err(err(e)),
+            };
+            if packet.track_id != self.track_id {
+                continue;
+            }
+            let decoded = match self.decoder.decode(&packet) {
+                Ok(d) => d,
+                Err(Error::DecodeError(_)) => continue,
+                Err(e) => return Err(err(e)),
+            };
+            let spec = decoded.spec();
+            let channels = spec.channels().count().max(1);
+            decoded.copy_to_vec_interleaved(&mut buf);
+            stereo.clear();
+            for f in buf.chunks_exact(channels) {
+                stereo.extend_from_slice(&[f[0], if channels > 1 { f[1] } else { f[0] }]);
+            }
+            return Ok(Some(spec.rate()));
+        }
+    }
+
+    /// The file's sample rate and length in frames, when its headers say.
+    pub fn frames(&self) -> Option<(u32, u64)> {
+        let a = self.writer.audio();
+        (self.length_known && a.sample_rate > 0).then(|| (a.sample_rate, a.len() as u64))
     }
 
     /// Decodes to the end without keeping the audio: `each` gets the sample
@@ -455,6 +705,103 @@ pub(crate) mod tests {
         assert!(Arc::ptr_eq(&done, &audio) && audio.is_complete());
         let last = audio.frame(440_999);
         assert_eq!(last[1], samples[2 * 440_999 + 1] as f32 / 32_768.0);
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    /// An MP3 of 40 silent frames (MPEG-1 Layer III, 44.1 kHz, 128 kb/s)
+    /// after an ID3v2 tag, led by a `Xing` or `Info` frame (`tag`) with a
+    /// table of contents and a LAME tag naming LAME's usual encoder delay.
+    fn write_mp3(path: &Path, tag: Option<&[u8; 4]>) {
+        let frame = || {
+            let mut f = vec![0u8; 417];
+            f[..4].copy_from_slice(&[0xff, 0xfb, 0x90, 0x00]);
+            f
+        };
+        let mut data = b"ID3\x04\0\0\0\0\0\x20".to_vec();
+        data.resize(10 + 32, 0);
+        if let Some(tag) = tag {
+            let mut t = tag.to_vec();
+            t.extend(5u32.to_be_bytes()); // a frame count and a table of contents
+            t.extend(40u32.to_be_bytes());
+            t.extend([0; 100]);
+            t.extend(b"LAME3.100");
+            t.extend([0; 12]);
+            t.extend([0x24, 0x03, 0xe8]); // delay 576, padding 1000
+            let mut f = frame();
+            f[36..36 + t.len()].copy_from_slice(&t);
+            data.extend(f);
+        }
+        for _ in 0..40 {
+            data.extend(frame());
+        }
+        std::fs::write(path, data).unwrap();
+    }
+
+    #[test]
+    fn rekordbox_runs_later_for_lame_tagged_mp3s() {
+        let dir = std::env::temp_dir().join(format!("opendj-rb-offset-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let offset = |name: &str, tag: Option<&[u8; 4]>| {
+            let path = dir.join(name);
+            write_mp3(&path, tag);
+            (rekordbox_offset(&path) * 44_100.0).round()
+        };
+        // The 576 the LAME tag names and the decoder's 529, which openDJ cuts.
+        assert_eq!(offset("xing.mp3", Some(b"Xing")), 1105.0);
+        // And a frame of silence for the Info frame.
+        assert_eq!(offset("info.mp3", Some(b"Info")), 2257.0);
+        assert_eq!(offset("plain.mp3", None), 0.0);
+        let wav = dir.join("a.wav");
+        write_wav(&wav, 44_100, 2, &[0; 64]);
+        assert_eq!(rekordbox_offset(&wav), 0.0);
+        assert_eq!(rekordbox_offset(&dir.join("gone.mp3")), 0.0);
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn serato_runs_one_frame_later() {
+        let dir = std::env::temp_dir().join(format!("opendj-sr-offset-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let offset = |name: &str, tag: Option<&[u8; 4]>| {
+            let path = dir.join(name);
+            write_mp3(&path, tag);
+            (serato_offset(&path) * 44_100.0).round()
+        };
+        assert_eq!(offset("xing.mp3", Some(b"Xing")), 1152.0);
+        assert_eq!(offset("info.mp3", Some(b"Info")), 1152.0);
+        assert_eq!(offset("plain.mp3", None), 1152.0);
+        let wav = dir.join("a.wav");
+        write_wav(&wav, 44_100, 2, &[0; 64]);
+        assert_eq!(serato_offset(&wav), 0.0);
+        assert_eq!(serato_offset(&dir.join("gone.mp3")), 0.0);
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn traktor_runs_later_by_any_header_frame() {
+        let dir = std::env::temp_dir().join(format!("opendj-tk-offset-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let offset = |name: &str, tag: Option<&[u8; 4]>| {
+            let path = dir.join(name);
+            write_mp3(&path, tag);
+            (traktor_offset(&path) * 44_100.0).round()
+        };
+        // The delay openDJ cuts plus the header frame Traktor plays, Xing or Info.
+        assert_eq!(offset("xing.mp3", Some(b"Xing")), 2257.0);
+        assert_eq!(offset("info.mp3", Some(b"Info")), 2257.0);
+        assert_eq!(offset("plain.mp3", None), 0.0);
+        // A VBRI header (Fraunhofer's) in the first frame.
+        let path = dir.join("vbri.mp3");
+        write_mp3(&path, None);
+        let mut data = std::fs::read(&path).unwrap();
+        data[42 + 36..42 + 40].copy_from_slice(b"VBRI");
+        std::fs::write(&path, data).unwrap();
+        // Symphonia plays a VBRI frame as Traktor does, so nothing moves.
+        assert_eq!(decode(&path).unwrap().len(), 40 * 1152);
+        assert_eq!(traktor_offset(&path), 0.0);
+        let wav = dir.join("a.wav");
+        write_wav(&wav, 44_100, 2, &[0; 64]);
+        assert_eq!(traktor_offset(&wav), 0.0);
         std::fs::remove_dir_all(&dir).unwrap();
     }
 }
