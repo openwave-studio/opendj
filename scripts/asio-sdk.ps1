@@ -1,5 +1,5 @@
 # Downloads Steinberg's ASIO SDK for cpal's ASIO support (asio-sys) and
-# prints the folder to use as CPAL_ASIO_DIR.
+# sets CPAL_ASIO_DIR (and the bindgen flags it needs) for later steps.
 #
 # asio-sys 0.4 expects the SDK's old layout: a folder holding common\,
 # host\ and host\pc\, put on the include path one by one. Steinberg's zip
@@ -7,9 +7,12 @@
 # - 2026-11: the folder moved inside the zip (find it, don't assume it).
 # - 2026-12: headers include each other by SDK-root paths
 #   ("host/pc/asiolist.h"), which no folder on asio-sys's include path
-#   resolves. Rewrite those includes to bare names, which do.
+#   resolves. Rewrite those includes to bare names, which do. Since then
+#   bindgen also reaches MSVC's C++ library headers, whose version check
+#   rejects the runner's older libclang: MSVC's own switch turns that
+#   check off; bindgen only reads declarations, nothing is compiled by it.
 #
-# Usage: "CPAL_ASIO_DIR=$(& scripts/asio-sdk.ps1)" >> $env:GITHUB_ENV
+# Usage: scripts/asio-sdk.ps1 (in a GitHub Actions step).
 param([string]$Dir = (Join-Path $env:RUNNER_TEMP 'asiosdk'))
 $ErrorActionPreference = 'Stop'
 
@@ -46,4 +49,6 @@ Get-ChildItem $root -Recurse -File -Include *.h, *.hpp, *.cpp | ForEach-Object {
   }
 }
 
-$root
+"CPAL_ASIO_DIR=$root" >> $env:GITHUB_ENV
+"BINDGEN_EXTRA_CLANG_ARGS=-D_ALLOW_COMPILER_AND_STL_VERSION_MISMATCH" >> $env:GITHUB_ENV
+Write-Host "CPAL_ASIO_DIR=$root"

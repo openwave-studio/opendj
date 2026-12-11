@@ -195,7 +195,7 @@ jobs:
       # asio-sys expects (see the script).
       - name: ASIO SDK
         shell: pwsh
-        run: '"CPAL_ASIO_DIR=$(& scripts/asio-sdk.ps1)" >> $env:GITHUB_ENV'
+        run: scripts/asio-sdk.ps1
       # The runner image version (an environment variable expressions can't read).
       - run: echo "IMAGE_VERSION=$env:ImageVersion" >> $env:GITHUB_ENV
         shell: pwsh
@@ -321,7 +321,7 @@ jobs:
       # asio-sys expects (see the script).
       - name: ASIO SDK
         shell: pwsh
-        run: '"CPAL_ASIO_DIR=$(& scripts/asio-sdk.ps1)" >> $env:GITHUB_ENV'
+        run: scripts/asio-sdk.ps1
       # The runner image version (an environment variable expressions can't read).
       - run: echo "IMAGE_VERSION=$env:ImageVersion" >> $env:GITHUB_ENV
         shell: pwsh
