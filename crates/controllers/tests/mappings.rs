@@ -3811,7 +3811,7 @@ fn ddj_flx4_hot_cue_banks() {
 /// Box's pads, the bottom rows the sequencer's steps, with their lights.
 #[test]
 fn apc_key_25_mk2_instrument_and_groove_box() {
-    let (reg, mut c) = load("Akai APC Key 25 mk2.midi.xml");
+    let (reg, mut c) = load("Akai APC Key 25 mk2.opendj-mapping");
     let set = |g: &str, k: &str, v: f64| reg.get(g, k).unwrap().set(v);
     set("[Channel2]", "live_input", 3.0);
     set("[Instrument1]", "num_parameters", 16.0);
@@ -3909,7 +3909,7 @@ fn apc_key_25_mk2_instrument_and_groove_box() {
 /// adds Groove Box mutes and the instrument's pads.
 #[test]
 fn apc_mini_mk2_faders_and_grid() {
-    let (reg, mut c) = load("Akai APC mini mk2.midi.xml");
+    let (reg, mut c) = load("Akai APC mini mk2.opendj-mapping");
     let set = |g: &str, k: &str, v: f64| reg.get(g, k).unwrap().set(v);
     set("[Channel1]", "live_input", 3.0);
     set("[Instrument1]", "num_parameters", 8.0);

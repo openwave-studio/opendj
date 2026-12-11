@@ -372,8 +372,21 @@ impl Mapping {
     /// openDJ addition Mixxx ignores): it matches only those ports. Empty
     /// for most mappings, which match by their name.
     pub fn read_ports(path: &Path) -> Vec<String> {
+        if let Some(moved) = moved_to_v2(path) {
+            return Self::read_ports(&moved);
+        }
         if is_opendj_file(path) {
-            return Vec::new();
+            // A version 2 mapping's ports are its device file's.
+            let Ok(text) = std::fs::read_to_string(path) else {
+                return Vec::new();
+            };
+            let v: serde_json::Value = serde_json::from_str(&text).unwrap_or_default();
+            let Some(device) = v["device"].as_str() else {
+                return Vec::new();
+            };
+            return crate::format::find_device(device, [], path.parent())
+                .map(|d| d.matches.midi_ports)
+                .unwrap_or_default();
         }
         let Ok(xml) = std::fs::read_to_string(path) else {
             return Vec::new();

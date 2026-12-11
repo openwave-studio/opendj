@@ -1,49 +1,44 @@
 {
-  "file": "Akai APC mini mk2.midi.xml",
+  "file": "Akai APC Key 25 mk2.opendj-mapping",
   "parts": {
-    "fader1": {
+    "knob1": {
       "normal": [
-        "Fader"
+        "Knob"
       ]
     },
-    "fader2": {
+    "knob2": {
       "normal": [
-        "Fader"
+        "Knob"
       ]
     },
-    "fader3": {
+    "knob3": {
       "normal": [
-        "Fader"
+        "Knob"
       ]
     },
-    "fader4": {
+    "knob4": {
       "normal": [
-        "Fader"
+        "Knob"
       ]
     },
-    "fader5": {
+    "knob5": {
       "normal": [
-        "Fader"
+        "Knob"
       ]
     },
-    "fader6": {
+    "knob6": {
       "normal": [
-        "Fader"
+        "Knob"
       ]
     },
-    "fader7": {
+    "knob7": {
       "normal": [
-        "Fader"
+        "Knob"
       ]
     },
-    "fader8": {
+    "knob8": {
       "normal": [
-        "Fader"
-      ]
-    },
-    "fader9": {
-      "normal": [
-        "Fader"
+        "Knob"
       ]
     },
     "pad-1-1": {
@@ -168,202 +163,92 @@
     },
     "pad-4-1": {
       "normal": [
-        "Pad"
+        "Seq1 on 1"
       ]
     },
     "pad-4-2": {
       "normal": [
-        "Pad"
+        "Seq1 on 2"
       ]
     },
     "pad-4-3": {
       "normal": [
-        "Pad"
+        "Seq1 on 3"
       ]
     },
     "pad-4-4": {
       "normal": [
-        "Pad"
+        "Seq1 on 4"
       ]
     },
     "pad-4-5": {
       "normal": [
-        "Pad"
+        "Seq1 on 5"
       ]
     },
     "pad-4-6": {
       "normal": [
-        "Pad"
+        "Seq1 on 6"
       ]
     },
     "pad-4-7": {
       "normal": [
-        "Pad"
+        "Seq1 on 7"
       ]
     },
     "pad-4-8": {
       "normal": [
-        "Pad"
+        "Seq1 on 8"
       ]
     },
     "pad-5-1": {
       "normal": [
-        "Seq1 on 1"
+        "Seq1 on 9"
       ]
     },
     "pad-5-2": {
       "normal": [
-        "Seq1 on 2"
+        "Seq1 on 10"
       ]
     },
     "pad-5-3": {
       "normal": [
-        "Seq1 on 3"
+        "Seq1 on 11"
       ]
     },
     "pad-5-4": {
       "normal": [
-        "Seq1 on 4"
+        "Seq1 on 12"
       ]
     },
     "pad-5-5": {
       "normal": [
-        "Seq1 on 5"
+        "Seq1 on 13"
       ]
     },
     "pad-5-6": {
       "normal": [
-        "Seq1 on 6"
+        "Seq1 on 14"
       ]
     },
     "pad-5-7": {
       "normal": [
-        "Seq1 on 7"
+        "Seq1 on 15"
       ]
     },
     "pad-5-8": {
       "normal": [
-        "Seq1 on 8"
-      ]
-    },
-    "pad-6-1": {
-      "normal": [
-        "Seq1 on 9"
-      ]
-    },
-    "pad-6-2": {
-      "normal": [
-        "Seq1 on 10"
-      ]
-    },
-    "pad-6-3": {
-      "normal": [
-        "Seq1 on 11"
-      ]
-    },
-    "pad-6-4": {
-      "normal": [
-        "Seq1 on 12"
-      ]
-    },
-    "pad-6-5": {
-      "normal": [
-        "Seq1 on 13"
-      ]
-    },
-    "pad-6-6": {
-      "normal": [
-        "Seq1 on 14"
-      ]
-    },
-    "pad-6-7": {
-      "normal": [
-        "Seq1 on 15"
-      ]
-    },
-    "pad-6-8": {
-      "normal": [
         "Seq1 on 16"
       ]
     },
-    "pad-7-1": {
+    "play": {
       "normal": [
-        "Pad 9"
+        "Button"
       ]
     },
-    "pad-7-2": {
+    "rec": {
       "normal": [
-        "Pad 10"
-      ]
-    },
-    "pad-7-3": {
-      "normal": [
-        "Pad 11"
-      ]
-    },
-    "pad-7-4": {
-      "normal": [
-        "Pad 12"
-      ]
-    },
-    "pad-7-5": {
-      "normal": [
-        "Pad 13"
-      ]
-    },
-    "pad-7-6": {
-      "normal": [
-        "Pad 14"
-      ]
-    },
-    "pad-7-7": {
-      "normal": [
-        "Pad 15"
-      ]
-    },
-    "pad-7-8": {
-      "normal": [
-        "Pad 16"
-      ]
-    },
-    "pad-8-1": {
-      "normal": [
-        "Pad 1"
-      ]
-    },
-    "pad-8-2": {
-      "normal": [
-        "Pad 2"
-      ]
-    },
-    "pad-8-3": {
-      "normal": [
-        "Pad 3"
-      ]
-    },
-    "pad-8-4": {
-      "normal": [
-        "Pad 4"
-      ]
-    },
-    "pad-8-5": {
-      "normal": [
-        "Pad 5"
-      ]
-    },
-    "pad-8-6": {
-      "normal": [
-        "Pad 6"
-      ]
-    },
-    "pad-8-7": {
-      "normal": [
-        "Pad 7"
-      ]
-    },
-    "pad-8-8": {
-      "normal": [
-        "Pad 8"
+        "Button"
       ]
     },
     "scene1": {
@@ -391,64 +276,54 @@
         "Scale mode"
       ]
     },
-    "scene6": {
-      "normal": [
-        "Button"
-      ]
-    },
-    "scene7": {
-      "normal": [
-        "Seq"
-      ]
-    },
-    "scene8": {
-      "normal": [
-        "Seq"
-      ]
-    },
     "shift": {
       "normal": [
         "Button"
       ]
     },
+    "stop-all": {
+      "normal": [
+        "Seq"
+      ]
+    },
     "track1": {
-      "normal": [
-        "Button"
-      ]
-    },
-    "track2": {
-      "normal": [
-        "Button"
-      ]
-    },
-    "track3": {
-      "normal": [
-        "Button"
-      ]
-    },
-    "track4": {
-      "normal": [
-        "Button"
-      ]
-    },
-    "track5": {
       "normal": [
         "Preset prev"
       ]
     },
-    "track6": {
+    "track2": {
       "normal": [
         "Preset next"
       ]
     },
-    "track7": {
+    "track3": {
       "normal": [
         "Knob page"
       ]
     },
-    "track8": {
+    "track4": {
       "normal": [
         "Knob page"
+      ]
+    },
+    "track5": {
+      "normal": [
+        "Button"
+      ]
+    },
+    "track6": {
+      "normal": [
+        "Button"
+      ]
+    },
+    "track7": {
+      "normal": [
+        "Button"
+      ]
+    },
+    "track8": {
+      "normal": [
+        "Button"
       ]
     }
   }
