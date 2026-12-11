@@ -141,6 +141,10 @@ struct InstrumentInfo {
     /// `opendj_plugin_host::display`): a file that exists only once the
     /// plugin draws one.
     display: Option<PathBuf>,
+    /// Parameter ids the app follows the values of (a list's rows on
+    /// screen), and their values from 0 to 1 (-1 not read yet), in step.
+    watch: Vec<u32>,
+    watched: Vec<f32>,
 }
 
 /// What the app asks of an instrument's sound (see
@@ -152,6 +156,9 @@ enum SoundRequest {
     /// Puts parameter id (none: the plugin's own choice) on a knob of the
     /// playing instrument.
     Pick(usize, usize, Option<u32>, Sender<Result<(), String>>),
+    /// All the knob picks of the playing instrument at once (empty: every
+    /// knob back to the plugin's own choice).
+    Repick(usize, Vec<(usize, u32)>, Sender<Result<(), String>>),
     /// All of plugin `key`'s knob picks, as a preset has them.
     Picks(usize, String, Vec<(usize, u32)>, Sender<Result<(), String>>),
     /// One of plugin `key`'s own presets, by the reference its preset list
@@ -308,6 +315,24 @@ impl PluginHost {
         self.info(n, |i| i.picks.clone())
     }
 
+    /// Follows the values of instrument `n`'s parameters `ids` (any of its
+    /// plugin's, up to 32; empty stops), read by
+    /// [`PluginHost::instrument_watched`].
+    pub fn watch_instrument(&self, n: usize, ids: Vec<u32>) {
+        let mut list = self.list.lock().unwrap();
+        let info = &mut list.instrument_info[n.min(NUM_INSTRUMENTS - 1)];
+        if info.watch != ids {
+            info.watched = vec![-1.0; ids.len()];
+            info.watch = ids;
+        }
+    }
+
+    /// The followed parameters' ids and their values from 0 to 1 (-1 not
+    /// read yet), as [`PluginHost::watch_instrument`] asked.
+    pub fn instrument_watched(&self, n: usize) -> (Vec<u32>, Vec<f32>) {
+        self.info(n, |i| (i.watch.clone(), i.watched.clone()))
+    }
+
     /// The parameter id each of instrument `n`'s knobs turns.
     pub fn instrument_knob_ids(&self, n: usize) -> Vec<u32> {
         self.info(n, |i| i.ids.clone())
@@ -323,6 +348,13 @@ impl PluginHost {
         id: Option<u32>,
     ) -> Result<(), String> {
         self.ask(|tx| SoundRequest::Pick(n, knob, id, tx))
+    }
+
+    /// Sets all of the knob picks of the plugin instrument `n` plays (empty
+    /// gives every knob back to the plugin's own choice), restarting it
+    /// once if they changed.
+    pub fn repick_instrument(&self, n: usize, picks: Vec<(usize, u32)>) -> Result<(), String> {
+        self.ask(|tx| SoundRequest::Repick(n, picks, tx))
     }
 
     /// Sets all of instrument plugin `key`'s knob picks (a preset's) on
@@ -564,6 +596,9 @@ struct InstrumentState {
     hardware: ControlHandle,
     /// Following the plugin's own changes to its parameters.
     follow: ParamFollow,
+    /// The helper (by id) last told which parameters the app follows, and
+    /// those ids.
+    watching: (u32, Vec<u32>),
     /// `fm_algorithm` and `fm_op1` to `fm_op6`: openDJ FM's algorithm and
     /// how bright each operator glows, for the deck's ALGO view (all 0
     /// for any other instrument).
@@ -817,6 +852,7 @@ impl Supervisor {
                         num_parameters: get(reg, g, "num_parameters"),
                         hardware: reg.indicator(g, "hardware", 1.0),
                         follow: ParamFollow::default(),
+                        watching: (0, Vec::new()),
                         readout: crate::inputs::fm_readout(reg, g),
                         policies: HashMap::new(),
                         disabled: HashSet::new(),
@@ -884,6 +920,20 @@ impl Supervisor {
                             let key = ins.running_key.clone();
                             let picks = with_pick(kept_picks(&self.list, &key), knob, id);
                             self.repick(n, &key, picks);
+                            Ok(())
+                        }
+                        _ => Err("no instrument is playing".into()),
+                    };
+                    let _ = tx.send(result);
+                }
+                SoundRequest::Repick(n, mut picks, tx) => {
+                    let result = match self.instruments.get(n) {
+                        Some(ins) if ins.running.is_some() => {
+                            let key = ins.running_key.clone();
+                            picks.sort_unstable();
+                            if kept_picks(&self.list, &key) != picks {
+                                self.repick(n, &key, picks);
+                            }
                             Ok(())
                         }
                         _ => Err("no instrument is playing".into()),
@@ -1332,6 +1382,16 @@ impl Supervisor {
                         c.set(v);
                     }
                 }
+                // The values of the parameters the app follows.
+                let mut list = self.list.lock().unwrap();
+                let info = &mut list.instrument_info[n];
+                if ins.watching.0 != helper.id() || ins.watching.1 != info.watch {
+                    helper.watch(&info.watch);
+                    ins.watching = (helper.id(), info.watch.clone());
+                }
+                if !info.watch.is_empty() {
+                    info.watched = helper.watched();
+                }
             }
             // A hardware synth's knobs are its own (see `hardware_synth`).
             None if ins.num_parameters.get() != 0.0 && !ins.hardware.get_bool() => {
@@ -1490,6 +1550,7 @@ impl Supervisor {
                     ids: params.iter().take(shown).map(|p| p.id).collect(),
                     picks,
                     display: None,
+                    ..InstrumentInfo::default()
                 };
                 let attached = Box::new(Attached {
                     conn,

@@ -55,6 +55,7 @@ mod list_moves;
 mod lists_edit;
 mod lyrics;
 mod matching;
+mod memory_call;
 mod mix_export;
 mod navigation;
 mod pages;
@@ -727,6 +728,10 @@ pub struct Browser {
     /// still here unchanged holds nothing new, even if the library's copy
     /// has moved on since (an import, a sync), so it isn't saved back.
     learned: Vec<Arc<Track>>,
+    /// Tracks given "Use openDJ's grid" and waiting for their analysis:
+    /// the analysed grid comes in locked, so an import's next sync keeps
+    /// off it.
+    lock_when_analysed: HashSet<usize>,
     /// Where each file is in `library`, for Files.
     path_index: HashMap<PathBuf, usize>,
     files: FilesState,

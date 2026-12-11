@@ -395,6 +395,9 @@ pub struct LibraryInfo {
     pub grid_from: String,
     /// The DJ locked the grid: edits and analysis leave it alone.
     pub grid_locked: bool,
+    /// An import's grid that the DJ left unlocked in the other app: it
+    /// comes in unlocked, where imported grids otherwise come in locked.
+    pub grid_open: bool,
     /// The analysed grid fits the beats poorly: worth checking by ear.
     pub grid_unsure: bool,
     /// How the DJ wants the track's grid to follow its tempo; None for the

@@ -84,23 +84,30 @@ export global LyricsUi {
     in property <bool> can-transcribe;
 }
 
-// A word of a line on a deck's big waveform: seconds into the track.
+// A word on a deck's big waveform: when it is sung, in seconds into the
+// track, and where it is drawn: `x` pixels from the track's start at the
+// lane's scale (later than its time when the word before needed the room)
+// and `w` pixels wide, its own width.
 export struct WaveWord {
     start: float,
     end: float,
     text: string,
+    x: float,
+    w: float,
 }
 
-// A line of a deck's lyrics on its big waveform: seconds into the track,
-// and each word at its own time.
-export struct WaveLine {
+// A stretch of a deck's track where someone sings: from a line's first
+// word to its last, in seconds into the track.
+export struct WaveSpan {
     start: float,
     end: float,
-    words: [WaveWord],
 }
 
+// A deck's lyrics on its big waveform: every sung stretch, for the bar,
+// and the words near the play line, for the words above it.
 export struct DeckLines {
-    lines: [WaveLine],
+    spans: [WaveSpan],
+    words: [WaveWord],
 }
 
 // The lyrics along the bottom of each deck's big waveform.
@@ -121,16 +128,24 @@ export global WaveLyrics {
     pure public function now(deck: int) -> float {
         deck == 0 ? now-1 : deck == 1 ? now-2 : deck == 2 ? now-3 : now-4
     }
+    // A deck's lane has this many pixels a second: its words are laid out
+    // again for it.
+    callback scale(deck: int, per-second: float);
 }
 
-// The lyrics lane along the bottom of a big waveform, scrolling with the
-// audio: each line a faint strip from when it is sung to when it ends, and
-// each word a chip at its own time. Words already sung are cyan; the word
-// being sung is lit and fills with cyan as it is sung. Everything sits on
-// whole physical pixels, moved together by the playhead, so the words don't
-// shimmer and step no more than a screen pixel at a time.
+// The lyrics along the bottom of a big waveform, scrolling with the audio.
+// A cyan bar runs under every stretch someone sings, so the vocals coming
+// show at any zoom. Over it, only near the play line (from 2 seconds
+// before to 6 after, fading in and out), the words, each in a box as long
+// as it is sung (never narrower than its text) and kept clear of the one
+// before: words already sung are cyan, and the
+// words to come are white, and the word being sung fills with cyan as it is sung. Everything
+// sits on whole physical pixels, moved together by the playhead, so the
+// words don't shimmer and step no more than a screen pixel at a time.
 export component LyricsLane inherits Rectangle {
-    in property <[WaveLine]> lines;
+    in property <int> deck;
+    in property <[WaveSpan]> spans;
+    in property <[WaveWord]> words;
     // The vocals' cyan, as Vocals › Bar draws them.
     property <color> cyan: Theme.f-3fd4ee;
     // Seconds into the track at the playhead, and seconds across the width.
@@ -141,47 +156,65 @@ export component LyricsLane inherits Rectangle {
     property <float> origin: round(self.width * WaveLook.needle / 1px) - round(now * per-second * scale) / scale;
     // Physical pixels per logical pixel: positions round to screen pixels.
     property <float> scale: 1px / 1phx;
-    height: 16px;
+    property <length> bar: 4px;
+    init => { WaveLyrics.scale(deck, per-second); }
+    changed per-second => { WaveLyrics.scale(deck, per-second); }
+    height: 24px;
     clip: true;
-    background: Theme.s-000000a8;
-    for line in lines: Rectangle {
-        property <float> left: origin + round(line.start * per-second);
+    for span in spans: Rectangle {
+        property <float> left: origin + round(span.start * per-second);
         x: left * 1px;
-        width: max(4, round(line.end * per-second) - round(line.start * per-second)) * 1px;
-        y: 2px;
-        height: parent.height - 4px;
+        width: max(2, round(span.end * per-second) - round(span.start * per-second)) * 1px;
+        y: parent.height - root.bar;
+        height: root.bar;
         visible: self.x < parent.width && self.x + self.width > 0;
+        background: root.cyan.with-alpha(0.9);
+    }
+    for word in words: chip := Rectangle {
+        property <bool> sung: now >= word.end;
+        property <bool> singing: now >= word.start && now < word.end;
+        // Seconds from the play line to where the word is drawn: words fade
+        // in from 6 seconds ahead and out by 2 seconds after.
+        property <float> ahead: word.x / max(per-second, 0.01) - now;
+        x: (origin + round(word.x)) * 1px;
+        width: word.w * 1px;
+        y: parent.height - root.bar - 2px - self.height;
+        height: 17px;
+        visible: self.x < parent.width && self.x + self.width > 0;
+        opacity: ahead < -1.2 ? max(0, 1 - (-1.2 - ahead) / 0.8) : ahead > 4.5 ? max(0, 1 - (ahead - 4.5) / 1.5) : 1;
         border-radius: Theme.corner(3px);
-        background: now >= line.start && now < line.end ? root.cyan.with-alpha(0.10) : Theme.n-ffffff08;
-        for word in line.words: chip := Rectangle {
-            property <bool> sung: now >= word.end;
-            property <bool> singing: now >= word.start && now < word.end;
-            x: (round(word.start * per-second) - round(line.start * per-second)) * 1px;
-            width: max(3, round(word.end * per-second) - round(word.start * per-second) - 1) * 1px;
-            border-radius: Theme.corner(2px);
+        clip: true;
+        background: Theme.s-000000a8;
+        // The box runs for as long as the word is sung, tinted cyan, and
+        // fills as it is sung.
+        Rectangle {
+            background: root.cyan.with-alpha(sung ? 0.12 : 0.2);
+        }
+        if singing: Rectangle {
+            x: 0;
+            width: parent.width * clamp((now - word.start) / max(word.end - word.start, 0.01), 0, 1);
+            background: root.cyan.with-alpha(0.35);
+        }
+        label := Text {
+            x: 4px;
+            text: word.text;
+            color: sung ? root.cyan : Theme.text;
+            font-size: 12px;
+            font-weight: 600;
+            vertical-alignment: center;
+        }
+        // The part of the word being sung, drawn over in cyan.
+        if singing: Rectangle {
+            x: 0;
+            width: round(4 + label.preferred-width / 1px * clamp((now - word.start) / max(word.end - word.start, 0.01), 0, 1)) * 1px;
             clip: true;
-            background: singing ? root.cyan.with-alpha(0.38) : sung ? root.cyan.with-alpha(0.14) : Theme.n-ffffff1e;
-            label := Text {
-                x: 3px;
+            Text {
+                x: 4px;
                 text: word.text;
-                color: sung ? root.cyan : singing ? Theme.text : Theme.text-dim;
-                font-size: 10px;
+                color: root.cyan;
+                font-size: 12px;
                 font-weight: 600;
                 vertical-alignment: center;
-            }
-            // The part of the word being sung, drawn over in cyan.
-            if singing: Rectangle {
-                x: 0;
-                width: round(3 + label.preferred-width / 1px * clamp((now - word.start) / max(word.end - word.start, 0.01), 0, 1)) * 1px;
-                clip: true;
-                Text {
-                    x: 3px;
-                    text: word.text;
-                    color: root.cyan;
-                    font-size: 10px;
-                    font-weight: 600;
-                    vertical-alignment: center;
-                }
             }
         }
     }

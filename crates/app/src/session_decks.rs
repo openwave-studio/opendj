@@ -97,6 +97,16 @@ impl DeckLinks {
         })
     }
 
+    /// The Session track each deck plays on its own, if any.
+    pub(crate) fn all_shown(&self, tracks: usize) -> [Option<usize>; DECKS] {
+        std::array::from_fn(|d| self.shown(d, tracks))
+    }
+
+    /// The Session track deck `d` (0 to 3) plays on its own, if any.
+    pub(crate) fn shown_on(&self, d: usize, tracks: usize) -> Option<usize> {
+        (d < DECKS).then(|| self.shown(d, tracks)).flatten()
+    }
+
     /// The deck (0 to 3) that plays track `t` on its own, if one does.
     pub(crate) fn deck_of(&self, t: usize, tracks: usize) -> Option<usize> {
         (0..DECKS).find(|&d| self.shown(d, tracks) == Some(t))
@@ -145,8 +155,19 @@ impl DeckLinks {
             }
             let g = format!("[Channel{}]", d + 1);
             let loaded = reg.get(&g, "track_loaded").is_some_and(|c| c.get_bool());
-            if self.decks[d].live.get().round() as usize == 0 && !loaded {
+            // A deck left on "Session track" with no track (the last run
+            // ended with it showing one) counts as free too.
+            let live = self.decks[d].live.get().round() as usize;
+            let stale = live == SESSION_TRACK_LIVE && self.decks[d].track.get().round() == 0.0;
+            if (live == 0 || stale) && !loaded {
                 self.show(t - 1, d);
+            }
+        }
+        // Any deck still on "Session track" with nothing behind it goes
+        // back to no input.
+        for l in &mut self.decks {
+            if l.live.get().round() as usize == SESSION_TRACK_LIVE && l.track.get().round() == 0.0 {
+                l.live.set(0.0);
             }
         }
     }

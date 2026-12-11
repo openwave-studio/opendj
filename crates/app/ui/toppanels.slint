@@ -783,3 +783,32 @@ export component OnAirPanel inherits PopupWindow {
         }
     }
 }
+
+// The mic strip, a band a skin layout can show (Layout.mic): the MIC
+// panel's controls in one row (ON, cue, meter, level, gain and EQ).
+export component MicStrip inherits Rectangle {
+    property <string> group: "[Microphone]";
+    property <string> eq: "[EqualizerRack1_" + group + "_Effect1]";
+    property <bool> configured: Controls.value(Controls.resolve(group, "input_configured"), Controls.tick) > 0;
+    background: Theme.panel;
+    HorizontalLayout {
+        padding-left: 8px;
+        padding-right: 8px;
+        spacing: 10px;
+        Text { text: "MIC"; color: Theme.text-dim; font-size: 10px; font-weight: 700; letter-spacing: 0.6px; vertical-alignment: center; width: 62px; }
+        VerticalLayout { alignment: center; ControlButton { group: group; key: "talkover"; text: "ON"; tint: Theme.mic; fill-when-lit: true; width: 40px; height: 22px; font-size: 10px; } }
+        VerticalLayout { alignment: center; CueHeadphones { group: group; tint: Theme.mic; width: 32px; } }
+        if !configured: Text { text: "Choose an input in Audio Settings"; color: Theme.text-dim; font-size: 11px; vertical-alignment: center; }
+        HorizontalLayout {
+            spacing: 10px;
+            opacity: configured ? 1 : 0.4;
+            VerticalLayout { alignment: center; width: 140px; VuMeter { group: group; key: "VuMeter"; height: 5px; vertical: false; segments: 24; } }
+            VerticalLayout { alignment: center; width: 160px; LevelSlider { group: group; key: "volume"; tint: Theme.mic; } }
+            Knob { group: group; key: "pregain"; label: "Gain"; size: 20px; look: 4; readout: 1; arc-color: Theme.accent; }
+            Knob { group: eq; key: "parameter3"; label: "High"; size: 20px; look: 4; readout: 1; arc-color: Theme.band-high; }
+            Knob { group: eq; key: "parameter2"; label: "Mid"; size: 20px; look: 4; readout: 1; arc-color: Theme.band-mid; }
+            Knob { group: eq; key: "parameter1"; label: "Low"; size: 20px; look: 4; readout: 1; arc-color: Theme.band-low; }
+        }
+        Rectangle { horizontal-stretch: 1; }
+    }
+}
