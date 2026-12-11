@@ -5262,7 +5262,7 @@ dependencies = [
  "log",
  "presser",
  "thiserror 2.0.21",
- "windows 0.62.2",
+ "windows 0.58.0",
 ]
 
 [[package]]
@@ -5959,7 +5959,7 @@ dependencies = [
  "js-sys",
  "log",
  "wasm-bindgen",
- "windows-core 0.62.2",
+ "windows-core 0.58.0",
 ]
 
 [[package]]
@@ -7244,7 +7244,7 @@ dependencies = [
  "parking_lot",
  "wasm-bindgen",
  "web-sys",
- "windows 0.62.2",
+ "windows 0.61.3",
 ]
 
 [[package]]
@@ -9824,9 +9824,9 @@ dependencies = [
 
 [[package]]
 name = "rbox-onelib"
-version = "0.3.0"
+version = "0.3.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "20d9d8320db3c4500af29092f804f2882086650706d0eaf6785560d3b227585b"
+checksum = "aa0adfba38f1e5e1a1ce851dc8891604152fb4ea85373cd630555c05b02fe4b1"
 dependencies = [
  "chrono",
  "diesel",
