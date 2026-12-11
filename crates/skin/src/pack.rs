@@ -44,7 +44,33 @@ pub struct Skin {
     /// Its own icons from `icons/<name>.svg`, by built-in icon name; only
     /// the ones that passed the SVG checks.
     pub icons: Vec<(String, Vec<u8>)>,
+    /// Its control faces, by [`FACES`] name (`knob`, `fader-cap` …); only
+    /// the ones that passed the SVG checks.
+    pub faces: Vec<(String, Vec<u8>)>,
+    /// Its font files from `fonts/` (path inside the skin, bytes), when
+    /// their licence allows sharing them.
+    pub fonts: Vec<(String, Vec<u8>)>,
+    /// The family for the interface (`[fonts] ui`), if the skin sets one.
+    pub ui_font: Option<String>,
+    /// The family for readouts (`[fonts] numbers`), if the skin sets one.
+    pub number_font: Option<String>,
+    /// Its layouts from `layouts/*.toml`, by file name; only the ones that
+    /// could be read.
+    pub layouts: Vec<crate::SkinLayout>,
 }
+
+/// A font file bigger than this is refused.
+pub const MAX_FONT: u64 = 4 * 1024 * 1024;
+
+/// The control faces a skin can draw, by name, and the file each is read
+/// from (add-skin-assets 2.2).
+pub const FACES: [(&str, &str); 5] = [
+    ("knob", "knobs/face.svg"),
+    ("fader-cap", "faders/cap.svg"),
+    ("crossfader-cap", "faders/crossfader-cap.svg"),
+    ("jog-center", "jog/center.svg"),
+    ("jog-ring", "jog/ring.svg"),
+];
 
 /// One colour scheme of a skin.
 #[derive(Clone, Debug)]
@@ -63,49 +89,78 @@ impl Skin {
             .find(|s| s.name == name)
             .or(self.schemes.first())
     }
+
+    /// What the skin brings, as the short chips Get more skins and the
+    /// Skins tab show: "Full skin" or "Colors", its sides, "High contrast",
+    /// "Icons", "Font", "Knob faces" and a chip per layout base.
+    pub fn chips(&self) -> Vec<String> {
+        let mut out = Vec::new();
+        let full = !self.icons.is_empty() && !self.faces.is_empty() && !self.layouts.is_empty();
+        out.push(if full { "Full skin" } else { "Colors" }.to_string());
+        let dark = self.schemes.iter().any(|s| !s.light);
+        let light = self.schemes.iter().any(|s| s.light);
+        out.push(
+            match (dark, light) {
+                (true, true) => "Dark + Light",
+                (false, true) => "Light only",
+                _ => "Dark only",
+            }
+            .into(),
+        );
+        if self
+            .schemes
+            .iter()
+            .any(|s| s.name.to_ascii_lowercase().contains("contrast"))
+        {
+            out.push("High contrast".into());
+        }
+        if !self.icons.is_empty() {
+            out.push("Icons".into());
+        }
+        if self.ui_font.is_some() || self.number_font.is_some() {
+            out.push("Font".into());
+        }
+        if !self.faces.is_empty() {
+            out.push("Knob faces".into());
+        }
+        for l in &self.layouts {
+            let chip = match l.base.as_str() {
+                "4-deck" => "4-Deck layout",
+                "player" => "Player layout",
+                "lite" => "Lite layout",
+                _ => "2-Deck layout",
+            }
+            .to_string();
+            if !out.contains(&chip) {
+                out.push(chip);
+            }
+        }
+        out
+    }
 }
 
 /// A skin's files: a folder, a zip read into memory, or one built in.
 enum Files {
     Dir(PathBuf),
     Zip(HashMap<String, Vec<u8>>),
-    Embedded(&'static [(&'static str, &'static str)]),
+    Embedded(&'static [(&'static str, &'static [u8])]),
 }
 
 /// The sample skins that come with openDJ, by file inside each.
-const BUNDLED: [&[(&str, &str)]; 4] = [
-    &[
-        ("skin.toml", include_str!("../samples/ember/skin.toml")),
-        (
-            "schemes/ember.toml",
-            include_str!("../samples/ember/schemes/ember.toml"),
-        ),
-    ],
-    &[
-        ("skin.toml", include_str!("../samples/paper/skin.toml")),
-        (
-            "schemes/paper.toml",
-            include_str!("../samples/paper/schemes/paper.toml"),
-        ),
-    ],
-    &[
-        ("skin.toml", include_str!("../samples/nocturne/skin.toml")),
-        (
-            "schemes/nocturne.toml",
-            include_str!("../samples/nocturne/schemes/nocturne.toml"),
-        ),
-        (
-            "schemes/high-contrast.toml",
-            include_str!("../samples/nocturne/schemes/high-contrast.toml"),
-        ),
-    ],
-    &[
-        ("skin.toml", include_str!("../samples/ink/skin.toml")),
-        (
-            "schemes/ink.toml",
-            include_str!("../samples/ink/schemes/ink.toml"),
-        ),
-    ],
+/// Each sample's files, `(path inside the skin, bytes)`. A sample's fonts
+/// are binary, so every file is embedded as bytes.
+macro_rules! sample {
+    ($dir:literal: $($file:literal),+ $(,)?) => {
+        &[$(($file, include_bytes!(concat!("../samples/", $dir, "/", $file)))),+]
+    };
+}
+
+const BUNDLED: [&[(&str, &[u8])]; 5] = [
+    sample!("ember": "skin.toml", "schemes/ember-light.toml", "schemes/ember.toml"),
+    sample!("paper": "skin.toml", "schemes/paper-night.toml", "schemes/paper.toml"),
+    sample!("nocturne": "skin.toml", "schemes/daybreak.toml", "schemes/high-contrast.toml", "schemes/nocturne.toml"),
+    sample!("ink": "skin.toml", "schemes/ink.toml"),
+    sample!("circuit": "skin.toml", "fonts/OFL.txt", "fonts/ShareTechMono-Regular.ttf", "icons/close.svg", "icons/deck-play.svg", "icons/eject.svg", "icons/folder.svg", "icons/headphones.svg", "icons/next.svg", "icons/pause.svg", "icons/play.svg", "icons/plus.svg", "icons/power.svg", "icons/previous.svg", "icons/search.svg", "icons/settings.svg", "icons/star-filled.svg", "icons/star.svg", "knobs/face.svg", "layouts/stage.toml", "schemes/circuit-light.toml", "schemes/circuit.toml"),
 ];
 
 /// The sample skins that come with openDJ (add-skin-format 2.7). Their
@@ -127,9 +182,9 @@ pub fn bundled_for(app: &str) -> Vec<Skin> {
         .collect()
 }
 
-/// A bundled skin's files, `(path inside the skin, text)`, to write out as
+/// A bundled skin's files, `(path inside the skin, bytes)`, to write out as
 /// a copy the DJ can edit.
-pub fn bundled_files(id: &str) -> Option<&'static [(&'static str, &'static str)]> {
+pub fn bundled_files(id: &str) -> Option<&'static [(&'static str, &'static [u8])]> {
     BUNDLED
         .iter()
         .copied()
@@ -175,6 +230,133 @@ fn read_icons(files: &Files, app: &str, warnings: &mut Vec<String>) -> Vec<(Stri
     icons
 }
 
+/// A skin's control faces that openDJ can draw, by name; a warning for
+/// each one that's refused, and for any other file in their folders.
+/// The skin's `layouts/*.toml`, in file name order; a second layout with
+/// the same name is skipped.
+fn read_layouts(files: &Files, app: &str, warnings: &mut Vec<String>) -> Vec<crate::SkinLayout> {
+    let mut names = files.list("layouts/");
+    names.retain(|n| n.ends_with(".toml"));
+    names.sort();
+    if app == "studio" && !names.is_empty() {
+        warnings.push("layouts/: openDJ Studio has no skin layouts; skipped".into());
+        return Vec::new();
+    }
+    let mut out: Vec<crate::SkinLayout> = Vec::new();
+    for file in names {
+        let text = match files.read(&file) {
+            Ok(t) => t,
+            Err(e) => {
+                warnings.push(e);
+                continue;
+            }
+        };
+        match crate::parse_layout(&file, &text) {
+            Ok((l, w)) => {
+                warnings.extend(w);
+                if out.iter().any(|o| o.name == l.name) {
+                    warnings.push(format!(
+                        "{file}: another layout is already named \"{}\"; skipped",
+                        l.name
+                    ));
+                } else {
+                    out.push(l);
+                }
+            }
+            Err(e) => warnings.push(e),
+        }
+    }
+    out
+}
+
+fn read_faces(files: &Files, app: &str, warnings: &mut Vec<String>) -> Vec<(String, Vec<u8>)> {
+    let mut faces = Vec::new();
+    let mut found: Vec<String> = ["knobs/", "faders/", "jog/"]
+        .iter()
+        .flat_map(|d| files.list(d))
+        .collect();
+    found.sort();
+    for file in found {
+        let Some((name, _)) = FACES.iter().find(|(_, f)| *f == file) else {
+            let names: Vec<&str> = FACES.iter().map(|(_, f)| *f).collect();
+            warnings.push(format!(
+                "{file}: not a control face openDJ draws ({})",
+                names.join(", ")
+            ));
+            continue;
+        };
+        if app != "opendj" {
+            warnings.push(format!(
+                "{file}: openDJ Studio doesn't use control faces yet"
+            ));
+            continue;
+        }
+        let Ok(bytes) = files.bytes(&file) else {
+            warnings.push(format!("{file}: can't be read"));
+            continue;
+        };
+        match crate::check_svg(&bytes) {
+            Ok(()) => faces.push((name.to_string(), bytes)),
+            Err((line, why)) => warnings.push(located(
+                &file,
+                line,
+                &format!("{why}; the built-in look stays"),
+            )),
+        }
+    }
+    faces
+}
+
+/// Whether a font licence lets a skin share its fonts: the SIL Open Font
+/// Licence or Apache 2.0.
+fn open_font_licence(text: &str) -> bool {
+    let t = text.to_ascii_lowercase();
+    t.contains("sil open font license") || t.contains("apache license")
+}
+
+/// A skin's `fonts/*.ttf` and `*.otf`, if their licence allows it: the
+/// skin's `license` is OFL-1.1 or Apache-2.0, or a licence text beside them
+/// (`fonts/*.txt`) is one of those.
+fn read_fonts(files: &Files, license: &str, warnings: &mut Vec<String>) -> Vec<(String, Vec<u8>)> {
+    let mut list = files.list("fonts/");
+    list.sort();
+    let is_font = |f: &str| {
+        let f = f.to_ascii_lowercase();
+        f.ends_with(".ttf") || f.ends_with(".otf")
+    };
+    if !list.iter().any(|f| is_font(f)) {
+        return Vec::new();
+    }
+    let by_manifest = license.contains("OFL-1.1") || license.contains("Apache-2.0");
+    let by_text = list
+        .iter()
+        .filter(|f| f.to_ascii_lowercase().ends_with(".txt"))
+        .any(|f| files.read(f).is_ok_and(|t| open_font_licence(&t)));
+    if !by_manifest && !by_text {
+        warnings.push(
+            "fonts/: no open font licence found (license = \"OFL-1.1\" or \"Apache-2.0\", \
+             or the font's OFL.txt in fonts/); the built-in fonts stay"
+                .into(),
+        );
+        return Vec::new();
+    }
+    let mut fonts = Vec::new();
+    for file in list.into_iter().filter(|f| is_font(f)) {
+        match files.size(&file) {
+            Some(n) if n > MAX_FONT => warnings.push(format!(
+                "{file}: {:.1} MB; keep a font under {} MB",
+                n as f64 / 1024.0 / 1024.0,
+                MAX_FONT / 1024 / 1024
+            )),
+            _ => match files.bytes(&file) {
+                Ok(b) => fonts.push((file, b)),
+                Err(e) => warnings.push(e),
+            },
+        }
+    }
+    fonts
+}
+
 impl Files {
     /// The files directly in a folder of the skin (`prefix` ends in `/`),
     /// as paths inside the skin.
@@ -215,7 +397,7 @@ impl Files {
             Files::Embedded(f) => f
                 .iter()
                 .find(|(n, _)| *n == name)
-                .map(|(_, t)| t.as_bytes().to_vec())
+                .map(|(_, t)| t.to_vec())
                 .ok_or_else(|| format!("{name}: not in the skin")),
         }
     }
@@ -452,7 +634,8 @@ fn load_files(files: &Files, path: &Path) -> Result<Skin, String> {
             false
         }
     };
-    const KNOWN: [&str; 12] = [
+    const KNOWN: [&str; 13] = [
+        "fonts",
         "id",
         "name",
         "version",
@@ -517,6 +700,22 @@ fn load_files(files: &Files, path: &Path) -> Result<Skin, String> {
     if schemes.is_empty() {
         return Err("no scheme could be read".into());
     }
+    // A skin covers both appearances; one with a single side shows it in
+    // both (openDJ Studio is dark only).
+    if pal.light {
+        let dark = schemes.iter().any(|s| !s.light);
+        let light = schemes.iter().any(|s| s.light);
+        if !(dark && light) {
+            let (has, lacks) = if dark {
+                ("dark", "light")
+            } else {
+                ("light", "dark")
+            };
+            warnings.push(format!(
+                "schemes: no {lacks} scheme, so the {has} one shows in Light and Dark; add one with base = \"{lacks}\""
+            ));
+        }
+    }
     for p in list("previews") {
         match files.size(&p) {
             Some(n) if n > MAX_PREVIEW => warnings.push(format!(
@@ -533,6 +732,32 @@ fn load_files(files: &Files, path: &Path) -> Result<Skin, String> {
         }
     }
     let icons = read_icons(files, &app, &mut warnings);
+    let faces = read_faces(files, &app, &mut warnings);
+    let font_name = |k: &str| {
+        doc.get("fonts")
+            .and_then(|f| f.get(k))
+            .and_then(|v| v.as_str())
+            .map(str::to_string)
+    };
+    let (ui_font, number_font) = (font_name("ui"), font_name("numbers"));
+    if let Some(t) = doc.get("fonts").and_then(|v| v.as_table()) {
+        for k in t.keys().filter(|k| *k != "ui" && *k != "numbers") {
+            warnings.push(located(
+                "skin.toml",
+                line_of(&text, Some("fonts"), k),
+                &format!("unknown field {k} in [fonts] (ui, numbers)"),
+            ));
+        }
+    }
+    let fonts = read_fonts(files, &license, &mut warnings);
+    if (ui_font.is_some() || number_font.is_some()) && fonts.is_empty() {
+        warnings.push(located(
+            "skin.toml",
+            line_of(&text, None, "fonts"),
+            "[fonts] names a font but the skin brings none openDJ can use",
+        ));
+    }
+    let layouts = read_layouts(files, &app, &mut warnings);
     Ok(Skin {
         id,
         name,
@@ -546,6 +771,11 @@ fn load_files(files: &Files, path: &Path) -> Result<Skin, String> {
         previews: list("previews"),
         source: path.to_path_buf(),
         icons,
+        faces,
+        fonts,
+        ui_font,
+        number_font,
+        layouts,
         warnings,
         bundled: false,
     })
@@ -664,11 +894,32 @@ pub fn parse_scheme_in(
                     }
                 }
             }
+            "waveform" => {
+                for (n, v) in v.as_table().into_iter().flatten() {
+                    let line = at(Some("waveform"), n);
+                    if !WAVEFORM_BANDS.contains(&n.as_str()) {
+                        w.push((
+                            line,
+                            format!("unknown waveform colour {n} (low, mid or high)"),
+                        ));
+                        continue;
+                    }
+                    match v.as_str().and_then(parse_color) {
+                        Some(c) => {
+                            over.waveform.insert(n.clone(), c);
+                        }
+                        None => w.push((line, format!("{n}: not a #rrggbb colour"))),
+                    }
+                }
+            }
             other => w.push((at(None, other), format!("unknown field {other}"))),
         }
     }
     Ok((Scheme { name, light, over }, w))
 }
+
+/// The waveform band colours a scheme's `[waveform]` can set.
+pub const WAVEFORM_BANDS: [&str; 3] = ["low", "mid", "high"];
 
 fn hex(c: slint::Color) -> String {
     let s = format!("#{:02x}{:02x}{:02x}", c.red(), c.green(), c.blue());
@@ -703,6 +954,20 @@ pub fn scheme_text(name: &str, light: bool, colors: &[slint::Color], style: &[f3
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn scheme_waveform_colours() {
+        let text =
+            "name = \"W\"\n[waveform]\nlow = \"#0050e0\"\nhigh = \"#ffffff\"\ntop = \"#000000\"\n";
+        let (sc, w) = crate::parse_scheme(text, false).unwrap();
+        assert_eq!(sc.over.waveform.len(), 2);
+        assert_eq!(
+            sc.over.waveform["low"],
+            slint::Color::from_rgb_u8(0x00, 0x50, 0xe0)
+        );
+        assert_eq!(w.len(), 1, "{w:?}");
+        assert!(w[0].1.contains("top"));
+    }
+
     #[test]
     fn a_copy_reads_back_as_the_same_look() {
         for light in [false, true] {
@@ -769,7 +1034,8 @@ roundness = 0.5
         assert_eq!(blue.over.base.len(), 2);
         assert_eq!(blue.over.colors.len(), 2);
         assert_eq!(blue.over.style["roundness"], 0.5);
-        assert_eq!(s.warnings.len(), 2, "{:?}", s.warnings);
+        assert_eq!(s.warnings.len(), 3, "{:?}", s.warnings);
+        assert!(s.warnings[2].starts_with("schemes: no light scheme"));
         assert!(scan(&root, "studio").0.is_empty());
     }
 
@@ -856,17 +1122,70 @@ roundness = 0.5
                 w.contains("icons/rocket.svg: no built-in icon is called rocket"),
                 "{w}"
             );
+            let faces: Vec<&str> = s.faces.iter().map(|(n, _)| n.as_str()).collect();
+            assert_eq!(faces, ["knob"]);
+            assert!(
+                w.contains("faders/cap.svg:1: <script> is not allowed"),
+                "{w}"
+            );
+            assert!(w.contains("jog/wheel.svg: not a control face"), "{w}");
         };
-        let files: [(&str, &[u8]); 6] = [
+        let files: [(&str, &[u8]); 9] = [
             ("skin.toml", MANIFEST.as_bytes()),
             ("schemes/blue.toml", BLUE.as_bytes()),
             ("icons/play.svg", play.as_bytes()),
             ("icons/close.svg", b"<svg><script>x</script></svg>"),
             ("icons/rocket.svg", play.as_bytes()),
             ("icons/notes.txt", b"not an icon"),
+            ("knobs/face.svg", play.as_bytes()),
+            ("faders/cap.svg", b"<svg><script>x</script></svg>"),
+            ("jog/wheel.svg", play.as_bytes()),
         ];
         check(&files, false);
         check(&files, true);
+    }
+
+    #[test]
+    fn skin_fonts() {
+        let font = b"not checked here: the app reads the font";
+        let skin = |license: &str, extra: &[(&str, &[u8])]| {
+            let root = temp(&format!("fonts-{}", extra.len()));
+            let _ = std::fs::remove_dir_all(&root);
+            std::fs::create_dir_all(root.join("schemes")).unwrap();
+            std::fs::create_dir_all(root.join("fonts")).unwrap();
+            let manifest = MANIFEST.replace("CC0-1.0", license)
+                + "[fonts]\nui = \"Chivo\"\nnumbers = \"Chivo Mono\"\nheadings = \"X\"\n";
+            std::fs::write(root.join("skin.toml"), manifest).unwrap();
+            std::fs::write(root.join("schemes/blue.toml"), BLUE).unwrap();
+            std::fs::write(root.join("fonts/Chivo-Regular.ttf"), font).unwrap();
+            for (n, b) in extra {
+                std::fs::write(root.join(n), b).unwrap();
+            }
+            load(&root).unwrap()
+        };
+        // An open licence in the manifest.
+        let s = skin("OFL-1.1", &[]);
+        assert_eq!(s.ui_font.as_deref(), Some("Chivo"));
+        assert_eq!(s.number_font.as_deref(), Some("Chivo Mono"));
+        assert_eq!(s.fonts.len(), 1);
+        assert!(s
+            .warnings
+            .iter()
+            .any(|w| w.contains("unknown field headings")));
+        // Another licence and no licence text: no fonts.
+        let s = skin("CC-BY-4.0", &[("fonts/notes.txt", b"hello")]);
+        assert!(s.fonts.is_empty());
+        assert!(s
+            .warnings
+            .iter()
+            .any(|w| w.contains("no open font licence")));
+        // The font's own OFL text beside it.
+        let ofl: &[u8] = b"Copyright ...\nSIL OPEN FONT LICENSE Version 1.1\n";
+        let s = skin(
+            "CC-BY-4.0",
+            &[("fonts/notes.txt", b"hi"), ("fonts/OFL.txt", ofl)],
+        );
+        assert_eq!(s.fonts.len(), 1);
     }
 
     #[test]
@@ -886,5 +1205,23 @@ roundness = 0.5
         )
         .unwrap();
         assert!(load(&root).unwrap_err().contains("skin API 2"));
+    }
+
+    #[test]
+    fn chips_say_what_a_skin_brings() {
+        let all = bundled();
+        let by = |id: &str| all.iter().find(|s| s.id == id).unwrap().chips();
+        assert_eq!(by("opendj.ember"), ["Colors", "Dark + Light"]);
+        let circuit = by("opendj.circuit");
+        assert_eq!(circuit[0], "Full skin");
+        for c in [
+            "Dark + Light",
+            "Icons",
+            "Font",
+            "Knob faces",
+            "2-Deck layout",
+        ] {
+            assert!(circuit.iter().any(|x| x == c), "{c} missing: {circuit:?}");
+        }
     }
 }

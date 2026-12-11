@@ -8,11 +8,11 @@
 ## 2. Skin assets
 
 - [x] 2.1 Skin icons by name from `icons/` in the theme's colours, SVG checks (size, scripts, animation, outside links), fallback to built-in
-- [ ] 2.2 Knob face, fader and crossfader caps, jog centre and ring from `knobs/`, `faders/`, `jog/`
-- [ ] 2.3 Fonts from `fonts/` for the interface and numbers, open licences only, tabular digits for numbers
-- [ ] 2.4 Inspect shows the name of the icon under the pointer
+- [x] 2.2 Knob face, fader and crossfader caps, jog centre and ring from `knobs/`, `faders/`, `jog/`
+- [x] 2.3 Fonts from `fonts/` for the interface and numbers, open licences only, tabular digits for numbers
+- [x] 2.4 Inspect shows the name of the icon under the pointer
 
 ## 3. Checking and sharing
 
-- [ ] 3.1 `opendj skin validate`, the JSON Schema and skin-wasm check assets; the gallery shows the layers a skin uses and draws its icons
-- [ ] 3.2 An original sample skin with its own icons, knob face and number font; the Skins guide covers assets
+- [x] 3.1 `opendj skin validate`, the JSON Schema and skin-wasm check assets; the gallery shows the layers a skin uses and draws its icons
+- [x] 3.2 An original sample skin with its own icons, knob face and number font; the Skins guide covers assets

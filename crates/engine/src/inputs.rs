@@ -130,12 +130,14 @@ pub trait SessionSource: Send {
 
     /// As [`SessionSource::render`], and fills each deck's lane with the
     /// Session track it plays on its own, `wants[deck]` (the track
-    /// leaves `out` for it). Lanes are at least as long as `out`. A source
+    /// leaves `out` for it), and `cue` with the tracks cued for the
+    /// headphones. Lanes and `cue` are at least as long as `out`. A source
     /// without lanes leaves them silent.
     fn render_lanes(
         &mut self,
         out: &mut [[f32; 2]],
         lanes: &mut SessionLanes,
+        cue: &mut [[f32; 2]],
         wants: [Option<usize>; crate::NUM_DECKS],
     ) {
         let _ = wants;
@@ -144,6 +146,8 @@ pub trait SessionSource: Send {
             let n = out.len().min(lane.len());
             lane[..n].fill([0.0; 2]);
         }
+        let n = out.len().min(cue.len());
+        cue[..n].fill([0.0; 2]);
     }
 }
 
@@ -588,6 +592,8 @@ pub(crate) struct Input {
     /// The Session's deck lanes this buffer, and the track each deck wants
     /// in its lane (see [`Input::want_lanes`]).
     pub(crate) lanes: SessionLanes,
+    /// The Session's tracks cued for the headphones this buffer.
+    pub(crate) session_cue: Vec<[f32; 2]>,
     lane_wants: [Option<usize>; crate::NUM_DECKS],
     /// It plays the Mixer deck's Groove Box (see [`GROOVE_BOX`]) instead of
     /// a device.
@@ -700,6 +706,7 @@ impl Input {
             feed: None,
             source: None,
             lanes: Default::default(),
+            session_cue: Vec::new(),
             lane_wants: [None; crate::NUM_DECKS],
             groove: false,
             groove_block: vec![[0.0; 2]; 4096],
@@ -719,6 +726,21 @@ impl Input {
             pfl: false,
             in_mixer: false,
             live: false,
+        }
+    }
+
+    /// The looper's own tempo when the guitar's looper is running and
+    /// wants the mix's tempo.
+    pub(crate) fn guitar_loop_bpm(&self) -> Option<f64> {
+        self.guitar
+            .as_ref()
+            .filter(|g| g.looping())
+            .map(|g| g.loop_bpm())
+    }
+
+    pub(crate) fn set_guitar_tempo(&mut self, tempo: crate::groove::Source) {
+        if let Some(g) = &mut self.guitar {
+            g.set_tempo(tempo);
         }
     }
 
@@ -943,7 +965,10 @@ impl Input {
                     lane.resize(frames, [0.0; 2]);
                 }
             }
-            source.render_lanes(buf, &mut self.lanes, self.lane_wants);
+            if self.session_cue.len() < frames {
+                self.session_cue.resize(frames, [0.0; 2]);
+            }
+            source.render_lanes(buf, &mut self.lanes, &mut self.session_cue, self.lane_wants);
             true
         } else if self.groove {
             // Silent while no deck plays the Mixer to render it.
@@ -965,6 +990,7 @@ impl Input {
             for lane in self.lanes.iter_mut() {
                 lane.fill([0.0; 2]);
             }
+            self.session_cue.fill([0.0; 2]);
         }
         self.raw[..frames].copy_from_slice(buf);
         let on = self.c.on.get_bool();
@@ -1077,7 +1103,7 @@ const QUEUE_SLACK: usize = 64;
 const QUEUE_WINDOW: usize = 16_384;
 
 /// How full an input's queue runs, to keep its delay down.
-struct Queue {
+pub(crate) struct Queue {
     /// Waiting for the queue to fill before playing from it.
     filling: bool,
     /// The fewest frames left queued after a read in this window.
@@ -1111,7 +1137,7 @@ fn skip(feed: &mut InputFeed, frames: usize) {
 /// output buffer before playing, and every window it drops what was never
 /// needed, the queue's low point less [`QUEUE_SLACK`]. A device running
 /// ahead is cut back at once.
-fn pull(feed: &mut InputFeed, q: &mut Queue, out: &mut [[f32; 2]]) -> usize {
+pub(crate) fn pull(feed: &mut InputFeed, q: &mut Queue, out: &mut [[f32; 2]]) -> usize {
     let n = pull_inner(feed, q, out);
     feed.queued.store(feed.rx.slots() / 2, Ordering::Relaxed);
     n

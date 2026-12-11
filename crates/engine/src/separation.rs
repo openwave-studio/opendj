@@ -562,7 +562,12 @@ static COREML_HQ: Mutex<Option<opendj_separation::htdemucs::coreml::Net>> = Mute
 /// `OPENDJ_HTDEMUCS_GPU` is set.
 #[cfg(target_vendor = "apple")]
 fn coreml_hq_wanted() -> bool {
-    !COREML_HQ_FAILED.load(Ordering::Relaxed) && std::env::var_os("OPENDJ_HTDEMUCS_GPU").is_none()
+    // Not on an iPad: loading the HTDemucs package there crashed inside
+    // Core ML (in `bzero`, out of memory on a 6 GB iPad), where wgpu fails
+    // with an error instead.
+    cfg!(target_os = "macos")
+        && !COREML_HQ_FAILED.load(Ordering::Relaxed)
+        && std::env::var_os("OPENDJ_HTDEMUCS_GPU").is_none()
 }
 
 /// Runs `f` with HTDemucs through Core ML on the GPU, loading it

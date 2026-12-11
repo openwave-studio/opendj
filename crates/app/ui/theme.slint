@@ -19,6 +19,9 @@ import { Icons } from "icons.slint";
 export global Theme {
     // The bundled Inter Tabular, or the system font on macOS (see ui_font.rs).
     in-out property <string> font-family: "Inter Tabular";
+    // Readouts (BPM, times, pitch): digits all one width. A skin's numbers
+    // font replaces it (see skin_fonts.rs).
+    in-out property <string> number-font: "Inter Tabular";
     // The openDJ wordmark.
     out property <string> brand-font: "Zen Dots";
     // Section titles (SCENE, LOOP, MASTER), in capitals.

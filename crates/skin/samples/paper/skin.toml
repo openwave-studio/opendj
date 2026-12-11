@@ -9,4 +9,4 @@ description = "Warm off-white with ink-blue, rounder corners. For daylight."
 license = "CC0-1.0"
 skin_api = 1
 base = "light"
-schemes = ["schemes/paper.toml"]
+schemes = ["schemes/paper.toml", "schemes/paper-night.toml"]

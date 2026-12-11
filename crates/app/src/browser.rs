@@ -55,6 +55,7 @@ mod list_moves;
 mod lists_edit;
 mod lyrics;
 mod matching;
+mod memory_call;
 mod mix_export;
 mod navigation;
 mod pages;
@@ -588,9 +589,9 @@ struct CueWatch {
     /// Smart cues on the pads, not saved until the DJ keeps them (see
     /// `smart_cues`).
     smart: Vec<Hotcue>,
-    /// The Smart Cues settings (bank, number) `smart` was placed with;
+    /// The Smart Cues settings `smart` was placed with;
     /// None before they were placed or while Smart Cues are off.
-    smart_for: Option<(usize, usize)>,
+    smart_for: Option<smart_cues::Placing>,
     /// Seconds played since it was loaded, and whether that was recorded.
     played: f64,
     recorded: bool,
@@ -729,6 +730,10 @@ pub struct Browser {
     /// still here unchanged holds nothing new, even if the library's copy
     /// has moved on since (an import, a sync), so it isn't saved back.
     learned: Vec<Arc<Track>>,
+    /// Tracks given "Use openDJ's grid" and waiting for their analysis:
+    /// the analysed grid comes in locked, so an import's next sync keeps
+    /// off it.
+    lock_when_analysed: HashSet<usize>,
     /// Where each file is in `library`, for Files.
     path_index: HashMap<PathBuf, usize>,
     files: FilesState,
@@ -1345,10 +1350,14 @@ pub fn file_stem(path: &Path) -> String {
 }
 
 fn dropped_file(data: &DataTransfer) -> Option<PathBuf> {
-    data.file_paths()
+    let path = data
+        .file_paths()
         .ok()?
         .find(|p| is_audio(p))
-        .map(Path::to_path_buf)
+        .map(Path::to_path_buf)?;
+    // openDJ Lite: still readable after a restart.
+    crate::sandbox::keep(&path);
+    Some(path)
 }
 
 fn pick(library_len: usize, seed: usize, count: usize) -> Vec<usize> {

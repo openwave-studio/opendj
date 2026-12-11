@@ -67,9 +67,17 @@ const GUITAR: i32 = 13;
 /// A Session track dragged from its header onto a deck, by its number.
 const SESSION_TRACK: i32 = 14;
 
+/// The whole Session, its Main dragged onto a deck.
+const SESSION_MIX: i32 = 15;
+
 /// What dragging Session track `t` by its header carries.
 pub(crate) fn session_track_payload(t: i32) -> DataTransfer {
     DataTransfer::from(SharedString::from(payload(SESSION_TRACK, t)))
+}
+
+/// What dragging the Session's Main by its header carries.
+pub(crate) fn session_mix_payload() -> DataTransfer {
+    DataTransfer::from(SharedString::from(payload(SESSION_MIX, 0)))
 }
 
 fn payload(kind: i32, index: i32) -> String {
@@ -80,7 +88,10 @@ fn payload(kind: i32, index: i32) -> String {
 fn parse(text: &str) -> Option<i32> {
     let (kind, index) = text.strip_prefix(LIVE_PAYLOAD)?.split_once(':')?;
     let (kind, index): (i32, i32) = (kind.parse().ok()?, index.parse().ok()?);
-    (((1..=LAST_KIND).contains(&kind) || kind == GUITAR || kind == SESSION_TRACK)
+    (((1..=LAST_KIND).contains(&kind)
+        || kind == GUITAR
+        || kind == SESSION_TRACK
+        || kind == SESSION_MIX)
         && (0..ITEM).contains(&index))
     .then_some(kind * ITEM + index)
 }
@@ -952,23 +963,19 @@ fn plugin_tint(p: &Plugin) -> i32 {
 
 /// The Session's own audio effects, by name: what its devices bar takes.
 fn session_effects() -> Vec<&'static str> {
-    const INSTRUMENTS: [&str; 4] = [
-        "External Instrument",
-        "Simpler",
-        "Instrument Rack",
-        "Drum Rack",
-    ];
     opendj_studio_engine::devices::catalog()
         .into_iter()
+        .filter(|(_, s)| !s.is_instrument() && !s.is_midi_effect())
         .map(|(name, _)| name)
-        .filter(|name| !INSTRUMENTS.contains(name))
         .collect()
 }
 
-/// The Session's MIDI effects, by name.
+/// The Session's MIDI effects, by name, then the MIDI Effect Rack and its
+/// ready-made presets.
 fn midi_effects() -> Vec<&'static str> {
-    opendj_studio_engine::midifx::MidiSettings::catalog()
+    opendj_studio_engine::devices::catalog()
         .into_iter()
+        .filter(|(_, s)| s.is_midi_effect())
         .map(|(name, _)| name)
         .collect()
 }
@@ -1181,7 +1188,12 @@ fn entries(s: &State) -> Vec<Entry> {
                 kind: MIDI_FX,
                 index: i as i32,
                 name: name.into(),
-                r#type: "MIDI effect".into(),
+                r#type: match name {
+                    "MIDI Effect Rack" => "Rack",
+                    opendj_studio_engine::rack::SCALE_CHORD_ARP => "Rack preset",
+                    _ => "MIDI effect",
+                }
+                .into(),
                 maker: "openDJ".into(),
                 format: "Built in".into(),
                 tint: TINT_MIDI,
@@ -1528,7 +1540,7 @@ fn filtered(s: &State) -> Listing {
 
 /// How wide the column's chips may run before the next line: the list
 /// beside the categories, less its padding.
-const CHIP_LINE: f32 = 236.0;
+const CHIP_LINE: f32 = 196.0;
 
 /// A chip's width as the column draws it: 11 px text, 6 px each side, 3 px
 /// apart. An estimate, so a line breaks a little early rather than late.
@@ -1734,16 +1746,6 @@ pub(crate) fn refresh(app: &AppWindow) {
         ui.set_empty_text(empty.into());
         ui.set_empty_page(page);
         ui.set_empty_tab(tab);
-        // Hardware synths are added in Settings, from under the list.
-        let add_synth = s.category == CAT_INSTRUMENTS && s.search.trim().is_empty();
-        ui.set_add_synth_text(
-            if add_synth {
-                "+ Add a hardware synth"
-            } else {
-                ""
-            }
-            .into(),
-        );
     });
 }
 
@@ -1914,6 +1916,8 @@ mod tests {
         assert_eq!(parse(&payload(HARDWARE, 1)), Some(900_001));
         assert_eq!(parse("opendj-row:3"), None);
         assert_eq!(parse(&payload(GUITAR, 0)), Some(1_300_000));
+        assert_eq!(parse(&payload(SESSION_TRACK, 2)), Some(1_400_002));
+        assert_eq!(parse(&payload(SESSION_MIX, 0)), Some(1_500_000));
         // Preset libraries run to thousands: the 4,321st still drops.
         assert_eq!(parse(&payload(PRESET, 4321)), Some(504_321));
         assert_eq!(parse(&payload(PRESET, ITEM)), None);

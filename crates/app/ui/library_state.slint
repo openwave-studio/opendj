@@ -590,6 +590,9 @@ export global LibraryEdit {
     // Says whether the tracks keep no steady beat: no tempo or grid shown,
     // and no sync, when they don't.
     callback set-no-beat(first: int, last: int, no-beat: bool);
+    // Replaces the tracks' imported or edited grids with this app's
+    // analysis, kept locked.
+    callback use-own-grid(first: int, last: int);
     // Analyses every track of the tree's row `row`.
     callback analyze-all(row: int);
     // Prepares high-quality stems for every track under sidebar row `row`.

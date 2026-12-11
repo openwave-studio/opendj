@@ -1,4 +1,5 @@
 // The deck header: cover, title, key, beat and phrase counters.
+import { LayoutStyle } from "layout_bands.slint";
 import { LibraryEdit, TrackDrag } from "library.slint";
 import { Theme, KeyNotation, EdgeLine, EdgeVLine } from "theme.slint";
 import { Controls, HoverTip } from "controls.slint";
@@ -534,6 +535,49 @@ component TimeKey inherits HorizontalLayout {
     KeyBox { group: group; info: info; tint: tint; compact: !show-time; slim: slim; }
 }
 
+// A labelled button in the deck header, which a layout asks for (see
+// LayoutStyle.header): KEY SYNC matches the key to the other deck (as the
+// KEY button), BEAT SYNC is SYNC, MASTER makes the deck the tempo master.
+// Lit in the deck's colour while on.
+component HeaderSyncButton inherits Rectangle {
+    in property <string> group;
+    in property <int> kind;
+    in property <color> tint;
+    property <int> press-index: Controls.resolve(group, ["key_match", "sync_enabled", "sync_leader"][kind]);
+    property <bool> on: kind == 0 ? Controls.value(Controls.resolve(group, "key_matched"), Controls.tick) > 0
+        : Controls.value(press-index, Controls.tick) > 0;
+    width: label.preferred-width + 14px;
+    height: 20px;
+    border-radius: Theme.corner(5px);
+    border-width: 1px;
+    border-color: on ? tint : ta.has-hover ? Theme.text-dim : Theme.n-48484c;
+    background: on ? tint.with-alpha(0.22) : ta.has-hover ? Theme.pill-hover : transparent;
+    label := Text {
+        text: ["KEY SYNC", "BEAT SYNC", "MASTER"][kind];
+        color: on ? Theme.text : Theme.n-a8a8ad;
+        font-size: 9px;
+        font-weight: 700;
+        letter-spacing: 0.6px;
+        vertical-alignment: center;
+    }
+    ta := TouchArea {
+        mouse-cursor: pointer;
+        clicked => {
+            if kind == 0 {
+                Controls.set-value(press-index, 1);
+                Controls.set-value(press-index, 0);
+            } else if kind == 1 {
+                Controls.set-value(press-index, on ? 0 : 1);
+            } else {
+                // Explicit master (2), or back to none.
+                Controls.set-value(press-index, on ? 0 : 2);
+            }
+        }
+    }
+    MapMark { key: root.group + "," + ["key_match", "sync_enabled", "sync_leader"][root.kind]; }
+}
+
+
 // Deck header: big artwork on the outer edge, title and artist, the remaining
 // time and key, and the overview waveform underneath.
 export component Header inherits Rectangle {
@@ -738,6 +782,16 @@ export component Header inherits Rectangle {
                 if (live > 0 && live != 3) || looper: VerticalLayout {
                     alignment: center;
                     LiveIcon { kind: looper ? 6 : InstrumentsUi.live-icon(live); tint: tint; size: compact ? 24px : 30px; }
+                }
+                // A layout's labelled sync buttons.
+                if !groove && !looper && live == 0 && !compact && LayoutStyle.header.length > 0: HorizontalLayout {
+                    alignment: center;
+                    spacing: 4px;
+                    horizontal-stretch: 0;
+                    for b in LayoutStyle.header: VerticalLayout {
+                        alignment: center;
+                        HeaderSyncButton { group: group; kind: b; tint: tint; }
+                    }
                 }
                 if !groove && !looper && live == 0: TimeKey {
                     group: group;

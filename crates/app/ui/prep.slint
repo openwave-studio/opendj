@@ -142,7 +142,7 @@ component PrepPad inherits Rectangle {
             if set: Text { text: name; color: Theme.f-ffffff; font-size: 12px; font-weight: 600; overflow: elide; horizontal-stretch: 1; }
         }
         Rectangle { vertical-stretch: 1; }
-        Text { text: set ? time : "Click to set"; color: set ? Theme.n-ffffffd0 : Theme.text-dim; font-family: "Inter Tabular"; font-size: 11px; overflow: elide; }
+        Text { text: set ? time : "Click to set"; color: set ? Theme.n-ffffffd0 : Theme.text-dim; font-family: Theme.number-font; font-size: 11px; overflow: elide; }
     }
     touch := TouchArea {
         mouse-cursor: pointer;
@@ -200,7 +200,7 @@ component PrepTile inherits Rectangle {
             if set: Text { text: detail; color: ink.with-alpha(0.8); font-size: 11px; }
         }
         Rectangle { vertical-stretch: 1; }
-        Text { text: set ? time : empty-text; color: set ? ink.with-alpha(0.82) : Theme.text-dim; font-family: "Inter Tabular"; font-size: 11px; overflow: elide; }
+        Text { text: set ? time : empty-text; color: set ? ink.with-alpha(0.82) : Theme.text-dim; font-family: Theme.number-font; font-size: 11px; overflow: elide; }
     }
     touch := TouchArea {
         enabled: root.enabled || root.set;

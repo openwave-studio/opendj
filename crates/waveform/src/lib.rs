@@ -161,6 +161,10 @@ pub struct Frame {
     pub loop_marking: Option<f64>,
     /// Hot cues 1 to 16.
     pub hotcues: [Option<f64>; 16],
+    /// Memory cues and saved loops, earliest first, at most
+    /// [`MAX_MEMORY`]: a thin line with a small triangle standing on the
+    /// bottom edge, and a saved loop's span as a band along the bottom.
+    pub memory: Vec<MemoryMark>,
     /// Where the silent playhead is while slip mode holds the track
     /// elsewhere; drawn as a ghost play line.
     pub slip: Option<f64>,
@@ -183,6 +187,18 @@ pub struct Frame {
     /// [`KEY_MERGE_SECONDS`], else on a tab of its own; the overview draws
     /// a tick in the key's colour along its top. At most [`MAX_KEYS`].
     pub keys: Vec<KeyLabel>,
+}
+
+/// Memory cues and saved loops the shader draws at once.
+pub const MAX_MEMORY: usize = 16;
+
+/// A memory cue or saved loop on the waveform: where it is, where a saved
+/// loop ends, and its colour (0xRRGGBB).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct MemoryMark {
+    pub seconds: f64,
+    pub end: Option<f64>,
+    pub color: u32,
 }
 
 /// Key labels the shader draws at once: a track has few key changes.
@@ -489,6 +505,11 @@ struct Params {
     /// then [`KEY_GLYPHS`].
     glyph_advance: [[f32; 4]; 6],
     quality: [f32; 4],
+    /// Each memory cue: x where it is, y where a saved loop ends (< x for
+    /// none), z its colour (0xRRGGBB, exact in an f32); `memory_count[0]`
+    /// of them.
+    memory: [[f32; 4]; MAX_MEMORY],
+    memory_count: [u32; 4],
 }
 
 /// The colours [`MarkKind::Level`]'s `color` 1 to 8 picks, as sRGB hex.
@@ -1443,6 +1464,8 @@ impl WaveformView {
             key_count: [0; 4],
             glyph_advance: renderer.digits.glyphs,
             quality: [f32::from(self.quality == Quality::Low), 0.0, 0.0, 0.0],
+            memory: [[-1.0; 4]; MAX_MEMORY],
+            memory_count: [0; 4],
         };
         if self.mode == Mode::Scrolling && self.live {
             match self.live_look {
@@ -1531,6 +1554,15 @@ impl WaveformView {
             params.gain = f.gain;
             for (i, hc) in f.hotcues.iter().enumerate() {
                 params.hotcues[i / 4][i % 4] = hc.map(to_bin).unwrap_or(-1.0);
+            }
+            for (i, m) in f.memory.iter().take(MAX_MEMORY).enumerate() {
+                params.memory[i] = [
+                    to_bin(m.seconds),
+                    m.end.map(to_bin).unwrap_or(-1.0),
+                    (m.color & 0xFF_FFFF) as f32,
+                    0.0,
+                ];
+                params.memory_count[0] = i as u32 + 1;
             }
             for (i, (seconds, kind)) in f.phrases.iter().take(MAX_PHRASES).enumerate() {
                 params.phrase_start[i / 4][i % 4] = to_bin(*seconds);

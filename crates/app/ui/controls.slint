@@ -7,6 +7,7 @@ import { Theme } from "theme.slint";
 import { TourMark } from "tourmark.slint";
 import { MapMark } from "mapmark.slint";
 import { Icons } from "icons.slint";
+import { Faces } from "faces.slint";
 
 export global Controls {
     in property <int> tick;
@@ -180,8 +181,10 @@ export component ControlKnob inherits Rectangle {
         : look == 4 ? round(size * 0.2 / 1px) * 1px
         : 0px;
     property <angle> origin-angle: -135deg + origin * 270deg;
+    // A skin's knob face, drawn instead of the cap and pointer.
+    property <bool> face: Faces.knob.width > 0;
     // Soft shadow, then the cap.
-    if !thin: Rectangle {
+    if !thin && !face: Rectangle {
         x: 4px;
         y: 4px;
         width: size;
@@ -213,6 +216,7 @@ export component ControlKnob inherits Rectangle {
         stroke-width: (lit ? max(3px, size / 10.5) : max(2px, size / 16)) * Theme.arc-width;
     }
     cap := Rectangle {
+        visible: !face;
         x: 4px + inset;
         y: 3px + inset;
         width: size - 2 * inset;
@@ -267,8 +271,19 @@ export component ControlKnob inherits Rectangle {
         stroke: look == 3 ? root.arc-color : Theme.knob-arc;
         stroke-width: (look == 3 ? max(3px, size / 10) : max(2px, size / 11)) * Theme.arc-width;
     }
+    // The skin's face, turned to the value: drawn pointing straight up,
+    // the knob's middle.
+    if face: Image {
+        x: cap.x;
+        y: cap.y;
+        width: cap.width;
+        height: cap.height;
+        source: Faces.knob;
+        image-fit: contain;
+        transform-rotation: value-angle;
+    }
     // Pointer line from near the centre to the rim.
-    Path {
+    if !face: Path {
         x: cap.x;
         y: cap.y;
         width: cap.width;
@@ -724,8 +739,20 @@ export component ControlFader inherits Rectangle {
         tint: root.tint;
         towards: vertical ? (hardware-pos < pos ? 0 : 1) : (hardware-pos < pos ? 3 : 2);
     }
+    // A skin's cap picture, drawn instead of the built-in cap.
+    property <image> face: vertical ? Faces.fader-cap : Faces.crossfader-cap;
+    property <bool> has-face: face.width > 0;
     // Handle
-    if look == 0: Rectangle {
+    if has-face: Image {
+        x: vertical ? 0px : pos * travel;
+        y: vertical ? (1 - pos) * travel : 0px;
+        width: vertical ? parent.width : handle;
+        height: vertical ? handle : parent.height;
+        source: face;
+        image-fit: contain;
+        opacity: locked ? 0.6 : 1;
+    }
+    if look == 0 && !has-face: Rectangle {
         x: vertical ? 2px : pos * travel;
         y: vertical ? (1 - pos) * travel : 2px;
         width: vertical ? parent.width - 4px : handle;
@@ -746,7 +773,7 @@ export component ControlFader inherits Rectangle {
             background: Theme.lilac-text;
         }
     }
-    if look == 1: Rectangle {
+    if look == 1 && !has-face: Rectangle {
         x: vertical ? (parent.width - self.width) / 2 : pos * travel;
         y: vertical ? (1 - pos) * travel : (parent.height - self.height) / 2;
         width: vertical ? min(parent.width - 4px, 40px) : handle;

@@ -3,6 +3,7 @@
 import { LineEdit } from "line_edit.slint";
 import { ScrollView } from "scroll.slint";
 import { Theme } from "theme.slint";
+import { SmartCuesUi } from "deck_state.slint";
 import { FilesUi, FixNamesUi, HealthUi, KeepGoingUi, LibraryEdit, StoreUi, StreamMatch, WantedUi } from "library_state.slint";
 import { Icons } from "icons.slint";
 
@@ -505,7 +506,7 @@ export component TrackMenu inherits PopupWindow {
     if panel == 4: Rectangle {
         x: panel-left ? panel-width - self.width : menu-width + 6px;
         y: max(4px, min(menu-y + grid-line.y - 6px, root.height - self.height - 4px));
-        width: 160px;
+        width: 180px;
         height: grid-col.preferred-height;
         MenuBackground {}
         grid-col := VerticalLayout {
@@ -530,6 +531,16 @@ export component TrackMenu inherits PopupWindow {
                 text: item.text;
                 clicked => {
                     LibraryEdit.set-no-beat(track-row, track-last, item.on);
+                    root.close();
+                }
+            }
+            MenuSeparator {}
+            // An imported or edited grid gives way to this app's
+            // analysis, which then stays locked.
+            MenuLine {
+                text: "Use openDJ's Grid";
+                clicked => {
+                    LibraryEdit.use-own-grid(track-row, track-last);
                     root.close();
                 }
             }
@@ -857,6 +868,15 @@ export component TrackMenu inherits PopupWindow {
                 entered => { panel = 0; }
                 clicked => {
                     LibraryEdit.analyze(track-row, track-last);
+                    root.close();
+                }
+            }
+            MenuLine {
+                icon: "analyze";
+                text: "Save Smart Cues";
+                entered => { panel = 0; }
+                clicked => {
+                    SmartCuesUi.save-rows(track-row, track-last);
                     root.close();
                 }
             }

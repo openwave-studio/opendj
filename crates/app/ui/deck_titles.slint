@@ -129,9 +129,15 @@ component DeckMenuButton inherits Rectangle {
                 }
             }
             if kind == 0 && InstrumentsUi.format(inst) != "": GrooveMenuItem {
-                text: "Show All Parameters";
+                text: "Map Macros";
                 checked: InstrumentsUi.panel-shown && InstrumentsUi.panel-slot == root.inst && (InstrumentsUi.panel-controls || !InstrumentsUi.has-display);
-                clicked => { InstrumentsUi.show-parameters(root.inst); }
+                clicked => {
+                    if self.checked {
+                        InstrumentsUi.panel-open = false;
+                    } else {
+                        InstrumentsUi.show-parameters(root.inst);
+                    }
+                }
             }
             if kind == 0: Rectangle { height: 9px; Rectangle { height: 1px; background: Theme.border; } }
             GrooveMenuItem { text: "Unload deck"; clicked => { DeckActions.eject(root.deck); } }
@@ -542,9 +548,9 @@ export component InstrumentTitle inherits Rectangle {
         if root.ready && !root.hardware && !root.guitar: VerticalLayout {
             alignment: center;
             // A CLAP, VST3 or AU plugin: opens its own window, lit while
-            // open. A Pd patch or openDJ's own synth: opens the browser's
-            // plugin panel on its display, lit while it shows. Every
-            // parameter as sliders is in the ☰ menu (Show All Parameters).
+            // open. A Pd patch or openDJ's own synth: shows its display in
+            // the deck, lit while it shows. Every parameter is in the ☰
+            // menu (Map Macros), also in the deck.
             Rectangle {
                 width: 52px;
                 height: 22px;

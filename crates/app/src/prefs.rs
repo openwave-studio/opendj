@@ -6,6 +6,7 @@
 //! a new setting in one section touches only that file. The rest of a
 //! section, still here, moves out as it's next changed.
 
+mod analysis_cache;
 mod audio;
 mod backups;
 mod broadcasting;
@@ -22,6 +23,7 @@ mod sources;
 mod storage;
 mod tags;
 
+pub(crate) use analysis_cache::apply_analysis_cache_settings;
 use broadcasting::{
     air_ceiling_item, lastfm_items, loudness_target_item, scrobble_items, station_field,
 };
@@ -50,7 +52,7 @@ use opendj_engine::{
 use opendj_engine::{DeviceScan, GridMode};
 use opendj_library::query;
 use opendj_plugins::source::DOWNLOAD_FOLDER;
-use opendj_plugins::{LibraryImport, Plugin, SettingKind};
+use opendj_plugins::{CueRule, GridRule, ImportPart, LibraryImport, Plugin, SettingKind};
 use serde_json::json;
 use slint::{ComponentHandle, ModelRc, SharedString, VecModel};
 
@@ -74,6 +76,11 @@ const APPEARANCE_TABS: [&str; 5] = ["Waveform", "Phrases", "Decks", "Library", "
 /// The Appearance part's Theme tab: Light or Dark, the accent color and
 /// the interface scale.
 const THEME_TAB: usize = 5;
+/// The Appearance part's Skins tab, after Theme: the skin in use, the
+/// DJ's skins and Get more skins.
+const SKINS_TAB: usize = 6;
+/// Settings › Appearance › Skins as a page tab, for opening it from elsewhere.
+pub const SKINS_PAGE_TAB: i32 = 1;
 const CONTROLLERS: i32 = 4;
 const KEYBOARD: i32 = 5;
 const LIBRARY: i32 = 6;
@@ -83,9 +90,6 @@ const IMPORT_TAB: usize = 3;
 const HEALTH_TAB: usize = 4;
 /// The library part's Storage tab: the storage bar and backups.
 const STORAGE_TAB: usize = 5;
-/// Other DJ apps whose libraries openDJ can't bring in yet, listed on the
-/// Import tab so the DJ sees what's coming.
-const COMING_IMPORTS: [(&str, &str); 1] = [("Serato DJ", "Tracks, cues, loops and crates.")];
 const ANALYSIS: i32 = 7;
 /// Where music comes from: the rail's sources, their sign-ins, download
 /// folders and the cache they share.
@@ -174,15 +178,19 @@ fn page_tabs(page: i32) -> Vec<(&'static str, Vec<(i32, usize)>)> {
         ],
         MIXER_PAGE => vec![("", vec![(MIXER, 0)])],
         // The decks' header joins the decks' looks.
-        APPEARANCE_PAGE => std::iter::once(("Theme", vec![(LAYOUTS, THEME_TAB)]))
-            .chain(APPEARANCE_TABS.iter().enumerate().map(|(t, &name)| {
-                let mut parts = vec![(LAYOUTS, t)];
-                if t == 2 {
-                    parts.push((DECKS, 2));
-                }
-                (name, parts)
-            }))
-            .collect(),
+        APPEARANCE_PAGE => [
+            ("Theme", vec![(LAYOUTS, THEME_TAB)]),
+            ("Skins", vec![(LAYOUTS, SKINS_TAB)]),
+        ]
+        .into_iter()
+        .chain(APPEARANCE_TABS.iter().enumerate().map(|(t, &name)| {
+            let mut parts = vec![(LAYOUTS, t)];
+            if t == 2 {
+                parts.push((DECKS, 2));
+            }
+            (name, parts)
+        }))
+        .collect(),
         LIBRARY_PAGE => vec![
             ("General", vec![(LIBRARY, 0), (LIBRARY, 1)]),
             ("Analysis", vec![(ANALYSIS, 0)]),
@@ -468,6 +476,7 @@ pub fn apply_saved(registry: &ControlRegistry) {
     analysis::set_bpm_range(lo, hi);
     key::set_detector(key_detector());
     beatthis::set_enabled(settings::flag("neural_beats", true));
+    apply_analysis_cache_settings();
     opendj_engine::gridfit::set_default_mode(grid_mode());
     separation::set_on_load(settings::flag("stems_on_load", true));
     separation::set_hq_auto(settings::flag("hq_stems_auto", true));
@@ -730,6 +739,7 @@ pub struct Prefs {
     storage_pending: Option<usize>,
     /// What the last clean-up freed.
     storage_note: String,
+    analysis_cache: analysis_cache::AnalysisCache,
     /// What the last Back up now or Restore did, shown on its row.
     backup_note: String,
     /// Back up now runs on its own thread; its outcome comes back here.
@@ -788,6 +798,8 @@ pub struct Prefs {
     wizard: Option<WizardState>,
     /// The import whose Remove was pressed once, waiting for a second press.
     removing: Option<String>,
+    /// The app whose import options are open on Settings › Library › Import.
+    open_import: Option<String>,
     /// What the last change of a shortcut's key did, shown on the page.
     shortcut_note: String,
     /// What Add mapping from file did last (Settings › Controllers).
@@ -882,6 +894,7 @@ impl Prefs {
             removing_tag: None,
             storage_pending: None,
             storage_note: String::new(),
+            analysis_cache: analysis_cache::AnalysisCache::default(),
             backup_note: String::new(),
             backup_tx,
             backup_rx,
@@ -908,6 +921,7 @@ impl Prefs {
             aux_added: 0,
             wizard: None,
             removing: None,
+            open_import: None,
             shortcut_note: String::new(),
             mapping_note: String::new(),
             audio_plugins,
@@ -1011,6 +1025,9 @@ impl Prefs {
             if shown {
                 self.refresh();
             }
+        }
+        if self.analysis_cache.poll() {
+            self.refresh();
         }
         let mut tested = crate::storage::take_fresh() | crate::lastfm::take_fresh();
         while let Ok((id, note)) = self.tested_rx.try_recv() {

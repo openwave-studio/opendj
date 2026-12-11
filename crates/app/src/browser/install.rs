@@ -122,6 +122,7 @@ impl Browser {
             db,
             index_of: HashMap::new(),
             learned: Vec::new(),
+            lock_when_analysed: HashSet::new(),
             path_index: HashMap::new(),
             files: FilesState {
                 reader: files::Reader::start(),

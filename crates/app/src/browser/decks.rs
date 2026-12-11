@@ -755,7 +755,9 @@ impl Browser {
                 && t.grid != entry.grid
                 && !t.grid.is_empty();
             let key_changed = entry.key != t.key || entry.info.key_detected != t.info.key_detected;
-            let lock_changed = entry.info.grid_locked != t.info.grid_locked;
+            // "Use openDJ's grid": the analysed grid comes in locked.
+            let locked = t.info.grid_locked || (analysed && self.lock_when_analysed.remove(&t.id));
+            let lock_changed = entry.info.grid_locked != locked;
             let mode_changed = entry.info.grid_mode != t.info.grid_mode;
             // The DJ said on the deck whether the track keeps a steady beat.
             let said_no_beat = entry.info.no_beat != t.info.no_beat && t.info.grid_from == "user";
@@ -780,7 +782,7 @@ impl Browser {
             e.bpm = t.bpm;
             e.key = t.key.clone();
             e.info.key_detected = t.info.key_detected;
-            e.info.grid_locked = t.info.grid_locked;
+            e.info.grid_locked = locked;
             e.info.grid_mode = t.info.grid_mode;
             if said_no_beat {
                 e.info.no_beat = t.info.no_beat;
@@ -799,7 +801,7 @@ impl Browser {
             }
             if let (true, Some(db)) = (saved, &self.db) {
                 let mut result = if lock_changed {
-                    db.set_grid_locked(t.id, t.info.grid_locked)
+                    db.set_grid_locked(t.id, locked)
                 } else {
                     Ok(())
                 };

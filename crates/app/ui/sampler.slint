@@ -617,7 +617,7 @@ component SamplerPadCell inherits Rectangle {
                                 play-ta := TouchArea { clicked => { SamplerUi.preview(i); } }
                             }
                             Text { horizontal-stretch: 1; text: c.name; color: Theme.text; font-size: 13px; vertical-alignment: center; overflow: elide; }
-                            Text { text: c.length; color: Theme.text-dim; font-size: 12px; font-family: "Inter Tabular"; vertical-alignment: center; }
+                            Text { text: c.length; color: Theme.text-dim; font-size: 12px; font-family: Theme.number-font; vertical-alignment: center; }
                         }
                         cta := TouchArea {
                             // Leaves the play button to its own area.
@@ -688,6 +688,32 @@ export component SamplerPanel inherits Rectangle {
                 }
             }
             Rectangle { horizontal-stretch: 0.001; }
+        }
+    }
+}
+
+// The sampler strip, a band a skin layout can show (Layout.sampler): the
+// first 8 or 16 slots in one row, played and filled as on the SAMPLER pad
+// page.
+export component SamplerStrip inherits Rectangle {
+    in property <int> slots: 8;
+    background: Theme.panel;
+    HorizontalLayout {
+        padding: 5px;
+        padding-left: 8px;
+        padding-right: 8px;
+        spacing: 5px;
+        Text { text: "SAMPLER"; color: Theme.text-dim; font-size: 10px; font-weight: 700; letter-spacing: 0.6px; vertical-alignment: center; width: 62px; }
+        for i in slots: SamplerPadCell {
+            slot: i;
+            pad: SamplerUi.pads[i];
+            tint: Theme.hotcues[mod(i, 8)];
+            horizontal-stretch: 1;
+            min-width: 0px;
+            preferred-width: 0px;
+            border-radius: Theme.pad-radius;
+            border-width: 1px;
+            border-color: Theme.n-2c2c31;
         }
     }
 }

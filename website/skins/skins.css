@@ -78,3 +78,9 @@
 .sk-report li { margin: 2px 0; }
 .err { color: #ff8f8f; }
 .sk-empty { color: var(--text-2); grid-column: 1 / -1; }
+
+/* A skin's own icons, white on a dark tile as in openDJ. */
+.sk-icons { display: grid; grid-template-columns: repeat(auto-fill, minmax(72px, 1fr)); gap: 8px; }
+.sk-icons figure { margin: 0; text-align: center; font-size: 10px; color: var(--text-3); overflow-wrap: anywhere; }
+.sk-icons img { display: block; margin: 0 auto 4px; width: 22px; height: 22px; padding: 9px; border-radius: 8px; background: #161819; object-fit: contain; }
+.sk-layouts { margin: 0; padding-left: 18px; line-height: 1.7; }

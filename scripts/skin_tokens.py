@@ -7,7 +7,7 @@ Writes, from it:
   the live preview show; the app sets every token from Rust at start);
 - crates/skin/src/apply.rs: the token names in order and the macro that sets
   them on a Theme global;
-- website/schema/skin/1/skin.json and scheme.json: JSON Schemas for a skin's
+- website/schema/skin/1/skin.json, scheme.json and layout.json: JSON Schemas for a skin's
   manifest and scheme files (CC0), for editors that check TOML against one;
 - website/docs/src/content/docs/dev/skin-tokens.md: the token reference.
 
@@ -96,6 +96,91 @@ def bases(path=None, const="pub const BASES"):
     return re.findall(r'\("([a-z0-9-]+)", "([a-z0-9-]+)"\)', block)
 
 
+LAYOUT_RS = ROOT / "crates/skin/src/layout.rs"
+
+
+def layout_words():
+    """The words a layout file takes, from layout.rs's constants."""
+    text = LAYOUT_RS.read_text()
+
+    def block(const):
+        b = text[text.index(const):]
+        return b[:b.index("];")]
+
+    words = lambda b: re.findall(r'"([a-z0-9-]+)"', b)
+    choices = {}
+    for k, ws in re.findall(r'\("([a-z-]+)", &\[([^\]]*)\]\)', block("const DECK_CHOICES")):
+        choices[k] = words(ws)
+    return {
+        "bases": [n for n, _ in re.findall(r'\("([a-z0-9-]+)", (\d+)\)', block("pub const LAYOUT_BASES"))],
+        "bands": words(block("pub const LAYOUT_BANDS")),
+        "heights": words(block("pub const BAND_HEIGHTS")),
+        "header": words(block("pub const DECK_HEADER")),
+        "knobs": words(block("pub const MIXER_KNOBS")),
+        "choices": choices,
+        "switches": words(block("const DECK_SWITCHES")),
+    }
+
+
+def layout_schema(common):
+    w = layout_words()
+    band = {
+        "type": "object",
+        "properties": {
+            "show": {"type": "boolean", "description": "Shown when the layout is picked; the DJ can still switch it."},
+            "height": {"enum": w["heights"], "description": "Waveforms only so far."},
+            "slots": {"enum": [8, 16], "description": "Sampler only: its pads."},
+        },
+        "additionalProperties": False,
+    }
+    controls = ([f"band.{b}.show" for b in w["bands"]] + [f"band.{b}.height" for b in w["bands"]]
+                + ["band.sampler.slots"] + [f"deck.{k}" for k in [*w["choices"], *w["switches"]]])
+    deck = {k: {"enum": ws} for k, ws in w["choices"].items()}
+    deck.update({k: {"type": "boolean"} for k in w["switches"]})
+    deck["header"] = {"type": "array", "items": {"enum": w["header"]}, "uniqueItems": True,
+                      "description": "Labelled sync buttons in each deck's header."}
+    return {
+        **common,
+        "$id": f"{SITE}/schema/skin/1/layout.json",
+        "title": "openDJ skin layout (layouts/*.toml), skin API 1",
+        "description": f"A layout in a skin's layouts/ folder: starts from a built-in layout and changes only what it names. Guide: {SITE}/docs/guide/skins/. Licence: CC0-1.0.",
+        "type": "object",
+        "required": ["name", "base"],
+        "properties": {
+            "name": {"type": "string", "minLength": 1, "description": "Its name in the layout menu."},
+            "base": {"enum": w["bases"], "description": "The built-in layout it starts from."},
+            "bands": {"type": "array", "items": {"enum": w["bands"]}, "uniqueItems": True,
+                      "description": "The window's bands, top to bottom. The library takes the room left."},
+            "band": {"type": "object", "properties": {b: band for b in w["bands"]}, "additionalProperties": False},
+            "deck": {"type": "object", "properties": deck, "additionalProperties": False},
+            "mixer": {
+                "type": "object",
+                "properties": {"knobs": {"type": "array", "items": {"enum": w["knobs"]}, "uniqueItems": True,
+                                         "description": "The mixer's knob rows, top to bottom."}},
+                "additionalProperties": False,
+            },
+            "option": {
+                "type": "array",
+                "description": "Options shown in Settings › Appearance while the layout shows.",
+                "items": {
+                    "type": "object",
+                    "required": ["id", "label", "controls"],
+                    "properties": {
+                        "id": {"type": "string"},
+                        "label": {"type": "string"},
+                        "kind": {"enum": ["switch", "choice"], "default": "switch"},
+                        "choices": {"type": "array", "items": {"type": ["string", "integer"]}},
+                        "default": {"type": ["boolean", "string", "integer"]},
+                        "controls": {"enum": controls},
+                    },
+                    "additionalProperties": False,
+                },
+            },
+        },
+        "additionalProperties": False,
+    }
+
+
 def schemas(table, style, base_list, studio_table):
     common = {"$schema": "https://json-schema.org/draft/2020-12/schema"}
     manifest = {
@@ -121,6 +206,15 @@ def schemas(table, style, base_list, studio_table):
             "previews": {"type": "array", "items": {"type": "string"},
                          "description": "Pictures inside the skin, each under 2 MB."},
             "options": {"type": "object"},
+            "fonts": {
+                "type": "object",
+                "description": "Font families from the skin's fonts/ folder (OFL or Apache licence only).",
+                "properties": {
+                    "ui": {"type": "string", "description": "The interface font's family."},
+                    "numbers": {"type": "string", "description": "The readouts' font family (BPM, times, pitch)."},
+                },
+                "additionalProperties": False,
+            },
         },
         "additionalProperties": False,
     }
@@ -155,11 +249,18 @@ def schemas(table, style, base_list, studio_table):
                 "properties": {n: {"type": "number", "default": v} for n, v in style.items()},
                 "additionalProperties": False,
             },
+            "waveform": {
+                "type": "object",
+                "description": "The waveforms' band colours, offered as the Skin colour under Wave (RGB and 3-Band) and picked when the skin is.",
+                "properties": {b: {**color, "description": f"The {b} band."} for b in ("low", "mid", "high")},
+                "additionalProperties": False,
+            },
         },
         "additionalProperties": False,
     }
     dump = lambda o: json.dumps(o, indent=2) + "\n"
-    return {SCHEMA / "skin.json": dump(manifest), SCHEMA / "scheme.json": dump(scheme)}
+    return {SCHEMA / "skin.json": dump(manifest), SCHEMA / "scheme.json": dump(scheme),
+            SCHEMA / "layout.json": dump(layout_schema(common))}
 
 
 def reference(table, defaults, light, style, base_list, studio_table, studio_bases):

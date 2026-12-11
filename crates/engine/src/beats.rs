@@ -20,6 +20,10 @@ pub enum GridEdit {
     BeatHere,
     /// Moves the grid by this many seconds (`beats_translate_earlier`/`_later`).
     Shift(f64),
+    /// Moves the grid half a beat later (the tempo's at the play line),
+    /// bar lines too (`beats_translate_half`, not in Mixxx): for a grid on
+    /// the off-beat hats instead of the kick.
+    HalfBeat,
     /// Moves the grid by this many seconds as a drag of the waveform
     /// (`beats_translate_by`): one drag is one undo step.
     Drag(f64),
@@ -66,6 +70,7 @@ impl BeatGrid {
             GridEdit::ShiftBar(beats) => self.with_bar_shifted(beats),
             GridEdit::MoveAnchor(by) => self.with_anchor_moved(seconds, by),
             GridEdit::Shift(by) | GridEdit::Drag(by) => self.shifted(by),
+            GridEdit::HalfBeat => self.shifted(30.0 / self.bpm_at(seconds)),
             GridEdit::Tempo(by) => self.with_bpm_at(seconds, self.bpm_at(seconds) + by),
             GridEdit::SetTempo(bpm) => self.with_bpm_at(seconds, bpm),
             GridEdit::AddSection => self.with_marker(seconds, self.bpm_at(seconds)),
@@ -539,6 +544,14 @@ mod tests {
     fn clearing_leaves_no_grid() {
         let g = BeatGrid::constant(120.0, 0.5);
         assert!(g.edited(GridEdit::Clear, 3.0).is_empty());
+    }
+
+    #[test]
+    fn half_beat_moves_the_grid_onto_the_off_beats() {
+        let grid = BeatGrid::constant(120.0, 0.1);
+        let half = grid.edited(GridEdit::HalfBeat, 10.0);
+        assert!((half.first_beat() - 0.35).abs() < 1e-9);
+        assert!((half.bpm_at(10.0) - 120.0).abs() < 1e-9);
     }
 
     #[test]

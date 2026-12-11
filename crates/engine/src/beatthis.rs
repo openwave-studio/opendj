@@ -14,6 +14,7 @@ use std::sync::Mutex;
 use beat_this::{BeatThis, RtenRuntime, Runtime};
 
 use crate::analysis::{tag_tempo, Analysis, TempoHint};
+use crate::beatphase;
 use crate::beats::BeatGrid;
 use crate::gridfit::{self, GridMode};
 use crate::separation::model_or_fetch;
@@ -110,7 +111,8 @@ pub fn refine(
     audio: &Audio,
     hint: impl Into<TempoHint>,
 ) -> Result<(), String> {
-    let (beats, downbeats) = detect(audio)?;
+    let (mut beats, mut downbeats) = detect(audio)?;
+    beatphase::check(audio, Some(&analysis.grid), &mut beats, &mut downbeats);
     analysis.beats = beats;
     analysis.downbeats = downbeats;
     analysis.neural_beats = true;
