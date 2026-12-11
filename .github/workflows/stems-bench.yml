@@ -33,6 +33,7 @@ jobs:
         with:
           name: stem-models
           path: models/
+          retention-days: 7
 
   bench:
     needs: models
@@ -62,6 +63,7 @@ jobs:
         with:
           name: stem-bench-macos
           path: target/release/stem-bench
+          retention-days: 7
       - name: Spleeter on the CPU, whole 6-minute mix
         run: target/release/stem-bench models/test-mix-6min.wav --spleeter --cpu --from 120 | tee -a bench.txt
       - name: Spleeter and HTDemucs on the GPU (Metal), whole 6-minute mix

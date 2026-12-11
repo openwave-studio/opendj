@@ -1,11 +1,12 @@
 //! Settings › Controllers: the connected controllers and their mappings.
 
 use super::*;
+use opendj_controllers::browse::Category;
 
 impl Prefs {
-    /// Settings › Controllers: the controllers openDJ has a mapping for,
-    /// and any others added; the rest wait under Add a controller.
-    /// Settings › Controllers: each controller, then MIDI Clock.
+    /// Settings › Controllers: the controllers plugged in, in a card for
+    /// each kind (Decks, Keys, Pads, …), then reconnecting and adding
+    /// mappings.
     pub(super) fn controller_items(&mut self) -> Vec<PrefItem> {
         let Some(c) = &self.controllers else {
             return vec![item(
@@ -22,7 +23,8 @@ impl Prefs {
         let mut ports: Vec<&Port> = self.ports.iter().collect();
         ports.sort_by_key(|p| is_system_port(&p.name));
         let quick = quick_maps();
-        let mut items: Vec<PrefItem> = ports
+        let open = self.open_controller.clone();
+        let mut kinds: Vec<(Category, Vec<PrefItem>)> = ports
             .iter()
             .map(|port| {
                 let choice = c.choice(&port.name);
@@ -58,18 +60,12 @@ impl Prefs {
                         .map_or(0, |i| i + 2 + mappings.len()),
                 };
                 let on = choice != MappingChoice::Off;
-                // Only what needs the DJ: a problem, or no mapping.
-                let detail = match (&port.running, &port.mapping_file) {
-                    _ if !on => String::new(),
-                    (Some(_), _) => String::new(),
-                    _ if port.problem.is_some() => port.problem.clone().unwrap_or_default(),
-                    _ if port.keys => "Plays instruments".to_string(),
-                    (None, None) if routing::is_daw_port(&port.name) => {
-                        "DAW port: not used".to_string()
-                    }
-                    (None, None) => "No mapping found".to_string(),
-                    (None, Some(_)) => String::new(),
-                };
+                // Its second line only says it's connected (with a green
+                // light), or what stops it from working.
+                let detail = port
+                    .problem
+                    .clone()
+                    .unwrap_or_else(|| "Connected".to_string());
                 // Which deck it plays: Auto follows the instrument for
                 // devices that play instruments, as mapped for the rest.
                 let deck = routing::deck_choice(&port.name);
@@ -100,36 +96,63 @@ impl Prefs {
                     (false, None) if on && !port.hid => "Map it",
                     _ => "",
                 };
-                let file = port.mapping_file.clone().or_else(|| {
-                    mappings
-                        .iter()
-                        .find(|(n, _)| Some(n) == port.running.as_ref())
-                        .map(|(_, f)| f.clone())
-                });
-                PrefItem {
-                    choices: strings(&choices),
-                    chosen: chosen as i32,
-                    choices2: strings(&deck_choices),
-                    chosen2: deck_chosen,
-                    on,
-                    action: action.into(),
-                    value: controller_outline(file.as_deref()).into(),
-                    ..item(
-                        &format!("controller:{}", port.name),
-                        CONTROLLER,
-                        short_port_name(&port.name),
-                        &detail,
-                    )
+                let id = format!("controller:{}", port.name);
+                let is_open = open.as_deref() == Some(port.name.as_str());
+                let mut rows = vec![PrefItem {
+                    value: if is_open { "Done" } else { "Configure" }.into(),
+                    ..item(&id, CONTROLLER, short_port_name(&port.name), &detail)
+                }];
+                // Configure: its switch, mapping, deck and editor, under it.
+                if is_open {
+                    rows.push(switch(&id, "On", "Off stops openDJ listening to it.", on));
+                    rows.push(PrefItem {
+                        choices: strings(&choices),
+                        chosen: chosen as i32,
+                        ..item(&id, MENU, "Mapping", "")
+                    });
+                    rows.push(PrefItem {
+                        choices: strings(&deck_choices),
+                        chosen: deck_chosen,
+                        ..item(&format!("{id}#deck"), MENU, "Deck", "")
+                    });
+                    match action {
+                        "Edit" => rows.push(PrefItem {
+                            action: "Edit…".into(),
+                            ..item(&format!("{id}#edit"), BUTTON, "Mapping editor", "")
+                        }),
+                        "Map it" => rows.push(PrefItem {
+                            action: "Map it…".into(),
+                            ..item(&format!("{id}#quick"), BUTTON, "Quick map", "")
+                        }),
+                        _ => {}
+                    }
                 }
+                (port.category, rows)
             })
             .collect();
-        if items.is_empty() {
+        // A card for each kind, in the kinds' order; within a kind, as
+        // plugged in (the computer's own ports last).
+        kinds.sort_by_key(|(k, _)| Category::ALL.iter().position(|c| c == k));
+        let mut items: Vec<PrefItem> = Vec::new();
+        let mut last = None;
+        for (kind, rows) in kinds {
+            if last != Some(kind) {
+                items.push(item("", HEADING, kind.label(), ""));
+                last = Some(kind);
+            }
+            items.extend(rows);
+        }
+        let none = items.is_empty();
+        if none {
             items.push(item(
                 "",
                 NOTE,
                 "No controllers",
                 "Plug in a MIDI or HID controller and it shows up here within a second or so.",
             ));
+        }
+        if !none {
+            items.push(item("", HEADING, "More", ""));
         }
         // When one doesn't show up or stops answering (after the computer
         // slept, or a hub was unplugged): close them all and connect again.

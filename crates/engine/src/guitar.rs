@@ -23,13 +23,20 @@
 //! - `guitar_drive` (dB into the amp, while `guitar_drive_on`),
 //!   `guitar_level` (dB out);
 //! - `guitar_gate` (on) and `guitar_gate_threshold` (dBFS);
+//! - `guitar_eq` (on) with `guitar_bass`, `guitar_middle` and
+//!   `guitar_treble` (0 to 10, 5 flat) after the amp, then
+//!   `guitar_low_cut` (Hz, off at 20) and `guitar_high_cut` (Hz, off at
+//!   20 000) after the cab;
+//! - `guitar_oct` (on), `guitar_oct_shift` (-1 or +1 octave) and
+//!   `guitar_oct_mix` (0 dry to 1 octave only), before the drive;
 //! - `guitar_amp`, `guitar_cab` (each block on), and the indicators
 //!   `guitar_amp_loaded`, `guitar_cab_loaded` and `guitar_amp_has_cab`;
 //! - `guitar_latency`: about how long the guitar takes from the input to
 //!   the outputs, in ms;
 //! - `tuner` (on), `tuner_mute` (silent while tuning, on), `tuner_ref` (A,
 //!   Hz), and the indicators `tuner_hz` (0 while no pitch is heard),
-//!   `tuner_note` (MIDI note) and `tuner_cents`.
+//!   `tuner_note` (MIDI note) and `tuner_cents`;
+//! - `loop_*`: the looper after the rig (see [`crate::guitar_loop`]).
 
 use std::path::Path;
 use std::sync::{Arc, Mutex};
@@ -38,11 +45,13 @@ use opendj_control::{Behavior, ControlHandle, ControlRegistry};
 use rustfft::num_complex::Complex32;
 use rustfft::{Fft, FftPlanner};
 
-use crate::hardware_synth::GROUP;
+use crate::dsp::Biquad;
+use crate::groove::Source;
+use crate::guitar_loop::{GuitarLooper, LoopMemory};
 
 /// The engine frames the rig works on at a time; longer buffers go in
 /// pieces, so its scratch memory is sized once.
-const CHUNK: usize = 512;
+pub const CHUNK: usize = 512;
 
 /// The level a capture is brought to when it says how loud it is: NAM's
 /// own reference, -18 dBFS RMS.
@@ -56,7 +65,7 @@ pub const MAX_IR_SECONDS: f64 = 0.2;
 const IR_TAIL_DB: f32 = -70.0;
 
 /// The Cab block's partition: its latency, in frames.
-const CAB_BLOCK: usize = 64;
+pub const CAB_BLOCK: usize = 64;
 
 /// What the resamplers add, in frames at the engine's rate: two for each
 /// cubic, and the queue between them.
@@ -254,7 +263,7 @@ impl Amp {
     }
 
     /// Runs `io` (at most [`CHUNK`] samples) through the capture in place.
-    fn process(&mut self, io: &mut [f32]) {
+    pub fn process(&mut self, io: &mut [f32]) {
         match &mut self.resample {
             None => self.model.process_buffer(io),
             Some(r) => {
@@ -365,7 +374,8 @@ impl Cab {
         })
     }
 
-    fn process(&mut self, io: &mut [f32]) {
+    /// Runs `io` through the cabinet in place, [`CAB_BLOCK`] frames late.
+    pub fn process(&mut self, io: &mut [f32]) {
         for x in io {
             self.window[CAB_BLOCK + self.at] = *x;
             *x = self.out[self.at];
@@ -637,6 +647,96 @@ pub fn note_and_cents(hz: f32, reference: f32) -> (i32, f32) {
     (note as i32, (n - note) * 100.0)
 }
 
+/// The cuts' settings that mean "off".
+const LOW_CUT_OFF: f64 = 20.0;
+const HIGH_CUT_OFF: f64 = 20_000.0;
+/// The tone stack: bass shelf, middle peak and treble shelf, each up to
+/// this many dB either way (2 dB a step on a 0 to 10 knob).
+const TONE_DB: f64 = 10.0;
+const BASS_HZ: f64 = 150.0;
+const MIDDLE_HZ: f64 = 425.0;
+const TREBLE_HZ: f64 = 1800.0;
+
+/// One pitch shifter: a short delay line read through two taps that slide
+/// at the pitch ratio, each faded in and out over a window, half a window
+/// apart. Works on chords too, with some warble.
+struct Shifter {
+    line: Vec<f32>,
+    write: usize,
+    /// How far behind the write the first tap reads, in samples.
+    phase: f32,
+    window: f32,
+}
+
+impl Shifter {
+    const LINE: usize = 8192;
+
+    fn new(rate: f64) -> Self {
+        Self {
+            line: vec![0.0; Self::LINE],
+            write: 0,
+            phase: 0.0,
+            window: (rate * 0.05).clamp(256.0, (Self::LINE / 2) as f64) as f32,
+        }
+    }
+
+    fn read(&self, delay: f32) -> f32 {
+        let at = self.write as f32 - 1.0 - delay + Self::LINE as f32;
+        let i = at.floor();
+        let t = at - i;
+        let i = i as usize;
+        let a = self.line[i % Self::LINE];
+        let b = self.line[(i + 1) % Self::LINE];
+        a + (b - a) * t
+    }
+
+    /// Shifts `x` by `ratio` (0.5 an octave down, 2 up), in place.
+    fn process(&mut self, x: &mut [f32], ratio: f32) {
+        let w = self.window;
+        for v in x.iter_mut() {
+            self.line[self.write] = *v;
+            self.write = (self.write + 1) % Self::LINE;
+            self.phase = (self.phase + 1.0 - ratio).rem_euclid(w);
+            let d2 = (self.phase + 0.5 * w) % w;
+            let g1 = (std::f32::consts::PI * self.phase / w).sin().powi(2);
+            *v = g1 * self.read(self.phase) + (1.0 - g1) * self.read(d2);
+        }
+    }
+}
+
+/// The octave pedal: an octave up or down, mixed with the dry sound.
+/// (Two octaves down through this shifter smears into the window's
+/// sidebands, so it isn't offered.)
+struct Octaver {
+    shifter: Shifter,
+    wet: Vec<f32>,
+}
+
+impl Octaver {
+    fn new(rate: f64) -> Self {
+        Self {
+            shifter: Shifter::new(rate),
+            wet: vec![0.0; CHUNK],
+        }
+    }
+
+    /// Shifts `mono` by `octaves` (-1 or +1) and mixes `mix` of it in.
+    fn process(&mut self, mono: &mut [f32], octaves: i32, mix: f32) {
+        if mix <= 0.0 {
+            return;
+        }
+        for part in mono.chunks_mut(CHUNK) {
+            let wet = &mut self.wet[..part.len()];
+            wet.copy_from_slice(part);
+            self.shifter
+                .process(wet, if octaves > 0 { 2.0 } else { 0.5 });
+            for (d, w) in part.iter_mut().zip(wet.iter()) {
+                *d = *d * (1.0 - mix) + w * mix;
+            }
+        }
+    }
+}
+
 /// Captures and impulse responses waiting for the audio thread, and those
 /// it let go, waiting for the app to drop.
 #[derive(Default)]
@@ -646,6 +746,12 @@ struct Exchange {
     cab: Mutex<Option<Option<Box<Cab>>>>,
     old_amp: Mutex<Option<Box<Amp>>>,
     old_cab: Mutex<Option<Box<Cab>>>,
+    /// The looper's memory, made once by the app.
+    looper: Mutex<Option<Box<LoopMemory>>>,
+    /// A loop asked for (which, and room for it), and the loop filled in
+    /// with its length in beats.
+    bounce_in: Mutex<Option<(usize, Vec<f32>)>>,
+    bounce_out: Mutex<Option<(Vec<f32>, f64)>>,
 }
 
 struct Controls {
@@ -657,6 +763,15 @@ struct Controls {
     drive: ControlHandle,
     drive_on: ControlHandle,
     level: ControlHandle,
+    eq: ControlHandle,
+    bass: ControlHandle,
+    middle: ControlHandle,
+    treble: ControlHandle,
+    low_cut: ControlHandle,
+    high_cut: ControlHandle,
+    oct: ControlHandle,
+    oct_shift: ControlHandle,
+    oct_mix: ControlHandle,
     gate: ControlHandle,
     threshold: ControlHandle,
     amp: ControlHandle,
@@ -674,8 +789,7 @@ struct Controls {
 }
 
 impl Controls {
-    fn create(reg: &ControlRegistry) -> Self {
-        let g = GROUP;
+    fn create(reg: &ControlRegistry, g: &str) -> Self {
         let toggle_on = |k: &str| reg.create(g, k, 1.0, 0.0, 1.0, Behavior::Toggle);
         Self {
             on: reg.toggle(g, "guitar"),
@@ -690,6 +804,29 @@ impl Controls {
             hardware: reg.indicator(g, "hardware", 1.0),
             drive: reg.create(g, "guitar_drive", 0.0, -24.0, 24.0, Behavior::Linear),
             drive_on: toggle_on("guitar_drive_on"),
+            eq: toggle_on("guitar_eq"),
+            bass: reg.create(g, "guitar_bass", 5.0, 0.0, 10.0, Behavior::Linear),
+            middle: reg.create(g, "guitar_middle", 5.0, 0.0, 10.0, Behavior::Linear),
+            treble: reg.create(g, "guitar_treble", 5.0, 0.0, 10.0, Behavior::Linear),
+            low_cut: reg.create(
+                g,
+                "guitar_low_cut",
+                LOW_CUT_OFF,
+                LOW_CUT_OFF,
+                400.0,
+                Behavior::Linear,
+            ),
+            high_cut: reg.create(
+                g,
+                "guitar_high_cut",
+                HIGH_CUT_OFF,
+                2000.0,
+                HIGH_CUT_OFF,
+                Behavior::Linear,
+            ),
+            oct: reg.toggle(g, "guitar_oct"),
+            oct_shift: reg.create(g, "guitar_oct_shift", -1.0, -1.0, 1.0, Behavior::Linear),
+            oct_mix: reg.create(g, "guitar_oct_mix", 0.5, 0.0, 1.0, Behavior::Linear),
             level: reg.create(g, "guitar_level", 0.0, -24.0, 12.0, Behavior::Linear),
             gate: toggle_on("guitar_gate"),
             threshold: reg.create(
@@ -721,6 +858,7 @@ impl Controls {
 pub struct Guitar {
     exchange: Arc<Exchange>,
     rate: f64,
+    loop_ready: ControlHandle,
     cab_on: ControlHandle,
     amp_loaded: ControlHandle,
     cab_loaded: ControlHandle,
@@ -778,6 +916,51 @@ impl Guitar {
         self.put_cab(None);
     }
 
+    /// Gives the looper its memory, the first time (it stays).
+    pub fn enable_looper(&self) {
+        if self.loop_ready.get_bool() {
+            return;
+        }
+        if let Ok(mut slot) = self.exchange.looper.lock() {
+            if slot.is_none() {
+                *slot = Some(LoopMemory::new(self.rate));
+            }
+        }
+    }
+
+    /// Loop `which` (0 A, 1 B) as heard, mono, and its length in beats;
+    /// None when it is empty or the audio doesn't answer within a few
+    /// seconds.
+    pub fn loop_audio(&self, which: usize) -> Option<(Vec<f32>, f64)> {
+        let room = (crate::guitar_loop::MAX_SECONDS * self.rate) as usize + 1;
+        drop(self.exchange.bounce_out.lock().ok()?.take());
+        *self.exchange.bounce_in.lock().ok()? = Some((which, Vec::with_capacity(room)));
+        for _ in 0..300 {
+            std::thread::sleep(std::time::Duration::from_millis(10));
+            if let Some(done) = self.exchange.bounce_out.lock().ok()?.take() {
+                return (!done.0.is_empty()).then_some(done);
+            }
+        }
+        None
+    }
+
+    /// Writes loop `which` to `path` as a 24-bit stereo WAV; returns its
+    /// length in beats.
+    pub fn save_loop(&self, which: usize, path: &Path) -> Result<f64, String> {
+        let (audio, beats) = self.loop_audio(which).ok_or("the loop is empty")?;
+        if let Some(dir) = path.parent() {
+            std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
+        }
+        let err = |e: std::io::Error| format!("{}: {e}", path.display());
+        let mut sink =
+            crate::recorder::audio_sink(path, crate::recorder::RecordFormat::Wav, 24, self.rate)
+                .map_err(err)?;
+        let stereo: Vec<f32> = audio.iter().flat_map(|&v| [v, v]).collect();
+        sink.write(&stereo).map_err(err)?;
+        sink.finish().map_err(err)?;
+        Ok(beats)
+    }
+
     fn put_amp(&self, amp: Option<Box<Amp>>) {
         drop(self.exchange.old_amp.lock().ok().and_then(|mut o| o.take()));
         self.amp_loaded.set_bool(amp.is_some());
@@ -807,12 +990,24 @@ pub(crate) struct GuitarRig {
     mono: Vec<f32>,
     drive: f32,
     level: f32,
+    octaver: Octaver,
+    tone: [Biquad; 3],
+    cuts: [Biquad; 2],
+    /// The settings `tone` and `cuts` were made for.
+    made_for: [f64; 5],
+    looper: GuitarLooper,
+    /// The mix's tempo this buffer, for the looper.
+    tempo: Source,
+    /// A loop being copied out for the app: which, into what, how far.
+    bounce: Option<(usize, Vec<f32>)>,
+    looped: Vec<f32>,
 }
 
 impl GuitarRig {
-    pub(crate) fn new(reg: &ControlRegistry, rate: f64) -> Self {
+    /// The rig for the instrument input of group `g` (`[InstrumentN]`).
+    pub(crate) fn new(reg: &ControlRegistry, g: &str, rate: f64) -> Self {
         Self {
-            c: Controls::create(reg),
+            c: Controls::create(reg, g),
             exchange: Arc::default(),
             rate,
             amp: None,
@@ -822,7 +1017,55 @@ impl GuitarRig {
             mono: vec![0.0; CHUNK],
             drive: 1.0,
             level: 1.0,
+            octaver: Octaver::new(rate),
+            tone: Default::default(),
+            cuts: Default::default(),
+            made_for: [f64::NAN; 5],
+            looper: GuitarLooper::new(reg, g, rate),
+            tempo: Source {
+                bpm: 120.0,
+                beat: None,
+            },
+            bounce: None,
+            looped: vec![0.0; CHUNK],
         }
+    }
+
+    /// The tempo the looper follows this buffer.
+    pub(crate) fn set_tempo(&mut self, tempo: Source) {
+        self.tempo = tempo;
+    }
+
+    /// Whether the looper wants the mix's tempo.
+    pub(crate) fn looping(&self) -> bool {
+        self.looper.ready()
+    }
+
+    /// The looper's own tempo, while nothing leads.
+    pub(crate) fn loop_bpm(&self) -> f64 {
+        self.looper.c.bpm.get()
+    }
+
+    /// Remakes the tone stack and the cuts when their knobs moved.
+    fn update_filters(&mut self) {
+        let now = [
+            self.c.bass.get(),
+            self.c.middle.get(),
+            self.c.treble.get(),
+            self.c.low_cut.get(),
+            self.c.high_cut.get(),
+        ];
+        if now == self.made_for {
+            return;
+        }
+        let r = self.rate;
+        let gain = |k: f64| (k.clamp(0.0, 10.0) - 5.0) / 5.0 * TONE_DB;
+        self.tone[0].set_low_shelf(r, BASS_HZ, 0.707, gain(now[0]));
+        self.tone[1].set_peaking(r, MIDDLE_HZ, 0.7, gain(now[1]));
+        self.tone[2].set_high_shelf(r, TREBLE_HZ, 0.707, gain(now[2]));
+        self.cuts[0].set_highpass(r, now[3].clamp(LOW_CUT_OFF, 400.0), 0.707);
+        self.cuts[1].set_lowpass(r, now[4].clamp(2000.0, HIGH_CUT_OFF.min(r * 0.45)), 0.707);
+        self.made_for = now;
     }
 
     /// The app's handle to load captures and cabinets with.
@@ -830,6 +1073,7 @@ impl GuitarRig {
         Guitar {
             exchange: self.exchange.clone(),
             rate: self.rate,
+            loop_ready: self.looper.c.ready.clone(),
             cab_on: self.c.cab.clone(),
             amp_loaded: self.c.amp_loaded.clone(),
             cab_loaded: self.c.cab_loaded.clone(),
@@ -863,6 +1107,38 @@ impl GuitarRig {
             if old.is_none() {
                 if let Some(next) = slot.take() {
                     *old = std::mem::replace(&mut self.cab, next);
+                }
+            }
+        }
+        if !self.looper.ready() {
+            if let Some(mem) = x.looper.try_lock().ok().and_then(|mut m| m.take()) {
+                // Never had memory before: nothing comes back to free.
+                let _none = self.looper.supply(mem);
+            }
+        }
+        if self.bounce.is_none() {
+            if let Some(ask) = x.bounce_in.try_lock().ok().and_then(|mut b| b.take()) {
+                self.bounce = Some(ask);
+            }
+        }
+    }
+
+    /// Copies the next chunk of a loop asked for; hands it over when done.
+    fn copy_bounce(&mut self) {
+        let Some((which, out)) = &mut self.bounce else {
+            return;
+        };
+        let (len, beats) = self.looper.length_of(*which);
+        let len = len.min(out.capacity());
+        let from = out.len();
+        let n = crate::guitar_loop::COPY_CHUNK.min(len - from.min(len));
+        for i in from..from + n {
+            out.push(self.looper.frame(*which, i));
+        }
+        if out.len() >= len {
+            if let Ok(mut slot) = self.exchange.bounce_out.try_lock() {
+                if let Some((_, done)) = self.bounce.take() {
+                    *slot = Some((done, beats));
                 }
             }
         }
@@ -902,6 +1178,16 @@ impl GuitarRig {
         self.level = level.1;
         let amp_on = self.c.amp.get_bool();
         let cab_on = self.c.cab.get_bool();
+        let eq_on = self.c.eq.get_bool();
+        self.update_filters();
+        let low_cut = self.c.low_cut.get() > LOW_CUT_OFF + 0.5;
+        let high_cut = self.c.high_cut.get() < HIGH_CUT_OFF - 1.0;
+        let oct = self.c.oct.get_bool().then(|| {
+            let shift = if self.c.oct_shift.get() > 0.0 { 1 } else { -1 };
+            (shift, self.c.oct_mix.get().clamp(0.0, 1.0) as f32)
+        });
+        self.copy_bounce();
+        self.looper.begin(frames, self.tempo);
         let mut done = 0;
         for chunk in buf.chunks_mut(CHUNK) {
             let n = chunk.len();
@@ -917,6 +1203,9 @@ impl GuitarRig {
             if let Some(threshold) = gate {
                 self.gate.process(mono, threshold);
             }
+            if let Some((octaves, mix)) = oct {
+                self.octaver.process(mono, octaves, mix);
+            }
             for (k, m) in mono.iter_mut().enumerate() {
                 let r = (done + k + 1) as f32 / frames as f32;
                 *m *= drive.0 + (drive.1 - drive.0) * r;
@@ -926,22 +1215,42 @@ impl GuitarRig {
                     amp.process(mono);
                 }
             }
+            if eq_on {
+                for f in &mut self.tone {
+                    for m in mono.iter_mut() {
+                        *m = f.process([*m, *m])[0];
+                    }
+                }
+            }
             if cab_on {
                 if let Some(cab) = &mut self.cab {
                     cab.process(mono);
                 }
             }
-            for (k, (f, m)) in chunk.iter_mut().zip(mono.iter()).enumerate() {
+            for (f, on) in self.cuts.iter_mut().zip([low_cut, high_cut]) {
+                if on {
+                    for m in mono.iter_mut() {
+                        *m = f.process([*m, *m])[0];
+                    }
+                }
+            }
+            for (k, m) in mono.iter_mut().enumerate() {
                 let r = (done + k + 1) as f32 / frames as f32;
-                let v = if muted {
-                    0.0
-                } else {
-                    m * (level.0 + (level.1 - level.0) * r)
-                };
+                *m *= level.0 + (level.1 - level.0) * r;
+            }
+            // The looper records the guitar as the deck hears it and
+            // plays its loops under it (the tuner's mute silences only the
+            // guitar).
+            let looped = &mut self.looped[..n];
+            looped.fill(0.0);
+            self.looper.run(mono, looped);
+            for ((f, m), l) in chunk.iter_mut().zip(mono.iter()).zip(looped.iter()) {
+                let v = if muted { 0.0 } else { *m } + l;
                 *f = [v, v];
             }
             done += n;
         }
+        self.looper.end();
         if !tuning {
             self.c.tuner_hz.set(0.0);
         }
@@ -964,6 +1273,7 @@ fn show(c: &Controls, reading: Pitch) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::hardware_synth::GROUP;
 
     const RATE: f64 = 48_000.0;
 
@@ -988,7 +1298,7 @@ mod tests {
 
     fn rig() -> (Arc<ControlRegistry>, GuitarRig) {
         let reg = Arc::new(ControlRegistry::default());
-        let rig = GuitarRig::new(&reg, RATE);
+        let rig = GuitarRig::new(&reg, GROUP, RATE);
         (reg, rig)
     }
 
@@ -1224,5 +1534,86 @@ mod tests {
         let small = reg.get(GROUP, "guitar_latency").unwrap().get();
         assert!((big - 32.0).abs() < 0.1, "{big}");
         assert!((small - 8.0).abs() < 0.1, "{small}");
+    }
+
+    /// The pitch the tuner hears last in `x`.
+    fn heard(x: &[f32]) -> f32 {
+        let mut t = Tuner::new(RATE);
+        let mut last = None;
+        for c in x.chunks(512) {
+            if let Some(Some(hz)) = t.hear(c) {
+                last = Some(hz);
+            }
+        }
+        last.unwrap_or(0.0)
+    }
+
+    #[test]
+    fn the_looper_plays_under_the_guitar_and_hands_a_loop_out() {
+        let (reg, mut rig) = rig();
+        reg.get(GROUP, "guitar").unwrap().set_bool(true);
+        reg.get(GROUP, "guitar_gate").unwrap().set_bool(false);
+        let handle = rig.handle();
+        handle.enable_looper();
+        let mut buf = vec![[0.25f32; 2]; 256];
+        rig.process(&mut buf);
+        assert!(rig.looping());
+        let set = |k: &str, v: f64| reg.get(GROUP, k).unwrap().set(v);
+        set("loop_start", 0.0);
+        set("loop_length", 1.0);
+        set("loop_tap", 1.0);
+        set("loop_tap", 0.0);
+        // A bar at 120 BPM: 96 000 frames.
+        for _ in 0..375 {
+            let mut buf = vec![[0.25f32; 2]; 256];
+            rig.process(&mut buf);
+        }
+        assert_eq!(reg.get(GROUP, "loop_a_state").unwrap().get(), 3.0);
+        // Silence in: the loop plays on its own.
+        let mut buf = vec![[0.0f32; 2]; 256];
+        rig.process(&mut buf);
+        assert!(buf[128][0] > 0.1, "{}", buf[128][0]);
+        // The app asks for it.
+        *rig.exchange.bounce_in.lock().unwrap() = Some((0, Vec::with_capacity(96_000)));
+        for _ in 0..4 {
+            rig.process(&mut vec![[0.0f32; 2]; 256]);
+        }
+        let (audio, beats) = rig.exchange.bounce_out.lock().unwrap().take().unwrap();
+        assert_eq!((audio.len(), beats), (96_000, 4.0));
+    }
+
+    #[test]
+    fn the_octave_pedal_halves_and_doubles_the_pitch() {
+        let input = sine(220.0, RATE, 48_000, 0.5);
+        for (octaves, want) in [(-1, 110.0f32), (1, 440.0)] {
+            let mut o = Octaver::new(RATE);
+            let mut x = input.clone();
+            o.process(&mut x, octaves, 1.0);
+            let got = heard(&x);
+            assert!(
+                (got / want - 1.0).abs() < 0.03,
+                "{octaves} octaves: heard {got} Hz, wanted {want}"
+            );
+        }
+        // Dry at mix 0.
+        let mut o = Octaver::new(RATE);
+        let mut x = input.clone();
+        o.process(&mut x, -1, 0.0);
+        assert_eq!(x, input);
+    }
+
+    #[test]
+    fn the_tone_stack_is_flat_at_five_and_the_bass_lifts_the_lows() {
+        let reg = ControlRegistry::new();
+        let mut rig = GuitarRig::new(&reg, GROUP, RATE);
+        rig.update_filters();
+        for f in [80.0, 425.0, 3000.0] {
+            let total: f64 = rig.tone.iter().map(|b| b.magnitude_db(RATE, f)).sum();
+            assert!(total.abs() < 0.01, "{f} Hz: {total} dB");
+        }
+        reg.get(GROUP, "guitar_bass").unwrap().set(10.0);
+        rig.update_filters();
+        assert!(rig.tone[0].magnitude_db(RATE, 60.0) > 8.0);
+        assert!(rig.tone[0].magnitude_db(RATE, 5000.0).abs() < 0.5);
     }
 }

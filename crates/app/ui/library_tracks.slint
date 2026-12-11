@@ -1,21 +1,22 @@
 // The track list: header cells, album grid, catalog results and rows.
 import { BrowserFocus, BrowserPane } from "browser_focus.slint";
-import { LineEdit } from "std-widgets.slint";
+import { LineEdit } from "line_edit.slint";
 import { ListView, ScrollView } from "scroll.slint";
 import { Theme, EdgeLine } from "theme.slint";
-import { HoverTip } from "controls.slint";
+import { TipWatch } from "controls.slint";
 import { FilterBar, FilterUi, LeavePrompt, SaveListPopup, SuggestionList } from "filters.slint";
 import { TourMark } from "tourmark.slint";
 import { MatchMenu, MenuBackground, MenuLine, MenuSeparator, TrackMenu } from "library_menus.slint";
 import { Placeholder } from "library_rail.slint";
 import { AlbumsUi, BuyUi, CatalogSearch, ColumnUi, LibraryEdit, ListText, StoreUi, StreamMatch, TrackDrag, TrackRow, WantedUi } from "library_state.slint";
+import { Icons } from "icons.slint";
 
 // A choice on a catalog result's right-click menu.
 component CatalogChoice inherits Rectangle {
     in property <string> text;
     callback clicked();
     height: 28px;
-    border-radius: 5px;
+    border-radius: Theme.corner(5px);
     background: cta.has-hover ? Theme.n-ffffff14 : transparent;
     HorizontalLayout {
         padding-left: 12px;
@@ -38,7 +39,7 @@ component CatalogResults inherits Rectangle {
     property <length> menu-y;
     height: frame.preferred-height;
     background: Theme.panel-raised;
-    border-radius: 12px;
+    border-radius: Theme.corner(12px);
     border-width: 1px;
     border-color: Theme.border;
     drop-shadow-blur: 24px;
@@ -51,7 +52,7 @@ component CatalogResults inherits Rectangle {
         spacing: 2px;
         if CatalogSearch.artist != "": Rectangle {
             height: 34px;
-            border-radius: 8px;
+            border-radius: Theme.corner(8px);
             background: bta.has-hover ? Theme.n-ffffff12 : transparent;
             bta := TouchArea {
                 mouse-cursor: pointer;
@@ -83,7 +84,7 @@ component CatalogResults inherits Rectangle {
                     }
                     line := Rectangle {
                         height: 46px;
-                        border-radius: 8px;
+                        border-radius: Theme.corner(8px);
                         property <bool> lit: i == CatalogSearch.current;
                         background: lit ? Theme.n-ffffff12 : transparent;
                         changed lit => {
@@ -122,7 +123,7 @@ component CatalogResults inherits Rectangle {
                                 Rectangle {
                                     width: 34px;
                                     height: 34px;
-                                    border-radius: r.kind == 1 ? 17px : 5px;
+                                    border-radius: r.kind == 1 ? Theme.corner(17px) : Theme.corner(5px);
                                     clip: true;
                                     background: @linear-gradient(135deg, Theme.accent 0%, Theme.accent.darker(0.6) 60%, Theme.f-101012 100%);
                                     if !r.has-cover: Text { text: r.initials; color: Theme.f-ffffffe0; font-size: 12px; font-weight: 700; }
@@ -169,7 +170,7 @@ component CatalogResults inherits Rectangle {
         width: 160px;
         Rectangle {
             background: Theme.panel-raised;
-            border-radius: 8px;
+            border-radius: Theme.corner(8px);
             border-width: 1px;
             border-color: Theme.border;
             drop-shadow-blur: 10px;
@@ -198,7 +199,7 @@ component ListHqRing inherits Rectangle {
     Rectangle {
         width: 15px;
         height: 15px;
-        border-radius: 7.5px;
+        border-radius: Theme.corner(7.5px);
         border-width: 1.5px;
         border-color: ready ? (selected ? Theme.on-row-selection : Theme.text) : (selected ? Theme.on-row-selection.with-alpha(0.4) : Theme.n-38373d);
     }
@@ -227,41 +228,18 @@ component PlayedCheck inherits Rectangle {
     in property <string> played;
     in property <bool> selected;
     callback clicked();
-    property <bool> tip-mine;
     width: 16px;
     height: 16px;
-    Path {
+    Image {
         width: 11px;
         height: 11px;
-        viewbox-width: 12;
-        viewbox-height: 12;
-        stroke: selected ? Theme.on-row-selection : Theme.lilac;
-        stroke-width: 2px;
-        fill: transparent;
-        commands: "M 1.5 6.5 L 4.5 9.5 L 10.5 2.5";
+        source: Icons.tick-played;
+        colorize: selected ? Theme.on-row-selection : Theme.lilac;
     }
     cta := TouchArea {
         clicked => { root.clicked(); }
-        changed has-hover => {
-            if !self.has-hover && tip-mine {
-                tip-mine = false;
-                HoverTip.shown = false;
-            }
-        }
     }
-    Timer {
-        interval: 400ms;
-        running: cta.has-hover && !tip-mine;
-        triggered => {
-            tip-mine = true;
-            HoverTip.title = "Played " + played;
-            HoverTip.body = "In this session";
-            HoverTip.right-aligned = false;
-            HoverTip.x = root.absolute-position.x;
-            HoverTip.y = root.absolute-position.y + root.height + 6px;
-            HoverTip.shown = true;
-        }
-    }
+    TipWatch { hovered: cta.has-hover; pressed: cta.pressed; title: "Played " + played; }
 }
 
 component HeaderCell inherits Rectangle {
@@ -307,10 +285,9 @@ component HeaderCell inherits Rectangle {
             }
         }
         pointer-event(e) => {
-            // Control-click opens it too, as on a Mac trackpad (Slint calls
-            // the Mac's Control key meta).
-            if e.kind == PointerEventKind.down && (e.button == PointerEventButton.right
-                    || (e.button == PointerEventButton.left && (e.modifiers.control || e.modifiers.meta))) {
+            // Control-click on a Mac arrives as a right-click
+            // (secondary_click.rs).
+            if e.kind == PointerEventKind.down && e.button == PointerEventButton.right {
                 armed = false;
                 menu(self.absolute-position.x - header-x + self.mouse-x, self.mouse-y);
                 return;
@@ -371,22 +348,14 @@ component ViewSwitch inherits HorizontalLayout {
     for covers in [false, true]: Rectangle {
         width: 26px;
         height: 26px;
-        border-radius: 4px;
+        border-radius: Theme.corner(4px);
         background: vta.has-hover ? Theme.n-ffffff14 : transparent;
-        Path {
+        Image {
             width: 16px;
             height: 16px;
-            viewbox-width: 16;
-            viewbox-height: 16;
-            property <color> c: covers == AlbumsUi.covers ? Theme.accent : Theme.text-dim;
-            stroke: covers ? transparent : c;
-            stroke-width: 1.8px;
-            stroke-line-cap: round;
-            fill: covers ? c : transparent;
             // Three lines, or four squares.
-            commands: covers
-                ? "M 1 1 L 6.5 1 L 6.5 6.5 L 1 6.5 Z M 9.5 1 L 15 1 L 15 6.5 L 9.5 6.5 Z M 1 9.5 L 6.5 9.5 L 6.5 15 L 1 15 Z M 9.5 9.5 L 15 9.5 L 15 15 L 9.5 15 Z"
-                : "M 1.5 3 L 14.5 3 M 1.5 8 L 14.5 8 M 1.5 13 L 14.5 13";
+            source: covers ? Icons.view-covers : Icons.view-list;
+            colorize: covers == AlbumsUi.covers ? Theme.accent : Theme.text-dim;
         }
         vta := TouchArea {
             mouse-cursor: pointer;
@@ -413,14 +382,14 @@ component AlbumGrid inherits Rectangle {
             y: gap + floor(i / columns) * (tile-height + gap);
             width: tile-width;
             height: tile-height;
-            border-radius: 6px;
+            border-radius: Theme.corner(6px);
             background: ta.has-hover ? Theme.n-2a2a2e : Theme.row-alt;
             Rectangle {
                 x: 8px;
                 y: 8px;
                 width: parent.width - 16px;
                 height: self.width;
-                border-radius: 4px;
+                border-radius: Theme.corner(4px);
                 clip: true;
                 background: Theme.n-2a2a2d;
                 if t.has-cover: Image {
@@ -503,7 +472,7 @@ component NoteButton inherits Rectangle {
     width: word.preferred-width + 16px;
     height: 26px;
     y: 5px;
-    border-radius: 13px;
+    border-radius: Theme.corner(13px);
     background: nta.has-hover ? Theme.accent.transparentize(0.75) : transparent;
     word := Text {
         text: root.text;
@@ -778,7 +747,7 @@ export component TrackList inherits Rectangle {
                 VerticalLayout {
                     for name[i] in ColumnUi.all: Rectangle {
                         height: 26px;
-                        border-radius: 4px;
+                        border-radius: Theme.corner(4px);
                         background: cta.has-hover ? Theme.n-38373d : transparent;
                         Text { x: 10px; width: 18px; text: i < ColumnUi.all-shown.length && ColumnUi.all-shown[i] ? "✓" : ""; color: Theme.lilac-text; font-size: 13px; vertical-alignment: center; }
                         Text { x: 30px; text: name; color: name == "Title" ? Theme.text-dim : Theme.text; font-size: 13px; vertical-alignment: center; }
@@ -999,20 +968,15 @@ export component TrackList inherits Rectangle {
                         property <bool> lit: search-text != "" || FilterUi.any-active;
                         width: 28px;
                         height: 28px;
-                        border-radius: 14px;
+                        border-radius: Theme.corner(14px);
                         border-width: 1.5px;
                         background: FilterUi.shown && !results ? Theme.n-ffffff14 : transparent;
                         border-color: lit ? Theme.accent : (fta.has-hover ? Theme.text-dim : Theme.border);
-                        Path {
+                        Image {
                             width: 16px;
                             height: 16px;
-                            viewbox-width: 20;
-                            viewbox-height: 20;
-                            stroke: lit ? Theme.accent : Theme.text-dim;
-                            stroke-width: 2.2px;
-                            stroke-line-cap: round;
-                            fill: transparent;
-                            commands: "M 4 5.5 L 16 5.5 M 6.5 10 L 13.5 10 M 9 14.5 L 11 14.5";
+                            source: Icons.filter;
+                            colorize: lit ? Theme.accent : Theme.text-dim;
                         }
                         fta := TouchArea {
                             mouse-cursor: pointer;
@@ -1071,13 +1035,12 @@ export component TrackList inherits Rectangle {
                 }
             }
             // Every column keeps its width; spare room stays at the end,
-            // and right-click (or Control-click) there opens the menu too.
+            // and right-click there opens the menu too.
             Rectangle {
                 horizontal-stretch: 1;
                 TouchArea {
                     pointer-event(e) => {
-                        if e.kind == PointerEventKind.down && (e.button == PointerEventButton.right
-                                || (e.button == PointerEventButton.left && (e.modifiers.control || e.modifiers.meta))) {
+                        if e.kind == PointerEventKind.down && e.button == PointerEventButton.right {
                             column-menu-x = self.absolute-position.x - header.absolute-position.x + self.mouse-x + lv.content-x;
                             column-menu.show();
                         }
@@ -1109,7 +1072,7 @@ export component TrackList inherits Rectangle {
                 width: list-width;
                 height: row-height;
                 property <bool> selected: LibraryEdit.picks[i];
-                border-radius: 4px;
+                border-radius: Theme.corner(4px);
                 // Rows alternate darker and lighter.
                 background: selected ? (focused ? Theme.selection : Theme.selection-idle) : rta.has-hover ? Theme.n-2a2a2e : r.has-color && ColumnUi.color-mode == 2 ? (mod(i, 2) == 1 ? Theme.row-alt : Theme.row).mix(r.color, 0.86) : mod(i, 2) == 1 ? Theme.row-alt : Theme.row;
                 DragArea {
@@ -1179,7 +1142,7 @@ export component TrackList inherits Rectangle {
                     x: 0px;
                     width: 3px;
                     height: parent.height - 8px;
-                    border-radius: 1.5px;
+                    border-radius: Theme.corner(1.5px);
                     background: r.color;
                 }
                 HorizontalLayout {
@@ -1193,7 +1156,7 @@ export component TrackList inherits Rectangle {
                         Rectangle {
                             width: w-art;
                             height: w-art;
-                            border-radius: 3px;
+                            border-radius: Theme.corner(3px);
                             clip: true;
                             background: Theme.n-2a2a2e;
                             if !r.has-cover: Text { text: "♪"; color: Theme.text-dim; font-size: 12px * ListText.scale; }
@@ -1206,7 +1169,7 @@ export component TrackList inherits Rectangle {
                         if r.analysing > 0 && r.deck < 0 && !r.missing: Rectangle {
                             width: 7px;
                             height: 7px;
-                            border-radius: 3.5px;
+                            border-radius: Theme.corner(3.5px);
                             background: r.analysing == 2 ? (selected ? Theme.on-row-selection : Theme.lilac) : Theme.text-dim;
                             opacity: r.analysing == 2 ? 0.35 + 0.65 * abs(sin(animation-tick() / 1ms * 0.25deg)) : 0.6;
                         }
@@ -1222,7 +1185,7 @@ export component TrackList inherits Rectangle {
                         if !r.available && r.action == "" && (StoreUi.source == 8 || StoreUi.source == 11): Rectangle {
                             width: 18px;
                             height: 18px;
-                            border-radius: 9px;
+                            border-radius: Theme.corner(9px);
                             background: pta.has-hover ? (StoreUi.source == 8 ? Theme.f-ff5500 : Theme.f-5000ff) : Theme.n-ffffff20;
                             Text { text: "▶"; color: Theme.f-ffffff; font-size: 9px; x: 6px; }
                             pta := TouchArea { mouse-cursor: pointer; clicked => { current = i; activate(i); } }
@@ -1230,7 +1193,7 @@ export component TrackList inherits Rectangle {
                         if !r.available && r.action == "" && StoreUi.source != 8 && StoreUi.source != 11: Rectangle {
                             width: 10px;
                             height: 10px;
-                            border-radius: 5px;
+                            border-radius: Theme.corner(5px);
                             border-width: 1.5px;
                             border-color: Theme.f-1ed760;
                         }
@@ -1252,7 +1215,7 @@ export component TrackList inherits Rectangle {
                         if r.deck >= 0: Rectangle {
                             width: 16px;
                             height: 16px;
-                            border-radius: 4px;
+                            border-radius: Theme.corner(4px);
                             background: selected ? Theme.s-00000040 : Theme.deck-color(r.deck);
                             Text { text: r.deck + 1; color: Theme.f-ffffff; font-size: 10px; font-weight: 700; }
                         }
@@ -1265,7 +1228,7 @@ export component TrackList inherits Rectangle {
                             Rectangle {
                                 height: 20px;
                                 width: 54px;
-                                border-radius: 10px;
+                                border-radius: Theme.corner(10px);
                                 background: ata.has-hover ? Theme.accent.brighter(0.15) : Theme.accent;
                                 Text { text: r.action; color: Theme.f-000000; font-size: 11px; font-weight: 700; }
                                 ata := TouchArea { mouse-cursor: pointer; clicked => { current = i; activate(i); } }
@@ -1320,7 +1283,7 @@ export component TrackList inherits Rectangle {
                             x: (parent.width - self.width) / 2;
                             width: 10px;
                             height: 10px;
-                            border-radius: 5px;
+                            border-radius: Theme.corner(5px);
                             background: r.color;
                             border-width: selected ? 1.5px : 0px;
                             border-color: Theme.on-row-selection;
@@ -1330,13 +1293,13 @@ export component TrackList inherits Rectangle {
                             y: (parent.height - self.height) / 2;
                             width: 100%;
                             height: 6px;
-                            border-radius: 3px;
+                            border-radius: Theme.corner(3px);
                             background: Theme.n-36363b;
                             Rectangle {
                                 x: 0;
                                 width: r.fetch-failed ? parent.width : parent.width * max(0.04, r.fetch);
                                 height: parent.height;
-                                border-radius: 3px;
+                                border-radius: Theme.corner(3px);
                                 background: r.fetch-failed ? Theme.c-ff9f0a : selected ? Theme.on-row-selection : Theme.lilac;
                                 opacity: r.fetch-failed || r.fetch > 0 ? 1 : 0.4 + 0.6 * abs(sin(animation-tick() / 1ms * 0.25deg));
                             }
@@ -1438,7 +1401,7 @@ export component TrackList inherits Rectangle {
             DragAction.copy
         }
         Rectangle {
-            border-radius: 4px;
+            border-radius: Theme.corner(4px);
             border-width: list-drop.has-drag && reorder-at < 0 ? 2px : 0px;
             border-color: Theme.accent;
         }
@@ -1459,7 +1422,7 @@ export component TrackList inherits Rectangle {
         y: parent.height - self.height - 14px;
         width: min(parent.width - 24px, note-row.preferred-width + 8px);
         height: 36px;
-        border-radius: 18px;
+        border-radius: Theme.corner(18px);
         background: Theme.n-2a2a2d;
         border-width: 1px;
         border-color: Theme.border;
@@ -1506,7 +1469,7 @@ export component TrackList inherits Rectangle {
         width: max(search-row.search-w, 280px);
         height: suggestions.preferred-height + 12px;
         background: Theme.n-232326;
-        border-radius: 8px;
+        border-radius: Theme.corner(8px);
         border-width: 1px;
         border-color: Theme.border;
         drop-shadow-blur: 16px;

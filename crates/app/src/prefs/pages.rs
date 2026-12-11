@@ -312,6 +312,7 @@ impl Prefs {
                 }
                 items
             }
+            VINYL => self.vinyl_items(),
             LIBRARY => self.library_page(tab),
             ANALYSIS => {
                 let (lo, hi) = bpm_range();
@@ -379,6 +380,7 @@ impl Prefs {
                     },
                 ]
                 .into_iter()
+                .chain(self.analysis_cache.items())
                 .chain(self.stems_items())
                 .collect()
             }
@@ -596,8 +598,8 @@ impl Prefs {
                                     "smart_cues_bank",
                                     SEGMENTED,
                                     "Bank",
-                                    "Bank B keeps pads 1-8 for your own cues. In Bank A, a pad \
-                                     with your own cue keeps it.",
+                                    "Bank B keeps pads 1-8 for your own cues. A pad with your \
+                                     own cue keeps it, unless Hide own cues is on.",
                                 )
                             },
                             PrefItem {
@@ -612,6 +614,14 @@ impl Prefs {
                                     "How many of the eight to place, from Start on.",
                                 )
                             },
+                            switch(
+                                "smart_cues_hide",
+                                "Hide own cues",
+                                "Smart cues take every pad of their bank. Your own cues there \
+                                 come back when Smart Cues are off, and become memory cues if \
+                                 you keep the Smart cues.",
+                                settings::flag("smart_cues_hide", false),
+                            ),
                         ]);
                     }
                 }
@@ -688,6 +698,26 @@ impl Prefs {
                             settings::flag(crate::wave_look::GAIN_KEY, true),
                         ),
                     ]);
+                    {
+                        use crate::wave_quality as wq;
+                        items.push(PrefItem {
+                            choices: strings(&wq::LABELS),
+                            chosen: wq::choice() as i32,
+                            ..item(
+                                wq::KEY,
+                                SEGMENTED,
+                                "Quality",
+                                &format!(
+                                    "Low draws less, for computers that stutter: no close-up \
+                                     wave or white attacks, the large waveforms at standard \
+                                     resolution and at most 60 frames a second. Auto switches \
+                                     to Low when frames come too slowly while a deck first \
+                                     plays. {}",
+                                    wq::auto_note()
+                                ),
+                            )
+                        });
+                    }
                 }
                 if shows(1) {
                     let on = app.global::<crate::WaveLook>().get_phrases() > 0;
@@ -732,7 +762,8 @@ impl Prefs {
                         ACCENT,
                         "Accent color",
                         "The color of lit buttons, selected rows and highlights, in Dark \
-                         and Light. + picks any color; the last one you picked stays in \
+                         and Light. Skin's accent uses the color the skin in use comes \
+                         with; + picks any color, and the last one you picked stays in \
                          the row.",
                     ));
                     items.extend([PrefItem {
@@ -747,6 +778,16 @@ impl Prefs {
                              uses the largest that fits.",
                         )
                     }]);
+                }
+                if shows(SKINS_TAB) {
+                    items.push(item(
+                        "skins",
+                        SKINS,
+                        "Skins",
+                        "The skin in use and the skins you have. A skin can change colors, \
+                         icons, the font, control faces and the layout; Theme's \
+                         appearance, accent and scale stay yours.",
+                    ));
                 }
                 if shows(2) {
                     items.extend([PrefItem {

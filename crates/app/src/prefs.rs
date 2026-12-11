@@ -6,6 +6,7 @@
 //! a new setting in one section touches only that file. The rest of a
 //! section, still here, moves out as it's next changed.
 
+mod analysis_cache;
 mod audio;
 mod backups;
 mod broadcasting;
@@ -21,7 +22,9 @@ mod privacy;
 mod sources;
 mod storage;
 mod tags;
+mod vinyl;
 
+pub(crate) use analysis_cache::apply_analysis_cache_settings;
 use broadcasting::{
     air_ceiling_item, lastfm_items, loudness_target_item, scrobble_items, station_field,
 };
@@ -50,7 +53,7 @@ use opendj_engine::{
 use opendj_engine::{DeviceScan, GridMode};
 use opendj_library::query;
 use opendj_plugins::source::DOWNLOAD_FOLDER;
-use opendj_plugins::{LibraryImport, Plugin, SettingKind};
+use opendj_plugins::{CueRule, GridRule, ImportPart, LibraryImport, Plugin, SettingKind};
 use serde_json::json;
 use slint::{ComponentHandle, ModelRc, SharedString, VecModel};
 
@@ -74,6 +77,11 @@ const APPEARANCE_TABS: [&str; 5] = ["Waveform", "Phrases", "Decks", "Library", "
 /// The Appearance part's Theme tab: Light or Dark, the accent color and
 /// the interface scale.
 const THEME_TAB: usize = 5;
+/// The Appearance part's Skins tab, after Theme: the skin in use, the
+/// DJ's skins and Get more skins.
+const SKINS_TAB: usize = 6;
+/// Settings › Appearance › Skins as a page tab, for opening it from elsewhere.
+pub const SKINS_PAGE_TAB: i32 = 1;
 const CONTROLLERS: i32 = 4;
 const KEYBOARD: i32 = 5;
 const LIBRARY: i32 = 6;
@@ -83,9 +91,6 @@ const IMPORT_TAB: usize = 3;
 const HEALTH_TAB: usize = 4;
 /// The library part's Storage tab: the storage bar and backups.
 const STORAGE_TAB: usize = 5;
-/// Other DJ apps whose libraries openDJ can't bring in yet, listed on the
-/// Import tab so the DJ sees what's coming.
-const COMING_IMPORTS: [(&str, &str); 1] = [("Serato DJ", "Tracks, cues, loops and crates.")];
 const ANALYSIS: i32 = 7;
 /// Where music comes from: the rail's sources, their sign-ins, download
 /// folders and the cache they share.
@@ -106,15 +111,19 @@ const PRIVACY: i32 = 12;
 const INSTRUMENTS: i32 = 13;
 /// The media keys, shown on Controllers › Keyboard.
 const MEDIA_KEYS: i32 = 14;
+/// Timecode vinyl (DVS), on Settings › Audio › Vinyl.
+const VINYL: i32 = 15;
 /// How many parts there are.
-const PARTS: i32 = 15;
+const PARTS: i32 = 16;
 
 // Settings' pages, in the order of the sidebar (PAGE_NAMES).
 /// Settings › Audio, for opening it from elsewhere.
 pub const AUDIO_PAGE: i32 = 0;
 const DECKS_PAGE: i32 = 1;
 const MIXER_PAGE: i32 = 2;
-const APPEARANCE_PAGE: i32 = 3;
+/// Settings › Appearance, for opening it from elsewhere (Theme is its
+/// first tab).
+pub const APPEARANCE_PAGE: i32 = 3;
 /// Settings › Library, for opening it from elsewhere.
 pub const LIBRARY_PAGE: i32 = 4;
 /// Settings › Sources, for opening it from elsewhere.
@@ -149,11 +158,16 @@ const PAGE_GROUPS: [&str; 9] = ["Play", "", "", "", "Music", "", "Gear", "", " "
 pub const STAGES_TAB: usize = 0;
 /// Audio › Broadcast.
 const BROADCAST_TAB: usize = 3;
+/// Audio › Vinyl, after Broadcast (neither is in openDJ Lite).
+pub const VINYL_TAB: usize = 4;
 
 /// Whether this build has part `p`: openDJ Lite has no Sources, scrobbling,
-/// Plugins or Broadcast.
+/// Broadcast or timecode vinyl, and Plugins only when built with `lite-au`.
 fn part_offered(p: i32) -> bool {
-    !crate::edition::LITE || !matches!(p, SOURCES | PLAYER | AUDIO_PLUGINS | BROADCAST)
+    if p == AUDIO_PLUGINS {
+        return crate::edition::PLUGINS;
+    }
+    !crate::edition::LITE || !matches!(p, SOURCES | PLAYER | BROADCAST | VINYL)
 }
 
 /// A page's tabs, each with the parts it shows and the part's own tab. A
@@ -169,15 +183,19 @@ fn page_tabs(page: i32) -> Vec<(&'static str, Vec<(i32, usize)>)> {
         ],
         MIXER_PAGE => vec![("", vec![(MIXER, 0)])],
         // The decks' header joins the decks' looks.
-        APPEARANCE_PAGE => std::iter::once(("Theme", vec![(LAYOUTS, THEME_TAB)]))
-            .chain(APPEARANCE_TABS.iter().enumerate().map(|(t, &name)| {
-                let mut parts = vec![(LAYOUTS, t)];
-                if t == 2 {
-                    parts.push((DECKS, 2));
-                }
-                (name, parts)
-            }))
-            .collect(),
+        APPEARANCE_PAGE => [
+            ("Theme", vec![(LAYOUTS, THEME_TAB)]),
+            ("Skins", vec![(LAYOUTS, SKINS_TAB)]),
+        ]
+        .into_iter()
+        .chain(APPEARANCE_TABS.iter().enumerate().map(|(t, &name)| {
+            let mut parts = vec![(LAYOUTS, t)];
+            if t == 2 {
+                parts.push((DECKS, 2));
+            }
+            (name, parts)
+        }))
+        .collect(),
         LIBRARY_PAGE => vec![
             ("General", vec![(LIBRARY, 0), (LIBRARY, 1)]),
             ("Analysis", vec![(ANALYSIS, 0)]),
@@ -192,6 +210,7 @@ fn page_tabs(page: i32) -> Vec<(&'static str, Vec<(i32, usize)>)> {
             ("Recording", vec![(AUDIO, 1)]),
             ("Room EQ", vec![(AUDIO, 2)]),
             ("Broadcast", vec![(BROADCAST, 0), (BROADCAST, 1)]),
+            ("Vinyl", vec![(VINYL, 0)]),
         ],
         CONTROLLERS_PAGE => vec![
             ("Controllers", vec![(CONTROLLERS, 0)]),
@@ -258,8 +277,8 @@ const NOTE: i32 = 6;
 const HEADING: i32 = 7;
 const SEGMENTED: i32 = 8;
 const TEXT: i32 = 9;
-/// A controller: its mapping menu, with Edit (when `action` is set) and
-/// Remove beside it.
+/// A controller: its name, a green light and Connected (or what stops
+/// it) and Configure (`value` its label), pressing id + "#configure".
 const CONTROLLER: i32 = 10;
 const SHORTCUT: i32 = 11;
 /// A tick box, indented by `chosen`; `value` "some" shows a folder partly
@@ -295,6 +314,8 @@ const ROOM_EQ: i32 = 24;
 /// The accent color's swatches and picker (see accent.slint); picks go
 /// straight to appearance.rs through AccentUi.
 const ACCENT: i32 = 25;
+/// The skins for each appearance and the Skins folder (skins.slint).
+const SKINS: i32 = 26;
 /// The Manage menu's clean-ups, in its order.
 const STORAGE_ACTIONS: [&str; 5] = [
     "Clear analysis cache…",
@@ -411,6 +432,7 @@ pub fn apply_saved(registry: &ControlRegistry) {
         f(settings::flag("head_split", false)),
     );
     set("[Master]", "deck_tap", settings::number("deck_tap", 1.0));
+    set("[VinylControl]", "gain", vinyl::boost_saved());
     // An Auxiliary input taken away since falls back to the mix.
     let source = settings::number("record_source", 0.0) as u8;
     let source = if record_sources(&settings::audio_setup(), &settings::mixer_names())
@@ -461,6 +483,7 @@ pub fn apply_saved(registry: &ControlRegistry) {
     analysis::set_bpm_range(lo, hi);
     key::set_detector(key_detector());
     beatthis::set_enabled(settings::flag("neural_beats", true));
+    apply_analysis_cache_settings();
     opendj_engine::gridfit::set_default_mode(grid_mode());
     separation::set_on_load(settings::flag("stems_on_load", true));
     separation::set_hq_auto(settings::flag("hq_stems_auto", true));
@@ -723,6 +746,7 @@ pub struct Prefs {
     storage_pending: Option<usize>,
     /// What the last clean-up freed.
     storage_note: String,
+    analysis_cache: analysis_cache::AnalysisCache,
     /// What the last Back up now or Restore did, shown on its row.
     backup_note: String,
     /// Back up now runs on its own thread; its outcome comes back here.
@@ -743,6 +767,8 @@ pub struct Prefs {
     /// pressed and the pick row shows; the instrument whose Remove was
     /// pressed, waiting for a second press.
     open_instrument: Option<String>,
+    /// The controller whose settings show under its row (its Configure).
+    open_controller: Option<String>,
     adding_instrument: bool,
     removing_instrument: Option<String>,
     /// The MIDI ports as last shown there (see
@@ -779,6 +805,8 @@ pub struct Prefs {
     wizard: Option<WizardState>,
     /// The import whose Remove was pressed once, waiting for a second press.
     removing: Option<String>,
+    /// The app whose import options are open on Settings › Library › Import.
+    open_import: Option<String>,
     /// What the last change of a shortcut's key did, shown on the page.
     shortcut_note: String,
     /// What Add mapping from file did last (Settings › Controllers).
@@ -801,6 +829,12 @@ pub struct Prefs {
     station_notes: std::collections::HashMap<String, String>,
     tested_tx: Sender<(String, String)>,
     tested_rx: Receiver<(String, String)>,
+    /// The deck Settings › Audio › Vinyl shows (0 to 3).
+    vinyl_deck: usize,
+    /// What went wrong setting that deck's vinyl up, if anything.
+    vinyl_note: String,
+    /// Each deck's `vinylcontrol_status` as last shown.
+    vinyl_shown: [f64; NUM_DECKS],
 }
 
 /// One inputs-table row's menus: its role, the devices ("" for None), and
@@ -811,6 +845,9 @@ type InputMenu = (InputRole, Vec<String>, Vec<(u16, bool)>);
 pub struct InputHooks {
     pub changed: Box<dyn Fn()>,
     pub status: Box<dyn Fn() -> Vec<String>>,
+    /// Sets deck N's timecode vinyl up again as saved (see
+    /// [`crate::vinyl::apply_deck`]).
+    pub vinyl: Box<dyn Fn(usize) -> Result<(), String>>,
 }
 
 impl Prefs {
@@ -873,6 +910,7 @@ impl Prefs {
             removing_tag: None,
             storage_pending: None,
             storage_note: String::new(),
+            analysis_cache: analysis_cache::AnalysisCache::default(),
             backup_note: String::new(),
             backup_tx,
             backup_rx,
@@ -883,6 +921,7 @@ impl Prefs {
             behind_services,
             open_source: None,
             open_instrument: None,
+            open_controller: None,
             adding_instrument: false,
             removing_instrument: None,
             instrument_ports: 0,
@@ -898,6 +937,7 @@ impl Prefs {
             aux_added: 0,
             wizard: None,
             removing: None,
+            open_import: None,
             shortcut_note: String::new(),
             mapping_note: String::new(),
             audio_plugins,
@@ -909,6 +949,9 @@ impl Prefs {
             station_notes: Default::default(),
             tested_tx,
             tested_rx,
+            vinyl_deck: 0,
+            vinyl_note: String::new(),
+            vinyl_shown: [0.0; NUM_DECKS],
         }));
         let p = prefs.clone();
         g.on_changed(move || p.borrow_mut().shown());
@@ -1002,6 +1045,10 @@ impl Prefs {
                 self.refresh();
             }
         }
+        if self.analysis_cache.poll() {
+            self.refresh();
+        }
+        self.vinyl_poll();
         let mut tested = crate::storage::take_fresh() | crate::lastfm::take_fresh();
         while let Ok((id, note)) = self.tested_rx.try_recv() {
             self.station_notes.insert(id, note);
@@ -1564,53 +1611,6 @@ fn folder_list(
     }
 }
 
-/// A small outline of a controller for its row on Settings › Controllers,
-/// as Path commands in a 100 × 60 box: its picture's panels and controls
-/// when openDJ has one for the mapping, else a generic two-deck shape.
-fn controller_outline(mapping_file: Option<&str>) -> String {
-    use std::fmt::Write;
-    let Some(layout) = mapping_file.and_then(opendj_controllers::layout::Layout::for_file) else {
-        return "M 6 10 L 94 10 L 94 50 L 6 50 Z M 20 18 A 12 12 0 1 1 19.99 18 Z \
-                M 80 18 A 12 12 0 1 1 79.99 18 Z M 46 18 L 46 42 M 54 18 L 54 42"
-            .to_string();
-    };
-    let (w, h) = (layout.width.max(1.0), layout.height.max(1.0));
-    let scale = (100.0 / w).min(60.0 / h);
-    let (ox, oy) = ((100.0 - w * scale) / 2.0, (60.0 - h * scale) / 2.0);
-    let mut out = String::new();
-    let rect = |out: &mut String, x: f32, y: f32, rw: f32, rh: f32| {
-        let (x0, y0) = (ox + x * scale, oy + y * scale);
-        let (x1, y1) = (x0 + rw * scale, y0 + rh * scale);
-        let _ = write!(
-            out,
-            "M {x0:.1} {y0:.1} L {x1:.1} {y0:.1} L {x1:.1} {y1:.1} L {x0:.1} {y1:.1} Z "
-        );
-    };
-    for p in &layout.panels {
-        rect(&mut out, p[0], p[1], p[2], p[3]);
-    }
-    for p in &layout.parts {
-        if p.round {
-            let r = p.w.min(p.h) * scale / 2.0;
-            let (cx, cy) = (
-                ox + (p.x + p.w / 2.0) * scale,
-                oy + (p.y + p.h / 2.0) * scale,
-            );
-            let _ = write!(
-                out,
-                "M {:.1} {:.1} A {r:.1} {r:.1} 0 1 1 {:.1} {:.1} Z ",
-                cx,
-                cy - r,
-                cx - 0.01,
-                cy - r
-            );
-        } else {
-            rect(&mut out, p.x, p.y, p.w, p.h);
-        }
-    }
-    out.trim_end().to_string()
-}
-
 /// What an imported library is called in its list: the folder its file is
 /// in, as the app's own folder ("VirtualDJ"), or the file's name.
 fn library_name(p: &Path) -> String {
@@ -1857,7 +1857,7 @@ fn open_dialog(prompt: &str, folder: bool, picked: impl FnOnce(PathBuf) + Send +
 
 /// The path picked in the system's dialog, or `None` if it was cancelled.
 #[cfg(windows)]
-fn system_dialog(prompt: &str, folder: bool) -> Option<PathBuf> {
+pub(crate) fn system_dialog(prompt: &str, folder: bool) -> Option<PathBuf> {
     let dialog = rfd::FileDialog::new().set_title(prompt);
     if folder {
         dialog.pick_folder()
@@ -1868,7 +1868,7 @@ fn system_dialog(prompt: &str, folder: bool) -> Option<PathBuf> {
 
 /// The path picked in the system's dialog, or `None` if it was cancelled.
 #[cfg(not(windows))]
-fn system_dialog(prompt: &str, folder: bool) -> Option<PathBuf> {
+pub(crate) fn system_dialog(prompt: &str, folder: bool) -> Option<PathBuf> {
     let output = if cfg!(target_os = "macos") {
         let what = if folder { "folder" } else { "file" };
         std::process::Command::new("osascript")

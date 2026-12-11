@@ -2,12 +2,15 @@
 // their side column and settings, and the loop controls.
 import { SamplerPanel } from "sampler.slint";
 import { Theme } from "theme.slint";
-import { ControlButton, Controls, HoverTip, Switch } from "controls.slint";
+import { ControlButton, Controls, HoverTip, Switch, TipWatch } from "controls.slint";
 import { TourMark } from "tourmark.slint";
 import { MapMark } from "mapmark.slint";
 import { ListRow, SectionTitle, SegmentBar, StepperPill, SwitchPill, TitledList } from "pills.slint";
-import { DeckActions, DeckInfo } from "deck_state.slint";
+import { CueNames, DeckActions, DeckInfo } from "deck_state.slint";
 import { PadTab } from "deck_widgets.slint";
+import { InstrumentsUi } from "instruments.slint";
+import { Icons } from "icons.slint";
+import { LayoutStyle } from "layout_bands.slint";
 
 struct Pad {
     key: string,
@@ -20,13 +23,13 @@ struct Pad {
 // 6 to 9 for decks 1 to 4), turns it on and routes the unit to the deck;
 // letting go turns it off again.
 // A STEMS pad: a stem (1 to 5), or one of StemPads.
-struct StemPadSpec {
+export struct StemPadSpec {
     stem: int,
     text: string,
     tint: color,
 }
 
-struct PadEffect {
+export struct PadEffect {
     // loaded_effect: 1 Echo, 2 Reverb, 3 Filter, 4 Flanger, 5 Bitcrusher, 6 Phaser
     effect: int,
     // Where the effect's meta knob sits while held.
@@ -48,43 +51,49 @@ component PadFace inherits Rectangle {
     in property <bool> pressed;
     // In the 2-Deck deck's flush block: square, the block's lines between.
     in property <bool> flush;
+    // Solid in its colour (a layout's pad bars) while set.
+    in property <bool> bar;
+    property <bool> solid: bar && !empty && !off;
     property <bool> narrow: root.width < 72px;
     border-radius: flush ? 0px : Theme.pad-radius;
-    property <color> fill: pressed && !empty && !off ? Theme.control-pressed
+    property <color> fill: solid ? (pressed ? tint.darker(0.25) : lit || hover ? tint.brighter(0.15) : tint)
+        : pressed && !empty && !off ? Theme.control-pressed
         : lit ? Theme.pad-fill-lit
         : empty || off ? Theme.pad-fill-empty
         : hover ? Theme.pad-fill-hover : Theme.pad-fill;
     // Flush: lit from above like the knobs (a pressed pad sits flat).
-    background: flush && !(pressed && !empty && !off) ? @linear-gradient(180deg, fill.brighter(0.2 * Theme.depth) 0%, fill.darker(0.08 * Theme.depth) 100%) : fill;
-    if flush && !(pressed && !empty && !off): Rectangle { y: 0px; height: 1px; background: Theme.key-hi; }
+    background: flush && !solid && !(pressed && !empty && !off) ? @linear-gradient(180deg, fill.brighter(0.2 * Theme.depth) 0%, fill.darker(0.08 * Theme.depth) 100%) : fill;
+    if flush && !solid && !(pressed && !empty && !off): Rectangle { y: 0px; height: 1px; background: Theme.key-hi; }
     property <length> margin: root.narrow ? 7px : 10px;
     // The name and the line, 24 px together, centred.
     Text {
         x: root.margin;
-        y: (root.height - 24px) / 2;
+        y: root.solid ? (root.height - 15px) / 2 : (root.height - 24px) / 2;
         width: root.width - 2 * root.margin;
         height: 15px;
         text: root.empty ? "" : root.text;
-        color: root.off ? Theme.text-dim.with-alpha(0.5) : root.lit || root.hover ? Theme.text : Theme.pad-text;
+        // On a bar: white on a dark colour, dark on a light one (as the
+        // Stems bar's buttons).
+        color: root.solid ? (root.tint.to-hsv().value < 0.7 ? Theme.n-ffffff : Theme.f-000000.with-alpha(0.82)) : root.off ? Theme.text-dim.with-alpha(0.5) : root.lit || root.hover ? Theme.text : Theme.pad-text;
         font-size: root.narrow ? 11px : 12px;
         font-weight: root.lit ? 600 : 500;
         horizontal-alignment: center;
         vertical-alignment: center;
         overflow: elide;
     }
-    Rectangle {
+    if !root.solid: Rectangle {
         x: root.margin;
         y: (root.height - 24px) / 2 + 21px;
         width: root.width - 2 * root.margin;
         height: 3px;
-        border-radius: 1.5px;
+        border-radius: Theme.corner(1.5px);
         background: root.empty ? Theme.pad-line-empty : root.off ? root.tint.with-alpha(0.25) : root.lit ? root.tint : root.tint.with-alpha(0.85);
         drop-shadow-blur: root.lit ? 8px : 0px;
         drop-shadow-color: root.tint;
     }
 }
 
-component PadFxButton inherits PadFace {
+export component PadFxButton inherits PadFace {
     in property <int> deck;
     in property <PadEffect> fx;
     property <string> unit: "[EffectRack1_EffectUnit" + (deck + 6) + "]";
@@ -123,13 +132,13 @@ component PadFxButton inherits PadFace {
 }
 
 // A line in the menu of pad panels.
-component PanelMenuItem inherits Rectangle {
+export component PanelMenuItem inherits Rectangle {
     in property <string> text;
     in property <bool> current;
     callback picked();
     height: 24px;
     background: ta.has-hover ? Theme.n-38373d : current ? Theme.n-313036 : transparent;
-    border-radius: 6px;
+    border-radius: Theme.corner(6px);
     Text {
         x: 10px;
         text: root.text;
@@ -161,7 +170,7 @@ export global StemPads {
 // mutes it, so its tail rings on; a second press brings it back dry.
 // The levels are on the mixer's knobs in stems mode. Right-click for
 // high-quality stems.
-component StemPad inherits PadFace {
+export component StemPad inherits PadFace {
     in property <int> deck;
     in property <DeckInfo> info;
     // 1 to 5 for a stem ([ChannelN_StemM]), else one of STEM-PAD-*.
@@ -391,6 +400,8 @@ export component PadCell inherits PadFace {
 // DDJ-FLX4's KEY SHIFT pads do.
 component KeyPad inherits PadFace {
     in property <string> group;
+    // The instrument KEYBOARD pads play: the deck's own, else the first.
+    in property <string> instrument-group: "[Instrument1]";
     in property <bool> keyboard;
     // The pad's number, 1 to 8, for keyboard_N_activate.
     in property <int> number;
@@ -399,8 +410,8 @@ component KeyPad inherits PadFace {
     property <int> pitch-index: Controls.resolve(group, "pitch_adjust");
     property <int> press-index: Controls.resolve(group, "keyboard_" + number + "_activate");
     // KEYBOARD pads play the Instrument input instead while it asks for them.
-    property <bool> instrument: keyboard && Controls.value(Controls.resolve("[Instrument1]", "keyboard_pads"), Controls.tick) > 0;
-    property <int> octave: Controls.value(Controls.resolve("[Instrument1]", "octave"), Controls.tick);
+    property <bool> instrument: keyboard && Controls.value(Controls.resolve(instrument-group, "keyboard_pads"), Controls.tick) > 0;
+    property <int> octave: Controls.value(Controls.resolve(instrument-group, "octave"), Controls.tick);
     lit: !instrument && abs(Controls.value(pitch-index, Controls.tick) - semitones) < 0.01;
     hover: touch.has-hover;
     pressed: touch.pressed;
@@ -428,29 +439,40 @@ component KeyPad inherits PadFace {
     }
 }
 
-// A hot cue: its time (a saved loop says Loop) over a line in its
+// A hot cue: its name, else its time (a saved loop says Loop), over a line in its
 // color, or only a dark line while it isn't set (pressing sets it).
-// Shift + press deletes a set cue, as on controllers.
+// Shift + press deletes a set cue, as on controllers; right-click names it.
 export component HotcueCell inherits PadFace {
     in property <string> group;
     in property <int> number;
+    in property <int> deck;
+    property <string> name: CueNames.names[deck * 16 + number - 1];
     property <int> index: Controls.resolve(group, "hotcue_" + number + "_activate");
     property <int> clear-index: Controls.resolve(group, "hotcue_" + number + "_clear");
     // The press under way is deleting the cue rather than playing it.
     property <bool> clearing;
+    // Its name is being typed in (right-click a set pad).
+    property <bool> editing;
     property <bool> set: Controls.value(Controls.resolve(group, "hotcue_" + number + "_enabled"), Controls.tick) > 0;
     property <float> seconds: Controls.value(Controls.resolve(group, "hotcue_" + number + "_position"), Controls.tick);
     // A saved loop (hotcue type 4, as in Mixxx).
     property <bool> is-loop: Controls.value(Controls.resolve(group, "hotcue_" + number + "_type"), Controls.tick) == 4;
     property <int> minutes: floor(seconds / 60);
     property <int> secs: floor(mod(seconds, 60));
-    text: (is-loop ? "Loop " : "") + minutes + ":" + (secs < 10 ? "0" : "") + secs;
+    // Its name when it has one, else its time (unless the layout hides
+    // times).
+    text: name != "" ? name : !LayoutStyle.pad-times ? "" : (is-loop ? "Loop " : "") + minutes + ":" + (secs < 10 ? "0" : "") + secs;
+    bar: LayoutStyle.pads == 1;
     empty: !set;
     lit: set && touch.pressed;
     hover: touch.has-hover;
     pressed: touch.pressed;
     touch := TouchArea {
         pointer-event(e) => {
+            if e.button == PointerEventButton.right && e.kind == PointerEventKind.down && set {
+                editing = true;
+                return;
+            }
             if e.button != PointerEventButton.left && e.kind != PointerEventKind.cancel {
                 return;
             }
@@ -475,6 +497,40 @@ export component HotcueCell inherits PadFace {
         }
     }
     MapMark { key: root.group + ",hotcue_" + root.number + "_activate"; }
+    if editing: Rectangle {
+        background: Theme.pad-fill-empty;
+        border-width: 1px;
+        border-color: Theme.lilac;
+        TextInput {
+            x: 6px;
+            width: parent.width - 12px;
+            text: root.name;
+            color: Theme.text;
+            font-size: 12px;
+            vertical-alignment: center;
+            single-line: true;
+            init => {
+                self.focus();
+                self.select-all();
+            }
+            accepted => {
+                CueNames.rename(root.deck, root.number - 1, self.text);
+                root.editing = false;
+            }
+            key-pressed(e) => {
+                if e.text == Key.Escape {
+                    root.editing = false;
+                    return accept;
+                }
+                reject
+            }
+            changed has-focus => {
+                if !self.has-focus {
+                    root.editing = false;
+                }
+            }
+        }
+    }
 }
 
 // One press-and-release part of a LoopStepper.
@@ -582,79 +638,42 @@ export component StemMixButtons inherits Rectangle {
             width: flat ? 36px : 43px;
             background: root.instrumental ? (ita.has-hover ? Theme.lit-fill-hover : Theme.lit-fill) : ita.has-hover && root.available ? Theme.pill-hover : transparent;
             property <color> ink: !root.available ? Theme.text-dim.with-alpha(0.4) : root.instrumental ? Theme.lilac-text : ita.has-hover ? Theme.text : Theme.pad-text;
-            Path {
+            Image {
                 width: 20px;
                 height: 16px;
-                viewbox-width: 20;
-                viewbox-height: 16;
-                stroke: parent.ink;
-                stroke-width: 1.4px;
-                commands: "M 8 12.5 V 3 L 16 1.5 V 11";
-            }
-            Path {
-                width: 20px;
-                height: 16px;
-                viewbox-width: 20;
-                viewbox-height: 16;
-                fill: parent.ink;
-                commands: "M 3.8 12.6 A 2.2 1.7 0 1 0 8.2 12.6 A 2.2 1.7 0 1 0 3.8 12.6 Z M 11.8 11.1 A 2.2 1.7 0 1 0 16.2 11.1 A 2.2 1.7 0 1 0 11.8 11.1 Z";
+                source: Icons.instrumental;
+                colorize: parent.ink;
             }
             ita := TouchArea {
                 mouse-cursor: root.available ? MouseCursor.pointer : MouseCursor.default;
-                changed has-hover => {
-                    if self.has-hover {
-                        HoverTip.title = "Instrumental";
-                        HoverTip.body = "";
-                        HoverTip.right-aligned = false;
-                        HoverTip.x = self.absolute-position.x;
-                        HoverTip.y = self.absolute-position.y + self.height + 4px;
-                        HoverTip.shown = true;
-                    } else {
-                        HoverTip.shown = false;
-                    }
-                }
                 clicked => {
                     if root.available {
                         root.set-all(root.instrumental, true);
                     }
                 }
             }
+            TipWatch { hovered: ita.has-hover; pressed: ita.pressed; title: "Instrumental"; }
         }
         Rectangle { width: 1px; background: root.flat ? Theme.key-bed : Theme.n-2c2c31; }
         // Acapella: a handheld mic.
         Rectangle {
             width: flat ? 36px : 43px;
             background: root.acapella ? (ata.has-hover ? Theme.lit-fill-hover : Theme.lit-fill) : ata.has-hover && root.available ? Theme.pill-hover : transparent;
-            Path {
+            Image {
                 width: 11.2px;
                 height: 16px;
-                viewbox-x: 55;
-                viewbox-y: 29;
-                viewbox-width: 292;
-                viewbox-height: 418;
-                fill: !root.available ? Theme.text-dim.with-alpha(0.4) : root.acapella ? Theme.lilac-text : ata.has-hover ? Theme.text : Theme.pad-text;
-                commands: "M126.476,423.486C116.043,438.306 110.307,455.88 85.479,441.537C72.012,433.758 57.241,427.355 59.16,412.466C59.99,406.031 81.343,367.014 109.738,308.618C142.791,240.64 144.136,241.381 177.249,173.371C178.555,170.691 192.747,141.541 194.305,140.234C196.49,138.401 225.977,157.53 243.662,167.196C246.639,168.823 278.045,185.989 280.225,188.686C281.966,190.839 278.441,192.701 257.543,225.528C243.596,247.436 149.773,388.282 140.362,402.409C134.593,411.069 134.765,411.074 128.891,419.762C128.417,420.462 128.565,420.462 128.06,421.207C127.935,421.391 127.942,421.376 126.476,423.486Z M215.298,55.316C218.275,52.353 237.349,33.366 262.483,32.301C285.841,31.311 289.681,34.308 295.62,36.157C339.211,49.724 358.6,105.113 338.519,141.51C323.191,169.293 308.365,174.036 292.516,180.55C285.048,183.62 284.206,181.588 257.625,166.284C253.153,163.71 201.913,134.208 201.733,134.098C191.852,128.063 194.703,98.685 194.737,98.525C198.918,78.755 200.988,71.698 215.298,55.316Z";
+                source: Icons.acapella;
+                colorize: !root.available ? Theme.text-dim.with-alpha(0.4) : root.acapella ? Theme.lilac-text : ata.has-hover ? Theme.text : Theme.pad-text;
             }
             ata := TouchArea {
                 mouse-cursor: root.available ? MouseCursor.pointer : MouseCursor.default;
-                changed has-hover => {
-                    if self.has-hover {
-                        HoverTip.title = "Acapella";
-                        HoverTip.body = "";
-                        HoverTip.right-aligned = false;
-                        HoverTip.x = self.absolute-position.x;
-                        HoverTip.y = self.absolute-position.y + self.height + 4px;
-                        HoverTip.shown = true;
-                    } else {
-                        HoverTip.shown = false;
-                    }
-                }
                 clicked => {
                     if root.available {
                         root.set-all(true, root.acapella);
                     }
                 }
             }
+            TipWatch { hovered: ata.has-hover; pressed: ata.pressed; title: "Acapella"; }
         }
     }
 }
@@ -914,6 +933,7 @@ component PadPage inherits VerticalLayout {
                     horizontal-stretch: 1;
                     for i in 4: HotcueCell {
                         group: group;
+                        deck: deck;
                         flush: root.flush;
                         number: cue-bank * 8 + row * 4 + i + 1;
                         tint: Theme.hotcues[cue-bank * 8 + row * 4 + i];
@@ -980,6 +1000,7 @@ component PadPage inherits VerticalLayout {
                     for i in 4: KeyPad {
                         flush: root.flush;
                         group: group;
+                        instrument-group: InstrumentsUi.group-of(max(0, InstrumentsUi.slot-of(InstrumentsUi.live(root.deck))));
                         keyboard: page == 7;
                         number: row * 4 + i + 1;
                         semitones: page == 7 ? keyboard-semitones[row * 4 + i] : key-shift[row * 4 + i];
@@ -1024,7 +1045,7 @@ component SlicerMenu inherits PopupWindow {
     close-policy: close-on-click-outside;
     Rectangle {
         background: Theme.pill-list;
-        border-radius: 9px;
+        border-radius: Theme.corner(9px);
         border-width: 1px;
         border-color: Theme.border;
         drop-shadow-blur: 14px;
@@ -1043,14 +1064,14 @@ component SlicerMenu inherits PopupWindow {
                 property <length> span: self.width - 16px;
                 // 0 to 3: the step shown (while dragging, where the finger is).
                 property <int> step: ta.pressed ? ta.drag-step : (repeat <= 0.125 ? 0 : repeat <= 0.25 ? 1 : repeat <= 0.5 ? 2 : 3);
-                Rectangle { x: 8px; y: 11px; width: track.span; height: 2px; border-radius: 1px; background: Theme.panel-raised.brighter(0.3); }
-                Rectangle { x: 8px; y: 11px; width: track.span * track.step / 3; height: 2px; border-radius: 1px; background: Theme.accent; }
+                Rectangle { x: 8px; y: 11px; width: track.span; height: 2px; border-radius: Theme.corner(1px); background: Theme.panel-raised.brighter(0.3); }
+                Rectangle { x: 8px; y: 11px; width: track.span * track.step / 3; height: 2px; border-radius: Theme.corner(1px); background: Theme.accent; }
                 for i in 4: Rectangle {
                     x: 8px + track.span * i / 3 - 2px;
                     y: 10px;
                     width: 4px;
                     height: 4px;
-                    border-radius: 2px;
+                    border-radius: Theme.corner(2px);
                     background: i <= track.step ? Theme.accent : Theme.panel-raised.brighter(0.5);
                 }
                 Rectangle {
@@ -1058,7 +1079,7 @@ component SlicerMenu inherits PopupWindow {
                     y: 6px;
                     width: 12px;
                     height: 12px;
-                    border-radius: 6px;
+                    border-radius: Theme.corner(6px);
                     background: Theme.accent;
                 }
                 ta := TouchArea {
@@ -1192,20 +1213,9 @@ component SideCell inherits Rectangle {
     ta := TouchArea {
         enabled: root.text != "";
         mouse-cursor: pointer;
-        changed has-hover => {
-            if self.has-hover && root.tip != "" {
-                HoverTip.title = root.tip;
-                HoverTip.body = "";
-                HoverTip.right-aligned = false;
-                HoverTip.x = self.absolute-position.x;
-                HoverTip.y = self.absolute-position.y + self.height + 4px;
-                HoverTip.shown = true;
-            } else {
-                HoverTip.shown = false;
-            }
-        }
         clicked => { root.clicked(); }
     }
+    TipWatch { hovered: ta.has-hover && root.text != ""; pressed: ta.pressed; title: root.tip; }
 }
 
 // The flush block's side column, on the pads' outer side: the corner over
@@ -1256,20 +1266,8 @@ component PadSideColumn inherits VerticalLayout {
             horizontal-alignment: center;
             vertical-alignment: center;
         }
-        TouchArea {
+        cta := TouchArea {
             mouse-cursor: pointer;
-            changed has-hover => {
-                if self.has-hover {
-                    HoverTip.title = fx-page ? "Hold" : "Quantize";
-                    HoverTip.body = fx-page ? "Pads latch on; press again to let go." : "Cues and loops land on the beat. ▾ for the grid.";
-                    HoverTip.right-aligned = false;
-                    HoverTip.x = self.absolute-position.x;
-                    HoverTip.y = self.absolute-position.y + self.height + 4px;
-                    HoverTip.shown = true;
-                } else {
-                    HoverTip.shown = false;
-                }
-            }
             pointer-event(e) => {
                 if e.kind != PointerEventKind.down {
                     return;
@@ -1286,6 +1284,7 @@ component PadSideColumn inherits VerticalLayout {
                 }
             }
         }
+        TipWatch { hovered: cta.has-hover; pressed: cta.pressed; title: fx-page ? "Hold pads" : "Quantize"; }
         slicer-menu := SlicerMenu { group: root.group; x: parent.width + 4px; y: parent.height + 1px; }
         grid-menu := PopupWindow {
             x: 4px;
@@ -1294,7 +1293,7 @@ component PadSideColumn inherits VerticalLayout {
             close-policy: close-on-click-outside;
             Rectangle {
                 background: Theme.pill-list;
-                border-radius: 9px;
+                border-radius: Theme.corner(9px);
                 border-width: 1px;
                 border-color: Theme.border;
                 drop-shadow-blur: 14px;
@@ -1309,7 +1308,7 @@ component PadSideColumn inherits VerticalLayout {
                 }
                 Rectangle {
                     height: 24px;
-                    border-radius: 5px;
+                    border-radius: Theme.corner(5px);
                     border-width: 1px;
                     border-color: Theme.border;
                     clip: true;
@@ -1345,9 +1344,9 @@ component PadSideColumn inherits VerticalLayout {
             : page == 8 ? "Match" : page == 5 || page == 9 ? "Roll"
             : page == 10 ? SlicerText.repeat(slicer-repeat) + " ▾" : "";
         on: page == 0 ? cue-bank == 0 : page == 3 ? sampler-page == 0 : page == 2 ? jump-scale < 1 : page == 9;
-        tip: page == 0 ? "Hot cues 1–8" : page == 3 ? "Samples 1–8" : page == 2 ? "Jump size: full, half, quarter"
-            : page == 8 ? "Match the other deck's key" : page == 5 || page == 9 ? "Loop roll"
-            : page == 10 ? "Repeat length, range and loop" : "";
+        tip: page == 0 ? "Hot cues 1–8" : page == 3 ? "Samples 1–8" : page == 2 ? "Jump size"
+            : page == 8 ? "Match key" : page == 5 || page == 9 ? "Loop roll"
+            : page == 10 ? "Slicer options" : "";
         clicked => {
             if page == 10 {
                 HoverTip.shown = false;
@@ -1371,7 +1370,7 @@ component PadSideColumn inherits VerticalLayout {
         vertical-stretch: 1;
         text: banks ? "B" : page == 10 ? "Loop" : "";
         on: page == 0 ? cue-bank == 1 : page == 3 ? sampler-page == 1 : page == 10 && slicer-loop;
-        tip: page == 0 ? "Hot cues 9–16" : page == 3 ? "Samples 9–16" : page == 10 ? (slicer-loop ? "Loop the section" : "Ongoing: the section moves on with the track") : "";
+        tip: page == 0 ? "Hot cues 9–16" : page == 3 ? "Samples 9–16" : page == 10 ? "Loop the section" : "";
         clicked => {
             if page == 10 {
                 Controls.toggle(slicer-loop-index);
@@ -1500,7 +1499,7 @@ export component Pads inherits HorizontalLayout {
     property <int> cue-bank: Controls.value(hotcue-page-index, Controls.tick);
     property <bool> hold: false;
     property <bool> hold2: false;
-    // A Hot cues page is open (the bar shows ✦ Smart Cues).
+    // A Hot cues page is open (the bar shows the Smart Cues button).
     out property <bool> on-hotcues: page == 0 || (two && page2 == 0);
     // The open page has a setting (Bank, ×1, Match, Roll).
     property <bool> has-setting: page == 2 || page == 3 || page == 5 || page == 8 || page == 9

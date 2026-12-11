@@ -279,6 +279,16 @@ much is free. **Manage** clears the analysis results, the stems or the
 played tracks, each after saying what it costs, and **Show cache folder**
 opens the folder they are kept in.
 
+**Analysis cache** in **Settings › Library › Analysis** picks how much of
+each analysis is kept on disk. **Fast loading** keeps the detailed waveform.
+**Save space** keeps a smaller waveform with the same tempo, grid, key,
+loudness and beats, about 85% less disk, and rebuilds the detail in a second
+or so when a track loads; the deck shows the smaller waveform until then.
+**Compact existing** shrinks tracks analysed before; it stops while a deck
+plays and carries on where it left off when run again. Older openDJ releases
+analyse compact tracks again when they load them. Stems have their own
+storage setting.
+
 Grids, keys and cues brought in from VirtualDJ are used as they are, so
 those tracks don't wait for analysis.
 
@@ -328,8 +338,12 @@ labels** in the drop-down on the waveforms button.
 
 **Lock** (key **L** in Prep) keeps a grid as it is: a locked grid can't be edited,
 and analysing the track again leaves it alone. Grids imported from another
-app come in locked; **Unlock** in the Edit Grid popover frees one.
-**Reset** throws away your edits or the imported grid and uses openDJ's own. A detected grid that fits the beats poorly says **Check
+app come in locked (from Mixxx, only the ones you locked there); **Unlock**
+in the Edit Grid popover frees one, and so does starting to edit it.
+**Reset** throws away your edits or the imported grid and uses openDJ's own.
+For many tracks at once, right-click them and pick **Grid › Use openDJ's
+Grid**: openDJ analyses them again and replaces imported or edited grids
+with its own, locked so the next import sync leaves them alone. A detected grid that fits the beats poorly says **Check
 by ear** in the Edit Grid popover.
 
 To check a grid by ear, turn on the click (key **M** in Prep): the deck
@@ -376,7 +390,9 @@ pencil opened it, and Prep shows deck 1's. At each outer edge are the grid
   one a little earlier or later: the beats either side stretch to meet it.
 - **Grid**: **Set** puts a beat at the play line, **Clear** takes the grid
   away (for a track with no steady beat; Undo or **Reset** brings it back),
-  and the arrows nudge the whole grid a little earlier or later.
+  the arrows nudge the whole grid a little earlier or later, and **½**
+  between them moves it half a beat, for a grid sitting on the off-beat
+  hats instead of the kick.
 
 Point at a button to see what it does, and its key.
 
@@ -437,22 +453,38 @@ in the top bar: **Overview** for the bars, **Waveform** for the flags,
 
 ## Bringing in a VirtualDJ library
 
-Press **Set up…** next to **Import from VirtualDJ** in **Settings ›
-Library › Import**. That tab is always there and lists every DJ app openDJ
-can bring a library in from; Serato DJ is marked coming soon.
-Three steps follow:
+Open **Settings › Library › Import**. It lists every DJ app openDJ can
+bring a library in from: the ones you set up first, then the ones found on
+this computer. Click **VirtualDJ** to open
+its options under it:
 
-1. **Find your library.** openDJ looks for `database.xml` in
-   `~/Library/Application Support/VirtualDJ` (or `~/.vdj` on Linux) and
-   shows what it holds. Choose another file if yours is elsewhere.
-2. **Choose which lists come across.** Every playlist, virtual folder,
-   filter folder (as a smart list) and history session is in a tree with a
-   tick box. Ticking a folder ticks everything in it, and **All lists** at
-   the top does the lot. History is grouped by year. Everything starts
-   ticked except filter folders, whose searches may not mean quite the same
-   here. Lists you add in VirtualDJ later come in ticked.
-3. **Choose whose tags win** when a track's title, rating or color differ:
-   VirtualDJ's, while you still use it, or openDJ's.
+- **VirtualDJ library.** openDJ looks for `database.xml` in
+  `~/Library/Application Support/VirtualDJ` (or `~/.vdj` on Linux). Choose
+  another file if yours is elsewhere.
+- **Bring in.** **Everything**; **Tracks and lists**, which leaves cues,
+  loops and grids out for prepping again here; or **Prep only**, which puts
+  cues, loops and grids on tracks you already have and adds no tracks or
+  lists. **Custom** shows when your ticks match none of them.
+- **What comes in.** A switch for each part VirtualDJ keeps: new tracks,
+  hot cues, saved loops, beat grids, colors, ratings and plays (rekordbox
+  adds memory cues and phrases). A part you switch off later leaves what
+  already came in as it is.
+- **Lists › Choose…** Every playlist, virtual folder, filter folder (as a
+  smart list) and history session is in a tree with a tick box. Ticking a
+  folder ticks everything in it, and **All lists** at the top does the lot.
+  History is grouped by year. Everything starts ticked except filter
+  folders, whose searches may not mean quite the same here. Lists you add in
+  VirtualDJ later come in ticked.
+- **Updates.** **Keep in sync** reads VirtualDJ's library again each time
+  openDJ starts after it changed. **Import once** reads it now, and again
+  only when you press **Import again**, for moving over for good.
+- **When tags differ:** VirtualDJ's titles, ratings and colors win while you
+  still use it, or openDJ's.
+- **Cues:** **Merge** keeps cues you set in openDJ and takes VirtualDJ's on
+  the rest. **VirtualDJ** replaces yours. **openDJ** only takes VirtualDJ's
+  on tracks with no cues.
+- **Beat grids:** VirtualDJ's unless you edited the grid here, or
+  **openDJ**, which only takes VirtualDJ's on tracks with no grid.
 
 Press **Import**. Each track keeps VirtualDJ's tags, stars, color, comment,
 play count, dates, BPM, beat grid, key, hot cues with their names and
@@ -462,20 +494,19 @@ into a **VirtualDJ** folder, and history into the History tab. A VirtualDJ
 folder that holds songs itself becomes a folder whose first list, with the
 same name, holds those songs.
 
-openDJ only ever reads VirtualDJ's files. If you keep using VirtualDJ,
-openDJ checks its files each time it starts and brings in what changed.
+openDJ only ever reads VirtualDJ's files. With **Keep in sync**, openDJ
+checks its files each time it starts and brings in what changed.
 Tracks are matched by their file, so nothing is added twice. Grids and cues
 you edited in openDJ are kept. The VirtualDJ folder is made again each time,
 so change those lists in VirtualDJ, or copy one out of the folder to keep
 editing it in openDJ.
 
-Once it's on, VirtualDJ's section of the Import tab opens up with these
-choices and the two buttons below. **Lists › Choose…** opens the tree again
-to change which lists come in. **Stop** leaves what came in but
-stops updating it. **Remove…** takes out
+Once it's on, VirtualDJ's switch in the list is on and its options stay
+there to change; each change brings it in again. The switch, or **Stop**,
+leaves what came in but stops updating it. **Remove…** takes out
 the VirtualDJ folder and history, VirtualDJ's cues, grids and markers, and
 the tracks only VirtualDJ had. Tracks in your own lists or music folder
-stay. Either one closes the section again, back to **Set up…**.
+stay.
 
 ### Lists of online tracks
 
@@ -620,6 +651,29 @@ and with djay's folders, and djay's history comes as one session per set.
 Tracks streamed from TIDAL, Beatport, SoundCloud or Spotify show in their
 lists as streamed tracks, with their artist, title and length.
 
+## Bringing in a Serato DJ library
+
+**Import from Serato DJ** works the same way for Serato DJ Pro and Serato
+DJ Lite 4 and 5. openDJ reads a copy of Serato's library, `master.sqlite`
+in `Library/Application Support/Serato/Library` in your home folder, so
+Serato can stay open and its library is never changed. A library from
+Serato 3 or older needs opening once in Serato 4 or 5 first, which brings
+it up to date.
+
+Each track keeps its tags, BPM, key, rating, color, play count and the date
+it was added. Hot cues 1 to 8 (with their names and the colors Serato
+shows), saved loops (on pads 9 to 16, in Serato's loop order), the beat grid
+and its lock, and the track gain come from the file's own Serato tags, the
+same ones Serato reads. Crates come in with their sub-crates in folders,
+smart crates (off at first) as the tracks they last held, and each History
+session as a day of history. Tracks streamed from Spotify, TIDAL and other
+services show in their lists as streamed tracks.
+
+When `master.sqlite` can't be read, openDJ reads the older files Serato
+still writes when it quits: `database V2` and the crates in `Music/_Serato_`
+and in the `_Serato_` folder of each connected drive. Those have no History,
+and the preview line says so.
+
 ## Bringing in an iTunes or Music library
 
 **Import from iTunes** works the same way for iTunes and the Music app on a
@@ -715,7 +769,7 @@ tracks in it. **Show in playlist** lists the crates and playlists a track
 is in and opens the one you pick.
 
 Hold <kbd>⌥</kbd> (Alt on Windows and Linux) as you drop tracks dragged out
-of the open list, the Shortlist or the Playlist tab to **move** them: they go into the list
+of the open list or the Lists tab to **move** them: they go into the list
 you drop them on and leave the one they came from. The row you hover says
 **Add 3** or **Move 3**. A playlist leaves out tracks it already has; the
 note that says so has **Add them again** to add them anyway.
@@ -737,27 +791,56 @@ A track can be in as many crates as you like, and the **Crates** column
 `crate:yoga` for tracks in a crate with "yoga" in its name, `crate:=yoga`
 for that crate only, and `crate:""` for tracks in no crate yet.
 
-### Shortlist and Playlist tabs
+### The side panel
 
-Two tabs of the side panel hold a list beside the track list, so you can
-build it while you browse anywhere else.
+The panel on the right of the track list has tabs. **Queue**, **Lists**,
+**Info** and **Tags** show at first; right-click the tab titles to switch
+on **Match**, **Tonight**, **Notes**, **Requests** and **Lyrics**, switch
+any off, or drag them into another order.
 
-The **Shortlist** is a scratch list, kept until you clear it, even after
-you quit. Drag tracks into it, or pick tracks and press <kbd>S</kbd>; drag
-its rows to change their order, and Delete takes the picked ones out.
-**Clear** by its title empties it, and **Save** keeps it as a playlist at
-the top of Playlists, opens that in the Playlist tab and starts a new,
-empty Shortlist.
+- **Queue** is the list [Automix](automix.md) plays.
+- **Lists** holds a list beside the track list, so you can build it while
+  you browse anywhere else (see below).
+- **Info** shows the selected track's fields (**Track**) and its file
+  (**File**); **Tags** its stage, crates and tags, to tag tracks quickly.
+- **Match** is about the track playing now (or, with **Selected**, the
+  track selected in the list): its versions, the tracks you played next to
+  it, and the 30 tracks in your library that mix best with it, by key and
+  tempo. Tracks on a deck and tracks played tonight are left out. Drop a
+  track on it to link the two as versions.
+- **Tonight** lists the tracks played in this [History](#history) session,
+  the last one first, with the time each was played.
+- **Notes** is a text pad for the gig, saved as you type.
+- **Requests** is one list of requests for the gig: what guests ask for
+  (**Guest**), songs that must play (**Must**), songs that must not
+  (**Never**) and karaoke singers (**Sing**). Press **+ Add**, type
+  "Artist - Title" (either way round, or just the title), pick the kind
+  and add who asked or when. Each line says whether your library has it:
+  drag a found one to a deck or double-click it to load it; right-click a
+  missing one to find it or put it on Wanted. A request is struck through
+  once its track has played, or when you mark it played. A deck that loads
+  a track on a **Never** line says **On Do not play**.
 
-The **Playlist** tab works on one of your saved playlists. Pick it with
-the button at the top, drag it from the tree onto the Playlist tab, or
-right-click it and choose **Show in Playlist Tab**. What you drop,
-reorder or take out there changes that playlist straight away. Taking out
-every track asks first; anything else has **Undo** and ⌘Z (Ctrl+Z).
+### Lists tab
 
-Drop tracks on the **Automix**, **Shortlist** or **Playlist** tab title to
-add them to the end of its list. Hold them over the title for a moment and
-the tab opens, so you can drop them at a spot in the list instead.
+The **Lists** tab shows **Picks** or one of your playlists; the button at
+its top picks which.
+
+**Picks** is a scratch list, kept until you clear it, even after you quit.
+Drag tracks into it, or pick tracks and press <kbd>S</kbd>; drag its rows
+to change their order, and Delete takes the picked ones out. **Clear**
+empties it, and **Save** keeps it as a playlist named Picks at the top of
+Playlists, shows that in the tab and starts new, empty Picks.
+
+Pick a playlist with the button at the top, drag it from the tree onto the
+Lists tab, or right-click it and choose **Show in Lists Tab**. What you
+drop, reorder or take out there changes that playlist straight away.
+Taking out every track asks first; anything else has **Undo** and ⌘Z
+(Ctrl+Z).
+
+Drop tracks on the **Queue** or **Lists** tab title to add them to the end
+of its list. Hold them over the title for a moment and the tab opens, so
+you can drop them at a spot in the list instead.
 
 ### History
 
@@ -876,6 +959,13 @@ title. Below, three tabs keep everything in view without scrolling:
 
 openDJ remembers the tab you were on. Tags go into the file as well as your
 library.
+
+The magnifier at the top right looks the track up online. It turns into a
+spinner, and a line above the fields says what it's doing (listening to the
+track, searching MusicBrainz, checking Discogs, finding the genre), then what
+it found. Fields it would change are marked ● and wait for **Apply**. It
+needs an artist and a title to search by, unless you add an AcoustID key in
+**Settings › Library** so it can match the track by its sound.
 
 Pick several tracks and **Info** edits them together. A field they share
 shows its value; one that differs says how many values it has. Type a value

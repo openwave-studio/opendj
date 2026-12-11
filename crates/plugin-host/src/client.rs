@@ -157,6 +157,7 @@ fn plugin_args(plugin: &Plugin) -> Vec<std::ffi::OsString> {
         ],
         Plugin::Au { id } => vec!["--au".into(), id.into()],
         Plugin::Pd { file } => vec!["--pd".into(), file.clone().into_os_string()],
+        Plugin::Builtin { id } => vec!["--builtin".into(), id.into()],
     }
 }
 
@@ -258,6 +259,8 @@ pub fn presets(
             id.into(),
         ],
         Plugin::Au { id } => vec!["--presets".into(), "--au".into(), id.into()],
+        // openDJ's own instruments list their presets without a helper.
+        Plugin::Builtin { id } if id == crate::fm::ID => return Ok(crate::fm::presets()),
         _ => return Ok(Vec::new()),
     };
     Ok(lines(helper, &args, timeout)?
@@ -839,6 +842,37 @@ impl Helper {
         let seq = h.values_seq.load(Ordering::Acquire);
         let n = self.info.params.len().min(MAX_PARAMS);
         (seq, (0..n).map(|i| shm::load_f32(&h.values[i])).collect())
+    }
+
+    /// Follows the values of parameters `ids` (any of the plugin's, up to
+    /// [`shm::MAX_WATCH`]; empty stops), read back by [`Self::watched`].
+    pub fn watch(&self, ids: &[u32]) {
+        let h = self.shm.header();
+        let n = ids.len().min(shm::MAX_WATCH);
+        h.watch_len.store(0, Ordering::Release);
+        for (a, id) in h.watch_ids.iter().zip(&ids[..n]) {
+            a.store(*id, Ordering::Relaxed);
+        }
+        for a in &h.watch_values[..n] {
+            shm::store_f32(a, -1.0);
+        }
+        h.watch_len.store(n as u32, Ordering::Release);
+    }
+
+    /// The followed parameters' values (see [`Self::watch`]), from 0 to 1,
+    /// -1 for one not read (yet).
+    pub fn watched(&self) -> Vec<f32> {
+        let h = self.shm.header();
+        let n = (h.watch_len.load(Ordering::Acquire) as usize).min(shm::MAX_WATCH);
+        h.watch_values[..n].iter().map(shm::load_f32).collect()
+    }
+
+    /// What the plug-in shows on the deck, as of its last block (see
+    /// `Effect::readout`): empty for most plug-ins.
+    pub fn readout(&self) -> Vec<f32> {
+        let h = self.shm.header();
+        let n = (h.readout_len.load(Ordering::Acquire) as usize).min(shm::MAX_READOUT);
+        h.readout[..n].iter().map(shm::load_f32).collect()
     }
 
     /// The plugin's name, parameters and latency, as it reported them.

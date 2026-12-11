@@ -347,6 +347,7 @@ impl Decks {
                 let (enabled, position) = &h.hotcues[i];
                 enabled.get_bool().then(|| position.get())
             }),
+            memory: crate::deck_memory::get(deck, t.id),
             slip: Some(h.slip_position.get()).filter(|&s| s >= 0.0),
             gain: wave_look::gain_scale(h.pregain.get()),
             phrases,
@@ -453,7 +454,8 @@ pub(crate) struct Gpu {
     pub(crate) live: Option<live_trace::LiveTraces>,
     /// The notes the Instrument input holds and its sound, for its deck's
     /// Notes view and scope.
-    pub(crate) instrument: Arc<opendj_engine::InstrumentView>,
+    /// Each instrument slot's notes and sound.
+    pub(crate) instruments: Vec<Arc<opendj_engine::InstrumentView>>,
     /// The Groove Box decks' step lanes, and their Groove Boxes' controls.
     pub(crate) steps: Option<step_lanes::StepLanes>,
     pub(crate) grooves: [step_lanes::GrooveHandles; NUM_DECKS],
@@ -483,6 +485,7 @@ impl Gpu {
         flags: bool,
         tracks: &[Option<Arc<Track>>; NUM_DECKS],
         decks: &Decks,
+        wave_scale: f32,
         scale: f32,
     ) {
         let gpu = match &self.live_tracks[d] {
@@ -525,6 +528,7 @@ impl Gpu {
             loop_range: None,
             loop_marking: None,
             hotcues: [None; NUM_HOTCUES],
+            memory: Vec::new(),
             slip: None,
             gain: 1.0,
             phrases,
@@ -538,7 +542,7 @@ impl Gpu {
             &self.queue,
             &self.renderer,
             Some(&frame),
-            scale,
+            wave_scale,
         );
         self.overview[d].set_track(&self.device, &self.renderer, None);
         self.overview[d].render(&self.device, &self.queue, &self.renderer, None, scale);
@@ -570,9 +574,25 @@ impl Gpu {
             }
         }
         let scale = app.window().scale_factor();
-        let px = |l: f32| (l * scale).round().max(1.0) as u32;
-        let (ww, wh) = (px(app.get_waveform_width()), px(app.get_waveform_height()));
-        let (ow, oh) = (px(app.get_overview_width()), px(app.get_overview_height()));
+        // At Low quality the large waveforms draw at one pixel per point,
+        // and the window scales them up.
+        let quality = crate::wave_quality::quality();
+        let wave_scale = match quality {
+            opendj_waveform::Quality::Low => scale.min(1.0),
+            opendj_waveform::Quality::High => scale,
+        };
+        let px = |l: f32, s: f32| (l * s).round().max(1.0) as u32;
+        let (ww, wh) = (
+            px(app.get_waveform_width(), wave_scale),
+            px(app.get_waveform_height(), wave_scale),
+        );
+        let (ow, oh) = (
+            px(app.get_overview_width(), scale),
+            px(app.get_overview_height(), scale),
+        );
+        for v in self.scrolling.iter_mut().chain(self.overview.iter_mut()) {
+            v.set_quality(quality);
+        }
         let now = Instant::now();
         let mut changed = !self.images_set;
         self.moving = false;
@@ -582,7 +602,9 @@ impl Gpu {
         let octaves = app.global::<MacroLanes>().get_octaves();
         let backdrops = app.global::<MacroLanes>().get_backdrop();
         // The instrument's own color, for the outline look.
-        let own_color = strip_color(app.global::<InstrumentsUi>().invoke_color_index());
+        let own_colors: Vec<_> = (0..crate::instrument_slots::SLOTS as i32)
+            .map(|n| strip_color(app.global::<InstrumentsUi>().invoke_color_index(n)))
+            .collect();
         // The large waveforms' shared zoom, gliding to a new step: the next
         // frame comes at once until it gets there.
         let (zoom, gliding) = waveform_zoom::now(now);
@@ -616,7 +638,11 @@ impl Gpu {
             self.frame_timer
                 .set_refresh_rate(hz.flatten().map(|mhz| mhz as f64 / 1000.0));
         }
-        let shown_at = self.frame_timer.next(now);
+        let shown_at = crate::frame_pace::motion_time(
+            self.frame_timer.next(now),
+            self.frame_timer.refresh_hz(),
+            crate::wave_quality::quality() == opendj_waveform::Quality::Low,
+        );
         let clocks: [(f64, f64); NUM_DECKS] = std::array::from_fn(|d| {
             let (position, speed) = visual.position(d, shown_at);
             (self.clocks[d].next(position, speed, shown_at), speed)
@@ -792,8 +818,9 @@ impl Gpu {
                 continue;
             }
             // An instrument deck's notes, for its Notes view.
-            let held = (decks.0[d].live_input.get().round() == INSTRUMENT_INPUT)
-                .then(|| self.instrument.held());
+            let slot = crate::instrument_slot(decks.0[d].live_input.get());
+            let view_of = slot.and_then(|n| self.instruments.get(n));
+            let held = view_of.map(|v| v.held());
             // Its view: 0 the waveform (Wave), 1 its knobs, 2 its notes.
             let view = views.row_data(d).unwrap_or(0);
             let window = live[d]
@@ -821,12 +848,12 @@ impl Gpu {
             });
             // Or an instrument deck's knobs as macro lanes, where its switch
             // is on (2-Deck Basic only).
-            let page = (held.is_some() && !groove[d] && !four)
-                .then(|| app.global::<InstrumentsUi>().get_knob_page().max(0) as usize)
-                .filter(|_| view == 1);
+            let page = slot
+                .filter(|_| !groove[d] && !four && view == 1)
+                .map(|n| (n, self.knobs.page(n)));
             let window = match (window, page) {
-                (Some(mut w), Some(page)) => {
-                    let values = self.knobs.values(page);
+                (Some(mut w), Some((n, page))) => {
+                    let values = self.knobs.values(n, page);
                     self.macros.note(d, page, w.clock, values);
                     let start = w.clock - w.play_seconds;
                     let back = VISIBLE_SECONDS * wave_look::needle() as f64;
@@ -850,7 +877,7 @@ impl Gpu {
             let instrument = window.is_some() && held.is_some() && !groove[d];
             self.scrolling[d].set_live_look(match (instrument, looks.row_data(d)) {
                 (false, _) => LiveLook::Track,
-                (true, Some(1)) => LiveLook::Colored(own_color),
+                (true, Some(1)) => LiveLook::Colored(own_colors[slot.unwrap_or(0)]),
                 (true, _) => LiveLook::Lilac,
             });
             self.scrolling[d].set_scope_backdrop(if backdrops.row_data(d) == Some(1) {
@@ -860,7 +887,7 @@ impl Gpu {
             });
             self.scrolling[d].set_scope(
                 instrument
-                    .then(|| live_trace::scope_points(&self.instrument.wave()))
+                    .then(|| view_of.and_then(|v| live_trace::scope_points(&v.wave())))
                     .flatten(),
             );
             // Grid edit mode (Prep's deck 1 always), while the grid is unlocked.
@@ -876,7 +903,7 @@ impl Gpu {
                 self.samples[d] = None;
                 self.scrolling[d].set_samples(None);
                 let leader = leader.map(|l| (l, clocks[l].0));
-                self.draw_live(d, w, leader, show_flags, tracks, decks, scale);
+                self.draw_live(d, w, leader, show_flags, tracks, decks, wave_scale, scale);
                 continue;
             }
             // The overview's phrase bar, or the scrolling waveform's flags.
@@ -915,9 +942,9 @@ impl Gpu {
             };
             self.samples[d] = samples.clone();
             self.scrolling[d].set_samples(samples.map(|s| s as Arc<dyn opendj_waveform::Samples>));
-            for (view, frame) in [
-                (&mut self.scrolling[d], scrolling_frame.as_ref()),
-                (&mut self.overview[d], overview_frame.as_ref()),
+            for (view, frame, scale) in [
+                (&mut self.scrolling[d], scrolling_frame.as_ref(), wave_scale),
+                (&mut self.overview[d], overview_frame.as_ref(), scale),
             ] {
                 view.set_track(&self.device, &self.renderer, gpu_track.as_ref());
                 view.render(&self.device, &self.queue, &self.renderer, frame, scale);
@@ -1155,31 +1182,30 @@ pub(crate) fn tempo_labels_near(
         .collect()
 }
 
-/// The tooltip for the phrase at `seconds`: its kind, then its length in
-/// bars and where it starts and ends.
+/// The tooltip for the phrase at `seconds`: its kind, then (in grey) its
+/// length in bars, or where it starts and ends when there is no tempo.
 pub(crate) fn phrase_tip(phrases: &Phrases, track: &Track, seconds: f64) -> Option<PhraseTip> {
     let i = phrases.iter().rposition(|(start, _)| *start <= seconds)?;
     let (start, kind) = phrases[i];
     let end = phrases.get(i + 1).map_or(track.duration, |(s, _)| *s);
     let title = match kind {
-        PhraseKind::Intro => "INTRO",
-        PhraseKind::Build => "BUILD-UP",
-        PhraseKind::Drop => "DROP",
-        PhraseKind::Breakdown => "BREAKDOWN",
-        PhraseKind::Outro => "OUTRO",
-        PhraseKind::Chorus => "CHORUS",
-        PhraseKind::Verse => "VERSE",
+        PhraseKind::Intro => "Intro",
+        PhraseKind::Build => "Build-up",
+        PhraseKind::Drop => "Drop",
+        PhraseKind::Breakdown => "Breakdown",
+        PhraseKind::Outro => "Outro",
+        PhraseKind::Chorus => "Chorus",
+        PhraseKind::Verse => "Verse",
     };
     let mmss = |s: f64| {
         let s = s.max(0.0).round() as u64;
         format!("{}:{:02}", s / 60, s % 60)
     };
-    let range = format!("{} – {}", mmss(start), mmss(end));
     let bars = phrase_bars(track, start, end);
     let body = if track.bpm > 0.0 && bars >= 1.0 {
-        format!("{bars} bars · {range}")
+        format!("{bars} bars")
     } else {
-        range
+        format!("{} – {}", mmss(start), mmss(end))
     };
     Some(PhraseTip {
         title: title.into(),

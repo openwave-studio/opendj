@@ -3,8 +3,8 @@
 ## 0. Categories
 
 - [x] 0.1 Controller category (Keys, Pads, Assignable, Surfaces, Decks, Mixers, Standalone, Sequencers, Grooveboxes, Synths, Pedals, Wind) from the mapping's `category` attribute or a guess, with tests
-- [ ] 0.2 Settings › Controllers: list grouped by category, category menu per device (saved)
-- [ ] 0.3 Bundled mappings state their category
+- [x] 0.2 Settings › Controllers: list grouped by category; the kind is changed in the Controller Editor (Kind menu, kept per mapping in settings)
+- [x] 0.3 Bundled mappings state their category
 
 ## 1. Browse actions
 
@@ -15,7 +15,7 @@
 
 ## 2. Feedback
 
-- [ ] 2.1 Cursor item and target name as controller texts; target change shown in the status line
+- [x] 2.1 Cursor item and target name as controller texts; target change shown in the status line (the window's notice: "DDJ-FLX4 now browses the instrument's presets.")
 
 ## 3. Mappings and docs
 

@@ -58,7 +58,7 @@ impl Browser {
     /// What a note calls list `list`.
     fn note_name(&self, list: Option<i64>) -> String {
         let Some(list) = list else {
-            return "the Shortlist".to_string();
+            return "Picks".to_string();
         };
         self.menu_lists
             .iter()
@@ -494,8 +494,8 @@ impl Browser {
         self.side_changed(SIDELIST_TAB);
         self.refresh_side();
         self.note(
-            format!("Cleared {} from the Shortlist", tracks(n)),
-            "Undo Clear Shortlist".to_string(),
+            format!("Cleared {} from Picks", tracks(n)),
+            "Undo Clear Picks".to_string(),
             before,
         );
     }

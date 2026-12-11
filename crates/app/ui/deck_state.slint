@@ -173,11 +173,25 @@ export global PhraseBars {
     in property <int> label: 1;
 }
 
+// The hot cues' names, 16 per deck in deck order ("" for none): a Smart
+// cue's section ("Drop + 16"), or a name the DJ or an import gave.
+export global CueNames {
+    in property <[string]> names;
+    // Names hot cue `number` (from 0) on `deck`; "" goes back to its time.
+    callback rename(deck: int, number: int, name: string);
+}
+
 // Smart Cues: hot cues placed from the track's phrases (Settings ›
 // Decks › Smart Cues), switched from the 2-Deck deck bar too.
 export global SmartCuesUi {
     in property <bool> on;
     callback toggle();
+    // The Bank menu on `deck`'s shown bank: 0 Save (keep the Smart set),
+    // 1 Fill (Smart cues on the empty pads), 2 Sort (in track order, no
+    // gaps), 3 Clear (every cue in the bank).
+    callback bank(deck: int, action: int);
+    // Saves Smart cues on the picked browser rows' tracks.
+    callback save-rows(first: int, last: int);
 }
 
 export global PhraseView {
@@ -250,6 +264,9 @@ export struct FxGroup {
 }
 
 export global EffectList {
+    // The `loaded_effect` an effect dragged from the Jam tree loads into a
+    // deck FX slot, or 0 for a drag that isn't one.
+    pure callback dragged-effect(data: data-transfer) -> int;
     // The built-in effects, then the FX plugins the DJ ticked in Settings ›
     // Settings › Plugins (after the built-in effects).
     in property <[string]> names;

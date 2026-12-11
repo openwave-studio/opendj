@@ -70,8 +70,9 @@ Under them, each row's choices sit side by side, one click each:
     bass at the middle, vocals and hi-hats on the outside) or **Split**
     (three small waveforms on the large ones: drums, music and vocals; the
     overviews stay stacked). A track shows RGB until its stems are ready.
-  - **Mono**: one color, dim where the bass leads and near white where the
-    highs do, so you read the sound by brightness alone. A **Color** row
+  - **Mono**: one color, dimmer where the track is quiet and lighter
+    where the highs are loud (hi-hats, a snare's crack), so you read the
+    sound by brightness alone. A **Color** row
     under it picks **Accent** (the default: your accent color, from
     Settings › Appearance), **White** (grey to white) or **Custom** (one of
     the accent swatches, picked in a row of dots under it).
@@ -98,6 +99,22 @@ picked in the menu.
 **Settings › Appearance › Waveform › Size follows gain**, on at first, makes a deck's
 large waveform taller or shorter as you turn its gain knob.
 The overview keeps its height.
+
+**Settings › Appearance › Waveform › Quality** is **Auto** at first. **Low**
+draws less, for computers whose waveforms stutter (most often ones drawing
+without a working graphics card):
+
+- no close-up wave from the audio when zoomed right in,
+- no white flashes on hits in RGB,
+- the large waveforms at standard resolution on high-resolution screens,
+- at most 60 frames a second on faster displays.
+
+**Auto** starts at **High** and times the window's frames for the first ten
+seconds a deck plays. If more than one frame in twenty takes longer than a
+60 Hz frame (16.7 ms), it switches to **Low** and starts at **Low** on that
+computer from then on. On a computer with no graphics card it starts at
+**Low**. The row's **i** says what Auto chose. Pick **Auto** again to make
+it time the frames again, or **High** to always draw everything.
 
 ### Waveform zoom
 

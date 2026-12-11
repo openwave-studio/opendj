@@ -22,6 +22,7 @@ pub mod import;
 pub mod jog_feel;
 pub mod layout;
 pub mod learn;
+pub mod lift;
 pub mod lights;
 mod manager;
 pub mod mapping;

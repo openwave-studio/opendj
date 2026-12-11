@@ -3665,15 +3665,41 @@ fn cue_previews_while_held_unless_set_and_return() {
     run(&mut engine, 0.05);
     assert!(!ctl("play").get_bool());
     assert!((seconds() - ctl("cue_point").get()).abs() < 1e-9);
-    // Play pressed during the preview keeps it playing.
-    ctl("cue_default").set_bool(true);
-    run(&mut engine, 0.1);
-    ctl("play").set_bool(false);
-    ctl("play").set_bool(true);
+    // Play pressed during the preview keeps it playing, whether the press
+    // toggles play (seen as a stop, as from a controller's PLAY or the
+    // deck's button) or sets it on again.
+    for press in [&[false][..], &[false, true]] {
+        ctl("play").set_bool(false);
+        ctl("playposition").set(0.2);
+        run(&mut engine, 0.05);
+        ctl("cue_default").set_bool(true);
+        run(&mut engine, 0.1);
+        for &on in press {
+            ctl("play").set_bool(on);
+        }
+        run(&mut engine, 0.05);
+        assert!(ctl("play").get_bool(), "{press:?}");
+        let latched = seconds();
+        ctl("cue_default").set_bool(false);
+        run(&mut engine, 0.1);
+        assert!(ctl("play").get_bool(), "{press:?}");
+        assert!(seconds() > latched, "{press:?}");
+        // A second press stops it as usual.
+        ctl("play").toggle();
+        run(&mut engine, 0.05);
+        assert!(!ctl("play").get_bool(), "{press:?}");
+    }
+    // The track ending during a preview stops it for good.
+    ctl("playposition").set(0.97);
     run(&mut engine, 0.05);
+    ctl("cue_default").set_bool(true);
+    run(&mut engine, 0.6);
+    assert!(!ctl("play").get_bool());
     ctl("cue_default").set_bool(false);
-    run(&mut engine, 0.1);
-    assert!(ctl("play").get_bool());
+    run(&mut engine, 0.05);
+    assert!(!ctl("play").get_bool());
+    ctl("playposition").set(0.2);
+    run(&mut engine, 0.05);
     // Numark (set and return): no preview.
     ctl("cue_default").set_bool(true);
     run(&mut engine, 0.05);
@@ -4146,8 +4172,11 @@ fn the_microphone_is_heard_while_talkover_is_on() {
 fn a_hardware_synth_plays_from_the_instrument_input() {
     let (reg, mut engine, _input) = setup();
     let ins = |k: &str| reg.get("[Instrument1]", k).unwrap();
-    let mut link = engine.take_hardware_link().expect("hardware link");
-    let mut notes = engine.take_note_input().expect("note input");
+    let mut link = engine
+        .take_hardware_links()
+        .expect("hardware links")
+        .remove(0);
+    let mut notes = engine.take_note_input(0).expect("note input");
     let (feed, mut tx) = mic_feed();
     engine.set_input(INSTRUMENT, Some(feed));
     // The instrument deck: deck 1 plays the Instrument input.
@@ -4192,6 +4221,57 @@ fn a_hardware_synth_plays_from_the_instrument_input() {
         .iter()
         .fold(0.0f32, |m, s| m.max(s.abs()));
     assert!(peak > 0.8 && peak <= 0.9, "{peak}");
+}
+
+#[test]
+fn two_decks_play_their_own_instruments_at_once() {
+    use crate::inputs::{instrument_group, INSTRUMENT_2};
+    let (reg, mut engine, _input) = setup();
+    let mut links = engine.take_hardware_links().expect("hardware links");
+    // A hardware synth on each of the first two instruments, each coming
+    // in on its own input at its own pitch.
+    let (feed1, mut tx1) = mic_feed();
+    let (feed2, mut tx2) = mic_feed();
+    engine.set_input(INSTRUMENT, Some(feed1));
+    engine.set_input(INSTRUMENT_2, Some(feed2));
+    for (n, link) in links.iter_mut().take(2).enumerate() {
+        let config = crate::hardware_synth::HardwareConfig {
+            port: format!("Synth {n}"),
+            channel: n as u8,
+            ..Default::default()
+        };
+        let slot = crate::hardware_synth::Slot::for_test(&config);
+        link.slots.push(Some(slot)).unwrap();
+    }
+    // Deck 1 plays [Instrument1], deck 2 [Instrument2]: picking the second
+    // doesn't take the first off its deck.
+    let live = |d: &str| reg.get(d, "live_input").unwrap();
+    live("[Channel1]").set((INSTRUMENT + 1) as f64);
+    live("[Channel2]").set((INSTRUMENT_2 + 1) as f64);
+    let (a, b) = (sine(440.0, 0.3), sine(1000.0, 0.3));
+    let mut out = Vec::new();
+    let mut buf = vec![0.0f32; 512 * 2];
+    let mut n = 0;
+    for _ in 0..(0.4 * SR / 512.0).ceil() as usize {
+        for _ in 0..512 {
+            let (x, y) = (a(n), b(n));
+            n += 1;
+            for _ in 0..2 {
+                let _ = tx1.push(x);
+                let _ = tx2.push(y);
+            }
+        }
+        engine.process(&mut buf, 2);
+        out.extend_from_slice(&buf);
+    }
+    assert_eq!(live("[Channel1]").get(), (INSTRUMENT + 1) as f64);
+    assert_eq!(live("[Channel2]").get(), (INSTRUMENT_2 + 1) as f64);
+    for g in [instrument_group(0), instrument_group(1)] {
+        assert!(reg.get(g, "input_configured").unwrap().get_bool(), "{g}");
+    }
+    let tail = &out[out.len() / 2..];
+    assert!(level_at(tail, 440.0) > 0.05, "{}", level_at(tail, 440.0));
+    assert!(level_at(tail, 1000.0) > 0.05, "{}", level_at(tail, 1000.0));
 }
 
 #[test]
@@ -4657,6 +4737,124 @@ fn the_session_plays_on_its_own_channel() {
     assert!(run(&mut engine, 0.2) < 1e-4);
     assert!(engine.set_session(None).is_some());
     assert!(!ses("input_configured").get_bool());
+}
+
+#[test]
+fn a_deck_plays_the_session_mix_through_its_channel() {
+    use crate::inputs::{SessionSource, SESSION_LIVE};
+    struct Steady;
+    impl SessionSource for Steady {
+        fn render(&mut self, out: &mut [[f32; 2]]) {
+            out.fill([0.25; 2]);
+        }
+    }
+    let (reg, mut engine, _input) = setup();
+    let ses = |k: &str| reg.get("[Session1]", k).unwrap();
+    let ch = |d: usize, k: &str| reg.get(&format!("[Channel{d}]"), k).unwrap();
+    engine.set_session(Some(Box::new(Steady)));
+    ses("main_mix").set_bool(true);
+    run(&mut engine, 0.05);
+    assert!(run(&mut engine, 0.2) > 0.1);
+    // On deck 2 it plays through the deck: the deck's fader is its level,
+    // and its own channel is quiet (the Session isn't heard twice).
+    ch(2, "live_input").set(SESSION_LIVE as f64);
+    run(&mut engine, 0.05);
+    assert_eq!(ch(2, "live_input").get(), SESSION_LIVE as f64);
+    assert!(run(&mut engine, 0.2) > 0.1, "the Session plays on deck 2");
+    assert!(ch(2, "vu_meter").get() > 0.1);
+    // No auto trim: the Session has its own levels.
+    assert_eq!(ch(2, "live_trim").get(), 0.0);
+    ch(2, "volume").set(0.0);
+    run(&mut engine, 0.1);
+    assert!(
+        run(&mut engine, 0.2) < 1e-4,
+        "the deck's fader turns it down"
+    );
+    // Picked on deck 3, it leaves deck 2.
+    ch(2, "volume").set(1.0);
+    ch(3, "live_input").set(SESSION_LIVE as f64);
+    run(&mut engine, 0.05);
+    assert_eq!(ch(2, "live_input").get(), 0.0);
+    assert!(run(&mut engine, 0.2) > 0.1);
+    // Off the deck, back on its own channel.
+    ch(3, "live_input").set(0.0);
+    run(&mut engine, 0.1);
+    assert!(run(&mut engine, 0.2) > 0.1);
+    ses("volume").set(0.0);
+    run(&mut engine, 0.1);
+    assert!(run(&mut engine, 0.2) < 1e-4);
+}
+
+#[test]
+fn a_deck_plays_one_session_track_from_its_lane() {
+    use crate::inputs::{SessionLanes, SessionSource, SESSION_TRACK_LIVE};
+    use std::sync::{Arc, Mutex};
+    /// Track 0 at 0.2 in the main mix, unless a deck wants it: then at 0.3
+    /// in that deck's lane.
+    struct Lanes(Arc<Mutex<[Option<usize>; crate::NUM_DECKS]>>);
+    impl SessionSource for Lanes {
+        fn render(&mut self, out: &mut [[f32; 2]]) {
+            out.fill([0.2; 2]);
+        }
+        fn render_lanes(
+            &mut self,
+            out: &mut [[f32; 2]],
+            lanes: &mut SessionLanes,
+            cue: &mut [[f32; 2]],
+            wants: [Option<usize>; crate::NUM_DECKS],
+        ) {
+            cue[..out.len()].fill([0.0; 2]);
+            *self.0.lock().unwrap() = wants;
+            let shown = wants.contains(&Some(0));
+            out.fill(if shown { [0.0; 2] } else { [0.2; 2] });
+            for (d, lane) in lanes.iter_mut().enumerate() {
+                let v = if wants[d] == Some(0) { 0.3 } else { 0.0 };
+                lane[..out.len()].fill([v; 2]);
+            }
+        }
+    }
+    let (reg, mut engine, _input) = setup();
+    let ses = |k: &str| reg.get("[Session1]", k).unwrap();
+    let ch = |d: usize, k: &str| reg.get(&format!("[Channel{d}]"), k).unwrap();
+    let seen = Arc::new(Mutex::new([None; crate::NUM_DECKS]));
+    engine.set_session(Some(Box::new(Lanes(seen.clone()))));
+    ses("main_mix").set_bool(true);
+    run(&mut engine, 0.05);
+    assert!(run(&mut engine, 0.2) > 0.1);
+    // Track 1 on deck 2: the Session is asked for it in deck 2's lane,
+    // and the deck plays it through its fader.
+    ch(2, "session_track").set(1.0);
+    ch(2, "live_input").set(SESSION_TRACK_LIVE as f64);
+    run(&mut engine, 0.1);
+    assert_eq!(*seen.lock().unwrap(), [None, Some(0), None, None]);
+    assert!(run(&mut engine, 0.2) > 0.1, "the track plays on deck 2");
+    assert!(ch(2, "vu_meter").get() > 0.1);
+    assert_eq!(ch(2, "live_trim").get(), 0.0, "no auto trim");
+    ch(2, "volume").set(0.0);
+    run(&mut engine, 0.1);
+    assert!(
+        run(&mut engine, 0.2) < 1e-4,
+        "the deck's fader is its level"
+    );
+    // Another Session track on deck 3 doesn't take deck 2's.
+    ch(3, "session_track").set(2.0);
+    ch(3, "live_input").set(SESSION_TRACK_LIVE as f64);
+    run(&mut engine, 0.1);
+    assert_eq!(ch(2, "live_input").get(), SESSION_TRACK_LIVE as f64);
+    assert_eq!(*seen.lock().unwrap(), [None, Some(0), Some(1), None]);
+    // The same track on deck 3 moves it there.
+    ch(3, "live_input").set(0.0);
+    run(&mut engine, 0.05);
+    ch(3, "session_track").set(1.0);
+    ch(3, "live_input").set(SESSION_TRACK_LIVE as f64);
+    run(&mut engine, 0.1);
+    assert_eq!(ch(2, "live_input").get(), 0.0);
+    assert_eq!(*seen.lock().unwrap(), [None, None, Some(0), None]);
+    // Unloaded, the Session gets it back.
+    ch(3, "live_input").set(0.0);
+    run(&mut engine, 0.1);
+    assert_eq!(*seen.lock().unwrap(), [None; crate::NUM_DECKS]);
+    assert!(run(&mut engine, 0.2) > 0.1);
 }
 
 #[test]

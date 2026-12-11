@@ -5,7 +5,13 @@ use super::*;
 
 impl Prefs {
     pub(super) fn toggled(&mut self, id: &str, on: bool) {
+        if self.vinyl_toggled(id, on) {
+            return;
+        }
         if self.instruments_toggled(id, on) {
+            return;
+        }
+        if self.import_toggled(id, on) {
             return;
         }
         if crate::midi_clock::toggled(&self.registry, id, on) {
@@ -162,7 +168,13 @@ impl Prefs {
     }
 
     pub(super) fn picked(&mut self, id: &str, index: usize) {
+        if self.vinyl_picked(id, index) {
+            return;
+        }
         if self.instruments_picked(id, index) {
+            return;
+        }
+        if self.import_picked(id, index) {
             return;
         }
         if karaoke::picked(id, index) {
@@ -396,6 +408,11 @@ impl Prefs {
                 settings::set("bpm_max", json!(hi));
                 analysis::set_bpm_range(lo, hi);
             }
+            "compact_analysis_cache" if index < 2 => {
+                settings::set("compact_analysis_cache", json!(index == 1));
+                apply_analysis_cache_settings();
+                self.analysis_cache.disarm();
+            }
             "sources_cache_gb" => {
                 let Some(&gb) = SOURCES_CACHE_GB.get(index) else {
                     return;
@@ -501,6 +518,12 @@ impl Prefs {
                         crate::wave_look::HALF_KEY => look.invoke_pick_half(index == 1),
                         _ => look.invoke_pick_needle_left(index == 1),
                     }
+                }
+            }
+            crate::wave_quality::KEY => {
+                crate::wave_quality::choose(index);
+                if let Some(app) = self.app.upgrade() {
+                    app.window().request_redraw();
                 }
             }
             "track_color" => {
@@ -749,6 +772,9 @@ impl Prefs {
     }
 
     pub(super) fn pressed(&mut self, id: &str) {
+        if self.analysis_cache_pressed(id) {
+            return;
+        }
         if self.instruments_pressed(id) {
             return;
         }
@@ -811,7 +837,8 @@ impl Prefs {
             return;
         }
         if let Some(source) = id
-            .strip_prefix("stream_sign_out:")
+            .strip_prefix("source:")
+            .and_then(|i| i.strip_suffix("#sign-out"))
             .and_then(|i| i.parse().ok())
         {
             if let Some(app) = self.app.upgrade() {
@@ -921,6 +948,12 @@ impl Prefs {
                     if let Some(app) = self.app.upgrade() {
                         app.global::<crate::MapMode>().invoke_quick_map(port.into());
                     }
+                }
+                // Configure: shows (or hides) its settings under its row.
+                "configure" => {
+                    self.open_controller =
+                        (self.open_controller.as_deref() != Some(port)).then(|| port.to_string());
+                    self.refresh();
                 }
                 _ => {}
             }

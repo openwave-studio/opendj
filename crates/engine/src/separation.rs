@@ -153,7 +153,7 @@ fn hq_cpu_only() -> bool {
     if !COREML_HQ_FAILED.load(Ordering::Relaxed) {
         return false;
     }
-    GPU_FAILED.load(Ordering::Relaxed)
+    gpu_off()
 }
 
 /// Sets the most bytes of high-quality stems kept (0 for no limit); the
@@ -516,7 +516,7 @@ pub fn separate_hq_watched(
         Err(e) => return crate::stems::run_demucs(path).map_err(|_| e),
     };
     let mut result = Err(String::new());
-    if !GPU_FAILED.load(Ordering::Relaxed) {
+    if !gpu_off() {
         result = caught(|| {
             with_gpu_model(&weights, |model| {
                 htdemucs(path, &track, model, live, &mut *progress, keep_going)
@@ -562,7 +562,12 @@ static COREML_HQ: Mutex<Option<opendj_separation::htdemucs::coreml::Net>> = Mute
 /// `OPENDJ_HTDEMUCS_GPU` is set.
 #[cfg(target_vendor = "apple")]
 fn coreml_hq_wanted() -> bool {
-    !COREML_HQ_FAILED.load(Ordering::Relaxed) && std::env::var_os("OPENDJ_HTDEMUCS_GPU").is_none()
+    // Not on an iPad: loading the HTDemucs package there crashed inside
+    // Core ML (in `bzero`, out of memory on a 6 GB iPad), where wgpu fails
+    // with an error instead.
+    cfg!(target_os = "macos")
+        && !COREML_HQ_FAILED.load(Ordering::Relaxed)
+        && std::env::var_os("OPENDJ_HTDEMUCS_GPU").is_none()
 }
 
 /// Runs `f` with HTDemucs through Core ML on the GPU, loading it
@@ -590,6 +595,41 @@ fn with_coreml_hq<T>(
 /// locks poisoned for the rest of the run, so after one the CPU does the
 /// separating.
 static GPU_FAILED: AtomicBool = AtomicBool::new(false);
+
+/// Whether HTDemucs stays off the GPU: it failed there, or (on Windows)
+/// the only GPU is the one built into the processor.
+fn gpu_off() -> bool {
+    GPU_FAILED.load(Ordering::Relaxed) || !gpu_fit()
+}
+
+/// Whether this computer's GPU suits HTDemucs. On Windows a GPU built into
+/// the processor, with no graphics card beside it, also draws the window,
+/// and HTDemucs's longer GPU jobs there held it for seconds: the waveforms
+/// stuck for 1.7 s, then Windows reset the GPU (its two-second limit),
+/// which ended the separation and took the window's graphics with it. So
+/// there the CPU separates, unless `OPENDJ_HTDEMUCS_GPU` is set. Asked
+/// once.
+fn gpu_fit() -> bool {
+    #[cfg(windows)]
+    {
+        static FIT: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+        *FIT.get_or_init(|| {
+            if std::env::var_os("OPENDJ_HTDEMUCS_GPU").is_some() {
+                return true;
+            }
+            let integrated = opendj_separation::gpu_is_integrated_only();
+            if integrated {
+                eprintln!(
+                    "HTDemucs: the only GPU is built into the processor; separating on the CPU \
+                     (OPENDJ_HTDEMUCS_GPU=1 uses the GPU)"
+                );
+            }
+            !integrated
+        })
+    }
+    #[cfg(not(windows))]
+    true
+}
 
 /// HTDemucs on the GPU, loaded once and kept, so a separation doesn't read
 /// and upload the 84 MB of weights again before its first chunk.
@@ -635,7 +675,7 @@ pub fn warm_up() {
             return;
         }
     }
-    if GPU_FAILED.load(Ordering::Relaxed) {
+    if gpu_off() {
         return;
     }
     let Some(weights) = model(HTDEMUCS) else {

@@ -397,6 +397,9 @@ struct AuMain {
     view: Option<editor::View>,
     /// The shared parameters' ids, for reading their values back.
     param_ids: Vec<u32>,
+    /// Every parameter's range, by its id, for the values openDJ follows
+    /// (see `MainThread::values_of`).
+    ranges: std::collections::HashMap<u32, (f64, f64)>,
 }
 
 impl MainThread for AuMain {
@@ -462,6 +465,23 @@ impl MainThread for AuMain {
                 == 0
             {
                 *o = v as f64;
+            }
+        }
+        true
+    }
+
+    fn values_of(&mut self, ids: &[u32], out: &mut [f64]) -> bool {
+        for (o, id) in out.iter_mut().zip(ids) {
+            *o = -1.0;
+            let Some(&(min, max)) = self.ranges.get(id) else {
+                continue;
+            };
+            let mut v = 0.0f32;
+            // SAFETY: as in `param_values`.
+            if unsafe { AudioUnitGetParameter(self.unit, *id, kAudioUnitScope_Global, 0, &mut v) }
+                == 0
+            {
+                *o = crate::effects::normalized(v as f64, min, max);
             }
         }
         true
@@ -958,6 +978,29 @@ pub fn presets(id: &str) -> Result<Vec<(String, String)>, String> {
 /// `comp` comes from the registry; called on the helper's main thread
 /// before the system's loop runs it.
 unsafe fn instantiate(comp: AudioComponent) -> Result<AudioUnit, OSStatus> {
+    // In the App Sandbox (openDJ Lite) an AUv2 loads in process only when
+    // it says it's sandbox-safe, and most don't: they fail with
+    // `invalidComponentID` (-3000). macOS can run them in its own hosting
+    // process instead, as sandboxed hosts do, so ask for that there.
+    let sandboxed = std::env::var_os("APP_SANDBOX_CONTAINER_ID").is_some();
+    let first = instantiate_with(comp, if sandboxed { LOAD_OUT_OF_PROCESS } else { 0 });
+    match first {
+        Err(INVALID_COMPONENT) if !sandboxed => instantiate_with(comp, LOAD_OUT_OF_PROCESS),
+        other => other,
+    }
+}
+
+/// `kAudioComponentInstantiation_LoadOutOfProcess`.
+const LOAD_OUT_OF_PROCESS: u32 = 1;
+/// `invalidComponentID`: the unit can't load here (in the sandbox, not
+/// sandbox-safe).
+const INVALID_COMPONENT: OSStatus = -3000;
+
+/// [`instantiate`] with `options`.
+///
+/// # Safety
+/// As [`instantiate`].
+unsafe fn instantiate_with(comp: AudioComponent, options: u32) -> Result<AudioUnit, OSStatus> {
     use std::sync::{Arc, Mutex};
     /// Some extensions take seconds the first time they open.
     const WAIT: std::time::Duration = std::time::Duration::from_secs(20);
@@ -970,8 +1013,9 @@ unsafe fn instantiate(comp: AudioComponent) -> Result<AudioUnit, OSStatus> {
             }
         })
     };
-    // Options 0: out of process for AUv3, as macOS prefers; AUv2 in process.
-    AudioComponentInstantiate(comp, 0, &block);
+    // Options 0: out of process for AUv3, as macOS prefers; AUv2 in
+    // process. LOAD_OUT_OF_PROCESS: both out of process.
+    AudioComponentInstantiate(comp, options, &block);
     let end = std::time::Instant::now() + WAIT;
     loop {
         if let Some((unit, r)) = got.lock().ok().and_then(|g| *g) {
@@ -1185,6 +1229,7 @@ pub fn load(
             }
         }
 
+        let ranges = params.iter().map(|(id, p)| (*id, (p.min, p.max))).collect();
         // The DJ's picks first, then the plugin's own order.
         let listed = arrange(&mut params, &[], picks);
 
@@ -1202,6 +1247,7 @@ pub fn load(
                 unit,
                 view: None,
                 param_ids: params.iter().map(|(id, _)| *id).collect(),
+                ranges,
             })),
             info: Info {
                 name,

@@ -42,6 +42,10 @@ on:
         description: Also send openDJ Lite to TestFlight (App Store Connect)
         type: boolean
         default: false
+      lite_au:
+        description: Build openDJ Lite with Audio Unit plugins (for testing; not for the App Store yet)
+        type: boolean
+        default: false
 
 # A new push to a pull request cancels the packaging run for the push before it.
 concurrency:
@@ -201,6 +205,7 @@ jobs:
         with:
           name: release-macos
           path: dist/openDJ-*-macos.zip
+          retention-days: 3
 
   macos-lite:
     # openDJ Lite as a download for testing (OpenSpec add-mac-app-store-lite):
@@ -227,12 +232,24 @@ jobs:
           key: lite
           cache-on-failure: true
       - run: |
-          cargo build --release -p opendj --features opendj/lite --target aarch64-apple-darwin
-          cargo build --release -p opendj --features opendj/lite --target x86_64-apple-darwin
+          # "lite_au" (manual runs only): Lite with Audio Unit plugins and
+          # its plugin helper (scripts/bundle-macos-appstore.sh signs it).
+          features=opendj/lite
+          if [ "$LITE_AU" = "true" ]; then features=opendj/lite-au; fi
+          cargo build --release -p opendj --features "$features" --target aarch64-apple-darwin
+          cargo build --release -p opendj --features "$features" --target x86_64-apple-darwin
           mkdir -p dist
           lipo -create -output dist/opendj-lite \
             target/aarch64-apple-darwin/release/opendj \
             target/x86_64-apple-darwin/release/opendj
+          if [ "$LITE_AU" = "true" ]; then
+            cargo build --release -p opendj-plugin-host --target aarch64-apple-darwin
+            cargo build --release -p opendj-plugin-host --target x86_64-apple-darwin
+            lipo -create -output dist/opendj-plugin-host-lite \
+              target/aarch64-apple-darwin/release/opendj-plugin-host \
+              target/x86_64-apple-darwin/release/opendj-plugin-host
+            echo "LITE_PLUGIN_HOST=dist/opendj-plugin-host-lite" >> "$GITHUB_ENV"
+          fi
           # Lite can't carry Ableton Link's GPL code (opendj-engine's
           # `no-link`): fail if any of it was linked in.
           if nm dist/opendj-lite 2>/dev/null | grep -qi 'abl_link\|ableton'; then
@@ -241,6 +258,7 @@ jobs:
           fi
         env:
           MACOSX_DEPLOYMENT_TARGET: "11.0"
+          LITE_AU: ${{ github.event_name == 'workflow_dispatch' && inputs.lite_au }}
       - name: Import signing certificate
         if: env.MACOS_CERTIFICATE != ''
         run: |
@@ -266,6 +284,7 @@ jobs:
         with:
           name: lite-macos
           path: dist/openDJ-Lite-*-macos.zip
+          retention-days: 3
 
   macos-appstore:
     # openDJ Lite for the Mac App Store (OpenSpec add-mac-app-store-lite):
@@ -306,12 +325,24 @@ jobs:
           cache-on-failure: true
       - if: steps.ready.outputs.ready == 'true'
         run: |
-          cargo build --release -p opendj --features opendj/lite --target aarch64-apple-darwin
-          cargo build --release -p opendj --features opendj/lite --target x86_64-apple-darwin
+          # "lite_au" (manual runs only): Lite with Audio Unit plugins and
+          # its plugin helper (scripts/bundle-macos-appstore.sh signs it).
+          features=opendj/lite
+          if [ "$LITE_AU" = "true" ]; then features=opendj/lite-au; fi
+          cargo build --release -p opendj --features "$features" --target aarch64-apple-darwin
+          cargo build --release -p opendj --features "$features" --target x86_64-apple-darwin
           mkdir -p dist
           lipo -create -output dist/opendj-lite \
             target/aarch64-apple-darwin/release/opendj \
             target/x86_64-apple-darwin/release/opendj
+          if [ "$LITE_AU" = "true" ]; then
+            cargo build --release -p opendj-plugin-host --target aarch64-apple-darwin
+            cargo build --release -p opendj-plugin-host --target x86_64-apple-darwin
+            lipo -create -output dist/opendj-plugin-host-lite \
+              target/aarch64-apple-darwin/release/opendj-plugin-host \
+              target/x86_64-apple-darwin/release/opendj-plugin-host
+            echo "LITE_PLUGIN_HOST=dist/opendj-plugin-host-lite" >> "$GITHUB_ENV"
+          fi
           # Lite can't carry Ableton Link's GPL code (opendj-engine's
           # `no-link`): fail if any of it was linked in.
           if nm dist/opendj-lite 2>/dev/null | grep -qi 'abl_link\|ableton'; then
@@ -320,6 +351,7 @@ jobs:
           fi
         env:
           MACOSX_DEPLOYMENT_TARGET: "11.0"
+          LITE_AU: ${{ github.event_name == 'workflow_dispatch' && inputs.lite_au }}
       - name: Import App Store certificates and profile
         if: steps.ready.outputs.ready == 'true'
         run: |
@@ -421,6 +453,7 @@ jobs:
             dist/*.AppImage
             dist/*.deb
             dist/*.rpm
+          retention-days: 3
 
   windows:
     # A setup .exe (per-user, no admin) and a portable zip, for x64 PCs.
@@ -442,24 +475,11 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@stable
-      # cpal's ASIO support needs Steinberg's ASIO SDK. Its build script
-      # downloads the SDK itself but expects the zip's old folder layout;
-      # find the folder with common/ and host/pc/ and point it there.
+      # cpal's ASIO support needs Steinberg's ASIO SDK, in the folder layout
+      # asio-sys expects (see the script).
       - name: ASIO SDK
         shell: pwsh
-        run: |
-          $zip = "$env:RUNNER_TEMP\asiosdk.zip"
-          $dir = "$env:RUNNER_TEMP\asiosdk"
-          Invoke-WebRequest https://www.steinberg.net/asiosdk -OutFile $zip
-          Expand-Archive $zip -DestinationPath $dir
-          $common = Get-ChildItem $dir -Recurse -Directory -Filter common |
-            Where-Object { Test-Path (Join-Path $_.Parent.FullName 'host\pc') } |
-            Select-Object -First 1
-          if (-not $common) {
-            Get-ChildItem $dir -Recurse -Depth 3 | ForEach-Object FullName
-            throw "No common\ next to host\pc\ in the ASIO SDK"
-          }
-          "CPAL_ASIO_DIR=$($common.Parent.FullName)" >> $env:GITHUB_ENV
+        run: scripts/asio-sdk.ps1
       # The runner image version (an environment variable expressions can't read).
       - run: echo "IMAGE_VERSION=$env:ImageVersion" >> $env:GITHUB_ENV
         shell: pwsh
@@ -536,6 +556,7 @@ jobs:
           path: |
             dist/*.zip
             dist/*-setup.exe
+          retention-days: 3
 
   publish:
     if: github.ref_type == 'tag'

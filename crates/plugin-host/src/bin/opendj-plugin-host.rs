@@ -60,6 +60,7 @@ fn main() {
     stay_in_background();
     let mut shm_path = None;
     let mut test = None;
+    let mut builtin = None;
     let mut clap = None;
     let mut vst3 = None;
     let mut au = None;
@@ -76,6 +77,7 @@ fn main() {
         match a.to_str() {
             Some("--shm") => shm_path = args.next().map(PathBuf::from),
             Some("--test") => test = args.next().and_then(|s| s.into_string().ok()),
+            Some("--builtin") => builtin = args.next().and_then(|s| s.into_string().ok()),
             Some("--clap") => clap = args.next().map(PathBuf::from),
             Some("--vst3") => vst3 = args.next().map(PathBuf::from),
             Some("--au") => au = args.next().and_then(|s| s.into_string().ok()),
@@ -119,13 +121,16 @@ fn main() {
         opendj_plugin_host::leave(0);
     }
     let plugin = match (test, clap, vst3, au, pd, id) {
+        _ if builtin.is_some() => Plugin::Builtin {
+            id: builtin.unwrap_or_default(),
+        },
         (Some(t), None, None, None, None, _) => Plugin::Test(t),
         (None, Some(file), None, None, None, Some(id)) => Plugin::Clap { file, id },
         (None, None, Some(file), None, None, Some(id)) => Plugin::Vst3 { file, id },
         (None, None, None, Some(id), None, _) => Plugin::Au { id },
         (None, None, None, None, Some(file), _) => Plugin::Pd { file },
         _ => fail(
-            "usage: opendj-plugin-host --shm <path> (--test <id> | --clap <file> --id <id> | --vst3 <bundle> --id <cid> | --au <type:subtype:maker> | --pd <patch>)",
+            "usage: opendj-plugin-host --shm <path> (--test <id> | --clap <file> --id <id> | --vst3 <bundle> --id <cid> | --au <type:subtype:maker> | --pd <patch> | --builtin <id>)",
         ),
     };
     let Some(shm_path) = shm_path else {
@@ -294,6 +299,26 @@ impl ParamSync {
         }
     }
 
+    /// Reads back the values of the parameters openDJ follows (see
+    /// `shm::Header::watch_ids`).
+    fn watch(&mut self, m: &mut dyn MainThread, h: &shm::Header) {
+        let n = (h.watch_len.load(Ordering::Acquire) as usize).min(shm::MAX_WATCH);
+        if n == 0 {
+            return;
+        }
+        let ids: Vec<u32> = h.watch_ids[..n]
+            .iter()
+            .map(|a| a.load(Ordering::Relaxed))
+            .collect();
+        let mut out = vec![-1.0; n];
+        if m.values_of(&ids, &mut out) {
+            for (a, v) in h.watch_values.iter().zip(&out) {
+                shm::store_f32(a, *v as f32);
+            }
+            h.watch_seq.fetch_add(1, Ordering::Release);
+        }
+    }
+
     /// A sound was loaded: it set the plugin's values, so knob moves not
     /// passed on yet are dropped rather than undoing it.
     fn loaded(&mut self, h: &shm::Header) {
@@ -304,10 +329,14 @@ impl ParamSync {
     }
 
     fn step(&mut self, m: &mut dyn MainThread, h: &shm::Header) {
-        if self.set.is_empty() || std::time::Instant::now() < self.next {
+        if std::time::Instant::now() < self.next {
             return;
         }
         self.next = std::time::Instant::now() + READ_PARAMS;
+        self.watch(m, h);
+        if self.set.is_empty() {
+            return;
+        }
         for (i, set) in self.set.iter_mut().enumerate() {
             let v = shm::load_f32(&h.params[i]);
             if v != *set {
@@ -436,6 +465,12 @@ fn run_audio(shm: &Shm, mut fx: Box<dyn Effect>) {
             slot.store(m.pack(), Ordering::Relaxed);
         }
         h.out_events_len.store(n as u32, Ordering::Relaxed);
+        let shown = fx.readout();
+        let n = shown.len().min(shm::MAX_READOUT);
+        for (slot, v) in h.readout.iter().zip(&shown[..n]) {
+            shm::store_f32(slot, *v);
+        }
+        h.readout_len.store(n as u32, Ordering::Relaxed);
         h.process_ns
             .store(start.elapsed().as_nanos() as u64, Ordering::Relaxed);
         h.seq_out.store(seq, Ordering::Release);

@@ -77,7 +77,7 @@ component LooperLayer inherits Rectangle {
         // The tap: records, overdubs and plays; filled as the loop goes round.
         Rectangle {
             horizontal-stretch: 1;
-            border-radius: 7px;
+            border-radius: Theme.corner(7px);
             border-width: 1px;
             border-color: state == 1 && blink ? Theme.n-2c2c31 : state == 0 ? (tta.has-hover ? Theme.n-48484c : Theme.n-2c2c31) : state-color;
             background: tta.pressed ? Theme.control-pressed : tta.has-hover ? Theme.pill-hover : Theme.pill;
@@ -93,7 +93,7 @@ component LooperLayer inherits Rectangle {
                 spacing: 6px;
                 if state == 0: VerticalLayout {
                     alignment: center;
-                    Rectangle { width: 8px; height: 8px; border-radius: 4px; background: Theme.danger; }
+                    Rectangle { width: 8px; height: 8px; border-radius: Theme.corner(4px); background: Theme.danger; }
                 }
                 Text {
                     text: state == 0 ? "Rec" : state == 1 ? "Next bar" : state == 2 ? "Recording" : state == 3 ? (muted ? "Muted" : "Playing") : "Overdub";
@@ -130,7 +130,7 @@ component LooperLayer inherits Rectangle {
             Rectangle {
                 width: 24px;
                 height: 24px;
-                border-radius: 12px;
+                border-radius: Theme.corner(12px);
                 border-width: 1px;
                 border-color: cta.has-hover ? Theme.n-48484c : Theme.n-2c2c31;
                 background: cta.has-hover ? Theme.pill-hover : Theme.pill;
@@ -180,7 +180,7 @@ export component LooperPanel inherits Rectangle {
                     Rectangle {
                         width: 7px;
                         height: 7px;
-                        border-radius: 3.5px;
+                        border-radius: Theme.corner(3.5px);
                         background: playing && floor(bar-beat) == beat ? (beat == 0 ? Theme.accent : Theme.text) : Theme.n-2c2c31;
                     }
                 }

@@ -68,6 +68,10 @@ pub struct Port {
     pub problem: Option<String>,
     /// It plays instruments: it has no mapping (see [`Controllers::keyboards`]).
     pub keys: bool,
+    /// What kind of controller it is: the running mapping's (or the one
+    /// picked for it), Keys for a keyboard with no mapping, else the one
+    /// picked for its mapping file, else Assignable.
+    pub category: crate::browse::Category,
 }
 
 /// Running controller support. Dropping it stops every controller, which
@@ -82,9 +86,10 @@ pub struct Controllers {
     thread: Mutex<Option<JoinHandle<()>>>,
 }
 
-/// Where notes from MIDI keyboards go: the instrument plugin. Called on the
-/// device's MIDI thread with each channel message (status, two data bytes).
-pub type NoteSink = Arc<dyn Fn([u8; 3]) + Send + Sync>;
+/// Where notes from MIDI keyboards go: an instrument. Called on the
+/// device's MIDI thread with the instrument (0 for `[Instrument1]`) and each
+/// channel message (status, two data bytes).
+pub type NoteSink = Arc<dyn Fn(usize, [u8; 3]) + Send + Sync>;
 
 /// What the device thread and the app share besides `connected`.
 #[derive(Default)]
@@ -226,6 +231,17 @@ impl Controllers {
                 hid: hid_ports.contains_key(name),
                 problem: problems.get(name).cloned(),
                 keys: keyboards.contains(name),
+                category: crate::browse::running_category(name)
+                    .or_else(|| {
+                        keyboards
+                            .contains(name)
+                            .then_some(crate::browse::Category::Keys)
+                    })
+                    .or_else(|| {
+                        let f = path.as_ref()?.file_name()?;
+                        crate::browse::chosen_category(&f.to_string_lossy())
+                    })
+                    .unwrap_or(crate::browse::Category::Assignable),
             })
             .collect();
         ports
@@ -640,7 +656,10 @@ struct Device {
 /// The own mapping run in place of the Mixxx mapping at `path`, if any.
 fn own_for(path: &Path, versions: &HashMap<String, PathBuf>) -> Option<PathBuf> {
     let file = path.file_name()?.to_string_lossy();
-    versions.get(file.as_ref()).filter(|p| p.is_file()).cloned()
+    let old = crate::mapping::old_name(&file);
+    std::iter::once(file.as_ref())
+        .chain(old.as_deref())
+        .find_map(|f| versions.get(f).filter(|p| p.is_file()).cloned())
 }
 
 /// Whether `file` is one of the DJ's own mappings rather than a Mixxx one.
@@ -684,7 +703,13 @@ fn pick_mapping(
             .map(|(_, p)| p)
             .find(|p| p.file_name().is_some_and(|n| n == f) && !p.starts_with(dir))
             .cloned()
-            .or_else(|| Some(dir.join(f)).filter(|p| p.is_file()))
+            .or_else(|| {
+                let p = dir.join(f);
+                match p.is_file() {
+                    true => Some(p),
+                    false => crate::mapping::moved_to_v2(&p),
+                }
+            })
     };
     match choices.get(&device_key(port)) {
         Some(MappingChoice::Off | MappingChoice::Instrument) => None,
@@ -1072,6 +1097,9 @@ fn run_keyboard(
     let (name, shared_in) = (port.to_string(), shared.clone());
     let route = crate::routing::route(port);
     let device = crate::routing::device_hash(port);
+    // The instrument each held note (channel * 128 + note) went to.
+    const NOT_HELD: u8 = u8::MAX;
+    let mut held = vec![NOT_HELD; 16 * 128];
     let conn = input.connect(
         &in_port,
         "openDJ keys",
@@ -1102,18 +1130,44 @@ fn run_keyboard(
                 }
             }
             let note_on = data[0] & 0xF0 == 0x90 && data[2] > 0;
-            // Pinned to a deck without the instrument: nothing reaches it,
-            // but note offs still do so no note is left hanging.
-            let choice = crate::routing::DeckChoice::from_u8(route.load(Ordering::Relaxed));
             let note_off = data[0] & 0xF0 == 0x80 || data[0] & 0xF0 == 0x90 && data[2] == 0;
-            if !(watch.plays(choice) && crate::routing::from_source(device, data[0])) && !note_off {
+            let key = (data[0] & 15) as usize * 128 + (data[1] & 127) as usize;
+            // The Session takes every note while it shows (a note off for
+            // a note an instrument started still goes to that instrument).
+            if crate::routing::session_keys() && !(note_off && held[key] != NOT_HELD) {
+                if let Some(sink) = shared_in.notes.lock().unwrap().as_ref() {
+                    if note_on {
+                        crate::routing::heard(&name);
+                    }
+                    sink(0, data);
+                }
                 return;
             }
+            let target = if note_off {
+                // A note off goes where its note on went, so no note is
+                // left hanging when the instrument moves meanwhile.
+                match held[key] {
+                    NOT_HELD => None,
+                    n => Some(n as usize),
+                }
+            } else {
+                // An instrument set to take this keyboard or channel plays
+                // it; else the one its deck choice reaches. Pinned to a
+                // deck without an instrument: nothing reaches it.
+                let choice = crate::routing::DeckChoice::from_u8(route.load(Ordering::Relaxed));
+                crate::routing::instrument_for(device, data[0], watch.target(choice))
+            };
+            let Some(n) = target else {
+                return;
+            };
             if let Some(sink) = shared_in.notes.lock().unwrap().as_ref() {
                 if note_on {
                     crate::routing::heard(&name);
+                    held[key] = n as u8;
+                } else if note_off {
+                    held[key] = NOT_HELD;
                 }
-                sink(data);
+                sink(n, data);
             }
         },
         (),
@@ -1265,6 +1319,9 @@ fn run_controller(
     };
     controller.publish_positions();
     controller.follow_deck_choice(port);
+    if let Some(f) = mapping_path.file_name() {
+        controller.kind_from(&f.to_string_lossy());
+    }
     eprintln!("{port}: using mapping {mapping_name}");
     connected.lock().unwrap().push(ConnectedController {
         port: port.to_string(),
@@ -1352,6 +1409,9 @@ fn run_hid(
         }
     };
     controller.follow_deck_choice(port);
+    if let Some(f) = mapping_path.file_name() {
+        controller.kind_from(&f.to_string_lossy());
+    }
     eprintln!("{port}: using HID mapping {mapping_name}");
     connected.lock().unwrap().push(ConnectedController {
         port: port.to_string(),
@@ -1586,8 +1646,11 @@ mod tests {
                 .map(|p| p.file_name().unwrap().to_string_lossy().into_owned())
         };
         for (port, file) in [
-            ("DDJ-FLX4", "Pioneer-DDJ-FLX4.midi.xml"),
-            ("DDJ-FLX4:DDJ-FLX4 MIDI 1 24:0", "Pioneer-DDJ-FLX4.midi.xml"),
+            ("DDJ-FLX4", "Pioneer-DDJ-FLX4.opendj-mapping"),
+            (
+                "DDJ-FLX4:DDJ-FLX4 MIDI 1 24:0",
+                "Pioneer-DDJ-FLX4.opendj-mapping",
+            ),
             // openDJ's own K2 mapping comes before Mixxx's.
             (
                 "XONE:K2",
@@ -1597,20 +1660,20 @@ mod tests {
                 "XONE:K2:XONE:K2 MIDI 1 28:0",
                 "Allen and Heath Xone K2 - 2 Decks.opendj-mapping",
             ),
-            ("PIONEER DDJ-SX", "Pioneer DDJ-SX.midi.xml"),
-            ("PIONEER DDJ-SX2", "Pioneer DDJ-SX2.midi.xml"),
-            ("PIONEER DDJ-RX", "Pioneer DDJ-RX.midi.xml"),
-            ("DDJ-RB", "Pioneer-DDJ-RB.midi.xml"),
-            ("DDJ-RR", "Pioneer DDJ-RR.midi.xml"),
-            ("DDJ-RZ", "Pioneer DDJ-RZ.midi.xml"),
-            ("DDJ-RZX", "Pioneer DDJ-RZX.midi.xml"),
-            ("PIONEER DDJ-SZ", "Pioneer DDJ-SZ.midi.xml"),
-            ("PIONEER DDJ-ERGO", "Pioneer-DDJ-ERGO.midi.xml"),
-            ("PIONEER DDJ-WeGO", "Pioneer-DDJ-WeGO.midi.xml"),
-            ("PIONEER DDJ-WeGO2", "Pioneer-DDJ-WeGO2.midi.xml"),
-            ("DDJ-WeGO3", "Pioneer-DDJ-WeGO3.midi.xml"),
-            ("DDJ-WeGO4", "Pioneer-DDJ-WeGO4.midi.xml"),
-            ("PIONEER DDJ-800", "Pioneer-DDJ-800.midi.xml"),
+            ("PIONEER DDJ-SX", "Pioneer DDJ-SX.opendj-mapping"),
+            ("PIONEER DDJ-SX2", "Pioneer DDJ-SX2.opendj-mapping"),
+            ("PIONEER DDJ-RX", "Pioneer DDJ-RX.opendj-mapping"),
+            ("DDJ-RB", "Pioneer-DDJ-RB.opendj-mapping"),
+            ("DDJ-RR", "Pioneer DDJ-RR.opendj-mapping"),
+            ("DDJ-RZ", "Pioneer DDJ-RZ.opendj-mapping"),
+            ("DDJ-RZX", "Pioneer DDJ-RZX.opendj-mapping"),
+            ("PIONEER DDJ-SZ", "Pioneer DDJ-SZ.opendj-mapping"),
+            ("PIONEER DDJ-ERGO", "Pioneer-DDJ-ERGO.opendj-mapping"),
+            ("PIONEER DDJ-WeGO", "Pioneer-DDJ-WeGO.opendj-mapping"),
+            ("PIONEER DDJ-WeGO2", "Pioneer-DDJ-WeGO2.opendj-mapping"),
+            ("DDJ-WeGO3", "Pioneer-DDJ-WeGO3.opendj-mapping"),
+            ("DDJ-WeGO4", "Pioneer-DDJ-WeGO4.opendj-mapping"),
+            ("PIONEER DDJ-800", "Pioneer-DDJ-800.opendj-mapping"),
             ("DDJ-1000", "Pioneer-DDJ-1000.midi.xml"),
             ("XDJ-AZ", "Pioneer-XDJ-AZ.midi.xml"),
             ("OPUS-QUAD", "Pioneer-OPUS-QUAD.midi.xml"),
@@ -1625,55 +1688,58 @@ mod tests {
             ("XDJ-AN", "Pioneer-XDJ-AN.midi.xml"),
             ("OMNIS-DUO", "AlphaTheta-OMNIS-DUO.midi.xml"),
             ("DDJ-FLX10", "Pioneer-DDJ-FLX10.midi.xml"),
-            ("DDJ-FLX6", "Pioneer-DDJ-FLX6.midi.xml"),
-            ("DDJ-GRV6", "Pioneer-DDJ-GRV6.midi.xml"),
-            ("DDJ-GRV6:DDJ-GRV6 MIDI 1 24:0", "Pioneer-DDJ-GRV6.midi.xml"),
+            ("DDJ-FLX6", "Pioneer-DDJ-FLX6.opendj-mapping"),
+            ("DDJ-GRV6", "Pioneer-DDJ-GRV6.opendj-mapping"),
+            (
+                "DDJ-GRV6:DDJ-GRV6 MIDI 1 24:0",
+                "Pioneer-DDJ-GRV6.opendj-mapping",
+            ),
             ("XDJ-RX3", "Pioneer-XDJ-RX3.midi.xml"),
-            ("DDJ-400", "Pioneer-DDJ-400.midi.xml"),
-            ("DDJ-200", "Pioneer DDJ-200.midi.xml"),
-            ("DJM-900NXS2", "Pioneer-DJM-900NXS2.midi.xml"),
-            ("DJM-250MK2", "Pioneer-DJM-250MK2.midi.xml"),
+            ("DDJ-400", "Pioneer-DDJ-400.opendj-mapping"),
+            ("DDJ-200", "Pioneer DDJ-200.opendj-mapping"),
+            ("DJM-900NXS2", "Pioneer-DJM-900NXS2.opendj-mapping"),
+            ("DJM-250MK2", "Pioneer-DJM-250MK2.opendj-mapping"),
             ("DJM-V10", "Pioneer-DJM-V10.midi.xml"),
-            ("DJM-TOUR1", "Pioneer-DJM-TOUR1.midi.xml"),
-            ("Pioneer DJ DJM-S9", "Pioneer-DJM-S9.midi.xml"),
-            ("DJM-S11", "Pioneer-DJM-S11.midi.xml"),
-            ("PIONEER DJM-T1", "Pioneer-DJM-T1.midi.xml"),
+            ("DJM-TOUR1", "Pioneer-DJM-TOUR1.opendj-mapping"),
+            ("Pioneer DJ DJM-S9", "Pioneer-DJM-S9.opendj-mapping"),
+            ("DJM-S11", "Pioneer-DJM-S11.opendj-mapping"),
+            ("PIONEER DJM-T1", "Pioneer-DJM-T1.opendj-mapping"),
             ("EUPHONIA", "AlphaTheta-euphonia.midi.xml"),
             ("PLX-CRSS12", "Pioneer-PLX-CRSS12.midi.xml"),
-            ("DDJ-FLX2", "Pioneer-DDJ-FLX2.midi.xml"),
+            ("DDJ-FLX2", "Pioneer-DDJ-FLX2.opendj-mapping"),
             ("DDJ-REV5", "Pioneer-DDJ-REV5.midi.xml"),
-            ("PIONEER DDJ-SR", "Pioneer DDJ-SR.midi.xml"),
-            ("PIONEER DDJ-SP1", "Pioneer DDJ-SP1.midi.xml"),
-            ("DDJ-XP1", "Pioneer-DDJ-XP1.midi.xml"),
-            ("DDJ-XP2", "Pioneer-DDJ-XP2.midi.xml"),
-            ("PIONEER DDJ-SB", "Pioneer-DDJ-SB.midi.xml"),
-            ("PIONEER DDJ-SB2", "Pioneer-DDJ-SB2.midi.xml"),
+            ("PIONEER DDJ-SR", "Pioneer DDJ-SR.opendj-mapping"),
+            ("PIONEER DDJ-SP1", "Pioneer DDJ-SP1.opendj-mapping"),
+            ("DDJ-XP1", "Pioneer-DDJ-XP1.opendj-mapping"),
+            ("DDJ-XP2", "Pioneer-DDJ-XP2.opendj-mapping"),
+            ("PIONEER DDJ-SB", "Pioneer-DDJ-SB.opendj-mapping"),
+            ("PIONEER DDJ-SB2", "Pioneer-DDJ-SB2.opendj-mapping"),
             (
                 "Midi Fighter Twister",
-                "DJ TechTools MIDI Fighter Twister.midi.xml",
+                "DJ TechTools MIDI Fighter Twister.opendj-mapping",
             ),
             (
                 "Midi Fighter Twister:Midi Fighter Twister MIDI 1 32:0",
-                "DJ TechTools MIDI Fighter Twister.midi.xml",
+                "DJ TechTools MIDI Fighter Twister.opendj-mapping",
             ),
             // Hercules names its ports by model number alone.
             (
                 "DJControl Inpulse 200",
-                "Hercules_DJControl_Inpulse_200.midi.xml",
+                "Hercules_DJControl_Inpulse_200.opendj-mapping",
             ),
             (
                 "DJControl Inpulse 300",
-                "Hercules_DJControl_Inpulse_300.midi.xml",
+                "Hercules_DJControl_Inpulse_300.opendj-mapping",
             ),
             (
                 "DJControl Inpulse 300:DJControl Inpulse 300 MIDI 1 20:0",
-                "Hercules_DJControl_Inpulse_300.midi.xml",
+                "Hercules_DJControl_Inpulse_300.opendj-mapping",
             ),
             (
                 "DJControl Inpulse 500",
-                "Hercules_DJControl_Inpulse_500.midi.xml",
+                "Hercules_DJControl_Inpulse_500.opendj-mapping",
             ),
-            ("DJCONTROL MIX", "Hercules DJControl MIX.midi.xml"),
+            ("DJCONTROL MIX", "Hercules DJControl MIX.opendj-mapping"),
             (
                 "DJControl Mix Ultra",
                 "Hercules DJControl Mix Ultra.midi.xml",
@@ -1685,25 +1751,25 @@ mod tests {
             ),
             (
                 "DJControl Inpulse 200 Mk2",
-                "Hercules_DJControl_Inpulse_200_MK2.midi.xml",
+                "Hercules_DJControl_Inpulse_200_MK2.opendj-mapping",
             ),
             // Port names from djay Pro's built-in Reloop mappings.
-            ("MIXTOUR", "Reloop Mixtour.midi.xml"),
-            ("Reloop Mixtour Pro", "Reloop Mixtour Pro.midi.xml"),
-            ("Reloop Ready", "Reloop Ready.midi.xml"),
-            ("Reloop Buddy", "Reloop Buddy.midi.xml"),
-            ("Mixon 4", "Reloop Mixon 4.midi.xml"),
-            ("Reloop Mixon 8 Pro", "Reloop Mixon 8 Pro.midi.xml"),
-            ("Reloop Beatpad2", "Reloop Beatpad 2.midi.xml"),
-            ("Reloop BeatMix", "Reloop Beatmix.midi.xml"),
-            ("Reloop ELITE", "Reloop Elite.midi.xml"),
-            ("RP8000", "Reloop RP-8000.midi.xml"),
-            ("RP8000mk2", "Reloop RP-8000 MK2.midi.xml"),
-            ("Beatmix 2", "Reloop-Beatmix-2-4-MK2.midi.xml"),
-            ("Beatmix 4", "Reloop-Beatmix-2-4-MK2.midi.xml"),
-            ("Reloop Beatpad", "Reloop Beatpad.midi.xml"),
-            ("Terminal Mix 2", "Reloop Terminal Mix 2-4.midi.xml"),
-            ("Terminal Mix 4", "Reloop Terminal Mix 2-4.midi.xml"),
+            ("MIXTOUR", "Reloop Mixtour.opendj-mapping"),
+            ("Reloop Mixtour Pro", "Reloop Mixtour Pro.opendj-mapping"),
+            ("Reloop Ready", "Reloop Ready.opendj-mapping"),
+            ("Reloop Buddy", "Reloop Buddy.opendj-mapping"),
+            ("Mixon 4", "Reloop Mixon 4.opendj-mapping"),
+            ("Reloop Mixon 8 Pro", "Reloop Mixon 8 Pro.opendj-mapping"),
+            ("Reloop Beatpad2", "Reloop Beatpad 2.opendj-mapping"),
+            ("Reloop BeatMix", "Reloop Beatmix.opendj-mapping"),
+            ("Reloop ELITE", "Reloop Elite.opendj-mapping"),
+            ("RP8000", "Reloop RP-8000.opendj-mapping"),
+            ("RP8000mk2", "Reloop RP-8000 MK2.opendj-mapping"),
+            ("Beatmix 2", "Reloop-Beatmix-2-4-MK2.opendj-mapping"),
+            ("Beatmix 4", "Reloop-Beatmix-2-4-MK2.opendj-mapping"),
+            ("Reloop Beatpad", "Reloop Beatpad.opendj-mapping"),
+            ("Terminal Mix 2", "Reloop Terminal Mix 2-4.opendj-mapping"),
+            ("Terminal Mix 4", "Reloop Terminal Mix 2-4.opendj-mapping"),
             // The APCs' Control ports on macOS, Linux and Windows.
             ("APC Key 25 mk2 Control", "Akai APC Key 25 mk2.midi.xml"),
             (
