@@ -653,6 +653,11 @@ smart crates (off at first) as the tracks they last held, and each History
 session as a day of history. Tracks streamed from Spotify, TIDAL and other
 services show in their lists as streamed tracks.
 
+When `master.sqlite` can't be read, openDJ reads the older files Serato
+still writes when it quits: `database V2` and the crates in `Music/_Serato_`
+and in the `_Serato_` folder of each connected drive. Those have no History,
+and the preview line says so.
+
 ## Bringing in an iTunes or Music library
 
 **Import from iTunes** works the same way for iTunes and the Music app on a
