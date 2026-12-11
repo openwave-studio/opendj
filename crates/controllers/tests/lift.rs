@@ -22,29 +22,38 @@ fn registry() -> Arc<ControlRegistry> {
     lift::copy_registry(t)
 }
 
-/// Converts `file` with lifting, writes the version 2 file beside copies
-/// of its scripts, loads it back and compares it with the original.
-fn round_trip(file: &str) -> (lift::Report, usize, Vec<(u8, u8)>) {
+/// The FLX4's Mixxx mapping as it was before it moved to version 2
+/// (`tests/fixtures`), copied beside the bundled scripts it calls.
+fn original_flx4(test: &str) -> std::path::PathBuf {
+    let out = std::env::temp_dir().join(format!("opendj-lift-{test}-{}", std::process::id()));
+    let _ = std::fs::create_dir_all(&out);
+    let file = "Pioneer-DDJ-FLX4.midi.xml";
+    let fixture = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("tests/fixtures")
+        .join(file);
+    std::fs::copy(&fixture, out.join(file)).unwrap();
     let dir = default_mappings_dir().unwrap();
-    let path = dir.join(file);
-    let original = Mapping::load(&path).unwrap();
+    for e in std::fs::read_dir(&dir).unwrap().flatten() {
+        if e.path().extension().is_some_and(|x| x == "js") {
+            let _ = std::fs::copy(e.path(), out.join(e.file_name()));
+        }
+    }
+    let devices = out.join("devices");
+    let _ = std::fs::create_dir_all(&devices);
+    let device = "Pioneer DDJ-FLX4.opendj-device";
+    std::fs::copy(dir.join("devices").join(device), devices.join(device)).unwrap();
+    out.join(file)
+}
+
+/// Converts the Mixxx file at `path` with lifting, writes the version 2
+/// file beside it, loads it back and compares it with the original.
+fn round_trip(path: &Path) -> (lift::Report, usize, Vec<(u8, u8)>) {
+    let original = Mapping::load(path).unwrap();
     let report = lift::lift(&original, &registry);
-    let xml = std::fs::read_to_string(&path).unwrap();
+    let xml = std::fs::read_to_string(path).unwrap();
     let mut v2 = opendj_mapping::mixxx::read(&xml).unwrap();
     let n = lift::apply_to_v2(&mut v2, &report.lifted);
-    let out = std::env::temp_dir().join(format!("opendj-lift-{}", std::process::id()));
-    let _ = std::fs::create_dir_all(&out);
-    for s in &original.scripts {
-        let name = s.path.file_name().unwrap();
-        std::fs::copy(&s.path, out.join(name)).unwrap();
-    }
-    let target = out.join(
-        Path::new(file)
-            .with_extension("")
-            .with_extension("opendj-mapping")
-            .file_name()
-            .unwrap(),
-    );
+    let target = path.with_file_name("lifted.opendj-mapping");
     std::fs::write(&target, v2.to_json()).unwrap();
     let loaded = Mapping::load(&target).unwrap();
     let diffs = lift::differences(&original, &loaded, &registry).unwrap();
@@ -53,19 +62,27 @@ fn round_trip(file: &str) -> (lift::Report, usize, Vec<(u8, u8)>) {
 
 #[test]
 fn ddj_flx4_lifts_and_acts_the_same() {
-    let (report, n, diffs) = round_trip("Pioneer-DDJ-FLX4.midi.xml");
+    let (report, n, diffs) = round_trip(&original_flx4("round-trip"));
     eprintln!(
         "FLX4: {} scripted, {} lifted, {} rows",
         report.scripted,
         report.lifted.len(),
         n
     );
-    for l in report.lifted.iter().take(10) {
-        eprintln!(
-            "  {:02X} {:02X} {} -> {},{} {:?}",
-            l.status, l.number, l.function, l.group, l.key, l.options
-        );
-    }
     assert_eq!(diffs, Vec::<(u8, u8)>::new());
     assert_eq!(n, report.lifted.len());
+}
+
+/// The bundled version 2 file acts as the Mixxx mapping it replaced, on
+/// every message, LEDs included.
+#[test]
+fn bundled_ddj_flx4_acts_as_its_mixxx_original() {
+    let original = Mapping::load(&original_flx4("bundled")).unwrap();
+    let dir = default_mappings_dir().unwrap();
+    let bundled = Mapping::load(&dir.join("Pioneer-DDJ-FLX4.opendj-mapping")).unwrap();
+    let diffs = lift::differences(&original, &bundled, &registry).unwrap();
+    assert_eq!(diffs, Vec::<(u8, u8)>::new());
+    // Settings and pickers named the old file: it still loads, as the new one.
+    let old = Mapping::load(&dir.join("Pioneer-DDJ-FLX4.midi.xml")).unwrap();
+    assert!(old.path.ends_with("Pioneer-DDJ-FLX4.opendj-mapping"));
 }

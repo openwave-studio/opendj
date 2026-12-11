@@ -1321,7 +1321,7 @@ mod tests {
     #[test]
     fn only_the_supported_controllers() {
         let files: Vec<_> = controller_files().collect();
-        assert!(files.contains(&"Pioneer-DDJ-FLX4.midi.xml"));
+        assert!(files.contains(&"Pioneer-DDJ-FLX4.opendj-mapping"));
         assert!(files.contains(&"Allen and Heath Xone K2 - 2 Decks.opendj-mapping"));
         let res = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../res/controllers");
         for f in files {
