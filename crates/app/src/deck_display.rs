@@ -638,7 +638,11 @@ impl Gpu {
             self.frame_timer
                 .set_refresh_rate(hz.flatten().map(|mhz| mhz as f64 / 1000.0));
         }
-        let shown_at = self.frame_timer.next(now);
+        let shown_at = crate::frame_pace::motion_time(
+            self.frame_timer.next(now),
+            self.frame_timer.refresh_hz(),
+            crate::wave_quality::quality() == opendj_waveform::Quality::Low,
+        );
         let clocks: [(f64, f64); NUM_DECKS] = std::array::from_fn(|d| {
             let (position, speed) = visual.position(d, shown_at);
             (self.clocks[d].next(position, speed, shown_at), speed)
