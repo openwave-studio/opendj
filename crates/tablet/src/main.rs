@@ -33,6 +33,7 @@ mod library;
 mod models;
 mod session;
 mod settings;
+mod shared;
 mod wave;
 
 use std::cell::{Cell, RefCell};
@@ -434,6 +435,13 @@ struct State {
     folder: PathBuf,
     /// Tracks still in iCloud Drive, being downloaded.
     cloud: HashSet<PathBuf>,
+    /// The Mac's crates and playlists, from its library's backup.
+    lists: Option<library::Lists>,
+    /// The tracks whose details come from the Mac's library, which a
+    /// finished iCloud download mustn't read again from the file's tags.
+    from_mac: HashSet<PathBuf>,
+    /// Where the library came from, for the status line.
+    mac_note: String,
     /// Each deck's phrases for the counter, and the track (by address) and
     /// how much of its waveform they were found from.
     phrases: [(usize, usize, Phrases); DECKS],
@@ -591,7 +599,8 @@ impl State {
 /// Lists the open folder's tracks, and the tree beside them.
 fn show_library(w: &AppWindow, s: &State) {
     w.set_folders(s.listing.tree());
-    w.set_current_folder(s.listing.current as i32);
+    w.set_current_folder(s.listing.current);
+    w.set_shared(s.lists.is_some());
     w.set_rows(s.listing.rows(&s.tracks, &s.cloud, &s.on_decks));
     w.set_folder(s.listing.name().into());
     w.set_duration(s.listing.duration(&s.tracks));
@@ -600,12 +609,47 @@ fn show_library(w: &AppWindow, s: &State) {
     w.set_selected(if n == 0 { -1 } else { at.clamp(0, n - 1) });
 }
 
-/// What the status line says about the iCloud downloads.
-fn cloud_status(n: usize) -> SharedString {
+/// What the status line says about the iCloud downloads, else where the
+/// library came from.
+fn status_text(n: usize, note: &str) -> SharedString {
     match n {
-        0 => SharedString::new(),
+        0 => note.into(),
         1 => "1 track is downloading from iCloud".into(),
         n => format!("{n} tracks are downloading from iCloud").into(),
+    }
+}
+
+/// The Mac's lists with their tracks as indices into the iPad's `tracks`
+/// (sorted since `files` was read): a list keeps only the tracks here.
+fn mac_lists(
+    mac: &shared::Shared,
+    files: &[PathBuf],
+    found: &HashMap<usize, usize>,
+    tracks: &[Arc<Track>],
+) -> library::Lists {
+    let at: HashMap<&std::path::Path, usize> = tracks
+        .iter()
+        .enumerate()
+        .filter_map(|(i, t)| Some((path_of(t)?, i)))
+        .collect();
+    // Each Mac track's place among the iPad's tracks.
+    let place: HashMap<usize, usize> = found
+        .iter()
+        .filter_map(|(&file, &t)| Some((t, *at.get(files[file].as_path())?)))
+        .collect();
+    let here =
+        |of: &[usize]| -> Vec<usize> { of.iter().filter_map(|t| place.get(t).copied()).collect() };
+    let mut lists = HashMap::new();
+    for p in &mac.lists {
+        let of = match p.kind {
+            opendj_library::PlaylistKind::Smart => here(&mac.smart(p)),
+            _ => mac.members.get(&p.id).map_or(Vec::new(), |m| here(m)),
+        };
+        lists.insert(p.id, of);
+    }
+    library::Lists {
+        lists: mac.lists.clone(),
+        tracks: lists,
     }
 }
 
@@ -620,17 +664,45 @@ fn scan(window: slint::Weak<AppWindow>, state: Rc<RefCell<State>>) {
     let (tx, rx) = std::sync::mpsc::channel();
     std::thread::spawn(move || {
         let (files, cloud) = folder::audio_files(&folder);
+        // The Mac's library, from the newest backup in the music folder
+        // or the app's own folder.
+        let documents = music_folder();
+        let mac = shared::Shared::load(&[&folder, &documents]);
+        let found = match &mac {
+            Ok(Some(m)) => m.matches(&files),
+            _ => HashMap::new(),
+        };
         let mut tracks: Vec<Arc<Track>> = files
             .iter()
             .enumerate()
-            .map(|(i, p)| Arc::new(opendj_engine::scan::read_track(i, p)))
+            .map(|(i, p)| {
+                Arc::new(match (&mac, found.get(&i)) {
+                    (Ok(Some(m)), Some(&t)) => shared::on_ipad(&m.tracks[t], i, p),
+                    _ => opendj_engine::scan::read_track(i, p),
+                })
+            })
             .collect();
         tracks.sort_by(|a, b| {
             (a.artist.to_lowercase(), a.title.to_lowercase())
                 .cmp(&(b.artist.to_lowercase(), b.title.to_lowercase()))
         });
+        let from_mac: HashSet<PathBuf> = found.keys().map(|&i| files[i].clone()).collect();
+        let (lists, note) = match mac {
+            Ok(Some(m)) => {
+                let lists = mac_lists(&m, &files, &found, &tracks);
+                let note = format!(
+                    "Library from your Mac ({}): {} of {} tracks here",
+                    m.from,
+                    found.len(),
+                    m.tracks.len()
+                );
+                (Some(lists), note)
+            }
+            Ok(None) => (None, String::new()),
+            Err(e) => (None, e),
+        };
         let cloud: HashSet<PathBuf> = cloud.into_iter().collect();
-        let _ = tx.send((tracks, cloud.clone()));
+        let _ = tx.send((tracks, cloud.clone(), lists, from_mac, note));
         for path in &cloud {
             folder::download(path);
         }
@@ -642,7 +714,7 @@ fn scan(window: slint::Weak<AppWindow>, state: Rc<RefCell<State>>) {
         slint::TimerMode::Repeated,
         Duration::from_millis(100),
         move || {
-            let Ok((tracks, cloud)) = rx.try_recv() else {
+            let Ok((tracks, cloud, lists, from_mac, note)) = rx.try_recv() else {
                 return;
             };
             keep.stop();
@@ -658,12 +730,15 @@ fn scan(window: slint::Weak<AppWindow>, state: Rc<RefCell<State>>) {
                     "No tracks yet: copy music into the folder, then Rescan".into()
                 }
             } else {
-                cloud_status(cloud.len())
+                status_text(cloud.len(), &note)
             });
             s.tracks = tracks;
             s.cloud = cloud;
+            s.lists = lists;
+            s.from_mac = from_mac;
+            s.mac_note = note;
             let s = &mut *s;
-            s.listing.refresh(&s.folder, &s.tracks);
+            s.listing.refresh(&s.folder, &s.tracks, s.lists.as_ref());
             w.set_selected(0);
             show_library(&w, s);
         },
@@ -686,7 +761,8 @@ fn arrived(w: &AppWindow, s: &mut State) {
         return;
     }
     for t in s.tracks.iter_mut() {
-        if path_of(t).is_some_and(|p| here.iter().any(|h| h == p)) {
+        let from_mac = path_of(t).is_some_and(|p| s.from_mac.contains(p));
+        if !from_mac && path_of(t).is_some_and(|p| here.iter().any(|h| h == p)) {
             let path = path_of(t).map(|p| p.to_path_buf()).unwrap_or_default();
             *t = Arc::new(opendj_engine::scan::read_track(t.id, &path));
         }
@@ -697,7 +773,7 @@ fn arrived(w: &AppWindow, s: &mut State) {
     // In place: the rows keep their order, so the list doesn't jump.
     w.set_rows(s.listing.rows(&s.tracks, &s.cloud, &s.on_decks));
     if s.status.is_none() {
-        w.set_status(cloud_status(s.cloud.len()));
+        w.set_status(status_text(s.cloud.len(), &s.mac_note));
     }
 }
 
@@ -786,6 +862,9 @@ fn main() -> Result<(), slint::PlatformError> {
         status: None,
         folder: music_folder(),
         cloud: HashSet::new(),
+        lists: None,
+        from_mac: HashSet::new(),
+        mac_note: String::new(),
         phrases: Default::default(),
         queue: Queue::default(),
     }));
@@ -864,8 +943,17 @@ fn main() -> Result<(), slint::PlatformError> {
             show_library(&w, s);
         });
     }
-    // The folders have no folders to fold.
-    window.on_toggle_folder(|_| {});
+    {
+        let (state, window_weak) = (state.clone(), window.as_weak());
+        window.on_toggle_folder(move |row| {
+            let Some(w) = window_weak.upgrade() else {
+                return;
+            };
+            let mut s = state.borrow_mut();
+            s.listing.toggle(row.max(0) as usize);
+            show_library(&w, &s);
+        });
+    }
     {
         // A double tap loads the track on a deck that isn't playing, A first.
         let (load, decks) = (load.clone(), decks.clone());
@@ -882,6 +970,13 @@ fn main() -> Result<(), slint::PlatformError> {
     {
         let (window_weak, state) = (window.as_weak(), state.clone());
         window.on_rescan(move || scan(window_weak.clone(), state.clone()));
+    }
+    {
+        // The tree's refresh button: the newest backup, and the folder, again.
+        let (window_weak, state) = (window.as_weak(), state.clone());
+        window
+            .global::<LibraryEdit>()
+            .on_update_collection(move || scan(window_weak.clone(), state.clone()));
     }
     window.on_pick_folder(folder::pick);
 
