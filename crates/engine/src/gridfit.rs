@@ -215,8 +215,11 @@ pub fn fit_mode(
         // steady kick puts more of its beats on sections that follow the
         // wobble, though the tempo never moves. A real tempo change soon
         // takes the steady grid far further off.
-        let duration = beats.last().copied().unwrap_or(0.0);
-        let main = fitted.grid.main_bpm(duration);
+        // The sections' typical tempo: the one the middle of the track's
+        // time runs at. Wobble around a steady tempo centres on it, and a
+        // slip (a few stray beats) is too short to move it; a steady line
+        // a little off the music doesn't match it.
+        let main = median_section_bpm(&fitted.grid, beats[0], beats[beats.len() - 1]);
         let same_tempo = (main * line.period / 60.0 - 1.0).abs() < SECTIONS_SAME_TEMPO;
         on_steady + STEADY_SLACK >= on_fitted
             || same_tempo
@@ -226,6 +229,31 @@ pub fn fit_mode(
         on_fitted < WELL_FITTED && on_steady > on_fitted + STEADY_SLACK
     };
     Some(if take { steady } else { fitted })
+}
+
+/// The tempo of the section that the middle moment of `from..to`, by
+/// time, falls in when the sections are sorted by tempo: a median weighted
+/// by how long each runs.
+fn median_section_bpm(grid: &BeatGrid, from: f64, to: f64) -> f64 {
+    let markers = grid.markers();
+    let mut spans: Vec<(f64, f64)> = markers
+        .iter()
+        .enumerate()
+        .map(|(k, m)| {
+            let end = markers.get(k + 1).map_or(to, |n| n.seconds).min(to);
+            (m.bpm, (end - m.seconds.max(from)).max(0.0))
+        })
+        .collect();
+    spans.sort_by(|a, b| a.0.total_cmp(&b.0));
+    let half = spans.iter().map(|s| s.1).sum::<f64>() / 2.0;
+    let mut sum = 0.0;
+    for (bpm, span) in &spans {
+        sum += span;
+        if sum >= half {
+            return *bpm;
+        }
+    }
+    spans.last().map_or(0.0, |s| s.0)
 }
 
 /// The grid from numbered beats, with bar 1 on the beat number most of

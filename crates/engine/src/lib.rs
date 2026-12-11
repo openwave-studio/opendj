@@ -19,6 +19,7 @@ pub mod arp;
 mod auto_trim;
 pub mod background;
 pub mod bandwidth;
+pub mod barphase;
 pub mod beatphase;
 pub mod beats;
 pub mod beatthis;
