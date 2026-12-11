@@ -1241,7 +1241,8 @@ component PadSideColumn inherits VerticalLayout {
     property <int> slicer-loop-index: Controls.resolve(group, "slicer_loop");
     property <bool> slicer-loop: Controls.value(slicer-loop-index, Controls.tick) > 0;
     property <float> slicer-repeat: Controls.value(Controls.resolve(group, "slicer_repeat"), Controls.tick);
-    width: 34px;
+    // As wide as the square Smart Cues key under it (DeckBar's auto-w).
+    width: 30px;
     spacing: 0px;
     corner := Rectangle {
         height: 24px;

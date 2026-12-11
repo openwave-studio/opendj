@@ -87,9 +87,11 @@ component DeckBar inherits Rectangle {
     // The tempo column's width, so SYNC sits under the fader.
     in property <length> sync-w: 82px;
     property <bool> compact: root.width < 410px;
+    // The Smart Cues key is square, as wide as the pads' side column
+    // (PadSideColumn) above it.
     property <length> auto-w: 30px;
     property <length> right-w: 136px + 1px + 73px;
-    height: 30px;
+    height: root.auto-w + 1px;
     // Raised keys lit from above; the space between the two groups sunk.
     background: Theme.flat ? Theme.pad-fill-empty : @linear-gradient(180deg, Theme.pad-fill.brighter(0.12) 0%, Theme.pad-fill-empty 100%);
     Rectangle {
