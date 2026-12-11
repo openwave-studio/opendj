@@ -4210,13 +4210,13 @@
       "description": "BEAT FX TIME - rotate - fine-tune the effect's length (openDJ)"
     },
     {
-      "control": "xpad",
+      "control": "screen.x_pad_slider",
       "js": "PioneerXDJRX3.xPadSlider",
       "group": "[EffectRack1_EffectUnit5_Effect1]",
       "description": "X-PAD (Slider mode) - slide - the effect's level/depth (openDJ)"
     },
     {
-      "control": "xpad.beat",
+      "control": "screen.x_pad_beat",
       "js": "PioneerXDJRX3.xPadBeat",
       "group": "[EffectRack1_EffectUnit5_Effect1]",
       "description": "X-PAD (Beat mode) - slide - the effect's length (openDJ)"
