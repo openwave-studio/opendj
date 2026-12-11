@@ -3685,9 +3685,22 @@ impl Engine {
             Some(input) => self.inputs[input].raw[..frames].as_flattened(),
             None => self.main_buf[..frames].as_flattened(),
         };
-        self.record.push(rec, 2);
+        // A protected track never reaches a recording or the air, whatever
+        // the source: with an external mixer its record out carries the
+        // decks too.
+        let protected = self
+            .decks
+            .iter()
+            .any(|d| d.track.as_ref().is_some_and(|t| t.protection().is_some()));
+        self.master.protected.set_bool(protected);
+        if protected {
+            self.record.push_silence(frames);
+            self.broadcast.push_silence(frames);
+        } else {
+            self.record.push(rec, 2);
+            self.broadcast.push(rec, 2);
+        }
         self.meter.push(rec, 2);
-        self.broadcast.push(rec, 2);
         if !external {
             self.spectrum.push(out, channels);
         }
