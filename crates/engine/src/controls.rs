@@ -254,6 +254,12 @@ pub(crate) struct DeckControls {
     /// handles them, as memory cues live in the library.
     #[allow(dead_code)]
     pub(crate) memory_call: [ControlHandle; 2],
+    /// Not in Mixxx: saves a memory cue at the playhead, or the playing loop
+    /// as a saved loop (`memory_set`), and deletes the memory cue or saved
+    /// loop the playhead is on (`memory_delete`), as a CDJ's MEMORY and
+    /// DELETE buttons. The app handles them too.
+    #[allow(dead_code)]
+    pub(crate) memory_edit: [ControlHandle; 2],
     /// Moves the loop by that many beats (Mixxx's loop_move), or by that many
     /// of its own lengths (openDJ's loop_move_loops, VirtualDJ's loop_move).
     pub(crate) loop_move: [ControlHandle; 2],
@@ -575,6 +581,7 @@ impl DeckControls {
             saved_loop: ["saved_loop_start", "saved_loop_end"]
                 .map(|k| reg.create(g, k, -1.0, -1.0, 36000.0, Behavior::Free)),
             memory_call: ["memory_prev", "memory_next"].map(|k| reg.push(g, k)),
+            memory_edit: ["memory_set", "memory_delete"].map(|k| reg.push(g, k)),
             loop_move: ["loop_move", "loop_move_loops"]
                 .map(|k| reg.create(g, k, 0.0, -512.0, 512.0, Behavior::Free)),
             grid_move: reg.create(g, "beats_translate_by", 0.0, -60.0, 60.0, Behavior::Free),
@@ -908,6 +915,10 @@ pub(crate) fn create_global_controls(reg: &ControlRegistry) -> MasterControls {
             ("vu_meter", "VuMeter"),
             ("vu_meter_left", "VuMeterL"),
             ("vu_meter_right", "VuMeterR"),
+            // Mixxx 2.6's names for the headphone knobs.
+            ("head_mix", "headMix"),
+            ("head_gain", "headGain"),
+            ("head_split", "headSplit"),
         ] {
             alias(reg, g, new, "[Master]", old);
         }

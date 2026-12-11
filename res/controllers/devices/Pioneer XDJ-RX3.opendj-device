@@ -4,7 +4,7 @@
   "name": "Pioneer XDJ-RX3",
   "generated": true,
   "category": "standalone",
-  "mapping": "Pioneer-XDJ-RX3.midi.xml",
+  "mapping": "Pioneer-XDJ-RX3.opendj-mapping",
   "controls": {
     "deck1.loop.in": {"kind": "button", "label": "LOOP IN", "midi": "90 06"},
     "deck1.loop.in.long_press": {"kind": "button", "midi": "90 45", "of": "deck1.loop.in", "mode": "Long press"},
@@ -801,7 +801,9 @@
     "fx_time": {"kind": "knob", "label": "TIME", "midi": "B4 2D"},
     "fx_level": {"kind": "knob", "label": "LEVEL/DEPTH", "midi": "B4 5B"},
     "fx_on": {"kind": "button", "label": "BEAT FX ON/OFF", "midi": "B4 72"},
-    "fx_on.shift": {"kind": "button", "midi": "B4 34", "of": "fx_on", "mode": "SHIFT"}
+    "fx_on.shift": {"kind": "button", "midi": "B4 34", "of": "fx_on", "mode": "SHIFT"},
+    "xpad": {"kind": "strip", "label": "X-PAD", "midi": "B4 71", "mode": "Slider mode"},
+    "xpad.beat": {"kind": "strip", "midi": "B4 73", "of": "xpad", "mode": "Beat mode"}
   },
   "drawing": { "width": 1900, "height": 904, "parts": {
       "deck1.loop.in": [40, 44, 50, 40],

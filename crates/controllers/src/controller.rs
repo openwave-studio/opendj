@@ -350,6 +350,12 @@ impl Controller {
         }
     }
 
+    /// The note an incoming note on `status` acts as, after the script's
+    /// `midi.routeNote` routes (`control` itself when not routed).
+    pub fn routed_note(&self, status: u8, control: u8) -> u8 {
+        self.host.borrow().routed_input(status, control)
+    }
+
     /// The scripts' own objects as JSON, functions left out, for telling
     /// whether a message changed what a script keeps (see [`crate::lift`]).
     pub fn script_state(&self) -> String {

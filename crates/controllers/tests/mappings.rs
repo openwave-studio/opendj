@@ -1274,7 +1274,7 @@ fn pioneer_pads_play_slicer_and_freeze_tabs() {
     // second pad channel, the XDJ-RX3 all eight on one.
     for (file, pad6) in [
         ("Pioneer-XDJ-AZ.midi.xml", [0x99, 0x13]),
-        ("Pioneer-XDJ-RX3.midi.xml", [0x95, 0x05]),
+        ("Pioneer-XDJ-RX3.opendj-mapping", [0x95, 0x05]),
     ] {
         let (reg, mut c) = load(file);
         settle(&mut c, 50);
@@ -1572,7 +1572,7 @@ fn ddj_grv6_decks_beat_fx_and_groove_circuit() {
 
 #[test]
 fn xdj_rx3_decks_mixer_and_pads() {
-    let (reg, mut c) = load("Pioneer-XDJ-RX3.midi.xml");
+    let (reg, mut c) = load("Pioneer-XDJ-RX3.opendj-mapping");
     settle(&mut c, 50);
     let out = c.take_output();
     assert!(
@@ -1657,6 +1657,57 @@ fn xdj_rx3_decks_mixer_and_pads() {
         out.iter().any(|m| m[..] == [0xB4, 0x65, 0x7F]),
         "mixer handed back: {out:x?}"
     );
+}
+
+#[test]
+fn xdj_rx3_memory_search_master_cue_and_x_pad() {
+    let (reg, mut c) = load("Pioneer-XDJ-RX3.opendj-mapping");
+    settle(&mut c, 50);
+    // CUE/LOOP CALL ◀ with no loop calls the memory cue before; with a loop
+    // playing, halves it.
+    c.receive(&[0x90, 0x0C, 0x7F]);
+    assert_eq!(get(&reg, "[Channel1]", "memory_prev"), 1.0);
+    reg.get("[Channel1]", "memory_prev").unwrap().set(0.0);
+    reg.get("[Channel1]", "loop_enabled").unwrap().set(1.0);
+    c.receive(&[0x90, 0x0C, 0x7F]);
+    assert_eq!(get(&reg, "[Channel1]", "loop_scale"), 0.5);
+    assert_eq!(get(&reg, "[Channel1]", "memory_prev"), 0.0);
+    // MEMORY and DELETE on deck 3's channel (the app answers them).
+    c.receive(&[0x92, 0x0A, 0x7F]);
+    assert_eq!(get(&reg, "[Channel3]", "memory_set"), 1.0);
+    c.receive(&[0x92, 0x0D, 0x7F]);
+    assert_eq!(get(&reg, "[Channel3]", "memory_delete"), 1.0);
+    // SEARCH searches while held.
+    c.receive(&[0x91, 0x02, 0x7F]);
+    assert!(get(&reg, "[Channel2]", "rateSearch") > 0.0);
+    c.receive(&[0x91, 0x02, 0x00]);
+    assert_eq!(get(&reg, "[Channel2]", "rateSearch"), 0.0);
+    c.receive(&[0x91, 0x03, 0x7F]);
+    assert!(get(&reg, "[Channel2]", "rateSearch") < 0.0);
+    // HEADPHONES MIXING, then MASTER CUE on and off again.
+    c.receive(&[0xB4, 0x1B, 0x00]);
+    assert_eq!(get(&reg, "[Master]", "headMix"), -1.0);
+    c.receive(&[0xB4, 0x4A, 0x7F]);
+    assert_eq!(get(&reg, "[Master]", "headMix"), 1.0);
+    c.receive(&[0xB4, 0x4A, 0x7F]);
+    assert_eq!(get(&reg, "[Master]", "headMix"), -1.0);
+    // BEAT FX TIME nudges the length; X-PAD Beat mode picks one.
+    let fx = "[EffectRack1_EffectUnit5_Effect1]";
+    reg.get(fx, "beats").unwrap().set(1.0);
+    c.receive(&[0xB4, 0x2D, 0x02]);
+    assert_eq!(get(&reg, fx, "beats"), 1.0 + 2.0 / 32.0);
+    c.receive(&[0xB4, 0x2D, 0x7F]);
+    assert_eq!(get(&reg, fx, "beats"), 1.0 + 1.0 / 32.0);
+    c.receive(&[0xB4, 0x73, 0x7F]);
+    assert_eq!(get(&reg, fx, "beats"), 16.0);
+    c.receive(&[0xB4, 0x73, 0x00]);
+    assert_eq!(get(&reg, fx, "beats"), 0.25);
+    // AUX SELECT OFF mutes the first Aux input; LINE plays it.
+    c.receive(&[0xB4, 0x77, 0x7F]);
+    assert_eq!(get(&reg, "[Auxiliary1]", "mute"), 1.0);
+    c.receive(&[0xB4, 0x78, 0x7F]);
+    assert_eq!(get(&reg, "[Auxiliary1]", "mute"), 0.0);
+    assert_eq!(c.errors(), Vec::<String>::new());
 }
 
 #[test]
