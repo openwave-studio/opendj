@@ -113,7 +113,11 @@
         "light": { "$ref": "#/$defs/light" },
         "deck": { "type": "integer", "minimum": 1, "maximum": 8, "description": "The deck position the control sits on, for controls named by side." },
         "of": { "$ref": "#/$defs/controlName", "description": "The control whose message this is in one of the controller's own modes (its SHIFT, a pad mode)." },
-        "mode": { "type": "string", "description": "That mode's name as the controller writes it: SHIFT, Hot cue." }
+        "mode": { "type": "string", "description": "That mode's name as the controller writes it: SHIFT, Hot cue." },
+        "text": { "type": "string", "pattern": "^(([0-9A-Fa-f]{2}|\\{target\\}|\\{field\\}|\\{text\\})( |$))+$", "description": "For a screen: the message writing text, hex bytes with {field}, {text} and optionally {target}." },
+        "fields": { "type": "object", "additionalProperties": { "type": "integer", "minimum": 0, "maximum": 127 }, "description": "A screen's fields by name (title, value) and the byte for each." },
+        "targets": { "type": "object", "additionalProperties": { "type": "string", "pattern": "^[0-9A-Fa-f]{2}$" }, "description": "A screen's targets (flash: shown for a moment, resting: shown otherwise) and the byte for each, in hex." },
+        "length": { "type": "integer", "minimum": 1, "description": "The most characters a field shows." }
       },
       "additionalProperties": true
     },

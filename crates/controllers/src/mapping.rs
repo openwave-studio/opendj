@@ -277,6 +277,8 @@ pub struct Mapping {
     pub on_connect: Vec<Vec<u8>>,
     /// Messages to send last, after the scripts' `shutdown`.
     pub on_disconnect: Vec<Vec<u8>>,
+    /// Version 2 mappings: screens written with text.
+    pub screens: Vec<crate::screen::Screen>,
 }
 
 /// Parses `0x7F`, `127` or `0177` the way Qt's `toInt(&ok, 0)` does.
@@ -539,6 +541,7 @@ impl Mapping {
             most_terms: false,
             on_connect: Vec::new(),
             on_disconnect: Vec::new(),
+            screens: Vec::new(),
         })
     }
 }

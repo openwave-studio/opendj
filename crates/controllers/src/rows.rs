@@ -615,6 +615,7 @@ mod tests {
             most_terms: false,
             on_connect: Vec::new(),
             on_disconnect: Vec::new(),
+            screens: Vec::new(),
         }
     }
 

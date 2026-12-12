@@ -851,6 +851,22 @@ impl Host {
         }
     }
 
+    /// While the knob or fader on `group`,`key` hasn't caught its control:
+    /// "Raise to 64%" or "Lower to 12%".
+    pub(crate) fn pickup_hint(&self, group: &str, key: &str) -> Option<String> {
+        let st = self.soft.get(&(group.to_string(), key.to_string()))?;
+        let hardware = st.hardware()?;
+        let current = self.resolve(group, key).parameter();
+        if (hardware - current).abs() <= 0.02 {
+            return None;
+        }
+        let to = crate::screen::value_of(group, key, current);
+        Some(match hardware < current {
+            true => format!("Raise to {to}"),
+            false => format!("Lower to {to}"),
+        })
+    }
+
     pub(crate) fn soft_has(&self, group: &str, key: &str) -> bool {
         self.soft
             .contains_key(&(group.to_string(), key.to_string()))

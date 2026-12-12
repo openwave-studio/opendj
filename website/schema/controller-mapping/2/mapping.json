@@ -190,7 +190,7 @@
         { "anyOf": [{ "required": ["control"] }, { "required": ["midi"] }] },
         {
           "if": { "not": { "anyOf": [{ "required": ["off"] }, { "required": ["remove"] }] } },
-          "then": { "anyOf": [{ "required": ["bind"] }, { "required": ["js"] }, { "required": ["script"] }] }
+          "then": { "anyOf": [{ "required": ["bind"] }, { "required": ["js"] }, { "required": ["script"] }, { "required": ["text"] }] }
         }
       ],
       "properties": {
@@ -231,7 +231,7 @@
         { "anyOf": [{ "required": ["control"] }, { "required": ["midi"] }] },
         {
           "if": { "not": { "anyOf": [{ "required": ["off"] }, { "required": ["remove"] }] } },
-          "then": { "anyOf": [{ "required": ["bind"] }, { "required": ["js"] }, { "required": ["script"] }] }
+          "then": { "anyOf": [{ "required": ["bind"] }, { "required": ["js"] }, { "required": ["script"] }, { "required": ["text"] }] }
         }
       ],
       "properties": {
@@ -252,7 +252,11 @@
         "off": { "type": "boolean" },
         "remove": { "type": "boolean" },
         "original": { "type": "string" },
-        "note": { "type": "string" }
+        "note": { "type": "string" },
+        "text": { "type": "string", "description": "On a screen control: \"touched\" (the name and value of the parameter last moved) or fixed words." },
+        "pickup": { "type": "boolean", "description": "With text touched: the value reads \"Raise to 64%\" or \"Lower to\" while a knob or fader hasn't caught its parameter." },
+        "hold_ms": { "type": "integer", "minimum": 0, "description": "How long touched text stays (1500)." },
+        "resting": { "type": "string", "description": "Words shown once touched text has gone." }
       },
       "additionalProperties": true
     }

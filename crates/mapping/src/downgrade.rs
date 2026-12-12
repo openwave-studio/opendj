@@ -141,9 +141,15 @@ fn convert(m: &Mapping, device: Option<&Device>, runtime: bool) -> Downgraded {
         rows.extend(cx.row(row));
     }
     o.insert("rows".into(), Value::Array(rows));
-    let lights: Vec<Value> = m.lights.iter().filter_map(|l| cx.light(l)).collect();
+    let (text, lights): (Vec<&Light>, Vec<&Light>) =
+        m.lights.iter().partition(|l| l.text.is_some());
+    let lights: Vec<Value> = lights.into_iter().filter_map(|l| cx.light(l)).collect();
     if !lights.is_empty() {
         o.insert("lights".into(), Value::Array(lights));
+    }
+    let screens: Vec<Value> = text.into_iter().filter_map(|l| cx.screen(l)).collect();
+    if !screens.is_empty() {
+        o.insert("screens".into(), Value::Array(screens));
     }
     if !m.sources.is_empty() {
         o.insert("sources".into(), serde_json::to_value(&m.sources).unwrap());
@@ -422,6 +428,52 @@ impl Ctx<'_> {
             if let Some(text) = &row.condition {
                 v.insert("if".into(), json!(text));
             }
+        }
+        Some(Value::Object(v))
+    }
+
+    /// A light with `text` on a `screen` control, for a runtime that writes
+    /// screens: the control's message template with the light's text.
+    fn screen(&mut self, light: &Light) -> Option<Value> {
+        let name = light.control.as_deref().unwrap_or("");
+        let Some(c) = self.device.and_then(|d| d.controls.get(name)) else {
+            self.report.push(format!(
+                "light on '{name}': text needs a screen control in the device file"
+            ));
+            return None;
+        };
+        let Some(template) = c.extra.get("text").and_then(Value::as_str) else {
+            self.report.push(format!(
+                "light on '{name}': the control has no text message"
+            ));
+            return None;
+        };
+        if !self.runtime {
+            self.report.push(format!(
+                "light on '{name}': screen text needs an app that writes screens"
+            ));
+            return None;
+        }
+        let mut v = Map::new();
+        v.insert("name".into(), json!(name));
+        v.insert("template".into(), json!(template));
+        for key in ["fields", "targets", "length"] {
+            if let Some(x) = c.extra.get(key) {
+                v.insert(key.into(), x.clone());
+            }
+        }
+        v.insert("text".into(), json!(light.text));
+        if light.pickup {
+            v.insert("pickup".into(), json!(true));
+        }
+        if let Some(ms) = light.hold_ms {
+            v.insert("hold_ms".into(), json!(ms));
+        }
+        if let Some(r) = &light.resting {
+            v.insert("resting".into(), json!(r));
+        }
+        if let Some(c) = &light.condition {
+            v.insert("layer".into(), json!(c));
         }
         Some(Value::Object(v))
     }

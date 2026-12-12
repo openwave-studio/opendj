@@ -81,6 +81,18 @@ impl Out {
     }
 }
 
+/// A screen's message template: hex bytes and the words `{target}`,
+/// `{field}` and `{text}` (the last two needed).
+fn screen_template_ok(t: &str) -> bool {
+    let words: Vec<&str> = t.split_whitespace().collect();
+    words.contains(&"{field}")
+        && words.contains(&"{text}")
+        && words.iter().all(|w| {
+            matches!(*w, "{target}" | "{field}" | "{text}")
+                || (w.len() == 2 && u8::from_str_radix(w, 16).is_ok())
+        })
+}
+
 pub fn device(d: &Device) -> Vec<Issue> {
     let mut o = Out(Vec::new());
     if d.format != crate::device::DEVICE_FORMAT {
@@ -153,6 +165,15 @@ pub fn device(d: &Device) -> Vec<Issue> {
         if let Some(of) = &c.of {
             if !d.controls.contains_key(of) {
                 o.err(format!("{p}/of"), format!("no control {of:?} in this file"));
+            }
+        }
+        if let Some(t) = c.extra.get("text") {
+            match t.as_str() {
+                Some(t) if screen_template_ok(t) => {}
+                _ => o.err(
+                    format!("{p}/text"),
+                    "must be hex bytes with {field}, {text} and optionally {target}",
+                ),
             }
         }
         let output_only = c.kind == "meter" || c.kind == "screen";
@@ -456,7 +477,11 @@ pub fn mapping(m: &Mapping, d: Option<&Device>) -> Vec<Issue> {
             (Some(c), _) => {
                 check_control(&mut o, &p, c);
                 if let Some(ctl) = d.and_then(|d| d.controls.get(c)) {
-                    if ctl.light.is_none() {
+                    if l.text.is_some() {
+                        if !ctl.extra.contains_key("text") {
+                            o.err(&p, format!("{c:?} has no text message in the device file"));
+                        }
+                    } else if ctl.light.is_none() {
                         o.warn(&p, format!("{c:?} has no light in the device file"));
                     }
                 }
@@ -557,6 +582,45 @@ fn valid_duration(f: &str) -> bool {
 mod tests {
     use super::*;
     use crate::mapping::{Modifier, Row};
+
+    #[test]
+    fn screen_text_needs_a_template() {
+        let mut d = Device::new("Pad");
+        let mut screen = crate::device::Control {
+            kind: "screen".into(),
+            ..Default::default()
+        };
+        screen
+            .extra
+            .insert("text".into(), "F0 {field} {text} F7".into());
+        d.controls.insert("display".into(), screen.clone());
+        let mut bad = screen;
+        bad.extra.insert("text".into(), "F0 {text} zz F7".into());
+        d.controls.insert("display2".into(), bad);
+        let issues = device(&d);
+        assert!(
+            issues.iter().any(|i| i.path == "controls/display2/text"),
+            "{issues:?}"
+        );
+        assert!(!issues.iter().any(|i| i.path == "controls/display/text"));
+        let mut m = Mapping::new("x");
+        m.lights.push(crate::mapping::Light {
+            control: Some("display".into()),
+            text: Some("touched".into()),
+            ..Default::default()
+        });
+        let issues = mapping(&m, Some(&d));
+        assert!(
+            issues.iter().all(|i| !i.path.starts_with("lights")),
+            "{issues:?}"
+        );
+        let rt = crate::downgrade::for_runtime(&m, Some(&d));
+        assert_eq!(rt.value["screens"][0]["template"], "F0 {field} {text} F7");
+        assert!(crate::downgrade::to_v1(&m, Some(&d))
+            .report
+            .iter()
+            .any(|r| r.contains("screen")));
+    }
 
     #[test]
     fn set_up_messages_are_whole_messages() {

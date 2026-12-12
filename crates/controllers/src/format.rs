@@ -1253,6 +1253,7 @@ impl OpenDjMapping {
                 most_terms: false,
                 on_connect: Vec::new(),
                 on_disconnect: Vec::new(),
+                screens: Vec::new(),
             },
         };
         m.name = self.name.clone();
@@ -1301,6 +1302,12 @@ impl OpenDjMapping {
         }
         if self.extra.contains_key("on_disconnect") {
             m.on_disconnect = messages("on_disconnect");
+        }
+        if let Some(Value::Array(a)) = self.extra.get("screens") {
+            m.screens = a
+                .iter()
+                .filter_map(crate::screen::Screen::from_json)
+                .collect();
         }
         for (file, prefix) in &self.scripts {
             if m.scripts.is_empty() {
@@ -1635,6 +1642,63 @@ mod tests {
         assert_eq!(out[2], [0xB6, 0x45, 0x7F]);
         c.shutdown();
         assert_eq!(c.take_output().last().unwrap(), &vec![0x9F, 0x0C, 0x00]);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_screen_shows_the_fader_moved_and_its_pickup_hint() {
+        let dir = std::env::temp_dir().join(format!("opendj-v2-screen-{}", std::process::id()));
+        std::fs::create_dir_all(dir.join("devices")).unwrap();
+        std::fs::write(
+            dir.join("devices/Screen.opendj-device"),
+            r#"{ "format": "opendj-device", "version": 2, "name": "Screen Box",
+                 "controls": {
+                   "fader1": { "kind": "fader", "midi": "B0 05" },
+                   "display": { "kind": "screen",
+                     "text": "F0 00 20 29 02 15 06 {target} {field} {text} F7",
+                     "fields": { "title": 0, "value": 1 },
+                     "targets": { "flash": "36", "resting": "35" }, "length": 16 } } }"#,
+        )
+        .unwrap();
+        let path = dir.join("Screen.opendj-mapping");
+        std::fs::write(
+            &path,
+            r#"{ "format": "opendj-mapping", "version": 2, "name": "Screen", "device": "Screen Box",
+                 "rows": [ { "control": "fader1", "bind": "[Channel1],volume" } ],
+                 "lights": [ { "control": "display", "text": "touched", "pickup": true } ] }"#,
+        )
+        .unwrap();
+        let built = crate::mapping::Mapping::load(&path).unwrap();
+        assert_eq!(built.screens.len(), 1);
+        let reg = opendj_control::ControlRegistry::new();
+        reg.create(
+            "[Channel1]",
+            "volume",
+            1.0,
+            0.0,
+            1.0,
+            opendj_control::Behavior::Linear,
+        );
+        let mut c = crate::Controller::new("Screen", built, reg.clone()).unwrap();
+        c.take_output();
+        let text = |out: &[Vec<u8>]| -> Vec<String> {
+            out.iter()
+                .filter(|m| m[0] == 0xF0)
+                .map(|m| String::from_utf8_lossy(&m[9..m.len() - 1]).into_owned())
+                .collect()
+        };
+        // At the top, where the volume is: it takes it.
+        c.receive(&[0xB0, 0x05, 0x7F]);
+        c.poll(std::time::Instant::now());
+        assert_eq!(text(&c.take_output()), ["Deck 1 volume", "100%"]);
+        // The volume moved on screen; the fader, still near the top,
+        // hasn't caught it.
+        std::thread::sleep(std::time::Duration::from_millis(60));
+        reg.get("[Channel1]", "volume").unwrap().set(0.2);
+        c.receive(&[0xB0, 0x05, 0x7E]);
+        c.poll(std::time::Instant::now());
+        let shown = text(&c.take_output());
+        assert_eq!(shown, ["Lower to 20%"]);
         let _ = std::fs::remove_dir_all(&dir);
     }
 

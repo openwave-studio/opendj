@@ -57,6 +57,9 @@ pub struct Controller {
     kind_seen: u64,
     /// The browse target at the last poll, to say when it changes.
     browsing: Option<crate::browse::Target>,
+    /// The knob, fader or encoder moved last (its row's group and key),
+    /// and when: what a screen with `text: "touched"` shows.
+    touched: Option<(String, String, Instant)>,
 }
 
 /// The device an HID mapping talks to when there is none (a test, or the
@@ -323,6 +326,7 @@ impl Controller {
             own_kind,
             kind_file: None,
             kind_seen: crate::browse::chosen_generation(),
+            touched: None,
             browsing: None,
         };
         let id = serde_str(&c.name);
@@ -535,6 +539,9 @@ impl Controller {
             return;
         }
         let target = self.host.borrow().resolve(&input.group, &input.key);
+        if target.is_potmeter() && !self.mapping.screens.is_empty() {
+            self.touched = Some((input.group.clone(), input.key.clone(), Instant::now()));
+        }
         let fourteen = input.options.has(Options::FOURTEEN_BIT_MSB)
             || input.options.has(Options::FOURTEEN_BIT_LSB);
         if !fourteen {
@@ -686,6 +693,7 @@ impl Controller {
                 self.script.fire_connection(id, value);
             }
         }
+        self.write_screens(now);
         if self.resend_at.is_some_and(|t| now >= t) {
             self.resend_at = None;
             for o in &mut self.outputs {
@@ -749,6 +757,34 @@ impl Controller {
         .into_iter()
         .flatten()
         .min()
+    }
+
+    /// Brings the mapping's text screens up to date.
+    fn write_screens(&mut self, now: Instant) {
+        if self.mapping.screens.is_empty() {
+            return;
+        }
+        let touched = self.touched.as_ref().map(|(group, key, at)| {
+            let h = self.host.borrow();
+            let p = h.resolve(group, key).parameter();
+            (
+                crate::screen::name_of(group, key),
+                crate::screen::value_of(group, key, p),
+                *at,
+                h.pickup_hint(group, key),
+            )
+        });
+        let mut out = Vec::new();
+        for s in &mut self.mapping.screens {
+            let t = touched
+                .as_ref()
+                .map(|(n, v, at, _)| (n.as_str(), v.as_str(), *at));
+            let hint = touched.as_ref().and_then(|t| t.3.as_deref());
+            if let Some(shown) = s.shown(t, hint, now) {
+                out.extend(s.update(&shown));
+            }
+        }
+        self.host.borrow_mut().sent.extend(out);
     }
 
     /// MIDI messages to send to the device, oldest first.
