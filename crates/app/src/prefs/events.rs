@@ -554,6 +554,13 @@ impl Prefs {
                 settings::set("cue_mode", json!(mode));
                 self.each_deck("cue_mode", mode);
             }
+            "hotcue_mode" => {
+                let Some(&mode) = HOTCUE_MODES.get(index) else {
+                    return;
+                };
+                settings::set("hotcue_mode", json!(mode));
+                self.each_deck("hotcue_mode", mode);
+            }
             "tempo_direction" => {
                 settings::set("tempo_up_faster", json!(index == 1));
                 self.each_deck("rate_dir", rate_dir());

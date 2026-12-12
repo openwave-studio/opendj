@@ -69,6 +69,8 @@ pub fn effect_group(unit: usize, effect: usize) -> String {
 pub const XFADER_CUT_IN: f64 = 0.02;
 pub(crate) const HOTCUE_CUE: f64 = 1.0;
 pub(crate) const HOTCUE_LOOP: f64 = 4.0;
+/// `hotcue_mode` for "Hold to preview" on paused decks.
+pub(crate) const HOTCUE_MODE_HOLD: f64 = 1.0;
 
 pub(crate) struct Hotcue {
     pub(crate) activate: ControlHandle,
@@ -133,6 +135,10 @@ pub(crate) struct DeckControls {
     /// sets and returns to the cue point; the others also play while CUE is
     /// held at the cue point.
     pub(crate) cue_mode: ControlHandle,
+    /// What a hot cue pad does on a paused deck: 0 plays from the cue and
+    /// keeps playing; 1 (`HOTCUE_MODE_HOLD`) plays only while held, then goes
+    /// back to the cue and stops. A playing deck always jumps.
+    pub(crate) hotcue_mode: ControlHandle,
     pub(crate) sync_enabled: ControlHandle,
     pub(crate) rate: ControlHandle,
     pub(crate) rate_range: ControlHandle,
@@ -467,6 +473,7 @@ impl DeckControls {
             cue_play: reg.push(g, "cue_play"),
             cue_point: reg.indicator(g, "cue_point", 3600.0),
             cue_mode: reg.create(g, "cue_mode", 1.0, 0.0, 5.0, Behavior::Free),
+            hotcue_mode: reg.create(g, "hotcue_mode", 0.0, 0.0, 1.0, Behavior::Free),
             sync_enabled: reg.toggle(g, "sync_enabled"),
             rate: reg.create(g, "rate", 0.0, -1.0, 1.0, Behavior::Linear),
             rate_range: reg.create(g, "rateRange", 0.08, 0.01, 1.0, Behavior::Linear),
