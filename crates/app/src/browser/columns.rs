@@ -156,11 +156,9 @@ pub fn all(names: &FieldNames) -> Vec<Def> {
     out
 }
 
-/// The header menu's groups, in its three columns: Track and Music,
-/// My Tags and Prep, History and Health.
-pub const MENU_GROUPS: [&str; 6] = ["Track", "Music", "My Tags", "Prep", "History", "Health"];
-
-/// Which of [`MENU_GROUPS`] the header's menu lists column `id` under.
+/// Which group the header's menu lists column `id` under: 0 Track,
+/// 1 Music, 2 My Tags, 3 Prep, 4 History, 5 Health (its three columns
+/// take two groups each; the names are in `TrackList`'s menu).
 pub fn menu_group(id: i32) -> i32 {
     match id {
         BPM | KEY_ID | LENGTH | WAVE => 1,
@@ -1043,7 +1041,7 @@ mod tests {
         let defs = all(&FieldNames::default());
         for d in &defs {
             let g = menu_group(d.id);
-            assert!((0..MENU_GROUPS.len() as i32).contains(&g), "{}", d.label);
+            assert!((0..6).contains(&g), "{}", d.label);
         }
         assert_eq!(menu_group(BPM), 1);
         assert_eq!(menu_group(TAGS + 2), 2);
