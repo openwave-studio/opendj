@@ -73,10 +73,11 @@ component BarSegment inherits Rectangle {
 }
 
 // The 2-Deck deck's bar along its foot, from the tempo column to the jog:
-// SYNC under the tempo fader, the Smart Cues icon (Hot cues only), then
-// the loop and Instrumental | Acapella on the inner side. Segments keep
+// SYNC under the tempo fader, then under the pads, in the same order on
+// both decks: the Smart Cues icon (Hot cues only) under the pads' side
+// column, the space, the loop and Instrumental | Acapella. Segments keep
 // their widths; the space between them takes the rest, and labels go when
-// it runs out. Deck B is the mirror image.
+// it runs out. Deck B's tempo column is on its right, so only SYNC moves.
 component DeckBar inherits Rectangle {
     in property <int> deck;
     in property <string> group;
@@ -91,13 +92,16 @@ component DeckBar inherits Rectangle {
     // (PadSideColumn) above it.
     property <length> auto-w: 30px;
     property <length> right-w: 136px + 1px + 73px;
+    // The part under the pads: from x0 to x1.
+    property <length> x0: mirrored ? 0px : root.sync-w + 1px;
+    property <length> x1: mirrored ? root.width - root.sync-w - 1px : root.width;
     height: root.auto-w + 1px;
     // Raised keys lit from above, the space between the two groups too:
     // one bar along the deck's foot.
     background: Theme.flat ? Theme.pad-fill-empty : @linear-gradient(180deg, Theme.pad-fill.brighter(0.12) 0%, Theme.pad-fill-empty 100%);
     Rectangle { y: 1px; height: 1px; background: Theme.key-hi; }
     Rectangle { y: 0px; height: 1px; background: Theme.key-bed; }
-    // SYNC and Smart Cues from the outer edge in.
+    // SYNC under the tempo fader.
     SyncButton {
         x: mirrored ? root.width - root.sync-w : 0px;
         y: 1px;
@@ -111,8 +115,9 @@ component DeckBar inherits Rectangle {
         tour-id: group + ",sync_enabled";
     }
     Rectangle { x: mirrored ? root.width - root.sync-w - 1px : root.sync-w; y: 1px; width: 1px; background: Theme.key-bed; }
+    // Smart Cues under the pads' side column.
     if hotcues: BarSegment {
-        x: mirrored ? root.width - root.sync-w - 1px - root.auto-w : root.sync-w + 1px;
+        x: root.x0;
         y: 1px;
         width: root.auto-w;
         height: root.height - 1px;
@@ -127,7 +132,7 @@ component DeckBar inherits Rectangle {
     // Right-click the Smart Cues button: the shown bank's menu.
     property <int> bank: Controls.value(Controls.resolve(group, "hotcue_page"), Controls.tick);
     bank-menu := PopupWindow {
-        x: mirrored ? root.width - root.sync-w - 1px - 200px : root.sync-w + 1px;
+        x: root.x0;
         y: -4px * 24 - 12px;
         width: 200px;
         Rectangle {
@@ -146,20 +151,20 @@ component DeckBar inherits Rectangle {
             PanelMenuItem { text: "Clear bank " + (bank == 1 ? "B" : "A"); picked => { SmartCuesUi.bank(deck, 3); } }
         }
     }
-    if hotcues: Rectangle { x: mirrored ? root.width - root.sync-w - 2px - root.auto-w : root.sync-w + 1px + root.auto-w; y: 1px; width: 1px; background: Theme.key-bed; }
-    // The loop and the stem buttons on the inner side.
-    Rectangle { x: mirrored ? root.right-w : root.width - root.right-w - 1px; y: 1px; width: 1px; background: Theme.key-bed; }
+    if hotcues: Rectangle { x: root.x0 + root.auto-w; y: 1px; width: 1px; background: Theme.key-bed; }
+    // The loop and the stem buttons at the pads' far end.
+    Rectangle { x: root.x1 - root.right-w - 1px; y: 1px; width: 1px; background: Theme.key-bed; }
     LoopUnit {
-        x: mirrored ? 74px : root.width - root.right-w;
+        x: root.x1 - root.right-w;
         y: 1px;
         height: root.height - 1px;
         flat: true;
         group: group;
         info: info;
     }
-    Rectangle { x: mirrored ? 73px : root.width - 74px; y: 1px; width: 1px; background: Theme.key-bed; }
+    Rectangle { x: root.x1 - 74px; y: 1px; width: 1px; background: Theme.key-bed; }
     StemMixButtons {
-        x: mirrored ? 0px : root.width - 73px;
+        x: root.x1 - 73px;
         y: 1px;
         height: root.height - 1px;
         flat: true;

@@ -40,6 +40,11 @@ impl Prefs {
             self.refresh();
             return;
         }
+        if id == crate::splash::KEY {
+            settings::set(crate::splash::KEY, json!(on));
+            self.refresh();
+            return;
+        }
         if id == plugins::SCAN_ON_START {
             settings::set(plugins::SCAN_ON_START, json!(on));
             self.refresh();

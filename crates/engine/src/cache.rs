@@ -729,15 +729,21 @@ fn decode_native(data: &[u8]) -> Option<Analysis> {
     waveform.chroma = chroma;
     let ((beats, downbeats), after) = decode_beats(after).unwrap_or_default();
     waveform.keys = decode_keys(after).unwrap_or_default();
+    let grid = BeatGrid::new(grid);
+    let neural_beats = flags & 2 != 0;
+    // Worked out from the kept beats rather than stored, so entries from
+    // before it was known have it too.
+    let no_beat = neural_beats && crate::gridfit::no_steady_beat(&beats, &grid);
     Some(Analysis {
         waveform,
         key,
         key_detector,
         bpm,
         first_beat,
-        grid: BeatGrid::new(grid),
+        grid,
         grid_unsure: flags & 1 != 0,
-        neural_beats: flags & 2 != 0,
+        no_beat,
+        neural_beats,
         grid_mode: GridMode::from_id((flags >> 2 & 3) as u8).unwrap_or_default(),
         beats,
         downbeats,
