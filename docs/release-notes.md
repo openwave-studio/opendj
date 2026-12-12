@@ -41,7 +41,7 @@ openDJ 0.9.8 is another test release on the way to 1.0. Skins change openDJ's co
 **Skins**
 
 - **Settings › Appearance › Skins**: pick a skin, see installed skins, Make a copy, and **My tweaks** for your own changes over any skin (brightness, contrast, tint and single colors).
-- A new sample skin, **Mono** (plain greys, with Mono Light and Mono High Contrast), comes with openDJ.
+- A new sample skin, **Mono** (plain greys, with Mono Light and Mono High Contrast), comes with openDJ, and five more openDJ skins (Moss, Glacier, Tape, Phosphor, Sakura) are in the skin gallery.
 - **Get skins**: browse and install skins from **opendj.app/skins** inside Settings, or from an `opendj://skin` link. Nothing is fetched until you press Show skins.
 - Skins can change colors, waveform band colors, icons, fonts, and the faces of knobs, faders and the jog. Skin layouts can move the window's rows and pick deck parts (ring transport, tempo beside the jog, labelled sync buttons) with options in Settings.
 - While a skin is in use, the layout menu keeps the built-in names and opens the skin's own version of each layout; a **Skin / Standard** switch at the foot of the menu goes back to openDJ's layouts and keeps the skin's look. Phrase names stay readable on light schemes.
@@ -103,6 +103,8 @@ openDJ 0.9.8 is another test release on the way to 1.0. Skins change openDJ's co
 - **Settings › Controllers**: a card per kind of controller, plain rows with a green Connected light and one Configure button. The Controller Editor has a Kind menu.
 - The window says when a controller switches what it browses (for example "DDJ-FLX4 now browses Instrument presets").
 - Hand-checked device files for the DDJ-FLX4 and Midi Fighter Twister, and set-up messages on connect and disconnect for assignable controllers.
+- **Instant Doubles**: a controller can copy one deck's track, position, tempo and key onto another (the Traktor Kontrol S3, S4 MK3 and Denon SC Live 4 mappings already ask for it).
+- **DDJ-FLX4 (Stems & Pad FX)**: a second, Beta FLX4 mapping from the community with stem mute, isolate and volume on SHIFT, Pad FX slots, Instant Doubles on a double-press of LOAD and four hot cue banks. The standard FLX4 mapping stays the default.
 - **Control-click on macOS** opens right-click menus everywhere.
 - **XDJ-RX3** (Beta, version 2 mapping): CUE/LOOP CALL calls memory cues, MEMORY and DELETE save and remove them, SEARCH, BEAT FX TIME, the X-PAD, MASTER CUE and AUX work. HEADPHONES MIXING works again on the XDJ-RX, AERO, R1, AZ, OPUS-QUAD and Anima.
 - **Play through the controller**: the first time a controller with its own sound card connects, openDJ asks to play the master on its outputs 1-2 and the headphones on 3-4.
