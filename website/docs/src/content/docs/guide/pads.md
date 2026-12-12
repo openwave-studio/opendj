@@ -74,7 +74,10 @@ buttons (or any buttons) to `memory_prev` and `memory_next`, or press
 **Shift+←** and **Shift+→** in Prep. On a paused deck the cue point moves
 there too, so CUE comes back to it; a playing deck jumps and plays on. A
 saved loop is set up but not turned on: press the loop button to play it.
-Add, name and remove them in the side panel's **Cues** tab.
+Add, name and remove them in the side panel's **Cues** tab, or with a
+controller's MEMORY and DELETE buttons (`memory_set` and `memory_delete`):
+MEMORY saves one at the playhead, or the playing loop as a saved loop, and
+DELETE removes the one the playhead is on, so CALL to it, then DELETE.
 
 ### Smart Cues
 

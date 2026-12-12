@@ -56,6 +56,8 @@ import { SlotSwapDialog } from "slot_swap.slint";
 export { QuitPrompt }
 import { StatsDialog, StatsPrompt } from "stats_consent.slint";
 export { StatsPrompt }
+import { ControllerAudioDialog, ControllerAudioPrompt } from "controller_audio.slint";
+export { ControllerAudioPrompt }
 import { Tour, TourSetup, TourSetupDialog, TourTip, TourOffer } from "tour.slint";
 import { MapMode } from "mapmark.slint";
 import { MapColumn, MapColumnTab } from "mapcolumn.slint";
@@ -1492,6 +1494,11 @@ export component AppWindow inherits Window {
         }
         // openDJ Lite's one-time question about usage stats.
         if StatsPrompt.open: StatsDialog {
+            width: root.width;
+            height: root.height;
+        }
+        // Once per controller with a sound card: play through it?
+        if ControllerAudioPrompt.open: ControllerAudioDialog {
             width: root.width;
             height: root.height;
         }
