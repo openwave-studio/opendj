@@ -69,6 +69,8 @@ pub fn effect_group(unit: usize, effect: usize) -> String {
 pub const XFADER_CUT_IN: f64 = 0.02;
 pub(crate) const HOTCUE_CUE: f64 = 1.0;
 pub(crate) const HOTCUE_LOOP: f64 = 4.0;
+/// `hotcue_mode` for "Hold to preview" on paused decks.
+pub(crate) const HOTCUE_MODE_HOLD: f64 = 1.0;
 
 pub(crate) struct Hotcue {
     pub(crate) activate: ControlHandle,
@@ -133,6 +135,10 @@ pub(crate) struct DeckControls {
     /// sets and returns to the cue point; the others also play while CUE is
     /// held at the cue point.
     pub(crate) cue_mode: ControlHandle,
+    /// What a hot cue pad does on a paused deck: 0 plays from the cue and
+    /// keeps playing; 1 (`HOTCUE_MODE_HOLD`) plays only while held, then goes
+    /// back to the cue and stops. A playing deck always jumps.
+    pub(crate) hotcue_mode: ControlHandle,
     pub(crate) sync_enabled: ControlHandle,
     pub(crate) rate: ControlHandle,
     pub(crate) rate_range: ControlHandle,
@@ -254,6 +260,12 @@ pub(crate) struct DeckControls {
     /// handles them, as memory cues live in the library.
     #[allow(dead_code)]
     pub(crate) memory_call: [ControlHandle; 2],
+    /// Not in Mixxx: saves a memory cue at the playhead, or the playing loop
+    /// as a saved loop (`memory_set`), and deletes the memory cue or saved
+    /// loop the playhead is on (`memory_delete`), as a CDJ's MEMORY and
+    /// DELETE buttons. The app handles them too.
+    #[allow(dead_code)]
+    pub(crate) memory_edit: [ControlHandle; 2],
     /// Moves the loop by that many beats (Mixxx's loop_move), or by that many
     /// of its own lengths (openDJ's loop_move_loops, VirtualDJ's loop_move).
     pub(crate) loop_move: [ControlHandle; 2],
@@ -464,6 +476,7 @@ impl DeckControls {
             cue_play: reg.push(g, "cue_play"),
             cue_point: reg.indicator(g, "cue_point", 3600.0),
             cue_mode: reg.create(g, "cue_mode", 1.0, 0.0, 5.0, Behavior::Free),
+            hotcue_mode: reg.create(g, "hotcue_mode", 0.0, 0.0, 1.0, Behavior::Free),
             sync_enabled: reg.toggle(g, "sync_enabled"),
             rate: reg.create(g, "rate", 0.0, -1.0, 1.0, Behavior::Linear),
             rate_range: reg.create(g, "rateRange", 0.08, 0.01, 1.0, Behavior::Linear),
@@ -578,6 +591,7 @@ impl DeckControls {
             saved_loop: ["saved_loop_start", "saved_loop_end"]
                 .map(|k| reg.create(g, k, -1.0, -1.0, 36000.0, Behavior::Free)),
             memory_call: ["memory_prev", "memory_next"].map(|k| reg.push(g, k)),
+            memory_edit: ["memory_set", "memory_delete"].map(|k| reg.push(g, k)),
             loop_move: ["loop_move", "loop_move_loops"]
                 .map(|k| reg.create(g, k, 0.0, -512.0, 512.0, Behavior::Free)),
             grid_move: reg.create(g, "beats_translate_by", 0.0, -60.0, 60.0, Behavior::Free),
@@ -916,6 +930,10 @@ pub(crate) fn create_global_controls(reg: &ControlRegistry) -> MasterControls {
             ("vu_meter", "VuMeter"),
             ("vu_meter_left", "VuMeterL"),
             ("vu_meter_right", "VuMeterR"),
+            // Mixxx 2.6's names for the headphone knobs.
+            ("head_mix", "headMix"),
+            ("head_gain", "headGain"),
+            ("head_split", "headSplit"),
         ] {
             alias(reg, g, new, "[Master]", old);
         }

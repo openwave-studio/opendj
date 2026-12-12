@@ -470,10 +470,10 @@ in the top bar: **Overview** for the bars, **Waveform** for the flags,
 
 ## Bringing in a VirtualDJ library
 
-Open **Settings › Library › Import**. It lists every DJ app openDJ can
-bring a library in from: the ones you set up first, then the ones found on
-this computer. Click **VirtualDJ** to open
-its options under it:
+Open **Settings › Library › Import**. It lists the imports you set up,
+one line each. Press **Add import…** and pick **VirtualDJ** (apps found on
+this computer come first). Its page opens in place, with **‹ Imports** to
+go back:
 
 - **VirtualDJ library.** openDJ looks for `database.xml` in
   `~/Library/Application Support/VirtualDJ` (or `~/.vdj` on Linux). Choose
@@ -481,10 +481,11 @@ its options under it:
 - **Bring in.** **Everything**; **Tracks and lists**, which leaves cues,
   loops and grids out for prepping again here; or **Prep only**, which puts
   cues, loops and grids on tracks you already have and adds no tracks or
-  lists. **Custom** shows when your ticks match none of them.
-- **What comes in.** A switch for each part VirtualDJ keeps: new tracks,
-  hot cues, saved loops, beat grids, colors, ratings and plays (rekordbox
-  adds memory cues and phrases). A part you switch off later leaves what
+  lists. When your ticks under What comes in match none of them, none is
+  picked and What comes in says **Custom**.
+- **What comes in** opens a page with a switch for each part VirtualDJ
+  keeps: new tracks, hot cues, saved loops, beat grids, colors, ratings and
+  plays (rekordbox adds memory cues and phrases). A part you switch off later leaves what
   already came in as it is.
 - **Lists › Choose…** Every playlist, virtual folder, filter folder (as a
   smart list) and history session is in a tree with a tick box. Ticking a
@@ -495,13 +496,14 @@ its options under it:
 - **Updates.** **Keep in sync** reads VirtualDJ's library again each time
   openDJ starts after it changed. **Import once** reads it now, and again
   only when you press **Import again**, for moving over for good.
-- **When tags differ:** VirtualDJ's titles, ratings and colors win while you
-  still use it, or openDJ's.
-- **Cues:** **Merge** keeps cues you set in openDJ and takes VirtualDJ's on
-  the rest. **VirtualDJ** replaces yours. **openDJ** only takes VirtualDJ's
-  on tracks with no cues.
-- **Beat grids:** VirtualDJ's unless you edited the grid here, or
-  **openDJ**, which only takes VirtualDJ's on tracks with no grid.
+- **When both changed** opens a page for a track changed in both apps:
+  - **When tags differ:** VirtualDJ's titles, ratings and colors win while
+    you still use it, or openDJ's.
+  - **Cues:** **Merge** keeps cues you set in openDJ and takes VirtualDJ's
+    on the rest. **VirtualDJ** replaces yours. **openDJ** only takes
+    VirtualDJ's on tracks with no cues.
+  - **Beat grids:** VirtualDJ's unless you edited the grid here, or
+    **openDJ**, which only takes VirtualDJ's on tracks with no grid.
 
 Press **Import**. Each track keeps VirtualDJ's tags, stars, color, comment,
 play count, dates, BPM, beat grid, key, hot cues with their names and

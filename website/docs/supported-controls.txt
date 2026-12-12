@@ -490,6 +490,7 @@
 [Channel1],hotcue_9_status
 [Channel1],hotcue_9_type
 [Channel1],hotcue_focus
+[Channel1],hotcue_mode
 [Channel1],hotcue_page
 [Channel1],jog
 [Channel1],jog_bend
@@ -521,8 +522,10 @@
 [Channel1],loop_out
 [Channel1],loop_scale
 [Channel1],loop_start_position
+[Channel1],memory_delete
 [Channel1],memory_next
 [Channel1],memory_prev
+[Channel1],memory_set
 [Channel1],metronome
 [Channel1],mute
 [Channel1],orientation
@@ -909,6 +912,7 @@
 [Channel2],hotcue_9_status
 [Channel2],hotcue_9_type
 [Channel2],hotcue_focus
+[Channel2],hotcue_mode
 [Channel2],hotcue_page
 [Channel2],jog
 [Channel2],jog_bend
@@ -940,8 +944,10 @@
 [Channel2],loop_out
 [Channel2],loop_scale
 [Channel2],loop_start_position
+[Channel2],memory_delete
 [Channel2],memory_next
 [Channel2],memory_prev
+[Channel2],memory_set
 [Channel2],metronome
 [Channel2],mute
 [Channel2],orientation
@@ -1328,6 +1334,7 @@
 [Channel3],hotcue_9_status
 [Channel3],hotcue_9_type
 [Channel3],hotcue_focus
+[Channel3],hotcue_mode
 [Channel3],hotcue_page
 [Channel3],jog
 [Channel3],jog_bend
@@ -1359,8 +1366,10 @@
 [Channel3],loop_out
 [Channel3],loop_scale
 [Channel3],loop_start_position
+[Channel3],memory_delete
 [Channel3],memory_next
 [Channel3],memory_prev
+[Channel3],memory_set
 [Channel3],metronome
 [Channel3],mute
 [Channel3],orientation
@@ -1747,6 +1756,7 @@
 [Channel4],hotcue_9_status
 [Channel4],hotcue_9_type
 [Channel4],hotcue_focus
+[Channel4],hotcue_mode
 [Channel4],hotcue_page
 [Channel4],jog
 [Channel4],jog_bend
@@ -1778,8 +1788,10 @@
 [Channel4],loop_out
 [Channel4],loop_scale
 [Channel4],loop_start_position
+[Channel4],memory_delete
 [Channel4],memory_next
 [Channel4],memory_prev
+[Channel4],memory_set
 [Channel4],metronome
 [Channel4],mute
 [Channel4],orientation
@@ -7118,6 +7130,9 @@
 [Looper4],redo
 [Looper4],too_long
 [Looper4],undo
+[Main],head_gain
+[Main],head_mix
+[Main],head_split
 [Main],peak_indicator
 [Main],peak_indicator_left
 [Main],peak_indicator_right
@@ -7143,6 +7158,9 @@
 [Master],headGain
 [Master],headMix
 [Master],headSplit
+[Master],head_gain
+[Master],head_mix
+[Master],head_split
 [Master],loudness_integrated
 [Master],loudness_momentary
 [Master],loudness_range

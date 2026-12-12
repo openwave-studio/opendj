@@ -2,7 +2,7 @@
 
 ## Connect messages
 
-`on_connect` / `on_disconnect` are arrays of hex strings (`"F0 00 20 29 02 0C 0E 01 F7"`, `"9F 0C 7F"`). They live in the device file, because they belong to the hardware and every mapping needs the same ones. A mapping may add its own `on_connect` after the device's, for a layout it picks. The runtime sends them after the script's `init` and before `shutdown`, so scripted mappings keep their order. `opendj mapping test` prints them.
+`on_connect` / `on_disconnect` are arrays of hex strings (`"F0 00 20 29 02 0C 0E 01 F7"`, `"9F 0C 7F"`). They live in the device file, because they belong to the hardware and every mapping needs the same ones. A mapping may add its own `on_connect` after the device's, for a layout it picks. The runtime sends `on_connect` after the scripts' `init` and `on_disconnect` after their `shutdown`, so a scripted mapping's own start-up and LED clean-up come first. A mapping's own messages follow the device's on connect and come before them on disconnect. `opendj mapping test` prints them.
 
 ## Screens
 
