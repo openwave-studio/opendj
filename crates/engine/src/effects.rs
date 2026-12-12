@@ -432,6 +432,14 @@ impl Kind {
                 | Kind::Spiral
                 | Kind::Reverb
                 | Kind::Hall
+                | Kind::ReverseEcho
+                | Kind::MultiTap
+                | Kind::ReverbUp
+                | Kind::ReverbDown
+                | Kind::SpiralUp
+                | Kind::SpiralDown
+                | Kind::EchoUp
+                | Kind::EchoDown
         )
     }
 
@@ -5144,6 +5152,49 @@ mod tests {
             end = buffer(&mut rack, 0.0, 6.0 + i as f64 * 0.01);
         }
         assert!(rms(&end) < 1e-6, "the tail ends: {}", rms(&end));
+    }
+
+    #[test]
+    fn the_newer_echoes_and_the_build_effects_trail_too() {
+        for kind in [
+            Kind::ReverseEcho,
+            Kind::MultiTap,
+            Kind::ReverbUp,
+            Kind::ReverbDown,
+            Kind::SpiralUp,
+            Kind::SpiralDown,
+            Kind::EchoUp,
+            Kind::EchoDown,
+        ] {
+            let reg = ControlRegistry::new();
+            let mut rack = EffectRack::new(&reg, SR as f64);
+            let slot = |k: &str| reg.get("[EffectRack1_EffectUnit5_Effect1]", k).unwrap();
+            slot("loaded_effect").set(kind as usize as f64 + 1.0);
+            let buffer = |rack: &mut EffectRack, input: f32, now: f64| {
+                rack.prepare([0.5; TARGETS], now);
+                let out: Vec<f32> = (0..480)
+                    .map(|i| {
+                        let v = input * tone(i);
+                        rack.process(0, [v, v], i, 480)[0]
+                    })
+                    .collect();
+                rack.finish(480);
+                out
+            };
+            slot("meta").set(0.7);
+            slot("enabled").set_bool(true);
+            let mut on = Vec::new();
+            for i in 0..200 {
+                on = buffer(&mut rack, 1.0, i as f64 * 0.01);
+            }
+            slot("enabled").set_bool(false);
+            let mut later = Vec::new();
+            for i in 0..30 {
+                later = buffer(&mut rack, 0.0, 2.0 + i as f64 * 0.01);
+            }
+            let (on, later) = (rms(&on), rms(&later));
+            assert!(later > 0.02 * on, "{kind:?} trails: {later} after {on}");
+        }
     }
 
     #[test]
