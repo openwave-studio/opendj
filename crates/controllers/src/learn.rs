@@ -157,6 +157,7 @@ pub fn learn(
             most_terms: false,
             on_connect: Vec::new(),
             on_disconnect: Vec::new(),
+            screens: Vec::new(),
         };
         only.inputs.insert(key, before.clone());
         // Their releases too: the release row below takes the note-off over.

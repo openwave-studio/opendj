@@ -338,7 +338,7 @@ fn lite_ddj_flx4() {
 
 /// openDJ's own mappings Lite leaves out, and why. Any other mapping of
 /// openDJ's own must be on Lite's list, so a new one isn't forgotten.
-const LEFT_OUT: [(&str, &str); 14] = [
+const LEFT_OUT: [(&str, &str); 16] = [
     (
         "Akai APC Key 25 mk2.opendj-mapping",
         "plays the instrument deck, which Lite hides",
@@ -346,6 +346,14 @@ const LEFT_OUT: [(&str, &str); 14] = [
     (
         "Akai APC mini mk2.opendj-mapping",
         "plays the instrument deck, which Lite hides",
+    ),
+    (
+        "Novation Launch Control XL 3.opendj-mapping",
+        "plays the instrument deck, which Lite hides",
+    ),
+    (
+        "Novation Launchpad X.opendj-mapping",
+        "pads with no crossfader, as Lite's standard mappings have",
     ),
     (
         "AlphaTheta-OMNIS-DUO.opendj-mapping",

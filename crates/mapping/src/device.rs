@@ -96,6 +96,10 @@ pub struct ControlLight {
     pub palette: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub color_notes: Option<bool>,
+    /// For an `rgb` light: the message that sets its colour, as hex bytes
+    /// with `{r}`, `{g}` and `{b}` (each 0-127).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub message: Option<String>,
     #[serde(flatten)]
     pub extra: BTreeMap<String, Value>,
 }
