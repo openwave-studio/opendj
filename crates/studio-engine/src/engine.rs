@@ -31,6 +31,7 @@ use std::time::{Duration, Instant};
 use opendj_plugin_host::{Connection, Midi, Transport};
 
 use crate::arrangement::{Arranged, Lane, Target, Timeline};
+
 #[cfg(test)]
 use crate::clip::TRACKS;
 use crate::clip::{AudioTo, Clip, Io, Lock, Monitoring, Sound, Track, MAX_TRACKS, SCENES};
@@ -351,6 +352,10 @@ pub struct MidiOut {
     pub data: [u8; 3],
 }
 
+/// The most tracks put in order for sidechains (see
+/// [`Studio::play_order`]).
+const ORDER_CAPACITY: usize = 64;
+
 /// The most sound card channels the studio takes in or sends out.
 pub const MAX_CHANNELS: usize = 32;
 
@@ -469,6 +474,12 @@ pub struct Monitor {
     arranged: AtomicU32,
     slots: [AtomicU8; MAX_TRACKS * SCENES],
     progress: [AtomicU32; MAX_TRACKS],
+    /// The beat each track's Session clip counts from (its clip beat 0),
+    /// NaN when none plays: with the slot playing, what Arrangement Record
+    /// writes down.
+    anchors: [AtomicU64; MAX_TRACKS],
+    /// The beat each track last switched clips (or stopped) on.
+    switched: [AtomicU64; MAX_TRACKS],
     stopping: [AtomicBool; MAX_TRACKS],
     /// The stage each track's stage clip is on, 255 for none.
     stages: [AtomicU8; MAX_TRACKS],
@@ -501,6 +512,8 @@ impl Monitor {
             arranged: AtomicU32::new(u32::MAX),
             slots: std::array::from_fn(|_| AtomicU8::new(0)),
             progress: std::array::from_fn(|_| AtomicU32::new((-1f32).to_bits())),
+            anchors: std::array::from_fn(|_| AtomicU64::new(f64::NAN.to_bits())),
+            switched: std::array::from_fn(|_| AtomicU64::new(f64::NAN.to_bits())),
             stopping: std::array::from_fn(|_| AtomicBool::new(false)),
             stages: std::array::from_fn(|_| AtomicU8::new(255)),
             peaks: std::array::from_fn(|_| [AtomicU32::new(0), AtomicU32::new(0)]),
@@ -542,6 +555,25 @@ impl Monitor {
             3 => SlotState::Playing,
             _ => SlotState::Empty,
         }
+    }
+
+    /// The Session clip `track` plays and the beat its clip beat 0 falls
+    /// on; None when it plays none (or the Arrangement).
+    pub fn session_clip(&self, track: usize) -> Option<(usize, f64)> {
+        let anchor = f64::from_bits(self.anchors.get(track)?.load(Ordering::Relaxed));
+        if anchor.is_nan() {
+            return None;
+        }
+        (0..SCENES)
+            .find(|&s| self.slot(track, s) == SlotState::Playing)
+            .map(|s| (s, anchor))
+    }
+
+    /// The beat `track` last switched clips or stopped on (NaN before any).
+    pub fn switched(&self, track: usize) -> f64 {
+        self.switched
+            .get(track)
+            .map_or(f64::NAN, |a| f64::from_bits(a.load(Ordering::Relaxed)))
     }
 
     /// How far through its clip `track` is (0..1), or -1 when stopped.
@@ -702,6 +734,8 @@ struct Column {
     /// Scene playing and the beat it launched on.
     playing: Option<(usize, f64)>,
     pending: Option<Pending>,
+    /// The beat it last switched clips on.
+    switched: f64,
     /// Notes sounding and the beat each ends on: the note tracker.
     held: [Held; MAX_HELD],
     held_len: usize,
@@ -731,6 +765,9 @@ struct Column {
     audio_scene: Option<usize>,
     /// The player's output before its gain.
     audio_buf: Vec<[f32; 2]>,
+    /// Its sound this block after its devices, before its fader: what a
+    /// sidechain on another track listens to.
+    key: Vec<[f32; 2]>,
     /// Plug-ins in chain order.
     // Boxed as they arrive, so taking one in never frees on this thread.
     #[allow(clippy::vec_box)]
@@ -784,6 +821,7 @@ fn column(i: usize, t: &Track, audible: bool, rate: f64) -> Column {
     Column {
         playing: None,
         pending: None,
+        switched: f64::NAN,
         held: [Held { pitch: 0, off: 0.0 }; MAX_HELD],
         held_len: 0,
         gain: t.volume.map_or(1.0, crate::control::fader_gain),
@@ -802,6 +840,7 @@ fn column(i: usize, t: &Track, audible: bool, rate: f64) -> Column {
         } else {
             Vec::new()
         },
+        key: vec![[0.0; 2]; MAX_BLOCK],
         slots: {
             let mut slots = Vec::with_capacity(MAX_SLOTS);
             // The studio's own devices are there from the start; the
@@ -1045,6 +1084,9 @@ pub struct Engine {
     notes_in: Vec<crate::midifx::NoteEvent>,
     notes_out: Vec<crate::midifx::NoteEvent>,
     scratch: Vec<[f32; 2]>,
+    /// The order the tracks play in this block: a sidechain's source
+    /// before the tracks that listen to it.
+    order: Vec<usize>,
     frames_done: u64,
     main_gain: f32,
     monitor: Arc<Monitor>,
@@ -1196,6 +1238,7 @@ impl Engine {
             notes_in: Vec::with_capacity(MAX_EVENTS),
             notes_out: Vec::with_capacity(MAX_EVENTS),
             scratch: vec![[0.0; 2]; MAX_BLOCK],
+            order: Vec::with_capacity(ORDER_CAPACITY),
             frames_done: 0,
             main_gain: 1.0,
             monitor,
@@ -1917,7 +1960,9 @@ impl Engine {
                 b[..frames].fill([0.0; 2]);
             }
         }
-        for t in 0..self.columns.len() {
+        self.play_order();
+        for k in 0..self.order.len() {
+            let t = self.order[k];
             let routing = self.columns[t].routing;
             // Notes going out over MIDI leave the track's own sound quiet,
             // and so does an External Instrument without a MIDI out.
@@ -2086,6 +2131,11 @@ impl Engine {
             }
             self.listen(t, frames);
             self.run_plugins(t, frames, transport, deadline);
+            {
+                let c = &mut self.columns[t];
+                let n = frames.min(c.key.len());
+                c.key[..n].copy_from_slice(&self.scratch[..n]);
+            }
             self.fade_for_edit(t, frames);
             let (gain_was, gain) = (self.columns[t].gain_was, self.columns[t].gain);
             self.columns[t].gain_was = gain;
@@ -2435,6 +2485,30 @@ impl Engine {
         }
     }
 
+    /// Puts the tracks in the order they play this block: every track a
+    /// sidechain listens to first, so it hears this block's sound. Never
+    /// allocates (past [`ORDER_CAPACITY`] tracks they play as they are).
+    fn play_order(&mut self) {
+        let n = self.columns.len();
+        self.order.clear();
+        if n > ORDER_CAPACITY || n > 64 {
+            self.order.extend(0..n.min(self.order.capacity()));
+            return;
+        }
+        let mut keys = 0u64;
+        for c in &self.columns {
+            for slot in &c.slots {
+                if let (SlotKind::Builtin(d), true) = (&slot.kind, slot.on) {
+                    if let Some(src) = d.sidechain().filter(|&s| s < n) {
+                        keys |= 1 << src;
+                    }
+                }
+            }
+        }
+        self.order.extend((0..n).filter(|t| keys & (1 << t) != 0));
+        self.order.extend((0..n).filter(|t| keys & (1 << t) == 0));
+    }
+
     fn run_plugins(&mut self, t: usize, frames: usize, transport: Transport, deadline: Instant) {
         // What the plug-ins send (a sequencer's notes) goes to the track's
         // MIDI To port, on its channel.
@@ -2443,12 +2517,25 @@ impl Engine {
         } else {
             None
         };
+        // The other tracks, for a sidechain to listen to.
+        let (before, rest) = self.columns.split_at_mut(t);
+        let Some((col, after)) = rest.split_first_mut() else {
+            return;
+        };
+        let key_of = |s: usize| -> Option<&[[f32; 2]]> {
+            let c = match s.cmp(&t) {
+                std::cmp::Ordering::Less => before.get(s),
+                std::cmp::Ordering::Greater => after.get(s - t - 1),
+                std::cmp::Ordering::Equal => None,
+            }?;
+            c.key.get(..frames)
+        };
         let Column {
             slots,
             midi,
             planar,
             ..
-        } = &mut *self.columns[t];
+        } = &mut **col;
         if slots.is_empty() {
             midi.clear();
             return;
@@ -2474,7 +2561,10 @@ impl Engine {
                     } else if slot.on {
                         d.at_beat(transport.beat);
                         d.until(transport.playing, deadline);
-                        d.process(scratch, transport.bpm);
+                        match d.sidechain().and_then(key_of) {
+                            Some(key) => d.process_keyed(scratch, key, transport.bpm),
+                            None => d.process(scratch, transport.bpm),
+                        }
                     }
                     continue;
                 }
@@ -2643,6 +2733,7 @@ impl Engine {
                 push(&mut self.events, at, Kind::AllOff, 255);
                 push(&mut self.events, at, Kind::Unlock, 255);
                 switch = Some((at, c.playing));
+                c.switched = at;
                 c.playing = p.scene.map(|s| (s, p.from.unwrap_or(at)));
                 c.pending = None;
                 from = at;
@@ -2703,16 +2794,30 @@ impl Engine {
         let buf = &mut c.audio_buf[f0..f1];
         buf.fill([0.0; 2]);
         let looping = Some((lo * rate, hi * rate));
-        match (audio, stream) {
-            (Some(d), _) => {
-                stretch.render(d, sec * rate, speed, rate / self.rate, 1.0, looping, buf)
+        if a.vinyl {
+            // As a record: the file's place every frame, its pitch with it.
+            stretch.stop();
+            let at = |i: usize| a.place(a.start + pos + i as f64 * beats_per_frame) * rate;
+            match (audio, stream) {
+                (Some(d), _) => vinyl(d, at, buf),
+                (None, Some(s)) => {
+                    s.play_from(at(0));
+                    vinyl(s, at, buf);
+                }
+                (None, None) => {}
             }
-            (None, Some(s)) => {
-                // The loader keeps the stretch from here on decoded.
-                s.play_from(sec * rate);
-                stretch.render(s, sec * rate, speed, rate / self.rate, 1.0, looping, buf);
+        } else {
+            match (audio, stream) {
+                (Some(d), _) => {
+                    stretch.render(d, sec * rate, speed, rate / self.rate, 1.0, looping, buf)
+                }
+                (None, Some(s)) => {
+                    // The loader keeps the stretch from here on decoded.
+                    s.play_from(sec * rate);
+                    stretch.render(s, sec * rate, speed, rate / self.rate, 1.0, looping, buf);
+                }
+                (None, None) => {}
             }
-            (None, None) => {}
         }
         let n = buf.len();
         let ramp = FADE.min(n);
@@ -2842,6 +2947,12 @@ impl Engine {
                 None => -1.0,
             };
             m.progress[t].store(progress.to_bits(), Ordering::Relaxed);
+            let anchor = match c.playing {
+                Some((s, at)) if s < SCENES => at,
+                _ => f64::NAN,
+            };
+            m.anchors[t].store(anchor.to_bits(), Ordering::Relaxed);
+            m.switched[t].store(c.switched.to_bits(), Ordering::Relaxed);
             let stage = c
                 .playing
                 .and_then(|(s, at)| {
@@ -3187,6 +3298,35 @@ impl Clock {
     }
 }
 
+/// Fills `buf` from `src` at frame `at(i)` (fractional, any direction) for
+/// each frame `i`, interpolated: a record under a hand.
+fn vinyl<F: opendj_engine::engine::Frames + ?Sized>(
+    src: &F,
+    at: impl Fn(usize) -> f64,
+    buf: &mut [[f32; 2]],
+) {
+    for (i, out) in buf.iter_mut().enumerate() {
+        let x = at(i);
+        let k = x.floor();
+        let f = (x - k) as f32;
+        let k = k as isize;
+        let p = [
+            src.frame_at(k - 1),
+            src.frame_at(k),
+            src.frame_at(k + 1),
+            src.frame_at(k + 2),
+        ];
+        for c in 0..2 {
+            // Catmull-Rom between the two frames either side.
+            let (y0, y1, y2, y3) = (p[0][c], p[1][c], p[2][c], p[3][c]);
+            let c1 = 0.5 * (y2 - y0);
+            let c2 = y0 - 2.5 * y1 + 2.0 * y2 - 0.5 * y3;
+            let c3 = 0.5 * (y3 - y0) + 1.5 * (y1 - y2);
+            out[c] = ((c3 * f + c2) * f + c1) * f + y1;
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -3481,6 +3621,7 @@ mod tests {
             warp: vec![(0.0, 0.0), (1.0, 0.5)],
             start: 0.0,
             gain: 1.0,
+            vinyl: false,
         });
         let mut slots = vec![None; SCENES];
         slots[0] = Some(clip);
@@ -4629,6 +4770,7 @@ mod tests {
             warp: vec![(0.0, 0.0), (1.0, 0.5)],
             start: 0.0,
             gain: 1.0,
+            vinyl: false,
         });
         let mut p = Placed::new(2.0, 2.0, clip);
         p.fade_in = 1.0;
@@ -4652,6 +4794,111 @@ mod tests {
         assert!(full > 0.1, "full {full}");
         assert!((half / full - 0.5).abs() < 0.1, "{half} vs {full}");
         assert!(at(4.5) < 1e-4, "after: {}", at(4.5));
+    }
+
+    #[test]
+    fn a_sidechained_compressor_ducks_under_another_track() {
+        use crate::arrangement::Placed;
+        use crate::clip::{AudioClip, DeviceInfo};
+        use crate::devices::{CompressorSettings, Settings};
+        let rate = 48_000.0;
+        let steady = |name: &str, v: f32| {
+            let frames = vec![[v; 2]; 2 * 48_000];
+            let mut clip = Clip::new(name, 4.0, Vec::new());
+            clip.audio = Some(AudioClip {
+                path: format!("{name}.wav").into(),
+                stream: None,
+                data: Some(Arc::new(opendj_engine::track::Audio::from_frames(
+                    48_000, frames,
+                ))),
+                warp: vec![(0.0, 0.0), (1.0, 0.5)],
+                start: 0.0,
+                gain: 1.0,
+                vinyl: false,
+            });
+            let mut t = Track::new(name, Sound::Audio, vec![None; SCENES]);
+            t.arrangement = vec![Placed::new(0.0, 4.0, clip)];
+            t
+        };
+        let peak_of = |sidechain: Option<usize>| {
+            // The bass listens to the kick, which comes after it.
+            let mut bass = steady("bass", 0.1);
+            bass.devices.push(DeviceInfo {
+                name: "Compressor".into(),
+                kind: "Built-in".into(),
+                on: true,
+                plugin: None,
+                builtin: Some(Settings::Compressor(CompressorSettings {
+                    threshold: 0.05,
+                    ratio: 20.0,
+                    attack_ms: 0.1,
+                    release_ms: 50.0,
+                    makeup_db: 0.0,
+                    knee_db: 0.0,
+                    dry_wet: 1.0,
+                    sidechain,
+                    ..Default::default()
+                })),
+            });
+            let kick = steady("kick", 0.9);
+            let (mut studio, mut r) = Studio::new(&[bass, kick], rate, 120.0);
+            r.commands.push(Command::Play(true)).ok();
+            let mut out = vec![[0.0f32; 2]; BLOCK];
+            for _ in 0..(rate as usize / 2 / BLOCK) {
+                studio.process(&mut out);
+            }
+            r.monitor.take_peak(0);
+            for _ in 0..4 {
+                studio.process(&mut out);
+            }
+            r.monitor.take_peak(0)
+        };
+        let alone = peak_of(None);
+        let ducked = peak_of(Some(1));
+        // On its own, the bass is under the threshold; the kick pushes it
+        // far down.
+        assert!(alone > 0.05, "{alone}");
+        assert!(ducked < alone / 5.0, "{ducked} vs {alone}");
+    }
+
+    #[test]
+    fn a_vinyl_clip_plays_its_file_backwards_where_its_markers_go() {
+        use crate::arrangement::Placed;
+        use crate::clip::AudioClip;
+        let rate = 48_000.0;
+        // Two seconds rising steadily from 0 to 1.
+        let n = 2 * 48_000;
+        let frames: Vec<[f32; 2]> = (0..n).map(|i| [i as f32 / n as f32; 2]).collect();
+        let mut clip = Clip::new("scratch", 2.0, Vec::new());
+        clip.audio = Some(AudioClip {
+            path: "one.wav".into(),
+            stream: None,
+            data: Some(Arc::new(opendj_engine::track::Audio::from_frames(
+                48_000, frames,
+            ))),
+            // Pulled back from 1.5 s to 0.5 s over two beats.
+            warp: vec![(0.0, 1.5), (2.0, 0.5)],
+            start: 0.0,
+            gain: 1.0,
+            vinyl: true,
+        });
+        let mut t = Track::new("Deck 1", Sound::Audio, vec![None; SCENES]);
+        t.arrangement = vec![Placed::new(0.0, 2.0, clip)];
+        let (mut studio, mut r) = Studio::new(&[t], rate, 120.0);
+        r.commands.push(Command::Play(true)).ok();
+        let mut out = vec![[0.0f32; 2]; BLOCK];
+        let mut heard = Vec::new();
+        for _ in 0..(rate as usize / BLOCK) {
+            studio.process(&mut out);
+            heard.extend(out.iter().map(|f| f[0]));
+        }
+        let fpb = frames_per_beat(120.0);
+        let at = |beat: f64| heard[(beat * fpb) as usize];
+        // Half a beat in it's at 1.25 s (0.625), one and a half at 0.75 s
+        // (0.375): falling, as the file runs backwards.
+        let (a, b) = (at(0.5), at(1.5));
+        assert!(a > b && b > 0.0, "{a} {b}");
+        assert!((b / a - 0.6).abs() < 0.02, "{a} {b}");
     }
 
     #[test]
@@ -4681,6 +4928,7 @@ mod tests {
             warp: vec![(0.0, 0.0), (1.0, 0.5)],
             start: 0.0,
             gain: 1.0,
+            vinyl: false,
         });
         let mut t = Track::new("Set", Sound::Audio, vec![None; SCENES]);
         t.arrangement = vec![Placed::new(0.0, 140.0, clip)];

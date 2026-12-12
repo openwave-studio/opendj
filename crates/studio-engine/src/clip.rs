@@ -86,9 +86,30 @@ pub struct AudioClip {
     /// The clip's loop start, in clip beats.
     pub start: f64,
     pub gain: f32,
+    /// Played as a record would: the file at the warp markers' place
+    /// every frame, its pitch following the speed, backwards too (a
+    /// scratch rebuilt from the track). Else time-stretched at its pitch.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub vinyl: bool,
 }
 
 impl AudioClip {
+    /// The second in the file at clip beat `beat`, following the warp
+    /// markers wherever they go (backwards too), held past the ends.
+    pub fn place(&self, beat: f64) -> f64 {
+        let w = &self.warp;
+        match w.len() {
+            0 => 0.0,
+            1 => w[0].1,
+            n => {
+                let i = w.partition_point(|p| p.0 <= beat).clamp(1, n - 1);
+                let (a, b) = (w[i - 1], w[i]);
+                let f = ((beat - a.0) / (b.0 - a.0).max(1e-12)).clamp(0.0, 1.0);
+                a.1 + (b.1 - a.1) * f
+            }
+        }
+    }
+
     /// The second in the file at clip beat `beat`, and seconds per beat
     /// there, following the warp markers (extended past the ends).
     pub fn seconds(&self, beat: f64, tempo: f64) -> (f64, f64) {

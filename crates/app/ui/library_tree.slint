@@ -486,6 +486,13 @@ export component FolderTree inherits Rectangle {
                     folder-menu.close();
                 }
             }
+            if source == 0 && tab == 0 && (menu-kind == 17 || menu-kind == 2): MenuLine {
+                text: "Open in Studio";
+                clicked => {
+                    LibraryEdit.open-list-in-studio(menu-index);
+                    folder-menu.close();
+                }
+            }
             if source == 0 && KeepGoingUi.player && (menu-kind == 17 || menu-kind == 2): MenuLine {
                 text: "Start Radio";
                 clicked => {

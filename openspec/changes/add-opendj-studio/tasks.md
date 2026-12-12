@@ -67,6 +67,10 @@
 - [x] 2.53 Track activators and solos (window and Push); Push's Mute, Solo, Metronome, Tap Tempo, New, Duplicate and Double Loop
 - [x] 2.54 Push's Record, Fixed Length and Undo (on recording into slots and the set's undo)
 - [ ] 2.55 Push's Automate, once clips carry knob automation
+- [x] 2.56 Compressor sidechain (any track drives it; sidechain sources play first in each block, so no added latency) and Glue Compressor (stepped ratio, attack and release with Auto, Range, Soft Clip), read from the set
+- [x] 2.57 Chorus-Ensemble, Phaser-Flanger and Redux on openDJ's Chorus, Phaser, Flanger and Bitcrusher; Auto Pan and Beat Repeat on the song's beat; read from the set
+- [x] 2.58 FM: openDJ FM (six operators, the DX7's 32 algorithms, 96 factory sounds, eight macros) as a built-in instrument, and Live's Operator opened on it (oscillators, envelopes, tuning, feedback and algorithm carried over)
+- [ ] 2.59 Hear the sidechain, Glue Compressor, the effects above, FM and opened Operator sets on macOS
 - [x] 2.60 MIDI Effect Racks (the fourth rack, beside Audio Effect, Instrument and Drum): chains of MIDI effects side by side, their notes merged, eight macros, read from the set; a ready-made Scale · Chord · Arp rack in the browser
 
 ## 3. Clip editing
@@ -96,11 +100,11 @@ Recorded DJ sets open here in place of openDJ's Mixed Set Editor, and export to 
 - [x] 6.3 DJ Mixer device: openDJ's gain, 3-band EQ or isolator, filter and channel fader with openDJ's DSP, so a rebuilt set sounds like the recording
 - [x] 6.4 Open a recording (from openDJ's Recordings and History sets): a track per deck with a DJ Mixer, clips from the original files cut at jumps, loops as looped clips, the log's lanes as automation (crossfader folded into each track's volume through its curve), FX on and off, the recording on a muted Reference track, a locator per track, scratches as clips of the recording (Keep) or left out (Bypass); a recording without a log opens as the mix on one track with locators from its cue sheet
 - [x] 6.5 The Mixed Set Editor removed from openDJ: Recordings and History sets get Open in Studio; pair mixes are still saved from a recording's transitions
-- [ ] 6.6 Mixed-set tools: a Tracklist tab beside the Browser with a Collection pane (drag a track between rows to add it, onto a row or clip to swap it, rows to reorder), Check my mix panel (a click jumps there), a transition as one object (both clips, fades and moves) with the Automix styles as presets, the as-played version kept in a take lane, loudness target and chapters (Mixcloud, YouTube, .cue) from locators on export
+- [x] 6.6 Mixed-set tools: a Tracklist tab beside the Browser with a Collection pane (drag a track between rows to add it, onto a row or clip to swap it, rows to reorder), Check my mix panel (a click jumps there), a transition as one object (both clips, fades and moves) with the Automix styles as presets, the as-played version kept in a take lane, loudness target and chapters (Mixcloud, YouTube, .cue) from locators on export
 - [ ] 6.7 Export to Ableton Live: an .als writer for the Live 11.0 schema from the arrangement (audio and MIDI tracks, warped and looped clips, tempo, locators, volume and pan automation, the DJ Mixer as EQ Three and Auto Filter); golden-file test; opens in Live 11 and Live 12
-- [ ] 6.8 A History set, playlist or crate opens as an arrangement: tracks alternating on two tracks, warped, overlapping by a chosen number of bars, a locator each
+- [x] 6.8 A History set, playlist or crate opens as an arrangement: tracks alternating on two tracks, warped, overlapping by a chosen number of bars, a locator each
 - [ ] 6.9 Closer rebuilds: control changes stamped with their audio frame, plug-in settings and instrument notes in the log, Mic and Aux to their own files, the deck's place every block during a scratch; a rebuilt unedited set nulls against its recording
-- [ ] 6.10 Recording the Session into the Arrangement
+- [x] 6.10 Recording the Session into the Arrangement
 - [ ] 6.11 User guide page: opening and editing a recorded set, exporting it
 - [x] 6.12 Export DAWproject (File › Export DAWproject… and `--export-dawproject`): tracks, returns and main with volume, pan, mute, solo and sends; note and warped audio clips with loops, offsets and fades; volume and pan lanes, the tempo lane and locators; plug-ins by id; the audio packed inside; what the format can't hold listed after the export
 - [x] 6.13 Freeze a track: its Arrangement rendered with its devices and plug-ins to a file in the set's folder, the track then plays that file and its plug-ins unload; unfreeze brings the track back as it was; a frozen track's clips and devices can't be edited until it is unfrozen

@@ -722,6 +722,8 @@ pub struct Engine {
     /// Copies the master out while recording.
     record: RecordTap,
     record_feed: Option<Feed>,
+    /// The live inputs as heard, for the recorder: `INPUT_SAMPLES` a frame.
+    record_inputs: Vec<f32>,
     /// Copies the master out for the loudness meter, all the time.
     meter: RecordTap,
     meter_feed: Option<Feed>,
@@ -970,7 +972,7 @@ impl Engine {
         let (preview, preview_input) = Preview::new(registry, sample_rate);
         let (commands_tx, commands) = rtrb::RingBuffer::new(QUEUE);
         let (returned, returned_rx) = rtrb::RingBuffer::new(QUEUE * 2);
-        let (record, record_feed) = recorder::tap(sample_rate);
+        let (record, record_feed) = recorder::record_tap(sample_rate);
         let (meter, meter_feed) = recorder::tap(sample_rate);
         meter_feed.set_active(true);
         let (broadcast, broadcast_feed) = recorder::tap(sample_rate);
@@ -1001,6 +1003,7 @@ impl Engine {
                 sync_pinned: None,
                 record,
                 record_feed: Some(record_feed),
+                record_inputs: vec![0.0; BLOCK * recorder::INPUT_SAMPLES],
                 meter,
                 meter_feed: Some(meter_feed),
                 live_waves,
@@ -3628,6 +3631,7 @@ impl Engine {
                 let s = d.seconds();
                 d.c.playposition.set(s / track.duration);
                 d.last_written_position = d.c.playposition.get();
+                self.record.place(i, s, frames);
             }
             self.visual.publish(i, d.seconds(), d.velocity, buffer_end);
             let at_cue = (d.seconds() - d.c.cue_point.get()).abs() < 0.01;
@@ -3693,6 +3697,25 @@ impl Engine {
             .iter()
             .any(|d| d.track.as_ref().is_some_and(|t| t.protection().is_some()));
         self.master.protected.set_bool(protected);
+        if self.record.is_active() {
+            // Each live input as it joins the mix, after its level.
+            let n = recorder::INPUT_SAMPLES;
+            for (k, &input) in recorder::RECORDED_INPUTS.iter().enumerate() {
+                let inp = &self.inputs[input];
+                let (a, b) = inp.level_ramp;
+                for f in 0..frames {
+                    let g = a + (b - a) * (f + 1) as f32 / frames as f32;
+                    let v = inp.buf[f];
+                    self.record_inputs[f * n + 2 * k] = v[0] * g;
+                    self.record_inputs[f * n + 2 * k + 1] = v[1] * g;
+                }
+            }
+            if protected {
+                // The aux inputs can carry an outside mixer's decks too.
+                self.record_inputs[..frames * n].fill(0.0);
+            }
+            self.record.push_inputs(&self.record_inputs[..frames * n]);
+        }
         if protected {
             self.record.push_silence(frames);
             self.broadcast.push_silence(frames);

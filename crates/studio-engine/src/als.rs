@@ -423,6 +423,10 @@ fn device(d: Node) -> DeviceInfo {
         "Compressor2" => "Compressor",
         "GlueCompressor" => "Glue Compressor",
         "Redux2" => "Redux",
+        "Chorus2" => "Chorus-Ensemble",
+        "PhaserNew" => "Phaser-Flanger",
+        "AutoPan" => "Auto Pan",
+        "BeatRepeat" => "Beat Repeat",
         "StereoGain" => "Utility",
         "SpectrumAnalyzer" => "Spectrum",
         "MidiScale" => "Scale",
@@ -453,11 +457,26 @@ fn device(d: Node) -> DeviceInfo {
     }
 }
 
+/// A device on one of openDJ's effects, with a Live device's Dry/Wet.
+fn wrapped(
+    kind: crate::stock_fx::Wrap,
+    flanger: bool,
+    dry_wet: Option<f32>,
+) -> crate::devices::Settings {
+    let mut s = crate::stock_fx::WrapSettings::new(kind);
+    if flanger {
+        s.set(0, 1.0);
+    }
+    s.dry_wet = dry_wet.map_or(1.0, |v| v.clamp(0.0, 1.0));
+    crate::devices::Settings::Wrapped(s)
+}
+
 /// The studio's own device for a Live device it matches, with the set's
 /// settings.
 fn builtin(d: Node) -> Option<crate::devices::Settings> {
     use crate::devices::*;
     use crate::fx;
+    use crate::stock_fx::Wrap;
     let num = |p: &str| number(d, &format!("{p}/Manual")).map(|v| v as f32);
     let flag = |p: &str| value(d, &format!("{p}/Manual")) == Some("true");
     Some(match d.tag_name().name() {
@@ -496,7 +515,119 @@ fn builtin(d: Node) -> Option<crate::devices::Settings> {
             makeup_db: num("Gain").unwrap_or(0.0),
             knee_db: num("Knee").unwrap_or(6.0),
             dry_wet: num("DryWet").unwrap_or(1.0),
+            ..Default::default()
         }),
+        // Live's modulation and lo-fi effects open on openDJ's own: their
+        // Dry/Wet and mode carry over, the knobs start where openDJ's do.
+        "Chorus2" => {
+            let mut s = wrapped(Wrap::Chorus, false, num("DryWet"));
+            if let (Settings::Wrapped(w), Some(a)) = (&mut s, num("Amount")) {
+                w.params[1] = a.clamp(0.0, 1.0);
+            }
+            s
+        }
+        "PhaserNew" => {
+            // Its modes: Phaser, Flanger, Doubler (a short flanger).
+            let flanger = num("Mode").is_some_and(|m| m >= 0.5);
+            wrapped(Wrap::PhaserFlanger, flanger, num("DryWet"))
+        }
+        "Redux2" => {
+            let mut s = wrapped(Wrap::Redux, false, num("DryWet"));
+            if let Settings::Wrapped(w) = &mut s {
+                // openDJ's Bitcrusher: 2 to 16 bits, and keeping 2 % to
+                // all of the samples (the square of its second knob).
+                let bits = num("BitDepth").unwrap_or(16.0);
+                w.params[0] = ((bits - 2.0) / 14.0).clamp(0.0, 1.0);
+                let kept = num("SampleRate").unwrap_or(40_000.0) / 40_000.0;
+                w.params[1] = ((kept - 0.02) / 0.98).clamp(0.0, 1.0).sqrt();
+            }
+            s
+        }
+        "AutoPan" => {
+            let lfo = |p: &str| num(&format!("Lfo/{p}"));
+            // Its synced rate's steps aren't carried over: synced, it
+            // starts at a beat.
+            Settings::AutoPan(crate::stock_fx::AutoPanSettings {
+                amount: lfo("LfoAmount").unwrap_or(0.5),
+                sync: lfo("RateType") == Some(1.0),
+                rate_hz: lfo("Frequency").unwrap_or(1.0).clamp(0.01, 40.0),
+                beats: 1.0,
+                phase: lfo("Phase").unwrap_or(180.0),
+                offset: lfo("Offset").unwrap_or(0.0),
+                // Sine and triangle carry over; other shapes play as sine.
+                shape: lfo("Type").map_or(0, |t| if t == 1.0 { 1 } else { 0 }),
+            })
+        }
+        "BeatRepeat" => {
+            let d = crate::stock_fx::BeatRepeatSettings::default();
+            let whole =
+                |p: &str, or: u8, hi: f32| num(p).map_or(or, |v| v.round().clamp(0.0, hi) as u8);
+            Settings::BeatRepeat(crate::stock_fx::BeatRepeatSettings {
+                // Live's Grid and Gate have steps of their own: they
+                // start at the studio's.
+                interval: whole("Interval", d.interval, 7.0),
+                offset: whole("Offset", d.offset, 15.0),
+                chance: num("Chance").unwrap_or(d.chance),
+                mode: whole("MixType", d.mode, 2.0),
+                volume: num("WetLevel").map_or(d.volume, |v| v.clamp(0.0, 1.0)),
+                decay: num("DampVolume").map_or(d.decay, |v| v.clamp(0.0, 1.0)),
+                ..d
+            })
+        }
+        "Operator" => {
+            use crate::fm_synth::{from_operator, FmSettings, OperatorOsc};
+            let oscs: [OperatorOsc; 4] = std::array::from_fn(|i| {
+                let n = |p: &str| num(&format!("Operator.{i}/{p}"));
+                let f = |p: &str| flag(&format!("Operator.{i}/{p}"));
+                let e = |p: &str, or: f32| n(&format!("Envelope/{p}")).unwrap_or(or);
+                OperatorOsc {
+                    on: f("IsOn"),
+                    volume: n("Volume").unwrap_or(1.0),
+                    coarse: n("Tune/Coarse").unwrap_or(1.0),
+                    fine: n("Tune/Fine").unwrap_or(0.0),
+                    fixed: f("Tune/FixedFrequencyOn")
+                        .then(|| n("Tune/FixedFrequency").unwrap_or(100.0)),
+                    feedback: n("Feedback").unwrap_or(0.0),
+                    vel_scale: n("VelScale").unwrap_or(50.0),
+                    env: [
+                        e("AttackLevel", 0.0),
+                        e("AttackTime", 0.1),
+                        e("DecayLevel", 1.0),
+                        e("DecayTime", 400.0),
+                        e("SustainLevel", 1.0),
+                        e("ReleaseTime", 50.0),
+                        e("ReleaseLevel", 0.0),
+                    ],
+                }
+            });
+            let name = value(d, "UserName")
+                .filter(|n| !n.is_empty())
+                .unwrap_or("Operator");
+            Settings::Fm(FmSettings::own(from_operator(
+                &oscs,
+                num("Globals/Algorithm").unwrap_or(0.0).max(0.0) as usize,
+                num("Globals/Transpose").unwrap_or(0.0) as i32,
+                name,
+            )))
+        }
+        "GlueCompressor" => {
+            // Ratio, Attack and Release are Live's step numbers.
+            let pick = |p: &str, steps: &[f32], or: usize| {
+                let i = num(p).map_or(or, |v| v.round().max(0.0) as usize);
+                steps[i.min(steps.len() - 1)]
+            };
+            Settings::Compressor(CompressorSettings {
+                threshold: from_db(num("Threshold").unwrap_or(0.0)),
+                ratio: pick("Ratio", &GLUE_RATIOS, 1),
+                attack_ms: pick("Attack", &GLUE_ATTACKS_MS, 5),
+                release_ms: pick("Release", &GLUE_RELEASES_MS, 6),
+                makeup_db: num("Makeup").unwrap_or(0.0),
+                range_db: num("Range").map_or(GLUE_RANGE, |r| r.abs().min(GLUE_RANGE)),
+                dry_wet: num("DryWet").unwrap_or(1.0),
+                soft_clip: flag("PeakClipIn"),
+                ..CompressorSettings::glue()
+            })
+        }
         "Delay" => {
             // Live's synced choices, in sixteenths.
             const SIXTEENTHS: [f64; 8] = [1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 8.0, 16.0];
@@ -1616,6 +1747,7 @@ fn audio_clip(c: Node, tempo: f64, folder: &Path) -> Option<Clip> {
         warp,
         start,
         gain: number(c, "SampleVolume").unwrap_or(1.0) as f32,
+        vinyl: false,
     });
     Some(clip)
 }
@@ -1964,6 +2096,60 @@ mod tests {
         assert_eq!((s.attack_ms, s.release_ms, s.sustain), (12.0, 300.0, 0.5));
         assert_eq!((s.volume_db, s.transpose), (-6.0, -12.0));
         assert!(crate::control::is_instrument(d));
+    }
+
+    #[test]
+    fn operator_glue_and_beat_repeat_open_on_the_studios_own() {
+        let xml = r#"<Ableton><LiveSet><Tracks><MidiTrack Id="1">
+          <Name><EffectiveName Value="Keys" /></Name>
+          <DeviceChain><DeviceChain><Devices>
+            <Operator Id="0">
+              <On><Manual Value="true" /></On>
+              <UserName Value="Bell" />
+              <Globals><Algorithm><Manual Value="0" /></Algorithm><Transpose><Manual Value="12" /></Transpose></Globals>
+              <Operator.0><IsOn><Manual Value="true" /></IsOn><Volume><Manual Value="1" /></Volume></Operator.0>
+              <Operator.1><IsOn><Manual Value="true" /></IsOn><Volume><Manual Value="0.5" /></Volume>
+                <Tune><Coarse><Manual Value="3" /></Coarse><Fine><Manual Value="500" /></Fine></Tune>
+                <Feedback><Manual Value="50" /></Feedback></Operator.1>
+            </Operator>
+            <GlueCompressor Id="1">
+              <On><Manual Value="true" /></On>
+              <Threshold><Manual Value="-20" /></Threshold>
+              <Ratio><Manual Value="2" /></Ratio>
+              <Release><Manual Value="6" /></Release>
+              <PeakClipIn><Manual Value="true" /></PeakClipIn>
+            </GlueCompressor>
+            <BeatRepeat Id="2">
+              <On><Manual Value="true" /></On>
+              <Interval><Manual Value="3" /></Interval>
+              <Chance><Manual Value="0.5" /></Chance>
+            </BeatRepeat>
+          </Devices></DeviceChain></DeviceChain>
+        </MidiTrack></Tracks></LiveSet></Ableton>"#;
+        use crate::devices::Settings;
+        let set = parse(xml, Path::new("/sets")).unwrap();
+        let [fm, glue, repeat] = &set.tracks[0].devices[..] else {
+            panic!("{:?}", set.tracks[0].devices);
+        };
+        assert_eq!(fm.name, "Bell (Operator)");
+        let Some(Settings::Fm(f)) = &fm.builtin else {
+            panic!("no FM: {fm:?}");
+        };
+        let v = f.voice();
+        assert_eq!(opendj_plugin_host::fm::voice_name(&v), "Bell");
+        // Two operators sound (one heard, one modulating), feedback on.
+        assert_eq!(v[117], 36);
+        assert!(v[111] & 7 > 0);
+        let Some(Settings::Compressor(c)) = &glue.builtin else {
+            panic!("no Glue: {glue:?}");
+        };
+        assert!(c.glue && c.soft_clip);
+        assert_eq!((c.ratio, c.release_ms), (10.0, 0.0));
+        assert!((crate::devices::db(c.threshold) + 20.0).abs() < 1e-3);
+        let Some(Settings::BeatRepeat(b)) = &repeat.builtin else {
+            panic!("no Beat Repeat: {repeat:?}");
+        };
+        assert_eq!((b.interval, b.chance), (3, 0.5));
     }
 
     #[test]

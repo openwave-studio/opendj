@@ -74,6 +74,16 @@ fn mix_set() -> Vec<clip::Track> {
         .collect()
 }
 
+/// `seconds` as the song's clock: 1:02:03 or 2:03.
+fn clock_text(seconds: f64) -> String {
+    let s = seconds.max(0.0) as u64;
+    if s >= 3600 {
+        format!("{}:{:02}:{:02}", s / 3600, s / 60 % 60, s % 60)
+    } else {
+        format!("{}:{:02}", s / 60, s % 60)
+    }
+}
+
 /// A set of audio tracks with nothing in the Session: one for mixing,
 /// which opens on the Arrangement and the Tracklist.
 fn is_mix_set(tracks: &[clip::Track]) -> bool {
@@ -149,8 +159,20 @@ fn main() {
         // A set or recording's Arrangement to a WAV file, without the window.
         Some("--export-audio") => {
             let (Some(set), Some(out)) = (args.get(1), args.get(2)) else {
-                eprintln!("--export-audio needs a set or recording and a .wav file");
+                eprintln!(
+                    "--export-audio needs a set or recording and a .wav file (then --lufs <target> for a loudness target)"
+                );
                 std::process::exit(2);
+            };
+            let loudness = match (args.get(3).map(String::as_str), args.get(4)) {
+                (Some("--lufs"), Some(v)) => match v.parse::<f64>() {
+                    Ok(l) => Some((l, -1.0)),
+                    Err(_) => {
+                        eprintln!("--lufs needs a number, such as -14");
+                        std::process::exit(2);
+                    }
+                },
+                _ => None,
             };
             let opened = match open_set(std::path::Path::new(set)) {
                 Ok(o) => o,
@@ -167,14 +189,47 @@ fn main() {
                     .doc
                     .main_volume
                     .unwrap_or(opendj_studio_engine::recording::fader_position(1.0)),
+                loudness,
             };
             match export::render(job, std::path::Path::new(out), &|_| {}) {
-                Ok(seconds) => println!("wrote {out}: {seconds:.1} s"),
+                Ok(x) => {
+                    println!("wrote {out}: {:.1} s", x.seconds);
+                    if let Some(l) = x.lufs {
+                        println!("loudness {l:.1} LUFS, limiting {:.1} dB", x.limiting_db);
+                    }
+                    for c in &x.chapters {
+                        println!("wrote {}", c.display());
+                    }
+                }
                 Err(e) => {
                     eprintln!("{e}");
                     std::process::exit(1);
                 }
             }
+            std::process::exit(0);
+        }
+        // A set or recording's Arrangement to an Ableton Live Set.
+        Some("--export-als") => {
+            let (Some(set), Some(out)) = (args.get(1), args.get(2)) else {
+                eprintln!("--export-als needs a set or recording and a .als file");
+                std::process::exit(2);
+            };
+            let opened = match open_set(std::path::Path::new(set)) {
+                Ok(o) => o,
+                Err(e) => {
+                    eprintln!("{e}");
+                    std::process::exit(1);
+                }
+            };
+            println!(
+                "{}",
+                export::live_set(
+                    std::path::Path::new(out),
+                    &opened.tracks,
+                    &opened.timeline,
+                    opened.tempo
+                )
+            );
             std::process::exit(0);
         }
         // A set or recording's Arrangement to a DAWproject file.
@@ -222,7 +277,7 @@ fn main() {
         Some(path) if !path.starts_with("--") || path == NEW_MIX => {}
         Some(other) => {
             eprintln!(
-                "unknown option {other}; use a .als file, --check, --render <file.wav>, --export-audio <set> <file.wav>, --export-dawproject <set> <file.dawproject>, --link-check, --als-info <file.als> or --push-preview <file.png>"
+                "unknown option {other}; use a .als file, --check, --render <file.wav>, --export-audio <set> <file.wav>, --export-als <set> <file.als>, --export-dawproject <set> <file.dawproject>, --link-check, --als-info <file.als> or --push-preview <file.png>"
             );
             std::process::exit(2);
         }
@@ -385,9 +440,66 @@ fn open_recording(path: &Path) -> Result<Opened, String> {
     })
 }
 
+/// A playlist file: openDJ hands a playlist, crate or History set over as
+/// one.
+fn is_playlist(path: &Path) -> bool {
+    path.extension()
+        .is_some_and(|e| e.eq_ignore_ascii_case("m3u") || e.eq_ignore_ascii_case("m3u8"))
+}
+
+/// A playlist opened as a mix: its songs one after the other on two decks,
+/// warped to the first one's tempo, each overlapping the one before by the
+/// Tracklist's mix length, with a locator each.
+fn open_playlist(path: &Path) -> Result<Opened, String> {
+    let paths = collection::read_playlist(path)?;
+    if paths.is_empty() {
+        return Err(format!("{}: no songs in it", path.display()));
+    }
+    let (songs, missing) = collection::songs_at(&paths);
+    for m in &missing {
+        eprintln!("not found: {m}");
+    }
+    let tempo = songs
+        .iter()
+        .map(|s| s.bpm)
+        .find(|&b| b > 0.0)
+        .map_or(TEMPO, |b| (b * 100.0).round() / 100.0);
+    let mut placed = Vec::with_capacity(songs.len());
+    let mut unread = 0;
+    for song in &songs {
+        let mut p = song.placed(tempo);
+        if collection::load(&mut p) {
+            placed.push(p);
+        } else {
+            unread += 1;
+        }
+    }
+    let mut tracks = mix_set();
+    let mut timeline = opendj_studio_engine::arrangement::Timeline::default();
+    let mix = settings::mix_bars() as f64 * 4.0;
+    opendj_studio_engine::tracklist::add_list(&mut tracks, &mut timeline, placed, mix);
+    let name = set_name(path);
+    let mut note = name.clone();
+    let lost = missing.len() + unread;
+    if lost > 0 {
+        note += &format!(" · {lost} of {} songs not found", paths.len());
+    }
+    Ok(Opened {
+        tracks,
+        tempo,
+        returns: vec![("A Return".into(), 0), ("B Return".into(), 0)],
+        note,
+        doc: Doc::new(name, None),
+        timeline,
+    })
+}
+
 fn open_set(path: &Path) -> Result<Opened, String> {
     if is_studio_set(path) {
         return open_studio_set(path);
+    }
+    if is_playlist(path) {
+        return open_playlist(path);
     }
     if is_recording(path) {
         return open_recording(path);
@@ -834,18 +946,30 @@ fn ui(
                     }
                 }
                 5 => win.invoke_open_path(NEW_MIX.into()),
-                // Export Audio…: the Arrangement to a WAV file.
+                // Export Audio…: first its loudness, then (8) where.
                 6 => {
+                    if export::song_end(&c.snapshot()) <= 0.0 {
+                        *n.borrow_mut() = "Nothing on the Arrangement to export".into();
+                        return;
+                    }
+                    win.set_export_loudness(settings::export_loudness() as i32);
+                    win.set_export_open(true);
+                }
+                // The Arrangement to a WAV file, at the loudness picked.
+                8 => {
+                    let pick = win.get_export_loudness().max(0) as usize;
+                    settings::save_export_loudness(pick);
+                    let loudness = pick
+                        .checked_sub(1)
+                        .and_then(|k| opendj_engine::set_fixes::LOUDNESS_PRESETS.get(k))
+                        .map(|&(_, lufs, ceiling)| (lufs, ceiling));
                     let job = export::Job {
                         tracks: c.snapshot(),
                         timeline: c.timeline(),
                         tempo: c.monitor.tempo(),
                         main_volume: c.main_volume(),
+                        loudness,
                     };
-                    if export::song_end(&job.tracks) <= 0.0 {
-                        *n.borrow_mut() = "Nothing on the Arrangement to export".into();
-                        return;
-                    }
                     let name = format!("{}.wav", f.borrow().doc.name);
                     let w = w.clone();
                     dialog::save_file("Export the Arrangement as", &name, move |path| {
@@ -855,6 +979,26 @@ fn ui(
                                     w.invoke_export_done(done.into());
                                 }
                             });
+                        });
+                    });
+                }
+                // Export Ableton Live Set…: the Arrangement as a Live set.
+                7 => {
+                    let tracks = c.snapshot();
+                    let timeline = c.timeline();
+                    let tempo = c.monitor.tempo();
+                    if export::song_end(&tracks) <= 0.0 {
+                        *n.borrow_mut() = "Nothing on the Arrangement to export".into();
+                        return;
+                    }
+                    let name = format!("{}.als", f.borrow().doc.name);
+                    let w = w.clone();
+                    dialog::save_file("Export as an Ableton Live Set", &name, move |path| {
+                        let text = export::live_set(&path, &tracks, &timeline, tempo);
+                        let _ = slint::invoke_from_event_loop(move || {
+                            if let Some(w) = w.upgrade() {
+                                w.invoke_export_done(text.into());
+                            }
                         });
                     });
                 }
@@ -1038,6 +1182,100 @@ fn ui(
                 tracklist_ui::locate_row(&c, &mut v.borrow_mut(), row);
             }
         });
+        // Check my mix: renders the Arrangement on a thread, then lists
+        // what it found; a row goes there.
+        {
+            let (c, w) = (controls.clone(), window.as_weak());
+            window.on_check_run(move || {
+                let Some(win) = w.upgrade() else { return };
+                let job = export::Job {
+                    tracks: c.snapshot(),
+                    timeline: c.timeline(),
+                    tempo: c.monitor.tempo(),
+                    main_volume: c.main_volume(),
+                    loudness: None,
+                };
+                win.set_check_rows(ModelRc::new(VecModel::<CheckRow>::default()));
+                win.set_check_running(true);
+                win.set_check_status("Listening through the Arrangement…".into());
+                let w = w.clone();
+                std::thread::spawn(move || {
+                    let w2 = w.clone();
+                    let result = export::check(job, &|x| {
+                        let w = w2.clone();
+                        let _ = slint::invoke_from_event_loop(move || {
+                            if let Some(win) = w.upgrade() {
+                                win.set_check_status(
+                                    format!("Listening through the Arrangement… {:.0}%", x * 100.0)
+                                        .into(),
+                                );
+                            }
+                        });
+                    });
+                    let _ = slint::invoke_from_event_loop(move || {
+                        let Some(win) = w.upgrade() else { return };
+                        win.set_check_running(false);
+                        match result {
+                            Err(e) => win.set_check_status(format!("Not checked: {e}").into()),
+                            Ok(list) => {
+                                let status = match list.len() {
+                                    0 => {
+                                        "Nothing found: no clipping, silence or level jumps.".into()
+                                    }
+                                    1 => "1 thing worth a second listen.".to_string(),
+                                    n => format!("{n} things worth a second listen."),
+                                };
+                                win.set_check_status(status.into());
+                                let rows: Vec<CheckRow> = list
+                                    .iter()
+                                    .map(|(_, f)| CheckRow {
+                                        time: clock_text(f.start).into(),
+                                        kind: f.kind.name().into(),
+                                        text: f.text.clone().into(),
+                                        problem: f.severity
+                                            == opendj_engine::set_checks::Severity::Problem,
+                                    })
+                                    .collect();
+                                win.set_check_rows(ModelRc::new(VecModel::from(rows)));
+                                win.set_check_beats(ModelRc::new(VecModel::from(
+                                    list.iter().map(|(b, _)| *b as f32).collect::<Vec<f32>>(),
+                                )));
+                            }
+                        }
+                    });
+                });
+            });
+        }
+        {
+            let (c, w) = (controls.clone(), window.as_weak());
+            let v = view.clone();
+            window.on_check_clicked(move |row| {
+                let Some(win) = w.upgrade() else { return };
+                if let Some(beat) = win.get_check_beats().row_data(row.max(0) as usize) {
+                    c.locate(beat as f64);
+                    let mut v = v.borrow_mut();
+                    v.follow = false;
+                    v.dirty();
+                    win.set_arr_view_start((beat as f64 - 8.0).max(0.0) as f32);
+                }
+            });
+        }
+        window.set_tl_mix_bars(settings::mix_bars() as i32);
+        {
+            let (c, w) = (controls.clone(), window.as_weak());
+            window.on_tl_transition(move |row, bars, style| {
+                let Some(win) = w.upgrade() else { return };
+                tracklist_ui::transition(
+                    &win,
+                    &c,
+                    row.max(0) as usize,
+                    bars.max(1) as u32,
+                    usize::try_from(style).ok(),
+                    c.monitor.playing(),
+                );
+            });
+        }
+        window.on_tl_pick_mix(|bars| settings::save_mix_bars(bars.max(1) as u32));
         let v = view.clone();
         window.on_tl_edited(move |t, i| {
             let mut v = v.borrow_mut();
@@ -1317,6 +1555,12 @@ fn ui(
     }
     {
         let c = controls.clone();
+        {
+            let c = controls.clone();
+            window.on_toggle_arr_rec(move || {
+                c.set_arrangement_record(!c.arrangement_recording());
+            });
+        }
         window.on_record(move || {
             let (t, s) = c.recording().unwrap_or_else(|| c.steps_slot());
             c.record(t, s);
@@ -1838,6 +2082,8 @@ fn ui(
             // Programs the audio thread replaced are dropped here.
             while trash.borrow_mut().pop().is_ok() {}
             controls.record_tick();
+            controls.arrangement_record_tick();
+            w.set_arr_rec(controls.arrangement_recording());
             let rec = controls.recording();
             w.set_rec_track(rec.map_or(-1, |r| r.0 as i32));
             w.set_rec_scene(rec.map_or(-1, |r| r.1 as i32));
@@ -1883,6 +2129,12 @@ fn ui(
                 w.set_selected_scene(controls.selected_scene().map_or(-1, |s| s as i32));
                 w.set_main_volume(controls.main_volume());
                 w.set_quantize(controls.quantize().label().into());
+            }
+            if changed {
+                // The Compressor's Sidechain switch names the tracks.
+                opendj_studio_engine::devices::set_track_names(
+                    controls.tracks().iter().map(|i| i.name.clone()).collect(),
+                );
             }
             for t in 0..tracks.row_count() {
                 if let Some(mut row) = tracks.row_data(t) {

@@ -596,6 +596,16 @@ fn stolen_and_ended_notes_fade_instead_of_clicking() {
             x.mode = 1;
             x.attack_ms = 5.0;
         });
+        // FM: a plain sine with a 5 ms attack (a factory sound's bright
+        // overtones move faster than the sine this measures against).
+        if let Settings::Fm(f) = &mut s {
+            let mut oscs: [crate::fm_synth::OperatorOsc; 4] = Default::default();
+            oscs[0].on = true;
+            oscs[0].env[1] = 5.0;
+            *f = crate::fm_synth::FmSettings::own(crate::fm_synth::from_operator(
+                &oscs, 0, 0, "Sine",
+            ));
+        }
         // Wavetable: a sine, which the smoothness bound below is for (a
         // saw's own edge is steeper than any click).
         if let Settings::Wavetable(w) = &mut s {
