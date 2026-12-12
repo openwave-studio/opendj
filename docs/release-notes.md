@@ -26,6 +26,7 @@ openDJ 0.9.8 is another test release on the way to 1.0. Skins change openDJ's co
 - **Mixer**: the 2-Deck's HI / MID / LOW / FILTER knobs run the full height beside the crossfader, evenly spaced.
 - **Top bar**: the view pill reads Stems | Grid | FX | Wave ▾.
 - **Stems bar**: each stem's level slider sits under its button, the bar fits and stays centred down to a 1280 px window, and Acapella and Instrumental live only on the deck's bar.
+- **Stems: Drums** and Drum echo now take out the whole kit, not just the kick's low end.
 - **Key color**: Settings › Appearance › Library › Key color shows keys in the accent or in Camelot wheel colors in the track list.
 
 **Waveforms**
