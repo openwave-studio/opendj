@@ -104,7 +104,7 @@ openDJ 0.9.8 is another test release on the way to 1.0. Skins change openDJ's co
 - The window says when a controller switches what it browses (for example "DDJ-FLX4 now browses Instrument presets").
 - Hand-checked device files for the DDJ-FLX4 and Midi Fighter Twister, and set-up messages on connect and disconnect for assignable controllers.
 - **Instant Doubles**: a controller can copy one deck's track, position, tempo and key onto another (the Traktor Kontrol S3, S4 MK3 and Denon SC Live 4 mappings already ask for it).
-- **DDJ-FLX4 (Stems & Pad FX)**: a second, Beta FLX4 mapping from the community with stem mute, isolate and volume on SHIFT, Pad FX slots, Instant Doubles on a double-press of LOAD and four hot cue banks. The standard FLX4 mapping stays the default.
+- **DDJ-FLX4 (Stems & Pad FX)**: a second, Beta FLX4 mapping (thanks to ElHanko) with stem mute, isolate and volume on SHIFT, Pad FX slots, Instant Doubles on a double-press of LOAD and four hot cue banks. The standard FLX4 mapping stays the default.
 - **Control-click on macOS** opens right-click menus everywhere.
 - **XDJ-RX3** (Beta, version 2 mapping): CUE/LOOP CALL calls memory cues, MEMORY and DELETE save and remove them, SEARCH, BEAT FX TIME, the X-PAD, MASTER CUE and AUX work. HEADPHONES MIXING works again on the XDJ-RX, AERO, R1, AZ, OPUS-QUAD and Anima.
 - **Play through the controller**: the first time a controller with its own sound card connects, openDJ asks to play the master on its outputs 1-2 and the headphones on 3-4.
