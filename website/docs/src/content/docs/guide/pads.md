@@ -51,7 +51,11 @@ A hot cue marks a place in the track to jump back to.
 
 - **Press an empty pad** (it shows only a dark line) to set a hot cue where the track is
   playing.
-- **Press a set pad** to jump there and play, also on a paused deck.
+- **Press a set pad** to jump there and play, also on a paused deck. To have
+  a paused deck play only while you hold the pad, as a sampler, choose **Hold
+  to preview** for **Paused hot cues** in Settings › Decks; letting go goes
+  back to the hot cue and stops, and PLAY pressed while holding keeps it
+  playing.
 - **Shift-click a pad** to delete its cue.
 - **Right-click a set pad** to name it: type the name and press Enter (Esc
   leaves it as it was). A pad with a name shows it instead of the time; an
