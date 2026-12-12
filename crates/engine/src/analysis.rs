@@ -47,6 +47,10 @@ pub struct Analysis {
     pub grid: BeatGrid,
     /// The detected beats fit the grid poorly: worth checking by ear.
     pub grid_unsure: bool,
+    /// The music keeps no steady beat (see [`crate::gridfit::no_steady_beat`]):
+    /// the grid and tempo are a guess, so decks don't show or sync to them.
+    /// Only Beat This!'s beats can tell; false without them.
+    pub no_beat: bool,
     /// The grid comes from Beat This!'s beats (see [`crate::beatthis`])
     /// rather than the DSP beat tracker's.
     pub neural_beats: bool,
@@ -443,6 +447,7 @@ impl Analyser {
             first_beat,
             grid,
             grid_unsure,
+            no_beat: false,
             neural_beats: false,
             grid_mode: match hint.mode {
                 GridMode::Fixed => GridMode::Fixed,
