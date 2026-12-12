@@ -34,6 +34,7 @@ openDJ 0.9.8 is another test release on the way to 1.0. Skins change openDJ's co
 - **Quality setting**: Settings › Appearance › Waveform › Quality is Auto, High or Low. Low draws a lighter waveform at up to 60 Hz for computers without a strong GPU; Auto steps down by itself if frames are missed.
 - **Faster drawing**: each waveform column is worked out once per frame instead of once per pixel.
 - **Smoother on 120 Hz screens**: when the window can't keep up, waveforms move every other refresh in even steps instead of stuttering.
+- **Follow EQ**: switch on EQ in the Wave panel, and each deck's large waveform shrinks the bands you turn down or kill, over a faint grey outline of the full shape. Off by default; overviews are unchanged.
 - **Mono** keeps its tint instead of washing out to white.
 - **Lyrics on the waveforms**: a cyan bar under every sung part at any zoom, and whole words near the play line. Time Words now starts each word on the voice.
 
