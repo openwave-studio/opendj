@@ -108,6 +108,19 @@ pub fn device(d: &Device) -> Vec<Issue> {
             o.err("channel", "must be 1 to 16");
         }
     }
+    for (key, list) in [
+        ("on_connect", &d.on_connect),
+        ("on_disconnect", &d.on_disconnect),
+    ] {
+        for (i, m) in list.iter().enumerate() {
+            if crate::midi::message(m).is_none() {
+                o.err(
+                    format!("{key}/{i}"),
+                    format!("{m:?} isn't a whole MIDI message"),
+                );
+            }
+        }
+    }
     for u in &d.matches.usb {
         let ok = u.len() == 9
             && u.as_bytes()[4] == b':'
@@ -243,6 +256,19 @@ pub fn mapping(m: &Mapping, d: Option<&Device>) -> Vec<Issue> {
                 "category",
                 format!("{c:?} isn't one of {}", CATEGORIES.join(", ")),
             );
+        }
+    }
+    for (key, list) in [
+        ("on_connect", &m.on_connect),
+        ("on_disconnect", &m.on_disconnect),
+    ] {
+        for (i, msg) in list.iter().enumerate() {
+            if crate::midi::message(msg).is_none() {
+                o.err(
+                    format!("{key}/{i}"),
+                    format!("{msg:?} isn't a whole MIDI message"),
+                );
+            }
         }
     }
     if let (Some(want), Some(d)) = (&m.device, d) {
@@ -531,6 +557,23 @@ fn valid_duration(f: &str) -> bool {
 mod tests {
     use super::*;
     use crate::mapping::{Modifier, Row};
+
+    #[test]
+    fn set_up_messages_are_whole_messages() {
+        let mut d = Device::new("Pad");
+        d.on_connect = vec!["9F 0C 7F".into(), "9F 0C".into()];
+        let issues = device(&d);
+        assert!(
+            issues.iter().any(|i| i.path == "on_connect/1"),
+            "{issues:?}"
+        );
+        assert!(!issues.iter().any(|i| i.path == "on_connect/0"));
+        let mut m = Mapping::new("x");
+        m.on_disconnect = vec!["F0 00 20".into()];
+        assert!(mapping(&m, None)
+            .iter()
+            .any(|i| i.path == "on_disconnect/0"));
+    }
 
     #[test]
     fn catches_common_mistakes() {

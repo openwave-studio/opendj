@@ -2,12 +2,13 @@
 
 ## 1. Spec
 
-- [ ] 1.1 Device files: `on_connect`, `on_disconnect`, screen `text`/`fields`/`length`; schema and changelog (2.1)
+- [x] 1.1 Device files and mappings: `on_connect`, `on_disconnect`; schema and changelog
 - [ ] 1.2 Lights: `text` (touched, pickup, words), `show: value`, `color: page`; rows: `fine`
+- [ ] 1.3 Device files: screen `text`/`fields`/`length`; schema and changelog
 
 ## 2. Runtime
 
-- [ ] 2.1 Connect and disconnect messages sent; `opendj mapping test` prints them
+- [x] 2.1 Connect and disconnect messages sent; `opendj mapping test` prints them
 - [ ] 2.2 Screen writer: touched parameter, pickup hint, resting text
 - [ ] 2.3 Value lights in a colour or the macro page's colour
 - [ ] 2.4 Engine `[InstrumentN],macro1..8` following the Map Macros page, with names, value text, steps and page colour

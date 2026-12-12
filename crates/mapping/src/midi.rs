@@ -111,3 +111,39 @@ mod tests {
         assert_eq!(m.channel(), 1);
     }
 }
+
+/// A whole message written as hex bytes (`"9F 0C 7F"`, `"F0 00 20 29 F7"`):
+/// a channel message of the right length or one SysEx message. `None`
+/// when it isn't one.
+pub fn message(text: &str) -> Option<Vec<u8>> {
+    let bytes = text
+        .split_whitespace()
+        .map(|b| u8::from_str_radix(b.trim_start_matches("0x"), 16).ok())
+        .collect::<Option<Vec<u8>>>()?;
+    let (&first, rest) = bytes.split_first()?;
+    let data = |b: &[u8]| b.iter().all(|x| *x < 0x80);
+    let ok = match first {
+        0xF0 => rest.last() == Some(&0xF7) && data(&rest[..rest.len() - 1]),
+        0x80..=0xBF | 0xE0..=0xEF => rest.len() == 2 && data(rest),
+        0xC0..=0xDF => rest.len() == 1 && data(rest),
+        _ => false,
+    };
+    ok.then_some(bytes)
+}
+
+#[cfg(test)]
+mod message_tests {
+    #[test]
+    fn whole_messages() {
+        assert_eq!(super::message("9F 0C 7F"), Some(vec![0x9F, 0x0C, 0x7F]));
+        assert_eq!(
+            super::message("F0 00 20 29 02 0C 0E 01 F7").map(|m| m.len()),
+            Some(9)
+        );
+        assert_eq!(super::message("C0 05"), Some(vec![0xC0, 0x05]));
+        assert_eq!(super::message("9F 0C"), None);
+        assert_eq!(super::message("F0 00 80 F7"), None);
+        assert_eq!(super::message("F0 00 20"), None);
+        assert_eq!(super::message("zz"), None);
+    }
+}
