@@ -20,6 +20,7 @@ openDJ 0.9.8 is another test release on the way to 1.0. Skins change openDJ's co
 - **Hot cue names on the pads**: a pad shows its cue's name instead of its time when it has one (Smart Cues read "Intro", "Drop"...). Right-click a pad to rename it.
 - **Smart Cues bank menu**: right-click the Smart Cues button to save, fill empty pads, sort or clear the bank. Track menu › Save Smart Cues keeps them on many tracks at once.
 - **PLAY during a CUE preview keeps playing**: holding CUE and pressing PLAY now latches playback, as on CDJs.
+- **Paused hot cues: Hold to preview**: Settings › Decks › Paused hot cues can make a pad on a paused deck play only while held and return to its cue on release, like a sampler. Tap to play stays the default.
 - **Live Bar**: a row over the library shows every deck, Session or instrument still playing out of sight, so switching layout never stops sound without you seeing it. A deck can also play the Session mix or one Session track.
 - **Mixer**: the 2-Deck's HI / MID / LOW / FILTER knobs run the full height beside the crossfader, evenly spaced.
 - **Top bar**: the view pill reads Stems | Grid | FX | Wave ▾.
@@ -79,13 +80,19 @@ openDJ 0.9.8 is another test release on the way to 1.0. Skins change openDJ's co
 - **MIDI Effect Racks** with a Scale · Chord · Arp rack, and a built-in **Wavetable** instrument that Live's Wavetable tracks open on.
 - Studio follows skins.
 
+**Effects**
+
+- **Four new effects** in every FX slot and the Beat FX: **Stretch** (falls behind the beat and snaps back; also a Remix deck lever), **Shepard** (an endless rising or falling sweep), **Reverse Echo** and **Multi Tap**. The effect list is grouped.
+
 **Controllers**
 
-- **Every bundled mapping uses format version 2**: the 72 supported mappings, the Beta ones and the HID mappings were each converted and checked message by message against the original. `opendj mapping convert` now turns plain script handlers into simple rows.
+- **Every bundled mapping uses format version 2**: the 72 supported mappings, the Beta ones the HID mappings and the XDJ-RX3 were each converted and checked message by message against the original. `opendj mapping convert` now turns plain script handlers into simple rows.
 - **Settings › Controllers**: a card per kind of controller, plain rows with a green Connected light and one Configure button. The Controller Editor has a Kind menu.
 - The window says when a controller switches what it browses (for example "DDJ-FLX4 now browses Instrument presets").
 - Hand-checked device files for the DDJ-FLX4 and Midi Fighter Twister, and set-up messages on connect and disconnect for assignable controllers.
 - **Control-click on macOS** opens right-click menus everywhere.
+- **XDJ-RX3** (Beta, version 2 mapping): CUE/LOOP CALL calls memory cues, MEMORY and DELETE save and remove them, SEARCH, BEAT FX TIME, the X-PAD, MASTER CUE and AUX work. HEADPHONES MIXING works again on the XDJ-RX, AERO, R1, AZ, OPUS-QUAD and Anima.
+- **Play through the controller**: the first time a controller with its own sound card connects, openDJ asks to play the master on its outputs 1-2 and the headphones on 3-4.
 
 **Streaming partners**
 
