@@ -52,7 +52,7 @@ fn version_and_badge(version: &str, nightly: bool, lite: bool) -> (String, &'sta
 }
 
 /// Bottom left of About openDJ.
-const CREDITS: &str = "Built with love in Oakland, CA by DJ Nahuel · GPL-2.0-or-later";
+const CREDITS: &str = "Designed by DJ Nahuel in Oakland, CA · GPL-2.0-or-later";
 
 thread_local! {
     /// About openDJ while it is open.
