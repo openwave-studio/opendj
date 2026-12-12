@@ -1704,7 +1704,7 @@ mod tests {
                 "DDJ-GRV6:DDJ-GRV6 MIDI 1 24:0",
                 "Pioneer-DDJ-GRV6.opendj-mapping",
             ),
-            ("XDJ-RX3", "Pioneer-XDJ-RX3.midi.xml"),
+            ("XDJ-RX3", "Pioneer-XDJ-RX3.opendj-mapping"),
             ("DDJ-400", "Pioneer-DDJ-400.opendj-mapping"),
             ("DDJ-200", "Pioneer DDJ-200.opendj-mapping"),
             ("DJM-900NXS2", "Pioneer-DJM-900NXS2.opendj-mapping"),

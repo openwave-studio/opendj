@@ -2862,8 +2862,11 @@ fn super1_moves_metas_and_selector_cycles_effects() {
     run(&mut engine, 0.01);
     slot(1, "effect_selector").set(-1.0);
     run(&mut engine, 0.01);
-    // Back past the first effect to the last: Roll.
-    assert_eq!(crate::effect_name(slot(1, "loaded_effect").get()), "Roll");
+    // Back past the first effect to the last: Stretch.
+    assert_eq!(
+        crate::effect_name(slot(1, "loaded_effect").get()),
+        "Stretch"
+    );
     slot(1, "next_effect").set_bool(true);
     run(&mut engine, 0.01);
     assert_eq!(crate::effect_name(slot(1, "loaded_effect").get()), "Echo");
@@ -5606,4 +5609,121 @@ fn a_groove_box_can_keep_its_own_tempo_or_halve_the_mixs() {
     run(&mut engine, 0.5);
     assert!(!g("following").get_bool());
     assert_eq!(g("bpm").get(), 100.0);
+}
+
+#[test]
+fn paused_hot_cues_hold_to_preview() {
+    let (reg, mut engine, mut input) = setup();
+    load(&mut input, 0, short_track(120.0, 20.0));
+    run(&mut engine, 0.01);
+    let ctl = |k: &str| reg.get("[Channel1]", k).unwrap();
+    let seconds = || ctl("playposition").get() * 20.0;
+    ctl("quantize").set_bool(false);
+    ctl("hotcue_mode").set(HOTCUE_MODE_HOLD);
+    for (n, at) in [(1, 2.0), (2, 6.0)] {
+        ctl(&format!("hotcue_{n}_position")).set(at);
+        ctl(&format!("hotcue_{n}_enabled")).set_bool(true);
+        ctl(&format!("hotcue_{n}_type")).set(HOTCUE_CUE);
+    }
+    ctl("playposition").set(0.5);
+    run(&mut engine, 0.01);
+
+    // Held on a paused deck: plays from the cue while held.
+    ctl("hotcue_1_activate").set_bool(true);
+    run(&mut engine, 0.5);
+    assert!(ctl("play").get_bool());
+    assert!(seconds() > 2.3, "{}", seconds());
+    // Let go: back at the cue, stopped.
+    ctl("hotcue_1_activate").set_bool(false);
+    run(&mut engine, 0.05);
+    assert!(!ctl("play").get_bool());
+    assert!((seconds() - 2.0).abs() < 1e-6, "{}", seconds());
+
+    // A second pad pressed during the hold takes it over: letting go of
+    // the first does nothing, letting go of the second goes back to it.
+    ctl("hotcue_1_activate").set_bool(true);
+    run(&mut engine, 0.2);
+    ctl("hotcue_2_activate").set_bool(true);
+    run(&mut engine, 0.2);
+    ctl("hotcue_1_activate").set_bool(false);
+    run(&mut engine, 0.2);
+    assert!(ctl("play").get_bool());
+    assert!(seconds() > 6.3, "{}", seconds());
+    ctl("hotcue_2_activate").set_bool(false);
+    run(&mut engine, 0.05);
+    assert!(!ctl("play").get_bool());
+    assert!((seconds() - 6.0).abs() < 1e-6, "{}", seconds());
+
+    // PLAY pressed during the hold keeps it playing, as with CUE. PLAY is
+    // a toggle, so the press arrives as a stop.
+    ctl("hotcue_1_activate").set_bool(true);
+    run(&mut engine, 0.2);
+    ctl("play").set_bool(false);
+    run(&mut engine, 0.05);
+    ctl("hotcue_1_activate").set_bool(false);
+    run(&mut engine, 0.5);
+    assert!(ctl("play").get_bool());
+    assert!(seconds() > 2.6, "{}", seconds());
+
+    // A playing deck jumps and keeps playing, whatever the setting.
+    press(&reg, "[Channel1]", "hotcue_2_activate");
+    run(&mut engine, 0.5);
+    assert!(ctl("play").get_bool());
+    assert!(seconds() > 6.3, "{}", seconds());
+
+    // CUE during the hold stops at the cue point and ends the hold.
+    ctl("play").set_bool(false);
+    ctl("cue_point").set(1.0);
+    run(&mut engine, 0.05);
+    ctl("hotcue_1_activate").set_bool(true);
+    run(&mut engine, 0.2);
+    press(&reg, "[Channel1]", "cue_default");
+    run(&mut engine, 0.05);
+    ctl("hotcue_1_activate").set_bool(false);
+    run(&mut engine, 0.2);
+    assert!(!ctl("play").get_bool());
+    assert!((seconds() - 1.0).abs() < 1e-6, "{}", seconds());
+}
+
+#[test]
+fn paused_hot_cue_loop_held_previews_the_loop() {
+    let (reg, mut engine, mut input) = setup();
+    load(&mut input, 0, short_track(120.0, 20.0));
+    run(&mut engine, 0.01);
+    let ctl = |k: &str| reg.get("[Channel1]", k).unwrap();
+    let seconds = || ctl("playposition").get() * 20.0;
+    ctl("quantize").set_bool(false);
+    ctl("hotcue_mode").set(HOTCUE_MODE_HOLD);
+    ctl("hotcue_1_position").set(4.0);
+    ctl("hotcue_1_endposition").set(5.0);
+    ctl("hotcue_1_enabled").set_bool(true);
+    ctl("hotcue_1_type").set(HOTCUE_LOOP);
+    run(&mut engine, 0.01);
+    ctl("hotcue_1_activate").set_bool(true);
+    run(&mut engine, 1.5);
+    assert!(ctl("loop_enabled").get_bool());
+    assert!((4.0..5.0).contains(&seconds()), "{}", seconds());
+    // Let go: the loop is off again and the deck waits at its start.
+    ctl("hotcue_1_activate").set_bool(false);
+    run(&mut engine, 0.05);
+    assert!(!ctl("play").get_bool());
+    assert!(!ctl("loop_enabled").get_bool());
+    assert!((seconds() - 4.0).abs() < 1e-6, "{}", seconds());
+}
+
+#[test]
+fn paused_hot_cues_tap_to_play_by_default() {
+    let (reg, mut engine, mut input) = setup();
+    load(&mut input, 0, short_track(120.0, 20.0));
+    run(&mut engine, 0.01);
+    let ctl = |k: &str| reg.get("[Channel1]", k).unwrap();
+    assert_eq!(ctl("hotcue_mode").get(), 0.0);
+    ctl("hotcue_1_position").set(2.0);
+    ctl("hotcue_1_enabled").set_bool(true);
+    ctl("hotcue_1_type").set(HOTCUE_CUE);
+    ctl("hotcue_1_activate").set_bool(true);
+    run(&mut engine, 0.1);
+    ctl("hotcue_1_activate").set_bool(false);
+    run(&mut engine, 0.5);
+    assert!(ctl("play").get_bool());
 }

@@ -349,6 +349,8 @@ const BPM_RANGES: [(f64, f64); 6] = [
 /// Mixxx's cue_mode values for the two CUE behaviours offered: Mixxx's own
 /// (preview while held) and Numark's (set and return only).
 const CUE_MODES: [f64; 2] = [0.0, 3.0];
+/// `hotcue_mode` values for paused hot cues: Hold to preview, Tap to play.
+const HOTCUE_MODES: [f64; 2] = [1.0, 0.0];
 /// Auto gain targets offered, in LUFS.
 /// The recording formats offered, as (format, bits).
 const RECORD_FORMATS: [(RecordFormat, u16, &str); 4] = [
@@ -397,6 +399,11 @@ pub fn apply_saved(registry: &ControlRegistry) {
     for d in 0..NUM_DECKS {
         let g = deck_group(d);
         set(&g, "cue_mode", settings::number("cue_mode", CUE_MODES[0]));
+        set(
+            &g,
+            "hotcue_mode",
+            settings::number("hotcue_mode", HOTCUE_MODES[1]),
+        );
         set(
             &g,
             "rateRange",
