@@ -33,6 +33,7 @@ mod library;
 mod models;
 mod session;
 mod settings;
+mod shared;
 mod wave;
 
 use std::cell::{Cell, RefCell};
@@ -123,7 +124,6 @@ fn controllers_dir() -> Option<PathBuf> {
     let _ = std::fs::remove_dir_all(&to);
     std::fs::create_dir_all(&to).ok()?;
     for file in controller_files() {
-        // Device files go in a `devices` folder, where mappings find them.
         if let Some(dir) = to.join(file).parent() {
             let _ = std::fs::create_dir_all(dir);
         }
@@ -132,6 +132,30 @@ fn controllers_dir() -> Option<PathBuf> {
         }
     }
     Some(to)
+}
+
+/// The CONTROLLER menu's rows: each MIDI device seen and what runs it.
+fn controller_rows(controllers: Option<&opendj_controllers::Controllers>) -> Vec<ControllerRow> {
+    let Some(c) = controllers else {
+        return Vec::new();
+    };
+    c.ports()
+        .into_iter()
+        .map(|p| {
+            let (status, ok) = match (&p.running, &p.problem, &p.mapping_file) {
+                (Some(m), _, _) => (format!("Running {m}"), true),
+                (None, Some(problem), _) => (problem.clone(), false),
+                (None, None, Some(file)) => (format!("{file} didn't start"), false),
+                (None, None, None) if p.keys => ("A keyboard: no mapping".to_string(), false),
+                (None, None, None) => ("Not supported on the iPad yet".to_string(), false),
+            };
+            ControllerRow {
+                name: p.name.into(),
+                status: status.into(),
+                ok,
+            }
+        })
+        .collect()
 }
 
 /// The outputs for a device with `channels` channels, as picked in the
@@ -434,6 +458,13 @@ struct State {
     folder: PathBuf,
     /// Tracks still in iCloud Drive, being downloaded.
     cloud: HashSet<PathBuf>,
+    /// The Mac's crates and playlists, from its library's backup.
+    lists: Option<library::Lists>,
+    /// The tracks whose details come from the Mac's library, which a
+    /// finished iCloud download mustn't read again from the file's tags.
+    from_mac: HashSet<PathBuf>,
+    /// Where the library came from, for the status line.
+    mac_note: String,
     /// Each deck's phrases for the counter, and the track (by address) and
     /// how much of its waveform they were found from.
     phrases: [(usize, usize, Phrases); DECKS],
@@ -591,7 +622,8 @@ impl State {
 /// Lists the open folder's tracks, and the tree beside them.
 fn show_library(w: &AppWindow, s: &State) {
     w.set_folders(s.listing.tree());
-    w.set_current_folder(s.listing.current as i32);
+    w.set_current_folder(s.listing.current);
+    w.set_shared(s.lists.is_some());
     w.set_rows(s.listing.rows(&s.tracks, &s.cloud, &s.on_decks));
     w.set_folder(s.listing.name().into());
     w.set_duration(s.listing.duration(&s.tracks));
@@ -600,12 +632,47 @@ fn show_library(w: &AppWindow, s: &State) {
     w.set_selected(if n == 0 { -1 } else { at.clamp(0, n - 1) });
 }
 
-/// What the status line says about the iCloud downloads.
-fn cloud_status(n: usize) -> SharedString {
+/// What the status line says about the iCloud downloads, else where the
+/// library came from.
+fn status_text(n: usize, note: &str) -> SharedString {
     match n {
-        0 => SharedString::new(),
+        0 => note.into(),
         1 => "1 track is downloading from iCloud".into(),
         n => format!("{n} tracks are downloading from iCloud").into(),
+    }
+}
+
+/// The Mac's lists with their tracks as indices into the iPad's `tracks`
+/// (sorted since `files` was read): a list keeps only the tracks here.
+fn mac_lists(
+    mac: &shared::Shared,
+    files: &[PathBuf],
+    found: &HashMap<usize, usize>,
+    tracks: &[Arc<Track>],
+) -> library::Lists {
+    let at: HashMap<&std::path::Path, usize> = tracks
+        .iter()
+        .enumerate()
+        .filter_map(|(i, t)| Some((path_of(t)?, i)))
+        .collect();
+    // Each Mac track's place among the iPad's tracks.
+    let place: HashMap<usize, usize> = found
+        .iter()
+        .filter_map(|(&file, &t)| Some((t, *at.get(files[file].as_path())?)))
+        .collect();
+    let here =
+        |of: &[usize]| -> Vec<usize> { of.iter().filter_map(|t| place.get(t).copied()).collect() };
+    let mut lists = HashMap::new();
+    for p in &mac.lists {
+        let of = match p.kind {
+            opendj_library::PlaylistKind::Smart => here(&mac.smart(p)),
+            _ => mac.members.get(&p.id).map_or(Vec::new(), |m| here(m)),
+        };
+        lists.insert(p.id, of);
+    }
+    library::Lists {
+        lists: mac.lists.clone(),
+        tracks: lists,
     }
 }
 
@@ -620,17 +687,45 @@ fn scan(window: slint::Weak<AppWindow>, state: Rc<RefCell<State>>) {
     let (tx, rx) = std::sync::mpsc::channel();
     std::thread::spawn(move || {
         let (files, cloud) = folder::audio_files(&folder);
+        // The Mac's library, from the newest backup in the music folder
+        // or the app's own folder.
+        let documents = music_folder();
+        let mac = shared::Shared::load(&[&folder, &documents]);
+        let found = match &mac {
+            Ok(Some(m)) => m.matches(&files),
+            _ => HashMap::new(),
+        };
         let mut tracks: Vec<Arc<Track>> = files
             .iter()
             .enumerate()
-            .map(|(i, p)| Arc::new(opendj_engine::scan::read_track(i, p)))
+            .map(|(i, p)| {
+                Arc::new(match (&mac, found.get(&i)) {
+                    (Ok(Some(m)), Some(&t)) => shared::on_ipad(&m.tracks[t], i, p),
+                    _ => opendj_engine::scan::read_track(i, p),
+                })
+            })
             .collect();
         tracks.sort_by(|a, b| {
             (a.artist.to_lowercase(), a.title.to_lowercase())
                 .cmp(&(b.artist.to_lowercase(), b.title.to_lowercase()))
         });
+        let from_mac: HashSet<PathBuf> = found.keys().map(|&i| files[i].clone()).collect();
+        let (lists, note) = match mac {
+            Ok(Some(m)) => {
+                let lists = mac_lists(&m, &files, &found, &tracks);
+                let note = format!(
+                    "Library from your Mac ({}): {} of {} tracks here",
+                    m.from,
+                    found.len(),
+                    m.tracks.len()
+                );
+                (Some(lists), note)
+            }
+            Ok(None) => (None, String::new()),
+            Err(e) => (None, e),
+        };
         let cloud: HashSet<PathBuf> = cloud.into_iter().collect();
-        let _ = tx.send((tracks, cloud.clone()));
+        let _ = tx.send((tracks, cloud.clone(), lists, from_mac, note));
         for path in &cloud {
             folder::download(path);
         }
@@ -642,7 +737,7 @@ fn scan(window: slint::Weak<AppWindow>, state: Rc<RefCell<State>>) {
         slint::TimerMode::Repeated,
         Duration::from_millis(100),
         move || {
-            let Ok((tracks, cloud)) = rx.try_recv() else {
+            let Ok((tracks, cloud, lists, from_mac, note)) = rx.try_recv() else {
                 return;
             };
             keep.stop();
@@ -658,12 +753,15 @@ fn scan(window: slint::Weak<AppWindow>, state: Rc<RefCell<State>>) {
                     "No tracks yet: copy music into the folder, then Rescan".into()
                 }
             } else {
-                cloud_status(cloud.len())
+                status_text(cloud.len(), &note)
             });
             s.tracks = tracks;
             s.cloud = cloud;
+            s.lists = lists;
+            s.from_mac = from_mac;
+            s.mac_note = note;
             let s = &mut *s;
-            s.listing.refresh(&s.folder, &s.tracks);
+            s.listing.refresh(&s.folder, &s.tracks, s.lists.as_ref());
             w.set_selected(0);
             show_library(&w, s);
         },
@@ -686,7 +784,8 @@ fn arrived(w: &AppWindow, s: &mut State) {
         return;
     }
     for t in s.tracks.iter_mut() {
-        if path_of(t).is_some_and(|p| here.iter().any(|h| h == p)) {
+        let from_mac = path_of(t).is_some_and(|p| s.from_mac.contains(p));
+        if !from_mac && path_of(t).is_some_and(|p| here.iter().any(|h| h == p)) {
             let path = path_of(t).map(|p| p.to_path_buf()).unwrap_or_default();
             *t = Arc::new(opendj_engine::scan::read_track(t.id, &path));
         }
@@ -697,7 +796,7 @@ fn arrived(w: &AppWindow, s: &mut State) {
     // In place: the rows keep their order, so the list doesn't jump.
     w.set_rows(s.listing.rows(&s.tracks, &s.cloud, &s.on_decks));
     if s.status.is_none() {
-        w.set_status(cloud_status(s.cloud.len()));
+        w.set_status(status_text(s.cloud.len(), &s.mac_note));
     }
 }
 
@@ -713,6 +812,28 @@ fn start_engine(registry: Arc<ControlRegistry>, setup: AudioSetup) -> AudioEngin
         .expect("can't start a thread for the engine")
         .join()
         .unwrap_or_else(|e| std::panic::resume_unwind(e))
+}
+
+/// On iPadOS: no status bar over the top bar (the AUDIO and CONTROLLER
+/// pills sit where the clock would), and a touch at the top or bottom edge
+/// goes to the app first rather than to Control Center or the Home swipe.
+#[cfg(target_os = "ios")]
+fn full_screen() -> Result<(), slint::PlatformError> {
+    use slint::winit_030::winit::platform::ios::{ScreenEdge, WindowAttributesExtIOS};
+    slint::BackendSelector::new()
+        .with_winit_window_attributes_hook(|a| {
+            a.with_prefers_status_bar_hidden(true)
+                .with_prefers_home_indicator_hidden(true)
+                .with_preferred_screen_edges_deferring_system_gestures(
+                    ScreenEdge::TOP | ScreenEdge::BOTTOM,
+                )
+        })
+        .select()
+}
+
+#[cfg(not(target_os = "ios"))]
+fn full_screen() -> Result<(), slint::PlatformError> {
+    Ok(())
 }
 
 fn main() -> Result<(), slint::PlatformError> {
@@ -741,7 +862,7 @@ fn main() -> Result<(), slint::PlatformError> {
     // folder (the Xone:K2 mapping asks which pane has focus; 3 is tracks).
     registry.free("[Library]", "focused_widget").set(3.0);
 
-    let controllers = match controllers_dir() {
+    let controllers = Rc::new(match controllers_dir() {
         Some(dir) => Some(opendj_controllers::Controllers::start(
             registry.clone(),
             dir,
@@ -752,13 +873,23 @@ fn main() -> Result<(), slint::PlatformError> {
             eprintln!("controller mappings not found; controllers are off");
             None
         }
-    };
+    });
 
+    full_screen()?;
     let window = AppWindow::new()?;
     library::setup(&window);
     let controls_version = bind_controls(&window, registry.clone());
     show_effects(&window);
     let mut last_version = u64::MAX;
+    let mut last_rows: Vec<ControllerRow> = Vec::new();
+    {
+        let controllers = controllers.clone();
+        window.on_reload_controllers(move || {
+            if let Some(c) = (*controllers).as_ref() {
+                c.reload_mappings();
+            }
+        });
+    }
     window.set_can_pick_folder(folder::CAN_PICK);
     show_audio(&window, channels);
     {
@@ -786,6 +917,9 @@ fn main() -> Result<(), slint::PlatformError> {
         status: None,
         folder: music_folder(),
         cloud: HashSet::new(),
+        lists: None,
+        from_mac: HashSet::new(),
+        mac_note: String::new(),
         phrases: Default::default(),
         queue: Queue::default(),
     }));
@@ -864,8 +998,17 @@ fn main() -> Result<(), slint::PlatformError> {
             show_library(&w, s);
         });
     }
-    // The folders have no folders to fold.
-    window.on_toggle_folder(|_| {});
+    {
+        let (state, window_weak) = (state.clone(), window.as_weak());
+        window.on_toggle_folder(move |row| {
+            let Some(w) = window_weak.upgrade() else {
+                return;
+            };
+            let mut s = state.borrow_mut();
+            s.listing.toggle(row.max(0) as usize);
+            show_library(&w, &s);
+        });
+    }
     {
         // A double tap loads the track on a deck that isn't playing, A first.
         let (load, decks) = (load.clone(), decks.clone());
@@ -882,6 +1025,13 @@ fn main() -> Result<(), slint::PlatformError> {
     {
         let (window_weak, state) = (window.as_weak(), state.clone());
         window.on_rescan(move || scan(window_weak.clone(), state.clone()));
+    }
+    {
+        // The tree's refresh button: the newest backup, and the folder, again.
+        let (window_weak, state) = (window.as_weak(), state.clone());
+        window
+            .global::<LibraryEdit>()
+            .on_update_collection(move || scan(window_weak.clone(), state.clone()));
     }
     window.on_pick_folder(folder::pick);
 
@@ -1050,11 +1200,16 @@ fn main() -> Result<(), slint::PlatformError> {
                         s.status = None;
                         w.set_status(SharedString::new());
                     }
-                    let names: Vec<String> = controllers
+                    let names: Vec<String> = (*controllers)
                         .as_ref()
                         .map(|c| c.connected().into_iter().map(|c| c.port).collect())
                         .unwrap_or_default();
                     w.set_controllers(names.join(", ").into());
+                    let rows = controller_rows((*controllers).as_ref());
+                    if rows != last_rows {
+                        w.set_controller_rows(ModelRc::new(VecModel::from(rows.clone())));
+                        last_rows = rows;
+                    }
                     let now_channels = session::channels();
                     if now_channels != channels {
                         channels = now_channels;
@@ -1226,7 +1381,7 @@ mod tests {
     #[test]
     fn only_the_supported_controllers() {
         let files: Vec<_> = controller_files().collect();
-        assert!(files.contains(&"Pioneer-DDJ-FLX4.midi.xml"));
+        assert!(files.contains(&"Pioneer-DDJ-FLX4.opendj-mapping"));
         assert!(files.contains(&"Allen and Heath Xone K2 - 2 Decks.opendj-mapping"));
         let res = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../res/controllers");
         for f in files {
@@ -1237,7 +1392,10 @@ mod tests {
     /// The Xone:K2's mapping (format 2) finds its device file where the
     /// app copies the files, as the iPad build bundles them.
     #[test]
-    fn the_k2_mapping_finds_its_device_file() {
+    fn every_bundled_mapping_reads_with_its_files() {
+        // A version 2 mapping needs its device file, found beside it or
+        // among the bundled ones (all of res/controllers/devices, which the
+        // Xcode build copies whole): without it the controller does nothing.
         let res = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../res/controllers");
         let dir = std::env::temp_dir().join(format!("tablet-controllers-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
@@ -1245,9 +1403,19 @@ mod tests {
             std::fs::create_dir_all(dir.join(f).parent().unwrap()).unwrap();
             std::fs::copy(res.join(f), dir.join(f)).unwrap();
         }
-        let k2 = dir.join("Allen and Heath Xone K2 - 2 Decks.opendj-mapping");
-        let read = opendj_controllers::format::OpenDjMapping::read(&k2);
+        let mappings: Vec<&str> = controller_files()
+            .filter(|f| f.ends_with(".opendj-mapping"))
+            .collect();
+        assert!(mappings.len() >= 2);
+        let failed: Vec<String> = mappings
+            .iter()
+            .filter_map(|f| {
+                opendj_controllers::format::OpenDjMapping::read(&dir.join(f))
+                    .err()
+                    .map(|e| format!("{f}: {e:?}"))
+            })
+            .collect();
         let _ = std::fs::remove_dir_all(&dir);
-        assert!(read.is_ok(), "{:?}", read.err());
+        assert!(failed.is_empty(), "{failed:?}");
     }
 }

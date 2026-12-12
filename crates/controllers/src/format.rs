@@ -5,7 +5,7 @@
 //! nothing. The reference is `website/docs/src/content/docs/dev/mapping-format.md`.
 
 use std::collections::BTreeMap;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use serde_json::{json, Map, Value};
 
@@ -595,8 +595,18 @@ pub fn find_device<'s>(
             }
         }
     }
-    let dir = dir?;
-    for folder in [dir.to_path_buf(), dir.join("devices")] {
+    // Then beside the mapping, and last among the bundled device files, so
+    // a mapping added from a file or opendj.app finds its controller too.
+    let mut folders: Vec<PathBuf> = dir
+        .map(|d| vec![d.to_path_buf(), d.join("devices")])
+        .unwrap_or_default();
+    if let Some(bundled) = crate::default_mappings_dir() {
+        let bundled = bundled.join("devices");
+        if !folders.contains(&bundled) {
+            folders.push(bundled);
+        }
+    }
+    for folder in folders {
         let direct = folder.join(name);
         for path in [direct.clone(), direct.with_extension("opendj-device")] {
             if let Ok(text) = std::fs::read_to_string(&path) {
@@ -1221,6 +1231,19 @@ impl OpenDjMapping {
             },
         };
         m.name = self.name.clone();
+        // A converted Mixxx file keeps its `<settings>` as XML; the
+        // script reads them with engine.getSetting.
+        if let Some(xml) = self.settings.get("mixxx_xml").and_then(Value::as_str) {
+            let (settings, defs) = crate::mapping::settings_from_xml(xml);
+            for (name, value) in settings {
+                m.settings.retain(|(n, _)| n != &name);
+                m.settings.push((name, value));
+            }
+            for d in defs {
+                m.setting_defs.retain(|x| x.variable != d.variable);
+                m.setting_defs.push(d);
+            }
+        }
         if let Some(c) = self
             .controller
             .category
@@ -1640,7 +1663,7 @@ mod tests {
     #[test]
     fn bound_notes_hear_their_note_off() {
         let dir = crate::default_mappings_dir().expect("bundled mappings");
-        let base = Mapping::load(&dir.join("Pioneer-DDJ-FLX4.midi.xml")).unwrap();
+        let base = Mapping::load(&dir.join("Pioneer-DDJ-FLX4.opendj-mapping")).unwrap();
         let mut m = OpenDjMapping::new("Pads");
         m.rows = vec![Row::bind(
             Midi::new(0x9F, 0x7E),
@@ -1683,11 +1706,13 @@ mod tests {
 
     #[test]
     fn reads_opendj_0_4_files() {
-        let v =
-            json!({ "name": "FLX4 house", "based_on": "Pioneer-DDJ-FLX4.midi.xml", "changes": [] });
+        let v = json!({ "name": "FLX4 house", "based_on": "Pioneer-DDJ-FLX4.opendj-mapping", "changes": [] });
         let m = OpenDjMapping::from_json(&v).unwrap();
         assert_eq!(m.name, "FLX4 house");
-        assert_eq!(m.based_on.as_deref(), Some("Pioneer-DDJ-FLX4.midi.xml"));
+        assert_eq!(
+            m.based_on.as_deref(),
+            Some("Pioneer-DDJ-FLX4.opendj-mapping")
+        );
         assert!(m.rows.is_empty());
         assert!(OpenDjMapping::from_json(&json!({ "format": "x" })).is_err());
         assert!(OpenDjMapping::from_json(&json!({ "format": FORMAT, "version": 9 })).is_err());
@@ -1720,11 +1745,11 @@ mod tests {
     #[test]
     fn rows_go_over_the_base_mapping() {
         let dir = crate::default_mappings_dir().expect("bundled mappings");
-        let base = Mapping::load(&dir.join("Pioneer-DDJ-FLX4.midi.xml")).unwrap();
+        let base = Mapping::load(&dir.join("Pioneer-DDJ-FLX4.opendj-mapping")).unwrap();
         let play = (0x90, 0x0B);
         assert!(base.inputs.contains_key(&play));
         let mut own = OpenDjMapping::new("Mine");
-        own.based_on = Some("Pioneer-DDJ-FLX4.midi.xml".into());
+        own.based_on = Some("Pioneer-DDJ-FLX4.opendj-mapping".into());
         own.rows
             .push(Row::script(Midi::new(0x90, 0x0B), "deck 1 sync"));
         own.rows.push(Row::unsupported(
@@ -1749,9 +1774,9 @@ mod tests {
     fn a_mixxx_mapping_converts_and_builds_back_the_same() {
         let dir = crate::default_mappings_dir().expect("bundled mappings");
         for file in [
-            "Pioneer-DDJ-FLX4.midi.xml",
-            "Allen and Heath Xone K2.midi.xml",
-            "DJ TechTools MIDI Fighter Twister.midi.xml",
+            "Pioneer-DDJ-FLX4.opendj-mapping",
+            "Allen and Heath Xone K2.opendj-mapping",
+            "DJ TechTools MIDI Fighter Twister.opendj-mapping",
         ] {
             let mixxx = Mapping::load(&dir.join(file)).unwrap();
             let own = OpenDjMapping::from_mixxx(&mixxx);

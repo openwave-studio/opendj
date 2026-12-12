@@ -484,10 +484,11 @@ fn bare_numbers(name: &str) -> Vec<String> {
 /// all in the port's name comes first ("DJControl Inpulse 300" → "Hercules
 /// DJControl Inpulse 300", not "… 200"), then the most specific name.
 ///
-/// A mapping that lists its ports (`<info><ports>`, for a controller with
-/// two ports that look alike, one of them for keys) matches only those: a
-/// port whose words are the same as one listed, whatever their order or
-/// the numbers the system adds.
+/// A mapping that lists its ports (`<info><ports>`, or a version 2
+/// mapping's device file's `match.midi_ports`; for a controller with two
+/// ports that look alike, one of them for keys) matches only those: a port
+/// whose words are the same as one listed, whatever their order or the
+/// numbers the system adds, or whose name starts with one.
 pub fn match_mapping<'a>(port: &str, mappings: &'a [(String, PathBuf)]) -> Option<&'a Path> {
     let port_tokens = tokens(port);
     if port_tokens.is_empty() {
@@ -500,9 +501,12 @@ pub fn match_mapping<'a>(port: &str, mappings: &'a [(String, PathBuf)]) -> Optio
         .iter()
         .map(|(_, path)| (path.as_path(), Mapping::read_ports(path)))
         .collect();
+    // The same words, or (as device files' `match.midi_ports` say) the
+    // start of the port's name: "XONE:K2" for "XONE:K2:XONE:K2 MIDI 1 28:0".
+    let fits = |p: &str| same_words(&tokens(p), &port_tokens) || port.starts_with(p);
     if let Some((path, _)) = listed
         .iter()
-        .find(|(_, ports)| ports.iter().any(|p| same_words(&tokens(p), &port_tokens)))
+        .find(|(_, ports)| ports.iter().any(|p| fits(p)))
     {
         return Some(path);
     }
@@ -656,7 +660,10 @@ struct Device {
 /// The own mapping run in place of the Mixxx mapping at `path`, if any.
 fn own_for(path: &Path, versions: &HashMap<String, PathBuf>) -> Option<PathBuf> {
     let file = path.file_name()?.to_string_lossy();
-    versions.get(file.as_ref()).filter(|p| p.is_file()).cloned()
+    let old = crate::mapping::old_name(&file);
+    std::iter::once(file.as_ref())
+        .chain(old.as_deref())
+        .find_map(|f| versions.get(f).filter(|p| p.is_file()).cloned())
 }
 
 /// Whether `file` is one of the DJ's own mappings rather than a Mixxx one.
@@ -700,7 +707,13 @@ fn pick_mapping(
             .map(|(_, p)| p)
             .find(|p| p.file_name().is_some_and(|n| n == f) && !p.starts_with(dir))
             .cloned()
-            .or_else(|| Some(dir.join(f)).filter(|p| p.is_file()))
+            .or_else(|| {
+                let p = dir.join(f);
+                match p.is_file() {
+                    true => Some(p),
+                    false => crate::mapping::moved_to_v2(&p),
+                }
+            })
     };
     match choices.get(&device_key(port)) {
         Some(MappingChoice::Off | MappingChoice::Instrument) => None,
@@ -1637,8 +1650,11 @@ mod tests {
                 .map(|p| p.file_name().unwrap().to_string_lossy().into_owned())
         };
         for (port, file) in [
-            ("DDJ-FLX4", "Pioneer-DDJ-FLX4.midi.xml"),
-            ("DDJ-FLX4:DDJ-FLX4 MIDI 1 24:0", "Pioneer-DDJ-FLX4.midi.xml"),
+            ("DDJ-FLX4", "Pioneer-DDJ-FLX4.opendj-mapping"),
+            (
+                "DDJ-FLX4:DDJ-FLX4 MIDI 1 24:0",
+                "Pioneer-DDJ-FLX4.opendj-mapping",
+            ),
             // openDJ's own K2 mapping comes before Mixxx's.
             (
                 "XONE:K2",
@@ -1648,126 +1664,135 @@ mod tests {
                 "XONE:K2:XONE:K2 MIDI 1 28:0",
                 "Allen and Heath Xone K2 - 2 Decks.opendj-mapping",
             ),
-            ("PIONEER DDJ-SX", "Pioneer DDJ-SX.midi.xml"),
-            ("PIONEER DDJ-SX2", "Pioneer DDJ-SX2.midi.xml"),
-            ("PIONEER DDJ-RX", "Pioneer DDJ-RX.midi.xml"),
-            ("DDJ-RB", "Pioneer-DDJ-RB.midi.xml"),
-            ("DDJ-RR", "Pioneer DDJ-RR.midi.xml"),
-            ("DDJ-RZ", "Pioneer DDJ-RZ.midi.xml"),
-            ("DDJ-RZX", "Pioneer DDJ-RZX.midi.xml"),
-            ("PIONEER DDJ-SZ", "Pioneer DDJ-SZ.midi.xml"),
-            ("PIONEER DDJ-ERGO", "Pioneer-DDJ-ERGO.midi.xml"),
-            ("PIONEER DDJ-WeGO", "Pioneer-DDJ-WeGO.midi.xml"),
-            ("PIONEER DDJ-WeGO2", "Pioneer-DDJ-WeGO2.midi.xml"),
-            ("DDJ-WeGO3", "Pioneer-DDJ-WeGO3.midi.xml"),
-            ("DDJ-WeGO4", "Pioneer-DDJ-WeGO4.midi.xml"),
-            ("PIONEER DDJ-800", "Pioneer-DDJ-800.midi.xml"),
-            ("DDJ-1000", "Pioneer-DDJ-1000.midi.xml"),
+            ("PIONEER DDJ-SX", "Pioneer DDJ-SX.opendj-mapping"),
+            ("PIONEER DDJ-SX2", "Pioneer DDJ-SX2.opendj-mapping"),
+            ("PIONEER DDJ-RX", "Pioneer DDJ-RX.opendj-mapping"),
+            ("DDJ-RB", "Pioneer-DDJ-RB.opendj-mapping"),
+            ("DDJ-RR", "Pioneer DDJ-RR.opendj-mapping"),
+            ("DDJ-RZ", "Pioneer DDJ-RZ.opendj-mapping"),
+            ("DDJ-RZX", "Pioneer DDJ-RZX.opendj-mapping"),
+            ("PIONEER DDJ-SZ", "Pioneer DDJ-SZ.opendj-mapping"),
+            ("PIONEER DDJ-ERGO", "Pioneer-DDJ-ERGO.opendj-mapping"),
+            ("PIONEER DDJ-WeGO", "Pioneer-DDJ-WeGO.opendj-mapping"),
+            ("PIONEER DDJ-WeGO2", "Pioneer-DDJ-WeGO2.opendj-mapping"),
+            ("DDJ-WeGO3", "Pioneer-DDJ-WeGO3.opendj-mapping"),
+            ("DDJ-WeGO4", "Pioneer-DDJ-WeGO4.opendj-mapping"),
+            ("PIONEER DDJ-800", "Pioneer-DDJ-800.opendj-mapping"),
+            ("DDJ-1000", "Pioneer-DDJ-1000.opendj-mapping"),
             ("XDJ-AZ", "Pioneer-XDJ-AZ.midi.xml"),
-            ("OPUS-QUAD", "Pioneer-OPUS-QUAD.midi.xml"),
-            ("PIONEER XDJ-RX", "Pioneer-XDJ-RX.midi.xml"),
-            ("XDJ-RX", "Pioneer-XDJ-RX.midi.xml"),
-            ("Pioneer DJ XDJ-RX2", "Pioneer-XDJ-RX2.midi.xml"),
-            ("XDJ-RX2", "Pioneer-XDJ-RX2.midi.xml"),
-            ("Pioneer DJ XDJ-RR", "Pioneer-XDJ-RR.midi.xml"),
-            ("XDJ-XZ", "Pioneer-XDJ-XZ.midi.xml"),
-            ("PIONEER XDJ-AERO", "Pioneer-XDJ-AERO.midi.xml"),
-            ("PIONEER XDJ-R1", "Pioneer-XDJ-R1.midi.xml"),
-            ("XDJ-AN", "Pioneer-XDJ-AN.midi.xml"),
-            ("OMNIS-DUO", "AlphaTheta-OMNIS-DUO.midi.xml"),
-            ("DDJ-FLX10", "Pioneer-DDJ-FLX10.midi.xml"),
-            ("DDJ-FLX6", "Pioneer-DDJ-FLX6.midi.xml"),
-            ("DDJ-GRV6", "Pioneer-DDJ-GRV6.midi.xml"),
-            ("DDJ-GRV6:DDJ-GRV6 MIDI 1 24:0", "Pioneer-DDJ-GRV6.midi.xml"),
+            ("OPUS-QUAD", "Pioneer-OPUS-QUAD.opendj-mapping"),
+            ("PIONEER XDJ-RX", "Pioneer-XDJ-RX.opendj-mapping"),
+            ("XDJ-RX", "Pioneer-XDJ-RX.opendj-mapping"),
+            ("Pioneer DJ XDJ-RX2", "Pioneer-XDJ-RX2.opendj-mapping"),
+            ("XDJ-RX2", "Pioneer-XDJ-RX2.opendj-mapping"),
+            ("Pioneer DJ XDJ-RR", "Pioneer-XDJ-RR.opendj-mapping"),
+            ("XDJ-XZ", "Pioneer-XDJ-XZ.opendj-mapping"),
+            ("PIONEER XDJ-AERO", "Pioneer-XDJ-AERO.opendj-mapping"),
+            ("PIONEER XDJ-R1", "Pioneer-XDJ-R1.opendj-mapping"),
+            ("XDJ-AN", "Pioneer-XDJ-AN.opendj-mapping"),
+            ("OMNIS-DUO", "AlphaTheta-OMNIS-DUO.opendj-mapping"),
+            ("DDJ-FLX10", "Pioneer-DDJ-FLX10.opendj-mapping"),
+            ("DDJ-FLX6", "Pioneer-DDJ-FLX6.opendj-mapping"),
+            ("DDJ-GRV6", "Pioneer-DDJ-GRV6.opendj-mapping"),
+            (
+                "DDJ-GRV6:DDJ-GRV6 MIDI 1 24:0",
+                "Pioneer-DDJ-GRV6.opendj-mapping",
+            ),
             ("XDJ-RX3", "Pioneer-XDJ-RX3.midi.xml"),
-            ("DDJ-400", "Pioneer-DDJ-400.midi.xml"),
-            ("DDJ-200", "Pioneer DDJ-200.midi.xml"),
-            ("DJM-900NXS2", "Pioneer-DJM-900NXS2.midi.xml"),
-            ("DJM-250MK2", "Pioneer-DJM-250MK2.midi.xml"),
-            ("DJM-V10", "Pioneer-DJM-V10.midi.xml"),
-            ("DJM-TOUR1", "Pioneer-DJM-TOUR1.midi.xml"),
-            ("Pioneer DJ DJM-S9", "Pioneer-DJM-S9.midi.xml"),
-            ("DJM-S11", "Pioneer-DJM-S11.midi.xml"),
-            ("PIONEER DJM-T1", "Pioneer-DJM-T1.midi.xml"),
-            ("EUPHONIA", "AlphaTheta-euphonia.midi.xml"),
-            ("PLX-CRSS12", "Pioneer-PLX-CRSS12.midi.xml"),
-            ("DDJ-FLX2", "Pioneer-DDJ-FLX2.midi.xml"),
-            ("DDJ-REV5", "Pioneer-DDJ-REV5.midi.xml"),
-            ("PIONEER DDJ-SR", "Pioneer DDJ-SR.midi.xml"),
-            ("PIONEER DDJ-SP1", "Pioneer DDJ-SP1.midi.xml"),
-            ("DDJ-XP1", "Pioneer-DDJ-XP1.midi.xml"),
-            ("DDJ-XP2", "Pioneer-DDJ-XP2.midi.xml"),
-            ("PIONEER DDJ-SB", "Pioneer-DDJ-SB.midi.xml"),
-            ("PIONEER DDJ-SB2", "Pioneer-DDJ-SB2.midi.xml"),
+            ("DDJ-400", "Pioneer-DDJ-400.opendj-mapping"),
+            ("DDJ-200", "Pioneer DDJ-200.opendj-mapping"),
+            ("DJM-900NXS2", "Pioneer-DJM-900NXS2.opendj-mapping"),
+            ("DJM-250MK2", "Pioneer-DJM-250MK2.opendj-mapping"),
+            ("DJM-V10", "Pioneer-DJM-V10.opendj-mapping"),
+            ("DJM-TOUR1", "Pioneer-DJM-TOUR1.opendj-mapping"),
+            ("Pioneer DJ DJM-S9", "Pioneer-DJM-S9.opendj-mapping"),
+            ("DJM-S11", "Pioneer-DJM-S11.opendj-mapping"),
+            ("PIONEER DJM-T1", "Pioneer-DJM-T1.opendj-mapping"),
+            ("EUPHONIA", "AlphaTheta-euphonia.opendj-mapping"),
+            ("PLX-CRSS12", "Pioneer-PLX-CRSS12.opendj-mapping"),
+            ("DDJ-FLX2", "Pioneer-DDJ-FLX2.opendj-mapping"),
+            ("DDJ-REV5", "Pioneer-DDJ-REV5.opendj-mapping"),
+            ("PIONEER DDJ-SR", "Pioneer DDJ-SR.opendj-mapping"),
+            ("PIONEER DDJ-SP1", "Pioneer DDJ-SP1.opendj-mapping"),
+            ("DDJ-XP1", "Pioneer-DDJ-XP1.opendj-mapping"),
+            ("DDJ-XP2", "Pioneer-DDJ-XP2.opendj-mapping"),
+            ("PIONEER DDJ-SB", "Pioneer-DDJ-SB.opendj-mapping"),
+            ("PIONEER DDJ-SB2", "Pioneer-DDJ-SB2.opendj-mapping"),
             (
                 "Midi Fighter Twister",
-                "DJ TechTools MIDI Fighter Twister.midi.xml",
+                "DJ TechTools MIDI Fighter Twister.opendj-mapping",
             ),
             (
                 "Midi Fighter Twister:Midi Fighter Twister MIDI 1 32:0",
-                "DJ TechTools MIDI Fighter Twister.midi.xml",
+                "DJ TechTools MIDI Fighter Twister.opendj-mapping",
             ),
             // Hercules names its ports by model number alone.
             (
                 "DJControl Inpulse 200",
-                "Hercules_DJControl_Inpulse_200.midi.xml",
+                "Hercules_DJControl_Inpulse_200.opendj-mapping",
             ),
             (
                 "DJControl Inpulse 300",
-                "Hercules_DJControl_Inpulse_300.midi.xml",
+                "Hercules_DJControl_Inpulse_300.opendj-mapping",
             ),
             (
                 "DJControl Inpulse 300:DJControl Inpulse 300 MIDI 1 20:0",
-                "Hercules_DJControl_Inpulse_300.midi.xml",
+                "Hercules_DJControl_Inpulse_300.opendj-mapping",
             ),
             (
                 "DJControl Inpulse 500",
-                "Hercules_DJControl_Inpulse_500.midi.xml",
+                "Hercules_DJControl_Inpulse_500.opendj-mapping",
             ),
-            ("DJCONTROL MIX", "Hercules DJControl MIX.midi.xml"),
+            ("DJCONTROL MIX", "Hercules DJControl MIX.opendj-mapping"),
             (
                 "DJControl Mix Ultra",
-                "Hercules DJControl Mix Ultra.midi.xml",
+                "Hercules DJControl Mix Ultra.opendj-mapping",
             ),
             // Its Bluetooth MIDI port.
             (
                 "DJControl Mix Ultra Bluetooth",
-                "Hercules DJControl Mix Ultra.midi.xml",
+                "Hercules DJControl Mix Ultra.opendj-mapping",
             ),
             (
                 "DJControl Inpulse 200 Mk2",
-                "Hercules_DJControl_Inpulse_200_MK2.midi.xml",
+                "Hercules_DJControl_Inpulse_200_MK2.opendj-mapping",
             ),
             // Port names from djay Pro's built-in Reloop mappings.
-            ("MIXTOUR", "Reloop Mixtour.midi.xml"),
-            ("Reloop Mixtour Pro", "Reloop Mixtour Pro.midi.xml"),
-            ("Reloop Ready", "Reloop Ready.midi.xml"),
-            ("Reloop Buddy", "Reloop Buddy.midi.xml"),
-            ("Mixon 4", "Reloop Mixon 4.midi.xml"),
-            ("Reloop Mixon 8 Pro", "Reloop Mixon 8 Pro.midi.xml"),
-            ("Reloop Beatpad2", "Reloop Beatpad 2.midi.xml"),
-            ("Reloop BeatMix", "Reloop Beatmix.midi.xml"),
-            ("Reloop ELITE", "Reloop Elite.midi.xml"),
-            ("RP8000", "Reloop RP-8000.midi.xml"),
-            ("RP8000mk2", "Reloop RP-8000 MK2.midi.xml"),
-            ("Beatmix 2", "Reloop-Beatmix-2-4-MK2.midi.xml"),
-            ("Beatmix 4", "Reloop-Beatmix-2-4-MK2.midi.xml"),
-            ("Reloop Beatpad", "Reloop Beatpad.midi.xml"),
-            ("Terminal Mix 2", "Reloop Terminal Mix 2-4.midi.xml"),
-            ("Terminal Mix 4", "Reloop Terminal Mix 2-4.midi.xml"),
+            ("MIXTOUR", "Reloop Mixtour.opendj-mapping"),
+            ("Reloop Mixtour Pro", "Reloop Mixtour Pro.opendj-mapping"),
+            ("Reloop Ready", "Reloop Ready.opendj-mapping"),
+            ("Reloop Buddy", "Reloop Buddy.opendj-mapping"),
+            ("Mixon 4", "Reloop Mixon 4.opendj-mapping"),
+            ("Reloop Mixon 8 Pro", "Reloop Mixon 8 Pro.opendj-mapping"),
+            ("Reloop Beatpad2", "Reloop Beatpad 2.opendj-mapping"),
+            ("Reloop BeatMix", "Reloop Beatmix.opendj-mapping"),
+            ("Reloop ELITE", "Reloop Elite.opendj-mapping"),
+            ("RP8000", "Reloop RP-8000.opendj-mapping"),
+            ("RP8000mk2", "Reloop RP-8000 MK2.opendj-mapping"),
+            ("Beatmix 2", "Reloop-Beatmix-2-4-MK2.opendj-mapping"),
+            ("Beatmix 4", "Reloop-Beatmix-2-4-MK2.opendj-mapping"),
+            ("Reloop Beatpad", "Reloop Beatpad.opendj-mapping"),
+            ("Terminal Mix 2", "Reloop Terminal Mix 2-4.opendj-mapping"),
+            ("Terminal Mix 4", "Reloop Terminal Mix 2-4.opendj-mapping"),
             // The APCs' Control ports on macOS, Linux and Windows.
-            ("APC Key 25 mk2 Control", "Akai APC Key 25 mk2.midi.xml"),
+            (
+                "APC Key 25 mk2 Control",
+                "Akai APC Key 25 mk2.opendj-mapping",
+            ),
             (
                 "APC Key 25 mk2:APC Key 25 mk2 APC Key 25 mk2 C 24:1",
-                "Akai APC Key 25 mk2.midi.xml",
+                "Akai APC Key 25 mk2.opendj-mapping",
             ),
-            ("MIDIIN2 (APC Key 25 mk2)", "Akai APC Key 25 mk2.midi.xml"),
-            ("APC mini mk2 Control", "Akai APC mini mk2.midi.xml"),
+            (
+                "MIDIIN2 (APC Key 25 mk2)",
+                "Akai APC Key 25 mk2.opendj-mapping",
+            ),
+            ("APC mini mk2 Control", "Akai APC mini mk2.opendj-mapping"),
             (
                 "APC mini mk2:APC mini mk2 APC mini mk2 Contr 24:0",
-                "Akai APC mini mk2.midi.xml",
+                "Akai APC mini mk2.opendj-mapping",
             ),
-            ("MIDIIN2 (APC mini mk2)", "Akai APC mini mk2.midi.xml"),
+            ("MIDIIN2 (APC mini mk2)", "Akai APC mini mk2.opendj-mapping"),
         ] {
             assert_eq!(name(port).as_deref(), Some(file), "{port}");
         }

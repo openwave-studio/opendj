@@ -328,6 +328,9 @@ impl Mapping {
         if is_opendj_file(path) {
             return Self::load_opendj(path);
         }
+        if let Some(moved) = moved_to_v2(path) {
+            return Self::load_opendj(&moved);
+        }
         let xml = std::fs::read_to_string(path).map_err(|e| e.to_string())?;
         let mut m = Self::parse(&xml, path.parent().unwrap_or(Path::new(".")))?;
         m.path = path.to_path_buf();
@@ -352,6 +355,9 @@ impl Mapping {
     /// Reads just the `<info><name>` of a mapping, for matching devices
     /// without parsing every file in full.
     pub fn read_name(path: &Path) -> Option<String> {
+        if let Some(moved) = moved_to_v2(path) {
+            return Self::read_name(&moved);
+        }
         if is_opendj_file(path) {
             let v: serde_json::Value = serde_json::from_slice(&std::fs::read(path).ok()?).ok()?;
             return v["name"].as_str().map(str::to_string);
@@ -366,8 +372,21 @@ impl Mapping {
     /// openDJ addition Mixxx ignores): it matches only those ports. Empty
     /// for most mappings, which match by their name.
     pub fn read_ports(path: &Path) -> Vec<String> {
+        if let Some(moved) = moved_to_v2(path) {
+            return Self::read_ports(&moved);
+        }
         if is_opendj_file(path) {
-            return Vec::new();
+            // A version 2 mapping's ports are its device file's.
+            let Ok(text) = std::fs::read_to_string(path) else {
+                return Vec::new();
+            };
+            let v: serde_json::Value = serde_json::from_str(&text).unwrap_or_default();
+            let Some(device) = v["device"].as_str() else {
+                return Vec::new();
+            };
+            return crate::format::find_device(device, [], path.parent())
+                .map(|d| d.matches.midi_ports)
+                .unwrap_or_default();
         }
         let Ok(xml) = std::fs::read_to_string(path) else {
             return Vec::new();
@@ -517,6 +536,27 @@ impl Mapping {
     }
 }
 
+/// The version 2 file a bundled Mixxx mapping was moved to: for a
+/// `X.midi.xml` that is gone, a `X.opendj-mapping` beside it. Settings and
+/// DJs' own mappings that name the old file keep working.
+pub fn moved_to_v2(path: &Path) -> Option<PathBuf> {
+    if path.exists() {
+        return None;
+    }
+    let name = path.file_name()?.to_str()?;
+    let stem = name.strip_suffix(".midi.xml")?;
+    let v2 = path.with_file_name(format!("{stem}.opendj-mapping"));
+    v2.exists().then_some(v2)
+}
+
+/// For a bundled `X.opendj-mapping`, the `X.midi.xml` it was before it
+/// moved to version 2: settings and DJs' own mappings saved before then
+/// name that one.
+pub fn old_name(file: &str) -> Option<String> {
+    file.strip_suffix(".opendj-mapping")
+        .map(|stem| format!("{stem}.midi.xml"))
+}
+
 /// A `<description>`, with the line breaks and indents of the XML squashed.
 fn description(node: roxmltree::Node) -> String {
     text(node, "description")
@@ -524,6 +564,22 @@ fn description(node: roxmltree::Node) -> String {
         .split_whitespace()
         .collect::<Vec<_>>()
         .join(" ")
+}
+
+/// The settings and their descriptions in a Mixxx `<settings>` element,
+/// as a version 2 file keeps it (`settings.mixxx_xml`).
+pub(crate) fn settings_from_xml(xml: &str) -> (Vec<(String, SettingValue)>, Vec<SettingDef>) {
+    let Ok(doc) = roxmltree::Document::parse(xml) else {
+        return (Vec::new(), Vec::new());
+    };
+    let options: Vec<roxmltree::Node> = doc
+        .descendants()
+        .filter(|n| n.has_tag_name("option"))
+        .collect();
+    (
+        options.iter().filter_map(|o| parse_setting(*o)).collect(),
+        options.iter().filter_map(|o| setting_def(*o)).collect(),
+    )
 }
 
 fn setting_def(o: roxmltree::Node) -> Option<SettingDef> {
@@ -676,9 +732,9 @@ mod tests {
     fn reads_the_bundled_mappings() {
         let dir = crate::default_mappings_dir().expect("bundled mappings");
         for file in [
-            "Pioneer-DDJ-FLX4.midi.xml",
-            "Allen and Heath Xone K2.midi.xml",
-            "DJ TechTools MIDI Fighter Twister.midi.xml",
+            "Pioneer-DDJ-FLX4.opendj-mapping",
+            "Allen and Heath Xone K2.opendj-mapping",
+            "DJ TechTools MIDI Fighter Twister.opendj-mapping",
         ] {
             let m = Mapping::load(&dir.join(file)).unwrap();
             assert!(!m.inputs.is_empty(), "{file}");

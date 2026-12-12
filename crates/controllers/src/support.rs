@@ -87,9 +87,12 @@ mod tests {
                 None => assert_eq!(c.status, Status::Planned, "{}", c.name),
             }
         }
-        assert_eq!(status("Pioneer-DDJ-400.midi.xml"), Some(Status::Supported));
-        assert_eq!(status("Numark V7.midi.xml"), Some(Status::Beta));
-        assert_eq!(status("Akai MPD24.midi.xml"), None);
+        assert_eq!(
+            status("Pioneer-DDJ-400.opendj-mapping"),
+            Some(Status::Supported)
+        );
+        assert_eq!(status("Numark V7.opendj-mapping"), Some(Status::Beta));
+        assert_eq!(status("Akai MPD24.opendj-mapping"), None);
     }
 
     /// Every controller with a MIDI mapping has a picture in the editor.

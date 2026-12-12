@@ -340,25 +340,28 @@ fn lite_ddj_flx4() {
 /// openDJ's own must be on Lite's list, so a new one isn't forgotten.
 const LEFT_OUT: [(&str, &str); 14] = [
     (
-        "Akai APC Key 25 mk2.midi.xml",
+        "Akai APC Key 25 mk2.opendj-mapping",
         "plays the instrument deck, which Lite hides",
     ),
     (
-        "Akai APC mini mk2.midi.xml",
+        "Akai APC mini mk2.opendj-mapping",
         "plays the instrument deck, which Lite hides",
     ),
-    ("AlphaTheta-OMNIS-DUO.midi.xml", "script built on Mixxx's"),
-    ("Pioneer-DDJ-FLX2.midi.xml", "script built on Mixxx's"),
-    ("Pioneer-DDJ-REV5.midi.xml", "script built on Mixxx's"),
-    ("Pioneer-DDJ-XP1.midi.xml", "script built on Mixxx's"),
-    ("Pioneer-DDJ-XP2.midi.xml", "script built on Mixxx's"),
-    ("Pioneer-XDJ-AERO.midi.xml", "script built on Mixxx's"),
-    ("Pioneer-XDJ-AN.midi.xml", "script built on Mixxx's"),
-    ("Pioneer-XDJ-R1.midi.xml", "script built on Mixxx's"),
-    ("Pioneer-XDJ-RR.midi.xml", "script built on Mixxx's"),
-    ("Pioneer-XDJ-RX.midi.xml", "script built on Mixxx's"),
-    ("Pioneer-XDJ-RX2.midi.xml", "script built on Mixxx's"),
-    ("Pioneer-XDJ-XZ.midi.xml", "script built on Mixxx's"),
+    (
+        "AlphaTheta-OMNIS-DUO.opendj-mapping",
+        "script built on Mixxx's",
+    ),
+    ("Pioneer-DDJ-FLX2.opendj-mapping", "script built on Mixxx's"),
+    ("Pioneer-DDJ-REV5.opendj-mapping", "script built on Mixxx's"),
+    ("Pioneer-DDJ-XP1.opendj-mapping", "script built on Mixxx's"),
+    ("Pioneer-DDJ-XP2.opendj-mapping", "script built on Mixxx's"),
+    ("Pioneer-XDJ-AERO.opendj-mapping", "script built on Mixxx's"),
+    ("Pioneer-XDJ-AN.opendj-mapping", "script built on Mixxx's"),
+    ("Pioneer-XDJ-R1.opendj-mapping", "script built on Mixxx's"),
+    ("Pioneer-XDJ-RR.opendj-mapping", "script built on Mixxx's"),
+    ("Pioneer-XDJ-RX.opendj-mapping", "script built on Mixxx's"),
+    ("Pioneer-XDJ-RX2.opendj-mapping", "script built on Mixxx's"),
+    ("Pioneer-XDJ-XZ.opendj-mapping", "script built on Mixxx's"),
 ];
 
 #[test]

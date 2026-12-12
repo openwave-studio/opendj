@@ -312,6 +312,7 @@ impl Prefs {
                 }
                 items
             }
+            VINYL => self.vinyl_items(),
             LIBRARY => self.library_page(tab),
             ANALYSIS => {
                 let (lo, hi) = bpm_range();
@@ -379,6 +380,7 @@ impl Prefs {
                     },
                 ]
                 .into_iter()
+                .chain(self.analysis_cache.items())
                 .chain(self.stems_items())
                 .collect()
             }
@@ -822,6 +824,19 @@ impl Prefs {
                                 SEGMENTED,
                                 "Track color",
                                 "How a track's color shows in the track list.",
+                            )
+                        },
+                        PrefItem {
+                            choices: strings(&["Accent", "Camelot"]),
+                            chosen: i32::from(settings::key_colors()),
+                            ..item(
+                                "key_colors",
+                                SEGMENTED,
+                                "Key color",
+                                "Accent: keys are white, and while a track plays the keys \
+                                 that mix with it light up in your accent color. Camelot: \
+                                 every key takes its color from the Camelot wheel, so keys \
+                                 that mix sit in neighboring colors; 8A and 8B share one.",
                             )
                         },
                         PrefItem {

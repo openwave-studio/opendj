@@ -933,9 +933,11 @@ pub fn own_mappings_dir() -> Option<PathBuf> {
 /// The DJ's own mapping used in place of a Mixxx mapping (by its file
 /// name), if one was picked.
 pub fn controller_version(based_on: &str) -> Option<String> {
-    load()["controller_versions"][based_on]
-        .as_str()
-        .map(String::from)
+    let v = load();
+    let old = opendj_controllers::mapping::old_name(based_on);
+    std::iter::once(based_on)
+        .chain(old.as_deref())
+        .find_map(|f| v["controller_versions"][f].as_str().map(String::from))
 }
 
 /// Every own mapping picked in place of a Mixxx mapping: the Mixxx
@@ -962,6 +964,10 @@ pub fn set_controller_version(based_on: &str, id: Option<&str>) {
             v["controller_versions"] = json!({});
         }
         let versions = v["controller_versions"].as_object_mut().unwrap();
+        // Saved under the name the mapping had before it moved to version 2.
+        if let Some(old) = opendj_controllers::mapping::old_name(based_on) {
+            versions.remove(&old);
+        }
         match id {
             Some(id) => {
                 versions.insert(based_on.to_string(), json!(id));
@@ -1325,6 +1331,17 @@ pub fn track_color() -> Option<u8> {
 
 pub fn set_track_color(mode: u8) {
     save(|v| v["track_color"] = json!(mode.min(3)));
+}
+
+/// How keys are coloured in the track lists: 0 Accent (white, the ones
+/// that mix with the track playing now in the accent), 1 Camelot (each in
+/// its wheel colour).
+pub fn key_colors() -> u8 {
+    read(|v| v["key_colors"].as_u64().map_or(0, |m| m.min(1) as u8))
+}
+
+pub fn set_key_colors(mode: u8) {
+    save(|v| v["key_colors"] = json!(mode.min(1)));
 }
 
 /// The track list's columns, in order, as (column id, width); empty for

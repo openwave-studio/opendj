@@ -41,7 +41,7 @@ fn has(v: &MappingView, name: &str, target: &str, control: &str, layer: &str) ->
 
 #[test]
 fn ddj_flx4() {
-    let v = view("Pioneer-DDJ-FLX4.midi.xml");
+    let v = view("Pioneer-DDJ-FLX4.opendj-mapping");
     dump(&v);
     assert!(has(&v, "Play / pause", "Deck 1", "PLAY/PAUSE", ""));
     assert!(has(&v, "Hot cue 2", "Deck 1", "PAD 2", "Hot cue"));
@@ -67,7 +67,7 @@ fn ddj_flx4() {
 
 #[test]
 fn xone_k2() {
-    let v = view("Allen and Heath Xone K2.midi.xml");
+    let v = view("Allen and Heath Xone K2.opendj-mapping");
     dump(&v);
     // Only the device's channel (15) is listed.
     assert!(v.rows.iter().all(|r| r.midi.ends_with("ch 15")));
@@ -83,7 +83,7 @@ fn xone_k2() {
 
 #[test]
 fn midi_fighter_twister() {
-    let v = view("DJ TechTools MIDI Fighter Twister.midi.xml");
+    let v = view("DJ TechTools MIDI Fighter Twister.opendj-mapping");
     dump(&v);
     assert!(has(&v, "High EQ", "Deck 1", "ENCODER 2", "Bank 1"));
     assert!(has(&v, "Gain", "Deck 2", "ENCODER 4", "Bank 1"));
@@ -99,7 +99,7 @@ fn midi_fighter_twister() {
 /// the controller sends it in, never "SHIFT + SHIFT".
 #[test]
 fn ddj_sb3_shift_layers() {
-    let v = view("Pioneer-DDJ-SB3.midi.xml");
+    let v = view("Pioneer-DDJ-SB3.opendj-mapping");
     dump(&v);
     assert!(v.rows.iter().all(|r| !r.layer.contains("SHIFT + SHIFT")));
     assert!(has(&v, "Play / pause", "Deck 1", "PLAY/PAUSE", ""));

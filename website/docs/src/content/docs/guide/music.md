@@ -279,6 +279,16 @@ much is free. **Manage** clears the analysis results, the stems or the
 played tracks, each after saying what it costs, and **Show cache folder**
 opens the folder they are kept in.
 
+**Analysis cache** in **Settings › Library › Analysis** picks how much of
+each analysis is kept on disk. **Fast loading** keeps the detailed waveform.
+**Save space** keeps a smaller waveform with the same tempo, grid, key,
+loudness and beats, about 85% less disk, and rebuilds the detail in a second
+or so when a track loads; the deck shows the smaller waveform until then.
+**Compact existing** shrinks tracks analysed before; it stops while a deck
+plays and carries on where it left off when run again. Older openDJ releases
+analyse compact tracks again when they load them. Stems have their own
+storage setting.
+
 Grids, keys and cues brought in from VirtualDJ are used as they are, so
 those tracks don't wait for analysis.
 
@@ -328,8 +338,12 @@ labels** in the drop-down on the waveforms button.
 
 **Lock** (key **L** in Prep) keeps a grid as it is: a locked grid can't be edited,
 and analysing the track again leaves it alone. Grids imported from another
-app come in locked; **Unlock** in the Edit Grid popover frees one.
-**Reset** throws away your edits or the imported grid and uses openDJ's own. A detected grid that fits the beats poorly says **Check
+app come in locked (from Mixxx, only the ones you locked there); **Unlock**
+in the Edit Grid popover frees one, and so does starting to edit it.
+**Reset** throws away your edits or the imported grid and uses openDJ's own.
+For many tracks at once, right-click them and pick **Grid › Use openDJ's
+Grid**: openDJ analyses them again and replaces imported or edited grids
+with its own, locked so the next import sync leaves them alone. A detected grid that fits the beats poorly says **Check
 by ear** in the Edit Grid popover.
 
 To check a grid by ear, turn on the click (key **M** in Prep): the deck
@@ -376,7 +390,9 @@ pencil opened it, and Prep shows deck 1's. At each outer edge are the grid
   one a little earlier or later: the beats either side stretch to meet it.
 - **Grid**: **Set** puts a beat at the play line, **Clear** takes the grid
   away (for a track with no steady beat; Undo or **Reset** brings it back),
-  and the arrows nudge the whole grid a little earlier or later.
+  the arrows nudge the whole grid a little earlier or later, and **½**
+  between them moves it half a beat, for a grid sitting on the off-beat
+  hats instead of the kick.
 
 Point at a button to see what it does, and its key.
 
@@ -652,6 +668,11 @@ same ones Serato reads. Crates come in with their sub-crates in folders,
 smart crates (off at first) as the tracks they last held, and each History
 session as a day of history. Tracks streamed from Spotify, TIDAL and other
 services show in their lists as streamed tracks.
+
+When `master.sqlite` can't be read, openDJ reads the older files Serato
+still writes when it quits: `database V2` and the crates in `Music/_Serato_`
+and in the `_Serato_` folder of each connected drive. Those have no History,
+and the preview line says so.
 
 ## Bringing in an iTunes or Music library
 

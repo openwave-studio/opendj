@@ -729,6 +729,10 @@ pub(crate) fn deck_pushes(reg: &ControlRegistry, g: &str) -> Vec<Push> {
             Action::Grid(GridEdit::Shift(0.005)),
         ),
         (
+            "beats_translate_half".into(),
+            Action::Grid(GridEdit::HalfBeat),
+        ),
+        (
             "beats_adjust_faster".into(),
             Action::Grid(GridEdit::Tempo(0.01)),
         ),
@@ -889,6 +893,10 @@ pub(crate) struct MasterControls {
     /// loudness meter take: 0 the main mix, 1 to 8 Auxiliary input 1 to 8
     /// as it comes in (a hardware mixer's record out).
     pub(crate) record_source: ControlHandle,
+    /// `[Master] protected`: 1 while a deck holds a protected track (see
+    /// [`crate::Protection`]). Recording and going on air get silence then,
+    /// and stop.
+    pub(crate) protected: ControlHandle,
 }
 
 pub(crate) fn create_global_controls(reg: &ControlRegistry) -> MasterControls {
@@ -975,6 +983,7 @@ pub(crate) fn create_global_controls(reg: &ControlRegistry) -> MasterControls {
             crate::inputs::NUM_AUXILIARIES as f64,
             Behavior::Free,
         ),
+        protected: reg.indicator("[Master]", "protected", 1.0),
         vu_l: reg.indicator("[Master]", "VuMeterL", 1.0),
         vu_r: reg.indicator("[Master]", "VuMeterR", 1.0),
         // Mixxx keeps its ReplayGain switch in the [ReplayGain] group too.
