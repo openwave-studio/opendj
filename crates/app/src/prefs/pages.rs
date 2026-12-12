@@ -391,6 +391,7 @@ impl Prefs {
                     .map(|r| format!("{}%", (r * 100.0).round()))
                     .collect();
                 let cue = settings::number("cue_mode", CUE_MODES[0]);
+                let hotcue = settings::number("hotcue_mode", HOTCUE_MODES[1]);
                 let mut items = Vec::new();
                 if shows(0) {
                     items.extend([
@@ -403,6 +404,18 @@ impl Prefs {
                                 SEGMENTED,
                                 "CUE button",
                                 "Hold to preview plays while CUE is held, as on club players.",
+                            )
+                        },
+                        PrefItem {
+                            choices: strings(&["Hold to preview", "Tap to play"]),
+                            chosen: HOTCUE_MODES.iter().position(|&m| m == hotcue).unwrap_or(1) as i32,
+                            ..item(
+                                "hotcue_mode",
+                                SEGMENTED,
+                                "Paused hot cues",
+                                "Hold to preview plays from the hot cue while you hold the pad, then goes \
+                                 back and stops; press PLAY while holding to keep it playing. Tap to play \
+                                 plays from the hot cue and keeps playing. A playing deck always jumps.",
                             )
                         },
                         switch(
