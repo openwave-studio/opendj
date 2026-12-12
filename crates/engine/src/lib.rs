@@ -193,6 +193,7 @@ pub struct AudioEngine {
     notes: Vec<Arc<Mutex<NoteInput>>>,
     /// What each instrument plays: notes held and a scope.
     instrument_views: Vec<Arc<InstrumentView>>,
+    session_views: Vec<Arc<InstrumentView>>,
     /// Each deck's live sound as waveform slices, until the app takes them.
     live_waves: Mutex<Option<[rtrb::Consumer<live_wave::LiveSlice>; NUM_DECKS]>>,
     /// Each Groove Box's hits as played, until the app takes them.
@@ -290,6 +291,7 @@ impl AudioEngine {
         let instrument_views = (0..inputs::NUM_INSTRUMENTS)
             .map(|n| engine.instrument_view(n))
             .collect();
+        let session_views = (0..NUM_DECKS).map(|d| engine.session_view(d)).collect();
         let live_waves = engine.take_live_waves().expect("live waves");
         let groove_hits = engine.take_groove_hits().expect("groove hits");
         let plugins = plugin_helper().map(|helper| {
@@ -349,6 +351,7 @@ impl AudioEngine {
             plugins,
             notes,
             instrument_views,
+            session_views,
             live_waves: Mutex::new(Some(live_waves)),
             groove_hits: Mutex::new(Some(groove_hits)),
             broadcast_feed: Mutex::new(broadcast_feed),
@@ -633,6 +636,13 @@ impl AudioEngine {
     /// for the deck playing it to show.
     pub fn instrument_view(&self, n: usize) -> Arc<InstrumentView> {
         self.instrument_views[n.min(self.instrument_views.len() - 1)].clone()
+    }
+
+    /// What deck `d` shows in its instrument face's scope while it plays
+    /// one Session track: the track's sound, before or after the deck's
+    /// effects.
+    pub fn session_view(&self, d: usize) -> Arc<InstrumentView> {
+        self.session_views[d.min(self.session_views.len() - 1)].clone()
     }
 
     /// Each deck's sound while it plays a live source (an input, an
