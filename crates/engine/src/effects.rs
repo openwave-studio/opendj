@@ -126,6 +126,9 @@ pub const DEFAULT_EFFECTS: [[usize; EFFECTS_PER_UNIT]; NUM_EFFECT_UNITS] = [
 
 /// How long a released effect's tail rings on, in beats (see `release`).
 const RELEASE_BEATS: f32 = 8.0;
+/// How long a Beat FX echo or reverb rings on once switched off, in beats,
+/// as Pioneer's trails do (see [`Kind::trails`]).
+const TRAIL_BEATS: f32 = 20.0;
 
 /// `loaded_effect` values from here on are plugins: `PLUGIN_BASE + i` is
 /// plugin `i` of the list the app hands the plugin host (see
@@ -437,7 +440,6 @@ impl Kind {
         (i >= 1.0 && i <= KINDS.len() as f64).then(|| KINDS[i as usize - 1])
     }
 
-    /// The delay memory the effect needs from the pool.
     /// Whether it has the echoes' Low Cut, Hi Cut and Freeze switches.
     /// Effects whose beat switch takes a sign, from −64 to +64 beats: the
     /// sign sets the direction of the sweep (Flanger and Phaser sweep
@@ -458,6 +460,30 @@ impl Kind {
         )
     }
 
+    /// Whether the Beat FX lets this effect ring out when switched off, as
+    /// rekordbox and Pioneer mixers do with echoes, reverbs and Spiral.
+    fn trails(self) -> bool {
+        matches!(
+            self,
+            Kind::Echo
+                | Kind::TapeEcho
+                | Kind::FilterEcho
+                | Kind::Spiral
+                | Kind::Reverb
+                | Kind::Hall
+                | Kind::ReverseEcho
+                | Kind::MultiTap
+                | Kind::ReverbUp
+                | Kind::ReverbDown
+                | Kind::SpiralUp
+                | Kind::SpiralDown
+                | Kind::EchoUp
+                | Kind::EchoDown
+                | Kind::PitchEcho
+        )
+    }
+
+    /// The delay memory the effect needs from the pool.
     fn memory(self) -> Memory {
         match self {
             Kind::Echo
@@ -793,8 +819,10 @@ fn link_beat_fx(kind: Kind, meta: f64) -> [Option<f64>; MAX_PARAMETERS] {
     let wet = (2.0 * meta).min(1.0);
     let more = (meta - 0.5).max(0.0);
     match kind {
-        // Time, Feedback, Ping Pong, Send.
-        Kind::Echo | Kind::TapeEcho => [None, Some(0.5 + 0.7 * more), None, Some(wet)],
+        // Time, Feedback, Ping Pong, Send. Measured against rekordbox's
+        // Echo: repeats fall about 3 dB each, a feedback of 0.7.
+        Kind::Echo => [None, Some(0.78 + 0.4 * more), None, Some(wet)],
+        Kind::TapeEcho => [None, Some(0.5 + 0.7 * more), None, Some(wet)],
         // Time, Feedback, Send.
         Kind::Spiral => [None, Some(0.6 + 0.5 * more), Some(wet), None],
         Kind::ReverseEcho => [None, Some(0.4 + 0.6 * more), Some(wet), None],
@@ -1349,7 +1377,7 @@ impl Instance {
     /// An instance without delay memory: the rack lends it some from its
     /// [`Pool`] when it starts sounding.
     fn new(sample_rate: f32) -> Self {
-        let echo = Echo::new(sample_rate);
+        let echo = Echo::new(sample_rate).bright(sample_rate);
         let echo_len = echo.len;
         Self {
             kind: None,
@@ -2641,10 +2669,21 @@ impl EffectRack {
                         continue;
                     };
                     let inst = &mut self.instances[i as usize];
+                    // Switched off in the Beat FX: echoes and reverbs trail.
+                    let trail = u == BEAT_FX_UNIT
+                        && !releasing
+                        && !slot.enabled.get_bool()
+                        && inst.target > 0.0
+                        && inst.kind == kind
+                        && kind.is_some_and(Kind::trails);
                     // A plugin's tail isn't ours to play: it just fades out.
-                    if releasing && with_tails && inst.gain > 0.0 && inst.plugin.is_none() {
+                    if ((releasing && with_tails) || trail)
+                        && inst.gain > 0.0
+                        && inst.plugin.is_none()
+                    {
                         // The tail takes over from the effect at once.
-                        inst.release = RELEASE_BEATS * (beat_seconds[t] as f32) * self.sample_rate;
+                        let beats = if trail { TRAIL_BEATS } else { RELEASE_BEATS };
+                        inst.release = beats * (beat_seconds[t] as f32) * self.sample_rate;
                         inst.release_len = inst.release;
                         inst.gain = 0.0;
                     }
@@ -3118,6 +3157,13 @@ impl Echo {
             fresh: true,
             freeze: false,
         }
+    }
+
+    /// Repeats that darken only slightly (about 16 kHz), as rekordbox's
+    /// Echo keeps its repeats nearly as bright as the original.
+    fn bright(mut self, sample_rate: f32) -> Self {
+        self.tone_coef = 1.0 - (-TAU * 16_000.0 / sample_rate).exp();
+        self
     }
 
     fn reset(&mut self, mem: &mut [f32]) {
@@ -4999,6 +5045,8 @@ mod tests {
         assert_eq!(at(0.0)[3], Some(0.0));
         assert_eq!(at(0.5)[3], Some(1.0));
         assert_eq!(at(1.0)[3], Some(1.0));
+        // Repeats fall about 3 dB each by the centre, as rekordbox's do.
+        assert!((at(0.5)[1].unwrap() * 0.9 - 0.7).abs() < 0.01);
         assert!(at(1.0)[1].unwrap() > at(0.5)[1].unwrap());
         // Deck FX stay linear.
         assert_eq!(link(Kind::Echo, 0.5)[3], Some(0.5));
@@ -5509,6 +5557,94 @@ mod tests {
             end = buffer(&mut rack, 0.0, 6.0 + i as f64 * 0.01);
         }
         assert!(rms(&end) < 1e-6, "the tail ends: {}", rms(&end));
+    }
+
+    #[test]
+    fn the_newer_echoes_and_the_build_effects_trail_too() {
+        for kind in [
+            Kind::ReverseEcho,
+            Kind::MultiTap,
+            Kind::ReverbUp,
+            Kind::ReverbDown,
+            Kind::SpiralUp,
+            Kind::SpiralDown,
+            Kind::EchoUp,
+            Kind::EchoDown,
+            Kind::PitchEcho,
+        ] {
+            let reg = ControlRegistry::new();
+            let mut rack = EffectRack::new(&reg, SR as f64);
+            let slot = |k: &str| reg.get("[EffectRack1_EffectUnit5_Effect1]", k).unwrap();
+            slot("loaded_effect").set(kind as usize as f64 + 1.0);
+            let buffer = |rack: &mut EffectRack, input: f32, now: f64| {
+                rack.prepare([0.5; TARGETS], now);
+                let out: Vec<f32> = (0..480)
+                    .map(|i| {
+                        let v = input * tone(i);
+                        rack.process(0, [v, v], i, 480)[0]
+                    })
+                    .collect();
+                rack.finish(480);
+                out
+            };
+            slot("meta").set(0.7);
+            slot("enabled").set_bool(true);
+            let mut on = Vec::new();
+            for i in 0..200 {
+                on = buffer(&mut rack, 1.0, i as f64 * 0.01);
+            }
+            slot("enabled").set_bool(false);
+            let mut later = Vec::new();
+            for i in 0..30 {
+                later = buffer(&mut rack, 0.0, 2.0 + i as f64 * 0.01);
+            }
+            let (on, later) = (rms(&on), rms(&later));
+            assert!(later > 0.02 * on, "{kind:?} trails: {later} after {on}");
+        }
+    }
+
+    #[test]
+    fn beat_fx_echo_trails_when_switched_off() {
+        // As in rekordbox: switching the Beat FX Echo off leaves its repeats
+        // ringing on over the dry deck, where a deck unit's echo stops.
+        let reg = ControlRegistry::new();
+        let mut rack = EffectRack::new(&reg, SR as f64);
+        let slot = |k: &str| reg.get("[EffectRack1_EffectUnit5_Effect1]", k).unwrap();
+        let beats = [0.5; TARGETS];
+        assert_eq!(slot("loaded_effect").get(), 1.0);
+        let buffer = |rack: &mut EffectRack, input: f32, now: f64| {
+            rack.prepare(beats, now);
+            let out: Vec<f32> = (0..480)
+                .map(|i| {
+                    let v = input * tone(i);
+                    rack.process(0, [v, v], i, 480)[0]
+                })
+                .collect();
+            rack.finish(480);
+            out
+        };
+        slot("meta").set(0.5);
+        slot("enabled").set_bool(true);
+        let mut on = Vec::new();
+        for i in 0..100 {
+            on = buffer(&mut rack, 1.0, i as f64 * 0.01);
+        }
+        slot("enabled").set_bool(false);
+        // Half a second later the echoes are still there.
+        let mut later = Vec::new();
+        for i in 0..50 {
+            later = buffer(&mut rack, 0.0, 1.0 + i as f64 * 0.01);
+        }
+        let (on, later_rms) = (rms(&on), rms(&later));
+        assert!(
+            later_rms > 0.05 * on,
+            "the echoes trail: {later_rms} after {on}"
+        );
+        // Twenty beats at 120 BPM is 10 s: well after that, silence.
+        for i in 0..1100 {
+            later = buffer(&mut rack, 0.0, 1.5 + i as f64 * 0.01);
+        }
+        assert!(rms(&later) < 1e-6, "the trail ends: {}", rms(&later));
     }
 
     #[test]
