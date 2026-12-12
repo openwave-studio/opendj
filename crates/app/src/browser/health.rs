@@ -915,7 +915,6 @@ impl Browser {
     }
 
     /// The check whose tracks are listed: a case of copies is Duplicates'.
-
     fn listed_check(&self) -> Option<Check> {
         match self.current_shown()? {
             Contents::Health(check) => check,
