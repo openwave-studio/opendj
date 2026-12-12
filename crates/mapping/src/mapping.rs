@@ -178,6 +178,9 @@ pub struct Row {
     pub speed: Option<f64>,
     #[serde(default, skip_serializing_if = "is_false")]
     pub steps: bool,
+    /// For encoders: while this condition holds, moves are a tenth as big.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub fine: Option<String>,
     #[serde(default, skip_serializing_if = "is_false")]
     pub by_position: bool,
     #[serde(default, skip_serializing_if = "is_false")]
@@ -247,6 +250,13 @@ pub struct Light {
     /// The words shown once the touched text has gone.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub resting: Option<String>,
+    /// `"value"`: the light shows the bound control's value as brightness.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub show: Option<String>,
+    /// With `show: value`: `#RRGGBB`, `page` (the macro page's colour) or a
+    /// colour of the light's palette.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub color: Option<String>,
     #[serde(flatten)]
     pub extra: BTreeMap<String, Value>,
 }

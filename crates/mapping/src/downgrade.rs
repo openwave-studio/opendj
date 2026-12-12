@@ -509,6 +509,15 @@ impl Ctx<'_> {
                 if light.color_notes.is_none() && dl.color_notes == Some(true) {
                     v.insert("color_notes".into(), json!(true));
                 }
+                // A value light: how the LED takes a level or a colour.
+                if light.show.is_some() {
+                    if let Some(k) = &dl.kind {
+                        v.insert("light_type".into(), json!(k));
+                    }
+                    if let Some(t) = &dl.message {
+                        v.insert("rgb_message".into(), json!(t));
+                    }
+                }
             }
         }
         if let (true, Some(text)) = (self.runtime, &light.condition) {

@@ -141,7 +141,8 @@
           "description": "single: on or off. dimmable: a level 0-127. palette: a colour from `palette`. rgb: red, green and blue values."
         },
         "palette": { "type": "string", "description": "A name in the file's `palettes`." },
-        "color_notes": { "type": "boolean", "description": "The colour is picked by the note (note + colour value), not the velocity, as on the Xone K2." }
+        "color_notes": { "type": "boolean", "description": "The colour is picked by the note (note + colour value), not the velocity, as on the Xone K2." },
+        "message": { "type": "string", "pattern": "^([0-9A-Fa-f]{2}|\\{[rgb]\\})( ([0-9A-Fa-f]{2}|\\{[rgb]\\}))*$", "description": "For an rgb light: the message that sets its colour, hex bytes with {r}, {g} and {b} (each 0-127)." }
       },
       "additionalProperties": true
     }

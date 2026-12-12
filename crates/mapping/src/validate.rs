@@ -93,6 +93,26 @@ fn screen_template_ok(t: &str) -> bool {
         })
 }
 
+/// An RGB light's message template: hex bytes and `{r}`, `{g}`, `{b}`.
+fn rgb_template_ok(t: &str) -> bool {
+    let words: Vec<&str> = t.split_whitespace().collect();
+    ["{r}", "{g}", "{b}"].iter().all(|w| words.contains(w))
+        && words.iter().all(|w| {
+            matches!(*w, "{r}" | "{g}" | "{b}")
+                || (w.len() == 2 && u8::from_str_radix(w, 16).is_ok())
+        })
+}
+
+/// A colour written `#RRGGBB`.
+pub fn hex_color(t: &str) -> Option<[u8; 3]> {
+    let h = t.strip_prefix('#')?;
+    if h.len() != 6 {
+        return None;
+    }
+    let n = u32::from_str_radix(h, 16).ok()?;
+    Some([(n >> 16) as u8, (n >> 8) as u8, n as u8])
+}
+
 pub fn device(d: &Device) -> Vec<Issue> {
     let mut o = Out(Vec::new());
     if d.format != crate::device::DEVICE_FORMAT {
@@ -230,6 +250,14 @@ pub fn device(d: &Device) -> Vec<Issue> {
                 }
                 if k == "palette" && l.palette.is_none() {
                     o.err(format!("{p}/light"), "type palette needs a palette");
+                }
+            }
+            if let Some(t) = &l.message {
+                if !rgb_template_ok(t) {
+                    o.err(
+                        format!("{p}/light/message"),
+                        "must be hex bytes with {r}, {g} and {b}",
+                    );
                 }
             }
             if let Some(pal) = &l.palette {
@@ -465,6 +493,9 @@ pub fn mapping(m: &Mapping, d: Option<&Device>) -> Vec<Issue> {
         if let Some(c) = &r.condition {
             check_condition(&mut o, &format!("{p}/if"), c);
         }
+        if let Some(c) = &r.fine {
+            check_condition(&mut o, &format!("{p}/fine"), c);
+        }
         if r.remove && m.based_on.is_none() {
             o.warn(&p, "remove does nothing without based_on");
         }
@@ -498,6 +529,57 @@ pub fn mapping(m: &Mapping, d: Option<&Device>) -> Vec<Issue> {
         }
         if let Some(c) = &l.condition {
             check_condition(&mut o, &format!("{p}/if"), c);
+        }
+        if let Some(show) = &l.show {
+            if show != "value" {
+                o.err(format!("{p}/show"), format!("{show:?} isn't value"));
+            } else if l.bind.is_none() {
+                o.err(&p, "show: value needs bind");
+            }
+        }
+        if let Some(color) = &l.color {
+            let dl = l
+                .control
+                .as_ref()
+                .and_then(|c| d?.controls.get(c))
+                .and_then(|c| c.light.as_ref());
+            let kind = dl.and_then(|dl| dl.kind.as_deref());
+            let in_palette = dl
+                .and_then(|dl| dl.palette.as_ref())
+                .and_then(|pal| d?.palettes.get(pal))
+                .is_some_and(|pal| pal.contains_key(color));
+            let ok = match color.as_str() {
+                "page" => kind.is_none_or(|k| k == "rgb"),
+                c if c.starts_with('#') => hex_color(c).is_some(),
+                _ => in_palette || d.is_none(),
+            };
+            if !ok {
+                o.err(
+                    format!("{p}/color"),
+                    format!("{color:?} isn't #RRGGBB, page (RGB lights) or a colour of the light's palette"),
+                );
+            }
+            if l.show.is_none() {
+                o.warn(
+                    format!("{p}/color"),
+                    "color does something only with show: value",
+                );
+            }
+        }
+        if l.show.is_some() {
+            if let Some(dl) = l
+                .control
+                .as_ref()
+                .and_then(|c| d?.controls.get(c))
+                .and_then(|c| c.light.as_ref())
+            {
+                if dl.kind.as_deref() == Some("rgb") && dl.message.is_none() {
+                    o.err(
+                        &p,
+                        "an rgb light showing a value needs the device light's message",
+                    );
+                }
+            }
         }
     }
     // Two rows that can never both act.
@@ -620,6 +702,69 @@ mod tests {
             .report
             .iter()
             .any(|r| r.contains("screen")));
+    }
+
+    #[test]
+    fn value_lights_need_a_colour_the_light_can_show() {
+        let mut d = Device::new("Pad");
+        let rgb = crate::device::Control {
+            kind: "knob".into(),
+            midi: Some("B0 0D".into()),
+            light: Some(crate::device::ControlLight {
+                midi: Some("B0 0D".into()),
+                kind: Some("rgb".into()),
+                message: Some("F0 01 {r} {g} {b} F7".into()),
+                ..Default::default()
+            }),
+            ..Default::default()
+        };
+        let mut no_message = rgb.clone();
+        no_message.light.as_mut().unwrap().message = Some("F0 {r} F7".into());
+        let dim = crate::device::Control {
+            light: Some(crate::device::ControlLight {
+                midi: Some("B0 0E".into()),
+                kind: Some("dimmable".into()),
+                ..Default::default()
+            }),
+            ..rgb.clone()
+        };
+        d.controls.insert("knob1".into(), rgb);
+        d.controls.insert("knob2".into(), no_message);
+        d.controls.insert("knob3".into(), dim);
+        let issues = device(&d);
+        assert!(issues
+            .iter()
+            .any(|i| i.path == "controls/knob2/light/message"));
+        assert!(!issues
+            .iter()
+            .any(|i| i.path == "controls/knob1/light/message"));
+        let light = |control: &str, color: &str| crate::mapping::Light {
+            control: Some(control.into()),
+            bind: Some("[Instrument1],macro1".into()),
+            show: Some("value".into()),
+            color: Some(color.into()),
+            ..Default::default()
+        };
+        let mut m = Mapping::new("x");
+        m.lights.push(light("knob1", "page"));
+        m.lights.push(light("knob1", "#B69CFF"));
+        m.lights.push(light("knob3", "page"));
+        m.lights.push(light("knob1", "#B69C"));
+        m.rows.push(crate::mapping::Row {
+            control: Some("knob1".into()),
+            bind: Some("[Instrument1],macro1".into()),
+            fine: Some("shift &".into()),
+            ..Default::default()
+        });
+        let issues = mapping(&m, Some(&d));
+        let bad: Vec<&str> = issues.iter().map(|i| i.path.as_str()).collect();
+        assert!(!bad.contains(&"lights/0/color") && !bad.contains(&"lights/1/color"));
+        assert!(bad.contains(&"lights/2/color") && bad.contains(&"lights/3/color"));
+        assert!(bad.contains(&"rows/0/fine"));
+        let rt = crate::downgrade::for_runtime(&m, Some(&d));
+        assert_eq!(rt.value["lights"][0]["light_type"], "rgb");
+        assert_eq!(rt.value["lights"][0]["rgb_message"], "F0 01 {r} {g} {b} F7");
+        assert_eq!(rt.value["lights"][0]["color"], "page");
     }
 
     #[test]

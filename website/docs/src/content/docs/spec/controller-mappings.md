@@ -106,7 +106,7 @@ Each control:
 | `hid` | one of | Where it sits in a HID input report: `report`, `byte`, and `bit` (one bit) or `bits` (a value). |
 | `release` | optional | The release message, when it isn't the Note Off of `midi`. |
 | `encoding` | optional | For encoders and jogs: `absolute` (default), `rel64` (64 = still, 65 = one step right), `twos` (1 right, 127 left) or `signbit` (1 right, 65 left). |
-| `light` | optional | `midi` or `hid` to send; `type` `single` (on/off), `dimmable` (0-127), `palette` (a colour from `palette`) or `rgb`; `color_notes` when the colour is picked by note (note + colour value), not velocity. |
+| `light` | optional | `midi` or `hid` to send; `type` `single` (on/off), `dimmable` (0-127), `palette` (a colour from `palette`) or `rgb`; `color_notes` when the colour is picked by note (note + colour value), not velocity; for `rgb`, `message`: the message that sets the colour, hex bytes with `{r}`, `{g}`, `{b}` (each 0-127). |
 | `deck` | optional | The deck position, for controls named by side. |
 | `text`, `fields`, `targets`, `length` | optional | For a `screen`: the message that writes text, as hex bytes with `{field}`, `{text}` and optionally `{target}` (`"F0 00 20 29 02 15 06 {target} {field} {text} F7"`); the fields by name and their byte (`{ "title": 0, "value": 1 }`); the targets (`flash`, shown for a moment, and `resting`) and their byte in hex; and the most characters a field shows. Text is ASCII; anything else is sent as `?`. |
 | `of`, `mode` | optional | For a message the control sends in one of the controller's own modes (its SHIFT, a pad mode, deck 3 on a deck switch): the plain control's name and the mode's name. Such a message is a control of its own, named after the plain one with the mode added: `deck1.loop.in.shift` with `"of": "deck1.loop.in", "mode": "SHIFT"`. Editors draw it on the plain control. |
@@ -253,6 +253,7 @@ A row says what one control does, on one condition.
 | `range` | optional | `[low, high]`, 0 to 1: the part of the app control's range the hardware covers. |
 | `smooth` | optional | For faders and knobs: how much moves are smoothed, 0 to 0.9. |
 | `speed` | optional | For encoders: steps are multiplied by this; 0 for as sent. |
+| `fine` | optional | For encoders: a condition (`"shift"`); while it holds, moves are a tenth as big. |
 | `steps` | optional | For an encoder row with `script`: the line gets the clicks, not a position. |
 | `by_position` | optional | The row's deck follows `deck_order`. |
 | `off` | optional | The row is kept but does nothing (imports use it for actions the app can't do). |
@@ -270,6 +271,14 @@ A row says what one control does, on one condition.
 | `script` | one of | An openDJscript line ending in `on`, `off`, `blink <ms> '<colour>'`, `color '<colour>'` (from the control's palette, or `cue` for the hot cue's colour), `dim`, or a number 0-127. |
 | `colors`, `color_notes` | optional | For mappings with no device file: the colour table and whether colours go by note. |
 | `text` | one of | On a `screen` control: `"touched"`, the name and value of the knob, fader or encoder moved last (the app's name for the parameter, else one from its address; its value text, else a percent), on the `flash` target for `hold_ms` (1500); or fixed words. With `pickup`, while a knob or fader hasn't caught its parameter, the value reads `Raise to 64%` or `Lower to 12%`. `resting`: words for the `resting` target once touched text has gone. A screen with one field shows name and value together. |
+| `show`, `color` | optional | `show: "value"` with `bind`: the light shows the control's value, as brightness (value² on `rgb` lights, so low values stay dim; the value on `dimmable` ones) or, on `single` lights, on above half way. `color`: `#RRGGBB`, `page` (the colour of the macro page the bound instrument shows, `rgb` lights) or a colour of the light's palette. |
+
+## Macro knobs
+
+`[InstrumentN],macro1` to `macro8` are the eight knobs of the page of macros
+the instrument deck shows (`[InstrumentN],knob_page`, from 0): `macroK` is
+`parameter{page×8+K}`. They move when the page changes, and so do lights bound
+to them; screens name them by the parameter they turn now.
 
 ## Overrides
 
@@ -319,6 +328,7 @@ and `opendj mapping validate` checks a file from the command line.
 
 | Version | Date | What changed |
 | --- | --- | --- |
+| 2.0 draft | 2026-12-12 | `[InstrumentN],macro1..8` follow the instrument's macro page; lights with `show: value` and `color` (`page`); rgb light `message`; rows with `fine`. |
 | 2.0 draft | 2026-12-12 | Screen controls (`text`, `fields`, `targets`, `length`) and lights with `text`: the parameter touched, pickup hints, fixed words. |
 | 2.0 draft | 2026-12-12 | `on_connect` and `on_disconnect` set-up messages in device files and mappings. |
 | 2.0 draft | 2026-12-12 | `controller.hid` names the USB HID devices of an HID mapping, so Mixxx `.hid.xml` files move to version 2. |

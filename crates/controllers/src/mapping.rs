@@ -186,6 +186,8 @@ pub struct Input {
     /// The control's name in the app the row came from (`PLAY_PAUSE`).
     pub name: String,
     pub feel: Feel,
+    /// Version 2 `fine`: while this holds, an encoder moves a tenth as far.
+    pub fine: Option<opendj_mapping::Condition>,
 }
 
 /// Lights an LED while a control's value is within `min..=max`, or, in an
@@ -213,6 +215,105 @@ pub struct Output {
     /// The colours are added to the note, sent at full velocity, as on the
     /// Xone K2 (red on the note, amber 36 above, green 72 above).
     pub color_notes: bool,
+    /// Version 2 `show: value`: the light shows the control's value.
+    pub value: Option<ValueLight>,
+}
+
+/// A light showing a control's value (0 to 1) as brightness.
+#[derive(Clone, Debug, PartialEq)]
+pub struct ValueLight {
+    pub kind: ValueKind,
+    pub color: ValueColor,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub enum ValueKind {
+    /// On above half way.
+    Single,
+    /// The value times the light's on value.
+    Dimmable,
+    /// The message with `{r}`, `{g}`, `{b}` (0-127), at value² brightness.
+    Rgb(Vec<RgbPart>),
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum RgbPart {
+    Byte(u8),
+    Red,
+    Green,
+    Blue,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum ValueColor {
+    /// The light's on value.
+    Own,
+    Rgb([u8; 3]),
+    /// The colour of the macro page the control's instrument shows.
+    Page,
+}
+
+impl ValueLight {
+    /// From a light's `light_type`, `rgb_message` and `color` (a colour
+    /// name already looked up in `colors`).
+    pub fn new(kind: &str, message: Option<&str>, color: Option<&str>) -> Option<Self> {
+        let kind = match kind {
+            "rgb" => ValueKind::Rgb(
+                message?
+                    .split_whitespace()
+                    .map(|w| match w {
+                        "{r}" => Some(RgbPart::Red),
+                        "{g}" => Some(RgbPart::Green),
+                        "{b}" => Some(RgbPart::Blue),
+                        w => u8::from_str_radix(w, 16).ok().map(RgbPart::Byte),
+                    })
+                    .collect::<Option<Vec<_>>>()?,
+            ),
+            "dimmable" => ValueKind::Dimmable,
+            _ => ValueKind::Single,
+        };
+        let color = match color {
+            Some("page") => ValueColor::Page,
+            Some(c) => {
+                opendj_mapping::validate::hex_color(c).map_or(ValueColor::Own, ValueColor::Rgb)
+            }
+            None => ValueColor::Own,
+        };
+        Some(Self { kind, color })
+    }
+
+    /// What to send for `value` (0 to 1) on the light at `status`,
+    /// `number`, its on and off values, and the colour of its page.
+    pub fn message(&self, o: &Output, value: f64, page: [u8; 3]) -> Vec<u8> {
+        let v = value.clamp(0.0, 1.0);
+        match &self.kind {
+            ValueKind::Single => {
+                vec![o.status, o.control, if v > 0.5 { o.on } else { o.off }]
+            }
+            ValueKind::Dimmable => {
+                let b = o.off as f64 + (o.on as f64 - o.off as f64) * v;
+                vec![o.status, o.control, b.round().clamp(0.0, 127.0) as u8]
+            }
+            ValueKind::Rgb(parts) => {
+                let rgb = match self.color {
+                    ValueColor::Rgb(c) => c,
+                    ValueColor::Page => page,
+                    ValueColor::Own => crate::macros::PAGE_COLORS[0],
+                };
+                let scale = v * v;
+                let level = |c: u8| (c as f64 / 255.0 * 127.0 * scale).round() as u8;
+                parts
+                    .iter()
+                    .map(|p| match p {
+                        RgbPart::Byte(b) => *b,
+                        RgbPart::Red => level(rgb[0]),
+                        RgbPart::Green => level(rgb[1]),
+                        RgbPart::Blue => level(rgb[2]),
+                    })
+                    .collect()
+            }
+        }
+    }
 }
 
 /// A mapping setting's value, typed as Mixxx hands it to `engine.getSetting`.

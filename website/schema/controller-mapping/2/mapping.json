@@ -214,6 +214,7 @@
         "smooth": { "type": "number", "minimum": 0, "maximum": 0.9, "description": "How much a fader or knob's moves are smoothed." },
         "speed": { "type": "number", "minimum": 0, "description": "An encoder's steps times this; 0 for as sent." },
         "steps": { "type": "boolean" },
+        "fine": { "type": "string", "description": "A condition: while it holds, an encoder moves a tenth as far." },
         "by_position": { "type": "boolean" },
         "off": { "type": "boolean" },
         "remove": { "type": "boolean" },
@@ -256,7 +257,9 @@
         "text": { "type": "string", "description": "On a screen control: \"touched\" (the name and value of the parameter last moved) or fixed words." },
         "pickup": { "type": "boolean", "description": "With text touched: the value reads \"Raise to 64%\" or \"Lower to\" while a knob or fader hasn't caught its parameter." },
         "hold_ms": { "type": "integer", "minimum": 0, "description": "How long touched text stays (1500)." },
-        "resting": { "type": "string", "description": "Words shown once touched text has gone." }
+        "resting": { "type": "string", "description": "Words shown once touched text has gone." },
+        "show": { "const": "value", "description": "The light shows the bound control's value: brightness (value squared on RGB lights) or, on single lights, on above half way." },
+        "color": { "type": "string", "description": "With show: value: #RRGGBB, page (the macro page's colour, RGB lights) or a colour of the light's palette." }
       },
       "additionalProperties": true
     }

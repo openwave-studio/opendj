@@ -657,6 +657,13 @@ impl Host {
             "[Main]" => "[Master]",
             g => g,
         };
+        if let Some(k) = crate::macros::key(&self.registry, group, key) {
+            return Target::Control(
+                self.registry
+                    .get(group, &k)
+                    .unwrap_or_else(|| self.registry.free(group, &k)),
+            );
+        }
         if let Some((g, k)) = self.mixer_knob(group, key) {
             if let Some(h) = self.registry.get(&g, k) {
                 return Target::Control(h);

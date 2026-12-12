@@ -24,6 +24,7 @@ pub mod layout;
 pub mod learn;
 pub mod lift;
 pub mod lights;
+pub mod macros;
 mod manager;
 pub mod mapping;
 pub mod modifiers;

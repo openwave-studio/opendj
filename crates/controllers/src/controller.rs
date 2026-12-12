@@ -43,6 +43,8 @@ pub struct Controller {
     /// The deck 3 and 4 switches and deck shift as the outputs last
     /// resolved them.
     layers: crate::host::RouteState,
+    /// The instruments' macro pages as the outputs last resolved them.
+    pages: Vec<usize>,
     /// openDJ mappings: openDJscript rows and lights.
     rows: ScriptRows,
     /// HID: the last input report, to skip repeats.
@@ -85,6 +87,9 @@ impl Io for NoDevice {
 const RESEND_AFTER: Duration = Duration::from_millis(1500);
 
 /// Mixxx's `computeValue`: applies a binding's options to a 7-bit value.
+/// How far an encoder moves while a row's `fine` holds.
+const FINE: f64 = 0.1;
+
 fn compute_value(options: Options, prev: f64, value: f64) -> f64 {
     if options.is_empty() {
         return value;
@@ -320,6 +325,7 @@ impl Controller {
             resend_at: Some(Instant::now() + RESEND_AFTER),
             debug: std::env::var_os("OPENDJ_MIDI_DEBUG").is_some(),
             layers: ([false; 2], 0, 0),
+            pages: Vec::new(),
             rows,
             repeats: Repeats::default(),
             kind: own_kind,
@@ -503,6 +509,26 @@ impl Controller {
         if !self.rows.input_holds(&registry, input) {
             return;
         }
+        // `fine` holds: an encoder moves a tenth as far.
+        let fine_now = input
+            .fine
+            .as_ref()
+            .is_some_and(|c| !is_absolute(input.options) && self.rows.holds(&registry, c));
+        let fine_input;
+        let input = match &input.fine {
+            Some(_) if fine_now => {
+                let mut i = input.clone();
+                let speed = if i.feel.speed > 0.0 {
+                    i.feel.speed
+                } else {
+                    1.0
+                };
+                i.feel.speed = speed * FINE;
+                fine_input = i;
+                &fine_input
+            }
+            _ => input,
+        };
         if input.action.is_some() {
             // The LSB of a 14-bit pair only refines the MSB's value.
             if input.options.has(Options::FOURTEEN_BIT_LSB) {
@@ -512,10 +538,15 @@ impl Controller {
                 (((value as u32) << 7) | control as u32) as f64 / 16383.0
             } else if input.options.has(Options::SELECT_KNOB) {
                 // A relative encoder's clicks, 127 being one to the left.
-                if value >= 64 {
+                let clicks = if value >= 64 {
                     value as f64 - 128.0
                 } else {
                     value as f64
+                };
+                if fine_now {
+                    clicks * FINE
+                } else {
+                    clicks
                 }
             } else {
                 value as f64 / 127.0
@@ -705,15 +736,23 @@ impl Controller {
         {
             let registry = self.host.borrow().registry.clone();
             let mut sent = Vec::new();
-            self.rows.poll(&registry, now, &mut sent);
+            {
+                let h = self.host.borrow();
+                let resolve = |g: &str, k: &str| match h.resolve(g, k) {
+                    Target::Control(c) | Target::Sub(c, _) => c,
+                };
+                self.rows.poll(&registry, &resolve, now, &mut sent);
+            }
             self.host.borrow_mut().sent.extend(sent);
         }
         let mut h = self.host.borrow_mut();
-        // A side switched decks, or the instrument the device follows
-        // moved: the LEDs follow the other deck.
+        // A side switched decks, the instrument the device follows moved,
+        // or an instrument turned to another macro page: the LEDs follow.
         let layers = h.route_state();
-        if layers != self.layers {
+        let pages = crate::macros::pages(&h.registry);
+        if layers != self.layers || pages != self.pages {
             self.layers = layers;
+            self.pages = pages;
             h.layers_moved();
             for o in &mut self.outputs {
                 o.control = match h.resolve(&o.output.group, &o.output.key) {
@@ -766,10 +805,18 @@ impl Controller {
         }
         let touched = self.touched.as_ref().map(|(group, key, at)| {
             let h = self.host.borrow();
-            let p = h.resolve(group, key).parameter();
+            let t = h.resolve(group, key);
+            let p = t.parameter();
+            // Named by what it moves now: a macro knob by its parameter.
+            let (g, k) = match &t {
+                Target::Control(c) if crate::macros::split(key).is_some() => {
+                    (c.key().group.as_str(), c.key().item.as_str())
+                }
+                _ => (group.as_str(), key.as_str()),
+            };
             (
-                crate::screen::name_of(group, key),
-                crate::screen::value_of(group, key, p),
+                crate::screen::name_of(g, k),
+                crate::screen::value_of(g, k, p),
                 *at,
                 h.pickup_hint(group, key),
             )

@@ -16,7 +16,7 @@ A light row for a screen has `text` instead of `bind`/`script`:
 
 ## Macro controls
 
-Today `[InstrumentN],parameter1..32` and `knob_page` exist, and Map Macros keeps the picked parameters per plugin. The new `macro1..8` are aliases resolved on each page change: `macroK` → the parameter at page×8+K of the macro list. They also carry `macroK_name`, `macroK_text` and `macroK_steps`, plus `macro_page_color` (RGB). Aliases keep soft takeover working, because the alias moves and the takeover state resets on a page change.
+Today `[InstrumentN],parameter1..32` and `knob_page` exist, and Map Macros keeps the picked parameters per plugin. The new `macro1..8` are aliases the controller resolves when it reads them: `macroK` → `parameter{page×8+K}`. They are not engine controls, so the engine and app need no change. Names and value text are the parameter's (`parameterN_name`, `parameterN_text`). Page colours are a fixed list of eight (page 1 Electric Lilac). Aliases keep soft takeover working, because the alias moves and the takeover state moves with it on a page change; bound lights are resolved again then too.
 
 Stepped parameters (`macroK_steps` > 0) count encoder clicks: 4 clicks per step. `fine` on a row (`"fine": "shift"`, a condition) divides moves by 10.
 
