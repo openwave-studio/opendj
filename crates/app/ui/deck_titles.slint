@@ -457,7 +457,7 @@ export component InstrumentTitle inherits Rectangle {
     // the first slot takes one.
     property <bool> guitar: inst == 0 && GuitarUi.playing();
     property <float> latency: Controls.value(Controls.resolve(InstrumentsUi.group-of(inst), "guitar_latency"), Controls.tick);
-    property <string> name: guitar ? "Guitar" : hardware ? HardwareUi.name : instrument > 0 && instrument <= EffectList.instruments.length ? EffectList.instruments[instrument - 1] : "Instrument";
+    property <string> name: guitar ? "Guitar" : hardware ? HardwareUi.name : InstrumentsUi.name-of(inst);
     property <string> preset: PresetUi.name(deck);
     // Its knobs moved since it was loaded or saved.
     property <bool> changed: PresetUi.is-changed(deck);
@@ -937,7 +937,8 @@ export component InstrumentTitle inherits Rectangle {
         height: 196px;
         GuitarSetup { }
     }
-    if root.ready && !root.hardware && !root.guitar: HorizontalLayout {
+    // Not yet for a Session track's instrument (its presets come later).
+    if root.ready && !root.hardware && !root.guitar && root.inst < 4: HorizontalLayout {
         // The name box centred, the heart beside it.
         x: (root.width - root.box) / 2;
         height: root.height;

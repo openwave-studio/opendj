@@ -10,7 +10,7 @@ import { Controls, HoverTip, SyncButton, TipWatch } from "controls.slint";
 import { TourMark } from "tourmark.slint";
 import { RemixPanel } from "remix.slint";
 import { GuitarUi, InstrumentsUi } from "instruments.slint";
-import { SessionTrackFace, SessionUi } from "session.slint";
+import { SessionUi } from "session.slint";
 import { GrooveBox } from "deck_groove.slint";
 import { Header } from "deck_header.slint";
 import { GuitarRack, InstrumentRack, LivePanel } from "deck_instrument.slint";
@@ -200,12 +200,13 @@ export component Deck inherits Rectangle {
     }
     property <int> live: info.loaded || groove || looper || remix ? 0 : InstrumentsUi.live(deck);
     property <bool> mixer: live == InstrumentsUi.mixer-live;
+    // A Session track it plays on its own, with the Session open: its
+    // instrument shows on the same face as an instrument slot's.
+    property <bool> session-face: live == InstrumentsUi.session-track-live && deck < SessionUi.deck-faces.length && SessionUi.deck-faces[deck].track >= 0;
     // The instrument slot the deck shows (0 for `[Instrument1]`), -1 none.
-    property <int> inst: InstrumentsUi.slot-of(live);
+    property <int> inst: session-face ? InstrumentsUi.session-slot(deck) : InstrumentsUi.slot-of(live);
     property <bool> plugin: inst >= 0;
     property <bool> plugin-ready: plugin && Controls.value(Controls.resolve(InstrumentsUi.group-of(inst), "input_configured"), Controls.tick) > 0;
-    // A Session track it plays on its own, with the Session open.
-    property <bool> session-face: live == InstrumentsUi.session-track-live && deck < SessionUi.deck-faces.length && SessionUi.deck-faces[deck].track >= 0;
     // The Mixer deck shows the instrument's panel instead of its strips.
     property <bool> mixer-keys: mixer && InstrumentsUi.mixer-view == 1 && InstrumentsUi.in-mixer("[Instrument1]", Controls.tick);
     // Or its Groove Box's panel, while a channel plays it.
@@ -263,10 +264,7 @@ export component Deck inherits Rectangle {
             property <bool> params: InstrumentsUi.panel-open && InstrumentsUi.panel-slot == root.inst;
             if plugin && plugin-ready && !(inst == 0 && GuitarUi.playing()) && !params: InstrumentRack { inst: root.inst; x: 6px; y: 6px; width: parent.width - 12px; height: parent.height - 12px; group: group; }
             if plugin && plugin-ready && !(inst == 0 && GuitarUi.playing()) && params: DeckParams { inst: root.inst; tint: StripColors.palette(InstrumentsUi.color-index(root.inst)); x: 6px; y: 6px; width: parent.width - 12px; height: parent.height - 12px; }
-            // A Session track on its own: its chain and the picked device's
-            // knobs, like an instrument deck.
-            if session-face: SessionTrackFace { x: 6px; y: 6px; width: parent.width - 12px; height: parent.height - 12px; deck: deck; short: parent.height < 232px; tiny: parent.height < 182px; }
-            if live > 0 && !mixer-groove-shown && !(plugin && plugin-ready) && !session-face: LivePanel { x: mixer ? 4px : 8px; y: mixer ? 4px : 8px; width: parent.width - (mixer ? 8px : 16px); height: parent.height - (mixer ? 8px : 16px); live: mixer-keys ? 3 : live; titled: plugin; group: group; tint: tint; }
+            if live > 0 && !mixer-groove-shown && !(plugin && plugin-ready): LivePanel { x: mixer ? 4px : 8px; y: mixer ? 4px : 8px; width: parent.width - (mixer ? 8px : 16px); height: parent.height - (mixer ? 8px : 16px); live: mixer-keys ? 3 : live; titled: plugin; group: group; tint: tint; }
             // The flush deck: the tempo column, the pad block and the bar
             // under both, edge to edge with 1px lines; the jog with Play
             // and CUE in its own section beside the mixer. 2-Deck always

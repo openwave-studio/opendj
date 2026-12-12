@@ -1432,6 +1432,8 @@ pub(crate) struct EffectRack {
     legacy: LegacyFlanger,
     /// Each instrument's own state, `[Instrument1]` first.
     instruments: Vec<InstrumentSlot>,
+    /// Each deck's scope while it plays a Session track.
+    session_scopes: [SessionScope; crate::NUM_DECKS],
     /// Host time (µs) the buffer being worked out is heard.
     heard_at: i64,
 }
@@ -1547,26 +1549,90 @@ impl InstrumentSlot {
 
     /// Adds `buf` to the scope.
     fn scope_from(&mut self, buf: &[[f32; 2]], rate: f32) {
-        self.view.rate.store(rate.to_bits(), Ordering::Relaxed);
-        for s in buf {
-            self.scope_ring[self.scope_pos] = 0.5 * (s[0] + s[1]);
-            self.scope_pos = (self.scope_pos + 1) % WAVE_SAMPLES;
+        fill_scope(
+            &self.view,
+            &mut self.scope_ring,
+            &mut self.scope_pos,
+            buf,
+            rate,
+        );
+    }
+}
+
+/// Adds `buf` to `view`'s scope, through the ring of its last samples.
+fn fill_scope(
+    view: &InstrumentView,
+    ring: &mut [f32],
+    pos: &mut usize,
+    buf: &[[f32; 2]],
+    rate: f32,
+) {
+    view.rate.store(rate.to_bits(), Ordering::Relaxed);
+    for s in buf {
+        ring[*pos] = 0.5 * (s[0] + s[1]);
+        *pos = (*pos + 1) % WAVE_SAMPLES;
+    }
+    let per = SCOPE_SAMPLES / SCOPE_BINS;
+    for b in 0..SCOPE_BINS {
+        let (mut lo, mut hi) = (f32::MAX, f32::MIN);
+        for k in 0..per {
+            let at = *pos + WAVE_SAMPLES - SCOPE_SAMPLES + b * per + k;
+            let v = ring[at % WAVE_SAMPLES];
+            lo = lo.min(v);
+            hi = hi.max(v);
         }
-        let per = SCOPE_SAMPLES / SCOPE_BINS;
-        for b in 0..SCOPE_BINS {
-            let (mut lo, mut hi) = (f32::MAX, f32::MIN);
-            for k in 0..per {
-                let at = self.scope_pos + WAVE_SAMPLES - SCOPE_SAMPLES + b * per + k;
-                let v = self.scope_ring[at % WAVE_SAMPLES];
-                lo = lo.min(v);
-                hi = hi.max(v);
+        view.scope[2 * b].store(lo.to_bits(), Ordering::Relaxed);
+        view.scope[2 * b + 1].store(hi.to_bits(), Ordering::Relaxed);
+    }
+    for (i, v) in view.wave.iter().enumerate() {
+        let x = ring[(*pos + i) % WAVE_SAMPLES];
+        v.store(x.to_bits(), Ordering::Relaxed);
+    }
+}
+
+/// What a deck playing one Session track shows in its instrument face's
+/// scope: the track's sound as it comes in (PRE) or after the deck's
+/// effects (POST), as an instrument slot's.
+pub(crate) struct SessionScope {
+    view: Arc<InstrumentView>,
+    ring: Vec<f32>,
+    pos: usize,
+    clear: bool,
+}
+
+impl Default for SessionScope {
+    fn default() -> Self {
+        Self {
+            view: Arc::default(),
+            ring: vec![0.0; WAVE_SAMPLES],
+            pos: 0,
+            clear: true,
+        }
+    }
+}
+
+impl SessionScope {
+    pub(crate) fn view(&self) -> Arc<InstrumentView> {
+        self.view.clone()
+    }
+
+    /// The deck's sound before (`after_fx` false) or after its effects:
+    /// taken when that is what the scope follows.
+    pub(crate) fn feed(&mut self, buf: &[[f32; 2]], rate: f32, after_fx: bool) {
+        if self.view.post() == after_fx {
+            self.clear = false;
+            fill_scope(&self.view, &mut self.ring, &mut self.pos, buf, rate);
+        }
+    }
+
+    /// The deck plays no Session track: the scope goes flat.
+    pub(crate) fn clear(&mut self) {
+        if !self.clear {
+            self.clear = true;
+            self.ring.fill(0.0);
+            for v in self.view.scope.iter().chain(self.view.wave.iter()) {
+                v.store(0, Ordering::Relaxed);
             }
-            self.view.scope[2 * b].store(lo.to_bits(), Ordering::Relaxed);
-            self.view.scope[2 * b + 1].store(hi.to_bits(), Ordering::Relaxed);
-        }
-        for (i, v) in self.view.wave.iter().enumerate() {
-            let x = self.scope_ring[(self.scope_pos + i) % WAVE_SAMPLES];
-            v.store(x.to_bits(), Ordering::Relaxed);
         }
     }
 }
@@ -1945,6 +2011,7 @@ impl EffectRack {
             instruments: (0..crate::inputs::NUM_INSTRUMENTS)
                 .map(|n| InstrumentSlot::new(reg, n))
                 .collect(),
+            session_scopes: Default::default(),
             heard_at: 0,
         }
     }
@@ -1952,6 +2019,21 @@ impl EffectRack {
     /// What instrument `n` plays, for its deck to show.
     pub(crate) fn instrument_view(&self, n: usize) -> Arc<InstrumentView> {
         self.instruments[n].view.clone()
+    }
+
+    /// What deck `d` shows in its scope while it plays a Session track.
+    pub(crate) fn session_view(&self, d: usize) -> Arc<InstrumentView> {
+        self.session_scopes[d].view()
+    }
+
+    /// Deck `d`'s sound, before (`after_fx` false) or after its effects,
+    /// for its scope while it plays a Session track; `None`: it plays none.
+    pub(crate) fn show_session_deck(&mut self, d: usize, buf: Option<&[[f32; 2]]>, after_fx: bool) {
+        let rate = self.sample_rate;
+        match buf {
+            Some(buf) => self.session_scopes[d].feed(buf, rate, after_fx),
+            None => self.session_scopes[d].clear(),
+        }
     }
 
     /// Shows the deck playing instrument `n` after its effects in its

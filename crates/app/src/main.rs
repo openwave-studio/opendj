@@ -1479,9 +1479,13 @@ fn run(graphics: Rc<graphics::Choice>) -> Result<(), Box<dyn std::error::Error>>
             scope: instrument_scope::Scope,
         }
         let weak = app.as_weak();
-        let mut shown: Vec<Shown> = (0..instrument_slots::SLOTS)
-            .map(|n| Shown {
-                view: engine.instrument_view(n),
+        // The instrument slots, then each deck's Session track face.
+        let views = (0..instrument_slots::SLOTS)
+            .map(|n| engine.instrument_view(n))
+            .chain((0..opendj_engine::NUM_DECKS).map(|d| engine.session_view(d)));
+        let mut shown: Vec<Shown> = views
+            .map(|view| Shown {
+                view,
                 held: u128::MAX,
                 quiet: false,
                 choice: (false, false, instrument_scope::Style::Smooth),
