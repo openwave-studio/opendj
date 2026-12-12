@@ -1264,7 +1264,7 @@ export component TrackList inherits Rectangle {
                             Text {
                                 min-width: self.preferred-width;
                                 text: c < r.cells.length ? r.cells[c] : "";
-                                color: selected ? Theme.on-row-selection : r.played != "" ? Theme.text-dim : r.key-match ? Theme.lilac-text : Theme.text;
+                                color: selected ? Theme.on-row-selection : r.played != "" ? Theme.text-dim : Theme.list-key-color(r.key-wheel, r.key-match);
                                 font-size: 15px * ListText.scale;
                                 vertical-alignment: center;
                             }

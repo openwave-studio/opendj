@@ -233,6 +233,8 @@ impl Browser {
             b.borrow_mut().restore_streams();
         }
         app.global::<KeyNotation>().set_camelot(b.borrow().camelot);
+        app.global::<crate::Theme>()
+            .set_key_colors(i32::from(crate::settings::key_colors()));
         {
             let ui = app.global::<StoreUi>();
             ui.set_streaming(STREAMING_ENABLED);
