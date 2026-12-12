@@ -37,7 +37,7 @@ use crate::preview::{Preview, PreviewInput};
 use crate::recorder::{self, Feed, RecordTap};
 use crate::room_eq::{RoomEq, RoomEqControls};
 use crate::sampler::{SamplerInput, Samplers};
-use crate::stems::{Stems, MAX_STEMS};
+use crate::stems::{Stems, HIHAT_STEM, MAX_STEMS};
 use crate::tap_tempo::{tap_time, TapTempo};
 use crate::track::{Audio, MarkerKind, Track};
 use crate::vinyl::{DeckState, Decoder, Follow, Vinyl, CUEING_CUE};
@@ -2780,18 +2780,25 @@ impl Engine {
                 .prepare(d.c.stem_fx.get(), beat, d.c.stem_fx_beats.get());
             let capture = d.stem_fx.capture_seconds(beat);
             let mut send_to = [0.0f32; MAX_STEMS];
-            let stem_gains = stems.map(|_| {
+            let stem_gains = stems.map(|s| {
+                // Separated drums play as kick (stem 1) and hi-hats (stem
+                // 5), but stem 1 is Drums to the pads, the Stems bar and
+                // controllers: muting it, or echoing it out, takes the
+                // hi-hats with it. Stem 5 still mutes the hi-hats alone,
+                // and each keeps its own level for the mixer's knobs.
+                let drums = s.drums_split().then(|| &d.c.stems[0]);
                 let to = std::array::from_fn(|k| {
                     let c = &d.c.stems[k];
-                    let fx = c.fx.get_bool();
+                    let with_drums = drums.filter(|_| k == HIHAT_STEM);
+                    let fx = c.fx.get_bool() || with_drums.is_some_and(|c| c.fx.get_bool());
+                    let mute = c.mute.get_bool() || with_drums.is_some_and(|c| c.mute.get_bool());
                     if !fx {
                         d.stem_fed[k] = 0.0;
                     }
                     // Muted with its effect just switched on (an echo out
                     // in one press): it plays on until the echo holds it.
-                    let held =
-                        c.mute.get_bool() && fx && !d.stem_muted[k] && d.stem_fed[k] < capture;
-                    let muted = c.mute.get_bool() && !held;
+                    let held = mute && fx && !d.stem_muted[k] && d.stem_fed[k] < capture;
+                    let muted = mute && !held;
                     d.stem_muted[k] = muted;
                     let gain = if muted { 0.0 } else { c.volume.get() as f32 };
                     if fx && gain > 0.0 {
