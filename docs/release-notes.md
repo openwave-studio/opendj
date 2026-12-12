@@ -55,7 +55,6 @@ openDJ 0.9.8 is another test release on the way to 1.0. Skins change openDJ's co
 - **Import options per app**: the Import tab lists the imports you set up; **Add import…** opens a page per app to choose which parts come in (tracks, hot cues, memory cues, loops, grids, phrases, colors, ratings and plays) and whether it keeps in sync or imports once.
 - **Imported grids**: only grids locked in Mixxx come in locked. Track menu › Grid › **Use openDJ's Grid** analyses afresh, editing a grid unlocks it, and grids can move by half a beat.
 - **Better beat grids**: grids no longer land half a beat off the kick, a steady kick stays one steady tempo, a slowly drifting track gets one BPM, and bar 1 follows section changes.
-- **Tracks with no steady beat** (ambient, rubato, spoken word) are marked "no beat": a faint grid, no BPM or SYNC, `is:nobeat` in search, and a Grid switch in the track's right-click menu to change it.
 - **Side panel tabs**: Queue (was Automix), Lists, Info and Tags, plus Match, Tonight, Notes, Requests and Lyrics from the + chooser.
 - **Drop tracks on a folder** in the library tree to make a new playlist (or crate) there. Deleting a folder asks again.
 - **Info › Look up online** shows each step as it runs, and says when an AcoustID key is refused.
