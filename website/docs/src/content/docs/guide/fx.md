@@ -79,6 +79,10 @@ that deck.
 | Rhythm | Cuts the beat into slices and replays some from a little earlier, for a new rhythm |
 | Solo | Plays only the bands chosen in Band, muting the rest |
 | Resonator | The music strikes a bank of tuned metal and string resonances that ring on in the track's key. Structure goes from string-like to bell-like, Brightness opens the overtones, Decay sets how long it rings |
+| Stretch | Slows the music down on the beat, then snaps back to it at the next cycle. Stretch sets how slow (down to a quarter); Repitch makes it slow like a tape, with the pitch dropping |
+| Shepard | An endless filter sweep that seems to rise (or fall) for ever, for build-ups. Rate is how long each octave takes; Resonance narrows the bands |
+| Reverse Echo | An echo whose repeats play backwards, swelling into the beat |
+| Multi Tap | Repeats on every quarter of its time, thrown left and right, then the whole pattern repeats |
 
 ## Release
 

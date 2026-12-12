@@ -144,6 +144,11 @@ fn observe(
             let state = c.script_state();
             let deadline = c.next_deadline();
             c.take_reads();
+            // A note the script routes onto another acts as that one: its
+            // row is never what answers it, so it isn't lifted.
+            if c.routed_note(s, n) != n {
+                plain = false;
+            }
             c.receive(&[s, n, v]);
             c.take_output();
             let reads = c.take_reads();

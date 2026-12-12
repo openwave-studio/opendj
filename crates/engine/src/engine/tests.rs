@@ -2862,8 +2862,11 @@ fn super1_moves_metas_and_selector_cycles_effects() {
     run(&mut engine, 0.01);
     slot(1, "effect_selector").set(-1.0);
     run(&mut engine, 0.01);
-    // Back past the first effect to the last: Roll.
-    assert_eq!(crate::effect_name(slot(1, "loaded_effect").get()), "Roll");
+    // Back past the first effect to the last: Stretch.
+    assert_eq!(
+        crate::effect_name(slot(1, "loaded_effect").get()),
+        "Stretch"
+    );
     slot(1, "next_effect").set_bool(true);
     run(&mut engine, 0.01);
     assert_eq!(crate::effect_name(slot(1, "loaded_effect").get()), "Echo");
