@@ -94,7 +94,7 @@ component ParamKnob inherits Rectangle {
     if index < count: TouchArea {
         pointer-event(e) => {
             if e.kind == PointerEventKind.down && e.button == PointerEventButton.right {
-                picker.show();
+                if root.inst < 4 { picker.show(); }
             }
         }
     }
@@ -106,7 +106,7 @@ component ParamKnob inherits Rectangle {
         size: root.knob-size;
         look: root.rack ? 4 : 0;
         arc-color: root.tint;
-        right-clicked => { picker.show(); }
+        right-clicked => { if root.inst < 4 { picker.show(); } }
         // Its value in a callout beside it while hovered or turned (by
         // mouse or controller), and for a second after.
         property <float> value: Controls.parameter(Controls.resolve(self.group, self.key), Controls.tick);
@@ -166,7 +166,7 @@ component ParamKnob inherits Rectangle {
         name-ta := TouchArea {
             pointer-event(e) => {
                 if e.kind == PointerEventKind.down && e.button == PointerEventButton.right {
-                    picker.show();
+                    if root.inst < 4 { picker.show(); }
                 }
             }
         }
@@ -2173,7 +2173,8 @@ export component InstrumentRack inherits Rectangle {
     in property <string> group;
     property <color> hue: StripColors.palette(InstrumentsUi.color-index(inst));
     // PLAY (0) or SEQ (2), as ☰ › Play with used to pick.
-    property <bool> steps: InstrumentsUi.keyboard-size != 0;
+    // A Session track's face has no SEQ (its notes come from the Session).
+    property <bool> steps: InstrumentsUi.keyboard-size != 0 && inst < 4;
     property <int> count: Controls.value(Controls.resolve(ig, "num_parameters"), Controls.tick);
     property <int> pages: max(1, ceil(count / 8));
     property <int> shown: 1;
@@ -2225,7 +2226,7 @@ export component InstrumentRack inherits Rectangle {
                 width: root.side;
                 spacing: 4px;
                 alignment: start;
-                RackViewSwitch { width: parent.width; }
+                if root.inst < 4: RackViewSwitch { width: parent.width; }
                 if !root.steps && root.count > 8: KnobPageStepper { inst: root.inst;
                     width: parent.width;
                     pages: root.pages;
@@ -2629,11 +2630,13 @@ export component LiveStrip inherits Rectangle {
         if root.instrumental: HorizontalLayout {
             spacing: 8px;
             InstrumentScope { inst: root.inst; tint: tint; width: 128px; height: 32px; }
-            VerticalLayout {
+            // A Session track's built-in instrument has no window, and its
+            // notes come from the Session (no SEQ).
+            if root.slot < 0 || InstrumentsUi.has-window(root.inst): VerticalLayout {
                 alignment: center;
                 ControlButton { group: ig; key: "show_editor"; text: "OPEN"; tint: Theme.accent; height: 20px; font-size: 10px; outline-when-lit: true; }
             }
-            VerticalLayout {
+            if root.slot < 0: VerticalLayout {
                 alignment: center;
                 SeqMini { inst: root.inst; tint: root.tint; }
             }
