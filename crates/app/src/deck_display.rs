@@ -194,6 +194,9 @@ impl Decks {
         DeckInfo {
             loaded: true,
             title: t.title.clone().into(),
+            streamed: t
+                .protection()
+                .map_or_else(Default::default, |p| p.service.as_str().into()),
             artist: t.artist.clone().into(),
             initials: initials.into(),
             // Filled in by the caller, which keeps the decoded images.
