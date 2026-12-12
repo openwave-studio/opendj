@@ -457,7 +457,7 @@ fn fields_of(t: &Track, camelot: bool, file_manager: &str, more: bool) -> Vec<In
     }
     out.extend(
         [
-            text("grouping", &names.grouping.to_uppercase(), &t.info.grouping),
+            text("grouping", "GROUPING", &t.info.grouping),
             text("comment", "COMMENT", &t.info.comment),
         ]
         .map(|f| on(TAGS_TAB, f)),
