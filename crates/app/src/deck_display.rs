@@ -64,6 +64,13 @@ pub(crate) struct DeckHandles {
     pub(crate) beatloop_size: ControlHandle,
     /// The gain knob, which sizes the waveforms when Size follows gain is on.
     pub(crate) pregain: ControlHandle,
+    /// The EQ's low, mid and high knobs and kills, which shape the large
+    /// waveform when Follow EQ is on.
+    pub(crate) eq: [ControlHandle; 3],
+    pub(crate) eq_kill: [ControlHandle; 3],
+    /// `[Master],external_mixer`: an outside mixer mixes, so the EQ knobs
+    /// change nothing heard.
+    pub(crate) external_mixer: ControlHandle,
     /// Grid edit mode (the pencil) and the grid lock: an unlocked grid in
     /// edit mode is drawn louder.
     pub(crate) beats_edit: ControlHandle,
@@ -102,6 +109,11 @@ impl Decks {
                 reg.get(&g, k)
                     .unwrap_or_else(|| panic!("missing control {g},{k}"))
             };
+            let eqg = opendj_engine::eq_group(d);
+            let eq_control = |k: &str| {
+                reg.get(&eqg, k)
+                    .unwrap_or_else(|| panic!("missing control {eqg},{k}"))
+            };
             DeckHandles {
                 play: c("play"),
                 live_input: c("live_input"),
@@ -125,6 +137,11 @@ impl Decks {
                 slip_position: c("slip_position"),
                 beatloop_size: c("beatloop_size"),
                 pregain: c("pregain"),
+                eq: [1, 2, 3].map(|n| eq_control(&format!("parameter{n}"))),
+                eq_kill: [1, 2, 3].map(|n| eq_control(&format!("button_parameter{n}"))),
+                external_mixer: reg
+                    .get("[Master]", "external_mixer")
+                    .expect("external mixer control"),
                 beats_edit: c("beats_edit"),
                 bpmlock: c("bpmlock"),
                 pitch: c("pitch"),
@@ -910,6 +927,12 @@ impl Gpu {
             if window.is_none() {
                 self.scrolling[d].set_lanes(None);
             }
+            // Follow EQ: the large waveform loses what the EQ turns down.
+            self.scrolling[d].set_eq(wave_look::eq_gains(
+                h.eq.each_ref().map(|c| c.get()),
+                h.eq_kill.each_ref().map(|c| c.get_bool()),
+                h.external_mixer.get_bool(),
+            ));
             if let Some(w) = window {
                 // An earlier track's audio is no use to a live deck.
                 self.samples[d] = None;

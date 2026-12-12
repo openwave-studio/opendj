@@ -85,6 +85,13 @@ Under them, each row's choices sit side by side, one click each:
   is the same switch as **Settings › Appearance › Phrases**.
 - **Lyrics**: a switch for the track's timed lyrics in cyan along the
   bottom of the large waveforms (on at first).
+- **EQ**: a switch (off at first) that makes each deck's large waveform
+  follow its EQ knobs and kill buttons. Turning a knob down shrinks its
+  band in the waveform, and turning it up makes the band grow; a kill
+  takes the band out. A faint grey outline keeps the waveform's full
+  shape behind, so you can see where the bass comes back. The overview
+  keeps the whole track. With an outside mixer, the waveforms stay as
+  they are.
 
 On a grid whose tempo moves (Flexible, or with tempo sections), the large
 waveforms show the BPM where it changes.
