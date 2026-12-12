@@ -1,0 +1,216 @@
+//! The splash screen (ui/splash.slint): the openDJ logo on a wave-contour
+//! background, shown from the moment the graphics are picked until the
+//! main window is up. Its status line names the step openDJ is on
+//! (audio, library, window, plugins, controllers) and a line along its
+//! bottom edge fills as they go by. Settings › Appearance › Theme turns it
+//! off; it is on by default.
+//!
+//! Startup runs on the main thread before Slint's event loop, so nothing
+//! would draw between steps. [`Splash::step`] runs the event loop just
+//! long enough for the splash to draw the new step (one frame, at most
+//! [`PAINT_WAIT`]), then hands back to startup.
+
+use std::cell::Cell;
+use std::rc::Rc;
+use std::time::Duration;
+
+use slint::winit_030::winit::dpi::PhysicalPosition;
+use slint::winit_030::WinitWindowAccessor;
+use slint::{ComponentHandle, Timer, TimerMode};
+
+use crate::settings;
+use crate::SplashWindow;
+
+/// The setting: show the splash screen at start (default on).
+pub const KEY: &str = "splash_screen";
+
+/// The longest one step waits for the splash to draw, so a window that
+/// never draws (hidden, or on a screen that's off) can't hold startup up.
+const PAINT_WAIT: Duration = Duration::from_millis(150);
+
+/// Whether the splash screen shows at start.
+pub fn enabled() -> bool {
+    settings::flag(KEY, true)
+}
+
+/// The version shown and its badge, from the Cargo version and the build:
+/// "0.9.8-dev" from a nightly is "0.9.8" with Nightly, from a plain build
+/// with Dev; a release shows its number alone, or with Lite in openDJ Lite.
+fn version_and_badge(version: &str, nightly: bool, lite: bool) -> (String, &'static str) {
+    let (number, pre) = version.split_once('-').unwrap_or((version, ""));
+    let badge = if nightly {
+        "Nightly"
+    } else if !pre.is_empty() {
+        "Dev"
+    } else if lite {
+        "Lite"
+    } else {
+        ""
+    };
+    (number.to_string(), badge)
+}
+
+/// The splash window while it shows.
+pub struct Splash {
+    window: SplashWindow,
+    /// Set while [`Splash::step`] waits for a frame: the first of the frame
+    /// and the timeout to see it ends the wait, and only that one, so no
+    /// stray quit is left for the main window's event loop.
+    waiting: Rc<Cell<bool>>,
+    timeout: Timer,
+}
+
+impl Splash {
+    /// Opens the splash screen, unless it is turned off or can't open.
+    pub fn open() -> Option<Self> {
+        if !enabled() {
+            return None;
+        }
+        let window = SplashWindow::new()
+            .map_err(|e| eprintln!("splash screen: {e}"))
+            .ok()?;
+        let (version, badge) = version_and_badge(
+            env!("CARGO_PKG_VERSION"),
+            option_env!("OPENDJ_NIGHTLY") == Some("true"),
+            crate::edition::LITE,
+        );
+        window.set_version(version.into());
+        window.set_badge(badge.into());
+        let waiting = Rc::new(Cell::new(false));
+        {
+            let waiting = waiting.clone();
+            let notifier = window.window().set_rendering_notifier(move |state, _| {
+                if matches!(state, slint::RenderingState::AfterRendering) && waiting.replace(false)
+                {
+                    let _ = slint::quit_event_loop();
+                }
+            });
+            if let Err(e) = notifier {
+                eprintln!("splash screen: {e:?}");
+            }
+        }
+        window
+            .show()
+            .map_err(|e| eprintln!("splash screen: {e}"))
+            .ok()?;
+        center(&window);
+        Some(Splash {
+            window,
+            waiting,
+            timeout: Timer::default(),
+        })
+    }
+
+    /// Shows the step openDJ is starting on, with `detail` (what it found,
+    /// or "" for none) after it, and the bottom line filled to `progress`
+    /// (0 to 1); returns once the splash has drawn it.
+    pub fn step(&self, status: &str, detail: &str, progress: f32) {
+        self.window.set_status(status.into());
+        self.window.set_detail(detail.into());
+        self.window.set_progress(progress);
+        self.window.window().request_redraw();
+        self.waiting.set(true);
+        let waiting = self.waiting.clone();
+        self.timeout
+            .start(TimerMode::SingleShot, PAINT_WAIT, move || {
+                if waiting.replace(false) {
+                    let _ = slint::quit_event_loop();
+                }
+            });
+        if let Err(e) = slint::run_event_loop() {
+            eprintln!("splash screen: {e}");
+        }
+        self.waiting.set(false);
+        self.timeout.stop();
+    }
+
+    /// Closes the splash `delay` after the main window's event loop starts,
+    /// so the main window has drawn by then. Keep the timer returned until
+    /// it has fired.
+    pub fn close_after(self, delay: Duration) -> Timer {
+        self.window.set_progress(1.0);
+        let timer = Timer::default();
+        let mut splash = Some(self);
+        timer.start(TimerMode::SingleShot, delay, move || {
+            if let Some(s) = splash.take() {
+                let _ = s.window.hide();
+            }
+        });
+        timer
+    }
+}
+
+/// [`Splash::step`] on the splash, if it shows.
+pub fn step(splash: &Option<Splash>, status: &str, detail: &str, progress: f32) {
+    if let Some(s) = splash {
+        s.step(status, detail, progress);
+    }
+}
+
+/// "12,431 tracks", "1 track".
+pub fn tracks(n: usize) -> String {
+    let digits = n.to_string();
+    let mut grouped = String::new();
+    for (i, c) in digits.chars().enumerate() {
+        if i > 0 && (digits.len() - i) % 3 == 0 {
+            grouped.push(',');
+        }
+        grouped.push(c);
+    }
+    format!("{grouped} {}", if n == 1 { "track" } else { "tracks" })
+}
+
+/// Puts the splash in the middle of the screen it opened on.
+fn center(window: &SplashWindow) {
+    window.window().with_winit_window(|w| {
+        let Some(screen) = w.current_monitor().or_else(|| w.primary_monitor()) else {
+            return;
+        };
+        let (at, size, own) = (screen.position(), screen.size(), w.outer_size());
+        w.set_outer_position(PhysicalPosition::new(
+            at.x + (size.width as i32 - own.width as i32) / 2,
+            at.y + (size.height as i32 - own.height as i32) / 2,
+        ));
+    });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{tracks, version_and_badge};
+
+    #[test]
+    fn track_counts_read_like_numbers() {
+        assert_eq!(tracks(1), "1 track");
+        assert_eq!(tracks(950), "950 tracks");
+        assert_eq!(tracks(12431), "12,431 tracks");
+        assert_eq!(tracks(1_000_000), "1,000,000 tracks");
+    }
+
+    #[test]
+    fn nightly_shows_the_release_it_leads_to() {
+        assert_eq!(
+            version_and_badge("0.9.8-dev", true, false),
+            ("0.9.8".into(), "Nightly")
+        );
+    }
+
+    #[test]
+    fn local_builds_of_main_say_dev() {
+        assert_eq!(
+            version_and_badge("0.9.8-dev", false, false),
+            ("0.9.8".into(), "Dev")
+        );
+    }
+
+    #[test]
+    fn a_release_shows_its_number_alone() {
+        assert_eq!(
+            version_and_badge("0.9.8", false, false),
+            ("0.9.8".into(), "")
+        );
+        assert_eq!(
+            version_and_badge("0.9.8", false, true),
+            ("0.9.8".into(), "Lite")
+        );
+    }
+}
