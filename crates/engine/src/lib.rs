@@ -19,6 +19,7 @@ pub mod arp;
 mod auto_trim;
 pub mod background;
 pub mod bandwidth;
+pub mod barphase;
 pub mod beatphase;
 pub mod beats;
 pub mod beatthis;
@@ -80,6 +81,7 @@ pub mod set_timeline;
 pub mod smart_cues;
 pub mod stem_file;
 pub mod stems;
+pub mod streams;
 pub mod synth;
 pub mod tags;
 mod tap_tempo;
@@ -694,6 +696,11 @@ impl AudioEngine {
                 };
                 match &source {
                     Source::Synth { seed } => send(Arc::new(synth::render(&base, *seed))),
+                    Source::Stream { service, id } => {
+                        if let Ok(audio) = streams::decode(service, id) {
+                            send(audio);
+                        }
+                    }
                     Source::File(path) => match decode::Decoder::open(path) {
                         Ok(d) if d.length_known() => {
                             send(d.audio().clone());

@@ -7,16 +7,16 @@
 
 ## 2. The rest of the guard
 
-- [ ] 2.1 Sampler, slicer to sampler and CAPTURE refuse protected audio
-- [ ] 2.2 Looper and openDJ Studio recording refuse protected audio
-- [ ] 2.3 Stems of protected tracks stay in memory, never cached
-- [ ] 2.4 USB export, Mixed Set render and backups skip protected audio and list what they skipped
-- [ ] 2.5 MCP and CLI tools get no protected audio or service metadata
+- [x] 2.1 Sampler, slicer to sampler and CAPTURE refuse protected audio (pads load only built-in sounds and files, and a stream has no file)
+- [x] 2.2 Looper and openDJ Studio recording refuse protected audio (the looper hears silence while protected audio is loaded; Studio records only its inputs)
+- [x] 2.3 Stems of protected tracks stay in memory, never cached (high-quality stems and the stem cache take files only)
+- [x] 2.4 USB export, Mixed Set render and backups skip protected audio and list what they skipped (export reports each as not a file, set render as no file; backups hold no audio, and streamed tracks are never collection tracks)
+- [x] 2.5 MCP and CLI tools get no protected audio or service metadata (streamed tracks are never collection tracks or history plays, which is all the tools read)
 
 ## 3. Add-on protocol
 
-- [ ] 3.1 Protocol v2: `protected` sources, `source.open_stream` / `source.close_stream` with audio in memory; v1 add-ons keep working
-- [ ] 3.2 The loader plays a protected stream and marks its audio
+- [x] 3.1 Protocol: `protected` sources, `source.open_stream` / `source.read_stream` / `source.close_stream` with audio in memory, added to version 1 so older add-ons keep working
+- [x] 3.2 The loader plays a protected stream from memory and marks its audio; a streamed row from a protected source's site loads straight onto a deck
 - [ ] 3.3 Open-source test add-on serving a tone as a protected stream; CI checks each guard with it
 
 ## 4. Showing it

@@ -774,6 +774,8 @@ fn every_bundled_mapping_loads_and_takes_its_messages() {
             let name = p.to_string_lossy();
             name.ends_with(".midi.xml") || name.ends_with(".opendj-mapping")
         })
+        // HID mappings have their own list (tests/hid.rs).
+        .filter(|p| !opendj_controllers::mapping::is_hid_file(p))
         .collect();
     files.sort();
     assert_eq!(
@@ -1143,7 +1145,9 @@ fn ddj_flx4_pads_follow_the_tabs() {
 fn looked_after_mappings_start_cleanly() {
     for c in opendj_controllers::support::all() {
         // HID mappings need a device to answer them: see tests/hid.rs.
-        if let Some(file) = c.file.filter(|f| !f.ends_with(".hid.xml")) {
+        let dir = default_mappings_dir().unwrap();
+        let hid = |f: &String| opendj_controllers::mapping::is_hid_file(&dir.join(f));
+        if let Some(file) = c.file.filter(|f| !hid(f)) {
             let (_reg, mut c) = load(&file);
             settle(&mut c, 50);
             assert_eq!(c.errors(), Vec::<String>::new(), "{file}");
