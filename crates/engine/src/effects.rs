@@ -454,6 +454,7 @@ impl Kind {
                 | Kind::SpiralDown
                 | Kind::EchoUp
                 | Kind::EchoDown
+                | Kind::PitchEcho
         )
     }
 
@@ -5256,6 +5257,7 @@ mod tests {
             Kind::SpiralDown,
             Kind::EchoUp,
             Kind::EchoDown,
+            Kind::PitchEcho,
         ] {
             let reg = ControlRegistry::new();
             let mut rack = EffectRack::new(&reg, SR as f64);
