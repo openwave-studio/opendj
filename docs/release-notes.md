@@ -42,6 +42,7 @@ openDJ 0.9.8 is another test release on the way to 1.0. Skins change openDJ's co
 - **Settings › Appearance › Skins**: pick a skin, see installed skins, Make a copy, and **My tweaks** for your own changes over any skin (brightness, contrast, tint and single colors).
 - **Get skins**: browse and install skins from **opendj.app/skins** inside Settings, or from an `opendj://skin` link. Nothing is fetched until you press Show skins.
 - Skins can change colors, waveform band colors, icons, fonts, and the faces of knobs, faders and the jog. Skin layouts can move the window's rows and pick deck parts (ring transport, tempo beside the jog, labelled sync buttons) with options in Settings.
+- While a skin is in use, the layout menu keeps the built-in names and opens the skin's own version of each layout; a **Skin / Standard** switch at the foot of the menu goes back to openDJ's layouts and keeps the skin's look. Phrase names stay readable on light schemes.
 - **Inspect skin** shows which color setting draws what's under the pointer, and openDJ starts with the built-in look if a skin fails.
 - For skin makers: `opendj skin validate`, sample skins, a user guide, an icon reference, and instructions for AI assistants at opendj.app/skins/llms.md.
 
