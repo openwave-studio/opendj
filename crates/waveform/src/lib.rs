@@ -443,7 +443,8 @@ struct Params {
     /// 1: drawn from the bottom edge up.
     half: u32,
     /// 1: the grid is being edited: beats and bar lines drawn louder, over
-    /// the waveform too (scrolling only).
+    /// the waveform too (scrolling only); 2: drawn faint, for music with no
+    /// steady beat.
     grid_edit: u32,
     /// Scrolling: where the play line is, as a fraction of the width.
     needle: f32,
@@ -1121,6 +1122,8 @@ pub struct WaveformView {
     live: bool,
     /// Draws the grid louder (see [`WaveformView::set_grid_edit`]).
     grid_edit: bool,
+    /// Draws the grid faint (see [`WaveformView::set_grid_faint`]).
+    grid_faint: bool,
     /// Lanes of marks over the waveform (see [`WaveformView::set_lanes`]).
     lanes: Option<Lanes>,
     /// A live instrument deck's look and scope (see
@@ -1197,6 +1200,7 @@ impl WaveformView {
             empty,
             live: false,
             grid_edit: false,
+            grid_faint: false,
             lanes: None,
             live_look: LiveLook::Track,
             scope: None,
@@ -1271,6 +1275,12 @@ impl WaveformView {
     /// Draws the beat grid louder, for editing it (scrolling only).
     pub fn set_grid_edit(&mut self, on: bool) {
         self.grid_edit = on;
+    }
+
+    /// Draws the beat grid faint: the track keeps no steady beat, so the
+    /// grid is a guess, there to quantize cues to. Editing draws it as usual.
+    pub fn set_grid_faint(&mut self, on: bool) {
+        self.grid_faint = on;
     }
 
     pub fn set_live(&mut self, live: bool) {
@@ -1415,7 +1425,14 @@ impl WaveformView {
             mark_count: 0,
             atlas: renderer.digits.size,
             half: (self.half && (self.mode == Mode::Overview || self.lanes.is_none())) as u32,
-            grid_edit: (self.grid_edit && self.mode == Mode::Scrolling) as u32,
+            grid_edit: match (
+                self.grid_edit && self.mode == Mode::Scrolling,
+                self.grid_faint,
+            ) {
+                (true, _) => 1,
+                (false, true) => 2,
+                (false, false) => 0,
+            },
             needle: if self.mode == Mode::Scrolling {
                 self.needle
             } else {
