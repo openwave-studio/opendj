@@ -4,6 +4,7 @@
 // box above them finds an option on any page. Changes apply and are saved at
 // once: there is no OK or Apply.
 import { Theme, CloseIcon } from "theme.slint";
+import { FieldInput } from "line_edit.slint";
 import { InfoButton } from "info_button.slint";
 import { ControlKnob, Switch } from "controls.slint";
 export { Switch }
@@ -443,6 +444,7 @@ component Segmented inherits SegmentBar {
 // A line of text the DJ types, such as a user name or a password; each
 // change is saved at once.
 component TextField inherits Rectangle {
+    clip: true;
     in property <PrefItem> item;
     width: 220px;
     height: 28px;
@@ -458,15 +460,14 @@ component TextField inherits Rectangle {
         font-size: 13px;
         vertical-alignment: center;
     }
-    input := TextInput {
-        x: 8px;
-        width: parent.width - 16px;
+    input := FieldInput {
+        inset: 8px;
+        room: parent.width - 16px;
         text: item.value;
         input-type: item.on ? InputType.password : InputType.text;
         color: Theme.text;
         font-size: 13px;
         vertical-alignment: center;
-        single-line: true;
         edited => { Preferences.typed(item.id, self.text); }
     }
 }
@@ -474,6 +475,7 @@ component TextField inherits Rectangle {
 // A tag's name, renamed on Return (not while typing, as a name the group
 // has already merges the two).
 component TagNameField inherits Rectangle {
+    clip: true;
     in property <PrefItem> item;
     width: 180px;
     height: 28px;
@@ -481,14 +483,13 @@ component TagNameField inherits Rectangle {
     background: Theme.well;
     border-width: 1px;
     border-color: input.has-focus ? Theme.accent : Theme.separator;
-    input := TextInput {
-        x: 8px;
-        width: parent.width - 16px;
+    input := FieldInput {
+        inset: 8px;
+        room: parent.width - 16px;
         text: item.value;
         color: Theme.text;
         font-size: 13px;
         vertical-alignment: center;
-        single-line: true;
         accepted => { Preferences.typed(item.id, self.text); }
     }
 }
@@ -532,6 +533,7 @@ component KeyButton inherits Rectangle {
 
 // A shortcut's openDJscript line; each change is saved at once.
 component ScriptField inherits Rectangle {
+    clip: true;
     in property <PrefItem> item;
     horizontal-stretch: 1;
     height: 28px;
@@ -547,14 +549,13 @@ component ScriptField inherits Rectangle {
         vertical-alignment: center;
         height: parent.height;
     }
-    input := TextInput {
-        x: 8px;
-        width: parent.width - 16px;
+    input := FieldInput {
+        inset: 8px;
+        room: parent.width - 16px;
         text: item.value;
         color: Theme.text;
         font-size: 13px;
         vertical-alignment: center;
-        single-line: true;
         edited => { Preferences.typed(item.id, self.text); }
     }
 }
@@ -580,6 +581,7 @@ component FilterChipButton inherits Rectangle {
 }
 
 export component SearchField inherits Rectangle {
+    clip: true;
     in-out property <string> text;
     in property <string> placeholder: "Search";
     callback edited();
@@ -601,14 +603,13 @@ export component SearchField inherits Rectangle {
         color: Theme.text-dim;
         font-size: 13px;
     }
-    input := TextInput {
-        x: 30px;
-        width: parent.width - 38px;
+    input := FieldInput {
+        inset: 30px;
+        room: parent.width - 38px;
         text <=> root.text;
         color: Theme.text;
         font-size: 13px;
         vertical-alignment: center;
-        single-line: true;
         edited => { root.edited(); }
     }
     public function focus-input() {

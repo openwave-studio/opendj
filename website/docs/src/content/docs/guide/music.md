@@ -351,22 +351,6 @@ clicks on every beat of the grid, higher on bar 1, through the deck's
 fader and cue like the music. If the clicks drift off the music, fix the
 grid while it plays.
 
-### No steady beat
-
-Some music keeps no steady beat: drones, beatless ambient, free-time
-playing. openDJ marks a track like that when most of the beats it hears
-don't fall on any steady grid. The list shows **no beat** in place of its
-tempo, sorting by BPM keeps these tracks together below every tempo, and
-BPM searches leave them out. Their deck shows no BPM and only a faint grid,
-which hot cues and loops can still quantize to, and doesn't sync: any tempo
-there would be a guess. Track Info says **No steady beat**,
-and `is:nobeat` lists these tracks.
-
-If openDJ got it wrong, right-click the tracks, choose **Grid**, then **Has a
-steady beat** (or **No steady beat** to mark one yourself). Analysing the
-track again keeps your choice. Editing a track's grid also tells openDJ it
-has a beat.
-
 ### Edit Grid
 
 The quickest way to fix a grid is the pencil in the bottom corner of each
@@ -418,8 +402,7 @@ In the [Prep layout](layouts.md) the grid is always open for editing while
 it is unlocked, and the metronome turns on by itself there and back off
 once the grid is locked. Controllers and keyboard shortcuts can use
 `edit_grid` (the `beats_edit` control), and set the grid mode with
-`beats_mode` (0 Auto, 1 Fixed, 2 Flexible), and mark a track as having no
-steady beat with `beats_none`.
+`beats_mode` (0 Auto, 1 Fixed, 2 Flexible).
 
 To analyse tracks yourself, right-click them and choose **Analyze Track**
 (or **Analyze 12 Tracks** when you picked several), or right-click a
@@ -771,8 +754,8 @@ crate, playlist or folder starts at the top of the folder or section you
 make it in, with its name ready to type over. **Delete…** on a list's
 menu asks first and says what goes with it; the tracks stay in your
 library.
-- **Imported**: other apps' lists (a folder per app) and **Groupings and
-  Tags**. They are read-only, because the app's next import makes them
+- **Imported**: other apps' lists (a folder per app) and **Tags** (one
+  list per hashtag the files carry). They are read-only, because the app's next import makes them
   again, so they show a padlock and dimmer names. To keep an app's lists as
   your own (say, once you stop using that app), right-click any of them and
   pick **Make These Lists Mine**: they move to Playlists and can be changed, and that
@@ -1049,10 +1032,7 @@ merges the two into one. **×** deletes a tag from every track.
 Each group's name works as a search word (`mood:uplifting`,
 `vibe:"peak time"`), and so does its place (`tag1:uplifting` for the first
 group); `tag:` searches every group. The `#` in front of a tag is optional
-when searching. On the same tab, give Grouping the name you use it for, such
-as Trip Stage (`tripstage:"4 peak"`). **Copy into a tag group** there
-makes a group of that name with each track's grouping as a tag, so a track
-can then have more than one (the Grouping tag itself stays as it is).
+when searching. Grouping is a plain text field like Comment (`grouping:`).
 
 Tags from other apps come into your groups: VirtualDJ's User 1 and User 2
 each fill a group (each word a tag, the `#` dropped), and each rekordbox My

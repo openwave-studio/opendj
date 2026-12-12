@@ -143,6 +143,12 @@ export global ColumnUi {
     // Every column the header's menu offers, and which are shown.
     in property <[string]> all;
     in property <[bool]> all-shown;
+    // The menu's group of each (0 Track, 1 Music, 2 My Tags, 3 Prep,
+    // 4 History, 5 Health).
+    in property <[int]> all-groups;
+    // Album art at the left of each row; the header's menu hides it.
+    in property <bool> show-art: true;
+    callback set-show-art(on: bool);
     callback toggle(index: int);
     callback reset();
     // `column` is an index into `columns`.
@@ -595,9 +601,6 @@ export global LibraryEdit {
     // Gives the tracks a grid mode (Auto 0, Fixed 1, Flexible 2) and fits
     // their grids again in it.
     callback set-grid-mode(first: int, last: int, mode: int);
-    // Says whether the tracks keep no steady beat: no tempo or grid shown,
-    // and no sync, when they don't.
-    callback set-no-beat(first: int, last: int, no-beat: bool);
     // Replaces the tracks' imported or edited grids with this app's
     // analysis, kept locked.
     callback use-own-grid(first: int, last: int);

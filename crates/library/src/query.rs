@@ -12,8 +12,8 @@
 //!   `genre:`, `comment:`, `grouping:`, `tag:` (every tag group), `key:`,
 //!   `location:`, `publisher:` (the record label), `composer:`, `remixer:`.
 //!   Each of the DJ's tag groups goes by its name (`mood:`, `tripstage:`
-//!   for "Trip Stage") or its place (`tag1:`, `tag2:`…), and grouping goes
-//!   by its own name too; see [`set_field_names`]. A tag group matches when
+//!   for "Trip Stage") or its place (`tag1:`, `tag2:`…); see
+//!   [`set_field_names`]. A tag group matches when
 //!   one of the track's tags in it does.
 //!   `field:=value` matches the whole field, `field:""` an empty one,
 //!   `field:^value` the start of it and `field:value$` the end.
@@ -30,7 +30,7 @@
 //!   (artist, title, rating, tempo and key all there), and Collection
 //!   Health's checks: `is:notmusic`, `is:stray`, `is:outside`, `is:unanalyzed`,
 //!   `is:noinfo`, `is:junk`, `is:nocover`, `is:unrated`, `is:long` (see
-//!   [`crate::health`]); `is:nobeat` for music that keeps no steady beat.
+//!   [`crate::health`]).
 //! - `stage:inbox`, `stage:prep`, `stage:playready` (or the older
 //!   `stage:triage`, `stage:collection`; see [`crate::stages`]); `stage:none` for tracks outside the stage folders.
 //! - `grid:auto`, `grid:fixed`, `grid:flexible`: how the track's beat grid
@@ -104,12 +104,10 @@ enum TextField {
     UserTag(i64),
 }
 
-/// What the DJ calls the fields they fill in themselves: grouping (say
-/// "Trip Stage"), and their tag groups (say "Mood", "Instruments") in
-/// order.
+/// What the DJ calls the fields they fill in themselves: their tag groups
+/// (say "Mood", "Instruments") in order.
 #[derive(Clone, Debug, PartialEq)]
 pub struct FieldNames {
-    pub grouping: String,
     pub tags: Vec<TagGroup>,
     /// Goes up when tracks' tags changed outside the browser (Settings),
     /// so it reads them again.
@@ -137,7 +135,6 @@ impl Default for FieldNames {
     /// The groups a new library starts with.
     fn default() -> Self {
         FieldNames {
-            grouping: "Grouping".into(),
             tags: vec![TagGroup::new(1, "Tag 1"), TagGroup::new(2, "Tag 2")],
             tags_revision: 0,
             tag_colors: Vec::new(),
@@ -221,8 +218,6 @@ enum Flag {
     Played,
     Cued,
     Prepped,
-    /// Keeps no steady beat (see [`opendj_engine::LibraryInfo::no_beat`]).
-    NoBeat,
     /// A Library Health check (see [`crate::health`]).
     Health(crate::health::Check),
 }
@@ -694,7 +689,6 @@ fn parse_test(word: &str) -> Option<Test> {
             "duplicate" | "dupe" | "duplicates" => Test::Is(Flag::Duplicate),
             "played" => Test::Is(Flag::Played),
             "cued" => Test::Is(Flag::Cued),
-            "nobeat" | "beatless" => Test::Is(Flag::NoBeat),
             "prepped" | "ready" => Test::Is(Flag::Prepped),
             "" => return None,
             other => crate::health::Check::from_name(other)
@@ -750,9 +744,6 @@ fn user_field(name: &str) -> Option<TextField> {
         return Some(TextField::UserTag(
             names.tags.get(n - 1).map_or(-1, |g| g.id),
         ));
-    }
-    if keyword(&names.grouping) == name {
-        return Some(TextField::Grouping);
     }
     names
         .tags
@@ -947,8 +938,6 @@ impl Term {
             Test::Empty(f) => field(*f).trim().is_empty(),
             Test::Number(f, c) => {
                 let x = match f {
-                    // No steady beat: no tempo to match.
-                    NumberField::Bpm if t.info.no_beat => return false,
                     NumberField::Bpm => t.bpm,
                     NumberField::Rating => t.rating as f64,
                     NumberField::Played => t.info.play_count as f64,
@@ -985,7 +974,7 @@ impl Term {
             Test::KeyIs(k) => key() == Some(*k),
             Test::KeyMixes(k) => key().is_some_and(|own| own.compatible(*k)),
             Test::KeyMixesBy(k, m) => key().is_some_and(|own| own.mixes(*k, *m)),
-            Test::BpmNear(b) => !t.info.no_beat && tempos_mix(t.bpm, *b),
+            Test::BpmNear(b) => tempos_mix(t.bpm, *b),
             Test::MixesWithDeck => match cx.deck {
                 _ if cx.deck_track == Some(t.id) => false,
                 Some((bpm, k)) => {
@@ -994,8 +983,7 @@ impl Term {
                         // Without keys, tempo alone decides.
                         _ => true,
                     };
-                    // Music with no steady beat has no tempo to clash.
-                    key_ok && (bpm <= 0.0 || t.info.no_beat || tempos_mix(t.bpm, bpm))
+                    key_ok && (bpm <= 0.0 || tempos_mix(t.bpm, bpm))
                 }
                 None => false,
             },
@@ -1003,7 +991,6 @@ impl Term {
             Test::Is(Flag::Missing) => t.info.missing,
             Test::Is(Flag::Duplicate) => cx.duplicates.is_some_and(|d| d.contains(&t.id)),
             Test::Is(Flag::Played) => t.info.play_count > 0,
-            Test::Is(Flag::NoBeat) => t.info.no_beat,
             Test::Is(Flag::Cued) => !t.info.hotcues.is_empty(),
             Test::Is(Flag::Prepped) => crate::stages::Prep::of(t).done(),
             Test::Is(Flag::Health(check)) => {
@@ -1262,17 +1249,6 @@ mod tests {
         assert!(find(&tracks, "grid:wobbly").is_empty());
     }
 
-    #[test]
-    fn finds_tracks_with_no_steady_beat() {
-        let mut tracks = library();
-        tracks[1].info.no_beat = true;
-        assert_eq!(find(&tracks, "is:nobeat"), [2]);
-        assert_eq!(find(&tracks, "-is:nobeat").len(), tracks.len() - 1);
-        // Its hidden tempo matches no tempo search.
-        let bpm = tracks[1].bpm;
-        assert!(!find(&tracks, &format!("bpm:{bpm}")).contains(&2));
-    }
-
     fn find(tracks: &[Track], q: &str) -> Vec<usize> {
         find_with(
             tracks,
@@ -1405,7 +1381,6 @@ mod tests {
         lib[1].info.set_tags_in(7, ["dusk".into()]);
         lib[1].info.grouping = "4 PEAK".into();
         set_field_names(FieldNames {
-            grouping: "Trip Stage".into(),
             tags: vec![
                 TagGroup::new(1, "Mood"),
                 TagGroup::new(2, "Instrument"),
@@ -1425,12 +1400,7 @@ mod tests {
         assert_eq!(find(&lib, "tag2:\"\""), [2, 3, 4]);
         assert_eq!(find(&lib, "mood:dark"), [2]);
         assert_eq!(find(&lib, "timeofday:=dusk"), [2]);
-        assert_eq!(find(&lib, "tripstage:=\"4 peak\""), [2]);
-        assert_eq!(
-            find(&lib, "grouping:peak"),
-            [2],
-            "the built-in name still works"
-        );
+        assert_eq!(find(&lib, "grouping:peak"), [2]);
         set_field_names(FieldNames::default());
         assert_eq!(and_text("a | b", "c d | e"), "a c d | a e | b c d | b e");
         assert_eq!(
