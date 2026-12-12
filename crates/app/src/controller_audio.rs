@@ -26,11 +26,20 @@ const LOOK_FOR: Duration = Duration::from_secs(15);
 /// A MIDI port's device name: ALSA ports read "DDJ-FLX4:DDJ-FLX4 MIDI 1
 /// 24:0", Windows ones can end in a number ("XDJ-RX3 1").
 pub(crate) fn controller_name(port: &str) -> String {
-    let name = port.split(':').next().unwrap_or(port).trim();
-    let name = name.strip_prefix("MIDIIN2 (").unwrap_or(name);
-    name.trim_end_matches(|c: char| c.is_ascii_digit() || c == ' ' || c == ')' || c == '(')
-        .trim()
-        .to_string()
+    let mut name = port.split(':').next().unwrap_or(port).trim();
+    if let Some(inner) = name
+        .strip_prefix("MIDIIN2 (")
+        .and_then(|n| n.strip_suffix(')'))
+    {
+        name = inner;
+    }
+    // A port number after a space, not the model's own digits ("XDJ-RX3").
+    if let Some((base, n)) = name.rsplit_once(' ') {
+        if !n.is_empty() && n.chars().all(|c| c.is_ascii_digit()) {
+            name = base;
+        }
+    }
+    name.trim().to_string()
 }
 
 /// Letters and digits only, lower case: "Pioneer DJ XDJ-RX3" → "pioneerdjxdjrx3".
