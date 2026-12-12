@@ -25,7 +25,7 @@ openDJ 0.9.8 is another test release on the way to 1.0. Skins change openDJ's co
 - **Live Bar**: a row over the library shows every deck, Session or instrument still playing out of sight, so switching layout never stops sound without you seeing it. A deck can also play the Session mix or one Session track.
 - **Mixer**: the 2-Deck's HI / MID / LOW / FILTER knobs run the full height beside the crossfader, evenly spaced.
 - **Top bar**: the view pill reads Stems | Grid | FX | Wave ▾.
-- **Stems bar** fits and stays centred down to a 1280 px window.
+- **Stems bar**: each stem's level slider sits under its button, the bar fits and stays centred down to a 1280 px window, and Acapella and Instrumental live only on the deck's bar.
 - **Key color**: Settings › Appearance › Library › Key color shows keys in the accent or in Camelot wheel colors in the track list.
 
 **Waveforms**
@@ -57,6 +57,7 @@ openDJ 0.9.8 is another test release on the way to 1.0. Skins change openDJ's co
 - **Better beat grids**: grids no longer land half a beat off the kick, a steady kick stays one steady tempo, a slowly drifting track gets one BPM, and bar 1 follows section changes.
 - **Side panel tabs**: Queue (was Automix), Lists, Info and Tags, plus Match, Tonight, Notes, Requests and Lyrics from the + chooser.
 - **Drop tracks on a folder** in the library tree to make a new playlist (or crate) there. Deleting a folder asks again.
+- **Library browser tidy-up**: text fields keep the cursor in view; × clears the search and Esc returns to the list; the track menu groups less-used items under Edit, Prepare and Go to, and its side menus open at their line; the column menu is grouped and can hide artwork; ratings clear with ×; tag boxes work from the keyboard; the comment wraps; Grouping is a plain field.
 - **Info › Look up online** shows each step as it runs, and says when an AcoustID key is refused.
 - **Compact analysis cache** (opt-in, Settings › Library): stores less per track and rebuilds the detailed waveform on load (thanks to @topanthyago).
 - A track dropped from Finder shows at once.
@@ -84,6 +85,7 @@ openDJ 0.9.8 is another test release on the way to 1.0. Skins change openDJ's co
 **Effects**
 
 - **Four new effects** in every FX slot and the Beat FX: **Stretch** (falls behind the beat and snaps back; also a Remix deck lever), **Shepard** (an endless rising or falling sweep), **Reverse Echo** and **Multi Tap**. The effect list is grouped.
+- **Beat FX Echo** sounds like the echo DJs know from club gear: each repeat drops about 3 dB instead of 7, repeats are brighter, and switching Echo, Tape Echo, Filter Echo, Spiral, Reverb or Hall off lets its tail ring out for 20 beats.
 
 **Controllers**
 
