@@ -778,17 +778,10 @@ impl Browser {
             let locked = t.info.grid_locked || (analysed && self.lock_when_analysed.remove(&t.id));
             let lock_changed = entry.info.grid_locked != locked;
             let mode_changed = entry.info.grid_mode != t.info.grid_mode;
-            // The DJ said on the deck whether the track keeps a steady beat.
-            let said_no_beat = entry.info.no_beat != t.info.no_beat && t.info.grid_from == "user";
-            // Or the analysis found it, on a grid it found before.
-            let found_no_beat = entry.info.no_beat != t.info.no_beat
-                && matches!(t.info.grid_from.as_str(), "" | "analysis");
             if !(analysed
                 || edited
                 || lock_changed
                 || mode_changed
-                || said_no_beat
-                || found_no_beat
                 || entry.bpm != t.bpm
                 || key_changed)
             {
@@ -803,20 +796,12 @@ impl Browser {
             e.info.key_detected = t.info.key_detected;
             e.info.grid_locked = locked;
             e.info.grid_mode = t.info.grid_mode;
-            if said_no_beat {
-                e.info.no_beat = t.info.no_beat;
-                e.info.grid_from = "user".into();
-            }
-            if found_no_beat {
-                e.info.no_beat = t.info.no_beat;
-            }
             if analysed || edited {
                 e.set_grid(t.grid.clone());
                 e.info.fixed_grid = true;
                 e.info.grid_analysed = analysed;
                 e.info.grid_from = if analysed { "analysis" } else { "user" }.into();
                 e.info.grid_unsure = t.info.grid_unsure;
-                e.info.no_beat = t.info.no_beat;
             }
             if let (true, Some(db)) = (saved, &self.db) {
                 let mut result = if lock_changed {
@@ -826,9 +811,6 @@ impl Browser {
                 };
                 if mode_changed {
                     result = result.and_then(|()| db.set_grid_mode(t.id, t.info.grid_mode));
-                }
-                if said_no_beat {
-                    result = result.and_then(|()| db.set_no_beat(t.id, t.info.no_beat));
                 }
                 if reset {
                     result = result.and_then(|()| db.clear_grid(t.id));
@@ -902,7 +884,12 @@ impl Browser {
                 continue;
             };
             let t = &self.library[i];
-            r.bpm = columns::bpm_text(t).into();
+            r.bpm = if t.bpm > 0.0 {
+                let sections = if t.grid.is_dynamic() { "~" } else { "" };
+                format!("{sections}{:.1}", t.bpm).into()
+            } else {
+                SharedString::new()
+            };
             r.key = show_key(&t.key, self.camelot).into();
             r.key_match = self.mixes_with_deck(&t.key);
             r.key_wheel = key_wheel(&t.key);

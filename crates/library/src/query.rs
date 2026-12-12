@@ -30,7 +30,7 @@
 //!   (artist, title, rating, tempo and key all there), and Collection
 //!   Health's checks: `is:notmusic`, `is:stray`, `is:outside`, `is:unanalyzed`,
 //!   `is:noinfo`, `is:junk`, `is:nocover`, `is:unrated`, `is:long` (see
-//!   [`crate::health`]); `is:nobeat` for music that keeps no steady beat.
+//!   [`crate::health`]).
 //! - `stage:inbox`, `stage:prep`, `stage:playready` (or the older
 //!   `stage:triage`, `stage:collection`; see [`crate::stages`]); `stage:none` for tracks outside the stage folders.
 //! - `grid:auto`, `grid:fixed`, `grid:flexible`: how the track's beat grid
@@ -221,8 +221,6 @@ enum Flag {
     Played,
     Cued,
     Prepped,
-    /// Keeps no steady beat (see [`opendj_engine::LibraryInfo::no_beat`]).
-    NoBeat,
     /// A Library Health check (see [`crate::health`]).
     Health(crate::health::Check),
 }
@@ -694,7 +692,6 @@ fn parse_test(word: &str) -> Option<Test> {
             "duplicate" | "dupe" | "duplicates" => Test::Is(Flag::Duplicate),
             "played" => Test::Is(Flag::Played),
             "cued" => Test::Is(Flag::Cued),
-            "nobeat" | "beatless" => Test::Is(Flag::NoBeat),
             "prepped" | "ready" => Test::Is(Flag::Prepped),
             "" => return None,
             other => crate::health::Check::from_name(other)
@@ -947,8 +944,6 @@ impl Term {
             Test::Empty(f) => field(*f).trim().is_empty(),
             Test::Number(f, c) => {
                 let x = match f {
-                    // No steady beat: no tempo to match.
-                    NumberField::Bpm if t.info.no_beat => return false,
                     NumberField::Bpm => t.bpm,
                     NumberField::Rating => t.rating as f64,
                     NumberField::Played => t.info.play_count as f64,
@@ -985,7 +980,7 @@ impl Term {
             Test::KeyIs(k) => key() == Some(*k),
             Test::KeyMixes(k) => key().is_some_and(|own| own.compatible(*k)),
             Test::KeyMixesBy(k, m) => key().is_some_and(|own| own.mixes(*k, *m)),
-            Test::BpmNear(b) => !t.info.no_beat && tempos_mix(t.bpm, *b),
+            Test::BpmNear(b) => tempos_mix(t.bpm, *b),
             Test::MixesWithDeck => match cx.deck {
                 _ if cx.deck_track == Some(t.id) => false,
                 Some((bpm, k)) => {
@@ -994,8 +989,7 @@ impl Term {
                         // Without keys, tempo alone decides.
                         _ => true,
                     };
-                    // Music with no steady beat has no tempo to clash.
-                    key_ok && (bpm <= 0.0 || t.info.no_beat || tempos_mix(t.bpm, bpm))
+                    key_ok && (bpm <= 0.0 || tempos_mix(t.bpm, bpm))
                 }
                 None => false,
             },
@@ -1003,7 +997,6 @@ impl Term {
             Test::Is(Flag::Missing) => t.info.missing,
             Test::Is(Flag::Duplicate) => cx.duplicates.is_some_and(|d| d.contains(&t.id)),
             Test::Is(Flag::Played) => t.info.play_count > 0,
-            Test::Is(Flag::NoBeat) => t.info.no_beat,
             Test::Is(Flag::Cued) => !t.info.hotcues.is_empty(),
             Test::Is(Flag::Prepped) => crate::stages::Prep::of(t).done(),
             Test::Is(Flag::Health(check)) => {
@@ -1260,17 +1253,6 @@ mod tests {
         // The others follow the default, Auto.
         assert!(find(&tracks, "grid:auto").len() == tracks.len() - 2);
         assert!(find(&tracks, "grid:wobbly").is_empty());
-    }
-
-    #[test]
-    fn finds_tracks_with_no_steady_beat() {
-        let mut tracks = library();
-        tracks[1].info.no_beat = true;
-        assert_eq!(find(&tracks, "is:nobeat"), [2]);
-        assert_eq!(find(&tracks, "-is:nobeat").len(), tracks.len() - 1);
-        // Its hidden tempo matches no tempo search.
-        let bpm = tracks[1].bpm;
-        assert!(!find(&tracks, &format!("bpm:{bpm}")).contains(&2));
     }
 
     fn find(tracks: &[Track], q: &str) -> Vec<usize> {

@@ -119,19 +119,8 @@ pub fn refine(
     analysis.downbeats = downbeats;
     analysis.neural_beats = true;
     let hint = hint.into();
-    match refit(analysis, audio.duration(), hint.clone()) {
-        // Too few beats for a grid: the music keeps no steady beat, and the
-        // standard analysis's grid stays as the guess it is.
-        Err(_) if !analysis.grid.is_empty() || analysis.bpm > 0.0 => {
-            analysis.no_beat = true;
-            return Ok(());
-        }
-        r => r?,
-    }
-    if !analysis.no_beat
-        && analysis.grid_unsure
-        && barphase::settle(audio, &analysis.grid, &mut analysis.downbeats)
-    {
+    refit(analysis, audio.duration(), hint.clone())?;
+    if analysis.grid_unsure && barphase::settle(audio, &analysis.grid, &mut analysis.downbeats) {
         refit(analysis, audio.duration(), hint)?;
     }
     Ok(())
@@ -162,7 +151,6 @@ pub fn refit(
     analysis.first_beat = grid.first_beat();
     analysis.grid = grid;
     analysis.grid_unsure = fitted.unsure;
-    analysis.no_beat = gridfit::no_steady_beat(&analysis.beats, &analysis.grid);
     analysis.grid_mode = hint.mode;
     Ok(())
 }

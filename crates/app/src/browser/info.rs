@@ -321,9 +321,7 @@ fn grid_text(info: &opendj_engine::LibraryInfo) -> String {
     if info.grid_locked {
         out.push("Locked".into());
     }
-    if info.no_beat {
-        out.push("No steady beat".into());
-    } else if info.grid_unsure {
+    if info.grid_unsure {
         out.push("Check by ear".into());
     }
     out.retain(|s| !s.is_empty());

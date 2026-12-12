@@ -204,7 +204,7 @@ impl Decks {
             has_cover: false,
             // The part's tempo, not the section's: a drummer's drift
             // doesn't move the readout, a real change of tempo does.
-            bpm: if t.bpm > 0.0 && !t.info.no_beat {
+            bpm: if t.bpm > 0.0 {
                 let shown = if t.grid.is_dynamic() {
                     t.grid.shown_bpm_at(pos, t.duration) * h.speed.get()
                 } else {
@@ -905,8 +905,6 @@ impl Gpu {
             let h = &decks.0[d];
             let grid_edit = (h.beats_edit.get_bool() || prep_deck) && !h.bpmlock.get_bool();
             self.scrolling[d].set_grid_edit(grid_edit);
-            // Music with no steady beat: a faint grid, there for quantizing.
-            self.scrolling[d].set_grid_faint(tracks[d].as_ref().is_some_and(|t| t.info.no_beat));
             if window.is_none() {
                 self.scrolling[d].set_lanes(None);
             }
