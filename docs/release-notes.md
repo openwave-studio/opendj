@@ -71,7 +71,7 @@ openDJ 0.9.8 is another test release on the way to 1.0. Skins change openDJ's co
 - **Guitar deck**: a guitar from an audio input with amp captures (`.nam`), a cabinet impulse response, tone stack, gate, tuner, octave and a LOOP page with two loops. Amp and Cab are also devices on Session and Studio tracks.
 - **openDJ FM**: a built-in six-operator FM synth with eight macros and an ALGO view on the deck.
 - **OPEN** on a plug-in instrument opens its own window. **Map Macros** opens inside the deck: drag any parameter onto a macro slot, with live values on every row.
-- **Session tracks on decks**: Show on Deck from a Session track's menu, a deck badge, and the track's instrument face on the deck with SCALE / CHORD / ARP.
+- **Session tracks on decks**: Show on Deck from a Session track's menu, with a deck badge. A Session track on a deck uses the instrument deck's own face: scope, knobs, octave and SCALE / CHORD / ARP tiles that drive the track's MIDI Effect Rack. Drag an instrument from the Jam tree onto a deck and it comes in as a new Session track that the deck plays.
 - **Session**: a bar with tempo, key, quantize and transport over the Session; a touch-sized mixer strip with a cue per track.
 - **Jam column**: a category column, saved Sessions, narrower rows with an orange ! for what's missing, filter menus as small buttons, and Arturia presets only under the instrument that plays them.
 - Loading a preset no longer freezes the window while a plug-in starts, and presets past number 999 drop on decks.
