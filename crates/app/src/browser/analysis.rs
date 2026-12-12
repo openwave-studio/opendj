@@ -154,13 +154,6 @@ impl Browser {
             })
         });
         let w = with.clone();
-        edit.on_set_no_beat(move |first, last, on| {
-            w(&|b| {
-                let picked = b.picked_rows(first, last);
-                b.set_no_beat(&picked, on);
-            })
-        });
-        let w = with.clone();
         edit.on_use_own_grid(move |first, last| {
             w(&|b| {
                 let picked = b.picked_rows(first, last);
@@ -262,34 +255,6 @@ impl Browser {
             self.analysis.add_refit(&Arc::new(queued));
         }
         self.show_analysis();
-    }
-
-    /// Says whether library tracks (by index) keep no steady beat: the DJ's
-    /// word, which analysis leaves alone. A track on a deck goes through the
-    /// deck, which takes its tempo and grid away or gives them back.
-    fn set_no_beat(&mut self, indices: &[usize], on: bool) {
-        for &i in indices {
-            let Some(t) = self.library.get(i).cloned() else {
-                continue;
-            };
-            if !matches!(t.source, Source::File(_)) || is_browsed(&t) || t.info.no_beat == on {
-                continue;
-            }
-            if let Some(d) = self.loaded.iter().position(|l| *l == Some(t.id)) {
-                self.deck_no_beat[d].set_bool(on);
-                continue;
-            }
-            if let (true, Some(db)) = (self.saved(), &self.db) {
-                if let Err(err) = db.set_no_beat(t.id, on) {
-                    eprintln!("can't save whether the track keeps a beat: {err}");
-                }
-            }
-            let mut e = (*t).clone();
-            e.info.no_beat = on;
-            e.info.grid_from = "user".into();
-            self.library[i] = Arc::new(e);
-        }
-        self.refresh_rows();
     }
 
     /// Queues library tracks (by index) to be analysed: afresh with

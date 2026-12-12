@@ -458,32 +458,12 @@ pub fn cell(id: i32, t: &Track, camelot: bool) -> String {
     }
 }
 
-/// A track's tempo as the lists show it: "no beat" for music that keeps no
-/// steady beat, ~ in front of a grid in tempo sections (as VirtualDJ
-/// does), empty when not known.
-pub fn bpm_text(t: &Track) -> String {
-    if t.info.no_beat {
-        NO_BEAT.into()
-    } else if t.bpm > 0.0 {
-        let sections = if t.grid.is_dynamic() { "~" } else { "" };
-        format!("{sections}{:.1}", t.bpm)
-    } else {
-        String::new()
-    }
-}
-
-/// What the lists show for a track that keeps no steady beat.
-pub const NO_BEAT: &str = "no beat";
-
-/// The grid's state for the Grid column: no steady beat, locked, edited or
-/// imported (✓), one the analysis is unsure of (?), sections, or plain
-/// detected.
+/// The grid's state for the Grid column: locked, edited or imported (✓),
+/// one the analysis is unsure of (?), sections, or plain detected.
 pub fn grid_state(t: &Track) -> String {
     let i = &t.info;
     let sections = t.grid.markers().len();
-    if i.no_beat {
-        NO_BEAT.into()
-    } else if t.bpm <= 0.0 && t.grid.is_empty() {
+    if t.bpm <= 0.0 && t.grid.is_empty() {
         "—".into()
     } else if i.grid_locked {
         "✓ locked".into()

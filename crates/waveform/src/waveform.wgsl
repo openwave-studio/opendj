@@ -48,7 +48,7 @@ struct Params {
     atlas_w: f32,                      // the text atlas's width and height
     atlas_h: f32,
     half: u32,                         // 1: drawn from the bottom edge up
-    grid_edit: u32,                    // 1: the grid is being edited: drawn louder, over the waveform too; 2: faint
+    grid_edit: u32,                    // 1: the grid is being edited: drawn louder, over the waveform too
     needle: f32,                       // scrolling: where the play line is, as a fraction of the width
     detail: f32,                       // 1: the detail texture holds this frame's columns of real audio (zoomed in)
     detail_scale: f32,                 // 1 / the track's loudest sample, as the summary is scaled
@@ -1299,9 +1299,7 @@ fn fs_main(@builtin(position) frag: vec4<f32>) -> @location(0) vec4<f32> {
         if (sec > 0u || grid_start(sec) + n * beat_len >= 0.0) {
             // Bar lines a little wider while the grid is edited.
             let a = line(x, bx, select(0.5, 0.9, is_bar && p.grid_edit == 1u) * k);
-            // Faint for music with no steady beat: the grid is a guess.
-            let fade = select(1.0, 0.4, p.grid_edit == 2u);
-            if (is_bar) { bar_a = a * fade; } else { beat_a = a * fade; }
+            if (is_bar) { bar_a = a; } else { beat_a = a; }
         }
         if (p.grid_edit == 1u) {
             color = over(color, vec3<f32>(1.0), beat_a * 0.30);
