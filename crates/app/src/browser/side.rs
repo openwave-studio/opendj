@@ -33,7 +33,11 @@ impl Browser {
                 heading: SharedString::new(),
                 title: t.title.clone().into(),
                 artist: t.artist.clone().into(),
-                bpm: columns::bpm_text(t).into(),
+                bpm: if t.bpm > 0.0 {
+                    format!("{:.1}", t.bpm).into()
+                } else {
+                    SharedString::new()
+                },
                 key: show_key(&t.key, self.camelot).into(),
                 key_match: self.mixes_with_deck(&t.key),
                 key_wheel: key_wheel(&t.key),
@@ -123,7 +127,11 @@ impl Browser {
             heading: SharedString::new(),
             title: t.title.clone().into(),
             artist: t.artist.clone().into(),
-            bpm: columns::bpm_text(t).into(),
+            bpm: if t.bpm > 0.0 {
+                format!("{:.1}", t.bpm).into()
+            } else {
+                SharedString::new()
+            },
             key: show_key(&t.key, self.camelot).into(),
             key_match: self.mixes_with_deck(&t.key),
             key_wheel: key_wheel(&t.key),

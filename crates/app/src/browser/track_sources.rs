@@ -162,10 +162,6 @@ impl Browser {
             // Store rows: tracks no longer in the library.
             Contents::Quarantine => Vec::new(),
             Contents::Tags | Contents::Lists => Vec::new(),
-            Contents::Grouping(g) => all()
-                .into_iter()
-                .filter(|&t| self.library[t].info.grouping == *g)
-                .collect(),
             Contents::Label(l) => all()
                 .into_iter()
                 .filter(|&t| {

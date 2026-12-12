@@ -472,7 +472,11 @@ component PhraseBar inherits Rectangle {
                 : b.bars <= 0 ? (PhraseBars.label == 2 ? b.name : "")
                 : PhraseBars.label == 2 ? b.name + " " + b.bars
                 : b.bars;
-            color: b.current || hover ? Theme.text : b.past ? b.color.with-alpha(0.8) : b.color.brighter(0.45);
+            // Light schemes darken the phrase color instead, so names stay
+            // readable on the pale blocks.
+            color: b.current || hover ? Theme.text
+                : Theme.light ? (b.past ? b.color.darker(0.35).with-alpha(0.8) : b.color.darker(0.5))
+                : b.past ? b.color.with-alpha(0.8) : b.color.brighter(0.45);
             font-size: 10px;
             font-weight: b.current ? 800 : 600;
             letter-spacing: 0.5px;

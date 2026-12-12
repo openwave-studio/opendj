@@ -308,9 +308,6 @@ pub(crate) struct DeckControls {
     /// [`crate::gridfit::GridMode::id`]): setting it fits the grid again in
     /// that mode.
     pub(crate) beats_mode: ControlHandle,
-    /// The loaded track keeps no steady beat (openDJ's own): turning it on
-    /// or off says so for the track.
-    pub(crate) beats_none: ControlHandle,
     /// Clicks on each beat of the grid, louder on bar 1 (openDJ's own), to
     /// check the grid by ear.
     pub(crate) metronome: ControlHandle,
@@ -621,7 +618,6 @@ impl DeckControls {
             keylock: reg.toggle(g, "keylock"),
             bpmlock: reg.toggle(g, "bpmlock"),
             beats_mode: reg.create(g, "beats_mode", 0.0, 0.0, 2.0, Behavior::Free),
-            beats_none: reg.toggle(g, "beats_none"),
             metronome: reg.toggle(g, "metronome"),
             beats_edit: reg.toggle(g, "beats_edit"),
             live_input: reg.create(
