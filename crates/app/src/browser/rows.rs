@@ -350,6 +350,7 @@ impl Browser {
                     },
                     key: show_key(r.key, self.camelot).into(),
                     key_match: self.mixes_with_deck(r.key),
+                    key_wheel: key_wheel(r.key),
                     key_shift: self.key_shift_to_deck(r.key),
                     rating: r.rating as i32,
                     deck: r
