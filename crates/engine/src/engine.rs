@@ -759,6 +759,8 @@ pub struct Engine {
     /// The microphone and auxiliary inputs, and the ducking of the music
     /// under the microphone.
     inputs: [Input; NUM_INPUTS],
+    /// The scales of the decks' Session track faces.
+    face_scales: Vec<crate::inputs::FaceScale>,
     ducker: Ducker,
     /// Frames into the test tone's beeps (see [`test_tone`]).
     tone_frame: u64,
@@ -1008,11 +1010,13 @@ impl Engine {
         });
         let live_wave_rx = live_wave_rx.try_into().ok();
         let inputs = std::array::from_fn(|i| Input::new(registry, i, sample_rate));
+        let face_scales = crate::inputs::create_session_faces(registry);
         let ducker = Ducker::new(registry, sample_rate);
         crate::midi_clock::create_controls(registry);
         (
             Self {
                 inputs,
+                face_scales,
                 ducker,
                 visual: Arc::default(),
                 link: Link::new(registry),
@@ -2168,6 +2172,11 @@ impl Engine {
             .collect()
     }
 
+    /// What deck `d` shows in its scope while it plays a Session track.
+    pub fn session_view(&self, d: usize) -> std::sync::Arc<crate::effects::InstrumentView> {
+        self.fx.session_view(d)
+    }
+
     /// What instrument `n` plays, for its deck to show.
     pub fn instrument_view(&self, n: usize) -> std::sync::Arc<crate::effects::InstrumentView> {
         self.fx.instrument_view(n)
@@ -2517,6 +2526,9 @@ impl Engine {
             });
         for (d, &p) in self.decks.iter_mut().zip(&pads_play) {
             d.pads_instrument = crate::inputs::instrument_number(p).unwrap_or(0);
+        }
+        for f in &self.face_scales {
+            f.update(master_key);
         }
         for (i, input) in self.inputs.iter_mut().enumerate() {
             input.set_master_key(master_key);
@@ -3332,6 +3344,11 @@ impl Engine {
                 }
             }
         }
+        for (i, buf) in deck_buf.iter().enumerate() {
+            if live_on[i] == SESSION_TRACK_LIVE {
+                self.fx.show_session_deck(i, Some(&buf[..frames]), false);
+            }
+        }
         {
             // All decks at once, so their plugins work side by side.
             let mut blocks: [(usize, &mut [[f32; 2]]); NUM_DECKS] = {
@@ -3339,6 +3356,13 @@ impl Engine {
                 std::array::from_fn(|i| (i, &mut bufs.next().expect("a buffer per deck")[..frames]))
             };
             self.fx.process_blocks(&mut blocks);
+        }
+        // A deck playing one Session track shows it in its scope, after
+        // its effects when that's what the scope follows.
+        for (i, buf) in deck_buf.iter().enumerate() {
+            let session = live_on[i] == SESSION_TRACK_LIVE;
+            self.fx
+                .show_session_deck(i, session.then(|| &buf[..frames]), true);
         }
         // Each instrument's scope can follow its deck after the effects.
         for (n, &input) in INSTRUMENTS.iter().enumerate() {
