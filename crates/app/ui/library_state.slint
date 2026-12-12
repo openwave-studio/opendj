@@ -541,9 +541,11 @@ export global LibraryEdit {
     // separator 11px more).
     pure callback tree-row-top(index: int, row: length) -> length;
     // Tracks dropped on tree row `index`; `moving` (⌥ held) takes them
-    // out of the list they came from.
-    callback drop(index: int, data: data-transfer, moving: bool);
-    // What such a drop would do, shown on the row: "Add 3", "Move 3" or "".
+    // out of the list they came from. Dropped on a folder they go into a
+    // new playlist made in it, whose row comes back to be named (else -1).
+    callback drop(index: int, data: data-transfer, moving: bool) -> int;
+    // What such a drop would do, shown on the row: "Add 3", "Move 3",
+    // "New playlist", why the row takes no tracks, or "".
     pure callback drop-badge(index: int, data: data-transfer, moving: bool) -> string;
     // Tracks from the side panel or a deck dropped on the open list (empty
     // or not) in the track list join it.

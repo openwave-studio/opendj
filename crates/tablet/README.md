@@ -54,7 +54,9 @@ refresh button by Library reads the newest backup again (`src/shared.rs`).
 Controllers, for now: the **Pioneer DDJ-FLX4** (Mixxx's mapping) and the
 **Allen & Heath Xone:K2** (openDJ's two-deck mapping). Their browse knobs
 and LOAD buttons pick and load tracks. Add another by listing its files in
-`controllers.txt`.
+`controllers.txt` (the device files version 2 mappings name are all
+bundled). The CONTROLLER pill opens a menu of the MIDI devices the iPad
+sees, the mapping each runs (or why it doesn't), and Reload mappings.
 
 Left out on purpose: changing the library (crates, playlists, grids)
 on the iPad, history, recording, add-ons, the plugin host and HID controllers.

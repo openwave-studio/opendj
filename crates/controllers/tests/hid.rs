@@ -336,7 +336,7 @@ fn ddj_flx10_jog_screens_show_the_waveform() {
     let dir = default_mappings_dir().unwrap();
     let mut midi = Controller::new(
         "DDJ-FLX10",
-        Mapping::load(&dir.join("Pioneer-DDJ-FLX10.midi.xml")).unwrap(),
+        Mapping::load(&dir.join("Pioneer-DDJ-FLX10.opendj-mapping")).unwrap(),
         reg.clone(),
     )
     .unwrap();

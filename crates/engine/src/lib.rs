@@ -126,8 +126,8 @@ pub use recorder::{RecordFormat, RecordSettings, Recorder};
 pub use synth::sample_library;
 pub use track::{
     hashtags, same_tag, split_tags, tag_name, Audio, Hotcue, KeyTimeline, LibraryInfo, Marker,
-    MarkerKind, OverviewSlice, Source, Track, TrackTag, Waveform, WaveformBin, MEMORY_CUE,
-    WAVEFORM_RATE,
+    MarkerKind, OverviewSlice, Protection, Source, Track, TrackTag, Waveform, WaveformBin,
+    MEMORY_CUE, WAVEFORM_RATE,
 };
 pub use vinyl::VinylSetup;
 pub use visual::VisualPositions;
@@ -140,6 +140,17 @@ pub type LoadedTracks = Arc<RwLock<[Option<Arc<Track>>; NUM_DECKS]>>;
 /// Messages for the person at the decks, such as why a track didn't load,
 /// oldest first. The UI shows and empties them.
 pub type Alerts = Arc<Mutex<Vec<String>>>;
+
+/// The protected track loaded on a deck, if any: while one is, recording,
+/// going on air, sampling and exporting are off (see [`Protection`]).
+pub fn protected_loaded(loaded: &LoadedTracks) -> Option<Protection> {
+    loaded
+        .read()
+        .ok()?
+        .iter()
+        .flatten()
+        .find_map(|t| t.protection().cloned())
+}
 
 pub(crate) fn alert(alerts: &Alerts, message: String) {
     if let Ok(mut a) = alerts.lock() {
