@@ -83,6 +83,17 @@ that deck.
 | Shepard | An endless filter sweep that seems to rise (or fall) for ever, for build-ups. Rate is how long each octave takes; Resonance narrows the bands |
 | Reverse Echo | An echo whose repeats play backwards, swelling into the beat |
 | Multi Tap | Repeats on every quarter of its time, thrown left and right, then the whole pattern repeats |
+| Reverb Up | A build-up on one knob: turning it up thins the track out from the bottom while a bright reverb grows over it |
+| Reverb Down | The same, falling: the track darkens while a dark reverb grows over it |
+| Spiral Up | A build-up on one knob: echoes that come faster and faster, rising, over a thinning track |
+| Spiral Down | Echoes that come slower and slower, falling, over a darkening track |
+| Echo Up | A build-up on one knob: each echo comes back a little higher, over a thinning track. Turning further adds more repeats and a bigger step |
+| Echo Down | Each echo comes back a little lower, over a darkening track |
+| Pan | Swings the track between the speakers on the beat. Depth sets how far |
+| Helix | Catches a slice when you switch it on and loops it, each time round a little higher (or lower) in pitch. Speed in the middle holds the pitch |
+| Slip Roll | A roll whose length follows its knob while it plays, catching the track afresh each time the length changes |
+| Pitch Echo | An echo whose repeats each come back shifted by Pitch, up to an octave up or down |
+| Robot | A metallic, talking-machine voice: ring modulation at Pitch, with a ringing comb set by Mod |
 
 ## Release
 
@@ -153,6 +164,8 @@ middle and more the further you turn it either way.
 - **Crush**: lowers the bit depth and sample rate.
 - **Pitch**: shifts the deck down to the left and up to the right, up to an
   octave, keeping its tempo.
+- **Jet**: a jet-plane flanger that the knob sweeps by hand, falling to the
+  left and rising to the right, ringing harder the further you turn.
 
 On a DDJ-FLX4, **SHIFT** + **SMART CFX** steps through the Color FX.
 

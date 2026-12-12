@@ -102,7 +102,7 @@ fn a_color_fx_for_each_deck() {
     run(&mut engine, 0.01);
     assert_eq!(presets(), vec![1.0, 1.0, 3.0, 1.0]);
     // Stepping on deck 3 wraps round past the last.
-    for want in [4.0, 5.0, 6.0, 1.0] {
+    for want in [4.0, 5.0, 6.0, 7.0, 1.0] {
         c(2, "next_chain_preset").set(1.0);
         c(2, "next_chain_preset").set(0.0);
         run(&mut engine, 0.01);
@@ -111,7 +111,7 @@ fn a_color_fx_for_each_deck() {
     c(1, "prev_chain_preset").set(1.0);
     c(1, "prev_chain_preset").set(0.0);
     run(&mut engine, 0.01);
-    assert_eq!(presets(), vec![1.0, 6.0, 1.0, 1.0]);
+    assert_eq!(presets(), vec![1.0, 7.0, 1.0, 1.0]);
 }
 
 #[test]
@@ -2852,10 +2852,10 @@ fn super1_moves_metas_and_selector_cycles_effects() {
     assert_eq!(slot(1, "loaded_effect").get(), 1.0);
     slot(1, "effect_selector").set(1.0);
     run(&mut engine, 0.01);
-    // The list's order: Echo Out follows Echo.
+    // The list's order, A to Z within a kind: Echo Down follows Echo.
     assert_eq!(
         crate::effect_name(slot(1, "loaded_effect").get()),
-        "Echo Out"
+        "Echo Down"
     );
     assert_eq!(slot(1, "effect_selector").get(), 0.0);
     slot(1, "effect_selector").set(-1.0);
