@@ -7152,6 +7152,7 @@
 [Master],peak_indicator
 [Master],peak_indicator_left
 [Master],peak_indicator_right
+[Master],protected
 [Master],record_source
 [Master],sync_leader_source
 [Master],talkover_ducking

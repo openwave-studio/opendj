@@ -484,10 +484,11 @@ fn bare_numbers(name: &str) -> Vec<String> {
 /// all in the port's name comes first ("DJControl Inpulse 300" → "Hercules
 /// DJControl Inpulse 300", not "… 200"), then the most specific name.
 ///
-/// A mapping that lists its ports (`<info><ports>`, for a controller with
-/// two ports that look alike, one of them for keys) matches only those: a
-/// port whose words are the same as one listed, whatever their order or
-/// the numbers the system adds.
+/// A mapping that lists its ports (`<info><ports>`, or a version 2
+/// mapping's device file's `match.midi_ports`; for a controller with two
+/// ports that look alike, one of them for keys) matches only those: a port
+/// whose words are the same as one listed, whatever their order or the
+/// numbers the system adds, or whose name starts with one.
 pub fn match_mapping<'a>(port: &str, mappings: &'a [(String, PathBuf)]) -> Option<&'a Path> {
     let port_tokens = tokens(port);
     if port_tokens.is_empty() {
@@ -500,9 +501,12 @@ pub fn match_mapping<'a>(port: &str, mappings: &'a [(String, PathBuf)]) -> Optio
         .iter()
         .map(|(_, path)| (path.as_path(), Mapping::read_ports(path)))
         .collect();
+    // The same words, or (as device files' `match.midi_ports` say) the
+    // start of the port's name: "XONE:K2" for "XONE:K2:XONE:K2 MIDI 1 28:0".
+    let fits = |p: &str| same_words(&tokens(p), &port_tokens) || port.starts_with(p);
     if let Some((path, _)) = listed
         .iter()
-        .find(|(_, ports)| ports.iter().any(|p| same_words(&tokens(p), &port_tokens)))
+        .find(|(_, ports)| ports.iter().any(|p| fits(p)))
     {
         return Some(path);
     }
@@ -1674,20 +1678,20 @@ mod tests {
             ("DDJ-WeGO3", "Pioneer-DDJ-WeGO3.opendj-mapping"),
             ("DDJ-WeGO4", "Pioneer-DDJ-WeGO4.opendj-mapping"),
             ("PIONEER DDJ-800", "Pioneer-DDJ-800.opendj-mapping"),
-            ("DDJ-1000", "Pioneer-DDJ-1000.midi.xml"),
+            ("DDJ-1000", "Pioneer-DDJ-1000.opendj-mapping"),
             ("XDJ-AZ", "Pioneer-XDJ-AZ.midi.xml"),
-            ("OPUS-QUAD", "Pioneer-OPUS-QUAD.midi.xml"),
-            ("PIONEER XDJ-RX", "Pioneer-XDJ-RX.midi.xml"),
-            ("XDJ-RX", "Pioneer-XDJ-RX.midi.xml"),
-            ("Pioneer DJ XDJ-RX2", "Pioneer-XDJ-RX2.midi.xml"),
-            ("XDJ-RX2", "Pioneer-XDJ-RX2.midi.xml"),
-            ("Pioneer DJ XDJ-RR", "Pioneer-XDJ-RR.midi.xml"),
-            ("XDJ-XZ", "Pioneer-XDJ-XZ.midi.xml"),
-            ("PIONEER XDJ-AERO", "Pioneer-XDJ-AERO.midi.xml"),
-            ("PIONEER XDJ-R1", "Pioneer-XDJ-R1.midi.xml"),
-            ("XDJ-AN", "Pioneer-XDJ-AN.midi.xml"),
-            ("OMNIS-DUO", "AlphaTheta-OMNIS-DUO.midi.xml"),
-            ("DDJ-FLX10", "Pioneer-DDJ-FLX10.midi.xml"),
+            ("OPUS-QUAD", "Pioneer-OPUS-QUAD.opendj-mapping"),
+            ("PIONEER XDJ-RX", "Pioneer-XDJ-RX.opendj-mapping"),
+            ("XDJ-RX", "Pioneer-XDJ-RX.opendj-mapping"),
+            ("Pioneer DJ XDJ-RX2", "Pioneer-XDJ-RX2.opendj-mapping"),
+            ("XDJ-RX2", "Pioneer-XDJ-RX2.opendj-mapping"),
+            ("Pioneer DJ XDJ-RR", "Pioneer-XDJ-RR.opendj-mapping"),
+            ("XDJ-XZ", "Pioneer-XDJ-XZ.opendj-mapping"),
+            ("PIONEER XDJ-AERO", "Pioneer-XDJ-AERO.opendj-mapping"),
+            ("PIONEER XDJ-R1", "Pioneer-XDJ-R1.opendj-mapping"),
+            ("XDJ-AN", "Pioneer-XDJ-AN.opendj-mapping"),
+            ("OMNIS-DUO", "AlphaTheta-OMNIS-DUO.opendj-mapping"),
+            ("DDJ-FLX10", "Pioneer-DDJ-FLX10.opendj-mapping"),
             ("DDJ-FLX6", "Pioneer-DDJ-FLX6.opendj-mapping"),
             ("DDJ-GRV6", "Pioneer-DDJ-GRV6.opendj-mapping"),
             (
@@ -1699,15 +1703,15 @@ mod tests {
             ("DDJ-200", "Pioneer DDJ-200.opendj-mapping"),
             ("DJM-900NXS2", "Pioneer-DJM-900NXS2.opendj-mapping"),
             ("DJM-250MK2", "Pioneer-DJM-250MK2.opendj-mapping"),
-            ("DJM-V10", "Pioneer-DJM-V10.midi.xml"),
+            ("DJM-V10", "Pioneer-DJM-V10.opendj-mapping"),
             ("DJM-TOUR1", "Pioneer-DJM-TOUR1.opendj-mapping"),
             ("Pioneer DJ DJM-S9", "Pioneer-DJM-S9.opendj-mapping"),
             ("DJM-S11", "Pioneer-DJM-S11.opendj-mapping"),
             ("PIONEER DJM-T1", "Pioneer-DJM-T1.opendj-mapping"),
-            ("EUPHONIA", "AlphaTheta-euphonia.midi.xml"),
-            ("PLX-CRSS12", "Pioneer-PLX-CRSS12.midi.xml"),
+            ("EUPHONIA", "AlphaTheta-euphonia.opendj-mapping"),
+            ("PLX-CRSS12", "Pioneer-PLX-CRSS12.opendj-mapping"),
             ("DDJ-FLX2", "Pioneer-DDJ-FLX2.opendj-mapping"),
-            ("DDJ-REV5", "Pioneer-DDJ-REV5.midi.xml"),
+            ("DDJ-REV5", "Pioneer-DDJ-REV5.opendj-mapping"),
             ("PIONEER DDJ-SR", "Pioneer DDJ-SR.opendj-mapping"),
             ("PIONEER DDJ-SP1", "Pioneer DDJ-SP1.opendj-mapping"),
             ("DDJ-XP1", "Pioneer-DDJ-XP1.opendj-mapping"),
@@ -1742,12 +1746,12 @@ mod tests {
             ("DJCONTROL MIX", "Hercules DJControl MIX.opendj-mapping"),
             (
                 "DJControl Mix Ultra",
-                "Hercules DJControl Mix Ultra.midi.xml",
+                "Hercules DJControl Mix Ultra.opendj-mapping",
             ),
             // Its Bluetooth MIDI port.
             (
                 "DJControl Mix Ultra Bluetooth",
-                "Hercules DJControl Mix Ultra.midi.xml",
+                "Hercules DJControl Mix Ultra.opendj-mapping",
             ),
             (
                 "DJControl Inpulse 200 Mk2",
@@ -1771,18 +1775,24 @@ mod tests {
             ("Terminal Mix 2", "Reloop Terminal Mix 2-4.opendj-mapping"),
             ("Terminal Mix 4", "Reloop Terminal Mix 2-4.opendj-mapping"),
             // The APCs' Control ports on macOS, Linux and Windows.
-            ("APC Key 25 mk2 Control", "Akai APC Key 25 mk2.midi.xml"),
+            (
+                "APC Key 25 mk2 Control",
+                "Akai APC Key 25 mk2.opendj-mapping",
+            ),
             (
                 "APC Key 25 mk2:APC Key 25 mk2 APC Key 25 mk2 C 24:1",
-                "Akai APC Key 25 mk2.midi.xml",
+                "Akai APC Key 25 mk2.opendj-mapping",
             ),
-            ("MIDIIN2 (APC Key 25 mk2)", "Akai APC Key 25 mk2.midi.xml"),
-            ("APC mini mk2 Control", "Akai APC mini mk2.midi.xml"),
+            (
+                "MIDIIN2 (APC Key 25 mk2)",
+                "Akai APC Key 25 mk2.opendj-mapping",
+            ),
+            ("APC mini mk2 Control", "Akai APC mini mk2.opendj-mapping"),
             (
                 "APC mini mk2:APC mini mk2 APC mini mk2 Contr 24:0",
-                "Akai APC mini mk2.midi.xml",
+                "Akai APC mini mk2.opendj-mapping",
             ),
-            ("MIDIIN2 (APC mini mk2)", "Akai APC mini mk2.midi.xml"),
+            ("MIDIIN2 (APC mini mk2)", "Akai APC mini mk2.opendj-mapping"),
         ] {
             assert_eq!(name(port).as_deref(), Some(file), "{port}");
         }

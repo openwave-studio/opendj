@@ -873,6 +873,7 @@ impl Browser {
             };
             r.key = show_key(&t.key, self.camelot).into();
             r.key_match = self.mixes_with_deck(&t.key);
+            r.key_wheel = key_wheel(&t.key);
             r.key_shift = self.key_shift_to_deck(&t.key);
             r.length = short_time(t.duration);
             let old = r.cells.clone();

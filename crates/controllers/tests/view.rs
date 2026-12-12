@@ -67,7 +67,7 @@ fn ddj_flx4() {
 
 #[test]
 fn xone_k2() {
-    let v = view("Allen and Heath Xone K2.midi.xml");
+    let v = view("Allen and Heath Xone K2.opendj-mapping");
     dump(&v);
     // Only the device's channel (15) is listed.
     assert!(v.rows.iter().all(|r| r.midi.ends_with("ch 15")));
