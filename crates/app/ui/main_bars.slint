@@ -137,11 +137,13 @@ export component RecordButton inherits ViewSegment {
     property <int> toggle-index: Controls.resolve("[Recording]", "toggle_recording");
     property <bool> on: Controls.value(Controls.resolve("[Recording]", "status"), Controls.tick) > 1;
     property <float> seconds: Controls.value(Controls.resolve("[Recording]", "duration"), Controls.tick);
+    // A streaming service's track is loaded: recording is off until it goes.
+    property <bool> locked: Controls.value(Controls.resolve("[Master]", "protected"), Controls.tick) > 0;
     property <int> hours: floor(seconds / 3600);
     property <int> minutes: mod(floor(seconds / 60), 60);
     property <int> secs: mod(floor(seconds), 60);
     pad: 10px;
-    tip: on ? "Stop recording" : "Record the mix";
+    tip: on ? "Stop recording" : locked ? "Off: streamed track loaded" : "Record the mix";
     clicked => { Controls.set-value(toggle-index, 1); }
     // A dot, red with the time while recording.
     VerticalLayout {
@@ -151,8 +153,8 @@ export component RecordButton inherits ViewSegment {
             height: 9px;
             border-radius: Theme.corner(4.5px);
             background: on ? Theme.danger : root.ink;
-            // A slow blink while recording.
-            opacity: on && mod(animation-tick() / 1ms, 1400) > 900 ? 0.35 : 1.0;
+            // A slow blink while recording; dim while it can't record.
+            opacity: (on && mod(animation-tick() / 1ms, 1400) > 900) || (locked && !on) ? 0.35 : 1.0;
         }
     }
     if on: Text {
@@ -172,6 +174,9 @@ export component OnAirButton inherits Rectangle {
     // 0 off, 1 connecting, 2 every station on air, 3 failed, 4 some.
     property <int> status: Controls.value(Controls.resolve("[Shoutcast]", "status"), Controls.tick);
     property <float> seconds: Controls.value(Controls.resolve("[Broadcast]", "on_air_seconds"), Controls.tick);
+    // A streaming service's track is loaded: it stays off air until it goes.
+    property <bool> locked: Controls.value(Controls.resolve("[Master]", "protected"), Controls.tick) > 0;
+    opacity: locked && !on ? 0.5 : 1.0;
     property <color> light: status == 2 ? Theme.f-e5484d : status == 3 ? Theme.n-7a7a80 : Theme.f-f5a524;
     background: ta.pressed ? Theme.control-pressed : on ? Theme.f-e5484d.with-alpha(0.16) : ta.has-hover ? Theme.pill-hover : Theme.pill;
     border-radius: Theme.corner(10px);

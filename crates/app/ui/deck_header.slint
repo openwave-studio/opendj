@@ -732,6 +732,32 @@ export component Header inherits Rectangle {
                                 note-text := Text { text: played-note; color: Theme.f-1a1424; font-size: compact ? 10px : 11px; font-weight: 700; }
                             }
                         }
+                        // A streaming service's track: a lock and the service, as
+                        // it stays out of recordings and the air.
+                        if info.loaded && info.streamed != "" && live == 0 && !groove && !looper: VerticalLayout {
+                            alignment: center;
+                            Rectangle {
+                                height: streamed-text.preferred-height + 4px;
+                                width: streamed-text.preferred-width + 26px;
+                                border-radius: self.height / 2;
+                                border-width: 1px;
+                                border-color: Theme.n-48484c;
+                                Image {
+                                    x: 7px;
+                                    width: 8px;
+                                    height: 10px;
+                                    source: Icons.stream-lock;
+                                    colorize: Theme.text-dim;
+                                }
+                                streamed-text := Text {
+                                    x: 19px;
+                                    text: info.streamed;
+                                    color: Theme.text-dim;
+                                    font-size: compact ? 9px : 10px;
+                                    font-weight: 700;
+                                }
+                            }
+                        }
                         if vinyl: VerticalLayout {
                             alignment: center;
                             Rectangle {
