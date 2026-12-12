@@ -435,7 +435,6 @@ impl Kind {
         (i >= 1.0 && i <= KINDS.len() as f64).then(|| KINDS[i as usize - 1])
     }
 
-    /// The delay memory the effect needs from the pool.
     /// Whether the Beat FX lets this effect ring out when switched off, as
     /// rekordbox and Pioneer mixers do with echoes, reverbs and Spiral.
     fn trails(self) -> bool {
@@ -458,6 +457,7 @@ impl Kind {
         )
     }
 
+    /// The delay memory the effect needs from the pool.
     fn memory(self) -> Memory {
         match self {
             Kind::Echo
