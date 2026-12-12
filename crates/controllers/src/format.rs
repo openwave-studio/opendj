@@ -360,6 +360,10 @@ impl Row {
         } else if let Some(Value::String(f)) = o.remove("js") {
             Action::Js { function: f, group }
         } else if let Some(Value::String(s)) = o.remove("script") {
+            // A script row's options (`button`) stay with it.
+            if !options.is_empty() {
+                o.insert("options".into(), json!(options));
+            }
             Action::Script(s)
         } else {
             Action::Nothing
@@ -1253,6 +1257,7 @@ impl OpenDjMapping {
                 most_terms: false,
                 on_connect: Vec::new(),
                 on_disconnect: Vec::new(),
+                screens: Vec::new(),
             },
         };
         m.name = self.name.clone();
@@ -1301,6 +1306,12 @@ impl OpenDjMapping {
         }
         if self.extra.contains_key("on_disconnect") {
             m.on_disconnect = messages("on_disconnect");
+        }
+        if let Some(Value::Array(a)) = self.extra.get("screens") {
+            m.screens = a
+                .iter()
+                .filter_map(crate::screen::Screen::from_json)
+                .collect();
         }
         for (file, prefix) in &self.scripts {
             if m.scripts.is_empty() {
@@ -1386,6 +1397,18 @@ impl OpenDjMapping {
         for row in rows.iter().filter(|r| !r.off && !r.remove) {
             let layer = row.layer_conditions();
             let (condition, terms) = self.condition(v2, &row.layer, &layers);
+            // The device control's encoding, for an encoder's rows.
+            let encoding = match row.extra.get("encoding").and_then(Value::as_str) {
+                Some("rel64") => Options::REL64,
+                Some("signbit") => Options::SIGNBIT,
+                Some("twos") => Options::DIFF,
+                _ => 0,
+            };
+            let fine = row
+                .extra
+                .get("fine")
+                .and_then(Value::as_str)
+                .and_then(|t| self.condition(true, t, &layers).0);
             let base_input = Input {
                 layer: layer.clone(),
                 if_text: if condition.is_some() {
@@ -1403,6 +1426,7 @@ impl OpenDjMapping {
                     smooth: row.smooth.clamp(0.0, 0.9),
                     speed: row.speed.max(0.0),
                 },
+                fine,
                 ..Default::default()
             };
             match &row.action {
@@ -1411,6 +1435,9 @@ impl OpenDjMapping {
                         continue;
                     };
                     let mut bits = Options::from_names(options.iter().map(String::as_str)).bits();
+                    if bits & RELATIVE_OPTIONS == 0 {
+                        bits |= encoding;
+                    }
                     if row.takeover.as_deref() == Some("pickup") {
                         bits |= Options::SOFT_TAKEOVER;
                     }
@@ -1476,7 +1503,16 @@ impl OpenDjMapping {
                     let input = Input {
                         action: Some(line.clone()),
                         options: if row.steps {
-                            Options::new(Options::SELECT_KNOB)
+                            Options::new(Options::SELECT_KNOB | encoding)
+                        } else if row
+                            .extra
+                            .get("options")
+                            .and_then(Value::as_array)
+                            .is_some_and(|o| o.iter().any(|v| v == "button"))
+                        {
+                            // A button sending CCs: presses and releases,
+                            // not every value.
+                            Options::new(Options::BUTTON)
                         } else {
                             Options::default()
                         },
@@ -1538,15 +1574,31 @@ impl OpenDjMapping {
                     let Some((group, key)) = split_control(control) else {
                         continue;
                     };
+                    let text = |k: &str| light.extra.get(k).and_then(Value::as_str);
+                    let color = text("color");
+                    // A palette colour: the light's on value.
+                    let on = color
+                        .and_then(|c| light.colors.iter().find(|(name, _)| name == c))
+                        .map_or(*on, |(_, b)| *b);
+                    let value = (text("show") == Some("value"))
+                        .then(|| {
+                            crate::mapping::ValueLight::new(
+                                text("light_type").unwrap_or("single"),
+                                text("rgb_message"),
+                                color,
+                            )
+                        })
+                        .flatten();
                     Output {
                         group,
                         key,
                         status: s,
                         control: n,
-                        on: *on,
+                        on,
                         off: *off,
                         min: *min,
                         max: *max,
+                        value,
                         ..Default::default()
                     }
                 }
@@ -1588,6 +1640,18 @@ impl OpenDjMapping {
         (self.rows.len() + self.lights.len() - off, off)
     }
 }
+
+/// Options that say how a relative control's messages read.
+const RELATIVE_OPTIONS: u32 = Options::ROT64
+    | Options::ROT64_INV
+    | Options::ROT64_FAST
+    | Options::DIFF
+    | Options::SPREAD64
+    | Options::SELECT_KNOB
+    | Options::HERC_JOG
+    | Options::HERC_JOG_FAST
+    | Options::REL64
+    | Options::SIGNBIT;
 
 fn push(m: &mut Mapping, key: (u8, u8), input: Input) {
     m.inputs.entry(key).or_default().push(input);
@@ -1635,6 +1699,134 @@ mod tests {
         assert_eq!(out[2], [0xB6, 0x45, 0x7F]);
         c.shutdown();
         assert_eq!(c.take_output().last().unwrap(), &vec![0x9F, 0x0C, 0x00]);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_screen_shows_the_fader_moved_and_its_pickup_hint() {
+        let dir = std::env::temp_dir().join(format!("opendj-v2-screen-{}", std::process::id()));
+        std::fs::create_dir_all(dir.join("devices")).unwrap();
+        std::fs::write(
+            dir.join("devices/Screen.opendj-device"),
+            r#"{ "format": "opendj-device", "version": 2, "name": "Screen Box",
+                 "controls": {
+                   "fader1": { "kind": "fader", "midi": "B0 05" },
+                   "display": { "kind": "screen",
+                     "text": "F0 00 20 29 02 15 06 {target} {field} {text} F7",
+                     "fields": { "title": 0, "value": 1 },
+                     "targets": { "flash": "36", "resting": "35" }, "length": 16 } } }"#,
+        )
+        .unwrap();
+        let path = dir.join("Screen.opendj-mapping");
+        std::fs::write(
+            &path,
+            r#"{ "format": "opendj-mapping", "version": 2, "name": "Screen", "device": "Screen Box",
+                 "rows": [ { "control": "fader1", "bind": "[Channel1],volume" } ],
+                 "lights": [ { "control": "display", "text": "touched", "pickup": true } ] }"#,
+        )
+        .unwrap();
+        let built = crate::mapping::Mapping::load(&path).unwrap();
+        assert_eq!(built.screens.len(), 1);
+        let reg = opendj_control::ControlRegistry::new();
+        reg.create(
+            "[Channel1]",
+            "volume",
+            1.0,
+            0.0,
+            1.0,
+            opendj_control::Behavior::Linear,
+        );
+        let mut c = crate::Controller::new("Screen", built, reg.clone()).unwrap();
+        c.take_output();
+        let text = |out: &[Vec<u8>]| -> Vec<String> {
+            out.iter()
+                .filter(|m| m[0] == 0xF0)
+                .map(|m| String::from_utf8_lossy(&m[9..m.len() - 1]).into_owned())
+                .collect()
+        };
+        // At the top, where the volume is: it takes it.
+        c.receive(&[0xB0, 0x05, 0x7F]);
+        c.poll(std::time::Instant::now());
+        assert_eq!(text(&c.take_output()), ["Deck 1 volume", "100%"]);
+        // The volume moved on screen; the fader, still near the top,
+        // hasn't caught it.
+        std::thread::sleep(std::time::Duration::from_millis(60));
+        reg.get("[Channel1]", "volume").unwrap().set(0.2);
+        c.receive(&[0xB0, 0x05, 0x7E]);
+        c.poll(std::time::Instant::now());
+        let shown = text(&c.take_output());
+        assert_eq!(shown, ["Lower to 20%"]);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn macro_knobs_follow_the_page_with_value_lights_and_fine_moves() {
+        let dir = std::env::temp_dir().join(format!("opendj-v2-macros-{}", std::process::id()));
+        std::fs::create_dir_all(dir.join("devices")).unwrap();
+        std::fs::write(
+            dir.join("devices/Knobs.opendj-device"),
+            r#"{ "format": "opendj-device", "version": 2, "name": "Knob Box",
+                 "controls": {
+                   "shift": { "kind": "button", "midi": "90 3F" },
+                   "knob1": { "kind": "knob", "midi": "B0 0D",
+                     "light": { "midi": "B0 0D", "type": "rgb", "message": "F0 01 {r} {g} {b} F7" } },
+                   "enc1": { "kind": "encoder", "midi": "B0 4D", "encoding": "twos" } } }"#,
+        )
+        .unwrap();
+        let path = dir.join("Knobs.opendj-mapping");
+        std::fs::write(
+            &path,
+            r#"{ "format": "opendj-mapping", "version": 2, "name": "Knobs", "device": "Knob Box",
+                 "modifiers": { "shift": { "type": "hold", "control": "shift" } },
+                 "rows": [
+                   { "control": "knob1", "bind": "[Instrument1],macro1" },
+                   { "control": "enc1", "bind": "[Instrument1],macro2", "options": ["diff"], "fine": "shift" }
+                 ],
+                 "lights": [ { "control": "knob1", "bind": "[Instrument1],macro1", "show": "value", "color": "page" } ] }"#,
+        )
+        .unwrap();
+        let built = crate::mapping::Mapping::load(&path).unwrap();
+        let reg = opendj_control::ControlRegistry::new();
+        let g = "[Instrument1]";
+        use opendj_control::Behavior;
+        reg.create(g, "knob_page", 0.0, 0.0, 3.0, Behavior::Free);
+        for k in 1..=32 {
+            reg.create(g, &format!("parameter{k}"), 0.0, 0.0, 1.0, Behavior::Linear);
+        }
+        let p = |k: usize| reg.get(g, &format!("parameter{k}")).unwrap().get();
+        let mut c = crate::Controller::new("Knobs", built, reg.clone()).unwrap();
+        let rgb = |c: &mut crate::Controller| -> Option<Vec<u8>> {
+            c.poll(std::time::Instant::now());
+            c.take_output()
+                .into_iter()
+                .rfind(|m| m[0] == 0xF0)
+                .map(|m| m[2..5].to_vec())
+        };
+        rgb(&mut c);
+        // Page 1: the knob turns parameter 1, and its light shows the
+        // value in page 1's colour.
+        c.receive(&[0xB0, 0x0D, 0x00]);
+        c.receive(&[0xB0, 0x0D, 0x7F]);
+        assert_eq!(p(1), 1.0);
+        let [r, gr, b] =
+            crate::macros::PAGE_COLORS[0].map(|v| (v as f64 / 255.0 * 127.0).round() as u8);
+        std::thread::sleep(std::time::Duration::from_millis(50));
+        assert_eq!(rgb(&mut c), Some(vec![r, gr, b]));
+        // Page 2: the same knob is parameter 9, still at 0: the light goes out.
+        reg.get(g, "knob_page").unwrap().set(1.0);
+        std::thread::sleep(std::time::Duration::from_millis(50));
+        assert_eq!(rgb(&mut c), Some(vec![0, 0, 0]));
+        c.receive(&[0xB0, 0x0D, 0x00]);
+        c.receive(&[0xB0, 0x0D, 0x40]);
+        assert!(p(9) > 0.4 && p(1) == 1.0);
+        // The encoder is macro 2, parameter 10: a click, then a fine one.
+        c.receive(&[0xB0, 0x4D, 0x01]);
+        let one = p(10);
+        assert!(one > 0.0 && one < 0.01, "{one}");
+        c.receive(&[0x90, 0x3F, 0x7F]);
+        c.receive(&[0xB0, 0x4D, 0x01]);
+        let fine = p(10) - one;
+        assert!((fine - one * 0.1).abs() < 1e-9, "{fine}");
         let _ = std::fs::remove_dir_all(&dir);
     }
 
