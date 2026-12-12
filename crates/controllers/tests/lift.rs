@@ -86,3 +86,48 @@ fn bundled_ddj_flx4_acts_as_its_mixxx_original() {
     let old = Mapping::load(&dir.join("Pioneer-DDJ-FLX4.midi.xml")).unwrap();
     assert!(old.path.ends_with("Pioneer-DDJ-FLX4.opendj-mapping"));
 }
+
+/// A note the script routes onto another (`midi.routeNote`, as pad pages
+/// do) acts as that other note: its own row is never what answers it, so
+/// it is not lifted to what the other note's row does.
+#[test]
+fn routed_notes_are_not_lifted() {
+    let out = std::env::temp_dir().join(format!("opendj-lift-routed-{}", std::process::id()));
+    let _ = std::fs::create_dir_all(&out);
+    let dir = default_mappings_dir().unwrap();
+    for f in ["common-controller-scripts.js", "midi-components-0.0.js"] {
+        let _ = std::fs::copy(dir.join(f), out.join(f));
+    }
+    std::fs::write(
+        out.join("Routed-script.js"),
+        "var Routed = {};\n\
+         Routed.init = function() { midi.routeNote(0, 0x10, 0x11); };\n\
+         Routed.shutdown = function() {};\n\
+         Routed.page = function(_c, _n, value, _s, group) { engine.setValue(group, \"cue_default\", value ? 1 : 0); };\n\
+         Routed.other = function(_c, _n, value, _s, group) { engine.setValue(group, \"play\", value ? 1 : 0); };\n",
+    )
+    .unwrap();
+    let row = |note: u8, key: &str| {
+        format!(
+            "<control><group>[Channel1]</group><key>{key}</key><status>0x90</status>\
+             <midino>0x{note:02X}</midino><options><Script-Binding/></options></control>"
+        )
+    };
+    let xml = format!(
+        "<?xml version=\"1.0\"?><MixxxControllerPreset schemaVersion=\"1\">\
+         <info><name>Routed</name></info><controller id=\"Routed\">\
+         <scriptfiles><file functionprefix=\"Routed\" filename=\"Routed-script.js\"/></scriptfiles>\
+         <controls>{}{}</controls><outputs/></controller></MixxxControllerPreset>",
+        row(0x10, "Routed.page"),
+        row(0x11, "Routed.other")
+    );
+    let path = out.join("Routed.midi.xml");
+    std::fs::write(&path, xml).unwrap();
+    let (report, _, diffs) = round_trip(&path);
+    assert!(
+        !report.lifted.iter().any(|l| l.number == 0x10),
+        "routed note lifted: {:?}",
+        report.lifted
+    );
+    assert_eq!(diffs, Vec::<(u8, u8)>::new());
+}
