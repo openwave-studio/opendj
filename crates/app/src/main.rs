@@ -1131,6 +1131,8 @@ fn run(graphics: Rc<graphics::Choice>) -> Result<(), Box<dyn std::error::Error>>
             reset_layers(layout);
             if layout == PREP_LAYOUT {
                 browser.borrow_mut().show_in_prep();
+            } else {
+                browser.borrow_mut().leave_prep();
             }
             if let Some(app) = app_weak.upgrade() {
                 layouts::refresh(&app);
@@ -2288,6 +2290,8 @@ fn run(graphics: Rc<graphics::Choice>) -> Result<(), Box<dyn std::error::Error>>
                 reset_layers(layout);
                 if layout == PREP_LAYOUT {
                     browser.borrow_mut().show_in_prep();
+                } else {
+                    browser.borrow_mut().leave_prep();
                 }
                 layouts::refresh(&app);
             }
