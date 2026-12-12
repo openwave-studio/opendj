@@ -14,11 +14,11 @@ use std::sync::Mutex;
 use beat_this::{BeatThis, RtenRuntime, Runtime};
 
 use crate::analysis::{tag_tempo, Analysis, TempoHint};
-use crate::beatphase;
 use crate::beats::BeatGrid;
 use crate::gridfit::{self, GridMode};
 use crate::separation::model_or_fetch;
 use crate::track::Audio;
+use crate::{barphase, beatphase};
 
 /// The log-mel front end Beat This! runs on.
 pub const MEL: &str = "beat-this-mel.onnx";
@@ -104,8 +104,10 @@ fn detect(audio: &Audio) -> Result<(Vec<f64>, Vec<f64>), String> {
 /// far off on slow, soft music, so it isn't used); the range is the
 /// track's genre's when it has a known one. A tempo from tags (in `hint`,
 /// as [`crate::analysis::analyse`] takes it) stays steady, with bar 1
-/// moved onto a downbeat, unless the hint asks for a Flexible grid. The
-/// beats are kept in `analysis`, for [`refit`].
+/// moved onto a downbeat, unless the hint asks for a Flexible grid. When
+/// the downbeats split between places in the bar, [`barphase::settle`]
+/// picks one by where the sections change. The beats are kept in
+/// `analysis`, for [`refit`].
 pub fn refine(
     analysis: &mut Analysis,
     audio: &Audio,
@@ -116,15 +118,23 @@ pub fn refine(
     analysis.beats = beats;
     analysis.downbeats = downbeats;
     analysis.neural_beats = true;
-    match refit(analysis, audio.duration(), hint) {
+    let hint = hint.into();
+    match refit(analysis, audio.duration(), hint.clone()) {
         // Too few beats for a grid: the music keeps no steady beat, and the
         // standard analysis's grid stays as the guess it is.
         Err(_) if !analysis.grid.is_empty() || analysis.bpm > 0.0 => {
             analysis.no_beat = true;
-            Ok(())
+            return Ok(());
         }
-        r => r,
+        r => r?,
     }
+    if !analysis.no_beat
+        && analysis.grid_unsure
+        && barphase::settle(audio, &analysis.grid, &mut analysis.downbeats)
+    {
+        refit(analysis, audio.duration(), hint)?;
+    }
+    Ok(())
 }
 
 /// Fits `analysis`'s grid again from the beats [`refine`] kept, in the

@@ -199,8 +199,15 @@ impl Decks {
             // Filled in by the caller, which keeps the decoded images.
             cover: Default::default(),
             has_cover: false,
+            // The part's tempo, not the section's: a drummer's drift
+            // doesn't move the readout, a real change of tempo does.
             bpm: if t.bpm > 0.0 && !t.info.no_beat {
-                format!("{:.1}", h.bpm.get())
+                let shown = if t.grid.is_dynamic() {
+                    t.grid.shown_bpm_at(pos, t.duration) * h.speed.get()
+                } else {
+                    h.bpm.get()
+                };
+                format!("{shown:.1}")
             } else {
                 "--".into()
             }
