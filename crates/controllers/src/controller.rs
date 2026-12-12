@@ -43,6 +43,8 @@ pub struct Controller {
     /// The deck 3 and 4 switches and deck shift as the outputs last
     /// resolved them.
     layers: crate::host::RouteState,
+    /// The instruments' macro pages as the outputs last resolved them.
+    pages: Vec<usize>,
     /// openDJ mappings: openDJscript rows and lights.
     rows: ScriptRows,
     /// HID: the last input report, to skip repeats.
@@ -57,6 +59,9 @@ pub struct Controller {
     kind_seen: u64,
     /// The browse target at the last poll, to say when it changes.
     browsing: Option<crate::browse::Target>,
+    /// The knob, fader or encoder moved last (its row's group and key),
+    /// and when: what a screen with `text: "touched"` shows.
+    touched: Option<(String, String, Instant)>,
 }
 
 /// The device an HID mapping talks to when there is none (a test, or the
@@ -82,6 +87,9 @@ impl Io for NoDevice {
 const RESEND_AFTER: Duration = Duration::from_millis(1500);
 
 /// Mixxx's `computeValue`: applies a binding's options to a 7-bit value.
+/// How far an encoder moves while a row's `fine` holds.
+const FINE: f64 = 0.1;
+
 fn compute_value(options: Options, prev: f64, value: f64) -> f64 {
     if options.is_empty() {
         return value;
@@ -110,6 +118,8 @@ fn compute_value(options: Options, prev: f64, value: f64) -> f64 {
             v -= 128.0;
         }
         prev + v
+    } else if options.has(Options::REL64) || options.has(Options::SIGNBIT) {
+        (prev + clicks(options, v)).clamp(0.0, 127.0)
     } else if options.has(Options::SELECT_KNOB) {
         if v >= 64.0 {
             v - 128.0
@@ -152,8 +162,29 @@ fn is_absolute(options: Options) -> bool {
         | Options::HERC_JOG
         | Options::HERC_JOG_FAST
         | Options::SPREAD64
-        | Options::SELECT_KNOB;
+        | Options::SELECT_KNOB
+        | Options::REL64
+        | Options::SIGNBIT;
     !options.has(RELATIVE)
+}
+
+/// A relative encoder's clicks in a message's value, by its encoding:
+/// 64 + clicks (`rel64`), bit 6 for left (`signbit`), else two's
+/// complement (127 a click left).
+fn clicks(options: Options, value: f64) -> f64 {
+    if options.has(Options::REL64) {
+        value - 64.0
+    } else if options.has(Options::SIGNBIT) {
+        if value >= 64.0 {
+            -(value - 64.0)
+        } else {
+            value
+        }
+    } else if value >= 64.0 {
+        value - 128.0
+    } else {
+        value
+    }
 }
 
 /// `getParameterForMidi` of a potmeter, for soft takeover.
@@ -317,12 +348,14 @@ impl Controller {
             resend_at: Some(Instant::now() + RESEND_AFTER),
             debug: std::env::var_os("OPENDJ_MIDI_DEBUG").is_some(),
             layers: ([false; 2], 0, 0),
+            pages: Vec::new(),
             rows,
             repeats: Repeats::default(),
             kind: own_kind,
             own_kind,
             kind_file: None,
             kind_seen: crate::browse::chosen_generation(),
+            touched: None,
             browsing: None,
         };
         let id = serde_str(&c.name);
@@ -505,6 +538,26 @@ impl Controller {
         if !self.rows.input_holds(&registry, input) {
             return;
         }
+        // `fine` holds: an encoder moves a tenth as far.
+        let fine_now = input
+            .fine
+            .as_ref()
+            .is_some_and(|c| !is_absolute(input.options) && self.rows.holds(&registry, c));
+        let fine_input;
+        let input = match &input.fine {
+            Some(_) if fine_now => {
+                let mut i = input.clone();
+                let speed = if i.feel.speed > 0.0 {
+                    i.feel.speed
+                } else {
+                    1.0
+                };
+                i.feel.speed = speed * FINE;
+                fine_input = i;
+                &fine_input
+            }
+            _ => input,
+        };
         if input.action.is_some() {
             // The LSB of a 14-bit pair only refines the MSB's value.
             if input.options.has(Options::FOURTEEN_BIT_LSB) {
@@ -513,11 +566,12 @@ impl Controller {
             let v = if opcode == 0xE0 {
                 (((value as u32) << 7) | control as u32) as f64 / 16383.0
             } else if input.options.has(Options::SELECT_KNOB) {
-                // A relative encoder's clicks, 127 being one to the left.
-                if value >= 64 {
-                    value as f64 - 128.0
+                // A relative encoder's clicks.
+                let clicks = clicks(input.options, value as f64);
+                if fine_now {
+                    clicks * FINE
                 } else {
-                    value as f64
+                    clicks
                 }
             } else {
                 value as f64 / 127.0
@@ -541,6 +595,9 @@ impl Controller {
             return;
         }
         let target = self.host.borrow().resolve(&input.group, &input.key);
+        if target.is_potmeter() && !self.mapping.screens.is_empty() {
+            self.touched = Some((input.group.clone(), input.key.clone(), Instant::now()));
+        }
         let fourteen = input.options.has(Options::FOURTEEN_BIT_MSB)
             || input.options.has(Options::FOURTEEN_BIT_LSB);
         if !fourteen {
@@ -692,6 +749,7 @@ impl Controller {
                 self.script.fire_connection(id, value);
             }
         }
+        self.write_screens(now);
         if self.resend_at.is_some_and(|t| now >= t) {
             self.resend_at = None;
             for o in &mut self.outputs {
@@ -703,15 +761,23 @@ impl Controller {
         {
             let registry = self.host.borrow().registry.clone();
             let mut sent = Vec::new();
-            self.rows.poll(&registry, now, &mut sent);
+            {
+                let h = self.host.borrow();
+                let resolve = |g: &str, k: &str| match h.resolve(g, k) {
+                    Target::Control(c) | Target::Sub(c, _) => c,
+                };
+                self.rows.poll(&registry, &resolve, now, &mut sent);
+            }
             self.host.borrow_mut().sent.extend(sent);
         }
         let mut h = self.host.borrow_mut();
-        // A side switched decks, or the instrument the device follows
-        // moved: the LEDs follow the other deck.
+        // A side switched decks, the instrument the device follows moved,
+        // or an instrument turned to another macro page: the LEDs follow.
         let layers = h.route_state();
-        if layers != self.layers {
+        let pages = crate::macros::pages(&h.registry);
+        if layers != self.layers || pages != self.pages {
             self.layers = layers;
+            self.pages = pages;
             h.layers_moved();
             for o in &mut self.outputs {
                 o.control = match h.resolve(&o.output.group, &o.output.key) {
@@ -755,6 +821,42 @@ impl Controller {
         .into_iter()
         .flatten()
         .min()
+    }
+
+    /// Brings the mapping's text screens up to date.
+    fn write_screens(&mut self, now: Instant) {
+        if self.mapping.screens.is_empty() {
+            return;
+        }
+        let touched = self.touched.as_ref().map(|(group, key, at)| {
+            let h = self.host.borrow();
+            let t = h.resolve(group, key);
+            let p = t.parameter();
+            // Named by what it moves now: a macro knob by its parameter.
+            let (g, k) = match &t {
+                Target::Control(c) if crate::macros::split(key).is_some() => {
+                    (c.key().group.as_str(), c.key().item.as_str())
+                }
+                _ => (group.as_str(), key.as_str()),
+            };
+            (
+                crate::screen::name_of(g, k),
+                crate::screen::value_of(g, k, p),
+                *at,
+                h.pickup_hint(group, key),
+            )
+        });
+        let mut out = Vec::new();
+        for s in &mut self.mapping.screens {
+            let t = touched
+                .as_ref()
+                .map(|(n, v, at, _)| (n.as_str(), v.as_str(), *at));
+            let hint = touched.as_ref().and_then(|t| t.3.as_deref());
+            if let Some(shown) = s.shown(t, hint, now) {
+                out.extend(s.update(&shown));
+            }
+        }
+        self.host.borrow_mut().sent.extend(out);
     }
 
     /// MIDI messages to send to the device, oldest first.
