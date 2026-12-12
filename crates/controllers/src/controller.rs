@@ -331,6 +331,10 @@ impl Controller {
                 c.script.eval(&format!("{p}.init({id}, false)"));
             }
         }
+        // The device's set-up messages (DAW mode, a layout) after `init`,
+        // so a scripted mapping's own start-up comes first.
+        let hello = c.mapping.on_connect.clone();
+        c.host.borrow_mut().sent.extend(hello);
         c.poll(Instant::now());
         Ok(c)
     }
@@ -786,6 +790,8 @@ impl Controller {
                 self.script.eval(&format!("{p}.shutdown()"));
             }
         }
+        let bye = self.mapping.on_disconnect.clone();
+        self.host.borrow_mut().sent.extend(bye);
         self.host.borrow_mut().release_decks();
     }
 }

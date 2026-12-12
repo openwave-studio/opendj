@@ -1151,6 +1151,8 @@ fn run(graphics: Rc<graphics::Choice>) -> Result<(), Box<dyn std::error::Error>>
         });
     }
     let sources = sources::Sources::install(&app, library_path.clone());
+    // Streamed tracks from protected add-on sources load through it.
+    opendj_engine::streams::set_opener(Box::new(sources::open_stream));
     browser.borrow_mut().play_sites = sources.borrow().playing_sites();
     // An add-on that browses TIDAL's catalog signs in for the TIDAL source,
     // so one sign-in lists, searches and plays.
@@ -2406,7 +2408,23 @@ fn run(graphics: Rc<graphics::Choice>) -> Result<(), Box<dyn std::error::Error>>
             }
             let plays = browser.borrow_mut().take_stream_plays();
             for play in plays {
-                sources.borrow_mut().play_link(play);
+                // A protected source's tracks play in memory, never downloaded.
+                let protected = match play.want {
+                    None => sources.borrow().protected_source(&play.link),
+                    Some(_) => None,
+                };
+                match protected {
+                    Some(service) => browser.borrow().load_stream(
+                        service,
+                        &play.link,
+                        &play.artist,
+                        &play.title,
+                        play.deck,
+                    ),
+                    None => {
+                        sources.borrow_mut().play_link(play);
+                    }
+                }
             }
             for path in sources.borrow_mut().take_loads() {
                 browser.borrow_mut().load_cached(&path);

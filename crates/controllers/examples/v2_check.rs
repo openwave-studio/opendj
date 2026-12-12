@@ -4,7 +4,10 @@
 //! message, LEDs included. With `--write`, files that act the same replace
 //! their Mixxx original in res/controllers.
 //!
-//!     cargo run --release -p opendj-controllers --example v2_check -- [--write] <file…>
+//! With `--keep-scripts`, no handler is lifted (for files whose lifted
+//! script LEDs don't match yet).
+//!
+//!     cargo run --release -p opendj-controllers --example v2_check -- [--write] [--keep-scripts] <file…>
 
 use std::sync::Arc;
 
@@ -19,7 +22,8 @@ fn main() {
     let dir = default_mappings_dir().unwrap();
     let mut args: Vec<String> = std::env::args().skip(1).collect();
     let write = args.iter().any(|a| a == "--write");
-    args.retain(|a| a != "--write");
+    let keep_scripts = args.iter().any(|a| a == "--keep-scripts");
+    args.retain(|a| a != "--write" && a != "--keep-scripts");
     let tmp = std::env::temp_dir().join(format!("opendj-v2-check-{}", std::process::id()));
     std::fs::create_dir_all(&tmp).unwrap();
     let (mut ok, mut bad) = (0, 0);
@@ -33,7 +37,7 @@ fn main() {
                 continue;
             }
         };
-        let (v2, report, named) = match lift::convert_mixxx(&path, false, &registry) {
+        let (v2, report, named) = match lift::convert_mixxx(&path, keep_scripts, &registry) {
             Ok(x) => x,
             Err(e) => {
                 println!("{file}: can't convert: {e}");
@@ -66,6 +70,8 @@ fn main() {
         };
         let mut diffs =
             lift::differences(&original, &loaded, &registry).unwrap_or(vec![(0xFF, 0xFF)]);
+        // A number no MIDI message carries (0xA4 in old files) never arrives.
+        diffs.retain(|d| d.1 < 0x80 || d.0 >= 0xDD);
         // What the app shows and matches devices by stays the same too.
         let meta = |m: &Mapping| {
             (
@@ -73,7 +79,17 @@ fn main() {
                 m.category,
                 m.settings.len(),
                 m.setting_defs.len(),
-                m.scripts.len(),
+                // Mixxx always loads common-controller-scripts.js, again
+                // when a file lists it; only the other scripts matter.
+                m.scripts
+                    .iter()
+                    .filter(|s| {
+                        !s.path
+                            .ends_with(opendj_controllers::mapping::REQUIRED_SCRIPT)
+                    })
+                    .map(|s| &s.path)
+                    .collect::<std::collections::BTreeSet<_>>()
+                    .len(),
             )
         };
         // No message the original answers is left out.
@@ -81,7 +97,10 @@ fn main() {
             .inputs
             .keys()
             // System messages (SysEx) never reach a row, in Mixxx either.
-            .filter(|k| k.0 < 0xF0 && !loaded.inputs.contains_key(k))
+            // Nor do numbers no MIDI message carries (old files have
+            // status 0x00 or number 0xA4 rows).
+            .filter(|k| (0x80..0xF0).contains(&k.0) && k.1 < 0x80)
+            .filter(|k| !loaded.inputs.contains_key(k))
             .collect();
         if !lost.is_empty() {
             println!("{file}: messages left out: {lost:02X?}");

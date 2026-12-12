@@ -144,6 +144,7 @@ Released so far: v0.1.0 and v0.2.0 (2026-10-15, 2026-10-20) and v0.3.0 (prepared
 - [add-waveform-quality](changes/add-waveform-quality/proposal.md) (Settings › Appearance › Waveforms Quality: Auto, High or Low; Low draws the summary only without white attacks, at one pixel per point and at most 60 Hz; Auto steps down after the first 10 s of play miss 16.7 ms frames, at once on a CPU adapter, and remembers it; a user request, issue #1462, 2026-12-08)
 - [improve-waveform-lyrics](changes/improve-waveform-lyrics/proposal.md) (lyrics on the waveforms readable in a mix: a cyan bar under every sung stretch at any zoom, words at their own width only near the play line, then overview line ticks and a timing nudge; a user request after a design review, issue #1503, 2026-12-08)
 - [add-side-panel-tabs](changes/add-side-panel-tabs/proposal.md) (the side panel's tabs: Queue, Lists with Picks, Info, Tags, Match, Tonight, Notes and Requests, switchable in the chooser; a user request after a design review, issue #1497, 2026-12-08)
+- [add-protected-streams](changes/add-protected-streams/proposal.md) (streamed tracks a service lends to be heard only: no recording, broadcast, sampling, capture, stem cache or export while one is loaded, audio handed over in memory by protected add-on sources; groundwork for streaming partners such as Beatport; a user request, issue #1611, 2026-12-11)
 
 ## v1.0 · Ready for any DJ switching over
 
@@ -196,6 +197,7 @@ Released so far: v0.1.0 and v0.2.0 (2026-10-15, 2026-10-20) and v0.3.0 (prepared
 - [add-open-mapping-spec](changes/add-open-mapping-spec/proposal.md) (openDJ Controller Mappings as an open spec: device files with named controls, mapping files and user overrides, typed modifiers and conditions, a JSON Schema on opendj.app, the `opendj-mapping` reference crate and `opendj mapping convert | validate | test`; issue #1393, a user request 2026-12-05)
 - [add-mapping-directory](changes/add-mapping-directory/proposal.md) (a community controller mapping directory on opendj.app next to the official mappings: GitHub sign-in, submissions validated against the open spec, scripts reviewed, ratings, works-for-me reports and comments, promote to official; issue #1394, a user request 2026-12-05)
 - [move-mappings-to-v2](changes/move-mappings-to-v2/proposal.md) (the bundled controller mappings on version 2: a converter that lifts script handlers which only set one control into plain bindings, checked by running the original and the converted mapping side by side, names from device files, folders in one run; then the mappings moved in batches; issue #1559, a user request 2026-12-09)
+- [add-assignable-controller-feedback](changes/add-assignable-controller-feedback/proposal.md) (assignable controllers in the mapping spec: set-up messages on connect, screen text with the touched parameter and pickup hints, `[InstrumentN],macro1..8` following the Map Macros page with value lights in the page colour; Launchpad X and Launch Control XL 3 mappings; issue #1613, a user request 2026-12-11)
 
 ## v1.x · after 1.0
 

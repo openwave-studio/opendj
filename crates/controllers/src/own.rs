@@ -176,7 +176,7 @@ mod tests {
         assert_eq!(a.id, "flx4-house");
         let b = create(&dir, "FLX4 house", base, Some(&a)).unwrap();
         assert_eq!(b.id, "flx4-house-2");
-        create(&dir, "K2", "Allen and Heath Xone K2.midi.xml", None).unwrap();
+        create(&dir, "K2", "Allen and Heath Xone K2.opendj-mapping", None).unwrap();
         assert_eq!(list(&dir, base).len(), 2);
         rename(&dir, &b.id, "FLX4 techno").unwrap();
         let names: Vec<String> = list(&dir, base).into_iter().map(|m| m.name).collect();

@@ -613,6 +613,8 @@ mod tests {
             variables: vec![("shift".into(), 0.0)],
             modifiers: Vec::new(),
             most_terms: false,
+            on_connect: Vec::new(),
+            on_disconnect: Vec::new(),
         }
     }
 

@@ -71,6 +71,13 @@ pub fn apply(base: &Mapping, over: &Mapping) -> Mapping {
             out.scripts.push(s.clone());
         }
     }
+    // An override's set-up messages replace the base's.
+    if !over.on_connect.is_empty() {
+        out.on_connect = over.on_connect.clone();
+    }
+    if !over.on_disconnect.is_empty() {
+        out.on_disconnect = over.on_disconnect.clone();
+    }
     for (k, v) in &over.modifiers {
         out.modifiers.insert(k.clone(), v.clone());
     }
