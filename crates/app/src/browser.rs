@@ -137,6 +137,12 @@ const MIXED_SETS: i32 = 10;
 const INSTRUMENTS: i32 = 12;
 
 /// Whether `source` shows store results.
+/// A key's number on the Camelot wheel (1 to 12), which picks its colour
+/// in the track lists; 0 for no key or one that doesn't parse.
+fn key_wheel(key: &str) -> i32 {
+    Key::parse(key).map_or(0, |k| i32::from(k.camelot_number()))
+}
+
 fn is_stores(source: i32) -> bool {
     source == STORES
 }
@@ -1494,6 +1500,21 @@ mod total_time_tests {
         assert_eq!(total_time(2_520.0), "42m");
         assert_eq!(total_time(3_600.0), "1h 0m");
         assert_eq!(total_time(0.0), "0m");
+    }
+}
+
+#[cfg(test)]
+mod key_wheel_tests {
+    use super::key_wheel;
+
+    #[test]
+    fn keys_find_their_place_on_the_wheel() {
+        assert_eq!(key_wheel("8A"), 8);
+        assert_eq!(key_wheel("8B"), 8);
+        assert_eq!(key_wheel("Am"), 8);
+        assert_eq!(key_wheel("C"), 8);
+        assert_eq!(key_wheel("12B"), 12);
+        assert_eq!(key_wheel(""), 0);
     }
 }
 

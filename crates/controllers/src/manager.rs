@@ -484,10 +484,11 @@ fn bare_numbers(name: &str) -> Vec<String> {
 /// all in the port's name comes first ("DJControl Inpulse 300" → "Hercules
 /// DJControl Inpulse 300", not "… 200"), then the most specific name.
 ///
-/// A mapping that lists its ports (`<info><ports>`, for a controller with
-/// two ports that look alike, one of them for keys) matches only those: a
-/// port whose words are the same as one listed, whatever their order or
-/// the numbers the system adds.
+/// A mapping that lists its ports (`<info><ports>`, or a version 2
+/// mapping's device file's `match.midi_ports`; for a controller with two
+/// ports that look alike, one of them for keys) matches only those: a port
+/// whose words are the same as one listed, whatever their order or the
+/// numbers the system adds, or whose name starts with one.
 pub fn match_mapping<'a>(port: &str, mappings: &'a [(String, PathBuf)]) -> Option<&'a Path> {
     let port_tokens = tokens(port);
     if port_tokens.is_empty() {
@@ -500,9 +501,12 @@ pub fn match_mapping<'a>(port: &str, mappings: &'a [(String, PathBuf)]) -> Optio
         .iter()
         .map(|(_, path)| (path.as_path(), Mapping::read_ports(path)))
         .collect();
+    // The same words, or (as device files' `match.midi_ports` say) the
+    // start of the port's name: "XONE:K2" for "XONE:K2:XONE:K2 MIDI 1 28:0".
+    let fits = |p: &str| same_words(&tokens(p), &port_tokens) || port.starts_with(p);
     if let Some((path, _)) = listed
         .iter()
-        .find(|(_, ports)| ports.iter().any(|p| same_words(&tokens(p), &port_tokens)))
+        .find(|(_, ports)| ports.iter().any(|p| fits(p)))
     {
         return Some(path);
     }
@@ -1771,18 +1775,24 @@ mod tests {
             ("Terminal Mix 2", "Reloop Terminal Mix 2-4.opendj-mapping"),
             ("Terminal Mix 4", "Reloop Terminal Mix 2-4.opendj-mapping"),
             // The APCs' Control ports on macOS, Linux and Windows.
-            ("APC Key 25 mk2 Control", "Akai APC Key 25 mk2.midi.xml"),
+            (
+                "APC Key 25 mk2 Control",
+                "Akai APC Key 25 mk2.opendj-mapping",
+            ),
             (
                 "APC Key 25 mk2:APC Key 25 mk2 APC Key 25 mk2 C 24:1",
-                "Akai APC Key 25 mk2.midi.xml",
+                "Akai APC Key 25 mk2.opendj-mapping",
             ),
-            ("MIDIIN2 (APC Key 25 mk2)", "Akai APC Key 25 mk2.midi.xml"),
-            ("APC mini mk2 Control", "Akai APC mini mk2.midi.xml"),
+            (
+                "MIDIIN2 (APC Key 25 mk2)",
+                "Akai APC Key 25 mk2.opendj-mapping",
+            ),
+            ("APC mini mk2 Control", "Akai APC mini mk2.opendj-mapping"),
             (
                 "APC mini mk2:APC mini mk2 APC mini mk2 Contr 24:0",
-                "Akai APC mini mk2.midi.xml",
+                "Akai APC mini mk2.opendj-mapping",
             ),
-            ("MIDIIN2 (APC mini mk2)", "Akai APC mini mk2.midi.xml"),
+            ("MIDIIN2 (APC mini mk2)", "Akai APC mini mk2.opendj-mapping"),
         ] {
             assert_eq!(name(port).as_deref(), Some(file), "{port}");
         }

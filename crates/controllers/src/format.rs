@@ -1775,7 +1775,7 @@ mod tests {
         let dir = crate::default_mappings_dir().expect("bundled mappings");
         for file in [
             "Pioneer-DDJ-FLX4.opendj-mapping",
-            "Allen and Heath Xone K2.midi.xml",
+            "Allen and Heath Xone K2.opendj-mapping",
             "DJ TechTools MIDI Fighter Twister.opendj-mapping",
         ] {
             let mixxx = Mapping::load(&dir.join(file)).unwrap();

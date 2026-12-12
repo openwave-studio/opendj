@@ -326,7 +326,7 @@ impl Indexed {
             // Paths keep their slashes and dots, so `location:/music/` works.
             location: match &t.source {
                 Source::File(p) => p.to_string_lossy().chars().map(unaccent).collect(),
-                Source::Synth { .. } => String::new(),
+                Source::Synth { .. } | Source::Stream { .. } => String::new(),
             },
             publisher: fold(&t.info.label),
             composer: fold(&t.info.composer),
@@ -1219,11 +1219,12 @@ pub fn duplicates<'a>(tracks: impl IntoIterator<Item = &'a Track>) -> HashSet<us
     out
 }
 
-/// Whether a track's file is on disk. Built-in sample tracks always are.
+/// Whether a track's file is on disk. Built-in sample tracks always are,
+/// and streamed ones have none to miss.
 pub fn file_exists(t: &Track) -> bool {
     match &t.source {
         Source::File(p) => Path::exists(p),
-        Source::Synth { .. } => true,
+        Source::Synth { .. } | Source::Stream { .. } => true,
     }
 }
 

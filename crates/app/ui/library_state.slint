@@ -85,6 +85,9 @@ export struct TrackRow {
     cells: [string],
     // Its key mixes harmonically with the track playing now.
     key-match: bool,
+    // Its key's number on the Camelot wheel (1 to 12), for its colour; 0
+    // for no key.
+    key-wheel: int,
     // Or would, shifted by this many semitones (0: no shift within reach).
     key-shift: int,
     // Its mini waveform, a white image colored by the list: only rows in
@@ -235,6 +238,9 @@ export struct SideRow {
     has-cover: bool,
     // Its key mixes harmonically with the track playing now.
     key-match: bool,
+    // Its key's number on the Camelot wheel (1 to 12), for its colour; 0
+    // for no key.
+    key-wheel: int,
     // Or would, shifted by this many semitones (0: no shift within reach).
     key-shift: int,
     // One of Keep going's next picks, shown greyed after Up Next's tracks.

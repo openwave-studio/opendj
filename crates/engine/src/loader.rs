@@ -119,6 +119,7 @@ fn load_name(track: &Track) -> String {
             .file_name()
             .map_or_else(|| p.display().to_string(), |n| n.to_string_lossy().into()),
         Source::Synth { .. } => track.title.clone(),
+        Source::Stream { service, id } => format!("{service} {id}"),
     }
 }
 
@@ -128,6 +129,10 @@ pub fn prepare(track: &Track) -> Result<Track, String> {
     let audio = match &track.source {
         Source::Synth { seed } => synth::render(track, *seed),
         Source::File(path) => decode(path)?,
+        Source::Stream { service, id } => {
+            let audio = crate::streams::decode(service, id)?;
+            Arc::try_unwrap(audio).unwrap_or_else(|_| unreachable!("the writer is gone"))
+        }
     };
     let analysis = analyse(&audio, analysis_hint(track));
     if let Some(l) = analysis.loudness {
@@ -320,8 +325,10 @@ fn with_grid(t: &mut Track, base: &Track, analysis: &Analysis) {
     }
     match base.source {
         Source::Synth { .. } => t.bpm = analysis.bpm,
-        Source::File(_) if !analysis.grid.is_empty() => t.set_grid(analysis.grid.clone()),
-        Source::File(_) => {
+        Source::File(_) | Source::Stream { .. } if !analysis.grid.is_empty() => {
+            t.set_grid(analysis.grid.clone())
+        }
+        Source::File(_) | Source::Stream { .. } => {
             t.bpm = analysis.bpm;
             t.first_beat = analysis.first_beat;
         }
@@ -527,7 +534,7 @@ fn edit_grid(
                 Source::File(path) => {
                     refitted(path, &t).map(|a| (a.grid, (a.grid_unsure, a.no_beat)))
                 }
-                Source::Synth { .. } => None,
+                Source::Synth { .. } | Source::Stream { .. } => None,
             };
             let (grid, unsure) = match grid {
                 Some(g) => g,
@@ -762,7 +769,9 @@ fn load(shared: &Arc<Shared>, deck: usize, generation: u64, base: &Track) -> Res
     let latest = || shared.is_latest(deck, generation);
     let path = match &base.source {
         Source::File(p) => Some(p.as_path()),
-        Source::Synth { .. } => None,
+        // A stream has no file: nothing is cached, separated to disk or
+        // looked up beside it.
+        Source::Synth { .. } | Source::Stream { .. } => None,
     };
     let cached = path.and_then(cache::load);
     let detected = key_is_detected(base);
@@ -772,6 +781,7 @@ fn load(shared: &Arc<Shared>, deck: usize, generation: u64, base: &Track) -> Res
     let mut decoder = None;
     let audio = match (&base.source, path) {
         (Source::Synth { seed }, _) => Arc::new(synth::render(base, *seed)),
+        (Source::Stream { service, id }, _) => crate::streams::decode(service, id)?,
         (_, Some(path)) => {
             let d = Decoder::open(path)?;
             if d.length_known() {
@@ -810,7 +820,9 @@ fn load(shared: &Arc<Shared>, deck: usize, generation: u64, base: &Track) -> Res
     match &cached {
         Some(c) => with_grid(&mut first, base, c),
         // Unknown until analysed; the beat grid starts at zero meanwhile.
-        None if !base.info.fixed_grid && matches!(base.source, Source::File(_)) => {
+        None if !base.info.fixed_grid
+            && matches!(base.source, Source::File(_) | Source::Stream { .. }) =>
+        {
             first.first_beat = 0.0
         }
         None => {}

@@ -1395,7 +1395,7 @@ impl Library {
                 match &t.source {
                     // The tags were just written, so a scan needn't read them again.
                     Source::File(path) => mtime(path),
-                    Source::Synth { .. } => 0,
+                    Source::Synth { .. } | Source::Stream { .. } => 0,
                 },
                 t.info.label,
                 t.info.composer,

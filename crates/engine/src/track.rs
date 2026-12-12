@@ -153,6 +153,15 @@ pub enum Source {
         seed: u64,
     },
     File(PathBuf),
+    /// Lent by a streaming service through a protected add-on source: the
+    /// audio comes in memory from [`crate::streams::open`] and is
+    /// [`Protection`]-marked; nothing of it is written to disk.
+    Stream {
+        /// The service's name, as its add-on source calls itself: "Beatport".
+        service: String,
+        /// The service's id or link for the track.
+        id: String,
+    },
 }
 
 /// Frames per chunk of [`Audio`] (about 1.5 s at 44.1 kHz).
@@ -666,6 +675,32 @@ impl Track {
     /// quantizing cues, but nothing syncs to it and it syncs to nothing.
     pub fn keeps_tempo(&self) -> bool {
         self.bpm > 0.0 && !self.info.no_beat
+    }
+
+    /// A track streamed from `service` (see [`Source::Stream`]), known so
+    /// far by what the service lists; the rest comes once it loads.
+    pub fn streamed(service: &str, id: &str, artist: &str, title: &str) -> Track {
+        Track {
+            id: 0,
+            artist: artist.into(),
+            title: title.into(),
+            album: String::new(),
+            genre: String::new(),
+            rating: 0,
+            bpm: 0.0,
+            key: String::new(),
+            duration: 0.0,
+            first_beat: 0.0,
+            grid: BeatGrid::default(),
+            source: Source::Stream {
+                service: service.into(),
+                id: id.into(),
+            },
+            waveform: Default::default(),
+            audio: None,
+            cover: None,
+            info: LibraryInfo::default(),
+        }
     }
 
     /// The service that lent the loaded audio, when it is protected.

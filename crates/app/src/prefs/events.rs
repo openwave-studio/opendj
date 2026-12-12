@@ -532,6 +532,13 @@ impl Prefs {
                         .invoke_set_color_mode(index.min(3) as i32);
                 }
             }
+            "key_colors" => {
+                settings::set_key_colors(index.min(1) as u8);
+                if let Some(app) = self.app.upgrade() {
+                    app.global::<crate::Theme>()
+                        .set_key_colors(i32::from(settings::key_colors()));
+                }
+            }
             "key_notation" => {
                 let n = key::Notation::from_id(index as u8);
                 settings::set_key_notation(n);
