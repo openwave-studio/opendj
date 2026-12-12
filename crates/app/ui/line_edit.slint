@@ -12,11 +12,17 @@ import { Theme, CloseIcon } from "theme.slint";
 export component FieldInput inherits TextInput {
     in property <length> inset;
     in property <length> room;
+    // Wraps over several lines in place of sliding sideways.
+    in property <bool> wrap-lines;
     property <length> scroll;
-    x: inset + min(0px, max(room - self.width - self.text-cursor-width, scroll));
-    width: max(room - self.text-cursor-width, self.preferred-width);
-    single-line: true;
+    x: wrap-lines ? inset : inset + min(0px, max(room - self.width - self.text-cursor-width, scroll));
+    width: wrap-lines ? room : max(room - self.text-cursor-width, self.preferred-width);
+    single-line: !wrap-lines;
+    wrap: wrap-lines ? TextWrap.word-wrap : TextWrap.no-wrap;
     cursor-position-changed(p) => {
+        if wrap-lines {
+            return;
+        }
         if p.x + scroll < 0px {
             scroll = -p.x;
         } else if p.x + scroll > room - self.text-cursor-width {

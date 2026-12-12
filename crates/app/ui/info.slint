@@ -189,10 +189,13 @@ component EditLine inherits Rectangle {
     in property <string> value;
     in property <string> hint;
     in property <bool> enabled: true;
+    // Long text (the comment): wraps over as many lines as it needs;
+    // Return still finishes, Shift+Return starts a new line.
+    in property <bool> lines;
     callback commit(text: string);
     callback typed(text: string);
     callback left();
-    height: 22px;
+    height: lines ? max(22px, input.preferred-height + 6px) : 22px;
     border-radius: Theme.corner(4px);
     background: input.has-focus ? Theme.well : hover.has-hover && enabled ? Theme.n-ffffff0c : transparent;
     border-width: input.has-focus ? 1px : 0px;
@@ -224,10 +227,19 @@ component EditLine inherits Rectangle {
         selection-foreground-color: Theme.on-selection;
         font-size: 13px;
         vertical-alignment: center;
+        wrap-lines: root.lines;
         edited => { root.typed(self.text); }
         accepted => {
             if self.text != value { commit(self.text); }
             self.clear-focus();
+        }
+        key-pressed(e) => {
+            if root.lines && e.text == Key.Return && !e.modifiers.shift {
+                if self.text != value { commit(self.text); }
+                self.clear-focus();
+                return accept;
+            }
+            reject
         }
         changed has-focus => {
             if !self.has-focus {
@@ -712,6 +724,7 @@ component InfoCell inherits Rectangle {
             EditLine {
                 value: field.value;
                 hint: field.hint;
+                lines: field.id == "comment";
                 enabled: editable;
                 commit(text) => { TrackInfo.edit(field.id, text); }
                 typed(text) => {
