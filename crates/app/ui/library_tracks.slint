@@ -857,13 +857,14 @@ export component TrackList inherits Rectangle {
                 // Short: the list's name is already on the left.
                 placeholder-text: AlbumsUi.opened ? "Search album" : folder-name != "" && folder-name.character-count <= 20 ? "Search " + folder-name : "Search";
                 text <=> search-text;
+                clearable: true;
                 edited(t) => {
                     search(t);
                     FilterUi.highlight = -1;
                     FilterUi.find(t);
                 }
-                // Esc clears the search, or with nothing typed hands the
-                // keys back to the list; ↓ goes down into the list. While
+                // Esc clears the search and hands the keys back to the
+                // list; ↓ goes down into the list. While
                 // values that match show under the field, ↓ and ↑ move
                 // through them and Return adds the one picked as a filter.
                 key-pressed(e) => {
@@ -910,10 +911,10 @@ export component TrackList inherits Rectangle {
                         if search-text != "" {
                             search-text = "";
                             search("");
-                        } else {
-                            list-keys.focus();
-                            took-focus();
+                            FilterUi.find("");
                         }
+                        list-keys.focus();
+                        took-focus();
                         return accept;
                     }
                     if e.text == Key.DownArrow && rows.length > 0 {

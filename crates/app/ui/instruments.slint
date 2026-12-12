@@ -7,6 +7,7 @@ import { BrowserFocus, BrowserPane } from "browser_focus.slint";
 // stopped one, makes it a track deck again.
 
 import { Theme } from "theme.slint";
+import { FieldInput } from "line_edit.slint";
 import { SessionUi } from "session.slint";
 import { Controls, TipWatch } from "controls.slint";
 import { ListView, ScrollView } from "scroll.slint";
@@ -1362,16 +1363,20 @@ export component JamColumn inherits Rectangle {
             HorizontalLayout {
                 padding-left: 8px;
                 padding-right: 8px;
-                search := TextInput {
-                    text <=> query;
-                    color: Theme.text;
-                    font-size: 12px;
-                    vertical-alignment: center;
-                    single-line: true;
-                    key-pressed(e) => {
-                        if e.text == Key.Escape { query = ""; column-keys.focus(); return accept; }
-                        if e.text == Key.DownArrow { column-keys.focus(); BrowserFocus.navigate(1, 1); return accept; }
-                        reject
+                Rectangle {
+                    clip: true;
+                    search := FieldInput {
+                        room: parent.width;
+                        height: parent.height;
+                        text <=> query;
+                        color: Theme.text;
+                        font-size: 12px;
+                        vertical-alignment: center;
+                        key-pressed(e) => {
+                            if e.text == Key.Escape { query = ""; column-keys.focus(); return accept; }
+                            if e.text == Key.DownArrow { column-keys.focus(); BrowserFocus.navigate(1, 1); return accept; }
+                            reject
+                        }
                     }
                 }
             }

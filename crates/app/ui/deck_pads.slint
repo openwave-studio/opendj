@@ -1,6 +1,7 @@
 // The deck's pads: hot cues, stems, key, slicer and the other pad pages,
 // their side column and settings, and the loop controls.
 import { SamplerPanel } from "sampler.slint";
+import { FieldInput } from "line_edit.slint";
 import { Theme } from "theme.slint";
 import { ControlButton, Controls, HoverTip, Switch, TipWatch } from "controls.slint";
 import { TourMark } from "tourmark.slint";
@@ -500,17 +501,17 @@ export component HotcueCell inherits PadFace {
     }
     MapMark { key: root.group + ",hotcue_" + root.number + "_activate"; }
     if editing: Rectangle {
+        clip: true;
         background: Theme.pad-fill-empty;
         border-width: 1px;
         border-color: Theme.lilac;
-        TextInput {
-            x: 6px;
-            width: parent.width - 12px;
+        FieldInput {
+            inset: 6px;
+            room: parent.width - 12px;
             text: root.name;
             color: Theme.text;
             font-size: 12px;
             vertical-alignment: center;
-            single-line: true;
             init => {
                 self.focus();
                 self.select-all();
