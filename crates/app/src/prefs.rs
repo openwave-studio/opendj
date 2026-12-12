@@ -746,8 +746,6 @@ pub struct Prefs {
     import_note: String,
     /// The tag group whose Remove was pressed, waiting for a second press.
     removing_group: Option<i64>,
-    /// What Copy into a tag group did.
-    grouping_note: String,
     /// The tag group whose tags are listed under it.
     open_group: Option<i64>,
     /// The tag whose × was pressed, waiting for a second press.
@@ -920,7 +918,6 @@ impl Prefs {
             cleanup_open: false,
             import_note: String::new(),
             removing_group: None,
-            grouping_note: String::new(),
             open_group: None,
             removing_tag: None,
             storage_pending: None,

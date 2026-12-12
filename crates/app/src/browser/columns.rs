@@ -118,7 +118,7 @@ pub fn all(names: &FieldNames) -> Vec<Def> {
         d(BPM, "Bpm", 56.0, true, TEXT),
         d(KEY_ID, "Key", 56.0, false, KEY),
         d(GENRE, "Genre", 110.0, false, DIM),
-        d(GROUPING, &names.grouping, 90.0, false, TEXT),
+        d(GROUPING, "Grouping", 90.0, false, TEXT),
         d(WAVE, "Waveform", 120.0, false, WAVEFORM),
     ];
     for (i, group) in names.tags.iter().enumerate() {
@@ -782,7 +782,7 @@ impl ColumnState {
             .iter()
             .map(|&(id, w)| shown_width(id, w) + SPACING)
             .sum();
-        HEADER_LEAD + HEADER_TRAIL + fixed
+        header_lead() + HEADER_TRAIL + fixed
     }
 
     /// The title's width: like the others, it keeps its own.
@@ -795,9 +795,17 @@ impl ColumnState {
     }
 }
 
-/// How the header lays out: padding before the columns, the album art and
-/// deck badge, and the spacing between cells (as in `TrackList`).
-const HEADER_LEAD: f32 = 6.0 + 26.0 + 8.0 + 22.0 + 8.0;
+/// How the header lays out: padding before the columns, the album art
+/// (unless hidden) and deck badge, and the spacing between cells (as in
+/// `TrackList`).
+fn header_lead() -> f32 {
+    let art = if settings::show_artwork() {
+        26.0 + 8.0
+    } else {
+        0.0
+    };
+    6.0 + art + 22.0 + 8.0
+}
 const HEADER_TRAIL: f32 = 14.0;
 const SPACING: f32 = 8.0;
 /// The title's width until it's resized.
@@ -858,6 +866,11 @@ impl Browser {
                 c.layout.toggle(id, &c.defs);
                 b.columns_changed();
             })
+        });
+        let w = with.clone();
+        ui.on_set_show_art(move |on| {
+            settings::set_show_artwork(on);
+            w(&|b| b.refresh_column_ui());
         });
         let w = with.clone();
         ui.on_set_color_mode(move |mode| {
@@ -944,12 +957,12 @@ impl Browser {
             w(&|b| {
                 // Mark where the heading would land, unless it stays put.
                 let c = &b.columns;
-                let (to, left) = c.layout.slot(x - HEADER_LEAD, c.title_width(), SPACING);
+                let (to, left) = c.layout.slot(x - header_lead(), c.title_width(), SPACING);
                 let from = i.max(0) as usize;
                 let at = if to == from || to == from + 1 {
                     -1.0
                 } else {
-                    HEADER_LEAD + left - SPACING / 2.0
+                    header_lead() + left - SPACING / 2.0
                 };
                 if let Some(app) = b.app.upgrade() {
                     app.global::<ColumnUi>().set_drop_x(at);
@@ -962,7 +975,7 @@ impl Browser {
                 let title = b.columns.title_width();
                 b.columns
                     .layout
-                    .move_to(i.max(0) as usize, x - HEADER_LEAD, title, SPACING);
+                    .move_to(i.max(0) as usize, x - header_lead(), title, SPACING);
                 b.columns_changed();
             })
         });
@@ -1009,6 +1022,7 @@ impl Browser {
                 })
             })
             .collect();
+        ui.set_show_art(settings::show_artwork());
         ui.set_min_width(c.min_width());
         ui.set_columns(ModelRc::new(VecModel::from(shown)));
         let labels: Vec<SharedString> = c.defs.iter().map(|d| menu_label(d).into()).collect();

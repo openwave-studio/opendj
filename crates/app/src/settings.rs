@@ -1223,28 +1223,10 @@ fn strings(v: &Value) -> Option<Vec<String>> {
     })
 }
 
-/// What the DJ calls grouping ("Trip Stage"; Grouping until they choose),
-/// with their tag groups as the library has them (see
+/// The DJ's tag groups as the library has them (see
 /// [`publish_tag_groups`]).
 pub fn field_names() -> FieldNames {
-    let v = load();
-    FieldNames {
-        grouping: v["grouping_name"]
-            .as_str()
-            .filter(|s| !s.trim().is_empty())
-            .map_or_else(|| FieldNames::default().grouping, String::from),
-        ..opendj_library::query::field_names()
-    }
-}
-
-pub fn set_grouping_name(name: &str) {
-    save(|v| v["grouping_name"] = json!(name));
-    publish_grouping_name();
-}
-
-/// Makes searches, chips and columns know the grouping by its name.
-fn publish_grouping_name() {
-    opendj_library::query::set_field_names(field_names());
+    opendj_library::query::field_names()
 }
 
 /// What the DJ called the numbered tag fields before tag groups, for
@@ -1331,6 +1313,16 @@ pub fn track_color() -> Option<u8> {
 
 pub fn set_track_color(mode: u8) {
     save(|v| v["track_color"] = json!(mode.min(3)));
+}
+
+/// Whether the track list shows each track's album art at the left of
+/// its row (on until the DJ hides it from the header's menu).
+pub fn show_artwork() -> bool {
+    read(|v| v["show_artwork"].as_bool().unwrap_or(true))
+}
+
+pub fn set_show_artwork(on: bool) {
+    save(|v| v["show_artwork"] = json!(on));
 }
 
 /// How keys are coloured in the track lists: 0 Accent (white, the ones

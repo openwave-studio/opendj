@@ -735,7 +735,6 @@ fn many_fields(
         let id = f.name().into_owned();
         let label = match f {
             Field::Title => "TRACK".to_string(),
-            Field::Grouping => names.grouping.to_uppercase(),
             other => other.label().to_uppercase(),
         };
         if let Field::Tag(group) = f {
