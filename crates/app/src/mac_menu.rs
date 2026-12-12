@@ -163,6 +163,7 @@ pub fn install() {
     });
     // Its Quit (⌘Q) would end the app at once; send it through
     // Action::Quit instead, which asks first mid-set (see quit_prompt).
+    // Its About opens the system's panel; openDJ's own card instead.
     for i in 0..app_menu.numberOfItems() {
         let Some(item) = app_menu.itemAtIndex(i) else {
             continue;
@@ -175,6 +176,14 @@ pub fn install() {
                 item.setTarget(Some(&target));
             }
             item.setTag(Action::Quit.id() as isize);
+        }
+        if item.action() == Some(sel!(orderFrontStandardAboutPanel:)) {
+            // SAFETY: as above.
+            unsafe {
+                item.setAction(Some(sel!(runMenuAction:)));
+                item.setTarget(Some(&target));
+            }
+            item.setTag(Action::About.id() as isize);
         }
     }
     // About, then a line, then Settings… and the update tick and a line, as

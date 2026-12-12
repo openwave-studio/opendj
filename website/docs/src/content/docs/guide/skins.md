@@ -12,8 +12,9 @@ control. Skins never run code.
 **Settings › Appearance** has two tabs for how openDJ looks:
 
 - **Theme** is yours, whatever the skin: **Appearance** (Dark, Light or
-  **Match system**), **Accent color** and **Interface scale**. A skin never
-  changes these.
+  **Match system**), **Accent color**, **Interface scale** and **Splash
+  screen** (the logo and each startup step while openDJ opens; on by
+  default). A skin never changes these.
 - **Skins** is where you pick a skin, adjust it a little, get more, and
   make your own.
 
