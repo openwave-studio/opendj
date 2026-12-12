@@ -92,6 +92,7 @@ openDJ 0.9.8 is another test release on the way to 1.0. Skins change openDJ's co
 - **Four new effects** in every FX slot and the Beat FX: **Stretch** (falls behind the beat and snaps back; also a Remix deck lever), **Shepard** (an endless rising or falling sweep), **Reverse Echo** and **Multi Tap**. The effect list is grouped.
 - **Build FX**: Reverb, Spiral and Echo Up/Down, one-knob risers and fallers. They, Reverse Echo and Multi Tap ring out when the Beat FX switches off.
 - **More new effects**: Pan, Helix, Slip Roll, Pitch Echo and Robot, plus Jet as a Color FX.
+- **Low Cut, Hi Cut and Freeze** buttons on the echoes (Echo, Tape Echo, Filter Echo, Multi Tap, Reverse Echo, Pitch Echo).
 - **Beat FX Echo** sounds like the echo DJs know from club gear: each repeat drops about 3 dB instead of 7, repeats are brighter, and switching Echo, Tape Echo, Filter Echo, Spiral, Reverb or Hall off lets its tail ring out for 20 beats.
 
 **Controllers**
