@@ -1339,12 +1339,10 @@ component PadSideColumn inherits VerticalLayout {
                 // right-click).
                 VerticalLayout {
                     spacing: 0px;
-                    Rectangle { height: 1px; background: Theme.border; }
                     Text { text: "Matching"; color: Theme.text; font-size: 13px; font-weight: 700; height: 30px; vertical-alignment: center; }
                     DeckAutoSwitch { id: "bpm_match_on_load"; text: "Match BPM"; detail: "Loads at the playing tempo"; on: DeckAuto.bpm; }
                     DeckAutoSwitch { id: "key_match_on_load"; text: "Match Key"; detail: "Loads in a matching key"; on: DeckAuto.key; }
                     DeckAutoSwitch { id: "sync_on_play"; text: "Sync on Play"; detail: "Play syncs the beats once"; on: DeckAuto.sync; }
-                    DeckAutoSwitch { id: "keylock_default"; text: "Key Lock"; detail: "Loads with key lock on"; on: DeckAuto.pitch; }
                 }
             }
         }
