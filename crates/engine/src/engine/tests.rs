@@ -5029,6 +5029,51 @@ fn a_looper_deck_records_its_input_and_plays_it_back() {
     assert!(!lp("enabled").get_bool());
 }
 
+/// A looper recording the main mix takes nothing from a protected track,
+/// and the same mix without one is looped as usual.
+#[test]
+fn a_looper_never_records_a_protected_track() {
+    let looped = |protect: bool| {
+        let (reg, mut engine, mut input) = setup();
+        let ch = |d: usize, k: &str| reg.get(&format!("[Channel{d}]"), k).unwrap();
+        let lp = |k: &str| reg.get("[Looper2]", k).unwrap();
+        let t = long_tone_track(500.0, "A", 8.0);
+        if protect {
+            t.audio.as_ref().unwrap().protect(crate::Protection {
+                service: "Beatport".into(),
+            });
+        }
+        load(&mut input, 0, t);
+        load(&mut input, 1, short_track(120.0, 4.0));
+        run(&mut engine, 0.05);
+        lp("enabled").set_bool(true);
+        let mut supply = engine.take_looper_supply().unwrap();
+        supply
+            .to_engine
+            .push((1, crate::looper::LooperMemory::new(SR)))
+            .ok()
+            .unwrap();
+        // Input 0: the main mix.
+        lp("input").set(0.0);
+        lp("length").set(1.0);
+        ch(1, "play").set_bool(true);
+        ch(2, "play").set_bool(true);
+        run(&mut engine, 0.05);
+        lp("layer1_tap").set_bool(true);
+        run(&mut engine, 0.05);
+        lp("layer1_tap").set_bool(false);
+        run(&mut engine, 4.2);
+        // The tone stops; whatever the deck plays now is the loop.
+        ch(1, "play").set_bool(false);
+        run(&mut engine, 0.1);
+        level_at(&record(&mut engine, 0.5), 500.0)
+    };
+    let open = looped(false);
+    assert!(open > 0.05, "{open}");
+    let protected = looped(true);
+    assert!(protected < 0.001, "{protected}");
+}
+
 #[test]
 fn an_untouched_trim_is_set_from_the_inputs_first_seconds() {
     let (reg, mut engine, _input) = setup();

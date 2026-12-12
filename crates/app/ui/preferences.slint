@@ -1004,6 +1004,11 @@ export component PrefRow inherits Rectangle {
         mouse-cursor: pointer;
         clicked => { Preferences.pressed(item.id); }
     }
+    // A row that opens a page of its own: the whole row presses id.
+    if item.kind == 28: TouchArea {
+        mouse-cursor: pointer;
+        clicked => { Preferences.pressed(item.id); }
+    }
     VerticalLayout {
         padding-left: carded ? 14px : 0px;
         padding-right: carded ? 14px : 0px;
@@ -1014,18 +1019,26 @@ export component PrefRow inherits Rectangle {
         // under it, pressing id.
         if item.kind == 7: HorizontalLayout {
             spacing: 6px;
-            if item.action != "": Image {
+            if item.action != "" && item.action != "back": Image {
                 width: 10px;
                 height: 10px;
                 y: 2px;
                 source: item.action == "open" ? Icons.chevron-down : Icons.chevron-right-short;
                 colorize: Theme.text-dim;
             }
-            if item.card != 8: SectionTitle {
+            // A way back to the page this one opened from: "‹ Imports".
+            if item.action == "back": Text {
+                text: "‹ " + item.title;
+                color: Theme.lilac-text;
+                font-size: 14px;
+                font-weight: 500;
+                vertical-alignment: center;
+            }
+            if item.card != 8 && item.action != "back": SectionTitle {
                 title: item.title;
                 horizontal-stretch: 1;
             }
-            if item.card == 8: Text {
+            if item.card == 8 && item.action != "back": Text {
                 text: item.title;
                 color: Theme.text;
                 font-size: 13px;
@@ -1366,6 +1379,15 @@ export component PrefRow inherits Rectangle {
                 }
                 if item.detail != "" && !info && item.kind != 6 && item.kind != 9 && !(item.kind == 10 && item.detail == "Connected"): Text { text: item.detail; color: bright ? Theme.n-c8c8cd : Theme.text-dim; font-size: bright ? 13px : 12px; overflow: elide; }
                 if item.detail != "" && !info && (item.kind == 6 || item.kind == 9): Text { text: item.detail; color: bright ? Theme.n-c8c8cd : Theme.text-dim; font-size: bright ? 13px : 12px; wrap: word-wrap; }
+            }
+            if item.kind == 28: VerticalLayout {
+                alignment: center;
+                Image {
+                    width: 10px;
+                    height: 10px;
+                    source: Icons.chevron-right-small;
+                    colorize: Theme.text-dim;
+                }
             }
             if item.kind == 0: VerticalLayout {
                 alignment: center;

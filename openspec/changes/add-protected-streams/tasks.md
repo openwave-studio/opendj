@@ -7,11 +7,11 @@
 
 ## 2. The rest of the guard
 
-- [ ] 2.1 Sampler, slicer to sampler and CAPTURE refuse protected audio
-- [ ] 2.2 Looper and openDJ Studio recording refuse protected audio
-- [ ] 2.3 Stems of protected tracks stay in memory, never cached
-- [ ] 2.4 USB export, Mixed Set render and backups skip protected audio and list what they skipped
-- [ ] 2.5 MCP and CLI tools get no protected audio or service metadata
+- [x] 2.1 Sampler, slicer to sampler and CAPTURE refuse protected audio (pads load only built-in sounds and files, and a stream has no file)
+- [x] 2.2 Looper and openDJ Studio recording refuse protected audio (the looper hears silence while protected audio is loaded; Studio records only its inputs)
+- [x] 2.3 Stems of protected tracks stay in memory, never cached (high-quality stems and the stem cache take files only)
+- [x] 2.4 USB export, Mixed Set render and backups skip protected audio and list what they skipped (export reports each as not a file, set render as no file; backups hold no audio, and streamed tracks are never collection tracks)
+- [x] 2.5 MCP and CLI tools get no protected audio or service metadata (streamed tracks are never collection tracks or history plays, which is all the tools read)
 
 ## 3. Add-on protocol
 

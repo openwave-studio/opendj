@@ -845,6 +845,15 @@ fn sync_ratio(leader: f64, own: f64) -> f64 {
 }
 
 impl Engine {
+    /// Whether a deck holds a track a streaming service lent to be heard
+    /// only (see [`crate::Protection`]): nothing records, broadcasts or
+    /// loops it then.
+    fn protected_loaded(&self) -> bool {
+        self.decks
+            .iter()
+            .any(|d| d.track.as_ref().is_some_and(|t| t.protection().is_some()))
+    }
+
     /// Each deck's Color FX, picked from the menu beside its filter knob:
     /// `loaded_chain_preset` set, or stepped with next/prev_chain_preset.
     /// Stepping skips 0 (none).
@@ -3080,6 +3089,7 @@ impl Engine {
         // Loopers play and record on the same beat as the Groove Boxes.
         let mut looper_buf = std::mem::take(&mut self.looper_buf);
         if looper_on.iter().any(|&on| on) {
+            let protected = self.protected_loaded();
             let (leader, _) = self.leading_beat();
             let link_beat = link.map(|m| (m.tempo, m.beat));
             for i in (0..NUM_DECKS).filter(|&i| looper_on[i]) {
@@ -3089,7 +3099,8 @@ impl Engine {
                     .checked_sub(1)
                     .and_then(|k| self.inputs.get(k))
                     .map(|inp| &inp.raw[..frames]);
-                let mix = (input.is_none() && self.last_main_len > 0)
+                // A protected track is never looped from the mix.
+                let mix = (input.is_none() && self.last_main_len > 0 && !protected)
                     .then(|| &self.last_main[..self.last_main_len]);
                 let play = self.decks[i].c.play.get_bool();
                 let heard = Heard { input, mix };
@@ -3707,10 +3718,7 @@ impl Engine {
         // A protected track never reaches a recording or the air, whatever
         // the source: with an external mixer its record out carries the
         // decks too.
-        let protected = self
-            .decks
-            .iter()
-            .any(|d| d.track.as_ref().is_some_and(|t| t.protection().is_some()));
+        let protected = self.protected_loaded();
         self.master.protected.set_bool(protected);
         if protected {
             self.record.push_silence(frames);
