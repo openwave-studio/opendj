@@ -67,6 +67,8 @@
       },
       "additionalProperties": true
     },
+    "on_connect": { "type": "array", "items": { "$ref": "device.json#/$defs/message" }, "description": "Whole MIDI messages (hex, SysEx included) sent in order when an app opens the controller for a mapping." },
+    "on_disconnect": { "type": "array", "items": { "$ref": "device.json#/$defs/message" }, "description": "Whole MIDI messages sent when the app lets the controller go." },
     "scripts": {
       "type": "array",
       "items": {
