@@ -1,6 +1,6 @@
 // The folder tree: lists, crates, sources, Inbox and Files options.
 import { BrowserFocus, BrowserPane } from "browser_focus.slint";
-import { LineEdit } from "line_edit.slint";
+import { LineEdit, FieldInput } from "line_edit.slint";
 import { ListView } from "scroll.slint";
 import { Theme, EdgeLine } from "theme.slint";
 import { FilterUi } from "filters.slint";
@@ -1100,19 +1100,19 @@ export component FolderTree inherits Rectangle {
                             padding-right: 4px;
                             horizontal-stretch: 1;
                             Rectangle {
+                                clip: true;
                                 height: 26px;
                                 border-radius: Theme.corner(4px);
                                 background: Theme.well;
-                                name-input := TextInput {
-                                    x: 6px;
-                                    width: parent.width - 12px;
+                                name-input := FieldInput {
+                                    inset: 6px;
+                                    room: parent.width - 12px;
                                     text <=> naming-text;
                                     color: Theme.text;
                                     selection-background-color: Theme.accent;
                                     selection-foreground-color: Theme.f-ffffff;
                                     font-size: 15px * ListText.scale;
                                     vertical-alignment: center;
-                                    single-line: true;
                                     accepted => { finish-naming(true); }
                                     key-pressed(e) => {
                                         if e.text == Key.Escape {

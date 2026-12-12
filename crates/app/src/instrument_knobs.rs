@@ -229,6 +229,10 @@ pub fn install(app: &AppWindow, engine: Rc<AudioEngine>) {
     let weak = app.as_weak();
     let e = engine.clone();
     ui.on_search_params(move |inst, text| {
+        // Not a Session track's face: its knobs follow the track's own.
+        if inst < 0 || inst as usize >= crate::instrument_slots::SLOTS {
+            return;
+        }
         let Some(app) = weak.upgrade() else {
             return;
         };
@@ -246,6 +250,10 @@ pub fn install(app: &AppWindow, engine: Rc<AudioEngine>) {
     let weak = app.as_weak();
     let e = engine.clone();
     ui.on_list_params(move |inst, text| {
+        // Not a Session track's face: its knobs follow the track's own.
+        if inst < 0 || inst as usize >= crate::instrument_slots::SLOTS {
+            return;
+        }
         if let Some(app) = weak.upgrade() {
             list(&app, &e, inst.max(0) as usize, &text);
         }
@@ -272,6 +280,10 @@ pub fn install(app: &AppWindow, engine: Rc<AudioEngine>) {
     VALUES.with(|v| *v.borrow_mut() = Some(timer));
     let e = engine.clone();
     ui.on_swap_knobs(move |inst, a, b| {
+        // Not a Session track's face: its knobs follow the track's own.
+        if inst < 0 || inst as usize >= crate::instrument_slots::SLOTS {
+            return;
+        }
         let n = inst.max(0) as usize;
         if a == b || a < 0 || b < 0 {
             return;
@@ -290,12 +302,20 @@ pub fn install(app: &AppWindow, engine: Rc<AudioEngine>) {
     });
     let e = engine.clone();
     ui.on_reset_knobs(move |inst| {
+        // Not a Session track's face: its knobs follow the track's own.
+        if inst < 0 || inst as usize >= crate::instrument_slots::SLOTS {
+            return;
+        }
         if let Err(err) = e.repick_instrument(inst.max(0) as usize, Vec::new()) {
             eprintln!("instrument knobs back to the plugin's own: {err}");
         }
     });
     let e = engine.clone();
     ui.on_recommend_knobs(move |inst| {
+        // Not a Session track's face: its knobs follow the track's own.
+        if inst < 0 || inst as usize >= crate::instrument_slots::SLOTS {
+            return;
+        }
         let n = inst.max(0) as usize;
         // A plugin whose maker laid out pages has them as its own order.
         let picks = if e.instrument_pages(n).is_empty() {
@@ -308,6 +328,10 @@ pub fn install(app: &AppWindow, engine: Rc<AudioEngine>) {
         }
     });
     ui.on_pick_knob(move |inst, knob, id| {
+        // Not a Session track's face: its knobs follow the track's own.
+        if inst < 0 || inst as usize >= crate::instrument_slots::SLOTS {
+            return;
+        }
         let id = u32::try_from(id).ok();
         if let Err(e) = engine.pick_instrument_knob(inst.max(0) as usize, knob.max(0) as usize, id)
         {
