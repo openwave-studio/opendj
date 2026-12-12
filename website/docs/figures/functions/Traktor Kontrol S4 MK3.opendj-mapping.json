@@ -1,20 +1,25 @@
 {
-  "file": "Traktor Kontrol S3.hid.xml",
+  "file": "Traktor Kontrol S4 MK3.opendj-mapping",
   "parts": {
     "booth": {
       "normal": [
         "Booth level (on the device)"
       ]
     },
-    "ch1-fx": {
-      "FX 1-4 selected": [
-        "Effect 2 amount"
-      ],
+    "ch1-fx1": {
       "normal": [
-        "Filter"
+        "Send to FX 1"
+      ]
+    },
+    "ch1-fx2": {
+      "normal": [
+        "Send to FX 2"
       ]
     },
     "ch1-gain": {
+      "Push": [
+        "Keep the gain for this track"
+      ],
       "normal": [
         "Gain"
       ]
@@ -34,12 +39,17 @@
         "EQ mid"
       ]
     },
+    "ch1-mixfx": {
+      "normal": [
+        "Mixer effect (filter or the chosen one)"
+      ]
+    },
     "ch1-on": {
-      "FX select held": [
-        "Send to that effect unit"
+      "FX select pressed": [
+        "Use the chosen mixer effect"
       ],
       "normal": [
-        "Filter on or off"
+        "Mixer effect on or off"
       ]
     },
     "ch1-pfl": {
@@ -52,15 +62,20 @@
         "Volume"
       ]
     },
-    "ch2-fx": {
-      "FX 1-4 selected": [
-        "Effect 3 amount"
-      ],
+    "ch2-fx1": {
       "normal": [
-        "Filter"
+        "Send to FX 1"
+      ]
+    },
+    "ch2-fx2": {
+      "normal": [
+        "Send to FX 2"
       ]
     },
     "ch2-gain": {
+      "Push": [
+        "Keep the gain for this track"
+      ],
       "normal": [
         "Gain"
       ]
@@ -80,12 +95,17 @@
         "EQ mid"
       ]
     },
+    "ch2-mixfx": {
+      "normal": [
+        "Mixer effect (filter or the chosen one)"
+      ]
+    },
     "ch2-on": {
-      "FX select held": [
-        "Send to that effect unit"
+      "FX select pressed": [
+        "Use the chosen mixer effect"
       ],
       "normal": [
-        "Filter on or off"
+        "Mixer effect on or off"
       ]
     },
     "ch2-pfl": {
@@ -98,15 +118,20 @@
         "Volume"
       ]
     },
-    "ch3-fx": {
-      "FX 1-4 selected": [
-        "Effect 1 amount"
-      ],
+    "ch3-fx1": {
       "normal": [
-        "Filter"
+        "Send to FX 1"
+      ]
+    },
+    "ch3-fx2": {
+      "normal": [
+        "Send to FX 2"
       ]
     },
     "ch3-gain": {
+      "Push": [
+        "Keep the gain for this track"
+      ],
       "normal": [
         "Gain"
       ]
@@ -126,12 +151,17 @@
         "EQ mid"
       ]
     },
+    "ch3-mixfx": {
+      "normal": [
+        "Mixer effect (filter or the chosen one)"
+      ]
+    },
     "ch3-on": {
-      "FX select held": [
-        "Send to that effect unit"
+      "FX select pressed": [
+        "Use the chosen mixer effect"
       ],
       "normal": [
-        "Filter on or off"
+        "Mixer effect on or off"
       ]
     },
     "ch3-pfl": {
@@ -144,15 +174,20 @@
         "Volume"
       ]
     },
-    "ch4-fx": {
-      "FX 1-4 selected": [
-        "Effect unit dry / wet"
-      ],
+    "ch4-fx1": {
       "normal": [
-        "Filter"
+        "Send to FX 1"
+      ]
+    },
+    "ch4-fx2": {
+      "normal": [
+        "Send to FX 2"
       ]
     },
     "ch4-gain": {
+      "Push": [
+        "Keep the gain for this track"
+      ],
       "normal": [
         "Gain"
       ]
@@ -172,12 +207,17 @@
         "EQ mid"
       ]
     },
+    "ch4-mixfx": {
+      "normal": [
+        "Mixer effect (filter or the chosen one)"
+      ]
+    },
     "ch4-on": {
-      "FX select held": [
-        "Send to that effect unit"
+      "FX select pressed": [
+        "Use the chosen mixer effect"
       ],
       "normal": [
-        "Filter on or off"
+        "Mixer effect on or off"
       ]
     },
     "ch4-pfl": {
@@ -195,61 +235,50 @@
         "Crossfader"
       ]
     },
-    "ext": {
-      "SHIFT": [
-        "Mic or line level"
-      ],
+    "fxsel-filter": {
       "normal": [
-        "Channel D plays the mic / line input"
+        "Choose the filter, then press a deck ON"
       ]
     },
-    "fx-filter": {
+    "fxsel1": {
       "normal": [
-        "Filters on the mixer knobs"
+        "Choose mixer effect 1 (two at once: a pair), then press a deck ON"
       ]
     },
-    "fx1": {
+    "fxsel2": {
       "normal": [
-        "Effect unit 1 on the mixer knobs"
+        "Choose mixer effect 2 (two at once: a pair), then press a deck ON"
       ]
     },
-    "fx2": {
+    "fxsel3": {
       "normal": [
-        "Effect unit 2 on the mixer knobs"
+        "Choose mixer effect 3 (two at once: a pair), then press a deck ON"
       ]
     },
-    "fx3": {
+    "fxsel4": {
       "normal": [
-        "Effect unit 3 on the mixer knobs"
-      ]
-    },
-    "fx4": {
-      "normal": [
-        "Effect unit 4 on the mixer knobs"
+        "Choose mixer effect 4 (two at once: a pair), then press a deck ON"
       ]
     },
     "hp-mix": {
       "normal": [
-        "Headphone cue / main mix"
+        "Headphone cue / main mix (on the device)"
       ]
     },
     "hp-vol": {
       "normal": [
-        "Headphone level"
+        "Headphone level (on the device)"
       ]
     },
     "l-browse": {
-      "Preview held": [
-        "Move through the preview"
-      ],
       "Push": [
         "Load the selected track (sidebar: open)"
       ],
       "SHIFT": [
-        "Move between panes"
+        "Scroll the sidebar"
       ],
       "SHIFT + push": [
-        "Eject"
+        "Sort order"
       ],
       "normal": [
         "Scroll the list"
@@ -263,12 +292,12 @@
         "Cue"
       ]
     },
-    "l-decka": {
+    "l-deck1": {
       "normal": [
         "Control deck 1"
       ]
     },
-    "l-deckc": {
+    "l-deck3": {
       "normal": [
         "Control deck 3"
       ]
@@ -278,43 +307,96 @@
         "Flux (slip) on or off"
       ]
     },
-    "l-grid": {
+    "l-fxknob1": {
+      "normal": [
+        "FX 1 Dry / wet"
+      ]
+    },
+    "l-fxknob2": {
+      "normal": [
+        "FX 1 Effect 1 amount"
+      ]
+    },
+    "l-fxknob3": {
+      "normal": [
+        "FX 1 Effect 2 amount"
+      ]
+    },
+    "l-fxknob4": {
+      "normal": [
+        "FX 1 Effect 3 amount"
+      ]
+    },
+    "l-fxon1": {
       "SHIFT": [
-        "Set a beat here"
+        "FX 1 Effect unit on the main mix"
       ],
       "normal": [
-        "Quantize (hold and turn the wheel: move the grid)"
+        "FX 1 All three effects on while held"
+      ]
+    },
+    "l-fxon2": {
+      "SHIFT": [
+        "FX 1 Next effect in slot 1"
+      ],
+      "normal": [
+        "FX 1 Effect 1 on or off"
+      ]
+    },
+    "l-fxon3": {
+      "SHIFT": [
+        "FX 1 Next effect in slot 2"
+      ],
+      "normal": [
+        "FX 1 Effect 2 on or off"
+      ]
+    },
+    "l-fxon4": {
+      "SHIFT": [
+        "FX 1 Next effect in slot 3"
+      ],
+      "normal": [
+        "FX 1 Effect 3 on or off"
+      ]
+    },
+    "l-grid": {
+      "Hold": [
+        "MOVE moves the grid"
+      ],
+      "SHIFT": [
+        "Tap tempo"
+      ],
+      "SHIFT + hold": [
+        "MOVE changes the beat length"
+      ],
+      "normal": [
+        "Set a beat here"
       ]
     },
     "l-hotcues": {
+      "SHIFT": [
+        "Hot cues 13-20"
+      ],
       "normal": [
-        "Hot cue pads"
+        "Hot cues 1-8 (press again: the other pad page)"
       ]
     },
     "l-jog": {
-      "GRID held": [
-        "Move the beat grid"
-      ],
       "normal": [
-        "Bend (JOG on: scratch on top)"
+        "Scratch (TT) / bend (JOG)"
       ]
     },
     "l-jogmode": {
       "normal": [
-        "Scratch on the wheel top on or off"
-      ]
-    },
-    "l-keylock": {
-      "SHIFT": [
-        "Reset the tempo"
-      ],
-      "normal": [
-        "Key lock"
+        "Jog mode"
       ]
     },
     "l-list": {
+      "SHIFT": [
+        "Clear the search"
+      ],
       "normal": [
-        "Move between the sidebar and the list"
+        "Track menu"
       ]
     },
     "l-loop": {
@@ -327,22 +409,33 @@
       "SHIFT + push": [
         "Reloop"
       ],
+      "Stem held": [
+        "Stem filter (push: on or off)"
+      ],
       "normal": [
         "Loop size half / double"
       ]
     },
-    "l-move": {
-      "Push": [
-        "Loop roll while held"
-      ],
+    "l-master": {
       "SHIFT": [
+        "Reset the tempo"
+      ],
+      "normal": [
+        "Tempo leader"
+      ]
+    },
+    "l-move": {
+      "Push + turn": [
         "Beat jump size"
       ],
+      "SHIFT": [
+        "Key up / down"
+      ],
       "SHIFT + push": [
-        "Jump to the loop and stop"
+        "Reset the key"
       ],
       "Stem held": [
-        "Focused stem volume"
+        "Stem volume (push: mute)"
       ],
       "normal": [
         "Beat jump back / forward"
@@ -353,10 +446,7 @@
         "Delete hot cue 1"
       ],
       "Samples": [
-        "Play sampler 1 (empty: load)"
-      ],
-      "Samples + SHIFT": [
-        "Stop sampler 1 (stopped: eject)"
+        "Play sampler (empty: load)"
       ],
       "Stems": [
         "Stem 1 on or off"
@@ -370,10 +460,7 @@
         "Delete hot cue 2"
       ],
       "Samples": [
-        "Play sampler 2 (empty: load)"
-      ],
-      "Samples + SHIFT": [
-        "Stop sampler 2 (stopped: eject)"
+        "Play sampler (empty: load)"
       ],
       "Stems": [
         "Stem 2 on or off"
@@ -387,10 +474,7 @@
         "Delete hot cue 3"
       ],
       "Samples": [
-        "Play sampler 3 (empty: load)"
-      ],
-      "Samples + SHIFT": [
-        "Stop sampler 3 (stopped: eject)"
+        "Play sampler (empty: load)"
       ],
       "Stems": [
         "Stem 3 on or off"
@@ -404,10 +488,7 @@
         "Delete hot cue 4"
       ],
       "Samples": [
-        "Play sampler 4 (empty: load)"
-      ],
-      "Samples + SHIFT": [
-        "Stop sampler 4 (stopped: eject)"
+        "Play sampler (empty: load)"
       ],
       "Stems": [
         "Stem 4 on or off"
@@ -421,13 +502,10 @@
         "Delete hot cue 5"
       ],
       "Samples": [
-        "Play sampler 5 (empty: load)"
-      ],
-      "Samples + SHIFT": [
-        "Stop sampler 5 (stopped: eject)"
+        "Play sampler (empty: load)"
       ],
       "Stems": [
-        "Hold: focus stem 1 (MOVE sets its volume)"
+        "Hold: stem 1 on the encoders"
       ],
       "normal": [
         "Hot cue 5"
@@ -438,13 +516,10 @@
         "Delete hot cue 6"
       ],
       "Samples": [
-        "Play sampler 6 (empty: load)"
-      ],
-      "Samples + SHIFT": [
-        "Stop sampler 6 (stopped: eject)"
+        "Play sampler (empty: load)"
       ],
       "Stems": [
-        "Hold: focus stem 2 (MOVE sets its volume)"
+        "Hold: stem 2 on the encoders"
       ],
       "normal": [
         "Hot cue 6"
@@ -455,13 +530,10 @@
         "Delete hot cue 7"
       ],
       "Samples": [
-        "Play sampler 7 (empty: load)"
-      ],
-      "Samples + SHIFT": [
-        "Stop sampler 7 (stopped: eject)"
+        "Play sampler (empty: load)"
       ],
       "Stems": [
-        "Hold: focus stem 3 (MOVE sets its volume)"
+        "Hold: stem 3 on the encoders"
       ],
       "normal": [
         "Hot cue 7"
@@ -472,13 +544,10 @@
         "Delete hot cue 8"
       ],
       "Samples": [
-        "Play sampler 8 (empty: load)"
-      ],
-      "Samples + SHIFT": [
-        "Stop sampler 8 (stopped: eject)"
+        "Play sampler (empty: load)"
       ],
       "Stems": [
-        "Hold: focus stem 4 (MOVE sets its volume)"
+        "Hold: stem 4 on the encoders"
       ],
       "normal": [
         "Hot cue 8"
@@ -494,20 +563,17 @@
     },
     "l-preview": {
       "normal": [
-        "Preview the selected track while held"
+        "Load and play the selected track while held"
       ]
     },
     "l-rev": {
-      "SHIFT": [
-        "Reverse"
-      ],
       "normal": [
         "Flux reverse while held"
       ]
     },
     "l-samples": {
       "normal": [
-        "Stem pads (track with stems) or sampler pads"
+        "Sampler pads"
       ]
     },
     "l-shift": {
@@ -516,16 +582,27 @@
       ]
     },
     "l-star": {
+      "SHIFT": [
+        "Previous track color"
+      ],
       "normal": [
-        "Sort by the selected column"
+        "Next track color"
+      ]
+    },
+    "l-stems": {
+      "SHIFT": [
+        "Keyboard pads"
+      ],
+      "normal": [
+        "Stem pads"
       ]
     },
     "l-sync": {
       "SHIFT": [
-        "Tempo leader"
+        "Key lock (hold: match the key)"
       ],
       "normal": [
-        "Sync (hold: sync lock)"
+        "Sync on or off (hold: match the tempo once)"
       ]
     },
     "l-tempo": {
@@ -533,28 +610,35 @@
         "Tempo"
       ]
     },
+    "l-tt": {
+      "normal": [
+        "Turntable mode: scratch on top (motor on or off)"
+      ]
+    },
     "l-view": {
       "normal": [
         "Show the library big"
       ]
     },
-    "master": {
+    "master-level": {
       "normal": [
-        "Main level"
+        "Main level (on the device)"
+      ]
+    },
+    "quantize": {
+      "normal": [
+        "Quantize"
       ]
     },
     "r-browse": {
-      "Preview held": [
-        "Move through the preview"
-      ],
       "Push": [
         "Load the selected track (sidebar: open)"
       ],
       "SHIFT": [
-        "Move between panes"
+        "Scroll the sidebar"
       ],
       "SHIFT + push": [
-        "Eject"
+        "Sort order"
       ],
       "normal": [
         "Scroll the list"
@@ -568,12 +652,12 @@
         "Cue"
       ]
     },
-    "r-deckb": {
+    "r-deck2": {
       "normal": [
         "Control deck 2"
       ]
     },
-    "r-deckd": {
+    "r-deck4": {
       "normal": [
         "Control deck 4"
       ]
@@ -583,43 +667,96 @@
         "Flux (slip) on or off"
       ]
     },
-    "r-grid": {
+    "r-fxknob1": {
+      "normal": [
+        "FX 2 Dry / wet"
+      ]
+    },
+    "r-fxknob2": {
+      "normal": [
+        "FX 2 Effect 1 amount"
+      ]
+    },
+    "r-fxknob3": {
+      "normal": [
+        "FX 2 Effect 2 amount"
+      ]
+    },
+    "r-fxknob4": {
+      "normal": [
+        "FX 2 Effect 3 amount"
+      ]
+    },
+    "r-fxon1": {
       "SHIFT": [
-        "Set a beat here"
+        "FX 2 Effect unit on the main mix"
       ],
       "normal": [
-        "Quantize (hold and turn the wheel: move the grid)"
+        "FX 2 All three effects on while held"
+      ]
+    },
+    "r-fxon2": {
+      "SHIFT": [
+        "FX 2 Next effect in slot 1"
+      ],
+      "normal": [
+        "FX 2 Effect 1 on or off"
+      ]
+    },
+    "r-fxon3": {
+      "SHIFT": [
+        "FX 2 Next effect in slot 2"
+      ],
+      "normal": [
+        "FX 2 Effect 2 on or off"
+      ]
+    },
+    "r-fxon4": {
+      "SHIFT": [
+        "FX 2 Next effect in slot 3"
+      ],
+      "normal": [
+        "FX 2 Effect 3 on or off"
+      ]
+    },
+    "r-grid": {
+      "Hold": [
+        "MOVE moves the grid"
+      ],
+      "SHIFT": [
+        "Tap tempo"
+      ],
+      "SHIFT + hold": [
+        "MOVE changes the beat length"
+      ],
+      "normal": [
+        "Set a beat here"
       ]
     },
     "r-hotcues": {
+      "SHIFT": [
+        "Hot cues 13-20"
+      ],
       "normal": [
-        "Hot cue pads"
+        "Hot cues 1-8 (press again: the other pad page)"
       ]
     },
     "r-jog": {
-      "GRID held": [
-        "Move the beat grid"
-      ],
       "normal": [
-        "Bend (JOG on: scratch on top)"
+        "Scratch (TT) / bend (JOG)"
       ]
     },
     "r-jogmode": {
       "normal": [
-        "Scratch on the wheel top on or off"
-      ]
-    },
-    "r-keylock": {
-      "SHIFT": [
-        "Reset the tempo"
-      ],
-      "normal": [
-        "Key lock"
+        "Jog mode"
       ]
     },
     "r-list": {
+      "SHIFT": [
+        "Clear the search"
+      ],
       "normal": [
-        "Move between the sidebar and the list"
+        "Track menu"
       ]
     },
     "r-loop": {
@@ -632,22 +769,33 @@
       "SHIFT + push": [
         "Reloop"
       ],
+      "Stem held": [
+        "Stem filter (push: on or off)"
+      ],
       "normal": [
         "Loop size half / double"
       ]
     },
-    "r-move": {
-      "Push": [
-        "Loop roll while held"
-      ],
+    "r-master": {
       "SHIFT": [
+        "Reset the tempo"
+      ],
+      "normal": [
+        "Tempo leader"
+      ]
+    },
+    "r-move": {
+      "Push + turn": [
         "Beat jump size"
       ],
+      "SHIFT": [
+        "Key up / down"
+      ],
       "SHIFT + push": [
-        "Jump to the loop and stop"
+        "Reset the key"
       ],
       "Stem held": [
-        "Focused stem volume"
+        "Stem volume (push: mute)"
       ],
       "normal": [
         "Beat jump back / forward"
@@ -658,10 +806,7 @@
         "Delete hot cue 1"
       ],
       "Samples": [
-        "Play sampler 1 (empty: load)"
-      ],
-      "Samples + SHIFT": [
-        "Stop sampler 1 (stopped: eject)"
+        "Play sampler (empty: load)"
       ],
       "Stems": [
         "Stem 1 on or off"
@@ -675,10 +820,7 @@
         "Delete hot cue 2"
       ],
       "Samples": [
-        "Play sampler 2 (empty: load)"
-      ],
-      "Samples + SHIFT": [
-        "Stop sampler 2 (stopped: eject)"
+        "Play sampler (empty: load)"
       ],
       "Stems": [
         "Stem 2 on or off"
@@ -692,10 +834,7 @@
         "Delete hot cue 3"
       ],
       "Samples": [
-        "Play sampler 3 (empty: load)"
-      ],
-      "Samples + SHIFT": [
-        "Stop sampler 3 (stopped: eject)"
+        "Play sampler (empty: load)"
       ],
       "Stems": [
         "Stem 3 on or off"
@@ -709,10 +848,7 @@
         "Delete hot cue 4"
       ],
       "Samples": [
-        "Play sampler 4 (empty: load)"
-      ],
-      "Samples + SHIFT": [
-        "Stop sampler 4 (stopped: eject)"
+        "Play sampler (empty: load)"
       ],
       "Stems": [
         "Stem 4 on or off"
@@ -726,13 +862,10 @@
         "Delete hot cue 5"
       ],
       "Samples": [
-        "Play sampler 5 (empty: load)"
-      ],
-      "Samples + SHIFT": [
-        "Stop sampler 5 (stopped: eject)"
+        "Play sampler (empty: load)"
       ],
       "Stems": [
-        "Hold: focus stem 1 (MOVE sets its volume)"
+        "Hold: stem 1 on the encoders"
       ],
       "normal": [
         "Hot cue 5"
@@ -743,13 +876,10 @@
         "Delete hot cue 6"
       ],
       "Samples": [
-        "Play sampler 6 (empty: load)"
-      ],
-      "Samples + SHIFT": [
-        "Stop sampler 6 (stopped: eject)"
+        "Play sampler (empty: load)"
       ],
       "Stems": [
-        "Hold: focus stem 2 (MOVE sets its volume)"
+        "Hold: stem 2 on the encoders"
       ],
       "normal": [
         "Hot cue 6"
@@ -760,13 +890,10 @@
         "Delete hot cue 7"
       ],
       "Samples": [
-        "Play sampler 7 (empty: load)"
-      ],
-      "Samples + SHIFT": [
-        "Stop sampler 7 (stopped: eject)"
+        "Play sampler (empty: load)"
       ],
       "Stems": [
-        "Hold: focus stem 3 (MOVE sets its volume)"
+        "Hold: stem 3 on the encoders"
       ],
       "normal": [
         "Hot cue 7"
@@ -777,13 +904,10 @@
         "Delete hot cue 8"
       ],
       "Samples": [
-        "Play sampler 8 (empty: load)"
-      ],
-      "Samples + SHIFT": [
-        "Stop sampler 8 (stopped: eject)"
+        "Play sampler (empty: load)"
       ],
       "Stems": [
-        "Hold: focus stem 4 (MOVE sets its volume)"
+        "Hold: stem 4 on the encoders"
       ],
       "normal": [
         "Hot cue 8"
@@ -799,20 +923,17 @@
     },
     "r-preview": {
       "normal": [
-        "Preview the selected track while held"
+        "Load and play the selected track while held"
       ]
     },
     "r-rev": {
-      "SHIFT": [
-        "Reverse"
-      ],
       "normal": [
         "Flux reverse while held"
       ]
     },
     "r-samples": {
       "normal": [
-        "Stem pads (track with stems) or sampler pads"
+        "Sampler pads"
       ]
     },
     "r-shift": {
@@ -821,21 +942,37 @@
       ]
     },
     "r-star": {
+      "SHIFT": [
+        "Previous track color"
+      ],
       "normal": [
-        "Sort by the selected column"
+        "Next track color"
+      ]
+    },
+    "r-stems": {
+      "SHIFT": [
+        "Keyboard pads"
+      ],
+      "normal": [
+        "Stem pads"
       ]
     },
     "r-sync": {
       "SHIFT": [
-        "Tempo leader"
+        "Key lock (hold: match the key)"
       ],
       "normal": [
-        "Sync (hold: sync lock)"
+        "Sync on or off (hold: match the tempo once)"
       ]
     },
     "r-tempo": {
       "normal": [
         "Tempo"
+      ]
+    },
+    "r-tt": {
+      "normal": [
+        "Turntable mode: scratch on top (motor on or off)"
       ]
     },
     "r-view": {

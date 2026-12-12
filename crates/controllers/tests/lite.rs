@@ -371,7 +371,8 @@ fn every_own_midi_mapping_is_in_lite_or_left_out_on_purpose() {
     for entry in std::fs::read_dir(&dir).unwrap() {
         let path = entry.unwrap().path();
         let file = path.file_name().unwrap().to_string_lossy().into_owned();
-        let midi = file.ends_with(".midi.xml") || file.ends_with(".opendj-mapping");
+        let midi = (file.ends_with(".midi.xml") || file.ends_with(".opendj-mapping"))
+            && !opendj_controllers::mapping::is_hid_file(&path);
         if !midi || listed.contains(&file) || LEFT_OUT.iter().any(|(f, _)| *f == file) {
             continue;
         }

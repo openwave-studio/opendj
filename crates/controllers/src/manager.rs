@@ -559,6 +559,7 @@ pub fn list_mappings(dir: &Path) -> Vec<(String, PathBuf)> {
         .flatten()
         .map(|e| e.path())
         .filter(|p| p.to_string_lossy().ends_with(".midi.xml") || crate::mapping::is_opendj_file(p))
+        .filter(|p| !crate::mapping::is_hid_file(p))
         .filter_map(|p| Mapping::read_name(&p).map(|n| (n, p)))
         .collect();
     v.sort();
@@ -643,8 +644,13 @@ fn pick_hid_mapping(
 ) -> Option<PathBuf> {
     match choices.get(&device_key(port)) {
         Some(MappingChoice::Off) => None,
-        Some(MappingChoice::File(f)) if f.ends_with(".hid.xml") && dir.join(f).is_file() => {
-            Some(dir.join(f))
+        Some(MappingChoice::File(f))
+            if crate::mapping::is_hid_file(&dir.join(f))
+                && (dir.join(f).is_file()
+                    || crate::mapping::moved_to_v2(&dir.join(f)).is_some()) =>
+        {
+            let path = dir.join(f);
+            Some(crate::mapping::moved_to_v2(&path).unwrap_or(path))
         }
         _ => Some(matched.to_path_buf()),
     }
@@ -1816,7 +1822,7 @@ mod tests {
     fn a_keyboards_hid_side_leaves_its_midi_port_to_play() {
         let mappings = vec![(
             "Native Instruments Komplete Kontrol M32".to_string(),
-            PathBuf::from("Native Instruments Komplete Kontrol M32.hid.xml"),
+            PathBuf::from("Native Instruments Komplete Kontrol M32.opendj-mapping"),
             vec![hid::Product {
                 vendor_id: 0x17cc,
                 product_id: 0x1860,
@@ -1862,7 +1868,7 @@ mod tests {
     fn hid_twins_of_mapped_midi_ports_take_the_mapping_name() {
         let mappings = vec![(
             "Pioneer DDJ-FLX10 jog screens".to_string(),
-            PathBuf::from("Pioneer-DDJ-FLX10-screens.hid.xml"),
+            PathBuf::from("Pioneer-DDJ-FLX10-screens.opendj-mapping"),
             vec![hid::Product {
                 vendor_id: 0x2b73,
                 product_id: 0x0041,
