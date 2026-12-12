@@ -19,6 +19,7 @@ openDJ 0.9.8 is another test release on the way to 1.0. Skins change openDJ's co
 - **Memory cues on the decks**: memory cues and saved loops from rekordbox, Traktor, Mixxx, djay or the Cues tab show on the scrolling and overview waveforms, and can be called from the deck.
 - **Hot cue names on the pads**: a pad shows its cue's name instead of its time when it has one (Smart Cues read "Intro", "Drop"...). Right-click a pad to rename it.
 - **Smart Cues bank menu**: right-click the Smart Cues button to save, fill empty pads, sort or clear the bank. Track menu › Save Smart Cues keeps them on many tracks at once.
+- **Deck details**: a square Smart Cues key, a ☰ menu in the pads corner for Quantize, grid sizes and Matching, and a narrower jog right-click menu with Vinyl and Slip chips and a compact Edit BPM.
 - **PLAY during a CUE preview keeps playing**: holding CUE and pressing PLAY now latches playback, as on CDJs.
 - **Paused hot cues: Hold to preview**: Settings › Decks › Paused hot cues can make a pad on a paused deck play only while held and return to its cue on release, like a sampler. Tap to play stays the default.
 - **Live Bar**: a row over the library shows every deck, Session or instrument still playing out of sight, so switching layout never stops sound without you seeing it. A deck can also play the Session mix or one Session track.
@@ -93,6 +94,7 @@ openDJ 0.9.8 is another test release on the way to 1.0. Skins change openDJ's co
 - **Control-click on macOS** opens right-click menus everywhere.
 - **XDJ-RX3** (Beta, version 2 mapping): CUE/LOOP CALL calls memory cues, MEMORY and DELETE save and remove them, SEARCH, BEAT FX TIME, the X-PAD, MASTER CUE and AUX work. HEADPHONES MIXING works again on the XDJ-RX, AERO, R1, AZ, OPUS-QUAD and Anima.
 - **Play through the controller**: the first time a controller with its own sound card connects, openDJ asks to play the master on its outputs 1-2 and the headphones on 3-4.
+- **New Beta mappings**: Novation **Launch Control XL 3** (24 encoders on three macro pages with value lights and a screen showing the touched parameter) and **Launchpad X** (hot cues, loops and rolls, samplers and transport). Mappings can now drive screens, page-following macro knobs and value lights.
 
 **Streaming partners**
 
@@ -120,6 +122,7 @@ openDJ 0.9.8 is another test release on the way to 1.0. Skins change openDJ's co
 
 **Phone remote and iPad**
 
+- **Remote Deck page** catches up with the 2-Deck: phrase counter and bar, key shift and KEY match, the flush pad block with 16 hot cues, the tempo column, and the app's waveform look, drawn faster.
 - The phone remote answers only devices on your local network, and repeated wrong pairing codes lock out for longer.
 - The iPad app gets a mixer between the decks, FX cards, stems, Automix and the desktop's library from its newest backup, plays through controllers at another sample rate, and no longer crashes at launch.
 
