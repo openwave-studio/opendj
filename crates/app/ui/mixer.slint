@@ -3,6 +3,7 @@
 // faders in the middle with the main meter between them, crossfader below.
 // Dark knobs with white pointers, ticked faders.
 import { LayoutStyle } from "layout_bands.slint";
+import { FieldInput } from "line_edit.slint";
 import { Theme, EdgeLine, CloseIcon } from "theme.slint";
 import { TourMark } from "tourmark.slint";
 import { Caption, Controls, ControlButton, ControlFader, ControlKnob, Crossfader, CueHeadphones, PillMeter, StereoMeter, VuMeter } from "controls.slint";
@@ -593,15 +594,15 @@ export component InputList inherits VerticalLayout {
                     Text { x: 8px; text: row.name; color: Theme.text; font-size: 13px; vertical-alignment: center; }
                 }
                 if r > 0: Rectangle {
+                    clip: true;
                     width: 130px;
-                    name := TextInput {
-                        x: 8px;
-                        width: parent.width - 16px;
+                    name := FieldInput {
+                        inset: 8px;
+                        room: parent.width - 16px;
                         text: row.name;
                         color: Theme.text;
                         font-size: 13px;
                         vertical-alignment: center;
-                        single-line: true;
                         edited => { InputSettings.rename(r, self.text); }
                     }
                     // A dashed line under the name says it can be typed over.

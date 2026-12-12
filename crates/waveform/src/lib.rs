@@ -443,8 +443,7 @@ struct Params {
     /// 1: drawn from the bottom edge up.
     half: u32,
     /// 1: the grid is being edited: beats and bar lines drawn louder, over
-    /// the waveform too (scrolling only); 2: drawn faint, for music with no
-    /// steady beat.
+    /// the waveform too (scrolling only).
     grid_edit: u32,
     /// Scrolling: where the play line is, as a fraction of the width.
     needle: f32,
@@ -510,6 +509,9 @@ struct Params {
     /// of them.
     memory: [[f32; 4]; MAX_MEMORY],
     memory_count: [u32; 4],
+    /// xyz: the deck's low, mid and high EQ gains; w: 1 to follow them
+    /// (see [`WaveformView::set_eq`]).
+    eq: [f32; 4],
 }
 
 /// The colours [`MarkKind::Level`]'s `color` 1 to 8 picks, as sRGB hex.
@@ -1122,8 +1124,6 @@ pub struct WaveformView {
     live: bool,
     /// Draws the grid louder (see [`WaveformView::set_grid_edit`]).
     grid_edit: bool,
-    /// Draws the grid faint (see [`WaveformView::set_grid_faint`]).
-    grid_faint: bool,
     /// Lanes of marks over the waveform (see [`WaveformView::set_lanes`]).
     lanes: Option<Lanes>,
     /// A live instrument deck's look and scope (see
@@ -1141,6 +1141,8 @@ pub struct WaveformView {
     /// the first frame.
     columns: Option<ColumnTextures>,
     quality: Quality,
+    /// The deck's EQ gains the waveform follows (see [`WaveformView::set_eq`]).
+    eq: Option<[f32; 3]>,
 }
 
 /// A view's column textures (see `columns` in the shader).
@@ -1200,7 +1202,6 @@ impl WaveformView {
             empty,
             live: false,
             grid_edit: false,
-            grid_faint: false,
             lanes: None,
             live_look: LiveLook::Track,
             scope: None,
@@ -1210,6 +1211,7 @@ impl WaveformView {
             detail_upload: Vec::new(),
             columns: None,
             quality: Quality::High,
+            eq: None,
         }
     }
 
@@ -1277,12 +1279,6 @@ impl WaveformView {
         self.grid_edit = on;
     }
 
-    /// Draws the beat grid faint: the track keeps no steady beat, so the
-    /// grid is a guess, there to quantize cues to. Editing draws it as usual.
-    pub fn set_grid_faint(&mut self, on: bool) {
-        self.grid_faint = on;
-    }
-
     pub fn set_live(&mut self, live: bool) {
         self.live = live;
     }
@@ -1291,6 +1287,16 @@ impl WaveformView {
     /// hits), or none.
     pub fn set_lanes(&mut self, lanes: Option<Lanes>) {
         self.lanes = lanes;
+    }
+
+    /// The deck's EQ for a scrolling view to follow, or none to draw the
+    /// track as analysed: the low, mid and high gains (0 for a killed band,
+    /// 1 flat, up to 4). Each band is drawn at its gain and the shape
+    /// shrinks or grows with the level that is left, over a faint grey
+    /// outline of the shape as analysed. Overviews and live decks stay as
+    /// they are.
+    pub fn set_eq(&mut self, gains: Option<[f32; 3]>) {
+        self.eq = gains.map(|g| g.map(|v| v.clamp(0.0, 4.0)));
     }
 
     /// How a live instrument deck's waveform is drawn (scrolling only).
@@ -1425,14 +1431,7 @@ impl WaveformView {
             mark_count: 0,
             atlas: renderer.digits.size,
             half: (self.half && (self.mode == Mode::Overview || self.lanes.is_none())) as u32,
-            grid_edit: match (
-                self.grid_edit && self.mode == Mode::Scrolling,
-                self.grid_faint,
-            ) {
-                (true, _) => 1,
-                (false, true) => 2,
-                (false, false) => 0,
-            },
+            grid_edit: (self.grid_edit && self.mode == Mode::Scrolling) as u32,
             needle: if self.mode == Mode::Scrolling {
                 self.needle
             } else {
@@ -1466,6 +1465,10 @@ impl WaveformView {
             quality: [f32::from(self.quality == Quality::Low), 0.0, 0.0, 0.0],
             memory: [[-1.0; 4]; MAX_MEMORY],
             memory_count: [0; 4],
+            eq: match (self.mode, self.eq) {
+                (Mode::Scrolling, Some([low, mid, high])) => [low, mid, high, 1.0],
+                _ => [1.0, 1.0, 1.0, 0.0],
+            },
         };
         if self.mode == Mode::Scrolling && self.live {
             match self.live_look {
