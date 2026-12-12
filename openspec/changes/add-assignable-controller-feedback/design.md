@@ -25,7 +25,7 @@ Stepped parameters (`macroK_steps` > 0) count encoder clicks: 4 clicks per step.
 
 ## Ports
 
-When the mapping's device file has `match.midi_ports`, the mapping is offered only on those ports (prefix match, as the spec already says). This replaces Mixxx's `<info><ports>` for version 2 files. A converted Mixxx file with `<info><ports>` gets them into its device file's `match` (they're already there for the APCs).
+Already done in move-mappings-to-v2 (#1559): a version 2 mapping's ports come from its device file's `match.midi_ports`, and the two APC mk2 mappings moved. The LCXL3 and Launchpad X device files list their DAW/MIDI ports the same way.
 
 ## Not in this change
 

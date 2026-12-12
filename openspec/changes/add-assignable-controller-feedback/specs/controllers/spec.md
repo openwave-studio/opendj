@@ -21,10 +21,3 @@ The app SHALL offer `[InstrumentN],macro1` to `macro8`, addressing the eight par
 #### Scenario: Changing the page
 - **WHEN** the DJ moves the instrument deck to the next macro page
 - **THEN** the same eight encoders control the new page's parameters, and their lights take the new page's colour
-
-### Requirement: Ports from the device file
-A version 2 mapping whose device file lists `match.midi_ports` SHALL only be picked for ports whose names start with one of them.
-
-#### Scenario: APC with two ports
-- **WHEN** an Akai APC mini mk2 shows its Control and Notes ports
-- **THEN** its mapping runs on the Control port only
