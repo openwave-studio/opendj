@@ -1,5 +1,5 @@
 {
-  "file": "Traktor Kontrol S8.hid.xml",
+  "file": "Traktor Kontrol S5.opendj-mapping",
   "parts": {
     "a-cue": {
       "normal": [
@@ -194,11 +194,6 @@
         "Headphone cue"
       ]
     },
-    "d-filter": {
-      "normal": [
-        "Mixer FX (filter or the chosen one)"
-      ]
-    },
     "d-filter-on": {
       "normal": [
         "Mixer FX on or off"
@@ -230,11 +225,6 @@
         "EQ high"
       ]
     },
-    "d-low": {
-      "normal": [
-        "EQ low"
-      ]
-    },
     "d-mid": {
       "normal": [
         "EQ mid"
@@ -264,26 +254,6 @@
     "l-deck": {
       "normal": [
         "Switch between decks 1 and 3"
-      ]
-    },
-    "l-fader1": {
-      "normal": [
-        "Stem 1 volume (track with stems)"
-      ]
-    },
-    "l-fader2": {
-      "normal": [
-        "Stem 2 volume (track with stems)"
-      ]
-    },
-    "l-fader3": {
-      "normal": [
-        "Stem 3 volume (track with stems)"
-      ]
-    },
-    "l-fader4": {
-      "normal": [
-        "Stem 4 volume (track with stems)"
       ]
     },
     "l-flux": {
@@ -350,70 +320,9 @@
         "Pads play hot cues"
       ]
     },
-    "l-knob1": {
-      "normal": [
-        "FX 3 Dry / wet"
-      ]
-    },
-    "l-knob2": {
-      "normal": [
-        "FX 3 Effect 1 amount"
-      ]
-    },
-    "l-knob3": {
-      "normal": [
-        "FX 3 Effect 2 amount"
-      ]
-    },
-    "l-knob4": {
-      "normal": [
-        "FX 3 Effect 3 amount"
-      ]
-    },
     "l-loop": {
       "Push": [
         "Loop on or off (not checked on the device)"
-      ]
-    },
-    "l-loop-mode": {
-      "normal": [
-        "Pads play loops and beat jumps"
-      ]
-    },
-    "l-on1": {
-      "SHIFT": [
-        "Stem 1 on or off (track with stems)"
-      ],
-      "normal": [
-        "FX 3 Effect unit on or off",
-        "Stem 1 effect send on or off (track with stems)"
-      ]
-    },
-    "l-on2": {
-      "SHIFT": [
-        "Stem 2 on or off (track with stems)"
-      ],
-      "normal": [
-        "FX 3 Effect 1 on or off",
-        "Stem 2 effect send on or off (track with stems)"
-      ]
-    },
-    "l-on3": {
-      "SHIFT": [
-        "Stem 3 on or off (track with stems)"
-      ],
-      "normal": [
-        "FX 3 Effect 2 on or off",
-        "Stem 3 effect send on or off (track with stems)"
-      ]
-    },
-    "l-on4": {
-      "SHIFT": [
-        "Stem 4 on or off (track with stems)"
-      ],
-      "normal": [
-        "FX 3 Effect 3 on or off",
-        "Stem 4 effect send on or off (track with stems)"
       ]
     },
     "l-pad1": {
@@ -428,9 +337,6 @@
       ],
       "HOTCUE + SHIFT": [
         "Delete hot cue 1"
-      ],
-      "LOOP": [
-        "Loop 1/8 beat"
       ],
       "REMIX": [
         "Sampler 1 Play sample 1"
@@ -452,9 +358,6 @@
       "HOTCUE + SHIFT": [
         "Delete hot cue 2"
       ],
-      "LOOP": [
-        "Loop 1/4 beat"
-      ],
       "REMIX": [
         "Sampler 2 Play sample 2"
       ],
@@ -474,9 +377,6 @@
       ],
       "HOTCUE + SHIFT": [
         "Delete hot cue 3"
-      ],
-      "LOOP": [
-        "Loop 1/2 beat"
       ],
       "REMIX": [
         "Sampler 3 Play sample 3"
@@ -498,9 +398,6 @@
       "HOTCUE + SHIFT": [
         "Delete hot cue 4"
       ],
-      "LOOP": [
-        "Loop 1 beat"
-      ],
       "REMIX": [
         "Sampler 4 Play sample 4"
       ],
@@ -520,9 +417,6 @@
       ],
       "HOTCUE + SHIFT": [
         "Delete hot cue 5"
-      ],
-      "LOOP": [
-        "Jump back by the loop"
       ],
       "REMIX": [
         "Sampler 5 Play sample 5"
@@ -544,9 +438,6 @@
       "HOTCUE + SHIFT": [
         "Delete hot cue 6"
       ],
-      "LOOP": [
-        "Beat jump back"
-      ],
       "REMIX": [
         "Sampler 6 Play sample 6"
       ],
@@ -567,9 +458,6 @@
       "HOTCUE + SHIFT": [
         "Delete hot cue 7"
       ],
-      "LOOP": [
-        "Beat jump forward"
-      ],
       "REMIX": [
         "Sampler 7 Play sample 7"
       ],
@@ -589,9 +477,6 @@
       ],
       "HOTCUE + SHIFT": [
         "Delete hot cue 8"
-      ],
-      "LOOP": [
-        "Jump forward by the loop"
       ],
       "REMIX": [
         "Sampler 8 Play sample 8"
@@ -636,11 +521,6 @@
         "Main level (on the device)"
       ]
     },
-    "mic1": {
-      "normal": [
-        "Mic Mic talkover"
-      ]
-    },
     "quant": {
       "normal": [
         "Quantize on or off"
@@ -665,26 +545,6 @@
     "r-deck": {
       "normal": [
         "Switch between decks 2 and 4"
-      ]
-    },
-    "r-fader1": {
-      "normal": [
-        "Stem 1 volume (track with stems)"
-      ]
-    },
-    "r-fader2": {
-      "normal": [
-        "Stem 2 volume (track with stems)"
-      ]
-    },
-    "r-fader3": {
-      "normal": [
-        "Stem 3 volume (track with stems)"
-      ]
-    },
-    "r-fader4": {
-      "normal": [
-        "Stem 4 volume (track with stems)"
       ]
     },
     "r-flux": {
@@ -751,70 +611,9 @@
         "Pads play hot cues"
       ]
     },
-    "r-knob1": {
-      "normal": [
-        "FX 4 Dry / wet"
-      ]
-    },
-    "r-knob2": {
-      "normal": [
-        "FX 4 Effect 1 amount"
-      ]
-    },
-    "r-knob3": {
-      "normal": [
-        "FX 4 Effect 2 amount"
-      ]
-    },
-    "r-knob4": {
-      "normal": [
-        "FX 4 Effect 3 amount"
-      ]
-    },
     "r-loop": {
       "Push": [
         "Loop on or off (not checked on the device)"
-      ]
-    },
-    "r-loop-mode": {
-      "normal": [
-        "Pads play loops and beat jumps"
-      ]
-    },
-    "r-on1": {
-      "SHIFT": [
-        "Stem 1 on or off (track with stems)"
-      ],
-      "normal": [
-        "FX 4 Effect unit on or off",
-        "Stem 1 effect send on or off (track with stems)"
-      ]
-    },
-    "r-on2": {
-      "SHIFT": [
-        "Stem 2 on or off (track with stems)"
-      ],
-      "normal": [
-        "FX 4 Effect 1 on or off",
-        "Stem 2 effect send on or off (track with stems)"
-      ]
-    },
-    "r-on3": {
-      "SHIFT": [
-        "Stem 3 on or off (track with stems)"
-      ],
-      "normal": [
-        "FX 4 Effect 2 on or off",
-        "Stem 3 effect send on or off (track with stems)"
-      ]
-    },
-    "r-on4": {
-      "SHIFT": [
-        "Stem 4 on or off (track with stems)"
-      ],
-      "normal": [
-        "FX 4 Effect 3 on or off",
-        "Stem 4 effect send on or off (track with stems)"
       ]
     },
     "r-pad1": {
@@ -829,9 +628,6 @@
       ],
       "HOTCUE + SHIFT": [
         "Delete hot cue 1"
-      ],
-      "LOOP": [
-        "Loop 1/8 beat"
       ],
       "REMIX": [
         "Sampler 1 Play sample 1"
@@ -853,9 +649,6 @@
       "HOTCUE + SHIFT": [
         "Delete hot cue 2"
       ],
-      "LOOP": [
-        "Loop 1/4 beat"
-      ],
       "REMIX": [
         "Sampler 2 Play sample 2"
       ],
@@ -875,9 +668,6 @@
       ],
       "HOTCUE + SHIFT": [
         "Delete hot cue 3"
-      ],
-      "LOOP": [
-        "Loop 1/2 beat"
       ],
       "REMIX": [
         "Sampler 3 Play sample 3"
@@ -899,9 +689,6 @@
       "HOTCUE + SHIFT": [
         "Delete hot cue 4"
       ],
-      "LOOP": [
-        "Loop 1 beat"
-      ],
       "REMIX": [
         "Sampler 4 Play sample 4"
       ],
@@ -921,9 +708,6 @@
       ],
       "HOTCUE + SHIFT": [
         "Delete hot cue 5"
-      ],
-      "LOOP": [
-        "Jump back by the loop"
       ],
       "REMIX": [
         "Sampler 5 Play sample 5"
@@ -945,9 +729,6 @@
       "HOTCUE + SHIFT": [
         "Delete hot cue 6"
       ],
-      "LOOP": [
-        "Beat jump back"
-      ],
       "REMIX": [
         "Sampler 6 Play sample 6"
       ],
@@ -968,9 +749,6 @@
       "HOTCUE + SHIFT": [
         "Delete hot cue 7"
       ],
-      "LOOP": [
-        "Beat jump forward"
-      ],
       "REMIX": [
         "Sampler 7 Play sample 7"
       ],
@@ -990,9 +768,6 @@
       ],
       "HOTCUE + SHIFT": [
         "Delete hot cue 8"
-      ],
-      "LOOP": [
-        "Jump forward by the loop"
       ],
       "REMIX": [
         "Sampler 8 Play sample 8"
