@@ -64,7 +64,7 @@ pub fn fields(names: &FieldNames) -> Vec<Field> {
         kind,
     };
     let mut out = vec![
-        f("grouping", &names.grouping, Kind::Text),
+        f("grouping", "Grouping", Kind::Text),
         f("genre", "Genre", Kind::Text),
     ];
     for (i, group) in names.tags.iter().enumerate() {

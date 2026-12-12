@@ -37,7 +37,7 @@ use crate::preview::{Preview, PreviewInput};
 use crate::recorder::{self, Feed, RecordTap};
 use crate::room_eq::{RoomEq, RoomEqControls};
 use crate::sampler::{SamplerInput, Samplers};
-use crate::stems::{Stems, MAX_STEMS};
+use crate::stems::{Stems, HIHAT_STEM, MAX_STEMS};
 use crate::tap_tempo::{tap_time, TapTempo};
 use crate::track::{Audio, MarkerKind, Track};
 use crate::vinyl::{DeckState, Decoder, Follow, Vinyl, CUEING_CUE};
@@ -759,6 +759,8 @@ pub struct Engine {
     /// The microphone and auxiliary inputs, and the ducking of the music
     /// under the microphone.
     inputs: [Input; NUM_INPUTS],
+    /// The scales of the decks' Session track faces.
+    face_scales: Vec<crate::inputs::FaceScale>,
     ducker: Ducker,
     /// Frames into the test tone's beeps (see [`test_tone`]).
     tone_frame: u64,
@@ -899,7 +901,6 @@ impl Engine {
             tapped: None,
             bpmlock_seen: 0,
             beats_mode_seen: 0,
-            beats_none_seen: 0,
             beats_edit_seen: 0,
             metronome_beat: f64::NAN,
             click: None,
@@ -1009,11 +1010,13 @@ impl Engine {
         });
         let live_wave_rx = live_wave_rx.try_into().ok();
         let inputs = std::array::from_fn(|i| Input::new(registry, i, sample_rate));
+        let face_scales = crate::inputs::create_session_faces(registry);
         let ducker = Ducker::new(registry, sample_rate);
         crate::midi_clock::create_controls(registry);
         (
             Self {
                 inputs,
+                face_scales,
                 ducker,
                 visual: Arc::default(),
                 link: Link::new(registry),
@@ -1570,7 +1573,7 @@ impl Engine {
     /// else the first playing deck with a tempo), and which deck it is.
     fn leading_beat(&self) -> (Option<(f64, f64)>, Option<usize>) {
         let playing =
-            |d: &Deck| d.c.play.get_bool() && d.track.as_ref().is_some_and(|t| t.keeps_tempo());
+            |d: &Deck| d.c.play.get_bool() && d.track.as_ref().is_some_and(|t| t.bpm > 0.0);
         let leading = self
             .sync_leader
             .filter(|&k| playing(&self.decks[k]))
@@ -1595,11 +1598,8 @@ impl Engine {
     /// while playing, or beatsync, lines the beats up at once. With Link on,
     /// the master deck also leads the Link session (see [`Engine::lead_link`]).
     fn sync(&mut self, link: Option<Moment>) {
-        // A deck playing music with no steady beat neither syncs nor leads.
-        let synced: [bool; NUM_DECKS] = std::array::from_fn(|i| {
-            let d = &self.decks[i];
-            d.c.sync_enabled.get_bool() && !d.track.as_ref().is_some_and(|t| t.info.no_beat)
-        });
+        let synced: [bool; NUM_DECKS] =
+            std::array::from_fn(|i| self.decks[i].c.sync_enabled.get_bool());
         self.pick_sync_leader(synced);
         let changed = self.pick_master_deck();
         let source = LeaderSource::from_value(self.leader_source.get());
@@ -1662,9 +1662,8 @@ impl Engine {
             let was_following = std::mem::replace(&mut d.following, following);
             let playing = d.c.play.get_bool();
             let started = playing && !std::mem::replace(&mut d.played_for_sync, playing);
-            let once = (d.sync_edge.pressed(&d.c.beatsync)
-                || (started && !synced[i] && self.master.sync_on_play.get_bool()))
-                && !d.track.as_ref().is_some_and(|t| t.info.no_beat);
+            let once = d.sync_edge.pressed(&d.c.beatsync)
+                || (started && !synced[i] && self.master.sync_on_play.get_bool());
             // Set again below while following.
             d.sync_speed = None;
             d.sync_bend = 0.0;
@@ -1672,7 +1671,7 @@ impl Engine {
             let leader = match external {
                 Some(e) => Some(e),
                 None => other.and_then(|o| {
-                    let theirs = self.decks[o].track.clone().filter(|t| t.keeps_tempo())?;
+                    let theirs = self.decks[o].track.clone().filter(|t| t.bpm > 0.0)?;
                     let l = &self.decks[o];
                     Some(Leader {
                         bpm: l.effective_bpm(),
@@ -1781,7 +1780,7 @@ impl Engine {
     fn pick_sync_leader(&mut self, synced: [bool; NUM_DECKS]) {
         self.read_pinned_leader();
         let count = synced.iter().filter(|&&s| s).count();
-        let has_bpm = |d: &Deck| d.track.as_ref().is_some_and(|t| t.keeps_tempo());
+        let has_bpm = |d: &Deck| d.track.as_ref().is_some_and(|t| t.bpm > 0.0);
         if let Some(p) = self.sync_pinned.filter(|&p| has_bpm(&self.decks[p])) {
             self.sync_leader = Some(p);
         } else if count == 0 {
@@ -1830,7 +1829,7 @@ impl Engine {
     fn pick_soft_leader(&mut self, synced: [bool; NUM_DECKS], count: usize) {
         let candidate = |k: usize| if count == 1 { !synced[k] } else { synced[k] };
         let playing =
-            |d: &Deck| d.c.play.get_bool() && d.track.as_ref().is_some_and(|t| t.keeps_tempo());
+            |d: &Deck| d.c.play.get_bool() && d.track.as_ref().is_some_and(|t| t.bpm > 0.0);
         // A synced deck left playing on its own after a mix leads, so the
         // stopped deck's next track doesn't move it, and keeps leading
         // while it plays.
@@ -1850,7 +1849,7 @@ impl Engine {
     /// whichever is nearest its own. Its beats aren't lined up: PLAY (with
     /// sync on play) or SYNC does that.
     fn match_bpm_on_load(&mut self, deck: usize, track: &Track) {
-        if !self.master.bpm_match_on_load.get_bool() || !track.keeps_tempo() {
+        if !self.master.bpm_match_on_load.get_bool() || track.bpm <= 0.0 {
             return;
         }
         let Some(o) = self
@@ -1909,7 +1908,7 @@ impl Engine {
     /// The deck `deck` syncs to: the leader, or else a playing deck, or
     /// else any deck with a track.
     fn sync_target(&self, deck: usize) -> Option<usize> {
-        let has_bpm = |d: &Deck| d.track.as_ref().is_some_and(|t| t.keeps_tempo());
+        let has_bpm = |d: &Deck| d.track.as_ref().is_some_and(|t| t.bpm > 0.0);
         self.sync_leader
             .filter(|&k| k != deck)
             .or_else(|| {
@@ -2049,7 +2048,7 @@ impl Engine {
     /// other takes over. True when it changed.
     fn pick_master_deck(&mut self) -> bool {
         let playing =
-            |d: &Deck| d.c.play.get_bool() && d.track.as_ref().is_some_and(|t| t.keeps_tempo());
+            |d: &Deck| d.c.play.get_bool() && d.track.as_ref().is_some_and(|t| t.bpm > 0.0);
         let master = self
             .sync_leader
             .filter(|&k| playing(&self.decks[k]))
@@ -2171,6 +2170,11 @@ impl Engine {
                     .expect("every instrument input has a guitar rig")
             })
             .collect()
+    }
+
+    /// What deck `d` shows in its scope while it plays a Session track.
+    pub fn session_view(&self, d: usize) -> std::sync::Arc<crate::effects::InstrumentView> {
+        self.fx.session_view(d)
     }
 
     /// What instrument `n` plays, for its deck to show.
@@ -2409,7 +2413,7 @@ impl Engine {
         let main_deck = self
             .decks
             .iter()
-            .position(|d| d.c.play.get_bool() && d.track.as_ref().is_some_and(|t| t.keeps_tempo()))
+            .position(|d| d.c.play.get_bool() && d.track.as_ref().is_some_and(|t| t.bpm > 0.0))
             .unwrap_or(0);
         let main_beat = self.decks[main_deck].beat_seconds();
         // Gates, LFOs and rolls lock to each playing deck's beat grid; on a
@@ -2417,7 +2421,7 @@ impl Engine {
         let grid = |d: &Deck| {
             d.track
                 .as_ref()
-                .filter(|t| t.keeps_tempo() && d.c.play.get_bool())
+                .filter(|t| t.bpm > 0.0 && d.c.play.get_bool())
                 .map(|t| t.beat_at(d.seconds()))
         };
         self.fx.set_beats(std::array::from_fn(|t| {
@@ -2522,6 +2526,9 @@ impl Engine {
             });
         for (d, &p) in self.decks.iter_mut().zip(&pads_play) {
             d.pads_instrument = crate::inputs::instrument_number(p).unwrap_or(0);
+        }
+        for f in &self.face_scales {
+            f.update(master_key);
         }
         for (i, input) in self.inputs.iter_mut().enumerate() {
             input.set_master_key(master_key);
@@ -2785,18 +2792,25 @@ impl Engine {
                 .prepare(d.c.stem_fx.get(), beat, d.c.stem_fx_beats.get());
             let capture = d.stem_fx.capture_seconds(beat);
             let mut send_to = [0.0f32; MAX_STEMS];
-            let stem_gains = stems.map(|_| {
+            let stem_gains = stems.map(|s| {
+                // Separated drums play as kick (stem 1) and hi-hats (stem
+                // 5), but stem 1 is Drums to the pads, the Stems bar and
+                // controllers: muting it, or echoing it out, takes the
+                // hi-hats with it. Stem 5 still mutes the hi-hats alone,
+                // and each keeps its own level for the mixer's knobs.
+                let drums = s.drums_split().then(|| &d.c.stems[0]);
                 let to = std::array::from_fn(|k| {
                     let c = &d.c.stems[k];
-                    let fx = c.fx.get_bool();
+                    let with_drums = drums.filter(|_| k == HIHAT_STEM);
+                    let fx = c.fx.get_bool() || with_drums.is_some_and(|c| c.fx.get_bool());
+                    let mute = c.mute.get_bool() || with_drums.is_some_and(|c| c.mute.get_bool());
                     if !fx {
                         d.stem_fed[k] = 0.0;
                     }
                     // Muted with its effect just switched on (an echo out
                     // in one press): it plays on until the echo holds it.
-                    let held =
-                        c.mute.get_bool() && fx && !d.stem_muted[k] && d.stem_fed[k] < capture;
-                    let muted = c.mute.get_bool() && !held;
+                    let held = mute && fx && !d.stem_muted[k] && d.stem_fed[k] < capture;
+                    let muted = mute && !held;
                     d.stem_muted[k] = muted;
                     let gain = if muted { 0.0 } else { c.volume.get() as f32 };
                     if fx && gain > 0.0 {
@@ -3330,6 +3344,11 @@ impl Engine {
                 }
             }
         }
+        for (i, buf) in deck_buf.iter().enumerate() {
+            if live_on[i] == SESSION_TRACK_LIVE {
+                self.fx.show_session_deck(i, Some(&buf[..frames]), false);
+            }
+        }
         {
             // All decks at once, so their plugins work side by side.
             let mut blocks: [(usize, &mut [[f32; 2]]); NUM_DECKS] = {
@@ -3337,6 +3356,13 @@ impl Engine {
                 std::array::from_fn(|i| (i, &mut bufs.next().expect("a buffer per deck")[..frames]))
             };
             self.fx.process_blocks(&mut blocks);
+        }
+        // A deck playing one Session track shows it in its scope, after
+        // its effects when that's what the scope follows.
+        for (i, buf) in deck_buf.iter().enumerate() {
+            let session = live_on[i] == SESSION_TRACK_LIVE;
+            self.fx
+                .show_session_deck(i, session.then(|| &buf[..frames]), true);
         }
         // Each instrument's scope can follow its deck after the effects.
         for (n, &input) in INSTRUMENTS.iter().enumerate() {

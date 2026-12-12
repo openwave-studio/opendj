@@ -34,8 +34,6 @@ pub(super) struct Deck {
     pub(super) bpmlock_seen: u32,
     /// The `beats_mode` version last seen, likewise.
     pub(super) beats_mode_seen: u32,
-    /// The `beats_none` version last seen, likewise.
-    pub(super) beats_none_seen: u32,
     /// The `beats_edit` version last seen: starting to edit a locked grid
     /// unlocks it.
     pub(super) beats_edit_seen: u32,
@@ -539,16 +537,13 @@ impl Deck {
         self.bpmlock_seen = self.c.bpmlock.version();
     }
 
-    /// Shows the loaded track's grid mode on `beats_mode` and whether it
-    /// keeps no steady beat on `beats_none`, as
+    /// Shows the loaded track's grid mode on `beats_mode`, as
     /// [`Self::show_grid_lock`] shows the lock.
     pub(super) fn show_grid_mode(&mut self, track: &Track) {
         self.c
             .beats_mode
             .set(f64::from(track.info.grid_mode().id()));
         self.beats_mode_seen = self.c.beats_mode.version();
-        self.c.beats_none.set_bool(track.info.no_beat);
-        self.beats_none_seen = self.c.beats_none.version();
     }
 
     pub(super) fn handle_controls(&mut self) {
@@ -606,13 +601,6 @@ impl Deck {
             let mode = GridMode::from_id(self.c.beats_mode.get().round() as u8);
             if let Some(mode) = mode.filter(|&m| track.info.grid_mode != Some(m)) {
                 self.grid_edit = Some((GridEdit::Mode(mode), self.seconds()));
-            }
-        }
-        if self.c.beats_none.version() != self.beats_none_seen {
-            self.beats_none_seen = self.c.beats_none.version();
-            let on = self.c.beats_none.get_bool();
-            if on != track.info.no_beat {
-                self.grid_edit = Some((GridEdit::NoBeat(on), self.seconds()));
             }
         }
 

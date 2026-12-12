@@ -321,9 +321,7 @@ fn grid_text(info: &opendj_engine::LibraryInfo) -> String {
     if info.grid_locked {
         out.push("Locked".into());
     }
-    if info.no_beat {
-        out.push("No steady beat".into());
-    } else if info.grid_unsure {
+    if info.grid_unsure {
         out.push("Check by ear".into());
     }
     out.retain(|s| !s.is_empty());
@@ -459,7 +457,7 @@ fn fields_of(t: &Track, camelot: bool, file_manager: &str, more: bool) -> Vec<In
     }
     out.extend(
         [
-            text("grouping", &names.grouping.to_uppercase(), &t.info.grouping),
+            text("grouping", "GROUPING", &t.info.grouping),
             text("comment", "COMMENT", &t.info.comment),
         ]
         .map(|f| on(TAGS_TAB, f)),
@@ -737,7 +735,6 @@ fn many_fields(
         let id = f.name().into_owned();
         let label = match f {
             Field::Title => "TRACK".to_string(),
-            Field::Grouping => names.grouping.to_uppercase(),
             other => other.label().to_uppercase(),
         };
         if let Field::Tag(group) = f {

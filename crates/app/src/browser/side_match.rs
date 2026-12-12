@@ -162,7 +162,6 @@ impl Browser {
                 let u = &self.library[i];
                 !is_browsed(u)
                     && u.bpm > 0.0
-                    && !u.info.no_beat
                     && !self.loaded.contains(&Some(u.id))
                     && !self.played.at.contains_key(&u.id)
             })
