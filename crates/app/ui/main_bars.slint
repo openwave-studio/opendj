@@ -285,19 +285,24 @@ component LayoutIcon inherits Rectangle {
 component LayoutItem inherits Rectangle {
     in property <int> kind;
     in property <string> text;
+    // Shown dim at the right: the skin's version this row opens.
+    in property <string> detail;
+    // One of a skin's versions, under its layout: indented, no icon.
+    in property <bool> sub;
     in property <bool> current;
     in property <bool> enabled: true;
     callback picked();
-    height: 32px;
+    height: sub ? 26px : 32px;
     border-radius: Theme.corner(6px);
     background: enabled && ta.has-hover ? Theme.panel-raised.brighter(0.3) : transparent;
     property <color> tint: !enabled ? Theme.text-dim.with-alpha(0.5) : ta.has-hover ? Theme.menu-hover-text : Theme.menu-current-text;
     HorizontalLayout {
-        padding-left: 10px;
+        padding-left: sub ? 38px : 10px;
         padding-right: 10px;
         spacing: 10px;
-        VerticalLayout { alignment: center; LayoutIcon { kind: kind; tint: tint; } }
-        Text { text: root.text; color: tint; font-size: 13px; font-weight: 500; vertical-alignment: center; horizontal-stretch: 1; }
+        if !sub: VerticalLayout { alignment: center; LayoutIcon { kind: kind; tint: tint; } }
+        Text { text: root.text; color: tint; font-size: sub ? 12px : 13px; font-weight: 500; vertical-alignment: center; horizontal-stretch: 1; }
+        if detail != "": Text { text: root.detail; color: Theme.text-dim; font-size: 11px; vertical-alignment: center; overflow: elide; max-width: 90px; }
         if !enabled: Text { text: "Soon"; color: Theme.text-dim.with-alpha(0.5); font-size: 10px; vertical-alignment: center; }
         if current: Text { text: "✓"; color: Theme.menu-current-text; font-size: 13px; vertical-alignment: center; }
     }
@@ -331,6 +336,31 @@ component AppearanceRow inherits Rectangle {
             ta := TouchArea {
                 mouse-cursor: pointer;
                 clicked => { LayoutsUi.appearance-picked(i); }
+            }
+        }
+    }
+}
+
+// Skin or Standard: whether the layout menu opens the skin's versions of
+// the layouts or openDJ's own (the skin's look stays either way).
+component SkinLayoutsRow inherits Rectangle {
+    property <[string]> names: ["Skin", "Standard"];
+    height: 28px;
+    border-radius: Theme.corner(7px);
+    background: Theme.n-ffffff0d;
+    HorizontalLayout {
+        padding: 2px;
+        spacing: 2px;
+        for name[i] in names: Rectangle {
+            property <bool> on: LayoutsUi.standard == (i == 1);
+            border-radius: Theme.corner(5px);
+            background: on ? Theme.accent.with-alpha(0.18) : ta.has-hover ? Theme.n-ffffff0d : transparent;
+            border-width: on ? 1px : 0px;
+            border-color: Theme.accent;
+            Text { text: name; color: on ? Theme.lilac-text : ta.has-hover ? Theme.text : Theme.text-dim; font-size: 12px; font-weight: on ? 600 : 500; }
+            ta := TouchArea {
+                mouse-cursor: pointer;
+                clicked => { LayoutsUi.standard-picked(i == 1); }
             }
         }
     }
@@ -519,7 +549,9 @@ export component LayoutPill inherits Rectangle {
         padding-right: 14px;
         spacing: 8px;
         VerticalLayout { alignment: center; LayoutIcon { kind: layout == 3 ? 4 : layout == 4 ? 5 : layout; } }
-        Text { text: LayoutsUi.current-name != "" ? LayoutsUi.current-name : layout == 1 ? "Player" : layout == 2 ? "4-Deck" : layout == 3 ? "Prep" : layout == 4 ? "2-Deck Basic" : "2-Deck"; color: Theme.text; font-size: 13px; font-weight: 600; vertical-alignment: center; }
+        Text { text: layout == 1 ? "Player" : layout == 2 ? "4-Deck" : layout == 3 ? "Prep" : layout == 4 ? "2-Deck Basic" : "2-Deck"; color: Theme.text; font-size: 13px; font-weight: 600; vertical-alignment: center; }
+        // The skin's version showing, if any.
+        if LayoutsUi.current-name != "": Text { text: LayoutsUi.current-name; color: Theme.text-dim; font-size: 12px; vertical-alignment: center; }
     }
     ta := TouchArea {
         mouse-cursor: pointer;
@@ -527,7 +559,7 @@ export component LayoutPill inherits Rectangle {
     }
     menu := PopupWindow {
         y: root.height + 6px;
-        width: 180px;
+        width: 220px;
         Rectangle {
             background: Theme.panel-raised;
             border-radius: Theme.corner(10px);
@@ -552,27 +584,26 @@ export component LayoutPill inherits Rectangle {
                     }
                 }
             }
-            // The DJ's layouts (switched on in the menu's chooser), in their order.
+            // The DJ's layouts (switched on in the menu's chooser), in their
+            // order; on Skin, each opens the skin's version where it has one.
             for e in LayoutsUi.menu: LayoutItem {
-                kind: e.layout == 3 ? 4 : e.layout == 4 ? 5 : e.layout;
-                text: e.name;
-                current: LayoutsUi.current == e.layout;
-                picked => {
-                    layout = e.layout;
-                    changed-to(e.layout);
-                }
-            }
-            // The skin's layouts, each drawn as its base layout.
-            if LayoutsUi.skin-menu.length > 0: Rectangle { height: 9px; Rectangle { height: 1px; background: Theme.border; } }
-            for e in LayoutsUi.skin-menu: LayoutItem {
                 kind: e.base == 3 ? 4 : e.base == 4 ? 5 : e.base;
                 text: e.name;
+                detail: e.detail;
+                sub: e.sub;
                 current: LayoutsUi.current == e.layout;
                 picked => {
-                    menu.close();
-                    LayoutsUi.pick-skin(e.layout);
+                    if e.target >= 100 {
+                        menu.close();
+                        LayoutsUi.pick-skin(e.target);
+                    } else {
+                        layout = e.target;
+                        changed-to(e.target);
+                    }
                 }
             }
+            if LayoutsUi.has-skin-layouts: Rectangle { height: 9px; Rectangle { height: 1px; background: Theme.border; } }
+            if LayoutsUi.has-skin-layouts: SkinLayoutsRow {}
             Rectangle { height: 9px; Rectangle { height: 1px; background: Theme.border; } }
             // Dark, Light or Auto (Match system), as in Settings › Appearance.
             AppearanceRow {}
