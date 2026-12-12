@@ -107,6 +107,10 @@ openDJ 0.9.8 is another test release on the way to 1.0. Skins change openDJ's co
 
 - Test builds are signed with the Developer ID, so permissions are kept between builds.
 
+**Linux**
+
+- **ARM64 downloads (experimental)**: `.deb`, `.rpm`, AppImage and tarball for Asahi Linux on Apple Silicon Macs, Raspberry Pi 5 and ARM laptops. Reports welcome in issue #1554.
+
 **Phone remote and iPad**
 
 - The phone remote answers only devices on your local network, and repeated wrong pairing codes lock out for longer.
@@ -131,13 +135,13 @@ openDJ 0.9.8 is another test release on the way to 1.0. Skins change openDJ's co
 
 The Windows build is signed with a test certificate only for now, so on first run SmartScreen still says "Windows protected your PC": click More info, then Run anyway. ASIO drivers show next to Windows Audio devices in Settings › Audio. Windows on ARM runs it through emulation.
 
-**Linux** (x86_64, glibc 2.36 or newer, e.g. Debian 12+, Ubuntu 24.04+, Mint 22+, Fedora 37+):
+**Linux** (x86_64, or ARM64 as an experiment, glibc 2.36 or newer, e.g. Debian 12+, Ubuntu 24.04+, Mint 22+, Fedora 37+):
 
 - `opendj_…_amd64.deb` (Ubuntu, Debian, Mint, Pop!_OS) or `opendj-…x86_64.rpm` (Fedora, openSUSE): open it to install with your software centre, or run `sudo apt install ./opendj_…_amd64.deb` / `sudo dnf install ./opendj-…x86_64.rpm`. openDJ then shows up with your other apps, Traktor Kontrol controllers work without extra setup, and when a new version is out openDJ offers the new package.
 - `openDJ-…-x86_64.AppImage`: make it executable (`chmod +x`) and run it. AppImages from 0.3.0 on update themselves.
 - `opendj-…-linux-x86_64.tar.gz`: unpack anywhere and run `bin/opendj`.
 
-openDJ needs PipeWire or ALSA and a Vulkan driver, which most desktops already have.
+On an ARM64 computer, take the same files with `arm64` or `aarch64` in place of `amd64` or `x86_64`. openDJ needs PipeWire or ALSA and a Vulkan driver, which most desktops already have.
 
 Add your music folders in Settings › Library, or let the guided tour do it the first time openDJ starts. MIDI controllers that Mixxx supports load their mapping when plugged in.
 
