@@ -331,6 +331,10 @@ impl Controller {
                 c.script.eval(&format!("{p}.init({id}, false)"));
             }
         }
+        // The device's set-up messages (DAW mode, a layout) after `init`,
+        // so a scripted mapping's own start-up comes first.
+        let hello = c.mapping.on_connect.clone();
+        c.host.borrow_mut().sent.extend(hello);
         c.poll(Instant::now());
         Ok(c)
     }
@@ -348,6 +352,12 @@ impl Controller {
             Some(t) => std::mem::take(t),
             None => Vec::new(),
         }
+    }
+
+    /// The note an incoming note on `status` acts as, after the script's
+    /// `midi.routeNote` routes (`control` itself when not routed).
+    pub fn routed_note(&self, status: u8, control: u8) -> u8 {
+        self.host.borrow().routed_input(status, control)
     }
 
     /// The scripts' own objects as JSON, functions left out, for telling
@@ -780,6 +790,8 @@ impl Controller {
                 self.script.eval(&format!("{p}.shutdown()"));
             }
         }
+        let bye = self.mapping.on_disconnect.clone();
+        self.host.borrow_mut().sent.extend(bye);
         self.host.borrow_mut().release_decks();
     }
 }

@@ -28,7 +28,7 @@ use crate::inputs::{input_group, MICROPHONE, NUM_INPUTS};
 use crate::tap_tempo::{tap_time, TapTempo};
 
 /// Mixxx's built-in effects that this engine implements, in `loaded_effect` order.
-pub const AVAILABLE_EFFECTS: [&str; 23] = [
+pub const AVAILABLE_EFFECTS: [&str; 27] = [
     "Echo",
     "Reverb",
     "Filter",
@@ -52,6 +52,10 @@ pub const AVAILABLE_EFFECTS: [&str; 23] = [
     "Rhythm",
     "Solo",
     "Resonator",
+    "Stretch",
+    "Shepard",
+    "Reverse Echo",
+    "Multi Tap",
 ];
 
 /// The built-in effects' `loaded_effect` numbers in the order the effect
@@ -59,8 +63,9 @@ pub const AVAILABLE_EFFECTS: [&str; 23] = [
 /// distortion, rhythm), then A to Z. `next_effect`, `prev_effect` and
 /// `effect_selector` step through them in this order, then through the
 /// plugins; the numbers themselves never change.
-pub const EFFECT_MENU_ORDER: [usize; 23] = [
-    1, 9, 18, 12, 19, 16, 23, 17, 2, 3, 15, 22, 14, 4, 6, 5, 13, 11, 20, 10, 7, 21, 8,
+pub const EFFECT_MENU_ORDER: [usize; 27] = [
+    1, 9, 18, 27, 26, 12, 19, 16, 23, 17, 2, 3, 15, 25, 22, 14, 4, 6, 5, 13, 11, 20, 10, 7, 21, 8,
+    24,
 ];
 
 /// The effect `step` places from `current` in list order, over the built-in
@@ -355,9 +360,13 @@ enum Kind {
     Rhythm,
     Solo,
     Resonator,
+    Stretch,
+    Shepard,
+    ReverseEcho,
+    MultiTap,
 }
 
-const KINDS: [Kind; 23] = [
+const KINDS: [Kind; 27] = [
     Kind::Echo,
     Kind::Reverb,
     Kind::Filter,
@@ -381,6 +390,10 @@ const KINDS: [Kind; 23] = [
     Kind::Rhythm,
     Kind::Solo,
     Kind::Resonator,
+    Kind::Stretch,
+    Kind::Shepard,
+    Kind::ReverseEcho,
+    Kind::MultiTap,
 ];
 
 impl Kind {
@@ -415,7 +428,10 @@ impl Kind {
             | Kind::RevRoll
             | Kind::FilterEcho
             | Kind::TapeEcho
-            | Kind::Rhythm => Memory::Long,
+            | Kind::Rhythm
+            | Kind::Stretch
+            | Kind::ReverseEcho
+            | Kind::MultiTap => Memory::Long,
             Kind::Reverb | Kind::Flanger | Kind::Chorus => Memory::Short,
             Kind::Filter
             | Kind::Bitcrusher
@@ -426,7 +442,8 @@ impl Kind {
             | Kind::Ladder
             | Kind::Ducker
             | Kind::Solo
-            | Kind::Resonator => Memory::None,
+            | Kind::Resonator
+            | Kind::Shepard => Memory::None,
         }
     }
 }
@@ -437,7 +454,7 @@ struct Manifest {
     defaults: &'static [f64],
 }
 
-const MANIFESTS: [Manifest; 23] = [
+const MANIFESTS: [Manifest; 27] = [
     Manifest {
         names: &["Time", "Feedback", "Ping Pong", "Send"],
         // Time: 1/2 beat.
@@ -537,6 +554,26 @@ const MANIFESTS: [Manifest; 23] = [
         names: &["Structure", "Brightness", "Decay", "Send"],
         defaults: &[0.25, 0.6, 0.5, 1.0],
     },
+    Manifest {
+        names: &["Time", "Stretch", "Repitch"],
+        // Time: a 1 beat cycle; Stretch: half speed.
+        defaults: &[2.0 / 3.0, 0.5, 0.0],
+    },
+    Manifest {
+        names: &["Rate", "Direction", "Resonance"],
+        // Rate: an octave every 2 beats; Direction: up.
+        defaults: &[0.5, 0.0, 0.3],
+    },
+    Manifest {
+        names: &["Time", "Feedback", "Send"],
+        // Time: 1 beat.
+        defaults: &[2.0 / 3.0, 0.4, 1.0],
+    },
+    Manifest {
+        names: &["Time", "Feedback", "Spread", "Send"],
+        // Time: 1 beat for the whole pattern.
+        defaults: &[0.5, 0.4, 0.7, 1.0],
+    },
 ];
 
 /// The beat switch's range: 1/16 to 64 beats, as powers of two. Each effect
@@ -560,6 +597,9 @@ fn time_parameter(kind: Kind) -> Option<(usize, i32, i32, bool)> {
         Kind::EchoOut | Kind::Spiral => Some((0, -2, 0, false)),
         Kind::Brake => Some((0, 0, 3, false)),
         Kind::Chorus => Some((0, 0, 2, false)),
+        Kind::Stretch | Kind::ReverseEcho => Some((0, -2, 1, false)),
+        Kind::Shepard => Some((0, -1, 3, false)),
+        Kind::MultiTap => Some((0, -2, 2, false)),
         Kind::Reverb
         | Kind::Filter
         | Kind::Bitcrusher
@@ -589,9 +629,17 @@ fn beat_limit(kind: Option<Kind>, hi: i32, beat_fx: bool) -> i32 {
 /// at 0 and turning up sweeps its high-pass.
 fn link(kind: Kind, meta: f64) -> [Option<f64>; MAX_PARAMETERS] {
     match kind {
-        Kind::Echo | Kind::Reverb | Kind::Hall | Kind::TapeEcho | Kind::Resonator => {
-            [None, None, None, Some(meta)]
-        }
+        Kind::Echo
+        | Kind::Reverb
+        | Kind::Hall
+        | Kind::TapeEcho
+        | Kind::Resonator
+        | Kind::MultiTap => [None, None, None, Some(meta)],
+        // Turning up slows it further; Repitch is the FX bar's slider.
+        Kind::Stretch => [None, Some(meta), None, None],
+        // Turning up narrows the bands; Direction is the FX bar's slider.
+        Kind::Shepard => [None, None, Some(meta), None],
+        Kind::ReverseEcho => [None, None, Some(meta), None],
         Kind::Ducker => [Some(meta), None, None, None],
         // Its pattern is the FX bar's slider; Solo has nothing to turn.
         Kind::Rhythm | Kind::Solo => [None; MAX_PARAMETERS],
@@ -629,6 +677,9 @@ fn link_beat_fx(kind: Kind, meta: f64) -> [Option<f64>; MAX_PARAMETERS] {
         Kind::TapeEcho => [None, Some(0.5 + 0.7 * more), None, Some(wet)],
         // Time, Feedback, Send.
         Kind::Spiral => [None, Some(0.6 + 0.5 * more), Some(wet), None],
+        Kind::ReverseEcho => [None, Some(0.4 + 0.6 * more), Some(wet), None],
+        // Time, Feedback, Spread, Send.
+        Kind::MultiTap => [None, Some(0.4 + 0.6 * more), None, Some(wet)],
         // Time, Feedback, Filter, Send.
         Kind::FilterEcho => [
             None,
@@ -1124,6 +1175,9 @@ struct Instance {
     ducker: remix_fx::Ducker,
     rhythm: remix_fx::Rhythm,
     resonator: resonator::Resonator,
+    /// Stretch, Shepard, Reverse Echo and Multi Tap, boxed: decks hold
+    /// instances inline, and debug builds keep them on the stack.
+    more: Box<more_fx::MoreFx>,
 }
 
 impl Instance {
@@ -1164,6 +1218,7 @@ impl Instance {
             ducker: remix_fx::Ducker::default(),
             rhythm: remix_fx::Rhythm::new(sample_rate),
             resonator: resonator::Resonator::new(sample_rate),
+            more: Box::new(more_fx::MoreFx::new(sample_rate)),
         }
     }
 
@@ -1265,6 +1320,10 @@ impl Instance {
             Some(Kind::Ducker) => self.ducker = remix_fx::Ducker::default(),
             Some(Kind::Rhythm) => self.rhythm.reset(&mut self.mem),
             Some(Kind::Resonator) => self.resonator.reset(),
+            Some(Kind::Stretch) => self.more.stretch.reset(&mut self.mem),
+            Some(Kind::Shepard) => self.more.shepard.reset(),
+            Some(Kind::ReverseEcho) => self.more.reverse_echo.reset(&mut self.mem),
+            Some(Kind::MultiTap) => self.more.multi_tap.reset(&mut self.mem),
             Some(Kind::Solo) => {}
             None => {}
         }
@@ -1300,6 +1359,10 @@ impl Instance {
             Some(Kind::Ducker) => self.ducker.prepare(p, ctx),
             Some(Kind::Rhythm) => self.rhythm.prepare(p, ctx),
             Some(Kind::Resonator) => self.resonator.prepare(p, ctx),
+            Some(Kind::Stretch) => self.more.stretch.prepare(p, ctx),
+            Some(Kind::Shepard) => self.more.shepard.prepare(p, ctx),
+            Some(Kind::ReverseEcho) => self.more.reverse_echo.prepare(p, ctx),
+            Some(Kind::MultiTap) => self.more.multi_tap.prepare(p, ctx),
             Some(Kind::Solo) => {}
             None => {}
         }
@@ -1329,6 +1392,10 @@ impl Instance {
             Some(Kind::Ducker) => self.ducker.process(x),
             Some(Kind::Rhythm) => self.rhythm.process(&mut self.mem, x),
             Some(Kind::Resonator) => self.resonator.process(x),
+            Some(Kind::Stretch) => self.more.stretch.process(&mut self.mem, x),
+            Some(Kind::Shepard) => self.more.shepard.process(x),
+            Some(Kind::ReverseEcho) => self.more.reverse_echo.process(&mut self.mem, x),
+            Some(Kind::MultiTap) => self.more.multi_tap.process(&mut self.mem, x),
             // Solo keeps its bands and drops the rest (see `process_bands`).
             Some(Kind::Solo) => x,
             None => x,
@@ -4472,6 +4539,7 @@ impl ReleaseStage {
 }
 
 mod extra;
+mod more_fx;
 pub(crate) mod remix;
 mod remix_fx;
 mod remix_pads;

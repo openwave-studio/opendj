@@ -37,6 +37,13 @@ pub struct Mapping {
     pub tested_with: Option<Value>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub scripts: Vec<ScriptFile>,
+    /// Messages sent after the device file's `on_connect`, for a layout
+    /// this mapping picks.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub on_connect: Vec<String>,
+    /// Messages sent before the device file's `on_disconnect`.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub on_disconnect: Vec<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub settings: Option<Value>,
     #[serde(default, skip_serializing_if = "Option::is_none")]

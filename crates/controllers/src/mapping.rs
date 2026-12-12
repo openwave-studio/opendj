@@ -272,6 +272,11 @@ pub struct Mapping {
     /// rather than version 1's rule of a layer beating the layers it
     /// contains.
     pub most_terms: bool,
+    /// Messages to send, in order, once the scripts have started: the
+    /// device file's set-up messages, then the mapping's.
+    pub on_connect: Vec<Vec<u8>>,
+    /// Messages to send last, after the scripts' `shutdown`.
+    pub on_disconnect: Vec<Vec<u8>>,
 }
 
 /// Parses `0x7F`, `127` or `0177` the way Qt's `toInt(&ok, 0)` does.
@@ -532,6 +537,8 @@ impl Mapping {
             category,
             modifiers: Vec::new(),
             most_terms: false,
+            on_connect: Vec::new(),
+            on_disconnect: Vec::new(),
         })
     }
 }

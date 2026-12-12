@@ -83,6 +83,20 @@ fn convert(m: &Mapping, device: Option<&Device>, runtime: bool) -> Downgraded {
     if !m.scripts.is_empty() {
         o.insert("scripts".into(), serde_json::to_value(&m.scripts).unwrap());
     }
+    // The device's set-up messages, then the mapping's; going away, the
+    // mapping's first.
+    let none = Vec::new();
+    let (dev_on, dev_off) = device
+        .map(|d| (&d.on_connect, &d.on_disconnect))
+        .unwrap_or((&none, &none));
+    let on: Vec<&String> = dev_on.iter().chain(&m.on_connect).collect();
+    let off: Vec<&String> = m.on_disconnect.iter().chain(dev_off).collect();
+    if !on.is_empty() {
+        o.insert("on_connect".into(), json!(on));
+    }
+    if !off.is_empty() {
+        o.insert("on_disconnect".into(), json!(off));
+    }
     if let Some(s) = &m.settings {
         o.insert("settings".into(), s.clone());
     }
@@ -484,6 +498,21 @@ mod tests {
       },
       "palettes": { "pads": { "red": 1, "green": 25 } }
     }"#;
+
+    #[test]
+    fn set_up_messages_device_first_and_mapping_last_away() {
+        let mut d = Device::from_json(DEVICE).unwrap();
+        d.on_connect = vec!["9F 0C 7F".into()];
+        d.on_disconnect = vec!["9F 0C 00".into()];
+        let mut m = Mapping::new("T");
+        m.on_connect = vec!["B6 45 7F".into()];
+        m.on_disconnect = vec!["B6 45 00".into()];
+        let v = for_runtime(&m, Some(&d)).value;
+        assert_eq!(v["on_connect"], json!(["9F 0C 7F", "B6 45 7F"]));
+        assert_eq!(v["on_disconnect"], json!(["B6 45 00", "9F 0C 00"]));
+        let v = for_runtime(&Mapping::new("T"), None).value;
+        assert!(v.get("on_connect").is_none());
+    }
 
     #[test]
     fn names_modifiers_and_layers() {
