@@ -437,8 +437,20 @@ fn test(a: &Args, out: &mut impl Write, err: &mut impl Write) -> Result<i32, Str
     for line in &player.report {
         let _ = writeln!(err, "{line}");
     }
+    // Set-up messages: the device file's, then the mapping's (going away,
+    // the mapping's first), as the app sends them.
+    let (dev_on, dev_off) = device
+        .as_ref()
+        .map(|d| (d.on_connect.clone(), d.on_disconnect.clone()))
+        .unwrap_or_default();
+    for msg in dev_on.iter().chain(&m.on_connect) {
+        let _ = writeln!(out, "on connect: sends {msg}");
+    }
     for acted in player.play(&events) {
         let _ = writeln!(out, "{acted}");
+    }
+    for msg in m.on_disconnect.iter().chain(&dev_off) {
+        let _ = writeln!(out, "on disconnect: sends {msg}");
     }
     Ok(0)
 }
@@ -454,6 +466,45 @@ mod tests {
     fn spec_examples() -> PathBuf {
         Path::new(env!("CARGO_MANIFEST_DIR"))
             .join("../../website/schema/controller-mapping/2/examples")
+    }
+
+    #[test]
+    fn test_prints_set_up_messages() {
+        let dir = std::env::temp_dir().join(format!("opendj-cli-hello-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let device = dir.join("Hello.opendj-device");
+        std::fs::write(
+            &device,
+            r#"{ "format": "opendj-device", "version": 2, "name": "Hello Pad",
+                 "on_connect": ["9F 0C 7F"], "on_disconnect": ["9F 0C 00"],
+                 "controls": { "pad1": { "kind": "pad", "midi": "90 24" } } }"#,
+        )
+        .unwrap();
+        let mapping = dir.join("Hello.opendj-mapping");
+        std::fs::write(
+            &mapping,
+            r#"{ "format": "opendj-mapping", "version": 2, "name": "Hello", "device": "Hello Pad",
+                 "rows": [ { "control": "pad1", "bind": "[Channel1],play" } ] }"#,
+        )
+        .unwrap();
+        let recording = dir.join("rec.txt");
+        std::fs::write(&recording, "90 24 7F\n").unwrap();
+        let (m, r, d) = (
+            mapping.display().to_string(),
+            recording.display().to_string(),
+            device.display().to_string(),
+        );
+        let (mut out, mut err) = (Vec::new(), Vec::new());
+        test(&args(&[&m, &r, "--device", &d]), &mut out, &mut err).unwrap();
+        let text = String::from_utf8(out).unwrap();
+        let lines: Vec<&str> = text.lines().collect();
+        assert_eq!(lines.first(), Some(&"on connect: sends 9F 0C 7F"), "{text}");
+        assert_eq!(
+            lines.last(),
+            Some(&"on disconnect: sends 9F 0C 00"),
+            "{text}"
+        );
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]

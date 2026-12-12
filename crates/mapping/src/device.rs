@@ -21,6 +21,13 @@ pub struct Device {
     pub matches: Match,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub channel: Option<u8>,
+    /// Messages sent, in order, when an app opens the controller for a
+    /// mapping (SysEx included, as hex: `"F0 00 20 29 02 0C 0E 01 F7"`).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub on_connect: Vec<String>,
+    /// Messages sent when the app lets the controller go.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub on_disconnect: Vec<String>,
     #[serde(default)]
     pub controls: IndexMap<String, Control>,
     #[serde(default, skip_serializing_if = "IndexMap::is_empty")]
