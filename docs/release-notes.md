@@ -59,6 +59,7 @@ openDJ 0.9.8 is another test release on the way to 1.0. Skins change openDJ's co
 - **Imported grids**: only grids locked in Mixxx come in locked. Track menu › Grid › **Use openDJ's Grid** analyses afresh, editing a grid unlocks it, and grids can move by half a beat.
 - **Better beat grids**: grids no longer land half a beat off the kick, a steady kick stays one steady tempo, a slowly drifting track gets one BPM, and bar 1 follows section changes.
 - **Side panel tabs**: Queue (was Automix), Lists, Info and Tags, plus Match, Tonight, Notes, Requests and Lyrics from the + chooser.
+- **Prep stages in Library Health**: Wanted, Inbox and In Prep moved out of the Library tree to Intake in Library Health, with To Prep / To Play Ready buttons. A Stage chip on the filter bar narrows any list and stays set between runs, and the track menu's stage moves are under Prepare.
 - **Drop tracks on a folder** in the library tree to make a new playlist (or crate) there. Deleting a folder asks again.
 - **Library browser tidy-up**: text fields keep the cursor in view; × clears the search and Esc returns to the list; the track menu groups less-used items under Edit, Prepare and Go to, and its side menus open at their line; the column menu is grouped and can hide artwork; ratings clear with ×; tag boxes work from the keyboard; the comment wraps; Grouping is a plain field.
 - **Info › Look up online** shows each step as it runs, and says when an AcoustID key is refused.
