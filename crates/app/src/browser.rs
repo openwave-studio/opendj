@@ -675,6 +675,8 @@ pub struct Browser {
     /// Each deck's `beats_mode`: a grid mode picked for a track on a deck
     /// goes through the deck, which fits its grid again.
     deck_grid_mode: [ControlHandle; NUM_DECKS],
+    /// Each deck's `beats_none`: whether its track keeps no steady beat.
+    deck_no_beat: [ControlHandle; NUM_DECKS],
     /// How far, in semitones, tracks are shifted to match keys on load.
     key_match_range: ControlHandle,
     /// The key mixing rule and the reach of the key marks the rows were
