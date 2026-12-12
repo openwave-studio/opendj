@@ -801,6 +801,114 @@ component AudioMenu inherits Rectangle {
     }
 }
 
+// A MIDI device the iPad sees: its name, and whether a mapping runs for
+// it (or why not).
+export struct ControllerRow {
+    name: string,
+    status: string,
+    ok: bool,
+}
+
+// The CONTROLLER pill and its menu: each MIDI device the iPad sees, the
+// mapping it runs, and Reload to read the mappings again.
+component ControllerMenu inherits Rectangle {
+    in property <string> controllers;
+    in property <[ControllerRow]> rows;
+    callback reload();
+    height: 32px;
+    width: pill.preferred-width;
+    pill := Pill {
+        label: "CONTROLLER";
+        text: root.controllers != "" ? root.controllers : "None";
+        ok: root.controllers != "";
+    }
+    TouchArea {
+        clicked => {
+            menu.show();
+        }
+    }
+    menu := PopupWindow {
+        x: 0;
+        y: root.height + 6px;
+        width: 380px;
+        close-policy: close-on-click-outside;
+        Rectangle {
+            background: Theme.pill-list;
+            border-radius: 10px;
+            border-width: 1px;
+            border-color: Theme.border;
+            drop-shadow-blur: 14px;
+            drop-shadow-color: #000000a0;
+        }
+        VerticalLayout {
+            padding: 12px;
+            spacing: 8px;
+            Text {
+                text: "MIDI DEVICES";
+                color: Theme.label;
+                font-size: 11px;
+                font-weight: 600;
+            }
+            if root.rows.length == 0: Text {
+                text: "None seen. Plug the controller in with a USB-C cable (or a hub); it shows here once iPadOS sees it.";
+                color: Theme.text-dim;
+                font-size: 12px;
+                wrap: word-wrap;
+            }
+            for row in root.rows: HorizontalLayout {
+                spacing: 8px;
+                VerticalLayout {
+                    alignment: center;
+                    Rectangle {
+                        width: 8px;
+                        height: 8px;
+                        border-radius: 4px;
+                        background: row.ok ? Theme.lilac-text : Theme.text-dim;
+                    }
+                }
+                VerticalLayout {
+                    Text {
+                        text: row.name;
+                        color: Theme.text;
+                        font-size: 15px;
+                        font-weight: 600;
+                    }
+                    Text {
+                        text: row.status;
+                        color: Theme.text-dim;
+                        font-size: 12px;
+                        wrap: word-wrap;
+                    }
+                }
+            }
+            Text {
+                text: "On the iPad for now: Pioneer DDJ-FLX4, Allen & Heath Xone:K2 (2 decks).";
+                color: Theme.text-dim;
+                font-size: 12px;
+                wrap: word-wrap;
+            }
+            Rectangle {
+                height: 36px;
+                border-radius: Theme.radius;
+                border-width: 1px;
+                border-color: Theme.border;
+                background: reload-touch.pressed ? Theme.control-pressed : Theme.control;
+                Text {
+                    text: "Reload mappings";
+                    color: Theme.text;
+                    font-size: 13px;
+                    font-weight: 600;
+                }
+                reload-touch := TouchArea {
+                    clicked => {
+                        root.reload();
+                    }
+                }
+            }
+        }
+    }
+}
+
 // The waveforms' look, as the desktop's Wave panel: STYLE, and for RGB
 // its COLOR.
 component WaveMenu inherits Rectangle {
@@ -892,6 +1000,8 @@ export component AppWindow inherits Window {
     in property <bool> can-pick-folder;
     // What's connected: controllers by name, and where the audio goes.
     in property <string> controllers;
+    in property <[ControllerRow]> controller-rows;
+    callback reload-controllers();
     in property <string> outputs;
     in property <bool> phones;
     // The AUDIO menu: the output and its channels, and the pairs and
@@ -955,10 +1065,12 @@ export component AppWindow inherits Window {
                 padding-top: 6px;
                 padding-bottom: 6px;
                 spacing: 8px;
-                Pill {
-                    label: "CONTROLLER";
-                    text: root.controllers != "" ? root.controllers : "None";
-                    ok: root.controllers != "";
+                ControllerMenu {
+                    controllers: root.controllers;
+                    rows: root.controller-rows;
+                    reload => {
+                        root.reload-controllers();
+                    }
                 }
                 AudioMenu {
                     outputs: root.outputs;
