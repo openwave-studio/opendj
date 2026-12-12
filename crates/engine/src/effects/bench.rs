@@ -676,7 +676,9 @@ fn render_for_comparison() {
     let beat = 60.0 / bpm;
     let bytes = std::fs::read(input).unwrap();
     let x: Vec<[f32; 2]> = bytes
-        .chunks_exact(8)
+        .as_chunks::<8>()
+        .0
+        .iter()
         .map(|c| {
             let f = |b: &[u8]| f32::from_le_bytes(b.try_into().unwrap());
             [f(&c[..4]), f(&c[4..])]
@@ -764,7 +766,7 @@ fn render_take() {
         .ok()
         .map(|b| b.parse::<f64>().unwrap());
     let levels: Vec<f64> = std::env::var("OPENDJ_FX_LEVELS")
-        .map_or("0.5,1".into(), |v| v)
+        .unwrap_or("0.5,1".into())
         .split(',')
         .map(|v| v.parse().unwrap())
         .collect();
@@ -774,7 +776,9 @@ fn render_take() {
         .unwrap();
     let x: Vec<[f32; 2]> = std::fs::read(input)
         .unwrap()
-        .chunks_exact(8)
+        .as_chunks::<8>()
+        .0
+        .iter()
         .map(|c| {
             let f = |b: &[u8]| f32::from_le_bytes(b.try_into().unwrap());
             [f(&c[..4]), f(&c[4..])]
