@@ -112,7 +112,15 @@ jobs:
         run: |
           echo $$ | sudo tee /sys/fs/cgroup/app-build/cgroup.procs
           cargo clippy -p opendj --all-targets -j1 -- -D warnings
-      - run: cargo test --workspace --exclude opendj --exclude opendj-ui
+      # Also inside the memory fence: building and running the other crates'
+      # tests at full parallelism can push the runner's agent out to swap
+      # too ("lost communication", no log). In the fence the overflow swaps
+      # inside the cgroup, and a test that runs away with memory is killed
+      # there with its log kept.
+      - name: cargo test --workspace --exclude opendj --exclude opendj-ui
+        run: |
+          echo $$ | sudo tee /sys/fs/cgroup/app-build/cgroup.procs
+          cargo test --workspace --exclude opendj --exclude opendj-ui
       # Pure Data patches in the plugin helper (experimental, off by default):
       # libpd builds from source with CMake.
       - run: cargo clippy -p opendj-plugin-host --features pd --all-targets -- -D warnings

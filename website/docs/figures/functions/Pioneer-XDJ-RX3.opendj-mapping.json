@@ -1,6 +1,22 @@
 {
-  "file": "Pioneer-XDJ-RX3.midi.xml",
+  "file": "Pioneer-XDJ-RX3.opendj-mapping",
   "parts": {
+    "aux-select": {
+      "Line": [
+        "Aux 1 Mute"
+      ],
+      "Off": [
+        "Aux 1 Mute"
+      ],
+      "Portable": [
+        "Aux 1 Mute"
+      ]
+    },
+    "aux-trim": {
+      "normal": [
+        "Aux 1 Gain"
+      ]
+    },
     "back": {
       "normal": [
         "Previous panel"
@@ -281,20 +297,25 @@
         "FX 5 Effect 1 loaded effect"
       ]
     },
+    "fx-time": {
+      "normal": [
+        "FX 5 Effect 1 beats"
+      ]
+    },
     "l-call-l": {
       "Deck 3": [
-        "Halve loop"
+        "Memory prev"
       ],
       "normal": [
-        "Halve loop"
+        "Memory prev"
       ]
     },
     "l-call-r": {
       "Deck 3": [
-        "Double loop"
+        "Memory next"
       ],
       "normal": [
-        "Double loop"
+        "Memory next"
       ]
     },
     "l-cue": {
@@ -303,6 +324,14 @@
       ],
       "normal": [
         "Cue"
+      ]
+    },
+    "l-delete": {
+      "Deck 3": [
+        "Memory delete"
+      ],
+      "normal": [
+        "Memory delete"
       ]
     },
     "l-exit": {
@@ -445,6 +474,14 @@
         "Key lock"
       ]
     },
+    "l-memory": {
+      "Deck 3": [
+        "Memory set"
+      ],
+      "normal": [
+        "Memory set"
+      ]
+    },
     "l-out": {
       "Deck 3": [
         "Loop out"
@@ -503,11 +540,17 @@
       "Deck 3, Extension 3 + SHIFT": [
         "shift the key further"
       ],
+      "Deck 3, Freeze": [
+        "Freeze slice 1"
+      ],
       "Deck 3, Hot cue": [
         "Hot cue 1"
       ],
       "Deck 3, Hot cue + SHIFT": [
         "Clear hot cue 1"
+      ],
+      "Deck 3, Slicer": [
+        "Slicer slice 1"
       ],
       "Deck 3, Slip loop": [
         "Loop roll 1/16 beat"
@@ -540,11 +583,17 @@
       "Extension 3 + SHIFT": [
         "shift the key further"
       ],
+      "Freeze": [
+        "Freeze slice 1"
+      ],
       "Hot cue": [
         "Hot cue 1"
       ],
       "Hot cue + SHIFT": [
         "Clear hot cue 1"
+      ],
+      "Slicer": [
+        "Slicer slice 1"
       ],
       "Slip loop": [
         "Loop roll 1/16 beat"
@@ -603,11 +652,17 @@
       "Deck 3, Extension 3 + SHIFT": [
         "shift the key further"
       ],
+      "Deck 3, Freeze": [
+        "Freeze slice 2"
+      ],
       "Deck 3, Hot cue": [
         "Hot cue 2"
       ],
       "Deck 3, Hot cue + SHIFT": [
         "Clear hot cue 2"
+      ],
+      "Deck 3, Slicer": [
+        "Slicer slice 2"
       ],
       "Deck 3, Slip loop": [
         "Loop roll 1/8 beat"
@@ -640,11 +695,17 @@
       "Extension 3 + SHIFT": [
         "shift the key further"
       ],
+      "Freeze": [
+        "Freeze slice 2"
+      ],
       "Hot cue": [
         "Hot cue 2"
       ],
       "Hot cue + SHIFT": [
         "Clear hot cue 2"
+      ],
+      "Slicer": [
+        "Slicer slice 2"
       ],
       "Slip loop": [
         "Loop roll 1/8 beat"
@@ -703,11 +764,17 @@
       "Deck 3, Extension 3 + SHIFT": [
         "shift the key further"
       ],
+      "Deck 3, Freeze": [
+        "Freeze slice 3"
+      ],
       "Deck 3, Hot cue": [
         "Hot cue 3"
       ],
       "Deck 3, Hot cue + SHIFT": [
         "Clear hot cue 3"
+      ],
+      "Deck 3, Slicer": [
+        "Slicer slice 3"
       ],
       "Deck 3, Slip loop": [
         "Loop roll 1/4 beat"
@@ -740,11 +807,17 @@
       "Extension 3 + SHIFT": [
         "shift the key further"
       ],
+      "Freeze": [
+        "Freeze slice 3"
+      ],
       "Hot cue": [
         "Hot cue 3"
       ],
       "Hot cue + SHIFT": [
         "Clear hot cue 3"
+      ],
+      "Slicer": [
+        "Slicer slice 3"
       ],
       "Slip loop": [
         "Loop roll 1/4 beat"
@@ -803,11 +876,17 @@
       "Deck 3, Extension 3 + SHIFT": [
         "shift the key further"
       ],
+      "Deck 3, Freeze": [
+        "Freeze slice 4"
+      ],
       "Deck 3, Hot cue": [
         "Hot cue 4"
       ],
       "Deck 3, Hot cue + SHIFT": [
         "Clear hot cue 4"
+      ],
+      "Deck 3, Slicer": [
+        "Slicer slice 4"
       ],
       "Deck 3, Slip loop": [
         "Loop roll 1/2 beat"
@@ -840,11 +919,17 @@
       "Extension 3 + SHIFT": [
         "shift the key further"
       ],
+      "Freeze": [
+        "Freeze slice 4"
+      ],
       "Hot cue": [
         "Hot cue 4"
       ],
       "Hot cue + SHIFT": [
         "Clear hot cue 4"
+      ],
+      "Slicer": [
+        "Slicer slice 4"
       ],
       "Slip loop": [
         "Loop roll 1/2 beat"
@@ -903,11 +988,17 @@
       "Deck 3, Extension 3 + SHIFT": [
         "shift the key further"
       ],
+      "Deck 3, Freeze": [
+        "Freeze slice 5"
+      ],
       "Deck 3, Hot cue": [
         "Hot cue 5"
       ],
       "Deck 3, Hot cue + SHIFT": [
         "Clear hot cue 5"
+      ],
+      "Deck 3, Slicer": [
+        "Slicer slice 5"
       ],
       "Deck 3, Slip loop": [
         "Loop roll 1 beat"
@@ -940,11 +1031,17 @@
       "Extension 3 + SHIFT": [
         "shift the key further"
       ],
+      "Freeze": [
+        "Freeze slice 5"
+      ],
       "Hot cue": [
         "Hot cue 5"
       ],
       "Hot cue + SHIFT": [
         "Clear hot cue 5"
+      ],
+      "Slicer": [
+        "Slicer slice 5"
       ],
       "Slip loop": [
         "Loop roll 1 beat"
@@ -1003,11 +1100,17 @@
       "Deck 3, Extension 3 + SHIFT": [
         "shift the key further"
       ],
+      "Deck 3, Freeze": [
+        "Freeze slice 6"
+      ],
       "Deck 3, Hot cue": [
         "Hot cue 6"
       ],
       "Deck 3, Hot cue + SHIFT": [
         "Clear hot cue 6"
+      ],
+      "Deck 3, Slicer": [
+        "Slicer slice 6"
       ],
       "Deck 3, Slip loop": [
         "Loop roll 2 beats"
@@ -1040,11 +1143,17 @@
       "Extension 3 + SHIFT": [
         "shift the key further"
       ],
+      "Freeze": [
+        "Freeze slice 6"
+      ],
       "Hot cue": [
         "Hot cue 6"
       ],
       "Hot cue + SHIFT": [
         "Clear hot cue 6"
+      ],
+      "Slicer": [
+        "Slicer slice 6"
       ],
       "Slip loop": [
         "Loop roll 2 beats"
@@ -1103,11 +1212,17 @@
       "Deck 3, Extension 3 + SHIFT": [
         "shift the key further"
       ],
+      "Deck 3, Freeze": [
+        "Freeze slice 7"
+      ],
       "Deck 3, Hot cue": [
         "Hot cue 7"
       ],
       "Deck 3, Hot cue + SHIFT": [
         "Clear hot cue 7"
+      ],
+      "Deck 3, Slicer": [
+        "Slicer slice 7"
       ],
       "Deck 3, Slip loop": [
         "Loop roll 4 beats"
@@ -1140,11 +1255,17 @@
       "Extension 3 + SHIFT": [
         "shift the key further"
       ],
+      "Freeze": [
+        "Freeze slice 7"
+      ],
       "Hot cue": [
         "Hot cue 7"
       ],
       "Hot cue + SHIFT": [
         "Clear hot cue 7"
+      ],
+      "Slicer": [
+        "Slicer slice 7"
       ],
       "Slip loop": [
         "Loop roll 4 beats"
@@ -1203,11 +1324,17 @@
       "Deck 3, Extension 3 + SHIFT": [
         "shift the key further"
       ],
+      "Deck 3, Freeze": [
+        "Freeze slice 8"
+      ],
       "Deck 3, Hot cue": [
         "Hot cue 8"
       ],
       "Deck 3, Hot cue + SHIFT": [
         "Clear hot cue 8"
+      ],
+      "Deck 3, Slicer": [
+        "Slicer slice 8"
       ],
       "Deck 3, Slip loop": [
         "Loop roll 8 beats"
@@ -1240,11 +1367,17 @@
       "Extension 3 + SHIFT": [
         "shift the key further"
       ],
+      "Freeze": [
+        "Freeze slice 8"
+      ],
       "Hot cue": [
         "Hot cue 8"
       ],
       "Hot cue + SHIFT": [
         "Clear hot cue 8"
+      ],
+      "Slicer": [
+        "Slicer slice 8"
       ],
       "Slip loop": [
         "Loop roll 8 beats"
@@ -1279,18 +1412,18 @@
     },
     "l-search-fwd": {
       "Deck 3": [
-        "Fast forward"
+        "Rate search"
       ],
       "normal": [
-        "Fast forward"
+        "Rate search"
       ]
     },
     "l-search-rev": {
       "Deck 3": [
-        "Rewind"
+        "Rate search"
       ],
       "normal": [
-        "Rewind"
+        "Rate search"
       ]
     },
     "l-slip": {
@@ -1359,6 +1492,11 @@
         "Load selected track"
       ]
     },
+    "master-cue": {
+      "normal": [
+        "Headphone mix"
+      ]
+    },
     "master-level": {
       "normal": [
         "Main level"
@@ -1371,23 +1509,23 @@
     },
     "phones-mix": {
       "normal": [
-        "Head mix"
+        "Headphone mix"
       ]
     },
     "r-call-l": {
       "Deck 4": [
-        "Halve loop"
+        "Memory prev"
       ],
       "normal": [
-        "Halve loop"
+        "Memory prev"
       ]
     },
     "r-call-r": {
       "Deck 4": [
-        "Double loop"
+        "Memory next"
       ],
       "normal": [
-        "Double loop"
+        "Memory next"
       ]
     },
     "r-cue": {
@@ -1396,6 +1534,14 @@
       ],
       "normal": [
         "Cue"
+      ]
+    },
+    "r-delete": {
+      "Deck 4": [
+        "Memory delete"
+      ],
+      "normal": [
+        "Memory delete"
       ]
     },
     "r-exit": {
@@ -1538,6 +1684,14 @@
         "Key lock"
       ]
     },
+    "r-memory": {
+      "Deck 4": [
+        "Memory set"
+      ],
+      "normal": [
+        "Memory set"
+      ]
+    },
     "r-out": {
       "Deck 4": [
         "Loop out"
@@ -1596,11 +1750,17 @@
       "Deck 4, Extension 3 + SHIFT": [
         "shift the key further"
       ],
+      "Deck 4, Freeze": [
+        "Freeze slice 1"
+      ],
       "Deck 4, Hot cue": [
         "Hot cue 1"
       ],
       "Deck 4, Hot cue + SHIFT": [
         "Clear hot cue 1"
+      ],
+      "Deck 4, Slicer": [
+        "Slicer slice 1"
       ],
       "Deck 4, Slip loop": [
         "Loop roll 1/16 beat"
@@ -1633,11 +1793,17 @@
       "Extension 3 + SHIFT": [
         "shift the key further"
       ],
+      "Freeze": [
+        "Freeze slice 1"
+      ],
       "Hot cue": [
         "Hot cue 1"
       ],
       "Hot cue + SHIFT": [
         "Clear hot cue 1"
+      ],
+      "Slicer": [
+        "Slicer slice 1"
       ],
       "Slip loop": [
         "Loop roll 1/16 beat"
@@ -1696,11 +1862,17 @@
       "Deck 4, Extension 3 + SHIFT": [
         "shift the key further"
       ],
+      "Deck 4, Freeze": [
+        "Freeze slice 2"
+      ],
       "Deck 4, Hot cue": [
         "Hot cue 2"
       ],
       "Deck 4, Hot cue + SHIFT": [
         "Clear hot cue 2"
+      ],
+      "Deck 4, Slicer": [
+        "Slicer slice 2"
       ],
       "Deck 4, Slip loop": [
         "Loop roll 1/8 beat"
@@ -1733,11 +1905,17 @@
       "Extension 3 + SHIFT": [
         "shift the key further"
       ],
+      "Freeze": [
+        "Freeze slice 2"
+      ],
       "Hot cue": [
         "Hot cue 2"
       ],
       "Hot cue + SHIFT": [
         "Clear hot cue 2"
+      ],
+      "Slicer": [
+        "Slicer slice 2"
       ],
       "Slip loop": [
         "Loop roll 1/8 beat"
@@ -1796,11 +1974,17 @@
       "Deck 4, Extension 3 + SHIFT": [
         "shift the key further"
       ],
+      "Deck 4, Freeze": [
+        "Freeze slice 3"
+      ],
       "Deck 4, Hot cue": [
         "Hot cue 3"
       ],
       "Deck 4, Hot cue + SHIFT": [
         "Clear hot cue 3"
+      ],
+      "Deck 4, Slicer": [
+        "Slicer slice 3"
       ],
       "Deck 4, Slip loop": [
         "Loop roll 1/4 beat"
@@ -1833,11 +2017,17 @@
       "Extension 3 + SHIFT": [
         "shift the key further"
       ],
+      "Freeze": [
+        "Freeze slice 3"
+      ],
       "Hot cue": [
         "Hot cue 3"
       ],
       "Hot cue + SHIFT": [
         "Clear hot cue 3"
+      ],
+      "Slicer": [
+        "Slicer slice 3"
       ],
       "Slip loop": [
         "Loop roll 1/4 beat"
@@ -1896,11 +2086,17 @@
       "Deck 4, Extension 3 + SHIFT": [
         "shift the key further"
       ],
+      "Deck 4, Freeze": [
+        "Freeze slice 4"
+      ],
       "Deck 4, Hot cue": [
         "Hot cue 4"
       ],
       "Deck 4, Hot cue + SHIFT": [
         "Clear hot cue 4"
+      ],
+      "Deck 4, Slicer": [
+        "Slicer slice 4"
       ],
       "Deck 4, Slip loop": [
         "Loop roll 1/2 beat"
@@ -1933,11 +2129,17 @@
       "Extension 3 + SHIFT": [
         "shift the key further"
       ],
+      "Freeze": [
+        "Freeze slice 4"
+      ],
       "Hot cue": [
         "Hot cue 4"
       ],
       "Hot cue + SHIFT": [
         "Clear hot cue 4"
+      ],
+      "Slicer": [
+        "Slicer slice 4"
       ],
       "Slip loop": [
         "Loop roll 1/2 beat"
@@ -1996,11 +2198,17 @@
       "Deck 4, Extension 3 + SHIFT": [
         "shift the key further"
       ],
+      "Deck 4, Freeze": [
+        "Freeze slice 5"
+      ],
       "Deck 4, Hot cue": [
         "Hot cue 5"
       ],
       "Deck 4, Hot cue + SHIFT": [
         "Clear hot cue 5"
+      ],
+      "Deck 4, Slicer": [
+        "Slicer slice 5"
       ],
       "Deck 4, Slip loop": [
         "Loop roll 1 beat"
@@ -2033,11 +2241,17 @@
       "Extension 3 + SHIFT": [
         "shift the key further"
       ],
+      "Freeze": [
+        "Freeze slice 5"
+      ],
       "Hot cue": [
         "Hot cue 5"
       ],
       "Hot cue + SHIFT": [
         "Clear hot cue 5"
+      ],
+      "Slicer": [
+        "Slicer slice 5"
       ],
       "Slip loop": [
         "Loop roll 1 beat"
@@ -2096,11 +2310,17 @@
       "Deck 4, Extension 3 + SHIFT": [
         "shift the key further"
       ],
+      "Deck 4, Freeze": [
+        "Freeze slice 6"
+      ],
       "Deck 4, Hot cue": [
         "Hot cue 6"
       ],
       "Deck 4, Hot cue + SHIFT": [
         "Clear hot cue 6"
+      ],
+      "Deck 4, Slicer": [
+        "Slicer slice 6"
       ],
       "Deck 4, Slip loop": [
         "Loop roll 2 beats"
@@ -2133,11 +2353,17 @@
       "Extension 3 + SHIFT": [
         "shift the key further"
       ],
+      "Freeze": [
+        "Freeze slice 6"
+      ],
       "Hot cue": [
         "Hot cue 6"
       ],
       "Hot cue + SHIFT": [
         "Clear hot cue 6"
+      ],
+      "Slicer": [
+        "Slicer slice 6"
       ],
       "Slip loop": [
         "Loop roll 2 beats"
@@ -2196,11 +2422,17 @@
       "Deck 4, Extension 3 + SHIFT": [
         "shift the key further"
       ],
+      "Deck 4, Freeze": [
+        "Freeze slice 7"
+      ],
       "Deck 4, Hot cue": [
         "Hot cue 7"
       ],
       "Deck 4, Hot cue + SHIFT": [
         "Clear hot cue 7"
+      ],
+      "Deck 4, Slicer": [
+        "Slicer slice 7"
       ],
       "Deck 4, Slip loop": [
         "Loop roll 4 beats"
@@ -2233,11 +2465,17 @@
       "Extension 3 + SHIFT": [
         "shift the key further"
       ],
+      "Freeze": [
+        "Freeze slice 7"
+      ],
       "Hot cue": [
         "Hot cue 7"
       ],
       "Hot cue + SHIFT": [
         "Clear hot cue 7"
+      ],
+      "Slicer": [
+        "Slicer slice 7"
       ],
       "Slip loop": [
         "Loop roll 4 beats"
@@ -2296,11 +2534,17 @@
       "Deck 4, Extension 3 + SHIFT": [
         "shift the key further"
       ],
+      "Deck 4, Freeze": [
+        "Freeze slice 8"
+      ],
       "Deck 4, Hot cue": [
         "Hot cue 8"
       ],
       "Deck 4, Hot cue + SHIFT": [
         "Clear hot cue 8"
+      ],
+      "Deck 4, Slicer": [
+        "Slicer slice 8"
       ],
       "Deck 4, Slip loop": [
         "Loop roll 8 beats"
@@ -2333,11 +2577,17 @@
       "Extension 3 + SHIFT": [
         "shift the key further"
       ],
+      "Freeze": [
+        "Freeze slice 8"
+      ],
       "Hot cue": [
         "Hot cue 8"
       ],
       "Hot cue + SHIFT": [
         "Clear hot cue 8"
+      ],
+      "Slicer": [
+        "Slicer slice 8"
       ],
       "Slip loop": [
         "Loop roll 8 beats"
@@ -2372,18 +2622,18 @@
     },
     "r-search-fwd": {
       "Deck 4": [
-        "Fast forward"
+        "Rate search"
       ],
       "normal": [
-        "Fast forward"
+        "Rate search"
       ]
     },
     "r-search-rev": {
       "Deck 4": [
-        "Rewind"
+        "Rate search"
       ],
       "normal": [
-        "Rewind"
+        "Rate search"
       ]
     },
     "r-slip": {

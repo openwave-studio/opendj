@@ -15,7 +15,7 @@ use crate::auto_trim::AutoTrim;
 use crate::beats::GridEdit;
 use crate::controls::{
     create_global_controls, Action, DeckControls, Edge, MasterControls, HOTCUE_CUE, HOTCUE_LOOP,
-    SCULPT_DEFAULTS,
+    HOTCUE_MODE_HOLD, SCULPT_DEFAULTS,
 };
 use crate::dsp::{soft_clip, Isolator, Limiter, Sculpt};
 use crate::effects::remix::{self, RemixControls, RemixDeck, Source};
@@ -176,6 +176,21 @@ struct HotcueLaunch {
     position: f64,
     end: Option<f64>,
     slip: bool,
+}
+
+/// A hot cue held on a paused deck with "Hold to preview" chosen for paused
+/// hot cues: it plays while held, then goes back to its point and stops.
+#[derive(Clone, Copy)]
+struct HotcueHold {
+    pad: usize,
+    position: f64,
+    /// `play`'s version once the cue started playing; a change after that is
+    /// PLAY pressed during the hold, which keeps it playing. None while the
+    /// launch waits for its quantize point.
+    play: Option<u32>,
+    /// Whether a loop was on before the pad was pressed, so letting go of a
+    /// saved loop's pad doesn't leave that loop on.
+    loop_was_on: bool,
 }
 
 #[derive(Clone, Copy)]
@@ -910,6 +925,7 @@ impl Engine {
             zero_edge: Edge::default(),
             cup_held: false,
             previewing: None,
+            hotcue_hold: None,
             eject_edge: Edge::default(),
             sync_edge: Edge::default(),
             was_synced: false,
@@ -1210,6 +1226,7 @@ impl Engine {
                     d.loop_in_pending = false;
                     d.hotcue_request = None;
                     d.pending_hotcue = None;
+                    d.hotcue_hold = None;
                     d.c.loop_in_pending.set_bool(false);
                     for h in &d.c.hotcues {
                         h.enabled.set_bool(false);
@@ -2165,6 +2182,7 @@ impl Engine {
     pub(crate) fn pause_decks(&mut self) {
         for d in &mut self.decks {
             d.previewing = None;
+            d.hotcue_hold = None;
             d.c.play.set_bool(false);
         }
     }
@@ -3605,6 +3623,7 @@ impl Engine {
             }
             if ended[i] {
                 d.previewing = None;
+                d.hotcue_hold = None;
                 d.c.play.set_bool(false);
             }
             // Paused with a track: play blinks, as on Pioneer players.
