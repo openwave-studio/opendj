@@ -237,7 +237,8 @@ component StemsSide inherits HorizontalLayout {
 // Each stem's slider sits under its button at every width.
 export component StemsBar inherits Rectangle {
     in property <[DeckInfo]> decks;
-    background: Theme.pill;
+    // The FX bar's cells' grey, so the two bars match.
+    background: Theme.panel;
     HorizontalLayout {
         StemsSide { deck: 0; info: decks[0]; }
         VLine { }
