@@ -663,8 +663,8 @@ const OTHER: usize = KINDS.len() - 1;
 fn builtin_kind(name: &str) -> usize {
     match name {
         "Echo" | "Echo Out" | "Spiral" | "Filter Echo" | "Tape Echo" | "Reverse Echo"
-        | "Multi Tap" => 0,
-        "Reverb" | "Hall" | "Rev Roll" | "Resonator" => 1,
+        | "Multi Tap" | "Echo Up" | "Echo Down" | "Spiral Up" | "Spiral Down" => 0,
+        "Reverb" | "Hall" | "Rev Roll" | "Resonator" | "Reverb Up" | "Reverb Down" => 1,
         "Filter" | "Ladder" | "Solo" | "Shepard" => 2,
         "Flanger" | "Phaser" | "Chorus" => 3,
         "Bitcrusher" | "Drive" | "Noise" => 4,
@@ -1461,16 +1461,20 @@ mod menu_tests {
         assert_eq!(rows[second].label, "Filter & EQ");
         assert!(rows[second..].iter().all(|r| r.column == 1));
         // A to Z within a kind.
-        let first: Vec<&str> = rows[1..8].iter().map(|r| r.label.as_str()).collect();
+        let first: Vec<&str> = rows[1..12].iter().map(|r| r.label.as_str()).collect();
         assert_eq!(
             first,
             [
                 "Echo",
+                "Echo Down",
                 "Echo Out",
+                "Echo Up",
                 "Filter Echo",
                 "Multi Tap",
                 "Reverse Echo",
                 "Spiral",
+                "Spiral Down",
+                "Spiral Up",
                 "Tape Echo"
             ]
         );

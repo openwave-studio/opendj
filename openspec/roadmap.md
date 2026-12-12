@@ -146,6 +146,7 @@ Released so far: v0.1.0 and v0.2.0 (2026-10-15, 2026-10-20) and v0.3.0 (prepared
 - [improve-waveform-lyrics](changes/improve-waveform-lyrics/proposal.md) (lyrics on the waveforms readable in a mix: a cyan bar under every sung stretch at any zoom, words at their own width only near the play line, then overview line ticks and a timing nudge; a user request after a design review, issue #1503, 2026-12-08)
 - [add-side-panel-tabs](changes/add-side-panel-tabs/proposal.md) (the side panel's tabs: Queue, Lists with Picks, Info, Tags, Match, Tonight, Notes and Requests, switchable in the chooser; a user request after a design review, issue #1497, 2026-12-08)
 - [add-protected-streams](changes/add-protected-streams/proposal.md) (streamed tracks a service lends to be heard only: no recording, broadcast, sampling, capture, stem cache or export while one is loaded, audio handed over in memory by protected add-on sources; groundwork for streaming partners such as Beatport; a user request, issue #1611, 2026-12-11)
+- [add-build-fx](changes/add-build-fx/proposal.md) (one-knob Build effects (Reverb, Spiral and Echo Up/Down), Helix, Pan, Slip Roll, Pitch Echo, Robot and Jet, Low Cut/Hi Cut/Freeze on the echoes, signed beats for sweep direction; written for openDJ, no code from other apps; a user request after reviewing an LV2 effect pack, issue #1639, 2026-12-12)
 
 ## v1.0 · Ready for any DJ switching over
 
