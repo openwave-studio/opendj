@@ -1251,6 +1251,8 @@ impl OpenDjMapping {
                 variables: Vec::new(),
                 modifiers: Vec::new(),
                 most_terms: false,
+                on_connect: Vec::new(),
+                on_disconnect: Vec::new(),
             },
         };
         m.name = self.name.clone();
@@ -1280,6 +1282,25 @@ impl OpenDjMapping {
         }
         if !self.controller.hid.is_empty() {
             m.products = self.controller.hid.clone();
+        }
+        // Set-up messages (a version 2 mapping's and its device file's).
+        let messages = |key: &str| -> Vec<Vec<u8>> {
+            self.extra
+                .get(key)
+                .and_then(Value::as_array)
+                .map(|a| {
+                    a.iter()
+                        .filter_map(Value::as_str)
+                        .filter_map(opendj_mapping::midi::message)
+                        .collect()
+                })
+                .unwrap_or_default()
+        };
+        if self.extra.contains_key("on_connect") {
+            m.on_connect = messages("on_connect");
+        }
+        if self.extra.contains_key("on_disconnect") {
+            m.on_disconnect = messages("on_disconnect");
         }
         for (file, prefix) in &self.scripts {
             if m.scripts.is_empty() {
@@ -1575,6 +1596,47 @@ fn push(m: &mut Mapping, key: (u8, u8), input: Input) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn set_up_messages_go_out_after_init_and_last_on_shutdown() {
+        let dir = std::env::temp_dir().join(format!("opendj-v2-hello-{}", std::process::id()));
+        std::fs::create_dir_all(dir.join("devices")).unwrap();
+        std::fs::write(
+            dir.join("devices/Hello.opendj-device"),
+            r#"{ "format": "opendj-device", "version": 2, "name": "Hello Pad",
+                 "on_connect": ["9F 0C 7F", "F0 00 20 29 02 15 02 7F F7"],
+                 "on_disconnect": ["9F 0C 00"],
+                 "controls": { "pad1": { "kind": "pad", "midi": "90 24" } } }"#,
+        )
+        .unwrap();
+        let path = dir.join("Hello.opendj-mapping");
+        std::fs::write(
+            &path,
+            r#"{ "format": "opendj-mapping", "version": 2, "name": "Hello",
+                 "device": "Hello Pad", "on_connect": ["B6 45 7F"],
+                 "rows": [ { "control": "pad1", "bind": "[Channel1],play" } ] }"#,
+        )
+        .unwrap();
+        let built = crate::mapping::Mapping::load(&path).unwrap();
+        assert_eq!(built.on_connect.len(), 3);
+        let reg = opendj_control::ControlRegistry::new();
+        reg.create(
+            "[Channel1]",
+            "play",
+            0.0,
+            0.0,
+            1.0,
+            opendj_control::Behavior::Toggle,
+        );
+        let mut c = crate::Controller::new("Hello", built, reg).unwrap();
+        let out = c.take_output();
+        assert_eq!(out[0], [0x9F, 0x0C, 0x7F]);
+        assert_eq!(out[1].len(), 9);
+        assert_eq!(out[2], [0xB6, 0x45, 0x7F]);
+        c.shutdown();
+        assert_eq!(c.take_output().last().unwrap(), &vec![0x9F, 0x0C, 0x00]);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 
     #[test]
     fn a_version_2_mapping_loads_through_its_device_file() {
