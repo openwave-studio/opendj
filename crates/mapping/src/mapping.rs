@@ -37,6 +37,13 @@ pub struct Mapping {
     pub tested_with: Option<Value>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub scripts: Vec<ScriptFile>,
+    /// Messages sent after the device file's `on_connect`, for a layout
+    /// this mapping picks.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub on_connect: Vec<String>,
+    /// Messages sent before the device file's `on_disconnect`.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub on_disconnect: Vec<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub settings: Option<Value>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -67,8 +74,29 @@ pub struct Controller {
     pub layout: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub category: Option<String>,
+    /// The USB HID devices an all-script HID mapping runs on (Mixxx's
+    /// `<info><devices><product>`). A mapping with any is an HID mapping.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub hid: Vec<HidProduct>,
     #[serde(flatten)]
     pub extra: BTreeMap<String, Value>,
+}
+
+/// One USB HID device (interface) a mapping is for. Numbers are lower-case
+/// hexadecimal without `0x`, as in `usb`.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct HidProduct {
+    /// `vendor:product`, as a device file's `match.usb`: `17cc:1720`.
+    pub usb: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub usage_page: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub usage: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub interface: Option<u8>,
+    /// `midi`: a keyboard whose keys come in over its own MIDI port.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub keys: Option<String>,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]

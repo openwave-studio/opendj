@@ -10,6 +10,7 @@ use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use std::sync::mpsc::{channel, Receiver, RecvTimeoutError, Sender};
+use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
 use opendj_engine::Track;
@@ -62,6 +63,33 @@ pub fn source_plugins() -> Vec<(Box<dyn Plugin>, SourceInfo)> {
             Some((p, info))
         })
         .collect()
+}
+
+/// A streamed track's audio from the protected source called `service`,
+/// for [`opendj_engine::streams`]: the engine decodes it in memory. Each
+/// source gets a plugin of its own for this, kept for the next track.
+pub fn open_stream(service: &str, id: &str) -> Result<opendj_engine::streams::Opened, String> {
+    static OPEN: Mutex<Vec<(SourceInfo, Box<dyn Plugin>)>> = Mutex::new(Vec::new());
+    let mut open = OPEN.lock().unwrap_or_else(|e| e.into_inner());
+    if !open.iter().any(|(info, _)| info.name == service) {
+        let found = source_plugins().into_iter().find_map(|(mut p, info)| {
+            let protected = p.source().is_some_and(|s| s.protected());
+            (info.name == service && protected).then_some((info, p))
+        });
+        open.extend(found);
+    }
+    let (_, plugin) = open
+        .iter_mut()
+        .find(|(info, _)| info.name == service)
+        .ok_or_else(|| format!("{service} isn't set up"))?;
+    let source = plugin
+        .source()
+        .ok_or_else(|| format!("{service} isn't set up"))?;
+    let streamed = source.stream(id).map_err(|e| e.to_string())?;
+    Ok(opendj_engine::streams::Opened {
+        bytes: streamed.bytes,
+        extension: streamed.extension,
+    })
 }
 
 /// The names of add-on sources that stay out of the rail (see
@@ -573,6 +601,9 @@ struct Source {
     /// Its files can be heard before they're downloaded (see
     /// [`SearchSource::previews`]).
     previews: bool,
+    /// Its tracks are lent to be heard only, streamed in memory (see
+    /// [`SearchSource::protected`]).
+    protected: bool,
     /// The service whose catalog it browses (see [`SearchSource::catalog`]).
     catalog: Option<&'static str>,
 }
@@ -782,6 +813,7 @@ impl Sources {
                 let sites = plugin.source().map(|s| s.sites()).unwrap_or_default();
                 let plays = plugin.source().is_some_and(|s| s.plays());
                 let previews = plugin.source().is_some_and(|s| s.previews());
+                let protected = plugin.source().is_some_and(|s| s.protected());
                 let catalog = plugin.source().and_then(|s| s.catalog());
                 let cache = plays.then(|| cache_dir(info.name)).flatten();
                 let settings = plugin.settings();
@@ -802,6 +834,7 @@ impl Sources {
                     settings,
                     status: None,
                     previews,
+                    protected,
                     catalog,
                 }
             })
@@ -1234,6 +1267,17 @@ impl Sources {
             .filter(|s| s.cache.is_some())
             .flat_map(|s| s.sites.iter().copied())
             .collect()
+    }
+
+    /// The name of the protected source that streams links from `link`'s
+    /// site, if one does: its tracks play in memory straight onto a deck
+    /// (see [`open_stream`]) instead of being downloaded.
+    pub fn protected_source(&self, link: &str) -> Option<&'static str> {
+        let host = link_host(link)?;
+        self.sources
+            .iter()
+            .find(|s| s.protected && s.sites.contains(&host))
+            .map(|s| s.info.name)
     }
 
     /// Fetches a streamed track through the source that plays links from
@@ -2986,6 +3030,7 @@ mod tests {
             settings: Vec::new(),
             status: None,
             previews: false,
+            protected: false,
             catalog: None,
         };
         let progress = |key: &str, progress| Download {
@@ -3057,6 +3102,7 @@ mod tests {
             settings: Vec::new(),
             status: None,
             previews: false,
+            protected: false,
             catalog: None,
         };
         assert_eq!(auto_picks(&source, &source.searches[0]), ["a", "c"]);

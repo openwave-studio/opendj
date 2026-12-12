@@ -90,6 +90,7 @@ matches `^[a-z][a-z0-9_]*(\.[a-z0-9_]+)*$`.
 | `category` | optional | `keys`, `pads`, `assignable`, `surfaces`, `decks`, `mixers`, `standalone`, `sequencers`, `grooveboxes`, `synths`, `pedals` or `wind`. Apps use it for defaults (what the browse knob browses, where the controller is listed). |
 | `match` | optional | `midi_ports`: port names the controller shows (a port whose name starts with one matches). `usb`: `vendor:product` ids in lower-case hex. |
 | `channel` | optional | The MIDI channel (1-16) the controller uses by default. |
+| `on_connect`, `on_disconnect` | optional | Whole MIDI messages as hex (`"9F 0C 7F"`, SysEx `"F0 00 20 29 02 0C 0E 01 F7"`) an app SHALL send, in order, when it opens the controller for a mapping (after a mapping's scripts start) and when it lets it go (after its scripts stop): a DAW or programmer mode, a layout, relative encoders. |
 | `controls` | required | Every control by name (below). |
 | `palettes` | optional | Colour tables: palette name → colour name → the value the controller takes. |
 | `drawing` | optional | `width`, `height`, `image` (a picture from above) and `parts`: control name → `[x, y, width, height]` from the top left. |
@@ -143,12 +144,13 @@ Each control:
 | `author`, `description` | optional | Free text. |
 | `licence` | optional | An SPDX expression. Mappings shared in openDJ's directory are `GPL-2.0-or-later`. |
 | `device` | optional | The device file's `name` or file name. Without it rows and lights use `midi`. |
-| `controller` | optional | Version 1's block (`name`, `ports`, `layout`, `category`), for mappings with no device file. |
+| `controller` | optional | Version 1's block (`name`, `ports`, `layout`, `category`), for mappings with no device file. `hid` lists the USB HID devices an all-script HID mapping runs on: `usb` (`vendor:product`, lower-case hex), optional `usage_page` and `usage` (hex), `interface` (a number) and `keys: "midi"` (a keyboard whose keys come in over its own MIDI port). A mapping with `hid` is an HID mapping. |
 | `category` | optional | As in the device file, when the mapping uses the controller differently (a keyboard used as a DJ controller). |
 | `based_on` | optional | Another mapping this one changes (see [Overrides](#overrides)). |
 | `imported` | optional | `app`, `file`, `date`: where the mapping came from. |
 | `tested_with` | optional | `app`, `app_version`, `firmware`. |
 | `scripts` | optional | JavaScript files run with the Mixxx controller script API: `[{ "file", "prefix" }]`. |
+| `on_connect`, `on_disconnect` | optional | Set-up messages as in device files, for a layout this mapping picks: sent after the device file's on connect, and before them on disconnect. An override's replace the base's. |
 | `settings` | optional | Options the DJ can change: `options` (as Mixxx's `<settings>`) and `values`. |
 | `decks`, `deck_order` | optional | As in version 1: two- or four-deck use, and the deck at each position. |
 | `modifiers` | optional | Named modifiers (below). |
@@ -291,10 +293,11 @@ A reader of version 2 SHALL also read:
 - **Version 1** `.opendj-mapping`: `layer` becomes `if` (`"m1=2 & m2=0"` becomes
   `"m1 == 2 & m2 == 0"`), `variables` become modifiers of type `value`, and
   `based_on` keeps its meaning. Rows keep `midi`.
-- **Mixxx** `.midi.xml`: each `<control>` becomes a row with `midi`, `bind` and
+- **Mixxx** `.midi.xml` and `.hid.xml`: each `<control>` becomes a row with `midi`, `bind` and
   `options` (or `js` for `<Script-Binding/>`), each `<output>` a light with
   `bind`, `min`, `max`, `on_value` and `off_value`; `<info>`, `<settings>` and
-  `<scriptfiles>` become `controller`, `settings` and `scripts`. Nothing is lost.
+  `<scriptfiles>` become `controller`, `settings` and `scripts`, and
+  `<devices><product>` becomes `controller.hid`. Nothing is lost.
 
 Going back, a writer of Mixxx files can write every row with `bind` or `js`
 and every light with `bind`; other rows SHALL be listed in a report.
@@ -314,6 +317,8 @@ and `opendj mapping validate` checks a file from the command line.
 
 | Version | Date | What changed |
 | --- | --- | --- |
+| 2.0 draft | 2026-12-12 | `on_connect` and `on_disconnect` set-up messages in device files and mappings. |
+| 2.0 draft | 2026-12-12 | `controller.hid` names the USB HID devices of an HID mapping, so Mixxx `.hid.xml` files move to version 2. |
 | 2.0 draft | 2026-12-09 | Rows with no `if` on one control all act, so Mixxx mappings with two bindings on a message read the same. |
 | 2.0 draft | 2026-12-05 | Device files, control names, typed modifiers, conditions with app state, layers, overrides by control name. |
 | 1 | 2026-10-29 | openDJ's first format (MIDI messages, variable layers, script rows and lights). |

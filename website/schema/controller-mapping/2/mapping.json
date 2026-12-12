@@ -23,7 +23,23 @@
         "name": { "type": "string" },
         "ports": { "type": "array", "items": { "type": "string" } },
         "layout": { "type": "string" },
-        "category": { "$ref": "device.json#/$defs/category" }
+        "category": { "$ref": "device.json#/$defs/category" },
+        "hid": {
+          "type": "array",
+          "description": "The USB HID devices an all-script HID mapping runs on (Mixxx <info><devices><product>).",
+          "items": {
+            "type": "object",
+            "required": ["usb"],
+            "properties": {
+              "usb": { "type": "string", "pattern": "^[0-9a-f]{4}:[0-9a-f]{4}$", "description": "vendor:product in lower-case hex." },
+              "usage_page": { "type": "string", "pattern": "^[0-9a-f]{1,4}$" },
+              "usage": { "type": "string", "pattern": "^[0-9a-f]{1,4}$" },
+              "interface": { "type": "integer", "minimum": 0, "maximum": 255 },
+              "keys": { "enum": ["midi"], "description": "A keyboard whose keys come in over its own MIDI port." }
+            },
+            "additionalProperties": true
+          }
+        }
       },
       "additionalProperties": true
     },
@@ -51,6 +67,8 @@
       },
       "additionalProperties": true
     },
+    "on_connect": { "type": "array", "items": { "$ref": "device.json#/$defs/message" }, "description": "Whole MIDI messages (hex, SysEx included) sent in order when an app opens the controller for a mapping." },
+    "on_disconnect": { "type": "array", "items": { "$ref": "device.json#/$defs/message" }, "description": "Whole MIDI messages sent when the app lets the controller go." },
     "scripts": {
       "type": "array",
       "items": {

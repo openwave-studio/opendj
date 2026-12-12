@@ -1156,6 +1156,48 @@ fn recording_or_on_air_limits_true_peaks_to_the_air_ceiling() {
     assert_eq!(engine.limiter.ceiling(), LIMIT_CEILING);
 }
 
+/// A track a streaming service lent to be heard only: the speakers get it,
+/// recording and the air get silence, the loudness meter still reads it.
+#[test]
+fn a_protected_track_never_reaches_a_recording_or_the_air() {
+    let (reg, mut engine, mut input) = setup();
+    let t = long_tone_track(440.0, "A", 2.0);
+    t.audio.as_ref().unwrap().protect(crate::Protection {
+        service: "Beatport".into(),
+    });
+    load(&mut input, 0, t);
+    run(&mut engine, 0.02);
+    let protected = reg.get("[Master]", "protected").unwrap();
+    assert!(protected.get_bool());
+    reg.get("[Channel1]", "play").unwrap().set_bool(true);
+    engine.record_feed.as_ref().unwrap().set_active(true);
+    let mut air = engine.take_broadcast_feed().unwrap();
+    air.set_active(true);
+    let mut meter = engine.meter_feed.take().unwrap();
+    meter.set_active(true);
+    let heard = run(&mut engine, 0.3);
+    assert!(heard > 0.1, "{heard}");
+    let peak = |feed: &mut Feed| {
+        let mut got = Vec::new();
+        feed.drain_into(&mut got);
+        assert!(got.len() >= (0.25 * SR) as usize * 2, "{}", got.len());
+        got.iter().fold(0.0f32, |p, v| p.max(v.abs()))
+    };
+    assert_eq!(peak(engine.record_feed.as_mut().unwrap()), 0.0);
+    assert_eq!(peak(&mut air), 0.0);
+    assert!(peak(&mut meter) > 0.1);
+
+    // Ejected, the mix goes out again.
+    load(&mut input, 0, long_tone_track(440.0, "A", 2.0));
+    run(&mut engine, 0.02);
+    assert!(!protected.get_bool());
+    reg.get("[Channel1]", "play").unwrap().set_bool(true);
+    run(&mut engine, 0.02);
+    air.drain_into(&mut Vec::new());
+    run(&mut engine, 0.3);
+    assert!(peak(&mut air) > 0.1);
+}
+
 /// The strongest frequency between 300 and 700 Hz in the left channel.
 fn main_pitch(interleaved: &[f32]) -> f64 {
     let x: Vec<f32> = interleaved.iter().step_by(2).copied().collect();
@@ -4988,6 +5030,51 @@ fn a_looper_deck_records_its_input_and_plays_it_back() {
     load(&mut input, 1, short_track(120.0, 4.0));
     talk(&mut engine, &mut tx, 0.05, |_| 0.0);
     assert!(!lp("enabled").get_bool());
+}
+
+/// A looper recording the main mix takes nothing from a protected track,
+/// and the same mix without one is looped as usual.
+#[test]
+fn a_looper_never_records_a_protected_track() {
+    let looped = |protect: bool| {
+        let (reg, mut engine, mut input) = setup();
+        let ch = |d: usize, k: &str| reg.get(&format!("[Channel{d}]"), k).unwrap();
+        let lp = |k: &str| reg.get("[Looper2]", k).unwrap();
+        let t = long_tone_track(500.0, "A", 8.0);
+        if protect {
+            t.audio.as_ref().unwrap().protect(crate::Protection {
+                service: "Beatport".into(),
+            });
+        }
+        load(&mut input, 0, t);
+        load(&mut input, 1, short_track(120.0, 4.0));
+        run(&mut engine, 0.05);
+        lp("enabled").set_bool(true);
+        let mut supply = engine.take_looper_supply().unwrap();
+        supply
+            .to_engine
+            .push((1, crate::looper::LooperMemory::new(SR)))
+            .ok()
+            .unwrap();
+        // Input 0: the main mix.
+        lp("input").set(0.0);
+        lp("length").set(1.0);
+        ch(1, "play").set_bool(true);
+        ch(2, "play").set_bool(true);
+        run(&mut engine, 0.05);
+        lp("layer1_tap").set_bool(true);
+        run(&mut engine, 0.05);
+        lp("layer1_tap").set_bool(false);
+        run(&mut engine, 4.2);
+        // The tone stops; whatever the deck plays now is the loop.
+        ch(1, "play").set_bool(false);
+        run(&mut engine, 0.1);
+        level_at(&record(&mut engine, 0.5), 500.0)
+    };
+    let open = looped(false);
+    assert!(open > 0.05, "{open}");
+    let protected = looped(true);
+    assert!(protected < 0.001, "{protected}");
 }
 
 #[test]
