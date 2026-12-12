@@ -181,6 +181,19 @@ pub struct Audio {
     stems: OnceLock<Arc<Stems>>,
     /// How loud the track is, once analysed; auto gain levels it.
     loudness: OnceLock<Loudness>,
+    /// Set when the audio comes from a service that forbids keeping or
+    /// capturing it (see [`Protection`]).
+    protection: OnceLock<Protection>,
+}
+
+/// Audio a streaming service lends to be heard and nothing else: while it
+/// is on a deck, nothing may record, broadcast, sample, export or store it
+/// (see [`crate::protected_loaded`]). Data about the track (tempo, key,
+/// grid, cues, the waveform's shape) may still be kept.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Protection {
+    /// The service's name, for messages: "Beatport".
+    pub service: String,
 }
 
 impl Audio {
@@ -206,6 +219,7 @@ impl Audio {
             complete: AtomicBool::new(false),
             stems: OnceLock::new(),
             loudness: OnceLock::new(),
+            protection: OnceLock::new(),
         });
         let writer = AudioWriter {
             audio: audio.clone(),
@@ -265,6 +279,20 @@ impl Audio {
     /// Sets how loud the track is; the first measurement stays.
     pub fn set_loudness(&self, loudness: Loudness) {
         let _ = self.loudness.set(loudness);
+    }
+
+    /// Marks the audio as lent by a streaming service. Once set it stays.
+    pub fn protect(&self, protection: Protection) {
+        let _ = self.protection.set(protection);
+    }
+
+    /// The service that lent this audio, when it is protected.
+    pub fn protection(&self) -> Option<&Protection> {
+        self.protection.get()
+    }
+
+    pub fn is_protected(&self) -> bool {
+        self.protection.get().is_some()
     }
 
     /// Gives the audio its stems, which must be at its sample rate. False if
@@ -638,6 +666,11 @@ impl Track {
     /// quantizing cues, but nothing syncs to it and it syncs to nothing.
     pub fn keeps_tempo(&self) -> bool {
         self.bpm > 0.0 && !self.info.no_beat
+    }
+
+    /// The service that lent the loaded audio, when it is protected.
+    pub fn protection(&self) -> Option<&Protection> {
+        self.audio.as_deref().and_then(Audio::protection)
     }
 
     /// The length of a beat at the main tempo.

@@ -899,16 +899,18 @@ impl Browser {
         });
         let w = with.clone();
         edit.on_drop(move |i, data, moving| {
+            let made = std::cell::Cell::new(-1);
             w(&|b| {
                 if dragged(&data).is_some() {
-                    if let Some(list) = b.own_list_at(i as usize) {
-                        b.drop_tracks_on_list(&data, list, moving);
+                    if b.track_target_at(i.max(0) as usize).is_some() {
+                        made.set(b.drop_tracks_at(i.max(0) as usize, &data, moving));
                     } else if let Some((stage, dir)) = b.stage_at(i as usize) {
                         let ids = b.dropped_tracks(&data);
                         b.change_stage(&ids, stage, dir.as_deref());
                     }
                 }
-            })
+            });
+            made.get()
         });
         let w = with.clone();
         edit.on_set_color(move |row, n| {

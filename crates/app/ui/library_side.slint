@@ -855,8 +855,8 @@ export component SidePanel inherits Rectangle {
                 text: tab == 2 ? "Unlink" : "Remove";
                 text-color: Theme.c-ff6961;
                 clicked => {
-                    row-menu.close();
                     ask-remove();
+                    row-menu.close();
                 }
             }
         }
