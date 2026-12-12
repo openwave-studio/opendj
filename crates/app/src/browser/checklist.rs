@@ -89,7 +89,10 @@ impl Browser {
                 "grid" => {
                     let i = &t.info;
                     let analysed = matches!(i.grid_from.as_str(), "" | "analysis");
-                    if t.bpm <= 0.0 && t.grid.is_empty() {
+                    if i.no_beat {
+                        // Nothing to beatmatch, so nothing to check.
+                        (true, "No steady beat".into())
+                    } else if t.bpm <= 0.0 && t.grid.is_empty() {
                         (false, "No grid yet".into())
                     } else if i.grid_locked {
                         (true, "Locked".into())

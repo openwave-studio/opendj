@@ -351,6 +351,22 @@ clicks on every beat of the grid, higher on bar 1, through the deck's
 fader and cue like the music. If the clicks drift off the music, fix the
 grid while it plays.
 
+### No steady beat
+
+Some music keeps no steady beat: drones, beatless ambient, free-time
+playing. openDJ marks a track like that when most of the beats it hears
+don't fall on any steady grid. The list shows **no beat** in place of its
+tempo, sorting by BPM keeps these tracks together below every tempo, and
+BPM searches leave them out. Their deck shows no BPM and only a faint grid,
+which hot cues and loops can still quantize to, and doesn't sync: any tempo
+there would be a guess. Track Info says **No steady beat**,
+and `is:nobeat` lists these tracks.
+
+If openDJ got it wrong, right-click the tracks, choose **Grid**, then **Has a
+steady beat** (or **No steady beat** to mark one yourself). Analysing the
+track again keeps your choice. Editing a track's grid also tells openDJ it
+has a beat.
+
 ### Edit Grid
 
 The quickest way to fix a grid is the pencil in the bottom corner of each
@@ -402,7 +418,8 @@ In the [Prep layout](layouts.md) the grid is always open for editing while
 it is unlocked, and the metronome turns on by itself there and back off
 once the grid is locked. Controllers and keyboard shortcuts can use
 `edit_grid` (the `beats_edit` control), and set the grid mode with
-`beats_mode` (0 Auto, 1 Fixed, 2 Flexible).
+`beats_mode` (0 Auto, 1 Fixed, 2 Flexible), and mark a track as having no
+steady beat with `beats_none`.
 
 To analyse tracks yourself, right-click them and choose **Analyze Track**
 (or **Analyze 12 Tracks** when you picked several), or right-click a

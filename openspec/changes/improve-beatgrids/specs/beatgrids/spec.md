@@ -49,3 +49,14 @@ The big waveforms SHALL label the tempo, in whole BPM, where it changes, only wh
 #### Scenario: Small wobble
 - **WHEN** a Flexible grid moves between 120.2 and 120.4 BPM
 - **THEN** no label is added
+
+### Requirement: No steady beat
+A track SHALL be marked as keeping no steady beat when fewer than a quarter of the beats Beat This! finds fall on the fitted grid, or there are too few for a grid. A marked track SHALL show "no beat" in place of its tempo in the lists. Its deck SHALL show no tempo and a faint grid that cues can still quantize to, and SHALL not sync, lead sync or match tempo on load. Sorting by tempo SHALL put marked tracks together below every tempo, and tempo searches SHALL leave them out. The mark SHALL be searchable as `is:nobeat`. The DJ SHALL be able to set or clear it per track (track right-click › Grid), and analysis SHALL keep the DJ's word.
+
+#### Scenario: Beatless ambient
+- **WHEN** a drone track's detected beats mostly miss any steady grid
+- **THEN** the list shows "no beat" and the deck draws a faint grid and won't sync
+
+#### Scenario: The DJ hears a beat
+- **WHEN** the DJ picks Has a steady beat on a marked track and analyses it again
+- **THEN** it keeps its tempo and grid and stays unmarked

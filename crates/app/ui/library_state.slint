@@ -601,6 +601,9 @@ export global LibraryEdit {
     // Gives the tracks a grid mode (Auto 0, Fixed 1, Flexible 2) and fits
     // their grids again in it.
     callback set-grid-mode(first: int, last: int, mode: int);
+    // Says whether the tracks keep no steady beat: no tempo or grid shown,
+    // and no sync, when they don't.
+    callback set-no-beat(first: int, last: int, no-beat: bool);
     // Replaces the tracks' imported or edited grids with this app's
     // analysis, kept locked.
     callback use-own-grid(first: int, last: int);

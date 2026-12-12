@@ -561,6 +561,17 @@ export component TrackMenu inherits PopupWindow {
                 }
             }
             MenuSeparator {}
+            for item in [
+                { text: "No steady beat", on: true },
+                { text: "Has a steady beat", on: false },
+            ]: MenuLine {
+                text: item.text;
+                clicked => {
+                    LibraryEdit.set-no-beat(track-row, track-last, item.on);
+                    root.close();
+                }
+            }
+            MenuSeparator {}
             // An imported or edited grid gives way to this app's
             // analysis, which then stays locked.
             MenuLine {
