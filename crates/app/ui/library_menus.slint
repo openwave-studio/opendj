@@ -542,7 +542,7 @@ export component TrackMenu inherits PopupWindow {
     }
     if panel == 4: Rectangle {
         x: panel-left ? panel-width - self.width : menu-width + 6px;
-        y: max(4px, min(menu-y + grid-line.y - 6px, root.height - self.height - 4px));
+        y: max(4px, min(menu-y + panel-y - 6px, root.height - self.height - 4px));
         width: 180px;
         height: grid-col.preferred-height;
         MenuBackground {}
@@ -570,6 +570,129 @@ export component TrackMenu inherits PopupWindow {
                     root.close();
                 }
             }
+        }
+    }
+    // The groups' side panels: Edit, Prepare, Go to. A line with a
+    // panel of its own (Add Tag, Grid, Show in playlist) opens it in
+    // their place.
+    if panel == 5: Rectangle {
+        x: panel-left ? panel-width - self.width : menu-width + 6px;
+        y: max(4px, min(menu-y + panel-y - 6px, root.height - self.height - 4px));
+        width: 230px;
+        height: p5-col.preferred-height;
+        MenuBackground {}
+        p5-col := VerticalLayout {
+            padding: 6px;
+            spacing: 2px;
+                if StoreUi.source == 0: MenuLine {
+                    icon: "plus";
+                    text: one ? "Add Tag" : "Add Tag to " + count + " Tracks";
+                    submenu: true;
+                    open: panel == 3;
+                    clicked => { panel-y += self.y; panel = 3; }
+                }
+                if StoreUi.source == 0: MenuLine {
+                    icon: "fix";
+                    text: one ? "Fix Names…" : "Fix Names of " + count + " Tracks…";
+                                    clicked => {
+                        FixNamesUi.start(track-row, track-last);
+                        root.close();
+                    }
+                }
+                if LibraryEdit.any-played(track-row, track-last): MenuLine {
+                    icon: "minus";
+                    text: "Mark as Not Played";
+                                    clicked => {
+                        LibraryEdit.mark-not-played(track-row, track-last);
+                        root.close();
+                    }
+                }
+        }
+    }
+    if panel == 6: Rectangle {
+        x: panel-left ? panel-width - self.width : menu-width + 6px;
+        y: max(4px, min(menu-y + panel-y - 6px, root.height - self.height - 4px));
+        width: 230px;
+        height: p6-col.preferred-height;
+        MenuBackground {}
+        p6-col := VerticalLayout {
+            padding: 6px;
+            spacing: 2px;
+                MenuLine {
+                    icon: "analyze";
+                    text: count > 1 ? "Analyze " + count + " Tracks" : "Analyze Track";
+                                    clicked => {
+                        LibraryEdit.analyze(track-row, track-last);
+                        root.close();
+                    }
+                }
+                MenuLine {
+                    icon: "analyze";
+                    text: "Save Smart Cues";
+                                    clicked => {
+                        SmartCuesUi.save-rows(track-row, track-last);
+                        root.close();
+                    }
+                }
+                MenuLine {
+                    icon: "analyze";
+                    text: "Grid";
+                    submenu: true;
+                    open: panel == 4;
+                    clicked => { panel-y += self.y; panel = 4; }
+                }
+                MenuLine {
+                    icon: "stems";
+                    text: "Prepare HQ Stems";
+                                    clicked => {
+                        LibraryEdit.prepare-hq-stems(track-row, track-last);
+                        root.close();
+                    }
+                }
+                if StoreUi.stores: MenuLine {
+                    icon: "store";
+                    text: "Find in stores";
+                                    clicked => {
+                        StoreUi.find(track-row);
+                        root.close();
+                    }
+                }
+        }
+    }
+    if panel == 7: Rectangle {
+        x: panel-left ? panel-width - self.width : menu-width + 6px;
+        y: max(4px, min(menu-y + panel-y - 6px, root.height - self.height - 4px));
+        width: 230px;
+        height: p7-col.preferred-height;
+        MenuBackground {}
+        p7-col := VerticalLayout {
+            padding: 6px;
+            spacing: 2px;
+                if one && go-text[0] != "": MenuLine {
+                    icon: "artist";
+                    text: "Go to Artist";
+                    hint: go-text[0];
+                                    clicked => {
+                        LibraryEdit.go-to(track-row, false);
+                        root.close();
+                    }
+                }
+                if one && go-text[1] != "": MenuLine {
+                    icon: "album";
+                    text: "Go to Album";
+                    hint: go-text[1];
+                                    clicked => {
+                        LibraryEdit.go-to(track-row, true);
+                        root.close();
+                    }
+                }
+                if one && LibraryEdit.has-lists: MenuLine {
+                    icon: "list";
+                    text: "Show in playlist";
+                    submenu: true;
+                    open: panel == 2;
+                    clicked => { panel-y += self.y; open-panel(2); }
+                }
         }
     }
     if panel == 2: ListPanel {
@@ -740,23 +863,6 @@ export component TrackMenu inherits PopupWindow {
                 entered => { panel-y = self.y; open-panel(1); }
                 clicked => { panel-y = self.y; open-panel(1); }
             }
-            if StoreUi.source == 0: MenuLine {
-                icon: "fix";
-                text: one ? "Fix Names…" : "Fix Names of " + count + " Tracks…";
-                entered => { panel = 0; }
-                clicked => {
-                    FixNamesUi.start(track-row, track-last);
-                    root.close();
-                }
-            }
-            if StoreUi.source == 0: MenuLine {
-                icon: "plus";
-                text: one ? "Add Tag" : "Add Tag to " + count + " Tracks";
-                submenu: true;
-                open: panel == 3;
-                entered => { panel-y = self.y; panel = 3; }
-                clicked => { panel-y = self.y; panel = 3; }
-            }
             if !LibraryEdit.has-lists && StoreUi.source == 0: MenuLine {
                 icon: "plus";
                 text: "Add to new crate";
@@ -772,15 +878,6 @@ export component TrackMenu inherits PopupWindow {
                 entered => { panel = 0; }
                 clicked => {
                     LibraryEdit.remove-from-list(track-row);
-                    root.close();
-                }
-            }
-            if LibraryEdit.any-played(track-row, track-last): MenuLine {
-                icon: "minus";
-                text: "Mark as Not Played";
-                entered => { panel = 0; }
-                clicked => {
-                    LibraryEdit.mark-not-played(track-row, track-last);
                     root.close();
                 }
             }
@@ -847,36 +944,6 @@ export component TrackMenu inherits PopupWindow {
                     root.close();
                 }
             }
-            MenuSeparator {}
-            // Going to what's around it.
-            if one && go-text[0] != "": MenuLine {
-                icon: "artist";
-                text: "Go to Artist";
-                hint: go-text[0];
-                entered => { panel = 0; }
-                clicked => {
-                    LibraryEdit.go-to(track-row, false);
-                    root.close();
-                }
-            }
-            if one && go-text[1] != "": MenuLine {
-                icon: "album";
-                text: "Go to Album";
-                hint: go-text[1];
-                entered => { panel = 0; }
-                clicked => {
-                    LibraryEdit.go-to(track-row, true);
-                    root.close();
-                }
-            }
-            if one && LibraryEdit.has-lists: MenuLine {
-                icon: "list";
-                text: "Show in playlist";
-                submenu: true;
-                open: panel == 2;
-                entered => { panel-y = self.y; open-panel(2); }
-                clicked => { panel-y = self.y; open-panel(2); }
-            }
             if one: MenuLine {
                 icon: "info";
                 text: "Show Info";
@@ -905,43 +972,6 @@ export component TrackMenu inherits PopupWindow {
                     root.close();
                 }
             }
-            MenuSeparator {}
-            // Analysis, and the stores.
-            MenuLine {
-                icon: "analyze";
-                text: count > 1 ? "Analyze " + count + " Tracks" : "Analyze Track";
-                entered => { panel = 0; }
-                clicked => {
-                    LibraryEdit.analyze(track-row, track-last);
-                    root.close();
-                }
-            }
-            MenuLine {
-                icon: "analyze";
-                text: "Save Smart Cues";
-                entered => { panel = 0; }
-                clicked => {
-                    SmartCuesUi.save-rows(track-row, track-last);
-                    root.close();
-                }
-            }
-            grid-line := MenuLine {
-                icon: "analyze";
-                text: "Grid";
-                submenu: true;
-                open: panel == 4;
-                entered => { panel = 4; }
-                clicked => { panel = 4; }
-            }
-            MenuLine {
-                icon: "stems";
-                text: "Prepare HQ Stems";
-                entered => { panel = 0; }
-                clicked => {
-                    LibraryEdit.prepare-hq-stems(track-row, track-last);
-                    root.close();
-                }
-            }
             if streamed && one: MenuLine {
                 icon: "link";
                 text: "Change Match…";
@@ -960,14 +990,31 @@ export component TrackMenu inherits PopupWindow {
                     root.close();
                 }
             }
-            if StoreUi.stores: MenuLine {
-                icon: "store";
-                text: "Find in stores";
-                entered => { panel = 0; }
-                clicked => {
-                    StoreUi.find(track-row);
-                    root.close();
-                }
+            MenuSeparator {}
+            // Less used: in the groups' side panels.
+            if StoreUi.source == 0 || LibraryEdit.any-played(track-row, track-last): MenuLine {
+                icon: "fix";
+                text: "Edit";
+                submenu: true;
+                open: panel == 5 || panel == 3;
+                entered => { panel-y = self.y; panel = 5; }
+                clicked => { panel-y = self.y; panel = 5; }
+            }
+            MenuLine {
+                icon: "analyze";
+                text: "Prepare";
+                submenu: true;
+                open: panel == 6 || panel == 4;
+                entered => { panel-y = self.y; panel = 6; }
+                clicked => { panel-y = self.y; panel = 6; }
+            }
+            if one && (go-text[0] != "" || go-text[1] != "" || LibraryEdit.has-lists): MenuLine {
+                icon: "forward";
+                text: "Go to";
+                submenu: true;
+                open: panel == 7 || panel == 2;
+                entered => { panel-y = self.y; open-panel(7); }
+                clicked => { panel-y = self.y; open-panel(7); }
             }
             if HealthUi.check >= 0 && HealthUi.check < HealthUi.cards.length: VerticalLayout {
                 spacing: 2px;
