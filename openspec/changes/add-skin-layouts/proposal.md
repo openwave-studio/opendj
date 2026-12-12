@@ -1,6 +1,6 @@
 # Proposal
 
-Planned for: **v1.x · after 1.0**. A user request, issue #1531, 2026-12-09 (bring a whole Mixxx skin's look over, not only its colours and art). Layer 4 of the skin format in add-skin-format's design; builds on add-skin-assets and grows out of add-layout-customization.
+Planned for: **v0.9.8** (moved from later releases 2026-12-12, as it shipped on main). A user request, issue #1531, 2026-12-09 (bring a whole Mixxx skin's look over, not only its colours and art). Layer 4 of the skin format in add-skin-format's design; builds on add-skin-assets and grows out of add-layout-customization.
 
 ## Why
 
