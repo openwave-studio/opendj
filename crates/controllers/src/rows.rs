@@ -6,7 +6,7 @@
 use std::collections::HashMap;
 use std::time::{Duration, Instant};
 
-use opendj_control::ControlRegistry;
+use opendj_control::{ControlHandle, ControlRegistry};
 use opendj_script::{level_control, query_control, run_control, Call, Error, Host, Kind, Script};
 
 use crate::mapping::{Input, Mapping, Options, Output, When, DOUBLE_PRESS, LONG_PRESS};
@@ -33,6 +33,8 @@ struct ScriptLight {
     level: bool,
     /// The note and value sent last.
     last: Option<(u8, u8)>,
+    /// A value light's message sent last.
+    last_value: Option<Vec<u8>>,
 }
 
 impl ScriptLight {
@@ -191,12 +193,13 @@ impl ScriptRows {
         let mut lights = Vec::new();
         outputs.retain(|o| match &o.script {
             // A bound light on a condition: lit here, as the condition says.
-            None if o.condition.is_some() => {
+            None if o.condition.is_some() || o.value.is_some() => {
                 lights.push(ScriptLight {
                     output: o.clone(),
                     level: false,
                     script: None,
                     last: None,
+                    last_value: None,
                 });
                 false
             }
@@ -210,6 +213,7 @@ impl ScriptRows {
                     level: script.as_ref().is_some_and(|s| s.is_level()),
                     script,
                     last: None,
+                    last_value: None,
                 });
                 false
             }
@@ -253,6 +257,11 @@ impl ScriptRows {
             Some(c) => holds(c, &self.vars, &self.mods.defs, registry),
             None => input.layer.is_empty() || self.layer_holds(&input.layer),
         }
+    }
+
+    /// Whether a version 2 condition holds now.
+    pub(crate) fn holds(&self, registry: &ControlRegistry, c: &opendj_mapping::Condition) -> bool {
+        holds(c, &self.vars, &self.mods.defs, registry)
     }
 
     /// Whether a row's layer holds now.
@@ -419,6 +428,7 @@ impl ScriptRows {
     pub(crate) fn poll(
         &mut self,
         registry: &ControlRegistry,
+        resolve: &dyn Fn(&str, &str) -> ControlHandle,
         now: Instant,
         sent: &mut Vec<Vec<u8>>,
     ) {
@@ -469,10 +479,29 @@ impl ScriptRows {
                 {
                     continue;
                 }
+                if let Some(v) = &o.value {
+                    let msg = v.message(o, 0.0, [0; 3]);
+                    if light.last_value.as_ref() != Some(&msg) {
+                        light.last_value = Some(msg.clone());
+                        sent.push(msg);
+                    }
+                    continue;
+                }
                 let off = (o.control, o.off);
                 if light.last != Some(off) {
                     light.last = Some(off);
                     sent.push(vec![o.status, off.0, off.1]);
+                }
+                continue;
+            }
+            if let Some(v) = &o.value {
+                // A value light: the control's value as brightness.
+                let c = resolve(&o.group, &o.key);
+                let page = crate::macros::color_of(registry, &c.key().group, &c.key().item);
+                let msg = v.message(o, c.get_parameter(), page);
+                if light.last_value.as_ref() != Some(&msg) {
+                    light.last_value = Some(msg.clone());
+                    sent.push(msg);
                 }
                 continue;
             }
@@ -491,7 +520,10 @@ impl ScriptRows {
                 }
                 (None, None) if o.condition.is_some() => {
                     // A bound light: on while the control is in range.
-                    let v = registry.get(&o.group, &o.key).map(|c| c.get());
+                    let v = match crate::macros::split(&o.key) {
+                        Some(_) => Some(resolve(&o.group, &o.key).get()),
+                        None => registry.get(&o.group, &o.key).map(|c| c.get()),
+                    };
                     let lit = v.is_some_and(|v| v >= o.min && v <= o.max);
                     let out = (o.control, if lit { o.on } else { o.off });
                     if light.last != Some(out) {
@@ -554,6 +586,7 @@ impl ScriptRows {
     pub(crate) fn resend(&mut self) {
         for l in &mut self.lights {
             l.last = None;
+            l.last_value = None;
         }
     }
 
@@ -615,6 +648,7 @@ mod tests {
             most_terms: false,
             on_connect: Vec::new(),
             on_disconnect: Vec::new(),
+            screens: Vec::new(),
         }
     }
 
@@ -673,7 +707,12 @@ mod tests {
             rows.handle(&reg, r, 0x80, 0x58, 0.0, soon);
         }
         rows.finish(0x80, 0x58, 0, soon);
-        rows.poll(&reg, t + Duration::from_secs(1), &mut Vec::new());
+        rows.poll(
+            &reg,
+            &|g, k| reg.free(g, k),
+            t + Duration::from_secs(1),
+            &mut Vec::new(),
+        );
         assert_eq!(reg.get("[Channel1]", "play").unwrap().get(), 1.0);
         assert_eq!(reg.get("[Channel1]", "sync_enabled").unwrap().get(), 0.0);
         // Held: the long row once it's due.
@@ -682,7 +721,12 @@ mod tests {
             rows.handle(&reg, r, 0x90, 0x58, 1.0, t2);
         }
         rows.finish(0x90, 0x58, 127, t2);
-        rows.poll(&reg, t2 + Duration::from_millis(600), &mut Vec::new());
+        rows.poll(
+            &reg,
+            &|g, k| reg.free(g, k),
+            t2 + Duration::from_millis(600),
+            &mut Vec::new(),
+        );
         assert_eq!(reg.get("[Channel1]", "sync_enabled").unwrap().get(), 1.0);
     }
 
@@ -788,12 +832,17 @@ mod tests {
         assert!(outputs.is_empty());
         let mut sent = Vec::new();
         let t = Instant::now();
-        rows.poll(&reg, t, &mut sent);
+        rows.poll(&reg, &|g, k| reg.free(g, k), t, &mut sent);
         // Unshifted: the bound light shows sync, which is off.
         assert_eq!(sent, [vec![0x90, 0x0B, 0x00]]);
         rows.modifier_message(&reg, 0x90, 0x3F, 127, t);
         sent.clear();
-        rows.poll(&reg, t + Duration::from_secs(1), &mut sent);
+        rows.poll(
+            &reg,
+            &|g, k| reg.free(g, k),
+            t + Duration::from_secs(1),
+            &mut sent,
+        );
         assert_eq!(sent, [vec![0x90, 0x0B, 0x7F]]);
     }
 
@@ -845,10 +894,15 @@ mod tests {
         assert!(outputs.is_empty());
         let mut sent = Vec::new();
         let t = Instant::now();
-        rows.poll(&reg, t, &mut sent);
+        rows.poll(&reg, &|g, k| reg.free(g, k), t, &mut sent);
         assert_eq!(sent, vec![vec![0xB0, 0x30, 51]]);
         reg.get("[Channel1]", "vu_meter").unwrap().set(0.9);
-        rows.poll(&reg, t + Duration::from_millis(50), &mut sent);
+        rows.poll(
+            &reg,
+            &|g, k| reg.free(g, k),
+            t + Duration::from_millis(50),
+            &mut sent,
+        );
         assert_eq!(sent.last(), Some(&vec![0xB0, 0x30, 0]));
     }
 }

@@ -15,7 +15,7 @@ use serde_json::Value;
 
 use crate::probe::message_key;
 
-const LAYOUTS: [&str; 114] = [
+const LAYOUTS: [&str; 116] = [
     include_str!("../layouts/flx4.json"),
     include_str!("../layouts/ddj-flx6.json"),
     include_str!("../layouts/ddj-flx10.json"),
@@ -79,6 +79,8 @@ const LAYOUTS: [&str; 114] = [
     include_str!("../layouts/reloop-jockey-3-me.json"),
     include_str!("../layouts/xone-k2.json"),
     include_str!("../layouts/twister.json"),
+    include_str!("../layouts/novation-launch-control-xl-3.json"),
+    include_str!("../layouts/novation-launchpad-x.json"),
     include_str!("../layouts/numark-v7.json"),
     include_str!("../layouts/numark-ns4fx.json"),
     include_str!("../layouts/numark-dj2go2-touch.json"),

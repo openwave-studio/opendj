@@ -178,6 +178,9 @@ pub struct Row {
     pub speed: Option<f64>,
     #[serde(default, skip_serializing_if = "is_false")]
     pub steps: bool,
+    /// For encoders: while this condition holds, moves are a tenth as big.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub fine: Option<String>,
     #[serde(default, skip_serializing_if = "is_false")]
     pub by_position: bool,
     #[serde(default, skip_serializing_if = "is_false")]
@@ -233,6 +236,27 @@ pub struct Light {
     pub original: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub note: Option<String>,
+    /// On a `screen` control: `"touched"` (the name and value of the
+    /// parameter last moved) or fixed words.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub text: Option<String>,
+    /// With `text: "touched"`: while a knob or fader that picks up hasn't
+    /// caught its parameter, the value reads "Raise to 64%" or "Lower to".
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub pickup: bool,
+    /// How long touched text stays, in milliseconds (1500).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub hold_ms: Option<u64>,
+    /// The words shown once the touched text has gone.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub resting: Option<String>,
+    /// `"value"`: the light shows the bound control's value as brightness.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub show: Option<String>,
+    /// With `show: value`: `#RRGGBB`, `page` (the macro page's colour) or a
+    /// colour of the light's palette.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub color: Option<String>,
     #[serde(flatten)]
     pub extra: BTreeMap<String, Value>,
 }
@@ -296,7 +320,7 @@ impl Light {
     }
 
     pub fn has_source(&self) -> bool {
-        self.bind.is_some() || self.js.is_some() || self.script.is_some()
+        self.bind.is_some() || self.js.is_some() || self.script.is_some() || self.text.is_some()
     }
 }
 
