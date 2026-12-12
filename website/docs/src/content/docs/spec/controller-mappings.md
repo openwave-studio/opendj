@@ -3,7 +3,7 @@ title: openDJ Controller Mapping spec
 description: An open format for DJ controller mappings, version 2.
 ---
 
-**Version 2.0 draft** · Licence: [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) (the text and the schemas; any app, open or closed, may use them) · Schemas: [`device.json`](https://opendj.app/schema/controller-mapping/2/device.json), [`mapping.json`](https://opendj.app/schema/controller-mapping/2/mapping.json) · [Examples](https://github.com/openwave-studio/opendj/tree/main/website/schema/controller-mapping/2/examples)
+**Version 2.0** · Licence: [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) (the text and the schemas; any app, open or closed, may use them) · Schemas: [`device.json`](https://opendj.app/schema/controller-mapping/2/device.json), [`mapping.json`](https://opendj.app/schema/controller-mapping/2/mapping.json) · [Examples](https://github.com/openwave-studio/opendj/tree/main/website/schema/controller-mapping/2/examples)
 
 This spec describes how a DJ controller's mapping is written down: what the
 controller has, what each of its controls does, and the DJ's own changes. It
@@ -330,6 +330,7 @@ and `opendj mapping validate` checks a file from the command line.
 
 | Version | Date | What changed |
 | --- | --- | --- |
+| 2.0 | 2026-12-12 | Published as a standard: every mapping bundled with openDJ uses it. |
 | 2.0 draft | 2026-12-12 | A device control's `encoding` (`rel64`, `twos`, `signbit`) sets how its encoder rows read clicks; screens' `show` message; `"options": ["button"]` on script rows. |
 | 2.0 draft | 2026-12-12 | `[InstrumentN],macro1..32` follow the instrument's macro page; lights with `show: value` and `color` (`page`); rgb light `message`; rows with `fine`. |
 | 2.0 draft | 2026-12-12 | Screen controls (`text`, `fields`, `targets`, `length`) and lights with `text`: the parameter touched, pickup hints, fixed words. |
