@@ -118,6 +118,8 @@ fn compute_value(options: Options, prev: f64, value: f64) -> f64 {
             v -= 128.0;
         }
         prev + v
+    } else if options.has(Options::REL64) || options.has(Options::SIGNBIT) {
+        (prev + clicks(options, v)).clamp(0.0, 127.0)
     } else if options.has(Options::SELECT_KNOB) {
         if v >= 64.0 {
             v - 128.0
@@ -160,8 +162,29 @@ fn is_absolute(options: Options) -> bool {
         | Options::HERC_JOG
         | Options::HERC_JOG_FAST
         | Options::SPREAD64
-        | Options::SELECT_KNOB;
+        | Options::SELECT_KNOB
+        | Options::REL64
+        | Options::SIGNBIT;
     !options.has(RELATIVE)
+}
+
+/// A relative encoder's clicks in a message's value, by its encoding:
+/// 64 + clicks (`rel64`), bit 6 for left (`signbit`), else two's
+/// complement (127 a click left).
+fn clicks(options: Options, value: f64) -> f64 {
+    if options.has(Options::REL64) {
+        value - 64.0
+    } else if options.has(Options::SIGNBIT) {
+        if value >= 64.0 {
+            -(value - 64.0)
+        } else {
+            value
+        }
+    } else if value >= 64.0 {
+        value - 128.0
+    } else {
+        value
+    }
 }
 
 /// `getParameterForMidi` of a potmeter, for soft takeover.
@@ -537,12 +560,8 @@ impl Controller {
             let v = if opcode == 0xE0 {
                 (((value as u32) << 7) | control as u32) as f64 / 16383.0
             } else if input.options.has(Options::SELECT_KNOB) {
-                // A relative encoder's clicks, 127 being one to the left.
-                let clicks = if value >= 64 {
-                    value as f64 - 128.0
-                } else {
-                    value as f64
-                };
+                // A relative encoder's clicks.
+                let clicks = clicks(input.options, value as f64);
                 if fine_now {
                     clicks * FINE
                 } else {

@@ -1,12 +1,15 @@
 //! Macro controls: `[InstrumentN],macro1..8` are the eight knobs of the
 //! page the instrument deck shows (`knob_page`), so a controller's knobs
-//! follow the Map Macros page. `macroK` is `parameter{page*8+K}`, and its
-//! name and value text are that parameter's.
+//! follow the Map Macros page; `macro9..16` are the next page's, and so on.
+//! `macroK` is `parameter{page*8+K}`, and its name and value text are that
+//! parameter's.
 
 use opendj_control::ControlRegistry;
 
 /// Knobs on a macro page.
 pub const PER_PAGE: usize = 8;
+/// The most macro knobs (an instrument's parameters).
+pub const MOST: usize = 32;
 
 /// The colour of each macro page, in turn (page 1 Electric Lilac), for a
 /// controller's `color: page` lights.
@@ -26,7 +29,7 @@ pub fn split(key: &str) -> Option<(usize, &str)> {
     let rest = key.strip_prefix("macro")?;
     let digits = rest.chars().take_while(char::is_ascii_digit).count();
     let k: usize = rest[..digits].parse().ok()?;
-    (1..=PER_PAGE).contains(&k).then_some((k, &rest[digits..]))
+    (1..=MOST).contains(&k).then_some((k, &rest[digits..]))
 }
 
 fn is_instrument(group: &str) -> bool {
@@ -59,6 +62,19 @@ pub fn page_color(registry: &ControlRegistry, group: &str) -> [u8; 3] {
     PAGE_COLORS[page(registry, group) % PAGE_COLORS.len()]
 }
 
+/// The colour of the page an instrument control sits on: `parameterN`'s
+/// page, else the page the instrument shows.
+pub fn color_of(registry: &ControlRegistry, group: &str, key: &str) -> [u8; 3] {
+    match key
+        .strip_prefix("parameter")
+        .and_then(|n| n.parse::<usize>().ok())
+        .filter(|n| *n >= 1)
+    {
+        Some(n) => PAGE_COLORS[((n - 1) / PER_PAGE) % PAGE_COLORS.len()],
+        None => page_color(registry, group),
+    }
+}
+
 /// The pages every instrument shows: a change moves the macro controls.
 pub fn pages(registry: &ControlRegistry) -> Vec<usize> {
     (1..=8)
@@ -86,7 +102,12 @@ mod tests {
             key(&reg, "[Instrument1]", "macro8_name").unwrap(),
             "parameter24_name"
         );
-        assert_eq!(key(&reg, "[Instrument1]", "macro9"), None);
+        assert_eq!(key(&reg, "[Instrument1]", "macro9").unwrap(), "parameter25");
+        assert_eq!(key(&reg, "[Instrument1]", "macro33"), None);
+        assert_eq!(
+            color_of(&reg, "[Instrument1]", "parameter25"),
+            PAGE_COLORS[3]
+        );
         assert_eq!(key(&reg, "[Channel1]", "macro1"), None);
         assert_eq!(page_color(&reg, "[Instrument1]"), PAGE_COLORS[2]);
         assert_eq!(pages(&reg), vec![2]);

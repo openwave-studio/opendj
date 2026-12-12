@@ -397,6 +397,15 @@ impl Ctx<'_> {
         v.entry("midi").or_insert(json!(midi.to_string()));
         if let Some(c) = &row.control {
             v.entry("name").or_insert(json!(c));
+            // How the encoder counts clicks, for the runtime.
+            let enc = self
+                .device
+                .and_then(|d| d.controls.get(c))
+                .and_then(|c| c.encoding.as_deref())
+                .filter(|e| *e != "absolute");
+            if let (true, Some(e)) = (self.runtime, enc) {
+                v.insert("encoding".into(), json!(e));
+            }
         }
         let mut problem = None;
         if let (true, Some(text)) = (self.runtime, &row.condition) {
@@ -410,7 +419,8 @@ impl Ctx<'_> {
                 Err(why) => problem = Some(format!("if '{text}' uses {why}")),
             }
         }
-        if let Some(s) = &row.script {
+        // The app reads `{name}` itself; a version 1 file can't.
+        if let (false, Some(s)) = (self.runtime, &row.script) {
             if self
                 .m
                 .modifiers
@@ -457,7 +467,7 @@ impl Ctx<'_> {
         let mut v = Map::new();
         v.insert("name".into(), json!(name));
         v.insert("template".into(), json!(template));
-        for key in ["fields", "targets", "length"] {
+        for key in ["fields", "targets", "length", "show"] {
             if let Some(x) = c.extra.get(key) {
                 v.insert(key.into(), x.clone());
             }

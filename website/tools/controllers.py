@@ -200,6 +200,12 @@ def parse_description(text):
     return name, shift, action
 
 
+
+def is_macro(group, key):
+    """`[InstrumentN],macroK`: a knob of the instrument's macro pages, which
+    the controller resolves to a parameter (not an engine control)."""
+    return bool(re.fullmatch(r"\[Instrument\d+\]", group) and re.fullmatch(r"macro\d+", key))
+
 class Mapping:
     def __init__(self, path, supported):
         self.path = path
@@ -296,7 +302,7 @@ class Mapping:
             self.scripted += scripted
             if not scripted and supported is not None:
                 self.mapped += 1
-                if f"{group},{key}" not in supported:
+                if f"{group},{key}" not in supported and not is_macro(group, key):
                     self.missing += 1
                     unsupported = True
             desc = (row.get("description") or "").strip()

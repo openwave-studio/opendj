@@ -196,6 +196,18 @@ pub fn device(d: &Device) -> Vec<Issue> {
                 ),
             }
         }
+        if let Some(t) = c.extra.get("show") {
+            let ok = t.as_str().is_some_and(|t| {
+                t.split_whitespace()
+                    .all(|w| w == "{target}" || (w.len() == 2 && u8::from_str_radix(w, 16).is_ok()))
+            });
+            if !ok {
+                o.err(
+                    format!("{p}/show"),
+                    "must be hex bytes and optionally {target}",
+                );
+            }
+        }
         let output_only = c.kind == "meter" || c.kind == "screen";
         if c.midi.is_none() && c.hid.is_none() && !output_only {
             o.err(&p, "has neither midi nor hid");

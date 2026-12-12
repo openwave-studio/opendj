@@ -360,6 +360,10 @@ impl Row {
         } else if let Some(Value::String(f)) = o.remove("js") {
             Action::Js { function: f, group }
         } else if let Some(Value::String(s)) = o.remove("script") {
+            // A script row's options (`button`) stay with it.
+            if !options.is_empty() {
+                o.insert("options".into(), json!(options));
+            }
             Action::Script(s)
         } else {
             Action::Nothing
@@ -1393,6 +1397,13 @@ impl OpenDjMapping {
         for row in rows.iter().filter(|r| !r.off && !r.remove) {
             let layer = row.layer_conditions();
             let (condition, terms) = self.condition(v2, &row.layer, &layers);
+            // The device control's encoding, for an encoder's rows.
+            let encoding = match row.extra.get("encoding").and_then(Value::as_str) {
+                Some("rel64") => Options::REL64,
+                Some("signbit") => Options::SIGNBIT,
+                Some("twos") => Options::DIFF,
+                _ => 0,
+            };
             let fine = row
                 .extra
                 .get("fine")
@@ -1424,6 +1435,9 @@ impl OpenDjMapping {
                         continue;
                     };
                     let mut bits = Options::from_names(options.iter().map(String::as_str)).bits();
+                    if bits & RELATIVE_OPTIONS == 0 {
+                        bits |= encoding;
+                    }
                     if row.takeover.as_deref() == Some("pickup") {
                         bits |= Options::SOFT_TAKEOVER;
                     }
@@ -1489,7 +1503,16 @@ impl OpenDjMapping {
                     let input = Input {
                         action: Some(line.clone()),
                         options: if row.steps {
-                            Options::new(Options::SELECT_KNOB)
+                            Options::new(Options::SELECT_KNOB | encoding)
+                        } else if row
+                            .extra
+                            .get("options")
+                            .and_then(Value::as_array)
+                            .is_some_and(|o| o.iter().any(|v| v == "button"))
+                        {
+                            // A button sending CCs: presses and releases,
+                            // not every value.
+                            Options::new(Options::BUTTON)
                         } else {
                             Options::default()
                         },
@@ -1617,6 +1640,18 @@ impl OpenDjMapping {
         (self.rows.len() + self.lights.len() - off, off)
     }
 }
+
+/// Options that say how a relative control's messages read.
+const RELATIVE_OPTIONS: u32 = Options::ROT64
+    | Options::ROT64_INV
+    | Options::ROT64_FAST
+    | Options::DIFF
+    | Options::SPREAD64
+    | Options::SELECT_KNOB
+    | Options::HERC_JOG
+    | Options::HERC_JOG_FAST
+    | Options::REL64
+    | Options::SIGNBIT;
 
 fn push(m: &mut Mapping, key: (u8, u8), input: Input) {
     m.inputs.entry(key).or_default().push(input);

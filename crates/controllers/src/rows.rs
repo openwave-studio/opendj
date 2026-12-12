@@ -497,7 +497,7 @@ impl ScriptRows {
             if let Some(v) = &o.value {
                 // A value light: the control's value as brightness.
                 let c = resolve(&o.group, &o.key);
-                let page = crate::macros::page_color(registry, &c.key().group);
+                let page = crate::macros::color_of(registry, &c.key().group, &c.key().item);
                 let msg = v.message(o, c.get_parameter(), page);
                 if light.last_value.as_ref() != Some(&msg) {
                     light.last_value = Some(msg.clone());

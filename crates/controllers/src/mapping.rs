@@ -49,6 +49,10 @@ impl Options {
     pub const SCRIPT: u32 = 1 << 12;
     pub const FOURTEEN_BIT_MSB: u32 = 1 << 13;
     pub const FOURTEEN_BIT_LSB: u32 = 1 << 14;
+    /// An encoder sending 64 + clicks (65 a click right, 63 a click left).
+    pub const REL64: u32 = 1 << 15;
+    /// An encoder sending clicks with bit 6 for left (65 a click left).
+    pub const SIGNBIT: u32 = 1 << 16;
 
     pub fn has(self, flag: u32) -> bool {
         self.0 & flag != 0
@@ -75,6 +79,9 @@ impl Options {
             "script-binding" => Self::SCRIPT,
             "fourteen-bit-msb" => Self::FOURTEEN_BIT_MSB,
             "fourteen-bit-lsb" => Self::FOURTEEN_BIT_LSB,
+            // Version 2 encodings (not Mixxx options).
+            "rel64" => Self::REL64,
+            "signbit" => Self::SIGNBIT,
             // "normal" means no options.
             _ => 0,
         }

@@ -14,9 +14,10 @@
 - [x] 2.3 Value lights in a colour or the macro page's colour
 - [x] 2.4 `[InstrumentN],macro1..8` following the Map Macros page (names from the parameter, page colour); `fine` encoder moves
 - [ ] 2.5 Plugin value text, stepped parameters (4 clicks a step) and page names for macro knobs, from the plugin host
-- [ ] 2.6 A device control's `encoding` sets how its encoder rows read clicks
+- [x] 2.6 A device control's `encoding` sets how its encoder rows read clicks
 
 ## 3. Mappings
 
-- [ ] 3.1 Novation Launchpad X device file and mapping (Programmer mode), checked on hardware
-- [ ] 3.2 Novation Launch Control XL 3 device file and mapping (DAW mode), Beta until someone tries it
+- [x] 3.1 Novation Launchpad X device file and mapping (Programmer mode), Beta
+- [x] 3.2 Novation Launch Control XL 3 device file and mapping (DAW mode), Beta until someone tries it
+- [ ] 3.3 Launchpad X checked on hardware, then Supported

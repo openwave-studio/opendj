@@ -31,6 +31,8 @@ pub struct Screen {
     fields: HashMap<String, u8>,
     targets: HashMap<String, u8>,
     length: Option<usize>,
+    /// Sent after a target's text changes, to show it (`{target}` filled).
+    show: Vec<Part>,
     /// `touched`, or words to show.
     pub text: String,
     pub pickup: bool,
@@ -43,16 +45,21 @@ pub struct Screen {
 impl Screen {
     /// From the runtime form `for_runtime` writes (`screens` entries).
     pub fn from_json(v: &Value) -> Option<Self> {
-        let template = v["template"]
-            .as_str()?
-            .split_whitespace()
-            .map(|w| match w {
-                "{target}" => Some(Part::Target),
-                "{field}" => Some(Part::Field),
-                "{text}" => Some(Part::Text),
-                _ => u8::from_str_radix(w, 16).ok().map(Part::Byte),
-            })
-            .collect::<Option<Vec<_>>>()?;
+        let parts = |t: &str| {
+            t.split_whitespace()
+                .map(|w| match w {
+                    "{target}" => Some(Part::Target),
+                    "{field}" => Some(Part::Field),
+                    "{text}" => Some(Part::Text),
+                    _ => u8::from_str_radix(w, 16).ok().map(Part::Byte),
+                })
+                .collect::<Option<Vec<_>>>()
+        };
+        let template = parts(v["template"].as_str()?)?;
+        let show = match v["show"].as_str() {
+            Some(t) => parts(t)?,
+            None => Vec::new(),
+        };
         let numbers = |key: &str| -> HashMap<String, u8> {
             v[key]
                 .as_object()
@@ -68,6 +75,7 @@ impl Screen {
             fields: numbers("fields"),
             targets: numbers("targets"),
             length: v["length"].as_u64().map(|n| n as usize),
+            show,
             text: v["text"].as_str()?.to_string(),
             pickup: v["pickup"].as_bool().unwrap_or(false),
             hold: Duration::from_millis(v["hold_ms"].as_u64().unwrap_or(1500)),
@@ -128,6 +136,18 @@ impl Screen {
                 out.push(self.message(target, field, &text));
                 self.sent.insert((target, field), text);
             }
+        }
+        if !out.is_empty() && !self.show.is_empty() {
+            out.push(
+                self.show
+                    .iter()
+                    .map(|p| match p {
+                        Part::Target => target.unwrap_or(0),
+                        Part::Byte(b) => *b,
+                        _ => 0,
+                    })
+                    .collect(),
+            );
         }
         out
     }
@@ -217,15 +237,34 @@ mod tests {
     use super::*;
     use serde_json::json;
 
-    fn lcxl3() -> Screen {
-        Screen::from_json(&json!({
+    fn lcxl3_json() -> Value {
+        json!({
             "template": "F0 00 20 29 02 15 06 {target} {field} {text} F7",
             "fields": { "title": 0, "value": 1 },
             "targets": { "flash": "36", "resting": "35" },
             "length": 9,
             "text": "touched", "pickup": true, "resting": "Deck 1"
-        }))
-        .unwrap()
+        })
+    }
+
+    fn lcxl3() -> Screen {
+        Screen::from_json(&lcxl3_json()).unwrap()
+    }
+
+    #[test]
+    fn a_show_message_follows_new_text() {
+        let mut v = serde_json::to_value(lcxl3_json()).unwrap();
+        v["show"] = json!("F0 00 20 29 02 15 04 {target} 7F F7");
+        let mut s = Screen::from_json(&v).unwrap();
+        let now = Instant::now();
+        let shown = s.shown(Some(("Cutoff", "64%", now)), None, now).unwrap();
+        let out = s.update(&shown);
+        assert_eq!(out.len(), 3);
+        assert_eq!(
+            out[2],
+            [0xF0, 0x00, 0x20, 0x29, 0x02, 0x15, 0x04, 0x36, 0x7F, 0xF7]
+        );
+        assert!(s.update(&shown).is_empty());
     }
 
     #[test]
