@@ -229,7 +229,9 @@ pub fn read(xml: &str) -> Result<Mapping, String> {
             m.lights.push(Light {
                 midi: Some(Midi::new(status as u8, number as u8).to_string()),
                 bind: Some(format!("{group},{key}")),
-                min: text(o, "minimum").as_deref().and_then(real),
+                // Mixxx lights from 0 when a file gives no minimum; the
+                // format's own default is 0.5.
+                min: text(o, "minimum").as_deref().and_then(real).or(Some(0.0)),
                 max: text(o, "maximum").as_deref().and_then(real),
                 on_value: text(o, "on").as_deref().and_then(int).map(|v| v as u8),
                 off_value: text(o, "off").as_deref().and_then(int).map(|v| v as u8),
@@ -454,9 +456,11 @@ pub fn write(m: &Mapping, device: Option<&Device>) -> (String, Vec<String>) {
         if let Some(v) = l.off_value {
             x += &format!("                <off>0x{v:02X}</off>\n");
         }
-        if let Some(v) = l.min {
-            x += &format!("                <minimum>{v}</minimum>\n");
-        }
+        // Always written: Mixxx's default (0) isn't the format's (0.5).
+        x += &format!(
+            "                <minimum>{}</minimum>\n",
+            l.min.unwrap_or(0.5)
+        );
         if let Some(v) = l.max {
             x += &format!("                <maximum>{v}</maximum>\n");
         }
@@ -508,6 +512,18 @@ mod tests {
             .as_str()
             .unwrap()
             .contains("Jog speed"));
+    }
+
+    #[test]
+    fn a_light_without_minimum_lights_from_zero_as_in_mixxx() {
+        let xml = SAMPLE.replace("<minimum>0.5</minimum>", "<maximum>0.09</maximum>");
+        let m = read(&xml).unwrap();
+        assert_eq!(m.lights[0].min, Some(0.0));
+        // And back: a light with the format's default keeps it in Mixxx.
+        let mut m = m;
+        m.lights[0].min = None;
+        let (xml, _) = write(&m, None);
+        assert!(xml.contains("<minimum>0.5</minimum>"), "{xml}");
     }
 
     #[test]

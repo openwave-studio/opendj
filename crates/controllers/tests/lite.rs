@@ -340,11 +340,11 @@ fn lite_ddj_flx4() {
 /// openDJ's own must be on Lite's list, so a new one isn't forgotten.
 const LEFT_OUT: [(&str, &str); 14] = [
     (
-        "Akai APC Key 25 mk2.midi.xml",
+        "Akai APC Key 25 mk2.opendj-mapping",
         "plays the instrument deck, which Lite hides",
     ),
     (
-        "Akai APC mini mk2.midi.xml",
+        "Akai APC mini mk2.opendj-mapping",
         "plays the instrument deck, which Lite hides",
     ),
     (
