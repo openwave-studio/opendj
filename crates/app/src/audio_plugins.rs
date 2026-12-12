@@ -1335,8 +1335,8 @@ mod tests {
         let (previous, following) = neighbours(2);
         assert_eq!(previous.len(), AVAILABLE_EFFECTS.len() + 2);
         // Echo (1) is first in the list: its neighbour back is the last
-        // plugin, and Echo Out (9) comes next.
-        assert_eq!(following[0], 9);
+        // plugin, and Echo Down (33) comes next.
+        assert_eq!(following[0], 33);
         let last_plugin = AVAILABLE_EFFECTS.len() + 2;
         assert_eq!(previous[0], last_plugin as i32);
         // The last plugin wraps round to Echo.
