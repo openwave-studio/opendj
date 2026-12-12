@@ -917,6 +917,14 @@ export global InstrumentsUi {
         if item < 0 {
             return;
         }
+        // With the Session running, an instrument plugin (or a preset of
+        // one) comes in as a new Session track the deck shows.
+        if SessionUi.open && ((item >= 200000 && item < 300000) || (item >= 500000 && item < 600000)) {
+            if SessionUi.drop-on-deck(deck, item) {
+                played(item);
+                return;
+            }
+        }
         if item >= 100000 && item < 200000 {
             // The deck keeps the kit it last had; KIT on the deck changes it.
             Controls.set-value(Controls.resolve("[Groove" + (deck + 1) + "]", "enabled"), 1);

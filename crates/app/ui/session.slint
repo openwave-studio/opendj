@@ -200,6 +200,10 @@ export global SessionUi {
     // Puts item `item` (see track-item) on track `track`: an instrument
     // takes the place of the track's, an effect goes at the chain's end.
     callback drop-device(track: int, item: int);
+    // An instrument dropped on deck `deck` from the Jam tree (see
+    // InstrumentsUi.item): a new MIDI track with it, shown on that deck.
+    // False when the Session can't take it (the deck loads it as before).
+    callback drop-on-deck(deck: int, item: int) -> bool;
     // What dragging track `track` by its header carries (onto a deck).
     pure callback track-payload(track: int) -> data-transfer;
     // What dragging Main by its header carries: the whole Session.

@@ -19,7 +19,7 @@
 - [x] 2.7 A Session track on its own on a deck shows the instrument deck's own face for the track's instrument: its name and OPEN on the title, the scope, its knobs page by page and the octave (the face's `[SessionDeckN]` controls kept in step with the track)
 - [x] 2.8 The face's SCALE, CHORD and ARP tiles drive the parts and settings of the track's Scale · Chord · Arp rack (put before the instrument the first time a tile turns on), and show the rack's parts turned on or off elsewhere
 - [ ] 2.9 The face's preset box lists and loads the track instrument's presets
-- [ ] 2.10 An instrument dropped from the Jam tree on a deck comes in as a new Session MIDI track that deck shows
+- [x] 2.10 An instrument dropped from the Jam tree on a deck comes in as a new Session MIDI track that deck shows
 
 ## 3. Wording
 

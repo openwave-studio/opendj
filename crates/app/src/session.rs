@@ -330,6 +330,13 @@ pub fn install(app: &AppWindow, engine: Rc<AudioEngine>, registry: Arc<ControlRe
             }
         })
     });
+    let weak = app.as_weak();
+    ui.on_drop_on_deck(move |deck, item| {
+        let Some(app) = weak.upgrade() else {
+            return false;
+        };
+        drop_on_deck(&app, deck, item)
+    });
     ui.on_set_return_volume(|bus, position| {
         with_running(|r| r.return_strip(bus, |l| l.volume = position.clamp(0.0, 1.0)))
     });
@@ -936,6 +943,43 @@ fn track_action(app: &AppWindow, track: i32, action: &str) {
     if let Some(p) = pick {
         ui.set_focus_track(p as i32);
     }
+}
+
+/// An instrument (a plug-in, or a plug-in's preset) dragged from the Jam
+/// tree onto deck `deck`: it comes in as a new MIDI track at the Session's
+/// end, named after it, which the deck then plays on its own (the track the
+/// deck played before goes back to the Session only). False when the
+/// Session isn't running or the item isn't one a track takes; the deck then
+/// loads it the old way.
+fn drop_on_deck(app: &AppWindow, deck: i32, item: i32) -> bool {
+    let Ok(d) = usize::try_from(deck) else {
+        return false;
+    };
+    let Some(device) = crate::instruments::track_device(item) else {
+        return false;
+    };
+    if !opendj_studio_engine::control::is_instrument(&device) {
+        return false;
+    }
+    let mut pick = None;
+    with_running(|r| {
+        let mut track = new_track(false);
+        track.name = device.name.clone();
+        let Some(t) = r.add(r.tracks, track, Vec::new()) else {
+            return;
+        };
+        // It starts in its helper; the track's mark shows it loading.
+        r.plugins.drop_new(t, None, device);
+        r.checked = 0;
+        r.decks.show(t, d);
+        r.controls.select_track(t);
+        r.controls.bump();
+        pick = Some(t);
+    });
+    if let Some(t) = pick {
+        app.global::<SessionUi>().set_focus_track(t as i32);
+    }
+    pick.is_some()
 }
 
 /// Asks for a Live set and opens it.
