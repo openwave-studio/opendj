@@ -1,6 +1,6 @@
 // Library menus: menu rows and backgrounds, stage lines, the match menu,
 // the list and tag panels, and the track menu.
-import { LineEdit } from "line_edit.slint";
+import { LineEdit, FieldInput } from "line_edit.slint";
 import { ScrollView } from "scroll.slint";
 import { Theme } from "theme.slint";
 import { SmartCuesUi } from "deck_state.slint";
@@ -275,20 +275,20 @@ export component ListPanel inherits Rectangle {
         padding: 6px;
         spacing: 2px;
         Rectangle {
+            clip: true;
             height: mode == 1 ? 32px : 0px;
             visible: mode == 1;
             border-radius: Theme.corner(4px);
             background: Theme.n-2c2c30;
             MenuIcon { x: 9px; icon: "search"; color: Theme.text-dim; }
-            find-edit := TextInput {
-                x: 32px;
-                width: parent.width - 40px;
+            find-edit := FieldInput {
+                inset: 32px;
+                room: parent.width - 40px;
                 height: parent.height;
                 text <=> root.find;
                 color: Theme.text;
                 font-size: 13px;
                 vertical-alignment: center;
-                single-line: true;
                 edited => { LibraryEdit.find-lists(self.text); }
                 accepted => {
                     if LibraryEdit.list-picks.length > 0 {
@@ -362,7 +362,24 @@ component TagPanel inherits Rectangle {
     in property <int> track-row;
     in property <int> track-last;
     property <string> find;
+    // The match Return or Tab adds: 0 the first, -1 the "New tag" line
+    // (what was typed). ↓ and ↑ move it.
+    property <int> pick: 0;
     callback done();
+    // Adds the picked match, or what was typed, then empties the box for
+    // the next tag; the panel stays open.
+    function add-picked() {
+        if pick >= 0 && pick < LibraryEdit.tag-picks.length {
+            LibraryEdit.add-tag(track-row, track-last, LibraryEdit.tag-picks[pick].id, LibraryEdit.tag-picks[pick].tag);
+        } else if find != "" {
+            LibraryEdit.add-tag(track-row, track-last, "tag1", find);
+        } else {
+            return;
+        }
+        find = "";
+        pick = 0;
+        LibraryEdit.find-tags("");
+    }
     init => {
         LibraryEdit.find-tags("");
         find-edit.focus();
@@ -372,27 +389,42 @@ component TagPanel inherits Rectangle {
         padding: 6px;
         spacing: 2px;
         Rectangle {
+            clip: true;
             height: 32px;
             border-radius: Theme.corner(4px);
             background: Theme.n-2c2c30;
             MenuIcon { x: 9px; icon: "search"; color: Theme.text-dim; }
-            find-edit := TextInput {
-                x: 32px;
-                width: parent.width - 40px;
+            find-edit := FieldInput {
+                inset: 32px;
+                room: parent.width - 40px;
                 height: parent.height;
                 text <=> root.find;
                 color: Theme.text;
                 font-size: 13px;
                 vertical-alignment: center;
-                single-line: true;
-                edited => { LibraryEdit.find-tags(self.text); }
-                accepted => {
-                    if LibraryEdit.tag-picks.length > 0 {
-                        LibraryEdit.add-tag(track-row, track-last, LibraryEdit.tag-picks[0].id, LibraryEdit.tag-picks[0].tag);
-                    } else if self.text != "" {
-                        LibraryEdit.add-tag(track-row, track-last, "tag1", self.text);
+                edited => {
+                    pick = 0;
+                    LibraryEdit.find-tags(self.text);
+                }
+                accepted => { add-picked(); }
+                key-pressed(e) => {
+                    if e.text == Key.DownArrow {
+                        pick = min(pick + 1, LibraryEdit.tag-picks.length - 1);
+                        return accept;
                     }
-                    root.done();
+                    if e.text == Key.UpArrow {
+                        pick = max(pick - 1, find == "" ? 0 : -1);
+                        return accept;
+                    }
+                    if e.text == Key.Tab {
+                        add-picked();
+                        return accept;
+                    }
+                    if e.text == Key.Escape {
+                        root.done();
+                        return accept;
+                    }
+                    reject
                 }
             }
             if root.find == "": Text {
@@ -406,6 +438,7 @@ component TagPanel inherits Rectangle {
         if root.find != "": MenuLine {
             icon: "plus";
             text: "New tag “" + root.find + "”";
+            open: pick < 0 || LibraryEdit.tag-picks.length == 0;
             clicked => {
                 LibraryEdit.add-tag(track-row, track-last, "tag1", root.find);
                 root.done();
@@ -423,9 +456,10 @@ component TagPanel inherits Rectangle {
             height: min(LibraryEdit.tag-picks.length * 28px, 10 * 28px);
             VerticalLayout {
                 spacing: 2px;
-                for t in LibraryEdit.tag-picks: MenuLine {
+                for t[i] in LibraryEdit.tag-picks: MenuLine {
                     text: t.tag;
                     hint: t.field;
+                    open: i == pick;
                     clicked => {
                         LibraryEdit.add-tag(track-row, track-last, t.id, t.tag);
                         root.done();
@@ -478,6 +512,9 @@ export component TrackMenu inherits PopupWindow {
     // window's height so the menu can move up to fit under the pointer.
     in property <length> anchor-y;
     property <length> menu-y: max(4px, min(anchor-y, root.height - col.preferred-height - 4px));
+    // The line whose side panel is open, from the top of the menu: the
+    // panel opens level with it, as menus do, moved up only to fit.
+    property <length> panel-y;
     width: menu-width + 6px + panel-width;
     close-policy: close-on-click-outside;
     // The room for the side panel, when it's shut, closes the menu as
@@ -485,7 +522,7 @@ export component TrackMenu inherits PopupWindow {
     TouchArea { clicked => { root.close(); } }
     if panel == 1: ListPanel {
         x: panel-left ? 0px : menu-width + 6px;
-        y: max(4px, min(menu-y, root.height - self.preferred-height - 4px));
+        y: max(4px, min(menu-y + panel-y - 6px, root.height - self.preferred-height - 4px));
         width: panel-width;
         height: self.preferred-height;
         mode: 1;
@@ -496,7 +533,7 @@ export component TrackMenu inherits PopupWindow {
     }
     if panel == 3: TagPanel {
         x: panel-left ? 0px : menu-width + 6px;
-        y: max(4px, min(menu-y, root.height - self.preferred-height - 4px));
+        y: max(4px, min(menu-y + panel-y - 6px, root.height - self.preferred-height - 4px));
         width: panel-width;
         height: self.preferred-height;
         track-row: track-row;
@@ -505,7 +542,7 @@ export component TrackMenu inherits PopupWindow {
     }
     if panel == 4: Rectangle {
         x: panel-left ? panel-width - self.width : menu-width + 6px;
-        y: max(4px, min(menu-y + grid-line.y - 6px, root.height - self.height - 4px));
+        y: max(4px, min(menu-y + panel-y - 6px, root.height - self.height - 4px));
         width: 180px;
         height: grid-col.preferred-height;
         MenuBackground {}
@@ -546,9 +583,132 @@ export component TrackMenu inherits PopupWindow {
             }
         }
     }
+    // The groups' side panels: Edit, Prepare, Go to. A line with a
+    // panel of its own (Add Tag, Grid, Show in playlist) opens it in
+    // their place.
+    if panel == 5: Rectangle {
+        x: panel-left ? panel-width - self.width : menu-width + 6px;
+        y: max(4px, min(menu-y + panel-y - 6px, root.height - self.height - 4px));
+        width: 230px;
+        height: p5-col.preferred-height;
+        MenuBackground {}
+        p5-col := VerticalLayout {
+            padding: 6px;
+            spacing: 2px;
+                if StoreUi.source == 0: MenuLine {
+                    icon: "plus";
+                    text: one ? "Add Tag" : "Add Tag to " + count + " Tracks";
+                    submenu: true;
+                    open: panel == 3;
+                    clicked => { panel-y += self.y; panel = 3; }
+                }
+                if StoreUi.source == 0: MenuLine {
+                    icon: "fix";
+                    text: one ? "Fix Names…" : "Fix Names of " + count + " Tracks…";
+                                    clicked => {
+                        FixNamesUi.start(track-row, track-last);
+                        root.close();
+                    }
+                }
+                if LibraryEdit.any-played(track-row, track-last): MenuLine {
+                    icon: "minus";
+                    text: "Mark as Not Played";
+                                    clicked => {
+                        LibraryEdit.mark-not-played(track-row, track-last);
+                        root.close();
+                    }
+                }
+        }
+    }
+    if panel == 6: Rectangle {
+        x: panel-left ? panel-width - self.width : menu-width + 6px;
+        y: max(4px, min(menu-y + panel-y - 6px, root.height - self.height - 4px));
+        width: 230px;
+        height: p6-col.preferred-height;
+        MenuBackground {}
+        p6-col := VerticalLayout {
+            padding: 6px;
+            spacing: 2px;
+                MenuLine {
+                    icon: "analyze";
+                    text: count > 1 ? "Analyze " + count + " Tracks" : "Analyze Track";
+                                    clicked => {
+                        LibraryEdit.analyze(track-row, track-last);
+                        root.close();
+                    }
+                }
+                MenuLine {
+                    icon: "analyze";
+                    text: "Save Smart Cues";
+                                    clicked => {
+                        SmartCuesUi.save-rows(track-row, track-last);
+                        root.close();
+                    }
+                }
+                MenuLine {
+                    icon: "analyze";
+                    text: "Grid";
+                    submenu: true;
+                    open: panel == 4;
+                    clicked => { panel-y += self.y; panel = 4; }
+                }
+                MenuLine {
+                    icon: "stems";
+                    text: "Prepare HQ Stems";
+                                    clicked => {
+                        LibraryEdit.prepare-hq-stems(track-row, track-last);
+                        root.close();
+                    }
+                }
+                if StoreUi.stores: MenuLine {
+                    icon: "store";
+                    text: "Find in stores";
+                                    clicked => {
+                        StoreUi.find(track-row);
+                        root.close();
+                    }
+                }
+        }
+    }
+    if panel == 7: Rectangle {
+        x: panel-left ? panel-width - self.width : menu-width + 6px;
+        y: max(4px, min(menu-y + panel-y - 6px, root.height - self.height - 4px));
+        width: 230px;
+        height: p7-col.preferred-height;
+        MenuBackground {}
+        p7-col := VerticalLayout {
+            padding: 6px;
+            spacing: 2px;
+                if one && go-text[0] != "": MenuLine {
+                    icon: "artist";
+                    text: "Go to Artist";
+                    hint: go-text[0];
+                                    clicked => {
+                        LibraryEdit.go-to(track-row, false);
+                        root.close();
+                    }
+                }
+                if one && go-text[1] != "": MenuLine {
+                    icon: "album";
+                    text: "Go to Album";
+                    hint: go-text[1];
+                                    clicked => {
+                        LibraryEdit.go-to(track-row, true);
+                        root.close();
+                    }
+                }
+                if one && LibraryEdit.has-lists: MenuLine {
+                    icon: "list";
+                    text: "Show in playlist";
+                    submenu: true;
+                    open: panel == 2;
+                    clicked => { panel-y += self.y; open-panel(2); }
+                }
+        }
+    }
     if panel == 2: ListPanel {
         x: panel-left ? 0px : menu-width + 6px;
-        y: max(4px, min(menu-y, root.height - self.preferred-height - 4px));
+        y: max(4px, min(menu-y + panel-y - 6px, root.height - self.preferred-height - 4px));
         width: panel-width;
         height: self.preferred-height;
         mode: 2;
@@ -590,6 +750,25 @@ export component TrackMenu inherits PopupWindow {
                         }
                     }
                 }
+                // No rating: shown only while there is one to take off.
+                if rating > 0: Rectangle {
+                    width: 22px;
+                    Rectangle {
+                        width: 14px;
+                        height: 14px;
+                        border-radius: Theme.corner(7px);
+                        border-width: 1px;
+                        border-color: rnone-ta.has-hover ? Theme.text : Theme.text-dim;
+                    }
+                    Text { text: "×"; color: rnone-ta.has-hover ? Theme.text : Theme.text-dim; font-size: 11px; }
+                    rnone-ta := TouchArea {
+                        clicked => {
+                            LibraryEdit.set-rating(track-row, 0);
+                            root.close();
+                        }
+                    }
+                }
+                Rectangle { horizontal-stretch: 1; }
             }
             // Red, orange, yellow, green, cyan, blue, purple, pink, as
             // color: searches name them; then none.
@@ -692,25 +871,8 @@ export component TrackMenu inherits PopupWindow {
                 text: "Add to playlist";
                 submenu: true;
                 open: panel == 1;
-                entered => { open-panel(1); }
-                clicked => { open-panel(1); }
-            }
-            if StoreUi.source == 0: MenuLine {
-                icon: "fix";
-                text: one ? "Fix Names…" : "Fix Names of " + count + " Tracks…";
-                entered => { panel = 0; }
-                clicked => {
-                    FixNamesUi.start(track-row, track-last);
-                    root.close();
-                }
-            }
-            if StoreUi.source == 0: MenuLine {
-                icon: "plus";
-                text: one ? "Add Tag" : "Add Tag to " + count + " Tracks";
-                submenu: true;
-                open: panel == 3;
-                entered => { panel = 3; }
-                clicked => { panel = 3; }
+                entered => { panel-y = self.y; open-panel(1); }
+                clicked => { panel-y = self.y; open-panel(1); }
             }
             if !LibraryEdit.has-lists && StoreUi.source == 0: MenuLine {
                 icon: "plus";
@@ -727,15 +889,6 @@ export component TrackMenu inherits PopupWindow {
                 entered => { panel = 0; }
                 clicked => {
                     LibraryEdit.remove-from-list(track-row);
-                    root.close();
-                }
-            }
-            if LibraryEdit.any-played(track-row, track-last): MenuLine {
-                icon: "minus";
-                text: "Mark as Not Played";
-                entered => { panel = 0; }
-                clicked => {
-                    LibraryEdit.mark-not-played(track-row, track-last);
                     root.close();
                 }
             }
@@ -802,36 +955,6 @@ export component TrackMenu inherits PopupWindow {
                     root.close();
                 }
             }
-            MenuSeparator {}
-            // Going to what's around it.
-            if one && go-text[0] != "": MenuLine {
-                icon: "artist";
-                text: "Go to Artist";
-                hint: go-text[0];
-                entered => { panel = 0; }
-                clicked => {
-                    LibraryEdit.go-to(track-row, false);
-                    root.close();
-                }
-            }
-            if one && go-text[1] != "": MenuLine {
-                icon: "album";
-                text: "Go to Album";
-                hint: go-text[1];
-                entered => { panel = 0; }
-                clicked => {
-                    LibraryEdit.go-to(track-row, true);
-                    root.close();
-                }
-            }
-            if one && LibraryEdit.has-lists: MenuLine {
-                icon: "list";
-                text: "Show in playlist";
-                submenu: true;
-                open: panel == 2;
-                entered => { open-panel(2); }
-                clicked => { open-panel(2); }
-            }
             if one: MenuLine {
                 icon: "info";
                 text: "Show Info";
@@ -860,43 +983,6 @@ export component TrackMenu inherits PopupWindow {
                     root.close();
                 }
             }
-            MenuSeparator {}
-            // Analysis, and the stores.
-            MenuLine {
-                icon: "analyze";
-                text: count > 1 ? "Analyze " + count + " Tracks" : "Analyze Track";
-                entered => { panel = 0; }
-                clicked => {
-                    LibraryEdit.analyze(track-row, track-last);
-                    root.close();
-                }
-            }
-            MenuLine {
-                icon: "analyze";
-                text: "Save Smart Cues";
-                entered => { panel = 0; }
-                clicked => {
-                    SmartCuesUi.save-rows(track-row, track-last);
-                    root.close();
-                }
-            }
-            grid-line := MenuLine {
-                icon: "analyze";
-                text: "Grid";
-                submenu: true;
-                open: panel == 4;
-                entered => { panel = 4; }
-                clicked => { panel = 4; }
-            }
-            MenuLine {
-                icon: "stems";
-                text: "Prepare HQ Stems";
-                entered => { panel = 0; }
-                clicked => {
-                    LibraryEdit.prepare-hq-stems(track-row, track-last);
-                    root.close();
-                }
-            }
             if streamed && one: MenuLine {
                 icon: "link";
                 text: "Change Match…";
@@ -915,14 +1001,31 @@ export component TrackMenu inherits PopupWindow {
                     root.close();
                 }
             }
-            if StoreUi.stores: MenuLine {
-                icon: "store";
-                text: "Find in stores";
-                entered => { panel = 0; }
-                clicked => {
-                    StoreUi.find(track-row);
-                    root.close();
-                }
+            MenuSeparator {}
+            // Less used: in the groups' side panels.
+            if StoreUi.source == 0 || LibraryEdit.any-played(track-row, track-last): MenuLine {
+                icon: "fix";
+                text: "Edit";
+                submenu: true;
+                open: panel == 5 || panel == 3;
+                entered => { panel-y = self.y; panel = 5; }
+                clicked => { panel-y = self.y; panel = 5; }
+            }
+            MenuLine {
+                icon: "analyze";
+                text: "Prepare";
+                submenu: true;
+                open: panel == 6 || panel == 4;
+                entered => { panel-y = self.y; panel = 6; }
+                clicked => { panel-y = self.y; panel = 6; }
+            }
+            if one && (go-text[0] != "" || go-text[1] != "" || LibraryEdit.has-lists): MenuLine {
+                icon: "forward";
+                text: "Go to";
+                submenu: true;
+                open: panel == 7 || panel == 2;
+                entered => { panel-y = self.y; open-panel(7); }
+                clicked => { panel-y = self.y; open-panel(7); }
             }
             if HealthUi.check >= 0 && HealthUi.check < HealthUi.cards.length: VerticalLayout {
                 spacing: 2px;

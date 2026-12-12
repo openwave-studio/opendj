@@ -158,8 +158,6 @@ enum Contents {
     List(Vec<usize>),
     /// A smart list: the tracks a search finds (see `opendj_library::query`).
     Query(String),
-    /// Tracks with this grouping.
-    Grouping(String),
     /// Tracks tagged with this word (a hashtag).
     Label(String),
     /// A folder shows everything in the lists below it.
@@ -1379,56 +1377,29 @@ fn pick(library_len: usize, seed: usize, count: usize) -> Vec<usize> {
         })
 }
 
-/// Lists of the library's groupings and tags: one per grouping and one per
-/// hashtag, each a smart list of the tracks that carry it.
+/// Lists of the library's imported tags: one per hashtag, each a smart
+/// list of the tracks that carry it.
 fn imported_tree(library: &[Arc<Track>]) -> Vec<Node> {
-    let mut groupings: Vec<&str> = Vec::new();
     let mut labels: HashMap<&str, usize> = HashMap::new();
     for t in library {
-        let g = t.info.grouping.as_str();
-        if !g.is_empty() && !groupings.contains(&g) {
-            groupings.push(g);
-        }
         for l in &t.info.tags {
             *labels.entry(l.name.as_str()).or_default() += 1;
         }
     }
-    if groupings.is_empty() && labels.is_empty() {
+    if labels.is_empty() {
         return Vec::new();
     }
-    // "11 YOGA" sorts after "3 JNY": by the leading number, then by name.
-    groupings.sort_by_key(|g| {
-        let n: u32 = g
-            .split_whitespace()
-            .next()
-            .and_then(|n| n.parse().ok())
-            .unwrap_or(u32::MAX);
-        (n, g.to_string())
-    });
     let mut labels: Vec<(&str, usize)> = labels.into_iter().collect();
     labels.sort_by(|a, b| b.1.cmp(&a.1).then(a.0.cmp(b.0)));
     let node = |name: String, depth, kind, contents| Node::new(name, depth, kind, contents);
-    let mut v = vec![node("Groupings and Tags".into(), 0, 1, Contents::Folder)];
-    if !groupings.is_empty() {
-        v.push(node("Groupings".into(), 1, 1, Contents::Folder));
-        v.extend(
-            groupings
-                .iter()
-                .map(|g| node(g.to_string(), 2, 3, Contents::Grouping(g.to_string()))),
-        );
-    }
-    if !labels.is_empty() {
-        v.push(node("Tags".into(), 1, 1, Contents::Folder));
-        v.extend(
-            labels
-                .iter()
-                .map(|(l, _)| node(l.to_string(), 2, 3, Contents::Label(l.to_string()))),
-        );
-    }
-    // Tags start folded: there can be many.
-    if let Some(tags) = v.iter_mut().find(|n| n.name == "Tags" && n.depth == 1) {
-        tags.expanded = false;
-    }
+    let mut v = vec![node("Tags".into(), 0, 1, Contents::Folder)];
+    v.extend(
+        labels
+            .iter()
+            .map(|(l, _)| node(l.to_string(), 1, 3, Contents::Label(l.to_string()))),
+    );
+    // Starts folded: there can be many.
+    v[0].expanded = false;
     v
 }
 

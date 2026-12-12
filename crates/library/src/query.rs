@@ -12,8 +12,8 @@
 //!   `genre:`, `comment:`, `grouping:`, `tag:` (every tag group), `key:`,
 //!   `location:`, `publisher:` (the record label), `composer:`, `remixer:`.
 //!   Each of the DJ's tag groups goes by its name (`mood:`, `tripstage:`
-//!   for "Trip Stage") or its place (`tag1:`, `tag2:`…), and grouping goes
-//!   by its own name too; see [`set_field_names`]. A tag group matches when
+//!   for "Trip Stage") or its place (`tag1:`, `tag2:`…); see
+//!   [`set_field_names`]. A tag group matches when
 //!   one of the track's tags in it does.
 //!   `field:=value` matches the whole field, `field:""` an empty one,
 //!   `field:^value` the start of it and `field:value$` the end.
@@ -104,12 +104,10 @@ enum TextField {
     UserTag(i64),
 }
 
-/// What the DJ calls the fields they fill in themselves: grouping (say
-/// "Trip Stage"), and their tag groups (say "Mood", "Instruments") in
-/// order.
+/// What the DJ calls the fields they fill in themselves: their tag groups
+/// (say "Mood", "Instruments") in order.
 #[derive(Clone, Debug, PartialEq)]
 pub struct FieldNames {
-    pub grouping: String,
     pub tags: Vec<TagGroup>,
     /// Goes up when tracks' tags changed outside the browser (Settings),
     /// so it reads them again.
@@ -137,7 +135,6 @@ impl Default for FieldNames {
     /// The groups a new library starts with.
     fn default() -> Self {
         FieldNames {
-            grouping: "Grouping".into(),
             tags: vec![TagGroup::new(1, "Tag 1"), TagGroup::new(2, "Tag 2")],
             tags_revision: 0,
             tag_colors: Vec::new(),
@@ -750,9 +747,6 @@ fn user_field(name: &str) -> Option<TextField> {
         return Some(TextField::UserTag(
             names.tags.get(n - 1).map_or(-1, |g| g.id),
         ));
-    }
-    if keyword(&names.grouping) == name {
-        return Some(TextField::Grouping);
     }
     names
         .tags
@@ -1405,7 +1399,6 @@ mod tests {
         lib[1].info.set_tags_in(7, ["dusk".into()]);
         lib[1].info.grouping = "4 PEAK".into();
         set_field_names(FieldNames {
-            grouping: "Trip Stage".into(),
             tags: vec![
                 TagGroup::new(1, "Mood"),
                 TagGroup::new(2, "Instrument"),
@@ -1425,12 +1418,7 @@ mod tests {
         assert_eq!(find(&lib, "tag2:\"\""), [2, 3, 4]);
         assert_eq!(find(&lib, "mood:dark"), [2]);
         assert_eq!(find(&lib, "timeofday:=dusk"), [2]);
-        assert_eq!(find(&lib, "tripstage:=\"4 peak\""), [2]);
-        assert_eq!(
-            find(&lib, "grouping:peak"),
-            [2],
-            "the built-in name still works"
-        );
+        assert_eq!(find(&lib, "grouping:peak"), [2]);
         set_field_names(FieldNames::default());
         assert_eq!(and_text("a | b", "c d | e"), "a c d | a e | b c d | b e");
         assert_eq!(

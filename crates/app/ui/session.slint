@@ -9,6 +9,7 @@
 // returns don't come in yet.
 
 import { Theme } from "theme.slint";
+import { FieldInput } from "line_edit.slint";
 import { SwitchPill } from "pills.slint";
 import { TipWatch, Controls } from "controls.slint";
 import { Icons } from "icons.slint";
@@ -1506,19 +1507,19 @@ export component SessionGrid inherits Rectangle {
                 spacing: 8px;
                 Text { text: "Rename track " + (SessionUi.renaming + 1); color: Theme.text; font-size: 13px; font-weight: 600; }
                 Rectangle {
+                    clip: true;
                     height: 28px;
                     border-radius: Theme.corner(5px);
                     border-width: 1px;
                     border-color: Theme.lilac;
                     background: Look.well;
-                    rename-input := TextInput {
-                        x: 8px;
-                        width: parent.width - 16px;
+                    rename-input := FieldInput {
+                        inset: 8px;
+                        room: parent.width - 16px;
                         text: SessionUi.tracks[SessionUi.renaming].name;
                         color: Theme.text;
                         font-size: 12px;
                         vertical-alignment: center;
-                        single-line: true;
                         init => { self.focus(); self.select-all(); }
                         accepted => {
                             SessionUi.rename-track(SessionUi.renaming, self.text);
@@ -1566,19 +1567,19 @@ export component SessionGrid inherits Rectangle {
                 spacing: 8px;
                 Text { text: "Save Session as"; color: Theme.text; font-size: 13px; font-weight: 600; }
                 Rectangle {
+                    clip: true;
                     height: 28px;
                     border-radius: Theme.corner(5px);
                     border-width: 1px;
                     border-color: Theme.lilac;
                     background: Look.well;
-                    name-input := TextInput {
-                        x: 8px;
-                        width: parent.width - 16px;
+                    name-input := FieldInput {
+                        inset: 8px;
+                        room: parent.width - 16px;
                         text: SessionUi.name;
                         color: Theme.text;
                         font-size: 12px;
                         vertical-alignment: center;
-                        single-line: true;
                         init => { self.focus(); self.select-all(); }
                         accepted => { SessionUi.save-named(self.text); }
                         key-pressed(e) => {

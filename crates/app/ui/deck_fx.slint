@@ -1,5 +1,6 @@
 // Effect menu and FX slots.
 import { Theme } from "theme.slint";
+import { FieldInput } from "line_edit.slint";
 import { ControlKnob, Controls, TipWatch } from "controls.slint";
 import { SwitchPill } from "pills.slint";
 import { InstrumentsUi } from "instruments.slint";
@@ -231,6 +232,7 @@ export component EffectMenu inherits VerticalLayout {
                 }
             }
             Rectangle {
+                clip: true;
                 horizontal-stretch: 1;
                 if query.text == "": Text {
                     width: parent.width;
@@ -240,13 +242,12 @@ export component EffectMenu inherits VerticalLayout {
                     font-size: 12px;
                     vertical-alignment: center;
                 }
-                query := TextInput {
-                    width: parent.width;
+                query := FieldInput {
+                    room: parent.width;
                     height: parent.height;
                     color: Theme.text;
                     font-size: 12px;
                     vertical-alignment: center;
-                    single-line: true;
                     edited => { EffectList.search(self.text); }
                 }
             }
