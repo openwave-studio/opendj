@@ -4,6 +4,9 @@
 // the version with a Nightly, Dev or Lite badge (right) and a thin line
 // along the bottom edge that fills as the steps go by.
 //
+// About openDJ opens the same card (`about`): credits instead of a step,
+// no progress line, and a click, Esc or its ✕ closes it.
+//
 // It is its own window, opened before the main one exists, so it shares
 // no globals with it: splash.rs sets its properties.
 
@@ -17,6 +20,9 @@ export component SplashWindow inherits Window {
     in property <string> badge;
     // How far startup has got, 0 to 1.
     in property <float> progress;
+    // Shown as About openDJ rather than at start.
+    in property <bool> about;
+    callback dismiss();
 
     title: "openDJ";
     icon: @image-url("icons/opendj.svg");
@@ -24,6 +30,17 @@ export component SplashWindow inherits Window {
     width: 640px;
     height: 330px;
     background: #05070f;
+
+    forward-focus: keys;
+    keys := FocusScope {
+        key-pressed(event) => {
+            if root.about && event.text == Key.Escape {
+                root.dismiss();
+                return accept;
+            }
+            reject
+        }
+    }
 
     Image {
         width: parent.width;
@@ -88,7 +105,7 @@ export component SplashWindow inherits Window {
     }
 
     // The progress line along the bottom edge.
-    Rectangle {
+    if !root.about: Rectangle {
         x: 0;
         y: parent.height - 3px;
         width: parent.width;
@@ -100,6 +117,18 @@ export component SplashWindow inherits Window {
             height: parent.height;
             background: @linear-gradient(90deg, #9972F3 0%, #E1D5FF 100%);
             animate width { duration: 180ms; easing: ease-out; }
+        }
+    }
+
+    // About: a click anywhere closes it; ✕ shows under the pointer.
+    if root.about: close-area := TouchArea {
+        clicked => { root.dismiss(); }
+        if close-area.has-hover: Text {
+            x: parent.width - 32px;
+            y: 14px;
+            text: "✕";
+            color: #ffffffb0;
+            font-size: 15px;
         }
     }
 

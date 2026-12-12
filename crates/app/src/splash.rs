@@ -3,14 +3,15 @@
 //! main window is up. Its status line names the step openDJ is on
 //! (audio, library, window, plugins, controllers) and a line along its
 //! bottom edge fills as they go by. Settings › Appearance › Theme turns it
-//! off; it is on by default.
+//! off; it is on by default. About openDJ opens the same card, with the
+//! credits in place of the step ([`show_about`]).
 //!
 //! Startup runs on the main thread before Slint's event loop, so nothing
 //! would draw between steps. [`Splash::step`] runs the event loop just
 //! long enough for the splash to draw the new step (one frame, at most
 //! [`PAINT_WAIT`]), then hands back to startup.
 
-use std::cell::Cell;
+use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 use std::time::Duration;
 
@@ -50,6 +51,64 @@ fn version_and_badge(version: &str, nightly: bool, lite: bool) -> (String, &'sta
     (number.to_string(), badge)
 }
 
+/// Bottom left of About openDJ.
+const CREDITS: &str = "Built with love in Oakland, CA by DJ Nahuel · GPL-2.0-or-later";
+
+thread_local! {
+    /// About openDJ while it is open.
+    static ABOUT: RefCell<Option<SplashWindow>> = const { RefCell::new(None) };
+}
+
+/// The version and badge on a new splash window.
+fn new_window() -> Result<SplashWindow, slint::PlatformError> {
+    let window = SplashWindow::new()?;
+    let (version, badge) = version_and_badge(
+        env!("CARGO_PKG_VERSION"),
+        option_env!("OPENDJ_NIGHTLY") == Some("true"),
+        crate::edition::LITE,
+    );
+    window.set_version(version.into());
+    window.set_badge(badge.into());
+    Ok(window)
+}
+
+/// Opens About openDJ (the splash card with the credits), or brings it to
+/// the front if it is open.
+pub fn show_about() {
+    ABOUT.with(|about| {
+        let mut about = about.borrow_mut();
+        if about.is_none() {
+            let window = match new_window() {
+                Ok(w) => w,
+                Err(e) => {
+                    eprintln!("about: {e}");
+                    return;
+                }
+            };
+            window.set_about(true);
+            window.set_status(CREDITS.into());
+            window.on_dismiss(|| {
+                // Dropped after this callback returns, not inside it.
+                slint::Timer::single_shot(Duration::ZERO, || {
+                    ABOUT.with(|a| {
+                        if let Some(w) = a.borrow_mut().take() {
+                            let _ = w.hide();
+                        }
+                    })
+                });
+            });
+            *about = Some(window);
+        }
+        if let Some(w) = about.as_ref() {
+            if let Err(e) = w.show() {
+                eprintln!("about: {e}");
+            }
+            center(w);
+            w.window().with_winit_window(|w| w.focus_window());
+        }
+    });
+}
+
 /// The splash window while it shows.
 pub struct Splash {
     window: SplashWindow,
@@ -66,16 +125,9 @@ impl Splash {
         if !enabled() {
             return None;
         }
-        let window = SplashWindow::new()
+        let window = new_window()
             .map_err(|e| eprintln!("splash screen: {e}"))
             .ok()?;
-        let (version, badge) = version_and_badge(
-            env!("CARGO_PKG_VERSION"),
-            option_env!("OPENDJ_NIGHTLY") == Some("true"),
-            crate::edition::LITE,
-        );
-        window.set_version(version.into());
-        window.set_badge(badge.into());
         let waiting = Rc::new(Cell::new(false));
         {
             let waiting = waiting.clone();
