@@ -472,7 +472,11 @@ component PhraseBar inherits Rectangle {
                 : b.bars <= 0 ? (PhraseBars.label == 2 ? b.name : "")
                 : PhraseBars.label == 2 ? b.name + " " + b.bars
                 : b.bars;
-            color: b.current || hover ? Theme.text : b.past ? b.color.with-alpha(0.8) : b.color.brighter(0.45);
+            // Light schemes darken the phrase color instead, so names stay
+            // readable on the pale blocks.
+            color: b.current || hover ? Theme.text
+                : Theme.light ? (b.past ? b.color.darker(0.35).with-alpha(0.8) : b.color.darker(0.5))
+                : b.past ? b.color.with-alpha(0.8) : b.color.brighter(0.45);
             font-size: 10px;
             font-weight: b.current ? 800 : 600;
             letter-spacing: 0.5px;
@@ -730,6 +734,32 @@ export component Header inherits Rectangle {
                                 border-radius: self.height / 2;
                                 background: Theme.lilac;
                                 note-text := Text { text: played-note; color: Theme.f-1a1424; font-size: compact ? 10px : 11px; font-weight: 700; }
+                            }
+                        }
+                        // A streaming service's track: a lock and the service, as
+                        // it stays out of recordings and the air.
+                        if info.loaded && info.streamed != "" && live == 0 && !groove && !looper: VerticalLayout {
+                            alignment: center;
+                            Rectangle {
+                                height: streamed-text.preferred-height + 4px;
+                                width: streamed-text.preferred-width + 26px;
+                                border-radius: self.height / 2;
+                                border-width: 1px;
+                                border-color: Theme.n-48484c;
+                                Image {
+                                    x: 7px;
+                                    width: 8px;
+                                    height: 10px;
+                                    source: Icons.stream-lock;
+                                    colorize: Theme.text-dim;
+                                }
+                                streamed-text := Text {
+                                    x: 19px;
+                                    text: info.streamed;
+                                    color: Theme.text-dim;
+                                    font-size: compact ? 9px : 10px;
+                                    font-weight: 700;
+                                }
                             }
                         }
                         if vinyl: VerticalLayout {

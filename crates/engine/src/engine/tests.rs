@@ -299,6 +299,57 @@ fn separated_stems_play_the_original_less_what_is_turned_down() {
     assert!((ratio - 1.0).abs() < 0.02, "the original: {ratio}");
 }
 
+#[test]
+fn muting_the_drums_stem_also_mutes_the_hi_hats_split_from_it() {
+    // Separated drums play as kick (stem 1) and hi-hats (stem 5); stem 1
+    // is Drums on the pads, the Stems bar and controllers, so muting it
+    // takes out the whole kit. Kick, hi-hats and bass are a tone each.
+    let mut t = (*short_track(120.0, 2.0)).clone();
+    // One chunk of stems (see Stems::fill), more than the 1.5 s rendered.
+    let n = crate::stems::CHUNK;
+    let tone = |hz: f64, i: usize| (std::f64::consts::TAU * hz * i as f64 / SR).sin() as f32 * 0.05;
+    let audio = Audio::from_frames(
+        SR as u32,
+        (0..n)
+            .map(|i| [tone(220.0, i) + tone(440.0, i) + tone(330.0, i); 2])
+            .collect(),
+    );
+    let mut info = crate::stems::default_info();
+    assert!(crate::stems::split_drums(&mut info));
+    let stems = Arc::new(crate::stems::Stems::separated(
+        info,
+        SR as u32,
+        n,
+        crate::stems::Quality::Fast,
+    ));
+    let frames = (0..n)
+        .map(|i| {
+            let mut f = [[0i16; 2]; MAX_STEMS];
+            f[0] = [crate::stems::to_i16(tone(220.0, i)); 2];
+            f[4] = [crate::stems::to_i16(tone(440.0, i)); 2];
+            f[1] = [crate::stems::to_i16(tone(330.0, i)); 2];
+            f
+        })
+        .collect();
+    stems.fill(0, frames);
+    assert!(audio.set_stems(stems));
+    t.audio = Some(Arc::new(audio));
+    let track = Arc::new(t);
+    let rms = |x: &[f32]| (x.iter().map(|v| v * v).sum::<f32>() / x.len() as f32).sqrt();
+    let full = render(&track, |_| {});
+    let level = |configure: &dyn Fn(&ControlRegistry)| {
+        let out = render(&track, configure);
+        let q = out.len() / 4;
+        rms(&out[q..2 * q]) / rms(&full[q..2 * q])
+    };
+    // Drums muted: only the bass is left, one tone of three.
+    let drums = level(&|reg| reg.get("[Channel1_Stem1]", "mute").unwrap().set_bool(true));
+    assert!((drums - 0.577).abs() < 0.06, "only the bass left: {drums}");
+    // Hi-hats alone muted: kick and bass are left, two of three.
+    let hats = level(&|reg| reg.get("[Channel1_Stem5]", "mute").unwrap().set_bool(true));
+    assert!((hats - 0.816).abs() < 0.06, "kick and bass left: {hats}");
+}
+
 /// A track whose only sound is a 440 Hz tone in the vocal stem (stem
 /// 4), as an NI stem file (the stems play as their sum).
 fn vocal_tone_track(seconds: f64) -> Arc<Track> {
