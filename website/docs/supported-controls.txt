@@ -489,6 +489,7 @@
 [Channel1],hotcue_9_status
 [Channel1],hotcue_9_type
 [Channel1],hotcue_focus
+[Channel1],hotcue_mode
 [Channel1],hotcue_page
 [Channel1],jog
 [Channel1],jog_bend
@@ -907,6 +908,7 @@
 [Channel2],hotcue_9_status
 [Channel2],hotcue_9_type
 [Channel2],hotcue_focus
+[Channel2],hotcue_mode
 [Channel2],hotcue_page
 [Channel2],jog
 [Channel2],jog_bend
@@ -1325,6 +1327,7 @@
 [Channel3],hotcue_9_status
 [Channel3],hotcue_9_type
 [Channel3],hotcue_focus
+[Channel3],hotcue_mode
 [Channel3],hotcue_page
 [Channel3],jog
 [Channel3],jog_bend
@@ -1743,6 +1746,7 @@
 [Channel4],hotcue_9_status
 [Channel4],hotcue_9_type
 [Channel4],hotcue_focus
+[Channel4],hotcue_mode
 [Channel4],hotcue_page
 [Channel4],jog
 [Channel4],jog_bend
