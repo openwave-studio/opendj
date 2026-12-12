@@ -2242,6 +2242,9 @@ fn run(graphics: Rc<graphics::Choice>) -> Result<(), Box<dyn std::error::Error>>
         .map(|h| (h, Cell::new(0)))
         .collect();
     let finished_recorder = recorder.clone();
+    // Why recording last refused or stopped, once shown as an alert.
+    let rec_error_seen: RefCell<Option<String>> = RefCell::new(None);
+    let rec_error_engine = engine.clone();
     let quitting_engine = engine.clone();
     let quitting_controllers = controllers.clone();
     {
@@ -2394,6 +2397,15 @@ fn run(graphics: Rc<graphics::Choice>) -> Result<(), Box<dyn std::error::Error>>
                 recordings_seen.set(finished);
                 browser.borrow_mut().add_recordings(&files);
             }
+            // Recording refused or stopped (a streamed track is loaded, a
+            // full disk): say why, once.
+            let rec_error = finished_recorder.last_error();
+            if rec_error != *rec_error_seen.borrow() {
+                if let Some(e) = &rec_error {
+                    rec_error_engine.alert(e.clone());
+                }
+                *rec_error_seen.borrow_mut() = rec_error;
+            }
             browser.borrow_mut().poll_mix_export(&app);
             ui_load::lap("browser.poll_mix_export");
             browser.borrow_mut().poll_streams();
@@ -2428,6 +2440,11 @@ fn run(graphics: Rc<graphics::Choice>) -> Result<(), Box<dyn std::error::Error>>
             }
             for path in sources.borrow_mut().take_loads() {
                 browser.borrow_mut().load_cached(&path);
+            }
+            for t in sources.borrow_mut().take_stream_loads() {
+                browser
+                    .borrow()
+                    .load_stream(t.service, &t.link, &t.artist, &t.title, None);
             }
             for action in sources.borrow_mut().take_preview_actions() {
                 browser.borrow().preview_download(action);

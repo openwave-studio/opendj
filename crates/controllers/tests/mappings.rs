@@ -1282,7 +1282,7 @@ fn pioneer_pads_play_slicer_and_freeze_tabs() {
     // The XDJs: SLICER in HOT CUE's tab. The XDJ-AZ sends pads 5-8 on a
     // second pad channel, the XDJ-RX3 all eight on one.
     for (file, pad6) in [
-        ("Pioneer-XDJ-AZ.midi.xml", [0x99, 0x13]),
+        ("Pioneer-XDJ-AZ.opendj-mapping", [0x99, 0x13]),
         ("Pioneer-XDJ-RX3.opendj-mapping", [0x95, 0x05]),
     ] {
         let (reg, mut c) = load(file);
@@ -2092,7 +2092,7 @@ fn ddj_800_decks_mixer_and_beat_fx() {
 
 #[test]
 fn xdj_az_decks_mixer_pads_and_beat_fx() {
-    let (reg, mut c) = load("Pioneer-XDJ-AZ.midi.xml");
+    let (reg, mut c) = load("Pioneer-XDJ-AZ.opendj-mapping");
     settle(&mut c, 50);
     c.take_output();
 

@@ -1685,7 +1685,7 @@ mod tests {
             ("DDJ-WeGO4", "Pioneer-DDJ-WeGO4.opendj-mapping"),
             ("PIONEER DDJ-800", "Pioneer-DDJ-800.opendj-mapping"),
             ("DDJ-1000", "Pioneer-DDJ-1000.opendj-mapping"),
-            ("XDJ-AZ", "Pioneer-XDJ-AZ.midi.xml"),
+            ("XDJ-AZ", "Pioneer-XDJ-AZ.opendj-mapping"),
             ("OPUS-QUAD", "Pioneer-OPUS-QUAD.opendj-mapping"),
             ("PIONEER XDJ-RX", "Pioneer-XDJ-RX.opendj-mapping"),
             ("XDJ-RX", "Pioneer-XDJ-RX.opendj-mapping"),
