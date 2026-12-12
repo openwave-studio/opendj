@@ -40,6 +40,11 @@ impl Prefs {
             self.refresh();
             return;
         }
+        if id == crate::splash::KEY {
+            settings::set(crate::splash::KEY, json!(on));
+            self.refresh();
+            return;
+        }
         if id == plugins::SCAN_ON_START {
             settings::set(plugins::SCAN_ON_START, json!(on));
             self.refresh();
@@ -762,10 +767,6 @@ impl Prefs {
             settings::set_acoustid_key(text);
             return;
         }
-        if id == "grouping_name" {
-            settings::set_grouping_name(text);
-            return;
-        }
         if let Some(t) = id.strip_prefix("tag:").and_then(|x| x.parse::<i64>().ok()) {
             with_library(|db| db.rename_tag(t, text).map(|_| ()));
             settings::tags_changed();
@@ -1057,17 +1058,6 @@ impl Prefs {
                     let _ = std::fs::create_dir_all(&dir);
                     crate::files::reveal(&dir);
                 }
-            }
-            "copy_grouping" => {
-                let name = settings::field_names().grouping;
-                let mut note = String::new();
-                with_library(|db| {
-                    let (_, n) = db.copy_grouping_to_group(&name)?;
-                    note = format!("Copied: {} tagged in {name}.", count(n, "track"));
-                    Ok(())
-                });
-                self.grouping_note = note;
-                settings::tags_changed();
             }
             "add_tag_group" => {
                 let n = settings::field_names().tags.len();

@@ -12,6 +12,9 @@ export struct PhraseTip {
 export struct DeckInfo {
     loaded: bool,
     title: string,
+    // The streaming service a protected track is lent by ("" for any other
+    // track): it plays from memory and stays out of recordings and the air.
+    streamed: string,
     artist: string,
     initials: string,
     // album art, when the track has any

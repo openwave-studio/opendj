@@ -754,8 +754,8 @@ crate, playlist or folder starts at the top of the folder or section you
 make it in, with its name ready to type over. **Delete…** on a list's
 menu asks first and says what goes with it; the tracks stay in your
 library.
-- **Imported**: other apps' lists (a folder per app) and **Groupings and
-  Tags**. They are read-only, because the app's next import makes them
+- **Imported**: other apps' lists (a folder per app) and **Tags** (one
+  list per hashtag the files carry). They are read-only, because the app's next import makes them
   again, so they show a padlock and dimmer names. To keep an app's lists as
   your own (say, once you stop using that app), right-click any of them and
   pick **Make These Lists Mine**: they move to Playlists and can be changed, and that
@@ -1032,10 +1032,7 @@ merges the two into one. **×** deletes a tag from every track.
 Each group's name works as a search word (`mood:uplifting`,
 `vibe:"peak time"`), and so does its place (`tag1:uplifting` for the first
 group); `tag:` searches every group. The `#` in front of a tag is optional
-when searching. On the same tab, give Grouping the name you use it for, such
-as Trip Stage (`tripstage:"4 peak"`). **Copy into a tag group** there
-makes a group of that name with each track's grouping as a tag, so a track
-can then have more than one (the Grouping tag itself stays as it is).
+when searching. Grouping is a plain text field like Comment (`grouping:`).
 
 Tags from other apps come into your groups: VirtualDJ's User 1 and User 2
 each fill a group (each word a tag, the `#` dropped), and each rekordbox My

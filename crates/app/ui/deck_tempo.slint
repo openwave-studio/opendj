@@ -1,5 +1,6 @@
 // The tempo column and tempo panel: fader, range, key lock and steps.
 import { Theme } from "theme.slint";
+import { FieldInput } from "line_edit.slint";
 import { ControlFader, Controls, PitchReset, Switch, SyncButton } from "controls.slint";
 import { MapMark } from "mapmark.slint";
 import { ListRow, PillCaret, TitledList, ValuePill } from "pills.slint";
@@ -275,10 +276,11 @@ export component BpmEditor inherits VerticalLayout {
             PanelPush { width: compact ? 32px : 38px; text: "/2"; clicked => { root.scale-by(0.5); } }
             Rectangle { width: 1px; background: Theme.n-2c2c31; }
             Rectangle {
+                clip: true;
                 horizontal-stretch: 1;
-                bpm-input := TextInput {
-                    x: 6px;
-                    width: parent.width - 12px;
+                bpm-input := FieldInput {
+                    inset: 6px;
+                    room: parent.width - 12px;
                     horizontal-alignment: center;
                     vertical-alignment: center;
                     color: root.pending ? Theme.lilac-text : Theme.text;
@@ -286,7 +288,6 @@ export component BpmEditor inherits VerticalLayout {
                     font-weight: 600;
                     font-family: Theme.number-font;
                     input-type: decimal;
-                    single-line: true;
                     init => { self.text = root.draft-bpm > 0 ? root.draft-bpm.to-fixed(1) : ""; }
                     changed has-focus => {
                         if self.has-focus {

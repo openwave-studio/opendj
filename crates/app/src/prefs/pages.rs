@@ -791,6 +791,13 @@ impl Prefs {
                              uses the largest that fits.",
                         )
                     }]);
+                    items.push(switch(
+                        crate::splash::KEY,
+                        "Splash screen",
+                        "Shows the openDJ logo, the version and each startup step while \
+                         openDJ opens.",
+                        crate::splash::enabled(),
+                    ));
                 }
                 if shows(SKINS_TAB) {
                     items.push(item(

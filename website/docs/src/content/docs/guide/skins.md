@@ -12,8 +12,9 @@ control. Skins never run code.
 **Settings › Appearance** has two tabs for how openDJ looks:
 
 - **Theme** is yours, whatever the skin: **Appearance** (Dark, Light or
-  **Match system**), **Accent color** and **Interface scale**. A skin never
-  changes these.
+  **Match system**), **Accent color**, **Interface scale** and **Splash
+  screen** (the logo and each startup step while openDJ opens; on by
+  default). A skin never changes these.
 - **Skins** is where you pick a skin, adjust it a little, get more, and
   make your own.
 
@@ -306,9 +307,12 @@ monospaced one works. Leave `[fonts]` out and openDJ keeps its own fonts.
 ### Layouts
 
 A skin can also bring layouts: files in `layouts/` that start from a
-built-in layout and change only what they name. They show in the layout
-menu (the layout pill at the top left) under the skin's name, next to the
-built-in ones, while the skin is in use.
+built-in layout and change only what they name. The layout menu (the
+layout pill at the top left) keeps the built-in names: while the skin is
+in use, picking 2-Deck opens the skin's 2-Deck layout, its name shown dim
+beside it. A skin with two layouts on one base lists both under it. The
+**Skin / Standard** switch at the foot of the menu goes back to openDJ's
+own layouts and keeps the skin's colors, icons and faces.
 
 ```toml
 #:schema https://opendj.app/schema/skin/1/layout.json
