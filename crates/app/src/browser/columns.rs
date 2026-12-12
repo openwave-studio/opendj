@@ -156,6 +156,37 @@ pub fn all(names: &FieldNames) -> Vec<Def> {
     out
 }
 
+/// The header menu's groups, in its three columns: Track and Music,
+/// My Tags and Prep, History and Health.
+pub const MENU_GROUPS: [&str; 6] = ["Track", "Music", "My Tags", "Prep", "History", "Health"];
+
+/// Which of [`MENU_GROUPS`] the header's menu lists column `id` under.
+pub fn menu_group(id: i32) -> i32 {
+    match id {
+        BPM | KEY_ID | LENGTH | WAVE => 1,
+        COLOR | RATING_ID | GROUPING | CRATES => 2,
+        id if id >= TAGS => 2,
+        PREP | GRID | CUES | TAGGED | COVER | STEMS | READY | SCORE => 3,
+        PLAYED | ADDED | LAST_PLAYED | ORDER | PLAYED_AT => 4,
+        PROBLEM | FIX => 5,
+        _ => 0,
+    }
+}
+
+/// The name the header's menu gives column `def`: its heading, or a
+/// longer one where the heading alone doesn't say what it is.
+pub fn menu_label(def: &Def) -> String {
+    match def.id {
+        TAGGED => "Tagged".into(),
+        COVER => "Has Cover".into(),
+        READY => "Checklist Done".into(),
+        SCORE => "Prep Score".into(),
+        PROBLEM => "Health Problem".into(),
+        FIX => "Suggested Fix".into(),
+        _ => def.label.clone(),
+    }
+}
+
 /// The columns shown when the DJ hasn't chosen. Genre comes before the
 /// mini waveform, so a narrow window cuts off the waveform, not the genre.
 pub const DEFAULT: [i32; 9] = [
@@ -980,8 +1011,10 @@ impl Browser {
             .collect();
         ui.set_min_width(c.min_width());
         ui.set_columns(ModelRc::new(VecModel::from(shown)));
-        let labels: Vec<SharedString> = c.defs.iter().map(|d| d.label.clone().into()).collect();
+        let labels: Vec<SharedString> = c.defs.iter().map(|d| menu_label(d).into()).collect();
         ui.set_all(ModelRc::new(VecModel::from(labels)));
+        let groups: Vec<i32> = c.defs.iter().map(|d| menu_group(d.id)).collect();
+        ui.set_all_groups(ModelRc::new(VecModel::from(groups)));
         let on: Vec<bool> = c.defs.iter().map(|d| c.layout.has(d.id)).collect();
         ui.set_all_shown(ModelRc::new(VecModel::from(on)));
     }
@@ -990,6 +1023,21 @@ impl Browser {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn every_column_has_a_menu_group() {
+        let defs = all(&FieldNames::default());
+        for d in &defs {
+            let g = menu_group(d.id);
+            assert!((0..MENU_GROUPS.len() as i32).contains(&g), "{}", d.label);
+        }
+        assert_eq!(menu_group(BPM), 1);
+        assert_eq!(menu_group(TAGS + 2), 2);
+        assert_eq!(menu_group(PROBLEM), 5);
+        let fix = defs.iter().find(|d| d.id == FIX).unwrap();
+        assert_eq!(menu_label(fix), "Suggested Fix");
+        assert_eq!(fix.label, "Fix");
+    }
 
     #[test]
     fn fit_follows_the_widest_cell() {
