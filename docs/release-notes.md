@@ -19,7 +19,7 @@ openDJ 0.9.8 is another test release on the way to 1.0. Skins change openDJ's co
 - **Memory cues on the decks**: memory cues and saved loops from rekordbox, Traktor, Mixxx, djay or the Cues tab show on the scrolling and overview waveforms, and can be called from the deck.
 - **Hot cue names on the pads**: a pad shows its cue's name instead of its time when it has one (Smart Cues read "Intro", "Drop"...). Right-click a pad to rename it.
 - **Smart Cues bank menu**: right-click the Smart Cues button to save, fill empty pads, sort or clear the bank. Track menu › Save Smart Cues keeps them on many tracks at once.
-- **Deck details**: a square Smart Cues key, a ☰ menu in the pads corner for Quantize, grid sizes and Matching, and a narrower jog right-click menu with Vinyl and Slip chips and a compact Edit BPM.
+- **Deck details**: a square Smart Cues key, a ☰ menu in the pads corner for Quantize, grid sizes and Matching, a narrower jog right-click menu with Vinyl and Slip chips and a compact Edit BPM, and the deck bar in the same order on both decks.
 - **PLAY during a CUE preview keeps playing**: holding CUE and pressing PLAY now latches playback, as on CDJs.
 - **Paused hot cues: Hold to preview**: Settings › Decks › Paused hot cues can make a pad on a paused deck play only while held and return to its cue on release, like a sampler. Tap to play stays the default.
 - **Live Bar**: a row over the library shows every deck, Session or instrument still playing out of sight, so switching layout never stops sound without you seeing it. A deck can also play the Session mix or one Session track.
@@ -87,7 +87,7 @@ openDJ 0.9.8 is another test release on the way to 1.0. Skins change openDJ's co
 
 **Controllers**
 
-- **Every bundled mapping uses format version 2**: the 72 supported mappings, the Beta ones the HID mappings and the XDJ-RX3 were each converted and checked message by message against the original. `opendj mapping convert` now turns plain script handlers into simple rows.
+- **Every bundled mapping uses format version 2**: the 72 supported mappings, the Beta ones the HID mappings, the XDJ-RX3 and the XDJ-AZ were each converted and checked message by message against the original. `opendj mapping convert` now turns plain script handlers into simple rows, and the format is published as the open **mapping standard 2.0** at opendj.app/make/mapping-standard for other apps to use.
 - **Settings › Controllers**: a card per kind of controller, plain rows with a green Connected light and one Configure button. The Controller Editor has a Kind menu.
 - The window says when a controller switches what it browses (for example "DDJ-FLX4 now browses Instrument presets").
 - Hand-checked device files for the DDJ-FLX4 and Midi Fighter Twister, and set-up messages on connect and disconnect for assignable controllers.
@@ -98,7 +98,7 @@ openDJ 0.9.8 is another test release on the way to 1.0. Skins change openDJ's co
 
 **Streaming partners**
 
-- **Protected streams**: tracks a streaming add-on lends to be heard only are never recorded, broadcast, looped, sampled or cached while loaded, and protected add-ons stream them in memory. This is groundwork for streaming partners.
+- **Protected streams**: tracks a streaming add-on lends to be heard only are never recorded, broadcast, looped, sampled or cached while loaded, and protected add-ons stream them in memory. Their search results play with ▶ Play instead of downloading, and a deck holding one shows a lock. This is groundwork for streaming partners.
 
 **Look and feel**
 
