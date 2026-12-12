@@ -827,6 +827,19 @@ impl Prefs {
                             )
                         },
                         PrefItem {
+                            choices: strings(&["Accent", "Camelot"]),
+                            chosen: i32::from(settings::key_colors()),
+                            ..item(
+                                "key_colors",
+                                SEGMENTED,
+                                "Key color",
+                                "Accent: keys are white, and while a track plays the keys \
+                                 that mix with it light up in your accent color. Camelot: \
+                                 every key takes its color from the Camelot wheel, so keys \
+                                 that mix sit in neighboring colors; 8A and 8B share one.",
+                            )
+                        },
+                        PrefItem {
                             choices: strings(&crate::waves::STYLES),
                             chosen: crate::waves::style() as i32,
                             ..item(

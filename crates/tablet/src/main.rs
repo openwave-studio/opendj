@@ -124,7 +124,6 @@ fn controllers_dir() -> Option<PathBuf> {
     let _ = std::fs::remove_dir_all(&to);
     std::fs::create_dir_all(&to).ok()?;
     for file in controller_files() {
-        // Device files go in a `devices` folder, where mappings find them.
         if let Some(dir) = to.join(file).parent() {
             let _ = std::fs::create_dir_all(dir);
         }
@@ -133,6 +132,30 @@ fn controllers_dir() -> Option<PathBuf> {
         }
     }
     Some(to)
+}
+
+/// The CONTROLLER menu's rows: each MIDI device seen and what runs it.
+fn controller_rows(controllers: Option<&opendj_controllers::Controllers>) -> Vec<ControllerRow> {
+    let Some(c) = controllers else {
+        return Vec::new();
+    };
+    c.ports()
+        .into_iter()
+        .map(|p| {
+            let (status, ok) = match (&p.running, &p.problem, &p.mapping_file) {
+                (Some(m), _, _) => (format!("Running {m}"), true),
+                (None, Some(problem), _) => (problem.clone(), false),
+                (None, None, Some(file)) => (format!("{file} didn't start"), false),
+                (None, None, None) if p.keys => ("A keyboard: no mapping".to_string(), false),
+                (None, None, None) => ("Not supported on the iPad yet".to_string(), false),
+            };
+            ControllerRow {
+                name: p.name.into(),
+                status: status.into(),
+                ok,
+            }
+        })
+        .collect()
 }
 
 /// The outputs for a device with `channels` channels, as picked in the
@@ -791,6 +814,28 @@ fn start_engine(registry: Arc<ControlRegistry>, setup: AudioSetup) -> AudioEngin
         .unwrap_or_else(|e| std::panic::resume_unwind(e))
 }
 
+/// On iPadOS: no status bar over the top bar (the AUDIO and CONTROLLER
+/// pills sit where the clock would), and a touch at the top or bottom edge
+/// goes to the app first rather than to Control Center or the Home swipe.
+#[cfg(target_os = "ios")]
+fn full_screen() -> Result<(), slint::PlatformError> {
+    use slint::winit_030::winit::platform::ios::{ScreenEdge, WindowAttributesExtIOS};
+    slint::BackendSelector::new()
+        .with_winit_window_attributes_hook(|a| {
+            a.with_prefers_status_bar_hidden(true)
+                .with_prefers_home_indicator_hidden(true)
+                .with_preferred_screen_edges_deferring_system_gestures(
+                    ScreenEdge::TOP | ScreenEdge::BOTTOM,
+                )
+        })
+        .select()
+}
+
+#[cfg(not(target_os = "ios"))]
+fn full_screen() -> Result<(), slint::PlatformError> {
+    Ok(())
+}
+
 fn main() -> Result<(), slint::PlatformError> {
     session::start();
     models::install();
@@ -817,7 +862,7 @@ fn main() -> Result<(), slint::PlatformError> {
     // folder (the Xone:K2 mapping asks which pane has focus; 3 is tracks).
     registry.free("[Library]", "focused_widget").set(3.0);
 
-    let controllers = match controllers_dir() {
+    let controllers = Rc::new(match controllers_dir() {
         Some(dir) => Some(opendj_controllers::Controllers::start(
             registry.clone(),
             dir,
@@ -828,13 +873,23 @@ fn main() -> Result<(), slint::PlatformError> {
             eprintln!("controller mappings not found; controllers are off");
             None
         }
-    };
+    });
 
+    full_screen()?;
     let window = AppWindow::new()?;
     library::setup(&window);
     let controls_version = bind_controls(&window, registry.clone());
     show_effects(&window);
     let mut last_version = u64::MAX;
+    let mut last_rows: Vec<ControllerRow> = Vec::new();
+    {
+        let controllers = controllers.clone();
+        window.on_reload_controllers(move || {
+            if let Some(c) = (*controllers).as_ref() {
+                c.reload_mappings();
+            }
+        });
+    }
     window.set_can_pick_folder(folder::CAN_PICK);
     show_audio(&window, channels);
     {
@@ -1145,11 +1200,16 @@ fn main() -> Result<(), slint::PlatformError> {
                         s.status = None;
                         w.set_status(SharedString::new());
                     }
-                    let names: Vec<String> = controllers
+                    let names: Vec<String> = (*controllers)
                         .as_ref()
                         .map(|c| c.connected().into_iter().map(|c| c.port).collect())
                         .unwrap_or_default();
                     w.set_controllers(names.join(", ").into());
+                    let rows = controller_rows((*controllers).as_ref());
+                    if rows != last_rows {
+                        w.set_controller_rows(ModelRc::new(VecModel::from(rows.clone())));
+                        last_rows = rows;
+                    }
                     let now_channels = session::channels();
                     if now_channels != channels {
                         channels = now_channels;
@@ -1332,7 +1392,10 @@ mod tests {
     /// The Xone:K2's mapping (format 2) finds its device file where the
     /// app copies the files, as the iPad build bundles them.
     #[test]
-    fn the_k2_mapping_finds_its_device_file() {
+    fn every_bundled_mapping_reads_with_its_files() {
+        // A version 2 mapping needs its device file, found beside it or
+        // among the bundled ones (all of res/controllers/devices, which the
+        // Xcode build copies whole): without it the controller does nothing.
         let res = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../res/controllers");
         let dir = std::env::temp_dir().join(format!("tablet-controllers-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
@@ -1340,9 +1403,19 @@ mod tests {
             std::fs::create_dir_all(dir.join(f).parent().unwrap()).unwrap();
             std::fs::copy(res.join(f), dir.join(f)).unwrap();
         }
-        let k2 = dir.join("Allen and Heath Xone K2 - 2 Decks.opendj-mapping");
-        let read = opendj_controllers::format::OpenDjMapping::read(&k2);
+        let mappings: Vec<&str> = controller_files()
+            .filter(|f| f.ends_with(".opendj-mapping"))
+            .collect();
+        assert!(mappings.len() >= 2);
+        let failed: Vec<String> = mappings
+            .iter()
+            .filter_map(|f| {
+                opendj_controllers::format::OpenDjMapping::read(&dir.join(f))
+                    .err()
+                    .map(|e| format!("{f}: {e:?}"))
+            })
+            .collect();
         let _ = std::fs::remove_dir_all(&dir);
-        assert!(read.is_ok(), "{:?}", read.err());
+        assert!(failed.is_empty(), "{failed:?}");
     }
 }

@@ -272,6 +272,8 @@ pub struct ControllerInfo {
     pub layout: Option<String>,
     /// What kind of controller it is: a [`crate::browse::Category`] slug.
     pub category: Option<String>,
+    /// The USB HID devices an HID mapping runs on.
+    pub hid: Vec<crate::hid::Product>,
 }
 
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -842,6 +844,18 @@ impl OpenDjMapping {
                     .get("category")
                     .and_then(Value::as_str)
                     .map(str::to_string),
+                hid: c
+                    .get("hid")
+                    .and_then(|h| {
+                        serde_json::from_value::<Vec<opendj_mapping::mapping::HidProduct>>(
+                            h.clone(),
+                        )
+                        .ok()
+                    })
+                    .unwrap_or_default()
+                    .iter()
+                    .filter_map(crate::hid::Product::from_v2)
+                    .collect(),
             },
             _ => ControllerInfo::default(),
         };
@@ -928,7 +942,12 @@ impl OpenDjMapping {
         put(&mut o, "author", &self.author);
         put(&mut o, "description", &self.description);
         let c = &self.controller;
-        if !c.name.is_empty() || !c.ports.is_empty() || c.layout.is_some() || c.category.is_some() {
+        if !c.name.is_empty()
+            || !c.ports.is_empty()
+            || c.layout.is_some()
+            || c.category.is_some()
+            || !c.hid.is_empty()
+        {
             let mut m = Map::new();
             put(&mut m, "name", &c.name);
             if !c.ports.is_empty() {
@@ -939,6 +958,10 @@ impl OpenDjMapping {
             }
             if let Some(cat) = &c.category {
                 m.insert("category".into(), json!(cat));
+            }
+            if !c.hid.is_empty() {
+                let hid: Vec<_> = c.hid.iter().map(crate::hid::Product::to_v2).collect();
+                m.insert("hid".into(), json!(hid));
             }
             o.insert("controller".into(), Value::Object(m));
         }
@@ -1254,6 +1277,9 @@ impl OpenDjMapping {
         }
         if !self.author.is_empty() {
             m.author = self.author.clone();
+        }
+        if !self.controller.hid.is_empty() {
+            m.products = self.controller.hid.clone();
         }
         for (file, prefix) in &self.scripts {
             if m.scripts.is_empty() {
@@ -1775,7 +1801,7 @@ mod tests {
         let dir = crate::default_mappings_dir().expect("bundled mappings");
         for file in [
             "Pioneer-DDJ-FLX4.opendj-mapping",
-            "Allen and Heath Xone K2.midi.xml",
+            "Allen and Heath Xone K2.opendj-mapping",
             "DJ TechTools MIDI Fighter Twister.opendj-mapping",
         ] {
             let mixxx = Mapping::load(&dir.join(file)).unwrap();

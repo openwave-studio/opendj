@@ -372,8 +372,21 @@ impl Mapping {
     /// openDJ addition Mixxx ignores): it matches only those ports. Empty
     /// for most mappings, which match by their name.
     pub fn read_ports(path: &Path) -> Vec<String> {
+        if let Some(moved) = moved_to_v2(path) {
+            return Self::read_ports(&moved);
+        }
         if is_opendj_file(path) {
-            return Vec::new();
+            // A version 2 mapping's ports are its device file's.
+            let Ok(text) = std::fs::read_to_string(path) else {
+                return Vec::new();
+            };
+            let v: serde_json::Value = serde_json::from_str(&text).unwrap_or_default();
+            let Some(device) = v["device"].as_str() else {
+                return Vec::new();
+            };
+            return crate::format::find_device(device, [], path.parent())
+                .map(|d| d.matches.midi_ports)
+                .unwrap_or_default();
         }
         let Ok(xml) = std::fs::read_to_string(path) else {
             return Vec::new();
@@ -531,17 +544,64 @@ pub fn moved_to_v2(path: &Path) -> Option<PathBuf> {
         return None;
     }
     let name = path.file_name()?.to_str()?;
-    let stem = name.strip_suffix(".midi.xml")?;
+    let stem = name
+        .strip_suffix(".midi.xml")
+        .or_else(|| name.strip_suffix(".hid.xml"))?;
     let v2 = path.with_file_name(format!("{stem}.opendj-mapping"));
     v2.exists().then_some(v2)
 }
 
-/// For a bundled `X.opendj-mapping`, the `X.midi.xml` it was before it
-/// moved to version 2: settings and DJs' own mappings saved before then
-/// name that one.
+/// The bundled HID mappings that were `X.hid.xml` before version 2.
+const MOVED_HID: &[&str] = &[
+    "Native Instruments Komplete Kontrol M32",
+    "Native Instruments Maschine Mikro MK3",
+    "Pioneer-DDJ-FLX10-screens",
+    "Traktor Kontrol D2",
+    "Traktor Kontrol F1",
+    "Traktor Kontrol S2 MK3",
+    "Traktor Kontrol S2 Mk1",
+    "Traktor Kontrol S2 Mk2",
+    "Traktor Kontrol S3",
+    "Traktor Kontrol S4 MK2",
+    "Traktor Kontrol S4 MK3",
+    "Traktor Kontrol S5",
+    "Traktor Kontrol S8",
+    "Traktor Kontrol X1 MK3",
+    "Traktor Kontrol Z1 MK2",
+    "Traktor Kontrol Z1",
+    "Traktor MX2",
+];
+
+/// For a bundled `X.opendj-mapping`, the `X.midi.xml` (or `X.hid.xml`) it
+/// was before it moved to version 2: settings and DJs' own mappings saved
+/// before then name that one.
 pub fn old_name(file: &str) -> Option<String> {
-    file.strip_suffix(".opendj-mapping")
-        .map(|stem| format!("{stem}.midi.xml"))
+    let stem = file.strip_suffix(".opendj-mapping")?;
+    Some(match MOVED_HID.contains(&stem) {
+        true => format!("{stem}.hid.xml"),
+        false => format!("{stem}.midi.xml"),
+    })
+}
+
+/// Whether the mapping at `path` is an HID mapping: a Mixxx `.hid.xml`, or
+/// a version 2 file whose `controller.hid` names devices.
+pub fn is_hid_file(path: &Path) -> bool {
+    if let Some(moved) = moved_to_v2(path) {
+        return is_hid_file(&moved);
+    }
+    if path.to_string_lossy().ends_with(".hid.xml") {
+        return true;
+    }
+    if !is_opendj_file(path) {
+        return false;
+    }
+    let Ok(text) = std::fs::read(path) else {
+        return false;
+    };
+    serde_json::from_slice::<serde_json::Value>(&text)
+        .ok()
+        .and_then(|v| v["controller"]["hid"].as_array().map(|a| !a.is_empty()))
+        .unwrap_or(false)
 }
 
 /// A `<description>`, with the line breaks and indents of the XML squashed.
@@ -720,7 +780,7 @@ mod tests {
         let dir = crate::default_mappings_dir().expect("bundled mappings");
         for file in [
             "Pioneer-DDJ-FLX4.opendj-mapping",
-            "Allen and Heath Xone K2.midi.xml",
+            "Allen and Heath Xone K2.opendj-mapping",
             "DJ TechTools MIDI Fighter Twister.opendj-mapping",
         ] {
             let m = Mapping::load(&dir.join(file)).unwrap();

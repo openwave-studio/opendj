@@ -350,7 +350,7 @@ mod tests {
     fn layouts_parse_and_find_controls() {
         for file in [
             "Pioneer-DDJ-FLX4.opendj-mapping",
-            "Allen and Heath Xone K2.midi.xml",
+            "Allen and Heath Xone K2.opendj-mapping",
             "DJ TechTools MIDI Fighter Twister.opendj-mapping",
         ] {
             let l = Layout::for_file(file).unwrap_or_else(|| panic!("{file}"));
@@ -367,7 +367,7 @@ mod tests {
             (p.id.as_str(), m.layer.as_str()),
             ("l-pad2", "Keyboard + SHIFT")
         );
-        let k2 = Layout::for_file("Allen and Heath Xone K2.midi.xml").unwrap();
+        let k2 = Layout::for_file("Allen and Heath Xone K2.opendj-mapping").unwrap();
         assert_eq!(k2.find(0x8E, 0x0F).unwrap().0.label, "SHIFT");
         assert!(k2.shows_channel(0x9E) && !k2.shows_channel(0x9D));
     }

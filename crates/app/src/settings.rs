@@ -1333,6 +1333,17 @@ pub fn set_track_color(mode: u8) {
     save(|v| v["track_color"] = json!(mode.min(3)));
 }
 
+/// How keys are coloured in the track lists: 0 Accent (white, the ones
+/// that mix with the track playing now in the accent), 1 Camelot (each in
+/// its wheel colour).
+pub fn key_colors() -> u8 {
+    read(|v| v["key_colors"].as_u64().map_or(0, |m| m.min(1) as u8))
+}
+
+pub fn set_key_colors(mode: u8) {
+    save(|v| v["key_colors"] = json!(mode.min(1)));
+}
+
 /// The track list's columns, in order, as (column id, width); empty for
 /// the default set.
 pub fn columns() -> Vec<(i32, f32)> {

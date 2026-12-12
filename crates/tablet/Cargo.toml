@@ -33,7 +33,7 @@ ureq = "3"
 slint = "~1.18"
 
 [target.'cfg(target_os = "ios")'.dependencies]
-slint = { version = "~1.18", default-features = false, features = ["std", "compat-1-2", "backend-winit", "renderer-skia"] }
+slint = { version = "~1.18", default-features = false, features = ["std", "compat-1-2", "backend-winit", "renderer-skia", "unstable-winit-030"] }
 # The audio session: play with the ringer off, and use all four of a
 # controller's output channels (master and headphones).
 objc2-avf-audio = { version = "0.3", default-features = false, features = ["std", "AVAudioSession", "AVAudioSessionRoute", "AVAudioSessionTypes"] }

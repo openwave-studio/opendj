@@ -91,8 +91,8 @@ mod tests {
             status("Pioneer-DDJ-400.opendj-mapping"),
             Some(Status::Supported)
         );
-        assert_eq!(status("Numark V7.midi.xml"), Some(Status::Beta));
-        assert_eq!(status("Akai MPD24.midi.xml"), None);
+        assert_eq!(status("Numark V7.opendj-mapping"), Some(Status::Beta));
+        assert_eq!(status("Akai MPD24.opendj-mapping"), None);
     }
 
     /// Every controller with a MIDI mapping has a picture in the editor.
@@ -101,7 +101,10 @@ mod tests {
         let pictured = crate::layout::Layout::files();
         for c in all() {
             // HID mappings are all script; the Traktor ones have pictures.
-            let hid = |f: &String| f.ends_with(".hid.xml") && !f.starts_with("Traktor");
+            let hid = |f: &String| {
+                let was_hid = crate::mapping::old_name(f).is_some_and(|o| o.ends_with(".hid.xml"));
+                (f.ends_with(".hid.xml") || was_hid) && !f.starts_with("Traktor")
+            };
             if let Some(f) = c.file.filter(|f| !hid(f)) {
                 assert!(pictured.contains(&f), "{f} has no layout");
             }
