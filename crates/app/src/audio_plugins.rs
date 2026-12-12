@@ -330,10 +330,14 @@ impl AudioPlugins {
 
     /// Scans in the background at start-up when the DJ turned that on.
     pub fn scan_on_start(&mut self) {
-        let on = settings::load()[SCAN_ON_START].as_bool().unwrap_or(false);
-        if on && self.available() {
+        if self.scans_on_start() {
             self.start_scan();
         }
+    }
+
+    /// Whether [`Self::scan_on_start`] starts a scan.
+    pub fn scans_on_start(&self) -> bool {
+        settings::load()[SCAN_ON_START].as_bool().unwrap_or(false) && self.available()
     }
 
     /// Whether the plugin helper came with this copy of openDJ.
