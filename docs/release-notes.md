@@ -102,7 +102,7 @@ openDJ 0.9.8 is another test release on the way to 1.0. Skins change openDJ's co
 
 **Look and feel**
 
-- **Splash screen**: the openDJ logo, the version and each startup step show while openDJ opens. Turn it off in Settings › Appearance › Theme.
+- **Splash screen**: the openDJ logo, the version and each startup step show while openDJ opens. Turn it off in Settings › Appearance › Theme. About openDJ shows the same card.
 - **One tooltip style**: a short one-line chip under the control, with its shortcut, on the same timing everywhere. ⓘ explanations also show on hover.
 - **Keeps running when the GPU resets** (driver reset, sleep, display change) by restarting the window's graphics instead of quitting.
 - Short UI freezes when a USB MIDI device drops off are gone.
