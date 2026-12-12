@@ -4834,6 +4834,8 @@ mod scenes;
 
 #[cfg(test)]
 mod bench;
+#[cfg(test)]
+mod quality;
 
 #[cfg(test)]
 mod tests {
