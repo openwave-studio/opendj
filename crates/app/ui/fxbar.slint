@@ -459,7 +459,7 @@ component ViewButton inherits Rectangle {
     }
 }
 
-// LC · HC · FRZ: an echo's Low Cut and Hi Cut on its repeats, and Freeze,
+// LC · HC · FZ: an echo's Low Cut and Hi Cut on its repeats, and Freeze,
 // which loops what it holds and takes in nothing (`button_parameter1..3`).
 // Shown only for effects that have them (`num_button_parameters`).
 component FxSwitch inherits Rectangle {
@@ -495,12 +495,12 @@ component FxSwitches inherits HorizontalLayout {
     in property <color> tint;
     property <int> count: Controls.value(Controls.resolve(fx, "num_button_parameters"), Controls.tick);
     visible: count > 0;
-    width: count > 0 ? 60px : 0px;
+    width: count > 0 ? 54px : 0px;
     spacing: 0px;
     alignment: end;
     FxSwitch { fx: root.fx; tint: root.tint; number: 1; label: "LC"; tip: "Low Cut on echoes"; }
     FxSwitch { fx: root.fx; tint: root.tint; number: 2; label: "HC"; tip: "Hi Cut on echoes"; }
-    FxSwitch { fx: root.fx; tint: root.tint; number: 3; label: "FRZ"; tip: "Freeze echoes"; }
+    FxSwitch { fx: root.fx; tint: root.tint; number: 3; label: "FZ"; tip: "Freeze echoes"; }
 }
 
 // An effect's second row: its bands under the power button, its beats or
@@ -560,7 +560,7 @@ component FxControls inherits HorizontalLayout {
         if beats <= 0 && param >= 0: MapMark { width: parent.width; height: parent.height; key: root.fx + ",parameter" + (param + 1); }
     }
     if with-name: VerticalLayout { alignment: center; horizontal-stretch: 0; BandBars { fx: root.fx; } }
-    // An echo's LC · HC · FRZ, between its beats and D/W.
+    // An echo's LC · HC · FZ, between its beats and D/W.
     VerticalLayout { alignment: center; horizontal-stretch: 0; FxSwitches { fx: root.fx; tint: root.tint; } }
     @children
     VerticalLayout {
