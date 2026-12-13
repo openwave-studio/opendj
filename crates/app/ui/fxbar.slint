@@ -512,6 +512,9 @@ component FxControls inherits HorizontalLayout {
     in property <string> title;
     in property <color> tint;
     in property <bool> with-name;
+    // Room for an echo's LC · HC · FZ before D/W (the deck units' 2-Deck
+    // cells).
+    in property <bool> switches;
     property <int> loaded-index: Controls.resolve(fx, "loaded_effect");
     property <int> beats-index: Controls.resolve(fx, "beats");
     property <int> loaded: Controls.value(loaded-index, Controls.tick);
@@ -561,7 +564,7 @@ component FxControls inherits HorizontalLayout {
     }
     if with-name: VerticalLayout { alignment: center; horizontal-stretch: 0; BandBars { fx: root.fx; } }
     // An echo's LC · HC · FZ, between its beats and D/W.
-    VerticalLayout { alignment: center; horizontal-stretch: 0; FxSwitches { fx: root.fx; tint: root.tint; } }
+    if switches: VerticalLayout { alignment: center; horizontal-stretch: 0; FxSwitches { fx: root.fx; tint: root.tint; } }
     @children
     VerticalLayout {
         alignment: center;
@@ -630,7 +633,7 @@ component FxCell inherits Rectangle {
             VerticalLayout { alignment: center; FxPower { fx: root.fx; } }
             VerticalLayout { alignment: center; NamePill { fx: root.fx; title: "Deck " + (root.unit + 1) + " · FX " + (root.slot + 1); tint: root.tint; } }
         }
-        FxControls { height: 31px; fx: fx; tint: tint; }
+        FxControls { height: 31px; fx: fx; tint: tint; switches: true; }
     }
     // The name, for the step that picks another effect.
     TourMark { id: root.fx; y: 6px; height: 31px; }
