@@ -53,6 +53,13 @@ a.box:hover { border-color: var(--lilac); text-decoration: none; }
 .hero-a .lede { margin: 0 auto 30px; max-width: 680px; font-size: 20px; color: var(--text-2); }
 .hero-a .btn-row { justify-content: center; }
 .hero-a .btn { height: 56px; padding: 0 28px; font-size: 17px; border-radius: 12px; }
+/* Download leads; the Discord invite sits under it as a smaller pill. */
+.hero-a .hero-cta { flex-direction: column; gap: 16px; }
+.hero-a .hero-cta .btn-primary { padding: 0 40px; }
+.hero-a .btn-community { height: 40px; padding: 0 16px; gap: 8px; font-size: 15px; border-radius: 999px; background: rgba(88, 101, 242, 0.16); border: 1px solid var(--discord); color: #fff; -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
+.hero-a .btn-community svg { color: #8c95ff; }
+.hero-a .btn-community:hover { background: var(--discord); }
+.hero-a .btn-community:hover svg { color: #fff; }
 .hero-a .alt-links { margin: 18px 0 0; font-size: 15px; color: var(--text-3); }
 .hero-a .alt-links a { color: var(--text-2); }
 .hero-a .thanks { max-width: 640px; margin: 14px auto 0; font-size: 14px; color: var(--text-3); }
