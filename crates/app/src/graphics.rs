@@ -10,9 +10,15 @@
 //! died on the way, and this one tries the next backend in [`CHAIN`]. The
 //! one that worked is kept in `graphics.txt` for the starts after.
 //!
-//! `OPENDJ_GRAPHICS` (dx12, vulkan, metal or gl) picks one by hand and turns
-//! the fallback off; `OPENDJ_GRAPHICS=auto` forgets a kept one and starts
-//! from the top of [`CHAIN`] again.
+//! `OPENDJ_GRAPHICS` (dx12, vulkan, metal, gl or x11) picks one by hand and
+//! turns the fallback off; `OPENDJ_GRAPHICS=auto` forgets a kept one and
+//! starts from the top of [`CHAIN`] again.
+//!
+//! On Linux the fallback is the same GPU through X11 (XWayland on a Wayland
+//! desktop), not OpenGL: Slint 1.18 sets up wgpu 30 without the window
+//! system's display, and wgpu's OpenGL backend then finds no adapter that
+//! can draw into any Linux window ("gl not compatible with provided
+//! surface"), on Wayland or X11, so a start on it always failed (#1688).
 //!
 //! A computer with no graphics driver wgpu can use (a missing or very old
 //! driver, a virtual machine, a remote desktop) has no GPU adapter at all,
@@ -44,6 +50,9 @@ pub enum Backend {
     Vulkan,
     Metal,
     Gl,
+    /// Linux: whatever wgpu picks, in a window opened through X11
+    /// (XWayland on a Wayland desktop) rather than Wayland.
+    X11,
 }
 
 /// The order backends are tried in after a start that didn't draw.
@@ -52,7 +61,8 @@ pub enum Backend {
 // starts, and DX12 is what Windows drivers are tested hardest with.
 const CHAIN: &[Backend] = &[Backend::Dx12, Backend::Vulkan, Backend::Gl];
 #[cfg(all(unix, not(target_os = "macos")))]
-const CHAIN: &[Backend] = &[Backend::Auto, Backend::Gl];
+// No OpenGL: it can't draw into a Linux window here (see the top).
+const CHAIN: &[Backend] = &[Backend::Auto, Backend::X11];
 #[cfg(not(any(windows, all(unix, not(target_os = "macos")))))]
 const CHAIN: &[Backend] = &[Backend::Auto];
 
@@ -69,6 +79,7 @@ impl Backend {
             Backend::Vulkan => "vulkan",
             Backend::Metal => "metal",
             Backend::Gl => "gl",
+            Backend::X11 => "x11",
         }
     }
 
@@ -79,6 +90,7 @@ impl Backend {
             "vulkan" | "vk" => Some(Backend::Vulkan),
             "metal" => Some(Backend::Metal),
             "gl" | "opengl" | "gles" => Some(Backend::Gl),
+            "x11" | "xwayland" => Some(Backend::X11),
             _ => None,
         }
     }
@@ -96,13 +108,27 @@ impl Backend {
         let mut settings = WGPUSettings::default();
         settings.power_preference = power_preference(std::env::var_os("WGPU_POWER_PREF").is_some());
         settings.backends = match self {
-            Backend::Auto => settings.backends,
+            Backend::Auto | Backend::X11 => settings.backends,
             Backend::Dx12 => wgpu::Backends::DX12,
             Backend::Vulkan => wgpu::Backends::VULKAN,
             Backend::Metal => wgpu::Backends::METAL,
             Backend::Gl => wgpu::Backends::GL,
         };
         WGPUConfiguration::Automatic(settings)
+    }
+
+    /// `selector` set up to open windows with these graphics.
+    fn apply(self, selector: slint::BackendSelector) -> slint::BackendSelector {
+        let selector = selector.require_wgpu_30(self.configuration());
+        #[cfg(all(unix, not(target_os = "macos")))]
+        if self == Backend::X11 {
+            use slint::winit_030::winit::event_loop::EventLoop;
+            use slint::winit_030::winit::platform::x11::EventLoopBuilderExtX11;
+            let mut builder = EventLoop::with_user_event();
+            builder.with_x11();
+            return selector.with_winit_event_loop_builder(builder);
+        }
+        selector
     }
 }
 
@@ -179,7 +205,9 @@ pub fn choose(dir: Option<&Path>) -> Choice {
             );
             next
         }
-        None => read(KEPT).unwrap_or(CHAIN[0]),
+        // One kept by an older openDJ that isn't tried here any more (OpenGL
+        // on Linux) starts from the top instead.
+        None => read(KEPT).filter(|b| CHAIN.contains(b)).unwrap_or(CHAIN[0]),
     };
     eprintln!("graphics: {}", backend.name());
     Choice::new(backend, Some(dir.to_path_buf()))
@@ -215,8 +243,9 @@ impl Choice {
     }
 
     /// Opens Slint's wgpu backend with this start's graphics. `selector`
-    /// makes a selector for a configuration. When the backend has no GPU
-    /// adapter, the others in [`CHAIN`] are tried (unless one was picked by
+    /// makes a selector, which this sets up for the graphics. When the
+    /// backend has no GPU adapter (or, for X11, no X server to open windows
+    /// on), the others in [`CHAIN`] are tried (unless one was picked by
     /// hand), and when none has one either, the processor draws instead of
     /// openDJ not starting.
     ///
@@ -224,19 +253,19 @@ impl Choice {
     /// variable.
     pub fn select(
         &self,
-        selector: impl Fn(WGPUConfiguration) -> slint::BackendSelector,
+        selector: impl Fn() -> slint::BackendSelector,
     ) -> Result<(), slint::PlatformError> {
         let first = self.backend.get();
-        let error = match selector(first.configuration()).select() {
+        let error = match first.apply(selector()).select() {
             Ok(()) => return Ok(()),
-            Err(e) if no_gpu(&e) => e,
+            Err(e) if no_gpu(&e) || first == Backend::X11 => e,
             Err(e) => return Err(e),
         };
-        eprintln!("graphics: {} has no GPU adapter ({error})", first.name());
+        eprintln!("graphics: {} didn't open ({error})", first.name());
         // Picked by hand: stay on it.
         if !self.by_hand {
             for &other in CHAIN.iter().filter(|b| **b != first) {
-                match selector(other.configuration()).select() {
+                match other.apply(selector()).select() {
                     Ok(()) => {
                         eprintln!("graphics: {} has one; using it", other.name());
                         self.backend.set(other);
@@ -256,7 +285,7 @@ impl Choice {
         // Slint reads this before it lets a CPU adapter draw.
         std::env::set_var(CPU_VAR, "1");
         self.on_cpu.set(true);
-        selector(first.configuration()).select()
+        first.apply(selector()).select()
     }
 
     /// The window has drawn at least one frame.
@@ -411,6 +440,7 @@ mod tests {
             Backend::Vulkan,
             Backend::Metal,
             Backend::Gl,
+            Backend::X11,
         ] {
             assert_eq!(Backend::parse(b.name()), Some(b));
         }
@@ -461,6 +491,29 @@ mod tests {
         assert!(!recovery.should_restart(&error, true, t + Duration::from_secs(60)));
         // Ten minutes on, it may again.
         assert!(recovery.should_restart(&error, true, t + WINDOW + Duration::from_secs(5)));
+    }
+
+    // #1688: OpenGL can't draw into a Linux window with Slint 1.18's wgpu
+    // 30 set-up, so a start that fell back to it never opened.
+    #[cfg(all(unix, not(target_os = "macos")))]
+    #[test]
+    fn linux_falls_back_to_x11_not_opengl() {
+        assert_eq!(CHAIN, &[Backend::Auto, Backend::X11]);
+        assert_eq!(Backend::Auto.next(), Backend::X11);
+        // The file a start on OpenGL left behind moves on to the top.
+        assert_eq!(Backend::Gl.next(), Backend::Auto);
+    }
+
+    #[cfg(all(unix, not(target_os = "macos")))]
+    #[test]
+    fn an_opengl_start_left_by_0_9_8_moves_on_and_a_kept_one_is_dropped() {
+        let dir = temp_dir("old-gl");
+        std::fs::write(dir.join(STARTING), "gl").unwrap();
+        assert_eq!(choose(Some(&dir)).backend(), Backend::Auto);
+        let _ = std::fs::remove_file(dir.join(STARTING));
+        std::fs::write(dir.join(KEPT), "gl").unwrap();
+        assert_eq!(choose(Some(&dir)).backend(), CHAIN[0]);
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]
