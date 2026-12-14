@@ -16,6 +16,7 @@ openDJ 0.9.8 is another test release on the way to 1.0. Skins change openDJ's co
 
 **Decks and mixer**
 
+- **Smoother waveforms**: openDJ no longer re-reads every controller mapping each second, and a playing deck no longer makes the whole window lay itself out again each frame. Both made the waveforms stutter with one track playing.
 - **Memory cues on the decks**: memory cues and saved loops from rekordbox, Traktor, Mixxx, djay or the Cues tab show on the scrolling and overview waveforms, and can be called from the deck.
 - **Hot cue names on the pads**: a pad shows its cue's name instead of its time when it has one (Smart Cues read "Intro", "Drop"...). Right-click a pad to rename it.
 - **Smart Cues bank menu**: right-click the Smart Cues button to save, fill empty pads, sort or clear the bank. Track menu › Save Smart Cues keeps them on many tracks at once.
