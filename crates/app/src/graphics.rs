@@ -157,6 +157,14 @@ fn x_server(display: Option<std::ffi::OsString>) -> bool {
     display.is_some_and(|d| !d.is_empty())
 }
 
+/// Whether winit would open its windows through Wayland.
+fn wayland_display(
+    display: Option<std::ffi::OsString>,
+    socket: Option<std::ffi::OsString>,
+) -> bool {
+    display.is_some_and(|d| !d.is_empty()) || socket.is_some()
+}
+
 /// What this start uses, and the file that says it is starting.
 pub struct Choice {
     backend: Cell<Backend>,
@@ -259,6 +267,17 @@ impl Choice {
     #[cfg(test)]
     pub fn backend(&self) -> Backend {
         self.backend.get()
+    }
+
+    /// The windows open through Wayland (Linux, not on X11 or XWayland),
+    /// as winit picks: a Wayland display is named and X11 wasn't asked for.
+    pub fn on_wayland(&self) -> bool {
+        cfg!(all(unix, not(target_os = "macos")))
+            && self.backend.get() != Backend::X11
+            && wayland_display(
+                std::env::var_os("WAYLAND_DISPLAY"),
+                std::env::var_os("WAYLAND_SOCKET"),
+            )
     }
 
     /// No GPU adapter was found, so the window is drawn with the processor.
@@ -529,6 +548,14 @@ mod tests {
         assert_eq!(Backend::Auto.next(), Backend::X11);
         // The file a start on OpenGL left behind moves on to the top.
         assert_eq!(Backend::Gl.next(), Backend::Auto);
+    }
+
+    #[test]
+    fn wayland_is_told_by_its_variables() {
+        assert!(wayland_display(Some("wayland-0".into()), None));
+        assert!(wayland_display(None, Some("3".into())));
+        assert!(!wayland_display(Some("".into()), None));
+        assert!(!wayland_display(None, None));
     }
 
     #[test]

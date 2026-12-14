@@ -838,7 +838,7 @@ fn run(graphics: Rc<graphics::Choice>) -> Result<(), Box<dyn std::error::Error>>
     }
     // The splash screen, from here until the main window is up (once the
     // fonts are in, so it draws in the interface's font).
-    let splash = splash::Splash::open();
+    let splash = splash::Splash::open(graphics.on_wayland());
 
     let registry = ControlRegistry::new();
     // Not found yet (or the thread didn't start), the device lists are
