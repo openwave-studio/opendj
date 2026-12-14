@@ -158,7 +158,8 @@ impl State {
                 if info.has_cover {
                     shown.cover = self.cover_url(&shown, &info.cover);
                 }
-                let position = (info.progress.clamp(0.0, 1.0) * info.duration.max(0.0)) as f64;
+                let progress = transport::clock(app, d).progress;
+                let position = (progress.clamp(0.0, 1.0) * info.duration.max(0.0)) as f64;
                 (shown, transport::playing(app), position)
             }
             None => (Shown::default(), false, 0.0),
