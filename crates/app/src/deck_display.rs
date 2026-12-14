@@ -1310,7 +1310,7 @@ mod tests {
     #[test]
     fn a_moving_deck_changes_its_clock_not_its_info() {
         let reg = ControlRegistry::new();
-        let (_engine, _input) = opendj_engine::engine::Engine::new(&reg, 48_000);
+        let (_engine, _input) = opendj_engine::engine::Engine::new(&reg, 48_000.0);
         let decks = Decks::new(&reg);
         let track = Track {
             id: 0,
