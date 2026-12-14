@@ -44,7 +44,7 @@ def render(root, page):
 def nav_json():
     header = (SITE / "partials/header.html").read_text()
     links = re.findall(r'<a href="([^"]+)" data-nav="([^"]+)">([^<]+)</a>', header)
-    discord = re.search(r'class="nav-discord" href="([^"]+)"', header).group(1)
+    discord = re.search(r'nav-discord" href="([^"]+)"', header).group(1)
     download = re.search(r'href="([^"]+)">Download</a>', header).group(1)
     data = {"links": [{"href": h, "id": i, "label": l} for h, i, l in links],
             "discord": discord, "download": download}

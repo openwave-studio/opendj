@@ -7,13 +7,14 @@
 /* Top bar */
 .nav-links { gap: 26px; }
 .nav-links a[aria-current="page"] { color: var(--text); }
-.nav-discord { display: inline-flex; align-items: center; gap: 8px; height: 38px; padding: 0 14px; border: 1px solid var(--discord); border-radius: 999px; color: var(--text); font-size: 14px; font-weight: 600; white-space: nowrap; }
-.nav-discord svg { color: #8c95ff; }
-.nav-discord:hover { background: var(--discord); text-decoration: none; }
-.nav-discord:hover svg { color: #fff; }
+/* GitHub (with its star count) and Discord as quiet icons; Download stays the one filled button. */
+.nav-sep { width: 1px; height: 22px; background: var(--line); margin-right: -10px; }
+.nav-icon { display: inline-flex; align-items: center; gap: 6px; height: 38px; padding: 0 8px; margin-right: -14px; border-radius: 8px; color: var(--text-2); white-space: nowrap; }
+.nav-icon:hover { color: var(--text); background: rgba(255, 255, 255, 0.06); text-decoration: none; }
+.nav-stars { display: inline-flex; align-items: center; gap: 3px; font-family: var(--mono); font-size: 13px; font-weight: 600; }
+.nav-stars[hidden] { display: none; }
 @media (max-width: 1060px) { .nav-links { gap: 18px; } }
-@media (max-width: 900px) { .nav-discord { margin-left: auto; } .nav-inner .btn { margin-left: 0; } }
-@media (max-width: 520px) { .nav-discord { padding: 0 10px; font-size: 0; gap: 0; } .nav-discord svg { width: 18px; height: 18px; } }
+@media (max-width: 900px) { .nav-sep { display: none; } .nav-github { margin-left: auto; } .nav-icon { margin-right: -8px; } .nav-inner .btn { margin-left: 0; } }
 .footer-inner { grid-template-columns: 1.4fr 1fr 1fr 1fr 1fr; }
 @media (max-width: 900px) { .footer-inner { grid-template-columns: 1fr 1fr; } }
 
