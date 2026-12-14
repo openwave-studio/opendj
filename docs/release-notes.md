@@ -134,6 +134,7 @@ openDJ 0.9.8 is another test release on the way to 1.0. Skins change openDJ's co
 
 **Linux**
 
+- **Starting on Wayland**: openDJ opens again where 0.9.8 hung or failed at startup. The splash screen is off on Wayland, and after a failed start openDJ tries the GPU again through XWayland instead of OpenGL.
 - **ARM64 downloads (experimental)**: `.deb`, `.rpm`, AppImage and tarball for Asahi Linux on Apple Silicon Macs, Raspberry Pi 5 and ARM laptops. Reports welcome in issue #1554.
 
 **Phone remote and iPad**
