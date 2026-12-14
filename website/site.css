@@ -61,10 +61,7 @@ a.box:hover { border-color: var(--lilac); text-decoration: none; }
 .hero-a .btn-community svg { color: #8c95ff; }
 .hero-a .btn-community:hover { background: var(--discord); }
 .hero-a .btn-community:hover svg { color: #fff; }
-.hero-a .alt-links { margin: 18px 0 0; font-size: 15px; color: var(--text-3); }
 .hero-a .alt-links a { color: var(--text-2); }
-/* Readable over the waves. */
-.hero-a .alt-links { text-shadow: 0 0 10px var(--bg), 0 0 18px var(--bg), 0 0 2px var(--bg); }
 .hero-shot { margin: 56px auto 0; max-width: 1240px; padding: 0 24px; }
 .hero-shot img { width: 100%; border-radius: 14px; border: 1px solid var(--line); box-shadow: 0 40px 120px -20px rgba(140, 114, 217, 0.32), 0 20px 50px rgba(0, 0, 0, 0.5); }
 
