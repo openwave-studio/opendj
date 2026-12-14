@@ -45,7 +45,10 @@ a.box:hover { border-color: var(--lilac); text-decoration: none; }
 .badge-plan { color: var(--text-2); border: 1px solid var(--line); padding: 1px 7px; }
 
 /* Home: hero */
-.hero-a { padding: 88px 0 0; text-align: center; }
+.hero-a { padding: 88px 0 0; text-align: center; position: relative; isolation: isolate; }
+/* The app's splash-screen waves behind the headline, running into the app shot. */
+.hero-a::before { content: ""; position: absolute; z-index: -1; left: 0; right: 0; top: 40px; height: calc(max(1440px, 100vw) * 0.4363); background: url(/assets/home/hero-waves.jpg) center top / max(1440px, 100vw) auto no-repeat; -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 22%, #000 72%, transparent 100%); mask-image: linear-gradient(to bottom, transparent 0, #000 22%, #000 72%, transparent 100%); pointer-events: none; }
+.nowrap { white-space: nowrap; }
 .hero-a h1 { font-size: clamp(42px, 6.4vw, 76px); letter-spacing: -0.035em; max-width: 980px; margin: 0 auto 22px; }
 .hero-a .lede { margin: 0 auto 30px; max-width: 680px; font-size: 20px; color: var(--text-2); }
 .hero-a .btn-row { justify-content: center; }
@@ -53,6 +56,8 @@ a.box:hover { border-color: var(--lilac); text-decoration: none; }
 .hero-a .alt-links { margin: 18px 0 0; font-size: 15px; color: var(--text-3); }
 .hero-a .alt-links a { color: var(--text-2); }
 .hero-a .thanks { max-width: 640px; margin: 14px auto 0; font-size: 14px; color: var(--text-3); }
+/* Readable over the waves. */
+.hero-a .alt-links, .hero-a .thanks { text-shadow: 0 0 10px var(--bg), 0 0 18px var(--bg), 0 0 2px var(--bg); }
 .hero-shot { margin: 56px auto 0; max-width: 1240px; padding: 0 24px; }
 .hero-shot img { width: 100%; border-radius: 14px; border: 1px solid var(--line); box-shadow: 0 40px 120px -20px rgba(140, 114, 217, 0.32), 0 20px 50px rgba(0, 0, 0, 0.5); }
 
