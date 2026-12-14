@@ -150,6 +150,13 @@ fn no_gpu(error: &dyn std::fmt::Display) -> bool {
     error.to_string().contains("no GPU-backed WGPU adapter")
 }
 
+/// Whether X11 windows can open: winit needs `DISPLAY`, and a failed try
+/// can't be followed by another backend in the same start (winit makes one
+/// event loop per process).
+fn x_server(display: Option<std::ffi::OsString>) -> bool {
+    display.is_some_and(|d| !d.is_empty())
+}
+
 /// What this start uses, and the file that says it is starting.
 pub struct Choice {
     backend: Cell<Backend>,
@@ -165,6 +172,11 @@ pub struct Choice {
 /// The backend for this start: the one set by hand, the next one after a
 /// start that didn't draw, or the one that worked last.
 pub fn choose(dir: Option<&Path>) -> Choice {
+    choose_with(dir, x_server(std::env::var_os("DISPLAY")))
+}
+
+/// [`choose`], told whether an X server is there for X11 windows.
+fn choose_with(dir: Option<&Path>, x11: bool) -> Choice {
     if let Some(by_hand) = std::env::var("OPENDJ_GRAPHICS")
         .ok()
         .and_then(|v| Backend::parse(&v))
@@ -209,6 +221,18 @@ pub fn choose(dir: Option<&Path>) -> Choice {
         // on Linux) starts from the top instead.
         None => read(KEPT).filter(|b| CHAIN.contains(b)).unwrap_or(CHAIN[0]),
     };
+    // No X server to open windows on (a Wayland desktop without XWayland).
+    let backend = if backend == Backend::X11 && !x11 {
+        eprintln!("graphics: no X server (DISPLAY isn't set); staying on auto");
+        Backend::Auto
+    } else {
+        backend
+    };
+    if dir.join(STARTING).exists() {
+        // A fallback start counts as this backend's try from here: if it
+        // fails before the window opens, the next start moves on again.
+        let _ = std::fs::write(dir.join(STARTING), backend.name());
+    }
     eprintln!("graphics: {}", backend.name());
     Choice::new(backend, Some(dir.to_path_buf()))
 }
@@ -244,10 +268,9 @@ impl Choice {
 
     /// Opens Slint's wgpu backend with this start's graphics. `selector`
     /// makes a selector, which this sets up for the graphics. When the
-    /// backend has no GPU adapter (or, for X11, no X server to open windows
-    /// on), the others in [`CHAIN`] are tried (unless one was picked by
-    /// hand), and when none has one either, the processor draws instead of
-    /// openDJ not starting.
+    /// backend has no GPU adapter, the others in [`CHAIN`] are tried (unless
+    /// one was picked by hand), and when none has one either, the processor
+    /// draws instead of openDJ not starting.
     ///
     /// Call it before other threads start: it may set an environment
     /// variable.
@@ -258,13 +281,17 @@ impl Choice {
         let first = self.backend.get();
         let error = match first.apply(selector()).select() {
             Ok(()) => return Ok(()),
-            Err(e) if no_gpu(&e) || first == Backend::X11 => e,
+            Err(e) if no_gpu(&e) => e,
             Err(e) => return Err(e),
         };
-        eprintln!("graphics: {} didn't open ({error})", first.name());
+        eprintln!("graphics: {} has no GPU adapter ({error})", first.name());
         // Picked by hand: stay on it.
         if !self.by_hand {
-            for &other in CHAIN.iter().filter(|b| **b != first) {
+            let x11 = x_server(std::env::var_os("DISPLAY"));
+            let others = CHAIN
+                .iter()
+                .filter(|b| **b != first && (**b != Backend::X11 || x11));
+            for &other in others {
                 match other.apply(selector()).select() {
                     Ok(()) => {
                         eprintln!("graphics: {} has one; using it", other.name());
@@ -504,15 +531,44 @@ mod tests {
         assert_eq!(Backend::Gl.next(), Backend::Auto);
     }
 
+    #[test]
+    fn x11_needs_a_display() {
+        assert!(x_server(Some(":0".into())));
+        assert!(!x_server(Some("".into())));
+        assert!(!x_server(None));
+    }
+
+    // A Wayland desktop without XWayland: the fallback stays on auto, and
+    // a start that fails before its window opens still moves the next on.
+    #[cfg(all(unix, not(target_os = "macos")))]
+    #[test]
+    fn without_an_x_server_the_fallback_stays_on_auto() {
+        let dir = temp_dir("no-x");
+        std::fs::write(dir.join(STARTING), "auto").unwrap();
+        assert_eq!(choose_with(Some(&dir), false).backend(), Backend::Auto);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[cfg(all(unix, not(target_os = "macos")))]
+    #[test]
+    fn a_fallback_start_that_fails_before_its_window_still_moves_on() {
+        let dir = temp_dir("early-fail");
+        std::fs::write(dir.join(STARTING), "auto").unwrap();
+        assert_eq!(choose_with(Some(&dir), true).backend(), Backend::X11);
+        // Never armed: the start failed before its window opened.
+        assert_eq!(choose_with(Some(&dir), true).backend(), Backend::Auto);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
     #[cfg(all(unix, not(target_os = "macos")))]
     #[test]
     fn an_opengl_start_left_by_0_9_8_moves_on_and_a_kept_one_is_dropped() {
         let dir = temp_dir("old-gl");
         std::fs::write(dir.join(STARTING), "gl").unwrap();
-        assert_eq!(choose(Some(&dir)).backend(), Backend::Auto);
+        assert_eq!(choose_with(Some(&dir), true).backend(), Backend::Auto);
         let _ = std::fs::remove_file(dir.join(STARTING));
         std::fs::write(dir.join(KEPT), "gl").unwrap();
-        assert_eq!(choose(Some(&dir)).backend(), CHAIN[0]);
+        assert_eq!(choose_with(Some(&dir), true).backend(), CHAIN[0]);
         let _ = std::fs::remove_dir_all(&dir);
     }
 
@@ -529,17 +585,17 @@ mod tests {
     #[test]
     fn a_start_that_didnt_draw_moves_on_and_the_one_that_did_is_kept() {
         let dir = temp_dir("chain");
-        let first = choose(Some(&dir));
+        let first = choose_with(Some(&dir), true);
         assert_eq!(first.backend(), CHAIN[0]);
         first.arm();
         // The process dies here; the next start moves on.
-        let second = choose(Some(&dir));
+        let second = choose_with(Some(&dir), true);
         assert_eq!(second.backend(), CHAIN[1 % CHAIN.len()]);
         second.arm();
         second.drew();
         assert!(!dir.join(STARTING).exists());
         // And the one after keeps it.
-        assert_eq!(choose(Some(&dir)).backend(), second.backend());
+        assert_eq!(choose_with(Some(&dir), true).backend(), second.backend());
         let _ = std::fs::remove_dir_all(&dir);
     }
 }
