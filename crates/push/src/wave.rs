@@ -185,8 +185,8 @@ pub struct Waves {
     pending: Vec<f32>,
     /// The latest frames, for the scope.
     recent: VecDeque<f32>,
-    /// Columns owed to the live waveform (fractional).
-    owed: f64,
+    /// The engine's frames per second, as measured.
+    rate: f64,
     last: Instant,
     /// Time spent drawing the last frame, for the frame-rate check.
     pub draw_time: std::time::Duration,
@@ -215,7 +215,7 @@ impl Waves {
             seen: 0,
             pending: Vec::new(),
             recent: VecDeque::with_capacity(8192),
-            owed: 0.0,
+            rate: 48_000.0,
             last: Instant::now(),
             draw_time: Default::default(),
             hint: String::new(),
@@ -328,37 +328,33 @@ impl Waves {
                 self.vline(x, 0, LANE - 1, GRID_BEAT);
             }
         }
-        // The track's slices across the screen: one read of the waveform
-        // between the first and last column's seconds within the track.
-        let (s0, s1) = (
-            seconds_at(beat_now + rel(0.0)),
-            seconds_at(beat_now + rel(W as f64)),
-        );
+        // One slice of the track per column, on a fixed grid of beats
+        // (whole multiples of a column's width): each column reads the
+        // same part of the track frame after frame, so heights hold
+        // still and the picture moves in whole pixels.
+        let first = ((beat_now + rel(0.0)) / bpp).floor();
         let len = t.duration.max(0.0);
-        let span = (s1 - s0).max(1e-6);
-        let (a, b) = (s0.max(0.0), s1.min(len));
-        if b > a && !t.waveform.is_empty() {
-            let x0 = (((a - s0) / span) * W as f64) as usize;
-            let x1 = ((((b - s0) / span) * W as f64) as usize).min(W);
-            let slices = t.waveform.overview_of(a, b, (x1 - x0).max(1));
+        if !t.waveform.is_empty() {
             let half = (LANE / 2) as f32 - 2.0;
             let mid = LANE / 2;
-            for (i, sl) in slices.iter().enumerate() {
-                let x = x0 + i;
+            for x in 0..W {
+                let beat = (first + x as f64) * bpp;
+                let (sa, sb) = (seconds_at(beat), seconds_at(beat + bpp));
+                if sb <= 0.0 || sa >= len {
+                    continue;
+                }
+                let Some(sl) = t.waveform.overview_of(sa.max(0.0), sb.min(len), 1).pop() else {
+                    continue;
+                };
                 let [peak, rms, mids, highs] = sl.map(|v| v as f32 / 255.0);
                 let lows = (1.0 - mids - highs).max(0.0);
-                // Low red, mids green, highs blue, as openDJ's RGB
-                // waveform; brightened to its strongest band.
-                let top = lows.max(mids).max(highs).max(1e-3);
-                let rgb = [lows / top, mids / top, highs / top].map(|v| (60.0 + v * 195.0) as u8);
-                let past = x < PLAYHEAD && view.offset == 0.0;
-                let k = if past { 0.55 } else { 1.0 };
+                let rgb = band_color(lows, mids, highs);
                 // The bins keep the square root of the level: back towards
                 // the level, for the same contrast as the Session's lane.
                 let p = (peak.powf(1.6) * half) as usize;
                 let r = (rms.powf(1.6) * half) as usize;
-                self.vline(x, mid - p.min(mid), mid + p + 1, scale(rgb, 0.5 * k));
-                self.vline(x, mid - r.min(mid), mid + r + 1, scale(rgb, k));
+                self.vline(x, mid - p.min(mid), mid + p + 1, scale(rgb, 0.5));
+                self.vline(x, mid - r.min(mid), mid + r + 1, rgb);
             }
         }
         self.vline(PLAYHEAD - 1, 0, LANE - 1, PLAYHEAD_RGB);
@@ -400,34 +396,30 @@ impl Waves {
             self.recent.push_back(x);
         }
         self.pending.extend_from_slice(&fresh);
-        let dt = self.last.elapsed().as_secs_f64().min(0.25);
+        // The engine's sample rate, learnt from how fast frames arrive
+        // (the ring has no clock of its own).
+        let dt = self.last.elapsed().as_secs_f64();
         self.last = Instant::now();
-        self.owed += dt * m.tempo().max(1.0) / 60.0 / view.beats_per_px();
-        let columns = self.owed.floor() as usize;
-        if columns == 0 {
-            return;
+        if dt > 0.005 && dt < 0.25 && !fresh.is_empty() {
+            let seen = fresh.len() as f64 / dt;
+            self.rate += (seen - self.rate) * 0.05;
         }
-        self.owed -= columns as f64;
-        let per = self.pending.len() / columns;
-        for i in 0..columns {
-            let chunk = if per == 0 {
-                &[][..]
-            } else {
-                &self.pending[i * per..(i + 1) * per]
-            };
+        // Every column holds the same number of frames (one column's
+        // beats at the set's tempo), so a steady sound draws steady
+        // heights and the picture moves with the audio.
+        let per = (self.rate * 60.0 / m.tempo().max(1.0) * view.beats_per_px())
+            .round()
+            .max(1.0) as usize;
+        let columns = self.pending.len() / per;
+        for chunk in self.pending.chunks_exact(per).take(columns) {
             let peak = chunk.iter().fold(0f32, |m, x| m.max(x.abs()));
-            let rms = if chunk.is_empty() {
-                0.0
-            } else {
-                (chunk.iter().map(|x| x * x).sum::<f32>() / chunk.len() as f32).sqrt()
-            };
+            let rms = (chunk.iter().map(|x| x * x).sum::<f32>() / chunk.len() as f32).sqrt();
             if self.live.len() == W {
                 self.live.pop_front();
             }
             self.live.push_back([peak.min(1.0), rms.min(1.0)]);
         }
-        let used = per * columns;
-        self.pending.drain(..used.min(self.pending.len()));
+        self.pending.drain(..columns * per);
         // Never more than a few columns' worth waiting.
         if self.pending.len() > 48_000 {
             self.pending.clear();
@@ -471,8 +463,13 @@ impl Waves {
         self.grid(|x| now + rel(x), bpp);
         let mut columns = [[0f32; 2]; W];
         let mut loop_marks = Vec::new();
+        // Columns sit on a fixed grid of clip beats (whole multiples of
+        // a column's width), so each one reads the same bins frame after
+        // frame and the picture moves in whole pixels; columns read at
+        // shifting spots would change height every frame.
+        let first = ((pos + rel(0)) / bpp).floor();
         for (x, col) in columns.iter_mut().enumerate() {
-            let a = (pos + rel(x)).rem_euclid(beats);
+            let a = ((first + x as f64) * bpp).rem_euclid(beats);
             let b = a + bpp;
             if b >= beats {
                 loop_marks.push(x);
@@ -483,8 +480,7 @@ impl Waves {
         }
         let gain = clip.gain.max(0.05);
         for (x, col) in columns.iter().enumerate() {
-            let past = x < PLAYHEAD && view.offset == 0.0;
-            self.column(x, col[0] * gain, col[1] * gain, rgb, past);
+            self.column(x, col[0] * gain, col[1] * gain, rgb);
         }
         for x in loop_marks {
             self.dashed(x, LOOP_MARK);
@@ -525,7 +521,7 @@ impl Waves {
         for (i, col) in live.into_iter().enumerate() {
             let x = PLAYHEAD as isize - (n - i) as isize;
             if x >= 0 {
-                self.column(x as usize, col[0], col[1], rgb, false);
+                self.column(x as usize, col[0], col[1], rgb);
             }
         }
         // Coming notes: a bar per note, high notes higher.
@@ -630,16 +626,13 @@ impl Waves {
 
     /// One column of the waveform: the peak as a darker outline, the RMS
     /// brighter inside, mirrored around the middle.
-    fn column(&mut self, x: usize, peak: f32, rms: f32, rgb: [u8; 3], past: bool) {
+    fn column(&mut self, x: usize, peak: f32, rms: f32, rgb: [u8; 3]) {
         let half = (self.area / 2) as f32 - 2.0;
         let mid = self.area / 2;
         let p = (peak.min(1.0).powf(0.8) * half) as usize;
         let r = ((rms * 1.4).min(1.0).powf(0.8) * half) as usize;
-        let fade = if past { 0.6 } else { 1.0 };
-        let outer = scale(rgb, 0.5 * fade);
-        let inner = scale(rgb, fade);
-        self.vline(x, mid - p.min(mid), mid + p + 1, outer);
-        self.vline(x, mid - r.min(mid), mid + r + 1, inner);
+        self.vline(x, mid - p.min(mid), mid + p + 1, scale(rgb, 0.5));
+        self.vline(x, mid - r.min(mid), mid + r + 1, rgb);
     }
 
     /// The overview strip: `from` and `span` (fractions of the clip) box
@@ -704,6 +697,27 @@ impl Waves {
             self.vline(x, y, y + h, rgb);
         }
     }
+}
+
+/// openDJ's RGB waveform colours (the waveform crate's first RGB
+/// palette): bass deep red, mids amber, highs ice blue.
+const BAND_LOW: [f32; 3] = [0xc8 as f32, 0x37 as f32, 0x2d as f32];
+const BAND_MID: [f32; 3] = [0xf0 as f32, 0xa8 as f32, 0x30 as f32];
+const BAND_HIGH: [f32; 3] = [0xb4 as f32, 0xe4 as f32, 0xff as f32];
+
+/// A column's colour from its bands' shares, as the app's shader mixes
+/// it: the palette colours weighted by share, kept vivid, at the
+/// brightness of the colours they come from.
+fn band_color(low: f32, mid: f32, high: f32) -> [u8; 3] {
+    let w = [low * low + 1e-5, mid * mid + 1e-5, high * high + 1e-5];
+    let sum = w[0] + w[1] + w[2];
+    let vmax = |c: [f32; 3]| c[0].max(c[1]).max(c[2]);
+    let c: [f32; 3] = std::array::from_fn(|i| {
+        (w[0] * BAND_LOW[i] + w[1] * BAND_MID[i] + w[2] * BAND_HIGH[i]) / sum
+    });
+    let v = (w[0] * vmax(BAND_LOW) + w[1] * vmax(BAND_MID) + w[2] * vmax(BAND_HIGH)) / sum;
+    let k = v / vmax(c).max(0.35 * 255.0);
+    c.map(|x| (x * k).min(255.0) as u8)
 }
 
 fn split(rgb: u32) -> [u8; 3] {
@@ -892,6 +906,49 @@ mod deck_tests {
         // An empty deck says so.
         w.deck_lane(&view, 0, &decks());
         assert_eq!(w.deck_title, "Deck 1: no track");
+    }
+
+    /// A column of the deck lane, top to bottom.
+    fn lane_column(w: &Waves, x: usize) -> Vec<u8> {
+        (0..LANE - 1)
+            .flat_map(|y| w.rgb()[(y * W + x) * 3..(y * W + x) * 3 + 3].to_vec())
+            .collect()
+    }
+
+    #[test]
+    fn the_deck_lane_moves_without_changing_height() {
+        use opendj_engine::track::{Waveform, WAVEFORM_RATE};
+        // Uneven levels, so a column read at another spot would differ.
+        let bins: Vec<[u8; 8]> = (0..(10.0 * WAVEFORM_RATE) as usize)
+            .map(|i| {
+                let v = ((i * 7919) % 251) as u8;
+                [v, v, v, v, v / 2, v / 3, v / 4, v]
+            })
+            .collect();
+        let decks = decks();
+        let mut t = opendj_engine::Track::streamed("test", "1", "A", "B");
+        t.bpm = 120.0;
+        t.duration = 10.0;
+        t.waveform = Arc::new(Waveform::from_finest(WAVEFORM_RATE, bins));
+        decks.loaded.write().unwrap()[1] = Some(Arc::new(t));
+        let view = ClipView::default();
+        let frame = |seconds: f64| {
+            decks.visual.publish(1, seconds, 0.0, Instant::now());
+            let mut w = Waves::new();
+            w.deck_lane(&view, 1, &decks);
+            (0..W).map(|x| lane_column(&w, x)).collect::<Vec<_>>()
+        };
+        // A third of a column later (16 beats over 960 px at 120 BPM).
+        let column = 16.0 / W as f64 * 0.5;
+        let (a, b) = (frame(5.0), frame(5.0 + column / 3.0));
+        // The picture moved by a whole number of pixels (0 or 1) and the
+        // columns are unchanged.
+        let moved = (0..2).find(|&d| {
+            (10..W - 10)
+                .filter(|x| x.abs_diff(PLAYHEAD) > 2)
+                .all(|x| b[x] == a[x + d])
+        });
+        assert!(moved.is_some(), "columns changed height between frames");
     }
 
     #[test]
