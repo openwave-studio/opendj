@@ -24,7 +24,7 @@ right-click › **Prepare** to move only those. Tracks with no stage are
 under **Strays**.
 
 The sidebar lists every check under five sections, in the order they're best
-fixed: **Files** (Missing files, Low bitrate), **Location** (Outside folders,
+fixed: **Files** (Missing files, Low bitrate, Re-encoded), **Location** (Outside folders,
 Long tracks, Strays, Not music), **Duplicates**, **Metadata** (Junk in
 names, Missing information, No cover, Album tags differ) and **Prep** (Not
 analyzed, Unrated). **Organization** has the Tags and Lists pages (see
@@ -73,6 +73,7 @@ opens the quarantine folder.
 | Not analyzed | No tempo or key | Analyze, in the background |
 | Missing information | No artist, title, album, year or genre, or one that says nothing, like "Unknown Artist", "Untitled" or "Track 01" | Look up online (see [Online lookup](#online-lookup)); Fill from file name… (`Artist - Title.mp3`, shown in the review table before anything is written). The page says what the flagged tracks lack, such as "80 no genre, 12 no artist or title" |
 | Low bitrate | Compressed files under 192 kb/s, which can sound dull on a big system | None yet: replace them with a better copy |
+| Re-encoded | Files that promise more than they hold: a lossless file (FLAC, WAV, AIFF, ALAC) whose sound stops below 19.5 kHz, or an MP3 or AAC of 256 kb/s or more whose sound stops below 17 kHz. They were made from a low-bitrate copy, so they sound like it. Each row says where its sound stops. openDJ measures this while it listens to your files for duplicates, in the background; files already listened to are listened to once more | None yet: replace them with a real lossless or 320 kb/s copy, or keep one that sounds fine (old recordings and some masters roll off early) |
 | Junk in names | Track numbers, web sites, "(Official Video)", underscores, or a remix or guest in the title | Clean up… (see [Clean-up](#clean-up)), Look up online |
 | No cover | No picture in the file's tags or its folder | Find covers online, or one by one from the track's info panel |
 | Unrated | No stars; never counts against the score | Rate them in the list |
