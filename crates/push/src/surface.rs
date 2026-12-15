@@ -61,6 +61,7 @@ pub const SESSION: u8 = 51;
 pub const NOTE: u8 = 50;
 pub const DEVICE: u8 = 110;
 pub const MIX: u8 = 112;
+pub const CLIP: u8 = 113;
 pub const PAGE_LEFT: u8 = 62;
 pub const PAGE_RIGHT: u8 = 63;
 pub const LEFT: u8 = 44;
@@ -268,6 +269,8 @@ pub struct Surface {
     dup_used: bool,
     /// The length Fixed Length turns on with, in bars.
     fixed_bars: u32,
+    /// Clip mode's zoom, scroll and view.
+    pub clip: crate::wave::ClipView,
 }
 
 impl Default for Surface {
@@ -307,6 +310,7 @@ impl Surface {
             dup: None,
             dup_used: false,
             fixed_bars: 1,
+            clip: crate::wave::ClipView::default(),
         }
     }
 
@@ -360,6 +364,11 @@ impl Surface {
                     self.touched = Some(i);
                 } else if self.touched == Some(i) {
                     self.touched = None;
+                    // Letting go of Clip mode's scroll while the set plays:
+                    // back to the playhead.
+                    if self.mode == Mode::Clip && i == 1 && c.monitor.playing() {
+                        self.clip.offset = 0.0;
+                    }
                 }
             }
             0xB0 => {
@@ -558,6 +567,18 @@ impl Surface {
                 }
             }
             DEVICE => self.mode = Mode::Device,
+            // Clip: the large waveform; again, the scope; again, back.
+            CLIP => {
+                use crate::wave::Style;
+                if self.mode != Mode::Clip {
+                    self.mode = Mode::Clip;
+                    self.clip.style = Style::Wave;
+                } else if self.clip.style == Style::Wave {
+                    self.clip.style = Style::Scope;
+                } else {
+                    self.clip.style = Style::Wave;
+                }
+            }
             MIX => {
                 // Again: the next mixer control.
                 self.mode = match self.mode {
@@ -815,6 +836,7 @@ impl Surface {
         v.push((SCALE, white(self.mode == Mode::Scales)));
         v.push((ACCENT, white(self.accent)));
         v.push((MIX, white(matches!(self.mode, Mode::Mix(_)))));
+        v.push((CLIP, white(self.mode == Mode::Clip)));
         v.push((SHIFT, white(self.shift)));
         let pages = matches!(self.mode, Mode::Mix(_) | Mode::Device);
         for cc in [PAGE_LEFT, PAGE_RIGHT] {

@@ -1,0 +1,143 @@
+//! Clip mode on Push 2's screen, without a Push: plays the demo set with an
+//! audio loop added, renders the screen in each view into one PNG, and
+//! prints how long a frame takes to draw and encode.
+//!
+//! `cargo run --release -p opendj-push --example clip_preview -- out.png`
+
+use std::sync::Arc;
+use std::time::{Duration, Instant};
+
+use opendj_push::display::{self, Frame, HEIGHT, WIDTH};
+use opendj_push::surface::{Mode, Surface};
+use opendj_push::wave::Style;
+use opendj_studio_engine::clip::{demo_set, AudioClip, Clip, Sound, Track, SCENES};
+use opendj_studio_engine::control::Controls;
+use opendj_studio_engine::engine::Studio;
+
+const RATE: f64 = 48_000.0;
+const TEMPO: f64 = 124.0;
+
+/// Eight bars of a made-up house loop: kicks, off-beat bass, hats, and a
+/// breakdown in bar 7.
+fn loop_audio() -> opendj_engine::track::Audio {
+    let beat = (RATE * 60.0 / TEMPO) as usize;
+    let frames = beat * 32;
+    let mut out = Vec::with_capacity(frames);
+    let mut seed = 1u32;
+    for i in 0..frames {
+        let b = i / beat;
+        let t = (i % beat) as f32 / RATE as f32;
+        let bar = b / 4;
+        let breakdown = bar == 6;
+        let kick = if breakdown {
+            0.0
+        } else {
+            (-(t * 18.0)).exp()
+                * (t * 2.0 * std::f32::consts::PI * (50.0 + 90.0 * (-(t * 30.0)).exp())).sin()
+                * 0.95
+        };
+        let off = ((i + beat / 2) % beat) as f32 / RATE as f32;
+        let bass = (-(off * 6.0)).exp() * (off * 2.0 * std::f32::consts::PI * 55.0).sin() * 0.45;
+        seed = seed.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
+        let noise = (seed >> 9) as f32 / (1u32 << 23) as f32 * 2.0 - 1.0;
+        let hat_t = ((i + beat / 2) % (beat / 2)) as f32 / RATE as f32;
+        let hats = noise * (-(hat_t * 60.0)).exp() * if bar >= 2 { 0.35 } else { 0.12 };
+        let riser = if breakdown {
+            noise * (i % (beat * 4)) as f32 / (beat * 4) as f32 * 0.5
+        } else {
+            0.0
+        };
+        let x = kick + bass + hats + riser;
+        out.push([x, x]);
+    }
+    opendj_engine::track::Audio::from_frames(RATE as u32, out)
+}
+
+fn main() {
+    let path = std::env::args()
+        .nth(1)
+        .unwrap_or_else(|| "clip-preview.png".into());
+    let mut set = demo_set();
+    let mut clip = Clip::new("House loop", 32.0, vec![]);
+    clip.audio = Some(AudioClip {
+        path: "house-loop.wav".into(),
+        data: Some(Arc::new(loop_audio())),
+        stream: None,
+        warp: Vec::new(),
+        start: 0.0,
+        gain: 1.0,
+    });
+    let mut slots = vec![None; SCENES];
+    slots[0] = Some(clip);
+    set.push(Track::new("Loop", Sound::Audio, slots));
+    let (mut s, r) = Studio::new(&set, RATE, TEMPO);
+    let colors = [0xff8a65, 0x4fc3f7, 0xb69cff, 0xf48fb1, 0x8ee07a];
+    let c = Controls::new(&set, &colors, r.commands, r.monitor.clone());
+    let loop_track = set.len() - 1;
+    c.launch_scene(3);
+    c.launch(loop_track, 0);
+    let mut renderer = display::Renderer::new().expect("off-screen renderer");
+    let mut surface = Surface::new();
+    surface.mode = Mode::Clip;
+    let mut out = vec![[0.0; 2]; 800];
+    let mut frames = Vec::new();
+    let mut times = Vec::new();
+    // Plays the set on in real time while the screen draws at 60 fps.
+    let mut run = |surface: &Surface, ms: u64, renderer: &mut display::Renderer| {
+        let start = Instant::now();
+        while start.elapsed() < Duration::from_millis(ms) {
+            s.process(&mut out);
+            let t = Instant::now();
+            renderer.update(&c, surface);
+            renderer.draw();
+            let bytes = renderer.frame().encode();
+            std::hint::black_box(bytes);
+            times.push(t.elapsed());
+            std::thread::sleep(Duration::from_millis(16));
+        }
+        renderer.frame().rgb()
+    };
+    let shots: [(usize, Style, usize, u64); 5] = [
+        (loop_track, Style::Wave, 3, 1500),
+        (loop_track, Style::Wave, 5, 1200),
+        (3, Style::Wave, 3, 6000),
+        (2, Style::Wave, 3, 6000),
+        (3, Style::Scope, 2, 1000),
+    ];
+    for (track, style, zoom, ms) in shots {
+        c.select_track(track);
+        surface.clip.style = style;
+        if style == Style::Scope {
+            surface.clip.scope_zoom = zoom;
+        } else {
+            surface.clip.zoom = zoom;
+        }
+        frames.push(run(&surface, ms, &mut renderer));
+    }
+    let _ = Frame::new();
+    times.sort();
+    let pct = |p: f64| times[((times.len() - 1) as f64 * p) as usize];
+    println!(
+        "{} frames: median {:?}, 95% {:?}, worst {:?} to draw + encode one frame (Push takes up to 60 a second: 16.7 ms each)",
+        times.len(),
+        pct(0.5),
+        pct(0.95),
+        pct(1.0)
+    );
+    println!("strip alone, last frame: {:?}", renderer.waves.draw_time);
+    let gap = 12;
+    let height = HEIGHT * frames.len() + gap * (frames.len() - 1);
+    let mut rgb = vec![40u8; WIDTH * height * 3];
+    for (i, f) in frames.iter().enumerate() {
+        let start = i * (HEIGHT + gap) * WIDTH * 3;
+        rgb[start..start + f.len()].copy_from_slice(f);
+    }
+    let file = std::fs::File::create(&path).expect("create the PNG");
+    let mut enc = png::Encoder::new(std::io::BufWriter::new(file), WIDTH as u32, height as u32);
+    enc.set_color(png::ColorType::Rgb);
+    enc.set_depth(png::BitDepth::Eight);
+    enc.write_header()
+        .and_then(|mut w| w.write_image_data(&rgb))
+        .expect("write the PNG");
+    println!("wrote {path}");
+}

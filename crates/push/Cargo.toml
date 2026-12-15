@@ -25,3 +25,6 @@ slint-build = "~1.18"
 [dev-dependencies]
 # The command queue the tests hand to `Controls`.
 rtrb = "0.4"
+# The clip_preview example: an audio clip, and the PNG it writes.
+opendj-engine = { path = "../engine", default-features = false }
+png = "0.18"

@@ -1,0 +1,683 @@
+//! Clip mode's large waveform on Push 2's screen (a prototype): the
+//! selected track's clip scrolling past a fixed playhead, as on openDJ's
+//! decks, or an oscilloscope of the track's sound.
+//!
+//! An audio clip shows its recording, read from the file and laid out on
+//! the set's beats through its warp map, so the next bars are visible
+//! before they play. A note clip (an instrument, a drum rack) has no file:
+//! its sound is drawn as it plays, from the engine's scope ring, with the
+//! clip's coming notes to the right of the playhead.
+//!
+//! Drawn on the CPU into a plain RGB buffer each frame (no Slint shapes),
+//! which the screen shows as an image: about a tenth of a millisecond for
+//! the whole strip.
+
+use std::collections::VecDeque;
+use std::sync::Arc;
+use std::time::Instant;
+
+use crate::clip::AudioClip;
+use crate::control::Controls;
+use crate::engine::SlotState;
+
+/// The strip's size: the screen's width, between the heading and the
+/// track tabs.
+pub const W: usize = 960;
+pub const H: usize = 106;
+/// The playhead's column.
+pub const PLAYHEAD: usize = W / 2;
+
+/// Beats across the screen, by zoom step.
+pub const ZOOMS: [f64; 7] = [2.0, 4.0, 8.0, 16.0, 32.0, 64.0, 128.0];
+/// The zoom a new surface starts on: 4 bars.
+pub const ZOOM_DEFAULT: usize = 3;
+/// Frames across the screen in the scope, by zoom step.
+pub const SCOPE_ZOOMS: [usize; 5] = [256, 512, 1024, 2048, 4096];
+pub const SCOPE_ZOOM_DEFAULT: usize = 2;
+
+/// What the strip shows.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Style {
+    /// The scrolling waveform.
+    Wave,
+    /// The track's sound as an oscilloscope.
+    Scope,
+}
+
+impl Style {
+    pub fn label(self) -> &'static str {
+        match self {
+            Style::Wave => "Wave",
+            Style::Scope => "Scope",
+        }
+    }
+}
+
+/// Clip mode's settings, which the encoders turn.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct ClipView {
+    pub style: Style,
+    /// Index into [`ZOOMS`].
+    pub zoom: usize,
+    /// Index into [`SCOPE_ZOOMS`].
+    pub scope_zoom: usize,
+    /// Beats the view is scrolled from the playhead (negative: back).
+    pub offset: f64,
+}
+
+impl Default for ClipView {
+    fn default() -> Self {
+        ClipView {
+            style: Style::Wave,
+            zoom: ZOOM_DEFAULT,
+            scope_zoom: SCOPE_ZOOM_DEFAULT,
+            offset: 0.0,
+        }
+    }
+}
+
+impl ClipView {
+    /// Beats per column.
+    pub fn beats_per_px(&self) -> f64 {
+        ZOOMS[self.zoom] / W as f64
+    }
+
+    /// A short description for the heading: "4 bars", "2 beats".
+    pub fn zoom_text(&self) -> String {
+        match self.style {
+            Style::Scope => format!("{} samples", SCOPE_ZOOMS[self.scope_zoom]),
+            Style::Wave => {
+                let beats = ZOOMS[self.zoom];
+                if beats < 4.0 {
+                    format!("{beats:.0} beats")
+                } else {
+                    format!("{:.0} bars", beats / 4.0)
+                }
+            }
+        }
+    }
+}
+
+/// A recording's loudness in short bins: each bin's peak and RMS, 0..1.
+struct Peaks {
+    /// The recording it was made from (its address) and how much of it
+    /// was decoded then.
+    key: usize,
+    decoded: usize,
+    built: Instant,
+    bins_per_second: f64,
+    bins: Vec<[f32; 2]>,
+}
+
+/// Bins per second of a recording: finer than a column at the closest
+/// zoom for any usual tempo.
+const BINS_PER_SECOND: f64 = 400.0;
+
+impl Peaks {
+    fn of(clip: &AudioClip) -> Option<Peaks> {
+        let audio = clip.data.as_ref()?;
+        let per_bin = (audio.sample_rate as f64 / BINS_PER_SECOND).max(1.0) as usize;
+        let mut bins = Vec::with_capacity(audio.decoded() / per_bin + 1);
+        let (mut n, mut peak, mut sum) = (0usize, 0f32, 0f32);
+        for chunk in audio.decoded_chunks() {
+            for f in chunk {
+                let x = (f[0] + f[1]) * 0.5;
+                peak = peak.max(x.abs());
+                sum += x * x;
+                n += 1;
+                if n == per_bin {
+                    bins.push([peak.min(1.0), (sum / n as f32).sqrt().min(1.0)]);
+                    (n, peak, sum) = (0, 0.0, 0.0);
+                }
+            }
+        }
+        Some(Peaks {
+            key: Arc::as_ptr(audio) as *const u8 as usize,
+            decoded: audio.decoded(),
+            built: Instant::now(),
+            bins_per_second: audio.sample_rate as f64 / per_bin as f64,
+            bins,
+        })
+    }
+
+    /// The loudest bin between two seconds of the file.
+    fn between(&self, from: f64, to: f64) -> [f32; 2] {
+        let (a, b) = (from.min(to), from.max(to));
+        let i0 = (a * self.bins_per_second).floor();
+        let i1 = (b * self.bins_per_second).ceil().max(i0 + 1.0);
+        if i1 <= 0.0 || i0 >= self.bins.len() as f64 {
+            return [0.0; 2];
+        }
+        let (i0, i1) = (i0.max(0.0) as usize, (i1 as usize).min(self.bins.len()));
+        self.bins[i0..i1]
+            .iter()
+            .fold([0f32; 2], |m, b| [m[0].max(b[0]), m[1].max(b[1])])
+    }
+}
+
+/// The strip's colours.
+const BG: [u8; 3] = [0x0c, 0x0d, 0x0e];
+const GRID_BEAT: [u8; 3] = [0x1f, 0x21, 0x24];
+const GRID_BAR: [u8; 3] = [0x3a, 0x3d, 0x42];
+const LOOP_MARK: [u8; 3] = [0xb6, 0x9c, 0xff];
+const PLAYHEAD_RGB: [u8; 3] = [0xff, 0xff, 0xff];
+
+/// Draws Clip mode's strip; lives on the Push thread with the renderer.
+pub struct Waves {
+    pixels: Vec<u8>,
+    peaks: Option<Peaks>,
+    /// The live waveform: one (peak, RMS) per column, newest last.
+    live: VecDeque<[f32; 2]>,
+    live_track: Option<usize>,
+    /// Frames read from the scope ring so far.
+    seen: u64,
+    /// Frames read but not yet made into a column.
+    pending: Vec<f32>,
+    /// The latest frames, for the scope.
+    recent: VecDeque<f32>,
+    /// Columns owed to the live waveform (fractional).
+    owed: f64,
+    last: Instant,
+    /// Time spent drawing the last frame, for the frame-rate check.
+    pub draw_time: std::time::Duration,
+    /// What the strip says when it has nothing to draw.
+    pub hint: String,
+}
+
+impl Default for Waves {
+    fn default() -> Self {
+        Waves::new()
+    }
+}
+
+impl Waves {
+    pub fn new() -> Waves {
+        Waves {
+            pixels: vec![0; W * H * 3],
+            peaks: None,
+            live: VecDeque::with_capacity(W),
+            live_track: None,
+            seen: 0,
+            pending: Vec::new(),
+            recent: VecDeque::with_capacity(8192),
+            owed: 0.0,
+            last: Instant::now(),
+            draw_time: Default::default(),
+            hint: String::new(),
+        }
+    }
+
+    /// The strip as 8-bit RGB, `W` x `H`.
+    pub fn rgb(&self) -> &[u8] {
+        &self.pixels
+    }
+
+    /// Draws the strip for the selected track.
+    pub fn draw(&mut self, c: &Controls, view: &ClipView) {
+        let started = Instant::now();
+        let m = &c.monitor;
+        let track = c.selected_track();
+        let info = c.tracks();
+        let Some(t) = info.get(track) else {
+            self.clear();
+            self.hint = "No tracks".into();
+            return;
+        };
+        let rgb = split(t.color);
+        // Keep the engine's scope ring on this track.
+        if m.scope_track() != Some(track) {
+            m.set_scope_track(Some(track));
+        }
+        if self.live_track != Some(track) {
+            self.live_track = Some(track);
+            self.live.clear();
+            self.recent.clear();
+            self.pending.clear();
+            self.seen = m.scope_written();
+        }
+        self.take_scope(c, view);
+
+        let playing = (0..crate::clip::SCENES).find(|&s| m.slot(track, s) == SlotState::Playing);
+        let scene = playing.or(c.selected_scene());
+        self.clear();
+        self.hint.clear();
+        match view.style {
+            Style::Scope => self.draw_scope(view, rgb),
+            Style::Wave => {
+                let audio = scene.and_then(|s| c.clip_audio(track, s));
+                match audio {
+                    Some((clip, beats)) => {
+                        let pos = match playing {
+                            Some(_) => m.progress(track).max(0.0) as f64 * beats,
+                            None => 0.0,
+                        };
+                        self.draw_clip(c, view, &clip, beats, pos, rgb);
+                    }
+                    None => {
+                        self.draw_live(c, view, track, playing, rgb);
+                        if playing.is_none() && self.live.iter().all(|b| b[0] < 0.002) {
+                            self.hint = format!("{}: play a clip or a note", t.name);
+                        }
+                    }
+                }
+            }
+        }
+        self.draw_time = started.elapsed();
+    }
+
+    fn clear(&mut self) {
+        for p in self.pixels.chunks_exact_mut(3) {
+            p.copy_from_slice(&BG);
+        }
+    }
+
+    /// Reads the engine's newest frames into the live waveform's columns,
+    /// scrolling at the set's tempo whether or not it plays.
+    fn take_scope(&mut self, c: &Controls, view: &ClipView) {
+        let m = &c.monitor;
+        let mut fresh = Vec::new();
+        self.seen = m.read_scope(self.seen, &mut fresh);
+        for &x in &fresh {
+            if self.recent.len() == 8192 {
+                self.recent.pop_front();
+            }
+            self.recent.push_back(x);
+        }
+        self.pending.extend_from_slice(&fresh);
+        let dt = self.last.elapsed().as_secs_f64().min(0.25);
+        self.last = Instant::now();
+        self.owed += dt * m.tempo().max(1.0) / 60.0 / view.beats_per_px();
+        let columns = self.owed.floor() as usize;
+        if columns == 0 {
+            return;
+        }
+        self.owed -= columns as f64;
+        let per = self.pending.len() / columns;
+        for i in 0..columns {
+            let chunk = if per == 0 {
+                &[][..]
+            } else {
+                &self.pending[i * per..(i + 1) * per]
+            };
+            let peak = chunk.iter().fold(0f32, |m, x| m.max(x.abs()));
+            let rms = if chunk.is_empty() {
+                0.0
+            } else {
+                (chunk.iter().map(|x| x * x).sum::<f32>() / chunk.len() as f32).sqrt()
+            };
+            if self.live.len() == W {
+                self.live.pop_front();
+            }
+            self.live.push_back([peak.min(1.0), rms.min(1.0)]);
+        }
+        let used = per * columns;
+        self.pending.drain(..used.min(self.pending.len()));
+        // Never more than a few columns' worth waiting.
+        if self.pending.len() > 48_000 {
+            self.pending.clear();
+        }
+    }
+
+    /// An audio clip around the playhead at clip beat `pos`, looping.
+    fn draw_clip(
+        &mut self,
+        c: &Controls,
+        view: &ClipView,
+        clip: &AudioClip,
+        beats: f64,
+        pos: f64,
+        rgb: [u8; 3],
+    ) {
+        let key = clip
+            .data
+            .as_ref()
+            .map(|a| (Arc::as_ptr(a) as *const u8 as usize, a.decoded()));
+        let stale = match (&self.peaks, key) {
+            // Still decoding: read again at most once a second.
+            (Some(p), Some((k, d))) => {
+                p.key != k || (p.decoded != d && p.built.elapsed().as_secs_f32() > 1.0)
+            }
+            _ => true,
+        };
+        if stale {
+            self.peaks = Peaks::of(clip);
+        }
+        let Some(peaks) = self.peaks.take() else {
+            return;
+        };
+        let tempo = c.monitor.tempo().max(1.0);
+        let bpp = view.beats_per_px();
+        let beats = beats.max(1e-6);
+        // The set's beat at the playhead, for the grid.
+        let now = c.monitor.beat();
+        let rel = |x: usize| (x as f64 - PLAYHEAD as f64) * bpp + view.offset;
+        self.grid(|x| now + rel(x), bpp);
+        let mut columns = [[0f32; 2]; W];
+        let mut loop_marks = Vec::new();
+        for (x, col) in columns.iter_mut().enumerate() {
+            let a = (pos + rel(x)).rem_euclid(beats);
+            let b = a + bpp;
+            if b >= beats {
+                loop_marks.push(x);
+            }
+            let (s0, _) = clip.seconds(clip.start + a, tempo);
+            let (s1, _) = clip.seconds(clip.start + b.min(beats), tempo);
+            *col = peaks.between(s0, s1);
+        }
+        self.peaks = Some(peaks);
+        let gain = clip.gain.max(0.05);
+        for (x, col) in columns.iter().enumerate() {
+            let past = x < PLAYHEAD && view.offset == 0.0;
+            self.column(x, col[0] * gain, col[1] * gain, rgb, past);
+        }
+        for x in loop_marks {
+            self.dashed(x, LOOP_MARK);
+        }
+        self.playhead();
+    }
+
+    /// The track's sound as it plays, up to the playhead; after it, the
+    /// clip's coming notes.
+    fn draw_live(
+        &mut self,
+        c: &Controls,
+        view: &ClipView,
+        track: usize,
+        playing: Option<usize>,
+        rgb: [u8; 3],
+    ) {
+        let bpp = view.beats_per_px();
+        let now = c.monitor.beat();
+        self.grid(|x| now + (x as f64 - PLAYHEAD as f64) * bpp, bpp);
+        let n = self.live.len();
+        let live: Vec<[f32; 2]> = self.live.iter().copied().collect();
+        for (i, col) in live.into_iter().enumerate() {
+            let x = PLAYHEAD as isize - (n - i) as isize;
+            if x >= 0 {
+                self.column(x as usize, col[0], col[1], rgb, false);
+            }
+        }
+        // Coming notes: a bar per note, high notes higher.
+        if let Some(s) = playing {
+            if let Some((beats, notes)) = c.notes(track, s) {
+                let lo = c.loop_start(track, s);
+                let beats = beats.max(1e-6);
+                let pos = c.monitor.progress(track).max(0.0) as f64 * beats;
+                let (min, max) = notes
+                    .iter()
+                    .fold((127u8, 0u8), |(a, b), n| (a.min(n.pitch), b.max(n.pitch)));
+                let span = (max.saturating_sub(min)).max(12) as f64;
+                let dim = scale(rgb, 0.8);
+                for loop_n in 0..((ZOOMS[view.zoom] / beats).ceil() as usize + 1) {
+                    for note in &notes {
+                        if note.muted || note.start < lo || note.start >= lo + beats {
+                            continue;
+                        }
+                        let start = note.start - lo + loop_n as f64 * beats - pos;
+                        if start + note.length < 0.0 {
+                            continue;
+                        }
+                        let x0 = PLAYHEAD as f64 + start.max(0.0) / bpp;
+                        let x1 = PLAYHEAD as f64 + (start + note.length) / bpp;
+                        if x0 >= W as f64 {
+                            continue;
+                        }
+                        let y = 8.0 + (1.0 - (note.pitch - min) as f64 / span) * (H as f64 - 20.0);
+                        self.rect(x0 as usize, x1.min(W as f64) as usize, y as usize, 4, dim);
+                    }
+                }
+            }
+        }
+        self.playhead();
+    }
+
+    /// The last frames as an oscilloscope, steadied on a rising zero
+    /// crossing.
+    fn draw_scope(&mut self, view: &ClipView, rgb: [u8; 3]) {
+        let span = SCOPE_ZOOMS[view.scope_zoom];
+        let n = self.recent.len();
+        let mid = (H / 2) as f32;
+        for x in (0..W).step_by(120) {
+            self.vline(x, 0, H, GRID_BEAT);
+        }
+        self.rect(0, W, H / 2, 1, GRID_BAR);
+        if n < span + 2 {
+            return;
+        }
+        // Look for the trigger in the frames before the last `span`.
+        let search_end = n - span;
+        let search_start = search_end.saturating_sub(span);
+        let start = (search_start + 1..search_end)
+            .rev()
+            .find(|&i| self.recent[i - 1] <= 0.0 && self.recent[i] > 0.0)
+            .unwrap_or(search_end);
+        // Scaled to fit, as a scope's auto gain: a quiet synth fills the
+        // strip too.
+        let loudest = (start..(start + span).min(n))
+            .map(|i| self.recent[i].abs())
+            .fold(0.1f32, f32::max);
+        let half = (mid - 3.0) / loudest.min(1.0);
+        let mut last_y: Option<usize> = None;
+        for x in 0..W {
+            let i = start + x * span / W;
+            let v = self.recent.get(i).copied().unwrap_or(0.0);
+            let y = (mid - v * half).round().clamp(0.0, H as f32 - 1.0) as usize;
+            let (a, b) = match last_y {
+                Some(l) => (l.min(y), l.max(y)),
+                None => (y, y),
+            };
+            self.vline(x, a, b + 1, rgb);
+            if x + 1 < W {
+                self.vline(x + 1, a, b + 1, scale(rgb, 0.45));
+            }
+            last_y = Some(y);
+        }
+    }
+
+    /// Beat and bar lines; `beat_at` gives the set's beat at a column.
+    fn grid(&mut self, beat_at: impl Fn(usize) -> f64, bpp: f64) {
+        // At the widest zooms, bars only.
+        let beats_shown = bpp * W as f64;
+        for x in 1..W {
+            let (a, b) = (beat_at(x - 1), beat_at(x));
+            if a.floor() == b.floor() {
+                continue;
+            }
+            let beat = b.floor() as i64;
+            if beat.rem_euclid(4) == 0 {
+                let color = if beat.rem_euclid(16) == 0 {
+                    scale(GRID_BAR, 1.5)
+                } else {
+                    GRID_BAR
+                };
+                self.vline(x, 0, H, color);
+            } else if beats_shown <= 32.0 {
+                self.vline(x, 0, H, GRID_BEAT);
+            }
+        }
+    }
+
+    /// One column of the waveform: the peak as a darker outline, the RMS
+    /// brighter inside, mirrored around the middle.
+    fn column(&mut self, x: usize, peak: f32, rms: f32, rgb: [u8; 3], past: bool) {
+        let half = (H / 2) as f32 - 2.0;
+        let mid = H / 2;
+        let p = (peak.min(1.0).powf(0.8) * half) as usize;
+        let r = ((rms * 1.4).min(1.0).powf(0.8) * half) as usize;
+        let fade = if past { 0.6 } else { 1.0 };
+        let outer = scale(rgb, 0.5 * fade);
+        let inner = scale(rgb, fade);
+        self.vline(x, mid - p.min(mid), mid + p + 1, outer);
+        self.vline(x, mid - r.min(mid), mid + r + 1, inner);
+    }
+
+    fn playhead(&mut self) {
+        self.vline(PLAYHEAD - 1, 0, H, PLAYHEAD_RGB);
+        self.vline(PLAYHEAD, 0, H, PLAYHEAD_RGB);
+    }
+
+    fn dashed(&mut self, x: usize, rgb: [u8; 3]) {
+        for y in (0..H).step_by(6) {
+            self.vline(x, y, (y + 3).min(H), rgb);
+        }
+    }
+
+    fn vline(&mut self, x: usize, y0: usize, y1: usize, rgb: [u8; 3]) {
+        if x >= W {
+            return;
+        }
+        for y in y0..y1.min(H) {
+            let i = (y * W + x) * 3;
+            self.pixels[i..i + 3].copy_from_slice(&rgb);
+        }
+    }
+
+    fn rect(&mut self, x0: usize, x1: usize, y: usize, h: usize, rgb: [u8; 3]) {
+        for x in x0..x1.max(x0 + 1).min(W) {
+            self.vline(x, y, y + h, rgb);
+        }
+    }
+}
+
+fn split(rgb: u32) -> [u8; 3] {
+    [(rgb >> 16) as u8, (rgb >> 8) as u8, rgb as u8]
+}
+
+fn scale(rgb: [u8; 3], k: f32) -> [u8; 3] {
+    rgb.map(|v| (v as f32 * k).min(255.0) as u8)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::clip::{demo_set, Clip, Sound, Track, SCENES};
+    use crate::surface::{Mode, Surface, CLIP, ENCODER_FIRST};
+
+    /// The demo set with an audio track playing a loud-then-quiet loop.
+    fn with_loop() -> (crate::engine::Studio, Controls, usize) {
+        let rate = 48_000u32;
+        // 4 beats at 120 BPM: two loud beats, two quiet ones.
+        let frames: Vec<[f32; 2]> = (0..rate as usize * 2)
+            .map(|i| {
+                let x = (i as f32 * 0.05).sin() * if i < rate as usize { 0.9 } else { 0.05 };
+                [x, x]
+            })
+            .collect();
+        let mut clip = Clip::new("Loop", 4.0, vec![]);
+        clip.audio = Some(AudioClip {
+            path: "loop.wav".into(),
+            data: Some(Arc::new(opendj_engine::track::Audio::from_frames(
+                rate, frames,
+            ))),
+            stream: None,
+            warp: Vec::new(),
+            start: 0.0,
+            gain: 1.0,
+        });
+        let mut set = demo_set();
+        let mut slots = vec![None; SCENES];
+        slots[0] = Some(clip);
+        set.push(Track::new("Loop", Sound::Audio, slots));
+        let (s, r) = crate::engine::Studio::new(&set, rate as f64, 120.0);
+        let c = Controls::new(&set, &[0x2080ff; 8], r.commands, r.monitor);
+        (s, c, set.len() - 1)
+    }
+
+    fn lit(w: &Waves, x0: usize, x1: usize) -> usize {
+        (0..H)
+            .flat_map(|y| (x0..x1).map(move |x| (y, x)))
+            .filter(|&(y, x)| {
+                let i = (y * W + x) * 3;
+                // The track's blue, not the grey grid.
+                w.rgb()[i + 2] > 0x50 && w.rgb()[i] < 0x30
+            })
+            .count()
+    }
+
+    #[test]
+    fn an_audio_clip_shows_what_comes_next() {
+        let (mut s, c, t) = with_loop();
+        c.select_track(t);
+        c.launch(t, 0);
+        let mut out = vec![[0.0; 2]; 512];
+        s.process(&mut out);
+        let mut w = Waves::new();
+        // 2 beats across: the loud first beat right of the playhead, the
+        // quiet end of the loop left of it.
+        let view = ClipView {
+            zoom: 0,
+            ..ClipView::default()
+        };
+        w.draw(&c, &view);
+        let (before, after) = (lit(&w, 0, PLAYHEAD - 2), lit(&w, PLAYHEAD + 1, W));
+        assert!(after > before * 3, "ahead {after}, behind {before}");
+        assert!(w.hint.is_empty());
+    }
+
+    #[test]
+    fn a_note_clip_draws_its_sound_as_it_plays() {
+        let (mut s, c, _) = with_loop();
+        // The drums' first clip.
+        c.select_track(0);
+        c.launch(0, 0);
+        let mut w = Waves::new();
+        let view = ClipView::default();
+        let mut out = vec![[0.0; 2]; 960];
+        for _ in 0..60 {
+            s.process(&mut out);
+            w.draw(&c, &view);
+            std::thread::sleep(std::time::Duration::from_millis(5));
+        }
+        assert_eq!(c.monitor.scope_track(), Some(0));
+        assert!(w.live.iter().any(|b| b[0] > 0.01), "the kicks were heard");
+        // The scope finds it too.
+        let scope = ClipView {
+            style: Style::Scope,
+            ..view
+        };
+        w.draw(&c, &scope);
+        assert!(lit(&w, 0, W) > 0 || w.rgb().iter().any(|&b| b > 0x80));
+    }
+
+    #[test]
+    fn clip_button_and_encoders() {
+        let (_s, c, _) = with_loop();
+        let mut s = Surface::new();
+        s.input(&[0xB0, CLIP, 127], &c);
+        assert_eq!(s.mode, Mode::Clip);
+        assert_eq!(s.clip.style, Style::Wave);
+        // Zoom in a detent's worth.
+        s.input(&[0xB0, ENCODER_FIRST, 127 - 5], &c);
+        assert_eq!(s.clip.zoom, ZOOM_DEFAULT - 1);
+        // Scroll, then let go while stopped: it stays.
+        s.input(&[0x90, 1, 127], &c);
+        s.input(&[0xB0, ENCODER_FIRST + 1, 10], &c);
+        assert!(s.clip.offset > 0.0);
+        s.input(&[0x80, 1, 0], &c);
+        assert!(s.clip.offset > 0.0);
+        // Clip again: the scope; and again, the waveform.
+        s.input(&[0xB0, CLIP, 127], &c);
+        assert_eq!(s.clip.style, Style::Scope);
+        s.input(&[0xB0, CLIP, 127], &c);
+        assert_eq!(s.clip.style, Style::Wave);
+    }
+
+    #[test]
+    fn drawing_the_strip_is_quick() {
+        let (mut s, c, t) = with_loop();
+        c.select_track(t);
+        c.launch(t, 0);
+        let mut out = vec![[0.0; 2]; 512];
+        s.process(&mut out);
+        let mut w = Waves::new();
+        let view = ClipView::default();
+        w.draw(&c, &view);
+        let start = Instant::now();
+        for _ in 0..30 {
+            w.draw(&c, &view);
+        }
+        // Generous for a debug build on a busy runner; well under 1 ms in
+        // release.
+        assert!(start.elapsed() / 30 < std::time::Duration::from_millis(15));
+    }
+}

@@ -15,11 +15,12 @@ use slint::platform::software_renderer::{
     MinimalSoftwareWindow, PremultipliedRgbaColor, RepaintBufferType, TargetPixel,
 };
 use slint::platform::{Platform, WindowAdapter};
-use slint::{Color, ComponentHandle, ModelRc, VecModel};
+use slint::{Color, ComponentHandle, Image, ModelRc, Rgb8Pixel, SharedPixelBuffer, VecModel};
 
 use super::surface::{Mode, Surface, View, RESOLUTIONS};
 use crate::control::{fader_gain, fader_text, pan_text, Controls, Mix};
 use crate::sound::PARAMS;
+use crate::wave;
 use crate::{PushKnob, PushMenu, PushScreen, PushTrack};
 
 pub const WIDTH: usize = 960;
@@ -162,6 +163,9 @@ pub struct Renderer {
     page: Option<(View, Mode, crate::steps::Layer)>,
     toast_until: Option<Instant>,
     meters: Meters,
+    /// Clip mode's waveform, and whether it has the engine's scope ring.
+    pub waves: wave::Waves,
+    watching: bool,
 }
 
 /// The Volumes page's meters: each track's (and Main's) shown level and
@@ -242,6 +246,8 @@ impl Renderer {
             page: None,
             toast_until: None,
             meters: Meters::new(),
+            waves: wave::Waves::new(),
+            watching: false,
         })
     }
 
@@ -396,6 +402,8 @@ impl Renderer {
                 }
                 v
             }
+            // The waveform takes the knobs' place.
+            Mode::Clip => Vec::new(),
             Mode::Scales => {
                 let key = c.key();
                 let n = crate::scale::SCALES.len();
@@ -494,6 +502,15 @@ impl Renderer {
             ),
             (_, Mode::Device) => surface.device_title(c),
             (_, Mode::Mix(mix)) => format!("Mix · {}", mix.label()),
+            (_, Mode::Clip) => {
+                let v = &surface.clip;
+                let scroll = if v.offset.abs() > 1e-9 {
+                    format!(" · {:+.1} beats", v.offset)
+                } else {
+                    String::new()
+                };
+                format!("{} · {name} · {}{scroll}", v.style.label(), v.zoom_text())
+            }
         };
         let page = (surface.view, surface.mode, surface.layer);
         if self.page.is_some_and(|p| p != page) {
@@ -507,6 +524,18 @@ impl Renderer {
             self.toast_until = None;
         }
         self.ui.set_heading(title.into());
+        let clip_mode = surface.mode == Mode::Clip;
+        self.ui.set_wave_mode(clip_mode);
+        if clip_mode {
+            self.waves.draw(c, &surface.clip);
+            let mut buf = SharedPixelBuffer::<Rgb8Pixel>::new(wave::W as u32, wave::H as u32);
+            buf.make_mut_bytes().copy_from_slice(self.waves.rgb());
+            self.ui.set_wave(Image::from_rgb8(buf));
+            self.ui.set_wave_hint(self.waves.hint.as_str().into());
+        } else if self.watching {
+            m.set_scope_track(None);
+        }
+        self.watching = clip_mode;
         self.ui
             .set_touched(surface.touched().map_or(-1, |t| t as i32));
         let beat = m.beat();

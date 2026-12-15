@@ -11,6 +11,7 @@
 
 pub mod display;
 pub mod surface;
+pub mod wave;
 
 // The screen's Slint components (`ui/push.slint`).
 slint::include_modules!();
@@ -288,6 +289,7 @@ fn run(c: Arc<Controls>, stop: Arc<AtomicBool>, status: Status) {
     }
     // Let go: notes off, lights off, Push back to Live.
     surface.end_notes(&c);
+    c.monitor.set_scope_track(None);
     if let Some(mut k) = conn {
         for m in Surface::all_off() {
             let _ = k.output.send(&m);

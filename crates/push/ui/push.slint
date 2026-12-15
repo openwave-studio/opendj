@@ -273,6 +273,11 @@ export component PushScreen inherits Window {
     in property <[PushMenu]> upper-menu;
     in property <[PushMenu]> lower-menu;
     property <bool> menus: upper-menu.length > 0;
+    // Clip mode: the large waveform (drawn by the Push thread each frame)
+    // in the knobs' place, and what it says when it has nothing to show.
+    in property <bool> wave-mode;
+    in property <image> wave;
+    in property <string> wave-hint;
 
     property <length> col-w: 120px;
 
@@ -330,6 +335,26 @@ export component PushScreen inherits Window {
         height: 102px;
         knob: k;
         touched: i == root.touched;
+    }
+
+    if wave-mode: Image {
+        x: 0;
+        y: 25px;
+        width: 960px;
+        height: 106px;
+        source: root.wave;
+        image-rendering: pixelated;
+    }
+    if wave-mode && wave-hint != "": Text {
+        x: 0;
+        y: 25px;
+        width: 960px;
+        height: 106px;
+        text: root.wave-hint;
+        color: PushTheme.dim;
+        font-size: 15px;
+        horizontal-alignment: center;
+        vertical-alignment: center;
     }
 
     // Toast.
