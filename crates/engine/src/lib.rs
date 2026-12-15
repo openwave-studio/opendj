@@ -33,6 +33,7 @@ pub mod decode;
 pub mod drone;
 pub mod dsp;
 mod effects;
+pub mod energy;
 pub mod engine;
 pub mod gridfit;
 pub mod groove;
