@@ -1,8 +1,8 @@
-//! Clip mode on Push 2's screen, without a Push: plays the demo set with an
-//! audio loop added, renders the screen in each view into one PNG, and
-//! prints how long a frame takes to draw and encode.
+//! Push 2's screen without a Push: plays the demo set with an audio loop
+//! added, renders the Device, Mix and Scales pages and Clip mode's views
+//! into one PNG, and prints how long a frame takes to draw and encode.
 //!
-//! `cargo run --release -p opendj-push --example clip_preview -- out.png`
+//! `cargo run --release -p opendj-push --example screen_preview -- out.png`
 
 use std::sync::Arc;
 use std::time::{Duration, Instant};
@@ -11,7 +11,7 @@ use opendj_push::display::{self, Frame, HEIGHT, WIDTH};
 use opendj_push::surface::{Mode, Surface};
 use opendj_push::wave::Style;
 use opendj_studio_engine::clip::{demo_set, AudioClip, Clip, Sound, Track, SCENES};
-use opendj_studio_engine::control::Controls;
+use opendj_studio_engine::control::{Controls, Mix};
 use opendj_studio_engine::engine::Studio;
 
 const RATE: f64 = 48_000.0;
@@ -78,7 +78,6 @@ fn main() {
     c.launch(loop_track, 0);
     let mut renderer = display::Renderer::new().expect("off-screen renderer");
     let mut surface = Surface::new();
-    surface.mode = Mode::Clip;
     let mut out = vec![[0.0; 2]; 800];
     let mut frames = Vec::new();
     let mut times = Vec::new();
@@ -97,6 +96,19 @@ fn main() {
         }
         renderer.frame().rgb()
     };
+    c.select_track(1);
+    c.set_mix(1, Mix::Pan, 0.35);
+    c.set_mix(2, Mix::Volume, 0.8);
+    for mode in [
+        Mode::Device,
+        Mode::Mix(Mix::Volume),
+        Mode::Mix(Mix::Pan),
+        Mode::Scales,
+    ] {
+        surface.mode = mode;
+        frames.push(run(&surface, 1200, &mut renderer));
+    }
+    surface.mode = Mode::Clip;
     let shots: [(usize, Style, usize, u64); 5] = [
         (loop_track, Style::Wave, 3, 1500),
         (loop_track, Style::Wave, 5, 1200),

@@ -23,7 +23,7 @@ use crate::engine::SlotState;
 /// The strip's size: the screen's width, between the heading and the
 /// track tabs.
 pub const W: usize = 960;
-pub const H: usize = 106;
+pub const H: usize = 102;
 /// The playhead's column.
 pub const PLAYHEAD: usize = W / 2;
 

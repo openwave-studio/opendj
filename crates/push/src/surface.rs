@@ -534,6 +534,13 @@ impl Surface {
         if self.mode == Mode::Device && self.device_button(cc, c) {
             return;
         }
+        // Mix: the buttons over the screen pick the page.
+        if let (Mode::Mix(_), true) = (self.mode, (UPPER_FIRST..UPPER_FIRST + 8).contains(&cc)) {
+            if let Some(&(m, _)) = mode::MIX_PAGES.get((cc - UPPER_FIRST) as usize) {
+                self.mode = Mode::Mix(m);
+            }
+            return;
+        }
         let tracks = c.tracks().len();
         match cc {
             PLAY => c.toggle_play(),
@@ -797,6 +804,16 @@ impl Surface {
                 Led::solid(track_dim(t))
             };
             v.push((LOWER_FIRST + (t % 8) as u8, lower));
+            if let Mode::Mix(now) = self.mode {
+                let i = t % 8;
+                let led = match mode::MIX_PAGES.get(i) {
+                    Some(&(m, _)) if m == now => Led::solid(WHITE),
+                    Some(_) => Led::solid(SOFT),
+                    None => Led::OFF,
+                };
+                v.push((UPPER_FIRST + i as u8, led));
+                continue;
+            }
             let playing = t < tracks && m.progress(t) >= 0.0;
             let upper = if !playing {
                 Led::OFF
@@ -1203,10 +1220,11 @@ mod tests {
         s.input(&[0xB0, STOP, 0], &c);
         assert!(matches!(rx.pop(), Ok(Command::StopAll)));
         s.input(&[0xB0, SHIFT, 0], &c);
-        // In Mix mode the buttons over the screen stop their tracks.
+        // In Mix mode they pick the page, as on Live's Push: Pans.
         s.input(&[0xB0, MIX, 127], &c);
         s.input(&[0xB0, UPPER_FIRST + 1, 127], &c);
-        assert!(matches!(rx.pop(), Ok(Command::Stop(1))));
+        assert!(rx.pop().is_err());
+        assert_eq!(s.mode, Mode::Mix(Mix::Pan));
     }
 
     #[test]
