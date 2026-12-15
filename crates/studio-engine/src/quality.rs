@@ -142,6 +142,10 @@ fn fill(s: &mut Settings) {
             w.osc[1].on = true;
             w.sub_on = true;
         }
+        // Drift: its noise on too.
+        if let Settings::Drift(d) = s {
+            d.noise_on = true;
+        }
         if let Settings::Simpler(x) = s {
             x.sample = Some(test_sample());
             x.path = Some("test.wav".into());
@@ -618,6 +622,26 @@ fn stolen_and_ended_notes_fade_instead_of_clicking() {
             w.voices = 2;
             w.attack_ms = 5.0;
         }
+        // Drift: a sine (Quadratic sine at no Shape), filter open, no
+        // drift, a 5 ms attack. It keeps at least four voices, so up to
+        // four sines (a re-pressed key beside its old voice) sound at once
+        // here: at half level their sum stays within the one-sine bound.
+        if let Settings::Drift(d) = &mut s {
+            *d = crate::drift::DriftSettings {
+                osc1_wave: 5,
+                osc1_shape: 0.0,
+                osc2_on: false,
+                noise_on: false,
+                lp_hz: 20_000.0,
+                lp_res: 0.0,
+                filter_amt: [0.0; 2],
+                drift: 0.0,
+                env1: [5.0, 300.0, 0.8, 200.0],
+                mod_amt: [0.0; 3],
+                volume_db: -6.0,
+                ..Default::default()
+            };
+        }
         let mut d = Device::new(&s, RATE);
         let mut out = Vec::new();
         let mut buf = vec![[0.0f32; 2]; BLOCK];
@@ -653,6 +677,8 @@ fn instrument_budget(name: &str) -> f64 {
         // Three Simplers with Auto Filters, overlapping zones.
         "Instrument Rack" => 700.0,
         "Drum Rack" => 300.0,
+        // Stereo: two voices for each note.
+        "Drift Pad" => 800.0,
         _ => 500.0,
     }
 }

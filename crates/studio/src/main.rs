@@ -2388,8 +2388,12 @@ fn device_row(
             .map(|(_, k)| k.clone())
             .collect(),
     };
-    // Switches on the left; Wavetable's lists (its waves) are knobs only.
-    let lists_as_knobs = matches!(s, devices::Settings::Wavetable(_));
+    // Switches on the left; Wavetable's and Drift's lists (waves, sources)
+    // are knobs only.
+    let lists_as_knobs = matches!(
+        s,
+        devices::Settings::Wavetable(_) | devices::Settings::Drift(_)
+    );
     let switches: Vec<KnobData> = params
         .iter()
         .zip(&all)

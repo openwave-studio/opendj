@@ -83,6 +83,15 @@ Where each device lives, and the bar it has to clear.
   frequency, level, envelope times and levels, velocity and the strongest
   feedback carry over. Operator's other waveforms, filter and LFO don't:
   the DX7 has sine operators only.
+- **Drift.** Our own analog-style synth in the shape of Live's Drift
+  (`drift.rs`): two oscillators (seven waves, the first with a Shape
+  knob and its own modulation), noise, a resonant low-pass and a
+  high-pass, two envelopes (the second can cycle), an LFO, three
+  modulation slots, Poly, Mono (glide), Stereo and Unison voices, and a
+  Drift knob that lets each voice wander. The browser holds it plain and
+  as Bass, Pad and Lead. A set's Drift opens on it, each setting looked
+  up by a few likely names: Live's names for Drift aren't published, so
+  this stays a guess until a real set is checked.
 - **Samples.** The browser's Samples list holds the audio files in the
   set's folder, `~/Music/openDJ/Samples` and a Live User Library's
   Samples. Dropping one on a MIDI track

@@ -56,7 +56,7 @@
 - [x] 2.42 Simpler: a sample played across the keys (Classic and One-Shot, loop, envelope, filter), from the browser's Samples or read from the set
 - [ ] 2.43 Modulators (LFO, envelope, envelope follower) that drive any knob of any device, as in Bitwig
 - [ ] 2.44 Delay compensation for devices that look ahead or oversample (Limiter, Saturator), so tracks stay in time
-- [ ] 2.45 One analog-style synth with Bass, Pad and Lead as its presets
+- [x] 2.45 One analog-style synth with Bass, Pad and Lead as its presets (Drift: two oscillators, noise, two filters, two envelopes, LFO, three modulation slots, Poly/Mono/Stereo/Unison), with a set's Drift opened on it
 - [ ] 2.46 Hear Limiter, Auto Filter, Saturator, the MIDI effects and Simpler on macOS
 - [x] 2.47 Drum Rack on the rack engine: each pad a Simpler with its own chain, choke groups; samples dropped on its pads
 - [x] 2.48 Racks in the window: open a chain beside its rack, drag devices into a chain (and move them, take them out), new chains by dropping on the chain list, map knobs inside to a macro (Map)
@@ -72,6 +72,7 @@
 - [x] 2.58 FM: openDJ FM (six operators, the DX7's 32 algorithms, 96 factory sounds, eight macros) as a built-in instrument, and Live's Operator opened on it (oscillators, envelopes, tuning, feedback and algorithm carried over)
 - [ ] 2.59 Hear the sidechain, Glue Compressor, the effects above, FM and opened Operator sets on macOS
 - [x] 2.60 MIDI Effect Racks (the fourth rack, beside Audio Effect, Instrument and Drum): chains of MIDI effects side by side, their notes merged, eight macros, read from the set; a ready-made Scale · Chord · Arp rack in the browser
+- [ ] 2.61 Hear Drift and its presets on macOS, and open a real set with Drift (its names in the set are guessed)
 
 ## 3. Clip editing
 

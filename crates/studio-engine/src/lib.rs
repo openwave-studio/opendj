@@ -17,6 +17,7 @@ pub mod dawproject;
 pub mod devices;
 pub mod dj_fx;
 pub mod dj_mixer;
+pub mod drift;
 pub mod engine;
 pub mod fm_synth;
 pub mod freeze;
