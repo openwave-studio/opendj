@@ -388,6 +388,18 @@ fn fields_of(
             hint: "8A or Am".into(),
             ..text("key", "KEY", &show_key(&t.key, camelot))
         }),
+        half(field(
+            "",
+            "ENERGY",
+            place.energy.map(|e| e.to_string()).unwrap_or_default(),
+            READ,
+        )),
+        half(field(
+            "",
+            "SET STAGE",
+            place.stage.map_or("", |s| s.label()).to_string(),
+            READ,
+        )),
         half(InfoField {
             hint: "0.0 dB".into(),
             ..text("gain", "GAIN", &gain_text(t.info.gain_db))
@@ -407,18 +419,6 @@ fn fields_of(
             "",
             "LAST PLAYED",
             t.info.last_played.map(date_text).unwrap_or_default(),
-            READ,
-        )),
-        half(field(
-            "",
-            "ENERGY",
-            place.energy.map(|e| e.to_string()).unwrap_or_default(),
-            READ,
-        )),
-        half(field(
-            "",
-            "SET STAGE",
-            place.stage.map_or("", |s| s.label()).to_string(),
             READ,
         )),
     ];
@@ -1919,6 +1919,8 @@ mod tests {
                 "YEAR",
                 "BPM",
                 "KEY",
+                "ENERGY",
+                "SET STAGE",
                 "GAIN",
                 "TIME",
                 "TRACK #",
@@ -1960,13 +1962,14 @@ mod tests {
             [
                 ("GENRE", "YEAR"),
                 ("BPM", "KEY"),
+                ("ENERGY", "SET STAGE"),
                 ("GAIN", "TIME"),
                 ("TRACK #", "PLAYS"),
                 ("LAST PLAYED", "")
             ]
             .map(|(a, b)| (a.to_string(), b.to_string()))
         );
-        assert_eq!(l.len(), 10, "four long lines, two columns, then More");
+        assert_eq!(l.len(), 11, "four long lines, two columns, then More");
     }
 
     #[test]
