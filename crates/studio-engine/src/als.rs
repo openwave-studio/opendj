@@ -438,6 +438,7 @@ fn device(d: Node) -> DeviceInfo {
         "OriginalSimpler" => "Simpler",
         "InstrumentVector" => "Wavetable",
         "Drift" => "Drift",
+        "UltraAnalog" => "Analog",
         "MultiSampler" => "Sampler",
         "InstrumentImpulse" => "Impulse",
         "DrumCell" => "Drum Sampler",
@@ -847,6 +848,7 @@ fn builtin(d: Node) -> Option<crate::devices::Settings> {
         "MxDeviceInstrument" => Settings::DrumSynth(ds(d)?),
         "InstrumentVector" => Settings::Wavetable(wavetable(d)),
         "Drift" => Settings::Drift(drift(d)),
+        "UltraAnalog" => Settings::Analog(analog(d)),
         // A rack with one chain came in as its devices (see `devices`).
         "AudioEffectGroupDevice" => Settings::Rack(rack(d, crate::rack::Kind::Audio)),
         "InstrumentGroupDevice" => Settings::Rack(rack(d, crate::rack::Kind::Instrument)),
@@ -1106,6 +1108,156 @@ fn drift(d: Node) -> crate::drift::DriftSettings {
     set!(
         s.transpose,
         num("Global_Transpose").map(|v| v.round().clamp(-48.0, 48.0))
+    );
+    s
+}
+
+/// Live's Analog (saved as `UltraAnalog`). Names are from its parameter
+/// list; Live keeps most values as 0..1 positions, and the curves from
+/// those onto times, cutoffs and levels here are guesses until checked on
+/// a real set. Chain 1's "To F2" counts only while filter 2 and amp 2 are
+/// on. Not carried over: envelope loop modes, free run and legato, the
+/// filters' Q modulation, synced LFO rates, LFO delay and fade-in, the
+/// keyboard's stretch, error and priority, and the bend range.
+fn analog(d: Node) -> crate::analog::AnalogSettings {
+    use crate::analog::{AnalogSettings, FILTERS, LFO_WAVES, VOICE_COUNTS, WAVES};
+    let num = |p: &str| number(d, &format!("{p}/Manual")).map(|v| v as f32);
+    let flag = |p: &str| value(d, &format!("{p}/Manual")).map(|v| v == "true");
+    // A choice, automatable (under Manual) or plain.
+    let pick = |p: &str, len: usize| {
+        num(p)
+            .or_else(|| number(d, p).map(|v| v as f32))
+            .map(|v| (v.round().max(0.0) as usize).min(len - 1) as u8)
+    };
+    // A 0..1 position as dB, `at` being where 0 dB sits.
+    let level = |v: f32, at: f32| {
+        if v <= 0.001 {
+            -70.0
+        } else {
+            (40.0 * (v / at).log10()).clamp(-70.0, 6.0)
+        }
+    };
+    // A 0..1 position on a log scale from `lo` to `hi`.
+    let curve = |v: f32, lo: f32, hi: f32| lo * (hi / lo).powf(v.clamp(0.0, 1.0));
+    let unit = |v: f32| v.clamp(0.0, 1.0);
+    let both = |v: f32| v.clamp(-1.0, 1.0);
+    let mut s = AnalogSettings::default();
+    macro_rules! set {
+        ($f:expr, $v:expr) => {
+            if let Some(v) = $v {
+                $f = v;
+            }
+        };
+    }
+    for (i, c) in s.chains.iter_mut().enumerate() {
+        let n = |p: &str| num(&format!("SignalChain{}/{p}", i + 1));
+        let f = |p: &str| flag(&format!("SignalChain{}/{p}", i + 1));
+        let k = |p: &str, len| pick(&format!("SignalChain{}/{p}", i + 1), len);
+        set!(c.osc_on, f("OscillatorToggle"));
+        set!(c.wave, k("OscillatorWaveShape", WAVES.len()));
+        set!(
+            c.octave,
+            n("OscillatorOct").map(|v| v.round().clamp(-3.0, 3.0) as i8)
+        );
+        set!(
+            c.semi,
+            n("OscillatorSemi").map(|v| v.round().clamp(-12.0, 12.0) as i8)
+        );
+        set!(
+            c.detune,
+            n("OscillatorDetune").map(|v| ((v - 0.5) * 200.0).clamp(-100.0, 100.0))
+        );
+        set!(c.pulse_width, n("OscillatorPulseWidth").map(unit));
+        set!(c.sub, n("OscillatorSubAmount").map(unit));
+        set!(c.osc_db, n("OscillatorLevel").map(|v| level(v, 0.8062)));
+        set!(c.balance, n("OscillatorBalance").map(unit));
+        set!(
+            c.pitch_env,
+            n("OscillatorEnvAmount").map(|v| both(v) * 12.0)
+        );
+        set!(
+            c.pitch_env_ms,
+            n("OscillatorEnvTime").map(|v| curve(v, 1.0, 5_000.0))
+        );
+        set!(c.lfo_pitch, n("OscillatorLFOModPitch").map(both));
+        set!(c.lfo_pw, n("OscillatorLFOModPW").map(both));
+        set!(c.filter_on, f("FilterToggle"));
+        set!(c.filter, k("FilterType", FILTERS.len()));
+        set!(
+            c.cutoff,
+            n("FilterCutoffFrequency").map(|v| curve(v, 30.0, 18_000.0))
+        );
+        set!(c.resonance, n("FilterQFactor").map(unit));
+        set!(
+            c.drive,
+            n("FilterDrive").map(|v| if v >= 0.5 { 0.5 } else { 0.0 })
+        );
+        set!(c.env_cutoff, n("FilterEnvCutoffMod").map(both));
+        set!(c.key_cutoff, n("FilterKbdCutoffMod").map(both));
+        set!(c.lfo_cutoff, n("FilterLFOCutoffMod").map(both));
+        set!(c.amp_on, f("AmplifierToggle"));
+        set!(c.amp_db, n("AmplifierLevel").map(|v| level(v, 0.474_312)));
+        set!(c.pan, n("AmplifierPan").map(|v| both((v - 0.5) * 2.0)));
+        set!(c.lfo_amp, n("AmplifierLFOAmpMod").map(both));
+        set!(c.lfo_pan, n("AmplifierLFOPanMod").map(both));
+        // Envelope 0 shapes the filter, 1 the amp.
+        for (e, env) in [&mut c.filter_env, &mut c.amp_env].into_iter().enumerate() {
+            let t = |p: &str| n(&format!("Envelope.{e}/{p}"));
+            set!(env[0], t("AttackTime").map(|v| curve(v, 0.5, 20_000.0)));
+            set!(env[1], t("DecayTime").map(|v| curve(v, 1.0, 60_000.0)));
+            set!(env[2], t("SustainLevel").map(unit));
+            set!(env[3], t("ReleaseTime").map(|v| curve(v, 1.0, 60_000.0)));
+        }
+        set!(c.lfo_on, f("LFOToggle"));
+        set!(c.lfo_wave, k("LFOWaveShape", LFO_WAVES.len()));
+        set!(c.lfo_hz, n("LFOSpeed").map(|v| curve(v, 0.01, 30.0)));
+    }
+    let f2_live = s.chains[1].filter_on && s.chains[1].amp_on;
+    set!(
+        s.f1_to_f2,
+        num("SignalChain1/FilterToFilter2").map(|v| v >= 0.5 && f2_live)
+    );
+    set!(s.f2_follows, flag("SignalChain2/FilterSlave"));
+    set!(s.noise_on, flag("NoiseToggle"));
+    set!(s.noise_db, num("NoiseLevel").map(|v| level(v, 0.8062)));
+    set!(s.noise_color, num("NoiseColor").map(unit));
+    set!(s.noise_balance, num("NoiseBalance").map(unit));
+    // An index into the same counts as ours (its default 3, six voices).
+    set!(s.voices, pick("Polyphony", VOICE_COUNTS.len()));
+    if flag("PortamentoToggle") == Some(true) {
+        set!(
+            s.glide_ms,
+            num("PortamentoTime").map(|v| curve(v, 1.0, 2_000.0))
+        );
+    } else {
+        s.glide_ms = 0.0;
+    }
+    set!(s.unison, flag("KeyboardUnisonToggle"));
+    set!(
+        s.unison_cents,
+        num("KeyboardDetune").map(|v| unit(v) * 50.0)
+    );
+    set!(s.vibrato, flag("VibratoToggle"));
+    set!(
+        s.vibrato_cents,
+        num("VibratoAmount").map(|v| unit(v) * 100.0)
+    );
+    set!(
+        s.vibrato_hz,
+        num("VibratoSpeed").map(|v| curve(v, 0.5, 15.0))
+    );
+    set!(
+        s.octave,
+        num("Octave").map(|v| v.round().clamp(-3.0, 3.0) as i8)
+    );
+    set!(
+        s.transpose,
+        num("Transpose").map(|v| v.round().clamp(-12.0, 12.0))
+    );
+    // Live's default volume plays at our default level.
+    set!(
+        s.volume_db,
+        num("Volume").map(|v| (level(v, 0.704_789) - 6.0).clamp(-36.0, 6.0))
     );
     s
 }
@@ -2817,6 +2969,57 @@ mod tests {
             (s.lp_hz.round(), s.lfo_hz.round(), s.drift),
             (1170.0, 20.0, 0.072)
         );
+    }
+
+    #[test]
+    fn analog_opens_with_its_settings() {
+        // Live's parameter names for Analog; values are 0..1 positions.
+        let p = |n: &str, v: &str| format!("<{n}><Manual Value=\"{v}\" /></{n}>");
+        let chain1 = [
+            p("OscillatorWaveShape", "2"),
+            p("OscillatorSemi", "7"),
+            p("OscillatorLevel", "0.8062"),
+            p("FilterType", "5"),
+            p("FilterCutoffFrequency", "1"),
+            p("FilterToFilter2", "1"),
+            p("AmplifierLevel", "0.474312"),
+            p("AmplifierPan", "0.75"),
+            format!(
+                "<Envelope.1>{}{}</Envelope.1>",
+                p("AttackTime", "0"),
+                p("SustainLevel", "0.25")
+            ),
+        ]
+        .join("");
+        let chain2 = [p("OscillatorToggle", "true"), p("FilterSlave", "true")].join("");
+        let global = [
+            p("NoiseToggle", "true"),
+            p("Polyphony", "0"),
+            p("PortamentoToggle", "true"),
+            p("PortamentoTime", "0"),
+            p("Volume", "0.704789"),
+        ]
+        .join("");
+        let xml = format!(
+            "<UltraAnalog Id=\"0\"><SignalChain1>{chain1}</SignalChain1>\
+             <SignalChain2>{chain2}</SignalChain2>{global}</UltraAnalog>"
+        );
+        let doc = Document::parse(&xml).unwrap();
+        let Some(crate::devices::Settings::Analog(s)) = device(doc.root_element()).builtin else {
+            panic!("not Analog");
+        };
+        let c = &s.chains[0];
+        // Rectangle a fifth up into a 12 dB high-pass, wide open.
+        assert_eq!((c.wave, c.semi, c.filter), (2, 7, 5));
+        assert!((c.cutoff - 18_000.0).abs() < 1.0);
+        assert!(c.osc_db.abs() < 0.01 && c.amp_db.abs() < 0.01);
+        assert!((c.pan - 0.5).abs() < 1e-6);
+        assert_eq!((c.amp_env[0], c.amp_env[2]), (0.5, 0.25));
+        // Filter 2 and amp 2 are off, so "To F2" doesn't count.
+        assert!(s.chains[1].osc_on && s.f2_follows && !s.f1_to_f2);
+        assert!(s.noise_on);
+        assert_eq!((s.voices, s.glide_ms), (0, 1.0));
+        assert!((s.volume_db + 6.0).abs() < 0.01);
     }
 
     use super::*;

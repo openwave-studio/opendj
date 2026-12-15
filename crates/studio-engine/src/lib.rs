@@ -8,6 +8,7 @@
 
 pub mod als;
 pub mod als_write;
+pub mod analog;
 pub mod arrangement;
 pub mod autofilter;
 pub mod clip;

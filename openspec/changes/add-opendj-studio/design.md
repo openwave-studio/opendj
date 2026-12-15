@@ -116,6 +116,15 @@ Where each device lives, and the bar it has to clear.
   `DrumCell`) opens on it by guessed names. Impulse opens as a Drum Rack:
   its eight slots become one-shot Simpler pads on C3 to C4's white keys,
   with a Saturator where its saturation is on.
+- **Analog.** `analog.rs` is our own two-chain synth in the shape of
+  Live's Analog: each chain an oscillator, a filter and an amp with their
+  own envelopes and an LFO, plus noise that feeds either filter. Filters
+  are state-variable; 24 dB types run a second, plain stage so they ring
+  no louder than 12 dB ones. Pitch, LFOs, cutoffs and the filter
+  envelopes step every 16 frames. A set's Analog (saved as `UltraAnalog`)
+  opens on it by Live's parameter names; Live keeps most values as 0..1
+  positions, and the curves onto times, cutoffs and levels are guesses
+  until checked on a real set.
 - **Samples.** The browser's Samples list holds the audio files in the
   set's folder, `~/Music/openDJ/Samples` and a Live User Library's
   Samples. Dropping one on a MIDI track

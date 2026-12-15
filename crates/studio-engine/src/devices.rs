@@ -7,6 +7,7 @@
 
 use opendj_engine::dsp::Biquad;
 
+use crate::analog::{Analog, AnalogSettings};
 use crate::autofilter::{AutoFilter, AutoFilterSettings};
 use crate::dj_fx::{DjFx, DjFxSettings};
 use crate::dj_mixer::{DjMixer, DjMixerSettings};
@@ -257,6 +258,10 @@ pub fn catalog() -> Vec<(&'static str, Settings)> {
         ("Drift Bass", Settings::Drift(DriftSettings::bass())),
         ("Drift Pad", Settings::Drift(DriftSettings::pad())),
         ("Drift Lead", Settings::Drift(DriftSettings::lead())),
+        ("Analog", Settings::Analog(AnalogSettings::default())),
+        ("Analog Bass", Settings::Analog(AnalogSettings::bass())),
+        ("Analog Brass", Settings::Analog(AnalogSettings::brass())),
+        ("Analog Pad", Settings::Analog(AnalogSettings::pad())),
         (
             "Drum Sampler",
             Settings::DrumSampler(DrumSamplerSettings::default()),
@@ -387,7 +392,8 @@ impl Settings {
             | Settings::DrumSynth(_)
             | Settings::Fm(_)
             | Settings::Wavetable(_)
-            | Settings::Drift(_) => true,
+            | Settings::Drift(_)
+            | Settings::Analog(_) => true,
             Settings::Rack(r) => r.plays_notes(),
             _ => false,
         }
@@ -433,6 +439,8 @@ pub enum Settings {
     Wavetable(WavetableSettings),
     /// The analog-style synth (Bass, Pad and Lead are its presets).
     Drift(DriftSettings),
+    /// Live's Analog: two oscillator, filter and amp chains (see `analog`).
+    Analog(AnalogSettings),
     /// Live's Sampler: Simpler's engine with zones (see `simpler`).
     Sampler(SimplerSettings),
     /// Live's Drum Sampler: one hit with a playback effect.
@@ -583,6 +591,7 @@ impl Settings {
             Settings::Fm(f) => f.summary(),
             Settings::Wavetable(x) => x.summary(),
             Settings::Drift(x) => x.summary(),
+            Settings::Analog(x) => x.summary(),
             Settings::Sampler(x) => x.summary(),
             Settings::DrumSampler(x) => x.summary(),
             Settings::DrumSynth(x) => x.summary(),
@@ -618,6 +627,7 @@ impl Settings {
             Settings::Fm(f) => f.params(),
             Settings::Wavetable(x) => x.params(),
             Settings::Drift(x) => x.params(),
+            Settings::Analog(x) => x.params(),
             Settings::Sampler(x) => x.sampler_params(),
             Settings::DrumSampler(x) => x.params(),
             Settings::DrumSynth(x) => x.params(),
@@ -647,6 +657,7 @@ impl Settings {
             }
             Settings::Wavetable(_) => Some(WavetableSettings::knob_layout()),
             Settings::Drift(_) => Some(DriftSettings::knob_layout()),
+            Settings::Analog(_) => Some(AnalogSettings::knob_layout()),
             Settings::DrumSampler(_) => Some(DrumSamplerSettings::knob_layout()),
             // A drum: its kind sits with the switches.
             Settings::DrumSynth(_) => Some(((1..=8).collect(), 4)),
@@ -683,6 +694,7 @@ impl Settings {
             Settings::Fm(f) => f.set(i, v),
             Settings::Wavetable(x) => x.set(i, v),
             Settings::Drift(x) => x.set(i, v),
+            Settings::Analog(x) => x.set(i, v),
             Settings::Sampler(x) => x.set(i, v),
             Settings::DrumSampler(x) => x.set(i, v),
             Settings::DrumSynth(x) => x.set(i, v),
@@ -1185,6 +1197,7 @@ pub enum Device {
     /// Plays the notes on wavetable oscillators (see [`Device::play`]).
     Wavetable(Box<Wavetable>),
     Drift(Box<Drift>),
+    Analog(Box<Analog>),
     DrumSampler(Box<DrumSampler>),
     DrumSynth(Box<DrumSynth>),
     /// Chains side by side (see [`crate::rack`]).
@@ -1223,6 +1236,7 @@ impl Device {
             Settings::Fm(f) => Device::Fm(Box::new(Fm::new(f, rate))),
             Settings::Wavetable(x) => Device::Wavetable(Box::new(Wavetable::new(x, rate))),
             Settings::Drift(x) => Device::Drift(Box::new(Drift::new(x, rate))),
+            Settings::Analog(x) => Device::Analog(Box::new(Analog::new(x, rate))),
             Settings::Sampler(x) => Device::Simpler(Box::new(Simpler::new(x, rate))),
             Settings::DrumSampler(x) => Device::DrumSampler(Box::new(DrumSampler::new(x, rate))),
             Settings::DrumSynth(x) => Device::DrumSynth(Box::new(DrumSynth::new(x, rate))),
@@ -1264,6 +1278,7 @@ impl Device {
             Device::Fm(f) => f.set(i, v),
             Device::Wavetable(x) => x.set(i, v),
             Device::Drift(x) => x.set(i, v),
+            Device::Analog(x) => x.set(i, v),
             Device::DrumSampler(x) => x.set(i, v),
             Device::DrumSynth(x) => x.set(i, v),
             Device::Rack(r) => r.set(i, v),
@@ -1287,6 +1302,7 @@ impl Device {
             | Device::Fm(_)
             | Device::Wavetable(_)
             | Device::Drift(_)
+            | Device::Analog(_)
             | Device::DrumSampler(_)
             | Device::DrumSynth(_) => true,
             Device::Rack(r) => r.plays_notes(),
@@ -1309,6 +1325,10 @@ impl Device {
                 x.play(midi, buf);
             }
             Device::Drift(x) => {
+                buf.fill([0.0; 2]);
+                x.play(midi, buf);
+            }
+            Device::Analog(x) => {
                 buf.fill([0.0; 2]);
                 x.play(midi, buf);
             }
@@ -1443,6 +1463,7 @@ impl Device {
             | Device::Fm(_)
             | Device::Wavetable(_)
             | Device::Drift(_)
+            | Device::Analog(_)
             | Device::DrumSampler(_)
             | Device::DrumSynth(_)
             | Device::Plugin(_) => {}

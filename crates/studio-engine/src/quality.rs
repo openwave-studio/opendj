@@ -146,6 +146,19 @@ fn fill(s: &mut Settings) {
         if let Settings::Drift(d) = s {
             d.noise_on = true;
         }
+        // Analog: both chains, the noise, the LFOs and unison on too.
+        if let Settings::Analog(x) = s {
+            x.noise_on = true;
+            x.unison = true;
+            x.vibrato = true;
+            x.chains[1].osc_on = true;
+            x.chains[1].filter_on = true;
+            x.chains[1].amp_on = true;
+            for c in x.chains.iter_mut() {
+                c.lfo_on = true;
+                c.sub = 0.3;
+            }
+        }
         if let Settings::Simpler(x) = s {
             x.sample = Some(test_sample());
             x.path = Some("test.wav".into());
@@ -653,6 +666,14 @@ fn stolen_and_ended_notes_fade_instead_of_clicking() {
                 ..Default::default()
             };
         }
+        // Analog: one sine chain, filter off, a 5 ms attack.
+        if let Settings::Analog(x) = &mut s {
+            let mut a = crate::analog::AnalogSettings::default();
+            a.chains[0].wave = 0;
+            a.chains[0].filter_on = false;
+            a.chains[0].amp_env = [5.0, 300.0, 0.8, 200.0];
+            *x = a;
+        }
         // Drums: a sine kick with no pitch drop, click or drive (noise is
         // steeper than any click); the Drum Sampler with a 5 ms attack.
         if let Settings::DrumSynth(d) = &mut s {
@@ -706,6 +727,8 @@ fn instrument_budget(name: &str) -> f64 {
         "Drum Rack" => 300.0,
         // Stereo: two voices for each note.
         "Drift Pad" => 800.0,
+        // Two oscillators into 24 dB (two-stage) filters per voice.
+        n if n.starts_with("Analog") => 600.0,
         _ => 500.0,
     }
 }

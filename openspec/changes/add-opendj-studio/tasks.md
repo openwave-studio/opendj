@@ -77,6 +77,8 @@
 - [ ] 2.63 Hear a multi-sampled instrument and a round-robin kit opened from Live sets on macOS
 - [x] 2.64 Drums: DS drum synths (Kick, Snare, Clap, HH, Cymbal, Tom, FM, Clang, Sub) and a Drum Sampler (one-shot sample with a playback effect) in the browser; Live's Impulse opens as a Drum Rack of eight one-shot pads, its Drum Sampler and DS devices on ours
 - [ ] 2.65 Hear the drum synths and Drum Sampler on macOS, and open a real set with a Drum Sampler and DS devices (their names in the set are guessed)
+- [x] 2.66 Analog: two chains of oscillator (sine, saw, rectangle, noise; sub, pulse width, pitch envelope), filter (nine types, envelope, key and LFO) and amp (envelope, pan), an LFO per chain, noise, filters in series or parallel, glide, unison and vibrato; Analog, Bass, Brass and Pad in the browser and Live's Analog opened on it
+- [ ] 2.67 Hear Analog on macOS and open a real set with Analog (its value curves are guessed)
 
 ## 3. Clip editing
 
