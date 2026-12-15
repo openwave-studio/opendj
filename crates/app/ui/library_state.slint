@@ -85,6 +85,9 @@ export struct TrackRow {
     cells: [string],
     // Its key mixes harmonically with the track playing now.
     key-match: bool,
+    // Its key's number on the Camelot wheel (1 to 12), for its colour; 0
+    // for no key.
+    key-wheel: int,
     // Or would, shifted by this many semitones (0: no shift within reach).
     key-shift: int,
     // Its mini waveform, a white image colored by the list: only rows in
@@ -140,6 +143,12 @@ export global ColumnUi {
     // Every column the header's menu offers, and which are shown.
     in property <[string]> all;
     in property <[bool]> all-shown;
+    // The menu's group of each (0 Track, 1 Music, 2 My Tags, 3 Prep,
+    // 4 History, 5 Health).
+    in property <[int]> all-groups;
+    // Album art at the left of each row; the header's menu hides it.
+    in property <bool> show-art: true;
+    callback set-show-art(on: bool);
     callback toggle(index: int);
     callback reset();
     // `column` is an index into `columns`.
@@ -235,6 +244,9 @@ export struct SideRow {
     has-cover: bool,
     // Its key mixes harmonically with the track playing now.
     key-match: bool,
+    // Its key's number on the Camelot wheel (1 to 12), for its colour; 0
+    // for no key.
+    key-wheel: int,
     // Or would, shifted by this many semitones (0: no shift within reach).
     key-shift: int,
     // One of Keep going's next picks, shown greyed after Up Next's tracks.
@@ -648,15 +660,13 @@ export global LibraryEdit {
     callback set-rule(index: int, text: string);
     // The stage folders are set up, so tracks can move between stages.
     in property <bool> stages;
-    // The In Prep folder's subfolders, offered as "Send to In Prep › Yoga STG".
-    in property <[string]> triage-crates;
     // The stage of the track at a row of the list: 0 = none, 1 = inbox,
     // 2 = triage, 3 = collection, 4 = passed over.
     pure callback stage-of(row: int) -> int;
     // Moves the rows `first` to `last` to a stage (as `stage-of` numbers
-    // them), into the triage crate at `crate` (-1 for none).
-    callback set-stage(first: int, last: int, stage: int, crate: int);
-    // "Undo: Send to In Prep (3 tracks)", or empty when there is nothing to undo.
+    // them).
+    callback set-stage(first: int, last: int, stage: int);
+    // "Undo To Prep (3 tracks)", or empty when there is nothing to undo.
     in property <string> undo-text;
     callback undo-stage();
 }
@@ -861,7 +871,11 @@ export global HealthUi {
     in property <bool> overview;
     // The check whose tracks are listed (an index into `cards`), or -1.
     in property <int> check: -1;
+    // The cards: one per check, then Ignored, Quarantine and the Intake
+    // stages (Inbox, In Prep).
     in property <[HealthCard]> cards;
+    // How many of the cards are checks.
+    in property <int> checks;
     // What the last fix did.
     in property <string> status;
     // Tracks taken out of the library, which can be brought back.

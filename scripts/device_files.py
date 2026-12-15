@@ -159,18 +159,20 @@ def v2_info(path):
     of the device file made before, or give their MIDI."""
     data = json.loads(path.read_text())
     ctl = data.get("controller") or {}
-    device = {}
+    device, ports = {}, []
     for f in (MAPPINGS / "devices").glob("*.opendj-device"):
         d = json.loads(f.read_text())
         if d.get("mapping") == path.name:
             device = d.get("controls", {})
+            # The ports came from the Mixxx file's <info><ports>: keep them.
+            ports = d.get("match", {}).get("midi_ports", [])
     lit = set()
     for light in data.get("lights", []):
         midi = light.get("midi") or ((device.get(light.get("control")) or {}).get("light") or {}).get("midi")
         if midi:
             lit.add(" ".join(midi.split()[:2]))
     name = re.sub(r"\s*-\s*Mixxx Mapping$", "", (data.get("name") or "").strip())
-    return name, ctl.get("category"), [], lit
+    return name, ctl.get("category"), ports, lit
 
 
 def mixxx_info(path):

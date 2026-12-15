@@ -53,6 +53,7 @@ mod backup;
 mod beat_counter;
 mod broadcast;
 mod browser;
+mod controller_audio;
 mod controller_editor;
 mod cover_scan;
 mod coverart;
@@ -142,6 +143,7 @@ mod smooth;
 mod sound_scan;
 mod soundcloud;
 mod sources;
+mod splash;
 mod spotify;
 mod stem_levels;
 mod step_lanes;
@@ -776,7 +778,6 @@ fn library_command(command: &str) -> i32 {
     let config = opendj_mcp::Config {
         library: opendj_library::default_path(&dir),
         marker: Some(opendj_mcp::change_marker(&dir)),
-        grouping: settings::field_names().grouping,
     };
     prefs::apply_analysis_cache_settings();
     let args: Vec<String> = std::env::args().skip(1).collect();
@@ -798,8 +799,8 @@ fn run(graphics: Rc<graphics::Choice>) -> Result<(), Box<dyn std::error::Error>>
     }
     // The graphics, first: with no GPU this may set an environment
     // variable, which is only safe before other threads start.
-    graphics.select(|configuration| {
-        let backend = slint::BackendSelector::new().require_wgpu_30(configuration);
+    graphics.select(|| {
+        let backend = slint::BackendSelector::new();
         // On macOS the app draws under a hidden title bar: only
         // the traffic lights stay, over the top bar.
         #[cfg(target_os = "macos")]
@@ -835,13 +836,18 @@ fn run(graphics: Rc<graphics::Choice>) -> Result<(), Box<dyn std::error::Error>>
     if let Some(family) = ui_family {
         skin_fonts::set_default_ui(family);
     }
+    // The splash screen, from here until the main window is up (once the
+    // fonts are in, so it draws in the interface's font).
+    let splash = splash::Splash::open(graphics.on_wayland());
 
     let registry = ControlRegistry::new();
     // Not found yet (or the thread didn't start), the device lists are
     // scanned the first time they are read instead.
+    splash::step(&splash, "Finding audio devices", "", 0.05);
     if let Ok(scan) = device_scan {
         let _ = scan.join();
     }
+    splash::step(&splash, "Starting audio", "", 0.2);
     let engine = Rc::new(AudioEngine::start(
         registry.clone(),
         &settings::audio_setup(),
@@ -852,6 +858,7 @@ fn run(graphics: Rc<graphics::Choice>) -> Result<(), Box<dyn std::error::Error>>
     let broadcast = broadcast::Broadcast::start(&registry, &engine);
     // The saved library, with the tracks it had last time; the built-in
     // samples until there is anything in it.
+    splash::step(&splash, "Opening the library", "", 0.35);
     let library_path = settings::config_dir().map(|d| opendj_library::default_path(&d));
     let db = library_path
         .as_deref()
@@ -880,6 +887,12 @@ fn run(graphics: Rc<graphics::Choice>) -> Result<(), Box<dyn std::error::Error>>
         .map(Arc::new)
         .collect();
     let samples = saved.is_empty();
+    let tracks_found = if samples {
+        String::new()
+    } else {
+        splash::tracks(saved.len())
+    };
+    splash::step(&splash, "Building the window", &tracks_found, 0.55);
     let library = if samples { sample_library() } else { saved };
     let app = AppWindow::new()?;
     {
@@ -1095,6 +1108,9 @@ fn run(graphics: Rc<graphics::Choice>) -> Result<(), Box<dyn std::error::Error>>
         &app,
         engine.clone(),
     )));
+    if audio_plugins.borrow().scans_on_start() {
+        splash::step(&splash, "Looking for plugins", "", 0.75);
+    }
     audio_plugins.borrow_mut().scan_on_start();
     {
         let engine = engine.clone();
@@ -1131,6 +1147,8 @@ fn run(graphics: Rc<graphics::Choice>) -> Result<(), Box<dyn std::error::Error>>
             reset_layers(layout);
             if layout == PREP_LAYOUT {
                 browser.borrow_mut().show_in_prep();
+            } else {
+                browser.borrow_mut().leave_prep();
             }
             if let Some(app) = app_weak.upgrade() {
                 layouts::refresh(&app);
@@ -1150,6 +1168,8 @@ fn run(graphics: Rc<graphics::Choice>) -> Result<(), Box<dyn std::error::Error>>
         });
     }
     let sources = sources::Sources::install(&app, library_path.clone());
+    // Streamed tracks from protected add-on sources load through it.
+    opendj_engine::streams::set_opener(Box::new(sources::open_stream));
     browser.borrow_mut().play_sites = sources.borrow().playing_sites();
     // An add-on that browses TIDAL's catalog signs in for the TIDAL source,
     // so one sign-in lists, searches and plays.
@@ -1350,6 +1370,7 @@ fn run(graphics: Rc<graphics::Choice>) -> Result<(), Box<dyn std::error::Error>>
             },
         )));
     }
+    splash::step(&splash, "Connecting controllers", "", 0.85);
     let controllers = match opendj_controllers::default_mappings_dir() {
         Some(dir) => Some(Rc::new(opendj_controllers::Controllers::start_with_added(
             registry.clone(),
@@ -1363,6 +1384,11 @@ fn run(graphics: Rc<graphics::Choice>) -> Result<(), Box<dyn std::error::Error>>
             None
         }
     };
+    // A controller with its own sound card: asked once whether to play
+    // through it.
+    let _controller_audio = controllers
+        .as_ref()
+        .map(|c| controller_audio::install(&app, engine.clone(), registry.clone(), c.clone()));
     // Bug reports name the controllers plugged in, and the mapping each runs.
     if let Some(c) = &controllers {
         let c = Rc::downgrade(c);
@@ -1471,9 +1497,13 @@ fn run(graphics: Rc<graphics::Choice>) -> Result<(), Box<dyn std::error::Error>>
             scope: instrument_scope::Scope,
         }
         let weak = app.as_weak();
-        let mut shown: Vec<Shown> = (0..instrument_slots::SLOTS)
-            .map(|n| Shown {
-                view: engine.instrument_view(n),
+        // The instrument slots, then each deck's Session track face.
+        let views = (0..instrument_slots::SLOTS)
+            .map(|n| engine.instrument_view(n))
+            .chain((0..opendj_engine::NUM_DECKS).map(|d| engine.session_view(d)));
+        let mut shown: Vec<Shown> = views
+            .map(|view| Shown {
+                view,
                 held: u128::MAX,
                 quiet: false,
                 choice: (false, false, instrument_scope::Style::Smooth),
@@ -2186,6 +2216,9 @@ fn run(graphics: Rc<graphics::Choice>) -> Result<(), Box<dyn std::error::Error>>
     // Prep's metronome, on while its grid is open.
     let prep_click = RefCell::new(prep_click::PrepClick::new(&registry, "[Channel1]"));
     let put_back = Rc::new(RefCell::new(put_back::PutBack::new(&registry)));
+    let instant_doubles = RefCell::new(opendj_engine::instant_double::InstantDoubles::new(
+        &registry,
+    ));
     {
         let put_back = put_back.clone();
         let engine = engine.clone();
@@ -2216,6 +2249,9 @@ fn run(graphics: Rc<graphics::Choice>) -> Result<(), Box<dyn std::error::Error>>
     let shown_positions: Cell<[f64; NUM_DECKS]> = Cell::new([f64::NAN; NUM_DECKS]);
     let deck_rows = Rc::new(VecModel::from(vec![DeckInfo::default(); NUM_DECKS]));
     app.set_decks(ModelRc::from(deck_rows.clone()));
+    let clock_rows = Rc::new(VecModel::from(vec![DeckClock::default(); NUM_DECKS]));
+    app.global::<DeckClocks>()
+        .set_decks(ModelRc::from(clock_rows.clone()));
     let positions = engine.visual_positions();
     // Recordings finished so far, to add the next one's files to Mixed Sets.
     let recordings_seen = Cell::new(recorder.finished().0);
@@ -2234,7 +2270,11 @@ fn run(graphics: Rc<graphics::Choice>) -> Result<(), Box<dyn std::error::Error>>
         .map(|h| (h, Cell::new(0)))
         .collect();
     let finished_recorder = recorder.clone();
+    // Why recording last refused or stopped, once shown as an alert.
+    let rec_error_seen: RefCell<Option<String>> = RefCell::new(None);
+    let rec_error_engine = engine.clone();
     let quitting_engine = engine.clone();
+    let doubles_engine = engine.clone();
     let quitting_controllers = controllers.clone();
     {
         let app_weak = app.as_weak();
@@ -2281,6 +2321,8 @@ fn run(graphics: Rc<graphics::Choice>) -> Result<(), Box<dyn std::error::Error>>
                 reset_layers(layout);
                 if layout == PREP_LAYOUT {
                     browser.borrow_mut().show_in_prep();
+                } else {
+                    browser.borrow_mut().leave_prep();
                 }
                 layouts::refresh(&app);
             }
@@ -2386,6 +2428,15 @@ fn run(graphics: Rc<graphics::Choice>) -> Result<(), Box<dyn std::error::Error>>
                 recordings_seen.set(finished);
                 browser.borrow_mut().add_recordings(&files);
             }
+            // Recording refused or stopped (a streamed track is loaded, a
+            // full disk): say why, once.
+            let rec_error = finished_recorder.last_error();
+            if rec_error != *rec_error_seen.borrow() {
+                if let Some(e) = &rec_error {
+                    rec_error_engine.alert(e.clone());
+                }
+                *rec_error_seen.borrow_mut() = rec_error;
+            }
             browser.borrow_mut().poll_mix_export(&app);
             ui_load::lap("browser.poll_mix_export");
             browser.borrow_mut().poll_streams();
@@ -2400,10 +2451,31 @@ fn run(graphics: Rc<graphics::Choice>) -> Result<(), Box<dyn std::error::Error>>
             }
             let plays = browser.borrow_mut().take_stream_plays();
             for play in plays {
-                sources.borrow_mut().play_link(play);
+                // A protected source's tracks play in memory, never downloaded.
+                let protected = match play.want {
+                    None => sources.borrow().protected_source(&play.link),
+                    Some(_) => None,
+                };
+                match protected {
+                    Some(service) => browser.borrow().load_stream(
+                        service,
+                        &play.link,
+                        &play.artist,
+                        &play.title,
+                        play.deck,
+                    ),
+                    None => {
+                        sources.borrow_mut().play_link(play);
+                    }
+                }
             }
             for path in sources.borrow_mut().take_loads() {
                 browser.borrow_mut().load_cached(&path);
+            }
+            for t in sources.borrow_mut().take_stream_loads() {
+                browser
+                    .borrow()
+                    .load_stream(t.service, &t.link, &t.artist, &t.title, None);
             }
             for action in sources.borrow_mut().take_preview_actions() {
                 browser.borrow().preview_download(action);
@@ -2471,6 +2543,7 @@ fn run(graphics: Rc<graphics::Choice>) -> Result<(), Box<dyn std::error::Error>>
             ui_load::lap("controllers status");
             let tracks = loaded.read().unwrap().clone();
             put_back.borrow_mut().tick(&app, &tracks);
+            instant_doubles.borrow_mut().tick(&doubles_engine, &tracks);
             ui_load::lap("put_back.tick");
             let camelot = app.global::<KeyNotation>().get_camelot();
             let mut b = browser.borrow_mut();
@@ -2542,6 +2615,10 @@ fn run(graphics: Rc<graphics::Choice>) -> Result<(), Box<dyn std::error::Error>>
                 // at once, from the library, while its file opens.
                 let asked = opendj_engine::loader::asked(d);
                 let track = asked.as_deref().or(track.as_deref());
+                let clock = decks.clock(d, track);
+                if clock_rows.row_data(d).as_ref() != Some(&clock) {
+                    clock_rows.set_row_data(d, clock);
+                }
                 let mut info = decks.info(d, track, camelot);
                 if let Some(image) = covers.borrow_mut()[d].get(track) {
                     info.cover = image;
@@ -2644,6 +2721,8 @@ fn run(graphics: Rc<graphics::Choice>) -> Result<(), Box<dyn std::error::Error>>
     // Until the first frame is drawn, a crash counts against these graphics.
     graphics_choice.arm();
     app.show()?;
+    // The splash goes once the main window's first frames are drawn.
+    let _splash_close = splash.map(|s| s.close_after(Duration::from_millis(400)));
     // The DJ's interface scale, once the window knows its screen.
     ui_scale::install(&app, first_run);
     fit_to_screen(&app);
@@ -2930,6 +3009,7 @@ fn list_controls() {
 fn control_list() -> String {
     let registry = ControlRegistry::new();
     opendj_engine::create_controls(&registry);
+    opendj_engine::instant_double::InstantDoubles::new(&registry);
     broadcast::create_controls(&registry);
     browser::LibraryControls::create(&registry);
     automix::AutoMix::new(&registry);

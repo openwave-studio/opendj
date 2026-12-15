@@ -40,6 +40,11 @@ impl Prefs {
             self.refresh();
             return;
         }
+        if id == crate::splash::KEY {
+            settings::set(crate::splash::KEY, json!(on));
+            self.refresh();
+            return;
+        }
         if id == plugins::SCAN_ON_START {
             settings::set(plugins::SCAN_ON_START, json!(on));
             self.refresh();
@@ -532,6 +537,13 @@ impl Prefs {
                         .invoke_set_color_mode(index.min(3) as i32);
                 }
             }
+            "key_colors" => {
+                settings::set_key_colors(index.min(1) as u8);
+                if let Some(app) = self.app.upgrade() {
+                    app.global::<crate::Theme>()
+                        .set_key_colors(i32::from(settings::key_colors()));
+                }
+            }
             "key_notation" => {
                 let n = key::Notation::from_id(index as u8);
                 settings::set_key_notation(n);
@@ -546,6 +558,13 @@ impl Prefs {
                 };
                 settings::set("cue_mode", json!(mode));
                 self.each_deck("cue_mode", mode);
+            }
+            "hotcue_mode" => {
+                let Some(&mode) = HOTCUE_MODES.get(index) else {
+                    return;
+                };
+                settings::set("hotcue_mode", json!(mode));
+                self.each_deck("hotcue_mode", mode);
             }
             "tempo_direction" => {
                 settings::set("tempo_up_faster", json!(index == 1));
@@ -746,10 +765,6 @@ impl Prefs {
         }
         if id == "acoustid_key" {
             settings::set_acoustid_key(text);
-            return;
-        }
-        if id == "grouping_name" {
-            settings::set_grouping_name(text);
             return;
         }
         if let Some(t) = id.strip_prefix("tag:").and_then(|x| x.parse::<i64>().ok()) {
@@ -1043,17 +1058,6 @@ impl Prefs {
                     let _ = std::fs::create_dir_all(&dir);
                     crate::files::reveal(&dir);
                 }
-            }
-            "copy_grouping" => {
-                let name = settings::field_names().grouping;
-                let mut note = String::new();
-                with_library(|db| {
-                    let (_, n) = db.copy_grouping_to_group(&name)?;
-                    note = format!("Copied: {} tagged in {name}.", count(n, "track"));
-                    Ok(())
-                });
-                self.grouping_note = note;
-                settings::tags_changed();
             }
             "add_tag_group" => {
                 let n = settings::field_names().tags.len();

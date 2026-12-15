@@ -1918,11 +1918,13 @@
   "lights": [
     {
       "control": "deck1.pad5",
-      "bind": "[Channel1],play_indicator"
+      "bind": "[Channel1],play_indicator",
+      "min": 0.0
     },
     {
       "control": "deck2.pad5",
-      "bind": "[Channel2],play_indicator"
+      "bind": "[Channel2],play_indicator",
+      "min": 0.0
     },
     {
       "midi": "80 0D",

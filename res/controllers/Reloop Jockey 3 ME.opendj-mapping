@@ -1462,6 +1462,7 @@
     {
       "midi": "90 21",
       "bind": "[Channel1],vu_meter",
+      "min": 0.0,
       "max": 0.09,
       "on_value": 0,
       "off_value": 0
@@ -1549,6 +1550,7 @@
     {
       "midi": "91 21",
       "bind": "[Channel2],vu_meter",
+      "min": 0.0,
       "max": 0.09,
       "on_value": 0,
       "off_value": 0
@@ -1636,6 +1638,7 @@
     {
       "midi": "92 21",
       "bind": "[Channel3],vu_meter",
+      "min": 0.0,
       "max": 0.09,
       "on_value": 0,
       "off_value": 0
@@ -1723,6 +1726,7 @@
     {
       "midi": "93 21",
       "bind": "[Channel4],vu_meter",
+      "min": 0.0,
       "max": 0.09,
       "on_value": 0,
       "off_value": 0

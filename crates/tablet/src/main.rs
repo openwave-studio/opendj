@@ -194,6 +194,19 @@ fn show_audio(w: &AppWindow, channels: u16) {
     w.set_audio_buffer(audio.buffer as i32);
 }
 
+/// What the engine says about its output: the device, rate and buffer it
+/// plays through, or why there is no sound; and any route's own trouble.
+fn audio_status(engine: &AudioEngine) -> String {
+    let mut lines = vec![engine.status()];
+    for (route, note) in ["Master", "Headphones"].iter().zip(engine.route_status()) {
+        if !note.is_empty() && note != lines[0] {
+            lines.push(format!("{route}: {note}"));
+        }
+    }
+    lines.retain(|l| !l.is_empty());
+    lines.join("\n")
+}
+
 /// Up to two letters for a cover tile: the artist's initials, else the
 /// title's.
 fn initials(track: &Track) -> String {
@@ -1216,6 +1229,7 @@ fn main() -> Result<(), slint::PlatformError> {
                         engine.set_outputs(&audio_setup(channels));
                     }
                     show_audio(&w, channels);
+                    w.set_audio_status(audio_status(&engine).into());
                     session::keep_awake();
                 }
 

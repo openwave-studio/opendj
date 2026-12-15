@@ -484,10 +484,11 @@ fn bare_numbers(name: &str) -> Vec<String> {
 /// all in the port's name comes first ("DJControl Inpulse 300" → "Hercules
 /// DJControl Inpulse 300", not "… 200"), then the most specific name.
 ///
-/// A mapping that lists its ports (`<info><ports>`, for a controller with
-/// two ports that look alike, one of them for keys) matches only those: a
-/// port whose words are the same as one listed, whatever their order or
-/// the numbers the system adds.
+/// A mapping that lists its ports (`<info><ports>`, or a version 2
+/// mapping's device file's `match.midi_ports`; for a controller with two
+/// ports that look alike, one of them for keys) matches only those: a port
+/// whose words are the same as one listed, whatever their order or the
+/// numbers the system adds, or whose name starts with one.
 pub fn match_mapping<'a>(port: &str, mappings: &'a [(String, PathBuf)]) -> Option<&'a Path> {
     let port_tokens = tokens(port);
     if port_tokens.is_empty() {
@@ -500,9 +501,12 @@ pub fn match_mapping<'a>(port: &str, mappings: &'a [(String, PathBuf)]) -> Optio
         .iter()
         .map(|(_, path)| (path.as_path(), Mapping::read_ports(path)))
         .collect();
+    // The same words, or (as device files' `match.midi_ports` say) the
+    // start of the port's name: "XONE:K2" for "XONE:K2:XONE:K2 MIDI 1 28:0".
+    let fits = |p: &str| same_words(&tokens(p), &port_tokens) || port.starts_with(p);
     if let Some((path, _)) = listed
         .iter()
-        .find(|(_, ports)| ports.iter().any(|p| same_words(&tokens(p), &port_tokens)))
+        .find(|(_, ports)| ports.iter().any(|p| fits(p)))
     {
         return Some(path);
     }
@@ -555,6 +559,7 @@ pub fn list_mappings(dir: &Path) -> Vec<(String, PathBuf)> {
         .flatten()
         .map(|e| e.path())
         .filter(|p| p.to_string_lossy().ends_with(".midi.xml") || crate::mapping::is_opendj_file(p))
+        .filter(|p| !crate::mapping::is_hid_file(p))
         .filter_map(|p| Mapping::read_name(&p).map(|n| (n, p)))
         .collect();
     v.sort();
@@ -639,8 +644,13 @@ fn pick_hid_mapping(
 ) -> Option<PathBuf> {
     match choices.get(&device_key(port)) {
         Some(MappingChoice::Off) => None,
-        Some(MappingChoice::File(f)) if f.ends_with(".hid.xml") && dir.join(f).is_file() => {
-            Some(dir.join(f))
+        Some(MappingChoice::File(f))
+            if crate::mapping::is_hid_file(&dir.join(f))
+                && (dir.join(f).is_file()
+                    || crate::mapping::moved_to_v2(&dir.join(f)).is_some()) =>
+        {
+            let path = dir.join(f);
+            Some(crate::mapping::moved_to_v2(&path).unwrap_or(path))
         }
         _ => Some(matched.to_path_buf()),
     }
@@ -950,6 +960,7 @@ fn watch_devices(
                                 let name = port.clone();
                                 run_controller(
                                     &port,
+                                    None,
                                     &path,
                                     own.as_deref(),
                                     registry,
@@ -1263,17 +1274,39 @@ fn run_device(
         }
     };
     let mut out_conn = open_midi_output(port);
+    let out_name = midi_output_name(port);
     let send = move |m: &[u8]| {
         if let Some(out) = out_conn.as_mut() {
             let _ = out.send(m);
         }
     };
-    run_controller(port, mapping_path, own, registry, stop, connected, rx, send);
+    run_controller(
+        port,
+        out_name.as_deref(),
+        mapping_path,
+        own,
+        registry,
+        stop,
+        connected,
+        rx,
+        send,
+    );
 }
 
 /// The MIDI output with the same name as input `port`, or failing that the
 /// closest one: some systems name the two directions slightly differently.
 fn open_midi_output(port: &str) -> Option<midir::MidiOutputConnection> {
+    let output = MidiOutput::new(CLIENT).ok()?;
+    let name = midi_output_name(port)?;
+    let p = output
+        .ports()
+        .into_iter()
+        .find(|p| output.port_name(p).as_deref() == Ok(name.as_str()))?;
+    output.connect(&p, "openDJ out").ok()
+}
+
+/// The name of the MIDI output [`open_midi_output`] opens for `port`.
+fn midi_output_name(port: &str) -> Option<String> {
     let output = MidiOutput::new(CLIENT).ok()?;
     let ports = output.ports();
     let want = tokens(port);
@@ -1284,15 +1317,15 @@ fn open_midi_output(port: &str) -> Option<midir::MidiOutputConnection> {
             ports
                 .iter()
                 .find(|p| output.port_name(p).is_ok_and(|n| tokens(&n) == want))
-        })?
-        .clone();
-    output.connect(&p, "openDJ out").ok()
+        })?;
+    output.port_name(p).ok()
 }
 
 /// Runs a mapping until `stop` is set or the input ends.
 #[allow(clippy::too_many_arguments)]
 fn run_controller(
     port: &str,
+    out_name: Option<&str>,
     mapping_path: &Path,
     own: Option<&Path>,
     registry: Arc<ControlRegistry>,
@@ -1323,6 +1356,13 @@ fn run_controller(
         controller.kind_from(&f.to_string_lossy());
     }
     eprintln!("{port}: using mapping {mapping_name}");
+    // 2.1 `clock`: the app's MIDI clock goes to its output too.
+    let clock_port = out_name
+        .filter(|_| controller.mapping().clock)
+        .map(str::to_string);
+    if let Some(p) = &clock_port {
+        crate::clock::want(p);
+    }
     connected.lock().unwrap().push(ConnectedController {
         port: port.to_string(),
         mapping: mapping_name,
@@ -1365,6 +1405,9 @@ fn run_controller(
     controller.shutdown();
     controller.poll(Instant::now());
     flush(&mut controller);
+    if let Some(p) = &clock_port {
+        crate::clock::forget(p);
+    }
     connected.lock().unwrap().retain(|c| c.port != port);
 }
 
@@ -1675,7 +1718,7 @@ mod tests {
             ("DDJ-WeGO4", "Pioneer-DDJ-WeGO4.opendj-mapping"),
             ("PIONEER DDJ-800", "Pioneer-DDJ-800.opendj-mapping"),
             ("DDJ-1000", "Pioneer-DDJ-1000.opendj-mapping"),
-            ("XDJ-AZ", "Pioneer-XDJ-AZ.midi.xml"),
+            ("XDJ-AZ", "Pioneer-XDJ-AZ.opendj-mapping"),
             ("OPUS-QUAD", "Pioneer-OPUS-QUAD.opendj-mapping"),
             ("PIONEER XDJ-RX", "Pioneer-XDJ-RX.opendj-mapping"),
             ("XDJ-RX", "Pioneer-XDJ-RX.opendj-mapping"),
@@ -1694,7 +1737,7 @@ mod tests {
                 "DDJ-GRV6:DDJ-GRV6 MIDI 1 24:0",
                 "Pioneer-DDJ-GRV6.opendj-mapping",
             ),
-            ("XDJ-RX3", "Pioneer-XDJ-RX3.midi.xml"),
+            ("XDJ-RX3", "Pioneer-XDJ-RX3.opendj-mapping"),
             ("DDJ-400", "Pioneer-DDJ-400.opendj-mapping"),
             ("DDJ-200", "Pioneer DDJ-200.opendj-mapping"),
             ("DJM-900NXS2", "Pioneer-DJM-900NXS2.opendj-mapping"),
@@ -1771,18 +1814,24 @@ mod tests {
             ("Terminal Mix 2", "Reloop Terminal Mix 2-4.opendj-mapping"),
             ("Terminal Mix 4", "Reloop Terminal Mix 2-4.opendj-mapping"),
             // The APCs' Control ports on macOS, Linux and Windows.
-            ("APC Key 25 mk2 Control", "Akai APC Key 25 mk2.midi.xml"),
+            (
+                "APC Key 25 mk2 Control",
+                "Akai APC Key 25 mk2.opendj-mapping",
+            ),
             (
                 "APC Key 25 mk2:APC Key 25 mk2 APC Key 25 mk2 C 24:1",
-                "Akai APC Key 25 mk2.midi.xml",
+                "Akai APC Key 25 mk2.opendj-mapping",
             ),
-            ("MIDIIN2 (APC Key 25 mk2)", "Akai APC Key 25 mk2.midi.xml"),
-            ("APC mini mk2 Control", "Akai APC mini mk2.midi.xml"),
+            (
+                "MIDIIN2 (APC Key 25 mk2)",
+                "Akai APC Key 25 mk2.opendj-mapping",
+            ),
+            ("APC mini mk2 Control", "Akai APC mini mk2.opendj-mapping"),
             (
                 "APC mini mk2:APC mini mk2 APC mini mk2 Contr 24:0",
-                "Akai APC mini mk2.midi.xml",
+                "Akai APC mini mk2.opendj-mapping",
             ),
-            ("MIDIIN2 (APC mini mk2)", "Akai APC mini mk2.midi.xml"),
+            ("MIDIIN2 (APC mini mk2)", "Akai APC mini mk2.opendj-mapping"),
         ] {
             assert_eq!(name(port).as_deref(), Some(file), "{port}");
         }
@@ -1806,7 +1855,7 @@ mod tests {
     fn a_keyboards_hid_side_leaves_its_midi_port_to_play() {
         let mappings = vec![(
             "Native Instruments Komplete Kontrol M32".to_string(),
-            PathBuf::from("Native Instruments Komplete Kontrol M32.hid.xml"),
+            PathBuf::from("Native Instruments Komplete Kontrol M32.opendj-mapping"),
             vec![hid::Product {
                 vendor_id: 0x17cc,
                 product_id: 0x1860,
@@ -1852,7 +1901,7 @@ mod tests {
     fn hid_twins_of_mapped_midi_ports_take_the_mapping_name() {
         let mappings = vec![(
             "Pioneer DDJ-FLX10 jog screens".to_string(),
-            PathBuf::from("Pioneer-DDJ-FLX10-screens.hid.xml"),
+            PathBuf::from("Pioneer-DDJ-FLX10-screens.opendj-mapping"),
             vec![hid::Product {
                 vendor_id: 0x2b73,
                 product_id: 0x0041,

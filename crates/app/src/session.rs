@@ -310,7 +310,6 @@ pub fn install(app: &AppWindow, engine: Rc<AudioEngine>, registry: Arc<ControlRe
         })
     });
     install_device_bar(&ui);
-    crate::session_faces::install(&ui);
     ui.on_track_payload(crate::instruments::session_track_payload);
     ui.on_track_item(|data| {
         data.plain_text()
@@ -330,6 +329,13 @@ pub fn install(app: &AppWindow, engine: Rc<AudioEngine>, registry: Arc<ControlRe
                 r.checked = 0;
             }
         })
+    });
+    let weak = app.as_weak();
+    ui.on_drop_on_deck(move |deck, item| {
+        let Some(app) = weak.upgrade() else {
+            return false;
+        };
+        drop_on_deck(&app, deck, item)
     });
     ui.on_set_return_volume(|bus, position| {
         with_running(|r| r.return_strip(bus, |l| l.volume = position.clamp(0.0, 1.0)))
@@ -939,6 +945,43 @@ fn track_action(app: &AppWindow, track: i32, action: &str) {
     }
 }
 
+/// An instrument (a plug-in, or a plug-in's preset) dragged from the Jam
+/// tree onto deck `deck`: it comes in as a new MIDI track at the Session's
+/// end, named after it, which the deck then plays on its own (the track the
+/// deck played before goes back to the Session only). False when the
+/// Session isn't running or the item isn't one a track takes; the deck then
+/// loads it the old way.
+fn drop_on_deck(app: &AppWindow, deck: i32, item: i32) -> bool {
+    let Ok(d) = usize::try_from(deck) else {
+        return false;
+    };
+    let Some(device) = crate::instruments::track_device(item) else {
+        return false;
+    };
+    if !opendj_studio_engine::control::is_instrument(&device) {
+        return false;
+    }
+    let mut pick = None;
+    with_running(|r| {
+        let mut track = new_track(false);
+        track.name = device.name.clone();
+        let Some(t) = r.add(r.tracks, track, Vec::new()) else {
+            return;
+        };
+        // It starts in its helper; the track's mark shows it loading.
+        r.plugins.drop_new(t, None, device);
+        r.checked = 0;
+        r.decks.show(t, d);
+        r.controls.select_track(t);
+        r.controls.bump();
+        pick = Some(t);
+    });
+    if let Some(t) = pick {
+        app.global::<SessionUi>().set_focus_track(t as i32);
+    }
+    pick.is_some()
+}
+
 /// Asks for a Live set and opens it.
 pub fn open_dialog(app: &AppWindow) {
     let weak = app.as_weak();
@@ -1470,7 +1513,7 @@ fn start(app: &AppWindow, opened: Opened, rate: f64) {
     ui.set_returns(ModelRc::from(return_lanes.clone()));
     let devices = Rc::new(VecModel::default());
     ui.set_devices(ModelRc::from(devices.clone()));
-    let faces = crate::session_faces::Faces::new();
+    let faces = crate::session_faces::Faces::new(&registry);
     ui.set_deck_faces(faces.model());
     ui.set_open(true);
     let timer = slint::Timer::default();
@@ -1527,6 +1570,8 @@ fn start(app: &AppWindow, opened: Opened, rate: f64) {
 /// The Session track MIDI keyboards play while the Session shows in Jam:
 /// its controls and the picked track. None: they play the instrument deck.
 static KEYS: std::sync::Mutex<Option<(Arc<Controls>, usize)>> = std::sync::Mutex::new(None);
+/// Octaves the keys move by: the Octave of the deck showing that track.
+static KEY_OCTAVE: std::sync::atomic::AtomicI32 = std::sync::atomic::AtomicI32::new(0);
 
 /// Plays a MIDI keyboard's message on the picked Session track, if the
 /// Session is showing with a MIDI track picked. Called on the MIDI thread.
@@ -1537,9 +1582,12 @@ pub(crate) fn play_keys(data: [u8; 3]) -> bool {
     let Some((c, t)) = keys.as_ref() else {
         return false;
     };
+    // The octave the deck showing the track plays in.
+    let shift = 12 * KEY_OCTAVE.load(std::sync::atomic::Ordering::Relaxed);
+    let key = u8::try_from((i32::from(data[1] & 0x7F) + shift).clamp(0, 127)).unwrap_or(60);
     match (data[0] & 0xF0, data[2]) {
-        (0x90, v) if v > 0 => c.note(*t, data[1] & 0x7F, f32::from(v) / 127.0),
-        (0x80 | 0x90, _) => c.note(*t, data[1] & 0x7F, 0.0),
+        (0x90, v) if v > 0 => c.note(*t, key, f32::from(v) / 127.0),
+        (0x80 | 0x90, _) => c.note(*t, key, 0.0),
         _ => c.midi(*t, data),
     }
     true
@@ -1694,6 +1742,8 @@ fn tick(app: &AppWindow) {
         } else {
             r.decks.keys_track(&c, r.tracks)
         };
+        let octave = keys.map_or(0, |t| r.faces.octave_of(t));
+        KEY_OCTAVE.store(octave, std::sync::atomic::Ordering::Relaxed);
         set_keys(keys.map(|t| (c.clone(), t)));
         if changed || r.checked == 0 || r.device_track != Some(picked) {
             ui.set_device_track(picked as i32);
@@ -1701,8 +1751,7 @@ fn tick(app: &AppWindow) {
         }
         // Decks that play a track on their own show its chain.
         let shown = r.decks.all_shown(r.tracks);
-        r.faces
-            .update(&c, &r.plugins, &r.lanes, shown, changed || r.checked == 0);
+        r.faces.update(app, &c, &r.plugins, shown);
         r.checked = (r.checked + 1) % MARKS_EVERY;
         for b in 0..r.returns.row_count() {
             let Some(mut lane) = r.returns.row_data(b) else {

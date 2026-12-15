@@ -83,6 +83,24 @@ fn convert(m: &Mapping, device: Option<&Device>, runtime: bool) -> Downgraded {
     if !m.scripts.is_empty() {
         o.insert("scripts".into(), serde_json::to_value(&m.scripts).unwrap());
     }
+    // The device's set-up messages, then the mapping's; going away, the
+    // mapping's first.
+    let none = Vec::new();
+    let (dev_on, dev_off) = device
+        .map(|d| (&d.on_connect, &d.on_disconnect))
+        .unwrap_or((&none, &none));
+    let on: Vec<&String> = dev_on.iter().chain(&m.on_connect).collect();
+    let off: Vec<&String> = m.on_disconnect.iter().chain(dev_off).collect();
+    if !on.is_empty() {
+        o.insert("on_connect".into(), json!(on));
+    }
+    if !off.is_empty() {
+        o.insert("on_disconnect".into(), json!(off));
+    }
+    // 2.1: the mapping's say, else the device file's.
+    if m.clock.or(device.and_then(|d| d.clock)) == Some(true) {
+        o.insert("clock".into(), json!(true));
+    }
     if let Some(s) = &m.settings {
         o.insert("settings".into(), s.clone());
     }
@@ -127,9 +145,15 @@ fn convert(m: &Mapping, device: Option<&Device>, runtime: bool) -> Downgraded {
         rows.extend(cx.row(row));
     }
     o.insert("rows".into(), Value::Array(rows));
-    let lights: Vec<Value> = m.lights.iter().filter_map(|l| cx.light(l)).collect();
+    let (text, lights): (Vec<&Light>, Vec<&Light>) =
+        m.lights.iter().partition(|l| l.text.is_some());
+    let lights: Vec<Value> = lights.into_iter().filter_map(|l| cx.light(l)).collect();
     if !lights.is_empty() {
         o.insert("lights".into(), Value::Array(lights));
+    }
+    let screens: Vec<Value> = text.into_iter().filter_map(|l| cx.screen(l)).collect();
+    if !screens.is_empty() {
+        o.insert("screens".into(), Value::Array(screens));
     }
     if !m.sources.is_empty() {
         o.insert("sources".into(), serde_json::to_value(&m.sources).unwrap());
@@ -377,6 +401,15 @@ impl Ctx<'_> {
         v.entry("midi").or_insert(json!(midi.to_string()));
         if let Some(c) = &row.control {
             v.entry("name").or_insert(json!(c));
+            // How the encoder counts clicks, for the runtime.
+            let enc = self
+                .device
+                .and_then(|d| d.controls.get(c))
+                .and_then(|c| c.encoding.as_deref())
+                .filter(|e| *e != "absolute");
+            if let (true, Some(e)) = (self.runtime, enc) {
+                v.insert("encoding".into(), json!(e));
+            }
         }
         let mut problem = None;
         if let (true, Some(text)) = (self.runtime, &row.condition) {
@@ -390,7 +423,8 @@ impl Ctx<'_> {
                 Err(why) => problem = Some(format!("if '{text}' uses {why}")),
             }
         }
-        if let Some(s) = &row.script {
+        // The app reads `{name}` itself; a version 1 file can't.
+        if let (false, Some(s)) = (self.runtime, &row.script) {
             if self
                 .m
                 .modifiers
@@ -408,6 +442,52 @@ impl Ctx<'_> {
             if let Some(text) = &row.condition {
                 v.insert("if".into(), json!(text));
             }
+        }
+        Some(Value::Object(v))
+    }
+
+    /// A light with `text` on a `screen` control, for a runtime that writes
+    /// screens: the control's message template with the light's text.
+    fn screen(&mut self, light: &Light) -> Option<Value> {
+        let name = light.control.as_deref().unwrap_or("");
+        let Some(c) = self.device.and_then(|d| d.controls.get(name)) else {
+            self.report.push(format!(
+                "light on '{name}': text needs a screen control in the device file"
+            ));
+            return None;
+        };
+        let Some(template) = c.extra.get("text").and_then(Value::as_str) else {
+            self.report.push(format!(
+                "light on '{name}': the control has no text message"
+            ));
+            return None;
+        };
+        if !self.runtime {
+            self.report.push(format!(
+                "light on '{name}': screen text needs an app that writes screens"
+            ));
+            return None;
+        }
+        let mut v = Map::new();
+        v.insert("name".into(), json!(name));
+        v.insert("template".into(), json!(template));
+        for key in ["fields", "targets", "length", "show"] {
+            if let Some(x) = c.extra.get(key) {
+                v.insert(key.into(), x.clone());
+            }
+        }
+        v.insert("text".into(), json!(light.text));
+        if light.pickup {
+            v.insert("pickup".into(), json!(true));
+        }
+        if let Some(ms) = light.hold_ms {
+            v.insert("hold_ms".into(), json!(ms));
+        }
+        if let Some(r) = &light.resting {
+            v.insert("resting".into(), json!(r));
+        }
+        if let Some(c) = &light.condition {
+            v.insert("layer".into(), json!(c));
         }
         Some(Value::Object(v))
     }
@@ -442,6 +522,15 @@ impl Ctx<'_> {
                 }
                 if light.color_notes.is_none() && dl.color_notes == Some(true) {
                     v.insert("color_notes".into(), json!(true));
+                }
+                // A value light: how the LED takes a level or a colour.
+                if light.show.is_some() {
+                    if let Some(k) = &dl.kind {
+                        v.insert("light_type".into(), json!(k));
+                    }
+                    if let Some(t) = &dl.message {
+                        v.insert("rgb_message".into(), json!(t));
+                    }
                 }
             }
         }
@@ -484,6 +573,21 @@ mod tests {
       },
       "palettes": { "pads": { "red": 1, "green": 25 } }
     }"#;
+
+    #[test]
+    fn set_up_messages_device_first_and_mapping_last_away() {
+        let mut d = Device::from_json(DEVICE).unwrap();
+        d.on_connect = vec!["9F 0C 7F".into()];
+        d.on_disconnect = vec!["9F 0C 00".into()];
+        let mut m = Mapping::new("T");
+        m.on_connect = vec!["B6 45 7F".into()];
+        m.on_disconnect = vec!["B6 45 00".into()];
+        let v = for_runtime(&m, Some(&d)).value;
+        assert_eq!(v["on_connect"], json!(["9F 0C 7F", "B6 45 7F"]));
+        assert_eq!(v["on_disconnect"], json!(["B6 45 00", "9F 0C 00"]));
+        let v = for_runtime(&Mapping::new("T"), None).value;
+        assert!(v.get("on_connect").is_none());
+    }
 
     #[test]
     fn names_modifiers_and_layers() {

@@ -641,6 +641,25 @@ impl Browser {
         }
     }
 
+    /// Plays a track a protected source streams (see
+    /// [`crate::sources::Sources::protected_source`]) on `deck`, or the first
+    /// deck not playing: straight onto the deck, never into the library or
+    /// a file.
+    pub fn load_stream(
+        &self,
+        service: &str,
+        link: &str,
+        artist: &str,
+        title: &str,
+        deck: Option<usize>,
+    ) {
+        let deck = deck.or_else(|| (0..self.decks_shown).find(|&d| !self.play[d].get_bool()));
+        if let Some(deck) = deck {
+            let track = Track::streamed(service, link, artist, title);
+            self.engine.load_track(deck, Arc::new(track));
+        }
+    }
+
     pub fn set_decks_shown(&mut self, decks: usize) {
         self.decks_shown = decks.clamp(2, NUM_DECKS);
         if let Some(app) = self.app.upgrade() {
@@ -873,6 +892,7 @@ impl Browser {
             };
             r.key = show_key(&t.key, self.camelot).into();
             r.key_match = self.mixes_with_deck(&t.key);
+            r.key_wheel = key_wheel(&t.key);
             r.key_shift = self.key_shift_to_deck(&t.key);
             r.length = short_time(t.duration);
             let old = r.cells.clone();

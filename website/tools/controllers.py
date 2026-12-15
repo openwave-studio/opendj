@@ -200,6 +200,12 @@ def parse_description(text):
     return name, shift, action
 
 
+
+def is_macro(group, key):
+    """`[InstrumentN],macroK`: a knob of the instrument's macro pages, which
+    the controller resolves to a parameter (not an engine control)."""
+    return bool(re.fullmatch(r"\[Instrument\d+\]", group) and re.fullmatch(r"macro\d+", key))
+
 class Mapping:
     def __init__(self, path, supported):
         self.path = path
@@ -278,7 +284,7 @@ class Mapping:
         self.description = data.get("description", "")
         self.manual = data.get("mixxx_manual", "")
         self.forums = data.get("mixxx_forums", "")
-        self.hid = False
+        self.hid = bool((data.get("controller") or {}).get("hid"))
         self.device = data.get("device", "")
         self.scripts = [s["file"] for s in data.get("scripts", []) if s.get("file")]
         self.rows = []
@@ -296,7 +302,7 @@ class Mapping:
             self.scripted += scripted
             if not scripted and supported is not None:
                 self.mapped += 1
-                if f"{group},{key}" not in supported:
+                if f"{group},{key}" not in supported and not is_macro(group, key):
                     self.missing += 1
                     unsupported = True
             desc = (row.get("description") or "").strip()
@@ -497,6 +503,8 @@ class OwnMapping:
         data = json.loads(path.read_text())
         self.name = data.get("name") or path.stem
         self.author = data.get("author", "")
+        # An HID mapping names its USB devices.
+        self.hid = bool((data.get("controller") or {}).get("hid"))
 
     def page(self, status=None, guide=None, figure=None, photo=None):
         out = front_matter(self.name, status) + photo_line(self.name, photo)
@@ -543,7 +551,8 @@ def main():
         # have a guide.
         data = json.loads(path.read_text())
         moved = (any(k.startswith("mixxx_") for k in data)
-                 or any(r.get("description") for r in data.get("rows", [])))
+                 or any(r.get("description") for r in data.get("rows", []))
+                 or (data.get("controller") or {}).get("hid"))
         mappings.append(Mapping(path, supported) if moved else OwnMapping(path))
     mappings.sort(key=lambda m: m.name.lower())
 

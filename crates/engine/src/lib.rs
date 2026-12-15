@@ -19,6 +19,7 @@ pub mod arp;
 mod auto_trim;
 pub mod background;
 pub mod bandwidth;
+pub mod barphase;
 pub mod beatphase;
 pub mod beats;
 pub mod beatthis;
@@ -41,6 +42,7 @@ pub mod guitar_loop;
 pub mod hardware_synth;
 pub mod import;
 pub mod inputs;
+pub mod instant_double;
 pub mod key;
 pub mod key_changes;
 pub mod keynet;
@@ -80,6 +82,7 @@ pub mod set_timeline;
 pub mod smart_cues;
 pub mod stem_file;
 pub mod stems;
+pub mod streams;
 pub mod synth;
 pub mod tags;
 mod tap_tempo;
@@ -191,6 +194,7 @@ pub struct AudioEngine {
     notes: Vec<Arc<Mutex<NoteInput>>>,
     /// What each instrument plays: notes held and a scope.
     instrument_views: Vec<Arc<InstrumentView>>,
+    session_views: Vec<Arc<InstrumentView>>,
     /// Each deck's live sound as waveform slices, until the app takes them.
     live_waves: Mutex<Option<[rtrb::Consumer<live_wave::LiveSlice>; NUM_DECKS]>>,
     /// Each Groove Box's hits as played, until the app takes them.
@@ -288,6 +292,7 @@ impl AudioEngine {
         let instrument_views = (0..inputs::NUM_INSTRUMENTS)
             .map(|n| engine.instrument_view(n))
             .collect();
+        let session_views = (0..NUM_DECKS).map(|d| engine.session_view(d)).collect();
         let live_waves = engine.take_live_waves().expect("live waves");
         let groove_hits = engine.take_groove_hits().expect("groove hits");
         let plugins = plugin_helper().map(|helper| {
@@ -347,6 +352,7 @@ impl AudioEngine {
             plugins,
             notes,
             instrument_views,
+            session_views,
             live_waves: Mutex::new(Some(live_waves)),
             groove_hits: Mutex::new(Some(groove_hits)),
             broadcast_feed: Mutex::new(broadcast_feed),
@@ -633,6 +639,13 @@ impl AudioEngine {
         self.instrument_views[n.min(self.instrument_views.len() - 1)].clone()
     }
 
+    /// What deck `d` shows in its instrument face's scope while it plays
+    /// one Session track: the track's sound, before or after the deck's
+    /// effects.
+    pub fn session_view(&self, d: usize) -> Arc<InstrumentView> {
+        self.session_views[d.min(self.session_views.len() - 1)].clone()
+    }
+
     /// Each deck's sound while it plays a live source (an input, an
     /// instrument or the Groove Box), a slice every millisecond, for its
     /// scrolling waveform. There is one set; later calls get `None`.
@@ -694,6 +707,11 @@ impl AudioEngine {
                 };
                 match &source {
                     Source::Synth { seed } => send(Arc::new(synth::render(&base, *seed))),
+                    Source::Stream { service, id } => {
+                        if let Ok(audio) = streams::decode(service, id) {
+                            send(audio);
+                        }
+                    }
                     Source::File(path) => match decode::Decoder::open(path) {
                         Ok(d) if d.length_known() => {
                             send(d.audio().clone());
