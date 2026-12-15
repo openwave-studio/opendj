@@ -444,7 +444,7 @@ impl Voice {
 
 /// A 4-point, 3rd-order Hermite read between frames.
 #[inline]
-fn hermite(s: &Sample, pos: f64) -> [f32; 2] {
+pub(crate) fn hermite(s: &Sample, pos: f64) -> [f32; 2] {
     let i = pos.floor();
     let t = (pos - i) as f32;
     let i = i as isize;

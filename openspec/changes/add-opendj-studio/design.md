@@ -104,6 +104,18 @@ Where each device lives, and the bar it has to clear.
   next root. A set's Sampler opens with a zone for each sample part;
   parts on the same keys and velocities that split Live's selector were
   the usual way to take turns, so they play in turn.
+- **Drums.** The drum synths (`drum_synth.rs`) are our own small models
+  in the shape of Live's DS devices, all with the same knobs (Tune,
+  Decay, Tone, Snap, Drive, Env); they play at their own pitch on any
+  key, to their end. A set's DS device (a Max for Live instrument named
+  "DS Kick" …) opens on them, its knobs matched by name and by where each
+  sits in its own range. The Drum Sampler (`drum_sampler.rs`) plays one
+  hit with start, length, an attack-hold-decay envelope, a filter and one
+  playback effect (Loop, Pitch Env, Punch, 8-Bit, FM, Ring Mod, Sub Osc,
+  Noise; Live's Stretch has no match yet); Live's Drum Sampler (saved as
+  `DrumCell`) opens on it by guessed names. Impulse opens as a Drum Rack:
+  its eight slots become one-shot Simpler pads on C3 to C4's white keys,
+  with a Saturator where its saturation is on.
 - **Samples.** The browser's Samples list holds the audio files in the
   set's folder, `~/Music/openDJ/Samples` and a Live User Library's
   Samples. Dropping one on a MIDI track

@@ -75,6 +75,8 @@
 - [ ] 2.61 Hear Drift and its presets on macOS
 - [x] 2.62 Sampler: Simpler's engine with zones (each sample with its own root, keys, velocities, span, loop, level, pan and tune), Round Robin in turn or at random, samples dropped on it added as zones on the key their name names, and Live's Sampler opened on it
 - [ ] 2.63 Hear a multi-sampled instrument and a round-robin kit opened from Live sets on macOS
+- [x] 2.64 Drums: DS drum synths (Kick, Snare, Clap, HH, Cymbal, Tom, FM, Clang, Sub) and a Drum Sampler (one-shot sample with a playback effect) in the browser; Live's Impulse opens as a Drum Rack of eight one-shot pads, its Drum Sampler and DS devices on ours
+- [ ] 2.65 Hear the drum synths and Drum Sampler on macOS, and open a real set with a Drum Sampler and DS devices (their names in the set are guessed)
 
 ## 3. Clip editing
 

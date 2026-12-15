@@ -412,7 +412,10 @@ fn device(d: Node) -> DeviceInfo {
     }
     let builtin = builtin(d);
     let user = value(d, "UserName").filter(|n| !n.is_empty());
+    // A Max for Live device goes by its patch's name.
+    let patch = (tag == "MxDeviceInstrument").then(|| mx_patch(d)).flatten();
     let live = match tag {
+        _ if patch.is_some() => patch.as_deref().unwrap_or_default(),
         "Eq8" => "EQ Eight",
         "ChannelEq" => "Channel EQ",
         "AudioEffectGroupDevice" => "Audio Effect Rack",
@@ -436,6 +439,9 @@ fn device(d: Node) -> DeviceInfo {
         "InstrumentVector" => "Wavetable",
         "Drift" => "Drift",
         "MultiSampler" => "Sampler",
+        "InstrumentImpulse" => "Impulse",
+        "DrumCell" => "Drum Sampler",
+        "MxDeviceInstrument" => "Max for Live instrument",
         "ProxyInstrumentDevice" => "External Instrument",
         "AutoFilter" | "AutoFilter2" => "Auto Filter",
         "MidiArpeggiator" => "Arpeggiator",
@@ -836,6 +842,9 @@ fn builtin(d: Node) -> Option<crate::devices::Settings> {
         }),
         "OriginalSimpler" => Settings::Simpler(simpler(d)?),
         "MultiSampler" => Settings::Sampler(sampler(d)),
+        "InstrumentImpulse" => Settings::Rack(impulse(d)),
+        "DrumCell" => Settings::DrumSampler(drum_cell(d)),
+        "MxDeviceInstrument" => Settings::DrumSynth(ds(d)?),
         "InstrumentVector" => Settings::Wavetable(wavetable(d)),
         "Drift" => Settings::Drift(drift(d)),
         // A rack with one chain came in as its devices (see `devices`).
@@ -1499,6 +1508,299 @@ fn reread(d: Node, manual: Node, v: f64) -> Option<Vec<f32>> {
 /// A Simpler's sample and settings; decoded later by `load_simplers`.
 /// Live's parameter names here are read from its sets, not yet confirmed
 /// against every version; a missing one keeps the default.
+/// A Max for Live device's patch name ("DS Kick" for `DS Kick.amxd`).
+fn mx_patch(d: Node) -> Option<String> {
+    let slot = child(d, "PatchSlot")?;
+    slot.descendants()
+        .filter_map(|n| n.attribute("Value"))
+        .find(|v| v.to_ascii_lowercase().ends_with(".amxd"))
+        .and_then(|v| {
+            Path::new(&v.replace('\\', "/"))
+                .file_stem()
+                .map(|n| n.to_string_lossy().to_string())
+        })
+}
+
+/// A Max for Live parameter's name and where it sits in its range (0..1).
+fn mx_params(d: Node) -> Vec<(String, f32)> {
+    let Some(list) = at(d, "ParameterList/ParameterList") else {
+        return Vec::new();
+    };
+    list.children()
+        .filter(Node::is_element)
+        .filter_map(|p| {
+            let name = value(p, "Name")?.to_string();
+            let v = number(p, "Timeable/Manual")?;
+            let (lo, hi) = (number(p, "MinValue")?, number(p, "MaxValue")?);
+            let share = if hi > lo { (v - lo) / (hi - lo) } else { 0.0 };
+            Some((name, share.clamp(0.0, 1.0) as f32))
+        })
+        .collect()
+}
+
+/// One of Live's DS drum synths (a Max for Live device named "DS Kick",
+/// "DS Snare" …) on our drum synth, its knobs matched by name. Other Max
+/// for Live instruments have no match.
+fn ds(d: Node) -> Option<crate::drum_synth::DrumSynthSettings> {
+    let name = mx_patch(d)?;
+    let rest = name.strip_prefix("DS ")?.to_ascii_lowercase();
+    let kind = [
+        ("kick", 0),
+        ("snare", 1),
+        ("clap", 2),
+        ("hh", 3),
+        ("hat", 3),
+        ("cymbal", 4),
+        ("tom", 5),
+        ("fm", 6),
+        ("clang", 7),
+        ("sub", 8),
+    ]
+    .iter()
+    .find(|(w, _)| rest.starts_with(w))?
+    .1;
+    Some(crate::drum_synth::DrumSynthSettings::from_ds(
+        kind,
+        &mx_params(d),
+    ))
+}
+
+/// Live's Impulse: eight sample slots on the white keys C3 to C4, opened
+/// as a Drum Rack with a one-shot Simpler on each pad (its tune, start,
+/// decay, low-pass, saturation, pan and level). Impulse's stretch,
+/// filter types other than low-pass and its random and velocity
+/// amounts aren't carried over.
+fn impulse(d: Node) -> crate::rack::RackSettings {
+    use crate::devices::Settings;
+    use crate::rack::{Branch, Kind, RackSettings};
+    use crate::simpler::SimplerSettings;
+    const KEYS: [u8; 8] = [60, 62, 64, 65, 67, 69, 71, 72];
+    let num = |p: &str| number(d, &format!("{p}/Manual")).map(|v| v as f32);
+    let flag = |p: &str| value(d, &format!("{p}/Manual")) == Some("true");
+    // Each slot's sample: under an element named for its slot (".3"),
+    // else in the order they come.
+    let mut files: [Option<PathBuf>; 8] = Default::default();
+    let refs: Vec<Node> = d
+        .descendants()
+        .filter(|n| n.has_tag_name("SampleRef"))
+        .collect();
+    for (k, r) in refs.iter().enumerate() {
+        let slot = r
+            .ancestors()
+            .take_while(|a| *a != d)
+            .find_map(|a| {
+                let t = a.tag_name().name();
+                let (_, n) = t.rsplit_once('.')?;
+                n.parse::<usize>().ok()
+            })
+            .unwrap_or(k);
+        if let (Some(file), Some(place)) = (child(*r, "FileRef"), files.get_mut(slot)) {
+            *place = Some(FOLDER.with(|f| sample_path(file, &f.borrow())));
+        }
+    }
+    let global_db = num("GlobalVolume").unwrap_or(0.0);
+    let global_pitch = num("GlobalPitch").unwrap_or(0.0);
+    let mut rack = RackSettings::new(Kind::Drum);
+    for (i, file) in files.into_iter().enumerate() {
+        let Some(path) = file else { continue };
+        let n = |p: &str| num(&format!("{p}.{i}"));
+        let tune = n("StartTune").unwrap_or(0.0) + global_pitch;
+        let decay = n("DecayDecay").unwrap_or(2_000.0).clamp(5.0, 60_000.0);
+        let gate = flag(&format!("DecayDecayType.{i}"));
+        let simpler = SimplerSettings {
+            path: Some(path.clone()),
+            // Trigger plays out its decay; Gate decays from the note-off.
+            mode: if gate { 0 } else { 1 },
+            root: 60,
+            start: (n("StartStart").unwrap_or(0.0) / 100.0).clamp(0.0, 1.0),
+            attack_ms: 0.1,
+            decay_ms: if gate { 60_000.0 } else { decay },
+            sustain: if gate { 1.0 } else { 0.0 },
+            release_ms: if gate { decay } else { 50.0 },
+            transpose: tune.round().clamp(-48.0, 48.0),
+            detune: ((tune - tune.round()) * 100.0).clamp(-50.0, 50.0),
+            volume_db: (n("VolumeVolume").unwrap_or(0.0) + global_db).clamp(-36.0, 12.0),
+            velocity: 0.35,
+            filter: flag(&format!("FilterOn.{i}")),
+            cutoff: n("FilterFreq").unwrap_or(18_500.0).clamp(30.0, 20_000.0),
+            resonance: ((n("FilterQ").unwrap_or(0.7) - 0.3) / 9.7).clamp(0.0, 1.0),
+            ..Default::default()
+        };
+        let mut devices = vec![DeviceInfo {
+            name: "Simpler".into(),
+            kind: "Built-in".into(),
+            on: true,
+            plugin: None,
+            builtin: Some(Settings::Simpler(simpler)),
+        }];
+        if flag(&format!("DecaySatOn.{i}")) {
+            devices.push(DeviceInfo {
+                name: "Saturator".into(),
+                kind: "Built-in".into(),
+                on: true,
+                plugin: None,
+                builtin: Some(Settings::Saturator(crate::saturator::SaturatorSettings {
+                    drive_db: n("DecayDrive").unwrap_or(0.0).clamp(0.0, 36.0),
+                    ..Default::default()
+                })),
+            });
+        }
+        rack.branches.push(Branch {
+            name: path.file_stem().map_or_else(
+                || format!("Slot {}", i + 1),
+                |s| s.to_string_lossy().to_string(),
+            ),
+            devices,
+            pan: n("VolumePan").unwrap_or(0.0).clamp(-1.0, 1.0),
+            on: !flag(&format!("VolumeMute.{i}")),
+            note: KEYS[i],
+            play: 60,
+            ..Default::default()
+        });
+    }
+    rack
+}
+
+/// Live's Drum Sampler (saved as `DrumCell`). Its parameter names aren't
+/// published: each is found by a few likely names (Live's Max for Live
+/// names for it), and read through its own range where the unit is
+/// unclear. A guess until checked on a real set.
+fn drum_cell(d: Node) -> crate::drum_sampler::DrumSamplerSettings {
+    // A parameter's range (MIDI mapping's min and max), when it has one.
+    type Range = Option<(f32, f32)>;
+    use crate::drum_sampler::{DrumSamplerSettings, EFFECTS};
+    let norm = |t: &str| -> String {
+        t.chars()
+            .filter(|c| c.is_ascii_alphanumeric())
+            .map(|c| c.to_ascii_lowercase())
+            .collect()
+    };
+    // Every parameter: its name, value and range.
+    let params: Vec<(String, f32, Range)> = d
+        .descendants()
+        .filter_map(|e| {
+            let v = number(e, "Manual").or_else(|| match value(e, "Manual")? {
+                "true" => Some(1.0),
+                "false" => Some(0.0),
+                _ => None,
+            })? as f32;
+            let range = at(e, "MidiControllerRange")
+                .and_then(|r| Some((number(r, "Min")? as f32, number(r, "Max")? as f32)));
+            Some((norm(e.tag_name().name()), v, range))
+        })
+        .collect();
+    // A whole name first, then one that ends with it; a name starting
+    // with `=` only whole.
+    let get = |names: &[&str]| -> Option<(f32, Range)> {
+        let whole = names.iter().find_map(|n| {
+            let n = norm(n);
+            params.iter().find(|p| p.0 == n)
+        });
+        whole
+            .or_else(|| {
+                names.iter().filter(|n| !n.starts_with('=')).find_map(|n| {
+                    let n = norm(n);
+                    params.iter().find(|p| p.0.ends_with(&n))
+                })
+            })
+            .map(|p| (p.1, p.2))
+    };
+    let share = |p: (f32, Range)| match p.1 {
+        Some((lo, hi)) if hi > lo => ((p.0 - lo) / (hi - lo)).clamp(0.0, 1.0),
+        _ => p.0.clamp(0.0, 1.0),
+    };
+    // Times: seconds if the range stops under a minute, else ms.
+    let ms = |p: (f32, Range)| match p.1 {
+        Some((_, hi)) if hi <= 60.0 => p.0 * 1000.0,
+        _ => p.0,
+    };
+    // Gains: plain levels if the range stops under 4, else dB.
+    let db = |p: (f32, Range)| match p.1 {
+        Some((_, hi)) if hi <= 4.0 => 20.0 * p.0.max(1e-6).log10(),
+        _ => p.0,
+    };
+    let mut s = DrumSamplerSettings::default();
+    if let Some(file) = at(d, "UserSample/Value/SampleRef/FileRef") {
+        s.path = Some(FOLDER.with(|f| sample_path(file, &f.borrow())));
+    }
+    if let Some(p) = get(&["Voice_SampleStart", "SampleStart", "=start"]) {
+        s.start = share(p);
+    }
+    if let Some(p) = get(&["Voice_SampleLength", "SampleLength", "=length"]) {
+        s.length = share(p);
+    }
+    if let Some((v, _)) = get(&["Voice_Transpose", "=transpose"]) {
+        s.transpose = v.round().clamp(-48.0, 48.0);
+    }
+    if let Some((v, _)) = get(&["Voice_Detune", "=detune"]) {
+        s.detune = if v.abs() <= 1.0 { v * 100.0 } else { v }.clamp(-50.0, 50.0);
+    }
+    if let Some(p) = get(&["Voice_Gain", "=gain", "=volume"]) {
+        s.gain_db = db(p).clamp(-36.0, 12.0);
+    }
+    if let Some(p) = get(&[
+        "Voice_Envelope_Attack",
+        "EnvelopeAttack",
+        "AmpAttack",
+        "=attack",
+    ]) {
+        s.attack_ms = ms(p).clamp(0.1, 2_000.0);
+    }
+    if let Some(p) = get(&["Voice_Envelope_Hold", "EnvelopeHold", "AmpHold", "=hold"]) {
+        s.hold_ms = ms(p).clamp(0.0, 2_000.0);
+    }
+    if let Some(p) = get(&[
+        "Voice_Envelope_Decay",
+        "EnvelopeDecay",
+        "AmpDecay",
+        "=decay",
+    ]) {
+        s.decay_ms = ms(p).clamp(5.0, 20_000.0);
+    }
+    if let Some((v, _)) = get(&["Voice_Envelope_Mode", "envtype", "envelopemode"]) {
+        s.envelope = (v >= 0.5) as u8;
+    }
+    if let Some((v, _)) = get(&["Voice_Filter_On", "filteron", "=filter"]) {
+        s.filter = v >= 0.5;
+    }
+    if let Some((v, _)) = get(&["Voice_Filter_Type", "filtertype"]) {
+        s.filter_type = (v.round().max(0.0) as u8).min(2);
+    }
+    if let Some((v, _)) = get(&["Voice_Filter_Frequency", "cutoff", "filterfrequency"]) {
+        s.cutoff = v.clamp(30.0, 20_000.0);
+    }
+    if let Some(p) = get(&["Voice_Filter_Resonance", "resonance", "=res"]) {
+        s.resonance = share(p);
+    }
+    if let Some((v, _)) = get(&["Voice_PlaybackEffect_Type", "fxtype", "effecttype"]) {
+        // Live's list leads with Stretch, which has no match here: Off.
+        let live = v.round().max(0.0) as usize;
+        s.effect = match live {
+            0 => 0,
+            n => (n.min(EFFECTS.len() - 1)) as u8,
+        };
+    }
+    // The effect's two knobs, by the effect's own names.
+    let knobs: [&[&str]; 2] = match s.effect {
+        1 => [&["looplength"], &["loopoffset"]],
+        2 => [&["=pitchenv", "pitchenvamount"], &["pitchenvdecay"]],
+        3 => [&["=punch", "punchamount"], &["punchrelease"]],
+        4 => [&["eightbitrate"], &["eightbitdecay"]],
+        5 => [&["=fm", "fmamount"], &["fmfreq"]],
+        6 => [&["=rm", "ringmod"], &["rmfreq"]],
+        7 => [&["=subosc", "subamount"], &["suboscfreq"]],
+        8 => [&["=noise", "noiseamount"], &["noisecolor"]],
+        _ => [&[], &[]],
+    };
+    if let Some(p) = get(knobs[0]) {
+        s.fx_a = share(p);
+    }
+    if let Some(p) = get(knobs[1]) {
+        s.fx_b = share(p);
+    }
+    s
+}
+
 /// Live's Sampler: Simpler's settings (they share their names), and a
 /// zone for each of its sample parts. Parts that share keys and
 /// velocities but split the selector were Live's way to take turns, so
@@ -1665,6 +1967,15 @@ fn simplers(devices: &mut [DeviceInfo], rate: f64, missing: &mut Vec<String>) {
     for d in devices.iter_mut() {
         match d.builtin.as_mut() {
             Some(crate::devices::Settings::Simpler(s)) if s.sample.is_none() => {
+                let Some(path) = s.path.clone() else {
+                    continue;
+                };
+                match opendj_engine::sampler::Sample::load(&path, rate) {
+                    Ok(x) => s.sample = Some(Arc::new(x)),
+                    Err(_) => missing.push(path.display().to_string()),
+                }
+            }
+            Some(crate::devices::Settings::DrumSampler(s)) if s.sample.is_none() => {
                 let Some(path) = s.path.clone() else {
                     continue;
                 };
@@ -2315,6 +2626,89 @@ mod tests {
             d.builtin,
             Some(crate::devices::Settings::Wavetable(_))
         ));
+    }
+
+    #[test]
+    fn impulse_opens_as_a_drum_rack() {
+        let slot = |i: usize, file: &str| {
+            format!(
+                r#"<SampleSlot.{i}><Value><SampleRef><FileRef><Path Value="/x/{file}.wav" /></FileRef></SampleRef></Value></SampleSlot.{i}>
+                <StartTune.{i}><Manual Value="2.5" /></StartTune.{i}>
+                <DecayDecay.{i}><Manual Value="300" /></DecayDecay.{i}>
+                <VolumeVolume.{i}><Manual Value="-6" /></VolumeVolume.{i}>
+                <VolumePan.{i}><Manual Value="0.5" /></VolumePan.{i}>
+                <DecaySatOn.{i}><Manual Value="true" /></DecaySatOn.{i}>
+                <DecayDrive.{i}><Manual Value="12" /></DecayDrive.{i}>"#
+            )
+        };
+        let xml = format!(
+            r#"<InstrumentImpulse Id="1"><GlobalVolume><Manual Value="-2" /></GlobalVolume>{}{}</InstrumentImpulse>"#,
+            slot(0, "kick"),
+            slot(3, "hat")
+        );
+        let doc = Document::parse(&xml).unwrap();
+        let d = device(doc.root_element());
+        assert_eq!(d.name, "Impulse");
+        let Some(crate::devices::Settings::Rack(r)) = d.builtin else {
+            panic!("not a rack");
+        };
+        assert_eq!(r.kind, crate::rack::Kind::Drum);
+        let notes: Vec<u8> = r.branches.iter().map(|b| b.note).collect();
+        // Slots 1 and 4: C3 and F3.
+        assert_eq!(notes, [60, 65]);
+        let b = &r.branches[1];
+        assert_eq!((b.name.as_str(), b.pan, b.devices.len()), ("hat", 0.5, 2));
+        let Some(crate::devices::Settings::Simpler(x)) = &b.devices[0].builtin else {
+            panic!("no Simpler");
+        };
+        assert_eq!(
+            (x.mode, x.decay_ms, x.sustain, x.volume_db),
+            (1, 300.0, 0.0, -8.0)
+        );
+        assert_eq!((x.transpose, x.detune), (3.0, -50.0));
+    }
+
+    #[test]
+    fn ds_devices_open_on_the_drum_synth() {
+        let xml = r#"<MxDeviceInstrument Id="2">
+            <PatchSlot><Value><MxPatchRef><FileRef><Path Value="/Lib/DS Snare.amxd" /></FileRef></MxPatchRef></Value></PatchSlot>
+            <ParameterList><ParameterList>
+              <MxDFloatParameter><Name Value="Decay" /><MinValue Value="0" /><MaxValue Value="100" />
+                <Timeable><Manual Value="0" /></Timeable></MxDFloatParameter>
+              <MxDFloatParameter><Name Value="Tone" /><MinValue Value="0" /><MaxValue Value="10" />
+                <Timeable><Manual Value="7.5" /></Timeable></MxDFloatParameter>
+            </ParameterList></ParameterList></MxDeviceInstrument>"#;
+        let doc = Document::parse(xml).unwrap();
+        let d = device(doc.root_element());
+        assert_eq!(d.name, "DS Snare");
+        let Some(crate::devices::Settings::DrumSynth(s)) = d.builtin else {
+            panic!("not a drum synth");
+        };
+        assert_eq!((s.kind, s.decay_ms, s.tone), (1, 10.0, 0.75));
+        // Other Max for Live instruments stay as they were.
+        let xml = r#"<MxDeviceInstrument Id="3"><PatchSlot><Value><MxPatchRef><FileRef><Path Value="/Lib/Granulator III.amxd" /></FileRef></MxPatchRef></Value></PatchSlot></MxDeviceInstrument>"#;
+        let doc = Document::parse(xml).unwrap();
+        let d = device(doc.root_element());
+        assert_eq!(d.name, "Granulator III");
+        assert!(d.builtin.is_none());
+    }
+
+    #[test]
+    fn drum_sampler_opens_with_its_sample() {
+        let xml = r#"<DrumCell Id="4">
+            <UserSample><Value><SampleRef><FileRef><Path Value="/x/snare.wav" /></FileRef></SampleRef></Value></UserSample>
+            <Voice_Transpose><Manual Value="-5" /><MidiControllerRange><Min Value="-48" /><Max Value="48" /></MidiControllerRange></Voice_Transpose>
+            <Voice_Envelope_Decay><Manual Value="0.25" /><MidiControllerRange><Min Value="0" /><Max Value="20" /></MidiControllerRange></Voice_Envelope_Decay>
+            <Voice_PlaybackEffect_Type><Manual Value="3" /></Voice_PlaybackEffect_Type>
+            </DrumCell>"#;
+        let doc = Document::parse(xml).unwrap();
+        let d = device(doc.root_element());
+        assert_eq!(d.name, "Drum Sampler");
+        let Some(crate::devices::Settings::DrumSampler(s)) = d.builtin else {
+            panic!("not a Drum Sampler");
+        };
+        assert!(s.path.as_ref().unwrap().ends_with("snare.wav"));
+        assert_eq!((s.transpose, s.decay_ms, s.effect), (-5.0, 250.0, 3));
     }
 
     #[test]

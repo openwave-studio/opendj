@@ -11,6 +11,8 @@ use crate::autofilter::{AutoFilter, AutoFilterSettings};
 use crate::dj_fx::{DjFx, DjFxSettings};
 use crate::dj_mixer::{DjMixer, DjMixerSettings};
 use crate::drift::{Drift, DriftSettings};
+use crate::drum_sampler::{DrumSampler, DrumSamplerSettings};
+use crate::drum_synth::{DrumSynth, DrumSynthSettings};
 use crate::fm_synth::{Fm, FmSettings};
 use crate::fx;
 use crate::guitar_dev::{AmpDevice, AmpSettings, CabDevice, CabSettings};
@@ -256,6 +258,19 @@ pub fn catalog() -> Vec<(&'static str, Settings)> {
         ("Drift Pad", Settings::Drift(DriftSettings::pad())),
         ("Drift Lead", Settings::Drift(DriftSettings::lead())),
         (
+            "Drum Sampler",
+            Settings::DrumSampler(DrumSamplerSettings::default()),
+        ),
+        ("DS Kick", Settings::DrumSynth(DrumSynthSettings::of(0))),
+        ("DS Snare", Settings::DrumSynth(DrumSynthSettings::of(1))),
+        ("DS Clap", Settings::DrumSynth(DrumSynthSettings::of(2))),
+        ("DS HH", Settings::DrumSynth(DrumSynthSettings::of(3))),
+        ("DS Cymbal", Settings::DrumSynth(DrumSynthSettings::of(4))),
+        ("DS Tom", Settings::DrumSynth(DrumSynthSettings::of(5))),
+        ("DS FM", Settings::DrumSynth(DrumSynthSettings::of(6))),
+        ("DS Clang", Settings::DrumSynth(DrumSynthSettings::of(7))),
+        ("DS Sub", Settings::DrumSynth(DrumSynthSettings::of(8))),
+        (
             "Wavetable",
             Settings::Wavetable(WavetableSettings::default()),
         ),
@@ -368,6 +383,8 @@ impl Settings {
         match self {
             Settings::Simpler(_)
             | Settings::Sampler(_)
+            | Settings::DrumSampler(_)
+            | Settings::DrumSynth(_)
             | Settings::Fm(_)
             | Settings::Wavetable(_)
             | Settings::Drift(_) => true,
@@ -418,6 +435,10 @@ pub enum Settings {
     Drift(DriftSettings),
     /// Live's Sampler: Simpler's engine with zones (see `simpler`).
     Sampler(SimplerSettings),
+    /// Live's Drum Sampler: one hit with a playback effect.
+    DrumSampler(DrumSamplerSettings),
+    /// A synthesized drum, as Live's DS devices.
+    DrumSynth(DrumSynthSettings),
     Rack(RackSettings),
     External(ExternalSettings),
 }
@@ -563,6 +584,8 @@ impl Settings {
             Settings::Wavetable(x) => x.summary(),
             Settings::Drift(x) => x.summary(),
             Settings::Sampler(x) => x.summary(),
+            Settings::DrumSampler(x) => x.summary(),
+            Settings::DrumSynth(x) => x.summary(),
             Settings::Rack(r) => r.summary(),
             Settings::External(e) => e.summary(),
         }
@@ -596,6 +619,8 @@ impl Settings {
             Settings::Wavetable(x) => x.params(),
             Settings::Drift(x) => x.params(),
             Settings::Sampler(x) => x.sampler_params(),
+            Settings::DrumSampler(x) => x.params(),
+            Settings::DrumSynth(x) => x.params(),
             Settings::Rack(r) => r.params(),
             Settings::External(e) => e.params(),
         }
@@ -622,6 +647,9 @@ impl Settings {
             }
             Settings::Wavetable(_) => Some(WavetableSettings::knob_layout()),
             Settings::Drift(_) => Some(DriftSettings::knob_layout()),
+            Settings::DrumSampler(_) => Some(DrumSamplerSettings::knob_layout()),
+            // A drum: its kind sits with the switches.
+            Settings::DrumSynth(_) => Some(((1..=8).collect(), 4)),
             // A rack's panel shows its macros; its chains have their list.
             Settings::Rack(_) => Some(((0..crate::rack::MACROS).collect(), 4)),
             _ => None,
@@ -656,6 +684,8 @@ impl Settings {
             Settings::Wavetable(x) => x.set(i, v),
             Settings::Drift(x) => x.set(i, v),
             Settings::Sampler(x) => x.set(i, v),
+            Settings::DrumSampler(x) => x.set(i, v),
+            Settings::DrumSynth(x) => x.set(i, v),
             Settings::Rack(r) => r.set(i, v),
             Settings::External(e) => e.set(i, v),
         }
@@ -1155,6 +1185,8 @@ pub enum Device {
     /// Plays the notes on wavetable oscillators (see [`Device::play`]).
     Wavetable(Box<Wavetable>),
     Drift(Box<Drift>),
+    DrumSampler(Box<DrumSampler>),
+    DrumSynth(Box<DrumSynth>),
     /// Chains side by side (see [`crate::rack`]).
     Rack(Box<Rack>),
     /// A plug-in inside a rack: its helper joins once it's up (see
@@ -1192,6 +1224,8 @@ impl Device {
             Settings::Wavetable(x) => Device::Wavetable(Box::new(Wavetable::new(x, rate))),
             Settings::Drift(x) => Device::Drift(Box::new(Drift::new(x, rate))),
             Settings::Sampler(x) => Device::Simpler(Box::new(Simpler::new(x, rate))),
+            Settings::DrumSampler(x) => Device::DrumSampler(Box::new(DrumSampler::new(x, rate))),
+            Settings::DrumSynth(x) => Device::DrumSynth(Box::new(DrumSynth::new(x, rate))),
             Settings::Rack(r) => Device::Rack(Box::new(Rack::new(r, rate))),
             Settings::External(e) => Device::External(e.clone()),
         }
@@ -1230,6 +1264,8 @@ impl Device {
             Device::Fm(f) => f.set(i, v),
             Device::Wavetable(x) => x.set(i, v),
             Device::Drift(x) => x.set(i, v),
+            Device::DrumSampler(x) => x.set(i, v),
+            Device::DrumSynth(x) => x.set(i, v),
             Device::Rack(r) => r.set(i, v),
             Device::External(e) => e.set(i, v),
             Device::Plugin(_) => {}
@@ -1247,7 +1283,12 @@ impl Device {
     /// Whether it plays the track's notes itself (see [`Device::play`]).
     pub fn plays_notes(&self) -> bool {
         match self {
-            Device::Simpler(_) | Device::Fm(_) | Device::Wavetable(_) | Device::Drift(_) => true,
+            Device::Simpler(_)
+            | Device::Fm(_)
+            | Device::Wavetable(_)
+            | Device::Drift(_)
+            | Device::DrumSampler(_)
+            | Device::DrumSynth(_) => true,
             Device::Rack(r) => r.plays_notes(),
             Device::Plugin(h) => h.instrument,
             _ => false,
@@ -1268,6 +1309,14 @@ impl Device {
                 x.play(midi, buf);
             }
             Device::Drift(x) => {
+                buf.fill([0.0; 2]);
+                x.play(midi, buf);
+            }
+            Device::DrumSampler(x) => {
+                buf.fill([0.0; 2]);
+                x.play(midi, buf);
+            }
+            Device::DrumSynth(x) => {
                 buf.fill([0.0; 2]);
                 x.play(midi, buf);
             }
@@ -1394,6 +1443,8 @@ impl Device {
             | Device::Fm(_)
             | Device::Wavetable(_)
             | Device::Drift(_)
+            | Device::DrumSampler(_)
+            | Device::DrumSynth(_)
             | Device::Plugin(_) => {}
             Device::Rack(r) => r.process(buf, tempo),
             Device::External(e) => {

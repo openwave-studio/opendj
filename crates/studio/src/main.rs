@@ -1953,6 +1953,20 @@ fn ui(
                     }
                     return;
                 }
+                // Onto a Drum Sampler: its sample swapped.
+                let drum = chain
+                    .iter()
+                    .find(|d| matches!(d.builtin, Some(devices::Settings::DrumSampler(_))));
+                if let Some(mut info) = drum.cloned() {
+                    if let Some(devices::Settings::DrumSampler(s)) = info.builtin.as_mut() {
+                        s.path = Some(path);
+                        s.sample = Some(sample);
+                    }
+                    if p.drop_new(to_track, place, info).is_some() {
+                        c.select_track(to_track);
+                    }
+                    return;
+                }
                 // Onto a Sampler: one more zone, on the key its name
                 // names.
                 let sampler = chain

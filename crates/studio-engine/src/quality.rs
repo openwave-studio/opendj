@@ -150,6 +150,10 @@ fn fill(s: &mut Settings) {
             x.sample = Some(test_sample());
             x.path = Some("test.wav".into());
         }
+        if let Settings::DrumSampler(x) = s {
+            x.sample = Some(test_sample());
+            x.path = Some("test.wav".into());
+        }
         // Sampler: two zones on every key that take turns.
         if let Settings::Sampler(x) = s {
             for _ in 0..2 {
@@ -648,6 +652,22 @@ fn stolen_and_ended_notes_fade_instead_of_clicking() {
                 volume_db: -6.0,
                 ..Default::default()
             };
+        }
+        // Drums: a sine kick with no pitch drop, click or drive (noise is
+        // steeper than any click); the Drum Sampler with a 5 ms attack.
+        if let Settings::DrumSynth(d) = &mut s {
+            *d = crate::drum_synth::DrumSynthSettings {
+                snap: 0.0,
+                drive: 0.0,
+                env: 0.0,
+                tone: 1.0,
+                tune: 24.0,
+                ..crate::drum_synth::DrumSynthSettings::of(0)
+            };
+        }
+        if let Settings::DrumSampler(d) = &mut s {
+            d.attack_ms = 5.0;
+            d.length = 0.3;
         }
         let mut d = Device::new(&s, RATE);
         let mut out = Vec::new();
