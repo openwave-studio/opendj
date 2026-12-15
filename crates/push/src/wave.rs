@@ -266,8 +266,8 @@ impl Waves {
     }
 
     fn clear(&mut self) {
-        for p in self.pixels.chunks_exact_mut(3) {
-            p.copy_from_slice(&BG);
+        for (i, b) in self.pixels.iter_mut().enumerate() {
+            *b = BG[i % 3];
         }
     }
 
