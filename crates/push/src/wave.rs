@@ -215,6 +215,15 @@ pub struct Waves {
     /// The height the waveform uses (less the overview strip under an
     /// audio clip).
     area: usize,
+    /// The set's tempo at the last draw.
+    tempo: f64,
+    /// A deck instrument's lane: its waveform columns, newest last; the
+    /// view they come from; its samples read so far; and those not yet
+    /// made into a column.
+    inst_cols: VecDeque<[f32; 2]>,
+    inst_key: usize,
+    inst_seen: u64,
+    inst_pending: Vec<f32>,
 }
 
 impl Default for Waves {
@@ -239,6 +248,11 @@ impl Waves {
             hint: String::new(),
             deck_title: String::new(),
             area: H,
+            tempo: 120.0,
+            inst_cols: VecDeque::new(),
+            inst_key: 0,
+            inst_seen: 0,
+            inst_pending: Vec::new(),
         }
     }
 
@@ -251,6 +265,7 @@ impl Waves {
     pub fn draw(&mut self, c: &Controls, view: &ClipView) {
         let started = Instant::now();
         let m = &c.monitor;
+        self.tempo = m.tempo().max(1.0);
         let track = c.selected_track();
         let info = c.tracks();
         let Some(t) = info.get(track) else {
@@ -318,6 +333,16 @@ impl Waves {
         self.squeeze_down();
         self.rect(0, W, 0, LANE, BG);
         self.rect(0, W, LANE - 1, 1, GRID_BEAT);
+        let instrument = decks
+            .instruments
+            .read()
+            .ok()
+            .and_then(|i| i.get(deck).cloned().flatten());
+        if let Some(inst) = instrument {
+            self.instrument_lane(view, deck, &inst);
+            self.draw_time += started.elapsed();
+            return;
+        }
         let track = decks
             .loaded
             .read()
@@ -385,6 +410,69 @@ impl Waves {
         self.vline(PLAYHEAD - 1, 0, LANE - 1, PLAYHEAD_RGB);
         self.vline(PLAYHEAD, 0, LANE - 1, PLAYHEAD_RGB);
         self.draw_time += started.elapsed();
+    }
+
+    /// A deck's instrument (a plug-in, a hardware synth) in the lane, as
+    /// the app's large instrument waveform: its sound scrolling up to the
+    /// playhead, the notes it holds beside it, and its scope after it.
+    fn instrument_lane(&mut self, view: &ClipView, deck: usize, inst: &crate::DeckInstrument) {
+        self.deck_title = format!("Deck {} · {}", deck + 1, inst.name);
+        let key = Arc::as_ptr(&inst.view) as usize;
+        let wave = inst.view.wave();
+        let written = inst.view.written();
+        if key != self.inst_key || written < self.inst_seen {
+            self.inst_key = key;
+            self.inst_cols.clear();
+            self.inst_pending.clear();
+            self.inst_seen = written;
+        }
+        // The samples new since the last frame, from the end of its ring.
+        let fresh = (written - self.inst_seen).min(wave.len() as u64) as usize;
+        self.inst_seen = written;
+        self.inst_pending
+            .extend_from_slice(&wave[wave.len() - fresh..]);
+        // Columns of the same beats as the Session's lane, at its tempo.
+        let per = (inst.view.rate() as f64 * 60.0 / self.tempo * view.beats_per_px())
+            .round()
+            .max(1.0) as usize;
+        let columns = self.inst_pending.len() / per;
+        for chunk in self.inst_pending.chunks_exact(per).take(columns) {
+            let peak = chunk.iter().fold(0f32, |m, x| m.max(x.abs()));
+            let rms = (chunk.iter().map(|x| x * x).sum::<f32>() / chunk.len() as f32).sqrt();
+            if self.inst_cols.len() == PLAYHEAD {
+                self.inst_cols.pop_front();
+            }
+            self.inst_cols.push_back([peak.min(1.0), rms.min(1.0)]);
+        }
+        self.inst_pending.drain(..columns * per);
+        if self.inst_pending.len() > 48_000 {
+            self.inst_pending.clear();
+        }
+        let rgb = LOOP_MARK;
+        let half = (LANE / 2) as f32 - 2.0;
+        let mid = LANE / 2;
+        let n = self.inst_cols.len();
+        let cols: Vec<[f32; 2]> = self.inst_cols.iter().copied().collect();
+        for (i, [peak, rms]) in cols.into_iter().enumerate() {
+            let x = PLAYHEAD - (n - i);
+            let p = (peak.powf(0.8) * half) as usize;
+            let r = ((rms * 1.4).min(1.0).powf(0.8) * half) as usize;
+            self.vline(x, mid - p.min(mid), mid + p + 1, scale(rgb, 0.5));
+            self.vline(x, mid - r.min(mid), mid + r + 1, rgb);
+        }
+        // The notes it holds, high notes higher, by the playhead.
+        let held = inst.view.held();
+        for note in (0..128u32).filter(|n| held >> n & 1 == 1) {
+            let k = (note.clamp(24, 108) - 24) as usize;
+            let y = (LANE - 6) - k * (LANE - 10) / 84;
+            self.rect(PLAYHEAD - 16, PLAYHEAD - 2, y, 3, PLAYHEAD_RGB);
+        }
+        // Its scope after the playhead.
+        let span = SCOPE_ZOOMS[view.scope_zoom];
+        self.rect(PLAYHEAD + 1, W, 0, LANE - 1, BG);
+        self.scope_lines(&wave, span, (PLAYHEAD + 2, W), (0, LANE - 1), rgb);
+        self.vline(PLAYHEAD - 1, 0, LANE - 1, PLAYHEAD_RGB);
+        self.vline(PLAYHEAD, 0, LANE - 1, PLAYHEAD_RGB);
     }
 
     /// The Session's strip, halved in height, into the lower half (rows
@@ -586,15 +674,29 @@ impl Waves {
     /// The last frames as an oscilloscope, steadied on a rising zero
     /// crossing.
     fn draw_scope(&mut self, view: &ClipView, rgb: [u8; 3], x0: usize, x1: usize) {
-        let span = SCOPE_ZOOMS[view.scope_zoom];
-        let n = self.recent.len();
+        let recent: Vec<f32> = self.recent.iter().copied().collect();
         let h = self.area;
+        self.scope_lines(&recent, SCOPE_ZOOMS[view.scope_zoom], (x0, x1), (0, h), rgb);
+    }
+
+    /// `samples` (oldest first) as an oscilloscope in columns `xs` and
+    /// rows `ys`: the last `span` before the newest `span`, steadied on a
+    /// rising zero crossing and scaled to fit.
+    fn scope_lines(
+        &mut self,
+        samples: &[f32],
+        span: usize,
+        (x0, x1): (usize, usize),
+        (y0, h): (usize, usize),
+        rgb: [u8; 3],
+    ) {
+        let n = samples.len();
         let mid = (h / 2) as f32;
         let width = x1 - x0;
         for x in (x0..x1).step_by(120) {
-            self.vline(x, 0, h, GRID_BEAT);
+            self.vline(x, y0, y0 + h, GRID_BEAT);
         }
-        self.rect(x0, x1, h / 2, 1, GRID_BAR);
+        self.rect(x0, x1, y0 + h / 2, 1, GRID_BAR);
         if n < span + 2 {
             return;
         }
@@ -603,19 +705,19 @@ impl Waves {
         let search_start = search_end.saturating_sub(span);
         let start = (search_start + 1..search_end)
             .rev()
-            .find(|&i| self.recent[i - 1] <= 0.0 && self.recent[i] > 0.0)
+            .find(|&i| samples[i - 1] <= 0.0 && samples[i] > 0.0)
             .unwrap_or(search_end);
         // Scaled to fit, as a scope's auto gain: a quiet synth fills the
         // strip too.
-        let loudest = (start..(start + span).min(n))
-            .map(|i| self.recent[i].abs())
-            .fold(0.1f32, f32::max);
+        let loudest = samples[start..(start + span).min(n)]
+            .iter()
+            .fold(0.1f32, |m, v| m.max(v.abs()));
         let half = (mid - 3.0) / loudest.min(1.0);
         let mut last_y: Option<usize> = None;
         for x in x0..x1 {
             let i = start + (x - x0) * span / width;
-            let v = self.recent.get(i).copied().unwrap_or(0.0);
-            let y = (mid - v * half).round().clamp(0.0, h as f32 - 1.0) as usize;
+            let v = samples.get(i).copied().unwrap_or(0.0);
+            let y = y0 + (mid - v * half).round().clamp(0.0, h as f32 - 1.0) as usize;
             let (a, b) = match last_y {
                 Some(l) => (l.min(y), l.max(y)),
                 None => (y, y),
@@ -927,7 +1029,11 @@ mod deck_tests {
         loaded.write().unwrap()[1] = Some(Arc::new(t));
         let visual = Arc::new(opendj_engine::VisualPositions::default());
         visual.publish(1, 5.0, 0.0, Instant::now());
-        crate::Decks { loaded, visual }
+        crate::Decks {
+            loaded,
+            visual,
+            instruments: Default::default(),
+        }
     }
 
     #[test]
@@ -996,6 +1102,45 @@ mod deck_tests {
                 .all(|x| b[x] == a[x + d])
         });
         assert!(moved.is_some(), "columns changed height between frames");
+    }
+
+    #[test]
+    fn an_instrument_deck_shows_its_sound_notes_and_scope() {
+        let decks = decks();
+        let view = Arc::new(opendj_engine::InstrumentView::default());
+        decks.instruments.write().unwrap()[2] = Some(crate::DeckInstrument {
+            view: view.clone(),
+            name: "MicroFreak".into(),
+        });
+        let mut w = Waves::new();
+        let lane = ClipView::default();
+        // A 110 Hz saw with A2 held, fed a frame's worth at a time.
+        let mut t = 0usize;
+        for _ in 0..80 {
+            let buf: Vec<f32> = (0..800)
+                .map(|_| {
+                    t += 1;
+                    ((t % 436) as f32 / 436.0 - 0.5) * 0.8
+                })
+                .collect();
+            view.feed(&buf, 1 << 45, 48_000.0);
+            w.deck_lane(&lane, 2, &decks);
+        }
+        assert_eq!(w.deck_title, "Deck 3 · MicroFreak");
+        let lilac = |x0: usize, x1: usize| {
+            (0..LANE - 1)
+                .flat_map(|y| (x0..x1).map(move |x| (y * W + x) * 3))
+                .filter(|&i| w.rgb()[i..i + 3] == LOOP_MARK)
+                .count()
+        };
+        // Its sound left of the playhead, the scope right of it.
+        assert!(lilac(PLAYHEAD - 200, PLAYHEAD - 20) > 100, "the waveform");
+        assert!(lilac(PLAYHEAD + 2, W) > 200, "the scope");
+        // The held note by the playhead.
+        let white = (0..LANE - 1)
+            .filter(|y| w.rgb()[(y * W + PLAYHEAD - 8) * 3..][..3] == PLAYHEAD_RGB)
+            .count();
+        assert!(white >= 3, "the held note");
     }
 
     #[test]

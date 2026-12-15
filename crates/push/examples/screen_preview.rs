@@ -135,9 +135,17 @@ fn main() {
     let visual = Arc::new(opendj_engine::VisualPositions::default());
     let deck_start = Instant::now();
     visual.publish(0, 64.0 * 60.0 / TEMPO, 1.0, deck_start);
+    // Deck 2 plays an instrument (a hardware synth, say).
+    let instruments: opendj_push::DeckInstruments = Default::default();
+    let synth = Arc::new(opendj_engine::InstrumentView::default());
+    instruments.write().unwrap()[1] = Some(opendj_push::DeckInstrument {
+        view: synth.clone(),
+        name: "MicroFreak · Pad 12".into(),
+    });
     renderer.decks = Some(opendj_push::Decks {
         loaded,
         visual: visual.clone(),
+        instruments,
     });
     let mut surface = Surface::new();
     let mut out = vec![[0.0; 2]; 800];
@@ -204,6 +212,28 @@ fn main() {
         c.select_track(track);
         frames.push(run(&surface, 2500, &mut renderer));
     }
+    // Deck 2's synth over the lead: a plucked saw chord, fed in real
+    // time as its audio thread would.
+    let feeder = std::thread::spawn(move || {
+        let mut t = 0usize;
+        let start = Instant::now();
+        while start.elapsed() < Duration::from_millis(2600) {
+            let buf: Vec<f32> = (0..400)
+                .map(|_| {
+                    t += 1;
+                    let beat = t as f32 / (RATE as f32 * 60.0 / TEMPO as f32);
+                    let env = (-(beat.fract()) * 4.0).exp();
+                    let saw = |hz: f32| (t as f32 * hz / RATE as f32).fract() - 0.5;
+                    env * 0.5 * (saw(110.0) + 0.6 * saw(164.8) + 0.4 * saw(220.0))
+                })
+                .collect();
+            synth.feed(&buf, 1 << 45 | 1 << 52 | 1 << 57, RATE as f32);
+            std::thread::sleep(Duration::from_micros(8333));
+        }
+    });
+    surface.clip.deck = Some(1);
+    frames.push(run(&surface, 2500, &mut renderer));
+    feeder.join().unwrap();
     let _ = Frame::new();
     times.sort();
     let pct = |p: f64| times[((times.len() - 1) as f64 * p) as usize];

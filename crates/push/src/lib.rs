@@ -79,12 +79,26 @@ impl Drop for Push {
 pub type Status = Arc<std::sync::Mutex<String>>;
 
 /// openDJ's DJ decks, for Clip mode's deck lane over the Session: the
-/// tracks loaded on them and where each plays. Studio has none.
+/// tracks loaded on them and where each plays, and the instrument a deck
+/// plays instead of a track. Studio has none.
 #[derive(Clone)]
 pub struct Decks {
     pub loaded: opendj_engine::LoadedTracks,
     pub visual: Arc<opendj_engine::VisualPositions>,
+    pub instruments: DeckInstruments,
 }
+
+/// An instrument a deck plays (a plug-in, a hardware synth): its sound
+/// and held notes, and its name for the heading.
+#[derive(Clone)]
+pub struct DeckInstrument {
+    pub view: Arc<opendj_engine::InstrumentView>,
+    pub name: String,
+}
+
+/// Each deck's instrument, kept current by the app.
+pub type DeckInstruments =
+    Arc<std::sync::RwLock<[Option<DeckInstrument>; opendj_engine::NUM_DECKS]>>;
 
 /// Starts looking for Push 2.
 pub fn start(controls: Arc<Controls>, status: Status, decks: Option<Decks>) -> Push {
