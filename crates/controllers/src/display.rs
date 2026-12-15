@@ -255,20 +255,10 @@ impl Screen {
         if self.track != (title.clone(), duration) {
             self.track = (title.clone(), duration);
             self.cover = loaded.then(|| cover(&g)).flatten();
-            self.waveform = if loaded {
-                crate::waves::for_group(&g, WAVE_RATE)
-                    .chunks_exact(4)
-                    .map(|c| [c[0], c[1], c[2], c[3]])
-                    .collect()
-            } else {
-                Vec::new()
-            };
+            self.waveform = if loaded { slices(&g) } else { Vec::new() };
         } else if loaded && self.waveform.is_empty() {
             // Analysis may still be running: ask again now and then.
-            self.waveform = crate::waves::for_group(&g, WAVE_RATE)
-                .chunks_exact(4)
-                .map(|c| [c[0], c[1], c[2], c[3]])
-                .collect();
+            self.waveform = slices(&g);
         }
         let cues = (1..=16)
             .filter(|k| get(registry, &g, &format!("hotcue_{k}_enabled")) > 0.0)
@@ -305,6 +295,14 @@ impl Screen {
 
 /// Waveform slices a second the deck views keep.
 const WAVE_RATE: f64 = 20.0;
+
+/// The deck's waveform, four bands a slice.
+fn slices(group: &str) -> Vec<[u8; 4]> {
+    crate::waves::for_group(group, WAVE_RATE)
+        .as_chunks::<4>()
+        .0
+        .to_vec()
+}
 
 fn get(registry: &ControlRegistry, group: &str, key: &str) -> f64 {
     registry.get(group, key).map_or(0.0, |c| c.get())
