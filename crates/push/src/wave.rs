@@ -24,6 +24,8 @@ use crate::engine::SlotState;
 /// track tabs.
 pub const W: usize = 960;
 pub const H: usize = 102;
+/// The clip overview strip's height, along the bottom.
+const OVERVIEW: usize = 12;
 /// The playhead's column.
 pub const PLAYHEAD: usize = W / 2;
 
@@ -182,6 +184,9 @@ pub struct Waves {
     pub draw_time: std::time::Duration,
     /// What the strip says when it has nothing to draw.
     pub hint: String,
+    /// The height the waveform uses (less the overview strip under an
+    /// audio clip).
+    area: usize,
 }
 
 impl Default for Waves {
@@ -204,6 +209,7 @@ impl Waves {
             last: Instant::now(),
             draw_time: Default::default(),
             hint: String::new(),
+            area: H,
         }
     }
 
@@ -241,6 +247,7 @@ impl Waves {
         let scene = playing.or(c.selected_scene());
         self.clear();
         self.hint.clear();
+        self.area = H;
         match view.style {
             Style::Scope => self.draw_scope(view, rgb),
             Style::Wave => {
@@ -348,6 +355,7 @@ impl Waves {
         let tempo = c.monitor.tempo().max(1.0);
         let bpp = view.beats_per_px();
         let beats = beats.max(1e-6);
+        self.area = H - OVERVIEW - 2;
         // The set's beat at the playhead, for the grid.
         let now = c.monitor.beat();
         let rel = |x: usize| (x as f64 - PLAYHEAD as f64) * bpp + view.offset;
@@ -364,7 +372,6 @@ impl Waves {
             let (s1, _) = clip.seconds(clip.start + b.min(beats), tempo);
             *col = peaks.between(s0, s1);
         }
-        self.peaks = Some(peaks);
         let gain = clip.gain.max(0.05);
         for (x, col) in columns.iter().enumerate() {
             let past = x < PLAYHEAD && view.offset == 0.0;
@@ -374,6 +381,21 @@ impl Waves {
             self.dashed(x, LOOP_MARK);
         }
         self.playhead();
+        // The whole clip along the bottom, with the part on screen boxed,
+        // as Live's clip overview.
+        let mut overview = [[0f32; 2]; W];
+        for (x, col) in overview.iter_mut().enumerate() {
+            let a = x as f64 / W as f64 * beats;
+            let b = (x + 1) as f64 / W as f64 * beats;
+            let (s0, _) = clip.seconds(clip.start + a, tempo);
+            let (s1, _) = clip.seconds(clip.start + b, tempo);
+            *col = peaks.between(s0, s1);
+        }
+        let from = (pos + rel(0)).rem_euclid(beats) / beats;
+        let span = (ZOOMS[view.zoom] / beats).min(1.0);
+        let at = pos / beats;
+        self.overview(&overview, gain, rgb, from, span, at);
+        self.peaks = Some(peaks);
     }
 
     /// The track's sound as it plays, up to the playhead; after it, the
@@ -500,8 +522,8 @@ impl Waves {
     /// One column of the waveform: the peak as a darker outline, the RMS
     /// brighter inside, mirrored around the middle.
     fn column(&mut self, x: usize, peak: f32, rms: f32, rgb: [u8; 3], past: bool) {
-        let half = (H / 2) as f32 - 2.0;
-        let mid = H / 2;
+        let half = (self.area / 2) as f32 - 2.0;
+        let mid = self.area / 2;
         let p = (peak.min(1.0).powf(0.8) * half) as usize;
         let r = ((rms * 1.4).min(1.0).powf(0.8) * half) as usize;
         let fade = if past { 0.6 } else { 1.0 };
@@ -509,6 +531,42 @@ impl Waves {
         let inner = scale(rgb, fade);
         self.vline(x, mid - p.min(mid), mid + p + 1, outer);
         self.vline(x, mid - r.min(mid), mid + r + 1, inner);
+    }
+
+    /// The overview strip: `from` and `span` (fractions of the clip) box
+    /// the part on screen, wrapping round the loop; `at` marks the
+    /// playhead.
+    fn overview(
+        &mut self,
+        cols: &[[f32; 2]],
+        gain: f32,
+        rgb: [u8; 3],
+        from: f64,
+        span: f64,
+        at: f64,
+    ) {
+        let y0 = H - OVERVIEW;
+        self.rect(0, W, y0, OVERVIEW, [0x08, 0x09, 0x0a]);
+        let mid = y0 + OVERVIEW / 2;
+        let half = (OVERVIEW / 2 - 1) as f32;
+        let ink = scale(rgb, 0.7);
+        for (x, c) in cols.iter().enumerate() {
+            let p = ((c[0] * gain).min(1.0) * half) as usize;
+            self.vline(x, mid - p, mid + p + 1, ink);
+        }
+        let x0 = (from * W as f64) as usize;
+        let w = ((span * W as f64) as usize).max(2);
+        let white = [0xff; 3];
+        for (a, b) in [(x0, (x0 + w).min(W)), (0, (x0 + w).saturating_sub(W))] {
+            if b > a {
+                self.rect(a, b, y0, 1, white);
+                self.rect(a, b, H - 1, 1, white);
+                self.vline(a, y0, H, white);
+                self.vline(b - 1, y0, H, white);
+            }
+        }
+        let px = ((at * W as f64) as usize).min(W - 1);
+        self.vline(px, y0, H, white);
     }
 
     fn playhead(&mut self) {

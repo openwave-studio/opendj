@@ -20,7 +20,7 @@ use slint::{Color, ComponentHandle, Image, ModelRc, Rgb8Pixel, SharedPixelBuffer
 use super::surface::{Mode, Surface, View, RESOLUTIONS};
 use crate::control::{fader_gain, fader_text, pan_text, Controls, Mix};
 use crate::sound::PARAMS;
-use crate::wave;
+use crate::{pictures, wave};
 use crate::{PushKnob, PushMenu, PushScreen, PushTrack};
 
 pub const WIDTH: usize = 960;
@@ -166,6 +166,8 @@ pub struct Renderer {
     /// Clip mode's waveform, and whether it has the engine's scope ring.
     pub waves: wave::Waves,
     watching: bool,
+    /// The device picture last shown, to send a new image only on change.
+    last_picture: Option<Vec<u8>>,
 }
 
 /// The Volumes page's meters: each track's (and Main's) shown level and
@@ -248,6 +250,7 @@ impl Renderer {
             meters: Meters::new(),
             waves: wave::Waves::new(),
             watching: false,
+            last_picture: None,
         })
     }
 
@@ -441,6 +444,33 @@ impl Renderer {
                 ]
             }
         };
+        // Device pictures (a filter's curve, an envelope) over compact
+        // knobs, when the page's knobs make one.
+        let picture =
+            (surface.mode == Mode::Device && held_notes.is_empty() && lock_view.is_none())
+                .then(|| {
+                    let names: Vec<pictures::Knob> = knobs
+                        .iter()
+                        .map(|k| pictures::Knob {
+                            name: k.name.as_str(),
+                            value: k.value,
+                        })
+                        .collect();
+                    pictures::draw(&names, c.tracks()[selected].color)
+                })
+                .flatten();
+        self.ui.set_compact(picture.is_some());
+        if let Some(px) = picture {
+            if self.last_picture.as_deref() != Some(px.as_slice()) {
+                let mut buf =
+                    SharedPixelBuffer::<Rgb8Pixel>::new(pictures::W as u32, pictures::H as u32);
+                buf.make_mut_bytes().copy_from_slice(&px);
+                self.ui.set_picture(Image::from_rgb8(buf));
+                self.last_picture = Some(px);
+            }
+        } else {
+            self.last_picture = None;
+        }
         set_rows(&self.knobs, knobs);
         let (upper, lower) = surface.menus(c).unwrap_or_default();
         let menu = |m: Vec<super::surface::Menu>| {

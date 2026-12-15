@@ -10,6 +10,7 @@
 //! seconds, so it can be plugged in at any time.
 
 pub mod display;
+pub mod pictures;
 pub mod surface;
 pub mod wave;
 

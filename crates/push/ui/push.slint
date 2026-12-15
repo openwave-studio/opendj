@@ -174,10 +174,42 @@ component Meter inherits Rectangle {
 component KnobCell inherits Rectangle {
     in property <PushKnob> knob;
     in property <bool> touched;
+    // Under a device picture: name, value and a thin bar, no knob.
+    in property <bool> compact;
     property <float> lift: touched ? 1 : 0;
     animate lift { duration: 120ms; easing: ease-out; }
     background: knob.color.with-alpha(0.12 * lift);
-    if knob.name != "" && !knob.meter: Text {
+    if knob.name != "" && compact: Text {
+        y: 58px;
+        width: parent.width;
+        text: knob.name;
+        color: root.touched ? PushTheme.text : PushTheme.dim;
+        font-size: 11.5px;
+        horizontal-alignment: center;
+        overflow: elide;
+    }
+    if knob.name != "" && compact: Text {
+        y: 72px;
+        width: parent.width;
+        text: knob.text;
+        color: PushTheme.text;
+        font-size: 14px;
+        horizontal-alignment: center;
+        overflow: elide;
+    }
+    if knob.name != "" && compact: Rectangle {
+        x: 20px;
+        y: 94px;
+        width: parent.width - 40px;
+        height: 2px;
+        background: PushTheme.faint;
+        Rectangle {
+            x: 0;
+            width: parent.width * max(0, min(1, knob.value));
+            background: knob.color;
+        }
+    }
+    if knob.name != "" && !knob.meter && !compact: Text {
         y: 2px;
         width: parent.width;
         text: knob.name;
@@ -202,7 +234,7 @@ component KnobCell inherits Rectangle {
         height: 64px;
         knob: knob;
     }
-    if knob.name != "" && !knob.meter: Arc {
+    if knob.name != "" && !knob.meter && !compact: Arc {
         x: (parent.width - self.width) / 2;
         y: 20px - 3px * lift;
         width: 50px + 8px * lift;
@@ -212,7 +244,7 @@ component KnobCell inherits Rectangle {
         tint: knob.color;
         stroke: 4px;
     }
-    if knob.name != "": Text {
+    if knob.name != "" && !compact: Text {
         x: knob.meter ? 8px : 0;
         y: knob.meter ? 76px : parent.height - 24px;
         width: knob.meter ? parent.width - 8px : parent.width;
@@ -325,6 +357,9 @@ export component PushScreen inherits Window {
     in property <bool> wave-mode;
     in property <image> wave;
     in property <string> wave-hint;
+    // Device pictures over compact knobs.
+    in property <bool> compact;
+    in property <image> picture;
 
     property <length> col-w: 120px;
 
@@ -396,6 +431,15 @@ export component PushScreen inherits Window {
         height: PushTheme.lower-y - PushTheme.content-y - 2px;
         knob: k;
         touched: i == root.touched;
+        compact: root.compact;
+    }
+    if compact: Image {
+        x: 0;
+        y: PushTheme.content-y;
+        width: 960px;
+        height: 56px;
+        source: root.picture;
+        image-rendering: pixelated;
     }
 
     if wave-mode: Image {
