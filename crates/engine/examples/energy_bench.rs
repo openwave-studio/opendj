@@ -13,7 +13,7 @@ use std::path::{Path, PathBuf};
 use std::time::Instant;
 
 use opendj_engine::decode;
-use opendj_engine::energy::EnergyMeter;
+use opendj_engine::energy;
 
 fn main() {
     let mut paths = Vec::new();
@@ -44,11 +44,7 @@ fn main() {
             }
         };
         let start = Instant::now();
-        let mut meter = EnergyMeter::new(audio.sample_rate as f64);
-        for f in audio.decoded_chunks().flatten() {
-            meter.push((f[0] + f[1]) * 0.5);
-        }
-        let energy = meter.finish();
+        let energy = energy::measure(&audio);
         let took = start.elapsed().as_secs_f64();
         total += took;
         n += 1;

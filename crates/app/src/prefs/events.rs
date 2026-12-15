@@ -462,6 +462,10 @@ impl Prefs {
                 settings::set(crate::browser::REDETECTED, json!(d.id()));
                 key::set_detector(d);
             }
+            settings::ENERGY_SCALE => {
+                let name = if index == 1 { "library" } else { "fixed" };
+                settings::set(settings::ENERGY_SCALE, json!(name));
+            }
             "key_mixing" => {
                 let m = key::Mixing::from_id(index as u8);
                 settings::set("key_mixing", json!(m.id()));

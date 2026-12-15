@@ -379,6 +379,20 @@ impl Prefs {
                              Keys from tags stay.",
                         )
                     },
+                    PrefItem {
+                        choices: strings(&["Fixed", "My library"]),
+                        chosen: (settings::energy_scale()
+                            == opendj_library::set_stage::EnergyScale::Library)
+                            as i32,
+                        ..item(
+                            settings::ENERGY_SCALE,
+                            SEGMENTED,
+                            "Energy",
+                            "Fixed rates every track on the same scale, set on dance \
+                             music. My library spreads your own tracks from 1 to 10, \
+                             for calmer collections.",
+                        )
+                    },
                 ]
                 .into_iter()
                 .chain(self.analysis_cache.items())

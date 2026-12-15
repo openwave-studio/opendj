@@ -17,4 +17,4 @@ Analysis SHALL rate each track's energy from 1 to 10 the way Euphoria's energy m
 
 #### Scenario: Older analyses
 - **WHEN** a track analysed before energy was measured is loaded
-- **THEN** its cached analysis loads without energy, and "Measure energy" in Settings › Analysis queues it
+- **THEN** its cached analysis loads without energy, and a background pass after the update measures it from the audio

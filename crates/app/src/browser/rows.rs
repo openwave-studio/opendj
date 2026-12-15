@@ -215,6 +215,7 @@ impl Browser {
     }
 
     pub(super) fn refresh_rows(&mut self) {
+        self.update_places();
         self.fill_rows();
         self.follow_view();
     }
@@ -305,6 +306,20 @@ impl Browser {
                         let (x, y) = (names(a), names(b));
                         // Tracks in no crate last.
                         (x.is_empty(), x.to_lowercase()).cmp(&(y.is_empty(), y.to_lowercase()))
+                    }
+                    // Tracks without one last.
+                    columns::ENERGY | columns::SET_STAGE => {
+                        let key = |r: &RowData| {
+                            r.local.and_then(|i| {
+                                let p = self.places.get(library[i].id);
+                                match self.sort_column {
+                                    columns::ENERGY => p.energy.map(|e| e as i32),
+                                    _ => p.stage.map(|s| s as i32),
+                                }
+                            })
+                        };
+                        let (x, y) = (key(a), key(b));
+                        (x.is_none(), x).cmp(&(y.is_none(), y))
                     }
                     id => match (a.local, b.local) {
                         (Some(x), Some(y)) => columns::compare(id, &library[x], &library[y]),

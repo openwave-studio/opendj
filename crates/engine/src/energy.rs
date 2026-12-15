@@ -23,6 +23,7 @@ use rustfft::num_complex::Complex;
 use rustfft::{Fft, FftPlanner};
 
 use crate::loudness::{self, Biquad};
+use crate::track::Audio;
 
 /// Each window is this long…
 pub const WINDOW_SECONDS: f64 = 8.0;
@@ -133,6 +134,15 @@ impl Energy {
     pub fn rating(&self) -> u8 {
         rating(self.score)
     }
+}
+
+/// Measures the energy of decoded audio, from its mono mix.
+pub fn measure(audio: &Audio) -> Option<Energy> {
+    let mut meter = EnergyMeter::new(audio.sample_rate as f64);
+    for f in audio.decoded_chunks().flatten() {
+        meter.push((f[0] + f[1]) * 0.5);
+    }
+    meter.finish()
 }
 
 /// Measures a track's energy as its audio goes by.

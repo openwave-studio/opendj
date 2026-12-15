@@ -13,8 +13,8 @@ Both are computed columns of their own. The DJ's star rating and their own tag g
 - **Energy, 1 to 10**, measured as Euphoria's energy model 4 describes it, written from its documentation (no code copied). Every 4 s an 8 s window of the mono mix is measured: integrated loudness and loudness range (EBU R128), onsets per second, spectral flux and low-frequency share. Each scores 0 to 1 between fixed anchors (flux 0.0045-0.0105, loudness -14 to -6.5 LUFS, onsets 2.5-7 /s, range 12-1.5 LU), weighted 0.65 / 0.40 / 0.10 / 0.05 (low share 0), stretched from 0.1-0.9 and cut into ten steps. A track rates the mean score of its body: windows at most 6 LU below the loudness its loudest tenth reaches. The window ratings are kept as an energy curve.
 - **Energy scale setting.** The anchors spread dance music over the scale, so calm, ambient and journey music lands mostly at 1-2 (measured: 57% of one such library at 1). Settings › Analysis › Energy scale: **Fixed** (the default, the same as Euphoria, a track never changes when others are added) or **My library** (the same score ranked among the library's tracks and cut into tenths, so a calm library spreads over 1-10).
 - **Set Stage: Warm-up, Build or Peak**, as Euphoria's set stage describes it, relative to the library: the track's percentile of tempo (weight 0.7), integrated loudness (0.2) and narrowness of loudness range (0.1) among the library's tracks; below 0.145 Warm-up, from 0.46 Peak, else Build. Unlike Euphoria it uses openDJ's tempo (edited and imported grids included), not one forced into 90-180 BPM, so slow tracks aren't doubled into Peak. Without a tempo, or with fewer than 10 tracks with one, a track has no stage; without a loudness range, tempo and loudness are scaled up to fill the score. Derived, never stored: it moves as the library changes.
-- **In the library.** Energy and Set Stage columns, sortable; `energy:` (a value, comparison or range) and `stage:warmup|build|peak` searches, which also work as smart-list rules; both in the Info panel. Stored per track: the energy score, integrated loudness and loudness range.
-- **Older analyses.** Tracks analysed before this have no energy until analysed again: Settings › Analysis "Measure energy" queues the analysed tracks for a quiet background pass, which pauses while a deck plays.
+- **In the library.** Energy and Set Stage columns, sortable; `energy:` (a value, comparison or range) and `setstage:warmup|build|peak` searches (`stage:peak` too; `stage:` already searches the Inbox stages), which also work as smart-list rules; both in the Info panel. Stored per track: the energy score, integrated loudness and loudness range.
+- **Older analyses.** Tracks analysed before this get their energy in a quiet background pass after the update (the one that finds keys again with a new default detector), from their cached analysis and their audio; it rests while a deck plays.
 
 ## Capabilities
 
@@ -26,7 +26,7 @@ None.
 
 - `track-analysis`: energy rating and curve, loudness range.
 - `track-browser`: Energy and Set Stage columns and Info panel lines; Energy scale setting.
-- `library-search`: `energy:` and `stage:`.
+- `library-search`: `energy:` and `setstage:` (and `stage:warmup|build|peak`).
 
 ## Out of Scope
 

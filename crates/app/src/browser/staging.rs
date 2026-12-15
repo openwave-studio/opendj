@@ -20,6 +20,11 @@ use crate::{settings, LibraryEdit};
 /// last queued to be found with (see [`Browser::queue_key_redetection`]).
 pub(crate) const REDETECTED: &str = "keys_redetected_with";
 
+/// An analysed track whose energy hasn't been measured.
+fn needs_energy(t: &Track) -> bool {
+    !t.info.missing && t.bpm > 0.0 && t.info.energy.is_none()
+}
+
 /// Whether a track's key came from analysis, or it was analysed and has
 /// none: not from tags, an import or the DJ. Tracks from before the key's
 /// source was kept count when they were analysed; the analysis checks
@@ -344,18 +349,20 @@ impl Browser {
         // Before this was kept, keys were found with the detector picked
         // in the settings, or the old default, Standard.
         let before = settings::number(REDETECTED, settings::number("key_detector", 0.0));
-        if before as u8 == detector {
-            return;
-        }
+        let redetect = before as u8 != detector;
+        // Tracks analysed before energy was measured get it in the same
+        // quiet pass, from their cached analysis and their audio.
         let tracks: Vec<Arc<Track>> = self
             .library
             .iter()
             .filter(|t| matches!(t.source, Source::File(_)) && !is_browsed(t))
-            .filter(|t| key_from_analysis(t))
+            .filter(|t| (redetect && key_from_analysis(t)) || needs_energy(t))
             .cloned()
             .collect();
         self.analysis.add_quietly(&tracks);
-        settings::set(REDETECTED, serde_json::json!(detector));
+        if redetect {
+            settings::set(REDETECTED, serde_json::json!(detector));
+        }
     }
 
     /// Saves what background analysis found since last time, then the
@@ -365,6 +372,9 @@ impl Browser {
     /// most every [`super::analysis::APPLY_EVERY`], so a long batch doesn't
     /// keep the UI busy.
     pub fn poll_analysis(&mut self) {
+        if self.energy_scale_changed() {
+            self.refresh_rows();
+        }
         let finished = self.analysis.take();
         let due = self
             .analysis_shown

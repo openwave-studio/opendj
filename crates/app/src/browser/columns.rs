@@ -83,6 +83,11 @@ pub const FIX: i32 = 32;
 /// The track's high-quality stems: Ready, the percent separated, Waiting,
 /// Paused or Failed.
 pub const STEMS: i32 = 33;
+/// How intense the track sounds, 1 to 10 (see `opendj_engine::energy`).
+pub const ENERGY: i32 = 34;
+/// Where the track tends to sit in a set: Warm-up, Build or Peak (see
+/// `opendj_library::set_stage`).
+pub const SET_STAGE: i32 = 35;
 /// Tag field `i` (from 0) is column `TAGS + i`.
 pub const TAGS: i32 = 100;
 
@@ -120,6 +125,8 @@ pub fn all(names: &FieldNames) -> Vec<Def> {
         d(GENRE, "Genre", 110.0, false, DIM),
         d(GROUPING, "Grouping", 90.0, false, TEXT),
         d(WAVE, "Waveform", 120.0, false, WAVEFORM),
+        d(ENERGY, "Energy", 56.0, true, TEXT),
+        d(SET_STAGE, "Set Stage", 76.0, false, TEXT),
     ];
     for (i, group) in names.tags.iter().enumerate() {
         out.push(d(TAGS + i as i32, &group.name, 140.0, false, TAG_WORDS));
@@ -161,7 +168,7 @@ pub fn all(names: &FieldNames) -> Vec<Def> {
 /// take two groups each; the names are in `TrackList`'s menu).
 pub fn menu_group(id: i32) -> i32 {
     match id {
-        BPM | KEY_ID | LENGTH | WAVE => 1,
+        BPM | KEY_ID | LENGTH | WAVE | ENERGY | SET_STAGE => 1,
         COLOR | RATING_ID | GROUPING | CRATES => 2,
         id if id >= TAGS => 2,
         PREP | GRID | CUES | TAGGED | COVER | STEMS | READY | SCORE => 3,
@@ -516,6 +523,8 @@ pub struct PrepFacts {
     pub fix: String,
     /// The Stems column's cell (see `Browser::stems_cell`).
     pub stems: SharedString,
+    /// Its energy and set stage.
+    pub place: opendj_library::set_stage::Place,
 }
 
 pub fn row_cells(
@@ -555,6 +564,13 @@ pub fn row_cells(
             PROBLEM => prep.problem.as_str().into(),
             FIX => prep.fix.as_str().into(),
             STEMS => prep.stems.clone(),
+            ENERGY => prep
+                .place
+                .energy
+                .map(|e| e.to_string())
+                .unwrap_or_default()
+                .into(),
+            SET_STAGE => prep.place.stage.map_or("", |s| s.label()).into(),
             COVER => match prep.cover {
                 Some(true) => "✓".into(),
                 Some(false) => "—".into(),

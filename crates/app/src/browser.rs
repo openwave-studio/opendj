@@ -874,6 +874,11 @@ pub struct Browser {
     pending_moves: HashMap<usize, PathBuf>,
     /// What Library Health's checks go by.
     health: Facts,
+    /// Each track's energy and set stage as the list shows them, and what
+    /// they were worked out from (see [`Browser::update_places`]).
+    places: opendj_library::set_stage::Places,
+    places_from: u64,
+    places_scale: opendj_library::set_stage::EnergyScale,
     /// Looks for covers in the background, for the "No cover" check.
     cover_scan: CoverScan,
     /// Covers and bitrates found and not yet saved or shown.

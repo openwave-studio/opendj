@@ -353,7 +353,13 @@ fn app_name(app: &str) -> String {
 /// groups, grouping and comment) and File (where it is, format, size, when
 /// it was added and where it came from).
 /// The rating is in the panel's header.
-fn fields_of(t: &Track, camelot: bool, file_manager: &str, more: bool) -> Vec<InfoField> {
+fn fields_of(
+    t: &Track,
+    camelot: bool,
+    file_manager: &str,
+    more: bool,
+    place: opendj_library::set_stage::Place,
+) -> Vec<InfoField> {
     let names = query::field_names();
     let text = |id: &str, label: &str, value: &str| field(id, label, value, TEXT);
     let bpm = if t.bpm > 0.0 {
@@ -401,6 +407,18 @@ fn fields_of(t: &Track, camelot: bool, file_manager: &str, more: bool) -> Vec<In
             "",
             "LAST PLAYED",
             t.info.last_played.map(date_text).unwrap_or_default(),
+            READ,
+        )),
+        half(field(
+            "",
+            "ENERGY",
+            place.energy.map(|e| e.to_string()).unwrap_or_default(),
+            READ,
+        )),
+        half(field(
+            "",
+            "SET STAGE",
+            place.stage.map_or("", |s| s.label()).to_string(),
             READ,
         )),
     ];
@@ -1187,7 +1205,13 @@ impl Browser {
         ui.set_artist(t.artist.clone().into());
         ui.set_rating(t.rating as i32);
         let mut fields = first_on_tags(
-            fields_of(t, self.camelot, files::file_manager(), self.info.more),
+            fields_of(
+                t,
+                self.camelot,
+                files::file_manager(),
+                self.info.more,
+                self.places.get(t.id),
+            ),
             self.list_fields(),
         );
         // What a look-up found waits for Apply, as typing does for
@@ -1877,7 +1901,7 @@ mod tests {
         let mut t = track();
         t.info.gain_db = Some(-1.5);
         t.info.play_count = 3;
-        let f = fields_of(&t, true, "Finder", false);
+        let f = fields_of(&t, true, "Finder", false, Default::default());
         let labels = |tab: i32| -> Vec<String> {
             shown_fields(f.clone(), tab)
                 .iter()
@@ -1923,7 +1947,7 @@ mod tests {
     fn short_fields_share_a_line() {
         let t = track();
         let l = lines(shown_fields(
-            fields_of(&t, true, "Finder", false),
+            fields_of(&t, true, "Finder", false, Default::default()),
             TRACK_TAB,
         ));
         let pairs: Vec<(String, String)> = l
@@ -1951,12 +1975,15 @@ mod tests {
         t.info.label = "Ninja Tune".into();
         t.info.disc_number = 2;
         let labels = |more: bool| -> Vec<String> {
-            shown_fields(fields_of(&t, true, "Finder", more), TRACK_TAB)
-                .iter()
-                .rev()
-                .take(5)
-                .map(|f| f.label.to_string())
-                .collect()
+            shown_fields(
+                fields_of(&t, true, "Finder", more, Default::default()),
+                TRACK_TAB,
+            )
+            .iter()
+            .rev()
+            .take(5)
+            .map(|f| f.label.to_string())
+            .collect()
         };
         assert_eq!(labels(false)[0], "MORE");
         assert_eq!(
@@ -1991,7 +2018,10 @@ mod tests {
         assert_eq!(site_name("https://example.org/x"), "example.org");
         let mut t = track();
         t.info.comment = c.into();
-        let f = shown_fields(fields_of(&t, true, "Finder", false), FILE_TAB);
+        let f = shown_fields(
+            fields_of(&t, true, "Finder", false, Default::default()),
+            FILE_TAB,
+        );
         let source = f.iter().find(|f| f.label == "SOURCE").unwrap();
         assert_eq!(source.value, "YouTube download");
         assert_eq!(source.kind, LINK);
@@ -2014,7 +2044,10 @@ mod tests {
         assert_eq!(grid_text(&info), "rekordbox · Check by ear");
         let mut t = track();
         t.info.key_detected = Some(true);
-        let f = shown_fields(fields_of(&t, true, "Finder", false), FILE_TAB);
+        let f = shown_fields(
+            fields_of(&t, true, "Finder", false, Default::default()),
+            FILE_TAB,
+        );
         let line = |l: &str| f.iter().find(|f| f.label == l).map(|f| f.value.to_string());
         assert_eq!(line("KEY FROM").as_deref(), Some("Analysis"));
         assert!(line("BEATGRID").is_some());
@@ -2046,7 +2079,10 @@ mod tests {
         let mut t = track();
         t.source = Source::File("/m/Downloaded/YouTube/Bonobo - Kerala.m4a".into());
         t.info.missing = true;
-        let f = shown_fields(fields_of(&t, true, "Finder", false), FILE_TAB);
+        let f = shown_fields(
+            fields_of(&t, true, "Finder", false, Default::default()),
+            FILE_TAB,
+        );
         let labels: Vec<String> = f.iter().map(|f| f.label.to_string()).collect();
         assert_eq!(
             labels,
