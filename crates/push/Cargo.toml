@@ -18,6 +18,8 @@ rusb = { version = "0.9", features = ["vendored"] }
 # The screen is drawn by Slint's software renderer on the Push thread, which
 # leans on Slint keeping its platform per thread: pinned until checked again.
 slint = { version = "=1.18.1", features = ["renderer-software"] }
+# The DJ decks' tracks and play positions, for Clip mode's deck lane.
+opendj-engine = { path = "../engine", default-features = false }
 
 [build-dependencies]
 slint-build = "~1.18"
@@ -25,6 +27,5 @@ slint-build = "~1.18"
 [dev-dependencies]
 # The command queue the tests hand to `Controls`.
 rtrb = "0.4"
-# The clip_preview example: an audio clip, and the PNG it writes.
-opendj-engine = { path = "../engine", default-features = false }
+# The screen_preview example's PNG.
 png = "0.18"

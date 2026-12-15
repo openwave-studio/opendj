@@ -168,6 +168,8 @@ pub struct Renderer {
     watching: bool,
     /// The device picture last shown, to send a new image only on change.
     last_picture: Option<Vec<u8>>,
+    /// openDJ's DJ decks, for Clip mode's deck lane.
+    pub decks: Option<crate::Decks>,
 }
 
 /// The Volumes page's meters: each track's (and Main's) shown level and
@@ -251,6 +253,7 @@ impl Renderer {
             waves: wave::Waves::new(),
             watching: false,
             last_picture: None,
+            decks: None,
         })
     }
 
@@ -539,7 +542,16 @@ impl Renderer {
                 } else {
                     String::new()
                 };
-                format!("{} · {name} · {}{scroll}", v.style.label(), v.zoom_text())
+                let deck = if self.waves.deck_title.is_empty() {
+                    String::new()
+                } else {
+                    format!(" · over {}", self.waves.deck_title)
+                };
+                format!(
+                    "{} · {name} · {}{scroll}{deck}",
+                    v.style.label(),
+                    v.zoom_text()
+                )
             }
         };
         let page = (surface.view, surface.mode, surface.layer);
@@ -558,6 +570,9 @@ impl Renderer {
         self.ui.set_wave_mode(clip_mode);
         if clip_mode {
             self.waves.draw(c, &surface.clip);
+            if let (Some(d), Some(decks)) = (surface.clip.deck, self.decks.as_ref()) {
+                self.waves.deck_lane(&surface.clip, d, decks);
+            }
             let mut buf = SharedPixelBuffer::<Rgb8Pixel>::new(wave::W as u32, wave::H as u32);
             buf.make_mut_bytes().copy_from_slice(self.waves.rgb());
             self.ui.set_wave(Image::from_rgb8(buf));

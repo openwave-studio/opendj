@@ -39,8 +39,9 @@ impl Default for VisualPositions {
 }
 
 impl VisualPositions {
-    /// Called by the audio thread at the end of each buffer. Never blocks.
-    pub(crate) fn publish(&self, deck: usize, seconds: f64, speed: f64, now: Instant) {
+    /// Called by the audio thread at the end of each buffer (and by
+    /// previews and tests that stand in for it). Never blocks.
+    pub fn publish(&self, deck: usize, seconds: f64, speed: f64, now: Instant) {
         let slot = &self.decks[deck];
         let s = slot.seq.load(Ordering::Relaxed);
         slot.seq.store(s.wrapping_add(1), Ordering::Relaxed);

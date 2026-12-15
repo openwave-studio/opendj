@@ -24,6 +24,11 @@ use crate::engine::SlotState;
 /// track tabs.
 pub const W: usize = 960;
 pub const H: usize = 102;
+/// openDJ's DJ decks Clip mode can show over the Session.
+pub const DECKS: usize = 4;
+/// A deck lane's height, on top; the Session's strip shrinks under it.
+const LANE: usize = H / 2;
+
 /// The clip overview strip's height, along the bottom.
 const OVERVIEW: usize = 12;
 /// The playhead's column.
@@ -65,6 +70,8 @@ pub struct ClipView {
     pub scope_zoom: usize,
     /// Beats the view is scrolled from the playhead (negative: back).
     pub offset: f64,
+    /// The DJ deck shown over the Session, if any.
+    pub deck: Option<usize>,
 }
 
 impl Default for ClipView {
@@ -74,6 +81,7 @@ impl Default for ClipView {
             zoom: ZOOM_DEFAULT,
             scope_zoom: SCOPE_ZOOM_DEFAULT,
             offset: 0.0,
+            deck: None,
         }
     }
 }
@@ -184,6 +192,8 @@ pub struct Waves {
     pub draw_time: std::time::Duration,
     /// What the strip says when it has nothing to draw.
     pub hint: String,
+    /// The deck lane's track ("Deck 1 · Artist - Title"), when shown.
+    pub deck_title: String,
     /// The height the waveform uses (less the overview strip under an
     /// audio clip).
     area: usize,
@@ -209,6 +219,7 @@ impl Waves {
             last: Instant::now(),
             draw_time: Default::default(),
             hint: String::new(),
+            deck_title: String::new(),
             area: H,
         }
     }
@@ -247,6 +258,7 @@ impl Waves {
         let scene = playing.or(c.selected_scene());
         self.clear();
         self.hint.clear();
+        self.deck_title.clear();
         self.area = H;
         match view.style {
             Style::Scope => self.draw_scope(view, rgb),
@@ -270,6 +282,103 @@ impl Waves {
             }
         }
         self.draw_time = started.elapsed();
+    }
+
+    /// A DJ deck's waveform in a lane over the Session's (which is
+    /// squeezed into the lower half): its track scrolls past the same
+    /// playhead at the same zoom, on its own beat grid, so a Session that
+    /// follows the deck's tempo lines up under it.
+    pub fn deck_lane(&mut self, view: &ClipView, deck: usize, decks: &crate::Decks) {
+        let started = Instant::now();
+        self.squeeze_down();
+        self.rect(0, W, 0, LANE, BG);
+        self.rect(0, W, LANE - 1, 1, GRID_BEAT);
+        let track = decks
+            .loaded
+            .read()
+            .ok()
+            .and_then(|t| t.get(deck).cloned().flatten());
+        let Some(t) = track else {
+            self.deck_title = format!("Deck {}: no track", deck + 1);
+            return;
+        };
+        self.deck_title = if t.artist.is_empty() {
+            format!("Deck {} · {}", deck + 1, t.title)
+        } else {
+            format!("Deck {} · {} - {}", deck + 1, t.artist, t.title)
+        };
+        let (now, _) = decks.visual.position(deck, Instant::now());
+        // Without a grid yet, half-second beats.
+        let gridded = t.bpm > 0.0;
+        let beat_at = |s: f64| if gridded { t.beat_at(s) } else { s * 2.0 };
+        let seconds_at = |b: f64| if gridded { t.seconds_at(b) } else { b / 2.0 };
+        let bpp = view.beats_per_px();
+        let beat_now = beat_at(now);
+        let rel = |x: f64| (x - PLAYHEAD as f64) * bpp + view.offset;
+        // Its beats and bars.
+        for x in 1..W {
+            let (a, b) = (beat_now + rel(x as f64 - 1.0), beat_now + rel(x as f64));
+            if a.floor() == b.floor() {
+                continue;
+            }
+            let beat = b.floor() as i64;
+            if beat.rem_euclid(4) == 0 {
+                self.vline(x, 0, LANE - 1, GRID_BAR);
+            } else if bpp * (W as f64) <= 32.0 {
+                self.vline(x, 0, LANE - 1, GRID_BEAT);
+            }
+        }
+        // The track's slices across the screen: one read of the waveform
+        // between the first and last column's seconds within the track.
+        let (s0, s1) = (
+            seconds_at(beat_now + rel(0.0)),
+            seconds_at(beat_now + rel(W as f64)),
+        );
+        let len = t.duration.max(0.0);
+        let span = (s1 - s0).max(1e-6);
+        let (a, b) = (s0.max(0.0), s1.min(len));
+        if b > a && !t.waveform.is_empty() {
+            let x0 = (((a - s0) / span) * W as f64) as usize;
+            let x1 = ((((b - s0) / span) * W as f64) as usize).min(W);
+            let slices = t.waveform.overview_of(a, b, (x1 - x0).max(1));
+            let half = (LANE / 2) as f32 - 2.0;
+            let mid = LANE / 2;
+            for (i, sl) in slices.iter().enumerate() {
+                let x = x0 + i;
+                let [peak, rms, mids, highs] = sl.map(|v| v as f32 / 255.0);
+                let lows = (1.0 - mids - highs).max(0.0);
+                // Low red, mids green, highs blue, as openDJ's RGB
+                // waveform; brightened to its strongest band.
+                let top = lows.max(mids).max(highs).max(1e-3);
+                let rgb = [lows / top, mids / top, highs / top].map(|v| (60.0 + v * 195.0) as u8);
+                let past = x < PLAYHEAD && view.offset == 0.0;
+                let k = if past { 0.55 } else { 1.0 };
+                // The bins keep the square root of the level: back towards
+                // the level, for the same contrast as the Session's lane.
+                let p = (peak.powf(1.6) * half) as usize;
+                let r = (rms.powf(1.6) * half) as usize;
+                self.vline(x, mid - p.min(mid), mid + p + 1, scale(rgb, 0.5 * k));
+                self.vline(x, mid - r.min(mid), mid + r + 1, scale(rgb, k));
+            }
+        }
+        self.vline(PLAYHEAD - 1, 0, LANE - 1, PLAYHEAD_RGB);
+        self.vline(PLAYHEAD, 0, LANE - 1, PLAYHEAD_RGB);
+        self.draw_time += started.elapsed();
+    }
+
+    /// The Session's strip, halved in height, into the lower half (rows
+    /// averaged in pairs).
+    fn squeeze_down(&mut self) {
+        let row = W * 3;
+        let rows = H - LANE;
+        // Bottom up, so no row is written before it is read.
+        for y in (0..rows).rev() {
+            let (a, b) = (2 * y, (2 * y + 1).min(H - 1));
+            for i in 0..row {
+                let v = (self.pixels[a * row + i] as u16 + self.pixels[b * row + i] as u16) / 2;
+                self.pixels[(LANE + y) * row + i] = v as u8;
+            }
+        }
     }
 
     fn clear(&mut self) {
@@ -737,5 +846,69 @@ mod tests {
         // Generous for a debug build on a busy runner; well under 1 ms in
         // release.
         assert!(start.elapsed() / 30 < std::time::Duration::from_millis(15));
+    }
+}
+
+#[cfg(test)]
+mod deck_tests {
+    use super::*;
+    use crate::surface::{Mode, Surface, CLIP, UPPER_FIRST};
+
+    fn decks() -> crate::Decks {
+        use opendj_engine::track::{Waveform, WAVEFORM_RATE};
+        // Ten seconds, loud everywhere.
+        let bins = vec![[200u8; 8]; (10.0 * WAVEFORM_RATE) as usize];
+        let mut t = opendj_engine::Track::streamed("test", "1", "A", "B");
+        t.bpm = 120.0;
+        t.duration = 10.0;
+        t.waveform = Arc::new(Waveform::from_finest(WAVEFORM_RATE, bins));
+        let loaded: opendj_engine::LoadedTracks = Default::default();
+        loaded.write().unwrap()[1] = Some(Arc::new(t));
+        let visual = Arc::new(opendj_engine::VisualPositions::default());
+        visual.publish(1, 5.0, 0.0, Instant::now());
+        crate::Decks { loaded, visual }
+    }
+
+    #[test]
+    fn a_deck_lane_goes_over_the_session() {
+        let set = crate::clip::demo_set();
+        let (_s, r) = crate::engine::Studio::new(&set, 48_000.0, 120.0);
+        let c = Controls::new(&set, &[0; 4], r.commands, r.monitor);
+        let mut w = Waves::new();
+        let view = ClipView {
+            deck: Some(1),
+            ..ClipView::default()
+        };
+        w.draw(&c, &view);
+        w.deck_lane(&view, 1, &decks());
+        assert_eq!(w.deck_title, "Deck 2 · A - B");
+        // The deck's sound fills the top lane on both sides of the
+        // playhead (5 s into a 10 s track at 4 bars across).
+        let lit = |x: usize| {
+            let i = ((LANE / 2) * W + x) * 3;
+            w.rgb()[i..i + 3].iter().any(|&v| v > 60)
+        };
+        assert!(lit(100) && lit(800));
+        // An empty deck says so.
+        w.deck_lane(&view, 0, &decks());
+        assert_eq!(w.deck_title, "Deck 1: no track");
+    }
+
+    #[test]
+    fn the_buttons_over_the_screen_pick_the_deck() {
+        let set = crate::clip::demo_set();
+        let (_s, r) = crate::engine::Studio::new(&set, 48_000.0, 120.0);
+        let c = Controls::new(&set, &[0; 4], r.commands, r.monitor);
+        let mut s = Surface::new();
+        s.has_decks = true;
+        s.input(&[0xB0, CLIP, 127], &c);
+        assert_eq!(s.mode, Mode::Clip);
+        s.input(&[0xB0, UPPER_FIRST + 2, 127], &c);
+        assert_eq!(s.clip.deck, Some(2));
+        let (upper, _) = s.menus(&c).expect("deck labels");
+        assert!(upper[2].on && upper[2].label == "Deck 3");
+        // Again: hidden.
+        s.input(&[0xB0, UPPER_FIRST + 2, 127], &c);
+        assert_eq!(s.clip.deck, None);
     }
 }

@@ -78,13 +78,21 @@ impl Drop for Push {
 /// What the studio's status line says about Push.
 pub type Status = Arc<std::sync::Mutex<String>>;
 
+/// openDJ's DJ decks, for Clip mode's deck lane over the Session: the
+/// tracks loaded on them and where each plays. Studio has none.
+#[derive(Clone)]
+pub struct Decks {
+    pub loaded: opendj_engine::LoadedTracks,
+    pub visual: Arc<opendj_engine::VisualPositions>,
+}
+
 /// Starts looking for Push 2.
-pub fn start(controls: Arc<Controls>, status: Status) -> Push {
+pub fn start(controls: Arc<Controls>, status: Status, decks: Option<Decks>) -> Push {
     let stop = Arc::new(AtomicBool::new(false));
     let flag = stop.clone();
     let thread = std::thread::Builder::new()
         .name("push2".into())
-        .spawn(move || run(controls, flag, status))
+        .spawn(move || run(controls, flag, status, decks))
         .ok();
     Push { stop, thread }
 }
@@ -184,10 +192,11 @@ fn set_status(status: &Status, s: &str) {
     }
 }
 
-fn run(c: Arc<Controls>, stop: Arc<AtomicBool>, status: Status) {
+fn run(c: Arc<Controls>, stop: Arc<AtomicBool>, status: Status, decks: Option<Decks>) {
     let track_colors = || -> Vec<u32> { c.tracks().iter().map(|t| t.color).collect() };
     let mut colors = track_colors();
     let mut surface = Surface::new();
+    surface.has_decks = decks.is_some();
     let mut conn: Option<Connection> = None;
     // The eight tracks whose colours the palette holds.
     let mut bank = 0;
@@ -199,7 +208,10 @@ fn run(c: Arc<Controls>, stop: Arc<AtomicBool>, status: Status) {
     // Slint components stay on the thread that made them, so the screen's
     // renderer is made here.
     let mut renderer = match display::Renderer::new() {
-        Ok(r) => Some(r),
+        Ok(mut r) => {
+            r.decks = decks;
+            Some(r)
+        }
         Err(e) => {
             eprintln!("{e}");
             None

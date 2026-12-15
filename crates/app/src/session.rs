@@ -1530,7 +1530,15 @@ fn start(app: &AppWindow, opened: Opened, rate: f64) {
             autosave(&app);
         }
     });
-    let push = opendj_push::start(controls.clone(), Default::default());
+    // The DJ decks too, for Clip mode's deck lane over the Session.
+    let push = opendj_push::start(
+        controls.clone(),
+        Default::default(),
+        Some(opendj_push::Decks {
+            loaded: engine.loaded_tracks(),
+            visual: engine.visual_positions(),
+        }),
+    );
     // Saved as opened: only later changes save.
     let saved_version = controls.version();
     RUNNING.with(|r| {

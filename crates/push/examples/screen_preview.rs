@@ -53,6 +53,58 @@ fn loop_audio() -> opendj_engine::track::Audio {
     opendj_engine::track::Audio::from_frames(RATE as u32, out)
 }
 
+/// A 124 BPM house track on a DJ deck: its waveform bins (kicks in the
+/// lows, hats in the highs, a breakdown) for the deck lane.
+fn deck_track() -> opendj_engine::Track {
+    use opendj_engine::track::{Waveform, WAVEFORM_RATE};
+    let seconds = 240.0;
+    let beat = 60.0 / TEMPO;
+    let bins: Vec<[u8; 8]> = (0..(seconds * WAVEFORM_RATE) as usize)
+        .map(|i| {
+            let t = i as f64 / WAVEFORM_RATE;
+            let in_beat = (t % beat) / beat;
+            let bar = (t / (beat * 4.0)) as usize;
+            let breakdown = (32..40).contains(&(bar % 48));
+            let kick = if breakdown {
+                0.0
+            } else {
+                (-in_beat * 6.0).exp()
+            };
+            let off = (t / beat * 2.0) % 1.0;
+            let hat = if off > 0.5 {
+                0.35 * (-(off - 0.5) * 12.0).exp()
+            } else {
+                0.05
+            };
+            let mid =
+                0.12 + 0.1 * (t * 0.7).sin().abs() + 0.15 * (-((t / beat + 0.5) % 1.0) * 5.0).exp();
+            let b = |v: f64| (v.clamp(0.0, 1.0).sqrt() * 255.0) as u8;
+            let (lo, mi, hi) = (
+                kick * 0.95,
+                mid * if breakdown { 1.2 } else { 0.8 },
+                hat * 0.7,
+            );
+            let pk = lo.max(mi).max(hi);
+            [
+                b(lo),
+                b(mi),
+                b(hi),
+                b(pk),
+                b(lo * 0.7),
+                b(mi * 0.7),
+                b(hi * 0.6),
+                b(pk * 0.7),
+            ]
+        })
+        .collect();
+    let mut t = opendj_engine::Track::streamed("preview", "1", "Preview", "Night Drive");
+    t.bpm = TEMPO;
+    t.first_beat = 0.0;
+    t.duration = seconds;
+    t.waveform = Arc::new(Waveform::from_finest(WAVEFORM_RATE, bins));
+    t
+}
+
 fn main() {
     let path = std::env::args()
         .nth(1)
@@ -77,6 +129,16 @@ fn main() {
     c.launch_scene(3);
     c.launch(loop_track, 0);
     let mut renderer = display::Renderer::new().expect("off-screen renderer");
+    // Deck 1 plays a track 64 beats in.
+    let loaded: opendj_engine::LoadedTracks = Default::default();
+    loaded.write().unwrap()[0] = Some(Arc::new(deck_track()));
+    let visual = Arc::new(opendj_engine::VisualPositions::default());
+    let deck_start = Instant::now();
+    visual.publish(0, 64.0 * 60.0 / TEMPO, 1.0, deck_start);
+    renderer.decks = Some(opendj_push::Decks {
+        loaded,
+        visual: visual.clone(),
+    });
     let mut surface = Surface::new();
     let mut out = vec![[0.0; 2]; 800];
     let mut frames = Vec::new();
@@ -86,6 +148,12 @@ fn main() {
         let start = Instant::now();
         while start.elapsed() < Duration::from_millis(ms) {
             s.process(&mut out);
+            visual.publish(
+                0,
+                64.0 * 60.0 / TEMPO + deck_start.elapsed().as_secs_f64(),
+                1.0,
+                Instant::now(),
+            );
             let t = Instant::now();
             renderer.update(&c, surface);
             renderer.draw();
@@ -125,6 +193,15 @@ fn main() {
             surface.clip.zoom = zoom;
         }
         frames.push(run(&surface, ms, &mut renderer));
+    }
+    // Deck 1 over the Session's loop, then over the played lead.
+    surface.has_decks = true;
+    surface.clip.style = Style::Wave;
+    surface.clip.zoom = 3;
+    surface.clip.deck = Some(0);
+    for track in [loop_track, 3] {
+        c.select_track(track);
+        frames.push(run(&surface, 2500, &mut renderer));
     }
     let _ = Frame::new();
     times.sort();

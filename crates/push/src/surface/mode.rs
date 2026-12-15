@@ -193,6 +193,15 @@ impl Surface {
                 .collect();
             return Some((upper, Vec::new()));
         }
+        if self.mode == Mode::Clip && self.has_decks {
+            let upper = (0..crate::wave::DECKS)
+                .map(|d| Menu {
+                    label: format!("Deck {}", d + 1),
+                    on: self.clip.deck == Some(d),
+                })
+                .collect();
+            return Some((upper, Vec::new()));
+        }
         if self.mode != Mode::Scales {
             return None;
         }

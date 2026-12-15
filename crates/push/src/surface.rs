@@ -271,6 +271,9 @@ pub struct Surface {
     fixed_bars: u32,
     /// Clip mode's zoom, scroll and view.
     pub clip: crate::wave::ClipView,
+    /// Whether there are DJ decks to show over the Session (openDJ, not
+    /// Studio).
+    pub has_decks: bool,
 }
 
 impl Default for Surface {
@@ -311,6 +314,7 @@ impl Surface {
             dup_used: false,
             fixed_bars: 1,
             clip: crate::wave::ClipView::default(),
+            has_decks: false,
         }
     }
 
@@ -532,6 +536,16 @@ impl Surface {
             return;
         }
         if self.mode == Mode::Device && self.device_button(cc, c) {
+            return;
+        }
+        // Clip with decks: the first four buttons over the screen show a
+        // deck's waveform over the Session's; again, hide it.
+        if self.mode == Mode::Clip
+            && self.has_decks
+            && (UPPER_FIRST..UPPER_FIRST + crate::wave::DECKS as u8).contains(&cc)
+        {
+            let d = (cc - UPPER_FIRST) as usize;
+            self.clip.deck = (self.clip.deck != Some(d)).then_some(d);
             return;
         }
         // Mix: the buttons over the screen pick the page.
@@ -804,6 +818,16 @@ impl Surface {
                 Led::solid(track_dim(t))
             };
             v.push((LOWER_FIRST + (t % 8) as u8, lower));
+            if self.mode == Mode::Clip && self.has_decks {
+                let i = t % 8;
+                let led = match i {
+                    i if self.clip.deck == Some(i) => Led::solid(WHITE),
+                    i if i < crate::wave::DECKS => Led::solid(SOFT),
+                    _ => Led::OFF,
+                };
+                v.push((UPPER_FIRST + i as u8, led));
+                continue;
+            }
             if let Mode::Mix(now) = self.mode {
                 let i = t % 8;
                 let led = match mode::MIX_PAGES.get(i) {
