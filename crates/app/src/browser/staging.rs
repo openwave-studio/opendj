@@ -16,6 +16,22 @@ use super::{file_path, is_browsed, Browser, Contents, Node, Undo, KIND_INBOX, KI
 use crate::analysis_queue::AnalysisQueue;
 use crate::{settings, LibraryEdit};
 
+/// The settings key holding the detector the library's analysed keys were
+/// last queued to be found with (see [`Browser::queue_key_redetection`]).
+pub(crate) const REDETECTED: &str = "keys_redetected_with";
+
+/// Whether a track's key came from analysis, or it was analysed and has
+/// none: not from tags, an import or the DJ. Tracks from before the key's
+/// source was kept count when they were analysed; the analysis checks
+/// their tags again.
+fn key_from_analysis(t: &Track) -> bool {
+    !t.info.missing
+        && match t.info.key_detected {
+            Some(detected) => detected,
+            None => t.bpm > 0.0,
+        }
+}
+
 /// The stages with work left, as Library Health's Intake lists them:
 /// Play Ready is where tracks end up, a filter on the track list.
 pub(super) fn stage_nodes() -> Vec<Node> {
@@ -319,6 +335,29 @@ impl Browser {
         self.analysis.add(&triage);
     }
 
+    /// Once the key detector differs from the one the library's keys were
+    /// last found with (a new default), queues every track whose key came
+    /// from analysis, so its key is found again in the background. Keys from
+    /// tags, imports and the DJ stay; tracks are queued once per detector.
+    pub(super) fn queue_key_redetection(&mut self) {
+        let detector = opendj_engine::key::detector().id();
+        // Before this was kept, keys were found with the detector picked
+        // in the settings, or the old default, Standard.
+        let before = settings::number(REDETECTED, settings::number("key_detector", 0.0));
+        if before as u8 == detector {
+            return;
+        }
+        let tracks: Vec<Arc<Track>> = self
+            .library
+            .iter()
+            .filter(|t| matches!(t.source, Source::File(_)) && !is_browsed(t))
+            .filter(|t| key_from_analysis(t))
+            .cloned()
+            .collect();
+        self.analysis.add_quietly(&tracks);
+        settings::set(REDETECTED, serde_json::json!(detector));
+    }
+
     /// Saves what background analysis found since last time, then the
     /// covers found online for the tracks analysed.
     ///
@@ -362,6 +401,42 @@ impl Browser {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn analysed(bpm: f64) -> Track {
+        Track {
+            id: 1,
+            artist: String::new(),
+            title: String::new(),
+            album: String::new(),
+            genre: String::new(),
+            rating: 0,
+            bpm,
+            key: "8A".into(),
+            duration: 200.0,
+            first_beat: 0.0,
+            source: Source::File(PathBuf::from("/music/a.flac")),
+            waveform: Default::default(),
+            audio: None,
+            cover: None,
+            grid: Default::default(),
+            info: Default::default(),
+        }
+    }
+
+    #[test]
+    fn only_keys_from_analysis_are_found_again() {
+        let mut t = analysed(120.0);
+        // From before the key's source was kept: analysed, so it counts.
+        assert!(key_from_analysis(&t));
+        t.info.key_detected = Some(false);
+        assert!(!key_from_analysis(&t));
+        t.info.key_detected = Some(true);
+        assert!(key_from_analysis(&t));
+        t.info.missing = true;
+        assert!(!key_from_analysis(&t));
+        // Never analysed and no source kept: left to a load or Prep.
+        assert!(!key_from_analysis(&analysed(0.0)));
+    }
 
     #[test]
     fn changes_are_named_by_where_tracks_go() {

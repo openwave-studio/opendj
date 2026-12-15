@@ -374,8 +374,8 @@ impl Prefs {
                             "key_detector",
                             SEGMENTED,
                             "Key detection",
-                            "Neural is more accurate, mostly on electronic music, but slower. \
-                             Compact is a smaller network, quicker than Neural. \
+                            "Compact, the default, is a small network: about as accurate \
+                             as Neural at a third of its time. Standard needs no network. \
                              Keys from tags stay.",
                         )
                     },
