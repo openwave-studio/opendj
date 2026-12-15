@@ -47,6 +47,9 @@ pub const SCOPE_ZOOM_DEFAULT: usize = 2;
 pub enum Style {
     /// The scrolling waveform.
     Wave,
+    /// The waveform up to the playhead and the scope after it, as the
+    /// app's large instrument waveform.
+    Split,
     /// The track's sound as an oscilloscope.
     Scope,
 }
@@ -55,8 +58,23 @@ impl Style {
     pub fn label(self) -> &'static str {
         match self {
             Style::Wave => "Wave",
+            Style::Split => "Split",
             Style::Scope => "Scope",
         }
+    }
+
+    /// The next style round: Wave, Split, Scope.
+    pub fn next(self) -> Style {
+        match self {
+            Style::Wave => Style::Split,
+            Style::Split => Style::Scope,
+            Style::Scope => Style::Wave,
+        }
+    }
+
+    /// The previous style round.
+    pub fn prev(self) -> Style {
+        self.next().next()
     }
 }
 
@@ -96,7 +114,7 @@ impl ClipView {
     pub fn zoom_text(&self) -> String {
         match self.style {
             Style::Scope => format!("{} samples", SCOPE_ZOOMS[self.scope_zoom]),
-            Style::Wave => {
+            Style::Wave | Style::Split => {
                 let beats = ZOOMS[self.zoom];
                 if beats < 4.0 {
                     format!("{beats:.0} beats")
@@ -261,8 +279,8 @@ impl Waves {
         self.deck_title.clear();
         self.area = H;
         match view.style {
-            Style::Scope => self.draw_scope(view, rgb),
-            Style::Wave => {
+            Style::Scope => self.draw_scope(view, rgb, 0, W),
+            Style::Wave | Style::Split => {
                 let audio = scene.and_then(|s| c.clip_audio(track, s));
                 match audio {
                     Some((clip, beats)) => {
@@ -278,6 +296,13 @@ impl Waves {
                             self.hint = format!("{}: play a clip or a note", t.name);
                         }
                     }
+                }
+                if view.style == Style::Split {
+                    // The scope takes over right of the playhead.
+                    let x0 = PLAYHEAD + 2;
+                    let area = self.area;
+                    self.rect(x0, W, 0, area, BG);
+                    self.draw_scope(view, rgb, x0, W);
                 }
             }
         }
@@ -560,14 +585,16 @@ impl Waves {
 
     /// The last frames as an oscilloscope, steadied on a rising zero
     /// crossing.
-    fn draw_scope(&mut self, view: &ClipView, rgb: [u8; 3]) {
+    fn draw_scope(&mut self, view: &ClipView, rgb: [u8; 3], x0: usize, x1: usize) {
         let span = SCOPE_ZOOMS[view.scope_zoom];
         let n = self.recent.len();
-        let mid = (H / 2) as f32;
-        for x in (0..W).step_by(120) {
-            self.vline(x, 0, H, GRID_BEAT);
+        let h = self.area;
+        let mid = (h / 2) as f32;
+        let width = x1 - x0;
+        for x in (x0..x1).step_by(120) {
+            self.vline(x, 0, h, GRID_BEAT);
         }
-        self.rect(0, W, H / 2, 1, GRID_BAR);
+        self.rect(x0, x1, h / 2, 1, GRID_BAR);
         if n < span + 2 {
             return;
         }
@@ -585,16 +612,16 @@ impl Waves {
             .fold(0.1f32, f32::max);
         let half = (mid - 3.0) / loudest.min(1.0);
         let mut last_y: Option<usize> = None;
-        for x in 0..W {
-            let i = start + x * span / W;
+        for x in x0..x1 {
+            let i = start + (x - x0) * span / width;
             let v = self.recent.get(i).copied().unwrap_or(0.0);
-            let y = (mid - v * half).round().clamp(0.0, H as f32 - 1.0) as usize;
+            let y = (mid - v * half).round().clamp(0.0, h as f32 - 1.0) as usize;
             let (a, b) = match last_y {
                 Some(l) => (l.min(y), l.max(y)),
                 None => (y, y),
             };
             self.vline(x, a, b + 1, rgb);
-            if x + 1 < W {
+            if x + 1 < x1 {
                 self.vline(x + 1, a, b + 1, scale(rgb, 0.45));
             }
             last_y = Some(y);
@@ -818,6 +845,24 @@ mod tests {
         };
         w.draw(&c, &scope);
         assert!(lit(&w, 0, W) > 0 || w.rgb().iter().any(|&b| b > 0x80));
+        // Split: the sound so far left of the playhead, the scope right.
+        let split = ClipView {
+            style: Style::Split,
+            ..view
+        };
+        w.draw(&c, &split);
+        // Coloured (not the grey grid or the white playhead) pixels.
+        let coloured = |x0: usize, x1: usize| {
+            (0..H)
+                .flat_map(|y| (x0..x1).map(move |x| (y * W + x) * 3))
+                .filter(|&i| {
+                    let p = &w.rgb()[i..i + 3];
+                    p.iter().max().unwrap() - p.iter().min().unwrap() > 0x20
+                })
+                .count()
+        };
+        assert!(coloured(0, PLAYHEAD - 2) > 0, "the waveform on the left");
+        assert!(coloured(PLAYHEAD + 2, W) > 0, "the scope on the right");
     }
 
     #[test]
@@ -836,7 +881,9 @@ mod tests {
         assert!(s.clip.offset > 0.0);
         s.input(&[0x80, 1, 0], &c);
         assert!(s.clip.offset > 0.0);
-        // Clip again: the scope; and again, the waveform.
+        // Clip again: split; again, the scope; and again, the waveform.
+        s.input(&[0xB0, CLIP, 127], &c);
+        assert_eq!(s.clip.style, Style::Split);
         s.input(&[0xB0, CLIP, 127], &c);
         assert_eq!(s.clip.style, Style::Scope);
         s.input(&[0xB0, CLIP, 127], &c);

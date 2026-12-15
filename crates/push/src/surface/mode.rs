@@ -106,9 +106,10 @@ impl Surface {
                     return;
                 }
                 if i == 2 {
-                    v.style = match v.style {
-                        Style::Wave => Style::Scope,
-                        Style::Scope => Style::Wave,
+                    v.style = if by > 0 {
+                        v.style.next()
+                    } else {
+                        v.style.prev()
                     };
                 } else if v.style == Style::Scope {
                     v.scope_zoom =

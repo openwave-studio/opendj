@@ -177,11 +177,12 @@ fn main() {
         frames.push(run(&surface, 1200, &mut renderer));
     }
     surface.mode = Mode::Clip;
-    let shots: [(usize, Style, usize, u64); 5] = [
+    let shots: [(usize, Style, usize, u64); 6] = [
         (loop_track, Style::Wave, 3, 1500),
         (loop_track, Style::Wave, 5, 1200),
         (3, Style::Wave, 3, 6000),
         (2, Style::Wave, 3, 6000),
+        (3, Style::Split, 3, 1000),
         (3, Style::Scope, 2, 1000),
     ];
     for (track, style, zoom, ms) in shots {

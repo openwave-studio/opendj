@@ -588,16 +588,15 @@ impl Surface {
                 }
             }
             DEVICE => self.mode = Mode::Device,
-            // Clip: the large waveform; again, the scope; again, back.
+            // Clip: the large waveform; again, split with the scope; again,
+            // the scope alone; again, back.
             CLIP => {
                 use crate::wave::Style;
                 if self.mode != Mode::Clip {
                     self.mode = Mode::Clip;
                     self.clip.style = Style::Wave;
-                } else if self.clip.style == Style::Wave {
-                    self.clip.style = Style::Scope;
                 } else {
-                    self.clip.style = Style::Wave;
+                    self.clip.style = self.clip.style.next();
                 }
             }
             MIX => {
