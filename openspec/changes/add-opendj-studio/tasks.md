@@ -72,7 +72,7 @@
 - [x] 2.58 FM: openDJ FM (six operators, the DX7's 32 algorithms, 96 factory sounds, eight macros) as a built-in instrument, and Live's Operator opened on it (oscillators, envelopes, tuning, feedback and algorithm carried over)
 - [ ] 2.59 Hear the sidechain, Glue Compressor, the effects above, FM and opened Operator sets on macOS
 - [x] 2.60 MIDI Effect Racks (the fourth rack, beside Audio Effect, Instrument and Drum): chains of MIDI effects side by side, their notes merged, eight macros, read from the set; a ready-made Scale · Chord · Arp rack in the browser
-- [ ] 2.61 Hear Drift and its presets on macOS, and open a real set with Drift (its names in the set are guessed)
+- [ ] 2.61 Hear Drift and its presets on macOS
 - [x] 2.62 Sampler: Simpler's engine with zones (each sample with its own root, keys, velocities, span, loop, level, pan and tune), Round Robin in turn or at random, samples dropped on it added as zones on the key their name names, and Live's Sampler opened on it
 - [ ] 2.63 Hear a multi-sampled instrument and a round-robin kit opened from Live sets on macOS
 

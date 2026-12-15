@@ -923,56 +923,33 @@ fn builtin(d: Node) -> Option<crate::devices::Settings> {
 /// with openDJ), with its position, pitch and level; then the sub, the
 /// first filter, the amp envelope and unison. Anything a set lacks keeps
 /// the device's default.
-/// Live's Drift. Its set names aren't documented: each setting is looked
-/// up by a few likely names (its Max for Live names, and Live's
-/// `Part_Name` style), lower-cased with only letters and digits, matched
-/// on the end of the parameter's name. Times are read as ms and gains as
-/// dB, like Live's other devices. A guess until checked on a real set;
-/// what isn't found keeps Drift's own default.
+/// Live's Drift, by the names Live 12 saves (checked on a real set).
+/// Times are seconds and gains linear there. The waves are in Live's
+/// order: Sine, Triangle, Shark Tooth, Saturated, Saw, Pulse, Rectangle
+/// for oscillator 1, and Sine, Triangle, Saturated, Saw, Rectangle for 2.
+/// Not carried over: filter type II, which oscillators go through the
+/// filter, the LFO's own modulation, synced and ratio rates (their Hz
+/// rate is used), the cycling envelope's tilt and hold, legato and the
+/// bend range.
 fn drift(d: Node) -> crate::drift::DriftSettings {
-    use crate::drift::{DriftSettings, LFO_WAVES, MODES, SOURCES, TARGETS, VOICE_COUNTS, WAVES};
-    let norm = |t: &str| -> String {
-        t.chars()
-            .filter(|c| c.is_ascii_alphanumeric())
-            .map(|c| c.to_ascii_lowercase())
-            .collect()
+    use crate::drift::{DriftSettings, LFO_WAVES, SOURCES, TARGETS, VOICE_COUNTS};
+    let num = |p: &str| number(d, &format!("{p}/Manual")).map(|v| v as f32);
+    let flag = |p: &str| value(d, &format!("{p}/Manual")).map(|v| v == "true");
+    // A choice saved as a plain value.
+    let pick = |p: &str, len: usize| {
+        number(d, p).map(|v| (v.round().max(0.0) as usize).min(len - 1) as u8)
     };
-    // Every parameter with a value, by its path's name.
-    let params: Vec<(String, f32, Option<bool>)> = d
-        .descendants()
-        .filter_map(|e| {
-            let m = e.children().find(|c| c.tag_name().name() == "Manual")?;
-            let v = m.attribute("Value")?;
-            let mut name = String::new();
-            for a in e.ancestors().take_while(|a| *a != d) {
-                name.insert_str(0, a.tag_name().name());
-            }
-            let b = match v {
-                "true" => Some(true),
-                "false" => Some(false),
-                _ => None,
-            };
-            let n = v.parse::<f32>().ok().or(b.map(|b| b as u8 as f32))?;
-            Some((norm(&name), n, b))
-        })
-        .collect();
-    // A whole name first, then one that ends with it; a name starting
-    // with `=` only whole (a plain word like "volume" ends many names).
-    let find = |names: &[&str]| {
-        let whole = names.iter().find_map(|n| {
-            let n = norm(n);
-            params.iter().find(|p| p.0 == n).map(|p| p.1)
-        });
-        whole.or_else(|| {
-            names.iter().filter(|n| !n.starts_with('=')).find_map(|n| {
-                let n = norm(n);
-                params.iter().find(|p| p.0.ends_with(&n)).map(|p| p.1)
-            })
-        })
+    let db = |v: f32| {
+        if v <= 0.0 {
+            -70.0
+        } else {
+            (20.0 * v.log10()).clamp(-70.0, 6.0)
+        }
     };
-    let on = |names: &[&str]| find(names).map(|v| v != 0.0);
-    let pick = |names: &[&str], len: usize| {
-        find(names).map(|v| (v.round().max(0.0) as usize).min(len - 1) as u8)
+    let ms = |v: f32| (v * 1000.0).clamp(0.1, 60_000.0);
+    let wave = |p: &str, order: &[u8]| {
+        number(d, &format!("{p}/Manual"))
+            .and_then(|v| order.get(v.round().max(0.0) as usize).copied())
     };
     let mut s = DriftSettings::default();
     macro_rules! set {
@@ -982,261 +959,144 @@ fn drift(d: Node) -> crate::drift::DriftSettings {
             }
         };
     }
-    set!(
-        s.osc1_on,
-        on(&["osc1on", "oscillator1on", "oscillator1enabled"])
-    );
+    // Live's order onto ours (Saw, Shark Tooth, Triangle, Rectangle,
+    // Pulse, Sine, Saturated).
     set!(
         s.osc1_wave,
-        pick(
-            &[
-                "osc1type",
-                "oscillator1type",
-                "oscillator1waveform",
-                "osc1wave"
-            ],
-            WAVES.len()
-        )
+        wave("Oscillator1_Type", &[5, 2, 1, 6, 0, 4, 3])
     );
+    set!(s.osc2_wave, wave("Oscillator2_Type", &[5, 2, 6, 0, 3]));
     set!(
         s.osc1_octave,
-        find(&[
-            "osc1oct",
-            "osc1octave",
-            "oscillator1octave",
-            "oscillator1transpose"
-        ])
-        .map(|v| v.round().clamp(-2.0, 3.0) as i8)
-    );
-    set!(
-        s.osc1_shape,
-        find(&["osc1shape", "oscillator1shape"]).map(|v| v.clamp(0.0, 1.0))
-    );
-    set!(
-        s.osc1_gain_db,
-        find(&[
-            "osc1gain",
-            "oscillator1gain",
-            "mixerosc1gain",
-            "mixeroscillator1gain"
-        ])
-        .map(|v| v.clamp(-70.0, 6.0))
-    );
-    set!(
-        s.shape_src,
-        pick(
-            &[
-                "shapemodsource",
-                "osc1shapemodsource",
-                "oscillator1shapemodsource"
-            ],
-            SOURCES.len()
-        )
-    );
-    set!(
-        s.shape_amt,
-        find(&[
-            "shapemodamount",
-            "osc1shapemod",
-            "oscillator1shapemodamount"
-        ])
-        .map(|v| v.clamp(-1.0, 1.0))
-    );
-    set!(
-        s.osc2_on,
-        on(&["osc2on", "oscillator2on", "oscillator2enabled"])
-    );
-    set!(
-        s.osc2_wave,
-        pick(
-            &[
-                "osc2type",
-                "oscillator2type",
-                "oscillator2waveform",
-                "osc2wave"
-            ],
-            WAVES.len()
-        )
+        num("Oscillator1_Transpose").map(|v| v.round().clamp(-2.0, 3.0) as i8)
     );
     set!(
         s.osc2_octave,
-        find(&[
-            "osc2oct",
-            "osc2octave",
-            "oscillator2octave",
-            "oscillator2transpose"
-        ])
-        .map(|v| v.round().clamp(-2.0, 3.0) as i8)
+        num("Oscillator2_Transpose").map(|v| v.round().clamp(-3.0, 2.0) as i8)
     );
-    // Semitones in Live (±7).
+    set!(
+        s.osc1_shape,
+        num("Oscillator1_Shape").map(|v| v.clamp(0.0, 1.0))
+    );
+    set!(
+        s.shape_src,
+        pick("Oscillator1_ShapeModSource", SOURCES.len())
+    );
+    set!(
+        s.shape_amt,
+        num("Oscillator1_ShapeMod").map(|v| v.clamp(-1.0, 1.0))
+    );
+    // Semitones in Live.
     set!(
         s.osc2_detune,
-        find(&["osc2detune", "oscillator2detune"]).map(|v| (v * 100.0).clamp(-700.0, 700.0))
+        num("Oscillator2_Detune").map(|v| (v * 100.0).clamp(-700.0, 700.0))
     );
-    set!(
-        s.osc2_gain_db,
-        find(&[
-            "osc2gain",
-            "oscillator2gain",
-            "mixerosc2gain",
-            "mixeroscillator2gain"
-        ])
-        .map(|v| v.clamp(-70.0, 6.0))
-    );
-    set!(s.noise_on, on(&["noiseon", "mixernoiseon", "noiseenabled"]));
-    set!(
-        s.noise_gain_db,
-        find(&["noisegain", "mixernoisegain", "noiselevel"]).map(|v| v.clamp(-70.0, 6.0))
-    );
-    set!(
-        s.pitch_src,
-        pick(
-            &["pitchmodsource", "pitchmodsource1", "oscpitchmodsource"],
-            SOURCES.len()
-        )
-    );
-    set!(
-        s.pitch_amt,
-        find(&["pitchmodamount", "pitchmodamount1", "oscpitchmodamount"])
-            .map(|v| v.clamp(-1.0, 1.0))
-    );
+    set!(s.osc1_on, flag("Mixer_OscillatorOn1"));
+    set!(s.osc2_on, flag("Mixer_OscillatorOn2"));
+    set!(s.noise_on, flag("Mixer_NoiseOn"));
+    set!(s.osc1_gain_db, num("Mixer_OscillatorGain1").map(db));
+    set!(s.osc2_gain_db, num("Mixer_OscillatorGain2").map(db));
+    set!(s.noise_gain_db, num("Mixer_NoiseLevel").map(db));
+    // Two pitch modulations in Live, one here: the stronger.
+    let pitch = (1..=2)
+        .filter_map(|n| {
+            Some((
+                pick(&format!("PitchModulation_Source{n}"), SOURCES.len())?,
+                num(&format!("PitchModulation_Amount{n}"))?,
+            ))
+        })
+        .max_by(|a, b| a.1.abs().total_cmp(&b.1.abs()));
+    if let Some((src, amt)) = pitch {
+        s.pitch_src = src;
+        s.pitch_amt = amt.clamp(-1.0, 1.0);
+    }
     set!(
         s.lp_hz,
-        find(&[
-            "lpfreq",
-            "filterfrequency",
-            "lowpassfrequency",
-            "filterfreq"
-        ])
-        .map(|v| v.clamp(20.0, 20_000.0))
+        num("Filter_Frequency").map(|v| v.clamp(20.0, 20_000.0))
     );
-    set!(
-        s.lp_res,
-        find(&["lpres", "lpreso", "filterresonance", "lowpassresonance"])
-            .map(|v| v.clamp(0.0, 1.1))
-    );
+    set!(s.lp_res, num("Filter_Resonance").map(|v| v.clamp(0.0, 1.1)));
     set!(
         s.hp_hz,
-        find(&["hpfreq", "highpassfrequency", "filterhpfrequency"])
-            .map(|v| v.clamp(10.0, 20_000.0))
+        num("Filter_HiPassFrequency").map(|v| v.clamp(10.0, 20_000.0))
     );
     set!(
         s.key_track,
-        find(&["lpkey", "filterkeytrack", "keytrack", "filterkey"]).map(|v| v.clamp(0.0, 1.0))
+        num("Filter_Tracking").map(|v| v.clamp(0.0, 1.0))
     );
     for i in 0..2 {
         let n = i + 1;
         set!(
             s.filter_src[i],
-            pick(
-                &[&format!("lpmodsource{n}"), &format!("filtermodsource{n}")],
-                SOURCES.len()
-            )
+            pick(&format!("Filter_ModSource{n}"), SOURCES.len())
         );
         set!(
             s.filter_amt[i],
-            find(&[&format!("lpmodamount{n}"), &format!("filtermodamount{n}")])
-                .map(|v| v.clamp(-1.0, 1.0))
+            num(&format!("Filter_ModAmount{n}")).map(|v| v.clamp(-1.0, 1.0))
         );
     }
     for (e, env) in [(1, &mut s.env1), (2, &mut s.env2)] {
-        for (k, part) in ["attack", "decay", "sustain", "release"].iter().enumerate() {
-            let v = find(&[&format!("env{e}{part}"), &format!("envelope{e}{part}")]);
-            if let Some(v) = v {
-                env[k] = if k == 2 {
-                    v.clamp(0.0, 1.0)
-                } else {
-                    v.clamp(0.1, 60_000.0)
-                };
+        for (k, part) in ["Attack", "Decay", "Sustain", "Release"].iter().enumerate() {
+            if let Some(v) = num(&format!("Envelope{e}_{part}")) {
+                env[k] = if k == 2 { v.clamp(0.0, 1.0) } else { ms(v) };
             }
         }
     }
     set!(
         s.env2_cycling,
-        find(&["env2mode", "envelope2mode", "cycenvon", "cyclingenvelopeon"]).map(|v| v != 0.0)
+        num("Global_Envelope2Mode").map(|v| v >= 0.5)
     );
     set!(
         s.cycle_hz,
-        find(&["cycenvrate", "cyclingenveloperate", "envelope2rate"]).map(|v| v.clamp(0.01, 50.0))
+        num("CyclingEnvelope_Rate").map(|v| v.clamp(0.17, 1_700.0))
     );
     set!(
         s.lfo_wave,
-        pick(&["lfoshape", "lfowaveform", "lfotype"], LFO_WAVES.len())
+        num("Lfo_Shape").map(|v| (v.round().max(0.0) as usize).min(LFO_WAVES.len() - 1) as u8)
     );
-    set!(
-        s.lfo_hz,
-        find(&["lforate", "lfofrequency"]).map(|v| v.clamp(0.01, 50.0))
-    );
-    set!(
-        s.lfo_amount,
-        find(&["lfoamount", "lfoamt"]).map(|v| v.clamp(0.0, 1.0))
-    );
-    set!(s.lfo_retrigger, on(&["lforetrig", "lforetrigger"]));
+    // Hz, or a time once around.
+    let lfo_hz = match num("Lfo_Mode") {
+        Some(m) if m.round() == 2.0 => num("Lfo_Time").map(|t| 1.0 / t.max(0.001)),
+        _ => num("Lfo_Rate"),
+    };
+    set!(s.lfo_hz, lfo_hz.map(|v| v.clamp(0.17, 1_700.0)));
+    set!(s.lfo_amount, num("Lfo_Amount").map(|v| v.clamp(0.0, 1.0)));
+    set!(s.lfo_retrigger, flag("Lfo_Retrigger"));
     for i in 0..3 {
         let n = i + 1;
         set!(
             s.mod_src[i],
-            pick(
-                &[&format!("modsource{n}"), &format!("modmatrixsource{n}")],
-                SOURCES.len()
-            )
+            pick(&format!("ModulationMatrix_Source{n}"), SOURCES.len())
         );
         set!(
             s.mod_dst[i],
-            pick(
-                &[
-                    &format!("modtarget{n}"),
-                    &format!("moddestination{n}"),
-                    &format!("modmatrixtarget{n}")
-                ],
-                TARGETS.len()
-            )
+            pick(&format!("ModulationMatrix_Target{n}"), TARGETS.len())
         );
         set!(
             s.mod_amt[i],
-            find(&[&format!("modamount{n}"), &format!("modmatrixamount{n}")])
-                .map(|v| v.clamp(-1.0, 1.0))
+            num(&format!("ModulationMatrix_Amount{n}")).map(|v| v.clamp(-1.0, 1.0))
         );
     }
-    set!(
-        s.mode,
-        pick(&["voicemode", "globalvoicemode", "=mode"], MODES.len())
-    );
-    set!(
-        s.voices,
-        find(&["voicecount", "=voices", "globalvoicecount"]).map(|v| {
-            // A count, or an index of the counts.
-            let v = v.round().max(0.0) as usize;
-            VOICE_COUNTS
-                .iter()
-                .position(|&c| c >= v)
-                .filter(|_| v > 4)
-                .unwrap_or(v.min(VOICE_COUNTS.len() - 1)) as u8
-        })
-    );
-    set!(
-        s.drift,
-        find(&["=drift", "globaldrift"]).map(|v| v.clamp(0.0, 1.0))
-    );
+    set!(s.mode, pick("Global_VoiceMode", 4));
+    set!(s.voices, pick("Global_VoiceCount", VOICE_COUNTS.len()));
+    // Each mode keeps its own depth; the one in use is the spread.
+    let depth = ["Poly", "Mono", "Stereo", "Unison"][s.mode as usize % 4];
     set!(
         s.spread,
-        find(&["=thickness", "=spread", "voicespread"]).map(|v| v.clamp(0.0, 1.0))
+        num(&format!("Global_{depth}VoiceDepth")).map(|v| v.clamp(0.0, 1.0))
     );
+    set!(s.drift, num("Global_DriftDepth").map(|v| v.clamp(0.0, 1.0)));
     set!(
         s.glide_ms,
-        find(&["=glide", "glidetime", "globalglide"]).map(|v| v.clamp(0.0, 10_000.0))
+        num("Global_Glide").map(|v| (v * 1000.0).clamp(0.0, 2_000.0))
     );
     set!(
         s.vel_volume,
-        find(&["velvol", "velocityvolume", "volvel"]).map(|v| v.clamp(0.0, 1.0))
+        num("Global_VolVelMod").map(|v| v.clamp(0.0, 1.0))
     );
-    set!(
-        s.volume_db,
-        find(&["=volume", "mainvolume", "globalvolume"]).map(|v| v.clamp(-70.0, 6.0))
-    );
+    set!(s.volume_db, num("Global_Volume").map(db));
     set!(
         s.transpose,
-        find(&["=transpose", "globaltranspose"]).map(|v| v.round().clamp(-48.0, 48.0))
+        num("Global_Transpose").map(|v| v.round().clamp(-48.0, 48.0))
     );
     s
 }
@@ -2508,28 +2368,61 @@ mod tests {
     }
 
     #[test]
-    fn drift_opens_on_its_guessed_names() {
-        // The names are a guess (no real set checked yet): both spellings
-        // land, the rest keep Drift's defaults.
-        let xml = r#"<Drift Id="2">
-            <Oscillator1_Type><Manual Value="3" /></Oscillator1_Type>
-            <Osc2Detune><Manual Value="0.5" /></Osc2Detune>
-            <Filter_Frequency><Manual Value="800" /></Filter_Frequency>
-            <Envelope1_Release><Manual Value="900" /></Envelope1_Release>
-            <Oscillator1_Transpose><Manual Value="1" /></Oscillator1_Transpose>
-            <Global_VoiceMode><Manual Value="1" /></Global_VoiceMode>
-            <Global_Volume><Manual Value="-3" /></Global_Volume>
-        </Drift>"#;
-        let doc = Document::parse(xml).unwrap();
-        let d = device(doc.root_element());
-        let Some(crate::devices::Settings::Drift(s)) = d.builtin else {
+    fn drift_opens_with_its_settings() {
+        // Live 12's names and units (from a real set), the values as its
+        // panel showed them.
+        let p = |n: &str, v: &str| format!("<{n}><Manual Value=\"{v}\" /></{n}>");
+        let xml = format!(
+            r#"<Drift Id="0">{}<Filter_ModSource1 Value="1" /><Filter_ModSource2 Value="6" />
+            <Oscillator1_ShapeModSource Value="7" /><ModulationMatrix_Source1 Value="5" />
+            <ModulationMatrix_Target1 Value="9" /><Global_VoiceMode Value="0" />
+            <Global_VoiceCount Value="4" /></Drift>"#,
+            [
+                p("Oscillator1_Type", "4"),
+                p("Oscillator1_Shape", "0.4140625"),
+                p("Oscillator1_Transpose", "1"),
+                p("Oscillator1_ShapeMod", "0.05"),
+                p("Oscillator2_Type", "1"),
+                p("Mixer_OscillatorGain1", "0.5000000596"),
+                p("Mixer_OscillatorGain2", "0.3981051743"),
+                p("Mixer_NoiseLevel", "0"),
+                p("Filter_Frequency", "1170.45984"),
+                p("Filter_Resonance", "0.606"),
+                p("Filter_ModAmount1", "0.8"),
+                p("Envelope1_Attack", "0.001"),
+                p("Envelope1_Decay", "3.92130589"),
+                p("Envelope1_Release", "13.8732624"),
+                p("Envelope1_Sustain", "0.7"),
+                p("Lfo_Rate", "20.4478645"),
+                p("Lfo_Amount", "0.77"),
+                p("ModulationMatrix_Amount1", "0.8"),
+                p("Global_PolyVoiceDepth", "0"),
+                p("Global_StereoVoiceDepth", "0.1"),
+                p("Global_DriftDepth", "0.072"),
+                p("Global_Glide", "0"),
+                p("Global_Volume", "0.5"),
+            ]
+            .join("")
+        );
+        let doc = Document::parse(&xml).unwrap();
+        let Some(crate::devices::Settings::Drift(s)) = device(doc.root_element()).builtin else {
             panic!("not Drift");
         };
-        assert_eq!((s.osc1_wave, s.osc2_detune, s.lp_hz), (3, 50.0, 800.0));
-        assert_eq!((s.env1[3], s.osc1_octave, s.mode), (900.0, 1, 1));
-        assert_eq!(s.volume_db, -3.0);
-        // Not taken from an oscillator's own transpose.
-        assert_eq!(s.transpose, 0.0);
+        // Saw (Live's 4), an octave up; Triangle on oscillator 2.
+        assert_eq!((s.osc1_wave, s.osc1_octave, s.osc2_wave), (0, 1, 2));
+        assert_eq!(
+            (s.shape_src, s.filter_src, s.mod_src[0], s.mod_dst[0]),
+            (7, [1, 6], 5, 9)
+        );
+        assert!((s.osc1_gain_db + 6.0).abs() < 0.05 && (s.osc2_gain_db + 8.0).abs() < 0.05);
+        assert_eq!(s.noise_gain_db, -70.0);
+        assert!((s.env1[0] - 1.0).abs() < 1e-3 && (s.env1[1] - 3921.3).abs() < 0.1);
+        assert_eq!((s.voices, s.mode, s.spread), (4, 0, 0.0));
+        assert!((s.volume_db + 6.02).abs() < 0.01);
+        assert_eq!(
+            (s.lp_hz.round(), s.lfo_hz.round(), s.drift),
+            (1170.0, 20.0, 0.072)
+        );
     }
 
     use super::*;

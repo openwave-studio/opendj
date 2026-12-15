@@ -89,9 +89,12 @@ Where each device lives, and the bar it has to clear.
   high-pass, two envelopes (the second can cycle), an LFO, three
   modulation slots, Poly, Mono (glide), Stereo and Unison voices, and a
   Drift knob that lets each voice wander. The browser holds it plain and
-  as Bass, Pad and Lead. A set's Drift opens on it, each setting looked
-  up by a few likely names: Live's names for Drift aren't published, so
-  this stays a guess until a real set is checked.
+  as Bass, Pad and Lead. A set's Drift opens on it by the names Live 12
+  saves (checked on a real set: times in seconds, gains linear, waves in
+  Live's own order). Left behind: filter type II, the filter's
+  per-oscillator switches, the LFO's own modulation, synced and ratio
+  rates, the cycling envelope's tilt and hold, and Live's second pitch
+  modulation (the stronger one is kept).
 - **Sampler.** Simpler's engine with zones: each zone a sample with its
   root, key and velocity range, span, loop, level, pan and tune. A note
   plays every zone it falls in, or with Round Robin one of them, in turn
