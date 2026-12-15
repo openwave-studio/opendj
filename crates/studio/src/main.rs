@@ -1953,6 +1953,20 @@ fn ui(
                     }
                     return;
                 }
+                // Onto a Sampler: one more zone, on the key its name
+                // names.
+                let sampler = chain
+                    .iter()
+                    .find(|d| matches!(d.builtin, Some(devices::Settings::Sampler(_))));
+                if let Some(mut info) = sampler.cloned() {
+                    if let Some(devices::Settings::Sampler(s)) = info.builtin.as_mut() {
+                        s.add_zone(path, sample);
+                    }
+                    if p.drop_new(to_track, place, info).is_some() {
+                        c.select_track(to_track);
+                    }
+                    return;
+                }
                 let mut s = chain
                     .into_iter()
                     .find_map(|d| match d.builtin {

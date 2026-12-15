@@ -835,6 +835,7 @@ fn builtin(d: Node) -> Option<crate::devices::Settings> {
             soft_clip: flag("PostClip"),
         }),
         "OriginalSimpler" => Settings::Simpler(simpler(d)?),
+        "MultiSampler" => Settings::Sampler(sampler(d)),
         "InstrumentVector" => Settings::Wavetable(wavetable(d)),
         "Drift" => Settings::Drift(drift(d)),
         // A rack with one chain came in as its devices (see `devices`).
@@ -1638,6 +1639,87 @@ fn reread(d: Node, manual: Node, v: f64) -> Option<Vec<f32>> {
 /// A Simpler's sample and settings; decoded later by `load_simplers`.
 /// Live's parameter names here are read from its sets, not yet confirmed
 /// against every version; a missing one keeps the default.
+/// Live's Sampler: Simpler's settings (they share their names), and a
+/// zone for each of its sample parts. Parts that share keys and
+/// velocities but split the selector were Live's way to take turns, so
+/// they play in turn here; so do zones of a Sampler that has Round Robin
+/// on.
+fn sampler(d: Node) -> crate::simpler::SimplerSettings {
+    use crate::simpler::Zone;
+    let mut s = simpler(d).unwrap_or_default();
+    s.path = None;
+    s.sample = None;
+    let range = |part: Node, p: &str, or: [u8; 2]| -> [u8; 2] {
+        let n = |k: &str| number(part, &format!("{p}/{k}")).map(|v| v.clamp(0.0, 127.0) as u8);
+        match (n("Min"), n("Max")) {
+            (Some(a), Some(b)) => [a.min(b), a.max(b)],
+            _ => or,
+        }
+    };
+    let mut selectors = Vec::new();
+    for part in d
+        .descendants()
+        .filter(|n| n.has_tag_name("MultiSamplePart"))
+    {
+        let mut z = Zone::default();
+        if let Some(file) = at(part, "SampleRef/FileRef") {
+            z.path = Some(FOLDER.with(|f| sample_path(file, &f.borrow())));
+        }
+        if let Some(k) = number(part, "RootKey") {
+            z.root = k.clamp(0.0, 127.0) as u8;
+        }
+        z.keys = range(part, "KeyRange", [0, 127]);
+        z.velocities = range(part, "VelocityRange", [1, 127]);
+        z.velocities[0] = z.velocities[0].max(1);
+        selectors.push(range(part, "SelectorRange", [0, 127]));
+        let len = number(part, "SampleRef/DefaultDuration").filter(|l| *l > 0.0);
+        if let (Some(a), Some(b), Some(len)) =
+            (number(part, "SampleStart"), number(part, "SampleEnd"), len)
+        {
+            z.start = (a / len).clamp(0.0, 1.0) as f32;
+            z.end = (b / len).clamp(0.0, 1.0) as f32;
+        }
+        if let Some(lp) = at(part, "SustainLoop") {
+            z.looping = number(lp, "Mode").unwrap_or(0.0) > 0.0;
+            if let (Some(a), Some(len)) = (number(lp, "Start"), len) {
+                z.loop_start = (a / len).clamp(0.0, 1.0) as f32;
+            }
+        }
+        if let Some(v) = number(part, "Volume").filter(|v| *v > 0.0) {
+            z.volume_db = (20.0 * v.log10()).clamp(-70.0, 24.0) as f32;
+        }
+        z.pan = number(part, "Panorama").unwrap_or(0.0).clamp(-1.0, 1.0) as f32;
+        z.detune = number(part, "Detune").unwrap_or(0.0).clamp(-100.0, 100.0) as f32;
+        s.zones.push(z);
+    }
+    // Round Robin on, by whatever name the set saves it.
+    let on = d
+        .descendants()
+        .find(|n| n.tag_name().name().contains("RoundRobin"));
+    let random = d.descendants().any(|n| {
+        n.tag_name().name().contains("RoundRobin") && n.tag_name().name().contains("Random")
+    });
+    let flag = on.and_then(|n| {
+        let v = n
+            .attribute("Value")
+            .or_else(|| at(n, "Manual").and_then(|m| m.attribute("Value")))?;
+        Some(v == "true" || v.parse::<f32>().is_ok_and(|x| x > 0.0))
+    });
+    let split = (0..s.zones.len()).any(|i| {
+        (0..i).any(|j| {
+            let (a, b) = (&s.zones[i], &s.zones[j]);
+            let meet = |x: [u8; 2], y: [u8; 2]| x[0] <= y[1] && y[0] <= x[1];
+            meet(a.keys, b.keys)
+                && meet(a.velocities, b.velocities)
+                && !meet(selectors[i], selectors[j])
+        })
+    });
+    if flag == Some(true) || split {
+        s.round_robin = if random { 2 } else { 1 };
+    }
+    s
+}
+
 fn simpler(d: Node) -> Option<crate::simpler::SimplerSettings> {
     let mut s = crate::simpler::SimplerSettings::default();
     let num = |p: &str| number(d, &format!("{p}/Manual")).map(|v| v as f32);
@@ -1729,6 +1811,33 @@ fn simplers(devices: &mut [DeviceInfo], rate: f64, missing: &mut Vec<String>) {
                 match opendj_engine::sampler::Sample::load(&path, rate) {
                     Ok(x) => s.sample = Some(Arc::new(x)),
                     Err(_) => missing.push(path.display().to_string()),
+                }
+            }
+            // A Sampler's zones, each file once.
+            Some(crate::devices::Settings::Sampler(s)) => {
+                let mut loaded: Vec<(std::path::PathBuf, Arc<opendj_engine::sampler::Sample>)> =
+                    Vec::new();
+                for z in s.zones.iter_mut().filter(|z| z.sample.is_none()) {
+                    let Some(path) = z.path.clone() else {
+                        continue;
+                    };
+                    if let Some((_, x)) = loaded.iter().find(|(p, _)| *p == path) {
+                        z.sample = Some(x.clone());
+                        continue;
+                    }
+                    match opendj_engine::sampler::Sample::load(&path, rate) {
+                        Ok(x) => {
+                            let x = Arc::new(x);
+                            z.sample = Some(x.clone());
+                            loaded.push((path, x));
+                        }
+                        Err(_) => {
+                            let name = path.display().to_string();
+                            if !missing.contains(&name) {
+                                missing.push(name);
+                            }
+                        }
+                    }
                 }
             }
             // Amps' captures and Cabs' impulse responses, the same way.
@@ -2346,6 +2455,56 @@ mod tests {
             d.builtin,
             Some(crate::devices::Settings::Wavetable(_))
         ));
+    }
+
+    #[test]
+    fn sampler_opens_with_its_zones() {
+        let part = |root: u8, keys: [u8; 2], vel: [u8; 2], sel: [u8; 2], file: &str| {
+            format!(
+                r#"<MultiSamplePart Id="0">
+                <KeyRange><Min Value="{}" /><Max Value="{}" /></KeyRange>
+                <VelocityRange><Min Value="{}" /><Max Value="{}" /></VelocityRange>
+                <SelectorRange><Min Value="{}" /><Max Value="{}" /></SelectorRange>
+                <RootKey Value="{root}" /><Detune Value="12" /><Volume Value="0.5" />
+                <Panorama Value="-0.5" />
+                <SampleStart Value="0" /><SampleEnd Value="24000" />
+                <SampleRef><FileRef><Path Value="/x/{file}.wav" /></FileRef>
+                <DefaultDuration Value="48000" /></SampleRef>
+                </MultiSamplePart>"#,
+                keys[0], keys[1], vel[0], vel[1], sel[0], sel[1]
+            )
+        };
+        let sampler = |parts: &[String]| {
+            let xml = format!(
+                r#"<MultiSampler Id="4"><Player><MultiSampleMap><SampleParts>{}</SampleParts></MultiSampleMap></Player></MultiSampler>"#,
+                parts.join("")
+            );
+            let doc = Document::parse(&xml).unwrap();
+            let Some(crate::devices::Settings::Sampler(s)) = device(doc.root_element()).builtin
+            else {
+                panic!("not a Sampler");
+            };
+            s
+        };
+        // Two keyboard zones, two velocity layers on the top one.
+        let s = sampler(&[
+            part(48, [0, 59], [1, 127], [0, 127], "low"),
+            part(72, [60, 127], [1, 80], [0, 127], "soft"),
+            part(72, [60, 127], [81, 127], [0, 127], "hard"),
+        ]);
+        assert_eq!(s.zones.len(), 3);
+        assert_eq!(s.round_robin, 0);
+        let z = &s.zones[2];
+        assert_eq!((z.root, z.keys, z.velocities), (72, [60, 127], [81, 127]));
+        assert_eq!((z.end, z.detune, z.pan), (0.5, 12.0, -0.5));
+        assert!((z.volume_db + 6.02).abs() < 0.01);
+        assert!(z.path.as_ref().unwrap().ends_with("hard.wav"));
+        // The same keys split across the selector: they take turns.
+        let s = sampler(&[
+            part(60, [0, 127], [1, 127], [0, 63], "rr1"),
+            part(60, [0, 127], [1, 127], [64, 127], "rr2"),
+        ]);
+        assert_eq!(s.round_robin, 1);
     }
 
     #[test]

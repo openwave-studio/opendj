@@ -92,6 +92,15 @@ Where each device lives, and the bar it has to clear.
   as Bass, Pad and Lead. A set's Drift opens on it, each setting looked
   up by a few likely names: Live's names for Drift aren't published, so
   this stays a guess until a real set is checked.
+- **Sampler.** Simpler's engine with zones: each zone a sample with its
+  root, key and velocity range, span, loop, level, pan and tune. A note
+  plays every zone it falls in, or with Round Robin one of them, in turn
+  (each key keeps its own turn) or at random. A sample dropped on a
+  Sampler becomes a zone on the key its file name names ("Piano C3",
+  "F#1"), else on the root, and the zones' keys spread halfway to the
+  next root. A set's Sampler opens with a zone for each sample part;
+  parts on the same keys and velocities that split Live's selector were
+  the usual way to take turns, so they play in turn.
 - **Samples.** The browser's Samples list holds the audio files in the
   set's folder, `~/Music/openDJ/Samples` and a Live User Library's
   Samples. Dropping one on a MIDI track

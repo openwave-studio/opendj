@@ -73,6 +73,8 @@
 - [ ] 2.59 Hear the sidechain, Glue Compressor, the effects above, FM and opened Operator sets on macOS
 - [x] 2.60 MIDI Effect Racks (the fourth rack, beside Audio Effect, Instrument and Drum): chains of MIDI effects side by side, their notes merged, eight macros, read from the set; a ready-made Scale · Chord · Arp rack in the browser
 - [ ] 2.61 Hear Drift and its presets on macOS, and open a real set with Drift (its names in the set are guessed)
+- [x] 2.62 Sampler: Simpler's engine with zones (each sample with its own root, keys, velocities, span, loop, level, pan and tune), Round Robin in turn or at random, samples dropped on it added as zones on the key their name names, and Live's Sampler opened on it
+- [ ] 2.63 Hear a multi-sampled instrument and a round-robin kit opened from Live sets on macOS
 
 ## 3. Clip editing
 

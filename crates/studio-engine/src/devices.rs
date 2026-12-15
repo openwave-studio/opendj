@@ -249,6 +249,7 @@ pub fn catalog() -> Vec<(&'static str, Settings)> {
             Settings::External(ExternalSettings::default()),
         ),
         ("Simpler", Settings::Simpler(SimplerSettings::default())),
+        ("Sampler", Settings::Sampler(SimplerSettings::default())),
         ("FM", Settings::Fm(FmSettings::default())),
         ("Drift", Settings::Drift(DriftSettings::default())),
         ("Drift Bass", Settings::Drift(DriftSettings::bass())),
@@ -366,6 +367,7 @@ impl Settings {
     pub fn plays_notes(&self) -> bool {
         match self {
             Settings::Simpler(_)
+            | Settings::Sampler(_)
             | Settings::Fm(_)
             | Settings::Wavetable(_)
             | Settings::Drift(_) => true,
@@ -414,6 +416,8 @@ pub enum Settings {
     Wavetable(WavetableSettings),
     /// The analog-style synth (Bass, Pad and Lead are its presets).
     Drift(DriftSettings),
+    /// Live's Sampler: Simpler's engine with zones (see `simpler`).
+    Sampler(SimplerSettings),
     Rack(RackSettings),
     External(ExternalSettings),
 }
@@ -558,6 +562,7 @@ impl Settings {
             Settings::Fm(f) => f.summary(),
             Settings::Wavetable(x) => x.summary(),
             Settings::Drift(x) => x.summary(),
+            Settings::Sampler(x) => x.summary(),
             Settings::Rack(r) => r.summary(),
             Settings::External(e) => e.summary(),
         }
@@ -590,6 +595,7 @@ impl Settings {
             Settings::Fm(f) => f.params(),
             Settings::Wavetable(x) => x.params(),
             Settings::Drift(x) => x.params(),
+            Settings::Sampler(x) => x.sampler_params(),
             Settings::Rack(r) => r.params(),
             Settings::External(e) => e.params(),
         }
@@ -610,7 +616,8 @@ impl Settings {
             Settings::AutoFilter(_) => Some((vec![3, 4, 5, 6, 16, 7, 8, 9, 10, 13, 14, 15], 4)),
             // Simpler: the sample's span and pitch, the envelope, then the
             // level and filter (its switches sit on the left).
-            Settings::Simpler(_) => {
+            // Sampler: the same (Round Robin sits with the switches).
+            Settings::Simpler(_) | Settings::Sampler(_) => {
                 Some((vec![3, 4, 5, 6, 11, 7, 8, 9, 10, 12, 13, 14, 15, 16, 17], 5))
             }
             Settings::Wavetable(_) => Some(WavetableSettings::knob_layout()),
@@ -648,6 +655,7 @@ impl Settings {
             Settings::Fm(f) => f.set(i, v),
             Settings::Wavetable(x) => x.set(i, v),
             Settings::Drift(x) => x.set(i, v),
+            Settings::Sampler(x) => x.set(i, v),
             Settings::Rack(r) => r.set(i, v),
             Settings::External(e) => e.set(i, v),
         }
@@ -1183,6 +1191,7 @@ impl Device {
             Settings::Fm(f) => Device::Fm(Box::new(Fm::new(f, rate))),
             Settings::Wavetable(x) => Device::Wavetable(Box::new(Wavetable::new(x, rate))),
             Settings::Drift(x) => Device::Drift(Box::new(Drift::new(x, rate))),
+            Settings::Sampler(x) => Device::Simpler(Box::new(Simpler::new(x, rate))),
             Settings::Rack(r) => Device::Rack(Box::new(Rack::new(r, rate))),
             Settings::External(e) => Device::External(e.clone()),
         }

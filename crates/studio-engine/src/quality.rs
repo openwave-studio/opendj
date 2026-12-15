@@ -150,6 +150,13 @@ fn fill(s: &mut Settings) {
             x.sample = Some(test_sample());
             x.path = Some("test.wav".into());
         }
+        // Sampler: two zones on every key that take turns.
+        if let Settings::Sampler(x) = s {
+            for _ in 0..2 {
+                x.add_zone("test.wav".into(), test_sample());
+            }
+            x.round_robin = 1;
+        }
         return;
     };
     if !r.branches.is_empty() {
@@ -673,7 +680,7 @@ fn stolen_and_ended_notes_fade_instead_of_clicking() {
 /// frame at 48 kHz in a release build.
 fn instrument_budget(name: &str) -> f64 {
     match name {
-        "Simpler" => 250.0,
+        "Simpler" | "Sampler" => 250.0,
         // Three Simplers with Auto Filters, overlapping zones.
         "Instrument Rack" => 700.0,
         "Drum Rack" => 300.0,
@@ -692,8 +699,11 @@ fn instrument_bench() {
     println!("openDJ Studio instruments, 8 notes, 48 kHz stereo, ns per frame (budget)");
     let mut over = Vec::new();
     for (name, mut s) in instruments() {
-        if let Settings::Simpler(x) = &mut s {
+        if let Settings::Simpler(x) | Settings::Sampler(x) = &mut s {
             x.looping = true;
+            for z in x.zones.iter_mut() {
+                z.looping = true;
+            }
             x.filter = true;
             x.cutoff = 2_000.0;
         }
@@ -733,7 +743,7 @@ fn instrument_bench() {
 
 fn each_simpler(s: &mut Settings, f: &mut dyn FnMut(&mut crate::simpler::SimplerSettings)) {
     match s {
-        Settings::Simpler(x) => f(x),
+        Settings::Simpler(x) | Settings::Sampler(x) => f(x),
         Settings::Rack(r) => {
             for b in r.branches.iter_mut() {
                 for d in b.devices.iter_mut() {
