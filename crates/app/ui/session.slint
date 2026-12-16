@@ -542,9 +542,9 @@ component StripButton inherits Rectangle {
     if tip != "": TipWatch { hovered: ta.has-hover; pressed: ta.pressed; title: root.tip; }
 }
 
-// A send: a bar as wide as the strip, filled to the amount. Dragged
-// sideways from where it is (a touch never jumps it), double-tapped back
-// to none.
+// A send: a bar as wide as the strip, filled to the amount. A click
+// jumps it to that spot, a drag moves it sideways, a double-tap sets it
+// back to none.
 component SendBar inherits Rectangle {
     in property <string> label;
     in property <float> value;
@@ -582,6 +582,12 @@ component SendBar inherits Rectangle {
         pointer-event(e) => {
             if e.kind == PointerEventKind.down {
                 root.start-value = root.value;
+                // A click away from the fill's edge jumps it there.
+                let at = clamp(self.mouse-x / root.width, 0, 1);
+                if e.button == PointerEventButton.left && abs(at - root.value) * root.width > 4px {
+                    root.start-value = at;
+                    root.changed(at);
+                }
             }
         }
         moved => {
@@ -592,8 +598,8 @@ component SendBar inherits Rectangle {
 }
 
 // The pan, as Bitwig's: a bar with the centre marked and a mark in the
-// track's colour where it sits. Dragged sideways, double-tapped to the
-// centre.
+// track's colour where it sits. Clicked to jump, dragged sideways,
+// double-tapped to the centre.
 component PanBar inherits Rectangle {
     in property <float> value: 0.5;
     in property <string> text: "C";
@@ -632,6 +638,12 @@ component PanBar inherits Rectangle {
         pointer-event(e) => {
             if e.kind == PointerEventKind.down {
                 root.start-value = root.value;
+                // A click away from the mark jumps it there.
+                let at = clamp((self.mouse-x - 4px) / (root.width - 8px), 0, 1);
+                if e.button == PointerEventButton.left && abs(at - root.value) * (root.width - 8px) > 4px {
+                    root.start-value = at;
+                    root.changed(at);
+                }
             }
         }
         moved => {
@@ -660,8 +672,8 @@ component MeterBar inherits Rectangle {
 
 // Live's meter, the level bar (the fader) twice its width, and the dB
 // scale. The fader runs -inf..+6 dB with 0 dB at 60/66, as the meter's
-// scale does, so the bar's top reads on the same scale. Dragged up and
-// down from where it is, double-tapped to 0 dB.
+// scale does, so the bar's top reads on the same scale. Clicked to jump
+// to that level, dragged up and down, double-tapped to 0 dB.
 component LevelMeter inherits Rectangle {
     in property <float> left;
     in property <float> right;
@@ -706,6 +718,12 @@ component LevelMeter inherits Rectangle {
             pointer-event(e) => {
                 if e.kind == PointerEventKind.down {
                     root.start-value = root.volume;
+                    // A click away from the bar's top jumps it there.
+                    let at = clamp(1 - self.mouse-y / root.height, 0, 1);
+                    if e.button == PointerEventButton.left && abs(at - root.volume) * root.height > 4px {
+                        root.start-value = at;
+                        root.changed(at);
+                    }
                 }
             }
             moved => {
