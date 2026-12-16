@@ -137,6 +137,7 @@ mod shutdown;
 mod single_instance;
 mod skin_fonts;
 mod skin_icons;
+mod skin_picture;
 mod skins;
 mod sleep_timer;
 mod smooth;
@@ -938,6 +939,7 @@ fn run(graphics: Rc<graphics::Choice>) -> Result<(), Box<dyn std::error::Error>>
         skins::install();
         appearance::install(&app);
         skins::install_ui(&app);
+        skin_picture::install_ui(&app);
         links::install(&app);
         list_text::install(&app);
         let theme_app = app.as_weak();

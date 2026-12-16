@@ -33,8 +33,8 @@ pub use pack::{
     MAX_FONT, MAX_ZIP, SKIN_API, WAVEFORM_BANDS,
 };
 pub use pictures::{
-    Background, Fit, Logo, Where, LOGO_PLACES, MAX_BACKGROUND, MAX_BACKGROUND_SIZE, MAX_LOGO,
-    MAX_LOGO_SIZE, PANEL_SEE_THROUGH,
+    check_background, check_logo, Background, Fit, Logo, Where, LOGO_PLACES, MAX_BACKGROUND,
+    MAX_BACKGROUND_SIZE, MAX_LOGO, MAX_LOGO_SIZE, PANEL_SEE_THROUGH,
 };
 pub use style::{builtin_style, parse_style, resolve_style, STYLE_NAMES};
 pub use tweaks::{adjust, parse_tweaks, tweaks_text, value_text, Tweak, Tweaks, BUILTIN_ID};

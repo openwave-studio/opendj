@@ -273,6 +273,12 @@ Leave a file out and that control keeps its built-in look. Example
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><circle cx="50" cy="50" r="44" fill="#1a1f1c"/><circle cx="50" cy="50" r="30" fill="#232a26"/><rect x="46" y="10" width="8" height="34" rx="2" fill="#b8f24a"/></svg>
 ```
 
+## Background and logo
+
+- `[background]`: `image` (PNG/JPG in the skin, at most 3840x2160 and 8 MB), optional `[background.schemes]` mapping a scheme file's name (without `.toml`) to its own picture, `where` = decks | window | library, `fit` = fill | tile | center, `dim` and `blur` from 0 to 1 (defaults 0.35 and 0.2).
+- `[logo]`: `image` (SVG checked like icons, or PNG up to 1024 px), optional `image-light`, `show` = any of "jog", "deck-art". Never "top-bar" or "splash": those always show openDJ's logo. Never use openDJ's own logo files.
+- Keep text readable: validate warns when body text over the dimmed picture is under 4.5:1; raise `dim` rather than changing text colours.
+
 ## Fonts
 
 Put the font files in `fonts/` with their licence text, and name their

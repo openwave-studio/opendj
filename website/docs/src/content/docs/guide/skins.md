@@ -130,6 +130,14 @@ tokens.
   further from or nearer to mid grey.
 - **Tint** leans every color towards a hue, by **Tint amount**.
 
+**Background** and **Logo** work with any skin, openDJ's own look too:
+keep the skin's picture or logo, pick **Use my own…** for a file of yours
+(it stays where it is on your computer), or **None**. **Where** puts the
+picture behind the decks (the library shows it faintly), the whole window
+or the library; **Fit** fills, tiles or centres it; **Dim** and **Blur**
+calm it down. The logo shows in **Empty jogs** and **Empty decks** (the
+cover box); the top bar keeps openDJ's logo.
+
 Deck, cue and waveform colors only follow Brightness, so decks keep their
 colors. **Reset** clears them. The changes are kept per skin in
 `my-tweaks.toml` in the Skins folder, where any color can also be changed
@@ -280,6 +288,36 @@ are fitted into the space the built-in cap takes. The arcs round knobs,
 the jog's progress ring and the fader tracks stay, drawn in your scheme's
 colours. Leave a file out and that control keeps its built-in look. The
 same checks as icons apply.
+
+### Background and logo
+
+A skin can bring a picture for behind the decks and a logo for empty decks:
+
+```toml
+[background]
+image = "backgrounds/blossom.jpg"   # PNG or JPG, at most 3840x2160 and 8 MB
+where = "decks"                      # decks (default), window or library
+fit = "fill"                         # fill (default), tile or center
+dim = 0.35                           # 0 to 1: darker on dark schemes, lighter on light ones
+blur = 0.2                           # 0 to 1
+
+[background.schemes]                 # optional: a picture per scheme file
+sakura-night = "backgrounds/night.jpg"
+
+[logo]
+image = "logo/logo.svg"              # SVG, or PNG up to 1024 px
+image-light = "logo/logo-dark-ink.svg"  # optional, for light schemes
+show = ["jog", "deck-art"]           # empty jogs, empty cover boxes
+```
+
+Over the picture, panels and the deck header draw see-through, while the
+mixer and FX slots sit on near-solid plates and pads and buttons stay
+solid, so controls are easy to find; waveforms and overviews keep their
+dark background. The library shows the picture only faintly. Without a
+logo, empty jogs show openDJ's mark in dark grey. The top bar, the splash
+screen and About always show openDJ's own logo, and `opendj skin validate`
+refuses openDJ's logo files. It also warns when text over the dimmed
+picture would be under 4.5:1: raise `dim` or use a calmer picture.
 
 ### Fonts
 

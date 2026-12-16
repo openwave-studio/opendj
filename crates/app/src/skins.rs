@@ -541,11 +541,43 @@ pub fn active_assets(light: bool) -> Assets {
 
 /// The skin in use's logo for Dark or Light (SVG or PNG bytes) and the
 /// places it shows ("jog", "deck-art").
-pub fn active_logo(light: bool) -> Option<(Vec<u8>, Vec<String>)> {
+pub fn skin_logo(light: bool) -> Option<(Vec<u8>, Vec<String>)> {
     with_active(light, |k| {
         let logo = k.logo.as_ref()?;
         let (_, bytes) = logo.for_side(light)?;
         Some((bytes.to_vec(), logo.show.clone()))
+    })
+    .flatten()
+}
+
+/// The scheme in use for Dark or Light, by name (the previewed skin's
+/// first one for that side while previewing).
+fn active_scheme_name(light: bool) -> Option<String> {
+    let previewed = STATE.with_borrow(|s| {
+        let k = s.preview.as_ref()?;
+        k.schemes
+            .iter()
+            .find(|sc| sc.light == light)
+            .map(|sc| sc.name.clone())
+    });
+    previewed.or_else(|| saved(slot_for(light)).flatten().map(|(_, s)| s))
+}
+
+/// The skin in use's background for Dark or Light: the picture for the
+/// scheme showing, and how it is placed.
+pub fn skin_background(light: bool) -> Option<crate::skin_picture::Wanted> {
+    let scheme = active_scheme_name(light).unwrap_or_default();
+    with_active(light, |k| {
+        let b = k.background.as_ref()?;
+        let (path, bytes) = b.for_scheme(&scheme)?;
+        Some(crate::skin_picture::Wanted {
+            key: format!("{}/{path}", k.id),
+            bytes: bytes.to_vec(),
+            place: b.place,
+            fit: b.fit,
+            dim: b.dim,
+            blur: b.blur,
+        })
     })
     .flatten()
 }
@@ -952,6 +984,7 @@ fn refresh_tweaks_ui(app: &AppWindow) {
     ui.set_tint_hue(t.tint_hue / 360.0);
     ui.set_tint_amount(t.tint_amount);
     ui.set_tweak_values(strings(labels));
+    crate::skin_picture::refresh_ui(app);
 }
 
 /// The section Settings' My tweaks edits.

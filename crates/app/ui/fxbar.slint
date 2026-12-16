@@ -8,6 +8,7 @@
 // is a cell of two rows; in 4-Deck each deck's three are stacked in
 // one-line rows. The controls carry no labels: each names itself in a
 // tooltip. The FX button in the top bar shows and hides the bar.
+import { SkinPicture } from "skin_picture.slint";
 import { Theme } from "theme.slint";
 import { TourMark } from "tourmark.slint";
 import { ControlButton, Controls, PickupDot, PickupGhost, TipWatch } from "controls.slint";
@@ -615,7 +616,10 @@ component FxCell inherits Rectangle {
     in property <int> slot;
     in property <color> tint;
     property <string> fx: "[EffectRack1_EffectUnit" + (unit + 1) + "_Effect" + (slot + 1) + "]";
-    background: Theme.panel;
+    // A near-solid plate over a skin's picture.
+    background: SkinPicture.plate;
+    border-width: SkinPicture.plate-edge-width;
+    border-color: SkinPicture.plate-edge;
     horizontal-stretch: 1;
     min-width: 0px;
     preferred-width: 0px;
@@ -763,7 +767,7 @@ component BeatFxSection inherits Rectangle {
     // from them, and in 2-Deck the BEAT FX tab sits across the hairline
     // over the bar.
     property <length> edge: four ? 2px : -1px;
-    background: Theme.panel;
+    background: SkinPicture.plate;
     width: 254px;
     VerticalLayout {
         alignment: center;
