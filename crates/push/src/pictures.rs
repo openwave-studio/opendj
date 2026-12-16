@@ -7,9 +7,11 @@
 //! and for plug-ins that use those names alike. Drawn on the CPU into an
 //! RGB strip the screen shows as an image.
 
-/// The strip's size: the screen's width, over the compact knobs.
+/// The strip's size: the screen's width, over the compact knobs; its
+/// height with the dense type, and under larger text.
 pub const W: usize = 960;
-pub const H: usize = 56;
+pub const H: usize = 72;
+pub const H_LARGE: usize = 56;
 const COL: usize = 120;
 
 /// One knob as the picture needs it.
@@ -98,16 +100,16 @@ pub fn any(knobs: &[Knob]) -> bool {
 
 /// Draws the page's pictures in `rgb` (the track's colour); None when its
 /// knobs make none.
-pub fn draw(knobs: &[Knob], rgb: u32) -> Option<Vec<u8>> {
+pub fn draw(knobs: &[Knob], rgb: u32, h: usize) -> Option<Vec<u8>> {
     let pics = pictures(knobs);
     if pics.is_empty() {
         return None;
     }
-    let mut px = Canvas::new();
+    let mut px = Canvas::new(h);
     let color = [(rgb >> 16) as u8, (rgb >> 8) as u8, rgb as u8];
     for (p, lo, hi) in pics {
         let (x0, x1) = (lo * COL + 6, (hi + 1) * COL - 6);
-        px.fill(x0, x1, 0, H, [0x13, 0x15, 0x17]);
+        px.fill(x0, x1, 0, h, [0x13, 0x15, 0x17]);
         match p {
             Picture::Filter { cutoff, resonance } => px.filter(x0, x1, cutoff, resonance, color),
             Picture::Envelope {
@@ -123,26 +125,27 @@ pub fn draw(knobs: &[Knob], rgb: u32) -> Option<Vec<u8>> {
 
 struct Canvas {
     pixels: Vec<u8>,
+    h: usize,
 }
 
 impl Canvas {
-    fn new() -> Canvas {
-        let mut pixels = vec![0u8; W * H * 3];
+    fn new(h: usize) -> Canvas {
+        let mut pixels = vec![0u8; W * h * 3];
         for (i, b) in pixels.iter_mut().enumerate() {
             *b = [0x0b, 0x0c, 0x0d][i % 3];
         }
-        Canvas { pixels }
+        Canvas { pixels, h }
     }
 
     fn put(&mut self, x: usize, y: usize, c: [u8; 3]) {
-        if x < W && y < H {
+        if x < W && y < self.h {
             let i = (y * W + x) * 3;
             self.pixels[i..i + 3].copy_from_slice(&c);
         }
     }
 
     fn fill(&mut self, x0: usize, x1: usize, y0: usize, y1: usize, c: [u8; 3]) {
-        for y in y0..y1.min(H) {
+        for y in y0..y1.min(self.h) {
             for x in x0..x1.min(W) {
                 self.put(x, y, c);
             }
@@ -154,12 +157,12 @@ impl Canvas {
     fn curve(&mut self, x0: usize, ys: &[f32], c: [u8; 3]) {
         let shade = c.map(|v| (v as f32 * 0.22 + 0x13 as f32 * 0.78) as u8);
         let top = 4.0;
-        let bottom = (H - 4) as f32;
+        let bottom = (self.h - 4) as f32;
         let mut last: Option<usize> = None;
         for (i, &y) in ys.iter().enumerate() {
             let y = (top + y.clamp(0.0, 1.0) * (bottom - top)).round() as usize;
             let x = x0 + i;
-            for yy in y..H - 4 {
+            for yy in y..self.h - 4 {
                 self.put(x, yy, shade);
             }
             let (a, b) = match last {
@@ -192,7 +195,7 @@ impl Canvas {
         self.curve(x0, &ys, c);
         // The cutoff's place.
         let x = x0 + (cutoff * w) as usize;
-        for y in (4..H - 4).step_by(4) {
+        for y in (4..self.h - 4).step_by(4) {
             self.put(x, y, c.map(|v| v / 2));
         }
     }
@@ -250,7 +253,7 @@ mod tests {
         assert_eq!(p.len(), 2);
         assert!(matches!(p[0], (Picture::Filter { .. }, 0, 1)));
         assert!(matches!(p[1], (Picture::Envelope { .. }, 4, 7)));
-        let px = draw(&k, 0x4fc3f7).expect("pictures");
+        let px = draw(&k, 0x4fc3f7, H).expect("pictures");
         assert_eq!(px.len(), W * H * 3);
     }
 

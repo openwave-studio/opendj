@@ -129,6 +129,7 @@ fn main() {
     c.launch_scene(3);
     c.launch(loop_track, 0);
     let mut renderer = display::Renderer::new().expect("off-screen renderer");
+
     // Deck 1 plays a track 64 beats in.
     let loaded: opendj_engine::LoadedTracks = Default::default();
     loaded.write().unwrap()[0] = Some(Arc::new(deck_track()));
@@ -148,6 +149,8 @@ fn main() {
         instruments,
     });
     let mut surface = Surface::new();
+    // `large`: Push 2's stock-sized type in place of the dense default.
+    surface.larger_text = std::env::args().nth(2).as_deref() == Some("large");
     let mut out = vec![[0.0; 2]; 800];
     let mut frames = Vec::new();
     let mut times = Vec::new();

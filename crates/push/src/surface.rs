@@ -62,6 +62,7 @@ pub const NOTE: u8 = 50;
 pub const DEVICE: u8 = 110;
 pub const MIX: u8 = 112;
 pub const CLIP: u8 = 113;
+pub const SETUP: u8 = 30;
 pub const PAGE_LEFT: u8 = 62;
 pub const PAGE_RIGHT: u8 = 63;
 pub const LEFT: u8 = 44;
@@ -271,6 +272,9 @@ pub struct Surface {
     fixed_bars: u32,
     /// Clip mode's zoom, scroll and view.
     pub clip: crate::wave::ClipView,
+    /// The screen's larger text (Setup toggles it): stock-sized type in
+    /// place of the dense default.
+    pub larger_text: bool,
     /// Whether there are DJ decks to show over the Session (openDJ, not
     /// Studio).
     pub has_decks: bool,
@@ -314,6 +318,7 @@ impl Surface {
             dup_used: false,
             fixed_bars: 1,
             clip: crate::wave::ClipView::default(),
+            larger_text: false,
             has_decks: false,
         }
     }
@@ -588,6 +593,8 @@ impl Surface {
                 }
             }
             DEVICE => self.mode = Mode::Device,
+            // Setup: larger text on the screen, or back to dense.
+            SETUP => self.larger_text = !self.larger_text,
             // Clip: the large waveform; again, split with the scope; again,
             // the scope alone; again, back.
             CLIP => {
@@ -877,6 +884,7 @@ impl Surface {
         v.push((ACCENT, white(self.accent)));
         v.push((MIX, white(matches!(self.mode, Mode::Mix(_)))));
         v.push((CLIP, white(self.mode == Mode::Clip)));
+        v.push((SETUP, white(self.larger_text)));
         v.push((SHIFT, white(self.shift)));
         let pages = matches!(self.mode, Mode::Mix(_) | Mode::Device);
         for cc in [PAGE_LEFT, PAGE_RIGHT] {

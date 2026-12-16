@@ -21,7 +21,7 @@ use super::surface::{Mode, Surface, View, RESOLUTIONS};
 use crate::control::{fader_gain, fader_text, pan_text, Controls, Mix};
 use crate::sound::PARAMS;
 use crate::{pictures, wave};
-use crate::{PushKnob, PushMenu, PushScreen, PushTrack};
+use crate::{PushKnob, PushMenu, PushScreen, PushTheme, PushTrack};
 
 pub const WIDTH: usize = 960;
 pub const HEIGHT: usize = 160;
@@ -227,6 +227,28 @@ impl Meters {
 }
 
 impl Renderer {
+    /// Smaller, heavier type, leaving the pictures more room (the
+    /// default); off, larger text as on Push 2's own screens.
+    pub fn set_dense(&mut self, on: bool) {
+        self.ui.global::<PushTheme>().set_dense(on);
+        self.waves
+            .set_height(if on { wave::H } else { wave::H_LARGE });
+        self.last_picture = None;
+    }
+
+    fn dense(&self) -> bool {
+        self.ui.global::<PushTheme>().get_dense()
+    }
+
+    /// The device pictures' height for the type in use.
+    fn picture_h(&self) -> usize {
+        if self.dense() {
+            pictures::H
+        } else {
+            pictures::H_LARGE
+        }
+    }
+
     pub fn new() -> Result<Renderer, String> {
         let window = window()?;
         let ui = PushScreen::new().map_err(|e| e.to_string())?;
@@ -259,6 +281,17 @@ impl Renderer {
 
     /// Copies the studio's state into the screen.
     pub fn update(&mut self, c: &Controls, surface: &Surface) {
+        if surface.larger_text == self.dense() {
+            self.set_dense(!surface.larger_text);
+            let what = if surface.larger_text {
+                "Larger text"
+            } else {
+                "Dense text"
+            };
+            self.ui.set_toast(what.into());
+            self.ui.set_toast_visible(true);
+            self.toast_until = Some(Instant::now() + Duration::from_millis(900));
+        }
         let m = &c.monitor;
         self.meters.update(m, c.tracks().len());
         let meters = &self.meters;
@@ -459,14 +492,14 @@ impl Renderer {
                             value: k.value,
                         })
                         .collect();
-                    pictures::draw(&names, c.tracks()[selected].color)
+                    pictures::draw(&names, c.tracks()[selected].color, self.picture_h())
                 })
                 .flatten();
         self.ui.set_compact(picture.is_some());
         if let Some(px) = picture {
             if self.last_picture.as_deref() != Some(px.as_slice()) {
-                let mut buf =
-                    SharedPixelBuffer::<Rgb8Pixel>::new(pictures::W as u32, pictures::H as u32);
+                let h = (px.len() / (pictures::W * 3)) as u32;
+                let mut buf = SharedPixelBuffer::<Rgb8Pixel>::new(pictures::W as u32, h);
                 buf.make_mut_bytes().copy_from_slice(&px);
                 self.ui.set_picture(Image::from_rgb8(buf));
                 self.last_picture = Some(px);
@@ -573,7 +606,8 @@ impl Renderer {
             if let (Some(d), Some(decks)) = (surface.clip.deck, self.decks.as_ref()) {
                 self.waves.deck_lane(&surface.clip, d, decks);
             }
-            let mut buf = SharedPixelBuffer::<Rgb8Pixel>::new(wave::W as u32, wave::H as u32);
+            let mut buf =
+                SharedPixelBuffer::<Rgb8Pixel>::new(wave::W as u32, self.waves.height() as u32);
             buf.make_mut_bytes().copy_from_slice(self.waves.rgb());
             self.ui.set_wave(Image::from_rgb8(buf));
             self.ui.set_wave_hint(self.waves.hint.as_str().into());

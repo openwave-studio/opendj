@@ -23,11 +23,11 @@ use crate::engine::SlotState;
 /// The strip's size: the screen's width, between the heading and the
 /// track tabs.
 pub const W: usize = 960;
-pub const H: usize = 102;
+pub const H: usize = 114;
+/// Its height under larger text.
+pub const H_LARGE: usize = 102;
 /// openDJ's DJ decks Clip mode can show over the Session.
 pub const DECKS: usize = 4;
-/// A deck lane's height, on top; the Session's strip shrinks under it.
-const LANE: usize = H / 2;
 
 /// The clip overview strip's height, along the bottom.
 const OVERVIEW: usize = 12;
@@ -215,6 +215,8 @@ pub struct Waves {
     /// The height the waveform uses (less the overview strip under an
     /// audio clip).
     area: usize,
+    /// The strip's height: [`H`], or less under larger text.
+    h: usize,
     /// The set's tempo at the last draw.
     tempo: f64,
     /// A deck instrument's lane: its waveform columns, newest last; the
@@ -236,6 +238,7 @@ impl Waves {
     pub fn new() -> Waves {
         Waves {
             pixels: vec![0; W * H * 3],
+            h: H,
             peaks: None,
             live: VecDeque::with_capacity(W),
             live_track: None,
@@ -256,7 +259,26 @@ impl Waves {
         }
     }
 
-    /// The strip as 8-bit RGB, `W` x `H`.
+    /// The strip's height.
+    pub fn height(&self) -> usize {
+        self.h
+    }
+
+    /// Changes the strip's height (larger text leaves it less room).
+    pub fn set_height(&mut self, h: usize) {
+        if h != self.h {
+            self.h = h;
+            self.pixels = vec![0; W * h * 3];
+            self.area = h;
+        }
+    }
+
+    /// The deck lane's height: the top half.
+    fn lane(&self) -> usize {
+        self.h / 2
+    }
+
+    /// The strip as 8-bit RGB, `W` x [`Waves::height`].
     pub fn rgb(&self) -> &[u8] {
         &self.pixels
     }
@@ -292,7 +314,7 @@ impl Waves {
         self.clear();
         self.hint.clear();
         self.deck_title.clear();
-        self.area = H;
+        self.area = self.h;
         match view.style {
             Style::Scope => self.draw_scope(view, rgb, 0, W),
             Style::Wave | Style::Split => {
@@ -331,8 +353,8 @@ impl Waves {
     pub fn deck_lane(&mut self, view: &ClipView, deck: usize, decks: &crate::Decks) {
         let started = Instant::now();
         self.squeeze_down();
-        self.rect(0, W, 0, LANE, BG);
-        self.rect(0, W, LANE - 1, 1, GRID_BEAT);
+        self.rect(0, W, 0, self.lane(), BG);
+        self.rect(0, W, self.lane() - 1, 1, GRID_BEAT);
         let instrument = decks
             .instruments
             .read()
@@ -373,9 +395,9 @@ impl Waves {
             }
             let beat = b.floor() as i64;
             if beat.rem_euclid(4) == 0 {
-                self.vline(x, 0, LANE - 1, GRID_BAR);
+                self.vline(x, 0, self.lane() - 1, GRID_BAR);
             } else if bpp * (W as f64) <= 32.0 {
-                self.vline(x, 0, LANE - 1, GRID_BEAT);
+                self.vline(x, 0, self.lane() - 1, GRID_BEAT);
             }
         }
         // One slice of the track per column, on a fixed grid of beats
@@ -385,8 +407,8 @@ impl Waves {
         let first = ((beat_now + rel(0.0)) / bpp).floor();
         let len = t.duration.max(0.0);
         if !t.waveform.is_empty() {
-            let half = (LANE / 2) as f32 - 2.0;
-            let mid = LANE / 2;
+            let half = (self.lane() / 2) as f32 - 2.0;
+            let mid = self.lane() / 2;
             for x in 0..W {
                 let beat = (first + x as f64) * bpp;
                 let (sa, sb) = (seconds_at(beat), seconds_at(beat + bpp));
@@ -407,8 +429,8 @@ impl Waves {
                 self.vline(x, mid - r.min(mid), mid + r + 1, rgb);
             }
         }
-        self.vline(PLAYHEAD - 1, 0, LANE - 1, PLAYHEAD_RGB);
-        self.vline(PLAYHEAD, 0, LANE - 1, PLAYHEAD_RGB);
+        self.vline(PLAYHEAD - 1, 0, self.lane() - 1, PLAYHEAD_RGB);
+        self.vline(PLAYHEAD, 0, self.lane() - 1, PLAYHEAD_RGB);
         self.draw_time += started.elapsed();
     }
 
@@ -449,8 +471,8 @@ impl Waves {
             self.inst_pending.clear();
         }
         let rgb = LOOP_MARK;
-        let half = (LANE / 2) as f32 - 2.0;
-        let mid = LANE / 2;
+        let half = (self.lane() / 2) as f32 - 2.0;
+        let mid = self.lane() / 2;
         let n = self.inst_cols.len();
         let cols: Vec<[f32; 2]> = self.inst_cols.iter().copied().collect();
         for (i, [peak, rms]) in cols.into_iter().enumerate() {
@@ -464,28 +486,29 @@ impl Waves {
         let held = inst.view.held();
         for note in (0..128u32).filter(|n| held >> n & 1 == 1) {
             let k = (note.clamp(24, 108) - 24) as usize;
-            let y = (LANE - 6) - k * (LANE - 10) / 84;
+            let y = (self.lane() - 6) - k * (self.lane() - 10) / 84;
             self.rect(PLAYHEAD - 16, PLAYHEAD - 2, y, 3, PLAYHEAD_RGB);
         }
         // Its scope after the playhead.
         let span = SCOPE_ZOOMS[view.scope_zoom];
-        self.rect(PLAYHEAD + 1, W, 0, LANE - 1, BG);
-        self.scope_lines(&wave, span, (PLAYHEAD + 2, W), (0, LANE - 1), rgb);
-        self.vline(PLAYHEAD - 1, 0, LANE - 1, PLAYHEAD_RGB);
-        self.vline(PLAYHEAD, 0, LANE - 1, PLAYHEAD_RGB);
+        self.rect(PLAYHEAD + 1, W, 0, self.lane() - 1, BG);
+        self.scope_lines(&wave, span, (PLAYHEAD + 2, W), (0, self.lane() - 1), rgb);
+        self.vline(PLAYHEAD - 1, 0, self.lane() - 1, PLAYHEAD_RGB);
+        self.vline(PLAYHEAD, 0, self.lane() - 1, PLAYHEAD_RGB);
     }
 
     /// The Session's strip, halved in height, into the lower half (rows
     /// averaged in pairs).
     fn squeeze_down(&mut self) {
         let row = W * 3;
-        let rows = H - LANE;
+        let lane = self.lane();
+        let rows = self.h - lane;
         // Bottom up, so no row is written before it is read.
         for y in (0..rows).rev() {
-            let (a, b) = (2 * y, (2 * y + 1).min(H - 1));
+            let (a, b) = (2 * y, (2 * y + 1).min(self.h - 1));
             for i in 0..row {
                 let v = (self.pixels[a * row + i] as u16 + self.pixels[b * row + i] as u16) / 2;
-                self.pixels[(LANE + y) * row + i] = v as u8;
+                self.pixels[(lane + y) * row + i] = v as u8;
             }
         }
     }
@@ -569,7 +592,7 @@ impl Waves {
         let tempo = c.monitor.tempo().max(1.0);
         let bpp = view.beats_per_px();
         let beats = beats.max(1e-6);
-        self.area = H - OVERVIEW - 2;
+        self.area = self.h - OVERVIEW - 2;
         // The set's beat at the playhead, for the grid.
         let now = c.monitor.beat();
         let rel = |x: usize| (x as f64 - PLAYHEAD as f64) * bpp + view.offset;
@@ -662,7 +685,8 @@ impl Waves {
                         if x0 >= W as f64 {
                             continue;
                         }
-                        let y = 8.0 + (1.0 - (note.pitch - min) as f64 / span) * (H as f64 - 20.0);
+                        let y =
+                            8.0 + (1.0 - (note.pitch - min) as f64 / span) * (self.h as f64 - 20.0);
                         self.rect(x0 as usize, x1.min(W as f64) as usize, y as usize, 4, dim);
                     }
                 }
@@ -746,9 +770,9 @@ impl Waves {
                 } else {
                     GRID_BAR
                 };
-                self.vline(x, 0, H, color);
+                self.vline(x, 0, self.h, color);
             } else if beats_shown <= 32.0 {
-                self.vline(x, 0, H, GRID_BEAT);
+                self.vline(x, 0, self.h, GRID_BEAT);
             }
         }
     }
@@ -776,7 +800,7 @@ impl Waves {
         span: f64,
         at: f64,
     ) {
-        let y0 = H - OVERVIEW;
+        let y0 = self.h - OVERVIEW;
         self.rect(0, W, y0, OVERVIEW, [0x08, 0x09, 0x0a]);
         let mid = y0 + OVERVIEW / 2;
         let half = (OVERVIEW / 2 - 1) as f32;
@@ -791,23 +815,23 @@ impl Waves {
         for (a, b) in [(x0, (x0 + w).min(W)), (0, (x0 + w).saturating_sub(W))] {
             if b > a {
                 self.rect(a, b, y0, 1, white);
-                self.rect(a, b, H - 1, 1, white);
-                self.vline(a, y0, H, white);
-                self.vline(b - 1, y0, H, white);
+                self.rect(a, b, self.h - 1, 1, white);
+                self.vline(a, y0, self.h, white);
+                self.vline(b - 1, y0, self.h, white);
             }
         }
         let px = ((at * W as f64) as usize).min(W - 1);
-        self.vline(px, y0, H, white);
+        self.vline(px, y0, self.h, white);
     }
 
     fn playhead(&mut self) {
-        self.vline(PLAYHEAD - 1, 0, H, PLAYHEAD_RGB);
-        self.vline(PLAYHEAD, 0, H, PLAYHEAD_RGB);
+        self.vline(PLAYHEAD - 1, 0, self.h, PLAYHEAD_RGB);
+        self.vline(PLAYHEAD, 0, self.h, PLAYHEAD_RGB);
     }
 
     fn dashed(&mut self, x: usize, rgb: [u8; 3]) {
-        for y in (0..H).step_by(6) {
-            self.vline(x, y, (y + 3).min(H), rgb);
+        for y in (0..self.h).step_by(6) {
+            self.vline(x, y, (y + 3).min(self.h), rgb);
         }
     }
 
@@ -815,7 +839,7 @@ impl Waves {
         if x >= W {
             return;
         }
-        for y in y0..y1.min(H) {
+        for y in y0..y1.min(self.h) {
             let i = (y * W + x) * 3;
             self.pixels[i..i + 3].copy_from_slice(&rgb);
         }
@@ -993,6 +1017,23 @@ mod tests {
     }
 
     #[test]
+    fn setup_switches_to_larger_text_and_back() {
+        let (_s, c, _) = with_loop();
+        let mut s = Surface::new();
+        assert!(!s.larger_text, "dense by default");
+        s.input(&[0xB0, crate::surface::SETUP, 127], &c);
+        assert!(s.larger_text);
+        s.input(&[0xB0, crate::surface::SETUP, 127], &c);
+        assert!(!s.larger_text);
+        // The strip follows: less height under larger text.
+        let mut w = Waves::new();
+        assert_eq!(w.height(), H);
+        w.set_height(H_LARGE);
+        w.draw(&c, &ClipView::default());
+        assert_eq!(w.rgb().len(), W * H_LARGE * 3);
+    }
+
+    #[test]
     fn drawing_the_strip_is_quick() {
         let (mut s, c, t) = with_loop();
         c.select_track(t);
@@ -1014,6 +1055,8 @@ mod tests {
 
 #[cfg(test)]
 mod deck_tests {
+    /// A deck lane's height at the default height.
+    const LANE: usize = H / 2;
     use super::*;
     use crate::surface::{Mode, Surface, CLIP, UPPER_FIRST};
 
