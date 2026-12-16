@@ -104,12 +104,19 @@ The menu at the top left of the window switches layouts:
   (**PADS** shows or hides it, **JOG** adds a jog to each deck). It is off
   at first: switch it on with the layout menu's pencil.
 - **4-Deck** shows four decks side by side, in the order 3, 1, 2, 4, as djay Pro
-  does. Each deck is a strip with its own EQ, filter, gain and channel fader,
-  PLAY and CUE, loop, pads and effects. A bar under the strips holds each
-  deck's crossfader side, **SYNC** and tempo, either side of the crossfader;
-  click a deck's tempo there for key lock, quantize and a tempo reset. With
-  **WAVEFORMS** lit in the top bar, the four large waveforms are stacked above
-  the decks in the same order.
+  does. Each deck is a strip: a header with the cover, the time and the key
+  over the overview (hover the cover for the deck's number), then its
+  channel: **GAIN**, **HIGH**, **MID**, **LOW** and **FILTER** over a bar with
+  PLAY, CUE, the headphone cue, the auto loop and Instrumental | Acapella, and
+  the level fader beside them. Right-click HIGH, MID or LOW to switch the
+  knobs between EQ, Stems and Sculpt. A bar under the strips holds each
+  deck's **SYNC**, BPM and tempo, with a thin tempo fader, on its strip's
+  outer side, and the crossfader in the middle: the chips at its ends show
+  which decks are on each side, and a right-click switches it off and on or
+  moves a deck to the other side. Click a deck's tempo for key lock,
+  quantize, a tempo reset and the fader's range. The pads come next, under
+  each strip. With **WAVEFORMS** lit in the top bar, the four large waveforms
+  are stacked above the decks in the same order.
   A [Groove Box](groove-box.md) deck shows its step grid only in 2-Deck.
 - **Prep** shows deck 1 alone, for getting tracks ready (see [Prep](#prep)).
 

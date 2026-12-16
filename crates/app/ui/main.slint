@@ -41,7 +41,7 @@ import { TasksUi, TasksRing } from "tasks.slint";
 import { LiveBar } from "live_bar.slint";
 export { TasksUi, TaskRow, TaskWaiting } from "tasks.slint";
 import { NowPlayingUi } from "nowplaying.slint";
-import { DeckStrip, FourDeckBar } from "fourdeck.slint";
+import { DeckStrip, FourDeckBar, StripPads } from "fourdeck.slint";
 import { LiteDeck, LiteMixer, LiteUi, PadBarHalf } from "lite.slint";
 import { FxBar } from "fxbar.slint";
 import { FxDisplay, FxDisplayPanel } from "plugin_display.slint";
@@ -215,7 +215,7 @@ export component AppWindow inherits Window {
     // decks, the FX bar and the footer, with the lines between.
     property <length> deck-rows: layout == 0 ? LiteUi.deck-height + 1px + LiteUi.bar-height
         : lite ? lite-row + (PadsUi.visible ? 1px + LiteUi.bar-height : 0px)
-        : four ? (four-pads ? 330px : 247px) + 1px + 48px
+        : four ? four-rows
         : prep ? 280px : 0px;
     // The FX bar's row: two rows of effects in 2-Deck.
     property <length> fx-bar-height: four ? 96px : 72px;
@@ -235,12 +235,17 @@ export component AppWindow inherits Window {
     // strips or keys fill it.
     property <bool> four-live: (!decks[0].loaded && InstrumentsUi.live(0) > 0) || (!decks[1].loaded && InstrumentsUi.live(1) > 0)
         || (!decks[2].loaded && InstrumentsUi.live(2) > 0) || (!decks[3].loaded && InstrumentsUi.live(3) > 0);
-    property <bool> pads-short: four && PadsUi.visible && !four-live && fold-room < 379px + (fx-bar-visible ? fx-row : 0px);
+    property <bool> pads-short: four && PadsUi.visible && !four-live && fold-room < four-top + 1px + 32px + 1px + four-pads-h + (fx-bar-visible ? fx-row : 0px);
     changed pads-short => { if !pads-short { pads-unfold = false; } }
     property <bool> pads-unfold;
     property <bool> pads-folded: pads-short && !pads-unfold;
     property <bool> four-pads: PadsUi.visible && !pads-folded;
-    property <length> deck-room: four ? (four-pads ? 330px : 247px) + 1px + 48px : deck-rows;
+    // 4-Deck: the strips (header and channel), the crossfader bar, then the
+    // pads (or a live deck's strip) while shown.
+    property <length> four-top: 207px;
+    property <length> four-pads-h: 96px;
+    property <length> four-rows: four-top + 1px + 32px + (four-pads || four-live ? 1px + four-pads-h : 0px);
+    property <length> deck-room: four ? four-rows : deck-rows;
     property <bool> fx-short: fx-bar-visible && !prep && !player && !library-expanded && fold-room < deck-room + fx-row;
     changed fx-short => { if !fx-short { fx-unfold = false; } }
     property <bool> fx-unfold;
@@ -1072,17 +1077,33 @@ export component AppWindow inherits Window {
                             }
                         }
 
-                        // 4-Deck: four strips, decks 3, 1, 2 and 4, then the bar with the
-                        // crossfader. Folded away, like the 2-Deck Basic row, in the other
-                        // layouts.
+                        // 4-Deck: four strips, decks 3, 1, 2 and 4, the bar with their
+                        // tempo and the crossfader, then their pads. Folded away, like
+                        // the 2-Deck Basic row, in the other layouts.
                         HorizontalLayout {
                             spacing: 1px;
-                            height: four ? (four-pads ? 330px : 247px) : 0px;
+                            height: four ? four-top : 0px;
                             visible: four;
-                            DeckStrip { deck: 2; info: decks[2]; overview: overview-3; pads-shown: four-pads; horizontal-stretch: 1; min-width: 270px; preferred-width: 270px; }
-                            strip-1 := DeckStrip { deck: 0; info: decks[0]; overview: overview-1; pads-shown: four-pads; horizontal-stretch: 1; min-width: 270px; preferred-width: 270px; }
-                            DeckStrip { deck: 1; info: decks[1]; overview: overview-2; pads-shown: four-pads; horizontal-stretch: 1; min-width: 270px; preferred-width: 270px; }
-                            DeckStrip { deck: 3; info: decks[3]; overview: overview-4; pads-shown: four-pads; horizontal-stretch: 1; min-width: 270px; preferred-width: 270px; }
+                            DeckStrip { deck: 2; info: decks[2]; overview: overview-3; horizontal-stretch: 1; min-width: 270px; preferred-width: 270px; }
+                            strip-1 := DeckStrip { deck: 0; info: decks[0]; overview: overview-1; horizontal-stretch: 1; min-width: 270px; preferred-width: 270px; }
+                            DeckStrip { deck: 1; info: decks[1]; overview: overview-2; horizontal-stretch: 1; min-width: 270px; preferred-width: 270px; }
+                            DeckStrip { deck: 3; info: decks[3]; overview: overview-4; horizontal-stretch: 1; min-width: 270px; preferred-width: 270px; }
+                        }
+                        Rectangle { height: four ? 1px : 0px; }
+                        FourDeckBar {
+                            decks: decks;
+                            height: four ? 32px : 0px;
+                            visible: four;
+                        }
+                        Rectangle { height: four && (four-pads || four-live) ? 1px : 0px; }
+                        HorizontalLayout {
+                            spacing: 1px;
+                            height: four && (four-pads || four-live) ? four-pads-h : 0px;
+                            visible: four && (four-pads || four-live);
+                            StripPads { deck: 2; info: decks[2]; horizontal-stretch: 1; min-width: 270px; preferred-width: 270px; }
+                            StripPads { deck: 0; info: decks[0]; horizontal-stretch: 1; min-width: 270px; preferred-width: 270px; }
+                            StripPads { deck: 1; info: decks[1]; horizontal-stretch: 1; min-width: 270px; preferred-width: 270px; }
+                            StripPads { deck: 3; info: decks[3]; horizontal-stretch: 1; min-width: 270px; preferred-width: 270px; }
                         }
 
                         // Over the expanded library: the deck headers either side of
@@ -1105,12 +1126,6 @@ export component AppWindow inherits Window {
                             visible: prep;
                         }
 
-                        Rectangle { height: four ? 1px : 0px; }
-                        FourDeckBar {
-                            decks: decks;
-                            height: four ? 48px : 0px;
-                            visible: four;
-                        }
                     }
 
                     Rectangle { height: !player ? 1px : 0px; }
