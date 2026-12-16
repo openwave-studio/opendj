@@ -154,7 +154,8 @@ export component DeckStrip inherits Rectangle {
             if !external: HorizontalLayout {
                 x: 2px;
                 y: 4px;
-                width: bar.width - 4px;
+                // Clear of the meter over the bar's end.
+                width: bar.width - 38px;
                 height: parent.height - bar-h - 6px;
                 Rectangle {
                     horizontal-stretch: 1;
@@ -516,7 +517,7 @@ export component FourDeckBar inherits Rectangle {
     height: 32px;
     DeckBarSection { x: 6px; width: outer-w; height: root.height; deck: 2; info: decks[2]; }
     DeckBarSection { x: strip + 1px + 6px; width: inner-w; height: root.height; deck: 0; info: decks[0]; }
-    DeckBarSection { x: root.width - strip * 2 - 2px - 6px - inner-w; width: inner-w; height: root.height; deck: 1; info: decks[1]; }
+    DeckBarSection { x: strip * 3 + 2px - 6px - inner-w; width: inner-w; height: root.height; deck: 1; info: decks[1]; }
     DeckBarSection { x: root.width - 6px - outer-w; width: outer-w; height: root.height; deck: 3; info: decks[3]; }
     if external: Text { x: (root.width - self.preferred-width) / 2; height: root.height; text: "EXTERNAL MIXER"; color: Theme.text-dim; font-size: 10px; font-weight: 600; letter-spacing: 0.5px; vertical-alignment: center; }
     if !external: FourCrossfader { x: (root.width - xf-w) / 2; width: xf-w; height: root.height; }
