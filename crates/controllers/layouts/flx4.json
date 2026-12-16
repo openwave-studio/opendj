@@ -1,6 +1,6 @@
 {
  "file": "Pioneer-DDJ-FLX4.opendj-mapping",
- "also": ["Pioneer-DDJ-FLX4-Lite.midi.xml", "Pioneer-DDJ-FLX4-Stems.opendj-mapping"],
+ "also": ["Pioneer-DDJ-FLX4-Lite.opendj-mapping", "Pioneer-DDJ-FLX4-Stems.opendj-mapping"],
  "width": 1600,
  "height": 925,
  "panels": [[0, 0, 1600, 925, 40], [542, 0, 514, 925, 0]],

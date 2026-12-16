@@ -99,6 +99,11 @@ first build takes a while (Skia and the engine). On the iPad, allow the
 developer in **Settings › General › VPN & Device Management** and turn on
 **Settings › Privacy & Security › Developer Mode** if asked.
 
+For an App Store or TestFlight build, set `OPENDJ_STORE=1` in the
+scheme's build environment: it builds with `--features store` and bundles
+only openDJ's own controller mappings (`controllers-store.txt`: openDJ
+Lite's DDJ-FLX4 mapping and the Xone:K2's), none from Mixxx.
+
 After pulling changes to `ios/project.yml` (or `ios/Assets.xcassets`), run
 `xcodegen` again in `crates/tablet/ios`, then **Run**.
 

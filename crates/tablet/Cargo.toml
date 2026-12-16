@@ -52,3 +52,8 @@ hound = "3"
 
 [build-dependencies]
 slint-build = "~1.18"
+
+[features]
+# An App Store build: only openDJ's own controller mappings
+# (controllers-store.txt), none from Mixxx.
+store = []
