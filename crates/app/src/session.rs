@@ -35,12 +35,14 @@ use opendj_studio_engine::control::{pan_text, Controls, Mix, UNITY};
 use opendj_studio_engine::devices::Settings;
 use opendj_studio_engine::engine::{MidiOut, Quantize, SlotState, Studio, Trash};
 use opendj_studio_engine::plugins::{Plugins, State};
+use opendj_studio_engine::rack;
 use opendj_studio_engine::session::{self, SessionThread};
 use opendj_studio_engine::set_file::{self, SetFile};
 use slint::{Color, ComponentHandle, Model, ModelRc, SharedString, VecModel};
 
 use crate::{
-    AppWindow, SessionDevice, SessionKnob, SessionRecent, SessionSlot, SessionTrack, SessionUi,
+    AppWindow, SessionDevice, SessionInner, SessionKnob, SessionRecent, SessionSlot, SessionTrack,
+    SessionUi,
 };
 
 /// How often the grid reads the studio's states and meters.
@@ -100,9 +102,11 @@ pub(crate) struct Running {
     /// The device bar: its rows, each device's knobs, what they show, and
     /// for which track.
     devices: Rc<VecModel<SessionDevice>>,
-    knob_models: Vec<Rc<VecModel<SessionKnob>>>,
+    knob_models: Vec<DevModels>,
     shown_devices: Vec<DevRow>,
     device_track: Option<usize>,
+    /// How each rack in a chain shows, by track and device.
+    rack_views: std::collections::HashMap<(usize, usize), RackView>,
     /// A file an Amp or Cab couldn't play: its track, device and why.
     file_error: Option<(usize, usize, String)>,
     /// Decks playing the Session's tracks (see [`crate::session_decks`]).
@@ -613,11 +617,62 @@ pub(crate) struct DevRow {
     /// The file an Amp or Cab plays (empty for other devices).
     file: String,
     note: String,
+    /// A rack's macros, or the device's own knobs.
     knobs: Vec<SessionKnob>,
+    /// A rack: its macros show (they can be hidden), and the devices in it.
+    rack: bool,
+    macros: bool,
+    inner: Vec<InnerRow>,
+}
+
+/// A device inside a rack, folded to a strip or open to its knobs.
+#[derive(Clone, PartialEq)]
+pub(crate) struct InnerRow {
+    name: String,
+    on: bool,
+    open: bool,
+    knobs: Vec<SessionKnob>,
+}
+
+/// How a rack shows in the device bar: its macros hidden, and which of
+/// the devices in it are open (the rest fold to strips).
+#[derive(Clone, Default)]
+pub(crate) struct RackView {
+    hide_macros: bool,
+    open: Vec<bool>,
+}
+
+/// The models a device card reads: its knobs, and a rack's devices with
+/// their knobs.
+pub(crate) struct DevModels {
+    knobs: Rc<VecModel<SessionKnob>>,
+    inner: Rc<VecModel<SessionInner>>,
+    inner_knobs: Vec<Rc<VecModel<SessionKnob>>>,
 }
 
 /// Knobs a device card shows.
 const CARD_KNOBS: usize = 8;
+
+fn param_knob(p: &opendj_studio_engine::devices::Param) -> SessionKnob {
+    SessionKnob {
+        name: p.name.as_str().into(),
+        text: p.text().into(),
+        value: p.norm(),
+        bipolar: p.bipolar,
+        switch: p.is_switch(),
+    }
+}
+
+/// The devices in a rack, chain by chain: (chain, place, device).
+fn rack_devices(
+    rack: &opendj_studio_engine::rack::RackSettings,
+) -> Vec<(usize, usize, &opendj_studio_engine::clip::DeviceInfo)> {
+    rack.branches
+        .iter()
+        .enumerate()
+        .flat_map(|(b, br)| br.devices.iter().enumerate().map(move |(d, x)| (b, d, x)))
+        .collect()
+}
 
 /// Track `t`'s devices for the device bar.
 pub(crate) fn device_rows(
@@ -625,23 +680,29 @@ pub(crate) fn device_rows(
     plugins: &Plugins,
     t: usize,
     file_error: Option<&(usize, usize, String)>,
+    views: &std::collections::HashMap<(usize, usize), RackView>,
 ) -> Vec<DevRow> {
     c.devices(t)
         .iter()
         .enumerate()
         .map(|(d, info)| {
-            let knobs: Vec<SessionKnob> = if let Some(b) = &info.builtin {
-                b.params()
-                    .iter()
-                    .take(CARD_KNOBS)
-                    .map(|p| SessionKnob {
-                        name: p.name.as_str().into(),
-                        text: p.text().into(),
-                        value: p.norm(),
-                        bipolar: p.bipolar,
-                        switch: p.is_switch(),
-                    })
-                    .collect()
+            let view = views.get(&(t, d)).cloned().unwrap_or_default();
+            let rack = match &info.builtin {
+                Some(Settings::Rack(r)) => Some(r),
+                _ => None,
+            };
+            let knobs: Vec<SessionKnob> = if let Some(r) = rack {
+                if view.hide_macros {
+                    Vec::new()
+                } else {
+                    r.params()
+                        .iter()
+                        .take(r.macros.len().min(CARD_KNOBS))
+                        .map(param_knob)
+                        .collect()
+                }
+            } else if let Some(b) = &info.builtin {
+                b.params().iter().take(CARD_KNOBS).map(param_knob).collect()
             } else {
                 c.plugin_knobs(t, d)
                     .map(|page| {
@@ -659,6 +720,26 @@ pub(crate) fn device_rows(
                     })
                     .unwrap_or_default()
             };
+            let inner = rack
+                .map(|r| {
+                    rack_devices(r)
+                        .into_iter()
+                        .enumerate()
+                        .map(|(j, (_, _, x))| InnerRow {
+                            name: x.name.clone(),
+                            on: x.on,
+                            open: view.open.get(j).copied().unwrap_or(false),
+                            knobs: x
+                                .builtin
+                                .as_ref()
+                                .map(|b| {
+                                    b.params().iter().take(CARD_KNOBS).map(param_knob).collect()
+                                })
+                                .unwrap_or_default(),
+                        })
+                        .collect()
+                })
+                .unwrap_or_default();
             // A file it couldn't play says so on its chip, as the knobs
             // fill the card.
             let file = match info.builtin.as_ref().and_then(|b| b.file_label()) {
@@ -683,40 +764,86 @@ pub(crate) fn device_rows(
                 file,
                 note,
                 knobs,
+                rack: rack.is_some(),
+                macros: rack.is_some() && !view.hide_macros,
+                inner,
             }
         })
         .collect()
 }
 
-/// Shows `rows` in `devices` (each device's knobs in `knob_models`), where
+fn inner_item(r: &InnerRow, knobs: &Rc<VecModel<SessionKnob>>) -> SessionInner {
+    SessionInner {
+        name: r.name.as_str().into(),
+        on: r.on,
+        open: r.open,
+        knobs: ModelRc::from(knobs.clone()),
+    }
+}
+
+fn dev_models(r: &DevRow) -> DevModels {
+    let inner_knobs: Vec<_> = r
+        .inner
+        .iter()
+        .map(|i| Rc::new(VecModel::from(i.knobs.clone())))
+        .collect();
+    let inner = Rc::new(VecModel::from(
+        r.inner
+            .iter()
+            .zip(&inner_knobs)
+            .map(|(i, k)| inner_item(i, k))
+            .collect::<Vec<_>>(),
+    ));
+    DevModels {
+        knobs: Rc::new(VecModel::from(r.knobs.clone())),
+        inner,
+        inner_knobs,
+    }
+}
+
+/// Changes `model` from `old` to `new` one knob at a time, so a knob being
+/// dragged stays under the pointer.
+fn update_knobs(model: &VecModel<SessionKnob>, old: &[SessionKnob], new: &[SessionKnob]) {
+    if new.len() != old.len() {
+        model.set_vec(new.to_vec());
+        return;
+    }
+    for (k, (a, b)) in new.iter().zip(old).enumerate() {
+        if a != b {
+            model.set_row_data(k, a.clone());
+        }
+    }
+}
+
+/// Shows `rows` in `devices` (each device's knobs in `models`), where
 /// `shown` is what they show now: only what changed, so a knob being
 /// dragged stays under the pointer. `same_list`: the rows are the same
 /// track's devices as before, in the same number.
 pub(crate) fn show_rows(
     devices: &VecModel<SessionDevice>,
-    knob_models: &mut Vec<Rc<VecModel<SessionKnob>>>,
+    models: &mut Vec<DevModels>,
     shown: &[DevRow],
     same_list: bool,
     rows: &[DevRow],
 ) {
-    let row = |r: &DevRow, knobs: &Rc<VecModel<SessionKnob>>| SessionDevice {
+    let row = |r: &DevRow, m: &DevModels| SessionDevice {
         name: r.name.as_str().into(),
         kind: r.kind.as_str().into(),
         on: r.on,
         plugin: r.plugin,
         file: r.file.as_str().into(),
         note: r.note.as_str().into(),
-        knobs: ModelRc::from(knobs.clone()),
+        knobs: ModelRc::from(m.knobs.clone()),
+        rack: r.rack,
+        macros: r.macros,
+        inner: ModelRc::from(m.inner.clone()),
     };
     if !same_list || shown.len() != rows.len() {
-        *knob_models = rows
-            .iter()
-            .map(|r| Rc::new(VecModel::from(r.knobs.clone())))
-            .collect();
+        *models = rows.iter().map(dev_models).collect();
         let list: Vec<SessionDevice> = rows
             .iter()
-            .zip(knob_models.iter())
-            .map(|(r, k)| row(r, k))
+            .zip(models.iter())
+            .map(|(r, m)| row(r, m))
             .collect();
         devices.set_vec(list);
         return;
@@ -725,14 +852,20 @@ pub(crate) fn show_rows(
         if new == old {
             continue;
         }
-        let knobs = &knob_models[i];
-        if new.knobs.len() != old.knobs.len() {
-            knobs.set_vec(new.knobs.clone());
-        } else {
-            for (k, (a, b)) in new.knobs.iter().zip(&old.knobs).enumerate() {
-                if a != b {
-                    knobs.set_row_data(k, a.clone());
-                }
+        let m = &mut models[i];
+        update_knobs(&m.knobs, &old.knobs, &new.knobs);
+        if new.inner.len() != old.inner.len() {
+            *m = dev_models(new);
+            devices.set_row_data(i, row(new, m));
+            continue;
+        }
+        for (j, (a, b)) in new.inner.iter().zip(&old.inner).enumerate() {
+            if a == b {
+                continue;
+            }
+            update_knobs(&m.inner_knobs[j], &b.knobs, &a.knobs);
+            if (&a.name, a.on, a.open) != (&b.name, b.on, b.open) {
+                m.inner.set_row_data(j, inner_item(a, &m.inner_knobs[j]));
             }
         }
         let head = |r: &DevRow| {
@@ -743,18 +876,33 @@ pub(crate) fn show_rows(
                 r.plugin,
                 r.file.clone(),
                 r.note.clone(),
+                r.rack,
+                r.macros,
             )
         };
         if head(new) != head(old) {
-            devices.set_row_data(i, row(new, knobs));
+            devices.set_row_data(i, row(new, m));
         }
     }
 }
 
 impl Running {
+    /// Shows the device bar's track again (a rack opened or folded).
+    fn refresh_devices(&mut self) {
+        if let Some(t) = self.device_track {
+            self.show_devices(t);
+        }
+    }
+
     /// Shows track `t`'s devices in the device bar.
     fn show_devices(&mut self, t: usize) {
-        let rows = device_rows(&self.controls, &self.plugins, t, self.file_error.as_ref());
+        let rows = device_rows(
+            &self.controls,
+            &self.plugins,
+            t,
+            self.file_error.as_ref(),
+            &self.rack_views,
+        );
         let same_list = self.device_track == Some(t);
         show_rows(
             &self.devices,
@@ -777,6 +925,43 @@ fn on_device(device: i32, f: impl FnOnce(&mut Running, usize, usize)) {
         f(r, t, d);
         r.checked = 0;
     });
+}
+
+/// Runs `f` on device `j` inside rack `device` of the device bar's track,
+/// with the rack index of that device's settings (`at(param)`).
+fn on_inner(
+    device: i32,
+    j: i32,
+    f: impl FnOnce(&mut Running, usize, usize, &dyn Fn(usize) -> usize),
+) {
+    on_device(device, |r, t, d| {
+        let Some(Settings::Rack(rack)) = r.controls.builtin(t, d) else {
+            return;
+        };
+        let Some((b, dd)) = usize::try_from(j)
+            .ok()
+            .and_then(|j| rack_devices(&rack).get(j).map(|(b, dd, _)| (*b, *dd)))
+        else {
+            return;
+        };
+        f(r, t, d, &|p| rack::inner(b, dd, p));
+    })
+}
+
+/// Setting `k` of device `j` inside rack `d` on track `t`.
+fn inner_param(
+    r: &Running,
+    t: usize,
+    d: usize,
+    j: i32,
+    k: usize,
+) -> Option<opendj_studio_engine::devices::Param> {
+    let Some(Settings::Rack(rack)) = r.controls.builtin(t, d) else {
+        return None;
+    };
+    let j = usize::try_from(j).ok()?;
+    let (_, _, x) = *rack_devices(&rack).get(j)?;
+    x.builtin.as_ref()?.params().get(k).cloned()
 }
 
 /// Asks for the file an Amp (a `.nam` capture) or Cab (an impulse
@@ -861,6 +1046,54 @@ fn install_device_bar(ui: &SessionUi) {
                 }
             } else {
                 r.controls.set_plugin_knob(t, d, k, value);
+            }
+        })
+    });
+    ui.on_device_rack_macros(|d| {
+        on_device(d, |r, t, d| {
+            let v = r.rack_views.entry((t, d)).or_default();
+            v.hide_macros = !v.hide_macros;
+            r.refresh_devices();
+        })
+    });
+    ui.on_device_rack_open(|d, j| {
+        on_device(d, |r, t, d| {
+            let count = match r.controls.builtin(t, d) {
+                Some(Settings::Rack(rack)) => rack_devices(&rack).len(),
+                _ => return,
+            };
+            let v = r.rack_views.entry((t, d)).or_default();
+            v.open.resize(count, false);
+            match usize::try_from(j) {
+                Ok(j) if j < count => v.open[j] = !v.open[j],
+                // -1: all open, or all folded when they all are open.
+                _ => {
+                    let all = v.open.iter().all(|o| *o);
+                    v.open.iter_mut().for_each(|o| *o = !all);
+                }
+            }
+            r.refresh_devices();
+        })
+    });
+    ui.on_device_inner_on(|d, j, on| {
+        on_inner(d, j, |r, t, d, at| {
+            r.controls
+                .set_device_param(t, d, at(rack::ON), if on { 1.0 } else { 0.0 });
+        })
+    });
+    ui.on_device_inner_knob(|d, j, k, value| {
+        on_inner(d, j, |r, t, d, at| {
+            let k = usize::try_from(k).unwrap_or(0);
+            if let Some(p) = inner_param(r, t, d, j, k) {
+                r.controls.set_device_param(t, d, at(k), p.at_norm(value));
+            }
+        })
+    });
+    ui.on_device_inner_switch(|d, j, k| {
+        on_inner(d, j, |r, t, d, at| {
+            let k = usize::try_from(k).unwrap_or(0);
+            if let Some(p) = inner_param(r, t, d, j, k) {
+                r.controls.set_device_param(t, d, at(k), p.next());
             }
         })
     });
@@ -1556,6 +1789,7 @@ fn start(app: &AppWindow, opened: Opened, rate: f64) {
             devices,
             knob_models: Vec::new(),
             shown_devices: Vec::new(),
+            rack_views: std::collections::HashMap::new(),
             file_error: None,
             device_track: None,
             decks: crate::session_decks::DeckLinks::new(&registry),
@@ -1573,9 +1807,34 @@ static KEYS: std::sync::Mutex<Option<(Arc<Controls>, usize)>> = std::sync::Mutex
 /// Octaves the keys move by: the Octave of the deck showing that track.
 static KEY_OCTAVE: std::sync::atomic::AtomicI32 = std::sync::atomic::AtomicI32::new(0);
 
+/// Where each key a MIDI keyboard holds went (by its own note number):
+/// the set, the track and the note played. Its release goes there too,
+/// even when the picked track or the deck's octave changed meanwhile, so
+/// no note is left hanging.
+static HELD: std::sync::Mutex<Vec<Option<HeldKey>>> = std::sync::Mutex::new(Vec::new());
+
+/// A held key's set, track and the note it played.
+type HeldKey = (Arc<Controls>, usize, u8);
+
 /// Plays a MIDI keyboard's message on the picked Session track, if the
 /// Session is showing with a MIDI track picked. Called on the MIDI thread.
 pub(crate) fn play_keys(data: [u8; 3]) -> bool {
+    let pressed = data[1] & 0x7F;
+    let (on, off) = match (data[0] & 0xF0, data[2]) {
+        (0x90, v) if v > 0 => (Some(v), false),
+        (0x80 | 0x90, _) => (None, true),
+        _ => (None, false),
+    };
+    if off {
+        let held = HELD
+            .lock()
+            .ok()
+            .and_then(|mut h| h.get_mut(usize::from(pressed)).and_then(Option::take));
+        if let Some((c, t, key)) = held {
+            c.note(t, key, 0.0);
+            return true;
+        }
+    }
     let Ok(keys) = KEYS.lock() else {
         return false;
     };
@@ -1584,13 +1843,36 @@ pub(crate) fn play_keys(data: [u8; 3]) -> bool {
     };
     // The octave the deck showing the track plays in.
     let shift = 12 * KEY_OCTAVE.load(std::sync::atomic::Ordering::Relaxed);
-    let key = u8::try_from((i32::from(data[1] & 0x7F) + shift).clamp(0, 127)).unwrap_or(60);
-    match (data[0] & 0xF0, data[2]) {
-        (0x90, v) if v > 0 => c.note(*t, key, f32::from(v) / 127.0),
-        (0x80 | 0x90, _) => c.note(*t, key, 0.0),
-        _ => c.midi(*t, data),
+    let key = u8::try_from((i32::from(pressed) + shift).clamp(0, 127)).unwrap_or(60);
+    match on {
+        Some(v) => {
+            if let Ok(mut h) = HELD.lock() {
+                if h.is_empty() {
+                    h.resize(128, None);
+                }
+                // A key pressed again before its release: the old note ends.
+                if let Some((oc, ot, okey)) = h[usize::from(pressed)].take() {
+                    oc.note(ot, okey, 0.0);
+                }
+                h[usize::from(pressed)] = Some((c.clone(), *t, key));
+            }
+            c.note(*t, key, f32::from(v) / 127.0);
+        }
+        None if off => c.note(*t, key, 0.0),
+        None => c.midi(*t, data),
     }
     true
+}
+
+/// Lets go of every key the Session's tracks hold (the set closing).
+fn release_keys() {
+    if let Ok(mut h) = HELD.lock() {
+        for held in h.iter_mut() {
+            if let Some((c, t, key)) = held.take() {
+                c.note(t, key, 0.0);
+            }
+        }
+    }
 }
 
 fn set_keys(keys: Option<(Arc<Controls>, usize)>) {
@@ -1610,6 +1892,7 @@ fn set_keys(keys: Option<(Arc<Controls>, usize)>) {
 fn tick(app: &AppWindow) {
     if RUNNING.with(|r| r.borrow().is_none()) {
         set_keys(None);
+        release_keys();
     }
     with_running(|r| {
         // Edits the audio thread let go of are freed here.

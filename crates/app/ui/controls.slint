@@ -797,6 +797,16 @@ export component ControlFader inherits Rectangle {
             if e.kind == PointerEventKind.down {
                 dragging = e.button == PointerEventButton.left && !disabled && !locked;
                 drag-start = pos;
+                // A click on the track away from the cap jumps the cap
+                // there; a drag then carries on from that spot. A press
+                // on the cap drags it from where it is, as before.
+                if dragging {
+                    let at = vertical ? 1 - (self.mouse-y - handle / 2) / travel : (self.mouse-x - handle / 2) / travel;
+                    if abs(at - pos) * travel > handle / 2 {
+                        drag-start = max(0, min(1, at));
+                        Controls.set-parameter(index, to-param(inverted, drag-start));
+                    }
+                }
                 if e.button == PointerEventButton.right {
                     root.context-menu(self.mouse-x, self.mouse-y);
                 }

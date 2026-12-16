@@ -71,6 +71,14 @@ export struct SessionKnob {
     switch: bool,
 }
 
+// A device inside a rack: folded to a strip, or open to its knobs.
+export struct SessionInner {
+    name: string,
+    on: bool,
+    open: bool,
+    knobs: [SessionKnob],
+}
+
 // A device in the picked track's chain, as the device bar shows it.
 export struct SessionDevice {
     name: string,
@@ -84,6 +92,11 @@ export struct SessionDevice {
     // Loading, missing, failed: why it doesn't play as saved.
     note: string,
     knobs: [SessionKnob],
+    // A rack: its macros show in `knobs` (unless hidden), and `inner`
+    // holds the devices in it.
+    rack: bool,
+    macros: bool,
+    inner: [SessionInner],
 }
 
 // A deck that plays one Session track on its own (decks 1-4, in order):
@@ -233,6 +246,14 @@ export global SessionUi {
     // Knob `knob` of device `device` to `value` (0..1); a switch steps.
     callback device-knob(device: int, knob: int, value: float);
     callback device-switch(device: int, knob: int);
+    // A rack's macros shown or hidden; device `inner` inside it opened or
+    // folded (-1: all of them).
+    callback device-rack-macros(device: int);
+    callback device-rack-open(device: int, inner: int);
+    // Device `inner` inside rack `device`: on or off, a knob, a switch.
+    callback device-inner-on(device: int, inner: int, on: bool);
+    callback device-inner-knob(device: int, inner: int, knob: int, value: float);
+    callback device-inner-switch(device: int, inner: int, knob: int);
     callback set-track-color(track: int, index: int);
     // The decks' Session tracks (see DeckFace), one per deck.
     in property <[DeckFace]> deck-faces;
@@ -542,9 +563,9 @@ component StripButton inherits Rectangle {
     if tip != "": TipWatch { hovered: ta.has-hover; pressed: ta.pressed; title: root.tip; }
 }
 
-// A send: a bar as wide as the strip, filled to the amount. Dragged
-// sideways from where it is (a touch never jumps it), double-tapped back
-// to none.
+// A send: a bar as wide as the strip, filled to the amount. A click
+// jumps it to that spot, a drag moves it sideways, a double-tap sets it
+// back to none.
 component SendBar inherits Rectangle {
     in property <string> label;
     in property <float> value;
@@ -582,6 +603,12 @@ component SendBar inherits Rectangle {
         pointer-event(e) => {
             if e.kind == PointerEventKind.down {
                 root.start-value = root.value;
+                // A click away from the fill's edge jumps it there.
+                let at = clamp(self.mouse-x / root.width, 0, 1);
+                if e.button == PointerEventButton.left && abs(at - root.value) * root.width > 4px {
+                    root.start-value = at;
+                    root.changed(at);
+                }
             }
         }
         moved => {
@@ -592,8 +619,8 @@ component SendBar inherits Rectangle {
 }
 
 // The pan, as Bitwig's: a bar with the centre marked and a mark in the
-// track's colour where it sits. Dragged sideways, double-tapped to the
-// centre.
+// track's colour where it sits. Clicked to jump, dragged sideways,
+// double-tapped to the centre.
 component PanBar inherits Rectangle {
     in property <float> value: 0.5;
     in property <string> text: "C";
@@ -632,6 +659,12 @@ component PanBar inherits Rectangle {
         pointer-event(e) => {
             if e.kind == PointerEventKind.down {
                 root.start-value = root.value;
+                // A click away from the mark jumps it there.
+                let at = clamp((self.mouse-x - 4px) / (root.width - 8px), 0, 1);
+                if e.button == PointerEventButton.left && abs(at - root.value) * (root.width - 8px) > 4px {
+                    root.start-value = at;
+                    root.changed(at);
+                }
             }
         }
         moved => {
@@ -660,8 +693,8 @@ component MeterBar inherits Rectangle {
 
 // Live's meter, the level bar (the fader) twice its width, and the dB
 // scale. The fader runs -inf..+6 dB with 0 dB at 60/66, as the meter's
-// scale does, so the bar's top reads on the same scale. Dragged up and
-// down from where it is, double-tapped to 0 dB.
+// scale does, so the bar's top reads on the same scale. Clicked to jump
+// to that level, dragged up and down, double-tapped to 0 dB.
 component LevelMeter inherits Rectangle {
     in property <float> left;
     in property <float> right;
@@ -706,6 +739,12 @@ component LevelMeter inherits Rectangle {
             pointer-event(e) => {
                 if e.kind == PointerEventKind.down {
                     root.start-value = root.volume;
+                    // A click away from the bar's top jumps it there.
+                    let at = clamp(1 - self.mouse-y / root.height, 0, 1);
+                    if e.button == PointerEventButton.left && abs(at - root.volume) * root.height > 4px {
+                        root.start-value = at;
+                        root.changed(at);
+                    }
                 }
             }
             moved => {
@@ -1736,6 +1775,136 @@ export component SessionMenu inherits Rectangle {
 
 // One device in the device bar: a title row (on/off, name, its format,
 // its own window for a plug-in, remove) and up to eight knobs.
+// Up to eight knobs in boxes, four to a row: the name on top, the knob,
+// its value under it.
+component KnobGrid inherits Rectangle {
+    in property <[SessionKnob]> knobs;
+    in property <color> tint;
+    callback changed(int, float);
+    callback stepped(int);
+    property <length> cell-w: 58px;
+    property <length> cell-h: 48px;
+    width: knobs.length == 0 ? 0px : min(knobs.length, 4) * (cell-w + 3px) - 3px;
+    height: 2 * cell-h + 3px;
+    for k[i] in knobs: Rectangle {
+        visible: i < 8;
+        x: Math.mod(i, 4) * (cell-w + 3px);
+        y: floor(i / 4) * (cell-h + 3px);
+        width: cell-w;
+        height: cell-h;
+        border-radius: Theme.corner(3px);
+        border-width: 1px;
+        border-color: Look.line;
+        background: Look.slot;
+        // Name.
+        Rectangle {
+            y: 0;
+            height: 15px;
+            border-radius: Theme.corner(3px);
+            background: Look.slot-hover;
+            Text {
+                x: 3px;
+                width: parent.width - 6px;
+                text: k.name;
+                color: Theme.text;
+                font-size: 10px;
+                horizontal-alignment: center;
+                vertical-alignment: center;
+                overflow: elide;
+            }
+        }
+        if !k.switch: Knob {
+            x: (parent.width - self.width) / 2;
+            y: 15px;
+            size: 22px;
+            ring: Theme.text-dim.with-alpha(0.45);
+            value: k.value;
+            bipolar: k.bipolar;
+            tint: tint;
+            changed(v) => { root.changed(i, v); }
+        }
+        if k.switch: Rectangle {
+            x: 4px;
+            y: 19px;
+            width: parent.width - 8px;
+            height: 15px;
+            border-radius: Theme.corner(3px);
+            background: sta.has-hover ? Look.select : Look.panel;
+            sta := TouchArea { mouse-cursor: pointer; clicked => { root.stepped(i); } }
+        }
+        Text {
+            x: 2px;
+            y: parent.height - 13px;
+            width: parent.width - 4px;
+            height: 12px;
+            text: k.text;
+            color: Theme.text;
+            font-size: 10px;
+            horizontal-alignment: center;
+            overflow: elide;
+        }
+    }
+}
+
+// A device inside a rack: a strip down its left side (its on light, its
+// name; a click opens or folds it), and its knobs when open.
+component InnerDevice inherits Rectangle {
+    in property <SessionInner> device;
+    in property <color> tint;
+    callback toggle-open();
+    callback toggle-on();
+    callback changed(int, float);
+    callback stepped(int);
+    width: strip.width + (device.open && device.knobs.length > 0 ? grid.width + 6px : 0px);
+    border-radius: Theme.corner(3px);
+    background: device.open ? Look.slot.with-alpha(0.5) : transparent;
+    strip := Rectangle {
+        x: 0;
+        width: 20px;
+        border-radius: Theme.corner(3px);
+        background: sta.has-hover ? Look.slot-hover : Look.slot;
+        sta := TouchArea { mouse-cursor: pointer; clicked => { root.toggle-open(); } }
+        Rectangle {
+            y: 5px;
+            width: 10px;
+            height: 10px;
+            border-radius: Theme.corner(5px);
+            background: device.on ? tint : transparent;
+            border-width: 1.5px;
+            border-color: device.on ? tint : Look.dim;
+            TouchArea { mouse-cursor: pointer; clicked => { root.toggle-on(); } }
+        }
+        Text {
+            y: 22px + (parent.height - 40px - self.height) / 2;
+            width: parent.height - 40px;
+            height: 12px;
+            x: (parent.width - self.width) / 2;
+            text: device.name;
+            color: device.on ? Theme.text : Look.dim;
+            font-size: 10px;
+            font-weight: 600;
+            horizontal-alignment: center;
+            overflow: elide;
+            transform-rotation: -90deg;
+        }
+        Text {
+            y: parent.height - 15px;
+            text: device.open ? "◂" : "▸";
+            color: Look.dim;
+            font-size: 10px;
+        }
+    }
+    grid := KnobGrid {
+        visible: device.open;
+        x: strip.width + 3px;
+        y: 0;
+        knobs: device.knobs;
+        tint: tint;
+        changed(i, v) => { root.changed(i, v); }
+        stepped(i) => { root.stepped(i); }
+    }
+}
+
 component DeviceCard inherits Rectangle {
     in property <SessionDevice> device;
     in property <int> index;
@@ -1743,7 +1912,9 @@ component DeviceCard inherits Rectangle {
     property <int> shown: min(device.knobs.length, 8);
     property <length> cell-w: 58px;
     property <length> cell-h: 48px;
-    width: max(150px, 10px + min(shown, 4) * (cell-w + 3px) - 3px);
+    width: device.rack
+        ? max(150px, rack-body.preferred-width + 10px)
+        : max(150px, 10px + min(shown, 4) * (cell-w + 3px) - 3px);
     border-radius: Theme.corner(5px);
     background: Look.panel;
     border-width: 1px;
@@ -1824,6 +1995,34 @@ component DeviceCard inherits Rectangle {
                     fta := TouchArea { mouse-cursor: pointer; clicked => { SessionUi.device-window(index); } }
                 }
             }
+            // A rack: show or hide its macros; open or fold all its devices.
+            if device.rack: VerticalLayout {
+                alignment: center;
+                Rectangle {
+                    height: 14px;
+                    width: 44px;
+                    border-radius: Theme.corner(3px);
+                    background: mta.has-hover ? Look.select : device.macros ? Theme.scrim : transparent;
+                    border-width: 1px;
+                    border-color: Theme.scrim;
+                    Text {
+                        text: "Macros";
+                        color: Theme.text.with-alpha(device.macros ? 0.9 : 0.5);
+                        font-size: 9px;
+                        font-weight: 700;
+                    }
+                    mta := TouchArea { mouse-cursor: pointer; clicked => { SessionUi.device-rack-macros(index); } }
+                }
+            }
+            if device.rack: Rectangle {
+                width: 16px;
+                Text {
+                    text: "◂▸";
+                    color: ota.has-hover ? Theme.text : Theme.text.with-alpha(0.7);
+                    font-size: 11px;
+                }
+                ota := TouchArea { mouse-cursor: pointer; clicked => { SessionUi.device-rack-open(index, -1); } }
+            }
             // Opens the plug-in's own window: a box with an arrow out of it.
             if device.plugin: Rectangle {
                 width: 18px;
@@ -1852,63 +2051,34 @@ component DeviceCard inherits Rectangle {
         wrap: word-wrap;
     }
     // The knobs in boxes, four to a row and two rows, as Live's macros:
-    // the name on top, the knob, its value under it.
-    for k[i] in device.knobs: Rectangle {
-        visible: i < 8;
-        x: 5px + Math.mod(i, 4) * (cell-w + 3px);
-        y: 26px + floor(i / 4) * (cell-h + 3px);
-        width: cell-w;
-        height: cell-h;
-        border-radius: Theme.corner(3px);
-        border-width: 1px;
-        border-color: Look.line;
-        background: Look.slot;
-        // Name.
-        Rectangle {
-            y: 0;
-            height: 15px;
-            border-radius: Theme.corner(3px);
-            background: Look.slot-hover;
-            Text {
-                x: 3px;
-                width: parent.width - 6px;
-                text: k.name;
-                color: Theme.text;
-                font-size: 10px;
-                horizontal-alignment: center;
-                vertical-alignment: center;
-                overflow: elide;
-            }
-        }
-        if !k.switch: Knob {
-            x: (parent.width - self.width) / 2;
-            y: 15px;
-            size: 22px;
-            ring: Theme.text-dim.with-alpha(0.45);
-            value: k.value;
-            bipolar: k.bipolar;
+    // the name on top, the knob, its value under it. A rack shows its
+    // macros (when shown), then the devices in it, each open or folded.
+    if !device.rack: KnobGrid {
+        x: 5px;
+        y: 26px;
+        knobs: device.knobs;
+        tint: tint;
+        changed(i, v) => { SessionUi.device-knob(index, i, v); }
+        stepped(i) => { SessionUi.device-switch(index, i); }
+    }
+    rack-body := HorizontalLayout {
+        x: 5px;
+        y: 26px;
+        height: parent.height - 30px;
+        spacing: 3px;
+        if device.rack && device.macros: KnobGrid {
+            knobs: device.knobs;
             tint: tint;
-            changed(v) => { SessionUi.device-knob(index, i, v); }
+            changed(i, v) => { SessionUi.device-knob(index, i, v); }
+            stepped(i) => { SessionUi.device-switch(index, i); }
         }
-        if k.switch: Rectangle {
-            x: 4px;
-            y: 19px;
-            width: parent.width - 8px;
-            height: 15px;
-            border-radius: Theme.corner(3px);
-            background: sta.has-hover ? Look.select : Look.panel;
-            sta := TouchArea { mouse-cursor: pointer; clicked => { SessionUi.device-switch(index, i); } }
-        }
-        Text {
-            x: 2px;
-            y: parent.height - 13px;
-            width: parent.width - 4px;
-            height: 12px;
-            text: k.text;
-            color: Theme.text;
-            font-size: 10px;
-            horizontal-alignment: center;
-            overflow: elide;
+        for d[j] in device.inner: InnerDevice {
+            device: d;
+            tint: tint;
+            toggle-open => { SessionUi.device-rack-open(index, j); }
+            toggle-on => { SessionUi.device-inner-on(index, j, !d.on); }
+            changed(k, v) => { SessionUi.device-inner-knob(index, j, k, v); }
+            stepped(k) => { SessionUi.device-inner-switch(index, j, k); }
         }
     }
 }
