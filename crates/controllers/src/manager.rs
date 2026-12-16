@@ -1111,6 +1111,9 @@ fn run_keyboard(
     // The instrument each held note (channel * 128 + note) went to.
     const NOT_HELD: u8 = u8::MAX;
     let mut held = vec![NOT_HELD; 16 * 128];
+    // Notes the Session took: their note offs go to it too, even once it
+    // stops taking notes (the Session hidden, another track picked).
+    let mut session_held = vec![false; 16 * 128];
     let conn = input.connect(
         &in_port,
         "openDJ keys",
@@ -1145,10 +1148,18 @@ fn run_keyboard(
             let key = (data[0] & 15) as usize * 128 + (data[1] & 127) as usize;
             // The Session takes every note while it shows (a note off for
             // a note an instrument started still goes to that instrument).
+            if note_off && session_held[key] {
+                session_held[key] = false;
+                if let Some(sink) = shared_in.notes.lock().unwrap().as_ref() {
+                    sink(0, data);
+                }
+                return;
+            }
             if crate::routing::session_keys() && !(note_off && held[key] != NOT_HELD) {
                 if let Some(sink) = shared_in.notes.lock().unwrap().as_ref() {
                     if note_on {
                         crate::routing::heard(&name);
+                        session_held[key] = true;
                     }
                     sink(0, data);
                 }

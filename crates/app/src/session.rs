@@ -1573,9 +1573,32 @@ static KEYS: std::sync::Mutex<Option<(Arc<Controls>, usize)>> = std::sync::Mutex
 /// Octaves the keys move by: the Octave of the deck showing that track.
 static KEY_OCTAVE: std::sync::atomic::AtomicI32 = std::sync::atomic::AtomicI32::new(0);
 
+/// Where each key a MIDI keyboard holds went (by its own note number):
+/// the set, the track and the note played. Its release goes there too,
+/// even when the picked track or the deck's octave changed meanwhile, so
+/// no note is left hanging.
+static HELD: std::sync::Mutex<Vec<Option<(Arc<Controls>, usize, u8)>>> =
+    std::sync::Mutex::new(Vec::new());
+
 /// Plays a MIDI keyboard's message on the picked Session track, if the
 /// Session is showing with a MIDI track picked. Called on the MIDI thread.
 pub(crate) fn play_keys(data: [u8; 3]) -> bool {
+    let pressed = data[1] & 0x7F;
+    let (on, off) = match (data[0] & 0xF0, data[2]) {
+        (0x90, v) if v > 0 => (Some(v), false),
+        (0x80 | 0x90, _) => (None, true),
+        _ => (None, false),
+    };
+    if off {
+        let held = HELD
+            .lock()
+            .ok()
+            .and_then(|mut h| h.get_mut(usize::from(pressed)).and_then(Option::take));
+        if let Some((c, t, key)) = held {
+            c.note(t, key, 0.0);
+            return true;
+        }
+    }
     let Ok(keys) = KEYS.lock() else {
         return false;
     };
@@ -1584,13 +1607,36 @@ pub(crate) fn play_keys(data: [u8; 3]) -> bool {
     };
     // The octave the deck showing the track plays in.
     let shift = 12 * KEY_OCTAVE.load(std::sync::atomic::Ordering::Relaxed);
-    let key = u8::try_from((i32::from(data[1] & 0x7F) + shift).clamp(0, 127)).unwrap_or(60);
-    match (data[0] & 0xF0, data[2]) {
-        (0x90, v) if v > 0 => c.note(*t, key, f32::from(v) / 127.0),
-        (0x80 | 0x90, _) => c.note(*t, key, 0.0),
-        _ => c.midi(*t, data),
+    let key = u8::try_from((i32::from(pressed) + shift).clamp(0, 127)).unwrap_or(60);
+    match on {
+        Some(v) => {
+            if let Ok(mut h) = HELD.lock() {
+                if h.is_empty() {
+                    h.resize(128, None);
+                }
+                // A key pressed again before its release: the old note ends.
+                if let Some((oc, ot, okey)) = h[usize::from(pressed)].take() {
+                    oc.note(ot, okey, 0.0);
+                }
+                h[usize::from(pressed)] = Some((c.clone(), *t, key));
+            }
+            c.note(*t, key, f32::from(v) / 127.0);
+        }
+        None if off => c.note(*t, key, 0.0),
+        None => c.midi(*t, data),
     }
     true
+}
+
+/// Lets go of every key the Session's tracks hold (the set closing).
+fn release_keys() {
+    if let Ok(mut h) = HELD.lock() {
+        for held in h.iter_mut() {
+            if let Some((c, t, key)) = held.take() {
+                c.note(t, key, 0.0);
+            }
+        }
+    }
 }
 
 fn set_keys(keys: Option<(Arc<Controls>, usize)>) {
@@ -1610,6 +1656,7 @@ fn set_keys(keys: Option<(Arc<Controls>, usize)>) {
 fn tick(app: &AppWindow) {
     if RUNNING.with(|r| r.borrow().is_none()) {
         set_keys(None);
+        release_keys();
     }
     with_running(|r| {
         // Edits the audio thread let go of are freed here.

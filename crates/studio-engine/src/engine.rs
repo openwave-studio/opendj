@@ -4282,6 +4282,95 @@ mod tests {
         }
     }
 
+    /// A key let go ends its note through a Scale · Chord · Arp rack
+    /// whose parts are all off, with the transport stopped.
+    #[test]
+    fn keys_end_through_a_rack_with_its_parts_off() {
+        let mut rack = crate::rack::scale_chord_arp();
+        for at in [
+            crate::rack::CHORD_AT,
+            crate::rack::SCALE_AT,
+            crate::rack::ARP_AT,
+        ] {
+            rack.set(crate::rack::inner(0, at, crate::rack::ON), 0.0);
+        }
+        let mut set = one_note_set();
+        set[0].devices = vec![builtin(
+            "Scale · Chord · Arp",
+            true,
+            crate::devices::Settings::Rack(rack),
+        )];
+        let (mut s, mut r) = Studio::new(&set, RATE, 120.0);
+        s.engine.keep_log(64);
+        r.commands
+            .push(Command::Note {
+                track: 0,
+                pitch: 60,
+                velocity: 0.8,
+            })
+            .ok();
+        run(&mut s, 20);
+        r.commands
+            .push(Command::Note {
+                track: 0,
+                pitch: 60,
+                velocity: 0.0,
+            })
+            .ok();
+        run(&mut s, 20);
+        let log: Vec<(bool, u8)> = s.engine.log().iter().map(|e| (e.on, e.pitch)).collect();
+        assert_eq!(log, [(true, 60), (false, 60)]);
+    }
+
+    /// The same while following a deck that sits paused: every block
+    /// starts on the same beat.
+    #[test]
+    fn keys_end_through_a_rack_while_a_paused_deck_leads() {
+        let mut rack = crate::rack::scale_chord_arp();
+        for at in [
+            crate::rack::CHORD_AT,
+            crate::rack::SCALE_AT,
+            crate::rack::ARP_AT,
+        ] {
+            rack.set(crate::rack::inner(0, at, crate::rack::ON), 0.0);
+        }
+        let mut set = one_note_set();
+        set[0].devices = vec![builtin(
+            "Scale · Chord · Arp",
+            true,
+            crate::devices::Settings::Rack(rack),
+        )];
+        let (mut s, mut r) = Studio::new(&set, RATE, 120.0);
+        s.engine.keep_log(64);
+        let lead = Lead {
+            beat: 12.5,
+            tempo: 126.0,
+        };
+        let mut out = vec![[0.0f32; 2]; BLOCK];
+        r.commands
+            .push(Command::Note {
+                track: 0,
+                pitch: 60,
+                velocity: 0.8,
+            })
+            .ok();
+        for _ in 0..20 {
+            s.process_following(&mut out, lead);
+        }
+        r.commands
+            .push(Command::Note {
+                track: 0,
+                pitch: 60,
+                velocity: 0.0,
+            })
+            .ok();
+        for _ in 0..20 {
+            s.process_following(&mut out, lead);
+        }
+        let log: Vec<(bool, u8)> = s.engine.log().iter().map(|e| (e.on, e.pitch)).collect();
+        assert_eq!(log, [(true, 60), (false, 60)]);
+    }
+
     fn chain(s: &Studio, track: usize) -> Vec<(usize, bool)> {
         s.engine.columns[track]
             .slots
