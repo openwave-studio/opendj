@@ -29,7 +29,9 @@ impl Browser {
         use std::hash::{Hash, Hasher};
         let scale = crate::settings::energy_scale();
         let mut h = std::collections::hash_map::DefaultHasher::new();
-        (scale == opendj_library::set_stage::EnergyScale::Library).hash(&mut h);
+        scale
+            .map(|s| s == opendj_library::set_stage::EnergyScale::Library)
+            .hash(&mut h);
         for t in &self.library {
             t.id.hash(&mut h);
             t.bpm.to_bits().hash(&mut h);
@@ -40,10 +42,14 @@ impl Browser {
         }
         let from = h.finish();
         if from != self.places_from {
-            self.places = opendj_library::set_stage::Places::new(
-                self.library.iter().map(|t| t.as_ref()),
-                scale,
-            );
+            // Off: no energy or stage anywhere; stored values stay for later.
+            self.places = match scale {
+                Some(scale) => opendj_library::set_stage::Places::new(
+                    self.library.iter().map(|t| t.as_ref()),
+                    scale,
+                ),
+                None => Default::default(),
+            };
             self.places_from = from;
             self.places_scale = scale;
         }

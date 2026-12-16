@@ -136,6 +136,18 @@ impl Energy {
     }
 }
 
+static ENABLED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(true);
+
+/// Whether analysis measures energy. The app turns it off unless
+/// Settings › Library › Analysis › Energy is on.
+pub fn enabled() -> bool {
+    ENABLED.load(std::sync::atomic::Ordering::Relaxed)
+}
+
+pub fn set_enabled(on: bool) {
+    ENABLED.store(on, std::sync::atomic::Ordering::Relaxed);
+}
+
 /// Measures the energy of decoded audio, from its mono mix.
 pub fn measure(audio: &Audio) -> Option<Energy> {
     let mut meter = EnergyMeter::new(audio.sample_rate as f64);

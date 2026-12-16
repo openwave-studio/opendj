@@ -42,9 +42,10 @@ down changes only its loudness.
 
 The anchors were set so that dance music spreads over the scale, so calm,
 ambient or journey music lands mostly at 1 or 2. **Settings › Library ›
-Analysis › Energy** picks how the column reads:
+Analysis › Energy** turns the measuring on and picks how the column reads:
 
-- **Fixed** (the default): the rating above. The same track rates the
+- **Off** (the default): nothing is measured and both columns stay empty.
+- **Fixed**: the rating above. The same track rates the
   same in every library.
 - **My library**: the same score ranked among your own tracks and cut into
   tenths, so a calm library spreads from 1 to 10 too. A track's number can
@@ -68,9 +69,13 @@ ceremony or journey sets, your own tags say it better.
 
 ## Older tracks
 
-Tracks analysed before this version get their energy in the background
-after the update, from their saved analysis; the pass rests while a deck
+When you turn Energy on, tracks already analysed get theirs in the
+background, read again from their audio; the pass rests while a deck
 plays. Until then their Energy is empty.
+
+Estimated cost: measuring adds 1 to 2 minutes of analysis per 1,000
+tracks, and the background pass takes about 4 to 5 minutes per 1,000
+tracks already analysed. Times vary with the computer and the files.
 
 ## Limits
 

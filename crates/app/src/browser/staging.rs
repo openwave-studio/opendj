@@ -356,7 +356,10 @@ impl Browser {
             .library
             .iter()
             .filter(|t| matches!(t.source, Source::File(_)) && !is_browsed(t))
-            .filter(|t| (redetect && key_from_analysis(t)) || needs_energy(t))
+            .filter(|t| {
+                (redetect && key_from_analysis(t))
+                    || (opendj_engine::energy::enabled() && needs_energy(t))
+            })
             .cloned()
             .collect();
         self.analysis.add_quietly(&tracks);
@@ -373,7 +376,12 @@ impl Browser {
     /// keep the UI busy.
     pub fn poll_analysis(&mut self) {
         if self.energy_scale_changed() {
+            let was_off = self.places_scale.is_none();
             self.refresh_rows();
+            // Turned on: analysed tracks without energy get it now.
+            if was_off && self.places_scale.is_some() {
+                self.queue_key_redetection();
+            }
         }
         let finished = self.analysis.take();
         let due = self

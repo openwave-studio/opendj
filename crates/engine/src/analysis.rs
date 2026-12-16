@@ -293,7 +293,8 @@ pub struct Analyser {
     /// drone's input, when it is the detector.
     compact: Option<drone::Spectrogram>,
     loudness: LoudnessMeter,
-    intensity: EnergyMeter,
+    /// None while energy is off.
+    intensity: Option<EnergyMeter>,
     flux: SpectralFlux,
     slices: Vec<Slice>,
     energy: Vec<[f32; 2]>,
@@ -319,7 +320,7 @@ impl Analyser {
             detector: key::detector(),
             compact: (key::detector() == Detector::Compact).then(|| drone::Spectrogram::new(sr)),
             loudness: LoudnessMeter::new(sr),
-            intensity: EnergyMeter::new(sr),
+            intensity: crate::energy::enabled().then(|| EnergyMeter::new(sr)),
             flux: SpectralFlux::new(sr, bin_len, bins),
             slices: vec![Slice::default(); slices],
             energy: vec![[0.0; 2]; bins],
@@ -351,7 +352,9 @@ impl Analyser {
             self.key.push((lo[0] + lo[1] + mid[0] + mid[1]) * 0.5);
             let mono = (f[0] + f[1]) * 0.5;
             self.flux.push(mono);
-            self.intensity.push(mono);
+            if let Some(m) = &mut self.intensity {
+                m.push(mono);
+            }
             self.spectrogram.push(mono);
             if let Some(c) = &mut self.compact {
                 c.push(mono);
@@ -471,7 +474,7 @@ impl Analyser {
             beats: Vec::new(),
             downbeats: Vec::new(),
             loudness: self.loudness.finish(),
-            energy: self.intensity.finish(),
+            energy: self.intensity.and_then(EnergyMeter::finish),
         }
     }
 }

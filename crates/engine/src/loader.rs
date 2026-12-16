@@ -250,7 +250,7 @@ pub fn analyse_file(track: &Track, fresh: bool) -> Result<Track, String> {
     // A cached analysis from before energy was measured gets it now, from
     // the audio, as a key found by another detector does.
     let redetect = |c: &Analysis| detected && c.key_detector != detector;
-    let unmeasured = |c: &Analysis| c.energy.is_none() && c.loudness.is_some();
+    let unmeasured = |c: &Analysis| energy::enabled() && c.energy.is_none() && c.loudness.is_some();
     let mut analysis = match cached {
         Some(c) if !redetect(&c) && !unmeasured(&c) => c,
         cached => {
@@ -915,7 +915,8 @@ fn load(shared: &Arc<Shared>, deck: usize, generation: u64, base: &Track) -> Res
                     c.key_detector = detector;
                 }
                 // Analyses from before energy was measured get it now.
-                let measure = c.energy.is_none() && c.loudness.is_some() && latest();
+                let measure =
+                    energy::enabled() && c.energy.is_none() && c.loudness.is_some() && latest();
                 if measure {
                     c.energy = energy::measure(&audio);
                 }

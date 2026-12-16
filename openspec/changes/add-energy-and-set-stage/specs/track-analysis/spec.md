@@ -16,5 +16,9 @@ Analysis SHALL rate each track's energy from 1 to 10 the way Euphoria's energy m
 - **THEN** the ratings agree on nearly every file and differ by at most one step otherwise
 
 #### Scenario: Older analyses
-- **WHEN** a track analysed before energy was measured is loaded
-- **THEN** its cached analysis loads without energy, and a background pass after the update measures it from the audio
+- **WHEN** Energy is turned on and a track analysed before energy was measured is loaded
+- **THEN** its cached analysis loads without energy, and a background pass measures it from the audio
+
+#### Scenario: Energy off
+- **WHEN** Settings › Analysis › Energy is Off (the default)
+- **THEN** analysis measures no energy and the Energy and Set Stage columns stay empty
