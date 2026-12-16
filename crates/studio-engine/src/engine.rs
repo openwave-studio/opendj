@@ -2540,7 +2540,23 @@ impl Engine {
         if (lo - col.fx_beat).abs() > 1e-6 {
             add(notes, lo, Note::AllOff);
         }
-        for (p, v) in col.live.drain(..) {
+        // A key tapped and let go within one block would end before it
+        // starts (at one beat, the sort below puts a note off first): its
+        // release, and the keys after it, wait for the next block.
+        let mut started = 0u128;
+        let take = col
+            .live
+            .iter()
+            .position(|&(p, v)| {
+                let bit = 1u128 << (p & 0x7F);
+                let ends_new = v <= 0.0 && started & bit != 0;
+                if v > 0.0 {
+                    started |= bit;
+                }
+                ends_new
+            })
+            .unwrap_or(col.live.len());
+        for (p, v) in col.live.drain(..take) {
             add(
                 notes,
                 lo,
@@ -4367,6 +4383,41 @@ mod tests {
         for _ in 0..20 {
             s.process_following(&mut out, lead);
         }
+        let log: Vec<(bool, u8)> = s.engine.log().iter().map(|e| (e.on, e.pitch)).collect();
+        assert_eq!(log, [(true, 60), (false, 60)]);
+    }
+
+    /// A key tapped and let go within one block (a busy block, a quick
+    /// tap) ends after it starts, through a MIDI effect.
+    #[test]
+    fn a_quick_tap_through_a_midi_effect_ends() {
+        let mut set = one_note_set();
+        set[0].devices = vec![builtin(
+            "Scale · Chord · Arp",
+            true,
+            crate::devices::Settings::Rack(crate::rack::scale_chord_arp()),
+        )];
+        let mut rack = crate::rack::scale_chord_arp();
+        for at in [
+            crate::rack::CHORD_AT,
+            crate::rack::SCALE_AT,
+            crate::rack::ARP_AT,
+        ] {
+            rack.set(crate::rack::inner(0, at, crate::rack::ON), 0.0);
+        }
+        set[0].devices[0].builtin = Some(crate::devices::Settings::Rack(rack));
+        let (mut s, mut r) = Studio::new(&set, RATE, 120.0);
+        s.engine.keep_log(64);
+        for velocity in [0.8, 0.0] {
+            r.commands
+                .push(Command::Note {
+                    track: 0,
+                    pitch: 60,
+                    velocity,
+                })
+                .ok();
+        }
+        run(&mut s, 4);
         let log: Vec<(bool, u8)> = s.engine.log().iter().map(|e| (e.on, e.pitch)).collect();
         assert_eq!(log, [(true, 60), (false, 60)]);
     }
