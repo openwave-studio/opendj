@@ -595,7 +595,7 @@ mod tests {
     #[test]
     fn offers_transcribe_once_no_lyrics_were_found() {
         let reg = ControlRegistry::new();
-        let _engine = opendj_engine::Engine::new(&reg, 48_000);
+        let _engine = opendj_engine::engine::Engine::new(&reg, 48_000.0);
         let mut s = LyricsState::new(&reg);
         s.shown = Some((0, Arc::new(file_track())));
         let (tx, rx) = mpsc::channel();
@@ -611,7 +611,7 @@ mod tests {
     #[test]
     fn drops_a_read_for_a_track_no_longer_shown() {
         let reg = ControlRegistry::new();
-        let _engine = opendj_engine::Engine::new(&reg, 48_000);
+        let _engine = opendj_engine::engine::Engine::new(&reg, 48_000.0);
         let mut s = LyricsState::new(&reg);
         let (tx, rx) = mpsc::channel();
         s.job = Some((s.generation, rx));
