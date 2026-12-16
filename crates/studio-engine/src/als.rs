@@ -14,7 +14,7 @@ use roxmltree::{Document, Node};
 
 use crate::clip::{
     AudioClip, AudioTo, Clip, DeviceInfo, Io, Kit, MidiFrom, Monitoring, Note, Pad, PluginFormat,
-    PluginRef, Sound, Track, MAX_TRACKS, SCENES,
+    PluginRef, Scene, Sound, Track, MAX_SCENES, MAX_TRACKS, SCENES,
 };
 
 /// What the studio takes from a Live set.
@@ -23,8 +23,10 @@ pub struct LiveSet {
     pub tracks: Vec<Track>,
     /// Return tracks: name and colour.
     pub returns: Vec<(String, u32)>,
-    /// Scenes in the set (the studio shows the first eight).
+    /// Scenes in the set (the studio holds up to [`MAX_SCENES`]).
     pub scenes: usize,
+    /// Their names and colours, as many as the tracks have slots.
+    pub scene_list: Vec<Scene>,
     /// What didn't come in, for the status line and `--als-info`.
     pub left_out: Vec<String>,
 }
@@ -120,12 +122,31 @@ pub fn parse(text: &str, folder: &Path) -> Result<LiveSet, String> {
     let tempo = main
         .and_then(|m| number(m, "DeviceChain/Mixer/Tempo/Manual"))
         .unwrap_or(120.0);
-    let scenes =
-        child(set, "Scenes").map_or(SCENES, |s| s.children().filter(Node::is_element).count());
+    let scene_list: Vec<Scene> = child(set, "Scenes").map_or_else(
+        || vec![Scene::default(); SCENES],
+        |s| {
+            s.children()
+                .filter(Node::is_element)
+                .map(|n| Scene {
+                    name: value(n, "Name").unwrap_or("").to_string(),
+                    color: number(n, "Color")
+                        .filter(|c| *c >= 0.0)
+                        .map(|c| color(c as usize)),
+                })
+                .collect()
+        },
+    );
+    let scenes = scene_list.len();
     let mut left_out = Vec::new();
-    if scenes > SCENES {
-        left_out.push(format!("scenes {} to {scenes}", SCENES + 1));
+    if scenes > MAX_SCENES {
+        left_out.push(format!("scenes {} to {scenes}", MAX_SCENES + 1));
     }
+    let mut scene_list = scene_list;
+    scene_list.truncate(MAX_SCENES);
+    if scene_list.is_empty() {
+        scene_list.push(Scene::default());
+    }
+    let rows = scene_list.len();
     let mut tracks = Vec::new();
     let mut returns = Vec::new();
     let all = child(set, "Tracks").ok_or("not a Live set: no Tracks")?;
@@ -148,7 +169,7 @@ pub fn parse(text: &str, folder: &Path) -> Result<LiveSet, String> {
                     kind == "AudioTrack",
                     name,
                     colour,
-                    tempo,
+                    (tempo, rows),
                     folder,
                     &mut left_out,
                 );
@@ -162,6 +183,7 @@ pub fn parse(text: &str, folder: &Path) -> Result<LiveSet, String> {
         tracks,
         returns,
         scenes,
+        scene_list,
         left_out,
     })
 }
@@ -184,7 +206,7 @@ fn read_track(
     audio: bool,
     name: String,
     colour: u32,
-    tempo: f64,
+    (tempo, scenes): (f64, usize),
     folder: &Path,
     left_out: &mut Vec<String>,
 ) -> Track {
@@ -203,7 +225,7 @@ fn read_track(
     } else {
         stand_in(&name, chain.and_then(|c| at(c, "DeviceChain/Devices")))
     };
-    let mut track = Track::new(&name, sound, vec![None; SCENES]);
+    let mut track = Track::new(&name, sound, vec![None; scenes]);
     track.color = Some(colour);
     track.devices = devices;
     track.kit = chain
@@ -233,7 +255,7 @@ fn read_track(
                 else {
                     continue;
                 };
-                if s >= SCENES {
+                if s >= scenes {
                     continue;
                 }
                 track.slots[s] = if clip.has_tag_name("MidiClip") {
@@ -241,6 +263,12 @@ fn read_track(
                 } else {
                     audio_clip(clip, tempo, folder)
                 };
+                if let Some(c) = track.slots[s].as_mut() {
+                    c.color = number(clip, "Color")
+                        .filter(|i| *i >= 0.0)
+                        .map(|i| color(i as usize));
+                    c.launch = launch(clip);
+                }
             }
         }
         let arranged = at(c, "MainSequencer/Sample/ArrangerAutomation/Events")
@@ -2434,6 +2462,63 @@ fn clip_loop(c: Node) -> (f64, f64) {
     }
 }
 
+/// A Session clip's launch settings: mode, quantization, legato and
+/// follow action (Live 11 and later numbering).
+fn launch(c: Node) -> crate::clip::Launch {
+    use crate::clip::{Follow, FollowAction, Launch, LaunchMode, LAUNCH_GRIDS};
+    let mode = match number(c, "LaunchMode").unwrap_or(0.0) as usize {
+        1 => LaunchMode::Gate,
+        2 => LaunchMode::Toggle,
+        3 => LaunchMode::Repeat,
+        _ => LaunchMode::Trigger,
+    };
+    // 0 is Global; 1 None, 2 8 Bars, ... in Live's order.
+    let quantize = match number(c, "LaunchQuantisation").unwrap_or(0.0) as usize {
+        0 => None,
+        q => LAUNCH_GRIDS.get(q - 1).map(|g| g.0),
+    };
+    let action = |path: &str, jump: &str| match number(c, path).unwrap_or(0.0) as usize {
+        1 => FollowAction::Stop,
+        2 => FollowAction::Again,
+        3 => FollowAction::Previous,
+        4 => FollowAction::Next,
+        5 => FollowAction::First,
+        6 => FollowAction::Last,
+        7 => FollowAction::Any,
+        8 => FollowAction::Other,
+        9 => FollowAction::Jump((number(c, jump).unwrap_or(1.0) as usize).max(1) - 1),
+        _ => FollowAction::None,
+    };
+    let follow = (value(c, "FollowAction/FollowActionEnabled") == Some("true")).then(|| {
+        let linked = value(c, "FollowAction/IsLinked") != Some("false");
+        let a = number(c, "FollowAction/FollowChanceA").unwrap_or(100.0);
+        let b = number(c, "FollowAction/FollowChanceB").unwrap_or(0.0);
+        Follow {
+            after: if linked {
+                0.0
+            } else {
+                number(c, "FollowAction/FollowTime").unwrap_or(4.0).max(0.0)
+            },
+            times: number(c, "FollowAction/LoopIterations")
+                .unwrap_or(1.0)
+                .max(1.0) as u32,
+            a: action("FollowAction/FollowActionA", "FollowAction/JumpIndexA"),
+            b: action("FollowAction/FollowActionB", "FollowAction/JumpIndexB"),
+            chance_a: if a + b > 0.0 {
+                (a / (a + b)) as f32
+            } else {
+                1.0
+            },
+        }
+    });
+    Launch {
+        mode,
+        quantize,
+        legato: value(c, "Legato") == Some("true"),
+        follow,
+    }
+}
+
 fn midi_clip(c: Node) -> Option<Clip> {
     let name = value(c, "Name").unwrap_or("").to_string();
     let (start, beats) = clip_loop(c);
@@ -3287,6 +3372,11 @@ mod tests {
         <ClipSlot Id="0"><ClipSlot><Value>
           <MidiClip Id="1" Time="0">
             <Name Value="" />
+            <Color Value="12" />
+            <LaunchMode Value="3" /><LaunchQuantisation Value="8" /><Legato Value="true" />
+            <FollowAction><FollowTime Value="8" /><IsLinked Value="false" /><LoopIterations Value="1" />
+              <FollowActionA Value="9" /><FollowActionB Value="8" /><FollowChanceA Value="75" /><FollowChanceB Value="25" />
+              <JumpIndexA Value="2" /><JumpIndexB Value="1" /><FollowActionEnabled Value="true" /></FollowAction>
             <Loop><LoopStart Value="0" /><LoopEnd Value="4" /><LoopOn Value="true" /></Loop>
             <Notes><KeyTracks>
               <KeyTrack Id="0"><Notes>
@@ -3328,9 +3418,39 @@ mod tests {
   <ReturnTrack Id="7"><Name><EffectiveName Value="A-Reverb" /></Name><Color Value="25" /></ReturnTrack>
 </Tracks>
 <MainTrack><DeviceChain><Mixer><Tempo><Manual Value="99.5" /></Tempo></Mixer></DeviceChain></MainTrack>
-<Scenes><Scene Id="0" /><Scene Id="1" /></Scenes>
+<Scenes><Scene Id="0"><Name Value="Intro" /><Color Value="-1" /></Scene><Scene Id="1"><Name Value="" /><Color Value="12" /></Scene></Scenes>
 </LiveSet>
 </Ableton>"#;
+
+    #[test]
+    fn reads_scenes_and_launch_settings() {
+        use crate::clip::{Follow, FollowAction, Launch, LaunchMode};
+        let set = parse(SET, Path::new("/sets")).expect("parses");
+        assert_eq!(set.scene_list.len(), 2);
+        assert_eq!(
+            (set.scene_list[0].name.as_str(), set.scene_list[0].color),
+            ("Intro", None)
+        );
+        assert_eq!(set.scene_list[1].color, Some(color(12)));
+        let clip = set.tracks[1].slots[0].as_ref().expect("clip");
+        assert_eq!(clip.color, Some(color(12)));
+        assert_eq!(
+            clip.launch,
+            Launch {
+                mode: LaunchMode::Repeat,
+                quantize: Some(1.0),
+                legato: true,
+                follow: Some(Follow {
+                    after: 8.0,
+                    times: 1,
+                    a: FollowAction::Jump(1),
+                    b: FollowAction::Other,
+                    chance_a: 0.75,
+                }),
+            }
+        );
+        assert!(set.tracks[0].slots[0].as_ref().unwrap().launch.is_default());
+    }
 
     #[test]
     fn reads_tracks_clips_and_devices() {

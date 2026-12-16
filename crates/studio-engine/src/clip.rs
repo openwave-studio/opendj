@@ -67,6 +67,184 @@ pub struct Clip {
     pub stages: Option<Box<Stages>>,
     /// The recording it plays, when it is an audio clip.
     pub audio: Option<AudioClip>,
+    /// Its own colour (0xRRGGBB); None shows the track's.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub color: Option<u32>,
+    /// How its launch button plays it and what comes after it.
+    #[serde(default, skip_serializing_if = "Launch::is_default")]
+    pub launch: Launch,
+}
+
+/// What a clip's launch button does while it is held and let go.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub enum LaunchMode {
+    /// Press starts it; letting go does nothing.
+    #[default]
+    Trigger,
+    /// Plays while held, stops when let go.
+    Gate,
+    /// Press starts it, the next press stops it.
+    Toggle,
+    /// Starts again on every launch point while held, stops when let go.
+    Repeat,
+}
+
+impl LaunchMode {
+    pub const ALL: [LaunchMode; 4] = [
+        LaunchMode::Trigger,
+        LaunchMode::Gate,
+        LaunchMode::Toggle,
+        LaunchMode::Repeat,
+    ];
+
+    pub fn label(self) -> &'static str {
+        match self {
+            LaunchMode::Trigger => "Trigger",
+            LaunchMode::Gate => "Gate",
+            LaunchMode::Toggle => "Toggle",
+            LaunchMode::Repeat => "Repeat",
+        }
+    }
+}
+
+/// A clip's own launch quantization, as Live lists them: the grid in
+/// beats (4/4 bars) and its name. Grid 0 is None.
+pub const LAUNCH_GRIDS: [(f64, &str); 14] = [
+    (0.0, "None"),
+    (32.0, "8 Bars"),
+    (16.0, "4 Bars"),
+    (8.0, "2 Bars"),
+    (4.0, "1 Bar"),
+    (2.0, "1/2"),
+    (4.0 / 3.0, "1/2T"),
+    (1.0, "1/4"),
+    (2.0 / 3.0, "1/4T"),
+    (0.5, "1/8"),
+    (1.0 / 3.0, "1/8T"),
+    (0.25, "1/16"),
+    (1.0 / 6.0, "1/16T"),
+    (0.125, "1/32"),
+];
+
+/// What a follow action does when its time comes.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub enum FollowAction {
+    /// The clip plays on.
+    #[default]
+    None,
+    Stop,
+    /// The clip starts again.
+    Again,
+    Previous,
+    Next,
+    First,
+    Last,
+    /// Any clip on the track, this one too.
+    Any,
+    /// Any other clip on the track.
+    Other,
+    /// The clip in this scene (0-based).
+    Jump(usize),
+}
+
+impl FollowAction {
+    /// The actions without a scene, in the order menus list them.
+    pub const ALL: [FollowAction; 9] = [
+        FollowAction::None,
+        FollowAction::Stop,
+        FollowAction::Again,
+        FollowAction::Previous,
+        FollowAction::Next,
+        FollowAction::First,
+        FollowAction::Last,
+        FollowAction::Any,
+        FollowAction::Other,
+    ];
+
+    pub fn label(self) -> String {
+        match self {
+            FollowAction::None => "No Action".into(),
+            FollowAction::Stop => "Stop".into(),
+            FollowAction::Again => "Play Again".into(),
+            FollowAction::Previous => "Previous".into(),
+            FollowAction::Next => "Next".into(),
+            FollowAction::First => "First".into(),
+            FollowAction::Last => "Last".into(),
+            FollowAction::Any => "Any".into(),
+            FollowAction::Other => "Other".into(),
+            FollowAction::Jump(s) => format!("Jump to {}", s + 1),
+        }
+    }
+}
+
+/// What happens when a clip has played for a while: action A or B, picked
+/// by chance.
+#[derive(Clone, Copy, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
+pub struct Follow {
+    /// Beats after the launch; 0 follows the clip's length (`times` loops).
+    pub after: f64,
+    /// Loops of the clip before the action, when `after` is 0.
+    pub times: u32,
+    pub a: FollowAction,
+    pub b: FollowAction,
+    /// The chance of A, 0..1; B gets the rest.
+    pub chance_a: f32,
+}
+
+impl Default for Follow {
+    fn default() -> Follow {
+        Follow {
+            after: 0.0,
+            times: 1,
+            a: FollowAction::Next,
+            b: FollowAction::None,
+            chance_a: 1.0,
+        }
+    }
+}
+
+impl Follow {
+    /// Beats from the launch to the action, for a clip `beats` long.
+    pub fn beats(&self, beats: f64) -> f64 {
+        if self.after > 0.0 {
+            self.after
+        } else {
+            beats * self.times.max(1) as f64
+        }
+    }
+}
+
+/// A clip's launch settings.
+#[derive(Clone, Copy, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
+pub struct Launch {
+    #[serde(default)]
+    pub mode: LaunchMode,
+    /// Its own launch grid in beats (0 starts at once); None follows the
+    /// set's.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub quantize: Option<f64>,
+    /// Takes over the play position of the clip it replaces.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub legato: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub follow: Option<Follow>,
+}
+
+impl Launch {
+    pub fn is_default(&self) -> bool {
+        *self == Launch::default()
+    }
+
+    /// The name of its launch grid: Global or one of [`LAUNCH_GRIDS`].
+    pub fn quantize_label(&self) -> &'static str {
+        match self.quantize {
+            None => "Global",
+            Some(g) => LAUNCH_GRIDS
+                .iter()
+                .find(|(b, _)| (b - g).abs() < 1e-6)
+                .map_or("Global", |(_, l)| l),
+        }
+    }
 }
 
 /// An audio clip: a file played through a warp map, so its beats land on
@@ -141,6 +319,8 @@ impl Clip {
             stage_starts: Vec::new(),
             stages: None,
             audio: None,
+            color: None,
+            launch: Launch::default(),
         }
     }
 }
@@ -183,6 +363,8 @@ impl Clip {
             stage_starts: self.stage_starts.clone(),
             stages: None,
             audio: None,
+            color: self.color,
+            launch: self.launch,
         }
     }
 }
@@ -456,8 +638,20 @@ impl Track {
 /// The demo set's track count.
 pub const TRACKS: usize = 4;
 /// The most tracks a set can have.
-pub const MAX_TRACKS: usize = 16;
+pub const MAX_TRACKS: usize = 32;
+/// The scenes a new set starts with.
 pub const SCENES: usize = 8;
+/// The most scenes a set can have.
+pub const MAX_SCENES: usize = 128;
+
+/// A scene's own name and colour (its clips are in the tracks' slots).
+#[derive(Clone, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
+pub struct Scene {
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub name: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub color: Option<u32>,
+}
 
 fn n(start: f64, length: f64, pitch: u8, velocity: f32) -> Note {
     Note {

@@ -85,11 +85,17 @@
 - [ ] 3.1 New and duplicate clips, clip length
 - [ ] 3.2 Piano roll
 - [x] 3.3 Record MIDI into a slot
+- [x] 3.4 The Session grid grows: up to 128 scenes and 32 tracks, rows scroll by whole rows; scenes inserted, duplicated, deleted, renamed and coloured (playing clips move with their row; every edit undoes), named and coloured scenes read from Live sets and saved with the set; tracks inserted, duplicated, deleted, renamed and coloured from the track header
+- [x] 3.5 Clips edited with the mouse: right-click menu (cut, copy, paste, duplicate, delete, rename, colour, double loop, insert scene), the same keys (⌘C/X/V/D/I, Delete), a clip dragged to another slot (Option copies), clip colours read from Live sets
+- [x] 3.6 Clip launch settings in the clip panel's Launch tab: Trigger, Gate, Toggle and Repeat modes (Gate and Repeat stop when the button or Push pad is let go), the clip's own launch quantization, legato, and follow actions (after loops or bars, actions A and B by chance: stop, play again, previous, next, first, last, any, other, jump), read from Live sets
+- [ ] 3.7 On macOS: grow and edit a set's scenes, tracks and clips, play Gate, Repeat and follow-action clips from the mouse and Push, and open a Live set that uses them (its follow-action numbering is read as Live 11's)
 
 ## 4. Audio clips
 
 - [ ] 4.1 Audio clips warped to the tempo from beatgrids
 - [ ] 4.2 Drag from openDJ's library; stems to tracks
+- [x] 4.3 Record an audio track's input into an empty Session slot: from the launch point to Fixed Length or the stop, written as a WAV to a Recorded folder beside the set, warped to the song's tempo; Auto monitoring keeps listening while it records
+- [ ] 4.4 Record into an audio slot on macOS with a real input, and check the recording lands on the beat
 
 ## 5. Shared transport
 

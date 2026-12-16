@@ -34,7 +34,10 @@ use crate::arrangement::{Arranged, Lane, Target, Timeline};
 
 #[cfg(test)]
 use crate::clip::TRACKS;
-use crate::clip::{AudioTo, Clip, Io, Lock, Monitoring, Sound, Track, MAX_TRACKS, SCENES};
+use crate::clip::{
+    AudioTo, Clip, FollowAction, Io, LaunchMode, Lock, Monitoring, Sound, Track, MAX_SCENES,
+    MAX_TRACKS,
+};
 use crate::sound::{self, Drums, Instrument, Synth, PARAMS};
 use opendj_engine::keyshift::KeyShifter;
 
@@ -77,7 +80,12 @@ impl Quantize {
 
 /// The first launch point at or after `beat`.
 pub fn next_launch(beat: f64, q: Quantize) -> f64 {
-    let grid = q.grid();
+    next_on(beat, q.grid())
+}
+
+/// The first line of a `grid` beats apart at or after `beat`; `beat`
+/// itself for grid 0.
+pub fn next_on(beat: f64, grid: f64) -> f64 {
     if grid <= 0.0 {
         return beat;
     }
@@ -159,6 +167,14 @@ impl Program {
 /// From the UI to the audio thread.
 pub enum Command {
     Launch {
+        track: usize,
+        scene: usize,
+    },
+    /// Starts recording an audio track's input from a beat into a ring,
+    /// or (None) stops.
+    RecordAudio(Option<TakeTap>),
+    /// A launch button let go: a Gate or Repeat clip stops.
+    Release {
         track: usize,
         scene: usize,
     },
@@ -311,6 +327,14 @@ pub enum Command {
         track: usize,
         data: [u8; 3],
     },
+    /// A scene went in at `at` (`insert`) or came out there: the clips
+    /// playing and queued below it move with it, and one playing in a
+    /// scene taken out stops. `program` is the set after it.
+    Scenes {
+        at: usize,
+        insert: bool,
+        program: Box<Program>,
+    },
     /// Every track goes back to playing the Arrangement.
     BackToArrangement,
     /// The song's tempo lane, locators and loop brace.
@@ -416,6 +440,17 @@ pub enum Trash {
     Track(NewTrack),
     Device(Box<PluginSlot>),
     Timeline(Box<Timeline>),
+    /// A finished recording's ring.
+    Take(Box<rtrb::Producer<f32>>),
+}
+
+/// An audio track's input on its way into a Session slot.
+pub struct TakeTap {
+    pub track: usize,
+    /// The song's beat the recording starts on (the clip's launch point).
+    pub from: f64,
+    /// Left and right, interleaved, for the UI thread to write out.
+    pub ring: Box<rtrb::Producer<f32>>,
 }
 
 /// A chain edit, waiting for its track to fade out.
@@ -472,7 +507,7 @@ pub struct Monitor {
     playing: AtomicBool,
     /// The tracks playing the Arrangement, by bit.
     arranged: AtomicU32,
-    slots: [AtomicU8; MAX_TRACKS * SCENES],
+    slots: [AtomicU8; MAX_TRACKS * MAX_SCENES],
     progress: [AtomicU32; MAX_TRACKS],
     /// The beat each track's Session clip counts from (its clip beat 0),
     /// NaN when none plays: with the slot playing, what Arrangement Record
@@ -496,6 +531,8 @@ pub struct Monitor {
     surface_main_peaks: [AtomicU32; 2],
     /// Time spent rendering over the block's length, smoothed.
     load: AtomicU32,
+    /// The engine's sample rate.
+    rate: AtomicU64,
 }
 
 /// A peak, starting a new one.
@@ -522,7 +559,13 @@ impl Monitor {
             surface_peaks: std::array::from_fn(|_| [AtomicU32::new(0), AtomicU32::new(0)]),
             surface_main_peaks: [AtomicU32::new(0), AtomicU32::new(0)],
             load: AtomicU32::new(0),
+            rate: AtomicU64::new(48_000f64.to_bits()),
         }
+    }
+
+    /// The engine's sample rate.
+    pub fn rate(&self) -> f64 {
+        f64::from_bits(self.rate.load(Ordering::Relaxed))
     }
 
     pub fn beat(&self) -> f64 {
@@ -549,6 +592,9 @@ impl Monitor {
     }
 
     pub fn slot(&self, track: usize, scene: usize) -> SlotState {
+        if scene >= MAX_SCENES || track >= MAX_TRACKS {
+            return SlotState::Empty;
+        }
         match self.slots[scene * MAX_TRACKS + track].load(Ordering::Relaxed) {
             1 => SlotState::Stopped,
             2 => SlotState::Queued,
@@ -564,7 +610,7 @@ impl Monitor {
         if anchor.is_nan() {
             return None;
         }
-        (0..SCENES)
+        (0..MAX_SCENES)
             .find(|&s| self.slot(track, s) == SlotState::Playing)
             .map(|s| (s, anchor))
     }
@@ -759,6 +805,12 @@ struct Column {
     locked: u16,
     /// For notes that play by chance.
     rng: u32,
+    /// The scene whose launch button is held down on a Repeat clip.
+    pressed: Option<usize>,
+    /// The clip (scene, launch beat) the follow action counts for, and the
+    /// beat it last counted from.
+    follow_for: Option<(usize, f64)>,
+    follow_from: f64,
     /// An audio track's player: recordings time-stretched to the beat.
     stretch: Option<Box<KeyShifter>>,
     /// The clip (scene) the player last played.
@@ -870,6 +922,9 @@ fn column(i: usize, t: &Track, audible: bool, rate: f64) -> Column {
         deck_mix: 0.0,
         cue: false,
         rng: 0x9E37_79B9 ^ (i as u32 + 1).wrapping_mul(0x85EB_CA6B),
+        pressed: None,
+        follow_for: None,
+        follow_from: 0.0,
         instrument: match t.sound {
             // A set's Drum Rack plays its own samples when they loaded.
             Sound::Drums(_) if kit.as_ref().is_some_and(|k| !k.is_empty()) => {
@@ -1069,6 +1124,8 @@ const MASTER: f32 = 0.7;
 
 pub struct Engine {
     program: Box<Program>,
+    /// Scenes the monitor shows slots for (see `publish`).
+    shown_scenes: std::cell::Cell<usize>,
     /// Boxed, so a track added while playing moves in without a copy and
     /// the audio thread never allocates or frees one.
     #[allow(clippy::vec_box)]
@@ -1109,6 +1166,8 @@ pub struct Engine {
     out_channels: usize,
     /// Notes for tracks that play external instruments.
     midi_out: Option<rtrb::Producer<MidiOut>>,
+    /// An audio track's input being recorded into a slot.
+    take: Option<TakeTap>,
     metronome: bool,
     click: Click,
     /// The share of a block's time plug-ins have to answer in.
@@ -1229,6 +1288,7 @@ impl Engine {
                 .map(|(i, t)| Box::new(column(i, t, sounding & bit(i) != 0, rate))),
         );
         Engine {
+            shown_scenes: std::cell::Cell::new(0),
             program: Program::compile(tracks),
             columns,
             quantize: Quantize::Bar,
@@ -1257,6 +1317,7 @@ impl Engine {
             ext: Vec::new(),
             out_channels: 0,
             midi_out: None,
+            take: None,
             returns: None,
             lanes: vec![[[0.0; 2]; LANE_FRAMES]; DECK_LANES]
                 .into_boxed_slice()
@@ -1459,10 +1520,44 @@ impl Engine {
                 if !self.playing && self.program.clip(track, scene).is_none() {
                     return None;
                 }
+                let mode = self.program.clip(track, scene).map(|c| c.launch.mode);
+                if let Some(c) = self.columns.get_mut(track) {
+                    c.pressed = (mode == Some(LaunchMode::Repeat)).then_some(scene);
+                    // A Toggle clip's second press stops it.
+                    let on = c
+                        .pending
+                        .map_or(c.playing.is_some_and(|(s, _)| s == scene), |p| {
+                            p.scene == Some(scene)
+                        });
+                    if mode == Some(LaunchMode::Toggle) && on && self.playing {
+                        self.launch(track, None, now);
+                        return None;
+                    }
+                }
                 let start = self.ensure_playing(now);
                 self.leave_arrangement(track);
                 self.launch(track, Some(scene), start.unwrap_or(now));
                 start.map(ClockChange::Start)
+            }
+            Command::RecordAudio(tap) => {
+                if let Some(old) = std::mem::replace(&mut self.take, tap) {
+                    let _ = self.trash.push(Trash::Take(old.ring));
+                }
+                None
+            }
+            Command::Release { track, scene } => {
+                let mode = self.program.clip(track, scene).map(|c| c.launch.mode);
+                let c = self.columns.get_mut(track)?;
+                if c.pressed == Some(scene) {
+                    c.pressed = None;
+                }
+                let on = c.playing.is_some_and(|(s, _)| s == scene)
+                    || c.pending.is_some_and(|p| p.scene == Some(scene));
+                if matches!(mode, Some(LaunchMode::Gate | LaunchMode::Repeat)) && on && self.playing
+                {
+                    self.launch(track, None, now);
+                }
+                None
             }
             Command::Scene(scene) => {
                 let start = self.ensure_playing(now);
@@ -1626,7 +1721,7 @@ impl Engine {
                     let _ = self.trash.push(Trash::Track(NewTrack(gone)));
                     // Its old last place shows nothing.
                     let last = self.columns.len();
-                    for s in 0..SCENES {
+                    for s in 0..MAX_SCENES {
                         self.monitor.slots[s * MAX_TRACKS + last]
                             .store(SlotState::Empty as u8, Ordering::Relaxed);
                     }
@@ -1634,6 +1729,44 @@ impl Engine {
                     self.monitor.stopping[last].store(false, Ordering::Relaxed);
                     for p in &self.monitor.peaks[last] {
                         p.store(0, Ordering::Relaxed);
+                    }
+                }
+                let old = std::mem::replace(&mut self.program, program);
+                let _ = self.trash.push(Trash::Program(old));
+                None
+            }
+            Command::Scenes {
+                at,
+                insert,
+                program,
+            } => {
+                let moved = |s: usize| -> Option<usize> {
+                    if s >= ARRANGED || s < at {
+                        Some(s)
+                    } else if insert {
+                        Some(s + 1)
+                    } else if s == at {
+                        None
+                    } else {
+                        Some(s - 1)
+                    }
+                };
+                for t in 0..self.columns.len() {
+                    let c = &mut self.columns[t];
+                    if let Some(p) = c.pending.as_mut() {
+                        if let Some(s) = p.scene {
+                            match moved(s) {
+                                Some(s) => p.scene = Some(s),
+                                None => c.pending = None,
+                            }
+                        }
+                    }
+                    c.audio_scene = c.audio_scene.and_then(moved);
+                    if let Some((s, at_beat)) = c.playing {
+                        match moved(s) {
+                            Some(s) => c.playing = Some((s, at_beat)),
+                            None => self.launch(t, None, now),
+                        }
                     }
                 }
                 let old = std::mem::replace(&mut self.program, program);
@@ -1893,8 +2026,16 @@ impl Engine {
         let Some(c) = self.columns.get_mut(track) else {
             return;
         };
+        let mut from = None;
+        let mut grid = self.quantize.grid();
         if let Some(s) = scene {
-            if self.program.clip(track, s).is_none() {
+            if let Some(clip) = self.program.clip(track, s) {
+                grid = clip.launch.quantize.unwrap_or(grid);
+                // Legato: it carries on from where the playing clip is.
+                if clip.launch.legato {
+                    from = c.playing.filter(|&(p, _)| p < ARRANGED).map(|(_, at)| at);
+                }
+            } else {
                 // An empty slot stops its track, as a scene row does.
                 if c.playing.is_none() && c.pending.is_none() {
                     return;
@@ -1911,9 +2052,131 @@ impl Engine {
             return;
         }
         c.pending = Some(Pending {
-            from: None,
+            from,
             scene,
-            at: next_launch(now, self.quantize),
+            at: next_on(now, grid),
+        });
+    }
+
+    /// Copies the recorded track's input, from the recording's first beat
+    /// on, into its ring.
+    fn tap_take(&mut self, start: f64, beats_per_frame: f64, frames: usize) {
+        let Some(k) = self.take.as_mut() else {
+            return;
+        };
+        let ch = self.in_channels;
+        let Some((first, stereo)) = self.columns.get(k.track).and_then(|c| c.routing.audio_in)
+        else {
+            return;
+        };
+        if !self.playing || ch == 0 || first as usize >= ch || beats_per_frame <= 0.0 {
+            return;
+        }
+        let f0 = if k.from <= start {
+            0
+        } else {
+            ((k.from - start) / beats_per_frame).ceil() as usize
+        };
+        let (a, b) = (
+            first as usize,
+            if stereo {
+                (first as usize + 1).min(ch - 1)
+            } else {
+                first as usize
+            },
+        );
+        for i in f0.min(frames)..frames {
+            if k.ring.slots() < 2 {
+                break;
+            }
+            let _ = k.ring.push(self.input[i * ch + a]);
+            let _ = k.ring.push(self.input[i * ch + b]);
+        }
+    }
+
+    /// Sets up `t`'s follow action, or a held Repeat clip's next start, if
+    /// it falls before `hi`.
+    fn follow(&mut self, t: usize, hi: f64) {
+        let program = &self.program;
+        let c = &mut self.columns[t];
+        if c.pending.is_some() {
+            return;
+        }
+        let Some((s, at)) = c.playing.filter(|&(s, _)| s < ARRANGED) else {
+            c.follow_for = None;
+            return;
+        };
+        let Some(clip) = program.clip(t, s) else {
+            return;
+        };
+        if c.pressed == Some(s) {
+            // Starts again on the next launch point after its start.
+            let grid = clip.launch.quantize.unwrap_or(self.quantize.grid());
+            let grid = if grid > 0.0 { grid } else { 0.25 };
+            let again = ((at + 1e-9) / grid).floor() * grid + grid;
+            if again < hi {
+                c.pending = Some(Pending {
+                    from: None,
+                    scene: Some(s),
+                    at: again,
+                });
+            }
+            return;
+        }
+        let Some(f) = clip.launch.follow else {
+            return;
+        };
+        if c.follow_for != Some((s, at)) {
+            c.follow_for = Some((s, at));
+            c.follow_from = at;
+        }
+        let after = f.beats(clip.beats);
+        if after <= 0.0 {
+            return;
+        }
+        let fire = c.follow_from + after;
+        if fire >= hi {
+            return;
+        }
+        c.follow_from = fire;
+        let action = if c.roll() < f.chance_a { f.a } else { f.b };
+        let has = |k: usize| program.clip(t, k).is_some();
+        let rows = program.tracks.get(t).map_or(0, |r| r.len());
+        let target = match action {
+            FollowAction::None => return,
+            FollowAction::Stop => None,
+            FollowAction::Again => Some(s),
+            FollowAction::Next => (1..=rows).map(|d| (s + d) % rows).find(|&k| has(k)),
+            FollowAction::Previous => (1..=rows).map(|d| (s + rows - d) % rows).find(|&k| has(k)),
+            FollowAction::First => (0..rows).find(|&k| has(k)),
+            FollowAction::Last => (0..rows).rev().find(|&k| has(k)),
+            FollowAction::Any | FollowAction::Other => {
+                let other = action == FollowAction::Other;
+                let n = (0..rows).filter(|&k| has(k) && !(other && k == s)).count();
+                if n == 0 {
+                    Some(s)
+                } else {
+                    let pick = ((c.roll() * n as f32) as usize).min(n - 1);
+                    (0..rows)
+                        .filter(|&k| has(k) && !(other && k == s))
+                        .nth(pick)
+                }
+            }
+            FollowAction::Jump(k) => {
+                if !has(k) {
+                    return;
+                }
+                Some(k)
+            }
+        };
+        let from = target
+            .and_then(|k| program.clip(t, k))
+            .filter(|n| n.launch.legato)
+            .map(|_| at);
+        c.pending = Some(Pending {
+            from,
+            scene: target,
+            at: fire,
         });
     }
 
@@ -1954,6 +2217,7 @@ impl Engine {
             beat: start,
             playing: self.playing,
         };
+        self.tap_take(start, beats_per_frame, frames);
         self.ext.fill(0.0);
         if let Some(r) = self.returns.as_mut() {
             for b in &mut r.bufs {
@@ -1989,6 +2253,8 @@ impl Engine {
                 if self.columns[t].arranged {
                     self.arrange(t, lo, hi);
                     self.automate(t, start);
+                } else {
+                    self.follow(t, hi);
                 }
                 switch = self.track_events(t, lo, hi, ahead);
                 self.events.sort_unstable_by(|a, b| {
@@ -2320,7 +2586,9 @@ impl Engine {
             return;
         }
         let r = c.routing;
-        let clip = self.playing && c.playing.is_some();
+        // A slot being recorded plays no clip yet: Auto still listens.
+        let clip =
+            self.playing && c.playing.is_some() && self.take.as_ref().is_none_or(|k| k.track != t);
         let listening = match r.monitor {
             // An External Instrument's sound is always what comes in.
             _ if external => true,
@@ -2924,8 +3192,19 @@ impl Engine {
             .filter(|(_, c)| c.arranged)
             .fold(0, |m, (t, _)| m | bit(t));
         m.arranged.store(arranged, Ordering::Relaxed);
+        // Past the set's scenes too, as far as it had them before.
+        let scenes = self
+            .program
+            .tracks
+            .iter()
+            .map(Vec::len)
+            .max()
+            .unwrap_or(0)
+            .min(MAX_SCENES);
+        let shown = scenes.max(self.shown_scenes.get());
+        self.shown_scenes.set(scenes);
         for (t, c) in self.columns.iter().enumerate() {
-            for s in 0..SCENES {
+            for s in 0..shown {
                 let state = if c.playing.map(|(p, _)| p) == Some(s) {
                     SlotState::Playing
                 } else if c.pending.and_then(|p| p.scene) == Some(s) {
@@ -2948,7 +3227,7 @@ impl Engine {
             };
             m.progress[t].store(progress.to_bits(), Ordering::Relaxed);
             let anchor = match c.playing {
-                Some((s, at)) if s < SCENES => at,
+                Some((s, at)) if s < ARRANGED => at,
                 _ => f64::NAN,
             };
             m.anchors[t].store(anchor.to_bits(), Ordering::Relaxed);
@@ -3067,6 +3346,7 @@ impl Studio {
         let mut clock = Clock::new(rate, tempo);
         clock.set_tempo(tempo);
         monitor.tempo.store(tempo.to_bits(), Ordering::Relaxed);
+        monitor.rate.store(rate.to_bits(), Ordering::Relaxed);
         (
             Studio {
                 engine,
@@ -3330,7 +3610,7 @@ fn vinyl<F: opendj_engine::engine::Frames + ?Sized>(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::clip::{Clip, Note};
+    use crate::clip::{Clip, LaunchMode, Note, SCENES};
 
     fn one_note_set() -> Vec<Track> {
         let clip = |name: &str, pitch: u8| {
@@ -3503,6 +3783,129 @@ mod tests {
         // a's note was not left hanging, and a stopped playing on the switch.
         assert_eq!(r.monitor.slot(0, 1), SlotState::Playing);
         assert_eq!(r.monitor.slot(0, 0), SlotState::Stopped);
+    }
+
+    /// The note-on frames of `pitch` in the log.
+    fn note_ons(s: &Studio, pitch: u8) -> Vec<u64> {
+        s.engine
+            .log()
+            .iter()
+            .filter(|e| e.on && e.pitch == pitch)
+            .map(|e| e.frame)
+            .collect()
+    }
+
+    #[test]
+    fn follow_action_plays_the_next_clip_after_the_clip() {
+        let mut set = one_note_set();
+        set[0].slots[0].as_mut().unwrap().launch.follow = Some(crate::clip::Follow::default());
+        let (mut s, mut r) = Studio::new(&set, RATE, 120.0);
+        s.engine.keep_log(64);
+        r.commands.push(Command::Launch { track: 0, scene: 0 }).ok();
+        let fpb = frames_per_beat(120.0);
+        run(&mut s, (6.0 * fpb) as usize / BLOCK);
+        // a once (its length is one bar), then b on bar 2.
+        assert_eq!(note_ons(&s, 60), vec![0]);
+        let b = note_ons(&s, 62);
+        assert!(b[0].abs_diff((4.0 * fpb).round() as u64) <= 1, "{b:?}");
+        assert_eq!(r.monitor.slot(0, 1), SlotState::Playing);
+    }
+
+    #[test]
+    fn follow_stop_and_play_again() {
+        let mut set = one_note_set();
+        set[0].slots[0].as_mut().unwrap().launch.follow = Some(crate::clip::Follow {
+            times: 2,
+            a: crate::clip::FollowAction::Stop,
+            ..Default::default()
+        });
+        let (mut s, mut r) = Studio::new(&set, RATE, 120.0);
+        s.engine.keep_log(64);
+        r.commands.push(Command::Launch { track: 0, scene: 0 }).ok();
+        let fpb = frames_per_beat(120.0);
+        run(&mut s, (14.0 * fpb) as usize / BLOCK);
+        // Two loops of one bar, then quiet.
+        assert_eq!(note_ons(&s, 60).len(), 2);
+        assert_eq!(r.monitor.slot(0, 0), SlotState::Stopped);
+    }
+
+    #[test]
+    fn clip_quantize_overrides_the_sets() {
+        let mut set = one_note_set();
+        set[0].slots[1].as_mut().unwrap().launch.quantize = Some(1.0);
+        let (mut s, mut r) = Studio::new(&set, RATE, 120.0);
+        s.engine.keep_log(64);
+        r.commands.push(Command::Launch { track: 0, scene: 0 }).ok();
+        let fpb = frames_per_beat(120.0);
+        run(&mut s, (1.5 * fpb) as usize / BLOCK);
+        r.commands.push(Command::Launch { track: 0, scene: 1 }).ok();
+        run(&mut s, (2.0 * fpb) as usize / BLOCK);
+        let b = note_ons(&s, 62);
+        // On beat 2, not bar 2.
+        assert!(b[0].abs_diff((2.0 * fpb).round() as u64) <= 1, "{b:?}");
+    }
+
+    #[test]
+    fn legato_takes_over_the_play_position() {
+        let mut set = one_note_set();
+        // b's note sits on beat 3 of its bar.
+        let b = set[0].slots[1].as_mut().unwrap();
+        b.notes[0].start = 2.0;
+        b.launch.legato = true;
+        b.launch.quantize = Some(1.0);
+        let (mut s, mut r) = Studio::new(&set, RATE, 120.0);
+        s.engine.keep_log(64);
+        r.commands.push(Command::Launch { track: 0, scene: 0 }).ok();
+        let fpb = frames_per_beat(120.0);
+        run(&mut s, (0.5 * fpb) as usize / BLOCK);
+        r.commands.push(Command::Launch { track: 0, scene: 1 }).ok();
+        run(&mut s, (3.0 * fpb) as usize / BLOCK);
+        // It starts on beat 1 but plays from a's place: its note on beat 2,
+        // not on beat 1 + 2.
+        let b = note_ons(&s, 62);
+        assert!(b[0].abs_diff((2.0 * fpb).round() as u64) <= 1, "{b:?}");
+    }
+
+    #[test]
+    fn toggle_gate_and_repeat() {
+        let mut set = one_note_set();
+        set[0].slots[0].as_mut().unwrap().launch.mode = LaunchMode::Toggle;
+        set[0].slots[1].as_mut().unwrap().launch.mode = LaunchMode::Gate;
+        let (mut s, mut r) = Studio::new(&set, RATE, 120.0);
+        let fpb = frames_per_beat(120.0);
+        r.commands.push(Command::Launch { track: 0, scene: 0 }).ok();
+        run(&mut s, (1.0 * fpb) as usize / BLOCK);
+        assert_eq!(r.monitor.slot(0, 0), SlotState::Playing);
+        // A second press stops a Toggle clip at the bar.
+        r.commands.push(Command::Launch { track: 0, scene: 0 }).ok();
+        run(&mut s, (3.5 * fpb) as usize / BLOCK);
+        assert_eq!(r.monitor.slot(0, 0), SlotState::Stopped);
+        // A Gate clip plays while held and stops when let go.
+        r.commands.push(Command::Launch { track: 0, scene: 1 }).ok();
+        run(&mut s, (4.0 * fpb) as usize / BLOCK);
+        assert_eq!(r.monitor.slot(0, 1), SlotState::Playing);
+        r.commands
+            .push(Command::Release { track: 0, scene: 1 })
+            .ok();
+        run(&mut s, (4.0 * fpb) as usize / BLOCK);
+        assert_eq!(r.monitor.slot(0, 1), SlotState::Stopped);
+
+        // A Repeat clip starts again on every launch point while held.
+        let mut set = one_note_set();
+        let a = set[0].slots[0].as_mut().unwrap();
+        a.launch.mode = LaunchMode::Repeat;
+        a.launch.quantize = Some(1.0);
+        let (mut s, mut r) = Studio::new(&set, RATE, 120.0);
+        s.engine.keep_log(64);
+        r.commands.push(Command::Launch { track: 0, scene: 0 }).ok();
+        run(&mut s, (2.5 * fpb) as usize / BLOCK);
+        assert_eq!(note_ons(&s, 60).len(), 3, "beats 0, 1 and 2");
+        r.commands
+            .push(Command::Release { track: 0, scene: 0 })
+            .ok();
+        run(&mut s, (3.0 * fpb) as usize / BLOCK);
+        assert_eq!(r.monitor.slot(0, 0), SlotState::Stopped);
+        assert_eq!(note_ons(&s, 60).len(), 3);
     }
 
     #[test]

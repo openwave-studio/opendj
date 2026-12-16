@@ -276,6 +276,35 @@ in one go. Device chain edits aren't in it yet. Ctrl/⌘+Z undoes (Shift
 redoes) when the piano roll isn't open (it keeps its own), as do Undo and
 Shift + Undo on Push.
 
+On an empty slot of an audio track Record takes the track's input: the
+audio thread gets a ring with the record's start beat and copies the
+track's input channels into it from that beat on; the UI side drains it
+every tick. When recording stops the clip takes whole bars (or Fixed
+Length), the take is written as a 32-bit float WAV to a Recorded folder
+beside the set (openDJ Studio's own folder for an unsaved set), and the
+clip plays it warped from two markers at the song's tempo. While a slot
+records, Auto monitoring still lets the input through.
+
+### Growing the grid and launching clips
+
+A set has as many scenes as it needs (up to 128; new sets start with 8)
+and up to 32 tracks; the grid scrolls by whole rows. Scenes have a name
+and a colour, saved with the set and read from a Live set's scenes. A
+scene put in or taken out shifts every row below it, so the audio thread
+gets the edit as its own command: it moves the playing and pending clips
+with their rows (a clip whose scene was taken out stops at the next launch
+point) before swapping in the new program. Undo replays the inverse.
+
+Each clip carries Live's launch settings: Trigger, Gate (plays while
+held), Toggle (a second press stops it) and Repeat (starts again on each
+launch point while held); its own launch quantization (None to 8 bars,
+straight and triplet) or the set's; legato, where a clip that takes over
+starts from the place of the one it replaces; and a follow action: after
+some loops of the clip or a number of bars, action A or B by chance (stop,
+play again, previous, next, first, last, any, other, jump to a scene).
+The audio thread runs follow actions on the exact beat, not the launch
+grid, and only on clips in the Session (not the Arrangement).
+
 Tracks have an activator and a solo, saved in the set and read from a
 Live set's mixer. While any track is soloed only soloed ones sound; the
 audio thread gets the tracks that sound as one mask and fades each track
