@@ -10,7 +10,7 @@
 
 ## 2. FX bar
 
-- [ ] 2.1 FX 1 under decks 3 and 1, FX 2 under decks 2 and 4, Beat FX as a slim line over them
+- [x] 2.1 FX 1 under decks 3 and 1, FX 2 under decks 2 and 4, Beat FX as a slim line over them
 
 ## Workflow follow-up
 

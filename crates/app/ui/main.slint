@@ -218,7 +218,7 @@ export component AppWindow inherits Window {
         : four ? four-rows
         : prep ? 280px : 0px;
     // The FX bar's row: two rows of effects in 2-Deck.
-    property <length> fx-bar-height: four ? 96px : 72px;
+    property <length> fx-bar-height: four ? 126px : 72px;
     // The slot under it: the grid editor, or the Stems bar (2-Deck).
     property <bool> slot-shown: (GridEditorUi.shown || (StemsUi.shown && !four)) && !prep && !player && !library-expanded;
     property <length> slot-height: GridEditorUi.shown ? (four ? 96px : 100px) : 58px;
