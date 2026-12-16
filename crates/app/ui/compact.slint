@@ -1,8 +1,8 @@
 // 4-Deck Compact: decks 1 and 2 are the 2-Deck decks either side of the
 // mixer, and decks 3 and 4 slim decks under them, the four waveforms in
 // lanes over the lot (3, 1, 2, 4). A slim deck has its cover on the outer
-// side with SYNC under it, the BPM over the key, the title and the time
-// with the tempo, a thin overview, then the 2-Deck deck's bar with PLAY
+// side with SYNC under it, the title, the BPM over the key and the time,
+// a thin overview, then the 2-Deck deck's bar with PLAY
 // and CUE at its inner end, by the mixer. The mixer is one of two
 // (CompactMixer, picked from the crossfader's right-click menu): "2+2",
 // the 2-Deck mixer by decks 1 and 2 and a short one (GAIN, fader,
@@ -15,7 +15,6 @@ import { ControlButton, ControlFader, Controls, CueHeadphones, PillMeter, PillMe
 import { DeckBar, DeckClock, DeckClocks, DeckInfo, PlayButton } from "deck.slint";
 import { DeckCover, KeyLabel } from "deck_header.slint";
 import { Knob, ModeStack, SideKnob } from "mixer.slint";
-import { TempoMenu } from "fourdeck.slint";
 import { CompactMixer, FourCrossfader } from "four_crossfader.slint";
 
 export { CompactMixer } from "four_crossfader.slint";
@@ -65,26 +64,18 @@ component TitleArtist inherits VerticalLayout {
     }
 }
 
-// The remaining time over the tempo (a click opens key lock, quantize,
-// a reset and the range).
-component TimeTempo inherits VerticalLayout {
+// The remaining time.
+component TimeText inherits VerticalLayout {
     in property <string> group;
     in property <DeckInfo> info;
-    in property <color> tint;
-    in property <bool> on-right;
     property <DeckClock> clock: DeckClocks.of(group);
     alignment: center;
-    spacing: 2px;
     Text {
         text: info.loaded ? "-" + clock.remaining-seconds : "-0:00";
         color: clock.end-flash-time ? Theme.danger : Theme.text;
         font-size: 18px;
         font-weight: 500;
         horizontal-alignment: right;
-    }
-    HorizontalLayout {
-        alignment: end;
-        TempoMenu { group: group; rate: info.rate; range: info.range; tint: tint; mirrored: on-right; }
     }
 }
 
@@ -134,7 +125,9 @@ export component SlimDeck inherits Rectangle {
     property <bool> playing: Controls.value(Controls.resolve(group, "play"), Controls.tick) > 0;
     property <length> cover: 54px;
     property <length> bar-h: 31px;
-    background: SkinPicture.plate;
+    // One black box like the full decks' headers, the bar along its foot.
+    // See-through over a skin's picture.
+    background: SkinPicture.in-decks ? Theme.well.with-alpha(0.5) : Theme.well;
     height: CompactUi.slim-height;
     // Files dragged in from Finder or a file manager (see TrackDrag.files-over).
     property <bool> under-files: TrackDrag.files-x >= self.absolute-position.x && TrackDrag.files-x < self.absolute-position.x + self.width
@@ -183,10 +176,9 @@ export component SlimDeck inherits Rectangle {
         HorizontalLayout {
             vertical-stretch: 1;
             spacing: 10px;
-            if !mirrored: BpmKey { group: group; info: info; }
             TitleArtist { info: info; }
-            TimeTempo { group: group; info: info; tint: tint; on-right: mirrored; }
-            if mirrored: BpmKey { group: group; info: info; }
+            BpmKey { group: group; info: info; }
+            TimeText { group: group; info: info; }
         }
         SlimOverview { height: 18px; group: group; info: info; overview: overview; }
     }

@@ -1,7 +1,7 @@
 ## ADDED Requirements
 
 ### Requirement: 4-Deck Compact layout
-The layout menu SHALL offer 4-Deck Compact (layout number 5): decks 1 and 2 as the 2-Deck decks either side of the mixer, slim decks 3 and 4 under them, and the four large waveforms in lanes over the decks in the order 3, 1, 2, 4. A slim deck SHALL show its cover with SYNC under it on the outer side, the BPM, key, title, artist, time and tempo, a thin overview, and the 2-Deck deck bar with PLAY and CUE at its inner end. The mixer SHALL be one of "2+2" (the 2-Deck mixer by decks 1 and 2 and a short GAIN, fader and headphone cue part by decks 3 and 4) or "4" (four channel strips in the order 3, 1, 2, 4), picked from the crossfader's right-click menu and saved (`compact_mixer`).
+The layout menu SHALL offer 4-Deck Compact (layout number 5): decks 1 and 2 as the 2-Deck decks either side of the mixer, slim decks 3 and 4 under them, and the four large waveforms in lanes over the decks in the order 3, 1, 2, 4. A slim deck SHALL show its cover with SYNC under it on the outer side, the title, artist, BPM, key and time, a thin overview, and the 2-Deck deck bar with PLAY and CUE at its inner end. The mixer SHALL be one of "2+2" (the 2-Deck mixer by decks 1 and 2 and a short GAIN, fader and headphone cue part by decks 3 and 4) or "4" (four channel strips in the order 3, 1, 2, 4), picked from the crossfader's right-click menu and saved (`compact_mixer`).
 
 #### Scenario: Compact order
 - **WHEN** 4-Deck Compact is chosen

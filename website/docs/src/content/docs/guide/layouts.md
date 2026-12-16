@@ -120,8 +120,8 @@ The menu at the top left of the window switches layouts:
   A [Groove Box](groove-box.md) deck shows its step grid only in 2-Deck.
 - **4-Deck Compact** keeps decks 1 and 2 as the full 2-Deck decks either
   side of the mixer and puts decks 3 and 4 under them as slim decks: the
-  cover with **SYNC** under it on the outer side, the BPM over the key, the
-  title, the time over the tempo, a thin overview and the deck's bar, with
+  cover with **SYNC** under it on the outer side, the title, the BPM over
+  the key, the time, a thin overview and the deck's bar, with
   PLAY and CUE by the mixer. It suits sets with two main decks and two for
   acapellas, loops or tools. The four large waveforms are stacked above the
   decks in the order 3, 1, 2, 4. Right-click the crossfader to pick the

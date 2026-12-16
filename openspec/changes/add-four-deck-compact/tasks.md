@@ -5,7 +5,7 @@
 - [x] 1.1 Layout number 5 "4-Deck Compact" in the layout menu, `[Skin],layout`, usage stats and the waveform height steps; decks 3 and 4 count as shown (Live Bar, browser, two-deck controller sides)
 - [x] 1.2 Four waveform lanes (3, 1, 2, 4) over the decks
 - [x] 1.3 Decks 1 and 2 as the 2-Deck decks, deck number on the cover on hover
-- [x] 1.4 Slim decks 3 and 4 (cover, SYNC, BPM, key, title, time, tempo, overview, deck bar, PLAY, CUE)
+- [x] 1.4 Slim decks 3 and 4 (cover, SYNC, title, BPM, key, time, overview, deck bar, PLAY, CUE)
 - [ ] 1.5 Check on a Mac
 
 ## 2. Mixer

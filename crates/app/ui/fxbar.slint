@@ -835,7 +835,7 @@ component UnitHeader inherits Rectangle {
             width: 22px;
             border-radius: Theme.corner(4px);
             background: mta.has-hover ? Theme.pill-hover : transparent;
-            Image { width: 14px; height: 14px; source: Icons.menu; colorize: Theme.play-lit; }
+            Image { width: 14px; height: 14px; source: Icons.menu; colorize: Theme.accent; }
             mta := TouchArea { mouse-cursor: pointer; clicked => { menu.show(); } }
         }
         Text { text: "FX " + (unit + 1); color: Theme.text; font-size: 12px; font-weight: 700; vertical-alignment: center; }
