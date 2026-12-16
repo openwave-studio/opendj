@@ -13,5 +13,8 @@ update one, change it and raise its `version`. Ids starting with `opendj.`
 are kept for these. `scripts/pack_starter_skins.sh` packs them by hand into
 `target/starter-skins/`.
 
+Hanami is the sample of a skin picture and logo: its blossom picture and
+logo were drawn for openDJ.
+
 All are CC0-1.0, except Phosphor's font, Share Tech Mono, which keeps its
 licence (`phosphor/fonts/OFL.txt`).

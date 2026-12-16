@@ -94,6 +94,7 @@ export function look(report) {
     bases: s.bases,
     preview: s.preview,
     style: { roundness: s.style.roundness, radius: s.style.radius },
+    ...(s.picture && { picture: s.picture }),
   }));
 }
 

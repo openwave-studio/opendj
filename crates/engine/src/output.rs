@@ -468,8 +468,10 @@ pub struct OutputDevice {
 const ASIO_PREFIX: &str = "ASIO: ";
 
 mod devices;
+mod open_guard;
 use devices::{asio_guard, forget, keep, kept};
 pub use devices::{devices_generation, devices_scanning, rescan_devices, scan_devices, DeviceScan};
+pub use open_guard::{crashed_opening, recover as recover_crashed, set_guard_file};
 
 /// Whether the device listed as `name` is an ASIO driver's.
 #[cfg(windows)]
@@ -827,6 +829,9 @@ pub(crate) struct Outputs {
     fell_back: Option<String>,
     /// When the outputs were last opened.
     opened_at: Instant,
+    /// When an ASIO device last started opening, while the guard file
+    /// names it (see [`open_guard`]).
+    guarded_since: Option<Instant>,
     /// Closed for quitting (see [`Outputs::close`]): nothing opens again.
     closed: bool,
 }
@@ -857,6 +862,7 @@ impl Outputs {
             lost_reported: false,
             fell_back: None,
             opened_at: Instant::now(),
+            guarded_since: None,
             closed: false,
         };
         o.configure(setup);
@@ -873,6 +879,8 @@ impl Outputs {
     /// drivers after 2 s is left behind.
     pub(crate) fn close(&mut self) -> bool {
         self.closed = true;
+        // Quitting on its own: the devices opened didn't take openDJ down.
+        open_guard::disarm();
         self.streams.clear();
         self.inputs.clear();
         self.drop_watched();
@@ -909,6 +917,7 @@ impl Outputs {
             .iter()
             .any(|r| is_asio(&r.device))
             .then(asio_guard);
+        self.guard(setup.inputs.iter().map(|r| r.device.as_str()));
         // Stop the old streams before taking their queues from the engine.
         self.inputs.clear();
         self.levels.clear();
@@ -1033,6 +1042,7 @@ impl Outputs {
             None
         } else {
             let _asio = is_asio(device).then(asio_guard);
+            self.guard([device]);
             self.open_meter(device)
         };
         self.watched = Some((device.to_string(), stream));
@@ -1164,6 +1174,13 @@ impl Outputs {
     pub(crate) fn recover(&mut self) -> Option<String> {
         if self.closed {
             return None;
+        }
+        if self
+            .guarded_since
+            .is_some_and(|t| t.elapsed() >= open_guard::HOLD)
+        {
+            self.guarded_since = None;
+            open_guard::disarm();
         }
         if !self.health.lost.load(Ordering::Acquire) {
             return self.recover_inputs();
@@ -1384,6 +1401,20 @@ impl Outputs {
         self.health.realtime_denied.load(Ordering::Relaxed)
     }
 
+    /// Names the ASIO devices among `devices` in the guard file before
+    /// they open, until they have played a few seconds (see
+    /// [`open_guard`]).
+    fn guard<'a>(&mut self, devices: impl IntoIterator<Item = &'a str>) {
+        let asio: Vec<&str> = devices.into_iter().filter(|d| is_asio(d)).collect();
+        if asio.is_empty() {
+            return;
+        }
+        open_guard::arm(asio);
+        if open_guard::is_armed() {
+            self.guarded_since = Some(Instant::now());
+        }
+    }
+
     fn configure_outputs(&mut self, setup: &AudioSetup) {
         // A device scan loading drivers meanwhile would keep the ASIO
         // device's own from loading.
@@ -1392,6 +1423,13 @@ impl Outputs {
             .iter()
             .any(|r| is_asio(&r.device))
             .then(asio_guard);
+        self.guard(
+            setup
+                .routes
+                .iter()
+                .filter(|r| setup.in_use(r))
+                .map(|r| r.device.as_str()),
+        );
         self.streams.clear();
         self.timer = None;
         self.setup = setup.clone();

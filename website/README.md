@@ -111,6 +111,12 @@ kept. They need a D1 database bound to the Pages project:
 2. `npx wrangler d1 execute opendj-usage --remote --file=usage-schema.sql`
 3. In the Pages project, Settings › Bindings › D1 database: variable name
    `USAGE_DB`, database `opendj-usage`, for Production.
+4. Redeploy (Deployments › latest › Retry deployment): a binding only
+   reaches Functions from the next deployment. `/api/stats` then answers
+   `{"ready":true,...}` instead of `{"ready":false}`.
+
+Without wrangler, steps 1 and 2 are Storage & databases › D1 › Create
+database, then its Console tab with `usage-schema.sql` pasted in.
 
 Until it is bound, payloads are checked and dropped, and `/stats/` says
 there are no stats yet. A field the app starts sending must be added to

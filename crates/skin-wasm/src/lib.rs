@@ -137,6 +137,11 @@ fn described(skin: &Skin) -> Value {
                 "style": style,
                 "low_contrast": low,
                 "sets": sc.over.base.len() + sc.over.colors.len() + sc.over.style.len(),
+                "picture": skin
+                    .background
+                    .as_ref()
+                    .and_then(|b| b.for_scheme(&sc.name))
+                    .and_then(|(_, bytes)| picture_thumb(bytes)),
             })
         })
         .collect();
@@ -158,6 +163,44 @@ fn described(skin: &Skin) -> Value {
         "assets": assets(skin),
         "chips": skin.chips(),
     })
+}
+
+/// A background picture made small for the gallery's previews: a JPEG
+/// data URL, about 2 KB.
+fn picture_thumb(bytes: &[u8]) -> Option<String> {
+    let img = image::load_from_memory(bytes).ok()?;
+    let small = img
+        .resize(
+            THUMB_WIDTH,
+            THUMB_WIDTH,
+            image::imageops::FilterType::Triangle,
+        )
+        .into_rgb8();
+    let mut out = Vec::new();
+    image::codecs::jpeg::JpegEncoder::new_with_quality(&mut out, 70)
+        .encode_image(&small)
+        .ok()?;
+    Some(format!("data:image/jpeg;base64,{}", base64(&out)))
+}
+
+const THUMB_WIDTH: u32 = 128;
+
+fn base64(bytes: &[u8]) -> String {
+    const A: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    let mut out = String::with_capacity(bytes.len().div_ceil(3) * 4);
+    for c in bytes.chunks(3) {
+        let n = (c[0] as u32) << 16
+            | (*c.get(1).unwrap_or(&0) as u32) << 8
+            | *c.get(2).unwrap_or(&0) as u32;
+        for i in 0..4 {
+            if i <= c.len() {
+                out.push(A[(n >> (18 - 6 * i) & 63) as usize] as char);
+            } else {
+                out.push('=');
+            }
+        }
+    }
+    out
 }
 
 /// Icons the gallery draws on a skin's page, at most, each at most this big.

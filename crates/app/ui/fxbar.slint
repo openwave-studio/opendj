@@ -10,6 +10,7 @@
 // naming the decks it is sent to, and the Beat FX as a slim line over
 // them. The controls carry no labels: each names itself in a tooltip. The
 // FX button in the top bar shows and hides the bar.
+import { SkinPicture } from "skin_picture.slint";
 import { Theme } from "theme.slint";
 import { TourMark } from "tourmark.slint";
 import { ControlButton, ControlFader, Controls, PickupDot, PickupGhost, TipWatch } from "controls.slint";
@@ -617,7 +618,10 @@ component FxCell inherits Rectangle {
     in property <int> slot;
     in property <color> tint;
     property <string> fx: "[EffectRack1_EffectUnit" + (unit + 1) + "_Effect" + (slot + 1) + "]";
-    background: Theme.panel;
+    // A near-solid plate over a skin's picture.
+    background: SkinPicture.plate;
+    border-width: SkinPicture.plate-edge-width;
+    border-color: SkinPicture.plate-edge;
     horizontal-stretch: 1;
     min-width: 0px;
     preferred-width: 0px;
@@ -742,7 +746,7 @@ component BeatFxSection inherits Rectangle {
     // from them, and in 2-Deck the BEAT FX tab sits across the hairline
     // over the bar.
     property <length> edge: four ? 2px : -1px;
-    background: Theme.panel;
+    background: SkinPicture.plate;
     width: 254px;
     VerticalLayout {
         alignment: center;
@@ -821,7 +825,7 @@ component UnitHeader inherits Rectangle {
     ];
     property <bool> auto: Controls.value(Controls.resolve(g, "bpm"), Controls.tick) <= 0;
     height: 24px;
-    background: Theme.panel;
+    background: SkinPicture.plate;
     Rectangle { y: parent.height - 1px; height: 1px; background: Theme.n-2c2c31; }
     HorizontalLayout {
         padding-left: 8px;
@@ -939,7 +943,7 @@ component UnitHeader inherits Rectangle {
 // effect, beats, Release and D/W.
 component BeatFxLine inherits Rectangle {
     property <string> fx: "[EffectRack1_EffectUnit5_Effect1]";
-    background: Theme.panel;
+    background: SkinPicture.plate;
     height: 28px;
     HorizontalLayout {
         padding-left: 8px;
