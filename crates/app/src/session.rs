@@ -30,7 +30,7 @@ use std::time::Duration;
 use opendj_control::ControlRegistry;
 use opendj_engine::AudioEngine;
 use opendj_studio_engine::als;
-use opendj_studio_engine::clip::{MidiFrom, Sound, Track, SCENES};
+use opendj_studio_engine::clip::{Clip, MidiFrom, Scene, Sound, Track, MAX_SCENES, SCENES};
 use opendj_studio_engine::control::{pan_text, Controls, Mix, UNITY};
 use opendj_studio_engine::devices::Settings;
 use opendj_studio_engine::engine::{MidiOut, Quantize, SlotState, Studio, Trash};
@@ -40,7 +40,8 @@ use opendj_studio_engine::set_file::{self, SetFile};
 use slint::{Color, ComponentHandle, Model, ModelRc, SharedString, VecModel};
 
 use crate::{
-    AppWindow, SessionDevice, SessionKnob, SessionRecent, SessionSlot, SessionTrack, SessionUi,
+    AppWindow, SessionDevice, SessionKnob, SessionLaunch, SessionRecent, SessionScene, SessionSlot,
+    SessionTrack, SessionUi,
 };
 
 /// How often the grid reads the studio's states and meters.
@@ -51,6 +52,8 @@ struct Opened {
     tracks: Vec<Track>,
     tempo: f64,
     scenes: usize,
+    /// The scenes' names and colours (none: numbered).
+    scene_list: Vec<Scene>,
     name: String,
     note: String,
     /// Returns A and B (a new Session has them; a Live set's own returns
@@ -138,6 +141,7 @@ impl Running {
         }
         let mut file = SetFile::new(tracks, c.monitor.tempo());
         file.main_volume = c.main_volume();
+        file.scenes = c.scenes();
         file.decks = self.decks.saved(self.tracks);
         file.returns = self
             .returns
@@ -154,6 +158,8 @@ fn track_of(r: &Running, track: i32) -> Option<usize> {
 }
 
 thread_local! {
+    /// A clip copied or cut, to paste.
+    static CLIP_BOARD: RefCell<Option<Clip>> = const { RefCell::new(None) };
     /// A track copied or cut, to paste.
     static CLIPBOARD: RefCell<Option<(Track, Vec<String>)>> = const { RefCell::new(None) };
     static RUNNING: RefCell<Option<Running>> = const { RefCell::new(None) };
@@ -310,6 +316,7 @@ pub fn install(app: &AppWindow, engine: Rc<AudioEngine>, registry: Arc<ControlRe
         })
     });
     install_device_bar(&ui);
+    install_clip_editing(app);
     ui.on_track_payload(crate::instruments::session_track_payload);
     ui.on_track_item(|data| {
         data.plain_text()
@@ -587,18 +594,8 @@ impl Running {
     /// The grid's slots again, after tracks came or went; their states
     /// follow on the next tick.
     fn relist_slots(&mut self) {
-        let c = &self.controls;
-        let rows: Vec<SessionSlot> = (0..self.scenes)
-            .flat_map(|s| (0..self.tracks).map(move |t| (t, s)))
-            .map(|(t, s)| {
-                let name = c.clip_info(t, s).map(|(n, _)| n);
-                SessionSlot {
-                    state: i32::from(name.is_some()),
-                    name: name.map_or(SharedString::new(), |n| n.as_str().into()),
-                }
-            })
-            .collect();
-        self.slots.set_vec(rows);
+        self.slots
+            .set_vec(slot_rows(&self.controls, self.tracks, self.scenes));
         self.checked = 0;
     }
 }
@@ -1078,6 +1075,7 @@ pub fn new_session(app: &AppWindow) {
             tracks: blank_tracks(),
             tempo: 120.0,
             scenes: SCENES,
+            scene_list: Vec::new(),
             name: UNSAVED.into(),
             note: String::new(),
             returns: true,
@@ -1164,7 +1162,8 @@ fn read(path: &Path, rate: f64) -> Result<Opened, String> {
         notes.push("Arrangement and some parts left out".into());
     }
     Ok(Opened {
-        scenes: set.scenes.clamp(1, SCENES),
+        scenes: set.scenes.clamp(1, MAX_SCENES),
+        scene_list: set.scene_list,
         tempo: set.tempo,
         tracks: set.tracks,
         name: path
@@ -1240,10 +1239,17 @@ fn read_session(path: &Path, rate: f64) -> Result<Opened, String> {
         path.file_stem()
             .map_or(String::new(), |n| n.to_string_lossy().into())
     };
+    let scenes = tracks
+        .iter()
+        .map(|t| t.slots.len())
+        .max()
+        .unwrap_or(SCENES)
+        .clamp(1, MAX_SCENES);
     Ok(Opened {
         tracks,
         tempo: file.tempo,
-        scenes: SCENES,
+        scenes,
+        scene_list: file.scenes,
         name,
         note: notes.join(" · "),
         returns: !file.returns.is_empty(),
@@ -1423,6 +1429,7 @@ fn start(app: &AppWindow, opened: Opened, rate: f64) {
         tracks,
         tempo,
         scenes,
+        scene_list,
         name,
         note,
         returns,
@@ -1451,16 +1458,6 @@ fn start(app: &AppWindow, opened: Opened, rate: f64) {
     } else {
         Vec::new()
     };
-    let mut slots = Vec::with_capacity(scenes * tracks.len());
-    for s in 0..scenes {
-        for t in &tracks {
-            let clip = t.slots.get(s).and_then(Option::as_ref);
-            slots.push(SessionSlot {
-                name: clip.map_or(SharedString::new(), |c| c.name.clone().into()),
-                state: if clip.is_some() { 1 } else { 0 },
-            });
-        }
-    }
     let count = tracks.len();
     let (mut studio, remote) = Studio::new(&tracks, rate, tempo);
     if returns {
@@ -1476,6 +1473,13 @@ fn start(app: &AppWindow, opened: Opened, rate: f64) {
     ));
     // The set's main fader, from the first block.
     controls.set_main_volume(main_volume);
+    if !scene_list.is_empty() {
+        controls.set_scenes(scene_list);
+    }
+    let scenes = controls.scene_count().max(scenes.min(MAX_SCENES));
+    // Audio recorded into slots goes beside the saved Sessions.
+    controls.set_take_folder(sessions_folder().join("Recorded"));
+    let slots = slot_rows(&controls, count, scenes);
     // The set's plug-ins, each in a helper process of its own, so one that
     // crashes takes only itself down; they join the tracks as they start.
     let plugins = Plugins::start(&tracks, rate as u32, controls.clone());
@@ -1502,6 +1506,7 @@ fn start(app: &AppWindow, opened: Opened, rate: f64) {
     ui.set_name(name.into());
     ui.set_note(note.into());
     ui.set_scenes(scenes as i32);
+    ui.set_scene_rows(scene_rows(&controls, scenes));
     ui.set_main_volume(main_volume);
     ui.set_main_level(0.0);
     ui.set_main_level_r(0.0);
@@ -1622,6 +1627,21 @@ fn tick(app: &AppWindow) {
         let version = c.version();
         let changed = version != r.seen;
         r.seen = version;
+        if changed {
+            // Scenes put in or taken out (here or on Push), their names
+            // and colours, the picked slot and the clipboard.
+            let ui = app.global::<SessionUi>();
+            let scenes = c.scene_count();
+            if scenes != r.scenes {
+                r.scenes = scenes;
+                ui.set_scenes(scenes as i32);
+                r.relist_slots();
+            }
+            ui.set_scene_rows(scene_rows(&c, scenes));
+            ui.set_sel_track(c.selected_track() as i32);
+            ui.set_sel_scene(c.selected_scene().map_or(-1, |s| s as i32));
+            ui.set_can_paste_clip(CLIP_BOARD.with(|b| b.borrow().is_some()));
+        }
         for s in 0..r.scenes {
             for t in 0..r.tracks {
                 let i = s * r.tracks + t;
@@ -1634,16 +1654,18 @@ fn tick(app: &AppWindow) {
                     SlotState::Queued => 2,
                     SlotState::Playing => 3,
                 };
-                // Clips Push recorded, made or removed.
-                let name: SharedString = if changed {
-                    c.clip_info(t, s)
-                        .map_or(SharedString::new(), |(n, _)| n.as_str().into())
+                // Clips recorded, made, moved, renamed or coloured.
+                let fresh = if changed {
+                    slot_of(&c, t, s)
                 } else {
-                    slot.name.clone()
+                    slot.clone()
                 };
-                if slot.state != state || slot.name != name {
-                    slot.state = state;
-                    slot.name = name;
+                if slot.state != state
+                    || slot.name != fresh.name
+                    || slot.own != fresh.own
+                    || slot.color != fresh.color
+                {
+                    slot = SessionSlot { state, ..fresh };
                     r.slots.set_row_data(i, slot);
                 }
             }
@@ -1934,6 +1956,232 @@ fn closed(app: &AppWindow) {
     ui.set_slots(ModelRc::default());
     ui.set_returns(ModelRc::default());
     ui.set_deck_faces(ModelRc::default());
+}
+
+/// A slot as the grid shows it; its state comes from the next tick.
+fn slot_of(c: &Controls, t: usize, s: usize) -> SessionSlot {
+    match c.slot_view(t, s) {
+        Some((name, _, own)) => SessionSlot {
+            name: name.into(),
+            state: 1,
+            color: own.map_or(Color::default(), color),
+            own: own.is_some(),
+        },
+        None => SessionSlot::default(),
+    }
+}
+
+/// Every slot, scene by scene.
+fn slot_rows(c: &Controls, tracks: usize, scenes: usize) -> Vec<SessionSlot> {
+    (0..scenes)
+        .flat_map(|s| (0..tracks).map(move |t| slot_of(c, t, s)))
+        .collect()
+}
+
+/// The scenes' names (or numbers) and colours.
+fn scene_rows(c: &Controls, scenes: usize) -> ModelRc<SessionScene> {
+    let list = c.scenes();
+    ModelRc::new(VecModel::from(
+        (0..scenes)
+            .map(|s| {
+                let own = list.get(s).and_then(|x| x.color);
+                SessionScene {
+                    name: c.scene_name(s).into(),
+                    color: own.map_or(Color::default(), color),
+                    own: own.is_some(),
+                }
+            })
+            .collect::<Vec<_>>(),
+    ))
+}
+
+/// A clip's launch settings for its Launch Settings menu.
+fn launch_of(c: &Controls, t: usize, s: usize) -> SessionLaunch {
+    let launch = c.clip(t, s).map(|c| c.launch).unwrap_or_default();
+    let f = launch.follow.unwrap_or_default();
+    SessionLaunch {
+        mode: opendj_studio_engine::clip::LaunchMode::ALL
+            .iter()
+            .position(|m| *m == launch.mode)
+            .unwrap_or(0) as i32,
+        quantize: launch.quantize_label().into(),
+        legato: launch.legato,
+        follow: launch.follow.is_some(),
+        after: f.time_label().into(),
+        a: f.a.label().into(),
+        b: f.b.label().into(),
+        chance: format!(
+            "{}% A · {}% B",
+            (f.chance_a * 100.0).round(),
+            100.0 - (f.chance_a * 100.0).round()
+        )
+        .into(),
+    }
+}
+
+/// A palette colour by index; None for -1 (or out of range).
+fn palette_color(index: i32) -> Option<u32> {
+    usize::try_from(index)
+        .ok()
+        .and_then(|i| als::PALETTE.get(i))
+        .copied()
+}
+
+/// The clip, scene and launch editing the grid does (as Studio's Session
+/// view).
+fn install_clip_editing(app: &AppWindow) {
+    let ui = app.global::<SessionUi>();
+    ui.on_release(|track, scene| {
+        with_running(|r| {
+            if let (Some(t), Ok(s)) = (track_of(r, track), usize::try_from(scene)) {
+                r.controls.release(t, s);
+            }
+        })
+    });
+    ui.on_pick_slot(|track, scene| {
+        with_running(|r| {
+            if let (Some(t), Ok(s)) = (track_of(r, track), usize::try_from(scene)) {
+                r.controls.select(t, Some(s));
+            }
+        })
+    });
+    let weak = app.as_weak();
+    ui.on_clip_action(move |track, scene, action| {
+        let Some(app) = weak.upgrade() else { return };
+        with_running(|r| {
+            let (Some(t), Ok(s)) = (track_of(r, track), usize::try_from(scene)) else {
+                return;
+            };
+            let c = &r.controls;
+            match action.as_str() {
+                "copy" | "cut" => {
+                    if let Some(clip) = c.clip(t, s) {
+                        CLIP_BOARD.with(|b| *b.borrow_mut() = Some(clip));
+                        if action == "cut" {
+                            c.put_clip(t, s, None);
+                        }
+                        c.bump();
+                    }
+                }
+                "paste" => {
+                    if let Some(clip) = CLIP_BOARD.with(|b| b.borrow().clone()) {
+                        c.put_clip(t, s, Some(clip));
+                    }
+                }
+                "duplicate" => {
+                    c.duplicate_clip(t, s);
+                }
+                "delete" => {
+                    c.put_clip(t, s, None);
+                }
+                "double" => {
+                    c.double_loop(t, s);
+                }
+                "insert-scene" => {
+                    c.insert_scene(s + 1);
+                }
+                "rename" => {
+                    if let Some(clip) = c.clip(t, s) {
+                        let ui = app.global::<SessionUi>();
+                        ui.set_rename_kind(1);
+                        ui.set_rename_row(s as i32);
+                        ui.set_rename_text(clip.name.into());
+                        ui.set_renaming(t as i32);
+                    }
+                }
+                _ => {}
+            }
+        })
+    });
+    ui.on_scene_action(|scene, action| {
+        let Ok(s) = usize::try_from(scene) else {
+            return;
+        };
+        with_running(|r| {
+            let c = &r.controls;
+            match action.as_str() {
+                "launch" => c.launch_scene(s),
+                "insert" => {
+                    c.insert_scene(s + 1);
+                }
+                "duplicate" => {
+                    c.duplicate_scene(s);
+                }
+                "delete" => {
+                    c.delete_scene(s);
+                }
+                _ => {}
+            }
+        })
+    });
+    ui.on_move_clip(|ft, fs, tt, ts, copy| {
+        with_running(|r| {
+            let (Some(ft), Some(tt)) = (track_of(r, ft), track_of(r, tt)) else {
+                return;
+            };
+            let (Ok(fs), Ok(ts)) = (usize::try_from(fs), usize::try_from(ts)) else {
+                return;
+            };
+            if r.controls.move_clip((ft, fs), (tt, ts), copy) {
+                r.controls.select(tt, Some(ts));
+            }
+        })
+    });
+    ui.on_rename_clip(|track, scene, name| {
+        with_running(|r| {
+            if let (Some(t), Ok(s)) = (track_of(r, track), usize::try_from(scene)) {
+                r.controls.rename_clip(t, s, &name);
+            }
+        })
+    });
+    ui.on_rename_scene(|scene, name| {
+        with_running(|r| {
+            if let Ok(s) = usize::try_from(scene) {
+                r.controls.rename_scene(s, &name);
+            }
+        })
+    });
+    ui.on_set_clip_color(|track, scene, index| {
+        with_running(|r| {
+            if let (Some(t), Ok(s)) = (track_of(r, track), usize::try_from(scene)) {
+                r.controls.set_clip_color(t, s, palette_color(index));
+            }
+        })
+    });
+    ui.on_set_scene_color(|scene, index| {
+        with_running(|r| {
+            if let Ok(s) = usize::try_from(scene) {
+                r.controls.set_scene_color(s, palette_color(index));
+            }
+        })
+    });
+    let weak = app.as_weak();
+    ui.on_launch_opened(move |track, scene| {
+        let Some(app) = weak.upgrade() else { return };
+        with_running(|r| {
+            if let (Some(t), Ok(s)) = (track_of(r, track), usize::try_from(scene)) {
+                app.global::<SessionUi>()
+                    .set_clip_launch(launch_of(&r.controls, t, s));
+            }
+        })
+    });
+    let weak = app.as_weak();
+    ui.on_launch_set(move |track, scene, what, step| {
+        let Some(app) = weak.upgrade() else { return };
+        with_running(|r| {
+            let (Some(t), Ok(s)) = (track_of(r, track), usize::try_from(scene)) else {
+                return;
+            };
+            let c = &r.controls;
+            // A follow action jumps to another clip of the track.
+            let jumps: Vec<usize> = (0..c.scene_count())
+                .filter(|&k| k != s && c.has_clip(t, k))
+                .collect();
+            c.set_launch(t, s, |l| l.step(what.as_str(), step, &jumps));
+            app.global::<SessionUi>()
+                .set_clip_launch(launch_of(c, t, s));
+        })
+    });
 }
 
 #[cfg(test)]

@@ -214,6 +214,41 @@ impl Follow {
     }
 }
 
+impl Follow {
+    /// How long it waits, as the launch settings say it.
+    pub fn time_label(&self) -> String {
+        if self.after > 0.0 {
+            let bars = self.after / 4.0;
+            if bars >= 1.0 && bars.fract() == 0.0 {
+                format!("{bars} bar{}", if bars == 1.0 { "" } else { "s" })
+            } else {
+                format!("{} beats", self.after)
+            }
+        } else if self.times <= 1 {
+            "1 loop".into()
+        } else {
+            format!("{} loops", self.times)
+        }
+    }
+}
+
+/// The follow times a stepper goes through: loops of the clip (`after` 0)
+/// or bars.
+pub const FOLLOW_TIMES: [(f64, u32); 9] = [
+    (0.0, 1),
+    (0.0, 2),
+    (0.0, 4),
+    (4.0, 1),
+    (8.0, 1),
+    (16.0, 1),
+    (32.0, 1),
+    (64.0, 1),
+    (128.0, 1),
+];
+
+/// The chances of action A a stepper goes through.
+pub const FOLLOW_CHANCES: [f32; 5] = [1.0, 0.75, 0.5, 0.25, 0.0];
+
 /// A clip's launch settings.
 #[derive(Clone, Copy, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct Launch {
@@ -233,6 +268,63 @@ pub struct Launch {
 impl Launch {
     pub fn is_default(&self) -> bool {
         *self == Launch::default()
+    }
+
+    /// Steps one setting back (`step` < 0) or on, wrapping round: "mode"
+    /// (to mode `step`), "legato" and "follow" (on when `step` is 1),
+    /// "quantize", "after", "a", "b" or "chance". `jumps`: the scenes a
+    /// follow action can jump to.
+    pub fn step(&mut self, what: &str, step: i32, jumps: &[usize]) {
+        fn turn<T: PartialEq + Copy>(list: &[T], now: T, step: i32) -> T {
+            let n = list.len() as i32;
+            let at = list.iter().position(|v| *v == now).map_or(0, |i| i as i32);
+            list[(at + step.signum()).rem_euclid(n.max(1)) as usize]
+        }
+        match what {
+            "mode" => self.mode = LaunchMode::ALL[(step.max(0) as usize).min(3)],
+            "legato" => self.legato = step == 1,
+            "follow" => self.follow = (step == 1).then(Follow::default),
+            "quantize" => {
+                // Global, then Live's grids.
+                let list: Vec<Option<f64>> = std::iter::once(None)
+                    .chain(LAUNCH_GRIDS.iter().map(|g| Some(g.0)))
+                    .collect();
+                self.quantize = turn(&list, self.quantize, step);
+            }
+            _ => {
+                let f = self.follow.get_or_insert_with(Follow::default);
+                match what {
+                    "after" => {
+                        let now = if f.after > 0.0 {
+                            (f.after, 1)
+                        } else {
+                            (0.0, f.times.max(1))
+                        };
+                        (f.after, f.times) = turn(&FOLLOW_TIMES, now, step);
+                    }
+                    "a" | "b" => {
+                        let list: Vec<FollowAction> = FollowAction::ALL
+                            .iter()
+                            .copied()
+                            .chain(jumps.iter().map(|&k| FollowAction::Jump(k)))
+                            .collect();
+                        let now = if what == "a" { &mut f.a } else { &mut f.b };
+                        *now = turn(&list, *now, step);
+                    }
+                    "chance" => {
+                        let near = FOLLOW_CHANCES
+                            .iter()
+                            .copied()
+                            .min_by(|x, y| {
+                                (x - f.chance_a).abs().total_cmp(&(y - f.chance_a).abs())
+                            })
+                            .unwrap_or(1.0);
+                        f.chance_a = turn(&FOLLOW_CHANCES, near, step);
+                    }
+                    _ => {}
+                }
+            }
+        }
     }
 
     /// The name of its launch grid: Global or one of [`LAUNCH_GRIDS`].
@@ -947,6 +1039,33 @@ pub fn demo_set() -> Vec<Track> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn launch_settings_step_round() {
+        let mut l = Launch::default();
+        l.step("quantize", -1, &[]);
+        assert_eq!(l.quantize_label(), "1/32");
+        l.step("quantize", 1, &[]);
+        assert_eq!(l.quantize_label(), "Global");
+        l.step("mode", 3, &[]);
+        assert_eq!(l.mode, LaunchMode::Repeat);
+        l.step("follow", 1, &[]);
+        let f = l.follow.unwrap();
+        assert_eq!(
+            (f.a, f.time_label()),
+            (FollowAction::Next, "1 loop".to_string())
+        );
+        l.step("after", 1, &[]);
+        l.step("after", 1, &[]);
+        l.step("after", 1, &[]);
+        assert_eq!(l.follow.unwrap().time_label(), "1 bar");
+        l.step("b", -1, &[5]);
+        assert_eq!(l.follow.unwrap().b.label(), "Jump to 6");
+        l.step("chance", 1, &[]);
+        assert_eq!(l.follow.unwrap().chance_a, 0.75);
+        l.step("follow", 0, &[]);
+        assert!(l.follow.is_none());
+    }
 
     #[test]
     fn demo_set_is_four_by_eight() {

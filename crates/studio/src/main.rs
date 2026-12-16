@@ -3212,12 +3212,11 @@ fn later(w: &AppWindow, f: impl FnOnce(&AppWindow) + 'static) {
 
 /// The selected clip's launch settings for the Launch tab.
 fn launch_data(c: &Controls) -> LaunchData {
-    let l = c
+    let launch = c
         .selected_scene()
         .and_then(|s| c.clip(c.selected_track(), s))
-        .map(|clip| (clip.launch, clip.beats))
+        .map(|clip| clip.launch)
         .unwrap_or_default();
-    let (launch, beats) = l;
     let f = launch.follow.unwrap_or_default();
     LaunchData {
         mode: clip::LaunchMode::ALL
@@ -3227,27 +3226,10 @@ fn launch_data(c: &Controls) -> LaunchData {
         quantize: launch.quantize_label().into(),
         legato: launch.legato,
         follow: launch.follow.is_some(),
-        after: follow_time(&f, beats).into(),
+        after: f.time_label().into(),
         a: f.a.label().into(),
         b: f.b.label().into(),
         chance: (f.chance_a * 100.0).round() as i32,
-    }
-}
-
-/// How long a follow action waits, as the Launch tab says it.
-fn follow_time(f: &clip::Follow, beats: f64) -> String {
-    if f.after > 0.0 {
-        let bars = f.after / 4.0;
-        if bars >= 1.0 && bars.fract() == 0.0 {
-            format!("{bars} bar{}", if bars == 1.0 { "" } else { "s" })
-        } else {
-            format!("{} beats", f.after)
-        }
-    } else if f.times <= 1 {
-        let _ = beats;
-        "1 loop".into()
-    } else {
-        format!("{} loops", f.times)
     }
 }
 
