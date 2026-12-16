@@ -539,6 +539,49 @@ pub fn active_assets(light: bool) -> Assets {
     with_active(light, |k| (k.icons.clone(), k.faces.clone())).unwrap_or_default()
 }
 
+/// The skin in use's logo for Dark or Light (SVG or PNG bytes) and the
+/// places it shows ("jog", "deck-art").
+pub fn skin_logo(light: bool) -> Option<(Vec<u8>, Vec<String>)> {
+    with_active(light, |k| {
+        let logo = k.logo.as_ref()?;
+        let (_, bytes) = logo.for_side(light)?;
+        Some((bytes.to_vec(), logo.show.clone()))
+    })
+    .flatten()
+}
+
+/// The scheme in use for Dark or Light, by name (the previewed skin's
+/// first one for that side while previewing).
+fn active_scheme_name(light: bool) -> Option<String> {
+    let previewed = STATE.with_borrow(|s| {
+        let k = s.preview.as_ref()?;
+        k.schemes
+            .iter()
+            .find(|sc| sc.light == light)
+            .map(|sc| sc.name.clone())
+    });
+    previewed.or_else(|| saved(slot_for(light)).flatten().map(|(_, s)| s))
+}
+
+/// The skin in use's background for Dark or Light: the picture for the
+/// scheme showing, and how it is placed.
+pub fn skin_background(light: bool) -> Option<crate::skin_picture::Wanted> {
+    let scheme = active_scheme_name(light).unwrap_or_default();
+    with_active(light, |k| {
+        let b = k.background.as_ref()?;
+        let (path, bytes) = b.for_scheme(&scheme)?;
+        Some(crate::skin_picture::Wanted {
+            key: format!("{}/{path}", k.id),
+            bytes: bytes.to_vec(),
+            place: b.place,
+            fit: b.fit,
+            dim: b.dim,
+            blur: b.blur,
+        })
+    })
+    .flatten()
+}
+
 /// The skin in use's fonts for Dark or Light, if it names any.
 pub fn active_fonts(light: bool) -> Option<crate::skin_fonts::Wanted> {
     with_active(light, |k| crate::skin_fonts::Wanted {
@@ -941,6 +984,7 @@ fn refresh_tweaks_ui(app: &AppWindow) {
     ui.set_tint_hue(t.tint_hue / 360.0);
     ui.set_tint_amount(t.tint_amount);
     ui.set_tweak_values(strings(labels));
+    crate::skin_picture::refresh_ui(app);
 }
 
 /// The section Settings' My tweaks edits.
@@ -1372,7 +1416,8 @@ pub fn command(args: &[String]) -> i32 {
 
 /// What a skin brings beside colours and style, for `opendj skin validate`:
 /// "Assets: 12 icons, 1 control face (knob), fonts (ui Caladea, numbers
-/// JetBrains Mono), 1 layout (Performance)". None when it brings nothing more.
+/// JetBrains Mono), 1 layout (Performance), 1 background, logo (jog,
+/// deck-art)". None when it brings nothing more.
 fn assets_line(s: &opendj_skin::Skin) -> Option<String> {
     let plural =
         |n: usize, one: &str, many: &str| format!("{n} {}", if n == 1 { one } else { many });
@@ -1405,6 +1450,13 @@ fn assets_line(s: &opendj_skin::Skin) -> Option<String> {
             plural(s.layouts.len(), "layout", "layouts"),
             names.join(", ")
         ));
+    }
+    if let Some(b) = &s.background {
+        let n = usize::from(b.image.is_some()) + b.schemes.len();
+        parts.push(plural(n, "background", "backgrounds"));
+    }
+    if let Some(l) = &s.logo {
+        parts.push(format!("logo ({})", l.show.join(", ")));
     }
     (!parts.is_empty()).then(|| format!("Assets: {}", parts.join(", ")))
 }

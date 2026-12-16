@@ -23,6 +23,7 @@ export { SkinsUi, SkinCard, LayoutOptionRow, SkinEntry, SkinLook, SkinSlot, Skin
 export { Edition } from "edition.slint";
 export { Icons } from "icons.slint";
 export { Faces } from "faces.slint";
+export { SkinPicture } from "skin_picture.slint";
 import { Edition } from "edition.slint";
 import { PrepDeck, PrepUi } from "prep.slint";
 import { WaveZoom, ZoomBar, ZoomReadout } from "zoom.slint";
@@ -53,6 +54,7 @@ import { Preferences, PreferencesOverlay, PrefItem, ImportWizard, PluginErrors, 
 import { UsbExport, UsbExportDialog } from "usb_export.slint";
 import { QuitDialog, QuitPrompt } from "quit.slint";
 import { InspectOverlay, SkinInspect } from "skins.slint";
+import { PictureClip, SkinPicture } from "skin_picture.slint";
 import { SlotSwapDialog } from "slot_swap.slint";
 export { QuitPrompt }
 import { StatsDialog, StatsPrompt } from "stats_consent.slint";
@@ -819,6 +821,30 @@ export component AppWindow inherits Window {
                         + (Layout.order[7] < Layout.order[k] ? mic-band.height : 0px)
                 }
 
+                // A skin's picture, under every band: behind the decks, mixer
+                // and FX bar (or the whole window), and faintly behind the
+                // library. Drawn first so the bands sit on top.
+                if SkinPicture.on && SkinPicture.place == 1: PictureClip {
+                    width: parent.width;
+                    height: parent.height;
+                    full-width: parent.width;
+                    full-height: parent.height;
+                }
+                if SkinPicture.on && SkinPicture.place == 0: PictureClip {
+                    y: band-top(2);
+                    width: parent.width;
+                    height: deck-band.height;
+                    full-width: parent.width;
+                    full-height: parent.height;
+                }
+                if SkinPicture.on && SkinPicture.place == 0: PictureClip {
+                    y: band-top(3);
+                    width: parent.width;
+                    height: fx-band.height;
+                    full-width: parent.width;
+                    full-height: parent.height;
+                }
+
                 // The sampler and mic strips, with a line under each; only
                 // in a skin layout that lists them.
                 sampler-band := VerticalLayout {
@@ -1321,6 +1347,16 @@ export component AppWindow inherits Window {
                             }
                         }
                     }
+                }
+                // The library shows the picture faintly, laid over it (an image
+                // takes no clicks).
+                if SkinPicture.on: PictureClip {
+                    y: band-top(5);
+                    width: parent.width;
+                    height: library-band.height;
+                    picture-opacity: SkinPicture.library-opacity;
+                    full-width: parent.width;
+                    full-height: parent.height;
                 }
             }
         }

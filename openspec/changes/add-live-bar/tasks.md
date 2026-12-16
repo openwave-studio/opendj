@@ -20,6 +20,7 @@
 - [x] 2.8 The face's SCALE, CHORD and ARP tiles drive the parts and settings of the track's Scale · Chord · Arp rack (put before the instrument the first time a tile turns on), and show the rack's parts turned on or off elsewhere
 - [ ] 2.9 The face's preset box lists and loads the track instrument's presets
 - [x] 2.10 An instrument dropped from the Jam tree on a deck comes in as a new Session MIDI track that deck shows
+- [x] 2.11 A rack in the Session's device bar shows its macros (which can be hidden) and the devices in it, each folded to a strip or open to its knobs on its own
 
 ## 3. Wording
 

@@ -3,6 +3,7 @@
 // the loop controls, and the jog with play and CUE under it beside the
 // mixer. Deck B is mirrored.
 // Large artwork, flat dark controls, white pointers.
+import { SkinPicture } from "skin_picture.slint";
 import { Icons } from "icons.slint";
 import { LibraryEdit, TrackDrag } from "library.slint";
 import { Theme } from "theme.slint";
@@ -256,7 +257,7 @@ export component Deck inherits Rectangle {
         if mixer: MixerTitle { deck: deck; in-view: root.mixer-keys || root.mixer-groove-shown; view: root.mixer-groove-shown ? 2 : root.mixer-keys ? 1 : 0; }
 
         Rectangle {
-            background: Theme.panel;
+            background: SkinPicture.panel;
             vertical-stretch: 1;
             // Outside in: the tempo column, the pads, the loop, and the jog
             // with play and CUE under it beside the mixer. Deck B is the mirror image.
