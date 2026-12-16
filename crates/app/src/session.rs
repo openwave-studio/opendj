@@ -1577,8 +1577,10 @@ static KEY_OCTAVE: std::sync::atomic::AtomicI32 = std::sync::atomic::AtomicI32::
 /// the set, the track and the note played. Its release goes there too,
 /// even when the picked track or the deck's octave changed meanwhile, so
 /// no note is left hanging.
-static HELD: std::sync::Mutex<Vec<Option<(Arc<Controls>, usize, u8)>>> =
-    std::sync::Mutex::new(Vec::new());
+static HELD: std::sync::Mutex<Vec<Option<HeldKey>>> = std::sync::Mutex::new(Vec::new());
+
+/// A held key's set, track and the note it played.
+type HeldKey = (Arc<Controls>, usize, u8);
 
 /// Plays a MIDI keyboard's message on the picked Session track, if the
 /// Session is showing with a MIDI track picked. Called on the MIDI thread.
