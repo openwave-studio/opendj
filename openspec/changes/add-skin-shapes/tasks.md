@@ -6,7 +6,7 @@
 - [x] 1.2 Backgrounds behind the decks band (library heavily dimmed; fill, tile, center; dim, blur; see-through panels, near-solid control plates with a thin edge, solid buttons, dark overviews and waveforms)
 - [x] 1.3 Logos in empty jog centres and empty cover-art boxes (top bar, splash and About keep openDJ's); openDJ's dark gray ring mark in empty jogs by default
 - [x] 1.4 Adjust skin panel: Background and Logo sections with Use my own… (`skin_picture`, `skin_logo`)
-- [ ] 1.5 Gallery: rights checkbox on upload, flag reason, previews show the picture; a sample skin with a picture and a logo
+- [x] 1.5 Gallery: rights checkbox on upload, flag reason, previews show the picture; a sample skin with a picture and a logo
 
 ## 2. Faces follow the scheme
 

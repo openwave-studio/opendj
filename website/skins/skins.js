@@ -47,8 +47,10 @@
     const r = Math.max(0, (s.style?.radius ?? 6) * (s.style?.roundness ?? 1) * 0.6);
     return `--b:${p.background};--p:${p.panel};--l:${p.border};--row:${p["panel-raised"] || p.card};--a:${p.accent};--d:${p.deck1};--d2:${p.deck2};--x:${p.text};--r:${r.toFixed(1)}px`;
   }
+  // A skin's picture shows behind the preview's decks, as in the app.
+  const picture = (s) => (/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(s.picture || "") ? `;--pic:url(${s.picture})` : "");
   const preview = (s) =>
-    `<div class="pv" style="${esc(vars(s))}" aria-hidden="true"><div class="tb"><i></i><i></i><i></i></div><div class="decks"><div class="dk"><div class="t"></div><div class="w"></div><div class="pads"><i></i><i></i><i></i><i></i></div></div><div class="mx"><i></i><i></i></div><div class="dk r"><div class="t"></div><div class="w"></div><div class="pads"><i></i><i></i><i></i><i></i></div></div></div><div class="ov"></div><div class="lib"><i></i><i class="s"></i><i></i><i></i><i></i></div></div>`;
+    `<div class="pv${picture(s) ? " pic" : ""}" style="${esc(vars(s) + picture(s))}" aria-hidden="true"><div class="tb"><i></i><i></i><i></i></div><div class="decks"><div class="dk"><div class="t"></div><div class="w"></div><div class="pads"><i></i><i></i><i></i><i></i></div></div><div class="mx"><i></i><i></i></div><div class="dk r"><div class="t"></div><div class="w"></div><div class="pads"><i></i><i></i><i></i><i></i></div></div></div><div class="ov"></div><div class="lib"><i></i><i class="s"></i><i></i><i></i><i></i></div></div>`;
   const swatch = (s) => {
     const p = s.preview || {};
     return `<div class="sw">${[p.background, p.panel, p.accent, p.deck1, p.deck2, p.text].map((c) => `<i style="background:${esc(c)}"></i>`).join("")}</div>`;
@@ -161,7 +163,7 @@
           <div><span>Skin API</span>${latest.skin_api || 1}</div>
           <div class="full"><span>Layers</span>${esc(layers(a))}</div>
           <div class="full"><span>Licence</span>${esc(s.license)}</div>
-          <div class="full"><span>Report a problem</span><form id="flag" class="flagc"><input name="reason" maxlength="500" required placeholder="What's wrong?"> <button class="link small">Send</button></form></div>
+          <div class="full"><span>Report a problem</span><form id="flag" class="flagc"><input name="reason" maxlength="500" required placeholder="What's wrong?" list="flag-reasons"><datalist id="flag-reasons"><option value="Not theirs to share: the picture or logo is someone else's"><option value="Doesn't load or looks broken"><option value="Copies another app's look"></datalist> <button class="link small">Send</button></form></div>
           ${own(d, user) ? `<div class="full"><span>Yours</span>Share a new version by uploading it with a higher version in skin.toml. <button class="link small" id="remove" type="button">Take it down</button></div>` : ""}
           ${user?.role === "maintainer" ? `<div class="full"><span>Maintainer</span><button class="link small" id="mod" type="button">${s.status === "hidden" ? "Restore" : "Hide"}</button></div>` : ""}
         </div>
@@ -316,6 +318,9 @@
       for (const e of report?.errors || []) if (!(problems || []).includes(e)) lines.push(`<li class="err">✗ ${esc(e)}</li>`);
       for (const w of report?.warnings || []) lines.push(`<li class="warn">! ${esc(w)}</li>`);
       $("#report").innerHTML = `<ul class="sk-report">${lines.join("")}</ul>`;
+      const pic = (report?.chips || []).some((c) => c === "Background" || c === "Logo");
+      $("#rights").hidden = !pic;
+      f.rights.required = pic;
     };
     f.file.onchange = async () => {
       const data = form();

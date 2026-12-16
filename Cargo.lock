@@ -8591,6 +8591,7 @@ dependencies = [
 name = "opendj-skin-wasm"
 version = "0.1.0"
 dependencies = [
+ "image",
  "opendj-skin",
  "serde_json",
  "slint",
