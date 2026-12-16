@@ -554,7 +554,7 @@ export component LayoutPill inherits Rectangle {
         padding-right: 14px;
         spacing: 8px;
         VerticalLayout { alignment: center; LayoutIcon { kind: layout == 3 ? 4 : layout == 4 ? 5 : layout; } }
-        Text { text: layout == 1 ? "Player" : layout == 2 ? "4-Deck" : layout == 3 ? "Prep" : layout == 4 ? "2-Deck Basic" : "2-Deck"; color: Theme.text; font-size: 13px; font-weight: 600; vertical-alignment: center; }
+        Text { text: layout == 1 ? "Player" : layout == 2 ? "4-Deck" : layout == 3 ? "Prep" : layout == 4 ? "2-Deck Basic" : layout == 5 ? "4-Deck Compact" : "2-Deck"; color: Theme.text; font-size: 13px; font-weight: 600; vertical-alignment: center; }
         // The skin's version showing, if any.
         if LayoutsUi.current-name != "": Text { text: LayoutsUi.current-name; color: Theme.text-dim; font-size: 12px; vertical-alignment: center; }
     }

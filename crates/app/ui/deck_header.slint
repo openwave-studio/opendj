@@ -120,7 +120,7 @@ component EjectMark inherits Image {
 // A deck's cover with ⏏ on its outer corner while the pointer is on it and
 // the deck holds something that isn't playing: a click unloads the deck,
 // whatever it holds.
-component DeckCover inherits TouchArea {
+export component DeckCover inherits TouchArea {
     in property <int> deck;
     in property <color> tint;
     in property <DeckInfo> info;
@@ -134,8 +134,12 @@ component DeckCover inherits TouchArea {
     // a two-deck controller's side plays this deck. A click on the band
     // moves that side here.
     in property <bool> number-lit;
+    // 4-Deck Compact's full decks: the same band, on hover only.
+    in property <bool> number-band;
+    // A size of its own (4-Deck Compact's slim decks); 0 keeps the usual.
+    in property <length> size: 0px;
     callback number-clicked();
-    width: compact ? 76px : 96px;
+    width: size > 0 ? size : compact ? 76px : 96px;
     height: self.width;
     property <bool> badge: occupied && !playing && root.has-hover;
     // The badge's tooltip is up: it goes with the badge, however that goes.
@@ -147,7 +151,7 @@ component DeckCover inherits TouchArea {
         }
     }
     Cover { deck: deck; tint: tint; info: info; live: live; menu-left: mirrored; size: root.width; occupied: occupied; playing: playing; }
-    if compact && (root.has-hover || number-lit): Rectangle {
+    if (compact || number-band) && (root.has-hover || number-lit): Rectangle {
         y: parent.height - self.height;
         height: 16px;
         border-radius: Theme.corner(4px);
@@ -195,7 +199,7 @@ component DeckCover inherits TouchArea {
 // The key: a press switches every key in the app between Camelot ("8A")
 // and notes ("Am"). A shifted key keeps its white and gains a filled tag,
 // orange up and blue down.
-component KeyLabel inherits Rectangle {
+export component KeyLabel inherits Rectangle {
     in property <string> group;
     in property <DeckInfo> info;
     in property <bool> compact;
@@ -648,6 +652,8 @@ export component Header inherits Rectangle {
     in property <bool> compact: false;
     // The deck number lit: a two-deck controller's side is on this deck.
     in property <bool> number-lit: false;
+    // The deck number band on the cover on hover (4-Deck Compact).
+    in property <bool> number-band: false;
     // The beat and phrase counter; 2-Deck Basic leaves it out.
     in property <bool> beat-counter: true;
     // A strip under the overview with the beat counter and the phase
@@ -749,7 +755,7 @@ export component Header inherits Rectangle {
         spacing: compact ? 8px : 10px;
         if !mirrored: VerticalLayout {
             alignment: start;
-            DeckCover { deck: deck; tint: tint; info: info; live: live; mirrored: mirrored; compact: compact; occupied: occupied; playing: playing; number-lit: number-lit; number-clicked => { root.number-clicked(); } }
+            DeckCover { deck: deck; tint: tint; info: info; live: live; mirrored: mirrored; compact: compact; occupied: occupied; playing: playing; number-lit: number-lit; number-band: number-band; number-clicked => { root.number-clicked(); } }
         }
         VerticalLayout {
             spacing: 4px;
@@ -1029,7 +1035,7 @@ export component Header inherits Rectangle {
         }
         if mirrored: VerticalLayout {
             alignment: start;
-            DeckCover { deck: deck; tint: tint; info: info; live: live; mirrored: mirrored; compact: compact; occupied: occupied; playing: playing; number-lit: number-lit; number-clicked => { root.number-clicked(); } }
+            DeckCover { deck: deck; tint: tint; info: info; live: live; mirrored: mirrored; compact: compact; occupied: occupied; playing: playing; number-lit: number-lit; number-band: number-band; number-clicked => { root.number-clicked(); } }
         }
     }
 }

@@ -118,6 +118,18 @@ The menu at the top left of the window switches layouts:
   each strip. With **WAVEFORMS** lit in the top bar, the four large waveforms
   are stacked above the decks in the same order.
   A [Groove Box](groove-box.md) deck shows its step grid only in 2-Deck.
+- **4-Deck Compact** keeps decks 1 and 2 as the full 2-Deck decks either
+  side of the mixer and puts decks 3 and 4 under them as slim decks: the
+  cover with **SYNC** under it on the outer side, the BPM over the key, the
+  title, the time over the tempo, a thin overview and the deck's bar, with
+  PLAY and CUE by the mixer. It suits sets with two main decks and two for
+  acapellas, loops or tools. The four large waveforms are stacked above the
+  decks in the order 3, 1, 2, 4. Right-click the crossfader to pick the
+  mixer: **2+2** (the 2-Deck mixer for decks 1 and 2, and a short one with
+  GAIN, fader and headphone cue for decks 3 and 4) or **4** (four equal
+  channel strips, 3 1 | 2 4). The FX bar keeps its 2-Deck widths, with a
+  header over FX 1, Beat FX and FX 2. Hover a cover for the deck's number.
+  It is off at first: switch it on with the layout menu's pencil.
 - **Prep** shows deck 1 alone, for getting tracks ready (see [Prep](#prep)).
 
 The button at the bottom left of the window hides the decks for a compact

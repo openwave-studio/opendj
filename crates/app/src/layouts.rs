@@ -23,7 +23,7 @@ const ORDER_KEY: &str = "layouts_order";
 /// `layout`, which never changes so saved settings keep working), its name
 /// and what it's for. Layout 0, the full decks, was "2-Deck Pro" and 4 was
 /// "2-Deck" until 0.7.
-const ALL: [(i32, &str, &str); 5] = [
+const ALL: [(i32, &str, &str); 6] = [
     (
         1,
         "Player",
@@ -44,6 +44,11 @@ const ALL: [(i32, &str, &str); 5] = [
         4,
         "2-Deck Basic",
         "Two light decks without jogs, with pads and loops in a bar under them.",
+    ),
+    (
+        5,
+        "4-Deck Compact",
+        "Decks 1 and 2 in full around the mixer, slim decks 3 and 4 under them.",
     ),
 ];
 
@@ -656,7 +661,7 @@ mod tests {
     fn starts_with_player_2deck_4deck_prep() {
         let list = clean(None, None, all);
         assert_eq!(ons(&list), vec![1, 0, 2, 3]);
-        assert_eq!(list.last(), Some(&(4, false)));
+        assert_eq!(list.last(), Some(&(5, false)));
         assert_eq!(ons(&clean(Some(vec![]), None, all)), vec![1, 0, 2, 3]);
     }
 
@@ -677,7 +682,14 @@ mod tests {
         let list = clean(Some(vec![1, 4, 0, 2]), None, all);
         assert_eq!(
             list,
-            vec![(1, true), (4, true), (0, true), (2, true), (3, false)]
+            vec![
+                (1, true),
+                (4, true),
+                (0, true),
+                (2, true),
+                (3, false),
+                (5, false)
+            ]
         );
     }
 
@@ -686,7 +698,14 @@ mod tests {
         let list = clean(Some(vec![2, 1]), Some(vec![4, 2, 0, 1, 3]), all);
         assert_eq!(
             list,
-            vec![(4, false), (2, true), (0, false), (1, true), (3, false)]
+            vec![
+                (4, false),
+                (2, true),
+                (0, false),
+                (1, true),
+                (3, false),
+                (5, false)
+            ]
         );
         assert_eq!(ons(&list), vec![2, 1]);
     }

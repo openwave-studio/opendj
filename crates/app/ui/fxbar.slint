@@ -962,31 +962,52 @@ component BeatFxLine inherits Rectangle {
     TourMark { id: "[EffectRack1_EffectUnit5]"; }
 }
 
+// 4-Deck Compact: the Beat FX's header line, its name centred, as wide as
+// the mixer over it.
+component BeatFxHead inherits Rectangle {
+    height: 24px;
+    width: 254px;
+    background: SkinPicture.plate;
+    Rectangle { y: parent.height - 1px; height: 1px; background: Theme.n-2c2c31; }
+    Text { text: "Beat FX"; color: Theme.text; font-size: 12px; font-weight: 700; vertical-alignment: center; horizontal-alignment: center; }
+}
+
 export component FxBar inherits Rectangle {
     // 4-Deck: Beat FX as a slim line, FX 1 and FX 2 under it.
     in property <bool> four;
+    // 4-Deck Compact: the 2-Deck bar with a header line over each unit.
+    in property <bool> heads;
     // Right under the decks and mixer, where the BEAT FX tab hangs from
     // the mixer.
     in property <bool> under-mixer: true;
     background: Theme.n-000000;
-    height: four ? 126px : 72px;
+    height: four ? 126px : heads ? 96px : 72px;
     if !four: HorizontalLayout {
         spacing: 1px;
         // As wide as the decks above, either side of the mixer.
-        HorizontalLayout {
-            spacing: 1px;
+        VerticalLayout {
             horizontal-stretch: 1;
             min-width: 400px;
             preferred-width: 400px;
-            for i in 3: FxCell { unit: 0; slot: i; tint: Theme.accent; }
+            if heads: UnitHeader { unit: 0; }
+            HorizontalLayout {
+                spacing: 1px;
+                for i in 3: FxCell { unit: 0; slot: i; tint: Theme.accent; }
+            }
         }
-        BeatFxSection { tab: root.under-mixer; }
-        HorizontalLayout {
-            spacing: 1px;
+        VerticalLayout {
+            if heads: BeatFxHead { }
+            BeatFxSection { tab: root.under-mixer && !heads; vertical-stretch: 1; }
+        }
+        VerticalLayout {
             horizontal-stretch: 1;
             min-width: 400px;
             preferred-width: 400px;
-            for i in 3: FxCell { unit: 1; slot: i; tint: Theme.accent; }
+            if heads: UnitHeader { unit: 1; }
+            HorizontalLayout {
+                spacing: 1px;
+                for i in 3: FxCell { unit: 1; slot: i; tint: Theme.accent; }
+            }
         }
     }
     // 4-Deck: Beat FX on top, then FX 1 under decks 3 and 1 and FX 2 under
