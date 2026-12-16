@@ -173,6 +173,10 @@ pub fn refresh_tokens(app: &AppWindow) {
     let (icons, faces) = crate::skins::active_assets(light);
     crate::skin_icons::set(&app.global::<crate::Icons>(), &icons);
     crate::skin_icons::set_faces(&app.global::<crate::Faces>(), &faces);
+    crate::skin_icons::set_logo(
+        &app.global::<crate::Faces>(),
+        crate::skins::active_logo(light),
+    );
     crate::skin_fonts::set(&theme, crate::skins::active_fonts(light));
     opendj_skin::apply_theme!(theme, colors);
     let style = opendj_skin::resolve_style(&over.style);

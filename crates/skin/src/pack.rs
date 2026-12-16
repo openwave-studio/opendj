@@ -57,6 +57,10 @@ pub struct Skin {
     /// Its layouts from `layouts/*.toml`, by file name; only the ones that
     /// could be read.
     pub layouts: Vec<crate::SkinLayout>,
+    /// Its picture from `[background]`, when one passed the checks.
+    pub background: Option<crate::Background>,
+    /// Its logo from `[logo]`, for empty jogs and cover boxes.
+    pub logo: Option<crate::Logo>,
 }
 
 /// A font file bigger than this is refused.
@@ -122,6 +126,12 @@ impl Skin {
         }
         if !self.faces.is_empty() {
             out.push("Knob faces".into());
+        }
+        if self.background.is_some() {
+            out.push("Background".into());
+        }
+        if self.logo.is_some() {
+            out.push("Logo".into());
         }
         for l in &self.layouts {
             let chip = match l.base.as_str() {
@@ -635,7 +645,9 @@ fn load_files(files: &Files, path: &Path) -> Result<Skin, String> {
             false
         }
     };
-    const KNOWN: [&str; 13] = [
+    const KNOWN: [&str; 15] = [
+        "background",
+        "logo",
         "fonts",
         "id",
         "name",
@@ -668,6 +680,10 @@ fn load_files(files: &Files, path: &Path) -> Result<Skin, String> {
             .unwrap_or_default()
     };
     let mut schemes = Vec::new();
+    // (file, name, light, panel, text) per scheme, for the picture checks.
+    let mut looks = Vec::new();
+    let token = |name: &str| pal.names.iter().position(|n| *n == name);
+    let (panel_at, text_at) = (token("panel"), token("text"));
     for file in list("schemes") {
         match files.read(&file) {
             Ok(text) => match parse_scheme_in(&pal, &text, light) {
@@ -691,6 +707,11 @@ fn load_files(files: &Files, path: &Path) -> Result<Skin, String> {
                             .into_iter()
                             .map(|m| located(&file, line, &format!("{}: {m}", s.name))),
                     );
+                    if let (Some(pi), Some(ti)) = (panel_at, text_at) {
+                        let c =
+                            crate::resolve_in(&pal, s.light && pal.light, crate::LILAC, &s.over);
+                        looks.push((file.clone(), s.name.clone(), s.light, c[pi], c[ti]));
+                    }
                     schemes.push(s);
                 }
                 Err(e) => warnings.push(format!("{file}: {e}")),
@@ -759,6 +780,13 @@ fn load_files(files: &Files, path: &Path) -> Result<Skin, String> {
         ));
     }
     let layouts = read_layouts(files, &app, &mut warnings);
+    let (background, logo) = crate::pictures::read(
+        &doc,
+        &text,
+        &|p: &str| files.bytes(p),
+        &looks,
+        &mut warnings,
+    );
     Ok(Skin {
         id,
         name,
@@ -777,6 +805,8 @@ fn load_files(files: &Files, path: &Path) -> Result<Skin, String> {
         ui_font,
         number_font,
         layouts,
+        background,
+        logo,
         warnings,
         bundled: false,
     })

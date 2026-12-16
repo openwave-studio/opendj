@@ -215,6 +215,33 @@ def schemas(table, style, base_list, studio_table):
                 },
                 "additionalProperties": False,
             },
+            "background": {
+                "type": "object",
+                "description": "A picture behind the decks: PNG or JPG inside the skin, at most 3840x2160 and 8 MB.",
+                "properties": {
+                    "image": {"type": "string", "description": "The picture for every scheme."},
+                    "schemes": {"type": "object", "additionalProperties": {"type": "string"},
+                                "description": "A picture per scheme, keyed by the scheme file's name without .toml."},
+                    "where": {"enum": ["decks", "window", "library"], "default": "decks",
+                              "description": "Where it shows; the library always shows it heavily dimmed."},
+                    "fit": {"enum": ["fill", "tile", "center"], "default": "fill"},
+                    "dim": {"type": "number", "minimum": 0, "maximum": 1, "default": 0.35,
+                            "description": "How far it is darkened (lightened on light schemes)."},
+                    "blur": {"type": "number", "minimum": 0, "maximum": 1, "default": 0.2},
+                },
+                "additionalProperties": False,
+            },
+            "logo": {
+                "type": "object",
+                "description": "A logo for empty jog centres and empty cover boxes: SVG, or PNG up to 1024 px.",
+                "properties": {
+                    "image": {"type": "string", "description": "The logo on dark schemes (and light ones without image-light)."},
+                    "image-light": {"type": "string", "description": "The logo on light schemes."},
+                    "show": {"type": "array", "items": {"enum": ["jog", "deck-art"]},
+                             "default": ["jog", "deck-art"]},
+                },
+                "additionalProperties": False,
+            },
         },
         "additionalProperties": False,
     }

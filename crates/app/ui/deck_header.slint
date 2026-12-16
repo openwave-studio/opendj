@@ -10,6 +10,7 @@ import { FormatChip, MidiFromButton, PresetBar } from "deck_presets.slint";
 import { BeatCount, BeatCounter, DeckActions, DeckClock, DeckClocks, DeckInfo, EffectList, GrooveUi, PhraseBars, PhraseTip, PhraseView } from "deck_state.slint";
 import { GrooveMenuBackground, GrooveMenuItem } from "deck_widgets.slint";
 import { Icons } from "icons.slint";
+import { Faces } from "faces.slint";
 
 // Album art, large; without any, the deck color with the
 // artist's initials. Picking it up drags the deck's track to another deck,
@@ -38,7 +39,14 @@ export component Cover inherits Rectangle {
     background: info.loaded || live > 0 ? @linear-gradient(135deg, tint 0%, tint.darker(0.6) 55%, Theme.f-101012 100%) : Theme.control;
     border-width: info.loaded || live > 0 ? 0px : 1px;
     border-color: Theme.border;
-    if !info.has-cover && live == 0: Text { text: info.loaded ? info.initials : "♪"; color: info.loaded ? Theme.f-ffffffe0 : Theme.text-dim; font-size: size / 3; font-weight: 700; }
+    // An empty box shows the skin's logo when it has one for it.
+    if !info.loaded && live == 0 && Faces.logo-art.width > 0: Image {
+        width: parent.width * 0.7;
+        height: parent.height * 0.7;
+        source: Faces.logo-art;
+        image-fit: contain;
+    }
+    if !info.has-cover && live == 0 && (info.loaded || Faces.logo-art.width == 0): Text { text: info.loaded ? info.initials : "♪"; color: info.loaded ? Theme.f-ffffffe0 : Theme.text-dim; font-size: size / 3; font-weight: 700; }
     if live > 0 && !live-art: LiveIcon { kind: InstrumentsUi.live-icon(live); tint: Theme.f-ffffffe0; size: size * 0.5; }
     if live-art: Image {
         width: parent.width;
