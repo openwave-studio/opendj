@@ -83,7 +83,7 @@ function zip(files) {
   let offset = 0;
   for (const [name, text] of Object.entries(files)) {
     const n = enc.encode(name);
-    const data = enc.encode(text);
+    const data = typeof text === "string" ? enc.encode(text) : text;
     const sum = crc(data);
     const local = new DataView(new ArrayBuffer(30));
     local.setUint32(0, 0x04034b50, true);
@@ -120,6 +120,15 @@ const skin = ({ id = "dana.sunset", name = "Sunset", version = "1.0.0", license 
     "skin.toml": `id = "${id}"\nname = "${name}"\nversion = "${version}"\nauthor = "Dana"\ndescription = "Warm."\nlicense = "${license}"\nskin_api = 1\nschemes = ["a.toml", "b.toml"]\n`,
     "a.toml": `name = "Sunset"\n[base-colors]\nbackground = "#120e0c"\naccent = "#ff8a4c"\ntext = "${text}"\n`,
     "b.toml": `name = "Sunset High Contrast"\n[base-colors]\nbackground = "#000000"\ntext = "#ffffff"\n`,
+  });
+
+// A skin with a picture behind the decks: it needs the uploader's word
+// that they may share it.
+const pictured = () =>
+  zip({
+    "skin.toml": `id = "dana.blossom"\nname = "Blossom"\nversion = "1.0.0"\nlicense = "CC0-1.0"\nskin_api = 1\nschemes = ["a.toml"]\n[background]\nimage = "bg.jpg"\n`,
+    "a.toml": `name = "Blossom"\n`,
+    "bg.jpg": new Uint8Array(readFileSync(here("../skins/starter/hanami/backgrounds/blossom.jpg"))),
   });
 
 let env;
@@ -326,7 +335,7 @@ test("openDJ's own skins are published from the site's files, once", async () =>
 
   let r = await call(list.onRequestGet, req("/api/skins?sort=new"));
   const names = r.data.skins.map((s) => s.name).sort();
-  assert.deepEqual(names, ["Glacier", "Moss", "Phosphor", "Sakura", "Tape"]);
+  assert.deepEqual(names, ["Glacier", "Hanami", "Moss", "Phosphor", "Sakura", "Tape"]);
   assert.ok(r.data.skins.every((s) => s.author.login === "openDJ"));
   const moss = r.data.skins.find((s) => s.name === "Moss");
   assert.deepEqual(moss.tags, ["dark", "light"]);
@@ -336,6 +345,22 @@ test("openDJ's own skins are published from the site's files, once", async () =>
   // The next list doesn't publish them again.
   const before = fetches;
   r = await call(list.onRequestGet, req("/api/skins"));
-  assert.equal(r.data.skins.length, 5);
+  assert.equal(r.data.skins.length, 6);
   assert.equal(fetches, before + 1);
+});
+
+test("a skin with a picture needs the uploader's word that it is theirs to share", async () => {
+  const dana = await addUser(1, "dana");
+  let r = await submit(dana, pictured(), { action: "check" });
+  assert.equal(r.status, 200);
+  assert.ok(r.data.report.chips.includes("Background"));
+  assert.match(r.data.report.schemes[0].picture, /^data:image\/jpeg;base64,/);
+  r = await submit(dana, pictured());
+  assert.equal(r.status, 422);
+  assert.match(r.data.error, /picture/);
+  r = await submit(dana, pictured(), { rights: "yes" });
+  assert.equal(r.status, 201);
+  // The list's previews carry the small picture.
+  r = await call(list.onRequestGet, req("/api/skins"));
+  assert.match(r.data.skins[0].look[0].picture, /^data:image\/jpeg/);
 });

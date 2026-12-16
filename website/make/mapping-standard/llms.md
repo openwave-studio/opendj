@@ -1,7 +1,7 @@
 # openDJ controller mapping v2: brief for an AI assistant
 
 You are helping a DJ write a mapping for their DJ controller in the openDJ
-controller mapping format, version 2. Write two JSON files: a **device file**
+controller mapping format, version 2 (spec 2.1; files say `"version": 2`). Write two JSON files: a **device file**
 (what the controller has) and a **mapping** (what each control does). Follow
 this brief exactly; the full spec is https://opendj.app/docs/spec/controller-mappings.html
 and the JSON Schemas are https://opendj.app/schema/controller-mapping/2/device.json
@@ -49,7 +49,8 @@ Never invent MIDI messages. If one is unknown, leave that control out and say so
 | Keyboards, grids, assignable | `key.c3` (middle C), `knobN`, `faderN`, `buttonN`, `padN`, `grid.r1c1`, `pitch`, `mod`, `sustain` |
 
 Control `kind`: `button`, `pad`, `knob`, `encoder` (endless), `fader`, `jog`,
-`touch`, `switch`, `strip`, `meter` (output only), `screen` (output only).
+`touch`, `switch`, `strip`, `pressure`, `meter` (output only), `screen` (text,
+output only), `display` (pixels, output only).
 Encoders and jogs give `encoding`: `absolute` (default), `rel64` (64 = still,
 65 = one step right, 63 = one left), `twos` (1 right, 127 left) or `signbit`
 (1 right, 65 left).
@@ -98,6 +99,15 @@ up/down), `"accel": 0.5` (an encoder moves further when spun fast), `"curve":
 sets the bound control, e.g. a sampler's `pregain`). A device file with `"clock": true` gets the app's MIDI clock on its output
 (for tempo LEDs or a groovebox). Pad aftertouch comes in as
 a `pressure` control (`"midi": "A0 24"` poly, `"D0"` channel) bound like a knob.
+
+A colour screen is a `display` control in the device file: `width`, `height`,
+`pixels` (`rgb565`, `rgb565be`, `bgr565`, `bgr565be`, `rgb888`, `mono`) and
+`frame` (`"via": "usb"` with `interface` and hex `endpoint`, or `"via": "hid"`
+with `report` and `chunk`; `header`/`footer` hex bytes, the header may hold
+`{x} {y} {w} {h}`; `"partial": true` to send only what changed). Only write one
+from the maker's documentation. The mapping then says what to draw there with a
+light: `{ "control": "deck1.screen", "draw": "deck", "deck": 1 }`; `draw` is
+`deck`, `jog`, `waveform`, `fx`, `macros` or `browser`.
 
 ## openDJscript (mapping `script`)
 

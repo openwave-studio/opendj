@@ -145,8 +145,16 @@ fn convert(m: &Mapping, device: Option<&Device>, runtime: bool) -> Downgraded {
         rows.extend(cx.row(row));
     }
     o.insert("rows".into(), Value::Array(rows));
+    // 2.1 `draw` lights: the screens the runtime draws on, each with its
+    // device file's display; a version 1 file can't say them.
+    let (drawn, lights): (Vec<&Light>, Vec<&Light>) =
+        m.lights.iter().partition(|l| l.draw.is_some());
+    let displays: Vec<Value> = drawn.into_iter().filter_map(|l| cx.display(l)).collect();
+    if !displays.is_empty() {
+        o.insert("displays".into(), Value::Array(displays));
+    }
     let (text, lights): (Vec<&Light>, Vec<&Light>) =
-        m.lights.iter().partition(|l| l.text.is_some());
+        lights.into_iter().partition(|l| l.text.is_some());
     let lights: Vec<Value> = lights.into_iter().filter_map(|l| cx.light(l)).collect();
     if !lights.is_empty() {
         o.insert("lights".into(), Value::Array(lights));
@@ -168,6 +176,44 @@ fn convert(m: &Mapping, device: Option<&Device>, runtime: bool) -> Downgraded {
 }
 
 impl Ctx<'_> {
+    /// A `draw` light with its display, for the runtime.
+    fn display(&mut self, l: &Light) -> Option<Value> {
+        let name = l.control.as_deref()?;
+        let control = self.device.and_then(|d| d.controls.get(name));
+        let shown = match control.map(|c| c.display()) {
+            Some(Ok(_)) if self.runtime => {
+                let c = control?;
+                let mut v = json!({
+                    "control": name,
+                    "draw": l.draw,
+                    "width": c.extra.get("width"),
+                    "height": c.extra.get("height"),
+                    "pixels": c.extra.get("pixels"),
+                    "frame": c.extra.get("frame"),
+                });
+                if let Some(Value::Array(usb)) = self.device.map(|d| json!(d.matches.usb)) {
+                    v["usb"] = json!(usb);
+                }
+                if let Some(n) = l.deck {
+                    v["deck"] = json!(n);
+                }
+                if let Some(f) = l.fps {
+                    v["fps"] = json!(f);
+                }
+                if let Some(cond) = &l.condition {
+                    v["if"] = json!(cond);
+                }
+                return Some(v);
+            }
+            Some(Ok(_)) => "a version 1 file can't draw on screens".to_string(),
+            Some(Err(why)) => why,
+            None => "it isn't a display in the device file".to_string(),
+        };
+        self.report
+            .push(format!("draw on '{name}': {shown}; left out"));
+        None
+    }
+
     fn controller(&self) -> Value {
         let mut c = Map::new();
         if let Some(own) = &self.m.controller {
@@ -411,6 +457,17 @@ impl Ctx<'_> {
                 v.insert("encoding".into(), json!(e));
             }
         }
+        // 2.1 feel: a version 1 file can't say it.
+        if !self.runtime {
+            let what = row.control.as_deref().or(row.midi.as_deref()).unwrap_or("");
+            for field in ["repeat", "repeat_delay", "accel", "velocity", "curve"] {
+                if v.remove(field).is_some() {
+                    self.report.push(format!(
+                        "row on '{what}': `{field}` needs a version 2.1 app; left out"
+                    ));
+                }
+            }
+        }
         let mut problem = None;
         if let (true, Some(text)) = (self.runtime, &row.condition) {
             v.insert("layer".into(), json!(text));
@@ -573,6 +630,27 @@ mod tests {
       },
       "palettes": { "pads": { "red": 1, "green": 25 } }
     }"#;
+
+    #[test]
+    fn version_2_1_row_feel_is_reported_for_version_1_and_kept_for_the_runtime() {
+        let d = Device::from_json(DEVICE).unwrap();
+        let m = Mapping::from_json(
+            r#"{ "format": "opendj-mapping", "version": 2, "name": "T", "device": "Tiny",
+                 "rows": [ { "control": "deck1.play", "bind": "[Channel1],play", "repeat": "80 ms" },
+                           { "control": "deck1.tempo", "bind": "[Channel1],rate", "curve": "log" } ] }"#,
+        )
+        .unwrap();
+        let old = to_v1(&m, Some(&d));
+        let said = old.report.join("\n");
+        assert!(
+            said.contains("'deck1.play': `repeat` needs a version 2.1 app"),
+            "{said}"
+        );
+        assert!(said.contains("'deck1.tempo': `curve`"), "{said}");
+        assert!(!old.value.to_string().contains("repeat"));
+        let rt = for_runtime(&m, Some(&d)).value.to_string();
+        assert!(rt.contains("\"repeat\":\"80 ms\"") && rt.contains("\"curve\":\"log\""));
+    }
 
     #[test]
     fn set_up_messages_device_first_and_mapping_last_away() {

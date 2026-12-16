@@ -472,6 +472,24 @@ pub fn fingerprint(path: &Path) -> Option<(String, f64)> {
 /// comes, and the file's length in seconds.
 pub fn raw_fingerprint(path: &Path) -> Option<(Vec<u32>, f64)> {
     let audio = Decoder::open(path).ok()?.run(|_| true).ok()?;
+    print_of(&audio)
+}
+
+/// For Library Health, from one decode: the fingerprint of `path` (see
+/// [`raw_fingerprint`]), and where its sound stops in Hz, 0 where it isn't
+/// cut off or its sample rate is too low to tell.
+pub fn listen(path: &Path) -> Option<(Vec<u32>, f32)> {
+    let audio = Decoder::open(path).ok()?.run(|_| true).ok()?;
+    let print = print_of(&audio).map(|(p, _)| p).unwrap_or_default();
+    let cutoff = if audio.sample_rate >= 44_100 {
+        opendj_engine::bandwidth::cutoff(&audio).unwrap_or(0.0)
+    } else {
+        0.0
+    };
+    Some((print, cutoff))
+}
+
+fn print_of(audio: &opendj_engine::track::Audio) -> Option<(Vec<u32>, f64)> {
     let rate = audio.sample_rate;
     let config = Configuration::preset_test2();
     let mut printer = Fingerprinter::new(&config);

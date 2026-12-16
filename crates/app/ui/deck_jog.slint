@@ -345,6 +345,20 @@ export component Jog inherits Rectangle {
         drop-shadow-offset-y: 2px;
         drop-shadow-color: Theme.s-000000b0;
     }
+    // An empty jog shows the skin's logo, or openDJ's mark in dark grey,
+    // instead of its readouts.
+    if !plain && !info.loaded && Faces.logo-jog.width > 0: Image {
+        width: parent.width * 0.54;
+        height: self.width;
+        source: Faces.logo-jog;
+        image-fit: contain;
+    }
+    if !plain && !info.loaded && Faces.logo-jog.width == 0: Image {
+        source: @image-url("icons/opendj-mark.svg");
+        colorize: @linear-gradient(180deg, Theme.jog-mark-top 0%, Theme.jog-mark-bottom 100%);
+        width: parent.width * 0.46;
+        height: self.width / 1.165;
+    }
     // The small jogs carry the openDJ mark in light grey instead of text.
     if plain: Image {
         source: @image-url("icons/opendj-mark.svg");
@@ -356,7 +370,7 @@ export component Jog inherits Rectangle {
     // and a layout would feed that back into the jog's own size. Everything
     // is centred; the app's font has digits all one width (SF on macOS,
     // Inter Tabular elsewhere), so the numbers don't jitter as they change.
-    if !plain: Text {
+    if !plain && info.loaded: Text {
         y: parent.height / 2 - 30px * scale;
         height: 11px * scale;
         width: parent.width;
@@ -370,7 +384,7 @@ export component Jog inherits Rectangle {
     }
     // The tempo (the grid is edited from the waveform's pencil). A grid
     // whose tempo changes within the track shows a small dot beside it.
-    if !plain && LayoutStyle.jog-bpm: Text {
+    if !plain && info.loaded && LayoutStyle.jog-bpm: Text {
         y: parent.height / 2 - 20px * scale;
         height: 20px * scale;
         width: parent.width;
@@ -418,7 +432,7 @@ export component Jog inherits Rectangle {
     }
     // Elapsed over remaining, right-aligned to each other so the digits
     // line up, and centred in the jog as one block.
-    if !plain: VerticalLayout {
+    if !plain && info.loaded: VerticalLayout {
         x: (parent.width - self.preferred-width) / 2;
         y: parent.height / 2 + 1px * scale;
         width: self.preferred-width;

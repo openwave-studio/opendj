@@ -457,6 +457,9 @@ impl Prefs {
                     return;
                 };
                 settings::set("key_detector", json!(d.id()));
+                // A pick in the settings finds keys again as tracks load,
+                // not all at once.
+                settings::set(crate::browser::REDETECTED, json!(d.id()));
                 key::set_detector(d);
             }
             "key_mixing" => {

@@ -25,6 +25,8 @@ thread_local! {
     static STATE: RefCell<State> = RefCell::new(State::default());
     /// The control faces in use, as given, to skip unchanged work.
     static FACES: RefCell<Vec<(String, Vec<u8>)>> = const { RefCell::new(Vec::new()) };
+    /// The logo in use, as given, to skip unchanged work.
+    static LOGO: RefCell<Option<(Vec<u8>, Vec<String>)>> = const { RefCell::new(None) };
 }
 
 /// Uses these control faces (`[]` for none) on the main window: each name
@@ -55,6 +57,46 @@ pub fn set_faces(faces: &Faces, given: &[(String, Vec<u8>)]) {
             _ => {}
         }
     }
+}
+
+/// Uses a skin's logo (SVG or PNG bytes, and the places it shows) in empty
+/// jogs and cover boxes on the main window; `None` puts openDJ's look back.
+pub fn set_logo(faces: &Faces, given: Option<(Vec<u8>, Vec<String>)>) {
+    if LOGO.with_borrow(|l| *l == given) {
+        return;
+    }
+    LOGO.with_borrow_mut(|l| l.clone_from(&given));
+    let (image, show) = match &given {
+        Some((bytes, show)) => (logo_image(bytes), show.as_slice()),
+        None => (None, &[][..]),
+    };
+    let at = |place: &str| {
+        image
+            .clone()
+            .filter(|_| show.iter().any(|s| s == place))
+            .unwrap_or_default()
+    };
+    faces.set_logo_jog(at("jog"));
+    faces.set_logo_art(at("deck-art"));
+}
+
+/// A logo's picture: SVG drawn as is, PNG decoded.
+fn logo_image(bytes: &[u8]) -> Option<slint::Image> {
+    if bytes.starts_with(b"\x89PNG") {
+        let img = image::load_from_memory_with_format(bytes, image::ImageFormat::Png)
+            .inspect_err(|e| eprintln!("skins: logo can't be read ({e}); openDJ's look stays"))
+            .ok()?
+            .into_rgba8();
+        let buf = slint::SharedPixelBuffer::<slint::Rgba8Pixel>::clone_from_slice(
+            img.as_raw(),
+            img.width(),
+            img.height(),
+        );
+        return Some(slint::Image::from_rgba8(buf));
+    }
+    slint::Image::load_from_svg_data(bytes)
+        .inspect_err(|e| eprintln!("skins: logo can't be drawn ({e:?}); openDJ's look stays"))
+        .ok()
 }
 
 /// Uses these skin icons (`[]` for none) on the main window's `Icons`.

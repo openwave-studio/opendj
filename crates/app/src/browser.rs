@@ -100,6 +100,7 @@ mod youtube_chapters;
 pub use filters::{with_crates, DEFAULT_PINNED};
 pub use lyrics::wave::set_shown as set_wave_lyrics;
 pub use smart_cues::chosen as smart_cues_chosen;
+pub(crate) use staging::REDETECTED;
 pub use wanted::TIDAL_SITE;
 
 use crate::analysis_queue::AnalysisQueue;

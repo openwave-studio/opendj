@@ -1,6 +1,15 @@
-# openDJ for tablets (iPad first)
+# openDJ Mobile
 
-A very small openDJ on the same engine as the desktop app, in its look
+openDJ Mobile is one touch app for tablets and phones, with a Tablet and
+a Phone layout, on iOS/iPadOS and Android. They are versions of the same
+app: shared code is in `src` and `ui`, platform code in `ios` (and
+`android`, coming from an Android port). The plan is the OpenSpec change
+`add-tablet-app`; the umbrella issue is #867. The crate keeps the name
+`crates/tablet` for now.
+
+## What's in it
+
+A small openDJ on the same engine as the desktop app, in its look
 (the same theme, fonts, logo and waveform colours): two decks, the tracks
 in one folder, a crossfader and waveforms. The decks are laid out as the
 desktop 2-Deck's, for the 11" iPad, and reuse its control-bound parts
@@ -71,7 +80,7 @@ conflict with the GPL.
 OPENDJ_MUSIC=~/Music/some-folder cargo run -p opendj-tablet
 ```
 
-## Put it on an iPad
+## On iPad: install from Xcode
 
 On a Mac with Xcode, an Apple ID (a free one installs for 7 days, a paid
 developer account for a year) and the iPad plugged in:
@@ -121,6 +130,13 @@ four-channel routing.
 
 ## Known gaps
 
-- No layout for iPhone yet; it runs there, cramped.
-- Android would reuse this crate; it needs Android MIDI, an APK build and
-  the Storage Access Framework.
+- No Phone layout yet (iPhone, Android phones); it runs there, cramped.
+  It will be designed with mockups first.
+
+## On Android
+
+The Android version is being brought upstream from an outside port in
+small steps: build guards in the shared crates, a pull-mode engine output,
+then the Gradle + cargo-ndk project in `android` with USB audio, Android
+MIDI and the Storage Access Framework. Google Play and F-Droid come after
+that. See the Android sub-issue of #867.

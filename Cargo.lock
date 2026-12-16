@@ -8341,13 +8341,16 @@ dependencies = [
  "base64 0.22.1",
  "core-foundation-sys",
  "hidapi",
+ "image",
  "midir",
  "opendj-control",
  "opendj-engine",
  "opendj-mapping",
+ "opendj-screens",
  "opendj-script",
  "roxmltree",
  "rquickjs",
+ "rusb",
  "serde_json",
  "zip 9.9.0",
 ]
@@ -8542,6 +8545,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "opendj-screens"
+version = "0.9.9-dev"
+dependencies = [
+ "ab_glyph",
+ "png 0.18.1",
+]
+
+[[package]]
 name = "opendj-script"
 version = "0.9.9-dev"
 dependencies = [
@@ -8570,6 +8581,7 @@ dependencies = [
 name = "opendj-skin"
 version = "0.9.9-dev"
 dependencies = [
+ "image",
  "slint",
  "toml 0.9.12+spec-1.1.0",
  "zip 9.9.0",
@@ -8579,6 +8591,7 @@ dependencies = [
 name = "opendj-skin-wasm"
 version = "0.1.0"
 dependencies = [
+ "image",
  "opendj-skin",
  "serde_json",
  "slint",

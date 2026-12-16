@@ -137,6 +137,7 @@ mod shutdown;
 mod single_instance;
 mod skin_fonts;
 mod skin_icons;
+mod skin_picture;
 mod skins;
 mod sleep_timer;
 mod smooth;
@@ -848,10 +849,35 @@ fn run(graphics: Rc<graphics::Choice>) -> Result<(), Box<dyn std::error::Error>>
         let _ = scan.join();
     }
     splash::step(&splash, "Starting audio", "", 0.2);
-    let engine = Rc::new(AudioEngine::start(
-        registry.clone(),
-        &settings::audio_setup(),
-    ));
+    // An audio driver that ended the last run as it opened isn't opened
+    // again: openDJ would only crash again on every start.
+    let mut audio_setup = settings::audio_setup();
+    let crashed_audio = match settings::config_dir() {
+        Some(dir) => {
+            opendj_engine::set_guard_file(dir.join("audio-opening"));
+            opendj_engine::crashed_opening()
+        }
+        None => Vec::new(),
+    };
+    if opendj_engine::recover_crashed(&mut audio_setup, &crashed_audio) {
+        eprintln!(
+            "audio output: the last run ended while opening {}; starting without it",
+            crashed_audio.join(", ")
+        );
+        settings::set_audio_setup(&audio_setup);
+    }
+    let engine = Rc::new(AudioEngine::start(registry.clone(), &audio_setup));
+    if !crashed_audio.is_empty() {
+        engine.alert(format!(
+            "openDJ closed while opening {} last time, so it plays on the system's default \
+             output now. Pick it again in Settings › Audio to try once more.",
+            crashed_audio
+                .iter()
+                .map(|d| d.strip_prefix("ASIO: ").unwrap_or(d))
+                .collect::<Vec<_>>()
+                .join(" and ")
+        ));
+    }
     engine.recorder().configure(settings::recording());
     midi_clock::install(engine.midi_clock(), &registry);
     let recorder = engine.recorder().clone();
@@ -913,6 +939,7 @@ fn run(graphics: Rc<graphics::Choice>) -> Result<(), Box<dyn std::error::Error>>
         skins::install();
         appearance::install(&app);
         skins::install_ui(&app);
+        skin_picture::install_ui(&app);
         links::install(&app);
         list_text::install(&app);
         let theme_app = app.as_weak();
@@ -2648,6 +2675,12 @@ fn run(graphics: Rc<graphics::Choice>) -> Result<(), Box<dyn std::error::Error>>
                     .row_data(d)
                     .is_some_and(|old| same_deck_info(&old, &info))
                 {
+                    // Controller screens (mapping spec 2.1 `draw`) show these.
+                    let group = format!("[Channel{}]", d + 1);
+                    let share = opendj_controllers::texts::set_text;
+                    share(&group, "title", info.title.as_str());
+                    share(&group, "artist", info.artist.as_str());
+                    share(&group, "key", info.key.as_str());
                     deck_rows.set_row_data(d, info);
                 }
             }
