@@ -368,13 +368,14 @@ impl Prefs {
                         )
                     },
                     PrefItem {
-                        choices: strings(&["Standard", "Neural"]),
+                        choices: strings(&["Standard", "Neural", "Compact"]),
                         chosen: key_detector().id() as i32,
                         ..item(
                             "key_detector",
                             SEGMENTED,
                             "Key detection",
-                            "Neural is more accurate, mostly on electronic music, but slower. \
+                            "Compact, the default, is a small network: about as accurate \
+                             as Neural at a third of its time. Standard needs no network. \
                              Keys from tags stay.",
                         )
                     },

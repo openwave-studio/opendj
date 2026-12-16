@@ -684,6 +684,14 @@ impl Library {
         if !has_bitrate {
             db.execute_batch("ALTER TABLE covers ADD COLUMN bitrate INTEGER")?;
         }
+        // Cutoffs came after fingerprints: files listened to before are
+        // listened to again.
+        let has_cutoff = db
+            .prepare("SELECT 1 FROM pragma_table_info('sounds') WHERE name = 'cutoff'")?
+            .exists([])?;
+        if !has_cutoff {
+            db.execute_batch("ALTER TABLE sounds ADD COLUMN cutoff REAL")?;
+        }
         db.execute_batch(cleanup::CHANGES_SCHEMA)?;
         db.execute_batch(checklist::CHECKLIST_SCHEMA)?;
         tags::setup(&db)?;

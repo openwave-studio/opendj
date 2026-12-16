@@ -269,6 +269,14 @@ tempo and beat grid, and its key when the tags don't have one. It plays
 while that happens, and the waveform fills in as it goes. The result is
 saved, so the track loads at once next time.
 
+**Key detection** in **Settings › Library › Analysis** picks how keys are
+found. **Compact**, the default, is a small neural network: about as
+accurate as **Neural** at a third of its time, and more accurate than
+**Standard**. When a new version changes the default, the keys analysis
+found are found again in the background, once; keys from tags, imports
+and your own edits stay. Picking another detector yourself finds each
+track's key again the next time it is loaded or analysed.
+
 **Settings › Library › Storage** shows how
 the disk with your music is used: your music, the analysis results, high
 quality stems, tracks played from your servers, everything else, and how

@@ -2,6 +2,7 @@
 // controllers only), gain and channel
 // faders in the middle with the main meter between them, crossfader below.
 // Dark knobs with white pointers, ticked faders.
+import { SkinPicture } from "skin_picture.slint";
 import { LayoutStyle } from "layout_bands.slint";
 import { FieldInput } from "line_edit.slint";
 import { Theme, EdgeLine, CloseIcon } from "theme.slint";
@@ -1029,7 +1030,10 @@ export component ExternalMixer inherits Rectangle {
 }
 
 export component Mixer inherits Rectangle {
-    background: Theme.panel;
+    // A near-solid plate over a skin's picture.
+    background: SkinPicture.plate;
+    border-width: SkinPicture.plate-edge-width;
+    border-color: SkinPicture.plate-edge;
     // The Beat FX under it in the FX bar matches this width.
     width: 254px;
     HorizontalLayout {

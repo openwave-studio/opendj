@@ -112,6 +112,7 @@ impl Browser {
         self.mixed_sets = crate::settings::mixed_sets_folder();
         self.read_pending_moves();
         self.queue_triage_analysis();
+        self.queue_key_redetection();
         self.refresh_health();
         self.refresh_dupes();
         if let Some(db) = &self.db {

@@ -614,7 +614,7 @@ fn grid_mode() -> GridMode {
 }
 
 fn key_detector() -> key::Detector {
-    let id = settings::number("key_detector", 0.0) as u8;
+    let id = settings::number("key_detector", f64::from(key::Detector::default().id())) as u8;
     key::Detector::from_id(id).unwrap_or_default()
 }
 

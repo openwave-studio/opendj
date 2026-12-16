@@ -112,7 +112,7 @@ fn fixes(check: Check, stages: bool) -> Vec<Fix> {
         Check::Junk => vec![Fix::CleanUp, Fix::LookUp],
         Check::NoCover => vec![Fix::FindCovers],
         Check::AlbumTags => vec![Fix::SameAlbum],
-        Check::NoRating | Check::LowBitrate => Vec::new(),
+        Check::NoRating | Check::LowBitrate | Check::Reencoded => Vec::new(),
     }
 }
 
@@ -210,6 +210,11 @@ fn steps(check: Check) -> Vec<(Step, &'static str, &'static str)> {
             Review,
             "Listen to each",
             "Find a better copy, or keep it if it sounds fine.",
+        )],
+        Check::Reencoded => vec![(
+            Review,
+            "Replace each",
+            "Buy or download a real lossless or 320 kb/s copy, or keep it if it sounds fine.",
         )],
         Check::Outside | Check::Stray => vec![
             (
@@ -785,6 +790,13 @@ impl Browser {
                 self.health
                     .bitrate(t.id)
                     .map_or_else(|| "Low bitrate".into(), |b| format!("{b} kb/s")),
+                "Find a better copy".into(),
+            ),
+            Check::Reencoded => (
+                self.health.cutoff(t.id).map_or_else(
+                    || "Re-encoded".into(),
+                    |hz| format!("Sound stops at {:.1} kHz", hz / 1000.0),
+                ),
                 "Find a better copy".into(),
             ),
             Check::NotMusic => s("Audiobook or podcast", "Remove from library"),
@@ -1450,6 +1462,7 @@ impl Browser {
         let ignored = db.health_ignored().unwrap_or_default();
         let saved = db.covers().unwrap_or_default();
         let saved_sounds = db.sounds().unwrap_or_default();
+        let mut cutoffs = Vec::new();
         let tracks: Vec<&Track> = self
             .library
             .iter()
@@ -1516,13 +1529,18 @@ impl Browser {
         {
             let Some(path) = file_path(t) else { continue };
             match saved_sounds.get(&t.id) {
-                Some((mtime, print)) if *mtime == cover_scan::mtime(path) => {
-                    if !print.is_empty() {
-                        sounds.insert(t.id, print.clone());
+                // Listened to before cutoffs were measured: listen again.
+                Some(s) if s.mtime == cover_scan::mtime(path) && s.cutoff.is_some() => {
+                    if !s.print.is_empty() {
+                        sounds.insert(t.id, s.print.clone());
                     }
+                    cutoffs.extend(s.cutoff.map(|hz| (t.id, hz)));
                 }
                 _ => listen.push((t.id, path.to_path_buf())),
             }
+        }
+        for (id, hz) in cutoffs {
+            self.health.set_cutoff(id, hz);
         }
         for (id, path) in listen {
             if music(self, id) && !cover_scan::offloaded(&path) {
@@ -1547,9 +1565,12 @@ impl Browser {
                 eprintln!("can't save fingerprints: {e}");
             }
         }
-        for (id, _, print) in found {
-            if !print.is_empty() {
-                self.sounds.insert(id, print);
+        for (id, sound) in found {
+            if let Some(hz) = sound.cutoff {
+                self.health.set_cutoff(id, hz);
+            }
+            if !sound.print.is_empty() {
+                self.sounds.insert(id, sound.print);
                 self.sounds_new += 1;
             }
         }

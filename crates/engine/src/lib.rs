@@ -25,9 +25,12 @@ pub mod beats;
 pub mod beatthis;
 pub mod cache;
 pub mod clock_in;
+mod cnn;
 mod controls;
 pub mod cover;
+mod cqt;
 pub mod decode;
+pub mod drone;
 pub mod dsp;
 mod effects;
 pub mod engine;
@@ -121,9 +124,10 @@ pub mod remix {
 }
 pub use gridfit::GridMode;
 pub use output::{
-    channel_names, deck_outputs_split, default_output_device, devices_generation, devices_scanning,
-    input_devices, is_asio, on_pipewire, output_devices, rescan_devices, scan_devices, AudioSetup,
-    DeviceScan, InputRole, InputRoute, OutputDevice, Role, Route, BUFFER_SIZES, SAMPLE_RATES,
+    channel_names, crashed_opening, deck_outputs_split, default_output_device, devices_generation,
+    devices_scanning, input_devices, is_asio, on_pipewire, output_devices, recover_crashed,
+    rescan_devices, scan_devices, set_guard_file, AudioSetup, DeviceScan, InputRole, InputRoute,
+    OutputDevice, Role, Route, BUFFER_SIZES, SAMPLE_RATES,
 };
 pub use recorder::{RecordFormat, RecordSettings, Recorder};
 pub use synth::sample_library;

@@ -388,6 +388,15 @@ light = "#e2e1e8"
 dark = "#26272a"
 light = "#dedce6"
 
+# The openDJ mark in an empty jog's centre: its shading, top to bottom.
+[jog-mark-top]
+dark = "#4a464f"
+light = "#b4b1bd"
+
+[jog-mark-bottom]
+dark = "#35323a"
+light = "#9c99a6"
+
 [pad-text]
 dark = "#9a9aa0"
 light = "#5d5b69"

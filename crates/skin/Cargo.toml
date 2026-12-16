@@ -10,3 +10,4 @@ publish = false
 slint = { version = "~1.18", default-features = false, features = ["std", "compat-1-2"] }
 toml = "0.9"
 zip = { version = "9", default-features = false, features = ["deflate"] }
+image = { version = "0.25", default-features = false, features = ["jpeg", "png"] }

@@ -106,6 +106,11 @@ export const onRequestPost = handle(async ({ request, env }) => {
   if (report.id.startsWith("opendj.")) {
     throw new HttpError(409, "Ids starting with opendj. are for openDJ's own skins; give yours an id of its own.");
   }
+  if (pictured(report) && form.get("rights") !== "yes") {
+    const e = new HttpError(422, "This skin has a picture or logo: tick that you made it or may share it under the skin's licence.");
+    e.report = report;
+    throw e;
+  }
   const existing = await d.prepare("SELECT * FROM skins WHERE skin_id = ?").bind(report.id).first();
   if (existing && existing.author !== user.id) {
     throw new HttpError(409, `Another author's skin already has the id ${report.id}; give yours an id of its own.`);
@@ -120,6 +125,11 @@ export const onRequestPost = handle(async ({ request, env }) => {
   const { id, slug: skinSlug, number } = await publish(env, d, existing, user.id, report, bytes, text(form.get("notes"), MAX_NOTES), picked);
   return json({ id, slug: skinSlug, number, report }, existing ? 200 : 201);
 });
+
+// A skin bringing a background picture or a logo (add-skin-shapes 1.5).
+export function pictured(report) {
+  return (report.chips || []).some((c) => c === "Background" || c === "Logo");
+}
 
 // Why the gallery won't take a skin that loads; empty when it will.
 export function refusals(report) {
