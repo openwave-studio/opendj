@@ -56,13 +56,14 @@ pub const FEATURES: [&str; 8] = [
 ];
 
 /// The layouts, by their names in Settings › Appearance.
-pub const LAYOUTS: [&str; 6] = [
+pub const LAYOUTS: [&str; 7] = [
     "Player",
     "2-Deck",
     "4-Deck",
     "Prep",
     "2-Deck Basic",
     "4-Deck Compact",
+    "4-Deck Grid",
 ];
 
 /// A controller running a mapping that isn't one of openDJ's own.

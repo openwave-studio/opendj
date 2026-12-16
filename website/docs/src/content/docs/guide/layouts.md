@@ -130,6 +130,15 @@ The menu at the top left of the window switches layouts:
   channel strips, 3 1 | 2 4). The FX bar keeps its 2-Deck widths, with a
   header over FX 1, Beat FX and FX 2. Hover a cover for the deck's number.
   It is off at first: switch it on with the layout menu's pencil.
+- **4-Deck Grid** shows four equal decks in two rows, 1 and 2 over 3 and
+  4, each with its own scrolling waveform over its overview (no waveforms
+  above the decks). A deck has its cover, title, time, BPM and key along
+  the top with its number in its colour, the tempo menu, tempo fader and
+  key lock on its right, and PLAY, CUE, the loop, Instrumental |
+  Acapella, four hot cues and **SYNC** along its foot. Each row's two
+  channels sit in a mixer between its decks, and the crossfader in a thin
+  bar between the rows. It is off at first: switch it on with the layout
+  menu's pencil.
 - **Prep** shows deck 1 alone, for getting tracks ready (see [Prep](#prep)).
 
 The button at the bottom left of the window hides the decks for a compact

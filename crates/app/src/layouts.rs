@@ -23,7 +23,7 @@ const ORDER_KEY: &str = "layouts_order";
 /// `layout`, which never changes so saved settings keep working), its name
 /// and what it's for. Layout 0, the full decks, was "2-Deck Pro" and 4 was
 /// "2-Deck" until 0.7.
-const ALL: [(i32, &str, &str); 6] = [
+const ALL: [(i32, &str, &str); 7] = [
     (
         1,
         "Player",
@@ -49,6 +49,11 @@ const ALL: [(i32, &str, &str); 6] = [
         5,
         "4-Deck Compact",
         "Decks 1 and 2 in full around the mixer, slim decks 3 and 4 under them.",
+    ),
+    (
+        6,
+        "4-Deck Grid",
+        "Four equal decks in two rows, each with its own waveform.",
     ),
 ];
 
@@ -661,7 +666,7 @@ mod tests {
     fn starts_with_player_2deck_4deck_prep() {
         let list = clean(None, None, all);
         assert_eq!(ons(&list), vec![1, 0, 2, 3]);
-        assert_eq!(list.last(), Some(&(5, false)));
+        assert_eq!(list.last(), Some(&(6, false)));
         assert_eq!(ons(&clean(Some(vec![]), None, all)), vec![1, 0, 2, 3]);
     }
 
@@ -688,7 +693,8 @@ mod tests {
                 (0, true),
                 (2, true),
                 (3, false),
-                (5, false)
+                (5, false),
+                (6, false)
             ]
         );
     }
@@ -704,7 +710,8 @@ mod tests {
                 (0, false),
                 (1, true),
                 (3, false),
-                (5, false)
+                (5, false),
+                (6, false)
             ]
         );
         assert_eq!(ons(&list), vec![2, 1]);

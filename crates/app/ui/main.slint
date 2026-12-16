@@ -8,6 +8,7 @@ import { TourMark } from "tourmark.slint";
 import { Controls, ControlButton, VuMeter, ControlKnob, HoverTipView, HoverTip, KnobTipView, ViewSegment, SegmentLine, SegmentPill } from "controls.slint";
 import { Deck, DeckInfo, GridModePicker, PadsUi, EffectList, FxRow, FxTag, FxGroup, DeckActions, CueNames, SmartCuesUi, PhraseView, PhraseTip, PhraseBars, PhraseBlock, BeatCounter, BeatCount, DeckClock, DeckClocks, GrooveUi, GrooveKit, GrooveGenre, GrooveName } from "deck.slint";
 import { CompactUi, FourMixer, SlimDeck, SlimMixer } from "compact.slint";
+import { GridBar, GridDeck, GridMixer, GridUi } from "grid.slint";
 import { CompactMixer } from "four_crossfader.slint";
 import { Mixer, ExternalMixer, AudioSettings, OutputRow, MixerMode, InputSettings, InputRow, ModeIcon } from "mixer.slint";
 import { MasterPanel, MicPanel, MicStrip, OnAirPanel, BroadcastState, BroadcastStation, AirTime } from "toppanels.slint";
@@ -187,7 +188,8 @@ export component AppWindow inherits Window {
     // 0 2-Deck (the full decks and mixer), 1 Player (one bar: a music
     // player over Automix), 2 four decks in strips, 3 Prep (deck 1 alone,
     // for preparing tracks), 4 2-Deck Basic, 5 4-Deck Compact (decks 1 and
-    // 2 in full, slim decks 3 and 4 under them).
+    // 2 in full, slim decks 3 and 4 under them), 6 4-Deck Grid (four equal
+    // decks in two rows, each with its own waveform).
     in-out property <int> layout: 0;
     callback layout-changed(layout: int);
     // The large scrolling waveforms above the decks, from the top bar button.
@@ -207,9 +209,9 @@ export component AppWindow inherits Window {
     in property <length> traffic-light-inset: 0px;
     callback drag-window();
     callback zoom-window();
-    out property <length> waveform-width: waveforms.width;
+    out property <length> waveform-width: grid4 ? grid-1.wave-width : waveforms.width;
     // Two waveforms, or four in 4-Deck, share the room between the lines.
-    out property <length> waveform-height: max(1px, (waveforms.height - (wave-rows + 1) * 1px) / wave-rows);
+    out property <length> waveform-height: grid4 ? GridUi.wave-height : max(1px, (waveforms.height - (wave-rows + 1) * 1px) / wave-rows);
     property <int> wave-rows: lanes4 ? 4 : prep ? 1 : 2;
     // The waveforms' strip at each of the ten height steps
     // (wave_height.slint), 1 first, 3 being the height it always had: each
@@ -223,11 +225,14 @@ export component AppWindow inherits Window {
         : lite ? lite-row + (PadsUi.visible ? 1px + LiteUi.bar-height : 0px)
         : four ? four-rows
         : cmp4 ? cmp-rows
+        : grid4 ? grid-rows
         : prep ? 280px : 0px;
     // 4-Deck Compact: the 2-Deck decks and mixer, then the slim decks.
+    // 4-Deck Grid: two rows of decks, the crossfader bar between them.
+    property <length> grid-rows: GridUi.deck-height * 2 + 2px + GridUi.bar-height;
     property <length> cmp-rows: LiteUi.deck-height + 1px + LiteUi.bar-height + 1px + CompactUi.slim-height;
     // The FX bar's row: two rows of effects in 2-Deck.
-    property <length> fx-bar-height: four ? 126px : cmp4 ? 96px : 72px;
+    property <length> fx-bar-height: four ? 126px : cmp4 || grid4 ? 96px : 72px;
     // The slot under it: the grid editor, or the Stems bar (2-Deck).
     property <bool> slot-shown: (GridEditorUi.shown || (StemsUi.shown && !four)) && !prep && !player && !library-expanded;
     property <length> slot-height: GridEditorUi.shown ? (four ? 96px : 100px) : 58px;
@@ -238,7 +243,7 @@ export component AppWindow inherits Window {
     // the FX bar. Both come back when the window grows. Pressing PADS or
     // FX while folded shows it anyway, until the window has room again.
     property <length> rows-floor: 170px;
-    property <length> fold-room: LibraryEdit.window-height - 92px - strip-heights[0] - rows-floor;
+    property <length> fold-room: LibraryEdit.window-height - 92px - (grid4 ? 0px : strip-heights[0]) - rows-floor;
     property <length> fx-row: fx-bar-height + 1px;
     // A deck playing the Mixer or an instrument keeps the pads' room: its
     // strips or keys fill it.
@@ -284,13 +289,16 @@ export component AppWindow inherits Window {
     property <bool> pro-overview-b: deck-a.overview-height < 1px && deck-b.overview-height >= 1px;
     property <length> pro-overview-width: pro-overview-b ? deck-b.overview-width : deck-a.overview-width;
     property <length> pro-overview-height: pro-overview-b ? deck-b.overview-height : deck-a.overview-height;
-    out property <length> overview-width: player ? 1px : four ? strip-1.overview-width : cmp4 ? cmp-a.overview-width : compact ? player-a.overview-width : prep ? prep-deck.overview-width : lite ? lite-a.overview-width : pro-overview-width;
-    out property <length> overview-height: player ? 1px : four ? strip-1.overview-height : cmp4 ? cmp-a.overview-height : compact ? player-a.overview-height : prep ? prep-deck.overview-height : lite ? lite-a.overview-height : pro-overview-height;
+    out property <length> overview-width: player ? 1px : four ? strip-1.overview-width : cmp4 ? cmp-a.overview-width : grid4 ? grid-1.overview-width : compact ? player-a.overview-width : prep ? prep-deck.overview-width : lite ? lite-a.overview-width : pro-overview-width;
+    out property <length> overview-height: player ? 1px : four ? strip-1.overview-height : cmp4 ? cmp-a.overview-height : grid4 ? grid-1.overview-height : compact ? player-a.overview-height : prep ? prep-deck.overview-height : lite ? lite-a.overview-height : pro-overview-height;
     property <bool> four: layout == 2 && !library-expanded;
     // 4-Deck Compact (compact.slint).
     property <bool> cmp4: layout == 5 && !library-expanded;
     // Four waveform lanes: 4-Deck and 4-Deck Compact.
     property <bool> lanes4: four || cmp4;
+    // 4-Deck Grid (grid.slint): each deck has its own waveform, so no
+    // lanes over the decks.
+    property <bool> grid4: layout == 6 && !library-expanded;
     // 2-Deck Basic, the lighter two-deck layout (lite.slint). A deck there holding
     // a Groove Box or an instrument shows the full deck, and the row is as
     // tall as 2-Deck's.
@@ -313,7 +321,7 @@ export component AppWindow inherits Window {
     // any layout with the browser expanded) decks 1 and 2.
     property <[bool]> deck-shown: [deck-on-screen(0), deck-on-screen(1), deck-on-screen(2), deck-on-screen(3)];
     pure function deck-on-screen(deck: int) -> bool {
-        player ? deck == player-deck : lanes4 ? true : prep ? deck == 0 : deck < 2
+        player ? deck == player-deck : lanes4 || grid4 ? true : prep ? deck == 0 : deck < 2
     }
     // A Live Bar chip clicked: a layout that shows the deck. Decks 3 and 4
     // need 4-Deck; 1 and 2 show in 2-Deck. The browser folds back so the
@@ -321,7 +329,7 @@ export component AppWindow inherits Window {
     function show-deck(deck: int) {
         library-expanded = false;
         if deck >= 2 || player || prep {
-            let to = layout == 5 ? 5 : deck >= 2 ? 2 : 0;
+            let to = layout == 5 || layout == 6 ? layout : deck >= 2 ? 2 : 0;
             if layout != to {
                 layout = to;
                 layout-changed(to);
@@ -995,8 +1003,8 @@ export component AppWindow inherits Window {
                         // would freeze the GPU-updated waveform images. Folded away while
                         // the library is expanded or the top bar button hides them
                         // (Prep has no such button: its waveform always shows).
-                        height: library-expanded || !(waveforms-visible || prep) || player ? 0px : wave-grip.dragging ? wave-grip.drag-height : WaveHeight.sliding ? slide-height : strip-heights[wave-level - 1];
-                        visible: !library-expanded && (waveforms-visible || prep) && !player;
+                        height: library-expanded || !(waveforms-visible || prep) || player || grid4 ? 0px : wave-grip.dragging ? wave-grip.drag-height : WaveHeight.sliding ? slide-height : strip-heights[wave-level - 1];
+                        visible: !library-expanded && (waveforms-visible || prep) && !player && !grid4;
                         background: Theme.well;
                         // Thin grey lines above, between and below the waveforms.
                         if prep: VerticalLayout {
@@ -1176,6 +1184,31 @@ export component AppWindow inherits Window {
                             }
                         }
 
+                        // 4-Deck Grid: decks 1 and 2 either side of their mixer, the
+                        // crossfader bar, then decks 3 and 4 with theirs.
+                        VerticalLayout {
+                            spacing: 1px;
+                            height: grid4 ? grid-rows : 0px;
+                            visible: grid4;
+                            HorizontalLayout {
+                                spacing: 1px;
+                                height: GridUi.deck-height;
+                                grid-1 := GridDeck { deck: 0; info: decks[0]; wave: waveform-1; overview: overview-1; horizontal-stretch: 1; min-width: 400px; preferred-width: 400px; }
+                                if external-mixer: ExternalMixer { decks: [0, 1]; }
+                                if !external-mixer: GridMixer { left: 0; right: 1; }
+                                GridDeck { deck: 1; info: decks[1]; wave: waveform-2; overview: overview-2; horizontal-stretch: 1; min-width: 400px; preferred-width: 400px; }
+                            }
+                            GridBar { }
+                            HorizontalLayout {
+                                spacing: 1px;
+                                height: GridUi.deck-height;
+                                GridDeck { deck: 2; info: decks[2]; wave: waveform-3; overview: overview-3; horizontal-stretch: 1; min-width: 400px; preferred-width: 400px; }
+                                if external-mixer: ExternalMixer { decks: [2, 3]; }
+                                if !external-mixer: GridMixer { left: 2; right: 3; }
+                                GridDeck { deck: 3; info: decks[3]; wave: waveform-4; overview: overview-4; horizontal-stretch: 1; min-width: 400px; preferred-width: 400px; }
+                            }
+                        }
+
                         // Over the expanded library: the deck headers either side of
                         // the basics, in one short row.
                         HorizontalLayout {
@@ -1212,7 +1245,7 @@ export component AppWindow inherits Window {
                     // bar hides it.
                     FxBar {
                         four: four;
-                        heads: cmp4;
+                        heads: cmp4 || grid4;
                         under-mixer: Layout.order[3] == Layout.order[2] + 1;
                         height: library-expanded || !fx-bar-shown || player ? 0px : fx-bar-height;
                         visible: !library-expanded && fx-bar-shown && !player;

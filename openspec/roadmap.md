@@ -160,6 +160,7 @@ Released so far: v0.1.0 and v0.2.0 (2026-10-15, 2026-10-20) and v0.3.0 (prepared
 - [add-fast-hq-stems](changes/add-fast-hq-stems/proposal.md) (a second high-quality stem model, SCNet (MIT weights, 45 MB), for PCs with built-in graphics or no GPU: Stem quality Auto, Best or Fast in Settings › Analysis, cached stems per model, automatic HQ stems on CPU-only machines if measurements allow, and a list of downloaded models; RoFormers and importing any model left out; a user request, issue #1724, 2026-12-15)
 - [clean-up-four-deck](changes/clean-up-four-deck/proposal.md) (the 4-Deck strips cleaned up: bigger covers with the deck number on hover, time over the key, five knobs over a flush play bar with a full-height level fader, a crossfader bar with each deck's SYNC, BPM and tempo fader, pads under it, then the FX bar lined up with the strips; a user request after a review of 4-deck layouts, issue #1739, 2026-12-15)
 - [add-four-deck-compact](changes/add-four-deck-compact/proposal.md) (4-Deck Compact: decks 1 and 2 as the 2-Deck decks, slim decks 3 and 4 under them, four waveform lanes, a "2+2" or "4" mixer and FX unit headers; a user request after a review of 4-deck layouts, issue #1744, 2026-12-15)
+- [add-four-deck-grid](changes/add-four-deck-grid/proposal.md) (4-Deck Grid: four equal decks in two rows, each with its own waveform, a tempo column, hot cues and SYNC, a mixer per row and the crossfader between the rows; a user request after a review of 4-deck layouts, issue #1760, 2026-12-15)
 
 ## v1.0 · Ready for any DJ switching over
 

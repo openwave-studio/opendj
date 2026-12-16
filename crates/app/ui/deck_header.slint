@@ -245,7 +245,7 @@ export component KeyLabel inherits Rectangle {
 // ‹ KEY ›: the arrows shift the key a semitone down or up; KEY shifts it,
 // up to two semitones, to mix with the other deck, lit while that holds,
 // and pressed again puts the track back in its own key.
-component KeyStepper inherits HorizontalLayout {
+export component KeyStepper inherits HorizontalLayout {
     in property <string> group;
     in property <DeckInfo> info;
     in property <bool> compact;
@@ -474,7 +474,7 @@ export component PhraseCounter inherits HorizontalLayout {
 
 // The 2-Deck strip under a deck's overview, while the phase meter is on:
 // on the outer side the phase meter, its offset and the tempo guide.
-component BeatStrip inherits Rectangle {
+export component BeatStrip inherits Rectangle {
     in property <BeatCount> count;
     in property <bool> mirrored;
     in property <bool> loaded;

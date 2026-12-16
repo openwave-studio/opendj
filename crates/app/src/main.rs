@@ -655,12 +655,16 @@ pub(crate) const LITE_OFFERED: bool = false;
 /// 4-Deck Compact: decks 1 and 2 in full either side of the mixer, slim
 /// decks 3 and 4 under them (compact.slint).
 pub(crate) const COMPACT_LAYOUT: i32 = 5;
+/// 4-Deck Grid: four equal decks in two rows, each with its own
+/// waveform (grid.slint).
+pub(crate) const GRID_LAYOUT: i32 = 6;
 /// The last layout the menu and controllers can pick.
-const LAST_LAYOUT: i32 = COMPACT_LAYOUT;
+const LAST_LAYOUT: i32 = GRID_LAYOUT;
 
-/// Whether `layout` shows all four decks: 4-Deck and 4-Deck Compact.
+/// Whether `layout` shows all four decks: 4-Deck, 4-Deck Compact and
+/// 4-Deck Grid.
 pub(crate) fn shows_four_decks(layout: i32) -> bool {
-    layout == FOUR_DECK_LAYOUT || layout == COMPACT_LAYOUT
+    layout == FOUR_DECK_LAYOUT || layout == COMPACT_LAYOUT || layout == GRID_LAYOUT
 }
 
 /// Whether `layout` is one the menu and controllers offer: Prep and
@@ -993,8 +997,8 @@ fn run(graphics: Rc<graphics::Choice>) -> Result<(), Box<dyn std::error::Error>>
             EventResult::Propagate
         });
     }
-    // 2-Deck, Player, 4-Deck, Prep, 2-Deck Basic or 4-Deck Compact, as
-    // last picked.
+    // 2-Deck, Player, 4-Deck, Prep, 2-Deck Basic, 4-Deck Compact or 4-Deck
+    // Grid, as last picked.
     app.global::<PrepUi>().set_offered(PREP_OFFERED);
     // A layout no longer offered (Prep or 2-Deck Basic, while hidden) opens
     // 2-Deck.
@@ -1002,7 +1006,7 @@ fn run(graphics: Rc<graphics::Choice>) -> Result<(), Box<dyn std::error::Error>>
     app.set_layout(if layout_offered(layout) { layout } else { 0 });
     // `[Skin],layout` lets controllers and the tour set it by number: 0
     // 2-Deck, 1 Player, 2 4-Deck, 3 Prep, 4 2-Deck Basic, 5 4-Deck
-    // Compact. Pressed as a
+    // Compact, 6 4-Deck Grid. Pressed as a
     // toggle, it goes between 2-Deck and Player.
     let layout_control = registry.create(
         "[Skin]",
