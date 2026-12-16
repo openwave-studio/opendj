@@ -760,7 +760,7 @@ fn scan(window: slint::Weak<AppWindow>, state: Rc<RefCell<State>>) {
             let mut s = state.borrow_mut();
             w.set_status(if tracks.is_empty() {
                 if folder::CAN_PICK {
-                    "No tracks here: tap Folder to pick your music, or copy it into openDJ's folder in the Files app"
+                    "No tracks here: in Settings, choose your music folder, or copy music into openDJ's folder in the Files app"
                         .into()
                 } else {
                     "No tracks yet: copy music into the folder, then Rescan".into()
@@ -768,6 +768,10 @@ fn scan(window: slint::Weak<AppWindow>, state: Rc<RefCell<State>>) {
             } else {
                 status_text(cloud.len(), &note)
             });
+            w.set_track_count(tracks.len() as i32);
+            w.set_mac_note(note.strip_prefix("Library from your Mac (").map_or(note.clone(), |n| n.replacen("): ", " · ", 1)).into());
+            w.set_music_folder(folder_name(&s.folder).into());
+            w.set_from_mac(lists.is_some());
             s.tracks = tracks;
             s.cloud = cloud;
             s.lists = lists;
@@ -904,6 +908,10 @@ fn main() -> Result<(), slint::PlatformError> {
         });
     }
     window.set_can_pick_folder(folder::CAN_PICK);
+    window.set_version(env!("CARGO_PKG_VERSION").into());
+    // The welcome until Start playing is pressed once.
+    window.set_welcome(!settings::welcome_done());
+    window.on_welcome_done(settings::set_welcome_done);
     show_audio(&window, channels);
     {
         let (engine, window_weak) = (engine.clone(), window.as_weak());
