@@ -282,10 +282,10 @@ component KeyBox inherits VerticalLayout {
     }
 }
 
-// Four squares lit beat by beat, the downbeat in white, and under them four
-// bars filling up through each group of four bars; in the last bar before a
-// new phrase they all light in lilac. Beside them, unless compact, the
-// phrase.bar.beat count and the bars to the next phrase.
+// A square per beat of the bar, lit beat by beat, the downbeat in white,
+// and under them four bars filling up through each group of four bars; in
+// the last bar before a new phrase they all light in lilac. Beside them,
+// unless compact, the phrase.bar.beat count and the bars to the next phrase.
 component BeatBox inherits HorizontalLayout {
     in property <BeatCount> count;
     in property <color> tint;
@@ -297,7 +297,7 @@ component BeatBox inherits HorizontalLayout {
         spacing: 3px;
         HorizontalLayout {
             spacing: 3px;
-            for i in 4: Rectangle {
+            for i in count.bar-beats: Rectangle {
                 width: cell;
                 height: cell;
                 border-radius: Theme.corner(2px);
@@ -381,10 +381,10 @@ component TempoArrows inherits VerticalLayout {
 }
 
 // The phrase counter in the 2-Deck header, between the time and the key:
-// the bars to the next phrase and its name in its color, over four squares
-// lit beat by beat (the downbeat white, the others in the playing phrase's
-// color), and the beat number beside them. A fixed width, so the time
-// doesn't move as the names change.
+// the bars to the next phrase and its name in its color, over a square per
+// beat of the bar lit beat by beat (the downbeat white, the others in the
+// playing phrase's color), and the beat number beside them. A fixed width,
+// so the time doesn't move as the names change.
 export component PhraseCounter inherits HorizontalLayout {
     in property <BeatCount> count;
     in property <color> tint;
@@ -414,7 +414,7 @@ export component PhraseCounter inherits HorizontalLayout {
         }
         HorizontalLayout {
             spacing: 3px;
-            for i in 4: Rectangle {
+            for i in count.bar-beats: Rectangle {
                 height: 8px;
                 border-radius: Theme.corner(2px);
                 background: i != count.beat ? Theme.n-3a3a3e : (i == 0 ? Theme.text : lit);

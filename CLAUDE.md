@@ -18,6 +18,7 @@ Run what CI runs, smallest first. Formatting and the crates you touched are quic
 - Only when you changed `crates/app` or `crates/ui`: `cargo clippy -p opendj --all-targets -j1 -- -D warnings`, then `cargo test -p opendj`. They build the Slint UI, about 16.5 GB of memory; never use `cargo clippy --workspace` without `--exclude opendj --exclude opendj-ui`.
 - Web page of the phone remote: `node --test crates/remote/tests/*.test.cjs`.
 - Waveform shader changes: `cargo run --release -p opendj-waveform --example frame_bench`.
+- Waveform visual checks without the app or Slint UI: `WGPU_BACKEND=vulkan cargo run --profile fast -p phrase-bench --example render_waveforms -- OUT_DIR DIR_OR_FILE...` (PNGs plus `index.html`; `OPENDJ_MODELS=~/.cache/opendj/models` uses Beat This! grids).
 - To look at a UI change on a machine without a display or GPU: `SLINT_WGPU_CPU=1 xvfb-run cargo run --profile fast --bin opendj`.
 
 A bug fix starts with a test that fails without the fix, where the code allows one.
