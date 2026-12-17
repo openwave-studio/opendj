@@ -20,6 +20,14 @@ SLINT_LIVE_PREVIEW=1 cargo run --profile fast --bin opendj --features slint/live
 
 Live preview is for layout and look: the interpreted UI runs slower than the compiled one, and a renamed property or callback needs a normal rebuild. Leave the feature out of `Cargo.toml`.
 
+## Planning a feature
+
+Bug fixes, typos and tooling or benchmark tweaks need only an issue. Features and behaviour changes are planned as an OpenSpec change before code is written.
+
+- **The change folder** `openspec/changes/<name>/` holds `proposal.md` (why, the release it is planned for, what changes, what is out of scope), `specs/<capability>/spec.md` (what a DJ sees and hears) and `tasks.md` (numbered checkbox steps). Use the `openspec-propose` skill or copy the shape of an existing change.
+- **List it in `openspec/roadmap.md`** under its release: `scripts/roadmap.py --check` (run in CI) fails if a change folder is missing. Edit the roadmap only to add a change or move it between releases; progress comes from `tasks.md`, which `scripts/roadmap.py` reads.
+- **Work from `tasks.md`**: tick the step in the PR that ships it. When every step is done, archive the change with `openspec archive <name>` so its requirements move to `openspec/specs/`.
+
 ## Pull requests
 
 - **Link the issue.** Every pull request body names the issue it works on:
