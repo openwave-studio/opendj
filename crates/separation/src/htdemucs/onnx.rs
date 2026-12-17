@@ -42,13 +42,10 @@ impl Net {
         if half.len() % 2 != 0 {
             return Err(format!("{}: not fp16 values", weights.display()));
         }
-        let wide: Vec<u8> = half
-            .chunks_exact(2)
-            .flat_map(|b| {
-                half::f16::from_le_bytes([b[0], b[1]])
-                    .to_f32()
-                    .to_le_bytes()
-            })
+        let (pairs, _) = half.as_chunks::<2>();
+        let wide: Vec<u8> = pairs
+            .iter()
+            .flat_map(|b| half::f16::from_le_bytes(*b).to_f32().to_le_bytes())
             .collect();
         let model = ModelOptions::with_all_ops()
             .external_data(EXTERNAL, wide)
