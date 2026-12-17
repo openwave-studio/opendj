@@ -12,6 +12,7 @@ The other models the issue names were looked at and left out for now. BS-RoForme
 
 ## What Changes
 
+- **HTDemucs on the CPU first.** Windows test results on issue #1724 showed burn's CPU back end running HTDemucs at about 0.08x real time, and the same network through an ONNX runtime about 25 times as fast. The CPU path now runs HTDemucs as an ONNX graph on rten (pure Rust, already used for beat detection), with the same stems. SCNet's case below is measured against this, not against burn's CPU back end.
 - **SCNet in openDJ.** SCNet-large runs in `crates/separation` on the same back-ends as HTDemucs (CPU and wgpu). It is converted once from the published checkpoint to safetensors with 8-bit weights that are expanded when it loads. Its stems are checked against the reference implementation's output.
 - **Measured before it ships.** stem-bench times SCNet against HTDemucs and scores both on the same tracks, on Linux CPU, a Mac and a Windows PC with built-in graphics. SCNet ships only if it is clearly faster on CPU at about the same quality.
 - **Stem quality setting.** Settings › Analysis gets **Stem quality**: Auto, Best or Fast. Best is HTDemucs and Fast is SCNet. Auto picks HTDemucs on Macs and on dedicated graphics cards, and SCNet on built-in graphics and CPU only.

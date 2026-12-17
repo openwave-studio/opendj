@@ -8573,6 +8573,8 @@ dependencies = [
  "objc2-foundation 0.3.2",
  "pollster",
  "realfft",
+ "rten",
+ "rten-tensor",
  "safetensors 0.8.0",
  "wgpu 26.0.1",
 ]
