@@ -7781,6 +7781,7 @@
 [SessionDeck1],scale_root
 [SessionDeck1],scale_type
 [SessionDeck1],show_editor
+[SessionDeck1],stay_awake
 [SessionDeck2],arp
 [SessionDeck2],arp_gate
 [SessionDeck2],arp_hold
@@ -7849,6 +7850,7 @@
 [SessionDeck2],scale_root
 [SessionDeck2],scale_type
 [SessionDeck2],show_editor
+[SessionDeck2],stay_awake
 [SessionDeck3],arp
 [SessionDeck3],arp_gate
 [SessionDeck3],arp_hold
@@ -7917,6 +7919,7 @@
 [SessionDeck3],scale_root
 [SessionDeck3],scale_type
 [SessionDeck3],show_editor
+[SessionDeck3],stay_awake
 [SessionDeck4],arp
 [SessionDeck4],arp_gate
 [SessionDeck4],arp_hold
@@ -7985,6 +7988,7 @@
 [SessionDeck4],scale_root
 [SessionDeck4],scale_type
 [SessionDeck4],show_editor
+[SessionDeck4],stay_awake
 [Shoutcast],enabled
 [Shoutcast],status
 [Skin],waveform_height
