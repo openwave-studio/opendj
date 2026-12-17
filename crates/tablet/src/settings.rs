@@ -1,7 +1,8 @@
 //! The tablet's few settings, in `tablet-automix.json` in the app's config
 //! folder (named for the first ones): those the shared Automix keeps (its
 //! mix length, style and Repeat; the desktop's are in its settings file),
-//! where the sound goes, and whether the welcome has been seen.
+//! where the sound goes, the Synth channel's instrument, and whether the
+//! welcome has been seen.
 
 use std::path::PathBuf;
 
@@ -68,6 +69,15 @@ pub fn welcome_done() -> bool {
 
 pub fn set_welcome_done() {
     save(|v| v["welcome_done"] = json!(true));
+}
+
+/// The Synth channel's instrument, by its plugin key; none when off.
+pub fn synth() -> Option<String> {
+    load()["synth"].as_str().map(str::to_string)
+}
+
+pub fn set_synth(key: Option<&str>) {
+    save(|v| v["synth"] = json!(key));
 }
 
 /// Where the sound goes, picked in the AUDIO menu.

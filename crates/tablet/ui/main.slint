@@ -9,6 +9,7 @@ import { Theme } from "../../app/ui/theme.slint";
 import { Controls, ControlFader, SyncButton } from "../../app/ui/controls.slint";
 import { BeatCount, DeckInfo, EffectList, HotcueCell, KeyLockIcon, PadCell, PadEffect, PadFxButton, PadTab, PhraseCounter, StemPad, StemPadSpec, StepperPart } from "../../app/ui/deck.slint";
 import { FxChoice, FxPanel, Segments } from "panels.slint";
+import { SynthPanel } from "synth.slint";
 import { Mixer } from "../../app/ui/mixer.slint";
 import { TabletLibrary } from "library.slint";
 import { ColumnUi, Folder, HealthUi, LibraryEdit, RailOrder, SideRow, SideTabs, TrackRow } from "../../app/ui/library_state.slint";
@@ -1262,8 +1263,12 @@ export component AppWindow inherits Window {
     callback automix-set-repeat(bool);
     callback queue-add(int);
     callback queue-remove(int, int);
-    // The panel under the decks: 0 the library, 1 the effects.
+    // The panel under the decks: 0 the library, 1 the effects, 2 the
+    // Synth channel.
     in-out property <int> panel;
+    // The Synth channel's instruments, and whether plugins can run.
+    in property <[string]> synths;
+    in property <bool> plugins-available;
     // The effects to pick from, in the desktop's list order.
     in property <[FxChoice]> effects;
 
@@ -1441,10 +1446,10 @@ export component AppWindow inherits Window {
                     padding-bottom: 5px;
                     spacing: 10px;
                     Segments {
-                        width: 180px;
+                        width: 260px;
                         height: 38px;
                         font-size: 13px;
-                        choices: ["Library", "FX"];
+                        choices: ["Library", "FX", "Synth"];
                         chosen: root.panel;
                         picked(i) => {
                             root.panel = i;
@@ -1542,6 +1547,12 @@ export component AppWindow inherits Window {
                         width: parent.width;
                         height: parent.height;
                         choices: root.effects;
+                    }
+                    if root.panel == 2: SynthPanel {
+                        width: parent.width;
+                        height: parent.height;
+                        instruments: root.synths;
+                        available: root.plugins-available;
                     }
                 }
             }
