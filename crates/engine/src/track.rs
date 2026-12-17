@@ -713,6 +713,32 @@ impl Track {
         }
     }
 
+    /// How many beats make a bar: the grid's meter, 4 when unknown.
+    pub fn beats_per_bar(&self) -> f64 {
+        if self.grid.is_empty() {
+            crate::beats::DEFAULT_BEATS_PER_BAR
+        } else {
+            self.grid.beats_per_bar()
+        }
+    }
+
+    /// The bar line of the grid at or before `seconds`.
+    pub fn bar_line_before(&self, seconds: f64) -> f64 {
+        if !self.grid.is_empty() {
+            return self.grid.bar_line_before(seconds);
+        }
+        let bar = self.beats_per_bar();
+        let beat = self.beat_at(seconds);
+        self.seconds_at((beat / bar + 1e-6).floor() * bar)
+    }
+
+    /// The beat number of the track's first whole bar: the first bar line at
+    /// or after its start.
+    pub fn first_bar_beat(&self) -> f64 {
+        let bar = self.beats_per_bar();
+        (self.beat_at(0.0) / bar - 1e-6).ceil() * bar
+    }
+
     /// Sets the beat grid, and the main tempo and first beat from it.
     pub fn set_grid(&mut self, grid: BeatGrid) {
         if !grid.is_empty() {
