@@ -4930,6 +4930,7 @@
 [Instrument1],seq_waiting
 [Instrument1],show_editor
 [Instrument1],solo
+[Instrument1],stay_awake
 [Instrument1],tuner
 [Instrument1],tuner_cents
 [Instrument1],tuner_hz
@@ -5611,6 +5612,7 @@
 [Instrument2],seq_waiting
 [Instrument2],show_editor
 [Instrument2],solo
+[Instrument2],stay_awake
 [Instrument2],tuner
 [Instrument2],tuner_cents
 [Instrument2],tuner_hz
@@ -6292,6 +6294,7 @@
 [Instrument3],seq_waiting
 [Instrument3],show_editor
 [Instrument3],solo
+[Instrument3],stay_awake
 [Instrument3],tuner
 [Instrument3],tuner_cents
 [Instrument3],tuner_hz
@@ -6973,6 +6976,7 @@
 [Instrument4],seq_waiting
 [Instrument4],show_editor
 [Instrument4],solo
+[Instrument4],stay_awake
 [Instrument4],tuner
 [Instrument4],tuner_cents
 [Instrument4],tuner_hz
