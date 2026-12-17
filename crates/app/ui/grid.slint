@@ -191,46 +191,45 @@ export component GridDeck inherits Rectangle {
     }
 }
 
-// One channel of a row's mixer: on the outer side the knob mode, GAIN,
-// the filter and the meter; on the inner side HIGH, MID, LOW, the fader
-// and the headphone cue.
+// HIGH, MID and LOW (or the stems or sculpt knobs) over the meter.
+component GridEqColumn inherits VerticalLayout {
+    in property <int> deck;
+    width: 50px;
+    SideKnob { height: 42px; deck: deck; place: 0; size: 29px; caps: true; }
+    SideKnob { height: 42px; deck: deck; place: 1; size: 29px; caps: true; }
+    SideKnob { height: 42px; deck: deck; place: 2; size: 29px; caps: true; }
+    HorizontalLayout {
+        vertical-stretch: 1;
+        alignment: center;
+        padding-top: 6px;
+        padding-bottom: 6px;
+        PillMeter { group: "[Channel" + (deck + 1) + "]"; }
+    }
+}
+
+// One channel of a row's mixer: on the outer side the knob mode, the
+// filter, GAIN, then the fader and the headphone cue under it; on the
+// inner side HIGH, MID, LOW and the meter under them.
 component GridChannel inherits HorizontalLayout {
     in property <int> deck;
     in property <bool> on-right;
     property <string> group: "[Channel" + (deck + 1) + "]";
     spacing: 4px;
-    if on-right: VerticalLayout {
-        width: 50px;
-        SideKnob { height: 44px; deck: deck; place: 0; size: 29px; caps: true; }
-        SideKnob { height: 44px; deck: deck; place: 1; size: 29px; caps: true; }
-        SideKnob { height: 44px; deck: deck; place: 2; size: 29px; caps: true; }
-        HorizontalLayout {
-            vertical-stretch: 1;
-            alignment: center;
-            ControlFader { group: group; key: "volume"; tint: Theme.play-lit; ticks: 5; width: 30px; look: 1; }
-        }
-        HorizontalLayout { height: 20px; alignment: center; CueHeadphones { group: group; tint: Theme.deck-color(deck); } }
-    }
+    if on-right: GridEqColumn { deck: deck; }
     VerticalLayout {
         width: 58px;
-        spacing: 4px;
+        spacing: 2px;
         ModeStack { }
-        Knob { group: group; key: "pregain"; label: "Gain"; size: 26px; look: 4; readout: 1; caps: true; arc-color: Theme.accent; }
-        SideKnob { height: 44px; deck: deck; place: 3; size: 29px; caps: true; cfx-menu-left: on-right; }
-        HorizontalLayout { vertical-stretch: 1; alignment: center; PillMeter { group: group; } }
-    }
-    if !on-right: VerticalLayout {
-        width: 50px;
-        SideKnob { height: 44px; deck: deck; place: 0; size: 29px; caps: true; }
-        SideKnob { height: 44px; deck: deck; place: 1; size: 29px; caps: true; }
-        SideKnob { height: 44px; deck: deck; place: 2; size: 29px; caps: true; }
+        SideKnob { height: 42px; deck: deck; place: 3; size: 27px; caps: true; cfx-menu-left: on-right; }
+        Knob { group: group; key: "pregain"; label: "Gain"; size: 25px; look: 4; readout: 1; caps: true; arc-color: Theme.accent; }
         HorizontalLayout {
             vertical-stretch: 1;
             alignment: center;
-            ControlFader { group: group; key: "volume"; tint: Theme.play-lit; ticks: 5; width: 30px; look: 1; }
+            ControlFader { group: group; key: "volume"; tint: Theme.play-lit; ticks: 5; width: 30px; look: 1; tour-id: group + ",volume"; }
         }
-        HorizontalLayout { height: 20px; alignment: center; CueHeadphones { group: group; tint: Theme.deck-color(deck); } }
+        HorizontalLayout { height: 20px; alignment: center; CueHeadphones { group: group; tint: Theme.deck-color(deck); tour-id: group + ",pfl"; } }
     }
+    if !on-right: GridEqColumn { deck: deck; }
 }
 
 // A row's mixer, as wide as the 2-Deck mixer, so the Beat FX under it
