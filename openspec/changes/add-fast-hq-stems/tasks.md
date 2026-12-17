@@ -3,7 +3,7 @@
 ## 0. HTDemucs on the CPU
 
 - [x] 0.1 HTDemucs's network as an ONNX graph with fp16 weights (`scripts/models/convert_htdemucs_onnx.py --split`), run on the CPU with rten whenever high-quality stems use the CPU, burn's CPU back end as the fallback; about 25 times as fast, the same stems (from Windows test results on issue #1724)
-- [ ] 0.2 Publish `htdemucs.onnx` and `htdemucs.f16` to the `stem-models` release
+- [x] 0.2 Publish `htdemucs.onnx` and `htdemucs.f16` to the `stem-models` release
 
 ## 1. SCNet and the numbers
 
