@@ -378,7 +378,14 @@ impl Decks {
                 let half = (seconds * h.speed.get()).max(VISIBLE_SECONDS) * 1.1;
                 t.grid
                     .sections_in::<GRID_SECTIONS>(play_seconds - half, play_seconds + half)
-                    .map(|s| s.map(|(seconds, bpm, beat)| GridSection { seconds, bpm, beat }))
+                    .map(|s| {
+                        s.map(|(seconds, bpm, beat)| GridSection {
+                            seconds,
+                            bpm,
+                            beats_per_bar: t.beats_per_bar(),
+                            beat,
+                        })
+                    })
             },
             cue: Some(h.cue_point.get()),
             loop_range: h
@@ -1168,6 +1175,7 @@ impl Gpu {
     ) {
         let global = app.global::<BeatCounter>();
         let mode = global.get_mode();
+        let bar_beats = track.map_or(4, |t| t.beats_per_bar().round() as i32);
         let count = match track {
             Some(t) if mode != beat_counter::MODE_OFF => {
                 // The overview's phrases, found even while it hides them.
@@ -1187,6 +1195,7 @@ impl Gpu {
             Some(c) => BeatCount {
                 shown: true,
                 playing,
+                bar_beats,
                 beat: c.beat as i32,
                 bar: c.bar_in_group as i32,
                 last_bar: c.bars_left == 1,
@@ -1301,9 +1310,9 @@ pub(crate) fn phrase_bars(track: &Track, start: f64, end: f64) -> f64 {
     if track.bpm <= 0.0 {
         return 0.0;
     }
-    let bar_one = (track.beat_at(0.0) / 4.0 - 1e-6).ceil() * 4.0;
-    let from = track.beat_at(start).max(bar_one);
-    ((track.beat_at(end) - from) / 4.0).round().max(0.0)
+    let bar_beats = track.beats_per_bar();
+    let from = track.beat_at(start).max(track.first_bar_beat());
+    ((track.beat_at(end) - from) / bar_beats).round().max(0.0)
 }
 
 /// Where a track's grid came from, as the grid menu says it.

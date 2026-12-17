@@ -166,7 +166,7 @@ fn detail(t: Option<&Track>, c: &Hotcue) -> String {
     };
     match c.end {
         Some(end) => {
-            let bars = (t.beat_at(end) - t.beat_at(c.seconds)) / 4.0;
+            let bars = (t.beat_at(end) - t.beat_at(c.seconds)) / t.beats_per_bar();
             let bars = (bars * 4.0).round() / 4.0;
             if bars == 1.0 {
                 "1 bar".into()
@@ -176,7 +176,7 @@ fn detail(t: Option<&Track>, c: &Hotcue) -> String {
         }
         None => {
             let beat = t.beat_at(c.seconds) - crate::beat_counter::first_bar_beat(t);
-            let bar = (beat / 4.0 + 1e-6).floor() as i64 + 1;
+            let bar = (beat / t.beats_per_bar() + 1e-6).floor() as i64 + 1;
             if bar < 1 {
                 "before bar 1".into()
             } else {
@@ -864,7 +864,7 @@ impl Browser {
             }
             // Every 8 bars along the grid.
             let first = t.seconds_at(crate::beat_counter::first_bar_beat(&t));
-            let step = 32.0 * 60.0 / t.bpm;
+            let step = 8.0 * t.beats_per_bar() * 60.0 / t.bpm;
             starts = (0..)
                 .map(|n| first + n as f64 * step)
                 .take_while(|&s| s < duration)
@@ -935,6 +935,27 @@ mod tests {
         t.duration = 0.0;
         t.audio = None;
         assert!(list_marks(&t).is_empty());
+    }
+
+    #[test]
+    fn cue_details_follow_the_meter() {
+        let mut t = (*opendj_engine::sample_library()[0]).clone();
+        t.bpm = 120.0;
+        t.first_beat = 0.0;
+        t.grid = Default::default();
+        t.duration = 600.0;
+        t.set_grid(t.beat_grid().with_beats_per_bar(7.0));
+        let cue = |seconds, end| Hotcue {
+            number: 0,
+            seconds,
+            name: String::new(),
+            end,
+            color: None,
+        };
+        // Bar 3 starts at 2 * 7 beats = 7 s at 120 BPM.
+        assert_eq!(detail(Some(&t), &cue(7.0, None)), "bar 3");
+        // 7 beats from 7 s to 10.5 s is one bar.
+        assert_eq!(detail(Some(&t), &cue(7.0, Some(10.5))), "1 bar");
     }
 
     #[test]

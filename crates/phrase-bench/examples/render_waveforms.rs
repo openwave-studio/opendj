@@ -80,24 +80,25 @@ fn rgba(hex: &str, a: f32) -> String {
 /// The beat number of the track's first whole bar at or after its start, as
 /// the app's `first_bar_beat`.
 fn first_bar_beat(t: &Track) -> f64 {
-    let at_start = if t.grid.is_empty() {
-        if t.bpm <= 0.0 {
-            return 0.0;
-        }
-        -t.first_beat * t.bpm / 60.0
+    if t.bpm <= 0.0 {
+        0.0
     } else {
-        t.grid.beat_at(0.0)
-    };
-    (at_start / 4.0 - 1e-6).ceil() * 4.0
+        t.first_bar_beat()
+    }
 }
 
 fn grid_sections(t: &Track, from: f64, to: f64) -> [Option<GridSection>; GRID_SECTIONS] {
     if t.grid.is_empty() {
         steady_grid(t.bpm, t.first_beat)
     } else {
-        t.grid
-            .sections_in::<GRID_SECTIONS>(from, to)
-            .map(|s| s.map(|(seconds, bpm, beat)| GridSection { seconds, bpm, beat }))
+        t.grid.sections_in::<GRID_SECTIONS>(from, to).map(|s| {
+            s.map(|(seconds, bpm, beat)| GridSection {
+                seconds,
+                bpm,
+                beats_per_bar: t.beats_per_bar(),
+                beat,
+            })
+        })
     }
 }
 
@@ -106,13 +107,14 @@ fn phrase_bars(t: &Track, start: f64, end: f64) -> f64 {
     if t.bpm <= 0.0 {
         return 0.0;
     }
+    let bar = t.beats_per_bar();
     let from = t.beat_at(start).max(first_bar_beat(t));
-    ((t.beat_at(end) - from) / 4.0).round().max(0.0)
+    ((t.beat_at(end) - from) / bar).round().max(0.0)
 }
 
 /// The 1-based track bar of a phrase start.
 fn phrase_bar(t: &Track, start: f64) -> i64 {
-    let bar = ((t.beat_at(start) - first_bar_beat(t)) / 4.0).max(0.0);
+    let bar = ((t.beat_at(start) - first_bar_beat(t)) / t.beats_per_bar()).max(0.0);
     (bar + 1.0).round() as i64
 }
 
@@ -193,6 +195,7 @@ fn audio_files(path: &Path) -> Vec<PathBuf> {
 struct Info {
     name: String,
     bpm: f64,
+    meter: f64,
     first_beat: f64,
     duration: f64,
     phrases: Vec<Phrase>,
@@ -383,6 +386,7 @@ fn main() {
             Info {
                 name,
                 bpm: track.bpm,
+                meter: track.beats_per_bar(),
                 first_beat: track.first_beat,
                 duration: track.duration,
                 phrases: found,
@@ -416,8 +420,9 @@ fn main() {
     for (info, file_slug, play) in &infos {
         html.push_str(&format!("<h2>{}</h2>\n", info.name));
         html.push_str(&format!(
-            "<div class=meta>{:.2} BPM &middot; first beat {:.3} s &middot; {:.1} s &middot; {} bars &middot; {} phrases</div>\n",
+            "<div class=meta>{:.2} BPM &middot; {} beats/bar &middot; first beat {:.3} s &middot; {:.1} s &middot; {} bars &middot; {} phrases</div>\n",
             info.bpm,
+            info.meter as i64,
             info.first_beat,
             info.duration,
             info.bars.iter().sum::<f64>().round() as i64,

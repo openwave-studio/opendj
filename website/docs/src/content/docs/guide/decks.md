@@ -175,11 +175,12 @@ fits, and grow back when the window does. The decks never shrink.
 
 ### Beat counter
 
-Beside the title, four squares light up one beat at a time, so you can see
-where the bar is: the first beat of each bar lights white, the others in the
-deck's color. The thin bars under them fill up through each group of four
-bars, and all four turn lilac in the last bar before a new phrase starts,
-so you know the change is one bar away.
+Beside the title, a row of squares lights up one beat at a time, with one
+square for each beat in the bar (four on most tracks, five or seven on
+odd-meter ones), so you can see where the bar is: the first beat of each bar
+lights white, the others in the deck's color. The thin bars under them fill
+up through each group of four bars, and all four turn lilac in the last bar
+before a new phrase starts, so you know the change is one bar away.
 
 Next to the squares, the count reads **phrase.bar.beat** (for example
 **3.2.1**: phrase 3, bar 2, beat 1), and under it **↓ 6 › DROP** says the
@@ -194,9 +195,10 @@ Choose **Off**, **Beats** (squares only) or **Beats and phrases** under
 
 In **2-Deck** the phrase counter sits in the header, between the time left
 and the key: the bars left to the next phrase and what it is, in its color
-(for example **↓ 10 DROP**), over four squares lit one beat at a time (the
-first beat of each bar white, the others in the color of the phrase playing
-now), with the beat number beside them. With the counter set to Beats, the
+(for example **↓ 10 DROP**), over a square for each beat in the bar lit one
+beat at a time (the first beat of each bar white, the others in the color
+of the phrase playing now), with the beat number beside them. With the
+counter set to Beats, the
 countdown is hidden. The counter shows and hides with the overview's
 phrases (**Show/Hide** on the phrase colors).
 

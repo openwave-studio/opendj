@@ -3400,6 +3400,14 @@ mod phrase_tip_tests {
         assert_eq!(phrase_bars(&t, 0.0, 0.5 + 16.0 * bar), 16.0);
         assert_eq!(phrase_bars(&t, 0.5 + 16.0 * bar, 0.5 + 48.0 * bar), 32.0);
     }
+
+    #[test]
+    fn bars_follow_a_seven_beat_meter() {
+        let mut t = track(120.0, 0.0);
+        t.set_grid(t.beat_grid().with_beats_per_bar(7.0));
+        // Four seven-beat bars at 120 BPM last 14 s.
+        assert_eq!(phrase_bars(&t, 0.0, 14.0), 4.0);
+    }
 }
 
 #[cfg(test)]

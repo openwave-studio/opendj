@@ -150,7 +150,8 @@ pub struct Frame {
     pub visible_seconds: f64,
     pub duration: f64,
     /// The beat number of the track's first bar, numbered 1 on the scrolling
-    /// waveform; a multiple of 4, as bar lines fall every fourth beat from 0.
+    /// waveform; a multiple of the grid's beats per bar, as bar lines fall
+    /// every bar from 0.
     pub first_bar_beat: f64,
     /// The beat grid's sections around the view, earliest first.
     pub grid: [Option<GridSection>; GRID_SECTIONS],
@@ -358,13 +359,25 @@ impl PhraseKind {
 /// tempo and slid each time the play position crossed into a new section.
 pub const GRID_SECTIONS: usize = 64;
 
-/// Where a stretch of steady beats starts, its tempo, and the number of its
-/// first beat (beat 0 is a bar line, then every fourth).
+/// Where a stretch of steady beats starts, its tempo, its meter, and the
+/// number of its first beat (beat 0 is a bar line, then every
+/// `beats_per_bar` beats).
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct GridSection {
     pub seconds: f64,
     pub bpm: f64,
+    /// Beats in a bar (the grid's meter); 4 when unknown.
+    pub beats_per_bar: f64,
     pub beat: f64,
+}
+
+/// A section's meter as whole beats, 4 when unknown or invalid.
+fn meter(beats: f64) -> f64 {
+    if beats.is_finite() && (1.0..=16.0).contains(&beats) && beats.fract().abs() < 1e-6 {
+        beats.round()
+    } else {
+        4.0
+    }
 }
 
 /// A grid at one tempo, with a bar starting at `first_beat`; none for a
@@ -375,6 +388,7 @@ pub fn steady_grid(bpm: f64, first_beat: f64) -> [Option<GridSection>; GRID_SECT
         g[0] = Some(GridSection {
             seconds: first_beat,
             bpm,
+            beats_per_bar: 4.0,
             beat: 0.0,
         });
     }
@@ -411,6 +425,8 @@ struct Params {
     grid_beat: [[f32; 4]; GRID_SECTIONS / 4],
     grid_index: [[f32; 4]; GRID_SECTIONS / 4],
     grid_bar: [[f32; 4]; GRID_SECTIONS / 4],
+    /// Beats in each section's bar (4 when unknown).
+    grid_meter: [[f32; 4]; GRID_SECTIONS / 4],
     /// The text atlas: cell width and height, the digits' advance and
     /// height, in atlas pixels.
     digit: [f32; 4],
@@ -1433,6 +1449,7 @@ impl WaveformView {
             grid_beat: [[0.0; 4]; GRID_SECTIONS / 4],
             grid_index: [[0.0; 4]; GRID_SECTIONS / 4],
             grid_bar: [[0.0; 4]; GRID_SECTIONS / 4],
+            grid_meter: [[0.0; 4]; GRID_SECTIONS / 4],
             digit: renderer.digits.metrics,
             level_offset: track.map_or([[0; 4]; 4], |t| t.level_offset),
             level_len: track.map_or([[0; 4]; 4], |t| t.level_len),
@@ -1554,12 +1571,14 @@ impl WaveformView {
                     break;
                 }
                 let (r, c) = (k / 4, k % 4);
+                let bar = meter(section.beats_per_bar);
                 params.grid_start[r][c] = to_bin(section.seconds);
                 params.grid_beat[r][c] = to_bin(60.0 / section.bpm);
+                params.grid_meter[r][c] = bar as f32;
                 // Only the bar position matters, which keeps the float exact.
-                params.grid_index[r][c] = section.beat.rem_euclid(4.0) as f32;
+                params.grid_index[r][c] = section.beat.rem_euclid(bar) as f32;
                 params.grid_bar[r][c] =
-                    ((section.beat - f.first_bar_beat) / 4.0).floor() as f32 + 1.0;
+                    ((section.beat - f.first_bar_beat) / bar).floor() as f32 + 1.0;
                 params.grid_count = k as u32 + 1;
             }
             params.cue_bin = f.cue.map(to_bin).unwrap_or(-1.0);
@@ -2203,6 +2222,19 @@ fn text_field() -> TextField {
 
 #[cfg(test)]
 mod tests {
+
+    #[test]
+    fn grid_meter_defaults_invalid_values_to_four() {
+        assert_eq!(meter(7.0), 7.0);
+        assert_eq!(meter(1.0), 1.0);
+        assert_eq!(meter(16.0), 16.0);
+        assert_eq!(meter(0.0), 4.0);
+        assert_eq!(meter(-5.0), 4.0);
+        assert_eq!(meter(4.5), 4.0);
+        assert_eq!(meter(17.0), 4.0);
+        assert_eq!(meter(f64::NAN), 4.0);
+        assert_eq!(meter(f64::INFINITY), 4.0);
+    }
 
     #[test]
     fn stem_roles_from_names() {
