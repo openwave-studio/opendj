@@ -82,6 +82,13 @@ These numbers say whether openDJ is good enough to ship. Audio and frame time co
 
 - **Target:** the window draws a frame in 16.7 ms or less (60 Hz) at the 95th percentile, and all its waveforms together take 4 ms or less of that on a machine with a GPU. The app's frame log (every 10 s while playing) shows both: `window drawing` and the waveforms' `drawing`.
 - **Waveform shader changes are timed in CI.** The `waveform-bench` job runs `crates/waveform/examples/frame_bench.rs` (4 decks and 2 close-up decks at 1080p) on lavapipe, a software driver like the one computers without a working GPU fall back to, for main and the pull request, and fails if a layout draws more than 15% slower. Run it yourself with `cargo run --release -p opendj-waveform --example frame_bench`.
+- **Waveform changes can be checked without the app.** `crates/phrase-bench/examples/render_waveforms.rs` draws tracks through the app's waveform shader to PNGs and an `index.html` gallery, with no display or Slint UI build. Use it for visual checks of waveform bars, phrases and markers; pixel checks live in `crates/waveform/tests/render.rs`:
+
+  ```sh
+  WGPU_BACKEND=vulkan cargo run --profile fast -p phrase-bench --example render_waveforms -- OUT_DIR DIR_OR_FILE...
+  ```
+
+  `OPENDJ_MODELS=~/.cache/opendj/models` uses the Beat This! grids when the models are present.
 - Work out per column (or per frame on the CPU) what doesn't change down a column; the fragment shader runs for every pixel.
 
 ## Issues
