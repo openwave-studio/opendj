@@ -29,6 +29,7 @@ openDJ Mobile: one touch app with Tablet and Phone layouts, on iOS/iPadOS and An
 - [x] 2.5 Build with Xcode on a Mac and install on an iPad
 - [ ] 2.6 Play a set with the DDJ-FLX4: sound, headphone cue, browse and load, jogs and pitch
 - [x] 2.7 Pick a folder anywhere (iCloud Drive, USB drives) with security-scoped bookmarks; download iCloud files before loading
+- [ ] 2.8 AUv3 plugins: effects in the FX slots and instruments on their own channel, the plugin's view in a sheet, openDJ's tempo and transport, state kept; RemoteFM1 first (#1783)
 
 ## 3. Android
 
