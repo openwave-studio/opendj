@@ -103,8 +103,12 @@ fn take(c: &ControlHandle) -> f64 {
     v
 }
 
-/// The controller files the app uses, one per line (see `controllers.txt`).
+/// The controller files the app uses, one per line (see `controllers.txt`;
+/// an App Store build, `controllers-store.txt`).
+#[cfg(not(feature = "store"))]
 const CONTROLLER_FILES: &str = include_str!("../controllers.txt");
+#[cfg(feature = "store")]
+const CONTROLLER_FILES: &str = include_str!("../controllers-store.txt");
 
 fn controller_files() -> impl Iterator<Item = &'static str> {
     CONTROLLER_FILES
@@ -760,7 +764,7 @@ fn scan(window: slint::Weak<AppWindow>, state: Rc<RefCell<State>>) {
             let mut s = state.borrow_mut();
             w.set_status(if tracks.is_empty() {
                 if folder::CAN_PICK {
-                    "No tracks here: tap Folder to pick your music, or copy it into openDJ's folder in the Files app"
+                    "No tracks here: in Settings, choose your music folder, or copy music into openDJ's folder in the Files app"
                         .into()
                 } else {
                     "No tracks yet: copy music into the folder, then Rescan".into()
@@ -768,6 +772,10 @@ fn scan(window: slint::Weak<AppWindow>, state: Rc<RefCell<State>>) {
             } else {
                 status_text(cloud.len(), &note)
             });
+            w.set_track_count(tracks.len() as i32);
+            w.set_mac_note(note.strip_prefix("Library from your Mac (").map_or(note.clone(), |n| n.replacen("): ", " · ", 1)).into());
+            w.set_music_folder(folder_name(&s.folder).into());
+            w.set_from_mac(lists.is_some());
             s.tracks = tracks;
             s.cloud = cloud;
             s.lists = lists;
@@ -904,6 +912,10 @@ fn main() -> Result<(), slint::PlatformError> {
         });
     }
     window.set_can_pick_folder(folder::CAN_PICK);
+    window.set_version(env!("CARGO_PKG_VERSION").into());
+    // The welcome until Start playing is pressed once.
+    window.set_welcome(!settings::welcome_done());
+    window.on_welcome_done(settings::set_welcome_done);
     show_audio(&window, channels);
     {
         let (engine, window_weak) = (engine.clone(), window.as_weak());
@@ -1392,7 +1404,9 @@ mod tests {
         );
     }
 
+    // The desktop list (an App Store build has its own, checked above).
     #[test]
+    #[cfg(not(feature = "store"))]
     fn only_the_supported_controllers() {
         let files: Vec<_> = controller_files().collect();
         assert!(files.contains(&"Pioneer-DDJ-FLX4.opendj-mapping"));
@@ -1406,6 +1420,60 @@ mod tests {
     /// The Xone:K2's mapping (format 2) finds its device file where the
     /// app copies the files, as the iPad build bundles them.
     #[test]
+    fn the_store_list_has_no_mixxx_code() {
+        // Each file as the Xcode build picks it for an App Store build.
+        let res = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../res");
+        let source = |f: &str| {
+            if f == "common-controller-scripts.js" {
+                res.join("macos/lite-common-controller-scripts.js")
+            } else if res.join("macos/lite").join(f).is_file() {
+                res.join("macos/lite").join(f)
+            } else {
+                res.join("controllers").join(f)
+            }
+        };
+        let files: Vec<&str> = include_str!("../controllers-store.txt")
+            .lines()
+            .map(str::trim)
+            .filter(|l| !l.is_empty() && !l.starts_with('#'))
+            .collect();
+        assert!(files.contains(&"Pioneer-DDJ-FLX4-Lite.opendj-mapping"));
+        let dir = std::env::temp_dir().join(format!("tablet-store-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        for f in &files {
+            let text = std::fs::read_to_string(source(f)).unwrap();
+            // Mixxx mappings' credits and shared scripts (as Lite's test).
+            for mark in [
+                "Mixxx mapping",
+                "Robert904",
+                "Warker",
+                "nschloe",
+                "jusko",
+                "dj3730",
+                "lodash.mixxx",
+                "midi-components",
+            ] {
+                assert!(!text.contains(mark), "{f} comes from Mixxx code ({mark})");
+            }
+            std::fs::write(dir.join(f), text).unwrap();
+        }
+        let failed: Vec<String> = files
+            .iter()
+            .filter(|f| f.ends_with(".opendj-mapping"))
+            .filter_map(|f| {
+                opendj_controllers::format::OpenDjMapping::read(&dir.join(f))
+                    .err()
+                    .map(|e| format!("{f}: {e:?}"))
+            })
+            .collect();
+        let _ = std::fs::remove_dir_all(&dir);
+        assert!(failed.is_empty(), "{failed:?}");
+    }
+
+    // The desktop list (an App Store build has its own, checked above).
+    #[test]
+    #[cfg(not(feature = "store"))]
     fn every_bundled_mapping_reads_with_its_files() {
         // A version 2 mapping needs its device file, found beside it or
         // among the bundled ones (all of res/controllers/devices, which the

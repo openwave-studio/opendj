@@ -224,7 +224,7 @@ fn lite_ddj_flx4() {
     let dir = lite_folder();
     let reg = ControlRegistry::new();
     let (mut engine, _input) = opendj_engine::engine::Engine::new(&reg, 44_100.0);
-    let mapping = Mapping::load(&dir.join("Pioneer-DDJ-FLX4-Lite.midi.xml")).unwrap();
+    let mapping = Mapping::load(&dir.join("Pioneer-DDJ-FLX4-Lite.opendj-mapping")).unwrap();
     assert_eq!(mapping.name, "Pioneer DDJ-FLX4");
     let mut c = Controller::new("test", mapping, reg.clone()).unwrap();
     std::fs::remove_dir_all(&dir).ok();
@@ -321,7 +321,8 @@ fn lite_ddj_flx4() {
     assert_eq!(get(&reg, "[Master]", "crossfader"), -1.0);
 
     // Every message the mapping takes, pressed and let go: no script errors.
-    let mapping = Mapping::load(&repo().join("res/macos/lite/Pioneer-DDJ-FLX4-Lite.midi.xml"));
+    let mapping =
+        Mapping::load(&repo().join("res/macos/lite/Pioneer-DDJ-FLX4-Lite.opendj-mapping"));
     let mut keys: Vec<(u8, u8)> = mapping.unwrap().inputs.keys().copied().collect();
     keys.sort();
     for (status, number) in keys {
