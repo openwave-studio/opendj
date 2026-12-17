@@ -43,16 +43,12 @@ pub fn start(wake: impl Fn() + Send + Sync + 'static) {
         .spawn(move || {
             let pass = PASS.get().expect("set above");
             for path in receive {
-                let found = vocals::analyse(&path, None, crate::wave_look::show_vocals)
+                let found = vocals::analyse(&path, None, || true)
                     .map_err(|e| eprintln!("vocals {}: {e}", path.display()))
                     .ok()
                     .filter(|l| !l.is_empty())
                     .map(Arc::new);
                 pass.asked.lock().unwrap().remove(&path);
-                // Switched off part way: ask again when it is back on.
-                if found.is_none() && !crate::wave_look::show_vocals() {
-                    continue;
-                }
                 pass.done.lock().unwrap().insert(path, found);
                 wake();
             }

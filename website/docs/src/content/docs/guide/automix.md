@@ -27,9 +27,9 @@ track plays to its end and Automix stops.
 | Length | What happens |
 |---|---|
 | **0 s (gapless)** | No mix: each track plays to its very end and the next starts at once, with the crossfader in the middle. For albums and live recordings. |
-| **12 s**, **15 s**, **30 s** | The mix takes that long, ending where the outgoing track's sound ends. |
-| **16 bars**, **32 bars** | The mix takes that many bars, starting on a bar. The incoming track is synced to the outgoing one when its tempo is within reach of the tempo fader. |
-| **Intro over outro** (Phrases) | The mix starts where the outgoing track's outro starts and brings the next track in from the first bar of its intro, synced, for as long as that intro lasts (8 to 32 bars). The next track's first big change then lands just as the mix ends. A mix point from VirtualDJ or Traktor wins over the phrases openDJ found. Without phrases the mix is 16 bars, and when the tempos are too far apart to sync, 15 seconds; the status line says so. This is the length new installs start with. |
+| **12 s**, **15 s**, **30 s** | The mix takes about that long, ending where the outgoing track's sound ends and starting on a bar. |
+| **16 bars**, **32 bars** | The mix takes that many bars (the grid's meter), starting on a bar. The incoming track is synced to the outgoing one when its tempo is within reach of the tempo fader. |
+| **Intro over outro** (Phrases) | The mix starts where the outgoing track's outro starts and brings the next track in from the first bar of its intro, synced, for 8, 16, 24 or 32 bars: as many whole 8-bar phrases as fit before the outgoing track's sound ends, capped by the incoming intro, at least 8. The mix starts on a phrase change and ends on the outgoing track's phrase grid. Phrases are cut on the track's measured period (or the 8/16-bar fallback when it has none). When vocal levels are known, the plan keeps the two lead vocals apart: an instrumental tail into an instrumental head, then the longest vocal gap, then a cut at a gap, and only then a stem-level duck. A mix point from VirtualDJ or Traktor wins over the phrases openDJ found. Without phrases the mix is 16 bars, and when the tempos are too far apart to sync, 15 seconds; the status line says so. This is the length new installs start with. |
 
 ## Mix style
 
@@ -59,9 +59,7 @@ when.
 ## Good to know
 
 - Automix always mixes between decks 1 and 2, whatever the layout.
-- Tracks mix best once they're analysed: Automix uses the beat grid to start
-  bar-length mixes on a bar, and the waveform to find where a track's sound
-  ends. Tracks are analysed the first time they load, or ahead of time with
-  [Analyze All](music.md#when-tracks-are-analysed).
+- Tracks mix best once they're analysed: Automix uses the beat grid to start every mix on a bar (including the 12 s, 15 s and 30 s lengths and the 15 s tempo-mismatch fallback), cues the incoming track on a bar, and uses the waveform to find where a track's sound ends. Tracks are analysed the first time they load, or ahead of time with [Analyze All](music.md#when-tracks-are-analysed).
+- The Phrases length mixes on the track's phrase changes, the same ones the deck's phrase bar and countdown show. Phrase lengths follow the measured period when the music has one, and bars follow the grid's meter (7 beats in 7/8, say; 4 when unknown).
 - Controller mappings that start Mixxx's Auto DJ, fade now or skip a track
   run Automix.

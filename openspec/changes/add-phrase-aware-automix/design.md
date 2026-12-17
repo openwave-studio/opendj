@@ -2,7 +2,7 @@
 
 ## Where phrases come from
 
-`opendj_engine::phrases::detect(track)` once the waveform is ready, otherwise `phrases::stored(track)` (imported phrases are kept as they are). This is what Quick review's Tab already does (`browser/cues.rs::jump_phrase`). A `Phrase` has `start` and `kind`; a phrase ends where the next one starts, the last one at the track's end.
+`opendj_engine::phrases::detect(track)` once the waveform is ready (its cuts follow the track's measured period and phase), otherwise the phrases stored with the track (imported phrases are kept as they are). This is what Quick review's Tab already does (`browser/cues.rs::jump_phrase`). A `Phrase` has `start` and `kind`; a phrase ends where the next one starts, the last one at the track's end.
 
 Imported automix points are `markers` with `MarkerKind::Automix`: VirtualDJ's `fadeStart` (out) and `realStart` (in), Traktor's FADE OUT and FADE IN (imported with the same names).
 
@@ -19,10 +19,11 @@ Worked out when the next track is cued, and again if the outgoing deck's grid ch
    - an imported `realStart` point;
    - the bar nearest `sound_start` (Automix's current cue point), moved back to bar 1 of the phrase it falls in when that is within 2 bars;
    - none: the current cue point.
-3. **Length** in bars: the bars from the out point to the sound end, capped by the bars of the incoming intro (from the in point to its first phrase change), rounded down to a multiple of 4, clamped to 8-32. The mix runs from the out point for that many bars, so the incoming track's first phrase change lands as it ends; the rest of a longer outro is no longer heard. An imported fade-out point mixes from there to the sound end. Built in `app/src/automix_phrases.rs`; the plan is worked out once per pair of tracks (by address) while the next track waits cued.
+3. **Length** in bars: the bars from the out point to the sound end, capped by the bars of the incoming intro (from the in point to its first phrase change), rounded down to a whole phrase (8 bars), clamped to 8-32. The mix runs from the out point for that many bars, so the incoming track's first phrase change lands as it ends; the rest of a longer outro is no longer heard. An imported fade-out point mixes from there to the sound end. Built in `app/src/automix_phrases.rs`; the plan is worked out once per pair of tracks (by address) while the next track waits cued.
 4. **Beatmatch**: as the 16/32-bar lengths do today (`beat_match`, within the tempo fader range). Without it, the Phrases length falls back to 15 s from the sound end, which is today's behaviour.
+5. **Vocals**: when both tracks' cached vocal levels are available and the ordinary plan overlaps their lead vocals, the plan searches for a mix and incoming cue that keep them apart, ranking an instrumental tail into an instrumental head, then the longest vocal gap even under 8 bars, then a cut at a shared gap, then a stem-level duck. A pair with no overlapping vocals keeps the ordinary plan.
 
-The mix still starts on a bar (`planned_start`). `Mix` gains nothing new beyond the chosen start and end; `spans()` keeps showing it.
+Bars follow the grid's meter (the median beats between downbeats, 4 when unknown): every mix start (including the 12 s, 15 s and 30 s lengths and the fallbacks) and every incoming cue lands on a bar. The mix still starts on a bar (`planned_start`). `Mix` gains nothing new beyond the chosen start and end; `spans()` keeps showing it.
 
 ## Bass swap on a phrase
 

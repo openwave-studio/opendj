@@ -185,7 +185,8 @@ Next to the squares, the count reads **phrase.bar.beat** (for example
 **3.2.1**: phrase 3, bar 2, beat 1), and under it **↓ 6 › DROP** says the
 next phrase, a drop, starts in 6 bars. The phrases come from the track's
 [phrase analysis](music.md#phrases); a track without phrases is counted in phrases of
-eight bars from its first bar. If beat 1 doesn't land on the downbeat, the
+eight bars from its first bar. Automix's Phrases length mixes on these same
+phrase changes. If beat 1 doesn't land on the downbeat, the
 beat grid is off: click the pencil on the waveform and choose **Set Downbeat** on a
 downbeat (see [Beat grids](music.md)).
 
