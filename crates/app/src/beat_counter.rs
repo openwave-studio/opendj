@@ -3,10 +3,10 @@
 //! DJ can see the downbeat and the next phrase change coming, as
 //! VirtualDJ's beat squares and Traktor's phrase counter show.
 //!
-//! Bars are counted on the grid the waveform draws (a bar line every
-//! fourth beat from beat 0, the first at [`first_bar_beat`]). Phrases come
-//! from the phrase analysis; a track without phrases counts in phrases of
-//! eight bars from its first bar.
+//! Bars are counted on the grid the waveform draws (a bar line every bar of
+//! the grid's meter from beat 0, the first at [`first_bar_beat`]). Phrases
+//! come from the phrase analysis; a track without phrases counts in phrases
+//! of eight bars from its first bar.
 
 use opendj_engine::{phrases, Track};
 use opendj_waveform::PhraseKind;
@@ -21,7 +21,8 @@ pub const MODE_PHRASES: i32 = 2;
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct Count {
-    /// The beat in the bar, 0 to 3 (0 is the downbeat).
+    /// The beat in the bar, 0 to the grid's beats per bar minus 1 (0 is the
+    /// downbeat).
     pub beat: i64,
     /// The bar in its group of four, 0 to 3, counted from the phrase's
     /// start so the strip fills up to each phrase change.
@@ -163,19 +164,12 @@ pub fn bar_blocks(
 }
 
 /// The beat number of the track's first bar: the first bar line at or
-/// after its start, on the grid the waveform draws (bar lines every fourth
-/// beat from beat 0).
+/// after its start, on the grid the waveform draws.
 pub fn first_bar_beat(t: &Track) -> f64 {
-    let at_start = if t.grid.is_empty() {
-        if t.bpm <= 0.0 {
-            return 0.0;
-        }
-        -t.first_beat * t.bpm / 60.0
-    } else {
-        t.grid.beat_at(0.0)
-    };
-    // A hair of tolerance so a bar right at the start is bar 1.
-    (at_start / 4.0 - 1e-6).ceil() * 4.0
+    if t.bpm <= 0.0 {
+        return 0.0;
+    }
+    t.first_bar_beat()
 }
 
 /// Where `seconds` falls in `t`'s bars and phrases; `None` without a tempo.
@@ -188,9 +182,10 @@ pub fn count(t: &Track, seconds: f64, phrases: &[(f64, PhraseKind)]) -> Option<C
     // A hair ahead, so a position read exactly on a beat counts as that beat.
     let beat = t.beat_at(seconds) + 1e-6;
     let first = first_bar_beat(t);
-    let beat_in_bar = (beat.floor() as i64).rem_euclid(4);
-    let bar = ((beat - first) / 4.0).floor() as i64;
-    let bar_of = |s: f64| ((t.beat_at(s) - first) / 4.0).round() as i64;
+    let bar_beats = t.beats_per_bar();
+    let beat_in_bar = (beat.floor() as i64).rem_euclid(bar_beats.round() as i64);
+    let bar = ((beat - first) / bar_beats).floor() as i64;
+    let bar_of = |s: f64| ((t.beat_at(s) - first) / bar_beats).round() as i64;
     // The phrase holding this bar, its first bar and the next phrase.
     let (index, start, next) = match phrases.iter().rposition(|(s, _)| bar_of(*s) <= bar) {
         Some(i) => {

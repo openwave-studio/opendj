@@ -1,7 +1,7 @@
 ## ADDED Requirements
 
 ### Requirement: Phrases length
-Automix SHALL offer a Phrases length after 32 bars, shown as "Intro over outro", the default for new installs. With it, the mix SHALL start on a phrase change of the outgoing track (an imported fade-out point, else the start of its outro at least 8 bars before its sound end, else the last phrase start 8 to 32 bars before its sound end) and bring the incoming track in from its in point (an imported start point, else bar 1 of the phrase its sound starts in), beatmatched. The mix SHALL start at the out point and last the bars from there to the sound end, capped by the incoming intro (from the in point to its next phrase change), rounded down to a multiple of 4 and kept within 8 to 32 bars; an imported fade-out point mixes from there to the sound end.
+Automix SHALL offer a Phrases length after 32 bars, shown as "Intro over outro", the default for new installs. With it, the mix SHALL start on a phrase change of the outgoing track (an imported fade-out point, else the start of its outro at least 8 bars before its sound end, else the last phrase start 8 to 32 bars before its sound end) and bring the incoming track in from its in point (an imported start point, else bar 1 of the phrase its sound starts in), beatmatched. The mix SHALL start at the out point and last the bars from there to the sound end, capped by the incoming intro (from the in point to its next phrase change), rounded down to a whole phrase (8 bars) and kept within 8 to 32 bars; an imported fade-out point mixes from there to the sound end. When the tracks' cached vocal levels are available, the plan SHALL avoid any second where both tracks' lead vocals sound together, ranking an instrumental tail into an instrumental head, then the longest vocal gap even under 8 bars, then a cut at a shared gap, and marking a stem-level duck only when no vocal-free point exists; a pair with no overlapping vocals keeps the ordinary plan.
 
 #### Scenario: Intro over outro
 - **WHEN** the length is Phrases, the outgoing track has a 16-bar outro and the incoming track a 16-bar intro
@@ -16,7 +16,7 @@ Automix SHALL offer a Phrases length after 32 bars, shown as "Intro over outro",
 - **THEN** the mix starts at the fadeStart point
 
 ### Requirement: Phrases fallback
-When the outgoing track has no usable phrase or automix point, the Phrases length SHALL mix 16 bars; when the tempos can't be matched within the tempo fader range, it SHALL mix 15 s. The status line SHALL say which.
+When the outgoing track has no usable phrase or automix point, the Phrases length SHALL mix 16 bars; when the tempos can't be matched within the tempo fader range, it SHALL mix 15 s. The status line SHALL say which. Every mix start and every incoming cue SHALL land on a bar of its track's grid, whatever the length or fallback; bar length SHALL follow the grid's meter (the median beats between downbeats, 4 when unknown), and phrase cuts SHALL use the track's measured period when one stands out and the 8/16-bar prior otherwise.
 
 #### Scenario: Tempo out of reach
 - **WHEN** the length is Phrases and the incoming track is 30 % faster than the outgoing one can be matched

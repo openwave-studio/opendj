@@ -34,6 +34,7 @@ pub mod drone;
 pub mod dsp;
 mod effects;
 pub mod engine;
+pub mod fixtures;
 pub mod gridfit;
 pub mod groove;
 pub mod groove_dice;

@@ -1267,9 +1267,10 @@ pub(crate) fn phrase_bars(track: &Track, start: f64, end: f64) -> f64 {
     if track.bpm <= 0.0 {
         return 0.0;
     }
-    let bar_one = (track.beat_at(0.0) / 4.0 - 1e-6).ceil() * 4.0;
+    let bar_beats = track.beats_per_bar();
+    let bar_one = (track.beat_at(0.0) / bar_beats - 1e-6).ceil() * bar_beats;
     let from = track.beat_at(start).max(bar_one);
-    ((track.beat_at(end) - from) / 4.0).round().max(0.0)
+    ((track.beat_at(end) - from) / bar_beats).round().max(0.0)
 }
 
 /// Where a track's grid came from, as the grid menu says it.
