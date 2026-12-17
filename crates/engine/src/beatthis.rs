@@ -240,6 +240,14 @@ fn measure(
     ) {
         let grid = &fitted.grid;
         if let Some((meter, phase)) = infer_audio_meter(audio, waveform, grid) {
+            let Some(meter) = usable_audio_meter(beats, downbeats, raw_bpm, meter) else {
+                return Measured {
+                    downbeats: cleaned,
+                    raw_downbeats: downbeats.to_vec(),
+                    meter: 4.0,
+                    phase_time: None,
+                };
+            };
             let first = grid.beat_at(0.0).ceil() as i64;
             let phase_index = first + (phase as i64 - first).rem_euclid(meter as i64);
             return Measured {
@@ -255,6 +263,44 @@ fn measure(
         downbeats: cleaned,
         raw_downbeats: downbeats.to_vec(),
         phase_time: None,
+    }
+}
+
+/// The most common whole-beat gap between cleaned downbeats, even when it is
+/// not trusted enough to set the meter outright; None when no gap holds at
+/// least half the spans. A 4 from this is enough to overrule a doubled or
+/// wrong audio meter (8/9 on a four-beat track).
+fn downbeat_gap_meter(beats: &[f64], downbeats: &[f64], bpm: f64) -> Option<f64> {
+    if bpm <= 0.0 || beats.len() < 2 || downbeats.len() < 2 {
+        return None;
+    }
+    let period = 60.0 / median_tempo(beats);
+    let cleaned = clean_downbeats(beats, downbeats, 60.0 / period);
+    let mut spans: Vec<i64> = cleaned
+        .windows(2)
+        .filter_map(|w| {
+            let n = ((w[1] - w[0]) / period).round() as i64;
+            (2..=16).contains(&n).then_some(n)
+        })
+        .collect();
+    if spans.is_empty() {
+        return None;
+    }
+    spans.sort_unstable();
+    let median = spans[spans.len() / 2];
+    let same = spans.iter().filter(|&&n| n == median).count() as f64;
+    (same / spans.len() as f64 >= 0.5).then_some(median as f64)
+}
+
+/// Keeps the audio meter unless it is an implausible 8 or higher while most
+/// clean downbeats sit four beats apart: a doubled four-beat bar or a meter
+/// read against the wrong grid tempo defaults back to four.
+fn usable_audio_meter(beats: &[f64], downbeats: &[f64], bpm: f64, meter: usize) -> Option<usize> {
+    let gap = downbeat_gap_meter(beats, downbeats, bpm);
+    if meter > 7 && matches!(gap, Some(2.0 | 4.0)) {
+        None
+    } else {
+        Some(meter)
     }
 }
 
@@ -465,7 +511,11 @@ fn fit_beats(
     range: (f64, f64),
     meter: f64,
 ) -> (Vec<f64>, f64, f64) {
-    let raw_bpm = tempo(&beats);
+    let raw_bpm = if (meter - 4.0).abs() < 1e-6 {
+        median_tempo(&beats)
+    } else {
+        tempo(&beats)
+    };
     if raw_bpm <= 0.0 {
         return (beats, raw_bpm, meter);
     }
@@ -537,6 +587,16 @@ fn tempo(beats: &[f64]) -> f64 {
         return 0.0;
     }
     let mid = gaps.len() * 2 / 5;
+    60.0 / *gaps.select_nth_unstable_by(mid, f64::total_cmp).1
+}
+
+/// The tempo of `beats` from their median gap, as the grid fit uses.
+fn median_tempo(beats: &[f64]) -> f64 {
+    let mut gaps: Vec<f64> = beats.windows(2).map(|w| w[1] - w[0]).collect();
+    if gaps.is_empty() {
+        return 0.0;
+    }
+    let mid = gaps.len() / 2;
     60.0 / *gaps.select_nth_unstable_by(mid, f64::total_cmp).1
 }
 
@@ -629,6 +689,44 @@ mod tests {
     fn grid_beat(fixture: &fixtures::Fixture) -> (f64, f64) {
         let bar = fixture.meter as f64 * 60.0 / fixture.bpm;
         (bar, 60.0 / fixture.bpm)
+    }
+
+    #[test]
+    fn split_four_beat_downbeats_overrule_doubled_or_wrong_audio_meters() {
+        let period = 0.5;
+        let beats: Vec<f64> = (0..128).map(|k| k as f64 * period).collect();
+        let bpm = 60.0 / period;
+        // Like a four-beat track whose tracker also marks beat 3 on some bars:
+        // four still leads, but not enough to pass the trust threshold.
+        let mut downbeats = Vec::new();
+        for bar in 0..16 {
+            let at = bar as f64 * 4.0 * period;
+            downbeats.push(at);
+            if bar % 4 == 0 && bar < 15 {
+                downbeats.push(at + 2.0 * period);
+            }
+        }
+        let cleaned = clean_downbeats(&beats, &downbeats, bpm);
+        assert_eq!(trusted_meter(&beats, &downbeats, &cleaned, bpm), None);
+        assert_eq!(downbeat_gap_meter(&beats, &downbeats, bpm), Some(4.0));
+        // A doubled four-beat bar or a wrong-tempo nine falls back to four;
+        // a genuine odd meter is kept.
+        assert_eq!(usable_audio_meter(&beats, &downbeats, bpm, 8), None);
+        assert_eq!(usable_audio_meter(&beats, &downbeats, bpm, 9), None);
+        assert_eq!(usable_audio_meter(&beats, &downbeats, bpm, 7), Some(7));
+        assert_eq!(usable_audio_meter(&beats, &downbeats, bpm, 5), Some(5));
+        // Dense half-bar downbeats (2-beat gaps) are likewise a four-beat
+        // track with split detections, not an eight-beat meter.
+        let mut half = Vec::new();
+        for bar in 0..16 {
+            let at = bar as f64 * 4.0 * period;
+            half.push(at);
+            if bar < 8 {
+                half.push(at + 2.0 * period);
+            }
+        }
+        assert_eq!(downbeat_gap_meter(&beats, &half, bpm), Some(2.0));
+        assert_eq!(usable_audio_meter(&beats, &half, bpm, 8), None);
     }
 
     #[test]
