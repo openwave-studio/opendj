@@ -15,6 +15,7 @@ With four decks playing at once, every deck needs its own scrolling waveform bes
 - A foot row: PLAY, CUE, IN, OUT, ‹ length ›, Instrumental | Acapella, four hot cues and SYNC under the tempo column.
 - A mixer for each row between its two decks, 254 px wide like the 2-Deck mixer: per channel the knob mode, GAIN, FILTER and the meter on the outer side, HIGH, MID, LOW, the fader and the headphone cue on the inner side.
 - A 32 px bar between the rows with the crossfader and the decks on each side as chips at its ends; its right-click menu sets each deck's side.
+- An empty deck shows an outlined cover, "Empty / No track loaded" and an outlined drop area in place of the waveforms; its foot row dims while the number, tempo and SYNC stay.
 - The FX bar keeps the 2-Deck widths with a header line over FX 1, Beat FX and FX 2.
 
 ## Capabilities
@@ -30,5 +31,4 @@ None.
 ## Out of Scope
 
 - Phrase bars on the overviews as a Grid-only option (the overviews follow the app's phrase setting).
-- A drawn empty-deck state (dashed cover and drop area).
 - Instrument, Groove Box and Session track faces on grid decks (they show the track view).
