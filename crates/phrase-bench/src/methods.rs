@@ -349,8 +349,11 @@ pub fn scluster(f: &BarFeatures, k: usize, snap: bool) -> Vec<Phrase> {
 /// The named methods, each from a track's bar features to its phrases.
 pub type Method = (&'static str, Box<dyn Fn(&BarFeatures) -> Vec<Phrase>>);
 
-pub fn all() -> Vec<Method> {
-    let current = |p: Params| move |f: &BarFeatures| detect_bars(f, &p);
+pub fn all(phase: Option<usize>) -> Vec<Method> {
+    let current = |p: Params| {
+        let p = Params { phase, ..p };
+        move |f: &BarFeatures| detect_bars(f, &p)
+    };
     vec![
         ("current", Box::new(current(Params::default()))),
         (
@@ -362,10 +365,16 @@ pub fn all() -> Vec<Method> {
         ),
         (
             "current-no-chroma",
-            Box::new(|f: &BarFeatures| {
+            Box::new(move |f: &BarFeatures| {
                 let mut g = f.clone();
                 g.chroma = None;
-                detect_bars(&g, &Params::default())
+                detect_bars(
+                    &g,
+                    &Params {
+                        phase,
+                        ..Params::default()
+                    },
+                )
             }),
         ),
         ("fixed-16", Box::new(|f: &BarFeatures| fixed(f, 16))),

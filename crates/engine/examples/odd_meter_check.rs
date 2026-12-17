@@ -1,6 +1,6 @@
-//! Reports what the meter, beat-grid and bar measurement infer for audio
-//! files and the synthetic odd-meter fixtures, for the odd-meter
-//! ground-truth checks:
+//! Reports what the meter, beat-grid and phrase analysis infer for audio
+//! files and the synthetic odd-meter fixtures, for the odd-meter ground-truth
+//! checks:
 //! `cargo run --release -p opendj-engine --example odd_meter_check -- [--fixtures] [FILE[=EXPECTED_METER]...]`
 //! (Beat This! models from `OPENDJ_MODELS`, as in the app).
 //!
@@ -9,9 +9,8 @@
 //! distance from it, the downbeat phase counts across the inferred bar and
 //! the share on its busiest beat, how many downbeats there are per beat,
 //! near-identical duplicate downbeats, whether the grid is unsure, and the
-//! number of whole bars the measured meter gives. Files are named by their
-//! file stem only; tags, titles and IDs are not read, so neutral symlinks
-//! keep a check anonymous.
+//! measured phrase period. Files are named by their file stem only; tags,
+//! titles and IDs are not read, so neutral symlinks keep a check anonymous.
 
 use std::path::Path;
 use std::sync::Arc;
@@ -91,7 +90,7 @@ fn report(label: &str, expected: Option<usize>, audio: &Audio) {
         info: Default::default(),
     };
     t.set_grid(a.grid);
-    let bars = phrases::bar_features(&t).map_or(0, |f| f.starts.len());
+    let period = phrases::bar_features(&t).and_then(|f| phrases::phrase_period(&f));
     let phase = d
         .downbeat_phase
         .iter()
@@ -101,7 +100,7 @@ fn report(label: &str, expected: Option<usize>, audio: &Audio) {
     println!(
         "{label}  expected={}  inferred={:.0} beats/bar  on-grid={:.0}%  beat-offset={:.0} ms  \
          downbeat-phase=[{phase}] on beats 1..{:.0} ({:.0}% on one)  downbeats/beat={:.0}%  \
-         duplicates={}  unsure={}  bars={bars}",
+         duplicates={}  unsure={}  phrase-period={}",
         expected.map_or_else(|| "-".to_string(), |m| m.to_string()),
         d.beats_per_bar,
         100.0 * d.on_grid,
@@ -111,5 +110,9 @@ fn report(label: &str, expected: Option<usize>, audio: &Audio) {
         100.0 * d.downbeats_per_beat,
         d.duplicate_downbeats,
         a.grid_unsure,
+        period.map_or_else(
+            || "none (8/16 fallback)".to_string(),
+            |p| format!("{p} bars")
+        ),
     );
 }
