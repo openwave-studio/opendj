@@ -191,7 +191,8 @@ export component GridDeck inherits Rectangle {
     }
 }
 
-// HIGH, MID and LOW (or the stems or sculpt knobs) over the meter.
+// HIGH, MID and LOW (or the stems or sculpt knobs) over the meter, the
+// headphone cue under it.
 component GridEqColumn inherits VerticalLayout {
     in property <int> deck;
     width: 50px;
@@ -205,11 +206,12 @@ component GridEqColumn inherits VerticalLayout {
         padding-bottom: 6px;
         PillMeter { group: "[Channel" + (deck + 1) + "]"; }
     }
+    HorizontalLayout { height: 20px; alignment: center; CueHeadphones { group: "[Channel" + (deck + 1) + "]"; tint: Theme.deck-color(deck); tour-id: "[Channel" + (deck + 1) + "],pfl"; } }
 }
 
 // One channel of a row's mixer: on the outer side the knob mode, the
-// filter, GAIN, then the fader and the headphone cue under it; on the
-// inner side HIGH, MID, LOW and the meter under them.
+// filter, GAIN, then the fader to the foot; on the inner side HIGH, MID,
+// LOW, the meter and the headphone cue.
 component GridChannel inherits HorizontalLayout {
     in property <int> deck;
     in property <bool> on-right;
@@ -227,7 +229,6 @@ component GridChannel inherits HorizontalLayout {
             alignment: center;
             ControlFader { group: group; key: "volume"; tint: Theme.play-lit; ticks: 5; width: 30px; look: 1; tour-id: group + ",volume"; }
         }
-        HorizontalLayout { height: 20px; alignment: center; CueHeadphones { group: group; tint: Theme.deck-color(deck); tour-id: group + ",pfl"; } }
     }
     if !on-right: GridEqColumn { deck: deck; }
 }
