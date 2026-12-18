@@ -528,6 +528,7 @@ impl Gpu {
         decks: &Decks,
         wave_scale: f32,
         scale: f32,
+        encoder: &mut wgpu::CommandEncoder,
     ) {
         let gpu = match &self.live_tracks[d] {
             Some(g) if g.rewrite(&self.queue, &w.levels) => g.clone(),
@@ -578,15 +579,23 @@ impl Gpu {
         };
         self.scrolling[d].set_lanes(w.lanes);
         self.scrolling[d].set_track(&self.device, &self.renderer, Some(&gpu));
-        self.scrolling[d].render(
+        self.scrolling[d].encode_render(
             &self.device,
             &self.queue,
             &self.renderer,
             Some(&frame),
             wave_scale,
+            encoder,
         );
         self.overview[d].set_track(&self.device, &self.renderer, None);
-        self.overview[d].render(&self.device, &self.queue, &self.renderer, None, scale);
+        self.overview[d].encode_render(
+            &self.device,
+            &self.queue,
+            &self.renderer,
+            None,
+            scale,
+            encoder,
+        );
         self.moving = true;
     }
 
@@ -714,6 +723,11 @@ impl Gpu {
             .clone()
             .find(|&d| decks.0[d].sync_leader.get() > 0.0)
             .or_else(|| playing.clone().next());
+        let mut encoder = self
+            .device
+            .create_command_encoder(&wgpu::CommandEncoderDescriptor {
+                label: Some("deck waveforms"),
+            });
         for (d, track) in tracks.iter().enumerate() {
             changed |= self.scrolling[d].resize(&self.device, ww, wh);
             changed |= self.overview[d].resize(&self.device, ow, oh);
@@ -950,7 +964,17 @@ impl Gpu {
                 self.samples[d] = None;
                 self.scrolling[d].set_samples(None);
                 let leader = leader.map(|l| (l, clocks[l].0));
-                self.draw_live(d, w, leader, show_flags, tracks, decks, wave_scale, scale);
+                self.draw_live(
+                    d,
+                    w,
+                    leader,
+                    show_flags,
+                    tracks,
+                    decks,
+                    wave_scale,
+                    scale,
+                    &mut encoder,
+                );
                 continue;
             }
             // The overview's phrase bar, or the scrolling waveform's flags.
@@ -994,9 +1018,17 @@ impl Gpu {
                 (&mut self.overview[d], overview_frame.as_ref(), scale),
             ] {
                 view.set_track(&self.device, &self.renderer, gpu_track.as_ref());
-                view.render(&self.device, &self.queue, &self.renderer, frame, scale);
+                view.encode_render(
+                    &self.device,
+                    &self.queue,
+                    &self.renderer,
+                    frame,
+                    scale,
+                    &mut encoder,
+                );
             }
         }
+        self.queue.submit(Some(encoder.finish()));
         if changed {
             let img = |v: &WaveformView| {
                 slint::Image::try_from(v.texture()).expect("import waveform texture")
