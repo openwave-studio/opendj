@@ -1,6 +1,6 @@
 [package]
 name = "phrase-bench"
-description = "Scores openDJ's phrase detection against phrases imported from rekordbox"
+description = "Scores openDJ's phrase detection against reference phrases (rekordbox, sidecars, Raveform)"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -9,3 +9,4 @@ publish = false
 [dependencies]
 opendj-engine = { path = "../engine" }
 opendj-library = { path = "../library" }
+serde_json = "1"

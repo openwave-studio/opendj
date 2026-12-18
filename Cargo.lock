@@ -8977,6 +8977,7 @@ version = "0.9.9-dev"
 dependencies = [
  "opendj-engine",
  "opendj-library",
+ "serde_json",
 ]
 
 [[package]]

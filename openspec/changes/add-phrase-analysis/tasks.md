@@ -7,6 +7,7 @@
 - [x] 1.1c Repeated sections: a chorus coming back, and Verse for song verses (new kind, gold #C9A94E)
 - [x] 1.2 Dynamic-programming segmentation with an 8/16-bar length prior (8-32 bars); labels; cuts snap to bass entries; outro only after the last strong section
 - [x] 1.2b Energy 1-10 per phrase
+- [x] 1.2c Phrase period measured from boundary events (at least three on one phase, harmonics prefer the shorter period); 8/16-bar prior kept when no period stands out
 - [x] 1.3a Unit tests on `synth.rs` tracks and made-up bar levels and chords
 - [x] 1.3b `phrase-bench`: scores detection against phrases imported from rekordbox (boundaries, intro end, outro start, labels, with and without chroma)
 - [ ] 1.3c Run `phrase-bench` on the owner's Mac and tune the weights from it
