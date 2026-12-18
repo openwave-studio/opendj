@@ -184,6 +184,7 @@ impl Browser {
             } else {
                 Default::default()
             },
+            place: self.places.get(t.id),
             ..if ids.contains(&columns::PROBLEM) || ids.contains(&columns::FIX) {
                 let (problem, fix) = self.health_cells(t);
                 columns::PrepFacts {
