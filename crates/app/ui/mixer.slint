@@ -3,6 +3,7 @@
 // faders in the middle with the main meter between them, crossfader below.
 // Dark knobs with white pointers, ticked faders.
 import { SkinPicture } from "skin_picture.slint";
+import { FourCrossfader } from "four_crossfader.slint";
 import { LayoutStyle } from "layout_bands.slint";
 import { FieldInput } from "line_edit.slint";
 import { Theme, EdgeLine, CloseIcon } from "theme.slint";
@@ -847,7 +848,7 @@ export component ModeIcon inherits Rectangle {
 // The knob mode over the middle of the 2-Deck mixer: a dark pill naming
 // the mode in caps; a press drops a list of EQ, STEMS and SCULPT, each with
 // its icon, straight down from the pill, a check on the current one.
-component ModeStack inherits Rectangle {
+export component ModeStack inherits Rectangle {
     width: 58px;
     height: 22px;
     // Plain text, no pill, in the knob labels' grey; white under the
@@ -952,11 +953,12 @@ component Channel inherits VerticalLayout {
 // headphone cues, with the same gap above, between and below them.
 component SideColumn inherits VerticalLayout {
     in property <int> deck;
-    width: 48px;
-    alignment: space-evenly;
     // The crossfader row (28 px) and the gap above it (4 px), less the
     // 12 px the column reaches into it.
-    padding-bottom: 20px;
+    in property <length> foot: 20px;
+    width: 48px;
+    alignment: space-evenly;
+    padding-bottom: foot;
     for place in LayoutStyle.mixer-knobs: SideKnob { deck: deck; place: place; caps: true; size: 34px; }
 }
 
@@ -1030,13 +1032,16 @@ export component ExternalMixer inherits Rectangle {
 }
 
 export component Mixer inherits Rectangle {
+    // 4-Deck Compact: the crossfader with the decks on each side as chips
+    // at its ends, its menu offering the mixer choice.
+    in property <bool> four-chips: false;
     // A near-solid plate over a skin's picture.
     background: SkinPicture.plate;
     border-width: SkinPicture.plate-edge-width;
     border-color: SkinPicture.plate-edge;
     // The Beat FX under it in the FX bar matches this width.
     width: 254px;
-    HorizontalLayout {
+    if !four-chips: HorizontalLayout {
         padding: 8px;
         SideColumn { deck: 0; }
         VerticalLayout {
@@ -1051,5 +1056,18 @@ export component Mixer inherits Rectangle {
             }
         }
         SideColumn { deck: 1; }
+    }
+    // 4-Deck Compact: the crossfader the mixer's full width, under the
+    // knobs, with room for the deck chips at its ends.
+    if four-chips: VerticalLayout {
+        padding: 8px;
+        spacing: 4px;
+        HorizontalLayout {
+            vertical-stretch: 1;
+            SideColumn { deck: 0; foot: 0px; }
+            ChannelGrid { horizontal-stretch: 1; }
+            SideColumn { deck: 1; foot: 0px; }
+        }
+        FourCrossfader { height: 28px; mixer-choice: true; }
     }
 }
