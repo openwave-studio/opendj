@@ -17,6 +17,7 @@ import { MapMark } from "mapmark.slint";
 import { FxDisplay } from "plugin_display.slint";
 import { ArcKnob, BandIcon, ListRow, PillCaret, PowerButton, StepperPill, TitledList } from "pills.slint";
 import { Icons } from "icons.slint";
+import { TrailsButton } from "fx_trails.slint";
 
 // ‹ 1/8 › in a stepper pill: an effect's length, halved and doubled from
 // 1/16 to 4 beats. On the sweeps (`signed`) a click on the length turns
@@ -615,6 +616,8 @@ component FxCell inherits Rectangle {
     in property <int> unit;
     in property <int> slot;
     in property <color> tint;
+    // The cell nearest the mixer carries the unit's Trails switch.
+    in property <bool> trails;
     property <string> fx: "[EffectRack1_EffectUnit" + (unit + 1) + "_Effect" + (slot + 1) + "]";
     // A near-solid plate over a skin's picture.
     background: SkinPicture.plate;
@@ -636,6 +639,7 @@ component FxCell inherits Rectangle {
             spacing: 8px;
             VerticalLayout { alignment: center; FxPower { fx: root.fx; } }
             VerticalLayout { alignment: center; NamePill { fx: root.fx; title: "Deck " + (root.unit + 1) + " · FX " + (root.slot + 1); tint: root.tint; } }
+            if root.trails: VerticalLayout { alignment: center; TrailsButton { unit: root.unit; } }
         }
         FxControls { height: 31px; fx: fx; tint: tint; switches: true; }
     }
@@ -825,7 +829,7 @@ export component FxBar inherits Rectangle {
             horizontal-stretch: 1;
             min-width: 400px;
             preferred-width: 400px;
-            for i in 3: FxCell { unit: 0; slot: i; tint: Theme.accent; }
+            for i in 3: FxCell { unit: 0; slot: i; tint: Theme.accent; trails: i == 2; }
         }
         BeatFxSection { tab: root.under-mixer; }
         HorizontalLayout {
@@ -833,7 +837,7 @@ export component FxBar inherits Rectangle {
             horizontal-stretch: 1;
             min-width: 400px;
             preferred-width: 400px;
-            for i in 3: FxCell { unit: 1; slot: i; tint: Theme.accent; }
+            for i in 3: FxCell { unit: 1; slot: i; tint: Theme.accent; trails: i == 0; }
         }
     }
     if four: HorizontalLayout {

@@ -112,6 +112,24 @@ Both cuts touch only the repeats: the track itself plays on untouched.
 Controllers reach them as `button_parameter1` to `button_parameter3` of the
 effect slot.
 
+## Trails
+
+Each deck's effects normally sit before the channel fader, as on most
+controllers: pull the fader down or cut with the crossfader, and the echo
+or reverb goes with the track. Switch on **Trails**, the small button with
+fading bars at the mixer end of a deck's effects, and that deck's effects
+move after its channel fader and the crossfader instead. A cut then stops
+what goes into the echoes and reverb, and their tails ring out over the
+main mix, as on club mixers.
+
+With Trails on, the headphone cue of that deck plays it without those
+effects, since they now come after the fader. Trails is remembered for
+next time. With an external mixer there are no faders here, so the effects
+stay on the deck outputs.
+
+Controllers and OSC reach it as `[EffectRack1_EffectUnitN],trails` (N is
+the deck's unit, 1 to 4, or 5 for the Beat FX).
+
 ## Release
 
 The Beat FX has a red **Release** button beside D/W. Hold it, and every effect on every deck and the Beat FX stops at
