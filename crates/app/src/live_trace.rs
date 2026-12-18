@@ -413,6 +413,7 @@ pub fn leader_grid(
             seconds: play_seconds - beat * 60.0 / bpm,
             bpm,
             beat: 0.0,
+            clip: 0.0,
         });
     }
     g

@@ -14,11 +14,99 @@ use std::sync::Mutex;
 use beat_this::{BeatThis, RtenRuntime, Runtime};
 
 use crate::analysis::{tag_tempo, Analysis, TempoHint};
-use crate::beats::BeatGrid;
+use crate::beats::{beats_per_bar_from_times, clean_downbeats, BeatGrid};
 use crate::gridfit::{self, GridMode};
 use crate::separation::model_or_fetch;
-use crate::track::Audio;
+use crate::track::{Audio, Waveform};
 use crate::{barphase, beatphase};
+
+/// Meters considered when the audio's beat pattern picks the bar length.
+/// Autocorrelation runs to twice this so a two-bar repeat can still show the
+/// bar length when consecutive bars alternate.
+const MAX_METER: usize = 12;
+/// Low-band weight in the meter's onset correlation: the kick and bass
+/// often mark a half-bar or a pulse against the bar (polymeter), so the
+/// mid and high accents carry the meter and the low band only half counts.
+const LOW_WEIGHT: f64 = 0.5;
+/// How strong a period the audio must repeat at before it names a meter.
+const MIN_AC: f64 = 0.2;
+/// A meter is a strong period when its correlation is at least this share
+/// of the strongest one (multiples of the bar can correlate strongly too).
+const FUNDAMENTAL: f64 = 0.7;
+/// Low-band onset contrast (in deviations) needed to pick the bar phase
+/// from the audio; below it the longer bar-change novelty picks the phase.
+const PHASE_CONTRAST: f64 = 0.35;
+/// Share of downbeat spans that must agree on a meter for clean downbeats
+/// to set it without listening to the beat pattern.
+const DOWNBEAT_TRUST: f64 = 0.85;
+
+/// How near a beat a downbeat must be to align with the fitted meter.
+const ALIGN_BEAT_TOLERANCE: f64 = 0.25;
+
+/// Knobs of Beat This!'s meter, bar phase and grid fit; [`Default`] matches
+/// the constants above and in [`beatphase`], [`barphase`] and [`gridfit`].
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Params {
+    /// Whether to drop leading beats in a quiet pickup and start the grid
+    /// on the first musical onset.
+    pub apply_pickup: bool,
+    /// See `MAX_METER`.
+    pub max_meter: usize,
+    /// See `LOW_WEIGHT`.
+    pub low_weight: f64,
+    /// See `MIN_AC`.
+    pub min_ac: f64,
+    /// See `FUNDAMENTAL`.
+    pub fundamental: f64,
+    /// See `PHASE_CONTRAST`.
+    pub phase_contrast: f64,
+    /// See `DOWNBEAT_TRUST`.
+    pub downbeat_trust: f64,
+    /// See `ALIGN_BEAT_TOLERANCE`.
+    pub align_beat_tolerance: f64,
+    /// Fewest cleaned downbeats before their gap sets the meter.
+    pub min_downbeats: usize,
+    /// Reject downbeat-driven meters when downbeats exceed this share of beats.
+    pub dense_ratio: f64,
+    /// Share of downbeat spans that must be whole beats to trust the meter.
+    pub span_coverage: f64,
+    /// Share of downbeat gaps that must agree for the fallback gap meter.
+    pub downbeat_gap_share: f64,
+    /// Audio meters above this fall back to four when downbeats say two/four.
+    pub usable_meter_max: usize,
+    /// Whether to run the kick half-beat check on the tracker's beats.
+    pub apply_beatphase: bool,
+    /// Whether to settle split downbeats by the audio's bar changes.
+    pub apply_barphase: bool,
+    pub beatphase: beatphase::Params,
+    pub barphase: barphase::Params,
+    pub grid: gridfit::Params,
+}
+
+impl Default for Params {
+    fn default() -> Self {
+        Params {
+            max_meter: MAX_METER,
+            low_weight: LOW_WEIGHT,
+            min_ac: MIN_AC,
+            fundamental: FUNDAMENTAL,
+            phase_contrast: PHASE_CONTRAST,
+            downbeat_trust: DOWNBEAT_TRUST,
+            align_beat_tolerance: ALIGN_BEAT_TOLERANCE,
+            min_downbeats: 4,
+            dense_ratio: 0.5,
+            span_coverage: 0.75,
+            downbeat_gap_share: 0.5,
+            usable_meter_max: 7,
+            apply_pickup: true,
+            apply_beatphase: true,
+            apply_barphase: true,
+            beatphase: beatphase::Params::default(),
+            barphase: barphase::Params::default(),
+            grid: gridfit::Params::default(),
+        }
+    }
+}
 
 /// The log-mel front end Beat This! runs on.
 pub const MEL: &str = "beat-this-mel.onnx";
@@ -113,15 +201,108 @@ pub fn refine(
     audio: &Audio,
     hint: impl Into<TempoHint>,
 ) -> Result<(), String> {
-    let (mut beats, mut downbeats) = detect(audio)?;
-    beatphase::check(audio, Some(&analysis.grid), &mut beats, &mut downbeats);
+    refine_with_beats(analysis, audio, hint).map(|_| ())
+}
+
+/// Runs [`refine`], also returning Beat This!'s beats and downbeats (seconds)
+/// as the network found them, before phase checks and the grid fit, for
+/// benchmarks.
+pub fn refine_with_beats(
+    analysis: &mut Analysis,
+    audio: &Audio,
+    hint: impl Into<TempoHint>,
+) -> Result<(Vec<f64>, Vec<f64>), String> {
+    refine_with_beats_params(analysis, audio, hint, &Params::default())
+}
+
+/// [`refine_with_beats`] with custom knobs.
+pub fn refine_with_beats_params(
+    analysis: &mut Analysis,
+    audio: &Audio,
+    hint: impl Into<TempoHint>,
+    params: &Params,
+) -> Result<(Vec<f64>, Vec<f64>), String> {
+    let (beats, downbeats) = detect(audio)?;
+    let raw = (beats.clone(), downbeats.clone());
+    refine_from_beats(analysis, audio, hint, &beats, &downbeats, params)?;
+    Ok(raw)
+}
+
+/// Re-runs Beat This!'s phase checks, meter inference and grid fit on raw
+/// beats and downbeats (as [`refine_with_beats`] returns them), without
+/// running the network again.
+pub fn refine_from_beats(
+    analysis: &mut Analysis,
+    audio: &Audio,
+    hint: impl Into<TempoHint>,
+    raw_beats: &[f64],
+    raw_downbeats: &[f64],
+    params: &Params,
+) -> Result<(), String> {
+    let (mut beats, mut downbeats) = (raw_beats.to_vec(), raw_downbeats.to_vec());
+    if params.apply_beatphase {
+        beatphase::check_with(
+            audio,
+            Some(&analysis.grid),
+            &mut beats,
+            &mut downbeats,
+            &params.beatphase,
+        );
+    }
+    let start = if params.apply_pickup {
+        beatphase::pickup_with(
+            audio,
+            Some(&analysis.grid),
+            &mut beats,
+            &mut downbeats,
+            &params.beatphase,
+        )
+    } else {
+        None
+    };
     analysis.beats = beats;
     analysis.downbeats = downbeats;
     analysis.neural_beats = true;
     let hint = hint.into();
-    refit(analysis, audio.duration(), hint.clone())?;
-    if analysis.grid_unsure && barphase::settle(audio, &analysis.grid, &mut analysis.downbeats) {
-        refit(analysis, audio.duration(), hint)?;
+    let measured = measure(
+        Some(audio),
+        &analysis.waveform,
+        &analysis.beats,
+        &analysis.downbeats,
+        params,
+    );
+    fit(
+        analysis,
+        audio.duration(),
+        hint.clone(),
+        measured,
+        params,
+        start,
+    )?;
+    if params.apply_barphase
+        && analysis.grid_unsure
+        && barphase::settle_with(
+            audio,
+            &analysis.grid,
+            &mut analysis.downbeats,
+            &params.barphase,
+        )
+    {
+        let measured = measure(
+            Some(audio),
+            &analysis.waveform,
+            &analysis.beats,
+            &analysis.downbeats,
+            params,
+        );
+        fit(
+            analysis,
+            audio.duration(),
+            hint,
+            measured,
+            params,
+            analysis.grid.start(),
+        )?;
     }
     Ok(())
 }
@@ -133,40 +314,472 @@ pub fn refit(
     duration: f64,
     hint: impl Into<TempoHint>,
 ) -> Result<(), String> {
-    let hint = hint.into();
+    let params = Params::default();
+    let raw_bpm = tempo(&analysis.beats);
+    let cleaned = clean_downbeats(&analysis.beats, &analysis.downbeats, raw_bpm);
+    let trusted = trusted_meter(
+        &analysis.beats,
+        &analysis.downbeats,
+        &cleaned,
+        raw_bpm,
+        &params,
+    );
+    let (meter, phase_time) = match trusted {
+        Some(meter) => (meter, None),
+        None if !analysis.grid.is_empty() => (
+            analysis.grid.beats_per_bar(),
+            grid_phase_time(&analysis.grid, &analysis.beats),
+        ),
+        None => (4.0, None),
+    };
+    let measured = Measured {
+        downbeats: cleaned,
+        raw_downbeats: analysis.downbeats.clone(),
+        meter,
+        phase_time,
+    };
+    fit(
+        analysis,
+        duration,
+        hint.into(),
+        measured,
+        &params,
+        analysis.grid.start(),
+    )
+}
+
+/// What fitting a grid needs to know about the meter and bar phase.
+struct Measured {
+    /// Downbeats with duplicates and dense detections cleaned out, for
+    /// fitting and the trust check.
+    downbeats: Vec<f64>,
+    /// The tracker's downbeats before cleaning, for aligning one per bar
+    /// on the fitted grid without losing bars.
+    raw_downbeats: Vec<f64>,
+    meter: f64,
+    /// A moment near a bar line when the audio beat pattern picked the
+    /// phase instead of clean downbeats.
+    phase_time: Option<f64>,
+}
+
+/// Cleans the downbeats, then reads the meter and bar phase: from clean
+/// downbeats when they agree on a whole number of beats, otherwise from
+/// the audio's repeating beat pattern (with the downbeats ignored when
+/// they are dense or split).
+fn measure(
+    audio: Option<&Audio>,
+    waveform: &Waveform,
+    beats: &[f64],
+    downbeats: &[f64],
+    params: &Params,
+) -> Measured {
+    let raw_bpm = tempo(beats);
+    let cleaned = clean_downbeats(beats, downbeats, raw_bpm);
+    if let Some(meter) = trusted_meter(beats, downbeats, &cleaned, raw_bpm, params) {
+        return Measured {
+            downbeats: cleaned,
+            raw_downbeats: downbeats.to_vec(),
+            meter,
+            phase_time: None,
+        };
+    }
+    if let (Some(audio), Some(fitted)) = (
+        audio,
+        gridfit::fit_mode_bars_with(beats, None, raw_bpm, GridMode::Auto, 4.0, &params.grid),
+    ) {
+        let grid = &fitted.grid;
+        if let Some((meter, phase)) = infer_audio_meter(audio, waveform, grid, params) {
+            let Some(meter) = usable_audio_meter(beats, downbeats, raw_bpm, meter, params) else {
+                return Measured {
+                    downbeats: cleaned,
+                    raw_downbeats: downbeats.to_vec(),
+                    meter: 4.0,
+                    phase_time: None,
+                };
+            };
+            let first = grid.beat_at(0.0).ceil() as i64;
+            let phase_index = first + (phase as i64 - first).rem_euclid(meter as i64);
+            return Measured {
+                downbeats: cleaned,
+                raw_downbeats: downbeats.to_vec(),
+                meter: meter as f64,
+                phase_time: Some(grid.seconds_at(phase_index as f64)),
+            };
+        }
+    }
+    Measured {
+        meter: beats_per_bar_from_times(beats, &cleaned, raw_bpm),
+        downbeats: cleaned,
+        raw_downbeats: downbeats.to_vec(),
+        phase_time: None,
+    }
+}
+
+/// The most common whole-beat gap between cleaned downbeats, even when it is
+/// not trusted enough to set the meter outright; None when no gap holds at
+/// least half the spans. A 4 from this is enough to overrule a doubled or
+/// wrong audio meter (8/9 on a four-beat track).
+fn downbeat_gap_meter(beats: &[f64], downbeats: &[f64], bpm: f64, params: &Params) -> Option<f64> {
+    if bpm <= 0.0 || beats.len() < 2 || downbeats.len() < 2 {
+        return None;
+    }
+    let period = 60.0 / median_tempo(beats);
+    let cleaned = clean_downbeats(beats, downbeats, 60.0 / period);
+    let mut spans: Vec<i64> = cleaned
+        .windows(2)
+        .filter_map(|w| {
+            let n = ((w[1] - w[0]) / period).round() as i64;
+            (2..=16).contains(&n).then_some(n)
+        })
+        .collect();
+    if spans.is_empty() {
+        return None;
+    }
+    spans.sort_unstable();
+    let median = spans[spans.len() / 2];
+    let same = spans.iter().filter(|&&n| n == median).count() as f64;
+    (same / spans.len() as f64 >= params.downbeat_gap_share).then_some(median as f64)
+}
+
+/// Keeps the audio meter unless it is an implausible 8 or higher while most
+/// clean downbeats sit four beats apart: a doubled four-beat bar or a meter
+/// read against the wrong grid tempo defaults back to four.
+fn usable_audio_meter(
+    beats: &[f64],
+    downbeats: &[f64],
+    bpm: f64,
+    meter: usize,
+    params: &Params,
+) -> Option<usize> {
+    let gap = downbeat_gap_meter(beats, downbeats, bpm, params);
+    if meter > params.usable_meter_max && matches!(gap, Some(2.0 | 4.0)) {
+        None
+    } else {
+        Some(meter)
+    }
+}
+
+/// The meter when the cleaned downbeats mostly agree on one downbeat gap
+/// AND are not so dense that they are mostly false detections.
+fn trusted_meter(
+    beats: &[f64],
+    downbeats: &[f64],
+    cleaned: &[f64],
+    bpm: f64,
+    params: &Params,
+) -> Option<f64> {
+    if bpm <= 0.0 || cleaned.len() < params.min_downbeats {
+        return None;
+    }
+    if downbeats.len() as f64 / beats.len().max(1) as f64 > params.dense_ratio {
+        return None;
+    }
+    let period = 60.0 / bpm;
+    let mut spans: Vec<i64> = cleaned
+        .windows(2)
+        .filter_map(|w| {
+            let n = ((w[1] - w[0]) / period).round() as i64;
+            (2..=16).contains(&n).then_some(n)
+        })
+        .collect();
+    let windows = cleaned.len() - 1;
+    if spans.len() as f64 / (windows as f64) < params.span_coverage {
+        return None;
+    }
+    spans.sort_unstable();
+    let median = spans[spans.len() / 2];
+    let same = spans.iter().filter(|&&n| n == median).count() as f64;
+    (same / spans.len() as f64 >= params.downbeat_trust).then_some(median as f64)
+}
+
+/// Reads a repeating bar length and phase from the waveform's low, mid and
+/// high band levels on a beat grid fitted to the tracker's beats. Onsets
+/// (rises from beat to beat) emphasize the accented beats; the meter is the
+/// shortest strong period of that onset pattern, and the phase is where the
+/// low band's onsets concentrate (falling back to the longer bar-change
+/// novelty when the onset accents are flat).
+fn infer_audio_meter(
+    audio: &Audio,
+    waveform: &Waveform,
+    grid: &BeatGrid,
+    params: &Params,
+) -> Option<(usize, usize)> {
+    let finest = waveform.levels.first()?;
+    if finest.is_empty() || waveform.bins_per_second <= 0.0 {
+        return None;
+    }
+    let duration = finest.len() as f64 / waveform.bins_per_second;
+    let first = grid.beat_at(0.0).ceil() as i64;
+    let last = grid.beat_at(duration).floor() as i64;
+    let n = (last - first).max(0) as usize;
+    if n < 16 {
+        return None;
+    }
+    let bps = waveform.bins_per_second;
+    let slice = |s: f64| ((s * bps).max(0.0) as usize).min(finest.len());
+    let mut onsets: Vec<[f64; 3]> = Vec::with_capacity(n);
+    let mut prev = [0.0f64; 3];
+    for i in 0..n {
+        let t0 = grid.seconds_at((first + i as i64) as f64);
+        let t1 = grid.seconds_at((first + i as i64 + 1) as f64);
+        let (a0, b0) = (slice(t0), slice(t1));
+        let mut sum = [0.0f64; 3];
+        let f = if b0 > a0 {
+            for bin in &finest[a0..b0] {
+                for (k, s) in sum.iter_mut().enumerate() {
+                    *s += (bin[4 + k] as f64 / 255.0).powi(2);
+                }
+            }
+            let len = (b0 - a0) as f64;
+            std::array::from_fn(|k| (sum[k] / len + 1e-9).ln())
+        } else {
+            [0.0; 3]
+        };
+        onsets.push(std::array::from_fn(|k| (f[k] - prev[k]).max(0.0)));
+        prev = f;
+    }
+    for k in 0..3 {
+        let len = onsets.len().max(1) as f64;
+        let mean = onsets.iter().map(|v| v[k]).sum::<f64>() / len;
+        let var = onsets.iter().map(|v| (v[k] - mean).powi(2)).sum::<f64>() / len;
+        let sd = var.sqrt().max(1e-9);
+        for v in onsets.iter_mut() {
+            v[k] = (v[k] - mean) / sd;
+        }
+    }
+    let meter = meter_from_onsets(&onsets, params)?;
+    let mut phase_scores = vec![0.0f64; meter];
+    let mut counts = vec![0usize; meter];
+    for (i, onset) in onsets.iter().enumerate() {
+        let p = ((first + i as i64).rem_euclid(meter as i64)) as usize;
+        phase_scores[p] += onset[0];
+        counts[p] += 1;
+    }
+    let means: Vec<f64> = phase_scores
+        .iter()
+        .zip(&counts)
+        .map(|(s, &c)| s / c.max(1) as f64)
+        .collect();
+    let min = means.iter().copied().fold(f64::INFINITY, f64::min);
+    let max = means.iter().copied().fold(f64::NEG_INFINITY, f64::max);
+    let argmax = |scores: &[f64]| {
+        scores
+            .iter()
+            .enumerate()
+            .max_by(|a, b| a.1.total_cmp(b.1))
+            .map_or(0, |(p, _)| p)
+    };
+    let phase = if max - min >= params.phase_contrast {
+        argmax(&means)
+    } else {
+        let novelty = barphase::phase_scores_with(audio, grid, meter, &params.barphase);
+        if novelty.iter().any(|&s| s > 0.0) {
+            argmax(&novelty)
+        } else {
+            0
+        }
+    };
+    Some((meter, phase))
+}
+
+/// The shortest strong period of `onsets` (standardised rises per beat and
+/// low/mid/high band), in 2..=MAX_METER beats. A meter above half
+/// `MAX_METER` may be supported by its two-bar repeat when consecutive bars
+/// alternate; the low band counts half as much (see [`LOW_WEIGHT`]).
+fn meter_from_onsets(onsets: &[[f64; 3]], params: &Params) -> Option<usize> {
+    let n = onsets.len();
+    let max_meter = params.max_meter.max(2);
+    let ac = |lag: usize| -> f64 {
+        let count = n.saturating_sub(lag);
+        if count < 16 {
+            return 0.0;
+        }
+        let dots: f64 = (0..count)
+            .map(|i| {
+                let (a, b) = (onsets[i], onsets[i + lag]);
+                params.low_weight * a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
+            })
+            .sum();
+        dots / count as f64
+    };
+    let an = (2..=max_meter)
+        .map(|m| {
+            let one = ac(m);
+            let two = if 2 * m > max_meter {
+                ac(2 * m)
+            } else {
+                f64::NEG_INFINITY
+            };
+            (m, one.max(two))
+        })
+        .collect::<Vec<_>>();
+    let (best, max) = an.iter().copied().max_by(|a, b| a.1.total_cmp(&b.1))?;
+    if max < params.min_ac {
+        return None;
+    }
+    Some(
+        an.iter()
+            .find(|&&(_, score)| score >= params.fundamental * max && score >= params.min_ac)
+            .map_or(best, |&(m, _)| m),
+    )
+}
+
+/// Fits `analysis`'s grid from its beats using the measured meter and phase.
+fn fit(
+    analysis: &mut Analysis,
+    duration: f64,
+    hint: TempoHint,
+    measured: Measured,
+    params: &Params,
+    start: Option<f64>,
+) -> Result<(), String> {
     if analysis.beats.is_empty() {
         return Err("no beats kept to fit a grid from".into());
     }
-    let downbeats = &analysis.downbeats;
-    let (beats, bpm) = in_range(analysis.beats.clone(), downbeats, hint.range());
-    let fitted = gridfit::fit_mode(&beats, Some(downbeats), bpm, hint.mode)
-        .ok_or("too few beats to fit a grid")?;
+    let downbeats = &measured.downbeats;
+    let (beats, bpm, meter) = fit_beats(
+        analysis.beats.clone(),
+        downbeats,
+        hint.range(),
+        measured.meter,
+    );
+    let fitted = gridfit::fit_mode_bars_phase(
+        &beats,
+        Some(downbeats),
+        bpm,
+        hint.mode,
+        meter,
+        measured.phase_time,
+        &params.grid,
+    )
+    .ok_or("too few beats to fit a grid")?;
     let grid = match tag_tempo(hint.bpm) {
         Some(bpm) if hint.mode != GridMode::Flexible => {
             BeatGrid::constant(bpm, fitted.grid.markers()[0].seconds)
         }
         _ => fitted.grid,
     };
+    let grid = match start {
+        Some(start) => {
+            let at = grid.seconds_at(grid.beat_at(start).round());
+            grid.starting_at(at)
+        }
+        None => grid,
+    };
+    let grid = grid.with_beats_per_bar(meter);
+    let downbeats = align_downbeats(&grid, &measured.raw_downbeats, params);
     analysis.bpm = grid.main_bpm(duration);
     analysis.first_beat = grid.first_beat();
     analysis.grid = grid;
+    analysis.downbeats = downbeats;
     analysis.grid_unsure = fitted.unsure;
     analysis.grid_mode = hint.mode;
     Ok(())
+}
+
+/// Fits the tracker's beats into the tempo range without halving an odd
+/// meter's bar into a fraction: folding a 5-beat bar to half tempo would
+/// leave 2.5 beats per bar, so an odd meter keeps its actual beats even
+/// when the tempo is above the range.
+fn fit_beats(
+    beats: Vec<f64>,
+    downbeats: &[f64],
+    range: (f64, f64),
+    meter: f64,
+) -> (Vec<f64>, f64, f64) {
+    let raw_bpm = if (meter - 4.0).abs() < 1e-6 {
+        median_tempo(&beats)
+    } else {
+        tempo(&beats)
+    };
+    if raw_bpm <= 0.0 {
+        return (beats, raw_bpm, meter);
+    }
+    let out_of_range = raw_bpm > range.1 || raw_bpm < range.0;
+    let even = (meter.round() as i64).rem_euclid(2) == 0;
+    let adjusted = if raw_bpm > range.1 {
+        meter / 2.0
+    } else {
+        meter * 2.0
+    };
+    if out_of_range && even && (2.0..=16.0).contains(&adjusted) && adjusted.fract().abs() < 1e-6 {
+        let (folded, bpm) = in_range(beats, downbeats, range);
+        (folded, bpm, adjusted)
+    } else {
+        (beats, raw_bpm, meter)
+    }
+}
+
+/// Keeps the detected downbeats that sit on the fitted grid's bar lines,
+/// one per bar, snapped to the table; nearest duplicates disappear.
+fn align_downbeats(grid: &BeatGrid, downbeats: &[f64], params: &Params) -> Vec<f64> {
+    let meter = grid.beats_per_bar().round().max(1.0) as i64;
+    let mut found: std::collections::BTreeMap<i64, (f64, f64)> = std::collections::BTreeMap::new();
+    for &d in downbeats {
+        let n = grid.beat_at(d);
+        if (n - n.round()).abs() > params.align_beat_tolerance {
+            continue;
+        }
+        let ni = n.round() as i64;
+        if ni.rem_euclid(meter) != 0 {
+            continue;
+        }
+        let bar = ni.div_euclid(meter);
+        let snapped = grid.seconds_at(ni as f64);
+        let distance = (d - snapped).abs();
+        match found.get(&bar) {
+            Some(&(old, _)) if old <= distance => {}
+            _ => {
+                found.insert(bar, (distance, snapped));
+            }
+        }
+    }
+    found.into_values().map(|(_, t)| t).collect()
+}
+
+/// A time on a bar line of `grid` near the first kept beat, for refitting
+/// without listening when the stored downbeats cannot vote for it.
+fn grid_phase_time(grid: &BeatGrid, beats: &[f64]) -> Option<f64> {
+    let first = *beats.first()?;
+    if grid.is_empty() {
+        return None;
+    }
+    let meter = grid.beats_per_bar().round().max(1.0) as i64;
+    let n = grid.beat_at(first).round() as i64;
+    let down = n - n.rem_euclid(meter);
+    let bar = if n - down <= meter - (n - down) {
+        down
+    } else {
+        down + meter
+    };
+    Some(grid.seconds_at(bar as f64))
+}
+
+/// The tempo of `beats` (from a lower-middle gap, so missed beats that
+/// double a gap do not stretch the tempo).
+fn tempo(beats: &[f64]) -> f64 {
+    let mut gaps: Vec<f64> = beats.windows(2).map(|w| w[1] - w[0]).collect();
+    if gaps.is_empty() {
+        return 0.0;
+    }
+    let mid = gaps.len() * 2 / 5;
+    60.0 / *gaps.select_nth_unstable_by(mid, f64::total_cmp).1
+}
+
+/// The tempo of `beats` from their median gap, as the grid fit uses.
+fn median_tempo(beats: &[f64]) -> f64 {
+    let mut gaps: Vec<f64> = beats.windows(2).map(|w| w[1] - w[0]).collect();
+    if gaps.is_empty() {
+        return 0.0;
+    }
+    let mid = gaps.len() / 2;
+    60.0 / *gaps.select_nth_unstable_by(mid, f64::total_cmp).1
 }
 
 /// The tempo of `beats` (from the median gap) and the beats at that tempo,
 /// halved or doubled into `range`: halving keeps the beats that fall on
 /// more downbeats, doubling adds one between each two.
 fn in_range(mut beats: Vec<f64>, downbeats: &[f64], (lo, hi): (f64, f64)) -> (Vec<f64>, f64) {
-    let tempo = |beats: &[f64]| {
-        let mut gaps: Vec<f64> = beats.windows(2).map(|w| w[1] - w[0]).collect();
-        if gaps.is_empty() {
-            return 0.0;
-        }
-        let mid = gaps.len() / 2;
-        60.0 / *gaps.select_nth_unstable_by(mid, f64::total_cmp).1
-    };
     let mut bpm = tempo(&beats);
     // Twice is enough for any range at least an octave wide.
     for _ in 0..2 {
@@ -200,6 +813,7 @@ fn in_range(mut beats: Vec<f64>, downbeats: &[f64], (lo, hi): (f64, f64)) -> (Ve
 mod tests {
     use super::*;
     use crate::analysis::analyse;
+    use crate::fixtures;
     use crate::synth;
 
     #[test]
@@ -237,12 +851,213 @@ mod tests {
         }
         let audio = synth::render_with(124.0, 0.3, 40.0, 7);
         let mut a = analyse(&audio, None);
-        refine(&mut a, &audio, None).unwrap();
+        let raw = refine_with_beats(&mut a, &audio, None).unwrap();
+        assert!(!raw.0.is_empty());
+        assert!(!raw.1.is_empty());
         assert!(a.neural_beats);
         assert!(!a.grid.is_dynamic(), "{:?}", a.grid);
         assert!((a.bpm - 124.0).abs() < 0.1, "{}", a.bpm);
         let beat = 60.0 / 124.0;
         let off = (a.first_beat - 0.3).rem_euclid(beat);
         assert!(off.min(beat - off) < 0.03, "first beat {}", a.first_beat);
+    }
+
+    fn grid_beat(fixture: &fixtures::Fixture) -> (f64, f64) {
+        let bar = fixture.meter as f64 * 60.0 / fixture.bpm;
+        (bar, 60.0 / fixture.bpm)
+    }
+
+    #[test]
+    fn split_four_beat_downbeats_overrule_doubled_or_wrong_audio_meters() {
+        let period = 0.5;
+        let beats: Vec<f64> = (0..128).map(|k| k as f64 * period).collect();
+        let bpm = 60.0 / period;
+        // Like a four-beat track whose tracker also marks beat 3 on some bars:
+        // four still leads, but not enough to pass the trust threshold.
+        let mut downbeats = Vec::new();
+        for bar in 0..16 {
+            let at = bar as f64 * 4.0 * period;
+            downbeats.push(at);
+            if bar % 4 == 0 && bar < 15 {
+                downbeats.push(at + 2.0 * period);
+            }
+        }
+        let p = Params::default();
+        let cleaned = clean_downbeats(&beats, &downbeats, bpm);
+        assert_eq!(trusted_meter(&beats, &downbeats, &cleaned, bpm, &p), None);
+        assert_eq!(downbeat_gap_meter(&beats, &downbeats, bpm, &p), Some(4.0));
+        // A doubled four-beat bar or a wrong-tempo nine falls back to four;
+        // a genuine odd meter is kept.
+        assert_eq!(usable_audio_meter(&beats, &downbeats, bpm, 8, &p), None);
+        assert_eq!(usable_audio_meter(&beats, &downbeats, bpm, 9, &p), None);
+        assert_eq!(usable_audio_meter(&beats, &downbeats, bpm, 7, &p), Some(7));
+        assert_eq!(usable_audio_meter(&beats, &downbeats, bpm, 5, &p), Some(5));
+        // Dense half-bar downbeats (2-beat gaps) are likewise a four-beat
+        // track with split detections, not an eight-beat meter.
+        let mut half = Vec::new();
+        for bar in 0..16 {
+            let at = bar as f64 * 4.0 * period;
+            half.push(at);
+            if bar < 8 {
+                half.push(at + 2.0 * period);
+            }
+        }
+        assert_eq!(downbeat_gap_meter(&beats, &half, bpm, &p), Some(2.0));
+        assert_eq!(usable_audio_meter(&beats, &half, bpm, 8, &p), None);
+    }
+
+    #[test]
+    fn clean_downbeats_drops_duplicates_and_dense_splits() {
+        let period = 0.5;
+        let beats: Vec<f64> = (0..64).map(|k| k as f64 * period).collect();
+        // True four-beat bars with a duplicate and a split detection on
+        // every bar: only one clean downbeat per bar survives.
+        let mut downbeats = Vec::new();
+        for bar in 0..16 {
+            let at = bar as f64 * 4.0 * period;
+            downbeats.extend([at, at + 0.01, at + period]);
+        }
+        let clean = clean_downbeats(&beats, &downbeats, 120.0);
+        assert_eq!(clean.len(), 16);
+        for (i, &d) in clean.iter().enumerate() {
+            assert!((d - i as f64 * 2.0).abs() < 1e-9, "{d}");
+        }
+        // Dense downbeats on every beat are thinned before meter use.
+        let dense = clean_downbeats(&beats, &beats, 120.0);
+        assert!(dense.len() * 2 <= beats.len());
+        assert!(dense.windows(2).all(|w| w[1] - w[0] >= 0.75));
+    }
+
+    #[test]
+    fn trusted_downbeats_find_four_but_dense_ones_do_not() {
+        let period = 0.5;
+        let beats: Vec<f64> = (0..128).map(|k| k as f64 * period).collect();
+        let downbeats: Vec<f64> = beats.iter().step_by(4).copied().collect();
+        let cleaned = clean_downbeats(&beats, &downbeats, 120.0);
+        assert_eq!(
+            trusted_meter(&beats, &downbeats, &cleaned, 120.0, &Params::default()),
+            Some(4.0)
+        );
+        let dense = beats.clone();
+        let cleaned = clean_downbeats(&beats, &dense, 120.0);
+        assert_eq!(
+            trusted_meter(&beats, &dense, &cleaned, 120.0, &Params::default()),
+            None
+        );
+    }
+
+    #[test]
+    fn audio_meter_finds_fixture_meter_despite_dense_downbeats() {
+        for (expected, fixture) in [
+            (4, fixtures::odd_meter(4, 120.0, 16)),
+            (5, fixtures::odd_meter(5, 120.0, 16)),
+            (7, fixtures::odd_meter(7, 120.0, 16)),
+        ] {
+            let analysed = analyse(&fixture.audio, Some(fixture.bpm));
+            let prefit =
+                gridfit::fit_mode_bars(&fixture.beats, None, fixture.bpm, GridMode::Auto, 4.0)
+                    .unwrap();
+            let (meter, phase) = infer_audio_meter(
+                &fixture.audio,
+                &analysed.waveform,
+                &prefit.grid,
+                &Params::default(),
+            )
+            .unwrap();
+            assert_eq!(meter, expected);
+            let first = prefit.grid.beat_at(0.0).ceil() as i64;
+            let phase_index = first + (phase as i64 - first).rem_euclid(meter as i64);
+            let phase_time = prefit.grid.seconds_at(phase_index as f64);
+            let (bar, _) = grid_beat(&fixture);
+            assert!(
+                (phase_time / bar - (phase_time / bar).round()).abs() < 0.05,
+                "meter {expected}: phase at {phase_time} s"
+            );
+            // Dense downbeats on every beat do not get in the way: the meter
+            // is still the fixture's and a bar line is still chosen from the audio.
+            let measured = measure(
+                Some(&fixture.audio),
+                &analysed.waveform,
+                &fixture.beats,
+                &fixture.beats,
+                &Params::default(),
+            );
+            assert_eq!(measured.meter, expected as f64);
+            let phase_time = measured.phase_time.expect("audio phase");
+            assert!((phase_time / bar - (phase_time / bar).round()).abs() < 0.05);
+        }
+    }
+
+    #[test]
+    fn two_bar_alternation_keeps_seven_over_a_four_beat_pulse() {
+        const LOW: [f64; 8] = [-1.0, -1.0, -1.0, 1.0, 1.0, -1.0, 1.0, 1.0];
+        // 56 beats is both eight seven-beat bars and seven eight-beat bars;
+        // the low band pulses every eight, and the mid band answers each
+        // seven-beat bar with the opposite sign, repeating every fourteen.
+        let onsets: Vec<[f64; 3]> = (0..56 * 8)
+            .map(|i| {
+                let low = LOW[i % 8];
+                let mid = match i % 14 {
+                    0 => 7f64.sqrt(),
+                    7 => -7f64.sqrt(),
+                    _ => 0.0,
+                };
+                [low, mid, 0.0]
+            })
+            .collect();
+        assert_eq!(meter_from_onsets(&onsets, &Params::default()), Some(7));
+    }
+
+    #[test]
+    fn dense_downbeats_align_one_per_five_beat_bar() {
+        let fixture = fixtures::odd_meter(5, 120.0, 16);
+        let fitted = gridfit::fit_mode_bars(
+            &fixture.beats,
+            Some(&fixture.downbeats),
+            fixture.bpm,
+            GridMode::Auto,
+            5.0,
+        )
+        .unwrap();
+        assert_eq!(fitted.grid.beats_per_bar(), 5.0);
+        let aligned = align_downbeats(&fitted.grid, &fixture.beats, &Params::default());
+        assert_eq!(aligned.len(), fixture.bars);
+        let (bar, _) = grid_beat(&fixture);
+        for (i, d) in aligned.iter().enumerate() {
+            assert!((d - i as f64 * bar).abs() < 0.05, "{i}: {d}");
+        }
+        assert!(aligned.windows(2).all(|w| w[1] - w[0] > 0.05));
+    }
+
+    #[test]
+    fn refit_keeps_an_odd_meter_from_clean_downbeats() {
+        let fixture = fixtures::odd_meter(5, 120.0, 16);
+        let mut a = analyse(&fixture.audio, Some(fixture.bpm));
+        a.beats = fixture.beats.clone();
+        a.downbeats = fixture.downbeats.clone();
+        a.neural_beats = true;
+        a.grid = BeatGrid::constant(fixture.bpm, 0.0);
+        refit(&mut a, fixture.audio.duration(), None).unwrap();
+        assert_eq!(a.grid.beats_per_bar(), 5.0);
+        assert!(!a.grid.is_empty());
+    }
+
+    #[test]
+    fn odd_meters_keep_their_beats_above_the_tempo_range() {
+        let beat = 60.0 / 188.0;
+        let beats: Vec<f64> = (0..300).map(|k| k as f64 * beat).collect();
+        let downbeats: Vec<f64> = beats.iter().step_by(5).copied().collect();
+        let (kept, bpm, meter) = fit_beats(beats.clone(), &downbeats, (60.0, 180.0), 5.0);
+        assert_eq!(kept.len(), beats.len());
+        assert!((bpm - 188.0).abs() < 0.1, "{bpm}");
+        assert_eq!(meter, 5.0);
+        // Even meters still fold into the range, with their meter folded
+        // along with the beats.
+        let fast: Vec<f64> = (0..200).map(|k| k as f64 * 0.3).collect();
+        let downbeats: Vec<f64> = fast.iter().skip(1).step_by(8).copied().collect();
+        let (folded, bpm, meter) = fit_beats(fast, &downbeats, (60.0, 180.0), 8.0);
+        assert_eq!(folded.len(), 100);
+        assert!((bpm - 100.0).abs() < 0.1, "{bpm}");
+        assert_eq!(meter, 4.0);
     }
 }

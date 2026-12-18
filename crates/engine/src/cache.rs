@@ -26,7 +26,7 @@ use crate::track::{
 };
 
 /// Changes whenever the analysis or this format changes, so old entries are ignored.
-const MAGIC: &[u8; 8] = b"MXRSAN08";
+const MAGIC: &[u8; 8] = b"MXRSAN09";
 /// A compact entry wraps the native payload. Older readers treat it as a
 /// cache miss, and a future change to MAGIC also invalidates compact entries.
 const COMPACT_MAGIC: &[u8; 8] = b"MXRSCM01";
@@ -498,10 +498,12 @@ fn encode(a: &Analysis, compact: bool) -> Vec<u8> {
         out.extend_from_slice(&m.seconds.to_le_bytes());
         out.extend_from_slice(&m.bpm.to_le_bytes());
     }
-    // Grid flags: unsure, then from Beat This!, then the grid mode (two bits).
+    // Grid flags: unsure, then from Beat This!, then the grid mode (two bits),
+    // then the meter in bits 4..9 (0 means the default four).
     let flags = u64::from(a.grid_unsure)
         | u64::from(a.neural_beats) << 1
-        | u64::from(a.grid_mode.id()) << 2;
+        | u64::from(a.grid_mode.id()) << 2
+        | ((a.grid.beats_per_bar() as u64) & 0x3f) << 4;
     out.extend_from_slice(&flags.to_le_bytes());
     out.extend_from_slice(&(finest.len() as u64).to_le_bytes());
     for b in finest {
@@ -729,13 +731,21 @@ fn decode_native(data: &[u8]) -> Option<Analysis> {
     waveform.chroma = chroma;
     let ((beats, downbeats), after) = decode_beats(after).unwrap_or_default();
     waveform.keys = decode_keys(after).unwrap_or_default();
+    let mut grid = BeatGrid::new(grid);
+    let meter = (flags >> 4 & 0x3f) as f64;
+    if meter >= 1.0 {
+        grid = grid.with_beats_per_bar(meter);
+    }
+    if !grid.is_empty() && first_beat > grid.first_beat() + 1e-6 {
+        grid = grid.starting_at(first_beat);
+    }
     Some(Analysis {
         waveform,
         key,
         key_detector,
         bpm,
         first_beat,
-        grid: BeatGrid::new(grid),
+        grid,
         grid_unsure: flags & 1 != 0,
         neural_beats: flags & 2 != 0,
         grid_mode: GridMode::from_id((flags >> 2 & 3) as u8).unwrap_or_default(),
@@ -887,6 +897,21 @@ mod tests {
         assert_eq!(b.loudness, a.loudness);
         assert_eq!(b.waveform.levels, a.waveform.levels);
         assert_eq!(b.grid, a.grid);
+        // A grid that starts after a pickup keeps its first beat.
+        let picked = BeatGrid::constant(124.0, 0.75).starting_at(0.75);
+        a.grid = picked.clone();
+        a.first_beat = picked.first_beat();
+        let with_pickup = decode(&encode(&a, false)).unwrap();
+        assert_eq!(with_pickup.grid, picked);
+        assert_eq!(with_pickup.first_beat, picked.first_beat());
+        // A seven-beat meter survives the cache, and old flags without one
+        // read as the default four beats a bar.
+        a.grid = BeatGrid::constant(124.0, 0.2).with_beats_per_bar(7.0);
+        a.first_beat = a.grid.first_beat();
+        let b = decode(&encode(&a, false)).unwrap();
+        assert_eq!(b.grid.beats_per_bar(), 7.0);
+        assert_eq!(b.grid, a.grid);
+        a.grid = a.grid.clone().with_beats_per_bar(4.0);
         assert!(!a.waveform.chroma.steps.is_empty());
         assert_eq!(b.waveform.chroma, a.waveform.chroma);
         // Cut short inside the waveform: nothing; without the chroma (an

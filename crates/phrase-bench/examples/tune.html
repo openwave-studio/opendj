@@ -1,0 +1,794 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>openDJ beatgrid & phrase tuner</title>
+<style>
+  :root { color-scheme: dark; --bg:#0d0d0e; --panel:#151517; --line:#2c2c2f; --fg:#e8e8ea; --dim:#a8a8ad; --accent:#48c5a1; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--fg); font:13px system-ui,sans-serif; }
+  header { position:sticky; top:0; z-index:5; display:flex; gap:8px; align-items:center; padding:10px 16px; background:#101012; border-bottom:1px solid var(--line); }
+  header h1 { font-size:15px; font-weight:600; margin:0 12px 0 0; white-space:nowrap; }
+  select, button, input[type=number] { background:#1d1d20; color:var(--fg); border:1px solid #3a3a3f; border-radius:4px; padding:4px 6px; font:inherit; }
+  button { cursor:pointer; }
+  button:hover { border-color:#6a6a72; }
+  #track { min-width:260px; max-width:520px; }
+  #status { color:var(--dim); margin-left:auto; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:40vw; }
+  #status.err { color:#ff8a8a; }
+  #layout { display:grid; grid-template-columns:390px minmax(0,1fr); gap:16px; padding:16px; align-items:start; }
+  #controls { max-height:calc(100vh - 80px); overflow:auto; padding-right:6px; border-right:1px solid var(--line); }
+  details { margin:0 0 10px; border:1px solid var(--line); border-radius:5px; background:var(--panel); }
+  details > summary { cursor:pointer; padding:7px 9px; font-weight:600; color:#d6d6da; user-select:none; }
+  .rows { padding:3px 9px 9px; }
+  .row { display:grid; grid-template-columns:150px 1fr 76px; gap:6px; align-items:center; margin:5px 0; }
+  .row label { color:var(--dim); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .row input[type=range] { width:100%; accent-color:var(--accent); }
+  .row input[type=number] { width:100%; }
+  .row.bool { grid-template-columns:150px 1fr; }
+  .row.bool input { justify-self:start; width:16px; height:16px; accent-color:var(--accent); }
+  .row.select { grid-template-columns:150px 1fr; }
+  .row.select select { width:100%; }
+  .row .val { color:#9a9aa0; font-variant-numeric:tabular-nums; text-align:right; }
+  main { min-width:0; }
+  .panel { background:var(--panel); border:1px solid var(--line); border-radius:5px; padding:9px 11px; margin-bottom:10px; }
+  .stats { display:flex; flex-wrap:wrap; gap:4px 16px; color:var(--dim); font-size:12px; line-height:1.5; }
+  .stats b { color:var(--fg); font-weight:600; }
+  .stats .warn { color:#f0b35b; }
+  .stats .bad { color:#ff8a8a; }
+  canvas { display:block; width:100%; background:#0d0d0e; border:1px solid var(--line); border-radius:5px; cursor:crosshair; }
+  .canvas-wrap { position:relative; margin-bottom:8px; }
+  .playhead { position:absolute; top:0; bottom:0; width:2px; margin-left:-1px; background:#fff; box-shadow:0 0 4px #ffffffaa; pointer-events:none; display:none; z-index:2; }
+  #wave { height:230px; }
+  #features { height:260px; }
+  .bar { position:relative; height:20px; margin:0 0 10px; overflow:hidden; background:#111; border:1px solid var(--line); border-radius:3px; }
+  .block { position:absolute; top:0; bottom:0; display:flex; align-items:center; justify-content:center; min-width:0; border-radius:2px; font-size:10px; font-weight:600; white-space:nowrap; overflow:hidden; cursor:pointer; box-sizing:border-box; }
+  .block span { padding:0 4px; overflow:hidden; text-overflow:ellipsis; }
+  .player { padding:7px 9px; }
+  .player audio { width:100%; height:34px; display:block; }
+  .hint { color:var(--dim); font-size:11px; margin:4px 0 0; }
+</style>
+<header>
+  <h1>beatgrid &amp; phrase tuner</h1>
+  <select id="track" title="test tracks"></select>
+  <button id="prev" title="previous track">◀</button>
+  <button id="next" title="next track">▶</button>
+  <button id="reset" title="reset every knob to the app's defaults">Reset defaults</button>
+  <span id="status"></span>
+</header>
+<div id="layout">
+  <aside id="controls"></aside>
+  <main>
+    <div class="panel player"><audio id="player" controls preload="metadata"></audio></div>
+    <div id="gridStats" class="panel stats"></div>
+    <div class="canvas-wrap"><canvas id="wave" title="wheel zoom, drag pan, click to seek, double-click reset view"></canvas><div id="waveHead" class="playhead"></div></div>
+    <div id="phraseBar" class="bar" title="phrases in the current waveform view"></div>
+    <div class="hint">Waveform coloured low/mid/high; faint lines beats, amber bars, white cuts, tinted phrases. Wheel zooms, drag pans, click seeks, double-click resets. Phrase bar shares the same view.</div>
+    <div id="phraseStats" class="panel stats"></div>
+    <div class="canvas-wrap"><canvas id="features" title="bar features used by the phrase detector in the visible range"></canvas><div id="featHead" class="playhead"></div></div>
+    <div class="hint">Per bar: low/mid/high levels; kick; boundary evidence (grey), harmony novelty (blue), peak threshold (amber dashed); cuts white, phase lines teal.</div>
+  </main>
+</div>
+<script>
+const palette = {
+  Intro: '#245a78', Outro: '#245a78', Build: '#9472d5', Drop: '#ca4b68',
+  Breakdown: '#e99b68', Chorus: '#48c5a1', Verse: '#c9a94e'
+};
+const colors = ['#e05252', '#4bbf73', '#4f8de8'];
+const state = {
+  schema: [], tracks: [], currentId: 0, defaults: {}, values: {},
+  data: null, wave: null, view: { from: 0, to: 1 },
+  controls: new Map(), computeTimer: null, computeSeq: 0, waveTimer: null, waveSeq: 0
+};
+const $ = id => document.getElementById(id);
+const statusEl = $('status');
+
+function setStatus(text, err) {
+  statusEl.textContent = text || '';
+  statusEl.className = err ? 'err' : '';
+}
+
+function fmt(x, digits) { return Number(x).toFixed(digits); }
+
+function buildControls() {
+  const root = $('controls');
+  root.innerHTML = '';
+  const groups = new Map();
+  for (const row of state.schema) {
+    if (!groups.has(row.group)) groups.set(row.group, []);
+    groups.get(row.group).push(row);
+  }
+  for (const [group, rows] of groups) {
+    const det = document.createElement('details');
+    const open = group.startsWith('Grid: controls') || group.startsWith('Phrases: period') || group.startsWith('Phrases: segmentation');
+    if (open) det.open = true;
+    const sum = document.createElement('summary');
+    sum.textContent = group;
+    det.appendChild(sum);
+    const wrap = document.createElement('div');
+    wrap.className = 'rows';
+    for (const row of rows) {
+      const div = document.createElement('div');
+      div.title = row.key;
+      if (row.kind === 'bool') {
+        div.className = 'row bool';
+        const label = document.createElement('label');
+        label.textContent = row.label;
+        label.htmlFor = 'c-' + row.key;
+        const cb = document.createElement('input');
+        cb.type = 'checkbox';
+        cb.id = 'c-' + row.key;
+        cb.checked = !!row.value;
+        cb.addEventListener('input', () => {
+          state.values[row.key] = cb.checked;
+          scheduleCompute();
+        });
+        div.append(label, cb);
+        state.controls.set(row.key, { kind: 'bool', input: cb });
+      } else if (row.kind === 'select') {
+        div.className = 'row select';
+        const label = document.createElement('label');
+        label.textContent = row.label;
+        label.htmlFor = 'c-' + row.key;
+        const sel = document.createElement('select');
+        sel.id = 'c-' + row.key;
+        for (const opt of row.options) {
+          const o = document.createElement('option');
+          o.value = String(opt);
+          o.textContent = opt === 'auto' ? 'auto' : String(opt);
+          sel.appendChild(o);
+        }
+        sel.value = String(row.value);
+        sel.addEventListener('change', () => {
+          state.values[row.key] = sel.value;
+          scheduleCompute();
+        });
+        div.append(label, sel);
+        state.controls.set(row.key, { kind: 'select', input: sel });
+      } else {
+        div.className = 'row';
+        const label = document.createElement('label');
+        label.textContent = row.label;
+        label.htmlFor = 'c-' + row.key;
+        const range = document.createElement('input');
+        range.type = 'range';
+        range.id = 'c-' + row.key;
+        range.min = row.min; range.max = row.max; range.step = row.step;
+        range.value = row.value;
+        const num = document.createElement('input');
+        num.type = 'number';
+        num.min = row.min; num.max = row.max; num.step = row.step;
+        num.value = row.value;
+        const apply = v => {
+          if (!isFinite(v)) return;
+          v = Math.min(row.max, Math.max(row.min, v));
+          range.value = v; num.value = v;
+          state.values[row.key] = v;
+          scheduleCompute();
+        };
+        range.addEventListener('input', () => apply(parseFloat(range.value)));
+        num.addEventListener('change', () => apply(parseFloat(num.value)));
+        div.append(label, range, num);
+        state.controls.set(row.key, { kind: 'range', input: range, num });
+      }
+      wrap.appendChild(div);
+    }
+    det.appendChild(wrap);
+    root.appendChild(det);
+  }
+}
+
+function setValuesToDefaults() {
+  for (const [key, c] of state.controls) {
+    const v = state.defaults[key];
+    state.values[key] = v;
+    if (c.kind === 'bool') c.input.checked = !!v;
+    else if (c.kind === 'select') c.input.value = String(v);
+    else {
+      c.input.value = v;
+      c.num.value = v;
+    }
+  }
+}
+
+function requestBody() {
+  return Object.assign({ id: state.currentId }, state.values);
+}
+
+function scheduleCompute() {
+  clearTimeout(state.computeTimer);
+  state.computeTimer = setTimeout(compute, 30);
+}
+
+async function compute() {
+  clearTimeout(state.computeTimer);
+  const seq = ++state.computeSeq;
+  setStatus('computing…');
+  try {
+    const res = await fetch('/api/compute', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(requestBody())
+    });
+    const text = await res.text();
+    if (!res.ok) throw new Error(text || ('HTTP ' + res.status));
+    if (seq !== state.computeSeq) return;
+    const data = JSON.parse(text);
+    const trackChanged = !state.data || state.data.path !== data.path;
+    state.data = data;
+    if (trackChanged) {
+      state.view = { from: 0, to: data.duration || 1 };
+      state.wave = null;
+      requestWave();
+    }
+    updateStats();
+    renderWave();
+    renderFeatures();
+    renderPhraseBar();
+    updatePlayhead();
+    setStatus('');
+  } catch (err) {
+    if (seq !== state.computeSeq) return;
+    setStatus(String(err.message || err), true);
+  }
+}
+
+function scheduleWave() {
+  clearTimeout(state.waveTimer);
+  state.waveTimer = setTimeout(requestWave, 40);
+}
+
+async function requestWave() {
+  if (!state.data) return;
+  const seq = ++state.waveSeq;
+  const canvas = $('wave');
+  const cols = Math.max(400, Math.min(2000, Math.round(canvas.clientWidth || 1200)));
+  const id = state.currentId;
+  const { from, to } = state.view;
+  try {
+    const res = await fetch(`/api/wave?id=${id}&from=${from}&to=${to}&cols=${cols}`);
+    if (!res.ok) return;
+    const data = await res.json();
+    if (seq !== state.waveSeq || id !== state.currentId) return;
+    state.wave = data;
+    renderWave();
+  } catch (_) { /* ignore */ }
+}
+
+function updateStats() {
+  const d = state.data;
+  if (!d) return;
+  const g = d.grid, diag = g.diag;
+  const bits = [];
+  const add = (k, v, cls) => bits.push(`<span class="${cls || ''}">${k} <b>${v}</b></span>`);
+  add('track', d.name + (d.has_neural ? '' : ' (no neural models)'));
+  add('grid', g.source);
+  add('BPM', fmt(g.bpm, 3));
+  add('meter', fmt(g.meter, 0) + ' beats/bar');
+  add('first beat', fmt(g.first_beat, 3) + ' s');
+  add('first bar', fmt(g.first_bar_beat, 3) + ' s');
+  if (g.start != null) add('pickup start', fmt(g.start, 3) + ' s');
+  add('duration', fmt(d.duration, 1) + ' s');
+  add('bars', (d.features ? d.features.starts.length : 0));
+  add('mode', g.mode);
+  add('unsure', String(g.unsure), g.unsure ? 'warn' : '');
+  if (diag) {
+    add('on grid', fmt(100 * diag.on_grid, 0) + '%');
+    add('median beat err', fmt(1000 * diag.median_error, 0) + ' ms');
+    add('bar 1 share', fmt(100 * diag.phase_share, 0) + '%');
+    add('downbeats/beat', fmt(100 * diag.downbeats_per_beat, 0) + '%');
+    const phase = diag.downbeat_phase.map((n, i) => `${i + 1}:${n}`).join(' ');
+    add('downbeat places', phase || '-');
+  }
+  if (g.beatphase) {
+    const b = g.beatphase;
+    add('beat phase low', `${fmt(b.low_ratio, 2)}x off/on (needs ${fmt(b.threshold, 2)}x)`);
+    add('phase rises low', `on ${fmt(b.low_on, 1)} off ${fmt(b.low_off, 1)}`);
+    add('phase rises high', `on ${fmt(b.high_on, 1)} off ${fmt(b.high_off, 1)} (${fmt(b.high_ratio, 2)}x)`);
+    add('phase guard', (b.standard_half ? 'standard half-away' : 'standard agrees') + (b.bass_only ? ', bass only' : '') + (b.moved ? ', moves' : ', stays'), b.moved ? 'warn' : '');
+  }
+  add('raw beats', g.raw_beats + ' / ' + g.raw_downbeats + ' downbeats');
+  $('gridStats').innerHTML = bits.join('');
+
+  const p = d.diagnostics, m = p.measured;
+  const pb = [];
+  const addp = (k, v, cls) => pb.push(`<span class="${cls || ''}">${k} <b>${v}</b></span>`);
+  addp('phrases', d.phrases.length);
+  addp('cuts', d.cuts.length ? d.cuts.slice(1).map(b => b + 1).join(', ') || 'none' : 'none');
+  const periodTxt = m.period ? `${m.period} bars` : 'none (fallback)';
+  addp('measured period', periodTxt + ' conf ' + fmt(m.confidence, 2));
+  const cands = (m.candidates || []).slice(0, 5).map(c => `${c.period} (${fmt(c.score, 2)})`).join(', ');
+  addp('candidates', cands || 'none');
+  addp('effective period', p.period ? `${p.period} bars` : 'fallback 8/16');
+  addp('grid', p.grid + ' bars');
+  addp('phase', `used ${p.phase}, estimated ${p.phase_estimate}`);
+  addp('chroma', d.features.chroma ? 'yes' : 'no');
+  $('phraseStats').innerHTML = pb.join('');
+}
+
+function renderPhraseBar() {
+  const d = state.data;
+  const root = $('phraseBar');
+  root.innerHTML = '';
+  if (!d) return;
+  const { from, to } = state.view;
+  const span = Math.max(1e-6, to - from);
+  for (const p of d.phrases) {
+    const a = Math.max(p.start, from);
+    const b = Math.min(p.end, to);
+    if (b <= a) continue;
+    const left = (a - from) / span * 100;
+    const width = (b - a) / span * 100;
+    const el = document.createElement('div');
+    el.className = 'block';
+    el.style.left = left.toFixed(3) + '%';
+    el.style.width = width.toFixed(3) + '%';
+    el.style.background = palette[p.kind] || '#6b7280';
+    el.style.color = '#e8e8ea';
+    el.title = `bar ${p.bar + 1} · ${p.kind} · ${fmt(p.start, 1)}–${fmt(p.end, 1)} s · energy ${p.energy}`;
+    const label = document.createElement('span');
+    label.textContent = width >= 4 ? p.kind : '';
+    el.appendChild(label);
+    el.addEventListener('click', () => {
+      const pad = Math.max(1, (p.end - p.start) * 0.15);
+      state.view = { from: Math.max(0, p.start - pad), to: Math.min(d.duration, p.end + pad) };
+      viewChanged();
+    });
+    root.appendChild(el);
+  }
+}
+
+function updatePlayhead() {
+  const audio = $('player');
+  const d = state.data;
+  const t = audio.currentTime;
+  let frac = NaN;
+  if (d && isFinite(t)) {
+    const { from, to } = state.view;
+    frac = (t - from) / Math.max(1e-6, to - from);
+  }
+  for (const id of ['waveHead', 'featHead']) {
+    const el = $(id);
+    if (isFinite(frac) && frac >= 0 && frac <= 1) {
+      el.style.display = 'block';
+      el.style.left = (frac * 100).toFixed(4) + '%';
+    } else {
+      el.style.display = 'none';
+    }
+  }
+}
+
+function viewChanged() {
+  renderWave();
+  renderFeatures();
+  renderPhraseBar();
+  updatePlayhead();
+  scheduleWave();
+}
+
+function setAudioForTrack(id) {
+  const audio = $('player');
+  audio.pause();
+  audio.src = `/api/audio?id=${id}`;
+  audio.load();
+  updatePlayhead();
+}
+
+function setupCanvas(canvas) {
+  const dpr = window.devicePixelRatio || 1;
+  const w = canvas.clientWidth || 1200;
+  const h = canvas.clientHeight || 200;
+  if (canvas.width !== Math.round(w * dpr) || canvas.height !== Math.round(h * dpr)) {
+    canvas.width = Math.round(w * dpr);
+    canvas.height = Math.round(h * dpr);
+  }
+  const ctx = canvas.getContext('2d');
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.clearRect(0, 0, w, h);
+  return { ctx, w, h };
+}
+
+function timeTicks(from, to, count) {
+  const span = to - from;
+  const steps = [0.1, 0.25, 0.5, 1, 2, 5, 10, 15, 30, 60, 120, 300, 600];
+  let step = steps[steps.length - 1];
+  for (const s of steps) { if (span / s <= count) { step = s; break; } }
+  const out = [];
+  for (let t = Math.ceil(from / step) * step; t <= to + 1e-9; t += step) out.push(t);
+  return out;
+}
+
+function renderWave() {
+  const canvas = $('wave');
+  const { ctx, w, h } = setupCanvas(canvas);
+  const d = state.data;
+  if (!d) return;
+  const { from, to } = state.view;
+  const span = Math.max(1e-6, to - from);
+  const xOf = t => (t - from) / span * w;
+  const mid = h * 0.48;
+  const amp = h * 0.43;
+
+  // Phrase tint & labels.
+  for (const p of d.phrases) {
+    const x0 = xOf(p.start), x1 = xOf(p.end);
+    if (x1 < 0 || x0 > w) continue;
+    const x = Math.max(0, x0), rw = Math.min(w, x1) - x;
+    ctx.fillStyle = (palette[p.kind] || '#6b7280') + '28';
+    ctx.fillRect(x, 0, rw, h);
+    if (rw > 45) {
+      ctx.fillStyle = (palette[p.kind] || '#6b7280');
+      ctx.font = '600 11px system-ui,sans-serif';
+      ctx.fillText(p.kind, x + 4, 14);
+    }
+  }
+
+  // Waveform.
+  const wave = state.wave;
+  if (wave && wave.cols && wave.cols.length) {
+    const n = wave.cols.length;
+    const dt = (wave.to - wave.from) / n;
+    const lw = Math.max(1, w / n * 1.05);
+    for (let band = 0; band < 3; band++) {
+      ctx.strokeStyle = colors[band];
+      ctx.lineWidth = lw;
+      ctx.globalAlpha = 0.55;
+      ctx.beginPath();
+      for (let i = 0; i < n; i++) {
+        const t = wave.from + (i + 0.5) * dt;
+        if (t < from || t > to) continue;
+        const x = xOf(t);
+        const a = (wave.cols[i][band] / 255) * amp;
+        if (a < 0.2) continue;
+        ctx.moveTo(x, mid - a);
+        ctx.lineTo(x, mid + a);
+      }
+      ctx.stroke();
+    }
+    ctx.globalAlpha = 1;
+  }
+
+  // Beats and bars.
+  const g = d.grid;
+  const beatPx = (() => {
+    if (g.beats.length < 2) return 0;
+    const t0 = g.beats[Math.max(0, g.beats.findIndex(t => t >= from) - 1)];
+    const i = g.beats.findIndex(t => t > t0);
+    return i >= 0 ? Math.abs(xOf(g.beats[i]) - xOf(t0)) : 0;
+  })();
+  if (beatPx > 3) {
+    ctx.strokeStyle = '#e8e8ea';
+    ctx.globalAlpha = 0.12;
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    for (const t of g.beats) {
+      if (t < from || t > to) continue;
+      const x = xOf(t);
+      ctx.moveTo(x, 0); ctx.lineTo(x, h);
+    }
+    ctx.stroke();
+    ctx.globalAlpha = 1;
+  }
+  ctx.strokeStyle = '#f0b35b';
+  ctx.globalAlpha = 0.55;
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  for (let i = 0; i < g.bars.length; i++) {
+    const t = g.bars[i];
+    if (t < from || t > to) continue;
+    const x = xOf(t);
+    ctx.moveTo(x, 0); ctx.lineTo(x, h);
+  }
+  ctx.stroke();
+  ctx.globalAlpha = 1;
+
+  // Grid section markers (tempo changes).
+  if (g.markers.length > 1) {
+    ctx.strokeStyle = '#9472d5';
+    ctx.lineWidth = 1.5;
+    for (const m of g.markers) {
+      if (m.seconds < from || m.seconds > to) continue;
+      const x = xOf(m.seconds);
+      ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, h); ctx.stroke();
+      ctx.fillStyle = '#c9b3f0';
+      ctx.font = '10px system-ui';
+      ctx.fillText(m.bpm.toFixed(1), x + 3, h - 18);
+    }
+  }
+
+  // Cuts.
+  ctx.strokeStyle = '#ffffff';
+  ctx.globalAlpha = 0.85;
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  for (const p of d.phrases) {
+    if (p.start <= 0) continue;
+    if (p.start < from || p.start > to) continue;
+    const x = xOf(p.start);
+    ctx.moveTo(x, 0); ctx.lineTo(x, h);
+  }
+  ctx.stroke();
+  ctx.globalAlpha = 1;
+
+  // Time axis.
+  ctx.fillStyle = '#8a8a90';
+  ctx.font = '10px system-ui';
+  for (const t of timeTicks(from, to, 10)) {
+    const x = xOf(t);
+    ctx.fillRect(x, h - 16, 1, 6);
+    ctx.fillText(t >= 60 ? `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}` : `${t.toFixed(1)}s`, x + 3, h - 10);
+  }
+  ctx.fillStyle = '#a8a8ad';
+  ctx.fillText(`${fmt(from, 1)}–${fmt(to, 1)} s`, 6, h - 6);
+}
+
+function renderFeatures() {
+  const canvas = $('features');
+  const { ctx, w, h } = setupCanvas(canvas);
+  const d = state.data;
+  if (!d || !d.features) return;
+  const { from, to } = state.view;
+  const span = Math.max(1e-6, to - from);
+  const xOf = t => (t - from) / span * w;
+  const starts = d.features.starts;
+  const levels = d.features.levels;
+  const kicks = d.features.kicks;
+  const boundary = d.diagnostics.boundary;
+  const harmony = d.diagnostics.harmony;
+  const n = starts.length;
+  if (!n) return;
+
+  // Compute bar x extents in view.
+  const barX = i => {
+    const a = xOf(starts[i]);
+    const b = i + 1 < n ? xOf(starts[i + 1]) : xOf(d.duration);
+    return [a, b];
+  };
+
+  // Row geometry.
+  const rowLevels = [26, 92];
+  const rowKicks = [106, 144];
+  const rowEvidence = [158, 242];
+  ctx.font = '10px system-ui,sans-serif';
+
+  // Levels.
+  ctx.fillStyle = '#8a8a90';
+  ctx.fillText('band levels  low(red) mid(green) high(blue)', 6, 14);
+  const lmax = 1.5;
+  for (let band = 0; band < 3; band++) {
+    ctx.strokeStyle = colors[band];
+    ctx.lineWidth = 1.25;
+    ctx.beginPath();
+    let started = false;
+    for (let i = 0; i < n; i++) {
+      const [xa, xb] = barX(i);
+      if (xb < 0 || xa > w) { started = false; continue; }
+      const x = (Math.max(0, xa) + Math.min(w, xb)) / 2;
+      const y = rowLevels[1] - Math.min(levels[i][band], lmax) / lmax * (rowLevels[1] - rowLevels[0]);
+      if (!started) { ctx.moveTo(x, y); started = true; } else ctx.lineTo(x, y);
+    }
+    ctx.stroke();
+  }
+
+  // Kicks.
+  ctx.fillStyle = '#8a8a90';
+  ctx.fillText('kick', 6, 118);
+  ctx.strokeStyle = '#c9a94e';
+  ctx.lineWidth = 1.25;
+  ctx.beginPath();
+  let started = false;
+  const kmax = Math.max(1, ...kicks);
+  for (let i = 0; i < n; i++) {
+    const [xa, xb] = barX(i);
+    if (xb < 0 || xa > w) { started = false; continue; }
+    const x = (Math.max(0, xa) + Math.min(w, xb)) / 2;
+    const y = rowKicks[1] - Math.min(kicks[i], kmax) / kmax * (rowKicks[1] - rowKicks[0]);
+    if (!started) { ctx.moveTo(x, y); started = true; } else ctx.lineTo(x, y);
+  }
+  ctx.stroke();
+
+  // Evidence and harmony.
+  ctx.fillStyle = '#8a8a90';
+  ctx.fillText('boundary evidence (grey), harmony novelty (blue), peak threshold (amber dashed)', 6, 152);
+  const bmax = Math.max(1e-6, ...boundary);
+  ctx.lineWidth = 1.25;
+  ctx.strokeStyle = '#d0d0d5';
+  ctx.beginPath();
+  started = false;
+  for (let i = 0; i < n; i++) {
+    const [xa, xb] = barX(i);
+    if (xb < 0 || xa > w) { started = false; continue; }
+    const x = (Math.max(0, xa) + Math.min(w, xb)) / 2;
+    const y = rowEvidence[1] - Math.min(boundary[i] / bmax, 1) * (rowEvidence[1] - rowEvidence[0]);
+    if (!started) { ctx.moveTo(x, y); started = true; } else ctx.lineTo(x, y);
+  }
+  ctx.stroke();
+  ctx.strokeStyle = '#5b9bff';
+  ctx.beginPath();
+  started = false;
+  for (let i = 0; i < n; i++) {
+    const [xa, xb] = barX(i);
+    if (xb < 0 || xa > w) { started = false; continue; }
+    const x = (Math.max(0, xa) + Math.min(w, xb)) / 2;
+    const hv = harmony[i] || 0;
+    const y = rowEvidence[1] - Math.min(hv, 1) * (rowEvidence[1] - rowEvidence[0]);
+    if (!started) { ctx.moveTo(x, y); started = true; } else ctx.lineTo(x, y);
+  }
+  ctx.stroke();
+
+  // Peak threshold from current phrases.period_peak.
+  const peak = Number(state.values['phrases.period_peak'] ?? 0.25);
+  const thY = rowEvidence[1] - Math.min(peak * bmax / bmax, 1) * (rowEvidence[1] - rowEvidence[0]);
+  ctx.strokeStyle = '#f0b35b';
+  ctx.setLineDash([4, 3]);
+  ctx.beginPath(); ctx.moveTo(0, thY); ctx.lineTo(w, thY); ctx.stroke();
+  ctx.setLineDash([]);
+
+  // Phase grid lines (bars on the effective phase).
+  const p = d.diagnostics;
+  const gridStep = Math.max(1, p.grid || 1);
+  const ph = p.phase || 0;
+  ctx.strokeStyle = '#48c5a1';
+  ctx.globalAlpha = 0.28;
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  for (let i = ph; i < n; i += gridStep) {
+    const x = xOf(starts[i]);
+    if (x < 0 || x > w) continue;
+    ctx.moveTo(x, rowEvidence[0] - 8); ctx.lineTo(x, h);
+  }
+  ctx.stroke();
+  ctx.globalAlpha = 1;
+
+  // Cuts.
+  ctx.strokeStyle = '#ffffff';
+  ctx.globalAlpha = 0.85;
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  for (const bar of d.cuts) {
+    if (bar <= 0 || bar >= n) continue;
+    const x = xOf(starts[bar]);
+    if (x < 0 || x > w) continue;
+    ctx.moveTo(x, 0); ctx.lineTo(x, h);
+  }
+  ctx.stroke();
+  ctx.globalAlpha = 1;
+
+  // Bar numbers (when bars are wide enough).
+  const barW = (starts.length > 1 ? Math.abs(xOf(starts[1]) - xOf(starts[0])) : 0);
+  if (barW > 28) {
+    ctx.fillStyle = '#8a8a90';
+    for (let i = 0; i < n; i++) {
+      const x = xOf(starts[i]);
+      if (x < -20 || x > w) continue;
+      ctx.fillText(String(i + 1), x + 3, h - 6);
+    }
+  }
+}
+
+// Canvas interaction: zoom/pan on both views.
+function wireCanvas() {
+  let drag = null;
+  for (const el of [$('wave'), $('features')]) {
+    el.addEventListener('wheel', e => {
+      if (!state.data) return;
+      e.preventDefault();
+      const rect = el.getBoundingClientRect();
+      const frac = Math.min(1, Math.max(0, (e.clientX - rect.left) / rect.width));
+      const { from, to } = state.view;
+      const span = to - from;
+      const center = from + frac * span;
+      const factor = e.deltaY < 0 ? 0.8 : 1.25;
+      const newSpan = Math.max(2, Math.min(state.data.duration, span * factor));
+      let nf = center - frac * newSpan;
+      nf = Math.max(0, Math.min(state.data.duration - newSpan, nf));
+      state.view = { from: nf, to: nf + newSpan };
+      viewChanged();
+    }, { passive: false });
+    el.addEventListener('mousedown', e => {
+      if (!state.data) return;
+      drag = { x: e.clientX, view: { ...state.view }, canvas: el, moved: false };
+      el.style.cursor = 'grabbing';
+    });
+    el.addEventListener('dblclick', () => {
+      if (!state.data) return;
+      state.view = { from: 0, to: state.data.duration };
+      viewChanged();
+    });
+  }
+  window.addEventListener('mousemove', e => {
+    if (!drag) return;
+    const rect = drag.canvas.getBoundingClientRect();
+    const dx = e.clientX - drag.x;
+    if (!drag.moved && Math.abs(dx) < 3) return;
+    drag.moved = true;
+    const span = drag.view.to - drag.view.from;
+    const delta = -dx / rect.width * span;
+    let from = drag.view.from + delta;
+    from = Math.max(0, Math.min(state.data.duration - span, from));
+    state.view = { from, to: from + span };
+    viewChanged();
+  });
+  window.addEventListener('mouseup', e => {
+    if (!drag) return;
+    const d = drag;
+    drag = null;
+    d.canvas.style.cursor = 'crosshair';
+    if (!d.moved && state.data) {
+      const rect = d.canvas.getBoundingClientRect();
+      const frac = Math.min(1, Math.max(0, (e.clientX - rect.left) / rect.width));
+      const { from, to } = state.view;
+      const audio = $('player');
+      audio.currentTime = Math.min(state.data.duration, Math.max(0, from + frac * (to - from)));
+      updatePlayhead();
+    }
+  });
+  window.addEventListener('resize', () => {
+    renderWave(); renderFeatures(); renderPhraseBar(); updatePlayhead(); requestWave();
+  });
+  const audio = $('player');
+  let raf = null;
+  const tick = () => {
+    updatePlayhead();
+    if (!audio.paused && !audio.ended) raf = requestAnimationFrame(tick);
+    else raf = null;
+  };
+  audio.addEventListener('play', () => { if (!raf) raf = requestAnimationFrame(tick); });
+  for (const ev of ['timeupdate', 'seeked', 'pause', 'ended', 'loadedmetadata', 'durationchange']) {
+    audio.addEventListener(ev, updatePlayhead);
+  }
+}
+
+async function init() {
+  wireCanvas();
+  try {
+    const [schema, tracks] = await Promise.all([
+      fetch('/api/schema').then(r => r.json()),
+      fetch('/api/tracks').then(r => r.json())
+    ]);
+    state.schema = schema;
+    state.tracks = tracks;
+    for (const row of schema) {
+      state.defaults[row.key] = row.value;
+      state.values[row.key] = row.value;
+    }
+    buildControls();
+    const sel = $('track');
+    for (const t of tracks) {
+      const o = document.createElement('option');
+      o.value = t.id;
+      o.textContent = t.path || t.name;
+      o.title = t.path || t.name;
+      sel.appendChild(o);
+    }
+    sel.addEventListener('change', () => {
+      state.currentId = Number(sel.value);
+      state.data = null;
+      state.wave = null;
+      setAudioForTrack(state.currentId);
+      setStatus('loading track…');
+      compute();
+    });
+    $('prev').addEventListener('click', () => {
+      sel.selectedIndex = (sel.selectedIndex - 1 + sel.options.length) % sel.options.length;
+      sel.dispatchEvent(new Event('change'));
+    });
+    $('next').addEventListener('click', () => {
+      sel.selectedIndex = (sel.selectedIndex + 1) % sel.options.length;
+      sel.dispatchEvent(new Event('change'));
+    });
+    $('reset').addEventListener('click', () => {
+      setValuesToDefaults();
+      scheduleCompute();
+    });
+    state.currentId = tracks.length ? Number(tracks[0].id) : 0;
+    if (tracks.length) {
+      sel.selectedIndex = 0;
+      setAudioForTrack(state.currentId);
+      setStatus('loading track…');
+      compute();
+    } else {
+      setStatus('no tracks found', true);
+    }
+  } catch (err) {
+    setStatus('failed to load: ' + (err.message || err), true);
+  }
+}
+init();
+</script>

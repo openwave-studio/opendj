@@ -499,7 +499,10 @@ fn track_json(t: Option<&Track>, wave: Option<&str>, camelot: bool) -> Value {
     let mut beats = Vec::new();
     let mut downbeat = 0;
     if !t.grid.is_empty() && t.duration > 0.0 {
-        let first = t.grid.beat_at(0.0).ceil();
+        let first = t.grid.start().map_or_else(
+            || t.grid.beat_at(0.0).ceil(),
+            |start| t.grid.beat_at(start).ceil(),
+        );
         let last = t.grid.beat_at(t.duration).floor();
         let mut b = first;
         while b <= last && beats.len() < 20_000 {

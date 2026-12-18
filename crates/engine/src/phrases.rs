@@ -1,15 +1,24 @@
 //! Phrases: a track cut into sections of whole bars (intro, build, drop,
 //! breakdown, outro) from its beat grid and waveform.
 //!
-//! Each bar gets the mean level of the low, mid and high bands. A dynamic
-//! program then picks the cuts that fit those levels best with as few
-//! sections as it can, allowing only lengths of 8 to 32 bars in steps of 4
-//! (8 and 16 cost less), so short flickers never become phrases of their
-//! own. The first and last section may be shorter, down to 4 bars, for a
-//! pickup or a tail. Each cut then moves up to 4 bars to where the bass
-//! comes in or drops out, so a kick entering early ends the intro there;
-//! where the drums come or go too, the move waits for the kick on the
-//! beat, so a bass swell or riser before them doesn't count.
+//! Each bar gets the mean level of the low, mid and high bands. The
+//! detector measures the track's phrase period in whole bars from how
+//! regularly strong changes repeat on one phase, falling back to the 4-bar
+//! step with the 8/16-bar prior when none stands out. It then estimates the
+//! phrase phase: which bar of that period its changes fall on, scored from
+//! the harmony novelty, the level changes between bars and the kick
+//! changes, with bar 1 when the music gives no usable phase. A dynamic
+//! program then picks the cuts that fit the levels best with as few sections
+//! as it can, scored also on the boundary evidence (harmony, level and kick
+//! changes). Cuts stay on bar lines and prefer the measured period and
+//! estimated phase, but strong off-phase boundaries are allowed; middle
+//! sections can be 4 to 32 bars when the music supports them, with whole
+//! periods cheaper. The first and last section may also be 4 bars for a
+//! pickup or a tail, and the last may end off the bar grid. Each cut then
+//! moves by whole periods to where the bass comes in or drops out, so a kick
+//! entering a whole period early ends the intro there; where the drums come
+//! or go too, the move waits for the kick on the beat, so a bass swell or
+//! riser before them doesn't count.
 //! A section is a drop when its bass and level come close
 //! to the track's strongest section's, and a chorus (main groove) when they
 //! are a little further off; the others are named by where they fall. Neighbours of the same kind merge.
@@ -83,16 +92,21 @@ const MAX_BARS: usize = 32;
 const MIN_EDGE_BARS: usize = 4;
 /// Fewer bars than this: too short for phrases.
 const MIN_TRACK_BARS: usize = 16;
+/// The phrase period assumed when the music gives none: the 8/16-bar prior.
+const FALLBACK_PERIOD: usize = 8;
+/// The preferred bar grid when no phrase period stands out; off-phase cuts
+/// and lengths that are not whole 8/16-bar phrases still pay `NOT_EIGHT`.
+const FALLBACK_GRID: usize = MIN_EDGE_BARS;
 /// How much each band counts when fitting: bass most, as that is what
 /// drops and breakdowns change.
 const BAND_WEIGHT: [f32; 3] = [1.5, 1.0, 0.7];
 /// The price of one more section, in squared level units. Higher means
 /// fewer, longer phrases.
 const PER_SECTION: f32 = 1.2;
-/// The price of a length that is not a multiple of 8 bars, and of a first
-/// or last section that is not a multiple of 4.
+/// The price of a length that is not a multiple of the whole period (8
+/// bars in the fallback), and of an off-phase cut when the phase is
+/// estimated.
 const NOT_EIGHT: f32 = 0.4;
-const NOT_FOUR: f32 = 0.8;
 /// How far a cut may move to where the bass comes in or drops out, and
 /// how big that change must be (in normalised bass level).
 const SNAP_BARS: usize = 4;
@@ -112,8 +126,9 @@ const CHORUS_LEVEL_SHARE: f32 = 0.7;
 /// Bars on each side of a possible cut that the harmony is compared over
 /// (Foote's checkerboard novelty on the bars' chroma).
 const NOVELTY_BARS: usize = 4;
-/// How much a change of harmony counts towards a cut, in the same units as
-/// `PER_SECTION`, and the novelty below which it doesn't count at all.
+/// How much boundary evidence (harmony, level and kick changes) counts
+/// towards a cut, in the same units as `PER_SECTION`, and the evidence
+/// below which it doesn't count at all.
 const NOVELTY_WEIGHT: f32 = 4.0;
 const NOVELTY_FLOOR: f32 = 0.05;
 /// Two sections whose bars match at least this well (0..1) are the same
@@ -217,6 +232,71 @@ pub struct Params {
     pub band_weight: [f32; 3],
     /// Whether cuts move to where the bass comes in or drops out.
     pub snap: bool,
+    /// Where a cut's bar index falls within the phrase period; None
+    /// estimates it from the track. Some pins cuts to that phase.
+    pub phase: Option<usize>,
+    /// The phrase period in bars; None measures it from the music (falling
+    /// back to the 8/16-bar prior as a preference when the music gives no
+    /// period).
+    pub period: Option<usize>,
+    /// See `MIN_BARS`.
+    pub min_bars: usize,
+    /// See `MAX_BARS`.
+    pub max_bars: usize,
+    /// See `MIN_EDGE_BARS`.
+    pub min_edge_bars: usize,
+    /// See `FALLBACK_PERIOD`.
+    pub fallback_period: usize,
+    /// See `FALLBACK_GRID`.
+    pub fallback_grid: usize,
+    /// See `SNAP_BARS`.
+    pub snap_bars: usize,
+    /// See `SNAP_JUMP`.
+    pub snap_jump: f32,
+    /// See `KICK_JUMP`.
+    pub kick_jump: f32,
+    /// See `KICK_RATIO`.
+    pub kick_ratio: f32,
+    /// See `DROP_SHARE`.
+    pub drop_share: f32,
+    /// See `CHORUS_LOW_SHARE`.
+    pub chorus_low_share: f32,
+    /// See `CHORUS_LEVEL_SHARE`.
+    pub chorus_level_share: f32,
+    /// The share of the strongest level a returning chorus needs.
+    pub chorus_again_share: f32,
+    /// See `NOVELTY_BARS`.
+    pub novelty_bars: usize,
+    /// See `NOVELTY_FLOOR`.
+    pub novelty_floor: f32,
+    /// See `REPEAT_SIM`.
+    pub repeat_sim: f32,
+    /// Bars of slack either way when matching repeated sections.
+    pub repeat_shift: usize,
+    /// See `BAND_APART`.
+    pub band_apart: f32,
+    /// Harmony's share of the bar-likeness score (the rest is bands).
+    pub chroma_share: f32,
+    /// Chroma cosine below which bars count as unlike in the score.
+    pub chroma_floor: f32,
+    /// See `VERSE_LOW_SHARE`.
+    pub verse_low_share: f32,
+    /// See `VERSE_LEVEL_SHARE`.
+    pub verse_level_share: f32,
+    /// Last-quarter level over first-quarter level that counts as rising.
+    pub rising_ratio: f32,
+    /// See `PERIOD_SCORE`.
+    pub period_score: f32,
+    /// See `PERIOD_NEAR`.
+    pub period_near: f32,
+    /// See `PERIOD_CHANGES`.
+    pub period_changes: usize,
+    /// See `PERIOD_PEAK`.
+    pub period_peak: f32,
+    /// How far ahead the phase winner must be of the runner-up.
+    pub phase_margin: f32,
+    /// See `PERIOD_CHANGES`, for the phase's local peaks.
+    pub phase_min_peaks: usize,
 }
 
 impl Default for Params {
@@ -227,6 +307,37 @@ impl Default for Params {
             not_eight: NOT_EIGHT,
             band_weight: BAND_WEIGHT,
             snap: true,
+            phase: None,
+            period: None,
+            min_bars: MIN_BARS,
+            max_bars: MAX_BARS,
+            min_edge_bars: MIN_EDGE_BARS,
+            fallback_period: FALLBACK_PERIOD,
+            fallback_grid: FALLBACK_GRID,
+            snap_bars: SNAP_BARS,
+            snap_jump: SNAP_JUMP,
+            kick_jump: KICK_JUMP,
+            kick_ratio: KICK_RATIO,
+            drop_share: DROP_SHARE,
+            chorus_low_share: CHORUS_LOW_SHARE,
+            chorus_level_share: CHORUS_LEVEL_SHARE,
+            chorus_again_share: 0.5,
+            novelty_bars: NOVELTY_BARS,
+            novelty_floor: NOVELTY_FLOOR,
+            repeat_sim: REPEAT_SIM,
+            repeat_shift: 2,
+            band_apart: BAND_APART,
+            chroma_share: 0.5,
+            chroma_floor: 0.5,
+            verse_low_share: VERSE_LOW_SHARE,
+            verse_level_share: VERSE_LEVEL_SHARE,
+            rising_ratio: 1.25,
+            period_score: PERIOD_SCORE,
+            period_near: PERIOD_NEAR,
+            period_changes: PERIOD_CHANGES,
+            period_peak: PERIOD_PEAK,
+            phase_margin: 1.05,
+            phase_min_peaks: 2,
         }
     }
 }
@@ -254,16 +365,17 @@ pub fn bar_features(track: &Track) -> Option<BarFeatures> {
         return None;
     }
     // Bars start at the first bar line at or after the start (bar lines
-    // every fourth beat from beat 0, as the waveform draws them).
-    let first = (track.beat_at(0.0) / 4.0 - 1e-6).ceil() * 4.0;
+    // every `bar` beats from beat 0, as the waveform draws them).
+    let bar = track.beats_per_bar();
+    let first = (track.beat_at(0.0) / bar - 1e-6).ceil() * bar;
     let mut starts = Vec::new();
     let mut ends = Vec::new();
     let mut levels = Vec::new();
     let mut kicks = Vec::new();
     let slice = |s: f64| ((s * wave.bins_per_second) as usize).min(slices.len());
     loop {
-        let beat = first + 4.0 * starts.len() as f64;
-        let (a, b) = (track.seconds_at(beat), track.seconds_at(beat + 4.0));
+        let beat = first + bar * starts.len() as f64;
+        let (a, b) = (track.seconds_at(beat), track.seconds_at(beat + bar));
         if b > track.duration {
             break;
         }
@@ -281,7 +393,7 @@ pub fn bar_features(track: &Track) -> Option<BarFeatures> {
         starts.push(a);
         ends.push(b);
         levels.push(sum.map(|s| s / (j - i) as f32));
-        kicks.push(kick(slices, |b| slice(track.seconds_at(beat + b))));
+        kicks.push(kick(slices, bar, |b| slice(track.seconds_at(beat + b))));
     }
     if levels.len() < MIN_TRACK_BARS {
         return None;
@@ -302,28 +414,175 @@ pub fn detect_with(track: &Track, params: &Params) -> Vec<Phrase> {
     bar_features(track).map_or_else(Vec::new, |f| detect_bars(&f, params))
 }
 
+/// The intermediate values phrase detection works from, for tuning and
+/// explanation: boundary curves, measured period and the phase used.
+#[derive(Clone, Debug)]
+pub struct Diagnostics {
+    /// Harmony checkerboard novelty per bar (see [`harmony_novelty`]).
+    pub harmony: Vec<f32>,
+    /// Combined boundary evidence per bar.
+    pub boundary: Vec<f32>,
+    /// The measured period, confidence and candidates, before any override.
+    pub measured: PeriodEstimate,
+    /// The period the fit uses (override or measured).
+    pub period: Option<usize>,
+    /// The grid step: effective period or the 4-bar fallback.
+    pub grid: usize,
+    /// The phase estimated from the music, before any override.
+    pub phase_estimate: usize,
+    /// The phase the fit uses.
+    pub phase: usize,
+}
+
+/// Computes the intermediate curves and choices [`detect_bars`] uses.
+pub fn diagnose_bars(f: &BarFeatures, params: &Params) -> Diagnostics {
+    let harmony = f.chroma.as_deref().map_or_else(
+        || vec![0.0; f.levels.len()],
+        |c| novelty(c, params.novelty_bars),
+    );
+    let boundary = boundary_evidence(f, &harmony, params);
+    let measured = period_estimate_with(f, params);
+    let period = params.period.map(|p| p.max(1)).or(measured.period);
+    let grid = period.unwrap_or(params.fallback_grid).max(1);
+    let phase_estimate = estimate_phase(&f.levels, &f.kicks, &harmony, grid, params);
+    let phase = params.phase.map_or(phase_estimate, |p| p % grid);
+    Diagnostics {
+        harmony,
+        boundary,
+        measured,
+        period,
+        grid,
+        phase_estimate,
+        phase,
+    }
+}
+
 /// [`detect_with`] on bars already measured.
 pub fn detect_bars(f: &BarFeatures, params: &Params) -> Vec<Phrase> {
-    let novelty = f
-        .chroma
-        .as_deref()
-        .map_or_else(|| vec![0.0; f.levels.len()], novelty);
-    let cuts = segment(&f.levels, &novelty, params);
-    from_cuts(f, &cuts, params.snap)
+    let d = diagnose_bars(f, params);
+    let cuts = segment(&f.levels, &d.boundary, d.phase, d.period, params);
+    from_cuts_with_period(
+        f,
+        &cuts,
+        params.snap,
+        d.period,
+        params.phase.is_none(),
+        params,
+    )
+}
+
+/// How much the weighted band levels change from the bar before; 0 at bar 0.
+fn level_changes(levels: &[[f32; 3]], band_weight: &[f32; 3]) -> Vec<f32> {
+    let mut out = vec![0.0; levels.len()];
+    let weight: f32 = band_weight.iter().sum();
+    for i in 1..levels.len() {
+        out[i] = ((0..3)
+            .map(|k| band_weight[k] * (levels[i][k] - levels[i - 1][k]).powi(2))
+            .sum::<f32>()
+            / weight)
+            .sqrt();
+    }
+    out
+}
+
+/// How much the kick changes from the bar before; 0 at bar 0.
+fn kick_changes(kicks: &[f32]) -> Vec<f32> {
+    let mut out = vec![0.0; kicks.len()];
+    for i in 1..kicks.len() {
+        out[i] = (kicks[i] - kicks[i - 1]).abs();
+    }
+    out
+}
+
+/// The phrase phase (index modulo `period`) of the music's changes: harmony
+/// novelty, level change and kick change each pick the phase where its
+/// changes concentrate and vote, weighted by its total so no measure's units
+/// dominate. 0 unless a strict majority agrees on another phase, at least
+/// two of its changes stand out as local peaks, and it wins clearly over
+/// the runner-up, so one change or a split vote does not move the grid off
+/// bar 1.
+fn estimate_phase(
+    levels: &[[f32; 3]],
+    kicks: &[f32],
+    harmony: &[f32],
+    period: usize,
+    params: &Params,
+) -> usize {
+    let period = period.max(1);
+    let level = level_changes(levels, &params.band_weight);
+    let kick = kick_changes(kicks);
+    let mut score = vec![0f32; period];
+    let mut votes = vec![0usize; period];
+    let mut peak_at = vec![false; levels.len()];
+    let mut active = 0usize;
+    for curve in [harmony, &level, &kick] {
+        let total: f32 = curve.iter().sum();
+        if total <= 1e-6 {
+            continue;
+        }
+        active += 1;
+        let mut part = vec![0f32; period];
+        for (i, &v) in curve.iter().enumerate().skip(1) {
+            part[i % period] += v / total;
+            let next = curve.get(i + 1).copied().unwrap_or(0.0);
+            if v > 0.0 && v >= curve[i - 1] && v > next {
+                peak_at[i] = true;
+            }
+        }
+        for p in 0..period {
+            score[p] += part[p];
+        }
+        let chosen = (0..period).fold(0, |b, p| if part[p] > part[b] { p } else { b });
+        votes[chosen] += 1;
+    }
+    let mut peaks = vec![0usize; period];
+    for (i, _) in peak_at.iter().enumerate().filter(|(_, &peak)| peak) {
+        peaks[i % period] += 1;
+    }
+    let mut best = 0;
+    for p in 1..period {
+        if (votes[p], score[p]) > (votes[best], score[best]) {
+            best = p;
+        }
+    }
+    let runner_up = (0..period)
+        .filter(|&p| p != best)
+        .map(|p| score[p])
+        .fold(0.0f32, f32::max);
+    if best != 0
+        && (votes[best] * 2 <= active
+            || peaks[best] < params.phase_min_peaks
+            || score[best] < params.phase_margin * runner_up)
+    {
+        return 0;
+    }
+    best
 }
 
 /// Phrases from sections that start on bars `cuts` (ascending, the first
 /// 0), found any way: each is moved to the bass when `snap`, then named,
 /// and neighbours of the same kind merge.
 pub fn from_cuts(f: &BarFeatures, cuts: &[usize], snap: bool) -> Vec<Phrase> {
+    let params = Params::default();
+    from_cuts_with_period(f, cuts, snap, phrase_period(f), true, &params)
+}
+
+fn from_cuts_with_period(
+    f: &BarFeatures,
+    cuts: &[usize],
+    snap: bool,
+    period: Option<usize>,
+    flexible: bool,
+    params: &Params,
+) -> Vec<Phrase> {
     let (levels, starts) = (&f.levels, &f.starts);
     let cuts = if snap {
-        refine(levels, &f.kicks, cuts)
+        refine(levels, &f.kicks, cuts, period, flexible, params)
     } else {
         cuts.to_vec()
     };
-    let repeats = repeats(levels, f.chroma.as_deref(), &cuts);
-    let kinds = classify(levels, &cuts, &repeats);
+    let repeats = repeats(levels, f.chroma.as_deref(), &cuts, params);
+    let kinds = classify(levels, &cuts, &repeats, params);
     let energy = Energy::of(levels);
     let n = levels.len();
     let mut phrases: Vec<Phrase> = Vec::new();
@@ -404,9 +663,9 @@ fn chroma_sim(a: &[f32; 12], b: &[f32; 12]) -> f32 {
 /// sides, over `NOVELTY_BARS` either way. A chord loop shorter than that
 /// averages out, so only a real change (new chords, a vocal or lead
 /// entering on new notes) stands out, even at the same loudness.
-fn novelty(chroma: &[[f32; 12]]) -> Vec<f32> {
+fn novelty(chroma: &[[f32; 12]], bars: usize) -> Vec<f32> {
     let n = chroma.len();
-    let l = NOVELTY_BARS;
+    let l = bars.max(1);
     let mut out = vec![0.0; n];
     if n < 2 * l {
         return out;
@@ -431,18 +690,26 @@ fn novelty(chroma: &[[f32; 12]]) -> Vec<f32> {
 
 /// How alike two bars are, 0..1: their band levels, and their harmony
 /// when known (a chroma cosine of 0.5 or less counts as unlike).
-fn bar_sim(levels: &[[f32; 3]], chroma: Option<&[[f32; 12]]>, a: usize, b: usize) -> f32 {
-    let w: f32 = BAND_WEIGHT.iter().sum();
+fn bar_sim(
+    levels: &[[f32; 3]],
+    chroma: Option<&[[f32; 12]]>,
+    a: usize,
+    b: usize,
+    params: &Params,
+) -> f32 {
+    let w: f32 = params.band_weight.iter().sum();
     let d = ((0..3)
-        .map(|k| BAND_WEIGHT[k] * (levels[a][k] - levels[b][k]).powi(2))
+        .map(|k| params.band_weight[k] * (levels[a][k] - levels[b][k]).powi(2))
         .sum::<f32>()
         / w)
         .sqrt();
-    let bands = (1.0 - d / BAND_APART).clamp(0.0, 1.0);
+    let bands = (1.0 - d / params.band_apart.max(1e-6)).clamp(0.0, 1.0);
     match chroma {
         Some(c) => {
-            let harmony = ((chroma_sim(&c[a], &c[b]) - 0.5) / 0.5).clamp(0.0, 1.0);
-            0.5 * bands + 0.5 * harmony
+            let range = (1.0 - params.chroma_floor).max(1e-6);
+            let harmony =
+                ((chroma_sim(&c[a], &c[b]) - params.chroma_floor) / range).clamp(0.0, 1.0);
+            (1.0 - params.chroma_share) * bands + params.chroma_share * harmony
         }
         None => bands,
     }
@@ -452,18 +719,24 @@ fn bar_sim(levels: &[[f32; 3]], chroma: Option<&[[f32; 12]]>, a: usize, b: usize
 /// later one plays the earlier one again: their bars match, in order, at
 /// least `REPEAT_SIM` on average, with up to 2 bars' slack in where each
 /// was cut, and neither is under half the other's length.
-fn repeats(levels: &[[f32; 3]], chroma: Option<&[[f32; 12]]>, cuts: &[usize]) -> Vec<Vec<bool>> {
+fn repeats(
+    levels: &[[f32; 3]],
+    chroma: Option<&[[f32; 12]]>,
+    cuts: &[usize],
+    params: &Params,
+) -> Vec<Vec<bool>> {
     let n = levels.len();
     let ends: Vec<usize> = cuts.iter().skip(1).copied().chain([n]).collect();
     let s = cuts.len();
     let mut out = vec![vec![false; s]; s];
+    let shift = params.repeat_shift as i64;
     for x in 0..s {
         for y in x + 1..s {
             let (lx, ly) = (ends[x] - cuts[x], ends[y] - cuts[y]);
             if 2 * lx.min(ly) < lx.max(ly) {
                 continue;
             }
-            let best = (-2i64..=2)
+            let best = (-shift..=shift)
                 .filter_map(|shift| {
                     let a0 = cuts[x];
                     let b0 = cuts[y] as i64 + shift;
@@ -472,15 +745,15 @@ fn repeats(levels: &[[f32; 3]], chroma: Option<&[[f32; 12]]>, cuts: &[usize]) ->
                     }
                     let b0 = b0 as usize;
                     let len = lx.min(ly).min(n.saturating_sub(b0));
-                    (len >= MIN_EDGE_BARS).then(|| {
+                    (len >= params.min_edge_bars).then(|| {
                         (0..len)
-                            .map(|k| bar_sim(levels, chroma, a0 + k, b0 + k))
+                            .map(|k| bar_sim(levels, chroma, a0 + k, b0 + k, params))
                             .sum::<f32>()
                             / len as f32
                     })
                 })
                 .fold(0.0, f32::max);
-            if best >= REPEAT_SIM {
+            if best >= params.repeat_sim {
                 out[x][y] = true;
                 out[y][x] = true;
             }
@@ -521,10 +794,10 @@ impl Energy {
 }
 
 /// A bar's kick: how much louder the bass is on each beat's first
-/// quarter (a sixteenth note) than over the rest of the beat, averaged over its 4 beats.
-/// A bassline or a riser swelling under the beat has none; drums do.
-/// `at` gives the waveform slice of a beat offset into the bar.
-fn kick(slices: &[WaveformBin], at: impl Fn(f64) -> usize) -> f32 {
+/// quarter (a sixteenth note) than over the rest of the beat, averaged over
+/// the bar's `beats` beats. A bassline or a riser swelling under the beat has
+/// none; drums do. `at` gives the waveform slice of a beat offset into the bar.
+fn kick(slices: &[WaveformBin], beats: f64, at: impl Fn(f64) -> usize) -> f32 {
     let low = |i: usize, j: usize| {
         let n = j.saturating_sub(i);
         if n == 0 {
@@ -536,13 +809,15 @@ fn kick(slices: &[WaveformBin], at: impl Fn(f64) -> usize) -> f32 {
             .sum::<f32>()
             / n as f32
     };
-    (0..4)
+    let count = beats.round().max(1.0) as usize;
+    (0..count)
         .map(|b| {
-            let (s, m, e) = (at(b as f64), at(b as f64 + 0.25), at(b as f64 + 1.0));
+            let b = b as f64;
+            let (s, m, e) = (at(b), at(b + 0.25), at(b + 1.0));
             (low(s, m) - low(m, e)).max(0.0)
         })
         .sum::<f32>()
-        / 4.0
+        / count as f32
 }
 
 /// Scales one measure so the track's loud bars (90th percentile) are 1.
@@ -566,25 +841,74 @@ fn normalise(levels: &mut [[f32; 3]]) {
     }
 }
 
+/// Shortest allowed middle section: 4 bars when the phase is estimated and
+/// strong changes can split a phrase, the measured period clamped to 4..8
+/// for a pinned phase, or 8 bars in the fallback with a pinned phase.
+fn inner_min(period: Option<usize>, flexible: bool, params: &Params) -> usize {
+    if flexible {
+        params.min_edge_bars.max(1)
+    } else if let Some(p) = period {
+        p.max(1)
+            .clamp(params.min_edge_bars.max(1), params.min_bars.max(1))
+    } else {
+        params.min_bars.max(1)
+    }
+}
+
 /// The price of a section `len` bars long, or None where it isn't allowed;
-/// `edge` for the first or last section.
-fn length_price(len: usize, edge: bool, not_eight: f32) -> Option<f32> {
-    if len > MAX_BARS || len < if edge { MIN_EDGE_BARS } else { MIN_BARS } {
+/// `edge` for the first or last section, `first` for the first one (which
+/// must still end on `phase` when locked), `last` for the last one (which
+/// may end off the bar grid). The grid is the measured `period`, or the
+/// fallback prior.
+#[allow(clippy::too_many_arguments)]
+fn length_price(
+    len: usize,
+    edge: bool,
+    first: bool,
+    last: bool,
+    phase: usize,
+    period: Option<usize>,
+    flexible: bool,
+    params: &Params,
+) -> Option<f32> {
+    let grid = period.unwrap_or(params.fallback_grid).max(1);
+    let inner_min = inner_min(period, flexible, params);
+    let min_edge = params.min_edge_bars.max(1);
+    if len > params.max_bars || len < if edge { min_edge } else { inner_min } {
         return None;
     }
-    if !len.is_multiple_of(4) {
-        return edge.then_some(NOT_FOUR + not_eight);
+    if !flexible && !last {
+        let on_grid = if first {
+            len % grid == phase % grid
+        } else {
+            len.is_multiple_of(grid)
+        };
+        if !on_grid {
+            return None;
+        }
     }
-    Some(if len.is_multiple_of(8) {
+    let whole = period.unwrap_or(params.fallback_period).max(1);
+    Some(if len.is_multiple_of(whole) {
         0.0
     } else {
-        not_eight
+        params.not_eight
     })
 }
 
 /// The first bar of each section, ascending, starting with 0. A cut where
-/// the harmony changes (`novelty`, one per bar) costs less.
-fn segment(levels: &[[f32; 3]], novelty: &[f32], p: &Params) -> Vec<usize> {
+/// the music changes (`boundary`, one per bar) costs less, and lengths in
+/// the measured period cost less than other whole-bar lengths. With no
+/// pinned phase, cuts prefer `phase` but strong off-phase boundaries are
+/// allowed.
+fn segment(
+    levels: &[[f32; 3]],
+    boundary: &[f32],
+    phase: usize,
+    period: Option<usize>,
+    p: &Params,
+) -> Vec<usize> {
+    let flexible = p.phase.is_none();
+    let grid = period.unwrap_or(p.fallback_grid).max(1);
     let n = levels.len();
     // Prefix sums of the weighted levels and their squares, so a section's
     // squared deviation from its mean is a few subtractions.
@@ -605,19 +929,30 @@ fn segment(levels: &[[f32; 3]], novelty: &[f32], p: &Params) -> Vec<usize> {
     let mut from = vec![0usize; n + 1];
     best[0] = 0.0;
     for j in 1..=n {
-        for i in j.saturating_sub(MAX_BARS)..j {
+        for i in j.saturating_sub(p.max_bars.max(1))..j {
             if !best[i].is_finite() {
                 continue;
             }
-            let Some(price) = length_price(j - i, i == 0 || j == n, p.not_eight) else {
+            let Some(price) = length_price(
+                j - i,
+                i == 0 || j == n,
+                i == 0,
+                j == n,
+                phase,
+                period,
+                flexible,
+                p,
+            ) else {
                 continue;
             };
             let bonus = if i == 0 {
                 0.0
             } else {
-                p.novelty_weight * (novelty[i] - NOVELTY_FLOOR).max(0.0)
+                p.novelty_weight * (boundary[i] - p.novelty_floor).max(0.0)
             };
-            let cost = best[i] + sse(i, j) + p.per_section + price - bonus;
+            let off_phase = flexible && i > 0 && i % grid != phase % grid;
+            let phase_cost = if off_phase { p.not_eight } else { 0.0 };
+            let cost = best[i] + sse(i, j) + p.per_section + price + phase_cost - bonus;
             if cost < best[j] {
                 best[j] = cost;
                 from[j] = i;
@@ -639,15 +974,24 @@ fn segment(levels: &[[f32; 3]], novelty: &[f32], p: &Params) -> Vec<usize> {
 }
 
 /// Moves each cut to where the bass actually comes in or drops out, up to
-/// `SNAP_BARS` either way: the fit above prefers whole 8- and 16-bar
-/// sections, so a kick entering on its own a few bars early would otherwise
-/// end up inside the intro. The bass crosses halfway between the levels on
-/// either side; the earliest crossing in reach wins. Where the kick
-/// (`kicks`, see [`kick`]) changes too, it must cross with the bass, so a
-/// bassline or riser swelling in a bar or two before the drums doesn't
-/// pull the cut early.
-fn refine(levels: &[[f32; 3]], kicks: &[f32], cuts: &[usize]) -> Vec<usize> {
+/// `SNAP_BARS` either way and only by whole `period` phrases: the fit above
+/// prefers whole 8- and 16-bar sections, so a kick entering on its own a
+/// few bars early would otherwise end up inside the intro. The bass crosses
+/// halfway between the levels on either side; the earliest crossing in
+/// reach wins. Where the kick (`kicks`, see [`kick`]) changes too, it must
+/// cross with the bass, so a bassline or riser swelling in a bar or two
+/// before the drums doesn't pull the cut early.
+fn refine(
+    levels: &[[f32; 3]],
+    kicks: &[f32],
+    cuts: &[usize],
+    period: Option<usize>,
+    flexible: bool,
+    params: &Params,
+) -> Vec<usize> {
     let n = levels.len();
+    let grid = period.unwrap_or(params.fallback_grid).max(1);
+    let min_middle = inner_min(period, flexible, params);
     let low = |a: usize, b: usize| levels[a..b].iter().map(|l| l[0]).sum::<f32>() / (b - a) as f32;
     let kick = |a: usize, b: usize| kicks[a..b].iter().sum::<f32>() / (b - a) as f32;
     let mut out = cuts.to_vec();
@@ -655,7 +999,7 @@ fn refine(levels: &[[f32; 3]], kicks: &[f32], cuts: &[usize]) -> Vec<usize> {
         let (a, c) = (out[i - 1], cuts[i]);
         let b = cuts.get(i + 1).copied().unwrap_or(n);
         let (before, after) = (low(a, c), low(c, b));
-        if (after - before).abs() < SNAP_JUMP {
+        if (after - before).abs() < params.snap_jump {
             continue;
         }
         let half = (before + after) / 2.0;
@@ -667,7 +1011,8 @@ fn refine(levels: &[[f32; 3]], kicks: &[f32], cuts: &[usize]) -> Vec<usize> {
         } else {
             (kick_after, kick_before)
         };
-        let kick_half = (hi_kick - lo_kick >= KICK_JUMP && hi_kick >= KICK_RATIO * lo_kick)
+        let kick_half = (hi_kick - lo_kick >= params.kick_jump
+            && hi_kick >= params.kick_ratio * lo_kick)
             .then_some((kick_before + kick_after) / 2.0);
         let kicked = |x: usize| {
             kick_half.is_none_or(|h| {
@@ -680,14 +1025,18 @@ fn refine(levels: &[[f32; 3]], kicks: &[f32], cuts: &[usize]) -> Vec<usize> {
             })
         };
         // Both sides keep their least length.
-        let min_left = if i == 1 { MIN_EDGE_BARS } else { MIN_BARS };
-        let min_right = if i + 1 == cuts.len() {
-            MIN_EDGE_BARS
+        let min_left = if i == 1 {
+            params.min_edge_bars.max(1)
         } else {
-            MIN_BARS
+            min_middle
         };
-        let lo = c.saturating_sub(SNAP_BARS).max(a + min_left);
-        let hi = (c + SNAP_BARS).min(b.saturating_sub(min_right));
+        let min_right = if i + 1 == cuts.len() {
+            params.min_edge_bars.max(1)
+        } else {
+            min_middle
+        };
+        let lo = c.saturating_sub(params.snap_bars).max(a + min_left);
+        let hi = (c + params.snap_bars).min(b.saturating_sub(min_right));
         // A crossing: a bar on the old side of halfway, then two on the new.
         let crosses = |x: usize| {
             let next = [levels[x][0], levels[(x + 1).min(n - 1)][0]];
@@ -697,7 +1046,13 @@ fn refine(levels: &[[f32; 3]], kicks: &[f32], cuts: &[usize]) -> Vec<usize> {
                 levels[x - 1][0] >= half && next.iter().all(|&l| l < half)
             }
         };
-        if let Some(x) = (lo..=hi).find(|&x| crosses(x) && kicked(x)) {
+        // Stay on the cut's bar phase: move by whole periods only.
+        let phase = c % grid;
+        let first_on_phase = lo + (phase + grid - lo % grid) % grid;
+        if let Some(x) = (first_on_phase..=hi)
+            .step_by(grid)
+            .find(|&x| crosses(x) && kicked(x))
+        {
             out[i] = x;
         }
     }
@@ -706,7 +1061,12 @@ fn refine(levels: &[[f32; 3]], kicks: &[f32], cuts: &[usize]) -> Vec<usize> {
 
 /// The kind of each section (`cuts` are their first bars; `repeats` says
 /// which sections play another again, see [`repeats`]).
-fn classify(levels: &[[f32; 3]], cuts: &[usize], repeats: &[Vec<bool>]) -> Vec<PhraseKind> {
+fn classify(
+    levels: &[[f32; 3]],
+    cuts: &[usize],
+    repeats: &[Vec<bool>],
+    params: &Params,
+) -> Vec<PhraseKind> {
     let n = levels.len();
     let mean = |a: usize, b: usize| {
         let mut m = [0f32; 3];
@@ -722,11 +1082,14 @@ fn classify(levels: &[[f32; 3]], cuts: &[usize], repeats: &[Vec<bool>]) -> Vec<P
     let top_level = means.iter().map(|m| level(*m)).fold(0.0, f32::max);
     let drop: Vec<bool> = means
         .iter()
-        .map(|m| m[0] >= DROP_SHARE * top_low && level(*m) >= DROP_SHARE * top_level)
+        .map(|m| m[0] >= params.drop_share * top_low && level(*m) >= params.drop_share * top_level)
         .collect();
     let chorus: Vec<bool> = means
         .iter()
-        .map(|m| m[0] >= CHORUS_LOW_SHARE * top_low && level(*m) >= CHORUS_LEVEL_SHARE * top_level)
+        .map(|m| {
+            m[0] >= params.chorus_low_share * top_low
+                && level(*m) >= params.chorus_level_share * top_level
+        })
         .collect();
     let first_drop = drop.iter().position(|&d| d);
     let strong = |s: usize| drop[s] || chorus[s];
@@ -736,7 +1099,7 @@ fn classify(levels: &[[f32; 3]], cuts: &[usize], repeats: &[Vec<bool>]) -> Vec<P
     let chorus_again: Vec<bool> = (0..cuts.len())
         .map(|s| {
             middle(s)
-                && level(means[s]) >= 0.5 * top_level
+                && level(means[s]) >= params.chorus_again_share * top_level
                 && (0..cuts.len()).any(|o| o != s && strong(o) && repeats[s][o])
         })
         .collect();
@@ -748,9 +1111,9 @@ fn classify(levels: &[[f32; 3]], cuts: &[usize], repeats: &[Vec<bool>]) -> Vec<P
         .map(|s| {
             song && middle(s)
                 && !strong(s)
-                && means[s][0] >= VERSE_LOW_SHARE * top_low
-                && level(means[s]) >= VERSE_LEVEL_SHARE * top_level
-                && !rising(levels, cuts[s], ends[s])
+                && means[s][0] >= params.verse_low_share * top_low
+                && level(means[s]) >= params.verse_level_share * top_level
+                && !rising(levels, cuts[s], ends[s], params.rising_ratio)
                 && (0..cuts.len()).any(|o| o != s && middle(o) && !strong(o) && repeats[s][o])
         })
         .collect();
@@ -776,7 +1139,7 @@ fn classify(levels: &[[f32; 3]], cuts: &[usize], repeats: &[Vec<bool>]) -> Vec<P
             } else if last_strong.is_some_and(|l| s > l) {
                 PhraseKind::Outro
             } else if first_drop.is_none_or(|f| s < f)
-                || strong_next && rising(levels, cuts[s], ends[s])
+                || strong_next && rising(levels, cuts[s], ends[s], params.rising_ratio)
             {
                 // A lift into the first drop, or one that climbs into the next.
                 PhraseKind::Build
@@ -789,18 +1152,201 @@ fn classify(levels: &[[f32; 3]], cuts: &[usize], repeats: &[Vec<bool>]) -> Vec<P
 
 /// Whether the level climbs through bars `a..b`: its last quarter is
 /// clearly louder than its first.
-fn rising(levels: &[[f32; 3]], a: usize, b: usize) -> bool {
+fn rising(levels: &[[f32; 3]], a: usize, b: usize, ratio: f32) -> bool {
     let q = ((b - a) / 4).max(1);
     let avg = |r: &[[f32; 3]]| r.iter().map(|l| l[0] + l[1] + l[2]).sum::<f32>() / r.len() as f32;
-    avg(&levels[b - q..b]) > avg(&levels[a..a + q]) * 1.25
+    avg(&levels[b - q..b]) > avg(&levels[a..a + q]) * ratio
 }
 
 /// The harmony-change curve the fit uses (see `novelty`), one per bar;
 /// zeros without chroma. For phrase-bench.
 pub fn harmony_novelty(f: &BarFeatures) -> Vec<f32> {
+    harmony_novelty_with(f, NOVELTY_BARS)
+}
+
+/// [`harmony_novelty`] with a custom checkerboard half-width in bars.
+pub fn harmony_novelty_with(f: &BarFeatures, bars: usize) -> Vec<f32> {
     f.chroma
         .as_deref()
-        .map_or_else(|| vec![0.0; f.levels.len()], novelty)
+        .map_or_else(|| vec![0.0; f.levels.len()], |c| novelty(c, bars))
+}
+
+/// Candidate phrase periods are whole bars, from 4 to 32, with at least
+/// three repeats in the track; a shorter period wins when it is nearly as
+/// strong as a multiple of itself (4 over 8 over 16), so a harmonic of the
+/// real period does not replace it.
+const PERIOD_SCORE: f32 = 0.35;
+const PERIOD_NEAR: f32 = 0.9;
+/// Strong changes needed on one place in the period before it counts.
+const PERIOD_CHANGES: usize = 3;
+/// A change below this share of the strongest one is not a boundary.
+const PERIOD_PEAK: f32 = 0.25;
+
+/// One candidate phrase period and how well the boundary events and bar
+/// recurrence support it, 0..1.
+#[derive(Clone, Copy, Debug)]
+pub struct PeriodCandidate {
+    pub period: usize,
+    pub score: f32,
+}
+
+/// The measured phrase period, its confidence and the candidate periods
+/// ranked by support. `period` is None when none stands out and the
+/// 8/16-bar prior applies.
+#[derive(Clone, Debug)]
+pub struct PeriodEstimate {
+    pub period: Option<usize>,
+    pub confidence: f32,
+    pub candidates: Vec<PeriodCandidate>,
+}
+
+impl PeriodEstimate {
+    /// An estimate with no period: the explicit 8/16-bar fallback state.
+    pub fn none() -> Self {
+        Self {
+            period: None,
+            confidence: 0.0,
+            candidates: Vec::new(),
+        }
+    }
+}
+
+/// Boundary evidence: the harmony, level and kick changes the period and
+/// phase are measured on, each scaled by its strongest change and averaged
+/// so one measure's units do not dominate; 0..1 per bar.
+fn boundary_evidence(f: &BarFeatures, harmony: &[f32], params: &Params) -> Vec<f32> {
+    let level = level_changes(&f.levels, &params.band_weight);
+    let kick = kick_changes(&f.kicks);
+    let mut sig = vec![0.0f32; f.levels.len()];
+    let mut active = 0usize;
+    for curve in [harmony, &level, &kick] {
+        let top = curve.iter().copied().fold(0.0f32, f32::max);
+        if top <= 1e-6 {
+            continue;
+        }
+        active += 1;
+        for (s, &v) in sig.iter_mut().zip(curve) {
+            *s += v / top;
+        }
+    }
+    if active > 0 {
+        sig.iter_mut().for_each(|s| *s /= active as f32);
+    }
+    sig
+}
+
+/// The combined change curve the period is measured on.
+fn period_signal(f: &BarFeatures, params: &Params) -> Vec<f32> {
+    let harmony = harmony_novelty_with(f, params.novelty_bars);
+    boundary_evidence(f, &harmony, params)
+}
+
+/// The track's boundary events in bars: each run of adjacent bars at or
+/// above `threshold`, placed at its weighted centre, so smeared peaks
+/// around one boundary become one event and separate changes stay apart.
+fn boundary_events(sig: &[f32], threshold: f32) -> Vec<usize> {
+    let mut events = Vec::new();
+    let mut i = 0;
+    while i < sig.len() {
+        if sig[i] < threshold {
+            i += 1;
+            continue;
+        }
+        let (mut weight, mut pos) = (0.0f32, 0.0f32);
+        while i < sig.len() && sig[i] >= threshold {
+            weight += sig[i];
+            pos += sig[i] * i as f32;
+            i += 1;
+        }
+        if weight > 0.0 {
+            events.push((pos / weight).round() as usize);
+        }
+    }
+    events
+}
+
+/// The track's phrase period in bars, measured from cleaned boundary events
+/// and how well its changes recur every whole number of bars on one phase;
+/// includes the confidence and candidate periods for diagnostics.
+pub fn period_estimate(f: &BarFeatures) -> PeriodEstimate {
+    period_estimate_with(f, &Params::default())
+}
+
+/// [`period_estimate`] with custom knobs.
+pub fn period_estimate_with(f: &BarFeatures, params: &Params) -> PeriodEstimate {
+    let sig = period_signal(f, params);
+    let n = sig.len();
+    let top = sig.iter().copied().fold(0.0f32, f32::max);
+    if top <= 1e-6 {
+        return PeriodEstimate::none();
+    }
+    let events = boundary_events(&sig, params.period_peak * top);
+    if events.len() < params.period_changes {
+        return PeriodEstimate::none();
+    }
+    let mean = sig.iter().sum::<f32>() / n as f32;
+    let centred: Vec<f32> = sig.iter().map(|v| v - mean).collect();
+    let max = params.max_bars.min(n / 3);
+    let mut candidates: Vec<PeriodCandidate> = Vec::new();
+    for cand in params.min_edge_bars.max(1)..=max {
+        let mut on_phase = vec![0usize; cand];
+        for &bar in &events {
+            on_phase[bar % cand] += 1;
+        }
+        let on_one = on_phase.iter().copied().max().unwrap_or(0);
+        if on_one < params.period_changes {
+            continue;
+        }
+        let (mut dot, mut ea, mut eb) = (0.0f32, 0.0f32, 0.0f32);
+        for i in 0..n - cand {
+            let (a, b) = (centred[i], centred[i + cand]);
+            dot += a * b;
+            ea += a * a;
+            eb += b * b;
+        }
+        let score = (dot / (ea * eb).sqrt().max(1e-9)).clamp(0.0, 1.0);
+        if score >= params.period_score {
+            candidates.push(PeriodCandidate {
+                period: cand,
+                score,
+            });
+        }
+    }
+    candidates.sort_by(|a, b| b.score.total_cmp(&a.score).then(a.period.cmp(&b.period)));
+    if candidates.is_empty() {
+        return PeriodEstimate::none();
+    }
+    let best = candidates[0];
+    let chosen = candidates
+        .iter()
+        .copied()
+        .filter(|c| {
+            c.score >= best.score * params.period_near
+                && (c.period == best.period || best.period.is_multiple_of(c.period))
+        })
+        .min_by_key(|c| c.period)
+        .unwrap_or(best);
+    PeriodEstimate {
+        period: Some(chosen.period),
+        confidence: chosen.score,
+        candidates,
+    }
+}
+
+/// The track's phrase period in bars; None when no period stands out and
+/// the 8/16-bar prior applies.
+pub fn phrase_period(f: &BarFeatures) -> Option<usize> {
+    period_estimate(f).period
+}
+
+/// Alias for [`phrase_period`].
+pub fn measure_period(f: &BarFeatures) -> Option<usize> {
+    phrase_period(f)
+}
+
+/// Alias for [`phrase_period`].
+pub fn estimate_period(f: &BarFeatures) -> Option<usize> {
+    phrase_period(f)
 }
 
 #[cfg(test)]
@@ -842,6 +1388,31 @@ mod tests {
         (t, bar)
     }
 
+    fn features(levels: Vec<[f32; 3]>, kicks: Vec<f32>) -> BarFeatures {
+        BarFeatures {
+            starts: (0..levels.len()).map(|i| i as f64).collect(),
+            levels,
+            kicks,
+            chroma: None,
+        }
+    }
+
+    fn cut_bars(phrases: &[Phrase]) -> Vec<usize> {
+        phrases.iter().map(|p| p.start.round() as usize).collect()
+    }
+
+    fn estimate_phase_for(f: &BarFeatures, period: usize) -> usize {
+        let harmony = f
+            .chroma
+            .as_deref()
+            .map_or_else(|| vec![0.0; f.levels.len()], |c| novelty(c, NOVELTY_BARS));
+        super::estimate_phase(&f.levels, &f.kicks, &harmony, period, &Params::default())
+    }
+
+    fn estimate_phase(f: &BarFeatures) -> usize {
+        estimate_phase_for(f, 4)
+    }
+
     #[test]
     fn phrases_are_kept_as_markers_beside_imported_ones() {
         let (mut t, _) = analysed(124.0, 128, 3);
@@ -875,6 +1446,9 @@ mod tests {
             ..section
         });
         assert!(imported(&t));
+        assert!(with_phrases(&t.info.markers, markers.clone())
+            .iter()
+            .any(|m| m.kind == MarkerKind::Phrase && !m.detected));
         // Not ready while the waveform is still being made.
         t.duration *= 2.0;
         assert!(!waveform_ready(&t));
@@ -930,13 +1504,747 @@ mod tests {
         levels.extend(vec![[0.4, 0.8, 1.0]; 3]);
         levels.extend(vec![[1.0, 1.0, 1.0]; 13]);
         levels.extend(vec![[0.2, 0.3, 0.3]; 16]);
-        let cuts = segment(&levels, &vec![0.0; levels.len()], &Params::default());
+        let cuts = segment(
+            &levels,
+            &vec![0.0; levels.len()],
+            0,
+            None,
+            &Params::default(),
+        );
         assert!(cuts.contains(&16) && cuts.contains(&64), "{cuts:?}");
         let ends = cuts.iter().skip(1).copied().chain([levels.len()]);
         assert!(
             cuts.iter().zip(ends).all(|(a, b)| b - a >= MIN_BARS),
             "the blip is not its own phrase: {cuts:?}"
         );
+    }
+
+    #[test]
+    fn cuts_follow_section_boundaries_with_whole_period_preference() {
+        // 8- and 16-bar sections: cut exactly on 8s and 16s.
+        let mut levels = vec![[0.2, 0.3, 0.3]; 8];
+        levels.extend(vec![[1.0, 1.0, 1.0]; 16]);
+        levels.extend(vec![[0.1, 0.6, 0.6]; 8]);
+        levels.extend(vec![[1.0, 1.0, 1.0]; 16]);
+        levels.extend(vec![[0.2, 0.3, 0.3]; 8]);
+        for snap in [true, false] {
+            let f = features(levels.clone(), vec![0.0; levels.len()]);
+            let p = detect_bars(
+                &f,
+                &Params {
+                    snap,
+                    ..Params::default()
+                },
+            );
+            assert_eq!(cut_bars(&p), [0, 8, 24, 32, 48], "snap {snap}");
+        }
+        // A 6-bar first section with one clear change at bar 7, seen by
+        // levels, kicks and harmony alike, cuts at that strong boundary
+        // even though it is off the fallback 4-bar grid.
+        let mut levels = vec![[0.2, 0.3, 0.3]; 6];
+        levels.extend(vec![[1.0, 1.0, 1.0]; 42]);
+        let kicks: Vec<f32> = vec![0.0; 6].into_iter().chain(vec![1.0; 42]).collect();
+        let mut chroma = vec![chord(&[0, 4, 7]); 6];
+        chroma.extend(vec![chord(&[2, 5, 9]); 42]);
+        for snap in [true, false] {
+            let mut f = features(levels.clone(), kicks.clone());
+            f.chroma = Some(chroma.clone());
+            let p = detect_bars(
+                &f,
+                &Params {
+                    snap,
+                    ..Params::default()
+                },
+            );
+            assert_eq!(cut_bars(&p), [0, 6], "snap {snap}");
+        }
+    }
+
+    #[test]
+    fn a_bass_entry_two_bars_early_does_not_move_the_cut() {
+        // The bass comes in at bar 14; the fit's cut is at 16, and the
+        // snap only moves by whole periods, so it stays at 16.
+        let mut levels = vec![[0.05, 0.4, 0.4]; 14];
+        levels.extend(vec![[0.6, 0.45, 0.45]; 2]);
+        levels.extend(vec![[1.0, 1.0, 1.0]; 32]);
+        levels.extend(vec![[0.1, 0.6, 0.6]; 16]);
+        levels.extend(vec![[1.0, 1.0, 1.0]; 16]);
+        let kicks: Vec<f32> = levels.iter().map(|l| l[0]).collect();
+        let f = features(levels.clone(), kicks.clone());
+        assert_eq!(phrase_period(&f), Some(16));
+        for snap in [true, false] {
+            let f = features(levels.clone(), kicks.clone());
+            let p = detect_bars(
+                &f,
+                &Params {
+                    snap,
+                    ..Params::default()
+                },
+            );
+            assert_eq!(cut_bars(&p), [0, 16, 48, 64], "snap {snap}");
+        }
+    }
+
+    #[test]
+    fn cuts_follow_the_phase_of_the_music() {
+        // A 6-bar first section, then 16, 8, 16 and 8: every change is on
+        // phase 2, so the cuts fall there, not on bar 1's phase.
+        let mut levels = vec![[0.2, 0.3, 0.3]; 6];
+        levels.extend(vec![[1.0, 1.0, 1.0]; 16]);
+        levels.extend(vec![[0.1, 0.6, 0.6]; 8]);
+        levels.extend(vec![[1.0, 1.0, 1.0]; 16]);
+        levels.extend(vec![[0.2, 0.3, 0.3]; 8]);
+        for snap in [true, false] {
+            let f = features(levels.clone(), vec![0.0; levels.len()]);
+            assert_eq!(estimate_phase(&f), 2);
+            let p = detect_bars(
+                &f,
+                &Params {
+                    snap,
+                    ..Params::default()
+                },
+            );
+            assert_eq!(cut_bars(&p), [0, 6, 22, 30, 46], "snap {snap}");
+        }
+    }
+
+    #[test]
+    fn phase_override_skips_the_estimate() {
+        let mut levels = vec![[0.2, 0.3, 0.3]; 6];
+        levels.extend(vec![[1.0, 1.0, 1.0]; 16]);
+        levels.extend(vec![[0.1, 0.6, 0.6]; 8]);
+        levels.extend(vec![[1.0, 1.0, 1.0]; 16]);
+        levels.extend(vec![[0.2, 0.3, 0.3]; 8]);
+        let f = features(levels, vec![0.0; 54]);
+        assert_eq!(estimate_phase(&f), 2);
+        for phase in [0, 1, 2, 3] {
+            let p = detect_bars(
+                &f,
+                &Params {
+                    phase: Some(phase),
+                    snap: false,
+                    ..Params::default()
+                },
+            );
+            let cuts = cut_bars(&p);
+            assert!(cuts.iter().skip(1).all(|b| b % 4 == phase), "{cuts:?}");
+        }
+    }
+
+    #[test]
+    fn phase_estimate_uses_each_change_measure() {
+        // Harmony alone: chords change at 9, 25 and 33, all phase 1.
+        let a = chord(&[9, 0, 4]);
+        let b = chord(&[2, 6, 9]);
+        let c = chord(&[0, 4, 7]);
+        let mut chroma = vec![a; 9];
+        chroma.extend(vec![b; 16]);
+        chroma.extend(vec![c; 8]);
+        chroma.extend(vec![a; 15]);
+        let mut f = features(vec![[0.8, 0.8, 0.8]; 48], vec![0.0; 48]);
+        f.chroma = Some(chroma);
+        assert_eq!(estimate_phase(&f), 1);
+        // Kick alone, with no chroma and flat levels: changes at 7, 23, 31.
+        let mut kicks = vec![0.0; 7];
+        kicks.extend(vec![1.0; 16]);
+        kicks.extend(vec![0.0; 8]);
+        kicks.extend(vec![1.0; 17]);
+        let f = features(vec![[0.8, 0.8, 0.8]; 48], kicks);
+        assert_eq!(estimate_phase(&f), 3);
+        // No changes anywhere: bar 1's phase.
+        let f = features(vec![[0.8, 0.8, 0.8]; 48], vec![0.0; 48]);
+        assert_eq!(estimate_phase(&f), 0);
+    }
+
+    #[test]
+    fn no_periodicity_still_produces_cuts() {
+        // Changes at 18, 31, 40 and 53, one on each phase: no phase has
+        // enough support, so the estimate falls back to bar 1 and the fit
+        // still cuts the track.
+        let mut levels = vec![[0.2, 0.3, 0.3]; 18];
+        levels.extend(vec![[1.0, 1.0, 1.0]; 13]);
+        levels.extend(vec![[0.1, 0.6, 0.6]; 9]);
+        levels.extend(vec![[1.0, 1.0, 1.0]; 13]);
+        levels.extend(vec![[0.2, 0.3, 0.3]; 11]);
+        let f = features(levels, vec![0.0; 64]);
+        assert_eq!(estimate_phase(&f), 0);
+        assert_eq!(phrase_period(&f), None, "irregular changes have no period");
+        let est = period_estimate(&f);
+        assert_eq!((est.period, est.confidence), (None, 0.0), "{est:?}");
+        assert!(est.candidates.is_empty(), "{est:?}");
+        let p = detect_bars(&f, &Params::default());
+        let cuts = cut_bars(&p);
+        assert_eq!(cuts, [0, 18, 31, 40, 53], "{p:?}");
+    }
+
+    #[test]
+    fn many_irregular_changes_have_no_period() {
+        // Ten changes at uneven spacing, so no whole-bar period recurs on
+        // one phase with enough support.
+        let lengths = [7usize, 9, 5, 11, 6, 8, 13, 4, 10, 7];
+        let mut levels = Vec::new();
+        for (section, &len) in lengths.iter().enumerate() {
+            let level = if section % 2 == 0 {
+                [0.2, 0.3, 0.3]
+            } else {
+                [1.0, 1.0, 1.0]
+            };
+            levels.extend(vec![level; len]);
+        }
+        let f = features(levels, vec![0.0; 80]);
+        assert_eq!(period_estimate(&f).period, None);
+        assert!(detect_bars(&f, &Params::default()).len() >= 2);
+    }
+
+    #[test]
+    fn period_ignores_scattered_extra_changes_and_harmonics() {
+        // 16-bar sections with a small swell inside each (two extra
+        // changes per section), and a 128-bar track where the 32-bar
+        // harmonic repeats too: the measured period is still 16.
+        let mut levels = Vec::new();
+        for section in 0..8 {
+            let base = if section % 2 == 0 { 0.2 } else { 1.0 };
+            for bar in 0..16 {
+                let swell = if (4..8).contains(&bar) { 0.3 } else { 0.0 };
+                let level = if section % 2 == 0 {
+                    base + swell
+                } else {
+                    base - swell
+                };
+                levels.push([level, level, level]);
+            }
+        }
+        let f = features(levels, vec![0.0; 128]);
+        assert_eq!(phrase_period(&f), Some(16));
+        let p = detect_bars(
+            &f,
+            &Params {
+                snap: false,
+                ..Params::default()
+            },
+        );
+        let cuts = cut_bars(&p);
+        for &cut in cuts.iter().skip(1) {
+            assert!(cut % 16 == 0, "cut {cut} off the 16-bar grid: {cuts:?}");
+        }
+    }
+
+    #[test]
+    fn measured_period_cuts_twelve_bar_sections() {
+        let mut levels = vec![[0.2, 0.3, 0.3]; 12];
+        levels.extend(vec![[1.0, 1.0, 1.0]; 12]);
+        levels.extend(vec![[0.2, 0.3, 0.3]; 12]);
+        levels.extend(vec![[1.0, 1.0, 1.0]; 12]);
+        let kicks: Vec<f32> = levels.iter().map(|l| l[0]).collect();
+        let f = features(levels, kicks);
+        assert_eq!(phrase_period(&f), Some(12));
+        let p = detect_bars(
+            &f,
+            &Params {
+                snap: false,
+                ..Params::default()
+            },
+        );
+        assert_eq!(cut_bars(&p), [0, 12, 24, 36], "{p:?}");
+    }
+
+    /// Alternating quiet and loud sections of the given bar lengths, with
+    /// deterministic live-level jitter, and the expected section starts.
+    fn live_sections(lengths: &[usize], jitter: f32) -> (BarFeatures, Vec<usize>) {
+        let mut levels = Vec::new();
+        let mut kicks = Vec::new();
+        let mut cuts = vec![0usize];
+        for (s, &len) in lengths.iter().enumerate() {
+            let base = if s % 2 == 0 {
+                [0.2, 0.3, 0.3]
+            } else {
+                [1.0, 1.0, 1.0]
+            };
+            for _ in 0..len {
+                let i = levels.len();
+                let t = i as f32 * 0.7 + s as f32 * 0.31;
+                let level = [
+                    (base[0] + jitter * t.sin()).clamp(0.0, 1.0),
+                    (base[1] + jitter * (t + 1.1).sin()).clamp(0.0, 1.0),
+                    (base[2] + jitter * (t + 2.3).sin()).clamp(0.0, 1.0),
+                ];
+                levels.push(level);
+                kicks.push(level[0]);
+            }
+            cuts.push(levels.len());
+        }
+        cuts.pop();
+        (features(levels, kicks), cuts)
+    }
+
+    #[test]
+    fn noisy_sections_cut_on_their_real_boundaries() {
+        for len in [4usize, 8, 12, 16] {
+            let (f, expected) = live_sections(&[len; 6], 0.05);
+            assert_eq!(phrase_period(&f), Some(len), "len {len}");
+            for snap in [true, false] {
+                let p = detect_bars(
+                    &f,
+                    &Params {
+                        snap,
+                        ..Params::default()
+                    },
+                );
+                assert_eq!(cut_bars(&p), expected, "len {len} snap {snap}");
+            }
+        }
+    }
+
+    #[test]
+    fn one_bar_off_phase_boundary_is_kept_with_live_levels() {
+        let (f, expected) = live_sections(&[16, 16, 16, 15, 17, 16, 16, 16], 0.05);
+        assert_eq!(expected, [0, 16, 32, 48, 63, 80, 96, 112]);
+        let est = period_estimate(&f);
+        assert_eq!(est.period, Some(16), "{est:?}");
+        for snap in [true, false] {
+            let p = detect_bars(
+                &f,
+                &Params {
+                    snap,
+                    ..Params::default()
+                },
+            );
+            assert_eq!(cut_bars(&p), expected, "snap {snap}");
+        }
+    }
+
+    #[test]
+    fn strong_four_bar_middle_section_is_kept() {
+        // 8-bar sections around one strong 4-bar break, then a 12-bar
+        // section back on the 8-bar grid.
+        let (f, expected) = live_sections(&[8, 8, 4, 12, 8, 8, 8, 8], 0.04);
+        assert_eq!(expected, [0, 8, 16, 20, 32, 40, 48, 56]);
+        let est = period_estimate(&f);
+        assert_eq!(est.period, Some(8), "{est:?}");
+        for snap in [true, false] {
+            let p = detect_bars(
+                &f,
+                &Params {
+                    snap,
+                    ..Params::default()
+                },
+            );
+            assert_eq!(cut_bars(&p), expected, "snap {snap}");
+        }
+    }
+
+    #[test]
+    fn four_bar_middle_section_is_kept_without_a_measured_period() {
+        let (f, expected) = live_sections(&[13, 17, 4, 21], 0.04);
+        assert_eq!(expected, [0, 13, 30, 34]);
+        assert_eq!(phrase_period(&f), None);
+        for snap in [true, false] {
+            let p = detect_bars(
+                &f,
+                &Params {
+                    snap,
+                    ..Params::default()
+                },
+            );
+            assert_eq!(cut_bars(&p), expected, "snap {snap}");
+        }
+    }
+
+    #[test]
+    fn a_mild_change_inside_a_section_does_not_cut() {
+        let mut levels = vec![[0.2, 0.3, 0.3]; 16];
+        levels.extend(vec![[1.0, 1.0, 1.0]; 16]);
+        levels.extend(vec![[0.2, 0.3, 0.3]; 16]);
+        levels.extend(vec![[1.0, 1.0, 1.0]; 16]);
+        // A live swell inside one loud section, well short of a new section.
+        levels[20..24].fill([0.82, 0.84, 0.84]);
+        let f = features(levels, vec![0.0; 64]);
+        assert_eq!(phrase_period(&f), Some(16));
+        for snap in [true, false] {
+            let p = detect_bars(
+                &f,
+                &Params {
+                    snap,
+                    ..Params::default()
+                },
+            );
+            assert_eq!(cut_bars(&p), [0, 16, 32, 48], "snap {snap}");
+        }
+    }
+
+    #[test]
+    fn boundary_events_merge_smeared_peaks() {
+        let mut sig = vec![0.0f32; 32];
+        for bar in [10, 11, 12, 22, 23] {
+            sig[bar] = 1.0;
+        }
+        assert_eq!(boundary_events(&sig, 0.5), [11, 23]);
+        let mut separate = vec![0.0f32; 32];
+        for bar in [4, 8, 12, 14, 16] {
+            separate[bar] = 1.0;
+        }
+        assert_eq!(boundary_events(&separate, 0.5), [4, 8, 12, 14, 16]);
+    }
+
+    #[test]
+    fn smeared_adjacent_novelty_peaks_measure_twelve_bars() {
+        let a = chord(&[9, 0, 4]);
+        let b = chord(&[2, 6, 9]);
+        let mut chroma = Vec::new();
+        for section in 0..4 {
+            let c = if section % 2 == 0 { a } else { b };
+            chroma.extend(vec![c; 12]);
+        }
+        let mut f = features(vec![[0.8, 0.8, 0.8]; 48], vec![0.0; 48]);
+        f.chroma = Some(chroma);
+        let nov = harmony_novelty(&f);
+        let top = nov.iter().copied().fold(0.0f32, f32::max);
+        assert!(
+            (11..=13).all(|i| nov[i] >= PERIOD_PEAK * top),
+            "the novelty peaks smear across adjacent bars: {nov:?}"
+        );
+        let est = period_estimate(&f);
+        assert_eq!(est.period, Some(12), "{est:?}");
+        assert!(est.confidence > 0.5, "{est:?}");
+        assert_eq!(est.candidates.first().map(|c| c.period), Some(12));
+        assert!(est
+            .candidates
+            .iter()
+            .all(|c| (0.0..=1.0).contains(&c.score)));
+    }
+
+    #[test]
+    fn sixteen_bar_sections_keep_their_period_and_cuts() {
+        let mut levels = Vec::new();
+        for k in 0..4 {
+            let lv = if k % 2 == 0 {
+                [0.2, 0.3, 0.3]
+            } else {
+                [1.0, 1.0, 1.0]
+            };
+            levels.extend(vec![lv; 16]);
+        }
+        let f = features(levels, vec![0.0; 64]);
+        assert_eq!(phrase_period(&f), Some(16));
+        let p = detect_bars(
+            &f,
+            &Params {
+                snap: false,
+                ..Params::default()
+            },
+        );
+        assert_eq!(cut_bars(&p), [0, 16, 32, 48], "{p:?}");
+    }
+
+    #[test]
+    fn eight_bar_sections_keep_their_period_and_cuts() {
+        let mut levels = Vec::new();
+        for k in 0..7 {
+            let lv = if k % 2 == 0 {
+                [0.2, 0.3, 0.3]
+            } else {
+                [1.0, 1.0, 1.0]
+            };
+            levels.extend(vec![lv; 8]);
+        }
+        let f = features(levels, vec![0.0; 56]);
+        assert_eq!(phrase_period(&f), Some(8));
+        for snap in [true, false] {
+            let p = detect_bars(
+                &f,
+                &Params {
+                    snap,
+                    ..Params::default()
+                },
+            );
+            assert_eq!(cut_bars(&p), [0, 8, 16, 24, 32, 40, 48], "snap {snap}");
+        }
+    }
+
+    #[test]
+    fn four_bar_sections_keep_their_period_and_cuts() {
+        let mut levels = Vec::new();
+        for k in 0..7 {
+            let lv = if k % 2 == 0 {
+                [0.2, 0.3, 0.3]
+            } else {
+                [1.0, 1.0, 1.0]
+            };
+            levels.extend(vec![lv; 4]);
+        }
+        let f = features(levels, vec![0.0; 28]);
+        assert_eq!(phrase_period(&f), Some(4));
+        for snap in [true, false] {
+            let p = detect_bars(
+                &f,
+                &Params {
+                    snap,
+                    ..Params::default()
+                },
+            );
+            assert_eq!(cut_bars(&p), [0, 4, 8, 12, 16, 20, 24], "snap {snap}");
+        }
+    }
+
+    #[test]
+    fn phase_is_measured_modulo_the_phrase_period() {
+        // 6 quiet bars, then 16 loud, 8 quiet, 16 loud and 8 quiet: every
+        // change is on bar 6 modulo 8, so cuts stay on that 8-bar phase.
+        let mut levels = vec![[0.2, 0.3, 0.3]; 6];
+        levels.extend(vec![[1.0, 1.0, 1.0]; 16]);
+        levels.extend(vec![[0.1, 0.6, 0.6]; 8]);
+        levels.extend(vec![[1.0, 1.0, 1.0]; 16]);
+        levels.extend(vec![[0.2, 0.3, 0.3]; 8]);
+        let f = features(levels, vec![0.0; 54]);
+        let harmony = harmony_novelty(&f);
+        assert_eq!(
+            super::estimate_phase(&f.levels, &f.kicks, &harmony, 8, &Params::default()),
+            6
+        );
+        for snap in [true, false] {
+            let p = detect_bars(
+                &f,
+                &Params {
+                    snap,
+                    phase: None,
+                    period: Some(8),
+                    ..Params::default()
+                },
+            );
+            let cuts = cut_bars(&p);
+            assert_eq!(cuts, [0, 6, 22, 30, 46], "snap {snap}");
+            assert!(cuts.iter().skip(1).all(|b| b % 8 == 6), "{cuts:?}");
+        }
+    }
+
+    #[test]
+    fn seven_beat_bars_measure_and_cut_on_their_bars() {
+        let (mut t, _) = analysed(124.0, 64, 3);
+        t.set_grid(t.beat_grid().with_beats_per_bar(7.0));
+        assert_eq!(t.beats_per_bar(), 7.0);
+        let f = bar_features(&t).expect("seven-beat bars");
+        assert!(f.starts.len() >= MIN_TRACK_BARS);
+        for w in f.starts.windows(2) {
+            let beats = t.beat_at(w[1]) - t.beat_at(w[0]);
+            assert!((beats - 7.0).abs() < 1e-3, "{beats} beats a bar");
+        }
+        let p = detect_bars(&f, &Params::default());
+        for phrase in p.iter().skip(1) {
+            let bar = t.beat_at(phrase.start) / 7.0;
+            assert!((bar - bar.round()).abs() < 1e-3, "bar {bar}");
+        }
+    }
+
+    #[test]
+    fn custom_params_change_the_fit() {
+        let mut levels = vec![[0.2, 0.3, 0.3]; 16];
+        levels.extend(vec![[1.0, 1.0, 1.0]; 16]);
+        levels.extend(vec![[0.2, 0.3, 0.3]; 16]);
+        let f = features(levels, vec![0.0; 48]);
+        let default = cut_bars(&detect_bars(&f, &Params::default()));
+        assert!(default.len() > 2, "{default:?}");
+        let merged = cut_bars(&detect_bars(
+            &f,
+            &Params {
+                per_section: 1000.0,
+                ..Params::default()
+            },
+        ));
+        assert_ne!(merged, default);
+    }
+
+    #[test]
+    fn odd_meter_fixtures_build_bars_and_cut_on_their_bars() {
+        use crate::beats::BeatGrid;
+        use crate::fixtures;
+        for fixture in fixtures::all() {
+            let a = analysis::analyse(&fixture.audio, Some(fixture.bpm));
+            let mut t = Track {
+                id: 0,
+                artist: String::new(),
+                title: String::new(),
+                album: String::new(),
+                genre: String::new(),
+                rating: 0,
+                bpm: fixture.bpm,
+                key: String::new(),
+                duration: fixture.audio.duration(),
+                first_beat: 0.0,
+                grid: Default::default(),
+                source: Source::Synth {
+                    seed: fixture.meter as u64,
+                },
+                waveform: Arc::new(a.waveform),
+                audio: None,
+                cover: None,
+                info: Default::default(),
+            };
+            t.set_grid(
+                BeatGrid::constant(fixture.bpm, 0.0).with_beats_per_bar(fixture.meter as f64),
+            );
+            let f = bar_features(&t).expect("fixture bars");
+            assert_eq!(t.beats_per_bar(), fixture.meter as f64);
+            for w in f.starts.windows(2) {
+                let beats = t.beat_at(w[1]) - t.beat_at(w[0]);
+                assert!(
+                    (beats - fixture.meter as f64).abs() < 1e-3,
+                    "{}: {beats} beats a bar",
+                    fixture.name
+                );
+            }
+            let phrases = detect_bars(&f, &Params::default());
+            assert!(phrases.len() >= 2, "{}: {phrases:?}", fixture.name);
+            for phrase in phrases.iter().skip(1) {
+                let bar = t.beat_at(phrase.start) / fixture.meter as f64;
+                assert!(
+                    (bar - bar.round()).abs() < 1e-3,
+                    "{}: cut at bar {bar}",
+                    fixture.name
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn odd_meter_fixtures_cut_on_their_measured_section_phrases() {
+        use crate::beats::BeatGrid;
+        use crate::fixtures;
+        for (meter, section) in [(5, 8), (7, 8), (5, 4), (7, 4)] {
+            let fixture = fixtures::odd_meter_sections(meter, 120.0, fixtures::BARS, section);
+            let a = analysis::analyse(&fixture.audio, Some(fixture.bpm));
+            let mut t = Track {
+                id: 0,
+                artist: String::new(),
+                title: String::new(),
+                album: String::new(),
+                genre: String::new(),
+                rating: 0,
+                bpm: fixture.bpm,
+                key: String::new(),
+                duration: fixture.audio.duration(),
+                first_beat: 0.0,
+                grid: Default::default(),
+                source: Source::Synth { seed: 1 },
+                waveform: Arc::new(a.waveform),
+                audio: None,
+                cover: None,
+                info: Default::default(),
+            };
+            t.set_grid(BeatGrid::constant(fixture.bpm, 0.0).with_beats_per_bar(meter as f64));
+            let f = bar_features(&t).expect("fixture bars");
+            let period = phrase_period(&f);
+            let p = detect_bars(&f, &Params::default());
+            let cuts: Vec<usize> = p
+                .iter()
+                .map(|ph| (t.beat_at(ph.start) / meter as f64).round() as usize)
+                .collect();
+            let expected: Vec<usize> = (0..fixture.bars).step_by(section).collect();
+            assert_eq!(
+                period,
+                Some(section),
+                "meter {meter} section {section}: cuts {cuts:?}"
+            );
+            assert_eq!(cuts, expected, "meter {meter} section {section}");
+        }
+    }
+
+    #[test]
+    fn snapping_moves_off_grid_cuts_by_whole_periods() {
+        // A fit whose cut sits at bar 14 (phase 2 of 4) and a bass entry at
+        // bar 10: snapping moves the cut to 10, not to an off-phase bar.
+        let mut levels = vec![[0.1, 0.4, 0.4]; 10];
+        levels.extend(vec![[1.0, 1.0, 1.0]; 22]);
+        let cuts = refine(
+            &levels,
+            &vec![0.0; levels.len()],
+            &[0, 14, 24],
+            Some(4),
+            true,
+            &Params::default(),
+        );
+        assert_eq!(cuts, [0, 10, 24]);
+    }
+
+    #[test]
+    fn generated_features_stay_on_bar_lines_with_soft_phase() {
+        let mut seed = 0x1234_5678u32;
+        let mut next = || {
+            seed ^= seed << 13;
+            seed ^= seed >> 17;
+            seed ^= seed << 5;
+            seed as f32 / u32::MAX as f32
+        };
+        let mut seen = 0;
+        for _ in 0..100 {
+            let n = 16 + (next() * 185.0) as usize;
+            let mut levels = Vec::with_capacity(n);
+            let mut kicks = Vec::with_capacity(n);
+            let mut level = [next(), next(), next()];
+            for _ in 0..n {
+                if next() < 0.15 {
+                    level = [next(), next(), next()];
+                }
+                levels.push(level);
+                kicks.push(next());
+            }
+            let f = features(levels, kicks);
+            let boundary = boundary_evidence(&f, &harmony_novelty(&f), &Params::default());
+            let period = phrase_period(&f);
+            let grid = period.unwrap_or(FALLBACK_GRID);
+            let estimated = estimate_phase_for(&f, grid);
+            for snap in [true, false] {
+                for phase in [None, Some(0), Some(1), Some(2), Some(3)] {
+                    let p = detect_bars(
+                        &f,
+                        &Params {
+                            snap,
+                            phase,
+                            ..Params::default()
+                        },
+                    );
+                    if p.is_empty() {
+                        continue;
+                    }
+                    seen += 1;
+                    let cuts = cut_bars(&p);
+                    let on = phase.map_or(estimated, |p| p % grid);
+                    let locked = phase.is_some();
+                    assert_eq!(cuts[0], 0, "{cuts:?}");
+                    assert!(cuts.windows(2).all(|w| w[0] < w[1]), "{cuts:?}");
+                    for &b in cuts.iter().skip(1) {
+                        if b % grid != on {
+                            assert!(!locked, "period {period:?} phase {on}: {cuts:?}");
+                            assert!(
+                                boundary[b] > NOVELTY_FLOOR,
+                                "off-phase cut at {b} needs boundary evidence: {cuts:?}"
+                            );
+                        }
+                    }
+                    let ends = cuts.iter().skip(1).copied().chain([n]);
+                    let inner = if phase.is_some() {
+                        if period.is_some() {
+                            grid.clamp(MIN_EDGE_BARS, MIN_BARS)
+                        } else {
+                            MIN_BARS
+                        }
+                    } else {
+                        MIN_EDGE_BARS
+                    };
+                    for (i, (&a, b)) in cuts.iter().zip(ends).enumerate() {
+                        let min = if i == 0 || i + 1 == cuts.len() {
+                            MIN_EDGE_BARS
+                        } else {
+                            inner
+                        };
+                        assert!(
+                            b - a >= min,
+                            "period {period:?} phase {phase:?} inner {inner}: {cuts:?} n={n} ({a}..{b})"
+                        );
+                    }
+                }
+            }
+        }
+        assert!(seen > 0);
     }
 
     #[test]
@@ -952,7 +2260,16 @@ mod tests {
         let cuts = refine(
             &levels,
             &kicks,
-            &segment(&levels, &vec![0.0; levels.len()], &Params::default()),
+            &segment(
+                &levels,
+                &vec![0.0; levels.len()],
+                0,
+                None,
+                &Params::default(),
+            ),
+            None,
+            true,
+            &Params::default(),
         );
         assert_eq!(cuts.get(1), Some(&12), "{cuts:?}");
         // The others are where the bass changes already.
@@ -975,7 +2292,16 @@ mod tests {
         let cuts = refine(
             &levels,
             &kicks,
-            &segment(&levels, &vec![0.0; levels.len()], &Params::default()),
+            &segment(
+                &levels,
+                &vec![0.0; levels.len()],
+                0,
+                None,
+                &Params::default(),
+            ),
+            None,
+            true,
+            &Params::default(),
         );
         assert_eq!(cuts.get(1), Some(&16), "{cuts:?}");
     }
@@ -990,8 +2316,8 @@ mod tests {
             .collect();
         let held: Vec<WaveformBin> = (0..400).map(|_| bin(200)).collect();
         let at = |b: f64| (b * 100.0) as usize;
-        assert!(kick(&hits, at) > 0.5, "{}", kick(&hits, at));
-        assert!(kick(&held, at) < 1e-3);
+        assert!(kick(&hits, 4.0, at) > 0.5, "{}", kick(&hits, 4.0, at));
+        assert!(kick(&held, 4.0, at) < 1e-3);
     }
 
     #[test]
@@ -1004,7 +2330,7 @@ mod tests {
         let cuts = [0, 16, 32, 56];
         use PhraseKind::*;
         assert_eq!(
-            classify(&levels, &cuts, &none(cuts.len())),
+            classify(&levels, &cuts, &none(cuts.len()), &Params::default()),
             [Intro, Drop, Chorus, Outro]
         );
     }
@@ -1021,7 +2347,7 @@ mod tests {
         let cuts = [0, 16, 32, 48, 56, 72];
         use PhraseKind::*;
         assert_eq!(
-            classify(&levels, &cuts, &none(cuts.len())),
+            classify(&levels, &cuts, &none(cuts.len()), &Params::default()),
             [Intro, Drop, Chorus, Breakdown, Drop, Outro]
         );
     }
@@ -1053,7 +2379,7 @@ mod tests {
         let (dm, e) = (chord(&[2, 5, 9]), chord(&[4, 8, 11]));
         let mut bars: Vec<[f32; 12]> = (0..16).map(|i| [am, f, c, g][i % 4]).collect();
         bars.extend((0..16).map(|i| [dm, e][(i / 2) % 2]));
-        let n = novelty(&bars);
+        let n = novelty(&bars, NOVELTY_BARS);
         let peak = (0..n.len()).max_by(|&a, &b| n[a].total_cmp(&n[b])).unwrap();
         assert_eq!(peak, 16, "{n:?}");
         assert!(n[16] > 0.2, "{n:?}");
@@ -1067,10 +2393,10 @@ mod tests {
         let levels = vec![[0.8, 0.8, 0.8]; 48];
         let mut nov = vec![0.0; 48];
         nov[24] = 0.35;
-        let cuts = segment(&levels, &nov, &Params::default());
+        let cuts = segment(&levels, &nov, 0, None, &Params::default());
         assert!(cuts.contains(&24), "{cuts:?}");
         // Without it, one long stretch is fine (cut only where lengths force it).
-        let plain = segment(&levels, &[0.0; 48], &Params::default());
+        let plain = segment(&levels, &[0.0; 48], 0, None, &Params::default());
         assert!(!plain.contains(&24) || plain.len() > 2, "{plain:?}");
     }
 
@@ -1093,13 +2419,13 @@ mod tests {
         levels.extend(vec![[0.2, 0.3, 0.3]; 8]);
         chroma.extend(vec![a; 8]);
         let cuts = [0, 8, 24, 40, 56, 72];
-        let r = repeats(&levels, Some(&chroma), &cuts);
+        let r = repeats(&levels, Some(&chroma), &cuts, &Params::default());
         assert!(r[1][3] && r[2][4], "{r:?}");
         assert!(!r[1][2] && !r[2][3], "{r:?}");
         // The same bands on other chords are not the same part.
         let mut other = chroma.clone();
         other[40..56].fill(chord(&[4, 8, 11]));
-        assert!(!repeats(&levels, Some(&other), &cuts)[1][3]);
+        assert!(!repeats(&levels, Some(&other), &cuts, &Params::default())[1][3]);
     }
 
     #[test]
@@ -1116,10 +2442,10 @@ mod tests {
         }
         levels.extend(vec![[0.2, 0.3, 0.3]; 8]);
         let cuts = [0, 8, 24, 40, 56, 72];
-        let r = repeats(&levels, None, &cuts);
+        let r = repeats(&levels, None, &cuts, &Params::default());
         use PhraseKind::*;
         assert_eq!(
-            classify(&levels, &cuts, &r),
+            classify(&levels, &cuts, &r, &Params::default()),
             [Intro, Verse, Drop, Verse, Drop, Outro]
         );
         // A dance track's break, between drops that repeat, stays a break:
@@ -1130,9 +2456,9 @@ mod tests {
         }
         dance.extend(vec![[0.3, 0.4, 0.4]; 16]);
         let cuts = [0, 16, 32, 48, 64];
-        let r = repeats(&dance, None, &cuts);
+        let r = repeats(&dance, None, &cuts, &Params::default());
         assert_eq!(
-            classify(&dance, &cuts, &r),
+            classify(&dance, &cuts, &r, &Params::default()),
             [Intro, Drop, Breakdown, Drop, Outro]
         );
     }
