@@ -12,7 +12,18 @@ pub enum Mode {
     Mix(Mix),
     /// The key: scale, root, pad layout, in key or chromatic.
     Scales,
+    /// The selected track's clip as a large waveform (or its sound as a
+    /// scope): zoom, scroll and view on the first three encoders.
+    Clip,
 }
+
+/// Mix mode's pages, on the first four buttons over the screen.
+pub const MIX_PAGES: [(Mix, &str); 4] = [
+    (Mix::Volume, "Volumes"),
+    (Mix::Pan, "Pans"),
+    (Mix::SendA, "A Sends"),
+    (Mix::SendB, "B Sends"),
+];
 
 /// A labelled button over (upper) or under (lower) the screen.
 pub struct Menu {
@@ -50,6 +61,7 @@ impl Surface {
                     return;
                 }
                 match self.mode {
+                    Mode::Clip => self.clip_encoder(i, delta),
                     Mode::Device => self.device_encoder(i, step, c),
                     Mode::Mix(m) => {
                         let t = bank(c) + i;
@@ -74,6 +86,44 @@ impl Surface {
                     }
                 }
             }
+        }
+    }
+}
+
+impl Surface {
+    /// Clip mode's encoders: 1 zooms, 2 scrolls, 3 switches between the
+    /// waveform and the scope.
+    fn clip_encoder(&mut self, i: usize, delta: i32) {
+        use crate::wave::{Style, SCOPE_ZOOMS, ZOOMS};
+        let v = &mut self.clip;
+        match i {
+            0 | 2 => {
+                // A step per detent's worth of turning.
+                self.turns[i] += delta;
+                let by = self.turns[i] / 6;
+                self.turns[i] %= 6;
+                if by == 0 {
+                    return;
+                }
+                if i == 2 {
+                    v.style = if by > 0 {
+                        v.style.next()
+                    } else {
+                        v.style.prev()
+                    };
+                } else if v.style == Style::Scope {
+                    v.scope_zoom =
+                        (v.scope_zoom as i32 + by).clamp(0, SCOPE_ZOOMS.len() as i32 - 1) as usize;
+                } else {
+                    v.zoom = (v.zoom as i32 + by).clamp(0, ZOOMS.len() as i32 - 1) as usize;
+                }
+            }
+            // Four columns per step, finer with Shift.
+            1 => {
+                let px = if self.shift { 1.0 } else { 4.0 };
+                v.offset += delta as f64 * px * v.beats_per_px();
+            }
+            _ => {}
         }
     }
 }
@@ -131,6 +181,27 @@ impl Surface {
     pub fn menus(&self, c: &Controls) -> Option<(Vec<Menu>, Vec<Menu>)> {
         if self.mode == Mode::Device {
             return Some(self.device_menus(c));
+        }
+        // Mix, as on Live's Push: the pages over the screen, the tracks
+        // under it.
+        if let Mode::Mix(now) = self.mode {
+            let upper = MIX_PAGES
+                .iter()
+                .map(|&(m, label)| Menu {
+                    label: label.to_string(),
+                    on: m == now,
+                })
+                .collect();
+            return Some((upper, Vec::new()));
+        }
+        if self.mode == Mode::Clip && self.has_decks {
+            let upper = (0..crate::wave::DECKS)
+                .map(|d| Menu {
+                    label: format!("Deck {}", d + 1),
+                    on: self.clip.deck == Some(d),
+                })
+                .collect();
+            return Some((upper, Vec::new()));
         }
         if self.mode != Mode::Scales {
             return None;

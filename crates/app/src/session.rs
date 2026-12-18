@@ -91,6 +91,8 @@ pub(crate) struct Running {
     _timer: slint::Timer,
     /// Saves the Session every [`AUTOSAVE`] while it has changes.
     _autosave: slint::Timer,
+    /// Keeps Push's list of the decks' instruments current.
+    _instruments: slint::Timer,
     /// The set's plug-ins, running in their helpers.
     pub(crate) plugins: Plugins,
     /// The files each track misses, by path.
@@ -1694,6 +1696,78 @@ fn meter(last: f32, peak: f32) -> f32 {
     now.max(last - 0.01)
 }
 
+/// Which instrument each deck plays (a plug-in, a hardware synth, a
+/// guitar) for Push's deck lane, with the name its deck shows; checked
+/// a few times a second on the UI thread while the timer lives.
+fn deck_instruments(
+    app: &AppWindow,
+    engine: &AudioEngine,
+    registry: &ControlRegistry,
+) -> (opendj_push::DeckInstruments, slint::Timer) {
+    use opendj_engine::inputs;
+    let shared: opendj_push::DeckInstruments = Default::default();
+    let live: Vec<_> = (0..opendj_engine::NUM_DECKS)
+        .map(|d| registry.get(&opendj_engine::deck_group(d), "live_input"))
+        .collect();
+    let flag = |n: usize, key: &str| registry.get(inputs::instrument_group(n), key);
+    let hardware = flag(0, "hardware");
+    let guitar = flag(0, "guitar");
+    let views: Vec<_> = (0..inputs::NUM_INSTRUMENTS)
+        .map(|n| engine.instrument_view(n))
+        .collect();
+    let timer = slint::Timer::default();
+    let weak = app.as_weak();
+    let out = shared.clone();
+    let update = move || {
+        let Some(app) = weak.upgrade() else {
+            return;
+        };
+        let on =
+            |c: &Option<opendj_control::ControlHandle>| c.as_ref().is_some_and(|c| c.get() > 0.0);
+        let now: [Option<opendj_push::DeckInstrument>; opendj_engine::NUM_DECKS] =
+            std::array::from_fn(|d| {
+                let input = live[d].as_ref().map_or(0.0, |c| c.get()) as usize;
+                let n = inputs::instrument_number(input.checked_sub(1)?)?;
+                let name = if n == 0 && on(&guitar) {
+                    "Guitar".to_string()
+                } else if n == 0 && on(&hardware) {
+                    let hw = app.global::<crate::HardwareUi>();
+                    let preset = hw.get_preset_name();
+                    if preset.is_empty() {
+                        hw.get_name().to_string()
+                    } else {
+                        format!("{} · {}", hw.get_name(), preset)
+                    }
+                } else {
+                    app.global::<crate::InstrumentsUi>()
+                        .invoke_name_of(n as i32)
+                        .to_string()
+                };
+                Some(opendj_push::DeckInstrument {
+                    view: views[n].clone(),
+                    name,
+                })
+            });
+        if let Ok(mut s) = out.write() {
+            let same = s.iter().zip(&now).all(|(a, b)| match (a, b) {
+                (Some(a), Some(b)) => Arc::ptr_eq(&a.view, &b.view) && a.name == b.name,
+                (None, None) => true,
+                _ => false,
+            });
+            if !same {
+                *s = now;
+            }
+        }
+    };
+    update();
+    timer.start(
+        slint::TimerMode::Repeated,
+        std::time::Duration::from_millis(300),
+        update,
+    );
+    (shared, timer)
+}
+
 /// Starts `opened` on the Session channel, in place of what played there.
 fn start(app: &AppWindow, opened: Opened, rate: f64) {
     let Some((engine, registry)) = ENGINE.with(|e| e.borrow().clone()) else {
@@ -1811,7 +1885,17 @@ fn start(app: &AppWindow, opened: Opened, rate: f64) {
             autosave(&app);
         }
     });
-    let push = opendj_push::start(controls.clone(), Default::default());
+    // The DJ decks too, for Clip mode's deck lane over the Session.
+    let (instruments, instruments_timer) = deck_instruments(app, &engine, &registry);
+    let push = opendj_push::start(
+        controls.clone(),
+        Default::default(),
+        Some(opendj_push::Decks {
+            loaded: engine.loaded_tracks(),
+            visual: engine.visual_positions(),
+            instruments,
+        }),
+    );
     // Saved as opened: only later changes save.
     let saved_version = controls.version();
     RUNNING.with(|r| {
@@ -1830,6 +1914,7 @@ fn start(app: &AppWindow, opened: Opened, rate: f64) {
             returns: return_lanes,
             _timer: timer,
             _autosave: autosave_timer,
+            _instruments: instruments_timer,
             plugins,
             missing,
             kits,

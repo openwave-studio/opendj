@@ -8525,7 +8525,9 @@ name = "opendj-push"
 version = "0.9.9-dev"
 dependencies = [
  "midir",
+ "opendj-engine",
  "opendj-studio-engine",
+ "png 0.18.1",
  "rtrb",
  "rusb",
  "slint",

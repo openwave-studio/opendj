@@ -15,12 +15,13 @@ use slint::platform::software_renderer::{
     MinimalSoftwareWindow, PremultipliedRgbaColor, RepaintBufferType, TargetPixel,
 };
 use slint::platform::{Platform, WindowAdapter};
-use slint::{Color, ComponentHandle, ModelRc, VecModel};
+use slint::{Color, ComponentHandle, Image, ModelRc, Rgb8Pixel, SharedPixelBuffer, VecModel};
 
 use super::surface::{Mode, Surface, View, RESOLUTIONS};
 use crate::control::{fader_gain, fader_text, pan_text, Controls, Mix};
 use crate::sound::PARAMS;
-use crate::{PushKnob, PushMenu, PushScreen, PushTrack};
+use crate::{pictures, wave};
+use crate::{PushKnob, PushMenu, PushScreen, PushTheme, PushTrack};
 
 pub const WIDTH: usize = 960;
 pub const HEIGHT: usize = 160;
@@ -162,6 +163,13 @@ pub struct Renderer {
     page: Option<(View, Mode, crate::steps::Layer)>,
     toast_until: Option<Instant>,
     meters: Meters,
+    /// Clip mode's waveform, and whether it has the engine's scope ring.
+    pub waves: wave::Waves,
+    watching: bool,
+    /// The device picture last shown, to send a new image only on change.
+    last_picture: Option<Vec<u8>>,
+    /// openDJ's DJ decks, for Clip mode's deck lane.
+    pub decks: Option<crate::Decks>,
 }
 
 /// The Volumes page's meters: each track's (and Main's) shown level and
@@ -219,6 +227,28 @@ impl Meters {
 }
 
 impl Renderer {
+    /// Smaller, heavier type, leaving the pictures more room (the
+    /// default); off, larger text as on Push 2's own screens.
+    pub fn set_dense(&mut self, on: bool) {
+        self.ui.global::<PushTheme>().set_dense(on);
+        self.waves
+            .set_height(if on { wave::H } else { wave::H_LARGE });
+        self.last_picture = None;
+    }
+
+    fn dense(&self) -> bool {
+        self.ui.global::<PushTheme>().get_dense()
+    }
+
+    /// The device pictures' height for the type in use.
+    fn picture_h(&self) -> usize {
+        if self.dense() {
+            pictures::H
+        } else {
+            pictures::H_LARGE
+        }
+    }
+
     pub fn new() -> Result<Renderer, String> {
         let window = window()?;
         let ui = PushScreen::new().map_err(|e| e.to_string())?;
@@ -242,11 +272,26 @@ impl Renderer {
             page: None,
             toast_until: None,
             meters: Meters::new(),
+            waves: wave::Waves::new(),
+            watching: false,
+            last_picture: None,
+            decks: None,
         })
     }
 
     /// Copies the studio's state into the screen.
     pub fn update(&mut self, c: &Controls, surface: &Surface) {
+        if surface.larger_text == self.dense() {
+            self.set_dense(!surface.larger_text);
+            let what = if surface.larger_text {
+                "Larger text"
+            } else {
+                "Dense text"
+            };
+            self.ui.set_toast(what.into());
+            self.ui.set_toast_visible(true);
+            self.toast_until = Some(Instant::now() + Duration::from_millis(900));
+        }
         let m = &c.monitor;
         self.meters.update(m, c.tracks().len());
         let meters = &self.meters;
@@ -396,6 +441,8 @@ impl Renderer {
                 }
                 v
             }
+            // The waveform takes the knobs' place.
+            Mode::Clip => Vec::new(),
             Mode::Scales => {
                 let key = c.key();
                 let n = crate::scale::SCALES.len();
@@ -433,6 +480,33 @@ impl Renderer {
                 ]
             }
         };
+        // Device pictures (a filter's curve, an envelope) over compact
+        // knobs, when the page's knobs make one.
+        let picture =
+            (surface.mode == Mode::Device && held_notes.is_empty() && lock_view.is_none())
+                .then(|| {
+                    let names: Vec<pictures::Knob> = knobs
+                        .iter()
+                        .map(|k| pictures::Knob {
+                            name: k.name.as_str(),
+                            value: k.value,
+                        })
+                        .collect();
+                    pictures::draw(&names, c.tracks()[selected].color, self.picture_h())
+                })
+                .flatten();
+        self.ui.set_compact(picture.is_some());
+        if let Some(px) = picture {
+            if self.last_picture.as_deref() != Some(px.as_slice()) {
+                let h = (px.len() / (pictures::W * 3)) as u32;
+                let mut buf = SharedPixelBuffer::<Rgb8Pixel>::new(pictures::W as u32, h);
+                buf.make_mut_bytes().copy_from_slice(&px);
+                self.ui.set_picture(Image::from_rgb8(buf));
+                self.last_picture = Some(px);
+            }
+        } else {
+            self.last_picture = None;
+        }
         set_rows(&self.knobs, knobs);
         let (upper, lower) = surface.menus(c).unwrap_or_default();
         let menu = |m: Vec<super::surface::Menu>| {
@@ -494,6 +568,24 @@ impl Renderer {
             ),
             (_, Mode::Device) => surface.device_title(c),
             (_, Mode::Mix(mix)) => format!("Mix · {}", mix.label()),
+            (_, Mode::Clip) => {
+                let v = &surface.clip;
+                let scroll = if v.offset.abs() > 1e-9 {
+                    format!(" · {:+.1} beats", v.offset)
+                } else {
+                    String::new()
+                };
+                let deck = if self.waves.deck_title.is_empty() {
+                    String::new()
+                } else {
+                    format!(" · over {}", self.waves.deck_title)
+                };
+                format!(
+                    "{} · {name} · {}{scroll}{deck}",
+                    v.style.label(),
+                    v.zoom_text()
+                )
+            }
         };
         let page = (surface.view, surface.mode, surface.layer);
         if self.page.is_some_and(|p| p != page) {
@@ -507,6 +599,22 @@ impl Renderer {
             self.toast_until = None;
         }
         self.ui.set_heading(title.into());
+        let clip_mode = surface.mode == Mode::Clip;
+        self.ui.set_wave_mode(clip_mode);
+        if clip_mode {
+            self.waves.draw(c, &surface.clip);
+            if let (Some(d), Some(decks)) = (surface.clip.deck, self.decks.as_ref()) {
+                self.waves.deck_lane(&surface.clip, d, decks);
+            }
+            let mut buf =
+                SharedPixelBuffer::<Rgb8Pixel>::new(wave::W as u32, self.waves.height() as u32);
+            buf.make_mut_bytes().copy_from_slice(self.waves.rgb());
+            self.ui.set_wave(Image::from_rgb8(buf));
+            self.ui.set_wave_hint(self.waves.hint.as_str().into());
+        } else if self.watching {
+            m.set_scope_track(None);
+        }
+        self.watching = clip_mode;
         self.ui
             .set_touched(surface.touched().map_or(-1, |t| t as i32));
         let beat = m.beat();
