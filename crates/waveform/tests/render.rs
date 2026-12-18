@@ -277,6 +277,7 @@ fn draws_every_tempo_section_in_a_wide_view() {
                 seconds: 8.0 * k as f64,
                 bpm: if k < 4 { 120.0 } else { late },
                 beat: 16.0 * k as f64,
+                clip: 0.0,
             });
         }
         let frame = Frame {

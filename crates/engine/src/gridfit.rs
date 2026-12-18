@@ -70,6 +70,72 @@ const FLEX_TOLERANCE: f64 = 0.015;
 /// Fewest bars in a Flexible grid's section.
 const FLEX_MIN_BARS: usize = 2;
 
+/// Knobs of the grid fit; [`Default`] matches the constants above.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Params {
+    /// See `TOLERANCE`.
+    pub tolerance: f64,
+    /// See `RUN`.
+    pub run: usize,
+    /// See `MIN_SECTION`.
+    pub min_section: usize,
+    /// See `MIN_BEATS`.
+    pub min_beats: usize,
+    /// See `UNSURE_RMS`.
+    pub unsure_rms: f64,
+    /// See `UNSURE_DOWNBEATS`.
+    pub unsure_downbeats: f64,
+    /// See `ROUND_RANGE`.
+    pub round_range: f64,
+    /// See `ROUND_SLACK`.
+    pub round_slack: f64,
+    /// See `SAME_TEMPO`.
+    pub same_tempo: f64,
+    /// See `STEADY_SPAN`.
+    pub steady_span: f64,
+    /// See `STEADY_SLACK`.
+    pub steady_slack: f64,
+    /// See `SECTIONS_TOLERANCE`.
+    pub sections_tolerance: f64,
+    /// See `SECTIONS_SAME_TEMPO`.
+    pub sections_same_tempo: f64,
+    /// See `WELL_FITTED`.
+    pub well_fitted: f64,
+    /// See `FASTER_GAIN`.
+    pub faster_gain: f64,
+    /// See `FLEX_TOLERANCE`.
+    pub flex_tolerance: f64,
+    /// See `FLEX_MIN_BARS`.
+    pub flex_min_bars: usize,
+    /// Beats before each one that number it (see `number`).
+    pub local_beats: usize,
+}
+
+impl Default for Params {
+    fn default() -> Self {
+        Params {
+            tolerance: TOLERANCE,
+            run: RUN,
+            min_section: MIN_SECTION,
+            min_beats: MIN_BEATS,
+            unsure_rms: UNSURE_RMS,
+            unsure_downbeats: UNSURE_DOWNBEATS,
+            round_range: ROUND_RANGE,
+            round_slack: ROUND_SLACK,
+            same_tempo: SAME_TEMPO,
+            steady_span: STEADY_SPAN,
+            steady_slack: STEADY_SLACK,
+            sections_tolerance: SECTIONS_TOLERANCE,
+            sections_same_tempo: SECTIONS_SAME_TEMPO,
+            well_fitted: WELL_FITTED,
+            faster_gain: FASTER_GAIN,
+            flex_tolerance: FLEX_TOLERANCE,
+            flex_min_bars: FLEX_MIN_BARS,
+            local_beats: 16,
+        }
+    }
+}
+
 /// How a track's grid follows its tempo.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub enum GridMode {
@@ -144,7 +210,17 @@ pub struct Fitted {
 /// so bar 1, falls on a downbeat. None with too few beats. The fit is
 /// [`GridMode::Auto`]'s; see [`fit_mode`] for the others.
 pub fn fit(beats: &[f64], downbeats: Option<&[f64]>, bpm: f64) -> Option<Fitted> {
-    fit_mode(beats, downbeats, bpm, GridMode::Auto)
+    fit_with(beats, downbeats, bpm, &Params::default())
+}
+
+/// [`fit`] with custom knobs.
+pub fn fit_with(
+    beats: &[f64],
+    downbeats: Option<&[f64]>,
+    bpm: f64,
+    params: &Params,
+) -> Option<Fitted> {
+    fit_mode_with(beats, downbeats, bpm, GridMode::Auto, params)
 }
 
 /// Fits a grid as [`fit`] does, in `mode`.
@@ -154,7 +230,18 @@ pub fn fit_mode(
     bpm: f64,
     mode: GridMode,
 ) -> Option<Fitted> {
-    fit_mode_bars(beats, downbeats, bpm, mode, 4.0)
+    fit_mode_with(beats, downbeats, bpm, mode, &Params::default())
+}
+
+/// [`fit_mode`] with custom knobs.
+pub fn fit_mode_with(
+    beats: &[f64],
+    downbeats: Option<&[f64]>,
+    bpm: f64,
+    mode: GridMode,
+    params: &Params,
+) -> Option<Fitted> {
+    fit_mode_bars_with(beats, downbeats, bpm, mode, 4.0, params)
 }
 
 /// Fits a grid as [`fit`] does, in `mode`, with `beats_per_bar` beats in a bar.
@@ -165,7 +252,26 @@ pub fn fit_mode_bars(
     mode: GridMode,
     beats_per_bar: f64,
 ) -> Option<Fitted> {
-    fit_mode_bars_phase(beats, downbeats, bpm, mode, beats_per_bar, None)
+    fit_mode_bars_with(
+        beats,
+        downbeats,
+        bpm,
+        mode,
+        beats_per_bar,
+        &Params::default(),
+    )
+}
+
+/// [`fit_mode_bars`] with custom knobs.
+pub fn fit_mode_bars_with(
+    beats: &[f64],
+    downbeats: Option<&[f64]>,
+    bpm: f64,
+    mode: GridMode,
+    beats_per_bar: f64,
+    params: &Params,
+) -> Option<Fitted> {
+    fit_mode_bars_phase(beats, downbeats, bpm, mode, beats_per_bar, None, params)
 }
 
 /// Fits a grid with an explicit bar phase: `phase_time` is a moment near a
@@ -178,6 +284,7 @@ pub(crate) fn fit_mode_bars_phase(
     mode: GridMode,
     beats_per_bar: f64,
     phase_time: Option<f64>,
+    params: &Params,
 ) -> Option<Fitted> {
     let beats_per_bar =
         if (1.0..=16.0).contains(&beats_per_bar) && beats_per_bar.fract().abs() < 1e-6 {
@@ -188,12 +295,13 @@ pub(crate) fn fit_mode_bars_phase(
     if bpm <= 0.0 {
         return None;
     }
-    let mut numbered = number(beats, 60.0 / bpm);
-    if numbered.len() < MIN_BEATS {
+    let mut numbered = number(beats, 60.0 / bpm, params);
+    let min_beats = params.min_beats.max(1);
+    if numbered.len() < min_beats {
         return None;
     }
     // Found in every mode: it numbers again the beats after a slip.
-    let found = sections(&mut numbered);
+    let found = sections(&mut numbered, params);
     let fitted = match mode {
         GridMode::Flexible => {
             return Some(finish(
@@ -202,7 +310,8 @@ pub(crate) fn fit_mode_bars_phase(
                 bpm,
                 beats_per_bar,
                 phase_time,
-                |bar, start| flexible_markers(&numbered, bar, start, beats_per_bar),
+                params,
+                |bar, start| flexible_markers(&numbered, bar, start, beats_per_bar, params),
             ))
         }
         GridMode::Fixed => finish(
@@ -211,15 +320,16 @@ pub(crate) fn fit_mode_bars_phase(
             bpm,
             beats_per_bar,
             phase_time,
-            |_, start| line_markers(&numbered, &[(0, numbered.len())], start),
+            params,
+            |_, start| line_markers(&numbered, &[(0, numbered.len())], start, params),
         ),
         GridMode::Auto => {
-            let period = |(a, b): (usize, usize)| Line::through(&numbered[a..b]).period;
+            let period = |(a, b): (usize, usize)| Line::through(&numbered[a..b], params).period;
             // Neighbours at nearly the same tempo are one section.
             let mut merged: Vec<(usize, usize)> = Vec::new();
             for s in found {
                 match merged.last_mut() {
-                    Some(last) if (period(s) / period(*last) - 1.0).abs() < SAME_TEMPO => {
+                    Some(last) if (period(s) / period(*last) - 1.0).abs() < params.same_tempo => {
                         last.1 = s.1
                     }
                     _ => merged.push(s),
@@ -231,7 +341,8 @@ pub(crate) fn fit_mode_bars_phase(
                 bpm,
                 beats_per_bar,
                 phase_time,
-                |_, start| line_markers(&numbered, &merged, start),
+                params,
+                |_, start| line_markers(&numbered, &merged, start, params),
             )
         }
     };
@@ -239,11 +350,11 @@ pub(crate) fn fit_mode_bars_phase(
     // the tracker wandered (swing, sparse or rubato parts), numbering beat
     // by beat follows it and the grid above drifts or splits into sections
     // that aren't in the music.
-    let Some(line) = steady_line(beats, bpm) else {
+    let Some(line) = steady_line(beats, bpm, params) else {
         return Some(fitted);
     };
     let steady_numbered = renumber(beats, line);
-    if steady_numbered.len() < MIN_BEATS {
+    if steady_numbered.len() < min_beats {
         return Some(fitted);
     }
     let steady = finish(
@@ -252,6 +363,7 @@ pub(crate) fn fit_mode_bars_phase(
         bpm,
         beats_per_bar,
         phase_time,
+        params,
         |_, start| {
             vec![GridMarker {
                 seconds: line.at(start),
@@ -273,13 +385,14 @@ pub(crate) fn fit_mode_bars_phase(
         // slip (a few stray beats) is too short to move it; a steady line
         // a little off the music doesn't match it.
         let main = median_section_bpm(&fitted.grid, beats[0], beats[beats.len() - 1]);
-        let same_tempo = (main * line.period / 60.0 - 1.0).abs() < SECTIONS_SAME_TEMPO;
-        on_steady + STEADY_SLACK >= on_fitted
+        let same_tempo = (main * line.period / 60.0 - 1.0).abs() < params.sections_same_tempo;
+        on_steady + params.steady_slack >= on_fitted
             || same_tempo
-                && share_within(beats, &steady.grid, SECTIONS_TOLERANCE) + STEADY_SLACK
-                    >= share_within(beats, &fitted.grid, SECTIONS_TOLERANCE)
+                && share_within(beats, &steady.grid, params.sections_tolerance)
+                    + params.steady_slack
+                    >= share_within(beats, &fitted.grid, params.sections_tolerance)
     } else {
-        on_fitted < WELL_FITTED && on_steady > on_fitted + STEADY_SLACK
+        on_fitted < params.well_fitted && on_steady > on_fitted + params.steady_slack
     };
     Some(if take { steady } else { fitted })
 }
@@ -320,6 +433,7 @@ fn finish(
     bpm: f64,
     beats_per_bar: f64,
     phase_time: Option<f64>,
+    params: &Params,
     markers: impl FnOnce(f64, f64) -> Vec<GridMarker>,
 ) -> Fitted {
     let first = numbered[0].0;
@@ -360,16 +474,16 @@ fn finish(
         .sqrt();
     Fitted {
         grid,
-        unsure: rms > UNSURE_RMS || downbeat_share < UNSURE_DOWNBEATS,
+        unsure: rms > params.unsure_rms || downbeat_share < params.unsure_downbeats,
     }
 }
 
 /// How many of `beats` (sorted phases within one period, see
 /// [`steady_line`]) fit in a window `2 * TOLERANCE` wide, at its best
 /// place, and that place's middle.
-fn densest(phases: &[f64], period: f64) -> (usize, f64) {
+fn densest(phases: &[f64], period: f64, tolerance: f64) -> (usize, f64) {
     let n = phases.len();
-    let width = 2.0 * TOLERANCE;
+    let width = 2.0 * tolerance;
     let mut best = (0, 0.0);
     let mut j = 0;
     for i in 0..n {
@@ -396,14 +510,14 @@ fn densest(phases: &[f64], period: f64) -> (usize, f64) {
 /// (see [`FASTER_GAIN`]): a scan of tempos, each with the
 /// phase most beats share, then least squares through the beats on the
 /// best, at a round tempo when the beats sit on that as well.
-fn steady_line(beats: &[f64], bpm: f64) -> Option<Line> {
-    if beats.len() < MIN_BEATS || bpm <= 0.0 {
+fn steady_line(beats: &[f64], bpm: f64, params: &Params) -> Option<Line> {
+    if beats.len() < params.min_beats.max(1) || bpm <= 0.0 {
         return None;
     }
     let score = |period: f64| {
         let mut phases: Vec<f64> = beats.iter().map(|t| t.rem_euclid(period)).collect();
         phases.sort_by(f64::total_cmp);
-        densest(&phases, period)
+        densest(&phases, period, params.tolerance)
     };
     let scan = |lo: f64, hi: f64, step: f64| {
         let mut best = (0usize, 0.0, 0.0);
@@ -426,15 +540,15 @@ fn steady_line(beats: &[f64], bpm: f64) -> Option<Line> {
     for ratio in [1.0, 1.5, 2.0 / 3.0, 4.0 / 3.0, 0.75] {
         let at = bpm * ratio;
         let found = scan(
-            at * (1.0 - STEADY_SPAN),
-            at * (1.0 + STEADY_SPAN),
+            at * (1.0 - params.steady_span),
+            at * (1.0 + params.steady_span),
             at * 0.0005,
         );
         let need = if coarse.0 == 0 {
             0
         } else if found.1 < coarse.1 {
             // Faster than the best so far.
-            coarse.0 + (FASTER_GAIN * beats.len() as f64) as usize
+            coarse.0 + (params.faster_gain * beats.len() as f64) as usize
         } else {
             coarse.0
         };
@@ -451,9 +565,9 @@ fn steady_line(beats: &[f64], bpm: f64) -> Option<Line> {
     let on: Vec<(f64, f64)> = beats
         .iter()
         .map(|&t| (((t - guess.offset) / period).round(), t))
-        .filter(|&(n, t)| (t - guess.at(n)).abs() < TOLERANCE)
+        .filter(|&(n, t)| (t - guess.at(n)).abs() < params.tolerance)
         .collect();
-    if on.len() < MIN_BEATS {
+    if on.len() < params.min_beats.max(1) {
         return None;
     }
     let mut s = Sums::default();
@@ -463,7 +577,7 @@ fn steady_line(beats: &[f64], bpm: f64) -> Option<Line> {
     // Rounded on all the beats, not only those already on it: a round
     // tempo a little off the music still catches most of those.
     let line = s.line();
-    Some(line.rounded(&renumber(beats, line)))
+    Some(line.rounded(&renumber(beats, line), params))
 }
 
 /// `beats` numbered on `line`, one per number (the one nearer the line
@@ -564,18 +678,17 @@ pub fn diagnose(grid: &BeatGrid, beats: &[f64], downbeats: &[f64]) -> GridDiagno
 /// gap. Each beat is numbered on the grid of the few before it, so a beat
 /// that lands on a number already taken (a stray onset, or a run of them
 /// the tracker followed) is dropped, whichever of the two is further off.
-fn number(beats: &[f64], period: f64) -> Vec<(f64, f64)> {
-    /// Beats before each one that give the grid it is numbered on.
-    const LOCAL: usize = 16;
+fn number(beats: &[f64], period: f64, params: &Params) -> Vec<(f64, f64)> {
+    let local = params.local_beats.max(1);
     let mut out: Vec<(f64, f64)> = Vec::with_capacity(beats.len());
     for &t in beats {
         let Some(&(last_n, last_t)) = out.last() else {
             out.push((0.0, t));
             continue;
         };
-        let recent = &out[out.len().saturating_sub(LOCAL)..];
-        let line = if recent.len() >= LOCAL / 2 {
-            Line::through(recent)
+        let recent = &out[out.len().saturating_sub(local)..];
+        let line = if recent.len() >= local / 2 {
+            Line::through(recent, params)
         } else {
             let offset =
                 recent.iter().map(|&(n, b)| b - n * period).sum::<f64>() / recent.len() as f64;
@@ -606,16 +719,18 @@ fn nearest_number(numbered: &[(f64, f64)], t: f64, period: f64) -> Option<f64> {
 /// (first, end) index ranges. Where the tracker slipped a beat (counted one
 /// too many or too few through a fill), the beats after it are numbered
 /// again instead.
-fn sections(numbered: &mut [(f64, f64)]) -> Vec<(usize, usize)> {
+fn sections(numbered: &mut [(f64, f64)], params: &Params) -> Vec<(usize, usize)> {
+    let min_section = params.min_section.max(1);
+    let run = params.run.max(1);
     let mut out = Vec::new();
     let mut start = 0;
     let mut i = 0;
     while i < numbered.len() {
-        if i - start < MIN_SECTION || numbered.len() - i < MIN_SECTION {
+        if i - start < min_section || numbered.len() - i < min_section {
             i += 1;
             continue;
         }
-        let line = Line::through(&numbered[start..i]);
+        let line = Line::through(&numbered[start..i], params);
         // Do the beats ahead keep away from this section's line, shifted
         // by `slip` beats?
         let away = |beats: &[(f64, f64)], slip: f64| {
@@ -624,16 +739,16 @@ fn sections(numbered: &mut [(f64, f64)]) -> Vec<(usize, usize)> {
                 .map(|&(n, t)| (t - line.at(n + slip)).abs())
                 .collect();
             off.sort_by(f64::total_cmp);
-            off[off.len() / 2] > TOLERANCE
+            off[off.len() / 2] > params.tolerance
         };
         // The next few beats, and the ones after them too? A fill, or a run
         // the tracker took on the off-beats, comes back to the line; a
         // change of tempo doesn't.
-        let ahead = &numbered[i..i + MIN_SECTION];
-        let later = &numbered[i + MIN_SECTION..(i + 2 * MIN_SECTION).min(numbered.len())];
-        if !(away(&numbered[i..i + RUN], 0.0)
+        let ahead = &numbered[i..i + min_section];
+        let later = &numbered[i + min_section..(i + 2 * min_section).min(numbered.len())];
+        if !(away(&numbered[i..i + run], 0.0)
             && away(ahead, 0.0)
-            && (later.len() < RUN || away(later, 0.0)))
+            && (later.len() < run || away(later, 0.0)))
         {
             i += 1;
             continue;
@@ -650,11 +765,12 @@ fn sections(numbered: &mut [(f64, f64)]) -> Vec<(usize, usize)> {
         }
         // Start the new section where two lines fit best: the beats may
         // have begun to leave a little before or after.
-        let end = i + RUN;
-        let cut = (i.saturating_sub(2 * RUN).max(start + MIN_SECTION)..end - 1)
+        let end = i + run;
+        let cut = (i.saturating_sub(2 * run).max(start + min_section)..end - 1)
             .min_by(|&a, &b| {
                 let err = |c: usize| {
-                    squared_error(&numbered[start..c]) + squared_error(&numbered[c..end])
+                    squared_error(&numbered[start..c], params)
+                        + squared_error(&numbered[c..end], params)
                 };
                 err(a).total_cmp(&err(b))
             })
@@ -673,12 +789,13 @@ fn line_markers(
     numbered: &[(f64, f64)],
     sections: &[(usize, usize)],
     start: f64,
+    params: &Params,
 ) -> Vec<GridMarker> {
     let mut markers: Vec<GridMarker> = sections
         .iter()
         .map(|&(a, b)| {
             let beats = &numbered[a..b];
-            let line = Line::through(beats).rounded(beats);
+            let line = Line::through(beats, params).rounded(beats, params);
             GridMarker {
                 seconds: line.at(numbered[a].0),
                 bpm: 60.0 / line.period,
@@ -686,8 +803,8 @@ fn line_markers(
         })
         .collect();
     let (a, b) = sections[0];
-    markers[0].seconds = Line::through(&numbered[a..b])
-        .rounded(&numbered[a..b])
+    markers[0].seconds = Line::through(&numbered[a..b], params)
+        .rounded(&numbered[a..b], params)
         .at(start);
     markers
 }
@@ -703,6 +820,7 @@ fn flexible_markers(
     bar: f64,
     start: f64,
     beats_per_bar: f64,
+    params: &Params,
 ) -> Vec<GridMarker> {
     // The index of each bar's first beat, and the bar's number.
     let mut bars: Vec<usize> = Vec::new();
@@ -726,9 +844,13 @@ fn flexible_markers(
         };
         let from = bars[k.saturating_sub(1)];
         let to = bars[(k + 1).min(count)];
-        let line = Line::through(&numbered[from..to.max(from + 2).min(numbered.len())]);
+        let line = Line::through(
+            &numbered[from..to.max(from + 2).min(numbered.len())],
+            params,
+        );
         (n, line.at(n))
     };
+    let flex_min = params.flex_min_bars.max(1);
     // Whether bar `k`'s beats keep to the line from `a` to `b`.
     let on = |a: (f64, f64), b: (f64, f64), k: usize| {
         let period = (b.1 - a.1) / (b.0 - a.0);
@@ -736,11 +858,11 @@ fn flexible_markers(
             .iter()
             .map(|&(n, t)| (t - (a.1 + (n - a.0) * period)).abs())
             .collect();
-        median(&mut off) <= FLEX_TOLERANCE
+        median(&mut off) <= params.flex_tolerance
     };
     let mut knots = vec![knot(0)];
     let mut first = 0;
-    let mut end = FLEX_MIN_BARS.min(count);
+    let mut end = flex_min.min(count);
     while end < count {
         // Bar `end` joins the stretch unless two bars in a row are off the
         // line to the bar line after it (the bar after counts too).
@@ -752,7 +874,7 @@ fn flexible_markers(
         }
         knots.push(knot(end));
         first = end;
-        end = (first + FLEX_MIN_BARS).min(count);
+        end = (first + flex_min).min(count);
     }
     knots.push(knot(count));
     // Bar 1's line may be before the first beat.
@@ -769,8 +891,8 @@ fn flexible_markers(
 }
 
 /// How far `beats` sit from the line through them: the sum of squares.
-fn squared_error(beats: &[(f64, f64)]) -> f64 {
-    let line = Line::through(beats);
+fn squared_error(beats: &[(f64, f64)], params: &Params) -> f64 {
+    let line = Line::through(beats, params);
     beats.iter().map(|&(n, t)| (t - line.at(n)).powi(2)).sum()
 }
 
@@ -786,7 +908,7 @@ impl Line {
     /// (a fill, a stray onset): a first guess from the median slope between
     /// beats half the run apart, then least squares through the beats near
     /// that guess.
-    fn through(beats: &[(f64, f64)]) -> Self {
+    fn through(beats: &[(f64, f64)], params: &Params) -> Self {
         let all = || {
             let mut s = Sums::default();
             for &b in beats {
@@ -812,7 +934,7 @@ impl Line {
         let mut s = Sums::default();
         for &b in beats
             .iter()
-            .filter(|&&(n, t)| (t - guess.at(n)).abs() < 2.0 * TOLERANCE)
+            .filter(|&&(n, t)| (t - guess.at(n)).abs() < 2.0 * params.tolerance)
         {
             s.add(b);
         }
@@ -831,7 +953,7 @@ impl Line {
     /// on that as well: tracks are mostly made at a round tempo, and a
     /// fit a few hundredths off it drifts across a long track. A tempo the
     /// beats really keep away from a round one stays.
-    fn rounded(self, beats: &[(f64, f64)]) -> Line {
+    fn rounded(self, beats: &[(f64, f64)], params: &Params) -> Line {
         let off = |line: &Line| {
             let mut d: Vec<f64> = beats.iter().map(|&(n, t)| (t - line.at(n)).abs()).collect();
             median(&mut d)
@@ -843,7 +965,7 @@ impl Line {
         let fitted = off(&self);
         for step in [1.0, 0.5] {
             let round = (bpm / step).round() * step;
-            if (round - bpm).abs() > ROUND_RANGE {
+            if (round - bpm).abs() > params.round_range {
                 continue;
             }
             let period = 60.0 / round;
@@ -852,7 +974,7 @@ impl Line {
                 offset: median(&mut offsets),
                 period,
             };
-            if off(&line) <= fitted + ROUND_SLACK {
+            if off(&line) <= fitted + params.round_slack {
                 return line;
             }
         }
@@ -923,6 +1045,21 @@ mod tests {
         for &b in &beats {
             assert!((b - f.grid.snap(b, false)).abs() < 0.02);
         }
+    }
+
+    #[test]
+    fn custom_params_can_tune_the_fit() {
+        let beats: Vec<f64> = (0..64).map(|k| k as f64 * 0.5).collect();
+        assert!(fit_with(
+            &beats,
+            None,
+            120.0,
+            &Params {
+                min_beats: beats.len() + 1,
+                ..Params::default()
+            }
+        )
+        .is_none());
     }
 
     #[test]
@@ -1127,7 +1264,11 @@ mod tests {
             .collect();
         let f = fit(&beats, None, 90.0).unwrap();
         assert_eq!(f.grid.markers()[0].bpm, 90.0, "{:?}", f.grid);
-        let unrounded = Line::through(&number(&beats, 60.0 / 90.0)).period;
+        let unrounded = Line::through(
+            &number(&beats, 60.0 / 90.0, &Params::default()),
+            &Params::default(),
+        )
+        .period;
         assert_ne!(60.0 / unrounded, 90.0);
         // A track that really is 59.96 BPM keeps it: over 400 beats, 60
         // would drift a fifth of a second.
@@ -1225,7 +1366,16 @@ mod tests {
     #[test]
     fn an_audio_phase_places_bar_one_on_that_phase() {
         let beats: Vec<f64> = (0..120).map(|k| k as f64 * 0.5).collect();
-        let f = fit_mode_bars_phase(&beats, None, 120.0, GridMode::Auto, 5.0, Some(1.5)).unwrap();
+        let f = fit_mode_bars_phase(
+            &beats,
+            None,
+            120.0,
+            GridMode::Auto,
+            5.0,
+            Some(1.5),
+            &Params::default(),
+        )
+        .unwrap();
         assert_eq!(f.grid.beats_per_bar(), 5.0);
         let n = f.grid.beat_at(1.5);
         assert!((n - n.round()).abs() < 1e-6, "{n}");

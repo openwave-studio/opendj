@@ -31,6 +31,7 @@ struct Params {
     grid_beat: array<vec4<f32>, 16>,  // its beat length in slices
     grid_index: array<vec4<f32>, 16>, // its first beat's place in the bar (0 = bar line)
     grid_bar: array<vec4<f32>, 16>,   // the number of the bar its first beat is in (1 = the first)
+    grid_clip: vec4<f32>,             // the first section draws no beats before this bin (x)
     digit: vec4<f32>,                  // text atlas: cell width, cell height, the digits' advance and height
     level_offset: array<vec4<u32>, 4>, // first texel of each level
     level_len: array<vec4<u32>, 4>,    // slices in each level
@@ -749,7 +750,7 @@ fn bar_number(x: f32, y: f32, k: f32, sec: u32) -> f32 {
     let at = start + m * beat_len;
     // The first section's bars run back to the start of the track; later
     // ones begin at their section.
-    if (at < 0.0 || (at >= f32(p.num_bins) && p.live == 0u) || (sec > 0u && at < start - 0.001 * beat_len)) {
+    if (at < 0.0 || (sec == 0u && at < p.grid_clip.x) || (at >= f32(p.num_bins) && p.live == 0u) || (sec > 0u && at < start - 0.001 * beat_len)) {
         return 0.0;
     }
     let bar = i32(grid_bar(sec)) + (i32(m) + index) / 4;
@@ -1363,8 +1364,9 @@ fn fs_main(@builtin(position) frag: vec4<f32>) -> @location(0) vec4<f32> {
         let bx = bin_x(grid_start(sec) + n * beat_len);
         let in_bar = ((i32(n) + i32(grid_index(sec))) % 4 + 4) % 4;
         let is_bar = in_bar == 0;
-        // The first section's beats run back to the start of the track.
-        if (sec > 0u || grid_start(sec) + n * beat_len >= 0.0) {
+        // The first section's beats run back to the start of the track,
+        // or to the first beat after a pickup.
+        if (sec > 0u || grid_start(sec) + n * beat_len >= p.grid_clip.x) {
             // Bar lines a little wider while the grid is edited.
             let a = line(x, bx, select(0.5, 0.9, is_bar && p.grid_edit == 1u) * k);
             if (is_bar) { bar_a = a; } else { beat_a = a; }

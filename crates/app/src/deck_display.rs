@@ -374,9 +374,17 @@ impl Decks {
                 // The sections across the whole view, whichever side of it
                 // the play line is on.
                 let half = (seconds * h.speed.get()).max(VISIBLE_SECONDS) * 1.1;
+                let clip = t.grid.start().unwrap_or(0.0);
                 t.grid
                     .sections_in::<GRID_SECTIONS>(play_seconds - half, play_seconds + half)
-                    .map(|s| s.map(|(seconds, bpm, beat)| GridSection { seconds, bpm, beat }))
+                    .map(|s| {
+                        s.map(|(seconds, bpm, beat)| GridSection {
+                            seconds,
+                            bpm,
+                            beat,
+                            clip: if beat == 0.0 { clip } else { 0.0 },
+                        })
+                    })
             },
             cue: Some(h.cue_point.get()),
             loop_range: h

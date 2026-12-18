@@ -15,7 +15,7 @@
 //! A clear winner among the places the downbeats split between gets them
 //! all. This is the usual novelty measure from music structure analysis.
 
-use crate::beatphase::LowPass;
+use crate::beatphase::{Frames, LowPass};
 use crate::beats::BeatGrid;
 use crate::track::Audio;
 
@@ -37,6 +37,45 @@ const WIN: f64 = 2.0;
 /// Downbeats closer than this after phase settlement are one detection.
 const DUPLICATE_DOWNBEAT: f64 = 0.05;
 
+/// Knobs of the bar-phase settlement; [`Default`] matches the constants above.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Params {
+    /// See `RATE`.
+    pub rate: f64,
+    /// See `LOW_HZ`.
+    pub low_hz: f32,
+    /// See `HIGH_HZ`.
+    pub high_hz: f32,
+    /// See `SPLIT`.
+    pub split: f64,
+    /// See `PEAK_REACH`.
+    pub peak_reach: usize,
+    /// See `PEAK_OVER_MEDIAN`.
+    pub peak_over_median: f64,
+    /// See `WIN`.
+    pub win: f64,
+    /// See `DUPLICATE_DOWNBEAT`.
+    pub duplicate_downbeat: f64,
+    /// Bars either side of a beat compared in [`changes`] (was 2).
+    pub span_bars: usize,
+}
+
+impl Default for Params {
+    fn default() -> Self {
+        Params {
+            rate: RATE,
+            low_hz: LOW_HZ,
+            high_hz: HIGH_HZ,
+            split: SPLIT,
+            peak_reach: PEAK_REACH,
+            peak_over_median: PEAK_OVER_MEDIAN,
+            win: WIN,
+            duplicate_downbeat: DUPLICATE_DOWNBEAT,
+            span_bars: 2,
+        }
+    }
+}
+
 /// The beat meter of `grid`, clamped to a usable whole number of beats.
 fn meter_of(grid: &BeatGrid) -> usize {
     (grid.beats_per_bar().round() as i64).clamp(1, 16) as usize
@@ -47,6 +86,16 @@ fn meter_of(grid: &BeatGrid) -> usize {
 /// one of them, then drops near-identical duplicates. Returns whether they
 /// changed.
 pub fn settle(audio: &Audio, grid: &BeatGrid, downbeats: &mut Vec<f64>) -> bool {
+    settle_with(audio, grid, downbeats, &Params::default())
+}
+
+/// [`settle`] with custom knobs.
+pub fn settle_with(
+    audio: &Audio,
+    grid: &BeatGrid,
+    downbeats: &mut Vec<f64>,
+    params: &Params,
+) -> bool {
     if grid.is_empty() || downbeats.is_empty() {
         return false;
     }
@@ -58,12 +107,12 @@ pub fn settle(audio: &Audio, grid: &BeatGrid, downbeats: &mut Vec<f64>) -> bool 
     }
     let most = *votes.iter().max().unwrap_or(&0) as f64;
     let split: Vec<usize> = (0..meter)
-        .filter(|&k| votes[k] > 0 && votes[k] as f64 >= SPLIT * most)
+        .filter(|&k| votes[k] > 0 && votes[k] as f64 >= params.split * most)
         .collect();
     if split.len() < 2 {
         return false;
     }
-    let score = phase_scores(audio, grid, meter);
+    let score = phase_scores_with(audio, grid, meter, params);
     let mut ranked = split.clone();
     ranked.sort_by(|&a, &b| score[b].total_cmp(&score[a]));
     let (win, next) = (ranked[0], ranked[1]);
@@ -71,7 +120,7 @@ pub fn settle(audio: &Audio, grid: &BeatGrid, downbeats: &mut Vec<f64>) -> bool 
     if debug {
         eprintln!("barphase: votes {votes:?} changes {score:.1?}");
     }
-    if score[win] <= 0.0 || score[win] < WIN * score[next] {
+    if score[win] <= 0.0 || score[win] < params.win * score[next] {
         return false;
     }
     let mut moved = false;
@@ -90,7 +139,7 @@ pub fn settle(audio: &Audio, grid: &BeatGrid, downbeats: &mut Vec<f64>) -> bool 
         downbeats.sort_by(f64::total_cmp);
     }
     let before = downbeats.len();
-    downbeats.dedup_by(|a, b| (*a - *b).abs() < DUPLICATE_DOWNBEAT);
+    downbeats.dedup_by(|a, b| (*a - *b).abs() < params.duplicate_downbeat);
     let changed = moved || downbeats.len() != before;
     if debug {
         eprintln!("barphase: bar 1 on place {win}, moved {moved}, changed {changed}");
@@ -100,29 +149,39 @@ pub fn settle(audio: &Audio, grid: &BeatGrid, downbeats: &mut Vec<f64>) -> bool 
 
 /// How much the sound changes at each beat of `grid`, from two bars before
 /// to two bars after, summed by that beat's place in a `meter`-beat bar.
-pub(crate) fn phase_scores(audio: &Audio, grid: &BeatGrid, meter: usize) -> Vec<f64> {
+pub(crate) fn phase_scores_with(
+    audio: &Audio,
+    grid: &BeatGrid,
+    meter: usize,
+    params: &Params,
+) -> Vec<f64> {
     let meter = meter.clamp(1, 16);
-    let change = changes(audio, grid, 2 * meter);
-    peak_places(&change, meter)
+    let change = changes(audio, grid, params.span_bars.max(1) * meter, params);
+    peak_places(&change, meter, params)
 }
 
 /// How much the sound changes at each beat of `grid` (numbered from the
 /// grid's first marker, which is a bar line), from `span` beats before to
 /// `span` beats after.
-fn changes(audio: &Audio, grid: &BeatGrid, span: usize) -> Vec<(i64, f64)> {
-    let levels = band_levels(audio);
+fn changes(audio: &Audio, grid: &BeatGrid, span: usize, params: &Params) -> Vec<(i64, f64)> {
+    let levels = band_levels(audio, params);
     let frames = levels.len();
     if frames == 0 {
         return Vec::new();
     }
-    let first = grid.beat_at(0.0).ceil() as i64;
-    let last = grid.beat_at(frames as f64 / RATE).floor() as i64;
+    let first = grid.start().map_or_else(
+        || grid.beat_at(0.0).ceil(),
+        |start| grid.beat_at(start).ceil(),
+    ) as i64;
+    let last = grid.beat_at(frames as f64 / params.rate.max(1.0)).floor() as i64;
     // Each beat's levels, as logs of mean squares: the low and high bands
     // as the beat starts (the kick and the hats or snare on it), the whole
     // signal over the beat, and the low band half a beat on (where a
     // bassline sits between kicks).
     let level = |band: usize, n: i64, from: f64, to: f64| {
-        let at = |f: f64| ((grid.seconds_at(n as f64 + f) * RATE).max(0.0) as usize).min(frames);
+        let at = |f: f64| {
+            ((grid.seconds_at(n as f64 + f) * params.rate.max(1.0)).max(0.0) as usize).min(frames)
+        };
         let (a, b) = (at(from), at(to));
         let sum: f64 = levels[a..b.max(a)].iter().map(|l| f64::from(l[band])).sum();
         (sum / (b.max(a) - a).max(1) as f64 + 1e-6).ln()
@@ -167,7 +226,7 @@ fn changes(audio: &Audio, grid: &BeatGrid, span: usize) -> Vec<(i64, f64)> {
 }
 
 /// The size of the largest changes summed by their place in the bar.
-fn peak_places(change: &[(i64, f64)], meter: usize) -> Vec<f64> {
+fn peak_places(change: &[(i64, f64)], meter: usize, params: &Params) -> Vec<f64> {
     let meter = meter.clamp(1, 16);
     let mut score = vec![0f64; meter];
     if change.is_empty() {
@@ -175,10 +234,11 @@ fn peak_places(change: &[(i64, f64)], meter: usize) -> Vec<f64> {
     }
     let mut sorted: Vec<f64> = change.iter().map(|c| c.1).collect();
     sorted.sort_by(f64::total_cmp);
-    let floor = PEAK_OVER_MEDIAN * sorted[sorted.len() / 2];
+    let floor = params.peak_over_median * sorted[sorted.len() / 2];
+    let reach = params.peak_reach;
     for (i, &(n, c)) in change.iter().enumerate() {
-        let lo = i.saturating_sub(PEAK_REACH);
-        let hi = (i + PEAK_REACH + 1).min(change.len());
+        let lo = i.saturating_sub(reach);
+        let hi = (i + reach + 1).min(change.len());
         let top = change[lo..hi].iter().all(|o| o.1 <= c);
         if top && c > floor {
             score[n.rem_euclid(meter as i64) as usize] += c;
@@ -187,47 +247,19 @@ fn peak_places(change: &[(i64, f64)], meter: usize) -> Vec<f64> {
     score
 }
 
-/// Counts samples into frames of `rate` a second on average. A frame
-/// isn't always the same whole number of samples (44 100 / 200 isn't
-/// whole), so frame `k` still starts at `k / rate` seconds over a long
-/// track.
-struct Frames {
-    per_frame: f64,
-    samples: u64,
-    frames: u64,
-    in_frame: usize,
-}
-
-impl Frames {
-    fn new(sample_rate: u32, rate: f64) -> Self {
-        Self {
-            per_frame: f64::from(sample_rate) / rate,
-            samples: 0,
-            frames: 0,
-            in_frame: 0,
-        }
-    }
-
-    /// Counts one sample; at the end of a frame, the frame's length.
-    fn tick(&mut self) -> Option<usize> {
-        self.samples += 1;
-        self.in_frame += 1;
-        let end = ((self.frames + 1) as f64 * self.per_frame).round() as u64;
-        if self.samples < end {
-            return None;
-        }
-        self.frames += 1;
-        Some(std::mem::take(&mut self.in_frame))
-    }
-}
-
 /// Mean square level of the low band, the high band and the whole signal,
 /// [`RATE`] frames a second.
-fn band_levels(audio: &Audio) -> Vec<[f32; 3]> {
+fn band_levels(audio: &Audio, params: &Params) -> Vec<[f32; 3]> {
     let rate = audio.sample_rate as f32;
-    let mut frames = Frames::new(audio.sample_rate, RATE);
-    let mut low = (LowPass::new(LOW_HZ, rate), LowPass::new(LOW_HZ, rate));
-    let mut mid = (LowPass::new(HIGH_HZ, rate), LowPass::new(HIGH_HZ, rate));
+    let mut frames = Frames::new(audio.sample_rate, params.rate.max(1.0));
+    let mut low = (
+        LowPass::new(params.low_hz, rate),
+        LowPass::new(params.low_hz, rate),
+    );
+    let mut mid = (
+        LowPass::new(params.high_hz, rate),
+        LowPass::new(params.high_hz, rate),
+    );
     let mut out = Vec::new();
     let mut sum = [0f32; 3];
     for chunk in audio.decoded_chunks() {

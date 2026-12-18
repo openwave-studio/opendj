@@ -104,7 +104,11 @@ pub fn in_point(t: &Track, phrases: &[Phrase], sound_start: f64) -> f64 {
     }
     let phrase = phrases.iter().rev().find(|p| p.start <= sound_start + 1e-3);
     if let Some(p) = phrase.filter(|p| bars(t, p.start, sound_start) <= BACK_BARS) {
-        return p.start.max(0.0);
+        // The phrase's first bar line: on a track that opens with a pickup
+        // the first phrase starts at 0 s before bar 1, and cueing there
+        // would leave the incoming beats late.
+        let bar = (t.beat_at(p.start) / 4.0 - 1e-6).ceil() * 4.0;
+        return t.seconds_at(bar).max(0.0);
     }
     // The bar line at or before the sound.
     let beat = t.beat_at(sound_start);
@@ -322,6 +326,11 @@ mod tests {
         assert_eq!(in_point(&t, &p, 0.3), 0.0);
         // Sound only from bar 5 of the intro: on its bar line.
         assert_eq!(in_point(&t, &p, 9.1), 8.0);
+        // A pickup before bar 1: cue on bar 1, not on the pickup.
+        let mut picked = t.clone();
+        picked.first_beat = 0.75;
+        picked.grid = opendj_engine::BeatGrid::constant(120.0, 0.75).starting_at(0.75);
+        assert_eq!(in_point(&picked, &p, 0.1), 0.75);
         t.info.markers.push(Marker {
             kind: MarkerKind::Automix,
             seconds: 4.0,
