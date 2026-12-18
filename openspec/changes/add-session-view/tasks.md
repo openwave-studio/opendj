@@ -22,6 +22,7 @@
 - [x] 2.9 Jam always has a Session: the one open last time, or a new one (2 MIDI tracks, 2 audio tracks, returns A and B, Main); File › New Session
 - [x] 2.10 Returns A (reverb) and B (delay) with a send knob for each on every track, and their strips beside Main; a Live set's own returns come in later
 - [x] 2.11 The Session bar in the header in place of the Session | Instrument tabs: set menu, BPM (follows the master deck), key, launch quantize, play, stop, record, bar.beat.sixteenth position with beat lights, and Session | Arrange (Arrange greyed until it exists)
+- [x] 2.12 The Session deck edits like openDJ Studio's Session view (`add-opendj-studio` 3.4-3.6): up to 128 scenes and 32 tracks, scenes renamed and coloured from a scene menu, clips cut, copied, pasted, duplicated, deleted, renamed and coloured from a right-click (or long-press) menu and the same keys, dragged to another slot (Option copies), and each clip's launch settings (mode, quantize, legato, follow actions) in its menu; Gate and Repeat stop on release
 
 ## 3. Adding to the Session
 

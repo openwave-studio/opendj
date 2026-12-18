@@ -333,7 +333,7 @@ component SnapMenu inherits Rectangle {
 }
 
 // The right-click menu: Live's basics, with their shortcuts.
-component ContextMenu inherits Rectangle {
+export component ContextMenu inherits Rectangle {
     in property <[PianoMenuItem]> items;
     callback picked(string);
     width: 250px;

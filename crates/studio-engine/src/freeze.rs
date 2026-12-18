@@ -79,6 +79,7 @@ pub fn frozen(
         warp: warp_markers(beats, timeline, tempo),
         start: 0.0,
         gain: 1.0,
+        vinyl: false,
     });
     t.arrangement = vec![Placed::new(0.0, beats, clip)];
     t.frozen = Some(Box::new(original));
