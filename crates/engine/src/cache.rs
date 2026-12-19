@@ -729,13 +729,17 @@ fn decode_native(data: &[u8]) -> Option<Analysis> {
     waveform.chroma = chroma;
     let ((beats, downbeats), after) = decode_beats(after).unwrap_or_default();
     waveform.keys = decode_keys(after).unwrap_or_default();
+    let mut grid = BeatGrid::new(grid);
+    if !grid.is_empty() && first_beat > grid.first_beat() + 1e-6 {
+        grid = grid.starting_at(first_beat);
+    }
     Some(Analysis {
         waveform,
         key,
         key_detector,
         bpm,
         first_beat,
-        grid: BeatGrid::new(grid),
+        grid,
         grid_unsure: flags & 1 != 0,
         neural_beats: flags & 2 != 0,
         grid_mode: GridMode::from_id((flags >> 2 & 3) as u8).unwrap_or_default(),
@@ -887,6 +891,15 @@ mod tests {
         assert_eq!(b.loudness, a.loudness);
         assert_eq!(b.waveform.levels, a.waveform.levels);
         assert_eq!(b.grid, a.grid);
+        // A grid that starts after a pickup keeps its first beat.
+        let picked = BeatGrid::constant(124.0, 0.75).starting_at(0.75);
+        a.grid = picked.clone();
+        a.first_beat = picked.first_beat();
+        let with_pickup = decode(&encode(&a, false)).unwrap();
+        assert_eq!(with_pickup.grid, picked);
+        assert_eq!(with_pickup.first_beat, picked.first_beat());
+        a.grid = b.grid.clone();
+        a.first_beat = b.first_beat;
         assert!(!a.waveform.chroma.steps.is_empty());
         assert_eq!(b.waveform.chroma, a.waveform.chroma);
         // Cut short inside the waveform: nothing; without the chroma (an

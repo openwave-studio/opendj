@@ -115,13 +115,14 @@ pub fn refine(
 ) -> Result<(), String> {
     let (mut beats, mut downbeats) = detect(audio)?;
     beatphase::check(audio, Some(&analysis.grid), &mut beats, &mut downbeats);
+    let start = beatphase::pickup(audio, Some(&analysis.grid), &mut beats, &mut downbeats);
     analysis.beats = beats;
     analysis.downbeats = downbeats;
     analysis.neural_beats = true;
     let hint = hint.into();
-    refit(analysis, audio.duration(), hint.clone())?;
+    fit(analysis, audio.duration(), hint.clone(), start)?;
     if analysis.grid_unsure && barphase::settle(audio, &analysis.grid, &mut analysis.downbeats) {
-        refit(analysis, audio.duration(), hint)?;
+        fit(analysis, audio.duration(), hint, analysis.grid.start())?;
     }
     Ok(())
 }
@@ -132,6 +133,16 @@ pub fn refit(
     analysis: &mut Analysis,
     duration: f64,
     hint: impl Into<TempoHint>,
+) -> Result<(), String> {
+    let start = analysis.grid.start();
+    fit(analysis, duration, hint, start)
+}
+
+fn fit(
+    analysis: &mut Analysis,
+    duration: f64,
+    hint: impl Into<TempoHint>,
+    start: Option<f64>,
 ) -> Result<(), String> {
     let hint = hint.into();
     if analysis.beats.is_empty() {
@@ -146,6 +157,13 @@ pub fn refit(
             BeatGrid::constant(bpm, fitted.grid.markers()[0].seconds)
         }
         _ => fitted.grid,
+    };
+    let grid = match start {
+        Some(start) => {
+            let at = grid.seconds_at(grid.beat_at(start).round());
+            grid.starting_at(at)
+        }
+        None => grid,
     };
     analysis.bpm = grid.main_bpm(duration);
     analysis.first_beat = grid.first_beat();

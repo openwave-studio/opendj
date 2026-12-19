@@ -365,6 +365,9 @@ pub struct GridSection {
     pub seconds: f64,
     pub bpm: f64,
     pub beat: f64,
+    /// No beats from this section before this time (0 runs back to the
+    /// start of the track); set for a track that opens with a pickup.
+    pub clip: f64,
 }
 
 /// A grid at one tempo, with a bar starting at `first_beat`; none for a
@@ -376,6 +379,7 @@ pub fn steady_grid(bpm: f64, first_beat: f64) -> [Option<GridSection>; GRID_SECT
             seconds: first_beat,
             bpm,
             beat: 0.0,
+            clip: 0.0,
         });
     }
     g
@@ -411,6 +415,7 @@ struct Params {
     grid_beat: [[f32; 4]; GRID_SECTIONS / 4],
     grid_index: [[f32; 4]; GRID_SECTIONS / 4],
     grid_bar: [[f32; 4]; GRID_SECTIONS / 4],
+    grid_clip: [f32; 4],
     /// The text atlas: cell width and height, the digits' advance and
     /// height, in atlas pixels.
     digit: [f32; 4],
@@ -1415,6 +1420,7 @@ impl WaveformView {
             grid_beat: [[0.0; 4]; GRID_SECTIONS / 4],
             grid_index: [[0.0; 4]; GRID_SECTIONS / 4],
             grid_bar: [[0.0; 4]; GRID_SECTIONS / 4],
+            grid_clip: [0.0; 4],
             digit: renderer.digits.metrics,
             level_offset: track.map_or([[0; 4]; 4], |t| t.level_offset),
             level_len: track.map_or([[0; 4]; 4], |t| t.level_len),
@@ -1531,6 +1537,7 @@ impl WaveformView {
             // Not rounded to whole pixels: the shader keeps each column on the
             // same slices and moves the picture smoothly between pixels.
             params.play_bin = play_bin as f32;
+            params.grid_clip[0] = f.grid[0].map_or(0.0, |g| to_bin(g.clip));
             for (k, section) in f.grid.iter().map_while(|g| g.as_ref()).enumerate() {
                 if section.bpm <= 0.0 {
                     break;

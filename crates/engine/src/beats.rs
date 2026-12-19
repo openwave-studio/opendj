@@ -6,7 +6,8 @@
 //! beat (beat numbers count from the first marker), so bars and phase stay
 //! continuous across tempo changes: [`BeatGrid::new`] nudges each section's
 //! tempo so a whole number of beats fits between its markers. Before the
-//! first marker and after the last the grid carries on at their tempo.
+//! first marker and after the last the grid carries on at their tempo, unless
+//! [`BeatGrid::starting_at`] puts the first beat after a pickup.
 //!
 //! The lookups only read the markers, so the audio thread can use them.
 
@@ -73,15 +74,19 @@ impl BeatGrid {
             GridEdit::SetTempo(bpm) => self.with_bpm_at(seconds, bpm),
             GridEdit::AddSection => self.with_marker(seconds, self.bpm_at(seconds)),
             GridEdit::RemoveSection => self.without_marker_at(seconds),
-            GridEdit::Scale(f) => Self::new(
-                self.markers
-                    .iter()
-                    .map(|m| GridMarker {
-                        seconds: m.seconds,
-                        bpm: m.bpm * f,
-                    })
-                    .collect(),
-            ),
+            GridEdit::Scale(f) => {
+                let mut g = Self::new(
+                    self.markers
+                        .iter()
+                        .map(|m| GridMarker {
+                            seconds: m.seconds,
+                            bpm: m.bpm * f,
+                        })
+                        .collect(),
+                );
+                g.start = self.start;
+                g
+            }
             GridEdit::Clear => Self::default(),
             GridEdit::Undo | GridEdit::Lock(_) | GridEdit::Reset | GridEdit::Mode(_) => {
                 self.clone()
@@ -102,6 +107,9 @@ pub struct BeatGrid {
     markers: Vec<GridMarker>,
     /// The beat number of each marker.
     index: Vec<f64>,
+    /// The first beat of a track that opens with a pickup before its beat
+    /// grid starts; none when the grid runs back to the start of the track.
+    start: Option<f64>,
 }
 
 /// Shortest section the grid keeps, in beats; markers closer than this to the
@@ -148,6 +156,7 @@ impl BeatGrid {
         BeatGrid {
             markers: kept,
             index,
+            start: None,
         }
     }
 
@@ -165,6 +174,26 @@ impl BeatGrid {
 
     pub fn markers(&self) -> &[GridMarker] {
         &self.markers
+    }
+
+    /// The time the grid starts, when the track opens with a pickup before
+    /// its first beat; none when the grid runs back to the start.
+    pub fn start(&self) -> Option<f64> {
+        self.start
+    }
+
+    /// A copy of this grid that has no beats before `seconds`.
+    pub fn starting_at(&self, seconds: f64) -> Self {
+        let mut g = self.clone();
+        if !g.markers.is_empty() {
+            g.start = Some(seconds);
+        }
+        g
+    }
+
+    fn keep_start(&self, mut g: Self) -> Self {
+        g.start = self.start;
+        g
     }
 
     /// Whether the tempo changes anywhere.
@@ -296,6 +325,9 @@ impl BeatGrid {
         if self.markers.is_empty() {
             return 0.0;
         }
+        if let Some(start) = self.start {
+            return start.max(0.0);
+        }
         let b = self.beat_at(0.0).ceil();
         self.seconds_at(b).max(0.0)
     }
@@ -322,6 +354,7 @@ impl BeatGrid {
                 })
                 .collect(),
             index: self.index.clone(),
+            start: self.start.map(|s| s + seconds),
         }
     }
 
@@ -347,7 +380,7 @@ impl BeatGrid {
             seconds: first.seconds - to_bar * 60.0 / first.bpm,
             bpm: first.bpm,
         });
-        Self::new(markers)
+        self.keep_start(Self::new(markers))
     }
 
     /// The grid renumbered so bar 1 falls `beats` beats later (earlier when
@@ -367,7 +400,7 @@ impl BeatGrid {
             seconds: first.seconds - before as f64 * 60.0 / first.bpm,
             bpm: first.bpm,
         });
-        Self::new(markers)
+        self.keep_start(Self::new(markers))
     }
 
     /// The grid with the tempo change nearest `seconds` moved by `by`
@@ -399,7 +432,7 @@ impl BeatGrid {
             let beats = self.index[k + 1] - self.index[k];
             markers[k].bpm = beats * 60.0 / (markers[k + 1].seconds - markers[k].seconds);
         }
-        Self::new(markers)
+        self.keep_start(Self::new(markers))
     }
 
     /// The grid with a new tempo section starting on the beat nearest
@@ -416,7 +449,7 @@ impl BeatGrid {
             .filter(|m| (m.seconds - at).abs() > 1e-6)
             .collect();
         markers.push(GridMarker { seconds: at, bpm });
-        Self::new(markers)
+        self.keep_start(Self::new(markers))
     }
 
     /// The grid with the tempo of the section around `seconds` set to `bpm`.
@@ -437,7 +470,7 @@ impl BeatGrid {
             }
         }
         markers[k].bpm = bpm;
-        Self::new(markers)
+        self.keep_start(Self::new(markers))
     }
 
     /// The grid without the tempo change that starts the section around
@@ -449,7 +482,7 @@ impl BeatGrid {
         }
         let mut markers = self.markers.clone();
         markers.remove(k);
-        Self::new(markers)
+        self.keep_start(Self::new(markers))
     }
 
     /// Up to `N` sections around the window from `from` to `to` seconds: each
@@ -517,28 +550,40 @@ impl BeatGrid {
         out
     }
 
-    /// Stores the grid as text: `seconds:bpm` pairs separated by spaces.
+    /// Stores the grid as text: `seconds:bpm` pairs separated by spaces,
+    /// with `start:seconds` first when the grid starts after a pickup.
     pub fn to_text(&self) -> String {
-        self.markers
+        let mut text: Vec<String> = self
+            .markers
             .iter()
             .map(|m| format!("{}:{}", m.seconds, m.bpm))
-            .collect::<Vec<_>>()
-            .join(" ")
+            .collect();
+        if let Some(start) = self.start {
+            text.insert(0, format!("start:{start}"));
+        }
+        text.join(" ")
     }
 
     /// Reads a grid stored with [`BeatGrid::to_text`].
     pub fn from_text(text: &str) -> Self {
-        Self::new(
-            text.split_whitespace()
-                .filter_map(|pair| {
-                    let (s, b) = pair.split_once(':')?;
-                    Some(GridMarker {
-                        seconds: s.parse().ok()?,
-                        bpm: b.parse().ok()?,
-                    })
+        let mut start = None;
+        let markers = text
+            .split_whitespace()
+            .filter_map(|pair| {
+                let (s, b) = pair.split_once(':')?;
+                if s == "start" {
+                    start = b.parse().ok();
+                    return None;
+                }
+                Some(GridMarker {
+                    seconds: s.parse().ok()?,
+                    bpm: b.parse().ok()?,
                 })
-                .collect(),
-        )
+            })
+            .collect();
+        let mut g = Self::new(markers);
+        g.start = start;
+        g
     }
 }
 
@@ -730,6 +775,19 @@ mod tests {
         assert_eq!(sections[0], Some((0.0, 120.0, 0.0)));
         assert_eq!(sections[1], Some((10.0, 124.0, 20.0)));
         assert_eq!(sections[2], None);
+    }
+
+    #[test]
+    fn a_grid_can_start_after_a_pickup() {
+        let g = BeatGrid::constant(120.0, 0.75).starting_at(0.75);
+        assert!(close(g.first_beat(), 0.75));
+        assert!(g.beat_at(0.1) < 0.0);
+        assert!(close(g.beat_at(0.75), 0.0));
+        assert!(close(g.beat_at(1.25), 1.0));
+        let text = g.to_text();
+        assert_eq!(BeatGrid::from_text(&text), g);
+        assert_eq!(BeatGrid::from_text("0.25:120").start(), None);
+        assert!(close(g.shifted(0.5).first_beat(), 1.25));
     }
 
     /// A grid with a marker every `bars` bars, at the tempos given.
