@@ -15,8 +15,8 @@ those tails ring out (post-fader effects), and a user request (issue
   With it on, the unit runs on its decks after their channel fader and the
   crossfader: a cut stops what goes into its effects, and their tails ring
   on in the main mix.
-- A Trails button (fading bars) on the FX bar: in 2-Deck at the mixer end
-  of each deck's effects; in the 4-Deck layouts in each unit's header line.
+- A Trails button (fading bars) in each FX unit's header line (the 4-Deck
+  layouts' FX bar), right of D/W.
 - Trails is saved per unit (`fx_trails` setting) and restored on start.
 - With an external mixer (no faders here) the units stay on the deck
   outputs, Trails or not.

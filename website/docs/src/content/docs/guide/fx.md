@@ -117,8 +117,8 @@ effect slot.
 Each deck's effects normally sit before the channel fader, as on most
 controllers: pull the fader down or cut with the crossfader, and the echo
 or reverb goes with the track. Switch on **Trails**, the small button with
-fading bars at the mixer end of a deck's effects, and that deck's effects
-move after its channel fader and the crossfader instead. A cut then stops
+fading bars in an FX unit's header line (in the 4-Deck layouts), and that
+unit's effects move after the channel fader and the crossfader instead. A cut then stops
 what goes into the echoes and reverb, and their tails ring out over the
 main mix, as on club mixers.
 
