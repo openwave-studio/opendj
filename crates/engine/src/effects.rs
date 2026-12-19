@@ -1135,6 +1135,10 @@ struct UnitControls {
     tap: ControlHandle,
     auto: ControlHandle,
     release: ControlHandle,
+    /// `trails`: the unit runs on its decks after their channel faders and
+    /// the crossfader instead of before them, so cutting a deck lets the
+    /// unit's echoes and reverbs ring out (see [`Stage`]).
+    trails: ControlHandle,
     edges: [Edge; 3],
     taps: TapTempo,
 }
@@ -1201,6 +1205,7 @@ impl UnitControls {
             tap: reg.push(g, "bpm_tap"),
             auto: reg.push(g, "bpm_auto"),
             release: reg.push(g, "release"),
+            trails: reg.toggle(g, "trails"),
             edges: [Edge::default(); 3],
             taps: TapTempo::default(),
         }
@@ -1688,6 +1693,31 @@ impl Instance {
     }
 }
 
+/// Which units a pass of [`EffectRack::process_stage`] runs on the decks.
+/// A unit with `trails` on runs after the channel fader and crossfader, as
+/// club mixers' post-fader effects do: a fader cut stops what goes into its
+/// echoes and reverbs, not what comes out of them.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub(crate) enum Stage {
+    /// Every unit: the inputs, the main mix, and the decks when there are
+    /// no faders (an external mixer).
+    All,
+    /// The decks before their faders: the units without `trails`.
+    PreFader,
+    /// The decks after their faders: the units with `trails`.
+    PostFader,
+}
+
+impl Stage {
+    fn runs(self, post_fader: bool) -> bool {
+        match self {
+            Stage::All => true,
+            Stage::PreFader => !post_fader,
+            Stage::PostFader => post_fader,
+        }
+    }
+}
+
 /// All effect units: their controls and their instances.
 pub(crate) struct EffectRack {
     sample_rate: f32,
@@ -1703,6 +1733,8 @@ pub(crate) struct EffectRack {
     mix: [(f32, f32); NUM_EFFECT_UNITS],
     /// Whether a unit has any slot sounding on a target this buffer.
     active: [[bool; TARGETS]; NUM_EFFECT_UNITS],
+    /// Whether a unit runs after the decks' faders this buffer (`trails`).
+    post_fader: [bool; NUM_EFFECT_UNITS],
     /// Each target's beat-grid position at the start of this buffer (see
     /// [`EffectRack::set_beats`]).
     beats: [Option<f64>; TARGETS],
@@ -2285,6 +2317,7 @@ impl EffectRack {
             pool: Pool::new(sample_rate, huge, long, short),
             index,
             active: [[false; TARGETS]; NUM_EFFECT_UNITS],
+            post_fader: [false; NUM_EFFECT_UNITS],
             beats: [None; TARGETS],
             tonics: [None; TARGETS],
             wet: vec![[0.0; 2]; BLOCK * PARALLEL],
@@ -2729,6 +2762,7 @@ impl EffectRack {
                     slot.meta.set(v);
                 }
             }
+            self.post_fader[u] = unit.trails.get_bool();
             let on = unit.enabled.get_bool();
             let routed: [bool; TARGETS] = std::array::from_fn(|t| unit.routes[t].get_bool());
             self.mix[u] = (self.mix[u].1, unit.mix.get() as f32);
@@ -2882,6 +2916,18 @@ impl EffectRack {
     /// decks work at the same time, each in its own helper, instead of one
     /// after another. At most [`PARALLEL`] blocks, all the same length.
     pub(crate) fn process_blocks(&mut self, blocks: &mut [(usize, &mut [[f32; 2]])]) {
+        self.process_stage(blocks, Stage::All);
+    }
+
+    /// Whether any unit with `trails` on sounds on a deck this buffer, so
+    /// the decks need [`Stage::PostFader`] after their faders.
+    pub(crate) fn has_post_fader(&self) -> bool {
+        (0..NUM_EFFECT_UNITS)
+            .any(|u| self.post_fader[u] && self.active[u][..NUM_DECKS].contains(&true))
+    }
+
+    /// [`EffectRack::process_blocks`] with only the units of `stage`.
+    pub(crate) fn process_stage(&mut self, blocks: &mut [(usize, &mut [[f32; 2]])], stage: Stage) {
         let Some(frames) = blocks.first().map(|(_, b)| b.len()) else {
             return;
         };
@@ -2896,6 +2942,9 @@ impl EffectRack {
         let mut rest = std::mem::take(&mut self.rest);
         let span = |k: usize| k * BLOCK..k * BLOCK + frames;
         for u in 0..NUM_EFFECT_UNITS {
+            if !stage.runs(self.post_fader[u]) {
+                continue;
+            }
             let mut live = [false; PARALLEL];
             for (k, (target, buf)) in blocks.iter().enumerate() {
                 live[k] = self.active[u][*target];
