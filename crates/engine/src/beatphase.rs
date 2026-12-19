@@ -19,8 +19,16 @@ use crate::track::Audio;
 const RATE: f64 = 200.0;
 /// Corner (Hz) of the low band (kick and bass).
 const LOW_HZ: f32 = 100.0;
+/// Corner (Hz) above which the high band starts (a kick's click, hats,
+/// snare), as in [`crate::barphase`].
+const HIGH_HZ: f32 = 1500.0;
 /// How far (seconds) either side of a beat a rise counts as on it.
 const NEAR: f64 = 0.025;
+/// How long (frames) after a rise the low band must have fallen below
+/// [`DECAY_SHARE`] of its peak: a kick decays quickly, a bass note under it
+/// stays up.
+const DECAY: usize = 12;
+const DECAY_SHARE: f32 = 0.6;
 /// How many times stronger the rises half a beat after the beats must be,
 /// summed over the track, for the beats to move there.
 const OFF_RATIO: f64 = 1.4;
@@ -28,6 +36,10 @@ const OFF_RATIO: f64 = 1.4;
 /// beats as well, the rises half a beat after them need only be this many
 /// times stronger.
 const OFF_RATIO_AGREED: f64 = 1.05;
+/// A low-band off-beat rise counts as a bassline note rather than a kick
+/// when the high band's rises there are less than this share of the ones on
+/// the beats, while the standard grid agrees with the beats.
+const HIGH_SHARE: f64 = 0.8;
 /// The standard grid counts as half a beat away when the tracker's beats
 /// sit, by their median, at least this far (in beats) from its beats, and
 /// this share of them within [`HALF_SPREAD`] of that median.
@@ -48,17 +60,24 @@ pub fn check(
     let Some(period) = period(beats) else {
         return false;
     };
-    let rise = low_rise(audio);
+    let (low, high) = band_rises(audio);
     let half = period / 2.0;
     let (on, off) = beats.iter().fold((0.0, 0.0), |(on, off), &b| {
-        (on + rise_at(&rise, b), off + rise_at(&rise, b + half))
+        (on + rise_at(&low, b), off + rise_at(&low, b + half))
     });
-    let ratio = if standard.is_some_and(|g| half_away(g, beats)) {
+    let (high_on, high_off) = beats.iter().fold((0.0, 0.0), |(on, off), &b| {
+        (on + rise_at(&high, b), off + rise_at(&high, b + half))
+    });
+    let standard_half = standard.is_some_and(|g| half_away(g, beats));
+    let ratio = if standard_half {
         OFF_RATIO_AGREED
     } else {
         OFF_RATIO
     };
-    let moved = off > ratio * on && off > 0.0;
+    // With the standard grid agreeing with the beats, a low-band off-beat
+    // rise the high band doesn't share is a bassline note, not a kick.
+    let bass_only = standard.is_some() && !standard_half && high_off < HIGH_SHARE * high_on;
+    let moved = off > ratio * on && off > 0.0 && !bass_only;
     if moved {
         let duration = audio.duration();
         for list in [&mut *beats, &mut *downbeats] {
@@ -69,7 +88,9 @@ pub fn check(
         }
     }
     if std::env::var_os("OPENDJ_BEATPHASE_DEBUG").is_some() {
-        eprintln!("beatphase: on {on:.1} off {off:.1} needs x{ratio} moved {moved}");
+        eprintln!(
+            "beatphase: on {on:.1} off {off:.1} high on {high_on:.1} off {high_off:.1} needs x{ratio} bass {bass_only} moved {moved}"
+        );
     }
     moved
 }
@@ -102,6 +123,40 @@ fn period(beats: &[f64]) -> Option<f64> {
     gaps.sort_by(f64::total_cmp);
     let p = gaps[gaps.len() / 2];
     (p > 0.0).then_some(p)
+}
+
+/// Counts samples into frames of `rate` a second on average. A frame
+/// isn't always the same whole number of samples (44 100 / 200 isn't
+/// whole), so frame `k` still starts at `k / rate` seconds over a long
+/// track.
+pub(crate) struct Frames {
+    per_frame: f64,
+    samples: u64,
+    frames: u64,
+    in_frame: usize,
+}
+
+impl Frames {
+    pub(crate) fn new(sample_rate: u32, rate: f64) -> Self {
+        Self {
+            per_frame: f64::from(sample_rate) / rate,
+            samples: 0,
+            frames: 0,
+            in_frame: 0,
+        }
+    }
+
+    /// Counts one sample; at the end of a frame, the frame's length.
+    pub(crate) fn tick(&mut self) -> Option<usize> {
+        self.samples += 1;
+        self.in_frame += 1;
+        let end = ((self.frames + 1) as f64 * self.per_frame).round() as u64;
+        if self.samples < end {
+            return None;
+        }
+        self.frames += 1;
+        Some(std::mem::take(&mut self.in_frame))
+    }
 }
 
 /// A second-order low-pass filter (RBJ's cookbook), one sample at a time.
@@ -137,31 +192,49 @@ impl LowPass {
     }
 }
 
-/// How sharply the low band's level rises, [`RATE`] frames a second.
-fn low_rise(audio: &Audio) -> Vec<f32> {
+/// How sharply the low and high bands' levels rise, [`RATE`] frames a
+/// second. A low-band rise only counts when the level then falls: a kick
+/// decays quickly, a bass note stays up.
+fn band_rises(audio: &Audio) -> (Vec<f32>, Vec<f32>) {
     let rate = audio.sample_rate as f32;
-    let hop = ((f64::from(audio.sample_rate) / RATE).round() as usize).max(1);
-    let (mut first, mut second) = (LowPass::new(LOW_HZ, rate), LowPass::new(LOW_HZ, rate));
-    let mut level = Vec::new();
-    let (mut sum, mut n) = (0f32, 0);
+    let mut frames = Frames::new(audio.sample_rate, RATE);
+    let mut low = (LowPass::new(LOW_HZ, rate), LowPass::new(LOW_HZ, rate));
+    let mut mid = (LowPass::new(HIGH_HZ, rate), LowPass::new(HIGH_HZ, rate));
+    let (mut low_level, mut high_level) = (Vec::new(), Vec::new());
+    let (mut low_sum, mut high_sum) = (0f32, 0f32);
     for chunk in audio.decoded_chunks() {
         for f in chunk {
-            let once = first.run((f[0] + f[1]) * 0.5);
-            let l = second.run(once);
-            sum += l * l;
-            n += 1;
-            if n == hop {
-                level.push((sum / hop as f32).sqrt());
-                sum = 0.0;
-                n = 0;
+            let x = (f[0] + f[1]) * 0.5;
+            let l = low.1.run(low.0.run(x));
+            let h = x - mid.1.run(mid.0.run(x));
+            low_sum += l * l;
+            high_sum += h * h;
+            if let Some(len) = frames.tick() {
+                low_level.push((low_sum / len as f32).sqrt());
+                high_level.push((high_sum / len as f32).sqrt());
+                low_sum = 0.0;
+                high_sum = 0.0;
             }
         }
     }
-    level
+    let decays = |i: usize| {
+        let peak = low_level.get(i + 1).copied().unwrap_or(0.0);
+        let after = low_level.get(i + 1 + DECAY).copied().unwrap_or(peak);
+        after < DECAY_SHARE * peak
+    };
+    let low = low_level
+        .windows(2)
+        .map(|w| (w[1] - w[0]).max(0.0))
+        .enumerate()
+        .map(|(i, r)| if decays(i) { r } else { 0.0 })
+        .chain(std::iter::once(0.0))
+        .collect();
+    let high = high_level
         .windows(2)
         .map(|w| (w[1] - w[0]).max(0.0))
         .chain(std::iter::once(0.0))
-        .collect()
+        .collect();
+    (low, high)
 }
 
 /// The strongest low-band rise within [`NEAR`] of `t`.
@@ -233,6 +306,44 @@ mod tests {
         let (mut beats, mut downbeats) = grid(0.0);
         let before = beats.clone();
         assert!(!check(&audio, None, &mut beats, &mut downbeats));
+        assert_eq!(beats, before);
+    }
+
+    /// A steady 4/4 track: a kick on every beat and a sustained bass note
+    /// in the low band between the kicks.
+    fn kick_with_bass_between() -> Audio {
+        use std::f32::consts::TAU;
+        let mut frames =
+            vec![[0f32; 2]; (BEATS as f64 * PERIOD * f64::from(SR)) as usize + SR as usize];
+        for i in 0..BEATS {
+            let at = i as f64 * PERIOD;
+            add(&mut frames, at, SR as usize / 10, |t| {
+                0.8 * (TAU * 55.0 * t).sin() * (-t * 30.0).exp()
+            });
+            let bass = at + PERIOD / 2.0;
+            add(&mut frames, bass, SR as usize / 5, |t| {
+                1.1 * (TAU * 55.0 * t).sin() * (-t * 2.0).exp()
+            });
+        }
+        Audio::from_frames(SR, frames)
+    }
+
+    #[test]
+    fn bass_between_kicks_keeps_the_beats_on_the_kick() {
+        let audio = kick_with_bass_between();
+        let (mut beats, mut downbeats) = grid(0.0);
+        let before = beats.clone();
+        assert!(!check(&audio, None, &mut beats, &mut downbeats));
+        assert_eq!(beats, before);
+    }
+
+    #[test]
+    fn a_standard_grid_agreeing_with_the_beats_blocks_a_high_less_rise() {
+        let audio = off_beat_stabs();
+        let (mut beats, mut downbeats) = grid(0.0);
+        let before = beats.clone();
+        let standard = BeatGrid::constant(120.0, 0.0);
+        assert!(!check(&audio, Some(&standard), &mut beats, &mut downbeats));
         assert_eq!(beats, before);
     }
 
