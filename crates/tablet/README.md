@@ -51,6 +51,10 @@ run inside the app (an AUv3 runs in its own process anyway), through the
 desktop's plugin host (`src/plugins.rs`). On the desktop,
 `OPENDJ_PLUGINS_IN_PROCESS=1` does the same with the plugin host's test
 effects.
+Without a controller: hold a waveform and drag to scrub through the track,
+as on the desktop (it plays on from there when let go, or stays paused);
+hold − or + under a tempo fader to slow the deck down or speed it up and
+line up the beats; ✕ beside the hot cue pads deletes the next cue pressed.
 The Wave menu picks the waveforms' look as the desktop's Wave panel does
 (RGB in either palette, 3-Band or Mono), drawn on the CPU as the
 desktop's shader draws it (`src/wave.rs`).

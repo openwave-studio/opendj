@@ -454,6 +454,10 @@ export component HotcueCell inherits PadFace {
     property <int> clear-index: Controls.resolve(group, "hotcue_" + number + "_clear");
     // The press under way is deleting the cue rather than playing it.
     property <bool> clearing;
+    // A press deletes the cue, as with Shift held (the tablet's delete
+    // key, where there is no Shift); `cleared` follows.
+    in property <bool> deleting: false;
+    callback cleared();
     // Its name is being typed in (right-click a set pad).
     property <bool> editing;
     property <bool> set: Controls.value(Controls.resolve(group, "hotcue_" + number + "_enabled"), Controls.tick) > 0;
@@ -480,7 +484,7 @@ export component HotcueCell inherits PadFace {
                 return;
             }
             if e.kind == PointerEventKind.down {
-                if e.modifiers.shift {
+                if e.modifiers.shift || deleting {
                     // An empty pad does nothing, rather than setting a cue.
                     clearing = true;
                     if set {
@@ -493,6 +497,7 @@ export component HotcueCell inherits PadFace {
                 if clearing {
                     clearing = false;
                     Controls.set-value(clear-index, 0);
+                    root.cleared();
                 } else {
                     Controls.set-value(index, 0);
                 }
