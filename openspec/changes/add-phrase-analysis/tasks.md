@@ -14,7 +14,7 @@
 - [x] 1.5 Phrase bar under the minute dots on the deck overviews, with a right-click Show/Hide phrases; screenshot
 - [x] 1.5a Hover tooltip on the overview names the phrase, its bars and times
 - [x] 1.5c Phrase flags (line and name) on the scrolling waveforms, and the leading deck's phrases on live decks, with their own right-click Show/Hide phrases
-- [ ] 1.5b Deck countdown ("Drop · 8 bars left")
+- [x] 1.5b Deck countdown ("Drop · 8 bars left")
 - [ ] 1.6 `has:intro>=16` search
 
 ## 2. Automatic cues

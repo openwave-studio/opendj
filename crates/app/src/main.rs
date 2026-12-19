@@ -2330,6 +2330,8 @@ fn run(graphics: Rc<graphics::Choice>) -> Result<(), Box<dyn std::error::Error>>
             }
             app.global::<Controls>()
                 .set_blink(start.elapsed().as_millis() / 500 % 2 == 1);
+            app.global::<Controls>()
+                .set_fast_blink(start.elapsed().as_millis() / 150 % 2 == 1);
             // VIEW: on to the next of the DJ's layouts, applied below.
             if layout_next_version.replace(layout_next.version()) != layout_next.version()
                 && layout_next.get_bool()

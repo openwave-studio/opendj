@@ -86,6 +86,11 @@ pub(super) struct Deck {
     /// Whether play was on last buffer: starting and stopping are instant,
     /// other speed changes ramp.
     pub(super) was_playing: bool,
+    /// PLAY pressed this buffer (not the engine starting the deck).
+    pub(super) play_pressed: bool,
+    pub(super) play_edge: Edge,
+    /// While armed, the leader and its next phrase change PLAY waits for.
+    pub(super) armed: Option<ArmedPlay>,
     pub(super) cue_edge: Edge,
     pub(super) cup_edge: Edge,
     pub(super) zero_edge: Edge,
@@ -391,6 +396,12 @@ impl Deck {
         self.quantize_beats().min(1.0)
     }
 
+    /// Whether the quantize size is Phrase, with quantize on: a paused
+    /// synced deck's PLAY waits for its leader's next phrase change.
+    pub(super) fn quantize_phrase(&self) -> bool {
+        self.c.quantize.get_bool() && self.c.quantize_beats.get() <= 0.0
+    }
+
     /// Where CUE on a paused deck sets the cue point: here, or with quantize
     /// on the nearest quantize step (a beat at most), as for hot cues. The
     /// deck moves there too, so the cue plays from where it now is.
@@ -406,13 +417,14 @@ impl Deck {
         snapped
     }
 
-    /// The deck's quantize size in beats, 1/16 to 4.
+    /// The deck's quantize size in beats, 1/16 to 4. The Phrase size (0)
+    /// counts as a bar for jumps and cues.
     pub(super) fn quantize_beats(&self) -> f64 {
         let b = self.c.quantize_beats.get();
         if b > 0.0 {
             b.clamp(1.0 / 16.0, 4.0)
         } else {
-            1.0
+            4.0
         }
     }
 
@@ -482,6 +494,7 @@ impl Deck {
         self.previewing = None;
         self.hotcue_hold = None;
         self.cup_held = false;
+        self.disarm_play();
         self.c.slip_position.set(-1.0);
         self.rolling = false;
         self.stop_slicer();
@@ -546,13 +559,44 @@ impl Deck {
         self.beats_mode_seen = self.c.beats_mode.version();
     }
 
+    /// Stops waiting for the leader's next phrase, on PLAY, CUE or any
+    /// manual take-over. The deck stays paused unless something else starts
+    /// it.
+    pub(super) fn disarm_play(&mut self) {
+        self.armed = None;
+        self.play_pressed = false;
+        self.c.play_armed.set_bool(false);
+    }
+
     pub(super) fn handle_controls(&mut self) {
         let Some(track) = self.track.clone() else {
+            self.play_pressed = false;
+            if self.armed.is_some() || self.c.play_armed.get_bool() {
+                self.disarm_play();
+            }
             return;
         };
+        // PLAY rising while paused is either a request to arm (on the
+        // Phrase size, handled by the engine after every deck read) or a
+        // normal start. When armed, it cancels.
+        self.play_pressed = self.play_edge.pressed(&self.c.play) && !self.was_playing;
+        let cue_pressed = self.cue_edge.pressed(&self.c.cue_default);
+        if cue_pressed {
+            self.play_pressed = false;
+        }
+        if self.armed.is_some() && (cue_pressed || self.play_pressed || self.c.play.get_bool()) {
+            let pressed_play = self.play_pressed && self.c.play.get_bool();
+            self.disarm_play();
+            if pressed_play {
+                self.c.play.set_bool(false);
+            }
+        }
         // Seeks from the UI (e.g. clicking the overview) arrive as playposition changes.
         let p = self.c.playposition.get();
         if (p - self.last_written_position).abs() > 1e-9 {
+            if self.armed.is_some() {
+                self.disarm_play();
+            }
             self.seek(p * track.duration);
             // A seek while slipping takes the silent playhead along.
             if self.slip.is_some() {
@@ -606,7 +650,7 @@ impl Deck {
 
         self.check_hotcue_hold();
         let playing = self.c.play.get_bool();
-        if self.cue_edge.pressed(&self.c.cue_default) {
+        if cue_pressed {
             self.hotcue_hold = None;
             if playing {
                 self.c.play.set_bool(false);
@@ -1069,6 +1113,32 @@ impl Deck {
             .file_key
             .set(self.file_key.map_or(0.0, Key::mixxx_number));
         self.c.key.set(key.map_or(0.0, Key::mixxx_number));
+        if self.armed.is_some() {
+            let touched = self.c.play.get_bool()
+                || self.hotcue_request.is_some()
+                || self.pending_hotcue.is_some()
+                || self.pos != unslipped
+                || self.c.scrub_enable.get_bool()
+                || self.c.seek_hold.get_bool()
+                || self.c.scratch2_enable.get_bool()
+                || self.c.reverse.get_bool()
+                || self.c.reverseroll.get_bool()
+                || self.c.rate_search.get() != 0.0
+                || self.c.jog.get() != 0.0
+                || self.c.jog_bend.get() != 0.0
+                || self.jog_pending != 0.0
+                || self.scratch_pending != 0.0
+                || self.jog_in != 0.0;
+            if touched {
+                self.disarm_play();
+            }
+        } else if self.play_pressed
+            && (self.hotcue_request.is_some()
+                || self.pending_hotcue.is_some()
+                || self.pos != unslipped)
+        {
+            self.play_pressed = false;
+        }
     }
 
     /// The slicer's section length in beats (`slicer_beats`: 4 or 8) and

@@ -203,6 +203,17 @@ struct PendingHotcue {
     cue: u32,
 }
 
+/// A paused synced deck armed to start on its leader's next phrase change
+/// (the Phrase quantize size).
+#[derive(Clone, Copy)]
+struct ArmedPlay {
+    leader: usize,
+    /// The leader's track when it armed, so a load or grid change cancels.
+    leader_track: usize,
+    /// The leader's grid beat where its next phrase starts.
+    target_beat: f64,
+}
+
 /// Left and right gains for balance `pan` (-1 left, 1 right): the side
 /// moved away from fades, the other stays, so the middle is unchanged.
 fn live_balance(pan: f32) -> [f32; 2] {
@@ -846,6 +857,35 @@ fn sync_ratio(leader: f64, own: f64) -> f64 {
         .unwrap_or(1.0)
 }
 
+/// Where the leader's next phrase starts: its next phrase marker, or the
+/// grid's next 8-bar line when it has no phrases left.
+fn next_phrase_start(track: &Track, after: f64) -> Option<f64> {
+    let mut next: Option<f64> = None;
+    for m in &track.info.markers {
+        if m.kind == MarkerKind::Phrase
+            && m.seconds > after + 1e-6
+            && m.seconds < track.duration - 1e-6
+        {
+            next = Some(next.map_or(m.seconds, |n| n.min(m.seconds)));
+        }
+    }
+    if next.is_some() {
+        return next;
+    }
+    if track.bpm <= 0.0 {
+        return None;
+    }
+    // Grid bars are four beats (the beat counter's bars).
+    const BEATS_PER_BAR: f64 = 4.0;
+    const PHRASE_BARS: f64 = 8.0;
+    let first = (track.beat_at(0.0) / BEATS_PER_BAR - 1e-6).ceil() * BEATS_PER_BAR;
+    let beat = track.beat_at(after);
+    let span = BEATS_PER_BAR * PHRASE_BARS;
+    let target = first + (((beat - first) / span).floor() + 1.0) * span;
+    let seconds = track.seconds_at(target);
+    (seconds > after + 1e-6).then_some(seconds)
+}
+
 impl Engine {
     /// Whether a deck holds a track a streaming service lent to be heard
     /// only (see [`crate::Protection`]): nothing records, broadcasts or
@@ -922,6 +962,9 @@ impl Engine {
             slice_held: None,
             freeze: None,
             was_playing: false,
+            play_pressed: false,
+            play_edge: Edge::default(),
+            armed: None,
             cue_edge: Edge::default(),
             cup_edge: Edge::default(),
             zero_edge: Edge::default(),
@@ -1231,6 +1274,8 @@ impl Engine {
                     d.hotcue_request = None;
                     d.pending_hotcue = None;
                     d.hotcue_hold = None;
+                    d.disarm_play();
+                    d.play_edge = Edge::default();
                     d.c.loop_in_pending.set_bool(false);
                     for h in &d.c.hotcues {
                         h.enabled.set_bool(false);
@@ -1381,6 +1426,7 @@ impl Engine {
                     if parked {
                         d.set_seconds(first_beat);
                     }
+                    d.disarm_play();
                 }
                 Command::Regrid { deck, track } => {
                     let d = &mut self.decks[deck];
@@ -1398,6 +1444,7 @@ impl Engine {
                     if let Some(old) = old {
                         let _ = self.returned.push(Returned::Done(old));
                     }
+                    d.disarm_play();
                 }
             }
         }
@@ -1925,6 +1972,88 @@ impl Engine {
             .or_else(|| (0..NUM_DECKS).find(|&k| k != deck && has_bpm(&self.decks[k])))
     }
 
+    /// Resolves PLAY on paused synced decks with the Phrase quantize size.
+    /// A press arms the deck until the leader reaches its next phrase
+    /// change, then starts it there for [`Self::land_in_phase`] to line up
+    /// in phase. PLAY, CUE, leaving sync, changing quantize or stopping the
+    /// leader cancels it; so does any manual move of the deck.
+    fn resolve_armed_play(&mut self) {
+        for i in 0..NUM_DECKS {
+            if self.decks[i].play_pressed && self.decks[i].armed.is_none() {
+                if let Some(armed) = self.armed_target(i) {
+                    let d = &mut self.decks[i];
+                    d.c.play.set_bool(false);
+                    d.armed = Some(armed);
+                    d.c.play_armed.set_bool(true);
+                }
+            }
+            let Some(armed) = self.decks[i].armed else {
+                if self.decks[i].c.play_armed.get_bool() {
+                    self.decks[i].c.play_armed.set_bool(false);
+                }
+                continue;
+            };
+            if !self.armed_valid(i, armed) {
+                self.decks[i].disarm_play();
+                continue;
+            }
+            let reached = {
+                let l = &self.decks[armed.leader];
+                l.track
+                    .as_ref()
+                    .is_some_and(|t| t.beat_at(l.seconds()) >= armed.target_beat - 1e-9)
+            };
+            if reached {
+                let d = &mut self.decks[i];
+                d.armed = None;
+                d.c.play_armed.set_bool(false);
+                d.c.play.set_bool(true);
+            }
+        }
+    }
+
+    /// The leader and next phrase a PLAY press would arm deck `i` for, if
+    /// the deck is paused, synced, following a playing leader deck, and set
+    /// to the Phrase quantize size.
+    fn armed_target(&self, i: usize) -> Option<ArmedPlay> {
+        let d = &self.decks[i];
+        if !d.c.play.get_bool() || !d.play_pressed || d.was_playing || !d.following {
+            return None;
+        }
+        if d.audio.is_none() || !d.quantize_phrase() {
+            return None;
+        }
+        let leader = self.sync_leader.filter(|&k| k != i)?;
+        let l = &self.decks[leader];
+        if !l.c.play.get_bool() {
+            return None;
+        }
+        let track = l.track.as_ref()?;
+        let target = next_phrase_start(track, l.seconds())?;
+        Some(ArmedPlay {
+            leader,
+            leader_track: Arc::as_ptr(track) as usize,
+            target_beat: track.beat_at(target),
+        })
+    }
+
+    /// Whether the leader and quantize setup an armed deck is still waiting
+    /// on are unchanged and the deck is still paused.
+    fn armed_valid(&self, i: usize, armed: ArmedPlay) -> bool {
+        let d = &self.decks[i];
+        if d.c.play.get_bool() || !d.following || !d.quantize_phrase() {
+            return false;
+        }
+        if self.sync_leader != Some(armed.leader) {
+            return false;
+        }
+        let l = &self.decks[armed.leader];
+        l.c.play.get_bool()
+            && l.track
+                .as_ref()
+                .is_some_and(|t| Arc::as_ptr(t) as usize == armed.leader_track)
+    }
+
     /// Resolves hot-cue presses after every deck has read its controls. A
     /// press in the first half of a quantize step jumps at once and catches
     /// up to the current phase. In the second half, the upcoming point is
@@ -2198,6 +2327,7 @@ impl Engine {
         for d in &mut self.decks {
             d.previewing = None;
             d.hotcue_hold = None;
+            d.disarm_play();
             d.c.play.set_bool(false);
         }
     }
@@ -2384,6 +2514,7 @@ impl Engine {
                 });
             }
         }
+        self.resolve_armed_play();
         self.resolve_hotcue_launches();
         let moved = std::array::from_fn(|deck| {
             let d = &self.decks[deck];

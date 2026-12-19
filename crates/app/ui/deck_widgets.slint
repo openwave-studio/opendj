@@ -1,7 +1,7 @@
 // Small pieces shared across the deck: menu rows and backgrounds, the
 // Groove-style buttons, PLAY, section rules, note steppers and pad tabs.
 import { Theme } from "theme.slint";
-import { Controls } from "controls.slint";
+import { Controls, TipWatch } from "controls.slint";
 import { TourMark } from "tourmark.slint";
 import { MapMark } from "mapmark.slint";
 import { Icons } from "icons.slint";
@@ -178,9 +178,12 @@ export component PlayButton inherits Rectangle {
     in property <color> tint;
     property <int> index: Controls.resolve(group, "play");
     property <bool> playing: Controls.value(index, Controls.tick) > 0;
+    // Armed on the Phrase quantize size: waits for the leader's next phrase
+    // and blinks fast until it starts or is cancelled.
+    property <bool> armed: Controls.value(Controls.resolve(group, "play_armed"), Controls.tick) > 0;
     // A plain on and off, as on a CDJ: fading each blink would keep the
     // window redrawing most of the time.
-    property <bool> blink: Controls.paused-blink(group, Controls.blink, Controls.tick);
+    property <bool> blink: armed ? Controls.fast-blink : Controls.paused-blink(group, Controls.blink, Controls.tick);
     // Round in a layout's transport rings.
     in property <length> radius: Theme.radius;
     border-radius: radius;
@@ -221,6 +224,11 @@ export component PlayButton inherits Rectangle {
     }
     TourMark { id: root.tour-id; }
     MapMark { key: root.group + ",play"; }
+    TipWatch {
+        hovered: touch.has-hover;
+        pressed: touch.pressed;
+        title: armed ? "Armed: starts on the leader's next phrase. PLAY or CUE cancels." : "";
+    }
 }
 
 // The jog, as big as the room over play and CUE allows, with Vinyl and

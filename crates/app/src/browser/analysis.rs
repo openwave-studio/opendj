@@ -326,7 +326,13 @@ impl Browser {
             if phrases::imported(&self.library[i]) {
                 continue;
             }
-            self.keep_phrases(i, phrases::to_markers(&phrases::detect(t), t.duration));
+            let stored = phrases::stored(t);
+            let found = if stored.is_empty() {
+                phrases::detect(t)
+            } else {
+                stored
+            };
+            self.keep_phrases(i, phrases::to_markers(&found, t.duration));
         }
     }
 

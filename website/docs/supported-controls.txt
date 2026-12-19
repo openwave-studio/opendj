@@ -550,6 +550,7 @@
 [Channel1],pitch_up
 [Channel1],pitch_up_small
 [Channel1],play
+[Channel1],play_armed
 [Channel1],play_indicator
 [Channel1],play_next
 [Channel1],playposition
@@ -973,6 +974,7 @@
 [Channel2],pitch_up
 [Channel2],pitch_up_small
 [Channel2],play
+[Channel2],play_armed
 [Channel2],play_indicator
 [Channel2],play_next
 [Channel2],playposition
@@ -1396,6 +1398,7 @@
 [Channel3],pitch_up
 [Channel3],pitch_up_small
 [Channel3],play
+[Channel3],play_armed
 [Channel3],play_indicator
 [Channel3],play_next
 [Channel3],playposition
@@ -1819,6 +1822,7 @@
 [Channel4],pitch_up
 [Channel4],pitch_up_small
 [Channel4],play
+[Channel4],play_armed
 [Channel4],play_indicator
 [Channel4],play_next
 [Channel4],playposition
