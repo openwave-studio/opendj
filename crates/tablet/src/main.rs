@@ -8,7 +8,8 @@
 //! the desktop's mixer, the effects, stems and the desktop's Automix. And, for now, two
 //! controllers: the Pioneer DDJ-FLX4 and the Allen & Heath Xone:K2 (see
 //! `controllers.txt`), whose browse knobs and LOAD buttons pick and load
-//! tracks. The desktop app's other parts (plugin hosting, add-on programs,
+//! tracks. Audio plugins (AUv3 on iPadOS) in the FX slots and on a Synth
+//! channel. The desktop app's other parts (add-on programs,
 //! stems with Python, the library database, HID controllers) are left out.
 //!
 //! It runs on the desktop too (`cargo run -p opendj-tablet`), to try
@@ -31,6 +32,7 @@ mod cues;
 mod folder;
 mod library;
 mod models;
+mod plugins;
 mod session;
 mod settings;
 mod shared;
@@ -424,13 +426,17 @@ fn bind_controls(window: &AppWindow, registry: Arc<ControlRegistry>) -> impl Fn(
 /// A track's phrases, earliest first, as the beat counter takes them.
 type Phrases = Vec<(f64, opendj_waveform::PhraseKind)>;
 
-/// The built-in effects, for the FX panel and the Pad FX pads: their
-/// names by `loaded_effect`, each one's second knob named, and the picker's
+/// The built-in effects, then the plugin ones, for the FX panel and the
+/// Pad FX pads: their names by `loaded_effect`, each one's second knob named, and the picker's
 /// list in the desktop's order (by kind, then A to Z).
-fn show_effects(window: &AppWindow) {
-    use opendj_engine::{parameter_names, AVAILABLE_EFFECTS, EFFECT_MENU_ORDER};
+fn show_effects(window: &AppWindow, plugins: &[String]) {
+    use opendj_engine::{parameter_names, AVAILABLE_EFFECTS, EFFECT_MENU_ORDER, PLUGIN_BASE};
     let list = window.global::<EffectList>();
-    let names: Vec<SharedString> = AVAILABLE_EFFECTS.iter().map(|&n| n.into()).collect();
+    let names: Vec<SharedString> = AVAILABLE_EFFECTS
+        .iter()
+        .map(|&n| n.into())
+        .chain(plugins.iter().map(|n| n.into()))
+        .collect();
     list.set_names(ModelRc::new(VecModel::from(names)));
     list.set_builtin_count(AVAILABLE_EFFECTS.len() as i32);
     let params = list.get_slider_params();
@@ -453,6 +459,10 @@ fn show_effects(window: &AppWindow) {
                 number: n as i32,
             })
         })
+        .chain(plugins.iter().enumerate().map(|(i, n)| FxChoice {
+            name: n.into(),
+            number: (PLUGIN_BASE + i) as i32,
+        }))
         .collect();
     window.set_effects(ModelRc::new(VecModel::from(choices)));
 }
@@ -900,7 +910,22 @@ fn main() -> Result<(), slint::PlatformError> {
     let window = AppWindow::new()?;
     library::setup(&window);
     let controls_version = bind_controls(&window, registry.clone());
-    show_effects(&window);
+    // Audio plugins: effects for the FX slots, instruments for the Synth
+    // channel, which stays awake for those that play by themselves
+    // (RemoteFM1 plays what the FM-1's own keys play).
+    let plugin_list = Rc::new(RefCell::new(plugins::Plugins::start(&engine, &registry)));
+    registry.free(plugins::SYNTH, "stay_awake").set(1.0);
+    show_effects(&window, &plugin_list.borrow().effect_names());
+    {
+        let names: Vec<SharedString> = plugin_list
+            .borrow()
+            .instrument_names()
+            .into_iter()
+            .map(SharedString::from)
+            .collect();
+        window.set_synths(ModelRc::new(VecModel::from(names)));
+        window.set_plugins_available(engine.plugins_available());
+    }
     let mut last_version = u64::MAX;
     let mut last_rows: Vec<ControllerRow> = Vec::new();
     {
@@ -1122,6 +1147,7 @@ fn main() -> Result<(), slint::PlatformError> {
     let frame = slint::Timer::default();
     {
         let window_weak = window.as_weak();
+        let plugin_list = plugin_list.clone();
         let visual = engine.visual_positions();
         let loaded = engine.loaded_tracks();
         let mut frames = 0u32;
@@ -1135,6 +1161,11 @@ fn main() -> Result<(), slint::PlatformError> {
                     return;
                 };
                 frames = frames.wrapping_add(1);
+                // Plugin views asked for, as sheets; the Synth pick kept.
+                plugins::show_views();
+                if frames.is_multiple_of(60) {
+                    plugin_list.borrow_mut().keep();
+                }
                 let now = Instant::now();
                 let dt = now.duration_since(last_frame).as_secs_f64();
                 last_frame = now;

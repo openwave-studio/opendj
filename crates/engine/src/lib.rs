@@ -33,6 +33,7 @@ pub mod decode;
 pub mod drone;
 pub mod dsp;
 mod effects;
+pub mod energy;
 pub mod engine;
 pub mod gridfit;
 pub mod groove;
@@ -249,8 +250,16 @@ impl MasterFeed {
     }
 }
 
-/// The plugin helper, `opendj-plugin-host`, installed beside the app.
+/// The plugin helper, `opendj-plugin-host`, installed beside the app. On
+/// iOS, which runs no helper programs, plugins run inside openDJ instead
+/// ([`opendj_plugin_host::IN_PROCESS`]); `OPENDJ_PLUGINS_IN_PROCESS=1` does
+/// the same elsewhere, to try that on a desktop.
 pub fn plugin_helper() -> Option<std::path::PathBuf> {
+    if cfg!(target_os = "ios")
+        || std::env::var_os("OPENDJ_PLUGINS_IN_PROCESS").is_some_and(|v| v == "1")
+    {
+        return Some(opendj_plugin_host::IN_PROCESS.into());
+    }
     let exe = std::env::current_exe().ok()?;
     let name = format!("opendj-plugin-host{}", std::env::consts::EXE_SUFFIX);
     let path = exe.parent()?.join(name);

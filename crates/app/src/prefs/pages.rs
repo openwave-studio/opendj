@@ -379,6 +379,25 @@ impl Prefs {
                              Keys from tags stay.",
                         )
                     },
+                    PrefItem {
+                        choices: strings(&["Off", "Fixed", "My library"]),
+                        chosen: match settings::energy_scale() {
+                            None => 0,
+                            Some(opendj_library::set_stage::EnergyScale::Fixed) => 1,
+                            Some(opendj_library::set_stage::EnergyScale::Library) => 2,
+                        },
+                        ..item(
+                            settings::ENERGY_SCALE,
+                            SEGMENTED,
+                            "Energy",
+                            "Energy 1-10 and Set Stage columns. Fixed rates every track \
+                             on the same scale, set on dance music. My library spreads \
+                             your own tracks from 1 to 10. Off measures nothing. \
+                             Estimated cost: 1-2 min more analysis per 1,000 tracks; \
+                             turning it on re-reads tracks already analysed in the \
+                             background, about 4-5 min per 1,000.",
+                        )
+                    },
                 ]
                 .into_iter()
                 .chain(self.analysis_cache.items())

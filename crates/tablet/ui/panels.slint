@@ -187,9 +187,11 @@ component EffectName inherits Rectangle {
 
 
 // ON for an effect: a wide key, filled with the deck's colour while on.
-component OnKey inherits Rectangle {
+// The Synth channel's keys too, with their own labels.
+export component OnKey inherits Rectangle {
     in property <int> index;
     in property <color> tint;
+    in property <string> label: "ON";
     property <bool> on: Controls.value(index, Controls.tick) > 0;
     height: 40px;
     border-radius: Theme.radius;
@@ -199,7 +201,7 @@ component OnKey inherits Rectangle {
     drop-shadow-blur: on ? 12px : 0px;
     drop-shadow-color: tint.with-alpha(0.45);
     Text {
-        text: "ON";
+        text: root.label;
         color: root.on ? #ffffff : Theme.text-dim;
         font-size: 14px;
         font-weight: 700;
@@ -263,7 +265,17 @@ component FxSlot inherits Rectangle {
             }
         }
         if root.beats > 0: BeatSteps { height: 34px; index: root.beats-index; }
-        OnKey { index: root.on-index; tint: root.tint; }
+        HorizontalLayout {
+            spacing: 6px;
+            OnKey { horizontal-stretch: 1; index: root.on-index; tint: root.tint; }
+            // A plugin's own view, as a sheet over the app.
+            if root.loaded > EffectList.builtin-count: OnKey {
+                width: 64px;
+                label: "EDIT";
+                index: Controls.resolve(root.fx, "show_editor");
+                tint: Theme.accent;
+            }
+        }
     }
 }
 

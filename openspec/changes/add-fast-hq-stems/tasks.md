@@ -1,5 +1,10 @@
 # Tasks
 
+## 0. HTDemucs on the CPU
+
+- [x] 0.1 HTDemucs's network as an ONNX graph with fp16 weights (`scripts/models/convert_htdemucs_onnx.py --split`), run on the CPU with rten whenever high-quality stems use the CPU, burn's CPU back end as the fallback; about 25 times as fast, the same stems (from Windows test results on issue #1724)
+- [x] 0.2 Publish `htdemucs.onnx` and `htdemucs.f16` to the `stem-models` release
+
 ## 1. SCNet and the numbers
 
 - [ ] 1.1 `scripts/models/convert_scnet.py`: SCNet-large checkpoint to safetensors with 8-bit weights and scales; SHA-256 in `scripts/models/SHA256SUMS`

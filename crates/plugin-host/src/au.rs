@@ -1,4 +1,7 @@
-//! Audio Unit effects (macOS only) inside the helper, through AudioToolbox.
+//! Audio Unit effects and instruments inside the helper, through
+//! AudioToolbox: on macOS in the helper process, on iOS (AUv3 only, each in
+//! its own process as iOS runs them) in a helper inside openDJ, whose views
+//! the app shows itself (see [`crate::views`]).
 //!
 //! Effects are found in the system's component registry, which lists them
 //! without loading their code. An instance is made on the helper's main
@@ -14,11 +17,13 @@
 
 use std::ffi::{c_char, c_void};
 use std::ptr;
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 
 use crate::client::Transport;
 use crate::descriptor::Descriptor;
-use crate::effects::{arrange, EditorSize, Effect, Info, Loaded, MainThread, Param, ParentWindow};
+use crate::effects::{arrange, Effect, Info, Loaded, MainThread, Param};
+#[cfg(target_os = "macos")]
+use crate::effects::{EditorSize, ParentWindow};
 use crate::shm::{Midi, CHANNELS};
 
 type OSStatus = i32;
@@ -108,10 +113,25 @@ type BeatAndTempoProc = unsafe extern "C" fn(*mut c_void, *mut f64, *mut f64) ->
 struct HostCallbackInfo {
     hostUserData: *mut c_void,
     beatAndTempoProc: Option<BeatAndTempoProc>,
-    musicalTimeLocationProc: *const c_void,
+    musicalTimeLocationProc: Option<MusicalTimeProc>,
     transportStateProc: *const c_void,
-    transportStateProc2: *const c_void,
+    transportStateProc2: Option<TransportState2Proc>,
 }
+
+/// `HostCallback_GetMusicalTimeLocation`.
+type MusicalTimeProc =
+    unsafe extern "C" fn(*mut c_void, *mut u32, *mut f32, *mut u32, *mut f64) -> OSStatus;
+/// `HostCallback_GetTransportState2`.
+type TransportState2Proc = unsafe extern "C" fn(
+    *mut c_void,
+    *mut u8,
+    *mut u8,
+    *mut u8,
+    *mut f64,
+    *mut u8,
+    *mut f64,
+    *mut f64,
+) -> OSStatus;
 
 #[repr(C)]
 struct AudioUnitParameterInfo {
@@ -394,6 +414,7 @@ pub fn scan() -> Vec<Descriptor> {
 /// and shows the unit's view.
 struct AuMain {
     unit: AudioUnit,
+    #[cfg(target_os = "macos")]
     view: Option<editor::View>,
     /// The shared parameters' ids, for reading their values back.
     param_ids: Vec<u32>,
@@ -573,6 +594,12 @@ impl MainThread for AuMain {
         }
     }
 
+    fn native_unit(&self) -> Option<usize> {
+        // On iOS the app shows the unit's view itself (crate::views).
+        cfg!(target_os = "ios").then_some(self.unit as usize)
+    }
+
+    #[cfg(target_os = "macos")]
     fn open_editor(&mut self, parent: ParentWindow, _scale: f64) -> Result<EditorSize, String> {
         let ParentWindow::Cocoa(parent) = parent else {
             return Err("Audio Units only show on macOS".into());
@@ -585,14 +612,17 @@ impl MainThread for AuMain {
         Ok(size)
     }
 
+    #[cfg(target_os = "macos")]
     fn close_editor(&mut self) {
         self.view = None;
     }
 
+    #[cfg(target_os = "macos")]
     fn editor_can_resize(&self) -> bool {
         self.view.as_ref().is_some_and(|v| v.resizable)
     }
 
+    #[cfg(target_os = "macos")]
     fn editor_resized(&mut self, size: EditorSize) -> EditorSize {
         match &mut self.view {
             Some(v) => v.resize(size),
@@ -600,6 +630,7 @@ impl MainThread for AuMain {
         }
     }
 
+    #[cfg(target_os = "macos")]
     fn take_editor_resize(&mut self) -> Option<EditorSize> {
         self.view.as_mut()?.take_own_resize()
     }
@@ -608,6 +639,7 @@ impl MainThread for AuMain {
 /// An Audio Unit's view in the helper's window: its own Cocoa view, its
 /// AUv3 view controller's view, or else Apple's generic view of its
 /// parameters (as Logic shows for units without one).
+#[cfg(target_os = "macos")]
 mod editor {
     use super::*;
     use objc2::rc::{Allocated, Retained};
@@ -867,6 +899,13 @@ struct Feed {
     frames: usize,
     bpm: AtomicU64,
     beat: AtomicU64,
+    /// Whether what the plugin follows (its deck, or the mix) plays.
+    playing: AtomicBool,
+    /// `playing` changed since the unit last asked.
+    changed: AtomicBool,
+    /// The render time's sample position.
+    sample: AtomicU64,
+    rate: f64,
 }
 
 unsafe extern "C" fn render_input(
@@ -909,6 +948,65 @@ unsafe extern "C" fn beat_and_tempo(
     0
 }
 
+/// Four beats to the bar, bars starting on whole multiples of 4 beats.
+unsafe extern "C" fn musical_time(
+    user: *mut c_void,
+    to_next_beat: *mut u32,
+    numerator: *mut f32,
+    denominator: *mut u32,
+    downbeat: *mut f64,
+) -> OSStatus {
+    let feed = &*(user as *const Feed);
+    let beat = f64::from_bits(feed.beat.load(Ordering::Relaxed));
+    if !to_next_beat.is_null() {
+        let bpm = f64::from_bits(feed.bpm.load(Ordering::Relaxed)).max(1.0);
+        let left = 1.0 - beat.rem_euclid(1.0);
+        *to_next_beat = (left * 60.0 / bpm * feed.rate) as u32;
+    }
+    if !numerator.is_null() {
+        *numerator = 4.0;
+    }
+    if !denominator.is_null() {
+        *denominator = 4;
+    }
+    if !downbeat.is_null() {
+        *downbeat = (beat / 4.0).floor() * 4.0;
+    }
+    0
+}
+
+/// Playing or stopped, and where, for units that follow the transport
+/// (AUv3 units read it as their `transportStateBlock`).
+#[allow(clippy::too_many_arguments)]
+unsafe extern "C" fn transport_state(
+    user: *mut c_void,
+    playing: *mut u8,
+    recording: *mut u8,
+    changed: *mut u8,
+    sample: *mut f64,
+    cycling: *mut u8,
+    _cycle_start: *mut f64,
+    _cycle_end: *mut f64,
+) -> OSStatus {
+    let feed = &*(user as *const Feed);
+    if !playing.is_null() {
+        *playing = feed.playing.load(Ordering::Relaxed) as u8;
+    }
+    if !recording.is_null() {
+        *recording = 0;
+    }
+    if !changed.is_null() {
+        *changed = feed.changed.swap(false, Ordering::Relaxed) as u8;
+    }
+    if !sample.is_null() {
+        *sample = f64::from_bits(feed.sample.load(Ordering::Relaxed));
+    }
+    if !cycling.is_null() {
+        *cycling = 0;
+    }
+    0
+}
+
 /// Calls `f` with each of `unit`'s factory presets, while the list the unit
 /// gave is alive (the names belong to it).
 ///
@@ -936,6 +1034,60 @@ unsafe fn each_factory_preset(unit: AudioUnit, mut f: impl FnMut(&AUPreset)) {
     }
     // The caller owns the list it is given.
     CFRelease(list);
+}
+
+/// `kAudioUnitProperty_RequestViewController`: hands an AUv3's view
+/// controller to a block, on iOS.
+#[cfg(target_os = "ios")]
+const REQUEST_VIEW_CONTROLLER: u32 = 56;
+
+/// Asks the Audio Unit `unit` for its view controller (a
+/// `UIViewController`), on iOS. `done` gets it retained, for the app to
+/// take over with `Retained::from_raw`, or null when the unit has none. It
+/// may come later and on another thread.
+///
+/// # Safety
+///
+/// `unit` is a live Audio Unit (a [`crate::views::Request`]'s, while it
+/// isn't taken back).
+#[cfg(target_os = "ios")]
+pub unsafe fn request_view(
+    unit: *mut c_void,
+    done: impl FnOnce(*mut c_void) + Send + 'static,
+) -> Result<(), String> {
+    extern "C" {
+        fn objc_retain(o: *mut c_void) -> *mut c_void;
+    }
+    let done = std::sync::Mutex::new(Some(done));
+    let block = block2::RcBlock::new(move |vc: *mut c_void| {
+        let vc = if vc.is_null() {
+            vc
+        } else {
+            // SAFETY: the unit passes a live view controller.
+            unsafe { objc_retain(vc) }
+        };
+        if let Some(done) = done.lock().ok().and_then(|mut d| d.take()) {
+            done(vc);
+        }
+    });
+    let ptr: *const block2::Block<dyn Fn(*mut c_void)> = &*block;
+    // SAFETY: the property's value is the block pointer; the unit copies
+    // the block before the call returns.
+    let status = unsafe {
+        AudioUnitSetProperty(
+            unit,
+            REQUEST_VIEW_CONTROLLER,
+            0,
+            0,
+            (&ptr as *const *const block2::Block<dyn Fn(*mut c_void)>).cast(),
+            std::mem::size_of::<*const c_void>() as u32,
+        )
+    };
+    if status == 0 {
+        Ok(())
+    } else {
+        Err(format!("no view for this Audio Unit ({status})"))
+    }
 }
 
 /// Unit `id`'s factory presets, as (name, reference for
@@ -1030,9 +1182,16 @@ unsafe fn instantiate_with(comp: AudioComponent, options: u32) -> Result<AudioUn
         if std::time::Instant::now() >= end {
             return Err(kAudioUnitErr_FailedInitialization);
         }
-        CFRunLoopRunInMode(kCFRunLoopDefaultMode, 0.01, 1);
+        // Off the main thread (a helper inside openDJ, on iOS) the run loop
+        // has nothing to run and returns at once: wait a little instead.
+        if CFRunLoopRunInMode(kCFRunLoopDefaultMode, 0.01, 1) == kCFRunLoopRunFinished {
+            std::thread::sleep(std::time::Duration::from_millis(5));
+        }
     }
 }
+
+/// `CFRunLoopRunInMode`: the mode has nothing to run.
+const kCFRunLoopRunFinished: i32 = 1;
 
 /// "It didn't start in time / gave no unit."
 const kAudioUnitErr_FailedInitialization: OSStatus = -10875;
@@ -1112,6 +1271,10 @@ pub fn load(
             frames: 0,
             bpm: AtomicU64::new(0),
             beat: AtomicU64::new(0),
+            playing: AtomicBool::new(false),
+            changed: AtomicBool::new(false),
+            sample: AtomicU64::new(0),
+            rate: sample_rate as f64,
         });
         let feed_ptr = &*feed as *const Feed as *mut c_void;
         let cb = AURenderCallbackStruct {
@@ -1134,9 +1297,9 @@ pub fn load(
         let host = HostCallbackInfo {
             hostUserData: feed_ptr,
             beatAndTempoProc: Some(beat_and_tempo),
-            musicalTimeLocationProc: ptr::null(),
+            musicalTimeLocationProc: Some(musical_time),
             transportStateProc: ptr::null(),
-            transportStateProc2: ptr::null(),
+            transportStateProc2: Some(transport_state),
         };
         // Not every unit takes host callbacks; that's fine.
         AudioUnitSetProperty(
@@ -1245,6 +1408,7 @@ pub fn load(
             effect: Box::new(effect),
             main: Some(Box::new(AuMain {
                 unit,
+                #[cfg(target_os = "macos")]
                 view: None,
                 param_ids: params.iter().map(|(id, _)| *id).collect(),
                 ranges,
@@ -1315,6 +1479,12 @@ impl Effect for AuEffect {
         self.feed
             .beat
             .store(transport.beat.to_bits(), Ordering::Relaxed);
+        if self.feed.playing.swap(transport.playing, Ordering::Relaxed) != transport.playing {
+            self.feed.changed.store(true, Ordering::Relaxed);
+        }
+        self.feed
+            .sample
+            .store(self.sample_time.to_bits(), Ordering::Relaxed);
         let mut list = AudioBufferList2 {
             mNumberBuffers: 2,
             mBuffers: [

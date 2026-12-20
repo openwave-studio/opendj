@@ -4930,6 +4930,7 @@
 [Instrument1],seq_waiting
 [Instrument1],show_editor
 [Instrument1],solo
+[Instrument1],stay_awake
 [Instrument1],tuner
 [Instrument1],tuner_cents
 [Instrument1],tuner_hz
@@ -5611,6 +5612,7 @@
 [Instrument2],seq_waiting
 [Instrument2],show_editor
 [Instrument2],solo
+[Instrument2],stay_awake
 [Instrument2],tuner
 [Instrument2],tuner_cents
 [Instrument2],tuner_hz
@@ -6292,6 +6294,7 @@
 [Instrument3],seq_waiting
 [Instrument3],show_editor
 [Instrument3],solo
+[Instrument3],stay_awake
 [Instrument3],tuner
 [Instrument3],tuner_cents
 [Instrument3],tuner_hz
@@ -6973,6 +6976,7 @@
 [Instrument4],seq_waiting
 [Instrument4],show_editor
 [Instrument4],solo
+[Instrument4],stay_awake
 [Instrument4],tuner
 [Instrument4],tuner_cents
 [Instrument4],tuner_hz
@@ -7777,6 +7781,7 @@
 [SessionDeck1],scale_root
 [SessionDeck1],scale_type
 [SessionDeck1],show_editor
+[SessionDeck1],stay_awake
 [SessionDeck2],arp
 [SessionDeck2],arp_gate
 [SessionDeck2],arp_hold
@@ -7845,6 +7850,7 @@
 [SessionDeck2],scale_root
 [SessionDeck2],scale_type
 [SessionDeck2],show_editor
+[SessionDeck2],stay_awake
 [SessionDeck3],arp
 [SessionDeck3],arp_gate
 [SessionDeck3],arp_hold
@@ -7913,6 +7919,7 @@
 [SessionDeck3],scale_root
 [SessionDeck3],scale_type
 [SessionDeck3],show_editor
+[SessionDeck3],stay_awake
 [SessionDeck4],arp
 [SessionDeck4],arp_gate
 [SessionDeck4],arp_hold
@@ -7981,6 +7988,7 @@
 [SessionDeck4],scale_root
 [SessionDeck4],scale_type
 [SessionDeck4],show_editor
+[SessionDeck4],stay_awake
 [Shoutcast],enabled
 [Shoutcast],status
 [Skin],waveform_height

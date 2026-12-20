@@ -9,6 +9,7 @@ import { Theme } from "../../app/ui/theme.slint";
 import { Controls, ControlFader, SyncButton } from "../../app/ui/controls.slint";
 import { BeatCount, DeckInfo, EffectList, HotcueCell, KeyLockIcon, PadCell, PadEffect, PadFxButton, PadTab, PhraseCounter, StemPad, StemPadSpec, StepperPart } from "../../app/ui/deck.slint";
 import { FxChoice, FxPanel, Segments } from "panels.slint";
+import { SynthPanel } from "synth.slint";
 import { Mixer } from "../../app/ui/mixer.slint";
 import { TabletLibrary } from "library.slint";
 import { ColumnUi, Folder, HealthUi, LibraryEdit, RailOrder, SideRow, SideTabs, TrackRow } from "../../app/ui/library_state.slint";
@@ -188,6 +189,24 @@ component TempoColumn inherits Rectangle {
                 glowing: root.keylock;
             }
         }
+        // Nudge: slower and faster while held, to line up the beats by
+        // hand (a controller's jog rim does the same).
+        HorizontalLayout {
+            height: 34px;
+            spacing: 2px;
+            Rectangle {
+                horizontal-stretch: 1;
+                border-radius: Theme.radius;
+                clip: true;
+                StepperPart { index: Controls.resolve(root.group, "rate_temp_down_small"); text: "−"; font-size: 18px; label-color: Theme.text-dim; fill: Theme.control; }
+            }
+            Rectangle {
+                horizontal-stretch: 1;
+                border-radius: Theme.radius;
+                clip: true;
+                StepperPart { index: Controls.resolve(root.group, "rate_temp_up_small"); text: "+"; font-size: 18px; label-color: Theme.text-dim; fill: Theme.control; }
+            }
+        }
     }
 }
 
@@ -200,6 +219,9 @@ component PadBlock inherits Rectangle {
     in property <bool> mirrored;
     in-out property <int> tab;
     in-out property <int> bank;
+    // ✕ on the hot cue page: the next pad pressed is deleted (a
+    // controller deletes with Shift + pad).
+    property <bool> deleting;
     // Beat loops by size, as on the DDJ-FLX4's BEAT LOOP pads.
     property <[string]> loops: ["0.25", "0.5", "1", "2", "4", "8", "16", "32"];
     property <[string]> loop-names: ["1/4", "1/2", "1", "2", "4", "8", "16", "32"];
@@ -238,7 +260,23 @@ component PadBlock inherits Rectangle {
         if root.mirrored: VerticalLayout {
             width: 36px;
             spacing: 1px;
-            Rectangle { height: 30px; }
+            // ✕: delete the next hot cue pressed.
+            Rectangle {
+                height: 30px;
+                background: root.deleting ? Theme.danger : del-touch.pressed ? Theme.control-pressed : Theme.pad-fill-empty;
+                Text {
+                    text: root.tab == 0 ? "✕" : "";
+                    color: root.deleting ? #ffffff : Theme.text-dim;
+                    font-size: 14px;
+                    font-weight: 700;
+                }
+                del-touch := TouchArea {
+                    enabled: root.tab == 0;
+                    clicked => {
+                        root.deleting = !root.deleting;
+                    }
+                }
+            }
             for b in 2: Rectangle {
                 vertical-stretch: 1;
                 property <bool> on: root.tab == 0 && root.bank == b;
@@ -296,6 +334,10 @@ component PadBlock inherits Rectangle {
                         group: root.group;
                         number: root.bank * 8 + row * 4 + i + 1;
                         tint: Theme.hotcues[root.bank * 8 + row * 4 + i];
+                        deleting: root.deleting;
+                        cleared => {
+                            root.deleting = false;
+                        }
                     }
                 }
                 if root.tab == 1: HorizontalLayout {
@@ -365,7 +407,23 @@ component PadBlock inherits Rectangle {
         if !root.mirrored: VerticalLayout {
             width: 36px;
             spacing: 1px;
-            Rectangle { height: 30px; }
+            // ✕: delete the next hot cue pressed.
+            Rectangle {
+                height: 30px;
+                background: root.deleting ? Theme.danger : del-touch-b.pressed ? Theme.control-pressed : Theme.pad-fill-empty;
+                Text {
+                    text: root.tab == 0 ? "✕" : "";
+                    color: root.deleting ? #ffffff : Theme.text-dim;
+                    font-size: 14px;
+                    font-weight: 700;
+                }
+                del-touch-b := TouchArea {
+                    enabled: root.tab == 0;
+                    clicked => {
+                        root.deleting = !root.deleting;
+                    }
+                }
+            }
             for b in 2: Rectangle {
                 vertical-stretch: 1;
                 property <bool> on: root.tab == 0 && root.bank == b;
@@ -620,11 +678,22 @@ component DeckPanel inherits Rectangle {
     }
 }
 
-// One deck's scrolling waveform, the play position in the middle.
+// One deck's scrolling waveform, the play position in the middle. Held,
+// it scrubs as the desktop's does: the track follows the finger, playing
+// what it passes, and plays on (or stays paused) from there when let go.
 component Waveform inherits Rectangle {
     in property <DeckView> deck;
+    in property <string> group;
     in property <string> letter;
     in property <color> tint;
+    // Seconds of track across it (main.rs's SPAN).
+    in property <float> span: 8;
+    property <int> position-index: Controls.resolve(group, "playposition");
+    property <int> duration-index: Controls.resolve(group, "duration");
+    property <int> scrub-index: Controls.resolve(group, "scrub_position");
+    property <int> scrub-enable-index: Controls.resolve(group, "scrub_enable");
+    property <float> press-position;
+    property <bool> holding;
     background: Theme.wave-well;
     clip: true;
     Image {
@@ -632,6 +701,29 @@ component Waveform inherits Rectangle {
         height: 100%;
         source: root.deck.wave;
         image-fit: fill;
+    }
+    TouchArea {
+        pointer-event(e) => {
+            if e.kind == PointerEventKind.down && e.button == PointerEventButton.left {
+                root.holding = Controls.value(root.duration-index, Controls.tick) > 0;
+                if root.holding {
+                    root.press-position = Controls.value(root.position-index, Controls.tick);
+                    Controls.set-value(root.scrub-index, root.press-position);
+                    Controls.set-value(root.scrub-enable-index, 1);
+                }
+            } else if e.kind == PointerEventKind.up || e.kind == PointerEventKind.cancel {
+                if root.holding {
+                    Controls.set-value(root.scrub-enable-index, 0);
+                }
+                root.holding = false;
+            }
+        }
+        moved => {
+            if self.pressed && root.holding {
+                // Dragging right pulls earlier audio under the playhead.
+                Controls.set-value(root.scrub-index, clamp(root.press-position - (self.mouse-x - self.pressed-x) / self.width * root.span / Controls.value(root.duration-index, Controls.tick), 0, 1));
+            }
+        }
     }
     Rectangle {
         x: parent.width / 2 - 1px;
@@ -1262,8 +1354,12 @@ export component AppWindow inherits Window {
     callback automix-set-repeat(bool);
     callback queue-add(int);
     callback queue-remove(int, int);
-    // The panel under the decks: 0 the library, 1 the effects.
+    // The panel under the decks: 0 the library, 1 the effects, 2 the
+    // Synth channel.
     in-out property <int> panel;
+    // The Synth channel's instruments, and whether plugins can run.
+    in property <[string]> synths;
+    in property <bool> plugins-available;
     // The effects to pick from, in the desktop's list order.
     in property <[FxChoice]> effects;
 
@@ -1347,6 +1443,7 @@ export component AppWindow inherits Window {
             height: 84px;
             deck: root.decks[0];
             letter: "A";
+            group: "[Channel1]";
             tint: Theme.deck1;
         }
         Rectangle {
@@ -1357,6 +1454,7 @@ export component AppWindow inherits Window {
             height: 84px;
             deck: root.decks[1];
             letter: "B";
+            group: "[Channel2]";
             tint: Theme.deck2;
         }
         Rectangle {
@@ -1441,10 +1539,10 @@ export component AppWindow inherits Window {
                     padding-bottom: 5px;
                     spacing: 10px;
                     Segments {
-                        width: 180px;
+                        width: 260px;
                         height: 38px;
                         font-size: 13px;
-                        choices: ["Library", "FX"];
+                        choices: ["Library", "FX", "Synth"];
                         chosen: root.panel;
                         picked(i) => {
                             root.panel = i;
@@ -1542,6 +1640,12 @@ export component AppWindow inherits Window {
                         width: parent.width;
                         height: parent.height;
                         choices: root.effects;
+                    }
+                    if root.panel == 2: SynthPanel {
+                        width: parent.width;
+                        height: parent.height;
+                        instruments: root.synths;
+                        available: root.plugins-available;
                     }
                 }
             }

@@ -495,6 +495,20 @@ pub fn flag(key: &str, default: bool) -> bool {
 }
 
 /// A saved text, or "".
+/// How the Energy column reads (Settings › Library › Analysis).
+/// None while energy and set stage are off (the default).
+pub fn energy_scale() -> Option<opendj_library::set_stage::EnergyScale> {
+    use opendj_library::set_stage::EnergyScale;
+    match string(ENERGY_SCALE).as_str() {
+        "library" => Some(EnergyScale::Library),
+        "fixed" => Some(EnergyScale::Fixed),
+        _ => None,
+    }
+}
+
+/// The settings key of [`energy_scale`].
+pub const ENERGY_SCALE: &str = "energy_scale";
+
 pub fn string(key: &str) -> String {
     read(|v| v[key].as_str().unwrap_or_default().to_string())
 }

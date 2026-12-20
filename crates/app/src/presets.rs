@@ -953,6 +953,8 @@ struct State {
     groove: Vec<Option<PathBuf>>,
     /// Each instrument slot's preset.
     instrument: Vec<Option<PathBuf>>,
+    /// The preset of the Session track each deck plays on its own.
+    session: Vec<Option<PathBuf>>,
     /// The names shown, by deck, to skip setting them when unchanged, and
     /// their tags (see [`show`]).
     shown: Vec<String>,
@@ -1070,6 +1072,42 @@ impl Ctx {
         crate::instrument_slot(self.value(&format!("[Channel{}]", deck + 1), "live_input"))
     }
 
+    /// Deck `deck` plays a Session track on its own.
+    fn is_session(&self, deck: usize) -> bool {
+        self.value(&format!("[Channel{}]", deck + 1), "live_input")
+            .round() as usize
+            == opendj_engine::inputs::SESSION_TRACK_LIVE
+    }
+
+    /// Where in the Instrument input's list the plug-in instrument of the
+    /// Session track deck `deck` plays sits: by its key, else its name.
+    fn session_plugin(&self, deck: usize) -> Option<usize> {
+        if !self.is_session(deck) {
+            return None;
+        }
+        let (_, _, p) = crate::session::deck_plugin(deck)?;
+        use opendj_studio_engine::clip::PluginFormat;
+        let key = match &p.format {
+            PluginFormat::Clap { file, id } => {
+                Some(format!("clap:{}#{id}", file.to_string_lossy()))
+            }
+            PluginFormat::Vst3File { file, id } => {
+                Some(format!("vst3:{}#{id}", file.to_string_lossy()))
+            }
+            PluginFormat::Au(codes) => Some(format!("au:{codes}")),
+            _ => None,
+        };
+        STATE.with_borrow(|s| {
+            key.as_ref()
+                .and_then(|k| s.plugins.iter().position(|x| &x.key == k))
+                .or_else(|| {
+                    s.plugins
+                        .iter()
+                        .position(|x| x.plugin_name == p.name || x.name == p.name)
+                })
+        })
+    }
+
     /// The first instrument slot holding nothing (no plugin, hardware synth
     /// or guitar) that no deck shows.
     fn free_slot(&self) -> Option<usize> {
@@ -1091,6 +1129,11 @@ impl Ctx {
     }
 
     fn playing(&self, deck: usize) -> Playing {
+        if self.is_session(deck) {
+            return self
+                .session_plugin(deck)
+                .map_or(Playing::Nothing, Playing::Plugin);
+        }
         if self.value(&groove_group(deck), "enabled") > 0.0 {
             Playing::Groove
         } else if let Some(n) = self.slot(deck) {
@@ -1118,7 +1161,9 @@ impl Ctx {
     fn current(&self, deck: usize) -> Option<Preset> {
         let (key, _) = self.instrument(deck)?;
         STATE.with_borrow(|s| {
-            let path = if key == GROOVE {
+            let path = if self.is_session(deck) {
+                s.session.get(deck).cloned().flatten()
+            } else if key == GROOVE {
                 s.groove.get(deck).cloned().flatten()
             } else {
                 s.instrument.get(self.slot(deck)?).cloned().flatten()
@@ -1133,7 +1178,11 @@ impl Ctx {
     /// The knob values, 0 to 1, of the instrument deck `deck` shows, as
     /// many as it has.
     fn knob_values(&self, deck: usize) -> Vec<f64> {
-        let Some(g) = self.slot(deck).map(slot_group) else {
+        let g = if self.is_session(deck) {
+            opendj_engine::inputs::session_face_group(deck)
+        } else if let Some(g) = self.slot(deck).map(slot_group) {
+            g
+        } else {
             return Vec::new();
         };
         let count = (self.value(&g, "num_parameters").max(0.0) as usize)
@@ -1149,7 +1198,12 @@ impl Ctx {
             if let Some(b) = s.baselines.get_mut(deck) {
                 *b = None;
             }
-            if key == GROOVE {
+            if self.is_session(deck) {
+                if s.session.len() <= deck {
+                    s.session.resize(deck + 1, None);
+                }
+                s.session[deck] = path;
+            } else if key == GROOVE {
                 if s.groove.len() <= deck {
                     s.groove.resize(deck + 1, None);
                 }
@@ -1167,6 +1221,28 @@ impl Ctx {
     /// plugin its sound, in the deck's instrument slot (else the first free
     /// one), which the deck then plays.
     fn load(&self, deck: usize, preset: &Preset) -> Result<(), String> {
+        // A Session track's plug-in takes the sound where it runs.
+        if self.is_session(deck) {
+            let index = self.plugin_index(preset)?;
+            if self.session_plugin(deck) != Some(index) {
+                return Err(format!(
+                    "the deck's Session track plays another instrument: drop {} on it first",
+                    preset.instrument_name
+                ));
+            }
+            if preset.from_plugin && !preset.reference.is_empty() {
+                crate::session::load_deck_sound(deck, &[], Some(&preset.reference))?;
+            } else {
+                let sound = if preset.from_plugin {
+                    file_state(preset)?
+                } else {
+                    plugin_state(&read(&preset.path)?)?
+                };
+                crate::session::load_deck_sound(deck, &sound, None)?;
+            }
+            self.set_current(deck, &preset.instrument, Some(preset.path.clone()));
+            return Ok(());
+        }
         if preset.from_plugin {
             let index = self.plugin_index(preset)?;
             let n = self.slot_for(deck)?;
@@ -1286,6 +1362,12 @@ impl Ctx {
             }
             controls.insert("layout".into(), json!(groove_box::LAYOUT));
             body.insert("controls".into(), Value::Object(controls));
+        } else if self.is_session(deck) {
+            let data = crate::session::save_deck_sound(deck)?;
+            body.insert(
+                "state".into(),
+                json!(base64::engine::general_purpose::STANDARD.encode(data)),
+            );
         } else {
             let n = self.slot(deck).ok_or("no instrument on the deck")?;
             let (playing, data) = self.engine.instrument_sound(n)?;
