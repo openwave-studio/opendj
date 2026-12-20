@@ -104,8 +104,9 @@ impl Prefs {
                 "",
                 NOTE,
                 "",
-                "Play tracks from a turntable or CDJ with a timecode record or CD \
-                 (DVS). Connect it to an audio interface with phono or line inputs.",
+                "Beta. Play tracks from a turntable or CDJ with a timecode record or \
+                 CD (DVS). Connect it to a DVS mixer or an audio interface with phono or \
+                 line inputs.",
             ),
             PrefItem {
                 choices: strings(&(1..=NUM_DECKS).map(|d| d.to_string()).collect::<Vec<_>>()),
@@ -210,6 +211,20 @@ impl Prefs {
             item("", HEADING, "All decks", ""),
             PrefItem {
                 choices: strings(
+                    &std::iter::once("Choose…")
+                        .chain(vinyl::MIXERS.iter().map(|m| m.name))
+                        .collect::<Vec<_>>(),
+                ),
+                chosen: 0,
+                ..item(
+                    "vinyl_mixer",
+                    MENU,
+                    "Set up for",
+                    "Picks each deck's input and level for a DVS mixer or interface.",
+                )
+            },
+            PrefItem {
+                choices: strings(
                     &BOOSTS
                         .iter()
                         .map(|&db| {
@@ -292,6 +307,12 @@ impl Prefs {
             "vinyl_mode" => v.mode = index.min(2) as u8,
             "vinyl_cueing" => v.cueing = index.min(2) as u8,
             "vinyl_lead_in" => v.lead_in = LEAD_INS.get(index).copied().unwrap_or(0.0),
+            "vinyl_mixer" => {
+                if let Some(preset) = index.checked_sub(1).and_then(|i| vinyl::MIXERS.get(i)) {
+                    self.vinyl_set_up_for(preset);
+                }
+                return true;
+            }
             "vinyl_boost" => {
                 let db = BOOSTS.get(index).copied().unwrap_or(0.0);
                 settings::set(BOOST_KEY, json!(db));
@@ -317,6 +338,51 @@ impl Prefs {
         vinyl::save(deck, &v);
         self.vinyl_apply(deck);
         true
+    }
+
+    /// Points each deck the mixer has at its timecode input and turns
+    /// vinyl control on there.
+    fn vinyl_set_up_for(&mut self, preset: &vinyl::MixerPreset) {
+        let devices: Vec<String> = input_devices().into_iter().map(|d| d.name).collect();
+        let Some(device) = vinyl::preset_device(preset, &devices).map(str::to_string) else {
+            self.vinyl_note = format!("Connect the {} first.", preset.name);
+            self.refresh();
+            return;
+        };
+        let mut setup = settings::audio_setup();
+        for (deck, &first) in preset.firsts.iter().enumerate() {
+            let role = InputRole::VINYLS[deck];
+            setup.inputs.retain(|r| r.role != role);
+            setup.inputs.push(InputRoute {
+                role,
+                device: device.clone(),
+                channel: first,
+                mono: false,
+            });
+        }
+        settings::set_audio_setup(&setup);
+        (self.inputs.changed)();
+        let mut problems = Vec::new();
+        for deck in 0..preset.firsts.len() {
+            let mut v = vinyl::load(deck);
+            v.phono = preset.phono;
+            v.enabled = true;
+            vinyl::save(deck, &v);
+            if let Err(e) = (self.inputs.vinyl)(deck) {
+                problems.push(format!("Deck {}: {e}.", deck + 1));
+            }
+        }
+        let decks = preset.firsts.len();
+        self.vinyl_note = format!(
+            "Decks 1-{decks} set up for the {}. {} {}",
+            preset.name,
+            preset.hint,
+            problems.join(" ")
+        )
+        .trim_end()
+        .to_string();
+        self.vinyl_shown = self.vinyl_statuses();
+        self.refresh();
     }
 
     fn vinyl_apply(&mut self, deck: usize) {
