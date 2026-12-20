@@ -307,7 +307,19 @@ fn read_faces(files: &Files, app: &str, warnings: &mut Vec<String>) -> Vec<(Stri
             continue;
         };
         match crate::check_svg(&bytes) {
-            Ok(()) => faces.push((name.to_string(), bytes)),
+            Ok(()) => {
+                let names = crate::palette(app).names;
+                for (line, t) in crate::face_tokens(&bytes) {
+                    if crate::token_for(names, &t).is_none() {
+                        warnings.push(located(
+                            &file,
+                            line,
+                            &format!("var(--{t}) is not a base colour or token; it draws as text"),
+                        ));
+                    }
+                }
+                faces.push((name.to_string(), bytes))
+            }
             Err((line, why)) => warnings.push(located(
                 &file,
                 line,
