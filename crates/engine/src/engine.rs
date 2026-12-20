@@ -1736,6 +1736,7 @@ impl Engine {
             // Beats this deck is behind where it belongs (negative: ahead).
             let behind = phase_error(target + d.phase_offset, beat);
             let playing = d.c.play.get_bool();
+            let pending_seek = (d.c.playposition.get() - d.last_written_position).abs() > 1e-9;
             if once || (just_synced && playing) {
                 // Lands on the nearest beat in phase, half a beat at most
                 // away (a beat on, at the very start of the track). With a
@@ -1758,7 +1759,12 @@ impl Engine {
                 } else {
                     to
                 };
-                d.set_seconds(to);
+                // A playposition written in this tick is a seek to keep,
+                // such as Automix cueing the incoming track at the plan's
+                // point; handle_controls applies it after sync.
+                if !pending_seek {
+                    d.set_seconds(to);
+                }
                 d.sync_bend = 0.0;
             } else if !following || !playing || !leader_moving {
                 d.sync_bend = 0.0;

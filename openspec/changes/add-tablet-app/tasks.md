@@ -18,6 +18,8 @@ openDJ Mobile: one touch app with Tablet and Phone layouts, on iOS/iPadOS and An
 - [x] 1.12 Automix: the desktop's Automix (shared code) mixing decks A and B, in the desktop's side panel (Automix tab) beside the track list; + Automix adds the picked track
 - [x] 1.13 The library under the decks in the desktop's parts: the source rail, the folder tree (All Tracks and the music folder's folders), the track list with its columns and deck marks, and the side panel; a double tap loads on a deck that isn't playing
 - [x] 1.14 An AUDIO menu on the AUDIO pill: the output and its channels, the master's and headphones' channel pairs, and the buffer size, kept between launches
+- [x] 1.15 A welcome on first launch (music folder, the Mac's library, controller and sound) and a Settings page with the same and About; Choose folder and Rescan moved there from the top bar
+- [x] 1.16 Play without a controller: hold the waveform to scrub (as the desktop), nudge keys under the tempo faders, and a delete key for hot cues on the pads
 
 ## 2. iOS and iPadOS
 
@@ -28,6 +30,8 @@ openDJ Mobile: one touch app with Tablet and Phone layouts, on iOS/iPadOS and An
 - [x] 2.5 Build with Xcode on a Mac and install on an iPad
 - [ ] 2.6 Play a set with the DDJ-FLX4: sound, headphone cue, browse and load, jogs and pitch
 - [x] 2.7 Pick a folder anywhere (iCloud Drive, USB drives) with security-scoped bookmarks; download iCloud files before loading
+- [x] 2.8 AUv3 plugins: effects in the FX slots and instruments on their own channel, the plugin's view in a sheet, openDJ's tempo and transport, state kept; RemoteFM1 first (#1783)
+- [ ] 2.9 Check AUv3 hosting on an iPad: RemoteFM1 with an FM-1 in time with a deck, an AUv3 effect in an FX slot, both views
 
 ## 3. Android
 

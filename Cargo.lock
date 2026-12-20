@@ -913,6 +913,15 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "ac07cdecf99051d9a5238b80f35af32cdeba5b336e55d957b318b50137e18da5"
 
 [[package]]
+name = "beat-refs"
+version = "0.9.9-dev"
+dependencies = [
+ "opendj-engine",
+ "rusqlite",
+ "serde_json",
+]
+
+[[package]]
 name = "beat-this"
 version = "1.1.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -8573,6 +8582,8 @@ dependencies = [
  "objc2-foundation 0.3.2",
  "pollster",
  "realfft",
+ "rten",
+ "rten-tensor",
  "safetensors 0.8.0",
  "wgpu 26.0.1",
 ]
@@ -8655,6 +8666,7 @@ dependencies = [
  "opendj-controllers",
  "opendj-engine",
  "opendj-library",
+ "opendj-plugin-host",
  "opendj-waveform",
  "serde",
  "serde_json",
@@ -8972,8 +8984,12 @@ dependencies = [
 name = "phrase-bench"
 version = "0.9.9-dev"
 dependencies = [
+ "image",
  "opendj-engine",
  "opendj-library",
+ "opendj-waveform",
+ "pollster",
+ "wgpu 30.0.1",
 ]
 
 [[package]]

@@ -2125,6 +2125,39 @@ mod tests {
     }
 
     #[test]
+    fn an_instrument_kept_awake_never_sleeps() {
+        // Plugins that play by themselves (an AUv3 reading its own
+        // hardware synth) get every block with `stay_awake` on.
+        let mut rig = Rig::new("test-gain");
+        rig.host.set_instruments(vec![PluginEntry {
+            key: "test-synth".into(),
+            name: "Test Synth".into(),
+            plugin: Plugin::Test("test-synth".into()),
+        }]);
+        let group = input_group(INSTRUMENT);
+        let configured = rig.reg.get(group, "input_configured").unwrap();
+        rig.reg.get(group, "stay_awake").unwrap().set(1.0);
+        rig.reg.get(group, "instrument").unwrap().set(1.0);
+        let end = Instant::now() + Duration::from_secs(10);
+        while !configured.get_bool() {
+            rig.instrument_buffer();
+            assert!(Instant::now() < end, "the instrument starts");
+            std::thread::sleep(Duration::from_millis(1));
+        }
+        let second = SR as usize / FRAMES + 1;
+        for _ in 0..3 * second {
+            rig.instrument_buffer();
+        }
+        assert!(!rig.rack.instrument_asleep(0));
+        // Off again, it sleeps as any other.
+        rig.reg.get(group, "stay_awake").unwrap().set(0.0);
+        while !rig.rack.instrument_asleep(0) {
+            rig.instrument_buffer();
+            assert!(Instant::now() < end + Duration::from_secs(10), "it sleeps");
+        }
+    }
+
+    #[test]
     fn an_instruments_sound_is_kept_for_next_time() {
         let mut rig = Rig::new("test-gain");
         let folder = std::env::temp_dir().join(format!("opendj-sounds-{}", std::process::id()));

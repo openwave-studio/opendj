@@ -224,9 +224,9 @@ fn instrument_of(chain: &[DeviceInfo]) -> Option<usize> {
 fn format_of(d: &DeviceInfo) -> &'static str {
     match d.plugin.as_ref().map(|p| &p.format) {
         Some(PluginFormat::Au(_)) => "AU",
-        Some(PluginFormat::Vst3(_)) => "VST3",
+        Some(PluginFormat::Vst3(_) | PluginFormat::Vst3File { .. }) => "VST3",
+        Some(PluginFormat::Clap { .. }) => "CLAP",
         Some(PluginFormat::Named) => "",
-        Some(_) => "CLAP",
         None => "",
     }
 }

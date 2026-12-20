@@ -33,6 +33,7 @@ pub mod health;
 mod moves;
 pub mod pair_mixes;
 pub mod playlist_files;
+pub mod portable;
 pub mod query;
 pub mod relocate;
 pub mod rules;

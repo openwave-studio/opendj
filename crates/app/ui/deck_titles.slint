@@ -67,6 +67,8 @@ component DeckMenuButton inherits Rectangle {
     callback rename();
     callback tags();
     property <string> preset: PresetUi.name(deck);
+    // A Session track's built-in instrument has no presets yet.
+    property <bool> presets: root.inst < 4 || InstrumentsUi.format(root.inst) != "";
     property <int> keys-index: Controls.resolve(InstrumentsUi.group-of(inst), "keyboard_pads");
     width: 24px;
     height: 22px;
@@ -88,15 +90,15 @@ component DeckMenuButton inherits Rectangle {
         GrooveMenuBackground { }
         VerticalLayout {
             padding: 4px;
-            if kind == 0 && root.inst < 4 && preset != "": GrooveMenuItem {
+            if kind == 0 && presets && preset != "": GrooveMenuItem {
                 text: "Save preset";
                 detail: "Over “" + preset + "”";
                 clicked => { PresetUi.save(deck); }
             }
-            if kind == 0 && root.inst < 4: GrooveMenuItem { text: "Save preset as…"; clicked => { root.save-as(); } }
-            if kind == 0 && root.inst < 4 && preset != "": GrooveMenuItem { text: "Rename…"; clicked => { root.rename(); } }
-            if kind == 0 && root.inst < 4 && preset != "": GrooveMenuItem { text: "Tags…"; clicked => { root.tags(); } }
-            if kind == 0 && root.inst < 4: Rectangle { height: 9px; Rectangle { height: 1px; background: Theme.border; } }
+            if kind == 0 && presets: GrooveMenuItem { text: "Save preset as…"; clicked => { root.save-as(); } }
+            if kind == 0 && presets && preset != "": GrooveMenuItem { text: "Rename…"; clicked => { root.rename(); } }
+            if kind == 0 && presets && preset != "": GrooveMenuItem { text: "Tags…"; clicked => { root.tags(); } }
+            if kind == 0 && presets: Rectangle { height: 9px; Rectangle { height: 1px; background: Theme.border; } }
             if kind == 0 && root.inst < 4: GrooveMenuItem {
                 text: "Keys on pads";
                 checked: Controls.value(keys-index, Controls.tick) > 0;
@@ -938,8 +940,8 @@ export component InstrumentTitle inherits Rectangle {
         height: 196px;
         GuitarSetup { }
     }
-    // Not yet for a Session track's instrument (its presets come later).
-    if root.ready && !root.hardware && !root.guitar && root.inst < 4: HorizontalLayout {
+    // A Session track's plug-in too: its presets load where it runs.
+    if root.ready && !root.hardware && !root.guitar && (root.inst < 4 || InstrumentsUi.format(root.inst) != ""): HorizontalLayout {
         // The name box centred, the heart beside it.
         x: (root.width - root.box) / 2;
         height: root.height;

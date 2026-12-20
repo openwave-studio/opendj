@@ -1215,6 +1215,54 @@ fn drop_on_deck(app: &AppWindow, deck: i32, item: i32) -> bool {
     pick.is_some()
 }
 
+/// The plug-in instrument of the Session track deck `deck` (0 to 3) plays
+/// on its own: its track, its place in the chain, and the plug-in (for
+/// the preset box to find its presets).
+pub(crate) fn deck_plugin(
+    deck: usize,
+) -> Option<(usize, usize, opendj_studio_engine::clip::PluginRef)> {
+    RUNNING.with(|r| {
+        let r = r.borrow();
+        let r = r.as_ref()?;
+        let t = (*r.decks.all_shown(r.tracks).get(deck)?)?;
+        r.controls
+            .devices(t)
+            .iter()
+            .enumerate()
+            .find_map(|(d, info)| {
+                let p = info.plugin.as_ref()?;
+                (p.instrument && opendj_studio_engine::control::is_instrument(info))
+                    .then(|| (t, d, p.clone()))
+            })
+    })
+}
+
+/// The sound the plug-in instrument of the Session track on deck `deck`
+/// has now.
+pub(crate) fn save_deck_sound(deck: usize) -> Result<Vec<u8>, String> {
+    let (t, d, _) = deck_plugin(deck).ok_or("no plug-in on the deck's Session track")?;
+    RUNNING.with(|r| {
+        let r = r.borrow();
+        let r = r.as_ref().ok_or("the Session isn't open")?;
+        r.plugins.save_sound(t, d)
+    })
+}
+
+/// Gives the plug-in instrument of the Session track on deck `deck` a
+/// saved sound, or one of its own presets (`reference`).
+pub(crate) fn load_deck_sound(
+    deck: usize,
+    sound: &[u8],
+    reference: Option<&str>,
+) -> Result<(), String> {
+    let (t, d, _) = deck_plugin(deck).ok_or("no plug-in on the deck's Session track")?;
+    RUNNING.with(|r| {
+        let r = r.borrow();
+        let r = r.as_ref().ok_or("the Session isn't open")?;
+        r.plugins.load_sound(t, d, sound, reference)
+    })
+}
+
 /// Asks for a Live set and opens it.
 pub fn open_dialog(app: &AppWindow) {
     let weak = app.as_weak();
