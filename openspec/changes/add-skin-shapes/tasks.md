@@ -10,7 +10,7 @@
 
 ## 2. Faces follow the scheme
 
-- [ ] 2.1 `var(--token)` colours in face SVGs, filled in per scheme; warnings for unknown tokens; Circuit's knob face uses it
+- [x] 2.1 `var(--token)` colours in face SVGs, filled in per scheme; warnings for unknown tokens; Circuit's knob face uses it
 
 ## 3. Frames and button faces
 

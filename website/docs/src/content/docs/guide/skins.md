@@ -283,7 +283,12 @@ SVG file each:
 | `jog/ring.svg` | the jog's platter, turning with the record |
 | `jog/center.svg` | the jog's centre, under its readouts; it stays still |
 
-Faces keep their own colours. Draw them square for knobs and the jog; caps
+A face can name its colours instead of fixing them: write
+`var(--raised)`, `var(--accent)` or any base colour or [token](/docs/dev/skin-tokens/)
+name, and openDJ fills in the colour of the scheme showing, so one picture
+follows Dark, Light and every scheme. `var(--deck)` gives the accent for
+now. A name openDJ doesn't know draws in the text colour, and
+`opendj skin validate` says which. Draw them square for knobs and the jog; caps
 are fitted into the space the built-in cap takes. The arcs round knobs,
 the jog's progress ring and the fader tracks stay, drawn in your scheme's
 colours. Leave a file out and that control keeps its built-in look. The
