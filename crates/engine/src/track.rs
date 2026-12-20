@@ -473,6 +473,13 @@ pub struct LibraryInfo {
     /// "triage", "collection", or empty when the DJ hasn't set up the
     /// stage folders.
     pub stage: String,
+    /// How intense the track sounds, 0 to 1 (see [`crate::energy`]); None
+    /// until analysis measures it.
+    pub energy: Option<f32>,
+    /// Its integrated loudness in LUFS and loudness range in LU, as
+    /// analysis measured them, for its set stage.
+    pub lufs: Option<f32>,
+    pub loudness_range: Option<f32>,
 }
 
 impl LibraryInfo {

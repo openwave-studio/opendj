@@ -17,7 +17,7 @@
 //!   one of the track's tags in it does.
 //!   `field:=value` matches the whole field, `field:""` an empty one,
 //!   `field:^value` the start of it and `field:value$` the end.
-//! - Numbers: `bpm:`, `rating:`, `played:`, `year:` and `duration:` take a value,
+//! - Numbers: `bpm:`, `rating:`, `energy:`, `played:`, `year:` and `duration:` take a value,
 //!   `>`, `>=`, `<`, `<=` or a range `a-b`; durations as `3:30`, `5m` or seconds.
 //!   `added:` takes days or weeks ago (`added:<7d`, `added:<2w`) or a date
 //!   (`added:>=2026-01-31`); `lastplayed:` the same for the last play.
@@ -33,6 +33,9 @@
 //!   [`crate::health`]).
 //! - `stage:inbox`, `stage:prep`, `stage:playready` (or the older
 //!   `stage:triage`, `stage:collection`; see [`crate::stages`]); `stage:none` for tracks outside the stage folders.
+//! - `setstage:warmup`, `setstage:build`, `setstage:peak` (also as
+//!   `stage:peak`), `setstage:none`: where a track tends to sit in a set
+//!   (see [`crate::set_stage`]).
 //! - `grid:auto`, `grid:fixed`, `grid:flexible`: how the track's beat grid
 //!   follows its tempo (see [`opendj_engine::GridMode`]).
 //! - `crate:yoga` for tracks in a crate whose name has "yoga" in it,
@@ -199,6 +202,8 @@ enum NumberField {
     PlayedDaysAgo,
     /// When the track was last played, as a Unix time.
     PlayedAt,
+    /// Energy 1 to 10, on the scale the browser shows.
+    Energy,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -246,6 +251,9 @@ enum Test {
     Is(Flag),
     /// The track's stage name; empty for none.
     Stage(String),
+    /// `setstage:peak` (or `stage:peak`): where the track tends to sit in
+    /// a set; None for tracks without one.
+    SetStage(Option<crate::set_stage::SetStage>),
     /// `grid:fixed`: the track's grid mode.
     GridMode(opendj_engine::GridMode),
     /// In a crate whose lowercased name has this in it (or is it, when
@@ -281,6 +289,10 @@ pub struct Context<'a> {
     /// The DJ's playlists and crates each track is in, by track id, for
     /// `list:`.
     pub lists: Option<&'a HashMap<usize, Vec<String>>>,
+    /// Each track's energy and set stage as the browser shows them, for
+    /// `energy:` and `setstage:`; without it, energy is the fixed rating
+    /// and no track has a stage.
+    pub places: Option<&'a crate::set_stage::Places>,
 }
 
 /// A track's text fields folded once (see [`fold`]), so searching while
@@ -716,9 +728,17 @@ fn parse_test(word: &str) -> Option<Test> {
             "" => return None,
             name => match crate::stages::Stage::from_search(name) {
                 Some(st) => Test::Stage(st.name().to_string()),
-                None => Test::Never,
+                None => crate::set_stage::SetStage::parse(name)
+                    .map_or(Test::Never, |s| Test::SetStage(Some(s))),
             },
         },
+        "setstage" => match v.to_ascii_lowercase().as_str() {
+            "none" => Test::SetStage(None),
+            "" => return None,
+            name => crate::set_stage::SetStage::parse(name)
+                .map_or(Test::Never, |s| Test::SetStage(Some(s))),
+        },
+        "energy" => number(&v, NumberField::Energy, plain)?,
         // Not a field: search for the text as typed (a title with a colon).
         _ => {
             let text = fold(&unquote(word));
@@ -940,6 +960,15 @@ impl Term {
                 let x = match f {
                     NumberField::Bpm => t.bpm,
                     NumberField::Rating => t.rating as f64,
+                    NumberField::Energy => {
+                        match cx.places.map_or_else(
+                            || t.info.energy.map(opendj_engine::energy::rating),
+                            |p| p.get(t.id).energy,
+                        ) {
+                            Some(e) => f64::from(e),
+                            None => return false,
+                        }
+                    }
                     NumberField::Played => t.info.play_count as f64,
                     NumberField::Duration => t.duration,
                     NumberField::AddedDaysAgo if t.info.added <= 0 => return false,
@@ -1002,6 +1031,7 @@ impl Term {
                 }
             }
             Test::Stage(s) => t.info.stage == *s,
+            Test::SetStage(s) => cx.places.map(|p| p.get(t.id).stage) == Some(*s),
             Test::GridMode(m) => t.info.grid_mode() == *m,
             Test::Crate(want) => member(cx.crates.and_then(|c| c.get(&t.id)), want),
             Test::List(want) => member(cx.lists.and_then(|c| c.get(&t.id)), want),
@@ -1269,6 +1299,31 @@ mod tests {
             .collect()
     }
 
+    #[test]
+    fn energy_and_set_stage() {
+        use crate::set_stage::{EnergyScale, Places};
+        // Twelve tracks from 70 to 125 BPM, energy rising with tempo.
+        let lib: Vec<Track> = (0..12)
+            .map(|i| {
+                let mut t = track(i + 1, "A", "B", 70.0 + 5.0 * i as f64, "8A");
+                t.info.energy = Some(0.085 * i as f32);
+                t
+            })
+            .collect();
+        // Without the browser's places: the fixed rating, no stages.
+        assert_eq!(find(&lib, "energy:>=8"), [10, 11, 12]);
+        assert!(find(&lib, "setstage:peak").is_empty());
+        let places = Places::new(&lib, EnergyScale::Fixed);
+        let cx = Context {
+            places: Some(&places),
+            ..Default::default()
+        };
+        assert_eq!(find_with(&lib, "setstage:warmup", &cx), [1, 2]);
+        assert_eq!(find_with(&lib, "stage:peak energy:>=9", &cx), [11, 12]);
+        assert!(find_with(&lib, "setstage:none", &cx).is_empty());
+        assert!(find_with(&lib, "setstage:closing", &cx).is_empty());
+    }
+
     fn library() -> Vec<Track> {
         let mut a = track(1, "Daft Punk", "One More Time", 123.0, "8A");
         a.rating = 5;
@@ -1462,6 +1517,7 @@ mod tests {
             health: None,
             crates: None,
             lists: None,
+            places: None,
         };
         assert_eq!(find_with(&lib, "~deck", &cx), [1, 3]);
         let playing_3 = Context {

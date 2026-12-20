@@ -514,6 +514,7 @@ pub fn apply_saved(registry: &ControlRegistry) {
     let (lo, hi) = bpm_range();
     analysis::set_bpm_range(lo, hi);
     key::set_detector(key_detector());
+    opendj_engine::energy::set_enabled(settings::energy_scale().is_some());
     beatthis::set_enabled(settings::flag("neural_beats", true));
     apply_analysis_cache_settings();
     opendj_engine::gridfit::set_default_mode(grid_mode());

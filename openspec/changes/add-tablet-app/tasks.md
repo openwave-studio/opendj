@@ -19,6 +19,7 @@ openDJ Mobile: one touch app with Tablet and Phone layouts, on iOS/iPadOS and An
 - [x] 1.13 The library under the decks in the desktop's parts: the source rail, the folder tree (All Tracks and the music folder's folders), the track list with its columns and deck marks, and the side panel; a double tap loads on a deck that isn't playing
 - [x] 1.14 An AUDIO menu on the AUDIO pill: the output and its channels, the master's and headphones' channel pairs, and the buffer size, kept between launches
 - [x] 1.15 A welcome on first launch (music folder, the Mac's library, controller and sound) and a Settings page with the same and About; Choose folder and Rescan moved there from the top bar
+- [x] 1.16 Play without a controller: hold the waveform to scrub (as the desktop), nudge keys under the tempo faders, and a delete key for hot cues on the pads
 
 ## 2. iOS and iPadOS
 

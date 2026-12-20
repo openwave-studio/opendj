@@ -61,6 +61,7 @@ export default defineConfig({
             'guide/music',
             'guide/filtering',
             'guide/library-health',
+            'guide/energy',
             'guide/usb-export',
             'guide/decks',
             'guide/pads',

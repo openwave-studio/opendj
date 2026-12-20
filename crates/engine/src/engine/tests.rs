@@ -1739,6 +1739,66 @@ fn a_synced_deck_starts_in_phase_within_the_beat() {
     assert!(beats <= 0.55, "moved {beats} beats");
 }
 
+#[test]
+fn a_pending_seek_wins_over_beat_syncs_start_snap() {
+    let (reg, mut engine, mut input) = setup();
+    load(&mut input, 0, short_track(124.0, 30.0));
+    load(&mut input, 1, short_track(124.0, 30.0));
+    run(&mut engine, 0.02);
+    let c = |d: &str, k: &str| reg.get(d, k).unwrap();
+    c("[Channel1]", "play").set_bool(true);
+    run(&mut engine, 1.0);
+    let track = engine.decks[1].track.clone().unwrap();
+    // As Automix starts an incoming track: seek to the plan's point and
+    // press beat sync in the same tick.
+    c("[Channel2]", "playposition").set(15.0 / track.duration);
+    c("[Channel2]", "beatsync").set(1.0);
+    c("[Channel2]", "play").set_bool(true);
+    run(&mut engine, 0.02);
+    let at = engine.decks[1].seconds();
+    assert!(
+        (at - 15.0).abs() < 0.25,
+        "starts near the requested point, not {at}"
+    );
+}
+
+#[test]
+fn manual_sync_and_hot_cue_presses_are_not_seeks() {
+    let (reg, mut engine, mut input) = setup();
+    load(&mut input, 0, short_track(124.0, 30.0));
+    load(&mut input, 1, short_track(124.0, 30.0));
+    run(&mut engine, 0.02);
+    let c = |d: &str, k: &str| reg.get(d, k).unwrap();
+    let track = engine.decks[1].track.clone().unwrap();
+    c("[Channel1]", "play").set_bool(true);
+    run(&mut engine, 0.63);
+    // Deck 2 starts off the beat; a manual SYNC press lines it up.
+    c("[Channel2]", "quantize").set_bool(false);
+    c("[Channel2]", "playposition").set(track.seconds_at(2.0) / track.duration);
+    run(&mut engine, 0.02);
+    c("[Channel2]", "play").set_bool(true);
+    run(&mut engine, 0.02);
+    assert!(phase_gap(&engine) > 0.05, "{}", phase_gap(&engine));
+    press(&reg, "[Channel2]", "beatsync");
+    run(&mut engine, 0.02);
+    assert!(phase_gap(&engine) < 0.01, "{}", phase_gap(&engine));
+
+    // Following deck 1, a hot cue pressed on deck 2 still lands in phase.
+    c("[Channel2]", "sync_enabled").set_bool(true);
+    run(&mut engine, 0.02);
+    press(&reg, "[Channel2]", "hotcue_1_activate");
+    run(&mut engine, 0.02);
+    let saved = engine.decks[1].seconds();
+    run(&mut engine, 0.53);
+    let before = engine.decks[1].seconds();
+    press(&reg, "[Channel2]", "hotcue_1_activate");
+    run(&mut engine, 0.02);
+    let at = engine.decks[1].seconds();
+    assert!((at - saved).abs() < 0.3, "jumped to {at}, saved {saved}");
+    assert!((at - before).abs() > 0.05, "did not jump from {before}");
+    assert!(phase_gap(&engine) < 0.01, "{}", phase_gap(&engine));
+}
+
 /// How far apart the two decks are within `step` beats, 0 when lined up.
 fn step_gap(engine: &Engine, step: f64) -> f64 {
     let beat = |i: usize| {
