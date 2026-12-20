@@ -49,6 +49,15 @@ Each effect has:
   kick and bass stay dry. The bands are the mixer EQ's, in the waveform's
   colors: low red, mid amber, high blue. In 4-Deck the bars sit beside D/W.
   A plugin in the slot hears only its band too.
+- **Stem**, in the same menu under the bands: **Vocal**, **Melody**,
+  **Bass** or **Drums** puts the effect on that stem only, on every deck
+  the unit is sent to, while the rest of the deck plays on dry. An echo on
+  **Vocal** echoes the singer and nothing else; **Solo** on a stem plays
+  that stem alone. The bars then show the stem's short name in its colour
+  (VOC, MEL, BAS, DRM); pick **Whole signal** to go back. On a track
+  without stems the effect works on the whole deck. Controllers reach it
+  as `stem` of the effect slot (0 whole deck, 1 Drums, 2 Bass, 3 Melody,
+  4 Vocal).
 
 A deck's effects start as **Reverb**, **Echo** and **Gate**. They play one
 after another, so you can stack them.

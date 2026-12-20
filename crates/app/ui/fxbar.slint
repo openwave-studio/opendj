@@ -167,27 +167,55 @@ component BandBars inherits Rectangle {
     property <int> band-index: Controls.resolve(fx, "band");
     property <int> mask: Controls.value(band-index, Controls.tick);
     property <bool> whole: mask == 0 || mask == 7;
+    // The stem the effect works on alone (1 Drums, 2 Bass, 3 Melody,
+    // 4 Vocal), 0 for the whole deck: in place of the bands.
+    property <int> stem-index: Controls.resolve(fx, "stem");
+    property <int> stem: Controls.value(stem-index, Controls.tick);
+    property <[string]> stem-names: ["Drums", "Bass", "Melody", "Vocal"];
+    property <[string]> stem-tags: ["DRM", "BAS", "MEL", "VOC"];
+    property <[color]> stem-colors: [Theme.stem-kick, Theme.stem-bass, Theme.stem-instru, Theme.stem-vocal];
     width: 26px;
     height: 22px;
     border-radius: Theme.corner(5px);
     background: ta.has-hover ? Theme.pill-hover : transparent;
-    for i in 3: Rectangle {
-        property <int> bit: i == 0 ? 4 : i == 1 ? 2 : 1;
-        property <bool> lit: root.whole || mod(floor(root.mask / bit), 2) == 1;
-        x: (root.width - self.width) / 2;
-        y: (root.height - 15px) / 2 + i * 6px;
-        width: 18px;
-        height: 3px;
-        border-radius: Theme.corner(1px);
-        background: root.whole ? (ta.has-hover ? Theme.n-8e8e93 : Theme.n-48484c)
-            : !lit ? Theme.n-2e2e33
-            : i == 0 ? Theme.band-high : i == 1 ? Theme.band-mid : Theme.band-low;
+    if stem == 0: Rectangle {
+        for i in 3: Rectangle {
+            property <int> bit: i == 0 ? 4 : i == 1 ? 2 : 1;
+            property <bool> lit: root.whole || mod(floor(root.mask / bit), 2) == 1;
+            x: (root.width - self.width) / 2;
+            y: (root.height - 15px) / 2 + i * 6px;
+            width: 18px;
+            height: 3px;
+            border-radius: Theme.corner(1px);
+            background: root.whole ? (ta.has-hover ? Theme.n-8e8e93 : Theme.n-48484c)
+                : !lit ? Theme.n-2e2e33
+                : i == 0 ? Theme.band-high : i == 1 ? Theme.band-mid : Theme.band-low;
+        }
+    }
+    // On a stem: its short name in the stem's colour.
+    if stem > 0: Rectangle {
+        x: 0px;
+        y: (root.height - self.height) / 2;
+        width: root.width;
+        height: 16px;
+        border-radius: Theme.corner(4px);
+        border-width: 1px;
+        border-color: root.stem-colors[root.stem - 1];
+        background: root.stem-colors[root.stem - 1].with-alpha(0.14);
+        Text {
+            text: root.stem-tags[root.stem - 1];
+            color: root.stem-colors[root.stem - 1];
+            font-size: 8.5px;
+            font-weight: 700;
+            vertical-alignment: center;
+            horizontal-alignment: center;
+        }
     }
     ta := TouchArea {
         mouse-cursor: pointer;
         clicked => { list.show(); }
     }
-    TipWatch { hovered: ta.has-hover; pressed: ta.pressed; title: "Effect bands"; }
+    TipWatch { hovered: ta.has-hover; pressed: ta.pressed; title: stem > 0 ? "Effect on the " + stem-names[stem - 1] + " stem" : "Effect bands"; }
     MapMark { key: root.fx + ",band"; }
     list := PopupWindow {
         x: 0px;
@@ -197,8 +225,9 @@ component BandBars inherits Rectangle {
         TitledList {
             title: "Band";
             for b[i] in [0, 1, 2, 4]: ink-row := ListRow {
-                selected: (mask == 7 ? 0 : mask) == b;
+                selected: root.stem == 0 && (mask == 7 ? 0 : mask) == b;
                 clicked => {
+                    Controls.set-value(stem-index, 0);
                     Controls.set-value(band-index, b);
                     list.close();
                 }
@@ -207,9 +236,41 @@ component BandBars inherits Rectangle {
                     spacing: 10px;
                     VerticalLayout { alignment: center; BandIcon { mask: b; } }
                     Text {
-                        property <bool> chosen: (mask == 7 ? 0 : mask) == b;
+                        property <bool> chosen: root.stem == 0 && (mask == 7 ? 0 : mask) == b;
                         text: b == 0 ? "Whole signal" : b == 1 ? "Low" : b == 2 ? "Mid" : "High";
                         color: chosen ? (b == 1 ? Theme.band-low : b == 2 ? Theme.band-mid : b == 4 ? Theme.band-high : ink-row.ink) : ink-row.ink;
+                        font-size: 13px;
+                        vertical-alignment: center;
+                    }
+                }
+            }
+            Rectangle { height: 1px; background: Theme.border; }
+            Text {
+                text: "Stem";
+                color: Theme.text;
+                font-size: 13px;
+                font-weight: 700;
+                height: 24px;
+                vertical-alignment: center;
+                x: 8px;
+            }
+            for k[i] in [1, 2, 3, 4]: stem-row := ListRow {
+                selected: root.stem == k;
+                clicked => {
+                    Controls.set-value(band-index, 0);
+                    Controls.set-value(stem-index, k);
+                    list.close();
+                }
+                HorizontalLayout {
+                    padding-left: 11px;
+                    spacing: 13px;
+                    VerticalLayout {
+                        alignment: center;
+                        Rectangle { width: 12px; height: 12px; border-radius: Theme.corner(3px); background: root.stem-colors[k - 1]; }
+                    }
+                    Text {
+                        text: root.stem-names[k - 1];
+                        color: stem-row.ink;
                         font-size: 13px;
                         vertical-alignment: center;
                     }

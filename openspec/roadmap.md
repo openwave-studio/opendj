@@ -135,6 +135,7 @@ Released so far: v0.1.0 and v0.2.0 (2026-10-15, 2026-10-20) and v0.3.0 (prepared
 
 ## v0.9.9 · More test releases before 1.0
 
+- [add-fx-on-stems](changes/add-fx-on-stems/proposal.md) (an effect slot on one stem: Vocal, Melody, Bass or Drums of the decks its unit is sent to, the rest dry; picked in the band menu, stem tag on the slot and unit header; a user request, 2026-12-20)
 - [add-energy-and-set-stage](changes/add-energy-and-set-stage/proposal.md) (Energy 1-10 and Set Stage (Warm-up, Build, Peak) as computed columns, measured as Euphoria's published energy model 4 and set stage describe, with openDJ's own tempo and an Energy scale of Fixed or My library; `energy:` and `stage:` searches; stars and the DJ's tag groups untouched; a user request after a review of Euphoria, 2026-12-15)
 - [add-more-fx](changes/add-more-fx/proposal.md) (Stretch, Shepard, Reverse Echo and Multi Tap in every slot, Stretch on the Remix lever, Color FX Jet, Sweep and Gate Comp, written from scratch and checked by ear against reference recordings; a user request after comparing effect lists, issue #1515, 2026-12-08; moved to v0.9.9 2026-12-13)
 - [add-slicer-options](changes/add-slicer-options/proposal.md) (the slicer's repeat length (1/8 to 1 beat), a 4 or 8 beat range and Loop or Ongoing, in the pad side column; a user request after checking the slicer, 2026-12-03; moved to v0.9.9 2026-12-13)
