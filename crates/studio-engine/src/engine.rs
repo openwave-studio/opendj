@@ -1168,6 +1168,10 @@ pub struct Engine {
     midi_out: Option<rtrb::Producer<MidiOut>>,
     /// An audio track's input being recorded into a slot.
     take: Option<TakeTap>,
+    /// How many frames before the block it is heard with the input came
+    /// in: the Session renders a buffer ahead of openDJ's input (see
+    /// [`Engine::set_input_late`]).
+    input_late: usize,
     metronome: bool,
     click: Click,
     /// The share of a block's time plug-ins have to answer in.
@@ -1313,6 +1317,7 @@ impl Engine {
             budget: 0.75,
             timeline: Box::default(),
             input: Vec::new(),
+            input_late: 0,
             in_channels: 0,
             ext: Vec::new(),
             out_channels: 0,
@@ -1339,6 +1344,13 @@ impl Engine {
         for (t, c) in self.columns.iter_mut().enumerate() {
             c.deck_to = wants.iter().position(|&w| w == Some(t));
         }
+    }
+
+    /// The input comes in `frames` before the sound it is rendered with:
+    /// a recording moves back by that much, so it lands where it was
+    /// played. Monitoring still hears it that late.
+    pub fn set_input_late(&mut self, frames: usize) {
+        self.input_late = frames;
     }
 
     /// The deck lanes' first `frames`, as rendered since [`Engine::clear_lanes`].
@@ -2072,6 +2084,8 @@ impl Engine {
         if !self.playing || ch == 0 || first as usize >= ch || beats_per_frame <= 0.0 {
             return;
         }
+        // The input was played `input_late` frames before this block.
+        let start = start - self.input_late as f64 * beats_per_frame;
         let f0 = if k.from <= start {
             0
         } else {

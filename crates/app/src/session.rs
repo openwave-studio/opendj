@@ -388,23 +388,50 @@ pub fn install(app: &AppWindow, engine: Rc<AudioEngine>, registry: Arc<ControlRe
     ui.on_set_input(|track, index| {
         with_running(|r| {
             let Some(t) = track_of(r, track) else { return };
-            let midi = r
+            let audio = r
                 .controls
                 .tracks()
                 .get(t)
-                .is_some_and(|i| i.sound != Sound::Audio);
-            if !midi {
-                return;
-            }
-            let from = if index == 0 {
-                MidiFrom::All
+                .is_some_and(|i| i.sound == Sound::Audio);
+            let text = if audio {
+                // 0 is No input, then openDJ's inputs, a stereo pair each.
+                let audio_in = usize::try_from(index)
+                    .ok()
+                    .filter(|&k| (1..=AUDIO_INPUTS.len()).contains(&k))
+                    .map(|k| (2 * (k - 1) as u16, true));
+                r.controls.edit_io(t, |io| io.audio_in = audio_in);
+                audio_input_text(audio_in)
             } else {
-                MidiFrom::None
+                let from = if index == 0 {
+                    MidiFrom::All
+                } else {
+                    MidiFrom::None
+                };
+                r.controls.edit_io(t, |io| io.midi_from = from.clone());
+                match from {
+                    MidiFrom::All => "All MIDI".into(),
+                    _ => "No input".into(),
+                }
             };
-            r.controls.edit_io(t, |io| io.midi_from = from.clone());
             if let Some(mut lane) = r.lanes.row_data(t) {
-                lane.input = input_text(true, &from).into();
+                lane.input = text.into();
                 r.lanes.set_row_data(t, lane);
+            }
+        })
+    });
+    ui.on_toggle_arm(|track| {
+        with_running(|r| {
+            let Some(t) = track_of(r, track) else { return };
+            r.controls.toggle_arm(t);
+            // Arming is one track at a time: the others may have let go.
+            for k in 0..r.lanes.row_count() {
+                if let Some(mut lane) = r.lanes.row_data(k) {
+                    let armed = lane.can_arm && r.controls.io(k).armed;
+                    if lane.armed != armed {
+                        lane.armed = armed;
+                        r.lanes.set_row_data(k, lane);
+                    }
+                }
             }
         })
     });
@@ -501,8 +528,10 @@ fn lane_of(t: &Track, i: usize) -> SessionTrack {
         send_a: t.sends[0],
         send_b: t.sends[1],
         peak: NO_PEAK,
-        input: input_text(t.sound != Sound::Audio, &t.io.midi_from).into(),
+        input: input_text(t).into(),
         inputs: input_choices(t.sound != Sound::Audio),
+        armed: t.io.armed && t.sound == Sound::Audio,
+        can_arm: t.sound == Sound::Audio,
         ..SessionTrack::default()
     }
 }
@@ -511,22 +540,40 @@ fn lane_of(t: &Track, i: usize) -> SessionTrack {
 const NO_PEAK: f32 = -200.0;
 
 /// What the input picker says a track listens to.
-fn input_text(midi: bool, from: &MidiFrom) -> String {
-    match from {
-        _ if !midi => "No input".into(),
+fn input_text(t: &Track) -> String {
+    match &t.io.midi_from {
+        _ if t.sound == Sound::Audio => audio_input_text(t.io.audio_in),
         MidiFrom::All => "All MIDI".into(),
         MidiFrom::Port(name) => name.clone(),
         MidiFrom::None => "No input".into(),
     }
 }
 
+/// openDJ's inputs as an audio track picks them, in the order the Session
+/// hears them (`opendj_engine::inputs::SESSION_HEARS`): each a stereo pair.
+const AUDIO_INPUTS: [&str; session::INPUT_CHANNELS / 2] = [
+    "Mic", "Aux 1", "Aux 2", "Aux 3", "Aux 4", "Aux 5", "Aux 6", "Aux 7", "Aux 8",
+];
+
+/// An audio track's input by name: openDJ's input whose pair holds its
+/// first channel (a Live set's "1/2" is the mic, "3/4" Aux 1).
+fn audio_input_text(audio_in: Option<(u16, bool)>) -> String {
+    audio_in
+        .and_then(|(c, _)| AUDIO_INPUTS.get(c as usize / 2))
+        .map_or_else(|| "No input".into(), |n| (*n).into())
+}
+
 /// The input picker's choices: a MIDI track plays the MIDI keyboards (while
-/// it is the picked track) or nothing. An audio track takes no input yet.
+/// it is the picked track) or nothing; an audio track takes one of
+/// openDJ's inputs, or none.
 fn input_choices(midi: bool) -> ModelRc<SharedString> {
     let choices: Vec<SharedString> = if midi {
         vec!["All MIDI".into(), "No input".into()]
     } else {
-        vec!["No input".into()]
+        std::iter::once("No input")
+            .chain(AUDIO_INPUTS)
+            .map(SharedString::from)
+            .collect()
     };
     ModelRc::new(VecModel::from(choices))
 }

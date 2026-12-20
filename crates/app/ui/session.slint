@@ -59,6 +59,10 @@ export struct SessionTrack {
     devices: string,
     // The deck (1 to 4) that plays it on its own, 0 for none.
     deck: int,
+    // Armed to record (an audio track: its input heard while no clip
+    // plays), and whether it can be (audio tracks).
+    armed: bool,
+    can-arm: bool,
 }
 
 // A knob on a device in the device bar: its name, where it sits (0..1),
@@ -200,6 +204,7 @@ export global SessionUi {
     callback set-main-pan(pan: float);
     // A track's cue, and its input picked from its choices.
     callback toggle-cue(track: int);
+    callback toggle-arm(track: int);
     callback set-input(track: int, index: int);
     // Starts a peak over: a track's (0 up), Main's (-1) or return
     // `-2 - bus`'s.
@@ -997,9 +1002,12 @@ component Strip inherits Rectangle {
     in property <bool> solo;
     in property <bool> cue;
     in property <bool> has-cue: true;
-    // The input picker's text and whether it can change ("No input" on an
-    // audio track until tracks take openDJ's inputs).
+    // The input picker's text and its choices (an audio track takes
+    // openDJ's mic or an auxiliary input).
     in property <string> input;
+    in property <bool> armed;
+    in property <bool> can-arm;
+    callback arm-toggled();
     in property <[string]> inputs;
     callback volume-changed(float);
     callback pan-changed(float);
@@ -1028,8 +1036,16 @@ component Strip inherits Rectangle {
         HorizontalLayout {
             height: Strips.buttons;
             spacing: 2px;
-            // Recording into clips isn't here yet: arm shows, greyed.
-            if root.track: StripButton { label: "●"; enabled: false; tip: "Record arm (coming)"; }
+            // A MIDI track records what the keyboards play into it, picked;
+            // an audio track is armed to hear and record its input.
+            if root.track: StripButton {
+                label: "●";
+                enabled: root.can-arm;
+                on: root.armed;
+                on-color: Theme.c-ff453a;
+                tip: "Record arm";
+                clicked => { root.arm-toggled(); }
+            }
             if root.has-solo: StripButton {
                 label: "S";
                 on: root.solo;
@@ -1392,6 +1408,9 @@ export component SessionGrid inherits Rectangle {
                 mute-toggled => { SessionUi.toggle-mute(i); }
                 solo-toggled => { SessionUi.toggle-solo(i); }
                 cue-toggled => { SessionUi.toggle-cue(i); }
+                armed: t.armed;
+                can-arm: t.can-arm;
+                arm-toggled => { SessionUi.toggle-arm(i); }
                 peak-reset => { SessionUi.reset-peak(i); }
                 input-picked(k) => { SessionUi.set-input(i, k); }
             }

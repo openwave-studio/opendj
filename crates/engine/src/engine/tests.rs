@@ -5806,3 +5806,37 @@ fn paused_hot_cues_tap_to_play_by_default() {
     run(&mut engine, 0.5);
     assert!(ctl("play").get_bool());
 }
+
+#[test]
+fn the_session_hears_the_mic_before_its_gain() {
+    use crate::inputs::{SessionInputs, SessionSource, AUXILIARY_2, SESSION_HEARS};
+    use std::sync::Mutex;
+    /// Keeps the loudest of each input it heard.
+    struct Ears(Arc<Mutex<Vec<f32>>>);
+    impl SessionSource for Ears {
+        fn render(&mut self, out: &mut [[f32; 2]]) {
+            out.fill([0.0; 2]);
+        }
+        fn hear(&mut self, inputs: &SessionInputs) {
+            let mut loud = self.0.lock().unwrap();
+            for (k, x) in inputs.iter().enumerate() {
+                let p = x.iter().fold(0.0f32, |p, s| p.max(s[0].abs()));
+                loud[k] = loud[k].max(p);
+            }
+        }
+    }
+    let (reg, mut engine, _input) = setup();
+    let mic = |k: &str| reg.get("[Microphone]", k).unwrap();
+    let loud = Arc::new(Mutex::new(vec![0.0; SESSION_HEARS.len()]));
+    engine.set_session(Some(Box::new(Ears(loud.clone()))));
+    let (feed, mut tx) = mic_feed();
+    engine.set_input(MICROPHONE, Some(feed));
+    // The mic is off and turned down: the Session still hears it whole.
+    mic("talkover").set_bool(false);
+    mic("pregain").set(0.1);
+    talk(&mut engine, &mut tx, 0.3, sine(1000.0, 0.5));
+    let loud = loud.lock().unwrap().clone();
+    assert!(loud[0] > 0.45, "the mic, as it came in: {}", loud[0]);
+    assert_eq!(SESSION_HEARS[2], AUXILIARY_2);
+    assert!(loud[1..].iter().all(|&p| p == 0.0), "no aux: {loud:?}");
+}

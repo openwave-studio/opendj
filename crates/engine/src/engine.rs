@@ -3070,14 +3070,23 @@ impl Engine {
                 }
             }
         }
-        for (i, input) in self.inputs.iter_mut().enumerate() {
+        for (i, &strip) in strips.iter().enumerate() {
+            if i == SESSION {
+                // The Session hears the mic and auxiliaries, rendered
+                // before it, for its audio tracks.
+                let (before, after) = self.inputs.split_at_mut(SESSION);
+                let heard: crate::inputs::SessionInputs =
+                    std::array::from_fn(|k| before[crate::inputs::SESSION_HEARS[k]].heard(frames));
+                after[0].hear(&heard);
+            }
+            let input = &mut self.inputs[i];
             if let Some(m) = groove_strip.filter(|_| input.plays_groove()) {
                 input.take_groove(&groove_buf[m][..frames]);
             }
             let on_deck = live_on.contains(&(i + 1)) || looper_in.contains(&(i + 1));
             let routing = if on_deck {
                 Routing::Deck
-            } else if strips[i] {
+            } else if strip {
                 Routing::Mixer { any_solo }
             } else if i == MICROPHONE || i == SESSION {
                 // The mic talks over the music with MIC, Mixer or not; the

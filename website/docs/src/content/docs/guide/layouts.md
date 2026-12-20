@@ -171,10 +171,14 @@ as a mouse. Top to bottom:
 - **🎧** plays the track in your headphones, before its fader and mute, so
   you can hear a muted track before you bring it in. Main's 🎧 plays the
   whole Session there. Several can be on at once.
-- **●** arms the track for recording (greyed until recording into clips
-  comes), **S** solos it and **M** mutes it.
+- **●** arms an audio track: you hear its input while it plays no clip,
+  one track at a time. **S** solos it and **M** mutes it.
 - The **input**: a MIDI track plays your MIDI keyboards while it's the
-  picked track (**All MIDI**), or never (**No input**).
+  picked track (**All MIDI**), or never (**No input**). An audio track
+  takes one of openDJ's inputs, **Mic** or **Aux 1** to **Aux 8**, as it
+  comes in, before that input's own gain, EQ and effects. Pick an empty
+  slot on it and press record in the Session bar to record the input
+  into a clip, on the beat.
 - **A** and **B** send the track to the reverb and delay returns, and the
   **pan** bar places it left or right. Drag them sideways; double-click (or
   double-tap) resets them.
