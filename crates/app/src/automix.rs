@@ -805,9 +805,7 @@ impl AutoMix {
         let start = self.planned_start(live, end - len - lead, tracks);
         let now = self.fade_now.pressed();
         let cut = now && std::mem::take(&mut self.cut_now);
-        let style = if cut {
-            Style::Cut
-        } else if self.current_plan().is_some_and(|p| p.vocal == Vocal::Cut) {
+        let style = if cut || self.current_plan().is_some_and(|p| p.vocal == Vocal::Cut) {
             Style::Cut
         } else {
             style

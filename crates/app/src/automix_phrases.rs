@@ -968,7 +968,7 @@ mod tests {
         assert!((start_bar - start_bar.round()).abs() < 1e-3, "{start_bar}");
         let length = (out.beat_at(p.end) - out.beat_at(p.start)) / 7.0;
         assert_eq!(length % 8.0, 0.0, "{length} bars");
-        assert!(length >= 8.0 && length <= 32.0, "{length} bars");
+        assert!((8.0..=32.0).contains(&length), "{length} bars");
         assert_eq!(in_point(&inc, &ip, 0.1), 0.0);
         let at_bar = inc.seconds_at(8.0 * 7.0);
         assert_eq!(in_point(&inc, &ip, at_bar + 0.05), at_bar);

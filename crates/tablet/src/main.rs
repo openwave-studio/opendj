@@ -36,6 +36,8 @@ mod plugins;
 mod session;
 mod settings;
 mod shared;
+#[path = "../../app/src/vocal_pass.rs"]
+mod vocal_pass;
 mod wave;
 
 use std::cell::{Cell, RefCell};
@@ -1086,6 +1088,7 @@ fn main() -> Result<(), slint::PlatformError> {
     window.on_pick_folder(folder::pick);
 
     // Automix: the desktop's, on the tablet's list.
+    vocal_pass::start(|| {});
     let automix = Rc::new(RefCell::new(automix::AutoMix::new(&registry)));
     {
         let a = automix.clone();
