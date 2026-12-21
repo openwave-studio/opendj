@@ -8,6 +8,12 @@ version = "0.9.9-dev"
 edition = "2021"
 license = "GPL-2.0-or-later"
 
+# The generated UI is close to a million lines. Full debug info pushes its
+# rlib past the 4 GB COFF archive limit on Windows, so the app's test binary
+# cannot link; line tables keep backtraces and stay far smaller.
+[profile.dev.package.opendj-ui]
+debug = "line-tables-only"
+
 # Decoding, analysis and synthesis are far too slow unoptimised, even in tests.
 [profile.dev.package.opendj-engine]
 opt-level = 2
