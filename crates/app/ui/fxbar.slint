@@ -850,6 +850,39 @@ component BeatFxSection inherits Rectangle {
 
 // A deck chip in a unit's header and its menu: the deck's number (M for
 // the main mix) outlined in its colour.
+// The header's stem tag: the stem one of the unit's effects works on
+// alone, in the stem's colour. Hidden while that slot plays the whole deck,
+// or when an earlier slot already shows the same stem.
+component HeaderStemTag inherits VerticalLayout {
+    in property <int> unit;
+    in property <int> slot;
+    property <string> base: "[EffectRack1_EffectUnit" + (unit + 1) + "_Effect";
+    property <int> stem: Controls.value(Controls.resolve(base + (slot + 1) + "]", "stem"), Controls.tick);
+    property <int> before-1: slot > 0 ? Controls.value(Controls.resolve(base + "1]", "stem"), Controls.tick) : 0;
+    property <int> before-2: slot > 1 ? Controls.value(Controls.resolve(base + "2]", "stem"), Controls.tick) : 0;
+    property <bool> shown: stem > 0 && stem != before-1 && stem != before-2;
+    property <[string]> tags: ["DRM", "BAS", "MEL", "VOC"];
+    property <[color]> colors: [Theme.stem-kick, Theme.stem-bass, Theme.stem-instru, Theme.stem-vocal];
+    alignment: center;
+    visible: shown;
+    width: shown ? 28px : 0px;
+    if shown: Rectangle {
+        height: 16px;
+        border-radius: Theme.corner(4px);
+        border-width: 1px;
+        border-color: root.colors[root.stem - 1];
+        background: root.colors[root.stem - 1].with-alpha(0.14);
+        Text {
+            text: root.tags[root.stem - 1];
+            color: root.colors[root.stem - 1];
+            font-size: 8.5px;
+            font-weight: 700;
+            vertical-alignment: center;
+            horizontal-alignment: center;
+        }
+    }
+}
+
 component RouteChip inherits Rectangle {
     in property <string> label;
     in property <color> ink;
@@ -949,6 +982,8 @@ component UnitHeader inherits Rectangle {
             width: routed[t] ? 20px : 0px;
             if routed[t]: RouteChip { label: t == 4 ? "M" : "" + (t + 1); ink: t == 4 ? Theme.text : Theme.deck-color(t); }
         }
+        // The stems its effects work on alone, after the chips.
+        for slot in 3: HeaderStemTag { unit: root.unit; slot: slot; }
     }
     menu := PopupWindow {
         x: 4px;
