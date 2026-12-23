@@ -79,7 +79,7 @@ component BarSegment inherits Rectangle {
 // column, the space, the loop and Instrumental | Acapella. Segments keep
 // their widths; the space between them takes the rest, and labels go when
 // it runs out. Deck B's tempo column is on its right, so only SYNC moves.
-component DeckBar inherits Rectangle {
+export component DeckBar inherits Rectangle {
     in property <int> deck;
     in property <string> group;
     in property <DeckInfo> info;
@@ -182,6 +182,8 @@ export component Deck inherits Rectangle {
     in property <DeckInfo> info;
     in property <image> overview;
     in property <bool> mirrored: false;
+    // 4-Deck Compact: the deck number on the cover on hover.
+    in property <bool> number-band: false;
     // Set from the renderer each frame, so the jog marker turns smoothly.
     in property <angle> spin;
     out property <length> overview-width: header.overview-width;
@@ -251,7 +253,7 @@ export component Deck inherits Rectangle {
 
         // A Mixer deck gives the header's room to its strips: a slim title
         // row instead.
-        header := Header { deck: deck; info: info; overview: overview; mirrored: mirrored; group: group; beat-strip: beat-strip; visible: !mixer && !plugin; height: mixer || plugin ? 0px : self.fixed-height; }
+        header := Header { deck: deck; info: info; overview: overview; mirrored: mirrored; group: group; beat-strip: beat-strip; number-band: number-band; visible: !mixer && !plugin; height: mixer || plugin ? 0px : self.fixed-height; }
         // An instrument plugin: a slim title too.
         if plugin: InstrumentTitle { deck: deck; inst: root.inst; shown: root.shown; tint: StripColors.palette(InstrumentsUi.color-index(root.inst)); }
         if mixer: MixerTitle { deck: deck; in-view: root.mixer-keys || root.mixer-groove-shown; view: root.mixer-groove-shown ? 2 : root.mixer-keys ? 1 : 0; }

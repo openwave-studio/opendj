@@ -53,8 +53,12 @@ Each effect has:
 A deck's effects start as **Reverb**, **Echo** and **Gate**. They play one
 after another, so you can stack them.
 
-In 4-Deck each deck's three effects are stacked in three short rows under
-that deck.
+In 4-Deck the bar holds two effect units. **FX 1** sits under decks 3 and
+1, **FX 2** under decks 2 and 4, and **Beat FX** is a slim line over both.
+Each unit's header has **D/W** for the whole unit, **AUTO | TAP** for its
+tempo, and a chip for every deck it plays on. Click **≡** to send the unit
+to decks 1 to 4 or the main mix, or to reset it. A unit starts on its own
+deck.
 
 ### The effects
 
