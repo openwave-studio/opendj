@@ -35,8 +35,10 @@ pub const HTDEMUCS_COREML: &str = "htdemucs.mlpackage.zip";
 pub const HTDEMUCS: &str = "htdemucs.safetensors";
 /// HTDemucs's network as an ONNX graph for the CPU, with its weights in
 /// [`HTDEMUCS_ONNX_WEIGHTS`] (`scripts/models/convert_htdemucs_onnx.py
-/// --split`, from [`HTDEMUCS`]).
-pub const HTDEMUCS_ONNX: &str = "htdemucs.onnx";
+/// --split`, from [`HTDEMUCS`]). Its GELU, GLU and GroupNorm are single
+/// operators, a quarter faster on rten than the first graph (`htdemucs.onnx`,
+/// still on the release for older versions), with the same weights file.
+pub const HTDEMUCS_ONNX: &str = "htdemucs-fused.onnx";
 /// The weights of [`HTDEMUCS_ONNX`], in fp16 as [`HTDEMUCS`] has them.
 pub const HTDEMUCS_ONNX_WEIGHTS: &str = "htdemucs.f16";
 
@@ -61,7 +63,7 @@ pub const MODELS: [(&str, &str); 6] = [
     ),
     (
         HTDEMUCS_ONNX,
-        "0078a6c2b0f8d9fb239b5815bf501160a0bc316a2150428e408cbcb4d16a433c",
+        "ea8d2c160277d65d8e4093dbca78c212c7c302498ab74cd411f03743f09ddc81",
     ),
     (
         HTDEMUCS_ONNX_WEIGHTS,
