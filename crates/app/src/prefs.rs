@@ -390,6 +390,23 @@ fn duck_strength(db: f64) -> f64 {
 }
 
 /// Applies the saved choices to the engine's controls, at start.
+/// The FX units with Trails on (`trails`), numbered from 1 as in their
+/// groups: saved as `fx_trails`, a list of numbers.
+pub fn fx_trails() -> Vec<usize> {
+    settings::read(|v| {
+        v["fx_trails"]
+            .as_array()
+            .map(|a| {
+                a.iter()
+                    .filter_map(|n| n.as_u64())
+                    .map(|n| n as usize)
+                    .filter(|n| (1..=opendj_engine::NUM_EFFECT_UNITS).contains(n))
+                    .collect()
+            })
+            .unwrap_or_default()
+    })
+}
+
 pub fn apply_saved(registry: &ControlRegistry) {
     let set = |group: &str, key: &str, value: f64| {
         if let Some(c) = registry.get(group, key) {
@@ -443,6 +460,10 @@ pub fn apply_saved(registry: &ControlRegistry) {
         f(settings::flag("head_split", false)),
     );
     set("[Master]", "deck_tap", settings::number("deck_tap", 1.0));
+    // FX units with Trails on, by number.
+    for unit in fx_trails() {
+        set(&format!("[EffectRack1_EffectUnit{unit}]"), "trails", 1.0);
+    }
     set("[VinylControl]", "gain", vinyl::boost_saved());
     // An Auxiliary input taken away since falls back to the mix.
     let source = settings::number("record_source", 0.0) as u8;

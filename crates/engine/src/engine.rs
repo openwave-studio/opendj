@@ -20,8 +20,8 @@ use crate::controls::{
 use crate::dsp::{soft_clip, Isolator, Limiter, Sculpt};
 use crate::effects::remix::{self, RemixControls, RemixDeck, Source};
 use crate::effects::{
-    fade, fade_step, input_target, ColorFx, EffectRack, StemFx, BLOCK, COLOR_FX, LANES, MAIN,
-    STEM_LANES, TARGETS,
+    fade, fade_step, input_target, ColorFx, EffectRack, Stage, StemFx, BLOCK, COLOR_FX, LANES,
+    MAIN, STEM_LANES, TARGETS,
 };
 use crate::gridfit::GridMode;
 use crate::groove::{pick_source, GrooveBox};
@@ -660,6 +660,9 @@ pub struct Engine {
     /// up front: each deck's audio and metronome click, the main mix and the
     /// headphone cue before the main mix's effects.
     deck_buf: Vec<Vec<[f32; 2]>>,
+    /// Each deck after its channel fader and the crossfader, for the effect
+    /// units with `trails` on (see [`Stage::PostFader`]).
+    post_buf: Vec<Vec<[f32; 2]>>,
     /// The Mixer's strips with FX off, through the deck's chain up to its
     /// effect units, joining the deck after them: one deck plays the Mixer.
     mixer_dry: Vec<[f32; 2]>,
@@ -1049,6 +1052,7 @@ impl Engine {
                 master,
                 fx,
                 deck_buf: vec![vec![[0.0; 2]; BLOCK]; NUM_DECKS],
+                post_buf: vec![vec![[0.0; 2]; BLOCK]; NUM_DECKS],
                 mixer_dry: vec![[0.0; 2]; BLOCK],
                 click_buf: vec![vec![0.0; BLOCK]; NUM_DECKS],
                 main_buf: vec![[0.0; 2]; BLOCK],
@@ -3495,7 +3499,14 @@ impl Engine {
                 let mut bufs = deck_buf.iter_mut();
                 std::array::from_fn(|i| (i, &mut bufs.next().expect("a buffer per deck")[..frames]))
             };
-            self.fx.process_blocks(&mut blocks);
+            // Units with `trails` on wait for the faders, unless there are
+            // none (an external mixer).
+            let stage = if external {
+                Stage::All
+            } else {
+                Stage::PreFader
+            };
+            self.fx.process_stage(&mut blocks, stage);
         }
         // A deck playing one Session track shows it in its scope, after
         // its effects when that's what the scope follows.
@@ -3516,6 +3527,34 @@ impl Engine {
             for (d, x) in deck_buf[m][..frames].iter_mut().zip(&mixer_dry) {
                 *d = [d[0] + x[0], d[1] + x[1]];
             }
+        }
+        // Units with `trails` on run on each deck after its fader and the
+        // crossfader, so a cut lets their tails ring on in the main mix.
+        let mut post_buf = std::mem::take(&mut self.post_buf);
+        let post_fader = !external && self.fx.has_post_fader();
+        if post_fader {
+            for (i, buf) in post_buf.iter_mut().enumerate() {
+                let p = &plans[i];
+                for (f, x) in buf[..frames].iter_mut().enumerate() {
+                    let r = (f + 1) as f32 / frames as f32;
+                    let lerp = |(a, b): (f32, f32)| a + (b - a) * r;
+                    let c = click_buf[i][f];
+                    let g = lerp(p.vol) * lerp(p.xf) * duck_buf[i][f];
+                    *x = [(deck_buf[i][f][0] + c) * g, (deck_buf[i][f][1] + c) * g];
+                }
+                // A stem a unit works on is taken out of the faded deck, so
+                // it fades with it.
+                self.fx.fade_lanes(i, frames, |f| {
+                    let r = (f + 1) as f32 / frames as f32;
+                    let lerp = |(a, b): (f32, f32)| a + (b - a) * r;
+                    lerp(p.vol) * lerp(p.xf) * duck_buf[i][f]
+                });
+            }
+            let mut blocks: [(usize, &mut [[f32; 2]]); NUM_DECKS] = {
+                let mut bufs = post_buf.iter_mut();
+                std::array::from_fn(|i| (i, &mut bufs.next().expect("a buffer per deck")[..frames]))
+            };
+            self.fx.process_stage(&mut blocks, Stage::PostFader);
         }
         for f in 0..frames {
             let r = (f + 1) as f32 / frames as f32;
@@ -3539,17 +3578,22 @@ impl Engine {
                     continue;
                 }
                 let g = lerp(p.vol) * lerp(p.xf) * duck_buf[i][f];
+                let faded = if post_fader {
+                    post_buf[i][f]
+                } else {
+                    [s[0] * g, s[1] * g]
+                };
                 let to = if unducked == Some(i) {
                     &mut keep
                 } else {
                     &mut main
                 };
-                to[0] += s[0] * g;
-                to[1] += s[1] * g;
+                to[0] += faded[0];
+                to[1] += faded[1];
                 // Pre-fader outputs are this deck's `deck_buf` and click,
                 // copied in `write_taps`.
                 if tap == Some(DeckTap::PostFader) {
-                    tap_buf[i][f] = [s[0] * g, s[1] * g];
+                    tap_buf[i][f] = faded;
                 }
             }
             // The preview player is for the headphones only, unless the
@@ -3758,6 +3802,7 @@ impl Engine {
             self.write_taps(&tap_buf, out, channels, frames, !external);
         }
         self.deck_buf = deck_buf;
+        self.post_buf = post_buf;
         self.mixer_dry = mixer_dry;
         self.click_buf = click_buf;
         self.groove_buf = groove_buf;

@@ -19,6 +19,7 @@ import { MapMark } from "mapmark.slint";
 import { FxDisplay } from "plugin_display.slint";
 import { ArcKnob, BandIcon, ListRow, PillCaret, PowerButton, StepperPill, TitledList } from "pills.slint";
 import { Icons } from "icons.slint";
+import { TrailsButton } from "fx_trails.slint";
 
 // ‹ 1/8 › in a stepper pill: an effect's length, halved and doubled from
 // 1/16 to 4 beats. On the sweeps (`signed`) a click on the length turns
@@ -939,6 +940,8 @@ component UnitHeader inherits Rectangle {
             alignment: center;
             ControlFader { width: 72px; height: 14px; group: g; key: "mix"; vertical: false; ticks: 2; look: 1; }
         }
+        // Trails: the unit after the faders, so a cut lets its tails ring.
+        VerticalLayout { alignment: center; TrailsButton { unit: root.unit; } }
         // AUTO follows the decks' tempo; TAP taps one in.
         VerticalLayout {
             alignment: center;
@@ -1054,6 +1057,7 @@ component BeatFxLine inherits Rectangle {
             tint: Theme.accent;
             VerticalLayout { alignment: center; horizontal-stretch: 0; ReleaseButton { height: 22px; } }
         }
+        VerticalLayout { alignment: center; TrailsButton { unit: 4; } }
     }
     TourMark { id: "[EffectRack1_EffectUnit5]"; }
 }
@@ -1066,6 +1070,7 @@ component BeatFxHead inherits Rectangle {
     background: SkinPicture.plate;
     Rectangle { y: parent.height - 1px; height: 1px; background: Theme.n-2c2c31; }
     Text { text: "Beat FX"; color: Theme.text; font-size: 12px; font-weight: 700; vertical-alignment: center; horizontal-alignment: center; }
+    TrailsButton { x: parent.width - self.width - 8px; unit: 4; }
 }
 
 export component FxBar inherits Rectangle {

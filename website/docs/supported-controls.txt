@@ -1968,6 +1968,7 @@
 [EffectRack1_EffectUnit10],show_focus
 [EffectRack1_EffectUnit10],show_parameters
 [EffectRack1_EffectUnit10],super1
+[EffectRack1_EffectUnit10],trails
 [EffectRack1_EffectUnit10_Effect1],band
 [EffectRack1_EffectUnit10_Effect1],beats
 [EffectRack1_EffectUnit10_Effect1],beats_double
@@ -2076,6 +2077,7 @@
 [EffectRack1_EffectUnit1],show_focus
 [EffectRack1_EffectUnit1],show_parameters
 [EffectRack1_EffectUnit1],super1
+[EffectRack1_EffectUnit1],trails
 [EffectRack1_EffectUnit1_Effect1],band
 [EffectRack1_EffectUnit1_Effect1],beats
 [EffectRack1_EffectUnit1_Effect1],beats_double
@@ -2184,6 +2186,7 @@
 [EffectRack1_EffectUnit2],show_focus
 [EffectRack1_EffectUnit2],show_parameters
 [EffectRack1_EffectUnit2],super1
+[EffectRack1_EffectUnit2],trails
 [EffectRack1_EffectUnit2_Effect1],band
 [EffectRack1_EffectUnit2_Effect1],beats
 [EffectRack1_EffectUnit2_Effect1],beats_double
@@ -2292,6 +2295,7 @@
 [EffectRack1_EffectUnit3],show_focus
 [EffectRack1_EffectUnit3],show_parameters
 [EffectRack1_EffectUnit3],super1
+[EffectRack1_EffectUnit3],trails
 [EffectRack1_EffectUnit3_Effect1],band
 [EffectRack1_EffectUnit3_Effect1],beats
 [EffectRack1_EffectUnit3_Effect1],beats_double
@@ -2400,6 +2404,7 @@
 [EffectRack1_EffectUnit4],show_focus
 [EffectRack1_EffectUnit4],show_parameters
 [EffectRack1_EffectUnit4],super1
+[EffectRack1_EffectUnit4],trails
 [EffectRack1_EffectUnit4_Effect1],band
 [EffectRack1_EffectUnit4_Effect1],beats
 [EffectRack1_EffectUnit4_Effect1],beats_double
@@ -2509,6 +2514,7 @@
 [EffectRack1_EffectUnit5],show_focus
 [EffectRack1_EffectUnit5],show_parameters
 [EffectRack1_EffectUnit5],super1
+[EffectRack1_EffectUnit5],trails
 [EffectRack1_EffectUnit5_Effect1],band
 [EffectRack1_EffectUnit5_Effect1],beats
 [EffectRack1_EffectUnit5_Effect1],beats_double
@@ -2617,6 +2623,7 @@
 [EffectRack1_EffectUnit6],show_focus
 [EffectRack1_EffectUnit6],show_parameters
 [EffectRack1_EffectUnit6],super1
+[EffectRack1_EffectUnit6],trails
 [EffectRack1_EffectUnit6_Effect1],band
 [EffectRack1_EffectUnit6_Effect1],beats
 [EffectRack1_EffectUnit6_Effect1],beats_double
@@ -2725,6 +2732,7 @@
 [EffectRack1_EffectUnit7],show_focus
 [EffectRack1_EffectUnit7],show_parameters
 [EffectRack1_EffectUnit7],super1
+[EffectRack1_EffectUnit7],trails
 [EffectRack1_EffectUnit7_Effect1],band
 [EffectRack1_EffectUnit7_Effect1],beats
 [EffectRack1_EffectUnit7_Effect1],beats_double
@@ -2833,6 +2841,7 @@
 [EffectRack1_EffectUnit8],show_focus
 [EffectRack1_EffectUnit8],show_parameters
 [EffectRack1_EffectUnit8],super1
+[EffectRack1_EffectUnit8],trails
 [EffectRack1_EffectUnit8_Effect1],band
 [EffectRack1_EffectUnit8_Effect1],beats
 [EffectRack1_EffectUnit8_Effect1],beats_double
@@ -2941,6 +2950,7 @@
 [EffectRack1_EffectUnit9],show_focus
 [EffectRack1_EffectUnit9],show_parameters
 [EffectRack1_EffectUnit9],super1
+[EffectRack1_EffectUnit9],trails
 [EffectRack1_EffectUnit9_Effect1],band
 [EffectRack1_EffectUnit9_Effect1],beats
 [EffectRack1_EffectUnit9_Effect1],beats_double

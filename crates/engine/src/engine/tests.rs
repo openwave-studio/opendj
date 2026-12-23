@@ -322,6 +322,39 @@ fn an_effect_on_a_stem_works_on_that_stem_alone() {
 }
 
 #[test]
+fn a_stem_effect_after_the_fader_works_on_the_faded_stem() {
+    let track = drums_and_vocal_track();
+    let solo = AVAILABLE_EFFECTS.iter().position(|&n| n == "Solo").unwrap() + 1;
+    let half = |reg: &ControlRegistry| reg.get("[Channel1]", "volume").unwrap().set(0.5);
+    // Solo on the vocal, in a unit with `trails` on: after the fader.
+    let soloed = render(&track, |reg| {
+        half(reg);
+        let slot = |n: usize, k: &str| {
+            reg.get(&format!("[EffectRack1_EffectUnit1_Effect{n}]"), k)
+                .unwrap()
+        };
+        for n in 1..=3 {
+            slot(n, "enabled").set_bool(false);
+        }
+        slot(1, "loaded_effect").set(solo as f64);
+        slot(1, "stem").set(4.0);
+        slot(1, "enabled").set_bool(true);
+        let unit = |k: &str| reg.get("[EffectRack1_EffectUnit1]", k).unwrap();
+        unit("mix").set(1.0);
+        unit("trails").set_bool(true);
+    });
+    let vocal_only = render(&track, |reg| {
+        half(reg);
+        reg.get("[Channel1_Stem1]", "mute").unwrap().set_bool(true)
+    });
+    let tail = |x: &[f32]| x[x.len() / 2..].to_vec();
+    let rms = |x: &[f32]| (x.iter().map(|v| v * v).sum::<f32>() / x.len() as f32).sqrt();
+    let d = rms_difference(&tail(&soloed), &tail(&vocal_only));
+    assert!(rms(&tail(&vocal_only)) > 0.01);
+    assert!(d < 1e-3, "solo on the faded vocal: {d}");
+}
+
+#[test]
 fn separated_stems_play_the_original_less_what_is_turned_down() {
     // The track is two tones; stem 1 holds the first, stem 2 the second.
     let mut t = (*short_track(120.0, 4.0)).clone();
@@ -3006,6 +3039,52 @@ fn effects_follow_routing_to_main_and_mix() {
     };
     assert!(rms_difference(&dry, &render(&track, on_main(1.0))) > 0.01);
     assert_eq!(rms_difference(&dry, &render(&track, on_main(0.0))), 0.0);
+}
+
+#[test]
+fn a_unit_with_trails_rings_on_after_the_fader_cuts_its_deck() {
+    let track = short_track(124.0, 4.0);
+    // Deck 1's unit with only an Echo, then the channel fader cut.
+    let play = |trails: bool, effect: bool| {
+        let (reg, mut engine, mut input) = setup();
+        load(&mut input, 0, track.clone());
+        run(&mut engine, 0.01);
+        let unit = |k: &str| reg.get("[EffectRack1_EffectUnit1]", k).unwrap();
+        let slot = |n: usize, k: &str| {
+            reg.get(&format!("[EffectRack1_EffectUnit1_Effect{n}]"), k)
+                .unwrap()
+        };
+        unit("trails").set_bool(trails);
+        unit("mix").set(1.0);
+        slot(1, "loaded_effect").set(1.0);
+        for n in 1..=3 {
+            slot(n, "enabled").set_bool(false);
+        }
+        slot(1, "meta").set(0.8);
+        slot(1, "enabled").set_bool(effect);
+        run(&mut engine, 0.01);
+        reg.get("[Channel1]", "play").unwrap().set_bool(true);
+        let before = record(&mut engine, 1.0);
+        reg.get("[Channel1]", "volume").unwrap().set(0.0);
+        // Past the fader's own ramp.
+        run(&mut engine, 0.05);
+        let after = record(&mut engine, 0.3);
+        (before, after)
+    };
+    let rms = |x: &[f32]| (x.iter().map(|v| v * v).sum::<f32>() / x.len() as f32).sqrt();
+    let (pre_on, pre_cut) = play(false, true);
+    let (post_on, post_cut) = play(true, true);
+    // Before the cut, at full fader, it sounds the same either side.
+    assert!(rms_difference(&pre_on, &post_on) < 1e-4);
+    assert!(rms(&post_on) > 0.01);
+    // A pre-fader unit is cut with its deck; with trails the echoes ring.
+    assert!(rms(&pre_cut) < 1e-4, "cut: {}", rms(&pre_cut));
+    assert!(rms(&post_cut) > 0.01, "trails: {}", rms(&post_cut));
+    // Off, a trails unit leaves the deck as it was.
+    let (dry, _) = play(false, false);
+    let (bypass, bypass_cut) = play(true, false);
+    assert!(rms_difference(&dry, &bypass) < 1e-6);
+    assert!(rms(&bypass_cut) < 1e-4);
 }
 
 #[test]
