@@ -2284,6 +2284,11 @@ fn run(graphics: Rc<graphics::Choice>) -> Result<(), Box<dyn std::error::Error>>
         opendj_control::Behavior::Toggle,
     );
     let xfader_version = Cell::new(xfader_enabled.version());
+    // Each FX unit's Trails, remembered for next time however it changed.
+    let trails: Vec<_> = (1..=opendj_engine::NUM_EFFECT_UNITS)
+        .filter_map(|u| registry.get(&format!("[EffectRack1_EffectUnit{u}]"), "trails"))
+        .collect();
+    let trails_version = Cell::new(trails.iter().map(|c| c.version() as u64).sum::<u64>());
     // The big browser (the button above the browser), also from a controller
     // as Mixxx's `[Skin],show_maximized_library`.
     let big_browser = registry.toggle("[Skin]", "show_maximized_library");
@@ -2381,6 +2386,17 @@ fn run(graphics: Rc<graphics::Choice>) -> Result<(), Box<dyn std::error::Error>>
                 let on = xfader_enabled.get_bool();
                 if settings::flag("xfader_enabled", true) != on {
                     settings::set("xfader_enabled", serde_json::json!(on));
+                }
+            }
+            let version = trails.iter().map(|c| c.version() as u64).sum::<u64>();
+            if trails_version.replace(version) != version {
+                let on: Vec<usize> = (1..)
+                    .zip(&trails)
+                    .filter(|(_, c)| c.get_bool())
+                    .map(|(u, _)| u)
+                    .collect();
+                if prefs::fx_trails() != on {
+                    settings::set("fx_trails", serde_json::json!(on));
                 }
             }
             // The newest alert shows for a while; a click closes it.
