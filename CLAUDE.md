@@ -22,6 +22,16 @@ Run what CI runs, smallest first. Formatting and the crates you touched are quic
 
 A bug fix starts with a test that fails without the fix, where the code allows one.
 
+## Reviewers
+
+Three reviewer roles live in `.claude/agents/`. Each is a fresh agent that didn't write the change, with its own checklist; it reports findings and edits nothing. In Claude Code run one as a subagent by its name; in other tools, give a new agent the file as its instructions.
+
+- `audio-reviewer`: dropouts, clicks, audio-thread safety, background work, frame time. Run it when the PR touches `engine`, `studio-engine`, `separation`, `timecode`, `waveform`, `plugin-host`, `plugins`, `controllers`, or audio, analysis or per-frame code in `app`.
+- `ui-reviewer`: shared controls, Theme tokens, icons, tooltips, wording, sizes, Light mode and skins. Run it when the PR touches `crates/app/ui`, `crates/skin`, Studio's UI, the tablet or remote pages, or text a DJ reads.
+- `architect`: reuse, crate boundaries, threads, data migrations, platforms, PR steps, licences. Run it on a new OpenSpec change before any code, and on a PR that spans three or more crates or adds a crate, file format or dependency.
+
+Run the ones that apply once the checks above pass and before marking the PR ready. Fix the findings or answer them under `## Review` in the PR body, one line each. Skip reviewers for docs-only, mapping-only and one-line changes.
+
 ## Where code lives (`crates/`)
 
 - `app`: the desktop app (Rust); `ui`: its Slint skin compiled to Rust (the `.slint` files are in `crates/app/ui`).
