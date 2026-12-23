@@ -8,6 +8,7 @@
 mod apply;
 mod base;
 mod check;
+mod face_colors;
 mod icons;
 mod layout;
 mod pack;
@@ -23,6 +24,7 @@ pub use check::{
     contrast, line_of, low_contrast, low_contrast_in, renamed, validate, Report, CONTRAST_PAIRS,
     MAX_PREVIEW, MIN_CONTRAST, RENAMED,
 };
+pub use face_colors::{face_tokens, fill_tokens, token_for, DECK_TOKEN};
 pub use layout::{
     parse_layout, BandSettings, DeckStyle, LayoutOption, SkinLayout, BAND_HEIGHTS, DECK_HEADER,
     LAYOUT_BANDS, LAYOUT_BASES, MIXER_KNOBS,

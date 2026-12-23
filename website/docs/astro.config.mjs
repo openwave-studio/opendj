@@ -93,6 +93,7 @@ export default defineConfig({
             'guide/midi-clock',
             'guide/deck-outputs',
             'guide/external-mixer',
+            'guide/timecode-vinyl',
             'guide/shortcuts',
             'guide/feedback',
           ],

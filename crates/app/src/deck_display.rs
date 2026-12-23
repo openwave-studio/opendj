@@ -646,7 +646,7 @@ impl Gpu {
         let now = Instant::now();
         let mut changed = !self.images_set;
         self.moving = false;
-        let four = app.get_layout() == FOUR_DECK_LAYOUT;
+        let four = crate::shows_four_decks(app.get_layout());
         let views = app.global::<MacroLanes>().get_view();
         let looks = app.global::<MacroLanes>().get_look();
         let octaves = app.global::<MacroLanes>().get_octaves();

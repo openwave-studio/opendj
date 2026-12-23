@@ -254,8 +254,12 @@ Example, `icons/pause.svg`:
 
 ## Control faces
 
-Each file is one SVG. Faces keep their own colours, so choose colours
-that suit the scheme. The arcs round knobs, the jog's progress ring and
+Each file is one SVG. Prefer colours by name so the face follows every
+scheme: `fill="var(--raised)"`, `var(--panel)`, `var(--line)`,
+`var(--accent)`, `var(--muted-text)` (any of the 17 base colours, or any
+token from the token reference; `var(--deck)` = the accent for now). Fixed
+hex colours stay as they are in every scheme. Unknown names draw in the
+text colour and validate warns. The arcs round knobs, the jog's progress ring and
 the fader tracks stay, drawn in the scheme's colours.
 
 | File | Draws | How to draw it |
@@ -270,7 +274,7 @@ Leave a file out and that control keeps its built-in look. Example
 `knobs/face.svg`:
 
 ```svg
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><circle cx="50" cy="50" r="44" fill="#1a1f1c"/><circle cx="50" cy="50" r="30" fill="#232a26"/><rect x="46" y="10" width="8" height="34" rx="2" fill="#b8f24a"/></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><circle cx="50" cy="50" r="44" fill="var(--panel)" stroke="var(--line)" stroke-width="4"/><circle cx="50" cy="50" r="30" fill="var(--raised)"/><rect x="46" y="10" width="8" height="34" rx="2" fill="var(--accent)"/></svg>
 ```
 
 ## Background and logo

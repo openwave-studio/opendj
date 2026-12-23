@@ -972,7 +972,7 @@ export component VuMeter inherits Rectangle {
 
 // One column of the mixer's meter: rounded pill cells, as many as fit, and
 // a peak-hold cell that stays lit for a second, then falls.
-component PillMeterColumn inherits Rectangle {
+export component PillMeterColumn inherits Rectangle {
     in property <string> group;
     in property <string> key;
     property <length> cell: 3px;

@@ -183,16 +183,20 @@ export component PlayButton inherits Rectangle {
     property <bool> blink: Controls.paused-blink(group, Controls.blink, Controls.tick);
     // Round in a layout's transport rings.
     in property <length> radius: Theme.radius;
-    border-radius: radius;
+    // A cell of a flush bar (the 4-Deck strips): no box, a green tint that
+    // deepens while playing or blinking.
+    in property <bool> flat: false;
+    border-radius: flat ? 0px : radius;
     property <bool> outlined: playing || blink;
-    border-width: outlined ? 2px : 1px;
+    border-width: flat ? 0px : outlined ? 2px : 1px;
     border-color: outlined ? Theme.play-lit : Theme.border;
-    background: touch.pressed ? Theme.control-pressed : Theme.control;
+    background: touch.pressed ? Theme.control-pressed
+        : flat ? Theme.play-lit.with-alpha(outlined ? 0.24 : 0.08) : Theme.control;
     Image {
         width: 16px;
         height: 18px;
         source: Icons.deck-play;
-        colorize: playing ? Theme.play-lit : Theme.text;
+        colorize: playing || flat ? Theme.play-lit : Theme.text;
     }
     // Shift-click is censor, as SHIFT+PLAY on the DDJ-FLX4: the deck plays
     // backwards while held, then carries on as if it hadn't.
