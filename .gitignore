@@ -2,3 +2,4 @@ target/
 /dist
 /.cargo-home
 /.rustup
+__pycache__/
