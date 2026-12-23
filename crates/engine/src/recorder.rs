@@ -424,7 +424,7 @@ impl Recorder {
         let settings = state.settings.clone();
         std::fs::create_dir_all(&settings.dir)
             .map_err(|e| format!("{}: {e}", settings.dir.display()))?;
-        let base = unique_base(&settings.dir, &chrono::Local::now(), settings.format);
+        let base = unique_base(&settings.dir, &jiff::ZonedDateTime::now(), settings.format);
         let first_file = audio_path(&base, 1, settings.format);
         let sink = open_sink(&first_file, &settings, self.0.rate)
             .map_err(|e| format!("{}: {e}", first_file.display()))?;
@@ -526,8 +526,8 @@ impl Recorder {
 }
 
 /// `<dir>/openDJ 2026-10-19 21.05`, with " 2", " 3"... if that is taken.
-fn unique_base(dir: &Path, now: &chrono::DateTime<chrono::Local>, format: RecordFormat) -> PathBuf {
-    let stem = format!("openDJ {}", now.format("%Y-%m-%d %H.%M"));
+fn unique_base(dir: &Path, now: &jiff::ZonedDateTime, format: RecordFormat) -> PathBuf {
+    let stem = format!("openDJ {}", now.strftime("%Y-%m-%d %H.%M"));
     let mut n = 1;
     loop {
         let name = if n == 1 {
@@ -969,12 +969,12 @@ fn log_controls(
         let _ = serde_json::to_writer(&mut *out, &v);
         let _ = out.write_all(b"\n");
     };
-    let started = chrono::Local::now();
+    let started = jiff::ZonedDateTime::now();
     line(
         &mut out,
         json!({
             "opendj_recording": 1,
-            "started": started.to_rfc3339(),
+            "started": format_rfc3339(&started),
             "sample_rate": rate,
             "audio": audio_name(&parts.lock().unwrap()[0].path),
         }),
@@ -1125,15 +1125,23 @@ fn cue_time(seconds: f64) -> String {
     )
 }
 
+fn format_rfc3339(z: &jiff::ZonedDateTime) -> String {
+    jiff::fmt::temporal::DateTimePrinter::new()
+        .timestamp_with_offset_to_string(&z.timestamp(), z.offset())
+}
+
 fn write_cue(
     base: &Path,
-    started: &chrono::DateTime<chrono::Local>,
+    started: &jiff::ZonedDateTime,
     parts: &[Part],
     cues: &[CueEntry],
     rate: f64,
 ) -> io::Result<()> {
     let mut s = String::new();
-    s.push_str(&format!("REM DATE {}\n", started.format("%Y-%m-%d %H:%M")));
+    s.push_str(&format!(
+        "REM DATE {}\n",
+        started.strftime("%Y-%m-%d %H:%M")
+    ));
     s.push_str("REM COMMENT \"Recorded with openDJ\"\n");
     s.push_str("PERFORMER \"openDJ\"\n");
     s.push_str(&format!("TITLE \"{}\"\n", cue_text(&audio_name(base))));
@@ -1404,5 +1412,24 @@ mod tests {
             audio_path(base, 2, RecordFormat::Flac),
             Path::new("/r/openDJ 2026-10-19 21.05 (part 2).flac")
         );
+    }
+
+    #[test]
+    fn formats_dates_for_logs_and_files() {
+        let tz = jiff::tz::TimeZone::fixed(jiff::tz::offset(2));
+        let z = jiff::civil::date(2026, 10, 19)
+            .at(21, 5, 3, 0)
+            .to_zoned_datetime(tz)
+            .unwrap();
+        assert_eq!(format_rfc3339(&z), "2026-10-19T21:05:03+02:00");
+        assert!(!format_rfc3339(&z).contains('['));
+        let dir = std::env::temp_dir().join(format!("opendj-rec-dates-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        assert_eq!(
+            unique_base(&dir, &z, RecordFormat::Wav),
+            dir.join("openDJ 2026-10-19 21.05")
+        );
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }

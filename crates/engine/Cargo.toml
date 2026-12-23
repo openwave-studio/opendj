@@ -23,7 +23,7 @@ nam-rs = "0.4"
 matrixmultiply = { version = "0.3", features = ["std"] }
 signalsmith-stretch = "0.1"
 serde_json = "1"
-chrono = { version = "0.4.45", default-features = false, features = ["clock"] }
+jiff = "1.1.1"
 # Ableton Link; left out with `no-link` (see src/ablink.rs).
 rusty_link = { version = "0.4", optional = true }
 # Timecode vinyl (DVS) decoding; left out with `no-dvs` (see src/vinyl.rs).
