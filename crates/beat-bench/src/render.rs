@@ -4,8 +4,9 @@
 //! [`opendj_engine::kits`]) plus a simple bass and pad, and aimed at
 //! something that trips up beat grids in dance music: a long beatless
 //! intro, a breakdown with no kick, swing, half time, a tempo that drifts
-//! or changes, a fill before bar 1, a kick that skips beats, triplet
-//! percussion, a rolling bass between the kicks. The reference beats are
+//! or changes, a fill before bar 1, a kick that skips beats or plays
+//! between them (breakbeat, dembow), no kick at all, an intro of off-beat
+//! hats alone, triplet percussion, a rolling bass between the kicks. The reference beats are
 //! the ones the track was rendered on, bars four beats long from bar 1.
 
 use std::f32::consts::TAU;
@@ -288,6 +289,97 @@ const SCENARIOS: &[Scenario] = &[
         about: "An edit: 128 BPM, then 100 from bar 25",
         tempo: Tempo::Change(128.0, 100.0, 24),
         sections: &[(24, ALL), (24, ALL)],
+        ..BASE
+    },
+    Scenario {
+        name: "breakbeat-130",
+        about: "Broken kick (1, 2-and, 3-and), snare on 2 and 4",
+        tempo: Tempo::Steady(130.0),
+        kit: ANALOG,
+        kick: "x.....x...x.....",
+        snare: "....x.......x...",
+        snare_row: R_SNARE,
+        open: "",
+        bass: Bass::OnKick,
+        ..BASE
+    },
+    Scenario {
+        name: "dembow-96",
+        about: "Reggaeton dembow: kick on the beats, snare on 4-and and 2-and",
+        tempo: Tempo::Steady(96.0),
+        kit: BOOM,
+        snare: "...x..x....x..x.",
+        snare_row: R_SNARE,
+        hats: "",
+        open: "",
+        bass: Bass::OnKick,
+        ..BASE
+    },
+    Scenario {
+        name: "amapiano-113",
+        about: "Sparse kick, swung shakers and an off-beat bass",
+        tempo: Tempo::Steady(113.0),
+        kit: TIN,
+        swing: 0.56,
+        kick: "x.......x.......",
+        snare: "",
+        hats: "xxxxxxxxxxxxxxxx",
+        open: "",
+        perc: "...x..x...x..x..",
+        perc_row: R_RIM,
+        ..BASE
+    },
+    Scenario {
+        name: "hard-techno-150",
+        about: "Rolling bass at 150 and 8 bars with the kick out",
+        tempo: Tempo::Steady(150.0),
+        snare: "",
+        hats: "..x...x...x...x.",
+        open: "",
+        bass: Bass::Rolling,
+        sections: &[(16, ALL), (8, BASS | HATS | PAD), (16, ALL)],
+        ..BASE
+    },
+    Scenario {
+        name: "hats-intro-126",
+        about: "16 bars of off-beat hats alone before the kick comes in",
+        tempo: Tempo::Steady(126.0),
+        hats: "..x...x...x...x.",
+        open: "",
+        sections: &[(16, HATS), (24, ALL), (8, DRUMS)],
+        ..BASE
+    },
+    Scenario {
+        name: "long-breakdown-128",
+        about: "A 32-bar breakdown of pad alone between two drops",
+        tempo: Tempo::Steady(128.0),
+        sections: &[(16, ALL), (32, PAD), (16, ALL)],
+        ..BASE
+    },
+    Scenario {
+        name: "kickless-tribal-120",
+        about: "No kick at all: shakers, rims and off-beat open hats",
+        tempo: Tempo::Steady(120.0),
+        kit: TIN,
+        kick: "",
+        snare: "",
+        hats: "xxxxxxxxxxxxxxxx",
+        perc: "x..x..x...x.x...",
+        perc_row: R_RIM,
+        bass: Bass::Whole,
+        ..BASE
+    },
+    Scenario {
+        name: "dnb-pad-intro-172",
+        about: "Drum and bass with 16 bars of pad and hats before the drop",
+        tempo: Tempo::Steady(172.0),
+        kit: SYNTHETIC,
+        kick: "x.........x.....",
+        snare: "....x.......x...",
+        snare_row: R_SNARE,
+        open: "",
+        bass: Bass::Whole,
+        sections: &[(16, PAD | HATS), (32, ALL), (16, PAD)],
         ..BASE
     },
 ];
