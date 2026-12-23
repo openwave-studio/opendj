@@ -44,6 +44,43 @@ impl Browser {
         true
     }
 
+    /// Acts on the controls that change a track: stars up and down for
+    /// each deck's track and the picked one, and the picked track's grid
+    /// lock.
+    fn poll_track_controls(&mut self, selected: Option<usize>) {
+        for d in 0..NUM_DECKS {
+            let steps = stars_steps(&self.lib.deck_stars[d]);
+            if let (true, Some(i)) = (steps != 0, self.deck_track(d)) {
+                self.rate_deck(d, step_rating(self.library[i].rating, steps));
+            }
+        }
+        let steps = stars_steps(&self.lib.stars);
+        if let (true, Some(i)) = (steps != 0, selected) {
+            let rating = step_rating(self.library[i].rating, steps);
+            self.change_tracks(&[i], |t, db| {
+                t.rating = rating;
+                if let Some(Err(e)) = db.map(|db| db.set_rating(t.id, rating)) {
+                    eprintln!("can't save the rating: {e}");
+                }
+            });
+        }
+        if let (true, Some(i)) = (take(&self.lib.set_bpmlock) > 0.0, selected) {
+            let id = self.library[i].id;
+            let locked = !self.library[i].info.grid_locked;
+            match (0..NUM_DECKS).find(|&d| self.loaded[d] == Some(id)) {
+                // The deck saves the lock, as when its own lock is pressed;
+                // changing only the library would have the deck put it back.
+                Some(d) => self.lib.deck_bpmlock[d].set_bool(locked),
+                None => self.change_tracks(&[i], |t, db| {
+                    t.info.grid_locked = locked;
+                    if let Some(Err(e)) = db.map(|db| db.set_grid_locked(t.id, locked)) {
+                        eprintln!("can't save the grid lock: {e}");
+                    }
+                }),
+            }
+        }
+    }
+
     /// Switches the sidebar between the library tree and the history.
     pub(super) fn show_history(&mut self, on: bool) {
         if on == self.history_tab {
@@ -441,6 +478,7 @@ impl Browser {
                 }
             }
         }
+        self.poll_track_controls(selected);
         let pressed: Vec<bool> = self
             .lib
             .add_to_automix
@@ -917,4 +955,15 @@ impl Browser {
             self.list.set_row_data(row, r);
         }
     }
+}
+
+/// Presses of `[up, down]` taken since the last frame, up counting one
+/// star more and down one less.
+fn stars_steps(controls: &[ControlHandle; 2]) -> i32 {
+    (take(&controls[0]).max(0.0) - take(&controls[1]).max(0.0)).round() as i32
+}
+
+/// `rating` moved by `steps` stars, within none to five.
+fn step_rating(rating: u8, steps: i32) -> u8 {
+    (i32::from(rating) + steps).clamp(0, 5) as u8
 }
