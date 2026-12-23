@@ -75,7 +75,7 @@ fn is_relative_control(h: &ControlHandle) -> bool {
 /// One-shot library actions. Each press is counted, so presses arriving
 /// faster than the UI polls are not lost; the UI performs them and subtracts
 /// what it handled. Only applies to the free controls the UI creates.
-const ACTIONS: [&str; 18] = [
+const ACTIONS: [&str; 21] = [
     "LoadSelectedTrack",
     "LoadSelectedTrackAndPlay",
     "LoadSelectedIntoFirstStopped",
@@ -93,6 +93,9 @@ const ACTIONS: [&str; 18] = [
     "AutoDjAddBottom",
     "AutoDjAddTop",
     "ToggleSelectedSidebarItem",
+    "stars_up",
+    "stars_down",
+    "set_bpmlock",
     // openDJ's own: opens the Linked tab of the side panel.
     "ShowLinked",
 ];
