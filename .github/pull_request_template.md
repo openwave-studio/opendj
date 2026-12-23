@@ -4,3 +4,6 @@ Fixes #
 ## What changes
 
 ## Testing
+
+## Review
+<!-- Reviewers run (audio-reviewer, ui-reviewer, architect; see AGENTS.md#reviewers) and how each finding was handled. Leave empty when none applied. -->
