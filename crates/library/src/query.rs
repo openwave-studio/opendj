@@ -630,7 +630,13 @@ fn parse_test(word: &str) -> Option<Test> {
         return (!text.is_empty()).then_some(Test::Anywhere(text));
     };
     let name = name.to_ascii_lowercase();
-    let name = long_name(&name);
+    // A tag group the DJ named like a short name (a group called "R")
+    // keeps its search; the short names only fill in the rest.
+    let name = if is_long_name(&name) || user_field(&name).is_some() {
+        name.as_str()
+    } else {
+        long_name(&name)
+    };
     let text_field = match name {
         "artist" => Some(TextField::Artist),
         "title" => Some(TextField::Title),
@@ -769,11 +775,36 @@ fn parse_test(word: &str) -> Option<Test> {
     })
 }
 
+/// Whether `name` is one of the fields search knows by its full name,
+/// which come before the DJ's tag groups.
+fn is_long_name(name: &str) -> bool {
+    matches!(
+        name,
+        "artist"
+            | "title"
+            | "album"
+            | "genre"
+            | "comment"
+            | "grouping"
+            | "tag"
+            | "tags"
+            | "label"
+            | "location"
+            | "path"
+            | "directory"
+            | "folder"
+            | "publisher"
+            | "recordlabel"
+            | "composer"
+            | "remixer"
+    )
+}
+
 /// The full name of a field Mixxx also knows by a short one (`t:` for
 /// `title:`), so searches typed the Mixxx way work here.
 fn long_name(name: &str) -> &str {
     match name {
-        "a" | "aa" | "album_artist" => "artist",
+        "a" => "artist",
         "t" => "title",
         "al" => "album",
         "g" => "genre",
@@ -1357,6 +1388,12 @@ mod tests {
     }
 
     #[test]
+    fn unknown_names_are_plain_text() {
+        // A word with a colon that names no field is plain text.
+        assert_eq!(parse_test("zz:top"), Some(Test::Anywhere(fold("zz:top"))));
+    }
+
+    #[test]
     fn directory_matches_the_folder_only() {
         let mut tracks = library();
         tracks[0].source = Source::File(PathBuf::from("/music/Deep Cuts/one.mp3"));
@@ -1536,12 +1573,14 @@ mod tests {
             .info
             .set_tags_in(1, ["Peak Time".into(), "dark".into()]);
         lib[1].info.set_tags_in(7, ["dusk".into()]);
+        lib[2].info.set_tags_in(8, ["4".into()]);
         lib[1].info.grouping = "4 PEAK".into();
         set_field_names(FieldNames {
             tags: vec![
                 TagGroup::new(1, "Mood"),
                 TagGroup::new(2, "Instrument"),
                 TagGroup::new(7, "Time of day"),
+                TagGroup::new(8, "R"),
             ],
             tags_revision: 0,
             tag_colors: Vec::new(),
@@ -1558,6 +1597,9 @@ mod tests {
         assert_eq!(find(&lib, "mood:dark"), [2]);
         assert_eq!(find(&lib, "timeofday:=dusk"), [2]);
         assert_eq!(find(&lib, "grouping:peak"), [2]);
+        // A group named like one of Mixxx's short names (`r:` for rating)
+        // keeps its search.
+        assert_eq!(find(&lib, "r:4"), [3]);
         set_field_names(FieldNames::default());
         assert_eq!(and_text("a | b", "c d | e"), "a c d | a e | b c d | b e");
         assert_eq!(

@@ -102,6 +102,12 @@ impl Key {
     /// Key ("1m", "1d") or notes ("Am", "F#", "Eb minor", "C maj").
     pub fn parse(text: &str) -> Option<Key> {
         let t = text.trim();
+        // Mixxx's combined notations add the key's name in brackets:
+        // "8B (C)", "1d (C)".
+        let t = match t.split_once(" (") {
+            Some((key, rest)) if rest.ends_with(')') => key.trim_end(),
+            _ => t,
+        };
         let lower = t.to_ascii_lowercase();
         let digits = lower.chars().take_while(char::is_ascii_digit).count();
         if digits > 0 {
@@ -599,6 +605,9 @@ mod tests {
         assert_eq!(k("1d"), k("C"));
         assert_eq!(k("1m"), k("Am"));
         assert_eq!(k("13A"), None);
+        // Mixxx's "Lancelot and Traditional" and the like.
+        assert_eq!(k("8B (C)"), k("C"));
+        assert_eq!(k("1m (Am)"), k("Am"));
     }
 
     #[test]
