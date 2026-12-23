@@ -8411,11 +8411,11 @@ name = "opendj-export"
 version = "0.9.9-dev"
 dependencies = [
  "base64 0.22.1",
- "chrono",
  "diesel",
  "flate2",
  "getrandom 0.4.4",
  "image",
+ "jiff",
  "libc",
  "lofty",
  "opendj-engine",
