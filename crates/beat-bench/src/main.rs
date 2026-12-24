@@ -35,7 +35,12 @@
 //!
 //! `--write DIR` saves the rendered tracks as WAV with their `.beats`, to
 //! listen to them or load them in another app.
+//!
+//! `beat-bench compare BASE.csv HEAD.csv` lists the grids that got worse or
+//! better between two `--csv` runs and fails when any got worse (see
+//! [`compare`]); CI runs it on pull requests that touch grid analysis.
 
+mod compare;
 mod metrics;
 mod render;
 
@@ -360,6 +365,14 @@ fn fetch_models_with_curl() {
 }
 
 fn main() {
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    if args.first().map(String::as_str) == Some("compare") {
+        let [_, base, head] = args.as_slice() else {
+            eprintln!("usage: beat-bench compare BASE.csv HEAD.csv");
+            std::process::exit(2);
+        };
+        std::process::exit(compare::run(base, head));
+    }
     fetch_models_with_curl();
     let o = match options() {
         Ok(o) => o,

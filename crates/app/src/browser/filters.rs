@@ -93,6 +93,9 @@ pub fn fields(names: &FieldNames) -> Vec<Field> {
     let mut out = vec![
         f("grouping", &tr!("Grouping"), Kind::Text),
         f("genre", &tr!("Genre"), Kind::Text),
+        // The parent genre the genre table gives a genre: House for Deep
+        // House. With one picked, Genre lists only its genres.
+        f("family", &tr!("Main genre"), Kind::Text),
     ];
     for (i, group) in names.tags.iter().enumerate() {
         out.push(f(
@@ -162,7 +165,7 @@ pub fn with_crates(mut pinned: Vec<String>) -> Vec<String> {
 pub fn section(field: &Field) -> i32 {
     match (field.kind, field.id.as_str()) {
         (Kind::Tags(_), _) => 1,
-        (_, "genre" | "crate" | "bpm" | "key" | "rating" | "color" | "stage") => 0,
+        (_, "genre" | "family" | "crate" | "bpm" | "key" | "rating" | "color" | "stage") => 0,
         _ => 2,
     }
 }
@@ -1725,6 +1728,7 @@ fn values_of(field: &Field, t: &Track) -> Vec<String> {
             .map(|y| vec![y.to_string()])
             .unwrap_or_default(),
         (_, "genre") => one(&t.genre),
+        (_, "family") => one(opendj_library::genres::known(&t.genre).map_or("", |g| g.parent)),
         (_, "artist") => one(&t.artist),
         (_, "album") => one(&t.album),
         (_, "grouping") => one(&t.info.grouping),
@@ -1920,6 +1924,7 @@ mod tests {
         let fields = fields(&names);
         let sec = |id: &str| section(field(&fields, id));
         assert_eq!((sec("genre"), sec("key"), sec("bpm")), (0, 0, 0));
+        assert_eq!(sec("family"), 0);
         assert_eq!(sec("tag1"), 1);
         assert_eq!((sec("grouping"), sec("album"), sec("year")), (2, 2, 2));
         // The default bar skips Grouping and tag groups the DJ hasn't got.
@@ -1941,15 +1946,17 @@ mod tests {
                 .map(|(id, c)| (id, c.label, c.count))
                 .collect()
         };
-        // "up" starts a tag; "ambient" is a genre on two tracks.
+        // "up" starts a tag; "ambient" is a genre on two tracks, and the
+        // main genre of both.
         assert_eq!(found(&f, "up"), [("tag1".into(), "uplifting".into(), 2)]);
-        assert_eq!(found(&f, "AMBI"), [("genre".into(), "Ambient".into(), 2)]);
+        let ambient = |id: &str| (id.to_string(), "Ambient".to_string(), 2);
+        assert_eq!(found(&f, "AMBI"), [ambient("genre"), ambient("family")]);
         // One letter is too little to suggest anything.
         assert!(found(&f, "a").is_empty());
         // A value already on the bar isn't offered again.
         let pick = suggestions(&fields, &tracks, &f, &no_crates(), "ambi", true).remove(0);
         f.toggle(&pick.0, &pick.1);
-        assert!(found(&f, "ambi").is_empty());
+        assert_eq!(found(&f, "ambi"), [ambient("family")]);
     }
 
     #[test]

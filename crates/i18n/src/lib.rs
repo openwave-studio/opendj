@@ -344,14 +344,16 @@ macro_rules! tr_in {
 }
 
 /// A counted line: `trn!("{} track", "{} tracks", n)`. The count picks
-/// the form and fills the first hole.
+/// the form and fills the first hole; more values fill the holes after
+/// it, and a line that shows the count later names its holes:
+/// `trn!("In {1}: {0} track", "In {1}: {0} tracks", n, folder)`.
 #[macro_export]
 macro_rules! trn {
-    ($one:literal, $many:literal, $n:expr) => {{
+    ($one:literal, $many:literal, $n:expr $(, $arg:expr)* $(,)?) => {{
         let n = $n as u64;
         $crate::fill(
             &$crate::translate_count($one, $many, n),
-            &[&n as &dyn ::std::fmt::Display],
+            &[&n as &dyn ::std::fmt::Display $(, &$arg as &dyn ::std::fmt::Display)*],
         )
     }};
 }
@@ -359,6 +361,19 @@ macro_rules! trn {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_counted_line_takes_more_values() {
+        let folder = "Inbox";
+        assert_eq!(
+            trn!("In {1}: {0} track", "In {1}: {0} tracks", 1, folder),
+            "In Inbox: 1 track"
+        );
+        assert_eq!(
+            trn!("{} track in {}", "{} tracks in {}", 3, folder),
+            "3 tracks in Inbox"
+        );
+    }
 
     #[test]
     fn every_bundled_file_reads() {

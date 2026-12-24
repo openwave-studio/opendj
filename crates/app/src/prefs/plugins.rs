@@ -1,6 +1,7 @@
 //! Settings › Plugins (CLAP, VST3 and AU) and each add-on's own settings page.
 
 use super::*;
+use opendj_i18n::{tr, tr_str};
 
 /// How the plugin list is narrowed; kept while Settings is open.
 #[derive(Default)]
@@ -166,7 +167,7 @@ impl Prefs {
         let note = if !p.note.is_empty() {
             p.note.clone()
         } else if effects.is_empty() && instruments.is_empty() {
-            "Nothing is looked at until you press Scan.".to_string()
+            tr!("Nothing is looked at until you press Scan.")
         } else {
             format!(
                 "{} effects and {} instruments known from the last scan.",
@@ -206,7 +207,7 @@ impl Prefs {
             if !crate::edition::LITE {
                 items.push(folder_list(
                 PLUGIN_FOLDERS_LIST,
-                "Plugin folders",
+                tr_str!("Plugin folders"),
                 "Where openDJ looks for .clap and .vst3 plugins, besides the system's own plugin \
                  folders.",
                 &p.folders(),
