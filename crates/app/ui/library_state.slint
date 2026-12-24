@@ -987,7 +987,8 @@ export struct GenreRow {
     picked: bool,
     // Spelled like another name, or meaning the same genre.
     alike: bool,
-    // The spelling a roll-up would give it; empty when it keeps its own.
+    // The spelling a roll-up or Fix would give it; empty when it keeps
+    // its own.
     into: string,
 }
 
@@ -1024,13 +1025,26 @@ export global CleanupUi {
     in property <[TagGroupCard]> tag-groups;
     in property <int> tag-group;
     callback pick-tag-group(i: int);
-    // Show tab: every name, spelled like another, used once; and how many.
+    // Show tab: every name, like another, used once and, for genres, not
+    // known and combined; and how many. A set shows as many tabs as it has counts.
     in property <int> tag-show;
     in property <[int]> tag-counts;
     callback show-tags(i: int);
     // Names the picked set's roll-up merges into another spelling.
     in property <int> roll-ups;
     callback roll-up();
+    // Unknown genres Fix would give a known genre's spelling: the ticked
+    // ones, or all on the Not known tab.
+    in property <int> fixes;
+    callback fix-unknown();
+    // Combined genres Split would take apart: the ticked ones, or all on
+    // the Combined tab. The other genres go to the picked tag group as
+    // tags: 0 keeps none, then the groups listed.
+    in property <int> splits;
+    in property <[string]> split-groups;
+    in property <int> split-group;
+    callback pick-split-group(i: int);
+    callback split();
     // How many genres there are, and how many look like another.
     in property <int> genre-count;
     in property <int> alike;
