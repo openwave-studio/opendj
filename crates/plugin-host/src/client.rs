@@ -136,6 +136,18 @@ pub struct Connection {
     midi_out: Vec<Midi>,
 }
 
+impl Connection {
+    /// The plug-in's latency now, in frames (see [`Helper::latency`]).
+    /// Wait-free, for the audio thread.
+    pub fn latency(&self) -> u32 {
+        // A helper that is gone plays its track dry: no latency.
+        if self.gone {
+            return 0;
+        }
+        self.shm.header().latency.load(Ordering::Acquire)
+    }
+}
+
 /// What the audio thread last saw, for the control thread to act on.
 #[derive(Default)]
 struct Health {
@@ -1017,7 +1029,14 @@ impl Helper {
         h.readout[..n].iter().map(shm::load_f32).collect()
     }
 
-    /// The plugin's name, parameters and latency, as it reported them.
+    /// The plug-in's latency now, in frames: [`Info::latency`] until the
+    /// plug-in says it changed. Wait-free.
+    pub fn latency(&self) -> u32 {
+        self.shm.header().latency.load(Ordering::Acquire)
+    }
+
+    /// The plugin's name, parameters and latency, as it reported them
+    /// when it loaded.
     pub fn info(&self) -> &Info {
         &self.info
     }

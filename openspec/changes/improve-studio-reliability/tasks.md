@@ -15,16 +15,17 @@ Steps marked (after Live export) wait for the open pull request that adds audio 
 
 ## 2. Delay compensation (add-opendj-studio 2.44)
 
-- [ ] 2.1 The plug-in helper reports latency changes (CLAP, VST3, Audio Units) to the client
+- [x] 2.1 The plug-in helper reports latency changes (CLAP, VST3, Audio Units) to the client (`Helper::latency()`; a plug-in that needs a restart to change keeps its figure until loaded again)
 - [ ] 2.2 A track's latency: devices, plug-ins and racks (shorter rack chains delayed inside the rack); shown in the device bar
-- [ ] 2.3 Alignment delay per track before the mix, delay lines built off the audio thread; test: a Limiter with lookahead on one of two identical tracks nulls against the other
+- [x] 2.3 Alignment delay per track before the mix (and the metronome), delay lines built off the audio thread, up to 2^14 frames; on in Studio's window only; test: a Limiter with lookahead on one of two identical tracks nulls against the other
 - [ ] 2.4 Returns and sends, the cue bus, deck lanes and Ext outputs aligned; mixer lanes read late by the largest latency; tests: a send nulls, a drawn mute lands on its frame
-- [ ] 2.5 Monitored tracks and their sends skip the delay
+- [x] 2.5 Monitored tracks and their sends skip the delay
 - [ ] 2.6 Latency changes crossfade without clicks (device kit click test)
-- [ ] 2.7 Metronome, MIDI clock, Push lights, playhead and Link phase moved to match; export, freeze and `--render` drop the leading frames
+- [ ] 2.7 MIDI clock, Push lights, Link phase and the place of recorded audio takes moved to match (the metronome, the playhead and recorded notes already are); export, freeze and `--render` drop the leading frames
 - [ ] 2.8 Sidechain keys aligned (after Live export)
 - [ ] 2.9 Session deck: tracks aligned with each other; compare leaving the total against the decks with delaying the decks' monitor path, then build the pick
 - [ ] 2.10 Bench in the device kit: cost per compensated track against the budget, no allocation
+- [ ] 2.12 Lines up to 2^18 frames, handed over when a chain changes; a plug-in past the limit marked in its device bar
 - [ ] 2.11 Listen on macOS: a set with Limiter, Saturator and a latent plug-in stays tight against the metronome
 
 ## 3. Recording latency

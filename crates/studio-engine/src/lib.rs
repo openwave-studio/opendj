@@ -6,6 +6,7 @@
 //! [`engine::Studio`] renders on the audio thread; [`engine::Remote`] is
 //! the UI's end: commands in, the [`engine::Monitor`] to read.
 
+pub mod align;
 pub mod als;
 pub mod als_write;
 pub mod analog;
