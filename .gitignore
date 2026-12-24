@@ -3,3 +3,5 @@ target/
 /.cargo-home
 /.rustup
 __pycache__/
+# The pseudo-language scripts/translations.py pseudo writes for fit checks.
+/crates/app/translations/xx/

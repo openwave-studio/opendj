@@ -8296,6 +8296,7 @@ dependencies = [
  "opendj-controllers",
  "opendj-engine",
  "opendj-export",
+ "opendj-i18n",
  "opendj-library",
  "opendj-mcp",
  "opendj-osc",
@@ -8428,6 +8429,13 @@ dependencies = [
  "sha1 0.11.0",
  "tempfile",
  "unicode-normalization",
+]
+
+[[package]]
+name = "opendj-i18n"
+version = "0.9.9-dev"
+dependencies = [
+ "sys-locale",
 ]
 
 [[package]]

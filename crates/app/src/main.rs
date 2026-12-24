@@ -82,6 +82,7 @@ mod instruments;
 mod karaoke_look;
 mod keep_going;
 mod knob_label;
+mod language;
 mod lastfm;
 mod layout_bands;
 mod layouts;
@@ -934,6 +935,8 @@ fn run(graphics: Rc<graphics::Choice>) -> Result<(), Box<dyn std::error::Error>>
     splash::step(&splash, "Building the window", &tracks_found, 0.55);
     let library = if samples { sample_library() } else { saved };
     let app = AppWindow::new()?;
+    // The interface language, before anything is shown.
+    language::install();
     {
         use slint::winit_030::{EventResult, WinitWindowAccessor};
         #[cfg(target_os = "macos")]

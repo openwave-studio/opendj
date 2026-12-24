@@ -489,6 +489,10 @@ impl Prefs {
                     crate::list_text::choose(&app, index);
                 }
             }
+            crate::language::KEY => {
+                crate::language::choose(index);
+                self.refresh();
+            }
             crate::ui_scale::KEY => {
                 if let Some(app) = self.app.upgrade() {
                     crate::ui_scale::choose(&app, index);

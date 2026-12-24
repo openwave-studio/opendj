@@ -811,6 +811,20 @@ impl Prefs {
                              uses the largest that fits.",
                         )
                     }]);
+                    items.push(PrefItem {
+                        choices: strings(&crate::language::labels()),
+                        chosen: crate::language::chosen() as i32,
+                        ..item(
+                            crate::language::KEY,
+                            MENU,
+                            &opendj_i18n::tr!("Language"),
+                            &opendj_i18n::tr!(
+                                "The language of the interface. System follows your \
+                                 computer's language. Text with no translation yet shows \
+                                 in English."
+                            ),
+                        )
+                    });
                     items.push(switch(
                         crate::splash::KEY,
                         "Splash screen",
