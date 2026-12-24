@@ -2409,7 +2409,8 @@ msgid "Lists: {}."
 msgstr "Listas: {}."
 
 #: crates/app/ui/library_health.slint
-msgid "{} genres, {} spelled like another."
+#, fuzzy
+msgid "{} genres, {} like another."
 msgstr "{} géneros, {} escritos como otro."
 
 #: crates/app/ui/library_health.slint
@@ -2458,8 +2459,8 @@ msgid "Tags"
 msgstr "Etiquetas"
 
 #: crates/app/ui/library_health.slint
-msgid "How your genres and tag groups are used. Pick one, then tick names that mean the same and merge them, or roll up the ones spelled alike. Genres are written to the files' tags too."
-msgstr "Cómo se usan tus géneros y grupos de etiquetas. Elige uno, luego marca los nombres que significan lo mismo y combínalos, o agrupa los que se escriben parecido. Los géneros también se escriben en las etiquetas de los archivos."
+msgid "How your genres and tag groups are used. Pick one, then roll up the names that are alike (the same but for spelling, or the same genre written another way): each shows the spelling it would get. Or tick any names and merge them. Genres are written to the files' tags too."
+msgstr ""
 
 #: crates/app/ui/library_health.slint
 msgid "No tracks have one yet."
@@ -2470,7 +2471,8 @@ msgid "{} names"
 msgstr "{} nombres"
 
 #: crates/app/ui/library_health.slint
-msgid "{} spelled like another"
+#, fuzzy
+msgid "{} like another"
 msgstr "{} escritos como otro"
 
 #: crates/app/ui/library_health.slint
@@ -2478,8 +2480,8 @@ msgid "{} used once"
 msgstr "{} usados una vez"
 
 #: crates/app/ui/library_health.slint
-msgid "Spelled alike"
-msgstr "Escritos parecido"
+msgid "Alike"
+msgstr ""
 
 #: crates/app/ui/library_health.slint
 msgid "Used once"
@@ -7378,8 +7380,8 @@ msgid "tag roll-up"
 msgstr "agrupar etiquetas"
 
 #: crates/app/src/browser/tag_health.rs
-msgid "Rolled up {} spelled like another. {}"
-msgstr "Agrupados por escritura parecida: {0}. {1}"
+msgid "Rolled up {} like another. {}"
+msgstr "Agrupados por parecido: {0}. {1}"
 
 #: crates/app/src/browser/tag_health.rs
 msgid "{} name"

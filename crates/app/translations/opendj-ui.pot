@@ -2401,7 +2401,7 @@ msgid "Lists: {}."
 msgstr ""
 
 #: crates/app/ui/library_health.slint
-msgid "{} genres, {} spelled like another."
+msgid "{} genres, {} like another."
 msgstr ""
 
 #: crates/app/ui/library_health.slint
@@ -2450,7 +2450,7 @@ msgid "Tags"
 msgstr ""
 
 #: crates/app/ui/library_health.slint
-msgid "How your genres and tag groups are used. Pick one, then tick names that mean the same and merge them, or roll up the ones spelled alike. Genres are written to the files' tags too."
+msgid "How your genres and tag groups are used. Pick one, then roll up the names that are alike (the same but for spelling, or the same genre written another way): each shows the spelling it would get. Or tick any names and merge them. Genres are written to the files' tags too."
 msgstr ""
 
 #: crates/app/ui/library_health.slint
@@ -2462,7 +2462,7 @@ msgid "{} names"
 msgstr ""
 
 #: crates/app/ui/library_health.slint
-msgid "{} spelled like another"
+msgid "{} like another"
 msgstr ""
 
 #: crates/app/ui/library_health.slint
@@ -2470,7 +2470,7 @@ msgid "{} used once"
 msgstr ""
 
 #: crates/app/ui/library_health.slint
-msgid "Spelled alike"
+msgid "Alike"
 msgstr ""
 
 #: crates/app/ui/library_health.slint
@@ -7370,7 +7370,7 @@ msgid "tag roll-up"
 msgstr ""
 
 #: crates/app/src/browser/tag_health.rs
-msgid "Rolled up {} spelled like another. {}"
+msgid "Rolled up {} like another. {}"
 msgstr ""
 
 #: crates/app/src/browser/tag_health.rs

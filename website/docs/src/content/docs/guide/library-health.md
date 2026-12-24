@@ -128,15 +128,22 @@ as they are.
 
 **Tags**, under Organization, shows how your genres and each of your tag
 groups are used. Each has a card: the share of tracks with at least one,
-the most used names, how many names are spelled like another (but for
+the most used names, how many names are like another (the same but for
 capitals, spaces or punctuation, such as `Deep House` and `Deep-House`) and
 how many are used on one track only. The sidebar's count is the names a
 roll-up would merge.
 
 Pick a card to list its names, with **Show** tabs for every name, the ones
-spelled alike (lilac) and the ones used once.
+alike (lilac) and the ones used once.
 
-- **Roll up** merges each set of names spelled alike into its most used
+Genres also count as alike when they are the same genre written another way: `Drum &
+Bass`, `Drum and Bass` and `DnB`, or `Psy-Trance` and `Psytrance`. openDJ
+knows these from a list of about 870 genres and the ways they are written,
+which comes with the app. A name that is a genre of its own, such as
+`Garage` beside `UK Garage`, is never taken for another. Each name a roll-up
+would change shows the spelling it would get.
+
+- **Roll up** merges each set of names that are alike into its most used
   spelling, in one go.
 - Or tick names that mean the same, type the name to keep (the most used
   one is filled in) and **Merge**.

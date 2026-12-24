@@ -327,7 +327,7 @@ export component HealthPanel inherits Rectangle {
                 clicked => { HealthUi.tidy-lists(); }
             }
             if CleanupUi.genre-count > 0: HealthFooterLine {
-                text: CleanupUi.alike > 0 ? @tr("{} genres, {} spelled like another.", CleanupUi.genre-count, CleanupUi.alike) : @tr("{} genres.", CleanupUi.genre-count);
+                text: CleanupUi.alike > 0 ? @tr("{} genres, {} like another.", CleanupUi.genre-count, CleanupUi.alike) : @tr("{} genres.", CleanupUi.genre-count);
                 action: "Tags…";
                 primary: CleanupUi.alike > 0;
                 clicked => { CleanupUi.open-genres(); }
@@ -442,7 +442,7 @@ export component GenrePanel inherits Rectangle {
             spacing: 2px;
             Text { text: @tr("Tags"); color: Theme.text; font-size: 18px; font-weight: 700; }
             Text {
-                text: HealthUi.status != "" ? HealthUi.status : @tr("How your genres and tag groups are used. Pick one, then tick names that mean the same and merge them, or roll up the ones spelled alike. Genres are written to the files' tags too.");
+                text: HealthUi.status != "" ? HealthUi.status : @tr("How your genres and tag groups are used. Pick one, then roll up the names that are alike (the same but for spelling, or the same genre written another way): each shows the spelling it would get. Or tick any names and merge them. Genres are written to the files' tags too.");
                 color: HealthUi.status != "" ? Theme.lilac-text : Theme.text-dim;
                 font-size: 12px;
                 wrap: word-wrap;
@@ -472,7 +472,7 @@ export component GenrePanel inherits Rectangle {
                     HealthMeter { percent: g.percent; }
                     Text { text: g.top == "" ? @tr("No tracks have one yet.") : g.top; color: Theme.text-dim; font-size: 11px; overflow: elide; }
                     Text {
-                        text: @tr("{} names", g.names) + (g.twins > 0 ? " · " + @tr("{} spelled like another", g.twins) : "") + (g.once > 0 ? " · " + @tr("{} used once", g.once) : "");
+                        text: @tr("{} names", g.names) + (g.twins > 0 ? " · " + @tr("{} like another", g.twins) : "") + (g.once > 0 ? " · " + @tr("{} used once", g.once) : "");
                         color: g.twins > 0 ? Theme.lilac-text : Theme.text-dim;
                         font-size: 11px;
                         overflow: elide;
@@ -489,7 +489,7 @@ export component GenrePanel inherits Rectangle {
             height: 30px;
             spacing: 16px;
             Text { text: @tr("Show"); color: Theme.text-dim; font-size: 12px; vertical-alignment: center; }
-            for title[i] in [@tr("All"), @tr("Spelled alike"), @tr("Used once")]: Rectangle {
+            for title[i] in [@tr("All"), @tr("Alike"), @tr("Used once")]: Rectangle {
                 width: tab.preferred-width;
                 tab := Text {
                     text: title + "  " + (i < CleanupUi.tag-counts.length ? CleanupUi.tag-counts[i] : 0);
@@ -553,7 +553,8 @@ export component GenrePanel inherits Rectangle {
                     padding-right: 10px;
                     spacing: 12px;
                     VerticalLayout { alignment: center; Tick { on: g.picked; } }
-                    Text { horizontal-stretch: 1; text: g.name; color: g.alike ? Theme.lilac-text : Theme.text; font-size: 13px; vertical-alignment: center; overflow: elide; }
+                    Text { text: g.name; color: g.alike ? Theme.lilac-text : Theme.text; font-size: 13px; vertical-alignment: center; overflow: elide; }
+                    Text { horizontal-stretch: 1; text: g.into == "" ? "" : "→ " + g.into; color: Theme.text-dim; font-size: 12px; vertical-alignment: center; overflow: elide; }
                     Text { width: 60px; text: g.count; color: Theme.text-dim; font-size: 12px; horizontal-alignment: right; vertical-alignment: center; }
                 }
                 TouchArea {

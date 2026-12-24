@@ -985,8 +985,10 @@ export struct GenreRow {
     name: string,
     count: int,
     picked: bool,
-    // Spelled like another genre but for case, spaces or punctuation.
+    // Spelled like another name, or meaning the same genre.
     alike: bool,
+    // The spelling a roll-up would give it; empty when it keeps its own.
+    into: string,
 }
 
 // A card on Library Health's Tags page: the genres, or one tag group.
