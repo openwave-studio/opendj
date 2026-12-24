@@ -314,6 +314,11 @@ pub(crate) struct DeckControls {
     /// Clicks on each beat of the grid, louder on bar 1 (openDJ's own), to
     /// check the grid by ear.
     pub(crate) metronome: ControlHandle,
+    /// How loud the metronome clicks: 0 silent, 0.5 as it always was, 1
+    /// twice that.
+    pub(crate) metronome_level: ControlHandle,
+    /// The metronome clicks only on bar 1, not on every beat.
+    pub(crate) metronome_bars: ControlHandle,
     /// The deck's grid edit mode (openDJ's own): while on, the scrolling
     /// waveform draws the grid louder and dragging it moves the grid. Turns
     /// off when a new track loads.
@@ -630,6 +635,8 @@ impl DeckControls {
             bpmlock: reg.toggle(g, "bpmlock"),
             beats_mode: reg.create(g, "beats_mode", 0.0, 0.0, 2.0, Behavior::Free),
             metronome: reg.toggle(g, "metronome"),
+            metronome_level: reg.create(g, "metronome_level", 0.5, 0.0, 1.0, Behavior::Linear),
+            metronome_bars: reg.toggle(g, "metronome_bars"),
             beats_edit: reg.toggle(g, "beats_edit"),
             live_input: reg.create(
                 g,

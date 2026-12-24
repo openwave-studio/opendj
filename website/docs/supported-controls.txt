@@ -528,6 +528,8 @@
 [Channel1],memory_prev
 [Channel1],memory_set
 [Channel1],metronome
+[Channel1],metronome_bars
+[Channel1],metronome_level
 [Channel1],mute
 [Channel1],orientation
 [Channel1],pad_panel
@@ -953,6 +955,8 @@
 [Channel2],memory_prev
 [Channel2],memory_set
 [Channel2],metronome
+[Channel2],metronome_bars
+[Channel2],metronome_level
 [Channel2],mute
 [Channel2],orientation
 [Channel2],pad_panel
@@ -1378,6 +1382,8 @@
 [Channel3],memory_prev
 [Channel3],memory_set
 [Channel3],metronome
+[Channel3],metronome_bars
+[Channel3],metronome_level
 [Channel3],mute
 [Channel3],orientation
 [Channel3],pad_panel
@@ -1803,6 +1809,8 @@
 [Channel4],memory_prev
 [Channel4],memory_set
 [Channel4],metronome
+[Channel4],metronome_bars
+[Channel4],metronome_level
 [Channel4],mute
 [Channel4],orientation
 [Channel4],pad_panel

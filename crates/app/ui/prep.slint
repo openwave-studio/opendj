@@ -62,7 +62,7 @@ component PrepGrid inherits Rectangle {
     in property <string> group;
     in property <DeckInfo> info;
     background: Theme.pill;
-    GridEditorSide { group: group; info: info; }
+    GridEditorSide { group: group; info: info; click: true; }
 }
 
 // Play and CUE, beat jumps of 4 to 32 beats and a loop, with a thin level
