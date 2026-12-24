@@ -55,15 +55,10 @@ jobs:
               - "!**/*.md"
             waveform:
               - "crates/waveform/**"
+            # One pattern: with predicate-quantifier every, a file must
+            # match all of a filter's patterns.
             grids:
-              - "crates/beat-bench/**"
-              - "crates/engine/src/analysis.rs"
-              - "crates/engine/src/barphase.rs"
-              - "crates/engine/src/beatphase.rs"
-              - "crates/engine/src/beats.rs"
-              - "crates/engine/src/beatthis.rs"
-              - "crates/engine/src/decode.rs"
-              - "crates/engine/src/gridfit.rs"
+              - "crates/{beat-bench/**,engine/src/{analysis,barphase,beatphase,beats,beatthis,decode,gridfit}.rs}"
 
   test:
     needs: changes
