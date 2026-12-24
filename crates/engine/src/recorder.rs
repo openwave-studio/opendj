@@ -843,9 +843,18 @@ pub enum Depth {
     Int16,
     #[default]
     Int24,
-    /// 32-bit float (WAV only): the mix as it is, peaks over full scale
-    /// included.
+    /// 32-bit float (WAV only): no rounding at all, and what is over
+    /// full scale is kept as it is.
     Float32,
+}
+
+/// Whether a file of `frames` stereo frames fits in this format (a WAV
+/// file stops near 4 GB).
+pub fn holds(format: RecordFormat, depth: Depth, frames: u64) -> bool {
+    match format {
+        RecordFormat::Wav => frames * 2 * depth.bits().map_or(4, |b| b as u64 / 8) <= WAV_LIMIT,
+        _ => true,
+    }
 }
 
 impl Depth {
@@ -924,9 +933,13 @@ struct Dither {
 
 impl Dither {
     fn new(bits: u16) -> Dither {
+        // Every file gets its own noise: the same noise in each stem
+        // would add up when the stems are mixed again.
+        static FILES: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+        let n = FILES.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
         Dither {
             step: 1.0 / ((1i32 << (bits - 1)) - 1) as f32,
-            state: 0x9E37_79B9,
+            state: (0x9E37_79B9 ^ n.wrapping_mul(0x85EB_CA6B)).max(1),
         }
     }
 
@@ -2045,5 +2058,18 @@ mod tests {
         // And the noise has no offset.
         let mean: f64 = out.iter().map(|&v| v as f64).sum::<f64>() / out.len() as f64;
         assert!(mean.abs() < 0.02, "{mean}");
+    }
+
+    #[test]
+    fn two_files_get_different_dither() {
+        let mut a = Dither::new(16);
+        let mut b = Dither::new(16);
+        let (mut x, mut y) = (vec![0.0f32; 64], vec![0.0f32; 64]);
+        a.add(&mut x);
+        b.add(&mut y);
+        assert_ne!(x, y);
+        assert!(holds(RecordFormat::Wav, Depth::Int24, 48_000 * 3600 * 3));
+        assert!(!holds(RecordFormat::Wav, Depth::Float32, 48_000 * 3600 * 3));
+        assert!(holds(RecordFormat::Flac, Depth::Int24, 48_000 * 3600 * 9));
     }
 }

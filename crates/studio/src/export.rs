@@ -190,6 +190,8 @@ pub fn start(
     done: impl FnOnce(String) + Send + 'static,
 ) {
     std::thread::spawn(move || {
+        // Stems are a render per track: the window and its sound go first.
+        opendj_engine::background::lower_priority();
         let name = path
             .file_name()
             .map(|n| n.to_string_lossy().into_owned())
@@ -202,7 +204,7 @@ pub fn start(
             Ok(x) => {
                 let what = match (options.what, x.stems.len()) {
                     (What::Mix, _) => name.clone(),
-                    (What::Stems, n) => format!("{n} stem{} of {name}", plural(n)),
+                    (What::Stems, n) => format!("{n} stem{}", plural(n)),
                     (What::Both, n) => format!("{name} and {n} stem{}", plural(n)),
                 };
                 let mut text = format!(
@@ -305,8 +307,9 @@ pub fn stem_path(path: &Path, index: usize, track: &str) -> std::path::PathBuf {
 /// it goes. The mix goes to `path` with its chapters beside it; stems go
 /// beside it too (see [`stem_path`]), each one track soloed through its
 /// own devices, sends and automation, from bar 1 and as long as the mix.
-/// Stems are written as mixed: a loudness target is the mix's alone, so
-/// the stems still add up to the song.
+/// Stems are written as mixed: a loudness target is the mix's alone.
+/// They add up to the mix while the mix stays under the Main output's
+/// soft clip (each stem passes it alone).
 pub fn export(
     job: Job,
     options: Options,
@@ -322,6 +325,13 @@ pub fn export(
         _ => stem_tracks(&job.tracks),
     };
     let mix = options.what != What::Stems;
+    // Too long for the format: say so before hours of rendering.
+    let frames = ((job.timeline.seconds_at(end, job.tempo) + TAIL_SECONDS) * RATE) as u64;
+    if !opendj_engine::recorder::holds(options.format.file, options.format.depth, frames) {
+        return Err(
+            "the set is too long for one WAV file in this format: pick FLAC or fewer bits".into(),
+        );
+    }
     // Each render's share of the progress (a loudness target renders the
     // mix twice, which `one` counts as one).
     let parts = (stems.len() + usize::from(mix)).max(1) as f64;
@@ -348,6 +358,14 @@ pub fn export(
         let to = stem_path(path, i, &job.tracks[i].name);
         let x = one(&stem, options.format, &to, end, false, &|x| {
             progress((done + x) / parts)
+        })
+        .map_err(|e| {
+            // What was finished stays on disk: say so.
+            let n = exported.stems.len() + usize::from(mix);
+            match n {
+                0 => e,
+                n => format!("{e} ({n} file{} written before that stay)", plural(n)),
+            }
         })?;
         done += 1.0;
         if !mix {

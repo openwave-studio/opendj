@@ -128,9 +128,8 @@ The same question asks what to write and in which format:
   (`My Set - 01 Drums.wav`). Every stem starts where the mix starts and
   is as long as the mix, so they line up when you drop them into another
   app. A stem holds what its track adds to the mix, with its devices,
-  fader and the Main fader, and what it sends to reverbs and delays; it
-  is written as mixed, so a loudness target changes the mix file only.
-  Muted tracks get no stem.
+  fader and the Main fader; it is written as mixed, so a loudness
+  target changes the mix file only. Muted tracks get no stem.
 - **WAV 16**, **WAV 24**, **WAV 32 float** or **FLAC 16**, **FLAC 24**.
   FLAC is smaller and loses nothing. 32-bit float keeps peaks over full
   scale, for more work in another app.
