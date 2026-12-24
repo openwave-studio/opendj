@@ -11,8 +11,8 @@
 
 ## 2. Export options
 
-- [ ] 2.1 File writers: WAV 16-bit, 24-bit and 32-bit float, FLAC 16 and 24-bit; triangular dither for 16 and 24-bit
-- [ ] 2.2 Stems: each track that sounds rendered on its own with its devices, sends and automation, the same length as the mix, named after the track
-- [ ] 2.3 Export Audio's question: Mix, Stems or both; format; dither. `--export-audio` takes the same choices
-- [ ] 2.4 User guide: exporting stems and formats
+- [x] 2.1 File writers: WAV 16-bit, 24-bit and 32-bit float, FLAC 16 and 24-bit; triangular dither for 16 and 24-bit
+- [x] 2.2 Stems: each track that sounds rendered on its own with its devices, sends and automation, the same length as the mix, named after the track
+- [x] 2.3 Export Audio's question: Mix, Stems or both; format; dither. `--export-audio` takes the same choices
+- [x] 2.4 User guide: exporting stems and formats
 - [ ] 2.5 Listen on macOS: the stems summed against the mix, a 16-bit file's fade-out with and without dither
