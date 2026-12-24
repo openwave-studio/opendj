@@ -8407,6 +8407,7 @@ dependencies = [
  "mi-plaits-dsp",
  "midir",
  "nam-rs",
+ "num_cpus",
  "opendj-control",
  "opendj-plugin-host",
  "opendj-separation",

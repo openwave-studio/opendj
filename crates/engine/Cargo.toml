@@ -38,6 +38,8 @@ beat-this = { version = "1.1", default-features = false }
 # Beat This!'s thread pool, to put its threads at low priority.
 rten = { version = "0.24", default-features = false }
 rayon = "1"
+# Physical cores, to size that pool.
+num_cpus = "1"
 # The Groove Box's Analog and Synthetic kits: Mutable Instruments Plaits'
 # drum models (MIT). Not on crates.io, so pinned to a commit.
 mi-plaits-dsp = { git = "https://github.com/sourcebox/mi-plaits-dsp-rs", rev = "effe9864bb67d23aaf5724722ac1ce165d4e7c9f" }
