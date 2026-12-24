@@ -2,6 +2,7 @@
 //! timecode input, the record, and how the record drives the deck.
 
 use opendj_engine::AudioEngine;
+use opendj_i18n::{tr, tr_str};
 
 use super::*;
 use crate::vinyl;
@@ -23,9 +24,11 @@ pub(super) fn boost_gain(db: f64) -> f64 {
 /// What `vinylcontrol_status` says, for the row under the settings.
 fn status_text(status: f64) -> &'static str {
     match status.round() as i32 {
-        1 => "Reading timecode.",
-        2 => "Speed only: no position read yet, or the needle is near the record's end.",
-        3 => "No signal: the needle is up, or the input is too quiet (try Phono or a boost).",
+        1 => tr_str!("Reading timecode."),
+        2 => tr_str!("Speed only: no position read yet, or the needle is near the record's end."),
+        3 => tr_str!(
+            "No signal: the needle is up, or the input is too quiet (try Phono or a boost)."
+        ),
         _ => "Off.",
     }
 }
@@ -50,7 +53,7 @@ impl Prefs {
             .inputs
             .iter()
             .find(|r| r.role == InputRole::VINYLS[deck]);
-        let mut shown = vec!["None".to_string()];
+        let mut shown = vec![tr!("None")];
         let mut picks = vec![(String::new(), 0)];
         for d in input_devices().iter().filter(|d| d.channels >= 2) {
             for first in (0..d.channels - 1).step_by(2) {
@@ -67,12 +70,13 @@ impl Prefs {
                 Some(i) => i,
                 None => {
                     let name = if r.device.is_empty() {
-                        "System default"
+                        tr_str!("System default")
                     } else {
                         &r.device
                     };
-                    shown.push(format!(
-                        "{name} · {} (not connected)",
+                    shown.push(tr!(
+                        "{} · {} (not connected)",
+                        name,
                         channel_names(r.channel, 2)
                     ));
                     picks.push((r.device.clone(), r.channel));
@@ -190,7 +194,7 @@ impl Prefs {
                         .iter()
                         .map(|&s| {
                             if s == 0.0 {
-                                "None".to_string()
+                                tr!("None")
                             } else {
                                 format!("{s:.0} s")
                             }
@@ -230,7 +234,7 @@ impl Prefs {
                         .iter()
                         .map(|&db| {
                             if db == 0.0 {
-                                "None".to_string()
+                                tr!("None")
                             } else {
                                 format!("+{db:.0} dB")
                             }
@@ -370,14 +374,15 @@ impl Prefs {
             v.enabled = true;
             vinyl::save(deck, &v);
             if let Err(e) = (self.inputs.vinyl)(deck) {
-                problems.push(format!("Deck {}: {e}.", deck + 1));
+                problems.push(tr!("Deck {}: {}.", deck + 1, e));
             }
         }
         let decks = preset.firsts.len();
-        self.vinyl_note = format!(
-            "Decks 1-{decks} set up for the {}. {} {}",
+        self.vinyl_note = tr!(
+            "Decks 1-{} set up for the {}. {} {}",
+            decks,
             preset.name,
-            preset.hint,
+            opendj_i18n::translate(preset.hint),
             problems.join(" ")
         )
         .trim_end()

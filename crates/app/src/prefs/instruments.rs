@@ -5,6 +5,7 @@
 
 use super::*;
 use crate::hardware_synths::{self, Change};
+use opendj_i18n::tr;
 
 /// Input gain steps offered, in dB (the deck's knob goes to +18).
 const GAINS_DB: [f64; 7] = [0.0, 3.0, 6.0, 9.0, 12.0, 15.0, 18.0];

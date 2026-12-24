@@ -2,6 +2,7 @@
 //! rows, and refreshing the shown page.
 
 use super::*;
+use opendj_i18n::tr;
 
 impl Prefs {
     /// A page was opened or the search changed.
@@ -603,7 +604,7 @@ impl Prefs {
                             settings::flag("phase_meter", false),
                         ),
                         PrefItem {
-                            choices: strings(&crate::track_end::LABELS),
+                            choices: choices(&crate::track_end::LABELS),
                             chosen: crate::track_end::chosen() as i32,
                             ..item(
                                 crate::track_end::KEY,
@@ -614,7 +615,7 @@ impl Prefs {
                             )
                         },
                         PrefItem {
-                            choices: strings(&crate::track_end::STYLE_LABELS),
+                            choices: choices(&crate::track_end::STYLE_LABELS),
                             chosen: crate::track_end::style() as i32,
                             ..item(
                                 crate::track_end::STYLE_KEY,
@@ -753,7 +754,9 @@ impl Prefs {
                     {
                         use crate::wave_quality as wq;
                         items.push(PrefItem {
-                            choices: strings(&wq::LABELS),
+                            choices: strings(
+                                &wq::LABELS.map(|l| opendj_i18n::translate_here("quality", l)),
+                            ),
                             chosen: wq::choice() as i32,
                             ..item(
                                 wq::KEY,
@@ -785,7 +788,7 @@ impl Prefs {
                     ));
                     if on {
                         items.push(PrefItem {
-                            choices: strings(&wl::PHRASE_LABELS),
+                            choices: choices(&wl::PHRASE_LABELS),
                             chosen: wl::phrase_label() as i32,
                             ..item(
                                 wl::PHRASE_LABELS_KEY,
@@ -800,7 +803,10 @@ impl Prefs {
                 }
                 if shows(THEME_TAB) {
                     items.extend([PrefItem {
-                        choices: strings(&crate::appearance::LABELS),
+                        choices: strings(
+                            &crate::appearance::LABELS
+                                .map(|l| opendj_i18n::translate_here("theme", l)),
+                        ),
                         chosen: crate::appearance::mode() as i32,
                         ..item(
                             crate::appearance::KEY,
@@ -876,7 +882,7 @@ impl Prefs {
                 }
                 if shows(2) {
                     items.extend([PrefItem {
-                        choices: strings(&crate::appearance::BUTTON_LABELS),
+                        choices: choices(&crate::appearance::BUTTON_LABELS),
                         chosen: crate::appearance::buttons() as i32,
                         ..item(
                             crate::appearance::BUTTONS_KEY,
@@ -891,7 +897,7 @@ impl Prefs {
                 }
                 if shows(3) {
                     items.extend([PrefItem {
-                        choices: strings(&crate::list_text::LABELS),
+                        choices: choices(&crate::list_text::LABELS),
                         chosen: crate::list_text::size() as i32,
                         ..item(
                             crate::list_text::KEY,
@@ -929,7 +935,7 @@ impl Prefs {
                             )
                         },
                         PrefItem {
-                            choices: strings(&crate::waves::STYLES),
+                            choices: choices(&crate::waves::STYLES),
                             chosen: crate::waves::style() as i32,
                             ..item(
                                 crate::waves::STYLE_KEY,

@@ -75,6 +75,7 @@ msgid "not working"
 msgstr "no funciona"
 
 #: crates/app/ui/controller_editor.slint
+#: crates/app/src/controller_editor.rs
 msgid "Does nothing"
 msgstr "No hace nada"
 
@@ -528,6 +529,7 @@ msgid "Half time"
 msgstr "Mitad de tempo"
 
 #: crates/app/ui/deck_groove.slint
+#: crates/app/src/list_text.rs
 msgid "Normal"
 msgstr "Normal"
 
@@ -1025,6 +1027,7 @@ msgid "○ No MIDI"
 msgstr "○ Sin MIDI"
 
 #: crates/app/ui/deck_instrument.slint
+#: crates/app/src/session.rs
 msgid "No input"
 msgstr "Sin entrada"
 
@@ -2424,6 +2427,9 @@ msgstr "Desmarca un cambio para dejarlo como está. Aplicar escribe los marcados
 #: crates/app/ui/preferences.slint
 #: crates/app/ui/remix.slint
 #: crates/app/ui/skins.slint
+#: crates/app/src/main.rs
+#: crates/app/src/prefs/audio.rs
+#: crates/app/src/prefs/vinyl.rs
 msgid "None"
 msgstr "Ninguno"
 
@@ -3110,6 +3116,7 @@ msgstr "Más fuentes…"
 
 #: crates/app/ui/library_side.slint
 #: crates/app/ui/remix.slint
+#: crates/app/src/track_end.rs
 msgid "Time"
 msgstr "Tiempo"
 
@@ -3177,6 +3184,7 @@ msgstr "Sugerencias"
 #: crates/app/ui/library_side.slint
 #: crates/app/ui/sources.slint
 #: crates/app/src/browser/columns.rs
+#: crates/app/src/wave_look.rs
 msgid "Length"
 msgstr "Duración"
 
@@ -3426,6 +3434,7 @@ msgid "TRACKS"
 msgstr "PISTAS"
 
 #: crates/app/ui/library_tracks.slint
+#: crates/app/src/sources.rs
 msgid "Nothing found."
 msgstr "No se encontró nada."
 
@@ -3817,6 +3826,7 @@ msgid "Crates"
 msgstr "Crates"
 
 #: crates/app/ui/library_tree.slint
+#: crates/app/src/lastfm.rs
 msgid "Signed in as {}"
 msgstr "Sesión iniciada como {}"
 
@@ -3916,6 +3926,7 @@ msgstr "Karaoke"
 #: crates/app/ui/mini.slint
 #: crates/app/ui/nowplaying.slint
 #: crates/app/ui/player.slint
+#: crates/app/src/mini_player.rs
 msgid "Nothing playing"
 msgstr "No suena nada"
 
@@ -4054,10 +4065,14 @@ msgid "Soon"
 msgstr "Pronto"
 
 #: crates/app/ui/main_bars.slint
+#: crates/app/src/appearance.rs
+#: crates/app/src/skins.rs
 msgid "Dark"
 msgstr "Oscuro"
 
 #: crates/app/ui/main_bars.slint
+#: crates/app/src/appearance.rs
+#: crates/app/src/skins.rs
 msgctxt "theme"
 msgid "Light"
 msgstr "Claro"
@@ -4144,6 +4159,7 @@ msgid "Search mapped"
 msgstr "Buscar mapeados"
 
 #: crates/app/ui/mapcolumn.slint
+#: crates/app/src/map_mode.rs
 msgid "Plug in a controller to map its controls."
 msgstr "Conecta un controlador para mapear sus controles."
 
@@ -4156,6 +4172,7 @@ msgid "Click a row to see its options."
 msgstr "Haz clic en una fila para ver sus opciones."
 
 #: crates/app/ui/mapcolumn.slint
+#: crates/app/src/controller_editor.rs
 msgid "Reading the mapping…"
 msgstr "Leyendo el mapeo…"
 
@@ -4172,6 +4189,7 @@ msgid "Show Advanced"
 msgstr "Mostrar avanzado"
 
 #: crates/app/ui/mixer.slint
+#: crates/app/src/prefs/audio.rs
 msgid "Device default"
 msgstr "Predeterminado del dispositivo"
 
@@ -4206,6 +4224,7 @@ msgstr "Audífonos"
 
 #: crates/app/ui/mixer.slint
 #: crates/app/ui/session.slint
+#: crates/app/src/light_edit.rs
 msgid "Main"
 msgstr "Principal"
 
@@ -4527,6 +4546,7 @@ msgid "Search presets"
 msgstr "Buscar presets"
 
 #: crates/app/ui/preset_picker.slint
+#: crates/app/src/instruments.rs
 msgid "Nothing matches the search."
 msgstr "Nada coincide con la búsqueda."
 
@@ -4535,6 +4555,7 @@ msgid "No presets yet: SAVE makes one."
 msgstr "Aún no hay presets: SAVE crea uno."
 
 #: crates/app/ui/quit.slint
+#: crates/app/src/quit_prompt.rs
 msgid "Quit openDJ?"
 msgstr "¿Salir de openDJ?"
 
@@ -5024,10 +5045,12 @@ msgid "High contrast"
 msgstr "Alto contraste"
 
 #: crates/app/ui/skins.slint
+#: crates/app/src/skins.rs
 msgid "High contrast dark"
 msgstr "Alto contraste oscuro"
 
 #: crates/app/ui/skins.slint
+#: crates/app/src/skins.rs
 msgid "High contrast light"
 msgstr "Alto contraste claro"
 
@@ -5528,6 +5551,7 @@ msgid "Export to USB"
 msgstr "Exportar a USB"
 
 #: crates/app/ui/usb_export.slint
+#: crates/app/src/prefs/audio.rs
 #: crates/app/src/prefs/controllers.rs
 msgid "Refresh"
 msgstr "Actualizar"
@@ -5864,6 +5888,208 @@ msgstr "Ajustes…"
 #: crates/app/src/app_menu.rs
 msgid "Check for Updates Automatically"
 msgstr "Actualizar automáticamente"
+
+#: crates/app/src/appearance.rs
+#: crates/app/src/language.rs
+msgid "Match system"
+msgstr "Igual que el sistema"
+
+#: crates/app/src/appearance.rs
+msgid "Flat"
+msgstr "Plano"
+
+#: crates/app/src/appearance.rs
+msgid "Raised"
+msgstr "Con relieve"
+
+#: crates/app/src/apple_music.rs
+msgid "Enter your Team ID, MusicKit Key ID and the path to its .p8 file first."
+msgstr "Primero ingresa tu Team ID, el Key ID de MusicKit y la ruta a su archivo .p8."
+
+#: crates/app/src/apple_music.rs
+msgid "Couldn't read the key file {}: {}"
+msgstr "No se pudo leer el archivo de clave {}: {}"
+
+#: crates/app/src/apple_music.rs
+msgid "Signing in…"
+msgstr "Iniciando sesión…"
+
+#: crates/app/src/apple_music.rs
+msgid "Couldn't sign in again: {}"
+msgstr "No se pudo volver a iniciar sesión: {}"
+
+#: crates/app/src/apple_music.rs
+msgid "Not signed in"
+msgstr "Sin sesión iniciada"
+
+#: crates/app/src/apple_music.rs
+msgid "Couldn't refresh: {}"
+msgstr "No se pudo actualizar: {}"
+
+#: crates/app/src/apple_music.rs
+msgid "Only Spotify can be exported to."
+msgstr "Solo se puede exportar a Spotify."
+
+#: crates/app/src/apple_music.rs
+msgid "Couldn't listen on port {} for Apple Music's reply: {}"
+msgstr "No se pudo escuchar en el puerto {} la respuesta de Apple Music: {}"
+
+#: crates/app/src/audio_plugins.rs
+msgid "Looking for plugins…"
+msgstr "Buscando plugins…"
+
+#: crates/app/src/audio_plugins.rs
+msgid "Checking {} of {}: {}"
+msgstr "Revisando {} de {}: {}"
+
+#: crates/app/src/audio_plugins.rs
+msgid "Delay & Echo"
+msgstr "Delay y eco"
+
+#: crates/app/src/audio_plugins.rs
+msgid "Reverb"
+msgstr "Reverb"
+
+#: crates/app/src/audio_plugins.rs
+msgid "Filter & EQ"
+msgstr "Filtro y EQ"
+
+#: crates/app/src/audio_plugins.rs
+msgid "Modulation"
+msgstr "Modulación"
+
+#: crates/app/src/audio_plugins.rs
+msgid "Distortion"
+msgstr "Distorsión"
+
+#: crates/app/src/audio_plugins.rs
+msgid "Dynamics"
+msgstr "Dinámica"
+
+#: crates/app/src/audio_plugins.rs
+msgid "Rhythm"
+msgstr "Ritmo"
+
+#: crates/app/src/audio_plugins.rs
+msgid "Other"
+msgstr "Otros"
+
+#: crates/app/src/audio_plugins.rs
+msgid "Other makers"
+msgstr "Otros fabricantes"
+
+#: crates/app/src/audio_plugins.rs
+msgid "{} effect"
+msgid_plural "{} effects"
+msgstr[0] "{} efecto"
+msgstr[1] "{} efectos"
+
+#: crates/app/src/audio_plugins.rs
+msgid "{} instrument"
+msgid_plural "{} instruments"
+msgstr[0] "{} instrumento"
+msgstr[1] "{} instrumentos"
+
+#: crates/app/src/audio_plugins.rs
+msgid "No plugins found in these folders"
+msgstr "No se encontraron plugins en estas carpetas"
+
+#: crates/app/src/audio_plugins.rs
+#: crates/app/src/prefs.rs
+msgid "Found {}"
+msgstr "Se encontraron {}"
+
+#: crates/app/src/audio_plugins.rs
+msgid "Found {} and {}"
+msgstr "Se encontraron {} y {}"
+
+#: crates/app/src/audio_plugins.rs
+msgid "{1}; {0} file couldn't be read."
+msgid_plural "{1}; {0} files couldn't be read."
+msgstr[0] "{1}; no se pudo leer {0} archivo."
+msgstr[1] "{1}; no se pudieron leer {0} archivos."
+
+#: crates/app/src/audio_plugins.rs
+msgid "It took too long to answer."
+msgstr "Tardó demasiado en responder."
+
+#: crates/app/src/audio_plugins.rs
+msgid "It crashed while being looked at ({})."
+msgstr "Se cerró de forma inesperada al revisarlo ({})."
+
+#: crates/app/src/backup.rs
+msgid "the library"
+msgstr "la biblioteca"
+
+#: crates/app/src/backup.rs
+msgid "settings"
+msgstr "los ajustes"
+
+#: crates/app/src/backup.rs
+msgid "{} controller mapping"
+msgid_plural "{} controller mappings"
+msgstr[0] "{} mapeo de controlador"
+msgstr[1] "{} mapeos de controlador"
+
+#: crates/app/src/backup.rs
+msgid "nothing"
+msgstr "nada"
+
+#: crates/app/src/backup.rs
+msgid "{} and {}"
+msgstr "{} y {}"
+
+#: crates/app/src/backup.rs
+msgid "Couldn't copy the library: {}"
+msgstr "No se pudo copiar la biblioteca: {}"
+
+#: crates/app/src/backup.rs
+msgid "There is no settings folder."
+msgstr "No hay carpeta de ajustes."
+
+#: crates/app/src/backup.rs
+msgid "There is no backup folder."
+msgstr "No hay carpeta de respaldos."
+
+#: crates/app/src/backup.rs
+msgid "This isn't an openDJ backup: {}"
+msgstr "Esto no es un respaldo de openDJ: {}"
+
+#: crates/app/src/backup.rs
+msgid "Restored the backup. How things were before is saved in the backup folder."
+msgstr "Respaldo restaurado. El estado anterior quedó guardado en la carpeta de respaldos."
+
+#: crates/app/src/backup.rs
+msgid " It came from {}."
+msgstr " Venía de {}."
+
+#: crates/app/src/backup.rs
+msgid " Folders now on this computer: {}."
+msgstr " Carpetas que ahora están en este equipo: {}."
+
+#: crates/app/src/backup.rs
+msgid " Tracks still not found are in Library Health, Missing files."
+msgstr " Las pistas que aún no se encuentran están en Salud de la biblioteca, Archivos faltantes."
+
+#: crates/app/src/backup.rs
+msgid "The backup wasn't restored: couldn't save how things are now first ({})."
+msgstr "El respaldo no se restauró: no se pudo guardar antes el estado actual ({})."
+
+#: crates/app/src/backup.rs
+msgid "Part of the backup couldn't be restored: {}"
+msgstr "Parte del respaldo no se pudo restaurar: {}"
+
+#: crates/app/src/broadcast.rs
+msgid "Station {}"
+msgstr "Estación {}"
+
+#: crates/app/src/broadcast.rs
+msgid "Fill in the server first."
+msgstr "Primero completa el servidor."
+
+#: crates/app/src/broadcast.rs
+msgid "The upload fell behind"
+msgstr "La subida se quedó atrás"
 
 #: crates/app/src/browser/buy.rs
 msgid "There's no Downloads folder to watch."
@@ -7371,6 +7597,7 @@ msgid "Search {} for “{}”"
 msgstr "Buscar “{1}” en {0}"
 
 #: crates/app/src/browser/stream_play.rs
+#: crates/app/src/sources.rs
 msgid "Finding it…"
 msgstr "Buscándola…"
 
@@ -7660,13 +7887,382 @@ msgstr "Pistas largas"
 msgid "Album tags differ"
 msgstr "Etiquetas de álbum distintas"
 
-#: crates/app/src/language.rs
-msgid "Match system"
-msgstr "Igual que el sistema"
+#: crates/app/src/controller_audio.rs
+msgid "Play through the {}?"
+msgstr "¿Reproducir por {}?"
+
+#: crates/app/src/controller_editor.rs
+msgid "A function"
+msgstr "Una función"
+
+#: crates/app/src/controller_editor.rs
+msgid "An openDJscript line"
+msgstr "Una línea de openDJscript"
+
+#: crates/app/src/controller_editor.rs
+msgid "Shift: on while held"
+msgstr "Shift: activo al mantener"
+
+#: crates/app/src/controller_editor.rs
+msgid "Mode: on/off each press"
+msgstr "Modo: alterna al pulsar"
+
+#: crates/app/src/controller_editor.rs
+msgid "Export for Mixxx…"
+msgstr "Exportar para Mixxx…"
+
+#: crates/app/src/controller_editor.rs
+msgid "Controller mappings were not found."
+msgstr "No se encontraron los mapeos de controladores."
+
+#: crates/app/src/controller_editor.rs
+msgid "Original mapping"
+msgstr "Mapeo original"
+
+#: crates/app/src/controller_editor.rs
+msgid "Duplicate mapping"
+msgstr "Duplicar mapeo"
+
+#: crates/app/src/controller_editor.rs
+msgid "Rename mapping"
+msgstr "Renombrar mapeo"
+
+#: crates/app/src/controller_editor.rs
+msgid "The controller goes back to the original mapping. This can't be undone."
+msgstr "El controlador vuelve al mapeo original. Esto no se puede deshacer."
+
+#: crates/app/src/controller_editor.rs
+msgid "Choose a mapping from VirtualDJ, Traktor, rekordbox, djay Pro or openDJ"
+msgstr "Elige un mapeo de VirtualDJ, Traktor, rekordbox, djay Pro u openDJ"
+
+#: crates/app/src/controller_editor.rs
+msgid "Choose where to save the mapping"
+msgstr "Elige dónde guardar el mapeo"
+
+#: crates/app/src/controller_editor.rs
+msgid "Couldn't save the mapping: {}"
+msgstr "No se pudo guardar el mapeo: {}"
+
+#: crates/app/src/controller_editor.rs
+msgid "Couldn't import this mapping"
+msgstr "No se pudo importar este mapeo"
+
+#: crates/app/src/controller_editor.rs
+msgid ""
+"Greyed in {}:\n"
+"{}"
+msgstr ""
+"En gris en {}:\n"
+"{}"
+
+#: crates/app/src/controller_editor.rs
+msgid "Couldn't save {}: {}"
+msgstr "No se pudo guardar {}: {}"
+
+#: crates/app/src/controller_editor.rs
+msgid "The keys are a new keyboard shortcut set, {}, now in use; Settings › Controllers › Keyboard switches sets."
+msgstr "Las teclas son un nuevo conjunto de atajos de teclado, {}, que ya está en uso; en Ajustes › Controladores › Teclado se cambia de conjunto."
+
+#: crates/app/src/controller_editor.rs
+msgid ""
+"Keys left as they were:\n"
+"{}"
+msgstr ""
+"Teclas que quedaron como estaban:\n"
+"{}"
+
+#: crates/app/src/controller_editor.rs
+msgid "Imported {}"
+msgstr "Importado: {}"
+
+#: crates/app/src/controller_editor.rs
+msgid "Saved {}."
+msgstr "Guardado: {}."
+
+#: crates/app/src/controller_editor.rs
+msgid "Couldn't export"
+msgstr "No se pudo exportar"
+
+#: crates/app/src/controller_editor.rs
+msgid "Parts of this mapping's script failed: {}"
+msgstr "Partes del script de este mapeo fallaron: {}"
+
+#: crates/app/src/controller_editor.rs
+msgid "Can't read this mapping: {}"
+msgstr "No se puede leer este mapeo: {}"
+
+#: crates/app/src/controller_editor.rs
+msgid "Press a control on the {} to find it"
+msgstr "Presiona un control en {} para encontrarlo"
+
+#: crates/app/src/controller_editor.rs
+msgid "Plug in the {} to find a control by pressing it"
+msgstr "Conecta {} para encontrar un control al presionarlo"
+
+#: crates/app/src/deck_display.rs
+msgid "From VirtualDJ"
+msgstr "De VirtualDJ"
+
+#: crates/app/src/deck_display.rs
+msgid "From Mixxx"
+msgstr "De Mixxx"
+
+#: crates/app/src/deck_display.rs
+msgid "From {}"
+msgstr "De {}"
+
+#: crates/app/src/inbox.rs
+msgid "Off. Turn it on to import from {}."
+msgstr "Apagado. Actívalo para importar desde {}."
+
+#: crates/app/src/inbox.rs
+msgid "Watching {}"
+msgstr "Vigilando {}"
+
+#: crates/app/src/inbox.rs
+msgid "Watching {1} · {0} track imported"
+msgid_plural "Watching {1} · {0} tracks imported"
+msgstr[0] "Vigilando {1} · {0} pista importada"
+msgstr[1] "Vigilando {1} · {0} pistas importadas"
+
+#: crates/app/src/instrument_art.rs
+msgid "Choose an image"
+msgstr "Elige una imagen"
+
+#: crates/app/src/instruments.rs
+msgid "Built in"
+msgstr "Incluido"
+
+#: crates/app/src/instruments.rs
+msgid "Drum machine"
+msgstr "Caja de ritmos"
+
+#: crates/app/src/instruments.rs
+msgid "Remix effects"
+msgstr "Efectos de remix"
+
+#: crates/app/src/instruments.rs
+msgid "Amp and pedals"
+msgstr "Amplificador y pedales"
+
+#: crates/app/src/instruments.rs
+msgid "Hardware synth"
+msgstr "Sintetizador físico"
+
+#: crates/app/src/instruments.rs
+msgid "Not plugged in"
+msgstr "Sin conectar"
+
+#: crates/app/src/instruments.rs
+msgid "No input picked"
+msgstr "Ninguna entrada elegida"
+
+#: crates/app/src/instruments.rs
+msgid "No inputs picked"
+msgstr "Ninguna entrada elegida"
+
+#: crates/app/src/instruments.rs
+msgid "Audio effect"
+msgstr "Efecto de audio"
+
+#: crates/app/src/instruments.rs
+msgid "Rack preset"
+msgstr "Preset de rack"
+
+#: crates/app/src/instruments.rs
+msgid "Plugin preset"
+msgstr "Preset de plugin"
+
+#: crates/app/src/instruments.rs
+msgid "Nothing has every pick. Clear some filters."
+msgstr "Nada cumple todo lo elegido. Quita algunos filtros."
+
+#: crates/app/src/instruments.rs
+msgid "Nothing starred yet. Click ☆ on a row."
+msgstr "Aún no hay favoritos. Haz clic en ☆ en una fila."
+
+#: crates/app/src/instruments.rs
+msgid "Nothing played yet. What goes onto a deck shows here."
+msgstr "Aún no se ha tocado nada. Lo que pase por un deck aparece aquí."
+
+#: crates/app/src/instruments.rs
+msgid "No drum plugins yet. Tick them in Settings › Instruments & plugins…"
+msgstr "Aún no hay plugins de batería. Márcalos en Ajustes › Instrumentos y plugins…"
+
+#: crates/app/src/instruments.rs
+msgid "Ch {}"
+msgstr "Can. {}"
+
+#: crates/app/src/karaoke_look.rs
+msgid "Few"
+msgstr "Pocas"
+
+#: crates/app/src/karaoke_look.rs
+msgid "Many"
+msgstr "Muchas"
+
+#: crates/app/src/karaoke_look.rs
+msgid "Word by word"
+msgstr "Palabra por palabra"
+
+#: crates/app/src/karaoke_look.rs
+msgid "Whole line"
+msgstr "Línea completa"
 
 #: crates/app/src/language.rs
 msgid "{} (partial)"
 msgstr "{} (parcial)"
+
+#: crates/app/src/lastfm.rs
+msgid "Last.fm refused the request"
+msgstr "Last.fm rechazó la solicitud"
+
+#: crates/app/src/lastfm.rs
+msgid "Paste your API key and shared secret first."
+msgstr "Primero pega tu clave de API y tu secreto compartido."
+
+#: crates/app/src/lastfm.rs
+msgid "Last.fm: {}. Check the key and secret."
+msgstr "Last.fm: {}. Revisa la clave y el secreto."
+
+#: crates/app/src/lastfm.rs
+msgid "Can't reach Last.fm now."
+msgstr "No se puede conectar con Last.fm ahora."
+
+#: crates/app/src/lastfm.rs
+msgid "Last.fm didn't start the sign-in."
+msgstr "Last.fm no comenzó el inicio de sesión."
+
+#: crates/app/src/lastfm.rs
+msgid "Allow openDJ in the browser, then come back here."
+msgstr "Permite openDJ en el navegador y luego vuelve aquí."
+
+#: crates/app/src/lastfm.rs
+msgid "Last.fm didn't send a session."
+msgstr "Last.fm no envió una sesión."
+
+#: crates/app/src/lastfm.rs
+msgid "Last.fm: {}"
+msgstr "Last.fm: {}"
+
+#: crates/app/src/lastfm.rs
+msgid "Sign-in timed out. Press Sign in to try again."
+msgstr "El inicio de sesión tardó demasiado. Presiona Iniciar sesión para intentarlo de nuevo."
+
+#: crates/app/src/lastfm.rs
+msgid "Last.fm: {}. Sign in again."
+msgstr "Last.fm: {}. Inicia sesión de nuevo."
+
+#: crates/app/src/lastfm.rs
+msgid " · {} play sent"
+msgid_plural " · {} plays sent"
+msgstr[0] " · {} reproducción enviada"
+msgstr[1] " · {} reproducciones enviadas"
+
+#: crates/app/src/lastfm.rs
+msgid " · {} waiting to be sent"
+msgstr " · {} por enviar"
+
+#: crates/app/src/layouts.rs
+msgid "Two full decks with jogs, tempo faders and pads."
+msgstr "Dos decks completos con jogs, faders de tempo y pads."
+
+#: crates/app/src/layouts.rs
+msgid "Four deck strips around the mixer."
+msgstr "Cuatro decks en tiras alrededor del mixer."
+
+#: crates/app/src/layouts.rs
+msgid "Deck 1 alone, for getting tracks ready: grid, cues and a checklist."
+msgstr "Solo el deck 1, para preparar pistas: grid, cues y una lista de verificación."
+
+#: crates/app/src/layouts.rs
+msgid "Two light decks without jogs, with pads and loops in a bar under them."
+msgstr "Dos decks ligeros sin jogs, con pads y loops en una barra debajo."
+
+#: crates/app/src/layouts.rs
+msgid "Decks 1 and 2 in full around the mixer, slim decks 3 and 4 under them."
+msgstr "Los decks 1 y 2 completos alrededor del mixer, y los decks 3 y 4 compactos debajo."
+
+#: crates/app/src/layouts.rs
+msgid "Four equal decks in two rows, each with its own waveform."
+msgstr "Cuatro decks iguales en dos filas, cada uno con su propia forma de onda."
+
+#: crates/app/src/light_edit.rs
+#: crates/app/src/prefs/controllers.rs
+msgid "Deck 1"
+msgstr "Deck 1"
+
+#: crates/app/src/light_edit.rs
+#: crates/app/src/prefs/controllers.rs
+msgid "Deck 2"
+msgstr "Deck 2"
+
+#: crates/app/src/light_edit.rs
+#: crates/app/src/prefs/controllers.rs
+msgid "Deck 3"
+msgstr "Deck 3"
+
+#: crates/app/src/light_edit.rs
+#: crates/app/src/prefs/controllers.rs
+msgid "Deck 4"
+msgstr "Deck 4"
+
+#: crates/app/src/list_picker.rs
+msgid "All lists"
+msgstr "Todas las listas"
+
+#: crates/app/src/list_picker.rs
+msgid "Smart list"
+msgstr "Smart list"
+
+#: crates/app/src/list_text.rs
+msgid "Small"
+msgstr "Pequeño"
+
+#: crates/app/src/list_text.rs
+msgid "Large"
+msgstr "Grande"
+
+#: crates/app/src/list_text.rs
+msgid "Extra large"
+msgstr "Extra grande"
+
+#: crates/app/src/main.rs
+#: crates/app/src/mixer_picker.rs
+#: crates/app/src/prefs/audio.rs
+#: crates/app/src/prefs/vinyl.rs
+#: crates/app/src/prefs.rs
+msgid "System default"
+msgstr "Predeterminado del sistema"
+
+#: crates/app/src/main.rs
+#: crates/app/src/prefs/audio.rs
+msgid "{} (not connected)"
+msgstr "{} (sin conectar)"
+
+#: crates/app/src/map_mode.rs
+msgid "The {} has no mapping yet: the Mapping wizard makes one."
+msgstr "{} aún no tiene mapeo: el Asistente de mapeo crea uno."
+
+#: crates/app/src/map_mode.rs
+msgid "Click a control on screen, then move one on the {}."
+msgstr "Haz clic en un control en pantalla y luego mueve uno en {}."
+
+#: crates/app/src/map_mode.rs
+msgid "Now press or move a control on the {}."
+msgstr "Ahora presiona o mueve un control en {}."
+
+#: crates/app/src/map_mode.rs
+msgid "The {} has no mapping to add to yet."
+msgstr "{} aún no tiene un mapeo al que agregar."
+
+#: crates/app/src/map_mode.rs
+msgid "Starting the controller with the new mapping…"
+msgstr "Iniciando el controlador con el nuevo mapeo…"
+
+#: crates/app/src/map_mode.rs
+msgid "Couldn't make a mapping of your own."
+msgstr "No se pudo crear un mapeo propio."
 
 #: crates/app/src/midi_clock.rs
 msgid "Output {}"
@@ -7707,6 +8303,46 @@ msgstr "Seguir corriendo cuando los decks se detienen"
 #: crates/app/src/midi_clock.rs
 msgid "Off sends Stop to the gear."
 msgstr "Desactivado envía Stop al equipo."
+
+#: crates/app/src/mixcloud_upload.rs
+msgid "Couldn't open the browser. Go to {}"
+msgstr "No se pudo abrir el navegador. Ve a {}"
+
+#: crates/app/src/mixcloud_upload.rs
+msgid "This sign-in link is out of date. Try again from openDJ."
+msgstr "Este enlace de inicio de sesión ya no sirve. Inténtalo de nuevo desde openDJ."
+
+#: crates/app/src/mixcloud_upload.rs
+msgid "Signed in to Mixcloud. You can close this tab and go back to openDJ."
+msgstr "Sesión iniciada en Mixcloud. Puedes cerrar esta pestaña y volver a openDJ."
+
+#: crates/app/src/mixcloud_upload.rs
+msgid "Mixcloud sign-in didn't finish. You can close this tab."
+msgstr "El inicio de sesión en Mixcloud no terminó. Puedes cerrar esta pestaña."
+
+#: crates/app/src/mixcloud_upload.rs
+msgid "Mixcloud sign-in was cancelled."
+msgstr "Se canceló el inicio de sesión en Mixcloud."
+
+#: crates/app/src/mixcloud_upload.rs
+msgid "Mixcloud sign-in failed: {}"
+msgstr "Falló el inicio de sesión en Mixcloud: {}"
+
+#: crates/app/src/mixcloud_upload.rs
+msgid "Mixcloud sign-in timed out."
+msgstr "El inicio de sesión en Mixcloud tardó demasiado."
+
+#: crates/app/src/mixcloud_upload.rs
+msgid "Mixcloud answered {}"
+msgstr "Mixcloud respondió {}"
+
+#: crates/app/src/mixer_picker.rs
+msgid "No input device"
+msgstr "Sin dispositivo de entrada"
+
+#: crates/app/src/prefs/analysis_cache.rs
+msgid "The analysis task did not finish."
+msgstr "La tarea de análisis no terminó."
 
 #: crates/app/src/prefs/analysis_cache.rs
 msgid "Fast loading"
@@ -7817,6 +8453,8 @@ msgstr "Micrófono"
 #: crates/app/src/prefs/audio.rs
 #: crates/app/src/prefs/pages.rs
 #: crates/app/src/prefs/vinyl.rs
+#: crates/app/src/track_end.rs
+#: crates/app/src/wave_look.rs
 msgid "Off"
 msgstr "Desactivado"
 
@@ -7841,6 +8479,30 @@ msgid "How far the music goes down under the mic."
 msgstr "Cuánto baja la música bajo el micrófono."
 
 #: crates/app/src/prefs/audio.rs
+msgid "Runs at {} kHz now; {} kHz from the next start, if the device plays it."
+msgstr "Ahora funciona a {} kHz; a {} kHz desde el próximo inicio, si el dispositivo lo admite."
+
+#: crates/app/src/prefs/audio.rs
+msgid "Runs at {} kHz now. A change applies the next time openDJ starts."
+msgstr "Ahora funciona a {} kHz. Un cambio se aplica la próxima vez que inicie openDJ."
+
+#: crates/app/src/prefs/audio.rs
+msgid "{} · mono"
+msgstr "{} · mono"
+
+#: crates/app/src/prefs/audio.rs
+msgid "Microphone"
+msgstr "Micrófono"
+
+#: crates/app/src/prefs/audio.rs
+msgid "Auxiliary"
+msgstr "Auxiliar"
+
+#: crates/app/src/prefs/audio.rs
+msgid "Auxiliary {}"
+msgstr "Auxiliar {}"
+
+#: crates/app/src/prefs/audio.rs
 msgid "Buffer size"
 msgstr "Tamaño del búfer"
 
@@ -7849,8 +8511,50 @@ msgid "Smaller reacts faster to the controls; larger is safer from dropouts on a
 msgstr "Más pequeño responde más rápido a los controles; más grande protege mejor de cortes en un equipo ocupado. {}"
 
 #: crates/app/src/prefs/audio.rs
+msgid "Looking for audio devices…"
+msgstr "Buscando dispositivos de audio…"
+
+#: crates/app/src/prefs/audio.rs
+msgid "Refresh anyway"
+msgstr "Actualizar igual"
+
+#: crates/app/src/prefs/audio.rs
+msgid "A deck is playing, and loading ASIO drivers can stop the sound. Press again."
+msgstr "Hay un deck sonando, y cargar los controladores ASIO puede cortar el sonido. Presiona de nuevo."
+
+#: crates/app/src/prefs/audio.rs
+msgid "Finds devices plugged in later. Loading ASIO drivers can stop the sound."
+msgstr "Encuentra dispositivos conectados después. Cargar los controladores ASIO puede cortar el sonido."
+
+#: crates/app/src/prefs/audio.rs
+msgid "Finds devices plugged in after openDJ started."
+msgstr "Encuentra dispositivos conectados después de iniciar openDJ."
+
+#: crates/app/src/prefs/audio.rs
 msgid "Refresh devices"
 msgstr "Actualizar dispositivos"
+
+#: crates/app/src/prefs/audio.rs
+msgid "Audio load {}% now, {}% at most; no dropouts."
+msgstr "Carga de audio: {}% ahora, {}% como máximo; sin cortes."
+
+#: crates/app/src/prefs/audio.rs
+msgid "Audio load {1}% now, {2}% at most; {0} dropout."
+msgid_plural "Audio load {1}% now, {2}% at most; {0} dropouts."
+msgstr[0] "Carga de audio: {1}% ahora, {2}% como máximo; {0} corte."
+msgstr[1] "Carga de audio: {1}% ahora, {2}% como máximo; {0} cortes."
+
+#: crates/app/src/prefs/backups.rs
+msgid "Last backup today at {}"
+msgstr "Último respaldo hoy a las {}"
+
+#: crates/app/src/prefs/backups.rs
+msgid "Last backup {}"
+msgstr "Último respaldo: {}"
+
+#: crates/app/src/prefs/backups.rs
+msgid "Backing up…"
+msgstr "Respaldando…"
 
 #: crates/app/src/prefs/backups.rs
 msgid "Backups"
@@ -8141,6 +8845,38 @@ msgid "Controller mappings were not found, so MIDI controllers are off."
 msgstr "No se encontraron los mapeos de controladores, así que los controladores MIDI están desactivados."
 
 #: crates/app/src/prefs/controllers.rs
+msgid "Automatic · {}"
+msgstr "Automático · {}"
+
+#: crates/app/src/prefs/controllers.rs
+msgid "Automatic · none found"
+msgstr "Automático · ninguno"
+
+#: crates/app/src/prefs/controllers.rs
+msgid "Play instruments"
+msgstr "Tocar instrumentos"
+
+#: crates/app/src/prefs/controllers.rs
+msgid "Community mappings…"
+msgstr "Mapeos de la comunidad…"
+
+#: crates/app/src/prefs/controllers.rs
+msgid "Auto · Follow"
+msgstr "Auto · Seguir"
+
+#: crates/app/src/prefs/controllers.rs
+msgid "Auto · Mapped"
+msgstr "Auto · Mapeado"
+
+#: crates/app/src/prefs/controllers.rs
+msgid "As mapped"
+msgstr "Según el mapeo"
+
+#: crates/app/src/prefs/controllers.rs
+msgid "Follow instrument"
+msgstr "Seguir al instrumento"
+
+#: crates/app/src/prefs/controllers.rs
 msgid "On"
 msgstr "Activado"
 
@@ -8150,6 +8886,7 @@ msgstr "Desactivado, openDJ deja de escucharlo."
 
 #: crates/app/src/prefs/controllers.rs
 #: crates/app/src/prefs/vinyl.rs
+#: crates/app/src/track_end.rs
 msgid "Deck"
 msgstr "Deck"
 
@@ -8204,6 +8941,35 @@ msgstr "Busca tu controlador"
 #: crates/app/src/prefs/controllers.rs
 msgid "Every mapping, with what it does, on opendj.app."
 msgstr "Todos los mapeos, con lo que hace cada uno, en opendj.app."
+
+#: crates/app/src/prefs/events.rs
+msgid "Moving files that were waiting…"
+msgstr "Moviendo los archivos que estaban en espera…"
+
+#: crates/app/src/prefs/events.rs
+#: crates/app/src/prefs.rs
+msgid "Updating what comes in from other apps…"
+msgstr "Actualizando lo que llega de otras apps…"
+
+#: crates/app/src/prefs/events.rs
+msgid "Choose a VirtualDJ keyboard mapping"
+msgstr "Elige un mapeo de teclado de VirtualDJ"
+
+#: crates/app/src/prefs/events.rs
+msgid "Choose a controller mapping (.zip or .midi.xml)"
+msgstr "Elige un mapeo de controlador (.zip o .midi.xml)"
+
+#: crates/app/src/prefs/events.rs
+msgid "Signed out."
+msgstr "Sesión cerrada."
+
+#: crates/app/src/prefs/events.rs
+msgid "Every shortcut is back to its default."
+msgstr "Todos los atajos volvieron a sus valores predeterminados."
+
+#: crates/app/src/prefs/events.rs
+msgid "Choose a folder"
+msgstr "Elige una carpeta"
 
 #: crates/app/src/prefs/instruments.rs
 msgid "{} is plugged in"
@@ -8320,6 +9086,18 @@ msgstr "Iluminar"
 #: crates/app/src/prefs/karaoke.rs
 msgid "Word by word: the line fills as each word is sung. Whole line: the line lights up all at once when it starts."
 msgstr "Palabra por palabra: la línea se llena a medida que se canta cada palabra. Línea completa: la línea se ilumina de una vez cuando empieza."
+
+#: crates/app/src/prefs/keyboard.rs
+msgid "Turn Off"
+msgstr "Desactivar"
+
+#: crates/app/src/prefs/keyboard.rs
+msgid "Space plays or pauses the master deck, ⌘, opens Settings and Esc closes them; those stay as they are."
+msgstr "Espacio reproduce o pausa el deck master, ⌘, abre Ajustes y Esc los cierra; esos quedan como están."
+
+#: crates/app/src/prefs/keyboard.rs
+msgid "Space plays or pauses the master deck, Ctrl+, opens Settings and Esc closes them; those stay as they are."
+msgstr "Espacio reproduce o pausa el deck master, Ctrl+, abre Ajustes y Esc los cierra; esos quedan como están."
 
 #: crates/app/src/prefs/keyboard.rs
 msgid "Each key runs a line of openDJscript, such as “rating 3” or “deck 2 sync & play”. Click a key to change it, type the action, or pick one from Actions. {}"
@@ -9093,12 +9871,20 @@ msgid "This copy of openDJ came without its plugin helper (opendj-plugin-host), 
 msgstr "Esta copia de openDJ vino sin su asistente de plugins (opendj-plugin-host), así que los plugins CLAP, VST3 y Audio Unit no pueden ejecutarse."
 
 #: crates/app/src/prefs/plugins.rs
+msgid "Nothing is looked at until you press Scan."
+msgstr "No se revisa nada hasta que presionas Buscar."
+
+#: crates/app/src/prefs/plugins.rs
 msgid "Scan for plugins"
 msgstr "Buscar plugins"
 
 #: crates/app/src/prefs/plugins.rs
 msgid "Formats"
 msgstr "Formatos"
+
+#: crates/app/src/prefs/plugins.rs
+msgid "Plugin folders"
+msgstr "Carpetas de plugins"
 
 #: crates/app/src/prefs/plugins.rs
 msgid "Scan when openDJ starts"
@@ -9225,6 +10011,14 @@ msgid "Streaming"
 msgstr "Streaming"
 
 #: crates/app/src/prefs/storage.rs
+msgid "Played tracks"
+msgstr "Pistas reproducidas"
+
+#: crates/app/src/prefs/storage.rs
+msgid "Clear the analysis cache ({})?"
+msgstr "¿Borrar la caché de análisis ({})?"
+
+#: crates/app/src/prefs/storage.rs
 #: crates/app/src/prefs.rs
 msgid "Storage"
 msgstr "Almacenamiento"
@@ -9272,6 +10066,22 @@ msgstr "¿Eliminar {}?"
 #: crates/app/src/prefs/tags.rs
 msgid "Or merge it"
 msgstr "O combínala"
+
+#: crates/app/src/prefs/vinyl.rs
+msgid "Reading timecode."
+msgstr "Leyendo timecode."
+
+#: crates/app/src/prefs/vinyl.rs
+msgid "Speed only: no position read yet, or the needle is near the record's end."
+msgstr "Solo velocidad: aún no se lee la posición, o la aguja está cerca del final del disco."
+
+#: crates/app/src/prefs/vinyl.rs
+msgid "No signal: the needle is up, or the input is too quiet (try Phono or a boost)."
+msgstr "Sin señal: la aguja está levantada o la entrada es muy baja (prueba Phono o un refuerzo)."
+
+#: crates/app/src/prefs/vinyl.rs
+msgid "{} · {} (not connected)"
+msgstr "{} · {} (sin conectar)"
 
 #: crates/app/src/prefs/vinyl.rs
 msgid "Timecode vinyl isn't part of this edition of openDJ."
@@ -9385,6 +10195,14 @@ msgstr "Refuerzo de entrada"
 msgid "Raises quiet timecode before it is read."
 msgstr "Sube un timecode bajo antes de leerlo."
 
+#: crates/app/src/prefs/vinyl.rs
+msgid "Deck {}: {}."
+msgstr "Deck {}: {}."
+
+#: crates/app/src/prefs/vinyl.rs
+msgid "Decks 1-{} set up for the {}. {} {}"
+msgstr "Decks 1-{} configurados para {}. {} {}"
+
 #: crates/app/src/prefs.rs
 msgid "Effects"
 msgstr "Efectos"
@@ -9464,6 +10282,42 @@ msgid "Hardware"
 msgstr "Hardware"
 
 #: crates/app/src/prefs.rs
+msgid "Clear analysis cache…"
+msgstr "Borrar caché de análisis…"
+
+#: crates/app/src/prefs.rs
+msgid "Clear high quality stems…"
+msgstr "Borrar stems de alta calidad…"
+
+#: crates/app/src/prefs.rs
+msgid "Clear played tracks…"
+msgstr "Borrar pistas reproducidas…"
+
+#: crates/app/src/prefs.rs
+msgid "Clear analyses of files gone…"
+msgstr "Borrar análisis de archivos que ya no están…"
+
+#: crates/app/src/prefs.rs
+msgid "Show cache folder"
+msgstr "Mostrar carpeta de caché"
+
+#: crates/app/src/prefs.rs
+msgid "Internet radio · −16 LUFS"
+msgstr "Radio por internet · −16 LUFS"
+
+#: crates/app/src/prefs.rs
+msgid "Podcast or talk · −18 LUFS"
+msgstr "Podcast o voz · −18 LUFS"
+
+#: crates/app/src/prefs.rs
+msgid "Livestream · −14 LUFS"
+msgstr "Transmisión en vivo · −14 LUFS"
+
+#: crates/app/src/prefs.rs
+msgid "Broadcast, EBU R128 · −23 LUFS"
+msgstr "Radiodifusión, EBU R128 · −23 LUFS"
+
+#: crates/app/src/prefs.rs
 msgid "The deck's effects switch off. Their beats and dry/wet stay as you set them."
 msgstr "Los efectos del deck se apagan. Sus beats y su dry/wet quedan como los dejaste."
 
@@ -9486,6 +10340,38 @@ msgstr "Tempo"
 #: crates/app/src/prefs.rs
 msgid "The tempo fader goes back to 0%. A synced deck still takes the tempo it follows."
 msgstr "El fader de tempo vuelve a 0%. Un deck sincronizado sigue tomando el tempo que sigue."
+
+#: crates/app/src/prefs.rs
+msgid "No {} library was found where it is usually kept. {}"
+msgstr "No se encontró una biblioteca de {} donde suele estar. {}"
+
+#: crates/app/src/prefs.rs
+msgid "No {} library was found where it is usually kept. Choose its database file."
+msgstr "No se encontró una biblioteca de {} donde suele estar. Elige su archivo de base de datos."
+
+#: crates/app/src/prefs.rs
+msgid "Can't read it: {}"
+msgstr "No se puede leer: {}"
+
+#: crates/app/src/prefs.rs
+msgid "Can't read its lists: {}"
+msgstr "No se pueden leer sus listas: {}"
+
+#: crates/app/src/prefs.rs
+msgid "Restores {} when openDJ next starts. Quit and open it again."
+msgstr "Restaura {} la próxima vez que se inicie openDJ. Ciérralo y ábrelo de nuevo."
+
+#: crates/app/src/prefs.rs
+msgid "Added {}. Plug the controller in, or press Reconnect."
+msgstr "Agregado: {}. Conecta el controlador o presiona Reconectar."
+
+#: crates/app/src/prefs.rs
+msgid "There is no settings folder to keep the mapping in."
+msgstr "No hay carpeta de ajustes donde guardar el mapeo."
+
+#: crates/app/src/prefs.rs
+msgid "Rescan to bring in tracks from there."
+msgstr "Vuelve a escanear para traer las pistas de ahí."
 
 #: crates/app/src/prefs.rs
 msgid "Internal"
@@ -9590,6 +10476,190 @@ msgstr "{} no tiene listas para traer, solo pistas."
 #: crates/app/src/prefs.rs
 msgid "Grids and cues you edit in openDJ stay either way. Import brings it in now. openDJ checks {}'s files each time it starts and brings in what changed; you can change these choices in Settings › Library."
 msgstr "Los grids y cues que edites en openDJ se conservan de todos modos. Importar la trae ahora. openDJ revisa los archivos de {} cada vez que se inicia y trae lo que cambió; puedes cambiar estas opciones en Ajustes › Biblioteca."
+
+#: crates/app/src/quick_search.rs
+msgid "Mixing into {}…"
+msgstr "Mezclando hacia {}…"
+
+#: crates/app/src/quick_search.rs
+msgid "Album · {}"
+msgstr "Álbum · {}"
+
+#: crates/app/src/quit_prompt.rs
+msgid "While playing or on air"
+msgstr "Mientras suena o al aire"
+
+#: crates/app/src/quit_prompt.rs
+msgid "Always"
+msgstr "Siempre"
+
+#: crates/app/src/quit_prompt.rs
+msgid "Never"
+msgstr "Nunca"
+
+#: crates/app/src/quit_prompt.rs
+msgid "Do you really want to quit?"
+msgstr "¿De verdad quieres salir?"
+
+#: crates/app/src/session.rs
+msgid "All MIDI"
+msgstr "Todo el MIDI"
+
+#: crates/app/src/session.rs
+msgid "Can't play that file"
+msgstr "No se puede reproducir ese archivo"
+
+#: crates/app/src/session.rs
+msgid "No built-in match yet: not played"
+msgstr "Aún no hay equivalente incluido: no suena"
+
+#: crates/app/src/session.rs
+msgid "Pick an amp capture (.nam)"
+msgstr "Elige una captura de amplificador (.nam)"
+
+#: crates/app/src/session.rs
+msgid "Pick a cabinet impulse response"
+msgstr "Elige una respuesta de impulso de gabinete"
+
+#: crates/app/src/session.rs
+msgid "Open a Session (.odset) or a Live Set (.als)"
+msgstr "Abre una Session (.odset) o un Live Set (.als)"
+
+#: crates/app/src/session.rs
+msgid "Arrangement and some parts left out"
+msgstr "Se dejaron fuera el Arrangement y algunas partes"
+
+#: crates/app/src/session.rs
+msgid "Can't make {}: {}"
+msgstr "No se puede crear {}: {}"
+
+#: crates/app/src/session.rs
+msgid "There's already a Session called {}."
+msgstr "Ya hay una Session llamada {}."
+
+#: crates/app/src/session.rs
+msgid "No Session is open."
+msgstr "No hay ninguna Session abierta."
+
+#: crates/app/src/session.rs
+msgid "The Session couldn't start: {}"
+msgstr "La Session no pudo iniciar: {}"
+
+#: crates/app/src/session.rs
+msgid "Not found: {}"
+msgstr "No se encontró: {}"
+
+#: crates/app/src/skin_picture.rs
+msgid "Choose a picture (PNG or JPG)"
+msgstr "Elige una imagen (PNG o JPG)"
+
+#: crates/app/src/skin_picture.rs
+msgid "Choose a logo (SVG or PNG)"
+msgstr "Elige un logo (SVG o PNG)"
+
+#: crates/app/src/skins.rs
+msgid "Same as {}"
+msgstr "Igual que {}"
+
+#: crates/app/src/skins.rs
+msgid "Built-in {}"
+msgstr "{} incluido"
+
+#: crates/app/src/skins.rs
+msgid "The default look · Dark + Light"
+msgstr "El aspecto predeterminado · Oscuro + Claro"
+
+#: crates/app/src/skins.rs
+msgid "Comes with openDJ"
+msgstr "Viene con openDJ"
+
+#: crates/app/src/skins.rs
+msgid "Couldn't make a copy: {}"
+msgstr "No se pudo hacer una copia: {}"
+
+#: crates/app/src/skins.rs
+msgid "Couldn't uninstall the skin: {}"
+msgstr "No se pudo desinstalar el skin: {}"
+
+#: crates/app/src/skins.rs
+msgid "This graphics driver can't show the window's colours."
+msgstr "Este controlador gráfico no puede mostrar los colores de la ventana."
+
+#: crates/app/src/skins.rs
+msgid "Assets: {}"
+msgstr "Recursos: {}"
+
+#: crates/app/src/sleep_timer.rs
+msgid "Stops in {}"
+msgstr "Se detiene en {}"
+
+#: crates/app/src/sleep_timer.rs
+msgid "Stops after this track"
+msgstr "Se detiene después de esta pista"
+
+#: crates/app/src/sources.rs
+msgid "Not a source."
+msgstr "No es una fuente."
+
+#: crates/app/src/sources.rs
+msgid "Can't preview this."
+msgstr "Esto no se puede previsualizar."
+
+#: crates/app/src/sources.rs
+msgid "Nobody sent it in time."
+msgstr "Nadie lo envió a tiempo."
+
+#: crates/app/src/sources.rs
+msgid "Can't try again."
+msgstr "No se puede intentar de nuevo."
+
+#: crates/app/src/sources.rs
+msgid "Fill in every field first."
+msgstr "Primero completa todos los campos."
+
+#: crates/app/src/sources.rs
+msgid "The search went away."
+msgstr "La búsqueda ya no está."
+
+#: crates/app/src/sources.rs
+msgid "Not on {}"
+msgstr "No está en {}"
+
+#: crates/app/src/sources.rs
+msgid "Couldn't find it to download."
+msgstr "No se encontró para descargar."
+
+#: crates/app/src/sources.rs
+msgid "Nothing came down."
+msgstr "No se descargó nada."
+
+#: crates/app/src/sources.rs
+msgid "Downloading {}%"
+msgstr "Descargando {}%"
+
+#: crates/app/src/sources.rs
+msgid "Nothing yet"
+msgstr "Nada aún"
+
+#: crates/app/src/sources.rs
+msgid "Nothing matches the filters."
+msgstr "Nada coincide con los filtros."
+
+#: crates/app/src/sources.rs
+msgid "Nothing downloaded yet."
+msgstr "Aún no se ha descargado nada."
+
+#: crates/app/src/spotify.rs
+msgid "Enter your Spotify app's client ID first."
+msgstr "Primero ingresa el client ID de tu app de Spotify."
+
+#: crates/app/src/stores.rs
+msgid "Downloading {} into the inbox…"
+msgstr "Descargando {} a la carpeta inbox…"
+
+#: crates/app/src/stores.rs
+msgid "Couldn't download {}: {}"
+msgstr "No se pudo descargar {}: {}"
 
 #: crates/app/src/tour.rs
 msgid "Your music"
@@ -9780,6 +10850,10 @@ msgstr "Dónde están tus pistas, y bibliotecas para traer."
 #: crates/app/src/tour.rs
 msgid "A short lesson on two demo tracks, in the 2-Deck layout. Each step waits for you, on screen or on your controller."
 msgstr "Una lección corta con dos pistas de demostración, en el diseño de 2 decks. Cada paso te espera, en pantalla o en tu controlador."
+
+#: crates/app/src/track_end.rs
+msgid "Both"
+msgstr "Ambos"
 
 #: crates/app/src/tutorials.rs
 msgid "Looping"
@@ -10280,3 +11354,62 @@ msgstr "Eso es el DDJ-FLX4"
 #: crates/app/src/tutorials.rs
 msgid "A whole mix on the controller, with its pads and effects. The guide shows every button, with SHIFT."
 msgstr "Una mezcla completa en el controlador, con sus pads y efectos. La guía muestra cada botón, con SHIFT."
+
+#: crates/app/src/vinyl.rs
+msgid "Set each channel's rear switch to PH for turntables or CD for CDJs."
+msgstr "Pon el interruptor trasero de cada canal en PH para tocadiscos o en CD para CDJs."
+
+#: crates/app/src/vinyl.rs
+msgid "Set the CH1 and CH2 USB switches to PH for turntables, LN for CDJs, and Input level to match."
+msgstr "Pon los interruptores USB de CH1 y CH2 en PH para tocadiscos o en LN para CDJs, y el nivel de entrada (Input level) según corresponda."
+
+#: crates/app/src/vinyl.rs
+msgid "In the DJM Setting Utility set USB outputs 1/2 and 3/4 to PHONO or CD control tone, and the channel selectors to USB."
+msgstr "En DJM Setting Utility pon las salidas USB 1/2 y 3/4 en PHONO o CD control tone, y los selectores de canal en USB."
+
+#: crates/app/src/vinyl.rs
+msgid "Set each input to Phono or Line in the Traktor Audio control panel."
+msgstr "Pon cada entrada en Phono o Line en el panel de control de Traktor Audio."
+
+#: crates/app/src/wave_look.rs
+msgid "Type"
+msgstr "Tipo"
+
+#: crates/app/src/wave_look.rs
+msgid "Type + length"
+msgstr "Tipo + duración"
+
+#: crates/app/src/wave_quality.rs
+msgctxt "quality"
+msgid "Auto"
+msgstr "Auto"
+
+#: crates/app/src/wave_quality.rs
+msgctxt "quality"
+msgid "High"
+msgstr "Alta"
+
+#: crates/app/src/wave_quality.rs
+msgctxt "quality"
+msgid "Low"
+msgstr "Baja"
+
+#: crates/app/src/wave_quality.rs
+msgid "Auto chose Low on this computer."
+msgstr "Auto eligió Baja en este equipo."
+
+#: crates/app/src/wave_quality.rs
+msgid "Auto chose High on this computer."
+msgstr "Auto eligió Alta en este equipo."
+
+#: crates/app/src/wave_quality.rs
+msgid "Auto hasn't timed this computer yet: it does while a deck first plays."
+msgstr "Auto aún no ha medido este equipo: lo hace cuando un deck suena por primera vez."
+
+#: crates/app/src/waves.rs
+msgid "Accent shades"
+msgstr "Tonos del acento"
+
+#: crates/app/src/waves.rs
+msgid "Full color"
+msgstr "Color completo"

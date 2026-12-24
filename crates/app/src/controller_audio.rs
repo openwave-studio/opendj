@@ -4,6 +4,7 @@
 //! is already the master's, and never while a deck plays. The answer, yes
 //! or not now, is kept by controller name, so each is asked only once.
 
+use opendj_i18n::tr;
 use std::cell::RefCell;
 use std::collections::HashSet;
 use std::rc::Rc;
@@ -88,7 +89,7 @@ pub(crate) fn play_through(setup: &mut AudioSetup, card: &OutputDevice) {
 
 /// What the question says.
 pub(crate) fn question(name: &str, card: &OutputDevice) -> (String, String) {
-    let title = format!("Play through the {name}?");
+    let title = tr!("Play through the {}?", name);
     let text = if card.channels >= 4 {
         format!(
             "The {name} has its own sound card. Use it for the master (channels 1 & 2) and the \

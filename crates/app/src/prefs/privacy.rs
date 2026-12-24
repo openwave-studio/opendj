@@ -2,6 +2,7 @@
 //! over the network on its own with the switches that stop it.
 
 use super::*;
+use opendj_i18n::tr;
 
 /// Shows or hides the next usage stats payload.
 const SHOW_USAGE: &str = "usage_show";
@@ -39,7 +40,7 @@ impl Prefs {
                 )
             },
             PrefItem {
-                choices: strings(&crate::quit_prompt::LABELS),
+                choices: choices(&crate::quit_prompt::LABELS),
                 chosen: crate::quit_prompt::chosen() as i32,
                 ..item(
                     crate::quit_prompt::KEY,

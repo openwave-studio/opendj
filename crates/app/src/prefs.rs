@@ -366,11 +366,11 @@ const SKINS: i32 = 26;
 const NAV_ROW: i32 = 28;
 /// The Manage menu's clean-ups, in its order.
 const STORAGE_ACTIONS: [&str; 5] = [
-    "Clear analysis cache…",
-    "Clear high quality stems…",
-    "Clear played tracks…",
-    "Clear analyses of files gone…",
-    "Show cache folder",
+    tr_static!("Clear analysis cache…"),
+    tr_static!("Clear high quality stems…"),
+    tr_static!("Clear played tracks…"),
+    tr_static!("Clear analyses of files gone…"),
+    tr_static!("Show cache folder"),
 ];
 /// A folder list's title icon in `chosen`: the sidebar's stage icons (its node
 /// kinds), or 0 for a folder.
@@ -416,10 +416,10 @@ const AUTO_GAIN_TARGETS: [f64; 7] = [-8.0, -10.0, -12.0, -14.0, -16.0, -18.0, -2
 
 /// Loudness meter targets offered, in LUFS, with what each is for.
 const LOUDNESS_TARGETS: [(f64, &str); 4] = [
-    (-16.0, "Internet radio · −16 LUFS"),
-    (-18.0, "Podcast or talk · −18 LUFS"),
-    (-14.0, "Livestream · −14 LUFS"),
-    (-23.0, "Broadcast, EBU R128 · −23 LUFS"),
+    (-16.0, tr_static!("Internet radio · −16 LUFS")),
+    (-18.0, tr_static!("Podcast or talk · −18 LUFS")),
+    (-14.0, tr_static!("Livestream · −14 LUFS")),
+    (-23.0, tr_static!("Broadcast, EBU R128 · −23 LUFS")),
 ];
 
 /// The master limiter's ceilings offered while recording or on air, in dBTP.
@@ -739,19 +739,19 @@ impl WizardState {
 
     fn set_database(&mut self, importer: &dyn LibraryImport, database: Option<PathBuf>) {
         self.preview = match &database {
-            None if !importer.missing_hint().is_empty() => format!(
+            None if !importer.missing_hint().is_empty() => tr!(
                 "No {} library was found where it is usually kept. {}",
                 importer.title(),
                 importer.missing_hint()
             ),
-            None => format!(
+            None => tr!(
                 "No {} library was found where it is usually kept. Choose its database file.",
                 importer.title()
             ),
             Some(db) => match importer.preview(db) {
                 Ok(p) if p.is_empty() => String::new(),
-                Ok(p) => format!("Found {p}"),
-                Err(e) => format!("Can't read it: {e}"),
+                Ok(p) => tr!("Found {}", p),
+                Err(e) => tr!("Can't read it: {}", e),
             },
         };
         self.readable = !self.preview.starts_with("Can't");
@@ -771,7 +771,7 @@ impl WizardState {
         match Picker::read(importer, db, &self.groups, &choices) {
             Ok(p) => self.picker = Some(p),
             Err(e) => {
-                self.preview = format!("Can't read its lists: {e}");
+                self.preview = tr!("Can't read its lists: {}", e);
                 self.picker = Some(Picker::default());
             }
         }
@@ -1155,7 +1155,7 @@ impl Prefs {
                     .ok_or_else(|| "There is no settings folder.".to_string())
                     .and_then(|d| backup::stage_restore(&d, &path))
                 {
-                    Ok(s) => format!(
+                    Ok(s) => tr!(
                         "Restores {} when openDJ next starts. Quit and open it again.",
                         s.describe()
                     ),
@@ -1169,14 +1169,14 @@ impl Prefs {
                     (Some(c), Some(dir)) => match opendj_controllers::added::install(&path, &dir) {
                         Ok(names) => {
                             c.reload_mappings();
-                            format!(
+                            tr!(
                                 "Added {}. Plug the controller in, or press Reconnect.",
                                 names.join(", ")
                             )
                         }
                         Err(e) => e,
                     },
-                    _ => "There is no settings folder to keep the mapping in.".to_string(),
+                    _ => tr!("There is no settings folder to keep the mapping in."),
                 };
                 self.refresh();
                 continue;
@@ -1218,7 +1218,7 @@ impl Prefs {
             if id.starts_with("import_database:") {
                 settings::set(&id, json!(path.to_string_lossy()));
                 (self.rescan)();
-                self.library_note = "Updating what comes in from other apps…".into();
+                self.library_note = tr!("Updating what comes in from other apps…");
                 self.import_note = self.library_note.clone();
                 self.refresh();
                 continue;
@@ -1281,7 +1281,7 @@ impl Prefs {
             if id == "recording_folder" {
                 self.recorder.configure(settings::recording());
             } else {
-                self.library_note = "Rescan to bring in tracks from there.".into();
+                self.library_note = tr!("Rescan to bring in tracks from there.");
             }
             self.refresh();
         }
@@ -1503,7 +1503,7 @@ fn record_sources(setup: &AudioSetup, names: &[String]) -> Vec<(u8, String)> {
     for (n, role) in (1..).zip(InputRole::AUXILIARIES) {
         if let Some(r) = setup.inputs.iter().find(|r| r.role == role) {
             let device = if r.device.is_empty() {
-                "System default"
+                opendj_i18n::tr_str!("System default")
             } else {
                 &r.device
             };
@@ -1727,6 +1727,12 @@ fn switch(id: &str, title: &str, detail: &str, on: bool) -> PrefItem {
         on,
         ..item(id, SWITCH, title, detail)
     }
+}
+
+/// As [`strings`], for a table of names kept in English: each shows in
+/// the language picked.
+fn choices(v: &[&str]) -> ModelRc<SharedString> {
+    strings(&shown(v))
 }
 
 fn strings<S: AsRef<str>>(v: &[S]) -> ModelRc<SharedString> {

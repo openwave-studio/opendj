@@ -2,6 +2,7 @@
 
 use super::*;
 use opendj_engine::background;
+use opendj_i18n::tr;
 
 pub(crate) fn apply_analysis_cache_settings() {
     cache::set_compact_analysis(settings::flag("compact_analysis_cache", false));
@@ -26,7 +27,9 @@ impl AnalysisCache {
         let note = match result.try_recv() {
             Ok(note) => note,
             Err(mpsc::TryRecvError::Empty) => return false,
-            Err(mpsc::TryRecvError::Disconnected) => "The analysis task did not finish.".into(),
+            Err(mpsc::TryRecvError::Disconnected) => {
+                tr!("The analysis task did not finish.")
+            }
         };
         self.result = None;
         self.note = note;
