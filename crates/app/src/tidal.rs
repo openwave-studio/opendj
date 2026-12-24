@@ -14,7 +14,7 @@
 //! Network calls run on a worker thread, which speaks the same [`Request`]s
 //! and [`Event`]s as Spotify's.
 
-use opendj_i18n::tr_str;
+use opendj_i18n::{tr, tr_str};
 use std::collections::HashMap;
 use std::net::TcpListener;
 use std::sync::mpsc::{channel, Receiver, Sender};
@@ -108,7 +108,7 @@ impl Worker {
                 });
             if let Err(e) = result {
                 self.session = None;
-                self.emit(Event::SignInFailed(format!("Couldn't sign in again: {e}")));
+                self.emit(Event::SignInFailed(tr!("Couldn't sign in again: {}", e)));
             }
         }
         for request in requests {
@@ -124,7 +124,7 @@ impl Worker {
                 }
                 Request::Artist(key) => self.emit(Event::TracksFailed {
                     key: format!("{SEARCH}{key}"),
-                    error: "Artist pages need the TIDAL add-on.".into(),
+                    error: tr!("Artist pages need the TIDAL add-on."),
                 }),
                 Request::Search(words) => match self.search(&words) {
                     Ok(tracks) => self.emit(Event::Searched {
@@ -160,16 +160,16 @@ impl Worker {
                 Request::Playlists => {
                     let result = match self.session {
                         Some(_) => self.connected(),
-                        None => Err("Not signed in".into()),
+                        None => Err(tr!("Not signed in")),
                     };
                     if let Err(e) = result {
-                        self.emit(Event::SignInFailed(format!("Couldn't refresh: {e}")));
+                        self.emit(Event::SignInFailed(tr!("Couldn't refresh: {}", e)));
                     }
                 }
                 // Only Spotify makes playlists.
                 Request::Export { list, .. } => self.emit(Event::ExportFailed {
                     list,
-                    error: "Only Spotify can be exported to.".into(),
+                    error: tr!("Only Spotify can be exported to."),
                 }),
                 Request::Disconnect => {
                     if let Some(s) = self.session.take() {
@@ -245,7 +245,7 @@ impl Worker {
             }
             Request::Export { list, .. } => self.emit(Event::ExportFailed {
                 list,
-                error: "Only Spotify can be exported to.".into(),
+                error: tr!("Only Spotify can be exported to."),
             }),
             Request::Disconnect => {
                 let _ = addon.ask(serde_json::json!({ "ask": "sign_out" }));
@@ -263,21 +263,21 @@ impl Worker {
             match addon.ask(serde_json::json!({ "ask": "connect" })) {
                 Ok(v) if v["waiting"].is_string() => {
                     if Instant::now() > deadline {
-                        self.emit(Event::SignInFailed(
-                            "The TIDAL sign-in ran out. Sign in again.".into(),
-                        ));
+                        self.emit(Event::SignInFailed(tr!(
+                            "The TIDAL sign-in ran out. Sign in again."
+                        )));
                         return;
                     }
-                    self.emit(Event::Status(
-                        "Confirm the TIDAL sign-in in your browser…".into(),
-                    ));
+                    self.emit(Event::Status(tr!(
+                        "Confirm the TIDAL sign-in in your browser…"
+                    )));
                     std::thread::sleep(Duration::from_secs(2));
                 }
                 Ok(v) => {
                     let user = v["user"].as_str().unwrap_or("you").to_string();
                     let mut playlists = vec![Playlist {
                         key: LIKED.into(),
-                        name: "My Tracks".into(),
+                        name: tr!("My Tracks"),
                         ..Default::default()
                     }];
                     playlists.extend(v["playlists"].as_array().into_iter().flatten().filter_map(
@@ -294,7 +294,7 @@ impl Worker {
                     return;
                 }
                 Err(e) => {
-                    self.emit(Event::SignInFailed(format!("Couldn't sign in: {e}")));
+                    self.emit(Event::SignInFailed(tr!("Couldn't sign in: {}", e)));
                     return;
                 }
             }
@@ -312,7 +312,7 @@ impl Worker {
             .to_string();
         let mut playlists = vec![Playlist {
             key: LIKED.into(),
-            name: "My Tracks".into(),
+            name: tr!("My Tracks"),
             ..Default::default()
         }];
         // Their own playlists, then those they saved.
@@ -404,17 +404,17 @@ impl Worker {
 
     fn login(&mut self, client_id: &str) -> Result<Session, String> {
         if client_id.is_empty() {
-            return Err("Enter your TIDAL app's client ID first.".into());
+            return Err(tr!("Enter your TIDAL app's client ID first."));
         }
         let listener = TcpListener::bind(("127.0.0.1", PORT))
-            .map_err(|e| format!("Couldn't listen on port {PORT} for TIDAL's reply: {e}"))?;
+            .map_err(|e| tr!("Couldn't listen on port {} for TIDAL's reply: {}", PORT, e))?;
         let verifier = random_token(48);
         let state = random_token(12);
         let url = authorize_url(client_id, &code_challenge(&verifier), &state);
         if !open_in_browser(&url) {
             eprintln!("Open this address to sign in to TIDAL: {url}");
         }
-        self.emit(Event::Status("Finish signing in in your browser…".into()));
+        self.emit(Event::Status(tr!("Finish signing in in your browser…")));
         let code = wait_for_code(&listener, &state, "TIDAL")?;
         let response = self.token(&[
             ("grant_type", "authorization_code"),
@@ -488,7 +488,10 @@ impl Worker {
     }
 
     fn renew(&mut self) -> Result<(), String> {
-        let s = self.session.as_ref().ok_or("Not signed in to TIDAL")?;
+        let s = self
+            .session
+            .as_ref()
+            .ok_or_else(|| tr!("Not signed in to TIDAL"))?;
         let fresh = self.refresh(&s.client_id, &s.refresh_token)?;
         self.session = Some(fresh);
         Ok(())
@@ -498,7 +501,10 @@ impl Worker {
     fn get(&mut self, url: &str) -> Result<Value, String> {
         let mut renewed = false;
         for _ in 0..5 {
-            let s = self.session.as_ref().ok_or("Not signed in to TIDAL")?;
+            let s = self
+                .session
+                .as_ref()
+                .ok_or_else(|| tr!("Not signed in to TIDAL"))?;
             if !renewed && s.expires < Instant::now() + Duration::from_secs(60) {
                 self.renew()?;
                 renewed = true;

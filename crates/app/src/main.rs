@@ -5,7 +5,7 @@
 // the log).
 #![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]
 
-use opendj_i18n::tr_str;
+use opendj_i18n::{tr, tr_str};
 use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -1273,13 +1273,12 @@ fn run(graphics: Rc<graphics::Choice>) -> Result<(), Box<dyn std::error::Error>>
                     );
                 }
                 if n > 0 {
-                    let what = if n == 1 {
-                        "the track".to_string()
-                    } else {
-                        format!("{n} tracks")
-                    };
-                    b.borrow_mut()
-                        .wanted_note(format!("Downloading {what} in {to}."));
+                    b.borrow_mut().wanted_note(opendj_i18n::trn!(
+                        "Downloading {0} track in {1}.",
+                        "Downloading {0} tracks in {1}.",
+                        n,
+                        to
+                    ));
                 }
             }
         };
@@ -1306,7 +1305,7 @@ fn run(graphics: Rc<graphics::Choice>) -> Result<(), Box<dyn std::error::Error>>
                 },
             );
             b.borrow_mut()
-                .wanted_note(format!("Downloading the playlist in {to}."));
+                .wanted_note(tr!("Downloading the playlist in {}.", to));
         });
         let (b, q) = (browser.clone(), queue.clone());
         ui.on_download_tracks(move |first, last| {
@@ -1528,12 +1527,11 @@ fn run(graphics: Rc<graphics::Choice>) -> Result<(), Box<dyn std::error::Error>>
         engine.alert(note);
     }
     if graphics.on_cpu() {
-        engine.alert(
+        engine.alert(tr!(
             "No graphics card found that openDJ can use, so the processor draws the \
              screen and waveforms may stutter. Installing or updating the graphics \
              driver should fix it."
-                .into(),
-        );
+        ));
     }
     // Which MIDI keyboard plays the instrument: shown on the instrument
     // deck, and said once when a keyboard plays it for the first time, so a
@@ -2445,7 +2443,7 @@ fn run(graphics: Rc<graphics::Choice>) -> Result<(), Box<dyn std::error::Error>>
                     if release.asset.is_some() {
                         tr_str!("Install & restart").to_string()
                     } else if let Some(package) = &release.package {
-                        format!("Download {}", package.kind)
+                        tr!("Download {}", package.kind)
                     } else {
                         tr_str!("Download").to_string()
                     }
@@ -2477,7 +2475,7 @@ fn run(graphics: Rc<graphics::Choice>) -> Result<(), Box<dyn std::error::Error>>
             opendj_engine::background::set_playing(playing);
             if update_ready.get() {
                 if playing {
-                    app.set_update_status("Restarts when the decks stop".into());
+                    app.set_update_status(tr!("Restarts when the decks stop").into());
                 } else {
                     update_ready.set(false);
                     update::relaunch();

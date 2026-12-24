@@ -197,7 +197,7 @@ component InputPicker inherits PopupWindow {
         }
         // Adding a strip: the instrument plugin or the mic can join too.
         if InstrumentsUi.picker-adding: Rectangle { height: 5px; Rectangle { y: 2px; height: 1px; background: Theme.separator; } }
-        for source in InstrumentsUi.picker-adding ? [{ group: "[Instrument1]", label: "Instrument plugin" }, { group: "[Microphone]", label: "Mic" }] : []: Rectangle {
+        for source in InstrumentsUi.picker-adding ? [{ group: "[Instrument1]", label: @tr("Instrument plugin") }, { group: "[Microphone]", label: "Mic" }] : []: Rectangle {
             property <bool> joined: InstrumentsUi.in-mixer(source.group, Controls.tick);
             height: 22px;
             border-radius: Theme.corner(4px);

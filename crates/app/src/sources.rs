@@ -223,9 +223,9 @@ impl Catalog {
         let (tx, rx) = channel();
         self.requests
             .send(Request::Browse(ask, tx))
-            .map_err(|_| "The add-on stopped.".to_string())?;
+            .map_err(|_| tr!("The add-on stopped."))?;
         rx.recv_timeout(Duration::from_secs(120))
-            .map_err(|_| "The add-on didn't answer.".to_string())?
+            .map_err(|_| tr!("The add-on didn't answer."))?
     }
 }
 
@@ -2793,7 +2793,7 @@ fn search_line(search: &Search) -> String {
     match (search.done, found.is_empty(), search.note.is_empty()) {
         (_, _, false) if search.done => search.note.clone(),
         (false, true, _) => tr_str!("Searching…").into(),
-        (false, false, _) => format!("Searching… {found} so far"),
+        (false, false, _) => tr!("Searching… {} so far", found),
         (true, true, _) => tr_str!("Nothing found").into(),
         (true, false, _) => found,
     }

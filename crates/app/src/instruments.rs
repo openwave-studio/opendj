@@ -5,7 +5,7 @@
 //! the screen (`InstrumentsUi.drop`), which sets the deck's controls; the
 //! engine does the rest (`[ChannelN],live_input`, `[GrooveN],enabled`).
 
-use opendj_i18n::{tr, tr_static, tr_static_in, tr_str, translate_here, translate_str};
+use opendj_i18n::{tr, tr_static, tr_static_in, tr_str, translate_here, translate_str, trn};
 use std::cell::RefCell;
 use std::collections::{HashMap, HashSet};
 
@@ -1666,16 +1666,16 @@ fn keep_subtypes(s: &mut State) {
 
 /// What the count line calls `n` of what a category lists.
 fn count_text(category: i32, n: usize, presets: usize) -> String {
-    let (one, many) = match category {
-        CAT_INSTRUMENTS => ("instrument", "instruments"),
-        CAT_DRUMS => ("drum instrument", "drum instruments"),
-        CAT_AUDIO_FX | CAT_MIDI_FX => ("effect", "effects"),
-        _ => ("item", "items"),
-    };
     let rows = n - presets;
-    let mut text = format!("{rows} {}", if rows == 1 { one } else { many });
+    let mut text = match category {
+        CAT_INSTRUMENTS => trn!("{} instrument", "{} instruments", rows),
+        CAT_DRUMS => trn!("{} drum instrument", "{} drum instruments", rows),
+        CAT_AUDIO_FX | CAT_MIDI_FX => trn!("{} effect", "{} effects", rows),
+        _ => trn!("{} item", "{} items", rows),
+    };
     if presets > 0 {
-        text += &format!(" · {presets} preset{}", if presets == 1 { "" } else { "s" });
+        text += " · ";
+        text += &trn!("{} preset", "{} presets", presets);
     }
     text
 }

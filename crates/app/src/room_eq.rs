@@ -2,7 +2,7 @@
 //! saved in `settings.json` under `room_eq` and played through the
 //! `[RoomEQ_Main]` and `[RoomEQ_Booth]` controls.
 
-use opendj_i18n::tr_str;
+use opendj_i18n::{tr, tr_str};
 use std::cell::RefCell;
 use std::rc::Rc;
 use std::sync::Arc;
@@ -326,14 +326,14 @@ fn menu(curve: &Curve, own: &[Preset]) -> (Vec<(String, MenuAction)>, Option<usi
     let modified = from.as_ref().is_some_and(|(p, _)| p.bands != curve.bands);
     let mine = from.as_ref().is_some_and(|(_, mine)| *mine);
     if mine && modified {
-        items.push((format!("Save “{}”", curve.preset), MenuAction::Save));
+        items.push((tr!("Save “{}”", curve.preset), MenuAction::Save));
     }
     items.push((tr_str!("Save as…").into(), MenuAction::SaveAs));
     if modified {
         items.push((tr_str!("Revert").into(), MenuAction::Revert));
     }
     if mine {
-        items.push((format!("Delete “{}”", curve.preset), MenuAction::Delete));
+        items.push((tr!("Delete “{}”", curve.preset), MenuAction::Delete));
     }
     (items, chosen)
 }
@@ -351,7 +351,7 @@ fn preset_label(curve: &Curve, own: &[Preset]) -> String {
 /// A name for a new preset that isn't taken: "Venue 1", "Venue 2"…
 fn free_name(own: &[Preset]) -> String {
     (1..)
-        .map(|n| format!("Venue {n}"))
+        .map(|n| tr!("Venue {}", n))
         .find(|n| !own.iter().any(|p| p.name == *n))
         .unwrap_or_default()
 }
@@ -607,7 +607,7 @@ impl State {
         ui.set_note(if !self.message.is_empty() {
             self.message.as_str().into()
         } else if self.target == 1 && !booth {
-            "No output is the booth yet: give one the Booth role on the Devices tab.".into()
+            tr!("No output is the booth yet: give one the Booth role on the Devices tab.").into()
         } else {
             SharedString::new()
         });

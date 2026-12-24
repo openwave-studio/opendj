@@ -42,9 +42,9 @@ impl Browser {
             return self.export_status(list, tr!("Nothing to export: the list is empty."));
         }
         let description = if history {
-            format!("Played with openDJ on {name}, in the order played.")
+            tr!("Played with openDJ on {}, in the order played.", name)
         } else {
-            "Made with openDJ.".into()
+            tr!("Made with openDJ.")
         };
         let count = tracks.len();
         st.service.send(Request::Export {

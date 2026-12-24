@@ -938,10 +938,11 @@ impl Prefs {
             }
             settings::set_music_folders(&folders);
             self.music_folders_changed();
-            self.library_note = "Its tracks leave your library on the next update, except ones \
+            self.library_note = tr!(
+                "Its tracks leave your library on the next update, except ones \
                                  you rated, played, staged or put in a list: Library Health shows \
                                  those under Outside folders. The files stay."
-                .into();
+            );
             self.refresh();
             return;
         }
@@ -1001,38 +1002,38 @@ impl Prefs {
             }
             "stage_inbox_add" => choose(
                 id,
-                "Choose a folder to watch for new music",
+                tr_str!("Choose a folder to watch for new music"),
                 true,
                 self.chosen_tx.clone(),
             ),
             settings::STAGE_TRIAGE => choose(
                 id,
-                "Choose the In Prep folder",
+                tr_str!("Choose the In Prep folder"),
                 true,
                 self.chosen_tx.clone(),
             ),
             settings::STAGE_COLLECTION => choose(
                 id,
-                "Choose the Play Ready folder",
+                tr_str!("Choose the Play Ready folder"),
                 true,
                 self.chosen_tx.clone(),
             ),
             "music_folder_add" => choose(id, "Choose a music folder", true, self.chosen_tx.clone()),
             settings::ALBUMS_FOLDER => choose(
                 id,
-                "Choose your albums folder",
+                tr_str!("Choose your albums folder"),
                 true,
                 self.chosen_tx.clone(),
             ),
             settings::MIXED_SETS_FOLDER => choose(
                 id,
-                "Choose your Recordings folder",
+                tr_str!("Choose your Recordings folder"),
                 true,
                 self.chosen_tx.clone(),
             ),
             "recording_folder" => choose(
                 id,
-                "Choose where to save recordings",
+                tr_str!("Choose where to save recordings"),
                 true,
                 self.chosen_tx.clone(),
             ),
@@ -1061,7 +1062,7 @@ impl Prefs {
             "rescan" => {
                 (self.rescan)();
                 self.library_note =
-                    "Updating… new tracks appear in your library as they are found.".into();
+                    tr!("Updating… new tracks appear in your library as they are found.");
             }
             "report_bug" => {
                 crate::spotify::open_in_browser(&crate::diagnostics::issue_url("bug_report.yml"));
@@ -1079,7 +1080,7 @@ impl Prefs {
             }
             "add_tag_group" => {
                 let n = settings::field_names().tags.len();
-                with_library(|db| db.add_tag_group(&format!("Tag {}", n + 1)).map(|_| ()));
+                with_library(|db| db.add_tag_group(&tr!("Tag {}", n + 1)).map(|_| ()));
             }
             "storage_confirm" => return self.storage_confirmed(),
             "storage_cancel" => self.storage_pending = None,

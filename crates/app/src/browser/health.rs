@@ -796,7 +796,7 @@ impl Browser {
             Check::LowBitrate => (
                 self.health
                     .bitrate(t.id)
-                    .map_or_else(|| "Low bitrate".into(), |b| format!("{b} kb/s")),
+                    .map_or_else(|| tr!("Low bitrate"), |b| format!("{b} kb/s")),
                 tr!("Find a better copy"),
             ),
             Check::Reencoded => (
@@ -2442,7 +2442,7 @@ impl Browser {
             })
             .collect();
         let tx = self.located.0.clone();
-        crate::prefs::choose_folder("Look for the missing files in", move |dir| {
+        crate::prefs::choose_folder(tr_str!("Look for the missing files in"), move |dir| {
             let index = relocate::Index::new(audio_files(std::slice::from_ref(&dir)));
             for (id, path, artist, title, duration) in wanted {
                 if let Lookup::Found(f) = index.find(&path, &artist, &title, duration) {
@@ -2468,7 +2468,7 @@ impl Browser {
                     tracks(n)
                 )
             }
-            Err(e) => format!("Couldn't remove them: {e}"),
+            Err(e) => tr!("Couldn't remove them: {}", e),
         }
     }
 
@@ -2549,7 +2549,7 @@ impl Browser {
                     ),
                 }
             }
-            Err(e) => format!("Couldn't bring them back: {e}"),
+            Err(e) => tr!("Couldn't bring them back: {}", e),
         };
         self.refresh_tree();
         self.refresh_rows();
@@ -2563,7 +2563,7 @@ impl Browser {
                 self.reload_library();
                 format!("{} back in your library.", tracks(n))
             }
-            Err(e) => format!("Couldn't bring them back: {e}"),
+            Err(e) => tr!("Couldn't bring them back: {}", e),
         };
         self.refresh_tree();
         self.refresh_rows();
@@ -2677,7 +2677,7 @@ impl Browser {
     fn locate(&self, i: usize) {
         let id = self.library[i].id;
         let tx = self.located.0.clone();
-        crate::prefs::choose_file("Find the track's file", move |path| {
+        crate::prefs::choose_file(tr_str!("Find the track's file"), move |path| {
             let _ = tx.send((id, path));
         });
     }
@@ -2753,8 +2753,7 @@ impl Browser {
                 if let Some(&i) = self.health_tracks(Check::Missing).first() {
                     self.relink_lookup(&self.library[i]);
                 }
-                "Still looking in your folders for the missing files. Try again in a moment."
-                    .to_string()
+                tr!("Still looking in your folders for the missing files. Try again in a moment.")
             }
             Check::Missing => {
                 let plan = self.sure_relinks();
@@ -2780,7 +2779,7 @@ impl Browser {
                     .map(|i| self.library[i].clone())
                     .collect();
                 self.analysis.add(&picked);
-                format!("Analyzing {} in the background.", tracks(picked.len()))
+                tr!("Analyzing {} in the background.", tracks(picked.len()))
             }
             _ => return,
         };
@@ -2815,7 +2814,7 @@ impl Browser {
             }
             self.undo = Some(Undo {
                 batch: None,
-                text: format!("Undo finding {}", tracks(n)),
+                text: tr!("Undo finding {}", tracks(n)),
                 restore: Vec::new(),
                 changes: None,
                 relinked,
@@ -2823,7 +2822,7 @@ impl Browser {
             });
             self.reload_library();
         }
-        let mut s = format!("Found {}.", tracks(n));
+        let mut s = tr!("Found {}.", tracks(n));
         if taken > 0 {
             s += &format!(" {taken} matched a track your library has already: see Duplicates.");
         }
@@ -2864,7 +2863,7 @@ impl Browser {
     /// Tags long tracks "mix", in the first tag group.
     fn tag_mix(&mut self, indices: &[usize]) -> String {
         let Some(group) = opendj_library::query::group_at(0) else {
-            return "Make a tag group first, in Settings › Library › Tags.".into();
+            return tr!("Make a tag group first, in Settings › Library › Tags.");
         };
         let mut n = 0;
         for &i in indices {

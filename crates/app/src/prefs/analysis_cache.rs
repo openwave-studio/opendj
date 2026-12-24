@@ -115,7 +115,7 @@ fn compact_cache() -> String {
         cache::compact_analysis_enabled() && !background::playing_anywhere()
     }) {
         Ok((count, bytes, skipped)) => {
-            let mut note = format!("Compacted {count} entries and saved {}.", size(bytes));
+            let mut note = tr!("Compacted {} entries and saved {}.", count, size(bytes));
             if skipped > 0 {
                 note.push_str(&format!(
                     " Left {skipped} unreadable or older entries as they were."
@@ -126,6 +126,6 @@ fn compact_cache() -> String {
             }
             note
         }
-        Err(error) => format!("Couldn't compact the analysis cache: {error}"),
+        Err(error) => tr!("Couldn't compact the analysis cache: {}", error),
     }
 }

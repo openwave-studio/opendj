@@ -48,7 +48,7 @@ impl Prefs {
             folder_list(
                 backup::FOLDER_KEY,
                 tr_str!("Backup folder"),
-                "Pick a cloud folder to keep backups off this computer.",
+                tr_str!("Pick a cloud folder to keep backups off this computer."),
                 &dir.into_iter().collect::<Vec<_>>(),
                 true,
                 false,
@@ -78,9 +78,10 @@ impl Prefs {
                     } else if pending {
                         "A backup is restored when openDJ next starts.".to_string()
                     } else {
-                        "Replaces the library and settings. How things are now is backed up \
+                        tr!(
+                            "Replaces the library and settings. How things are now is backed up \
                          first."
-                            .into()
+                        )
                     },
                 )
             },
@@ -94,11 +95,11 @@ impl Prefs {
                 let tx = self.backup_tx.clone();
                 std::thread::spawn(move || {
                     let _ = tx.send(match backup::back_up_now() {
-                        Ok(path) => format!(
+                        Ok(path) => tr!(
                             "Saved {}",
                             path.file_name().unwrap_or_default().to_string_lossy()
                         ),
-                        Err(e) => format!("Couldn't back up: {e}"),
+                        Err(e) => tr!("Couldn't back up: {}", e),
                     });
                 });
             }
@@ -111,7 +112,7 @@ impl Prefs {
                 } else {
                     choose(
                         "backup_restore",
-                        "Choose an openDJ backup (.opendjbackup)",
+                        tr_str!("Choose an openDJ backup (.opendjbackup)"),
                         false,
                         self.chosen_tx.clone(),
                     );

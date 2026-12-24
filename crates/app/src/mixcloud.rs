@@ -8,7 +8,7 @@
 //! The username is kept in `mixcloud.json` in the config folder. The worker
 //! speaks the same [`Request`]s and [`Event`]s as Spotify's.
 
-use opendj_i18n::tr_str;
+use opendj_i18n::{tr, tr_str};
 use std::sync::mpsc::{channel, Receiver, Sender};
 use std::time::Duration;
 
@@ -98,16 +98,16 @@ impl Worker {
                 Request::Playlists => {
                     let result = match self.user.clone() {
                         Some(user) => self.connect(&user),
-                        None => Err("Not connected".into()),
+                        None => Err(tr!("Not connected to Mixcloud")),
                     };
                     if let Err(e) = result {
-                        self.emit(Event::SignInFailed(format!("Couldn't refresh: {e}")));
+                        self.emit(Event::SignInFailed(tr!("Couldn't refresh: {}", e)));
                     }
                 }
                 // Only Spotify makes playlists.
                 Request::Export { list, .. } => self.emit(Event::ExportFailed {
                     list,
-                    error: "Only Spotify can be exported to.".into(),
+                    error: tr!("Only Spotify can be exported to."),
                 }),
                 // Only TIDAL browses through an add-on, or searches the
                 // catalog.
@@ -131,7 +131,7 @@ impl Worker {
     /// connection.
     fn connect(&mut self, user: &str) -> Result<(), String> {
         if user.is_empty() {
-            return Err("Enter your Mixcloud username first.".into());
+            return Err(tr!("Enter your Mixcloud username first."));
         }
         let me = self.get(&format!("{API}/{}/", encode(user)))?;
         let name = me["name"]
@@ -166,7 +166,10 @@ impl Worker {
 
     /// The shows of a list, or of a playlist (whose key is its API path).
     fn shows(&mut self, key: &str) -> Result<Vec<StreamTrack>, String> {
-        let user = self.user.clone().ok_or("Not connected to Mixcloud")?;
+        let user = self
+            .user
+            .clone()
+            .ok_or_else(|| tr!("Not connected to Mixcloud"))?;
         let url = if key.starts_with('/') {
             format!("{API}{key}cloudcasts/")
         } else {
@@ -198,18 +201,18 @@ impl Worker {
                 403 if retry_after.is_some() => {
                     std::thread::sleep(Duration::from_secs(retry_after.unwrap_or(2).min(30)))
                 }
-                404 => return Err("Mixcloud doesn't know that username.".into()),
+                404 => return Err(tr!("Mixcloud doesn't know that username.")),
                 _ => {
                     let detail = body["error"]["message"].as_str().unwrap_or_default();
                     return Err(if detail.is_empty() {
-                        format!("Mixcloud answered {status}")
+                        tr!("Mixcloud answered {}", status)
                     } else {
-                        format!("Mixcloud said: {detail}")
+                        tr!("Mixcloud said: {}", detail)
                     });
                 }
             }
         }
-        Err("Mixcloud kept refusing the request".into())
+        Err(tr!("Mixcloud kept refusing the request"))
     }
 
     /// Follows `paging.next` until the end or `max` items.

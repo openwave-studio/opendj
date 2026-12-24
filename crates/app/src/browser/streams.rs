@@ -308,7 +308,7 @@ impl Browser {
                     Event::SignInFailed(error) => {
                         st.state.loading.clear();
                         st.status = if st.state.connected {
-                            format!("{error} Showing your playlists from last time.")
+                            opendj_i18n::tr!("{} Showing your playlists from last time.", error)
                         } else {
                             error
                         };

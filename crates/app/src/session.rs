@@ -1322,8 +1322,9 @@ pub fn open_dialog(app: &AppWindow) {
                 if is_set {
                     open(&app, path);
                 } else {
-                    app.global::<SessionUi>()
-                        .set_error("That isn't a Session (.odset) or a Live set (.als).".into());
+                    app.global::<SessionUi>().set_error(
+                        tr!("That isn't a Session (.odset) or a Live set (.als).").into(),
+                    );
                     show(&app);
                 }
             });
@@ -1670,7 +1671,7 @@ fn save_named(app: &AppWindow, name: &str) {
     let ui = app.global::<SessionUi>();
     let stem = file_name(name);
     if stem.is_empty() {
-        ui.set_name_error("Give the Session a name.".into());
+        ui.set_name_error(tr!("Give the Session a name.").into());
         return;
     }
     let folder = sessions_folder();

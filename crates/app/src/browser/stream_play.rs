@@ -222,7 +222,7 @@ impl Browser {
                     (0.0, true, Some(Instant::now() + FAILED_SHOWN)),
                 );
                 if let Some(w) = &u.play.want {
-                    let why = if why.starts_with("Not on ") {
+                    let why = if *why == tr!("Not on {}", w.label) {
                         why.clone()
                     } else {
                         format!("{}: {why}", w.label)

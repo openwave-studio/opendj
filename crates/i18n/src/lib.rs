@@ -64,6 +64,8 @@ struct Catalog {
     rule: plural::Rule,
     /// (context, English) to the translated forms.
     lines: HashMap<(String, String), Vec<String>>,
+    /// A translated line back to its English, for [`english`].
+    back: HashMap<String, String>,
 }
 
 impl Catalog {
@@ -74,7 +76,14 @@ impl Catalog {
         let total = file.entries.len().max(1);
         let done = file.entries.iter().filter(|e| e.translated()).count();
         let name = file.header("X-Language-Name");
+        let back = file
+            .entries
+            .iter()
+            .filter(|e| e.translated())
+            .filter_map(|e| Some((e.strings.first()?.clone(), e.id.clone())))
+            .collect();
         Self {
+            back,
             code,
             name: if name.is_empty() {
                 code.to_string()
@@ -183,6 +192,13 @@ pub fn current() -> &'static str {
 
 fn current_catalog() -> Option<Arc<Catalog>> {
     CURRENT.read().unwrap_or_else(|e| e.into_inner()).clone()
+}
+
+/// The English of a line shown in the language selected, when it is a
+/// translated line as written (no values filled in): Settings search uses
+/// it so the English name of a setting still finds it.
+pub fn english(shown: &str) -> Option<String> {
+    current_catalog()?.back.get(shown).cloned()
 }
 
 /// `english` in the language selected, or as it is.
@@ -381,6 +397,16 @@ mod tests {
             trn!("{} track in {}", "{} tracks in {}", 3, folder),
             "3 tracks in Inbox"
         );
+    }
+
+    #[test]
+    fn a_translated_line_gives_its_english_back() {
+        let c = Catalog::read(
+            "xx",
+            "msgid \"\"\nmsgstr \"\"\n\nmsgid \"Audio\"\nmsgstr \"Sonido\"\n\nmsgid \"Later\"\nmsgstr \"\"\n",
+        );
+        assert_eq!(c.back.get("Sonido").map(String::as_str), Some("Audio"));
+        assert_eq!(c.back.len(), 1);
     }
 
     #[test]

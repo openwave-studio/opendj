@@ -855,7 +855,6 @@ msgid "Root"
 msgstr "Tónica"
 
 #: crates/app/ui/deck_instrument.slint
-#: crates/app/src/controller_editor.rs
 msgid "Scale"
 msgstr "Escala"
 
@@ -1470,6 +1469,10 @@ msgid "Not connected. Plug it in, or choose another interface in Settings › Au
 msgstr "No conectada. Conéctala o elige otra interfaz en Ajustes › Audio."
 
 #: crates/app/ui/deck_strips.slint
+msgid "Instrument plugin"
+msgstr "Plugin de instrumento"
+
+#: crates/app/ui/deck_strips.slint
 msgid "Settings › Audio…"
 msgstr "Ajustes › Audio…"
 
@@ -1528,6 +1531,7 @@ msgid "Grid"
 msgstr "Grid"
 
 #: crates/app/ui/deck_tempo.slint
+#: crates/app/ui/grid_editor.slint
 msgid "Edit BPM"
 msgstr "Editar BPM"
 
@@ -2050,6 +2054,10 @@ msgstr "Suelta una pista en el deck {}"
 #: crates/app/ui/grid.slint
 msgid "or right-click a track › Load on Deck"
 msgstr "o haz clic derecho en una pista › Cargar en deck"
+
+#: crates/app/ui/grid_editor.slint
+msgid "Every beat"
+msgstr "Cada beat"
 
 #: crates/app/ui/grid_editor.slint
 msgid "Grid type"
@@ -3014,7 +3022,6 @@ msgid "Show in playlist"
 msgstr "Mostrar en la playlist"
 
 #: crates/app/ui/library_menus.slint
-#: crates/app/src/browser/columns.rs
 #: crates/app/src/browser/filters.rs
 msgid "Rating"
 msgstr "Valoración"
@@ -3864,6 +3871,8 @@ msgstr "Crates"
 
 #: crates/app/ui/library_tree.slint
 #: crates/app/src/lastfm.rs
+#: crates/app/src/prefs/broadcasting.rs
+#: crates/app/src/scrobble.rs
 msgid "Signed in as {}"
 msgstr "Sesión iniciada como {}"
 
@@ -6106,6 +6115,18 @@ msgid "Couldn't read the key file {}: {}"
 msgstr "No se pudo leer el archivo de clave {}: {}"
 
 #: crates/app/src/apple_music.rs
+msgid "The key file isn't a .p8 key."
+msgstr "El archivo de clave no es una clave .p8."
+
+#: crates/app/src/apple_music.rs
+msgid "The key file isn't a MusicKit .p8 key."
+msgstr "El archivo de clave no es una clave .p8 de MusicKit."
+
+#: crates/app/src/apple_music.rs
+msgid "Couldn't sign with the key."
+msgstr "No se pudo firmar con la clave."
+
+#: crates/app/src/apple_music.rs
 #: crates/app/src/soundcloud.rs
 #: crates/app/src/spotify.rs
 #: crates/app/src/tidal.rs
@@ -6113,25 +6134,65 @@ msgid "Signing in…"
 msgstr "Iniciando sesión…"
 
 #: crates/app/src/apple_music.rs
+#: crates/app/src/soundcloud.rs
+#: crates/app/src/spotify.rs
+#: crates/app/src/tidal.rs
 msgid "Couldn't sign in again: {}"
 msgstr "No se pudo volver a iniciar sesión: {}"
 
 #: crates/app/src/apple_music.rs
 #: crates/app/src/prefs/sources.rs
+#: crates/app/src/soundcloud.rs
+#: crates/app/src/spotify.rs
+#: crates/app/src/tidal.rs
 msgid "Not signed in"
 msgstr "Sin sesión iniciada"
 
 #: crates/app/src/apple_music.rs
+#: crates/app/src/mixcloud.rs
+#: crates/app/src/soundcloud.rs
+#: crates/app/src/spotify.rs
+#: crates/app/src/tidal.rs
 msgid "Couldn't refresh: {}"
 msgstr "No se pudo actualizar: {}"
 
 #: crates/app/src/apple_music.rs
+#: crates/app/src/mixcloud.rs
+#: crates/app/src/soundcloud.rs
+#: crates/app/src/tidal.rs
 msgid "Only Spotify can be exported to."
 msgstr "Solo se puede exportar a Spotify."
 
 #: crates/app/src/apple_music.rs
 msgid "Couldn't listen on port {} for Apple Music's reply: {}"
 msgstr "No se pudo escuchar en el puerto {} la respuesta de Apple Music: {}"
+
+#: crates/app/src/apple_music.rs
+#: crates/app/src/soundcloud.rs
+#: crates/app/src/spotify.rs
+#: crates/app/src/tidal.rs
+msgid "Finish signing in in your browser…"
+msgstr "Termina de iniciar sesión en tu navegador web…"
+
+#: crates/app/src/apple_music.rs
+msgid "Not signed in to Apple Music"
+msgstr "Sin sesión iniciada en Apple Music"
+
+#: crates/app/src/apple_music.rs
+msgid "Apple Music kept refusing the request"
+msgstr "Apple Music siguió rechazando la solicitud"
+
+#: crates/app/src/apple_music.rs
+msgid "Apple Music signed you out. Sign in again."
+msgstr "Apple Music cerró tu sesión. Inicia sesión de nuevo."
+
+#: crates/app/src/apple_music.rs
+msgid "Apple Music said: {}"
+msgstr "Apple Music dijo: {}"
+
+#: crates/app/src/apple_music.rs
+msgid "Apple Music answered {}"
+msgstr "Apple Music respondió {}"
 
 #: crates/app/src/audio_plugins.rs
 msgid "Looking for plugins…"
@@ -6180,12 +6241,14 @@ msgid "Other makers"
 msgstr "Otros fabricantes"
 
 #: crates/app/src/audio_plugins.rs
+#: crates/app/src/instruments.rs
 msgid "{} effect"
 msgid_plural "{} effects"
 msgstr[0] "{} efecto"
 msgstr[1] "{} efectos"
 
 #: crates/app/src/audio_plugins.rs
+#: crates/app/src/instruments.rs
 msgid "{} instrument"
 msgid_plural "{} instruments"
 msgstr[0] "{} instrumento"
@@ -6301,6 +6364,7 @@ msgid "Couldn't copy the library: {}"
 msgstr "No se pudo copiar la biblioteca: {}"
 
 #: crates/app/src/backup.rs
+#: crates/app/src/prefs.rs
 msgid "There is no settings folder."
 msgstr "No hay carpeta de ajustes."
 
@@ -6347,6 +6411,10 @@ msgstr "Primero completa el servidor."
 #: crates/app/src/broadcast.rs
 msgid "The upload fell behind"
 msgstr "La subida se quedó atrás"
+
+#: crates/app/src/browser/albums.rs
+msgid "Various Artists"
+msgstr "Varios artistas"
 
 #: crates/app/src/browser/buy.rs
 msgid "There's no Downloads folder to watch."
@@ -6506,6 +6574,18 @@ msgid "Still looking up the last batch."
 msgstr "Aún se busca el último lote."
 
 #: crates/app/src/browser/cleanup.rs
+msgid "These tracks have no artist and title to look up by, in their tags or file names. An AcoustID key in Settings › Library lets openDJ recognise them by their sound."
+msgstr "Estas pistas no tienen artista ni título para buscar, ni en sus etiquetas ni en sus nombres de archivo. Con una clave de AcoustID en Ajustes › Biblioteca, openDJ puede reconocerlas por su sonido."
+
+#: crates/app/src/browser/cleanup.rs
+msgid "None of these files is on this computer, and they have no artist and title to look up by."
+msgstr "Ninguno de estos archivos está en este equipo, y no tienen artista ni título para buscar."
+
+#: crates/app/src/browser/cleanup.rs
+msgid "Looking up {} online…"
+msgstr "Buscando {} en línea…"
+
+#: crates/app/src/browser/cleanup.rs
 msgid "File name"
 msgstr "Nombre de archivo"
 
@@ -6556,6 +6636,11 @@ msgstr " No están en MusicBrainz: {}. Suelen ser edits de DJ, promos y bootlegs
 #: crates/app/src/browser/cleanup.rs
 msgid " {} couldn't be looked up (no connection, or MusicBrainz busy): try them again later."
 msgstr " Sin buscar: {} (sin conexión, o MusicBrainz ocupado). Prueba de nuevo más tarde."
+
+#: crates/app/src/browser/columns.rs
+msgctxt "column"
+msgid "Rating"
+msgstr "Estrellas"
 
 #: crates/app/src/browser/columns.rs
 msgid "Remix"
@@ -6829,6 +6914,7 @@ msgid "Use one album tag…"
 msgstr "Usar una etiqueta de álbum…"
 
 #: crates/app/src/browser/health.rs
+#: crates/app/src/prefs/tags.rs
 msgid "{} track"
 msgid_plural "{} tracks"
 msgstr[0] "{} pista"
@@ -7074,6 +7160,11 @@ msgid "Not found in your folders: find it or remove it"
 msgstr "No está en tus carpetas: búscalo o quítalo"
 
 #: crates/app/src/browser/health.rs
+#: crates/app/src/browser.rs
+msgid "Low bitrate"
+msgstr "Bitrate bajo"
+
+#: crates/app/src/browser/health.rs
 msgid "Find a better copy"
 msgstr "Buscar una copia mejor"
 
@@ -7286,6 +7377,43 @@ msgstr "Primero agrega una carpeta de música en Ajustes › Biblioteca."
 msgid "No one file found for {}: use Find file… or remove."
 msgstr "No hay un único archivo para {}: usa Buscar archivo… o quita."
 
+#: crates/app/src/browser/health.rs
+msgid "Look for the missing files in"
+msgstr "Buscar los archivos que faltan en"
+
+#: crates/app/src/browser/health.rs
+msgid "Couldn't remove them: {}"
+msgstr "No se pudieron quitar: {}"
+
+#: crates/app/src/browser/health.rs
+msgid "Couldn't bring them back: {}"
+msgstr "No se pudieron recuperar: {}"
+
+#: crates/app/src/browser/health.rs
+msgid "Find the track's file"
+msgstr "Busca el archivo de la pista"
+
+#: crates/app/src/browser/health.rs
+msgid "Still looking in your folders for the missing files. Try again in a moment."
+msgstr "Todavía se buscan en tus carpetas los archivos que faltan. Prueba de nuevo en un momento."
+
+#: crates/app/src/browser/health.rs
+msgid "Analyzing {} in the background."
+msgstr "Analizando {} en segundo plano."
+
+#: crates/app/src/browser/health.rs
+msgid "Undo finding {}"
+msgstr "Deshacer: encontrar {}"
+
+#: crates/app/src/browser/health.rs
+#: crates/app/src/tour.rs
+msgid "Found {}."
+msgstr "Encontrado: {}."
+
+#: crates/app/src/browser/health.rs
+msgid "Make a tag group first, in Settings › Library › Tags."
+msgstr "Primero crea un grupo de etiquetas en Ajustes › Biblioteca › Etiquetas."
+
 #: crates/app/src/browser/history.rs
 msgid "Today"
 msgstr "Hoy"
@@ -7343,6 +7471,10 @@ msgid "Undo Move to Albums ({})"
 msgstr "Deshacer Mover a Álbumes ({})"
 
 #: crates/app/src/browser/info.rs
+msgid "Gain is a number of dB from -24 to +12."
+msgstr "La ganancia es un número de dB entre -24 y +12."
+
+#: crates/app/src/browser/info.rs
 #: crates/app/src/prefs/storage.rs
 #: crates/app/src/prefs.rs
 msgid "Analysis"
@@ -7370,8 +7502,16 @@ msgid "Stereo"
 msgstr "Estéreo"
 
 #: crates/app/src/browser/info.rs
+msgid "Disc # is a whole number."
+msgstr "El n.º de disco es un número entero."
+
+#: crates/app/src/browser/info.rs
 msgid "No field {}."
 msgstr "No existe el campo {}."
+
+#: crates/app/src/browser/info.rs
+msgid "Track # is a whole number."
+msgstr "El n.º de pista es un número entero."
 
 #: crates/app/src/browser/info.rs
 msgid "Couldn't write the tags to the file: {}"
@@ -7394,8 +7534,52 @@ msgid "edit"
 msgstr "edición"
 
 #: crates/app/src/browser/info.rs
+msgid "Needs an artist and a title to search by. Or add an AcoustID key in Settings › Library to match by sound."
+msgstr "Hacen falta un artista y un título para buscar. O agrega una clave de AcoustID en Ajustes › Biblioteca para reconocer por sonido."
+
+#: crates/app/src/browser/info.rs
+msgid "Needs an artist to search by. Or add an AcoustID key in Settings › Library to match by sound."
+msgstr "Hace falta un artista para buscar. O agrega una clave de AcoustID en Ajustes › Biblioteca para reconocer por sonido."
+
+#: crates/app/src/browser/info.rs
+msgid "Needs a title to search by. Or add an AcoustID key in Settings › Library to match by sound."
+msgstr "Hace falta un título para buscar. O agrega una clave de AcoustID en Ajustes › Biblioteca para reconocer por sonido."
+
+#: crates/app/src/browser/info.rs
 msgid "Looking up online…"
 msgstr "Buscando en línea…"
+
+#: crates/app/src/browser/info.rs
+msgid "Found on {} ({}% sure)."
+msgstr "Encontrado en {} ({}% de certeza)."
+
+#: crates/app/src/browser/info.rs
+msgid "Not found on MusicBrainz."
+msgstr "No está en MusicBrainz."
+
+#: crates/app/src/browser/info.rs
+msgid "Couldn't reach MusicBrainz or AcoustID. Check the connection and try again."
+msgstr "No se pudo conectar con MusicBrainz o AcoustID. Revisa la conexión y prueba de nuevo."
+
+#: crates/app/src/browser/info.rs
+msgid "AcoustID didn't accept the key in Settings › Library. It needs an application key (acoustid.org/new-application), not your user key."
+msgstr "AcoustID no aceptó la clave de Ajustes › Biblioteca. Hace falta una clave de aplicación (acoustid.org/new-application), no tu clave de usuario."
+
+#: crates/app/src/browser/info.rs
+msgid "Choose a cover picture (JPEG or PNG)"
+msgstr "Elige una imagen de portada (JPEG o PNG)"
+
+#: crates/app/src/browser/info.rs
+msgid "The track is gone."
+msgstr "La pista ya no está."
+
+#: crates/app/src/browser/info.rs
+msgid "The file isn't on this computer, so the cover can't be saved."
+msgstr "El archivo no está en este equipo, así que no se puede guardar la portada."
+
+#: crates/app/src/browser/info.rs
+msgid "Couldn't save the cover: {}"
+msgstr "No se pudo guardar la portada: {}"
 
 #: crates/app/src/browser/info_lists.rs
 #: crates/app/src/browser.rs
@@ -7504,6 +7688,38 @@ msgstr "Quitado de {1}: {0}"
 msgid "Undo Remove from {}"
 msgstr "Deshacer Quitar de {}"
 
+#: crates/app/src/browser/lists_edit.rs
+msgid "Top of {}"
+msgstr "Inicio de {}"
+
+#: crates/app/src/browser/lists_edit.rs
+msgid "The folder is empty."
+msgstr "La carpeta está vacía."
+
+#: crates/app/src/browser/lists_edit.rs
+msgid "The list in it goes too. Its tracks stay in your library."
+msgstr "La lista que contiene también se va. Sus pistas se quedan en tu biblioteca."
+
+#: crates/app/src/browser/lists_edit.rs
+msgid "The {} lists in it go too. Their tracks stay in your library."
+msgstr "Las {} listas que contiene también se van. Sus pistas se quedan en tu biblioteca."
+
+#: crates/app/src/browser/lists_edit.rs
+msgid "It's empty."
+msgstr "Está vacía."
+
+#: crates/app/src/browser/lists_edit.rs
+msgid "It holds {}. They stay in your library."
+msgstr "Contiene {}. Se quedan en tu biblioteca."
+
+#: crates/app/src/browser/lists_edit.rs
+msgid "Read-only"
+msgstr "Solo lectura"
+
+#: crates/app/src/browser/lists_edit.rs
+msgid "Smart: rules fill it"
+msgstr "Smart: la llenan sus reglas"
+
 #: crates/app/src/browser/lyrics/timing.rs
 msgid "Downloading the Whisper model (550 MB)…"
 msgstr "Descargando el modelo Whisper (550 MB)…"
@@ -7549,8 +7765,24 @@ msgid "Transcribed by openDJ · {}"
 msgstr "Transcrita por openDJ · {}"
 
 #: crates/app/src/browser/lyrics.rs
+msgid "Finding lyrics online is off. Turning it on sends the track's title, artist, album and length to LRCLIB (lrclib.net) when you press Find. It's also in Settings › Library › Health."
+msgstr "Buscar letras en línea está desactivado. Al activarlo, se envían el título, el artista, el álbum y la duración de la pista a LRCLIB (lrclib.net) cuando presionas Buscar. También está en Ajustes › Biblioteca › Salud."
+
+#: crates/app/src/browser/lyrics.rs
 msgid "Looking on LRCLIB…"
 msgstr "Buscando en LRCLIB…"
+
+#: crates/app/src/browser/lyrics.rs
+msgid "Couldn't reach LRCLIB. Check the connection and try again."
+msgstr "No se pudo conectar con LRCLIB. Revisa la conexión y prueba de nuevo."
+
+#: crates/app/src/browser/lyrics.rs
+msgid "That one is marked instrumental: no words to save."
+msgstr "Esa está marcada como instrumental: no hay letra que guardar."
+
+#: crates/app/src/browser/lyrics.rs
+msgid "Couldn't save the lyrics: {}"
+msgstr "No se pudo guardar la letra: {}"
 
 #: crates/app/src/browser/matching.rs
 msgid "Pick a playlist to copy."
@@ -7649,6 +7881,8 @@ msgstr "Elige un archivo de playlist (M3U, PLS o XSPF)"
 
 #: crates/app/src/browser/playlist_files.rs
 #: crates/app/src/browser/rekordbox_xml.rs
+#: crates/app/src/guitar.rs
+#: crates/app/src/prefs/backups.rs
 msgid "Saved {}"
 msgstr "Se guardó {}"
 
@@ -7777,6 +8011,12 @@ msgstr "Vacía"
 msgid "Another list or folder beside it has this name"
 msgstr "Otra lista o carpeta a su lado tiene este nombre"
 
+#: crates/app/src/browser/side.rs
+msgid "{1} · {0} song"
+msgid_plural "{1} · {0} songs"
+msgstr[0] "{1} · {0} canción"
+msgstr[1] "{1} · {0} canciones"
+
 #: crates/app/src/browser/side_match.rs
 msgid "Played with"
 msgstr "Tocadas junto a"
@@ -7853,6 +8093,14 @@ msgstr "Elige una playlist"
 #: crates/app/src/browser/spotify_export.rs
 msgid "Sign in to Spotify (Spotify on the left) to export this list."
 msgstr "Inicia sesión en Spotify (Spotify a la izquierda) para exportar esta lista."
+
+#: crates/app/src/browser/spotify_export.rs
+msgid "Played with openDJ on {}, in the order played."
+msgstr "Tocado con openDJ el {}, en el orden en que sonó."
+
+#: crates/app/src/browser/spotify_export.rs
+msgid "Made with openDJ."
+msgstr "Hecho con openDJ."
 
 #: crates/app/src/browser/spotify_export.rs
 msgid "Sending {} tracks to Spotify…"
@@ -7932,12 +8180,21 @@ msgid "Looking on {}…"
 msgstr "Buscando en {}…"
 
 #: crates/app/src/browser/stream_play.rs
+#: crates/app/src/sources.rs
+msgid "Not on {}"
+msgstr "No está en {}"
+
+#: crates/app/src/browser/stream_play.rs
 msgid "Couldn't download: {}"
 msgstr "No se pudo descargar: {}"
 
 #: crates/app/src/browser/streams.rs
 msgid "Refreshing playlists…"
 msgstr "Actualizando playlists…"
+
+#: crates/app/src/browser/streams.rs
+msgid "{} Showing your playlists from last time."
+msgstr "{} Se muestran tus playlists de la última vez."
 
 #: crates/app/src/browser/streams.rs
 msgid "Couldn't refresh this playlist: {}"
@@ -7962,6 +8219,14 @@ msgstr "combinar etiquetas"
 #: crates/app/src/browser/tag_health.rs
 msgid "Merged {} into \"{}\". {}"
 msgstr "Combinado en \"{1}\": {0}. {2}"
+
+#: crates/app/src/browser/tag_health.rs
+msgid "Fixed {}. {}"
+msgstr "Corregido: {}. {}"
+
+#: crates/app/src/browser/tag_health.rs
+msgid "From its genre"
+msgstr "Por su género"
 
 #: crates/app/src/browser/tag_health.rs
 msgid "tag roll-up"
@@ -8207,10 +8472,6 @@ msgid "Missing information"
 msgstr "Falta información"
 
 #: crates/app/src/browser.rs
-msgid "Low bitrate"
-msgstr "Bitrate bajo"
-
-#: crates/app/src/browser.rs
 msgid "Re-encoded"
 msgstr "Recodificadas"
 
@@ -8233,6 +8494,14 @@ msgstr "Etiquetas de álbum distintas"
 #: crates/app/src/controller_audio.rs
 msgid "Play through the {}?"
 msgstr "¿Reproducir por {}?"
+
+#: crates/app/src/controller_audio.rs
+msgid "The {} has its own sound card. Use it for the master (channels 1 & 2) and the headphones (channels 3 & 4)? You can change this in Settings › Audio."
+msgstr "{} tiene su propia tarjeta de sonido. ¿Usarla para el master (canales 1 y 2) y los audífonos (canales 3 y 4)? Puedes cambiarlo en Ajustes › Audio."
+
+#: crates/app/src/controller_audio.rs
+msgid "The {} has its own sound card. Play the master through it? You can change this in Settings › Audio."
+msgstr "{} tiene su propia tarjeta de sonido. ¿Reproducir el master por ella? Puedes cambiarlo en Ajustes › Audio."
 
 #: crates/app/src/controller_editor.rs
 msgid "A function"
@@ -8295,6 +8564,7 @@ msgid "Choose where to save the mapping"
 msgstr "Elige dónde guardar el mapeo"
 
 #: crates/app/src/controller_editor.rs
+#: crates/app/src/map_mode.rs
 msgid "Couldn't save the mapping: {}"
 msgstr "No se pudo guardar el mapeo: {}"
 
@@ -8359,24 +8629,57 @@ msgid "Plug in the {} to find a control by pressing it"
 msgstr "Conecta {} para encontrar un control al presionarlo"
 
 #: crates/app/src/controller_editor.rs
+msgid "Kept from the import but not working yet."
+msgstr "Se conservó de la importación, pero aún no funciona."
+
+#: crates/app/src/controller_editor.rs
+msgid "Not working yet: {}"
+msgstr "Aún no funciona: {}"
+
+#: crates/app/src/controller_editor.rs
+msgid "The mapping's script runs this. A function chosen here replaces what the script does with this control (SHIFT too); the script keeps running the rest."
+msgstr "El script del mapeo se encarga de esto. Una función elegida aquí reemplaza lo que el script hace con este control (también con SHIFT); el script sigue encargándose del resto."
+
+#: crates/app/src/controller_editor.rs
 msgid "Used with"
 msgstr "Se usa con"
+
+#: crates/app/src/controller_editor.rs
+msgid "This mapping has a layout for two decks and one for four."
+msgstr "Este mapeo tiene una disposición para dos decks y otra para cuatro."
 
 #: crates/app/src/controller_editor.rs
 msgid "Deck order"
 msgstr "Orden de los decks"
 
 #: crates/app/src/controller_editor.rs
+msgid "Which deck each column of the controller is, from left to right."
+msgstr "Qué deck es cada columna del controlador, de izquierda a derecha."
+
+#: crates/app/src/controller_editor.rs
 msgid "Knobs and faders"
 msgstr "Perillas y faders"
+
+#: crates/app/src/controller_editor.rs
+msgid "After one moves on screen, Pick-up waits until the hardware reaches it; Scale takes over at once and closes the gap as you move."
+msgstr "Cuando uno se mueve en pantalla, Pick-up espera a que el hardware lo alcance; Scale toma el control de inmediato y cierra la diferencia a medida que mueves."
 
 #: crates/app/src/controller_editor.rs
 msgid "Pick-up"
 msgstr "Pick-up"
 
 #: crates/app/src/controller_editor.rs
+msgctxt "takeover"
+msgid "Scale"
+msgstr "Scale"
+
+#: crates/app/src/controller_editor.rs
 msgid "Pitch bend"
 msgstr "Pitch bend"
+
+#: crates/app/src/controller_editor.rs
+msgid "How much turning a jog wheel's rim speeds the track up or slows it down. Fine suits small beatmatching nudges."
+msgstr "Cuánto acelera o frena la pista al girar el borde de un jog. Fine sirve para pequeños ajustes de beatmatching."
 
 #: crates/app/src/controller_editor.rs
 #: crates/app/src/prefs/audio.rs
@@ -8385,8 +8688,20 @@ msgid "Scratch"
 msgstr "Scratch"
 
 #: crates/app/src/controller_editor.rs
+msgid "How closely the track follows your hand on the platter. Tight answers quick cuts sooner; Loose is smoother on long pushes."
+msgstr "Qué tan de cerca sigue la pista a tu mano en el plato. Tight responde antes en cortes rápidos; Loose es más suave en empujes largos."
+
+#: crates/app/src/controller_editor.rs
 msgid "Pad modes"
 msgstr "Modos de pads"
+
+#: crates/app/src/coverart.rs
+msgid "Couldn't read the file: {}"
+msgstr "No se pudo leer el archivo: {}"
+
+#: crates/app/src/coverart.rs
+msgid "That file isn't a JPEG or PNG picture."
+msgstr "Ese archivo no es una imagen JPEG o PNG."
 
 #: crates/app/src/deck_display.rs
 msgid "From VirtualDJ"
@@ -8399,6 +8714,128 @@ msgstr "De Mixxx"
 #: crates/app/src/deck_display.rs
 msgid "From {}"
 msgstr "De {}"
+
+#: crates/app/src/files.rs
+msgid "File Explorer"
+msgstr "Explorador de archivos"
+
+#: crates/app/src/gallery.rs
+msgctxt "month"
+msgid "Jan"
+msgstr "ene"
+
+#: crates/app/src/gallery.rs
+msgctxt "month"
+msgid "Feb"
+msgstr "feb"
+
+#: crates/app/src/gallery.rs
+msgctxt "month"
+msgid "Mar"
+msgstr "mar"
+
+#: crates/app/src/gallery.rs
+msgctxt "month"
+msgid "Apr"
+msgstr "abr"
+
+#: crates/app/src/gallery.rs
+msgctxt "month"
+msgid "May"
+msgstr "may"
+
+#: crates/app/src/gallery.rs
+msgctxt "month"
+msgid "Jun"
+msgstr "jun"
+
+#: crates/app/src/gallery.rs
+msgctxt "month"
+msgid "Jul"
+msgstr "jul"
+
+#: crates/app/src/gallery.rs
+msgctxt "month"
+msgid "Aug"
+msgstr "ago"
+
+#: crates/app/src/gallery.rs
+msgctxt "month"
+msgid "Sep"
+msgstr "sep"
+
+#: crates/app/src/gallery.rs
+msgctxt "month"
+msgid "Oct"
+msgstr "oct"
+
+#: crates/app/src/gallery.rs
+msgctxt "month"
+msgid "Nov"
+msgstr "nov"
+
+#: crates/app/src/gallery.rs
+msgctxt "month"
+msgid "Dec"
+msgstr "dic"
+
+#: crates/app/src/gallery.rs
+msgid "Updated {} {}, {}"
+msgstr "Actualizado: {1} {0} {2}"
+
+#: crates/app/src/gallery.rs
+msgid "No skins in the gallery yet."
+msgstr "Aún no hay skins en la galería."
+
+#: crates/app/src/gallery.rs
+msgid "No skins match."
+msgstr "Ningún skin coincide."
+
+#: crates/app/src/gallery.rs
+msgid "Couldn't reach opendj.app. Check the connection and try again."
+msgstr "No se pudo conectar con opendj.app. Revisa la conexión y prueba de nuevo."
+
+#: crates/app/src/gallery.rs
+msgid "Getting the skin from opendj.app…"
+msgstr "Descargando el skin de opendj.app…"
+
+#: crates/app/src/gallery.rs
+msgid "Couldn't get the skin: {}."
+msgstr "No se pudo descargar el skin: {}."
+
+#: crates/app/src/gallery.rs
+msgid "Getting a preview…"
+msgstr "Cargando una vista previa…"
+
+#: crates/app/src/gallery.rs
+msgid "Couldn't preview the skin: {}."
+msgstr "No se pudo previsualizar el skin: {}."
+
+#: crates/app/src/guitar.rs
+#: crates/app/src/session.rs
+msgid "Pick an amp capture (.nam)"
+msgstr "Elige una captura de amplificador (.nam)"
+
+#: crates/app/src/guitar.rs
+#: crates/app/src/session.rs
+msgid "Pick a cabinet impulse response"
+msgstr "Elige una respuesta de impulso de gabinete"
+
+#: crates/app/src/guitar.rs
+msgid "The loop wasn't saved: {}"
+msgstr "El loop no se guardó: {}"
+
+#: crates/app/src/guitar.rs
+msgid "Pick a folder of amp captures"
+msgstr "Elige una carpeta de capturas de amplificador"
+
+#: crates/app/src/guitar.rs
+msgid "Pick a folder of impulse responses"
+msgstr "Elige una carpeta de respuestas de impulso"
+
+#: crates/app/src/hardware_synths.rs
+msgid "The synth didn't answer. Check it is plugged in by USB, then ↻."
+msgstr "El sintetizador no respondió. Revisa que esté conectado por USB y presiona ↻."
 
 #: crates/app/src/inbox.rs
 msgid "Off. Turn it on to import from {}."
@@ -8533,6 +8970,24 @@ msgstr "Efecto MIDI"
 #: crates/app/src/instruments.rs
 msgid "Plugin preset"
 msgstr "Preset de plugin"
+
+#: crates/app/src/instruments.rs
+msgid "{} drum instrument"
+msgid_plural "{} drum instruments"
+msgstr[0] "{} instrumento de batería"
+msgstr[1] "{} instrumentos de batería"
+
+#: crates/app/src/instruments.rs
+msgid "{} item"
+msgid_plural "{} items"
+msgstr[0] "{} elemento"
+msgstr[1] "{} elementos"
+
+#: crates/app/src/instruments.rs
+msgid "{} preset"
+msgid_plural "{} presets"
+msgstr[0] "{} preset"
+msgstr[1] "{} presets"
 
 #: crates/app/src/instruments.rs
 msgid "Nothing has every pick. Clear some filters."
@@ -8693,6 +9148,10 @@ msgid "Extra large"
 msgstr "Extra grande"
 
 #: crates/app/src/lookup.rs
+msgid "Listening to the track…"
+msgstr "Escuchando la pista…"
+
+#: crates/app/src/lookup.rs
 msgid "Searching MusicBrainz…"
 msgstr "Buscando en MusicBrainz…"
 
@@ -8738,12 +9197,34 @@ msgid "Looking for plugins"
 msgstr "Buscando plugins"
 
 #: crates/app/src/main.rs
+msgid "Downloading {0} track in {1}."
+msgid_plural "Downloading {0} tracks in {1}."
+msgstr[0] "Descargando {0} pista en {1}."
+msgstr[1] "Descargando {0} pistas en {1}."
+
+#: crates/app/src/main.rs
+msgid "Downloading the playlist in {}."
+msgstr "Descargando la playlist en {}."
+
+#: crates/app/src/main.rs
 msgid "Connecting controllers"
 msgstr "Conectando controladores"
 
 #: crates/app/src/main.rs
+msgid "No graphics card found that openDJ can use, so the processor draws the screen and waveforms may stutter. Installing or updating the graphics driver should fix it."
+msgstr "No se encontró una tarjeta gráfica que openDJ pueda usar, así que el procesador dibuja la pantalla y las formas de onda pueden ir a saltos. Instalar o actualizar el controlador gráfico debería arreglarlo."
+
+#: crates/app/src/main.rs
 msgid "Install & restart"
 msgstr "Instalar y reiniciar"
+
+#: crates/app/src/main.rs
+msgid "Download {}"
+msgstr "Descargar {}"
+
+#: crates/app/src/main.rs
+msgid "Restarts when the decks stop"
+msgstr "Se reinicia cuando paren los decks"
 
 #: crates/app/src/map_mode.rs
 msgid "The {} has no mapping yet: the Mapping wizard makes one."
@@ -8768,6 +9249,58 @@ msgstr "Iniciando el controlador con el nuevo mapeo…"
 #: crates/app/src/map_mode.rs
 msgid "Couldn't make a mapping of your own."
 msgstr "No se pudo crear un mapeo propio."
+
+#: crates/app/src/map_mode.rs
+msgid "Deck {}'s PLAY sends the same as deck 1's, so the controller doesn't tell them apart. Use openDJ's deck {} switch instead."
+msgstr "El PLAY del deck {} envía lo mismo que el del deck 1, así que el controlador no los distingue. Usa el selector de deck {} de openDJ."
+
+#: crates/app/src/map_mode.rs
+msgid "Undone: {}."
+msgstr "Deshecho: {}."
+
+#: crates/app/src/map_mode.rs
+msgid "Plug in a controller to map it."
+msgstr "Conecta un controlador para mapearlo."
+
+#: crates/app/src/map_mode.rs
+msgid "Which controller do you want to map?"
+msgstr "¿Qué controlador quieres mapear?"
+
+#: crates/app/src/map_mode.rs
+msgid "Pads 1 to {} are hot cues."
+msgstr "Los pads 1 a {} son hot cues."
+
+#: crates/app/src/map_mode.rs
+msgid "Deck {} couldn't be told from deck 1: click its controls on screen to map them."
+msgstr "No se pudo distinguir el deck {} del deck 1: haz clic en sus controles en pantalla para mapearlos."
+
+#: crates/app/src/map_mode.rs
+msgid "Deck {} follows deck 1: {} controls."
+msgstr "El deck {} sigue al deck 1: {} controles."
+
+#: crates/app/src/map_mode.rs
+msgid "The new mapping"
+msgstr "El nuevo mapeo"
+
+#: crates/app/src/map_mode.rs
+msgid "Done: {} is in use. Try it, or click any control on screen to change it."
+msgstr "Listo: {} está en uso. Pruébalo, o haz clic en cualquier control en pantalla para cambiarlo."
+
+#: crates/app/src/map_mode.rs
+msgid "Couldn't restore the mapping: {}"
+msgstr "No se pudo restaurar el mapeo: {}"
+
+#: crates/app/src/map_mode.rs
+msgid "Restored the mapping as it was at {}."
+msgstr "Se restauró el mapeo como estaba a las {}."
+
+#: crates/app/src/map_mode.rs
+msgid "Light changed: {}."
+msgstr "Luz cambiada: {}."
+
+#: crates/app/src/map_mode.rs
+msgid "Removed: {}."
+msgstr "Quitado: {}."
 
 #: crates/app/src/midi_clock.rs
 msgid "Output {}"
@@ -8809,11 +9342,37 @@ msgstr "Seguir corriendo cuando los decks se detienen"
 msgid "Off sends Stop to the gear."
 msgstr "Desactivado envía Stop al equipo."
 
+#: crates/app/src/mixcloud.rs
+msgid "Not connected to Mixcloud"
+msgstr "Sin conexión con Mixcloud"
+
+#: crates/app/src/mixcloud.rs
+msgid "Enter your Mixcloud username first."
+msgstr "Primero escribe tu nombre de usuario de Mixcloud."
+
+#: crates/app/src/mixcloud.rs
+msgid "Mixcloud doesn't know that username."
+msgstr "Mixcloud no conoce ese nombre de usuario."
+
+#: crates/app/src/mixcloud.rs
+#: crates/app/src/mixcloud_upload.rs
+msgid "Mixcloud answered {}"
+msgstr "Mixcloud respondió {}"
+
+#: crates/app/src/mixcloud.rs
+msgid "Mixcloud said: {}"
+msgstr "Mixcloud dijo: {}"
+
+#: crates/app/src/mixcloud.rs
+msgid "Mixcloud kept refusing the request"
+msgstr "Mixcloud siguió rechazando la solicitud"
+
 #: crates/app/src/mixcloud_upload.rs
 msgid "Couldn't open the browser. Go to {}"
 msgstr "No se pudo abrir el navegador. Ve a {}"
 
 #: crates/app/src/mixcloud_upload.rs
+#: crates/app/src/spotify.rs
 msgid "This sign-in link is out of date. Try again from openDJ."
 msgstr "Este enlace de inicio de sesión ya no sirve. Inténtalo de nuevo desde openDJ."
 
@@ -8837,13 +9396,17 @@ msgstr "Falló el inicio de sesión en Mixcloud: {}"
 msgid "Mixcloud sign-in timed out."
 msgstr "El inicio de sesión en Mixcloud tardó demasiado."
 
-#: crates/app/src/mixcloud_upload.rs
-msgid "Mixcloud answered {}"
-msgstr "Mixcloud respondió {}"
-
 #: crates/app/src/mixer_picker.rs
 msgid "No input device"
 msgstr "Sin dispositivo de entrada"
+
+#: crates/app/src/now_playing.rs
+msgid "The overlay page can't start: {}"
+msgstr "La página de overlay no puede iniciar: {}"
+
+#: crates/app/src/osc.rs
+msgid "Port {} is used by another app. Pick another port."
+msgstr "Otra app usa el puerto {}. Elige otro puerto."
 
 #: crates/app/src/prefs/analysis_cache.rs
 msgid "The analysis task did not finish."
@@ -8888,6 +9451,14 @@ msgstr "Resultado de la caché de análisis"
 #: crates/app/src/prefs/analysis_cache.rs
 msgid "Compacting…"
 msgstr "Compactando…"
+
+#: crates/app/src/prefs/analysis_cache.rs
+msgid "Compacted {} entries and saved {}."
+msgstr "Se compactaron {} entradas y se ahorró {}."
+
+#: crates/app/src/prefs/analysis_cache.rs
+msgid "Couldn't compact the analysis cache: {}"
+msgstr "No se pudo compactar la caché de análisis: {}"
 
 #: crates/app/src/prefs/audio.rs
 msgid "Auto gain"
@@ -9072,6 +9643,10 @@ msgid "Backup folder"
 msgstr "Carpeta de respaldos"
 
 #: crates/app/src/prefs/backups.rs
+msgid "Pick a cloud folder to keep backups off this computer."
+msgstr "Elige una carpeta en la nube para tener respaldos fuera de este equipo."
+
+#: crates/app/src/prefs/backups.rs
 msgid "Back up now"
 msgstr "Respaldar ahora"
 
@@ -9082,6 +9657,18 @@ msgstr "Restaurar…"
 #: crates/app/src/prefs/backups.rs
 msgid "Restore a backup"
 msgstr "Restaurar un respaldo"
+
+#: crates/app/src/prefs/backups.rs
+msgid "Replaces the library and settings. How things are now is backed up first."
+msgstr "Reemplaza la biblioteca y los ajustes. Antes se respalda cómo está todo ahora."
+
+#: crates/app/src/prefs/backups.rs
+msgid "Couldn't back up: {}"
+msgstr "No se pudo respaldar: {}"
+
+#: crates/app/src/prefs/backups.rs
+msgid "Choose an openDJ backup (.opendjbackup)"
+msgstr "Elige un respaldo de openDJ (.opendjbackup)"
 
 #: crates/app/src/prefs/broadcasting.rs
 msgid "Loudness target"
@@ -9134,6 +9721,10 @@ msgstr "Estilo del overlay"
 #: crates/app/src/prefs/broadcasting.rs
 msgid "Files folder"
 msgstr "Carpeta de archivos"
+
+#: crates/app/src/prefs/broadcasting.rs
+msgid "Where now-playing.txt and now-playing.json are kept, for a Text source in OBS."
+msgstr "Dónde se guardan now-playing.txt y now-playing.json, para una fuente de texto en OBS."
 
 #: crates/app/src/prefs/broadcasting.rs
 msgid "Text file line"
@@ -9216,6 +9807,10 @@ msgid "Last.fm shared secret"
 msgstr "Secreto compartido de Last.fm"
 
 #: crates/app/src/prefs/broadcasting.rs
+msgid "Opens Last.fm in the browser to allow openDJ."
+msgstr "Abre Last.fm en el navegador web para autorizar a openDJ."
+
+#: crates/app/src/prefs/broadcasting.rs
 msgid "Waiting…"
 msgstr "Esperando…"
 
@@ -9242,6 +9837,10 @@ msgstr "Transmite tu mezcla a una radio por internet: agrega el servidor Icecast
 #: crates/app/src/prefs/broadcasting.rs
 msgid "Stations"
 msgstr "Estaciones"
+
+#: crates/app/src/prefs/broadcasting.rs
+msgid "Not set up yet: fill in its server."
+msgstr "Aún sin configurar: completa su servidor."
 
 #: crates/app/src/prefs/broadcasting.rs
 msgid "Server and stream"
@@ -9272,6 +9871,10 @@ msgid "Address"
 msgstr "Dirección"
 
 #: crates/app/src/prefs/broadcasting.rs
+msgid "The server's host name or IP address, such as radio.example.org."
+msgstr "El nombre de host o la dirección IP del servidor, como radio.example.org."
+
+#: crates/app/src/prefs/broadcasting.rs
 #: crates/app/src/prefs.rs
 msgid "Port"
 msgstr "Puerto"
@@ -9279,6 +9882,10 @@ msgstr "Puerto"
 #: crates/app/src/prefs/broadcasting.rs
 msgid "Mount point"
 msgstr "Punto de montaje"
+
+#: crates/app/src/prefs/broadcasting.rs
+msgid "Where listeners find the stream, such as /live."
+msgstr "Dónde encuentran el stream los oyentes, como /live."
 
 #: crates/app/src/prefs/broadcasting.rs
 msgid "User"
@@ -9337,6 +9944,10 @@ msgid "Stream name"
 msgstr "Nombre del stream"
 
 #: crates/app/src/prefs/broadcasting.rs
+msgid "Shown to listeners; the station's name when empty."
+msgstr "Se muestra a los oyentes; si está vacío, el nombre de la estación."
+
+#: crates/app/src/prefs/broadcasting.rs
 #: crates/app/src/prefs/privacy.rs
 msgid "Website"
 msgstr "Sitio web"
@@ -9360,6 +9971,10 @@ msgstr "Probar"
 #: crates/app/src/prefs/broadcasting.rs
 msgid "Test the connection"
 msgstr "Probar la conexión"
+
+#: crates/app/src/prefs/broadcasting.rs
+msgid "Connects with these settings and hangs up, without going on air."
+msgstr "Se conecta con estos ajustes y cuelga, sin salir al aire."
 
 #: crates/app/src/prefs/broadcasting.rs
 #: crates/app/src/prefs/library.rs
@@ -9401,6 +10016,10 @@ msgstr "Nombre de DJ"
 #: crates/app/src/prefs/broadcasting.rs
 msgid "For {dj} in the title."
 msgstr "Para {dj} en el título."
+
+#: crates/app/src/prefs/broadcasting.rs
+msgid "Connected: the server took the stream. Ready to go on air."
+msgstr "Conectado: el servidor aceptó el stream. Listo para salir al aire."
 
 #: crates/app/src/prefs/controllers.rs
 msgid "Controller mappings were not found, so MIDI controllers are off."
@@ -9517,6 +10136,7 @@ msgid "Moving files that were waiting…"
 msgstr "Moviendo los archivos que estaban en espera…"
 
 #: crates/app/src/prefs/events.rs
+#: crates/app/src/prefs/library.rs
 #: crates/app/src/prefs.rs
 msgid "Updating what comes in from other apps…"
 msgstr "Actualizando lo que llega de otras apps…"
@@ -9540,6 +10160,43 @@ msgstr "Todos los atajos volvieron a sus valores predeterminados."
 #: crates/app/src/prefs/events.rs
 msgid "Choose a folder"
 msgstr "Elige una carpeta"
+
+#: crates/app/src/prefs/events.rs
+msgid "Its tracks leave your library on the next update, except ones you rated, played, staged or put in a list: Library Health shows those under Outside folders. The files stay."
+msgstr "Sus pistas salen de tu biblioteca en la próxima actualización, salvo las que valoraste, reprodujiste, pusiste en una etapa o en una lista: Salud de la biblioteca las muestra en Fuera de las carpetas. Los archivos se quedan."
+
+#: crates/app/src/prefs/events.rs
+msgid "Choose a folder to watch for new music"
+msgstr "Elige una carpeta para vigilar música nueva"
+
+#: crates/app/src/prefs/events.rs
+msgid "Choose the In Prep folder"
+msgstr "Elige la carpeta In Prep"
+
+#: crates/app/src/prefs/events.rs
+msgid "Choose the Play Ready folder"
+msgstr "Elige la carpeta Play Ready"
+
+#: crates/app/src/prefs/events.rs
+msgid "Choose your albums folder"
+msgstr "Elige tu carpeta de álbumes"
+
+#: crates/app/src/prefs/events.rs
+msgid "Choose your Recordings folder"
+msgstr "Elige tu carpeta de grabaciones"
+
+#: crates/app/src/prefs/events.rs
+msgid "Choose where to save recordings"
+msgstr "Elige dónde guardar las grabaciones"
+
+#: crates/app/src/prefs/events.rs
+#: crates/app/src/prefs/library.rs
+msgid "Updating… new tracks appear in your library as they are found."
+msgstr "Actualizando… las pistas nuevas aparecen en tu biblioteca a medida que se encuentran."
+
+#: crates/app/src/prefs/events.rs
+msgid "Tag {}"
+msgstr "Etiqueta {}"
 
 #: crates/app/src/prefs/instruments.rs
 msgid "{} is plugged in"
@@ -9687,6 +10344,10 @@ msgid "Set"
 msgstr "Conjunto"
 
 #: crates/app/src/prefs/keyboard.rs
+msgid "New set from this one"
+msgstr "Nuevo conjunto a partir de este"
+
+#: crates/app/src/prefs/keyboard.rs
 msgid "Delete this set"
 msgstr "Eliminar este conjunto"
 
@@ -9715,6 +10376,10 @@ msgid "Reset all shortcuts"
 msgstr "Restablecer todos los atajos"
 
 #: crates/app/src/prefs/keyboard.rs
+msgid "Back to openDJ's own: {} to {} rate the picked tracks."
+msgstr "De vuelta a los de openDJ: {} a {} valoran las pistas elegidas."
+
+#: crates/app/src/prefs/keyboard.rs
 msgid "A verb alone acts on the master deck; “deck 2 play” on deck 2. “&” runs one action after another, “play ? pause : play” asks first, and “toggle 'slip_enabled'” reaches any control by its Mixxx name."
 msgstr "Un verbo solo actúa sobre el deck master; “deck 2 play”, sobre el deck 2. “&” ejecuta una acción tras otra, “play ? pause : play” pregunta primero, y “toggle 'slip_enabled'” llega a cualquier control por su nombre de Mixxx."
 
@@ -9731,8 +10396,32 @@ msgid "Play/pause, next and previous keys, headphone buttons and the system's No
 msgstr "Las teclas de reproducir/pausar, siguiente y anterior, los botones de los audífonos y Ahora suena del sistema siempre funcionan en Reproductor. Activado, también reproducen y pausan el deck master en los diseños de DJ, donde un botón de los audífonos podría detener un deck en pleno set."
 
 #: crates/app/src/prefs/library.rs
+msgid "Choose where to keep backups"
+msgstr "Elige dónde guardar los respaldos"
+
+#: crates/app/src/prefs/library.rs
+msgid "Choose where to keep the now-playing files"
+msgstr "Elige dónde guardar los archivos de «sonando ahora»"
+
+#: crates/app/src/prefs/library.rs
+msgid "Updating… tracks in the stage folders get their stage."
+msgstr "Actualizando… las pistas de las carpetas de etapa reciben su etapa."
+
+#: crates/app/src/prefs/library.rs
+msgid "Music folders"
+msgstr "Carpetas de música"
+
+#: crates/app/src/prefs/library.rs
 msgid "Stages"
 msgstr "Etapas"
+
+#: crates/app/src/prefs/library.rs
+msgid "Stages follow a track from new to ready to play. New music lands in the Inbox, you prepare it in In Prep (tags, cover, rating, tempo and key), and it ends up in Play Ready."
+msgstr "Las etapas siguen a una pista desde que es nueva hasta que está lista para sonar. La música nueva llega al Inbox, la preparas en In Prep (etiquetas, portada, valoración, tempo y tonalidad) y termina en Play Ready."
+
+#: crates/app/src/prefs/library.rs
+msgid "Where tracks you are preparing are kept."
+msgstr "Dónde se guardan las pistas que estás preparando."
 
 #: crates/app/src/prefs/library.rs
 msgid "Move files"
@@ -9819,6 +10508,14 @@ msgid "What Library Health's \"Junk in names\" looks for. Clean up shows every c
 msgstr "Qué busca \"Basura en los nombres\" de Salud de la biblioteca. Limpiar muestra cada cambio antes de hacerlo."
 
 #: crates/app/src/prefs/library.rs
+msgid "Ready to bring in"
+msgstr "Lista para traer"
+
+#: crates/app/src/prefs/library.rs
+msgid "Not found here: choose its library file"
+msgstr "No está aquí: elige su archivo de biblioteca"
+
+#: crates/app/src/prefs/library.rs
 msgid "Bring in another DJ app's library: its tracks, cues, grids and lists join your library."
 msgstr "Trae la biblioteca de otra app de DJ: sus pistas, cues, grids y listas se suman a tu biblioteca."
 
@@ -9847,6 +10544,10 @@ msgid "Add an app's library"
 msgstr "Agregar la biblioteca de una app"
 
 #: crates/app/src/prefs/library.rs
+msgid "Found on this computer: {}"
+msgstr "En este equipo: {}"
+
+#: crates/app/src/prefs/library.rs
 msgid "No limit"
 msgstr "Sin límite"
 
@@ -9873,6 +10574,14 @@ msgstr "Stems de alta calidad guardados"
 #: crates/app/src/prefs/library.rs
 msgid "Quick stems model: {}. High quality model: {}."
 msgstr "Modelo de stems rápidos: {}. Modelo de alta calidad: {}."
+
+#: crates/app/src/prefs/library.rs
+msgid "One folder per album, or Artist › Album folders. Albums are in your library and under Albums in the rail, where they play gapless."
+msgstr "Una carpeta por álbum, o carpetas Artista › Álbum. Los álbumes están en tu biblioteca y en Álbumes en la barra lateral, donde suenan sin pausas."
+
+#: crates/app/src/prefs/library.rs
+msgid "Whole DJ mixes, yours and others'. They stay out of your library and show under Recordings in the rail. Your recordings are saved in its \"{}\" folder."
+msgstr "Mixes de DJ completos, tuyos y de otros. Quedan fuera de tu biblioteca y se muestran en Grabaciones en la barra lateral. Tus grabaciones se guardan en su carpeta \"{}\"."
 
 #: crates/app/src/prefs/library.rs
 msgid "Bring in"
@@ -9923,6 +10632,7 @@ msgstr "Importar"
 
 #: crates/app/src/prefs/library.rs
 #: crates/app/src/prefs/pages.rs
+#: crates/app/src/prefs.rs
 msgid "Import from {}"
 msgstr "Importar desde {}"
 
@@ -9937,6 +10647,30 @@ msgstr "Lee la biblioteca de {} ahora."
 #: crates/app/src/prefs/library.rs
 msgid "Remove import"
 msgstr "Quitar importación"
+
+#: crates/app/src/prefs/library.rs
+msgid "Press again to remove. Tracks in your lists or music folder stay."
+msgstr "Presiona de nuevo para quitar. Las pistas en tus listas o en tu carpeta de música se quedan."
+
+#: crates/app/src/prefs/library.rs
+msgid "Takes out what came in; its switch only pauses it."
+msgstr "Quita lo que se trajo; su interruptor solo lo pausa."
+
+#: crates/app/src/prefs/library.rs
+msgid "Choose {}'s library first."
+msgstr "Primero elige la biblioteca de {}."
+
+#: crates/app/src/prefs/library.rs
+msgid "Bringing in {}… tracks appear in your library when it is done."
+msgstr "Trayendo {}… las pistas aparecen en tu biblioteca cuando termine."
+
+#: crates/app/src/prefs/library.rs
+msgid "Removing what came in from {}…"
+msgstr "Quitando lo que se trajo de {}…"
+
+#: crates/app/src/prefs/library.rs
+msgid "Choose {}'s database"
+msgstr "Elige la base de datos de {}"
 
 #: crates/app/src/prefs/library.rs
 msgid "Tracks and lists"
@@ -9963,8 +10697,24 @@ msgid "openDJ only takes {}'s grid on tracks with none."
 msgstr "openDJ solo toma el grid de {} en pistas que no tienen uno."
 
 #: crates/app/src/prefs/library.rs
+msgid "Off, only tracks you already have get the rest."
+msgstr "Desactivado, solo las pistas que ya tienes reciben el resto."
+
+#: crates/app/src/prefs/library.rs
+msgid "With their names and colors."
+msgstr "Con sus nombres y colores."
+
+#: crates/app/src/prefs/library.rs
+msgid "Come in locked; grids you edited here stay."
+msgstr "Llegan bloqueados; los grids que editaste aquí se quedan."
+
+#: crates/app/src/prefs/library.rs
 msgid "Track colors."
 msgstr "Colores de pista."
+
+#: crates/app/src/prefs/library.rs
+msgid "Stars, play counts and when last played."
+msgstr "Estrellas, número de reproducciones y última reproducción."
 
 #: crates/app/src/prefs/pages.rs
 msgid "Test the speakers"
@@ -9985,6 +10735,10 @@ msgstr "Un pitido corto en los audífonos."
 #: crates/app/src/prefs/pages.rs
 msgid "Controller with a sound card, such as the DDJ-FLX4: pick it for both, on channels 1 & 2 and 3 & 4."
 msgstr "Controlador con tarjeta de sonido, como el DDJ-FLX4: elígelo para ambos, en los canales 1 y 2, y 3 y 4."
+
+#: crates/app/src/prefs/pages.rs
+msgid "Press a button or move a knob to check it's working."
+msgstr "Presiona un botón o mueve una perilla para comprobar que funciona."
 
 #: crates/app/src/prefs/pages.rs
 msgid "Importing from {}"
@@ -10494,6 +11248,10 @@ msgid "Plugin folders"
 msgstr "Carpetas de plugins"
 
 #: crates/app/src/prefs/plugins.rs
+msgid "Where openDJ looks for .clap and .vst3 plugins, besides the system's own plugin folders."
+msgstr "Dónde busca openDJ plugins .clap y .vst3, además de las carpetas de plugins del sistema."
+
+#: crates/app/src/prefs/plugins.rs
 msgid "Scan when openDJ starts"
 msgstr "Escanear al iniciar openDJ"
 
@@ -10504,6 +11262,14 @@ msgstr "Busca plugins nuevos o actualizados en segundo plano al iniciar, para qu
 #: crates/app/src/prefs/plugins.rs
 msgid "Details…"
 msgstr "Detalles…"
+
+#: crates/app/src/prefs/plugins.rs
+msgid "Plugins · {} found, {} in the Jam list"
+msgstr "Plugins · {} encontrados, {} en la lista de Jam"
+
+#: crates/app/src/prefs/plugins.rs
+msgid "Plugins · {} found, {} in every FX list"
+msgstr "Plugins · {} encontrados, {} en todas las listas de FX"
 
 #: crates/app/src/prefs/plugins.rs
 msgid "Instruments switched on show in the Jam list and the Instrument input in the MIC panel."
@@ -10623,8 +11389,20 @@ msgid "Streaming"
 msgstr "Streaming"
 
 #: crates/app/src/prefs/sources.rs
+msgid "Through its add-on"
+msgstr "Mediante su complemento"
+
+#: crates/app/src/prefs/sources.rs
 msgid "Signed in"
 msgstr "Sesión iniciada"
+
+#: crates/app/src/prefs/sources.rs
+msgid "An add-on signs in to {} for you: sign in from {} in the rail. Your playlists and search show there, and a double-click, a drag onto a deck or Download fetches a track into your Inbox."
+msgstr "Un complemento inicia sesión en {} por ti: inicia sesión desde {} en la barra lateral. Tus playlists y la búsqueda aparecen ahí, y un doble clic, arrastrar a un deck o Descargar trae una pista a tu Inbox."
+
+#: crates/app/src/prefs/sources.rs
+msgid "Sign in from {} in the rail. Its playlists show there, and tracks also in your library can be played. {} is browse only: nothing downloads and nothing is cached."
+msgstr "Inicia sesión desde {} en la barra lateral. Sus playlists aparecen ahí, y las pistas que también están en tu biblioteca se pueden reproducir. {} es solo para explorar: nada se descarga ni se guarda en caché."
 
 #: crates/app/src/prefs/sources.rs
 msgid "Not set up"
@@ -10654,6 +11432,34 @@ msgid "Clear the analysis cache ({})?"
 msgstr "¿Borrar la caché de análisis ({})?"
 
 #: crates/app/src/prefs/storage.rs
+msgid "Every track is analyzed again when it next loads: its waveform, tempo and key. Cues and tags stay in your library."
+msgstr "Cada pista se analiza de nuevo la próxima vez que se cargue: su forma de onda, tempo y tonalidad. Los cues y las etiquetas se quedan en tu biblioteca."
+
+#: crates/app/src/prefs/storage.rs
+msgid "Clear high quality stems ({})?"
+msgstr "¿Borrar los stems de alta calidad ({})?"
+
+#: crates/app/src/prefs/storage.rs
+msgid "Preparing them again takes a while for each track. Tracks still get quick stems when they load."
+msgstr "Prepararlos de nuevo toma un rato por pista. Las pistas siguen recibiendo stems rápidos al cargarse."
+
+#: crates/app/src/prefs/storage.rs
+msgid "Clear played tracks ({})?"
+msgstr "¿Borrar las pistas reproducidas ({})?"
+
+#: crates/app/src/prefs/storage.rs
+msgid "Tracks played from your servers download again when next played. Tracks you added to your library stay."
+msgstr "Las pistas reproducidas desde tus servidores se descargan otra vez la próxima vez que suenen. Las que agregaste a tu biblioteca se quedan."
+
+#: crates/app/src/prefs/storage.rs
+msgid "Clear analyses of files gone?"
+msgstr "¿Borrar los análisis de archivos que ya no están?"
+
+#: crates/app/src/prefs/storage.rs
+msgid "Waveforms, tempo and key kept for files no longer in your library, deleted or changed, untouched for a month. Your library's tracks keep theirs."
+msgstr "Formas de onda, tempo y tonalidad guardados de archivos que ya no están en tu biblioteca, borrados o cambiados, sin tocar durante un mes. Las pistas de tu biblioteca conservan los suyos."
+
+#: crates/app/src/prefs/storage.rs
 #: crates/app/src/prefs.rs
 msgid "Storage"
 msgstr "Almacenamiento"
@@ -10662,6 +11468,30 @@ msgstr "Almacenamiento"
 msgid "Clear the analysis cache, stems and played tracks"
 msgstr "Borrar la caché de análisis, los stems y las pistas reproducidas"
 
+#: crates/app/src/prefs/storage.rs
+msgid "Cleared {1} from {0} analysis."
+msgid_plural "Cleared {1} from {0} analyses."
+msgstr[0] "Se borraron {1} de {0} análisis."
+msgstr[1] "Se borraron {1} de {0} análisis."
+
+#: crates/app/src/prefs/storage.rs
+msgid "Cleared {1} of stems from {0} track."
+msgid_plural "Cleared {1} of stems from {0} tracks."
+msgstr[0] "Se borraron {1} de stems de {0} pista."
+msgstr[1] "Se borraron {1} de stems de {0} pistas."
+
+#: crates/app/src/prefs/storage.rs
+msgid "No analyses of files gone."
+msgstr "No hay análisis de archivos que ya no están."
+
+#: crates/app/src/prefs/storage.rs
+msgid "There were no played tracks to clear."
+msgstr "No había pistas reproducidas que borrar."
+
+#: crates/app/src/prefs/storage.rs
+msgid "Cleared {} of played tracks."
+msgstr "Se borraron {} de pistas reproducidas."
+
 #: crates/app/src/prefs/tags.rs
 msgid "Tags sit in groups you make, such as Mood, Instruments or Vibe. Each group is a search word (mood:uplifting) and a filter on the bar above the track list."
 msgstr "Las etiquetas van en grupos que tú creas, como Mood, Instrumentos o Vibe. Cada grupo es una palabra de búsqueda (mood:uplifting) y un filtro en la barra sobre la lista de pistas."
@@ -10669,6 +11499,16 @@ msgstr "Las etiquetas van en grupos que tú creas, como Mood, Instrumentos o Vib
 #: crates/app/src/prefs/tags.rs
 msgid "No tags yet"
 msgstr "Aún no hay etiquetas"
+
+#: crates/app/src/prefs/tags.rs
+msgid "{} on {}"
+msgstr "{} en {}"
+
+#: crates/app/src/prefs/tags.rs
+msgid "{} tag"
+msgid_plural "{} tags"
+msgstr[0] "{} etiqueta"
+msgstr[1] "{} etiquetas"
 
 #: crates/app/src/prefs/tags.rs
 msgid "Several"
@@ -10681,6 +11521,12 @@ msgstr "Una"
 #: crates/app/src/prefs/tags.rs
 msgid "Remove {}?"
 msgstr "¿Quitar {}?"
+
+#: crates/app/src/prefs/tags.rs
+msgid "Its tags come off {} track."
+msgid_plural "Its tags come off {} tracks."
+msgstr[0] "Sus etiquetas se quitan de {} pista."
+msgstr[1] "Sus etiquetas se quitan de {} pistas."
 
 #: crates/app/src/prefs/tags.rs
 msgid "Add a group"
@@ -10703,8 +11549,24 @@ msgid "Delete {}?"
 msgstr "¿Eliminar {}?"
 
 #: crates/app/src/prefs/tags.rs
+msgid "It comes off {} track."
+msgid_plural "It comes off {} tracks."
+msgstr[0] "Se quita de {} pista."
+msgstr[1] "Se quita de {} pistas."
+
+#: crates/app/src/prefs/tags.rs
+msgid "Merge {} into…"
+msgstr "Combinar {} con…"
+
+#: crates/app/src/prefs/tags.rs
 msgid "Or merge it"
 msgstr "O combínala"
+
+#: crates/app/src/prefs/tags.rs
+msgid "Its {} track gets the tag you pick."
+msgid_plural "Its {} tracks get the tag you pick."
+msgstr[0] "Su {} pista recibe la etiqueta que elijas."
+msgstr[1] "Sus {} pistas reciben la etiqueta que elijas."
 
 #: crates/app/src/prefs/vinyl.rs
 msgid "Reading timecode."
@@ -10837,6 +11699,14 @@ msgstr "Refuerzo de entrada"
 #: crates/app/src/prefs/vinyl.rs
 msgid "Raises quiet timecode before it is read."
 msgstr "Sube un timecode bajo antes de leerlo."
+
+#: crates/app/src/prefs/vinyl.rs
+msgid "Pick an input to use vinyl control on this deck."
+msgstr "Elige una entrada para usar control por vinilo en este deck."
+
+#: crates/app/src/prefs/vinyl.rs
+msgid "Connect the {} first."
+msgstr "Primero conecta {}."
 
 #: crates/app/src/prefs/vinyl.rs
 msgid "Deck {}: {}."
@@ -11069,6 +11939,14 @@ msgid "Send to"
 msgstr "Enviar a"
 
 #: crates/app/src/prefs.rs
+msgid "Apps to send changes and events (beats, phrases, tracks, hot cues) to, as address:port, separated by commas, for example 192.168.1.20:8000. An app that sends from the same computer gets its answers here too."
+msgstr "Apps a las que enviar cambios y eventos (beats, frases, pistas, hot cues), como dirección:puerto, separadas por comas, por ejemplo 192.168.1.20:8000. Una app que envía desde el mismo equipo también recibe aquí sus respuestas."
+
+#: crates/app/src/prefs.rs
+msgid "Not understood: {}"
+msgstr "No se entendió: {}"
+
+#: crates/app/src/prefs.rs
 msgid "Only this computer"
 msgstr "Solo este equipo"
 
@@ -11093,6 +11971,10 @@ msgid "Whose titles, ratings and colors a track keeps."
 msgstr "De quién son los títulos, valoraciones y colores que conserva una pista."
 
 #: crates/app/src/prefs.rs
+msgid "Not found"
+msgstr "No se encontró"
+
+#: crates/app/src/prefs.rs
 msgid "{} database"
 msgstr "Base de datos de {}"
 
@@ -11103,6 +11985,30 @@ msgstr "{} no tiene listas para traer, solo pistas."
 #: crates/app/src/prefs.rs
 msgid "Grids and cues you edit in openDJ stay either way. Import brings it in now. openDJ checks {}'s files each time it starts and brings in what changed; you can change these choices in Settings › Library."
 msgstr "Los grids y cues que edites en openDJ se conservan de todos modos. Importar la trae ahora. openDJ revisa los archivos de {} cada vez que se inicia y trae lo que cambió; puedes cambiar estas opciones en Ajustes › Biblioteca."
+
+#: crates/app/src/prefs.rs
+msgid "Find your {} library"
+msgstr "Busca tu biblioteca de {}"
+
+#: crates/app/src/prefs.rs
+msgid "Choose which lists come across"
+msgstr "Elige qué listas se traen"
+
+#: crates/app/src/prefs.rs
+msgid "Choose whose tags win when they differ"
+msgstr "Elige qué etiquetas ganan cuando difieren"
+
+#: crates/app/src/prefs.rs
+msgid "{} lists"
+msgstr "Listas de {}"
+
+#: crates/app/src/prefs.rs
+msgid "Tick the lists to bring in. A folder's tick box does everything in it."
+msgstr "Marca las listas que quieres traer. La casilla de una carpeta incluye todo lo que contiene."
+
+#: crates/app/src/prefs.rs
+msgid "Step {} of 3 · {}"
+msgstr "Paso {} de 3 · {}"
 
 #: crates/app/src/quick_search.rs
 msgid "Mixing into {}…"
@@ -11129,8 +12035,44 @@ msgid "Do you really want to quit?"
 msgstr "¿De verdad quieres salir?"
 
 #: crates/app/src/room_eq.rs
+msgid "Save “{}”"
+msgstr "Guardar “{}”"
+
+#: crates/app/src/room_eq.rs
 msgid "Save as…"
 msgstr "Guardar como…"
+
+#: crates/app/src/room_eq.rs
+msgid "Delete “{}”"
+msgstr "Eliminar “{}”"
+
+#: crates/app/src/room_eq.rs
+msgid "Venue {}"
+msgstr "Local {}"
+
+#: crates/app/src/room_eq.rs
+msgid "No output is the booth yet: give one the Booth role on the Devices tab."
+msgstr "Ninguna salida es la cabina todavía: dale a una el rol Booth en la pestaña Dispositivos."
+
+#: crates/app/src/sampler.rs
+msgid "Couldn't make the pack: {}"
+msgstr "No se pudo crear el pack: {}"
+
+#: crates/app/src/sampler.rs
+msgid "Couldn't rename the pack: {}"
+msgstr "No se pudo renombrar el pack: {}"
+
+#: crates/app/src/sampler.rs
+msgid "Couldn't delete the pack: {}"
+msgstr "No se pudo eliminar el pack: {}"
+
+#: crates/app/src/sampler.rs
+msgid "Couldn't export the pack: {}"
+msgstr "No se pudo exportar el pack: {}"
+
+#: crates/app/src/sampler.rs
+msgid "Choose a sample pack (.opendjpack)"
+msgstr "Elige un pack de samples (.opendjpack)"
 
 #: crates/app/src/sampler.rs
 msgid "Choose a sample"
@@ -11139,6 +12081,18 @@ msgstr "Elige un sample"
 #: crates/app/src/scrobble.rs
 msgid "Checking the token…"
 msgstr "Revisando el token…"
+
+#: crates/app/src/scrobble.rs
+msgid "ListenBrainz didn't accept this token. Copy it again from listenbrainz.org/settings."
+msgstr "ListenBrainz no aceptó este token. Cópialo de nuevo desde listenbrainz.org/settings."
+
+#: crates/app/src/scrobble.rs
+msgid "Can't reach ListenBrainz now; plays wait until it answers."
+msgstr "No se puede conectar con ListenBrainz ahora; las reproducciones esperan hasta que responda."
+
+#: crates/app/src/scrobble.rs
+msgid "Can't reach ListenBrainz now · {} waiting to be sent"
+msgstr "No se puede conectar con ListenBrainz ahora · {} en espera de envío"
 
 #: crates/app/src/session.rs
 msgid "All MIDI"
@@ -11153,20 +12107,20 @@ msgid "No built-in match yet: not played"
 msgstr "Aún no hay equivalente incluido: no suena"
 
 #: crates/app/src/session.rs
-msgid "Pick an amp capture (.nam)"
-msgstr "Elige una captura de amplificador (.nam)"
-
-#: crates/app/src/session.rs
-msgid "Pick a cabinet impulse response"
-msgstr "Elige una respuesta de impulso de gabinete"
-
-#: crates/app/src/session.rs
 msgid "Open a Session (.odset) or a Live Set (.als)"
 msgstr "Abre una Session (.odset) o un Live Set (.als)"
 
 #: crates/app/src/session.rs
+msgid "That isn't a Session (.odset) or a Live set (.als)."
+msgstr "Eso no es una Session (.odset) ni un set de Live (.als)."
+
+#: crates/app/src/session.rs
 msgid "Arrangement and some parts left out"
 msgstr "Se dejaron fuera el Arrangement y algunas partes"
+
+#: crates/app/src/session.rs
+msgid "Give the Session a name."
+msgstr "Ponle un nombre a la Session."
 
 #: crates/app/src/session.rs
 msgid "Can't make {}: {}"
@@ -11187,6 +12141,18 @@ msgstr "La Session no pudo iniciar: {}"
 #: crates/app/src/session.rs
 msgid "Not found: {}"
 msgstr "No se encontró: {}"
+
+#: crates/app/src/shortcuts.rs
+msgid "Off. Type an action, or pick one from Actions."
+msgstr "Desactivado. Escribe una acción o elige una en Acciones."
+
+#: crates/app/src/shortcuts.rs
+msgid "Deck {} has no track"
+msgstr "El deck {} no tiene pista"
+
+#: crates/app/src/shortcuts.rs
+msgid "Pick a track in the browser first"
+msgstr "Primero elige una pista en el navegador"
 
 #: crates/app/src/skin_picture.rs
 msgid "Choose a picture (PNG or JPG)"
@@ -11221,6 +12187,10 @@ msgid "Couldn't uninstall the skin: {}"
 msgstr "No se pudo desinstalar el skin: {}"
 
 #: crates/app/src/skins.rs
+msgid "Started with the built-in look (Shift held or --default-skin). Your skins and tweaks are back at the next start."
+msgstr "Se inició con el aspecto integrado (Shift presionado o --default-skin). Tus skins y ajustes vuelven en el próximo inicio."
+
+#: crates/app/src/skins.rs
 msgid "This graphics driver can't show the window's colours."
 msgstr "Este controlador gráfico no puede mostrar los colores de la ventana."
 
@@ -11235,6 +12205,51 @@ msgstr "Se detiene en {}"
 #: crates/app/src/sleep_timer.rs
 msgid "Stops after this track"
 msgstr "Se detiene después de esta pista"
+
+#: crates/app/src/soundcloud.rs
+#: crates/app/src/tidal.rs
+msgid "My Tracks"
+msgstr "Mis pistas"
+
+#: crates/app/src/soundcloud.rs
+msgid "Enter your SoundCloud app's client ID and secret first."
+msgstr "Primero escribe el client ID y el secret de tu app de SoundCloud."
+
+#: crates/app/src/soundcloud.rs
+msgid "Couldn't listen on port {} for SoundCloud's reply: {}"
+msgstr "No se pudo escuchar en el puerto {} la respuesta de SoundCloud: {}"
+
+#: crates/app/src/soundcloud.rs
+msgid "SoundCloud sent no access token"
+msgstr "SoundCloud no envió un token de acceso"
+
+#: crates/app/src/soundcloud.rs
+msgid "Not signed in to SoundCloud"
+msgstr "Sin sesión iniciada en SoundCloud"
+
+#: crates/app/src/soundcloud.rs
+msgid "SoundCloud kept refusing the request"
+msgstr "SoundCloud siguió rechazando la solicitud"
+
+#: crates/app/src/soundcloud.rs
+msgid "SoundCloud signed you out. Sign in again."
+msgstr "SoundCloud cerró tu sesión. Inicia sesión de nuevo."
+
+#: crates/app/src/soundcloud.rs
+msgid "SoundCloud said: {}"
+msgstr "SoundCloud dijo: {}"
+
+#: crates/app/src/soundcloud.rs
+msgid "SoundCloud answered {}"
+msgstr "SoundCloud respondió {}"
+
+#: crates/app/src/sources.rs
+msgid "The add-on stopped."
+msgstr "El complemento se detuvo."
+
+#: crates/app/src/sources.rs
+msgid "The add-on didn't answer."
+msgstr "El complemento no respondió."
 
 #: crates/app/src/sources.rs
 msgid "Not a source."
@@ -11259,10 +12274,6 @@ msgstr "Primero completa todos los campos."
 #: crates/app/src/sources.rs
 msgid "The search went away."
 msgstr "La búsqueda ya no está."
-
-#: crates/app/src/sources.rs
-msgid "Not on {}"
-msgstr "No está en {}"
 
 #: crates/app/src/sources.rs
 msgid "Couldn't find it to download."
@@ -11294,12 +12305,64 @@ msgid "Nothing downloaded yet."
 msgstr "Aún no se ha descargado nada."
 
 #: crates/app/src/sources.rs
+msgid "Searching… {} so far"
+msgstr "Buscando… {} hasta ahora"
+
+#: crates/app/src/sources.rs
 msgid "Nothing found"
 msgstr "No se encontró nada"
 
 #: crates/app/src/spotify.rs
+msgid "Liked Songs"
+msgstr "Canciones que te gustan"
+
+#: crates/app/src/spotify.rs
+msgid "Spotify has none of these tracks."
+msgstr "Spotify no tiene ninguna de estas pistas."
+
+#: crates/app/src/spotify.rs
+msgid "Spotify didn't say who you are"
+msgstr "Spotify no dijo quién eres"
+
+#: crates/app/src/spotify.rs
+msgid "Spotify made no playlist"
+msgstr "Spotify no creó la playlist"
+
+#: crates/app/src/spotify.rs
 msgid "Enter your Spotify app's client ID first."
 msgstr "Primero ingresa el client ID de tu app de Spotify."
+
+#: crates/app/src/spotify.rs
+msgid "That isn't a Spotify client ID: copy the 32 letters and digits under Client ID on your app's page at developer.spotify.com."
+msgstr "Eso no es un client ID de Spotify: copia las 32 letras y dígitos que están bajo Client ID en la página de tu app en developer.spotify.com."
+
+#: crates/app/src/spotify.rs
+msgid "Couldn't listen on port {} for Spotify's reply: {}"
+msgstr "No se pudo escuchar en el puerto {} la respuesta de Spotify: {}"
+
+#: crates/app/src/spotify.rs
+msgid "Spotify sent no access token"
+msgstr "Spotify no envió un token de acceso"
+
+#: crates/app/src/spotify.rs
+msgid "Not signed in to Spotify"
+msgstr "Sin sesión iniciada en Spotify"
+
+#: crates/app/src/spotify.rs
+msgid "Spotify kept refusing the request"
+msgstr "Spotify siguió rechazando la solicitud"
+
+#: crates/app/src/spotify.rs
+msgid "Spotify didn't let openDJ make a playlist. Sign out of Spotify in openDJ and sign in again to allow it, then export again."
+msgstr "Spotify no dejó que openDJ creara una playlist. Cierra la sesión de Spotify en openDJ e inicia sesión de nuevo para permitirlo, y luego exporta otra vez."
+
+#: crates/app/src/spotify.rs
+msgid "Spotify said {}: {}"
+msgstr "Spotify dijo {}: {}"
+
+#: crates/app/src/spotify.rs
+msgid "Signed in to {}. You can close this tab and go back to openDJ."
+msgstr "Sesión iniciada en {}. Puedes cerrar esta pestaña y volver a openDJ."
 
 #: crates/app/src/stores.rs
 msgid "Downloading {} into the inbox…"
@@ -11308,6 +12371,34 @@ msgstr "Descargando {} a la carpeta inbox…"
 #: crates/app/src/stores.rs
 msgid "Couldn't download {}: {}"
 msgstr "No se pudo descargar {}: {}"
+
+#: crates/app/src/tidal.rs
+msgid "Artist pages need the TIDAL add-on."
+msgstr "Las páginas de artista necesitan el complemento de TIDAL."
+
+#: crates/app/src/tidal.rs
+msgid "The TIDAL sign-in ran out. Sign in again."
+msgstr "El inicio de sesión de TIDAL caducó. Inicia sesión de nuevo."
+
+#: crates/app/src/tidal.rs
+msgid "Confirm the TIDAL sign-in in your browser…"
+msgstr "Confirma el inicio de sesión de TIDAL en tu navegador web…"
+
+#: crates/app/src/tidal.rs
+msgid "Couldn't sign in: {}"
+msgstr "No se pudo iniciar sesión: {}"
+
+#: crates/app/src/tidal.rs
+msgid "Enter your TIDAL app's client ID first."
+msgstr "Primero escribe el client ID de tu app de TIDAL."
+
+#: crates/app/src/tidal.rs
+msgid "Couldn't listen on port {} for TIDAL's reply: {}"
+msgstr "No se pudo escuchar en el puerto {} la respuesta de TIDAL: {}"
+
+#: crates/app/src/tidal.rs
+msgid "Not signed in to TIDAL"
+msgstr "Sin sesión iniciada en TIDAL"
 
 #: crates/app/src/tour.rs
 msgid "Your music"
@@ -11482,10 +12573,6 @@ msgstr "Dónde suenan el master y los audífonos."
 #: crates/app/src/tour.rs
 msgid "No controller plugged in. openDJ finds one whenever you plug it in."
 msgstr "No hay un controlador conectado. openDJ lo encuentra cuando conectes uno."
-
-#: crates/app/src/tour.rs
-msgid "Found {}."
-msgstr "Encontrado: {}."
 
 #: crates/app/src/tour.rs
 msgid " and "
@@ -12002,6 +13089,10 @@ msgstr "Eso es el DDJ-FLX4"
 #: crates/app/src/tutorials.rs
 msgid "A whole mix on the controller, with its pads and effects. The guide shows every button, with SHIFT."
 msgstr "Una mezcla completa en el controlador, con sus pads y efectos. La guía muestra cada botón, con SHIFT."
+
+#: crates/app/src/update.rs
+msgid "Couldn't install openDJ {}: {}. The release page has the download."
+msgstr "No se pudo instalar openDJ {}: {}. La descarga está en la página de la versión."
 
 #: crates/app/src/update.rs
 msgid "Checking…"

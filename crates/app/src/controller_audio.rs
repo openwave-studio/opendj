@@ -91,14 +91,16 @@ pub(crate) fn play_through(setup: &mut AudioSetup, card: &OutputDevice) {
 pub(crate) fn question(name: &str, card: &OutputDevice) -> (String, String) {
     let title = tr!("Play through the {}?", name);
     let text = if card.channels >= 4 {
-        format!(
-            "The {name} has its own sound card. Use it for the master (channels 1 & 2) and the \
-             headphones (channels 3 & 4)? You can change this in Settings › Audio."
+        tr!(
+            "The {} has its own sound card. Use it for the master (channels 1 & 2) and the \
+             headphones (channels 3 & 4)? You can change this in Settings › Audio.",
+            name
         )
     } else {
-        format!(
-            "The {name} has its own sound card. Play the master through it? You can change this \
-             in Settings › Audio."
+        tr!(
+            "The {} has its own sound card. Play the master through it? You can change this \
+             in Settings › Audio.",
+            name
         )
     };
     (title, text)
