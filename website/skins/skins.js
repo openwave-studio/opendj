@@ -15,7 +15,8 @@
     if (a?.icons?.length) out.push(`Icons (${a.icons.length})`);
     if (a?.faces?.length) out.push(`Control faces (${a.faces.length})`);
     if (a?.frames?.length) out.push(`Frames (${a.frames.length})`);
-    if (a?.buttons?.length) out.push(`Button faces (${new Set(a.buttons.map((b) => b.replace(/-(hover|on|pressed)$/, ""))).size})`);
+    const plain = (a?.buttons || []).filter((b) => !/-(hover|on|pressed)$/.test(b));
+    if (plain.length) out.push(`Button faces (${plain.length})`);
     const f = [a?.fonts?.ui, a?.fonts?.numbers].filter(Boolean);
     if (f.length && a.fonts.files?.length) out.push(`Fonts (${[...new Set(f)].join(", ")})`);
     if (a?.layouts?.length) out.push(`Layouts (${a.layouts.length})`);
@@ -25,8 +26,10 @@
   // (add-skin-shapes 5.1): var(--name) filled in from the scheme, and a
   // size on the root so CSS can stretch it in nine slices.
   const shapeUrl = (p, colors) => {
-    let svg = p.svg.replace(/var\(--([\w-]+)[^)]*\)/g, (_, n) => colors?.[n] || colors?.text || "#888");
-    if (!/<svg[^>]*\swidth=/.test(svg)) svg = svg.replace(/<svg/, `<svg width="${p.size[0]}" height="${p.size[1]}"`);
+    // A fallback may hold its own brackets: var(--x, rgb(0,0,0)).
+    let svg = p.svg.replace(/var\(--([\w-]+)(?:[^()]|\([^()]*\))*\)/g, (_, n) => colors?.[n] || colors?.text || "#888");
+    // The root's size in the units data-slice uses (its viewBox).
+    svg = svg.replace(/<svg\b[^>]*>/, (tag) => tag.replace(/\s(width|height)=("[^"]*"|'[^']*')/g, "").replace(/<svg/, `<svg width="${p.size[0]}" height="${p.size[1]}"`));
     return `data:image/svg+xml,${encodeURIComponent(svg)}`;
   };
   // Nine slices with border-image: corners at their own size, the rest
@@ -45,6 +48,8 @@
     return value < 0.7 ? "#fff" : "rgba(0,0,0,0.82)";
   };
   const FRAME_NAMES = { deck: "Deck", mixer: "Mixer", "fx-slot": "FX slot", card: "Settings card", "top-bar": "Top bar", library: "Library edge", waveform: "Waveform edge" };
+  const FACE_NAMES = { knob: "Knob", "fader-cap": "Fader cap", "crossfader-cap": "Crossfader cap", "jog-center": "Jog centre", "jog-ring": "Jog ring" };
+  const BUTTON_NAMES = { button: "Button", pill: "Pill", pad: "Pad", play: "Play", cue: "CUE", sync: "SYNC", tab: "Tab" };
   const BUTTON_LABELS = { button: "IN", pill: "SYNC", pad: "1", play: "▶", cue: "CUE", sync: "SYNC", tab: "Hot cues" };
   const shapesBox = (a, colors) => {
     const sp = a?.shape_pictures;
@@ -53,10 +58,10 @@
     const frames = Object.entries(sp.frames || {});
     const buttons = Object.entries(sp.buttons || {}).filter(([n]) => !/-(hover|on|pressed)$/.test(n));
     if (!faces.length && !frames.length && !buttons.length) return "";
-    const face = ([n, p]) => `<figure title="${esc(n)}"><img alt="" src="${shapeUrl(p, colors)}"><figcaption>${esc(n)}</figcaption></figure>`;
+    const face = ([n, p]) => `<figure title="${esc(n)}"><img alt="" src="${shapeUrl(p, colors)}"><figcaption>${esc(FACE_NAMES[n] || n)}</figcaption></figure>`;
     const frame = ([n, p]) => `<figure>${sliced(p, colors, 132, 72)}<figcaption>${esc(FRAME_NAMES[n] || n)}</figcaption></figure>`;
     const states = (n) => ["", "-hover", "-on", "-pressed"].filter((st) => st === "" || sp.buttons[n + st]);
-    const button = ([n]) => `<figure><div class="sk-states">${states(n).map((st) => `<span title="${esc(n + st)}">${sliced(sp.buttons[n + st], colors, 56, 24, `<b style="color:${esc(st === "-on" && n !== "tab" ? onText(colors) : colors?.text || "#fff")}">${esc(BUTTON_LABELS[n] || n)}</b>`)}</span>`).join("")}</div><figcaption>${esc(n)}${states(n).length > 1 ? ` <span class="muted">${esc(states(n).slice(1).map((x) => x.slice(1)).join(", "))}</span>` : ""}</figcaption></figure>`;
+    const button = ([n]) => `<figure><div class="sk-states">${states(n).map((st) => `<span title="${esc(st ? st.slice(1) : "plain")}">${sliced(sp.buttons[n + st], colors, 56, 24, `<b style="color:${esc(st === "-on" && n !== "tab" ? onText(colors) : colors?.text || "#fff")}">${esc(BUTTON_LABELS[n] || n)}</b>`)}</span>`).join("")}</div><figcaption>${esc(BUTTON_NAMES[n] || n)}${states(n).length > 1 ? ` <span class="muted">${esc(states(n).map((x) => x.slice(1) || "plain").join(", "))}</span>` : ""}</figcaption></figure>`;
     return `${faces.length ? `<h5>Control faces</h5><div class="sk-icons">${faces.map(face).join("")}</div>` : ""}
       ${frames.length ? `<h5>Frames</h5><div class="sk-frames">${frames.map(frame).join("")}</div>` : ""}
       ${buttons.length ? `<h5>Button faces</h5><div class="sk-buttons">${buttons.map(button).join("")}</div>` : ""}`;
