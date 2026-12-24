@@ -21,6 +21,7 @@ pub use opendj_studio_engine::{
 mod arrange_ui;
 mod audio;
 mod check;
+mod collect;
 mod collection;
 mod dialog;
 mod export;
@@ -54,6 +55,8 @@ thread_local! {
     /// A set to open once the window closes (Open… restarts the studio
     /// with it, so the sound card, Push and plug-ins start clean).
     static NEXT: RefCell<Option<PathBuf>> = const { RefCell::new(None) };
+    /// What the window opened next says in its status line first.
+    static NEXT_NOTE: RefCell<Option<String>> = const { RefCell::new(None) };
     /// The recovery folder of the set this start recovered, for its window
     /// to go on writing to.
     static RECOVERED: RefCell<Option<recovery::Recovery>> = const { RefCell::new(None) };
@@ -169,20 +172,46 @@ fn main() {
         Some("--export-audio") => {
             let (Some(set), Some(out)) = (args.get(1), args.get(2)) else {
                 eprintln!(
-                    "--export-audio needs a set or recording and a .wav file (then --lufs <target> for a loudness target)"
+                    "--export-audio needs a set or recording and a file to write; then --lufs <target> for a loudness target, --format wav16, wav24, wav32f, flac16 or flac24, --stems or --mix-and-stems, --dither or --no-dither"
                 );
                 std::process::exit(2);
             };
-            let loudness = match (args.get(3).map(String::as_str), args.get(4)) {
-                (Some("--lufs"), Some(v)) => match v.parse::<f64>() {
-                    Ok(l) => Some((l, -1.0)),
-                    Err(_) => {
-                        eprintln!("--lufs needs a number, such as -14");
+            let mut loudness = None;
+            let mut options = export::Options::default();
+            let mut dither = None;
+            let mut rest = args[3..].iter();
+            while let Some(flag) = rest.next() {
+                match flag.as_str() {
+                    "--lufs" => match rest.next().and_then(|v| v.parse::<f64>().ok()) {
+                        Some(l) => loudness = Some((l, -1.0)),
+                        None => {
+                            eprintln!("--lufs needs a number, such as -14");
+                            std::process::exit(2);
+                        }
+                    },
+                    "--format" => {
+                        let name = rest.next().map(String::as_str).unwrap_or_default();
+                        match export::FORMATS.iter().find(|f| f.0 == name) {
+                            Some(f) => options.format = f.2,
+                            None => {
+                                eprintln!("--format needs wav16, wav24, wav32f, flac16 or flac24");
+                                std::process::exit(2);
+                            }
+                        }
+                    }
+                    "--stems" => options.what = export::What::Stems,
+                    "--mix-and-stems" => options.what = export::What::Both,
+                    "--dither" => dither = Some(true),
+                    "--no-dither" => dither = Some(false),
+                    other => {
+                        eprintln!("--export-audio doesn't know {other}");
                         std::process::exit(2);
                     }
-                },
-                _ => None,
-            };
+                }
+            }
+            if let Some(d) = dither {
+                options.format.dither = d && options.format.can_dither();
+            }
             let opened = match open_set(std::path::Path::new(set)) {
                 Ok(o) => o,
                 Err(e) => {
@@ -200,9 +229,14 @@ fn main() {
                     .unwrap_or(opendj_studio_engine::recording::fader_position(1.0)),
                 loudness,
             };
-            match export::render(job, std::path::Path::new(out), &|_| {}) {
+            match export::export(job, options, std::path::Path::new(out), &|_| {}) {
                 Ok(x) => {
-                    println!("wrote {out}: {:.1} s", x.seconds);
+                    if options.what != export::What::Stems {
+                        println!("wrote {out}: {:.1} s", x.seconds);
+                    }
+                    for stem in &x.stems {
+                        println!("wrote {}", stem.display());
+                    }
                     if let Some(l) = x.lufs {
                         println!("loudness {l:.1} LUFS, limiting {:.1} dB", x.limiting_db);
                     }
@@ -331,14 +365,25 @@ fn main() {
             timeline: Default::default(),
         },
     };
+    let mut opened = opened;
+    if let Ok(note) = std::env::var(NOTE_ENV) {
+        opened.note = note;
+    }
     if let Err(e) = run_ui(opened) {
         eprintln!("openDJ Studio: {e}");
         std::process::exit(1);
     }
     // Open…: the studio again, with the set picked.
     if let Some(next) = NEXT.take() {
-        let started = std::env::current_exe()
-            .and_then(|exe| std::process::Command::new(exe).arg(next).spawn());
+        let started = std::env::current_exe().and_then(|exe| {
+            let mut cmd = std::process::Command::new(exe);
+            cmd.arg(next);
+            match NEXT_NOTE.take() {
+                Some(note) => cmd.env(NOTE_ENV, note),
+                None => cmd.env_remove(NOTE_ENV),
+            };
+            cmd.spawn()
+        });
         if let Err(e) = started {
             eprintln!("openDJ Studio: can't open the set: {e}");
             std::process::exit(1);
@@ -1054,6 +1099,132 @@ fn ui(
             let n = note.clone();
             window.on_export_done(move |text| *n.borrow_mut() = text.to_string());
         }
+        // Collect All and Save: the plan found on a thread, the question,
+        // the copy on its thread, then the set saved on the copies and
+        // opened again.
+        type Planned = (opendj_studio_engine::collect::Plan, PathBuf);
+        let cp: Rc<RefCell<Option<Planned>>> = Rc::new(RefCell::new(None));
+        {
+            let (cp, w, f, n) = (cp.clone(), window.as_weak(), file.clone(), note.clone());
+            window.on_collect_planned(move || {
+                let Some(win) = w.upgrade() else { return };
+                let (plan, path) = match collect::planned() {
+                    Some(Ok(p)) => p,
+                    Some(Err(e)) => {
+                        *n.borrow_mut() = format!("Not collected: {e}");
+                        return;
+                    }
+                    None => return,
+                };
+                let missing = opendj_studio_engine::collect::missing_text(&plan.missing);
+                if plan.copy.is_empty() {
+                    *n.borrow_mut() = match missing {
+                        Some(m) => format!("Nothing to collect · {m}"),
+                        None => "Nothing to collect: the set's files are in its Media folder".into(),
+                    };
+                    return;
+                }
+                let mut text = format!(
+                    "Copies {} into the Media folder beside {}. Your original files stay where they are.",
+                    plan.text(),
+                    f.borrow().doc.name
+                );
+                let lost = plan.missing.len();
+                if lost > 0 {
+                    text += &format!(
+                        " {lost} file{} can't be found and {} left as {}.",
+                        if lost == 1 { "" } else { "s" },
+                        if lost == 1 { "is" } else { "are" },
+                        if lost == 1 { "it is" } else { "they are" },
+                    );
+                }
+                text += " The set is saved and opens again: undo history is cleared and plug-ins reload.";
+                win.set_collect_note(text.into());
+                *cp.borrow_mut() = Some((plan, path));
+                win.set_collect_open(true);
+            });
+        }
+        {
+            let (cp, w) = (cp.clone(), window.as_weak());
+            window.on_collect_answer(move |go| {
+                let Some(win) = w.upgrade() else { return };
+                win.set_collect_open(false);
+                let Some((plan, path)) = cp.borrow_mut().take() else {
+                    return;
+                };
+                if !go {
+                    return;
+                }
+                let w = w.clone();
+                collect::start(plan, path, move || {
+                    let _ = slint::invoke_from_event_loop(move || {
+                        if let Some(w) = w.upgrade() {
+                            w.invoke_collect_done();
+                        }
+                    });
+                });
+            });
+        }
+        {
+            let (c, p, w, f, n) = (
+                controls.clone(),
+                plugins.clone(),
+                window.as_weak(),
+                file.clone(),
+                note.clone(),
+            );
+            let returns = returns.clone();
+            window.on_collect_done(move || {
+                let Some(win) = w.upgrade() else { return };
+                let Some(done) = collect::take() else { return };
+                // Opening the set again would cut a recording, freeze or
+                // export short: the copies wait until it is through.
+                if freeze::busy() || !export::status().is_empty() || c.recording().is_some() {
+                    collect::put_back(done);
+                    *n.borrow_mut() =
+                        "Files collected: the set is saved and opens again once the recording, freeze or export is done".into();
+                    let w = w.clone();
+                    slint::Timer::single_shot(std::time::Duration::from_millis(500), move || {
+                        if let Some(w) = w.upgrade() {
+                            w.invoke_collect_done();
+                        }
+                    });
+                    return;
+                }
+                collect::finish();
+                let (copied, missing, path) = match done {
+                    Ok(done) => done,
+                    Err(e) => {
+                        *n.borrow_mut() = format!("Not collected: {e}");
+                        return;
+                    }
+                };
+                let text = copied.text(&missing);
+                if copied.moved.is_empty() {
+                    *n.borrow_mut() = format!("Not collected: {text}");
+                    return;
+                }
+                // Saved somewhere else meanwhile: the copies are beside
+                // the old file, so the new one isn't pointed at them.
+                if f.borrow().doc.path.as_deref() != Some(path.as_path()) {
+                    *n.borrow_mut() =
+                        "Not collected: the set was saved somewhere else meanwhile. Pick Collect All and Save again".into();
+                    return;
+                }
+                // The set as it is by now, so edits made during the copy
+                // are kept.
+                let saved =
+                    opendj_studio_engine::collect::apply(&set_to_save(&c, &p, &returns), &copied.moved)
+                        .and_then(|set| set_file::write(&path, &set));
+                match saved {
+                    Ok(()) => {
+                        NEXT_NOTE.set(Some(format!("{} collected: {text}", f.borrow().doc.name)));
+                        win.invoke_open_path(path.to_string_lossy().as_ref().into());
+                    }
+                    Err(e) => *n.borrow_mut() = format!("Not collected: {e}"),
+                }
+            });
+        }
         let wr = writer.clone();
         window.on_file(move |action| {
             let Some(win) = w.upgrade() else { return };
@@ -1119,6 +1290,36 @@ fn ui(
                     }
                 }
                 5 => win.invoke_open_path(NEW_MIX.into()),
+                // Collect All and Save: what it would copy, then the question.
+                COLLECT => {
+                    let Some(path) = f.borrow().doc.path.clone() else {
+                        *n.borrow_mut() =
+                            "Save the set first, then pick Collect All and Save again".into();
+                        win.invoke_file(2);
+                        return;
+                    };
+                    if collect::busy()
+                        || freeze::busy()
+                        || !export::status().is_empty()
+                        || c.recording().is_some()
+                    {
+                        *n.borrow_mut() =
+                            "Can't collect while exporting, freezing, recording or collecting"
+                                .into();
+                        return;
+                    }
+                    let w = w.clone();
+                    collect::plan(set_now(&c, &returns), path, move || {
+                        let _ = slint::invoke_from_event_loop(move || {
+                            if let Some(w) = w.upgrade() {
+                                w.invoke_collect_planned();
+                            }
+                        });
+                    });
+                }
+                6..=9 if collect::busy() => {
+                    *n.borrow_mut() = "Can't export while the set's files are collected".into();
+                }
                 // Export Audio…: first its loudness, then (8) where.
                 6 => {
                     if export::song_end(&c.snapshot()) <= 0.0 {
@@ -1126,6 +1327,10 @@ fn ui(
                         return;
                     }
                     win.set_export_loudness(settings::export_loudness() as i32);
+                    let (what, format, dither) = settings::export_options();
+                    win.set_export_what(what as i32);
+                    win.set_export_format(format as i32);
+                    win.set_export_dither(dither);
                     win.set_export_open(true);
                 }
                 // The Arrangement to a WAV file, at the loudness picked.
@@ -1143,10 +1348,20 @@ fn ui(
                         main_volume: c.main_volume(),
                         loudness,
                     };
-                    let name = format!("{}.wav", f.borrow().doc.name);
+                    let what = win.get_export_what().clamp(0, 2) as usize;
+                    let pick =
+                        (win.get_export_format().max(0) as usize).min(export::FORMATS.len() - 1);
+                    let mut format = export::FORMATS[pick].2;
+                    format.dither = win.get_export_dither() && format.can_dither();
+                    settings::save_export_options(what, pick, format.dither);
+                    let options = export::Options {
+                        what: [export::What::Mix, export::What::Stems, export::What::Both][what],
+                        format,
+                    };
+                    let name = format!("{}.{}", f.borrow().doc.name, format.extension());
                     let w = w.clone();
                     dialog::save_file("Export the Arrangement as", &name, move |path| {
-                        export::start(job, path, move |done| {
+                        export::start(job, options, path, move |done| {
                             let _ = slint::invoke_from_event_loop(move || {
                                 if let Some(w) = w.upgrade() {
                                     w.invoke_export_done(done.into());
@@ -1838,6 +2053,10 @@ fn ui(
             }
             if freeze::busy() {
                 *n.borrow_mut() = "Another track is freezing".into();
+                return;
+            }
+            if collect::busy() {
+                *n.borrow_mut() = "Can't freeze while the set's files are collected".into();
                 return;
             }
             if !opendj_studio_engine::freeze::can_freeze(&track) {
@@ -2774,7 +2993,7 @@ fn set_text(c: &Controls, returns: &[(String, u32)]) -> String {
 /// The set as it is now, with plug-ins' sounds as last saved or opened.
 fn set_now(c: &Controls, returns: &[(String, u32)]) -> set_file::SetFile {
     set_file::SetFile {
-        format: set_file::FORMAT,
+        format: set_file::PLAIN,
         tempo: c.monitor.tempo(),
         key: c.key(),
         main_volume: c.main_volume(),
@@ -2785,6 +3004,11 @@ fn set_now(c: &Controls, returns: &[(String, u32)]) -> set_file::SetFile {
         decks: Vec::new(),
     }
 }
+
+/// Carries a status line to the window opened next.
+const NOTE_ENV: &str = "OPENDJ_STUDIO_NOTE";
+/// The File action for Collect All and Save.
+const COLLECT: i32 = 10;
 
 /// The File action that closes the window without saving.
 const QUIT: i32 = 20;
@@ -2837,25 +3061,19 @@ fn save_set(
     returns: &[(String, u32)],
     path: &Path,
 ) -> Result<String, String> {
-    let mut tracks = c.snapshot();
-    for (t, track) in tracks.iter_mut().enumerate() {
+    set_file::write(path, &set_to_save(c, p, returns))?;
+    Ok(set_text(c, returns))
+}
+
+/// The set as it is now, with each plug-in's sound as it is now.
+fn set_to_save(c: &Controls, p: &plugins::Plugins, returns: &[(String, u32)]) -> set_file::SetFile {
+    let mut set = set_now(c, returns);
+    for (t, track) in set.tracks.iter_mut().enumerate() {
         for (d, info) in track.devices.iter_mut().enumerate() {
             p.keep_sounds(t, d, info);
         }
     }
-    let set = set_file::SetFile {
-        format: set_file::FORMAT,
-        tempo: c.monitor.tempo(),
-        key: c.key(),
-        main_volume: c.main_volume(),
-        returns: returns.to_vec(),
-        tracks,
-        scenes: c.scenes(),
-        timeline: c.timeline(),
-        decks: Vec::new(),
-    };
-    set_file::write(path, &set)?;
-    Ok(set_text(c, returns))
+    set
 }
 
 /// Asks for a set to open (one of ours or a Live set).

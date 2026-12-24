@@ -8681,6 +8681,7 @@ dependencies = [
  "rusty_link",
  "serde",
  "serde_json",
+ "sha2 0.11.3",
  "tempfile",
  "zip 9.9.0",
 ]

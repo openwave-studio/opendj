@@ -8,18 +8,23 @@
 //! Long files play from disk, as they do in the window; the render waits
 //! for each stream's next chunks before going on, so it never skips.
 //!
+//! Export Audio's options pick what is written: the mix, each track on
+//! its own (stems: one render per track, soloed, as long as the mix so
+//! they line up), or both; as 16-bit, 24-bit or 32-bit float WAV, or 16
+//! or 24-bit FLAC, with dither on request.
+//!
 //! With a loudness target the song renders twice: once to measure it,
 //! then with the gain that reaches the target and a true-peak limiter at
 //! the ceiling. Beside the file go its chapters, from the locators: a
 //! `.cue` sheet, a tracklist (Mixcloud) and YouTube chapters.
 
-use std::io::{BufWriter, Seek, SeekFrom, Write};
 use std::path::Path;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use opendj_engine::dsp::Limiter;
 use opendj_engine::loudness::{LoudnessMeter, TruePeak};
+use opendj_engine::recorder::{AudioFile, Depth, RecordFormat};
 use opendj_engine::set_chapters::{self, Chapter};
 use opendj_engine::set_checks::{CheckKind, Finding, Severity, Stretch};
 use opendj_studio_engine::arrangement::Timeline;
@@ -53,9 +58,107 @@ pub struct Job {
     pub loudness: Option<(f64, f64)>,
 }
 
+/// The kind of file an export writes.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Format {
+    pub file: RecordFormat,
+    pub depth: Depth,
+    /// Triangular dither before rounding to 16 or 24 bits.
+    pub dither: bool,
+}
+
+impl Default for Format {
+    /// 24-bit WAV, as exports were before there was a choice.
+    fn default() -> Format {
+        FORMATS[1].2
+    }
+}
+
+/// The formats on offer: the name `--format` takes, the name the window
+/// shows, and the format. 16-bit files are dithered unless told not to.
+pub const FORMATS: [(&str, &str, Format); 5] = [
+    (
+        "wav16",
+        "WAV 16-bit",
+        Format {
+            file: RecordFormat::Wav,
+            depth: Depth::Int16,
+            dither: true,
+        },
+    ),
+    (
+        "wav24",
+        "WAV 24-bit",
+        Format {
+            file: RecordFormat::Wav,
+            depth: Depth::Int24,
+            dither: false,
+        },
+    ),
+    (
+        "wav32f",
+        "WAV 32-bit float",
+        Format {
+            file: RecordFormat::Wav,
+            depth: Depth::Float32,
+            dither: false,
+        },
+    ),
+    (
+        "flac16",
+        "FLAC 16-bit",
+        Format {
+            file: RecordFormat::Flac,
+            depth: Depth::Int16,
+            dither: true,
+        },
+    ),
+    (
+        "flac24",
+        "FLAC 24-bit",
+        Format {
+            file: RecordFormat::Flac,
+            depth: Depth::Int24,
+            dither: false,
+        },
+    ),
+];
+
+impl Format {
+    /// The file extension, without the dot.
+    pub fn extension(self) -> &'static str {
+        self.file.name()
+    }
+
+    /// Whether dither does anything at this depth.
+    pub fn can_dither(self) -> bool {
+        self.depth != Depth::Float32
+    }
+}
+
+/// What an export writes.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum What {
+    /// The whole mix as one file.
+    #[default]
+    Mix,
+    /// Each track that sounds as its own file.
+    Stems,
+    Both,
+}
+
+/// Export Audio's choices.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Options {
+    pub what: What,
+    pub format: Format,
+}
+
 /// What an export wrote.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Exported {
+    /// The stem files written, in track order.
+    pub stems: Vec<std::path::PathBuf>,
     pub seconds: f64,
     /// The file's loudness, when measured.
     pub lufs: Option<f64>,
@@ -80,20 +183,32 @@ pub(crate) fn say(text: String) {
 
 /// Renders `job` to `path` on its own thread, the status line following
 /// along; `done` gets the outcome for the window's note.
-pub fn start(job: Job, path: std::path::PathBuf, done: impl FnOnce(String) + Send + 'static) {
+pub fn start(
+    job: Job,
+    options: Options,
+    path: std::path::PathBuf,
+    done: impl FnOnce(String) + Send + 'static,
+) {
     std::thread::spawn(move || {
+        // Stems are a render per track: the window and its sound go first.
+        opendj_engine::background::lower_priority();
         let name = path
             .file_name()
             .map(|n| n.to_string_lossy().into_owned())
             .unwrap_or_default();
-        let result = render(job, &path, &|f| {
+        let result = export(job, options, &path, &|f| {
             say(format!("Exporting {name}: {:.0}%", f * 100.0));
         });
         say(String::new());
         done(match result {
             Ok(x) => {
+                let what = match (options.what, x.stems.len()) {
+                    (What::Mix, _) => name.clone(),
+                    (What::Stems, n) => format!("{n} stem{}", plural(n)),
+                    (What::Both, n) => format!("{name} and {n} stem{}", plural(n)),
+                };
                 let mut text = format!(
-                    "Exported {name} ({}:{:02}",
+                    "Exported {what} ({}:{:02}",
                     (x.seconds / 60.0) as u64,
                     (x.seconds % 60.0) as u64
                 );
@@ -142,36 +257,148 @@ pub fn song_end(tracks: &[Track]) -> f64 {
         .fold(0.0, f64::max)
 }
 
-/// Renders `job` to `path`, calling `progress` (0..1) as it goes, then
-/// writes its chapters beside it.
+fn plural(n: usize) -> &'static str {
+    if n == 1 {
+        ""
+    } else {
+        "s"
+    }
+}
+
+/// Renders `job` to `path` as a 24-bit WAV file of the mix, calling
+/// `progress` (0..1) as it goes, then writes its chapters beside it.
 pub fn render(job: Job, path: &Path, progress: &dyn Fn(f64)) -> Result<Exported, String> {
+    export(job, Options::default(), path, progress)
+}
+
+/// The tracks that get a stem: those that sound in the mix and have
+/// clips on the Arrangement.
+pub fn stem_tracks(tracks: &[Track]) -> Vec<usize> {
+    let audible = engine::audible(tracks);
+    (0..tracks.len())
+        .filter(|&i| audible & (1 << i) != 0 && !tracks[i].arrangement.is_empty())
+        .collect()
+}
+
+/// Where the stem of track `index` goes for an export to `path`:
+/// `<name> - 03 Bass.wav`, numbered so the files sort in track order and
+/// two tracks with one name don't share a file.
+pub fn stem_path(path: &Path, index: usize, track: &str) -> std::path::PathBuf {
+    let stem = path
+        .file_stem()
+        .map(|s| s.to_string_lossy().into_owned())
+        .unwrap_or_default();
+    let track: String = track
+        .chars()
+        .map(|c| match c {
+            '<' | '>' | ':' | '"' | '/' | '\\' | '|' | '?' | '*' => '_',
+            c if c.is_control() => '_',
+            c => c,
+        })
+        .collect();
+    let ext = path
+        .extension()
+        .map(|e| e.to_string_lossy().into_owned())
+        .unwrap_or_default();
+    path.with_file_name(format!("{stem} - {:02} {}.{ext}", index + 1, track.trim()))
+}
+
+/// Renders `job` to `path` as `options` say, calling `progress` (0..1) as
+/// it goes. The mix goes to `path` with its chapters beside it; stems go
+/// beside it too (see [`stem_path`]), each one track soloed through its
+/// own devices, sends and automation, from bar 1 and as long as the mix.
+/// Stems are written as mixed: a loudness target is the mix's alone.
+/// They add up to the mix while the mix stays under the Main output's
+/// soft clip (each stem passes it alone).
+pub fn export(
+    job: Job,
+    options: Options,
+    path: &Path,
+    progress: &dyn Fn(f64),
+) -> Result<Exported, String> {
     let end = song_end(&job.tracks);
     if end <= 0.0 {
         return Err("the Arrangement is empty".into());
     }
-    let file = std::fs::File::create(path).map_err(|e| format!("{}: {e}", path.display()))?;
-    let mut w = BufWriter::new(file);
-    write_header(&mut w, 0).map_err(|e| e.to_string())?;
-    let mut frames: u64 = 0;
-    let mut failed: Option<String> = None;
-    let mut put = |f: [f32; 2]| {
-        if failed.is_some() {
-            return;
-        }
-        for c in f {
-            let v = (c.clamp(-1.0, 1.0) as f64 * 8_388_607.0).round() as i32;
-            if let Err(e) = w.write_all(&v.to_le_bytes()[..3]) {
-                failed = Some(e.to_string());
-            }
-        }
-        frames += 1;
+    let stems = match options.what {
+        What::Mix => Vec::new(),
+        _ => stem_tracks(&job.tracks),
     };
+    let mix = options.what != What::Stems;
+    // Too long for the format: say so before hours of rendering.
+    let frames = ((job.timeline.seconds_at(end, job.tempo) + TAIL_SECONDS) * RATE) as u64;
+    if !opendj_engine::recorder::holds(options.format.file, options.format.depth, frames) {
+        return Err(
+            "the set is too long for one WAV file in this format: pick FLAC or fewer bits".into(),
+        );
+    }
+    // Each render's share of the progress (a loudness target renders the
+    // mix twice, which `one` counts as one).
+    let parts = (stems.len() + usize::from(mix)).max(1) as f64;
+    let mut done = 0.0;
+    let mut exported = Exported::default();
+    if mix {
+        exported = one(&job, options.format, path, end, true, &|x| {
+            progress(x / parts)
+        })?;
+        done += 1.0;
+    }
+    for &i in &stems {
+        let mut tracks = job.tracks.clone();
+        for (k, t) in tracks.iter_mut().enumerate() {
+            t.solo = k == i;
+        }
+        let stem = Job {
+            tracks,
+            timeline: job.timeline.clone(),
+            tempo: job.tempo,
+            main_volume: job.main_volume,
+            loudness: None,
+        };
+        let to = stem_path(path, i, &job.tracks[i].name);
+        let x = one(&stem, options.format, &to, end, false, &|x| {
+            progress((done + x) / parts)
+        })
+        .map_err(|e| {
+            // What was finished stays on disk: say so.
+            let n = exported.stems.len() + usize::from(mix);
+            match n {
+                0 => e,
+                n => format!("{e} ({n} file{} written before that stay)", plural(n)),
+            }
+        })?;
+        done += 1.0;
+        if !mix {
+            exported.seconds = x.seconds;
+        }
+        exported.stems.push(to);
+    }
+    Ok(exported)
+}
+
+/// One render of `job` from bar 1 to `end` and the tail, to `path`.
+fn one(
+    job: &Job,
+    format: Format,
+    path: &Path,
+    end: f64,
+    chapters: bool,
+    progress: &dyn Fn(f64),
+) -> Result<Exported, String> {
+    let mut out = Out {
+        file: AudioFile::create(path, format.file, format.depth, format.dither, RATE)
+            .map_err(|e| format!("{}: {e}", path.display()))?,
+        block: Vec::with_capacity(BLOCK),
+        frames: 0,
+        failed: None,
+    };
+    let mut put = |f: [f32; 2]| out.put(f);
     let mut exported = Exported::default();
     match job.loudness {
         None => {
             let mut meter = LoudnessMeter::new(RATE);
             pass(
-                &job,
+                job,
                 end,
                 &mut |f| {
                     meter.push(f);
@@ -187,7 +414,7 @@ pub fn render(job: Job, path: &Path, progress: &dyn Fn(f64)) -> Result<Exported,
             let mut tp = TruePeak::new();
             let mut peak = 0f32;
             pass(
-                &job,
+                job,
                 end,
                 &mut |f| {
                     meter.push(f);
@@ -213,7 +440,7 @@ pub fn render(job: Job, path: &Path, progress: &dyn Fn(f64)) -> Result<Exported,
                 }
             };
             pass(
-                &job,
+                job,
                 end,
                 &mut |f| {
                     fed += 1;
@@ -229,19 +456,63 @@ pub fn render(job: Job, path: &Path, progress: &dyn Fn(f64)) -> Result<Exported,
             exported.lufs = after.finish().map(|l| l.lufs as f64);
         }
     }
-    if let Some(e) = failed {
-        return Err(e);
+    exported.seconds = match out.finish() {
+        Ok(frames) => frames as f64 / RATE,
+        Err(e) => {
+            // Half a file would pass for the song.
+            let _ = std::fs::remove_file(path);
+            return Err(e);
+        }
+    };
+    if chapters {
+        exported.chapters = write_chapters(job, path, exported.seconds);
     }
-    let data = frames * 6;
-    if data > u32::MAX as u64 - 36 {
-        return Err("longer than a WAV file can hold".into());
-    }
-    w.seek(SeekFrom::Start(0)).map_err(|e| e.to_string())?;
-    write_header(&mut w, data as u32).map_err(|e| e.to_string())?;
-    w.flush().map_err(|e| e.to_string())?;
-    exported.seconds = frames as f64 / RATE;
-    exported.chapters = write_chapters(&job, path, exported.seconds);
     Ok(exported)
+}
+
+/// The file a render writes to, a block at a time.
+struct Out {
+    file: AudioFile,
+    block: Vec<[f32; 2]>,
+    frames: u64,
+    failed: Option<String>,
+}
+
+impl Out {
+    fn put(&mut self, f: [f32; 2]) {
+        if self.failed.is_some() {
+            return;
+        }
+        self.block.push(f);
+        self.frames += 1;
+        if self.block.len() == BLOCK {
+            self.flush();
+        }
+    }
+
+    fn flush(&mut self) {
+        if self.file.full(self.block.len()) {
+            self.failed = Some("longer than a WAV file can hold: FLAC has no limit".into());
+        } else if let Err(e) = self.file.write(&self.block) {
+            self.failed = Some(e.to_string());
+        }
+        self.block.clear();
+    }
+
+    /// Completes the file; returns its length in frames.
+    fn finish(mut self) -> Result<u64, String> {
+        if self.failed.is_none() && !self.block.is_empty() {
+            self.flush();
+        }
+        match self.failed {
+            Some(e) => Err(e),
+            None => self
+                .file
+                .finish()
+                .map(|_| self.frames)
+                .map_err(|e| e.to_string()),
+        }
+    }
 }
 
 /// Plays the song through once from bar 1 to `end` and on for the tail,
@@ -529,23 +800,6 @@ fn wait_for(streams: &[Arc<Stream>]) {
     }
 }
 
-/// A 24-bit stereo WAV header for `data` bytes of samples.
-fn write_header(w: &mut impl Write, data: u32) -> std::io::Result<()> {
-    let rate = RATE as u32;
-    w.write_all(b"RIFF")?;
-    w.write_all(&(36 + data).to_le_bytes())?;
-    w.write_all(b"WAVEfmt ")?;
-    w.write_all(&16u32.to_le_bytes())?;
-    w.write_all(&1u16.to_le_bytes())?;
-    w.write_all(&2u16.to_le_bytes())?;
-    w.write_all(&rate.to_le_bytes())?;
-    w.write_all(&(rate * 6).to_le_bytes())?;
-    w.write_all(&6u16.to_le_bytes())?;
-    w.write_all(&24u16.to_le_bytes())?;
-    w.write_all(b"data")?;
-    w.write_all(&data.to_le_bytes())
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -682,5 +936,125 @@ mod tests {
         // Chapters closer than YouTube allows make none.
         assert!(!dir.join("mix YouTube chapters.txt").exists());
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// A track playing a one-second tone of `hz`.
+    fn tone_of(name: &str, hz: f32, muted: bool) -> Track {
+        let mut t = tone_track(muted);
+        t.name = name.into();
+        let rate = 48_000u32;
+        let frames: Vec<[f32; 2]> = (0..rate)
+            .map(|i| {
+                let v = (i as f32 * hz * std::f32::consts::TAU / rate as f32).sin() * 0.25;
+                [v, v]
+            })
+            .collect();
+        let audio = opendj_engine::track::Audio::from_frames(rate, frames);
+        t.arrangement[0].clip.audio.as_mut().unwrap().data = Some(Arc::new(audio));
+        t
+    }
+
+    fn floats(path: &Path) -> Vec<f32> {
+        let bytes = std::fs::read(path).unwrap();
+        bytes[44..]
+            .as_chunks::<4>()
+            .0
+            .iter()
+            .map(|b| f32::from_le_bytes(*b))
+            .collect()
+    }
+
+    #[test]
+    fn stems_line_up_and_add_up_to_the_mix() {
+        let dir = std::env::temp_dir().join(format!("studio-export-stems-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("Song.wav");
+        let mut short = tone_of("Bass: sub", 110.0, false);
+        // The bass stops halfway: its stem is still as long as the mix.
+        short.arrangement[0].length = 1.0;
+        let job = Job {
+            tracks: vec![
+                tone_of("Lead", 440.0, false),
+                short,
+                tone_of("Muted", 880.0, true),
+                Track::new("Empty", Sound::Audio, vec![]),
+            ],
+            timeline: Timeline::default(),
+            tempo: 120.0,
+            main_volume: opendj_studio_engine::recording::fader_position(1.0),
+            loudness: None,
+        };
+        let options = Options {
+            what: What::Both,
+            format: FORMATS[2].2,
+        };
+        let x = export(job, options, &path, &|_| {}).unwrap();
+        // The muted track and the one without clips get no stem; names
+        // are numbered by track and made safe for a file.
+        assert_eq!(
+            x.stems,
+            vec![
+                dir.join("Song - 01 Lead.wav"),
+                dir.join("Song - 02 Bass_ sub.wav")
+            ]
+        );
+        let mix = floats(&path);
+        let lead = floats(&x.stems[0]);
+        let bass = floats(&x.stems[1]);
+        assert_eq!(mix.len(), lead.len());
+        assert_eq!(mix.len(), bass.len());
+        assert!(mix.iter().any(|v| v.abs() > 0.2), "the mix plays");
+        assert!(bass.iter().any(|v| v.abs() > 0.1), "the bass plays");
+        let worst = mix
+            .iter()
+            .zip(lead.iter().zip(&bass))
+            .fold(0f32, |w, (m, (a, b))| w.max((m - a - b).abs()));
+        assert!(worst < 1e-5, "stems differ from the mix by {worst}");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn stems_alone_write_no_mix_and_flac_decodes() {
+        let dir = std::env::temp_dir().join(format!("studio-export-flac-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("Song.flac");
+        let job = Job {
+            tracks: vec![tone_of("Lead", 440.0, false)],
+            timeline: Timeline::default(),
+            tempo: 120.0,
+            main_volume: opendj_studio_engine::recording::fader_position(1.0),
+            // A target is the mix's alone: stems stay as mixed.
+            loudness: Some((-9.0, -1.0)),
+        };
+        let options = Options {
+            what: What::Stems,
+            format: FORMATS[3].2,
+        };
+        let x = export(job, options, &path, &|_| {}).unwrap();
+        assert!(!path.exists(), "no mix was asked for");
+        assert!(x.chapters.is_empty() && x.lufs.is_none());
+        assert_eq!(x.stems, vec![dir.join("Song - 01 Lead.flac")]);
+        let audio = opendj_engine::decode::decode(&x.stems[0]).unwrap();
+        assert_eq!(audio.len() as f64, x.seconds * RATE);
+        let peak = audio
+            .decoded_chunks()
+            .flatten()
+            .fold(0f32, |p, f| p.max(f[0].abs()));
+        // The 0.25 tone through the track's fader, not raised to -9 LUFS.
+        assert!((0.15..0.26).contains(&peak), "as mixed, not raised: {peak}");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn formats_have_the_names_the_window_and_the_command_line_use() {
+        assert_eq!(Format::default(), FORMATS[1].2);
+        assert_eq!(FORMATS[2].2.extension(), "wav");
+        assert_eq!(FORMATS[4].2.extension(), "flac");
+        assert!(!FORMATS[2].2.can_dither());
+        assert!(FORMATS[0].2.dither && FORMATS[3].2.dither);
+        assert_eq!(
+            stem_path(Path::new("/x/My Song.wav"), 9, " Keys/Pad "),
+            Path::new("/x/My Song - 10 Keys_Pad.wav")
+        );
     }
 }

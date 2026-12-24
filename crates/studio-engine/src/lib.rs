@@ -13,6 +13,7 @@ pub mod analog;
 pub mod arrangement;
 pub mod autofilter;
 pub mod clip;
+pub mod collect;
 pub mod control;
 pub mod conv;
 pub mod dawproject;
