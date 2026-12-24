@@ -465,7 +465,7 @@ export component InstrumentsPanel inherits VerticalLayout {
             if !SessionUi.open: SessionEmpty { vertical-stretch: 1; }
             if SessionUi.open: SessionGrid { vertical-stretch: 1; decks: decks; }
             if SessionUi.open && !SessionSample.shown: DeviceBar { height: 140px; }
-            if SessionUi.open && SessionSample.shown: SampleBar { height: 196px; }
+            if SessionUi.open && SessionSample.shown: SampleBar { height: 176px; }
         }
     }
 }
