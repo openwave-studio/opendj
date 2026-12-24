@@ -165,6 +165,7 @@ Released so far: v0.1.0 and v0.2.0 (2026-10-15, 2026-10-20) and v0.3.0 (prepared
 - [add-four-deck-compact](changes/add-four-deck-compact/proposal.md) (4-Deck Compact: decks 1 and 2 as the 2-Deck decks, slim decks 3 and 4 under them, four waveform lanes, a "2+2" or "4" mixer and FX unit headers; a user request after a review of 4-deck layouts, issue #1744, 2026-12-15)
 - [add-four-deck-grid](changes/add-four-deck-grid/proposal.md) (4-Deck Grid: four equal decks in two rows, each with its own waveform, a tempo column, hot cues and SYNC, a mixer per row and the crossfader between the rows; a user request after a review of 4-deck layouts, issue #1760, 2026-12-15)
 - [add-translations](changes/add-translations/proposal.md) (the app in other languages: text marked for translation, one gettext file per language bundled into the app, a Language setting that follows the system, Spanish first with DJ terms kept in English, a pseudo-language fit check, a Translating page and the first docs pages in Spanish; a user request, issues #1851 and #1852, 2026-12-24)
+- [add-genre-reference](changes/add-genre-reference/proposal.md) (a genre table shipped with the app, with parent genres and other spellings: Library Health's Tags page finds genres that mean the same ("Drum & Bass", "DnB"), lists unknown genres with the nearest known one and splits combined genres; the Genre filter groups sub-genres under their parent; a user request, issue #1871, 2026-12-24)
 
 ## v1.0 · Ready for any DJ switching over
 

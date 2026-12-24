@@ -9,6 +9,7 @@ use std::sync::Arc;
 
 use opendj_engine::{tags, Track};
 use opendj_library::cleanup::{self, Change, Field, Logged};
+use opendj_library::genres::twin_key;
 use opendj_library::health::{self, says_nothing, Check};
 use opendj_library::query::Indexed;
 use slint::{ComponentHandle, ModelRc, SharedString, VecModel};
@@ -588,9 +589,9 @@ impl Browser {
         let all = self.genre_counts();
         let mut keys: HashMap<String, usize> = HashMap::new();
         for g in all.keys() {
-            *keys.entry(genre_key(g)).or_default() += 1;
+            *keys.entry(twin_key(g)).or_default() += 1;
         }
-        let alike = |g: &str| keys.get(&genre_key(g)).is_some_and(|&n| n > 1);
+        let alike = |g: &str| keys.get(&twin_key(g)).is_some_and(|&n| n > 1);
         ui.set_genre_count(if self.saved() { all.len() as i32 } else { 0 });
         ui.set_alike(all.keys().filter(|g| alike(g)).count() as i32);
         self.refresh_tags_ui(&ui);

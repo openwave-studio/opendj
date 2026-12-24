@@ -136,6 +136,13 @@ roll-up would merge.
 Pick a card to list its names, with **Show** tabs for every name, the ones
 spelled alike (lilac) and the ones used once.
 
+Genres also count as spelled alike when they mean the same genre: `Drum &
+Bass`, `Drum and Bass` and `DnB`, or `Psy-Trance` and `Psytrance`. openDJ
+knows these from a list of about 870 genres and the ways they are written,
+which comes with the app. A name that is a genre of its own, such as
+`Garage` beside `UK Garage`, is never taken for another. Each name a roll-up
+would change shows the spelling it would get.
+
 - **Roll up** merges each set of names spelled alike into its most used
   spelling, in one go.
 - Or tick names that mean the same, type the name to keep (the most used

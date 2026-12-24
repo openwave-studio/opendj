@@ -63,8 +63,12 @@ pub(super) struct TagStats {
 }
 
 impl TagStats {
-    /// From each track's names in the set.
-    pub(super) fn new<'a>(tracks: impl IntoIterator<Item = Vec<&'a str>>) -> TagStats {
+    /// From each track's names in the set. Genres also twin by meaning
+    /// ("DnB", "Drum & Bass"), from the genre table.
+    pub(super) fn new<'a>(
+        tracks: impl IntoIterator<Item = Vec<&'a str>>,
+        by_meaning: bool,
+    ) -> TagStats {
         let (mut tagged, mut of) = (0, 0);
         let mut counts: HashMap<&str, usize> = HashMap::new();
         for names in tracks {
@@ -81,35 +85,12 @@ impl TagStats {
             .map(|(n, c)| (n.to_string(), c))
             .collect();
         names.sort_by(|a, b| b.1.cmp(&a.1).then_with(|| a.0.cmp(&b.0)));
-        let mut by_key: HashMap<String, Vec<&(String, usize)>> = HashMap::new();
-        for n in &names {
-            by_key.entry(genre_key(&n.0)).or_default().push(n);
-        }
-        let mut twins: Vec<(String, Vec<String>)> = by_key
-            .into_values()
-            .filter(|v| v.len() > 1)
-            .map(|v| {
-                // The most used; between equals, one with capitals.
-                let keep = v
-                    .iter()
-                    .max_by_key(|n| {
-                        (
-                            n.1,
-                            n.0.chars().any(char::is_uppercase),
-                            std::cmp::Reverse(&n.0),
-                        )
-                    })
-                    .map(|n| n.0.clone())
-                    .unwrap_or_default();
-                let others = v
-                    .iter()
-                    .map(|n| n.0.clone())
-                    .filter(|n| *n != keep)
-                    .collect();
-                (keep, others)
-            })
-            .collect();
-        twins.sort_by_key(|t| t.0.to_lowercase());
+        let twins = if by_meaning {
+            opendj_library::genres::twins(&names)
+        } else {
+            // Case, spaces and punctuation only.
+            opendj_library::genres::twins_by(&names, genre_key)
+        };
         TagStats {
             tagged,
             of,
@@ -126,6 +107,14 @@ impl TagStats {
     /// Names that would go in a roll-up.
     pub(super) fn to_roll_up(&self) -> usize {
         self.twins.iter().map(|t| t.1.len()).sum()
+    }
+
+    /// The spelling a roll-up gives a name, for the names it changes.
+    fn kept(&self) -> HashMap<&str, &str> {
+        self.twins
+            .iter()
+            .flat_map(|(k, o)| o.iter().map(move |n| (n.as_str(), k.as_str())))
+            .collect()
     }
 
     fn alike(&self) -> HashSet<&str> {
@@ -196,6 +185,7 @@ impl Browser {
                 .iter()
                 .filter(|t| !is_browsed(t) && self.in_collection(t))
                 .map(|t| set.names(t)),
+            set == TagSet::Genre,
         )
     }
 
@@ -259,12 +249,14 @@ impl Browser {
         let at = sets.iter().position(|(s, _)| *s == page.set).unwrap_or(0);
         let stats = current.unwrap_or_else(|| self.tag_stats(TagSet::Genre));
         let alike = stats.alike();
+        let kept = stats.kept();
         let rows: Vec<GenreRow> = self
             .tag_rows(&stats)
             .into_iter()
             .map(|(name, count)| GenreRow {
                 picked: page.picked.contains(&name),
                 alike: alike.contains(name.as_str()),
+                into: kept.get(name.as_str()).copied().unwrap_or_default().into(),
                 name: name.into(),
                 count: count as i32,
             })
@@ -442,6 +434,16 @@ mod tests {
     use super::*;
 
     #[test]
+    fn genres_twin_by_meaning_and_show_the_spelling_kept() {
+        let tracks = vec![vec!["Drum & Bass"], vec!["Drum & Bass"], vec!["DnB"]];
+        assert!(TagStats::new(tracks.clone(), false).twins.is_empty());
+        let s = TagStats::new(tracks, true);
+        assert_eq!(s.to_roll_up(), 1);
+        assert_eq!(s.kept().get("DnB"), Some(&"Drum & Bass"));
+        assert_eq!(s.kept().get("Drum & Bass"), None);
+    }
+
+    #[test]
     fn stats_count_coverage_twins_and_once() {
         let tracks = vec![
             vec!["Deep House"],
@@ -451,7 +453,7 @@ mod tests {
             vec!["Techno"],
             vec![],
         ];
-        let s = TagStats::new(tracks);
+        let s = TagStats::new(tracks, false);
         assert_eq!((s.tagged, s.of), (5, 6));
         assert_eq!(s.names[0], ("Deep House".into(), 2));
         assert_eq!(s.twins.len(), 1);
@@ -467,7 +469,7 @@ mod tests {
 
     #[test]
     fn capitals_win_a_tie() {
-        let s = TagStats::new(vec![vec!["synth"], vec!["Synth"]]);
+        let s = TagStats::new(vec![vec!["synth"], vec!["Synth"]], false);
         assert_eq!(
             s.twins,
             vec![("Synth".to_string(), vec!["synth".to_string()])]
