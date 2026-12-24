@@ -336,6 +336,7 @@ mod tests {
         ]);
         let names: Vec<&str> = art.iter().map(|a| a.name.as_str()).collect();
         assert_eq!(names, ["button-on", "button"]);
+        // A lone state is flagged when the skin loads (pack.rs).
         assert!(warnings[0].starts_with("buttons/button-lit.svg: not a button face"));
     }
 }

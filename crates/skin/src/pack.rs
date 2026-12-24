@@ -797,6 +797,21 @@ fn load_files(files: &Files, path: &Path) -> Result<Skin, String> {
         &app,
         &mut warnings,
     );
+    // A state without its plain face is never drawn.
+    for a in &buttons {
+        if let Some((base, _)) = a
+            .name
+            .rsplit_once('-')
+            .filter(|(b, st)| crate::BUTTONS.contains(b) && crate::BUTTON_STATES.contains(st))
+        {
+            if !buttons.iter().any(|b| b.name == base) {
+                warnings.push(format!(
+                    "buttons/{}.svg: no buttons/{base}.svg, so it is never drawn",
+                    a.name
+                ));
+            }
+        }
+    }
     let font_name = |k: &str| {
         doc.get("fonts")
             .and_then(|f| f.get(k))

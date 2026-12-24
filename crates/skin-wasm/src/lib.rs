@@ -129,8 +129,21 @@ fn described(skin: &Skin) -> Value {
                 .into_iter()
                 .map(|(t, b, r)| json!({ "text": t, "on": b, "ratio": (r * 10.0).round() / 10.0 }))
                 .collect();
+            // The colour of every var(--name) the skin's faces, frames and
+            // button faces use, for this scheme (add-skin-shapes 5.1).
+            let shape_colors: Map<String, Value> = shape_tokens(skin)
+                .into_iter()
+                .filter_map(|n| {
+                    let c = match opendj_skin::token_for(pal.names, &n) {
+                        Some(t) => tok(t),
+                        None => tok("text"),
+                    }?;
+                    Some((n, Value::from(c)))
+                })
+                .collect();
             json!({
                 "name": sc.name,
+                "shape_colors": shape_colors,
                 "base": if sc.light { "light" } else { "dark" },
                 "bases": bases,
                 "preview": preview,
@@ -203,6 +216,45 @@ fn base64(bytes: &[u8]) -> String {
     out
 }
 
+/// Every `var(--name)` the skin's faces, frames and button faces use.
+fn shape_tokens(skin: &Skin) -> Vec<String> {
+    let mut out: Vec<String> = skin
+        .faces
+        .iter()
+        .map(|(_, b)| b.as_slice())
+        .chain(
+            skin.frames
+                .iter()
+                .chain(&skin.buttons)
+                .map(|a| a.bytes.as_slice()),
+        )
+        .flat_map(opendj_skin::face_tokens)
+        .map(|(_, t)| t)
+        .collect();
+    // Labels on button faces are drawn in the text colour.
+    // and on a lit face in white or near-black by the selection colour.
+    if !skin.buttons.is_empty() {
+        out.push("text".into());
+        out.push("selection".into());
+    }
+    out.sort();
+    out.dedup();
+    out
+}
+
+/// A face, frame or button face for the skin's page: its SVG text (when
+/// small enough to show), its size and its unstretched edges.
+fn shape_picture(svg: &[u8], size: (f32, f32), slice: [f32; 4]) -> Option<Value> {
+    if svg.len() > SHOWN_ICON_BYTES {
+        return None;
+    }
+    Some(json!({
+        "svg": std::str::from_utf8(svg).ok()?,
+        "size": [size.0, size.1],
+        "slice": slice,
+    }))
+}
+
 /// Icons the gallery draws on a skin's page, at most, each at most this big.
 const SHOWN_ICONS: usize = 24;
 const SHOWN_ICON_BYTES: usize = 16 * 1024;
@@ -230,6 +282,18 @@ fn assets(skin: &Skin) -> Value {
             "files": skin.fonts.iter().map(|(f, _)| f.as_str()).collect::<Vec<_>>(),
         },
         "icon_pictures": shown,
+        "shape_pictures": {
+            "faces": skin.faces.iter().filter_map(|(n, svg)| {
+                let size = opendj_skin::svg_size(svg).unwrap_or((100.0, 100.0));
+                Some((n.clone(), shape_picture(svg, size, [0.0; 4])?))
+            }).collect::<Map<String, Value>>(),
+            "frames": skin.frames.iter().filter_map(|a| {
+                Some((a.name.clone(), shape_picture(&a.bytes, a.size, a.slice)?))
+            }).collect::<Map<String, Value>>(),
+            "buttons": skin.buttons.iter().filter_map(|a| {
+                Some((a.name.clone(), shape_picture(&a.bytes, a.size, a.slice)?))
+            }).collect::<Map<String, Value>>(),
+        },
         "layouts": skin.layouts.iter().map(|l| json!({
             "file": l.file,
             "name": l.name,
@@ -299,6 +363,17 @@ mod tests {
         assert!(a["icons"].as_array().unwrap().iter().any(|n| n == "play"));
         assert_eq!(a["faces"][0], "knob");
         assert!(a["frames"].as_array().unwrap().iter().any(|n| n == "deck"));
+        let shapes = &a["shape_pictures"];
+        assert_eq!(shapes["frames"]["deck"]["slice"][0], 14.0);
+        assert!(shapes["buttons"]["button-on"]["svg"]
+            .as_str()
+            .unwrap()
+            .contains("var(--selection)"));
+        assert!(shapes["faces"]["knob"]["svg"].as_str().is_some());
+        // Each scheme says what those colours are.
+        let lime = &r["schemes"][0]["shape_colors"]["accent"];
+        assert_eq!(lime, "#b8f24a");
+        assert!(r["schemes"][1]["shape_colors"]["selection"].is_string());
         assert!(a["buttons"]
             .as_array()
             .unwrap()

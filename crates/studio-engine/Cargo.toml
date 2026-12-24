@@ -36,7 +36,8 @@ base64 = "0.22"
 sha2 = "0.11"
 # DAWproject export: a zip of the project XML and its audio.
 zip = { version = "9", default-features = false, features = ["deflate"] }
+# Audio recorded into Session slots is written as WAV.
+hound = "3"
 
 [dev-dependencies]
-hound = "3"
 tempfile = "3"

@@ -14,8 +14,8 @@
 // The engine's modules, under their old paths.
 use opendj_push as push;
 pub use opendj_studio_engine::{
-    als, clip, control, conv, dawproject, devices, engine, fx, link, plugins, rack, recovery,
-    scale, set_file, simpler, sound, steps,
+    als, clip, control, conv, dawproject, devices, engine, fx, link, peaks, plugins, rack,
+    recovery, sample_view, scale, set_file, simpler, sound, steps,
 };
 
 mod arrange_ui;
@@ -28,9 +28,9 @@ mod export;
 mod freeze;
 mod latency_check;
 mod midi;
-mod peaks;
 mod piano;
 mod rack_ui;
+mod sample;
 mod samples;
 mod scanned;
 mod settings;
@@ -81,6 +81,16 @@ fn mix_set() -> Vec<clip::Track> {
             t
         })
         .collect()
+}
+
+/// `seconds` as the song's clock: 1:02:03 or 2:03.
+fn clock_text(seconds: f64) -> String {
+    let s = seconds.max(0.0) as u64;
+    if s >= 3600 {
+        format!("{}:{:02}:{:02}", s / 3600, s / 60 % 60, s % 60)
+    } else {
+        format!("{}:{:02}", s / 60, s % 60)
+    }
 }
 
 /// A set of audio tracks with nothing in the Session: one for mixing,
@@ -161,8 +171,20 @@ fn main() {
         // A set or recording's Arrangement to a WAV file, without the window.
         Some("--export-audio") => {
             let (Some(set), Some(out)) = (args.get(1), args.get(2)) else {
-                eprintln!("--export-audio needs a set or recording and a .wav file");
+                eprintln!(
+                    "--export-audio needs a set or recording and a .wav file (then --lufs <target> for a loudness target)"
+                );
                 std::process::exit(2);
+            };
+            let loudness = match (args.get(3).map(String::as_str), args.get(4)) {
+                (Some("--lufs"), Some(v)) => match v.parse::<f64>() {
+                    Ok(l) => Some((l, -1.0)),
+                    Err(_) => {
+                        eprintln!("--lufs needs a number, such as -14");
+                        std::process::exit(2);
+                    }
+                },
+                _ => None,
             };
             let opened = match open_set(std::path::Path::new(set)) {
                 Ok(o) => o,
@@ -179,14 +201,47 @@ fn main() {
                     .doc
                     .main_volume
                     .unwrap_or(opendj_studio_engine::recording::fader_position(1.0)),
+                loudness,
             };
             match export::render(job, std::path::Path::new(out), &|_| {}) {
-                Ok(seconds) => println!("wrote {out}: {seconds:.1} s"),
+                Ok(x) => {
+                    println!("wrote {out}: {:.1} s", x.seconds);
+                    if let Some(l) = x.lufs {
+                        println!("loudness {l:.1} LUFS, limiting {:.1} dB", x.limiting_db);
+                    }
+                    for c in &x.chapters {
+                        println!("wrote {}", c.display());
+                    }
+                }
                 Err(e) => {
                     eprintln!("{e}");
                     std::process::exit(1);
                 }
             }
+            std::process::exit(0);
+        }
+        // A set or recording's Arrangement to an Ableton Live Set.
+        Some("--export-als") => {
+            let (Some(set), Some(out)) = (args.get(1), args.get(2)) else {
+                eprintln!("--export-als needs a set or recording and a .als file");
+                std::process::exit(2);
+            };
+            let opened = match open_set(std::path::Path::new(set)) {
+                Ok(o) => o,
+                Err(e) => {
+                    eprintln!("{e}");
+                    std::process::exit(1);
+                }
+            };
+            println!(
+                "{}",
+                export::live_set(
+                    std::path::Path::new(out),
+                    &opened.tracks,
+                    &opened.timeline,
+                    opened.tempo
+                )
+            );
             std::process::exit(0);
         }
         // A set or recording's Arrangement to a DAWproject file.
@@ -234,7 +289,7 @@ fn main() {
         Some(path) if !path.starts_with("--") || path == NEW_MIX || path.starts_with(RECOVER) => {}
         Some(other) => {
             eprintln!(
-                "unknown option {other}; use a .als file, --check, --render <file.wav>, --export-audio <set> <file.wav>, --export-dawproject <set> <file.dawproject>, --link-check, --latency-check, --als-info <file.als> or --push-preview <file.png>"
+                "unknown option {other}; use a .als file, --check, --render <file.wav>, --export-audio <set> <file.wav>, --export-als <set> <file.als>, --export-dawproject <set> <file.dawproject>, --link-check, --latency-check, --als-info <file.als> or --push-preview <file.png>"
             );
             std::process::exit(2);
         }
@@ -326,6 +381,8 @@ struct Doc {
     path: Option<PathBuf>,
     key: Option<scale::Key>,
     main_volume: Option<f32>,
+    /// The scenes' names and colours (none: unnamed rows).
+    scenes: Vec<clip::Scene>,
 }
 
 impl Doc {
@@ -335,6 +392,7 @@ impl Doc {
             path,
             key: None,
             main_volume: None,
+            scenes: Vec::new(),
         }
     }
 }
@@ -415,6 +473,7 @@ fn studio_opened(set: set_file::SetFile, name: String, path: Option<&Path>) -> O
             path: path.map(Path::to_path_buf),
             key: Some(set.key),
             main_volume: Some(set.main_volume),
+            scenes: set.scenes,
         },
     }
 }
@@ -460,9 +519,66 @@ fn open_recording(path: &Path) -> Result<Opened, String> {
     })
 }
 
+/// A playlist file: openDJ hands a playlist, crate or History set over as
+/// one.
+fn is_playlist(path: &Path) -> bool {
+    path.extension()
+        .is_some_and(|e| e.eq_ignore_ascii_case("m3u") || e.eq_ignore_ascii_case("m3u8"))
+}
+
+/// A playlist opened as a mix: its songs one after the other on two decks,
+/// warped to the first one's tempo, each overlapping the one before by the
+/// Tracklist's mix length, with a locator each.
+fn open_playlist(path: &Path) -> Result<Opened, String> {
+    let paths = collection::read_playlist(path)?;
+    if paths.is_empty() {
+        return Err(format!("{}: no songs in it", path.display()));
+    }
+    let (songs, missing) = collection::songs_at(&paths);
+    for m in &missing {
+        eprintln!("not found: {m}");
+    }
+    let tempo = songs
+        .iter()
+        .map(|s| s.bpm)
+        .find(|&b| b > 0.0)
+        .map_or(TEMPO, |b| (b * 100.0).round() / 100.0);
+    let mut placed = Vec::with_capacity(songs.len());
+    let mut unread = 0;
+    for song in &songs {
+        let mut p = song.placed(tempo);
+        if collection::load(&mut p) {
+            placed.push(p);
+        } else {
+            unread += 1;
+        }
+    }
+    let mut tracks = mix_set();
+    let mut timeline = opendj_studio_engine::arrangement::Timeline::default();
+    let mix = settings::mix_bars() as f64 * 4.0;
+    opendj_studio_engine::tracklist::add_list(&mut tracks, &mut timeline, placed, mix);
+    let name = set_name(path);
+    let mut note = name.clone();
+    let lost = missing.len() + unread;
+    if lost > 0 {
+        note += &format!(" · {lost} of {} songs not found", paths.len());
+    }
+    Ok(Opened {
+        tracks,
+        tempo,
+        returns: vec![("A Return".into(), 0), ("B Return".into(), 0)],
+        note,
+        doc: Doc::new(name, None),
+        timeline,
+    })
+}
+
 fn open_set(path: &Path) -> Result<Opened, String> {
     if is_studio_set(path) {
         return open_studio_set(path);
+    }
+    if is_playlist(path) {
+        return open_playlist(path);
     }
     if is_recording(path) {
         return open_recording(path);
@@ -500,7 +616,10 @@ fn open_set(path: &Path) -> Result<Opened, String> {
         tempo: set.tempo,
         returns: set.returns,
         note,
-        doc: Doc::new(name, None),
+        doc: Doc {
+            scenes: set.scene_list,
+            ..Doc::new(name, None)
+        },
         timeline: Default::default(),
     })
 }
@@ -778,33 +897,17 @@ fn ui(
             .map(|i| track_row(&controls, &plugins, i, None))
             .collect::<Vec<_>>(),
     ));
-    let slots = Rc::new(VecModel::from(
-        (0..SCENES)
-            .flat_map(|s| {
-                let colors: Vec<u32> = set
-                    .iter()
-                    .enumerate()
-                    .map(|(t, tr)| tr.color.unwrap_or(TRACK_COLORS[t % TRACKS]))
-                    .collect();
-                set.iter().enumerate().map(move |(t, track)| {
-                    let clip = track.slots[s].as_ref();
-                    SlotData {
-                        name: clip.map_or(SharedString::new(), |c| c.name.as_str().into()),
-                        color: color(colors[t]),
-                        state: if clip.is_some() {
-                            SlotState::Stopped
-                        } else {
-                            SlotState::Empty
-                        },
-                        beats: clip.map_or(0.0, |c| c.beats as f32),
-                    }
-                })
-            })
-            .collect::<Vec<_>>(),
-    ));
+    if !doc.scenes.is_empty() {
+        controls.set_scenes(doc.scenes.clone());
+    }
+    let slots = Rc::new(VecModel::from(slot_rows(&controls, &monitor)));
     window.set_tracks(ModelRc::from(tracks.clone()));
     window.set_slots(ModelRc::from(slots.clone()));
-    window.set_scenes(SCENES as i32);
+    window.set_scenes(controls.scene_count() as i32);
+    window.set_scene_rows(ModelRc::new(VecModel::from(scene_rows(&controls))));
+    window.set_palette(ModelRc::new(VecModel::from(
+        als::PALETTE.iter().map(|&c| color(c)).collect::<Vec<_>>(),
+    )));
     window.set_quantize(Quantize::Bar.label().into());
     if let Some(key) = doc.key {
         controls.edit_key(|k| *k = key);
@@ -1183,21 +1286,33 @@ fn ui(
                         });
                     });
                 }
-                // Export Audio…: the Arrangement to a WAV file.
-                6 | 9 if collect::busy() => {
+                6..=9 if collect::busy() => {
                     *n.borrow_mut() = "Can't export while the set's files are collected".into();
                 }
+                // Export Audio…: first its loudness, then (8) where.
                 6 => {
+                    if export::song_end(&c.snapshot()) <= 0.0 {
+                        *n.borrow_mut() = "Nothing on the Arrangement to export".into();
+                        return;
+                    }
+                    win.set_export_loudness(settings::export_loudness() as i32);
+                    win.set_export_open(true);
+                }
+                // The Arrangement to a WAV file, at the loudness picked.
+                8 => {
+                    let pick = win.get_export_loudness().max(0) as usize;
+                    settings::save_export_loudness(pick);
+                    let loudness = pick
+                        .checked_sub(1)
+                        .and_then(|k| opendj_engine::set_fixes::LOUDNESS_PRESETS.get(k))
+                        .map(|&(_, lufs, ceiling)| (lufs, ceiling));
                     let job = export::Job {
                         tracks: c.snapshot(),
                         timeline: c.timeline(),
                         tempo: c.monitor.tempo(),
                         main_volume: c.main_volume(),
+                        loudness,
                     };
-                    if export::song_end(&job.tracks) <= 0.0 {
-                        *n.borrow_mut() = "Nothing on the Arrangement to export".into();
-                        return;
-                    }
                     let name = format!("{}.wav", f.borrow().doc.name);
                     let w = w.clone();
                     dialog::save_file("Export the Arrangement as", &name, move |path| {
@@ -1207,6 +1322,26 @@ fn ui(
                                     w.invoke_export_done(done.into());
                                 }
                             });
+                        });
+                    });
+                }
+                // Export Ableton Live Set…: the Arrangement as a Live set.
+                7 => {
+                    let tracks = c.snapshot();
+                    let timeline = c.timeline();
+                    let tempo = c.monitor.tempo();
+                    if export::song_end(&tracks) <= 0.0 {
+                        *n.borrow_mut() = "Nothing on the Arrangement to export".into();
+                        return;
+                    }
+                    let name = format!("{}.als", f.borrow().doc.name);
+                    let w = w.clone();
+                    dialog::save_file("Export as an Ableton Live Set", &name, move |path| {
+                        let text = export::live_set(&path, &tracks, &timeline, tempo);
+                        let _ = slint::invoke_from_event_loop(move || {
+                            if let Some(w) = w.upgrade() {
+                                w.invoke_export_done(text.into());
+                            }
                         });
                     });
                 }
@@ -1297,11 +1432,21 @@ fn ui(
     }
     // The piano roll in the bottom panel (or its own window).
     let piano = piano::Ctx::new(controls.clone(), &window);
+    // The sample editor, in the same panel, for audio clips.
+    let sample = sample::Ctx::new(controls.clone(), &window);
     {
         let p = Rc::downgrade(&piano);
+        let e = Rc::downgrade(&sample);
+        let w = window.as_weak();
         window.on_open_notes(move |t, s| {
-            if let Some(p) = p.upgrade() {
-                p.open(t as usize, s as usize);
+            let (t, s) = (t as usize, s as usize);
+            if e.upgrade().is_some_and(|e| e.open(t, s)) {
+                return;
+            }
+            if let (Some(p), Some(w)) = (p.upgrade(), w.upgrade()) {
+                if p.open(t, s) {
+                    w.set_sample_shown(false);
+                }
             }
         });
     }
@@ -1312,6 +1457,228 @@ fn ui(
     {
         let c = controls.clone();
         window.on_launch_scene(move |s| c.launch_scene(s as usize));
+    }
+    // The Session's clip, scene and track editing: right-click menus,
+    // keys, dragging, renaming and colours.
+    let clipboard: Rc<RefCell<Option<clip::Clip>>> = Rc::new(RefCell::new(None));
+    let mod_key = if cfg!(target_os = "macos") {
+        "⌘"
+    } else {
+        "Ctrl+"
+    };
+    {
+        let (c, cb) = (controls.clone(), clipboard.clone());
+        window.on_session_menu(move |kind, t, s| {
+            let items = session_menu(
+                &c,
+                kind,
+                t.max(0) as usize,
+                s.max(0) as usize,
+                cb.borrow().is_some(),
+                mod_key,
+            );
+            ModelRc::new(VecModel::from(items))
+        });
+    }
+    let act: Rc<SessionAct> = {
+        let (c, p, cb) = (controls.clone(), plugins.clone(), clipboard.clone());
+        Rc::new(
+            move |w: &AppWindow, kind, t, s, id: &str| match (kind, id) {
+                (0, "copy" | "cut") => {
+                    if let Some(clip) = c.clip(t, s) {
+                        *cb.borrow_mut() = Some(clip);
+                        if id == "cut" {
+                            c.put_clip(t, s, None);
+                        }
+                    }
+                }
+                (0, "paste") => {
+                    let clip = cb.borrow().clone();
+                    if clip.is_some() {
+                        c.put_clip(t, s, clip);
+                    }
+                }
+                (0, "duplicate") => {
+                    c.duplicate_clip(t, s);
+                }
+                (0, "delete") => {
+                    c.put_clip(t, s, None);
+                }
+                (0, "rename") => {
+                    if let Some(clip) = c.clip(t, s) {
+                        later(w, move |w| {
+                            w.invoke_start_rename(0, t as i32, s as i32, clip.name.into())
+                        });
+                    }
+                }
+                (0..=2, "color") => {
+                    later(w, move |w| w.invoke_start_color(kind, t as i32, s as i32))
+                }
+                (0, "double") => {
+                    c.double_loop(t, s);
+                }
+                (0, "scene") => {
+                    c.insert_scene(s + 1);
+                }
+                (1, "launch") => c.launch_scene(s),
+                (1, "insert") => {
+                    c.insert_scene(s + 1);
+                }
+                (1, "duplicate") => {
+                    c.duplicate_scene(s);
+                }
+                (1, "delete") => {
+                    c.delete_scene(s);
+                }
+                (1, "rename") => {
+                    let name = c
+                        .scenes()
+                        .get(s)
+                        .map(|x| x.name.clone())
+                        .unwrap_or_default();
+                    later(w, move |w| {
+                        w.invoke_start_rename(1, -1, s as i32, name.into())
+                    });
+                }
+                (2, "insert-midi" | "insert-audio") => {
+                    if let Some(at) = p.add_track(t + 1, blank_track(id == "insert-audio")) {
+                        c.select_track(at);
+                    }
+                }
+                (2, "duplicate") => {
+                    if let Some(track) = copy_of_track(&c, &p, t) {
+                        if let Some(at) = p.add_track(t + 1, track) {
+                            c.select_track(at);
+                        }
+                    }
+                }
+                (2, "delete") => {
+                    p.remove_track(t);
+                }
+                (3..=7, _) => {
+                    launch_pick(&c, kind, t, s, id);
+                }
+                (2, "rename") => {
+                    let name = c
+                        .tracks()
+                        .get(t)
+                        .map(|i| i.name.clone())
+                        .unwrap_or_default();
+                    later(w, move |w| {
+                        w.invoke_start_rename(2, t as i32, -1, name.into())
+                    });
+                }
+                _ => {}
+            },
+        )
+    };
+    {
+        let c = controls.clone();
+        window.on_released(move |t, s| c.release(t.max(0) as usize, s.max(0) as usize));
+    }
+    {
+        let c = controls.clone();
+        window.on_launch_set(move |what, v| {
+            let (t, Some(s)) = (c.selected_track(), c.selected_scene()) else {
+                return;
+            };
+            c.set_launch(t, s, |l| match what.as_str() {
+                "mode" => l.mode = clip::LaunchMode::ALL[(v.max(0) as usize).min(3)],
+                "legato" => l.legato = v != 0,
+                "follow" => l.follow = (v != 0).then(clip::Follow::default),
+                _ => {}
+            });
+        });
+    }
+    {
+        let (a, wk) = (act.clone(), window.as_weak());
+        window.on_session_action(move |kind, t, s, id| {
+            if let Some(w) = wk.upgrade() {
+                a(&w, kind, t.max(0) as usize, s.max(0) as usize, id.as_str());
+            }
+        });
+    }
+    {
+        let (a, c, wk) = (act.clone(), controls.clone(), window.as_weak());
+        window.on_session_key(move |text, shift, command| {
+            let Some(w) = wk.upgrade() else {
+                return false;
+            };
+            let t = c.selected_track();
+            let Some(s) = c.selected_scene() else {
+                return false;
+            };
+            let has = c.slot_view(t, s).is_some();
+            let delete = text == SharedString::from(slint::platform::Key::Delete)
+                || text == SharedString::from(slint::platform::Key::Backspace);
+            let id = match (text.to_lowercase().as_str(), command) {
+                ("c", true) if has => "copy",
+                ("x", true) if has => "cut",
+                ("v", true) => "paste",
+                ("d", true) if has => "duplicate",
+                ("d", true) => {
+                    a(&w, 1, t, s, "duplicate");
+                    return true;
+                }
+                ("i", true) => {
+                    a(&w, 1, t, s, "insert");
+                    return true;
+                }
+                _ if delete && !command && !shift && has => "delete",
+                _ => return false,
+            };
+            a(&w, 0, t, s, id);
+            true
+        });
+    }
+    {
+        let c = controls.clone();
+        window.on_drop_clip(move |ft, fs, tt, ts, copy| {
+            let (ft, fs, tt, ts) = (ft as usize, fs as usize, tt as usize, ts as usize);
+            if c.move_clip((ft, fs), (tt, ts), copy) {
+                c.select(tt, Some(ts));
+            }
+        });
+    }
+    {
+        let c = controls.clone();
+        window.on_rename_done(move |kind, t, s, name| {
+            let (t, s) = (t.max(0) as usize, s.max(0) as usize);
+            match kind {
+                0 => {
+                    c.rename_clip(t, s, &name);
+                }
+                1 => c.rename_scene(s, &name),
+                _ => {
+                    let name = name.trim();
+                    if !name.is_empty() {
+                        c.set_track_name(t, name);
+                    }
+                }
+            }
+        });
+    }
+    {
+        let c = controls.clone();
+        window.on_color_picked(move |kind, t, s, k| {
+            let (t, s) = (t.max(0) as usize, s.max(0) as usize);
+            let picked = usize::try_from(k).ok().map(als::color);
+            match kind {
+                0 => {
+                    c.set_clip_color(t, s, picked);
+                }
+                1 => c.set_scene_color(s, picked),
+                _ => c.set_track_color(t, picked.unwrap_or_else(|| als::color(t))),
+            }
+        });
+    }
+    {
+        let (c, p) = (controls.clone(), plugins.clone());
+        window.on_add_track(move |at, audio| {
+            if let Some(at) = p.add_track(at.max(0) as usize, blank_track(audio)) {
+                c.select_track(at);
+            }
+        });
     }
     {
         let c = controls.clone();
@@ -1395,6 +1762,100 @@ fn ui(
                 tracklist_ui::locate_row(&c, &mut v.borrow_mut(), row);
             }
         });
+        // Check my mix: renders the Arrangement on a thread, then lists
+        // what it found; a row goes there.
+        {
+            let (c, w) = (controls.clone(), window.as_weak());
+            window.on_check_run(move || {
+                let Some(win) = w.upgrade() else { return };
+                let job = export::Job {
+                    tracks: c.snapshot(),
+                    timeline: c.timeline(),
+                    tempo: c.monitor.tempo(),
+                    main_volume: c.main_volume(),
+                    loudness: None,
+                };
+                win.set_check_rows(ModelRc::new(VecModel::<CheckRow>::default()));
+                win.set_check_running(true);
+                win.set_check_status("Listening through the Arrangement…".into());
+                let w = w.clone();
+                std::thread::spawn(move || {
+                    let w2 = w.clone();
+                    let result = export::check(job, &|x| {
+                        let w = w2.clone();
+                        let _ = slint::invoke_from_event_loop(move || {
+                            if let Some(win) = w.upgrade() {
+                                win.set_check_status(
+                                    format!("Listening through the Arrangement… {:.0}%", x * 100.0)
+                                        .into(),
+                                );
+                            }
+                        });
+                    });
+                    let _ = slint::invoke_from_event_loop(move || {
+                        let Some(win) = w.upgrade() else { return };
+                        win.set_check_running(false);
+                        match result {
+                            Err(e) => win.set_check_status(format!("Not checked: {e}").into()),
+                            Ok(list) => {
+                                let status = match list.len() {
+                                    0 => {
+                                        "Nothing found: no clipping, silence or level jumps.".into()
+                                    }
+                                    1 => "1 thing worth a second listen.".to_string(),
+                                    n => format!("{n} things worth a second listen."),
+                                };
+                                win.set_check_status(status.into());
+                                let rows: Vec<CheckRow> = list
+                                    .iter()
+                                    .map(|(_, f)| CheckRow {
+                                        time: clock_text(f.start).into(),
+                                        kind: f.kind.name().into(),
+                                        text: f.text.clone().into(),
+                                        problem: f.severity
+                                            == opendj_engine::set_checks::Severity::Problem,
+                                    })
+                                    .collect();
+                                win.set_check_rows(ModelRc::new(VecModel::from(rows)));
+                                win.set_check_beats(ModelRc::new(VecModel::from(
+                                    list.iter().map(|(b, _)| *b as f32).collect::<Vec<f32>>(),
+                                )));
+                            }
+                        }
+                    });
+                });
+            });
+        }
+        {
+            let (c, w) = (controls.clone(), window.as_weak());
+            let v = view.clone();
+            window.on_check_clicked(move |row| {
+                let Some(win) = w.upgrade() else { return };
+                if let Some(beat) = win.get_check_beats().row_data(row.max(0) as usize) {
+                    c.locate(beat as f64);
+                    let mut v = v.borrow_mut();
+                    v.follow = false;
+                    v.dirty();
+                    win.set_arr_view_start((beat as f64 - 8.0).max(0.0) as f32);
+                }
+            });
+        }
+        window.set_tl_mix_bars(settings::mix_bars() as i32);
+        {
+            let (c, w) = (controls.clone(), window.as_weak());
+            window.on_tl_transition(move |row, bars, style| {
+                let Some(win) = w.upgrade() else { return };
+                tracklist_ui::transition(
+                    &win,
+                    &c,
+                    row.max(0) as usize,
+                    bars.max(1) as u32,
+                    usize::try_from(style).ok(),
+                    c.monitor.playing(),
+                );
+            });
+        }
+        window.on_tl_pick_mix(|bars| settings::save_mix_bars(bars.max(1) as u32));
         let v = view.clone();
         window.on_tl_edited(move |t, i| {
             let mut v = v.borrow_mut();
@@ -1678,6 +2139,12 @@ fn ui(
     }
     {
         let c = controls.clone();
+        {
+            let c = controls.clone();
+            window.on_toggle_arr_rec(move || {
+                c.set_arrangement_record(!c.arrangement_recording());
+            });
+        }
         window.on_record(move || {
             let (t, s) = c.recording().unwrap_or_else(|| c.steps_slot());
             c.record(t, s);
@@ -2070,6 +2537,34 @@ fn ui(
                     }
                     return;
                 }
+                // Onto a Drum Sampler: its sample swapped.
+                let drum = chain
+                    .iter()
+                    .find(|d| matches!(d.builtin, Some(devices::Settings::DrumSampler(_))));
+                if let Some(mut info) = drum.cloned() {
+                    if let Some(devices::Settings::DrumSampler(s)) = info.builtin.as_mut() {
+                        s.path = Some(path);
+                        s.sample = Some(sample);
+                    }
+                    if p.drop_new(to_track, place, info).is_some() {
+                        c.select_track(to_track);
+                    }
+                    return;
+                }
+                // Onto a Sampler: one more zone, on the key its name
+                // names.
+                let sampler = chain
+                    .iter()
+                    .find(|d| matches!(d.builtin, Some(devices::Settings::Sampler(_))));
+                if let Some(mut info) = sampler.cloned() {
+                    if let Some(devices::Settings::Sampler(s)) = info.builtin.as_mut() {
+                        s.add_zone(path, sample);
+                    }
+                    if p.drop_new(to_track, place, info).is_some() {
+                        c.select_track(to_track);
+                    }
+                    return;
+                }
                 let mut s = chain
                     .into_iter()
                     .find_map(|d| match d.builtin {
@@ -2185,6 +2680,8 @@ fn ui(
     let timer = slint::Timer::default();
     let w = window.as_weak();
     let mut seen = 0u64;
+    let take_file = file.clone();
+    let mut take_path: Option<Option<std::path::PathBuf>> = None;
     // The recovery copy follows the set: handed to its thread every few
     // seconds, which writes only when it differs from what is saved.
     let (rec_writer, rec_returns) = (writer.clone(), returns.to_vec());
@@ -2202,31 +2699,26 @@ fn ui(
             }
             // Programs the audio thread replaced are dropped here.
             while trash.borrow_mut().pop().is_ok() {}
+            // Audio recorded into slots goes in a "Recorded" folder beside
+            // the set.
+            if let Ok(f) = take_file.try_borrow() {
+                if take_path.as_ref() != Some(&f.doc.path) {
+                    let folder = freeze::folder(f.doc.path.as_deref()).with_file_name("Recorded");
+                    controls.set_take_folder(folder);
+                    take_path = Some(f.doc.path.clone());
+                }
+            }
             controls.record_tick();
+            controls.arrangement_record_tick();
+            w.set_arr_rec(controls.arrangement_recording());
             let rec = controls.recording();
             w.set_rec_track(rec.map_or(-1, |r| r.0 as i32));
             w.set_rec_scene(rec.map_or(-1, |r| r.1 as i32));
-            for s in 0..SCENES {
-                for t in 0..n {
-                    let i = s * n + t;
-                    let state = match monitor.slot(t, s) {
-                        engine::SlotState::Empty => SlotState::Empty,
-                        engine::SlotState::Stopped => SlotState::Stopped,
-                        engine::SlotState::Queued => SlotState::Queued,
-                        engine::SlotState::Playing => SlotState::Playing,
-                    };
-                    if let Some(mut row) = slots.row_data(i) {
-                        if row.state != state {
-                            row.state = state;
-                            slots.set_row_data(i, row);
-                        }
-                    }
-                }
-            }
             // Mixer, knobs and selection: from either the window or Push.
             let version = controls.version();
             let changed = version != seen;
             seen = version;
+            let nt = controls.tracks().len();
             rec_changed |= changed;
             rec_ticks += 1;
             if (rec_changed && rec_ticks >= RECOVERY_LOOK) || rec_ticks >= RECOVERY_LOOK_ANYWAY {
@@ -2238,26 +2730,55 @@ fn ui(
                 }
             }
             if changed {
-                // Clips Push made or changed in Steps mode.
-                for i in 0..slots.row_count() {
-                    let (t, sc) = (i % n, i / n);
-                    let info = controls.clip_info(t, sc);
-                    if let Some(mut row) = slots.row_data(i) {
-                        let name: SharedString = info
-                            .as_ref()
-                            .map_or(SharedString::new(), |(n, _)| n.as_str().into());
-                        let beats = info.as_ref().map_or(0.0, |(_, b)| *b as f32);
-                        if row.name != name || row.beats != beats {
-                            row.name = name;
-                            row.beats = beats;
+                // Tracks and scenes added or taken out, clips made, moved
+                // or renamed (here or on Push).
+                if tracks.row_count() != nt {
+                    tracks.set_vec(
+                        (0..nt)
+                            .map(|i| track_row(&controls, &plugins, i, None))
+                            .collect::<Vec<_>>(),
+                    );
+                }
+                let fresh = slot_rows(&controls, &monitor);
+                if slots.row_count() != fresh.len() {
+                    slots.set_vec(fresh);
+                } else {
+                    for (i, row) in fresh.into_iter().enumerate() {
+                        if slots.row_data(i).as_ref() != Some(&row) {
                             slots.set_row_data(i, row);
                         }
                     }
                 }
+                w.set_scenes(controls.scene_count() as i32);
+                let old = w.get_scene_rows();
+                w.set_scene_rows(reuse(Some(&old), scene_rows(&controls)));
+            } else {
+                let rows = slots.row_count() / nt.max(1);
+                for s in 0..rows {
+                    for t in 0..nt {
+                        let i = s * nt + t;
+                        let state = slot_state(&monitor, t, s);
+                        if let Some(mut row) = slots.row_data(i) {
+                            if row.state != state {
+                                row.state = state;
+                                slots.set_row_data(i, row);
+                            }
+                        }
+                    }
+                }
+            }
+            if changed {
                 w.set_selected_track(controls.selected_track() as i32);
                 w.set_selected_scene(controls.selected_scene().map_or(-1, |s| s as i32));
+                w.set_launch(launch_data(&controls));
                 w.set_main_volume(controls.main_volume());
                 w.set_quantize(controls.quantize().label().into());
+            }
+            if changed {
+                // The Compressor's Sidechain switch names the tracks.
+                opendj_studio_engine::devices::set_track_names(
+                    controls.tracks().iter().map(|i| i.name.clone()).collect(),
+                );
             }
             for t in 0..tracks.row_count() {
                 if let Some(mut row) = tracks.row_data(t) {
@@ -2294,6 +2815,11 @@ fn ui(
                     }
                 }
             }
+            // A note clip picked while the sample editor shows opens in
+            // the piano roll, in its place.
+            if let Some((t, s)) = sample.tick(changed) {
+                piano.open(t, s);
+            }
             piano.tick(changed);
             if changed {
                 w.set_metronome(controls.metronome());
@@ -2322,7 +2848,7 @@ fn ui(
                 );
             }
             if w.get_arrangement_shown() {
-                w.set_arr_off(!monitor.all_arranged(n));
+                w.set_arr_off(!monitor.all_arranged(nt));
                 arrange_ui::refresh(
                     &w,
                     &controls,
@@ -2396,6 +2922,7 @@ fn set_now(c: &Controls, returns: &[(String, u32)]) -> set_file::SetFile {
         main_volume: c.main_volume(),
         returns: returns.to_vec(),
         tracks: c.snapshot(),
+        scenes: c.scenes(),
         timeline: c.timeline(),
         decks: Vec::new(),
     }
@@ -2559,8 +3086,12 @@ fn device_row(
             .map(|(_, k)| k.clone())
             .collect(),
     };
-    // Switches on the left; Wavetable's lists (its waves) are knobs only.
-    let lists_as_knobs = matches!(s, devices::Settings::Wavetable(_));
+    // Switches on the left; Wavetable's and Drift's lists (waves, sources)
+    // are knobs only.
+    let lists_as_knobs = matches!(
+        s,
+        devices::Settings::Wavetable(_) | devices::Settings::Drift(_)
+    );
     let switches: Vec<KnobData> = params
         .iter()
         .zip(&all)
@@ -2951,4 +3482,319 @@ fn track_row(
         send_b: c.mix(t, Mix::SendB),
         params: ModelRc::new(VecModel::from(params)),
     }
+}
+
+/// A slot's state as the audio thread last reported it.
+fn slot_state(m: &engine::Monitor, t: usize, s: usize) -> SlotState {
+    match m.slot(t, s) {
+        engine::SlotState::Empty => SlotState::Empty,
+        engine::SlotState::Stopped => SlotState::Stopped,
+        engine::SlotState::Queued => SlotState::Queued,
+        engine::SlotState::Playing => SlotState::Playing,
+    }
+}
+
+/// The grid's slots, scene by scene, as the set has them now.
+fn slot_rows(c: &Controls, m: &engine::Monitor) -> Vec<SlotData> {
+    let tracks = c.tracks();
+    let rows = c.scene_count();
+    let mut v = Vec::with_capacity(rows * tracks.len());
+    for s in 0..rows {
+        for (t, info) in tracks.iter().enumerate() {
+            let clip = c.slot_view(t, s);
+            let state = match (&clip, slot_state(m, t, s)) {
+                // Just made: the audio thread hasn't seen it yet.
+                (Some(_), SlotState::Empty) => SlotState::Stopped,
+                (None, _) => SlotState::Empty,
+                (_, st) => st,
+            };
+            v.push(SlotData {
+                name: clip
+                    .as_ref()
+                    .map_or(SharedString::new(), |(n, _, _)| n.as_str().into()),
+                color: color(clip.as_ref().and_then(|c| c.2).unwrap_or(info.color)),
+                state,
+                beats: clip.as_ref().map_or(0.0, |c| c.1 as f32),
+            });
+        }
+    }
+    v
+}
+
+/// The scene column's rows.
+fn scene_rows(c: &Controls) -> Vec<SceneData> {
+    c.scenes()
+        .iter()
+        .enumerate()
+        .map(|(s, scene)| SceneData {
+            name: c.scene_name(s).into(),
+            color: color(scene.color.unwrap_or(0)),
+            colored: scene.color.is_some(),
+        })
+        .collect()
+}
+
+/// A line of a Session right-click menu.
+fn menu_item(id: &str, label: &str, keys: &str, enabled: bool, line: bool) -> PianoMenuItem {
+    PianoMenuItem {
+        id: id.into(),
+        label: label.into(),
+        keys: keys.into(),
+        ticked: false,
+        enabled,
+        line,
+    }
+}
+
+/// The Session's right-click menu for a slot (kind 0), a scene (1) or a
+/// track (2).
+fn session_menu(
+    c: &Controls,
+    kind: i32,
+    t: usize,
+    s: usize,
+    pasted: bool,
+    m: &str,
+) -> Vec<PianoMenuItem> {
+    let k = |key: &str| format!("{m}{key}");
+    if (3..=7).contains(&kind) {
+        return launch_menu(c, kind, t, s);
+    }
+    match kind {
+        0 => {
+            let has = c.slot_view(t, s).is_some();
+            let notes = has && c.notes(t, s).is_some();
+            vec![
+                menu_item("cut", "Cut", &k("X"), has, false),
+                menu_item("copy", "Copy", &k("C"), has, false),
+                menu_item("paste", "Paste", &k("V"), pasted, false),
+                menu_item("duplicate", "Duplicate", &k("D"), has, false),
+                menu_item("delete", "Delete", "⌫", has, false),
+                menu_item("rename", "Rename", "", has, true),
+                menu_item("color", "Colour…", "", has, false),
+                menu_item("double", "Double Loop", "", notes, true),
+                menu_item("scene", "Insert Scene", &k("I"), true, true),
+            ]
+        }
+        1 => {
+            let rows = c.scene_count();
+            vec![
+                menu_item("launch", "Launch Scene", "", true, false),
+                menu_item(
+                    "insert",
+                    "Insert Scene",
+                    &k("I"),
+                    rows < clip::MAX_SCENES,
+                    true,
+                ),
+                menu_item(
+                    "duplicate",
+                    "Duplicate",
+                    &k("D"),
+                    rows < clip::MAX_SCENES,
+                    false,
+                ),
+                menu_item("delete", "Delete", "⌫", rows > 1, false),
+                menu_item("rename", "Rename", "", true, true),
+                menu_item("color", "Colour…", "", true, false),
+            ]
+        }
+        _ => {
+            let room = c.tracks().len() < clip::MAX_TRACKS;
+            vec![
+                menu_item("insert-midi", "Insert MIDI Track", "", room, false),
+                menu_item("insert-audio", "Insert Audio Track", "", room, false),
+                menu_item("duplicate", "Duplicate", "", room, true),
+                menu_item("delete", "Delete", "", c.tracks().len() > 1, false),
+                menu_item("rename", "Rename", "", true, true),
+                menu_item("color", "Colour…", "", true, false),
+            ]
+        }
+    }
+}
+
+/// A new, empty track for the Session: a MIDI track plays the built-in
+/// lead until it gets an instrument.
+fn blank_track(audio: bool) -> clip::Track {
+    if audio {
+        clip::Track::new("Audio", clip::Sound::Audio, Vec::new())
+    } else {
+        clip::Track::new("MIDI", clip::Sound::Lead, Vec::new())
+    }
+}
+
+/// Track `t` as it is now, its plug-ins' sounds kept, for a copy.
+fn copy_of_track(c: &Controls, p: &plugins::Plugins, t: usize) -> Option<clip::Track> {
+    let mut track = c.snapshot().into_iter().nth(t)?;
+    for (d, info) in track.devices.iter_mut().enumerate() {
+        p.keep_sounds(t, d, info);
+    }
+    Some(track)
+}
+
+/// Runs `f` on the window once the event being handled is over: a popup
+/// shown from a menu's click would close with the menu.
+/// What a Session menu pick or key does: window, menu kind, track, scene
+/// and the item's id.
+type SessionAct = dyn Fn(&AppWindow, i32, usize, usize, &str);
+
+fn later(w: &AppWindow, f: impl FnOnce(&AppWindow) + 'static) {
+    let wk = w.as_weak();
+    slint::Timer::single_shot(Duration::from_millis(20), move || {
+        if let Some(w) = wk.upgrade() {
+            f(&w);
+        }
+    });
+}
+
+/// The selected clip's launch settings for the Launch tab.
+fn launch_data(c: &Controls) -> LaunchData {
+    let launch = c
+        .selected_scene()
+        .and_then(|s| c.clip(c.selected_track(), s))
+        .map(|clip| clip.launch)
+        .unwrap_or_default();
+    let f = launch.follow.unwrap_or_default();
+    LaunchData {
+        mode: clip::LaunchMode::ALL
+            .iter()
+            .position(|m| *m == launch.mode)
+            .unwrap_or(0) as i32,
+        quantize: launch.quantize_label().into(),
+        legato: launch.legato,
+        follow: launch.follow.is_some(),
+        after: f.time_label().into(),
+        a: f.a.label().into(),
+        b: f.b.label().into(),
+        chance: (f.chance_a * 100.0).round() as i32,
+    }
+}
+
+/// The Launch tab's menus: quantize (3), follow time (4), action A (5),
+/// action B (6) and chance (7), each with the clip's choice ticked.
+fn launch_menu(c: &Controls, kind: i32, t: usize, s: usize) -> Vec<PianoMenuItem> {
+    let Some(clip) = c.clip(t, s) else {
+        return Vec::new();
+    };
+    let l = clip.launch;
+    let f = l.follow.unwrap_or_default();
+    let item = |id: String, label: String, ticked: bool| PianoMenuItem {
+        id: id.into(),
+        label: label.into(),
+        keys: "".into(),
+        ticked,
+        enabled: true,
+        line: false,
+    };
+    match kind {
+        3 => std::iter::once(item(
+            "q:global".into(),
+            "Global".into(),
+            l.quantize.is_none(),
+        ))
+        .chain(clip::LAUNCH_GRIDS.iter().enumerate().map(|(i, (g, name))| {
+            item(
+                format!("q:{i}"),
+                name.to_string(),
+                l.quantize.is_some_and(|q| (q - g).abs() < 1e-6),
+            )
+        }))
+        .collect(),
+        4 => {
+            let mut v = vec![
+                item(
+                    "t:1".into(),
+                    "After the clip".into(),
+                    f.after == 0.0 && f.times <= 1,
+                ),
+                item(
+                    "t:2".into(),
+                    "After 2 loops".into(),
+                    f.after == 0.0 && f.times == 2,
+                ),
+                item(
+                    "t:4".into(),
+                    "After 4 loops".into(),
+                    f.after == 0.0 && f.times == 4,
+                ),
+            ];
+            for bars in [1.0, 2.0, 4.0, 8.0, 16.0] {
+                let beats: f64 = bars * 4.0;
+                v.push(item(
+                    format!("b:{beats}"),
+                    format!("{bars} bar{}", if bars == 1.0 { "" } else { "s" }),
+                    f.after == beats,
+                ));
+            }
+            v
+        }
+        5 | 6 => {
+            let now = if kind == 5 { f.a } else { f.b };
+            let mut v: Vec<PianoMenuItem> = clip::FollowAction::ALL
+                .iter()
+                .enumerate()
+                .map(|(i, a)| item(format!("a:{i}"), a.label(), *a == now))
+                .collect();
+            for k in 0..c.scene_count() {
+                if k != s && c.clip(t, k).is_some() {
+                    let jump = clip::FollowAction::Jump(k);
+                    v.push(item(format!("j:{k}"), jump.label(), jump == now));
+                }
+            }
+            v
+        }
+        _ => [100, 75, 50, 25, 0]
+            .iter()
+            .map(|p| {
+                item(
+                    format!("c:{p}"),
+                    format!("{p}% A · {}% B", 100 - p),
+                    (f.chance_a * 100.0).round() as i32 == *p,
+                )
+            })
+            .collect(),
+    }
+}
+
+/// A pick from one of the Launch tab's menus.
+fn launch_pick(c: &Controls, kind: i32, t: usize, s: usize, id: &str) {
+    let Some((key, v)) = id.split_once(':') else {
+        return;
+    };
+    c.set_launch(t, s, |l| {
+        if key == "q" {
+            l.quantize = v
+                .parse::<usize>()
+                .ok()
+                .and_then(|i| clip::LAUNCH_GRIDS.get(i))
+                .map(|g| g.0);
+            return;
+        }
+        let f = l.follow.get_or_insert_with(clip::Follow::default);
+        match key {
+            "t" => {
+                f.after = 0.0;
+                f.times = v.parse().unwrap_or(1);
+            }
+            "b" => f.after = v.parse().unwrap_or(4.0),
+            "a" | "j" => {
+                let action = if key == "j" {
+                    v.parse().map(clip::FollowAction::Jump).ok()
+                } else {
+                    v.parse::<usize>()
+                        .ok()
+                        .and_then(|i| clip::FollowAction::ALL.get(i).copied())
+                };
+                if let Some(a) = action {
+                    if kind == 5 {
+                        f.a = a;
+                    } else {
+                        f.b = a;
+                    }
+                }
+            }
+            "c" => f.chance_a = v.parse::<f32>().unwrap_or(100.0) / 100.0,
+            _ => {}
+        }
+    });
 }
