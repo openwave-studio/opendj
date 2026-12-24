@@ -1,5 +1,6 @@
 // The deck's pads: hot cues, stems, key, slicer and the other pad pages,
 // their side column and settings, and the loop controls.
+import { ButtonFaces, FaceArt } from "frames.slint";
 import { SamplerPanel } from "sampler.slint";
 import { FieldInput } from "line_edit.slint";
 import { Theme } from "theme.slint";
@@ -64,9 +65,12 @@ component PadFace inherits Rectangle {
         : lit ? Theme.pad-fill-lit
         : empty || off ? Theme.pad-fill-empty
         : hover ? Theme.pad-fill-hover : Theme.pad-fill;
+    // A skin's pad face (not on a pad bar, which shows the cue's colour).
+    property <bool> skinned: !solid && ButtonFaces.pad.plain.art.width > 0;
     // Flush: lit from above like the knobs (a pressed pad sits flat).
-    background: flush && !solid && !(pressed && !empty && !off) ? @linear-gradient(180deg, fill.brighter(0.2 * Theme.depth) 0%, fill.darker(0.08 * Theme.depth) 100%) : fill;
-    if flush && !solid && !(pressed && !empty && !off): Rectangle { y: 0px; height: 1px; background: Theme.key-hi; }
+    background: skinned ? transparent : flush && !solid && !(pressed && !empty && !off) ? @linear-gradient(180deg, fill.brighter(0.2 * Theme.depth) 0%, fill.darker(0.08 * Theme.depth) 100%) : fill;
+    if skinned: FaceArt { width: parent.width; height: parent.height; face: ButtonFaces.pad; on: root.lit; hover: root.hover && !root.empty && !root.off; pressed: root.pressed && !root.empty && !root.off; opacity: root.off ? 0.5 : 1; }
+    if flush && !solid && !skinned && !(pressed && !empty && !off): Rectangle { y: 0px; height: 1px; background: Theme.key-hi; }
     property <length> margin: root.narrow ? 7px : 10px;
     // The name and the line, 24 px together, centred.
     Text {
@@ -77,7 +81,7 @@ component PadFace inherits Rectangle {
         text: root.empty ? "" : root.text;
         // On a bar: white on a dark colour, dark on a light one (as the
         // Stems bar's buttons).
-        color: root.solid ? (root.tint.to-hsv().value < 0.7 ? Theme.n-ffffff : Theme.f-000000.with-alpha(0.82)) : root.off ? Theme.text-dim.with-alpha(0.5) : root.lit || root.hover ? Theme.text : Theme.pad-text;
+        color: root.solid ? (root.tint.to-hsv().value < 0.7 ? Theme.n-ffffff : Theme.f-000000.with-alpha(0.82)) : root.off ? Theme.text-dim.with-alpha(0.5) : root.skinned && root.lit ? (Theme.selection.to-hsv().value < 0.7 ? Theme.n-ffffff : Theme.f-000000.with-alpha(0.82)) : root.lit || root.hover ? Theme.text : Theme.pad-text;
         font-size: root.narrow ? 11px : 12px;
         font-weight: root.lit ? 600 : 500;
         horizontal-alignment: center;
@@ -454,6 +458,10 @@ export component HotcueCell inherits PadFace {
     property <int> clear-index: Controls.resolve(group, "hotcue_" + number + "_clear");
     // The press under way is deleting the cue rather than playing it.
     property <bool> clearing;
+    // A press deletes the cue, as with Shift held (the tablet's delete
+    // key, where there is no Shift); `cleared` follows.
+    in property <bool> deleting: false;
+    callback cleared();
     // Its name is being typed in (right-click a set pad).
     property <bool> editing;
     property <bool> set: Controls.value(Controls.resolve(group, "hotcue_" + number + "_enabled"), Controls.tick) > 0;
@@ -480,7 +488,7 @@ export component HotcueCell inherits PadFace {
                 return;
             }
             if e.kind == PointerEventKind.down {
-                if e.modifiers.shift {
+                if e.modifiers.shift || deleting {
                     // An empty pad does nothing, rather than setting a cue.
                     clearing = true;
                     if set {
@@ -493,6 +501,7 @@ export component HotcueCell inherits PadFace {
                 if clearing {
                     clearing = false;
                     Controls.set-value(clear-index, 0);
+                    root.cleared();
                 } else {
                     Controls.set-value(index, 0);
                 }

@@ -874,6 +874,11 @@ pub struct Browser {
     pending_moves: HashMap<usize, PathBuf>,
     /// What Library Health's checks go by.
     health: Facts,
+    /// Each track's energy and set stage as the list shows them, and what
+    /// they were worked out from (see [`Browser::update_places`]).
+    places: opendj_library::set_stage::Places,
+    places_from: u64,
+    places_scale: Option<opendj_library::set_stage::EnergyScale>,
     /// Looks for covers in the background, for the "No cover" check.
     cover_scan: CoverScan,
     /// Covers and bitrates found and not yet saved or shown.
@@ -1066,6 +1071,18 @@ pub(crate) struct LibraryControls {
     add_to_automix: [ControlHandle; 2],
     /// Opens the Linked tab (the DDJ-FLX4's SHIFT + left LOAD).
     show_linked: ControlHandle,
+    /// `[ChannelN],stars_up` and `stars_down`: one star more or less for
+    /// the track on each deck.
+    deck_stars: [[ControlHandle; 2]; NUM_DECKS],
+    /// `[Library],stars_up` and `stars_down`: the same for the track
+    /// picked in the track list.
+    stars: [ControlHandle; 2],
+    /// `[Library],set_bpmlock`: locks the picked track's grid, or unlocks
+    /// it when it's locked.
+    set_bpmlock: ControlHandle,
+    /// Each deck's grid lock, which a picked track on a deck goes through
+    /// so the deck and the library agree.
+    deck_bpmlock: [ControlHandle; NUM_DECKS],
     folder_steps: [(ControlHandle, f64); 3],
     /// Opens or closes the folder picked in the folders pane.
     toggle_folder: ControlHandle,
@@ -1144,6 +1161,15 @@ impl LibraryControls {
             }),
             add_to_automix: [lib("AutoDjAddBottom"), lib("AutoDjAddTop")],
             show_linked: lib("ShowLinked"),
+            deck_stars: std::array::from_fn(|d| {
+                [
+                    reg.free(&deck_group(d), "stars_up"),
+                    reg.free(&deck_group(d), "stars_down"),
+                ]
+            }),
+            stars: [lib("stars_up"), lib("stars_down")],
+            set_bpmlock: lib("set_bpmlock"),
+            deck_bpmlock: std::array::from_fn(|d| reg.toggle(&deck_group(d), "bpmlock")),
             folder_steps: [
                 (playlist("SelectNextPlaylist"), 1.0),
                 (playlist("SelectPrevPlaylist"), -1.0),

@@ -254,8 +254,12 @@ Example, `icons/pause.svg`:
 
 ## Control faces
 
-Each file is one SVG. Faces keep their own colours, so choose colours
-that suit the scheme. The arcs round knobs, the jog's progress ring and
+Each file is one SVG. Prefer colours by name so the face follows every
+scheme: `fill="var(--raised)"`, `var(--panel)`, `var(--line)`,
+`var(--accent)`, `var(--muted-text)` (any of the 17 base colours, or any
+token from the token reference; `var(--deck)` = the accent for now). Fixed
+hex colours stay as they are in every scheme. Unknown names draw in the
+text colour and validate warns. The arcs round knobs, the jog's progress ring and
 the fader tracks stay, drawn in the scheme's colours.
 
 | File | Draws | How to draw it |
@@ -270,7 +274,29 @@ Leave a file out and that control keeps its built-in look. Example
 `knobs/face.svg`:
 
 ```svg
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><circle cx="50" cy="50" r="44" fill="#1a1f1c"/><circle cx="50" cy="50" r="30" fill="#232a26"/><rect x="46" y="10" width="8" height="34" rx="2" fill="#b8f24a"/></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><circle cx="50" cy="50" r="44" fill="var(--panel)" stroke="var(--line)" stroke-width="4"/><circle cx="50" cy="50" r="30" fill="var(--raised)"/><rect x="46" y="10" width="8" height="34" rx="2" fill="var(--accent)"/></svg>
+```
+
+## Frames and button faces
+
+SVGs that give panels and buttons their own shapes. openDJ stretches each
+in nine slices: corners keep their size, edges stretch along one side,
+the middle both ways. Put `data-slice="N"` (or `"V H"` or `"T R B L"`) on
+the `<svg>` root, in viewBox units, wide enough to hold each corner's
+whole drawing; anything outside the corners is stretched. Use
+`var(--token)` colours. Without `data-slice` the whole picture stretches
+and validate warns.
+
+| File | Draws | How to draw it |
+| --- | --- | --- |
+| `frames/deck.svg`, `frames/mixer.svg`, `frames/fx-slot.svg`, `frames/card.svg`, `frames/top-bar.svg` | panel fills, under the controls | fill the middle with `var(--panel)`; keep edges thin so controls near them stay clear |
+| `frames/library.svg`, `frames/waveform.svg` | edges over the library and waveforms | transparent middle; never fill it |
+| `buttons/button.svg`, `pill`, `pad`, `play`, `cue`, `sync`, `tab` | button faces under the label | small (about 28×22); add `-hover`, `-on`, `-pressed` files for states; make `-on` clearly lit (e.g. `var(--selection)` fill, `var(--accent)` edge) |
+
+Example `buttons/button-on.svg`:
+
+```svg
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 28 22" data-slice="7"><path d="M5.75 0.75 H22.25 L27.25 5.75 V16.25 L22.25 21.25 H5.75 L0.75 16.25 V5.75 Z" fill="var(--selection)" stroke="var(--accent)" stroke-width="1.5"/></svg>
 ```
 
 ## Background and logo

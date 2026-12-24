@@ -2361,8 +2361,9 @@ component KnobGrid inherits Rectangle {
     }
 }
 
-// A device inside a rack: a strip down its left side (its on light, its
-// name; a click opens or folds it), and its knobs when open.
+// A device inside a rack. Open, it reads like a device card: a header
+// bar (its on light, its name, ◂ to fold it) over its knobs. Folded, it
+// is a strip with its on light and its name down it; a click opens it.
 component InnerDevice inherits Rectangle {
     in property <SessionInner> device;
     in property <color> tint;
@@ -2370,49 +2371,72 @@ component InnerDevice inherits Rectangle {
     callback toggle-on();
     callback changed(int, float);
     callback stepped(int);
-    width: strip.width + (device.open && device.knobs.length > 0 ? grid.width + 6px : 0px);
-    border-radius: Theme.corner(3px);
-    background: device.open ? Look.slot.with-alpha(0.5) : transparent;
-    strip := Rectangle {
+    width: device.open ? max(110px, grid.width + 10px) : 20px;
+    border-radius: Theme.corner(4px);
+    border-width: 1px;
+    border-color: device.on ? tint.with-alpha(0.35) : Look.line;
+    background: device.open ? Look.panel : (sta.has-hover ? Look.slot-hover : Look.slot);
+    sta := TouchArea { mouse-cursor: pointer; clicked => { root.toggle-open(); } }
+    // Open: a header bar across the top.
+    if device.open: Rectangle {
         x: 0;
-        width: 20px;
-        border-radius: Theme.corner(3px);
-        background: sta.has-hover ? Look.slot-hover : Look.slot;
-        sta := TouchArea { mouse-cursor: pointer; clicked => { root.toggle-open(); } }
-        Rectangle {
-            y: 5px;
-            width: 10px;
-            height: 10px;
-            border-radius: Theme.corner(5px);
-            background: device.on ? tint : transparent;
-            border-width: 1.5px;
-            border-color: device.on ? tint : Look.dim;
-            TouchArea { mouse-cursor: pointer; clicked => { root.toggle-on(); } }
-        }
+        y: 0;
+        height: 22px;
+        border-radius: Theme.corner(4px);
+        background: device.on ? tint.with-alpha(0.18) : Look.slot;
         Text {
-            y: 22px + (parent.height - 40px - self.height) / 2;
-            width: parent.height - 40px;
-            height: 12px;
-            x: (parent.width - self.width) / 2;
+            x: 22px;
+            width: parent.width - 42px;
             text: device.name;
             color: device.on ? Theme.text : Look.dim;
-            font-size: 10px;
+            font-size: 11px;
             font-weight: 600;
-            horizontal-alignment: center;
+            vertical-alignment: center;
             overflow: elide;
-            transform-rotation: -90deg;
         }
-        Text {
-            y: parent.height - 15px;
-            text: device.open ? "◂" : "▸";
-            color: Look.dim;
-            font-size: 10px;
+        Rectangle {
+            x: parent.width - 18px;
+            width: 16px;
+            Text { text: "◂"; color: fta.has-hover ? Theme.text : Look.dim; font-size: 11px; }
+            fta := TouchArea { mouse-cursor: pointer; clicked => { root.toggle-open(); } }
         }
+    }
+    // Its on light: at the left of the header, or at the strip's top.
+    Rectangle {
+        x: device.open ? 6px : (parent.width - self.width) / 2;
+        y: 6px;
+        width: 10px;
+        height: 10px;
+        border-radius: Theme.corner(5px);
+        background: device.on ? tint : transparent;
+        border-width: 1.5px;
+        border-color: device.on ? tint : Look.dim;
+        TouchArea { mouse-cursor: pointer; clicked => { root.toggle-on(); } }
+    }
+    // Folded: its name down the strip.
+    if !device.open: Text {
+        y: 22px + (parent.height - 40px - self.height) / 2;
+        width: parent.height - 40px;
+        height: 12px;
+        x: (parent.width - self.width) / 2;
+        text: device.name;
+        color: device.on ? Theme.text : Look.dim;
+        font-size: 10px;
+        font-weight: 600;
+        horizontal-alignment: center;
+        overflow: elide;
+        transform-rotation: -90deg;
+    }
+    if !device.open: Text {
+        y: parent.height - 15px;
+        text: "▸";
+        color: Look.dim;
+        font-size: 10px;
     }
     grid := KnobGrid {
         visible: device.open;
-        x: strip.width + 3px;
-        y: 0;
+        x: 5px;
+        y: 26px;
         knobs: device.knobs;
         tint: tint;
         changed(i, v) => { root.changed(i, v); }
@@ -2428,15 +2452,20 @@ component DeviceCard inherits Rectangle {
     property <length> cell-w: 58px;
     property <length> cell-h: 48px;
     width: device.rack
-        ? max(150px, rack-body.preferred-width + 10px)
+        ? column-w + (device.inner.length > 0 ? rack-body.preferred-width + 6px : 0px)
         : max(150px, 10px + min(shown, 4) * (cell-w + 3px) - 3px);
     border-radius: Theme.corner(5px);
     background: Look.panel;
     border-width: 1px;
     border-color: device.on ? tint.with-alpha(0.55) : Look.line;
+    // A rack's own column (its title and macros); its devices sit beside it.
+    property <length> rack-w: device.macros ? 10px + min(shown, 4) * (cell-w + 3px) - 3px : 0px;
+    property <length> column-w: max(150px, rack-w);
     // Title row.
     Rectangle {
+        x: 0;
         y: 0;
+        width: device.rack ? column-w : parent.width;
         height: 22px;
         border-radius: Theme.corner(5px);
         background: device.on ? tint.with-alpha(0.25) : Look.slot;
@@ -2576,17 +2605,19 @@ component DeviceCard inherits Rectangle {
         changed(i, v) => { SessionUi.device-knob(index, i, v); }
         stepped(i) => { SessionUi.device-switch(index, i); }
     }
-    rack-body := HorizontalLayout {
+    if device.rack && device.macros: KnobGrid {
         x: 5px;
         y: 26px;
-        height: parent.height - 30px;
+        knobs: device.knobs;
+        tint: tint;
+        changed(i, v) => { SessionUi.device-knob(index, i, v); }
+        stepped(i) => { SessionUi.device-switch(index, i); }
+    }
+    rack-body := HorizontalLayout {
+        x: column-w + 3px;
+        y: 1px;
+        height: parent.height - 2px;
         spacing: 3px;
-        if device.rack && device.macros: KnobGrid {
-            knobs: device.knobs;
-            tint: tint;
-            changed(i, v) => { SessionUi.device-knob(index, i, v); }
-            stepped(i) => { SessionUi.device-switch(index, i); }
-        }
         for d[j] in device.inner: InnerDevice {
             device: d;
             tint: tint;

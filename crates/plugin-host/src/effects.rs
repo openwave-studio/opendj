@@ -119,6 +119,12 @@ pub trait MainThread {
         None
     }
 
+    /// The plugin's own handle (an Audio Unit's `AudioUnit`), for an app
+    /// that shows its view itself (see [`crate::views`]); none by default.
+    fn native_unit(&self) -> Option<usize> {
+        None
+    }
+
     /// When `idle` next needs calling, at the latest (timers a plugin asked
     /// for, its file descriptors on Linux).
     fn next_idle(&self) -> Option<std::time::Duration> {
@@ -351,7 +357,7 @@ pub fn load(
     max_frames: usize,
     picks: &[(usize, u32)],
 ) -> Result<Loaded, String> {
-    #[cfg(not(feature = "formats"))]
+    #[cfg(not(any(feature = "formats", target_os = "ios")))]
     let _ = picks;
     // Each test effect has one parameter, the one it acts on.
     let test = |effect: Box<dyn Effect>, name: &str, param: &str, max: f64, value: f64| Loaded {
@@ -396,10 +402,10 @@ pub fn load(
         Plugin::Clap { file, id } => crate::clap::load(file, id, sample_rate, max_frames, picks),
         #[cfg(feature = "formats")]
         Plugin::Vst3 { file, id } => crate::vst3::load(file, id, sample_rate, max_frames, picks),
-        #[cfg(all(feature = "formats", target_os = "macos"))]
+        #[cfg(any(all(feature = "formats", target_os = "macos"), target_os = "ios"))]
         Plugin::Au { id } => crate::au::load(id, sample_rate, max_frames, picks),
-        #[cfg(all(feature = "formats", not(target_os = "macos")))]
-        Plugin::Au { .. } => Err("Audio Units only run on macOS".into()),
+        #[cfg(all(feature = "formats", not(any(target_os = "macos", target_os = "ios"))))]
+        Plugin::Au { .. } => Err("Audio Units only run on macOS and iOS".into()),
         #[cfg(feature = "pd")]
         Plugin::Pd { file } => crate::pd::load(file, sample_rate, max_frames, picks),
         #[cfg(all(feature = "formats", not(feature = "pd")))]

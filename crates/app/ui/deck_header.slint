@@ -120,7 +120,7 @@ component EjectMark inherits Image {
 // A deck's cover with ⏏ on its outer corner while the pointer is on it and
 // the deck holds something that isn't playing: a click unloads the deck,
 // whatever it holds.
-component DeckCover inherits TouchArea {
+export component DeckCover inherits TouchArea {
     in property <int> deck;
     in property <color> tint;
     in property <DeckInfo> info;
@@ -129,7 +129,17 @@ component DeckCover inherits TouchArea {
     in property <bool> compact;
     in property <bool> occupied;
     in property <bool> playing;
-    width: compact ? 40px : 96px;
+    // The 4-Deck strips: the deck number shows as a band in the deck's
+    // colour along the cover's foot while the pointer is over it, or while
+    // a two-deck controller's side plays this deck. A click on the band
+    // moves that side here.
+    in property <bool> number-lit;
+    // 4-Deck Compact's full decks: the same band, on hover only.
+    in property <bool> number-band;
+    // A size of its own (4-Deck Compact's slim decks); 0 keeps the usual.
+    in property <length> size: 0px;
+    callback number-clicked();
+    width: size > 0 ? size : compact ? 76px : 96px;
     height: self.width;
     property <bool> badge: occupied && !playing && root.has-hover;
     // The badge's tooltip is up: it goes with the badge, however that goes.
@@ -141,6 +151,14 @@ component DeckCover inherits TouchArea {
         }
     }
     Cover { deck: deck; tint: tint; info: info; live: live; menu-left: mirrored; size: root.width; occupied: occupied; playing: playing; }
+    if (compact || number-band) && (root.has-hover || number-lit): Rectangle {
+        y: parent.height - self.height;
+        height: 16px;
+        border-radius: Theme.corner(4px);
+        background: nta.pressed ? tint.darker(0.2) : tint;
+        Text { text: deck + 1; color: Theme.f-000000; font-size: 12px; font-weight: 800; }
+        nta := TouchArea { mouse-cursor: pointer; clicked => { root.number-clicked(); } }
+    }
     if badge: Rectangle {
         property <length> inset: compact ? 2px : 4px;
         property <length> size: compact ? 16px : 22px;
@@ -178,107 +196,137 @@ component DeckCover inherits TouchArea {
 }
 
 // The key as a stepper pill.
-component KeyBox inherits VerticalLayout {
+// The key: a press switches every key in the app between Camelot ("8A")
+// and notes ("Am"). A shifted key keeps its white and gains a filled tag,
+// orange up and blue down.
+export component KeyLabel inherits Rectangle {
     in property <string> group;
     in property <DeckInfo> info;
-    in property <color> tint;
+    in property <bool> compact;
+    in property <bool> slim;
+    height: compact || slim ? 17px : 19px;
+    border-radius: Theme.corner(5px);
+    background: kta.has-hover ? Theme.pill-hover : transparent;
+    HorizontalLayout {
+        alignment: center;
+        spacing: 4px;
+        Text {
+            text: info.loaded ? info.key : "--";
+            color: Theme.text;
+            font-size: compact ? 13px : 15px;
+            font-weight: 600;
+            vertical-alignment: center;
+        }
+        if info.key-shift != "": VerticalLayout {
+            alignment: center;
+            Rectangle {
+                property <bool> up: info.key-shift.to-float() > 0;
+                height: 13px;
+                width: shift-text.preferred-width + 6px;
+                border-radius: Theme.corner(3px);
+                background: up ? Theme.key-up : Theme.key-down;
+                shift-text := Text {
+                    text: info.key-shift;
+                    color: Theme.f-000000;
+                    font-size: 10px;
+                    font-weight: 800;
+                    horizontal-alignment: center;
+                    vertical-alignment: center;
+                }
+            }
+        }
+    }
+    kta := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { KeyNotation.camelot = !KeyNotation.camelot; }
+    }
+}
+
+// ‹ KEY ›: the arrows shift the key a semitone down or up; KEY shifts it,
+// up to two semitones, to mix with the other deck, lit while that holds,
+// and pressed again puts the track back in its own key.
+export component KeyStepper inherits HorizontalLayout {
+    in property <string> group;
+    in property <DeckInfo> info;
     in property <bool> compact;
     in property <bool> slim;
     property <int> up-index: Controls.resolve(group, "pitch_up");
     property <int> down-index: Controls.resolve(group, "pitch_down");
     property <int> match-index: Controls.resolve(group, "key_match");
     property <bool> matched: Controls.value(Controls.resolve(group, "key_matched"), Controls.tick) > 0;
+    height: compact ? 15px : 16px;
+    StepArrow {
+        width: 20px;
+        map-key: group + ",pitch_down";
+        clicked => {
+            Controls.set-value(down-index, 1);
+            Controls.set-value(down-index, 0);
+        }
+    }
+    Rectangle {
+        width: 36px;
+        border-radius: Theme.corner(4px);
+        border-width: 1px;
+        border-color: matched ? Theme.accent : mta.has-hover ? Theme.text-dim : Theme.n-48484c;
+        background: matched ? Theme.accent.with-alpha(0.18) : mta.has-hover ? Theme.pill-hover : transparent;
+        Text {
+            text: "KEY";
+            color: matched ? Theme.lilac-text : Theme.n-a8a8ad;
+            font-size: 9px;
+            font-weight: 700;
+            letter-spacing: 0.6px;
+            horizontal-alignment: center;
+            vertical-alignment: center;
+        }
+        mta := TouchArea {
+            mouse-cursor: pointer;
+            enabled: info.loaded;
+            clicked => {
+                Controls.set-value(match-index, 1);
+                Controls.set-value(match-index, 0);
+            }
+        }
+        MapMark { key: group + ",key_match"; }
+    }
+    StepArrow {
+        width: 20px;
+        next: true;
+        map-key: group + ",pitch_up";
+        clicked => {
+            Controls.set-value(up-index, 1);
+            Controls.set-value(up-index, 0);
+        }
+    }
+}
+
+// The key over its stepper.
+component KeyBox inherits VerticalLayout {
+    in property <string> group;
+    in property <DeckInfo> info;
+    in property <color> tint;
+    in property <bool> compact;
+    in property <bool> slim;
     width: 76px;
     alignment: center;
     spacing: compact ? 1px : 3px;
-    // The key on top: a press switches every key in the app between
-    // Camelot ("8A") and notes ("Am"). A shifted key keeps its white and
-    // gains a filled tag, orange up and blue down.
-    Rectangle {
-        height: compact || slim ? 17px : 19px;
-        border-radius: Theme.corner(5px);
-        background: kta.has-hover ? Theme.pill-hover : transparent;
-        HorizontalLayout {
-            alignment: center;
-            spacing: 4px;
-            Text {
-                text: info.loaded ? info.key : "--";
-                color: Theme.text;
-                font-size: compact ? 13px : 15px;
-                font-weight: 600;
-                vertical-alignment: center;
-            }
-            if info.key-shift != "": VerticalLayout {
-                alignment: center;
-                Rectangle {
-                    property <bool> up: info.key-shift.to-float() > 0;
-                    height: 13px;
-                    width: shift-text.preferred-width + 6px;
-                    border-radius: Theme.corner(3px);
-                    background: up ? Theme.key-up : Theme.key-down;
-                    shift-text := Text {
-                        text: info.key-shift;
-                        color: Theme.f-000000;
-                        font-size: 10px;
-                        font-weight: 800;
-                        horizontal-alignment: center;
-                        vertical-alignment: center;
-                    }
-                }
-            }
-        }
-        kta := TouchArea {
-            mouse-cursor: pointer;
-            clicked => { KeyNotation.camelot = !KeyNotation.camelot; }
-        }
-    }
-    // ‹ KEY ›: the arrows shift the key a semitone down or up; KEY shifts
-    // it, up to two semitones, to mix with the other deck, lit while that
-    // holds, and pressed again puts the track back in its own key.
+    KeyLabel { group: group; info: info; compact: compact; slim: slim; }
+    KeyStepper { group: group; info: info; compact: compact; slim: slim; }
+}
+
+// The 4-Deck strips: the time, and under it ‹ KEY › then the key, both
+// right-aligned.
+component TimeKeyStack inherits VerticalLayout {
+    in property <string> group;
+    in property <DeckInfo> info;
+    property <DeckClock> clock: DeckClocks.of(group);
+    alignment: center;
+    spacing: 1px;
+    Text { text: info.loaded ? "-" + clock.remaining-seconds : "-0:00"; color: clock.end-flash-time ? Theme.danger : Theme.text; font-size: 19px; font-weight: 500; horizontal-alignment: right; }
     HorizontalLayout {
-        height: compact ? 15px : 16px;
-        StepArrow {
-            width: 20px;
-            map-key: group + ",pitch_down";
-            clicked => {
-                Controls.set-value(down-index, 1);
-                Controls.set-value(down-index, 0);
-            }
-        }
-        Rectangle {
-            width: 36px;
-            border-radius: Theme.corner(4px);
-            border-width: 1px;
-            border-color: matched ? Theme.accent : mta.has-hover ? Theme.text-dim : Theme.n-48484c;
-            background: matched ? Theme.accent.with-alpha(0.18) : mta.has-hover ? Theme.pill-hover : transparent;
-            Text {
-                text: "KEY";
-                color: matched ? Theme.lilac-text : Theme.n-a8a8ad;
-                font-size: 9px;
-                font-weight: 700;
-                letter-spacing: 0.6px;
-                horizontal-alignment: center;
-                vertical-alignment: center;
-            }
-            mta := TouchArea {
-                mouse-cursor: pointer;
-                enabled: info.loaded;
-                clicked => {
-                    Controls.set-value(match-index, 1);
-                    Controls.set-value(match-index, 0);
-                }
-            }
-            MapMark { key: group + ",key_match"; }
-        }
-        StepArrow {
-            width: 20px;
-            next: true;
-            map-key: group + ",pitch_up";
-            clicked => {
-                Controls.set-value(up-index, 1);
-                Controls.set-value(up-index, 0);
-            }
-        }
+        alignment: end;
+        spacing: 6px;
+        VerticalLayout { alignment: center; KeyStepper { group: group; info: info; compact: true; } }
+        KeyLabel { group: group; info: info; compact: true; }
     }
 }
 
@@ -426,7 +474,7 @@ export component PhraseCounter inherits HorizontalLayout {
 
 // The 2-Deck strip under a deck's overview, while the phase meter is on:
 // on the outer side the phase meter, its offset and the tempo guide.
-component BeatStrip inherits Rectangle {
+export component BeatStrip inherits Rectangle {
     in property <BeatCount> count;
     in property <bool> mirrored;
     in property <bool> loaded;
@@ -530,8 +578,6 @@ component TimeKey inherits HorizontalLayout {
     in property <string> group;
     in property <DeckInfo> info;
     in property <color> tint;
-    // Off in the 4-Deck strips, which show the time beside the overview.
-    in property <bool> show-time: true;
     // A shorter key box, for a header with the beat strip.
     in property <bool> slim: false;
     // The 2-Deck phrase counter between the time and the key.
@@ -539,14 +585,14 @@ component TimeKey inherits HorizontalLayout {
     in property <BeatCount> count;
     property <DeckClock> clock: DeckClocks.of(group);
     spacing: 12px;
-    if show-time: VerticalLayout {
+    VerticalLayout {
         alignment: center;
         Text { text: info.loaded ? "-" + clock.remaining-seconds : "-0:00"; color: clock.end-flash-time ? Theme.danger : Theme.text; font-size: 23px; font-weight: 500; horizontal-alignment: right; }
     }
-    if show-time: EdgeVLine { top: 6px; bottom: 6px; line-color: Theme.n-2c2c2f; }
+    EdgeVLine { top: 6px; bottom: 6px; line-color: Theme.n-2c2c2f; }
     if counter: PhraseCounter { count: count; tint: tint; }
     if counter: EdgeVLine { top: 6px; bottom: 6px; line-color: Theme.n-2c2c2f; }
-    KeyBox { group: group; info: info; tint: tint; compact: !show-time; slim: slim; }
+    KeyBox { group: group; info: info; tint: tint; slim: slim; }
 }
 
 // A labelled button in the deck header, which a layout asks for (see
@@ -600,11 +646,14 @@ export component Header inherits Rectangle {
     in property <image> overview;
     in property <bool> mirrored;
     in property <string> group;
-    // The 4-Deck strips' header: the deck number, a small cover, smaller
-    // type, and the time beside the overview.
+    // The 4-Deck strips' header: a smaller cover with the deck number on
+    // hover, smaller type, the time over the key in the title row and the
+    // overview the full width under them.
     in property <bool> compact: false;
     // The deck number lit: a two-deck controller's side is on this deck.
     in property <bool> number-lit: false;
+    // The deck number band on the cover on hover (4-Deck Compact).
+    in property <bool> number-band: false;
     // The beat and phrase counter; 2-Deck Basic leaves it out.
     in property <bool> beat-counter: true;
     // A strip under the overview with the beat counter and the phase
@@ -704,22 +753,9 @@ export component Header inherits Rectangle {
         padding: 6px;
         padding-top: 6px + top-edge;
         spacing: compact ? 8px : 10px;
-        if compact: VerticalLayout {
-            alignment: start;
-            Rectangle {
-                width: 26px;
-                height: 26px;
-                border-radius: Theme.corner(4px);
-                background: number-lit ? tint : nta.pressed ? Theme.control-pressed : Theme.control;
-                border-width: 1px;
-                border-color: tint;
-                Text { text: deck + 1; color: number-lit ? Theme.f-000000 : Theme.text; font-size: 15px; font-weight: 700; }
-                nta := TouchArea { mouse-cursor: pointer; clicked => { number-clicked(); } }
-            }
-        }
         if !mirrored: VerticalLayout {
             alignment: start;
-            DeckCover { deck: deck; tint: tint; info: info; live: live; mirrored: mirrored; compact: compact; occupied: occupied; playing: playing; }
+            DeckCover { deck: deck; tint: tint; info: info; live: live; mirrored: mirrored; compact: compact; occupied: occupied; playing: playing; number-lit: number-lit; number-band: number-band; number-clicked => { root.number-clicked(); } }
         }
         VerticalLayout {
             spacing: 4px;
@@ -727,7 +763,7 @@ export component Header inherits Rectangle {
             // Title and artist on the left, time and key on the right, on both decks.
             HorizontalLayout {
                 spacing: compact ? 8px : 12px;
-                height: compact ? 36px : beat-strip ? 38px : 44px;
+                height: compact ? 40px : beat-strip ? 38px : 44px;
                 VerticalLayout {
                     horizontal-stretch: 1;
                     alignment: center;
@@ -856,11 +892,11 @@ export component Header inherits Rectangle {
                         HeaderSyncButton { group: group; kind: b; tint: tint; }
                     }
                 }
-                if !groove && !looper && live == 0: TimeKey {
+                if !groove && !looper && live == 0 && compact: TimeKeyStack { group: group; info: info; }
+                if !groove && !looper && live == 0 && !compact: TimeKey {
                     group: group;
                     info: info;
                     tint: tint;
-                    show-time: !compact;
                     slim: beat-strip;
                     // Shows and hides with the overview's phrases.
                     counter: beat-strip && beat-counter && info.loaded && BeatCounter.decks[deck].shown && PhraseView.visible;
@@ -980,15 +1016,6 @@ export component Header inherits Rectangle {
                     }
                 }
             }
-            if compact: Text {
-                text: info.loaded ? "-" + DeckClocks.decks[deck].remaining-seconds : "-0:00";
-                color: DeckClocks.decks[deck].end-flash-time ? Theme.danger : Theme.text;
-                font-size: 20px;
-                font-weight: 500;
-                vertical-alignment: center;
-                horizontal-alignment: right;
-                min-width: 64px;
-            }
             }
             // Right under the phrase colours.
             // Only while it has something to show: the phase meter, or the
@@ -1008,7 +1035,7 @@ export component Header inherits Rectangle {
         }
         if mirrored: VerticalLayout {
             alignment: start;
-            DeckCover { deck: deck; tint: tint; info: info; live: live; mirrored: mirrored; compact: compact; occupied: occupied; playing: playing; }
+            DeckCover { deck: deck; tint: tint; info: info; live: live; mirrored: mirrored; compact: compact; occupied: occupied; playing: playing; number-lit: number-lit; number-band: number-band; number-clicked => { root.number-clicked(); } }
         }
     }
 }

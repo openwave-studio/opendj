@@ -20,7 +20,8 @@ use crate::controls::{
 use crate::dsp::{soft_clip, Isolator, Limiter, Sculpt};
 use crate::effects::remix::{self, RemixControls, RemixDeck, Source};
 use crate::effects::{
-    fade, fade_step, input_target, ColorFx, EffectRack, StemFx, BLOCK, COLOR_FX, MAIN, TARGETS,
+    fade, fade_step, input_target, ColorFx, EffectRack, Stage, StemFx, BLOCK, COLOR_FX, LANES,
+    MAIN, STEM_LANES, TARGETS,
 };
 use crate::gridfit::GridMode;
 use crate::groove::{pick_source, GrooveBox};
@@ -230,7 +231,7 @@ pub(crate) fn xfader_gains(x: f32, shape: u8, cut_in: f32) -> [f32; 2] {
 }
 
 mod deck;
-use deck::{Deck, JOIN_SECONDS};
+use deck::{Deck, StemLane, JOIN_SECONDS};
 
 /// What a deck plays from: a track's audio, or the mix of its stems.
 /// Stereo frames a player reads: decoded audio, or a mix of stems.
@@ -659,6 +660,9 @@ pub struct Engine {
     /// up front: each deck's audio and metronome click, the main mix and the
     /// headphone cue before the main mix's effects.
     deck_buf: Vec<Vec<[f32; 2]>>,
+    /// Each deck after its channel fader and the crossfader, for the effect
+    /// units with `trails` on (see [`Stage::PostFader`]).
+    post_buf: Vec<Vec<[f32; 2]>>,
     /// The Mixer's strips with FX off, through the deck's chain up to its
     /// effect units, joining the deck after them: one deck plays the Mixer.
     mixer_dry: Vec<[f32; 2]>,
@@ -976,6 +980,7 @@ impl Engine {
             stem_muted: [false; MAX_STEMS],
             stem_shifter: KeyShifter::new(sample_rate),
             stem_shifted: vec![[0.0; 2]; 4096],
+            lanes: (0..LANES).map(|_| StemLane::new(sample_rate)).collect(),
             hand_over: None,
             join_after: None,
             join_before: None,
@@ -1050,6 +1055,7 @@ impl Engine {
                 master,
                 fx,
                 deck_buf: vec![vec![[0.0; 2]; BLOCK]; NUM_DECKS],
+                post_buf: vec![vec![[0.0; 2]; BLOCK]; NUM_DECKS],
                 mixer_dry: vec![[0.0; 2]; BLOCK],
                 click_buf: vec![vec![0.0; BLOCK]; NUM_DECKS],
                 main_buf: vec![[0.0; 2]; BLOCK],
@@ -1284,6 +1290,10 @@ impl Engine {
                     d.stem_fed = [0.0; MAX_STEMS];
                     d.stem_muted = [false; MAX_STEMS];
                     d.stem_shifter.stop();
+                    for lane in &mut d.lanes {
+                        lane.gains = [0.0; MAX_STEMS];
+                        lane.shifter.stop();
+                    }
                     if reset_fx {
                         let playing = std::array::from_fn(|k| self.decks[k].c.play.get_bool());
                         self.fx.reset_deck(deck, playing);
@@ -1739,6 +1749,7 @@ impl Engine {
             // Beats this deck is behind where it belongs (negative: ahead).
             let behind = phase_error(target + d.phase_offset, beat);
             let playing = d.c.play.get_bool();
+            let pending_seek = (d.c.playposition.get() - d.last_written_position).abs() > 1e-9;
             if once || (just_synced && playing) {
                 // Lands on the nearest beat in phase, half a beat at most
                 // away (a beat on, at the very start of the track). With a
@@ -1761,7 +1772,12 @@ impl Engine {
                 } else {
                     to
                 };
-                d.set_seconds(to);
+                // A playposition written in this tick is a seek to keep,
+                // such as Automix cueing the incoming track at the plan's
+                // point; handle_controls applies it after sync.
+                if !pending_seek {
+                    d.set_seconds(to);
+                }
                 d.sync_bend = 0.0;
             } else if !following || !playing || !leader_moving {
                 d.sync_bend = 0.0;
@@ -2661,6 +2677,9 @@ impl Engine {
             stem_send: Option<([f32; MAX_STEMS], [f32; MAX_STEMS])>,
             /// The stem effect plays this buffer (sent to, or ringing on).
             stem_fx: bool,
+            /// Each stem lane's gains at the start and end, while it plays
+            /// (see [`StemLane`]): those stems are left out of `stems`.
+            lanes: [Option<([f32; MAX_STEMS], [f32; MAX_STEMS])>; LANES],
         }
         let plans: [Plan; NUM_DECKS] = std::array::from_fn(|i| {
             let d = &mut self.decks[i];
@@ -2824,6 +2843,32 @@ impl Engine {
                 });
                 (d.stem_gains, to)
             });
+            // The stems effect slots work on alone play in lanes of their
+            // own, out of the deck's mix, gliding over as the gains do.
+            let wanted = self.fx.wanted_lanes(i);
+            let mut lanes = [None; LANES];
+            let stem_gains = stem_gains.map(|(from, mut to)| {
+                for (l, (_, stems_in)) in STEM_LANES.iter().enumerate() {
+                    let mut lane_to = [0.0f32; MAX_STEMS];
+                    if wanted & (1 << l) != 0 {
+                        for &k in stems_in.iter() {
+                            lane_to[k] = to[k];
+                            to[k] = 0.0;
+                        }
+                    }
+                    let lane = &mut d.lanes[l];
+                    if lane.gains.iter().chain(&lane_to).any(|&g| g > 0.0) {
+                        lanes[l] = Some((lane.gains, lane_to));
+                    }
+                    lane.gains = lane_to;
+                }
+                (from, to)
+            });
+            if stem_gains.is_none() {
+                for lane in &mut d.lanes {
+                    lane.gains = [0.0; MAX_STEMS];
+                }
+            }
             // The stems sent into the stem effect, gliding like the gains.
             let send_from = d.stem_send;
             d.stem_send = send_to;
@@ -2885,6 +2930,27 @@ impl Engine {
                         }
                         _ => d.stem_shifter.stop(),
                     }
+                    for (l, lane) in d.lanes.iter_mut().enumerate() {
+                        match (stems, lanes[l]) {
+                            (Some(s), Some((from, to))) => {
+                                if lane.shifted.len() < frames {
+                                    lane.shifted.resize(frames, [0.0; 2]);
+                                }
+                                let span = speed * ratio * frames as f64;
+                                let mix = StemMix::solo(s, audio, from, to, upgrade, span);
+                                lane.shifter.render(
+                                    &mix,
+                                    d.pos,
+                                    speed,
+                                    ratio,
+                                    transpose,
+                                    loop_frames,
+                                    &mut lane.shifted[..frames],
+                                );
+                            }
+                            _ => lane.shifter.stop(),
+                        }
+                    }
                     // Coming into the stretcher from playing as a record
                     // (after a scratch, say): fade over from the record.
                     if !was_shifting && was_moving {
@@ -2910,6 +2976,22 @@ impl Engine {
                                 .render_on(&joined(audio, &joins[i]), d.pos, loop_frames, out)
                         }
                     }
+                    for (l, lane) in d.lanes.iter_mut().enumerate() {
+                        if let (Some(s), Some((from, to))) = (stems, lanes[l]) {
+                            if lane.shifted.len() < n {
+                                lane.shifted.resize(n, [0.0; 2]);
+                            }
+                            let span = lane.shifter.last_step() * n as f64;
+                            let mix = StemMix::solo(s, audio, from, to, upgrade, span);
+                            lane.shifter.render_on(
+                                &mix,
+                                d.pos,
+                                loop_frames,
+                                &mut lane.shifted[..n],
+                            );
+                        }
+                        lane.shifter.stop();
+                    }
                     d.shifter.stop();
                     d.stem_shifter.stop();
                     shift_fade = Some(ShiftFade::Out(n));
@@ -2917,6 +2999,9 @@ impl Engine {
                 _ => {
                     d.shifter.stop();
                     d.stem_shifter.stop();
+                    for lane in &mut d.lanes {
+                        lane.shifter.stop();
+                    }
                 }
             }
             if let Some((_, to)) = stem_gains {
@@ -2937,6 +3022,7 @@ impl Engine {
                 stem_upgrade: upgrade,
                 stem_send,
                 stem_fx: stem_send.is_some() || d.stem_fx.ringing(),
+                lanes,
                 shifted: shifting && d.audio.is_some(),
                 shift_fade,
                 scrub: d.c.scrub_enable.get_bool(),
@@ -3169,7 +3255,11 @@ impl Engine {
                 let p = &plans[i];
                 let mut s = [0.0f32; 2];
                 let mut send = [0.0f32; 2];
+                // The stem lanes, apart from `s` until they join it.
+                let mut lane_v = [[0.0f32; 2]; LANES];
+                let mut from_track = false;
                 if p.moving && !ended[i] {
+                    from_track = true;
                     let audio = d.audio.as_ref().unwrap();
                     let (v0, v1) = p.velocity;
                     // Ramp the speed across the buffer so scratching does not zip.
@@ -3211,6 +3301,36 @@ impl Engine {
                         }
                         _ => {}
                     }
+                    // Each stem lane the same way, with the same fades.
+                    if let Some(stems) = audio.stems() {
+                        let (u0, u1) = p.stem_upgrade;
+                        let w = u0 + (u1 - u0) * r;
+                        for (l, lane) in p.lanes.iter().enumerate() {
+                            let Some((from, to)) = lane else {
+                                continue;
+                            };
+                            let gains = std::array::from_fn(|k| from[k] + (to[k] - from[k]) * r);
+                            let solo = |pos: f64| {
+                                read(&StemMix::solo(stems, audio, gains, gains, (w, w), 1.0), pos)
+                            };
+                            let shifted = &d.lanes[l].shifted;
+                            let mut x = if p.shifted { shifted[f] } else { solo(d.pos) };
+                            match p.shift_fade {
+                                Some(ShiftFade::In(n)) if f < n => {
+                                    x = crossfade(solo(d.pos), x, (f + 1) as f32 / n as f32);
+                                }
+                                Some(ShiftFade::Out(n)) if f < n => {
+                                    x = crossfade(shifted[f], x, (f + 1) as f32 / n as f32);
+                                }
+                                _ => {}
+                            }
+                            if let Some(dc) = &d.declick {
+                                let t = 1.0 - dc.left.saturating_sub(1) as f32 / dc.len as f32;
+                                x = crossfade(solo(dc.pos), x, t);
+                            }
+                            lane_v[l] = x;
+                        }
+                    }
                     let step = v * p.ratio;
                     if let Some(dc) = &mut d.declick {
                         s = dc.mix(s, source(dc.pos));
@@ -3218,6 +3338,10 @@ impl Engine {
                         if dc.left == 0 {
                             d.declick = None;
                         }
+                    }
+                    for x in &lane_v {
+                        s[0] += x[0];
+                        s[1] += x[1];
                     }
                     if p.scrub {
                         s = soften_scrub(s, v.abs(), out_rate, &mut d.scrub_tone);
@@ -3229,6 +3353,9 @@ impl Engine {
                     if g < 1.0 {
                         s = [s[0] * g, s[1] * g];
                         send = [send[0] * g, send[1] * g];
+                        for x in &mut lane_v {
+                            *x = [x[0] * g, x[1] * g];
+                        }
                     }
                     let before = d.pos;
                     d.pos += step;
@@ -3259,6 +3386,13 @@ impl Engine {
                     s[0] += wet[0];
                     s[1] += wet[1];
                 }
+                // Anything playing in place of the track leaves the lanes out.
+                let lanes_heard = from_track
+                    && !groove_on[i]
+                    && !looper_on[i]
+                    && d.vinyl.passing().is_none()
+                    && remix_at != Some(i)
+                    && !(live_on[i] > 0 || mixer_on[i] || lane_on[i]);
                 if groove_on[i] {
                     s = groove_buf[i][f];
                 }
@@ -3342,6 +3476,16 @@ impl Engine {
                 if !external {
                     s = d.sculpt.process(s);
                 }
+                // The lanes through the same chain, for the slots on them.
+                if lanes_heard {
+                    for (l, lane) in p.lanes.iter().enumerate() {
+                        if lane.is_some() {
+                            let x = [lane_v[l][0] * pre, lane_v[l][1] * pre];
+                            let y = d.lanes[l].chain.process_track(x, gains, q, !external);
+                            self.fx.lane_mut(i, l)[f] = y;
+                        }
+                    }
+                }
                 if live_on[i] > 0 || lane_on[i] || mixer_on[i] || looper_on[i] {
                     s = d.live_limiter.process(s);
                 }
@@ -3367,7 +3511,14 @@ impl Engine {
                 let mut bufs = deck_buf.iter_mut();
                 std::array::from_fn(|i| (i, &mut bufs.next().expect("a buffer per deck")[..frames]))
             };
-            self.fx.process_blocks(&mut blocks);
+            // Units with `trails` on wait for the faders, unless there are
+            // none (an external mixer).
+            let stage = if external {
+                Stage::All
+            } else {
+                Stage::PreFader
+            };
+            self.fx.process_stage(&mut blocks, stage);
         }
         // A deck playing one Session track shows it in its scope, after
         // its effects when that's what the scope follows.
@@ -3388,6 +3539,34 @@ impl Engine {
             for (d, x) in deck_buf[m][..frames].iter_mut().zip(&mixer_dry) {
                 *d = [d[0] + x[0], d[1] + x[1]];
             }
+        }
+        // Units with `trails` on run on each deck after its fader and the
+        // crossfader, so a cut lets their tails ring on in the main mix.
+        let mut post_buf = std::mem::take(&mut self.post_buf);
+        let post_fader = !external && self.fx.has_post_fader();
+        if post_fader {
+            for (i, buf) in post_buf.iter_mut().enumerate() {
+                let p = &plans[i];
+                for (f, x) in buf[..frames].iter_mut().enumerate() {
+                    let r = (f + 1) as f32 / frames as f32;
+                    let lerp = |(a, b): (f32, f32)| a + (b - a) * r;
+                    let c = click_buf[i][f];
+                    let g = lerp(p.vol) * lerp(p.xf) * duck_buf[i][f];
+                    *x = [(deck_buf[i][f][0] + c) * g, (deck_buf[i][f][1] + c) * g];
+                }
+                // A stem a unit works on is taken out of the faded deck, so
+                // it fades with it.
+                self.fx.fade_lanes(i, frames, |f| {
+                    let r = (f + 1) as f32 / frames as f32;
+                    let lerp = |(a, b): (f32, f32)| a + (b - a) * r;
+                    lerp(p.vol) * lerp(p.xf) * duck_buf[i][f]
+                });
+            }
+            let mut blocks: [(usize, &mut [[f32; 2]]); NUM_DECKS] = {
+                let mut bufs = post_buf.iter_mut();
+                std::array::from_fn(|i| (i, &mut bufs.next().expect("a buffer per deck")[..frames]))
+            };
+            self.fx.process_stage(&mut blocks, Stage::PostFader);
         }
         for f in 0..frames {
             let r = (f + 1) as f32 / frames as f32;
@@ -3411,17 +3590,22 @@ impl Engine {
                     continue;
                 }
                 let g = lerp(p.vol) * lerp(p.xf) * duck_buf[i][f];
+                let faded = if post_fader {
+                    post_buf[i][f]
+                } else {
+                    [s[0] * g, s[1] * g]
+                };
                 let to = if unducked == Some(i) {
                     &mut keep
                 } else {
                     &mut main
                 };
-                to[0] += s[0] * g;
-                to[1] += s[1] * g;
+                to[0] += faded[0];
+                to[1] += faded[1];
                 // Pre-fader outputs are this deck's `deck_buf` and click,
                 // copied in `write_taps`.
                 if tap == Some(DeckTap::PostFader) {
-                    tap_buf[i][f] = [s[0] * g, s[1] * g];
+                    tap_buf[i][f] = faded;
                 }
             }
             // The preview player is for the headphones only, unless the
@@ -3630,6 +3814,7 @@ impl Engine {
             self.write_taps(&tap_buf, out, channels, frames, !external);
         }
         self.deck_buf = deck_buf;
+        self.post_buf = post_buf;
         self.mixer_dry = mixer_dry;
         self.click_buf = click_buf;
         self.groove_buf = groove_buf;
@@ -3817,6 +4002,26 @@ impl DryChain {
             sculpt: Sculpt::new(sample_rate),
             limiter: Limiter::new(sample_rate, LIVE_CEILING),
         }
+    }
+
+    /// One frame of a track's stem lane through it: as [`DryChain::process`]
+    /// without the live limiter, which a track doesn't go through.
+    pub(super) fn process_track(
+        &mut self,
+        x: [f32; 2],
+        gains: [f32; 3],
+        q: f32,
+        sculpt: bool,
+    ) -> [f32; 2] {
+        let mut s = self.eq.process(x, gains);
+        let filtered = self.filter.process(s);
+        for c in 0..2 {
+            s[c] += (filtered[c] - s[c]) * q;
+        }
+        if sculpt {
+            s = self.sculpt.process(s);
+        }
+        s
     }
 
     /// One frame through it, with the deck's EQ `gains`, filter amount `q`

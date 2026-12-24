@@ -4,10 +4,16 @@
 //! [`Connection::process`] never allocates, never locks and never waits
 //! longer than the deadline it is given. The [`Helper`] stays on a normal
 //! thread and watches the process (exit, kill).
+//!
+//! Where an app may not start other programs (iOS), a helper runs inside
+//! openDJ instead, on threads of its own: give [`IN_PROCESS`] as the
+//! helper. The two halves work the same; only a crash of the plugin is no
+//! longer kept away from openDJ (on iOS each Audio Unit already runs in
+//! its own process).
 
 use std::io::{self, BufRead, BufReader, Write};
 use std::path::{Path, PathBuf};
-use std::process::{Child, ChildStdin, Command, Stdio};
+use std::process::{Child, Command, Stdio};
 use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering};
 use std::sync::mpsc::{self, Receiver};
 use std::sync::Arc;
@@ -16,6 +22,15 @@ use std::time::{Duration, Instant};
 use crate::descriptor::Descriptor;
 use crate::effects::{Info, Param, Plugin};
 use crate::shm::{self, Midi, Shm, CHANNELS, MAX_EVENTS, MAX_PARAMS};
+
+/// The helper "path" that runs helpers inside openDJ, on threads, rather
+/// than as `opendj-plugin-host` processes (see the module notes).
+pub const IN_PROCESS: &str = "<in-process>";
+
+/// Whether `helper` is [`IN_PROCESS`].
+pub fn in_process(helper: &Path) -> bool {
+    helper.as_os_str() == IN_PROCESS
+}
 
 /// How long a new helper has to say it is ready.
 pub const READY_TIMEOUT: Duration = Duration::from_secs(10);
@@ -107,7 +122,8 @@ impl Outcome {
 /// The audio thread's half.
 pub struct Connection {
     shm: Arc<Shm>,
-    wake: ChildStdin,
+    /// A byte per block wakes the helper's audio thread.
+    wake: Box<dyn Write + Send>,
     seq: u64,
     /// A handed-over block the helper hasn't finished.
     pending: bool,
@@ -130,13 +146,54 @@ struct Health {
 /// The control thread's half.
 pub struct Helper {
     health: Arc<Health>,
-    child: Child,
+    child: Runner,
     shm_path: PathBuf,
     /// Where the helper saves the plugin's state and loads it from.
     state_path: PathBuf,
     messages: Receiver<String>,
     shm: Arc<Shm>,
     info: Info,
+}
+
+/// What runs a helper: its process, or its threads inside openDJ.
+enum Runner {
+    Process(Child),
+    Threads(Threads),
+}
+
+/// An in-process helper's threads (see [`IN_PROCESS`]).
+struct Threads {
+    /// Set when its main thread ended (it failed, or openDJ let go).
+    done: Arc<AtomicBool>,
+    /// Tells its main thread to end.
+    stop: Arc<AtomicBool>,
+}
+
+impl Runner {
+    fn try_wait(&mut self) -> io::Result<Option<String>> {
+        match self {
+            Runner::Process(c) => Ok(c.try_wait()?.map(|s| s.to_string())),
+            Runner::Threads(t) => Ok(t.done.load(Ordering::Acquire).then(|| "ended".to_string())),
+        }
+    }
+
+    fn kill(&mut self) {
+        match self {
+            Runner::Process(c) => {
+                let _ = c.kill();
+                let _ = c.wait();
+            }
+            // Its audio thread ends once openDJ drops the connection.
+            Runner::Threads(t) => t.stop.store(true, Ordering::Release),
+        }
+    }
+
+    fn id(&self) -> u32 {
+        match self {
+            Runner::Process(c) => c.id(),
+            Runner::Threads(_) => std::process::id(),
+        }
+    }
 }
 
 /// The helper's arguments that pick the plugin.
@@ -425,6 +482,9 @@ pub fn spawn(opts: &Options) -> io::Result<(Connection, Helper)> {
         std::fs::write(&state_path, state)?;
     }
     let shm = Arc::new(Shm::create(&path, opts.max_frames, opts.sample_rate)?);
+    if in_process(&opts.helper) {
+        return start_threads(opts, shm, path, state_path);
+    }
     let child = helper_command(&opts.helper)
         .arg("--shm")
         .arg(&path)
@@ -453,7 +513,7 @@ pub fn spawn(opts: &Options) -> io::Result<(Connection, Helper)> {
             return Err(e);
         }
     };
-    let wake = child.stdin.take().expect("piped stdin");
+    let wake: Box<dyn Write + Send> = Box::new(child.stdin.take().expect("piped stdin"));
     let stdout = child.stdout.take().expect("piped stdout");
     let (tx, messages) = mpsc::channel();
     std::thread::Builder::new()
@@ -466,15 +526,25 @@ pub fn spawn(opts: &Options) -> io::Result<(Connection, Helper)> {
                 }
             }
         })?;
-    let mut helper = Helper {
+    let helper = Helper {
         health: Arc::default(),
-        child,
+        child: Runner::Process(child),
         shm_path: path,
         state_path,
         messages,
         shm: shm.clone(),
         info: Info::default(),
     };
+    finish_start(helper, wake, shm)
+}
+
+/// Waits for a new helper's description and "ready", then makes the
+/// audio thread's half.
+fn finish_start(
+    mut helper: Helper,
+    wake: Box<dyn Write + Send>,
+    shm: Arc<Shm>,
+) -> io::Result<(Connection, Helper)> {
     // It describes the plugin, line by line, then says "ready".
     let end = Instant::now() + READY_TIMEOUT;
     loop {
@@ -513,6 +583,45 @@ pub fn spawn(opts: &Options) -> io::Result<(Connection, Helper)> {
         midi_out: Vec::with_capacity(MAX_EVENTS),
     };
     Ok((conn, helper))
+}
+
+/// [`spawn`] for [`IN_PROCESS`]: the helper's main and audio threads run
+/// here, talking through the same shared block, a pipe for the wake-ups
+/// and a channel for its lines.
+fn start_threads(
+    opts: &Options,
+    shm: Arc<Shm>,
+    shm_path: PathBuf,
+    state_path: PathBuf,
+) -> io::Result<(Connection, Helper)> {
+    let (wake_rx, wake_tx) = io::pipe()?;
+    let (tx, messages) = mpsc::channel();
+    let done = Arc::new(AtomicBool::new(false));
+    let stop = Arc::new(AtomicBool::new(false));
+    let job = crate::serve::InProcess {
+        plugin: opts.plugin.clone(),
+        shm: shm.clone(),
+        state: state_path.clone(),
+        picks: opts.picks.clone(),
+        title: opts.title.clone(),
+        wake: wake_rx,
+        lines: tx,
+        done: done.clone(),
+        stop: stop.clone(),
+    };
+    std::thread::Builder::new()
+        .name("plugin-main".into())
+        .spawn(move || crate::serve::run_in_process(job))?;
+    let helper = Helper {
+        health: Arc::default(),
+        child: Runner::Threads(Threads { done, stop }),
+        shm_path,
+        state_path,
+        messages,
+        shm: shm.clone(),
+        info: Info::default(),
+    };
+    finish_start(helper, Box::new(wake_tx), shm)
 }
 
 fn copy_dry(input: [&[f32]; CHANNELS], output: &mut [&mut [f32]; CHANNELS]) {
@@ -706,7 +815,7 @@ impl Helper {
     pub fn status(&mut self) -> Status {
         match self.child.try_wait() {
             Ok(None) => Status::Running,
-            Ok(Some(s)) => Status::Exited(s.to_string()),
+            Ok(Some(s)) => Status::Exited(s),
             Err(e) => Status::Exited(e.to_string()),
         }
     }
@@ -725,8 +834,7 @@ impl Helper {
 
     /// Stops a hung or unwanted helper.
     pub fn kill(&mut self) {
-        let _ = self.child.kill();
-        let _ = self.child.wait();
+        self.child.kill();
     }
 
     /// [`Connection::missed_in_row`], as the audio thread last left it.

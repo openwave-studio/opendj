@@ -1065,6 +1065,16 @@ and open it again. How things were before is saved first, as a
 your services. **Cancel** drops a restore that hasn't happened yet.
 Music and sample files are not part of a backup.
 
+A backup from another computer works too, even from another system
+(Windows to Linux or a Mac, and back). Set up your music folders on the
+new computer first. When the backup's folders aren't there, openDJ keeps
+this computer's folders instead: the music folder of the same name, and
+the same setting for Albums, Mixed Sets and the other folders. The
+tracks under the old folders move with them, so `D:\Music\House\Song.mp3`
+becomes `/home/you/Music/House/Song.mp3`. Tracks it still can't find show
+under **Missing files** in Library Health, where **Look in a folder**
+finds them by name.
+
 ## Background work
 
 While openDJ works in the background (analysing tracks, preparing high

@@ -495,6 +495,10 @@ pub(crate) struct Input {
     pads: Option<Pads>,
     /// The instrument's `parameterN` knobs; empty for the device inputs.
     params: Vec<ControlHandle>,
+    /// `stay_awake`: the instrument gets every block, even while silent
+    /// and given no notes, for plugins that play by themselves (an AUv3
+    /// that reads its own hardware synth, say). None for the device inputs.
+    stay_awake: Option<ControlHandle>,
     /// The instrument's scale mode, root, type and the mask shown (see
     /// `crate::scale`); none for the device inputs.
     scale: Option<[ControlHandle; 5]>,
@@ -632,6 +636,11 @@ impl Input {
                     .collect()
             } else {
                 Vec::new()
+            },
+            stay_awake: if instrument {
+                reg.get(input_group(input), "stay_awake")
+            } else {
+                None
             },
             feed: None,
             source: None,
@@ -837,7 +846,8 @@ impl Input {
         for (p, c) in params.iter_mut().zip(&self.params) {
             *p = c.get() as f32;
         }
-        fx.start_instrument(n, frames, target, &params, on_deck);
+        let awake = self.stay_awake.as_ref().is_some_and(|c| c.get_bool());
+        fx.start_instrument(n, frames, target, &params, on_deck || awake);
     }
 
     /// Takes in `frames` from the device and runs them through the gain,
@@ -1224,6 +1234,9 @@ fn instrument_controls(reg: &ControlRegistry, g: &str) {
     );
     // The instrument's own window, as an effect slot's `show_editor`.
     reg.toggle(g, "show_editor");
+    // Every block goes to it, even while it is silent and gets no notes:
+    // for plugins that play by themselves. Off: it sleeps when quiet.
+    reg.toggle(g, "stay_awake");
     // Its first parameters (see `INSTRUMENT_PARAMETERS`), and how
     // many it has, as an effect slot's.
     for k in 1..=INSTRUMENT_PARAMETERS {

@@ -104,13 +104,41 @@ The menu at the top left of the window switches layouts:
   (**PADS** shows or hides it, **JOG** adds a jog to each deck). It is off
   at first: switch it on with the layout menu's pencil.
 - **4-Deck** shows four decks side by side, in the order 3, 1, 2, 4, as djay Pro
-  does. Each deck is a strip with its own EQ, filter, gain and channel fader,
-  PLAY and CUE, loop, pads and effects. A bar under the strips holds each
-  deck's crossfader side, **SYNC** and tempo, either side of the crossfader;
-  click a deck's tempo there for key lock, quantize and a tempo reset. With
-  **WAVEFORMS** lit in the top bar, the four large waveforms are stacked above
-  the decks in the same order.
+  does. Each deck is a strip: a header with the cover, the time and the key
+  over the overview (hover the cover for the deck's number), then its
+  channel: **GAIN**, **HIGH**, **MID**, **LOW** and **FILTER** over a bar with
+  PLAY, CUE, the headphone cue, the auto loop and Instrumental | Acapella, and
+  the level fader beside them. Right-click HIGH, MID or LOW to switch the
+  knobs between EQ, Stems and Sculpt. A bar under the strips holds each
+  deck's **SYNC**, BPM and tempo, with a thin tempo fader, on its strip's
+  outer side, and the crossfader in the middle: the chips at its ends show
+  which decks are on each side, and a right-click switches it off and on or
+  moves a deck to the other side. Click a deck's tempo for key lock,
+  quantize, a tempo reset and the fader's range. The pads come next, under
+  each strip. With **WAVEFORMS** lit in the top bar, the four large waveforms
+  are stacked above the decks in the same order.
   A [Groove Box](groove-box.md) deck shows its step grid only in 2-Deck.
+- **4-Deck Compact** keeps decks 1 and 2 as the full 2-Deck decks either
+  side of the mixer and puts decks 3 and 4 under them as slim decks: the
+  cover with **SYNC** under it on the outer side, the title, the BPM over
+  the key, the time, a thin overview and the deck's bar, with
+  PLAY and CUE by the mixer. It suits sets with two main decks and two for
+  acapellas, loops or tools. The four large waveforms are stacked above the
+  decks in the order 3, 1, 2, 4. Right-click the crossfader to pick the
+  mixer: **2+2** (the 2-Deck mixer for decks 1 and 2, and a short one with
+  GAIN, fader and headphone cue for decks 3 and 4) or **4** (four equal
+  channel strips, 3 1 | 2 4). The FX bar keeps its 2-Deck widths, with a
+  header over FX 1, Beat FX and FX 2. Hover a cover for the deck's number.
+  It is off at first: switch it on with the layout menu's pencil.
+- **4-Deck Grid** shows four equal decks in two rows, 1 and 2 over 3 and
+  4, each with its own scrolling waveform over its overview (no waveforms
+  above the decks). A deck has its cover, title, time, BPM and key along
+  the top with its number in its colour, the tempo menu, tempo fader and
+  key lock on its right, and PLAY, CUE, the loop, Instrumental |
+  Acapella, four hot cues and **SYNC** along its foot. Each row's two
+  channels sit in a mixer between its decks, and the crossfader in a thin
+  bar between the rows. It is off at first: switch it on with the layout
+  menu's pencil.
 - **Prep** shows deck 1 alone, for getting tracks ready (see [Prep](#prep)).
 
 The button at the bottom left of the window hides the decks for a compact

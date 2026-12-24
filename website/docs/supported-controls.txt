@@ -612,6 +612,8 @@
 [Channel1],slip_enabled
 [Channel1],slip_position
 [Channel1],speed
+[Channel1],stars_down
+[Channel1],stars_up
 [Channel1],start
 [Channel1],start_play
 [Channel1],start_stop
@@ -1035,6 +1037,8 @@
 [Channel2],slip_enabled
 [Channel2],slip_position
 [Channel2],speed
+[Channel2],stars_down
+[Channel2],stars_up
 [Channel2],start
 [Channel2],start_play
 [Channel2],start_stop
@@ -1458,6 +1462,8 @@
 [Channel3],slip_enabled
 [Channel3],slip_position
 [Channel3],speed
+[Channel3],stars_down
+[Channel3],stars_up
 [Channel3],start
 [Channel3],start_play
 [Channel3],start_stop
@@ -1881,6 +1887,8 @@
 [Channel4],slip_enabled
 [Channel4],slip_position
 [Channel4],speed
+[Channel4],stars_down
+[Channel4],stars_up
 [Channel4],start
 [Channel4],start_play
 [Channel4],start_stop
@@ -1968,6 +1976,7 @@
 [EffectRack1_EffectUnit10],show_focus
 [EffectRack1_EffectUnit10],show_parameters
 [EffectRack1_EffectUnit10],super1
+[EffectRack1_EffectUnit10],trails
 [EffectRack1_EffectUnit10_Effect1],band
 [EffectRack1_EffectUnit10_Effect1],beats
 [EffectRack1_EffectUnit10_Effect1],beats_double
@@ -1990,6 +1999,7 @@
 [EffectRack1_EffectUnit10_Effect1],parameter4
 [EffectRack1_EffectUnit10_Effect1],prev_effect
 [EffectRack1_EffectUnit10_Effect1],show_editor
+[EffectRack1_EffectUnit10_Effect1],stem
 [EffectRack1_EffectUnit10_Effect2],band
 [EffectRack1_EffectUnit10_Effect2],beats
 [EffectRack1_EffectUnit10_Effect2],beats_double
@@ -2012,6 +2022,7 @@
 [EffectRack1_EffectUnit10_Effect2],parameter4
 [EffectRack1_EffectUnit10_Effect2],prev_effect
 [EffectRack1_EffectUnit10_Effect2],show_editor
+[EffectRack1_EffectUnit10_Effect2],stem
 [EffectRack1_EffectUnit10_Effect3],band
 [EffectRack1_EffectUnit10_Effect3],beats
 [EffectRack1_EffectUnit10_Effect3],beats_double
@@ -2034,6 +2045,7 @@
 [EffectRack1_EffectUnit10_Effect3],parameter4
 [EffectRack1_EffectUnit10_Effect3],prev_effect
 [EffectRack1_EffectUnit10_Effect3],show_editor
+[EffectRack1_EffectUnit10_Effect3],stem
 [EffectRack1_EffectUnit1],bpm
 [EffectRack1_EffectUnit1],bpm_auto
 [EffectRack1_EffectUnit1],bpm_tap
@@ -2073,6 +2085,7 @@
 [EffectRack1_EffectUnit1],show_focus
 [EffectRack1_EffectUnit1],show_parameters
 [EffectRack1_EffectUnit1],super1
+[EffectRack1_EffectUnit1],trails
 [EffectRack1_EffectUnit1_Effect1],band
 [EffectRack1_EffectUnit1_Effect1],beats
 [EffectRack1_EffectUnit1_Effect1],beats_double
@@ -2095,6 +2108,7 @@
 [EffectRack1_EffectUnit1_Effect1],parameter4
 [EffectRack1_EffectUnit1_Effect1],prev_effect
 [EffectRack1_EffectUnit1_Effect1],show_editor
+[EffectRack1_EffectUnit1_Effect1],stem
 [EffectRack1_EffectUnit1_Effect2],band
 [EffectRack1_EffectUnit1_Effect2],beats
 [EffectRack1_EffectUnit1_Effect2],beats_double
@@ -2117,6 +2131,7 @@
 [EffectRack1_EffectUnit1_Effect2],parameter4
 [EffectRack1_EffectUnit1_Effect2],prev_effect
 [EffectRack1_EffectUnit1_Effect2],show_editor
+[EffectRack1_EffectUnit1_Effect2],stem
 [EffectRack1_EffectUnit1_Effect3],band
 [EffectRack1_EffectUnit1_Effect3],beats
 [EffectRack1_EffectUnit1_Effect3],beats_double
@@ -2139,6 +2154,7 @@
 [EffectRack1_EffectUnit1_Effect3],parameter4
 [EffectRack1_EffectUnit1_Effect3],prev_effect
 [EffectRack1_EffectUnit1_Effect3],show_editor
+[EffectRack1_EffectUnit1_Effect3],stem
 [EffectRack1_EffectUnit2],bpm
 [EffectRack1_EffectUnit2],bpm_auto
 [EffectRack1_EffectUnit2],bpm_tap
@@ -2178,6 +2194,7 @@
 [EffectRack1_EffectUnit2],show_focus
 [EffectRack1_EffectUnit2],show_parameters
 [EffectRack1_EffectUnit2],super1
+[EffectRack1_EffectUnit2],trails
 [EffectRack1_EffectUnit2_Effect1],band
 [EffectRack1_EffectUnit2_Effect1],beats
 [EffectRack1_EffectUnit2_Effect1],beats_double
@@ -2200,6 +2217,7 @@
 [EffectRack1_EffectUnit2_Effect1],parameter4
 [EffectRack1_EffectUnit2_Effect1],prev_effect
 [EffectRack1_EffectUnit2_Effect1],show_editor
+[EffectRack1_EffectUnit2_Effect1],stem
 [EffectRack1_EffectUnit2_Effect2],band
 [EffectRack1_EffectUnit2_Effect2],beats
 [EffectRack1_EffectUnit2_Effect2],beats_double
@@ -2222,6 +2240,7 @@
 [EffectRack1_EffectUnit2_Effect2],parameter4
 [EffectRack1_EffectUnit2_Effect2],prev_effect
 [EffectRack1_EffectUnit2_Effect2],show_editor
+[EffectRack1_EffectUnit2_Effect2],stem
 [EffectRack1_EffectUnit2_Effect3],band
 [EffectRack1_EffectUnit2_Effect3],beats
 [EffectRack1_EffectUnit2_Effect3],beats_double
@@ -2244,6 +2263,7 @@
 [EffectRack1_EffectUnit2_Effect3],parameter4
 [EffectRack1_EffectUnit2_Effect3],prev_effect
 [EffectRack1_EffectUnit2_Effect3],show_editor
+[EffectRack1_EffectUnit2_Effect3],stem
 [EffectRack1_EffectUnit3],bpm
 [EffectRack1_EffectUnit3],bpm_auto
 [EffectRack1_EffectUnit3],bpm_tap
@@ -2283,6 +2303,7 @@
 [EffectRack1_EffectUnit3],show_focus
 [EffectRack1_EffectUnit3],show_parameters
 [EffectRack1_EffectUnit3],super1
+[EffectRack1_EffectUnit3],trails
 [EffectRack1_EffectUnit3_Effect1],band
 [EffectRack1_EffectUnit3_Effect1],beats
 [EffectRack1_EffectUnit3_Effect1],beats_double
@@ -2305,6 +2326,7 @@
 [EffectRack1_EffectUnit3_Effect1],parameter4
 [EffectRack1_EffectUnit3_Effect1],prev_effect
 [EffectRack1_EffectUnit3_Effect1],show_editor
+[EffectRack1_EffectUnit3_Effect1],stem
 [EffectRack1_EffectUnit3_Effect2],band
 [EffectRack1_EffectUnit3_Effect2],beats
 [EffectRack1_EffectUnit3_Effect2],beats_double
@@ -2327,6 +2349,7 @@
 [EffectRack1_EffectUnit3_Effect2],parameter4
 [EffectRack1_EffectUnit3_Effect2],prev_effect
 [EffectRack1_EffectUnit3_Effect2],show_editor
+[EffectRack1_EffectUnit3_Effect2],stem
 [EffectRack1_EffectUnit3_Effect3],band
 [EffectRack1_EffectUnit3_Effect3],beats
 [EffectRack1_EffectUnit3_Effect3],beats_double
@@ -2349,6 +2372,7 @@
 [EffectRack1_EffectUnit3_Effect3],parameter4
 [EffectRack1_EffectUnit3_Effect3],prev_effect
 [EffectRack1_EffectUnit3_Effect3],show_editor
+[EffectRack1_EffectUnit3_Effect3],stem
 [EffectRack1_EffectUnit4],bpm
 [EffectRack1_EffectUnit4],bpm_auto
 [EffectRack1_EffectUnit4],bpm_tap
@@ -2388,6 +2412,7 @@
 [EffectRack1_EffectUnit4],show_focus
 [EffectRack1_EffectUnit4],show_parameters
 [EffectRack1_EffectUnit4],super1
+[EffectRack1_EffectUnit4],trails
 [EffectRack1_EffectUnit4_Effect1],band
 [EffectRack1_EffectUnit4_Effect1],beats
 [EffectRack1_EffectUnit4_Effect1],beats_double
@@ -2410,6 +2435,7 @@
 [EffectRack1_EffectUnit4_Effect1],parameter4
 [EffectRack1_EffectUnit4_Effect1],prev_effect
 [EffectRack1_EffectUnit4_Effect1],show_editor
+[EffectRack1_EffectUnit4_Effect1],stem
 [EffectRack1_EffectUnit4_Effect2],band
 [EffectRack1_EffectUnit4_Effect2],beats
 [EffectRack1_EffectUnit4_Effect2],beats_double
@@ -2432,6 +2458,7 @@
 [EffectRack1_EffectUnit4_Effect2],parameter4
 [EffectRack1_EffectUnit4_Effect2],prev_effect
 [EffectRack1_EffectUnit4_Effect2],show_editor
+[EffectRack1_EffectUnit4_Effect2],stem
 [EffectRack1_EffectUnit4_Effect3],band
 [EffectRack1_EffectUnit4_Effect3],beats
 [EffectRack1_EffectUnit4_Effect3],beats_double
@@ -2454,6 +2481,7 @@
 [EffectRack1_EffectUnit4_Effect3],parameter4
 [EffectRack1_EffectUnit4_Effect3],prev_effect
 [EffectRack1_EffectUnit4_Effect3],show_editor
+[EffectRack1_EffectUnit4_Effect3],stem
 [EffectRack1_EffectUnit5],bpm
 [EffectRack1_EffectUnit5],bpm_auto
 [EffectRack1_EffectUnit5],bpm_tap
@@ -2494,6 +2522,7 @@
 [EffectRack1_EffectUnit5],show_focus
 [EffectRack1_EffectUnit5],show_parameters
 [EffectRack1_EffectUnit5],super1
+[EffectRack1_EffectUnit5],trails
 [EffectRack1_EffectUnit5_Effect1],band
 [EffectRack1_EffectUnit5_Effect1],beats
 [EffectRack1_EffectUnit5_Effect1],beats_double
@@ -2516,6 +2545,7 @@
 [EffectRack1_EffectUnit5_Effect1],parameter4
 [EffectRack1_EffectUnit5_Effect1],prev_effect
 [EffectRack1_EffectUnit5_Effect1],show_editor
+[EffectRack1_EffectUnit5_Effect1],stem
 [EffectRack1_EffectUnit5_Effect2],band
 [EffectRack1_EffectUnit5_Effect2],beats
 [EffectRack1_EffectUnit5_Effect2],beats_double
@@ -2538,6 +2568,7 @@
 [EffectRack1_EffectUnit5_Effect2],parameter4
 [EffectRack1_EffectUnit5_Effect2],prev_effect
 [EffectRack1_EffectUnit5_Effect2],show_editor
+[EffectRack1_EffectUnit5_Effect2],stem
 [EffectRack1_EffectUnit5_Effect3],band
 [EffectRack1_EffectUnit5_Effect3],beats
 [EffectRack1_EffectUnit5_Effect3],beats_double
@@ -2560,6 +2591,7 @@
 [EffectRack1_EffectUnit5_Effect3],parameter4
 [EffectRack1_EffectUnit5_Effect3],prev_effect
 [EffectRack1_EffectUnit5_Effect3],show_editor
+[EffectRack1_EffectUnit5_Effect3],stem
 [EffectRack1_EffectUnit6],bpm
 [EffectRack1_EffectUnit6],bpm_auto
 [EffectRack1_EffectUnit6],bpm_tap
@@ -2599,6 +2631,7 @@
 [EffectRack1_EffectUnit6],show_focus
 [EffectRack1_EffectUnit6],show_parameters
 [EffectRack1_EffectUnit6],super1
+[EffectRack1_EffectUnit6],trails
 [EffectRack1_EffectUnit6_Effect1],band
 [EffectRack1_EffectUnit6_Effect1],beats
 [EffectRack1_EffectUnit6_Effect1],beats_double
@@ -2621,6 +2654,7 @@
 [EffectRack1_EffectUnit6_Effect1],parameter4
 [EffectRack1_EffectUnit6_Effect1],prev_effect
 [EffectRack1_EffectUnit6_Effect1],show_editor
+[EffectRack1_EffectUnit6_Effect1],stem
 [EffectRack1_EffectUnit6_Effect2],band
 [EffectRack1_EffectUnit6_Effect2],beats
 [EffectRack1_EffectUnit6_Effect2],beats_double
@@ -2643,6 +2677,7 @@
 [EffectRack1_EffectUnit6_Effect2],parameter4
 [EffectRack1_EffectUnit6_Effect2],prev_effect
 [EffectRack1_EffectUnit6_Effect2],show_editor
+[EffectRack1_EffectUnit6_Effect2],stem
 [EffectRack1_EffectUnit6_Effect3],band
 [EffectRack1_EffectUnit6_Effect3],beats
 [EffectRack1_EffectUnit6_Effect3],beats_double
@@ -2665,6 +2700,7 @@
 [EffectRack1_EffectUnit6_Effect3],parameter4
 [EffectRack1_EffectUnit6_Effect3],prev_effect
 [EffectRack1_EffectUnit6_Effect3],show_editor
+[EffectRack1_EffectUnit6_Effect3],stem
 [EffectRack1_EffectUnit7],bpm
 [EffectRack1_EffectUnit7],bpm_auto
 [EffectRack1_EffectUnit7],bpm_tap
@@ -2704,6 +2740,7 @@
 [EffectRack1_EffectUnit7],show_focus
 [EffectRack1_EffectUnit7],show_parameters
 [EffectRack1_EffectUnit7],super1
+[EffectRack1_EffectUnit7],trails
 [EffectRack1_EffectUnit7_Effect1],band
 [EffectRack1_EffectUnit7_Effect1],beats
 [EffectRack1_EffectUnit7_Effect1],beats_double
@@ -2726,6 +2763,7 @@
 [EffectRack1_EffectUnit7_Effect1],parameter4
 [EffectRack1_EffectUnit7_Effect1],prev_effect
 [EffectRack1_EffectUnit7_Effect1],show_editor
+[EffectRack1_EffectUnit7_Effect1],stem
 [EffectRack1_EffectUnit7_Effect2],band
 [EffectRack1_EffectUnit7_Effect2],beats
 [EffectRack1_EffectUnit7_Effect2],beats_double
@@ -2748,6 +2786,7 @@
 [EffectRack1_EffectUnit7_Effect2],parameter4
 [EffectRack1_EffectUnit7_Effect2],prev_effect
 [EffectRack1_EffectUnit7_Effect2],show_editor
+[EffectRack1_EffectUnit7_Effect2],stem
 [EffectRack1_EffectUnit7_Effect3],band
 [EffectRack1_EffectUnit7_Effect3],beats
 [EffectRack1_EffectUnit7_Effect3],beats_double
@@ -2770,6 +2809,7 @@
 [EffectRack1_EffectUnit7_Effect3],parameter4
 [EffectRack1_EffectUnit7_Effect3],prev_effect
 [EffectRack1_EffectUnit7_Effect3],show_editor
+[EffectRack1_EffectUnit7_Effect3],stem
 [EffectRack1_EffectUnit8],bpm
 [EffectRack1_EffectUnit8],bpm_auto
 [EffectRack1_EffectUnit8],bpm_tap
@@ -2809,6 +2849,7 @@
 [EffectRack1_EffectUnit8],show_focus
 [EffectRack1_EffectUnit8],show_parameters
 [EffectRack1_EffectUnit8],super1
+[EffectRack1_EffectUnit8],trails
 [EffectRack1_EffectUnit8_Effect1],band
 [EffectRack1_EffectUnit8_Effect1],beats
 [EffectRack1_EffectUnit8_Effect1],beats_double
@@ -2831,6 +2872,7 @@
 [EffectRack1_EffectUnit8_Effect1],parameter4
 [EffectRack1_EffectUnit8_Effect1],prev_effect
 [EffectRack1_EffectUnit8_Effect1],show_editor
+[EffectRack1_EffectUnit8_Effect1],stem
 [EffectRack1_EffectUnit8_Effect2],band
 [EffectRack1_EffectUnit8_Effect2],beats
 [EffectRack1_EffectUnit8_Effect2],beats_double
@@ -2853,6 +2895,7 @@
 [EffectRack1_EffectUnit8_Effect2],parameter4
 [EffectRack1_EffectUnit8_Effect2],prev_effect
 [EffectRack1_EffectUnit8_Effect2],show_editor
+[EffectRack1_EffectUnit8_Effect2],stem
 [EffectRack1_EffectUnit8_Effect3],band
 [EffectRack1_EffectUnit8_Effect3],beats
 [EffectRack1_EffectUnit8_Effect3],beats_double
@@ -2875,6 +2918,7 @@
 [EffectRack1_EffectUnit8_Effect3],parameter4
 [EffectRack1_EffectUnit8_Effect3],prev_effect
 [EffectRack1_EffectUnit8_Effect3],show_editor
+[EffectRack1_EffectUnit8_Effect3],stem
 [EffectRack1_EffectUnit9],bpm
 [EffectRack1_EffectUnit9],bpm_auto
 [EffectRack1_EffectUnit9],bpm_tap
@@ -2914,6 +2958,7 @@
 [EffectRack1_EffectUnit9],show_focus
 [EffectRack1_EffectUnit9],show_parameters
 [EffectRack1_EffectUnit9],super1
+[EffectRack1_EffectUnit9],trails
 [EffectRack1_EffectUnit9_Effect1],band
 [EffectRack1_EffectUnit9_Effect1],beats
 [EffectRack1_EffectUnit9_Effect1],beats_double
@@ -2936,6 +2981,7 @@
 [EffectRack1_EffectUnit9_Effect1],parameter4
 [EffectRack1_EffectUnit9_Effect1],prev_effect
 [EffectRack1_EffectUnit9_Effect1],show_editor
+[EffectRack1_EffectUnit9_Effect1],stem
 [EffectRack1_EffectUnit9_Effect2],band
 [EffectRack1_EffectUnit9_Effect2],beats
 [EffectRack1_EffectUnit9_Effect2],beats_double
@@ -2958,6 +3004,7 @@
 [EffectRack1_EffectUnit9_Effect2],parameter4
 [EffectRack1_EffectUnit9_Effect2],prev_effect
 [EffectRack1_EffectUnit9_Effect2],show_editor
+[EffectRack1_EffectUnit9_Effect2],stem
 [EffectRack1_EffectUnit9_Effect3],band
 [EffectRack1_EffectUnit9_Effect3],beats
 [EffectRack1_EffectUnit9_Effect3],beats_double
@@ -2980,6 +3027,7 @@
 [EffectRack1_EffectUnit9_Effect3],parameter4
 [EffectRack1_EffectUnit9_Effect3],prev_effect
 [EffectRack1_EffectUnit9_Effect3],show_editor
+[EffectRack1_EffectUnit9_Effect3],stem
 [EqualizerRack1_[Auxiliary1]_Effect1],button_parameter1
 [EqualizerRack1_[Auxiliary1]_Effect1],button_parameter2
 [EqualizerRack1_[Auxiliary1]_Effect1],button_parameter3
@@ -4930,6 +4978,7 @@
 [Instrument1],seq_waiting
 [Instrument1],show_editor
 [Instrument1],solo
+[Instrument1],stay_awake
 [Instrument1],tuner
 [Instrument1],tuner_cents
 [Instrument1],tuner_hz
@@ -5611,6 +5660,7 @@
 [Instrument2],seq_waiting
 [Instrument2],show_editor
 [Instrument2],solo
+[Instrument2],stay_awake
 [Instrument2],tuner
 [Instrument2],tuner_cents
 [Instrument2],tuner_hz
@@ -6292,6 +6342,7 @@
 [Instrument3],seq_waiting
 [Instrument3],show_editor
 [Instrument3],solo
+[Instrument3],stay_awake
 [Instrument3],tuner
 [Instrument3],tuner_cents
 [Instrument3],tuner_hz
@@ -6973,6 +7024,7 @@
 [Instrument4],seq_waiting
 [Instrument4],show_editor
 [Instrument4],solo
+[Instrument4],stay_awake
 [Instrument4],tuner
 [Instrument4],tuner_cents
 [Instrument4],tuner_hz
@@ -6995,6 +7047,9 @@
 [Library],ScrollVertical
 [Library],ShowLinked
 [Library],focused_widget
+[Library],set_bpmlock
+[Library],stars_down
+[Library],stars_up
 [Link],bpm
 [Link],enabled
 [Link],master_deck
@@ -7777,6 +7832,7 @@
 [SessionDeck1],scale_root
 [SessionDeck1],scale_type
 [SessionDeck1],show_editor
+[SessionDeck1],stay_awake
 [SessionDeck2],arp
 [SessionDeck2],arp_gate
 [SessionDeck2],arp_hold
@@ -7845,6 +7901,7 @@
 [SessionDeck2],scale_root
 [SessionDeck2],scale_type
 [SessionDeck2],show_editor
+[SessionDeck2],stay_awake
 [SessionDeck3],arp
 [SessionDeck3],arp_gate
 [SessionDeck3],arp_hold
@@ -7913,6 +7970,7 @@
 [SessionDeck3],scale_root
 [SessionDeck3],scale_type
 [SessionDeck3],show_editor
+[SessionDeck3],stay_awake
 [SessionDeck4],arp
 [SessionDeck4],arp_gate
 [SessionDeck4],arp_hold
@@ -7981,6 +8039,7 @@
 [SessionDeck4],scale_root
 [SessionDeck4],scale_type
 [SessionDeck4],show_editor
+[SessionDeck4],stay_awake
 [Shoutcast],enabled
 [Shoutcast],status
 [Skin],waveform_height
