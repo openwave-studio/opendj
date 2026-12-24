@@ -32,7 +32,9 @@ use opendj_control::ControlRegistry;
 use opendj_engine::AudioEngine;
 use opendj_studio_engine::als;
 use opendj_studio_engine::clip::{Clip, MidiFrom, Scene, Sound, Track, MAX_SCENES, SCENES};
-use opendj_studio_engine::control::{pan_text, Controls, Mix, UNITY};
+use opendj_studio_engine::control::{
+    is_instrument, is_midi_effect, landing, pan_text, Controls, Landing, Mix, UNITY,
+};
 use opendj_studio_engine::devices::Settings;
 use opendj_studio_engine::engine::{MidiOut, Quantize, SlotState, Studio, Trash};
 use opendj_studio_engine::plugins::{Plugins, State};
@@ -331,18 +333,56 @@ pub fn install(app: &AppWindow, engine: Rc<AudioEngine>, registry: Arc<ControlRe
             .and_then(|t| crate::instruments::parse_for_track(&t))
             .unwrap_or(-1)
     });
-    ui.on_drop_device(|track, item| {
+    let weak = app.as_weak();
+    ui.on_drop_device(move |track, item| {
+        let mut made = None;
         with_running(|r| {
-            let Some(t) = track_of(r, track) else { return };
+            let Ok(to) = usize::try_from(track) else {
+                return;
+            };
             let Some(device) = crate::instruments::track_device(item) else {
                 return;
+            };
+            // After the last track, or an instrument on an audio track: a
+            // new track takes it, named after it.
+            let audio: Vec<bool> = r.controls.tracks().iter().map(|t| t.audio()).collect();
+            let plays_notes = is_instrument(&device) || is_midi_effect(&device);
+            let t = match landing(&audio, to, plays_notes) {
+                Landing::Track(t) => {
+                    // A MIDI track still called MIDI takes the name of the
+                    // instrument it gets.
+                    let unnamed = r.controls.tracks().get(t).is_some_and(|i| i.name == "MIDI");
+                    if unnamed && is_instrument(&device) {
+                        r.controls.set_track_name(t, &device.name);
+                        if let Some(mut lane) = r.lanes.row_data(t) {
+                            lane.name = device.name.as_str().into();
+                            r.lanes.set_row_data(t, lane);
+                        }
+                    }
+                    t
+                }
+                Landing::NewTrack { at, audio } => {
+                    let mut track = new_track(audio);
+                    track.name = device.name.clone();
+                    let Some(t) = r.add(at, track, Vec::new()) else {
+                        return;
+                    };
+                    made = Some(t);
+                    t
+                }
             };
             // It starts in its helper; the track's mark shows it loading.
             if r.plugins.drop_new(t, None, device).is_some() {
                 r.controls.select_track(t);
                 r.checked = 0;
             }
-        })
+            if made.is_some() {
+                r.controls.bump();
+            }
+        });
+        if let (Some(t), Some(app)) = (made, weak.upgrade()) {
+            app.global::<SessionUi>().set_focus_track(t as i32);
+        }
     });
     let weak = app.as_weak();
     ui.on_drop_on_deck(move |deck, item| {

@@ -263,6 +263,9 @@ export global SessionUi {
     pure callback mix-payload() -> data-transfer;
     // The track a drag from the Jam tree is over, or -1.
     in-out property <int> drop-track: -1;
+    // The device over `drop-track` needs a MIDI track and that one is an
+    // audio track: it lands on a new track beside it.
+    in-out property <bool> drop-beside;
     // The track picked by a click on its header: the track keys act on
     // it. -1 for none.
     in-out property <int> focus-track: -1;
@@ -452,17 +455,25 @@ component Knob inherits Rectangle {
     }
 }
 
-// Takes a device dragged from the Jam tree onto track `track`. Fills its
-// parent; an AUDIO track takes no instrument or MIDI effect.
+// Takes a device dragged from the Jam tree onto track `track` (the track
+// count: the empty space after the last track, where it gets a new
+// track). Fills its parent. An AUDIO track takes no instrument or MIDI
+// effect: one dropped there gets a new MIDI track beside it.
 component TrackDrop inherits DropArea {
     in property <int> track;
     in property <bool> audio;
-    pure function takes(item: int) -> bool {
+    pure function beside(item: int) -> bool {
         // Instrument plugins (2), their presets (5) and MIDI effects (12)
         // need a MIDI track.
-        item >= 0 && !(audio && (floor(item / 100000) == 2 || floor(item / 100000) == 5 || floor(item / 100000) == 12))
+        audio && (floor(item / 100000) == 2 || floor(item / 100000) == 5 || floor(item / 100000) == 12)
     }
-    can-drop(e) => { takes(SessionUi.track-item(e.data)) ? DragAction.copy : DragAction.none }
+    can-drop(e) => {
+        if SessionUi.track-item(e.data) < 0 {
+            return DragAction.none;
+        }
+        SessionUi.drop-beside = beside(SessionUi.track-item(e.data));
+        DragAction.copy
+    }
     changed has-drag => {
         if self.has-drag {
             SessionUi.drop-track = track;
@@ -472,7 +483,7 @@ component TrackDrop inherits DropArea {
     }
     dropped(e) => {
         SessionUi.drop-track = -1;
-        if takes(SessionUi.track-item(e.data)) {
+        if SessionUi.track-item(e.data) >= 0 {
             SessionUi.drop-device(track, SessionUi.track-item(e.data));
         }
         DragAction.copy
@@ -1636,8 +1647,19 @@ export component SessionGrid inherits Rectangle {
     }
     Rectangle { x: main-x; y: mixer-y; width: main; height: 1px; background: Look.select; }
     // Save and Save As ask for a name here, over the grid.
+    // The empty space after the last track: a device dropped there gets a
+    // new track.
+    Rectangle {
+        x: tracks.x + tracks.content-x + tracks-end;
+        y: tracks.y;
+        width: max(0px, returns-x - gap - self.x);
+        height: tracks.height;
+        TrackDrop { track: count; audio: false; }
+    }
     // The track a device from the Jam tree would land on.
-    if SessionUi.drop-track >= 0: Rectangle {
+    property <bool> drop-new: SessionUi.drop-track >= count;
+    property <bool> drop-beside: SessionUi.drop-beside && !drop-new;
+    if SessionUi.drop-track >= 0 && !drop-beside: Rectangle {
         x: tracks.x + tracks.content-x + SessionUi.drop-track * (col-w + gap);
         y: tracks.y;
         width: col-w;
@@ -1646,6 +1668,24 @@ export component SessionGrid inherits Rectangle {
         border-width: 2px;
         border-color: Theme.accent;
         background: Theme.accent.with-alpha(0.12);
+        if drop-new: Text {
+            y: 6px;
+            height: 16px;
+            text: @tr("New track");
+            color: Theme.text;
+            font-size: 11px;
+            font-weight: 600;
+        }
+    }
+    // An instrument over an audio track: a bar where its new MIDI track
+    // goes, on the track's right edge.
+    if SessionUi.drop-track >= 0 && drop-beside: Rectangle {
+        x: tracks.x + tracks.content-x + (SessionUi.drop-track + 1) * (col-w + gap) - gap / 2 - 2px;
+        y: tracks.y;
+        width: 4px;
+        height: tracks.height;
+        border-radius: Theme.corner(2px);
+        background: Theme.accent;
     }
     // A name dialog closing takes its field away: the keys come back here
     // (and on to the app's), or nothing would take them.

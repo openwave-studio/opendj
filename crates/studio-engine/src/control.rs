@@ -102,6 +102,35 @@ pub fn is_midi_effect(d: &DeviceInfo) -> bool {
     d.builtin.as_ref().is_some_and(Settings::is_midi_effect)
 }
 
+/// Where a device let go of over the tracks lands.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Landing {
+    /// In this track's chain.
+    Track(usize),
+    /// On a new track put in at this place: an audio track, or a MIDI one.
+    NewTrack { at: usize, audio: bool },
+}
+
+/// Where a device dropped on track `to` lands, `to` being the track count
+/// (or more) for the empty space after the last track. An instrument, a
+/// MIDI effect or a sample (`plays_notes`) needs a MIDI track: after the
+/// last track, or on an audio track, it gets a new one, beside the audio
+/// track it was dropped on. An audio effect after the last track gets a
+/// new audio track.
+pub fn landing(audio_tracks: &[bool], to: usize, plays_notes: bool) -> Landing {
+    match audio_tracks.get(to) {
+        None => Landing::NewTrack {
+            at: audio_tracks.len(),
+            audio: !plays_notes,
+        },
+        Some(true) if plays_notes => Landing::NewTrack {
+            at: to + 1,
+            audio: false,
+        },
+        Some(_) => Landing::Track(to),
+    }
+}
+
 /// How many MIDI effects lead the chain: the places before the instrument.
 pub fn midi_effects(chain: &[DeviceInfo]) -> usize {
     chain.iter().take_while(|d| is_midi_effect(d)).count()
@@ -2755,6 +2784,34 @@ impl ChainEdit<'_> {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn a_dropped_device_lands_on_a_track_that_can_take_it() {
+        // MIDI, audio, MIDI.
+        let tracks = [false, true, false];
+        assert_eq!(landing(&tracks, 0, true), Landing::Track(0));
+        assert_eq!(landing(&tracks, 1, false), Landing::Track(1));
+        // An instrument on an audio track: a new MIDI track beside it.
+        assert_eq!(
+            landing(&tracks, 1, true),
+            Landing::NewTrack {
+                at: 2,
+                audio: false
+            }
+        );
+        // After the last track: a new one, of the kind the device needs.
+        assert_eq!(
+            landing(&tracks, 3, true),
+            Landing::NewTrack {
+                at: 3,
+                audio: false
+            }
+        );
+        assert_eq!(
+            landing(&tracks, 9, false),
+            Landing::NewTrack { at: 3, audio: true }
+        );
+    }
+
     use super::*;
     use crate::clip::SCENES;
 
