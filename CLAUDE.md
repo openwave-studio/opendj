@@ -40,7 +40,7 @@ Run the ones that apply once the checks above pass and before marking the PR rea
 - `library`: SQLite library; `export`: Pioneer and Engine DJ USB sticks.
 - `controllers`, `mapping`: MIDI/HID controllers and mapping files; `script`: openDJscript actions; `osc`, `remote`, `tablet`, `push`: other ways to control it.
 - `waveform`: wgpu waveforms; `separation`: stems; `timecode`: DVS; `broadcast`: streaming out; `plugin-host`, `plugins`: audio plugins and stores.
-- `studio`, `studio-engine`: openDJ Studio (DAW) and the Session deck; `mcp`: CLI and MCP server; `skin`: theme tokens.
+- `studio`, `studio-engine`: openDJ Studio (DAW) and the Session deck; `mcp`: CLI and MCP server; `skin`: theme tokens; `i18n`: interface languages (the files are in `crates/app/translations`).
 - `*-bench`, `*-wasm`, `karaoke-render`: benchmarks, website builds and rendered checks.
 
 Adding a controller: follow [Writing a controller mapping](website/docs/src/content/docs/dev/controller-mappings.md).

@@ -82,6 +82,7 @@ mod instruments;
 mod karaoke_look;
 mod keep_going;
 mod knob_label;
+mod language;
 mod lastfm;
 mod layout_bands;
 mod layouts;
@@ -803,6 +804,8 @@ fn library_command(command: &str) -> i32 {
 fn run(graphics: Rc<graphics::Choice>) -> Result<(), Box<dyn std::error::Error>> {
     // openDJ Lite: the folders picked in earlier runs, readable again.
     sandbox::open_saved();
+    // Before the start-up steps say anything.
+    language::start();
     // Before any thread starts: Beat This! takes a few cores, not all.
     opendj_engine::background::configure();
     // Windows wakes sleeping threads only every 15.6 ms unless asked for
@@ -936,6 +939,8 @@ fn run(graphics: Rc<graphics::Choice>) -> Result<(), Box<dyn std::error::Error>>
     splash::step(&splash, "Building the window", &tracks_found, 0.55);
     let library = if samples { sample_library() } else { saved };
     let app = AppWindow::new()?;
+    // The interface language, before anything is shown.
+    language::install();
     {
         use slint::winit_030::{EventResult, WinitWindowAccessor};
         #[cfg(target_os = "macos")]

@@ -25,6 +25,7 @@ mod collection;
 mod dialog;
 mod export;
 mod freeze;
+mod latency_check;
 mod midi;
 mod piano;
 mod rack_ui;
@@ -147,6 +148,9 @@ fn main() {
             std::process::exit(check::render(path));
         }
         Some("--link-check") => std::process::exit(check::link()),
+        // The round trip through a loopback cable, beside what the driver
+        // reports.
+        Some("--latency-check") => std::process::exit(latency_check::run(&args[1..])),
         Some("--als-info") => {
             let Some(path) = args.get(1) else {
                 eprintln!("--als-info needs a .als file");
@@ -282,7 +286,7 @@ fn main() {
         Some(path) if !path.starts_with("--") || path == NEW_MIX || path.starts_with(RECOVER) => {}
         Some(other) => {
             eprintln!(
-                "unknown option {other}; use a .als file, --check, --render <file.wav>, --export-audio <set> <file.wav>, --export-als <set> <file.als>, --export-dawproject <set> <file.dawproject>, --link-check, --als-info <file.als> or --push-preview <file.png>"
+                "unknown option {other}; use a .als file, --check, --render <file.wav>, --export-audio <set> <file.wav>, --export-als <set> <file.als>, --export-dawproject <set> <file.dawproject>, --link-check, --latency-check, --als-info <file.als> or --push-preview <file.png>"
             );
             std::process::exit(2);
         }

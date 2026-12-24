@@ -584,7 +584,7 @@ component FilterChipButton inherits Rectangle {
 export component SearchField inherits Rectangle {
     clip: true;
     in-out property <string> text;
-    in property <string> placeholder: "Search";
+    in property <string> placeholder: @tr("Search");
     callback edited();
     height: 30px;
     border-radius: Theme.corner(8px);
@@ -1778,7 +1778,7 @@ export component PreferencesOverlay inherits Rectangle {
                     padding: 14px;
                     padding-top: 18px;
                     spacing: 4px;
-                    Text { text: "Settings"; color: Theme.text; font-size: 20px; font-weight: 700; }
+                    Text { text: @tr("Settings"); color: Theme.text; font-size: 20px; font-weight: 700; }
                     Rectangle { height: 10px; }
                     search := SearchField {
                         text <=> Preferences.query;
@@ -1868,7 +1868,7 @@ export component PreferencesOverlay inherits Rectangle {
                         alignment: start;
                         for item in Preferences.items: PrefRow { item: item; searching: searching; }
                         if searching && Preferences.items.length == 0: Text {
-                            text: "No settings match.";
+                            text: @tr("No settings match.");
                             color: Theme.text-dim;
                             font-size: 13px;
                         }

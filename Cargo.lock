@@ -8296,6 +8296,7 @@ dependencies = [
  "opendj-controllers",
  "opendj-engine",
  "opendj-export",
+ "opendj-i18n",
  "opendj-library",
  "opendj-mcp",
  "opendj-osc",
@@ -8431,6 +8432,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "opendj-i18n"
+version = "0.9.9-dev"
+dependencies = [
+ "sys-locale",
+]
+
+[[package]]
 name = "opendj-karaoke-render"
 version = "0.9.9-dev"
 dependencies = [
@@ -8476,6 +8484,7 @@ dependencies = [
  "opendj-engine",
  "opendj-library",
  "opendj-mapping",
+ "opendj-plugin-host",
  "serde_json",
 ]
 
