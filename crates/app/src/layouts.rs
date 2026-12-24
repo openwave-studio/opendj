@@ -7,6 +7,7 @@
 //! `layouts` (as before the chooser), and every layout's place under
 //! `layouts_order`, so one switched off keeps its row.
 
+use opendj_i18n::tr_static;
 use slint::{ComponentHandle, ModelRc, VecModel};
 
 use crate::{settings, AppWindow, LayoutEntry, LayoutOptionRow, LayoutsUi, SkinsUi};
@@ -32,28 +33,32 @@ const ALL: [(i32, &str, &str); 7] = [
     (
         0,
         "2-Deck",
-        "Two full decks with jogs, tempo faders and pads.",
+        tr_static!("Two full decks with jogs, tempo faders and pads."),
     ),
-    (2, "4-Deck", "Four deck strips around the mixer."),
+    (
+        2,
+        "4-Deck",
+        tr_static!("Four deck strips around the mixer."),
+    ),
     (
         3,
         "Prep",
-        "Deck 1 alone, for getting tracks ready: grid, cues and a checklist.",
+        tr_static!("Deck 1 alone, for getting tracks ready: grid, cues and a checklist."),
     ),
     (
         4,
         "2-Deck Basic",
-        "Two light decks without jogs, with pads and loops in a bar under them.",
+        tr_static!("Two light decks without jogs, with pads and loops in a bar under them."),
     ),
     (
         5,
         "4-Deck Compact",
-        "Decks 1 and 2 in full around the mixer, slim decks 3 and 4 under them.",
+        tr_static!("Decks 1 and 2 in full around the mixer, slim decks 3 and 4 under them."),
     ),
     (
         6,
         "4-Deck Grid",
-        "Four equal decks in two rows, each with its own waveform.",
+        tr_static!("Four equal decks in two rows, each with its own waveform."),
     ),
 ];
 
@@ -198,7 +203,7 @@ fn entry(l: i32, on: bool, locked: bool) -> LayoutEntry {
         layout: l,
         base: l,
         name: name.into(),
-        detail: detail.into(),
+        detail: opendj_i18n::translate(detail).into(),
         on,
         locked,
         target: l,

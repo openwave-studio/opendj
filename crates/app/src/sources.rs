@@ -6,6 +6,7 @@
 //! and downloads are getting on about once a second, so a slow network
 //! never holds up the UI or the audio.
 
+use opendj_i18n::tr;
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
@@ -284,7 +285,7 @@ fn run(
             Ok(Request::Browse(ask, reply)) => {
                 let answer = match plugin.source() {
                     Some(source) => source.browse(&ask).map_err(|e| e.to_string()),
-                    None => Err("Not a source.".into()),
+                    None => Err(tr!("Not a source.")),
                 };
                 let _ = reply.send(answer);
             }
@@ -333,7 +334,7 @@ fn run(
                             Ok(()) => preview = Some(Instant::now()),
                             Err(e) => {
                                 let why = match e {
-                                    PluginError::NotSupported => "Can't preview this.".into(),
+                                    PluginError::NotSupported => tr!("Can't preview this."),
                                     e => e.to_string(),
                                 };
                                 if tx.send(Event::PreviewFailed(index, why)).is_err() {
@@ -360,10 +361,9 @@ fn run(
             let source = plugin.source().expect("a source");
             let event = match source.preview_file() {
                 Ok(Some(path)) => Some(Event::PreviewFile(index, path)),
-                Ok(None) if since.elapsed() >= PREVIEW_WAIT => Some(Event::PreviewFailed(
-                    index,
-                    "Nobody sent it in time.".into(),
-                )),
+                Ok(None) if since.elapsed() >= PREVIEW_WAIT => {
+                    Some(Event::PreviewFailed(index, tr!("Nobody sent it in time.")))
+                }
                 Ok(None) => None,
                 Err(e) => Some(Event::PreviewFailed(index, e.to_string())),
             };
@@ -514,7 +514,7 @@ fn handle(
                 DownloadUpdate {
                     key,
                     progress: Progress::Failed(match e {
-                        PluginError::NotSupported => "Can't try again.".into(),
+                        PluginError::NotSupported => tr!("Can't try again."),
                         e => e.to_string(),
                     }),
                 },
@@ -1050,7 +1050,7 @@ impl Sources {
         self.configure(id);
         let config = crate::settings::plugin_config(id);
         self.setup_status = if needs_setup(&self.sources[s].settings, &config) {
-            "Fill in every field first.".into()
+            tr!("Fill in every field first.")
         } else {
             String::new()
         };
@@ -1375,7 +1375,7 @@ impl Sources {
                 .iter()
                 .position(|x| x.local == f.local)
             else {
-                self.tell(&f, FetchState::Failed("The search went away.".into()));
+                self.tell(&f, FetchState::Failed(tr!("The search went away.")));
                 continue;
             };
             if f.key.is_none() {
@@ -1389,14 +1389,14 @@ impl Sources {
                     None if search.done => {
                         let why = match (&search.error, &f.play.want) {
                             (Some(e), _) => e.clone(),
-                            (None, Some(w)) => format!("Not on {}", w.label),
-                            (None, None) => "Couldn't find it to download.".into(),
+                            (None, Some(w)) => tr!("Not on {}", w.label),
+                            (None, None) => tr!("Couldn't find it to download."),
                         };
                         self.tell(&f, FetchState::Failed(why));
                         continue;
                     }
                     None => {
-                        self.tell_once(&mut f, FetchState::Fetching("Finding it…".into(), 0.0));
+                        self.tell_once(&mut f, FetchState::Fetching(tr!("Finding it…"), 0.0));
                         keep.push(f);
                         continue;
                     }
@@ -1407,11 +1407,11 @@ impl Sources {
             match progress {
                 Some(Progress::Done(paths)) => match paths.into_iter().next() {
                     Some(path) => self.tell(&f, FetchState::Done(path)),
-                    None => self.tell(&f, FetchState::Failed("Nothing came down.".into())),
+                    None => self.tell(&f, FetchState::Failed(tr!("Nothing came down."))),
                 },
                 Some(Progress::Failed(why)) => self.tell(&f, FetchState::Failed(why)),
                 Some(Progress::Running(p)) => {
-                    let note = format!("Downloading {:.0}%", p * 100.0);
+                    let note = tr!("Downloading {}%", format!("{:.0}", p * 100.0));
                     self.tell_once(&mut f, FetchState::Fetching(note, p));
                     keep.push(f);
                 }
@@ -2029,7 +2029,7 @@ impl Sources {
         ui.set_failed_count(failed as i32);
         ui.set_downloads_line(
             match (active, failed) {
-                (0, 0) if done == 0 => "Nothing yet".into(),
+                (0, 0) if done == 0 => tr!("Nothing yet"),
                 (0, 0) => format!("{done} done"),
                 (0, f) => format!("{f} failed"),
                 (n, _) => format!("{n} active"),
@@ -2073,8 +2073,8 @@ impl Sources {
                 match (&search.error, search.done, search.items.is_empty()) {
                     (Some(e), _, _) => e.clone(),
                     (None, false, true) => "Searching…".into(),
-                    (None, true, true) => "Nothing found.".into(),
-                    _ if list.is_empty() => "Nothing matches the filters.".into(),
+                    (None, true, true) => tr!("Nothing found."),
+                    _ if list.is_empty() => tr!("Nothing matches the filters."),
                     _ => String::new(),
                 },
             ),
@@ -2087,7 +2087,7 @@ impl Sources {
                     ui.get_downloads_line().to_string()
                 },
                 if list.is_empty() {
-                    "Nothing downloaded yet.".into()
+                    tr!("Nothing downloaded yet.")
                 } else {
                     String::new()
                 },

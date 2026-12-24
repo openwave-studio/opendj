@@ -16,6 +16,7 @@
 //! Network calls run on a worker thread; the UI sends [`Request`]s and polls
 //! [`Event`]s.
 
+use opendj_i18n::tr;
 use std::io::{Read, Write};
 use std::net::{TcpListener, TcpStream};
 use std::path::PathBuf;
@@ -569,7 +570,7 @@ impl Worker {
 
     fn login(&mut self, client_id: &str) -> Result<Session, String> {
         if client_id.is_empty() {
-            return Err("Enter your Spotify app's client ID first.".into());
+            return Err(tr!("Enter your Spotify app's client ID first."));
         }
         if !is_client_id(client_id) {
             return Err(

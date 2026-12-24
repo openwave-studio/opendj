@@ -1,6 +1,7 @@
 //! Settings › Library › Storage: the storage bar and its Manage menu.
 
 use super::*;
+use opendj_i18n::{tr, tr_str};
 
 impl Prefs {
     /// Settings › Library › Storage: fills StorageUi with the
@@ -37,7 +38,7 @@ impl Prefs {
             },
             part("Analysis", analysis, rgb(0x5a, 0xc8, 0xfa)),
             part("Stems", stems, rgb(0xff, 0x9f, 0x0a)),
-            part("Played tracks", played, rgb(0x30, 0xd1, 0x58)),
+            part(tr_str!("Played tracks"), played, rgb(0x30, 0xd1, 0x58)),
         ];
         let mut summary = String::new();
         if let Some((total, free)) = disk {
@@ -50,10 +51,10 @@ impl Prefs {
             g.set_free_share((1.0 - parts.iter().map(|p| p.share).sum::<f32>()).max(0.0));
             g.set_parts(ModelRc::new(VecModel::from(parts)));
             g.set_summary(summary.into());
-            g.set_actions(strings(&STORAGE_ACTIONS));
+            g.set_actions(choices(&STORAGE_ACTIONS));
             let (confirm, warning, label) = match self.storage_pending {
                 Some(0) => (
-                    format!("Clear the analysis cache ({})?", size(analysis)),
+                    tr!("Clear the analysis cache ({})?", size(analysis)),
                     "Every track is analyzed again when it next loads: its waveform, tempo \
                      and key. Cues and tags stay in your library.",
                     "Clear",

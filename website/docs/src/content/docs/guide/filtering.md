@@ -19,6 +19,12 @@ groups (see [Your tags](music.md#your-tags)), **BPM** and
 - **Genre, Grouping, Artist, Album**: tick the values you want. Each one
   shows how many tracks of the list have it, and a search box at the top
   finds one in a long list.
+- **Main genre** (add it with **+**): the parent genre of each track's
+  genre, from the list of genres that comes with openDJ. Tick **House** to
+  see Deep House, Tech House and every other kind of house at once, however
+  they are spelled; the Genre chip then lists only those. A genre the list
+  doesn't know has no main genre: see
+  [Library Health › Tags](library-health.md#tags) to tidy those.
 - **Tag groups** such as Mood: tick tags, and choose **Match Any** (a track
   needs one of them) or **Match All** (it needs all of them).
 - **BPM**: type a range, **From** and **To**, or turn on **Near the playing
@@ -63,6 +69,7 @@ box for a moment to see everything search understands:
 | `is:prepped` | Tracks with tags, rating, tempo and key |
 | `is:duplicate is:missing is:nocover` | A [Library Health](library-health.md) check |
 | `-genre:techno` | Leaves those out |
+| `family:=House` | Every genre under House in openDJ's genre list: Deep House, Tech House… |
 | `glue \| daft` | Either one |
 
 The chips are searches too, so a chip and the same typed search always

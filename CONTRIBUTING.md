@@ -67,7 +67,7 @@ These numbers say whether openDJ is good enough to ship. Audio and frame time co
 | Start | Window shown with 10,000 tracks | Under 2 s on a laptop (*proposed*) | Log time from start to first frame | Not measured |
 | Library | Search per keystroke at 30,000 tracks | Under 50 ms | `library-bench` | 18 to 50 ms (2026-12) |
 | Load | Track playable after load | Under 1 s; quick stems under 2 s | Log time from load to first audio and to stems ready | Not measured |
-| Analysis | Beat grids and phrases | No worse than main | `beat-bench`, `phrase-bench` | By hand per PR |
+| Analysis | Beat grids and phrases | No track worse than main | `beat-bench` CI job (rendered tracks + 30 GTZAN excerpts; fails if any grid gets worse); `phrase-bench` by hand | Grids in CI; phrases by hand per PR |
 | Stems | Quality, space, speed | Each stem's SDR no worse than main; under 50 MB per 6-minute track; at least 2x real time on a 4-core CPU and 10x on a Mac; frame time held while separating | `stem-bench` | About 65 MB a track; about 2.8x real time on 4 CPU cores (2026-12) |
 | Reliability | Sessions without a crash | 99.5% (*proposed*) | Usage counts, once they reach the server | Not live |
 | Code | fmt, clippy, cargo-deny, tests | All pass; a bug fix starts with a failing test | CI `test` and `dependencies` | In CI |
