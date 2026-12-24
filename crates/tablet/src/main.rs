@@ -8,7 +8,8 @@
 //! the desktop's mixer, the effects, stems and the desktop's Automix. And, for now, two
 //! controllers: the Pioneer DDJ-FLX4 and the Allen & Heath Xone:K2 (see
 //! `controllers.txt`), whose browse knobs and LOAD buttons pick and load
-//! tracks. The desktop app's other parts (plugin hosting, add-on programs,
+//! tracks. Audio plugins (AUv3 on iPadOS) in the FX slots and on a Synth
+//! channel. The desktop app's other parts (add-on programs,
 //! stems with Python, the library database, HID controllers) are left out.
 //!
 //! It runs on the desktop too (`cargo run -p opendj-tablet`), to try
@@ -31,6 +32,7 @@ mod cues;
 mod folder;
 mod library;
 mod models;
+mod plugins;
 mod session;
 mod settings;
 mod shared;
@@ -103,8 +105,12 @@ fn take(c: &ControlHandle) -> f64 {
     v
 }
 
-/// The controller files the app uses, one per line (see `controllers.txt`).
+/// The controller files the app uses, one per line (see `controllers.txt`;
+/// an App Store build, `controllers-store.txt`).
+#[cfg(not(feature = "store"))]
 const CONTROLLER_FILES: &str = include_str!("../controllers.txt");
+#[cfg(feature = "store")]
+const CONTROLLER_FILES: &str = include_str!("../controllers-store.txt");
 
 fn controller_files() -> impl Iterator<Item = &'static str> {
     CONTROLLER_FILES
@@ -420,13 +426,17 @@ fn bind_controls(window: &AppWindow, registry: Arc<ControlRegistry>) -> impl Fn(
 /// A track's phrases, earliest first, as the beat counter takes them.
 type Phrases = Vec<(f64, opendj_waveform::PhraseKind)>;
 
-/// The built-in effects, for the FX panel and the Pad FX pads: their
-/// names by `loaded_effect`, each one's second knob named, and the picker's
+/// The built-in effects, then the plugin ones, for the FX panel and the
+/// Pad FX pads: their names by `loaded_effect`, each one's second knob named, and the picker's
 /// list in the desktop's order (by kind, then A to Z).
-fn show_effects(window: &AppWindow) {
-    use opendj_engine::{parameter_names, AVAILABLE_EFFECTS, EFFECT_MENU_ORDER};
+fn show_effects(window: &AppWindow, plugins: &[String]) {
+    use opendj_engine::{parameter_names, AVAILABLE_EFFECTS, EFFECT_MENU_ORDER, PLUGIN_BASE};
     let list = window.global::<EffectList>();
-    let names: Vec<SharedString> = AVAILABLE_EFFECTS.iter().map(|&n| n.into()).collect();
+    let names: Vec<SharedString> = AVAILABLE_EFFECTS
+        .iter()
+        .map(|&n| n.into())
+        .chain(plugins.iter().map(|n| n.into()))
+        .collect();
     list.set_names(ModelRc::new(VecModel::from(names)));
     list.set_builtin_count(AVAILABLE_EFFECTS.len() as i32);
     let params = list.get_slider_params();
@@ -449,6 +459,10 @@ fn show_effects(window: &AppWindow) {
                 number: n as i32,
             })
         })
+        .chain(plugins.iter().enumerate().map(|(i, n)| FxChoice {
+            name: n.into(),
+            number: (PLUGIN_BASE + i) as i32,
+        }))
         .collect();
     window.set_effects(ModelRc::new(VecModel::from(choices)));
 }
@@ -760,7 +774,7 @@ fn scan(window: slint::Weak<AppWindow>, state: Rc<RefCell<State>>) {
             let mut s = state.borrow_mut();
             w.set_status(if tracks.is_empty() {
                 if folder::CAN_PICK {
-                    "No tracks here: tap Folder to pick your music, or copy it into openDJ's folder in the Files app"
+                    "No tracks here: in Settings, choose your music folder, or copy music into openDJ's folder in the Files app"
                         .into()
                 } else {
                     "No tracks yet: copy music into the folder, then Rescan".into()
@@ -768,6 +782,10 @@ fn scan(window: slint::Weak<AppWindow>, state: Rc<RefCell<State>>) {
             } else {
                 status_text(cloud.len(), &note)
             });
+            w.set_track_count(tracks.len() as i32);
+            w.set_mac_note(note.strip_prefix("Library from your Mac (").map_or(note.clone(), |n| n.replacen("): ", " · ", 1)).into());
+            w.set_music_folder(folder_name(&s.folder).into());
+            w.set_from_mac(lists.is_some());
             s.tracks = tracks;
             s.cloud = cloud;
             s.lists = lists;
@@ -892,7 +910,22 @@ fn main() -> Result<(), slint::PlatformError> {
     let window = AppWindow::new()?;
     library::setup(&window);
     let controls_version = bind_controls(&window, registry.clone());
-    show_effects(&window);
+    // Audio plugins: effects for the FX slots, instruments for the Synth
+    // channel, which stays awake for those that play by themselves
+    // (RemoteFM1 plays what the FM-1's own keys play).
+    let plugin_list = Rc::new(RefCell::new(plugins::Plugins::start(&engine, &registry)));
+    registry.free(plugins::SYNTH, "stay_awake").set(1.0);
+    show_effects(&window, &plugin_list.borrow().effect_names());
+    {
+        let names: Vec<SharedString> = plugin_list
+            .borrow()
+            .instrument_names()
+            .into_iter()
+            .map(SharedString::from)
+            .collect();
+        window.set_synths(ModelRc::new(VecModel::from(names)));
+        window.set_plugins_available(engine.plugins_available());
+    }
     let mut last_version = u64::MAX;
     let mut last_rows: Vec<ControllerRow> = Vec::new();
     {
@@ -904,6 +937,10 @@ fn main() -> Result<(), slint::PlatformError> {
         });
     }
     window.set_can_pick_folder(folder::CAN_PICK);
+    window.set_version(env!("CARGO_PKG_VERSION").into());
+    // The welcome until Start playing is pressed once.
+    window.set_welcome(!settings::welcome_done());
+    window.on_welcome_done(settings::set_welcome_done);
     show_audio(&window, channels);
     {
         let (engine, window_weak) = (engine.clone(), window.as_weak());
@@ -1110,6 +1147,7 @@ fn main() -> Result<(), slint::PlatformError> {
     let frame = slint::Timer::default();
     {
         let window_weak = window.as_weak();
+        let plugin_list = plugin_list.clone();
         let visual = engine.visual_positions();
         let loaded = engine.loaded_tracks();
         let mut frames = 0u32;
@@ -1123,6 +1161,11 @@ fn main() -> Result<(), slint::PlatformError> {
                     return;
                 };
                 frames = frames.wrapping_add(1);
+                // Plugin views asked for, as sheets; the Synth pick kept.
+                plugins::show_views();
+                if frames.is_multiple_of(60) {
+                    plugin_list.borrow_mut().keep();
+                }
                 let now = Instant::now();
                 let dt = now.duration_since(last_frame).as_secs_f64();
                 last_frame = now;
@@ -1392,7 +1435,9 @@ mod tests {
         );
     }
 
+    // The desktop list (an App Store build has its own, checked above).
     #[test]
+    #[cfg(not(feature = "store"))]
     fn only_the_supported_controllers() {
         let files: Vec<_> = controller_files().collect();
         assert!(files.contains(&"Pioneer-DDJ-FLX4.opendj-mapping"));
@@ -1406,6 +1451,60 @@ mod tests {
     /// The Xone:K2's mapping (format 2) finds its device file where the
     /// app copies the files, as the iPad build bundles them.
     #[test]
+    fn the_store_list_has_no_mixxx_code() {
+        // Each file as the Xcode build picks it for an App Store build.
+        let res = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../res");
+        let source = |f: &str| {
+            if f == "common-controller-scripts.js" {
+                res.join("macos/lite-common-controller-scripts.js")
+            } else if res.join("macos/lite").join(f).is_file() {
+                res.join("macos/lite").join(f)
+            } else {
+                res.join("controllers").join(f)
+            }
+        };
+        let files: Vec<&str> = include_str!("../controllers-store.txt")
+            .lines()
+            .map(str::trim)
+            .filter(|l| !l.is_empty() && !l.starts_with('#'))
+            .collect();
+        assert!(files.contains(&"Pioneer-DDJ-FLX4-Lite.opendj-mapping"));
+        let dir = std::env::temp_dir().join(format!("tablet-store-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        for f in &files {
+            let text = std::fs::read_to_string(source(f)).unwrap();
+            // Mixxx mappings' credits and shared scripts (as Lite's test).
+            for mark in [
+                "Mixxx mapping",
+                "Robert904",
+                "Warker",
+                "nschloe",
+                "jusko",
+                "dj3730",
+                "lodash.mixxx",
+                "midi-components",
+            ] {
+                assert!(!text.contains(mark), "{f} comes from Mixxx code ({mark})");
+            }
+            std::fs::write(dir.join(f), text).unwrap();
+        }
+        let failed: Vec<String> = files
+            .iter()
+            .filter(|f| f.ends_with(".opendj-mapping"))
+            .filter_map(|f| {
+                opendj_controllers::format::OpenDjMapping::read(&dir.join(f))
+                    .err()
+                    .map(|e| format!("{f}: {e:?}"))
+            })
+            .collect();
+        let _ = std::fs::remove_dir_all(&dir);
+        assert!(failed.is_empty(), "{failed:?}");
+    }
+
+    // The desktop list (an App Store build has its own, checked above).
+    #[test]
+    #[cfg(not(feature = "store"))]
     fn every_bundled_mapping_reads_with_its_files() {
         // A version 2 mapping needs its device file, found beside it or
         // among the bundled ones (all of res/controllers/devices, which the

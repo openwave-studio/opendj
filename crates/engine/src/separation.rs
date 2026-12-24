@@ -33,10 +33,22 @@ pub const SPLEETER_COREML: &str = "spleeter-4stems.mlpackage.zip";
 pub const HTDEMUCS_COREML: &str = "htdemucs.mlpackage.zip";
 /// The HTDemucs weights.
 pub const HTDEMUCS: &str = "htdemucs.safetensors";
+/// HTDemucs's network as an ONNX graph for the CPU, with its weights in
+/// [`HTDEMUCS_ONNX_WEIGHTS`] (`scripts/models/convert_htdemucs_onnx.py
+/// --split`, from [`HTDEMUCS`]). Its GELU, GLU and GroupNorm are single
+/// operators, a quarter faster on rten than [`HTDEMUCS_ONNX_FIRST`], with
+/// the same weights file.
+pub const HTDEMUCS_ONNX: &str = "htdemucs-fused.onnx";
+/// The first ONNX graph of HTDemucs (elementwise steps), the same network:
+/// used when [`HTDEMUCS_ONNX`] can't be had, and kept on the release for
+/// older versions.
+pub const HTDEMUCS_ONNX_FIRST: &str = "htdemucs.onnx";
+/// The weights of [`HTDEMUCS_ONNX`], in fp16 as [`HTDEMUCS`] has them.
+pub const HTDEMUCS_ONNX_WEIGHTS: &str = "htdemucs.f16";
 
 /// Each model file and its SHA-256, as the `stem-models` release of openDJ
 /// has them (`.github/workflows/stem-models.yml`).
-pub const MODELS: [(&str, &str); 4] = [
+pub const MODELS: [(&str, &str); 7] = [
     (
         SPLEETER,
         "4f3c1011feda8f2cccaef9735fad04f272c87bd5ad0a93dd53a3d622c4ed31c5",
@@ -52,6 +64,18 @@ pub const MODELS: [(&str, &str); 4] = [
     (
         HTDEMUCS_COREML,
         "09938c394c803ad1f1c9cbe7756be8bafb4e92a98ccf5a4208a5836b993580cf",
+    ),
+    (
+        HTDEMUCS_ONNX,
+        "ea8d2c160277d65d8e4093dbca78c212c7c302498ab74cd411f03743f09ddc81",
+    ),
+    (
+        HTDEMUCS_ONNX_FIRST,
+        "0078a6c2b0f8d9fb239b5815bf501160a0bc316a2150428e408cbcb4d16a433c",
+    ),
+    (
+        HTDEMUCS_ONNX_WEIGHTS,
+        "f403eb9e7a92ca998506d18d657deee0e0e59086b03dd2fe98f8432b358a786c",
     ),
 ];
 
@@ -511,6 +535,23 @@ pub fn separate_hq_watched(
             }
         }
     }
+    // Without a GPU for it, the ONNX graph on the CPU: the same stems as
+    // burn's CPU back end, about 30 times as fast.
+    if gpu_off() && cpu_onnx_wanted() {
+        let result = caught(|| {
+            with_cpu_onnx(|model| htdemucs(path, &track, model, live, &mut *progress, keep_going))
+        });
+        if !keep_going() {
+            return Err(STOPPED.into());
+        }
+        match result {
+            Ok(s) => return Ok(s),
+            Err(e) => {
+                eprintln!("HTDemucs as ONNX on the CPU: {e}; using burn on the CPU");
+                CPU_ONNX_FAILED.store(true, Ordering::Relaxed);
+            }
+        }
+    }
     let weights = match model_or_fetch(HTDEMUCS, &MODELS) {
         Ok(w) => w,
         Err(e) => return crate::stems::run_demucs(path).map_err(|_| e),
@@ -528,6 +569,20 @@ pub fn separate_hq_watched(
         if let Err(e) = &result {
             eprintln!("HTDemucs on the GPU: {e}; using the CPU");
             GPU_FAILED.store(true, Ordering::Relaxed);
+            if cpu_onnx_wanted() {
+                result = caught(|| {
+                    with_cpu_onnx(|model| {
+                        htdemucs(path, &track, model, live, &mut *progress, keep_going)
+                    })
+                });
+                if !keep_going() {
+                    return Err(STOPPED.into());
+                }
+                if let Err(e) = &result {
+                    eprintln!("HTDemucs as ONNX on the CPU: {e}; using burn on the CPU");
+                    CPU_ONNX_FAILED.store(true, Ordering::Relaxed);
+                }
+            }
         }
     }
     if result.is_err() {
@@ -587,6 +642,41 @@ fn with_coreml_hq<T>(
             Net::load(&compiled, Units::Gpu)
         })?;
         *model = Some(net);
+    }
+    f(model.as_ref().expect("loaded above"))
+}
+
+/// Set once HTDemucs has failed as ONNX on the CPU; burn's CPU back end
+/// does the separating after that.
+static CPU_ONNX_FAILED: AtomicBool = AtomicBool::new(false);
+
+/// HTDemucs as ONNX on the CPU, loaded once and kept (widening its weights
+/// takes a moment).
+static CPU_ONNX: Mutex<Option<opendj_separation::htdemucs::onnx::Net>> = Mutex::new(None);
+
+/// Whether the CPU separates with the ONNX graph: unless it has failed or
+/// `OPENDJ_HTDEMUCS_BURN_CPU` is set.
+fn cpu_onnx_wanted() -> bool {
+    !CPU_ONNX_FAILED.load(Ordering::Relaxed)
+        && std::env::var_os("OPENDJ_HTDEMUCS_BURN_CPU").is_none()
+}
+
+/// Runs `f` with HTDemucs as ONNX on the CPU, loading it first
+/// (downloading the graph and weights if needed) if it isn't yet. One at a
+/// time.
+fn with_cpu_onnx<T>(
+    f: impl FnOnce(&opendj_separation::htdemucs::onnx::Net) -> Result<T, String>,
+) -> Result<T, String> {
+    let mut model = CPU_ONNX.lock().unwrap_or_else(|e| e.into_inner());
+    if model.is_none() {
+        let graph = model_or_fetch(HTDEMUCS_ONNX, &MODELS).or_else(|e| {
+            eprintln!("HTDemucs as ONNX on the CPU: {e}; using {HTDEMUCS_ONNX_FIRST}");
+            model_or_fetch(HTDEMUCS_ONNX_FIRST, &MODELS)
+        })?;
+        let weights = model_or_fetch(HTDEMUCS_ONNX_WEIGHTS, &MODELS)?;
+        *model = Some(opendj_separation::htdemucs::onnx::Net::load(
+            &graph, &weights,
+        )?);
     }
     f(model.as_ref().expect("loaded above"))
 }

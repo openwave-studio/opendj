@@ -6,6 +6,7 @@
 //! [`engine::Studio`] renders on the audio thread; [`engine::Remote`] is
 //! the UI's end: commands in, the [`engine::Monitor`] to read.
 
+pub mod align;
 pub mod als;
 pub mod arrangement;
 pub mod autofilter;
@@ -50,6 +51,7 @@ pub mod plugins;
 mod quality;
 pub mod rack;
 pub mod recording;
+pub mod recovery;
 pub mod saturator;
 pub mod scale;
 pub mod session;

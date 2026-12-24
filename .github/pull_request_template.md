@@ -4,3 +4,6 @@ Fixes #
 ## What changes
 
 ## Testing
+
+## Review
+<!-- Reviewers run (audio-reviewer, ui-reviewer, stems-reviewer, architect; see AGENTS.md#reviewers) and how each finding was handled, plus before/after numbers for any CONTRIBUTING "Quality targets" area touched. Leave empty when none applied. -->

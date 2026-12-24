@@ -250,6 +250,110 @@ fn plays_stems_with_their_own_volume_and_mute() {
     assert_eq!(reg.get("[Channel2]", "stem_count").unwrap().get(), 0.0);
 }
 
+/// A track whose drums stem is a 220 Hz tone and vocal stem a 330 Hz one,
+/// over a silent full mix.
+fn drums_and_vocal_track() -> Arc<Track> {
+    let mut t = (*short_track(120.0, 4.0)).clone();
+    let n = (SR * 4.0) as usize;
+    let tone = |hz: f64, i: usize| (std::f64::consts::TAU * hz * i as f64 / SR).sin() as f32 * 0.3;
+    let audio = Audio::from_frames(SR as u32, vec![[0.0; 2]; n]);
+    let frames: Vec<_> = (0..n)
+        .map(|i| {
+            let (d, v) = (tone(220.0, i), tone(330.0, i));
+            [[d, d], [0.0; 2], [0.0; 2], [v, v], [0.0; 2]]
+        })
+        .collect();
+    let stems = crate::stems::Stems::from_frames(crate::stems::default_info(), SR as u32, &frames);
+    assert!(audio.set_stems(stems));
+    t.audio = Some(Arc::new(audio));
+    Arc::new(t)
+}
+
+#[test]
+fn an_effect_on_a_stem_works_on_that_stem_alone() {
+    let track = drums_and_vocal_track();
+    let solo = AVAILABLE_EFFECTS.iter().position(|&n| n == "Solo").unwrap() + 1;
+    // Unit 1's first slot on the vocal stem (lane 4), the others off.
+    let fx = |loaded: usize, mix: f64, keylock: bool| {
+        move |reg: &ControlRegistry| {
+            let slot = |n: usize, k: &str| {
+                reg.get(&format!("[EffectRack1_EffectUnit1_Effect{n}]"), k)
+                    .unwrap()
+            };
+            for n in 1..=3 {
+                slot(n, "enabled").set_bool(false);
+            }
+            slot(1, "loaded_effect").set(loaded as f64);
+            slot(1, "stem").set(4.0);
+            slot(1, "enabled").set_bool(true);
+            reg.get("[EffectRack1_EffectUnit1]", "mix")
+                .unwrap()
+                .set(mix);
+            if keylock {
+                reg.get("[Channel1]", "keylock").unwrap().set_bool(true);
+                reg.get("[Channel1]", "rate").unwrap().set(0.3);
+            }
+        }
+    };
+    let rms = |x: &[f32]| (x.iter().map(|v| v * v).sum::<f32>() / x.len() as f32).sqrt();
+    let tail = |x: &[f32]| x[x.len() / 2..].to_vec();
+    let dry = render(&track, |_| {});
+    let vocal_only = render(&track, |reg| {
+        reg.get("[Channel1_Stem1]", "mute").unwrap().set_bool(true)
+    });
+    // Solo on the vocal: only the vocal plays.
+    let soloed = render(&track, fx(solo, 1.0, false));
+    let d = rms_difference(&tail(&soloed), &tail(&vocal_only));
+    assert!(d < 1e-3, "solo on the vocal: {d}");
+    assert!(rms(&tail(&soloed)) > 0.1);
+    // With the unit at dry, the lanes add back up to the deck as it was.
+    let split = render(&track, fx(solo, 0.0, false));
+    let d = rms_difference(&tail(&split), &tail(&dry));
+    assert!(d < 1e-4, "the deck is unchanged: {d}");
+    // Through the time-stretcher too.
+    let locked_vocal = render(&track, |reg| {
+        reg.get("[Channel1]", "keylock").unwrap().set_bool(true);
+        reg.get("[Channel1]", "rate").unwrap().set(0.3);
+        reg.get("[Channel1_Stem1]", "mute").unwrap().set_bool(true);
+    });
+    let locked = render(&track, fx(solo, 1.0, true));
+    let d = rms_difference(&tail(&locked), &tail(&locked_vocal));
+    assert!(d < 0.02, "key-locked solo on the vocal: {d}");
+}
+
+#[test]
+fn a_stem_effect_after_the_fader_works_on_the_faded_stem() {
+    let track = drums_and_vocal_track();
+    let solo = AVAILABLE_EFFECTS.iter().position(|&n| n == "Solo").unwrap() + 1;
+    let half = |reg: &ControlRegistry| reg.get("[Channel1]", "volume").unwrap().set(0.5);
+    // Solo on the vocal, in a unit with `trails` on: after the fader.
+    let soloed = render(&track, |reg| {
+        half(reg);
+        let slot = |n: usize, k: &str| {
+            reg.get(&format!("[EffectRack1_EffectUnit1_Effect{n}]"), k)
+                .unwrap()
+        };
+        for n in 1..=3 {
+            slot(n, "enabled").set_bool(false);
+        }
+        slot(1, "loaded_effect").set(solo as f64);
+        slot(1, "stem").set(4.0);
+        slot(1, "enabled").set_bool(true);
+        let unit = |k: &str| reg.get("[EffectRack1_EffectUnit1]", k).unwrap();
+        unit("mix").set(1.0);
+        unit("trails").set_bool(true);
+    });
+    let vocal_only = render(&track, |reg| {
+        half(reg);
+        reg.get("[Channel1_Stem1]", "mute").unwrap().set_bool(true)
+    });
+    let tail = |x: &[f32]| x[x.len() / 2..].to_vec();
+    let rms = |x: &[f32]| (x.iter().map(|v| v * v).sum::<f32>() / x.len() as f32).sqrt();
+    let d = rms_difference(&tail(&soloed), &tail(&vocal_only));
+    assert!(rms(&tail(&vocal_only)) > 0.01);
+    assert!(d < 1e-3, "solo on the faded vocal: {d}");
+}
+
 #[test]
 fn separated_stems_play_the_original_less_what_is_turned_down() {
     // The track is two tones; stem 1 holds the first, stem 2 the second.
@@ -1739,6 +1843,66 @@ fn a_synced_deck_starts_in_phase_within_the_beat() {
     assert!(beats <= 0.55, "moved {beats} beats");
 }
 
+#[test]
+fn a_pending_seek_wins_over_beat_syncs_start_snap() {
+    let (reg, mut engine, mut input) = setup();
+    load(&mut input, 0, short_track(124.0, 30.0));
+    load(&mut input, 1, short_track(124.0, 30.0));
+    run(&mut engine, 0.02);
+    let c = |d: &str, k: &str| reg.get(d, k).unwrap();
+    c("[Channel1]", "play").set_bool(true);
+    run(&mut engine, 1.0);
+    let track = engine.decks[1].track.clone().unwrap();
+    // As Automix starts an incoming track: seek to the plan's point and
+    // press beat sync in the same tick.
+    c("[Channel2]", "playposition").set(15.0 / track.duration);
+    c("[Channel2]", "beatsync").set(1.0);
+    c("[Channel2]", "play").set_bool(true);
+    run(&mut engine, 0.02);
+    let at = engine.decks[1].seconds();
+    assert!(
+        (at - 15.0).abs() < 0.25,
+        "starts near the requested point, not {at}"
+    );
+}
+
+#[test]
+fn manual_sync_and_hot_cue_presses_are_not_seeks() {
+    let (reg, mut engine, mut input) = setup();
+    load(&mut input, 0, short_track(124.0, 30.0));
+    load(&mut input, 1, short_track(124.0, 30.0));
+    run(&mut engine, 0.02);
+    let c = |d: &str, k: &str| reg.get(d, k).unwrap();
+    let track = engine.decks[1].track.clone().unwrap();
+    c("[Channel1]", "play").set_bool(true);
+    run(&mut engine, 0.63);
+    // Deck 2 starts off the beat; a manual SYNC press lines it up.
+    c("[Channel2]", "quantize").set_bool(false);
+    c("[Channel2]", "playposition").set(track.seconds_at(2.0) / track.duration);
+    run(&mut engine, 0.02);
+    c("[Channel2]", "play").set_bool(true);
+    run(&mut engine, 0.02);
+    assert!(phase_gap(&engine) > 0.05, "{}", phase_gap(&engine));
+    press(&reg, "[Channel2]", "beatsync");
+    run(&mut engine, 0.02);
+    assert!(phase_gap(&engine) < 0.01, "{}", phase_gap(&engine));
+
+    // Following deck 1, a hot cue pressed on deck 2 still lands in phase.
+    c("[Channel2]", "sync_enabled").set_bool(true);
+    run(&mut engine, 0.02);
+    press(&reg, "[Channel2]", "hotcue_1_activate");
+    run(&mut engine, 0.02);
+    let saved = engine.decks[1].seconds();
+    run(&mut engine, 0.53);
+    let before = engine.decks[1].seconds();
+    press(&reg, "[Channel2]", "hotcue_1_activate");
+    run(&mut engine, 0.02);
+    let at = engine.decks[1].seconds();
+    assert!((at - saved).abs() < 0.3, "jumped to {at}, saved {saved}");
+    assert!((at - before).abs() > 0.05, "did not jump from {before}");
+    assert!(phase_gap(&engine) < 0.01, "{}", phase_gap(&engine));
+}
+
 /// How far apart the two decks are within `step` beats, 0 when lined up.
 fn step_gap(engine: &Engine, step: f64) -> f64 {
     let beat = |i: usize| {
@@ -2818,6 +2982,48 @@ fn the_metronome_clicks_on_each_beat_of_the_grid() {
     }
 }
 
+#[test]
+fn the_metronome_can_click_on_bar_one_only_and_be_turned_down() {
+    let mut t = (*short_track(120.0, 4.0)).clone();
+    t.set_grid(BeatGrid::constant(120.0, 0.1));
+    let track = Arc::new(t);
+    let dry = render(&track, |_| {});
+    // The loudest the click gets over the dry deck, and how many start.
+    let clicks = |set: &dyn Fn(&ControlRegistry)| {
+        let wet = render(&track, |reg| {
+            reg.get("[Channel1]", "metronome").unwrap().set_bool(true);
+            set(reg);
+        });
+        let (mut count, mut quiet, mut peak) = (0, usize::MAX, 0.0f32);
+        for (w, d) in wet.chunks(2).zip(dry.chunks(2)) {
+            let c = (w[0] - d[0]).abs();
+            peak = peak.max(c);
+            if c > 0.01 {
+                if quiet > (0.1 * SR) as usize {
+                    count += 1;
+                }
+                quiet = 0;
+            } else {
+                quiet = quiet.saturating_add(1);
+            }
+        }
+        (count, peak)
+    };
+    let (all, full) = clicks(&|_| {});
+    assert_eq!(all, 4);
+    // Four beats, one bar: only the first clicks.
+    let (bars, _) = clicks(&|reg| {
+        reg.get("[Channel1]", "metronome_bars")
+            .unwrap()
+            .set_bool(true)
+    });
+    assert_eq!(bars, 1);
+    let (_, half) = clicks(&|reg| reg.get("[Channel1]", "metronome_level").unwrap().set(0.25));
+    assert!((half / full - 0.5).abs() < 0.05, "{half} of {full}");
+    let (none, _) = clicks(&|reg| reg.get("[Channel1]", "metronome_level").unwrap().set(0.0));
+    assert_eq!(none, 0);
+}
+
 fn rms_difference(a: &[f32], b: &[f32]) -> f32 {
     let e: f32 = a.iter().zip(b).map(|(x, y)| (x - y) * (x - y)).sum();
     (e / a.len() as f32).sqrt()
@@ -2875,6 +3081,52 @@ fn effects_follow_routing_to_main_and_mix() {
     };
     assert!(rms_difference(&dry, &render(&track, on_main(1.0))) > 0.01);
     assert_eq!(rms_difference(&dry, &render(&track, on_main(0.0))), 0.0);
+}
+
+#[test]
+fn a_unit_with_trails_rings_on_after_the_fader_cuts_its_deck() {
+    let track = short_track(124.0, 4.0);
+    // Deck 1's unit with only an Echo, then the channel fader cut.
+    let play = |trails: bool, effect: bool| {
+        let (reg, mut engine, mut input) = setup();
+        load(&mut input, 0, track.clone());
+        run(&mut engine, 0.01);
+        let unit = |k: &str| reg.get("[EffectRack1_EffectUnit1]", k).unwrap();
+        let slot = |n: usize, k: &str| {
+            reg.get(&format!("[EffectRack1_EffectUnit1_Effect{n}]"), k)
+                .unwrap()
+        };
+        unit("trails").set_bool(trails);
+        unit("mix").set(1.0);
+        slot(1, "loaded_effect").set(1.0);
+        for n in 1..=3 {
+            slot(n, "enabled").set_bool(false);
+        }
+        slot(1, "meta").set(0.8);
+        slot(1, "enabled").set_bool(effect);
+        run(&mut engine, 0.01);
+        reg.get("[Channel1]", "play").unwrap().set_bool(true);
+        let before = record(&mut engine, 1.0);
+        reg.get("[Channel1]", "volume").unwrap().set(0.0);
+        // Past the fader's own ramp.
+        run(&mut engine, 0.05);
+        let after = record(&mut engine, 0.3);
+        (before, after)
+    };
+    let rms = |x: &[f32]| (x.iter().map(|v| v * v).sum::<f32>() / x.len() as f32).sqrt();
+    let (pre_on, pre_cut) = play(false, true);
+    let (post_on, post_cut) = play(true, true);
+    // Before the cut, at full fader, it sounds the same either side.
+    assert!(rms_difference(&pre_on, &post_on) < 1e-4);
+    assert!(rms(&post_on) > 0.01);
+    // A pre-fader unit is cut with its deck; with trails the echoes ring.
+    assert!(rms(&pre_cut) < 1e-4, "cut: {}", rms(&pre_cut));
+    assert!(rms(&post_cut) > 0.01, "trails: {}", rms(&post_cut));
+    // Off, a trails unit leaves the deck as it was.
+    let (dry, _) = play(false, false);
+    let (bypass, bypass_cut) = play(true, false);
+    assert!(rms_difference(&dry, &bypass) < 1e-6);
+    assert!(rms(&bypass_cut) < 1e-4);
 }
 
 #[test]

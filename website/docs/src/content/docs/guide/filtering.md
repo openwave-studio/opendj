@@ -52,10 +52,14 @@ box for a moment to see everything search understands:
 | `duration:>6m played:0` | Length; times played |
 | `added:<7d added:>=2026-01-31` | Days or weeks ago, or a date |
 | `~key:8A ~bpm:124` | Keys that mix with 8A; a tempo within 6% of 124 |
+| `bpm:locked` `bpm:const` | A locked grid; one steady tempo all through |
+| `directory:house` | In a folder with "house" in its path |
+| `t:glue a:"daft punk"` | Short field names as in Mixxx (`a` `t` `al` `g` `cm` `lo` `dir` `k` `b` `r` `y`…) |
 | `~deck` | Tracks that mix with the one playing |
 | `color:red` | A track color |
 | `crate:yoga crate:""` | In a crate with "yoga" in its name; in no crate |
 | `stage:inbox` `stage:prep` `stage:playready` | A [stage](music.md#stages-inbox-in-prep-and-play-ready) |
+| `energy:>=7` `setstage:peak` | [Energy and set stage](energy.md) (`stage:peak` works too) |
 | `is:prepped` | Tracks with tags, rating, tempo and key |
 | `is:duplicate is:missing is:nocover` | A [Library Health](library-health.md) check |
 | `-genre:techno` | Leaves those out |

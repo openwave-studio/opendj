@@ -539,6 +539,11 @@ pub fn active_assets(light: bool) -> Assets {
     with_active(light, |k| (k.icons.clone(), k.faces.clone())).unwrap_or_default()
 }
 
+/// The skin in use's frames and button faces for Dark or Light.
+pub fn active_art(light: bool) -> (Vec<opendj_skin::Art>, Vec<opendj_skin::Art>) {
+    with_active(light, |k| (k.frames.clone(), k.buttons.clone())).unwrap_or_default()
+}
+
 /// The skin in use's logo for Dark or Light (SVG or PNG bytes) and the
 /// places it shows ("jog", "deck-art").
 pub fn skin_logo(light: bool) -> Option<(Vec<u8>, Vec<String>)> {

@@ -1573,10 +1573,15 @@ impl Controls {
     fn clip_position(&self, r: &Recording) -> Option<f64> {
         let (beats, start) = self.with_clip(r.track, r.scene, |c| (c.beats, c.loop_start))?;
         let p = self.monitor.progress(r.track) as f64;
+        // What the player hears is late by the wait for the track with
+        // the most latency: the note belongs where it was heard.
+        let late = self.monitor.late_beats();
         if r.new {
-            Some((self.monitor.beat() - r.start).max(0.0))
+            Some((self.monitor.beat() - late - r.start).max(0.0))
+        } else if p >= 0.0 && beats > 0.0 {
+            Some(start + (p * beats - late).rem_euclid(beats))
         } else if p >= 0.0 {
-            Some(start + p * beats)
+            Some(start)
         } else {
             None
         }
@@ -2153,6 +2158,45 @@ mod tests {
         assert!(!c.has_clip(0, 7));
         assert!(c.undo(true));
         assert_eq!(c.notes(0, 7).map(|n| n.1.len()), Some(2));
+    }
+
+    /// Under delay compensation everything is heard late, so a note
+    /// played to what is heard is recorded that much earlier.
+    #[test]
+    fn a_recorded_note_lands_where_it_was_heard() {
+        let mut set = crate::clip::demo_set();
+        set[0].slots[7] = None;
+        set[1].devices = vec![crate::clip::DeviceInfo {
+            name: "Limiter".into(),
+            kind: "Built-in".into(),
+            on: true,
+            plugin: None,
+            builtin: Some(crate::devices::Settings::Limiter(
+                crate::limiter::LimiterSettings {
+                    lookahead: 2,
+                    ..Default::default()
+                },
+            )),
+        }];
+        let (mut studio, c) = live(&set);
+        studio.engine.compensate = true;
+        assert!(c.record(0, 7));
+        until(&mut studio, &c, 1.0);
+        // 287 frames at 120 BPM and 48 kHz.
+        let late = c.monitor.late_beats();
+        assert!((late - 287.0 / 24_000.0).abs() < 1e-9, "{late}");
+        assert_eq!(c.monitor.heard(), c.monitor.beat() - late);
+        let played = c.monitor.beat();
+        c.note(0, 60, 0.8);
+        until(&mut studio, &c, 1.5);
+        c.note(0, 60, 0.0);
+        assert!(c.record(0, 7));
+        let (_, notes) = c.notes(0, 7).expect("a note clip");
+        assert!(
+            (notes[0].start - (played - late)).abs() < 1e-9,
+            "{:?}",
+            notes[0]
+        );
     }
 
     #[test]

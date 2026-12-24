@@ -205,18 +205,7 @@ impl PluginKnobs for Knobs {
 /// The helper binary: next to the studio's own, else (run from source) one
 /// built with another profile in the same target folder.
 pub fn helper_path() -> Option<PathBuf> {
-    let exe = std::env::current_exe().ok()?;
-    let name = format!("opendj-plugin-host{}", std::env::consts::EXE_SUFFIX);
-    let dir = exe.parent()?;
-    let path = dir.join(&name);
-    if path.is_file() {
-        return Some(path);
-    }
-    let target = dir.parent()?;
-    ["release", "fast", "debug"]
-        .iter()
-        .map(|profile| target.join(profile).join(&name))
-        .find(|p| p.is_file())
+    opendj_plugin_host::client::helper_path()
 }
 
 impl Plugins {
@@ -741,6 +730,43 @@ impl Plugins {
             }
             None => false,
         }
+    }
+
+    /// The sound the running plug-in at `device` on `track` has now.
+    /// Waits for the plug-in (seconds at most); call it off the audio thread.
+    pub fn save_sound(&self, track: usize, device: usize) -> Result<Vec<u8>, String> {
+        self.with_helper(track, device, |h| h.save_state())
+    }
+
+    /// Gives the running plug-in at `device` on `track` a saved sound (or,
+    /// with `reference`, one of its own presets) while it plays.
+    pub fn load_sound(
+        &self,
+        track: usize,
+        device: usize,
+        sound: &[u8],
+        reference: Option<&str>,
+    ) -> Result<(), String> {
+        self.with_helper(track, device, |h| match reference {
+            Some(r) => h.load_preset(r),
+            None => h.load_state(sound),
+        })
+    }
+
+    fn with_helper<R>(
+        &self,
+        track: usize,
+        device: usize,
+        f: impl FnOnce(&Helper) -> Result<R, String>,
+    ) -> Result<R, String> {
+        let book = self.entries.lock().map_err(|_| "the plug-ins are busy")?;
+        let h = book
+            .entries
+            .iter()
+            .find(|e| e.track == track && e.device == device && e.inner.is_none())
+            .and_then(|e| e.helper.as_ref())
+            .ok_or("the plug-in isn't running yet")?;
+        f(h)
     }
 
     /// Puts the sound each running plug-in of the device at `device` has

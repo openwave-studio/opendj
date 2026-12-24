@@ -35,6 +35,13 @@ pub trait Effect: Send {
 pub trait MainThread {
     fn idle(&mut self);
 
+    /// The plug-in's latency in frames, when it may have changed since the
+    /// last call (a lookahead knob, an oversampling switch); None while
+    /// nothing says so. The helper calls it after each `idle`.
+    fn latency(&mut self) -> Option<u32> {
+        None
+    }
+
     /// The plugin's whole state (its sound and settings), as bytes only it
     /// reads, for `load_state` to bring back later.
     fn save_state(&mut self) -> Result<Vec<u8>, String> {
@@ -116,6 +123,12 @@ pub trait MainThread {
     /// An editor the helper draws itself into its window (a Pd patch's Lua
     /// displays), instead of one the plugin puts there.
     fn drawn_editor(&mut self) -> Option<&mut dyn DrawnEditor> {
+        None
+    }
+
+    /// The plugin's own handle (an Audio Unit's `AudioUnit`), for an app
+    /// that shows its view itself (see [`crate::views`]); none by default.
+    fn native_unit(&self) -> Option<usize> {
         None
     }
 
@@ -351,7 +364,7 @@ pub fn load(
     max_frames: usize,
     picks: &[(usize, u32)],
 ) -> Result<Loaded, String> {
-    #[cfg(not(feature = "formats"))]
+    #[cfg(not(any(feature = "formats", target_os = "ios")))]
     let _ = picks;
     // Each test effect has one parameter, the one it acts on.
     let test = |effect: Box<dyn Effect>, name: &str, param: &str, max: f64, value: f64| Loaded {
@@ -396,10 +409,10 @@ pub fn load(
         Plugin::Clap { file, id } => crate::clap::load(file, id, sample_rate, max_frames, picks),
         #[cfg(feature = "formats")]
         Plugin::Vst3 { file, id } => crate::vst3::load(file, id, sample_rate, max_frames, picks),
-        #[cfg(all(feature = "formats", target_os = "macos"))]
+        #[cfg(any(all(feature = "formats", target_os = "macos"), target_os = "ios"))]
         Plugin::Au { id } => crate::au::load(id, sample_rate, max_frames, picks),
-        #[cfg(all(feature = "formats", not(target_os = "macos")))]
-        Plugin::Au { .. } => Err("Audio Units only run on macOS".into()),
+        #[cfg(all(feature = "formats", not(any(target_os = "macos", target_os = "ios"))))]
+        Plugin::Au { .. } => Err("Audio Units only run on macOS and iOS".into()),
         #[cfg(feature = "pd")]
         Plugin::Pd { file } => crate::pd::load(file, sample_rate, max_frames, picks),
         #[cfg(all(feature = "formats", not(feature = "pd")))]

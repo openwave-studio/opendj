@@ -113,7 +113,19 @@ pub fn refine(
     audio: &Audio,
     hint: impl Into<TempoHint>,
 ) -> Result<(), String> {
+    refine_with_beats(analysis, audio, hint).map(|_| ())
+}
+
+/// Runs [`refine`], also returning Beat This!'s beats and downbeats (seconds)
+/// as the network found them, before phase checks and the grid fit, for
+/// benchmarks.
+pub fn refine_with_beats(
+    analysis: &mut Analysis,
+    audio: &Audio,
+    hint: impl Into<TempoHint>,
+) -> Result<(Vec<f64>, Vec<f64>), String> {
     let (mut beats, mut downbeats) = detect(audio)?;
+    let raw = (beats.clone(), downbeats.clone());
     beatphase::check(audio, Some(&analysis.grid), &mut beats, &mut downbeats);
     analysis.beats = beats;
     analysis.downbeats = downbeats;
@@ -123,7 +135,7 @@ pub fn refine(
     if analysis.grid_unsure && barphase::settle(audio, &analysis.grid, &mut analysis.downbeats) {
         refit(analysis, audio.duration(), hint)?;
     }
-    Ok(())
+    Ok(raw)
 }
 
 /// Fits `analysis`'s grid again from the beats [`refine`] kept, in the
@@ -237,7 +249,9 @@ mod tests {
         }
         let audio = synth::render_with(124.0, 0.3, 40.0, 7);
         let mut a = analyse(&audio, None);
-        refine(&mut a, &audio, None).unwrap();
+        let raw = refine_with_beats(&mut a, &audio, None).unwrap();
+        assert!(!raw.0.is_empty());
+        assert!(!raw.1.is_empty());
         assert!(a.neural_beats);
         assert!(!a.grid.is_dynamic(), "{:?}", a.grid);
         assert!((a.bpm - 124.0).abs() < 0.1, "{}", a.bpm);

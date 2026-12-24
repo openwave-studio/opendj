@@ -10,12 +10,12 @@
 
 ## 2. Faces follow the scheme
 
-- [ ] 2.1 `var(--token)` colours in face SVGs, filled in per scheme; warnings for unknown tokens; Circuit's knob face uses it
+- [x] 2.1 `var(--token)` colours in face SVGs, filled in per scheme; warnings for unknown tokens; Circuit's knob face uses it
 
 ## 3. Frames and button faces
 
-- [ ] 3.1 Nine-slice frame part and `Frames` global; `frames/*.svg` for deck, mixer, FX slot, card, library, top bar and waveforms
-- [ ] 3.2 Button, pill, pad, play, cue, sync and tab faces with hover, on and pressed versions
+- [x] 3.1 Nine-slice frame part and `Frames` global; `frames/*.svg` for deck, mixer, FX slot, card, library, top bar and waveforms
+- [x] 3.2 Button, pill, pad, play, cue, sync and tab faces with hover, on and pressed versions
 
 ## 4. Deck canvas
 

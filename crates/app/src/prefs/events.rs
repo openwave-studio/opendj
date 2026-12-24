@@ -462,6 +462,11 @@ impl Prefs {
                 settings::set(crate::browser::REDETECTED, json!(d.id()));
                 key::set_detector(d);
             }
+            settings::ENERGY_SCALE => {
+                let name = ["off", "fixed", "library"][index.min(2)];
+                settings::set(settings::ENERGY_SCALE, json!(name));
+                opendj_engine::energy::set_enabled(index > 0);
+            }
             "key_mixing" => {
                 let m = key::Mixing::from_id(index as u8);
                 settings::set("key_mixing", json!(m.id()));
@@ -483,6 +488,10 @@ impl Prefs {
                 if let Some(app) = self.app.upgrade() {
                     crate::list_text::choose(&app, index);
                 }
+            }
+            crate::language::KEY => {
+                crate::language::choose(index);
+                self.refresh();
             }
             crate::ui_scale::KEY => {
                 if let Some(app) = self.app.upgrade() {

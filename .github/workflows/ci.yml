@@ -101,6 +101,9 @@ jobs:
         with:
           save-if: ${{ github.ref == 'refs/heads/main' }}
       - run: cargo fmt --all --check
+      # Every language file parses and keeps its English line's {} holes;
+      # untranslated and new lines are only counted (see the job summary).
+      - run: python3 scripts/translations.py check
       - name: Karaoke web page regression tests
         run: node --test crates/remote/tests/*.test.cjs
       - run: cargo clippy --workspace --exclude opendj --exclude opendj-ui --all-targets -- -D warnings

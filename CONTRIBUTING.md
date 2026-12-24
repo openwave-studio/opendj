@@ -40,9 +40,37 @@ Live preview is for layout and look: the interpreted UI runs slower than the com
 
 - **Use the shared controls.** Power buttons, ‹ › stepper pills, value pills with titled lists, arc knobs and section titles live in `crates/app/ui/pills.slint` and `controls.slint`. Use them rather than drawing a new one in a screen's file; if a screen needs a variant, add it to the shared component.
 - **Colours and control styles come from `Theme`.** Add no hex colour literals outside the token table: a new colour is a token in `crates/skin/tokens.toml` (Dark and Light value), then `scripts/skin_tokens.py` writes it into `theme.slint`; corners are `Theme.radius`, `Theme.small-radius`, `Theme.pad-radius` or `Theme.corner(4px)` (scaled by a skin's roundness), never a bare `border-radius: 4px`; when you touch a screen, move the literals in the part you change onto tokens. This keeps Light mode and skins (`openspec/changes/add-skin-format`) reaching every screen.
+- **Text on screen is marked for translation.** In a `.slint` file write `@tr("Load track")`, and `@tr("{} tracks", n)` when it holds a value; in the app's Rust write `tr!("Load track")` or `tr!("{} tracks", n)` (`opendj_i18n`), with the English as a plain string literal. Leave unmarked the words DJs say in English (CUE, SYNC, BPM, FX and the like), names of controllers, effects and plugins, anything a script or a test compares, logs and the command line. A pull request that adds text doesn't touch `crates/app/translations`: `scripts/translations.py extract` collects new lines before a translation round and before a release. Don't build a sentence from translated halves (`@tr("Load") + " " + name`): word order differs between languages, so use one line with a hole.
 - **Icons are SVG files, not inline paths.** A new icon is `crates/app/ui/icons/<name>.svg`, drawn white and named after what it means (`play`, `folder`), then `scripts/skin_icons.py` adds it to the `Icons` global; draw it with `Image { source: Icons.<name>; colorize: <a Theme colour>; }` so skins can replace it (`openspec/changes/add-skin-assets`). Keep `Path` for shapes drawn from data (meters, arcs, scopes).
 
-## Frame time
+## Quality targets
+
+These numbers say whether openDJ is good enough to ship. Audio and frame time come first: a DJ forgives a slow import, not a dropout. Targets marked *proposed* are starting points, to confirm against a first measurement.
+
+| Area | Metric | Target | How measured | Latest |
+| --- | --- | --- | --- | --- |
+| Audio | Dropouts while playing | 0 in a 2-hour set | Frame log every 10 s: `audio dropouts +N` (`crates/app/src/paging.rs`) | Not tracked over a set yet |
+| Audio | Engine callback time | p99 under 50% of the buffer (*proposed*) | `keeps_up_under_stress` in `crates/engine/src/engine/tests.rs` (asserts the median today) | Median only |
+| Audio | Clicks on jumps, loops, cues, FX, loads | None | `jumps_and_loops_do_not_click` | In CI |
+| UI | Frame time | p95 16.7 ms; all waveforms 4 ms with a GPU | Frame log `window drawing` and `drawing` ([Frame time](#frame-time)) | |
+| UI | Waveforms with no GPU | No layout more than 15% slower than main | `waveform-bench` CI job | In CI |
+| Idle | CPU with nothing playing | Under 5% of one core on a Mac (*proposed*) | `top` over 30 s | 12.3% on a Mac, 4% in a Linux container (2026-11) |
+| Idle | Memory with 10,000 tracks | Under 600 MB (*proposed*) | `top` memory column | 843 MB on a Mac with a full library (2026-11) |
+| Start | Window shown with 10,000 tracks | Under 2 s on a laptop (*proposed*) | Log time from start to first frame | Not measured |
+| Library | Search per keystroke at 30,000 tracks | Under 50 ms | `library-bench` | 18 to 50 ms (2026-12) |
+| Load | Track playable after load | Under 1 s; quick stems under 2 s | Log time from load to first audio and to stems ready | Not measured |
+| Analysis | Beat grids and phrases | No worse than main | `beat-bench`, `phrase-bench` | By hand per PR |
+| Stems | Quality, space, speed | Each stem's SDR no worse than main; under 50 MB per 6-minute track; at least 2x real time on a 4-core CPU and 10x on a Mac; frame time held while separating | `stem-bench` | About 65 MB a track; about 2.8x real time on 4 CPU cores (2026-12) |
+| Reliability | Sessions without a crash | 99.5% (*proposed*) | Usage counts, once they reach the server | Not live |
+| Code | fmt, clippy, cargo-deny, tests | All pass; a bug fix starts with a failing test | CI `test` and `dependencies` | In CI |
+
+- **Reference machines.** Low end: a 4-core CPU with no GPU (the CI container, lavapipe). Mac: Apple Silicon. GPU PC: Windows with an NVIDIA or Intel GPU, through a tester. A target with one number is for the low end unless it says otherwise.
+- **A PR that touches an area shows its number,** before and after, one line each under `## Review` in the PR body, from the bench or log named above. Docs-only and mapping-only PRs skip this.
+- **What blocks a merge:** a dropout or click test failing, `waveform-bench` over 15% slower, or a bench score worse than main beyond its noise. The maintainer can accept a regression in words on the PR; the PR then says why.
+- **Each release checks the lot.** The release prep PR updates the Latest column from a fresh run.
+- **Reviewers use the table:** `audio-reviewer` for audio, frame time and idle; `stems-reviewer` for the Stems row.
+
+### Frame time
 
 - **Target:** the window draws a frame in 16.7 ms or less (60 Hz) at the 95th percentile, and all its waveforms together take 4 ms or less of that on a machine with a GPU. The app's frame log (every 10 s while playing) shows both: `window drawing` and the waveforms' `drawing`.
 - **Waveform shader changes are timed in CI.** The `waveform-bench` job runs `crates/waveform/examples/frame_bench.rs` (4 decks and 2 close-up decks at 1080p) on lavapipe, a software driver like the one computers without a working GPU fall back to, for main and the pull request, and fails if a layout draws more than 15% slower. Run it yourself with `cargo run --release -p opendj-waveform --example frame_bench`.

@@ -2,8 +2,8 @@ name: Publish stem models
 
 # Builds the stem separation models openDJ downloads the first time it needs
 # them (Spleeter converted from Deezer's checkpoint, also as a Core ML package
-# for the Neural Engine on Macs, HTDemucs as safetensors and as a Core ML
-# package),
+# for the Neural Engine on Macs, HTDemucs as safetensors, as a Core ML
+# package and as an ONNX graph with fp16 weights for the CPU),
 # and fetches the Beat This! beat detection models (ONNX, from beat-this-rs)
 # and the Whisper model for word timing (whisper.cpp's large-v3-turbo-q5_0),
 # checks them against scripts/models/SHA256SUMS and SHA1SUMS (Whisper's,
@@ -62,6 +62,21 @@ jobs:
           mkdir -p work
           python3 scripts/models/convert_htdemucs_coreml.py models/htdemucs.safetensors work/htdemucs.mlpackage
           (cd work && zip -qr -X ../models/htdemucs.mlpackage.zip htdemucs.mlpackage)
+      - name: Convert HTDemucs to ONNX (the CPU on Windows and Linux)
+        # The network only, from the published safetensors, with its weights
+        # in a separate fp16 file. Repeatable with these versions, and kept
+        # once made like the others.
+        # htdemucs.onnx, the first graph, stays on the release for older
+        # versions; htdemucs-fused.onnx (single GELU/GLU/GroupNorm operators)
+        # shares its htdemucs.f16: made in work/, and only copied over when
+        # the release doesn't have it yet.
+        if: hashFiles('models/htdemucs-fused.onnx') == '' || hashFiles('models/htdemucs.f16') == ''
+        run: |
+          pip install onnx==1.23.2 numpy==2.5.5 safetensors==0.8.0
+          mkdir -p work
+          python3 scripts/models/convert_htdemucs_onnx.py models/htdemucs.safetensors work/htdemucs-fused.onnx --split
+          cp work/htdemucs-fused.onnx models/
+          [ -f models/htdemucs.f16 ] || cp work/htdemucs.f16 models/
       - name: Fetch Beat This!
         if: hashFiles('models/beat-this-mel.onnx') == '' || hashFiles('models/beat-this-small.onnx') == ''
         run: |
@@ -87,4 +102,4 @@ jobs:
               --title "Stem separation models" \
               --notes "Models openDJ downloads the first time it needs them: Spleeter 4stems (MIT, Deezer) for stems on load, HTDemucs (MIT, Meta) for high-quality stems, Beat This! (MIT, JKU Linz) for beats and downbeats, and Whisper large-v3-turbo (MIT, OpenAI; ggml from whisper.cpp) for word timing. Not an app release."
           fi
-          gh release upload stem-models models/*.safetensors models/*.onnx models/*.bin models/*.zip --clobber
+          gh release upload stem-models models/*.safetensors models/*.onnx models/*.bin models/*.zip models/*.f16 --clobber

@@ -283,11 +283,59 @@ SVG file each:
 | `jog/ring.svg` | the jog's platter, turning with the record |
 | `jog/center.svg` | the jog's centre, under its readouts; it stays still |
 
-Faces keep their own colours. Draw them square for knobs and the jog; caps
+A face can name its colours instead of fixing them: write
+`var(--raised)`, `var(--accent)` or any base colour or [token](/docs/dev/skin-tokens)
+name, and openDJ fills in the colour of the scheme showing, so one picture
+follows Dark, Light and every scheme. `var(--deck)` gives the accent for
+now. A name openDJ doesn't know draws in the text colour, and
+`opendj skin validate` says which. Draw them square for knobs and the jog; caps
 are fitted into the space the built-in cap takes. The arcs round knobs,
 the jog's progress ring and the fader tracks stay, drawn in your scheme's
 colours. Leave a file out and that control keeps its built-in look. The
 same checks as icons apply.
+
+### Frames and button faces
+
+A skin can give panels and buttons their own shapes: bevels, chamfered
+corners, a hardware-style edge. Each is one SVG that openDJ stretches to
+the panel's or button's size in nine slices, so its corners keep their
+size and only the edges and the middle stretch. Say how wide the corners
+are with `data-slice` on the `<svg>` element, in the picture's own units:
+one number for all four sides, two (top and bottom, then the sides) or
+four (top, right, bottom, left).
+
+```svg
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" data-slice="14">…</svg>
+```
+
+| File | Draws |
+| --- | --- |
+| `frames/deck.svg` | the deck's body (under the pads, jog and transport) |
+| `frames/mixer.svg` | the mixer |
+| `frames/fx-slot.svg` | each effect in the FX bar |
+| `frames/card.svg` | the cards in Settings |
+| `frames/top-bar.svg` | the top bar |
+| `frames/library.svg` | an edge round the library, drawn over it |
+| `frames/waveform.svg` | an edge round the waveforms, drawn over them |
+| `buttons/button.svg` | plain buttons |
+| `buttons/pill.svg` | lit pills (SYNC's look and the like) |
+| `buttons/pad.svg` | performance pads |
+| `buttons/play.svg`, `buttons/cue.svg`, `buttons/sync.svg` | the transport buttons |
+| `buttons/tab.svg` | the pad mode tabs |
+
+Each button can have `-hover`, `-on` and `-pressed` versions too
+(`buttons/button-on.svg`); a missing one uses the plain face, and pressed
+uses the on face. Labels and icons stay on top in your scheme's colours.
+The library and waveform frames are drawn over their panel, so leave
+their middle empty: rows and waves keep their own solid fill. Name
+colours with `var(--token)` as for control faces so frames follow every
+scheme. Leave a file out and that panel or button keeps openDJ's look.
+A card's rows share one frame, each showing its part, so keep the
+middle of `frames/card.svg` one flat colour. A lit button shows its `-on`
+face with white or near-black text (whichever reads on your `selection`
+colour), so give `-on` a `var(--selection)` fill; the deck's own colour
+on lit buttons (CUE, SYNC) gives way to the face for now.
+Circuit's chamfered panels and buttons are an example.
 
 ### Background and logo
 
