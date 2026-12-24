@@ -26,8 +26,8 @@ En 2-Deck cada deck tiene, desde el borde exterior hacia adentro:
   borde para hacer bend del tempo, y desplaza sobre él para dar un empujón.
   Muestra el % de tempo, el BPM y el tiempo reproducido y restante. Haz clic
   derecho para **Vinyl**, **Slip** (mira
-  [Slip, bend y censor](#slip-bend-y-censor)) y un **Edit BPM** rápido (/2,
-  el BPM, ×2, Tap y el tipo de grid, que se guardan con **Apply**); mientras
+  [Slip, bend y censor](#slip-bend-y-censor)) y un **Editar BPM** rápido (/2,
+  el BPM, ×2, Tap y el tipo de grid, que se guardan con **Aplicar**); mientras
   Slip está activo, su palabra aparece en la esquina superior derecha del jog.
 
 Encima, la cabecera del deck muestra la portada, el título y el artista, el
@@ -70,7 +70,7 @@ Debajo, las opciones de cada fila están lado a lado, a un clic cada una:
     **Azul-Naranja** (los colores de rekordbox) o **Lila-Cian**.
   - **Stems**: cada stem (bombo, hi-hats, bajo, instrumentos, voces) en el
     color de su pad de stem, para que veas dónde entran las voces o dónde se
-    va el bajo. Una fila **Disposición** debajo elige **En capas** (la
+    va el bajo. Una fila **Diseño** debajo elige **En capas** (la
     predeterminada: la forma de onda de la pista cortada en una capa por
     stem, bombo y bajo al centro, voces y hi-hats por fuera) o **Dividido**
     (tres formas de onda pequeñas en las grandes: batería, música y voces;
@@ -107,16 +107,16 @@ formas de onda grandes muestran el BPM donde cambia.
 Los cambios se ven de inmediato y el menú sigue abierto, así que puedes
 probarlos.
 
-**Ajustes › Apariencia › Forma de onda** tiene las mismas opciones de
+**Ajustes › Apariencia › Onda** tiene las mismas opciones de
 **Estilo**, **Forma**, **Tamaño** y **Aguja** que el menú; los colores de
 cada estilo se eligen en el menú.
 
-**Ajustes › Apariencia › Forma de onda › El tamaño sigue al gain**,
+**Ajustes › Apariencia › Onda › El tamaño sigue al gain**,
 activado al principio, hace que la forma de onda grande de un deck sea más
 alta o más baja cuando giras su perilla de ganancia. La vista general
 conserva su altura.
 
-**Ajustes › Apariencia › Forma de onda › Calidad** está en **Auto** al
+**Ajustes › Apariencia › Onda › Calidad** está en **Auto** al
 principio. **Baja** dibuja menos, para equipos cuyas formas de onda van a
 saltos (casi siempre los que dibujan sin una tarjeta gráfica que funcione):
 
@@ -128,7 +128,7 @@ saltos (casi siempre los que dibujan sin una tarjeta gráfica que funcione):
 
 **Auto** empieza en **Alta** y mide los cuadros de la ventana durante los
 primeros diez segundos en que suena un deck. Si más de un cuadro de cada
-veinte tarda más que un cuadro de 60 Hz (16,7 ms), cambia a **Baja** y desde
+veinte tarda más que un cuadro de 60 Hz (16.7 ms), cambia a **Baja** y desde
 entonces empieza en **Baja** en ese equipo. En un equipo sin tarjeta gráfica
 empieza en **Baja**. La **i** de la fila dice qué eligió Auto. Elige **Auto**
 de nuevo para que vuelva a medir los cuadros, o **Alta** para dibujar siempre
@@ -140,11 +140,11 @@ Las formas de onda grandes que se desplazan tienen veinte pasos de zoom de
 5%, desde **5%** (unos 75 segundos a lo ancho, lo que dura una mezcla larga)
 hasta **100%** (alrededor de un tercio de segundo, donde se ve cada ciclo del
 bajo de un bombo). Empiezan en **40%**, diez segundos a lo ancho. Todas las
-formas de onda grandes hacen zoom juntas, en todas las disposiciones, así los
+formas de onda grandes hacen zoom juntas, en todos los diseños, así los
 beats quedan a la misma distancia en cada deck; las vistas generales bajo los
 decks siempre muestran toda la pista.
 
-- Gira la rueda del ratón o desliza en el trackpad sobre una forma de onda
+- Gira la rueda del mouse o desliza en el trackpad sobre una forma de onda
   grande: hacia arriba acerca, hacia abajo aleja. El zoom sigue con suavidad
   y se asienta en el paso más cercano cuando paras.
 - Usa la barra del borde de la forma de onda bajo el puntero (el lado
@@ -163,7 +163,7 @@ entrada, un instrumento o la Groove Box mantienen diez segundos a lo ancho.
 ### Altura de la forma de onda
 
 Las formas de onda grandes tienen diez alturas, de **1** a **10**; **3** es
-la habitual. Cada disposición recuerda la suya, así que unas formas de onda
+la habitual. Cada diseño recuerda la suya, así que unas formas de onda
 altas en 2-Deck no hacen más alto 4-Deck.
 
 - Arrastra la línea bajo las formas de onda: aparece un agarre lila cuando el
@@ -201,7 +201,7 @@ siguiente frase, un drop, empieza en 6 compases. Las frases salen del
 [análisis de frases](music.md#phrases) de la pista; una pista sin frases se
 cuenta en frases de ocho compases desde su primer compás. Si el beat 1 no cae
 en el primer tiempo, el beat grid está corrido: haz clic en el lápiz de la
-forma de onda y elige **Set Downbeat** sobre un primer tiempo (mira
+forma de onda y elige **Fijar primer tiempo** sobre un primer tiempo (mira
 [Beat grids](music.md)).
 
 Elige **Desactivado**, **Beats** (solo los cuadrados) o **Beats y frases** en
@@ -271,7 +271,7 @@ uno a un deck:
 - Un kit de **Groove Box**: una caja de ritmos a tiempo con la mezcla (mira
   [Groove Box](groove-box.md)).
 - Un **plugin de instrumento** que marcaste en **Ajustes › Instrumentos y
-  plugins**, tocado con un teclado MIDI o con los pads **KEYBOARD**. **OPEN**
+  plugins**, tocado con un teclado MIDI o con los pads **Teclado**. **ABRIR**
   en el deck abre su propia ventana para sus sonidos y presets (mira
   [Instruments](fx.md#instruments)).
 - El **Looper**: cuatro capas que grabas a tiempo con la mezcla y reproduces
@@ -334,27 +334,27 @@ muestra cuatro capas, de dos en dos, con **▶ PLAY** y cuatro luces de beat
 debajo. La cabecera muestra el tempo al que toca el Looper, y si está a
 tiempo con la mezcla.
 
-- **FROM** elige qué graba: **Mix** (la mezcla principal), **Mic**, **Aux**,
-  **Instr.** (el plugin de instrumento), **Aux 2** o **Aux 3**.
-- **BARS** define cuánto dura una capa nueva: 1, 2, 4, 8 o 16 compases.
-- Toca **● REC** en una capa para grabarla. Muestra **NEXT BAR** hasta que
-  empieza el siguiente compás, luego **RECORDING**, y luego **▶ PLAY** con su
+- **Desde** elige qué graba: **Mezcla** (la mezcla principal), **Mic**, **Aux**,
+  **Instrumento** (el plugin de instrumento), **Aux 2** o **Aux 3**.
+- **Compases** define cuánto dura una capa nueva: 1, 2, 4, 8 o 16 compases.
+- Toca **● REC** en una capa para grabarla. Muestra **Próximo compás** hasta que
+  empieza el siguiente compás, luego **Grabando**, y luego **▶ PLAY** con su
   duración cuando se completan los compases. Tocar una capa en un deck
   detenido inicia el deck.
-- Toca una capa que suena para hacer **OVERDUB**: lo que entra se suma
-  encima. Tócala de nuevo para volver a reproducir. Con **THEN OVERDUB**
+- Toca una capa que suena para **Sobregrabar**: lo que entra se suma
+  encima. Tócala de nuevo para volver a reproducir. Con **Luego sobregrabar**
   activado, una capa pasa directo a overdub cuando termina de grabar.
-- **CAPTURE** pone los compases recién oídos en la primera capa vacía, aunque
-  no estuvieras grabando. **LAST** elige cuántos: 1, 2, 4 u 8 compases.
+- **Capturar** pone los compases recién oídos en la primera capa vacía, aunque
+  no estuvieras grabando. **Último** elige cuántos: 1, 2, 4 u 8 compases.
 - Cada capa tiene **M** para silenciarla, una perilla de nivel y **×** para
   borrarla.
-- **UNDO** deshace la última grabación u overdub, y **REDO** la trae de
-  vuelta. Mientras una capa espera el compás o graba, **UNDO** la cancela.
+- **Deshacer** deshace la última grabación u overdub, y **Rehacer** la trae de
+  vuelta. Mientras una capa espera el compás o graba, **Deshacer** la cancela.
 - **▶ PLAY** bajo las capas las inicia todas juntas, y **■ STOP** las
   detiene.
 
 Una capa guarda hasta unos 48 segundos, 16 compases a 80 BPM. Si lo que
-eliges es más largo, el deck dice **Too long to fit: pick fewer bars.** Para
+eliges es más largo, el deck dice **Demasiado largo: elige menos compases.** Para
 volver a un deck de pistas, suelta una pista en él.
 
 ## Slip, bend y censor
@@ -402,7 +402,7 @@ estás mezclando, mientras el navegador no tenga las teclas (presiona
 bend del tempo así, incluidos los mapeos que vienen de Mixxx, y **SHIFT** +
 jog busca dentro de la pista.
 
-La **sensación del jog** se ajusta para cada controlador en las **Options**
+La **sensación del jog** se ajusta para cada controlador en las **Opciones**
 del [Editor de controladores](controllers.md): **Pitch bend** (Fine, Normal,
 Strong) define cuánto cambia el tempo el borde, y **Scratch** (Loose, Normal,
 Tight) qué tan de cerca sigue el disco a tu mano. Tight responde antes en
@@ -416,24 +416,24 @@ DDJ-FLX4.
 ## Panel de tempo y rango
 
 Haz clic en el % de tempo de un deck (sobre el fader de tempo en 2-Deck,
-junto a SYNC en 2-Deck Basic, bajo el BPM en un canal de 4-Deck) para abrir
-su menú de tempo. En 2-Deck y 2-Deck Basic tiene dos lados:
+junto a SYNC en 2 decks básico, bajo el BPM en un canal de 4-Deck) para abrir
+su menú de tempo. En 2-Deck y 2 decks básico tiene dos lados:
 
 - **Tempo**: el BPM y el % de tempo, el fader de tempo de lado con **−** y
-  **+** finos, **Key lock**, **Range** y **Reset** (de vuelta al tempo propio
+  **+** finos, **Key lock**, **Rango** y **Restablecer** (de vuelta al tempo propio
   de la pista).
-- **Edit BPM**: el BPM propio de la pista, para cuando el beat grid está mal.
+- **Editar BPM**: el BPM propio de la pista, para cuando el beat grid está mal.
   **/2** y **×2** lo dividen a la mitad o lo duplican, haz clic en el número
   para escribir uno, y **Tap** lo fija mientras marcas el pulso (la tecla T
   también). **Grid** elige **Auto** (sigue la música donde su tempo deriva),
-  **Fixed** (un solo BPM) o **Flexible** (conserva cada ancla). Los cambios
-  esperan a **Apply**; **Reset** vuelve a poner el grid que encontró el
+  **Fijo** (un solo BPM) o **Flexible** (conserva cada ancla). Los cambios
+  esperan a **Aplicar**; **Restablecer** vuelve a poner el grid que encontró el
   análisis. Los mapeos de controlador personalizados pueden fijar el BPM de
   una pista con **beats_set_bpm** (por ejemplo `124`).
 
-En 4-Deck el menú tiene **KEY LOCK**, **QUANTIZE** y **RESET**.
+En 4-Deck el menú tiene **KEY LOCK**, **QUANTIZE** y **Restablecer**.
 
-**Range** muestra cuánto llega el fader de tempo hacia cada lado, y un clic
+**Rango** muestra cuánto llega el fader de tempo hacia cada lado, y un clic
 lista los rangos: **4%**, **6%**, **8%**, **10%**, **16%**, **24%**, **50%** y
 **100%**, con el actual marcado. El rango nuevo se aplica a ese deck de
 inmediato y el tempo se queda donde está: el fader se mueve para coincidir, o
@@ -464,13 +464,13 @@ botón para eso:
   un deck que empieza o carga una pista.
 
 El **☰** de la esquina sobre la columna lateral de los pads tiene
-**Quantize** (mira más abajo) y las ayudas de **Matching**, que cambian para
+**Quantize** (mira más abajo) y las ayudas de **Igualar**, que cambian para
 todos los decks:
 
-- **Match BPM** iguala el tempo de una pista nueva al del deck que suena
+- **Igualar BPM** iguala el tempo de una pista nueva al del deck que suena
   cuando se carga.
-- **Match Key** iguala su tonalidad al cargar.
-- **Sync on Play** sincroniza un deck una vez cuando presionas play, si no
+- **Igualar tonalidad** iguala su tonalidad al cargar.
+- **Sync al reproducir** sincroniza un deck una vez cuando presionas play, si no
   está ya sincronizado.
 
 Los mismos interruptores están en **Ajustes › Decks**, junto con **Key lock
@@ -507,10 +507,10 @@ tonalidad propia de la pista.
 La lista de pistas muestra en lila las tonalidades que mezclan con la pista
 que suena. **Ajustes › Decks › Mezcla por tonalidad** elige cuáles cuentan:
 
-- **Harmonic** (4 tonalidades): el mismo número Camelot, o el número
+- **Armónica** (4 tonalidades): el mismo número Camelot, o el número
   siguiente hacia arriba o abajo con la misma letra. 8A mezcla con 8A, 8B, 7A
   y 9A.
-- **Fuzzy** (6 tonalidades): la letra no importa, así que 7B y 9B también
+- **Aproximada** (6 tonalidades): la letra no importa, así que 7B y 9B también
   mezclan con 8A. Esto es
   [fuzzy keymixing](https://www.digitaldjtips.com/fuzzy-keymixing-the-new-way-to-dj/).
 
@@ -534,7 +534,7 @@ cargar**, cada uno de estos se puede desactivar (todos empiezan activados):
   como los dejaste. Un efecto que también suena en la mezcla principal o en
   otro deck que suena, como un Beat FX compartido, sigue.
 - **EQ y filtro**: EQ, kills, filtro y sculpt vuelven al centro.
-- **Ganancia**: la perilla de ganancia vuelve a 0 dB (o a la ganancia propia
+- **Gain**: la perilla de ganancia vuelve a 0 dB (o a la ganancia propia
   de la pista, si su información define una). La ganancia automática sigue
   nivelando cada pista.
 - **Tempo**: el fader de tempo vuelve a 0%, así la pista empieza a su propio
@@ -563,7 +563,7 @@ El menú sobre los medidores elige qué hacen las cuatro perillas:
   [Color FX](fx.md#color-fx), en la que haces clic derecho para elegir el
   Color FX.
 - **STEMS**: el nivel de cada [stem](stems.md).
-- **SCULPT**: un pasa-bajos, una banda de sculpt con su frecuencia y su corte
+- **Esculpir**: un pasa-bajos, una banda de sculpt con su frecuencia y su corte
   o realce, y un pasa-altos, al estilo del Model 1 de PlayDifferently.
 
 Las perillas de EQ de un controlador siguen la misma elección.
@@ -573,10 +573,10 @@ muestra el nivel en dB, en el color de la banda. Sobre la perilla de filtro
 muestra el lado y cuánto está girada, como **LP 38%** (pasa-bajos) o **HP
 20%** (pasa-altos).
 
-**Curva del crossfader** (Ajustes › Mixer): **Smooth** para mezclas,
-**Linear**, o **Scratch**, donde los dos lados suenan a nivel completo hasta
-el final mismo. Con Scratch, **Cut-in** define qué tan cerca del extremo se
-abre del todo un lado: 0,5%, 1%, 2% (el predeterminado, menos de un milímetro
+**Curva del crossfader** (Ajustes › Mixer): **Suave** para mezclas,
+**Lineal**, o **Scratch**, donde los dos lados suenan a nivel completo hasta
+el final mismo. Con Scratch, **Punto de corte** define qué tan cerca del extremo se
+abre del todo un lado: 0.5%, 1%, 2% (el predeterminado, menos de un milímetro
 en la mayoría de los controladores) o 5% del recorrido del crossfader.
 
 **El crossfader** se puede desactivar, para que ya no atenúe ningún lado: haz
@@ -589,7 +589,7 @@ medidores izquierdo y derecho al lado; el reloj tiene su propia píldora
 después. Haz clic en el ▾ al final de la píldora del master, o clic derecho
 en la perilla, para abrir los niveles de salida: **Master**, **Phones**,
 **Booth** y **Cue / Mix**, que mezcla el cue y la salida principal en los
-audífonos. **Room EQ** muestra su preset mientras hay uno activo, y **Setup**
+audífonos. **Room EQ** muestra su preset mientras hay uno activo, y **Configuración**
 lo abre. El interruptor **Link** se describe en [Ableton Link](link.md).
 **Ajustes de audio…** abre las salidas en Ajustes. Los niveles se conservan
 entre sesiones.

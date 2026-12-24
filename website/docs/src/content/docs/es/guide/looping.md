@@ -29,7 +29,7 @@ En 4-Deck la barra de cada canal tiene el loop automático (‹ duración ›)
 junto a PLAY, CUE y el cue de audífonos; IN y OUT están en los controladores
 y en 2-Deck.
 
-Con [quantize](decks.md#sync-and-quantize) activado, IN, OUT y el inicio de
+Con [quantize](decks.md#sync-y-quantize) activado, IN, OUT y el inicio de
 un loop se ajustan al beat más cercano.
 
 ## Pads de beat loop

@@ -5166,8 +5166,6 @@ msgid "Tile"
 msgstr ""
 
 #: crates/app/ui/skins.slint
-#: crates/app/ui/wave_height.slint
-#: crates/app/src/prefs/pages.rs
 msgid "Center"
 msgstr ""
 
@@ -5876,6 +5874,12 @@ msgstr ""
 
 #: crates/app/ui/wave_height.slint
 msgid "NEEDLE"
+msgstr ""
+
+#: crates/app/ui/wave_height.slint
+#: crates/app/src/prefs/pages.rs
+msgctxt "needle"
+msgid "Center"
 msgstr ""
 
 #: crates/app/ui/wave_height.slint

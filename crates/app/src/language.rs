@@ -102,11 +102,11 @@ fn docs_url_in(lang: &str, url: &str) -> String {
     let Some(rest) = url.strip_prefix(DOCS) else {
         return url.to_string();
     };
-    let page = rest.is_empty() || rest.starts_with(['/', '#']);
+    let page = rest.is_empty() || rest.starts_with(['/', '#', '?']);
     let there = rest
         .strip_prefix('/')
         .and_then(|r| r.strip_prefix(lang))
-        .is_some_and(|r| r.is_empty() || r.starts_with(['/', '#']));
+        .is_some_and(|r| r.is_empty() || r.starts_with(['/', '#', '?']));
     if page && !there && DOCS_LOCALES.contains(&lang) {
         format!("{DOCS}/{lang}{rest}")
     } else {
@@ -126,10 +126,19 @@ mod tests {
             "https://opendj.app/docs/es/guide/looping.html#loop-rolls"
         );
         assert_eq!(es("https://opendj.app/docs"), "https://opendj.app/docs/es");
+        assert_eq!(
+            es("https://opendj.app/docs/"),
+            "https://opendj.app/docs/es/"
+        );
+        assert_eq!(
+            es("https://opendj.app/docs/essentials"),
+            "https://opendj.app/docs/es/essentials"
+        );
         // Already there, another site, or a page that only sounds like it.
         for url in [
             "https://opendj.app/docs/es/guide/decks.html",
             "https://opendj.app/docs/es",
+            "https://opendj.app/docs/es?from=app",
             "https://opendj.app/docsets",
             "https://opendj.app/#download",
             "https://example.org/docs/guide",

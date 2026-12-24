@@ -5175,8 +5175,6 @@ msgid "Tile"
 msgstr "Mosaico"
 
 #: crates/app/ui/skins.slint
-#: crates/app/ui/wave_height.slint
-#: crates/app/src/prefs/pages.rs
 msgid "Center"
 msgstr "Centrar"
 
@@ -5886,6 +5884,12 @@ msgstr "Dividido"
 #: crates/app/ui/wave_height.slint
 msgid "NEEDLE"
 msgstr "AGUJA"
+
+#: crates/app/ui/wave_height.slint
+#: crates/app/src/prefs/pages.rs
+msgctxt "needle"
+msgid "Center"
+msgstr "Centro"
 
 #: crates/app/ui/wave_height.slint
 #: crates/app/src/prefs/pages.rs

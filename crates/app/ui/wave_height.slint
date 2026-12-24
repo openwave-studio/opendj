@@ -368,7 +368,7 @@ export component WaveHeightList inherits VerticalLayout {
     WaveRow {
         title: @tr("NEEDLE");
         WaveSegments {
-            choices: [@tr("Center"), @tr("Left")];
+            choices: [@tr("needle" => "Center"), @tr("Left")];
             chosen: WaveLook.needle < 0.5 ? 1 : 0;
             picked(i) => {
                 WaveLook.pick-needle-left(i == 1);

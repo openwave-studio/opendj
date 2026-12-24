@@ -744,7 +744,10 @@ impl Prefs {
                             )
                         },
                         PrefItem {
-                            choices: strings(&[tr!("Center"), tr!("Left")]),
+                            choices: strings(&[
+                                opendj_i18n::tr_in!("needle", "Center"),
+                                tr!("Left"),
+                            ]),
                             chosen: wl::needle_left() as i32,
                             ..item(
                                 wl::NEEDLE_KEY,
