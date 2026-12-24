@@ -6,6 +6,8 @@ use super::*;
 
 /// How long an alert stays on screen.
 pub(crate) const ALERT_SECONDS: Duration = Duration::from_secs(8);
+/// How long one the DJ sees often does; see [`opendj_engine::brief_alert`].
+pub(crate) const BRIEF_ALERT_SECONDS: Duration = Duration::from_secs(4);
 
 pub(crate) fn fmt_time(seconds: f64) -> String {
     // Round to tenths first, so 479.96 s reads 8:00.0 rather than 7:60.0.

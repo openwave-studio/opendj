@@ -2401,8 +2401,13 @@ fn run(graphics: Rc<graphics::Choice>) -> Result<(), Box<dyn std::error::Error>>
             }
             // The newest alert shows for a while; a click closes it.
             if let Some(message) = alert_engine.take_alerts().pop() {
+                let stays = if opendj_engine::brief_alert(&message) {
+                    BRIEF_ALERT_SECONDS
+                } else {
+                    ALERT_SECONDS
+                };
                 app.set_alert(message.into());
-                alert_until.set(Some(Instant::now() + ALERT_SECONDS));
+                alert_until.set(Some(Instant::now() + stays));
             } else if let Some((device, target)) = opendj_controllers::browse::take_switches().pop()
             {
                 // A controller switched what its browse knob moves.
