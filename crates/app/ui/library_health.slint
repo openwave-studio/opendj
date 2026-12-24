@@ -878,18 +878,30 @@ export component ReviewCard inherits Rectangle {
                             font-size: 12px;
                         }
                     }
-                    Text {
+                    if !HealthUi.card.marked: Text {
                         text: HealthUi.card.title;
                         color: Theme.text;
                         font-size: 20px;
                         font-weight: 600;
                         overflow: elide;
                     }
-                    Text {
+                    if !HealthUi.card.marked: Text {
                         text: HealthUi.card.artist;
                         color: Theme.text-dim;
                         font-size: 14px;
                         overflow: elide;
+                    }
+                    // Relinking: the words the track shares with the file
+                    // found for it stand out, here and in the fix below.
+                    if HealthUi.card.marked: StyledText {
+                        text: HealthUi.card.title-marked;
+                        default-color: Theme.text;
+                        default-font-size: 20px;
+                    }
+                    if HealthUi.card.marked: StyledText {
+                        text: HealthUi.card.artist-marked;
+                        default-color: Theme.text-dim;
+                        default-font-size: 14px;
                     }
                     Rectangle { height: 6px; }
                     HorizontalLayout {
@@ -900,7 +912,8 @@ export component ReviewCard inherits Rectangle {
                     HorizontalLayout {
                         spacing: 10px;
                         Text { width: 70px; text: @tr("Fix"); color: Theme.text-dim; font-size: 13px; }
-                        Text { horizontal-stretch: 1; text: HealthUi.card.fix; color: Theme.text; font-size: 13px; wrap: word-wrap; }
+                        if !HealthUi.card.marked: Text { horizontal-stretch: 1; text: HealthUi.card.fix; color: Theme.text; font-size: 13px; wrap: word-wrap; }
+                        if HealthUi.card.marked: StyledText { horizontal-stretch: 1; text: HealthUi.card.fix-marked; default-color: Theme.text; default-font-size: 13px; }
                     }
                 }
             }

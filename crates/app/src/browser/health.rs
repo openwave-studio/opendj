@@ -748,15 +748,7 @@ impl Browser {
         let Some(check) = self.listed_check() else {
             return Default::default();
         };
-        let short = |p: &Path| {
-            let parts: Vec<String> = p
-                .components()
-                .rev()
-                .take(2)
-                .map(|c| c.as_os_str().to_string_lossy().into_owned())
-                .collect();
-            parts.into_iter().rev().collect::<Vec<_>>().join("/")
-        };
+        let short = short_path;
         let s = |a: &str, b: &str| (a.to_string(), b.to_string());
         match check {
             Check::Missing if !self.relink_ready() => {
@@ -1942,7 +1934,55 @@ impl Browser {
         };
         let t = &self.library[i];
         let (problem, fix) = self.health_cells(t);
+        // A missing track with a file to relink to: the words its title
+        // and artist share with the file's name are colored on both, so a
+        // glance tells a right match from a wrong one.
+        let file = match self.listed_check() {
+            Some(Check::Missing) if self.relink_ready() => match self.relink_lookup(t) {
+                Lookup::Found(f) => Some(short_path(&f.path)),
+                _ => None,
+            },
+            _ => None,
+        };
+        let marks = file.and_then(|file| {
+            let (before, after) = fix.split_once(file.as_str())?;
+            let shared = relocate::shared_words(&[&t.title, &t.artist], &file);
+            let color = self
+                .app
+                .upgrade()?
+                .global::<crate::Theme>()
+                .get_lilac_text();
+            let color = format!(
+                "#{:02x}{:02x}{:02x}",
+                color.red(),
+                color.green(),
+                color.blue()
+            );
+            (!shared.is_empty()).then(|| {
+                let mark =
+                    |text: &str| marked_markdown(&relocate::mark_words(text, &shared), &color);
+                (
+                    styled(&format!("**{}**", mark(t.title.trim())), &t.title),
+                    styled(&mark(&t.artist), &t.artist),
+                    styled(
+                        &format!(
+                            "{}{}{}",
+                            markdown_plain(before),
+                            mark(&file),
+                            markdown_plain(after)
+                        ),
+                        &fix,
+                    ),
+                )
+            })
+        });
+        let marked = marks.is_some();
+        let (title_marked, artist_marked, fix_marked) = marks.unwrap_or_default();
         ui.set_card(HealthReview {
+            marked,
+            title_marked,
+            artist_marked,
+            fix_marked,
             at: at as i32 + 1,
             of: listed.len() as i32,
             check: self.listed_check().map_or("", |c| c.title()).into(),
@@ -2831,9 +2871,61 @@ impl Browser {
     }
 }
 
+/// A file's folder and name, which is what a fix shows of its path.
+fn short_path(p: &Path) -> String {
+    let parts: Vec<String> = p
+        .components()
+        .rev()
+        .take(2)
+        .map(|c| c.as_os_str().to_string_lossy().into_owned())
+        .collect();
+    parts.into_iter().rev().collect::<Vec<_>>().join("/")
+}
+
+/// `text` as Markdown that shows it letter for letter: file names are full
+/// of `_`, `*` and brackets.
+fn markdown_plain(text: &str) -> String {
+    let mut out = String::with_capacity(text.len() + 8);
+    for c in text.chars() {
+        if c.is_ascii_punctuation() {
+            out.push('\\');
+        }
+        out.push(if c.is_control() { ' ' } else { c });
+    }
+    out
+}
+
+/// Markdown for `runs` (see [`relocate::mark_words`]) with the marked ones
+/// in `color`, a `#rrggbb`.
+fn marked_markdown(runs: &[(String, bool)], color: &str) -> String {
+    runs.iter()
+        .map(|(run, hit)| match hit {
+            true => format!("<font color='{color}'>{}</font>", markdown_plain(run)),
+            false => markdown_plain(run),
+        })
+        .collect()
+}
+
+/// `markdown` as text for the screen; `plain` if it can't be read.
+fn styled(markdown: &str, plain: &str) -> slint::StyledText {
+    slint::StyledText::from_markdown(markdown)
+        .unwrap_or_else(|_| slint::StyledText::from_plain_text(plain))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_file_name_survives_as_markdown_with_its_shared_words_colored() {
+        let file = "Daft_Punk/03 *around* [the] world <live>.mp3";
+        let shared = relocate::shared_words(&["Around the World", "Daft Punk"], file);
+        let markdown = marked_markdown(&relocate::mark_words(file, &shared), "#b69cff");
+        assert!(markdown.contains("<font color='#b69cff'>around</font>"));
+        assert!(markdown.contains("\\*") && markdown.contains("\\_") && markdown.contains("\\<"));
+        assert!(slint::StyledText::from_markdown(&markdown).is_ok());
+        assert!(slint::StyledText::from_markdown(&format!("**{markdown}**")).is_ok());
+    }
 
     #[test]
     fn every_check_has_a_node_and_fixes_fit() {

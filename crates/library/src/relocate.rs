@@ -202,6 +202,51 @@ fn words(s: &str) -> Vec<String> {
         .collect()
 }
 
+/// The words (lower case, two characters or more) that `texts`, a track's
+/// title and artist, share with `file`, the name a relink would point to.
+pub fn shared_words(texts: &[&str], file: &str) -> std::collections::HashSet<String> {
+    let of_file: std::collections::HashSet<String> = words(file).into_iter().collect();
+    texts
+        .iter()
+        .flat_map(|t| words(t))
+        .filter(|w| w.chars().count() >= 2 && of_file.contains(w))
+        .collect()
+}
+
+/// `text` cut into runs, in order, each with whether it is one of the
+/// `shared` words: for showing a track and a file name with the words
+/// they have in common marked.
+pub fn mark_words(text: &str, shared: &std::collections::HashSet<String>) -> Vec<(String, bool)> {
+    let mut runs: Vec<(String, bool)> = Vec::new();
+    let mut word = String::new();
+    let mut push = |run: String, hit: bool| {
+        if run.is_empty() {
+            return;
+        }
+        match runs.last_mut() {
+            Some((last, false)) if !hit => last.push_str(&run),
+            _ => runs.push((run, hit)),
+        }
+    };
+    for c in text.chars().chain(std::iter::once(' ')) {
+        if c.is_alphanumeric() {
+            word.push(c);
+            continue;
+        }
+        let hit = shared.contains(&word.to_lowercase());
+        push(std::mem::take(&mut word), hit);
+        push(c.to_string(), false);
+    }
+    // The space that ended the last word.
+    if let Some((last, false)) = runs.last_mut() {
+        last.pop();
+        if last.is_empty() {
+            runs.pop();
+        }
+    }
+    runs
+}
+
 /// A file's name with what changes when a file is copied, renamed or
 /// converted left out: case, punctuation, the extension, a leading track
 /// number and a trailing `(1)` or `copy`.
@@ -250,6 +295,34 @@ fn tags_key(artist: &str, title: &str) -> Option<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn words_a_track_and_a_file_name_share_are_marked() {
+        let file = "Daft Punk/03 - around_the_world (Radio Edit).mp3";
+        let shared = shared_words(&["Around the World", "Daft Punk"], file);
+        let marked = |text: &str| {
+            mark_words(text, &shared)
+                .into_iter()
+                .map(|(run, hit)| if hit { format!("[{run}]") } else { run })
+                .collect::<String>()
+        };
+        assert_eq!(
+            marked(file),
+            "[Daft] [Punk]/03 - [around]_[the]_[world] (Radio Edit).mp3"
+        );
+        assert_eq!(marked("Around the World"), "[Around] [the] [World]");
+        // A word only one side has, and one-letter words, stay plain.
+        let shared = shared_words(&["A Day in the Life"], "a night in paris.flac");
+        assert_eq!(
+            mark_words("A Day in the Life", &shared),
+            vec![
+                ("A Day ".to_string(), false),
+                ("in".to_string(), true),
+                (" the Life".to_string(), false)
+            ]
+        );
+        assert!(mark_words("", &shared).is_empty());
+    }
 
     fn p(s: &str) -> PathBuf {
         PathBuf::from(s)

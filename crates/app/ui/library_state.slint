@@ -818,6 +818,12 @@ export struct HealthReview {
     artist: string,
     problem: string,
     fix: string,
+    // A missing track with a file to relink to: title, artist and fix
+    // again, with the words the track and the file's name share colored.
+    marked: bool,
+    title-marked: styled-text,
+    artist-marked: styled-text,
+    fix-marked: styled-text,
     // What Return does, or "" when the check has no fix for one track.
     action: string,
     // Every listed track was seen; `next` names the area after, if any.
