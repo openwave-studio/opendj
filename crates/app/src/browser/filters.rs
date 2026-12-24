@@ -1946,15 +1946,17 @@ mod tests {
                 .map(|(id, c)| (id, c.label, c.count))
                 .collect()
         };
-        // "up" starts a tag; "ambient" is a genre on two tracks.
+        // "up" starts a tag; "ambient" is a genre on two tracks, and the
+        // main genre of both.
         assert_eq!(found(&f, "up"), [("tag1".into(), "uplifting".into(), 2)]);
-        assert_eq!(found(&f, "AMBI"), [("genre".into(), "Ambient".into(), 2)]);
+        let ambient = |id: &str| (id.to_string(), "Ambient".to_string(), 2);
+        assert_eq!(found(&f, "AMBI"), [ambient("genre"), ambient("family")]);
         // One letter is too little to suggest anything.
         assert!(found(&f, "a").is_empty());
         // A value already on the bar isn't offered again.
         let pick = suggestions(&fields, &tracks, &f, &no_crates(), "ambi", true).remove(0);
         f.toggle(&pick.0, &pick.1);
-        assert!(found(&f, "ambi").is_empty());
+        assert_eq!(found(&f, "ambi"), [ambient("family")]);
     }
 
     #[test]
