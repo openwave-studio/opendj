@@ -533,7 +533,10 @@ export component ControlButton inherits Rectangle {
     callback right-clicked();
     property <int> shift-index: shift-key == "" ? -1 : Controls.resolve(group, shift-key);
     property <bool> shift-held;
-    property <color> label-color: pill ? (lit ? Theme.on-selection : touch.has-hover ? Theme.text : Theme.text-dim)
+    // On a skin's lit face (its -on file, a selection-coloured fill by
+    // convention): white on a dark selection, near-black on a light one.
+    property <color> label-color: skinned && lit ? (Theme.selection.to-hsv().value < 0.7 ? Theme.n-ffffff : Theme.f-000000.with-alpha(0.82))
+        : pill ? (lit ? Theme.on-selection : touch.has-hover ? Theme.text : Theme.text-dim)
         : lit ? (fill-when-lit ? Theme.f-ffffff : root.tint) : Theme.text;
     property <int> index: Controls.resolve(group, key);
     property <int> light-index: Controls.resolve(group, light-key);

@@ -330,6 +330,11 @@ The library and waveform frames are drawn over their panel, so leave
 their middle empty: rows and waves keep their own solid fill. Name
 colours with `var(--token)` as for control faces so frames follow every
 scheme. Leave a file out and that panel or button keeps openDJ's look.
+A card's rows share one frame, each showing its part, so keep the
+middle of `frames/card.svg` one flat colour. A lit button shows its `-on`
+face with white or near-black text (whichever reads on your `selection`
+colour), so give `-on` a `var(--selection)` fill; the deck's own colour
+on lit buttons (CUE, SYNC) gives way to the face for now.
 Circuit's chamfered panels and buttons are an example.
 
 ### Background and logo

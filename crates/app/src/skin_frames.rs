@@ -79,13 +79,28 @@ pub fn draw(art: &Art, scale: u32) -> Option<SkinArt> {
         let c = px.demultiply();
         *out = Rgba8Pixel::new(c.red(), c.green(), c.blue(), c.alpha());
     }
-    let edge = |e: f32, most: u32| ((e * s).round() as i32).clamp(0, most as i32);
+    // Edges in pixels, leaving the middle at least one pixel each way
+    // after rounding.
+    let edges = |a: f32, b: f32, most: u32| {
+        let px = |e: f32| (e * s).round().max(0.0) as i32;
+        let (mut a, mut b) = (px(a), px(b));
+        while a + b >= most as i32 && a + b > 0 {
+            if a >= b {
+                a -= 1;
+            } else {
+                b -= 1;
+            }
+        }
+        (a, b)
+    };
+    let (top, bottom) = edges(art.slice[0], art.slice[2], h);
+    let (right, left) = edges(art.slice[1], art.slice[3], w);
     Some(SkinArt {
         art: slint::Image::from_rgba8(buffer),
-        top: edge(art.slice[0], h),
-        right: edge(art.slice[1], w),
-        bottom: edge(art.slice[2], h),
-        left: edge(art.slice[3], w),
+        top,
+        right,
+        bottom,
+        left,
         scale: s,
     })
 }
@@ -104,9 +119,33 @@ pub fn set(
     let frames = filled(frames, colors, accent);
     let buttons = filled(buttons, colors, accent);
     let same = LAST.with_borrow(|l| l.0 == frames && l.1 == buttons && l.2 == scale);
-    if same {
-        return;
+    if !same {
+        apply(app, frames, buttons, scale);
     }
+}
+
+/// After the window's scale changed (another screen, or the interface
+/// scale): draws the art again when it needs more or fewer pixels.
+pub fn scale_changed(app: &AppWindow) {
+    let weak = app.as_weak();
+    // After the interface scale has gone back on top of the screen's.
+    slint::Timer::single_shot(std::time::Duration::ZERO, move || {
+        let Some(app) = weak.upgrade() else {
+            return;
+        };
+        let scale = draw_scale(app.window().scale_factor());
+        let redraw = LAST.with_borrow(|l| {
+            (l.2 != scale && !(l.0.is_empty() && l.1.is_empty()))
+                .then(|| (l.0.clone(), l.1.clone()))
+        });
+        if let Some((frames, buttons)) = redraw {
+            apply(&app, frames, buttons, scale);
+        }
+    });
+}
+
+/// Draws filled-in art at `scale` and puts it on the window.
+fn apply(app: &AppWindow, frames: Vec<Art>, buttons: Vec<Art>, scale: u32) {
     let pick = |list: &[Art], name: &str| -> Option<SkinArt> {
         list.iter()
             .find(|a| a.name == name)
@@ -166,6 +205,21 @@ mod tests {
         let mid = px.as_slice()[(30 * 80 + 40) as usize];
         assert_eq!((mid.r, mid.a), (255, 255));
         assert_eq!(px.as_slice()[0].a, 0);
+    }
+
+    #[test]
+    fn rounding_leaves_a_middle() {
+        let art = Art {
+            name: "button".into(),
+            bytes: br#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"/>"#.to_vec(),
+            size: (10.0, 10.0),
+            slice: [4.75; 4],
+        };
+        let a = draw(&art, 2).unwrap();
+        assert!(a.left + a.right < 20 && a.top + a.bottom < 20);
+        assert_eq!(draw_scale(1.0), 2);
+        assert_eq!(draw_scale(2.0), 2);
+        assert_eq!(draw_scale(2.5), 3);
     }
 
     #[test]

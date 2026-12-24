@@ -1,6 +1,6 @@
 // Small pieces shared across the deck: menu rows and backgrounds, the
 // Groove-style buttons, PLAY, section rules, note steppers and pad tabs.
-import { ButtonFaces, FaceArt } from "frames.slint";
+import { ButtonFaces, ButtonFace, FaceArt } from "frames.slint";
 import { Theme } from "theme.slint";
 import { Controls } from "controls.slint";
 import { TourMark } from "tourmark.slint";
@@ -192,18 +192,22 @@ export component PlayButton inherits Rectangle {
     in property <bool> flat: false;
     border-radius: flat ? 0px : radius;
     property <bool> outlined: playing || blink;
-    // A skin's play face, lit while playing or blinking.
-    property <bool> skinned: !flat && ButtonFaces.play.plain.art.width > 0;
+    // A skin's play face (else its plain button face, so PLAY matches
+    // CUE), lit while playing or blinking.
+    property <ButtonFace> face: ButtonFaces.play.plain.art.width > 0 ? ButtonFaces.play : ButtonFaces.button;
+    property <bool> skinned: !flat && face.plain.art.width > 0;
     border-width: flat || skinned ? 0px : outlined ? 2px : 1px;
     border-color: outlined ? Theme.play-lit : Theme.border;
     background: skinned ? transparent : touch.pressed ? Theme.control-pressed
         : flat ? Theme.play-lit.with-alpha(outlined ? 0.24 : 0.08) : Theme.control;
-    if skinned: FaceArt { width: parent.width; height: parent.height; face: ButtonFaces.play; on: root.outlined; hover: touch.has-hover; pressed: touch.pressed; }
+    if skinned: FaceArt { width: parent.width; height: parent.height; face: root.face; on: root.outlined; hover: touch.has-hover; pressed: touch.pressed; }
     Image {
         width: 16px;
         height: 18px;
         source: Icons.deck-play;
-        colorize: playing || flat ? Theme.play-lit : Theme.text;
+        // On a skin's lit face: white on a dark selection, near-black on a light one.
+        colorize: skinned && outlined ? (Theme.selection.to-hsv().value < 0.7 ? Theme.n-ffffff : Theme.f-000000.with-alpha(0.82))
+            : playing || flat ? Theme.play-lit : Theme.text;
     }
     // Shift-click is censor, as SHIFT+PLAY on the DDJ-FLX4: the deck plays
     // backwards while held, then carries on as if it hadn't.

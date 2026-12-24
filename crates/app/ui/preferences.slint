@@ -1005,10 +1005,11 @@ export component PrefRow inherits Rectangle {
             height: parent.height + (card-first ? 0px : parent.spare) + (card-last ? 0px : parent.spare);
         }
     }
-    border-top-left-radius: card-first ? Theme.corner(10px) : 0px;
-    border-top-right-radius: card-first ? Theme.corner(10px) : 0px;
-    border-bottom-left-radius: card-last ? Theme.corner(10px) : 0px;
-    border-bottom-right-radius: card-last ? Theme.corner(10px) : 0px;
+    // The frame draws its own corners.
+    border-top-left-radius: card-first && !framed ? Theme.corner(10px) : 0px;
+    border-top-right-radius: card-first && !framed ? Theme.corner(10px) : 0px;
+    border-bottom-left-radius: card-last && !framed ? Theme.corner(10px) : 0px;
+    border-bottom-right-radius: card-last && !framed ? Theme.corner(10px) : 0px;
     // A source with settings opens and closes with a click on its row;
     // its switch, drawn over this, still works.
     if item.kind == 17 && item.action != "": TouchArea {

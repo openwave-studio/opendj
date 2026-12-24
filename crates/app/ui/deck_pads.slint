@@ -81,7 +81,7 @@ component PadFace inherits Rectangle {
         text: root.empty ? "" : root.text;
         // On a bar: white on a dark colour, dark on a light one (as the
         // Stems bar's buttons).
-        color: root.solid ? (root.tint.to-hsv().value < 0.7 ? Theme.n-ffffff : Theme.f-000000.with-alpha(0.82)) : root.off ? Theme.text-dim.with-alpha(0.5) : root.lit || root.hover ? Theme.text : Theme.pad-text;
+        color: root.solid ? (root.tint.to-hsv().value < 0.7 ? Theme.n-ffffff : Theme.f-000000.with-alpha(0.82)) : root.off ? Theme.text-dim.with-alpha(0.5) : root.skinned && root.lit ? (Theme.selection.to-hsv().value < 0.7 ? Theme.n-ffffff : Theme.f-000000.with-alpha(0.82)) : root.lit || root.hover ? Theme.text : Theme.pad-text;
         font-size: root.narrow ? 11px : 12px;
         font-weight: root.lit ? 600 : 500;
         horizontal-alignment: center;
