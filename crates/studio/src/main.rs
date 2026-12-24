@@ -529,6 +529,9 @@ fn run_ui(opened: Opened) -> Result<(), slint::PlatformError> {
         format!("{note} · {} reverb rooms or samples not found", rooms.len())
     };
     let (mut studio, remote) = Studio::new(&set, rate, tempo);
+    // Tracks wait for the one with the most latency. Exports and openDJ's
+    // Session deck don't yet.
+    studio.engine.compensate = true;
     let mut link_clock = link::LinkClock::new(tempo, rate);
     let link = link_clock.handle();
     link_clock.set_latency(chosen.buffer as f64 / rate);

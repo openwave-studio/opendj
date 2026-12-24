@@ -485,6 +485,10 @@ pub struct Monitor {
     surface_main_peaks: [AtomicU32; 2],
     /// Time spent rendering over the block's length, smoothed.
     load: AtomicU32,
+    /// Each track's own latency, in frames, and the most of any track:
+    /// what every track is heard late by under delay compensation.
+    latency: [AtomicU32; MAX_TRACKS],
+    largest: AtomicU32,
 }
 
 /// A peak, starting a new one.
@@ -509,7 +513,22 @@ impl Monitor {
             surface_peaks: std::array::from_fn(|_| [AtomicU32::new(0), AtomicU32::new(0)]),
             surface_main_peaks: [AtomicU32::new(0), AtomicU32::new(0)],
             load: AtomicU32::new(0),
+            latency: std::array::from_fn(|_| AtomicU32::new(0)),
+            largest: AtomicU32::new(0),
         }
+    }
+
+    /// Frames track `track`'s own devices and plug-ins delay it by.
+    pub fn latency(&self, track: usize) -> usize {
+        self.latency
+            .get(track)
+            .map_or(0, |l| l.load(Ordering::Relaxed) as usize)
+    }
+
+    /// Frames everything is heard late by: the most latency of any track
+    /// (0 with delay compensation off).
+    pub fn compensated(&self) -> usize {
+        self.largest.load(Ordering::Relaxed) as usize
     }
 
     pub fn beat(&self) -> f64 {
@@ -759,6 +778,8 @@ struct Column {
     /// Heard in the headphones: its sound before its fader and mute goes
     /// to the cue lane.
     cue: bool,
+    /// Its wait for the track with the most latency (delay compensation).
+    align: crate::align::Align,
 }
 
 /// Lanes a track can play into instead of the main mix: one per openDJ
@@ -830,6 +851,7 @@ fn column(i: usize, t: &Track, audible: bool, rate: f64) -> Column {
         deck_to: None,
         deck_mix: 0.0,
         cue: false,
+        align: crate::align::Align::new(rate),
         rng: 0x9E37_79B9 ^ (i as u32 + 1).wrapping_mul(0x85EB_CA6B),
         instrument: match t.sound {
             // A set's Drum Rack plays its own samples when they loaded.
@@ -880,6 +902,37 @@ fn moved(d: usize, from: usize, to: usize) -> usize {
 }
 
 impl Column {
+    /// Frames its chain delays its sound by: its devices and plug-ins
+    /// that are on. One that reports more than a track can wait for
+    /// counts as none: it is left uncompensated.
+    fn latency(&self) -> usize {
+        let frames: usize = self
+            .slots
+            .iter()
+            .filter(|s| s.on)
+            .map(|s| match &s.kind {
+                SlotKind::Builtin(d) => d.latency(),
+                SlotKind::Plugin(c) => c.latency() as usize,
+            })
+            .sum();
+        if frames > crate::align::LIMIT {
+            0
+        } else {
+            frames
+        }
+    }
+
+    /// Whether it is played live (Monitor In, or armed on Auto): it then
+    /// skips its wait, as playing through someone else's lookahead is
+    /// worse than being early against it.
+    fn live(&self) -> bool {
+        match self.routing.monitor {
+            Monitoring::In => true,
+            Monitoring::Auto => self.routing.armed,
+            Monitoring::Off => false,
+        }
+    }
+
     /// Puts a device in the chain at `at` (the places after it already
     /// moved along); hands it back when the track is full.
     // Boxed as they arrive, so taking one in never frees on this thread.
@@ -1029,6 +1082,12 @@ const MAX_LIVE: usize = 64;
 const MASTER: f32 = 0.7;
 
 pub struct Engine {
+    /// Delay compensation: every track waits for the one with the most
+    /// latency. Off (as an engine starts), tracks play as their chains
+    /// leave them.
+    pub compensate: bool,
+    /// The metronome is a source like any track: it waits the full delay.
+    click_align: crate::align::Align,
     program: Box<Program>,
     /// Boxed, so a track added while playing moves in without a copy and
     /// the audio thread never allocates or frees one.
@@ -1205,6 +1264,8 @@ impl Engine {
             fade_out: 0,
             fade_in: 0,
             log: None,
+            compensate: false,
+            click_align: crate::align::Align::new(rate),
             metronome: false,
             click: Click::default(),
             budget: 0.75,
@@ -1917,6 +1978,15 @@ impl Engine {
                 b[..frames].fill([0.0; 2]);
             }
         }
+        // Every track is heard as late as the one with the most latency.
+        let largest = if self.compensate {
+            self.columns.iter().map(|c| c.latency()).max().unwrap_or(0)
+        } else {
+            0
+        };
+        self.monitor
+            .largest
+            .store(largest as u32, Ordering::Relaxed);
         for t in 0..self.columns.len() {
             let routing = self.columns[t].routing;
             // Notes going out over MIDI leave the track's own sound quiet,
@@ -2087,6 +2157,17 @@ impl Engine {
             self.listen(t, frames);
             self.run_plugins(t, frames, transport, deadline);
             self.fade_for_edit(t, frames);
+            {
+                let c = &mut self.columns[t];
+                let own = c.latency();
+                self.monitor.latency[t].store(own as u32, Ordering::Relaxed);
+                let wait = if c.live() {
+                    0
+                } else {
+                    largest.saturating_sub(own)
+                };
+                c.align.process(&mut self.scratch[..frames], wait);
+            }
             let (gain_was, gain) = (self.columns[t].gain_was, self.columns[t].gain);
             self.columns[t].gain_was = gain;
             let glide = (gain - gain_was) / frames.max(1) as f32;
@@ -2211,12 +2292,24 @@ impl Engine {
                 self.monitor.return_peaks[bus].fetch_max(peak.to_bits(), Ordering::Relaxed);
             }
         }
-        if self.metronome && self.playing && end > start {
-            self.metronome_clicks(start, beats_per_frame, out);
-        } else {
-            for o in out.iter_mut() {
-                self.click.add(o);
+        {
+            // The tracks are done with the scratch buffer.
+            let mut scratch = std::mem::take(&mut self.scratch);
+            let click = &mut scratch[..frames];
+            click.fill([0.0; 2]);
+            if self.metronome && self.playing && end > start {
+                self.metronome_clicks(start, beats_per_frame, click);
+            } else {
+                for o in click.iter_mut() {
+                    self.click.add(o);
+                }
             }
+            self.click_align.process(click, largest);
+            for (o, c) in out.iter_mut().zip(click.iter()) {
+                o[0] += c[0];
+                o[1] += c[1];
+            }
+            self.scratch = scratch;
         }
         // Chain edits land between blocks, while their tracks are silent.
         self.fade_in = self.fade_out;
@@ -4488,6 +4581,82 @@ mod tests {
             .ok();
         run(&mut s, 1);
         assert_eq!(chain(&s, 1), [(0, true), (1, false)]);
+    }
+
+    /// Two tracks play the same notes; one has a Limiter, whose lookahead
+    /// makes it late. With delay compensation the mix is the same as when
+    /// both have one (both as late as each other); without, it isn't.
+    #[test]
+    fn a_track_waits_for_a_limiters_lookahead() {
+        let limiter = || {
+            builtin(
+                "Limiter",
+                true,
+                crate::devices::Settings::Limiter(crate::limiter::LimiterSettings {
+                    // Never limiting: only its lookahead is heard.
+                    ceiling_db: 24.0,
+                    lookahead: 2,
+                    ..Default::default()
+                }),
+            )
+        };
+        let play = |limited: [bool; 2], compensate: bool| {
+            let mut set = one_note_set();
+            set[1] = set[0].clone();
+            for (t, on) in limited.into_iter().enumerate() {
+                if on {
+                    set[t].devices = vec![limiter()];
+                }
+            }
+            let (mut s, mut r) = Studio::new(&set, RATE, 120.0);
+            s.engine.compensate = compensate;
+            for track in 0..2 {
+                r.commands.push(Command::Launch { track, scene: 0 }).ok();
+            }
+            let mut all = Vec::new();
+            let mut out = vec![[0.0; 2]; BLOCK];
+            for _ in 0..200 {
+                s.process(&mut out);
+                all.extend_from_slice(&out);
+            }
+            let late = s.engine.monitor.compensated();
+            (all, late, s.engine.monitor.latency(1))
+        };
+        let apart = |a: &[[f32; 2]], b: &[[f32; 2]]| {
+            a.iter()
+                .zip(b)
+                .map(|(x, y)| (x[0] - y[0]).abs().max((x[1] - y[1]).abs()))
+                .fold(0.0f32, f32::max)
+        };
+        let (both, _, _) = play([true, true], true);
+        let (one, late, own) = play([false, true], true);
+        let (loose, none, _) = play([false, true], false);
+        assert!(both.iter().any(|f| f[0].abs() > 0.01), "it plays");
+        assert_eq!(late, 287, "6 ms of lookahead at 48 kHz");
+        assert_eq!((own, none), (287, 0));
+        assert!(apart(&both, &one) < 1e-5, "{}", apart(&both, &one));
+        assert!(apart(&both, &loose) > 0.01, "{}", apart(&both, &loose));
+    }
+
+    /// A track played live skips its wait.
+    #[test]
+    fn a_monitored_track_does_not_wait() {
+        let mut set = one_note_set();
+        set[1].devices = vec![builtin(
+            "Limiter",
+            true,
+            crate::devices::Settings::Limiter(Default::default()),
+        )];
+        set[0].io.monitor = Monitoring::In;
+        let (mut s, _r) = Studio::new(&set, RATE, 120.0);
+        s.engine.compensate = true;
+        run(&mut s, 4);
+        assert!(s.engine.monitor.compensated() > 0);
+        assert_eq!(s.engine.columns[0].align.delay(), 0);
+        assert_eq!(
+            s.engine.columns[2].align.delay(),
+            s.engine.monitor.compensated()
+        );
     }
 
     /// Moving a device fades its track out and back in around the change,

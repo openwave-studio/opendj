@@ -136,6 +136,14 @@ pub struct Connection {
     midi_out: Vec<Midi>,
 }
 
+impl Connection {
+    /// The plug-in's latency now, in frames (see [`Helper::latency`]).
+    /// Wait-free, for the audio thread.
+    pub fn latency(&self) -> u32 {
+        self.shm.header().latency.load(Ordering::Acquire)
+    }
+}
+
 /// What the audio thread last saw, for the control thread to act on.
 #[derive(Default)]
 struct Health {

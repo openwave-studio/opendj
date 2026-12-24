@@ -22,7 +22,7 @@
 - **Live monitoring:** a track with Monitor In, or armed with Auto, skips its alignment delay, and so do its sends, as playing through 20 ms of someone else's limiter is worse than being early against it.
 - **Changes while playing:** a latency change crossfades between the old and new delay over 10 ms; no clicks, checked by the device kit's click test.
 - **Clock:** the metronome is a source like any track and gets the full delay. MIDI clock out, Push lights, the playhead and the Link phase Studio reports are moved `largest` frames late to match what is heard. Export, freeze and `--render` drop the leading `largest` frames.
-- **Limit:** 2^18 frames (about 5.5 s at 48 kHz) per track; a plug-in that reports more is left uncompensated and marked in its device bar.
+- **Limit:** 2^18 frames (about 5.5 s at 48 kHz) per track; a plug-in that reports more is left uncompensated and marked in its device bar. The first step ships a fixed line of 2^14 frames (341 ms) per track, made with the track; a chain that reports more is left uncompensated until step 2.12 hands longer lines over on chain changes.
 - **Session deck:** the Session renders one buffer ahead of openDJ's master. Rendering further ahead would mean predicting scratches and tempo moves, and would jump when a device is added live. So in openDJ the Session's tracks are aligned with each other, and its total latency against the decks is a separate step (2.9) that first compares two options: leave it and show the figure, or delay the decks' monitor path. No behaviour changes on the Session deck before that.
 - **Cost target:** under 0.05% of a core per compensated track at 48 kHz, 256 frames, no allocation in `process`.
 
