@@ -4397,3 +4397,31 @@ fn apc_mini_mk2_faders_and_grid() {
     assert_eq!(get(&reg, "[Instrument1]", "seq"), 1.0);
     assert_eq!(c.errors(), Vec::<String>::new());
 }
+
+#[test]
+fn ddj_flx4_shift_pads_7_and_8_step_the_beat_jump_sizes() {
+    let (reg, mut c) = load("Pioneer-DDJ-FLX4.opendj-mapping");
+    let press = |c: &mut Controller, status: u8, note: u8| {
+        c.receive(&[status, note, 0x7F]);
+        c.receive(&[status, note, 0x00]);
+    };
+    // Pad 1 jumps 4 beats until the sizes are stepped.
+    press(&mut c, 0x97, 0x20);
+    assert_eq!(get(&reg, "[Channel1]", "beatjump_size"), 4.0);
+    // SHIFT + pad 7 halves every pad, and stops at 1/2 beat.
+    for _ in 0..5 {
+        press(&mut c, 0x98, 0x26);
+    }
+    assert_eq!(get(&reg, "[Channel1]", "beatjump_step"), -3.0);
+    press(&mut c, 0x97, 0x20);
+    assert_eq!(get(&reg, "[Channel1]", "beatjump_size"), 0.5);
+    // SHIFT + pad 8 doubles them, and stops at 8 beats on pad 1.
+    for _ in 0..6 {
+        press(&mut c, 0x98, 0x27);
+    }
+    assert_eq!(get(&reg, "[Channel1]", "beatjump_step"), 1.0);
+    press(&mut c, 0x97, 0x20);
+    assert_eq!(get(&reg, "[Channel1]", "beatjump_size"), 8.0);
+    // The other deck keeps its own sizes.
+    assert_eq!(get(&reg, "[Channel2]", "beatjump_step"), 0.0);
+}

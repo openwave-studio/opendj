@@ -397,6 +397,7 @@ fn deck_function(key: &str, target: &str) -> Function {
         "pad_panel" => ("Pads", "Pad mode"),
         "pad_tab" => ("Pads", "Pad tab"),
         "hotcue_page" => ("Pads", "Hot cue bank"),
+        "beatjump_step" => ("Pads", "Beat jump pad sizes"),
         "sampler_page" => ("Pads", "Sampler bank"),
         "slicer_enabled" => ("Pads", "Slicer on"),
         "slicer_loop" => ("Pads", "Slicer loop"),

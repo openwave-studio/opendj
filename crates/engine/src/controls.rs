@@ -397,6 +397,16 @@ impl DeckControls {
         // Which bank of hot cues the deck's HOT CUES pads show and play: 0
         // hot cues 1-8, 1 hot cues 9-16.
         reg.create(g, "hotcue_page", 0.0, 0.0, 1.0, Behavior::Free);
+        // Which sizes the deck's BEAT JUMP pads jump, on screen and on a
+        // controller: see [`BEATJUMP_STEPS`].
+        reg.create(
+            g,
+            "beatjump_step",
+            0.0,
+            *BEATJUMP_STEPS.start() as f64,
+            *BEATJUMP_STEPS.end() as f64,
+            Behavior::Free,
+        );
         alias(reg, g, "pitch_adjust", g, "pitch");
         // Mixxx's old name for reloop_toggle, which many mappings still use.
         alias(reg, g, "reloop_exit", g, "reloop_toggle");
@@ -671,7 +681,11 @@ pub const BEATLOOP_SIZES: [f64; 11] = [
 /// The top row climbs from the cue's own key, the bottom row goes below it.
 pub const KEYBOARD_SEMITONES: [f64; 8] = [0.0, 1.0, 2.0, 3.0, -4.0, -3.0, -2.0, -1.0];
 /// Beat jump sizes with their own buttons (Mixxx `beatjump_N_forward` / `_backward`).
-pub const BEATJUMP_SIZES: [f64; 6] = [1.0, 2.0, 4.0, 8.0, 16.0, 32.0];
+pub const BEATJUMP_SIZES: [f64; 8] = [0.5, 1.0, 2.0, 4.0, 8.0, 16.0, 32.0, 64.0];
+/// How far the Beat Jump pads' sizes step down and up (`beatjump_step`):
+/// each step halves or doubles all of them. At 0 they jump 4, 8, 16 and 32
+/// beats; at the lowest ½ to 4, at the highest 8 to 64.
+pub const BEATJUMP_STEPS: std::ops::RangeInclusive<i32> = -3..=1;
 
 /// Formats a beat count the way Mixxx control names do: `0.5`, `1`, `16`.
 pub fn size_name(size: f64) -> String {
