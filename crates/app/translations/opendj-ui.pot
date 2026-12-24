@@ -8,8 +8,4271 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 
+#: crates/app/ui/accent.slint
+msgid "Pick a color"
+msgstr ""
+
+#: crates/app/ui/accent.slint
+#: crates/app/ui/deck_fx.slint
+#: crates/app/ui/deck_tempo.slint
+#: crates/app/ui/fourdeck.slint
+#: crates/app/ui/grid_editor.slint
+#: crates/app/ui/instruments.slint
+#: crates/app/ui/skins.slint
+#: crates/app/ui/toppanels.slint
+#: crates/app/ui/wave_view.slint
+msgid "Reset"
+msgstr ""
+
+#: crates/app/ui/checklist.slint
+msgid "Checklist"
+msgstr ""
+
+#: crates/app/ui/checklist.slint
+msgid "No track on the deck"
+msgstr ""
+
+#: crates/app/ui/checklist.slint
+msgid "YOUR SCORE · doesn't count towards ready"
+msgstr ""
+
+#: crates/app/ui/checklist.slint
+msgid "Edit checklist lines…"
+msgstr ""
+
+#: crates/app/ui/compact.slint
+#: crates/app/ui/deck_header.slint
+msgid "Empty deck"
+msgstr ""
+
+#: crates/app/ui/compact.slint
+#: crates/app/ui/deck_header.slint
+msgid "Drop a track here"
+msgstr ""
+
+#: crates/app/ui/controller_audio.slint
+msgid "Not Now"
+msgstr ""
+
+#: crates/app/ui/controller_audio.slint
+msgid "Use It"
+msgstr ""
+
+#: crates/app/ui/controller_editor.slint
+msgid "script"
+msgstr ""
+
+#: crates/app/ui/controller_editor.slint
+msgid "changed"
+msgstr ""
+
+#: crates/app/ui/controller_editor.slint
+msgid "not working"
+msgstr ""
+
+#: crates/app/ui/controller_editor.slint
+msgid "Does nothing"
+msgstr ""
+
+#: crates/app/ui/controller_editor.slint
+msgid "Back to original"
+msgstr ""
+
+#: crates/app/ui/controller_editor.slint
+msgid "Does"
+msgstr ""
+
+#: crates/app/ui/controller_editor.slint
+msgid "Press Enter to use it. For example: var 'shift' ? sync : play_pause, or deck 1 loop 4 & deck 2 loop 4."
+msgstr ""
+
+#: crates/app/ui/controller_editor.slint
+msgid "Acts on"
+msgstr ""
+
+#: crates/app/ui/controller_editor.slint
+msgid "Variable"
+msgstr ""
+
+#: crates/app/ui/controller_editor.slint
+msgid "On while this button is held. Give other rows Only when {} to make them work with it."
+msgstr ""
+
+#: crates/app/ui/controller_editor.slint
+msgid "Each press turns it on or off. Give other rows Only when {} to make them work in that mode."
+msgstr ""
+
+#: crates/app/ui/controller_editor.slint
+msgid "Function"
+msgstr ""
+
+#: crates/app/ui/controller_editor.slint
 #: crates/app/ui/preferences.slint
+msgid "Change…"
+msgstr ""
+
+#: crates/app/ui/controller_editor.slint
+msgid "Change"
+msgstr ""
+
+#: crates/app/ui/controller_editor.slint
+msgid "Only when"
+msgstr ""
+
+#: crates/app/ui/controller_editor.slint
+msgid "Variables that must be on, such as shift or mode=2 & shift, or a condition such as padmode == loops & deck1.playing; empty for always."
+msgstr ""
+
+#: crates/app/ui/controller_editor.slint
+msgid "This mapping has: {}."
+msgstr ""
+
+#: crates/app/ui/controller_editor.slint
+#: crates/app/ui/library_tree.slint
+msgid "Move"
+msgstr ""
+
+#: crates/app/ui/controller_editor.slint
+#: crates/app/ui/library_tree.slint
+#: crates/app/ui/session.slint
+msgid "Copy"
+msgstr ""
+
+#: crates/app/ui/controller_editor.slint
+msgid "Advanced"
+msgstr ""
+
+#: crates/app/ui/controller_editor.slint
+msgid "Long press, tap and double press let one button do more than one thing."
+msgstr ""
+
+#: crates/app/ui/controller_editor.slint
+msgid "Button"
+msgstr ""
+
+#: crates/app/ui/controller_editor.slint
+msgid "Leave it as the function does it unless a button sticks or needs holding."
+msgstr ""
+
+#: crates/app/ui/controller_editor.slint
+msgid "Knob type"
+msgstr ""
+
+#: crates/app/ui/controller_editor.slint
+msgid "Pick an endless type for a knob that turns round and round."
+msgstr ""
+
+#: crates/app/ui/controller_editor.slint
+#: crates/app/ui/deck_pads.slint
+#: crates/app/ui/deck_tempo.slint
+msgid "Range"
+msgstr ""
+
+#: crates/app/ui/controller_editor.slint
+msgid "The part of the control the knob or fader covers: 0% to 100% is all of it."
+msgstr ""
+
+#: crates/app/ui/controller_editor.slint
+msgid "Min"
+msgstr ""
+
+#: crates/app/ui/controller_editor.slint
+msgid "to"
+msgstr ""
+
+#: crates/app/ui/controller_editor.slint
+msgid "Max"
+msgstr ""
+
+#: crates/app/ui/controller_editor.slint
+msgid "Smoothing"
+msgstr ""
+
+#: crates/app/ui/controller_editor.slint
+msgid "Evens out a jittery knob or fader; the ends still go all the way."
+msgstr ""
+
+#: crates/app/ui/controller_editor.slint
+msgid "Speed"
+msgstr ""
+
+#: crates/app/ui/controller_editor.slint
+msgid "How far each click of the encoder moves the control."
+msgstr ""
+
+#: crates/app/ui/controller_editor.slint
+msgid "Invert"
+msgstr ""
+
+#: crates/app/ui/controller_editor.slint
+msgid "Pressed reads as let go, and the other way round."
+msgstr ""
+
+#: crates/app/ui/controller_editor.slint
+msgid "Up is down: for a fader or knob that works the wrong way."
+msgstr ""
+
+#: crates/app/ui/controller_editor.slint
+#: crates/app/ui/mapcolumn.slint
+msgid "Light"
+msgstr ""
+
+#: crates/app/ui/controller_editor.slint
+msgid "Follows"
+msgstr ""
+
+#: crates/app/ui/controller_editor.slint
+msgid "Meter"
+msgstr ""
+
+#: crates/app/ui/controller_editor.slint
+msgid "above"
+msgstr ""
+
+#: crates/app/ui/controller_editor.slint
+#: crates/app/ui/sampler.slint
+msgid "Level"
+msgstr ""
+
+#: crates/app/ui/controller_editor.slint
+msgid "Colour"
+msgstr ""
+
+#: crates/app/ui/controller_editor.slint
+msgid "This light is only on or off."
+msgstr ""
+
+#: crates/app/ui/controller_editor.slint
+msgid "Turn off"
+msgstr ""
+
+#: crates/app/ui/controller_editor.slint
+msgid "Back to mapping"
+msgstr ""
+
+#: crates/app/ui/controller_editor.slint
+#: crates/app/ui/deck_tempo.slint
+#: crates/app/ui/info.slint
+#: crates/app/ui/library_health.slint
+msgid "Apply"
+msgstr ""
+
+#: crates/app/ui/controller_editor.slint
+msgid "Choose a function for {}"
+msgstr ""
+
+#: crates/app/ui/controller_editor.slint
+#: crates/app/ui/deck_fx.slint
+#: crates/app/ui/filters.slint
+#: crates/app/ui/instruments.slint
+#: crates/app/ui/library_health.slint
+#: crates/app/ui/library_side.slint
+#: crates/app/ui/library_side_tabs.slint
+#: crates/app/ui/library_tree.slint
+#: crates/app/ui/preferences.slint
+#: crates/app/ui/quit.slint
+#: crates/app/ui/room_eq.slint
+#: crates/app/ui/session.slint
+#: crates/app/ui/slot_swap.slint
+#: crates/app/ui/usb_export.slint
+msgid "Cancel"
+msgstr ""
+
+#: crates/app/ui/controller_editor.slint
+msgid "Controller Editor"
+msgstr ""
+
+#: crates/app/ui/controller_editor.slint
+#: crates/app/ui/toppanels.slint
+msgid "Controller"
+msgstr ""
+
+#: crates/app/ui/controller_editor.slint
+msgid "Mapping"
+msgstr ""
+
+#: crates/app/ui/controller_editor.slint
+msgid "Kind"
+msgstr ""
+
+#: crates/app/ui/controller_editor.slint
+msgid "USB HID · can't be remapped"
+msgstr ""
+
+#: crates/app/ui/controller_editor.slint
+msgid "Original · a change makes your own copy"
+msgstr ""
+
+#: crates/app/ui/controller_editor.slint
+msgid "Your mapping"
+msgstr ""
+
+#: crates/app/ui/controller_editor.slint
+msgid "MIDI map"
+msgstr ""
+
+#: crates/app/ui/controller_editor.slint
+msgid "by {}"
+msgstr ""
+
+#: crates/app/ui/controller_editor.slint
+msgid "No picture of this controller yet. Its controls are listed by name."
+msgstr ""
+
+#: crates/app/ui/controller_editor.slint
+msgid "Controls"
+msgstr ""
+
+#: crates/app/ui/controller_editor.slint
+msgid "Lights"
+msgstr ""
+
+#: crates/app/ui/controller_editor.slint
+msgid "Options"
+msgstr ""
+
+#: crates/app/ui/controller_editor.slint
+#: crates/app/ui/deck_fx.slint
+#: crates/app/ui/instruments.slint
+#: crates/app/ui/library_health.slint
+#: crates/app/ui/mapcolumn.slint
+#: crates/app/ui/sources.slint
+msgid "All"
+msgstr ""
+
+#: crates/app/ui/controller_editor.slint
+#: crates/app/ui/mapcolumn.slint
+msgid "Control"
+msgstr ""
+
+#: crates/app/ui/controller_editor.slint
+#: crates/app/ui/mapcolumn.slint
+#: crates/app/ui/toppanels.slint
+msgid "Target"
+msgstr ""
+
+#: crates/app/ui/controller_editor.slint
+#: crates/app/ui/mapcolumn.slint
+msgid "Action"
+msgstr ""
+
+#: crates/app/ui/controller_editor.slint
+msgid "This mapping has no settings of its own."
+msgstr ""
+
+#: crates/app/ui/controls.slint
+#: crates/app/ui/four_crossfader.slint
+msgid "Disable crossfader"
+msgstr ""
+
+#: crates/app/ui/controls.slint
+#: crates/app/ui/four_crossfader.slint
+msgid "Enable crossfader"
+msgstr ""
+
+#: crates/app/ui/controls.slint
+msgid "Automix has it: turn Automix off to take over"
+msgstr ""
+
+#: crates/app/ui/controls.slint
+msgid "Pitch to 0%"
+msgstr ""
+
+#: crates/app/ui/controls.slint
+msgid "Quantize cue/loop"
+msgstr ""
+
+#: crates/app/ui/controls.slint
+msgid "Steps in beats; 4 is a bar."
+msgstr ""
+
+#: crates/app/ui/deck.slint
+msgid "Smart Cues"
+msgstr ""
+
+#: crates/app/ui/deck.slint
+#: crates/app/ui/library_menus.slint
+msgid "Save Smart Cues"
+msgstr ""
+
+#: crates/app/ui/deck.slint
+msgid "Fill empty pads"
+msgstr ""
+
+#: crates/app/ui/deck.slint
+msgid "Sort bank {}"
+msgstr ""
+
+#: crates/app/ui/deck.slint
+msgid "Clear bank {}"
+msgstr ""
+
+#: crates/app/ui/deck.slint
+#: crates/app/ui/deck_header.slint
+#: crates/app/ui/deck_titles.slint
+msgid "Unload deck"
+msgstr ""
+
+#: crates/app/ui/deck_fx.slint
+#: crates/app/ui/fxbar.slint
+msgid "Effect"
+msgstr ""
+
+#: crates/app/ui/deck_fx.slint
+#: crates/app/ui/instruments.slint
+msgid "Reset favorites"
+msgstr ""
+
+#: crates/app/ui/deck_fx.slint
+msgid "Plugins"
+msgstr ""
+
+#: crates/app/ui/deck_fx.slint
+msgid "Reset favorites to built-ins?"
+msgstr ""
+
+#: crates/app/ui/deck_fx.slint
+#: crates/app/ui/instruments.slint
+msgid "Favorites"
+msgstr ""
+
+#: crates/app/ui/deck_fx.slint
+msgid "Search effects"
+msgstr ""
+
+#: crates/app/ui/deck_fx.slint
+msgid "No effect matches"
+msgstr ""
+
+#: crates/app/ui/deck_fx.slint
+#: crates/app/ui/fxbar.slint
+msgid "No effect"
+msgstr ""
+
+#: crates/app/ui/deck_groove.slint
+msgid "New track"
+msgstr ""
+
+#: crates/app/ui/deck_groove.slint
+msgid "Vary"
+msgstr ""
+
+#: crates/app/ui/deck_groove.slint
+msgid ""
+"Lets the groove change by itself:\n"
+"weak hits drop out, ghost notes\n"
+"come in, hits waver in loudness."
+msgstr ""
+
+#: crates/app/ui/deck_groove.slint
+msgid "Every unlocked track, on the next bar"
+msgstr ""
+
+#: crates/app/ui/deck_groove.slint
+#: crates/app/ui/deck_looper.slint
+#: crates/app/ui/library_health.slint
+#: crates/app/ui/library_side.slint
+#: crates/app/ui/library_tracks.slint
+#: crates/app/ui/main_bars.slint
+msgid "Undo"
+msgstr ""
+
+#: crates/app/ui/deck_groove.slint
+msgid "Nothing to undo"
+msgstr ""
+
+#: crates/app/ui/deck_groove.slint
+msgid "This track, on the next bar"
+msgstr ""
+
+#: crates/app/ui/deck_groove.slint
+msgid "Lock"
+msgstr ""
+
+#: crates/app/ui/deck_groove.slint
+msgid "Keep this track when the Dice varies the others"
+msgstr ""
+
+#: crates/app/ui/deck_groove.slint
+msgid "{} (locked)"
+msgstr ""
+
+#: crates/app/ui/deck_groove.slint
+msgid "Kick follows the key"
+msgstr ""
+
+#: crates/app/ui/deck_groove.slint
+msgid "Follow the mix"
+msgstr ""
+
+#: crates/app/ui/deck_groove.slint
+msgid "The playing track's tempo, else Link's"
+msgstr ""
+
+#: crates/app/ui/deck_groove.slint
+msgid "Half time"
+msgstr ""
+
+#: crates/app/ui/deck_groove.slint
+msgid "Normal"
+msgstr ""
+
+#: crates/app/ui/deck_groove.slint
+msgid "Double"
+msgstr ""
+
+#: crates/app/ui/deck_groove.slint
+#: crates/app/ui/deck_instrument.slint
+msgid "Swing"
+msgstr ""
+
+#: crates/app/ui/deck_groove.slint
+msgid ""
+"Every second 16th plays late,\n"
+"for a shuffle."
+msgstr ""
+
+#: crates/app/ui/deck_groove.slint
+msgid "Sound"
+msgstr ""
+
+#: crates/app/ui/deck_groove.slint
+msgid "Pitch"
+msgstr ""
+
+#: crates/app/ui/deck_groove.slint
+msgid "Decay"
+msgstr ""
+
+#: crates/app/ui/deck_groove.slint
+msgid "Tone"
+msgstr ""
+
+#: crates/app/ui/deck_groove.slint
+#: crates/app/ui/deck_instrument.slint
+#: crates/app/ui/deck_strips.slint
+msgid "Pan"
+msgstr ""
+
+#: crates/app/ui/deck_groove.slint
+msgid "No fills"
+msgstr ""
+
+#: crates/app/ui/deck_groove.slint
+msgid "Auto 1"
+msgstr ""
+
+#: crates/app/ui/deck_groove.slint
+msgid "Auto 2"
+msgstr ""
+
+#: crates/app/ui/deck_groove.slint
+msgid "Fill"
+msgstr ""
+
+#: crates/app/ui/deck_groove.slint
+msgid "Remix   hold and slide: hats · rolls · swap · all"
+msgstr ""
+
+#: crates/app/ui/deck_groove.slint
+#: crates/app/ui/remix.slint
+msgid "Kit"
+msgstr ""
+
+#: crates/app/ui/deck_groove.slint
+msgid "Groove"
+msgstr ""
+
+#: crates/app/ui/deck_groove.slint
+#: crates/app/ui/library_health.slint
+msgid "Genre"
+msgstr ""
+
+#: crates/app/ui/deck_groove.slint
+msgid "Pattern"
+msgstr ""
+
+#: crates/app/ui/deck_groove.slint
+msgid "Chain with"
+msgstr ""
+
+#: crates/app/ui/deck_groove.slint
+msgid "Sequencer"
+msgstr ""
+
+#: crates/app/ui/deck_groove.slint
+msgid "Synth"
+msgstr ""
+
+#: crates/app/ui/deck_guitar_loop.slint
+msgid "armed"
+msgstr ""
+
+#: crates/app/ui/deck_guitar_loop.slint
+msgid "1 layer"
+msgstr ""
+
+#: crates/app/ui/deck_guitar_loop.slint
+msgid "{} layers"
+msgstr ""
+
+#: crates/app/ui/deck_guitar_loop.slint
+msgid "Armed"
+msgstr ""
+
+#: crates/app/ui/deck_guitar_loop.slint
+#: crates/app/ui/grid.slint
+msgid "Empty"
+msgstr ""
+
+#: crates/app/ui/deck_guitar_loop.slint
+msgid "/ 1 bar"
+msgstr ""
+
+#: crates/app/ui/deck_guitar_loop.slint
+msgid "/ {} bars"
+msgstr ""
+
+#: crates/app/ui/deck_guitar_loop.slint
+msgid "That doesn't fit: 48 seconds at most"
+msgstr ""
+
+#: crates/app/ui/deck_guitar_loop.slint
+msgid "Tap: record → play → overdub · hold: clear"
+msgstr ""
+
+#: crates/app/ui/deck_guitar_loop.slint
+msgid "until tapped again"
+msgstr ""
+
+#: crates/app/ui/deck_guitar_loop.slint
+msgid "bars at the mix's tempo"
+msgstr ""
+
+#: crates/app/ui/deck_guitar_loop.slint
+msgid "Free"
+msgstr ""
+
+#: crates/app/ui/deck_guitar_loop.slint
+#: crates/app/ui/deck_looper.slint
+msgid "1 bar"
+msgstr ""
+
+#: crates/app/ui/deck_guitar_loop.slint
+msgid "2 bars"
+msgstr ""
+
+#: crates/app/ui/deck_guitar_loop.slint
+msgid "4 bars"
+msgstr ""
+
+#: crates/app/ui/deck_guitar_loop.slint
+msgid "8 bars"
+msgstr ""
+
+#: crates/app/ui/deck_guitar_loop.slint
+#: crates/app/ui/library_side.slint
+msgid "16 bars"
+msgstr ""
+
+#: crates/app/ui/deck_guitar_loop.slint
+msgid "Now"
+msgstr ""
+
+#: crates/app/ui/deck_guitar_loop.slint
+#: crates/app/ui/deck_looper.slint
+msgid "Next bar"
+msgstr ""
+
+#: crates/app/ui/deck_guitar_loop.slint
+msgid "First note"
+msgstr ""
+
+#: crates/app/ui/deck_guitar_loop.slint
+msgid "the bars just played"
+msgstr ""
+
+#: crates/app/ui/deck_header.slint
+msgid "Pause the deck first"
+msgstr ""
+
+#: crates/app/ui/deck_header.slint
+msgid "Choose image…"
+msgstr ""
+
+#: crates/app/ui/deck_header.slint
+msgid "Or drop one on the deck"
+msgstr ""
+
+#: crates/app/ui/deck_header.slint
+msgid "Remove image"
+msgstr ""
+
+#: crates/app/ui/deck_header.slint
+msgid "Back to its icon"
+msgstr ""
+
+#: crates/app/ui/deck_header.slint
+msgid "Looper"
+msgstr ""
+
+#: crates/app/ui/deck_header.slint
+msgid "Drop a track here  ·"
+msgstr ""
+
+#: crates/app/ui/deck_header.slint
+msgid "↺ Put back {}"
+msgstr ""
+
+#: crates/app/ui/deck_header.slint
+msgid "{} kit   |   {} BPM, in time with the mix"
+msgstr ""
+
+#: crates/app/ui/deck_header.slint
+msgid "{} kit   |   {} BPM"
+msgstr ""
+
+#: crates/app/ui/deck_header.slint
+msgid "{} BPM, in time with the mix"
+msgstr ""
+
+#: crates/app/ui/deck_header.slint
+msgid "{} BPM, its own tempo"
+msgstr ""
+
+#: crates/app/ui/deck_header.slint
+#: crates/app/ui/deck_instrument.slint
+msgid "Live input"
+msgstr ""
+
+#: crates/app/ui/deck_header.slint
+msgid "Drop a track here or double-click one in the browser"
+msgstr ""
+
+#: crates/app/ui/deck_header.slint
+#: crates/app/ui/preset_picker.slint
+msgid "No preset"
+msgstr ""
+
+#: crates/app/ui/deck_header.slint
+msgid "No preset: SAVE keeps this sound, ‹ › step through presets"
+msgstr ""
+
+#: crates/app/ui/deck_header.slint
+msgid "Live through this channel"
+msgstr ""
+
+#: crates/app/ui/deck_header.slint
+msgid "Playing live through this deck's channel: EQ, filter, effects and fader. Drop a track here to go back."
+msgstr ""
+
+#: crates/app/ui/deck_header.slint
+msgid "Tap a layer to record from the next bar"
+msgstr ""
+
+#: crates/app/ui/deck_header.slint
+msgid "Tap a layer to record from the next bar, or CAPTURE the bars just heard. Drop a track here to go back."
+msgstr ""
+
+#: crates/app/ui/deck_header.slint
+msgid "Press PLAY"
+msgstr ""
+
+#: crates/app/ui/deck_header.slint
+msgid "Press PLAY, then click a square to add or remove a hit. SAVE keeps the groove."
+msgstr ""
+
+#: crates/app/ui/deck_instrument.slint
+msgid "Knob {} turns"
+msgstr ""
+
+#: crates/app/ui/deck_instrument.slint
+msgid "Search parameters"
+msgstr ""
+
+#: crates/app/ui/deck_instrument.slint
+msgid "The plugin's own choice"
+msgstr ""
+
+#: crates/app/ui/deck_instrument.slint
+msgid "Hz labels"
+msgstr ""
+
+#: crates/app/ui/deck_instrument.slint
+msgid "Grid lines"
+msgstr ""
+
+#: crates/app/ui/deck_instrument.slint
+#: crates/app/ui/deck_jog.slint
+#: crates/app/ui/deck_tempo.slint
+#: crates/app/ui/grid_editor.slint
+#: crates/app/ui/library_menus.slint
+#: crates/app/ui/main_bars.slint
+#: crates/app/ui/sources.slint
+msgid "Auto"
+msgstr ""
+
+#: crates/app/ui/deck_instrument.slint
+msgid "Pick"
+msgstr ""
+
+#: crates/app/ui/deck_instrument.slint
+msgid "Root"
+msgstr ""
+
+#: crates/app/ui/deck_instrument.slint
+msgid "Scale"
+msgstr ""
+
+#: crates/app/ui/deck_instrument.slint
+msgid "Major"
+msgstr ""
+
+#: crates/app/ui/deck_instrument.slint
+msgid "Minor"
+msgstr ""
+
+#: crates/app/ui/deck_instrument.slint
+msgid "Pent"
+msgstr ""
+
+#: crates/app/ui/deck_instrument.slint
+msgid "m Pent"
+msgstr ""
+
+#: crates/app/ui/deck_instrument.slint
+msgid "Blues"
+msgstr ""
+
+#: crates/app/ui/deck_instrument.slint
+msgid "Dorian"
+msgstr ""
+
+#: crates/app/ui/deck_instrument.slint
+msgid "Phrygian"
+msgstr ""
+
+#: crates/app/ui/deck_instrument.slint
+msgid "Mixolyd."
+msgstr ""
+
+#: crates/app/ui/deck_instrument.slint
+msgid "Harm. min"
+msgstr ""
+
+#: crates/app/ui/deck_instrument.slint
+msgid "Off-scale"
+msgstr ""
+
+#: crates/app/ui/deck_instrument.slint
+msgid "Snap"
+msgstr ""
+
+#: crates/app/ui/deck_instrument.slint
+#: crates/app/ui/session.slint
+#: crates/app/ui/stems_bar.slint
+msgid "Mute"
+msgstr ""
+
+#: crates/app/ui/deck_instrument.slint
+msgid "Triad"
+msgstr ""
+
+#: crates/app/ui/deck_instrument.slint
+msgid "Seventh"
+msgstr ""
+
+#: crates/app/ui/deck_instrument.slint
+msgid "Power"
+msgstr ""
+
+#: crates/app/ui/deck_instrument.slint
+msgid "Mine"
+msgstr ""
+
+#: crates/app/ui/deck_instrument.slint
+msgid "Shape"
+msgstr ""
+
+#: crates/app/ui/deck_instrument.slint
+msgid "Learning…"
+msgstr ""
+
+#: crates/app/ui/deck_instrument.slint
+msgid "Learn a chord"
+msgstr ""
+
+#: crates/app/ui/deck_instrument.slint
+msgid "Strum"
+msgstr ""
+
+#: crates/app/ui/deck_instrument.slint
+msgid "Crescendo"
+msgstr ""
+
+#: crates/app/ui/deck_instrument.slint
+msgid "Strum from"
+msgstr ""
+
+#: crates/app/ui/deck_instrument.slint
+msgctxt "pitch"
+msgid "Low"
+msgstr ""
+
+#: crates/app/ui/deck_instrument.slint
+msgid "High"
+msgstr ""
+
+#: crates/app/ui/deck_instrument.slint
+msgid "Alt"
+msgstr ""
+
+#: crates/app/ui/deck_instrument.slint
+msgid "Order"
+msgstr ""
+
+#: crates/app/ui/deck_instrument.slint
+msgid "Up"
+msgstr ""
+
+#: crates/app/ui/deck_instrument.slint
+msgid "Down"
+msgstr ""
+
+#: crates/app/ui/deck_instrument.slint
+msgid "Up/Dn"
+msgstr ""
+
+#: crates/app/ui/deck_instrument.slint
+msgid "Rand"
+msgstr ""
+
+#: crates/app/ui/deck_instrument.slint
+msgctxt "arp"
+msgid "Played"
+msgstr ""
+
+#: crates/app/ui/deck_instrument.slint
+msgid "Rate"
+msgstr ""
+
+#: crates/app/ui/deck_instrument.slint
+#: crates/app/ui/wave_view.slint
+msgid "Octaves"
+msgstr ""
+
+#: crates/app/ui/deck_instrument.slint
+msgid "Gate"
+msgstr ""
+
+#: crates/app/ui/deck_instrument.slint
+msgid "Auto {}"
+msgstr ""
+
+#: crates/app/ui/deck_instrument.slint
+msgid "Play one"
+msgstr ""
+
+#: crates/app/ui/deck_instrument.slint
+msgid "○ No input"
+msgstr ""
+
+#: crates/app/ui/deck_instrument.slint
+msgid "Play a string"
+msgstr ""
+
+#: crates/app/ui/deck_instrument.slint
+msgid "Pick a capture"
+msgstr ""
+
+#: crates/app/ui/deck_instrument.slint
+msgid "Pick an impulse response"
+msgstr ""
+
+#: crates/app/ui/deck_instrument.slint
+#: crates/app/ui/deck_looper.slint
+#: crates/app/ui/pages.slint
+msgid "Mix"
+msgstr ""
+
+#: crates/app/ui/deck_instrument.slint
+msgid "○ No MIDI"
+msgstr ""
+
+#: crates/app/ui/deck_instrument.slint
+msgid "No input"
+msgstr ""
+
+#: crates/app/ui/deck_instrument.slint
+msgid "Octave"
+msgstr ""
+
+#: crates/app/ui/deck_instrument.slint
+msgid "Pick an instrument plugin to hear it."
+msgstr ""
+
+#: crates/app/ui/deck_instrument.slint
+msgid "No Session playing. Open one in Jam to hear it here."
+msgstr ""
+
+#: crates/app/ui/deck_instrument.slint
+msgid "No input picked for it yet."
+msgstr ""
+
+#: crates/app/ui/deck_instrument.slint
+msgid "Settings › Instruments & plugins"
+msgstr ""
+
+#: crates/app/ui/deck_instrument.slint
+msgid "Settings › Audio"
+msgstr ""
+
+#: crates/app/ui/deck_instrument.slint
+msgid "The aux inputs that are on, summed through this deck's EQ, filter, effects and fader."
+msgstr ""
+
+#: crates/app/ui/deck_instrument.slint
+msgid "The Session's mix, through this deck's EQ, filter, effects and fader. Unload the deck to give it back its own channel."
+msgstr ""
+
+#: crates/app/ui/deck_instrument.slint
+msgid "A Session track, out of the Session's mix and through this deck's EQ, filter, effects and fader, which is its fader in the Session too. Unload the deck to give it back."
+msgstr ""
+
+#: crates/app/ui/deck_instrument.slint
+msgid "Live through this deck's EQ, filter, effects and fader."
+msgstr ""
+
+#: crates/app/ui/deck_instrument.slint
+#: crates/app/ui/deck_strips.slint
+msgid "Trim"
+msgstr ""
+
+#: crates/app/ui/deck_jog.slint
+#: crates/app/ui/deck_tempo.slint
+#: crates/app/ui/grid_editor.slint
+#: crates/app/ui/library_menus.slint
+msgid "Fixed"
+msgstr ""
+
+#: crates/app/ui/deck_jog.slint
+#: crates/app/ui/deck_tempo.slint
+#: crates/app/ui/grid_editor.slint
+#: crates/app/ui/library_menus.slint
+msgid "Flexible"
+msgstr ""
+
+#: crates/app/ui/deck_jog.slint
+msgid "Vinyl"
+msgstr ""
+
+#: crates/app/ui/deck_jog.slint
+msgid "Turn Slip off"
+msgstr ""
+
+#: crates/app/ui/deck_looper.slint
+msgid "Recording"
+msgstr ""
+
+#: crates/app/ui/deck_looper.slint
+msgid "Muted"
+msgstr ""
+
+#: crates/app/ui/deck_looper.slint
+#: crates/app/ui/library_side.slint
+#: crates/app/ui/lyrics.slint
+msgid "Playing"
+msgstr ""
+
+#: crates/app/ui/deck_looper.slint
+msgid "Overdub"
+msgstr ""
+
+#: crates/app/ui/deck_looper.slint
+msgid "{} bars"
+msgstr ""
+
+#: crates/app/ui/deck_looper.slint
+#: crates/app/ui/filters.slint
+#: crates/app/ui/library_side.slint
+#: crates/app/ui/sources.slint
+msgid "From"
+msgstr ""
+
+#: crates/app/ui/deck_looper.slint
+msgid "Instrument"
+msgstr ""
+
+#: crates/app/ui/deck_looper.slint
+#: crates/app/ui/library_side.slint
+msgid "Bars"
+msgstr ""
+
+#: crates/app/ui/deck_looper.slint
+msgid "Last"
+msgstr ""
+
+#: crates/app/ui/deck_looper.slint
+msgid "Capture"
+msgstr ""
+
+#: crates/app/ui/deck_looper.slint
+msgid "Redo"
+msgstr ""
+
+#: crates/app/ui/deck_looper.slint
+msgid "Then overdub"
+msgstr ""
+
+#: crates/app/ui/deck_looper.slint
+msgid "Getting ready…"
+msgstr ""
+
+#: crates/app/ui/deck_looper.slint
+msgid "Too long to fit: pick fewer bars."
+msgstr ""
+
+#: crates/app/ui/deck_looper.slint
+msgid "Tap a layer to record from the next bar, or Capture the bars just heard."
+msgstr ""
+
+#: crates/app/ui/deck_pads.slint
+msgid "INSTANT"
+msgstr ""
+
+#: crates/app/ui/deck_pads.slint
+msgid "High Quality Stems ✓"
+msgstr ""
+
+#: crates/app/ui/deck_pads.slint
+msgid "Preparing HQ Stems… {}%"
+msgstr ""
+
+#: crates/app/ui/deck_pads.slint
+msgid "Waiting to Prepare HQ Stems…"
+msgstr ""
+
+#: crates/app/ui/deck_pads.slint
+#: crates/app/ui/library_menus.slint
+msgid "Prepare HQ Stems"
+msgstr ""
+
+#: crates/app/ui/deck_pads.slint
+#: crates/app/ui/lyrics.slint
+msgid "Instrumental"
+msgstr ""
+
+#: crates/app/ui/deck_pads.slint
+msgid "Acapella"
+msgstr ""
+
+#: crates/app/ui/deck_pads.slint
+msgid "Show on this tab"
+msgstr ""
+
+#: crates/app/ui/deck_pads.slint
+msgid "Show tabs 5–8"
+msgstr ""
+
+#: crates/app/ui/deck_pads.slint
+msgid "Show tabs 1–4"
+msgstr ""
+
+#: crates/app/ui/deck_pads.slint
+#: crates/app/ui/lyrics.slint
+#: crates/app/ui/stems_bar.slint
+msgid "Vocals"
+msgstr ""
+
+#: crates/app/ui/deck_pads.slint
+#: crates/app/ui/fxbar.slint
+#: crates/app/ui/stems_bar.slint
+msgid "Melody"
+msgstr ""
+
+#: crates/app/ui/deck_pads.slint
+#: crates/app/ui/fxbar.slint
+#: crates/app/ui/library_side.slint
+#: crates/app/ui/mixer.slint
+#: crates/app/ui/stems_bar.slint
+msgid "Bass"
+msgstr ""
+
+#: crates/app/ui/deck_pads.slint
+#: crates/app/ui/fxbar.slint
+#: crates/app/ui/instruments.slint
+#: crates/app/ui/stems_bar.slint
+msgid "Drums"
+msgstr ""
+
+#: crates/app/ui/deck_pads.slint
+msgid "Hot cues"
+msgstr ""
+
+#: crates/app/ui/deck_pads.slint
+msgid "Beat jump"
+msgstr ""
+
+#: crates/app/ui/deck_pads.slint
+msgid "Beat loop"
+msgstr ""
+
+#: crates/app/ui/deck_pads.slint
+msgid "Keyboard"
+msgstr ""
+
+#: crates/app/ui/deck_pads.slint
+msgid "Key shift"
+msgstr ""
+
+#: crates/app/ui/deck_pads.slint
+#: crates/app/ui/room_eq.slint
+msgid "Freeze"
+msgstr ""
+
+#: crates/app/ui/deck_pads.slint
+msgid "Slice {}"
+msgstr ""
+
+#: crates/app/ui/deck_pads.slint
+msgid "Repeat length"
+msgstr ""
+
+#: crates/app/ui/deck_pads.slint
+msgid "{} beat"
+msgstr ""
+
+#: crates/app/ui/deck_pads.slint
+msgid "4 beats"
+msgstr ""
+
+#: crates/app/ui/deck_pads.slint
+msgid "8 beats"
+msgstr ""
+
+#: crates/app/ui/deck_pads.slint
+msgid "Bank {}"
+msgstr ""
+
+#: crates/app/ui/deck_pads.slint
+msgid "Match"
+msgstr ""
+
+#: crates/app/ui/deck_pads.slint
+msgid "Repeat {} ▾"
+msgstr ""
+
+#: crates/app/ui/deck_pads.slint
+msgid "Hold pads"
+msgstr ""
+
+#: crates/app/ui/deck_pads.slint
+msgid "Quantize, matching"
+msgstr ""
+
+#: crates/app/ui/deck_pads.slint
+#: crates/app/ui/fourdeck.slint
+#: crates/app/ui/session.slint
+msgid "Quantize"
+msgstr ""
+
+#: crates/app/ui/deck_pads.slint
+msgid "Matching"
+msgstr ""
+
+#: crates/app/ui/deck_pads.slint
+msgid "Match BPM"
+msgstr ""
+
+#: crates/app/ui/deck_pads.slint
+msgid "Loads at the playing tempo"
+msgstr ""
+
+#: crates/app/ui/deck_pads.slint
+msgid "Match Key"
+msgstr ""
+
+#: crates/app/ui/deck_pads.slint
+msgid "Loads in a matching key"
+msgstr ""
+
+#: crates/app/ui/deck_pads.slint
+msgid "Sync on Play"
+msgstr ""
+
+#: crates/app/ui/deck_pads.slint
+msgid "Play syncs the beats once"
+msgstr ""
+
+#: crates/app/ui/deck_pads.slint
+msgid "Hot cues 1–8"
+msgstr ""
+
+#: crates/app/ui/deck_pads.slint
+msgid "Samples 1–8"
+msgstr ""
+
+#: crates/app/ui/deck_pads.slint
+msgid "Smaller jumps"
+msgstr ""
+
+#: crates/app/ui/deck_pads.slint
+msgid "Match key"
+msgstr ""
+
+#: crates/app/ui/deck_pads.slint
+msgid "Slicer options"
+msgstr ""
+
+#: crates/app/ui/deck_pads.slint
+msgid "Hot cues 9–16"
+msgstr ""
+
+#: crates/app/ui/deck_pads.slint
+msgid "Samples 9–16"
+msgstr ""
+
+#: crates/app/ui/deck_pads.slint
+msgid "Loop the section"
+msgstr ""
+
+#: crates/app/ui/deck_pads.slint
+msgid "Larger jumps"
+msgstr ""
+
+#: crates/app/ui/deck_presets.slint
+msgid "Name the new preset"
+msgstr ""
+
+#: crates/app/ui/deck_presets.slint
+msgid "Rename “{}”"
+msgstr ""
+
+#: crates/app/ui/deck_presets.slint
+msgid "Preset name"
+msgstr ""
+
+#: crates/app/ui/deck_presets.slint
+#: crates/app/ui/deck_titles.slint
+#: crates/app/ui/filters.slint
+#: crates/app/ui/library_side.slint
+#: crates/app/ui/library_tracks.slint
+#: crates/app/ui/room_eq.slint
+#: crates/app/ui/session.slint
+msgid "Save"
+msgstr ""
+
+#: crates/app/ui/deck_presets.slint
+#: crates/app/ui/deck_titles.slint
+msgid "Over “{}”"
+msgstr ""
+
+#: crates/app/ui/deck_presets.slint
+msgid "Save as new…"
+msgstr ""
+
+#: crates/app/ui/deck_presets.slint
+#: crates/app/ui/deck_strips.slint
+#: crates/app/ui/deck_titles.slint
+#: crates/app/ui/library_tree.slint
+#: crates/app/ui/sampler.slint
+msgid "Rename…"
+msgstr ""
+
+#: crates/app/ui/deck_presets.slint
+#: crates/app/ui/deck_titles.slint
+msgid "Tags…"
+msgstr ""
+
+#: crates/app/ui/deck_presets.slint
+msgid "What it is and how it sounds"
+msgstr ""
+
+#: crates/app/ui/deck_presets.slint
+msgid "Any channel"
+msgstr ""
+
+#: crates/app/ui/deck_presets.slint
+msgid "Now: {}"
+msgstr ""
+
+#: crates/app/ui/deck_presets.slint
+msgid "Any keyboard"
+msgstr ""
+
+#: crates/app/ui/deck_presets.slint
+#: crates/app/ui/room_eq.slint
+msgid "Preset"
+msgstr ""
+
+#: crates/app/ui/deck_presets.slint
+msgid "‹ Previous preset"
+msgstr ""
+
+#: crates/app/ui/deck_presets.slint
+msgid "› Next preset"
+msgstr ""
+
+#: crates/app/ui/deck_strips.slint
+#: crates/app/ui/mixer.slint
+msgid "Input"
+msgstr ""
+
+#: crates/app/ui/deck_strips.slint
+msgid "Not connected. Plug it in, or choose another interface in Settings › Audio."
+msgstr ""
+
+#: crates/app/ui/deck_strips.slint
+msgid "Settings › Audio…"
+msgstr ""
+
+#: crates/app/ui/deck_strips.slint
+msgid "Plugin"
+msgstr ""
+
+#: crates/app/ui/deck_strips.slint
+#: crates/app/ui/deck_titles.slint
+#: crates/app/ui/library_menus.slint
+#: crates/app/ui/library_tree.slint
+#: crates/app/ui/remix.slint
+msgid "Color"
+msgstr ""
+
+#: crates/app/ui/deck_strips.slint
+msgid "Default color"
+msgstr ""
+
+#: crates/app/ui/deck_strips.slint
+#: crates/app/ui/session.slint
+msgid "Delete"
+msgstr ""
+
+#: crates/app/ui/deck_strips.slint
+msgid "Add an input"
+msgstr ""
+
+#: crates/app/ui/deck_tempo.slint
+#: crates/app/ui/grid_editor.slint
+msgid "Tap"
+msgstr ""
+
+#: crates/app/ui/deck_tempo.slint
+msgid "Follows the music"
+msgstr ""
+
+#: crates/app/ui/deck_tempo.slint
+msgid "One BPM"
+msgstr ""
+
+#: crates/app/ui/deck_tempo.slint
+msgid "Keeps anchors"
+msgstr ""
+
+#: crates/app/ui/deck_tempo.slint
+#: crates/app/ui/grid_editor.slint
+#: crates/app/ui/library_menus.slint
+msgid "Grid"
+msgstr ""
+
+#: crates/app/ui/deck_tempo.slint
+msgid "Edit BPM"
+msgstr ""
+
+#: crates/app/ui/deck_tempo.slint
+#: crates/app/ui/fourdeck.slint
+msgid "Key lock"
+msgstr ""
+
+#: crates/app/ui/deck_titles.slint
+msgid "Save preset"
+msgstr ""
+
+#: crates/app/ui/deck_titles.slint
+msgid "Save preset as…"
+msgstr ""
+
+#: crates/app/ui/deck_titles.slint
+msgid "Keys on pads"
+msgstr ""
+
+#: crates/app/ui/deck_titles.slint
+msgid "Show keyboard"
+msgstr ""
+
+#: crates/app/ui/deck_titles.slint
+msgid "Map Macros"
+msgstr ""
+
+#: crates/app/ui/deck_titles.slint
+msgid "Save over preset"
+msgstr ""
+
+#: crates/app/ui/deck_titles.slint
+msgid "Save as preset"
+msgstr ""
+
+#: crates/app/ui/deck_titles.slint
+msgid "{} setup"
+msgstr ""
+
+#: crates/app/ui/deck_titles.slint
+msgid "None found"
+msgstr ""
+
+#: crates/app/ui/deck_titles.slint
+msgid "Channel"
+msgstr ""
+
+#: crates/app/ui/deck_titles.slint
+msgid "Interface"
+msgstr ""
+
+#: crates/app/ui/deck_titles.slint
+msgid "Pick its interface"
+msgstr ""
+
+#: crates/app/ui/deck_titles.slint
+msgid "Audio in"
+msgstr ""
+
+#: crates/app/ui/deck_titles.slint
+msgid "Pick its input"
+msgstr ""
+
+#: crates/app/ui/deck_titles.slint
+#: crates/app/ui/filters.slint
+msgid "LIMIT"
+msgstr ""
+
+#: crates/app/ui/deck_titles.slint
+msgid "Latency"
+msgstr ""
+
+#: crates/app/ui/deck_titles.slint
+msgid "Clock"
+msgstr ""
+
+#: crates/app/ui/deck_titles.slint
+msgid "Follow this deck"
+msgstr ""
+
+#: crates/app/ui/deck_titles.slint
+msgid "Kept for this synth. Its sequencer and arpeggiator follow the deck's clock and Start/Stop."
+msgstr ""
+
+#: crates/app/ui/deck_titles.slint
+msgid "Guitar setup"
+msgstr ""
+
+#: crates/app/ui/deck_titles.slint
+msgid "Tuner A"
+msgstr ""
+
+#: crates/app/ui/deck_titles.slint
+msgid "Plug the guitar into an instrument (Hi-Z) input."
+msgstr ""
+
+#: crates/app/ui/deck_titles.slint
+msgid "SETUP"
+msgstr ""
+
+#: crates/app/ui/deck_titles.slint
+msgid "OPEN"
+msgstr ""
+
+#: crates/app/ui/deck_titles.slint
+msgid "Pick a preset"
+msgstr ""
+
+#: crates/app/ui/deck_titles.slint
+msgid "Pick a rig"
+msgstr ""
+
+#: crates/app/ui/deck_titles.slint
+msgid "Search names"
+msgstr ""
+
+#: crates/app/ui/deck_titles.slint
+msgid "FOLDERS"
+msgstr ""
+
+#: crates/app/ui/deck_titles.slint
+msgid "+ Add folder…"
+msgstr ""
+
+#: crates/app/ui/deck_titles.slint
+msgid "AMP CAPTURES"
+msgstr ""
+
+#: crates/app/ui/deck_titles.slint
+msgid "CABINETS"
+msgstr ""
+
+#: crates/app/ui/deck_titles.slint
+msgid "No rigs yet: pick an amp and a cab, set the knobs, then save."
+msgstr ""
+
+#: crates/app/ui/deck_titles.slint
+msgid "Save this sound as a rig…"
+msgstr ""
+
+#: crates/app/ui/deck_titles.slint
+msgid "Load a file…"
+msgstr ""
+
+#: crates/app/ui/deck_titles.slint
+msgid "Name the rig"
+msgstr ""
+
+#: crates/app/ui/deck_titles.slint
+msgid "Rig name"
+msgstr ""
+
+#: crates/app/ui/deck_titles.slint
+msgid "Reading the names and categories from the synth…"
+msgstr ""
+
+#: crates/app/ui/deck_titles.slint
+msgid "CLEAR SOLO"
+msgstr ""
+
+#: crates/app/ui/filters.slint
+msgid "Most played"
+msgstr ""
+
+#: crates/app/ui/filters.slint
+msgid "Least played"
+msgstr ""
+
+#: crates/app/ui/filters.slint
+msgid "Newest"
+msgstr ""
+
+#: crates/app/ui/filters.slint
+msgid "Highest rated"
+msgstr ""
+
+#: crates/app/ui/filters.slint
+msgid "Last played"
+msgstr ""
+
+#: crates/app/ui/filters.slint
+msgid "Random"
+msgstr ""
+
+#: crates/app/ui/filters.slint
+msgid "Save changes to \"{}\"?"
+msgstr ""
+
+#: crates/app/ui/filters.slint
+msgid "Its rules were changed on the bar."
+msgstr ""
+
+#: crates/app/ui/filters.slint
+#: crates/app/ui/info.slint
+msgid "Discard"
+msgstr ""
+
+#: crates/app/ui/filters.slint
+#: crates/app/ui/library_tracks.slint
+msgid "Save Smart Playlist"
+msgstr ""
+
+#: crates/app/ui/filters.slint
+#: crates/app/ui/instruments.slint
+#: crates/app/ui/sampler.slint
+msgid "Name"
+msgstr ""
+
+#: crates/app/ui/filters.slint
+msgid "Folder"
+msgstr ""
+
+#: crates/app/ui/filters.slint
+#: crates/app/ui/library_side.slint
+msgid "Filter"
+msgstr ""
+
+#: crates/app/ui/filters.slint
+msgid "Rules"
+msgstr ""
+
+#: crates/app/ui/filters.slint
+msgid "Match All"
+msgstr ""
+
+#: crates/app/ui/filters.slint
+msgid "Match Any"
+msgstr ""
+
+#: crates/app/ui/filters.slint
+msgid "SEARCH"
+msgstr ""
+
+#: crates/app/ui/filters.slint
+msgid "Add Filter"
+msgstr ""
+
+#: crates/app/ui/filters.slint
+msgid "Find a value"
+msgstr ""
+
+#: crates/app/ui/filters.slint
+msgid "No value matches."
+msgstr ""
+
+#: crates/app/ui/filters.slint
+msgid "CORE"
+msgstr ""
+
+#: crates/app/ui/filters.slint
+msgid "YOUR TAGS"
+msgstr ""
+
+#: crates/app/ui/filters.slint
+msgid "More fields"
+msgstr ""
+
+#: crates/app/ui/filters.slint
+msgid "Every field is on the bar."
+msgstr ""
+
+#: crates/app/ui/filters.slint
+msgid "Revert"
+msgstr ""
+
+#: crates/app/ui/filters.slint
+msgid "Save as New Smart List…"
+msgstr ""
+
+#: crates/app/ui/filters.slint
+msgid "Save as New Smart List"
+msgstr ""
+
+#: crates/app/ui/filters.slint
+#: crates/app/ui/grid_editor.slint
+#: crates/app/ui/instruments.slint
+#: crates/app/ui/library_side.slint
+#: crates/app/ui/library_side_tabs.slint
+#: crates/app/ui/sampler.slint
+#: crates/app/ui/sources.slint
+msgid "Clear"
+msgstr ""
+
+#: crates/app/ui/filters.slint
+msgid "From (0–5)"
+msgstr ""
+
+#: crates/app/ui/filters.slint
+msgid "To (0–5)"
+msgstr ""
+
+#: crates/app/ui/filters.slint
+msgid "To"
+msgstr ""
+
+#: crates/app/ui/filters.slint
+msgid "Leave one end empty for at least or at most."
+msgstr ""
+
+#: crates/app/ui/filters.slint
+msgid "Days"
+msgstr ""
+
+#: crates/app/ui/filters.slint
+msgid "days"
+msgstr ""
+
+#: crates/app/ui/filters.slint
+msgid "Near the playing track"
+msgstr ""
+
+#: crates/app/ui/filters.slint
+msgid "Mixes with the playing track"
+msgstr ""
+
+#: crates/app/ui/filters.slint
+msgid "Setting"
+msgstr ""
+
+#: crates/app/ui/filters.slint
+msgid "Exact"
+msgstr ""
+
+#: crates/app/ui/filters.slint
+msgid "Harmonic"
+msgstr ""
+
+#: crates/app/ui/filters.slint
+msgid "Fuzzy"
+msgstr ""
+
+#: crates/app/ui/filters.slint
+msgid "Find {}"
+msgstr ""
+
+#: crates/app/ui/filters.slint
+msgid "Show {} more"
+msgstr ""
+
+#: crates/app/ui/filters.slint
+#: crates/app/ui/mapcolumn.slint
+#: crates/app/ui/player.slint
+msgid "Nothing matches."
+msgstr ""
+
+#: crates/app/ui/filters.slint
+msgid "Nothing in this list to pick."
+msgstr ""
+
+#: crates/app/ui/filters.slint
+msgid "Remove Rule"
+msgstr ""
+
+#: crates/app/ui/filters.slint
+msgid "Remove from bar"
+msgstr ""
+
+#: crates/app/ui/filters.slint
+#: crates/app/ui/library_health.slint
+#: crates/app/ui/library_tracks.slint
+#: crates/app/ui/library_tree.slint
+#: crates/app/ui/preferences.slint
+#: crates/app/ui/sources.slint
 msgid "Search"
+msgstr ""
+
+#: crates/app/ui/filters.slint
+msgid "Rules the chips can't show, as search text."
+msgstr ""
+
+#: crates/app/ui/filters.slint
+#: crates/app/ui/library_side.slint
+#: crates/app/ui/library_side_tabs.slint
+#: crates/app/ui/remote.slint
+#: crates/app/ui/sources.slint
+msgid "Remove"
+msgstr ""
+
+#: crates/app/ui/filters.slint
+#: crates/app/ui/library_health.slint
+#: crates/app/ui/main_bars.slint
+#: crates/app/ui/mapcolumn.slint
+#: crates/app/ui/skins.slint
+#: crates/app/ui/tasks.slint
+msgid "Done"
+msgstr ""
+
+#: crates/app/ui/filters.slint
+msgid "Limit to"
+msgstr ""
+
+#: crates/app/ui/filters.slint
+msgid "tracks, picked by"
+msgstr ""
+
+#: crates/app/ui/filters.slint
+msgid "Reshuffle"
+msgstr ""
+
+#: crates/app/ui/four_crossfader.slint
+msgid "Automix has it: turn it off to take over"
+msgstr ""
+
+#: crates/app/ui/fourdeck.slint
+msgid "On the external mixer"
+msgstr ""
+
+#: crates/app/ui/fourdeck.slint
+#: crates/app/ui/mixer.slint
+msgid "EXTERNAL MIXER"
+msgstr ""
+
+#: crates/app/ui/fx_trails.slint
+msgid "Trails: ring after a cut"
+msgstr ""
+
+#: crates/app/ui/fxbar.slint
+msgid "Beat length · click: direction"
+msgstr ""
+
+#: crates/app/ui/fxbar.slint
+msgid "Beat length"
+msgstr ""
+
+#: crates/app/ui/fxbar.slint
+#: crates/app/ui/mixer.slint
+msgid "Vocal"
+msgstr ""
+
+#: crates/app/ui/fxbar.slint
+msgid "Effect on the {} stem"
+msgstr ""
+
+#: crates/app/ui/fxbar.slint
+msgid "Effect bands"
+msgstr ""
+
+#: crates/app/ui/fxbar.slint
+msgid "Band"
+msgstr ""
+
+#: crates/app/ui/fxbar.slint
+msgid "Whole signal"
+msgstr ""
+
+#: crates/app/ui/fxbar.slint
+msgid "Stem"
+msgstr ""
+
+#: crates/app/ui/fxbar.slint
+msgid "Remove effect"
+msgstr ""
+
+#: crates/app/ui/fxbar.slint
+msgid "VIEW"
+msgstr ""
+
+#: crates/app/ui/fxbar.slint
+msgid "Low Cut on echoes"
+msgstr ""
+
+#: crates/app/ui/fxbar.slint
+msgid "Hi Cut on echoes"
+msgstr ""
+
+#: crates/app/ui/fxbar.slint
+msgid "Freeze echoes"
+msgstr ""
+
+#: crates/app/ui/fxbar.slint
+#: crates/app/ui/toppanels.slint
+msgid "EDIT"
+msgstr ""
+
+#: crates/app/ui/fxbar.slint
+msgid "Release"
+msgstr ""
+
+#: crates/app/ui/fxbar.slint
+msgid "Release all FX"
+msgstr ""
+
+#: crates/app/ui/fxbar.slint
+msgid "SEND FX {} TO"
+msgstr ""
+
+#: crates/app/ui/fxbar.slint
+msgid "Reset unit"
+msgstr ""
+
+#: crates/app/ui/grid.slint
+msgid "No track loaded"
+msgstr ""
+
+#: crates/app/ui/grid.slint
+msgid "Drop a track on deck {}"
+msgstr ""
+
+#: crates/app/ui/grid.slint
+msgid "or right-click a track › Load on Deck"
+msgstr ""
+
+#: crates/app/ui/grid_editor.slint
+msgid "Grid type"
+msgstr ""
+
+#: crates/app/ui/grid_editor.slint
+msgid "Flex"
+msgstr ""
+
+#: crates/app/ui/grid_editor.slint
+msgid "Reset to detected grid"
+msgstr ""
+
+#: crates/app/ui/grid_editor.slint
+msgid "Tap tempo"
+msgstr ""
+
+#: crates/app/ui/grid_editor.slint
+msgid "Half tempo"
+msgstr ""
+
+#: crates/app/ui/grid_editor.slint
+msgid "Double tempo"
+msgstr ""
+
+#: crates/app/ui/grid_editor.slint
+msgid "Downbeat"
+msgstr ""
+
+#: crates/app/ui/grid_editor.slint
+msgid "Bar 1 at play line"
+msgstr ""
+
+#: crates/app/ui/grid_editor.slint
+msgid "Set"
+msgstr ""
+
+#: crates/app/ui/grid_editor.slint
+msgid "Bar 1 a beat earlier"
+msgstr ""
+
+#: crates/app/ui/grid_editor.slint
+msgid "Bar 1 a beat later"
+msgstr ""
+
+#: crates/app/ui/grid_editor.slint
+msgid "Anchor"
+msgstr ""
+
+#: crates/app/ui/grid_editor.slint
+msgid "Add tempo anchor"
+msgstr ""
+
+#: crates/app/ui/grid_editor.slint
+#: crates/app/ui/library_side_tabs.slint
+msgid "Add"
+msgstr ""
+
+#: crates/app/ui/grid_editor.slint
+msgid "Remove anchor"
+msgstr ""
+
+#: crates/app/ui/grid_editor.slint
+msgid "Move anchor earlier"
+msgstr ""
+
+#: crates/app/ui/grid_editor.slint
+msgid "Move anchor later"
+msgstr ""
+
+#: crates/app/ui/grid_editor.slint
+msgid "Beat at play line"
+msgstr ""
+
+#: crates/app/ui/grid_editor.slint
+msgid "No grid, for beatless tracks"
+msgstr ""
+
+#: crates/app/ui/grid_editor.slint
+msgid "Nudge grid earlier"
+msgstr ""
+
+#: crates/app/ui/grid_editor.slint
+msgid "Move grid half a beat"
+msgstr ""
+
+#: crates/app/ui/grid_editor.slint
+msgid "Nudge grid later"
+msgstr ""
+
+#: crates/app/ui/grid_editor.slint
+msgid "Grid Editor"
+msgstr ""
+
+#: crates/app/ui/info.slint
+msgid "Find or add a tag"
+msgstr ""
+
+#: crates/app/ui/info.slint
+msgid "Find or type one"
+msgstr ""
+
+#: crates/app/ui/info.slint
+msgid "Keep each track's own"
+msgstr ""
+
+#: crates/app/ui/info.slint
+#: crates/app/ui/library_health.slint
+msgid "(empty)"
+msgstr ""
+
+#: crates/app/ui/info.slint
+msgid "Clear in all {}"
+msgstr ""
+
+#: crates/app/ui/info.slint
+msgid "Look up online"
+msgstr ""
+
+#: crates/app/ui/info.slint
+msgid "Cover Art"
+msgstr ""
+
+#: crates/app/ui/info.slint
+msgid "Looking for covers…"
+msgstr ""
+
+#: crates/app/ui/info.slint
+msgid "No covers found. Check the artist and album, then search again, or load a picture from a file."
+msgstr ""
+
+#: crates/app/ui/info.slint
+msgid "Still looking…"
+msgstr ""
+
+#: crates/app/ui/info.slint
+#: crates/app/ui/sources.slint
+msgid "Search again"
+msgstr ""
+
+#: crates/app/ui/info.slint
+#: crates/app/ui/sampler.slint
+msgid "Load File…"
+msgstr ""
+
+#: crates/app/ui/info.slint
+msgid "Save to Tag"
+msgstr ""
+
+#: crates/app/ui/info.slint
+#: crates/app/ui/lyrics.slint
+msgid "No track"
+msgstr ""
+
+#: crates/app/ui/info.slint
+msgid "Click a track in the browser to see its info."
+msgstr ""
+
+#: crates/app/ui/info.slint
+#: crates/app/ui/lyrics.slint
+msgid "Nothing is loaded on that deck."
+msgstr ""
+
+#: crates/app/ui/info.slint
+#: crates/app/ui/library_side.slint
+#: crates/app/ui/lyrics.slint
+msgid "Selected"
+msgstr ""
+
+#: crates/app/ui/info.slint
+#: crates/app/ui/library_health.slint
+#: crates/app/ui/lyrics.slint
+msgid "Show"
+msgstr ""
+
+#: crates/app/ui/info.slint
+msgid "Selected track"
+msgstr ""
+
+#: crates/app/ui/info.slint
+#: crates/app/ui/library_health.slint
+#: crates/app/ui/sources.slint
+msgid "Track"
+msgstr ""
+
+#: crates/app/ui/info.slint
+msgid "File"
+msgstr ""
+
+#: crates/app/ui/info.slint
+msgid "Type in a field to change all {}"
+msgstr ""
+
+#: crates/app/ui/info.slint
+msgid "{n} change"
+msgid_plural "{n} changes"
+msgstr[0] ""
+msgstr[1] ""
+
+#: crates/app/ui/info.slint
+#: crates/app/ui/library_health.slint
+#: crates/app/ui/usb_export.slint
+msgid "{n} track"
+msgid_plural "{n} tracks"
+msgstr[0] ""
+msgstr[1] ""
+
+#: crates/app/ui/info.slint
+msgid "{n} change found online"
+msgid_plural "{n} changes found online"
+msgstr[0] ""
+msgstr[1] ""
+
+#: crates/app/ui/instruments.slint
+msgid "Search instruments, presets, effects"
+msgstr ""
+
+#: crates/app/ui/instruments.slint
+msgid "Reset favorites to the starting ones?"
+msgstr ""
+
+#: crates/app/ui/instruments.slint
+msgid "Recent"
+msgstr ""
+
+#: crates/app/ui/instruments.slint
+msgid "Instruments"
+msgstr ""
+
+#: crates/app/ui/instruments.slint
+msgid "Audio FX"
+msgstr ""
+
+#: crates/app/ui/instruments.slint
+msgid "Nothing to pick here yet."
+msgstr ""
+
+#: crates/app/ui/karaoke.slint
+#: crates/app/ui/lyrics.slint
+msgid "Lyrics show here for the track playing."
+msgstr ""
+
+#: crates/app/ui/karaoke.slint
+#: crates/app/ui/lyrics.slint
+msgid "No lyrics for this track"
+msgstr ""
+
+#: crates/app/ui/karaoke.slint
+msgid "These lyrics aren't timed, so they can't follow the song."
+msgstr ""
+
+#: crates/app/ui/karaoke.slint
+msgid "Cover"
+msgstr ""
+
+#: crates/app/ui/karaoke.slint
+msgid "Exit full screen"
+msgstr ""
+
+#: crates/app/ui/karaoke.slint
+msgid "Full screen"
+msgstr ""
+
+#: crates/app/ui/library.slint
+#: crates/app/ui/library_rail.slint
+#: crates/app/ui/library_tree.slint
+#: crates/app/ui/skins.slint
+msgid "Library"
+msgstr ""
+
+#: crates/app/ui/library.slint
+#: crates/app/ui/library_rail.slint
+msgid "Files"
+msgstr ""
+
+#: crates/app/ui/library.slint
+#: crates/app/ui/library_rail.slint
+#: crates/app/ui/library_state.slint
+#: crates/app/ui/library_tree.slint
+#: crates/app/ui/pages.slint
+#: crates/app/ui/sources.slint
+msgid "Albums"
+msgstr ""
+
+#: crates/app/ui/library.slint
+#: crates/app/ui/library_rail.slint
+#: crates/app/ui/library_tree.slint
+msgid "Recordings"
+msgstr ""
+
+#: crates/app/ui/library.slint
+#: crates/app/ui/library_tree.slint
+msgid "Coming soon."
+msgstr ""
+
+#: crates/app/ui/library.slint
+msgid "Sign in on the left to see your playlists here."
+msgstr ""
+
+#: crates/app/ui/library.slint
+msgid "{} isn't connected yet."
+msgstr ""
+
+#: crates/app/ui/library_health.slint
+msgid "clean"
+msgstr ""
+
+#: crates/app/ui/library_health.slint
+#: crates/app/ui/library_rail.slint
+#: crates/app/ui/library_tree.slint
+msgid "Library Health"
+msgstr ""
+
+#: crates/app/ui/library_health.slint
+msgid "Your library"
+msgstr ""
+
+#: crates/app/ui/library_health.slint
+msgid "{n} track in stages"
+msgid_plural "{n} tracks in stages"
+msgstr[0] ""
+msgstr[1] ""
+
+#: crates/app/ui/library_health.slint
+msgid "Wanted"
+msgstr ""
+
+#: crates/app/ui/library_health.slint
+msgid "{}, not in the library yet"
+msgstr ""
+
+#: crates/app/ui/library_health.slint
+msgid "Set your stage folders in Settings › Library to see Inbox, In Prep and Play Ready here."
+msgstr ""
+
+#: crates/app/ui/library_health.slint
+msgid "{0} of {n} track has nothing to fix."
+msgid_plural "{0} of {n} tracks have nothing to fix."
+msgstr[0] ""
+msgstr[1] ""
+
+#: crates/app/ui/library_health.slint
+msgid "A track is clean when no check in Files, Location, Duplicates or Metadata flags it. Prep doesn't count. A track can be held back by more than one check, so the gains don't add up."
+msgstr ""
+
+#: crates/app/ui/library_health.slint
+msgid "{n} more check below."
+msgid_plural "{n} more checks below."
+msgstr[0] ""
+msgstr[1] ""
+
+#: crates/app/ui/library_health.slint
+msgid "Nothing holds it back."
+msgstr ""
+
+#: crates/app/ui/library_health.slint
+msgid "Start here. {}"
+msgstr ""
+
+#: crates/app/ui/library_health.slint
+msgid "{} removed from your library, merged copies included."
+msgstr ""
+
+#: crates/app/ui/library_health.slint
+msgid "{} files of merged copies in _Quarantine. openDJ never deletes them: empty the folder yourself once you're sure."
+msgstr ""
+
+#: crates/app/ui/library_health.slint
+msgid "Lists: {}."
+msgstr ""
+
+#: crates/app/ui/library_health.slint
+msgid "{} genres, {} spelled like another."
+msgstr ""
+
+#: crates/app/ui/library_health.slint
+msgid "{} genres."
+msgstr ""
+
+#: crates/app/ui/library_health.slint
+msgid "Untick a change to leave it as it is. Apply writes the ticked ones to your library and to the files' tags; Undo takes them back."
+msgstr ""
+
+#: crates/app/ui/library_health.slint
+#: crates/app/ui/preferences.slint
+#: crates/app/ui/remix.slint
+#: crates/app/ui/skins.slint
+msgid "None"
+msgstr ""
+
+#: crates/app/ui/library_health.slint
+msgid "Apply ({})"
+msgstr ""
+
+#: crates/app/ui/library_health.slint
+#: crates/app/ui/library_tracks.slint
+msgid "TRACK"
+msgstr ""
+
+#: crates/app/ui/library_health.slint
+msgid "FIELD"
+msgstr ""
+
+#: crates/app/ui/library_health.slint
+msgid "NOW"
+msgstr ""
+
+#: crates/app/ui/library_health.slint
+msgid "BECOMES"
+msgstr ""
+
+#: crates/app/ui/library_health.slint
+#: crates/app/ui/preferences.slint
+msgid "Tags"
+msgstr ""
+
+#: crates/app/ui/library_health.slint
+msgid "How your genres and tag groups are used. Pick one, then tick names that mean the same and merge them, or roll up the ones spelled alike. Genres are written to the files' tags too."
+msgstr ""
+
+#: crates/app/ui/library_health.slint
+msgid "No tracks have one yet."
+msgstr ""
+
+#: crates/app/ui/library_health.slint
+msgid "{} names"
+msgstr ""
+
+#: crates/app/ui/library_health.slint
+msgid "{} spelled like another"
+msgstr ""
+
+#: crates/app/ui/library_health.slint
+msgid "{} used once"
+msgstr ""
+
+#: crates/app/ui/library_health.slint
+msgid "Spelled alike"
+msgstr ""
+
+#: crates/app/ui/library_health.slint
+msgid "Used once"
+msgstr ""
+
+#: crates/app/ui/library_health.slint
+msgid "Roll up {}"
+msgstr ""
+
+#: crates/app/ui/library_health.slint
+msgid "Merge into…"
+msgstr ""
+
+#: crates/app/ui/library_health.slint
+msgid "Merge {}"
+msgstr ""
+
+#: crates/app/ui/library_health.slint
+msgid "Merge"
+msgstr ""
+
+#: crates/app/ui/library_health.slint
+#: crates/app/ui/library_tree.slint
+msgid "Lists"
+msgstr ""
+
+#: crates/app/ui/library_health.slint
+msgid "Your lists and crates are tidy."
+msgstr ""
+
+#: crates/app/ui/library_health.slint
+msgid "Entries for tracks taken out of your library, tracks listed twice, empty lists and names used twice. Tidy fixes the sure ones: removed tracks, repeats in crates, and imported lists that were always empty. The others are yours to look at."
+msgstr ""
+
+#: crates/app/ui/library_health.slint
+msgid "Tidy the sure ones ({})"
+msgstr ""
+
+#: crates/app/ui/library_health.slint
+msgid "{} of {} fixed"
+msgstr ""
+
+#: crates/app/ui/library_health.slint
+msgid "Hide copies"
+msgstr ""
+
+#: crates/app/ui/library_health.slint
+msgid "Show copies"
+msgstr ""
+
+#: crates/app/ui/library_health.slint
+msgid "Overview"
+msgstr ""
+
+#: crates/app/ui/library_health.slint
+msgid "Problem"
+msgstr ""
+
+#: crates/app/ui/library_health.slint
+msgid "Fix"
+msgstr ""
+
+#: crates/app/ui/library_health.slint
+#: crates/app/ui/library_side.slint
+#: crates/app/ui/main_bars.slint
+#: crates/app/ui/tour.slint
+msgid "Skip"
+msgstr ""
+
+#: crates/app/ui/library_health.slint
+msgid "Ignore"
+msgstr ""
+
+#: crates/app/ui/library_health.slint
+#: crates/app/ui/library_menus.slint
+msgid "Edit"
+msgstr ""
+
+#: crates/app/ui/library_health.slint
+#: crates/app/ui/library_tracks.slint
+#: crates/app/ui/remix.slint
+msgid "Play"
+msgstr ""
+
+#: crates/app/ui/library_health.slint
+msgid "⌘Z undoes the last fix · Esc goes back to the list"
+msgstr ""
+
+#: crates/app/ui/library_health.slint
+msgid "This area is clear"
+msgstr ""
+
+#: crates/app/ui/library_health.slint
+msgid "Reviewed every track here"
+msgstr ""
+
+#: crates/app/ui/library_health.slint
+msgid "Next: {}"
+msgstr ""
+
+#: crates/app/ui/library_health.slint
+msgid "Back to the list"
+msgstr ""
+
+#: crates/app/ui/library_health.slint
+msgid "Fix names in {n} track"
+msgid_plural "Fix names in {n} tracks"
+msgstr[0] ""
+msgstr[1] ""
+
+#: crates/app/ui/library_health.slint
+msgid "Nothing changes until you Apply in the review table. Undo takes the whole change back."
+msgstr ""
+
+#: crates/app/ui/library_health.slint
+msgid "Find and Replace"
+msgstr ""
+
+#: crates/app/ui/library_health.slint
+msgid "Change Case"
+msgstr ""
+
+#: crates/app/ui/library_health.slint
+msgid "Remove Brackets"
+msgstr ""
+
+#: crates/app/ui/library_health.slint
+msgid "Swap Artist and Title"
+msgstr ""
+
+#: crates/app/ui/library_health.slint
+msgid "All names"
+msgstr ""
+
+#: crates/app/ui/library_health.slint
+#: crates/app/ui/preferences.slint
+#: crates/app/ui/sources.slint
+msgid "Artist"
+msgstr ""
+
+#: crates/app/ui/library_health.slint
+#: crates/app/ui/sources.slint
+msgid "Album"
+msgstr ""
+
+#: crates/app/ui/library_health.slint
+msgid "Comment"
+msgstr ""
+
+#: crates/app/ui/library_health.slint
+msgid "Grouping"
+msgstr ""
+
+#: crates/app/ui/library_health.slint
+msgid "Find"
+msgstr ""
+
+#: crates/app/ui/library_health.slint
+msgid "Replace with (nothing)"
+msgstr ""
+
+#: crates/app/ui/library_health.slint
+msgid "Title Case"
+msgstr ""
+
+#: crates/app/ui/library_health.slint
+msgid "Sentence case"
+msgstr ""
+
+#: crates/app/ui/library_health.slint
+msgid "UPPER"
+msgstr ""
+
+#: crates/app/ui/library_health.slint
+msgid "lower"
+msgstr ""
+
+#: crates/app/ui/library_health.slint
+msgid "Takes out what's in (round) and [square] brackets."
+msgstr ""
+
+#: crates/app/ui/library_health.slint
+msgid "Match case"
+msgstr ""
+
+#: crates/app/ui/library_health.slint
+msgid "Whole words"
+msgstr ""
+
+#: crates/app/ui/library_health.slint
+msgid "Pattern (regular expression)"
+msgstr ""
+
+#: crates/app/ui/library_health.slint
+msgid "For tracks whose artist and title are the wrong way round, as from a file called \"Title - Artist\"."
+msgstr ""
+
+#: crates/app/ui/library_health.slint
+msgid "(nothing)"
+msgstr ""
+
+#: crates/app/ui/library_health.slint
+msgid "Type what to find."
+msgstr ""
+
+#: crates/app/ui/library_health.slint
+msgid "Nothing to change in these tracks."
+msgstr ""
+
+#: crates/app/ui/library_health.slint
+msgid "{0} of {n} track changes"
+msgid_plural "{0} of {n} tracks change"
+msgstr[0] ""
+msgstr[1] ""
+
+#: crates/app/ui/library_health.slint
+msgid "Review ({})"
+msgstr ""
+
+#: crates/app/ui/library_health.slint
+msgid "Review"
+msgstr ""
+
+#: crates/app/ui/library_health.slint
+msgid "Buy 1 track"
+msgstr ""
+
+#: crates/app/ui/library_health.slint
+msgid "Buy {} tracks"
+msgstr ""
+
+#: crates/app/ui/library_health.slint
+msgid "Looking in the stores… {} of {}"
+msgstr ""
+
+#: crates/app/ui/library_health.slint
+msgid "Open a store's tracks one by one: add each to the store's cart, then Next. Check out once on that store; payment never goes through openDJ. Click a track to open just that one."
+msgstr ""
+
+#: crates/app/ui/library_health.slint
+msgid "not found, opens a search"
+msgstr ""
+
+#: crates/app/ui/library_health.slint
+msgid "Open Again"
+msgstr ""
+
+#: crates/app/ui/library_health.slint
+msgid "Search Again"
+msgstr ""
+
+#: crates/app/ui/library_health.slint
+msgid "Open"
+msgstr ""
+
+#: crates/app/ui/library_health.slint
+msgid "Start Again"
+msgstr ""
+
+#: crates/app/ui/library_health.slint
+msgid "Open 1 of {}"
+msgstr ""
+
+#: crates/app/ui/library_health.slint
+msgid "Search 1 of {}"
+msgstr ""
+
+#: crates/app/ui/library_health.slint
+msgid "Next: {} of {}"
+msgstr ""
+
+#: crates/app/ui/library_health.slint
+msgid "Try {}"
+msgstr ""
+
+#: crates/app/ui/library_health.slint
+msgid "Bring purchases into Inbox"
+msgstr ""
+
+#: crates/app/ui/library_health.slint
+msgid "Also take purchases from the Music app"
+msgstr ""
+
+#: crates/app/ui/library_menus.slint
+msgid "To Inbox"
+msgstr ""
+
+#: crates/app/ui/library_menus.slint
+msgid "To Prep"
+msgstr ""
+
+#: crates/app/ui/library_menus.slint
+msgid "To Play Ready"
+msgstr ""
+
+#: crates/app/ui/library_menus.slint
+msgid "Play on {}"
+msgstr ""
+
+#: crates/app/ui/library_menus.slint
+msgid "Download {} Tracks"
+msgstr ""
+
+#: crates/app/ui/library_menus.slint
+#: crates/app/ui/library_tracks.slint
+#: crates/app/ui/sources.slint
+msgid "Download"
+msgstr ""
+
+#: crates/app/ui/library_menus.slint
+msgid "Add {} Tracks to Wanted"
+msgstr ""
+
+#: crates/app/ui/library_menus.slint
+#: crates/app/ui/library_side_tabs.slint
+#: crates/app/ui/library_tree.slint
+msgid "Add to Wanted"
+msgstr ""
+
+#: crates/app/ui/library_menus.slint
+msgid "Add {} Tracks to Downloads"
+msgstr ""
+
+#: crates/app/ui/library_menus.slint
+#: crates/app/ui/library_tree.slint
+msgid "Add to Downloads"
+msgstr ""
+
+#: crates/app/ui/library_menus.slint
+msgid "Match to a track in your library"
+msgstr ""
+
+#: crates/app/ui/library_menus.slint
+msgid "Artist or title"
+msgstr ""
+
+#: crates/app/ui/library_menus.slint
+msgid "Nothing in your library matches."
+msgstr ""
+
+#: crates/app/ui/library_menus.slint
+msgid "Not in my library"
+msgstr ""
+
+#: crates/app/ui/library_menus.slint
+msgid "Match automatically"
+msgstr ""
+
+#: crates/app/ui/library_menus.slint
+msgid "Find a list"
+msgstr ""
+
+#: crates/app/ui/library_menus.slint
+msgid "New crate"
+msgstr ""
+
+#: crates/app/ui/library_menus.slint
+msgid "New crate “{}”"
+msgstr ""
+
+#: crates/app/ui/library_menus.slint
+msgid "In your lists"
+msgstr ""
+
+#: crates/app/ui/library_menus.slint
+msgid "Not in any of your lists."
+msgstr ""
+
+#: crates/app/ui/library_menus.slint
+msgid "No list matches."
+msgstr ""
+
+#: crates/app/ui/library_menus.slint
+msgid "No lists yet."
+msgstr ""
+
+#: crates/app/ui/library_menus.slint
+msgid "Find or type a tag"
+msgstr ""
+
+#: crates/app/ui/library_menus.slint
+msgid "New tag “{}”"
+msgstr ""
+
+#: crates/app/ui/library_menus.slint
+msgid "No tags yet. Type one to add it."
+msgstr ""
+
+#: crates/app/ui/library_menus.slint
+msgid "Use openDJ's Grid"
+msgstr ""
+
+#: crates/app/ui/library_menus.slint
+msgid "Add Tag"
+msgstr ""
+
+#: crates/app/ui/library_menus.slint
+msgid "Add Tag to {} Tracks"
+msgstr ""
+
+#: crates/app/ui/library_menus.slint
+msgid "Fix Names…"
+msgstr ""
+
+#: crates/app/ui/library_menus.slint
+msgid "Fix Names of {} Tracks…"
+msgstr ""
+
+#: crates/app/ui/library_menus.slint
+#: crates/app/ui/library_side_tabs.slint
+msgid "Mark as Not Played"
+msgstr ""
+
+#: crates/app/ui/library_menus.slint
+msgid "Analyze {} Tracks"
+msgstr ""
+
+#: crates/app/ui/library_menus.slint
+msgid "Analyze Track"
+msgstr ""
+
+#: crates/app/ui/library_menus.slint
+msgid "Find in stores"
+msgstr ""
+
+#: crates/app/ui/library_menus.slint
+msgid "Go to Artist"
+msgstr ""
+
+#: crates/app/ui/library_menus.slint
+msgid "Go to Album"
+msgstr ""
+
+#: crates/app/ui/library_menus.slint
+msgid "Show in playlist"
+msgstr ""
+
+#: crates/app/ui/library_menus.slint
+msgid "Rating"
+msgstr ""
+
+#: crates/app/ui/library_menus.slint
+msgid "Load on Deck"
+msgstr ""
+
+#: crates/app/ui/library_menus.slint
+msgid "Add to Queue"
+msgstr ""
+
+#: crates/app/ui/library_menus.slint
+#: crates/app/ui/library_tree.slint
+msgid "Start Radio"
+msgstr ""
+
+#: crates/app/ui/library_menus.slint
+msgid "Start Artist Radio"
+msgstr ""
+
+#: crates/app/ui/library_menus.slint
+msgid "Add to playlist"
+msgstr ""
+
+#: crates/app/ui/library_menus.slint
+msgid "Add to new crate"
+msgstr ""
+
+#: crates/app/ui/library_menus.slint
+msgid "Remove from this list"
+msgstr ""
+
+#: crates/app/ui/library_menus.slint
+#: crates/app/ui/library_tree.slint
+msgid "Add to Library"
+msgstr ""
+
+#: crates/app/ui/library_menus.slint
+#: crates/app/ui/library_tree.slint
+msgid "Open in Studio"
+msgstr ""
+
+#: crates/app/ui/library_menus.slint
+msgid "Save Pair Mixes"
+msgstr ""
+
+#: crates/app/ui/library_menus.slint
+msgid "Upload to Mixcloud"
+msgstr ""
+
+#: crates/app/ui/library_menus.slint
+msgid "Sign Out of Mixcloud"
+msgstr ""
+
+#: crates/app/ui/library_menus.slint
+#: crates/app/ui/library_tracks.slint
+#: crates/app/ui/library_tree.slint
+msgid "Play Album"
+msgstr ""
+
+#: crates/app/ui/library_menus.slint
+#: crates/app/ui/library_tracks.slint
+msgid "Add Album to Automix"
+msgstr ""
+
+#: crates/app/ui/library_menus.slint
+msgid "Show Info"
+msgstr ""
+
+#: crates/app/ui/library_menus.slint
+msgid "Move Album to Albums"
+msgstr ""
+
+#: crates/app/ui/library_menus.slint
+msgid "Change Match…"
+msgstr ""
+
+#: crates/app/ui/library_menus.slint
+msgid "Download Track"
+msgstr ""
+
+#: crates/app/ui/library_menus.slint
+msgid "Prepare"
+msgstr ""
+
+#: crates/app/ui/library_menus.slint
+msgid "Go to"
+msgstr ""
+
+#: crates/app/ui/library_menus.slint
+msgid "Show or hide its copies"
+msgstr ""
+
+#: crates/app/ui/library_menus.slint
+msgid "Keep this copy"
+msgstr ""
+
+#: crates/app/ui/library_menus.slint
+msgid "Ignore for {}"
+msgstr ""
+
+#: crates/app/ui/library_menus.slint
+#: crates/app/ui/library_tree.slint
+msgid "Show in {}"
+msgstr ""
+
+#: crates/app/ui/library_menus.slint
+msgid "Move {} Tracks to Quarantine"
+msgstr ""
+
+#: crates/app/ui/library_menus.slint
+msgid "Move to Quarantine"
+msgstr ""
+
+#: crates/app/ui/library_rail.slint
+msgid "Built-in"
+msgstr ""
+
+#: crates/app/ui/library_rail.slint
+msgid "External"
+msgstr ""
+
+#: crates/app/ui/library_rail.slint
+msgid "More sources…"
+msgstr ""
+
+#: crates/app/ui/library_side.slint
+#: crates/app/ui/remix.slint
+msgid "Time"
+msgstr ""
+
+#: crates/app/ui/library_side.slint
+msgid "0 seconds (gapless)"
+msgstr ""
+
+#: crates/app/ui/library_side.slint
+msgid "12 seconds"
+msgstr ""
+
+#: crates/app/ui/library_side.slint
+msgid "15 seconds"
+msgstr ""
+
+#: crates/app/ui/library_side.slint
+msgid "30 seconds"
+msgstr ""
+
+#: crates/app/ui/library_side.slint
+msgid "32 bars"
+msgstr ""
+
+#: crates/app/ui/library_side.slint
+msgid "Phrases"
+msgstr ""
+
+#: crates/app/ui/library_side.slint
+msgid "Intro over outro"
+msgstr ""
+
+#: crates/app/ui/library_side.slint
+msgid "Smooth"
+msgstr ""
+
+#: crates/app/ui/library_side.slint
+msgid "Bass swap"
+msgstr ""
+
+#: crates/app/ui/library_side.slint
+msgid "Cut"
+msgstr ""
+
+#: crates/app/ui/library_side.slint
+msgid "SIDE PANEL TABS"
+msgstr ""
+
+#: crates/app/ui/library_side.slint
+#: crates/app/ui/main_bars.slint
+msgid "Reset to default"
+msgstr ""
+
+#: crates/app/ui/library_side.slint
+msgid "Picks"
+msgstr ""
+
+#: crates/app/ui/library_side.slint
+#: crates/app/ui/sources.slint
+msgid "Length"
+msgstr ""
+
+#: crates/app/ui/library_side.slint
+msgid "Style"
+msgstr ""
+
+#: crates/app/ui/library_side.slint
+msgid "Order ▾"
+msgstr ""
+
+#: crates/app/ui/library_side.slint
+msgid "Repeat"
+msgstr ""
+
+#: crates/app/ui/library_side.slint
+msgid "Mix now"
+msgstr ""
+
+#: crates/app/ui/library_side.slint
+msgid "Keep Going"
+msgstr ""
+
+#: crates/app/ui/library_side.slint
+msgid "Everything"
+msgstr ""
+
+#: crates/app/ui/library_side.slint
+msgid "NOW PLAYING"
+msgstr ""
+
+#: crates/app/ui/library_side.slint
+msgid "UP NEXT"
+msgstr ""
+
+#: crates/app/ui/library_side.slint
+msgid "Put the list in order"
+msgstr ""
+
+#: crates/app/ui/library_side.slint
+#: crates/app/ui/pages.slint
+msgid "Shuffle"
+msgstr ""
+
+#: crates/app/ui/library_side.slint
+msgid "BPM low to high"
+msgstr ""
+
+#: crates/app/ui/library_side.slint
+msgid "BPM high to low"
+msgstr ""
+
+#: crates/app/ui/library_side.slint
+msgid "Harmonic path"
+msgstr ""
+
+#: crates/app/ui/library_side.slint
+msgid "Smooth flow (key and BPM)"
+msgstr ""
+
+#: crates/app/ui/library_side.slint
+msgid "Reverse"
+msgstr ""
+
+#: crates/app/ui/library_side.slint
+msgid "The first track, and the ones Automix is playing or has waiting, stay where they are."
+msgstr ""
+
+#: crates/app/ui/library_side.slint
+msgid "Empty. Drag tracks here, or right-click a track and choose Add to Queue."
+msgstr ""
+
+#: crates/app/ui/library_side.slint
+msgid "Empty. Drag tracks here or onto the Lists tab, or pick tracks and press S. Save keeps them as a playlist."
+msgstr ""
+
+#: crates/app/ui/library_side.slint
+msgid "Empty. Drag tracks here or onto the Lists tab to add them to this playlist."
+msgstr ""
+
+#: crates/app/ui/library_side.slint
+msgid "Pick a playlist with the button above, or drag one here from the sidebar, to change it here."
+msgstr ""
+
+#: crates/app/ui/library_side.slint
+msgid "Nothing played yet in this session."
+msgstr ""
+
+#: crates/app/ui/library_side.slint
+msgid "Select a track in the browser to see what mixes with it."
+msgstr ""
+
+#: crates/app/ui/library_side.slint
+msgid "Load a track, or select one, to see what mixes with it."
+msgstr ""
+
+#: crates/app/ui/library_side.slint
+msgid "Nothing found. Drag tracks here to link them to this one as versions."
+msgstr ""
+
+#: crates/app/ui/library_side.slint
+msgid "MIX INTO IT"
+msgstr ""
+
+#: crates/app/ui/library_side.slint
+msgid "Panel"
+msgstr ""
+
+#: crates/app/ui/library_side.slint
+msgid "Phr"
+msgstr ""
+
+#: crates/app/ui/library_side.slint
+#: crates/app/ui/library_side_tabs.slint
+msgid "Load on a free deck"
+msgstr ""
+
+#: crates/app/ui/library_side.slint
+msgid "Unlink"
+msgstr ""
+
+#: crates/app/ui/library_side.slint
+msgid "Remove all {} tracks from \"{}\"?"
+msgstr ""
+
+#: crates/app/ui/library_side.slint
+msgid "The playlist stays, empty. The tracks stay in your library."
+msgstr ""
+
+#: crates/app/ui/library_side.slint
+msgid "Remove All"
+msgstr ""
+
+#: crates/app/ui/library_side_tabs.slint
+msgid "Saving…"
+msgstr ""
+
+#: crates/app/ui/library_side_tabs.slint
+msgid "Saved"
+msgstr ""
+
+#: crates/app/ui/library_side_tabs.slint
+msgid "Clear all?"
+msgstr ""
+
+#: crates/app/ui/library_side_tabs.slint
+msgid "Notes for the gig: timings, names, what to play when. Kept as you type."
+msgstr ""
+
+#: crates/app/ui/library_side_tabs.slint
+msgid "GUEST"
+msgstr ""
+
+#: crates/app/ui/library_side_tabs.slint
+msgid "MUST"
+msgstr ""
+
+#: crates/app/ui/library_side_tabs.slint
+msgid "SING"
+msgstr ""
+
+#: crates/app/ui/library_side_tabs.slint
+msgid "NEVER"
+msgstr ""
+
+#: crates/app/ui/library_side_tabs.slint
+msgid "{} to play · {} in all"
+msgstr ""
+
+#: crates/app/ui/library_side_tabs.slint
+msgid "Clear Played"
+msgstr ""
+
+#: crates/app/ui/library_side_tabs.slint
+msgid "+ Add"
+msgstr ""
+
+#: crates/app/ui/library_side_tabs.slint
+msgid "Artist - Title"
+msgstr ""
+
+#: crates/app/ui/library_side_tabs.slint
+msgid "Who asked, the singer, when"
+msgstr ""
+
+#: crates/app/ui/library_side_tabs.slint
+msgctxt "requests"
+msgid "All"
+msgstr ""
+
+#: crates/app/ui/library_side_tabs.slint
+msgid "To play"
+msgstr ""
+
+#: crates/app/ui/library_side_tabs.slint
+msgctxt "requests"
+msgid "Played"
+msgstr ""
+
+#: crates/app/ui/library_side_tabs.slint
+msgid "played {}"
+msgstr ""
+
+#: crates/app/ui/library_side_tabs.slint
+msgid "do not play"
+msgstr ""
+
+#: crates/app/ui/library_side_tabs.slint
+msgid "● in library"
+msgstr ""
+
+#: crates/app/ui/library_side_tabs.slint
+msgid "● not found"
+msgstr ""
+
+#: crates/app/ui/library_side_tabs.slint
+msgid "No requests yet. Add what guests ask for, the songs that must play, the ones that must not, and who sings next."
+msgstr ""
+
+#: crates/app/ui/library_side_tabs.slint
+msgid "Find in Library"
+msgstr ""
+
+#: crates/app/ui/library_side_tabs.slint
+msgid "Mark as Played"
+msgstr ""
+
+#: crates/app/ui/library_tracks.slint
+#: crates/app/ui/player.slint
+msgid "ARTISTS"
+msgstr ""
+
+#: crates/app/ui/library_tracks.slint
+#: crates/app/ui/player.slint
+msgid "ALBUMS"
+msgstr ""
+
+#: crates/app/ui/library_tracks.slint
+msgid "TOP TRACKS"
+msgstr ""
+
+#: crates/app/ui/library_tracks.slint
+#: crates/app/ui/player.slint
+msgid "TRACKS"
+msgstr ""
+
+#: crates/app/ui/library_tracks.slint
+msgid "Nothing found."
+msgstr ""
+
+#: crates/app/ui/library_tracks.slint
+msgid "Esc closes"
+msgstr ""
+
+#: crates/app/ui/library_tracks.slint
+msgid "↵ all their tracks · click an album to list it · right-click a track to download · Esc closes"
+msgstr ""
+
+#: crates/app/ui/library_tracks.slint
+msgid "↵ all tracks · click a track to play it · right-click to download · Esc closes"
+msgstr ""
+
+#: crates/app/ui/library_tracks.slint
+msgid "Played {}"
+msgstr ""
+
+#: crates/app/ui/library_tracks.slint
+msgid "Buy {} Tracks"
+msgstr ""
+
+#: crates/app/ui/library_tracks.slint
+msgid "Buy Track"
+msgstr ""
+
+#: crates/app/ui/library_tracks.slint
+msgid "Download {} from {}"
+msgstr ""
+
+#: crates/app/ui/library_tracks.slint
+msgid "Download from {}"
+msgstr ""
+
+#: crates/app/ui/library_tracks.slint
+msgid "Remove {} from Wanted"
+msgstr ""
+
+#: crates/app/ui/library_tracks.slint
+msgid "Remove from Wanted"
+msgstr ""
+
+#: crates/app/ui/library_tracks.slint
+msgid "MUSIC"
+msgstr ""
+
+#: crates/app/ui/library_tracks.slint
+msgid "MY TAGS"
+msgstr ""
+
+#: crates/app/ui/library_tracks.slint
+msgid "PREP"
+msgstr ""
+
+#: crates/app/ui/library_tracks.slint
+msgid "HISTORY"
+msgstr ""
+
+#: crates/app/ui/library_tracks.slint
+msgid "HEALTH"
+msgstr ""
+
+#: crates/app/ui/library_tracks.slint
+msgid "Show Artwork"
+msgstr ""
+
+#: crates/app/ui/library_tracks.slint
+msgid "Reset columns"
+msgstr ""
+
+#: crates/app/ui/library_tracks.slint
+msgid "{n} Album"
+msgid_plural "{n} Albums"
+msgstr[0] ""
+msgstr[1] ""
+
+#: crates/app/ui/library_tracks.slint
+msgid "{n} Result"
+msgid_plural "{n} Results"
+msgstr[0] ""
+msgstr[1] ""
+
+#: crates/app/ui/library_tracks.slint
+msgid "{n} Close Match"
+msgid_plural "{n} Close Matches"
+msgstr[0] ""
+msgstr[1] ""
+
+#: crates/app/ui/library_tracks.slint
+msgid "{n} Song"
+msgid_plural "{n} Songs"
+msgstr[0] ""
+msgstr[1] ""
+
+#: crates/app/ui/library_tracks.slint
+msgid "{} selected · {}"
+msgstr ""
+
+#: crates/app/ui/library_tracks.slint
+msgid "Add filters for the smart playlist, then Save"
+msgstr ""
+
+#: crates/app/ui/library_tracks.slint
+msgid "Search album"
+msgstr ""
+
+#: crates/app/ui/library_tracks.slint
+msgid "Search {}"
+msgstr ""
+
+#: crates/app/ui/library_tracks.slint
+msgid "Add them again"
+msgstr ""
+
+#: crates/app/ui/library_tree.slint
+msgid "Leave"
+msgstr ""
+
+#: crates/app/ui/library_tree.slint
+msgid "Purchase inbox"
+msgstr ""
+
+#: crates/app/ui/library_tree.slint
+msgid "Purchases move into Purchased in your music folder."
+msgstr ""
+
+#: crates/app/ui/library_tree.slint
+msgid "Purchases are copied into Purchased; downloads stay put."
+msgstr ""
+
+#: crates/app/ui/library_tree.slint
+msgid "Purchases are added where they downloaded."
+msgstr ""
+
+#: crates/app/ui/library_tree.slint
+msgid "Connect {}"
+msgstr ""
+
+#: crates/app/ui/library_tree.slint
+msgid "See your shows, favourites, listening history and playlists here. Shows play on mixcloud.com."
+msgstr ""
+
+#: crates/app/ui/library_tree.slint
+msgid "See your likes, tracks and playlists here. Tracks that are also in your library can be played; others open on soundcloud.com."
+msgstr ""
+
+#: crates/app/ui/library_tree.slint
+msgid "See your library's playlists and songs here. Songs that are also in your library can be played."
+msgstr ""
+
+#: crates/app/ui/library_tree.slint
+msgid "See your playlists and favourite tracks here. Tracks that are also in your library can be played."
+msgstr ""
+
+#: crates/app/ui/library_tree.slint
+msgid "See your playlists and liked songs here. Tracks that are also in your library can be played."
+msgstr ""
+
+#: crates/app/ui/library_tree.slint
+msgid "Your Mixcloud username"
+msgstr ""
+
+#: crates/app/ui/library_tree.slint
+msgid "Your Team ID"
+msgstr ""
+
+#: crates/app/ui/library_tree.slint
+msgid "Client ID of your {} app"
+msgstr ""
+
+#: crates/app/ui/library_tree.slint
+msgid "MusicKit Key ID (kept from last time if empty)"
+msgstr ""
+
+#: crates/app/ui/library_tree.slint
+msgid "Path to the key's .p8 file (kept if empty)"
+msgstr ""
+
+#: crates/app/ui/library_tree.slint
+msgid "Client secret (kept from last time if empty)"
+msgstr ""
+
+#: crates/app/ui/library_tree.slint
+#: crates/app/ui/sources.slint
+msgid "Connect"
+msgstr ""
+
+#: crates/app/ui/library_tree.slint
+msgid "Sign in with {}"
+msgstr ""
+
+#: crates/app/ui/library_tree.slint
+msgid "First time? Register an app at soundcloud.com/you/apps with the redirect URI http://127.0.0.1:8898/callback, then paste its client ID and secret above."
+msgstr ""
+
+#: crates/app/ui/library_tree.slint
+msgid "Needs an Apple Developer account. First time? Under Certificates, Identifiers & Profiles › Keys, create a key with MusicKit, download its .p8 file, and enter its Key ID, your Team ID and the file's path above."
+msgstr ""
+
+#: crates/app/ui/library_tree.slint
+msgid "First time? Create an app at developer.tidal.com with the redirect URI http://127.0.0.1:8898/callback and the scopes user.read, playlists.read, collection.read and search.read, then paste its client ID above."
+msgstr ""
+
+#: crates/app/ui/library_tree.slint
+msgid "First time? Create an app at developer.spotify.com with the redirect URI http://127.0.0.1:8898/callback, then paste its client ID above."
+msgstr ""
+
+#: crates/app/ui/library_tree.slint
+msgid "Include subfolders"
+msgstr ""
+
+#: crates/app/ui/library_tree.slint
+msgid "Sign out"
+msgstr ""
+
+#: crates/app/ui/library_tree.slint
+msgid "Crate"
+msgstr ""
+
+#: crates/app/ui/library_tree.slint
+msgid "Crate Folder"
+msgstr ""
+
+#: crates/app/ui/library_tree.slint
+#: crates/app/ui/sources.slint
+msgid "Playlist"
+msgstr ""
+
+#: crates/app/ui/library_tree.slint
+msgid "Smart Playlist"
+msgstr ""
+
+#: crates/app/ui/library_tree.slint
+msgid "Playlist Folder"
+msgstr ""
+
+#: crates/app/ui/library_tree.slint
+msgid "Import Playlist File…"
+msgstr ""
+
+#: crates/app/ui/library_tree.slint
+msgid "Open in Browser"
+msgstr ""
+
+#: crates/app/ui/library_tree.slint
+msgid "Stop Adding to Wanted"
+msgstr ""
+
+#: crates/app/ui/library_tree.slint
+msgid "Read-only: the import updates it"
+msgstr ""
+
+#: crates/app/ui/library_tree.slint
+msgid "Move to Albums"
+msgstr ""
+
+#: crates/app/ui/library_tree.slint
+msgid "Make These Lists Mine"
+msgstr ""
+
+#: crates/app/ui/library_tree.slint
+msgid "Show in Lists Tab"
+msgstr ""
+
+#: crates/app/ui/library_tree.slint
+msgid "Analyze All"
+msgstr ""
+
+#: crates/app/ui/library_tree.slint
+msgid "Prepare HQ Stems for All"
+msgstr ""
+
+#: crates/app/ui/library_tree.slint
+msgid "New Crate"
+msgstr ""
+
+#: crates/app/ui/library_tree.slint
+msgid "New Playlist"
+msgstr ""
+
+#: crates/app/ui/library_tree.slint
+msgid "New Smart Playlist"
+msgstr ""
+
+#: crates/app/ui/library_tree.slint
+msgid "New Folder"
+msgstr ""
+
+#: crates/app/ui/library_tree.slint
+msgid "Icon"
+msgstr ""
+
+#: crates/app/ui/library_tree.slint
+msgid "Make It a Playlist"
+msgstr ""
+
+#: crates/app/ui/library_tree.slint
+#: crates/app/ui/session.slint
+msgid "Duplicate"
+msgstr ""
+
+#: crates/app/ui/library_tree.slint
+msgid "Make a Playlist"
+msgstr ""
+
+#: crates/app/ui/library_tree.slint
+msgid "Edit as Search Text…"
+msgstr ""
+
+#: crates/app/ui/library_tree.slint
+msgid "Delete Folder…"
+msgstr ""
+
+#: crates/app/ui/library_tree.slint
+msgid "Delete Crate…"
+msgstr ""
+
+#: crates/app/ui/library_tree.slint
+msgid "Delete Playlist…"
+msgstr ""
+
+#: crates/app/ui/library_tree.slint
+msgid "Delete Folder"
+msgstr ""
+
+#: crates/app/ui/library_tree.slint
+msgid "Delete Crate"
+msgstr ""
+
+#: crates/app/ui/library_tree.slint
+msgid "Delete Playlist"
+msgstr ""
+
+#: crates/app/ui/library_tree.slint
+msgid "Delete \"{}\"?"
+msgstr ""
+
+#: crates/app/ui/library_tree.slint
+msgid "Unpin"
+msgstr ""
+
+#: crates/app/ui/library_tree.slint
+msgid "Pin to top"
+msgstr ""
+
+#: crates/app/ui/library_tree.slint
+msgid "History"
+msgstr ""
+
+#: crates/app/ui/library_tree.slint
+msgid "Tracks you play will be listed here, one list per session."
+msgstr ""
+
+#: crates/app/ui/library_tree.slint
+msgid "Sessions"
+msgstr ""
+
+#: crates/app/ui/library_tree.slint
+msgid "Folders"
+msgstr ""
+
+#: crates/app/ui/library_tree.slint
+msgid "Start new session"
+msgstr ""
+
+#: crates/app/ui/library_tree.slint
+msgid "Update library"
+msgstr ""
+
+#: crates/app/ui/library_tree.slint
+msgid "Reload playlists"
+msgstr ""
+
+#: crates/app/ui/library_tree.slint
+msgid "Signed in as {}"
+msgstr ""
+
+#: crates/app/ui/live_bar.slint
+msgid "Unmute {}"
+msgstr ""
+
+#: crates/app/ui/live_bar.slint
+msgid "Mute {}"
+msgstr ""
+
+#: crates/app/ui/live_bar.slint
+msgid "Guitar"
+msgstr ""
+
+#: crates/app/ui/live_bar.slint
+msgid "{} · no deck"
+msgstr ""
+
+#: crates/app/ui/live_bar.slint
+msgid "Show in Jam"
+msgstr ""
+
+#: crates/app/ui/live_bar.slint
+msgid "Show deck {}"
+msgstr ""
+
+#: crates/app/ui/live_bar.slint
+msgid "Session · {}"
+msgstr ""
+
+#: crates/app/ui/live_bar.slint
+msgid "Show Session"
+msgstr ""
+
+#: crates/app/ui/live_bar.slint
+msgid "Play the Session on a deck"
+msgstr ""
+
+#: crates/app/ui/live_bar.slint
+msgid "Play on Deck {}"
+msgstr ""
+
+#: crates/app/ui/live_bar.slint
+msgid "Unloads {}"
+msgstr ""
+
+#: crates/app/ui/lyrics.slint
+msgid "Find lyrics"
+msgstr ""
+
+#: crates/app/ui/lyrics.slint
+#: crates/app/ui/preferences.slint
+#: crates/app/ui/usb_export.slint
+msgid "Close"
+msgstr ""
+
+#: crates/app/ui/lyrics.slint
+msgid "Turn On and Find"
+msgstr ""
+
+#: crates/app/ui/lyrics.slint
+msgid "Other length · {}"
+msgstr ""
+
+#: crates/app/ui/lyrics.slint
+msgid "Synced"
+msgstr ""
+
+#: crates/app/ui/lyrics.slint
+msgid "Plain"
+msgstr ""
+
+#: crates/app/ui/lyrics.slint
+msgid "Use"
+msgstr ""
+
+#: crates/app/ui/lyrics.slint
+msgid "From LRCLIB (lrclib.net). Saved as an .lrc file beside the track."
+msgstr ""
+
+#: crates/app/ui/lyrics.slint
+msgid "Lyrics"
+msgstr ""
+
+#: crates/app/ui/lyrics.slint
+msgid "Find…"
+msgstr ""
+
+#: crates/app/ui/lyrics.slint
+msgid "Karaoke"
+msgstr ""
+
+#: crates/app/ui/lyrics.slint
+#: crates/app/ui/mini.slint
+#: crates/app/ui/nowplaying.slint
+#: crates/app/ui/player.slint
+msgid "Nothing playing"
+msgstr ""
+
+#: crates/app/ui/lyrics.slint
+msgid "Web page"
+msgstr ""
+
+#: crates/app/ui/lyrics.slint
+msgid "Starting…"
+msgstr ""
+
+#: crates/app/ui/lyrics.slint
+#: crates/app/ui/usb_export.slint
+msgid "Stop"
+msgstr ""
+
+#: crates/app/ui/lyrics.slint
+msgid "Share"
+msgstr ""
+
+#: crates/app/ui/lyrics.slint
+msgid "Time Words"
+msgstr ""
+
+#: crates/app/ui/lyrics.slint
+msgid "No lyrics"
+msgstr ""
+
+#: crates/app/ui/lyrics.slint
+msgid "Click a track in the browser to see its lyrics."
+msgstr ""
+
+#: crates/app/ui/lyrics.slint
+msgid "Put an .lrc file with the same name next to the track, add lyrics to its tags, or let openDJ write down the words it hears."
+msgstr ""
+
+#: crates/app/ui/lyrics.slint
+msgid "Put an .lrc file with the same name next to the track, or add lyrics to its tags."
+msgstr ""
+
+#: crates/app/ui/lyrics.slint
+msgid "Put an .lrc file with the same name next to the track, add lyrics to its tags, press Find, or let openDJ write down the words it hears."
+msgstr ""
+
+#: crates/app/ui/lyrics.slint
+msgid "Put an .lrc file with the same name next to the track, add lyrics to its tags, or press Find."
+msgstr ""
+
+#: crates/app/ui/lyrics.slint
+msgid "Transcribe"
+msgstr ""
+
+#: crates/app/ui/lyrics.slint
+msgid "Put an .lrc file with the same name next to it, or use Find in the side panel's Lyrics tab."
+msgstr ""
+
+#: crates/app/ui/lyrics.slint
+msgid "Close Karaoke"
+msgstr ""
+
+#: crates/app/ui/lyrics.slint
+#: crates/app/ui/nowplaying.slint
+msgid "Karaoke Screen"
+msgstr ""
+
+#: crates/app/ui/main.slint
+msgid "Hide Lists"
+msgstr ""
+
+#: crates/app/ui/main.slint
+msgid "Show Lists"
+msgstr ""
+
+#: crates/app/ui/main.slint
+msgid "Shrink Browser"
+msgstr ""
+
+#: crates/app/ui/main.slint
+msgid "Expand Browser"
+msgstr ""
+
+#: crates/app/ui/main.slint
+msgid "openDJ {} is available"
+msgstr ""
+
+#: crates/app/ui/main_bars.slint
+msgid "MAPPING WIZARD"
+msgstr ""
+
+#: crates/app/ui/main_bars.slint
+msgid "(was {})"
+msgstr ""
+
+#: crates/app/ui/main_bars.slint
+msgid "Keep both"
+msgstr ""
+
+#: crates/app/ui/main_bars.slint
+msgid "2 decks"
+msgstr ""
+
+#: crates/app/ui/main_bars.slint
+msgid "4 decks"
+msgstr ""
+
+#: crates/app/ui/main_bars.slint
+msgid "Mapping wizard"
+msgstr ""
+
+#: crates/app/ui/main_bars.slint
+msgid "Stop recording"
+msgstr ""
+
+#: crates/app/ui/main_bars.slint
+msgid "Off: streamed track loaded"
+msgstr ""
+
+#: crates/app/ui/main_bars.slint
+msgid "Record the mix"
+msgstr ""
+
+#: crates/app/ui/main_bars.slint
+msgid "ON AIR"
+msgstr ""
+
+#: crates/app/ui/main_bars.slint
+#: crates/app/ui/toppanels.slint
+msgid "{n} listener"
+msgid_plural "{n} listeners"
+msgstr[0] ""
+msgstr[1] ""
+
+#: crates/app/ui/main_bars.slint
+msgid "Soon"
+msgstr ""
+
+#: crates/app/ui/main_bars.slint
+msgid "Dark"
+msgstr ""
+
+#: crates/app/ui/main_bars.slint
+msgctxt "theme"
+msgid "Light"
+msgstr ""
+
+#: crates/app/ui/main_bars.slint
+#: crates/app/ui/wave_height.slint
+msgid "Skin"
+msgstr ""
+
+#: crates/app/ui/main_bars.slint
+msgid "Standard"
+msgstr ""
+
+#: crates/app/ui/main_bars.slint
+msgid "LAYOUTS"
+msgstr ""
+
+#: crates/app/ui/main_bars.slint
+msgid "Player"
+msgstr ""
+
+#: crates/app/ui/main_bars.slint
+msgid "Prep"
+msgstr ""
+
+#: crates/app/ui/main_bars.slint
+msgid "2-Deck Basic"
+msgstr ""
+
+#: crates/app/ui/main_bars.slint
+msgid "4-Deck Compact"
+msgstr ""
+
+#: crates/app/ui/main_bars.slint
+msgid "4-Deck Grid"
+msgstr ""
+
+#: crates/app/ui/main_bars.slint
+#: crates/app/ui/wave_height.slint
+msgid "LAYOUT"
+msgstr ""
+
+#: crates/app/ui/main_bars.slint
+msgid "Waveforms"
+msgstr ""
+
+#: crates/app/ui/main_bars.slint
+msgid "FX bar"
+msgstr ""
+
+#: crates/app/ui/main_bars.slint
+msgid "Stems bar"
+msgstr ""
+
+#: crates/app/ui/main_bars.slint
+msgid "Grid editor"
+msgstr ""
+
+#: crates/app/ui/main_bars.slint
+msgid "Jogs"
+msgstr ""
+
+#: crates/app/ui/main_bars.slint
+msgid "CLOCK"
+msgstr ""
+
+#: crates/app/ui/mapcolumn.slint
+msgid "Learning"
+msgstr ""
+
+#: crates/app/ui/mapcolumn.slint
+msgid "Learn"
+msgstr ""
+
+#: crates/app/ui/mapcolumn.slint
+msgid "No controller plugged in"
+msgstr ""
+
+#: crates/app/ui/mapcolumn.slint
+msgid "Search mapped"
+msgstr ""
+
+#: crates/app/ui/mapcolumn.slint
+msgid "Plug in a controller to map its controls."
+msgstr ""
+
+#: crates/app/ui/mapcolumn.slint
+msgid "Nothing mapped yet. With Learn on, click a control on screen, then move one on the controller."
+msgstr ""
+
+#: crates/app/ui/mapcolumn.slint
+msgid "Click a row to see its options."
+msgstr ""
+
+#: crates/app/ui/mapcolumn.slint
+msgid "Reading the mapping…"
+msgstr ""
+
+#: crates/app/ui/mapcolumn.slint
+msgid "This row has no options to change."
+msgstr ""
+
+#: crates/app/ui/mapcolumn.slint
+msgid "Hide Advanced"
+msgstr ""
+
+#: crates/app/ui/mapcolumn.slint
+msgid "Show Advanced"
+msgstr ""
+
+#: crates/app/ui/mixer.slint
+msgid "Device default"
+msgstr ""
+
+#: crates/app/ui/mixer.slint
+msgid "Device"
+msgstr ""
+
+#: crates/app/ui/mixer.slint
+msgid "Channels"
+msgstr ""
+
+#: crates/app/ui/mixer.slint
+msgid "Sample rate"
+msgstr ""
+
+#: crates/app/ui/mixer.slint
+msgid "Buffer"
+msgstr ""
+
+#: crates/app/ui/mixer.slint
+msgid "Output"
+msgstr ""
+
+#: crates/app/ui/mixer.slint
+msgid "Phones"
+msgstr ""
+
+#: crates/app/ui/mixer.slint
+msgid "Headphones"
+msgstr ""
+
+#: crates/app/ui/mixer.slint
+#: crates/app/ui/session.slint
+msgid "Main"
+msgstr ""
+
+#: crates/app/ui/mixer.slint
+msgid "Sculpt"
+msgstr ""
+
+#: crates/app/ui/mixer.slint
+msgid "Hi-hat"
+msgstr ""
+
+#: crates/app/ui/mixer.slint
+msgid "Kick"
+msgstr ""
+
+#: crates/app/ui/mixer.slint
+msgid "Freq"
+msgstr ""
+
+#: crates/app/ui/mixer.slint
+msgid "Cut/Boost"
+msgstr ""
+
+#: crates/app/ui/mixer.slint
+msgid "Each deck plays on its own output"
+msgstr ""
+
+#: crates/app/ui/nowplaying.slint
+msgid "Pick a track and press play: it shows here, with its lyrics."
+msgstr ""
+
+#: crates/app/ui/nowplaying.slint
+msgid "Close Karaoke Screen"
+msgstr ""
+
+#: crates/app/ui/pages.slint
+msgid "Home fills in as you add and play music."
+msgstr ""
+
+#: crates/app/ui/pages.slint
+msgid "▶  Play"
+msgstr ""
+
+#: crates/app/ui/pages.slint
+#: crates/app/ui/sources.slint
+msgid "Tracks"
+msgstr ""
+
+#: crates/app/ui/player.slint
+msgid "Press play to start Up Next"
+msgstr ""
+
+#: crates/app/ui/player.slint
+msgid "Add tracks to Up Next"
+msgstr ""
+
+#: crates/app/ui/player.slint
+msgid "MIXING"
+msgstr ""
+
+#: crates/app/ui/player.slint
+msgid "NEXT IN {}"
+msgstr ""
+
+#: crates/app/ui/player.slint
+msgid "NEXT · {}"
+msgstr ""
+
+#: crates/app/ui/player.slint
+msgid "In Favorites"
+msgstr ""
+
+#: crates/app/ui/player.slint
+msgid "Add to Favorites"
+msgstr ""
+
+#: crates/app/ui/player.slint
+msgid "Sleep timer"
+msgstr ""
+
+#: crates/app/ui/player.slint
+msgid "Stop the music after"
+msgstr ""
+
+#: crates/app/ui/player.slint
+msgid "15 minutes"
+msgstr ""
+
+#: crates/app/ui/player.slint
+msgid "30 minutes"
+msgstr ""
+
+#: crates/app/ui/player.slint
+msgid "45 minutes"
+msgstr ""
+
+#: crates/app/ui/player.slint
+msgid "1 hour"
+msgstr ""
+
+#: crates/app/ui/player.slint
+msgid "End of track"
+msgstr ""
+
+#: crates/app/ui/player.slint
+msgid "Turn off timer"
+msgstr ""
+
+#: crates/app/ui/player.slint
+msgid "Mini player"
+msgstr ""
+
+#: crates/app/ui/player.slint
+msgid "Play now"
+msgstr ""
+
+#: crates/app/ui/player.slint
+msgid "Search songs, artists, albums  (⌘F)"
+msgstr ""
+
+#: crates/app/ui/player.slint
+msgid "Esc clears"
+msgstr ""
+
+#: crates/app/ui/player.slint
+msgid "↵ play from album · right-click for Play next and Add to queue · Esc clears"
+msgstr ""
+
+#: crates/app/ui/player.slint
+msgid "Play next"
+msgstr ""
+
+#: crates/app/ui/player.slint
+msgid "Add to queue"
+msgstr ""
+
+#: crates/app/ui/plugin_panel.slint
+msgid "Display"
+msgstr ""
+
+#: crates/app/ui/plugin_panel.slint
+#: crates/app/ui/session.slint
+msgid "Macros"
+msgstr ""
+
+#: crates/app/ui/plugin_panel.slint
+msgid "Reset ▾"
+msgstr ""
+
+#: crates/app/ui/plugin_panel.slint
+msgid "Recommended"
+msgstr ""
+
+#: crates/app/ui/plugin_panel.slint
+msgid "The maker's pages, else the main sound controls"
+msgstr ""
+
+#: crates/app/ui/plugin_panel.slint
+msgid "No picks"
+msgstr ""
+
+#: crates/app/ui/plugin_panel.slint
+msgid "The plugin's own order"
+msgstr ""
+
+#: crates/app/ui/plugin_panel.slint
+msgid "Search {} parameters"
+msgstr ""
+
+#: crates/app/ui/plugin_panel.slint
+msgid "This plugin shows no parameters."
+msgstr ""
+
+#: crates/app/ui/preferences.slint
+#: crates/app/ui/tourmark.slint
+msgid "Next"
+msgstr ""
+
+#: crates/app/ui/preferences.slint
+msgid "Not set"
+msgstr ""
+
+#: crates/app/ui/preferences.slint
+msgid "Press a key…"
+msgstr ""
+
+#: crates/app/ui/preferences.slint
+msgid "Add a key…"
+msgstr ""
+
+#: crates/app/ui/preferences.slint
+msgid "Type an action…"
+msgstr ""
+
+#: crates/app/ui/preferences.slint
+msgid "Choose…"
+msgstr ""
+
+#: crates/app/ui/preferences.slint
+msgid "No folders yet"
+msgstr ""
+
+#: crates/app/ui/preferences.slint
+msgid "Manage"
+msgstr ""
+
+#: crates/app/ui/preferences.slint
+msgid "Actions"
+msgstr ""
+
+#: crates/app/ui/preferences.slint
+msgid "Hide tags"
+msgstr ""
+
+#: crates/app/ui/preferences.slint
+msgid "Cue Mix"
+msgstr ""
+
+#: crates/app/ui/preferences.slint
+msgid "Cue Level"
+msgstr ""
+
+#: crates/app/ui/preferences.slint
+#: crates/app/ui/tour.slint
+msgid "Back"
+msgstr ""
+
+#: crates/app/ui/preferences.slint
+msgid "Retry all"
 msgstr ""
 
 #: crates/app/ui/preferences.slint
@@ -17,7 +4280,1267 @@ msgid "Settings"
 msgstr ""
 
 #: crates/app/ui/preferences.slint
+msgid "Results for “{}”"
+msgstr ""
+
+#: crates/app/ui/preferences.slint
 msgid "No settings match."
+msgstr ""
+
+#: crates/app/ui/prep.slint
+msgid "Back 4 bars"
+msgstr ""
+
+#: crates/app/ui/prep.slint
+msgid "Forward 4 bars"
+msgstr ""
+
+#: crates/app/ui/prep.slint
+msgid "Click to set"
+msgstr ""
+
+#: crates/app/ui/prep.slint
+msgid "Jump to cue"
+msgstr ""
+
+#: crates/app/ui/prep.slint
+msgid "Set cue here"
+msgstr ""
+
+#: crates/app/ui/prep.slint
+msgid "Click to save"
+msgstr ""
+
+#: crates/app/ui/prep.slint
+msgid "Set a loop first"
+msgstr ""
+
+#: crates/app/ui/prep.slint
+msgid "Play saved loop"
+msgstr ""
+
+#: crates/app/ui/prep.slint
+msgid "Save this loop"
+msgstr ""
+
+#: crates/app/ui/prep.slint
+msgid "Memory {}"
+msgstr ""
+
+#: crates/app/ui/prep.slint
+msgid "Click to add"
+msgstr ""
+
+#: crates/app/ui/prep.slint
+msgid "Jump to memory cue"
+msgstr ""
+
+#: crates/app/ui/prep.slint
+msgid "Add memory cue"
+msgstr ""
+
+#: crates/app/ui/prep.slint
+msgid "Mix in"
+msgstr ""
+
+#: crates/app/ui/prep.slint
+msgid "Mix out"
+msgstr ""
+
+#: crates/app/ui/prep.slint
+msgid "Jump here"
+msgstr ""
+
+#: crates/app/ui/prep.slint
+msgid "Set at play line"
+msgstr ""
+
+#: crates/app/ui/preset_picker.slint
+msgid "Search presets"
+msgstr ""
+
+#: crates/app/ui/preset_picker.slint
+msgid "Nothing matches the search."
+msgstr ""
+
+#: crates/app/ui/preset_picker.slint
+msgid "No presets yet: SAVE makes one."
+msgstr ""
+
+#: crates/app/ui/quit.slint
+msgid "Quit openDJ?"
+msgstr ""
+
+#: crates/app/ui/quit.slint
+msgid "Quit"
+msgstr ""
+
+#: crates/app/ui/remix.slint
+#: crates/app/ui/stats_consent.slint
+msgid "Send"
+msgstr ""
+
+#: crates/app/ui/remix.slint
+msgid "Insert"
+msgstr ""
+
+#: crates/app/ui/remix.slint
+msgid "Isolate"
+msgstr ""
+
+#: crates/app/ui/remix.slint
+msgid "Lever"
+msgstr ""
+
+#: crates/app/ui/remix.slint
+msgid "Drag to play"
+msgstr ""
+
+#: crates/app/ui/remote.slint
+msgid "Phone remote"
+msgstr ""
+
+#: crates/app/ui/remote.slint
+msgid "Control Automix from your phone"
+msgstr ""
+
+#: crates/app/ui/remote.slint
+msgid "Scan with your phone's camera. Your phone needs to be on the same Wi-Fi."
+msgstr ""
+
+#: crates/app/ui/remote.slint
+msgid "This code works once, for the next {} min {} s."
+msgstr ""
+
+#: crates/app/ui/remote.slint
+msgid "This code works once, for the next {} s."
+msgstr ""
+
+#: crates/app/ui/remote.slint
+msgid "Or open {} and type the PIN"
+msgstr ""
+
+#: crates/app/ui/remote.slint
+msgid "Other networks: {}"
+msgstr ""
+
+#: crates/app/ui/remote.slint
+msgid "Phone can't connect? Hotel and venue Wi-Fi often keeps devices apart. Share this computer's connection, or join it to your phone's hotspot. The first time, allow incoming connections if the computer asks."
+msgstr ""
+
+#: crates/app/ui/remote.slint
+msgid "Remote"
+msgstr ""
+
+#: crates/app/ui/remote.slint
+msgid "Remote connected"
+msgstr ""
+
+#: crates/app/ui/remote.slint
+msgid "Waiting for a phone"
+msgstr ""
+
+#: crates/app/ui/room_eq.slint
+msgid "Bypass"
+msgstr ""
+
+#: crates/app/ui/room_eq.slint
+msgid "Drag a dot for frequency and gain, scroll on it for width, double-click to reset. Click a peak in the spectrum to cut it. Hold Bypass to hear the room without it. Recordings and the headphones don't get Room EQ."
+msgstr ""
+
+#: crates/app/ui/room_eq.slint
+msgid "Spectrum"
+msgstr ""
+
+#: crates/app/ui/room_eq.slint
+msgid "Before"
+msgstr ""
+
+#: crates/app/ui/room_eq.slint
+msgid "After"
+msgstr ""
+
+#: crates/app/ui/room_eq.slint
+msgid "Unfreeze"
+msgstr ""
+
+#: crates/app/ui/sampler.slint
+msgid "Sample Packs"
+msgstr ""
+
+#: crates/app/ui/sampler.slint
+msgid "Import…"
+msgstr ""
+
+#: crates/app/ui/sampler.slint
+#: crates/app/ui/usb_export.slint
+msgid "Export"
+msgstr ""
+
+#: crates/app/ui/sampler.slint
+msgid "Show Folder"
+msgstr ""
+
+#: crates/app/ui/sampler.slint
+msgid "Click to delete"
+msgstr ""
+
+#: crates/app/ui/sampler.slint
+msgid "Delete Pack"
+msgstr ""
+
+#: crates/app/ui/sampler.slint
+msgid "Get more Packs"
+msgstr ""
+
+#: crates/app/ui/sampler.slint
+msgid "Free to play anywhere: every sound is public domain (CC0)."
+msgstr ""
+
+#: crates/app/ui/sampler.slint
+msgid "✓ Got it"
+msgstr ""
+
+#: crates/app/ui/sampler.slint
+msgid "Get"
+msgstr ""
+
+#: crates/app/ui/sampler.slint
+msgid "Choose Sample…"
+msgstr ""
+
+#: crates/app/ui/sampler.slint
+msgid "Locate File…"
+msgstr ""
+
+#: crates/app/ui/sampler.slint
+msgid "One shot"
+msgstr ""
+
+#: crates/app/ui/sampler.slint
+msgid "Hold"
+msgstr ""
+
+#: crates/app/ui/sampler.slint
+msgid "Sample Pack…"
+msgstr ""
+
+#: crates/app/ui/sampler.slint
+msgid "Reset to Pack Sample"
+msgstr ""
+
+#: crates/app/ui/sampler.slint
+msgid "Rename sample pack"
+msgstr ""
+
+#: crates/app/ui/sampler.slint
+msgid "New sample pack"
+msgstr ""
+
+#: crates/app/ui/sampler.slint
+msgid "Pad name"
+msgstr ""
+
+#: crates/app/ui/sampler.slint
+msgid "Choose Sample"
+msgstr ""
+
+#: crates/app/ui/sampler.slint
+msgid "This pack is empty."
+msgstr ""
+
+#: crates/app/ui/sampler.slint
+msgid "From File…"
+msgstr ""
+
+#: crates/app/ui/session.slint
+msgid "Cue in headphones"
+msgstr ""
+
+#: crates/app/ui/session.slint
+msgid "Record arm (coming)"
+msgstr ""
+
+#: crates/app/ui/session.slint
+msgid "Solo"
+msgstr ""
+
+#: crates/app/ui/session.slint
+msgid "On Deck {}: tap to bring back"
+msgstr ""
+
+#: crates/app/ui/session.slint
+msgid "Drag onto a deck to play the Session there"
+msgstr ""
+
+#: crates/app/ui/session.slint
+msgid "Stop all"
+msgstr ""
+
+#: crates/app/ui/session.slint
+msgctxt "menu"
+msgid "Cut"
+msgstr ""
+
+#: crates/app/ui/session.slint
+msgid "Paste"
+msgstr ""
+
+#: crates/app/ui/session.slint
+msgid "Rename"
+msgstr ""
+
+#: crates/app/ui/session.slint
+msgid "Show on Deck"
+msgstr ""
+
+#: crates/app/ui/session.slint
+msgid "Back to Session"
+msgstr ""
+
+#: crates/app/ui/session.slint
+msgid "Insert Audio Track"
+msgstr ""
+
+#: crates/app/ui/session.slint
+msgid "Insert MIDI Track"
+msgstr ""
+
+#: crates/app/ui/session.slint
+msgid "Rename track {}"
+msgstr ""
+
+#: crates/app/ui/session.slint
+msgid "Save Session as"
+msgstr ""
+
+#: crates/app/ui/session.slint
+msgid "Saved in Music › openDJ › Sessions"
+msgstr ""
+
+#: crates/app/ui/session.slint
+msgid "Opening the Live set…"
+msgstr ""
+
+#: crates/app/ui/session.slint
+msgid "New Session"
+msgstr ""
+
+#: crates/app/ui/session.slint
+msgid "Open Live set…"
+msgstr ""
+
+#: crates/app/ui/session.slint
+msgid "The Session is empty"
+msgstr ""
+
+#: crates/app/ui/session.slint
+msgid "Open a Live set to launch its clips here, in time with the decks."
+msgstr ""
+
+#: crates/app/ui/session.slint
+msgid "Instruments and presets: drag one from the left onto a deck, or double-click it."
+msgstr ""
+
+#: crates/app/ui/session.slint
+msgid "Opening…"
+msgstr ""
+
+#: crates/app/ui/session.slint
+msgid "No Session"
+msgstr ""
+
+#: crates/app/ui/session.slint
+msgid "+ New Session"
+msgstr ""
+
+#: crates/app/ui/session.slint
+msgid "Open…"
+msgstr ""
+
+#: crates/app/ui/session.slint
+msgid "Save As…"
+msgstr ""
+
+#: crates/app/ui/session.slint
+msgid "Drop instruments and effects here"
+msgstr ""
+
+#: crates/app/ui/session.slint
+msgid "Drop more here"
+msgstr ""
+
+#: crates/app/ui/session.slint
+msgid "Follows the master deck"
+msgstr ""
+
+#: crates/app/ui/session.slint
+msgid "Play the Session"
+msgstr ""
+
+#: crates/app/ui/session.slint
+msgid "Stop the Session"
+msgstr ""
+
+#: crates/app/ui/session.slint
+msgid "Record a clip"
+msgstr ""
+
+#: crates/app/ui/session.slint
+msgid "Session"
+msgstr ""
+
+#: crates/app/ui/session.slint
+msgid "Arrange"
+msgstr ""
+
+#: crates/app/ui/session.slint
+msgid "Not built yet"
+msgstr ""
+
+#: crates/app/ui/skins.slint
+msgid "Use it"
+msgstr ""
+
+#: crates/app/ui/skins.slint
+msgid "Not now"
+msgstr ""
+
+#: crates/app/ui/skins.slint
+msgid "Uninstall"
+msgstr ""
+
+#: crates/app/ui/skins.slint
+msgid "Load"
+msgstr ""
+
+#: crates/app/ui/skins.slint
+msgid "Color scheme"
+msgstr ""
+
+#: crates/app/ui/skins.slint
+msgid "Brightness"
+msgstr ""
+
+#: crates/app/ui/skins.slint
+msgid "Contrast"
+msgstr ""
+
+#: crates/app/ui/skins.slint
+msgid "Tint"
+msgstr ""
+
+#: crates/app/ui/skins.slint
+msgid "Tint amount"
+msgstr ""
+
+#: crates/app/ui/skins.slint
+msgid "Skin's picture"
+msgstr ""
+
+#: crates/app/ui/skins.slint
+msgid "Skin's (none)"
+msgstr ""
+
+#: crates/app/ui/skins.slint
+msgid "My own"
+msgstr ""
+
+#: crates/app/ui/skins.slint
+#: crates/app/ui/tasks.slint
+msgid "Background"
+msgstr ""
+
+#: crates/app/ui/skins.slint
+msgid "Use my own…"
+msgstr ""
+
+#: crates/app/ui/skins.slint
+msgid "Where"
+msgstr ""
+
+#: crates/app/ui/skins.slint
+msgid "Decks"
+msgstr ""
+
+#: crates/app/ui/skins.slint
+msgid "Whole window"
+msgstr ""
+
+#: crates/app/ui/skins.slint
+msgid "Fit"
+msgstr ""
+
+#: crates/app/ui/skins.slint
+msgctxt "picture"
+msgid "Fill"
+msgstr ""
+
+#: crates/app/ui/skins.slint
+msgid "Tile"
+msgstr ""
+
+#: crates/app/ui/skins.slint
+#: crates/app/ui/wave_height.slint
+msgid "Center"
+msgstr ""
+
+#: crates/app/ui/skins.slint
+msgid "Dim"
+msgstr ""
+
+#: crates/app/ui/skins.slint
+msgid "Blur"
+msgstr ""
+
+#: crates/app/ui/skins.slint
+msgid "Skin's logo"
+msgstr ""
+
+#: crates/app/ui/skins.slint
+msgid "Logo"
+msgstr ""
+
+#: crates/app/ui/skins.slint
+msgid "Empty jogs"
+msgstr ""
+
+#: crates/app/ui/skins.slint
+msgid "Empty decks"
+msgstr ""
+
+#: crates/app/ui/skins.slint
+msgid "Default"
+msgstr ""
+
+#: crates/app/ui/skins.slint
+msgid "Adjust skin"
+msgstr ""
+
+#: crates/app/ui/skins.slint
+msgid "Make your own skin"
+msgstr ""
+
+#: crates/app/ui/skins.slint
+msgid "Copy a sample, inspect colors, high contrast, guides"
+msgstr ""
+
+#: crates/app/ui/skins.slint
+msgid "Make a copy"
+msgstr ""
+
+#: crates/app/ui/skins.slint
+msgid "Inspect skin"
+msgstr ""
+
+#: crates/app/ui/skins.slint
+msgid "Skins folder"
+msgstr ""
+
+#: crates/app/ui/skins.slint
+msgid "Make a copy saves the look you have now as a skin you can edit. Inspect skin shows the color and icon names under the pointer."
+msgstr ""
+
+#: crates/app/ui/skins.slint
+msgid "Copy a sample to edit it"
+msgstr ""
+
+#: crates/app/ui/skins.slint
+msgid "High contrast"
+msgstr ""
+
+#: crates/app/ui/skins.slint
+msgid "High contrast dark"
+msgstr ""
+
+#: crates/app/ui/skins.slint
+msgid "High contrast light"
+msgstr ""
+
+#: crates/app/ui/skins.slint
+msgid "High contrast schemes show when the computer asks for more contrast (macOS: Increase contrast)."
+msgstr ""
+
+#: crates/app/ui/skins.slint
+msgid "Skins guide"
+msgstr ""
+
+#: crates/app/ui/skins.slint
+msgid "AI skin guide"
+msgstr ""
+
+#: crates/app/ui/skins.slint
+msgid "Share a skin"
+msgstr ""
+
+#: crates/app/ui/skins.slint
+msgid "Install"
+msgstr ""
+
+#: crates/app/ui/skins.slint
+msgid "Update"
+msgstr ""
+
+#: crates/app/ui/skins.slint
+msgid "Installing…"
+msgstr ""
+
+#: crates/app/ui/skins.slint
+msgid "End preview"
+msgstr ""
+
+#: crates/app/ui/skins.slint
+msgid "Preview"
+msgstr ""
+
+#: crates/app/ui/skins.slint
+msgid "Page ↗"
+msgstr ""
+
+#: crates/app/ui/skins.slint
+msgid "Get more skins"
+msgstr ""
+
+#: crates/app/ui/skins.slint
+msgid "Skins DJs share on opendj.app. Preview one to try it on, Install to keep it and load it."
+msgstr ""
+
+#: crates/app/ui/skins.slint
+msgid "Search skins"
+msgstr ""
+
+#: crates/app/ui/skins.slint
+msgid "Popular"
+msgstr ""
+
+#: crates/app/ui/skins.slint
+msgid "New"
+msgstr ""
+
+#: crates/app/ui/skins.slint
+msgid "Updated"
+msgstr ""
+
+#: crates/app/ui/skins.slint
+msgid "Current skin"
+msgstr ""
+
+#: crates/app/ui/skins.slint
+msgid "Your skins"
+msgstr ""
+
+#: crates/app/ui/skins.slint
+msgid "Inspect skin: point at anything to see its color tokens and icon name. Click copies them. Esc ends."
+msgstr ""
+
+#: crates/app/ui/skins.slint
+msgid "Copied"
+msgstr ""
+
+#: crates/app/ui/skins.slint
+msgid "Click to copy"
+msgstr ""
+
+#: crates/app/ui/slot_swap.slint
+msgid "Instrument {}"
+msgstr ""
+
+#: crates/app/ui/slot_swap.slint
+msgid "All four instruments are in use"
+msgstr ""
+
+#: crates/app/ui/slot_swap.slint
+msgid "Pick one to swap for the new one on deck {}."
+msgstr ""
+
+#: crates/app/ui/sources.slint
+msgid "Clear all searches"
+msgstr ""
+
+#: crates/app/ui/sources.slint
+msgid "Searches"
+msgstr ""
+
+#: crates/app/ui/sources.slint
+msgid "Clear all"
+msgstr ""
+
+#: crates/app/ui/sources.slint
+msgid "Type in the search bar to search."
+msgstr ""
+
+#: crates/app/ui/sources.slint
+msgid "Downloads"
+msgstr ""
+
+#: crates/app/ui/sources.slint
+msgid "▶ Play"
+msgstr ""
+
+#: crates/app/ui/sources.slint
+msgid "+ Album"
+msgstr ""
+
+#: crates/app/ui/sources.slint
+msgid "+ Library"
+msgstr ""
+
+#: crates/app/ui/sources.slint
+msgid "↓ Album"
+msgstr ""
+
+#: crates/app/ui/sources.slint
+msgid "Queued"
+msgstr ""
+
+#: crates/app/ui/sources.slint
+msgid "✓ Cached"
+msgstr ""
+
+#: crates/app/ui/sources.slint
+msgid "✓ Added"
+msgstr ""
+
+#: crates/app/ui/sources.slint
+msgid "Retry"
+msgstr ""
+
+#: crates/app/ui/sources.slint
+msgid "Search for"
+msgstr ""
+
+#: crates/app/ui/sources.slint
+msgid "Prefer"
+msgstr ""
+
+#: crates/app/ui/sources.slint
+msgid "Lossless"
+msgstr ""
+
+#: crates/app/ui/sources.slint
+msgid "Any"
+msgstr ""
+
+#: crates/app/ui/sources.slint
+msgid "Auto-download playlists"
+msgstr ""
+
+#: crates/app/ui/sources.slint
+msgid "The best copy of each song, then the next if one fails."
+msgstr ""
+
+#: crates/app/ui/sources.slint
+msgid "Search tracks"
+msgstr ""
+
+#: crates/app/ui/sources.slint
+msgid "Search albums"
+msgstr ""
+
+#: crates/app/ui/sources.slint
+msgid "Search artists"
+msgstr ""
+
+#: crates/app/ui/sources.slint
+msgid "Search playlists, or paste a playlist link"
+msgstr ""
+
+#: crates/app/ui/sources.slint
+msgid "Tick best of each"
+msgstr ""
+
+#: crates/app/ui/sources.slint
+msgid "Lossless only"
+msgstr ""
+
+#: crates/app/ui/sources.slint
+msgid "Retry failed"
+msgstr ""
+
+#: crates/app/ui/sources.slint
+msgid "Clear finished"
+msgstr ""
+
+#: crates/app/ui/sources.slint
+msgid "Cancel all"
+msgstr ""
+
+#: crates/app/ui/sources.slint
+msgid "Title"
+msgstr ""
+
+#: crates/app/ui/sources.slint
+msgid "Format"
+msgstr ""
+
+#: crates/app/ui/sources.slint
+msgid "Quality"
+msgstr ""
+
+#: crates/app/ui/sources.slint
+msgid "Size"
+msgstr ""
+
+#: crates/app/ui/sources.slint
+msgid "{} selected"
+msgstr ""
+
+#: crates/app/ui/sources.slint
+msgid "+ Add to Library"
+msgstr ""
+
+#: crates/app/ui/sources.slint
+msgid "↓ Download selected"
+msgstr ""
+
+#: crates/app/ui/sources.slint
+msgid "Set up {}"
+msgstr ""
+
+#: crates/app/ui/sources.slint
+msgid "Download folder and cache: Settings › Sources"
+msgstr ""
+
+#: crates/app/ui/stats_consent.slint
+msgid "Help improve openDJ?"
+msgstr ""
+
+#: crates/app/ui/stats_consent.slint
+msgid "Once a week, send anonymous totals: which layouts and features are used, and how stable the audio is. No tracks, files, searches or anything that identifies you or this Mac. You can change this in Settings › Help & Privacy."
+msgstr ""
+
+#: crates/app/ui/stats_consent.slint
+msgid "Don't Send"
+msgstr ""
+
+#: crates/app/ui/stems_bar.slint
+msgid "{} level"
+msgstr ""
+
+#: crates/app/ui/stems_bar.slint
+msgid "HQ stems failed"
+msgstr ""
+
+#: crates/app/ui/stems_bar.slint
+msgid "Making HQ stems {}%"
+msgstr ""
+
+#: crates/app/ui/stems_bar.slint
+msgid "Waiting for HQ stems"
+msgstr ""
+
+#: crates/app/ui/stems_bar.slint
+msgid "No stems yet"
+msgstr ""
+
+#: crates/app/ui/stems_bar.slint
+msgid "Make HQ stems"
+msgstr ""
+
+#: crates/app/ui/stems_bar.slint
+msgid "Quick stems"
+msgstr ""
+
+#: crates/app/ui/tasks.slint
+msgid "Resume all"
+msgstr ""
+
+#: crates/app/ui/tasks.slint
+msgid "Pause all"
+msgstr ""
+
+#: crates/app/ui/tasks.slint
+msgid "All done"
+msgstr ""
+
+#: crates/app/ui/tasks.slint
+msgid "Paused"
+msgstr ""
+
+#: crates/app/ui/tasks.slint
+msgid "Do next"
+msgstr ""
+
+#: crates/app/ui/tasks.slint
+msgid "and {} more"
+msgstr ""
+
+#: crates/app/ui/tasks.slint
+msgid "While a deck plays"
+msgstr ""
+
+#: crates/app/ui/tasks.slint
+msgid "Slow down: one core, resting between tracks (and between parts of a track for HQ stems). Pause: waits until the decks stop. Keep going: full speed."
+msgstr ""
+
+#: crates/app/ui/tasks.slint
+msgid "Pause"
+msgstr ""
+
+#: crates/app/ui/tasks.slint
+msgid "Keep going"
+msgstr ""
+
+#: crates/app/ui/tasks.slint
+msgid "Slow down"
+msgstr ""
+
+#: crates/app/ui/tasks.slint
+msgid "{} tasks"
+msgstr ""
+
+#: crates/app/ui/toppanels.slint
+msgid "SYNC follows"
+msgstr ""
+
+#: crates/app/ui/toppanels.slint
+msgid "No clock coming in: pick an input in Settings › Controllers"
+msgstr ""
+
+#: crates/app/ui/toppanels.slint
+msgid "{} BPM in"
+msgstr ""
+
+#: crates/app/ui/toppanels.slint
+msgid "{} BPM in, stopped"
+msgstr ""
+
+#: crates/app/ui/toppanels.slint
+msgid "1 peer"
+msgstr ""
+
+#: crates/app/ui/toppanels.slint
+msgid "{} peers"
+msgstr ""
+
+#: crates/app/ui/toppanels.slint
+msgid "MIDI Clock"
+msgstr ""
+
+#: crates/app/ui/toppanels.slint
+msgid "No outputs: see Settings › Controllers"
+msgstr ""
+
+#: crates/app/ui/toppanels.slint
+msgid "{} BPM, stopped"
+msgstr ""
+
+#: crates/app/ui/toppanels.slint
+msgid "Starts with a deck"
+msgstr ""
+
+#: crates/app/ui/toppanels.slint
+msgid "{n} output"
+msgid_plural "{n} outputs"
+msgstr[0] ""
+msgstr[1] ""
+
+#: crates/app/ui/toppanels.slint
+msgid "RESTART ON BAR"
+msgstr ""
+
+#: crates/app/ui/toppanels.slint
+msgid "Internet radio"
+msgstr ""
+
+#: crates/app/ui/toppanels.slint
+msgid "Podcast or talk"
+msgstr ""
+
+#: crates/app/ui/toppanels.slint
+msgid "Livestream"
+msgstr ""
+
+#: crates/app/ui/toppanels.slint
+msgid "Broadcast (EBU R128)"
+msgstr ""
+
+#: crates/app/ui/toppanels.slint
+msgid "Loudness"
+msgstr ""
+
+#: crates/app/ui/toppanels.slint
+msgid "short-term"
+msgstr ""
+
+#: crates/app/ui/toppanels.slint
+msgid "Target: {}, {} LUFS"
+msgstr ""
+
+#: crates/app/ui/toppanels.slint
+msgid "None plugged in"
+msgstr ""
+
+#: crates/app/ui/toppanels.slint
+msgid "MIDI Map"
+msgstr ""
+
+#: crates/app/ui/toppanels.slint
+msgid "Cue / Mix"
+msgstr ""
+
+#: crates/app/ui/toppanels.slint
+msgid "Room EQ"
+msgstr ""
+
+#: crates/app/ui/toppanels.slint
+msgid "Setup"
+msgstr ""
+
+#: crates/app/ui/toppanels.slint
+msgid "Audio Settings…"
+msgstr ""
+
+#: crates/app/ui/toppanels.slint
+msgid "Choose an input in Audio Settings"
+msgstr ""
+
+#: crates/app/ui/toppanels.slint
+msgid "On air"
+msgstr ""
+
+#: crates/app/ui/toppanels.slint
+msgid "Connecting…"
+msgstr ""
+
+#: crates/app/ui/toppanels.slint
+msgid "Failed"
+msgstr ""
+
+#: crates/app/ui/toppanels.slint
+msgid "Broadcast"
+msgstr ""
+
+#: crates/app/ui/toppanels.slint
+msgid "Go off air"
+msgstr ""
+
+#: crates/app/ui/toppanels.slint
+msgid "Go on air"
+msgstr ""
+
+#: crates/app/ui/toppanels.slint
+msgid "Add a station in Settings › Audio › Broadcast and switch it on to go on air."
+msgstr ""
+
+#: crates/app/ui/toppanels.slint
+msgid "Broadcast Settings…"
+msgstr ""
+
+#: crates/app/ui/tour.slint
+msgid "✓ Nice"
+msgstr ""
+
+#: crates/app/ui/tour.slint
+msgid "Your turn"
+msgstr ""
+
+#: crates/app/ui/tour.slint
+msgid "New: a guided tour of openDJ"
+msgstr ""
+
+#: crates/app/ui/tour.slint
+msgid "Take the tour"
+msgstr ""
+
+#: crates/app/ui/usb_export.slint
+msgid "Export to USB"
+msgstr ""
+
+#: crates/app/ui/usb_export.slint
+msgid "Refresh"
+msgstr ""
+
+#: crates/app/ui/usb_export.slint
+msgid "No drives found. Plug in a USB stick formatted FAT32 or exFAT, then Refresh."
+msgstr ""
+
+#: crates/app/ui/usb_export.slint
+msgid "All Pioneer DJ players"
+msgstr ""
+
+#: crates/app/ui/usb_export.slint
+msgid "Writes both Pioneer libraries below."
+msgstr ""
+
+#: crates/app/ui/usb_export.slint
+msgid "CDJ-3000, NXS2 and older, XDJ-XZ, XDJ-RX3"
+msgstr ""
+
+#: crates/app/ui/usb_export.slint
+msgid "Device Library (export.pdb)."
+msgstr ""
+
+#: crates/app/ui/usb_export.slint
+msgid "OneLibrary (exportLibrary.db)."
+msgstr ""
+
+#: crates/app/ui/usb_export.slint
+msgid "Denon DJ Prime and SC, Numark, Rane"
+msgstr ""
+
+#: crates/app/ui/usb_export.slint
+msgid "Engine DJ library (Engine Library/Database2/m.db)."
+msgstr ""
+
+#: crates/app/ui/usb_export.slint
+msgid "Pioneer DJ and Engine DJ players"
+msgstr ""
+
+#: crates/app/ui/usb_export.slint
+msgid "Writes all three libraries. The music is on the stick once."
+msgstr ""
+
+#: crates/app/ui/usb_export.slint
+msgid "The stick's playlists are replaced by these. Music already on it stays, and isn't copied again. This hasn't been tried on a player yet, so check the stick before a gig."
+msgstr ""
+
+#: crates/app/ui/wave_height.slint
+msgid "HEIGHT"
+msgstr ""
+
+#: crates/app/ui/wave_height.slint
+msgid "ZOOM"
+msgstr ""
+
+#: crates/app/ui/wave_height.slint
+msgid "SIZE"
+msgstr ""
+
+#: crates/app/ui/wave_height.slint
+msgid "Full"
+msgstr ""
+
+#: crates/app/ui/wave_height.slint
+msgid "Half"
+msgstr ""
+
+#: crates/app/ui/wave_height.slint
+msgid "STYLE"
+msgstr ""
+
+#: crates/app/ui/wave_height.slint
+msgid "3-Band"
+msgstr ""
+
+#: crates/app/ui/wave_height.slint
+msgid "Mono"
+msgstr ""
+
+#: crates/app/ui/wave_height.slint
+msgid "COLOR"
+msgstr ""
+
+#: crates/app/ui/wave_height.slint
+msgid "Red-Amber"
+msgstr ""
+
+#: crates/app/ui/wave_height.slint
+msgid "Red-Green-Blue"
+msgstr ""
+
+#: crates/app/ui/wave_height.slint
+msgid "Blue-Orange"
+msgstr ""
+
+#: crates/app/ui/wave_height.slint
+msgid "Lilac-Cyan"
+msgstr ""
+
+#: crates/app/ui/wave_height.slint
+msgid "Accent"
+msgstr ""
+
+#: crates/app/ui/wave_height.slint
+msgid "White"
+msgstr ""
+
+#: crates/app/ui/wave_height.slint
+msgid "Custom"
+msgstr ""
+
+#: crates/app/ui/wave_height.slint
+msgid "Layered"
+msgstr ""
+
+#: crates/app/ui/wave_height.slint
+msgid "Split"
+msgstr ""
+
+#: crates/app/ui/wave_height.slint
+msgid "NEEDLE"
+msgstr ""
+
+#: crates/app/ui/wave_height.slint
+msgid "Left"
+msgstr ""
+
+#: crates/app/ui/wave_height.slint
+msgid "PHRASES"
+msgstr ""
+
+#: crates/app/ui/wave_height.slint
+msgid "LYRICS"
+msgstr ""
+
+#: crates/app/ui/wave_view.slint
+msgid "Zoom in"
+msgstr ""
+
+#: crates/app/ui/wave_view.slint
+msgid "Zoom out"
+msgstr ""
+
+#: crates/app/ui/wave_view.slint
+msgid "Reset zoom"
+msgstr ""
+
+#: crates/app/ui/wave_view.slint
+msgid "Height"
+msgstr ""
+
+#: crates/app/ui/wave_view.slint
+msgid "Look"
+msgstr ""
+
+#: crates/app/ui/wave_view.slint
+msgid "Instrument color"
+msgstr ""
+
+#: crates/app/ui/wave_view.slint
+msgid "Scope fade"
+msgstr ""
+
+#: crates/app/ui/wave_view.slint
+msgid "Edit Grid"
+msgstr ""
+
+#: crates/app/ui/wave_view.slint
+msgid "Check by ear"
+msgstr ""
+
+#: crates/app/ui/wave_view.slint
+msgid "The grid is locked."
+msgstr ""
+
+#: crates/app/ui/wave_view.slint
+msgid "Unlock"
+msgstr ""
+
+#: crates/app/ui/wave_view.slint
+msgid "Set Downbeat"
+msgstr ""
+
+#: crates/app/ui/wave_view.slint
+msgid "Hide Editor"
+msgstr ""
+
+#: crates/app/ui/wave_view.slint
+msgid "Show Editor"
+msgstr ""
+
+#: crates/app/ui/zoom.slint
+msgid "Zoom {}"
 msgstr ""
 
 #: crates/app/src/language.rs

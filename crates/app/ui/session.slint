@@ -1040,7 +1040,7 @@ component Strip inherits Rectangle {
             icon: Icons.headphones;
             on: root.cue;
             on-color: Strips.cue-on;
-            tip: "Cue in headphones";
+            tip: @tr("Cue in headphones");
             clicked => { root.cue-toggled(); }
         }
         HorizontalLayout {
@@ -1053,21 +1053,21 @@ component Strip inherits Rectangle {
                 enabled: root.can-arm;
                 on: root.armed;
                 on-color: Theme.c-ff453a;
-                tip: "Record arm";
+                tip: @tr("Record arm");
                 clicked => { root.arm-toggled(); }
             }
             if root.has-solo: StripButton {
                 label: "S";
                 on: root.solo;
                 on-color: Look.solo;
-                tip: "Solo";
+                tip: @tr("Solo");
                 clicked => { root.solo-toggled(); }
             }
             StripButton {
                 label: "M";
                 on: root.muted;
                 on-color: Strips.mute-on;
-                tip: "Mute";
+                tip: @tr("Mute");
                 clicked => { root.mute-toggled(); }
             }
         }
@@ -1347,7 +1347,7 @@ export component SessionGrid inherits Rectangle {
                             hovered: mark.has-hover;
                             // A warning lists what differs, a line a device:
                             // the one tip longer than a line.
-                            title: t.stand-in != "" ? "Plays the " + t.stand-in : t.warning != "" ? t.warning : "Loading plug-ins";
+                            title: t.stand-in != "" ? @tr("Plays the {}", t.stand-in) : t.warning != "" ? t.warning : @tr("Loading plug-ins");
                         }
                     }
                     if t.deck == 0 && t.kind != "MIDI": Text { text: t.kind; color: Theme.session-kind; font-size: 9px; font-weight: 700; vertical-alignment: center; }
@@ -1373,7 +1373,7 @@ export component SessionGrid inherits Rectangle {
                         mouse-cursor: pointer;
                         clicked => { SessionUi.track-action(i, "back"); }
                     }
-                    TipWatch { hovered: deck-mark.has-hover; pressed: deck-mark.pressed; title: "On Deck " + t.deck + ": tap to bring back"; }
+                    TipWatch { hovered: deck-mark.has-hover; pressed: deck-mark.pressed; title: @tr("On Deck {}: tap to bring back", t.deck); }
                 }
             }
             // Stop button.
@@ -1528,12 +1528,12 @@ export component SessionGrid inherits Rectangle {
             Text {
                 x: 6px;
                 y: 4px;
-                text: "Main";
+                text: @tr("Main");
                 color: Theme.text;
                 font-size: 12px;
                 font-weight: 700;
             }
-            TipWatch { hovered: main-ta.has-hover; pressed: main-ta.pressed; title: "Drag onto a deck to play the Session there"; }
+            TipWatch { hovered: main-ta.has-hover; pressed: main-ta.pressed; title: @tr("Drag onto a deck to play the Session there"); }
         }
     }
     scenes := Flickable {
@@ -1605,7 +1605,7 @@ export component SessionGrid inherits Rectangle {
                 alignment: center;
                 Rectangle { width: 8px; height: 8px; background: Theme.text; }
             }
-            Text { text: "Stop all"; color: Theme.text; font-size: 11px; vertical-alignment: center; }
+            Text { text: @tr("Stop all"); color: Theme.text; font-size: 11px; vertical-alignment: center; }
         }
         stop-all := TouchArea { clicked => { SessionUi.stop-all(); } }
     }
@@ -1727,13 +1727,13 @@ export component SessionGrid inherits Rectangle {
         VerticalLayout {
             padding: 5px;
             spacing: 1px;
-            SessionMenuItem { text: "Cut"; key: SessionUi.mac ? "⌘X" : "Ctrl+X"; clicked => { SessionUi.track-action(root.menu-track, "cut"); } }
-            SessionMenuItem { text: "Copy"; key: SessionUi.mac ? "⌘C" : "Ctrl+C"; clicked => { SessionUi.track-action(root.menu-track, "copy"); } }
-            if SessionUi.can-paste: SessionMenuItem { text: "Paste"; key: SessionUi.mac ? "⌘V" : "Ctrl+V"; clicked => { SessionUi.track-action(root.menu-track, "paste"); } }
-            SessionMenuItem { text: "Duplicate"; key: SessionUi.mac ? "⌘D" : "Ctrl+D"; clicked => { SessionUi.track-action(root.menu-track, "duplicate"); } }
-            if SessionUi.tracks.length > 1: SessionMenuItem { text: "Delete"; key: "Del"; clicked => { SessionUi.track-action(root.menu-track, "delete"); } }
+            SessionMenuItem { text: @tr("menu" => "Cut"); key: SessionUi.mac ? "⌘X" : "Ctrl+X"; clicked => { SessionUi.track-action(root.menu-track, "cut"); } }
+            SessionMenuItem { text: @tr("Copy"); key: SessionUi.mac ? "⌘C" : "Ctrl+C"; clicked => { SessionUi.track-action(root.menu-track, "copy"); } }
+            if SessionUi.can-paste: SessionMenuItem { text: @tr("Paste"); key: SessionUi.mac ? "⌘V" : "Ctrl+V"; clicked => { SessionUi.track-action(root.menu-track, "paste"); } }
+            SessionMenuItem { text: @tr("Duplicate"); key: SessionUi.mac ? "⌘D" : "Ctrl+D"; clicked => { SessionUi.track-action(root.menu-track, "duplicate"); } }
+            if SessionUi.tracks.length > 1: SessionMenuItem { text: @tr("Delete"); key: "Del"; clicked => { SessionUi.track-action(root.menu-track, "delete"); } }
             Rectangle { height: 9px; Rectangle { height: 1px; background: Theme.border; } }
-            SessionMenuItem { text: "Rename"; key: SessionUi.mac ? "⌘R" : "Ctrl+R"; clicked => { root.rename(0, root.menu-track, -1, SessionUi.tracks[root.menu-track].name); } }
+            SessionMenuItem { text: @tr("Rename"); key: SessionUi.mac ? "⌘R" : "Ctrl+R"; clicked => { root.rename(0, root.menu-track, -1, SessionUi.tracks[root.menu-track].name); } }
             Rectangle { height: 9px; Rectangle { height: 1px; background: Theme.border; } }
             // On a deck of its own (the deck's fader becomes its fader), or
             // back in the Session only.
@@ -1743,7 +1743,7 @@ export component SessionGrid inherits Rectangle {
                 padding-left: 21px;
                 padding-right: 8px;
                 spacing: 4px;
-                Text { text: "Show on Deck"; color: Theme.text; font-size: 12px; vertical-alignment: center; horizontal-stretch: 1; }
+                Text { text: @tr("Show on Deck"); color: Theme.text; font-size: 12px; vertical-alignment: center; horizontal-stretch: 1; }
                 for d in root.decks: Rectangle {
                     property <bool> on: root.menu-track >= 0 && root.menu-track < SessionUi.tracks.length && SessionUi.tracks[root.menu-track].deck == d + 1;
                     width: 26px;
@@ -1762,12 +1762,12 @@ export component SessionGrid inherits Rectangle {
                 }
             }
             if root.menu-track >= 0 && root.menu-track < SessionUi.tracks.length && SessionUi.tracks[root.menu-track].deck > 0: SessionMenuItem {
-                text: "Back to Session";
+                text: @tr("Back to Session");
                 clicked => { SessionUi.track-action(root.menu-track, "back"); }
             }
             Rectangle { height: 9px; Rectangle { height: 1px; background: Theme.border; } }
-            SessionMenuItem { text: "Insert Audio Track"; key: SessionUi.mac ? "⌘T" : "Ctrl+T"; clicked => { SessionUi.track-action(root.menu-track, "insert-audio"); } }
-            SessionMenuItem { text: "Insert MIDI Track"; key: SessionUi.mac ? "⇧⌘T" : "Ctrl+Shift+T"; clicked => { SessionUi.track-action(root.menu-track, "insert-midi"); } }
+            SessionMenuItem { text: @tr("Insert Audio Track"); key: SessionUi.mac ? "⌘T" : "Ctrl+T"; clicked => { SessionUi.track-action(root.menu-track, "insert-audio"); } }
+            SessionMenuItem { text: @tr("Insert MIDI Track"); key: SessionUi.mac ? "⇧⌘T" : "Ctrl+Shift+T"; clicked => { SessionUi.track-action(root.menu-track, "insert-midi"); } }
             Rectangle { height: 9px; Rectangle { height: 1px; background: Theme.border; } }
             // The colours, as Live's grid: 14 to a row.
             Rectangle {
@@ -1854,23 +1854,23 @@ export component SessionGrid inherits Rectangle {
         clip-items := VerticalLayout {
             padding: 5px;
             spacing: 1px;
-            if root.menu-has-clip: SessionMenuItem { text: "Cut"; key: SessionUi.mac ? "⌘X" : "Ctrl+X"; clicked => { SessionUi.clip-action(root.menu-track, root.menu-scene, "cut"); } }
-            if root.menu-has-clip: SessionMenuItem { text: "Copy"; key: SessionUi.mac ? "⌘C" : "Ctrl+C"; clicked => { SessionUi.clip-action(root.menu-track, root.menu-scene, "copy"); } }
-            if SessionUi.can-paste-clip: SessionMenuItem { text: "Paste"; key: SessionUi.mac ? "⌘V" : "Ctrl+V"; clicked => { SessionUi.clip-action(root.menu-track, root.menu-scene, "paste"); } }
-            if root.menu-has-clip: SessionMenuItem { text: "Duplicate"; key: SessionUi.mac ? "⌘D" : "Ctrl+D"; clicked => { SessionUi.clip-action(root.menu-track, root.menu-scene, "duplicate"); } }
-            if root.menu-has-clip: SessionMenuItem { text: "Delete"; key: "Del"; clicked => { SessionUi.clip-action(root.menu-track, root.menu-scene, "delete"); } }
+            if root.menu-has-clip: SessionMenuItem { text: @tr("menu" => "Cut"); key: SessionUi.mac ? "⌘X" : "Ctrl+X"; clicked => { SessionUi.clip-action(root.menu-track, root.menu-scene, "cut"); } }
+            if root.menu-has-clip: SessionMenuItem { text: @tr("Copy"); key: SessionUi.mac ? "⌘C" : "Ctrl+C"; clicked => { SessionUi.clip-action(root.menu-track, root.menu-scene, "copy"); } }
+            if SessionUi.can-paste-clip: SessionMenuItem { text: @tr("Paste"); key: SessionUi.mac ? "⌘V" : "Ctrl+V"; clicked => { SessionUi.clip-action(root.menu-track, root.menu-scene, "paste"); } }
+            if root.menu-has-clip: SessionMenuItem { text: @tr("Duplicate"); key: SessionUi.mac ? "⌘D" : "Ctrl+D"; clicked => { SessionUi.clip-action(root.menu-track, root.menu-scene, "duplicate"); } }
+            if root.menu-has-clip: SessionMenuItem { text: @tr("Delete"); key: "Del"; clicked => { SessionUi.clip-action(root.menu-track, root.menu-scene, "delete"); } }
             if root.menu-has-clip: Rectangle { height: 9px; Rectangle { height: 1px; background: Theme.border; } }
-            if root.menu-has-clip: SessionMenuItem { text: "Rename"; key: SessionUi.mac ? "⌘R" : "Ctrl+R"; clicked => { SessionUi.clip-action(root.menu-track, root.menu-scene, "rename"); } }
+            if root.menu-has-clip: SessionMenuItem { text: @tr("Rename"); key: SessionUi.mac ? "⌘R" : "Ctrl+R"; clicked => { SessionUi.clip-action(root.menu-track, root.menu-scene, "rename"); } }
             if root.menu-has-clip: SessionMenuItem {
-                text: "Launch Settings…";
+                text: @tr("Launch Settings…");
                 clicked => {
                     SessionUi.launch-opened(root.menu-track, root.menu-scene);
                     launch-menu.show();
                 }
             }
-            if root.menu-has-clip && SessionUi.tracks[root.menu-track].kind == "AUDIO": SessionMenuItem { text: "Edit Sample"; clicked => { SessionUi.edit-sample(root.menu-track, root.menu-scene); } }
-            if root.menu-has-clip: SessionMenuItem { text: "Double Loop"; clicked => { SessionUi.clip-action(root.menu-track, root.menu-scene, "double"); } }
-            SessionMenuItem { text: "Insert Scene"; key: SessionUi.mac ? "⌘I" : "Ctrl+I"; clicked => { SessionUi.clip-action(root.menu-track, root.menu-scene, "insert-scene"); } }
+            if root.menu-has-clip && SessionUi.tracks[root.menu-track].kind == "AUDIO": SessionMenuItem { text: @tr("Edit Sample"); clicked => { SessionUi.edit-sample(root.menu-track, root.menu-scene); } }
+            if root.menu-has-clip: SessionMenuItem { text: @tr("Double Loop"); clicked => { SessionUi.clip-action(root.menu-track, root.menu-scene, "double"); } }
+            SessionMenuItem { text: @tr("Insert Scene"); key: SessionUi.mac ? "⌘I" : "Ctrl+I"; clicked => { SessionUi.clip-action(root.menu-track, root.menu-scene, "insert-scene"); } }
             if root.menu-has-clip: Rectangle { height: 9px; Rectangle { height: 1px; background: Theme.border; } }
             if root.menu-has-clip: Rectangle {
                 height: 5 * 19px + 8px;
@@ -1892,7 +1892,7 @@ export component SessionGrid inherits Rectangle {
                     }
                 }
             }
-            if root.menu-has-clip: SessionMenuItem { text: "Track Colour"; clicked => { SessionUi.set-clip-color(root.menu-track, root.menu-scene, -1); } }
+            if root.menu-has-clip: SessionMenuItem { text: @tr("Track Color"); clicked => { SessionUi.set-clip-color(root.menu-track, root.menu-scene, -1); } }
         }
     }
     // A clip's launch settings: how its button plays it and what follows.
@@ -1914,7 +1914,7 @@ export component SessionGrid inherits Rectangle {
         launch-items := VerticalLayout {
             padding: 8px;
             spacing: 5px;
-            Text { text: "Launch"; color: Theme.text; font-size: 12px; font-weight: 700; }
+            Text { text: @tr("Launch"); color: Theme.text; font-size: 12px; font-weight: 700; }
             HorizontalLayout {
                 spacing: 3px;
                 for m[k] in ["Trigger", "Gate", "Toggle", "Repeat"]: LaunchChip {
@@ -1927,13 +1927,13 @@ export component SessionGrid inherits Rectangle {
                 spacing: 4px;
                 LaunchStepper {
                     horizontal-stretch: 1;
-                    label: "Quantize";
+                    label: @tr("Quantize");
                     value: l.quantize;
                     stepped(d) => { SessionUi.launch-set(root.menu-track, root.menu-scene, "quantize", d); }
                 }
                 LaunchChip {
                     width: 64px;
-                    text: "Legato";
+                    text: @tr("Legato");
                     on: l.legato;
                     clicked => { SessionUi.launch-set(root.menu-track, root.menu-scene, "legato", l.legato ? 0 : 1); }
                 }
@@ -1942,24 +1942,24 @@ export component SessionGrid inherits Rectangle {
                 spacing: 4px;
                 LaunchChip {
                     width: 64px;
-                    text: "Follow";
+                    text: @tr("Follow");
                     on: l.follow;
                     clicked => { SessionUi.launch-set(root.menu-track, root.menu-scene, "follow", l.follow ? 0 : 1); }
                 }
                 if l.follow: LaunchStepper {
                     horizontal-stretch: 1;
-                    label: "After";
+                    label: @tr("After");
                     value: l.after;
                     stepped(d) => { SessionUi.launch-set(root.menu-track, root.menu-scene, "after", d); }
                 }
             }
             if l.follow: LaunchStepper {
-                label: "A";
+                label: @tr("A");
                 value: l.a;
                 stepped(d) => { SessionUi.launch-set(root.menu-track, root.menu-scene, "a", d); }
             }
             if l.follow: LaunchStepper {
-                label: "B";
+                label: @tr("B");
                 value: l.b;
                 stepped(d) => { SessionUi.launch-set(root.menu-track, root.menu-scene, "b", d); }
             }
@@ -1987,13 +1987,13 @@ export component SessionGrid inherits Rectangle {
         scene-items := VerticalLayout {
             padding: 5px;
             spacing: 1px;
-            SessionMenuItem { text: "Launch Scene"; clicked => { SessionUi.scene-action(root.menu-scene, "launch"); } }
+            SessionMenuItem { text: @tr("Launch Scene"); clicked => { SessionUi.scene-action(root.menu-scene, "launch"); } }
             Rectangle { height: 9px; Rectangle { height: 1px; background: Theme.border; } }
-            SessionMenuItem { text: "Insert Scene"; clicked => { SessionUi.scene-action(root.menu-scene, "insert"); } }
-            SessionMenuItem { text: "Duplicate"; clicked => { SessionUi.scene-action(root.menu-scene, "duplicate"); } }
-            if SessionUi.scenes > 1: SessionMenuItem { text: "Delete"; clicked => { SessionUi.scene-action(root.menu-scene, "delete"); } }
+            SessionMenuItem { text: @tr("Insert Scene"); clicked => { SessionUi.scene-action(root.menu-scene, "insert"); } }
+            SessionMenuItem { text: @tr("Duplicate"); clicked => { SessionUi.scene-action(root.menu-scene, "duplicate"); } }
+            if SessionUi.scenes > 1: SessionMenuItem { text: @tr("Delete"); clicked => { SessionUi.scene-action(root.menu-scene, "delete"); } }
             SessionMenuItem {
-                text: "Rename";
+                text: @tr("Rename");
                 clicked => {
                     root.rename(2, 0, root.menu-scene,
                         root.menu-scene >= 0 && root.menu-scene < SessionUi.scene-rows.length ? SessionUi.scene-rows[root.menu-scene].name : "");
@@ -2020,7 +2020,7 @@ export component SessionGrid inherits Rectangle {
                     }
                 }
             }
-            SessionMenuItem { text: "No Colour"; clicked => { SessionUi.set-scene-color(root.menu-scene, -1); } }
+            SessionMenuItem { text: @tr("No Color"); clicked => { SessionUi.set-scene-color(root.menu-scene, -1); } }
         }
     }
     // A track's name, edited over the grid.
@@ -2042,7 +2042,7 @@ export component SessionGrid inherits Rectangle {
                 padding: 14px;
                 spacing: 8px;
                 Text {
-                    text: kind == 1 ? "Rename clip" : kind == 2 ? "Rename scene " + (SessionUi.rename-row + 1) : "Rename track " + (SessionUi.renaming + 1);
+                    text: kind == 1 ? @tr("Rename clip") : kind == 2 ? @tr("Rename scene {}", (SessionUi.rename-row + 1)) : @tr("Rename track {}", (SessionUi.renaming + 1));
                     color: Theme.text;
                     font-size: 13px;
                     font-weight: 600;
@@ -2112,7 +2112,7 @@ export component SessionGrid inherits Rectangle {
             VerticalLayout {
                 padding: 14px;
                 spacing: 8px;
-                Text { text: "Save Session as"; color: Theme.text; font-size: 13px; font-weight: 600; }
+                Text { text: @tr("Save Session as"); color: Theme.text; font-size: 13px; font-weight: 600; }
                 Rectangle {
                     clip: true;
                     height: 28px;
@@ -2139,7 +2139,7 @@ export component SessionGrid inherits Rectangle {
                     }
                 }
                 Text {
-                    text: SessionUi.name-error != "" ? SessionUi.name-error : "Saved in Music › openDJ › Sessions";
+                    text: SessionUi.name-error != "" ? SessionUi.name-error : @tr("Saved in Music › openDJ › Sessions");
                     color: SessionUi.name-error != "" ? Theme.f-ff5500 : Look.dim;
                     font-size: 10px;
                     overflow: elide;
@@ -2147,8 +2147,8 @@ export component SessionGrid inherits Rectangle {
                 HorizontalLayout {
                     alignment: end;
                     spacing: 6px;
-                    SwitchPill { text: "Cancel"; font-size: 11px; on: false; clicked => { SessionUi.naming = false; } }
-                    SwitchPill { text: "Save"; font-size: 11px; on: true; clicked => { SessionUi.save-named(name-input.text); } }
+                    SwitchPill { text: @tr("Cancel"); font-size: 11px; on: false; clicked => { SessionUi.naming = false; } }
+                    SwitchPill { text: @tr("Save"); font-size: 11px; on: true; clicked => { SessionUi.save-named(name-input.text); } }
                 }
             }
             // The menu or key that opened this hands focus back when it
@@ -2174,19 +2174,19 @@ export component SessionHint inherits HorizontalLayout {
     padding-top: 6px;
     spacing: 8px;
     if SessionUi.loading: Text {
-        text: "Opening the Live set…";
+        text: @tr("Opening the Live set…");
         color: Theme.text-dim;
         font-size: 12px;
         vertical-alignment: center;
     }
     if !SessionUi.loading: SwitchPill {
-        text: "New Session";
+        text: @tr("New Session");
         font-size: 11px;
         on: false;
         clicked => { SessionUi.new-session(); }
     }
     if !SessionUi.loading: SwitchPill {
-        text: "Open Live set…";
+        text: @tr("Open Live set…");
         font-size: 11px;
         on: false;
         clicked => { SessionUi.open-set(); }
@@ -2206,21 +2206,21 @@ export component SessionEmpty inherits Rectangle {
         alignment: center;
         spacing: 6px;
         Text {
-            text: "The Session is empty";
+            text: @tr("The Session is empty");
             color: Theme.text-dim;
             font-size: 14px;
             font-weight: 600;
             horizontal-alignment: center;
         }
         Text {
-            text: "Open a Live set to launch its clips here, in time with the decks.";
+            text: @tr("Open a Live set to launch its clips here, in time with the decks.");
             color: Theme.text-dim;
             font-size: 12px;
             horizontal-alignment: center;
         }
         SessionHint {}
         Text {
-            text: "Instruments and presets: drag one from the left onto a deck, or double-click it.";
+            text: @tr("Instruments and presets: drag one from the left onto a deck, or double-click it.");
             color: Look.faint;
             font-size: 11px;
             horizontal-alignment: center;
@@ -2232,7 +2232,7 @@ export component SessionEmpty inherits Rectangle {
 // The Session's name on its header: a menu with New Session, Open… and the
 // sets opened lately.
 export component SessionMenu inherits Rectangle {
-    property <string> label: SessionUi.loading ? "Opening…" : SessionUi.open ? SessionUi.name : "No Session";
+    property <string> label: SessionUi.loading ? @tr("Opening…") : SessionUi.open ? SessionUi.name : @tr("No Session");
     width: row.preferred-width;
     height: 24px;
     border-radius: Theme.corner(5px);
@@ -2273,10 +2273,10 @@ export component SessionMenu inherits Rectangle {
         }
         VerticalLayout {
             padding: 5px;
-            SessionMenuItem { text: "+ New Session"; strong: true; clicked => { SessionUi.new-session(); } }
-            SessionMenuItem { text: "Open…"; key: SessionUi.mac ? "⌘O" : "Ctrl+O"; clicked => { SessionUi.open-set(); } }
-            SessionMenuItem { text: "Save"; key: SessionUi.mac ? "⌘S" : "Ctrl+S"; clicked => { SessionUi.save(); } }
-            SessionMenuItem { text: "Save As…"; key: SessionUi.mac ? "⇧⌘S" : "Ctrl+Shift+S"; clicked => { SessionUi.save-as(); } }
+            SessionMenuItem { text: @tr("+ New Session"); strong: true; clicked => { SessionUi.new-session(); } }
+            SessionMenuItem { text: @tr("Open…"); key: SessionUi.mac ? "⌘O" : "Ctrl+O"; clicked => { SessionUi.open-set(); } }
+            SessionMenuItem { text: @tr("Save"); key: SessionUi.mac ? "⌘S" : "Ctrl+S"; clicked => { SessionUi.save(); } }
+            SessionMenuItem { text: @tr("Save As…"); key: SessionUi.mac ? "⇧⌘S" : "Ctrl+Shift+S"; clicked => { SessionUi.save-as(); } }
             if SessionUi.recent.length > 0: Rectangle {
                 height: 9px;
                 Rectangle { height: 1px; background: Theme.border; }
@@ -2562,7 +2562,7 @@ component DeviceCard inherits Rectangle {
                     border-width: 1px;
                     border-color: Theme.scrim;
                     Text {
-                        text: "Macros";
+                        text: @tr("Macros");
                         color: Theme.text.with-alpha(device.macros ? 0.9 : 0.5);
                         font-size: 9px;
                         font-weight: 700;
@@ -2683,7 +2683,7 @@ export component DeviceBar inherits Rectangle {
                 border-width: 1px;
                 border-color: Look.line;
                 Text {
-                    text: SessionUi.devices.length == 0 ? "Drop instruments and effects here" : "Drop more here";
+                    text: SessionUi.devices.length == 0 ? @tr("Drop instruments and effects here") : @tr("Drop more here");
                     color: Look.faint;
                     font-size: 11px;
                     wrap: word-wrap;
@@ -2801,7 +2801,7 @@ export component SessionBar inherits HorizontalLayout {
                 border-color: Theme.lilac.with-alpha(0.6);
                 tempo-label := Text { text: "MASTER"; color: Theme.lilac-text; font-size: 9px; font-weight: 700; }
                 tempo-ta := TouchArea { }
-                TipWatch { hovered: tempo-ta.has-hover; pressed: tempo-ta.pressed; title: "Follows the master deck"; }
+                TipWatch { hovered: tempo-ta.has-hover; pressed: tempo-ta.pressed; title: @tr("Follows the master deck"); }
             }
         }
     }
@@ -2853,7 +2853,7 @@ export component SessionBar inherits HorizontalLayout {
     VerticalLayout {
         alignment: center;
         BarBox {
-            label: "Quantize";
+            label: @tr("Quantize");
             value: SessionUi.quantize-text;
             menu: true;
             clicked => { q-menu.show(); }
@@ -2878,9 +2878,9 @@ export component SessionBar inherits HorizontalLayout {
         alignment: center;
         HorizontalLayout {
             spacing: 4px;
-            BarButton { glyph: "▶"; tint: Theme.stage-ready; on: SessionUi.playing; tip: "Play the Session"; clicked => { SessionUi.transport-play(); } }
-            BarButton { glyph: "■"; tint: Theme.text; tip: "Stop the Session"; clicked => { SessionUi.transport-stop(); } }
-            BarButton { glyph: "●"; tint: Theme.c-ff453a; on: SessionUi.recording; tip: "Record a clip"; clicked => { SessionUi.transport-record(); } }
+            BarButton { glyph: "▶"; tint: Theme.stage-ready; on: SessionUi.playing; tip: @tr("Play the Session"); clicked => { SessionUi.transport-play(); } }
+            BarButton { glyph: "■"; tint: Theme.text; tip: @tr("Stop the Session"); clicked => { SessionUi.transport-stop(); } }
+            BarButton { glyph: "●"; tint: Theme.c-ff453a; on: SessionUi.recording; tip: @tr("Record a clip"); clicked => { SessionUi.transport-record(); } }
         }
     }
     VerticalLayout {
@@ -2911,16 +2911,16 @@ export component SessionBar inherits HorizontalLayout {
                 height: 24px;
                 border-radius: Theme.corner(5px);
                 background: Theme.selection;
-                s-label := Text { text: "Session"; color: Theme.on-row-selection; font-size: 11px; }
+                s-label := Text { text: @tr("Session"); color: Theme.on-row-selection; font-size: 11px; }
             }
             Rectangle {
                 width: a-label.preferred-width + 20px;
                 height: 24px;
                 border-radius: Theme.corner(5px);
                 background: Theme.control;
-                a-label := Text { text: "Arrange"; color: Theme.text-dim.with-alpha(0.6); font-size: 11px; }
+                a-label := Text { text: @tr("Arrange"); color: Theme.text-dim.with-alpha(0.6); font-size: 11px; }
                 ata := TouchArea { }
-                TipWatch { hovered: ata.has-hover; pressed: ata.pressed; title: "Not built yet"; }
+                TipWatch { hovered: ata.has-hover; pressed: ata.pressed; title: @tr("Not built yet"); }
             }
         }
     }

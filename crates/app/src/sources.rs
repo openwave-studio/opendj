@@ -2997,7 +2997,15 @@ mod tests {
             let len = ui[from..].find(']').expect("a closing ]");
             ui[from..from + len]
                 .split(',')
-                .map(|n| n.trim().trim_matches('"'))
+                // A name marked for translation, @tr("Library"), is the
+                // same source.
+                .map(|n| {
+                    let n = n.trim();
+                    n.strip_prefix("@tr(")
+                        .and_then(|n| n.strip_suffix(')'))
+                        .unwrap_or(n)
+                        .trim_matches('"')
+                })
                 .collect()
         })
         .collect();

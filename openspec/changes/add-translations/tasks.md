@@ -8,11 +8,11 @@
 
 ## 2. Mark the screens' text
 
-- [ ] 2.1 Decks, mixer, FX bar, waveform panels and top bar
-- [ ] 2.2 Browser: rail, tree, track list, side panel, filters, menus, Health
+- [x] 2.1 Decks, mixer, FX bar, waveform panels and top bar
+- [x] 2.2 Browser: rail, tree, track list, side panel, filters, menus, Health
 - [ ] 2.3 Settings pages
 - [ ] 2.4 Dialogs, tours, welcome, tasks, export and the rest
-- [ ] 2.5 Jam, instruments, Groove Box, Session and plugin panels
+- [x] 2.5 Jam, instruments, Groove Box, Session and plugin panels
 
 ## 3. Mark text made in Rust
 

@@ -178,13 +178,13 @@ component ClipBoxes inherits Rectangle {
             width: 168px;
             spacing: 4px;
             alignment: start;
-            Text { text: "Clip"; color: Theme.text-dim; font-size: 10px; font-weight: 700; }
+            Text { text: @tr("Clip"); color: Theme.text-dim; font-size: 10px; font-weight: 700; }
             Row {
-                label: "Start";
+                label: @tr("Start");
                 TimeBoxes { time: SessionSample.start; step(part, n) => { SessionSample.step("start", part, n); } }
             }
             Row {
-                label: "End";
+                label: @tr("End");
                 TimeBoxes { time: SessionSample.end; step(part, n) => { SessionSample.step("end", part, n); } }
             }
             HorizontalLayout {
@@ -192,18 +192,18 @@ component ClipBoxes inherits Rectangle {
                 spacing: 6px;
                 Btn {
                     width: 52px;
-                    label: "Loop";
+                    label: @tr("Loop");
                     on: SessionSample.looped;
                     clicked => { SessionSample.set("loop", SessionSample.looped ? 0 : 1); }
                 }
                 Rectangle { }
             }
             Row {
-                label: "Position";
+                label: @tr("Position");
                 TimeBoxes { time: SessionSample.position; step(part, n) => { SessionSample.step("position", part, n); } }
             }
             Row {
-                label: "Length";
+                label: @tr("Length");
                 TimeBoxes { time: SessionSample.length; step(part, n) => { SessionSample.step("length", part, n); } }
             }
         }
@@ -212,7 +212,7 @@ component ClipBoxes inherits Rectangle {
             width: 150px;
             spacing: 4px;
             alignment: start;
-            Text { text: "Audio"; color: Theme.text-dim; font-size: 10px; font-weight: 700; }
+            Text { text: @tr("Audio"); color: Theme.text-dim; font-size: 10px; font-weight: 700; }
             Text {
                 text: SessionSample.file;
                 color: SessionSample.missing ? Theme.danger : Theme.text;
@@ -220,7 +220,7 @@ component ClipBoxes inherits Rectangle {
                 overflow: elide;
             }
             if SessionSample.tempo != "": Row {
-                label: "BPM";
+                label: @tr("BPM");
                 // Read from the file: not a box to drag.
                 Text {
                     text: SessionSample.tempo;
@@ -233,12 +233,12 @@ component ClipBoxes inherits Rectangle {
             if SessionSample.tempo != "": HorizontalLayout {
                 height: 18px;
                 spacing: 2px;
-                Btn { label: "÷2"; tip: "Halve the tempo"; clicked => { SessionSample.set("tempo", -1); } }
-                Btn { label: "×2"; tip: "Double the tempo"; clicked => { SessionSample.set("tempo", 1); } }
+                Btn { label: "÷2"; tip: @tr("Halve the tempo"); clicked => { SessionSample.set("tempo", -1); } }
+                Btn { label: "×2"; tip: @tr("Double the tempo"); clicked => { SessionSample.set("tempo", 1); } }
             }
-            if SessionSample.tempo == "": Dim { height: 18px; text: "Not warped"; }
+            if SessionSample.tempo == "": Dim { height: 18px; text: @tr("Not warped"); }
             Row {
-                label: "Gain";
+                label: @tr("Gain");
                 DragBox {
                     text: SessionSample.gain-text;
                     per-step: 3px;
@@ -247,7 +247,7 @@ component ClipBoxes inherits Rectangle {
                 }
             }
             Row {
-                label: "Pitch";
+                label: @tr("Pitch");
                 DragBox {
                     text: SessionSample.semitones;
                     step(n) => { SessionSample.set("pitch", n); }
@@ -301,7 +301,7 @@ export component SampleBar inherits Rectangle {
                             colorize: Theme.text-dim;
                         }
                         close-ta := TouchArea { clicked => { SessionSample.close(); } }
-                        TipWatch { hovered: close-ta.has-hover; pressed: close-ta.pressed; title: "Back to devices"; }
+                        TipWatch { hovered: close-ta.has-hover; pressed: close-ta.pressed; title: @tr("Back to devices"); }
                     }
                 }
             }
@@ -410,7 +410,7 @@ export component SampleBar inherits Rectangle {
                     background: Theme.text;
                 }
                 if SessionSample.missing: Text {
-                    text: "The file wasn't found";
+                    text: @tr("The file wasn't found");
                     color: Theme.text-dim;
                     font-size: 12px;
                 }

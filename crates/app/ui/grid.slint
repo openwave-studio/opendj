@@ -125,8 +125,8 @@ export component GridDeck inherits Rectangle {
                 alignment: center;
                 horizontal-stretch: 1;
                 min-width: 0px;
-                Text { text: info.loaded || info.fetching ? info.title : "Empty"; color: Theme.text; font-size: 15px; font-weight: 600; overflow: elide; }
-                Text { text: info.loaded ? info.artist : "No track loaded"; color: Theme.text-dim; font-size: 11px; overflow: elide; }
+                Text { text: info.loaded || info.fetching ? info.title : @tr("Empty"); color: Theme.text; font-size: 15px; font-weight: 600; overflow: elide; }
+                Text { text: info.loaded ? info.artist : @tr("No track loaded"); color: Theme.text-dim; font-size: 11px; overflow: elide; }
             }
             if !empty: VerticalLayout {
                 alignment: center;
@@ -176,8 +176,8 @@ export component GridDeck inherits Rectangle {
                         alignment: center;
                         spacing: 6px;
                         HorizontalLayout { alignment: center; Image { width: 18px; height: 18px; source: Icons.download; colorize: Theme.text-dim; } }
-                        Text { text: "Drop a track on deck " + (deck + 1); color: Theme.text-dim; font-size: 14px; horizontal-alignment: center; }
-                        Text { text: "or right-click a track › Load on Deck"; color: Theme.n-6e6e73; font-size: 11px; horizontal-alignment: center; }
+                        Text { text: @tr("Drop a track on deck {}", (deck + 1)); color: Theme.text-dim; font-size: 14px; horizontal-alignment: center; }
+                        Text { text: @tr("or right-click a track › Load on Deck"); color: Theme.n-6e6e73; font-size: 11px; horizontal-alignment: center; }
                     }
                 }
             }
