@@ -987,7 +987,7 @@ export component GrooveTitle inherits Rectangle {
     property <bool> playing: Controls.value(Controls.resolve(group, "play"), Controls.tick) > 0;
     // The ⏏ goes while the Groove Box plays: so does its tip.
     changed playing => {
-        if playing && HoverTip.title == "Unload deck" {
+        if playing && HoverTip.title == @tr("Unload deck") {
             HoverTip.shown = false;
         }
     }

@@ -173,7 +173,15 @@ msgid "The part of the control the knob or fader covers: 0% to 100% is all of it
 msgstr ""
 
 #: crates/app/ui/controller_editor.slint
+msgid "Min"
+msgstr ""
+
+#: crates/app/ui/controller_editor.slint
 msgid "to"
+msgstr ""
+
+#: crates/app/ui/controller_editor.slint
+msgid "Max"
 msgstr ""
 
 #: crates/app/ui/controller_editor.slint
@@ -205,7 +213,6 @@ msgid "Up is down: for a fader or knob that works the wrong way."
 msgstr ""
 
 #: crates/app/ui/controller_editor.slint
-#: crates/app/ui/main_bars.slint
 #: crates/app/ui/mapcolumn.slint
 msgid "Light"
 msgstr ""
@@ -328,7 +335,6 @@ msgstr ""
 #: crates/app/ui/deck_fx.slint
 #: crates/app/ui/instruments.slint
 #: crates/app/ui/library_health.slint
-#: crates/app/ui/library_side_tabs.slint
 #: crates/app/ui/mapcolumn.slint
 #: crates/app/ui/sources.slint
 msgid "All"
@@ -399,6 +405,12 @@ msgstr ""
 
 #: crates/app/ui/deck.slint
 msgid "Clear bank {}"
+msgstr ""
+
+#: crates/app/ui/deck.slint
+#: crates/app/ui/deck_header.slint
+#: crates/app/ui/deck_titles.slint
+msgid "Unload deck"
 msgstr ""
 
 #: crates/app/ui/deck_fx.slint
@@ -555,7 +567,6 @@ msgid "Auto 2"
 msgstr ""
 
 #: crates/app/ui/deck_groove.slint
-#: crates/app/ui/skins.slint
 msgid "Fill"
 msgstr ""
 
@@ -679,11 +690,6 @@ msgstr ""
 
 #: crates/app/ui/deck_guitar_loop.slint
 msgid "the bars just played"
-msgstr ""
-
-#: crates/app/ui/deck_header.slint
-#: crates/app/ui/deck_titles.slint
-msgid "Unload deck"
 msgstr ""
 
 #: crates/app/ui/deck_header.slint
@@ -909,6 +915,11 @@ msgid "Strum from"
 msgstr ""
 
 #: crates/app/ui/deck_instrument.slint
+msgctxt "pitch"
+msgid "Low"
+msgstr ""
+
+#: crates/app/ui/deck_instrument.slint
 msgid "High"
 msgstr ""
 
@@ -937,7 +948,7 @@ msgid "Rand"
 msgstr ""
 
 #: crates/app/ui/deck_instrument.slint
-#: crates/app/ui/library_side_tabs.slint
+msgctxt "arp"
 msgid "Played"
 msgstr ""
 
@@ -1674,7 +1685,6 @@ msgid "Name"
 msgstr ""
 
 #: crates/app/ui/filters.slint
-#: crates/app/ui/library_tree.slint
 msgid "Folder"
 msgstr ""
 
@@ -2351,7 +2361,6 @@ msgid "Untick a change to leave it as it is. Apply writes the ticked ones to you
 msgstr ""
 
 #: crates/app/ui/library_health.slint
-#: crates/app/ui/mixer.slint
 #: crates/app/ui/preferences.slint
 #: crates/app/ui/remix.slint
 #: crates/app/ui/skins.slint
@@ -2574,6 +2583,14 @@ msgstr ""
 
 #: crates/app/ui/library_health.slint
 msgid "Sentence case"
+msgstr ""
+
+#: crates/app/ui/library_health.slint
+msgid "UPPER"
+msgstr ""
+
+#: crates/app/ui/library_health.slint
+msgid "lower"
 msgstr ""
 
 #: crates/app/ui/library_health.slint
@@ -3005,7 +3022,6 @@ msgid "Bass swap"
 msgstr ""
 
 #: crates/app/ui/library_side.slint
-#: crates/app/ui/session.slint
 msgid "Cut"
 msgstr ""
 
@@ -3210,7 +3226,17 @@ msgid "Who asked, the singer, when"
 msgstr ""
 
 #: crates/app/ui/library_side_tabs.slint
+msgctxt "requests"
+msgid "All"
+msgstr ""
+
+#: crates/app/ui/library_side_tabs.slint
 msgid "To play"
+msgstr ""
+
+#: crates/app/ui/library_side_tabs.slint
+msgctxt "requests"
+msgid "Played"
 msgstr ""
 
 #: crates/app/ui/library_side_tabs.slint
@@ -3584,11 +3610,19 @@ msgid "Delete Playlist…"
 msgstr ""
 
 #: crates/app/ui/library_tree.slint
-msgid "Delete \"{}\"?"
+msgid "Delete Folder"
 msgstr ""
 
 #: crates/app/ui/library_tree.slint
-msgid "Delete {}"
+msgid "Delete Crate"
+msgstr ""
+
+#: crates/app/ui/library_tree.slint
+msgid "Delete Playlist"
+msgstr ""
+
+#: crates/app/ui/library_tree.slint
+msgid "Delete \"{}\"?"
 msgstr ""
 
 #: crates/app/ui/library_tree.slint
@@ -3863,6 +3897,11 @@ msgstr ""
 
 #: crates/app/ui/main_bars.slint
 msgid "Dark"
+msgstr ""
+
+#: crates/app/ui/main_bars.slint
+msgctxt "theme"
+msgid "Light"
 msgstr ""
 
 #: crates/app/ui/main_bars.slint
@@ -4539,6 +4578,11 @@ msgid "Stop all"
 msgstr ""
 
 #: crates/app/ui/session.slint
+msgctxt "menu"
+msgid "Cut"
+msgstr ""
+
+#: crates/app/ui/session.slint
 msgid "Paste"
 msgstr ""
 
@@ -4725,6 +4769,11 @@ msgstr ""
 
 #: crates/app/ui/skins.slint
 msgid "Fit"
+msgstr ""
+
+#: crates/app/ui/skins.slint
+msgctxt "picture"
+msgid "Fill"
 msgstr ""
 
 #: crates/app/ui/skins.slint

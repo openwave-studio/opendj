@@ -965,7 +965,7 @@ export component RowEditor inherits Rectangle {
                 label: @tr("Range");
                 hint: @tr("The part of the control the knob or fader covers: 0% to 100% is all of it.");
                 MenuField {
-                    title: "Min";
+                    title: @tr("Min");
                     width: 90px;
                     text: ControllerEditor.range-steps[ControllerEditor.edit-min];
                     choices: ControllerEditor.range-steps;
@@ -974,7 +974,7 @@ export component RowEditor inherits Rectangle {
                 }
                 Text { text: @tr("to"); color: Theme.text-dim; font-size: 11px; vertical-alignment: center; }
                 MenuField {
-                    title: "Max";
+                    title: @tr("Max");
                     width: 90px;
                     text: ControllerEditor.range-steps[ControllerEditor.edit-max];
                     choices: ControllerEditor.range-steps;

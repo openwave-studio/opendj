@@ -747,7 +747,7 @@ component ChordMenu inherits PopupWindow {
             spacing: 8px;
             NoteFxLabel { text: @tr("Strum from"); }
             NoteSeg {
-                options: ["Low", @tr("High"), @tr("Alt")];
+                options: [@tr("pitch" => "Low"), @tr("High"), @tr("Alt")];
                 picked: from;
                 chose(i) => { Controls.set-value(from-index, i); }
             }
@@ -791,7 +791,7 @@ component ArpMenu inherits PopupWindow {
             spacing: 8px;
             NoteFxLabel { text: @tr("Order"); }
             NoteSeg {
-                options: [@tr("Up"), @tr("Down"), @tr("Up/Dn"), @tr("Rand"), @tr("Played")];
+                options: [@tr("Up"), @tr("Down"), @tr("Up/Dn"), @tr("Rand"), @tr("arp" => "Played")];
                 picked: mode;
                 chose(i) => {
                     Controls.set-value(mode-index, i);

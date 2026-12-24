@@ -1443,7 +1443,7 @@ export component SessionGrid inherits Rectangle {
         VerticalLayout {
             padding: 5px;
             spacing: 1px;
-            SessionMenuItem { text: @tr("Cut"); key: SessionUi.mac ? "⌘X" : "Ctrl+X"; clicked => { SessionUi.track-action(root.menu-track, "cut"); } }
+            SessionMenuItem { text: @tr("menu" => "Cut"); key: SessionUi.mac ? "⌘X" : "Ctrl+X"; clicked => { SessionUi.track-action(root.menu-track, "cut"); } }
             SessionMenuItem { text: @tr("Copy"); key: SessionUi.mac ? "⌘C" : "Ctrl+C"; clicked => { SessionUi.track-action(root.menu-track, "copy"); } }
             if SessionUi.can-paste: SessionMenuItem { text: @tr("Paste"); key: SessionUi.mac ? "⌘V" : "Ctrl+V"; clicked => { SessionUi.track-action(root.menu-track, "paste"); } }
             SessionMenuItem { text: @tr("Duplicate"); key: SessionUi.mac ? "⌘D" : "Ctrl+D"; clicked => { SessionUi.track-action(root.menu-track, "duplicate"); } }

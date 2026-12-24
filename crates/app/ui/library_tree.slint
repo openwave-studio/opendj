@@ -660,7 +660,7 @@ export component FolderTree inherits Rectangle {
 
     // Asks before a list or folder is deleted, saying what goes with it.
     property <string> delete-detail;
-    property <string> delete-what: menu-kind == 1 ? @tr("Folder") : menu-kind == 17 ? @tr("Crate") : @tr("Playlist");
+    property <string> delete-what: menu-kind == 1 ? @tr("Delete Folder") : menu-kind == 17 ? @tr("Delete Crate") : @tr("Delete Playlist");
     delete-popup := PopupWindow {
         x: 8px;
         y: max(8px, menu-y - 60px);
@@ -694,7 +694,7 @@ export component FolderTree inherits Rectangle {
                 height: 34px;
                 border-radius: Theme.corner(8px);
                 background: dta.has-hover ? Theme.c-ff6b5e.darker(0.15) : Theme.c-ff6b5e;
-                Text { text: @tr("Delete {}", delete-what); color: white; font-size: 14px; font-weight: 600; }
+                Text { text: delete-what; color: white; font-size: 14px; font-weight: 600; }
                 dta := TouchArea {
                     mouse-cursor: pointer;
                     clicked => {

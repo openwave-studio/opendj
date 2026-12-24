@@ -176,8 +176,16 @@ msgid "The part of the control the knob or fader covers: 0% to 100% is all of it
 msgstr "La parte del control que cubre la perilla o el fader: de 0% a 100% es todo."
 
 #: crates/app/ui/controller_editor.slint
+msgid "Min"
+msgstr "Mín"
+
+#: crates/app/ui/controller_editor.slint
 msgid "to"
 msgstr "a"
+
+#: crates/app/ui/controller_editor.slint
+msgid "Max"
+msgstr "Máx"
 
 #: crates/app/ui/controller_editor.slint
 msgid "Smoothing"
@@ -208,7 +216,6 @@ msgid "Up is down: for a fader or knob that works the wrong way."
 msgstr "Arriba es abajo: para un fader o una perilla que funciona al revés."
 
 #: crates/app/ui/controller_editor.slint
-#: crates/app/ui/main_bars.slint
 #: crates/app/ui/mapcolumn.slint
 msgid "Light"
 msgstr "Luz"
@@ -331,7 +338,6 @@ msgstr "Opciones"
 #: crates/app/ui/deck_fx.slint
 #: crates/app/ui/instruments.slint
 #: crates/app/ui/library_health.slint
-#: crates/app/ui/library_side_tabs.slint
 #: crates/app/ui/mapcolumn.slint
 #: crates/app/ui/sources.slint
 msgid "All"
@@ -403,6 +409,12 @@ msgstr "Ordenar banco {}"
 #: crates/app/ui/deck.slint
 msgid "Clear bank {}"
 msgstr "Vaciar banco {}"
+
+#: crates/app/ui/deck.slint
+#: crates/app/ui/deck_header.slint
+#: crates/app/ui/deck_titles.slint
+msgid "Unload deck"
+msgstr "Vaciar deck"
 
 #: crates/app/ui/deck_fx.slint
 #: crates/app/ui/fxbar.slint
@@ -563,7 +575,6 @@ msgid "Auto 2"
 msgstr "Auto 2"
 
 #: crates/app/ui/deck_groove.slint
-#: crates/app/ui/skins.slint
 msgid "Fill"
 msgstr "Fill"
 
@@ -688,11 +699,6 @@ msgstr "Primera nota"
 #: crates/app/ui/deck_guitar_loop.slint
 msgid "the bars just played"
 msgstr "los compases recién tocados"
-
-#: crates/app/ui/deck_header.slint
-#: crates/app/ui/deck_titles.slint
-msgid "Unload deck"
-msgstr "Vaciar deck"
 
 #: crates/app/ui/deck_header.slint
 msgid "Pause the deck first"
@@ -917,6 +923,11 @@ msgid "Strum from"
 msgstr "Rasguear desde"
 
 #: crates/app/ui/deck_instrument.slint
+msgctxt "pitch"
+msgid "Low"
+msgstr "Grave"
+
+#: crates/app/ui/deck_instrument.slint
 msgid "High"
 msgstr "Agudo"
 
@@ -945,7 +956,7 @@ msgid "Rand"
 msgstr "Azar"
 
 #: crates/app/ui/deck_instrument.slint
-#: crates/app/ui/library_side_tabs.slint
+msgctxt "arp"
 msgid "Played"
 msgstr "Tocado"
 
@@ -1220,7 +1231,7 @@ msgstr "Teclado"
 
 #: crates/app/ui/deck_pads.slint
 msgid "Key shift"
-msgstr "Cambio de tonalidad"
+msgstr "Cambio de tono"
 
 #: crates/app/ui/deck_pads.slint
 #: crates/app/ui/room_eq.slint
@@ -1682,7 +1693,6 @@ msgid "Name"
 msgstr "Nombre"
 
 #: crates/app/ui/filters.slint
-#: crates/app/ui/library_tree.slint
 msgid "Folder"
 msgstr "Carpeta"
 
@@ -2359,7 +2369,6 @@ msgid "Untick a change to leave it as it is. Apply writes the ticked ones to you
 msgstr "Desmarca un cambio para dejarlo como está. Aplicar escribe los marcados en tu biblioteca y en las etiquetas de los archivos; Deshacer los revierte."
 
 #: crates/app/ui/library_health.slint
-#: crates/app/ui/mixer.slint
 #: crates/app/ui/preferences.slint
 #: crates/app/ui/remix.slint
 #: crates/app/ui/skins.slint
@@ -2583,6 +2592,14 @@ msgstr "Mayúscula En Cada Palabra"
 #: crates/app/ui/library_health.slint
 msgid "Sentence case"
 msgstr "Mayúscula inicial"
+
+#: crates/app/ui/library_health.slint
+msgid "UPPER"
+msgstr "MAYÚSCULAS"
+
+#: crates/app/ui/library_health.slint
+msgid "lower"
+msgstr "minúsculas"
 
 #: crates/app/ui/library_health.slint
 msgid "Takes out what's in (round) and [square] brackets."
@@ -3013,7 +3030,6 @@ msgid "Bass swap"
 msgstr "Cambio de bajos"
 
 #: crates/app/ui/library_side.slint
-#: crates/app/ui/session.slint
 msgid "Cut"
 msgstr "Corte"
 
@@ -3065,7 +3081,7 @@ msgstr "SONANDO"
 
 #: crates/app/ui/library_side.slint
 msgid "UP NEXT"
-msgstr "A CONTINUACIÓN"
+msgstr "SIGUIENTES"
 
 #: crates/app/ui/library_side.slint
 msgid "Put the list in order"
@@ -3218,8 +3234,18 @@ msgid "Who asked, the singer, when"
 msgstr "Quién la pidió, quién canta, cuándo"
 
 #: crates/app/ui/library_side_tabs.slint
+msgctxt "requests"
+msgid "All"
+msgstr "Todas"
+
+#: crates/app/ui/library_side_tabs.slint
 msgid "To play"
 msgstr "Por tocar"
+
+#: crates/app/ui/library_side_tabs.slint
+msgctxt "requests"
+msgid "Played"
+msgstr "Tocadas"
 
 #: crates/app/ui/library_side_tabs.slint
 msgid "played {}"
@@ -3592,12 +3618,20 @@ msgid "Delete Playlist…"
 msgstr "Eliminar playlist…"
 
 #: crates/app/ui/library_tree.slint
-msgid "Delete \"{}\"?"
-msgstr "¿Eliminar \"{}\"?"
+msgid "Delete Folder"
+msgstr "Eliminar carpeta"
 
 #: crates/app/ui/library_tree.slint
-msgid "Delete {}"
-msgstr "Eliminar {}"
+msgid "Delete Crate"
+msgstr "Eliminar crate"
+
+#: crates/app/ui/library_tree.slint
+msgid "Delete Playlist"
+msgstr "Eliminar playlist"
+
+#: crates/app/ui/library_tree.slint
+msgid "Delete \"{}\"?"
+msgstr "¿Eliminar \"{}\"?"
 
 #: crates/app/ui/library_tree.slint
 msgid "Unpin"
@@ -3681,7 +3715,7 @@ msgstr "Reproducir en deck {}"
 
 #: crates/app/ui/live_bar.slint
 msgid "Unloads {}"
-msgstr "Descarga {}"
+msgstr "Vacía {}"
 
 #: crates/app/ui/lyrics.slint
 msgid "Find lyrics"
@@ -3874,6 +3908,11 @@ msgid "Dark"
 msgstr "Oscuro"
 
 #: crates/app/ui/main_bars.slint
+msgctxt "theme"
+msgid "Light"
+msgstr "Claro"
+
+#: crates/app/ui/main_bars.slint
 #: crates/app/ui/wave_height.slint
 msgid "Skin"
 msgstr "Skin"
@@ -4063,11 +4102,11 @@ msgstr "Pistas"
 
 #: crates/app/ui/player.slint
 msgid "Press play to start Up Next"
-msgstr "Presiona play para iniciar A continuación"
+msgstr "Presiona play para iniciar Siguientes"
 
 #: crates/app/ui/player.slint
 msgid "Add tracks to Up Next"
-msgstr "Agrega pistas a A continuación"
+msgstr "Agrega pistas a Siguientes"
 
 #: crates/app/ui/player.slint
 msgid "MIXING"
@@ -4310,11 +4349,11 @@ msgstr "Agregar cue de memoria"
 
 #: crates/app/ui/prep.slint
 msgid "Mix in"
-msgstr "Entrada de mezcla"
+msgstr "Mix in"
 
 #: crates/app/ui/prep.slint
 msgid "Mix out"
-msgstr "Salida de mezcla"
+msgstr "Mix out"
 
 #: crates/app/ui/prep.slint
 msgid "Jump here"
@@ -4547,6 +4586,11 @@ msgid "Stop all"
 msgstr "Detener todo"
 
 #: crates/app/ui/session.slint
+msgctxt "menu"
+msgid "Cut"
+msgstr "Cortar"
+
+#: crates/app/ui/session.slint
 msgid "Paste"
 msgstr "Pegar"
 
@@ -4734,6 +4778,11 @@ msgstr "Toda la ventana"
 #: crates/app/ui/skins.slint
 msgid "Fit"
 msgstr "Ajustar"
+
+#: crates/app/ui/skins.slint
+msgctxt "picture"
+msgid "Fill"
+msgstr "Rellenar"
 
 #: crates/app/ui/skins.slint
 msgid "Tile"

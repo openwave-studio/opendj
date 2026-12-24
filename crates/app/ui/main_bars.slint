@@ -324,7 +324,7 @@ component LayoutItem inherits Rectangle {
 // Dark, Light or Auto (Match system): three segments at the foot of the
 // layout menu, the one in use lit.
 component AppearanceRow inherits Rectangle {
-    property <[string]> names: [@tr("Dark"), @tr("Light"), @tr("Auto")];
+    property <[string]> names: [@tr("Dark"), @tr("theme" => "Light"), @tr("Auto")];
     height: 28px;
     border-radius: Theme.corner(7px);
     background: Theme.n-ffffff0d;

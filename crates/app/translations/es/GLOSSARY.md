@@ -64,6 +64,7 @@ other apps, and openDJ's own product names (openDJ, openDJ Studio).
 | Mute | Silenciar | |
 | Output | Salida | |
 | Phrase | Frase | |
+| Play | Reproducir | "Tocar" for what the DJ plays for the room (requests, "por tocar"). The PLAY button keeps its name. |
 | Queue | Cola | |
 | Rating | Valoración | |
 | Record, Recording | Grabar, Grabación | |
@@ -78,6 +79,8 @@ other apps, and openDJ's own product names (openDJ, openDJ Studio).
 | Theme | Tema | |
 | Title | Título | |
 | Track | Pista | To confirm with testers: "tema" and "track" are also common. |
+| Unload | Vaciar | Not "descargar", which is Download. |
+| Up Next | Siguientes | |
 | Volume | Volumen | |
 | Waveform | Forma de onda | "Onda" where there is no room. |
 | Year | Año | |

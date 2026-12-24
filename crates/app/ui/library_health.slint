@@ -1158,7 +1158,7 @@ export component FixNamesDialog inherits Rectangle {
                 }
                 if FixNamesUi.tool == 1: HorizontalLayout {
                     spacing: 6px;
-                    for name[i] in [@tr("Title Case"), @tr("Sentence case"), "UPPER", "lower"]: Rectangle {
+                    for name[i] in [@tr("Title Case"), @tr("Sentence case"), @tr("UPPER"), @tr("lower")]: Rectangle {
                         width: case-text.preferred-width + 20px;
                         border-radius: Theme.corner(13px);
                         background: i == FixNamesUi.case ? Theme.accent.with-alpha(0.35) : case-ta.has-hover ? Theme.n-ffffff10 : transparent;

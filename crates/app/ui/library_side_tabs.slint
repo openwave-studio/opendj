@@ -258,7 +258,7 @@ export component RequestsPanel inherits Rectangle {
         if RequestsUi.rows.length > 0 && !adding: MixChips {
             padding-left: 0;
             padding-right: 0;
-            names: [@tr("All"), @tr("To play"), @tr("Played")];
+            names: [@tr("requests" => "All"), @tr("To play"), @tr("requests" => "Played")];
             current: show;
             picked(v) => { show = v; }
         }

@@ -195,7 +195,7 @@ export component Deck inherits Rectangle {
     // The Groove Box's ⏏ goes with it, however it was unloaded: so does
     // its tooltip.
     changed groove => {
-        if !groove && HoverTip.title == "Unload deck" {
+        if !groove && HoverTip.title == @tr("Unload deck") {
             HoverTip.shown = false;
         }
     }
@@ -203,7 +203,7 @@ export component Deck inherits Rectangle {
     // The Remix deck plays another deck through its effects.
     property <bool> remix: !info.loaded && Controls.value(Controls.resolve("[Remix" + (deck + 1) + "]", "enabled"), Controls.tick) > 0;
     changed remix => {
-        if !remix && HoverTip.title == "Unload deck" {
+        if !remix && HoverTip.title == @tr("Unload deck") {
             HoverTip.shown = false;
         }
     }

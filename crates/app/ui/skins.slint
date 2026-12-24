@@ -554,7 +554,7 @@ component AdjustSkin inherits VerticalLayout {
         label: @tr("Fit");
         MenuField {
             width: 180px;
-            property <[string]> names: [@tr("Fill"), @tr("Tile"), @tr("Center")];
+            property <[string]> names: [@tr("picture" => "Fill"), @tr("Tile"), @tr("Center")];
             text: names[SkinsUi.picture-fit];
             choices: names;
             chosen: SkinsUi.picture-fit;
