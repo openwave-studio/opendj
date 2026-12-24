@@ -51,11 +51,13 @@ pub mod link {
     }
 }
 mod akwf_tables;
+pub mod peaks;
 pub mod plugins;
 #[cfg(test)]
 mod quality;
 pub mod rack;
 pub mod recording;
+pub mod sample_view;
 pub mod saturator;
 pub mod scale;
 pub mod session;

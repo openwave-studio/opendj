@@ -10,6 +10,7 @@ import { DisplayView } from "plugin_display.slint";
 import { SegmentBar } from "pills.slint";
 import { InstrumentsUi, JamColumn, ParamRow } from "instruments.slint";
 import { SessionUi, SessionGrid, SessionEmpty, SessionBar, DeviceBar } from "session.slint";
+import { SessionSample, SampleBar } from "session_sample.slint";
 import { LineEdit } from "line_edit.slint";
 import { ListView } from "scroll.slint";
 import { GrooveMenuBackground, GrooveMenuItem } from "deck_widgets.slint";
@@ -463,7 +464,8 @@ export component InstrumentsPanel inherits VerticalLayout {
             horizontal-stretch: 1;
             if !SessionUi.open: SessionEmpty { vertical-stretch: 1; }
             if SessionUi.open: SessionGrid { vertical-stretch: 1; decks: decks; }
-            if SessionUi.open: DeviceBar { height: 140px; }
+            if SessionUi.open && !SessionSample.shown: DeviceBar { height: 140px; }
+            if SessionUi.open && SessionSample.shown: SampleBar { height: 196px; }
         }
     }
 }

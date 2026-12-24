@@ -307,6 +307,9 @@ export global SessionUi {
     callback release(track: int, scene: int);
     // A slot picked (a click off its launch triangle).
     callback pick-slot(track: int, scene: int);
+    // A clip opened (a double-click, or Edit Sample on its menu): an audio
+    // clip's sample editor shows in the device bar's place.
+    callback edit-sample(track: int, scene: int);
     // "cut", "copy", "paste", "duplicate", "delete", "insert-scene" or
     // "double" on a slot.
     callback clip-action(track: int, scene: int, action: string);
@@ -500,6 +503,8 @@ component ClipSlot inherits Rectangle {
     callback launch;
     callback release;
     callback pick;
+    // Double-clicked off the triangle: the clip opens.
+    callback open;
     // Right-click or a long press, where in the window.
     callback menu(length, length);
     // A clip dragged here from another slot (Option held: a copy).
@@ -603,6 +608,11 @@ component ClipSlot inherits Rectangle {
                 } else if e.kind == PointerEventKind.up {
                     root.pick();
                 }
+            }
+        }
+        double-clicked => {
+            if root.slot.state != 0 && self.mouse-x >= 24px {
+                root.open();
             }
         }
     }
@@ -1452,6 +1462,7 @@ export component SessionGrid inherits Rectangle {
                     clip-keys.focus();
                 }
                 menu(x, y) => { root.open-clip-menu(i, s, x, y); }
+                open => { SessionUi.edit-sample(i, s); }
                 dropped(ft, fs, tt, ts, copy) => { SessionUi.move-clip(ft, fs, tt, ts, copy); }
             }
         }
@@ -1857,6 +1868,7 @@ export component SessionGrid inherits Rectangle {
                     launch-menu.show();
                 }
             }
+            if root.menu-has-clip && SessionUi.tracks[root.menu-track].kind == "AUDIO": SessionMenuItem { text: "Edit Sample"; clicked => { SessionUi.edit-sample(root.menu-track, root.menu-scene); } }
             if root.menu-has-clip: SessionMenuItem { text: "Double Loop"; clicked => { SessionUi.clip-action(root.menu-track, root.menu-scene, "double"); } }
             SessionMenuItem { text: "Insert Scene"; key: SessionUi.mac ? "⌘I" : "Ctrl+I"; clicked => { SessionUi.clip-action(root.menu-track, root.menu-scene, "insert-scene"); } }
             if root.menu-has-clip: Rectangle { height: 9px; Rectangle { height: 1px; background: Theme.border; } }

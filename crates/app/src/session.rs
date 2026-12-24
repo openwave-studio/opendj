@@ -99,6 +99,8 @@ pub(crate) struct Running {
     missing: Vec<Vec<String>>,
     /// Each track's Drum Rack or Simpler samples came in.
     kits: Vec<bool>,
+    /// The sample editor, in the device bar's place while a clip is open.
+    pub(crate) sample: crate::session_sample::Panel,
     /// Ticks since the tracks' marks were last checked.
     pub(crate) checked: u32,
     /// The device bar: its rows, each device's knobs, what they show, and
@@ -320,6 +322,7 @@ pub fn install(app: &AppWindow, engine: Rc<AudioEngine>, registry: Arc<ControlRe
     });
     install_device_bar(&ui);
     install_clip_editing(app);
+    crate::session_sample::install(app);
     ui.on_track_payload(crate::instruments::session_track_payload);
     ui.on_track_item(|data| {
         data.plain_text()
@@ -1884,6 +1887,7 @@ fn start(app: &AppWindow, opened: Opened, rate: f64) {
             plugins,
             missing,
             kits,
+            sample: crate::session_sample::Panel::default(),
             checked: 0,
             devices,
             knob_models: Vec::new(),
@@ -2019,6 +2023,7 @@ fn tick(app: &AppWindow) {
             ui.set_sel_scene(c.selected_scene().map_or(-1, |s| s as i32));
             ui.set_can_paste_clip(CLIP_BOARD.with(|b| b.borrow().is_some()));
         }
+        r.sample.tick(app, &c, changed);
         for s in 0..r.scenes {
             for t in 0..r.tracks {
                 let i = s * r.tracks + t;
@@ -2333,6 +2338,7 @@ fn closed(app: &AppWindow) {
     ui.set_slots(ModelRc::default());
     ui.set_returns(ModelRc::default());
     ui.set_deck_faces(ModelRc::default());
+    app.global::<crate::SessionSample>().set_shown(false);
 }
 
 /// A slot as the grid shows it; its state comes from the next tick.

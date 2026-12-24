@@ -218,6 +218,28 @@ as a mouse. Top to bottom:
 When the Session panel is short, the input folds away first, then the
 sends; the fader never gets smaller.
 
+### Editing an audio clip
+
+Double-click an audio clip (or right-click it and choose **Edit Sample**)
+to open it under the grid, where the devices were. It is laid out as
+Ableton Live's Clip View:
+
+- **Start**, **End**, **Position** and **Length** are written as bars,
+  beats and sixteenths. Drag any of the three numbers up or down. Start is
+  where the clip plays from when you launch it; Position and Length are
+  the loop.
+- **Loop** switches the loop off, so the clip plays once to its End.
+- **BPM** is the file's tempo; **÷2** and **×2** fix a tempo read at
+  double or half.
+- **Gain** and **Pitch** (semitones, then cents) are dragged the same way;
+  double-click sets them back.
+- On the waveform, drag the bar above it to move the loop, its ends to
+  resize it, and the green flag to set Start. Drags snap to a grid that
+  follows the zoom; hold Alt (Option) to drag freely. Scroll to move
+  along the file, and hold Ctrl (Cmd) while scrolling to zoom.
+
+The **×** at the top right goes back to the track's devices.
+
 ## Your layouts
 
 The layout menu offers only **your layouts**. At first that's Player,

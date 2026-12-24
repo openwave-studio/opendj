@@ -24,6 +24,7 @@
 - [x] 2.11 The Session bar in the header in place of the Session | Instrument tabs: set menu, BPM (follows the master deck), key, launch quantize, play, stop, record, bar.beat.sixteenth position with beat lights, and Session | Arrange (Arrange greyed until it exists)
 - [x] 2.12 The Session deck edits like openDJ Studio's Session view (`add-opendj-studio` 3.4-3.6): up to 128 scenes and 32 tracks, scenes renamed and coloured from a scene menu, clips cut, copied, pasted, duplicated, deleted, renamed and coloured from a right-click (or long-press) menu and the same keys, dragged to another slot (Option copies), and each clip's launch settings (mode, quantize, legato, follow actions) in its menu; Gate and Repeat stop on release
 - [x] 2.13 Session audio tracks take openDJ's inputs: an input picker (Mic, Aux 1-8, No input) and record arm on each audio track; the Session hears each input as it comes in, before its gain, EQ and effects, monitors it while armed and records it into the picked slot, moved back by the buffer the Session renders ahead
+- [x] 2.14 The Session deck's sample editor (`add-opendj-studio` 4.5): double-click an audio clip, or Edit Sample on its menu, and its Clip View shows in the device bar's place, laid out as Live's and the same as openDJ Studio's (Start, End, Loop, Position, Length, BPM ÷2 ×2, Gain, Pitch, the waveform with the loop brace and start marker to drag); it follows the picked audio clip and its close button goes back to the devices
 
 ## 3. Adding to the Session
 

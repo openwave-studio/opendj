@@ -14,8 +14,8 @@
 // The engine's modules, under their old paths.
 use opendj_push as push;
 pub use opendj_studio_engine::{
-    als, clip, control, conv, dawproject, devices, engine, fx, link, plugins, rack, scale,
-    set_file, simpler, sound, steps,
+    als, clip, control, conv, dawproject, devices, engine, fx, link, peaks, plugins, rack,
+    sample_view, scale, set_file, simpler, sound, steps,
 };
 
 mod arrange_ui;
@@ -26,7 +26,6 @@ mod dialog;
 mod export;
 mod freeze;
 mod midi;
-mod peaks;
 mod piano;
 mod rack_ui;
 mod sample;
