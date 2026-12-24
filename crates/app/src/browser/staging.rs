@@ -3,6 +3,7 @@
 //! tracks between them from the track menu, a Health page's buttons or by
 //! dropping them on a stage.
 
+use opendj_i18n::{tr, tr_str};
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -68,9 +69,9 @@ fn stage_from_number(n: i32) -> Option<Stage> {
 /// What the menu and the undo line call a change.
 pub(super) fn change_label(stage: Stage) -> &'static str {
     match stage {
-        Stage::Inbox => "To Inbox",
-        Stage::Triage => "To Prep",
-        Stage::Collection => "To Play Ready",
+        Stage::Inbox => tr_str!("To Inbox"),
+        Stage::Triage => tr_str!("To Prep"),
+        Stage::Collection => tr_str!("To Play Ready"),
     }
 }
 
@@ -224,7 +225,7 @@ impl Browser {
         let n = picked.len();
         self.undo = Some(Undo {
             batch: Some(batch),
-            text: format!("Undo {label} ({n} track{})", if n == 1 { "" } else { "s" }),
+            text: tr!("Undo {} ({})", label, super::health::tracks(n)),
             restore: Vec::new(),
             changes: None,
             relinked: Vec::new(),

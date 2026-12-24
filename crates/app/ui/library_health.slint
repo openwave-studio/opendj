@@ -327,7 +327,7 @@ export component HealthPanel inherits Rectangle {
                 clicked => { HealthUi.tidy-lists(); }
             }
             if CleanupUi.genre-count > 0: HealthFooterLine {
-                text: CleanupUi.alike > 0 ? @tr("{} genres, {} spelled like another.", CleanupUi.genre-count, CleanupUi.alike) : @tr("{} genres.", CleanupUi.genre-count);
+                text: CleanupUi.alike > 0 ? @tr("{} genres, {} like another.", CleanupUi.genre-count, CleanupUi.alike) : @tr("{} genres.", CleanupUi.genre-count);
                 action: "Tags…";
                 primary: CleanupUi.alike > 0;
                 clicked => { CleanupUi.open-genres(); }
@@ -442,7 +442,7 @@ export component GenrePanel inherits Rectangle {
             spacing: 2px;
             Text { text: @tr("Tags"); color: Theme.text; font-size: 18px; font-weight: 700; }
             Text {
-                text: HealthUi.status != "" ? HealthUi.status : @tr("How your genres and tag groups are used. Pick one, then tick names that mean the same and merge them, or roll up the ones spelled alike. Genres are written to the files' tags too.");
+                text: HealthUi.status != "" ? HealthUi.status : (CleanupUi.tag-show == 3 ? @tr("Genres openDJ has no record of, with the nearest one it knows. Fix gives them that; ones with no suggestion are left alone.") : CleanupUi.tag-show == 4 ? @tr("Genres that hold several. Split keeps the first as the genre and shows each track's change before making it.") : @tr("How your genres and tag groups are used. Pick one, then roll up the names that are alike: each shows the spelling it would get. Or tick any names and merge them. Genres are written to the files' tags too."));
                 color: HealthUi.status != "" ? Theme.lilac-text : Theme.text-dim;
                 font-size: 12px;
                 wrap: word-wrap;
@@ -472,7 +472,7 @@ export component GenrePanel inherits Rectangle {
                     HealthMeter { percent: g.percent; }
                     Text { text: g.top == "" ? @tr("No tracks have one yet.") : g.top; color: Theme.text-dim; font-size: 11px; overflow: elide; }
                     Text {
-                        text: @tr("{} names", g.names) + (g.twins > 0 ? " · " + @tr("{} spelled like another", g.twins) : "") + (g.once > 0 ? " · " + @tr("{} used once", g.once) : "");
+                        text: @tr("{} names", g.names) + (g.twins > 0 ? " · " + @tr("{} like another", g.twins) : "") + (g.once > 0 ? " · " + @tr("{} used once", g.once) : "");
                         color: g.twins > 0 ? Theme.lilac-text : Theme.text-dim;
                         font-size: 11px;
                         overflow: elide;
@@ -489,8 +489,9 @@ export component GenrePanel inherits Rectangle {
             height: 30px;
             spacing: 16px;
             Text { text: @tr("Show"); color: Theme.text-dim; font-size: 12px; vertical-alignment: center; }
-            for title[i] in [@tr("All"), @tr("Spelled alike"), @tr("Used once")]: Rectangle {
-                width: tab.preferred-width;
+            for title[i] in [@tr("All"), @tr("Alike"), @tr("Used once"), @tr("Not known"), @tr("Combined")]: Rectangle {
+                visible: i < CleanupUi.tag-counts.length;
+                width: self.visible ? tab.preferred-width : 0px;
                 tab := Text {
                     text: title + "  " + (i < CleanupUi.tag-counts.length ? CleanupUi.tag-counts[i] : 0);
                     color: i == CleanupUi.tag-show ? Theme.text : (tt.has-hover ? Theme.text : Theme.text-dim);
@@ -509,7 +510,54 @@ export component GenrePanel inherits Rectangle {
                 }
             }
             Rectangle { horizontal-stretch: 1; }
-            if CleanupUi.roll-ups > 0: VerticalLayout {
+            if CleanupUi.fixes > 0: VerticalLayout {
+                alignment: center;
+                HealthButton {
+                    text: @tr("Fix {}", CleanupUi.fixes);
+                    primary: true;
+                    clicked => { CleanupUi.fix-unknown(); }
+                }
+            }
+            if CleanupUi.splits > 0: VerticalLayout {
+                alignment: center;
+                group-pill := HealthButton {
+                    text: (CleanupUi.split-group == 0 ? @tr("Drop the others") : @tr("Others to {}", CleanupUi.split-groups[CleanupUi.split-group - 1])) + "  ▾";
+                    clicked => { group-menu.show(); }
+                }
+                group-menu := PopupWindow {
+                    x: 0px;
+                    y: group-pill.height + 2px;
+                    width: 200px;
+                    close-policy: close-on-click-outside;
+                    MenuBackground {}
+                    VerticalLayout {
+                        padding: 6px;
+                        MenuLine {
+                            text: (CleanupUi.split-group == 0 ? "✓  " : "    ") + @tr("Drop the others");
+                            clicked => {
+                                CleanupUi.pick-split-group(0);
+                                group-menu.close();
+                            }
+                        }
+                        for label[k] in CleanupUi.split-groups: MenuLine {
+                            text: (CleanupUi.split-group == k + 1 ? "✓  " : "    ") + label;
+                            clicked => {
+                                CleanupUi.pick-split-group(k + 1);
+                                group-menu.close();
+                            }
+                        }
+                    }
+                }
+            }
+            if CleanupUi.splits > 0: VerticalLayout {
+                alignment: center;
+                HealthButton {
+                    text: @tr("Split {}…", CleanupUi.splits);
+                    primary: true;
+                    clicked => { CleanupUi.split(); }
+                }
+            }
+            if CleanupUi.roll-ups > 0 && CleanupUi.fixes == 0 && CleanupUi.splits == 0: VerticalLayout {
                 alignment: center;
                 HealthButton {
                     text: @tr("Roll up {}", CleanupUi.roll-ups);
@@ -553,7 +601,8 @@ export component GenrePanel inherits Rectangle {
                     padding-right: 10px;
                     spacing: 12px;
                     VerticalLayout { alignment: center; Tick { on: g.picked; } }
-                    Text { horizontal-stretch: 1; text: g.name; color: g.alike ? Theme.lilac-text : Theme.text; font-size: 13px; vertical-alignment: center; overflow: elide; }
+                    Text { text: g.name; color: g.alike ? Theme.lilac-text : Theme.text; font-size: 13px; vertical-alignment: center; overflow: elide; }
+                    Text { horizontal-stretch: 1; text: g.into == "" ? "" : "→ " + g.into; color: Theme.text-dim; font-size: 12px; vertical-alignment: center; overflow: elide; }
                     Text { width: 60px; text: g.count; color: Theme.text-dim; font-size: 12px; horizontal-alignment: right; vertical-alignment: center; }
                 }
                 TouchArea {
@@ -878,18 +927,32 @@ export component ReviewCard inherits Rectangle {
                             font-size: 12px;
                         }
                     }
-                    Text {
+                    if !HealthUi.card.marked: Text {
                         text: HealthUi.card.title;
                         color: Theme.text;
                         font-size: 20px;
                         font-weight: 600;
                         overflow: elide;
                     }
-                    Text {
+                    if !HealthUi.card.marked: Text {
                         text: HealthUi.card.artist;
                         color: Theme.text-dim;
                         font-size: 14px;
                         overflow: elide;
+                    }
+                    // Relinking: the words the track shares with the file
+                    // found for it stand out, here and in the fix below.
+                    if HealthUi.card.marked: StyledText {
+                        text: HealthUi.card.title-marked;
+                        default-color: Theme.text;
+                        default-font-size: 20px;
+                        max-lines: 1;
+                    }
+                    if HealthUi.card.marked: StyledText {
+                        text: HealthUi.card.artist-marked;
+                        default-color: Theme.text-dim;
+                        default-font-size: 14px;
+                        max-lines: 1;
                     }
                     Rectangle { height: 6px; }
                     HorizontalLayout {
@@ -900,7 +963,8 @@ export component ReviewCard inherits Rectangle {
                     HorizontalLayout {
                         spacing: 10px;
                         Text { width: 70px; text: @tr("Fix"); color: Theme.text-dim; font-size: 13px; }
-                        Text { horizontal-stretch: 1; text: HealthUi.card.fix; color: Theme.text; font-size: 13px; wrap: word-wrap; }
+                        if !HealthUi.card.marked: Text { horizontal-stretch: 1; text: HealthUi.card.fix; color: Theme.text; font-size: 13px; wrap: word-wrap; }
+                        if HealthUi.card.marked: StyledText { horizontal-stretch: 1; text: HealthUi.card.fix-marked; default-color: Theme.text; default-font-size: 13px; }
                     }
                 }
             }

@@ -137,7 +137,7 @@ impl Prefs {
     /// collection folders, and what happens to files between them.
     pub(super) fn stage_items(&self) -> Vec<PrefItem> {
         let folders = settings::stage_folders();
-        let mut items = vec![item("", HEADING, "Stages", "")];
+        let mut items = vec![item("", HEADING, &tr!("Stages"), "")];
         items.push(PrefItem {
             chosen: STAGE_ICON_INBOX,
             ..folder_list(
@@ -175,25 +175,25 @@ impl Prefs {
         });
         items.push(switch(
             settings::MOVE_FILES,
-            "Move files",
-            "Allow openDJ to move files between stage folders.",
+            &tr!("Move files"),
+            &tr!("Allow openDJ to move files between stage folders."),
             settings::move_files(),
         ));
         items.push(switch(
             settings::RENAME_TO_TRIAGE,
-            "Rename files",
-            "Allow openDJ to rename files when moving them to the In Prep folder.",
+            &tr!("Rename files"),
+            &tr!("Allow openDJ to rename files when moving them to the In Prep folder."),
             settings::rename_to_triage(),
         ));
         // With the Prep layout (v0.6).
         if crate::PREP_OFFERED {
-            items.push(item("", HEADING, "PREP CHECKLIST", ""));
+            items.push(item("", HEADING, &tr!("Prep checklist"), ""));
             items.push(item(
                 "",
                 NOTE,
                 "",
-                "What makes a track ready, in the Prep layout's Checklist tab. Play Ready lights up \
-                 when every line is ticked. The app ticks these itself when the track has them:",
+                &tr!("What makes a track ready, in the Prep layout's Checklist tab. Play Ready lights up \
+                 when every line is ticked. The app ticks these itself when the track has them:"),
             ));
             for (key, name) in settings::PREP_APP_LINES {
                 items.push(PrefItem {
@@ -205,27 +205,22 @@ impl Prefs {
                 "",
                 NOTE,
                 "",
-                "Your own lines, ticked by hand (Option+1–9 in Prep). Clear a line to take it away.",
+                &tr!("Your own lines, ticked by hand (Option+1–9 in Prep). Clear a line to take it away."),
             ));
             for (i, line) in settings::prep_lines_typed().iter().enumerate() {
                 items.push(PrefItem {
                     value: line.as_str().into(),
                     on: false,
-                    ..item(
-                        &format!("prep_line:{i}"),
-                        TEXT,
-                        &format!("Line {}", i + 1),
-                        "",
-                    )
+                    ..item(&format!("prep_line:{i}"), TEXT, &tr!("Line {}", i + 1), "")
                 });
             }
             items.push(PrefItem {
-                action: "Add a line".into(),
+                action: tr!("Add a line").into(),
                 ..item(
                     "prep_line_add",
                     BUTTON,
                     "",
-                    "Such as \"Vocals checked\" or \"Intro is clean\".",
+                    &tr!("Such as \"Vocals checked\" or \"Intro is clean\"."),
                 )
             });
         }
@@ -236,16 +231,18 @@ impl Prefs {
     /// Library Health's clean-up looks for.
     pub(super) fn health_items(&self, searching: bool) -> Vec<PrefItem> {
         let mut items = vec![
-            item("cover_art", HEADING, "ONLINE LOOKUP", ""),
+            item("cover_art", HEADING, &tr!("Online lookup"), ""),
             PrefItem {
                 value: settings::discogs_token().into(),
                 on: true,
                 ..item(
                     "discogs_token",
                     TEXT,
-                    "Discogs token",
-                    "Adds Discogs to cover search and Look up online. Make one on \
-                     discogs.com under Settings › Developers.",
+                    &tr!("Discogs token"),
+                    &tr!(
+                        "Adds Discogs to cover search and Look up online. Make one on \
+                     discogs.com under Settings › Developers."
+                    ),
                 )
             },
             PrefItem {
@@ -254,34 +251,40 @@ impl Prefs {
                 ..item(
                     "acoustid_key",
                     TEXT,
-                    "AcoustID key",
-                    "Recognizes tracks by their sound. A free key from acoustid.org under \
-                     My applications.",
+                    &tr!("AcoustID key"),
+                    &tr!(
+                        "Recognizes tracks by their sound. A free key from acoustid.org under \
+                     My applications."
+                    ),
                 )
             },
         ];
         if !crate::edition::LITE {
             items.push(switch(
                 crate::lrclib::ENABLED,
-                "Find lyrics online",
-                "Find in the Lyrics tab looks the track up on LRCLIB, a free lyrics \
+                &tr!("Find lyrics online"),
+                &tr!(
+                    "Find in the Lyrics tab looks the track up on LRCLIB, a free lyrics \
                  database, and saves what you pick as an .lrc file beside it. Sends only \
-                 the track's names and length.",
+                 the track's names and length."
+                ),
                 crate::lrclib::enabled(),
             ));
         }
         if crate::lrclib::enabled() {
             items.push(switch(
                 crate::lrclib::ON_ANALYZE,
-                "Find lyrics when analyzing",
-                "Analyze also saves the closest lyrics LRCLIB has for each track that has \
-                 none. Pick others with Find in the Lyrics tab.",
+                &tr!("Find lyrics when analyzing"),
+                &tr!(
+                    "Analyze also saves the closest lyrics LRCLIB has for each track that has \
+                 none. Pick others with Find in the Lyrics tab."
+                ),
                 crate::lrclib::on_analyze(),
             ));
         }
         items.push(PrefItem {
             action: if self.cleanup_open { "open" } else { "closed" }.into(),
-            ..item(CLEANUP_FOLD, HEADING, "CLEAN-UP", "")
+            ..item(CLEANUP_FOLD, HEADING, &tr!("Clean-up"), "")
         });
         if !self.cleanup_open && !searching {
             return items;
@@ -290,8 +293,8 @@ impl Prefs {
             "",
             NOTE,
             "",
-            "What Library Health's \"Junk in names\" looks for. Clean up shows every change before \
-             it is made.",
+            &tr!("What Library Health's \"Junk in names\" looks for. Clean up shows every change before \
+             it is made."),
         ));
         for (key, name, about, default) in opendj_library::cleanup::Rules::ALL {
             items.push(switch(key, name, about, settings::flag(key, default)));
@@ -374,12 +377,13 @@ impl Prefs {
             }
             return items;
         }
-        let mut items = vec![item(
+        let mut items =
+            vec![item(
             "",
             NOTE,
             "",
-            "Bring in another DJ app's library: its tracks, cues, grids and lists join your \
-             library.",
+            &tr!("Bring in another DJ app's library: its tracks, cues, grids and lists join your \
+             library."),
         )];
         if !self.import_note.is_empty() {
             items.push(item("", NOTE, "", &self.import_note));
@@ -389,7 +393,7 @@ impl Prefs {
             .filter(|i| settings::import_enabled(i.id()))
             .collect();
         if !set_up.is_empty() {
-            items.push(item("", HEADING, "YOUR IMPORTS", ""));
+            items.push(item("", HEADING, &tr!("Your imports"), ""));
         }
         for importer in set_up {
             let (id, title) = (importer.id(), importer.title());
@@ -416,7 +420,7 @@ impl Prefs {
                     &format!("import_app:{id}"),
                     SOURCE_ROW,
                     title,
-                    &format!("{preset} · {updates}"),
+                    &tr!("{} · {}", preset, updates),
                 )
             });
         }
@@ -427,11 +431,11 @@ impl Prefs {
             .collect();
         items.push(item("", HEADING, "", ""));
         items.push(PrefItem {
-            action: "Add import…".into(),
+            action: tr!("Add import…").into(),
             ..item(
                 "import_add",
                 BUTTON,
-                "Add an app's library",
+                &tr!("Add an app's library"),
                 &if waiting.is_empty() {
                     String::new()
                 } else {
@@ -464,22 +468,22 @@ impl Prefs {
             }
         };
         vec![
-            item("stems", HEADING, "STEMS", ""),
+            item("stems", HEADING, &tr!("Stems"), ""),
             switch(
                 "stems_on_load",
-                "Stems on load",
-                "Each track gets quick stems a second or two after it loads, from the cue point, \
+                &tr!("Stems on load"),
+                &tr!("Each track gets quick stems a second or two after it loads, from the cue point, \
                  so the stem pads and knobs work at once. Off saves CPU on older computers; \
-                 Prepare High Quality Stems still works.",
+                 Prepare High Quality Stems still works."),
                 settings::flag("stems_on_load", true),
             ),
             switch(
                 "hq_stems_auto",
-                "High quality stems",
-                "Analyze Track and loading a track also make high quality stems in the \
+                &tr!("High quality stems"),
+                &tr!("Analyze Track and loading a track also make high quality stems in the \
                  background, a track on a deck first and from where it plays. Off: only \
                  Prepare High Quality Stems makes them. Skipped when only the CPU can run \
-                 them, and for mixed sets.",
+                 them, and for mixed sets."),
                 settings::flag("hq_stems_auto", true),
             ),
             PrefItem {
@@ -491,7 +495,7 @@ impl Prefs {
                 ..item(
                     "stems_cache_gb",
                     MENU,
-                    "High quality stems kept",
+                    &tr!("High quality stems kept"),
                     &format!(
                         "{count} {} · {}. The stems played longest ago make room for new ones; \
                          Manage under Collection › Storage clears them.",
@@ -504,11 +508,7 @@ impl Prefs {
                 "stem_models",
                 NOTE,
                 "",
-                &format!(
-                    "Quick stems model: {}. High quality model: {}.",
-                    state(separation::SPLEETER),
-                    state(separation::HTDEMUCS),
-                ),
+                &tr!("Quick stems model: {}. High quality model: {}.", state(separation::SPLEETER), state(separation::HTDEMUCS)),
             ),
         ]
     }
@@ -571,10 +571,10 @@ impl Prefs {
                 &format!("import_app:{id}"),
                 SOURCE_ROW,
                 title,
-                if settings::import_once(id) {
-                    "Imported once"
+                &if settings::import_once(id) {
+                    tr!("Imported once")
                 } else {
-                    "Keeps in sync"
+                    tr!("Keeps in sync")
                 },
             )
         });
@@ -595,7 +595,7 @@ impl Prefs {
         if !self.import_note.is_empty() {
             rows.push(item("", NOTE, "", &self.import_note));
         }
-        rows.push(item("", HEADING, "OPTIONS", ""));
+        rows.push(item("", HEADING, &tr!("Options"), ""));
         let preset = preset_of(importer);
         rows.push(PrefItem {
             choices: strings(&PRESETS.map(|(name, _)| name)),
@@ -604,28 +604,31 @@ impl Prefs {
             ..item(
                 &format!("import_preset:{id}"),
                 SEGMENTED,
-                "Bring in",
-                "Tracks and lists leaves cues and grids out. Prep only puts cues, loops and \
-                 grids on tracks you already have.",
+                &tr!("Bring in"),
+                &tr!(
+                    "Tracks and lists leaves cues and grids out. Prep only puts cues, loops and \
+                 grids on tracks you already have."
+                ),
             )
         });
         rows.push(PrefItem {
-            choices: strings(&["Keep in sync", "Import once"]),
+            choices: strings(&[tr!("Keep in sync"), tr!("Import once")]),
             chosen: i32::from(settings::import_once(id)),
             ..item(
                 &settings::import_once_key(id),
                 SEGMENTED,
-                "Updates",
-                &format!(
-                    "Keep in sync reads {title}'s library again each time openDJ starts after \
-                     it changed. Import once reads it now, and again only when you ask."
+                &tr!("Updates"),
+                &tr!(
+                    "Keep in sync reads {}'s library again each time openDJ starts after \
+                     it changed. Import once reads it now, and again only when you ask.",
+                    title
                 ),
             )
         });
         if !importer.list_groups().is_empty() {
             rows.push(PrefItem {
-                action: "Choose…".into(),
-                ..item(&format!("import_lists:{id}"), BUTTON, "Lists", "")
+                action: tr!("Choose…").into(),
+                ..item(&format!("import_lists:{id}"), BUTTON, &tr!("Lists"), "")
             });
         }
         let parts = settings::import_parts(importer);
@@ -643,7 +646,7 @@ impl Prefs {
         rows.push(item(
             &format!("import_parts:{id}"),
             NAV_ROW,
-            "What comes in",
+            &tr!("What comes in"),
             &if preset < PRESETS.len() {
                 names
             } else {
@@ -653,7 +656,7 @@ impl Prefs {
         rows.push(item(
             &format!("import_rules:{id}"),
             NAV_ROW,
-            "When both changed",
+            &tr!("When both changed"),
             &format!(
                 "Tags {} · Cues {} · Grids {}",
                 if settings::import_theirs_win(id) {
@@ -675,11 +678,11 @@ impl Prefs {
         rows.push(item("", HEADING, "", ""));
         if !on {
             rows.push(PrefItem {
-                action: "Import".into(),
+                action: tr!("Import").into(),
                 ..item(
                     &format!("import_start:{id}"),
                     BUTTON,
-                    &format!("Import from {title}"),
+                    &tr!("Import from {}", title),
                     "",
                 )
             });
@@ -687,12 +690,12 @@ impl Prefs {
         }
         if settings::import_once(id) {
             rows.push(PrefItem {
-                action: "Import again".into(),
+                action: tr!("Import again").into(),
                 ..item(
                     &format!("import_again:{id}"),
                     BUTTON,
-                    "Import again",
-                    &format!("Reads {title}'s library now."),
+                    &tr!("Import again"),
+                    &tr!("Reads {}'s library now.", title),
                 )
             });
         }
@@ -702,7 +705,7 @@ impl Prefs {
             ..item(
                 &format!("import_remove:{id}"),
                 BUTTON,
-                "Remove import",
+                &tr!("Remove import"),
                 &if confirm {
                     "Press again to remove. Tracks in your lists or music folder stay.".to_string()
                 } else {
@@ -1036,7 +1039,10 @@ fn back_row(to: &str) -> PrefItem {
 /// its streamed tracks go to Wanted.
 fn import_part_rows(importer: &dyn LibraryImport) -> Vec<PrefItem> {
     let (id, title) = (importer.id(), importer.title());
-    let mut rows = vec![back_row(title), item("", HEADING, "WHAT COMES IN", "")];
+    let mut rows = vec![
+        back_row(title),
+        item("", HEADING, &tr!("What comes in"), ""),
+    ];
     let parts = settings::import_parts(importer);
     for part in importer.parts() {
         rows.push(switch(
@@ -1050,7 +1056,7 @@ fn import_part_rows(importer: &dyn LibraryImport) -> Vec<PrefItem> {
     if id != "mixxx" {
         rows.push(switch(
             &settings::import_wants_streamed_key(id),
-            "Add streamed tracks to Wanted",
+            &tr!("Add streamed tracks to Wanted"),
             "",
             settings::import_wants_streamed(id),
         ));
@@ -1065,7 +1071,7 @@ fn import_rule_rows(importer: &dyn LibraryImport) -> Vec<PrefItem> {
     let unless_edited = format!("{title} unless edited");
     vec![
         back_row(title),
-        item("", HEADING, "WHEN BOTH CHANGED", ""),
+        item("", HEADING, &tr!("When both changed"), ""),
         theirs_row(
             &settings::import_theirs_key(id),
             title,
@@ -1081,10 +1087,12 @@ fn import_rule_rows(importer: &dyn LibraryImport) -> Vec<PrefItem> {
             ..item(
                 &settings::import_cues_key(id),
                 SEGMENTED,
-                "Cues",
-                &format!(
-                    "Merge keeps cues you set here. {title} replaces them. openDJ only takes \
-                     {title}'s on tracks with no cues."
+                &tr!("Cues"),
+                &tr!(
+                    "Merge keeps cues you set here. {} replaces them. openDJ only takes \
+                     {}'s on tracks with no cues.",
+                    title,
+                    title
                 ),
             )
         },
@@ -1094,8 +1102,8 @@ fn import_rule_rows(importer: &dyn LibraryImport) -> Vec<PrefItem> {
             ..item(
                 &settings::import_grid_key(id),
                 SEGMENTED,
-                "Beat grids",
-                &format!("openDJ only takes {title}'s grid on tracks with none."),
+                &tr!("Beat grids"),
+                &tr!("openDJ only takes {}'s grid on tracks with none.", title),
             )
         },
     ]

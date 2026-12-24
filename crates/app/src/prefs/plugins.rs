@@ -155,8 +155,8 @@ impl Prefs {
             return vec![item(
                 "",
                 NOTE,
-                "Plugins",
-                "This copy of openDJ came without its plugin helper (opendj-plugin-host), so CLAP, VST3 and Audio Unit plugins can't run.",
+                &tr!("Plugins"),
+                &tr!("This copy of openDJ came without its plugin helper (opendj-plugin-host), so CLAP, VST3 and Audio Unit plugins can't run."),
             )];
         }
         let effects = p.effects();
@@ -182,7 +182,12 @@ impl Prefs {
             } else {
                 "".into()
             },
-            ..item("audio_plugins_scan", BUTTON, "Scan for plugins", &note)
+            ..item(
+                "audio_plugins_scan",
+                BUTTON,
+                &tr!("Scan for plugins"),
+                &note,
+            )
         };
         let mut items = Vec::new();
         if tab.is_none_or(|t| t == FOLDERS_TAB) {
@@ -196,7 +201,7 @@ impl Prefs {
                     .filter(|(_, f)| on.iter().any(|x| x == *f))
                     .map(|(i, _)| 1 << i)
                     .sum(),
-                ..item(FORMATS_ON, FILTER_BAR, "Formats", "")
+                ..item(FORMATS_ON, FILTER_BAR, &tr!("Formats"), "")
             });
             if !crate::edition::LITE {
                 items.push(folder_list(
@@ -215,15 +220,17 @@ impl Prefs {
                 ..item(
                     SCAN_ON_START,
                     SWITCH,
-                    "Scan when openDJ starts",
-                    "Looks for new or updated plugins in the background at start-up, so they \
-                     show up without pressing Scan. Only changed files are opened.",
+                    &tr!("Scan when openDJ starts"),
+                    &tr!(
+                        "Looks for new or updated plugins in the background at start-up, so they \
+                     show up without pressing Scan. Only changed files are opened."
+                    ),
                 )
             });
             if !failures.is_empty() {
                 let n = failures.len();
                 items.push(PrefItem {
-                    action: "Details…".into(),
+                    action: tr!("Details…").into(),
                     ..item(
                         "audio_plugin_errors",
                         BUTTON,
@@ -275,11 +282,13 @@ impl Prefs {
                 } else {
                     format!("Plugins · {} found, {on} in every FX list", list.len())
                 },
-                if instrument_tab {
-                    "Instruments switched on show in the Jam list and the Instrument input in \
+                &if instrument_tab {
+                    tr!(
+                        "Instruments switched on show in the Jam list and the Instrument input in \
                      the MIC panel."
+                    )
                 } else {
-                    "Effects switched on show in every FX list: decks, Beat FX, Mic and Aux."
+                    tr!("Effects switched on show in every FX list: decks, Beat FX, Mic and Aux.")
                 },
             )
         });
@@ -289,7 +298,7 @@ impl Prefs {
                     "",
                     NOTE,
                     "",
-                    &format!("{note} Plugin folders are on the Setup tab."),
+                    &tr!("{} Plugin folders are on the Setup tab.", note),
                 ));
             }
             return items;
@@ -303,16 +312,16 @@ impl Prefs {
                 "audio_plugin_filter",
                 FILTER_BAR,
                 "",
-                if instrument_tab {
-                    "Search instruments and makers"
+                &if instrument_tab {
+                    tr!("Search instruments and makers")
                 } else {
-                    "Search effects and makers"
+                    tr!("Search effects and makers")
                 },
             )
         });
         let groups = plugin_groups(list, &[], &v.search);
         if groups.is_empty() {
-            items.push(item("", NOTE, "", "Nothing matches."));
+            items.push(item("", NOTE, "", &tr!("Nothing matches.")));
         }
         let searching = !v.search.trim().is_empty();
         for (maker, plugins) in &groups {
@@ -331,7 +340,7 @@ impl Prefs {
                     &format!("audio_plugin_maker:{maker}"),
                     TICK,
                     maker,
-                    &format!("{ticked} of {} on", plugins.len()),
+                    &tr!("{} of {} on", ticked, plugins.len()),
                 )
             });
             if !open {
@@ -463,7 +472,7 @@ impl Prefs {
                             "" => "Default".into(),
                             set => set.into(),
                         },
-                        action: "Choose…".into(),
+                        action: tr!("Choose…").into(),
                         ..item(&id, PATH, &s.title, &s.detail)
                     },
                     kind => PrefItem {

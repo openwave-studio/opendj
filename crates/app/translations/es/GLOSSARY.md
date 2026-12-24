@@ -26,8 +26,10 @@ English line.
 Automix, Beat, Beat FX, Beat jump, Booth, BPM, Color FX, Crate, Crossfader,
 Cue, Deck, DVS, EQ, Fader, FX, Gain, Grid, Groove Box, Hot cue, Jam, Jog,
 Key lock, Link, Loop, Master, MIDI, Mixer, Pad, Playlist, Quantize, Remix,
-Roll, Sampler, Scratch, Session, Skin, Slicer, Slip, Stems, Sync, Tempo,
+Roll, Sampler, Smart List, Smart Playlist, Scratch, Session, Skin, Slicer, Slip, Stems, Sync, Tempo,
 Vinyl.
+
+The stages keep their names too: Inbox, In Prep, Play Ready.
 
 Also kept: names of controllers, effects, plugins, file formats, stores and
 other apps, and openDJ's own product names (openDJ, openDJ Studio).
@@ -53,6 +55,7 @@ other apps, and openDJ's own product names (openDJ, openDJ Studio).
 | Headphones | Audífonos | To confirm with testers: "auriculares" in some countries. |
 | History | Historial | |
 | Input | Entrada | |
+| Intake | Ingreso | Library Health's section; not "Entrada", which is Input. |
 | Key | Tonalidad | "Tono" where there is no room. |
 | Language | Idioma | |
 | Layout | Diseño | |
@@ -78,6 +81,7 @@ other apps, and openDJ's own product names (openDJ, openDJ Studio).
 | Tag | Etiqueta | |
 | Theme | Tema | |
 | Title | Título | |
+| Tour | Recorrido | |
 | Track | Pista | To confirm with testers: "tema" and "track" are also common. |
 | Unload | Vaciar | Not "descargar", which is Download. |
 | Up Next | Siguientes | |

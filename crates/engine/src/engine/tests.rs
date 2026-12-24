@@ -39,14 +39,16 @@ fn record(engine: &mut Engine, seconds: f64) -> Vec<f32> {
     out
 }
 
-fn setup() -> (Arc<ControlRegistry>, Engine, EngineInput) {
+/// Boxed so the large engine stays off test threads' stacks: on Windows
+/// a test thread gets 2 MB, close to what a debug build's copy needs.
+fn setup() -> (Arc<ControlRegistry>, Box<Engine>, EngineInput) {
     let reg = ControlRegistry::new();
     let (engine, input) = Engine::new(&reg, SR);
     // The tests measure levels at unity, not at the DJ's starting levels.
     for (key, value) in [("gain", 1.0), ("headGain", 1.0), ("headMix", 0.0)] {
         reg.get("[Master]", key).unwrap().set(value);
     }
-    (reg, engine, input)
+    (reg, Box::new(engine), input)
 }
 
 fn load(input: &mut EngineInput, deck: usize, track: Arc<Track>) {
@@ -2201,7 +2203,7 @@ fn a_pinned_leader_stays_leader_until_unpinned() {
 /// Two decks with tracks and nothing playing, for the master rules
 /// below: the deck synced decks follow, and the master deck Link and
 /// MIDI clock follow, which are the same deck.
-fn master_rules_setup() -> (Arc<ControlRegistry>, Engine, EngineInput) {
+fn master_rules_setup() -> (Arc<ControlRegistry>, Box<Engine>, EngineInput) {
     let (reg, mut engine, mut input) = setup();
     load(&mut input, 0, short_track(124.0, 30.0));
     load(&mut input, 1, short_track(128.0, 30.0));

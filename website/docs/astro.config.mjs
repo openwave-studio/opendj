@@ -40,6 +40,13 @@ export default defineConfig({
   integrations: [
     starlight({
       title: 'openDJ Docs',
+      // English at /docs, Spanish at /docs/es. A page with no translation
+      // yet shows the English one under the Spanish address.
+      defaultLocale: 'root',
+      locales: {
+        root: { label: 'English', lang: 'en' },
+        es: { label: 'Español', lang: 'es' },
+      },
       favicon: '/favicon.png',
       components: {
         SiteTitle: './src/components/SiteTitle.astro',
@@ -53,9 +60,10 @@ export default defineConfig({
       editLink: { baseUrl: 'https://github.com/openwave-studio/opendj/edit/main/website/docs/' },
       plugins: [linksValidator({ errorOnRelativeLinks: false })],
       sidebar: [
-        { label: 'Introduction', link: '/' },
+        { label: 'Introduction', translations: { es: 'Introducción' }, link: '/' },
         {
           label: 'User guide',
+          translations: { es: 'Guía de usuario' },
           items: [
             'guide/install',
             'guide/music',
@@ -80,10 +88,12 @@ export default defineConfig({
             'guide/recorded-sets',
             {
               label: 'Controllers',
+              translations: { es: 'Controladores' },
               items: [{ label: 'Overview', slug: 'guide/controllers' }, 'guide/controllers/ddj-flx4'],
             },
             {
               label: 'Supported controllers',
+              translations: { es: 'Controladores compatibles' },
               collapsed: true,
               items: [{ label: 'All controllers', link: '/controllers' }, ...controllers],
             },
@@ -98,8 +108,8 @@ export default defineConfig({
             'guide/feedback',
           ],
         },
-        { label: 'Developer guide', items: ['dev/build', 'dev/mapping-format', 'dev/controller-mappings', 'dev/skin-tokens', 'dev/skin-icons', 'dev/translating'] },
-        { label: 'Specs', items: ['spec/controller-mappings'] },
+        { label: 'Developer guide', translations: { es: 'Guía para desarrolladores' }, items: ['dev/build', 'dev/mapping-format', 'dev/controller-mappings', 'dev/skin-tokens', 'dev/skin-icons', 'dev/translating'] },
+        { label: 'Specs', translations: { es: 'Especificaciones' }, items: ['spec/controller-mappings'] },
       ],
     }),
   ],

@@ -110,7 +110,7 @@ impl SessionFeed {
     /// The beat `frames` from now on the master deck, and its tempo.
     fn next_lead(&self, frames: usize) -> Option<Lead> {
         let now = self.clock.read()?;
-        (now.tempo > 0.0).then(|| Lead {
+        (now.tempo > 0.0).then_some(Lead {
             beat: now.beat + frames as f64 * now.tempo / 60.0 / self.rate,
             tempo: now.tempo,
         })

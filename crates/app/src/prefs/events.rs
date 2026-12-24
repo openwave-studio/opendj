@@ -491,6 +491,9 @@ impl Prefs {
             }
             crate::language::KEY => {
                 crate::language::choose(index);
+                if let Some(app) = self.app.upgrade() {
+                    show_page_names(&app.global::<Preferences>());
+                }
                 self.refresh();
             }
             crate::ui_scale::KEY => {

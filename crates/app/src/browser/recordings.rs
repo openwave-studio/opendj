@@ -5,6 +5,7 @@
 //! session. A playlist, crate, or History session without a recording
 //! opens in Studio as a mix of its tracks.
 
+use opendj_i18n::{tr, tr_str};
 use std::path::{Path, PathBuf};
 
 use opendj_engine::set_timeline::{Recording, Style};
@@ -29,14 +30,14 @@ impl Browser {
         files.on_open_in_studio(move |row| {
             w(&|b| match b.recording_row(row as usize) {
                 Some(path) => b.open_in_studio(&path),
-                None => b.alert("Pick a recording in Mixed Sets first."),
+                None => b.alert(tr_str!("Pick a recording in Mixed Sets first.")),
             })
         });
         let w = with.clone();
         files.on_save_pair_mixes(move |row| {
             w(&|b| match b.recording_row(row as usize) {
                 Some(path) => b.save_pair_mixes_of(&path),
-                None => b.alert("Pick a recording in Mixed Sets first."),
+                None => b.alert(tr_str!("Pick a recording in Mixed Sets first.")),
             })
         });
         let w = with.clone();
@@ -109,7 +110,7 @@ impl Browser {
             return;
         };
         if let Err(e) = std::process::Command::new(exe).arg(audio).spawn() {
-            self.alert(&format!("Couldn't open openDJ Studio: {e}"));
+            self.alert(&tr!("Couldn't open openDJ Studio: {}", e));
         }
     }
 
@@ -125,13 +126,13 @@ impl Browser {
             .filter_map(|t| file_path(&self.library[t]).map(Path::to_path_buf))
             .collect();
         if paths.is_empty() {
-            self.alert("This list has no tracks to open in Studio.");
+            self.alert(tr_str!("This list has no tracks to open in Studio."));
             return;
         }
         let name = self.nodes.get(node).map_or("Mix", |n| n.name.as_str());
         match write_playlist(name, &paths) {
             Ok(file) => self.open_in_studio(&file),
-            Err(e) => self.alert(&format!("Couldn't hand the list to openDJ Studio: {e}")),
+            Err(e) => self.alert(&tr!("Couldn't hand the list to openDJ Studio: {}", e)),
         }
     }
 
@@ -141,7 +142,9 @@ impl Browser {
     pub(super) fn save_pair_mixes_of(&self, audio: &Path) {
         let Some(db) = &self.db else { return };
         let Recording::Logged(t) = Recording::open(audio) else {
-            self.alert("This recording has no control log, so its transitions aren't known.");
+            self.alert(tr_str!(
+                "This recording has no control log, so its transitions aren't known."
+            ));
             return;
         };
         let id = |track: usize| {
@@ -180,13 +183,16 @@ impl Browser {
             }
         }
         self.alert(&match (saved, failed) {
-            (_, Some(e)) => format!("Couldn't save the pair mixes: {e}"),
-            (0, None) => "No new pair mixes: its transitions are saved or too short.".into(),
+            (_, Some(e)) => tr!("Couldn't save the pair mixes: {}", e),
+            (0, None) => tr!("No new pair mixes: its transitions are saved or too short."),
             (1, None) => {
-                "Saved 1 pair mix: Automix mixes those two tracks this way next time.".into()
+                tr!("Saved 1 pair mix: Automix mixes those two tracks this way next time.")
             }
             (n, None) => {
-                format!("Saved {n} pair mixes: Automix mixes those tracks this way next time.")
+                tr!(
+                    "Saved {} pair mixes: Automix mixes those tracks this way next time.",
+                    n
+                )
             }
         });
     }

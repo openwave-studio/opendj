@@ -90,7 +90,7 @@ impl Prefs {
                 "",
                 NOTE,
                 "",
-                "Timecode vinyl isn't part of this edition of openDJ.",
+                &tr!("Timecode vinyl isn't part of this edition of openDJ."),
             )];
         }
         let deck = self.vinyl_deck.min(NUM_DECKS - 1);
@@ -99,19 +99,20 @@ impl Prefs {
         let wired = input > 0;
         let status = self.vinyl_statuses()[deck];
         let boost = settings::number(BOOST_KEY, 0.0);
-        let mut items = vec![
+        let mut items =
+            vec![
             item(
                 "",
                 NOTE,
                 "",
-                "Beta. Play tracks from a turntable or CDJ with a timecode record or \
+                &tr!("Beta. Play tracks from a turntable or CDJ with a timecode record or \
                  CD (DVS). Connect it to a DVS mixer or an audio interface with phono or \
-                 line inputs.",
+                 line inputs."),
             ),
             PrefItem {
                 choices: strings(&(1..=NUM_DECKS).map(|d| d.to_string()).collect::<Vec<_>>()),
                 chosen: deck as i32,
-                ..item("vinyl_deck", SEGMENTED, "Deck", "")
+                ..item("vinyl_deck", SEGMENTED, &tr!("Deck"), "")
             },
             PrefItem {
                 choices: strings(&inputs),
@@ -119,8 +120,8 @@ impl Prefs {
                 ..item(
                     "vinyl_input",
                     MENU,
-                    "Input",
-                    "The pair of input channels the turntable or CDJ is on.",
+                    &tr!("Input"),
+                    &tr!("The pair of input channels the turntable or CDJ is on."),
                 )
             },
             PrefItem {
@@ -128,8 +129,8 @@ impl Prefs {
                 ..item(
                     "vinyl_enabled",
                     SWITCH,
-                    "Vinyl control",
-                    "The record drives the deck: speed, direction and where the needle is.",
+                    &tr!("Vinyl control"),
+                    &tr!("The record drives the deck: speed, direction and where the needle is."),
                 )
             },
             PrefItem {
@@ -141,46 +142,46 @@ impl Prefs {
                 ..item(
                     "vinyl_timecode",
                     MENU,
-                    "Timecode",
-                    "The control record or CD.",
+                    &tr!("Timecode"),
+                    &tr!("The control record or CD."),
                 )
             },
             PrefItem {
                 choices: strings(&["33", "45"]),
                 chosen: i32::from(v.rpm45),
-                ..item("vinyl_speed", SEGMENTED, "Record speed", "")
+                ..item("vinyl_speed", SEGMENTED, &tr!("Record speed"), "")
             },
             PrefItem {
-                choices: strings(&["Line", "Phono"]),
+                choices: strings(&[tr!("Line"), tr!("Phono")]),
                 chosen: i32::from(v.phono),
                 ..item(
                     "vinyl_level",
                     SEGMENTED,
-                    "Input level",
-                    "Phono: the turntable goes straight into the interface. Line: a CDJ, \
-                     or a mixer's or interface's phono preamp in between.",
+                    &tr!("Input level"),
+                    &tr!("Phono: the turntable goes straight into the interface. Line: a CDJ, \
+                     or a mixer's or interface's phono preamp in between."),
                 )
             },
             PrefItem {
-                choices: strings(&["Absolute", "Relative", "Constant"]),
+                choices: strings(&[tr!("Absolute"), tr!("Relative"), tr!("Constant")]),
                 chosen: v.mode as i32,
                 ..item(
                     "vinyl_mode",
                     MENU,
-                    "Mode",
-                    "Absolute: the deck plays where the needle is. Relative: it follows the \
+                    &tr!("Mode"),
+                    &tr!("Absolute: the deck plays where the needle is. Relative: it follows the \
                      record's speed only, so loops and hot cues work. Constant: it keeps \
-                     the record's speed; the needle can be lifted.",
+                     the record's speed; the needle can be lifted."),
                 )
             },
             PrefItem {
-                choices: strings(&["Off", "Cue point", "Nearest hot cue"]),
+                choices: strings(&[tr!("Off"), tr!("Cue point"), tr!("Nearest hot cue")]),
                 chosen: v.cueing as i32,
                 ..item(
                     "vinyl_cueing",
                     MENU,
-                    "Needle drop",
-                    "In relative mode, where dropping the needle takes the deck.",
+                    &tr!("Needle drop"),
+                    &tr!("In relative mode, where dropping the needle takes the deck."),
                 )
             },
             PrefItem {
@@ -203,12 +204,12 @@ impl Prefs {
                 ..item(
                     "vinyl_lead_in",
                     MENU,
-                    "Lead-in",
-                    "Record before the track starts: the needle there waits at the \
-                     track's start.",
+                    &tr!("Lead-in"),
+                    &tr!("Record before the track starts: the needle there waits at the \
+                     track's start."),
                 )
             },
-            item("", HEADING, "All decks", ""),
+            item("", HEADING, &tr!("All decks"), ""),
             PrefItem {
                 choices: strings(
                     &std::iter::once("Choose…")
@@ -219,8 +220,8 @@ impl Prefs {
                 ..item(
                     "vinyl_mixer",
                     MENU,
-                    "Set up for",
-                    "Picks each deck's input and level for a DVS mixer or interface.",
+                    &tr!("Set up for"),
+                    &tr!("Picks each deck's input and level for a DVS mixer or interface."),
                 )
             },
             PrefItem {
@@ -243,8 +244,8 @@ impl Prefs {
                 ..item(
                     "vinyl_boost",
                     MENU,
-                    "Input boost",
-                    "Raises quiet timecode before it is read.",
+                    &tr!("Input boost"),
+                    &tr!("Raises quiet timecode before it is read."),
                 )
             },
         ];

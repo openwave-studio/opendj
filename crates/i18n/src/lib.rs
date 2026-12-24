@@ -182,6 +182,31 @@ pub fn translate(english: &str) -> String {
     translate_in("", english)
 }
 
+/// As [`translate`] for a literal, handing back a line that lives as long
+/// as the program: the catalogs are never dropped. For code that hands out
+/// `&'static str`; the line itself is not copied.
+pub fn translate_str(english: &'static str) -> &'static str {
+    let code = current();
+    catalogs()
+        .iter()
+        .find(|c| c.code == code)
+        .and_then(|c| c.lines.get(&(String::new(), english.to_string())))
+        .map_or(english, |forms| forms[0].as_str())
+}
+
+/// For names from a table where only some carry a context: the
+/// translation marked with `context` if there is one, else the plain one.
+pub fn translate_here(context: &str, english: &str) -> String {
+    current_catalog()
+        .and_then(|c| {
+            c.lines
+                .get(&(context.to_string(), english.to_string()))
+                .or_else(|| c.lines.get(&(String::new(), english.to_string())))
+                .map(|forms| forms[0].clone())
+        })
+        .unwrap_or_else(|| english.to_string())
+}
+
 /// As [`translate`], for a line marked with a context because the same
 /// English needs two translations.
 pub fn translate_in(context: &str, english: &str) -> String {
@@ -275,6 +300,41 @@ macro_rules! tr {
     };
 }
 
+/// As [`tr!`] with no holes, giving a `&'static str`: for a function that
+/// returns one.
+///
+/// ```
+/// use opendj_i18n::tr_str;
+/// let label: &'static str = tr_str!("Done");
+/// assert_eq!(label, "Done");
+/// ```
+#[macro_export]
+macro_rules! tr_str {
+    ($english:literal) => {
+        $crate::translate_str($english)
+    };
+}
+
+/// Marks a line for translators where it can't be translated yet: in a
+/// `const` or a `static` table. It is the English as written; hand it to
+/// [`translate`] where it is shown.
+#[macro_export]
+macro_rules! tr_static {
+    ($english:literal) => {
+        $english
+    };
+}
+
+/// As [`tr_static!`], for a line whose English needs its own translation
+/// in this place: `tr_static_in!("tab", "Playing")`. Shown through
+/// [`translate_here`] with the same context.
+#[macro_export]
+macro_rules! tr_static_in {
+    ($context:literal, $english:literal) => {
+        $english
+    };
+}
+
 /// As [`tr!`], with a context first: `tr_in!("menu", "Load")`.
 #[macro_export]
 macro_rules! tr_in {
@@ -361,11 +421,17 @@ mod tests {
         select(ENGLISH);
         assert_eq!(current(), ENGLISH);
         assert_eq!(tr!("Language"), "Language");
+        assert_eq!(tr_str!("Language"), "Language");
         assert_eq!(trn!("{} track", "{} tracks", 1), "1 track");
         assert_eq!(trn!("{} track", "{} tracks", 3), "3 tracks");
         select("es");
         assert_eq!(current(), "es");
         assert_eq!(tr!("Language"), "Idioma");
+        assert_eq!(tr_str!("Language"), "Idioma");
+        assert_eq!(
+            tr_str!("A line nobody translated"),
+            "A line nobody translated"
+        );
         assert_eq!(tr!("A line nobody translated"), "A line nobody translated");
         select(ENGLISH);
     }

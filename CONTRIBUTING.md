@@ -20,6 +20,14 @@ SLINT_LIVE_PREVIEW=1 cargo run --profile fast --bin opendj --features slint/live
 
 Live preview is for layout and look: the interpreted UI runs slower than the compiled one, and a renamed property or callback needs a normal rebuild. Leave the feature out of `Cargo.toml`.
 
+## Planning a feature
+
+Bug fixes, typos and tooling or benchmark tweaks need only an issue. Features and behaviour changes are planned as an OpenSpec change before code is written.
+
+- **The change folder** `openspec/changes/<name>/` holds `proposal.md` (why, the release it is planned for, what changes, what is out of scope), `specs/<capability>/spec.md` (what a DJ sees and hears) and `tasks.md` (numbered checkbox steps). Use the `openspec-propose` skill or copy the shape of an existing change.
+- **List it in `openspec/roadmap.md`** under its release: `scripts/roadmap.py --check` (run in CI) fails if a change folder is missing. Edit the roadmap only to add a change or move it between releases; progress comes from `tasks.md`, which `scripts/roadmap.py` reads.
+- **Work from `tasks.md`**: tick the step in the PR that ships it. When every step is done, archive the change with `openspec archive <name>` so its requirements move to `openspec/specs/`.
+
 ## Pull requests
 
 - **Link the issue.** Every pull request body names the issue it works on:
@@ -78,8 +86,24 @@ These numbers say whether openDJ is good enough to ship. Audio and frame time co
 
 ## Issues
 
-- Bugs and feature ideas: use the issue templates.
+- Bugs: use the issue templates. Feature ideas: start a thread in [Discussions › Ideas](https://github.com/openwave-studio/opendj/discussions/categories/ideas); an idea becomes an issue once it's accepted.
 - Tester calls (for example a controller we don't own) stay open until someone has tried the hardware.
+
+### Triage
+
+Every new issue and pull request from outside the team gets a first reply within a week. Bugs come first: crashes, lost data and regressions before everything else.
+
+A status label says whose turn it is:
+
+| Label | Meaning |
+| --- | --- |
+| `status: needs info` | Waiting on the reporter for details, a log or a retest. Closed after two weeks without a reply; answering later is welcome and reopens it. |
+| `status: research` | Maintainers are looking into it. |
+| `status: needs mockup` | A UI change: a mockup and a design decision come before code. |
+| `status: confirmed` | Reproduced or accepted, ready to work on. |
+| `status: approved` | Accepted; a PR is welcome or already open. |
+
+Issues fixed by a merged PR are closed with a note naming the PR and the release it ships in.
 
 ## Release notes
 

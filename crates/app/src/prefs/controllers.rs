@@ -13,7 +13,7 @@ impl Prefs {
                 "",
                 NOTE,
                 "",
-                "Controller mappings were not found, so MIDI controllers are off.",
+                &tr!("Controller mappings were not found, so MIDI controllers are off."),
             )];
         };
         self.ports = c.ports();
@@ -104,25 +104,30 @@ impl Prefs {
                 }];
                 // Configure: its switch, mapping, deck and editor, under it.
                 if is_open {
-                    rows.push(switch(&id, "On", "Off stops openDJ listening to it.", on));
+                    rows.push(switch(
+                        &id,
+                        &tr!("On"),
+                        &tr!("Off stops openDJ listening to it."),
+                        on,
+                    ));
                     rows.push(PrefItem {
                         choices: strings(&choices),
                         chosen: chosen as i32,
-                        ..item(&id, MENU, "Mapping", "")
+                        ..item(&id, MENU, &tr!("Mapping"), "")
                     });
                     rows.push(PrefItem {
                         choices: strings(&deck_choices),
                         chosen: deck_chosen,
-                        ..item(&format!("{id}#deck"), MENU, "Deck", "")
+                        ..item(&format!("{id}#deck"), MENU, &tr!("Deck"), "")
                     });
                     match action {
                         "Edit" => rows.push(PrefItem {
-                            action: "Edit…".into(),
-                            ..item(&format!("{id}#edit"), BUTTON, "Mapping editor", "")
+                            action: tr!("Edit…").into(),
+                            ..item(&format!("{id}#edit"), BUTTON, &tr!("Mapping editor"), "")
                         }),
                         "Map it" => rows.push(PrefItem {
-                            action: "Map it…".into(),
-                            ..item(&format!("{id}#quick"), BUTTON, "Quick map", "")
+                            action: tr!("Map it…").into(),
+                            ..item(&format!("{id}#quick"), BUTTON, &tr!("Quick map"), "")
                         }),
                         _ => {}
                     }
@@ -147,22 +152,24 @@ impl Prefs {
             items.push(item(
                 "",
                 NOTE,
-                "No controllers",
-                "Plug in a MIDI or HID controller and it shows up here within a second or so.",
+                &tr!("No controllers"),
+                &tr!(
+                    "Plug in a MIDI or HID controller and it shows up here within a second or so."
+                ),
             ));
         }
         if !none {
-            items.push(item("", HEADING, "More", ""));
+            items.push(item("", HEADING, &tr!("More"), ""));
         }
         // When one doesn't show up or stops answering (after the computer
         // slept, or a hub was unplugged): close them all and connect again.
         items.push(PrefItem {
-            action: "Refresh".into(),
+            action: tr!("Refresh").into(),
             ..item(
                 "controllers_refresh",
                 BUTTON,
-                "Reconnect controllers",
-                "When a controller is missing or stops answering.",
+                &tr!("Reconnect controllers"),
+                &tr!("When a controller is missing or stops answering."),
             )
         });
         // A mapping downloaded from opendj.app (openDJ Lite ships only
@@ -173,21 +180,21 @@ impl Prefs {
             self.mapping_note.as_str()
         };
         items.push(PrefItem {
-            action: "Add…".into(),
+            action: tr!("Add…").into(),
             ..item(
                 "controllers_add_mapping",
                 BUTTON,
-                "Add mapping from file",
+                &tr!("Add mapping from file"),
                 detail,
             )
         });
         items.push(PrefItem {
-            action: "Open".into(),
+            action: tr!("Open").into(),
             ..item(
                 "controllers_find",
                 BUTTON,
-                "Find your controller",
-                "Every mapping, with what it does, on opendj.app.",
+                &tr!("Find your controller"),
+                &tr!("Every mapping, with what it does, on opendj.app."),
             )
         });
         items
