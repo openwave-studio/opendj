@@ -141,8 +141,8 @@ impl Browser {
                     if done {
                         let n = std::mem::take(&mut self.files.added);
                         self.set_files_status(match n {
-                            0 => tr!("Everything there is in the library already.").into(),
-                            1 => tr!("Added 1 track to the library.").into(),
+                            0 => tr!("Everything there is in the library already."),
+                            1 => tr!("Added 1 track to the library."),
                             n => tr!("Added {} tracks to the library.", n),
                         });
                     }

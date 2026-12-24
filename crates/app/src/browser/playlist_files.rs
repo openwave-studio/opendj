@@ -69,7 +69,7 @@ impl Browser {
         let lists = self.m3u_lists(node);
         if lists.iter().all(|l| l.entries.is_empty()) {
             if let Contents::Playlist(id) = self.nodes[node].contents {
-                self.export_status(id, tr!("Nothing to export: the list is empty.").into());
+                self.export_status(id, tr!("Nothing to export: the list is empty."));
             }
             return;
         }

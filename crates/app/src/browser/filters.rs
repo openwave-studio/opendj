@@ -1647,7 +1647,7 @@ pub fn choices<'a>(
                     swatch: Some(rgb),
                     ..choice(capitalized(name), format!("color:{name}"))
                 })
-                .chain([choice(tr!("No color").into(), "color:\"\"".into())])
+                .chain([choice(tr!("No color"), "color:\"\"".into())])
                 .collect();
             count(&mut list, &|t, c| t.info.color == c.swatch);
             list
@@ -1664,7 +1664,7 @@ pub fn choices<'a>(
             })
             .collect(),
         Kind::Scope => {
-            let mut list = vec![choice(tr!("Its folder").into(), "in:parent".into())];
+            let mut list = vec![choice(tr!("Its folder"), "in:parent".into())];
             list.extend(
                 opendj_library::stages::Stage::ALL
                     .map(|st| choice(st.title().into(), format!("stage:{}", st.name()))),
@@ -1680,7 +1680,7 @@ pub fn choices<'a>(
             ]
             .into_iter()
             .map(|(st, word)| choice(st.title().into(), format!("stage:{word}")))
-            .chain([choice(tr!("No stage").into(), "stage:none".into())])
+            .chain([choice(tr!("No stage"), "stage:none".into())])
             .collect();
             count(&mut list, &|t, c| stage_term(&t.info.stage) == c.term);
             list

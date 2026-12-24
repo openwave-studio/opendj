@@ -188,8 +188,7 @@ impl Browser {
                     match &self.inbox.dir {
                         Some(dir) => self.store.stores.download(store, item, dir.clone()),
                         None => {
-                            self.store.download =
-                                tr!("There's no inbox folder to download into.").into()
+                            self.store.download = tr!("There's no inbox folder to download into.")
                         }
                     }
                 }
@@ -327,9 +326,9 @@ impl Browser {
                 wanted::sort(&mut shown, column, ascending);
                 rows.extend(shown.into_iter().map(StoreRow::Wanted));
                 if rows.is_empty() && !needle.is_empty() {
-                    notice = tr!("Nothing on the Wanted list matches.").into();
+                    notice = tr!("Nothing on the Wanted list matches.");
                 } else if rows.is_empty() {
-                    notice = tr!("Tracks you click Buy on, or Add to Wanted on a streaming service, wait here until your library has them.").into();
+                    notice = tr!("Tracks you click Buy on, or Add to Wanted on a streaming service, wait here until your library has them.");
                 }
             }
             Some(Contents::Quarantine) => {
@@ -351,9 +350,9 @@ impl Browser {
                         .map(StoreRow::Removed),
                 );
                 if rows.is_empty() && !needle.is_empty() {
-                    notice = tr!("Nothing in quarantine matches.").into();
+                    notice = tr!("Nothing in quarantine matches.");
                 } else if rows.is_empty() {
-                    notice = tr!("Nothing here: tracks you merge, quarantine or remove from your library wait here until you bring them back.").into();
+                    notice = tr!("Nothing here: tracks you merge, quarantine or remove from your library wait here until you bring them back.");
                 }
             }
             Some(which @ (Contents::Store(_) | Contents::OtherStores)) => {
@@ -399,7 +398,7 @@ impl Browser {
                     }
                 }
                 if self.store.query.is_empty() {
-                    notice = tr!("Search the stores above, or right-click a track in your library and choose Find in stores.").into();
+                    notice = tr!("Search the stores above, or right-click a track in your library and choose Find in stores.");
                 } else if rows.is_empty() && waiting {
                     notice = "Searching…".into();
                 } else if rows.is_empty() {
@@ -488,7 +487,7 @@ impl Browser {
                 let prep = match r {
                     StoreRow::Removed(_) => columns::PrepFacts {
                         problem: row.genre.to_string(),
-                        fix: tr!("Bring back").into(),
+                        fix: tr!("Bring back"),
                         ..Default::default()
                     },
                     _ => Default::default(),

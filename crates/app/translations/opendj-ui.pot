@@ -2851,7 +2851,6 @@ msgstr ""
 
 #: crates/app/ui/library_menus.slint
 #: crates/app/src/browser/list_moves.rs
-#: crates/app/src/browser/track_menu.rs
 msgid "New crate"
 msgstr ""
 
@@ -5873,26 +5872,27 @@ msgid "Ticked by hand"
 msgstr ""
 
 #: crates/app/src/browser/cleanup.rs
-msgid "Clean up"
+msgid "Clean up {}"
 msgstr ""
 
 #: crates/app/src/browser/cleanup.rs
-msgid "Look-up results for"
+msgid "Look-up results for {}"
 msgstr ""
 
 #: crates/app/src/browser/cleanup.rs
-msgid "From file names for"
+msgid "From file names for {}"
 msgstr ""
 
 #: crates/app/src/browser/cleanup.rs
-msgid "Album tags for"
+msgid "Album tags for {}"
 msgstr ""
 
 #: crates/app/src/browser/cleanup.rs
-msgid "Fix names for"
+msgid "Fix names for {}"
 msgstr ""
 
 #: crates/app/src/browser/cleanup.rs
+#: crates/app/src/browser/health.rs
 msgid "clean-up"
 msgstr ""
 
@@ -5978,6 +5978,10 @@ msgid "Found covers for {} of {}."
 msgstr ""
 
 #: crates/app/src/browser/cleanup.rs
+msgid " Search the rest one by one from the track's info panel."
+msgstr ""
+
+#: crates/app/src/browser/cleanup.rs
 msgid "Looking for covers: {} of {}, {} found…"
 msgstr ""
 
@@ -5987,6 +5991,18 @@ msgstr ""
 
 #: crates/app/src/browser/cleanup.rs
 msgid "Found {} of {}"
+msgstr ""
+
+#: crates/app/src/browser/cleanup.rs
+msgid " ({} by their sound)"
+msgstr ""
+
+#: crates/app/src/browser/cleanup.rs
+msgid " {} aren't on MusicBrainz: often DJ edits, promos and bootlegs."
+msgstr ""
+
+#: crates/app/src/browser/cleanup.rs
+msgid " {} couldn't be looked up (no connection, or MusicBrainz busy): try them again later."
 msgstr ""
 
 #: crates/app/src/browser/columns.rs
@@ -6481,10 +6497,6 @@ msgid "Show folder"
 msgstr ""
 
 #: crates/app/src/browser/health.rs
-msgid "relink files"
-msgstr ""
-
-#: crates/app/src/browser/health.rs
 msgid "Kept as music"
 msgstr ""
 
@@ -6546,6 +6558,26 @@ msgstr ""
 
 #: crates/app/src/browser/health.rs
 msgid "Merge into {}"
+msgstr ""
+
+#: crates/app/src/browser/health.rs
+msgid "artist"
+msgstr ""
+
+#: crates/app/src/browser/health.rs
+msgid "title"
+msgstr ""
+
+#: crates/app/src/browser/health.rs
+msgid "album"
+msgstr ""
+
+#: crates/app/src/browser/health.rs
+msgid "year"
+msgstr ""
+
+#: crates/app/src/browser/health.rs
+msgid "genre"
 msgstr ""
 
 #: crates/app/src/browser/health.rs
@@ -6634,7 +6666,19 @@ msgid "Undo moving {} to Quarantine"
 msgstr ""
 
 #: crates/app/src/browser/health.rs
-msgid "The files of {}:"
+msgid "{} taken out of your library. Their files are in _Quarantine."
+msgstr ""
+
+#: crates/app/src/browser/health.rs
+msgid "{} taken out of your library. Their files go to _Quarantine once Move files is on in Settings › Library."
+msgstr ""
+
+#: crates/app/src/browser/health.rs
+msgid "The files of {} moved to _Quarantine."
+msgstr ""
+
+#: crates/app/src/browser/health.rs
+msgid "The files of {} go to _Quarantine once Move files is on in Settings › Library."
 msgstr ""
 
 #: crates/app/src/browser/health.rs
@@ -6667,6 +6711,10 @@ msgstr ""
 
 #: crates/app/src/browser/health.rs
 msgid "artist or title"
+msgstr ""
+
+#: crates/app/src/browser/health.rs
+msgid "{} no {}"
 msgstr ""
 
 #: crates/app/src/browser/health.rs
@@ -6767,6 +6815,10 @@ msgstr ""
 
 #: crates/app/src/browser/info.rs
 msgid "Couldn't save the beat grid: {}"
+msgstr ""
+
+#: crates/app/src/browser/info.rs
+msgid "edit"
 msgstr ""
 
 #: crates/app/src/browser/info_lists.rs
@@ -7210,14 +7262,6 @@ msgid "Sign in to Spotify (Spotify on the left) to export this list."
 msgstr ""
 
 #: crates/app/src/browser/spotify_export.rs
-msgid "Played with openDJ on {}, in the order played."
-msgstr ""
-
-#: crates/app/src/browser/spotify_export.rs
-msgid "Made with openDJ."
-msgstr ""
-
-#: crates/app/src/browser/spotify_export.rs
 msgid "Sending {} tracks to Spotify…"
 msgstr ""
 
@@ -7305,13 +7349,35 @@ msgstr ""
 msgid "Couldn't export to Spotify: {}"
 msgstr ""
 
+#: crates/app/src/browser/tag_chips.rs
+msgid "add tag"
+msgstr ""
+
+#: crates/app/src/browser/tag_chips.rs
+msgid "remove tag"
+msgstr ""
+
+#: crates/app/src/browser/tag_health.rs
+msgid "tag merge"
+msgstr ""
+
 #: crates/app/src/browser/tag_health.rs
 msgid "Merged {} into \"{}\". {}"
 msgstr ""
 
 #: crates/app/src/browser/tag_health.rs
+msgid "tag roll-up"
+msgstr ""
+
+#: crates/app/src/browser/tag_health.rs
 msgid "Rolled up {} spelled like another. {}"
 msgstr ""
+
+#: crates/app/src/browser/tag_health.rs
+msgid "{} name"
+msgid_plural "{} names"
+msgstr[0] ""
+msgstr[1] ""
 
 #: crates/app/src/browser/tasks.rs
 msgid "Health: duplicates"
@@ -7331,6 +7397,30 @@ msgstr ""
 
 #: crates/app/src/browser/usb.rs
 msgid "Done: {} in {} on the stick ({} copied)."
+msgstr ""
+
+#: crates/app/src/browser/usb.rs
+msgid "{} list"
+msgid_plural "{} lists"
+msgstr[0] ""
+msgstr[1] ""
+
+#: crates/app/src/browser/usb.rs
+msgid " {} past H left out, as players have eight."
+msgstr ""
+
+#: crates/app/src/browser/usb.rs
+msgid "{} hot cue"
+msgid_plural "{} hot cues"
+msgstr[0] ""
+msgstr[1] ""
+
+#: crates/app/src/browser/usb.rs
+msgid " Left out {}: {}{}."
+msgstr ""
+
+#: crates/app/src/browser/usb.rs
+msgid " and {} more"
 msgstr ""
 
 #: crates/app/src/browser/wanted.rs
@@ -7391,6 +7481,18 @@ msgstr ""
 
 #: crates/app/src/browser/wanted.rs
 msgid "Added {} to Wanted; {} were there already."
+msgstr ""
+
+#: crates/app/src/browser/youtube_chapters.rs
+msgid " YouTube shows chapters only when there are three or more."
+msgstr ""
+
+#: crates/app/src/browser/youtube_chapters.rs
+msgid " One track under 10 seconds was joined to the one before."
+msgstr ""
+
+#: crates/app/src/browser/youtube_chapters.rs
+msgid " {} tracks under 10 seconds were joined to the one before."
 msgstr ""
 
 #: crates/app/src/browser/youtube_chapters.rs

@@ -39,13 +39,16 @@ pub(super) fn youtube_note(notes: &[YoutubeNote]) -> String {
         .iter()
         .map(|n| match n {
             YoutubeNote::TooFew => {
-                " YouTube shows chapters only when there are three or more.".to_string()
+                tr!(" YouTube shows chapters only when there are three or more.")
             }
             YoutubeNote::Joined(1) => {
-                " One track under 10 seconds was joined to the one before.".to_string()
+                tr!(" One track under 10 seconds was joined to the one before.")
             }
             YoutubeNote::Joined(n) => {
-                format!(" {n} tracks under 10 seconds were joined to the one before.")
+                tr!(
+                    " {} tracks under 10 seconds were joined to the one before.",
+                    n
+                )
             }
         })
         .collect()
@@ -106,10 +109,7 @@ impl Browser {
     fn history_chapters(&mut self, node: usize, id: i64) {
         let plays = self.session_plays_of(id);
         if plays.is_empty() {
-            self.export_status(
-                id,
-                tr!("No YouTube chapters: this set has no play times.").into(),
-            );
+            self.export_status(id, tr!("No YouTube chapters: this set has no play times."));
             return;
         }
         let (chapters, length) = set_chapters::from_plays(&plays);

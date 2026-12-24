@@ -715,7 +715,7 @@ impl Browser {
             .collect();
         let (tx, rx) = std::sync::mpsc::channel();
         let started = std::thread::Builder::new()
-            .name(tr!("relink files").into())
+            .name("relink files".into())
             .spawn(move || {
                 let mut index = relocate::Index::new(audio_files(&roots));
                 for (p, artist, title, duration) in &known {
@@ -756,7 +756,7 @@ impl Browser {
                     c => c.title(),
                 })
                 .collect();
-            return (by.join(", "), tr!("Bring back").into());
+            return (by.join(", "), tr!("Bring back"));
         }
         let Some(check) = self.listed_check() else {
             return Default::default();
@@ -781,20 +781,19 @@ impl Browser {
                 )
             }
             Check::Missing => match self.relink_lookup(t) {
-                Lookup::Found(f) if f.sure && f.tier == relocate::Tier::Name => (
-                    tr!("File not found").into(),
-                    tr!("Relink to {}", short(&f.path)),
-                ),
+                Lookup::Found(f) if f.sure && f.tier == relocate::Tier::Name => {
+                    (tr!("File not found"), tr!("Relink to {}", short(&f.path)))
+                }
                 Lookup::Found(f) if f.sure => (
-                    tr!("File not found").into(),
+                    tr!("File not found"),
                     tr!("Relink to {} ({})", short(&f.path), f.tier.why()),
                 ),
                 Lookup::Found(f) => (
-                    tr!("File not found").into(),
+                    tr!("File not found"),
                     tr!("Maybe {} ({}): check it", short(&f.path), f.tier.why()),
                 ),
                 Lookup::Several(n) => (
-                    tr!("File not found").into(),
+                    tr!("File not found"),
                     format!("{n} files match: find the right one"),
                 ),
                 Lookup::Nothing => s(
@@ -806,14 +805,14 @@ impl Browser {
                 self.health
                     .bitrate(t.id)
                     .map_or_else(|| "Low bitrate".into(), |b| format!("{b} kb/s")),
-                tr!("Find a better copy").into(),
+                tr!("Find a better copy"),
             ),
             Check::Reencoded => (
                 self.health.cutoff(t.id).map_or_else(
                     || "Re-encoded".into(),
                     |hz| tr!("Sound stops at {} kHz", format!("{:.1}", hz / 1000.0)),
                 ),
-                tr!("Find a better copy").into(),
+                tr!("Find a better copy"),
             ),
             Check::NotMusic => s(
                 tr_str!("Audiobook or podcast"),
@@ -884,11 +883,11 @@ impl Browser {
             }
             Check::MissingInfo => {
                 let lacking: Vec<&str> = [
-                    ("artist", &t.artist),
-                    ("title", &t.title),
-                    ("album", &t.album),
-                    ("year", &t.info.year),
-                    ("genre", &t.genre),
+                    (tr_str!("artist"), &t.artist),
+                    (tr_str!("title"), &t.title),
+                    (tr_str!("album"), &t.album),
+                    (tr_str!("year"), &t.info.year),
+                    (tr_str!("genre"), &t.genre),
                 ]
                 .into_iter()
                 .filter(|(_, v)| health::says_nothing(v))
@@ -902,7 +901,7 @@ impl Browser {
                     {
                         format!("{artist} – {title}, from the file name")
                     }
-                    _ => tr!("Look up online").into(),
+                    _ => tr!("Look up online"),
                 };
                 (problem, fix)
             }
@@ -913,11 +912,11 @@ impl Browser {
                     .map(|c| format!("{} → {}", c.old, c.new))
                     .collect::<Vec<_>>()
                     .join("; ");
-                (tr!("Junk in names").into(), fix)
+                (tr!("Junk in names"), fix)
             }
             Check::AlbumTags => (
                 if t.album.trim().is_empty() {
-                    tr!("No album tag").into()
+                    tr!("No album tag")
                 } else {
                     tr!("Album: {}", t.album)
                 },
@@ -1252,10 +1251,10 @@ impl Browser {
     fn merge(&mut self, plan: Vec<(usize, Vec<usize>)>) -> String {
         // Which copy to keep depends on their files.
         if self.dupe_scan.busy() {
-            return tr!("Still reading the copies' files: try again in a moment.").into();
+            return tr!("Still reading the copies' files: try again in a moment.");
         }
         if plan.is_empty() {
-            return tr!("Nothing to merge here.").into();
+            return tr!("Nothing to merge here.");
         }
         let date = chrono::Local::now().format("%Y-%m-%d").to_string();
         let quarantine = dupes::quarantine_dir(&self.folders, &date);
@@ -1349,7 +1348,7 @@ impl Browser {
             .filter(|id| in_place.contains(id))
             .collect();
         if ids.is_empty() {
-            self.health_status = tr!("Their files are in quarantine already.").into();
+            self.health_status = tr!("Their files are in quarantine already.");
         } else {
             self.health_status = self.quarantine_ids(ids, false);
         }
@@ -1362,8 +1361,7 @@ impl Browser {
     fn quarantine_ids(&mut self, ids: Vec<usize>, take_out: bool) -> String {
         let date = chrono::Local::now().format("%Y-%m-%d").to_string();
         let Some(quarantine) = dupes::quarantine_dir(&self.folders, &date) else {
-            return tr!("Set your Play Ready folder in Settings › Library to quarantine tracks.")
-                .into();
+            return tr!("Set your Play Ready folder in Settings › Library to quarantine tracks.");
         };
         let moving = settings::move_files();
         let Some(db) = &mut self.db else {
@@ -1371,7 +1369,7 @@ impl Browser {
         };
         let batch = match db.quarantine_tracks(&ids, Some(&quarantine)) {
             Ok(Some(b)) => b,
-            Ok(None) => return tr!("Nothing to quarantine here.").into(),
+            Ok(None) => return tr!("Nothing to quarantine here."),
             Err(e) => return tr!("Couldn't quarantine them: {}", e),
         };
         let mut failed = 0;
@@ -1398,20 +1396,20 @@ impl Browser {
         });
         self.read_pending_moves();
         self.reload_library();
-        let mut s = if take_out {
-            format!("{} taken out of your library.", tracks(n))
-        } else {
-            tr!("The files of {}:", tracks(n))
-        };
-        s += match (take_out, moving) {
-            (true, true) => " Their files are in _Quarantine.",
-            (true, false) => {
-                " Their files go to _Quarantine once Move files is on in Settings › Library."
-            }
-            (false, true) => " moved to _Quarantine.",
-            (false, false) => {
-                " they go to _Quarantine once Move files is on in Settings › Library."
-            }
+        let mut s = match (take_out, moving) {
+            (true, true) => tr!(
+                "{} taken out of your library. Their files are in _Quarantine.",
+                tracks(n)
+            ),
+            (true, false) => tr!(
+                "{} taken out of your library. Their files go to _Quarantine once Move files is on in Settings › Library.",
+                tracks(n)
+            ),
+            (false, true) => tr!("The files of {} moved to _Quarantine.", tracks(n)),
+            (false, false) => tr!(
+                "The files of {} go to _Quarantine once Move files is on in Settings › Library.",
+                tracks(n)
+            ),
         };
         if failed > 0 {
             s += &tr!(" {} couldn't be moved.", failed);
@@ -1933,7 +1931,7 @@ impl Browser {
     /// anything.
     fn review_action(&self) -> Option<String> {
         if self.dupe_view().is_some() {
-            return Some(tr!("Keep this copy").into());
+            return Some(tr!("Keep this copy"));
         }
         let check = self.listed_check()?;
         let i = *self.listed().get(self.review_at.unwrap_or(0))?;
@@ -2156,15 +2154,15 @@ impl Browser {
                             }
                         }),
                     ),
-                    ("album", lacking(&|t| &t.album)),
-                    ("year", lacking(&|t| &t.info.year)),
-                    ("genre", lacking(&|t| &t.genre)),
+                    (tr_str!("album"), lacking(&|t| &t.album)),
+                    (tr_str!("year"), lacking(&|t| &t.info.year)),
+                    (tr_str!("genre"), lacking(&|t| &t.genre)),
                 ];
                 counts.sort_by_key(|&(_, n)| std::cmp::Reverse(n));
                 let parts: Vec<String> = counts
                     .iter()
                     .filter(|&&(_, n)| n > 0)
-                    .map(|(what, n)| format!("{n} no {what}"))
+                    .map(|(what, n)| tr!("{} no {}", n, what))
                     .collect();
                 if parts.is_empty() {
                     String::new()
@@ -2201,7 +2199,7 @@ impl Browser {
                     self.dupe_groups.get().map(Vec::as_slice)
                 };
                 if self.dupe_scan.busy() {
-                    return tr!("Reading the copies' files…").into();
+                    return tr!("Reading the copies' files…");
                 }
                 let Some(groups) = groups.filter(|g| !g.is_empty()) else {
                     return String::new();
@@ -2222,12 +2220,12 @@ impl Browser {
                 s + "."
             }
             Check::Stray if !self.folders.is_set() => {
-                tr!("Set your stage folders in Settings › Library first.").into()
+                tr!("Set your stage folders in Settings › Library first.")
             }
             Check::Outside
                 if settings::music_folders().is_empty() && self.folders.all().is_empty() =>
             {
-                tr!("Add a music folder in Settings › Library first.").into()
+                tr!("Add a music folder in Settings › Library first.")
             }
             _ => String::new(),
         }
@@ -2730,7 +2728,7 @@ impl Browser {
             }
             Check::Junk => {
                 let changes = self.sure_junk();
-                self.make_changes(changes, "clean-up")
+                self.make_changes(changes, &tr!("clean-up"))
             }
             Check::NotAnalyzed => {
                 let picked: Vec<Arc<Track>> = self

@@ -158,9 +158,9 @@ impl Browser {
         }
         self.alert(&match (saved, failed) {
             (_, Some(e)) => tr!("Couldn't save the pair mixes: {}", e),
-            (0, None) => tr!("No new pair mixes: its transitions are saved or too short.").into(),
+            (0, None) => tr!("No new pair mixes: its transitions are saved or too short."),
             (1, None) => {
-                tr!("Saved 1 pair mix: Automix mixes those two tracks this way next time.").into()
+                tr!("Saved 1 pair mix: Automix mixes those two tracks this way next time.")
             }
             (n, None) => {
                 tr!(

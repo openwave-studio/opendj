@@ -271,18 +271,18 @@ fn drive_name(path: &std::path::Path) -> String {
 }
 
 fn summary(r: &Report) -> String {
-    let plural =
-        |n: usize, one: &str, many: &str| format!("{n} {}", if n == 1 { one } else { many });
+    use super::health::tracks;
+    use opendj_i18n::trn;
     let mut text = tr!(
         "Done: {} in {} on the stick ({} copied).",
-        plural(r.tracks, "track", "tracks"),
-        plural(r.lists, "list", "lists"),
+        tracks(r.tracks),
+        trn!("{} list", "{} lists", r.lists),
         r.copied
     );
     if r.hot_cues_dropped > 0 {
-        text += &format!(
+        text += &tr!(
             " {} past H left out, as players have eight.",
-            plural(r.hot_cues_dropped, "hot cue", "hot cues")
+            trn!("{} hot cue", "{} hot cues", r.hot_cues_dropped)
         );
     }
     if !r.skipped.is_empty() {
@@ -293,12 +293,12 @@ fn summary(r: &Report) -> String {
             .map(|(t, why)| format!("{t} ({why})"))
             .collect();
         let more = r.skipped.len().saturating_sub(3);
-        text += &format!(
+        text += &tr!(
             " Left out {}: {}{}.",
-            plural(r.skipped.len(), "track", "tracks"),
+            tracks(r.skipped.len()),
             names.join(", "),
             if more > 0 {
-                format!(" and {more} more")
+                tr!(" and {} more", more)
             } else {
                 String::new()
             }

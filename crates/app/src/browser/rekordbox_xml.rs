@@ -70,7 +70,7 @@ impl Browser {
         };
         if tracks.is_empty() {
             if let Some(id) = list {
-                self.export_status(id, tr!("Nothing to export: the list is empty.").into());
+                self.export_status(id, tr!("Nothing to export: the list is empty."));
             }
             return;
         }

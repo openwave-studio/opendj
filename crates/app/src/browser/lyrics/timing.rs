@@ -39,8 +39,8 @@ pub(super) struct Job {
 /// What the Lyrics tab says while words are timed.
 fn describe(stage: Stage) -> String {
     match stage {
-        Stage::Downloading => tr!("Downloading the Whisper model (550 MB)…").into(),
-        Stage::Separating => tr!("Separating the vocals…").into(),
+        Stage::Downloading => tr!("Downloading the Whisper model (550 MB)…"),
+        Stage::Separating => tr!("Separating the vocals…"),
         Stage::Listening(p) => tr!("Listening… {}%", p.clamp(0, 100)),
     }
 }

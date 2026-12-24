@@ -74,7 +74,7 @@ impl Browser {
             return;
         }
         st.state.fresh.clear();
-        st.status = tr!("Refreshing playlists…").into();
+        st.status = tr!("Refreshing playlists…");
         st.service.send(Request::Playlists);
         self.show_stream();
     }

@@ -324,15 +324,16 @@ impl Browser {
     fn want_list(&mut self, index: usize) {
         match self.list_wants(index, true) {
             Some(ListWants::Now(wants)) if wants.is_empty() => {
-                self.wanted_note(tr!("Your library has every track of this list.").into())
+                self.wanted_note(tr!("Your library has every track of this list."))
             }
             Some(ListWants::Now(wants)) => {
                 let added = self.want(&wants);
                 let text = added_text(added, wants.len());
                 self.wanted_note(text);
             }
-            Some(ListWants::Later) => self
-                .wanted_note(tr!("Adding the playlist's tracks to Wanted once it loads…").into()),
+            Some(ListWants::Later) => {
+                self.wanted_note(tr!("Adding the playlist's tracks to Wanted once it loads…"))
+            }
             None => {}
         }
     }
@@ -353,9 +354,9 @@ impl Browser {
         match self.list_wants(node, false) {
             Some(ListWants::Now(wants)) => wants.iter().map(Want::search_text).collect(),
             Some(ListWants::Later) => {
-                self.wanted_note(
-                    tr!("Loading the playlist; pick Add to Downloads again once it shows.").into(),
-                );
+                self.wanted_note(tr!(
+                    "Loading the playlist; pick Add to Downloads again once it shows."
+                ));
                 Vec::new()
             }
             None => Vec::new(),
@@ -517,7 +518,7 @@ impl Browser {
             if st.state.loading.insert(key.clone()) {
                 st.service.send(crate::spotify::Request::Tracks(key));
             }
-            self.wanted_note(tr!("Adding its tracks to Wanted once it loads…").into());
+            self.wanted_note(tr!("Adding its tracks to Wanted once it loads…"));
         }
     }
 
@@ -561,7 +562,7 @@ impl Browser {
             Some(StoreRow::Wanted(w)) if !w.store.trim().is_empty() => {
                 tr!("Open in {}", w.store.trim())
             }
-            _ => tr!("Open Page").into(),
+            _ => tr!("Open Page"),
         }
     }
 
@@ -650,8 +651,8 @@ pub(super) fn sort(rows: &mut [opendj_library::Wanted], id: i32, ascending: bool
 fn added_text(added: usize, asked: usize) -> String {
     use super::health::tracks;
     match (added, asked) {
-        (0, 1) => tr!("It's on the Wanted list already.").into(),
-        (0, _) => tr!("They're on the Wanted list already.").into(),
+        (0, 1) => tr!("It's on the Wanted list already."),
+        (0, _) => tr!("They're on the Wanted list already."),
         (a, n) if a == n => tr!("Added {} to Wanted.", tracks(a)),
         (a, n) => tr!(
             "Added {} to Wanted; {} were there already.",

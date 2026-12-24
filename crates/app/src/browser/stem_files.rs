@@ -66,7 +66,7 @@ impl Browser {
         };
         if self.stem_files.running.is_some() {
             self.engine
-                .alert(tr!("Still saving stem files from the last export.").into());
+                .alert(tr!("Still saving stem files from the last export."));
             return;
         }
         let mut jobs = Vec::new();
@@ -91,9 +91,9 @@ impl Browser {
             }
         }
         if jobs.is_empty() {
-            self.engine.alert(
-                tr!("No tracks here have HQ stems yet. Prepare HQ Stems for All first.").into(),
-            );
+            self.engine.alert(tr!(
+                "No tracks here have HQ stems yet. Prepare HQ Stems for All first."
+            ));
             return;
         }
         self.stem_files.next += 1;

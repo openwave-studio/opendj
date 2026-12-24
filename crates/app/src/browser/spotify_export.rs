@@ -34,17 +34,17 @@ impl Browser {
         if !st.state.connected {
             return self.export_status(
                 list,
-                tr!("Sign in to Spotify (Spotify on the left) to export this list.").into(),
+                tr!("Sign in to Spotify (Spotify on the left) to export this list."),
             );
         }
         let tracks = self.wanted(list);
         if tracks.is_empty() {
-            return self.export_status(list, tr!("Nothing to export: the list is empty.").into());
+            return self.export_status(list, tr!("Nothing to export: the list is empty."));
         }
         let description = if history {
-            tr!("Played with openDJ on {}, in the order played.", name)
+            format!("Played with openDJ on {name}, in the order played.")
         } else {
-            tr!("Made with openDJ.").into()
+            "Made with openDJ.".into()
         };
         let count = tracks.len();
         st.service.send(Request::Export {

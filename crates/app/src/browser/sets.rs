@@ -147,7 +147,7 @@ impl Browser {
                     ));
                 }
                 if s.is_empty() {
-                    tr!("The lists were already tidy.").into()
+                    tr!("The lists were already tidy.")
                 } else {
                     capitalized(&s.join(" and ")) + "."
                 }
@@ -244,10 +244,10 @@ fn issue_text(i: &ListIssue) -> (String, &'static str) {
             ),
             tr_str!("Keep the first"),
         ),
-        ListIssueKind::Empty if i.sure => (tr!("Empty since it was brought in").into(), "Delete"),
+        ListIssueKind::Empty if i.sure => (tr!("Empty since it was brought in"), "Delete"),
         ListIssueKind::Empty => ("Empty".into(), "Delete"),
         ListIssueKind::SameName => (
-            tr!("Another list or folder beside it has this name").into(),
+            tr!("Another list or folder beside it has this name"),
             "Rename",
         ),
     }

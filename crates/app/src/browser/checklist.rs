@@ -91,18 +91,15 @@ impl Browser {
                     let i = &t.info;
                     let analysed = matches!(i.grid_from.as_str(), "" | "analysis");
                     if t.bpm <= 0.0 && t.grid.is_empty() {
-                        (false, tr!("No grid yet").into())
+                        (false, tr!("No grid yet"))
                     } else if i.grid_locked {
                         (true, "Locked".into())
                     } else if !analysed && !i.grid_unsure {
                         (true, "Edited".into())
                     } else if i.grid_unsure {
-                        (false, tr!("The analysis wasn't sure: check it").into())
+                        (false, tr!("The analysis wasn't sure: check it"))
                     } else {
-                        (
-                            false,
-                            tr!("Detected: check it, then lock it or tick it").into(),
-                        )
+                        (false, tr!("Detected: check it, then lock it or tick it"))
                     }
                 }
                 "cues" => {
@@ -112,7 +109,7 @@ impl Browser {
                 "genre" => (
                     !t.genre.trim().is_empty(),
                     if t.genre.trim().is_empty() {
-                        tr!("No genre").into()
+                        tr!("No genre")
                     } else {
                         t.genre.clone()
                     },
@@ -122,13 +119,13 @@ impl Browser {
                     if t.rating > 0 {
                         "★".repeat(t.rating.min(5) as usize)
                     } else {
-                        tr!("No rating").into()
+                        tr!("No rating")
                     },
                 ),
                 _ => match self.health.has_cover(t.id) {
                     Some(true) => (true, String::new()),
-                    Some(false) => (false, tr!("No cover").into()),
-                    None => (false, tr!("Not looked at yet (Library Health)").into()),
+                    Some(false) => (false, tr!("No cover")),
+                    None => (false, tr!("Not looked at yet (Library Health)")),
                 },
             };
             let hand_key = format!("app:{key}");
@@ -136,11 +133,7 @@ impl Browser {
             out.push(Line {
                 key: hand_key,
                 name: name.into(),
-                detail: if hand {
-                    tr!("Ticked by hand").into()
-                } else {
-                    detail
-                },
+                detail: if hand { tr!("Ticked by hand") } else { detail },
                 auto,
                 ticked: auto || hand,
             });

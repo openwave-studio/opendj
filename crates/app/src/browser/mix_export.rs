@@ -262,7 +262,9 @@ fn upload(path: &Path, title: &str, artist: &str, send: &dyn Fn(Progress)) {
             Err(UploadError::SignedOut) if attempt == 0 => {
                 mixcloud_upload::forget_token();
                 send(Progress::SignedIn(false));
-                status(tr!("Mixcloud signed you out. Sign in again in your browser…").into());
+                status(tr!(
+                    "Mixcloud signed you out. Sign in again in your browser…"
+                ));
                 match mixcloud_upload::sign_in() {
                     Ok(t) => {
                         send(Progress::SignedIn(true));
@@ -272,9 +274,7 @@ fn upload(path: &Path, title: &str, artist: &str, send: &dyn Fn(Progress)) {
                 }
             }
             Err(UploadError::SignedOut) => {
-                return send(Progress::Failed(
-                    tr!("Mixcloud didn't accept the sign-in.").into(),
-                ))
+                return send(Progress::Failed(tr!("Mixcloud didn't accept the sign-in.")))
             }
             Err(UploadError::Other(e)) => {
                 return send(Progress::Failed(tr!("Mixcloud upload failed: {}", e)))

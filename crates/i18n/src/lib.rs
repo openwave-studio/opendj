@@ -183,8 +183,8 @@ pub fn translate(english: &str) -> String {
 }
 
 /// As [`translate`] for a literal, handing back a line that lives as long
-/// as the program: the catalogs are never dropped. It makes no `String`,
-/// so it fits code that hands out `&'static str` or runs every frame.
+/// as the program: the catalogs are never dropped. For code that hands out
+/// `&'static str`; the line itself is not copied.
 pub fn translate_str(english: &'static str) -> &'static str {
     let code = current();
     catalogs()
@@ -301,7 +301,7 @@ macro_rules! tr {
 }
 
 /// As [`tr!`] with no holes, giving a `&'static str`: for a function that
-/// returns one, or a line built every frame.
+/// returns one.
 ///
 /// ```
 /// use opendj_i18n::tr_str;

@@ -91,7 +91,7 @@ impl Browser {
             self.fetches[d] = Some(DeckFetch {
                 title: t.title.clone(),
                 artist: t.artist(),
-                note: tr!("Finding it…").into(),
+                note: tr!("Finding it…"),
                 progress: 0.0,
                 failed: false,
                 link: t.page.clone(),

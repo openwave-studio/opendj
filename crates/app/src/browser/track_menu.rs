@@ -3,7 +3,6 @@
 //! the lists a track is in, the artist's or album's tracks, loading on a
 //! deck and the Info tab.
 
-use opendj_i18n::tr_str;
 use opendj_library::query::{keyword, quoted};
 use slint::{ComponentHandle, ModelRc, SharedString, VecModel};
 
@@ -226,14 +225,7 @@ impl Browser {
         }
         let typed = name.trim();
         let Some(db) = &self.db else { return };
-        let id = match db.create_crate(
-            if typed.is_empty() {
-                tr_str!("New crate")
-            } else {
-                typed
-            },
-            None,
-        ) {
+        let id = match db.create_crate(if typed.is_empty() { "New crate" } else { typed }, None) {
             Ok(id) => id,
             Err(e) => {
                 eprintln!("can't make a crate: {e}");

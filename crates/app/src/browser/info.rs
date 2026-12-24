@@ -323,7 +323,7 @@ fn grid_text(info: &opendj_engine::LibraryInfo) -> String {
         out.push("Locked".into());
     }
     if info.grid_unsure {
-        out.push(tr!("Check by ear").into());
+        out.push(tr!("Check by ear"));
     }
     out.retain(|s| !s.is_empty());
     out.join(" · ")
@@ -1470,7 +1470,7 @@ impl Browser {
                 }
             }
         }
-        let status = self.make_changes(changes, "edit");
+        let status = self.make_changes(changes, &tr!("edit"));
         if let Some(db) = &self.db {
             for &i in &targets {
                 let id = self.library[i].id;

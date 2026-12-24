@@ -405,7 +405,7 @@ impl Browser {
         }
         let set = self.cleanup.tags.set;
         let n = picked.len();
-        let s = self.merge_names(set, vec![(into.clone(), picked)], "tag merge");
+        let s = self.merge_names(set, vec![(into.clone(), picked)], &tr!("tag merge"));
         self.health_status = tr!("Merged {} into \"{}\". {}", names_word(n), into, s);
         self.refresh_health_ui();
     }
@@ -423,7 +423,7 @@ impl Browser {
             .into_iter()
             .map(|(keep, others)| (keep, others.into_iter().collect()))
             .collect();
-        let s = self.merge_names(set, merges, "tag roll-up");
+        let s = self.merge_names(set, merges, &tr!("tag roll-up"));
         self.health_status = tr!("Rolled up {} spelled like another. {}", names_word(n), s);
         self.refresh_health_ui();
     }
@@ -431,11 +431,7 @@ impl Browser {
 
 /// "1 name" or "3 names".
 fn names_word(n: usize) -> String {
-    if n == 1 {
-        "1 name".into()
-    } else {
-        format!("{n} names")
-    }
+    opendj_i18n::trn!("{} name", "{} names", n)
 }
 
 #[cfg(test)]
