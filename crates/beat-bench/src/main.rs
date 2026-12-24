@@ -21,7 +21,8 @@
 //! - tempo: the main BPM, and whether it is right (within 4 %), at a related
 //!   level (half, double, two-thirds, three-halves), or wrong;
 //! - beats and bars: F-measure of the grid's beats and of its bar lines
-//!   (beat 0 and every four beats after it) within 70 ms of the reference;
+//!   (beat 0 and every `beats_per_bar` beat after it) within 70 ms of the
+//!   reference;
 //! - bar 1: the most common signed distance in beats from the true bar
 //!   lines to the grid's (0 is right; positive means the grid's bars are
 //!   later), and the share of bars at it. The summary counts bar 1 right
@@ -121,9 +122,9 @@ struct Score {
     raw: Option<(f64, Option<f64>)>,
 }
 
-/// Beats in a bar for `grid`: four until `BeatGrid` carries a meter.
-fn bar_beats(_grid: &BeatGrid) -> i64 {
-    4
+/// Beats in a bar for `grid`.
+fn bar_beats(grid: &BeatGrid) -> i64 {
+    grid.beats_per_bar().round().max(1.0) as i64
 }
 
 fn grid_beats(grid: &BeatGrid, duration: f64) -> (Vec<f64>, Vec<f64>) {
@@ -147,9 +148,9 @@ fn grid_beats(grid: &BeatGrid, duration: f64) -> (Vec<f64>, Vec<f64>) {
 }
 
 /// The most common signed distance, in beats, from the true downbeats to the
-/// grid's bar lines on its four-beat bars, and the share of downbeats at it.
-/// Positive means the grid's bars fall later than the true ones; the distance
-/// wraps to the nearest bar line.
+/// grid's bar lines on its meter, and the share of downbeats at it. Positive
+/// means the grid's bars fall later than the true ones; the distance wraps to
+/// the nearest bar line.
 fn bar_offset(grid: &BeatGrid, downbeats: &[f64]) -> Option<(i64, f64)> {
     if downbeats.is_empty() || grid.is_empty() {
         return None;
@@ -512,19 +513,43 @@ mod tests {
     use super::*;
 
     #[test]
-    fn bar_lines_are_four_beats_apart() {
-        let grid = BeatGrid::constant(120.0, 0.0);
+    fn bar_lines_follow_the_grid_meter() {
+        let grid = BeatGrid::constant(120.0, 0.0).with_beats_per_bar(5.0);
         let (_, bars) = grid_beats(&grid, 10.0);
-        assert_eq!(bars, vec![0.0, 2.0, 4.0, 6.0, 8.0, 10.0]);
+        assert_eq!(bars, vec![0.0, 2.5, 5.0, 7.5, 10.0]);
     }
 
     #[test]
     fn bar_offset_wraps_to_the_nearest_bar_line() {
-        let grid = BeatGrid::constant(120.0, 0.0);
-        assert_eq!(bar_offset(&grid, &[1.5]), Some((1, 1.0)));
-        assert_eq!(bar_offset(&grid, &[1.0]), Some((-2, 1.0)));
-        assert_eq!(bar_offset(&grid, &[2.0]), Some((0, 1.0)));
-        assert_eq!(bar_offset(&grid, &[2.0, 2.0, 2.5]), Some((0, 2.0 / 3.0)));
+        let four = BeatGrid::constant(120.0, 0.0);
+        assert_eq!(bar_offset(&four, &[1.5]), Some((1, 1.0)));
+        assert_eq!(bar_offset(&four, &[1.0]), Some((-2, 1.0)));
+        let five = BeatGrid::constant(120.0, 0.0).with_beats_per_bar(5.0);
+        assert_eq!(bar_offset(&five, &[2.0]), Some((1, 1.0)));
+        assert_eq!(bar_offset(&five, &[2.0, 2.0, 2.5]), Some((1, 2.0 / 3.0)));
+    }
+
+    #[test]
+    fn dembow_96_keeps_four_beat_bars() {
+        if beatthis::MODELS
+            .iter()
+            .any(|(n, _)| opendj_engine::separation::model(n).is_none())
+        {
+            eprintln!("skipped: no Beat This! models in OPENDJ_MODELS");
+            return;
+        }
+        let rendered = render::render_all("dembow-96");
+        let track = &rendered[0];
+        let mut analysis = analysis::analyse(&track.audio, None);
+        beatthis::refine(&mut analysis, &track.audio, None).unwrap();
+        assert_eq!(analysis.grid.beats_per_bar(), 4.0);
+        let (_, bars) = grid_beats(&analysis.grid, track.audio.duration());
+        let bar_f = metrics::f_measure(&track.downbeats, &bars, TOLERANCE).unwrap();
+        assert!(bar_f > 0.9, "bars F1 {bar_f}");
+        assert_eq!(
+            bar_offset(&analysis.grid, &track.downbeats).map(|o| o.0),
+            Some(0)
+        );
     }
 
     #[test]
