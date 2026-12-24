@@ -691,7 +691,7 @@ export global AlbumsUi {
     // An album is open: "‹ Albums" (or "‹ Artist") goes back to covers.
     in property <bool> opened;
     // Where back goes: the album's artist, or "Albums".
-    in property <string> back-to: "Albums";
+    in property <string> back-to: @tr("Albums");
     in property <[AlbumTile]> tiles;
     callback set-covers(on: bool);
     // Opens the album at `index` of `tiles`: its tracks in the list.

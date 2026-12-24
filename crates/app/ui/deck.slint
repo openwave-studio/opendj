@@ -125,7 +125,7 @@ export component DeckBar inherits Rectangle {
         height: root.height - 1px;
         glyph: Icons.smart-cues;
         // Icon only; the name is in the tooltip.
-        text: "Smart Cues";
+        text: @tr("Smart Cues");
         compact: true;
         on: SmartCuesUi.on;
         clicked => { SmartCuesUi.toggle(); }
@@ -147,10 +147,10 @@ export component DeckBar inherits Rectangle {
         }
         VerticalLayout {
             padding: 4px;
-            PanelMenuItem { text: "Save Smart Cues"; picked => { SmartCuesUi.bank(deck, 0); } }
-            PanelMenuItem { text: "Fill empty pads"; picked => { SmartCuesUi.bank(deck, 1); } }
-            PanelMenuItem { text: "Sort bank " + (bank == 1 ? "B" : "A"); picked => { SmartCuesUi.bank(deck, 2); } }
-            PanelMenuItem { text: "Clear bank " + (bank == 1 ? "B" : "A"); picked => { SmartCuesUi.bank(deck, 3); } }
+            PanelMenuItem { text: @tr("Save Smart Cues"); picked => { SmartCuesUi.bank(deck, 0); } }
+            PanelMenuItem { text: @tr("Fill empty pads"); picked => { SmartCuesUi.bank(deck, 1); } }
+            PanelMenuItem { text: @tr("Sort bank {}", bank == 1 ? "B" : "A"); picked => { SmartCuesUi.bank(deck, 2); } }
+            PanelMenuItem { text: @tr("Clear bank {}", bank == 1 ? "B" : "A"); picked => { SmartCuesUi.bank(deck, 3); } }
         }
     }
     if hotcues: Rectangle { x: root.x0 + root.auto-w; y: 1px; width: 1px; background: Theme.key-bed; }

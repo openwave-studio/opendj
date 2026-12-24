@@ -53,7 +53,7 @@ component BeatChooser inherits StepperPill {
                 }
             }
         }
-        TipWatch { hovered: beat-hover.has-hover; pressed: beat-hover.pressed; title: root.signed ? "Beat length · click: direction" : "Beat length"; }
+        TipWatch { hovered: beat-hover.has-hover; pressed: beat-hover.pressed; title: root.signed ? @tr("Beat length · click: direction") : @tr("Beat length"); }
     }
 }
 
@@ -175,7 +175,7 @@ component BandBars inherits Rectangle {
     // 4 Vocal), 0 for the whole deck: in place of the bands.
     property <int> stem-index: Controls.resolve(fx, "stem");
     property <int> stem: Controls.value(stem-index, Controls.tick);
-    property <[string]> stem-names: ["Drums", "Bass", "Melody", "Vocal"];
+    property <[string]> stem-names: [@tr("Drums"), @tr("Bass"), @tr("Melody"), @tr("Vocal")];
     property <[string]> stem-tags: ["DRM", "BAS", "MEL", "VOC"];
     property <[color]> stem-colors: [Theme.stem-kick, Theme.stem-bass, Theme.stem-instru, Theme.stem-vocal];
     width: 26px;
@@ -219,7 +219,7 @@ component BandBars inherits Rectangle {
         mouse-cursor: pointer;
         clicked => { list.show(); }
     }
-    TipWatch { hovered: ta.has-hover; pressed: ta.pressed; title: stem > 0 ? "Effect on the " + stem-names[stem - 1] + " stem" : "Effect bands"; }
+    TipWatch { hovered: ta.has-hover; pressed: ta.pressed; title: stem > 0 ? @tr("Effect on the {} stem", stem-names[stem - 1]) : @tr("Effect bands"); }
     MapMark { key: root.fx + ",band"; }
     list := PopupWindow {
         x: 0px;
@@ -227,7 +227,7 @@ component BandBars inherits Rectangle {
         width: 172px;
         close-policy: close-on-click-outside;
         TitledList {
-            title: "Band";
+            title: @tr("Band");
             for b[i] in [0, 1, 2, 4]: ink-row := ListRow {
                 selected: root.stem == 0 && (mask == 7 ? 0 : mask) == b;
                 clicked => {
@@ -241,7 +241,7 @@ component BandBars inherits Rectangle {
                     VerticalLayout { alignment: center; BandIcon { mask: b; } }
                     Text {
                         property <bool> chosen: root.stem == 0 && (mask == 7 ? 0 : mask) == b;
-                        text: b == 0 ? "Whole signal" : b == 1 ? "Low" : b == 2 ? "Mid" : "High";
+                        text: b == 0 ? @tr("Whole signal") : b == 1 ? "Low" : b == 2 ? "Mid" : "High";
                         color: chosen ? (b == 1 ? Theme.band-low : b == 2 ? Theme.band-mid : b == 4 ? Theme.band-high : ink-row.ink) : ink-row.ink;
                         font-size: 13px;
                         vertical-alignment: center;
@@ -250,7 +250,7 @@ component BandBars inherits Rectangle {
             }
             Rectangle { height: 1px; background: Theme.border; }
             Text {
-                text: "Stem";
+                text: @tr("Stem");
                 color: Theme.text;
                 font-size: 13px;
                 font-weight: 700;
@@ -292,7 +292,7 @@ component BandBars inherits Rectangle {
 component EffectPicker inherits Rectangle {
     in property <string> fx;
     // The list's title, naming the slot: "Deck 1 · FX 2".
-    in property <string> title: "Effect";
+    in property <string> title: @tr("Effect");
     in property <color> tint;
     in property <length> font-size: 14px;
     in property <bool> centred: true;
@@ -313,7 +313,7 @@ component EffectPicker inherits Rectangle {
         spacing: 5px;
         Text {
             min-width: 0px;
-            text: has-effect ? EffectList.names[loaded - 1] : "No effect";
+            text: has-effect ? EffectList.names[loaded - 1] : @tr("No effect");
             color: !has-effect ? Theme.text-dim : glowing ? Theme.lilac-text : ta.has-hover ? Theme.n-ffffff : Theme.text;
             animate color { duration: 300ms; }
             font-size: root.font-size;
@@ -427,7 +427,7 @@ component EffectPicker inherits Rectangle {
                 }
                 HorizontalLayout {
                     padding-left: 8px;
-                    Text { text: "Remove effect"; color: ink-row.ink; font-size: 13px; vertical-alignment: center; }
+                    Text { text: @tr("Remove effect"); color: ink-row.ink; font-size: 13px; vertical-alignment: center; }
                 }
             }
         }
@@ -514,7 +514,7 @@ component ViewButton inherits Rectangle {
     border-width: lit ? 2px : 1px;
     border-color: lit ? root.tint : Theme.border;
     Text {
-        text: "VIEW";
+        text: @tr("VIEW");
         font-size: 10px;
         font-weight: 700;
         color: root.lit ? root.tint : Theme.text;
@@ -564,9 +564,9 @@ component FxSwitches inherits HorizontalLayout {
     width: count > 0 ? 54px : 0px;
     spacing: 0px;
     alignment: end;
-    FxSwitch { fx: root.fx; tint: root.tint; number: 1; label: "LC"; tip: "Low Cut on echoes"; }
-    FxSwitch { fx: root.fx; tint: root.tint; number: 2; label: "HC"; tip: "Hi Cut on echoes"; }
-    FxSwitch { fx: root.fx; tint: root.tint; number: 3; label: "FZ"; tip: "Freeze echoes"; }
+    FxSwitch { fx: root.fx; tint: root.tint; number: 1; label: "LC"; tip: @tr("Low Cut on echoes"); }
+    FxSwitch { fx: root.fx; tint: root.tint; number: 2; label: "HC"; tip: @tr("Hi Cut on echoes"); }
+    FxSwitch { fx: root.fx; tint: root.tint; number: 3; label: "FZ"; tip: @tr("Freeze echoes"); }
 }
 
 // An effect's second row: its bands under the power button, its beats or
@@ -608,7 +608,7 @@ component FxControls inherits HorizontalLayout {
         y: (parent.height - self.height) / 2;
         group: fx;
         key: "show_editor";
-        text: "EDIT";
+        text: @tr("EDIT");
         tint: tint;
         font-size: 10px;
         outline-when-lit: true;
@@ -744,7 +744,7 @@ component ReleaseButton inherits Rectangle {
             }
         }
         Text {
-            text: "Release";
+            text: @tr("Release");
             color: held ? Theme.automix-ink : Theme.text;
             font-size: 12px;
             font-weight: 500;
@@ -765,7 +765,7 @@ component ReleaseButton inherits Rectangle {
             }
         }
     }
-    TipWatch { hovered: ta.has-hover && !root.firing; title: "Release all FX"; key: mode == 1 ? "Brake" : mode == 2 ? "Spin" : mode == 3 ? "Cut" : "Echo"; }
+    TipWatch { hovered: ta.has-hover && !root.firing; title: @tr("Release all FX"); key: mode == 1 ? "Brake" : mode == 2 ? "Spin" : mode == 3 ? "Cut" : "Echo"; }
     MapMark { key: "[Master],fx_release"; }
     list := PopupWindow {
         x: 0px;
@@ -773,7 +773,7 @@ component ReleaseButton inherits Rectangle {
         width: 160px;
         close-policy: close-on-click-outside;
         TitledList {
-            title: "Release";
+            title: @tr("Release");
             for m[i] in ["Echo", "Brake", "Spin", "Cut"]: ink-row := ListRow {
                 selected: mode == i;
                 clicked => {
@@ -1008,7 +1008,7 @@ component UnitHeader inherits Rectangle {
         VerticalLayout {
             padding: 8px;
             spacing: 6px;
-            Text { text: "SEND FX " + (unit + 1) + " TO"; color: Theme.text-dim; font-size: 10px; font-weight: 700; letter-spacing: 0.5px; }
+            Text { text: @tr("SEND FX {} TO", unit + 1); color: Theme.text-dim; font-size: 10px; font-weight: 700; letter-spacing: 0.5px; }
             HorizontalLayout {
                 spacing: 4px;
                 alignment: start;
@@ -1026,7 +1026,7 @@ component UnitHeader inherits Rectangle {
                 height: 24px;
                 border-radius: Theme.corner(4px);
                 background: rta.has-hover ? Theme.panel-raised.brighter(0.3) : transparent;
-                Text { x: 4px; text: "Reset unit"; color: Theme.text; font-size: 11px; font-weight: 600; vertical-alignment: center; }
+                Text { x: 4px; text: @tr("Reset unit"); color: Theme.text; font-size: 11px; font-weight: 600; vertical-alignment: center; }
                 rta := TouchArea {
                     clicked => {
                         Controls.set-value(Controls.resolve("[EffectRack1_EffectUnit" + (unit + 1) + "_Effect1]", "enabled"), 0);

@@ -31,6 +31,6 @@ export component TrailsButton inherits Rectangle {
             Controls.set-value(index, on ? 0 : 1);
         }
     }
-    TipWatch { hovered: ta.has-hover; pressed: ta.pressed; title: "Trails: ring after a cut"; key: on ? "On" : "Off"; }
+    TipWatch { hovered: ta.has-hover; pressed: ta.pressed; title: @tr("Trails: ring after a cut"); key: on ? "On" : "Off"; }
     MapMark { key: root.group + ",trails"; }
 }

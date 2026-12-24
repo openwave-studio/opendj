@@ -1378,7 +1378,7 @@ export component AppWindow inherits Window {
                                 if !player: FooterButton {
                                     y: 5px;
                                     lit: !BrowserPanels.lists-hidden[root.layout];
-                                    tip: self.lit ? "Hide Lists" : "Show Lists";
+                                    tip: self.lit ? @tr("Hide Lists") : @tr("Show Lists");
                                     // A window with its left panel.
                                     icon: Icons.lists-panel;
                                     clicked => {
@@ -1389,7 +1389,7 @@ export component AppWindow inherits Window {
                                 FooterButton {
                                     y: 5px;
                                     lit: library-expanded;
-                                    tip: library-expanded ? "Shrink Browser" : "Expand Browser";
+                                    tip: library-expanded ? @tr("Shrink Browser") : @tr("Expand Browser");
                                     // A screen with an arrow pointing up, or down to fold back.
                                     icon: Icons.browser-expand;
                                     lit-icon: Icons.browser-shrink;
@@ -1512,7 +1512,7 @@ export component AppWindow inherits Window {
                 padding-right: update-status == "" ? 6px : 14px;
                 spacing: 12px;
                 Text {
-                    text: "openDJ " + update-version + " is available";
+                    text: @tr("openDJ {} is available", update-version);
                     color: Theme.text;
                     font-size: 13px;
                     vertical-alignment: center;

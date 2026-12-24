@@ -50,14 +50,14 @@ component TitleArtist inherits VerticalLayout {
     min-width: 0px;
     spacing: 1px;
     Text {
-        text: info.loaded || info.fetching ? info.title : "Empty deck";
+        text: info.loaded || info.fetching ? info.title : @tr("Empty deck");
         color: Theme.text;
         font-size: 14px;
         font-weight: 600;
         overflow: elide;
     }
     Text {
-        text: info.loaded ? info.artist : "Drop a track here";
+        text: info.loaded ? info.artist : @tr("Drop a track here");
         color: Theme.text-dim;
         font-size: 11px;
         overflow: elide;
