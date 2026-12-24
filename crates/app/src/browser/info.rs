@@ -4,6 +4,7 @@
 //! 2, the gain) only in the library. It also has a preview player for the
 //! headphones, and finds and saves album art.
 
+use opendj_i18n::{tr, tr_str};
 use std::path::Path;
 use std::sync::mpsc::{self, Receiver, Sender};
 
@@ -311,9 +312,9 @@ fn site_name(url: &str) -> String {
 fn grid_text(info: &opendj_engine::LibraryInfo) -> String {
     let from = match info.grid_from.as_str() {
         "analysis" => "Analysis".to_string(),
-        "user" => "Your edit".to_string(),
+        "user" => tr!("Your edit"),
         "" if info.grid_analysed => "Analysis".to_string(),
-        "" if info.fixed_grid => "Tags or import".to_string(),
+        "" if info.fixed_grid => tr!("Tags or import"),
         "" => String::new(),
         app => app_name(app),
     };
@@ -322,7 +323,7 @@ fn grid_text(info: &opendj_engine::LibraryInfo) -> String {
         out.push("Locked".into());
     }
     if info.grid_unsure {
-        out.push("Check by ear".into());
+        out.push(tr!("Check by ear").into());
     }
     out.retain(|s| !s.is_empty());
     out.join(" · ")
@@ -448,7 +449,7 @@ fn fields_of(
         if more {
             ""
         } else {
-            "Label, composer, disc, ISRC"
+            tr_str!("Label, composer, disc, ISRC")
         },
         MORE,
     ));
@@ -562,7 +563,7 @@ fn fields_of(
     if !t.key.is_empty() {
         let key = match t.info.key_detected {
             Some(true) => "Analysis",
-            Some(false) => "Tags or import",
+            Some(false) => tr_str!("Tags or import"),
             None => "",
         };
         file.push(field("", "KEY FROM", key, READ));
@@ -879,7 +880,7 @@ fn apply(t: &mut Track, id: &str, value: &str) -> Result<(), String> {
         }
         tag if tag.starts_with("tag") => match Field::from_name(tag) {
             Some(f @ Field::Tag(_)) => f.set(t, v),
-            _ => return Err(format!("No field {tag}.")),
+            _ => return Err(tr!("No field {}.", tag)),
         },
         "key" => t.key = v,
         "track_number" => {
@@ -1286,18 +1287,20 @@ impl Browser {
             match writable(&t) {
                 Some(path) => {
                     if let Err(e) = tags::write(path, &file_fields(&t)) {
-                        status = format!("Couldn't write the tags to the file: {e}");
+                        status = tr!("Couldn't write the tags to the file: {}", e);
                     }
                 }
                 None => {
-                    status = "The file isn't on this computer, so only your library has the change."
-                        .into()
+                    status = tr_str!(
+                        "The file isn't on this computer, so only your library has the change."
+                    )
+                    .into()
                 }
             }
         }
         if let Some(db) = &self.db {
             if let Err(e) = db.save_info(t.id, &t) {
-                status = format!("Couldn't save to your library: {e}");
+                status = tr!("Couldn't save to your library: {}", e);
             }
             // Clean-up and Look up online leave what the DJ typed alone.
             if opendj_library::cleanup::Field::from_name(id).is_some() {
@@ -1305,7 +1308,7 @@ impl Browser {
             }
             if id == "bpm" && t.bpm > 0.0 {
                 if let Err(e) = db.save_grid(t.id, &t.beat_grid(), t.bpm) {
-                    status = format!("Couldn't save the beat grid: {e}");
+                    status = tr!("Couldn't save the beat grid: {}", e);
                 }
             }
         }

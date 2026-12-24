@@ -3,6 +3,7 @@
 //! like another and names used once, and merging names into one. Genres
 //! are written to the files' tags too (see [`Browser::make_changes`]).
 
+use opendj_i18n::tr;
 use std::collections::{HashMap, HashSet};
 
 use opendj_library::cleanup::Field;
@@ -405,7 +406,7 @@ impl Browser {
         let set = self.cleanup.tags.set;
         let n = picked.len();
         let s = self.merge_names(set, vec![(into.clone(), picked)], "tag merge");
-        self.health_status = format!("Merged {} into \"{into}\". {s}", names_word(n));
+        self.health_status = tr!("Merged {} into \"{}\". {}", names_word(n), into, s);
         self.refresh_health_ui();
     }
 
@@ -423,7 +424,7 @@ impl Browser {
             .map(|(keep, others)| (keep, others.into_iter().collect()))
             .collect();
         let s = self.merge_names(set, merges, "tag roll-up");
-        self.health_status = format!("Rolled up {} spelled like another. {s}", names_word(n));
+        self.health_status = tr!("Rolled up {} spelled like another. {}", names_word(n), s);
         self.refresh_health_ui();
     }
 }

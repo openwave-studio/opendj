@@ -8,6 +8,7 @@
 //! Also the quick review clock: how long the track on the Prep deck has
 //! taken, and the average per track sent to Play Ready from Prep.
 
+use opendj_i18n::tr;
 use std::time::Instant;
 
 use opendj_engine::Track;
@@ -90,15 +91,18 @@ impl Browser {
                     let i = &t.info;
                     let analysed = matches!(i.grid_from.as_str(), "" | "analysis");
                     if t.bpm <= 0.0 && t.grid.is_empty() {
-                        (false, "No grid yet".into())
+                        (false, tr!("No grid yet").into())
                     } else if i.grid_locked {
                         (true, "Locked".into())
                     } else if !analysed && !i.grid_unsure {
                         (true, "Edited".into())
                     } else if i.grid_unsure {
-                        (false, "The analysis wasn't sure: check it".into())
+                        (false, tr!("The analysis wasn't sure: check it").into())
                     } else {
-                        (false, "Detected: check it, then lock it or tick it".into())
+                        (
+                            false,
+                            tr!("Detected: check it, then lock it or tick it").into(),
+                        )
                     }
                 }
                 "cues" => {
@@ -108,7 +112,7 @@ impl Browser {
                 "genre" => (
                     !t.genre.trim().is_empty(),
                     if t.genre.trim().is_empty() {
-                        "No genre".into()
+                        tr!("No genre").into()
                     } else {
                         t.genre.clone()
                     },
@@ -118,13 +122,13 @@ impl Browser {
                     if t.rating > 0 {
                         "★".repeat(t.rating.min(5) as usize)
                     } else {
-                        "No rating".into()
+                        tr!("No rating").into()
                     },
                 ),
                 _ => match self.health.has_cover(t.id) {
                     Some(true) => (true, String::new()),
-                    Some(false) => (false, "No cover".into()),
-                    None => (false, "Not looked at yet (Library Health)".into()),
+                    Some(false) => (false, tr!("No cover").into()),
+                    None => (false, tr!("Not looked at yet (Library Health)").into()),
                 },
             };
             let hand_key = format!("app:{key}");
@@ -133,7 +137,7 @@ impl Browser {
                 key: hand_key,
                 name: name.into(),
                 detail: if hand {
-                    "Ticked by hand".into()
+                    tr!("Ticked by hand").into()
                 } else {
                     detail
                 },

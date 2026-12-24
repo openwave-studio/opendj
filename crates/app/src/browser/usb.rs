@@ -3,6 +3,7 @@
 //! the lists and tracks of the node it was opened on, and the export
 //! itself on a thread of its own (see [`opendj_export`]).
 
+use opendj_i18n::tr;
 use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -242,7 +243,7 @@ impl Browser {
             }
             Some(Step::Library) => {
                 ui.set_progress(0.95);
-                ui.set_status("Writing the library…".into());
+                ui.set_status(tr!("Writing the library…").into());
             }
             None => {}
         }
@@ -251,11 +252,10 @@ impl Browser {
             ui.set_running(false);
             let (text, failed) = match result {
                 Ok(report) => (summary(&report), false),
-                Err(opendj_export::Error::Cancelled) => (
-                    "Stopped. The stick's library is as it was.".to_string(),
-                    false,
-                ),
-                Err(e) => (format!("The export failed: {e}"), true),
+                Err(opendj_export::Error::Cancelled) => {
+                    (tr!("Stopped. The stick's library is as it was."), false)
+                }
+                Err(e) => (tr!("The export failed: {}", e), true),
             };
             ui.set_result(text.into());
             ui.set_failed(failed);
@@ -273,7 +273,7 @@ fn drive_name(path: &std::path::Path) -> String {
 fn summary(r: &Report) -> String {
     let plural =
         |n: usize, one: &str, many: &str| format!("{n} {}", if n == 1 { one } else { many });
-    let mut text = format!(
+    let mut text = tr!(
         "Done: {} in {} on the stick ({} copied).",
         plural(r.tracks, "track", "tracks"),
         plural(r.lists, "list", "lists"),

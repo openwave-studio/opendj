@@ -3,6 +3,7 @@
 //! up tags online for many tracks at once, and making (and taking back)
 //! changes to tags, in the library and in the files.
 
+use opendj_i18n::tr;
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::sync::mpsc::{channel, Receiver};
 use std::sync::Arc;
@@ -107,24 +108,24 @@ enum Review {
 }
 
 impl Review {
-    fn heading(self) -> &'static str {
+    fn heading(self) -> String {
         match self {
-            Review::CleanUp => "Clean up",
-            Review::LookUp => "Look-up results for",
-            Review::FileNames => "From file names for",
-            Review::AlbumTags => "Album tags for",
-            Review::FixNames => "Fix names for",
+            Review::CleanUp => tr!("Clean up"),
+            Review::LookUp => tr!("Look-up results for"),
+            Review::FileNames => tr!("From file names for"),
+            Review::AlbumTags => tr!("Album tags for"),
+            Review::FixNames => tr!("Fix names for"),
         }
     }
 
     /// For "Undo …".
-    fn what(self) -> &'static str {
+    fn what(self) -> String {
         match self {
-            Review::CleanUp => "clean-up",
-            Review::LookUp => "look-up",
-            Review::FileNames => "file names",
-            Review::AlbumTags => "album tags",
-            Review::FixNames => "fix names",
+            Review::CleanUp => tr!("clean-up"),
+            Review::LookUp => tr!("look-up"),
+            Review::FileNames => tr!("file names"),
+            Review::AlbumTags => tr!("album tags"),
+            Review::FixNames => tr!("fix names"),
         }
     }
 }
@@ -521,7 +522,7 @@ impl Browser {
         self.cleanup.kind = Review::CleanUp;
         self.refresh_cleanup_ui();
         if self.cleanup.review.is_empty() {
-            "Nothing to clean up with the rules turned on in Settings › Library.".into()
+            tr!("Nothing to clean up with the rules turned on in Settings › Library.").into()
         } else {
             String::new()
         }
@@ -543,14 +544,14 @@ impl Browser {
                         new: new.to_string(),
                     },
                     on: true,
-                    note: "Most of its album".into(),
+                    note: tr!("Most of its album").into(),
                 })
             })
             .collect();
         self.cleanup.kind = Review::AlbumTags;
         self.refresh_cleanup_ui();
         if self.cleanup.review.is_empty() {
-            "Every album already shares one album tag.".into()
+            tr!("Every album already shares one album tag.").into()
         } else {
             String::new()
         }
@@ -605,7 +606,7 @@ impl Browser {
             .map(|p| (p.index, p.change.field, p.change.new))
             .collect();
         let what = self.cleanup.kind.what();
-        self.health_status = self.make_changes(changes, what);
+        self.health_status = self.make_changes(changes, &what);
         self.refresh_cleanup_ui();
         self.refresh_tree();
         self.refresh_rows();
@@ -621,7 +622,7 @@ impl Browser {
     ) -> String {
         let (logged, unwritten) = self.set_fields(changes);
         if logged.is_empty() {
-            return "Nothing changed.".into();
+            return tr!("Nothing changed.").into();
         }
         let n = logged.iter().map(|l| l.0).collect::<HashSet<_>>().len();
         if let Some(db) = &mut self.db {
@@ -629,7 +630,7 @@ impl Browser {
                 Ok(batch) => {
                     self.undo = Some(Undo {
                         batch: None,
-                        text: format!("Undo {what} ({})", tracks(n)),
+                        text: tr!("Undo {} ({})", what, tracks(n)),
                         restore: Vec::new(),
                         changes: Some(batch),
                         relinked: Vec::new(),
@@ -639,7 +640,7 @@ impl Browser {
                 Err(e) => eprintln!("can't log the changes: {e}"),
             }
         }
-        let mut s = format!("Changed {}.", tracks(n));
+        let mut s = tr!("Changed {}.", tracks(n));
         if unwritten > 0 {
             s += &format!(
                 " {} couldn't be written to the file (not on this computer, or locked), only to your library.",
@@ -744,7 +745,7 @@ impl Browser {
     /// one at a time in the background, and embeds the largest found.
     pub(super) fn batch_covers(&mut self, indices: &[usize]) -> String {
         if self.cleanup.covers.is_some() {
-            return "Still looking for covers for the last batch.".into();
+            return tr!("Still looking for covers for the last batch.").into();
         }
         let token = settings::discogs_token();
         let jobs: Vec<(usize, Wanted)> = indices
@@ -765,7 +766,7 @@ impl Browser {
             })
             .collect();
         if jobs.is_empty() {
-            return "None of these files is on this computer.".into();
+            return tr!("None of these files is on this computer.").into();
         }
         let total = jobs.len();
         let (tx, done) = channel();
@@ -790,7 +791,7 @@ impl Browser {
             back: 0,
             found: 0,
         });
-        format!("Looking online for covers for {}…", tracks(total))
+        tr!("Looking online for covers for {}…", tracks(total))
     }
 
     /// Looks these tracks (indices into `library`) up online, one at a
@@ -798,7 +799,7 @@ impl Browser {
     /// once all are back.
     pub(super) fn batch_lookup(&mut self, indices: &[usize]) -> String {
         if self.cleanup.lookups.is_some() {
-            return "Still looking up the last batch.".into();
+            return tr!("Still looking up the last batch.").into();
         }
         let (key, token) = (settings::acoustid_key(), settings::discogs_token());
         let mut names = HashMap::new();
@@ -885,11 +886,13 @@ impl Browser {
         self.cleanup.kind = Review::FileNames;
         self.refresh_cleanup_ui();
         if self.cleanup.review.is_empty() {
-            "None of these has an \"Artist - Title\" file name for an artist or title it lacks."
-                .into()
+            tr!(
+                "None of these has an \"Artist - Title\" file name for an artist or title it lacks."
+            )
         } else {
-            "Check the names before Apply: a file called \"Title - Artist\" gives them the wrong way round."
-                .into()
+            tr!(
+                "Check the names before Apply: a file called \"Title - Artist\" gives them the wrong way round."
+            )
         }
     }
 
@@ -924,7 +927,7 @@ impl Browser {
         let (back, total) = (batch.back, batch.total);
         if back < total {
             let found = batch.found.len();
-            self.health_status = format!("Looking up: {back} of {total}, {found} found…");
+            self.health_status = tr!("Looking up: {} of {}, {} found…", back, total, found);
             self.refresh_health_ui();
             return;
         }
@@ -964,7 +967,7 @@ impl Browser {
                 index: i,
                 change,
                 on: true,
-                note: "File name".into(),
+                note: tr!("File name").into(),
             }));
         }
         // Not found online: the file name is still worth offering.
@@ -984,7 +987,7 @@ impl Browser {
                         index: i,
                         change,
                         on: true,
-                        note: "File name, not found online".into(),
+                        note: tr!("File name, not found online").into(),
                     }),
             );
         }
@@ -1023,13 +1026,18 @@ impl Browser {
         let (found, back, total) = (batch.found, batch.back, batch.total);
         self.health_status = if back >= total {
             self.cleanup.covers = None;
-            let mut s = format!("Found covers for {found} of {}.", tracks(total));
+            let mut s = tr!("Found covers for {} of {}.", found, tracks(total));
             if found < total {
                 s += " Search the rest one by one from the track's info panel.";
             }
             s
         } else {
-            format!("Looking for covers: {back} of {total}, {found} found…")
+            tr!(
+                "Looking for covers: {} of {}, {} found…",
+                back,
+                total,
+                found
+            )
         };
         self.refresh_tree();
         if matches!(
@@ -1048,9 +1056,9 @@ impl Browser {
 fn lookup_summary(batch: &LookupBatch, nothing_new: bool) -> String {
     let (found, total) = (batch.found.len(), batch.total);
     let mut s = if found == 0 {
-        format!("Nothing found online for {}.", tracks(total))
+        tr!("Nothing found online for {}.", tracks(total))
     } else {
-        let mut s = format!("Found {found} of {}", tracks(total));
+        let mut s = tr!("Found {} of {}", found, tracks(total));
         if batch.by_sound > 0 {
             s += &format!(" ({} by their sound)", batch.by_sound);
         }

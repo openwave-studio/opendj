@@ -3,6 +3,7 @@
 //! the footer's ring and the panel it opens, with Pause, Stop and Do next;
 //! and the track list's Stems column.
 
+use opendj_i18n::tr_str;
 use std::cell::RefCell;
 use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
@@ -270,7 +271,7 @@ impl Browser {
         for (task, name, progress) in [
             (
                 Task::SoundCheck,
-                "Health: duplicates",
+                tr_str!("Health: duplicates"),
                 self.sound_scan.progress(),
             ),
             (Task::Covers, "Covers", self.cover_scan.progress()),

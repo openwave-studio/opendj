@@ -182,6 +182,18 @@ pub fn translate(english: &str) -> String {
     translate_in("", english)
 }
 
+/// As [`translate`] for a literal, handing back a line that lives as long
+/// as the program: the catalogs are never dropped. It makes no `String`,
+/// so it fits code that hands out `&'static str` or runs every frame.
+pub fn translate_str(english: &'static str) -> &'static str {
+    let code = current();
+    catalogs()
+        .iter()
+        .find(|c| c.code == code)
+        .and_then(|c| c.lines.get(&(String::new(), english.to_string())))
+        .map_or(english, |forms| forms[0].as_str())
+}
+
 /// For names from a table where only some carry a context: the
 /// translation marked with `context` if there is one, else the plain one.
 pub fn translate_here(context: &str, english: &str) -> String {
@@ -285,6 +297,21 @@ macro_rules! tr {
     };
     ($english:literal, $($value:expr),+ $(,)?) => {
         $crate::fill(&$crate::translate($english), &[$(&$value as &dyn ::std::fmt::Display),+])
+    };
+}
+
+/// As [`tr!`] with no holes, giving a `&'static str`: for a function that
+/// returns one, or a line built every frame.
+///
+/// ```
+/// use opendj_i18n::tr_str;
+/// let label: &'static str = tr_str!("Done");
+/// assert_eq!(label, "Done");
+/// ```
+#[macro_export]
+macro_rules! tr_str {
+    ($english:literal) => {
+        $crate::translate_str($english)
     };
 }
 
@@ -394,11 +421,17 @@ mod tests {
         select(ENGLISH);
         assert_eq!(current(), ENGLISH);
         assert_eq!(tr!("Language"), "Language");
+        assert_eq!(tr_str!("Language"), "Language");
         assert_eq!(trn!("{} track", "{} tracks", 1), "1 track");
         assert_eq!(trn!("{} track", "{} tracks", 3), "3 tracks");
         select("es");
         assert_eq!(current(), "es");
         assert_eq!(tr!("Language"), "Idioma");
+        assert_eq!(tr_str!("Language"), "Idioma");
+        assert_eq!(
+            tr_str!("A line nobody translated"),
+            "A line nobody translated"
+        );
         assert_eq!(tr!("A line nobody translated"), "A line nobody translated");
         select(ENGLISH);
     }

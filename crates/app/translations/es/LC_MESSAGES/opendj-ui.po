@@ -604,6 +604,7 @@ msgstr "Groove"
 #: crates/app/ui/deck_groove.slint
 #: crates/app/ui/library_health.slint
 #: crates/app/src/browser/columns.rs
+#: crates/app/src/browser/filters.rs
 msgid "Genre"
 msgstr "Género"
 
@@ -691,6 +692,7 @@ msgstr "8 compases"
 
 #: crates/app/ui/deck_guitar_loop.slint
 #: crates/app/ui/library_side.slint
+#: crates/app/src/browser/up_next.rs
 msgid "16 bars"
 msgstr "16 compases"
 
@@ -1465,6 +1467,7 @@ msgstr "Plugin"
 #: crates/app/ui/library_tree.slint
 #: crates/app/ui/remix.slint
 #: crates/app/src/browser/columns.rs
+#: crates/app/src/browser/filters.rs
 msgid "Color"
 msgstr "Color"
 
@@ -1727,6 +1730,7 @@ msgstr "Carpeta"
 
 #: crates/app/ui/filters.slint
 #: crates/app/ui/library_side.slint
+#: crates/app/src/browser/up_next.rs
 msgid "Filter"
 msgstr "Filtro"
 
@@ -2138,6 +2142,7 @@ msgid "Clear in all {}"
 msgstr "Borrar en las {}"
 
 #: crates/app/ui/info.slint
+#: crates/app/src/browser/health.rs
 msgid "Look up online"
 msgstr "Buscar en línea"
 
@@ -2489,6 +2494,7 @@ msgid "Merge into…"
 msgstr "Combinar en…"
 
 #: crates/app/ui/library_health.slint
+#: crates/app/src/browser/health.rs
 msgid "Merge {}"
 msgstr "Combinar {}"
 
@@ -2623,12 +2629,14 @@ msgstr "Todos los nombres"
 #: crates/app/ui/preferences.slint
 #: crates/app/ui/sources.slint
 #: crates/app/src/browser/columns.rs
+#: crates/app/src/browser/filters.rs
 msgid "Artist"
 msgstr "Artista"
 
 #: crates/app/ui/library_health.slint
 #: crates/app/ui/sources.slint
 #: crates/app/src/browser/columns.rs
+#: crates/app/src/browser/filters.rs
 msgid "Album"
 msgstr "Álbum"
 
@@ -2639,6 +2647,7 @@ msgstr "Comentario"
 
 #: crates/app/ui/library_health.slint
 #: crates/app/src/browser/columns.rs
+#: crates/app/src/browser/filters.rs
 msgid "Grouping"
 msgstr "Agrupación"
 
@@ -2763,6 +2772,7 @@ msgid "Next: {} of {}"
 msgstr "Siguiente: {} de {}"
 
 #: crates/app/ui/library_health.slint
+#: crates/app/src/browser/buy.rs
 msgid "Try {}"
 msgstr "Probar {}"
 
@@ -2775,14 +2785,18 @@ msgid "Also take purchases from the Music app"
 msgstr "Traer también las compras de la app Música"
 
 #: crates/app/ui/library_menus.slint
+#: crates/app/src/browser/staging.rs
 msgid "To Inbox"
 msgstr "A Inbox"
 
 #: crates/app/ui/library_menus.slint
+#: crates/app/src/browser/health.rs
+#: crates/app/src/browser/staging.rs
 msgid "To Prep"
 msgstr "A Prep"
 
 #: crates/app/ui/library_menus.slint
+#: crates/app/src/browser/staging.rs
 msgid "To Play Ready"
 msgstr "A Play Ready"
 
@@ -2844,6 +2858,8 @@ msgid "Find a list"
 msgstr "Buscar una lista"
 
 #: crates/app/ui/library_menus.slint
+#: crates/app/src/browser/list_moves.rs
+#: crates/app/src/browser/track_menu.rs
 msgid "New crate"
 msgstr "Nuevo crate"
 
@@ -2930,6 +2946,7 @@ msgstr "Mostrar en la playlist"
 
 #: crates/app/ui/library_menus.slint
 #: crates/app/src/browser/columns.rs
+#: crates/app/src/browser/filters.rs
 msgid "Rating"
 msgstr "Valoración"
 
@@ -3024,6 +3041,7 @@ msgid "Show or hide its copies"
 msgstr "Mostrar u ocultar sus copias"
 
 #: crates/app/ui/library_menus.slint
+#: crates/app/src/browser/health.rs
 msgid "Keep this copy"
 msgstr "Conservar esta copia"
 
@@ -3080,10 +3098,12 @@ msgid "30 seconds"
 msgstr "30 segundos"
 
 #: crates/app/ui/library_side.slint
+#: crates/app/src/browser/up_next.rs
 msgid "32 bars"
 msgstr "32 compases"
 
 #: crates/app/ui/library_side.slint
+#: crates/app/src/browser/up_next.rs
 #: crates/app/src/prefs/pages.rs
 #: crates/app/src/prefs.rs
 msgid "Phrases"
@@ -3094,15 +3114,18 @@ msgid "Intro over outro"
 msgstr "Intro sobre outro"
 
 #: crates/app/ui/library_side.slint
+#: crates/app/src/browser/up_next.rs
 #: crates/app/src/prefs/audio.rs
 msgid "Smooth"
 msgstr "Suave"
 
 #: crates/app/ui/library_side.slint
+#: crates/app/src/browser/up_next.rs
 msgid "Bass swap"
 msgstr "Cambio de bajos"
 
 #: crates/app/ui/library_side.slint
+#: crates/app/src/browser/up_next.rs
 msgid "Cut"
 msgstr "Corte"
 
@@ -3387,6 +3410,7 @@ msgid "↵ all tracks · click a track to play it · right-click to download · 
 msgstr "↵ todas las pistas · clic en una pista para reproducirla · clic derecho para descargar · Esc cierra"
 
 #: crates/app/ui/library_tracks.slint
+#: crates/app/src/browser/played.rs
 msgid "Played {}"
 msgstr "Reproducida {}"
 
@@ -3755,6 +3779,7 @@ msgstr "Recargar playlists"
 
 #: crates/app/ui/library_tree.slint
 #: crates/app/src/browser/columns.rs
+#: crates/app/src/browser/filters.rs
 #: crates/app/src/browser.rs
 msgid "Crates"
 msgstr "Crates"
@@ -5643,6 +5668,7 @@ msgid "Edit Grid"
 msgstr "Editar grid"
 
 #: crates/app/ui/wave_view.slint
+#: crates/app/src/browser/info.rs
 msgid "Check by ear"
 msgstr "Revisar de oído"
 
@@ -5807,6 +5833,170 @@ msgstr "Ajustes…"
 msgid "Check for Updates Automatically"
 msgstr "Actualizar automáticamente"
 
+#: crates/app/src/browser/buy.rs
+msgid "There's no Downloads folder to watch."
+msgstr "No hay carpeta de Descargas que vigilar."
+
+#: crates/app/src/browser/buy.rs
+msgid "Tracks you download into {} go to Inbox and come off Wanted."
+msgstr "Las pistas que descargas en {} van a Inbox y salen de Buscadas."
+
+#: crates/app/src/browser/buy.rs
+msgid "Off: tracks you download stay in {} and you add them yourself."
+msgstr "Apagado: las pistas que descargas quedan en {} y las agregas tú."
+
+#: crates/app/src/browser/checklist.rs
+msgid "No grid yet"
+msgstr "Aún sin grid"
+
+#: crates/app/src/browser/checklist.rs
+msgid "The analysis wasn't sure: check it"
+msgstr "El análisis no estaba seguro: revísalo"
+
+#: crates/app/src/browser/checklist.rs
+msgid "Detected: check it, then lock it or tick it"
+msgstr "Detectado: revísalo y luego bloquéalo o márcalo"
+
+#: crates/app/src/browser/checklist.rs
+msgid "No genre"
+msgstr "Sin género"
+
+#: crates/app/src/browser/checklist.rs
+#: crates/app/src/browser/filters.rs
+msgid "No rating"
+msgstr "Sin valoración"
+
+#: crates/app/src/browser/checklist.rs
+#: crates/app/src/browser/health.rs
+#: crates/app/src/browser.rs
+msgid "No cover"
+msgstr "Sin portada"
+
+#: crates/app/src/browser/checklist.rs
+msgid "Not looked at yet (Library Health)"
+msgstr "Aún sin revisar (Salud de la biblioteca)"
+
+#: crates/app/src/browser/checklist.rs
+msgid "Ticked by hand"
+msgstr "Marcado a mano"
+
+#: crates/app/src/browser/cleanup.rs
+msgid "Clean up"
+msgstr "Limpieza"
+
+#: crates/app/src/browser/cleanup.rs
+msgid "Look-up results for"
+msgstr "Resultados de la búsqueda para"
+
+#: crates/app/src/browser/cleanup.rs
+msgid "From file names for"
+msgstr "Desde nombres de archivo para"
+
+#: crates/app/src/browser/cleanup.rs
+msgid "Album tags for"
+msgstr "Etiquetas de álbum para"
+
+#: crates/app/src/browser/cleanup.rs
+msgid "Fix names for"
+msgstr "Corregir nombres para"
+
+#: crates/app/src/browser/cleanup.rs
+msgid "clean-up"
+msgstr "limpieza"
+
+#: crates/app/src/browser/cleanup.rs
+msgid "look-up"
+msgstr "búsqueda"
+
+#: crates/app/src/browser/cleanup.rs
+msgid "file names"
+msgstr "nombres de archivo"
+
+#: crates/app/src/browser/cleanup.rs
+msgid "album tags"
+msgstr "etiquetas de álbum"
+
+#: crates/app/src/browser/cleanup.rs
+msgid "fix names"
+msgstr "corrección de nombres"
+
+#: crates/app/src/browser/cleanup.rs
+msgid "Nothing to clean up with the rules turned on in Settings › Library."
+msgstr "Nada que limpiar con las reglas activadas en Ajustes › Biblioteca."
+
+#: crates/app/src/browser/cleanup.rs
+msgid "Most of its album"
+msgstr "La mayoría de su álbum"
+
+#: crates/app/src/browser/cleanup.rs
+msgid "Every album already shares one album tag."
+msgstr "Todos los álbumes ya comparten una etiqueta de álbum."
+
+#: crates/app/src/browser/cleanup.rs
+msgid "Nothing changed."
+msgstr "No cambió nada."
+
+#: crates/app/src/browser/cleanup.rs
+#: crates/app/src/browser/staging.rs
+msgid "Undo {} ({})"
+msgstr "Deshacer {} ({})"
+
+#: crates/app/src/browser/cleanup.rs
+msgid "Changed {}."
+msgstr "Se cambiaron {}."
+
+#: crates/app/src/browser/cleanup.rs
+msgid "Still looking for covers for the last batch."
+msgstr "Aún se buscan portadas del último lote."
+
+#: crates/app/src/browser/cleanup.rs
+msgid "None of these files is on this computer."
+msgstr "Ninguno de estos archivos está en este equipo."
+
+#: crates/app/src/browser/cleanup.rs
+msgid "Looking online for covers for {}…"
+msgstr "Buscando portadas en línea para {}…"
+
+#: crates/app/src/browser/cleanup.rs
+msgid "Still looking up the last batch."
+msgstr "Aún se busca el último lote."
+
+#: crates/app/src/browser/cleanup.rs
+msgid "None of these has an \"Artist - Title\" file name for an artist or title it lacks."
+msgstr "Ninguna tiene un nombre de archivo \"Artista - Título\" para el artista o título que le falta."
+
+#: crates/app/src/browser/cleanup.rs
+msgid "Check the names before Apply: a file called \"Title - Artist\" gives them the wrong way round."
+msgstr "Revisa los nombres antes de Aplicar: un archivo llamado \"Título - Artista\" los deja al revés."
+
+#: crates/app/src/browser/cleanup.rs
+msgid "Looking up: {} of {}, {} found…"
+msgstr "Buscando: {} de {}, {} encontradas…"
+
+#: crates/app/src/browser/cleanup.rs
+msgid "File name"
+msgstr "Nombre de archivo"
+
+#: crates/app/src/browser/cleanup.rs
+msgid "File name, not found online"
+msgstr "Nombre de archivo, no encontrada en línea"
+
+#: crates/app/src/browser/cleanup.rs
+msgid "Found covers for {} of {}."
+msgstr "Se encontraron portadas para {} de {}."
+
+#: crates/app/src/browser/cleanup.rs
+msgid "Looking for covers: {} of {}, {} found…"
+msgstr "Buscando portadas: {} de {}, {} encontradas…"
+
+#: crates/app/src/browser/cleanup.rs
+msgid "Nothing found online for {}."
+msgstr "No se encontró nada en línea para {}."
+
+#: crates/app/src/browser/cleanup.rs
+msgid "Found {} of {}"
+msgstr "Se encontraron {} de {}"
+
 #: crates/app/src/browser/columns.rs
 msgid "Remix"
 msgstr "Remix"
@@ -5816,6 +6006,7 @@ msgid "Bpm"
 msgstr "BPM"
 
 #: crates/app/src/browser/columns.rs
+#: crates/app/src/browser/filters.rs
 msgid "Key"
 msgstr "Tono"
 
@@ -5834,6 +6025,7 @@ msgid "Set Stage"
 msgstr "Etapa del set"
 
 #: crates/app/src/browser/columns.rs
+#: crates/app/src/browser/filters.rs
 msgid "Year"
 msgstr "Año"
 
@@ -5861,6 +6053,7 @@ msgid "Added"
 msgstr "Agregada"
 
 #: crates/app/src/browser/columns.rs
+#: crates/app/src/browser/filters.rs
 msgid "Last Played"
 msgstr "Última vez"
 
@@ -5912,6 +6105,1048 @@ msgstr "Problema de salud"
 #: crates/app/src/browser/columns.rs
 msgid "Suggested Fix"
 msgstr "Corrección sugerida"
+
+#: crates/app/src/browser/files_tree.rs
+msgid "Everything there is in the library already."
+msgstr "Todo lo que hay ahí ya está en la biblioteca."
+
+#: crates/app/src/browser/files_tree.rs
+msgid "Added 1 track to the library."
+msgstr "Se agregó 1 pista a la biblioteca."
+
+#: crates/app/src/browser/files_tree.rs
+msgid "Added {} tracks to the library."
+msgstr "Se agregaron {} pistas a la biblioteca."
+
+#: crates/app/src/browser/filters.rs
+msgid "No stage"
+msgstr "Sin etapa"
+
+#: crates/app/src/browser/filters.rs
+msgid "BPM"
+msgstr "BPM"
+
+#: crates/app/src/browser/filters.rs
+msgid "Play Count"
+msgstr "Reproducciones"
+
+#: crates/app/src/browser/filters.rs
+msgid "Date Added"
+msgstr "Fecha de ingreso"
+
+#: crates/app/src/browser/filters.rs
+#: crates/app/src/browser.rs
+msgid "Playlists"
+msgstr "Playlists"
+
+#: crates/app/src/browser/filters.rs
+msgid "Stage"
+msgstr "Etapa"
+
+#: crates/app/src/browser/filters.rs
+msgid "Any of"
+msgstr "Cualquiera de"
+
+#: crates/app/src/browser/filters.rs
+msgid "All of"
+msgstr "Todas"
+
+#: crates/app/src/browser/filters.rs
+msgid "None of"
+msgstr "Ninguna de"
+
+#: crates/app/src/browser/filters.rs
+msgid "In the last"
+msgstr "En los últimos"
+
+#: crates/app/src/browser/filters.rs
+msgid "Not in the last"
+msgstr "No en los últimos"
+
+#: crates/app/src/browser/filters.rs
+msgid "Match {}"
+msgstr "Igualar {}"
+
+#: crates/app/src/browser/filters.rs
+msgid "{} or more"
+msgstr "{} o más"
+
+#: crates/app/src/browser/filters.rs
+msgid "{} or less"
+msgstr "{} o menos"
+
+#: crates/app/src/browser/filters.rs
+msgid "not in last {} days"
+msgstr "no en los últimos {} días"
+
+#: crates/app/src/browser/filters.rs
+msgid "last {} days"
+msgstr "últimos {} días"
+
+#: crates/app/src/browser/filters.rs
+msgid "Nothing is playing, so every track is in."
+msgstr "No suena nada, así que entran todas las pistas."
+
+#: crates/app/src/browser/filters.rs
+msgid "Playing {} BPM: tracks from {} to {}."
+msgstr "Suena a {} BPM: pistas de {} a {}."
+
+#: crates/app/src/browser/filters.rs
+msgid "Playing in {}: the same key only."
+msgstr "Suena en {}: solo la misma tonalidad."
+
+#: crates/app/src/browser/filters.rs
+msgid "Playing in {}: keys that mix with it (Harmonic)."
+msgstr "Suena en {}: tonalidades que mezclan con ella (Armónica)."
+
+#: crates/app/src/browser/filters.rs
+msgid "Playing in {}: keys that mix with it (Fuzzy)."
+msgstr "Suena en {}: tonalidades que mezclan con ella (Aproximada)."
+
+#: crates/app/src/browser/filters.rs
+msgid "Playing in {}: keys that mix with it, as set in Settings."
+msgstr "Suena en {}: tonalidades que mezclan con ella, según Ajustes."
+
+#: crates/app/src/browser/filters.rs
+msgid "The playing track has no tempo or key yet."
+msgstr "La pista que suena aún no tiene tempo ni tonalidad."
+
+#: crates/app/src/browser/filters.rs
+msgid "No color"
+msgstr "Sin color"
+
+#: crates/app/src/browser/filters.rs
+msgid "Its folder"
+msgstr "Su carpeta"
+
+#: crates/app/src/browser/health.rs
+msgid "Remove from library"
+msgstr "Quitar de la biblioteca"
+
+#: crates/app/src/browser/health.rs
+msgid "It's music"
+msgstr "Es música"
+
+#: crates/app/src/browser/health.rs
+msgid "Find file…"
+msgstr "Buscar archivo…"
+
+#: crates/app/src/browser/health.rs
+msgid "Move to Wanted"
+msgstr "Mover a Buscadas"
+
+#: crates/app/src/browser/health.rs
+msgid "Look in a folder…"
+msgstr "Buscar en una carpeta…"
+
+#: crates/app/src/browser/health.rs
+msgid "Fill from file name…"
+msgstr "Completar desde el nombre de archivo…"
+
+#: crates/app/src/browser/health.rs
+msgid "Tag as #mix"
+msgstr "Etiquetar como #mix"
+
+#: crates/app/src/browser/health.rs
+msgid "Keep the best copies"
+msgstr "Conservar las mejores copias"
+
+#: crates/app/src/browser/health.rs
+msgid "Link as versions"
+msgstr "Vincular como versiones"
+
+#: crates/app/src/browser/health.rs
+msgid "Clean up…"
+msgstr "Limpiar…"
+
+#: crates/app/src/browser/health.rs
+msgid "Find covers"
+msgstr "Buscar portadas"
+
+#: crates/app/src/browser/health.rs
+msgid "Use one album tag…"
+msgstr "Usar una etiqueta de álbum…"
+
+#: crates/app/src/browser/health.rs
+msgid "{} track"
+msgid_plural "{} tracks"
+msgstr[0] "{} pista"
+msgstr[1] "{} pistas"
+
+#: crates/app/src/browser/health.rs
+msgid "{} copy"
+msgid_plural "{} copies"
+msgstr[0] "{} copia"
+msgstr[1] "{} copias"
+
+#: crates/app/src/browser/health.rs
+msgid "Relink the sure ones"
+msgstr "Revincular las seguras"
+
+#: crates/app/src/browser/health.rs
+msgid "Each has exactly one match in your folders."
+msgstr "Cada una tiene exactamente una coincidencia en tus carpetas."
+
+#: crates/app/src/browser/health.rs
+msgid "Relink likely matches"
+msgstr "Revincular coincidencias probables"
+
+#: crates/app/src/browser/health.rs
+msgid "Same name or same artist, title and length, renamed."
+msgstr "Mismo nombre o mismo artista, título y duración, con otro nombre."
+
+#: crates/app/src/browser/health.rs
+msgid "Decide on the rest"
+msgstr "Decidir el resto"
+
+#: crates/app/src/browser/health.rs
+msgid "Look in a folder, find each file, move to Wanted to buy again, or remove."
+msgstr "Busca en una carpeta, encuentra cada archivo, mueve a Buscadas para comprar de nuevo, o quita."
+
+#: crates/app/src/browser/health.rs
+msgid "Listen to each"
+msgstr "Escuchar cada una"
+
+#: crates/app/src/browser/health.rs
+msgid "Find a better copy, or keep it if it sounds fine."
+msgstr "Busca una copia mejor, o consérvala si suena bien."
+
+#: crates/app/src/browser/health.rs
+msgid "Replace each"
+msgstr "Reemplazar cada una"
+
+#: crates/app/src/browser/health.rs
+msgid "Buy or download a real lossless or 320 kb/s copy, or keep it if it sounds fine."
+msgstr "Compra o descarga una copia real sin pérdida o de 320 kb/s, o consérvala si suena bien."
+
+#: crates/app/src/browser/health.rs
+msgid "Move them into In Prep"
+msgstr "Moverlas a In Prep"
+
+#: crates/app/src/browser/health.rs
+msgid "Check each"
+msgstr "Revisar cada una"
+
+#: crates/app/src/browser/health.rs
+msgid "Keep, move or remove them one by one."
+msgstr "Conserva, mueve o quita una por una."
+
+#: crates/app/src/browser/health.rs
+msgid "Tag the mixes"
+msgstr "Etiquetar los mixes"
+
+#: crates/app/src/browser/health.rs
+msgid "Mark recorded sets with #mix so filters can leave them out."
+msgstr "Marca los sets grabados con #mix para que los filtros puedan dejarlos fuera."
+
+#: crates/app/src/browser/health.rs
+msgid "Ignore long pieces that are fine as they are."
+msgstr "Ignora las piezas largas que están bien como están."
+
+#: crates/app/src/browser/health.rs
+msgid "Remove them"
+msgstr "Quitarlas"
+
+#: crates/app/src/browser/health.rs
+msgid "Audiobooks and podcasts leave the library. Files stay."
+msgstr "Los audiolibros y podcasts salen de la biblioteca. Los archivos se quedan."
+
+#: crates/app/src/browser/health.rs
+msgid "Mark any that are music after all."
+msgstr "Marca las que sí son música."
+
+#: crates/app/src/browser/health.rs
+msgid "Merge the sure ones"
+msgstr "Combinar las seguras"
+
+#: crates/app/src/browser/health.rs
+msgid "The same file, or the same name and length to the second: nothing is lost."
+msgstr "El mismo archivo, o el mismo nombre y duración al segundo: no se pierde nada."
+
+#: crates/app/src/browser/health.rs
+msgid "Check the rest"
+msgstr "Revisar el resto"
+
+#: crates/app/src/browser/health.rs
+msgid "Likely copies a second or two apart: pick the one to keep, or ignore them."
+msgstr "Copias probables con uno o dos segundos de diferencia: elige cuál conservar, o ignóralas."
+
+#: crates/app/src/browser/health.rs
+msgid "Link versions"
+msgstr "Vincular versiones"
+
+#: crates/app/src/browser/health.rs
+msgid "Different lengths: an edit and an extended mix stay, linked."
+msgstr "Duraciones distintas: un edit y un extended mix se quedan, vinculados."
+
+#: crates/app/src/browser/health.rs
+msgid "Clean the sure ones"
+msgstr "Limpiar las seguras"
+
+#: crates/app/src/browser/health.rs
+msgid "Track numbers, sites and video words the rules know."
+msgstr "Números de pista, sitios y palabras de video que las reglas conocen."
+
+#: crates/app/src/browser/health.rs
+msgid "Clean up the rest…"
+msgstr "Limpiar el resto…"
+
+#: crates/app/src/browser/health.rs
+msgid "See every change in a table before it's made."
+msgstr "Mira cada cambio en una tabla antes de hacerlo."
+
+#: crates/app/src/browser/health.rs
+msgid "Fix or ignore what the rules don't know."
+msgstr "Corrige o ignora lo que las reglas no conocen."
+
+#: crates/app/src/browser/health.rs
+msgid "Fill from file names…"
+msgstr "Completar desde nombres de archivo…"
+
+#: crates/app/src/browser/health.rs
+msgid "Artist and title from file names, in a table to check first."
+msgstr "Artista y título desde los nombres de archivo, en una tabla para revisar primero."
+
+#: crates/app/src/browser/health.rs
+msgid "MusicBrainz and AcoustID; you pick what's used."
+msgstr "MusicBrainz y AcoustID; tú eliges qué se usa."
+
+#: crates/app/src/browser/health.rs
+msgid "Edit the rest"
+msgstr "Editar el resto"
+
+#: crates/app/src/browser/health.rs
+msgid "Type in what's left, one track at a time."
+msgstr "Escribe lo que falta, una pista a la vez."
+
+#: crates/app/src/browser/health.rs
+msgid "Find covers online"
+msgstr "Buscar portadas en línea"
+
+#: crates/app/src/browser/health.rs
+msgid "The largest cover found is put in each file."
+msgstr "La portada más grande que se encuentre se pone en cada archivo."
+
+#: crates/app/src/browser/health.rs
+msgid "Add a picture yourself, or ignore it."
+msgstr "Agrega una imagen tú, o ignórala."
+
+#: crates/app/src/browser/health.rs
+msgid "Each folder's tracks get the album name most of them have."
+msgstr "Las pistas de cada carpeta reciben el nombre de álbum que tiene la mayoría."
+
+#: crates/app/src/browser/health.rs
+msgid "Ignore folders that hold more than one album."
+msgstr "Ignora las carpetas que tienen más de un álbum."
+
+#: crates/app/src/browser/health.rs
+msgid "Analyze them"
+msgstr "Analizarlas"
+
+#: crates/app/src/browser/health.rs
+msgid "In the background at low priority; it pauses while a deck plays."
+msgstr "En segundo plano con baja prioridad; se pausa mientras suena un deck."
+
+#: crates/app/src/browser/health.rs
+msgid "New music from your downloads and watched folders. Send what you want to play To Prep: it's analyzed in the background."
+msgstr "Música nueva de tus descargas y carpetas vigiladas. Envía lo que quieras tocar A Prep: se analiza en segundo plano."
+
+#: crates/app/src/browser/health.rs
+msgid "Tracks you're preparing: tags, cover, rating, tempo and key. Send them To Play Ready when they're done."
+msgstr "Pistas que estás preparando: etiquetas, portada, valoración, tempo y tonalidad. Envíalas A Play Ready cuando estén listas."
+
+#: crates/app/src/browser/health.rs
+msgid "Tracks ready to play."
+msgstr "Pistas listas para tocar."
+
+#: crates/app/src/browser/health.rs
+msgid "File in quarantine"
+msgstr "Archivo en cuarentena"
+
+#: crates/app/src/browser/health.rs
+msgid "File not found"
+msgstr "Archivo no encontrado"
+
+#: crates/app/src/browser/health.rs
+msgid "File waits to go to quarantine"
+msgstr "El archivo espera para ir a cuarentena"
+
+#: crates/app/src/browser/health.rs
+msgid "File where it was"
+msgstr "Archivo donde estaba"
+
+#: crates/app/src/browser/health.rs
+#: crates/app/src/browser/store_rows.rs
+msgid "Bring back"
+msgstr "Recuperar"
+
+#: crates/app/src/browser/health.rs
+msgid "Move files to quarantine"
+msgstr "Mover archivos a cuarentena"
+
+#: crates/app/src/browser/health.rs
+msgid "Show folder"
+msgstr "Mostrar carpeta"
+
+#: crates/app/src/browser/health.rs
+msgid "relink files"
+msgstr "revincular archivos"
+
+#: crates/app/src/browser/health.rs
+msgid "Kept as music"
+msgstr "Conservada como música"
+
+#: crates/app/src/browser/health.rs
+msgid "Looking in your folders…"
+msgstr "Buscando en tus carpetas…"
+
+#: crates/app/src/browser/health.rs
+msgid "Relink to {}"
+msgstr "Revincular a {}"
+
+#: crates/app/src/browser/health.rs
+msgid "Relink to {} ({})"
+msgstr "Revincular a {} ({})"
+
+#: crates/app/src/browser/health.rs
+msgid "Maybe {} ({}): check it"
+msgstr "Quizás {} ({}): revísalo"
+
+#: crates/app/src/browser/health.rs
+msgid "Not found in your folders: find it or remove it"
+msgstr "No está en tus carpetas: búscalo o quítalo"
+
+#: crates/app/src/browser/health.rs
+msgid "Find a better copy"
+msgstr "Buscar una copia mejor"
+
+#: crates/app/src/browser/health.rs
+msgid "Sound stops at {} kHz"
+msgstr "El sonido se corta en {} kHz"
+
+#: crates/app/src/browser/health.rs
+msgid "Audiobook or podcast"
+msgstr "Audiolibro o podcast"
+
+#: crates/app/src/browser/health.rs
+msgid "Outside the stage folders"
+msgstr "Fuera de las carpetas de etapas"
+
+#: crates/app/src/browser/health.rs
+msgid "Outside your music folders"
+msgstr "Fuera de tus carpetas de música"
+
+#: crates/app/src/browser/health.rs
+msgid "Identical files: keeps one"
+msgstr "Archivos idénticos: conserva uno"
+
+#: crates/app/src/browser/health.rs
+msgid "Keeps {} over {}"
+msgstr "Conserva {} en vez de {}"
+
+#: crates/app/src/browser/health.rs
+msgid "Version · {}"
+msgstr "Versión · {}"
+
+#: crates/app/src/browser/health.rs
+msgid "Copy · {}"
+msgstr "Copia · {}"
+
+#: crates/app/src/browser/health.rs
+msgid "Merge into {}"
+msgstr "Combinar en {}"
+
+#: crates/app/src/browser/health.rs
+msgid "No {}"
+msgstr "Sin {}"
+
+#: crates/app/src/browser/health.rs
+#: crates/app/src/browser.rs
+msgid "Junk in names"
+msgstr "Basura en los nombres"
+
+#: crates/app/src/browser/health.rs
+msgid "No album tag"
+msgstr "Sin etiqueta de álbum"
+
+#: crates/app/src/browser/health.rs
+msgid "Album: {}"
+msgstr "Álbum: {}"
+
+#: crates/app/src/browser/health.rs
+msgid "Look online for one"
+msgstr "Buscar una en línea"
+
+#: crates/app/src/browser/health.rs
+msgid "No tempo or key"
+msgstr "Sin tempo ni tonalidad"
+
+#: crates/app/src/browser/health.rs
+msgid "No stars"
+msgstr "Sin estrellas"
+
+#: crates/app/src/browser/health.rs
+msgid "Rate it"
+msgstr "Valorarla"
+
+#: crates/app/src/browser/health.rs
+msgid "Still reading the copies' files: try again in a moment."
+msgstr "Aún se leen los archivos de las copias: prueba de nuevo en un momento."
+
+#: crates/app/src/browser/health.rs
+msgid "Nothing to merge here."
+msgstr "Nada que combinar aquí."
+
+#: crates/app/src/browser/health.rs
+msgid "Undo merging {}"
+msgstr "Deshacer la combinación de {}"
+
+#: crates/app/src/browser/health.rs
+msgid "Kept one copy of {}; {} merged."
+msgstr "Se conservó una copia de {}; {} combinadas."
+
+#: crates/app/src/browser/health.rs
+msgid " Their files stay where they are: set your Play Ready folder in Settings › Library to quarantine them."
+msgstr " Sus archivos se quedan donde están: define tu carpeta Play Ready en Ajustes › Biblioteca para ponerlos en cuarentena."
+
+#: crates/app/src/browser/health.rs
+msgid " Their files are in _Quarantine."
+msgstr " Sus archivos están en _Quarantine."
+
+#: crates/app/src/browser/health.rs
+msgid " Their files go to _Quarantine once Move files is on in Settings › Library."
+msgstr " Sus archivos van a _Quarantine cuando Mover archivos esté activado en Ajustes › Biblioteca."
+
+#: crates/app/src/browser/health.rs
+msgid " {} couldn't be moved."
+msgstr " {} no se pudieron mover."
+
+#: crates/app/src/browser/health.rs
+msgid "Their files are in quarantine already."
+msgstr "Sus archivos ya están en cuarentena."
+
+#: crates/app/src/browser/health.rs
+msgid "Set your Play Ready folder in Settings › Library to quarantine tracks."
+msgstr "Define tu carpeta Play Ready en Ajustes › Biblioteca para poner pistas en cuarentena."
+
+#: crates/app/src/browser/health.rs
+msgid "Nothing to quarantine here."
+msgstr "Nada que poner en cuarentena aquí."
+
+#: crates/app/src/browser/health.rs
+msgid "Couldn't quarantine them: {}"
+msgstr "No se pudieron poner en cuarentena: {}"
+
+#: crates/app/src/browser/health.rs
+msgid "Undo moving {} to Quarantine"
+msgstr "Deshacer mover {} a Cuarentena"
+
+#: crates/app/src/browser/health.rs
+msgid "The files of {}:"
+msgstr "Los archivos de {}:"
+
+#: crates/app/src/browser/health.rs
+msgid "Linked {} as versions. Each shows the others on its Match tab."
+msgstr "Se vincularon {} como versiones. Cada una muestra las otras en su pestaña Compatibles."
+
+#: crates/app/src/browser/health.rs
+msgid "Tracks you pressed I on in a review: each check leaves them alone. Bring back any that should be flagged again."
+msgstr "Pistas en las que presionaste I en una revisión: cada chequeo las deja en paz. Recupera las que deban marcarse de nuevo."
+
+#: crates/app/src/browser/health.rs
+msgid "Tracks taken out of your library: merged copies, quarantined and removed tracks. Bring back puts one back; a file in quarantine goes to In Prep. Files still in your folders can move to quarantine, out of the way."
+msgstr "Pistas que salieron de tu biblioteca: copias combinadas, pistas en cuarentena y quitadas. Recuperar devuelve una; un archivo en cuarentena va a In Prep. Los archivos que siguen en tus carpetas pueden ir a cuarentena, para que no estorben."
+
+#: crates/app/src/browser/health.rs
+msgid "Analyze {}"
+msgstr "Analizar {}"
+
+#: crates/app/src/browser/health.rs
+msgid "Relink {}"
+msgstr "Revincular {}"
+
+#: crates/app/src/browser/health.rs
+msgid "Fix {}"
+msgstr "Corregir {}"
+
+#: crates/app/src/browser/health.rs
+msgid "Review {}"
+msgstr "Revisar {}"
+
+#: crates/app/src/browser/health.rs
+msgid "artist or title"
+msgstr "artista o título"
+
+#: crates/app/src/browser/health.rs
+msgid "Still looking in {}."
+msgstr "Aún se busca en {}."
+
+#: crates/app/src/browser/health.rs
+msgid "Reading the copies' files…"
+msgstr "Leyendo los archivos de las copias…"
+
+#: crates/app/src/browser/health.rs
+msgid "Set your stage folders in Settings › Library first."
+msgstr "Primero define tus carpetas de etapas en Ajustes › Biblioteca."
+
+#: crates/app/src/browser/health.rs
+msgid "Add a music folder in Settings › Library first."
+msgstr "Primero agrega una carpeta de música en Ajustes › Biblioteca."
+
+#: crates/app/src/browser/health.rs
+msgid "No one file found for {}: use Find file… or remove."
+msgstr "No hay un único archivo para {}: usa Buscar archivo… o quita."
+
+#: crates/app/src/browser/home.rs
+msgid "Good morning"
+msgstr "Buenos días"
+
+#: crates/app/src/browser/home.rs
+msgid "Good afternoon"
+msgstr "Buenas tardes"
+
+#: crates/app/src/browser/home.rs
+msgid "Good evening"
+msgstr "Buenas noches"
+
+#: crates/app/src/browser/home.rs
+msgid "Genre mix"
+msgstr "Mix por género"
+
+#: crates/app/src/browser/home.rs
+msgid "Decade mix"
+msgstr "Mix por década"
+
+#: crates/app/src/browser/home.rs
+msgid "Recently played"
+msgstr "Reproducidas hace poco"
+
+#: crates/app/src/browser/home.rs
+msgid "Recently added"
+msgstr "Agregadas hace poco"
+
+#: crates/app/src/browser/home.rs
+msgid "Your crates and playlists"
+msgstr "Tus crates y playlists"
+
+#: crates/app/src/browser/home.rs
+msgid "Genre mixes"
+msgstr "Mixes por género"
+
+#: crates/app/src/browser/home.rs
+msgid "Decade mixes"
+msgstr "Mixes por década"
+
+#: crates/app/src/browser/inbox_albums.rs
+msgid "Choose your Albums folder"
+msgstr "Elige tu carpeta de álbumes"
+
+#: crates/app/src/browser/inbox_albums.rs
+msgid "Undo Move to Albums ({})"
+msgstr "Deshacer Mover a Álbumes ({})"
+
+#: crates/app/src/browser/info.rs
+msgid "Your edit"
+msgstr "Tu edición"
+
+#: crates/app/src/browser/info.rs
+msgid "Tags or import"
+msgstr "Etiquetas o importación"
+
+#: crates/app/src/browser/info.rs
+msgid "Label, composer, disc, ISRC"
+msgstr "Sello, compositor, disco, ISRC"
+
+#: crates/app/src/browser/info.rs
+msgid "No field {}."
+msgstr "No existe el campo {}."
+
+#: crates/app/src/browser/info.rs
+msgid "Couldn't write the tags to the file: {}"
+msgstr "No se pudieron escribir las etiquetas en el archivo: {}"
+
+#: crates/app/src/browser/info.rs
+msgid "The file isn't on this computer, so only your library has the change."
+msgstr "El archivo no está en este equipo, así que solo tu biblioteca tiene el cambio."
+
+#: crates/app/src/browser/info.rs
+msgid "Couldn't save to your library: {}"
+msgstr "No se pudo guardar en tu biblioteca: {}"
+
+#: crates/app/src/browser/info.rs
+msgid "Couldn't save the beat grid: {}"
+msgstr "No se pudo guardar el grid: {}"
+
+#: crates/app/src/browser/info_lists.rs
+#: crates/app/src/browser.rs
+msgid "Inbox"
+msgstr "Inbox"
+
+#: crates/app/src/browser/info_lists.rs
+#: crates/app/src/browser.rs
+msgid "In Prep"
+msgstr "In Prep"
+
+#: crates/app/src/browser/info_lists.rs
+#: crates/app/src/browser.rs
+msgid "Play Ready"
+msgstr "Play Ready"
+
+#: crates/app/src/browser/info_lists.rs
+msgid "Not in a stage"
+msgstr "Sin etapa"
+
+#: crates/app/src/browser/install.rs
+msgid "No folder to watch."
+msgstr "No hay carpeta que vigilar."
+
+#: crates/app/src/browser/install.rs
+msgid "Opening {} in your browser…"
+msgstr "Abriendo {} en tu navegador…"
+
+#: crates/app/src/browser/install.rs
+msgid "Adding {} to the library…"
+msgstr "Agregando {} a la biblioteca…"
+
+#: crates/app/src/browser/library_api.rs
+msgid "Put in order: {}"
+msgstr "Ordenar: {}"
+
+#: crates/app/src/browser/list_moves.rs
+msgid "the list"
+msgstr "la lista"
+
+#: crates/app/src/browser/list_moves.rs
+msgid "Added {} to {}"
+msgstr "Se agregaron {} a {}"
+
+#: crates/app/src/browser/list_moves.rs
+msgid "Already in {}"
+msgstr "Ya está en {}"
+
+#: crates/app/src/browser/list_moves.rs
+msgid "All {} already in {}"
+msgstr "Las {} ya están en {}"
+
+#: crates/app/src/browser/list_moves.rs
+msgid "Added {} to {}, {} already there"
+msgstr "Se agregaron {} a {}, {} ya estaban"
+
+#: crates/app/src/browser/list_moves.rs
+msgid "Undo Add to {} ({})"
+msgstr "Deshacer Agregar a {} ({})"
+
+#: crates/app/src/browser/list_moves.rs
+msgid "Added {} again to {}"
+msgstr "Se agregaron {} otra vez a {}"
+
+#: crates/app/src/browser/list_moves.rs
+msgid "Took {} out of {}"
+msgstr "Se sacaron {} de {}"
+
+#: crates/app/src/browser/list_moves.rs
+msgid "Undo Remove from {} ({})"
+msgstr "Deshacer Quitar de {} ({})"
+
+#: crates/app/src/browser/list_moves.rs
+msgid "Moved {} in {}"
+msgstr "Se movieron {} en {}"
+
+#: crates/app/src/browser/list_moves.rs
+msgid "Undo Reorder {}"
+msgstr "Deshacer Reordenar {}"
+
+#: crates/app/src/browser/list_moves.rs
+msgid "New playlist"
+msgstr "Nueva playlist"
+
+#: crates/app/src/browser/list_moves.rs
+msgid "Move {}"
+msgstr "Mover {}"
+
+#: crates/app/src/browser/list_moves.rs
+msgid "Add {}"
+msgstr "Agregar {}"
+
+#: crates/app/src/browser/list_moves.rs
+msgid "Cleared {} from Picks"
+msgstr "Se borraron {} de Sugerencias"
+
+#: crates/app/src/browser/list_moves.rs
+msgid "Undo Clear Picks"
+msgstr "Deshacer Borrar sugerencias"
+
+#: crates/app/src/browser/list_moves.rs
+msgid "Removed {} from {}"
+msgstr "Se quitaron {} de {}"
+
+#: crates/app/src/browser/list_moves.rs
+msgid "Undo Remove from {}"
+msgstr "Deshacer Quitar de {}"
+
+#: crates/app/src/browser/lyrics/timing.rs
+msgid "Downloading the Whisper model (550 MB)…"
+msgstr "Descargando el modelo Whisper (550 MB)…"
+
+#: crates/app/src/browser/lyrics/timing.rs
+msgid "Separating the vocals…"
+msgstr "Separando las voces…"
+
+#: crates/app/src/browser/lyrics/timing.rs
+msgid "Listening… {}%"
+msgstr "Escuchando… {}%"
+
+#: crates/app/src/browser/lyrics/timing.rs
+msgid "Getting Whisper"
+msgstr "Obteniendo Whisper"
+
+#: crates/app/src/browser/lyrics/timing.rs
+msgid "Timing words"
+msgstr "Sincronizando palabras"
+
+#: crates/app/src/browser/lyrics/timing.rs
+msgid "Couldn't transcribe the track"
+msgstr "No se pudo transcribir la pista"
+
+#: crates/app/src/browser/lyrics/timing.rs
+msgid "Couldn't time the words"
+msgstr "No se pudieron sincronizar las palabras"
+
+#: crates/app/src/browser/lyrics.rs
+msgid "Timed by word"
+msgstr "Sincronizada por palabra"
+
+#: crates/app/src/browser/lyrics.rs
+msgid "Timed by line"
+msgstr "Sincronizada por línea"
+
+#: crates/app/src/browser/lyrics.rs
+msgid "Not timed"
+msgstr "Sin sincronizar"
+
+#: crates/app/src/browser/lyrics.rs
+msgid "Transcribed by openDJ · {}"
+msgstr "Transcrita por openDJ · {}"
+
+#: crates/app/src/browser/matching.rs
+msgid "Pick a playlist to copy."
+msgstr "Elige una playlist para copiar."
+
+#: crates/app/src/browser/matching.rs
+msgid "Wait for the playlist to load, then copy it."
+msgstr "Espera a que cargue la playlist y luego cópiala."
+
+#: crates/app/src/browser/matching.rs
+msgid "There's no library to copy into."
+msgstr "No hay biblioteca donde copiar."
+
+#: crates/app/src/browser/matching.rs
+msgid "Couldn't make the list: {}"
+msgstr "No se pudo crear la lista: {}"
+
+#: crates/app/src/browser/matching.rs
+msgid "Copied all {} tracks to \"{}\"."
+msgstr "Se copiaron las {} pistas a \"{}\"."
+
+#: crates/app/src/browser/matching.rs
+msgid "Copied {} to \"{}\". {} not in your library went on the wanted list."
+msgstr "Se copiaron {} a \"{}\". {} que no están en tu biblioteca fueron a la lista de buscadas."
+
+#: crates/app/src/browser/mix_export.rs
+msgid "Signed out of Mixcloud."
+msgstr "Sesión de Mixcloud cerrada."
+
+#: crates/app/src/browser/mix_export.rs
+#: crates/app/src/browser/youtube_chapters.rs
+msgid "Pick a mixed set in Mixed Sets first."
+msgstr "Primero elige un set en Mixed Sets."
+
+#: crates/app/src/browser/mix_export.rs
+msgid "Making the Mixcloud MP3…"
+msgstr "Creando el MP3 para Mixcloud…"
+
+#: crates/app/src/browser/mix_export.rs
+msgid "Sign in to Mixcloud in your browser…"
+msgstr "Inicia sesión en Mixcloud en tu navegador…"
+
+#: crates/app/src/browser/mix_export.rs
+msgid "Getting ready to upload…"
+msgstr "Preparando la subida…"
+
+#: crates/app/src/browser/mix_export.rs
+msgid "Couldn't make the Mixcloud MP3: {}"
+msgstr "No se pudo crear el MP3 para Mixcloud: {}"
+
+#: crates/app/src/browser/mix_export.rs
+msgid "Made {}, with its tracklist."
+msgstr "Se creó {}, con su tracklist."
+
+#: crates/app/src/browser/mix_export.rs
+msgid "On Mixcloud, private for now: name it, add tags and a cover, then publish."
+msgstr "En Mixcloud, privado por ahora: ponle nombre, agrega etiquetas y una portada, y luego publícalo."
+
+#: crates/app/src/browser/mix_export.rs
+msgid "Uploading to Mixcloud… {}%"
+msgstr "Subiendo a Mixcloud… {}%"
+
+#: crates/app/src/browser/mix_export.rs
+msgid "Mixcloud signed you out. Sign in again in your browser…"
+msgstr "Mixcloud cerró tu sesión. Inicia sesión otra vez en tu navegador…"
+
+#: crates/app/src/browser/mix_export.rs
+msgid "Mixcloud didn't accept the sign-in."
+msgstr "Mixcloud no aceptó el inicio de sesión."
+
+#: crates/app/src/browser/mix_export.rs
+msgid "Mixcloud upload failed: {}"
+msgstr "Falló la subida a Mixcloud: {}"
+
+#: crates/app/src/browser/mix_export.rs
+msgid "Making the Mixcloud MP3… {}%"
+msgstr "Creando el MP3 para Mixcloud… {}%"
+
+#: crates/app/src/browser/played.rs
+msgid "On Do not play"
+msgstr "En No tocar"
+
+#: crates/app/src/browser/playlist_files.rs
+#: crates/app/src/browser/rekordbox_xml.rs
+#: crates/app/src/browser/spotify_export.rs
+msgid "Nothing to export: the list is empty."
+msgstr "Nada que exportar: la lista está vacía."
+
+#: crates/app/src/browser/playlist_files.rs
+msgid "Choose where to save \"{}\""
+msgstr "Elige dónde guardar \"{}\""
+
+#: crates/app/src/browser/playlist_files.rs
+msgid "Choose a playlist file (M3U, PLS or XSPF)"
+msgstr "Elige un archivo de playlist (M3U, PLS o XSPF)"
+
+#: crates/app/src/browser/playlist_files.rs
+#: crates/app/src/browser/rekordbox_xml.rs
+msgid "Saved {}"
+msgstr "Se guardó {}"
+
+#: crates/app/src/browser/playlist_files.rs
+msgid "Couldn't save the playlist file: {}"
+msgstr "No se pudo guardar el archivo de playlist: {}"
+
+#: crates/app/src/browser/playlist_files.rs
+msgid "Imported {} tracks"
+msgstr "Se importaron {} pistas"
+
+#: crates/app/src/browser/recordings.rs
+msgid "Pick a recording in Mixed Sets first."
+msgstr "Primero elige una grabación en Mixed Sets."
+
+#: crates/app/src/browser/recordings.rs
+msgid "No recording of this session in Mixed Sets."
+msgstr "No hay grabación de esta sesión en Mixed Sets."
+
+#: crates/app/src/browser/recordings.rs
+msgid "Couldn't open openDJ Studio: {}"
+msgstr "No se pudo abrir openDJ Studio: {}"
+
+#: crates/app/src/browser/recordings.rs
+msgid "This recording has no control log, so its transitions aren't known."
+msgstr "Esta grabación no tiene registro de controles, así que no se conocen sus transiciones."
+
+#: crates/app/src/browser/recordings.rs
+msgid "Couldn't save the pair mixes: {}"
+msgstr "No se pudieron guardar las mezclas de pares: {}"
+
+#: crates/app/src/browser/recordings.rs
+msgid "No new pair mixes: its transitions are saved or too short."
+msgstr "No hay mezclas de pares nuevas: sus transiciones ya están guardadas o son muy cortas."
+
+#: crates/app/src/browser/recordings.rs
+msgid "Saved 1 pair mix: Automix mixes those two tracks this way next time."
+msgstr "Se guardó 1 mezcla de par: Automix mezclará esas dos pistas así la próxima vez."
+
+#: crates/app/src/browser/recordings.rs
+msgid "Saved {} pair mixes: Automix mixes those tracks this way next time."
+msgstr "Se guardaron {} mezclas de pares: Automix mezclará esas pistas así la próxima vez."
+
+#: crates/app/src/browser/rekordbox_xml.rs
+msgid "Choose where to save \"{}\" as rekordbox XML"
+msgstr "Elige dónde guardar \"{}\" como XML de rekordbox"
+
+#: crates/app/src/browser/rekordbox_xml.rs
+msgid "Couldn't save the rekordbox XML: {}"
+msgstr "No se pudo guardar el XML de rekordbox: {}"
+
+#: crates/app/src/browser/rows.rs
+msgid "Choose your albums folder in Settings › Library."
+msgstr "Elige tu carpeta de álbumes en Ajustes › Biblioteca."
+
+#: crates/app/src/browser/rows.rs
+msgid "Choose your Recordings folder in Settings › Library. It holds your own recordings and other DJ mixes."
+msgstr "Elige tu carpeta de Grabaciones en Ajustes › Biblioteca. Guarda tus propias grabaciones y mixes de otros DJs."
+
+#: crates/app/src/browser/rows.rs
+msgid "No folders to show."
+msgstr "No hay carpetas que mostrar."
+
+#: crates/app/src/browser/rows.rs
+msgid "Pick a folder on the left."
+msgstr "Elige una carpeta a la izquierda."
+
+#: crates/app/src/browser/rows.rs
+msgid "No music in this folder or its subfolders."
+msgstr "No hay música en esta carpeta ni en sus subcarpetas."
+
+#: crates/app/src/browser/rows.rs
+msgid "No music in this folder. Turn on Include subfolders to see what's below it."
+msgstr "No hay música en esta carpeta. Activa Incluir subcarpetas para ver lo que hay debajo."
+
+#: crates/app/src/browser/rows.rs
+msgid "This playlist is empty."
+msgstr "Esta playlist está vacía."
+
+#: crates/app/src/browser/sets.rs
+msgid "The lists were already tidy."
+msgstr "Las listas ya estaban ordenadas."
+
+#: crates/app/src/browser/sets.rs
+msgid "Couldn't tidy the lists: {}"
+msgstr "No se pudieron ordenar las listas: {}"
+
+#: crates/app/src/browser/sets.rs
+msgid "Deleted \"{}\"."
+msgstr "Se eliminó \"{}\"."
+
+#: crates/app/src/browser/sets.rs
+msgid "Tidied \"{}\"."
+msgstr "Se ordenó \"{}\"."
+
+#: crates/app/src/browser/sets.rs
+msgid "Couldn't tidy \"{}\": {}"
+msgstr "No se pudo ordenar \"{}\": {}"
+
+#: crates/app/src/browser/sets.rs
+msgid "Take out"
+msgstr "Sacar"
+
+#: crates/app/src/browser/sets.rs
+msgid "Keep the first"
+msgstr "Conservar la primera"
+
+#: crates/app/src/browser/sets.rs
+msgid "Empty since it was brought in"
+msgstr "Vacía desde que se importó"
+
+#: crates/app/src/browser/sets.rs
+msgid "Another list or folder beside it has this name"
+msgstr "Otra lista o carpeta a su lado tiene este nombre"
+
+#: crates/app/src/browser/side_match.rs
+msgid "Played with"
+msgstr "Tocadas junto a"
+
+#: crates/app/src/browser/side_match.rs
+msgid "Mixes well"
+msgstr "Mezclan bien"
 
 #: crates/app/src/browser/side_tabs.rs
 msgid "Queue"
@@ -5974,13 +7209,229 @@ msgstr "Pedidos, obligadas, cantantes"
 msgid "Played this session"
 msgstr "Tocadas en esta sesión"
 
+#: crates/app/src/browser/sidelist.rs
+msgid "Pick a Playlist"
+msgstr "Elige una playlist"
+
+#: crates/app/src/browser/spotify_export.rs
+msgid "Sign in to Spotify (Spotify on the left) to export this list."
+msgstr "Inicia sesión en Spotify (Spotify a la izquierda) para exportar esta lista."
+
+#: crates/app/src/browser/spotify_export.rs
+msgid "Played with openDJ on {}, in the order played."
+msgstr "Tocado con openDJ el {}, en el orden en que sonó."
+
+#: crates/app/src/browser/spotify_export.rs
+msgid "Made with openDJ."
+msgstr "Hecho con openDJ."
+
+#: crates/app/src/browser/spotify_export.rs
+msgid "Sending {} tracks to Spotify…"
+msgstr "Enviando {} pistas a Spotify…"
+
+#: crates/app/src/browser/spotify_export.rs
+msgid "On Spotify: {} tracks, in order"
+msgstr "En Spotify: {} pistas, en orden"
+
+#: crates/app/src/browser/stem_files.rs
+msgid "Still saving stem files from the last export."
+msgstr "Aún se guardan archivos de stems de la última exportación."
+
+#: crates/app/src/browser/stem_files.rs
+msgid "No tracks here have HQ stems yet. Prepare HQ Stems for All first."
+msgstr "Ninguna pista aquí tiene stems HQ todavía. Primero usa Preparar stems HQ para todo."
+
+#: crates/app/src/browser/stem_files.rs
+msgid "Choose where to save the stem files of \"{}\""
+msgstr "Elige dónde guardar los archivos de stems de \"{}\""
+
+#: crates/app/src/browser/stem_files.rs
+msgid "Couldn't save stem files: {}"
+msgstr "No se pudieron guardar los archivos de stems: {}"
+
+#: crates/app/src/browser/stem_files.rs
+msgid "Saving stem files… {} of {}"
+msgstr "Guardando archivos de stems… {} de {}"
+
+#: crates/app/src/browser/stem_files.rs
+msgid "Saved 1 stem file."
+msgstr "Se guardó 1 archivo de stems."
+
+#: crates/app/src/browser/stem_files.rs
+msgid "Saved {} stem files."
+msgstr "Se guardaron {} archivos de stems."
+
+#: crates/app/src/browser/store_rows.rs
+msgid "There's no inbox folder to download into."
+msgstr "No hay carpeta inbox donde descargar."
+
+#: crates/app/src/browser/store_rows.rs
+msgid "Nothing on the Wanted list matches."
+msgstr "Nada en la lista Buscadas coincide."
+
+#: crates/app/src/browser/store_rows.rs
+msgid "Tracks you click Buy on, or Add to Wanted on a streaming service, wait here until your library has them."
+msgstr "Las pistas en las que haces clic en Comprar, o en Agregar a Buscadas en un servicio de streaming, esperan aquí hasta que tu biblioteca las tenga."
+
+#: crates/app/src/browser/store_rows.rs
+msgid "Nothing in quarantine matches."
+msgstr "Nada en cuarentena coincide."
+
+#: crates/app/src/browser/store_rows.rs
+msgid "Nothing here: tracks you merge, quarantine or remove from your library wait here until you bring them back."
+msgstr "Nada aquí: las pistas que combinas, pones en cuarentena o quitas de tu biblioteca esperan aquí hasta que las recuperes."
+
+#: crates/app/src/browser/store_rows.rs
+msgid "Search the stores above, or right-click a track in your library and choose Find in stores."
+msgstr "Busca en las tiendas de arriba, o haz clic derecho en una pista de tu biblioteca y elige Buscar en tiendas."
+
+#: crates/app/src/browser/store_rows.rs
+msgid "Search {} for “{}”"
+msgstr "Buscar “{1}” en {0}"
+
+#: crates/app/src/browser/stream_play.rs
+msgid "Finding it…"
+msgstr "Buscándola…"
+
+#: crates/app/src/browser/stream_play.rs
+msgid "Looking on {}…"
+msgstr "Buscando en {}…"
+
+#: crates/app/src/browser/stream_play.rs
+msgid "Couldn't download: {}"
+msgstr "No se pudo descargar: {}"
+
+#: crates/app/src/browser/streams.rs
+msgid "Refreshing playlists…"
+msgstr "Actualizando playlists…"
+
+#: crates/app/src/browser/streams.rs
+msgid "Couldn't refresh this playlist: {}"
+msgstr "No se pudo actualizar esta playlist: {}"
+
+#: crates/app/src/browser/streams.rs
+msgid "Couldn't export to Spotify: {}"
+msgstr "No se pudo exportar a Spotify: {}"
+
+#: crates/app/src/browser/tag_health.rs
+msgid "Merged {} into \"{}\". {}"
+msgstr "Se combinó {} en \"{}\". {}"
+
+#: crates/app/src/browser/tag_health.rs
+msgid "Rolled up {} spelled like another. {}"
+msgstr "Se agruparon {} escritas como otra. {}"
+
+#: crates/app/src/browser/tasks.rs
+msgid "Health: duplicates"
+msgstr "Salud: duplicados"
+
+#: crates/app/src/browser/usb.rs
+msgid "Writing the library…"
+msgstr "Escribiendo la biblioteca…"
+
+#: crates/app/src/browser/usb.rs
+msgid "Stopped. The stick's library is as it was."
+msgstr "Detenido. La biblioteca de la memoria USB quedó como estaba."
+
+#: crates/app/src/browser/usb.rs
+msgid "The export failed: {}"
+msgstr "Falló la exportación: {}"
+
+#: crates/app/src/browser/usb.rs
+msgid "Done: {} in {} on the stick ({} copied)."
+msgstr "Listo: {} en {} en la memoria USB ({} copiadas)."
+
+#: crates/app/src/browser/wanted.rs
+msgid "Your library has every track of this list."
+msgstr "Tu biblioteca tiene todas las pistas de esta lista."
+
+#: crates/app/src/browser/wanted.rs
+msgid "Adding the playlist's tracks to Wanted once it loads…"
+msgstr "Sus pistas se agregarán a Buscadas cuando cargue la playlist…"
+
+#: crates/app/src/browser/wanted.rs
+msgid "Loading the playlist; pick Add to Downloads again once it shows."
+msgstr "Cargando la playlist; elige Agregar a Descargas otra vez cuando aparezca."
+
+#: crates/app/src/browser/wanted.rs
+msgid "New tracks in this playlist won't join Wanted any more. Its tracks stay on the list."
+msgstr "Las pistas nuevas de esta playlist ya no entrarán a Buscadas. Sus pistas se quedan en la lista."
+
+#: crates/app/src/browser/wanted.rs
+msgid "Nothing missing yet. Tracks added to the playlist from now on join Wanted."
+msgstr "Aún no falta nada. Las pistas que se agreguen a la playlist desde ahora entran a Buscadas."
+
+#: crates/app/src/browser/wanted.rs
+msgid "Added 1 track to Wanted. Tracks added to the playlist later join it."
+msgstr "Se agregó 1 pista a Buscadas. Las que se agreguen después a la playlist se suman."
+
+#: crates/app/src/browser/wanted.rs
+msgid "Added {} tracks to Wanted. Tracks added to the playlist later join them."
+msgstr "Se agregaron {} pistas a Buscadas. Las que se agreguen después a la playlist se suman."
+
+#: crates/app/src/browser/wanted.rs
+msgid "Adding its tracks to Wanted once it loads…"
+msgstr "Sus pistas se agregarán a Buscadas cuando cargue…"
+
+#: crates/app/src/browser/wanted.rs
+msgid "Open in {}"
+msgstr "Abrir en {}"
+
+#: crates/app/src/browser/wanted.rs
+msgid "Open Page"
+msgstr "Abrir página"
+
+#: crates/app/src/browser/wanted.rs
+msgid "Buying on {}…"
+msgstr "Comprando en {}…"
+
+#: crates/app/src/browser/wanted.rs
+msgid "It's on the Wanted list already."
+msgstr "Ya está en la lista Buscadas."
+
+#: crates/app/src/browser/wanted.rs
+msgid "They're on the Wanted list already."
+msgstr "Ya están en la lista Buscadas."
+
+#: crates/app/src/browser/wanted.rs
+msgid "Added {} to Wanted."
+msgstr "Se agregaron {} a Buscadas."
+
+#: crates/app/src/browser/wanted.rs
+msgid "Added {} to Wanted; {} were there already."
+msgstr "Se agregaron {} a Buscadas; {} ya estaban."
+
+#: crates/app/src/browser/youtube_chapters.rs
+msgid "Saved {}.{}"
+msgstr "Se guardó {}.{}"
+
+#: crates/app/src/browser/youtube_chapters.rs
+msgid "Couldn't save the YouTube chapters: {}"
+msgstr "No se pudieron guardar los capítulos de YouTube: {}"
+
+#: crates/app/src/browser/youtube_chapters.rs
+msgid "Pick a set in History or Mixed Sets first."
+msgstr "Primero elige un set en Historial o Mixed Sets."
+
+#: crates/app/src/browser/youtube_chapters.rs
+msgid "No YouTube chapters: this set has no play times."
+msgstr "Sin capítulos de YouTube: este set no tiene horas de reproducción."
+
+#: crates/app/src/browser/youtube_chapters.rs
+msgid "Choose where to save the YouTube chapters of \"{}\""
+msgstr "Elige dónde guardar los capítulos de YouTube de \"{}\""
+
+#: crates/app/src/browser/youtube_chapters.rs
+msgid "No YouTube chapters: this recording has no tracklist."
+msgstr "Sin capítulos de YouTube: esta grabación no tiene tracklist."
+
+#: crates/app/src/browser/youtube_chapters.rs
+msgid "Couldn't read the recording's tracklist: {}"
+msgstr "No se pudo leer el tracklist de la grabación: {}"
+
 #: crates/app/src/browser.rs
 msgid "All Tracks"
 msgstr "Todas las pistas"
-
-#: crates/app/src/browser.rs
-msgid "Playlists"
-msgstr "Playlists"
 
 #: crates/app/src/browser.rs
 msgid "Imported"
@@ -5997,18 +7448,6 @@ msgstr "Mis listas"
 #: crates/app/src/browser.rs
 msgid "Intake"
 msgstr "Ingreso"
-
-#: crates/app/src/browser.rs
-msgid "Inbox"
-msgstr "Inbox"
-
-#: crates/app/src/browser.rs
-msgid "In Prep"
-msgstr "En preparación"
-
-#: crates/app/src/browser.rs
-msgid "Play Ready"
-msgstr "Listas para tocar"
 
 #: crates/app/src/browser.rs
 msgid "All other stores"
@@ -6067,10 +7506,6 @@ msgid "Re-encoded"
 msgstr "Recodificadas"
 
 #: crates/app/src/browser.rs
-msgid "No cover"
-msgstr "Sin portada"
-
-#: crates/app/src/browser.rs
 msgid "Unrated"
 msgstr "Sin valorar"
 
@@ -6081,10 +7516,6 @@ msgstr "Archivos faltantes"
 #: crates/app/src/browser.rs
 msgid "Long tracks"
 msgstr "Pistas largas"
-
-#: crates/app/src/browser.rs
-msgid "Junk in names"
-msgstr "Basura en los nombres"
 
 #: crates/app/src/browser.rs
 msgid "Album tags differ"
@@ -8469,7 +9900,7 @@ msgstr "Iguala la tonalidad"
 
 #: crates/app/src/tutorials.rs
 msgid "Click the Key chip. Now only tracks in a key that mixes with deck A are left, ready to go next."
-msgstr "Haz clic en Key. Ahora solo quedan las pistas en una tonalidad que mezcla con el deck A, listas para seguir."
+msgstr "Haz clic en Tono. Ahora solo quedan las pistas en una tonalidad que mezcla con el deck A, listas para seguir."
 
 #: crates/app/src/tutorials.rs
 msgid "Filter by a field"
@@ -8477,7 +9908,7 @@ msgstr "Filtra por un campo"
 
 #: crates/app/src/tutorials.rs
 msgid "Click a chip such as Genre and tick what to keep. + puts another field on the bar."
-msgstr "Haz clic en un filtro como Genre y marca lo que quieres dejar. + pone otro campo en la barra."
+msgstr "Haz clic en un filtro como Género y marca lo que quieres dejar. + pone otro campo en la barra."
 
 #: crates/app/src/tutorials.rs
 msgid "Keep it as a smart playlist"
