@@ -922,13 +922,14 @@ impl Column {
         }
     }
 
-    /// Whether it is played live (Monitor In, or armed on Auto): it then
-    /// skips its wait, as playing through someone else's lookahead is
-    /// worse than being early against it.
-    fn live(&self) -> bool {
+    /// Whether it is played live (Monitor In, or armed on Auto while it
+    /// plays no clip, as [`Engine::listen`] has it): it then skips its
+    /// wait, as playing through someone else's lookahead is worse than
+    /// being early against it. `rolling` is whether the transport runs.
+    fn live(&self, rolling: bool) -> bool {
         match self.routing.monitor {
             Monitoring::In => true,
-            Monitoring::Auto => self.routing.armed,
+            Monitoring::Auto => self.routing.armed && !(rolling && self.playing.is_some()),
             Monitoring::Off => false,
         }
     }
@@ -1979,8 +1980,14 @@ impl Engine {
             }
         }
         // Every track is heard as late as the one with the most latency.
+        // Each track's latency is read once a block, so a plug-in that
+        // changes it meanwhile can't set a track against the largest.
+        let mut latencies = [0u32; MAX_TRACKS];
+        for (l, c) in latencies.iter_mut().zip(&self.columns) {
+            *l = c.latency() as u32;
+        }
         let largest = if self.compensate {
-            self.columns.iter().map(|c| c.latency()).max().unwrap_or(0)
+            latencies.iter().copied().max().unwrap_or(0) as usize
         } else {
             0
         };
@@ -2157,14 +2164,16 @@ impl Engine {
             self.listen(t, frames);
             self.run_plugins(t, frames, transport, deadline);
             self.fade_for_edit(t, frames);
-            {
+            let own = latencies.get(t).copied().unwrap_or(0);
+            if let Some(l) = self.monitor.latency.get(t) {
+                l.store(own, Ordering::Relaxed);
+            }
+            if self.compensate {
                 let c = &mut self.columns[t];
-                let own = c.latency();
-                self.monitor.latency[t].store(own as u32, Ordering::Relaxed);
-                let wait = if c.live() {
+                let wait = if c.live(self.playing) {
                     0
                 } else {
-                    largest.saturating_sub(own)
+                    largest.saturating_sub(own as usize)
                 };
                 c.align.process(&mut self.scratch[..frames], wait);
             }
@@ -2292,7 +2301,15 @@ impl Engine {
                 self.monitor.return_peaks[bus].fetch_max(peak.to_bits(), Ordering::Relaxed);
             }
         }
-        {
+        if !self.compensate {
+            if self.metronome && self.playing && end > start {
+                self.metronome_clicks(start, beats_per_frame, out);
+            } else {
+                for o in out.iter_mut() {
+                    self.click.add(o);
+                }
+            }
+        } else {
             // The tracks are done with the scratch buffer.
             let mut scratch = std::mem::take(&mut self.scratch);
             let click = &mut scratch[..frames];
@@ -4648,10 +4665,21 @@ mod tests {
             crate::devices::Settings::Limiter(Default::default()),
         )];
         set[0].io.monitor = Monitoring::In;
-        let (mut s, _r) = Studio::new(&set, RATE, 120.0);
+        // Armed on Auto, it is live only while it plays no clip.
+        set[3].io.monitor = Monitoring::Auto;
+        set[3].io.armed = true;
+        set[3].slots = set[0].slots.clone();
+        let (mut s, mut r) = Studio::new(&set, RATE, 120.0);
         s.engine.compensate = true;
         run(&mut s, 4);
         assert!(s.engine.monitor.compensated() > 0);
+        assert_eq!(s.engine.columns[3].align.delay(), 0);
+        r.commands.push(Command::Launch { track: 3, scene: 0 }).ok();
+        run(&mut s, 800);
+        assert_eq!(
+            s.engine.columns[3].align.delay(),
+            s.engine.monitor.compensated()
+        );
         assert_eq!(s.engine.columns[0].align.delay(), 0);
         assert_eq!(
             s.engine.columns[2].align.delay(),

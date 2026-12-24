@@ -140,6 +140,10 @@ impl Connection {
     /// The plug-in's latency now, in frames (see [`Helper::latency`]).
     /// Wait-free, for the audio thread.
     pub fn latency(&self) -> u32 {
+        // A helper that is gone plays its track dry: no latency.
+        if self.gone {
+            return 0;
+        }
         self.shm.header().latency.load(Ordering::Acquire)
     }
 }
