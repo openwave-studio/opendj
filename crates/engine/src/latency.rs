@@ -23,8 +23,11 @@ const PLAUSIBLE: Duration = Duration::from_secs(1);
 /// No report yet.
 const NONE: u32 = u32::MAX;
 
-/// One stream's reported latency. Writing is wait-free, for the audio
-/// callback; reading is for any other thread.
+/// One stream's reported latency: a new one for each stream opened, since
+/// reports from a stream that stopped stay. Writing is wait-free, for the
+/// audio callback; reading allocates nothing. Some drivers report a
+/// stand-in (PipeWire one quantum when it has no figure), which reads as
+/// a real one here.
 pub struct ReportedLatency {
     /// In microseconds, [`NONE`] where nothing was reported yet.
     reports: [AtomicU32; KEPT],
@@ -65,24 +68,27 @@ impl ReportedLatency {
     /// between full periods don't count, and a lone long report after a
     /// late wake doesn't either.
     pub fn steady(&self) -> Option<Duration> {
-        let mut all: Vec<u32> = self
-            .reports
-            .iter()
-            .map(|r| r.load(Relaxed))
-            .filter(|&r| r != NONE)
-            .collect();
-        if all.is_empty() {
+        // On the stack: callable from an audio thread too.
+        let mut all = [NONE; KEPT];
+        let mut n = 0;
+        for r in &self.reports {
+            let r = r.load(Relaxed);
+            if r != NONE {
+                all[n] = r;
+                n += 1;
+            }
+        }
+        if n == 0 {
             return None;
         }
+        let all = &mut all[..n];
         all.sort_unstable();
         // The largest that isn't a lone outlier: the 90th percentile.
-        let high = all[(all.len() * 9 / 10).min(all.len() - 1)];
-        let full: Vec<u32> = all
-            .iter()
-            .copied()
-            .filter(|&r| r >= high / 2 && r <= high)
-            .collect();
-        micros(full[full.len() / 2])
+        let high = all[(n * 9 / 10).min(n - 1)];
+        // Sorted, so the full-period reports are one run.
+        let from = all.partition_point(|&r| r < high / 2);
+        let to = all.partition_point(|&r| r <= high);
+        micros(all[from + (to - from) / 2])
     }
 
     /// [`ReportedLatency::steady`] in frames at `rate`.
@@ -117,21 +123,31 @@ pub fn sweep(frames: usize, rate: f64) -> Vec<f32> {
 /// How many frames `recorded` lies behind `played`, looking up to
 /// `furthest` frames back, and how alike the two are there (0 to 1).
 /// None when the recording holds nothing like what was played (no cable,
-/// or the input is off).
+/// or the input is off). Takes seconds for a second of `furthest`: not
+/// for a UI or audio thread.
 pub fn lag(played: &[f32], recorded: &[f32], furthest: usize) -> Option<(usize, f32)> {
-    let energy: f32 = played.iter().map(|s| s * s).sum();
-    if energy <= 0.0 || recorded.len() < played.len() {
+    let n = played.len();
+    let energy: f64 = played.iter().map(|&s| s as f64 * s as f64).sum();
+    if energy <= 0.0 || recorded.len() < n {
         return None;
     }
-    let furthest = furthest.min(recorded.len() - played.len());
+    // A steady offset on the input would count as sound.
+    let mean = recorded.iter().map(|&s| s as f64).sum::<f64>() / recorded.len() as f64;
+    let recorded: Vec<f32> = recorded.iter().map(|&s| (s as f64 - mean) as f32).collect();
+    let furthest = furthest.min(recorded.len() - n);
+    // The window's energy, kept as it slides.
+    let mut got_energy: f64 = recorded[..n].iter().map(|&s| s as f64 * s as f64).sum();
     let mut best = (0usize, 0.0f32);
     for lag in 0..=furthest {
-        let got = &recorded[lag..lag + played.len()];
+        let got = &recorded[lag..lag + n];
         let dot: f32 = played.iter().zip(got).map(|(a, b)| a * b).sum();
-        let got_energy: f32 = got.iter().map(|s| s * s).sum();
-        let alike = dot.abs() / (energy * got_energy).sqrt().max(1e-12);
+        let alike = (dot.abs() as f64 / (energy * got_energy).sqrt().max(1e-12)) as f32;
         if alike > best.1 {
             best = (lag, alike);
+        }
+        if lag < furthest {
+            let (gone, new) = (recorded[lag] as f64, recorded[lag + n] as f64);
+            got_energy = (got_energy - gone * gone + new * new).max(0.0);
         }
     }
     (best.1 >= 0.5).then_some(best)
@@ -211,7 +227,7 @@ mod tests {
                 recorded[delay + i] = -0.3 * s;
             }
             for (i, r) in recorded.iter_mut().enumerate() {
-                *r += 0.002 * (i as f32 * 0.0065).sin();
+                *r += 0.002 * (i as f32 * 0.0065).sin() + 0.05;
             }
             let (found, alike) = lag(&played, &recorded, 8_000).unwrap();
             assert_eq!(found, delay);

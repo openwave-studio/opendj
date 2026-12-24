@@ -144,6 +144,7 @@ fn measure(args: &[String]) -> Result<String, String> {
         played: played.clone(),
         gap,
         period,
+        total,
         channel: options.out_channel,
         queue: queue_out,
         heard: heard_in,
@@ -344,6 +345,8 @@ struct Playing {
     played: Arc<[f32]>,
     gap: usize,
     period: usize,
+    /// Silence from here on.
+    total: usize,
     channel: usize,
     queue: rtrb::Consumer<f32>,
     heard: rtrb::Producer<f32>,
@@ -383,14 +386,17 @@ where
                     p.seen.out.report(late);
                 }
                 let frames = data.len() / channels;
-                let waiting = p.queue.slots();
-                p.seen.waiting.fetch_add(waiting as u64, Relaxed);
-                p.seen.reads.fetch_add(1, Relaxed);
-                let extra = waiting.saturating_sub(frames * 4);
+                let extra = p.queue.slots().saturating_sub(frames * 4);
                 if extra > 0 {
                     if let Ok(c) = p.queue.read_chunk(extra) {
                         c.commit_all();
                     }
+                }
+                // Counted once the streams have settled, as the sweeps are.
+                let counted = at >= p.gap;
+                if counted {
+                    p.seen.waiting.fetch_add(p.queue.slots() as u64, Relaxed);
+                    p.seen.reads.fetch_add(1, Relaxed);
                     p.seen.dropped.fetch_add(extra as u64, Relaxed);
                 }
                 for (f, frame) in data.chunks_mut(channels).enumerate() {
@@ -398,6 +404,7 @@ where
                     // Where in the sweep this frame is, if in one.
                     let s = n
                         .checked_sub(p.gap)
+                        .filter(|_| n < p.total)
                         .map(|n| n % p.period)
                         .and_then(|i| p.played.get(i))
                         .copied()
@@ -406,7 +413,9 @@ where
                         *d = T::from_sample(if c == p.channel { s } else { 0.0 });
                     }
                     let got = p.queue.pop().unwrap_or_else(|_| {
-                        p.seen.short.fetch_add(1, Relaxed);
+                        if counted {
+                            p.seen.short.fetch_add(1, Relaxed);
+                        }
                         0.0
                     });
                     // Full once every sweep is in: the rest isn't needed.
