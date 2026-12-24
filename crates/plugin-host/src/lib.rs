@@ -36,6 +36,7 @@ pub mod pd_display;
 pub mod pd_patch;
 pub mod policy;
 pub mod presets;
+pub mod scan_list;
 pub mod serve;
 pub mod shm;
 pub mod views;

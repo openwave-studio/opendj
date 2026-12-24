@@ -21,7 +21,7 @@ pub fn load() -> Vec<DeviceInfo> {
 /// The devices a scan list holds (Pure Data patches aren't in it).
 pub fn from_json(v: &Value) -> Vec<DeviceInfo> {
     // The list is read in one place, shared with `opendj plugins check`.
-    opendj_plugin_host::check::targets(v)
+    opendj_plugin_host::scan_list::targets(v)
         .into_iter()
         .filter_map(|t| {
             let format = match t.plugin {

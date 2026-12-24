@@ -754,6 +754,16 @@ impl Connection {
         self.collect_until(&mut output, Instant::now() + deadline)
     }
 
+    /// Waits again for a block [`Connection::collect`] gave up on as
+    /// [`Outcome::Late`]. For offline use (the plug-in check), where a
+    /// slow block is waited for rather than played dry.
+    pub fn collect_late(&mut self, output: [&mut [f32]; CHANNELS], deadline: Duration) -> Outcome {
+        if self.pending {
+            self.awaiting = true;
+        }
+        self.collect(output, deadline)
+    }
+
     fn collect_until(&mut self, output: &mut [&mut [f32]; CHANNELS], end: Instant) -> Outcome {
         self.midi_out.clear();
         if self.gone {

@@ -7,7 +7,8 @@ use std::path::PathBuf;
 
 use opendj_plugin_host::check::{self, Row};
 
-const HELP: &str = "opendj plugins check [--only <text>] [--out <folder>] [--json]
+const HELP: &str =
+    "opendj plugins check [--only <text>] [--out <folder>] [--timeout <seconds>] [--json]
 
 Runs every plug-in in openDJ's scan list (Settings › Plugins) through four
 steps, each plug-in in helpers of its own: load it, play two seconds through
@@ -18,8 +19,10 @@ No plug-in window is opened and none of your settings or sets change.
   --only <text>   only plug-ins with this in their name, maker or format
   --out <folder>  where results.md and results.json go (default: the
                   current folder)
+  --timeout <s>   how long one plug-in may take to play (default 60)
   --json          print the results as JSON instead of the table
 
+Run it while openDJ isn't playing: the helpers work at audio priority.
 The exit code is 1 when a plug-in had a problem.";
 
 /// Runs `opendj plugins …`; returns the process exit code.
@@ -37,12 +40,20 @@ pub fn run(args: &[String]) -> i32 {
     let mut only = None;
     let mut folder = PathBuf::from(".");
     let mut json = false;
+    let mut limit = check::TIMEOUT;
     let mut rest = args[1..].iter();
     while let Some(arg) = rest.next() {
         match arg.as_str() {
             "--only" => only = rest.next().map(|s| s.to_lowercase()),
             "--out" => folder = rest.next().map(PathBuf::from).unwrap_or(folder),
             "--json" => json = true,
+            "--timeout" => match rest.next().and_then(|s| s.parse::<u64>().ok()) {
+                Some(seconds) if seconds > 0 => limit = std::time::Duration::from_secs(seconds),
+                _ => {
+                    let _ = writeln!(err, "--timeout takes a number of seconds");
+                    return 2;
+                }
+            },
             other => {
                 let _ = writeln!(err, "unknown option {other}\n\n{HELP}");
                 return 2;
@@ -89,7 +100,7 @@ pub fn run(args: &[String]) -> i32 {
             target.format
         );
         let _ = err.flush();
-        let row = check::check(&helper, target);
+        let row = check::check(&helper, target, limit);
         let _ = writeln!(err, "{}", if row.ok() { "ok" } else { "PROBLEM" });
         rows.push(row);
     }
@@ -118,6 +129,5 @@ fn scan_list() -> Option<serde_json::Value> {
         Some(d) => PathBuf::from(d),
         None => opendj_engine::paths::config_base()?.join(opendj_engine::paths::app_folder_name()),
     };
-    let bytes = std::fs::read(dir.join("audio-plugins.json")).ok()?;
-    serde_json::from_slice(&bytes).ok()
+    opendj_plugin_host::scan_list::read(&dir)
 }

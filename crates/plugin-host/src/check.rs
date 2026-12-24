@@ -7,12 +7,13 @@
 //! window is opened, and nothing of the user's is written.
 
 use std::fmt::Write as _;
-use std::path::{Path, PathBuf};
-use std::time::Duration;
+use std::path::Path;
+use std::time::{Duration, Instant};
 
 use serde_json::{json, Value};
 
-use crate::{spawn, Connection, Helper, Midi, Options, Outcome, Plugin, Transport};
+pub use crate::scan_list::{targets, Target};
+use crate::{spawn, Connection, Helper, Midi, Options, Outcome, Status, Transport};
 
 const RATE: u32 = 48_000;
 const FRAMES: usize = 256;
@@ -23,73 +24,21 @@ const LEAD: usize = RATE as usize / 10;
 const SOUND: usize = 2 * RATE as usize;
 /// What rings on after it.
 const TAIL: usize = RATE as usize;
-/// How long one block may take. Offline, so generous: a first block can
-/// load samples.
-const BLOCK: Duration = Duration::from_secs(5);
-/// Blocks that may come late before the plug-in counts as hung.
-const LATE_LIMIT: u32 = 3;
+/// How long the check waits at a time before it looks whether the helper
+/// is still there.
+const SLICE: Duration = Duration::from_millis(250);
+/// How long one plug-in's playing may take in all, unless the caller
+/// says otherwise.
+pub const TIMEOUT: Duration = Duration::from_secs(60);
 /// Louder than this (+24 dBFS) is a fault, not a sound.
 const TOO_LOUD: f32 = 15.85;
 /// Quieter than this (-90 dBFS) is silence.
 const SILENT: f32 = 3.2e-5;
 /// How far apart two renders may be and still count as the same.
 const SAME: f32 = 1e-4;
-/// How far the output is looked for behind the input.
+/// How far the output is looked for behind the input, at least (further
+/// for a plug-in that reports more).
 const MAX_LAG: usize = 8_192;
-
-/// One plug-in of the scan list.
-#[derive(Clone, Debug, PartialEq)]
-pub struct Target {
-    pub name: String,
-    pub vendor: String,
-    /// "CLAP", "VST3" or "AU".
-    pub format: &'static str,
-    pub plugin: Plugin,
-    pub instrument: bool,
-}
-
-/// The plug-ins a scan list (`audio-plugins.json`) holds, by name. Pure
-/// Data patches aren't in it.
-pub fn targets(list: &Value) -> Vec<Target> {
-    let mut out = Vec::new();
-    let rows = |v: &Value| v.as_array().cloned().unwrap_or_default();
-    let target = |d: &Value, format: &'static str, plugin: Plugin| {
-        let s = |k: &str| d[k].as_str().unwrap_or_default().to_string();
-        Target {
-            name: s("name"),
-            vendor: s("vendor"),
-            format,
-            plugin,
-            instrument: d["features"]
-                .as_array()
-                .is_some_and(|a| a.iter().any(|f| f.as_str() == Some("instrument"))),
-        }
-    };
-    for f in rows(&list["files"]) {
-        let Some(file) = f["path"].as_str().map(PathBuf::from) else {
-            continue;
-        };
-        let vst3 = crate::client::is_vst3(&file);
-        for d in rows(&f["found"]) {
-            let Some(id) = d["id"].as_str().map(String::from) else {
-                continue;
-            };
-            let file = file.clone();
-            out.push(if vst3 {
-                target(&d, "VST3", Plugin::Vst3 { file, id })
-            } else {
-                target(&d, "CLAP", Plugin::Clap { file, id })
-            });
-        }
-    }
-    for d in rows(&list["audio_units"]) {
-        if let Some(id) = d["id"].as_str() {
-            out.push(target(&d, "AU", Plugin::Au { id: id.into() }));
-        }
-    }
-    out.sort_by_key(|t| (t.name.to_lowercase(), t.format));
-    out
-}
 
 /// How a step ended.
 #[derive(Clone, Debug, PartialEq)]
@@ -162,21 +111,23 @@ fn noise() -> Vec<f32> {
 }
 
 enum Played {
-    Sound(Vec<f32>),
+    /// Left and right.
+    Sound(Vec<f32>, Vec<f32>),
     TimedOut,
     Crashed,
 }
 
-/// Plays the test through the plug-in; the left channel comes back.
-fn play(conn: &mut Connection, instrument: bool) -> Played {
+/// Plays the test through the plug-in, within `limit` in all. A slow
+/// block is waited for, so the sound has no holes and no note is lost.
+fn play(conn: &mut Connection, helper: &mut Helper, instrument: bool, limit: Duration) -> Played {
     let input = if instrument {
         vec![0.0; LEAD + SOUND + TAIL]
     } else {
         noise()
     };
-    let mut out = vec![0.0f32; input.len()];
-    let mut right = vec![0.0f32; FRAMES];
-    let mut late = 0;
+    let end = Instant::now() + limit;
+    let mut left = vec![0.0f32; input.len()];
+    let mut right = vec![0.0f32; input.len()];
     let mut at = 0;
     while at < input.len() {
         let n = FRAMES.min(input.len() - at);
@@ -199,28 +150,31 @@ fn play(conn: &mut Connection, instrument: bool) -> Played {
             beat: at as f64 / RATE as f64 * 2.0,
             playing: true,
         };
-        let outcome = conn.process_events(
-            [block, block],
-            [&mut out[at..at + n], &mut right[..n]],
-            transport,
-            &events,
-            BLOCK,
-        );
-        match outcome {
-            Outcome::Wet => late = 0,
-            Outcome::Gone => return Played::Crashed,
-            Outcome::Late | Outcome::Busy => {
-                late += 1;
-                if late >= LATE_LIMIT {
-                    return Played::TimedOut;
+        if conn.send([block, block], transport, &events).is_err() {
+            return Played::Crashed;
+        }
+        let mut outcome = conn.collect([&mut left[at..at + n], &mut right[at..at + n]], SLICE);
+        loop {
+            match outcome {
+                Outcome::Wet => break,
+                Outcome::Gone => return Played::Crashed,
+                Outcome::Late | Outcome::Busy => {
+                    // A plug-in that crashes inside a block only shows as
+                    // a block that never comes back.
+                    if helper.status() != Status::Running {
+                        return Played::Crashed;
+                    }
+                    if Instant::now() >= end {
+                        return Played::TimedOut;
+                    }
+                    outcome =
+                        conn.collect_late([&mut left[at..at + n], &mut right[at..at + n]], SLICE);
                 }
-                // A late block came back dry: not the plug-in's sound.
-                out[at..at + n].fill(0.0);
             }
         }
         at += n;
     }
-    Played::Sound(out)
+    Played::Sound(left, right)
 }
 
 fn peak(sound: &[f32]) -> f32 {
@@ -229,11 +183,11 @@ fn peak(sound: &[f32]) -> f32 {
 
 /// Judges a render: broken numbers, a fault's loudness, or an instrument
 /// that makes no sound.
-fn judge(sound: &[f32], instrument: bool) -> Step {
-    if sound.iter().any(|s| !s.is_finite()) {
+fn judge(left: &[f32], right: &[f32], instrument: bool) -> Step {
+    if left.iter().chain(right).any(|s| !s.is_finite()) {
         return Step::Fail("not-a-number in its output".into());
     }
-    let peak = peak(sound);
+    let peak = peak(left).max(peak(right));
     if peak > TOO_LOUD {
         return Step::Fail(format!("output over +24 dBFS (peak {peak:.1})"));
     }
@@ -249,12 +203,13 @@ fn judge(sound: &[f32], instrument: bool) -> Step {
 
 /// Frames `output` lies behind the noise that went in, when it still
 /// resembles it.
-fn lag(output: &[f32]) -> Option<usize> {
+fn lag(output: &[f32], reported: usize) -> Option<usize> {
     let input = noise();
+    let furthest = MAX_LAG.max(reported + 1024).min(SOUND / 2);
     let window = &input[LEAD..LEAD + RATE as usize / 4];
     let energy: f32 = window.iter().map(|s| s * s).sum();
     let mut best = (0usize, 0.0f32);
-    for lag in 0..MAX_LAG {
+    for lag in 0..furthest {
         let out = &output[LEAD + lag..LEAD + lag + window.len()];
         let dot: f32 = window.iter().zip(out).map(|(a, b)| a * b).sum();
         let out_energy: f32 = out.iter().map(|s| s * s).sum();
@@ -293,8 +248,8 @@ fn load_failure(e: &std::io::Error) -> Step {
 }
 
 /// Runs one plug-in through the steps, with `helper` (the
-/// `opendj-plugin-host` binary).
-pub fn check(helper: &Path, target: &Target) -> Row {
+/// `opendj-plugin-host` binary). Each of its two plays may take `limit`.
+pub fn check(helper: &Path, target: &Target, limit: Duration) -> Row {
     let mut row = Row {
         target: target.clone(),
         load: Step::Skipped,
@@ -317,8 +272,8 @@ pub fn check(helper: &Path, target: &Target) -> Row {
     row.params = first.info().all.len().max(first.info().params.len());
     row.latency = first.info().latency;
     // Play.
-    let sound = match play(&mut conn, target.instrument) {
-        Played::Sound(sound) => sound,
+    let (sound, sound_right) = match play(&mut conn, &mut first, target.instrument, limit) {
+        Played::Sound(left, right) => (left, right),
         Played::TimedOut => {
             row.play = Step::TimedOut;
             row.log = last_lines(&first);
@@ -331,9 +286,9 @@ pub fn check(helper: &Path, target: &Target) -> Row {
             return row;
         }
     };
-    row.play = judge(&sound, target.instrument);
+    row.play = judge(&sound, &sound_right, target.instrument);
     if !target.instrument {
-        row.measured = lag(&sound);
+        row.measured = lag(&sound, row.latency as usize);
     }
     if !row.play.ok() {
         row.log = last_lines(&first);
@@ -362,16 +317,18 @@ pub fn check(helper: &Path, target: &Target) -> Row {
             return row;
         }
     };
-    row.reload = match play(&mut conn, target.instrument) {
+    row.reload = match play(&mut conn, &mut second, target.instrument, limit) {
         Played::TimedOut => Step::TimedOut,
         Played::Crashed => Step::Crashed,
-        Played::Sound(again) => match judge(&again, target.instrument) {
+        Played::Sound(again, again_right) => match judge(&again, &again_right, target.instrument) {
             Step::Pass | Step::Note(_) => {
                 let apart = sound
                     .iter()
-                    .zip(&again)
+                    .chain(&sound_right)
+                    .zip(again.iter().chain(&again_right))
                     .fold(0.0f32, |m, (a, b)| m.max((a - b).abs()));
-                if peak(&sound) >= SILENT && peak(&again) < SILENT {
+                let loud = |l: &[f32], r: &[f32]| peak(l).max(peak(r)) >= SILENT;
+                if loud(&sound, &sound_right) && !loud(&again, &again_right) {
                     Step::Fail("silent after loading its saved sound".into())
                 } else if apart > SAME {
                     // Free-running modulation and noise differ between
@@ -458,47 +415,32 @@ mod tests {
     use super::*;
 
     #[test]
-    fn the_scan_list_gives_each_format() {
-        let list = json!({
-            "files": [
-                {"path": "/p/Synth.clap", "found": [
-                    {"id": "com.x.synth", "name": "Synth", "vendor": "X", "features": ["instrument"]}
-                ]},
-                {"path": "/p/Verb.vst3", "found": [
-                    {"id": "ABCDEF", "name": "Verb", "vendor": "Y", "features": ["audio-effect"]}
-                ]},
-                {"path": "/p/Broken.clap", "found": [], "error": "crashed"}
-            ],
-            "audio_units": [{"id": "aufx:dely:appl", "name": "AUDelay", "vendor": "Apple"}]
-        });
-        let found = targets(&list);
-        assert_eq!(
-            found
-                .iter()
-                .map(|t| (t.name.as_str(), t.format))
-                .collect::<Vec<_>>(),
-            [("AUDelay", "AU"), ("Synth", "CLAP"), ("Verb", "VST3")]
-        );
-        assert!(found[1].instrument && !found[2].instrument);
-    }
-
-    #[test]
     fn a_delayed_copy_is_measured_and_a_stranger_is_not() {
         let input = noise();
         let mut late = vec![0.0; input.len()];
         late[64..].copy_from_slice(&input[..input.len() - 64]);
-        assert_eq!(lag(&late), Some(64));
-        assert_eq!(lag(&input), Some(0));
-        assert_eq!(lag(&vec![0.0; input.len()]), None);
+        assert_eq!(lag(&late, 0), Some(64));
+        assert_eq!(lag(&input, 0), Some(0));
+        assert_eq!(lag(&vec![0.0; input.len()], 0), None);
+        // Further than usual is found when the plug-in reports it.
+        let mut far = vec![0.0; input.len()];
+        far[12_000..].copy_from_slice(&input[..input.len() - 12_000]);
+        assert_eq!(lag(&far, 0), None);
+        assert_eq!(lag(&far, 12_000), Some(12_000));
     }
 
     #[test]
     fn renders_are_judged() {
-        assert_eq!(judge(&noise(), false), Step::Pass);
-        assert!(matches!(judge(&[0.0; 64], true), Step::Fail(_)));
-        assert!(matches!(judge(&[0.0; 64], false), Step::Note(_)));
-        assert!(matches!(judge(&[0.1, f32::NAN], false), Step::Fail(_)));
-        assert!(matches!(judge(&[20.0], false), Step::Fail(_)));
+        let quiet = [0.0; 64];
+        assert_eq!(judge(&noise(), &noise(), false), Step::Pass);
+        assert!(matches!(judge(&quiet, &quiet, true), Step::Fail(_)));
+        assert!(matches!(judge(&quiet, &quiet, false), Step::Note(_)));
+        // A fault on the right channel alone counts.
+        assert!(matches!(
+            judge(&quiet, &[0.1, f32::NAN], false),
+            Step::Fail(_)
+        ));
+        assert!(matches!(judge(&quiet, &[20.0], false), Step::Fail(_)));
     }
 
     #[test]
@@ -507,7 +449,7 @@ mod tests {
             name: "Bad | Verb".into(),
             vendor: "Y".into(),
             format: "VST3",
-            plugin: Plugin::Test("gain".into()),
+            plugin: crate::Plugin::Test("gain".into()),
             instrument: false,
         };
         let rows = [Row {

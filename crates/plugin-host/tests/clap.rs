@@ -294,7 +294,7 @@ fn the_plugin_check_passes_the_test_gain() {
         },
         instrument: false,
     };
-    let row = check(&helper(), &target);
+    let row = check(&helper(), &target, opendj_plugin_host::check::TIMEOUT);
     assert_eq!(
         row.load,
         Step::Pass,
@@ -331,7 +331,7 @@ fn the_plugin_check_reports_a_plugin_that_wont_load() {
         },
         instrument: false,
     };
-    let row = check(&helper(), &target);
+    let row = check(&helper(), &target, opendj_plugin_host::check::TIMEOUT);
     assert!(!row.load.ok(), "{:?}", row.load);
     assert_eq!(row.play, Step::Skipped);
     assert!(!row.ok());
