@@ -1,5 +1,6 @@
 // The deck's pads: hot cues, stems, key, slicer and the other pad pages,
 // their side column and settings, and the loop controls.
+import { ButtonFaces, FaceArt } from "frames.slint";
 import { SamplerPanel } from "sampler.slint";
 import { FieldInput } from "line_edit.slint";
 import { Theme } from "theme.slint";
@@ -64,9 +65,12 @@ component PadFace inherits Rectangle {
         : lit ? Theme.pad-fill-lit
         : empty || off ? Theme.pad-fill-empty
         : hover ? Theme.pad-fill-hover : Theme.pad-fill;
+    // A skin's pad face (not on a pad bar, which shows the cue's colour).
+    property <bool> skinned: !solid && ButtonFaces.pad.plain.art.width > 0;
     // Flush: lit from above like the knobs (a pressed pad sits flat).
-    background: flush && !solid && !(pressed && !empty && !off) ? @linear-gradient(180deg, fill.brighter(0.2 * Theme.depth) 0%, fill.darker(0.08 * Theme.depth) 100%) : fill;
-    if flush && !solid && !(pressed && !empty && !off): Rectangle { y: 0px; height: 1px; background: Theme.key-hi; }
+    background: skinned ? transparent : flush && !solid && !(pressed && !empty && !off) ? @linear-gradient(180deg, fill.brighter(0.2 * Theme.depth) 0%, fill.darker(0.08 * Theme.depth) 100%) : fill;
+    if skinned: FaceArt { width: parent.width; height: parent.height; face: ButtonFaces.pad; on: root.lit; hover: root.hover && !root.empty && !root.off; pressed: root.pressed && !root.empty && !root.off; opacity: root.off ? 0.5 : 1; }
+    if flush && !solid && !skinned && !(pressed && !empty && !off): Rectangle { y: 0px; height: 1px; background: Theme.key-hi; }
     property <length> margin: root.narrow ? 7px : 10px;
     // The name and the line, 24 px together, centred.
     Text {

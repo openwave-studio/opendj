@@ -3,6 +3,7 @@
 // are listed down the left with icons, as in Mixxx; the search
 // box above them finds an option on any page. Changes apply and are saved at
 // once: there is no OK or Apply.
+import { Frames, NineSlice } from "frames.slint";
 import { Theme, CloseIcon } from "theme.slint";
 import { FieldInput } from "line_edit.slint";
 import { InfoButton } from "info_button.slint";
@@ -990,7 +991,20 @@ export component PrefRow inherits Rectangle {
     property <bool> carded: !searching && !bright && item.card >= 4 && item.card < 8;
     property <bool> card-first: carded && mod(item.card, 2) == 1;
     property <bool> card-last: carded && mod(floor(item.card / 2), 2) == 1;
-    background: carded ? Theme.card : transparent;
+    // A skin's card frame, shared by the card's rows: each row shows its
+    // part (the top edge on the first, the bottom on the last).
+    property <bool> framed: carded && Frames.card.art.width > 0;
+    background: framed ? transparent : carded ? Theme.card : transparent;
+    if framed: Rectangle {
+        clip: true;
+        property <length> spare: 400px;
+        NineSlice {
+            frame: Frames.card;
+            y: card-first ? 0px : -parent.spare;
+            width: parent.width;
+            height: parent.height + (card-first ? 0px : parent.spare) + (card-last ? 0px : parent.spare);
+        }
+    }
     border-top-left-radius: card-first ? Theme.corner(10px) : 0px;
     border-top-right-radius: card-first ? Theme.corner(10px) : 0px;
     border-bottom-left-radius: card-last ? Theme.corner(10px) : 0px;

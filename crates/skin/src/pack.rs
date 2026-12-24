@@ -47,6 +47,12 @@ pub struct Skin {
     /// Its control faces, by [`FACES`] name (`knob`, `fader-cap` …); only
     /// the ones that passed the SVG checks.
     pub faces: Vec<(String, Vec<u8>)>,
+    /// Its panel frames from `frames/` (add-skin-shapes 3.1), by
+    /// [`crate::FRAMES`] name; only the ones that passed the checks.
+    pub frames: Vec<crate::Art>,
+    /// Its button faces from `buttons/` (add-skin-shapes 3.2): `button`,
+    /// `button-on` …; only the ones that passed the checks.
+    pub buttons: Vec<crate::Art>,
     /// Its font files from `fonts/` (path inside the skin, bytes), when
     /// their licence allows sharing them.
     pub fonts: Vec<(String, Vec<u8>)>,
@@ -127,6 +133,12 @@ impl Skin {
         if !self.faces.is_empty() {
             out.push("Knob faces".into());
         }
+        if !self.frames.is_empty() {
+            out.push("Frames".into());
+        }
+        if !self.buttons.is_empty() {
+            out.push("Button faces".into());
+        }
         if self.background.is_some() {
             out.push("Background".into());
         }
@@ -171,7 +183,7 @@ const BUNDLED: [&[(&str, &[u8])]; 6] = [
     sample!("nocturne": "skin.toml", "schemes/daybreak.toml", "schemes/high-contrast.toml", "schemes/nocturne.toml"),
     sample!("mono": "skin.toml", "schemes/mono-contrast.toml", "schemes/mono-light.toml", "schemes/mono.toml"),
     sample!("ink": "skin.toml", "schemes/ink.toml"),
-    sample!("circuit": "skin.toml", "fonts/OFL.txt", "fonts/ShareTechMono-Regular.ttf", "icons/close.svg", "icons/deck-play.svg", "icons/eject.svg", "icons/folder.svg", "icons/headphones.svg", "icons/next.svg", "icons/pause.svg", "icons/play.svg", "icons/plus.svg", "icons/power.svg", "icons/previous.svg", "icons/search.svg", "icons/settings.svg", "icons/star-filled.svg", "icons/star.svg", "knobs/face.svg", "layouts/stage.toml", "schemes/circuit-light.toml", "schemes/circuit.toml"),
+    sample!("circuit": "skin.toml", "buttons/button-hover.svg", "buttons/button-on.svg", "buttons/button-pressed.svg", "buttons/button.svg", "buttons/pad-on.svg", "buttons/pad.svg", "buttons/tab-on.svg", "buttons/tab.svg", "frames/deck.svg", "frames/fx-slot.svg", "frames/mixer.svg", "fonts/OFL.txt", "fonts/ShareTechMono-Regular.ttf", "icons/close.svg", "icons/deck-play.svg", "icons/eject.svg", "icons/folder.svg", "icons/headphones.svg", "icons/next.svg", "icons/pause.svg", "icons/play.svg", "icons/plus.svg", "icons/power.svg", "icons/previous.svg", "icons/search.svg", "icons/settings.svg", "icons/star-filled.svg", "icons/star.svg", "knobs/face.svg", "layouts/stage.toml", "schemes/circuit-light.toml", "schemes/circuit.toml"),
 ];
 
 /// The sample skins that come with openDJ (add-skin-format 2.7). Their
@@ -767,6 +779,24 @@ fn load_files(files: &Files, path: &Path) -> Result<Skin, String> {
     }
     let icons = read_icons(files, &app, &mut warnings);
     let faces = read_faces(files, &app, &mut warnings);
+    let list = |d: &str| files.list(d);
+    let bytes = |p: &str| files.bytes(p);
+    let frames = crate::frames::read_art(
+        "frames",
+        &crate::frames::frame_names(),
+        &list,
+        &bytes,
+        &app,
+        &mut warnings,
+    );
+    let buttons = crate::frames::read_art(
+        "buttons",
+        &crate::frames::button_names(),
+        &list,
+        &bytes,
+        &app,
+        &mut warnings,
+    );
     let font_name = |k: &str| {
         doc.get("fonts")
             .and_then(|f| f.get(k))
@@ -813,6 +843,8 @@ fn load_files(files: &Files, path: &Path) -> Result<Skin, String> {
         source: path.to_path_buf(),
         icons,
         faces,
+        frames,
+        buttons,
         fonts,
         ui_font,
         number_font,

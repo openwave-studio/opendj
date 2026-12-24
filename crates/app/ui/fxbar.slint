@@ -10,6 +10,7 @@
 // naming the decks it is sent to, and the Beat FX as a slim line over
 // them. The controls carry no labels: each names itself in a tooltip. The
 // FX button in the top bar shows and hides the bar.
+import { Frames, PanelFrame } from "frames.slint";
 import { SkinPicture } from "skin_picture.slint";
 import { Theme } from "theme.slint";
 import { TourMark } from "tourmark.slint";
@@ -680,13 +681,15 @@ component FxCell inherits Rectangle {
     in property <int> slot;
     in property <color> tint;
     property <string> fx: "[EffectRack1_EffectUnit" + (unit + 1) + "_Effect" + (slot + 1) + "]";
-    // A near-solid plate over a skin's picture.
-    background: SkinPicture.plate;
-    border-width: SkinPicture.plate-edge-width;
+    // A near-solid plate over a skin's picture, or the skin's frame.
+    property <bool> framed: Frames.fx-slot.art.width > 0;
+    background: framed ? transparent : SkinPicture.plate;
+    border-width: framed ? 0px : SkinPicture.plate-edge-width;
     border-color: SkinPicture.plate-edge;
     horizontal-stretch: 1;
     min-width: 0px;
     preferred-width: 0px;
+    PanelFrame { frame: Frames.fx-slot; width: parent.width; height: parent.height; }
     // Under the controls, which let drags through to it.
     FxDrop { fx: root.fx; }
     VerticalLayout {

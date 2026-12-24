@@ -8309,6 +8309,7 @@ dependencies = [
  "opendj-waveform",
  "plist",
  "read-fonts",
+ "resvg",
  "rfd",
  "ring",
  "rtrb",

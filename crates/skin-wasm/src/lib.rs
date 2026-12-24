@@ -222,6 +222,8 @@ fn assets(skin: &Skin) -> Value {
     json!({
         "icons": skin.icons.iter().map(|(n, _)| n.as_str()).collect::<Vec<_>>(),
         "faces": skin.faces.iter().map(|(n, _)| n.as_str()).collect::<Vec<_>>(),
+        "frames": skin.frames.iter().map(|a| a.name.as_str()).collect::<Vec<_>>(),
+        "buttons": skin.buttons.iter().map(|a| a.name.as_str()).collect::<Vec<_>>(),
         "fonts": {
             "ui": skin.ui_font,
             "numbers": skin.number_font,
@@ -296,6 +298,12 @@ mod tests {
         let a = &r["assets"];
         assert!(a["icons"].as_array().unwrap().iter().any(|n| n == "play"));
         assert_eq!(a["faces"][0], "knob");
+        assert!(a["frames"].as_array().unwrap().iter().any(|n| n == "deck"));
+        assert!(a["buttons"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|n| n == "button-on"));
         assert_eq!(a["fonts"]["numbers"], "Share Tech Mono");
         assert!(a["icon_pictures"]["play"]
             .as_str()

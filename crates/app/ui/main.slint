@@ -27,6 +27,7 @@ export { SkinsUi, SkinCard, LayoutOptionRow, SkinEntry, SkinLook, SkinSlot, Skin
 export { Edition } from "edition.slint";
 export { Icons } from "icons.slint";
 export { Faces } from "faces.slint";
+export { Frames, ButtonFaces, SkinArt, ButtonFace } from "frames.slint";
 export { SkinPicture } from "skin_picture.slint";
 import { Edition } from "edition.slint";
 import { PrepDeck, PrepUi } from "prep.slint";
@@ -59,6 +60,7 @@ import { UsbExport, UsbExportDialog } from "usb_export.slint";
 import { QuitDialog, QuitPrompt } from "quit.slint";
 import { InspectOverlay, SkinInspect } from "skins.slint";
 import { PictureClip, SkinPicture } from "skin_picture.slint";
+import { Frames, PanelFrame } from "frames.slint";
 import { SlotSwapDialog } from "slot_swap.slint";
 export { QuitPrompt }
 import { StatsDialog, StatsPrompt } from "stats_consent.slint";
@@ -904,6 +906,8 @@ export component AppWindow inherits Window {
                         // height (TOP_BAR_HEIGHT in main.rs) so the traffic lights
                         // sit in the middle.
                         height: 52px;
+                        // A skin's top bar frame, under the pills.
+                        PanelFrame { frame: Frames.top-bar; width: parent.width; height: parent.height; }
                         // The top bar moves the window, as a title bar would: on macOS
                         // the real one is hidden.
                         TouchArea {
@@ -1450,6 +1454,21 @@ export component AppWindow inherits Window {
                     picture-opacity: SkinPicture.library-opacity;
                     full-width: parent.width;
                     full-height: parent.height;
+                }
+                // A skin's library and waveform frames: edges laid over them,
+                // since rows and waves keep their own solid fill.
+                PanelFrame {
+                    frame: Frames.library;
+                    y: band-top(5);
+                    width: parent.width;
+                    height: library-band.height;
+                }
+                PanelFrame {
+                    frame: Frames.waveform;
+                    y: band-top(1);
+                    width: parent.width;
+                    height: wave-band.height;
+                    visible: wave-band.height > 0;
                 }
             }
         }

@@ -277,6 +277,28 @@ Leave a file out and that control keeps its built-in look. Example
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><circle cx="50" cy="50" r="44" fill="var(--panel)" stroke="var(--line)" stroke-width="4"/><circle cx="50" cy="50" r="30" fill="var(--raised)"/><rect x="46" y="10" width="8" height="34" rx="2" fill="var(--accent)"/></svg>
 ```
 
+## Frames and button faces
+
+SVGs that give panels and buttons their own shapes. openDJ stretches each
+in nine slices: corners keep their size, edges stretch along one side,
+the middle both ways. Put `data-slice="N"` (or `"V H"` or `"T R B L"`) on
+the `<svg>` root, in viewBox units, wide enough to hold each corner's
+whole drawing; anything outside the corners is stretched. Use
+`var(--token)` colours. Without `data-slice` the whole picture stretches
+and validate warns.
+
+| File | Draws | How to draw it |
+| --- | --- | --- |
+| `frames/deck.svg`, `frames/mixer.svg`, `frames/fx-slot.svg`, `frames/card.svg`, `frames/top-bar.svg` | panel fills, under the controls | fill the middle with `var(--panel)`; keep edges thin so controls near them stay clear |
+| `frames/library.svg`, `frames/waveform.svg` | edges over the library and waveforms | transparent middle; never fill it |
+| `buttons/button.svg`, `pill`, `pad`, `play`, `cue`, `sync`, `tab` | button faces under the label | small (about 28×22); add `-hover`, `-on`, `-pressed` files for states; make `-on` clearly lit (e.g. `var(--selection)` fill, `var(--accent)` edge) |
+
+Example `buttons/button-on.svg`:
+
+```svg
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 28 22" data-slice="7"><path d="M5.75 0.75 H22.25 L27.25 5.75 V16.25 L22.25 21.25 H5.75 L0.75 16.25 V5.75 Z" fill="var(--selection)" stroke="var(--accent)" stroke-width="1.5"/></svg>
+```
+
 ## Background and logo
 
 - `[background]`: `image` (PNG/JPG in the skin, at most 3840x2160 and 8 MB), optional `[background.schemes]` mapping a scheme file's name (without `.toml`) to its own picture, `where` = decks | window | library, `fit` = fill | tile | center, `dim` and `blur` from 0 to 1 (defaults 0.35 and 0.2).

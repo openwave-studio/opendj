@@ -294,6 +294,44 @@ the jog's progress ring and the fader tracks stay, drawn in your scheme's
 colours. Leave a file out and that control keeps its built-in look. The
 same checks as icons apply.
 
+### Frames and button faces
+
+A skin can give panels and buttons their own shapes: bevels, chamfered
+corners, a hardware-style edge. Each is one SVG that openDJ stretches to
+the panel's or button's size in nine slices, so its corners keep their
+size and only the edges and the middle stretch. Say how wide the corners
+are with `data-slice` on the `<svg>` element, in the picture's own units:
+one number for all four sides, two (top and bottom, then the sides) or
+four (top, right, bottom, left).
+
+```svg
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" data-slice="14">…</svg>
+```
+
+| File | Draws |
+| --- | --- |
+| `frames/deck.svg` | the deck's body (under the pads, jog and transport) |
+| `frames/mixer.svg` | the mixer |
+| `frames/fx-slot.svg` | each effect in the FX bar |
+| `frames/card.svg` | the cards in Settings |
+| `frames/top-bar.svg` | the top bar |
+| `frames/library.svg` | an edge round the library, drawn over it |
+| `frames/waveform.svg` | an edge round the waveforms, drawn over them |
+| `buttons/button.svg` | plain buttons |
+| `buttons/pill.svg` | lit pills (SYNC's look and the like) |
+| `buttons/pad.svg` | performance pads |
+| `buttons/play.svg`, `buttons/cue.svg`, `buttons/sync.svg` | the transport buttons |
+| `buttons/tab.svg` | the pad mode tabs |
+
+Each button can have `-hover`, `-on` and `-pressed` versions too
+(`buttons/button-on.svg`); a missing one uses the plain face, and pressed
+uses the on face. Labels and icons stay on top in your scheme's colours.
+The library and waveform frames are drawn over their panel, so leave
+their middle empty: rows and waves keep their own solid fill. Name
+colours with `var(--token)` as for control faces so frames follow every
+scheme. Leave a file out and that panel or button keeps openDJ's look.
+Circuit's chamfered panels and buttons are an example.
+
 ### Background and logo
 
 A skin can bring a picture for behind the decks and a logo for empty decks:

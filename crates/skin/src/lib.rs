@@ -9,6 +9,7 @@ mod apply;
 mod base;
 mod check;
 mod face_colors;
+mod frames;
 mod icons;
 mod layout;
 mod pack;
@@ -25,6 +26,9 @@ pub use check::{
     MAX_PREVIEW, MIN_CONTRAST, RENAMED,
 };
 pub use face_colors::{face_tokens, fill_tokens, token_for, DECK_TOKEN};
+pub use frames::{
+    button_names, frame_names, slice_of, svg_size, Art, BUTTONS, BUTTON_STATES, FRAMES, FRAMES_OVER,
+};
 pub use layout::{
     parse_layout, BandSettings, DeckStyle, LayoutOption, SkinLayout, BAND_HEIGHTS, DECK_HEADER,
     LAYOUT_BANDS, LAYOUT_BASES, MIXER_KNOBS,

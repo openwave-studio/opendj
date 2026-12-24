@@ -173,6 +173,8 @@ pub fn refresh_tokens(app: &AppWindow) {
     let (icons, faces) = crate::skins::active_assets(light);
     crate::skin_icons::set(&app.global::<crate::Icons>(), &icons);
     crate::skin_icons::set_faces(&app.global::<crate::Faces>(), &faces, &colors, rgb(v));
+    let (frames, buttons) = crate::skins::active_art(light);
+    crate::skin_frames::set(app, &frames, &buttons, &colors, rgb(v));
     crate::skin_icons::set_logo(
         &app.global::<crate::Faces>(),
         crate::skin_picture::logo(light),

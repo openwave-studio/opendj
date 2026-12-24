@@ -136,6 +136,7 @@ mod shortcuts;
 mod shutdown;
 mod single_instance;
 mod skin_fonts;
+mod skin_frames;
 mod skin_icons;
 mod skin_picture;
 mod skins;
