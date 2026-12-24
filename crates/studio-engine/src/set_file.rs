@@ -48,7 +48,7 @@ pub struct SetFile {
 impl SetFile {
     pub fn new(tracks: Vec<Track>, tempo: f64) -> SetFile {
         SetFile {
-            format: FORMAT,
+            format: PLAIN,
             tempo,
             key: Key::default(),
             main_volume: crate::control::UNITY,
@@ -63,7 +63,16 @@ impl SetFile {
 /// Writes `set` to `path`: to a file beside it first, then moved over it,
 /// so a failed save never leaves half a set.
 pub fn write(path: &Path, set: &SetFile) -> Result<(), String> {
-    let text = match crate::collect::for_file(set, &crate::collect::folder_of(path))? {
+    // Only a set with a Media folder beside it can name files in it; any
+    // other is written as it is (this runs every few seconds for the
+    // recovery copy).
+    let folder = crate::collect::folder_of(path);
+    let placed = if folder.join(crate::collect::FOLDER).is_dir() {
+        crate::collect::for_file(set, &folder)?
+    } else {
+        None
+    };
+    let text = match placed {
         Some(mut placed) => {
             placed.format = FORMAT;
             serde_json::to_string_pretty(&placed)

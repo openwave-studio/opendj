@@ -965,24 +965,64 @@ fn ui(
             let n = note.clone();
             window.on_export_done(move |text| *n.borrow_mut() = text.to_string());
         }
-        let wr = writer.clone();
-        // Collect All and Save: the plan the question is about, the copy
-        // on its thread, then the set saved on the copies and opened again.
+        // Collect All and Save: the plan found on a thread, the question,
+        // the copy on its thread, then the set saved on the copies and
+        // opened again.
         type Planned = (opendj_studio_engine::collect::Plan, PathBuf);
         let cp: Rc<RefCell<Option<Planned>>> = Rc::new(RefCell::new(None));
+        {
+            let (cp, w, f, n) = (cp.clone(), window.as_weak(), file.clone(), note.clone());
+            window.on_collect_planned(move || {
+                let Some(win) = w.upgrade() else { return };
+                let (plan, path) = match collect::planned() {
+                    Some(Ok(p)) => p,
+                    Some(Err(e)) => {
+                        *n.borrow_mut() = format!("Not collected: {e}");
+                        return;
+                    }
+                    None => return,
+                };
+                let missing = opendj_studio_engine::collect::missing_text(&plan.missing);
+                if plan.copy.is_empty() {
+                    *n.borrow_mut() = match missing {
+                        Some(m) => format!("Nothing to collect · {m}"),
+                        None => "Nothing to collect: the set's files are in its Media folder".into(),
+                    };
+                    return;
+                }
+                let mut text = format!(
+                    "Copies {} into the Media folder beside {}. Your original files stay where they are.",
+                    plan.text(),
+                    f.borrow().doc.name
+                );
+                let lost = plan.missing.len();
+                if lost > 0 {
+                    text += &format!(
+                        " {lost} file{} can't be found and {} left as {}.",
+                        if lost == 1 { "" } else { "s" },
+                        if lost == 1 { "is" } else { "are" },
+                        if lost == 1 { "it is" } else { "they are" },
+                    );
+                }
+                text += " The set is saved and opens again: undo history is cleared and plug-ins reload.";
+                win.set_collect_note(text.into());
+                *cp.borrow_mut() = Some((plan, path));
+                win.set_collect_open(true);
+            });
+        }
         {
             let (cp, w) = (cp.clone(), window.as_weak());
             window.on_collect_answer(move |go| {
                 let Some(win) = w.upgrade() else { return };
                 win.set_collect_open(false);
-                let Some((plan, folder)) = cp.borrow_mut().take() else {
+                let Some((plan, path)) = cp.borrow_mut().take() else {
                     return;
                 };
                 if !go {
                     return;
                 }
                 let w = w.clone();
-                collect::start(plan, folder, move || {
+                collect::start(plan, path, move || {
                     let _ = slint::invoke_from_event_loop(move || {
                         if let Some(w) = w.upgrade() {
                             w.invoke_collect_done();
@@ -1002,29 +1042,46 @@ fn ui(
             let returns = returns.clone();
             window.on_collect_done(move || {
                 let Some(win) = w.upgrade() else { return };
-                let (copied, missing) = match collect::take() {
-                    Some(Ok(done)) => done,
-                    Some(Err(e)) => {
+                let Some(done) = collect::take() else { return };
+                // Opening the set again would cut a recording, freeze or
+                // export short: the copies wait until it is through.
+                if freeze::busy() || !export::status().is_empty() || c.recording().is_some() {
+                    collect::put_back(done);
+                    *n.borrow_mut() =
+                        "Files collected: the set is saved and opens again once the recording, freeze or export is done".into();
+                    let w = w.clone();
+                    slint::Timer::single_shot(std::time::Duration::from_millis(500), move || {
+                        if let Some(w) = w.upgrade() {
+                            w.invoke_collect_done();
+                        }
+                    });
+                    return;
+                }
+                collect::finish();
+                let (copied, missing, path) = match done {
+                    Ok(done) => done,
+                    Err(e) => {
                         *n.borrow_mut() = format!("Not collected: {e}");
                         return;
                     }
-                    None => return,
                 };
-                let Some(path) = f.borrow().doc.path.clone() else {
-                    return;
-                };
-                let text = copied.text(missing);
+                let text = copied.text(&missing);
                 if copied.moved.is_empty() {
                     *n.borrow_mut() = format!("Not collected: {text}");
                     return;
                 }
+                // Saved somewhere else meanwhile: the copies are beside
+                // the old file, so the new one isn't pointed at them.
+                if f.borrow().doc.path.as_deref() != Some(path.as_path()) {
+                    *n.borrow_mut() =
+                        "Not collected: the set was saved somewhere else meanwhile. Pick Collect All and Save again".into();
+                    return;
+                }
                 // The set as it is by now, so edits made during the copy
                 // are kept.
-                let saved = opendj_studio_engine::collect::apply(
-                    &set_to_save(&c, &p, &returns),
-                    &copied.moved,
-                )
-                .and_then(|set| set_file::write(&path, &set));
+                let saved =
+                    opendj_studio_engine::collect::apply(&set_to_save(&c, &p, &returns), &copied.moved)
+                        .and_then(|set| set_file::write(&path, &set));
                 match saved {
                     Ok(()) => {
                         NEXT_NOTE.set(Some(format!("{} collected: {text}", f.borrow().doc.name)));
@@ -1034,6 +1091,7 @@ fn ui(
                 }
             });
         }
+        let wr = writer.clone();
         window.on_file(move |action| {
             let Some(win) = w.upgrade() else { return };
             match action {
@@ -1112,44 +1170,23 @@ fn ui(
                         || c.recording().is_some()
                     {
                         *n.borrow_mut() =
-                            "Collect All and Save waits for the export, freeze or recording to finish".into();
+                            "Can't collect while exporting, freezing, recording or collecting"
+                                .into();
                         return;
                     }
-                    let set = set_now(&c, &returns);
-                    let folder = opendj_studio_engine::collect::folder_of(&path);
-                    match opendj_studio_engine::collect::plan(&set, &folder) {
-                        Ok(plan) if plan.copy.is_empty() => {
-                            *n.borrow_mut() = if plan.missing.is_empty() {
-                                "Nothing to collect: the set's files are in its Media folder".into()
-                            } else {
-                                format!(
-                                    "Nothing to collect · {} not found",
-                                    plan.missing.len()
-                                )
-                            };
-                        }
-                        Ok(plan) => {
-                            let mut text = format!(
-                                "Copies {} into the Media folder beside {}. The files stay where they are too.",
-                                plan.text(),
-                                f.borrow().doc.name
-                            );
-                            if !plan.missing.is_empty() {
-                                text += &format!(
-                                    " {} can't be found and stay{} as named.",
-                                    plan.missing.len(),
-                                    if plan.missing.len() == 1 { "s" } else { "" }
-                                );
+                    let w = w.clone();
+                    collect::plan(set_now(&c, &returns), path, move || {
+                        let _ = slint::invoke_from_event_loop(move || {
+                            if let Some(w) = w.upgrade() {
+                                w.invoke_collect_planned();
                             }
-                            text += " The set is saved and opens again: undo history is cleared and plug-ins reload.";
-                            win.set_collect_note(text.into());
-                            *cp.borrow_mut() = Some((plan, folder));
-                            win.set_collect_open(true);
-                        }
-                        Err(e) => *n.borrow_mut() = format!("Not collected: {e}"),
-                    }
+                        });
+                    });
                 }
                 // Export Audio…: the Arrangement to a WAV file.
+                6 | 9 if collect::busy() => {
+                    *n.borrow_mut() = "Can't export while the set's files are collected".into();
+                }
                 6 => {
                     let job = export::Job {
                         tracks: c.snapshot(),
@@ -1510,6 +1547,10 @@ fn ui(
             }
             if freeze::busy() {
                 *n.borrow_mut() = "Another track is freezing".into();
+                return;
+            }
+            if collect::busy() {
+                *n.borrow_mut() = "Can't freeze while the set's files are collected".into();
                 return;
             }
             if !opendj_studio_engine::freeze::can_freeze(&track) {
@@ -2349,7 +2390,7 @@ fn set_text(c: &Controls, returns: &[(String, u32)]) -> String {
 /// The set as it is now, with plug-ins' sounds as last saved or opened.
 fn set_now(c: &Controls, returns: &[(String, u32)]) -> set_file::SetFile {
     set_file::SetFile {
-        format: set_file::FORMAT,
+        format: set_file::PLAIN,
         tempo: c.monitor.tempo(),
         key: c.key(),
         main_volume: c.main_volume(),

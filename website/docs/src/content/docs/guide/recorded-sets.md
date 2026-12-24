@@ -55,7 +55,7 @@ as a Studio set (`.odset`).
 
 A Studio set names its recordings and samples by where they are on your
 disk, so the set file alone opens with files missing anywhere else.
-**File › Collect All and Save** copies every file the set plays into a
+**File › Collect All and Save…** copies every file the set plays into a
 **Media** folder beside the set: clips, frozen tracks, Simpler and Drum
 Rack samples, reverb rooms and guitar amp files. Studio first says how
 many files that is and how much space they take.

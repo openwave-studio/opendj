@@ -211,21 +211,40 @@ pub struct Copied {
 }
 
 impl Copied {
-    /// For the status line, after the set's name.
-    pub fn text(&self, missing: usize) -> String {
+    /// For the status line, after the set's name: what was collected,
+    /// what wasn't copied and why, and what wasn't found (`missing`).
+    pub fn text(&self, missing: &[PathBuf]) -> String {
+        let mut parts = Vec::new();
         let n = self.moved.len();
-        let mut s = format!("{n} file{} in {FOLDER}", if n == 1 { "" } else { "s" });
-        if !self.failed.is_empty() {
-            s += &format!(" · {} not copied", self.failed.len());
-            if let Some((p, why)) = self.failed.first() {
-                s += &format!(" ({}: {why})", file_name(p));
-            }
+        if n > 0 {
+            parts.push(format!(
+                "{n} file{} in {FOLDER}",
+                if n == 1 { "" } else { "s" }
+            ));
         }
-        if missing > 0 {
-            s += &format!(" · {missing} not found");
+        if let Some((p, why)) = self.failed.first() {
+            parts.push(format!(
+                "{} not copied ({}: {why})",
+                self.failed.len(),
+                file_name(p)
+            ));
         }
-        s
+        if let Some(text) = missing_text(missing) {
+            parts.push(text);
+        }
+        parts.join(" · ")
     }
+}
+
+/// "2 not found (Kick.wav, …)", or None when nothing is missing.
+pub fn missing_text(missing: &[PathBuf]) -> Option<String> {
+    let first = missing.first()?;
+    Some(format!(
+        "{} not found ({}{})",
+        missing.len(),
+        file_name(first),
+        if missing.len() > 1 { ", …" } else { "" }
+    ))
 }
 
 fn file_name(p: &Path) -> String {
@@ -304,7 +323,7 @@ pub fn copy(plan: &Plan, folder: &Path, progress: &dyn Fn(u64)) -> Result<Copied
             continue;
         }
         let name = entry.file_name().to_string_lossy().into_owned();
-        if name.ends_with(COPYING) {
+        if name.starts_with(COPYING) {
             // Left by a copy that was cut off.
             let _ = std::fs::remove_file(&path);
             continue;
@@ -318,7 +337,7 @@ pub fn copy(plan: &Plan, folder: &Path, progress: &dyn Fn(u64)) -> Result<Copied
     let mut read = 0u64;
     for (source, size) in &plan.copy {
         let name = safe_name(&file_name(source));
-        let temp = media.join(format!("{name}{COPYING}"));
+        let temp = media.join(format!("{COPYING}{name}"));
         match copy_one(source, &temp, &|n| progress(read + n)) {
             Ok(hash) => {
                 if let Some(there) = by_hash.get(&hash) {
@@ -326,12 +345,22 @@ pub fn copy(plan: &Plan, folder: &Path, progress: &dyn Fn(u64)) -> Result<Copied
                     let _ = std::fs::remove_file(&temp);
                     out.moved.insert(source.clone(), there.clone());
                 } else {
-                    let name = match names.get(&name.to_lowercase()) {
-                        Some(_) => hashed_name(&name, &hash),
-                        None => name,
+                    // Another file has its name (one Media couldn't
+                    // read counts too): it takes a name of its own.
+                    let taken =
+                        names.contains_key(&name.to_lowercase()) || media.join(&name).exists();
+                    let name = if taken {
+                        hashed_name(&name, &hash)
+                    } else {
+                        name
                     };
                     let dest = media.join(&name);
-                    match std::fs::rename(&temp, &dest) {
+                    let renamed = if dest.exists() {
+                        Err(std::io::Error::other("its name is taken in Media"))
+                    } else {
+                        std::fs::rename(&temp, &dest)
+                    };
+                    match renamed {
                         Ok(()) => {
                             names.insert(name.to_lowercase(), hash);
                             by_hash.insert(hash, dest.clone());
@@ -356,8 +385,13 @@ pub fn copy(plan: &Plan, folder: &Path, progress: &dyn Fn(u64)) -> Result<Copied
     Ok(out)
 }
 
-/// What a copy under way ends with, until it is checked and renamed.
-const COPYING: &str = ".copying";
+/// What a copy under way is named with in front, until it is checked and
+/// renamed.
+const COPYING: &str = ".opendj-copying-";
+
+/// How much is copied at a time, and the pause after each.
+const BLOCK: usize = 1 << 20;
+const REST: std::time::Duration = std::time::Duration::from_millis(4);
 
 /// Copies `source` to `temp`, flushed to the disk, then reads `temp` back
 /// and compares; returns the content's hash.
@@ -365,7 +399,7 @@ fn copy_one(source: &Path, temp: &Path, progress: &dyn Fn(u64)) -> Result<Hash, 
     let mut from = std::fs::File::open(source).map_err(|e| e.to_string())?;
     let mut to = std::fs::File::create(temp).map_err(|e| e.to_string())?;
     let mut hasher = Sha256::new();
-    let mut buf = vec![0u8; 1 << 16];
+    let mut buf = vec![0u8; BLOCK];
     let mut done = 0u64;
     loop {
         let n = from.read(&mut buf).map_err(|e| e.to_string())?;
@@ -376,6 +410,9 @@ fn copy_one(source: &Path, temp: &Path, progress: &dyn Fn(u64)) -> Result<Hash, 
         to.write_all(&buf[..n]).map_err(|e| e.to_string())?;
         done += n as u64;
         progress(done);
+        // The set may be playing long files from the same disk: the copy
+        // leaves it room between blocks (about 250 MB a second at most).
+        std::thread::sleep(REST);
     }
     to.sync_all().map_err(|e| e.to_string())?;
     drop(to);
@@ -584,6 +621,14 @@ mod tests {
         let redo = copy(&p, &folder, &|_| {}).unwrap();
         assert_eq!(redo.written, 0);
         assert_eq!(std::fs::read_dir(&media).unwrap().count(), 2);
+        assert_eq!(
+            done.text(&p.missing),
+            "3 files in Media · 1 not found (Gone.wav)"
+        );
+        assert_eq!(
+            Copied::default().text(&[PathBuf::from("a.wav"), PathBuf::from("b.wav")]),
+            "2 not found (a.wav, …)"
+        );
     }
 
     #[test]

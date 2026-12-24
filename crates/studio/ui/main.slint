@@ -584,7 +584,7 @@ component SmallButton inherits Rectangle {
     ta := TouchArea { clicked => { root.clicked(); } }
 }
 
-// The File menu: Open…, Save, Save As…, Collect All and Save, New Mixed
+// The File menu: Open…, Save, Save As…, Collect All and Save…, New Mixed
 // Set, Export Audio… and Export DAWproject….
 component FileMenu inherits Pill {
     // "⌘" on macOS, "Ctrl+" elsewhere.
@@ -606,7 +606,7 @@ component FileMenu inherits Pill {
                     { name: "Open…", keys: root.mod-key + "O" },
                     { name: "Save", keys: root.mod-key + "S" },
                     { name: "Save As…", keys: "⇧" + root.mod-key + "S" },
-                    { name: "Collect All and Save", keys: "" },
+                    { name: "Collect All and Save…", keys: "" },
                     { name: "New Mixed Set", keys: "" },
                     { name: "Export Audio…", keys: "" },
                     { name: "Export DAWproject…", keys: "" },
@@ -714,65 +714,30 @@ component SkinMenu inherits Pill {
     }
 }
 
-// Asked at the start for a set a studio that closed unexpectedly left unsaved.
-component RecoverQuestion inherits Rectangle {
-    in property <string> name;
+// A question over the window with a title, a note and two answers:
+// Recover or Discard at the start for a set a studio that closed
+// unexpectedly left unsaved, Collect or Cancel before Collect All and
+// Save copies the set's files.
+component Question inherits Rectangle {
+    in property <string> title;
     in property <string> note;
-    callback answer(int); // 0 recover, 1 discard
-    background: Theme.shade;
-    TouchArea { }
-    Rectangle {
-        width: 400px;
-        height: recover-rows.preferred-height;
-        background: Theme.panel;
-        border-width: 1px;
-        border-color: Theme.line;
-        border-radius: 4px;
-        recover-rows := VerticalLayout {
-            padding: 16px;
-            spacing: 14px;
-            Text {
-                text: "Recover " + root.name + "?";
-                color: Theme.text;
-                font-size: 14px;
-                font-weight: 600;
-                wrap: word-wrap;
-            }
-            Text {
-                text: root.note;
-                color: Theme.dim;
-                font-size: 12px;
-                wrap: word-wrap;
-            }
-            HorizontalLayout {
-                spacing: 8px;
-                alignment: end;
-                Pill { label: "Discard"; clicked => { root.answer(1); } }
-                Pill { label: "Recover"; on: true; clicked => { root.answer(0); } }
-            }
-        }
-    }
-}
-
-// Asked before Collect All and Save copies the set's files.
-component CollectQuestion inherits Rectangle {
-    in property <string> name;
-    in property <string> note;
-    callback answer(bool); // collect or cancel
+    in property <string> yes;
+    in property <string> no;
+    callback answer(bool);
     background: Theme.shade;
     TouchArea { }
     Rectangle {
         width: 420px;
-        height: collect-rows.preferred-height;
+        height: question-rows.preferred-height;
         background: Theme.panel;
         border-width: 1px;
         border-color: Theme.line;
-        border-radius: 4px;
-        collect-rows := VerticalLayout {
+        border-radius: Theme.radius;
+        question-rows := VerticalLayout {
             padding: 16px;
             spacing: 14px;
             Text {
-                text: "Collect the files of " + root.name + "?";
+                text: root.title;
                 color: Theme.text;
                 font-size: 14px;
                 font-weight: 600;
@@ -787,8 +752,8 @@ component CollectQuestion inherits Rectangle {
             HorizontalLayout {
                 spacing: 8px;
                 alignment: end;
-                Pill { label: "Cancel"; clicked => { root.answer(false); } }
-                Pill { label: "Collect"; on: true; clicked => { root.answer(true); } }
+                Pill { label: root.no; clicked => { root.answer(false); } }
+                Pill { label: root.yes; on: true; clicked => { root.answer(true); } }
             }
         }
     }
@@ -2596,6 +2561,8 @@ export component AppWindow inherits Window {
     in-out property <bool> collect-open;
     in property <string> collect-note;
     callback collect-answer(bool);
+    // What it would copy was found: ask, or say there is nothing to do.
+    callback collect-planned();
     // Its copy finished: the set is saved on the copies and opened again.
     callback collect-done();
     // File menu: 0 Open…, 1 Save, 2 Save As…, 3 Open… without saving,
@@ -3666,22 +3633,26 @@ export component AppWindow inherits Window {
         picked(field, i) => { root.settings-pick(field, i); }
         close => { root.settings-open = false; }
     }
-    if root.recover-open: RecoverQuestion {
+    if root.recover-open: Question {
         x: 0;
         y: 0;
         width: root.width;
         height: root.height;
-        name: root.recover-name;
+        title: "Recover " + root.recover-name + "?";
         note: root.recover-note;
-        answer(a) => { root.recover-answer(a); }
+        yes: "Recover";
+        no: "Discard";
+        answer(yes) => { root.recover-answer(yes ? 0 : 1); }
     }
-    if root.collect-open: CollectQuestion {
+    if root.collect-open: Question {
         x: 0;
         y: 0;
         width: root.width;
         height: root.height;
-        name: root.set-name;
+        title: "Collect the files of " + root.set-name + "?";
         note: root.collect-note;
+        yes: "Collect";
+        no: "Cancel";
         answer(go) => { root.collect-answer(go); }
     }
     if root.confirm-open: UnsavedQuestion {
