@@ -1262,7 +1262,9 @@ export component SessionGrid inherits Rectangle {
         y: title;
         width: returns-x - gap;
         height: root.height - title;
-        content-width: max(self.width, tracks-end);
+        // A column of empty space stays after the last track, to drop a
+        // device on for a new track.
+        content-width: max(self.width, tracks-end + col-w + gap);
         interactive: false;
         for t[i] in SessionUi.tracks: Rectangle {
             x: i * (col-w + gap);
@@ -1672,6 +1674,9 @@ export component SessionGrid inherits Rectangle {
             y: 6px;
             height: 16px;
             text: @tr("New track");
+            width: parent.width - 8px;
+            horizontal-alignment: center;
+            overflow: elide;
             color: Theme.text;
             font-size: 11px;
             font-weight: 600;
@@ -1686,6 +1691,23 @@ export component SessionGrid inherits Rectangle {
         height: tracks.height;
         border-radius: Theme.corner(2px);
         background: Theme.accent;
+    }
+    if SessionUi.drop-track >= 0 && drop-beside: Rectangle {
+        x: tracks.x + tracks.content-x + (SessionUi.drop-track + 1) * (col-w + gap) - gap / 2 - self.width - 4px;
+        y: tracks.y + title + 4px;
+        width: min(col-w - 8px, chip.preferred-width + 12px);
+        height: 20px;
+        border-radius: Theme.corner(3px);
+        background: Theme.accent;
+        chip := Text {
+            width: parent.width - 8px;
+            text: @tr("New MIDI track");
+            color: Look.ink;
+            font-size: 10.5px;
+            font-weight: 600;
+            horizontal-alignment: center;
+            overflow: elide;
+        }
     }
     // A name dialog closing takes its field away: the keys come back here
     // (and on to the app's), or nothing would take them.

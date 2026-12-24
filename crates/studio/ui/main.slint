@@ -3736,26 +3736,6 @@ export component AppWindow inherits Window {
                             border-width: 1px;
                             border-color: t.color;
                         }
-                        if drop-over && Drag.owner == 1000 + i && !drop-beside: Rectangle {
-                            border-width: 2px;
-                            border-color: Theme.accent;
-                            background: Theme.accent.with-alpha(0.08);
-                        }
-                        // Where the new track goes: a bar on its right edge.
-                        if drop-over && Drag.owner == 1000 + i && drop-beside: Rectangle {
-                            x: parent.width - 2px;
-                            width: 4px;
-                            background: Theme.accent;
-                        }
-                        if drop-over && Drag.owner == 1000 + i && drop-beside: Rectangle {
-                            x: parent.width - 96px;
-                            y: session.head + 4px;
-                            width: 92px;
-                            height: 20px;
-                            border-radius: 2px;
-                            background: Theme.accent;
-                            Text { text: "New MIDI track"; color: Theme.on-text; font-size: 10.5px; font-weight: 600; }
-                        }
                         if session.io > 0: IoSection {
                             y: session.io-y;
                             height: session.io;
@@ -3796,6 +3776,27 @@ export component AppWindow inherits Window {
                             height: 1px;
                             background: t.color;
                         }
+                        // Drawn last, over the mixer strip.
+                        if drop-over && Drag.owner == 1000 + i && !drop-beside: Rectangle {
+                            border-width: 2px;
+                            border-color: Theme.accent;
+                            background: Theme.accent.with-alpha(0.08);
+                        }
+                        // Where the new track goes: a bar on its right edge.
+                        if drop-over && Drag.owner == 1000 + i && drop-beside: Rectangle {
+                            x: parent.width - 2px;
+                            width: 4px;
+                            background: Theme.accent;
+                        }
+                        if drop-over && Drag.owner == 1000 + i && drop-beside: Rectangle {
+                            x: parent.width - 96px;
+                            y: session.head + 4px;
+                            width: 92px;
+                            height: 20px;
+                            border-radius: 2px;
+                            background: Theme.accent;
+                            Text { text: "New MIDI track"; color: Theme.on-text; font-size: 10.5px; font-weight: 600; }
+                        }
                     }
 
                     // The empty space after the last track: a device let
@@ -3804,10 +3805,13 @@ export component AppWindow inherits Window {
                     Rectangle {
                         x: session.tracks-end;
                         y: 0;
-                        width: max(0px, parent.width - self.x);
+                        // As wide as the content, so the tail left after
+                        // the last track of a full grid takes drops too.
+                        width: max(0px, max(parent.width, session.tracks-end + 160px) - self.x);
                         height: session.height;
                         property <bool> over: Drag.active && self.width > 0
                             && Drag.x >= self.absolute-position.x && Drag.x < self.absolute-position.x + self.width
+                            && Drag.x < parent.absolute-position.x + parent.width
                             && Drag.y >= self.absolute-position.y && Drag.y < self.absolute-position.y + self.height;
                         changed over => { Drag.target(9000, self.over, tracks.length, -1); }
                         if self.over && Drag.owner == 9000: Rectangle {
@@ -3861,7 +3865,7 @@ export component AppWindow inherits Window {
                                 }
                             }
                         }
-                        if self.width > 200px: Text {
+                        if self.width > 200px && !Drag.active: Text {
                             text: "Drop devices here to add a track";
                             color: Theme.faint;
                             font-size: 12px;
