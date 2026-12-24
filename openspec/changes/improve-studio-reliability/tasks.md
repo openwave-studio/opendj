@@ -29,14 +29,15 @@ Steps marked (after Live export) wait for the open pull request that adds audio 
 
 ## 3. Recording latency
 
-- [ ] 3.1 Loopback spike: reported against real latency on Core Audio, WASAPI, ASIO and PipeWire, with the ring between Studio's two streams counted; design.md updated with the numbers
-- [ ] 3.2 `ReportedLatency` in `opendj-engine` with a steady figure; tests with recorded report sequences from 3.1
+- [x] 3.1 Loopback tool: `opendj-studio --latency-check` plays a sweep through a cable and prints the measured round trip beside the reported latency, with the queue between Studio's two streams counted
+- [x] 3.2 `ReportedLatency` in `opendj-engine` with a steady figure; tests with an uneven report sequence
 - [ ] 3.3 Studio's callbacks feed it; takes and recorded notes placed by it in place of the one-buffer shift (after Live export)
 - [ ] 3.4 Settings › Audio: In and Out figures and a per-device Offset
 - [ ] 3.5 Measure: sweep out, cross-correlate the return, fill Offset
 - [ ] 3.6 openDJ's Session deck inputs use the same figures
 - [ ] 3.7 openDJ's looper uses the same figures
 - [ ] 3.8 Loopback check on macOS, Windows (WASAPI and ASIO) and Linux: a recorded click lands within 1 ms of the grid
+- [ ] 3.9 Run 3.1's tool on Core Audio, WASAPI, ASIO and PipeWire; design.md updated with the numbers, and report sequences it shows added to 3.2's tests (before 3.3)
 
 ## 4. Plug-in check
 

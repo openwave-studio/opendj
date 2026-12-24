@@ -55,6 +55,7 @@ pub mod keynet;
 pub mod keyshift;
 pub mod kits;
 pub mod latch;
+pub mod latency;
 pub mod link;
 pub mod live_wave;
 pub mod loader;
