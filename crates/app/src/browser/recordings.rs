@@ -4,6 +4,7 @@
 //! A recording is one in Mixed Sets, or the one made during a History
 //! session.
 
+use opendj_i18n::{tr, tr_str};
 use std::path::{Path, PathBuf};
 
 use opendj_engine::set_timeline::{Recording, Style};
@@ -28,14 +29,14 @@ impl Browser {
         files.on_open_in_studio(move |row| {
             w(&|b| match b.recording_row(row as usize) {
                 Some(path) => b.open_in_studio(&path),
-                None => b.alert("Pick a recording in Mixed Sets first."),
+                None => b.alert(tr_str!("Pick a recording in Mixed Sets first.")),
             })
         });
         let w = with.clone();
         files.on_save_pair_mixes(move |row| {
             w(&|b| match b.recording_row(row as usize) {
                 Some(path) => b.save_pair_mixes_of(&path),
-                None => b.alert("Pick a recording in Mixed Sets first."),
+                None => b.alert(tr_str!("Pick a recording in Mixed Sets first.")),
             })
         });
         let w = with.clone();
@@ -43,7 +44,7 @@ impl Browser {
             .on_open_session_in_studio(move |row| {
                 w(&|b| match b.session_recording(row as usize) {
                     Some(path) => b.open_in_studio(&path),
-                    None => b.alert("No recording of this session in Mixed Sets."),
+                    None => b.alert(tr_str!("No recording of this session in Mixed Sets.")),
                 })
             });
     }
@@ -105,7 +106,7 @@ impl Browser {
             return;
         };
         if let Err(e) = std::process::Command::new(exe).arg(audio).spawn() {
-            self.alert(&format!("Couldn't open openDJ Studio: {e}"));
+            self.alert(&tr!("Couldn't open openDJ Studio: {}", e));
         }
     }
 
@@ -115,7 +116,9 @@ impl Browser {
     pub(super) fn save_pair_mixes_of(&self, audio: &Path) {
         let Some(db) = &self.db else { return };
         let Recording::Logged(t) = Recording::open(audio) else {
-            self.alert("This recording has no control log, so its transitions aren't known.");
+            self.alert(tr_str!(
+                "This recording has no control log, so its transitions aren't known."
+            ));
             return;
         };
         let id = |track: usize| {
@@ -154,13 +157,16 @@ impl Browser {
             }
         }
         self.alert(&match (saved, failed) {
-            (_, Some(e)) => format!("Couldn't save the pair mixes: {e}"),
-            (0, None) => "No new pair mixes: its transitions are saved or too short.".into(),
+            (_, Some(e)) => tr!("Couldn't save the pair mixes: {}", e),
+            (0, None) => tr!("No new pair mixes: its transitions are saved or too short."),
             (1, None) => {
-                "Saved 1 pair mix: Automix mixes those two tracks this way next time.".into()
+                tr!("Saved 1 pair mix: Automix mixes those two tracks this way next time.")
             }
             (n, None) => {
-                format!("Saved {n} pair mixes: Automix mixes those tracks this way next time.")
+                tr!(
+                    "Saved {} pair mixes: Automix mixes those tracks this way next time.",
+                    n
+                )
             }
         });
     }
