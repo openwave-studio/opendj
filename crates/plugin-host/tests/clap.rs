@@ -336,3 +336,28 @@ fn the_plugin_check_reports_a_plugin_that_wont_load() {
     assert_eq!(row.play, Step::Skipped);
     assert!(!row.ok());
 }
+
+/// A plug-in that says its latency changed is read again: the helper
+/// passes the new figure on while it runs.
+#[test]
+fn a_latency_change_reaches_the_client() {
+    let plugin = Plugin::Clap {
+        file: test_plugin(),
+        id: ID.into(),
+    };
+    let found =
+        presets(&helper(), &plugin, Duration::from_secs(20)).expect("the presets are listed");
+    let (_conn, helper) = start();
+    assert_eq!(helper.info().latency, 64);
+    assert_eq!(helper.latency(), 64);
+    helper
+        .load_preset(&found[0].1)
+        .expect("a preset in the plugin loads");
+    let end = std::time::Instant::now() + Duration::from_secs(5);
+    while helper.latency() != 128 && std::time::Instant::now() < end {
+        std::thread::sleep(Duration::from_millis(10));
+    }
+    assert_eq!(helper.latency(), 128);
+    // What it said when it loaded stays as it was.
+    assert_eq!(helper.info().latency, 64);
+}

@@ -15,7 +15,7 @@ Steps marked (after Live export) wait for the open pull request that adds audio 
 
 ## 2. Delay compensation (add-opendj-studio 2.44)
 
-- [ ] 2.1 The plug-in helper reports latency changes (CLAP, VST3, Audio Units) to the client
+- [x] 2.1 The plug-in helper reports latency changes (CLAP, VST3, Audio Units) to the client (`Helper::latency()`; a plug-in that needs a restart to change keeps its figure until loaded again)
 - [ ] 2.2 A track's latency: devices, plug-ins and racks (shorter rack chains delayed inside the rack); shown in the device bar
 - [ ] 2.3 Alignment delay per track before the mix, delay lines built off the audio thread; test: a Limiter with lookahead on one of two identical tracks nulls against the other
 - [ ] 2.4 Returns and sends, the cue bus, deck lanes and Ext outputs aligned; mixer lanes read late by the largest latency; tests: a send nulls, a drawn mute lands on its frame

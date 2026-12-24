@@ -1017,7 +1017,14 @@ impl Helper {
         h.readout[..n].iter().map(shm::load_f32).collect()
     }
 
-    /// The plugin's name, parameters and latency, as it reported them.
+    /// The plug-in's latency now, in frames: [`Info::latency`] until the
+    /// plug-in says it changed. Wait-free.
+    pub fn latency(&self) -> u32 {
+        self.shm.header().latency.load(Ordering::Acquire)
+    }
+
+    /// The plugin's name, parameters and latency, as it reported them
+    /// when it loaded.
     pub fn info(&self) -> &Info {
         &self.info
     }
