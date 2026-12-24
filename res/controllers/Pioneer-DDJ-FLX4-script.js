@@ -739,7 +739,7 @@ PioneerDDJFLX4.beatjumpPadPressed = function(_channel, control, value, _status, 
         return;
     }
     // The deck's size step halves or doubles every pad, as on screen.
-    const size = PioneerDDJFLX4.beatjumpSizeForPad[control] * Math.pow(2, engine.getValue(group, "beatjump_step"));
+    const size = PioneerDDJFLX4.beatjumpSizeForPad[control] * Math.pow(2, Math.round(engine.getValue(group, "beatjump_step")));
     engine.setValue(group, "beatjump_size", Math.abs(size));
     engine.setValue(group, "beatjump", size);
 };
@@ -748,7 +748,7 @@ PioneerDDJFLX4.beatjumpPadPressed = function(_channel, control, value, _status, 
 // 4-32 beats down to 1/2-4 and up to 8-64 (the deck's beatjump_step, which
 // the pads on screen show).
 PioneerDDJFLX4.increaseBeatjumpSizes = function(_channel, _control, value, _status, group) {
-    const step = engine.getValue(group, "beatjump_step");
+    const step = Math.round(engine.getValue(group, "beatjump_step"));
     if (value === 0 || step >= 1) {
         return;
     }
@@ -756,7 +756,7 @@ PioneerDDJFLX4.increaseBeatjumpSizes = function(_channel, _control, value, _stat
 };
 
 PioneerDDJFLX4.decreaseBeatjumpSizes = function(_channel, _control, value, _status, group) {
-    const step = engine.getValue(group, "beatjump_step");
+    const step = Math.round(engine.getValue(group, "beatjump_step"));
     if (value === 0 || step <= -3) {
         return;
     }

@@ -1139,7 +1139,7 @@ component PadSetting inherits HorizontalLayout {
     // Puts `panel` in the page's tab.
     callback set-panel(panel: int);
     property <int> jump-step-index: Controls.resolve(group, "beatjump_step");
-    property <int> jump-step: Controls.value(jump-step-index, Controls.tick);
+    property <int> jump-step: round(Controls.value(jump-step-index, Controls.tick));
     property <int> sampler-page-index: Controls.resolve(group, "sampler_page");
     property <int> sampler-page: Controls.value(sampler-page-index, Controls.tick);
     property <int> slicer-loop-index: Controls.resolve(group, "slicer_loop");
@@ -1213,6 +1213,10 @@ component SideCell inherits Rectangle {
     in property <string> text;
     in property <bool> on;
     in property <string> tip;
+    // A sign (− or +) instead of a word: drawn larger.
+    in property <bool> sign;
+    // Off at the end of its range: dimmed, and a click does nothing.
+    in property <bool> enabled: true;
     callback clicked();
     property <color> fill: on ? Theme.lit-fill : ta.has-hover && text != "" ? Theme.pad-fill-hover : Theme.pad-fill-empty;
     background: @linear-gradient(180deg, fill.brighter(0.15 * Theme.depth) 0%, fill.darker(0.08 * Theme.depth) 100%);
@@ -1220,13 +1224,14 @@ component SideCell inherits Rectangle {
     Text {
         text: root.text;
         color: root.on ? Theme.lilac-text : ta.has-hover ? Theme.text : Theme.text-dim;
-        font-size: 10px;
+        opacity: root.enabled ? 1 : 0.35;
+        font-size: root.sign ? 16px : 10px;
         font-weight: 600;
         horizontal-alignment: center;
         vertical-alignment: center;
     }
     ta := TouchArea {
-        enabled: root.text != "";
+        enabled: root.text != "" && root.enabled;
         mouse-cursor: pointer;
         clicked => { root.clicked(); }
     }
@@ -1243,7 +1248,7 @@ component PadSideColumn inherits VerticalLayout {
     in property <int> cue-bank;
     in-out property <bool> hold;
     property <int> jump-step-index: Controls.resolve(group, "beatjump_step");
-    property <int> jump-step: Controls.value(jump-step-index, Controls.tick);
+    property <int> jump-step: round(Controls.value(jump-step-index, Controls.tick));
     // Puts `panel` in the page's tab.
     callback set-panel(panel: int);
     property <int> sampler-page-index: Controls.resolve(group, "sampler_page");
@@ -1364,7 +1369,9 @@ component PadSideColumn inherits VerticalLayout {
     Rectangle { height: 1px; background: Theme.key-bed; }
     SideCell {
         vertical-stretch: 1;
-        text: banks ? "A" : page == 2 ? (jump-step > -3 ? "−" : "")
+        sign: page == 2;
+        enabled: page != 2 || jump-step > -3;
+        text: banks ? "A" : page == 2 ? "−"
             : page == 8 ? "Match" : page == 5 || page == 9 ? "Roll"
             : page == 10 ? SlicerText.repeat(slicer-repeat) + " ▾" : "";
         on: page == 0 ? cue-bank == 0 : page == 3 ? sampler-page == 0 : page == 9;
@@ -1392,7 +1399,9 @@ component PadSideColumn inherits VerticalLayout {
     Rectangle { height: 1px; background: Theme.key-bed; }
     SideCell {
         vertical-stretch: 1;
-        text: banks ? "B" : page == 10 ? "Loop" : page == 2 && jump-step < 1 ? "+" : "";
+        sign: page == 2;
+        enabled: page != 2 || jump-step < 1;
+        text: banks ? "B" : page == 10 ? "Loop" : page == 2 ? "+" : "";
         on: page == 0 ? cue-bank == 1 : page == 3 ? sampler-page == 1 : page == 10 && slicer-loop;
         tip: page == 0 ? "Hot cues 9–16" : page == 3 ? "Samples 9–16" : page == 10 ? "Loop the section" : page == 2 ? "Larger jumps" : "";
         clicked => {
@@ -1513,7 +1522,7 @@ export component Pads inherits HorizontalLayout {
     }
     // Beat Jump's pads at 4 to 32 beats (1), or each halved or doubled by
     // the deck's `beatjump_step`, which a controller's pads follow too.
-    property <float> jump-scale: pow(2, Controls.value(Controls.resolve(group, "beatjump_step"), Controls.tick));
+    property <float> jump-scale: pow(2, round(Controls.value(Controls.resolve(group, "beatjump_step"), Controls.tick)));
     // 2-Deck's flush block: the pads edge to edge, the tabs on its top
     // line, a side column on the outer side with the banks or the page's
     // option, and a corner over it (Q, or H on Pad FX). The loop and the

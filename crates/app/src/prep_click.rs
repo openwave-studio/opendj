@@ -59,35 +59,28 @@ impl PrepClick {
 
 /// Loading in Prep always replaces the Prep deck's track, playing or not:
 /// there the DJ goes through tracks one after another, and nobody is
-/// dancing to that deck. So while Prep shows, the engine's guard for
-/// playing decks is off, whatever Settings › Decks › Protect playing decks
-/// says; leaving Prep puts the setting back.
+/// dancing to that deck. So while Prep shows, the engine is told which
+/// deck that is (`[Controls],PrepDeck`) and lets loads onto it through,
+/// whatever Settings › Decks › Protect playing decks says. Other decks keep
+/// the guard.
 pub struct PrepLoads {
-    allow: ControlHandle,
-    /// Prep showed on the last tick.
-    prep: bool,
+    prep_deck: ControlHandle,
 }
 
 impl PrepLoads {
     pub fn new(reg: &ControlRegistry) -> Self {
-        let allow = reg
-            .get("[Controls]", "AllowTrackLoadToPlayingDeck")
-            .expect("missing control [Controls],AllowTrackLoadToPlayingDeck");
-        Self { allow, prep: false }
+        let prep_deck = reg
+            .get("[Controls]", "PrepDeck")
+            .expect("missing control [Controls],PrepDeck");
+        Self { prep_deck }
     }
 
-    /// `prep`: the Prep layout is showing. `protect`: the setting.
-    pub fn tick(&mut self, prep: bool, protect: bool) {
-        if prep {
-            // Every tick: changing the setting while in Prep writes the
-            // control too.
-            if !self.allow.get_bool() {
-                self.allow.set_bool(true);
-            }
-        } else if self.prep {
-            self.allow.set_bool(!protect);
+    /// `prep`: the Prep layout is showing, with deck 1 open in it.
+    pub fn tick(&mut self, prep: bool) {
+        let deck = if prep { 1.0 } else { 0.0 };
+        if self.prep_deck.get() != deck {
+            self.prep_deck.set(deck);
         }
-        self.prep = prep;
     }
 }
 
@@ -136,23 +129,16 @@ mod tests {
     }
 
     #[test]
-    fn prep_lifts_the_playing_deck_guard_and_leaving_puts_it_back() {
+    fn the_engine_knows_the_prep_deck_only_while_prep_shows() {
         let reg = ControlRegistry::new();
-        let allow = reg.toggle("[Controls]", "AllowTrackLoadToPlayingDeck");
+        let deck = reg.free("[Controls]", "PrepDeck");
         let mut loads = PrepLoads::new(&reg);
-        loads.tick(false, true);
-        assert!(!allow.get_bool(), "untouched outside Prep");
-        loads.tick(true, true);
-        assert!(allow.get_bool());
-        // The setting written while Prep shows doesn't bring the guard back.
-        allow.set_bool(false);
-        loads.tick(true, true);
-        assert!(allow.get_bool());
-        loads.tick(false, true);
-        assert!(!allow.get_bool(), "protected again outside Prep");
-        loads.tick(true, false);
-        loads.tick(false, false);
-        assert!(allow.get_bool(), "the setting was off");
+        loads.tick(false);
+        assert_eq!(deck.get(), 0.0);
+        loads.tick(true);
+        assert_eq!(deck.get(), 1.0);
+        loads.tick(false);
+        assert_eq!(deck.get(), 0.0);
     }
 
     #[test]

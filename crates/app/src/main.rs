@@ -2275,7 +2275,7 @@ fn run(graphics: Rc<graphics::Choice>) -> Result<(), Box<dyn std::error::Error>>
         .expect("missing control [Channel1],metronome_bars");
     click_level.set(settings::number("metronome_level", 0.5).clamp(0.0, 1.0));
     click_bars.set_bool(settings::flag("metronome_bars", false));
-    let click_changed = Cell::new(false);
+    let click_changed = Cell::new(None::<Instant>);
     let click_version = Cell::new(click_level.version() as u64 + click_bars.version() as u64);
     let put_back = Rc::new(RefCell::new(put_back::PutBack::new(&registry)));
     let instant_doubles = RefCell::new(opendj_engine::instant_double::InstantDoubles::new(
@@ -2606,17 +2606,23 @@ fn run(graphics: Rc<graphics::Choice>) -> Result<(), Box<dyn std::error::Error>>
             prep_click
                 .borrow_mut()
                 .tick(app.get_layout() == PREP_LAYOUT);
-            prep_loads.borrow_mut().tick(
-                app.get_layout() == PREP_LAYOUT,
-                settings::flag("protect_playing", true),
-            );
+            prep_loads
+                .borrow_mut()
+                .tick(app.get_layout() == PREP_LAYOUT);
             let version = click_level.version() as u64 + click_bars.version() as u64;
-            // Saved once a drag of the level has come to rest.
+            // Saved once, half a second after a drag of the level has
+            // come to rest: a save rewrites the settings file.
             if click_version.replace(version) != version {
-                click_changed.set(true);
-            } else if click_changed.replace(false) {
-                settings::set("metronome_level", serde_json::json!(click_level.get()));
-                settings::set("metronome_bars", serde_json::json!(click_bars.get_bool()));
+                click_changed.set(Some(Instant::now()));
+            } else if click_changed
+                .get()
+                .is_some_and(|at| at.elapsed() >= Duration::from_millis(500))
+            {
+                click_changed.set(None);
+                settings::set_many([
+                    ("metronome_level", serde_json::json!(click_level.get())),
+                    ("metronome_bars", serde_json::json!(click_bars.get_bool())),
+                ]);
             }
             ui_load::lap("prep_click.tick");
             if let Some(c) = &controllers {

@@ -305,7 +305,7 @@ component BpmCell inherits Rectangle {
             reject
         }
     }
-    TipWatch { hovered: ta.has-hover && !input.has-focus; pressed: ta.pressed; title: "Type the BPM"; }
+    TipWatch { hovered: ta.has-hover && !input.has-focus; pressed: ta.pressed; title: "Edit BPM"; }
 }
 
 // The metronome that checks the grid by ear (Prep): on or off, every beat
@@ -317,11 +317,12 @@ component ClickGroup inherits VerticalLayout {
     property <int> bars-index: Controls.resolve(group, "metronome_bars");
     property <bool> on: Controls.value(on-index, Controls.tick) > 0;
     property <bool> bars: Controls.value(bars-index, Controls.tick) > 0;
-    horizontal-stretch: 1;
-    min-width: 0px;
+    // Three cells and a slider: twice a plain group's share of the bar.
+    horizontal-stretch: 2;
+    min-width: 150px;
     preferred-width: 0px;
     opacity: loaded ? 1 : 0.45;
-    GroupHead { title: "Click"; }
+    GroupHead { title: "Metronome"; }
     HLine { }
     HorizontalLayout {
         vertical-stretch: 1;
@@ -335,14 +336,14 @@ component ClickGroup inherits VerticalLayout {
         VLine { }
         GridCell {
             lit: !bars;
-            tip: "Click on every beat";
+            tip: "Every beat";
             clicked => { Controls.set-value(bars-index, 0); }
             CellText { text: "Beats"; color: !bars ? Theme.lilac-text : Theme.text; }
         }
         VLine { }
         GridCell {
             lit: bars;
-            tip: "Click on bar 1 only";
+            tip: "Bar 1 only";
             clicked => { Controls.set-value(bars-index, 1); }
             CellText { text: "Bar 1"; color: bars ? Theme.lilac-text : Theme.text; }
         }

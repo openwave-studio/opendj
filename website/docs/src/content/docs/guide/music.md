@@ -405,7 +405,7 @@ Click the pencil again or press **Esc** to finish editing. Editing keeps
 whatever zoom the waveform is at, and loading another track finishes it.
 In the [Prep layout](layouts.md) the grid is always open for editing while
 it is unlocked, and the metronome turns on by itself there and back off
-once the grid is locked. Prep's **Click** group turns the metronome on and
+once the grid is locked. Prep's **Metronome** group turns it on and
 off (**M**), has it click on every beat or on bar 1 only, and sets its
 level. Click the BPM in the **BPM** group to type the tempo yourself, then
 press **Return**. Loading a track in Prep always replaces the one on its

@@ -978,6 +978,9 @@ pub(crate) fn create_global_controls(reg: &ControlRegistry) -> MasterControls {
         1.0,
         Behavior::Free,
     );
+    // The deck (1-4) open in the Prep layout, where a load replaces the
+    // track even while it plays; 0 outside Prep.
+    reg.create("[Controls]", "PrepDeck", 0.0, 0.0, 4.0, Behavior::Free);
     MasterControls {
         balance: reg.create("[Master]", "balance", 0.0, -1.0, 1.0, Behavior::Linear),
         vu: reg.indicator("[Master]", "VuMeter", 1.0),
