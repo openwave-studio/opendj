@@ -684,17 +684,23 @@ component FileMenu inherits Pill {
 component ExportQuestion inherits Rectangle {
     // 0 as mixed, 1 streaming, 2 podcasts, 3 club.
     in-out property <int> loudness;
+    // 0 the mix, 1 stems (a file per track), 2 both.
+    in-out property <int> what;
+    // 0 WAV 16-bit, 1 WAV 24-bit, 2 WAV 32-bit float, 3 FLAC 16-bit,
+    // 4 FLAC 24-bit.
+    in-out property <int> format;
+    in-out property <bool> dither;
     callback answer(bool); // export or cancel
-    background: #000000a0;
+    background: Theme.shade;
     TouchArea { }
     Rectangle {
-        width: 420px;
-        height: 200px;
+        width: 470px;
+        height: export-rows.preferred-height;
         background: Theme.panel;
         border-width: 1px;
         border-color: Theme.line;
-        border-radius: 4px;
-        VerticalLayout {
+        border-radius: Theme.radius;
+        export-rows := VerticalLayout {
             padding: 16px;
             spacing: 12px;
             Text {
@@ -702,6 +708,30 @@ component ExportQuestion inherits Rectangle {
                 color: Theme.text;
                 font-size: 14px;
                 font-weight: 600;
+            }
+            Text { text: "Write"; color: Theme.dim; font-size: 12px; }
+            HorizontalLayout {
+                spacing: 6px;
+                alignment: start;
+                Pill { label: "Mix"; on: root.what == 0; clicked => { root.what = 0; } }
+                Pill { label: "Stems"; on: root.what == 1; clicked => { root.what = 1; } }
+                Pill { label: "Mix and stems"; on: root.what == 2; clicked => { root.what = 2; } }
+            }
+            Text { text: "Format"; color: Theme.dim; font-size: 12px; }
+            HorizontalLayout {
+                spacing: 6px;
+                alignment: start;
+                // 16-bit files start out dithered, the others not.
+                Pill { label: "WAV 16"; on: root.format == 0; clicked => { root.format = 0; root.dither = true; } }
+                Pill { label: "WAV 24"; on: root.format == 1; clicked => { root.format = 1; root.dither = false; } }
+                Pill { label: "WAV 32 float"; on: root.format == 2; clicked => { root.format = 2; root.dither = false; } }
+                Pill { label: "FLAC 16"; on: root.format == 3; clicked => { root.format = 3; root.dither = true; } }
+                Pill { label: "FLAC 24"; on: root.format == 4; clicked => { root.format = 4; root.dither = false; } }
+            }
+            if root.format != 2: HorizontalLayout {
+                spacing: 6px;
+                alignment: start;
+                Pill { label: "Dither"; on: root.dither; clicked => { root.dither = !root.dither; } }
             }
             Text { text: "Loudness"; color: Theme.dim; font-size: 12px; }
             HorizontalLayout {
@@ -713,7 +743,8 @@ component ExportQuestion inherits Rectangle {
                 Pill { label: "Club −9"; on: root.loudness == 3; clicked => { root.loudness = 3; } }
             }
             Text {
-                text: "Chapters from the locators go beside the file: a .cue sheet, a tracklist and YouTube chapters.";
+                text: (root.what == 0 ? "" : "Stems go beside the file, one per track, as long as the mix" + (root.loudness == 0 ? ". " : " and as mixed, without the loudness. "))
+                    + (root.what == 1 ? "" : "Chapters from the locators go beside the file: a .cue sheet, a tracklist and YouTube chapters.");
                 color: Theme.dim;
                 font-size: 11px;
                 wrap: word-wrap;
@@ -2872,6 +2903,11 @@ export component AppWindow inherits Window {
     // Export Audio's loudness question, and its pick.
     in-out property <bool> export-open;
     in-out property <int> export-loudness;
+    // What it writes (0 mix, 1 stems, 2 both), its format (a place in
+    // the question's list) and whether it dithers.
+    in-out property <int> export-what;
+    in-out property <int> export-format: 1;
+    in-out property <bool> export-dither;
     // What the question leads to without saving: 3 Open…, 5 a new mixed set,
     // 20 closing the window.
     in-out property <int> confirm-then: 3;
@@ -4225,6 +4261,9 @@ export component AppWindow inherits Window {
         width: root.width;
         height: root.height;
         loudness <=> root.export-loudness;
+        what <=> root.export-what;
+        format <=> root.export-format;
+        dither <=> root.export-dither;
         answer(go) => {
             root.export-open = false;
             if go { root.file(8); }

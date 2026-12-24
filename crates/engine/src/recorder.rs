@@ -837,6 +837,172 @@ impl Sink for WavSink {
     }
 }
 
+/// How many bits a sample takes in an exported file.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Depth {
+    Int16,
+    #[default]
+    Int24,
+    /// 32-bit float (WAV only): the mix as it is, peaks over full scale
+    /// included.
+    Float32,
+}
+
+impl Depth {
+    /// The bits of a whole-number depth; None for float.
+    pub fn bits(self) -> Option<u16> {
+        match self {
+            Depth::Int16 => Some(16),
+            Depth::Int24 => Some(24),
+            Depth::Float32 => None,
+        }
+    }
+}
+
+/// A stereo WAV or FLAC file written a block at a time, for exports: 16
+/// or 24-bit with optional dither, or 32-bit float WAV.
+pub struct AudioFile {
+    sink: Box<dyn Sink>,
+    dither: Option<Dither>,
+    scratch: Vec<f32>,
+}
+
+impl AudioFile {
+    /// Starts the file at `path`. FLAC has no float: a float FLAC is
+    /// written at 24 bits. `dither` adds triangular noise of one step
+    /// before rounding to 16 or 24 bits, and does nothing for float.
+    pub fn create(
+        path: &Path,
+        format: RecordFormat,
+        depth: Depth,
+        dither: bool,
+        rate: f64,
+    ) -> io::Result<AudioFile> {
+        let (sink, bits): (Box<dyn Sink>, Option<u16>) = match (format, depth.bits()) {
+            (RecordFormat::Wav, None) => (Box::new(FloatWavSink::create(path, rate as u32)?), None),
+            (format, bits) => {
+                let bits = bits.unwrap_or(24);
+                (audio_sink(path, format, bits, rate)?, Some(bits))
+            }
+        };
+        Ok(AudioFile {
+            sink,
+            dither: bits.filter(|_| dither).map(Dither::new),
+            scratch: Vec::new(),
+        })
+    }
+
+    /// Adds stereo frames, -1..1.
+    pub fn write(&mut self, frames: &[[f32; 2]]) -> io::Result<()> {
+        self.scratch.clear();
+        self.scratch.extend(frames.iter().flatten());
+        if let Some(d) = self.dither.as_mut() {
+            d.add(&mut self.scratch);
+        }
+        self.sink.write(&self.scratch)
+    }
+
+    /// Whether `frames` more would take the file past what it can hold.
+    pub fn full(&self, frames: usize) -> bool {
+        self.sink.full(frames)
+    }
+
+    /// Completes the file.
+    pub fn finish(self) -> io::Result<()> {
+        self.sink.finish()
+    }
+}
+
+/// Triangular dither: the difference of two even random numbers, one
+/// step of the target depth peak to peak each way, added before rounding
+/// so what rounding loses turns into steady quiet noise instead of
+/// distortion that follows the music.
+struct Dither {
+    step: f32,
+    state: u32,
+}
+
+impl Dither {
+    fn new(bits: u16) -> Dither {
+        Dither {
+            step: 1.0 / ((1i32 << (bits - 1)) - 1) as f32,
+            state: 0x9E37_79B9,
+        }
+    }
+
+    /// An even random number in 0..1.
+    fn next(&mut self) -> f32 {
+        // xorshift32
+        let mut x = self.state;
+        x ^= x << 13;
+        x ^= x >> 17;
+        x ^= x << 5;
+        self.state = x;
+        (x >> 8) as f32 / (1u32 << 24) as f32
+    }
+
+    fn add(&mut self, samples: &mut [f32]) {
+        for s in samples {
+            *s += (self.next() - self.next()) * self.step;
+        }
+    }
+}
+
+/// A 32-bit float WAV file being written.
+struct FloatWavSink {
+    out: BufWriter<File>,
+    data_bytes: u64,
+}
+
+impl FloatWavSink {
+    fn create(path: &Path, rate: u32) -> io::Result<Self> {
+        let mut out = BufWriter::new(File::create(path)?);
+        out.write_all(b"RIFF")?;
+        out.write_all(&36u32.to_le_bytes())?;
+        out.write_all(b"WAVEfmt ")?;
+        out.write_all(&16u32.to_le_bytes())?;
+        out.write_all(&3u16.to_le_bytes())?; // IEEE float
+        out.write_all(&2u16.to_le_bytes())?;
+        out.write_all(&rate.to_le_bytes())?;
+        out.write_all(&(rate * 8).to_le_bytes())?;
+        out.write_all(&8u16.to_le_bytes())?;
+        out.write_all(&32u16.to_le_bytes())?;
+        out.write_all(b"data")?;
+        out.write_all(&0u32.to_le_bytes())?;
+        Ok(Self { out, data_bytes: 0 })
+    }
+}
+
+impl Sink for FloatWavSink {
+    fn write(&mut self, samples: &[f32]) -> io::Result<()> {
+        for &s in samples {
+            // A file reader can't do anything with a NaN.
+            let s = if s.is_finite() { s } else { 0.0 };
+            self.out.write_all(&s.to_le_bytes())?;
+        }
+        self.data_bytes += (samples.len() * 4) as u64;
+        Ok(())
+    }
+
+    fn sync(&mut self) -> io::Result<()> {
+        let data = self.data_bytes as u32;
+        self.out.seek(SeekFrom::Start(4))?;
+        self.out.write_all(&(36 + data).to_le_bytes())?;
+        self.out.seek(SeekFrom::Start(40))?;
+        self.out.write_all(&data.to_le_bytes())?;
+        self.out.seek(SeekFrom::End(0))?;
+        self.out.flush()
+    }
+
+    fn finish(mut self: Box<Self>) -> io::Result<()> {
+        self.sync()
+    }
+
+    fn full(&self, frames: usize) -> bool {
+        self.data_bytes + (frames * 8) as u64 > WAV_LIMIT
+    }
+}
+
 /// Writes a stereo FLAC file, 16-bit.
 pub(crate) fn write_flac(path: &Path, rate: u32, channels: [&[f32]; 2]) -> io::Result<()> {
     let mut sink = Box::new(FlacSink::create(path, rate, 16)?);
@@ -1791,5 +1957,93 @@ mod tests {
             dir.join("openDJ 2026-10-19 21.05")
         );
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// A tone written in each export format decodes as long and as loud
+    /// as it went in.
+    #[test]
+    fn export_files_decode_in_every_format() {
+        let dir = std::env::temp_dir().join(format!("opendj-export-file-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let tone: Vec<[f32; 2]> = (0..48_000)
+            .map(|i| {
+                let v = (i as f32 * 440.0 * std::f32::consts::TAU / 48_000.0).sin() * 0.5;
+                [v, -v]
+            })
+            .collect();
+        for (format, depth, dither) in [
+            (RecordFormat::Wav, Depth::Int16, true),
+            (RecordFormat::Wav, Depth::Int24, false),
+            (RecordFormat::Wav, Depth::Float32, false),
+            (RecordFormat::Flac, Depth::Int16, true),
+            (RecordFormat::Flac, Depth::Int24, false),
+        ] {
+            let path = dir.join(format!("{depth:?}.{}", format.name()));
+            let mut file = AudioFile::create(&path, format, depth, dither, 48_000.0).unwrap();
+            for block in tone.chunks(512) {
+                file.write(block).unwrap();
+            }
+            file.finish().unwrap();
+            let audio = crate::decode::decode(&path).unwrap();
+            assert_eq!(audio.len(), tone.len(), "{format:?} {depth:?}");
+            let worst = audio
+                .decoded_chunks()
+                .flatten()
+                .zip(&tone)
+                .fold(0.0f32, |w, (a, b)| {
+                    w.max((a[0] - b[0]).abs()).max((a[1] - b[1]).abs())
+                });
+            let allowed = if depth == Depth::Int16 { 1e-4 } else { 1e-6 };
+            assert!(worst < allowed, "{format:?} {depth:?}: off by {worst}");
+        }
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// A float file keeps peaks over full scale; a 24-bit one clips them.
+    #[test]
+    fn a_float_export_keeps_what_is_over_full_scale() {
+        let dir = std::env::temp_dir().join(format!("opendj-export-float-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("hot.wav");
+        let mut file =
+            AudioFile::create(&path, RecordFormat::Wav, Depth::Float32, true, 48_000.0).unwrap();
+        file.write(&[[1.5, -2.0]; 64]).unwrap();
+        file.finish().unwrap();
+        let bytes = std::fs::read(&path).unwrap();
+        assert_eq!(bytes.len(), 44 + 64 * 8);
+        assert_eq!(f32::from_le_bytes(bytes[44..48].try_into().unwrap()), 1.5);
+        assert_eq!(f32::from_le_bytes(bytes[48..52].try_into().unwrap()), -2.0);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// A tone quieter than half a 16-bit step rounds to silence without
+    /// dither; with it the tone is still in the file, under steady noise.
+    #[test]
+    fn dither_keeps_a_tone_below_one_step() {
+        let step = 1.0 / 32_767.0f32;
+        let tone: Vec<f32> = (0..96_000)
+            .flat_map(|i| {
+                let v = (i as f32 * 1000.0 * std::f32::consts::TAU / 48_000.0).sin() * step * 0.4;
+                [v, v]
+            })
+            .collect();
+        let plain: Vec<i32> = tone.iter().map(|&s| to_int(s, 16)).collect();
+        assert!(plain.iter().all(|&v| v == 0), "rounds to silence");
+        let mut dithered = tone.clone();
+        Dither::new(16).add(&mut dithered);
+        let out: Vec<i32> = dithered.iter().map(|&s| to_int(s, 16)).collect();
+        assert!(out.iter().all(|v| v.abs() <= 2), "noise of a step or so");
+        // What comes out follows the tone: their product is the tone's
+        // power (0.4 step, so 0.08 step squared) on average.
+        let follow: f64 = out
+            .iter()
+            .zip(&tone)
+            .map(|(&o, &t)| o as f64 * (t / step) as f64)
+            .sum::<f64>()
+            / out.len() as f64;
+        assert!((follow - 0.08).abs() < 0.02, "{follow}");
+        // And the noise has no offset.
+        let mean: f64 = out.iter().map(|&v| v as f64).sum::<f64>() / out.len() as f64;
+        assert!(mean.abs() < 0.02, "{mean}");
     }
 }

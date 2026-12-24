@@ -172,20 +172,46 @@ fn main() {
         Some("--export-audio") => {
             let (Some(set), Some(out)) = (args.get(1), args.get(2)) else {
                 eprintln!(
-                    "--export-audio needs a set or recording and a .wav file (then --lufs <target> for a loudness target)"
+                    "--export-audio needs a set or recording and a file to write; then --lufs <target> for a loudness target, --format wav16, wav24, wav32f, flac16 or flac24, --stems or --mix-and-stems, --dither or --no-dither"
                 );
                 std::process::exit(2);
             };
-            let loudness = match (args.get(3).map(String::as_str), args.get(4)) {
-                (Some("--lufs"), Some(v)) => match v.parse::<f64>() {
-                    Ok(l) => Some((l, -1.0)),
-                    Err(_) => {
-                        eprintln!("--lufs needs a number, such as -14");
+            let mut loudness = None;
+            let mut options = export::Options::default();
+            let mut dither = None;
+            let mut rest = args[3..].iter();
+            while let Some(flag) = rest.next() {
+                match flag.as_str() {
+                    "--lufs" => match rest.next().and_then(|v| v.parse::<f64>().ok()) {
+                        Some(l) => loudness = Some((l, -1.0)),
+                        None => {
+                            eprintln!("--lufs needs a number, such as -14");
+                            std::process::exit(2);
+                        }
+                    },
+                    "--format" => {
+                        let name = rest.next().map(String::as_str).unwrap_or_default();
+                        match export::FORMATS.iter().find(|f| f.0 == name) {
+                            Some(f) => options.format = f.2,
+                            None => {
+                                eprintln!("--format needs wav16, wav24, wav32f, flac16 or flac24");
+                                std::process::exit(2);
+                            }
+                        }
+                    }
+                    "--stems" => options.what = export::What::Stems,
+                    "--mix-and-stems" => options.what = export::What::Both,
+                    "--dither" => dither = Some(true),
+                    "--no-dither" => dither = Some(false),
+                    other => {
+                        eprintln!("--export-audio doesn't know {other}");
                         std::process::exit(2);
                     }
-                },
-                _ => None,
-            };
+                }
+            }
+            if let Some(d) = dither {
+                options.format.dither = d && options.format.can_dither();
+            }
             let opened = match open_set(std::path::Path::new(set)) {
                 Ok(o) => o,
                 Err(e) => {
@@ -203,9 +229,14 @@ fn main() {
                     .unwrap_or(opendj_studio_engine::recording::fader_position(1.0)),
                 loudness,
             };
-            match export::render(job, std::path::Path::new(out), &|_| {}) {
+            match export::export(job, options, std::path::Path::new(out), &|_| {}) {
                 Ok(x) => {
-                    println!("wrote {out}: {:.1} s", x.seconds);
+                    if options.what != export::What::Stems {
+                        println!("wrote {out}: {:.1} s", x.seconds);
+                    }
+                    for stem in &x.stems {
+                        println!("wrote {}", stem.display());
+                    }
                     if let Some(l) = x.lufs {
                         println!("loudness {l:.1} LUFS, limiting {:.1} dB", x.limiting_db);
                     }
@@ -1296,6 +1327,10 @@ fn ui(
                         return;
                     }
                     win.set_export_loudness(settings::export_loudness() as i32);
+                    let (what, format, dither) = settings::export_options();
+                    win.set_export_what(what as i32);
+                    win.set_export_format(format as i32);
+                    win.set_export_dither(dither);
                     win.set_export_open(true);
                 }
                 // The Arrangement to a WAV file, at the loudness picked.
@@ -1313,10 +1348,20 @@ fn ui(
                         main_volume: c.main_volume(),
                         loudness,
                     };
-                    let name = format!("{}.wav", f.borrow().doc.name);
+                    let what = win.get_export_what().clamp(0, 2) as usize;
+                    let pick =
+                        (win.get_export_format().max(0) as usize).min(export::FORMATS.len() - 1);
+                    let mut format = export::FORMATS[pick].2;
+                    format.dither = win.get_export_dither() && format.can_dither();
+                    settings::save_export_options(what, pick, format.dither);
+                    let options = export::Options {
+                        what: [export::What::Mix, export::What::Stems, export::What::Both][what],
+                        format,
+                    };
+                    let name = format!("{}.{}", f.borrow().doc.name, format.extension());
                     let w = w.clone();
                     dialog::save_file("Export the Arrangement as", &name, move |path| {
-                        export::start(job, path, move |done| {
+                        export::start(job, options, path, move |done| {
                             let _ = slint::invoke_from_event_loop(move || {
                                 if let Some(w) = w.upgrade() {
                                     w.invoke_export_done(done.into());

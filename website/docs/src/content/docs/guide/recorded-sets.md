@@ -88,8 +88,9 @@ another computer, on macOS, Windows or Linux. A collected set needs this
 version of Studio or newer. Plug-ins aren't collected: install them on
 the other computer too.
 
-**File › Export Audio…** writes the Arrangement as a WAV file (24-bit,
-48 kHz), from the start to the end of the last clip, with a few seconds
+**File › Export Audio…** writes the Arrangement as an audio file (a
+24-bit WAV at 48 kHz unless you pick another format), from the start to
+the end of the last clip, with a few seconds
 for echoes and reverbs to ring out. Muted tracks, such as the
 Reference, are left out. Plug-ins play in the export as they do in the
 window (they start first, so an export with many takes a moment to
@@ -119,6 +120,25 @@ mix, brings it to that loudness and keeps its peaks under −1 dBTP; the
 status line says if that took heavy limiting. The set's locators become
 chapters beside the file: a `.cue` sheet, a tracklist to paste into
 Mixcloud, and YouTube chapters for a video's description.
+
+The same question asks what to write and in which format:
+
+- **Mix**, **Stems** or **Mix and stems**. Stems are one file per track
+  that plays, named after the file you pick and the track
+  (`My Set - 01 Drums.wav`). Every stem starts where the mix starts and
+  is as long as the mix, so they line up when you drop them into another
+  app. A stem holds what its track adds to the mix, with its devices,
+  fader and the Main fader, and what it sends to reverbs and delays; it
+  is written as mixed, so a loudness target changes the mix file only.
+  Muted tracks get no stem.
+- **WAV 16**, **WAV 24**, **WAV 32 float** or **FLAC 16**, **FLAC 24**.
+  FLAC is smaller and loses nothing. 32-bit float keeps peaks over full
+  scale, for more work in another app.
+- **Dither** adds a very quiet noise that hides the rounding to 16 or 24
+  bits. It is on for 16-bit files; leave it off for a file that will be
+  processed again.
+
+Studio remembers these choices for the next export.
 
 **File › Export Ableton Live Set…** writes the Arrangement as an `.als`
 set that Ableton Live 11 and 12 open, so you can finish a mix there. Each
