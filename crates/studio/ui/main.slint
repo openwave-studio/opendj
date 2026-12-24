@@ -713,8 +713,48 @@ component SkinMenu inherits Pill {
 }
 
 // Asked before Open… when the set has changes that aren't saved.
+component RecoverQuestion inherits Rectangle {
+    in property <string> name;
+    in property <string> note;
+    callback answer(int); // 0 recover, 1 discard
+    background: Theme.shade;
+    TouchArea { }
+    Rectangle {
+        width: 400px;
+        height: 140px;
+        background: Theme.panel;
+        border-width: 1px;
+        border-color: Theme.line;
+        border-radius: 4px;
+        VerticalLayout {
+            padding: 16px;
+            spacing: 14px;
+            Text {
+                text: "Recover " + root.name + "?";
+                color: Theme.text;
+                font-size: 14px;
+                font-weight: 600;
+                wrap: word-wrap;
+            }
+            Text {
+                text: root.note;
+                color: Theme.dim;
+                font-size: 12px;
+                wrap: word-wrap;
+            }
+            HorizontalLayout {
+                spacing: 8px;
+                alignment: end;
+                Pill { label: "Discard"; clicked => { root.answer(1); } }
+                Pill { label: "Recover"; on: true; clicked => { root.answer(0); } }
+            }
+        }
+    }
+}
+
 component UnsavedQuestion inherits Rectangle {
     in property <string> name;
+    in property <string> detail: "Opening another set closes this one.";
     callback answer(int); // 0 save first, 1 don't save, 2 cancel
     background: Theme.shade;
     TouchArea { }
@@ -736,7 +776,7 @@ component UnsavedQuestion inherits Rectangle {
                 wrap: word-wrap;
             }
             Text {
-                text: "Opening another set closes this one.";
+                text: root.detail;
                 color: Theme.dim;
                 font-size: 12px;
             }
@@ -2501,8 +2541,14 @@ export component AppWindow inherits Window {
     in property <string> set-name;
     in property <string> mod-key: "Ctrl+";
     in-out property <bool> confirm-open;
-    // What the question leads to without saving: 3 Open…, 5 a new mixed set.
+    // What the question leads to without saving: 3 Open…, 5 a new mixed set,
+    // 20 closing the window.
     in-out property <int> confirm-then: 3;
+    // A set a studio that closed unexpectedly left unsaved.
+    in-out property <bool> recover-open;
+    in property <string> recover-name;
+    in property <string> recover-note;
+    callback recover-answer(int); // 0 recover, 1 discard
     // File menu: 0 Open…, 1 Save, 2 Save As…, 3 Open… without saving,
     // 4 New Mixed Set, 5 a new mixed set without saving, 6 Export Audio….
     callback file(int);
@@ -3551,12 +3597,22 @@ export component AppWindow inherits Window {
         picked(field, i) => { root.settings-pick(field, i); }
         close => { root.settings-open = false; }
     }
+    if root.recover-open: RecoverQuestion {
+        x: 0;
+        y: 0;
+        width: root.width;
+        height: root.height;
+        name: root.recover-name;
+        note: root.recover-note;
+        answer(a) => { root.recover-answer(a); }
+    }
     if root.confirm-open: UnsavedQuestion {
         x: 0;
         y: 0;
         width: root.width;
         height: root.height;
         name: root.set-name;
+        detail: root.confirm-then == 20 ? "Changes you don't save are lost." : "Opening another set closes this one.";
         answer(a) => {
             root.confirm-open = false;
             if a == 0 { root.file(1); }

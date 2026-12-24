@@ -4,13 +4,14 @@ Steps marked (after Live export) wait for the open pull request that adds audio 
 
 ## 1. Crash recovery
 
-- [ ] 1.1 Recovery module in `opendj-studio-engine`, handed its folder: layout, operating-system file lock, removal on save and on Don't Save; tests for a free lock, a held lock and a changed original
-- [ ] 1.2 Background writer in Studio driven by `controls.version()`, one write per 5 seconds at most; plug-in states fetched only after edits, on the recovery thread; dropouts measured while it runs under playback
-- [ ] 1.3 Start-up prompt: Recover or Discard per set, discarded copies kept 7 days
+- [x] 1.1 Recovery module in `opendj-studio-engine`, handed its folder: layout, operating-system file lock, removal on save and on Don't Save; tests for a free lock, a held lock and a changed original
+- [x] 1.2 Background writer in Studio driven by `controls.version()`, one write per 5 seconds at most; plug-ins' sounds in the copy are those of the last save or open
+- [ ] 1.8 Plug-ins' sounds in the copy: fetched only after edits, on the recovery thread; dropouts measured while it runs under playback
+- [x] 1.3 Start-up prompt: Recover or Discard per set, discarded copies kept 7 days; closing the window with unsaved changes asks first
 - [ ] 1.4 An unsaved set's recordings go to its recovery folder and move on first save; a take cut off by a crash gets its WAV header repaired (after Live export)
 - [ ] 1.5 Kill Studio mid-edit on macOS, Windows and Linux and recover; mid-recording too (after Live export)
 - [ ] 1.6 Recovery copy for openDJ's Session deck
-- [ ] 1.7 User guide: what is recovered and where the copies live
+- [x] 1.7 User guide: what is recovered and where the copies live
 
 ## 2. Delay compensation (add-opendj-studio 2.44)
 

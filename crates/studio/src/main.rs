@@ -14,8 +14,8 @@
 // The engine's modules, under their old paths.
 use opendj_push as push;
 pub use opendj_studio_engine::{
-    als, clip, control, conv, dawproject, devices, engine, fx, link, plugins, rack, scale,
-    set_file, simpler, sound, steps,
+    als, clip, control, conv, dawproject, devices, engine, fx, link, plugins, rack, recovery,
+    scale, set_file, simpler, sound, steps,
 };
 
 mod arrange_ui;
@@ -53,6 +53,9 @@ thread_local! {
     /// A set to open once the window closes (Open… restarts the studio
     /// with it, so the sound card, Push and plug-ins start clean).
     static NEXT: RefCell<Option<PathBuf>> = const { RefCell::new(None) };
+    /// The recovery folder of the set this start recovered, for its window
+    /// to go on writing to.
+    static RECOVERED: RefCell<Option<recovery::Recovery>> = const { RefCell::new(None) };
 }
 
 /// The demo set's tempo.
@@ -60,6 +63,8 @@ const TEMPO: f64 = 124.0;
 
 /// Starts the studio with a new mixed set (File › New Mixed Set).
 const NEW_MIX: &str = "--new-mix";
+/// Starts the studio on a recovery copy: `--recover=<its id>`.
+const RECOVER: &str = "--recover=";
 
 /// A new mixed set: two empty audio tracks, the decks songs are dragged
 /// onto from the Tracklist.
@@ -219,7 +224,7 @@ fn main() {
             let path = args.get(1).map(String::as_str).unwrap_or("push.png");
             std::process::exit(check::push_preview(path));
         }
-        Some(path) if !path.starts_with("--") || path == NEW_MIX => {}
+        Some(path) if !path.starts_with("--") || path == NEW_MIX || path.starts_with(RECOVER) => {}
         Some(other) => {
             eprintln!(
                 "unknown option {other}; use a .als file, --check, --render <file.wav>, --export-audio <set> <file.wav>, --export-dawproject <set> <file.dawproject>, --link-check, --als-info <file.als> or --push-preview <file.png>"
@@ -236,6 +241,13 @@ fn main() {
             note: String::new(),
             doc: Doc::new("Mixed set".into(), None),
             timeline: Default::default(),
+        },
+        Some(flag) if flag.starts_with(RECOVER) => match open_recovered(&flag[RECOVER.len()..]) {
+            Ok(o) => o,
+            Err(e) => {
+                eprintln!("openDJ Studio: {e}");
+                std::process::exit(1);
+            }
         },
         Some(path) => match open_set(Path::new(path)) {
             Ok(o) => o,
@@ -316,7 +328,39 @@ fn set_name(path: &Path) -> String {
 /// with the window, as a Live set's).
 fn open_studio_set(path: &Path) -> Result<Opened, String> {
     let set = set_file::read(path)?;
-    if let Some(folder) = path.parent() {
+    Ok(studio_opened(set, set_name(path), Some(path)))
+}
+
+/// Where recovery copies of open sets are kept.
+fn recovery_root() -> Option<PathBuf> {
+    settings::config_dir().map(|d| d.join("Recovery"))
+}
+
+/// The recovery copy `id`, left by a studio that didn't close its set.
+/// Its folder stays this window's own, so the copy lasts until the set
+/// is saved.
+fn open_recovered(id: &str) -> Result<Opened, String> {
+    let root = recovery_root().ok_or("no settings folder")?;
+    let left = recovery::left_behind(&root)
+        .into_iter()
+        .find(|l| l.id() == id)
+        .ok_or("that recovery copy is gone, or another window has it")?;
+    let name = left.name();
+    let origin = left.origin.as_ref().map(|o| o.path.clone());
+    let (set, folder) = left.recover()?;
+    RECOVERED.set(Some(folder));
+    let mut opened = studio_opened(set, name, origin.as_deref());
+    // A Live set or a recording it came from isn't a file to save over.
+    if !opened.doc.path.as_deref().is_some_and(is_studio_set) {
+        opened.doc.path = None;
+    }
+    opened.note = format!("{} recovered", opened.doc.name);
+    Ok(opened)
+}
+
+/// A set read from one of the studio's own files, ready for the window.
+fn studio_opened(set: set_file::SetFile, name: String, path: Option<&Path>) -> Opened {
+    if let Some(folder) = path.and_then(Path::parent) {
         let _ = samples::SET_FOLDER.set(folder.to_path_buf());
     }
     let mut tracks = set.tracks;
@@ -324,12 +368,11 @@ fn open_studio_set(path: &Path) -> Result<Opened, String> {
     for m in &missing {
         eprintln!("not found: {m}");
     }
-    let name = set_name(path);
     let mut note = name.clone();
     if !missing.is_empty() {
         note += &format!(" · {} recordings not found", missing.len());
     }
-    Ok(Opened {
+    Opened {
         tracks,
         tempo: set.tempo,
         returns: set.returns,
@@ -337,11 +380,11 @@ fn open_studio_set(path: &Path) -> Result<Opened, String> {
         timeline: set.timeline,
         doc: Doc {
             name,
-            path: Some(path.to_path_buf()),
+            path: path.map(Path::to_path_buf),
             key: Some(set.key),
             main_volume: Some(set.main_volume),
         },
-    })
+    }
 }
 
 /// A recording openDJ made (its first audio file): the decks as tracks,
@@ -743,6 +786,94 @@ fn ui(
         doc,
     }));
     window.set_set_name(file.borrow().doc.name.as_str().into());
+    // The recovery copy: this set's folder, written to while there are
+    // changes to save, and the copies other studios left behind.
+    let recovered = RECOVERED.take();
+    if recovered.is_some() {
+        // A recovered set is all unsaved change.
+        file.borrow_mut().saved.clear();
+    }
+    let recovery_root = recovery_root();
+    let writer: Rc<RefCell<Option<recovery::Writer>>> = Rc::new(RefCell::new(
+        match (recovered, &recovery_root) {
+            (Some(folder), _) => Some(folder),
+            (None, Some(root)) => {
+                recovery::empty_discarded(root, recovery::KEEP_DISCARDED);
+                recovery::Recovery::begin(root, file.borrow().doc.path.as_deref())
+                    .map_err(|e| eprintln!("recovery: {e}"))
+                    .ok()
+            }
+            (None, None) => None,
+        }
+        .map(|folder| recovery::Writer::start(folder, recovery::INTERVAL)),
+    ));
+    let left: Rc<RefCell<Vec<recovery::Left>>> = Rc::new(RefCell::new(
+        recovery_root
+            .as_deref()
+            .map(recovery::left_behind)
+            .unwrap_or_default(),
+    ));
+    offer_recovery(&window, &left.borrow());
+    {
+        let (w, left, writer, root) = (
+            window.as_weak(),
+            left.clone(),
+            writer.clone(),
+            recovery_root.clone(),
+        );
+        window.on_recover_answer(move |answer| {
+            let Some(win) = w.upgrade() else { return };
+            let mut left = left.borrow_mut();
+            if left.is_empty() {
+                win.set_recover_open(false);
+                return;
+            }
+            let copy = left.remove(0);
+            if answer == 0 {
+                // The studio again, on the copy. The others are let go, to
+                // be offered by that window.
+                let id = copy.id();
+                drop(copy);
+                left.clear();
+                if let Some(writer) = writer.borrow_mut().take() {
+                    writer.finish();
+                }
+                NEXT.set(Some(PathBuf::from(format!("{RECOVER}{id}"))));
+                let _ = slint::quit_event_loop();
+            } else {
+                if let Some(root) = &root {
+                    if let Err(e) = copy.discard(root) {
+                        eprintln!("recovery: {e}");
+                    }
+                }
+                offer_recovery(&win, &left);
+            }
+        });
+    }
+    {
+        // Closing the window: asks first when there are changes to save.
+        let (c, w, f, writer, returns) = (
+            controls.clone(),
+            window.as_weak(),
+            file.clone(),
+            writer.clone(),
+            returns.to_vec(),
+        );
+        window.window().on_close_requested(move || {
+            let Some(win) = w.upgrade() else {
+                return slint::CloseRequestResponse::HideWindow;
+            };
+            if f.borrow().saved != set_text(&c, &returns) {
+                win.set_confirm_then(QUIT);
+                win.set_confirm_open(true);
+                return slint::CloseRequestResponse::KeepWindowShown;
+            }
+            if let Some(writer) = writer.borrow_mut().take() {
+                writer.finish();
+            }
+            slint::CloseRequestResponse::HideWindow
+        });
+    }
     window.set_mod_key(
         if cfg!(target_os = "macos") {
             "⌘"
@@ -793,6 +924,7 @@ fn ui(
             let n = note.clone();
             window.on_export_done(move |text| *n.borrow_mut() = text.to_string());
         }
+        let wr = writer.clone();
         window.on_file(move |action| {
             let Some(win) = w.upgrade() else { return };
             match action {
@@ -824,6 +956,13 @@ fn ui(
                 }
                 // From the unsaved-changes question: open without saving.
                 3 => ask_open(&w),
+                // From the same question on closing: close without saving.
+                QUIT => {
+                    if let Some(writer) = wr.borrow_mut().take() {
+                        writer.finish();
+                    }
+                    let _ = slint::quit_event_loop();
+                }
                 // New Mixed Set, unless there are changes to save first.
                 4 => {
                     if f.borrow().saved != set_text(&c, &returns) {
@@ -910,7 +1049,12 @@ fn ui(
         });
     }
     {
+        let writer = writer.clone();
         window.on_open_path(move |path| {
+            // The set is left on purpose (saved, or Don't Save).
+            if let Some(writer) = writer.borrow_mut().take() {
+                writer.finish();
+            }
             NEXT.set(Some(PathBuf::from(path.as_str())));
             let _ = slint::quit_event_loop();
         });
@@ -1824,6 +1968,11 @@ fn ui(
     let timer = slint::Timer::default();
     let w = window.as_weak();
     let mut seen = 0u64;
+    // The recovery copy follows the set: looked at every 2 seconds once
+    // something changed (and every 30 regardless), never while unchanged.
+    let (rec_file, rec_writer, rec_returns) = (file.clone(), writer.clone(), returns.to_vec());
+    let mut rec_last = file.borrow().saved.clone();
+    let (mut rec_ticks, mut rec_changed) = (0u32, false);
     timer.start(
         slint::TimerMode::Repeated,
         Duration::from_millis(33),
@@ -1862,6 +2011,25 @@ fn ui(
             let version = controls.version();
             let changed = version != seen;
             seen = version;
+            rec_changed |= changed;
+            rec_ticks += 1;
+            if (rec_changed && rec_ticks >= RECOVERY_LOOK) || rec_ticks >= RECOVERY_LOOK_ANYWAY {
+                rec_ticks = 0;
+                rec_changed = false;
+                let now = set_now(&controls, &rec_returns);
+                let text = serde_json::to_string(&now).unwrap_or_default();
+                if text != rec_last {
+                    if let Some(writer) = rec_writer.borrow().as_ref() {
+                        let file = rec_file.borrow();
+                        if text == file.saved {
+                            writer.saved(file.doc.path.as_deref());
+                        } else {
+                            writer.changed(now);
+                        }
+                    }
+                    rec_last = text;
+                }
+            }
             if changed {
                 // Clips Push made or changed in Steps mode.
                 for i in 0..slots.row_count() {
@@ -2008,7 +2176,12 @@ struct FileState {
 /// The set as the file would have it, without plug-ins' sounds (asking
 /// each helper for its sound is for saving only).
 fn set_text(c: &Controls, returns: &[(String, u32)]) -> String {
-    let set = set_file::SetFile {
+    serde_json::to_string(&set_now(c, returns)).unwrap_or_default()
+}
+
+/// The set as it is now, with plug-ins' sounds as last saved or opened.
+fn set_now(c: &Controls, returns: &[(String, u32)]) -> set_file::SetFile {
+    set_file::SetFile {
         format: set_file::FORMAT,
         tempo: c.monitor.tempo(),
         key: c.key(),
@@ -2017,8 +2190,40 @@ fn set_text(c: &Controls, returns: &[(String, u32)]) -> String {
         tracks: c.snapshot(),
         timeline: c.timeline(),
         decks: Vec::new(),
+    }
+}
+
+/// The File action that closes the window without saving.
+const QUIT: i32 = 20;
+/// Timer ticks (33 ms) between looks at the set for its recovery copy.
+const RECOVERY_LOOK: u32 = 60;
+const RECOVERY_LOOK_ANYWAY: u32 = 900;
+
+/// Shows the question for the first copy left behind, or closes it.
+fn offer_recovery(window: &AppWindow, left: &[recovery::Left]) {
+    let Some(copy) = left.first() else {
+        window.set_recover_open(false);
+        return;
     };
-    serde_json::to_string(&set).unwrap_or_default()
+    window.set_recover_name(copy.name().into());
+    let age = copy
+        .written
+        .elapsed()
+        .map(|d| d.as_secs() / 60)
+        .unwrap_or(0);
+    let when = match age {
+        0 => "less than a minute ago".to_string(),
+        1 => "1 minute ago".to_string(),
+        m if m < 120 => format!("{m} minutes ago"),
+        m if m < 48 * 60 => format!("{} hours ago", m / 60),
+        m => format!("{} days ago", m / (24 * 60)),
+    };
+    let mut note = format!("openDJ Studio closed unexpectedly. Its last copy is from {when}.");
+    if copy.original_changed() {
+        note += " The saved set has changed since.";
+    }
+    window.set_recover_note(note.into());
+    window.set_recover_open(true);
 }
 
 /// Writes the set to `path`, with each plug-in's sound as it is now.
