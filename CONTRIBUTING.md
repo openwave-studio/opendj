@@ -78,8 +78,24 @@ These numbers say whether openDJ is good enough to ship. Audio and frame time co
 
 ## Issues
 
-- Bugs and feature ideas: use the issue templates.
+- Bugs: use the issue templates. Feature ideas: start a thread in [Discussions › Ideas](https://github.com/openwave-studio/opendj/discussions/categories/ideas); an idea becomes an issue once it's accepted.
 - Tester calls (for example a controller we don't own) stay open until someone has tried the hardware.
+
+### Triage
+
+Every new issue and pull request from outside the team gets a first reply within a week. Bugs come first: crashes, lost data and regressions before everything else.
+
+A status label says whose turn it is:
+
+| Label | Meaning |
+| --- | --- |
+| `status: needs info` | Waiting on the reporter for details, a log or a retest. Closed after two weeks without a reply; answering later is welcome and reopens it. |
+| `status: research` | Maintainers are looking into it. |
+| `status: needs mockup` | A UI change: a mockup and a design decision come before code. |
+| `status: confirmed` | Reproduced or accepted, ready to work on. |
+| `status: approved` | Accepted; a PR is welcome or already open. |
+
+Issues fixed by a merged PR are closed with a note naming the PR and the release it ships in.
 
 ## Release notes
 
