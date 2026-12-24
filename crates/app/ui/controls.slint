@@ -16,6 +16,8 @@ export global Controls {
     // Flips twice a second, the same for every blinking button, so they
     // blink together and the window redraws only when they do.
     in property <bool> blink;
+    // Faster blink for an armed PLAY waiting on the next phrase.
+    in property <bool> fast-blink;
     pure callback resolve(group: string, key: string) -> int;
     // 0..1 widget position (knobs, faders)
     pure callback parameter(index: int, tick: int) -> float;
@@ -1231,7 +1233,7 @@ export component PitchReset inherits Rectangle {
 }
 
 // SYNC (Shift-click syncs once). A right-click opens the deck's quantize:
-// on and off, and what it snaps to, 1/16 of a beat up to a bar.
+// on and off, and what it snaps to, 1/16 of a beat up to a bar, or Phrase.
 export component SyncButton inherits Rectangle {
     // Names it for the guided tour (see TourMark).
     in property <string> tour-id;
@@ -1263,7 +1265,7 @@ export component SyncButton inherits Rectangle {
     menu := PopupWindow {
         x: menu-right-aligned ? root.width - self.width : 0px;
         y: root.height + 4px;
-        width: 214px;
+        width: 282px;
         close-policy: close-on-click-outside;
         Rectangle {
             background: Theme.pill-list;
@@ -1308,12 +1310,13 @@ export component SyncButton inherits Rectangle {
                         { beats: 0.5, label: "1/2" },
                         { beats: 1, label: "1" },
                         { beats: 4, label: "4" },
+                        { beats: 0, label: "Phrase" },
                     ]: Rectangle {
                         property <bool> on: abs(beats - size.beats) < 0.001;
                         horizontal-stretch: 1;
                         border-radius: Theme.corner(3px);
                         background: on ? Theme.accent : sta.has-hover ? Theme.n-38373d : transparent;
-                        Text { text: size.label; color: on ? Theme.f-000000 : Theme.text; font-size: 12px; font-weight: on ? 700 : 400; }
+                        Text { text: size.label; color: on ? Theme.f-000000 : Theme.text; font-size: 11px; font-weight: on ? 700 : 400; }
                         sta := TouchArea {
                             mouse-cursor: pointer;
                             clicked => {
@@ -1324,7 +1327,7 @@ export component SyncButton inherits Rectangle {
                     }
                 }
             }
-            Text { text: @tr("Steps in beats; 4 is a bar."); color: Theme.text-dim; font-size: 11px; }
+            Text { text: @tr("Steps in beats; 4 is a bar. Phrase waits for the master's next phrase."); color: Theme.text-dim; font-size: 11px; wrap: word-wrap; }
         }
     }
     TourMark { id: root.tour-id; }

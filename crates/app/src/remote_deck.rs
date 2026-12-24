@@ -106,6 +106,8 @@ struct Deck {
     stem_count: ControlHandle,
     stem_mutes: Vec<ControlHandle>,
     key_matched: ControlHandle,
+    /// Lit while PLAY waits for the leader's next phrase (the Phrase quantize).
+    play_armed: ControlHandle,
     /// Per hot cue: status (0 empty, 1 set, 2 held), position in seconds,
     /// and its type (1 cue, 4 loop).
     hotcues: Vec<(ControlHandle, ControlHandle, ControlHandle)>,
@@ -166,6 +168,7 @@ impl DeckRemote {
                         .map(|n| get(&format!("[Channel{}_Stem{n}]", d + 1), "mute"))
                         .collect(),
                     key_matched: get(&g, "key_matched"),
+                    play_armed: get(&g, "play_armed"),
                     hotcues: (1..=NUM_HOTCUES)
                         .map(|n| {
                             (
@@ -419,6 +422,7 @@ fn deck_json(d: &Deck, camelot: bool) -> Value {
         "acapella": acapella,
         "instrumental": instrumental,
         "play": k("play") > 0.0,
+        "armed": d.play_armed.get_bool(),
         "sync": k("sync_enabled") > 0.0,
         "keylock": k("keylock") > 0.0,
         "quantize": k("quantize") > 0.0,

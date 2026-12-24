@@ -438,11 +438,19 @@ start**, which turns key lock on for each track you load.
 **Right-click SYNC**, or open the pads' **☰**, for **quantize**. While it's on, cues and loops are set
 on the beat, and play, CUE, hot cues and jumps land in step with the other
 playing deck. The same menu sets the step: **1/16**, **1/8**, **1/4**,
-**1/2** or **1** beat, or **4** to land on the same beat of the bar. Cues and
-loops snap to a beat at most. A hot cue or saved-loop pad pressed closer to the
-upcoming step waits for it instead of jumping ahead of the master; the current
-audio keeps playing until then. **Settings › Decks › Quantize** sets whether
-quantize starts on for every deck.
+**1/2** or **1** beat, **4** to land on the same beat of the bar, or
+**Phrase**. Cues and loops snap to a beat at most. A hot cue or saved-loop pad
+pressed closer to the upcoming step waits for it instead of jumping ahead of
+the master; the current audio keeps playing until then.
+
+With **Phrase** picked, PLAY on a paused synced deck waits for its leader's next
+phrase change and starts there, in phase; without phrases on the leader, it
+waits for the next 8-bar line of its grid. While armed, PLAY blinks fast, the
+deck header shows **PLAY ARMED · next phrase**, and the deck stays paused until
+the phrase starts. Press PLAY or CUE again to cancel; seeking, a hot cue,
+touching the jog, turning SYNC or quantize off, picking another size, or
+stopping the leader also cancels it. **Settings › Decks › Quantize** sets
+whether quantize starts on for every deck.
 
 ## Keys
 

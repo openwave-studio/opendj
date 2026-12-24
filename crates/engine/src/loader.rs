@@ -183,8 +183,19 @@ fn analysed(track: &Track, audio: Arc<Audio>, analysis: Analysis, detected: bool
     t.duration = audio.duration();
     t.waveform = Arc::new(analysis.waveform);
     t.audio = Some(audio);
+    detect_phrases(&mut t);
     key_changes::apply(&mut t, detected);
     t
+}
+
+/// Finds the track's phrases from its waveform and grid, unless it has
+/// imported ones. The deck engine reads their starts for armed PLAY.
+fn detect_phrases(t: &mut Track) {
+    if phrases::imported(t) || !phrases::waveform_ready(t) {
+        return;
+    }
+    let found = phrases::to_markers(&phrases::detect(t), t.duration);
+    t.info.markers = phrases::with_phrases(&t.info.markers, found);
 }
 
 /// `track` with the tempo, grid and key `analysis` found, as [`analysed`]
@@ -560,6 +571,7 @@ fn edit_grid(
             t.info.grid_analysed = true;
             t.info.grid_from = "analysis".into();
             t.info.grid_unsure = unsure;
+            detect_phrases(&mut t);
             let t = Arc::new(t);
             l[deck] = Some(t.clone());
             return Some(t);
@@ -579,6 +591,7 @@ fn edit_grid(
             t.info.grid_analysed = true;
             t.info.grid_from = "analysis".into();
             t.info.grid_unsure = analysed.grid_unsure;
+            detect_phrases(&mut t);
             let t = Arc::new(t);
             l[deck] = Some(t.clone());
             return Some(t);
@@ -626,6 +639,7 @@ fn edit_grid(
     t.info.fixed_grid = true;
     t.info.grid_from = "user".into();
     t.info.grid_unsure = false;
+    detect_phrases(&mut t);
     let t = Arc::new(t);
     l[deck] = Some(t.clone());
     Some(t)
@@ -1040,6 +1054,7 @@ fn load(shared: &Arc<Shared>, deck: usize, generation: u64, base: &Track) -> Res
             ..base.clone()
         };
         with_grid(&mut t, &unfixed, analysis);
+        detect_phrases(&mut t);
         key_changes::apply(&mut t, detected);
         let t = Arc::new(t);
         if shared.update(deck, &t) {
@@ -1074,6 +1089,26 @@ mod tests {
         let moved = edit_grid(&loaded, 0, &open, GridEdit::Shift(0.01), 0.0).unwrap();
         assert!((moved.first_beat - 0.21).abs() < 1e-9);
         assert_eq!(moved.info.grid_from, "user");
+    }
+
+    #[test]
+    fn analysed_tracks_carry_detected_phrases() {
+        let bpm = 124.0;
+        let bar = 240.0 / bpm;
+        let duration = 64.0 * bar;
+        let audio = synth::render_with(bpm, 0.0, duration, 1);
+        let analysis = analyse(&audio, Some(bpm));
+        let mut base = (*synth::sample_library()[0]).clone();
+        base.source = Source::Synth { seed: 1 };
+        base.bpm = bpm;
+        base.first_beat = 0.0;
+        base.duration = duration;
+        let t = analysed(&base, Arc::new(audio), analysis, false);
+        assert!(phrases::waveform_ready(&t));
+        assert!(
+            !phrases::stored(&t).is_empty(),
+            "deck tracks carry the phrases found on load"
+        );
     }
 
     #[test]

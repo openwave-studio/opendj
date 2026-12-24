@@ -334,6 +334,8 @@ body.port #deckView { grid-template-rows: auto clamp(120px, 15vh, 200px) minmax(
 #deckView .play { box-shadow: inset 0 0 0 1px var(--key-line); color: var(--key-text); }
 #deckView .play::before { content: ""; display: block; margin: auto; width: 0; height: 0; border-left: 16px solid currentColor; border-top: 9px solid transparent; border-bottom: 9px solid transparent; }
 #deckView .play.on { box-shadow: inset 0 0 0 2px var(--play); color: var(--play); }
+#deckView .play.armed { box-shadow: inset 0 0 0 2px var(--lilac); color: var(--lilac); animation: armed .3s steps(2, jump-none) infinite; }
+@keyframes armed { 50% { opacity: .35; } }
 #deckView .cue { box-shadow: inset 0 0 0 1px var(--key-line); color: var(--key-text); }
 #deckView .cue.down { box-shadow: inset 0 0 0 2px var(--cue); color: var(--cue); filter: none; }
 /* The pad block, flush as the app's: Q in the corner, the page tabs, the
@@ -1686,6 +1688,7 @@ function drawDeck() {
   $("dkEmpty").classList.toggle("hidden", !!t);
   if (!s) return;
   for (const b of dv.querySelectorAll("[data-t]")) b.classList.toggle("on", !!s[TOGGLES[b.dataset.t]]);
+  for (const b of dv.querySelectorAll('[data-t="play"]')) b.classList.toggle("armed", !!s.armed);
   for (const b of dv.querySelectorAll('[data-h="reverse"]')) b.classList.toggle("on", s.reverse);
   $("dkMatch").classList.toggle("on", !!s.key_matched);
   for (const b of $("dkTempoMenu").querySelectorAll(".sw")) b.classList.toggle("on", !!s[b.dataset.tm]);

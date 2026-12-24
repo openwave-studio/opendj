@@ -1309,7 +1309,7 @@ component PadSideColumn inherits VerticalLayout {
         grid-menu := PopupWindow {
             x: 4px;
             y: parent.height + 3px;
-            width: 220px;
+            width: 260px;
             close-policy: close-on-click-outside;
             Rectangle {
                 background: Theme.pill-list;
@@ -1339,6 +1339,7 @@ component PadSideColumn inherits VerticalLayout {
                             { beats: 0.5, label: "1/2" },
                             { beats: 1, label: "1" },
                             { beats: 4, label: "4" },
+                            { beats: 0, label: "Phrase" },
                         ]: Rectangle {
                             property <bool> on: abs(beats - size.beats) < 0.001;
                             horizontal-stretch: 1;
@@ -1354,6 +1355,7 @@ component PadSideColumn inherits VerticalLayout {
                         }
                     }
                 }
+                Text { text: "Phrase: PLAY waits for the master's next phrase."; color: Theme.text-dim; font-size: 10px; wrap: word-wrap; }
                 // The automatic helpers, for every deck (Key lock on load
                 // stays in Settings › Decks).
                 VerticalLayout {

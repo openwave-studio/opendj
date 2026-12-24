@@ -1760,6 +1760,204 @@ fn press(reg: &ControlRegistry, group: &str, key: &str) {
     c.set_bool(false);
 }
 
+/// A track with phrase markers at `starts` seconds.
+fn phrase_track(bpm: f64, seconds: f64, starts: &[f64]) -> Arc<Track> {
+    let mut t = (*short_track(bpm, seconds)).clone();
+    t.info.markers = starts
+        .iter()
+        .enumerate()
+        .map(|(i, &start)| crate::track::Marker {
+            kind: crate::track::MarkerKind::Phrase,
+            seconds: start,
+            end: starts.get(i + 1).copied(),
+            name: "Intro".into(),
+            color: None,
+            detected: true,
+        })
+        .collect();
+    Arc::new(t)
+}
+
+/// Deck 2 synced and waiting on a phrase size, with deck 1 playing from
+/// `leader_at` seconds. Returns deck 2's paused position once armed.
+fn arm_phrase_play(
+    reg: &ControlRegistry,
+    engine: &mut Engine,
+    input: &mut EngineInput,
+    leader: Arc<Track>,
+    leader_at: f64,
+) -> f64 {
+    let follower = short_track(120.0, 40.0);
+    load(input, 0, leader);
+    load(input, 1, follower);
+    run(engine, 0.02);
+    let c = |d: usize, k: &str| {
+        reg.get(&format!("[Channel{}]", d + 1), k)
+            .unwrap_or_else(|| panic!("control {k}"))
+    };
+    let leader_duration = c(0, "duration").get();
+    c(0, "playposition").set(leader_at / leader_duration);
+    c(0, "play").set_bool(true);
+    run(engine, 0.02);
+    c(1, "sync_enabled").set_bool(true);
+    run(engine, 0.02);
+    c(1, "quantize").set_bool(true);
+    c(1, "quantize_beats").set(0.0);
+    let parked = engine.decks[1].seconds();
+    c(1, "play").set_bool(true);
+    run(engine, 0.02);
+    assert!(!c(1, "play").get_bool(), "PLAY waits armed");
+    assert!(c(1, "play_armed").get_bool(), "deck 2 is armed");
+    assert!((engine.decks[1].seconds() - parked).abs() < 1e-9);
+    parked
+}
+
+/// Runs in single buffers until deck 2's play control comes on, returning
+/// deck 1's position then.
+fn wait_for_start(reg: &ControlRegistry, engine: &mut Engine, limit: f64) -> Option<f64> {
+    let play = reg.get("[Channel2]", "play").unwrap();
+    let mut waited = 0.0;
+    while waited < limit {
+        run(engine, 512.0 / SR);
+        waited += 512.0 / SR;
+        if play.get_bool() {
+            return Some(engine.decks[0].seconds());
+        }
+    }
+    None
+}
+
+#[test]
+fn phrase_quantize_arms_play_and_starts_on_the_leaders_next_phrase() {
+    let (reg, mut engine, mut input) = setup();
+    // 120 BPM: 16 s is 8 bars, so starting the leader at 6 s is 5 bars
+    // before its next phrase change.
+    let leader = phrase_track(120.0, 40.0, &[0.0, 16.0, 32.0]);
+    arm_phrase_play(&reg, &mut engine, &mut input, leader, 6.0);
+    let c = |d: usize, k: &str| reg.get(&format!("[Channel{}]", d + 1), k).unwrap();
+    // Still armed before the phrase: 9 s on is 15 s on the leader.
+    run(&mut engine, 8.9);
+    assert!(
+        c(1, "play_armed").get_bool(),
+        "still armed before the phrase"
+    );
+    assert!(!c(1, "play").get_bool());
+    let at = wait_for_start(&reg, &mut engine, 1.5).expect("deck 2 starts on the phrase");
+    assert!((at - 16.0).abs() < 0.05, "started at {at}");
+    assert!(!c(1, "play_armed").get_bool());
+    run(&mut engine, 0.05);
+    assert!(c(1, "play").get_bool());
+    assert!(phase_gap(&engine) < 0.03, "{}", phase_gap(&engine));
+}
+
+#[test]
+fn phrase_quantize_without_phrases_waits_eight_bars() {
+    let (reg, mut engine, mut input) = setup();
+    let mut plain = (*short_track(120.0, 40.0)).clone();
+    plain.info.markers.clear();
+    plain.first_beat = 0.0;
+    // 120 BPM: 8 bars is 16 s; starting at 4 s waits for the 16 s line.
+    arm_phrase_play(&reg, &mut engine, &mut input, Arc::new(plain), 4.0);
+    let c = |d: usize, k: &str| reg.get(&format!("[Channel{}]", d + 1), k).unwrap();
+    run(&mut engine, 11.8);
+    assert!(c(1, "play_armed").get_bool(), "still armed at 15.8 s");
+    let at = wait_for_start(&reg, &mut engine, 1.5).expect("deck 2 starts on the 8-bar line");
+    assert!((at - 16.0).abs() < 0.05, "started at {at}");
+}
+
+#[test]
+fn play_again_or_cue_cancels_armed_phrase_play() {
+    for cancel in ["play", "cue_default"] {
+        let (reg, mut engine, mut input) = setup();
+        let leader = phrase_track(120.0, 40.0, &[0.0, 16.0, 32.0]);
+        let parked = arm_phrase_play(&reg, &mut engine, &mut input, leader, 6.0);
+        let c = |d: usize, k: &str| reg.get(&format!("[Channel{}]", d + 1), k).unwrap();
+        if cancel == "play" {
+            c(1, "play").set_bool(true);
+        } else {
+            press(&reg, "[Channel2]", cancel);
+        }
+        run(&mut engine, 0.05);
+        assert!(!c(1, "play_armed").get_bool(), "{cancel} disarms");
+        assert!(!c(1, "play").get_bool(), "{cancel} leaves it paused");
+        run(&mut engine, 11.0);
+        assert!(!c(1, "play").get_bool(), "{cancel} never starts it");
+        assert!(
+            (engine.decks[1].seconds() - parked).abs() < 0.1,
+            "{cancel} moves it"
+        );
+    }
+}
+
+#[test]
+fn changing_sync_or_quantize_or_stopping_the_leader_cancels_armed_play() {
+    for change in ["sync", "quantize", "size", "leader"] {
+        let (reg, mut engine, mut input) = setup();
+        let leader = phrase_track(120.0, 40.0, &[0.0, 16.0, 32.0]);
+        let parked = arm_phrase_play(&reg, &mut engine, &mut input, leader, 6.0);
+        let c = |d: usize, k: &str| reg.get(&format!("[Channel{}]", d + 1), k).unwrap();
+        match change {
+            "sync" => c(1, "sync_enabled").set_bool(false),
+            "quantize" => c(1, "quantize").set_bool(false),
+            "size" => c(1, "quantize_beats").set(4.0),
+            _ => c(0, "play").set_bool(false),
+        }
+        run(&mut engine, 0.05);
+        assert!(!c(1, "play_armed").get_bool(), "{change} disarms");
+        assert!(!c(1, "play").get_bool(), "{change} leaves it paused");
+        run(&mut engine, 11.0);
+        assert!(
+            (engine.decks[1].seconds() - parked).abs() < 1e-6,
+            "{change} starts it"
+        );
+    }
+}
+
+#[test]
+fn a_manual_seek_cancels_armed_phrase_play() {
+    let (reg, mut engine, mut input) = setup();
+    let leader = phrase_track(120.0, 40.0, &[0.0, 16.0, 32.0]);
+    let parked = arm_phrase_play(&reg, &mut engine, &mut input, leader, 6.0);
+    let c = |d: usize, k: &str| reg.get(&format!("[Channel{}]", d + 1), k).unwrap();
+    // A click on the overview: the deck moves and disarms, rather than
+    // starting later where the DJ did not leave it.
+    let duration = c(1, "duration").get();
+    c(1, "playposition").set(0.25);
+    run(&mut engine, 0.05);
+    assert!(!c(1, "play_armed").get_bool());
+    assert!(!c(1, "play").get_bool());
+    let moved = engine.decks[1].seconds();
+    assert!((moved - parked).abs() > 0.1, "seek did not move it");
+    assert!((moved - 0.25 * duration).abs() < 0.1);
+    run(&mut engine, 11.0);
+    assert!(!c(1, "play").get_bool(), "seeked deck must stay paused");
+}
+
+#[test]
+fn phrase_size_does_not_hold_a_normal_play() {
+    let (reg, mut engine, mut input) = setup();
+    load(&mut input, 0, short_track(120.0, 30.0));
+    load(&mut input, 1, short_track(120.0, 30.0));
+    run(&mut engine, 0.02);
+    let c = |d: usize, k: &str| reg.get(&format!("[Channel{}]", d + 1), k).unwrap();
+    c(1, "quantize_beats").set(0.0);
+    // Not synced: PLAY starts at once, even with the Phrase size picked.
+    c(1, "play").set_bool(true);
+    run(&mut engine, 0.02);
+    assert!(c(1, "play").get_bool());
+    assert!(!c(1, "play_armed").get_bool());
+    // Synced but quantize off: PLAY also starts at once.
+    c(1, "play").set_bool(false);
+    c(0, "play").set_bool(true);
+    c(1, "sync_enabled").set_bool(true);
+    c(1, "quantize").set_bool(false);
+    run(&mut engine, 0.02);
+    c(1, "play").set_bool(true);
+    run(&mut engine, 0.02);
+    assert!(c(1, "play").get_bool());
+    assert!(!c(1, "play_armed").get_bool());
+}
+
 #[test]
 fn a_deck_synced_while_stopped_starts_in_phase() {
     let (reg, mut engine, mut input) = setup();

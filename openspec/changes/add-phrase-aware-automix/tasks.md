@@ -11,13 +11,13 @@
 
 ## 2. Mixing by hand
 
-- [ ] 2.1 Phrase countdown on the deck header (ticks `add-phrase-analysis` 1.5b too)
-- [ ] 2.2 Phrase quantize size and armed PLAY that starts on the leader's next phrase (engine test)
+- [x] 2.1 Phrase countdown on the deck header (ticks `add-phrase-analysis` 1.5b too)
+- [x] 2.2 Phrase quantize size and armed PLAY that starts on the leader's next phrase (engine test)
 
 ## 3. Docs
 
 - [x] 3.1 Update website/book/src/guide/automix.md
-- [ ] 3.2 Update decks.md (Sync and quantize) with Phrase quantize
+- [x] 3.2 Update decks.md (Sync and quantize) with Phrase quantize
 
 ## Workflow follow-up
 

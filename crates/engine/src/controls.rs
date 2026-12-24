@@ -184,6 +184,8 @@ pub(crate) struct DeckControls {
     pub(crate) beatloop_size: ControlHandle,
     pub(crate) quantize: ControlHandle,
     /// What quantize snaps to, in beats: 1/16 to 4 (a bar), 1 by default.
+    /// 0 is the Phrase size: a paused synced deck's PLAY waits for the
+    /// leader's next phrase change.
     pub(crate) quantize_beats: ControlHandle,
     /// 0, or 1 while synced decks follow this deck, or 2 while it is
     /// pinned as their leader (set 2 to pin, 0 to unpin), as in Mixxx.
@@ -248,6 +250,9 @@ pub(crate) struct DeckControls {
     pub(crate) slip_position: ControlHandle,
     pub(crate) mute: ControlHandle,
     pub(crate) play_indicator: ControlHandle,
+    /// Lit while PLAY is armed to start on the leader's next phrase (the
+    /// Phrase quantize size). Read-only, set by the engine.
+    pub(crate) play_armed: ControlHandle,
     pub(crate) cue_indicator: ControlHandle,
     pub(crate) peak: ControlHandle,
     pub(crate) beatjump_size: ControlHandle,
@@ -529,7 +534,7 @@ impl DeckControls {
                 q.set_bool(true);
                 q
             },
-            quantize_beats: reg.create(g, "quantize_beats", 1.0, 1.0 / 16.0, 4.0, Behavior::Free),
+            quantize_beats: reg.create(g, "quantize_beats", 1.0, 0.0, 4.0, Behavior::Free),
             sync_leader: reg.create(g, "sync_leader", 0.0, 0.0, 2.0, Behavior::Free),
             beatloop_lights: BEATLOOP_SIZES
                 .iter()
@@ -606,6 +611,7 @@ impl DeckControls {
             ),
             mute: reg.toggle(g, "mute"),
             play_indicator: reg.indicator(g, "play_indicator", 1.0),
+            play_armed: reg.indicator(g, "play_armed", 1.0),
             cue_indicator: reg.indicator(g, "cue_indicator", 1.0),
             peak: reg.indicator(g, "PeakIndicator", 1.0),
             beatjump_size: reg.create(g, "beatjump_size", 4.0, 1.0 / 32.0, 512.0, Behavior::Linear),
