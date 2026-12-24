@@ -712,7 +712,7 @@ component SkinMenu inherits Pill {
     }
 }
 
-// Asked before Open… when the set has changes that aren't saved.
+// Asked at the start for a set a studio that closed unexpectedly left unsaved.
 component RecoverQuestion inherits Rectangle {
     in property <string> name;
     in property <string> note;
@@ -721,12 +721,12 @@ component RecoverQuestion inherits Rectangle {
     TouchArea { }
     Rectangle {
         width: 400px;
-        height: 140px;
+        height: recover-rows.preferred-height;
         background: Theme.panel;
         border-width: 1px;
         border-color: Theme.line;
         border-radius: 4px;
-        VerticalLayout {
+        recover-rows := VerticalLayout {
             padding: 16px;
             spacing: 14px;
             Text {
@@ -752,6 +752,7 @@ component RecoverQuestion inherits Rectangle {
     }
 }
 
+// Asked before Open… or closing when the set has changes that aren't saved.
 component UnsavedQuestion inherits Rectangle {
     in property <string> name;
     in property <string> detail: "Opening another set closes this one.";
@@ -2550,7 +2551,8 @@ export component AppWindow inherits Window {
     in property <string> recover-note;
     callback recover-answer(int); // 0 recover, 1 discard
     // File menu: 0 Open…, 1 Save, 2 Save As…, 3 Open… without saving,
-    // 4 New Mixed Set, 5 a new mixed set without saving, 6 Export Audio….
+    // 4 New Mixed Set, 5 a new mixed set without saving, 6 Export Audio…,
+    // 20 close without saving, 21 save and close.
     callback file(int);
     callback save-to(string);
     // An export finished: what came of it, for the status line.
@@ -2726,6 +2728,19 @@ export component AppWindow inherits Window {
     forward-focus: keys;
     keys := FocusScope {
         key-pressed(event) => {
+            // A question is up: only its own keys work.
+            if root.recover-open {
+                if event.text == Key.Return { root.recover-answer(0); }
+                return accept;
+            }
+            if root.confirm-open {
+                if event.text == Key.Return {
+                    root.confirm-open = false;
+                    root.file(root.confirm-then == 20 ? 21 : 1);
+                }
+                if event.text == Key.Escape { root.confirm-open = false; }
+                return accept;
+            }
             if (event.modifiers.control || event.modifiers.meta) && !event.modifiers.alt {
                 if event.text == "s" || event.text == "S" {
                     root.file(event.modifiers.shift ? 2 : 1);
@@ -3615,7 +3630,7 @@ export component AppWindow inherits Window {
         detail: root.confirm-then == 20 ? "Changes you don't save are lost." : "Opening another set closes this one.";
         answer(a) => {
             root.confirm-open = false;
-            if a == 0 { root.file(1); }
+            if a == 0 { root.file(root.confirm-then == 20 ? 21 : 1); }
             if a == 1 { root.file(root.confirm-then); }
         }
     }

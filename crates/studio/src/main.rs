@@ -246,7 +246,14 @@ fn main() {
             Ok(o) => o,
             Err(e) => {
                 eprintln!("openDJ Studio: {e}");
-                std::process::exit(1);
+                Opened {
+                    tracks: clip::demo_set(),
+                    tempo: TEMPO,
+                    returns: vec![("A Return".into(), 0), ("B Return".into(), 0)],
+                    note: format!("Not recovered: {e}"),
+                    doc: Doc::new("Untitled".into(), None),
+                    timeline: Default::default(),
+                }
             }
         },
         Some(path) => match open_set(Path::new(path)) {
@@ -347,8 +354,15 @@ fn open_recovered(id: &str) -> Result<Opened, String> {
         .ok_or("that recovery copy is gone, or another window has it")?;
     let name = left.name();
     let origin = left.origin.as_ref().map(|o| o.path.clone());
-    let (set, folder) = left.recover()?;
-    RECOVERED.set(Some(folder));
+    let set = match left.read() {
+        Ok(set) => set,
+        Err(e) => {
+            // A copy that can't be read isn't offered again.
+            let _ = left.discard(&root);
+            return Err(format!("the recovery copy can't be read: {e}"));
+        }
+    };
+    RECOVERED.set(Some(left.keep()));
     let mut opened = studio_opened(set, name, origin.as_deref());
     // A Live set or a recording it came from isn't a file to save over.
     if !opened.doc.path.as_deref().is_some_and(is_studio_set) {
@@ -805,7 +819,9 @@ fn ui(
             }
             (None, None) => None,
         }
-        .map(|folder| recovery::Writer::start(folder, recovery::INTERVAL)),
+        .map(|folder| {
+            recovery::Writer::start(folder, recovery::INTERVAL, file.borrow().saved.clone())
+        }),
     ));
     let left: Rc<RefCell<Vec<recovery::Left>>> = Rc::new(RefCell::new(
         recovery_root
@@ -890,6 +906,7 @@ fn ui(
             file.clone(),
             note.clone(),
         );
+        let wr = writer.clone();
         window.on_save_to(move |path| {
             let Some(w) = w.upgrade() else { return };
             let mut path = PathBuf::from(path.as_str());
@@ -901,6 +918,9 @@ fn ui(
             }
             match save_set(&c, &p, &returns_kept, &path) {
                 Ok(text) => {
+                    if let Some(writer) = wr.borrow().as_ref() {
+                        writer.saved(Some(&path), text.clone());
+                    }
                     let mut f = f.borrow_mut();
                     f.saved = text;
                     f.doc.name = set_name(&path);
@@ -962,6 +982,22 @@ fn ui(
                         writer.finish();
                     }
                     let _ = slint::quit_event_loop();
+                }
+                // From the same question: Save, then close. A set with no
+                // file yet asks where to save, and stays open.
+                SAVE_AND_QUIT => {
+                    let path = f.borrow().doc.path.clone();
+                    let Some(path) = path else {
+                        win.invoke_file(2);
+                        return;
+                    };
+                    win.invoke_save_to(path.to_string_lossy().as_ref().into());
+                    if f.borrow().saved == set_text(&c, &returns) {
+                        if let Some(writer) = wr.borrow_mut().take() {
+                            writer.finish();
+                        }
+                        let _ = slint::quit_event_loop();
+                    }
                 }
                 // New Mixed Set, unless there are changes to save first.
                 4 => {
@@ -1968,10 +2004,9 @@ fn ui(
     let timer = slint::Timer::default();
     let w = window.as_weak();
     let mut seen = 0u64;
-    // The recovery copy follows the set: looked at every 2 seconds once
-    // something changed (and every 30 regardless), never while unchanged.
-    let (rec_file, rec_writer, rec_returns) = (file.clone(), writer.clone(), returns.to_vec());
-    let mut rec_last = file.borrow().saved.clone();
+    // The recovery copy follows the set: handed to its thread every few
+    // seconds, which writes only when it differs from what is saved.
+    let (rec_writer, rec_returns) = (writer.clone(), returns.to_vec());
     let (mut rec_ticks, mut rec_changed) = (0u32, false);
     timer.start(
         slint::TimerMode::Repeated,
@@ -2016,18 +2051,9 @@ fn ui(
             if (rec_changed && rec_ticks >= RECOVERY_LOOK) || rec_ticks >= RECOVERY_LOOK_ANYWAY {
                 rec_ticks = 0;
                 rec_changed = false;
-                let now = set_now(&controls, &rec_returns);
-                let text = serde_json::to_string(&now).unwrap_or_default();
-                if text != rec_last {
-                    if let Some(writer) = rec_writer.borrow().as_ref() {
-                        let file = rec_file.borrow();
-                        if text == file.saved {
-                            writer.saved(file.doc.path.as_deref());
-                        } else {
-                            writer.changed(now);
-                        }
-                    }
-                    rec_last = text;
+                // Its thread tells whether this differs from what it has.
+                if let Some(writer) = rec_writer.borrow().as_ref() {
+                    writer.changed(set_now(&controls, &rec_returns));
                 }
             }
             if changed {
@@ -2195,9 +2221,13 @@ fn set_now(c: &Controls, returns: &[(String, u32)]) -> set_file::SetFile {
 
 /// The File action that closes the window without saving.
 const QUIT: i32 = 20;
-/// Timer ticks (33 ms) between looks at the set for its recovery copy.
+/// The File action that saves, then closes the window.
+const SAVE_AND_QUIT: i32 = 21;
+/// Timer ticks (33 ms) between looks at the set for its recovery copy:
+/// 2 seconds once the controls report a change, and 5 seconds regardless,
+/// since some edits (the tempo, the Arrangement) don't count there.
 const RECOVERY_LOOK: u32 = 60;
-const RECOVERY_LOOK_ANYWAY: u32 = 900;
+const RECOVERY_LOOK_ANYWAY: u32 = 150;
 
 /// Shows the question for the first copy left behind, or closes it.
 fn offer_recovery(window: &AppWindow, left: &[recovery::Left]) {
@@ -2218,9 +2248,15 @@ fn offer_recovery(window: &AppWindow, left: &[recovery::Left]) {
         m if m < 48 * 60 => format!("{} hours ago", m / 60),
         m => format!("{} days ago", m / (24 * 60)),
     };
-    let mut note = format!("openDJ Studio closed unexpectedly. Its last copy is from {when}.");
+    let mut note =
+        format!("Studio closed unexpectedly. Unsaved changes from {when} can be recovered.");
     if copy.original_changed() {
         note += " The saved set has changed since.";
+    }
+    match left.len() - 1 {
+        0 => {}
+        1 => note += " 1 more set after this.",
+        n => note += &format!(" {n} more sets after this."),
     }
     window.set_recover_note(note.into());
     window.set_recover_open(true);

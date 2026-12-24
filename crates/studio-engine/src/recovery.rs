@@ -23,6 +23,11 @@ const ORIGIN: &str = "origin";
 const LOCK: &str = "lock";
 /// Where discarded copies wait before they are deleted.
 const DISCARDED: &str = "Discarded";
+/// Written into a discarded copy: its age counts from this file's time.
+const DISCARDED_AT: &str = "discarded";
+/// A folder with no copy younger than this may be one a studio is just
+/// starting in, between making it and locking it.
+const STARTING: Duration = Duration::from_secs(60);
 /// How long a discarded copy is kept.
 pub const KEEP_DISCARDED: Duration = Duration::from_secs(7 * 24 * 3600);
 /// While changes keep coming, the newest is written at most this often.
@@ -154,6 +159,9 @@ impl Recovery {
     /// The set was saved or closed on purpose: the folder goes.
     pub fn finish(self) {
         let folder = self.folder.clone();
+        // The copy goes first, while the lock is held: if the folder
+        // can't be removed just now, what stays is no longer offered.
+        let _ = fs::remove_file(folder.join(SET));
         drop(self);
         let _ = fs::remove_dir_all(folder);
     }
@@ -214,11 +222,15 @@ impl Left {
         self.origin.as_ref().is_some_and(Origin::changed)
     }
 
-    /// Reads the copy and hands over its folder, still locked, to go on
-    /// as the recovered set's own.
-    pub fn recover(self) -> Result<(SetFile, Recovery), String> {
-        let set = set_file::read(&self.recovery.folder.join(SET))?;
-        Ok((set, self.recovery))
+    /// Reads the copy.
+    pub fn read(&self) -> Result<SetFile, String> {
+        set_file::read(&self.recovery.folder.join(SET))
+    }
+
+    /// Hands over the copy's folder, still locked, to go on as the
+    /// recovered set's own.
+    pub fn keep(self) -> Recovery {
+        self.recovery
     }
 
     /// Moves the copy aside; [`empty_discarded`] deletes it later.
@@ -231,7 +243,7 @@ impl Left {
         let to = aside.join(name);
         fs::rename(&folder, &to).map_err(|e| format!("can't move {}: {e}", folder.display()))?;
         // The wait counts from now, not from when the copy was written.
-        let _ = File::open(&to).and_then(|f| f.set_modified(SystemTime::now()));
+        let _ = fs::write(to.join(DISCARDED_AT), "");
         Ok(())
     }
 }
@@ -254,8 +266,18 @@ pub fn left_behind(root: &Path) -> Vec<Left> {
         };
         let written = fs::metadata(folder.join(SET)).and_then(|m| m.modified());
         let Ok(written) = written else {
+            // Nothing was changed before that studio went. One made a
+            // moment ago may be a studio that is just starting.
+            let old = entry
+                .metadata()
+                .and_then(|m| m.modified())
+                .ok()
+                .and_then(|t| t.elapsed().ok())
+                .is_some_and(|age| age >= STARTING);
             drop(file);
-            let _ = fs::remove_dir_all(&folder);
+            if old {
+                let _ = fs::remove_dir_all(&folder);
+            }
             continue;
         };
         let origin = fs::read_to_string(folder.join(ORIGIN))
@@ -280,8 +302,8 @@ pub fn empty_discarded(root: &Path, keep: Duration) {
         return;
     };
     for entry in entries.flatten() {
-        let old = entry
-            .metadata()
+        let old = fs::metadata(entry.path().join(DISCARDED_AT))
+            .or_else(|_| entry.metadata())
             .and_then(|m| m.modified())
             .ok()
             .and_then(|t| t.elapsed().ok())
@@ -294,24 +316,35 @@ pub fn empty_discarded(root: &Path, keep: Duration) {
 
 enum Job {
     Write(Box<SetFile>),
-    Saved(Option<PathBuf>),
+    Saved(Option<PathBuf>, String),
+    Finish,
+}
+
+/// The set as one line of text, to tell whether it changed.
+pub fn text(set: &SetFile) -> String {
+    serde_json::to_string(set).unwrap_or_default()
 }
 
 /// Writes the newest set handed to it, at most once per interval, on a
-/// thread of its own.
+/// thread of its own. It compares each set with what is saved or already
+/// copied there too, so the app's own thread only hands sets over.
 pub struct Writer {
     jobs: Option<Sender<Job>>,
     thread: Option<JoinHandle<Recovery>>,
 }
 
 impl Writer {
-    pub fn start(recovery: Recovery, interval: Duration) -> Writer {
+    /// `saved` is the set's [`text`] as its file has it (empty for a set
+    /// that is all unsaved change).
+    pub fn start(recovery: Recovery, interval: Duration, saved: String) -> Writer {
         let (jobs, rx) = mpsc::channel::<Job>();
         let thread = std::thread::Builder::new()
             .name("studio-recovery".into())
             .spawn(move || {
                 let mut last: Option<Instant> = None;
                 let mut waiting: Option<Box<SetFile>> = None;
+                // What the file or the copy holds now.
+                let mut held = saved;
                 loop {
                     // With a set waiting, sleep only until it is due.
                     let due = last.map_or(Duration::ZERO, |l| interval.saturating_sub(l.elapsed()));
@@ -328,9 +361,20 @@ impl Writer {
                         }
                     };
                     match job {
-                        Some(Job::Write(set)) => waiting = Some(set),
-                        Some(Job::Saved(origin)) => {
+                        Some(Job::Write(set)) => {
+                            let now = text(&set);
+                            if now != held {
+                                held = now;
+                                waiting = Some(set);
+                            }
+                        }
+                        Some(Job::Finish) => {
                             waiting = None;
+                            break;
+                        }
+                        Some(Job::Saved(origin, text)) => {
+                            waiting = None;
+                            held = text;
                             if let Err(e) = recovery.saved(origin.as_deref()) {
                                 eprintln!("recovery: {e}");
                             }
@@ -367,10 +411,11 @@ impl Writer {
         }
     }
 
-    /// The set was saved to `origin`: the copy goes until the next change.
-    pub fn saved(&self, origin: Option<&Path>) {
+    /// The set was saved to `origin` as `text`: the copy goes until the
+    /// next change.
+    pub fn saved(&self, origin: Option<&Path>, text: String) {
         if let Some(jobs) = &self.jobs {
-            let _ = jobs.send(Job::Saved(origin.map(Path::to_path_buf)));
+            let _ = jobs.send(Job::Saved(origin.map(Path::to_path_buf), text));
         }
     }
 
@@ -383,6 +428,11 @@ impl Writer {
 
     /// The window closed on purpose (saved, or Don't Save): no copy stays.
     pub fn finish(self) {
+        if let Some(jobs) = &self.jobs {
+            // Nothing more is written: a waiting change would only be
+            // deleted again.
+            let _ = jobs.send(Job::Finish);
+        }
         if let Some(recovery) = self.stop() {
             recovery.finish();
         }
@@ -435,20 +485,27 @@ mod tests {
         // While one window offers it, another doesn't.
         assert!(left_behind(&root).is_empty());
 
-        let (recovered, folder) = left.into_iter().next().unwrap().recover().unwrap();
-        assert_eq!(recovered.tempo, 128.0);
+        let left = left.into_iter().next().unwrap();
+        assert_eq!(left.read().unwrap().tempo, 128.0);
+        let folder = left.keep();
         assert!(left_behind(&root).is_empty(), "the recovered set holds it");
         folder.finish();
         assert!(left_behind(&root).is_empty());
         let _ = fs::remove_dir_all(root);
     }
 
+    #[cfg(unix)]
     #[test]
-    fn a_folder_with_no_copy_is_cleared_away() {
+    fn a_folder_with_no_copy_is_cleared_away_once_it_is_old() {
         let root = root("empty");
         let recovery = Recovery::begin(&root, None).unwrap();
         let folder = recovery.folder().to_path_buf();
         drop(recovery);
+        // Just made: it may be a studio that is starting.
+        assert!(left_behind(&root).is_empty());
+        assert!(folder.exists());
+        let then = SystemTime::now() - 2 * STARTING;
+        File::open(&folder).unwrap().set_modified(then).unwrap();
         assert!(left_behind(&root).is_empty());
         assert!(!folder.exists());
         let _ = fs::remove_dir_all(root);
@@ -520,7 +577,11 @@ mod tests {
         let root = root("writer");
         let recovery = Recovery::begin(&root, None).unwrap();
         let copy = recovery.folder().join(SET);
-        let writer = Writer::start(recovery, Duration::from_millis(300));
+        let writer = Writer::start(recovery, Duration::from_millis(300), text(&set(99.0)));
+        // The set as saved is no change.
+        writer.changed(set(99.0));
+        std::thread::sleep(Duration::from_millis(50));
+        assert!(!copy.exists());
         writer.changed(set(100.0));
         // The first change is written at once.
         let start = Instant::now();
@@ -540,7 +601,16 @@ mod tests {
         writer.changed(set(104.0));
         let recovery = writer.stop().unwrap();
         assert_eq!(set_file::read(&copy).unwrap().tempo, 104.0);
-        recovery.finish();
+        // Saved: the copy goes, and the same set again writes nothing.
+        let writer = Writer::start(recovery, Duration::from_millis(10), String::new());
+        writer.saved(None, text(&set(104.0)));
+        writer.changed(set(104.0));
+        std::thread::sleep(Duration::from_millis(100));
+        assert!(!copy.exists());
+        // Finishing drops a change that still waits.
+        writer.changed(set(105.0));
+        writer.changed(set(106.0));
+        writer.finish();
         assert!(!copy.exists());
         let _ = fs::remove_dir_all(root);
     }
