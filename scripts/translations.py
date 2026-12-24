@@ -147,7 +147,7 @@ def slint_messages(path):
     return found
 
 
-RUST_MACRO = re.compile(r"\b(tr|tr_static|tr_in|trn)!\s*\(")
+RUST_MACRO = re.compile(r"\b(tr|tr_static|tr_static_in|tr_in|trn)!\s*\(")
 
 
 def rust_messages(path):
@@ -173,7 +173,7 @@ def rust_messages(path):
             sys.exit(f"{where}: {m.group(1)}! takes two string literals")
         i = skip_space(text, i + 1)
         second, i = read_string(text, i, where)
-        found.append((first, second, "") if m.group(1) == "tr_in" else ("", first, second))
+        found.append((first, second, "") if m.group(1) in ("tr_in", "tr_static_in") else ("", first, second))
     return found
 
 

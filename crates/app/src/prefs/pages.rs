@@ -958,7 +958,7 @@ impl Prefs {
             return Vec::new();
         }
         tabs.iter()
-            .map(|(name, _)| opendj_i18n::translate(name))
+            .map(|(name, _)| opendj_i18n::translate_here("tab", name))
             .collect()
     }
 }

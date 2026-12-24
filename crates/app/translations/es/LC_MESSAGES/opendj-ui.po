@@ -1093,7 +1093,6 @@ msgid "Turn Slip off"
 msgstr "Desactiva Slip"
 
 #: crates/app/ui/deck_looper.slint
-#: crates/app/src/prefs.rs
 msgid "Recording"
 msgstr "Grabando"
 
@@ -1104,7 +1103,6 @@ msgstr "Silenciado"
 #: crates/app/ui/deck_looper.slint
 #: crates/app/ui/library_side.slint
 #: crates/app/ui/lyrics.slint
-#: crates/app/src/prefs.rs
 msgid "Playing"
 msgstr "Reproduciendo"
 
@@ -1280,7 +1278,6 @@ msgid "Bank {}"
 msgstr "Banco {}"
 
 #: crates/app/ui/deck_pads.slint
-#: crates/app/src/browser/side_tabs.rs
 msgid "Match"
 msgstr "Igualar"
 
@@ -1501,6 +1498,7 @@ msgstr "Conserva los anclajes"
 #: crates/app/ui/deck_tempo.slint
 #: crates/app/ui/grid_editor.slint
 #: crates/app/ui/library_menus.slint
+#: crates/app/src/browser/columns.rs
 msgid "Grid"
 msgstr "Grid"
 
@@ -2049,7 +2047,6 @@ msgid "Bar 1 at play line"
 msgstr "Compás 1 en la línea de reproducción"
 
 #: crates/app/ui/grid_editor.slint
-#: crates/app/src/prefs/keyboard.rs
 msgid "Set"
 msgstr "Fijar"
 
@@ -2274,6 +2271,7 @@ msgid "These lyrics aren't timed, so they can't follow the song."
 msgstr "Esta letra no está sincronizada, así que no puede seguir la canción."
 
 #: crates/app/ui/karaoke.slint
+#: crates/app/src/browser/columns.rs
 msgid "Cover"
 msgstr "Portada"
 
@@ -2436,6 +2434,7 @@ msgstr "QUEDA"
 
 #: crates/app/ui/library_health.slint
 #: crates/app/ui/preferences.slint
+#: crates/app/src/browser/columns.rs
 #: crates/app/src/browser/side_tabs.rs
 #: crates/app/src/prefs.rs
 msgid "Tags"
@@ -2521,10 +2520,12 @@ msgid "Overview"
 msgstr "Resumen"
 
 #: crates/app/ui/library_health.slint
+#: crates/app/src/browser/columns.rs
 msgid "Problem"
 msgstr "Problema"
 
 #: crates/app/ui/library_health.slint
+#: crates/app/src/browser/columns.rs
 msgid "Fix"
 msgstr "Corregir"
 
@@ -2618,6 +2619,7 @@ msgid "Album"
 msgstr "Álbum"
 
 #: crates/app/ui/library_health.slint
+#: crates/app/src/browser/columns.rs
 msgid "Comment"
 msgstr "Comentario"
 
@@ -4001,6 +4003,7 @@ msgid "Player"
 msgstr "Reproductor"
 
 #: crates/app/ui/main_bars.slint
+#: crates/app/src/browser/columns.rs
 msgid "Prep"
 msgstr "Prep"
 
@@ -5709,31 +5712,31 @@ msgstr "Mini reproductor"
 
 #: crates/app/src/app_menu.rs
 msgid "Zoom Waveforms In"
-msgstr "Acercar formas de onda"
+msgstr "Acercar ondas"
 
 #: crates/app/src/app_menu.rs
 msgid "Zoom Waveforms Out"
-msgstr "Alejar formas de onda"
+msgstr "Alejar ondas"
 
 #: crates/app/src/app_menu.rs
 msgid "Reset Waveform Zoom"
-msgstr "Restablecer zoom de formas de onda"
+msgstr "Restablecer zoom de onda"
 
 #: crates/app/src/app_menu.rs
 msgid "Taller Waveforms"
-msgstr "Formas de onda más altas"
+msgstr "Ondas más altas"
 
 #: crates/app/src/app_menu.rs
 msgid "Shorter Waveforms"
-msgstr "Formas de onda más bajas"
+msgstr "Ondas más bajas"
 
 #: crates/app/src/app_menu.rs
 msgid "Reset Waveform Height"
-msgstr "Restablecer altura de formas de onda"
+msgstr "Restablecer altura de onda"
 
 #: crates/app/src/app_menu.rs
 msgid "Waveform Look…"
-msgstr "Apariencia de formas de onda…"
+msgstr "Apariencia de ondas…"
 
 #: crates/app/src/app_menu.rs
 #: crates/app/src/prefs/privacy.rs
@@ -5766,7 +5769,7 @@ msgstr "Sugerir una función…"
 
 #: crates/app/src/app_menu.rs
 msgid "Show Logs and Crash Reports"
-msgstr "Mostrar registros e informes de fallos"
+msgstr "Mostrar registros de fallos"
 
 #: crates/app/src/app_menu.rs
 msgid "About openDJ"
@@ -5778,7 +5781,7 @@ msgstr "Ajustes…"
 
 #: crates/app/src/app_menu.rs
 msgid "Check for Updates Automatically"
-msgstr "Buscar actualizaciones automáticamente"
+msgstr "Actualizar automáticamente"
 
 #: crates/app/src/browser/columns.rs
 msgid "Remix"
@@ -5806,18 +5809,101 @@ msgstr "Energía"
 msgid "Set Stage"
 msgstr "Etapa del set"
 
+#: crates/app/src/browser/columns.rs
+msgid "Year"
+msgstr "Año"
+
+#: crates/app/src/browser/columns.rs
+msgid "Track #"
+msgstr "Pista n.º"
+
+#: crates/app/src/browser/columns.rs
+#: crates/app/src/browser/side_tabs.rs
+#: crates/app/src/prefs/library.rs
+msgid "Cues"
+msgstr "Cues"
+
+#: crates/app/src/browser/columns.rs
+#: crates/app/src/prefs/library.rs
+msgid "Stems"
+msgstr "Stems"
+
+#: crates/app/src/browser/columns.rs
+msgid "Plays"
+msgstr "Reprod."
+
+#: crates/app/src/browser/columns.rs
+msgid "Added"
+msgstr "Agregada"
+
+#: crates/app/src/browser/columns.rs
+msgid "Last Played"
+msgstr "Última vez"
+
+#: crates/app/src/browser/columns.rs
+msgid "Label"
+msgstr "Sello"
+
+#: crates/app/src/browser/columns.rs
+msgid "Composer"
+msgstr "Compositor"
+
+#: crates/app/src/browser/columns.rs
+msgid "Location"
+msgstr "Ubicación"
+
+#: crates/app/src/browser/columns.rs
+msgid "Crates"
+msgstr "Crates"
+
+#: crates/app/src/browser/columns.rs
+msgid "Played At"
+msgstr "Tocada a las"
+
+#: crates/app/src/browser/columns.rs
+msgid "Ready"
+msgstr "Lista"
+
+#: crates/app/src/browser/columns.rs
+msgid "Score"
+msgstr "Puntaje"
+
+#: crates/app/src/browser/columns.rs
+msgid "Tagged"
+msgstr "Etiquetada"
+
+#: crates/app/src/browser/columns.rs
+msgid "Has Cover"
+msgstr "Tiene portada"
+
+#: crates/app/src/browser/columns.rs
+msgid "Checklist Done"
+msgstr "Lista de control completa"
+
+#: crates/app/src/browser/columns.rs
+msgid "Prep Score"
+msgstr "Puntaje de Prep"
+
+#: crates/app/src/browser/columns.rs
+msgid "Health Problem"
+msgstr "Problema de salud"
+
+#: crates/app/src/browser/columns.rs
+msgid "Suggested Fix"
+msgstr "Corrección sugerida"
+
 #: crates/app/src/browser/side_tabs.rs
 msgid "Queue"
 msgstr "Cola"
 
 #: crates/app/src/browser/side_tabs.rs
-msgid "Info"
-msgstr "Info"
+msgctxt "tab"
+msgid "Match"
+msgstr "Compatibles"
 
 #: crates/app/src/browser/side_tabs.rs
-#: crates/app/src/prefs/library.rs
-msgid "Cues"
-msgstr "Cues"
+msgid "Info"
+msgstr "Info"
 
 #: crates/app/src/browser/side_tabs.rs
 msgid "Notes"
@@ -6465,7 +6551,7 @@ msgstr "La interfaz a la que está conectada su salida de línea."
 
 #: crates/app/src/prefs/instruments.rs
 msgid "Input gain"
-msgstr "Ganancia de entrada"
+msgstr "Gain de entrada"
 
 #: crates/app/src/prefs/instruments.rs
 msgid "Lifts a quiet line out to the level of a track."
@@ -6530,6 +6616,11 @@ msgstr "Palabra por palabra: la línea se llena a medida que se canta cada palab
 #: crates/app/src/prefs/keyboard.rs
 msgid "Each key runs a line of openDJscript, such as “rating 3” or “deck 2 sync & play”. Click a key to change it, type the action, or pick one from Actions. {}"
 msgstr "Cada tecla ejecuta una línea de openDJscript, como “rating 3” o “deck 2 sync & play”. Haz clic en una tecla para cambiarla, escribe la acción o elige una en Acciones. {}"
+
+#: crates/app/src/prefs/keyboard.rs
+msgctxt "shortcuts"
+msgid "Set"
+msgstr "Conjunto"
 
 #: crates/app/src/prefs/keyboard.rs
 msgid "Shortcut set"
@@ -6678,10 +6769,6 @@ msgstr "Agregar importación…"
 #: crates/app/src/prefs/library.rs
 msgid "Add an app's library"
 msgstr "Agregar la biblioteca de una app"
-
-#: crates/app/src/prefs/library.rs
-msgid "Stems"
-msgstr "Stems"
 
 #: crates/app/src/prefs/library.rs
 msgid "Stems on load"
@@ -6913,7 +7000,7 @@ msgstr "Columnas Energía 1-10 y Etapa del set. Fijo valora todas las pistas en 
 
 #: crates/app/src/prefs/pages.rs
 msgid "Hold to preview"
-msgstr "Mantener para escuchar"
+msgstr "Preescucha"
 
 #: crates/app/src/prefs/pages.rs
 msgid "Set and return"
@@ -6925,11 +7012,11 @@ msgstr "Botón CUE"
 
 #: crates/app/src/prefs/pages.rs
 msgid "Hold to preview plays while CUE is held, as on club players."
-msgstr "Mantener para escuchar reproduce mientras se mantiene CUE, como en los reproductores de club."
+msgstr "Preescucha reproduce mientras se mantiene CUE, como en los reproductores de club."
 
 #: crates/app/src/prefs/pages.rs
 msgid "Tap to play"
-msgstr "Tocar para reproducir"
+msgstr "Pulsar para reproducir"
 
 #: crates/app/src/prefs/pages.rs
 msgid "Paused hot cues"
@@ -6937,7 +7024,7 @@ msgstr "Hot cues en pausa"
 
 #: crates/app/src/prefs/pages.rs
 msgid "Hold to preview plays from the hot cue while you hold the pad, then goes back and stops; press PLAY while holding to keep it playing. Tap to play plays from the hot cue and keeps playing. A playing deck always jumps."
-msgstr "Mantener para escuchar reproduce desde el hot cue mientras mantienes el pad, luego vuelve y se detiene; presiona PLAY mientras lo mantienes para que siga sonando. Tocar para reproducir reproduce desde el hot cue y sigue sonando. Un deck que suena siempre salta."
+msgstr "Preescucha reproduce desde el hot cue mientras mantienes el pad, luego vuelve y se detiene; presiona PLAY mientras lo mantienes para que siga sonando. Pulsar para reproducir reproduce desde el hot cue y sigue sonando. Un deck que suena siempre salta."
 
 #: crates/app/src/prefs/pages.rs
 msgid "Decks start with quantize on: cues, loops, play and jumps land on the beat. Right-click a deck's SYNC to switch it for that deck."
@@ -7627,6 +7714,11 @@ msgid "Gear"
 msgstr "Equipo"
 
 #: crates/app/src/prefs.rs
+msgctxt "tab"
+msgid "Playing"
+msgstr "Reproducción"
+
+#: crates/app/src/prefs.rs
 msgid "Tempo and key"
 msgstr "Tempo y tonalidad"
 
@@ -7649,6 +7741,11 @@ msgstr "Salud"
 #: crates/app/src/prefs.rs
 msgid "Devices"
 msgstr "Dispositivos"
+
+#: crates/app/src/prefs.rs
+msgctxt "tab"
+msgid "Recording"
+msgstr "Grabación"
 
 #: crates/app/src/prefs.rs
 msgid "MIDI clock"

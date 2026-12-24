@@ -182,6 +182,19 @@ pub fn translate(english: &str) -> String {
     translate_in("", english)
 }
 
+/// For names from a table where only some carry a context: the
+/// translation marked with `context` if there is one, else the plain one.
+pub fn translate_here(context: &str, english: &str) -> String {
+    current_catalog()
+        .and_then(|c| {
+            c.lines
+                .get(&(context.to_string(), english.to_string()))
+                .or_else(|| c.lines.get(&(String::new(), english.to_string())))
+                .map(|forms| forms[0].clone())
+        })
+        .unwrap_or_else(|| english.to_string())
+}
+
 /// As [`translate`], for a line marked with a context because the same
 /// English needs two translations.
 pub fn translate_in(context: &str, english: &str) -> String {
@@ -281,6 +294,16 @@ macro_rules! tr {
 #[macro_export]
 macro_rules! tr_static {
     ($english:literal) => {
+        $english
+    };
+}
+
+/// As [`tr_static!`], for a line whose English needs its own translation
+/// in this place: `tr_static_in!("tab", "Playing")`. Shown through
+/// [`translate_here`] with the same context.
+#[macro_export]
+macro_rules! tr_static_in {
+    ($context:literal, $english:literal) => {
         $english
     };
 }

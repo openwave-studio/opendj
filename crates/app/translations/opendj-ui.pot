@@ -1085,7 +1085,6 @@ msgid "Turn Slip off"
 msgstr ""
 
 #: crates/app/ui/deck_looper.slint
-#: crates/app/src/prefs.rs
 msgid "Recording"
 msgstr ""
 
@@ -1096,7 +1095,6 @@ msgstr ""
 #: crates/app/ui/deck_looper.slint
 #: crates/app/ui/library_side.slint
 #: crates/app/ui/lyrics.slint
-#: crates/app/src/prefs.rs
 msgid "Playing"
 msgstr ""
 
@@ -1272,7 +1270,6 @@ msgid "Bank {}"
 msgstr ""
 
 #: crates/app/ui/deck_pads.slint
-#: crates/app/src/browser/side_tabs.rs
 msgid "Match"
 msgstr ""
 
@@ -1493,6 +1490,7 @@ msgstr ""
 #: crates/app/ui/deck_tempo.slint
 #: crates/app/ui/grid_editor.slint
 #: crates/app/ui/library_menus.slint
+#: crates/app/src/browser/columns.rs
 msgid "Grid"
 msgstr ""
 
@@ -2041,7 +2039,6 @@ msgid "Bar 1 at play line"
 msgstr ""
 
 #: crates/app/ui/grid_editor.slint
-#: crates/app/src/prefs/keyboard.rs
 msgid "Set"
 msgstr ""
 
@@ -2266,6 +2263,7 @@ msgid "These lyrics aren't timed, so they can't follow the song."
 msgstr ""
 
 #: crates/app/ui/karaoke.slint
+#: crates/app/src/browser/columns.rs
 msgid "Cover"
 msgstr ""
 
@@ -2428,6 +2426,7 @@ msgstr ""
 
 #: crates/app/ui/library_health.slint
 #: crates/app/ui/preferences.slint
+#: crates/app/src/browser/columns.rs
 #: crates/app/src/browser/side_tabs.rs
 #: crates/app/src/prefs.rs
 msgid "Tags"
@@ -2513,10 +2512,12 @@ msgid "Overview"
 msgstr ""
 
 #: crates/app/ui/library_health.slint
+#: crates/app/src/browser/columns.rs
 msgid "Problem"
 msgstr ""
 
 #: crates/app/ui/library_health.slint
+#: crates/app/src/browser/columns.rs
 msgid "Fix"
 msgstr ""
 
@@ -2610,6 +2611,7 @@ msgid "Album"
 msgstr ""
 
 #: crates/app/ui/library_health.slint
+#: crates/app/src/browser/columns.rs
 msgid "Comment"
 msgstr ""
 
@@ -3993,6 +3995,7 @@ msgid "Player"
 msgstr ""
 
 #: crates/app/ui/main_bars.slint
+#: crates/app/src/browser/columns.rs
 msgid "Prep"
 msgstr ""
 
@@ -5798,17 +5801,100 @@ msgstr ""
 msgid "Set Stage"
 msgstr ""
 
+#: crates/app/src/browser/columns.rs
+msgid "Year"
+msgstr ""
+
+#: crates/app/src/browser/columns.rs
+msgid "Track #"
+msgstr ""
+
+#: crates/app/src/browser/columns.rs
+#: crates/app/src/browser/side_tabs.rs
+#: crates/app/src/prefs/library.rs
+msgid "Cues"
+msgstr ""
+
+#: crates/app/src/browser/columns.rs
+#: crates/app/src/prefs/library.rs
+msgid "Stems"
+msgstr ""
+
+#: crates/app/src/browser/columns.rs
+msgid "Plays"
+msgstr ""
+
+#: crates/app/src/browser/columns.rs
+msgid "Added"
+msgstr ""
+
+#: crates/app/src/browser/columns.rs
+msgid "Last Played"
+msgstr ""
+
+#: crates/app/src/browser/columns.rs
+msgid "Label"
+msgstr ""
+
+#: crates/app/src/browser/columns.rs
+msgid "Composer"
+msgstr ""
+
+#: crates/app/src/browser/columns.rs
+msgid "Location"
+msgstr ""
+
+#: crates/app/src/browser/columns.rs
+msgid "Crates"
+msgstr ""
+
+#: crates/app/src/browser/columns.rs
+msgid "Played At"
+msgstr ""
+
+#: crates/app/src/browser/columns.rs
+msgid "Ready"
+msgstr ""
+
+#: crates/app/src/browser/columns.rs
+msgid "Score"
+msgstr ""
+
+#: crates/app/src/browser/columns.rs
+msgid "Tagged"
+msgstr ""
+
+#: crates/app/src/browser/columns.rs
+msgid "Has Cover"
+msgstr ""
+
+#: crates/app/src/browser/columns.rs
+msgid "Checklist Done"
+msgstr ""
+
+#: crates/app/src/browser/columns.rs
+msgid "Prep Score"
+msgstr ""
+
+#: crates/app/src/browser/columns.rs
+msgid "Health Problem"
+msgstr ""
+
+#: crates/app/src/browser/columns.rs
+msgid "Suggested Fix"
+msgstr ""
+
 #: crates/app/src/browser/side_tabs.rs
 msgid "Queue"
 msgstr ""
 
 #: crates/app/src/browser/side_tabs.rs
-msgid "Info"
+msgctxt "tab"
+msgid "Match"
 msgstr ""
 
 #: crates/app/src/browser/side_tabs.rs
-#: crates/app/src/prefs/library.rs
-msgid "Cues"
+msgid "Info"
 msgstr ""
 
 #: crates/app/src/browser/side_tabs.rs
@@ -6524,6 +6610,11 @@ msgid "Each key runs a line of openDJscript, such as “rating 3” or “deck 2
 msgstr ""
 
 #: crates/app/src/prefs/keyboard.rs
+msgctxt "shortcuts"
+msgid "Set"
+msgstr ""
+
+#: crates/app/src/prefs/keyboard.rs
 msgid "Shortcut set"
 msgstr ""
 
@@ -6669,10 +6760,6 @@ msgstr ""
 
 #: crates/app/src/prefs/library.rs
 msgid "Add an app's library"
-msgstr ""
-
-#: crates/app/src/prefs/library.rs
-msgid "Stems"
 msgstr ""
 
 #: crates/app/src/prefs/library.rs
@@ -7619,6 +7706,11 @@ msgid "Gear"
 msgstr ""
 
 #: crates/app/src/prefs.rs
+msgctxt "tab"
+msgid "Playing"
+msgstr ""
+
+#: crates/app/src/prefs.rs
 msgid "Tempo and key"
 msgstr ""
 
@@ -7640,6 +7732,11 @@ msgstr ""
 
 #: crates/app/src/prefs.rs
 msgid "Devices"
+msgstr ""
+
+#: crates/app/src/prefs.rs
+msgctxt "tab"
+msgid "Recording"
 msgstr ""
 
 #: crates/app/src/prefs.rs

@@ -28,7 +28,7 @@ pub(crate) use analysis_cache::apply_analysis_cache_settings;
 use broadcasting::{
     air_ceiling_item, lastfm_items, loudness_target_item, scrobble_items, station_field,
 };
-use opendj_i18n::{tr, tr_static};
+use opendj_i18n::{tr, tr_static, tr_static_in};
 use plugins::{plugin_formats, plugin_groups, PluginView};
 
 use std::cell::RefCell;
@@ -198,7 +198,7 @@ fn page_tabs(page: i32) -> Vec<(&'static str, Vec<(i32, usize)>)> {
     let tabs: Vec<(&str, Vec<(i32, usize)>)> = match page {
         GENERAL_PAGE => vec![("", vec![(PRIVACY, 0)])],
         DECKS_PAGE => vec![
-            (tr_static!("Playing"), vec![(DECKS, 0)]),
+            (tr_static_in!("tab", "Playing"), vec![(DECKS, 0)]),
             (tr_static!("Tempo and key"), vec![(DECKS, 1)]),
             (tr_static!("Smart Cues"), vec![(DECKS, 3)]),
         ],
@@ -228,7 +228,7 @@ fn page_tabs(page: i32) -> Vec<(&'static str, Vec<(i32, usize)>)> {
         SOURCES_PAGE => vec![("", vec![(SOURCES, 0), (PLAYER, 0)])],
         AUDIO_PAGE => vec![
             (tr_static!("Devices"), vec![(AUDIO, 0)]),
-            (tr_static!("Recording"), vec![(AUDIO, 1)]),
+            (tr_static_in!("tab", "Recording"), vec![(AUDIO, 1)]),
             (tr_static!("Room EQ"), vec![(AUDIO, 2)]),
             (
                 tr_static!("Broadcast"),

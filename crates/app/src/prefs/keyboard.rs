@@ -40,7 +40,7 @@ impl Prefs {
                 &tr!("Each key runs a line of openDJscript, such as “rating 3” or “deck 2 sync & play”. \
                      Click a key to change it, type the action, or pick one from Actions. {}", fixed),
             ),
-            item("", HEADING, &tr!("Set"), ""),
+            item("", HEADING, &opendj_i18n::tr_in!("shortcuts", "Set"), ""),
         ];
         let sets = settings::keyboard_sets();
         let current = settings::keyboard_set();

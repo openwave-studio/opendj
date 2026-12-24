@@ -8,7 +8,7 @@
 //! Lists: saved ones are dropped. Tabs saved under their old names
 //! (Automix, Shortlist, Related) keep their places.
 
-use opendj_i18n::tr_static;
+use opendj_i18n::{tr_static, tr_static_in};
 use std::cell::RefCell;
 use std::rc::Rc;
 
@@ -20,7 +20,7 @@ use crate::{AppWindow, CueList, SideTab, SideTabs};
 const NAMES: [&str; 12] = [
     tr_static!("Queue"),
     tr_static!("Lists"),
-    tr_static!("Match"),
+    tr_static_in!("tab", "Match"),
     tr_static!("Info"),
     tr_static!("Cues"),
     tr_static!("Checklist"),
@@ -182,7 +182,7 @@ fn publish(app: &AppWindow) {
         .iter()
         .map(|&(i, on)| {
             let row = SideTab {
-                name: opendj_i18n::translate(NAMES[i]).into(),
+                name: opendj_i18n::translate_here("tab", NAMES[i]).into(),
                 about: opendj_i18n::translate(ABOUT[i]).into(),
                 i: i as i32,
                 on,
