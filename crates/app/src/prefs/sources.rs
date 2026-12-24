@@ -1,7 +1,7 @@
 //! Settings › Sources: where music comes from, and which sources the rail shows.
 
 use super::*;
-use opendj_i18n::tr;
+use opendj_i18n::{tr, tr_str};
 
 impl Prefs {
     /// Settings › Sources: the cache every source shares, then each source
@@ -34,7 +34,7 @@ impl Prefs {
                     "{} used by tracks played from your servers; the oldest go first. \
                          Manage under Collection › Storage clears them.",
                     if used == 0 {
-                        "Nothing".to_string()
+                        tr_str!("Nothing").to_string()
                     } else {
                         size(used)
                     },
@@ -88,9 +88,9 @@ impl Prefs {
                 let (status, detail) = if addon {
                     (1, "Through its add-on".to_string())
                 } else if signed_in {
-                    (1, "Signed in".to_string())
+                    (1, tr_str!("Signed in").to_string())
                 } else {
-                    (0, "Not signed in".to_string())
+                    (0, tr_str!("Not signed in").to_string())
                 };
                 // Nothing to open: the help sits behind ⓘ and Sign out on
                 // the row.
@@ -149,11 +149,11 @@ impl Prefs {
                 let config = settings::plugin_config(plugin.manifest().id);
                 let set_up = !crate::sources::needs_setup(&plugin.settings(), &config);
                 let mut detail = if !set_up {
-                    "Not set up".to_string()
+                    tr_str!("Not set up").to_string()
                 } else if self.plugin_plays[n] {
-                    "Set up".to_string()
+                    tr_str!("Set up").to_string()
                 } else {
-                    "Ready".to_string()
+                    opendj_i18n::tr_in!("state", "Ready")
                 };
                 let cached = each
                     .get(&crate::sources::cache_key(name))

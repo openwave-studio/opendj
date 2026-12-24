@@ -3,7 +3,7 @@
 //! the lists and tracks of the node it was opened on, and the export
 //! itself on a thread of its own (see [`opendj_export`]).
 
-use opendj_i18n::tr;
+use opendj_i18n::{tr, tr_str};
 use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -206,7 +206,7 @@ impl Browser {
         self.usb.job = Some(Job { messages, stop });
         ui.set_running(true);
         ui.set_progress(0.0);
-        ui.set_status("Starting…".into());
+        ui.set_status(tr_str!("Starting…").into());
     }
 
     /// Shows how the export is going; called from the UI timer.

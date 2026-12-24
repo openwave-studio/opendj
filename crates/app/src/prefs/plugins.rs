@@ -120,7 +120,7 @@ pub(super) fn plugin_groups(
             continue;
         }
         let maker = match f.vendor.trim() {
-            "" => "Other".to_string(),
+            "" => tr_str!("Other").to_string(),
             v => v.to_string(),
         };
         let text = format!("{} {}", f.name, maker).to_lowercase();
@@ -176,7 +176,7 @@ impl Prefs {
             )
         };
         let scan = PrefItem {
-            action: if p.scanning() { "" } else { "Scan" }.into(),
+            action: if p.scanning() { "" } else { tr_str!("Scan") }.into(),
             value: if p.scanning() {
                 // Just the count: the file's name is in the line below.
                 note.split(':').next().unwrap_or_default().into()
@@ -470,7 +470,7 @@ impl Prefs {
                     },
                     SettingKind::Folder => PrefItem {
                         value: match config.get(s.key) {
-                            "" => "Default".into(),
+                            "" => opendj_i18n::tr_in!("folder", "Default").into(),
                             set => set.into(),
                         },
                         action: tr!("Choose…").into(),

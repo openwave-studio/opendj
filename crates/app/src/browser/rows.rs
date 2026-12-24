@@ -181,7 +181,7 @@ impl Browser {
             } else if f.dir.is_none() {
                 tr!("Pick a folder on the left.")
             } else if f.paths.is_empty() && f.reading {
-                "Reading…".into()
+                tr_str!("Reading…").into()
             } else if f.paths.is_empty() && f.recursive {
                 tr!("No music in this folder or its subfolders.")
             } else if f.paths.is_empty() {
@@ -199,7 +199,7 @@ impl Browser {
         if let Some(e) = st.errors.get(key) {
             e.clone()
         } else if st.loading.contains(key) && !st.tracks.contains_key(key) {
-            "Loading…".into()
+            tr_str!("Loading…").into()
         } else if st.tracks.get(key).is_some_and(|t| t.is_empty()) {
             tr!("This playlist is empty.")
         } else {

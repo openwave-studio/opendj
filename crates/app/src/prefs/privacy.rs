@@ -2,7 +2,7 @@
 //! over the network on its own with the switches that stop it.
 
 use super::*;
-use opendj_i18n::tr;
+use opendj_i18n::{tr, tr_str};
 
 /// Shows or hides the next usage stats payload.
 const SHOW_USAGE: &str = "usage_show";
@@ -13,7 +13,12 @@ const OPEN_WEBSITE: &str = "open_website";
 /// row draws its button only with a label in `action`.
 fn see_whats_sent(shown: bool) -> PrefItem {
     PrefItem {
-        action: if shown { "Hide" } else { "Show" }.into(),
+        action: if shown {
+            tr_str!("Hide")
+        } else {
+            tr_str!("Show")
+        }
+        .into(),
         ..item(
             SHOW_USAGE,
             BUTTON,

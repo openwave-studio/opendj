@@ -157,7 +157,7 @@ impl Browser {
                 },
                 _ => HomeTile {
                     name: artist.into(),
-                    detail: "Artist".into(),
+                    detail: tr_str!("Artist").into(),
                     round: true,
                     ..Default::default()
                 },

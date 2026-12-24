@@ -21,6 +21,7 @@ msgstr ""
 #: crates/app/ui/skins.slint
 #: crates/app/ui/toppanels.slint
 #: crates/app/ui/wave_view.slint
+#: crates/app/src/prefs/keyboard.rs
 msgid "Reset"
 msgstr ""
 
@@ -277,6 +278,7 @@ msgstr ""
 #: crates/app/ui/session.slint
 #: crates/app/ui/slot_swap.slint
 #: crates/app/ui/usb_export.slint
+#: crates/app/src/prefs/backups.rs
 msgid "Cancel"
 msgstr ""
 
@@ -599,6 +601,7 @@ msgstr ""
 #: crates/app/ui/library_health.slint
 #: crates/app/src/browser/columns.rs
 #: crates/app/src/browser/filters.rs
+#: crates/app/src/prefs/broadcasting.rs
 msgid "Genre"
 msgstr ""
 
@@ -840,6 +843,7 @@ msgid "Root"
 msgstr ""
 
 #: crates/app/ui/deck_instrument.slint
+#: crates/app/src/controller_editor.rs
 msgid "Scale"
 msgstr ""
 
@@ -1384,6 +1388,7 @@ msgstr ""
 #: crates/app/ui/library_tracks.slint
 #: crates/app/ui/room_eq.slint
 #: crates/app/ui/session.slint
+#: crates/app/src/prefs.rs
 msgid "Save"
 msgstr ""
 
@@ -1401,6 +1406,7 @@ msgstr ""
 #: crates/app/ui/deck_titles.slint
 #: crates/app/ui/library_tree.slint
 #: crates/app/ui/sampler.slint
+#: crates/app/src/controller_editor.rs
 msgid "Rename…"
 msgstr ""
 
@@ -1472,6 +1478,8 @@ msgstr ""
 
 #: crates/app/ui/deck_strips.slint
 #: crates/app/ui/session.slint
+#: crates/app/src/browser/sets.rs
+#: crates/app/src/controller_editor.rs
 #: crates/app/src/prefs/tags.rs
 msgid "Delete"
 msgstr ""
@@ -1714,6 +1722,7 @@ msgstr ""
 #: crates/app/ui/filters.slint
 #: crates/app/ui/instruments.slint
 #: crates/app/ui/sampler.slint
+#: crates/app/src/prefs/broadcasting.rs
 #: crates/app/src/prefs/instruments.rs
 #: crates/app/src/prefs/keyboard.rs
 msgid "Name"
@@ -1774,6 +1783,7 @@ msgid "Every field is on the bar."
 msgstr ""
 
 #: crates/app/ui/filters.slint
+#: crates/app/src/room_eq.rs
 msgid "Revert"
 msgstr ""
 
@@ -1792,6 +1802,7 @@ msgstr ""
 #: crates/app/ui/library_side_tabs.slint
 #: crates/app/ui/sampler.slint
 #: crates/app/ui/sources.slint
+#: crates/app/src/prefs/storage.rs
 msgid "Clear"
 msgstr ""
 
@@ -1876,6 +1887,7 @@ msgstr ""
 #: crates/app/ui/library_tree.slint
 #: crates/app/ui/preferences.slint
 #: crates/app/ui/sources.slint
+#: crates/app/src/browser/store_rows.rs
 #: crates/app/src/tutorials.rs
 msgid "Search"
 msgstr ""
@@ -1889,6 +1901,10 @@ msgstr ""
 #: crates/app/ui/library_side_tabs.slint
 #: crates/app/ui/remote.slint
 #: crates/app/ui/sources.slint
+#: crates/app/src/prefs/broadcasting.rs
+#: crates/app/src/prefs/instruments.rs
+#: crates/app/src/prefs/keyboard.rs
+#: crates/app/src/prefs/library.rs
 #: crates/app/src/prefs/tags.rs
 msgid "Remove"
 msgstr ""
@@ -1900,6 +1916,7 @@ msgstr ""
 #: crates/app/ui/skins.slint
 #: crates/app/ui/tasks.slint
 #: crates/app/src/prefs/broadcasting.rs
+#: crates/app/src/prefs/controllers.rs
 #: crates/app/src/tour.rs
 msgid "Done"
 msgstr ""
@@ -2311,6 +2328,7 @@ msgstr ""
 #: crates/app/ui/pages.slint
 #: crates/app/ui/sources.slint
 #: crates/app/src/browser/tree.rs
+#: crates/app/src/sources.rs
 msgid "Albums"
 msgstr ""
 
@@ -2659,8 +2677,10 @@ msgstr ""
 #: crates/app/ui/library_health.slint
 #: crates/app/ui/preferences.slint
 #: crates/app/ui/sources.slint
+#: crates/app/src/browser/catalog.rs
 #: crates/app/src/browser/columns.rs
 #: crates/app/src/browser/filters.rs
+#: crates/app/src/browser/home.rs
 msgid "Artist"
 msgstr ""
 
@@ -2782,6 +2802,9 @@ msgid "Search Again"
 msgstr ""
 
 #: crates/app/ui/library_health.slint
+#: crates/app/src/browser/info.rs
+#: crates/app/src/browser/store_rows.rs
+#: crates/app/src/prefs/broadcasting.rs
 #: crates/app/src/prefs/controllers.rs
 msgid "Open"
 msgstr ""
@@ -2842,6 +2865,7 @@ msgstr ""
 #: crates/app/ui/library_menus.slint
 #: crates/app/ui/library_tracks.slint
 #: crates/app/ui/sources.slint
+#: crates/app/src/main.rs
 msgid "Download"
 msgstr ""
 
@@ -3203,6 +3227,7 @@ msgid "Keep Going"
 msgstr ""
 
 #: crates/app/ui/library_side.slint
+#: crates/app/src/prefs/library.rs
 msgid "Everything"
 msgstr ""
 
@@ -3426,6 +3451,7 @@ msgid "TRACKS"
 msgstr ""
 
 #: crates/app/ui/library_tracks.slint
+#: crates/app/src/browser/store_rows.rs
 #: crates/app/src/sources.rs
 msgid "Nothing found."
 msgstr ""
@@ -3647,6 +3673,7 @@ msgid "Include subfolders"
 msgstr ""
 
 #: crates/app/ui/library_tree.slint
+#: crates/app/src/prefs/broadcasting.rs
 #: crates/app/src/prefs/sources.rs
 msgid "Sign out"
 msgstr ""
@@ -3735,6 +3762,7 @@ msgstr ""
 
 #: crates/app/ui/library_tree.slint
 #: crates/app/ui/session.slint
+#: crates/app/src/controller_editor.rs
 msgid "Duplicate"
 msgstr ""
 
@@ -3902,6 +3930,7 @@ msgstr ""
 
 #: crates/app/ui/lyrics.slint
 #: crates/app/src/browser/side_tabs.rs
+#: crates/app/src/browser/tasks.rs
 msgid "Lyrics"
 msgstr ""
 
@@ -3927,6 +3956,8 @@ msgid "Web page"
 msgstr ""
 
 #: crates/app/ui/lyrics.slint
+#: crates/app/src/browser/usb.rs
+#: crates/app/src/main.rs
 msgid "Starting…"
 msgstr ""
 
@@ -4262,6 +4293,7 @@ msgstr ""
 
 #: crates/app/ui/pages.slint
 #: crates/app/ui/sources.slint
+#: crates/app/src/sources.rs
 msgid "Tracks"
 msgstr ""
 
@@ -4392,6 +4424,7 @@ msgstr ""
 
 #: crates/app/ui/preferences.slint
 #: crates/app/ui/tourmark.slint
+#: crates/app/src/prefs.rs
 #: crates/app/src/tour.rs
 msgid "Next"
 msgstr ""
@@ -4415,6 +4448,7 @@ msgstr ""
 #: crates/app/ui/preferences.slint
 #: crates/app/src/prefs/library.rs
 #: crates/app/src/prefs/plugins.rs
+#: crates/app/src/prefs/vinyl.rs
 #: crates/app/src/prefs.rs
 msgid "Choose…"
 msgstr ""
@@ -4430,6 +4464,11 @@ msgstr ""
 #: crates/app/ui/preferences.slint
 #: crates/app/src/prefs/keyboard.rs
 msgid "Actions"
+msgstr ""
+
+#: crates/app/ui/preferences.slint
+#: crates/app/src/prefs/controllers.rs
+msgid "Connected"
 msgstr ""
 
 #: crates/app/ui/preferences.slint
@@ -4622,6 +4661,17 @@ msgid "Waiting for a phone"
 msgstr ""
 
 #: crates/app/ui/room_eq.slint
+#: crates/app/ui/toppanels.slint
+#: crates/app/src/prefs/audio.rs
+#: crates/app/src/prefs/pages.rs
+#: crates/app/src/prefs/vinyl.rs
+#: crates/app/src/room_eq.rs
+#: crates/app/src/track_end.rs
+#: crates/app/src/wave_look.rs
+msgid "Off"
+msgstr ""
+
+#: crates/app/ui/room_eq.slint
 msgid "Bypass"
 msgstr ""
 
@@ -4650,6 +4700,8 @@ msgid "Sample Packs"
 msgstr ""
 
 #: crates/app/ui/sampler.slint
+#: crates/app/src/controller_editor.rs
+#: crates/app/src/prefs/keyboard.rs
 msgid "Import…"
 msgstr ""
 
@@ -4684,6 +4736,7 @@ msgid "✓ Got it"
 msgstr ""
 
 #: crates/app/ui/sampler.slint
+#: crates/app/src/browser/store_rows.rs
 msgid "Get"
 msgstr ""
 
@@ -4769,6 +4822,8 @@ msgid "Paste"
 msgstr ""
 
 #: crates/app/ui/session.slint
+#: crates/app/src/browser/sets.rs
+#: crates/app/src/controller_editor.rs
 msgid "Rename"
 msgstr ""
 
@@ -5071,6 +5126,7 @@ msgid "Update"
 msgstr ""
 
 #: crates/app/ui/skins.slint
+#: crates/app/src/update.rs
 msgid "Installing…"
 msgstr ""
 
@@ -5343,6 +5399,7 @@ msgid "All done"
 msgstr ""
 
 #: crates/app/ui/tasks.slint
+#: crates/app/src/browser/tasks.rs
 msgid "Paused"
 msgstr ""
 
@@ -5494,10 +5551,13 @@ msgid "On air"
 msgstr ""
 
 #: crates/app/ui/toppanels.slint
+#: crates/app/src/mixcloud.rs
+#: crates/app/src/prefs/broadcasting.rs
 msgid "Connecting…"
 msgstr ""
 
 #: crates/app/ui/toppanels.slint
+#: crates/app/src/browser/tasks.rs
 msgid "Failed"
 msgstr ""
 
@@ -5621,6 +5681,7 @@ msgid "3-Band"
 msgstr ""
 
 #: crates/app/ui/wave_height.slint
+#: crates/app/src/browser/info.rs
 #: crates/app/src/prefs/instruments.rs
 msgid "Mono"
 msgstr ""
@@ -5655,6 +5716,8 @@ msgid "White"
 msgstr ""
 
 #: crates/app/ui/wave_height.slint
+#: crates/app/src/prefs/library.rs
+#: crates/app/src/room_eq.rs
 msgid "Custom"
 msgstr ""
 
@@ -5903,6 +5966,9 @@ msgid "Couldn't read the key file {}: {}"
 msgstr ""
 
 #: crates/app/src/apple_music.rs
+#: crates/app/src/soundcloud.rs
+#: crates/app/src/spotify.rs
+#: crates/app/src/tidal.rs
 msgid "Signing in…"
 msgstr ""
 
@@ -5911,6 +5977,7 @@ msgid "Couldn't sign in again: {}"
 msgstr ""
 
 #: crates/app/src/apple_music.rs
+#: crates/app/src/prefs/sources.rs
 msgid "Not signed in"
 msgstr ""
 
@@ -5963,6 +6030,8 @@ msgid "Rhythm"
 msgstr ""
 
 #: crates/app/src/audio_plugins.rs
+#: crates/app/src/prefs/plugins.rs
+#: crates/app/src/prefs/storage.rs
 msgid "Other"
 msgstr ""
 
@@ -6095,8 +6164,28 @@ msgstr ""
 msgid "Off: tracks you download stay in {} and you add them yourself."
 msgstr ""
 
+#: crates/app/src/browser/catalog.rs
+#: crates/app/src/browser/store_rows.rs
+#: crates/app/src/sources.rs
+msgid "Searching…"
+msgstr ""
+
+#: crates/app/src/browser/catalog.rs
+#: crates/app/src/browser/rows.rs
+msgid "Loading…"
+msgstr ""
+
 #: crates/app/src/browser/checklist.rs
 msgid "No grid yet"
+msgstr ""
+
+#: crates/app/src/browser/checklist.rs
+#: crates/app/src/browser/info.rs
+msgid "Locked"
+msgstr ""
+
+#: crates/app/src/browser/checklist.rs
+msgid "Edited"
 msgstr ""
 
 #: crates/app/src/browser/checklist.rs
@@ -6221,6 +6310,10 @@ msgid "Still looking up the last batch."
 msgstr ""
 
 #: crates/app/src/browser/cleanup.rs
+msgid "File name"
+msgstr ""
+
+#: crates/app/src/browser/cleanup.rs
 msgid "None of these has an \"Artist - Title\" file name for an artist or title it lacks."
 msgstr ""
 
@@ -6230,10 +6323,6 @@ msgstr ""
 
 #: crates/app/src/browser/cleanup.rs
 msgid "Looking up: {} of {}, {} found…"
-msgstr ""
-
-#: crates/app/src/browser/cleanup.rs
-msgid "File name"
 msgstr ""
 
 #: crates/app/src/browser/cleanup.rs
@@ -6316,6 +6405,7 @@ msgstr ""
 
 #: crates/app/src/browser/columns.rs
 #: crates/app/src/prefs/library.rs
+#: crates/app/src/prefs/storage.rs
 msgid "Stems"
 msgstr ""
 
@@ -6395,6 +6485,10 @@ msgstr ""
 
 #: crates/app/src/browser/filters.rs
 msgid "No stage"
+msgstr ""
+
+#: crates/app/src/browser/filters.rs
+msgid "Main genre"
 msgstr ""
 
 #: crates/app/src/browser/filters.rs
@@ -7000,6 +7094,14 @@ msgstr ""
 msgid "No one file found for {}: use Find file… or remove."
 msgstr ""
 
+#: crates/app/src/browser/history.rs
+msgid "Today"
+msgstr ""
+
+#: crates/app/src/browser/history.rs
+msgid "Yesterday"
+msgstr ""
+
 #: crates/app/src/browser/home.rs
 msgid "Good morning"
 msgstr ""
@@ -7049,6 +7151,12 @@ msgid "Undo Move to Albums ({})"
 msgstr ""
 
 #: crates/app/src/browser/info.rs
+#: crates/app/src/prefs/storage.rs
+#: crates/app/src/prefs.rs
+msgid "Analysis"
+msgstr ""
+
+#: crates/app/src/browser/info.rs
 msgid "Your edit"
 msgstr ""
 
@@ -7058,6 +7166,15 @@ msgstr ""
 
 #: crates/app/src/browser/info.rs
 msgid "Label, composer, disc, ISRC"
+msgstr ""
+
+#: crates/app/src/browser/info.rs
+msgid "Pick…"
+msgstr ""
+
+#: crates/app/src/browser/info.rs
+#: crates/app/src/prefs/instruments.rs
+msgid "Stereo"
 msgstr ""
 
 #: crates/app/src/browser/info.rs
@@ -7082,6 +7199,10 @@ msgstr ""
 
 #: crates/app/src/browser/info.rs
 msgid "edit"
+msgstr ""
+
+#: crates/app/src/browser/info.rs
+msgid "Looking up online…"
 msgstr ""
 
 #: crates/app/src/browser/info_lists.rs
@@ -7233,6 +7354,10 @@ msgstr ""
 
 #: crates/app/src/browser/lyrics.rs
 msgid "Transcribed by openDJ · {}"
+msgstr ""
+
+#: crates/app/src/browser/lyrics.rs
+msgid "Looking on LRCLIB…"
 msgstr ""
 
 #: crates/app/src/browser/matching.rs
@@ -7400,6 +7525,10 @@ msgid "Pick a folder on the left."
 msgstr ""
 
 #: crates/app/src/browser/rows.rs
+msgid "Reading…"
+msgstr ""
+
+#: crates/app/src/browser/rows.rs
 msgid "No music in this folder or its subfolders."
 msgstr ""
 
@@ -7441,6 +7570,11 @@ msgstr ""
 
 #: crates/app/src/browser/sets.rs
 msgid "Empty since it was brought in"
+msgstr ""
+
+#: crates/app/src/browser/sets.rs
+msgctxt "list"
+msgid "Empty"
 msgstr ""
 
 #: crates/app/src/browser/sets.rs
@@ -7585,6 +7719,10 @@ msgid "Search the stores above, or right-click a track in your library and choos
 msgstr ""
 
 #: crates/app/src/browser/store_rows.rs
+msgid "Buy"
+msgstr ""
+
+#: crates/app/src/browser/store_rows.rs
 msgid "Search {} for “{}”"
 msgstr ""
 
@@ -7644,7 +7782,24 @@ msgstr[0] ""
 msgstr[1] ""
 
 #: crates/app/src/browser/tasks.rs
+msgid "Analyze"
+msgstr ""
+
+#: crates/app/src/browser/tasks.rs
 msgid "Health: duplicates"
+msgstr ""
+
+#: crates/app/src/browser/tasks.rs
+msgid "Covers"
+msgstr ""
+
+#: crates/app/src/browser/tasks.rs
+msgid "Waiting"
+msgstr ""
+
+#: crates/app/src/browser/tasks.rs
+msgctxt "stems"
+msgid "Ready"
 msgstr ""
 
 #: crates/app/src/browser/usb.rs
@@ -7688,6 +7843,10 @@ msgid " and {} more"
 msgstr ""
 
 #: crates/app/src/browser/wanted.rs
+msgid "Open Page"
+msgstr ""
+
+#: crates/app/src/browser/wanted.rs
 msgid "Your library has every track of this list."
 msgstr ""
 
@@ -7721,10 +7880,6 @@ msgstr ""
 
 #: crates/app/src/browser/wanted.rs
 msgid "Open in {}"
-msgstr ""
-
-#: crates/app/src/browser/wanted.rs
-msgid "Open Page"
 msgstr ""
 
 #: crates/app/src/browser/wanted.rs
@@ -7900,6 +8055,18 @@ msgid "Mode: on/off each press"
 msgstr ""
 
 #: crates/app/src/controller_editor.rs
+msgid "Duplicate…"
+msgstr ""
+
+#: crates/app/src/controller_editor.rs
+msgid "Delete…"
+msgstr ""
+
+#: crates/app/src/controller_editor.rs
+msgid "Export…"
+msgstr ""
+
+#: crates/app/src/controller_editor.rs
 msgid "Export for Mixxx…"
 msgstr ""
 
@@ -7968,6 +8135,10 @@ msgid "Saved {}."
 msgstr ""
 
 #: crates/app/src/controller_editor.rs
+msgid "Exported"
+msgstr ""
+
+#: crates/app/src/controller_editor.rs
 msgid "Couldn't export"
 msgstr ""
 
@@ -7985,6 +8156,36 @@ msgstr ""
 
 #: crates/app/src/controller_editor.rs
 msgid "Plug in the {} to find a control by pressing it"
+msgstr ""
+
+#: crates/app/src/controller_editor.rs
+msgid "Used with"
+msgstr ""
+
+#: crates/app/src/controller_editor.rs
+msgid "Deck order"
+msgstr ""
+
+#: crates/app/src/controller_editor.rs
+msgid "Knobs and faders"
+msgstr ""
+
+#: crates/app/src/controller_editor.rs
+msgid "Pick-up"
+msgstr ""
+
+#: crates/app/src/controller_editor.rs
+msgid "Pitch bend"
+msgstr ""
+
+#: crates/app/src/controller_editor.rs
+#: crates/app/src/prefs/audio.rs
+#: crates/app/src/tutorials.rs
+msgid "Scratch"
+msgstr ""
+
+#: crates/app/src/controller_editor.rs
+msgid "Pad modes"
 msgstr ""
 
 #: crates/app/src/deck_display.rs
@@ -8215,6 +8416,18 @@ msgstr ""
 msgid "Extra large"
 msgstr ""
 
+#: crates/app/src/lookup.rs
+msgid "Searching MusicBrainz…"
+msgstr ""
+
+#: crates/app/src/lookup.rs
+msgid "Checking Discogs…"
+msgstr ""
+
+#: crates/app/src/lookup.rs
+msgid "Finding the genre…"
+msgstr ""
+
 #: crates/app/src/main.rs
 #: crates/app/src/mixer_picker.rs
 #: crates/app/src/prefs/audio.rs
@@ -8226,6 +8439,34 @@ msgstr ""
 #: crates/app/src/main.rs
 #: crates/app/src/prefs/audio.rs
 msgid "{} (not connected)"
+msgstr ""
+
+#: crates/app/src/main.rs
+msgid "Finding audio devices"
+msgstr ""
+
+#: crates/app/src/main.rs
+msgid "Starting audio"
+msgstr ""
+
+#: crates/app/src/main.rs
+msgid "Opening the library"
+msgstr ""
+
+#: crates/app/src/main.rs
+msgid "Building the window"
+msgstr ""
+
+#: crates/app/src/main.rs
+msgid "Looking for plugins"
+msgstr ""
+
+#: crates/app/src/main.rs
+msgid "Connecting controllers"
+msgstr ""
+
+#: crates/app/src/main.rs
+msgid "Install & restart"
 msgstr ""
 
 #: crates/app/src/map_mode.rs
@@ -8349,6 +8590,14 @@ msgid "Fast loading keeps the detailed waveform on disk. Save space keeps a smal
 msgstr ""
 
 #: crates/app/src/prefs/analysis_cache.rs
+msgid "Confirm"
+msgstr ""
+
+#: crates/app/src/prefs/analysis_cache.rs
+msgid "Compact…"
+msgstr ""
+
+#: crates/app/src/prefs/analysis_cache.rs
 msgid "Compact existing"
 msgstr ""
 
@@ -8358,6 +8607,10 @@ msgstr ""
 
 #: crates/app/src/prefs/analysis_cache.rs
 msgid "Analysis cache result"
+msgstr ""
+
+#: crates/app/src/prefs/analysis_cache.rs
+msgid "Compacting…"
 msgstr ""
 
 #: crates/app/src/prefs/audio.rs
@@ -8398,11 +8651,6 @@ msgid "Linear"
 msgstr ""
 
 #: crates/app/src/prefs/audio.rs
-#: crates/app/src/tutorials.rs
-msgid "Scratch"
-msgstr ""
-
-#: crates/app/src/prefs/audio.rs
 msgid "Crossfader curve"
 msgstr ""
 
@@ -8436,14 +8684,6 @@ msgstr ""
 
 #: crates/app/src/prefs/audio.rs
 msgid "Mic"
-msgstr ""
-
-#: crates/app/src/prefs/audio.rs
-#: crates/app/src/prefs/pages.rs
-#: crates/app/src/prefs/vinyl.rs
-#: crates/app/src/track_end.rs
-#: crates/app/src/wave_look.rs
-msgid "Off"
 msgstr ""
 
 #: crates/app/src/prefs/audio.rs
@@ -8541,6 +8781,10 @@ msgid "Last backup {}"
 msgstr ""
 
 #: crates/app/src/prefs/backups.rs
+msgid "No backups yet"
+msgstr ""
+
+#: crates/app/src/prefs/backups.rs
 msgid "Backing up…"
 msgstr ""
 
@@ -8557,7 +8801,15 @@ msgid "Your library (cues, tags, crates, playlists) and settings. The newest {} 
 msgstr ""
 
 #: crates/app/src/prefs/backups.rs
+msgid "Backup folder"
+msgstr ""
+
+#: crates/app/src/prefs/backups.rs
 msgid "Back up now"
+msgstr ""
+
+#: crates/app/src/prefs/backups.rs
+msgid "Restore…"
 msgstr ""
 
 #: crates/app/src/prefs/backups.rs
@@ -8610,6 +8862,10 @@ msgstr ""
 
 #: crates/app/src/prefs/broadcasting.rs
 msgid "Overlay style"
+msgstr ""
+
+#: crates/app/src/prefs/broadcasting.rs
+msgid "Files folder"
 msgstr ""
 
 #: crates/app/src/prefs/broadcasting.rs
@@ -8693,6 +8949,14 @@ msgid "Last.fm shared secret"
 msgstr ""
 
 #: crates/app/src/prefs/broadcasting.rs
+msgid "Waiting…"
+msgstr ""
+
+#: crates/app/src/prefs/broadcasting.rs
+msgid "Sign in"
+msgstr ""
+
+#: crates/app/src/prefs/broadcasting.rs
 msgid "Last.fm account"
 msgstr ""
 
@@ -8717,6 +8981,10 @@ msgid "Server and stream"
 msgstr ""
 
 #: crates/app/src/prefs/broadcasting.rs
+msgid "What openDJ calls it."
+msgstr ""
+
+#: crates/app/src/prefs/broadcasting.rs
 msgid "Icecast 2"
 msgstr ""
 
@@ -8730,6 +8998,27 @@ msgstr ""
 
 #: crates/app/src/prefs/broadcasting.rs
 msgid "Most hosts run Icecast. Shoutcast 2 servers take Shoutcast 1 streams."
+msgstr ""
+
+#: crates/app/src/prefs/broadcasting.rs
+msgid "Address"
+msgstr ""
+
+#: crates/app/src/prefs/broadcasting.rs
+#: crates/app/src/prefs.rs
+msgid "Port"
+msgstr ""
+
+#: crates/app/src/prefs/broadcasting.rs
+msgid "Mount point"
+msgstr ""
+
+#: crates/app/src/prefs/broadcasting.rs
+msgid "User"
+msgstr ""
+
+#: crates/app/src/prefs/broadcasting.rs
+msgid "Usually source."
 msgstr ""
 
 #: crates/app/src/prefs/broadcasting.rs
@@ -8777,6 +9066,19 @@ msgid "Opus carries titles in the stream itself, by starting it again at each tr
 msgstr ""
 
 #: crates/app/src/prefs/broadcasting.rs
+msgid "Stream name"
+msgstr ""
+
+#: crates/app/src/prefs/broadcasting.rs
+#: crates/app/src/prefs/privacy.rs
+msgid "Website"
+msgstr ""
+
+#: crates/app/src/prefs/broadcasting.rs
+msgid "Description"
+msgstr ""
+
+#: crates/app/src/prefs/broadcasting.rs
 msgid "List in the directory"
 msgstr ""
 
@@ -8790,6 +9092,11 @@ msgstr ""
 
 #: crates/app/src/prefs/broadcasting.rs
 msgid "Test the connection"
+msgstr ""
+
+#: crates/app/src/prefs/broadcasting.rs
+#: crates/app/src/prefs/library.rs
+msgid "Remove…"
 msgstr ""
 
 #: crates/app/src/prefs/broadcasting.rs
@@ -8865,6 +9172,10 @@ msgid "Follow instrument"
 msgstr ""
 
 #: crates/app/src/prefs/controllers.rs
+msgid "Configure"
+msgstr ""
+
+#: crates/app/src/prefs/controllers.rs
 msgid "On"
 msgstr ""
 
@@ -8912,6 +9223,10 @@ msgstr ""
 
 #: crates/app/src/prefs/controllers.rs
 msgid "When a controller is missing or stops answering."
+msgstr ""
+
+#: crates/app/src/prefs/controllers.rs
+msgid "A mapping's zip from its controller page on opendj.app."
 msgstr ""
 
 #: crates/app/src/prefs/controllers.rs
@@ -8988,11 +9303,15 @@ msgid "Beta: written from the synth's published MIDI chart and not yet tried on 
 msgstr ""
 
 #: crates/app/src/prefs/instruments.rs
-msgid "Stereo"
+msgid "Its line out: one input, or a pair."
 msgstr ""
 
 #: crates/app/src/prefs/instruments.rs
-msgid "Its line out: one input, or a pair."
+msgid "No MIDI outputs"
+msgstr ""
+
+#: crates/app/src/prefs/instruments.rs
+msgid "Pick one"
 msgstr ""
 
 #: crates/app/src/prefs/instruments.rs
@@ -9037,6 +9356,10 @@ msgstr ""
 
 #: crates/app/src/prefs/instruments.rs
 msgid "MIDI clock and Start/Stop follow the deck it plays on, so its own sequencer and arpeggiator run with the mix."
+msgstr ""
+
+#: crates/app/src/prefs/instruments.rs
+msgid "Remove now"
 msgstr ""
 
 #: crates/app/src/prefs/instruments.rs
@@ -9094,6 +9417,10 @@ msgstr ""
 #: crates/app/src/prefs/keyboard.rs
 msgctxt "shortcuts"
 msgid "Set"
+msgstr ""
+
+#: crates/app/src/prefs/keyboard.rs
+msgid "Delete this set"
 msgstr ""
 
 #: crates/app/src/prefs/keyboard.rs
@@ -9233,6 +9560,14 @@ msgid "Your imports"
 msgstr ""
 
 #: crates/app/src/prefs/library.rs
+msgid "Imported once"
+msgstr ""
+
+#: crates/app/src/prefs/library.rs
+msgid "Keeps in sync"
+msgstr ""
+
+#: crates/app/src/prefs/library.rs
 msgid "{} · {}"
 msgstr ""
 
@@ -9242,6 +9577,10 @@ msgstr ""
 
 #: crates/app/src/prefs/library.rs
 msgid "Add an app's library"
+msgstr ""
+
+#: crates/app/src/prefs/library.rs
+msgid "No limit"
 msgstr ""
 
 #: crates/app/src/prefs/library.rs
@@ -9269,14 +9608,6 @@ msgid "Quick stems model: {}. High quality model: {}."
 msgstr ""
 
 #: crates/app/src/prefs/library.rs
-msgid "Imported once"
-msgstr ""
-
-#: crates/app/src/prefs/library.rs
-msgid "Keeps in sync"
-msgstr ""
-
-#: crates/app/src/prefs/library.rs
 msgid "Bring in"
 msgstr ""
 
@@ -9301,7 +9632,16 @@ msgid "Keep in sync reads {}'s library again each time openDJ starts after it ch
 msgstr ""
 
 #: crates/app/src/prefs/library.rs
+#: crates/app/src/prefs/sources.rs
+msgid "Nothing"
+msgstr ""
+
+#: crates/app/src/prefs/library.rs
 msgid "What comes in"
+msgstr ""
+
+#: crates/app/src/prefs/library.rs
+msgid "Custom: {}"
 msgstr ""
 
 #: crates/app/src/prefs/library.rs
@@ -9332,6 +9672,14 @@ msgid "Remove import"
 msgstr ""
 
 #: crates/app/src/prefs/library.rs
+msgid "Tracks and lists"
+msgstr ""
+
+#: crates/app/src/prefs/library.rs
+msgid "Prep only"
+msgstr ""
+
+#: crates/app/src/prefs/library.rs
 msgid "Add streamed tracks to Wanted"
 msgstr ""
 
@@ -9345,6 +9693,10 @@ msgstr ""
 
 #: crates/app/src/prefs/library.rs
 msgid "openDJ only takes {}'s grid on tracks with none."
+msgstr ""
+
+#: crates/app/src/prefs/library.rs
+msgid "Track colors."
 msgstr ""
 
 #: crates/app/src/prefs/pages.rs
@@ -9863,6 +10215,10 @@ msgid "Nothing is looked at until you press Scan."
 msgstr ""
 
 #: crates/app/src/prefs/plugins.rs
+msgid "Scan"
+msgstr ""
+
+#: crates/app/src/prefs/plugins.rs
 msgid "Scan for plugins"
 msgstr ""
 
@@ -9910,6 +10266,15 @@ msgstr ""
 msgid "{} of {} on"
 msgstr ""
 
+#: crates/app/src/prefs/plugins.rs
+msgctxt "folder"
+msgid "Default"
+msgstr ""
+
+#: crates/app/src/prefs/privacy.rs
+msgid "Hide"
+msgstr ""
+
 #: crates/app/src/prefs/privacy.rs
 msgid "See what's sent"
 msgstr ""
@@ -9920,10 +10285,6 @@ msgstr ""
 
 #: crates/app/src/prefs/privacy.rs
 msgid "openDJ"
-msgstr ""
-
-#: crates/app/src/prefs/privacy.rs
-msgid "Website"
 msgstr ""
 
 #: crates/app/src/prefs/privacy.rs
@@ -9998,6 +10359,29 @@ msgstr ""
 msgid "Streaming"
 msgstr ""
 
+#: crates/app/src/prefs/sources.rs
+msgid "Signed in"
+msgstr ""
+
+#: crates/app/src/prefs/sources.rs
+msgid "Not set up"
+msgstr ""
+
+#: crates/app/src/prefs/sources.rs
+msgid "Set up"
+msgstr ""
+
+#: crates/app/src/prefs/sources.rs
+#: crates/app/src/splash.rs
+msgctxt "state"
+msgid "Ready"
+msgstr ""
+
+#: crates/app/src/prefs/storage.rs
+#: crates/app/src/prefs.rs
+msgid "Music"
+msgstr ""
+
 #: crates/app/src/prefs/storage.rs
 msgid "Played tracks"
 msgstr ""
@@ -10017,6 +10401,10 @@ msgstr ""
 
 #: crates/app/src/prefs/tags.rs
 msgid "Tags sit in groups you make, such as Mood, Instruments or Vibe. Each group is a search word (mood:uplifting) and a filter on the bar above the track list."
+msgstr ""
+
+#: crates/app/src/prefs/tags.rs
+msgid "No tags yet"
 msgstr ""
 
 #: crates/app/src/prefs/tags.rs
@@ -10065,6 +10453,10 @@ msgstr ""
 
 #: crates/app/src/prefs/vinyl.rs
 msgid "No signal: the needle is up, or the input is too quiet (try Phono or a boost)."
+msgstr ""
+
+#: crates/app/src/prefs/vinyl.rs
+msgid "Off."
 msgstr ""
 
 #: crates/app/src/prefs/vinyl.rs
@@ -10220,10 +10612,6 @@ msgid "Help & Privacy"
 msgstr ""
 
 #: crates/app/src/prefs.rs
-msgid "Music"
-msgstr ""
-
-#: crates/app/src/prefs.rs
 msgid "Gear"
 msgstr ""
 
@@ -10242,10 +10630,6 @@ msgstr ""
 
 #: crates/app/src/prefs.rs
 msgid "General"
-msgstr ""
-
-#: crates/app/src/prefs.rs
-msgid "Analysis"
 msgstr ""
 
 #: crates/app/src/prefs.rs
@@ -10418,10 +10802,6 @@ msgid "Lets TouchOSC, Open Stage Control, Resolume, TouchDesigner, QLab and othe
 msgstr ""
 
 #: crates/app/src/prefs.rs
-msgid "Port"
-msgstr ""
-
-#: crates/app/src/prefs.rs
 msgid "The UDP port openDJ listens on. 9000 at first."
 msgstr ""
 
@@ -10487,6 +10867,18 @@ msgstr ""
 
 #: crates/app/src/quit_prompt.rs
 msgid "Do you really want to quit?"
+msgstr ""
+
+#: crates/app/src/room_eq.rs
+msgid "Save as…"
+msgstr ""
+
+#: crates/app/src/sampler.rs
+msgid "Choose a sample"
+msgstr ""
+
+#: crates/app/src/scrobble.rs
+msgid "Checking the token…"
 msgstr ""
 
 #: crates/app/src/session.rs
@@ -10626,6 +11018,11 @@ msgid "Downloading {}%"
 msgstr ""
 
 #: crates/app/src/sources.rs
+#: crates/app/src/update.rs
+msgid "Downloading…"
+msgstr ""
+
+#: crates/app/src/sources.rs
 msgid "Nothing yet"
 msgstr ""
 
@@ -10635,6 +11032,10 @@ msgstr ""
 
 #: crates/app/src/sources.rs
 msgid "Nothing downloaded yet."
+msgstr ""
+
+#: crates/app/src/sources.rs
+msgid "Nothing found"
 msgstr ""
 
 #: crates/app/src/spotify.rs
@@ -11343,6 +11744,10 @@ msgstr ""
 msgid "A whole mix on the controller, with its pads and effects. The guide shows every button, with SHIFT."
 msgstr ""
 
+#: crates/app/src/update.rs
+msgid "Checking…"
+msgstr ""
+
 #: crates/app/src/vinyl.rs
 msgid "Set each channel's rear switch to PH for turntables or CD for CDJs."
 msgstr ""
@@ -11357,6 +11762,10 @@ msgstr ""
 
 #: crates/app/src/vinyl.rs
 msgid "Set each input to Phono or Line in the Traktor Audio control panel."
+msgstr ""
+
+#: crates/app/src/vinyl.rs
+msgid "No signal"
 msgstr ""
 
 #: crates/app/src/wave_look.rs

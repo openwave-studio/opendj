@@ -7,6 +7,7 @@
 //! kept per pack in `settings.json` under `sampler`, never in the pack's
 //! files, so Reset to Pack Sample just forgets it.
 
+use opendj_i18n::tr_str;
 use std::cell::RefCell;
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -1073,7 +1074,7 @@ impl Sampler {
 
     fn pick_file(&self, slot: usize) {
         let tx = self.picked_tx.clone();
-        crate::prefs::choose_file("Choose a sample", move |path| {
+        crate::prefs::choose_file(tr_str!("Choose a sample"), move |path| {
             let _ = tx.send((slot, path));
         });
     }

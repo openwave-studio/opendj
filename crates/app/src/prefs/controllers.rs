@@ -2,7 +2,7 @@
 
 use super::*;
 use opendj_controllers::browse::Category;
-use opendj_i18n::tr;
+use opendj_i18n::{tr, tr_str};
 
 impl Prefs {
     /// Settings › Controllers: the controllers plugged in, in a card for
@@ -66,7 +66,7 @@ impl Prefs {
                 let detail = port
                     .problem
                     .clone()
-                    .unwrap_or_else(|| "Connected".to_string());
+                    .unwrap_or_else(|| tr_str!("Connected").to_string());
                 // Which deck it plays: Auto follows the instrument for
                 // devices that play instruments, as mapped for the rest.
                 let deck = routing::deck_choice(&port.name);
@@ -100,7 +100,12 @@ impl Prefs {
                 let id = format!("controller:{}", port.name);
                 let is_open = open.as_deref() == Some(port.name.as_str());
                 let mut rows = vec![PrefItem {
-                    value: if is_open { "Done" } else { "Configure" }.into(),
+                    value: if is_open {
+                        tr_str!("Done")
+                    } else {
+                        tr_str!("Configure")
+                    }
+                    .into(),
                     ..item(&id, CONTROLLER, short_port_name(&port.name), &detail)
                 }];
                 // Configure: its switch, mapping, deck and editor, under it.
@@ -176,7 +181,7 @@ impl Prefs {
         // A mapping downloaded from opendj.app (openDJ Lite ships only
         // openDJ's own): the DJ picks the file, openDJ never fetches one.
         let detail = if self.mapping_note.is_empty() {
-            "A mapping's zip from its controller page on opendj.app."
+            opendj_i18n::tr_str!("A mapping's zip from its controller page on opendj.app.")
         } else {
             self.mapping_note.as_str()
         };

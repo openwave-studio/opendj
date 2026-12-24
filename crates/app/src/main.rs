@@ -5,6 +5,7 @@
 // the log).
 #![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]
 
+use opendj_i18n::tr_str;
 use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -861,11 +862,11 @@ fn run(graphics: Rc<graphics::Choice>) -> Result<(), Box<dyn std::error::Error>>
     let registry = ControlRegistry::new();
     // Not found yet (or the thread didn't start), the device lists are
     // scanned the first time they are read instead.
-    splash::step(&splash, "Finding audio devices", "", 0.05);
+    splash::step(&splash, tr_str!("Finding audio devices"), "", 0.05);
     if let Ok(scan) = device_scan {
         let _ = scan.join();
     }
-    splash::step(&splash, "Starting audio", "", 0.2);
+    splash::step(&splash, tr_str!("Starting audio"), "", 0.2);
     // An audio driver that ended the last run as it opened isn't opened
     // again: openDJ would only crash again on every start.
     let mut audio_setup = settings::audio_setup();
@@ -901,7 +902,7 @@ fn run(graphics: Rc<graphics::Choice>) -> Result<(), Box<dyn std::error::Error>>
     let broadcast = broadcast::Broadcast::start(&registry, &engine);
     // The saved library, with the tracks it had last time; the built-in
     // samples until there is anything in it.
-    splash::step(&splash, "Opening the library", "", 0.35);
+    splash::step(&splash, tr_str!("Opening the library"), "", 0.35);
     let library_path = settings::config_dir().map(|d| opendj_library::default_path(&d));
     let db = library_path
         .as_deref()
@@ -935,7 +936,7 @@ fn run(graphics: Rc<graphics::Choice>) -> Result<(), Box<dyn std::error::Error>>
     } else {
         splash::tracks(saved.len())
     };
-    splash::step(&splash, "Building the window", &tracks_found, 0.55);
+    splash::step(&splash, tr_str!("Building the window"), &tracks_found, 0.55);
     let library = if samples { sample_library() } else { saved };
     let app = AppWindow::new()?;
     // The interface language, before anything is shown.
@@ -1164,7 +1165,7 @@ fn run(graphics: Rc<graphics::Choice>) -> Result<(), Box<dyn std::error::Error>>
         engine.clone(),
     )));
     if audio_plugins.borrow().scans_on_start() {
-        splash::step(&splash, "Looking for plugins", "", 0.75);
+        splash::step(&splash, tr_str!("Looking for plugins"), "", 0.75);
     }
     audio_plugins.borrow_mut().scan_on_start();
     {
@@ -1425,7 +1426,7 @@ fn run(graphics: Rc<graphics::Choice>) -> Result<(), Box<dyn std::error::Error>>
             },
         )));
     }
-    splash::step(&splash, "Connecting controllers", "", 0.85);
+    splash::step(&splash, tr_str!("Connecting controllers"), "", 0.85);
     let controllers = match opendj_controllers::default_mappings_dir() {
         Some(dir) => Some(Rc::new(opendj_controllers::Controllers::start_with_added(
             registry.clone(),
@@ -2236,7 +2237,7 @@ fn run(graphics: Rc<graphics::Choice>) -> Result<(), Box<dyn std::error::Error>>
                 spotify::open_in_browser(&release.url);
             } else if installing.borrow().is_none() {
                 if let Some(app) = weak.upgrade() {
-                    app.set_update_status("Starting…".into());
+                    app.set_update_status(tr_str!("Starting…").into());
                 }
                 *installing.borrow_mut() = Some(update::install(release));
             }
@@ -2441,11 +2442,11 @@ fn run(graphics: Rc<graphics::Choice>) -> Result<(), Box<dyn std::error::Error>>
             if let Ok(release) = update_check.try_recv() {
                 app.set_update_action(
                     if release.asset.is_some() {
-                        "Install & restart".to_string()
+                        tr_str!("Install & restart").to_string()
                     } else if let Some(package) = &release.package {
                         format!("Download {}", package.kind)
                     } else {
-                        "Download".to_string()
+                        tr_str!("Download").to_string()
                     }
                     .into(),
                 );
@@ -2465,7 +2466,7 @@ fn run(graphics: Rc<graphics::Choice>) -> Result<(), Box<dyn std::error::Error>>
                         r.asset = None;
                     }
                     app.set_update_status("".into());
-                    app.set_update_action("Download".into());
+                    app.set_update_action(tr_str!("Download").into());
                     app.set_alert(message.into());
                     alert_until.set(Some(Instant::now() + ALERT_SECONDS));
                 }

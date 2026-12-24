@@ -2,7 +2,7 @@
 
 use super::*;
 use opendj_engine::background;
-use opendj_i18n::tr;
+use opendj_i18n::{tr, tr_str};
 
 pub(crate) fn apply_analysis_cache_settings() {
     cache::set_compact_analysis(settings::flag("compact_analysis_cache", false));
@@ -56,9 +56,9 @@ impl AnalysisCache {
                 action: if self.result.is_some() {
                     ""
                 } else if self.armed {
-                    "Confirm"
+                    tr_str!("Confirm")
                 } else {
-                    "Compact…"
+                    tr_str!("Compact…")
                 }
                 .into(),
                 ..item(
@@ -99,7 +99,7 @@ impl Prefs {
         } else {
             let (tx, rx) = mpsc::channel();
             state.result = Some(rx);
-            state.note = "Compacting…".into();
+            state.note = tr_str!("Compacting…").into();
             std::thread::spawn(move || {
                 background::lower_priority();
                 let _ = tx.send(compact_cache());

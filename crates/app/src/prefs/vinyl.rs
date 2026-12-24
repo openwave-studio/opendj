@@ -29,7 +29,7 @@ fn status_text(status: f64) -> &'static str {
         3 => tr_str!(
             "No signal: the needle is up, or the input is too quiet (try Phono or a boost)."
         ),
-        _ => "Off.",
+        _ => tr_str!("Off."),
     }
 }
 
@@ -216,7 +216,7 @@ impl Prefs {
             item("", HEADING, &tr!("All decks"), ""),
             PrefItem {
                 choices: strings(
-                    &std::iter::once("Choose…")
+                    &std::iter::once(tr_str!("Choose…"))
                         .chain(vinyl::MIXERS.iter().map(|m| m.name))
                         .collect::<Vec<_>>(),
                 ),

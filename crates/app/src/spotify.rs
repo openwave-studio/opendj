@@ -16,7 +16,7 @@
 //! Network calls run on a worker thread; the UI sends [`Request`]s and polls
 //! [`Event`]s.
 
-use opendj_i18n::tr;
+use opendj_i18n::{tr, tr_str};
 use std::io::{Read, Write};
 use std::net::{TcpListener, TcpStream};
 use std::path::PathBuf;
@@ -354,7 +354,7 @@ impl Worker {
 
     fn run(mut self, requests: Receiver<Request>, saved: Option<Saved>) {
         if let Some(saved) = saved.filter(|s| !s.refresh_token.is_empty()) {
-            self.emit(Event::Status("Signing in…".into()));
+            self.emit(Event::Status(tr_str!("Signing in…").into()));
             let result = self
                 .refresh(&saved.client_id, &saved.refresh_token)
                 .and_then(|s| {

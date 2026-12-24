@@ -12,9 +12,9 @@ pub(super) fn shortcut_item(r: &shortcuts::Row) -> PrefItem {
         on: wrong,
         choices: strings(&verbs),
         action: match (r.default, r.changed) {
-            (true, true) => "Reset",
+            (true, true) => tr_str!("Reset"),
             (true, false) => tr_str!("Turn Off"),
-            (false, _) => "Remove",
+            (false, _) => tr_str!("Remove"),
         }
         .into(),
         ..item(
@@ -47,10 +47,10 @@ impl Prefs {
         let current = settings::keyboard_set();
         let mut choices = sets.clone();
         choices.push("New set from this one".into());
-        choices.push("Import…".into());
+        choices.push(tr_str!("Import…").into());
         let default = current == settings::DEFAULT_KEYBOARD_SET;
         if !default {
-            choices.push("Delete this set".into());
+            choices.push(tr_str!("Delete this set").into());
         }
         items.push(PrefItem {
             choices: strings(&choices),

@@ -11,6 +11,7 @@
 //! Runs on the UI thread once a second; requests go on a thread of their
 //! own.
 
+use opendj_i18n::tr_str;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{self, RecvTimeoutError, Sender};
@@ -324,7 +325,7 @@ fn worker(jobs: mpsc::Receiver<Job>) {
                     set_status(String::new());
                     continue;
                 }
-                set_status("Checking the token…".into());
+                set_status(tr_str!("Checking the token…").into());
                 match user_of(&agent, &token) {
                     Ok(u) => user = Some(u),
                     Err(Failed::Token) => {

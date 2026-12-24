@@ -3,7 +3,7 @@
 //! scrobbling, which other pages show.
 
 use super::*;
-use opendj_i18n::tr;
+use opendj_i18n::{tr, tr_str};
 
 /// A station's row on Settings › Broadcast: `bc:<index>:<field>`.
 pub(super) fn station_field(id: &str) -> Option<(usize, &str)> {
@@ -75,7 +75,11 @@ pub(super) fn now_playing_items() -> Vec<PrefItem> {
     if !status.is_empty() {
         let overlay = status.starts_with("http");
         items.push(PrefItem {
-            action: if overlay { "Open".into() } else { "".into() },
+            action: if overlay {
+                tr_str!("Open").into()
+            } else {
+                "".into()
+            },
             ..item(
                 "now_playing_open",
                 if overlay { BUTTON } else { NOTE },
@@ -99,7 +103,7 @@ pub(super) fn now_playing_items() -> Vec<PrefItem> {
     });
     items.push(folder_list(
         np::FOLDER,
-        "Files folder",
+        tr_str!("Files folder"),
         "Where now-playing.txt and now-playing.json are kept, for a Text source in OBS.",
         &[np::folder()],
         true,
@@ -228,11 +232,11 @@ pub(super) fn lastfm_items() -> Vec<PrefItem> {
     };
     items.push(PrefItem {
         action: if fm::signing_in() {
-            "Waiting…".into()
+            tr_str!("Waiting…").into()
         } else if signed_in {
-            "Sign out".into()
+            tr_str!("Sign out").into()
         } else {
-            "Sign in".into()
+            tr_str!("Sign in").into()
         },
         ..item(
             if signed_in {
@@ -304,7 +308,12 @@ impl Prefs {
                 ..item(&id(field), TEXT, title, detail)
             };
             let icecast = s.server == ServerKind::Icecast;
-            items.push(text("name", "Name", "What openDJ calls it.", &s.name));
+            items.push(text(
+                "name",
+                tr_str!("Name"),
+                tr_str!("What openDJ calls it."),
+                &s.name,
+            ));
             items.push(PrefItem {
                 choices: strings(&[tr!("Icecast 2"), tr!("Shoutcast 1")]),
                 chosen: if icecast { 0 } else { 1 },
@@ -317,19 +326,24 @@ impl Prefs {
             });
             items.push(text(
                 "host",
-                "Address",
+                tr_str!("Address"),
                 "The server's host name or IP address, such as radio.example.org.",
                 &s.host,
             ));
-            items.push(text("port", "Port", "", &s.port.to_string()));
+            items.push(text("port", tr_str!("Port"), "", &s.port.to_string()));
             if icecast {
                 items.push(text(
                     "mount",
-                    "Mount point",
+                    tr_str!("Mount point"),
                     "Where listeners find the stream, such as /live.",
                     &s.mount,
                 ));
-                items.push(text("user", "User", "Usually source.", &s.user));
+                items.push(text(
+                    "user",
+                    tr_str!("User"),
+                    tr_str!("Usually source."),
+                    &s.user,
+                ));
             }
             items.push(PrefItem {
                 value: b.password(&s.id).into(),
@@ -393,13 +407,18 @@ impl Prefs {
             }
             items.push(text(
                 "stream_name",
-                "Stream name",
+                tr_str!("Stream name"),
                 "Shown to listeners; the station's name when empty.",
                 &s.stream_name,
             ));
-            items.push(text("genre", "Genre", "", &s.genre));
-            items.push(text("website", "Website", "", &s.website));
-            items.push(text("description", "Description", "", &s.description));
+            items.push(text("genre", tr_str!("Genre"), "", &s.genre));
+            items.push(text("website", tr_str!("Website"), "", &s.website));
+            items.push(text(
+                "description",
+                tr_str!("Description"),
+                "",
+                &s.description,
+            ));
             items.push(switch(
                 &id("public"),
                 &tr!("List in the directory"),
@@ -420,7 +439,12 @@ impl Prefs {
             });
             let confirm = self.removing.as_deref() == Some(id("remove").as_str());
             items.push(PrefItem {
-                action: if confirm { "Remove" } else { "Remove…" }.into(),
+                action: if confirm {
+                    tr_str!("Remove")
+                } else {
+                    tr_str!("Remove…")
+                }
+                .into(),
                 ..item(
                     &id("remove"),
                     BUTTON,
@@ -529,7 +553,7 @@ impl Prefs {
                     return true;
                 };
                 self.station_notes
-                    .insert(station.id.clone(), "Connecting…".into());
+                    .insert(station.id.clone(), tr_str!("Connecting…").into());
                 let tx = self.tested_tx.clone();
                 let sid = station.id.clone();
                 b.test(i, move |result| {

@@ -30,20 +30,20 @@ impl Prefs {
         let rgb = slint::Color::from_rgb_u8;
         let mut parts = vec![
             match music {
-                Some(bytes) => part("Music", bytes, rgb(0xb6, 0x9c, 0xff)),
+                Some(bytes) => part(tr_str!("Music"), bytes, rgb(0xb6, 0x9c, 0xff)),
                 None => StoragePart {
                     size: "measuring…".into(),
-                    ..part("Music", 0, rgb(0xb6, 0x9c, 0xff))
+                    ..part(tr_str!("Music"), 0, rgb(0xb6, 0x9c, 0xff))
                 },
             },
-            part("Analysis", analysis, rgb(0x5a, 0xc8, 0xfa)),
-            part("Stems", stems, rgb(0xff, 0x9f, 0x0a)),
+            part(tr_str!("Analysis"), analysis, rgb(0x5a, 0xc8, 0xfa)),
+            part(tr_str!("Stems"), stems, rgb(0xff, 0x9f, 0x0a)),
             part(tr_str!("Played tracks"), played, rgb(0x30, 0xd1, 0x58)),
         ];
         let mut summary = String::new();
         if let Some((total, free)) = disk {
             let other = total.saturating_sub(free).saturating_sub(ours);
-            parts.push(part("Other", other, rgb(0x63, 0x63, 0x66)));
+            parts.push(part(tr_str!("Other"), other, rgb(0x63, 0x63, 0x66)));
             summary = format!("{} free of {}", size(free), size(total));
         }
         if let Some(app) = self.app.upgrade() {
@@ -57,26 +57,26 @@ impl Prefs {
                     tr!("Clear the analysis cache ({})?", size(analysis)),
                     "Every track is analyzed again when it next loads: its waveform, tempo \
                      and key. Cues and tags stay in your library.",
-                    "Clear",
+                    tr_str!("Clear"),
                 ),
                 Some(1) => (
                     format!("Clear high quality stems ({})?", size(stems)),
                     "Preparing them again takes a while for each track. Tracks still get \
                      quick stems when they load.",
-                    "Clear",
+                    tr_str!("Clear"),
                 ),
                 Some(2) => (
                     format!("Clear played tracks ({})?", size(played)),
                     "Tracks played from your servers download again when next played. \
                      Tracks you added to your library stay.",
-                    "Clear",
+                    tr_str!("Clear"),
                 ),
                 Some(3) => (
                     "Clear analyses of files gone?".to_string(),
                     "Waveforms, tempo and key kept for files no longer in your library, \
                      deleted or changed, untouched for a month. Your library's tracks keep \
                      theirs.",
-                    "Clear",
+                    tr_str!("Clear"),
                 ),
                 _ => (String::new(), "", ""),
             };

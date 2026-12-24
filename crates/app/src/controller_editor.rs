@@ -132,11 +132,11 @@ enum Action {
 impl Action {
     fn label(self) -> &'static str {
         match self {
-            Action::Duplicate => "Duplicate…",
-            Action::Rename => "Rename…",
-            Action::Delete => "Delete…",
-            Action::Import => "Import…",
-            Action::Export => "Export…",
+            Action::Duplicate => tr_str!("Duplicate…"),
+            Action::Rename => tr_str!("Rename…"),
+            Action::Delete => tr_str!("Delete…"),
+            Action::Import => tr_str!("Import…"),
+            Action::Export => tr_str!("Export…"),
             Action::ExportMixxx => tr_str!("Export for Mixxx…"),
         }
     }
@@ -798,7 +798,7 @@ impl Editor {
                     &format!(
                         "A copy of {current_name} that you can name, and later change. The original stays as it is."
                     ),
-                    "Duplicate",
+                    tr_str!("Duplicate"),
                     own::copy_name(&current_name, &taken),
                 ));
             }
@@ -807,7 +807,7 @@ impl Editor {
                     Dialog::Rename,
                     tr_str!("Rename mapping"),
                     "",
-                    "Rename",
+                    tr_str!("Rename"),
                     current_name,
                 ));
             }
@@ -818,7 +818,7 @@ impl Editor {
                     tr_str!(
                         "The controller goes back to the original mapping. This can't be undone."
                     ),
-                    "Delete",
+                    tr_str!("Delete"),
                     String::new(),
                 ));
             }
@@ -1046,7 +1046,7 @@ impl Editor {
                             .join("\n")
                     ));
                 }
-                self.report("Exported", detail);
+                self.report(tr_str!("Exported"), detail);
             }
             Err(e) => self.report(tr_str!("Couldn't export"), e.to_string()),
         }
@@ -2067,7 +2067,7 @@ impl Editor {
             let four = own.mapping.decks == Some(4);
             rows.push(EditorSetting {
                 id: "decks".into(),
-                label: "Used with".into(),
+                label: tr_str!("Used with").into(),
                 detail: "This mapping has a layout for two decks and one for four.".into(),
                 choices: strings(&["2 decks", "4 decks"]),
                 chosen: four as i32,
@@ -2076,7 +2076,7 @@ impl Editor {
                 let order = own.mapping.deck_order.unwrap_or([1, 2, 3, 4]);
                 rows.push(EditorSetting {
                     id: "deck_order".into(),
-                    label: "Deck order".into(),
+                    label: tr_str!("Deck order").into(),
                     detail: "Which deck each column of the controller is, from left to right."
                         .into(),
                     choices: strings(&DECK_ORDERS.map(|(name, _)| name)),
@@ -2090,17 +2090,17 @@ impl Editor {
         if let Some(port) = self.live_ports().first() {
             rows.push(EditorSetting {
                 id: "takeover".into(),
-                label: "Knobs and faders".into(),
+                label: tr_str!("Knobs and faders").into(),
                 detail: "After one moves on screen, Pick-up waits until the hardware reaches \
                          it; Scale takes over at once and closes the gap as you move."
                     .into(),
-                choices: strings(&["Pick-up", "Scale"]),
+                choices: strings(&[tr_str!("Pick-up"), tr_str!("Scale")]),
                 chosen: pickup::scale(&opendj_controllers::device_key(port)) as i32,
             });
             let feel = jog_feel::feel(&opendj_controllers::device_key(port));
             rows.push(EditorSetting {
                 id: "jog_bend".into(),
-                label: "Pitch bend".into(),
+                label: tr_str!("Pitch bend").into(),
                 detail: "How much turning a jog wheel's rim speeds the track up or slows \
                          it down. Fine suits small beatmatching nudges."
                     .into(),
@@ -2109,7 +2109,7 @@ impl Editor {
             });
             rows.push(EditorSetting {
                 id: "jog_scratch".into(),
-                label: "Scratch".into(),
+                label: tr_str!("Scratch").into(),
                 detail: "How closely the track follows your hand on the platter. Tight \
                          answers quick cuts sooner; Loose is smoother on long pushes."
                     .into(),
@@ -2294,7 +2294,7 @@ fn sections<'a>(categories: &[&str], rows: &[&'a Found]) -> Vec<(Option<String>,
                 .collect();
             if !in_it.is_empty() {
                 let name = if *category == "Pads" {
-                    "Pad modes"
+                    tr_str!("Pad modes")
                 } else {
                     category
                 };

@@ -6,7 +6,7 @@
 //! and downloads are getting on about once a second, so a slow network
 //! never holds up the UI or the audio.
 
-use opendj_i18n::tr;
+use opendj_i18n::{tr, tr_str};
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
@@ -1416,7 +1416,10 @@ impl Sources {
                     keep.push(f);
                 }
                 _ => {
-                    self.tell_once(&mut f, FetchState::Fetching("Downloading…".into(), 0.0));
+                    self.tell_once(
+                        &mut f,
+                        FetchState::Fetching(tr_str!("Downloading…").into(), 0.0),
+                    );
                     keep.push(f);
                 }
             }
@@ -2072,7 +2075,7 @@ impl Sources {
                 search_line(search),
                 match (&search.error, search.done, search.items.is_empty()) {
                     (Some(e), _, _) => e.clone(),
-                    (None, false, true) => "Searching…".into(),
+                    (None, false, true) => tr_str!("Searching…").into(),
                     (None, true, true) => tr!("Nothing found."),
                     _ if list.is_empty() => tr!("Nothing matches the filters."),
                     _ => String::new(),
@@ -2230,7 +2233,7 @@ impl Sources {
             .collect();
         if self.filter != 1 && !folders.is_empty() {
             if self.filter == 0 {
-                heading(&mut rows, &mut list, "Albums".into());
+                heading(&mut rows, &mut list, tr_str!("Albums").into());
             }
             for f in folders {
                 push(&mut rows, &mut list, f, 0);
@@ -2243,7 +2246,7 @@ impl Sources {
         }
         if self.filter != 2 && !files.is_empty() {
             if self.filter == 0 && !rows.is_empty() {
-                heading(&mut rows, &mut list, "Tracks".into());
+                heading(&mut rows, &mut list, tr_str!("Tracks").into());
             }
             for f in files {
                 push(&mut rows, &mut list, f, 0);
@@ -2789,9 +2792,9 @@ fn search_line(search: &Search) -> String {
     let found = parts.join(" · ");
     match (search.done, found.is_empty(), search.note.is_empty()) {
         (_, _, false) if search.done => search.note.clone(),
-        (false, true, _) => "Searching…".into(),
+        (false, true, _) => tr_str!("Searching…").into(),
         (false, false, _) => format!("Searching… {found} so far"),
-        (true, true, _) => "Nothing found".into(),
+        (true, true, _) => tr_str!("Nothing found").into(),
         (true, false, _) => found,
     }
 }

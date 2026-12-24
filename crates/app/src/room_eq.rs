@@ -2,6 +2,7 @@
 //! saved in `settings.json` under `room_eq` and played through the
 //! `[RoomEQ_Main]` and `[RoomEQ_Booth]` controls.
 
+use opendj_i18n::tr_str;
 use std::cell::RefCell;
 use std::rc::Rc;
 use std::sync::Arc;
@@ -266,10 +267,10 @@ fn card(i: usize, b: &Band) -> RoomBand {
         if b.on {
             (hz_text(b.freq), format!("{:.0} dB/oct", b.q))
         } else {
-            ("Off".into(), "—".into())
+            (tr_str!("Off").into(), "—".into())
         }
     } else if !b.on {
-        ("Off".into(), "—".into())
+        (tr_str!("Off").into(), "—".into())
     } else if kind == Kind::Bell {
         (
             hz_text(b.freq),
@@ -327,9 +328,9 @@ fn menu(curve: &Curve, own: &[Preset]) -> (Vec<(String, MenuAction)>, Option<usi
     if mine && modified {
         items.push((format!("Save “{}”", curve.preset), MenuAction::Save));
     }
-    items.push(("Save as…".into(), MenuAction::SaveAs));
+    items.push((tr_str!("Save as…").into(), MenuAction::SaveAs));
     if modified {
-        items.push(("Revert".into(), MenuAction::Revert));
+        items.push((tr_str!("Revert").into(), MenuAction::Revert));
     }
     if mine {
         items.push((format!("Delete “{}”", curve.preset), MenuAction::Delete));
@@ -343,7 +344,7 @@ fn preset_label(curve: &Curve, own: &[Preset]) -> String {
     match preset_of(curve, own) {
         Some((p, _)) if p.bands != curve.bands => format!("{} *", p.name),
         Some((p, _)) => p.name,
-        None => "Custom".into(),
+        None => tr_str!("Custom").into(),
     }
 }
 
@@ -601,7 +602,7 @@ impl State {
         ui.set_master_text(if main.on {
             preset_label(main, &own).into()
         } else {
-            "Off".into()
+            tr_str!("Off").into()
         });
         ui.set_note(if !self.message.is_empty() {
             self.message.as_str().into()

@@ -1,7 +1,7 @@
 //! Settings › Library › Storage: backing up the collection and settings.
 
 use super::*;
-use opendj_i18n::tr;
+use opendj_i18n::{tr, tr_str};
 
 impl Prefs {
     /// Settings › Library › Storage: how often the collection and
@@ -20,7 +20,7 @@ impl Prefs {
                     tr!("Last backup {}", t.format("%b %-d at %H:%M"))
                 }
             })
-            .unwrap_or_else(|| "No backups yet".into());
+            .unwrap_or_else(|| tr_str!("No backups yet").into());
         let pending = settings::config_dir().is_some_and(|d| backup::restore_pending(&d));
         let now_note = if self.backup_running {
             tr!("Backing up…")
@@ -47,7 +47,7 @@ impl Prefs {
             },
             folder_list(
                 backup::FOLDER_KEY,
-                "Backup folder",
+                tr_str!("Backup folder"),
                 "Pick a cloud folder to keep backups off this computer.",
                 &dir.into_iter().collect::<Vec<_>>(),
                 true,
@@ -57,13 +57,18 @@ impl Prefs {
                 action: if self.backup_running {
                     ""
                 } else {
-                    "Back Up Now"
+                    tr_str!("Back up now")
                 }
                 .into(),
                 ..item("backup_now", BUTTON, &tr!("Back up now"), &now_note)
             },
             PrefItem {
-                action: if pending { "Cancel" } else { "Restore…" }.into(),
+                action: if pending {
+                    tr_str!("Cancel")
+                } else {
+                    tr_str!("Restore…")
+                }
+                .into(),
                 ..item(
                     "backup_restore",
                     BUTTON,

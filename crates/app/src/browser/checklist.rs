@@ -8,7 +8,7 @@
 //! Also the quick review clock: how long the track on the Prep deck has
 //! taken, and the average per track sent to Play Ready from Prep.
 
-use opendj_i18n::tr;
+use opendj_i18n::{tr, tr_str};
 use std::time::Instant;
 
 use opendj_engine::Track;
@@ -93,9 +93,9 @@ impl Browser {
                     if t.bpm <= 0.0 && t.grid.is_empty() {
                         (false, tr!("No grid yet"))
                     } else if i.grid_locked {
-                        (true, "Locked".into())
+                        (true, tr_str!("Locked").into())
                     } else if !analysed && !i.grid_unsure {
-                        (true, "Edited".into())
+                        (true, tr_str!("Edited").into())
                     } else if i.grid_unsure {
                         (false, tr!("The analysis wasn't sure: check it"))
                     } else {

@@ -726,7 +726,7 @@ export component TrackList inherits Rectangle {
     // result's button.
     property <length> w-art: 26px;
     property <length> w-deck: 22px;
-    property <length> w-action: 58px;
+    property <length> w-action: 70px;
     // The list's width: the panel's, or more when the columns need it
     // (then it scrolls sideways).
     property <length> list-width: max(lv.visible-width, ColumnUi.min-width + (results ? w-action + 8px : 0px));
@@ -1264,10 +1264,10 @@ export component TrackList inherits Rectangle {
                             alignment: center;
                             Rectangle {
                                 height: 20px;
-                                width: 54px;
+                                width: 66px;
                                 border-radius: Theme.corner(10px);
                                 background: ata.has-hover ? Theme.accent.brighter(0.15) : Theme.accent;
-                                Text { text: r.action; color: Theme.f-000000; font-size: 11px; font-weight: 700; }
+                                Text { width: 60px; horizontal-alignment: center; overflow: elide; text: r.action; color: Theme.f-000000; font-size: 11px; font-weight: 700; }
                                 ata := TouchArea { mouse-cursor: pointer; clicked => { current = i; activate(i); } }
                             }
                         }

@@ -311,16 +311,16 @@ fn site_name(url: &str) -> String {
 /// "Your edit · Locked", "rekordbox", "Analysis · Check by ear".
 fn grid_text(info: &opendj_engine::LibraryInfo) -> String {
     let from = match info.grid_from.as_str() {
-        "analysis" => "Analysis".to_string(),
+        "analysis" => tr_str!("Analysis").to_string(),
         "user" => tr!("Your edit"),
-        "" if info.grid_analysed => "Analysis".to_string(),
+        "" if info.grid_analysed => tr_str!("Analysis").to_string(),
         "" if info.fixed_grid => tr!("Tags or import"),
         "" => String::new(),
         app => app_name(app),
     };
     let mut out = vec![from];
     if info.grid_locked {
-        out.push("Locked".into());
+        out.push(tr_str!("Locked").into());
     }
     if info.grid_unsure {
         out.push(tr!("Check by ear"));
@@ -461,7 +461,7 @@ fn fields_of(
                 TAGS_TAB,
                 InfoField {
                     menu: true,
-                    hint: "Pick…".into(),
+                    hint: tr_str!("Pick…").into(),
                     ..field(
                         &Field::Tag(g.id).name(),
                         &g.name.to_uppercase(),
@@ -529,8 +529,8 @@ fn fields_of(
             audio.push(format!("{b}-bit"));
         }
         match f.channels {
-            Some(1) => audio.push("Mono".into()),
-            Some(2) => audio.push("Stereo".into()),
+            Some(1) => audio.push(tr_str!("Mono").into()),
+            Some(2) => audio.push(tr_str!("Stereo").into()),
             Some(n) => audio.push(format!("{n} channels")),
             None => {}
         }
@@ -550,7 +550,7 @@ fn fields_of(
         file.push(match link {
             Some(url) => InfoField {
                 hint: url.into(),
-                action: "Open".into(),
+                action: tr_str!("Open").into(),
                 ..field("", "SOURCE", from, LINK)
             },
             None => field("", "SOURCE", from, READ),
@@ -562,7 +562,7 @@ fn fields_of(
     }
     if !t.key.is_empty() {
         let key = match t.info.key_detected {
-            Some(true) => "Analysis",
+            Some(true) => tr_str!("Analysis"),
             Some(false) => tr_str!("Tags or import"),
             None => "",
         };
@@ -1545,7 +1545,7 @@ impl Browser {
         }
         self.info.lookup = Some((index, rx));
         ui.set_looking_up(true);
-        ui.set_status("Looking up online…".into());
+        ui.set_status(tr_str!("Looking up online…").into());
         ui.set_status_ok(true);
     }
 

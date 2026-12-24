@@ -28,7 +28,7 @@ pub(crate) use analysis_cache::apply_analysis_cache_settings;
 use broadcasting::{
     air_ceiling_item, lastfm_items, loudness_target_item, scrobble_items, station_field,
 };
-use opendj_i18n::{tr, tr_static, tr_static_in};
+use opendj_i18n::{tr, tr_static, tr_static_in, tr_str};
 use plugins::{plugin_formats, plugin_groups, PluginView};
 
 use std::cell::RefCell;
@@ -1918,11 +1918,11 @@ fn show_wizard(app: &AppWindow, w: Option<&WizardState>) {
     ))));
     g.set_next_label(
         if w.only_lists {
-            "Save"
+            tr_str!("Save")
         } else if w.step < 2 {
-            "Next"
+            tr_str!("Next")
         } else {
-            "Import"
+            tr_str!("Import")
         }
         .into(),
     );

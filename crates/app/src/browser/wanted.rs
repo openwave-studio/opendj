@@ -113,7 +113,7 @@ impl Browser {
         ui.on_open_text(move |row| {
             w.upgrade()
                 .and_then(|b| Some(b.try_borrow().ok()?.open_text(row.max(0) as usize)))
-                .unwrap_or_else(|| "Open Page".into())
+                .unwrap_or_else(|| tr_str!("Open Page").into())
                 .into()
         });
         let w = Rc::downgrade(b);

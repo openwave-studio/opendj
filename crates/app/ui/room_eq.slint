@@ -64,7 +64,7 @@ export global RoomEqUi {
     in property <string> name-hint;
     // The main output's Room EQ as the MASTER panel shows it: the preset,
     // or Off.
-    in property <string> master-text: "Off";
+    in property <string> master-text: @tr("Off");
     callback preset-picked(index: int);
     callback save-as(name: string);
     callback pick-target(target: int);

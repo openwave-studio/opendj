@@ -1,7 +1,7 @@
 //! Settings › Library › Tags: tag groups and their tags.
 
 use super::*;
-use opendj_i18n::tr;
+use opendj_i18n::{tr, tr_str};
 
 impl Prefs {
     /// Settings › Library › Tags: the DJ's tag groups, to add, rename,
@@ -23,7 +23,7 @@ impl Prefs {
         for (n, g) in groups.iter().enumerate() {
             let used = db.tag_group_use(g.id).unwrap_or_default();
             let usage = match (used.tags, used.tracks) {
-                (0, _) => "No tags yet".to_string(),
+                (0, _) => tr_str!("No tags yet").to_string(),
                 (t, n) => format!("{} on {}", count(t, "tag"), count(n, "track")),
             };
             let open = self.open_group == Some(g.id);

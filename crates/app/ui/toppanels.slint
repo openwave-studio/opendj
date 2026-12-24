@@ -529,7 +529,7 @@ export component MasterPanel inherits PopupWindow {
             spacing: 8px;
             Text { text: @tr("Room EQ"); color: Theme.text; font-size: 12px; font-weight: 600; vertical-alignment: center; }
             // Its preset only while one is on.
-            Text { text: RoomEqUi.master-text == "Off" ? "" : RoomEqUi.master-text; color: Theme.lilac-text; font-size: 12px; vertical-alignment: center; overflow: elide; horizontal-stretch: 1; }
+            Text { text: RoomEqUi.master-text == @tr("Off") ? "" : RoomEqUi.master-text; color: Theme.lilac-text; font-size: 12px; vertical-alignment: center; overflow: elide; horizontal-stretch: 1; }
             PanelLink {
                 text: @tr("Setup");
                 vertical-alignment: center;

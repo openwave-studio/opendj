@@ -223,7 +223,7 @@ impl Browser {
             let waiting = self.analysis.len() - usize::from(running.is_some());
             rows.push(TaskRow {
                 kind: Task::Analyze as i32,
-                name: "Analyze".into(),
+                name: tr_str!("Analyze").into(),
                 count: format!("{n} of {total}").into(),
                 progress: (n.saturating_sub(1)) as f32 / total.max(1) as f32,
                 left: time_left(self.analysis.time_left()).into(),
@@ -253,7 +253,7 @@ impl Browser {
         if let Some((id, stage, progress)) = self.lyrics_task() {
             rows.push(TaskRow {
                 kind: Task::Lyrics as i32,
-                name: "Lyrics".into(),
+                name: tr_str!("Lyrics").into(),
                 count: stage.into(),
                 progress,
                 left: SharedString::new(),
@@ -274,7 +274,7 @@ impl Browser {
                 tr_str!("Health: duplicates"),
                 self.sound_scan.progress(),
             ),
-            (Task::Covers, "Covers", self.cover_scan.progress()),
+            (Task::Covers, tr_str!("Covers"), self.cover_scan.progress()),
         ] {
             if let Some((done, total)) = progress {
                 rows.push(TaskRow {
@@ -398,17 +398,17 @@ impl Browser {
         };
         let paused = background::held(Task::Stems);
         match stems::separation(path) {
-            Some(stems::Separation::Waiting) if paused => "Paused".into(),
-            Some(stems::Separation::Waiting) => "Waiting".into(),
-            Some(stems::Separation::Running) if paused => "Paused".into(),
+            Some(stems::Separation::Waiting) if paused => tr_str!("Paused").into(),
+            Some(stems::Separation::Waiting) => tr_str!("Waiting").into(),
+            Some(stems::Separation::Running) if paused => tr_str!("Paused").into(),
             Some(stems::Separation::Running) => {
                 let f = stems::separating()
                     .filter(|(p, _)| p == path)
                     .map_or(0.0, |(_, f)| f);
                 format!("{:.0}%", f * 100.0).into()
             }
-            Some(stems::Separation::Failed(_)) => "Failed".into(),
-            Some(stems::Separation::Done) => "Ready".into(),
+            Some(stems::Separation::Failed(_)) => tr_str!("Failed").into(),
+            Some(stems::Separation::Done) => opendj_i18n::tr_in!("stems", "Ready").into(),
             None => {
                 let ready = *self
                     .tasks_shown
@@ -417,7 +417,7 @@ impl Browser {
                     .entry(t.id)
                     .or_insert_with(|| stems::find(path).is_some());
                 if ready {
-                    "Ready".into()
+                    opendj_i18n::tr_in!("stems", "Ready").into()
                 } else {
                     SharedString::new()
                 }

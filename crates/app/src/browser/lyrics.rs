@@ -398,7 +398,7 @@ impl Browser {
             album: t.album.clone(),
             duration: t.duration,
         };
-        ui.set_find_note("Looking on LRCLIB…".into());
+        ui.set_find_note(tr_str!("Looking on LRCLIB…").into());
         let (tx, rx) = mpsc::channel();
         std::thread::spawn(move || {
             let _ = tx.send(lrclib::find(&q));

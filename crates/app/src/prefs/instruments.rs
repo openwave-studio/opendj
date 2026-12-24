@@ -5,7 +5,7 @@
 
 use super::*;
 use crate::hardware_synths::{self, Change};
-use opendj_i18n::tr;
+use opendj_i18n::{tr, tr_str};
 
 /// Input gain steps offered, in dB (the deck's knob goes to +18).
 const GAINS_DB: [f64; 7] = [0.0, 3.0, 6.0, 9.0, 12.0, 15.0, 18.0];
@@ -152,9 +152,9 @@ impl Prefs {
         items.push(PrefItem {
             value: if v.port < 0 {
                 if none(&v.ports) {
-                    "No MIDI outputs".into()
+                    tr_str!("No MIDI outputs").into()
                 } else {
-                    "Pick one".into()
+                    tr_str!("Pick one").into()
                 }
             } else {
                 Default::default()
@@ -186,7 +186,7 @@ impl Prefs {
         if v.device > 0 {
             items.push(PrefItem {
                 value: if v.input < 0 {
-                    "Pick one".into()
+                    tr_str!("Pick one").into()
                 } else {
                     Default::default()
                 },
@@ -251,7 +251,12 @@ impl Prefs {
         });
         let asking = self.removing_instrument.as_deref() == Some(id);
         items.push(PrefItem {
-            action: if asking { "Remove now" } else { "Remove" }.into(),
+            action: if asking {
+                tr_str!("Remove now")
+            } else {
+                tr_str!("Remove")
+            }
+            .into(),
             ..item(
                 &format!("instr_remove:{id}"),
                 BUTTON,

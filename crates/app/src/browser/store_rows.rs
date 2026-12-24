@@ -400,15 +400,15 @@ impl Browser {
                 if self.store.query.is_empty() {
                     notice = tr!("Search the stores above, or right-click a track in your library and choose Find in stores.");
                 } else if rows.is_empty() && waiting {
-                    notice = "Searching…".into();
+                    notice = tr_str!("Searching…").into();
                 } else if rows.is_empty() {
                     notice = errors
                         .first()
                         .cloned()
-                        .unwrap_or_else(|| "Nothing found.".into());
+                        .unwrap_or_else(|| tr_str!("Nothing found.").into());
                 }
                 summary = match (waiting && !rows.is_empty(), errors.first()) {
-                    (true, _) => "Searching…".into(),
+                    (true, _) => tr_str!("Searching…").into(),
                     (false, Some(e)) if !rows.is_empty() => e.clone(),
                     _ => String::new(),
                 };
@@ -440,11 +440,11 @@ impl Browser {
                             .join(" · "),
                         it.duration,
                         if it.download.is_some() {
-                            "Get"
+                            tr_str!("Get")
                         } else if it.kind == ItemKind::Track {
-                            "Buy"
+                            tr_str!("Buy")
                         } else {
-                            "Open"
+                            tr_str!("Open")
                         },
                     ),
                     StoreRow::Link(i, _) => (
@@ -452,14 +452,14 @@ impl Browser {
                         String::new(),
                         names[*i].clone(),
                         0.0,
-                        "Search",
+                        tr_str!("Search"),
                     ),
                     StoreRow::Wanted(w) => (
                         w.title.clone(),
                         w.artist.clone(),
                         self.wanted_detail(w),
                         w.duration,
-                        "Buy",
+                        tr_str!("Buy"),
                     ),
                     StoreRow::Removed(r) => (
                         r.title.clone(),

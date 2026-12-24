@@ -905,7 +905,7 @@ impl Browser {
                     index: i,
                     change,
                     on: true,
-                    note: "File name".into(),
+                    note: tr_str!("File name").into(),
                 })
             })
             .collect();

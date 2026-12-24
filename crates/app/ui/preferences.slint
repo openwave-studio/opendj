@@ -1384,7 +1384,7 @@ export component PrefRow inherits Rectangle {
                 // Add-on pages (notes and text fields) wrap: their help is longer.
                 // A controller's second line: a green light and "Connected",
                 // or what stops it from working.
-                if item.kind == 10 && item.detail == "Connected": HorizontalLayout {
+                if item.kind == 10 && item.detail == @tr("Connected"): HorizontalLayout {
                     alignment: start;
                     spacing: 6px;
                     VerticalLayout {
@@ -1393,7 +1393,7 @@ export component PrefRow inherits Rectangle {
                     }
                     Text { text: item.detail; color: Theme.text-dim; font-size: 12px; vertical-alignment: center; }
                 }
-                if item.detail != "" && !info && item.kind != 6 && item.kind != 9 && !(item.kind == 10 && item.detail == "Connected"): Text { text: item.detail; color: bright ? Theme.n-c8c8cd : Theme.text-dim; font-size: bright ? 13px : 12px; overflow: elide; }
+                if item.detail != "" && !info && item.kind != 6 && item.kind != 9 && !(item.kind == 10 && item.detail == @tr("Connected")): Text { text: item.detail; color: bright ? Theme.n-c8c8cd : Theme.text-dim; font-size: bright ? 13px : 12px; overflow: elide; }
                 if item.detail != "" && !info && (item.kind == 6 || item.kind == 9): Text { text: item.detail; color: bright ? Theme.n-c8c8cd : Theme.text-dim; font-size: bright ? 13px : 12px; wrap: word-wrap; }
             }
             if item.kind == 28: VerticalLayout {

@@ -15,6 +15,7 @@
 //! Network calls run on a worker thread, which speaks the same [`Request`]s
 //! and [`Event`]s as Spotify's.
 
+use opendj_i18n::tr_str;
 use std::net::TcpListener;
 use std::sync::mpsc::{channel, Receiver, Sender};
 use std::time::{Duration, Instant};
@@ -100,7 +101,7 @@ impl Worker {
             self.saved_secret = saved.secret.clone();
         }
         if let Some(saved) = saved.filter(|s| !s.refresh_token.is_empty()) {
-            self.emit(Event::Status("Signing in…".into()));
+            self.emit(Event::Status(tr_str!("Signing in…").into()));
             let app = App {
                 client_id: saved.client_id,
                 secret: saved.secret,

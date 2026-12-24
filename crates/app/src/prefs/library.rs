@@ -2,6 +2,7 @@
 //! the import wizard.
 
 use super::*;
+use opendj_i18n::tr_str;
 
 impl Prefs {
     /// The + or − under a list of folders, or a folder's reveal arrow. The
@@ -399,11 +400,13 @@ impl Prefs {
             let (id, title) = (importer.id(), importer.title());
             let preset = PRESETS
                 .get(preset_of(importer.as_ref()))
-                .map_or("Custom", |(name, _)| name);
+                .map_or(tr_str!("Custom"), |(name, _)| {
+                    opendj_i18n::translate_str(name)
+                });
             let updates = if settings::import_once(id) {
-                "Imported once"
+                tr_str!("Imported once")
             } else {
-                "Keeps in sync"
+                tr_str!("Keeps in sync")
             };
             items.push(PrefItem {
                 on: true,
@@ -454,7 +457,7 @@ impl Prefs {
         let limits: Vec<String> = STEMS_CACHE_GB
             .iter()
             .map(|&gb| match gb {
-                0.0 => "No limit".to_string(),
+                0.0 => tr_str!("No limit").to_string(),
                 gb if gb == DEFAULT_STEMS_CACHE_GB => format!("{gb} GB (default)"),
                 gb => format!("{gb} GB"),
             })
@@ -598,7 +601,7 @@ impl Prefs {
         rows.push(item("", HEADING, &tr!("Options"), ""));
         let preset = preset_of(importer);
         rows.push(PrefItem {
-            choices: strings(&PRESETS.map(|(name, _)| name)),
+            choices: strings(&PRESETS.map(|(name, _)| opendj_i18n::translate_str(name))),
             // A mix of parts that matches no preset shows none picked.
             chosen: preset as i32,
             ..item(
@@ -639,7 +642,7 @@ impl Prefs {
             .map(ImportPart::title)
             .collect();
         let names = if names.is_empty() {
-            "Nothing".to_string()
+            tr_str!("Nothing").to_string()
         } else {
             names.join(", ")
         };
@@ -650,7 +653,7 @@ impl Prefs {
             &if preset < PRESETS.len() {
                 names
             } else {
-                format!("Custom: {names}")
+                opendj_i18n::tr!("Custom: {}", names)
             },
         ));
         rows.push(item(
@@ -701,7 +704,12 @@ impl Prefs {
         }
         let confirm = self.removing.as_deref() == Some(id);
         rows.push(PrefItem {
-            action: if confirm { "Remove" } else { "Remove…" }.into(),
+            action: if confirm {
+                tr_str!("Remove")
+            } else {
+                tr_str!("Remove…")
+            }
+            .into(),
             ..item(
                 &format!("import_remove:{id}"),
                 BUTTON,
@@ -963,7 +971,7 @@ impl Prefs {
 /// are the DJ's own mix, shown as Custom under What comes in.
 const PRESETS: [(&str, Preset); 3] = [
     (
-        "Everything",
+        opendj_i18n::tr_static!("Everything"),
         Preset {
             prep: true,
             library: true,
@@ -971,7 +979,7 @@ const PRESETS: [(&str, Preset); 3] = [
         },
     ),
     (
-        "Tracks and lists",
+        opendj_i18n::tr_static!("Tracks and lists"),
         Preset {
             prep: false,
             library: true,
@@ -979,7 +987,7 @@ const PRESETS: [(&str, Preset); 3] = [
         },
     ),
     (
-        "Prep only",
+        opendj_i18n::tr_static!("Prep only"),
         Preset {
             prep: true,
             library: false,
@@ -1115,7 +1123,7 @@ fn part_detail(part: ImportPart) -> &'static str {
         ImportPart::NewTracks => "Off, only tracks you already have get the rest.",
         ImportPart::HotCues => "With their names and colors.",
         ImportPart::Grids => "Come in locked; grids you edited here stay.",
-        ImportPart::Colors => "Track colors.",
+        ImportPart::Colors => tr_str!("Track colors."),
         ImportPart::Ratings => "Stars, play counts and when last played.",
         ImportPart::MemoryCues | ImportPart::Loops | ImportPart::Phrases => "",
     }

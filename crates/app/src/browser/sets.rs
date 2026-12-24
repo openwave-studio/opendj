@@ -244,11 +244,11 @@ fn issue_text(i: &ListIssue) -> (String, &'static str) {
             ),
             tr_str!("Keep the first"),
         ),
-        ListIssueKind::Empty if i.sure => (tr!("Empty since it was brought in"), "Delete"),
-        ListIssueKind::Empty => ("Empty".into(), "Delete"),
+        ListIssueKind::Empty if i.sure => (tr!("Empty since it was brought in"), tr_str!("Delete")),
+        ListIssueKind::Empty => (opendj_i18n::tr_in!("list", "Empty"), tr_str!("Delete")),
         ListIssueKind::SameName => (
             tr!("Another list or folder beside it has this name"),
-            "Rename",
+            tr_str!("Rename"),
         ),
     }
 }

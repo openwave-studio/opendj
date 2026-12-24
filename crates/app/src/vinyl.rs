@@ -3,7 +3,7 @@
 //! [`opendj_engine::vinyl`]). The deck's timecode input itself is an input
 //! route ([`InputRole::Vinyl1`] to `Vinyl4`) among the other inputs.
 
-use opendj_i18n::tr_static;
+use opendj_i18n::{tr_static, tr_str};
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::Duration;
 
@@ -306,7 +306,7 @@ fn scope_path(frames: &[[f32; 2]]) -> String {
 fn reading(scope: &VinylScope) -> String {
     let db = scope.level_db();
     if !db.is_finite() || db < -60.0 {
-        return "No signal".to_string();
+        return tr_str!("No signal").to_string();
     }
     format!(
         "Speed {:+.1} %\nLevel {db:.0} dB",

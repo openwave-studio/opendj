@@ -8,6 +8,7 @@
 //! The username is kept in `mixcloud.json` in the config folder. The worker
 //! speaks the same [`Request`]s and [`Event`]s as Spotify's.
 
+use opendj_i18n::tr_str;
 use std::sync::mpsc::{channel, Receiver, Sender};
 use std::time::Duration;
 
@@ -71,7 +72,7 @@ impl Worker {
     fn run(mut self, requests: Receiver<Request>, saved: Option<Saved>) {
         // A username kept from last time; "signed out" keeps none.
         if let Some(saved) = saved.filter(|s| !s.refresh_token.is_empty()) {
-            self.emit(Event::Status("Connecting…".into()));
+            self.emit(Event::Status(tr_str!("Connecting…").into()));
             if let Err(e) = self.connect(&saved.client_id) {
                 // Kept for a refresh, so lists kept from last time can be
                 // fetched once Mixcloud answers again.
@@ -82,7 +83,7 @@ impl Worker {
         for request in requests {
             match request {
                 Request::Connect(user) => {
-                    self.emit(Event::Status("Connecting…".into()));
+                    self.emit(Event::Status(tr_str!("Connecting…").into()));
                     if let Err(e) = self.connect(&username(&user)) {
                         self.user = None;
                         self.emit(Event::Status(e));

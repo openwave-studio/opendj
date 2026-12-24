@@ -14,6 +14,7 @@
 //! Network calls run on a worker thread, which speaks the same [`Request`]s
 //! and [`Event`]s as Spotify's.
 
+use opendj_i18n::tr_str;
 use std::collections::HashMap;
 use std::net::TcpListener;
 use std::sync::mpsc::{channel, Receiver, Sender};
@@ -98,7 +99,7 @@ impl Worker {
 
     fn run(mut self, requests: Receiver<Request>, saved: Option<Saved>) {
         if let Some(saved) = saved.filter(|s| !s.refresh_token.is_empty()) {
-            self.emit(Event::Status("Signing in…".into()));
+            self.emit(Event::Status(tr_str!("Signing in…").into()));
             let result = self
                 .refresh(&saved.client_id, &saved.refresh_token)
                 .and_then(|s| {
@@ -256,7 +257,7 @@ impl Worker {
     /// Signs in through the add-on, waiting while the DJ confirms it in the
     /// browser, then reports the playlists.
     fn addon_connect(&mut self, addon: &Catalog) {
-        self.emit(Event::Status("Signing in…".into()));
+        self.emit(Event::Status(tr_str!("Signing in…").into()));
         let deadline = Instant::now() + ADDON_SIGN_IN;
         loop {
             match addon.ask(serde_json::json!({ "ask": "connect" })) {
