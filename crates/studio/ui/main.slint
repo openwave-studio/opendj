@@ -584,8 +584,8 @@ component SmallButton inherits Rectangle {
     ta := TouchArea { clicked => { root.clicked(); } }
 }
 
-// The File menu: Open…, Save, Save As…, New Mixed Set, Export Audio… and
-// Export DAWproject….
+// The File menu: Open…, Save, Save As…, Collect All and Save, New Mixed
+// Set, Export Audio… and Export DAWproject….
 component FileMenu inherits Pill {
     // "⌘" on macOS, "Ctrl+" elsewhere.
     in property <string> mod-key;
@@ -606,6 +606,7 @@ component FileMenu inherits Pill {
                     { name: "Open…", keys: root.mod-key + "O" },
                     { name: "Save", keys: root.mod-key + "S" },
                     { name: "Save As…", keys: "⇧" + root.mod-key + "S" },
+                    { name: "Collect All and Save", keys: "" },
                     { name: "New Mixed Set", keys: "" },
                     { name: "Export Audio…", keys: "" },
                     { name: "Export DAWproject…", keys: "" },
@@ -629,9 +630,10 @@ component FileMenu inherits Pill {
                             vertical-alignment: center;
                         }
                     }
-                    // New Mixed Set is the app's action 4 (3 opens),
-                    // Export Audio… its 6, Export DAWproject… its 9.
-                    ia := TouchArea { clicked => { root.action(i == 3 ? 4 : i == 4 ? 6 : i == 5 ? 9 : i); } }
+                    // Collect All and Save is the app's action 10, New
+                    // Mixed Set its 4 (3 opens), Export Audio… its 6,
+                    // Export DAWproject… its 9.
+                    ia := TouchArea { clicked => { root.action(i == 3 ? 10 : i == 4 ? 4 : i == 5 ? 6 : i == 6 ? 9 : i); } }
                 }
             }
         }
@@ -747,6 +749,46 @@ component RecoverQuestion inherits Rectangle {
                 alignment: end;
                 Pill { label: "Discard"; clicked => { root.answer(1); } }
                 Pill { label: "Recover"; on: true; clicked => { root.answer(0); } }
+            }
+        }
+    }
+}
+
+// Asked before Collect All and Save copies the set's files.
+component CollectQuestion inherits Rectangle {
+    in property <string> name;
+    in property <string> note;
+    callback answer(bool); // collect or cancel
+    background: Theme.shade;
+    TouchArea { }
+    Rectangle {
+        width: 420px;
+        height: collect-rows.preferred-height;
+        background: Theme.panel;
+        border-width: 1px;
+        border-color: Theme.line;
+        border-radius: 4px;
+        collect-rows := VerticalLayout {
+            padding: 16px;
+            spacing: 14px;
+            Text {
+                text: "Collect the files of " + root.name + "?";
+                color: Theme.text;
+                font-size: 14px;
+                font-weight: 600;
+                wrap: word-wrap;
+            }
+            Text {
+                text: root.note;
+                color: Theme.dim;
+                font-size: 12px;
+                wrap: word-wrap;
+            }
+            HorizontalLayout {
+                spacing: 8px;
+                alignment: end;
+                Pill { label: "Cancel"; clicked => { root.answer(false); } }
+                Pill { label: "Collect"; on: true; clicked => { root.answer(true); } }
             }
         }
     }
@@ -2550,8 +2592,15 @@ export component AppWindow inherits Window {
     in property <string> recover-name;
     in property <string> recover-note;
     callback recover-answer(int); // 0 recover, 1 discard
+    // Collect All and Save's question: what it would copy.
+    in-out property <bool> collect-open;
+    in property <string> collect-note;
+    callback collect-answer(bool);
+    // Its copy finished: the set is saved on the copies and opened again.
+    callback collect-done();
     // File menu: 0 Open…, 1 Save, 2 Save As…, 3 Open… without saving,
     // 4 New Mixed Set, 5 a new mixed set without saving, 6 Export Audio…,
+    // 10 Collect All and Save,
     // 20 close without saving, 21 save and close.
     callback file(int);
     callback save-to(string);
@@ -2731,6 +2780,11 @@ export component AppWindow inherits Window {
             // A question is up: only its own keys work.
             if root.recover-open {
                 if event.text == Key.Return { root.recover-answer(0); }
+                return accept;
+            }
+            if root.collect-open {
+                if event.text == Key.Return { root.collect-answer(true); }
+                if event.text == Key.Escape { root.collect-answer(false); }
                 return accept;
             }
             if root.confirm-open {
@@ -3620,6 +3674,15 @@ export component AppWindow inherits Window {
         name: root.recover-name;
         note: root.recover-note;
         answer(a) => { root.recover-answer(a); }
+    }
+    if root.collect-open: CollectQuestion {
+        x: 0;
+        y: 0;
+        width: root.width;
+        height: root.height;
+        name: root.set-name;
+        note: root.collect-note;
+        answer(go) => { root.collect-answer(go); }
     }
     if root.confirm-open: UnsavedQuestion {
         x: 0;

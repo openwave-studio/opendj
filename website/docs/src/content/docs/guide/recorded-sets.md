@@ -51,6 +51,27 @@ fades, change a transition's lanes, drag another track over a clip in the
 **Tracklist** to swap it, and undo any of it. Save it with **File › Save**
 as a Studio set (`.odset`).
 
+## Moving a set to another computer
+
+A Studio set names its recordings and samples by where they are on your
+disk, so the set file alone opens with files missing anywhere else.
+**File › Collect All and Save** copies every file the set plays into a
+**Media** folder beside the set: clips, frozen tracks, Simpler and Drum
+Rack samples, reverb rooms and guitar amp files. Studio first says how
+many files that is and how much space they take.
+
+- The same audio is copied once, even when several clips use it.
+- Your original files stay where they are, untouched.
+- A file that can't be found is named in the status line and left as it
+  was; the rest are collected.
+- The set is saved and opens again on the copies, so undo history is
+  cleared and plug-ins reload.
+
+Then copy the set file **and** its Media folder together, to a stick or
+another computer, on macOS, Windows or Linux. A collected set needs this
+version of Studio or newer. Plug-ins aren't collected: install them on
+the other computer too.
+
 **File › Export Audio…** writes the Arrangement as a WAV file (24-bit,
 48 kHz), from the start to the end of the last clip, with a few seconds
 for echoes and reverbs to ring out. Muted tracks, such as the
