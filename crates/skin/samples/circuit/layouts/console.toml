@@ -7,55 +7,55 @@ name = "Circuit Console"
 base = "2-deck"
 
 [deck.canvas]
-size = [800, 260]
+size = [800, 200]
 background = "canvas/deck.svg"
 
 [[deck.canvas.place]]
 part = "tempo"
-at = [14, 14]
-size = [70, 232]
+at = [10, 8]
+size = [62, 184]
 
 [[deck.canvas.place]]
 part = "pads"
-at = [98, 14]
-size = [350, 164]
+at = [84, 8]
+size = [340, 128]
 
 [[deck.canvas.place]]
 part = "loop"
-at = [98, 190]
-size = [156, 50]
+at = [84, 146]
+size = [170, 46]
 
 [[deck.canvas.place]]
 part = "sync"
-at = [262, 190]
-size = [70, 50]
+at = [262, 146]
+size = [70, 46]
 
 [[deck.canvas.place]]
 part = "bpm"
-at = [340, 190]
-size = [108, 50]
+at = [340, 146]
+size = [84, 46]
 
 [[deck.canvas.place]]
 part = "jog"
-at = [470, 8]
-size = [200, 190]
+at = [438, 4]
+size = [180, 150]
 
 [[deck.canvas.place]]
 part = "cue"
-at = [470, 202]
-size = [96, 50]
+at = [436, 158]
+size = [88, 36]
 
 [[deck.canvas.place]]
 part = "play"
-at = [574, 202]
-size = [96, 50]
+at = [532, 158]
+size = [88, 36]
 
 [[deck.canvas.place]]
 part = "key"
-at = [684, 20]
-size = [102, 32]
+at = [634, 10]
+size = [156, 34]
 
 [[deck.canvas.place]]
 part = "time"
-at = [684, 60]
-size = [102, 32]
+at = [634, 52]
+size = [156, 34]

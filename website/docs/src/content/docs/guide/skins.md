@@ -465,22 +465,24 @@ deck, with the mixer on its right; the right-hand deck shows it flipped.
 
 ```toml
 [deck.canvas]
-size = [800, 260]                # design units
+size = [800, 200]                # design units
 background = "canvas/deck.svg"   # optional
 
 [[deck.canvas.place]]
 part = "jog"
-at = [470, 8]                    # top-left corner
-size = [200, 190]
+at = [438, 4]                    # top-left corner
+size = [180, 150]
 
 [[deck.canvas.place]]
 part = "play"
-at = [574, 202]
-size = [96, 50]
+at = [532, 158]
+size = [88, 36]
 ```
 
 - `size` is the canvas in design units. openDJ scales it to each deck at
-  the largest size that fits, keeping its shape, and centres it.
+  the largest size that fits, keeping its shape, and centres it. A deck's
+  body is about four times as wide as it is tall, so a shape near
+  `[800, 200]` fills it without gaps at the sides.
 - `background` is an SVG in the skin. Like frames, its colours can name
   tokens such as `var(--panel)` or `var(--accent)`, so it follows the
   scheme showing.

@@ -309,7 +309,7 @@
               },
               "minItems": 2,
               "maxItems": 2,
-              "description": "Width and height in design units, such as [800, 260]."
+              "description": "Width and height in design units, such as [800, 200]."
             },
             "background": {
               "type": "string",

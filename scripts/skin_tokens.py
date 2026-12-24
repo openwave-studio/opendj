@@ -147,7 +147,7 @@ def layout_schema(common):
         "description": "2-Deck's decks place their parts freely on a background, in design units scaled to each deck.",
         "required": ["size", "place"],
         "properties": {
-            "size": {**pair, "description": "Width and height in design units, such as [800, 260]."},
+            "size": {**pair, "description": "Width and height in design units, such as [800, 200]."},
             "background": {"type": "string", "pattern": "\\.svg$",
                            "description": "An SVG in the skin, such as \"canvas/deck.svg\"; its colours can name tokens."},
             "mirror": {"type": "boolean", "default": True, "description": "Flip the canvas on the right-hand deck."},

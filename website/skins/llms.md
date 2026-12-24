@@ -383,17 +383,17 @@ controls = "band.mic.show"
   overview stay above the canvas. A part not placed is left off the deck,
   so place every part a DJ needs. Draw the left deck (mixer on the right);
   the right-hand deck flips the background too, so keep words out of it.
-  Keep Play, CUE and SYNC at least 44 units tall.
+  Keep Play, CUE and SYNC big enough to hit (about 32 px or more).
 
 ```toml
 [deck.canvas]
-size = [800, 260]
+size = [800, 200]
 background = "canvas/deck.svg"
 
 [[deck.canvas.place]]
 part = "jog"
-at = [470, 8]
-size = [200, 190]
+at = [438, 4]
+size = [180, 150]
 ```
 
 There are no other keys: no new controls or code. Don't promise a look
