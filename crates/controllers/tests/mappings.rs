@@ -1084,9 +1084,7 @@ fn ddj_flx4_mixer_pads_and_eq_modes() {
     c.receive(&[0x94, 0x4A, 0x7F]);
     let halve = reg.get(fx, "beats_halve").unwrap();
     assert!(halve.version() > 0 && !halve.get_bool());
-    for v in 0..=0x40 {
-        c.receive(&[0xB4, 0x02, v]);
-    }
+    sweep14(&mut c, 0xB4, 0x02, 0x22, 0x40);
     assert!((get(&reg, fx, "meta") - 0.5).abs() < 0.01);
     c.receive(&[0x94, 0x47, 0x7F]);
     assert_eq!(get(&reg, fx, "enabled"), 1.0);
@@ -3994,6 +3992,212 @@ fn ddj_flx4_ch_select_sends_the_beat_fx_to_one_deck() {
             );
         }
     }
+}
+
+/// The official list sends the state of both deck notes (0x10 on 0x94,
+/// 0x11 on 0x95) for every CH SELECT position: CH1 is 7F/00, CH2 is 00/7F
+/// and CH1&CH2 is 7F/7F, so the last one must end on both decks.
+#[test]
+fn ddj_flx4_ch_select_ch1_and_ch2_send_the_beat_fx_to_both_decks() {
+    let reg = ControlRegistry::new();
+    let (mut engine, _) = opendj_engine::engine::Engine::new(&reg, 44_100.0);
+    let path = default_mappings_dir()
+        .unwrap()
+        .join("Pioneer-DDJ-FLX4.opendj-mapping");
+    let mut c = Controller::new("test", Mapping::load(&path).unwrap(), reg.clone()).unwrap();
+    let unit = "[EffectRack1_EffectUnit5]";
+    let position = |c: &mut Controller, ch1: u8, ch2: u8| {
+        c.receive(&[0x94, 0x10, ch1]);
+        c.receive(&[0x94, 0x11, 0x00]);
+        c.receive(&[0x95, 0x10, 0x00]);
+        c.receive(&[0x95, 0x11, ch2]);
+    };
+    let check =
+        |engine: &mut opendj_engine::engine::Engine, route: f64, decks: [f64; 3], at: &str| {
+            engine.process(&mut [0.0; 128], 2);
+            assert_eq!(get(&reg, unit, "route"), route, "route at {at}");
+            for (t, want) in ["Channel1", "Channel2", "Master"].iter().zip(decks) {
+                assert_eq!(
+                    get(&reg, unit, &format!("group_[{t}]_enable")),
+                    want,
+                    "{t} at {at}"
+                );
+            }
+        };
+    position(&mut c, 0x7f, 0x00);
+    check(&mut engine, 1.0, [1.0, 0.0, 0.0], "CH1");
+    position(&mut c, 0x00, 0x7f);
+    check(&mut engine, 2.0, [0.0, 1.0, 0.0], "CH2");
+    position(&mut c, 0x7f, 0x7f);
+    check(&mut engine, 5.0, [1.0, 1.0, 0.0], "CH1&CH2 from CH2");
+    position(&mut c, 0x7f, 0x00);
+    check(&mut engine, 1.0, [1.0, 0.0, 0.0], "CH1 from CH1&CH2");
+    position(&mut c, 0x7f, 0x7f);
+    check(&mut engine, 5.0, [1.0, 1.0, 0.0], "CH1&CH2 from CH1");
+    position(&mut c, 0x00, 0x7f);
+    check(&mut engine, 2.0, [0.0, 1.0, 0.0], "CH2 from CH1&CH2");
+    // The second note of a pair arriving first still ends on both decks.
+    c.receive(&[0x95, 0x11, 0x7f]);
+    c.receive(&[0x94, 0x10, 0x7f]);
+    check(
+        &mut engine,
+        5.0,
+        [1.0, 1.0, 0.0],
+        "CH1&CH2, deck 2 note first",
+    );
+    assert_eq!(c.errors(), Vec::<String>::new());
+}
+
+/// SHIFT + PLAY/PAUSE lights on 0x0E and SHIFT + CUE on 0x48 (official
+/// list); 0x47 on those channels is no LED.
+#[test]
+fn ddj_flx4_shift_play_and_cue_leds_use_the_official_notes() {
+    let (reg, mut c) = load("Pioneer-DDJ-FLX4.opendj-mapping");
+    c.take_output();
+    for (key, status, note) in [
+        ("play_indicator", 0x90u8, 0x0Eu8),
+        ("cue_indicator", 0x90, 0x48),
+        ("play_indicator", 0x91, 0x0E),
+        ("cue_indicator", 0x91, 0x48),
+    ] {
+        let group = if status == 0x90 {
+            "[Channel1]"
+        } else {
+            "[Channel2]"
+        };
+        let control = reg.get(group, key).unwrap();
+        control.set(1.0);
+        c.poll(Instant::now());
+        let out = c.take_output();
+        assert!(
+            out.iter().any(|m| m[..] == [status, note, 0x7F]),
+            "{group},{key} lights {status:x} {note:x}: {out:x?}"
+        );
+        assert!(
+            !out.iter().any(|m| m[0] == status && m[1] == 0x47),
+            "{group},{key} must not touch note 0x47: {out:x?}"
+        );
+        control.set(0.0);
+        c.poll(Instant::now());
+        let out = c.take_output();
+        assert!(
+            out.iter().any(|m| m[..] == [status, note, 0x00]),
+            "{group},{key} goes out on {status:x} {note:x}: {out:x?}"
+        );
+    }
+}
+
+/// The channel level meters clear on their own channel: deck 1 on 0xB0 and
+/// deck 2 on 0xB1, at start-up and at shutdown.
+#[test]
+fn ddj_flx4_clears_each_decks_level_meter() {
+    let reg = ControlRegistry::new();
+    let _engine = opendj_engine::engine::Engine::new(&reg, 44_100.0);
+    let path = default_mappings_dir()
+        .unwrap()
+        .join("Pioneer-DDJ-FLX4.opendj-mapping");
+    let mut c = Controller::new("test", Mapping::load(&path).unwrap(), reg.clone()).unwrap();
+    let init = c.take_output();
+    for status in [0xB0, 0xB1] {
+        assert!(
+            init.iter().any(|m| m[..] == [status, 0x02, 0x00]),
+            "init clears {status:x} 02: {init:x?}"
+        );
+    }
+    c.shutdown();
+    let end = c.take_output();
+    for status in [0xB0, 0xB1] {
+        assert!(
+            end.iter().any(|m| m[..] == [status, 0x02, 0x00]),
+            "shutdown clears {status:x} 02: {end:x?}"
+        );
+    }
+}
+
+/// The DDJ-800 shares the FLX4's script but sends LEVEL/DEPTH as 7 bits (B4 02).
+#[test]
+fn ddj_800_fx_level_depth_moves_the_effect_depth() {
+    let (reg, mut c) = load("Pioneer-DDJ-800.opendj-mapping");
+    let fx = "[EffectRack1_EffectUnit5_Effect1]";
+    // As a hand would, from the bottom up and back to the middle, so that
+    // pick-up takes over.
+    for v in (0..=0x7F).chain((0x40..0x7F).rev()) {
+        c.receive(&[0xB4, 0x02, v]);
+    }
+    assert!((get(&reg, fx, "meta") - 0x40 as f64 / 127.0).abs() < 1e-4);
+    assert_eq!(c.errors(), Vec::<String>::new());
+}
+
+/// Every handler a bundled mapping names is defined by one of its scripts
+/// (only the plain `Name.handler = ` form is checked: mappings whose
+/// scripts build their handlers at run time are skipped).
+#[test]
+fn bundled_ddj_mappings_only_name_handlers_their_scripts_define() {
+    let dir = default_mappings_dir().unwrap();
+    let mut checked = 0;
+    for file in [
+        "Pioneer-DDJ-FLX4.opendj-mapping",
+        "Pioneer-DDJ-FLX4-Stems.opendj-mapping",
+        "Pioneer-DDJ-FLX2.opendj-mapping",
+        "Pioneer-DDJ-800.opendj-mapping",
+    ] {
+        let mapping: serde_json::Value =
+            serde_json::from_str(&std::fs::read_to_string(dir.join(file)).unwrap()).unwrap();
+        let scripts: String = mapping["scripts"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|s| std::fs::read_to_string(dir.join(s["file"].as_str().unwrap())).unwrap())
+            .collect();
+        let mut handlers = Vec::new();
+        collect_handlers(&mapping, &mut handlers);
+        for js in handlers {
+            assert!(
+                scripts.contains(&format!("{js} = ")),
+                "{file} binds {js}, which its scripts don't define"
+            );
+            checked += 1;
+        }
+    }
+    assert!(checked > 100, "{checked} handlers checked");
+}
+
+fn collect_handlers(v: &serde_json::Value, out: &mut Vec<String>) {
+    match v {
+        serde_json::Value::Object(o) => {
+            if let Some(js) = o.get("js").and_then(|j| j.as_str()) {
+                out.push(js.to_string());
+            }
+            o.values().for_each(|v| collect_handlers(v, out));
+        }
+        serde_json::Value::Array(a) => a.iter().for_each(|v| collect_handlers(v, out)),
+        _ => {}
+    }
+}
+
+/// LEVEL/DEPTH is 14 bits (B4 02 MSB, B4 22 LSB): the LSB refines the value.
+#[test]
+fn ddj_flx4_fx_level_depth_uses_both_halves() {
+    let (reg, mut c) = load("Pioneer-DDJ-FLX4.opendj-mapping");
+    let fx = "[EffectRack1_EffectUnit5_Effect1]";
+    sweep14(&mut c, 0xB4, 0x02, 0x22, 0x40);
+    let low = get(&reg, fx, "meta");
+    assert!(
+        (low - 0x2000 as f64 / 16383.0).abs() < 1e-4,
+        "MSB only: {low}"
+    );
+    c.receive(&[0xB4, 0x02, 0x40]);
+    c.receive(&[0xB4, 0x22, 0x7F]);
+    let high = get(&reg, fx, "meta");
+    assert!(
+        (high - (0x2000 + 0x7F) as f64 / 16383.0).abs() < 1e-4,
+        "MSB and LSB: {high}"
+    );
+    assert!(high > low);
+    c.receive(&[0xB4, 0x02, 0x7F]);
+    c.receive(&[0xB4, 0x22, 0x7F]);
+    assert!((get(&reg, fx, "meta") - 1.0).abs() < 1e-4);
+    assert_eq!(c.errors(), Vec::<String>::new());
 }
 
 /// HOT CUE pads play and light the deck's bank (`hotcue_page`); HOT CUE

@@ -525,9 +525,15 @@
     },
     {
       "midi": "B4 02",
-      "js": "PioneerDDJFLX4.beatFxLevelDepthRotate",
+      "js": "PioneerDDJFLX4.beatFxLevelDepthMSBRotate",
       "group": "[EffectRack1_EffectUnit5]",
-      "description": "BEAT FX LEVEL/DEPTH - rotate (MSB) - Adjust FX Level (mix) and BEAT FX Depth (meta) in the\n                    selected slot"
+      "description": "BEAT FX LEVEL/DEPTH - rotate (MSB) - the Beat FX depth (meta) in the selected slot"
+    },
+    {
+      "midi": "B4 22",
+      "js": "PioneerDDJFLX4.beatFxLevelDepthLSBRotate",
+      "group": "[EffectRack1_EffectUnit5]",
+      "description": "BEAT FX LEVEL/DEPTH - rotate (LSB) - the Beat FX depth (meta) in the selected slot"
     },
     {
       "control": "fx_on",
@@ -2092,13 +2098,13 @@
       "on_value": 127
     },
     {
-      "control": "deck1.play.shift",
+      "control": "deck1.cue.shift",
       "bind": "[Channel1],cue_indicator",
       "min": 0.5,
       "on_value": 127
     },
     {
-      "control": "deck2.play.shift",
+      "control": "deck2.cue.shift",
       "bind": "[Channel2],cue_indicator",
       "min": 0.5,
       "on_value": 127

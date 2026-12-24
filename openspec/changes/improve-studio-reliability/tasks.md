@@ -1,0 +1,47 @@
+# Tasks
+
+Steps marked (after Live export) wait for the open pull request that adds audio recording into slots, Arrangement Record and the compressor's sidechain.
+
+## 1. Crash recovery
+
+- [ ] 1.1 Recovery module in `opendj-studio-engine`, handed its folder: layout, operating-system file lock, removal on save and on Don't Save; tests for a free lock, a held lock and a changed original
+- [ ] 1.2 Background writer in Studio driven by `controls.version()`, one write per 5 seconds at most; plug-in states fetched only after edits, on the recovery thread; dropouts measured while it runs under playback
+- [ ] 1.3 Start-up prompt: Recover or Discard per set, discarded copies kept 7 days
+- [ ] 1.4 An unsaved set's recordings go to its recovery folder and move on first save; a take cut off by a crash gets its WAV header repaired (after Live export)
+- [ ] 1.5 Kill Studio mid-edit on macOS, Windows and Linux and recover; mid-recording too (after Live export)
+- [ ] 1.6 Recovery copy for openDJ's Session deck
+- [ ] 1.7 User guide: what is recovered and where the copies live
+
+## 2. Delay compensation (add-opendj-studio 2.44)
+
+- [ ] 2.1 The plug-in helper reports latency changes (CLAP, VST3, Audio Units) to the client
+- [ ] 2.2 A track's latency: devices, plug-ins and racks (shorter rack chains delayed inside the rack); shown in the device bar
+- [ ] 2.3 Alignment delay per track before the mix, delay lines built off the audio thread; test: a Limiter with lookahead on one of two identical tracks nulls against the other
+- [ ] 2.4 Returns and sends, the cue bus, deck lanes and Ext outputs aligned; mixer lanes read late by the largest latency; tests: a send nulls, a drawn mute lands on its frame
+- [ ] 2.5 Monitored tracks and their sends skip the delay
+- [ ] 2.6 Latency changes crossfade without clicks (device kit click test)
+- [ ] 2.7 Metronome, MIDI clock, Push lights, playhead and Link phase moved to match; export, freeze and `--render` drop the leading frames
+- [ ] 2.8 Sidechain keys aligned (after Live export)
+- [ ] 2.9 Session deck: tracks aligned with each other; compare leaving the total against the decks with delaying the decks' monitor path, then build the pick
+- [ ] 2.10 Bench in the device kit: cost per compensated track against the budget, no allocation
+- [ ] 2.11 Listen on macOS: a set with Limiter, Saturator and a latent plug-in stays tight against the metronome
+
+## 3. Recording latency
+
+- [ ] 3.1 Loopback spike: reported against real latency on Core Audio, WASAPI, ASIO and PipeWire, with the ring between Studio's two streams counted; design.md updated with the numbers
+- [ ] 3.2 `ReportedLatency` in `opendj-engine` with a steady figure; tests with recorded report sequences from 3.1
+- [ ] 3.3 Studio's callbacks feed it; takes and recorded notes placed by it in place of the one-buffer shift (after Live export)
+- [ ] 3.4 Settings › Audio: In and Out figures and a per-device Offset
+- [ ] 3.5 Measure: sweep out, cross-correlate the return, fill Offset
+- [ ] 3.6 openDJ's Session deck inputs use the same figures
+- [ ] 3.7 openDJ's looper uses the same figures
+- [ ] 3.8 Loopback check on macOS, Windows (WASAPI and ASIO) and Linux: a recorded click lands within 1 ms of the grid
+
+## 4. Plug-in check
+
+- [ ] 4.1 The scan-list reader moves from `crates/studio` to `opendj-plugin-host`; `opendj-mcp` depends on it
+- [ ] 4.2 Check steps in `opendj-plugin-host`: load, play, save and reload, latency, each bounded by a time limit
+- [ ] 4.3 `opendj plugins check` with `--only`, `--timeout`, `--out`; temporary settings folder; `results.md` and `results.json`
+- [ ] 4.4 CI runs it on the repository's test plug-ins
+- [ ] 4.5 Troubleshooting page: how to run it and attach the table; the bug report template asks for it on plug-in reports
+- [ ] 4.6 Run it on a Mac with real plug-ins and file what fails
