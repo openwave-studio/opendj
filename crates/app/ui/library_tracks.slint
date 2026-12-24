@@ -1249,7 +1249,11 @@ export component TrackList inherits Rectangle {
                             width: 16px;
                             height: 16px;
                             border-radius: Theme.corner(4px);
-                            background: selected ? Theme.s-00000040 : Theme.deck-color(r.deck);
+                            // On the selection the deck's color stays, ringed
+                            // to stand off the lilac.
+                            background: Theme.deck-color(r.deck);
+                            border-width: selected ? 1.5px : 0px;
+                            border-color: Theme.on-row-selection;
                             Text { text: r.deck + 1; color: Theme.f-ffffff; font-size: 10px; font-weight: 700; }
                         }
                     }
