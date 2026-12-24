@@ -1195,9 +1195,11 @@ pub fn install_ui(app: &AppWindow) {
     }
     if safe() {
         ui.set_note(
-            "Started with the built-in look (Shift held or --default-skin). \
+            tr!(
+                "Started with the built-in look (Shift held or --default-skin). \
              Your skins and tweaks are back at the next start."
-                .into(),
+            )
+            .into(),
         );
     }
     let weak = app.as_weak();

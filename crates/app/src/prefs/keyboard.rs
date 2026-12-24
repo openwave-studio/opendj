@@ -46,7 +46,7 @@ impl Prefs {
         let sets = settings::keyboard_sets();
         let current = settings::keyboard_set();
         let mut choices = sets.clone();
-        choices.push("New set from this one".into());
+        choices.push(tr!("New set from this one"));
         choices.push(tr_str!("Import…").into());
         let default = current == settings::DEFAULT_KEYBOARD_SET;
         if !default {
@@ -84,7 +84,7 @@ impl Prefs {
                 "shortcuts_reset_all",
                 BUTTON,
                 &tr!("Reset all shortcuts"),
-                &format!(
+                &tr!(
                     "Back to openDJ's own: {} to {} rate the picked tracks.",
                     shortcuts::display("cmd+1"),
                     shortcuts::display("cmd+5")

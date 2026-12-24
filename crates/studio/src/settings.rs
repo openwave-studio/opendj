@@ -142,6 +142,28 @@ pub fn save_export_loudness(pick: usize) {
     set("export_loudness", json!(pick));
 }
 
+/// What Export Audio last wrote: 0 the mix, 1 stems, 2 both; the format
+/// (a place in `export::FORMATS`, 24-bit WAV at first); and whether it
+/// dithered (16-bit formats do at first).
+pub fn export_options() -> (usize, usize, bool) {
+    let formats = &crate::export::FORMATS;
+    let what = get("export_what").as_u64().map_or(0, |n| n as usize).min(2);
+    let format = get("export_format")
+        .as_u64()
+        .map_or(1, |n| n as usize)
+        .min(formats.len() - 1);
+    let dither = get("export_dither")
+        .as_bool()
+        .unwrap_or(formats[format].2.dither);
+    (what, format, dither && formats[format].2.can_dither())
+}
+
+pub fn save_export_options(what: usize, format: usize, dither: bool) {
+    set("export_what", json!(what));
+    set("export_format", json!(format));
+    set("export_dither", json!(dither));
+}
+
 /// One value saved in `studio.json` (null when there's none).
 pub fn get(key: &str) -> Value {
     read(config_dir().map(|d| d.join("studio.json")))[key].clone()

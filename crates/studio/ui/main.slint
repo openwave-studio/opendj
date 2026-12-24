@@ -622,8 +622,8 @@ component SmallButton inherits Rectangle {
     ta := TouchArea { clicked => { root.clicked(); } }
 }
 
-// The File menu: Open…, Save, Save As…, New Mixed Set, Export Audio… and
-// Export Ableton Live Set… and Export DAWproject….
+// The File menu: Open…, Save, Save As…, Collect All and Save…, New Mixed
+// Set, Export Audio…, Export Ableton Live Set… and Export DAWproject….
 component FileMenu inherits Pill {
     // "⌘" on macOS, "Ctrl+" elsewhere.
     in property <string> mod-key;
@@ -644,6 +644,7 @@ component FileMenu inherits Pill {
                     { name: "Open…", keys: root.mod-key + "O" },
                     { name: "Save", keys: root.mod-key + "S" },
                     { name: "Save As…", keys: "⇧" + root.mod-key + "S" },
+                    { name: "Collect All and Save…", keys: "" },
                     { name: "New Mixed Set", keys: "" },
                     { name: "Export Audio…", keys: "" },
                     { name: "Export Ableton Live Set…", keys: "" },
@@ -668,31 +669,45 @@ component FileMenu inherits Pill {
                             vertical-alignment: center;
                         }
                     }
-                    // New Mixed Set is the app's action 4 (3 opens),
-                    // Export Audio… its 6, Export Ableton Live Set… its 7,
-                    // Export DAWproject… its 9.
-                    ia := TouchArea { clicked => { root.action(i == 3 ? 4 : i == 4 ? 6 : i == 5 ? 7 : i == 6 ? 9 : i); } }
+                    // Collect All and Save is the app's action 10, New
+                    // Mixed Set its 4 (3 opens), Export Audio… its 6,
+                    // Export Ableton Live Set… its 7, Export DAWproject…
+                    // its 9.
+                    ia := TouchArea { clicked => { root.action(i == 3 ? 10 : i == 4 ? 4 : i == 5 ? 6 : i == 6 ? 7 : i == 7 ? 9 : i); } }
                 }
             }
         }
     }
 }
 
-// Before Export Audio asks where: the loudness to reach.
+// Before Export Audio asks where: what to write, its format and loudness.
 component ExportQuestion inherits Rectangle {
     // 0 as mixed, 1 streaming, 2 podcasts, 3 club.
     in-out property <int> loudness;
+    // 0 the mix, 1 stems (a file per track), 2 both.
+    in-out property <int> what;
+    // 0 WAV 16-bit, 1 WAV 24-bit, 2 WAV 32-bit float, 3 FLAC 16-bit,
+    // 4 FLAC 24-bit.
+    in-out property <int> format;
+    in-out property <bool> dither;
     callback answer(bool); // export or cancel
-    background: #000000a0;
+    // A format is picked: 16-bit files start out dithered, the others not.
+    function pick(format: int) {
+        if root.format != format {
+            root.format = format;
+            root.dither = format == 0 || format == 3;
+        }
+    }
+    background: Theme.shade;
     TouchArea { }
     Rectangle {
-        width: 420px;
-        height: 200px;
+        width: 470px;
+        height: export-rows.preferred-height;
         background: Theme.panel;
         border-width: 1px;
         border-color: Theme.line;
-        border-radius: 4px;
-        VerticalLayout {
+        border-radius: Theme.radius;
+        export-rows := VerticalLayout {
             padding: 16px;
             spacing: 12px;
             Text {
@@ -701,17 +716,45 @@ component ExportQuestion inherits Rectangle {
                 font-size: 14px;
                 font-weight: 600;
             }
+            Text { text: "Write"; color: Theme.dim; font-size: 12px; }
+            HorizontalLayout {
+                spacing: 6px;
+                alignment: start;
+                Pill { label: "Mix"; on: root.what == 0; clicked => { root.what = 0; } }
+                Pill { label: "Stems"; on: root.what == 1; clicked => { root.what = 1; } }
+                Pill { label: "Mix and stems"; on: root.what == 2; clicked => { root.what = 2; } }
+            }
+            Text { text: "Format"; color: Theme.dim; font-size: 12px; }
+            HorizontalLayout {
+                spacing: 6px;
+                alignment: start;
+                Pill { label: "WAV 16"; on: root.format == 0; clicked => { root.pick(0); } }
+                Pill { label: "WAV 24"; on: root.format == 1; clicked => { root.pick(1); } }
+                Pill { label: "WAV 32 float"; on: root.format == 2; clicked => { root.pick(2); } }
+                Pill { label: "FLAC 16"; on: root.format == 3; clicked => { root.pick(3); } }
+                Pill { label: "FLAC 24"; on: root.format == 4; clicked => { root.pick(4); } }
+            }
+            // Float files aren't rounded, so there is nothing to dither.
+            Text { text: "Dither"; color: Theme.dim; font-size: 12px; }
+            HorizontalLayout {
+                spacing: 6px;
+                alignment: start;
+                Pill { label: "Off"; enabled: root.format != 2; on: !root.dither || root.format == 2; clicked => { root.dither = false; } }
+                Pill { label: "On"; enabled: root.format != 2; on: root.dither && root.format != 2; clicked => { root.dither = true; } }
+            }
+            // A target is the mix's: stems alone are written as mixed.
             Text { text: "Loudness"; color: Theme.dim; font-size: 12px; }
             HorizontalLayout {
                 spacing: 6px;
                 alignment: start;
-                Pill { label: "As mixed"; on: root.loudness == 0; clicked => { root.loudness = 0; } }
-                Pill { label: "Streaming −14"; on: root.loudness == 1; clicked => { root.loudness = 1; } }
-                Pill { label: "Podcasts −16"; on: root.loudness == 2; clicked => { root.loudness = 2; } }
-                Pill { label: "Club −9"; on: root.loudness == 3; clicked => { root.loudness = 3; } }
+                Pill { label: "As mixed"; on: root.loudness == 0 || root.what == 1; clicked => { root.loudness = 0; } }
+                Pill { label: "Streaming −14"; enabled: root.what != 1; on: root.loudness == 1 && root.what != 1; clicked => { root.loudness = 1; } }
+                Pill { label: "Podcasts −16"; enabled: root.what != 1; on: root.loudness == 2 && root.what != 1; clicked => { root.loudness = 2; } }
+                Pill { label: "Club −9"; enabled: root.what != 1; on: root.loudness == 3 && root.what != 1; clicked => { root.loudness = 3; } }
             }
             Text {
-                text: "Chapters from the locators go beside the file: a .cue sheet, a tracklist and YouTube chapters.";
+                text: (root.what == 0 ? "" : root.what == 1 ? "Stems are named after the file you pick, one per track, each as long as the mix." : "Stems go beside the file, one per track, each as long as the mix. " + (root.loudness == 0 ? "" : "The loudness target changes the mix file only. "))
+                    + (root.what == 1 ? "" : "Chapters from the locators go beside the file: a .cue sheet, a tracklist and YouTube chapters.");
                 color: Theme.dim;
                 font-size: 11px;
                 wrap: word-wrap;
@@ -800,25 +843,30 @@ component SkinMenu inherits Pill {
     }
 }
 
-// Asked at the start for a set a studio that closed unexpectedly left unsaved.
-component RecoverQuestion inherits Rectangle {
-    in property <string> name;
+// A question over the window with a title, a note and two answers:
+// Recover or Discard at the start for a set a studio that closed
+// unexpectedly left unsaved, Collect or Cancel before Collect All and
+// Save copies the set's files.
+component Question inherits Rectangle {
+    in property <string> title;
     in property <string> note;
-    callback answer(int); // 0 recover, 1 discard
+    in property <string> yes;
+    in property <string> no;
+    callback answer(bool);
     background: Theme.shade;
     TouchArea { }
     Rectangle {
-        width: 400px;
-        height: recover-rows.preferred-height;
+        width: 420px;
+        height: question-rows.preferred-height;
         background: Theme.panel;
         border-width: 1px;
         border-color: Theme.line;
-        border-radius: 4px;
-        recover-rows := VerticalLayout {
+        border-radius: Theme.radius;
+        question-rows := VerticalLayout {
             padding: 16px;
             spacing: 14px;
             Text {
-                text: "Recover " + root.name + "?";
+                text: root.title;
                 color: Theme.text;
                 font-size: 14px;
                 font-weight: 600;
@@ -833,8 +881,8 @@ component RecoverQuestion inherits Rectangle {
             HorizontalLayout {
                 spacing: 8px;
                 alignment: end;
-                Pill { label: "Discard"; clicked => { root.answer(1); } }
-                Pill { label: "Recover"; on: true; clicked => { root.answer(0); } }
+                Pill { label: root.no; clicked => { root.answer(false); } }
+                Pill { label: root.yes; on: true; clicked => { root.answer(true); } }
             }
         }
     }
@@ -2862,9 +2910,14 @@ export component AppWindow inherits Window {
     in property <string> set-name;
     in property <string> mod-key: "Ctrl+";
     in-out property <bool> confirm-open;
-    // Export Audio's loudness question, and its pick.
+    // Export Audio's question, and its loudness pick.
     in-out property <bool> export-open;
     in-out property <int> export-loudness;
+    // What it writes (0 mix, 1 stems, 2 both), its format (a place in
+    // the question's list) and whether it dithers.
+    in-out property <int> export-what;
+    in-out property <int> export-format: 1;
+    in-out property <bool> export-dither;
     // What the question leads to without saving: 3 Open…, 5 a new mixed set,
     // 20 closing the window.
     in-out property <int> confirm-then: 3;
@@ -2873,10 +2926,18 @@ export component AppWindow inherits Window {
     in property <string> recover-name;
     in property <string> recover-note;
     callback recover-answer(int); // 0 recover, 1 discard
+    // Collect All and Save's question: what it would copy.
+    in-out property <bool> collect-open;
+    in property <string> collect-note;
+    callback collect-answer(bool);
+    // What it would copy was found: ask, or say there is nothing to do.
+    callback collect-planned();
+    // Its copy finished: the set is saved on the copies and opened again.
+    callback collect-done();
     // File menu: 0 Open…, 1 Save, 2 Save As…, 3 Open… without saving,
     // 4 New Mixed Set, 5 a new mixed set without saving, 6 Export Audio…,
     // 7 Export Ableton Live Set…, 8 Export Audio's file once its loudness
-    // is picked.
+    // is picked, 10 Collect All and Save,
     // 20 close without saving, 21 save and close.
     callback file(int);
     callback save-to(string);
@@ -3074,6 +3135,19 @@ export component AppWindow inherits Window {
             // A question is up: only its own keys work.
             if root.recover-open {
                 if event.text == Key.Return { root.recover-answer(0); }
+                return accept;
+            }
+            if root.collect-open {
+                if event.text == Key.Return { root.collect-answer(true); }
+                if event.text == Key.Escape { root.collect-answer(false); }
+                return accept;
+            }
+            if root.export-open {
+                if event.text == Key.Return {
+                    root.export-open = false;
+                    root.file(8);
+                }
+                if event.text == Key.Escape { root.export-open = false; }
                 return accept;
             }
             if root.confirm-open {
@@ -3578,7 +3652,10 @@ export component AppWindow inherits Window {
                         // the track's chain.
                         property <bool> drop-over: Drag.active
                             && Drag.x >= self.absolute-position.x && Drag.x < self.absolute-position.x + self.width
-                            && Drag.y >= self.absolute-position.y && Drag.y < self.absolute-position.y + session.mixer-y;
+                            && Drag.y >= self.absolute-position.y && Drag.y < self.absolute-position.y + self.height;
+                        // An audio track takes no instrument, MIDI effect or
+                        // sample: one dropped here gets a MIDI track beside it.
+                        property <bool> drop-beside: t.audio && (Drag.kind == 0 || Drag.kind == 2 || Drag.kind == 5);
                         changed drop-over => { Drag.target(1000 + i, self.drop-over, i, -1); }
                         // Header.
                         Rectangle {
@@ -3659,13 +3736,6 @@ export component AppWindow inherits Window {
                             border-width: 1px;
                             border-color: t.color;
                         }
-                        if drop-over && Drag.owner == 1000 + i: Rectangle {
-                            y: 0;
-                            height: session.mixer-y;
-                            border-width: 2px;
-                            border-color: Theme.accent;
-                            background: Theme.accent.with-alpha(0.08);
-                        }
                         if session.io > 0: IoSection {
                             y: session.io-y;
                             height: session.io;
@@ -3706,6 +3776,72 @@ export component AppWindow inherits Window {
                             height: 1px;
                             background: t.color;
                         }
+                        // Drawn last, over the mixer strip.
+                        if drop-over && Drag.owner == 1000 + i && !drop-beside: Rectangle {
+                            border-width: 2px;
+                            border-color: Theme.accent;
+                            background: Theme.accent.with-alpha(0.08);
+                        }
+                        // Where the new track goes: a bar on its right edge.
+                        if drop-over && Drag.owner == 1000 + i && drop-beside: Rectangle {
+                            x: parent.width - 2px;
+                            width: 4px;
+                            background: Theme.accent;
+                        }
+                        if drop-over && Drag.owner == 1000 + i && drop-beside: Rectangle {
+                            x: parent.width - 96px;
+                            y: session.head + 4px;
+                            width: 92px;
+                            height: 20px;
+                            border-radius: 2px;
+                            background: Theme.accent;
+                            Text { text: "New MIDI track"; color: Theme.on-text; font-size: 10.5px; font-weight: 600; }
+                        }
+                    }
+
+                    // The empty space after the last track: a device let
+                    // go of here gets a new track (a MIDI track for an
+                    // instrument, a MIDI effect or a sample).
+                    Rectangle {
+                        x: session.tracks-end;
+                        y: 0;
+                        // As wide as the content, so the tail left after
+                        // the last track of a full grid takes drops too.
+                        width: max(0px, max(parent.width, session.tracks-end + 160px) - self.x);
+                        height: session.height;
+                        property <bool> over: Drag.active && self.width > 0
+                            && Drag.x >= self.absolute-position.x && Drag.x < self.absolute-position.x + self.width
+                            && Drag.x < parent.absolute-position.x + parent.width
+                            && Drag.y >= self.absolute-position.y && Drag.y < self.absolute-position.y + self.height;
+                        changed over => { Drag.target(9000, self.over, tracks.length, -1); }
+                        if self.over && Drag.owner == 9000: Rectangle {
+                            x: 0;
+                            width: session.col-w;
+                            border-width: 2px;
+                            border-color: Theme.accent;
+                            background: Theme.accent.with-alpha(0.08);
+                            Rectangle {
+                                y: 0;
+                                height: session.head;
+                                background: Theme.accent;
+                                Text {
+                                    x: 6px;
+                                    width: parent.width - 12px;
+                                    text: Drag.label;
+                                    color: Theme.on-text;
+                                    font-size: 11px;
+                                    font-weight: 600;
+                                    overflow: elide;
+                                }
+                            }
+                            Text {
+                                y: session.head + 8px;
+                                height: 16px;
+                                text: Drag.kind == 1 ? "New audio track" : "New MIDI track";
+                                color: Theme.text;
+                                font-size: 11px;
+                            }
+                        }
                     }
 
                     // Drop area for new tracks.
@@ -3714,7 +3850,7 @@ export component AppWindow inherits Window {
                         y: session.head + session.gap;
                         width: max(0px, session.ret-x - session.tracks-end - 20px);
                         height: session.io-y - session.head - 2 * session.gap;
-                        if self.width > 130px: VerticalLayout {
+                        if self.width > 130px && !Drag.active: VerticalLayout {
                             alignment: start;
                             spacing: 4px;
                             for label[k] in ["+ MIDI track", "+ Audio track"]: HorizontalLayout {
@@ -3729,8 +3865,8 @@ export component AppWindow inherits Window {
                                 }
                             }
                         }
-                        if self.width > 200px: Text {
-                            text: "Drop files or devices to add a track";
+                        if self.width > 200px && !Drag.active: Text {
+                            text: "Drop devices here to add a track";
                             color: Theme.faint;
                             font-size: 12px;
                         }
@@ -4205,19 +4341,35 @@ export component AppWindow inherits Window {
         width: root.width;
         height: root.height;
         loudness <=> root.export-loudness;
+        what <=> root.export-what;
+        format <=> root.export-format;
+        dither <=> root.export-dither;
         answer(go) => {
             root.export-open = false;
             if go { root.file(8); }
         }
     }
-    if root.recover-open: RecoverQuestion {
+    if root.recover-open: Question {
         x: 0;
         y: 0;
         width: root.width;
         height: root.height;
-        name: root.recover-name;
+        title: "Recover " + root.recover-name + "?";
         note: root.recover-note;
-        answer(a) => { root.recover-answer(a); }
+        yes: "Recover";
+        no: "Discard";
+        answer(yes) => { root.recover-answer(yes ? 0 : 1); }
+    }
+    if root.collect-open: Question {
+        x: 0;
+        y: 0;
+        width: root.width;
+        height: root.height;
+        title: "Collect the files of " + root.set-name + "?";
+        note: root.collect-note;
+        yes: "Collect";
+        no: "Cancel";
+        answer(go) => { root.collect-answer(go); }
     }
     if root.confirm-open: UnsavedQuestion {
         x: 0;

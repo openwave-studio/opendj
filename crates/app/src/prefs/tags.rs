@@ -24,7 +24,11 @@ impl Prefs {
             let used = db.tag_group_use(g.id).unwrap_or_default();
             let usage = match (used.tags, used.tracks) {
                 (0, _) => tr_str!("No tags yet").to_string(),
-                (t, n) => format!("{} on {}", count(t, "tag"), count(n, "track")),
+                (t, n) => tr!(
+                    "{} on {}",
+                    opendj_i18n::trn!("{} tag", "{} tags", t),
+                    opendj_i18n::trn!("{} track", "{} tracks", n)
+                ),
             };
             let open = self.open_group == Some(g.id);
             items.push(PrefItem {
@@ -47,7 +51,11 @@ impl Prefs {
                         &format!("tag_group_remove:{}", g.id),
                         BUTTON,
                         &tr!("Remove {}?", g.name),
-                        &format!("Its tags come off {}.", count(used.tracks, "track")),
+                        &opendj_i18n::trn!(
+                            "Its tags come off {} track.",
+                            "Its tags come off {} tracks.",
+                            used.tracks
+                        ),
                     )
                 });
             }
@@ -103,7 +111,7 @@ impl Prefs {
                     &format!("tag:{}", t.id),
                     TAG_ROW,
                     &t.name,
-                    &count(t.tracks, "track"),
+                    &opendj_i18n::trn!("{} track", "{} tracks", t.tracks),
                 )
             });
             if self.removing_tag == Some(t.id) {
@@ -113,11 +121,15 @@ impl Prefs {
                         &format!("tag_delete:{}", t.id),
                         BUTTON,
                         &tr!("Delete {}?", t.name),
-                        &format!("It comes off {}.", count(t.tracks, "track")),
+                        &opendj_i18n::trn!(
+                            "It comes off {} track.",
+                            "It comes off {} tracks.",
+                            t.tracks
+                        ),
                     )
                 });
                 // Or its tracks get another tag of the group instead.
-                let mut into = vec![format!("Merge {} into…", t.name)];
+                let mut into = vec![tr!("Merge {} into…", t.name)];
                 into.extend(names.iter().filter(|n| n.0 != t.id).map(|n| n.1.clone()));
                 if into.len() > 1 {
                     rows.push(PrefItem {
@@ -127,7 +139,11 @@ impl Prefs {
                             &format!("tag_merge:{}", t.id),
                             MENU,
                             &tr!("Or merge it"),
-                            &format!("Its {} get the tag you pick.", count(t.tracks, "track")),
+                            &opendj_i18n::trn!(
+                                "Its {} track gets the tag you pick.",
+                                "Its {} tracks get the tag you pick.",
+                                t.tracks
+                            ),
                         )
                     });
                 }

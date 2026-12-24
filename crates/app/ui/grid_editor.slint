@@ -305,7 +305,7 @@ component BpmCell inherits Rectangle {
             reject
         }
     }
-    TipWatch { hovered: ta.has-hover && !input.has-focus; pressed: ta.pressed; title: "Edit BPM"; }
+    TipWatch { hovered: ta.has-hover && !input.has-focus; pressed: ta.pressed; title: @tr("Edit BPM"); }
 }
 
 // The metronome that checks the grid by ear (Prep): on or off, every beat
@@ -336,7 +336,7 @@ component ClickGroup inherits VerticalLayout {
         VLine { }
         GridCell {
             lit: !bars;
-            tip: "Every beat";
+            tip: @tr("Every beat");
             clicked => { Controls.set-value(bars-index, 0); }
             CellText { text: "Beats"; color: !bars ? Theme.lilac-text : Theme.text; }
         }

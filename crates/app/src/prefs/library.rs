@@ -2,7 +2,7 @@
 //! the import wizard.
 
 use super::*;
-use opendj_i18n::tr_str;
+use opendj_i18n::{tr, tr_str};
 
 impl Prefs {
     /// The + or − under a list of folders, or a folder's reveal arrow. The
@@ -47,7 +47,7 @@ impl Prefs {
             } else {
                 choose(
                     list,
-                    "Choose where to keep backups",
+                    tr_str!("Choose where to keep backups"),
                     true,
                     self.chosen_tx.clone(),
                 );
@@ -63,7 +63,7 @@ impl Prefs {
             } else {
                 choose(
                     list,
-                    "Choose where to keep the now-playing files",
+                    tr_str!("Choose where to keep the now-playing files"),
                     true,
                     self.chosen_tx.clone(),
                 );
@@ -105,7 +105,7 @@ impl Prefs {
             plugin.configure(&settings::plugin_config(id));
             (self.plugin_changed)(id);
         }
-        self.library_note = "Updating… new tracks appear in your library as they are found.".into();
+        self.library_note = tr!("Updating… new tracks appear in your library as they are found.");
         self.refresh();
     }
 
@@ -113,7 +113,7 @@ impl Prefs {
     /// is in them and gives tracks their stage.
     pub(super) fn stages_changed(&mut self) {
         (self.rescan)();
-        self.library_note = "Updating… tracks in the stage folders get their stage.".into();
+        self.library_note = tr!("Updating… tracks in the stage folders get their stage.");
         self.refresh();
     }
 
@@ -122,7 +122,7 @@ impl Prefs {
         let env = std::env::var_os("OPENDJ_MUSIC").is_some();
         vec![folder_list(
             MUSIC_FOLDERS_LIST,
-            "Music folders",
+            tr_str!("Music folders"),
             if env {
                 "Set by OPENDJ_MUSIC for now."
             } else {
@@ -144,9 +144,9 @@ impl Prefs {
             ..folder_list(
                 settings::STAGE_INBOX,
                 "Inbox",
-                "Stages follow a track from new to ready to play. New music lands in the Inbox, \
+                tr_str!("Stages follow a track from new to ready to play. New music lands in the Inbox, \
                  you prepare it in In Prep (tags, cover, rating, tempo and key), and it ends up \
-                 in Play Ready.",
+                 in Play Ready."),
                 &folders.inbox,
                 true,
                 false,
@@ -157,7 +157,7 @@ impl Prefs {
             ..folder_list(
                 settings::STAGE_TRIAGE,
                 "In Prep",
-                "Where tracks you are preparing are kept.",
+                tr_str!("Where tracks you are preparing are kept."),
                 &folders.triage.into_iter().collect::<Vec<_>>(),
                 true,
                 false,
@@ -364,9 +364,9 @@ impl Prefs {
                 items.push(item("", HEADING, heading, ""));
                 for i in apps {
                     let detail = if want_found {
-                        "Ready to bring in"
+                        tr_str!("Ready to bring in")
                     } else {
-                        "Not found here: choose its library file"
+                        tr_str!("Not found here: choose its library file")
                     };
                     items.push(item(
                         &format!("import_add_app:{}", i.id()),
@@ -442,7 +442,7 @@ impl Prefs {
                 &if waiting.is_empty() {
                     String::new()
                 } else {
-                    format!("Found on this computer: {}", waiting.join(", "))
+                    tr!("Found on this computer: {}", waiting.join(", "))
                 },
             )
         });
@@ -524,8 +524,10 @@ impl Prefs {
             folder_list(
                 settings::ALBUMS_FOLDER,
                 "Albums",
-                "One folder per album, or Artist › Album folders. Albums are in your library \
-                 and under Albums in the rail, where they play gapless.",
+                tr_str!(
+                    "One folder per album, or Artist › Album folders. Albums are in your library \
+                 and under Albums in the rail, where they play gapless."
+                ),
                 &settings::albums_folder().into_iter().collect::<Vec<_>>(),
                 true,
                 false,
@@ -533,7 +535,7 @@ impl Prefs {
             folder_list(
                 settings::MIXED_SETS_FOLDER,
                 "Recordings",
-                &format!(
+                &tr!(
                     "Whole DJ mixes, yours and others'. They stay out of your library and show \
                      under Recordings in the rail. Your recordings are saved in its \
                      \"{}\" folder.",
@@ -715,9 +717,9 @@ impl Prefs {
                 BUTTON,
                 &tr!("Remove import"),
                 &if confirm {
-                    "Press again to remove. Tracks in your lists or music folder stay.".to_string()
+                    tr!("Press again to remove. Tracks in your lists or music folder stay.")
                 } else {
-                    "Takes out what came in; its switch only pauses it.".to_string()
+                    tr!("Takes out what came in; its switch only pauses it.")
                 },
             )
         });
@@ -730,7 +732,7 @@ impl Prefs {
         let (id, title) = (importer.id(), importer.title());
         self.open_import = Some(id.to_string());
         if settings::import_database(importer).is_none() {
-            self.import_note = format!("Choose {title}'s library first.");
+            self.import_note = tr!("Choose {}'s library first.", title);
             return;
         }
         settings::set(&settings::import_remove_key(id), json!(false));
@@ -738,8 +740,10 @@ impl Prefs {
         settings::set(&settings::import_lists_mine_key(id), json!(false));
         settings::set(&settings::import_enabled_key(id), json!(true));
         (self.rescan)();
-        self.library_note =
-            format!("Bringing in {title}… tracks appear in your library when it is done.");
+        self.library_note = tr!(
+            "Bringing in {}… tracks appear in your library when it is done.",
+            title
+        );
         self.import_note = self.library_note.clone();
     }
 
@@ -841,13 +845,13 @@ impl Prefs {
                 settings::set(&settings::import_enabled_key(i.id()), json!(false));
                 settings::set(&settings::import_remove_key(i.id()), json!(true));
                 (self.rescan)();
-                self.library_note = format!("Removing what came in from {}…", i.title());
+                self.library_note = tr!("Removing what came in from {}…", i.title());
                 self.import_note = self.library_note.clone();
             }
         } else if let Some(i) = id.strip_prefix("import_database:").and_then(importer) {
             choose(
                 id,
-                &format!("Choose {}'s database", i.title()),
+                &tr!("Choose {}'s database", i.title()),
                 false,
                 self.chosen_tx.clone(),
             );
@@ -856,7 +860,7 @@ impl Prefs {
             let title = self.wizard_importer().map(|i| i.title().to_string());
             choose(
                 id,
-                &format!("Choose {}'s database", title.unwrap_or_default()),
+                &tr!("Choose {}'s database", title.unwrap_or_default()),
                 false,
                 self.chosen_tx.clone(),
             );
@@ -893,7 +897,7 @@ impl Prefs {
                     if let Some(i) = importer(&w.importer) {
                         w.save_lists(i.as_ref());
                         (self.rescan)();
-                        self.library_note = "Updating what comes in from other apps…".into();
+                        self.library_note = tr!("Updating what comes in from other apps…");
                         self.import_note = self.library_note.clone();
                     }
                 }
@@ -959,7 +963,7 @@ impl Prefs {
         // Its settings open up on the Import tab, shown now.
         self.show_tab(IMPORT_TAB);
         (self.rescan)();
-        self.library_note = format!(
+        self.library_note = tr!(
             "Bringing in {}… tracks appear in your library when it is done.",
             i.title()
         );
@@ -1120,11 +1124,11 @@ fn import_rule_rows(importer: &dyn LibraryImport) -> Vec<PrefItem> {
 /// What a part brings in, under its switch.
 fn part_detail(part: ImportPart) -> &'static str {
     match part {
-        ImportPart::NewTracks => "Off, only tracks you already have get the rest.",
-        ImportPart::HotCues => "With their names and colors.",
-        ImportPart::Grids => "Come in locked; grids you edited here stay.",
+        ImportPart::NewTracks => tr_str!("Off, only tracks you already have get the rest."),
+        ImportPart::HotCues => tr_str!("With their names and colors."),
+        ImportPart::Grids => tr_str!("Come in locked; grids you edited here stay."),
         ImportPart::Colors => tr_str!("Track colors."),
-        ImportPart::Ratings => "Stars, play counts and when last played.",
+        ImportPart::Ratings => tr_str!("Stars, play counts and when last played."),
         ImportPart::MemoryCues | ImportPart::Loops | ImportPart::Phrases => "",
     }
 }

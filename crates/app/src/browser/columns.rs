@@ -115,7 +115,13 @@ pub fn all(names: &FieldNames) -> Vec<Def> {
     };
     let mut out = vec![
         d(COLOR, &tr!("Color"), 30.0, false, COLOR_DOT),
-        d(RATING_ID, &tr!("Rating"), 64.0, false, RATING),
+        d(
+            RATING_ID,
+            &opendj_i18n::tr_in!("column", "Rating"),
+            64.0,
+            false,
+            RATING,
+        ),
         d(TITLE_ID, &tr!("Title"), 0.0, false, TITLE),
         d(ARTIST, &tr!("Artist"), 170.0, false, TEXT),
         d(ALBUM, &tr!("Album"), 150.0, false, TEXT),

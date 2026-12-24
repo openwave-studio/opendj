@@ -4,7 +4,8 @@
 //! [`opendj_engine::kits`]) plus a simple bass and pad, and aimed at
 //! something that trips up beat grids in dance music: a long beatless
 //! intro, a breakdown with no kick, swing, half time, a tempo that drifts
-//! or changes, a fill before bar 1, a kick that skips beats or plays
+//! or changes, a fill before bar 1, a lead-in off the beat (off-beat rims,
+//! a soft noise from the top of the file), a kick that skips beats or plays
 //! between them (breakbeat, dembow), no kick at all, an intro of off-beat
 //! hats alone, triplet percussion, a rolling bass between the kicks. The reference beats are
 //! the ones the track was rendered on, bars four beats long from bar 1.
@@ -75,6 +76,18 @@ enum Bass {
     Whole,
 }
 
+/// A quiet lead-in before bar 1 whose onsets are off the beat.
+#[derive(Clone, Copy)]
+enum Intro {
+    None,
+    /// Soft rim shots on the off-beat 8ths of this many bars.
+    Offbeats(usize),
+    /// A soft noise swell that starts at the top of the file and lasts
+    /// this many seconds, so bar 1 is wherever it ends, not a whole
+    /// number of beats after it.
+    Swell(f64),
+}
+
 struct Scenario {
     name: &'static str,
     about: &'static str,
@@ -98,6 +111,8 @@ struct Scenario {
     bass: Bass,
     /// Beats of snare fill before bar 1.
     pickup: usize,
+    /// A quiet sound before bar 1 that is not on the beat.
+    intro: Intro,
     sections: &'static [(usize, u8)],
 }
 
@@ -119,6 +134,7 @@ const BASE: Scenario = Scenario {
     echo: false,
     bass: Bass::Offbeat,
     pickup: 0,
+    intro: Intro::None,
     sections: &[
         (8, DRUMS),
         (16, ALL),
@@ -382,6 +398,22 @@ const SCENARIOS: &[Scenario] = &[
         sections: &[(16, PAD | HATS), (32, ALL), (16, PAD)],
         ..BASE
     },
+    Scenario {
+        name: "offbeat-pickup-130",
+        about: "Two bars of off-beat rims before bar 1",
+        tempo: Tempo::Steady(130.0),
+        intro: Intro::Offbeats(2),
+        sections: &[(16, ALL), (8, PAD | HATS), (16, ALL)],
+        ..BASE
+    },
+    Scenario {
+        name: "quiet-start-130",
+        about: "A soft noise from the top of the file, bar 1 at 0.75 s",
+        tempo: Tempo::Steady(130.0),
+        intro: Intro::Swell(0.73),
+        sections: &[(16, ALL), (8, PAD | HATS), (16, ALL)],
+        ..BASE
+    },
 ];
 
 /// The names of the rendered tracks, in order.
@@ -442,7 +474,14 @@ fn render(s: &Scenario, kit: &[Vec<f32>]) -> Rendered {
     // Beat times from the pickup to one past the last bar.
     let lead_in = 0.25;
     let first = bpm_at(0);
-    let bar1 = lead_in + s.pickup as f64 * 60.0 / first;
+    let intro_beats = match s.intro {
+        Intro::Offbeats(bars) => bars * 4,
+        _ => 0,
+    };
+    let bar1 = match s.intro {
+        Intro::Swell(secs) => 0.02 + secs,
+        _ => lead_in + (s.pickup + intro_beats) as f64 * 60.0 / first,
+    };
     let mut times = Vec::with_capacity(total_beats + 1);
     let mut t = bar1;
     for k in 0..=total_beats {
@@ -481,6 +520,17 @@ fn render(s: &Scenario, kit: &[Vec<f32>]) -> Rendered {
     }
     if s.pickup > 0 {
         hit(&mut out, &kit[R_CRASH], bar1, 0.4);
+    }
+    match s.intro {
+        Intro::None => {}
+        Intro::Offbeats(_) => {
+            let beat_len = 60.0 / first;
+            for p in 0..intro_beats {
+                let t = lead_in + (p as f64 + 0.5) * beat_len;
+                hit(&mut out, &kit[R_RIM], t, 0.5);
+            }
+        }
+        Intro::Swell(_) => swell(&mut out, 0.02, bar1 - 0.03, sr),
     }
 
     let row = |p: &str| steps_of(p);
@@ -546,7 +596,7 @@ fn render(s: &Scenario, kit: &[Vec<f32>]) -> Rendered {
     let peak = out.iter().fold(0.0f32, |m, v| m.max(v.abs())).max(1e-6);
     let frames = out.iter().map(|v| [v * 0.9 / peak; 2]).collect();
     // The fill's beats are beats too, before bar 1.
-    let beats: Vec<f64> = (0..s.pickup)
+    let beats: Vec<f64> = (0..s.pickup + intro_beats)
         .map(|p| lead_in + p as f64 * 60.0 / first)
         .chain(times[..total_beats].iter().copied())
         .collect();
@@ -570,6 +620,22 @@ fn bass_note(out: &mut [f32], t: f64, len: f64, freq: f32, sr: f64) {
         if let Some(o) = out.get_mut(i0 + k) {
             *o += 0.35 * env * (ph.sin() + 0.3 * (2.0 * ph).sin());
         }
+    }
+}
+
+/// Soft noise that starts sharply and fades away, like a breath or a
+/// room sound before the music.
+fn swell(out: &mut [f32], from: f64, to: f64, sr: f64) {
+    let (i0, i1) = ((from * sr) as usize, (to * sr) as usize);
+    let mut seed = 0x2545_f491_u32;
+    let mut low = 0.0f32;
+    for i in i0..i1.min(out.len()) {
+        seed = seed.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
+        let white = (seed >> 8) as f32 / (1u32 << 23) as f32 - 1.0;
+        low += 0.15 * (white - low);
+        let x = (i - i0) as f32 / (i1 - i0) as f32;
+        let env = ((i - i0) as f32 / (0.005 * sr as f32)).min(1.0) * (1.0 - x);
+        out[i] += 0.5 * env * low;
     }
 }
 

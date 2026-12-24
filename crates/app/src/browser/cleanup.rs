@@ -854,12 +854,10 @@ impl Browser {
         }
         if jobs.is_empty() {
             return if key.is_empty() {
-                "These tracks have no artist and title to look up by, in their tags or file names. \
-                 An AcoustID key in Settings › Library lets openDJ recognise them by their sound."
-                    .into()
+                tr!("These tracks have no artist and title to look up by, in their tags or file names. \
+                 An AcoustID key in Settings › Library lets openDJ recognise them by their sound.")
             } else {
-                "None of these files is on this computer, and they have no artist and title to look up by."
-                    .into()
+                tr!("None of these files is on this computer, and they have no artist and title to look up by.")
             };
         }
         let total = jobs.len();
@@ -886,7 +884,7 @@ impl Browser {
             offloaded,
             names,
         });
-        format!("Looking up {} online…", tracks(total))
+        tr!("Looking up {} online…", tracks(total))
     }
 
     /// Opens the review table with the artist and title each of these

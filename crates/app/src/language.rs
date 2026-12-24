@@ -42,6 +42,7 @@ pub fn labels() -> Vec<String> {
             i18n::ENGLISH => "English".to_string(),
             code => match languages.iter().find(|l| l.code == code) {
                 Some(l) if l.partial() => i18n::tr!("{} (partial)", l.name),
+                Some(l) if l.beta => i18n::tr!("{} (beta)", l.name),
                 Some(l) => l.name.clone(),
                 None => code.to_string(),
             },

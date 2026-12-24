@@ -13,7 +13,7 @@
 //! Flathub updates it. Other installs (the Linux tarball, the Windows zip,
 //! a build from source) get the release page.
 
-use opendj_i18n::tr_str;
+use opendj_i18n::{tr, tr_str};
 use std::io::Read;
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -360,9 +360,10 @@ pub fn install(release: Release) -> Receiver<Progress> {
             Ok(()) => Progress::Done,
             Err(e) => {
                 eprintln!("update to {}: {e}", release.version);
-                Progress::Failed(format!(
-                    "Couldn't install openDJ {}: {e}. The release page has the download.",
-                    release.version
+                Progress::Failed(tr!(
+                    "Couldn't install openDJ {}: {}. The release page has the download.",
+                    release.version,
+                    e
                 ))
             }
         });

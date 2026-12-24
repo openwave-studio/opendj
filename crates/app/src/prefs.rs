@@ -1152,7 +1152,7 @@ impl Prefs {
             }
             if id == "backup_restore" {
                 self.backup_note = match settings::config_dir()
-                    .ok_or_else(|| "There is no settings folder.".to_string())
+                    .ok_or_else(|| tr!("There is no settings folder."))
                     .and_then(|d| backup::stage_restore(&d, &path))
                 {
                     Ok(s) => tr!(
@@ -1346,11 +1346,6 @@ fn with_library(
         eprintln!("can't change the tag groups: {e}");
     }
     settings::publish_tag_groups(&db);
-}
-
-/// "1 tag", "12 tracks".
-fn count(n: usize, what: &str) -> String {
-    format!("{n} {what}{}", if n == 1 { "" } else { "s" })
 }
 
 /// The DJ's own mappings that stand alone, made with Quick map.
@@ -1651,12 +1646,11 @@ fn osc_items() -> Vec<PrefItem> {
             TEXT,
             &tr!("Send to"),
             &if bad.is_empty() {
-                "Apps to send changes and events (beats, phrases, tracks, hot cues) to, as address:port, separated by commas, \
+                tr!("Apps to send changes and events (beats, phrases, tracks, hot cues) to, as address:port, separated by commas, \
                  for example 192.168.1.20:8000. An app that sends from the same computer gets \
-                 its answers here too."
-                    .to_string()
+                 its answers here too.")
             } else {
-                format!("Not understood: {}", bad.join(", "))
+                tr!("Not understood: {}", bad.join(", "))
             },
         )
     });
@@ -1811,7 +1805,7 @@ fn wizard_rows(importer: &dyn LibraryImport, w: &WizardState) -> Vec<PrefItem> {
     match w.step {
         0 => vec![
             PrefItem {
-                value: show(w.database.clone(), "Not found").into(),
+                value: show(w.database.clone(), tr_str!("Not found")).into(),
                 action: tr!("Choose…").into(),
                 ..item("import_wizard_db", PATH, &tr!("{} database", title), "")
             },
@@ -1901,16 +1895,18 @@ fn show_wizard(app: &AppWindow, w: Option<&WizardState>) {
     };
     let title = importer.title();
     let step = match w.step {
-        0 => format!("Find your {title} library"),
-        1 => "Choose which lists come across".to_string(),
-        _ => "Choose whose tags win when they differ".to_string(),
+        0 => tr!("Find your {} library", title),
+        1 => tr!("Choose which lists come across"),
+        _ => tr!("Choose whose tags win when they differ"),
     };
     if w.only_lists {
-        g.set_title(format!("{title} lists").into());
-        g.set_step("Tick the lists to bring in. A folder's tick box does everything in it.".into());
+        g.set_title(tr!("{} lists", title).into());
+        g.set_step(
+            tr!("Tick the lists to bring in. A folder's tick box does everything in it.").into(),
+        );
     } else {
-        g.set_title(format!("Import from {title}").into());
-        g.set_step(format!("Step {} of 3 · {step}", w.step + 1).into());
+        g.set_title(tr!("Import from {}", title).into());
+        g.set_step(tr!("Step {} of 3 · {}", w.step + 1, step).into());
     }
     g.set_items(ModelRc::new(VecModel::from(wizard_rows(
         importer.as_ref(),

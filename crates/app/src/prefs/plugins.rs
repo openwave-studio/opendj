@@ -208,8 +208,8 @@ impl Prefs {
                 items.push(folder_list(
                 PLUGIN_FOLDERS_LIST,
                 tr_str!("Plugin folders"),
-                "Where openDJ looks for .clap and .vst3 plugins, besides the system's own plugin \
-                 folders.",
+                tr_str!("Where openDJ looks for .clap and .vst3 plugins, besides the system's own plugin \
+                 folders."),
                 &p.folders(),
                 false,
                 false,
@@ -279,9 +279,9 @@ impl Prefs {
                 &if p.scanning() {
                     note.clone()
                 } else if instrument_tab {
-                    format!("Plugins · {} found, {on} in the Jam list", list.len())
+                    tr!("Plugins · {} found, {} in the Jam list", list.len(), on)
                 } else {
-                    format!("Plugins · {} found, {on} in every FX list", list.len())
+                    tr!("Plugins · {} found, {} in every FX list", list.len(), on)
                 },
                 &if instrument_tab {
                     tr!(
