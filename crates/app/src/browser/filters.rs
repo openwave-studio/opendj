@@ -92,6 +92,9 @@ pub fn fields(names: &FieldNames) -> Vec<Field> {
     let mut out = vec![
         f("grouping", "Grouping", Kind::Text),
         f("genre", "Genre", Kind::Text),
+        // The parent genre the genre table gives a genre: House for Deep
+        // House. With one picked, Genre lists only its genres.
+        f("family", "Main genre", Kind::Text),
     ];
     for (i, group) in names.tags.iter().enumerate() {
         out.push(f(
@@ -161,7 +164,7 @@ pub fn with_crates(mut pinned: Vec<String>) -> Vec<String> {
 pub fn section(field: &Field) -> i32 {
     match (field.kind, field.id.as_str()) {
         (Kind::Tags(_), _) => 1,
-        (_, "genre" | "crate" | "bpm" | "key" | "rating" | "color" | "stage") => 0,
+        (_, "genre" | "family" | "crate" | "bpm" | "key" | "rating" | "color" | "stage") => 0,
         _ => 2,
     }
 }
@@ -1719,6 +1722,7 @@ fn values_of(field: &Field, t: &Track) -> Vec<String> {
             .map(|y| vec![y.to_string()])
             .unwrap_or_default(),
         (_, "genre") => one(&t.genre),
+        (_, "family") => one(opendj_library::genres::known(&t.genre).map_or("", |g| g.parent)),
         (_, "artist") => one(&t.artist),
         (_, "album") => one(&t.album),
         (_, "grouping") => one(&t.info.grouping),
@@ -1914,6 +1918,7 @@ mod tests {
         let fields = fields(&names);
         let sec = |id: &str| section(field(&fields, id));
         assert_eq!((sec("genre"), sec("key"), sec("bpm")), (0, 0, 0));
+        assert_eq!(sec("family"), 0);
         assert_eq!(sec("tag1"), 1);
         assert_eq!((sec("grouping"), sec("album"), sec("year")), (2, 2, 2));
         // The default bar skips Grouping and tag groups the DJ hasn't got.

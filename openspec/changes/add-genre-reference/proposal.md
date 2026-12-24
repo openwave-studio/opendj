@@ -12,7 +12,7 @@ Genres are the messiest tag in a DJ library: files from stores, rips and other a
 - **Smarter twins.** Genres that mean the same by the table count as spelled alike: "&", "+", "n" and "and"; abbreviations ("DnB", "D&B"); joined or hyphenated words ("Psy-Trance", "Psytrance"). Roll up keeps the DJ's most used spelling, as today.
 - **Not a known genre.** A Show tab on the Tags page lists genres the table doesn't know, each with the nearest known genre when one is close ("Deep Huose → Deep House"), and none for placeholders ("Other", "Unknown", "Misc"). Fix gives the listed or ticked genres their suggestion.
 - **Combined genres.** A Show tab lists genres that hold several ("House / Techno", "Disco, Funk"). Split keeps the first as the genre; the others become tags in a tag group the DJ picks on the page, or are dropped when none is picked.
-- **Parent genres in the Genre filter.** The Genre filter's list groups sub-genres under their parent (House › Deep House, Tech House); picking a parent shows every track under it. A genre the table doesn't know is listed on its own.
+- **Main genre filter.** A `family:=House` search term finds every genre under a parent genre, and a Main genre chip under "+" on the filter bar lists the parents (House, Techno, Drum & Bass) with their track counts. With one picked, the Genre chip lists only its sub-genres. A genre the table doesn't know has no main genre.
 - All of it changes only what the DJ accepts on the Tags page, is undone by the page's Undo, and writes genres to the files' tags as merges do today.
 
 ## Out of scope
@@ -27,7 +27,7 @@ Genres are the messiest tag in a DJ library: files from stores, rips and other a
 ### Modified Capabilities
 
 - `library-health`: genre twins by meaning, Not known and Combined tabs on the Tags page
-- `library-search`: the Genre filter groups sub-genres under parent genres
+- `library-search`: the `family:=` term and the Main genre chip
 
 ## Impact
 
