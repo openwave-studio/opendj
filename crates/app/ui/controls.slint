@@ -1355,3 +1355,23 @@ export component Switch inherits Rectangle {
         clicked => { root.toggled(!on); }
     }
 }
+
+// A number with a small caption beside it (or none when the box is
+// narrow), such as a deck canvas's BPM and time.
+export component Readout inherits Rectangle {
+    in property <string> caption;
+    in property <string> value;
+    in property <color> value-color: Theme.text;
+    property <bool> captioned: root.width >= 96px;
+    border-radius: Theme.small-radius;
+    background: Theme.pill;
+    border-width: 1px;
+    border-color: Theme.n-2c2c31;
+    HorizontalLayout {
+        padding-left: 6px;
+        padding-right: 6px;
+        spacing: 6px;
+        if captioned: Text { text: caption; color: Theme.text-dim; font-size: Theme.font-small; vertical-alignment: center; }
+        Text { text: value; color: value-color; font-size: max(11px, min(18px, root.height * 0.55)); font-weight: 600; font-family: Theme.number-font; horizontal-alignment: captioned ? right : center; vertical-alignment: center; horizontal-stretch: 1; overflow: elide; }
+    }
+}

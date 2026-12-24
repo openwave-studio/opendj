@@ -94,4 +94,7 @@
 .sk-states { display: flex; gap: 6px; }
 .sk-shape { display: grid; place-items: center; }
 .sk-shape > b { font-size: 10px; }
+.sk-canvas { position: relative; border-radius: 4px; overflow: hidden; background: #0003; }
+.sk-canvas > img { position: absolute; inset: 0; }
+.sk-part { position: absolute; box-sizing: border-box; display: grid; place-items: center; border: 1px dashed currentColor; border-radius: 3px; font-size: 9px; color: #fff; background: #0006; }
 .sk-layouts { margin: 0; padding-left: 18px; line-height: 1.7; }

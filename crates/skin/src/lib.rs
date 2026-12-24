@@ -7,6 +7,7 @@
 
 mod apply;
 mod base;
+mod canvas;
 mod check;
 mod face_colors;
 mod frames;
@@ -21,6 +22,7 @@ mod svg;
 mod tweaks;
 
 pub use base::{resolve_in, resolve_with, shift, Overrides, BASES};
+pub use canvas::{CanvasPlace, DeckCanvas, CANVAS_PARTS};
 pub use check::{
     contrast, line_of, low_contrast, low_contrast_in, renamed, validate, Report, CONTRAST_PAIRS,
     MAX_PREVIEW, MIN_CONTRAST, RENAMED,
