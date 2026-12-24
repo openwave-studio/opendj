@@ -238,7 +238,7 @@ Ableton Live's Clip View:
   follows the zoom; hold Alt (Option) to drag freely. Scroll to move
   along the file, and hold Ctrl (Cmd) while scrolling to zoom.
 
-The **×** at the top right goes back to the track's devices.
+The close button at the top right goes back to the track's devices.
 
 ## Your layouts
 

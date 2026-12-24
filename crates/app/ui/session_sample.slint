@@ -122,6 +122,7 @@ component DragBox inherits Rectangle {
         text: root.text;
         color: Theme.text;
         font-size: 10px;
+        font-family: Theme.number-font;
        
     }
     ta := TouchArea {
@@ -220,16 +221,19 @@ component ClipBoxes inherits Rectangle {
             }
             if SessionSample.tempo != "": Row {
                 label: "BPM";
-                Rectangle {
-                    border-radius: Theme.corner(2px);
-                    background: Theme.session-well;
-                    Text { text: SessionSample.tempo; color: Theme.text; font-size: 10px; }
+                // Read from the file: not a box to drag.
+                Text {
+                    text: SessionSample.tempo;
+                    color: Theme.text;
+                    font-size: 10px;
+                    font-family: Theme.number-font;
+                    vertical-alignment: center;
                 }
             }
             if SessionSample.tempo != "": HorizontalLayout {
                 height: 18px;
                 spacing: 2px;
-                Btn { label: "÷2"; tip: "Half the tempo"; clicked => { SessionSample.set("tempo", -1); } }
+                Btn { label: "÷2"; tip: "Halve the tempo"; clicked => { SessionSample.set("tempo", -1); } }
                 Btn { label: "×2"; tip: "Double the tempo"; clicked => { SessionSample.set("tempo", 1); } }
             }
             if SessionSample.tempo == "": Dim { height: 18px; text: "Not warped"; }
@@ -280,7 +284,7 @@ export component SampleBar inherits Rectangle {
                     alignment: center;
                     Rectangle { width: 10px; height: 10px; border-radius: Theme.corner(2px); background: SessionSample.track-color; }
                 }
-                Text { text: SessionSample.track-name; color: Theme.text; font-size: 11px; font-weight: 600; vertical-alignment: center; }
+                Text { text: SessionSample.track-name; color: Theme.text; font-size: 11px; font-weight: 600; vertical-alignment: center; max-width: 200px; overflow: elide; }
                 Text { text: "·"; color: Theme.text-dim; font-size: 11px; vertical-alignment: center; }
                 Text { text: SessionSample.clip-name; color: Theme.text; font-size: 11px; vertical-alignment: center; horizontal-stretch: 1; overflow: elide; }
                 VerticalLayout {
@@ -328,7 +332,7 @@ export component SampleBar inherits Rectangle {
                     viewbox-width: parent.width / 1px;
                     viewbox-height: parent.height / 1px;
                     commands: SessionSample.beat-lines;
-                    stroke: Theme.n-262629;
+                    stroke: Theme.separator;
                     stroke-width: 1px;
                 }
                 Path {
@@ -338,7 +342,7 @@ export component SampleBar inherits Rectangle {
                     viewbox-width: parent.width / 1px;
                     viewbox-height: parent.height / 1px;
                     commands: SessionSample.bar-lines;
-                    stroke: Theme.n-48484c;
+                    stroke: Theme.border;
                     stroke-width: 1px;
                 }
                 // The waveform: dim outside the loop, the track's colour in it.
@@ -349,7 +353,7 @@ export component SampleBar inherits Rectangle {
                     viewbox-width: parent.width / 1px;
                     viewbox-height: parent.height / 1px;
                     commands: SessionSample.wave;
-                    fill: Theme.n-48484c;
+                    fill: Theme.text-dim;
                 }
                 Path {
                     x: 0; y: 0;
@@ -380,7 +384,7 @@ export component SampleBar inherits Rectangle {
                     width: max(2px, SessionSample.loop-w);
                     height: root.brace;
                     border-radius: Theme.corner(2px);
-                    background: SessionSample.looped ? Theme.accent : Theme.n-4a4a4d;
+                    background: SessionSample.looped ? Theme.accent : Theme.text-dim;
                 }
                 // The start marker: a flag and a line down the waveform.
                 Path {

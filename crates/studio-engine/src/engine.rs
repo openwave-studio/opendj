@@ -35,8 +35,8 @@ use crate::arrangement::{Arranged, Lane, Target, Timeline};
 #[cfg(test)]
 use crate::clip::TRACKS;
 use crate::clip::{
-    AudioTo, Clip, FollowAction, Io, LaunchMode, Lock, Monitoring, Sound, Track, MAX_SCENES,
-    MAX_TRACKS,
+    AudioTo, Clip, FollowAction, Io, LaunchMode, Lock, Monitoring, Sound, Track, MAX_PITCH,
+    MAX_SCENES, MAX_TRACKS,
 };
 use crate::sound::{self, Drums, Instrument, Synth, PARAMS};
 use opendj_engine::keyshift::KeyShifter;
@@ -815,6 +815,11 @@ struct Column {
     stretch: Option<Box<KeyShifter>>,
     /// The clip (scene) the player last played.
     audio_scene: Option<usize>,
+    /// The audio clip was sounding at the end of the last block: when it
+    /// stops or comes back within a play (its Loop switched), it fades.
+    audio_live: bool,
+    /// The clip was launched and hasn't played a block yet.
+    audio_fresh: bool,
     /// The player's output before its gain.
     audio_buf: Vec<[f32; 2]>,
     /// Its sound this block after its devices, before its fader: what a
@@ -887,6 +892,8 @@ fn column(i: usize, t: &Track, audible: bool, rate: f64) -> Column {
         locked: 0,
         stretch: (t.sound == Sound::Audio).then(|| Box::new(KeyShifter::new(rate))),
         audio_scene: None,
+        audio_live: false,
+        audio_fresh: false,
         audio_buf: if t.sound == Sound::Audio {
             vec![[0.0; 2]; MAX_BLOCK]
         } else {
@@ -3066,6 +3073,7 @@ impl Engine {
         let Some((scene, launched, clip)) = clip else {
             stretch.stop();
             c.audio_scene = None;
+            c.audio_live = false;
             return;
         };
         let (Some(a), true) = (clip.audio.as_ref(), clip.beats > 0.0) else {
@@ -3083,23 +3091,42 @@ impl Engine {
         if c.audio_scene != Some(scene) {
             stretch.stop();
             c.audio_scene = Some(scene);
+            c.audio_live = false;
+            // A launch starts as the file does.
+            c.audio_fresh = true;
         }
         let buf = &mut c.audio_buf[f0..f1];
         buf.fill([0.0; 2]);
         // From the start marker, then round the loop; a clip with its
         // loop off is over at the loop's end.
-        let Some(beat) = a.heard(from - launched, clip.beats) else {
-            stretch.stop();
-            return;
+        let elapsed = from - launched;
+        let (beat, cut) = match a.heard(elapsed, clip.beats) {
+            Some(beat) => (beat, false),
+            // Its loop went off while it sounded: one last stretch from
+            // where it was, faded out.
+            None if c.audio_live => (a.lap(elapsed, clip.beats), true),
+            None => {
+                stretch.stop();
+                return;
+            }
         };
+        // Back within a play (its loop went on again): faded in.
+        let back = !c.audio_live && !std::mem::take(&mut c.audio_fresh);
         let (sec, per) = a.seconds(beat, tempo);
         let (lo, _) = a.seconds(a.start, tempo);
         let (hi, _) = a.seconds(a.start + clip.beats, tempo);
         let speed = (per * tempo / 60.0).clamp(0.25, 4.0);
-        let looping = (!a.once).then_some((lo * rate, hi * rate));
-        let transpose = 2f64.powf(a.pitch as f64 / 12.0);
+        let looping = (!a.once || cut).then_some((lo * rate, hi * rate));
+        let pitch = if a.pitch.is_finite() {
+            a.pitch.clamp(-MAX_PITCH, MAX_PITCH)
+        } else {
+            0.0
+        };
+        let transpose = 2f64.powf(pitch as f64 / 12.0);
         // The frames left before a clip with its loop off ends.
-        let left = if a.once && beats_per_frame > 0.0 {
+        let left = if cut {
+            FADE.min(buf.len())
+        } else if a.once && beats_per_frame > 0.0 {
             ((a.start + clip.beats - beat) / beats_per_frame).ceil() as usize
         } else {
             usize::MAX
@@ -3159,8 +3186,20 @@ impl Engine {
             if fades.1 && i >= n - ramp {
                 g *= (n - i) as f32 / ramp as f32;
             }
+            if back && i < ramp {
+                g *= i as f32 / ramp as f32;
+            }
+            // Down to nothing at a clip's end, so it doesn't click.
+            let to_end = left.saturating_sub(i);
+            if to_end <= FADE {
+                g *= to_end as f32 / FADE as f32;
+            }
             f[0] *= g;
             f[1] *= g;
+        }
+        c.audio_live = left >= n && !cut;
+        if cut {
+            stretch.stop();
         }
     }
 
@@ -4003,6 +4042,34 @@ mod tests {
     }
 
     #[test]
+    fn an_audio_clip_with_its_loop_off_ends_without_a_click() {
+        use crate::clip::AudioSet;
+        let mut set = quiet_then_loud();
+        let clip = set[0].slots[0].as_mut().unwrap();
+        clip.set_audio(AudioSet::Looped(false));
+        let (mut s, mut r) = Studio::new(&set, RATE, 120.0);
+        r.commands.push(Command::Launch { track: 0, scene: 0 }).ok();
+        // Through the loud half, over its end and on: the level never
+        // drops by more than a fade's step from one frame to the next.
+        loudest_half(&mut s, 3.0);
+        let mut out = vec![[0.0f32; 2]; BLOCK];
+        let (mut last, mut drop, mut peak) = (None, 0.0f32, 0.0f32);
+        for _ in 0..(2.0 * frames_per_beat(120.0)) as usize / BLOCK {
+            s.process(&mut out);
+            for f in &out {
+                if let Some(l) = last {
+                    drop = drop.max(l - f[0]);
+                }
+                peak = peak.max(f[0]);
+                last = Some(f[0]);
+            }
+        }
+        assert!(peak > 0.25, "it was loud up to its end: {peak}");
+        assert_eq!(last, Some(0.0));
+        assert!(drop < peak / 32.0, "its end fades: a drop of {drop}");
+    }
+
+    #[test]
     fn an_audio_clips_loop_and_markers_stay_in_the_file() {
         use crate::clip::{AudioSet, MAX_PITCH};
         let mut set = quiet_then_loud();
@@ -4021,6 +4088,13 @@ mod tests {
         assert!(clip.audio.as_ref().unwrap().begin() < 4.0);
         clip.set_audio(AudioSet::Pitch(99.0));
         assert_eq!(clip.audio.as_ref().unwrap().pitch, MAX_PITCH);
+        // Values that aren't numbers change nothing.
+        assert!(!clip.set_audio(AudioSet::Pitch(f32::NAN)));
+        assert!(!clip.set_audio(AudioSet::Gain(f32::INFINITY)));
+        assert!(!clip.set_audio(AudioSet::Loop {
+            start: f64::NAN,
+            beats: 2.0,
+        }));
         // Twice the tempo: the same file is twice as many beats.
         assert_eq!(clip.audio.as_ref().unwrap().file_tempo(), Some(120.0));
         clip.set_audio(AudioSet::Tempo(true));

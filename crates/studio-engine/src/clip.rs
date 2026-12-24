@@ -435,6 +435,16 @@ impl AudioClip {
         }
     }
 
+    /// The clip beat `elapsed` beats after a launch were its loop on.
+    pub fn lap(&self, elapsed: f64, beats: f64) -> f64 {
+        let at = self.begin() + elapsed.max(0.0);
+        if beats > 0.0 && at >= self.start + beats {
+            self.start + (at - self.start).rem_euclid(beats)
+        } else {
+            at
+        }
+    }
+
     /// The start marker: where a launch starts playing.
     pub fn begin(&self) -> f64 {
         self.begin.unwrap_or(self.start)
@@ -506,6 +516,15 @@ impl Clip {
         let Some(a) = self.audio.as_mut() else {
             return false;
         };
+        let finite = match set {
+            AudioSet::Loop { start, beats } => start.is_finite() && beats.is_finite(),
+            AudioSet::Begin(beat) => beat.is_finite(),
+            AudioSet::Gain(v) | AudioSet::Pitch(v) => v.is_finite(),
+            AudioSet::Looped(_) | AudioSet::Tempo(_) => true,
+        };
+        if !finite {
+            return false;
+        }
         let before = (a.start, self.beats, a.begin, a.once, a.gain, a.pitch);
         let file = a.file_beats();
         match set {
@@ -522,7 +541,7 @@ impl Clip {
             }
             AudioSet::Begin(beat) => {
                 let lo = file.map_or(0.0, |f| f.0);
-                let beat = beat.clamp(lo, a.start + self.beats - MIN_AUDIO_LOOP);
+                let beat = beat.clamp(lo, (a.start + self.beats - MIN_AUDIO_LOOP).max(lo));
                 a.begin = (beat != a.start).then_some(beat);
             }
             AudioSet::Looped(on) => a.once = !on,

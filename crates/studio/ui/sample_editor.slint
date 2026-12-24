@@ -4,6 +4,7 @@
 // ruler, with the loop brace and the start marker to drag.
 
 import { Theme } from "theme.slint";
+import { Btn, Dim } from "piano_roll.slint";
 
 // A bar number on the ruler.
 export struct SampleLabel {
@@ -75,33 +76,6 @@ export global Sample {
     callback close();
 }
 
-component Dim inherits Text {
-    color: Theme.dim;
-    font-size: 10.5px;
-    vertical-alignment: center;
-}
-
-component Btn inherits Rectangle {
-    in property <string> label;
-    in property <bool> on;
-    in property <bool> enabled: true;
-    callback clicked;
-    height: 18px;
-    min-width: t.preferred-width + 12px;
-    border-radius: 2px;
-    background: on ? Theme.loop-on : (ta.has-hover && enabled ? Theme.slot-hover : Theme.slot);
-    t := Text {
-        text: root.label;
-        color: !root.enabled ? Theme.faint : root.on ? Theme.on-text : Theme.text;
-        font-size: 10.5px;
-        font-weight: root.on ? 600 : 400;
-    }
-    ta := TouchArea {
-        enabled: root.enabled;
-        clicked => { root.clicked(); }
-    }
-}
-
 // A number that changes when dragged up or down, or scrolled over.
 component DragBox inherits Rectangle {
     in property <string> text;
@@ -157,7 +131,7 @@ component Row inherits HorizontalLayout {
     in property <string> label;
     spacing: 6px;
     height: 18px;
-    Dim { width: 52px; text: root.label; }
+    Dim { width: 52px; vertical-alignment: center; text: root.label; }
     @children
 }
 
@@ -214,11 +188,8 @@ component ClipBoxes inherits Rectangle {
             }
             if Sample.tempo != "": Row {
                 label: "BPM";
-                Rectangle {
-                    border-radius: 2px;
-                    background: Theme.bg;
-                    Text { text: Sample.tempo; color: Theme.text; font-size: 10.5px; font-family: "monospace"; }
-                }
+                // Read from the file: not a box to drag.
+                Text { text: Sample.tempo; color: Theme.text; font-size: 10.5px; font-family: "monospace"; vertical-alignment: center; }
             }
             if Sample.tempo != "": HorizontalLayout {
                 height: 18px;
@@ -226,7 +197,7 @@ component ClipBoxes inherits Rectangle {
                 Btn { label: "÷2"; clicked => { Sample.set("tempo", -1); } }
                 Btn { label: "×2"; clicked => { Sample.set("tempo", 1); } }
             }
-            if Sample.tempo == "": Dim { height: 18px; text: "Not warped"; }
+            if Sample.tempo == "": Dim { height: 18px; vertical-alignment: center; text: "Not warped"; }
             Row {
                 label: "Gain";
                 DragBox {
@@ -274,12 +245,24 @@ export component SampleEditor inherits Rectangle {
                     alignment: center;
                     Rectangle { width: 10px; height: 10px; border-radius: 2px; background: Sample.track-color; }
                 }
-                Text { text: Sample.track-name; color: Theme.text; font-size: 11px; font-weight: 600; vertical-alignment: center; }
+                Text { text: Sample.track-name; color: Theme.text; font-size: 11px; font-weight: 600; vertical-alignment: center; max-width: 200px; overflow: elide; }
                 Text { text: "·"; color: Theme.dim; font-size: 11px; vertical-alignment: center; }
                 Text { text: Sample.clip-name; color: Theme.text; font-size: 11px; vertical-alignment: center; horizontal-stretch: 1; overflow: elide; }
                 VerticalLayout {
                     alignment: center;
-                    Btn { width: 24px; label: "✕"; clicked => { Sample.close(); } }
+                    Rectangle {
+                        width: 24px;
+                        height: 18px;
+                        border-radius: 2px;
+                        background: close-ta.has-hover ? Theme.slot-hover : Theme.slot;
+                        Image {
+                            width: 12px;
+                            height: 12px;
+                            source: @image-url("../../app/ui/icons/close-thin.svg");
+                            colorize: Theme.dim;
+                        }
+                        close-ta := TouchArea { clicked => { Sample.close(); } }
+                    }
                 }
             }
         }
