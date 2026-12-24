@@ -13,6 +13,7 @@ mod karaoke;
 mod timing;
 pub(super) mod wave;
 
+use opendj_i18n::{tr, tr_str};
 use std::sync::mpsc::{self, Receiver, TryRecvError};
 use std::sync::Arc;
 
@@ -140,9 +141,9 @@ fn clock(seconds: f64) -> String {
 /// What the tab says about where the lyrics came from.
 fn describe(l: &Lyrics) -> String {
     let timing = match l.timing() {
-        Timing::Words => "Timed by word",
-        Timing::Lines => "Timed by line",
-        Timing::Plain => "Not timed",
+        Timing::Words => tr_str!("Timed by word"),
+        Timing::Lines => tr_str!("Timed by line"),
+        Timing::Plain => tr_str!("Not timed"),
     };
     let from = match &l.origin {
         Origin::Lrc(p) => p
@@ -153,7 +154,7 @@ fn describe(l: &Lyrics) -> String {
         Origin::Saved(_) => "saved by openDJ".into(),
     };
     if l.auto {
-        format!("Transcribed by openDJ · {from}")
+        tr!("Transcribed by openDJ · {}", from)
     } else {
         format!("{timing} · {from}")
     }

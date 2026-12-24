@@ -1,6 +1,7 @@
 //! Wiring the browser's callbacks to the window: lists, files, editing.
 
 use super::*;
+use opendj_i18n::tr;
 
 impl Browser {
     pub fn install(
@@ -250,7 +251,7 @@ impl Browser {
                 Mode::Leave => 2,
             });
             if b.borrow().inbox.dir.is_none() {
-                ui.set_inbox_status("No folder to watch.".into());
+                ui.set_inbox_status(tr!("No folder to watch.").into());
             }
         }
         b.borrow_mut().refresh_tree();
@@ -522,7 +523,7 @@ impl Browser {
                 let Some(st) = b.shown_stream_mut() else {
                     return;
                 };
-                st.status = format!("Opening {} in your browser…", st.name);
+                st.status = tr!("Opening {} in your browser…", st.name);
                 // SoundCloud's and Apple Music's forms send more after the
                 // client ID (or Team ID); only that stays in the box.
                 st.service.client_id = id.split_whitespace().next().unwrap_or_default().into();
@@ -619,10 +620,7 @@ impl Browser {
         ui.on_add_folder(move |i| {
             w(&|b| {
                 if let Some(path) = b.dir_at(i as usize) {
-                    b.set_files_status(format!(
-                        "Adding {} to the library…",
-                        files::folder_name(&path)
-                    ));
+                    b.set_files_status(tr!("Adding {} to the library…", files::folder_name(&path)));
                     b.files.reader.add(&path);
                 }
             })

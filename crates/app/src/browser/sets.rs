@@ -2,6 +2,7 @@
 //! track is in, for the Crates column and `crate:`, and tidying the lists
 //! from Library Health.
 
+use opendj_i18n::{tr, tr_str};
 use opendj_library::sets::{ListIssue, ListIssueKind};
 use slint::{ComponentHandle, ModelRc, VecModel};
 
@@ -146,12 +147,12 @@ impl Browser {
                     ));
                 }
                 if s.is_empty() {
-                    "The lists were already tidy.".into()
+                    tr!("The lists were already tidy.")
                 } else {
                     capitalized(&s.join(" and ")) + "."
                 }
             }
-            Err(e) => format!("Couldn't tidy the lists: {e}"),
+            Err(e) => tr!("Couldn't tidy the lists: {}", e),
         };
         self.after_lists_changed();
     }
@@ -169,10 +170,10 @@ impl Browser {
         let Some(db) = &mut self.db else { return };
         self.health_status = match db.fix_list(issue.list, issue.kind) {
             Ok(_) => match issue.kind {
-                ListIssueKind::Empty => format!("Deleted \"{}\".", issue.name),
-                _ => format!("Tidied \"{}\".", issue.name),
+                ListIssueKind::Empty => tr!("Deleted \"{}\".", issue.name),
+                _ => tr!("Tidied \"{}\".", issue.name),
             },
-            Err(e) => format!("Couldn't tidy \"{}\": {e}", issue.name),
+            Err(e) => tr!("Couldn't tidy \"{}\": {}", issue.name, e),
         };
         self.after_lists_changed();
     }
@@ -230,7 +231,7 @@ fn issue_text(i: &ListIssue) -> (String, &'static str) {
                     format!("{n} entries")
                 }
             ),
-            "Take out",
+            tr_str!("Take out"),
         ),
         ListIssueKind::Twice => (
             format!(
@@ -241,12 +242,12 @@ fn issue_text(i: &ListIssue) -> (String, &'static str) {
                     format!("{n} tracks")
                 }
             ),
-            "Keep the first",
+            tr_str!("Keep the first"),
         ),
-        ListIssueKind::Empty if i.sure => ("Empty since it was brought in".into(), "Delete"),
+        ListIssueKind::Empty if i.sure => (tr!("Empty since it was brought in"), "Delete"),
         ListIssueKind::Empty => ("Empty".into(), "Delete"),
         ListIssueKind::SameName => (
-            "Another list or folder beside it has this name".into(),
+            tr!("Another list or folder beside it has this name"),
             "Rename",
         ),
     }
