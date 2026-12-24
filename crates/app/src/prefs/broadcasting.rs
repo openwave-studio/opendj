@@ -3,6 +3,7 @@
 //! scrobbling, which other pages show.
 
 use super::*;
+use opendj_i18n::tr;
 
 /// A station's row on Settings › Broadcast: `bc:<index>:<field>`.
 pub(super) fn station_field(id: &str) -> Option<(usize, &str)> {
@@ -16,7 +17,7 @@ pub(super) fn station_field(id: &str) -> Option<(usize, &str)> {
 pub(super) fn loudness_target_item() -> PrefItem {
     let target = settings::number("loudness_target", meter::DEFAULT_LOUDNESS_TARGET);
     PrefItem {
-        choices: strings(&LOUDNESS_TARGETS.map(|t| t.1)),
+        choices: choices(&LOUDNESS_TARGETS.map(|t| t.1)),
         chosen: LOUDNESS_TARGETS
             .iter()
             .position(|t| (t.0 - target).abs() < 1e-6)

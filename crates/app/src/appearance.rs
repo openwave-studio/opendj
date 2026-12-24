@@ -14,6 +14,7 @@
 //!
 //! Also Settings › Appearance › Buttons: Flat (default) or Raised (`Theme.flat`).
 
+use opendj_i18n::{tr_static, tr_static_in};
 use std::sync::atomic::{AtomicU32, AtomicU8, Ordering};
 use std::time::Duration;
 
@@ -49,7 +50,11 @@ static ACCENT: AtomicU32 = AtomicU32::new(LILAC);
 static PICKED: AtomicU32 = AtomicU32::new(NONE);
 const NONE: u32 = u32::MAX;
 /// In Settings order; the index is what's saved.
-pub const LABELS: [&str; 3] = ["Dark", "Light", "Match system"];
+pub const LABELS: [&str; 3] = [
+    tr_static!("Dark"),
+    tr_static_in!("theme", "Light"),
+    tr_static!("Match system"),
+];
 const DARK: u8 = 0;
 const LIGHT: u8 = 1;
 const SYSTEM: u8 = 2;
@@ -60,7 +65,7 @@ static MODE: AtomicU8 = AtomicU8::new(DARK);
 /// Raised (lit from above, a platter under the jog). Saved as the index into
 /// the labels.
 pub const BUTTONS_KEY: &str = "buttons";
-pub const BUTTON_LABELS: [&str; 2] = ["Flat", "Raised"];
+pub const BUTTON_LABELS: [&str; 2] = [tr_static!("Flat"), tr_static!("Raised")];
 const FLAT: u8 = 0;
 static BUTTONS: AtomicU8 = AtomicU8::new(FLAT);
 

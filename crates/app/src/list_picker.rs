@@ -2,6 +2,7 @@
 //! box: a folder's ticks or unticks everything in it, and "All lists" at the
 //! top does the lot.
 
+use opendj_i18n::{tr, tr_str};
 use std::collections::HashMap;
 
 use opendj_plugins::{ImportedList, LibraryImport, ListGroup};
@@ -64,7 +65,7 @@ impl Picker {
         choices: &HashMap<String, bool>,
     ) -> Self {
         let mut p = Picker {
-            nodes: vec![folder("All lists", 0, true)],
+            nodes: vec![folder(tr_str!("All lists"), 0, true)],
             empty_groups: Vec::new(),
         };
         for (g, lists) in found {
@@ -115,7 +116,7 @@ impl Picker {
                 let on = group_on && choices.get(&key).copied().unwrap_or(default_on);
                 let detail = match l.kind {
                     opendj_engine::import::ImportedListKind::Smart { .. } => {
-                        "Smart list".to_string()
+                        tr!("Smart list")
                     }
                     _ if streamed > 0 && streamed == total => match total {
                         1 => "1 track, online".to_string(),

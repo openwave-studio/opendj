@@ -21,6 +21,7 @@
 //! looked for while a set is open (`opendj_push`), with the same modes as in
 //! openDJ Studio.
 
+use opendj_i18n::{tr, tr_str};
 use std::cell::RefCell;
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
@@ -412,8 +413,8 @@ pub fn install(app: &AppWindow, engine: Rc<AudioEngine>, registry: Arc<ControlRe
                 };
                 r.controls.edit_io(t, |io| io.midi_from = from.clone());
                 match from {
-                    MidiFrom::All => "All MIDI".into(),
-                    _ => "No input".into(),
+                    MidiFrom::All => tr!("All MIDI"),
+                    _ => tr!("No input"),
                 }
             };
             if let Some(mut lane) = r.lanes.row_data(t) {
@@ -546,9 +547,9 @@ const NO_PEAK: f32 = -200.0;
 fn input_text(t: &Track) -> String {
     match &t.io.midi_from {
         _ if t.sound == Sound::Audio => audio_input_text(t.io.audio_in),
-        MidiFrom::All => "All MIDI".into(),
+        MidiFrom::All => tr!("All MIDI"),
         MidiFrom::Port(name) => name.clone(),
-        MidiFrom::None => "No input".into(),
+        MidiFrom::None => tr!("No input"),
     }
 }
 
@@ -563,7 +564,7 @@ const AUDIO_INPUTS: [&str; session::INPUT_CHANNELS / 2] = [
 fn audio_input_text(audio_in: Option<(u16, bool)>) -> String {
     audio_in
         .and_then(|(c, _)| AUDIO_INPUTS.get(c as usize / 2))
-        .map_or_else(|| "No input".into(), |n| (*n).into())
+        .map_or_else(|| tr!("No input"), |n| (*n).into())
 }
 
 /// The input picker's choices: a MIDI track plays the MIDI keyboards (while
@@ -571,11 +572,10 @@ fn audio_input_text(audio_in: Option<(u16, bool)>) -> String {
 /// openDJ's inputs, or none.
 fn input_choices(midi: bool) -> ModelRc<SharedString> {
     let choices: Vec<SharedString> = if midi {
-        vec!["All MIDI".into(), "No input".into()]
+        vec![tr!("All MIDI").into(), tr!("No input").into()]
     } else {
-        std::iter::once("No input")
-            .chain(AUDIO_INPUTS)
-            .map(SharedString::from)
+        std::iter::once(SharedString::from(tr!("No input")))
+            .chain(AUDIO_INPUTS.iter().map(|n| SharedString::from(*n)))
             .collect()
     };
     ModelRc::new(VecModel::from(choices))
@@ -790,7 +790,7 @@ pub(crate) fn device_rows(
             // fill the card.
             let file = match info.builtin.as_ref().and_then(|b| b.file_label()) {
                 Some(_) if file_error.is_some_and(|e| e.0 == t && e.1 == d) => {
-                    "Can't play that file".into()
+                    tr!("Can't play that file")
                 }
                 label => label.unwrap_or_default(),
             };
@@ -798,7 +798,7 @@ pub(crate) fn device_rows(
                 Some(State::Running) => String::new(),
                 Some(state) => state.text(),
                 None if info.builtin.is_none() && info.plugin.is_none() => {
-                    "No built-in match yet: not played".into()
+                    tr!("No built-in match yet: not played")
                 }
                 None => String::new(),
             };
@@ -1015,8 +1015,8 @@ fn inner_param(
 /// one that plays it, keeping its knobs.
 fn pick_device_file(t: usize, d: usize, settings: Settings) {
     let prompt = match settings {
-        Settings::Amp(_) => "Pick an amp capture (.nam)",
-        _ => "Pick a cabinet impulse response",
+        Settings::Amp(_) => tr_str!("Pick an amp capture (.nam)"),
+        _ => tr_str!("Pick a cabinet impulse response"),
     };
     let (tx, rx) = std::sync::mpsc::channel();
     std::thread::spawn(move || {
@@ -1313,7 +1313,7 @@ pub(crate) fn load_deck_sound(
 pub fn open_dialog(app: &AppWindow) {
     let weak = app.as_weak();
     crate::prefs::choose_file(
-        "Open a Session (.odset) or a Live Set (.als)",
+        tr_str!("Open a Session (.odset) or a Live Set (.als)"),
         move |path| {
             let _ = weak.upgrade_in_event_loop(move |app| {
                 let is_set = path.extension().is_some_and(|e| {
@@ -1489,7 +1489,7 @@ fn read(path: &Path, rate: f64) -> Result<Opened, String> {
     let mut set = als::read(path)?;
     let (missing, mut notes) = load_sounds(&mut set.tracks, rate);
     if !set.left_out.is_empty() {
-        notes.push("Arrangement and some parts left out".into());
+        notes.push(tr!("Arrangement and some parts left out"));
     }
     Ok(Opened {
         scenes: set.scenes.clamp(1, MAX_SCENES),
@@ -1675,12 +1675,12 @@ fn save_named(app: &AppWindow, name: &str) {
     }
     let folder = sessions_folder();
     if let Err(e) = std::fs::create_dir_all(&folder) {
-        ui.set_name_error(format!("Can't make {}: {e}", folder.display()).into());
+        ui.set_name_error(tr!("Can't make {}: {}", folder.display(), e).into());
         return;
     }
     let path = folder.join(format!("{stem}.{}", set_file::EXTENSION));
     if path.exists() && save_path().as_ref() != Some(&path) {
-        ui.set_name_error(format!("There's already a Session called {stem}.").into());
+        ui.set_name_error(tr!("There's already a Session called {}.", stem).into());
         return;
     }
     match write_to(app, &path) {
@@ -1705,7 +1705,7 @@ fn write_to(app: &AppWindow, path: &Path) -> Result<(), String> {
             .map(|r| (r.snapshot(), r.controls.version()))
     });
     let Some((file, version)) = file else {
-        return Err("No Session is open.".into());
+        return Err(tr!("No Session is open."));
     };
     set_file::write(path, &file)?;
     with_running(|r| r.saved = version);
@@ -1819,7 +1819,7 @@ fn start(app: &AppWindow, opened: Opened, rate: f64) {
         Ok(started) => started,
         Err(e) => {
             app.global::<SessionUi>()
-                .set_error(format!("The Session couldn't start: {e}").into());
+                .set_error(tr!("The Session couldn't start: {}", e).into());
             return;
         }
     };
@@ -2312,7 +2312,7 @@ fn marks(
         Sound::Lead => "built-in Lead".into(),
     };
     for path in missing.get(t).into_iter().flatten() {
-        lines.push(format!("Not found: {}", file_name_of(path)));
+        lines.push(tr!("Not found: {}", file_name_of(path)));
     }
     (stand_in, lines.join("\n"), loading)
 }

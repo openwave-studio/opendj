@@ -15,7 +15,7 @@
 //! A clear winner among the places the downbeats split between gets them
 //! all. This is the usual novelty measure from music structure analysis.
 
-use crate::beatphase::LowPass;
+use crate::beatphase::{Frames, LowPass};
 use crate::beats::BeatGrid;
 use crate::track::Audio;
 
@@ -185,40 +185,6 @@ fn peak_places(change: &[(i64, f64)], meter: usize) -> Vec<f64> {
         }
     }
     score
-}
-
-/// Counts samples into frames of `rate` a second on average. A frame
-/// isn't always the same whole number of samples (44 100 / 200 isn't
-/// whole), so frame `k` still starts at `k / rate` seconds over a long
-/// track.
-struct Frames {
-    per_frame: f64,
-    samples: u64,
-    frames: u64,
-    in_frame: usize,
-}
-
-impl Frames {
-    fn new(sample_rate: u32, rate: f64) -> Self {
-        Self {
-            per_frame: f64::from(sample_rate) / rate,
-            samples: 0,
-            frames: 0,
-            in_frame: 0,
-        }
-    }
-
-    /// Counts one sample; at the end of a frame, the frame's length.
-    fn tick(&mut self) -> Option<usize> {
-        self.samples += 1;
-        self.in_frame += 1;
-        let end = ((self.frames + 1) as f64 * self.per_frame).round() as u64;
-        if self.samples < end {
-            return None;
-        }
-        self.frames += 1;
-        Some(std::mem::take(&mut self.in_frame))
-    }
 }
 
 /// Mean square level of the low band, the high band and the whole signal,

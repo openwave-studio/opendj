@@ -5,6 +5,7 @@
 //! the screen (`InstrumentsUi.drop`), which sets the deck's controls; the
 //! engine does the rest (`[ChannelN],live_input`, `[GrooveN],enabled`).
 
+use opendj_i18n::{tr, tr_str};
 use std::cell::RefCell;
 use std::collections::{HashMap, HashSet};
 
@@ -1029,7 +1030,7 @@ fn entries(s: &State) -> Vec<Entry> {
                 name: name.into(),
                 r#type: what.into(),
                 maker: "openDJ".into(),
-                format: "Built in".into(),
+                format: tr!("Built in").into(),
                 tint,
                 ..LiveItem::default()
             },
@@ -1041,7 +1042,7 @@ fn entries(s: &State) -> Vec<Entry> {
             vec![
                 vec![KINDS[tint as usize].into()],
                 vec!["openDJ".into()],
-                vec!["Built in".into()],
+                vec![tr!("Built in")],
             ],
         );
         if kind == KIT {
@@ -1050,10 +1051,10 @@ fn entries(s: &State) -> Vec<Entry> {
         e
     };
     let mut out = vec![
-        built_in(KIT, "Groove Box", "Drum machine", TINT_DRUMS),
+        built_in(KIT, "Groove Box", tr_str!("Drum machine"), TINT_DRUMS),
         built_in(LOOPER, "Looper", "Looper", TINT_TOOLS),
-        built_in(REMIX, "Remix", "Remix effects", TINT_TOOLS),
-        built_in(GUITAR, "Guitar", "Amp and pedals", TINT_INPUTS),
+        built_in(REMIX, "Remix", tr_str!("Remix effects"), TINT_TOOLS),
+        built_in(GUITAR, "Guitar", tr_str!("Amp and pedals"), TINT_INPUTS),
     ];
     let preferred = preferred_format();
     for g in plugin_groups(s) {
@@ -1098,8 +1099,13 @@ fn entries(s: &State) -> Vec<Entry> {
                 kind: HARDWARE,
                 index: i as i32,
                 name: h.name.as_str().into(),
-                r#type: "Hardware synth".into(),
-                problem: if h.plugged_in { "" } else { "Not plugged in" }.into(),
+                r#type: tr!("Hardware synth").into(),
+                problem: if h.plugged_in {
+                    ""
+                } else {
+                    tr_str!("Not plugged in")
+                }
+                .into(),
                 maker: h.maker.as_str().into(),
                 format: "MIDI".into(),
                 tint: TINT_HARDWARE,
@@ -1123,8 +1129,8 @@ fn entries(s: &State) -> Vec<Entry> {
                 r#type: if kind == MIC { "Microphone" } else { "Mixer" }.into(),
                 problem: match (route.is_empty(), kind) {
                     (false, _) => "",
-                    (true, MIC) => "No input picked",
-                    (true, _) => "No inputs picked",
+                    (true, MIC) => tr_str!("No input picked"),
+                    (true, _) => tr_str!("No inputs picked"),
                 }
                 .into(),
                 maker: route.into(),
@@ -1142,9 +1148,9 @@ fn entries(s: &State) -> Vec<Entry> {
                 kind: FX,
                 index: i as i32,
                 name: name.into(),
-                r#type: "Audio effect".into(),
+                r#type: tr!("Audio effect").into(),
                 maker: "openDJ".into(),
-                format: "Built in".into(),
+                format: tr!("Built in").into(),
                 tint: TINT_EFFECT,
                 ..LiveItem::default()
             },
@@ -1152,7 +1158,7 @@ fn entries(s: &State) -> Vec<Entry> {
             vec![
                 vec![FX_KINDS[0].into()],
                 vec!["openDJ".into()],
-                vec!["Built in".into()],
+                vec![tr!("Built in")],
             ],
         )
     }));
@@ -1168,7 +1174,7 @@ fn entries(s: &State) -> Vec<Entry> {
                 kind: FX_PLUGIN,
                 index: i as i32,
                 name: f.name.as_str().into(),
-                r#type: "Audio effect".into(),
+                r#type: tr!("Audio effect").into(),
                 maker: f.maker.as_str().into(),
                 format: f.format.as_str().into(),
                 tint: if pd { TINT_PD } else { TINT_EFFECT },
@@ -1190,17 +1196,17 @@ fn entries(s: &State) -> Vec<Entry> {
                 name: name.into(),
                 r#type: match name {
                     "MIDI Effect Rack" => "Rack",
-                    opendj_studio_engine::rack::SCALE_CHORD_ARP => "Rack preset",
+                    opendj_studio_engine::rack::SCALE_CHORD_ARP => tr_str!("Rack preset"),
                     _ => "MIDI effect",
                 }
                 .into(),
                 maker: "openDJ".into(),
-                format: "Built in".into(),
+                format: tr!("Built in").into(),
                 tint: TINT_MIDI,
                 ..LiveItem::default()
             },
             CAT_MIDI_FX,
-            vec![Vec::new(), vec!["openDJ".into()], vec!["Built in".into()]],
+            vec![Vec::new(), vec!["openDJ".into()], vec![tr!("Built in")]],
         )
     }));
     // Each preset after everything, under its instrument: a plugin's own
@@ -1272,7 +1278,7 @@ fn entries(s: &State) -> Vec<Entry> {
                 index: i as i32,
                 name: p.name.as_str().into(),
                 r#type: if p.from_plugin {
-                    "Plugin preset"
+                    tr_str!("Plugin preset")
                 } else {
                     "Preset"
                 }
@@ -1675,19 +1681,23 @@ pub(crate) fn refresh(app: &AppWindow) {
         let (empty, page, tab) = if !rows.is_empty() {
             ("", -1, 0)
         } else if picked {
-            ("Nothing has every pick. Clear some filters.", -1, 0)
+            (
+                tr_str!("Nothing has every pick. Clear some filters."),
+                -1,
+                0,
+            )
         } else if !s.search.is_empty() {
-            ("Nothing matches the search.", -1, 0)
+            (tr_str!("Nothing matches the search."), -1, 0)
         } else {
             match s.category {
-                CAT_FAVORITES => ("Nothing starred yet. Click ☆ on a row.", -1, 0),
+                CAT_FAVORITES => (tr_str!("Nothing starred yet. Click ☆ on a row."), -1, 0),
                 CAT_RECENT => (
-                    "Nothing played yet. What goes onto a deck shows here.",
+                    tr_str!("Nothing played yet. What goes onto a deck shows here."),
                     -1,
                     0,
                 ),
                 CAT_DRUMS => (
-                    "No drum plugins yet. Tick them in Settings › Instruments & plugins…",
+                    tr_str!("No drum plugins yet. Tick them in Settings › Instruments & plugins…"),
                     crate::prefs::PLUGINS_PAGE,
                     crate::prefs::PLUGIN_INSTRUMENTS_TAB,
                 ),
@@ -1810,7 +1820,7 @@ fn strips(status: &[String], names: &[String], colors: &[i32], clock: &str) -> V
                             if groove {
                                 "Groove".to_string()
                             } else {
-                                format!("Ch {}", n + 1)
+                                tr!("Ch {}", n + 1)
                             }
                         },
                         String::from,

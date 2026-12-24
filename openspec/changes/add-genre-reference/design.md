@@ -34,7 +34,9 @@ Split opens the existing clean-up review table (one row per track: old genre →
 
 ## Parent genres in searches
 
-Picking a parent in the Genre filter adds a new search term, `family:=House`: tracks whose genre's parent genre is House, by the table, including "House" itself. It is resolved when the search runs, so a saved smart list follows the table and the library as they change; nothing is frozen into a list of names. The Genre filter's list shows a parent row over its sub-genres; a sub-genre row (and the "House" row under the House parent) still adds `genre:=…`. The matching lives in `crates/library/src/query.rs` with tests, so the command line and MCP get it too. This term is public syntax: the one choice here that is costly to change later.
+A new search term, `family:=House`: tracks whose genre's parent genre is House, by the table, including "House" itself. It is resolved when the search runs, so a saved smart list follows the table and the library as they change; nothing is frozen into a list of names. The matching lives in `crates/library/src/query.rs` with tests, so the command line and MCP get it too. This term is public syntax: the one choice here that is costly to change later.
+
+On the filter bar it is a chip of its own, **Main genre**, in the core part of "+", not parent rows inside the Genre chip's list. A chip's picks are terms of one field, and a list mixing `family:=` and `genre:=` rows would need its own picking, counting and smart-list rules. The bar already links chips: with House picked on Main genre, the Genre chip counts only the tracks left, so it lists House's genres. The bar's default chips stay as they are.
 
 ## Where the names come from
 

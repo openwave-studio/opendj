@@ -2,6 +2,7 @@
 
 use super::*;
 use opendj_controllers::browse::Category;
+use opendj_i18n::tr;
 
 impl Prefs {
     /// Settings › Controllers: the controllers plugged in, in a card for
@@ -30,21 +31,21 @@ impl Prefs {
                 let choice = c.choice(&port.name);
                 let matched = c.auto_mapping(&port.name);
                 let mut choices = vec![match &matched {
-                    Some(n) => format!("Automatic · {n}"),
-                    None => "Automatic · none found".to_string(),
+                    Some(n) => tr!("Automatic · {}", n),
+                    None => tr!("Automatic · none found"),
                 }];
                 // An HID controller runs its HID mapping or nothing: MIDI
                 // mappings and Quick map don't apply to it.
                 if !port.hid {
                     // No mapping: it plays instruments.
-                    choices.push("Play instruments".to_string());
+                    choices.push(tr!("Play instruments"));
                     choices.extend(mappings.iter().map(|(n, _)| n.clone()));
                     // Then the ones made with Quick map.
                     choices.extend(quick.iter().map(|m| m.name.clone()));
                     // Last, the controller's page of community mappings
                     // on opendj.app (opens the browser; picks nothing).
                     if edit_file(c, port).is_some() {
-                        choices.push("Community mappings…".to_string());
+                        choices.push(tr!("Community mappings…"));
                     }
                 }
                 let chosen = match &choice {
@@ -71,16 +72,16 @@ impl Prefs {
                 let deck = routing::deck_choice(&port.name);
                 let deck_choices = vec![
                     if port.keys {
-                        "Auto · Follow".to_string()
+                        tr!("Auto · Follow")
                     } else {
-                        "Auto · Mapped".to_string()
+                        tr!("Auto · Mapped")
                     },
-                    "As mapped".to_string(),
-                    "Follow instrument".to_string(),
-                    "Deck 1".to_string(),
-                    "Deck 2".to_string(),
-                    "Deck 3".to_string(),
-                    "Deck 4".to_string(),
+                    tr!("As mapped"),
+                    tr!("Follow instrument"),
+                    tr!("Deck 1"),
+                    tr!("Deck 2"),
+                    tr!("Deck 3"),
+                    tr!("Deck 4"),
                 ];
                 let deck_chosen = match deck {
                     DeckChoice::Auto => 0,
