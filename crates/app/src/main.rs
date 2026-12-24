@@ -31,7 +31,7 @@ use opendj_waveform::{
     PhraseKind, ScopeBackdrop, TempoLabel, WaveformRenderer, WaveformView, GRID_SECTIONS,
     MAX_TEMPOS,
 };
-use slint::{ComponentHandle, Model, ModelRc, SharedString, VecModel};
+use slint::{ComponentHandle, Model, ModelNotify, ModelRc, ModelTracker, SharedString, VecModel};
 use smooth::{FrameStats, FrameTimer, SmoothClock};
 
 // The built-in skin, compiled in its own crate (crates/ui) so that a change
@@ -1138,7 +1138,7 @@ fn run(graphics: Rc<graphics::Choice>) -> Result<(), Box<dyn std::error::Error>>
     skin_fonts::paint(&app.global::<Theme>());
     install_audio_settings(&app, engine.clone());
 
-    let controls_version = bind_controls(&app, registry.clone());
+    let poll_controls = bind_controls(&app, registry.clone());
     app.global::<EffectList>()
         .set_names(ModelRc::new(VecModel::from(
             AVAILABLE_EFFECTS
@@ -2304,7 +2304,6 @@ fn run(graphics: Rc<graphics::Choice>) -> Result<(), Box<dyn std::error::Error>>
     let big_browser = registry.toggle("[Skin]", "show_maximized_library");
     let big_browser_version = Cell::new(big_browser.version());
     // What the screen last showed, to redraw only when something changed.
-    let shown_controls = Cell::new(u64::MAX);
     let shown_tracks: RefCell<[Option<Arc<Track>>; NUM_DECKS]> = Default::default();
     let shown_positions: Cell<[f64; NUM_DECKS]> = Cell::new([f64::NAN; NUM_DECKS]);
     let deck_rows = Rc::new(VecModel::from(vec![DeckInfo::default(); NUM_DECKS]));
@@ -2343,8 +2342,6 @@ fn run(graphics: Rc<graphics::Choice>) -> Result<(), Box<dyn std::error::Error>>
                 return;
             };
             ui_load::tick_start();
-            // The skin reads controls through `tick`; moving it makes
-            // every one of them look again, so only when one changed.
             for (h, frames) in &pad_requests {
                 if h.get() < 0.0 {
                     frames.set(0);
@@ -2355,12 +2352,7 @@ fn run(graphics: Rc<graphics::Choice>) -> Result<(), Box<dyn std::error::Error>>
                     frames.set(frames.get() + 1);
                 }
             }
-            let version = controls_version();
-            let controls_changed = shown_controls.replace(version) != version;
-            if controls_changed {
-                app.global::<Controls>()
-                    .set_tick(app.global::<Controls>().get_tick().wrapping_add(1));
-            }
+            let controls_changed = poll_controls();
             app.global::<Controls>()
                 .set_blink(start.elapsed().as_millis() / 500 % 2 == 1);
             // VIEW: on to the next of the DJ's layouts, applied below.
@@ -3105,28 +3097,67 @@ fn control_list() -> String {
         .collect()
 }
 
-/// Connects the `Controls` global used by every skin widget to the registry.
-/// Names are resolved to an index once; per-frame reads are atomic loads.
+/// A single shared notifier would invalidate every label and knob when
+/// just one meter moves. Each control is a one-row dependency instead: a
+/// `ModelNotify` with no model behind it, where `track_row_data_changes(0)`
+/// registers the binding being evaluated and `row_changed(0)` marks it dirty.
+struct WatchedControl {
+    handle: ControlHandle,
+    shown: Cell<u32>,
+    notify: ModelNotify,
+}
+
+impl WatchedControl {
+    fn new(handle: ControlHandle) -> Self {
+        Self {
+            shown: Cell::new(handle.version()),
+            handle,
+            notify: ModelNotify::default(),
+        }
+    }
+
+    fn read(&self) -> ControlHandle {
+        self.notify.track_row_data_changes(0);
+        self.handle.clone()
+    }
+
+    fn handle(&self) -> ControlHandle {
+        self.handle.clone()
+    }
+
+    fn poll(&self) -> bool {
+        let version = self.handle.version();
+        if self.shown.replace(version) == version {
+            return false;
+        }
+        self.notify.row_changed(0);
+        true
+    }
+}
+
 /// Resolved controls, indexed by the number handed to the UI.
 #[derive(Default)]
 struct Resolved {
-    handles: Vec<ControlHandle>,
+    handles: Vec<WatchedControl>,
     by_name: HashMap<(String, String), i32>,
 }
 
-/// Hooks the skin's controls up to the registry. Returns a count that goes
-/// up whenever any control the skin shows changes, so the UI only looks
-/// again (and redraws) when something did.
-fn bind_controls(app: &AppWindow, registry: Arc<ControlRegistry>) -> impl Fn() -> u64 {
+/// Hooks the skin's controls up to the registry. The poller returned notifies
+/// the skin of each control that changed since its last call, and says whether
+/// any did, so the UI only redraws when something changed.
+fn bind_controls(app: &AppWindow, registry: Arc<ControlRegistry>) -> impl Fn() -> bool {
     let handles: Rc<RefCell<Resolved>> = Default::default();
     let controls = app.global::<Controls>();
     controls.set_rate_ranges(ModelRc::new(VecModel::from(
         prefs::RATE_RANGES.map(|r| r as f32).to_vec(),
     )));
-    let get = {
+    let lookup = |access: fn(&WatchedControl) -> ControlHandle| {
         let handles = handles.clone();
-        move |i: i32| -> Option<ControlHandle> { handles.borrow().handles.get(i as usize).cloned() }
+        move |i: i32| handles.borrow().handles.get(i as usize).map(access)
     };
+    // Reads subscribe the binding being evaluated; setters must not.
+    let get = lookup(WatchedControl::read);
+    let handle = lookup(WatchedControl::handle);
     {
         let handles = handles.clone();
         controls.on_resolve(move |group, key| {
@@ -3140,7 +3171,7 @@ fn bind_controls(app: &AppWindow, registry: Arc<ControlRegistry>) -> impl Fn() -
                 return -1;
             };
             let i = h.handles.len() as i32;
-            h.handles.push(handle);
+            h.handles.push(WatchedControl::new(handle));
             h.by_name.insert(k, i);
             i
         });
@@ -3151,45 +3182,137 @@ fn bind_controls(app: &AppWindow, registry: Arc<ControlRegistry>) -> impl Fn() -
     controls.on_value(move |i, _| g(i).map(|c| c.get() as f32).unwrap_or(0.0));
     // Where a controller's knob or fader is while it waits to pick the
     // control up; -1 while it is where the control is, or not known.
-    let g = get.clone();
+    //
+    // Hardware positions live outside the registry, so these reads also
+    // subscribe to one notifier that moves with them. `Controls.tick` is
+    // left for the tablet app, which bumps it on every control change.
+    let pickup = Rc::new(ModelNotify::default());
+    let shown_pickup = Cell::new(opendj_controllers::pickup::version());
+    let p = pickup.clone();
     controls.on_hardware(move |i, _| {
-        g(i).and_then(|c| {
-            let hw = opendj_controllers::pickup::hardware_position(c.key())?;
-            ((hw - c.get_parameter()).abs() > opendj_controllers::pickup::THRESHOLD)
-                .then_some(hw as f32)
-        })
-        .unwrap_or(-1.0)
+        p.track_row_data_changes(0);
+        get(i)
+            .and_then(|c| {
+                let hw = opendj_controllers::pickup::hardware_position(c.key())?;
+                ((hw - c.get_parameter()).abs() > opendj_controllers::pickup::THRESHOLD)
+                    .then_some(hw as f32)
+            })
+            .unwrap_or(-1.0)
     });
-    let g = get.clone();
+    let h = handle.clone();
     controls.on_set_parameter(move |i, p| {
-        if let Some(c) = g(i) {
+        if let Some(c) = h(i) {
             c.set_parameter(p as f64)
         }
     });
-    let g = get.clone();
+    let h = handle.clone();
     controls.on_set_value(move |i, v| {
-        if let Some(c) = g(i) {
+        if let Some(c) = h(i) {
             c.set(v as f64)
         }
     });
-    let g = get.clone();
+    let h = handle.clone();
     controls.on_toggle(move |i| {
-        if let Some(c) = g(i) {
+        if let Some(c) = h(i) {
             c.toggle()
         }
     });
     controls.on_reset(move |i| {
-        if let Some(c) = get(i) {
+        if let Some(c) = handle(i) {
             c.reset()
         }
     });
     move || {
-        let h = handles.borrow();
-        // Each version only goes up, so their sum moves when any one does;
-        // a newly resolved control adds to it too.
-        h.handles.iter().map(|c| c.version() as u64).sum::<u64>()
-            + h.handles.len() as u64
-            + opendj_controllers::pickup::version()
+        let version = opendj_controllers::pickup::version();
+        let mut changed = shown_pickup.replace(version) != version;
+        if changed {
+            pickup.row_changed(0);
+        }
+        for c in &handles.borrow().handles {
+            changed |= c.poll();
+        }
+        changed
+    }
+}
+
+#[cfg(test)]
+mod watched_control_tests {
+    use std::cell::Cell;
+    use std::rc::Rc;
+
+    use opendj_control::ControlRegistry;
+    use slint::platform::software_renderer::{MinimalSoftwareWindow, RepaintBufferType};
+    use slint::platform::{Platform, PlatformError, WindowAdapter};
+
+    use super::WatchedControl;
+
+    slint::slint! {
+        export component Probe inherits Window {
+            pure callback value(index: int) -> float;
+            out property <float> first: value(0);
+            out property <float> second: value(1);
+        }
+    }
+
+    struct Headless(Rc<MinimalSoftwareWindow>);
+
+    impl Platform for Headless {
+        fn create_window_adapter(&self) -> Result<Rc<dyn WindowAdapter>, PlatformError> {
+            Ok(self.0.clone())
+        }
+    }
+
+    #[test]
+    fn only_changed_controls_notify_the_skin() {
+        let registry = ControlRegistry::new();
+        let a = WatchedControl::new(registry.toggle("[Channel1]", "play"));
+        let b = WatchedControl::new(registry.toggle("[Channel2]", "play"));
+        assert!(!a.poll());
+        a.handle().toggle();
+        assert!(a.poll());
+        assert!(!b.poll());
+        assert!(!a.poll());
+    }
+
+    #[test]
+    fn a_binding_is_evaluated_again_only_when_its_own_control_changes() {
+        let window = MinimalSoftwareWindow::new(RepaintBufferType::NewBuffer);
+        slint::platform::set_platform(Box::new(Headless(window))).unwrap();
+        let registry = ControlRegistry::new();
+        let controls = Rc::new([
+            WatchedControl::new(registry.toggle("[Channel1]", "play")),
+            WatchedControl::new(registry.toggle("[Channel2]", "play")),
+        ]);
+        let evaluated = Rc::new([Cell::new(0), Cell::new(0)]);
+        let probe = Probe::new().unwrap();
+        {
+            let (controls, evaluated) = (controls.clone(), evaluated.clone());
+            probe.on_value(move |i| {
+                let i = i as usize;
+                evaluated[i].set(evaluated[i].get() + 1);
+                controls[i].read().get() as f32
+            });
+        }
+        let poll = || {
+            for c in controls.iter() {
+                c.poll();
+            }
+        };
+        let evaluations = || [evaluated[0].get(), evaluated[1].get()];
+        assert_eq!((probe.get_first(), probe.get_second()), (0.0, 0.0));
+        assert_eq!(evaluations(), [1, 1]);
+
+        controls[0].handle().toggle();
+        // Nothing looks again until the UI tick polls.
+        assert_eq!(probe.get_first(), 0.0);
+        poll();
+        assert_eq!((probe.get_first(), probe.get_second()), (1.0, 0.0));
+        assert_eq!(evaluations(), [2, 1]);
+
+        controls[1].handle().toggle();
+        poll();
+        assert_eq!((probe.get_first(), probe.get_second()), (1.0, 1.0));
+        assert_eq!(evaluations(), [2, 2]);
     }
 }
 

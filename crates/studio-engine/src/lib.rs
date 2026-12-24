@@ -50,6 +50,7 @@ pub mod plugins;
 mod quality;
 pub mod rack;
 pub mod recording;
+pub mod recovery;
 pub mod saturator;
 pub mod scale;
 pub mod session;
