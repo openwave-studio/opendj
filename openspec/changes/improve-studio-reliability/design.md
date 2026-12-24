@@ -37,8 +37,8 @@
 
 ## Plug-in check
 
-- **Command:** `opendj plugins check [--only <text>] [--timeout <s>] [--out <folder>]`, over the plug-ins openDJ's scan already lists. The scan-list reader moves from `crates/studio` into `opendj-plugin-host` so the command (in `opendj-mcp`, which gains that dependency) and Studio share it.
-- **Per plug-in, each step a fresh `opendj-plugin-host` helper with a time limit (default 60 s):** load; play 2 s of a test signal or notes plus 1 s of tail (fails on NaN, on silence from an instrument, on a level over +24 dBFS); save state, reload it in a new helper, play again (same within 1e-4 after aligning); compare the reported latency with the measured lag; count parameters.
+- **Command:** `opendj plugins check [--only <text>] [--out <folder>] [--json]`, over the plug-ins openDJ's scan already lists. The scan-list reader moves from `crates/studio` into `opendj-plugin-host` so the command (in `opendj-mcp`, which gains that dependency) and Studio share it.
+- **Per plug-in, in helpers of its own with a limit on every wait (10 s to load, 5 s per block, 5 s to save):** load; play 2 s of noise or a held note plus 1 s of tail (fails on not-a-number, on silence from an instrument, on a level over +24 dBFS); save its sound, load it in a fresh helper and play again (fails when that errors, crashes or goes silent; a render that differs by more than 1e-4 is only noted, since free-running modulation differs between two runs of a healthy plug-in); the reported latency beside the lag measured by cross-correlation, where the output still resembles the input; count parameters.
 - **Output:** `results.md` and `results.json`: plug-in, format, maker, version, each step as pass, fail, timed out or crashed, the latency reported and measured, and the helper's last log lines on a failure.
-- **Safety:** the check uses a temporary settings folder and never opens a plug-in window; the user's sets and plug-in list are not changed.
-- **CI:** runs on the repository's own test plug-ins.
+- **Safety:** the check only reads the scan list and never opens a plug-in window; the user's settings, sets and plug-in list are not changed.
+- **CI:** `opendj-plugin-host`'s tests run the check on the repository's test plug-in.

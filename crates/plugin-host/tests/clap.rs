@@ -278,3 +278,61 @@ fn notes_reach_the_plugin() {
     assert_eq!(out, Outcome::Wet);
     assert_eq!(ol[1], -1.0);
 }
+
+/// `opendj plugins check` on the test plug-in: every step passes, and its
+/// output is found right behind its input.
+#[test]
+fn the_plugin_check_passes_the_test_gain() {
+    use opendj_plugin_host::check::{check, markdown, Step, Target};
+    let target = Target {
+        name: "Test Gain".into(),
+        vendor: "openDJ".into(),
+        format: "CLAP",
+        plugin: Plugin::Clap {
+            file: test_plugin(),
+            id: ID.into(),
+        },
+        instrument: false,
+    };
+    let row = check(&helper(), &target);
+    assert_eq!(
+        row.load,
+        Step::Pass,
+        "{}",
+        markdown(std::slice::from_ref(&row))
+    );
+    assert_eq!(
+        row.play,
+        Step::Pass,
+        "{}",
+        markdown(std::slice::from_ref(&row))
+    );
+    assert_eq!(
+        row.reload,
+        Step::Pass,
+        "{}",
+        markdown(std::slice::from_ref(&row))
+    );
+    assert_eq!(row.measured, Some(0));
+    assert!(row.params >= 1);
+}
+
+/// A plug-in file that isn't one ends its own row at the load step.
+#[test]
+fn the_plugin_check_reports_a_plugin_that_wont_load() {
+    use opendj_plugin_host::check::{check, Step, Target};
+    let target = Target {
+        name: "Missing".into(),
+        vendor: String::new(),
+        format: "CLAP",
+        plugin: Plugin::Clap {
+            file: "/nowhere/missing.clap".into(),
+            id: "x".into(),
+        },
+        instrument: false,
+    };
+    let row = check(&helper(), &target);
+    assert!(!row.load.ok(), "{:?}", row.load);
+    assert_eq!(row.play, Step::Skipped);
+    assert!(!row.ok());
+}

@@ -21,6 +21,7 @@
 
 #[cfg(any(all(feature = "formats", target_os = "macos"), target_os = "ios"))]
 pub mod au;
+pub mod check;
 #[cfg(feature = "formats")]
 pub mod clap;
 pub mod client;

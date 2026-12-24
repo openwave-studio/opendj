@@ -196,6 +196,23 @@ impl Runner {
     }
 }
 
+/// The helper binary: next to the running program, else (run from
+/// source) one built with another profile in the same target folder.
+pub fn helper_path() -> Option<PathBuf> {
+    let exe = std::env::current_exe().ok()?;
+    let name = format!("opendj-plugin-host{}", std::env::consts::EXE_SUFFIX);
+    let dir = exe.parent()?;
+    let path = dir.join(&name);
+    if path.is_file() {
+        return Some(path);
+    }
+    let target = dir.parent()?;
+    ["release", "fast", "debug"]
+        .iter()
+        .map(|profile| target.join(profile).join(&name))
+        .find(|p| p.is_file())
+}
+
 /// The helper's arguments that pick the plugin.
 fn plugin_args(plugin: &Plugin) -> Vec<std::ffi::OsString> {
     match plugin {
@@ -558,7 +575,14 @@ fn finish_start(
                 }
                 read_info(&mut helper.info, &line);
             }
-            Err(_) => {
+            Err(mpsc::RecvTimeoutError::Disconnected) => {
+                helper.kill();
+                return Err(io::Error::new(
+                    io::ErrorKind::UnexpectedEof,
+                    "the plugin's helper stopped while it loaded",
+                ));
+            }
+            Err(mpsc::RecvTimeoutError::Timeout) => {
                 helper.kill();
                 return Err(io::Error::new(
                     io::ErrorKind::TimedOut,

@@ -40,9 +40,9 @@ Steps marked (after Live export) wait for the open pull request that adds audio 
 
 ## 4. Plug-in check
 
-- [ ] 4.1 The scan-list reader moves from `crates/studio` to `opendj-plugin-host`; `opendj-mcp` depends on it
-- [ ] 4.2 Check steps in `opendj-plugin-host`: load, play, save and reload, latency, each bounded by a time limit
-- [ ] 4.3 `opendj plugins check` with `--only`, `--timeout`, `--out`; temporary settings folder; `results.md` and `results.json`
-- [ ] 4.4 CI runs it on the repository's test plug-ins
-- [ ] 4.5 Troubleshooting page: how to run it and attach the table; the bug report template asks for it on plug-in reports
+- [x] 4.1 The scan-list reader moves from `crates/studio` to `opendj-plugin-host`; `opendj-mcp` depends on it
+- [x] 4.2 Check steps in `opendj-plugin-host`: load, play, save and reload, latency, every wait bounded
+- [x] 4.3 `opendj plugins check` with `--only`, `--out` and `--json`; `results.md` and `results.json`
+- [x] 4.4 CI runs it on the repository's test plug-in
+- [x] 4.5 Troubleshooting page: how to run it and attach the table; the bug report template asks for it on plug-in reports
 - [ ] 4.6 Run it on a Mac with real plug-ins and file what fails

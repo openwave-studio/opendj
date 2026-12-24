@@ -8476,6 +8476,7 @@ dependencies = [
  "opendj-engine",
  "opendj-library",
  "opendj-mapping",
+ "opendj-plugin-host",
  "serde_json",
 ]
 

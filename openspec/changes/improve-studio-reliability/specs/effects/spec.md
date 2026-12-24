@@ -8,5 +8,9 @@
 - **THEN** its row says "timed out" after the time limit and the other 39 rows are filled in
 
 #### Scenario: Settings that don't come back
-- **WHEN** a plug-in plays differently after its saved state is loaded into a fresh helper
+- **WHEN** a plug-in plays differently after its saved state is loaded into a fresh helper, as one with free-running modulation does
+- **THEN** its save and reload step passes with the note "sounds different"
+
+#### Scenario: A saved sound that goes silent
+- **WHEN** a plug-in that made sound is silent after its saved state is loaded into a fresh helper
 - **THEN** its save and reload step is marked failed
