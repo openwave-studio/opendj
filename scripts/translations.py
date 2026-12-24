@@ -147,13 +147,13 @@ def slint_messages(path):
     return found
 
 
-RUST_MACRO = re.compile(r"\b(tr|tr_in|trn)!\s*\(")
+RUST_MACRO = re.compile(r"\b(tr|tr_static|tr_in|trn)!\s*\(")
 
 
 def rust_messages(path):
     """(context, msgid, plural) for each tr!, tr_in! and trn! in a Rust file."""
     raw = path.read_text(encoding="utf-8")
-    if "tr!" not in raw and "tr_in!" not in raw and "trn!" not in raw:
+    if "tr!" not in raw and "tr_in!" not in raw and "trn!" not in raw and "tr_static!" not in raw:
         return []
     text = strip_comments(raw)
     found = []
@@ -165,7 +165,7 @@ def rust_messages(path):
         if text[i] != '"':
             sys.exit(f"{where}: {m.group(1)}! takes a plain string literal first")
         first, i = read_string(text, i, where)
-        if m.group(1) == "tr":
+        if m.group(1) in ("tr", "tr_static"):
             found.append(("", first, ""))
             continue
         i = skip_space(text, i)

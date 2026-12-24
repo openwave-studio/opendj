@@ -87,8 +87,8 @@ impl Prefs {
         item(
             "storage_manage",
             STORAGE,
-            "Storage",
-            "Clear the analysis cache, stems and played tracks",
+            &tr!("Storage"),
+            &tr!("Clear the analysis cache, stems and played tracks"),
         )
     }
 

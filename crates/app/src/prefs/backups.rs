@@ -29,15 +29,15 @@ impl Prefs {
             last
         };
         vec![
-            item("backups", HEADING, "BACKUPS", ""),
+            item("backups", HEADING, &tr!("Backups"), ""),
             PrefItem {
                 choices: strings(&backup::EVERY_CHOICES),
                 chosen: backup::every_choice() as i32,
                 ..item(
                     backup::EVERY_KEY,
                     MENU,
-                    "Back up",
-                    &format!(
+                    &tr!("Back up"),
+                    &tr!(
                         "Your library (cues, tags, crates, playlists) and settings. The newest \
                          {} backups are kept. Sign-ins stay out.",
                         backup::KEEP
@@ -59,14 +59,14 @@ impl Prefs {
                     "Back Up Now"
                 }
                 .into(),
-                ..item("backup_now", BUTTON, "Back up now", &now_note)
+                ..item("backup_now", BUTTON, &tr!("Back up now"), &now_note)
             },
             PrefItem {
                 action: if pending { "Cancel" } else { "Restore…" }.into(),
                 ..item(
                     "backup_restore",
                     BUTTON,
-                    "Restore a backup",
+                    &tr!("Restore a backup"),
                     &if pending && !self.backup_note.is_empty() {
                         self.backup_note.clone()
                     } else if pending {

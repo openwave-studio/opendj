@@ -19,11 +19,11 @@ impl Prefs {
             })
             .collect();
         let mut items = vec![
-            item("", HEADING, "Gain", ""),
+            item("", HEADING, &tr!("Gain"), ""),
             switch(
                 "auto_gain",
-                "Auto gain",
-                "Levels every track to the same loudness, measured when it is analysed. The gain knob still trims on top.",
+                &tr!("Auto gain"),
+                &tr!("Levels every track to the same loudness, measured when it is analysed. The gain knob still trims on top."),
                 settings::flag("auto_gain", true),
             ),
             PrefItem {
@@ -35,28 +35,28 @@ impl Prefs {
                 ..item(
                     "auto_gain_target",
                     MENU,
-                    "Auto gain level",
-                    "Louder levels leave less headroom before the master limiter.",
+                    &tr!("Auto gain level"),
+                    &tr!("Louder levels leave less headroom before the master limiter."),
                 )
             },
         ];
         items.extend([
-            item("", HEADING, "Crossfader", ""),
+            item("", HEADING, &tr!("Crossfader"), ""),
             switch(
                 "xfader_enabled",
-                "Use crossfader",
-                "Off: the crossfader does nothing and every deck plays through. Right-click the crossfader to switch it too.",
+                &tr!("Use crossfader"),
+                &tr!("Off: the crossfader does nothing and every deck plays through. Right-click the crossfader to switch it too."),
                 settings::flag("xfader_enabled", true),
             ),
             PrefItem {
-                choices: strings(&["Smooth", "Linear", "Scratch"]),
+                choices: strings(&[tr!("Smooth"), tr!("Linear"), tr!("Scratch")]),
                 chosen: settings::number("xfader_shape", 0.0) as i32,
                 action: "pics:xfader".into(),
                 ..item(
                     "xfader_shape",
                     SEGMENTED,
-                    "Crossfader curve",
-                    "Smooth for blends; Scratch cuts in sharply at the ends.",
+                    &tr!("Crossfader curve"),
+                    &tr!("Smooth for blends; Scratch cuts in sharply at the ends."),
                 )
             },
         ]);
@@ -72,35 +72,37 @@ impl Prefs {
                 ..item(
                     "xfader_cut_in",
                     SEGMENTED,
-                    "Cut-in",
-                    "How far from the end the crossfader opens a side fully, as a share of \
-                     its travel. 2% is under a millimetre on most controllers.",
+                    &tr!("Cut-in"),
+                    &tr!(
+                        "How far from the end the crossfader opens a side fully, as a share of \
+                     its travel. 2% is under a millimetre on most controllers."
+                    ),
                 )
             });
         }
         items.extend([
             switch(
                 "xfader_reverse",
-                "Reverse crossfader",
-                "Hamster style: the left side plays the right deck.",
+                &tr!("Reverse crossfader"),
+                &tr!("Hamster style: the left side plays the right deck."),
                 settings::flag("xfader_reverse", false),
             ),
             switch(
                 "head_split",
-                "Split cue",
-                "Cue in the left ear and master in the right, both in mono.",
+                &tr!("Split cue"),
+                &tr!("Cue in the left ear and master in the right, both in mono."),
                 settings::flag("head_split", false),
             ),
-            item("", HEADING, "MIC", ""),
+            item("", HEADING, &tr!("Mic"), ""),
             PrefItem {
-                choices: strings(&["Off", "Auto", "Manual"]),
+                choices: strings(&[tr!("Off"), tr!("Auto"), tr!("Manual")]),
                 chosen: settings::number("talkover_ducking", DUCK_AUTO) as i32,
                 ..item(
                     "talkover_ducking",
                     SEGMENTED,
-                    "Talkover ducking",
-                    "Auto turns the music down while you talk into the mic; \
-                     Manual whenever the mic is on.",
+                    &tr!("Talkover ducking"),
+                    &tr!("Auto turns the music down while you talk into the mic; \
+                     Manual whenever the mic is on."),
                 )
             },
             {
@@ -115,8 +117,8 @@ impl Prefs {
                     ..item(
                         "duck_strength",
                         MENU,
-                        "Ducking depth",
-                        "How far the music goes down under the mic.",
+                        &tr!("Ducking depth"),
+                        &tr!("How far the music goes down under the mic."),
                     )
                 }
             },
@@ -155,7 +157,7 @@ impl Prefs {
             chosen: chosen
                 .and_then(|r| SAMPLE_RATES.iter().position(|&x| x == r))
                 .map_or(0, |i| i + 1) as i32,
-            ..item("sample_rate", MENU, "Sample rate", &detail)
+            ..item("sample_rate", MENU, &tr!("Sample rate"), &detail)
         }
     }
 
@@ -365,8 +367,8 @@ impl Prefs {
             ..item(
                 "buffer_frames",
                 MENU,
-                "Buffer size",
-                &format!(
+                &tr!("Buffer size"),
+                &tr!(
                     "Smaller reacts faster to the controls; larger is safer from dropouts \
                      on a busy computer. {}",
                     self.audio_health()
@@ -396,7 +398,12 @@ impl Prefs {
         };
         PrefItem {
             action: action.into(),
-            ..item("audio_devices_refresh", BUTTON, "Refresh devices", detail)
+            ..item(
+                "audio_devices_refresh",
+                BUTTON,
+                &tr!("Refresh devices"),
+                detail,
+            )
         }
     }
 

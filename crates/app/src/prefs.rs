@@ -28,6 +28,7 @@ pub(crate) use analysis_cache::apply_analysis_cache_settings;
 use broadcasting::{
     air_ceiling_item, lastfm_items, loudness_target_item, scrobble_items, station_field,
 };
+use opendj_i18n::{tr, tr_static};
 use plugins::{plugin_formats, plugin_groups, PluginView};
 
 use std::cell::RefCell;
@@ -73,7 +74,13 @@ const DECKS: i32 = 2;
 const LAYOUTS: i32 = 3;
 /// The Appearance part's tabs, after Theme (THEME_TAB), which comes first
 /// on the page.
-const APPEARANCE_TABS: [&str; 5] = ["Waveform", "Phrases", "Decks", "Library", "Karaoke"];
+const APPEARANCE_TABS: [&str; 5] = [
+    tr_static!("Waveform"),
+    tr_static!("Phrases"),
+    tr_static!("Decks"),
+    tr_static!("Library"),
+    tr_static!("Karaoke"),
+];
 /// The Appearance part's Theme tab: Light or Dark, the accent color and
 /// the interface scale.
 const THEME_TAB: usize = 5;
@@ -100,7 +107,11 @@ const PLAYER: i32 = 9;
 /// CLAP, VST3 and AU plugins.
 const AUDIO_PLUGINS: i32 = 10;
 /// The plugins part's tabs.
-const PLUGIN_TABS: [&str; 3] = ["Effects", "Instruments", "Setup"];
+const PLUGIN_TABS: [&str; 3] = [
+    tr_static!("Effects"),
+    tr_static!("Instruments"),
+    tr_static!("Setup"),
+];
 /// The Folders tab's place in PLUGIN_TABS.
 const FOLDERS_TAB: usize = 2;
 const BROADCAST: i32 = 11;
@@ -141,19 +152,29 @@ pub const PLUGIN_INSTRUMENTS_TAB: i32 = 1;
 const GENERAL_PAGE: i32 = 8;
 /// The sidebar's names, by page number.
 const PAGE_NAMES: [&str; 9] = [
-    "Audio",
-    "Decks",
-    "Mixer",
-    "Appearance",
-    "Library",
-    "Sources",
-    "Controllers",
-    "Instruments & plugins",
-    "Help & Privacy",
+    tr_static!("Audio"),
+    tr_static!("Decks"),
+    tr_static!("Mixer"),
+    tr_static!("Appearance"),
+    tr_static!("Library"),
+    tr_static!("Sources"),
+    tr_static!("Controllers"),
+    tr_static!("Instruments & plugins"),
+    tr_static!("Help & Privacy"),
 ];
 /// The group heading above a page in the sidebar ("" for none; " " for a
 /// gap with no name).
-const PAGE_GROUPS: [&str; 9] = ["Play", "", "", "", "Music", "", "Gear", "", " "];
+const PAGE_GROUPS: [&str; 9] = [
+    tr_static!("Play"),
+    "",
+    "",
+    "",
+    tr_static!("Music"),
+    "",
+    tr_static!("Gear"),
+    "",
+    " ",
+];
 /// Library › General: the library's folders and its stages.
 pub const STAGES_TAB: usize = 0;
 /// Audio › Broadcast.
@@ -177,15 +198,15 @@ fn page_tabs(page: i32) -> Vec<(&'static str, Vec<(i32, usize)>)> {
     let tabs: Vec<(&str, Vec<(i32, usize)>)> = match page {
         GENERAL_PAGE => vec![("", vec![(PRIVACY, 0)])],
         DECKS_PAGE => vec![
-            ("Playing", vec![(DECKS, 0)]),
-            ("Tempo and key", vec![(DECKS, 1)]),
-            ("Smart Cues", vec![(DECKS, 3)]),
+            (tr_static!("Playing"), vec![(DECKS, 0)]),
+            (tr_static!("Tempo and key"), vec![(DECKS, 1)]),
+            (tr_static!("Smart Cues"), vec![(DECKS, 3)]),
         ],
         MIXER_PAGE => vec![("", vec![(MIXER, 0)])],
         // The decks' header joins the decks' looks.
         APPEARANCE_PAGE => [
-            ("Theme", vec![(LAYOUTS, THEME_TAB)]),
-            ("Skins", vec![(LAYOUTS, SKINS_TAB)]),
+            (tr_static!("Theme"), vec![(LAYOUTS, THEME_TAB)]),
+            (tr_static!("Skins"), vec![(LAYOUTS, SKINS_TAB)]),
         ]
         .into_iter()
         .chain(APPEARANCE_TABS.iter().enumerate().map(|(t, &name)| {
@@ -197,25 +218,28 @@ fn page_tabs(page: i32) -> Vec<(&'static str, Vec<(i32, usize)>)> {
         }))
         .collect(),
         LIBRARY_PAGE => vec![
-            ("General", vec![(LIBRARY, 0), (LIBRARY, 1)]),
-            ("Analysis", vec![(ANALYSIS, 0)]),
-            ("Tags", vec![(LIBRARY, 2)]),
-            ("Import", vec![(LIBRARY, IMPORT_TAB)]),
-            ("Health", vec![(LIBRARY, HEALTH_TAB)]),
-            ("Storage", vec![(LIBRARY, STORAGE_TAB)]),
+            (tr_static!("General"), vec![(LIBRARY, 0), (LIBRARY, 1)]),
+            (tr_static!("Analysis"), vec![(ANALYSIS, 0)]),
+            (tr_static!("Tags"), vec![(LIBRARY, 2)]),
+            (tr_static!("Import"), vec![(LIBRARY, IMPORT_TAB)]),
+            (tr_static!("Health"), vec![(LIBRARY, HEALTH_TAB)]),
+            (tr_static!("Storage"), vec![(LIBRARY, STORAGE_TAB)]),
         ],
         SOURCES_PAGE => vec![("", vec![(SOURCES, 0), (PLAYER, 0)])],
         AUDIO_PAGE => vec![
-            ("Devices", vec![(AUDIO, 0)]),
-            ("Recording", vec![(AUDIO, 1)]),
-            ("Room EQ", vec![(AUDIO, 2)]),
-            ("Broadcast", vec![(BROADCAST, 0), (BROADCAST, 1)]),
-            ("Vinyl", vec![(VINYL, 0)]),
+            (tr_static!("Devices"), vec![(AUDIO, 0)]),
+            (tr_static!("Recording"), vec![(AUDIO, 1)]),
+            (tr_static!("Room EQ"), vec![(AUDIO, 2)]),
+            (
+                tr_static!("Broadcast"),
+                vec![(BROADCAST, 0), (BROADCAST, 1)],
+            ),
+            (tr_static!("Vinyl"), vec![(VINYL, 0)]),
         ],
         CONTROLLERS_PAGE => vec![
-            ("Controllers", vec![(CONTROLLERS, 0)]),
-            ("Keyboard", vec![(KEYBOARD, 0), (MEDIA_KEYS, 0)]),
-            ("MIDI clock", vec![(CONTROLLERS, 1)]),
+            (tr_static!("Controllers"), vec![(CONTROLLERS, 0)]),
+            (tr_static!("Keyboard"), vec![(KEYBOARD, 0), (MEDIA_KEYS, 0)]),
+            (tr_static!("MIDI clock"), vec![(CONTROLLERS, 1)]),
             ("OSC", vec![(CONTROLLERS, 2)]),
         ],
         // Setup (formats, folders, scan), plugin instruments, plugin
@@ -224,7 +248,7 @@ fn page_tabs(page: i32) -> Vec<(&'static str, Vec<(i32, usize)>)> {
             (PLUGIN_TABS[FOLDERS_TAB], vec![(AUDIO_PLUGINS, FOLDERS_TAB)]),
             (PLUGIN_TABS[1], vec![(AUDIO_PLUGINS, 1)]),
             (PLUGIN_TABS[0], vec![(AUDIO_PLUGINS, 0)]),
-            ("Hardware", vec![(INSTRUMENTS, 0)]),
+            (tr_static!("Hardware"), vec![(INSTRUMENTS, 0)]),
         ],
         _ => Vec::new(),
     };
@@ -249,6 +273,26 @@ fn page_of(part: i32) -> i32 {
                 .any(|(_, parts)| parts.iter().any(|&(q, _)| q == part))
         })
         .unwrap_or(GENERAL_PAGE)
+}
+
+/// The sidebar's page names and group headings, in the language shown.
+fn show_page_names(g: &Preferences) {
+    g.set_pages(strings(&shown(&page_names())));
+    g.set_groups(strings(&shown(&PAGE_GROUPS)));
+}
+
+/// Names from a table, translated; "" and " " (no name) stay.
+fn shown(names: &[&str]) -> Vec<String> {
+    names
+        .iter()
+        .map(|n| {
+            if n.trim().is_empty() {
+                n.to_string()
+            } else {
+                opendj_i18n::translate(n)
+            }
+        })
+        .collect()
 }
 
 /// The page list as shown: a page this build doesn't have keeps its place,
@@ -591,23 +635,25 @@ pub fn remember_levels(registry: Arc<ControlRegistry>) -> slint::Timer {
 const AUTO_RESETS: [(&str, &str, &str); 4] = [
     (
         "auto_reset_fx",
-        "Effects",
-        "The deck's effects switch off. Their beats and dry/wet stay as you set them.",
+        tr_static!("Effects"),
+        tr_static!("The deck's effects switch off. Their beats and dry/wet stay as you set them."),
     ),
     (
         "auto_reset_eq",
-        "EQ and filter",
-        "EQ, kills, filter and sculpt go back to the middle.",
+        tr_static!("EQ and filter"),
+        tr_static!("EQ, kills, filter and sculpt go back to the middle."),
     ),
     (
         "auto_reset_gain",
-        "Gain",
-        "The gain knob goes back to 0 dB; auto gain still levels each track.",
+        tr_static!("Gain"),
+        tr_static!("The gain knob goes back to 0 dB; auto gain still levels each track."),
     ),
     (
         "auto_reset_tempo",
-        "Tempo",
-        "The tempo fader goes back to 0%. A synced deck still takes the tempo it follows.",
+        tr_static!("Tempo"),
+        tr_static!(
+            "The tempo fader goes back to 0%. A synced deck still takes the tempo it follows."
+        ),
     ),
 ];
 
@@ -921,8 +967,7 @@ impl Prefs {
             .map(|p| p.source().is_some_and(|s| s.plays()))
             .collect();
         let g = app.global::<Preferences>();
-        g.set_pages(strings(&page_names()));
-        g.set_groups(strings(&PAGE_GROUPS));
+        show_page_names(&g);
         g.set_audio_page(AUDIO_PAGE);
         g.set_plugins_page(PLUGINS_PAGE);
         g.set_broadcast_page(AUDIO_PAGE);
@@ -1359,15 +1404,17 @@ fn patch_rows(model: &ModelRc<PrefItem>, items: &[PrefItem]) -> bool {
 /// follows the choice.
 fn mixer_mode_item() -> PrefItem {
     PrefItem {
-        choices: strings(&["Internal", "External"]),
+        choices: strings(&[tr!("Internal"), tr!("External")]),
         chosen: i32::from(settings::flag("external_mixer", false)),
         ..item(
             "external_mixer",
             SEGMENTED,
-            "Mixer",
-            "External: a hardware mixer (DJM, Xone, Rane) does the EQ, faders, \
+            &tr!("Mixer"),
+            &tr!(
+                "External: a hardware mixer (DJM, Xone, Rane) does the EQ, faders, \
              crossfader and headphone cue. Each deck plays on its own output at full \
-             level, and openDJ's mixer, Automix and limiter are off.",
+             level, and openDJ's mixer, Automix and limiter are off."
+            ),
         )
     }
 }
@@ -1383,11 +1430,13 @@ fn deck_output_items() -> Vec<PrefItem> {
             "",
             NOTE,
             "",
-            if tapped {
-                "Wire each deck's channels to a mixer channel. A sampler without its own \
+            &if tapped {
+                tr!(
+                    "Wire each deck's channels to a mixer channel. A sampler without its own \
                  output plays on Deck 1's."
+                )
             } else {
-                "Pick a device for each deck and wire its channels to a mixer channel."
+                tr!("Pick a device for each deck and wire its channels to a mixer channel.")
             },
         )];
     }
@@ -1396,15 +1445,17 @@ fn deck_output_items() -> Vec<PrefItem> {
         return items;
     }
     items.push(PrefItem {
-        choices: strings(&["Clean", "Pre-fader", "Post-fader"]),
+        choices: strings(&[tr!("Clean"), tr!("Pre-fader"), tr!("Post-fader")]),
         chosen: settings::number("deck_tap", 1.0) as i32,
         ..item(
             "deck_tap",
             SEGMENTED,
-            "Deck outputs",
-            "Clean: before EQ, filter and deck FX, for your own effects in a DAW. \
+            &tr!("Deck outputs"),
+            &tr!(
+                "Clean: before EQ, filter and deck FX, for your own effects in a DAW. \
              Pre-fader: after them, before the channel fader and crossfader. \
-             Post-fader: what each deck adds to the master mix; together they add up to it.",
+             Post-fader: what each deck adds to the master mix; together they add up to it."
+            ),
         )
     });
     if deck_outputs_split(&setup) {
@@ -1412,9 +1463,11 @@ fn deck_output_items() -> Vec<PrefItem> {
             "",
             NOTE,
             "",
-            "Some deck outputs are on another device than the master, so they can drift \
+            &tr!(
+                "Some deck outputs are on another device than the master, so they can drift \
              apart by a few samples. Put them all on one device (or a macOS aggregate \
-             device) to record them in step.",
+             device) to record them in step."
+            ),
         ));
     }
     items
@@ -1479,9 +1532,11 @@ fn record_source_item() -> PrefItem {
         ..item(
             "record_source",
             MENU,
-            "Recording input",
-            "What recordings and broadcasts take: the master mix, or one Mixer channel as it \
-             comes in. With an external mixer, pick the channel its record out comes in on.",
+            &tr!("Recording input"),
+            &tr!(
+                "What recordings and broadcasts take: the master mix, or one Mixer channel as it \
+             comes in. With an external mixer, pick the channel its record out comes in on."
+            ),
         )
     }
 }
@@ -1564,10 +1619,12 @@ fn osc_items() -> Vec<PrefItem> {
     let on = settings::flag(osc::ENABLED, false);
     let mut items = vec![switch(
         osc::ENABLED,
-        "OSC",
-        "Lets TouchOSC, Open Stage Control, Resolume, TouchDesigner, QLab and other \
+        &tr!("OSC"),
+        &tr!(
+            "Lets TouchOSC, Open Stage Control, Resolume, TouchDesigner, QLab and other \
              Open Sound Control apps press any button and move any fader, and follow \
-             what changes. /channel1/play 1 plays deck 1. See the user guide for every address.",
+             what changes. /channel1/play 1 plays deck 1. See the user guide for every address."
+        ),
         on,
     )];
     if !on {
@@ -1582,8 +1639,8 @@ fn osc_items() -> Vec<PrefItem> {
         ..item(
             osc::PORT,
             TEXT,
-            "Port",
-            "The UDP port openDJ listens on. 9000 at first.",
+            &tr!("Port"),
+            &tr!("The UDP port openDJ listens on. 9000 at first."),
         )
     });
     let (_, bad) = osc::targets();
@@ -1592,7 +1649,7 @@ fn osc_items() -> Vec<PrefItem> {
         ..item(
             osc::TARGETS,
             TEXT,
-            "Send to",
+            &tr!("Send to"),
             &if bad.is_empty() {
                 "Apps to send changes and events (beats, phrases, tracks, hot cues) to, as address:port, separated by commas, \
                  for example 192.168.1.20:8000. An app that sends from the same computer gets \
@@ -1605,15 +1662,17 @@ fn osc_items() -> Vec<PrefItem> {
     });
     items.push(switch(
         osc::LOCAL_ONLY,
-        "Only this computer",
-        "Off, tablets and other computers on your network can control openDJ too.",
+        &tr!("Only this computer"),
+        &tr!("Off, tablets and other computers on your network can control openDJ too."),
         settings::flag(osc::LOCAL_ONLY, true),
     ));
     items.push(switch(
         osc::SEND_ONLY,
-        "Send only",
-        "Ignores incoming controls, so other apps can follow openDJ but not change it. \
-         /subscribe still works.",
+        &tr!("Send only"),
+        &tr!(
+            "Ignores incoming controls, so other apps can follow openDJ but not change it. \
+         /subscribe still works."
+        ),
         settings::flag(osc::SEND_ONLY, false),
     ));
     items
@@ -1723,8 +1782,8 @@ fn theirs_row(id: &str, title: &str, theirs_win: bool) -> PrefItem {
         ..item(
             id,
             SEGMENTED,
-            "When tags differ",
-            "Whose titles, ratings and colors a track keeps.",
+            &tr!("When tags differ"),
+            &tr!("Whose titles, ratings and colors a track keeps."),
         )
     }
 }
@@ -1747,8 +1806,8 @@ fn wizard_rows(importer: &dyn LibraryImport, w: &WizardState) -> Vec<PrefItem> {
         0 => vec![
             PrefItem {
                 value: show(w.database.clone(), "Not found").into(),
-                action: "Choose…".into(),
-                ..item("import_wizard_db", PATH, &format!("{title} database"), "")
+                action: tr!("Choose…").into(),
+                ..item("import_wizard_db", PATH, &tr!("{} database", title), "")
             },
             item("", NOTE, "", &w.preview),
         ],
@@ -1758,7 +1817,7 @@ fn wizard_rows(importer: &dyn LibraryImport, w: &WizardState) -> Vec<PrefItem> {
                 "",
                 NOTE,
                 "",
-                &format!("{title} has no lists to bring in, only tracks."),
+                &tr!("{} has no lists to bring in, only tracks.", title),
             )],
             None => importer
                 .list_groups()
@@ -1779,10 +1838,11 @@ fn wizard_rows(importer: &dyn LibraryImport, w: &WizardState) -> Vec<PrefItem> {
                 "",
                 NOTE,
                 "",
-                &format!(
+                &tr!(
                     "Grids and cues you edit in openDJ stay either way. Import brings it in \
-                     now. openDJ checks {title}'s files each time it starts and brings in \
-                     what changed; you can change these choices in Settings › Library."
+                     now. openDJ checks {}'s files each time it starts and brings in \
+                     what changed; you can change these choices in Settings › Library.",
+                    title
                 ),
             ),
         ],

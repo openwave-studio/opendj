@@ -2,6 +2,7 @@
 //! as the DJ sets them from the header (right-click to pick, drag an edge
 //! to resize, drag a heading to move it). Kept in settings as `columns`.
 
+use opendj_i18n::tr;
 use std::cell::RefCell;
 use std::cmp::Ordering;
 use std::rc::Rc;
@@ -113,20 +114,20 @@ pub fn all(names: &FieldNames) -> Vec<Def> {
         kind,
     };
     let mut out = vec![
-        d(COLOR, "Color", 30.0, false, COLOR_DOT),
-        d(RATING_ID, "Rating", 64.0, false, RATING),
-        d(TITLE_ID, "Title", 0.0, false, TITLE),
-        d(ARTIST, "Artist", 170.0, false, TEXT),
-        d(ALBUM, "Album", 150.0, false, TEXT),
-        d(REMIX, "Remix", 120.0, false, TEXT),
-        d(LENGTH, "Length", 60.0, true, TEXT),
-        d(BPM, "Bpm", 56.0, true, TEXT),
-        d(KEY_ID, "Key", 56.0, false, KEY),
-        d(GENRE, "Genre", 110.0, false, DIM),
-        d(GROUPING, "Grouping", 90.0, false, TEXT),
-        d(WAVE, "Waveform", 120.0, false, WAVEFORM),
-        d(ENERGY, "Energy", 56.0, true, TEXT),
-        d(SET_STAGE, "Set Stage", 76.0, false, TEXT),
+        d(COLOR, &tr!("Color"), 30.0, false, COLOR_DOT),
+        d(RATING_ID, &tr!("Rating"), 64.0, false, RATING),
+        d(TITLE_ID, &tr!("Title"), 0.0, false, TITLE),
+        d(ARTIST, &tr!("Artist"), 170.0, false, TEXT),
+        d(ALBUM, &tr!("Album"), 150.0, false, TEXT),
+        d(REMIX, &tr!("Remix"), 120.0, false, TEXT),
+        d(LENGTH, &tr!("Length"), 60.0, true, TEXT),
+        d(BPM, &tr!("Bpm"), 56.0, true, TEXT),
+        d(KEY_ID, &tr!("Key"), 56.0, false, KEY),
+        d(GENRE, &tr!("Genre"), 110.0, false, DIM),
+        d(GROUPING, &tr!("Grouping"), 90.0, false, TEXT),
+        d(WAVE, &tr!("Waveform"), 120.0, false, WAVEFORM),
+        d(ENERGY, &tr!("Energy"), 56.0, true, TEXT),
+        d(SET_STAGE, &tr!("Set Stage"), 76.0, false, TEXT),
     ];
     for (i, group) in names.tags.iter().enumerate() {
         out.push(d(TAGS + i as i32, &group.name, 140.0, false, TAG_WORDS));

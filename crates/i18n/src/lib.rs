@@ -275,6 +275,16 @@ macro_rules! tr {
     };
 }
 
+/// Marks a line for translators where it can't be translated yet: in a
+/// `const` or a `static` table. It is the English as written; hand it to
+/// [`translate`] where it is shown.
+#[macro_export]
+macro_rules! tr_static {
+    ($english:literal) => {
+        $english
+    };
+}
+
 /// As [`tr!`], with a context first: `tr_in!("menu", "Load")`.
 #[macro_export]
 macro_rules! tr_in {

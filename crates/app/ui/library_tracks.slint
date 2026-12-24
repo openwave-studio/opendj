@@ -772,7 +772,7 @@ export component TrackList inherits Rectangle {
                                 border-radius: Theme.corner(4px);
                                 background: cta.has-hover ? Theme.n-38373d : transparent;
                                 Text { x: 10px; width: 18px; text: i < ColumnUi.all-shown.length && ColumnUi.all-shown[i] ? "✓" : ""; color: Theme.lilac-text; font-size: 13px; vertical-alignment: center; }
-                                Text { x: 30px; width: parent.width - 36px; text: name; color: name == "Title" ? Theme.text-dim : Theme.text; font-size: 13px; vertical-alignment: center; overflow: elide; }
+                                Text { x: 30px; width: parent.width - 36px; text: name; color: name == @tr("Title") ? Theme.text-dim : Theme.text; font-size: 13px; vertical-alignment: center; overflow: elide; }
                                 cta := TouchArea { enabled: here; clicked => { ColumnUi.toggle(i); } }
                             }
                         }

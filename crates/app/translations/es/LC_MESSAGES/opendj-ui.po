@@ -28,6 +28,7 @@ msgid "Reset"
 msgstr "Restablecer"
 
 #: crates/app/ui/checklist.slint
+#: crates/app/src/browser/side_tabs.rs
 msgid "Checklist"
 msgstr "Lista de control"
 
@@ -291,6 +292,7 @@ msgid "Controller"
 msgstr "Controlador"
 
 #: crates/app/ui/controller_editor.slint
+#: crates/app/src/prefs/controllers.rs
 msgid "Mapping"
 msgstr "Mapeo"
 
@@ -331,6 +333,7 @@ msgid "Lights"
 msgstr "Luces"
 
 #: crates/app/ui/controller_editor.slint
+#: crates/app/src/prefs/library.rs
 msgid "Options"
 msgstr "Opciones"
 
@@ -390,6 +393,8 @@ msgid "Steps in beats; 4 is a bar."
 msgstr "Pasos en beats; 4 es un compás."
 
 #: crates/app/ui/deck.slint
+#: crates/app/src/prefs/pages.rs
+#: crates/app/src/prefs.rs
 msgid "Smart Cues"
 msgstr "Smart Cues"
 
@@ -427,6 +432,7 @@ msgid "Reset favorites"
 msgstr "Restablecer favoritos"
 
 #: crates/app/ui/deck_fx.slint
+#: crates/app/src/prefs/plugins.rs
 msgid "Plugins"
 msgstr "Plugins"
 
@@ -480,6 +486,7 @@ msgstr "Cada pista sin bloquear, en el próximo compás"
 #: crates/app/ui/library_side.slint
 #: crates/app/ui/library_tracks.slint
 #: crates/app/ui/main_bars.slint
+#: crates/app/src/app_menu.rs
 msgid "Undo"
 msgstr "Deshacer"
 
@@ -541,6 +548,7 @@ msgstr ""
 "tarde, para un shuffle."
 
 #: crates/app/ui/deck_groove.slint
+#: crates/app/src/prefs/instruments.rs
 msgid "Sound"
 msgstr "Sonido"
 
@@ -593,6 +601,7 @@ msgstr "Groove"
 
 #: crates/app/ui/deck_groove.slint
 #: crates/app/ui/library_health.slint
+#: crates/app/src/browser/columns.rs
 msgid "Genre"
 msgstr "Género"
 
@@ -817,6 +826,8 @@ msgstr "Líneas de cuadrícula"
 #: crates/app/ui/library_menus.slint
 #: crates/app/ui/main_bars.slint
 #: crates/app/ui/sources.slint
+#: crates/app/src/prefs/audio.rs
+#: crates/app/src/prefs/pages.rs
 msgid "Auto"
 msgstr "Auto"
 
@@ -1060,6 +1071,7 @@ msgstr "Trim"
 #: crates/app/ui/deck_tempo.slint
 #: crates/app/ui/grid_editor.slint
 #: crates/app/ui/library_menus.slint
+#: crates/app/src/prefs/pages.rs
 msgid "Fixed"
 msgstr "Fijo"
 
@@ -1067,10 +1079,12 @@ msgstr "Fijo"
 #: crates/app/ui/deck_tempo.slint
 #: crates/app/ui/grid_editor.slint
 #: crates/app/ui/library_menus.slint
+#: crates/app/src/prefs/pages.rs
 msgid "Flexible"
 msgstr "Flexible"
 
 #: crates/app/ui/deck_jog.slint
+#: crates/app/src/prefs.rs
 msgid "Vinyl"
 msgstr "Vinyl"
 
@@ -1079,6 +1093,7 @@ msgid "Turn Slip off"
 msgstr "Desactiva Slip"
 
 #: crates/app/ui/deck_looper.slint
+#: crates/app/src/prefs.rs
 msgid "Recording"
 msgstr "Grabando"
 
@@ -1089,6 +1104,7 @@ msgstr "Silenciado"
 #: crates/app/ui/deck_looper.slint
 #: crates/app/ui/library_side.slint
 #: crates/app/ui/lyrics.slint
+#: crates/app/src/prefs.rs
 msgid "Playing"
 msgstr "Reproduciendo"
 
@@ -1226,6 +1242,7 @@ msgid "Beat loop"
 msgstr "Beat loop"
 
 #: crates/app/ui/deck_pads.slint
+#: crates/app/src/prefs.rs
 msgid "Keyboard"
 msgstr "Teclado"
 
@@ -1263,6 +1280,7 @@ msgid "Bank {}"
 msgstr "Banco {}"
 
 #: crates/app/ui/deck_pads.slint
+#: crates/app/src/browser/side_tabs.rs
 msgid "Match"
 msgstr "Igualar"
 
@@ -1281,6 +1299,7 @@ msgstr "Quantize, igualar"
 #: crates/app/ui/deck_pads.slint
 #: crates/app/ui/fourdeck.slint
 #: crates/app/ui/session.slint
+#: crates/app/src/prefs/pages.rs
 msgid "Quantize"
 msgstr "Quantize"
 
@@ -1423,6 +1442,7 @@ msgstr "› Preset siguiente"
 
 #: crates/app/ui/deck_strips.slint
 #: crates/app/ui/mixer.slint
+#: crates/app/src/prefs/vinyl.rs
 msgid "Input"
 msgstr "Entrada"
 
@@ -1443,6 +1463,7 @@ msgstr "Plugin"
 #: crates/app/ui/library_menus.slint
 #: crates/app/ui/library_tree.slint
 #: crates/app/ui/remix.slint
+#: crates/app/src/browser/columns.rs
 msgid "Color"
 msgstr "Color"
 
@@ -1452,6 +1473,7 @@ msgstr "Color predeterminado"
 
 #: crates/app/ui/deck_strips.slint
 #: crates/app/ui/session.slint
+#: crates/app/src/prefs/tags.rs
 msgid "Delete"
 msgstr "Eliminar"
 
@@ -1528,6 +1550,7 @@ msgid "None found"
 msgstr "No se encontró ninguno"
 
 #: crates/app/ui/deck_titles.slint
+#: crates/app/src/prefs/instruments.rs
 msgid "Channel"
 msgstr "Canal"
 
@@ -1540,6 +1563,7 @@ msgid "Pick its interface"
 msgstr "Elige su interfaz"
 
 #: crates/app/ui/deck_titles.slint
+#: crates/app/src/prefs/instruments.rs
 msgid "Audio in"
 msgstr "Entrada de audio"
 
@@ -1553,6 +1577,7 @@ msgid "LIMIT"
 msgstr "LÍMITE"
 
 #: crates/app/ui/deck_titles.slint
+#: crates/app/src/prefs/instruments.rs
 msgid "Latency"
 msgstr "Latencia"
 
@@ -1689,6 +1714,8 @@ msgstr "Guardar Smart Playlist"
 #: crates/app/ui/filters.slint
 #: crates/app/ui/instruments.slint
 #: crates/app/ui/sampler.slint
+#: crates/app/src/prefs/instruments.rs
+#: crates/app/src/prefs/keyboard.rs
 msgid "Name"
 msgstr "Nombre"
 
@@ -1826,6 +1853,7 @@ msgstr "Mostrar {} más"
 #: crates/app/ui/filters.slint
 #: crates/app/ui/mapcolumn.slint
 #: crates/app/ui/player.slint
+#: crates/app/src/prefs/plugins.rs
 msgid "Nothing matches."
 msgstr "Nada coincide."
 
@@ -1859,6 +1887,7 @@ msgstr "Reglas que las fichas no pueden mostrar, como texto de búsqueda."
 #: crates/app/ui/library_side_tabs.slint
 #: crates/app/ui/remote.slint
 #: crates/app/ui/sources.slint
+#: crates/app/src/prefs/tags.rs
 msgid "Remove"
 msgstr "Quitar"
 
@@ -1868,6 +1897,7 @@ msgstr "Quitar"
 #: crates/app/ui/mapcolumn.slint
 #: crates/app/ui/skins.slint
 #: crates/app/ui/tasks.slint
+#: crates/app/src/prefs/broadcasting.rs
 msgid "Done"
 msgstr "Listo"
 
@@ -2019,6 +2049,7 @@ msgid "Bar 1 at play line"
 msgstr "Compás 1 en la línea de reproducción"
 
 #: crates/app/ui/grid_editor.slint
+#: crates/app/src/prefs/keyboard.rs
 msgid "Set"
 msgstr "Fijar"
 
@@ -2040,6 +2071,9 @@ msgstr "Agregar anclaje de tempo"
 
 #: crates/app/ui/grid_editor.slint
 #: crates/app/ui/library_side_tabs.slint
+#: crates/app/src/prefs/broadcasting.rs
+#: crates/app/src/prefs/instruments.rs
+#: crates/app/src/prefs/tags.rs
 msgid "Add"
 msgstr "Agregar"
 
@@ -2157,6 +2191,7 @@ msgstr "Seleccionada"
 #: crates/app/ui/info.slint
 #: crates/app/ui/library_health.slint
 #: crates/app/ui/lyrics.slint
+#: crates/app/src/prefs/privacy.rs
 msgid "Show"
 msgstr "Mostrar"
 
@@ -2171,6 +2206,7 @@ msgid "Track"
 msgstr "Pista"
 
 #: crates/app/ui/info.slint
+#: crates/app/src/app_menu.rs
 msgid "File"
 msgstr "Archivo"
 
@@ -2211,6 +2247,7 @@ msgid "Recent"
 msgstr "Recientes"
 
 #: crates/app/ui/instruments.slint
+#: crates/app/src/prefs.rs
 msgid "Instruments"
 msgstr "Instrumentos"
 
@@ -2252,6 +2289,7 @@ msgstr "Pantalla completa"
 #: crates/app/ui/library_rail.slint
 #: crates/app/ui/library_tree.slint
 #: crates/app/ui/skins.slint
+#: crates/app/src/prefs.rs
 msgid "Library"
 msgstr "Biblioteca"
 
@@ -2398,6 +2436,8 @@ msgstr "QUEDA"
 
 #: crates/app/ui/library_health.slint
 #: crates/app/ui/preferences.slint
+#: crates/app/src/browser/side_tabs.rs
+#: crates/app/src/prefs.rs
 msgid "Tags"
 msgstr "Etiquetas"
 
@@ -2447,6 +2487,8 @@ msgstr "Combinar"
 
 #: crates/app/ui/library_health.slint
 #: crates/app/ui/library_tree.slint
+#: crates/app/src/browser/side_tabs.rs
+#: crates/app/src/prefs/library.rs
 msgid "Lists"
 msgstr "Listas"
 
@@ -2499,12 +2541,16 @@ msgstr "Ignorar"
 
 #: crates/app/ui/library_health.slint
 #: crates/app/ui/library_menus.slint
+#: crates/app/src/app_menu.rs
+#: crates/app/src/prefs/broadcasting.rs
 msgid "Edit"
 msgstr "Editar"
 
 #: crates/app/ui/library_health.slint
 #: crates/app/ui/library_tracks.slint
 #: crates/app/ui/remix.slint
+#: crates/app/src/prefs/pages.rs
+#: crates/app/src/prefs.rs
 msgid "Play"
 msgstr "Reproducir"
 
@@ -2561,11 +2607,13 @@ msgstr "Todos los nombres"
 #: crates/app/ui/library_health.slint
 #: crates/app/ui/preferences.slint
 #: crates/app/ui/sources.slint
+#: crates/app/src/browser/columns.rs
 msgid "Artist"
 msgstr "Artista"
 
 #: crates/app/ui/library_health.slint
 #: crates/app/ui/sources.slint
+#: crates/app/src/browser/columns.rs
 msgid "Album"
 msgstr "Álbum"
 
@@ -2574,10 +2622,12 @@ msgid "Comment"
 msgstr "Comentario"
 
 #: crates/app/ui/library_health.slint
+#: crates/app/src/browser/columns.rs
 msgid "Grouping"
 msgstr "Agrupación"
 
 #: crates/app/ui/library_health.slint
+#: crates/app/src/app_menu.rs
 msgid "Find"
 msgstr "Buscar"
 
@@ -2676,6 +2726,7 @@ msgid "Search Again"
 msgstr "Buscar de nuevo"
 
 #: crates/app/ui/library_health.slint
+#: crates/app/src/prefs/controllers.rs
 msgid "Open"
 msgstr "Abrir"
 
@@ -2862,6 +2913,7 @@ msgid "Show in playlist"
 msgstr "Mostrar en la playlist"
 
 #: crates/app/ui/library_menus.slint
+#: crates/app/src/browser/columns.rs
 msgid "Rating"
 msgstr "Valoración"
 
@@ -2977,10 +3029,12 @@ msgid "Move to Quarantine"
 msgstr "Mover a Cuarentena"
 
 #: crates/app/ui/library_rail.slint
+#: crates/app/src/prefs/sources.rs
 msgid "Built-in"
 msgstr "Integrado"
 
 #: crates/app/ui/library_rail.slint
+#: crates/app/src/prefs.rs
 msgid "External"
 msgstr "Externo"
 
@@ -3014,6 +3068,8 @@ msgid "32 bars"
 msgstr "32 compases"
 
 #: crates/app/ui/library_side.slint
+#: crates/app/src/prefs/pages.rs
+#: crates/app/src/prefs.rs
 msgid "Phrases"
 msgstr "Frases"
 
@@ -3022,6 +3078,7 @@ msgid "Intro over outro"
 msgstr "Intro sobre outro"
 
 #: crates/app/ui/library_side.slint
+#: crates/app/src/prefs/audio.rs
 msgid "Smooth"
 msgstr "Suave"
 
@@ -3048,10 +3105,12 @@ msgstr "Sugerencias"
 
 #: crates/app/ui/library_side.slint
 #: crates/app/ui/sources.slint
+#: crates/app/src/browser/columns.rs
 msgid "Length"
 msgstr "Duración"
 
 #: crates/app/ui/library_side.slint
+#: crates/app/src/prefs/pages.rs
 msgid "Style"
 msgstr "Estilo"
 
@@ -3359,6 +3418,12 @@ msgid "HEALTH"
 msgstr "SALUD"
 
 #: crates/app/ui/library_tracks.slint
+#: crates/app/ui/sources.slint
+#: crates/app/src/browser/columns.rs
+msgid "Title"
+msgstr "Título"
+
+#: crates/app/ui/library_tracks.slint
 msgid "Show Artwork"
 msgstr "Mostrar portadas"
 
@@ -3508,6 +3573,7 @@ msgid "Include subfolders"
 msgstr "Incluir subcarpetas"
 
 #: crates/app/ui/library_tree.slint
+#: crates/app/src/prefs/sources.rs
 msgid "Sign out"
 msgstr "Cerrar sesión"
 
@@ -3521,6 +3587,7 @@ msgstr "Carpeta de crates"
 
 #: crates/app/ui/library_tree.slint
 #: crates/app/ui/sources.slint
+#: crates/app/src/browser/side_tabs.rs
 msgid "Playlist"
 msgstr "Playlist"
 
@@ -3752,6 +3819,7 @@ msgid "From LRCLIB (lrclib.net). Saved as an .lrc file beside the track."
 msgstr "De LRCLIB (lrclib.net). Se guarda como archivo .lrc junto a la pista."
 
 #: crates/app/ui/lyrics.slint
+#: crates/app/src/browser/side_tabs.rs
 msgid "Lyrics"
 msgstr "Letra"
 
@@ -3760,6 +3828,7 @@ msgid "Find…"
 msgstr "Buscar…"
 
 #: crates/app/ui/lyrics.slint
+#: crates/app/src/prefs.rs
 msgid "Karaoke"
 msgstr "Karaoke"
 
@@ -3829,6 +3898,7 @@ msgstr "Cerrar Karaoke"
 
 #: crates/app/ui/lyrics.slint
 #: crates/app/ui/nowplaying.slint
+#: crates/app/src/app_menu.rs
 msgid "Karaoke Screen"
 msgstr "Pantalla de karaoke"
 
@@ -3918,6 +3988,7 @@ msgid "Skin"
 msgstr "Skin"
 
 #: crates/app/ui/main_bars.slint
+#: crates/app/src/prefs/pages.rs
 msgid "Standard"
 msgstr "Estándar"
 
@@ -4031,6 +4102,7 @@ msgid "Channels"
 msgstr "Canales"
 
 #: crates/app/ui/mixer.slint
+#: crates/app/src/prefs/audio.rs
 msgid "Sample rate"
 msgstr "Frecuencia de muestreo"
 
@@ -4247,6 +4319,9 @@ msgid "Type an action…"
 msgstr "Escribe una acción…"
 
 #: crates/app/ui/preferences.slint
+#: crates/app/src/prefs/library.rs
+#: crates/app/src/prefs/plugins.rs
+#: crates/app/src/prefs.rs
 msgid "Choose…"
 msgstr "Elegir…"
 
@@ -4259,6 +4334,7 @@ msgid "Manage"
 msgstr "Administrar"
 
 #: crates/app/ui/preferences.slint
+#: crates/app/src/prefs/keyboard.rs
 msgid "Actions"
 msgstr "Acciones"
 
@@ -4380,6 +4456,7 @@ msgid "Quit openDJ?"
 msgstr "¿Salir de openDJ?"
 
 #: crates/app/ui/quit.slint
+#: crates/app/src/app_menu.rs
 msgid "Quit"
 msgstr "Salir"
 
@@ -4482,6 +4559,7 @@ msgstr "Importar…"
 
 #: crates/app/ui/sampler.slint
 #: crates/app/ui/usb_export.slint
+#: crates/app/src/app_menu.rs
 msgid "Export"
 msgstr "Exportar"
 
@@ -4631,6 +4709,7 @@ msgid "Opening the Live set…"
 msgstr "Abriendo el Live set…"
 
 #: crates/app/ui/session.slint
+#: crates/app/src/app_menu.rs
 msgid "New Session"
 msgstr "Nueva Session"
 
@@ -4735,6 +4814,7 @@ msgid "Contrast"
 msgstr "Contraste"
 
 #: crates/app/ui/skins.slint
+#: crates/app/src/prefs/pages.rs
 msgid "Tint"
 msgstr "Tinte"
 
@@ -4768,6 +4848,7 @@ msgid "Where"
 msgstr "Dónde"
 
 #: crates/app/ui/skins.slint
+#: crates/app/src/prefs.rs
 msgid "Decks"
 msgstr "Decks"
 
@@ -4790,6 +4871,7 @@ msgstr "Mosaico"
 
 #: crates/app/ui/skins.slint
 #: crates/app/ui/wave_height.slint
+#: crates/app/src/prefs/pages.rs
 msgid "Center"
 msgstr "Centrar"
 
@@ -5074,18 +5156,18 @@ msgid "Cancel all"
 msgstr "Cancelar todo"
 
 #: crates/app/ui/sources.slint
-msgid "Title"
-msgstr "Título"
-
-#: crates/app/ui/sources.slint
+#: crates/app/src/prefs/broadcasting.rs
+#: crates/app/src/prefs/pages.rs
 msgid "Format"
 msgstr "Formato"
 
 #: crates/app/ui/sources.slint
+#: crates/app/src/prefs/pages.rs
 msgid "Quality"
 msgstr "Calidad"
 
 #: crates/app/ui/sources.slint
+#: crates/app/src/prefs/pages.rs
 msgid "Size"
 msgstr "Tamaño"
 
@@ -5264,6 +5346,7 @@ msgid "Broadcast (EBU R128)"
 msgstr "Radiodifusión (EBU R128)"
 
 #: crates/app/ui/toppanels.slint
+#: crates/app/src/prefs/pages.rs
 msgid "Loudness"
 msgstr "Sonoridad"
 
@@ -5280,6 +5363,7 @@ msgid "None plugged in"
 msgstr "Ninguno conectado"
 
 #: crates/app/ui/toppanels.slint
+#: crates/app/src/app_menu.rs
 msgid "MIDI Map"
 msgstr "Mapa MIDI"
 
@@ -5288,10 +5372,13 @@ msgid "Cue / Mix"
 msgstr "Cue / Mix"
 
 #: crates/app/ui/toppanels.slint
+#: crates/app/src/prefs/pages.rs
+#: crates/app/src/prefs.rs
 msgid "Room EQ"
 msgstr "Room EQ"
 
 #: crates/app/ui/toppanels.slint
+#: crates/app/src/prefs.rs
 msgid "Setup"
 msgstr "Configuración"
 
@@ -5316,6 +5403,7 @@ msgid "Failed"
 msgstr "Falló"
 
 #: crates/app/ui/toppanels.slint
+#: crates/app/src/prefs.rs
 msgid "Broadcast"
 msgstr "Transmisión"
 
@@ -5356,6 +5444,7 @@ msgid "Export to USB"
 msgstr "Exportar a USB"
 
 #: crates/app/ui/usb_export.slint
+#: crates/app/src/prefs/controllers.rs
 msgid "Refresh"
 msgstr "Actualizar"
 
@@ -5432,6 +5521,7 @@ msgid "3-Band"
 msgstr "3 bandas"
 
 #: crates/app/ui/wave_height.slint
+#: crates/app/src/prefs/instruments.rs
 msgid "Mono"
 msgstr "Mono"
 
@@ -5456,6 +5546,7 @@ msgid "Lilac-Cyan"
 msgstr "Lila-Cian"
 
 #: crates/app/ui/wave_height.slint
+#: crates/app/src/prefs/pages.rs
 msgid "Accent"
 msgstr "Acento"
 
@@ -5480,6 +5571,7 @@ msgid "NEEDLE"
 msgstr "AGUJA"
 
 #: crates/app/ui/wave_height.slint
+#: crates/app/src/prefs/pages.rs
 msgid "Left"
 msgstr "Izquierda"
 
@@ -5551,6 +5643,230 @@ msgstr "Mostrar editor"
 msgid "Zoom {}"
 msgstr "Zoom {}"
 
+#: crates/app/src/app_menu.rs
+msgid "Enter Full Screen"
+msgstr "Pantalla completa"
+
+#: crates/app/src/app_menu.rs
+msgid "Exit Full Screen"
+msgstr "Salir de pantalla completa"
+
+#: crates/app/src/app_menu.rs
+msgid "Open Session or Live Set…"
+msgstr "Abrir Session o Live Set…"
+
+#: crates/app/src/app_menu.rs
+msgid "Save Session"
+msgstr "Guardar Session"
+
+#: crates/app/src/app_menu.rs
+msgid "Save Session As…"
+msgstr "Guardar Session como…"
+
+#: crates/app/src/app_menu.rs
+msgid "Record Mix"
+msgstr "Grabar mezcla"
+
+#: crates/app/src/app_menu.rs
+msgid "Remote…"
+msgstr "Remoto…"
+
+#: crates/app/src/app_menu.rs
+msgid "M3U8…"
+msgstr "M3U8…"
+
+#: crates/app/src/app_menu.rs
+msgid "USB…"
+msgstr "USB…"
+
+#: crates/app/src/app_menu.rs
+msgid "Spotify Playlist"
+msgstr "Playlist de Spotify"
+
+#: crates/app/src/app_menu.rs
+msgid "rekordbox XML…"
+msgstr "XML de rekordbox…"
+
+#: crates/app/src/app_menu.rs
+msgid "Stem Files…"
+msgstr "Archivos de stems…"
+
+#: crates/app/src/app_menu.rs
+msgid "Mixcloud…"
+msgstr "Mixcloud…"
+
+#: crates/app/src/app_menu.rs
+msgid "YouTube Chapters…"
+msgstr "Capítulos de YouTube…"
+
+#: crates/app/src/app_menu.rs
+msgid "View"
+msgstr "Ver"
+
+#: crates/app/src/app_menu.rs
+msgid "Mini Player"
+msgstr "Mini reproductor"
+
+#: crates/app/src/app_menu.rs
+msgid "Zoom Waveforms In"
+msgstr "Acercar formas de onda"
+
+#: crates/app/src/app_menu.rs
+msgid "Zoom Waveforms Out"
+msgstr "Alejar formas de onda"
+
+#: crates/app/src/app_menu.rs
+msgid "Reset Waveform Zoom"
+msgstr "Restablecer zoom de formas de onda"
+
+#: crates/app/src/app_menu.rs
+msgid "Taller Waveforms"
+msgstr "Formas de onda más altas"
+
+#: crates/app/src/app_menu.rs
+msgid "Shorter Waveforms"
+msgstr "Formas de onda más bajas"
+
+#: crates/app/src/app_menu.rs
+msgid "Reset Waveform Height"
+msgstr "Restablecer altura de formas de onda"
+
+#: crates/app/src/app_menu.rs
+msgid "Waveform Look…"
+msgstr "Apariencia de formas de onda…"
+
+#: crates/app/src/app_menu.rs
+#: crates/app/src/prefs/privacy.rs
+msgid "Help"
+msgstr "Ayuda"
+
+#: crates/app/src/app_menu.rs
+msgid "Take the Tour"
+msgstr "Hacer el recorrido"
+
+#: crates/app/src/app_menu.rs
+msgid "Tour Part"
+msgstr "Parte del recorrido"
+
+#: crates/app/src/app_menu.rs
+msgid "Tutorials"
+msgstr "Tutoriales"
+
+#: crates/app/src/app_menu.rs
+msgid "User Guide"
+msgstr "Guía de usuario"
+
+#: crates/app/src/app_menu.rs
+msgid "Report a Problem…"
+msgstr "Reportar un problema…"
+
+#: crates/app/src/app_menu.rs
+msgid "Suggest a Feature…"
+msgstr "Sugerir una función…"
+
+#: crates/app/src/app_menu.rs
+msgid "Show Logs and Crash Reports"
+msgstr "Mostrar registros e informes de fallos"
+
+#: crates/app/src/app_menu.rs
+msgid "About openDJ"
+msgstr "Acerca de openDJ"
+
+#: crates/app/src/app_menu.rs
+msgid "Settings…"
+msgstr "Ajustes…"
+
+#: crates/app/src/app_menu.rs
+msgid "Check for Updates Automatically"
+msgstr "Buscar actualizaciones automáticamente"
+
+#: crates/app/src/browser/columns.rs
+msgid "Remix"
+msgstr "Remix"
+
+#: crates/app/src/browser/columns.rs
+msgid "Bpm"
+msgstr "BPM"
+
+#: crates/app/src/browser/columns.rs
+msgid "Key"
+msgstr "Tono"
+
+#: crates/app/src/browser/columns.rs
+#: crates/app/src/prefs.rs
+msgid "Waveform"
+msgstr "Onda"
+
+#: crates/app/src/browser/columns.rs
+#: crates/app/src/prefs/pages.rs
+msgid "Energy"
+msgstr "Energía"
+
+#: crates/app/src/browser/columns.rs
+msgid "Set Stage"
+msgstr "Etapa del set"
+
+#: crates/app/src/browser/side_tabs.rs
+msgid "Queue"
+msgstr "Cola"
+
+#: crates/app/src/browser/side_tabs.rs
+msgid "Info"
+msgstr "Info"
+
+#: crates/app/src/browser/side_tabs.rs
+#: crates/app/src/prefs/library.rs
+msgid "Cues"
+msgstr "Cues"
+
+#: crates/app/src/browser/side_tabs.rs
+msgid "Notes"
+msgstr "Notas"
+
+#: crates/app/src/browser/side_tabs.rs
+msgid "Requests"
+msgstr "Pedidos"
+
+#: crates/app/src/browser/side_tabs.rs
+msgid "Tonight"
+msgstr "Esta noche"
+
+#: crates/app/src/browser/side_tabs.rs
+msgid "What plays next · Automix"
+msgstr "Lo que suena después · Automix"
+
+#: crates/app/src/browser/side_tabs.rs
+msgid "Picks, or a playlist to change"
+msgstr "Sugerencias, o una playlist para cambiar"
+
+#: crates/app/src/browser/side_tabs.rs
+msgid "Tracks that mix with the deck"
+msgstr "Pistas que combinan con el deck"
+
+#: crates/app/src/browser/side_tabs.rs
+msgid "The track's fields and file"
+msgstr "Los campos y el archivo de la pista"
+
+#: crates/app/src/browser/side_tabs.rs
+msgid "The playing track's lyrics"
+msgstr "La letra de la pista que suena"
+
+#: crates/app/src/browser/side_tabs.rs
+msgid "Tag tracks quickly"
+msgstr "Etiqueta pistas rápido"
+
+#: crates/app/src/browser/side_tabs.rs
+msgid "A text pad for the gig"
+msgstr "Un bloc de notas para la fecha"
+
+#: crates/app/src/browser/side_tabs.rs
+msgid "Requests, must-plays, singers"
+msgstr "Pedidos, obligadas, cantantes"
+
+#: crates/app/src/browser/side_tabs.rs
+msgid "Played this session"
+msgstr "Tocadas en esta sesión"
+
 #: crates/app/src/language.rs
 msgid "Match system"
 msgstr "Igual que el sistema"
@@ -5559,6 +5875,1347 @@ msgstr "Igual que el sistema"
 msgid "{} (partial)"
 msgstr "{} (parcial)"
 
+#: crates/app/src/midi_clock.rs
+msgid "Output {}"
+msgstr "Salida {}"
+
+#: crates/app/src/midi_clock.rs
+msgid "Not connected"
+msgstr "No conectada"
+
+#: crates/app/src/midi_clock.rs
+msgid "Offset"
+msgstr "Desfase"
+
+#: crates/app/src/midi_clock.rs
+msgid "+ when the gear plays early, − when it plays late."
+msgstr "+ cuando el equipo suena adelantado, − cuando suena atrasado."
+
+#: crates/app/src/midi_clock.rs
+msgid "Add output"
+msgstr "Agregar salida"
+
+#: crates/app/src/midi_clock.rs
+msgid "Send clock to drum machines, synths or other apps. Turn it on with CLOCK OUT in the MASTER panel."
+msgstr "Envía reloj a cajas de ritmos, sintetizadores u otras apps. Actívalo con CLOCK OUT en el panel MASTER."
+
+#: crates/app/src/midi_clock.rs
+msgid "Clock input"
+msgstr "Entrada de reloj"
+
+#: crates/app/src/midi_clock.rs
+msgid "Decks follow it with SYNC follows: Clock in the MASTER panel."
+msgstr "Los decks lo siguen con SYNC sigue a: Reloj en el panel MASTER."
+
+#: crates/app/src/midi_clock.rs
+msgid "Keep running when the decks stop"
+msgstr "Seguir corriendo cuando los decks se detienen"
+
+#: crates/app/src/midi_clock.rs
+msgid "Off sends Stop to the gear."
+msgstr "Desactivado envía Stop al equipo."
+
+#: crates/app/src/prefs/analysis_cache.rs
+msgid "Fast loading"
+msgstr "Carga rápida"
+
+#: crates/app/src/prefs/analysis_cache.rs
+msgid "Save space"
+msgstr "Ahorrar espacio"
+
+#: crates/app/src/prefs/analysis_cache.rs
+msgid "Analysis cache"
+msgstr "Caché de análisis"
+
+#: crates/app/src/prefs/analysis_cache.rs
+msgid "Fast loading keeps the detailed waveform on disk. Save space keeps a small waveform and the musical results (about 85% less disk), and rebuilds the detail in a second when a track loads."
+msgstr "Carga rápida conserva la forma de onda detallada en el disco. Ahorrar espacio conserva una forma de onda pequeña y los resultados musicales (cerca de 85% menos disco), y reconstruye el detalle en un segundo cuando se carga una pista."
+
+#: crates/app/src/prefs/analysis_cache.rs
+msgid "Compact existing"
+msgstr "Compactar las existentes"
+
+#: crates/app/src/prefs/analysis_cache.rs
+msgid "Shrinks tracks analysed before. Tempos, grids, keys and stems stay; the detail is rebuilt as each track loads. Stops while a deck plays."
+msgstr "Reduce las pistas analizadas antes. Tempos, grids, tonalidades y stems se conservan; el detalle se reconstruye al cargar cada pista. Se detiene mientras suena un deck."
+
+#: crates/app/src/prefs/analysis_cache.rs
+msgid "Analysis cache result"
+msgstr "Resultado de la caché de análisis"
+
+#: crates/app/src/prefs/audio.rs
+#: crates/app/src/prefs.rs
+msgid "Gain"
+msgstr "Gain"
+
+#: crates/app/src/prefs/audio.rs
+msgid "Auto gain"
+msgstr "Gain automático"
+
+#: crates/app/src/prefs/audio.rs
+msgid "Levels every track to the same loudness, measured when it is analysed. The gain knob still trims on top."
+msgstr "Nivela todas las pistas a la misma sonoridad, medida al analizarlas. La perilla de gain sigue ajustando encima."
+
+#: crates/app/src/prefs/audio.rs
+msgid "Auto gain level"
+msgstr "Nivel del gain automático"
+
+#: crates/app/src/prefs/audio.rs
+msgid "Louder levels leave less headroom before the master limiter."
+msgstr "Los niveles más altos dejan menos margen antes del limitador del master."
+
+#: crates/app/src/prefs/audio.rs
+msgid "Crossfader"
+msgstr "Crossfader"
+
+#: crates/app/src/prefs/audio.rs
+msgid "Use crossfader"
+msgstr "Usar crossfader"
+
+#: crates/app/src/prefs/audio.rs
+msgid "Off: the crossfader does nothing and every deck plays through. Right-click the crossfader to switch it too."
+msgstr "Desactivado: el crossfader no hace nada y todos los decks suenan. También puedes cambiarlo con clic derecho en el crossfader."
+
+#: crates/app/src/prefs/audio.rs
+msgid "Linear"
+msgstr "Lineal"
+
+#: crates/app/src/prefs/audio.rs
+msgid "Scratch"
+msgstr "Scratch"
+
+#: crates/app/src/prefs/audio.rs
+msgid "Crossfader curve"
+msgstr "Curva del crossfader"
+
+#: crates/app/src/prefs/audio.rs
+msgid "Smooth for blends; Scratch cuts in sharply at the ends."
+msgstr "Suave para mezclas; Scratch corta de golpe en los extremos."
+
+#: crates/app/src/prefs/audio.rs
+msgid "Cut-in"
+msgstr "Punto de corte"
+
+#: crates/app/src/prefs/audio.rs
+msgid "How far from the end the crossfader opens a side fully, as a share of its travel. 2% is under a millimetre on most controllers."
+msgstr "A qué distancia del extremo el crossfader abre un lado por completo, como parte de su recorrido. 2% es menos de un milímetro en la mayoría de los controladores."
+
+#: crates/app/src/prefs/audio.rs
+msgid "Reverse crossfader"
+msgstr "Invertir crossfader"
+
+#: crates/app/src/prefs/audio.rs
+msgid "Hamster style: the left side plays the right deck."
+msgstr "Estilo hamster: el lado izquierdo reproduce el deck derecho."
+
+#: crates/app/src/prefs/audio.rs
+msgid "Split cue"
+msgstr "Cue dividido"
+
+#: crates/app/src/prefs/audio.rs
+msgid "Cue in the left ear and master in the right, both in mono."
+msgstr "Cue en el oído izquierdo y master en el derecho, ambos en mono."
+
+#: crates/app/src/prefs/audio.rs
+msgid "Mic"
+msgstr "Micrófono"
+
+#: crates/app/src/prefs/audio.rs
+#: crates/app/src/prefs/pages.rs
+#: crates/app/src/prefs/vinyl.rs
+msgid "Off"
+msgstr "Desactivado"
+
+#: crates/app/src/prefs/audio.rs
+msgid "Manual"
+msgstr "Manual"
+
+#: crates/app/src/prefs/audio.rs
+msgid "Talkover ducking"
+msgstr "Atenuación al hablar"
+
+#: crates/app/src/prefs/audio.rs
+msgid "Auto turns the music down while you talk into the mic; Manual whenever the mic is on."
+msgstr "Auto baja la música mientras hablas por el micrófono; Manual siempre que el micrófono esté activo."
+
+#: crates/app/src/prefs/audio.rs
+msgid "Ducking depth"
+msgstr "Profundidad de la atenuación"
+
+#: crates/app/src/prefs/audio.rs
+msgid "How far the music goes down under the mic."
+msgstr "Cuánto baja la música bajo el micrófono."
+
+#: crates/app/src/prefs/audio.rs
+msgid "Buffer size"
+msgstr "Tamaño del búfer"
+
+#: crates/app/src/prefs/audio.rs
+msgid "Smaller reacts faster to the controls; larger is safer from dropouts on a busy computer. {}"
+msgstr "Más pequeño responde más rápido a los controles; más grande protege mejor de cortes en un equipo ocupado. {}"
+
+#: crates/app/src/prefs/audio.rs
+msgid "Refresh devices"
+msgstr "Actualizar dispositivos"
+
+#: crates/app/src/prefs/backups.rs
+msgid "Backups"
+msgstr "Respaldos"
+
+#: crates/app/src/prefs/backups.rs
+msgid "Back up"
+msgstr "Respaldar"
+
+#: crates/app/src/prefs/backups.rs
+msgid "Your library (cues, tags, crates, playlists) and settings. The newest {} backups are kept. Sign-ins stay out."
+msgstr "Tu biblioteca (cues, etiquetas, crates, playlists) y tus ajustes. Se conservan los {} respaldos más nuevos. Los inicios de sesión quedan fuera."
+
+#: crates/app/src/prefs/backups.rs
+msgid "Back up now"
+msgstr "Respaldar ahora"
+
+#: crates/app/src/prefs/backups.rs
+msgid "Restore a backup"
+msgstr "Restaurar un respaldo"
+
+#: crates/app/src/prefs/broadcasting.rs
+msgid "Loudness target"
+msgstr "Objetivo de sonoridad"
+
+#: crates/app/src/prefs/broadcasting.rs
+msgid "Where the loudness meter in the ON AIR panel shows green. It doesn't change any level; the limiter in Audio › Recording keeps peaks under its ceiling."
+msgstr "Dónde el medidor de sonoridad del panel AL AIRE se muestra en verde. No cambia ningún nivel; el limitador de Audio › Grabación mantiene los picos bajo su techo."
+
+#: crates/app/src/prefs/broadcasting.rs
+msgid "Limiter while recording or on air"
+msgstr "Limitador al grabar o al aire"
+
+#: crates/app/src/prefs/broadcasting.rs
+msgid "Keeps peaks, also those between samples, under this level so MP3, AAC and Opus files and streams don't clip."
+msgstr "Mantiene los picos, también los que caen entre muestras, bajo este nivel para que los archivos y transmisiones MP3, AAC y Opus no saturen."
+
+#: crates/app/src/prefs/broadcasting.rs
+msgid "Now playing feed"
+msgstr "Feed de lo que suena"
+
+#: crates/app/src/prefs/broadcasting.rs
+msgid "Now playing for streaming software"
+msgstr "Lo que suena para software de streaming"
+
+#: crates/app/src/prefs/broadcasting.rs
+msgid "Writes the track heard to now-playing.txt and now-playing.json, and serves an overlay page for OBS or Streamlabs. Works with or without broadcasting."
+msgstr "Escribe la pista que se escucha en now-playing.txt y now-playing.json, y sirve una página de overlay para OBS o Streamlabs. Funciona con o sin transmisión."
+
+#: crates/app/src/prefs/broadcasting.rs
+msgid "Overlay page"
+msgstr "Página de overlay"
+
+#: crates/app/src/prefs/broadcasting.rs
+msgid "Lower third"
+msgstr "Tercio inferior"
+
+#: crates/app/src/prefs/broadcasting.rs
+msgid "Corner"
+msgstr "Esquina"
+
+#: crates/app/src/prefs/broadcasting.rs
+msgid "Ticker"
+msgstr "Cinta"
+
+#: crates/app/src/prefs/broadcasting.rs
+msgid "Overlay style"
+msgstr "Estilo del overlay"
+
+#: crates/app/src/prefs/broadcasting.rs
+msgid "Text file line"
+msgstr "Línea del archivo de texto"
+
+#: crates/app/src/prefs/broadcasting.rs
+msgid "{artist}, {title}, {album}, {label}, {genre}, {bpm} and {key} are filled in. Empty is {artist} - {title}."
+msgstr "Se completan {artist}, {title}, {album}, {label}, {genre}, {bpm} y {key}. Vacío es {artist} - {title}."
+
+#: crates/app/src/prefs/broadcasting.rs
+msgid "At once"
+msgstr "De inmediato"
+
+#: crates/app/src/prefs/broadcasting.rs
+msgid "5 s"
+msgstr "5 s"
+
+#: crates/app/src/prefs/broadcasting.rs
+msgid "10 s"
+msgstr "10 s"
+
+#: crates/app/src/prefs/broadcasting.rs
+msgid "20 s"
+msgstr "20 s"
+
+#: crates/app/src/prefs/broadcasting.rs
+msgid "30 s"
+msgstr "30 s"
+
+#: crates/app/src/prefs/broadcasting.rs
+msgid "Changes after"
+msgstr "Cambia después de"
+
+#: crates/app/src/prefs/broadcasting.rs
+msgid "How long a track must be the one heard before it shows, so a quick cut or a long blend doesn't flip the title back and forth."
+msgstr "Cuánto tiempo debe ser una pista la que se escucha antes de mostrarse, para que un corte rápido o una mezcla larga no hagan saltar el título de un lado a otro."
+
+#: crates/app/src/prefs/broadcasting.rs
+msgid "Open to other devices"
+msgstr "Abrir a otros dispositivos"
+
+#: crates/app/src/prefs/broadcasting.rs
+msgid "Lets a second computer running OBS open the overlay page over your network. Off, only this computer can."
+msgstr "Permite que un segundo equipo con OBS abra la página de overlay por tu red. Desactivado, solo este equipo puede."
+
+#: crates/app/src/prefs/broadcasting.rs
+msgid "Scrobbling"
+msgstr "Scrobbling"
+
+#: crates/app/src/prefs/broadcasting.rs
+msgid "Send plays to ListenBrainz"
+msgstr "Enviar reproducciones a ListenBrainz"
+
+#: crates/app/src/prefs/broadcasting.rs
+msgid "Each track the audience hears goes to your ListenBrainz profile once half of it (or four minutes) has played, from any layout. Tracks cued in the headphones don't count."
+msgstr "Cada pista que escucha el público va a tu perfil de ListenBrainz cuando sonó la mitad (o cuatro minutos), desde cualquier diseño. Las pistas en cue por los audífonos no cuentan."
+
+#: crates/app/src/prefs/broadcasting.rs
+msgid "ListenBrainz token"
+msgstr "Token de ListenBrainz"
+
+#: crates/app/src/prefs/broadcasting.rs
+msgid "Your user token, from listenbrainz.org under Settings."
+msgstr "Tu token de usuario, de listenbrainz.org en Settings."
+
+#: crates/app/src/prefs/broadcasting.rs
+msgid "Send plays to Last.fm"
+msgstr "Enviar reproducciones a Last.fm"
+
+#: crates/app/src/prefs/broadcasting.rs
+msgid "The same plays go to Last.fm. It needs an API account of your own (free, at last.fm/api/account/create): paste its key and shared secret, then sign in."
+msgstr "Las mismas reproducciones van a Last.fm. Requiere una cuenta de API propia (gratis, en last.fm/api/account/create): pega su clave y su secreto compartido, y luego inicia sesión."
+
+#: crates/app/src/prefs/broadcasting.rs
+msgid "Last.fm API key"
+msgstr "Clave de API de Last.fm"
+
+#: crates/app/src/prefs/broadcasting.rs
+msgid "Last.fm shared secret"
+msgstr "Secreto compartido de Last.fm"
+
+#: crates/app/src/prefs/broadcasting.rs
+msgid "Last.fm account"
+msgstr "Cuenta de Last.fm"
+
+#: crates/app/src/prefs/broadcasting.rs
+msgid "Broadcasting isn't available: the audio engine didn't start."
+msgstr "La transmisión no está disponible: el motor de audio no se inició."
+
+#: crates/app/src/prefs/broadcasting.rs
+msgid "Broadcasting"
+msgstr "Transmisión"
+
+#: crates/app/src/prefs/broadcasting.rs
+msgid "Stream your mix to an internet radio: add the Icecast or Shoutcast server your station or host gave you, then press ON AIR in the top bar. Playing music to the public needs licences in most countries (PRS, GEMA, SACEM, ASCAP, BMI, SoundExchange); many hosts include them."
+msgstr "Transmite tu mezcla a una radio por internet: agrega el servidor Icecast o Shoutcast que te dio tu estación o proveedor y presiona ON AIR en la barra superior. Tocar música en público requiere licencias en la mayoría de los países (PRS, GEMA, SACEM, ASCAP, BMI, SoundExchange); muchos proveedores las incluyen."
+
+#: crates/app/src/prefs/broadcasting.rs
+msgid "Stations"
+msgstr "Estaciones"
+
+#: crates/app/src/prefs/broadcasting.rs
+msgid "Server and stream"
+msgstr "Servidor y transmisión"
+
+#: crates/app/src/prefs/broadcasting.rs
+msgid "Icecast 2"
+msgstr "Icecast 2"
+
+#: crates/app/src/prefs/broadcasting.rs
+msgid "Shoutcast 1"
+msgstr "Shoutcast 1"
+
+#: crates/app/src/prefs/broadcasting.rs
+msgid "Server"
+msgstr "Servidor"
+
+#: crates/app/src/prefs/broadcasting.rs
+msgid "Most hosts run Icecast. Shoutcast 2 servers take Shoutcast 1 streams."
+msgstr "La mayoría de los proveedores usa Icecast. Los servidores Shoutcast 2 aceptan transmisiones Shoutcast 1."
+
+#: crates/app/src/prefs/broadcasting.rs
+msgid "Password"
+msgstr "Contraseña"
+
+#: crates/app/src/prefs/broadcasting.rs
+msgid "The source password. Kept in your system's keychain, not in openDJ's settings."
+msgstr "La contraseña de fuente. Se guarda en el llavero de tu sistema, no en los ajustes de openDJ."
+
+#: crates/app/src/prefs/broadcasting.rs
+msgid "Secure connection (TLS)"
+msgstr "Conexión segura (TLS)"
+
+#: crates/app/src/prefs/broadcasting.rs
+msgid "Only if the server takes source connections over https."
+msgstr "Solo si el servidor acepta conexiones de fuente por https."
+
+#: crates/app/src/prefs/broadcasting.rs
+msgid "MP3"
+msgstr "MP3"
+
+#: crates/app/src/prefs/broadcasting.rs
+msgid "Opus"
+msgstr "Opus"
+
+#: crates/app/src/prefs/broadcasting.rs
+msgid "MP3 plays everywhere and shows each track's title. Opus sounds better at low bitrates."
+msgstr "MP3 se reproduce en todas partes y muestra el título de cada pista. Opus suena mejor a bitrates bajos."
+
+#: crates/app/src/prefs/broadcasting.rs
+msgid "Bitrate"
+msgstr "Bitrate"
+
+#: crates/app/src/prefs/broadcasting.rs
+msgid "Higher sounds better and needs a faster upload. 128 kb/s MP3 or 96 kb/s Opus suit most radios."
+msgstr "Más alto suena mejor y necesita una subida más rápida. MP3 a 128 kb/s u Opus a 96 kb/s sirven para la mayoría de las radios."
+
+#: crates/app/src/prefs/broadcasting.rs
+msgid "Send each new title in the stream"
+msgstr "Enviar cada título nuevo en la transmisión"
+
+#: crates/app/src/prefs/broadcasting.rs
+msgid "Opus carries titles in the stream itself, by starting it again at each track. Browsers and VLC follow; some players stop. Off, listeners see the first title only."
+msgstr "Opus lleva los títulos dentro de la transmisión, reiniciándola en cada pista. Los navegadores y VLC lo siguen; algunos reproductores se detienen. Desactivado, los oyentes solo ven el primer título."
+
+#: crates/app/src/prefs/broadcasting.rs
+msgid "List in the directory"
+msgstr "Listar en el directorio"
+
+#: crates/app/src/prefs/broadcasting.rs
+msgid "Asks the server to list the stream in its public directory."
+msgstr "Pide al servidor que liste la transmisión en su directorio público."
+
+#: crates/app/src/prefs/broadcasting.rs
+msgid "Test"
+msgstr "Probar"
+
+#: crates/app/src/prefs/broadcasting.rs
+msgid "Test the connection"
+msgstr "Probar la conexión"
+
+#: crates/app/src/prefs/broadcasting.rs
+msgid "Remove this station"
+msgstr "Quitar esta estación"
+
+#: crates/app/src/prefs/broadcasting.rs
+msgid "Press Remove again to remove it and its password."
+msgstr "Presiona Quitar de nuevo para quitarla junto con su contraseña."
+
+#: crates/app/src/prefs/broadcasting.rs
+msgid "Add a station"
+msgstr "Agregar una estación"
+
+#: crates/app/src/prefs/broadcasting.rs
+msgid "Passwords can't be kept in your system's keychain ({}), so openDJ remembers them until it quits."
+msgstr "Las contraseñas no se pueden guardar en el llavero de tu sistema ({}), así que openDJ las recuerda hasta que se cierra."
+
+#: crates/app/src/prefs/broadcasting.rs
+msgid "Stream title"
+msgstr "Título de la transmisión"
+
+#: crates/app/src/prefs/broadcasting.rs
+msgid "Title sent to listeners"
+msgstr "Título que se envía a los oyentes"
+
+#: crates/app/src/prefs/broadcasting.rs
+msgid "The track heard most, a couple of seconds after it takes over. {artist}, {title} and {dj} are filled in; plain text is sent as it is. Empty is {artist} - {title}."
+msgstr "La pista que más se escucha, un par de segundos después de que toma el relevo. Se completan {artist}, {title} y {dj}; el texto simple se envía tal cual. Vacío es {artist} - {title}."
+
+#: crates/app/src/prefs/broadcasting.rs
+msgid "DJ name"
+msgstr "Nombre de DJ"
+
+#: crates/app/src/prefs/broadcasting.rs
+msgid "For {dj} in the title."
+msgstr "Para {dj} en el título."
+
+#: crates/app/src/prefs/controllers.rs
+msgid "Controller mappings were not found, so MIDI controllers are off."
+msgstr "No se encontraron los mapeos de controladores, así que los controladores MIDI están desactivados."
+
+#: crates/app/src/prefs/controllers.rs
+msgid "On"
+msgstr "Activado"
+
+#: crates/app/src/prefs/controllers.rs
+msgid "Off stops openDJ listening to it."
+msgstr "Desactivado, openDJ deja de escucharlo."
+
+#: crates/app/src/prefs/controllers.rs
+#: crates/app/src/prefs/vinyl.rs
+msgid "Deck"
+msgstr "Deck"
+
+#: crates/app/src/prefs/controllers.rs
+msgid "Edit…"
+msgstr "Editar…"
+
+#: crates/app/src/prefs/controllers.rs
+msgid "Mapping editor"
+msgstr "Editor de mapeo"
+
+#: crates/app/src/prefs/controllers.rs
+msgid "Map it…"
+msgstr "Mapear…"
+
+#: crates/app/src/prefs/controllers.rs
+msgid "Quick map"
+msgstr "Mapeo rápido"
+
+#: crates/app/src/prefs/controllers.rs
+msgid "No controllers"
+msgstr "Sin controladores"
+
+#: crates/app/src/prefs/controllers.rs
+msgid "Plug in a MIDI or HID controller and it shows up here within a second or so."
+msgstr "Conecta un controlador MIDI o HID y aparecerá aquí en un segundo más o menos."
+
+#: crates/app/src/prefs/controllers.rs
+msgid "More"
+msgstr "Más"
+
+#: crates/app/src/prefs/controllers.rs
+msgid "Reconnect controllers"
+msgstr "Reconectar controladores"
+
+#: crates/app/src/prefs/controllers.rs
+msgid "When a controller is missing or stops answering."
+msgstr "Cuando un controlador falta o deja de responder."
+
+#: crates/app/src/prefs/controllers.rs
+msgid "Add…"
+msgstr "Agregar…"
+
+#: crates/app/src/prefs/controllers.rs
+msgid "Add mapping from file"
+msgstr "Agregar mapeo desde archivo"
+
+#: crates/app/src/prefs/controllers.rs
+msgid "Find your controller"
+msgstr "Busca tu controlador"
+
+#: crates/app/src/prefs/controllers.rs
+msgid "Every mapping, with what it does, on opendj.app."
+msgstr "Todos los mapeos, con lo que hace cada uno, en opendj.app."
+
+#: crates/app/src/prefs/instruments.rs
+msgid "{} is plugged in"
+msgstr "{} está conectado"
+
+#: crates/app/src/prefs/instruments.rs
+msgid "Add it to play it from the Jam list."
+msgstr "Agrégalo para tocarlo desde la lista de Jam."
+
+#: crates/app/src/prefs/instruments.rs
+msgid "Your instruments"
+msgstr "Tus instrumentos"
+
+#: crates/app/src/prefs/instruments.rs
+msgid "Add the synths you own to play them from the Jam list: openDJ sends them notes, knobs and clock over MIDI and plays their sound from an audio input."
+msgstr "Agrega los sintetizadores que tienes para tocarlos desde la lista de Jam: openDJ les envía notas, perillas y reloj por MIDI y reproduce su sonido desde una entrada de audio."
+
+#: crates/app/src/prefs/instruments.rs
+msgid "Add instrument"
+msgstr "Agregar instrumento"
+
+#: crates/app/src/prefs/instruments.rs
+msgid "A synth openDJ knows (named knobs and presets), or any other MIDI instrument."
+msgstr "Un sintetizador que openDJ conoce (perillas con nombre y presets), o cualquier otro instrumento MIDI."
+
+#: crates/app/src/prefs/instruments.rs
+msgid "Beta: written from the synth's published MIDI chart and not yet tried on one. Tell us how it plays."
+msgstr "Beta: escrito a partir de la tabla MIDI publicada del sintetizador y aún sin probar en uno. Cuéntanos cómo funciona."
+
+#: crates/app/src/prefs/instruments.rs
+msgid "Stereo"
+msgstr "Estéreo"
+
+#: crates/app/src/prefs/instruments.rs
+msgid "Its line out: one input, or a pair."
+msgstr "Su salida de línea: una entrada, o un par."
+
+#: crates/app/src/prefs/instruments.rs
+msgid "MIDI out"
+msgstr "Salida MIDI"
+
+#: crates/app/src/prefs/instruments.rs
+msgid "Where its notes, knobs and clock go: its USB port, or a MIDI interface's."
+msgstr "A dónde van sus notas, perillas y reloj: su puerto USB, o el de una interfaz MIDI."
+
+#: crates/app/src/prefs/instruments.rs
+msgid "Audio interface"
+msgstr "Interfaz de audio"
+
+#: crates/app/src/prefs/instruments.rs
+msgid "The interface its line out is plugged into."
+msgstr "La interfaz a la que está conectada su salida de línea."
+
+#: crates/app/src/prefs/instruments.rs
+msgid "Input gain"
+msgstr "Ganancia de entrada"
+
+#: crates/app/src/prefs/instruments.rs
+msgid "Lifts a quiet line out to the level of a track."
+msgstr "Sube una salida de línea baja al nivel de una pista."
+
+#: crates/app/src/prefs/instruments.rs
+msgid "Limiter"
+msgstr "Limitador"
+
+#: crates/app/src/prefs/instruments.rs
+msgid "Keeps the gain from clipping."
+msgstr "Evita que la ganancia sature."
+
+#: crates/app/src/prefs/instruments.rs
+msgid "How long its sound takes to come back. Sequenced notes go out this much early so they land on the beat."
+msgstr "Cuánto tarda su sonido en volver. Las notas secuenciadas salen adelantadas en esa medida para caer en el beat."
+
+#: crates/app/src/prefs/instruments.rs
+msgid "Send clock"
+msgstr "Enviar reloj"
+
+#: crates/app/src/prefs/instruments.rs
+msgid "MIDI clock and Start/Stop follow the deck it plays on, so its own sequencer and arpeggiator run with the mix."
+msgstr "El reloj MIDI y el Start/Stop siguen al deck en el que suena, así su secuenciador y su arpegiador corren con la mezcla."
+
+#: crates/app/src/prefs/instruments.rs
+msgid "Remove from openDJ"
+msgstr "Quitar de openDJ"
+
+#: crates/app/src/prefs/instruments.rs
+msgid "Its setup is forgotten. Press again to remove it."
+msgstr "Su configuración se olvida. Presiona de nuevo para quitarlo."
+
+#: crates/app/src/prefs/instruments.rs
+msgid "It leaves the Jam list. Add it again any time."
+msgstr "Sale de la lista de Jam. Agrégalo de nuevo cuando quieras."
+
+#: crates/app/src/prefs/karaoke.rs
+msgid "Sung words"
+msgstr "Palabras cantadas"
+
+#: crates/app/src/prefs/karaoke.rs
+msgid "The color the words fill with as they are sung, and the count-in dots, on the karaoke screen and its web page."
+msgstr "El color con que se llenan las palabras al cantarse, y los puntos de cuenta regresiva, en la pantalla de karaoke y su página web."
+
+#: crates/app/src/prefs/karaoke.rs
+msgid "Lines"
+msgstr "Líneas"
+
+#: crates/app/src/prefs/karaoke.rs
+msgid "Few: the line to sing big in the middle, with the lines either side of it. Many: a column of the whole song that scrolls as it is sung. With the cover on, the lyrics are always a column."
+msgstr "Pocas: la línea a cantar en grande al centro, con las líneas de antes y después. Muchas: una columna con toda la canción que avanza al cantarse. Con la portada activa, la letra siempre es una columna."
+
+#: crates/app/src/prefs/karaoke.rs
+msgid "Light up"
+msgstr "Iluminar"
+
+#: crates/app/src/prefs/karaoke.rs
+msgid "Word by word: the line fills as each word is sung. Whole line: the line lights up all at once when it starts."
+msgstr "Palabra por palabra: la línea se llena a medida que se canta cada palabra. Línea completa: la línea se ilumina de una vez cuando empieza."
+
+#: crates/app/src/prefs/keyboard.rs
+msgid "Each key runs a line of openDJscript, such as “rating 3” or “deck 2 sync & play”. Click a key to change it, type the action, or pick one from Actions. {}"
+msgstr "Cada tecla ejecuta una línea de openDJscript, como “rating 3” o “deck 2 sync & play”. Haz clic en una tecla para cambiarla, escribe la acción o elige una en Acciones. {}"
+
+#: crates/app/src/prefs/keyboard.rs
+msgid "Shortcut set"
+msgstr "Conjunto de atajos"
+
+#: crates/app/src/prefs/keyboard.rs
+msgid "Keep several sets of shortcuts and switch between them. Import reads a VirtualDJ keyboard mapping."
+msgstr "Guarda varios conjuntos de atajos y cambia entre ellos. Importar lee un mapeo de teclado de VirtualDJ."
+
+#: crates/app/src/prefs/keyboard.rs
+msgid "Shortcuts"
+msgstr "Atajos"
+
+#: crates/app/src/prefs/keyboard.rs
+msgid "Click Add a key, then press the keys for a new shortcut."
+msgstr "Haz clic en Agregar una tecla y presiona las teclas del nuevo atajo."
+
+#: crates/app/src/prefs/keyboard.rs
+msgid "Reset All"
+msgstr "Restablecer todo"
+
+#: crates/app/src/prefs/keyboard.rs
+msgid "Reset all shortcuts"
+msgstr "Restablecer todos los atajos"
+
+#: crates/app/src/prefs/keyboard.rs
+msgid "A verb alone acts on the master deck; “deck 2 play” on deck 2. “&” runs one action after another, “play ? pause : play” asks first, and “toggle 'slip_enabled'” reaches any control by its Mixxx name."
+msgstr "Un verbo solo actúa sobre el deck master; “deck 2 play”, sobre el deck 2. “&” ejecuta una acción tras otra, “play ? pause : play” pregunta primero, y “toggle 'slip_enabled'” llega a cualquier control por su nombre de Mixxx."
+
+#: crates/app/src/prefs/keyboard.rs
+msgid "Media keys"
+msgstr "Teclas multimedia"
+
+#: crates/app/src/prefs/keyboard.rs
+msgid "Media keys in every layout"
+msgstr "Teclas multimedia en todos los diseños"
+
+#: crates/app/src/prefs/keyboard.rs
+msgid "Play/pause, next and previous keys, headphone buttons and the system's Now Playing always work in Player. On, they also play and pause the master deck in the DJ layouts, where a headphone button could stop a deck mid-set."
+msgstr "Las teclas de reproducir/pausar, siguiente y anterior, los botones de los audífonos y Ahora suena del sistema siempre funcionan en Reproductor. Activado, también reproducen y pausan el deck master en los diseños de DJ, donde un botón de los audífonos podría detener un deck en pleno set."
+
+#: crates/app/src/prefs/library.rs
+msgid "Stages"
+msgstr "Etapas"
+
+#: crates/app/src/prefs/library.rs
+msgid "Move files"
+msgstr "Mover archivos"
+
+#: crates/app/src/prefs/library.rs
+msgid "Allow openDJ to move files between stage folders."
+msgstr "Permite que openDJ mueva archivos entre las carpetas de etapas."
+
+#: crates/app/src/prefs/library.rs
+msgid "Rename files"
+msgstr "Renombrar archivos"
+
+#: crates/app/src/prefs/library.rs
+msgid "Allow openDJ to rename files when moving them to the In Prep folder."
+msgstr "Permite que openDJ renombre los archivos al moverlos a la carpeta In Prep."
+
+#: crates/app/src/prefs/library.rs
+msgid "Prep checklist"
+msgstr "Lista de control de Prep"
+
+#: crates/app/src/prefs/library.rs
+msgid "What makes a track ready, in the Prep layout's Checklist tab. Play Ready lights up when every line is ticked. The app ticks these itself when the track has them:"
+msgstr "Qué deja lista una pista, en la pestaña Lista de control del diseño Prep. Play Ready se enciende cuando todas las líneas están marcadas. La app marca estas sola cuando la pista las tiene:"
+
+#: crates/app/src/prefs/library.rs
+msgid "Your own lines, ticked by hand (Option+1–9 in Prep). Clear a line to take it away."
+msgstr "Tus propias líneas, marcadas a mano (Option+1–9 en Prep). Vacía una línea para quitarla."
+
+#: crates/app/src/prefs/library.rs
+msgid "Line {}"
+msgstr "Línea {}"
+
+#: crates/app/src/prefs/library.rs
+msgid "Add a line"
+msgstr "Agregar una línea"
+
+#: crates/app/src/prefs/library.rs
+msgid "Such as \"Vocals checked\" or \"Intro is clean\"."
+msgstr "Como \"Voces revisadas\" o \"La intro está limpia\"."
+
+#: crates/app/src/prefs/library.rs
+msgid "Online lookup"
+msgstr "Búsqueda en línea"
+
+#: crates/app/src/prefs/library.rs
+msgid "Discogs token"
+msgstr "Token de Discogs"
+
+#: crates/app/src/prefs/library.rs
+msgid "Adds Discogs to cover search and Look up online. Make one on discogs.com under Settings › Developers."
+msgstr "Agrega Discogs a la búsqueda de portadas y a Buscar en línea. Crea uno en discogs.com en Settings › Developers."
+
+#: crates/app/src/prefs/library.rs
+msgid "AcoustID key"
+msgstr "Clave de AcoustID"
+
+#: crates/app/src/prefs/library.rs
+msgid "Recognizes tracks by their sound. A free key from acoustid.org under My applications."
+msgstr "Reconoce las pistas por su sonido. Una clave gratuita de acoustid.org en My applications."
+
+#: crates/app/src/prefs/library.rs
+msgid "Find lyrics online"
+msgstr "Buscar letras en línea"
+
+#: crates/app/src/prefs/library.rs
+msgid "Find in the Lyrics tab looks the track up on LRCLIB, a free lyrics database, and saves what you pick as an .lrc file beside it. Sends only the track's names and length."
+msgstr "Buscar, en la pestaña Letra, busca la pista en LRCLIB, una base de datos de letras gratuita, y guarda la que elijas como archivo .lrc junto a ella. Solo envía los nombres y la duración de la pista."
+
+#: crates/app/src/prefs/library.rs
+msgid "Find lyrics when analyzing"
+msgstr "Buscar letras al analizar"
+
+#: crates/app/src/prefs/library.rs
+msgid "Analyze also saves the closest lyrics LRCLIB has for each track that has none. Pick others with Find in the Lyrics tab."
+msgstr "Analizar también guarda la letra más cercana que LRCLIB tenga para cada pista que no tiene una. Elige otras con Buscar en la pestaña Letra."
+
+#: crates/app/src/prefs/library.rs
+msgid "Clean-up"
+msgstr "Limpieza"
+
+#: crates/app/src/prefs/library.rs
+msgid "What Library Health's \"Junk in names\" looks for. Clean up shows every change before it is made."
+msgstr "Qué busca \"Basura en los nombres\" de Salud de la biblioteca. Limpiar muestra cada cambio antes de hacerlo."
+
+#: crates/app/src/prefs/library.rs
+msgid "Bring in another DJ app's library: its tracks, cues, grids and lists join your library."
+msgstr "Trae la biblioteca de otra app de DJ: sus pistas, cues, grids y listas se suman a tu biblioteca."
+
+#: crates/app/src/prefs/library.rs
+msgid "Your imports"
+msgstr "Tus importaciones"
+
+#: crates/app/src/prefs/library.rs
+msgid "{} · {}"
+msgstr "{} · {}"
+
+#: crates/app/src/prefs/library.rs
+msgid "Add import…"
+msgstr "Agregar importación…"
+
+#: crates/app/src/prefs/library.rs
+msgid "Add an app's library"
+msgstr "Agregar la biblioteca de una app"
+
+#: crates/app/src/prefs/library.rs
+msgid "Stems"
+msgstr "Stems"
+
+#: crates/app/src/prefs/library.rs
+msgid "Stems on load"
+msgstr "Stems al cargar"
+
+#: crates/app/src/prefs/library.rs
+msgid "Each track gets quick stems a second or two after it loads, from the cue point, so the stem pads and knobs work at once. Off saves CPU on older computers; Prepare High Quality Stems still works."
+msgstr "Cada pista recibe stems rápidos uno o dos segundos después de cargarse, desde el punto de cue, para que los pads y las perillas de stems funcionen de inmediato. Desactivado ahorra CPU en equipos antiguos; Preparar stems de alta calidad sigue funcionando."
+
+#: crates/app/src/prefs/library.rs
+msgid "High quality stems"
+msgstr "Stems de alta calidad"
+
+#: crates/app/src/prefs/library.rs
+msgid "Analyze Track and loading a track also make high quality stems in the background, a track on a deck first and from where it plays. Off: only Prepare High Quality Stems makes them. Skipped when only the CPU can run them, and for mixed sets."
+msgstr "Analizar pista y cargar una pista también crean stems de alta calidad en segundo plano, primero la pista que está en un deck y desde donde suena. Desactivado: solo Preparar stems de alta calidad los crea. Se omite cuando solo la CPU puede procesarlos, y para sets mezclados."
+
+#: crates/app/src/prefs/library.rs
+msgid "High quality stems kept"
+msgstr "Stems de alta calidad guardados"
+
+#: crates/app/src/prefs/library.rs
+msgid "Quick stems model: {}. High quality model: {}."
+msgstr "Modelo de stems rápidos: {}. Modelo de alta calidad: {}."
+
+#: crates/app/src/prefs/library.rs
+msgid "Imported once"
+msgstr "Importada una vez"
+
+#: crates/app/src/prefs/library.rs
+msgid "Keeps in sync"
+msgstr "Se mantiene sincronizada"
+
+#: crates/app/src/prefs/library.rs
+msgid "Bring in"
+msgstr "Traer"
+
+#: crates/app/src/prefs/library.rs
+msgid "Tracks and lists leaves cues and grids out. Prep only puts cues, loops and grids on tracks you already have."
+msgstr "Pistas y listas deja fuera los cues y grids. Solo Prep pone cues, loops y grids en pistas que ya tienes."
+
+#: crates/app/src/prefs/library.rs
+msgid "Keep in sync"
+msgstr "Mantener sincronizado"
+
+#: crates/app/src/prefs/library.rs
+msgid "Import once"
+msgstr "Importar una vez"
+
+#: crates/app/src/prefs/library.rs
+msgid "Updates"
+msgstr "Actualizaciones"
+
+#: crates/app/src/prefs/library.rs
+msgid "Keep in sync reads {}'s library again each time openDJ starts after it changed. Import once reads it now, and again only when you ask."
+msgstr "Mantener sincronizado lee de nuevo la biblioteca de {} cada vez que openDJ se inicia después de un cambio. Importar una vez la lee ahora, y de nuevo solo cuando lo pidas."
+
+#: crates/app/src/prefs/library.rs
+msgid "What comes in"
+msgstr "Qué entra"
+
+#: crates/app/src/prefs/library.rs
+msgid "When both changed"
+msgstr "Cuando ambos cambiaron"
+
+#: crates/app/src/prefs/library.rs
+#: crates/app/src/prefs/pages.rs
+#: crates/app/src/prefs.rs
+msgid "Import"
+msgstr "Importar"
+
+#: crates/app/src/prefs/library.rs
+#: crates/app/src/prefs/pages.rs
+msgid "Import from {}"
+msgstr "Importar desde {}"
+
+#: crates/app/src/prefs/library.rs
+msgid "Import again"
+msgstr "Importar de nuevo"
+
+#: crates/app/src/prefs/library.rs
+msgid "Reads {}'s library now."
+msgstr "Lee la biblioteca de {} ahora."
+
+#: crates/app/src/prefs/library.rs
+msgid "Remove import"
+msgstr "Quitar importación"
+
+#: crates/app/src/prefs/library.rs
+msgid "Add streamed tracks to Wanted"
+msgstr "Agregar pistas de streaming a Buscadas"
+
+#: crates/app/src/prefs/library.rs
+msgid "Merge keeps cues you set here. {} replaces them. openDJ only takes {}'s on tracks with no cues."
+msgstr "Combinar conserva los cues que pusiste aquí. {} los reemplaza. openDJ solo toma los de {} en pistas sin cues."
+
+#: crates/app/src/prefs/library.rs
+msgid "Beat grids"
+msgstr "Beat grids"
+
+#: crates/app/src/prefs/library.rs
+msgid "openDJ only takes {}'s grid on tracks with none."
+msgstr "openDJ solo toma el grid de {} en pistas que no tienen uno."
+
+#: crates/app/src/prefs/pages.rs
+msgid "Test the speakers"
+msgstr "Probar los altavoces"
+
+#: crates/app/src/prefs/pages.rs
+msgid "A short beep in the master."
+msgstr "Un pitido corto en el master."
+
+#: crates/app/src/prefs/pages.rs
+msgid "Test the headphones"
+msgstr "Probar los audífonos"
+
+#: crates/app/src/prefs/pages.rs
+msgid "A short beep in the headphones."
+msgstr "Un pitido corto en los audífonos."
+
+#: crates/app/src/prefs/pages.rs
+msgid "Controller with a sound card, such as the DDJ-FLX4: pick it for both, on channels 1 & 2 and 3 & 4."
+msgstr "Controlador con tarjeta de sonido, como el DDJ-FLX4: elígelo para ambos, en los canales 1 y 2, y 3 y 4."
+
+#: crates/app/src/prefs/pages.rs
+msgid "Importing from {}"
+msgstr "Importando desde {}"
+
+#: crates/app/src/prefs/pages.rs
+msgid "Kept up to date."
+msgstr "Se mantiene al día."
+
+#: crates/app/src/prefs/pages.rs
+msgid "Set up…"
+msgstr "Configurar…"
+
+#: crates/app/src/prefs/pages.rs
+msgid "Tracks, cues, grids and lists."
+msgstr "Pistas, cues, grids y listas."
+
+#: crates/app/src/prefs/pages.rs
+msgid "Coming soon"
+msgstr "Próximamente"
+
+#: crates/app/src/prefs/pages.rs
+msgid "Found on this computer."
+msgstr "Encontrada en este equipo."
+
+#: crates/app/src/prefs/pages.rs
+msgid "No other DJ app found. Settings › Library › Import has them later."
+msgstr "No se encontró otra app de DJ. Ajustes › Biblioteca › Importar las tiene para después."
+
+#: crates/app/src/prefs/pages.rs
+#: crates/app/src/prefs/privacy.rs
+msgid "Privacy"
+msgstr "Privacidad"
+
+#: crates/app/src/prefs/pages.rs
+msgid "Outputs"
+msgstr "Salidas"
+
+#: crates/app/src/prefs/pages.rs
+msgid "Inputs"
+msgstr "Entradas"
+
+#: crates/app/src/prefs/pages.rs
+msgid "Timing"
+msgstr "Tiempos"
+
+#: crates/app/src/prefs/pages.rs
+msgid "FLAC is lossless and about half the size of WAV."
+msgstr "FLAC no tiene pérdida y ocupa cerca de la mitad que WAV."
+
+#: crates/app/src/prefs/pages.rs
+msgid "Corrects the room the main output or the booth plays into."
+msgstr "Corrige la sala donde suena la salida principal o el booth."
+
+#: crates/app/src/prefs/pages.rs
+msgid "BPM range"
+msgstr "Rango de BPM"
+
+#: crates/app/src/prefs/pages.rs
+msgid "Where tempos are looked for in newly analysed tracks. A track tagged with a genre known for its tempo, like drum & bass or hip-hop, is read at that genre's tempo instead."
+msgstr "Dónde se buscan los tempos en las pistas recién analizadas. Una pista etiquetada con un género conocido por su tempo, como drum & bass o hip-hop, se lee al tempo de ese género."
+
+#: crates/app/src/prefs/pages.rs
+msgid "Beat This!"
+msgstr "Beat This!"
+
+#: crates/app/src/prefs/pages.rs
+msgid "Beat detection"
+msgstr "Detección de beats"
+
+#: crates/app/src/prefs/pages.rs
+msgid "Beat This! (an open-source neural network) finds downbeats, so bar 1 starts on one. It takes a few seconds more per track, after the waveform. Edited and imported grids stay."
+msgstr "Beat This! (una red neuronal de código abierto) encuentra los primeros tiempos, así el compás 1 empieza en uno. Toma unos segundos más por pista, después de la forma de onda. Los grids editados e importados se conservan."
+
+#: crates/app/src/prefs/pages.rs
+msgid "Grids"
+msgstr "Grids"
+
+#: crates/app/src/prefs/pages.rs
+msgid "How grids follow the tempo. Auto keeps one tempo unless the track drifts for a while. Fixed always keeps one. Flexible follows the beats bar by bar, for live drums. A track can have its own in Edit Grid or its right-click menu. Edited and locked grids stay."
+msgstr "Cómo los grids siguen el tempo. Auto mantiene un solo tempo salvo que la pista se desvíe por un rato. Fijo siempre mantiene uno. Flexible sigue los beats compás a compás, para baterías en vivo. Una pista puede tener el suyo en Editar grid o en su menú de clic derecho. Los grids editados y bloqueados se conservan."
+
+#: crates/app/src/prefs/pages.rs
+msgid "Neural"
+msgstr "Neuronal"
+
+#: crates/app/src/prefs/pages.rs
+msgid "Compact"
+msgstr "Compacta"
+
+#: crates/app/src/prefs/pages.rs
+msgid "Key detection"
+msgstr "Detección de tonalidad"
+
+#: crates/app/src/prefs/pages.rs
+msgid "Compact, the default, is a small network: about as accurate as Neural at a third of its time. Standard needs no network. Keys from tags stay."
+msgstr "Compacta, la predeterminada, es una red pequeña: casi tan precisa como Neuronal en un tercio del tiempo. Estándar no necesita red. Las tonalidades de las etiquetas se conservan."
+
+#: crates/app/src/prefs/pages.rs
+msgid "My library"
+msgstr "Mi biblioteca"
+
+#: crates/app/src/prefs/pages.rs
+msgid "Energy 1-10 and Set Stage columns. Fixed rates every track on the same scale, set on dance music. My library spreads your own tracks from 1 to 10. Off measures nothing. Estimated cost: 1-2 min more analysis per 1,000 tracks; turning it on re-reads tracks already analysed in the background, about 4-5 min per 1,000."
+msgstr "Columnas Energía 1-10 y Etapa del set. Fijo valora todas las pistas en la misma escala, ajustada con música dance. Mi biblioteca reparte tus propias pistas del 1 al 10. Desactivado no mide nada. Costo estimado: 1-2 min más de análisis por cada 1.000 pistas; al activarlo se releen en segundo plano las pistas ya analizadas, unos 4-5 min por cada 1.000."
+
+#: crates/app/src/prefs/pages.rs
+msgid "Hold to preview"
+msgstr "Mantener para escuchar"
+
+#: crates/app/src/prefs/pages.rs
+msgid "Set and return"
+msgstr "Fijar y volver"
+
+#: crates/app/src/prefs/pages.rs
+msgid "CUE button"
+msgstr "Botón CUE"
+
+#: crates/app/src/prefs/pages.rs
+msgid "Hold to preview plays while CUE is held, as on club players."
+msgstr "Mantener para escuchar reproduce mientras se mantiene CUE, como en los reproductores de club."
+
+#: crates/app/src/prefs/pages.rs
+msgid "Tap to play"
+msgstr "Tocar para reproducir"
+
+#: crates/app/src/prefs/pages.rs
+msgid "Paused hot cues"
+msgstr "Hot cues en pausa"
+
+#: crates/app/src/prefs/pages.rs
+msgid "Hold to preview plays from the hot cue while you hold the pad, then goes back and stops; press PLAY while holding to keep it playing. Tap to play plays from the hot cue and keeps playing. A playing deck always jumps."
+msgstr "Mantener para escuchar reproduce desde el hot cue mientras mantienes el pad, luego vuelve y se detiene; presiona PLAY mientras lo mantienes para que siga sonando. Tocar para reproducir reproduce desde el hot cue y sigue sonando. Un deck que suena siempre salta."
+
+#: crates/app/src/prefs/pages.rs
+msgid "Decks start with quantize on: cues, loops, play and jumps land on the beat. Right-click a deck's SYNC to switch it for that deck."
+msgstr "Los decks empiezan con quantize activo: cues, loops, play y saltos caen en el beat. Haz clic derecho en el SYNC de un deck para cambiarlo en ese deck."
+
+#: crates/app/src/prefs/pages.rs
+msgid "Vinyl mode"
+msgstr "Modo vinyl"
+
+#: crates/app/src/prefs/pages.rs
+msgid "Touching the top of a controller's jog grabs the record to scratch. Off, the top bends the tempo like the rim, as CDJ mode does."
+msgstr "Tocar la parte superior del jog de un controlador agarra el disco para hacer scratch. Desactivado, la parte superior ajusta el tempo como el borde, igual que el modo CDJ."
+
+#: crates/app/src/prefs/pages.rs
+msgid "Protect playing decks"
+msgstr "Proteger los decks que suenan"
+
+#: crates/app/src/prefs/pages.rs
+msgid "A track can't be loaded onto a deck while it plays."
+msgstr "No se puede cargar una pista en un deck mientras suena."
+
+#: crates/app/src/prefs/pages.rs
+msgid "Headphones follow the loaded deck"
+msgstr "Los audífonos siguen al deck cargado"
+
+#: crates/app/src/prefs/pages.rs
+msgid "Loading a track cues its deck in the headphones and takes the other decks out of the cue. What the room hears doesn't change, and automix leaves the cue alone."
+msgstr "Cargar una pista pone su deck en cue en los audífonos y saca los demás decks del cue. Lo que escucha la sala no cambia, y automix no toca el cue."
+
+#: crates/app/src/prefs/pages.rs
+msgid "Auto reset on load"
+msgstr "Restablecer al cargar"
+
+#: crates/app/src/prefs/pages.rs
+msgid "Tempo fader range"
+msgstr "Rango del fader de tempo"
+
+#: crates/app/src/prefs/pages.rs
+msgid "How far the tempo fader changes the speed, either way."
+msgstr "Cuánto cambia la velocidad el fader de tempo, hacia cada lado."
+
+#: crates/app/src/prefs/pages.rs
+msgid "Up slows down"
+msgstr "Arriba es más lento"
+
+#: crates/app/src/prefs/pages.rs
+msgid "Up speeds up"
+msgstr "Arriba es más rápido"
+
+#: crates/app/src/prefs/pages.rs
+msgid "Tempo fader direction"
+msgstr "Dirección del fader de tempo"
+
+#: crates/app/src/prefs/pages.rs
+msgid "Which way the tempo faders, on screen and on controllers, speed the deck up. Club players slow down as the fader goes up."
+msgstr "Hacia qué lado los faders de tempo, en pantalla y en los controladores, aceleran el deck. Los reproductores de club van más lento al subir el fader."
+
+#: crates/app/src/prefs/pages.rs
+msgid "Key lock on at start"
+msgstr "Key lock activo al inicio"
+
+#: crates/app/src/prefs/pages.rs
+msgid "Tempo changes keep the key. Right-click a deck's tempo fader to switch it; its line turns lilac while on."
+msgstr "Los cambios de tempo conservan la tonalidad. Haz clic derecho en el fader de tempo de un deck para cambiarlo; su línea se vuelve lila mientras está activo."
+
+#: crates/app/src/prefs/pages.rs
+msgid "Camelot · 8A"
+msgstr "Camelot · 8A"
+
+#: crates/app/src/prefs/pages.rs
+msgid "Open Key · 1m"
+msgstr "Open Key · 1m"
+
+#: crates/app/src/prefs/pages.rs
+msgid "Sharps · A#m"
+msgstr "Sostenidos · A#m"
+
+#: crates/app/src/prefs/pages.rs
+msgid "Flats · Bbm"
+msgstr "Bemoles · Bbm"
+
+#: crates/app/src/prefs/pages.rs
+msgid "Key notation"
+msgstr "Notación de tonalidad"
+
+#: crates/app/src/prefs/pages.rs
+msgid "How keys are written on the decks and in the track list. Clicking a deck's key switches between the wheel and notes. Keys in your files' tags stay as they are."
+msgstr "Cómo se escriben las tonalidades en los decks y en la lista de pistas. Un clic en la tonalidad de un deck cambia entre la rueda y las notas. Las tonalidades en las etiquetas de tus archivos quedan como están."
+
+#: crates/app/src/prefs/pages.rs
+msgid "Harmonic · 4 keys"
+msgstr "Armónica · 4 tonalidades"
+
+#: crates/app/src/prefs/pages.rs
+msgid "Fuzzy · 6 keys"
+msgstr "Aproximada · 6 tonalidades"
+
+#: crates/app/src/prefs/pages.rs
+msgid "Key mixing"
+msgstr "Mezcla por tonalidad"
+
+#: crates/app/src/prefs/pages.rs
+msgid "Which keys the track list marks in lilac as mixing with the track playing. Harmonic: the same number, or the next one with the same letter (8A: 8A, 8B, 7A, 9A). Fuzzy ignores the letter, so 7B and 9B mix too."
+msgstr "Qué tonalidades marca en lila la lista de pistas porque combinan con la pista que suena. Armónica: el mismo número, o el siguiente con la misma letra (8A: 8A, 8B, 7A, 9A). Aproximada ignora la letra, así que 7B y 9B también combinan."
+
+#: crates/app/src/prefs/pages.rs
+msgid "±1 semitone"
+msgstr "±1 semitono"
+
+#: crates/app/src/prefs/pages.rs
+msgid "±2 semitones"
+msgstr "±2 semitonos"
+
+#: crates/app/src/prefs/pages.rs
+msgid "Match key on load"
+msgstr "Igualar tonalidad al cargar"
+
+#: crates/app/src/prefs/pages.rs
+msgid "A track loaded while another deck plays is shifted up or down to mix with it, with key lock on. The track list marks those tracks with the shift they'd get."
+msgstr "Una pista cargada mientras suena otro deck se sube o se baja para combinar con él, con key lock activo. La lista de pistas marca esas pistas con el cambio que tendrían."
+
+#: crates/app/src/prefs/pages.rs
+msgid "Match tempo on load"
+msgstr "Igualar tempo al cargar"
+
+#: crates/app/src/prefs/pages.rs
+msgid "A track loaded while another deck plays takes its tempo (or half or double it), without syncing."
+msgstr "Una pista cargada mientras suena otro deck toma su tempo (o la mitad o el doble), sin sincronizar."
+
+#: crates/app/src/prefs/pages.rs
+msgid "Sync on play"
+msgstr "Sync al reproducir"
+
+#: crates/app/src/prefs/pages.rs
+msgid "Pressing PLAY on a deck that isn't synced lines its beats up with the other deck once."
+msgstr "Presionar PLAY en un deck que no está sincronizado alinea sus beats con el otro deck una vez."
+
+#: crates/app/src/prefs/pages.rs
+msgid "Beats"
+msgstr "Beats"
+
+#: crates/app/src/prefs/pages.rs
+msgid "Beats and phrases"
+msgstr "Beats y frases"
+
+#: crates/app/src/prefs/pages.rs
+msgid "Beat counter"
+msgstr "Contador de beats"
+
+#: crates/app/src/prefs/pages.rs
+msgid "Squares in each deck header light up beat by beat, the first of the bar brighter, with the bars of the phrase under them. With phrases, the header also counts down the bars to the next phrase and names it."
+msgstr "Los cuadros del encabezado de cada deck se encienden beat a beat, el primero del compás más brillante, con los compases de la frase debajo. Con frases, el encabezado también cuenta los compases que faltan para la próxima frase y la nombra."
+
+#: crates/app/src/prefs/pages.rs
+msgid "Phase meter"
+msgstr "Medidor de fase"
+
+#: crates/app/src/prefs/pages.rs
+msgid "In 2-Deck, a line under each overview shows how early or late the deck's beats land against the master deck's, with arrows for which way to move the tempo fader."
+msgstr "En 2 decks, una línea bajo cada vista general muestra qué tan adelantados o atrasados caen los beats del deck respecto de los del deck master, con flechas que indican hacia dónde mover el fader de tempo."
+
+#: crates/app/src/prefs/pages.rs
+msgid "Track end warning"
+msgstr "Aviso de fin de pista"
+
+#: crates/app/src/prefs/pages.rs
+msgid "A playing deck's remaining time blinks red this long before the track ends. Not while a loop plays."
+msgstr "El tiempo restante de un deck que suena parpadea en rojo este tiempo antes de que termine la pista. No mientras suena un loop."
+
+#: crates/app/src/prefs/pages.rs
+msgid "Warning type"
+msgstr "Tipo de aviso"
+
+#: crates/app/src/prefs/pages.rs
+msgid "What blinks near the track's end: the remaining time in red, the ring round the deck's jog in its color, or both."
+msgstr "Qué parpadea cerca del final de la pista: el tiempo restante en rojo, el anillo alrededor del jog del deck en su color, o ambos."
+
+#: crates/app/src/prefs/pages.rs
+msgid "Hot cues placed from each track's phrases when it loads: Start, Intro end, All in, Build, Drop, Break, Drop 2 and Outro, always on the same pads. Your own cues stay. Smart cues aren't saved until you change one."
+msgstr "Hot cues ubicados según las frases de cada pista al cargarla: Start, Intro end, All in, Build, Drop, Break, Drop 2 y Outro, siempre en los mismos pads. Tus propios cues se conservan. Los Smart Cues no se guardan hasta que cambias uno."
+
+#: crates/app/src/prefs/pages.rs
+msgid "Bank A"
+msgstr "Banco A"
+
+#: crates/app/src/prefs/pages.rs
+msgid "Bank B"
+msgstr "Banco B"
+
+#: crates/app/src/prefs/pages.rs
+msgid "Bank"
+msgstr "Banco"
+
+#: crates/app/src/prefs/pages.rs
+msgid "Bank B keeps pads 1-8 for your own cues. A pad with your own cue keeps it, unless Hide own cues is on."
+msgstr "El banco B deja los pads 1-8 para tus propios cues. Un pad con un cue tuyo lo conserva, salvo que Ocultar cues propios esté activo."
+
+#: crates/app/src/prefs/pages.rs
+msgid "Number of cues"
+msgstr "Cantidad de cues"
+
+#: crates/app/src/prefs/pages.rs
+msgid "How many of the eight to place, from Start on."
+msgstr "Cuántos de los ocho ubicar, desde Start."
+
+#: crates/app/src/prefs/pages.rs
+msgid "Hide own cues"
+msgstr "Ocultar cues propios"
+
+#: crates/app/src/prefs/pages.rs
+msgid "Smart cues take every pad of their bank. Your own cues there come back when Smart Cues are off, and become memory cues if you keep the Smart cues."
+msgstr "Los Smart Cues ocupan todos los pads de su banco. Tus propios cues de ahí vuelven cuando Smart Cues está desactivado, y pasan a ser cues de memoria si conservas los Smart Cues."
+
+#: crates/app/src/prefs/pages.rs
+msgid "How the deck waveforms are colored. The colors of each style are picked in the waveform menu."
+msgstr "Cómo se colorean las formas de onda de los decks. Los colores de cada estilo se eligen en el menú de formas de onda."
+
+#: crates/app/src/prefs/pages.rs
+msgid "Half draws the waveforms from the bottom up."
+msgstr "Mitad dibuja las formas de onda de abajo hacia arriba."
+
+#: crates/app/src/prefs/pages.rs
+msgid "Needle"
+msgstr "Aguja"
+
+#: crates/app/src/prefs/pages.rs
+msgid "Where the play line sits in the large waveforms. Left shows more of what is coming."
+msgstr "Dónde queda la línea de reproducción en las formas de onda grandes. Izquierda muestra más de lo que viene."
+
+#: crates/app/src/prefs/pages.rs
+msgid "Size follows gain"
+msgstr "El tamaño sigue al gain"
+
+#: crates/app/src/prefs/pages.rs
+msgid "A deck's gain knob makes its large waveform taller or shorter."
+msgstr "La perilla de gain de un deck hace su forma de onda grande más alta o más baja."
+
+#: crates/app/src/prefs/pages.rs
+msgid "Low draws less, for computers that stutter: no close-up wave or white attacks, the large waveforms at standard resolution and at most 60 frames a second. Auto switches to Low when frames come too slowly while a deck first plays. {}"
+msgstr "Bajo dibuja menos, para equipos que se traban: sin onda de detalle ni ataques blancos, las formas de onda grandes a resolución estándar y a 60 cuadros por segundo como máximo. Auto cambia a Bajo cuando los cuadros llegan muy lento la primera vez que suena un deck. {}"
+
+#: crates/app/src/prefs/pages.rs
+msgid "Shows the phrases (intro, build, drop and so on) as a bar under each overview and as flags on the large waveforms. The same switch as PHRASES in the waveform menu."
+msgstr "Muestra las frases (intro, build, drop, etc.) como una barra bajo cada vista general y como banderas en las formas de onda grandes. Es el mismo interruptor que PHRASES en el menú de formas de onda."
+
+#: crates/app/src/prefs/pages.rs
+msgid "Phrase labels"
+msgstr "Etiquetas de frases"
+
+#: crates/app/src/prefs/pages.rs
+msgid "What each block of the 2-Deck phrase bar says: its type, its length in bars, or both. The flags on the large waveforms always name the next phrase."
+msgstr "Qué dice cada bloque de la barra de frases de 2 decks: su tipo, su duración en compases, o ambos. Las banderas de las formas de onda grandes siempre nombran la próxima frase."
+
+#: crates/app/src/prefs/pages.rs
+#: crates/app/src/prefs.rs
+msgid "Appearance"
+msgstr "Apariencia"
+
+#: crates/app/src/prefs/pages.rs
+msgid "Light is easier to read in daylight and at outdoor gigs; the waveforms stay on black in both. Match system follows your computer's light or dark setting."
+msgstr "Claro se lee mejor con luz de día y al aire libre; las formas de onda siguen sobre negro en ambos. Igual que el sistema sigue el ajuste claro u oscuro de tu equipo."
+
+#: crates/app/src/prefs/pages.rs
+msgid "Accent color"
+msgstr "Color de acento"
+
+#: crates/app/src/prefs/pages.rs
+msgid "The color of lit buttons, selected rows and highlights, in Dark and Light. Skin's accent uses the color the skin in use comes with; + picks any color, and the last one you picked stays in the row."
+msgstr "El color de los botones encendidos, las filas seleccionadas y los resaltados, en Oscuro y Claro. Acento del skin usa el color que trae el skin en uso; + elige cualquier color, y el último que elegiste queda en la fila."
+
+#: crates/app/src/prefs/pages.rs
+msgid "Interface scale"
+msgstr "Escala de la interfaz"
+
+#: crates/app/src/prefs/pages.rs
+msgid "Makes everything smaller to fit a small screen, or larger to read from further away. A step too large for this screen uses the largest that fits."
+msgstr "Hace todo más pequeño para caber en una pantalla chica, o más grande para leer desde más lejos. Un paso demasiado grande para esta pantalla usa el mayor que cabe."
+
 #: crates/app/src/prefs/pages.rs
 msgid "Language"
 msgstr "Idioma"
@@ -5566,3 +7223,565 @@ msgstr "Idioma"
 #: crates/app/src/prefs/pages.rs
 msgid "The language of the interface. Match system follows your computer's language. Text with no translation yet shows in English."
 msgstr "El idioma de la interfaz. Igual que el sistema usa el idioma de tu equipo. El texto que aún no tiene traducción se muestra en inglés."
+
+#: crates/app/src/prefs/pages.rs
+msgid "Splash screen"
+msgstr "Pantalla de inicio"
+
+#: crates/app/src/prefs/pages.rs
+msgid "Shows the openDJ logo, the version and each startup step while openDJ opens."
+msgstr "Muestra el logo de openDJ, la versión y cada paso del arranque mientras openDJ se abre."
+
+#: crates/app/src/prefs/pages.rs
+#: crates/app/src/prefs.rs
+msgid "Skins"
+msgstr "Skins"
+
+#: crates/app/src/prefs/pages.rs
+msgid "The skin in use and the skins you have. A skin can change colors, icons, the font, control faces and the layout; Theme's appearance, accent and scale stay yours."
+msgstr "El skin en uso y los skins que tienes. Un skin puede cambiar colores, íconos, la fuente, las caras de los controles y el diseño; la apariencia, el acento y la escala de Tema siguen siendo tuyos."
+
+#: crates/app/src/prefs/pages.rs
+msgid "Buttons"
+msgstr "Botones"
+
+#: crates/app/src/prefs/pages.rs
+msgid "Flat draws the deck's pads, tabs and bars as plain fills. Raised lights them from above, with a platter under the jog."
+msgstr "Plano dibuja los pads, pestañas y barras del deck con rellenos simples. Con relieve los ilumina desde arriba, con un plato bajo el jog."
+
+#: crates/app/src/prefs/pages.rs
+msgid "List text"
+msgstr "Texto de las listas"
+
+#: crates/app/src/prefs/pages.rs
+msgid "Larger text in the track list, the lists and the side panel, with taller rows to match."
+msgstr "Texto más grande en la lista de pistas, las listas y el panel lateral, con filas más altas."
+
+#: crates/app/src/prefs/pages.rs
+msgid "Dot"
+msgstr "Punto"
+
+#: crates/app/src/prefs/pages.rs
+msgid "Strip"
+msgstr "Franja"
+
+#: crates/app/src/prefs/pages.rs
+msgid "Track color"
+msgstr "Color de la pista"
+
+#: crates/app/src/prefs/pages.rs
+msgid "How a track's color shows in the track list."
+msgstr "Cómo se muestra el color de una pista en la lista de pistas."
+
+#: crates/app/src/prefs/pages.rs
+msgid "Camelot"
+msgstr "Camelot"
+
+#: crates/app/src/prefs/pages.rs
+msgid "Key color"
+msgstr "Color de la tonalidad"
+
+#: crates/app/src/prefs/pages.rs
+msgid "Accent: keys are white, and while a track plays the keys that mix with it light up in your accent color. Camelot: every key takes its color from the Camelot wheel, so keys that mix sit in neighboring colors; 8A and 8B share one."
+msgstr "Acento: las tonalidades son blancas y, mientras suena una pista, las que combinan con ella se encienden en tu color de acento. Camelot: cada tonalidad toma su color de la rueda Camelot, así las que combinan quedan en colores vecinos; 8A y 8B comparten uno."
+
+#: crates/app/src/prefs/pages.rs
+msgid "List waveforms"
+msgstr "Formas de onda en la lista"
+
+#: crates/app/src/prefs/pages.rs
+msgid "The small waveforms in the track list: shades of lilac, or the full color of the deck waveforms (deep red lows, amber mids, ice-blue highs)."
+msgstr "Las formas de onda pequeñas de la lista de pistas: tonos de lila, o todo el color de las formas de onda de los decks (graves rojo profundo, medios ámbar, agudos azul hielo)."
+
+#: crates/app/src/prefs/plugins.rs
+msgid "This copy of openDJ came without its plugin helper (opendj-plugin-host), so CLAP, VST3 and Audio Unit plugins can't run."
+msgstr "Esta copia de openDJ vino sin su asistente de plugins (opendj-plugin-host), así que los plugins CLAP, VST3 y Audio Unit no pueden ejecutarse."
+
+#: crates/app/src/prefs/plugins.rs
+msgid "Scan for plugins"
+msgstr "Buscar plugins"
+
+#: crates/app/src/prefs/plugins.rs
+msgid "Formats"
+msgstr "Formatos"
+
+#: crates/app/src/prefs/plugins.rs
+msgid "Scan when openDJ starts"
+msgstr "Buscar al iniciar openDJ"
+
+#: crates/app/src/prefs/plugins.rs
+msgid "Looks for new or updated plugins in the background at start-up, so they show up without pressing Scan. Only changed files are opened."
+msgstr "Busca plugins nuevos o actualizados en segundo plano al iniciar, para que aparezcan sin presionar Buscar. Solo se abren los archivos que cambiaron."
+
+#: crates/app/src/prefs/plugins.rs
+msgid "Details…"
+msgstr "Detalles…"
+
+#: crates/app/src/prefs/plugins.rs
+msgid "Instruments switched on show in the Jam list and the Instrument input in the MIC panel."
+msgstr "Los instrumentos activados aparecen en la lista de Jam y en la entrada Instrument del panel MIC."
+
+#: crates/app/src/prefs/plugins.rs
+msgid "Effects switched on show in every FX list: decks, Beat FX, Mic and Aux."
+msgstr "Los efectos activados aparecen en todas las listas de FX: decks, Beat FX, Mic y Aux."
+
+#: crates/app/src/prefs/plugins.rs
+msgid "{} Plugin folders are on the Setup tab."
+msgstr "{} Las carpetas de plugins están en la pestaña Configuración."
+
+#: crates/app/src/prefs/plugins.rs
+msgid "Search instruments and makers"
+msgstr "Buscar instrumentos y fabricantes"
+
+#: crates/app/src/prefs/plugins.rs
+msgid "Search effects and makers"
+msgstr "Buscar efectos y fabricantes"
+
+#: crates/app/src/prefs/plugins.rs
+msgid "{} of {} on"
+msgstr "{} de {} activados"
+
+#: crates/app/src/prefs/privacy.rs
+msgid "See what's sent"
+msgstr "Ver qué se envía"
+
+#: crates/app/src/prefs/privacy.rs
+msgid "The exact text of the next weekly send."
+msgstr "El texto exacto del próximo envío semanal."
+
+#: crates/app/src/prefs/privacy.rs
+msgid "openDJ"
+msgstr "openDJ"
+
+#: crates/app/src/prefs/privacy.rs
+msgid "Website"
+msgstr "Sitio web"
+
+#: crates/app/src/prefs/privacy.rs
+msgid "Free and open source under the GPL, version 2 or later. Built with love in Oakland, CA by DJ Nahuel."
+msgstr "Libre y de código abierto bajo la GPL, versión 2 o posterior. Hecho con cariño en Oakland, CA por DJ Nahuel."
+
+#: crates/app/src/prefs/privacy.rs
+msgid "Ask before quitting"
+msgstr "Preguntar antes de salir"
+
+#: crates/app/src/prefs/privacy.rs
+msgid "Closing openDJ or picking Quit asks first, naming the decks playing and any recording or broadcast that would stop. Cancel is the default, so a stray Return keeps playing."
+msgstr "Cerrar openDJ o elegir Salir pregunta primero, nombrando los decks que suenan y cualquier grabación o transmisión que se detendría. Cancelar es la opción predeterminada, así un Enter por error deja la música sonando."
+
+#: crates/app/src/prefs/privacy.rs
+msgid "Report…"
+msgstr "Reportar…"
+
+#: crates/app/src/prefs/privacy.rs
+msgid "Report a bug"
+msgstr "Reportar un error"
+
+#: crates/app/src/prefs/privacy.rs
+msgid "Opens a bug report on GitHub with your system filled in."
+msgstr "Abre un reporte de error en GitHub con los datos de tu sistema."
+
+#: crates/app/src/prefs/privacy.rs
+msgid "Suggest…"
+msgstr "Sugerir…"
+
+#: crates/app/src/prefs/privacy.rs
+msgid "Suggest a feature"
+msgstr "Sugerir una función"
+
+#: crates/app/src/prefs/privacy.rs
+msgid "Opens a feature request on GitHub."
+msgstr "Abre una solicitud de función en GitHub."
+
+#: crates/app/src/prefs/privacy.rs
+msgid "Logs and crash reports"
+msgstr "Registros e informes de fallos"
+
+#: crates/app/src/prefs/privacy.rs
+msgid "Opens the folder to attach to a bug report."
+msgstr "Abre la carpeta para adjuntar a un reporte de error."
+
+#: crates/app/src/prefs/privacy.rs
+msgid "Check for updates"
+msgstr "Buscar actualizaciones"
+
+#: crates/app/src/prefs/privacy.rs
+msgid "Once at start, openDJ asks GitHub whether a newer release is out. Nothing about you or your music is sent."
+msgstr "Una vez al iniciar, openDJ pregunta a GitHub si hay una versión más nueva. No se envía nada sobre ti ni tu música."
+
+#: crates/app/src/prefs/privacy.rs
+msgid "Share usage stats"
+msgstr "Compartir estadísticas de uso"
+
+#: crates/app/src/prefs/privacy.rs
+msgid "Once a week, anonymous totals go to opendj.app: version, system, minutes played, layouts, controller models and features used, and audio dropouts and crashes. Never track names, file paths, searches or anything that identifies you or this computer. The totals help decide what to fix and build next, and are public at opendj.app/stats."
+msgstr "Una vez por semana, se envían totales anónimos a opendj.app: versión, sistema, minutos reproducidos, diseños, modelos de controlador y funciones usadas, y cortes de audio y fallos. Nunca nombres de pistas, rutas de archivos, búsquedas ni nada que te identifique a ti o a este equipo. Los totales ayudan a decidir qué corregir y construir después, y son públicos en opendj.app/stats."
+
+#: crates/app/src/prefs/privacy.rs
+msgid "Usage stats are off in this build or by DO_NOT_TRACK."
+msgstr "Las estadísticas de uso están desactivadas en esta versión o por DO_NOT_TRACK."
+
+#: crates/app/src/prefs/sources.rs
+msgid "Cache for played tracks"
+msgstr "Caché de pistas reproducidas"
+
+#: crates/app/src/prefs/sources.rs
+msgid "Streaming"
+msgstr "Streaming"
+
+#: crates/app/src/prefs/storage.rs
+#: crates/app/src/prefs.rs
+msgid "Storage"
+msgstr "Almacenamiento"
+
+#: crates/app/src/prefs/storage.rs
+msgid "Clear the analysis cache, stems and played tracks"
+msgstr "Borrar la caché de análisis, los stems y las pistas reproducidas"
+
+#: crates/app/src/prefs/tags.rs
+msgid "Tags sit in groups you make, such as Mood, Instruments or Vibe. Each group is a search word (mood:uplifting) and a filter on the bar above the track list."
+msgstr "Las etiquetas van en grupos que tú creas, como Mood, Instrumentos o Vibe. Cada grupo es una palabra de búsqueda (mood:uplifting) y un filtro en la barra sobre la lista de pistas."
+
+#: crates/app/src/prefs/tags.rs
+msgid "Several"
+msgstr "Varias"
+
+#: crates/app/src/prefs/tags.rs
+msgid "One"
+msgstr "Una"
+
+#: crates/app/src/prefs/tags.rs
+msgid "Remove {}?"
+msgstr "¿Quitar {}?"
+
+#: crates/app/src/prefs/tags.rs
+msgid "Add a group"
+msgstr "Agregar un grupo"
+
+#: crates/app/src/prefs/tags.rs
+msgid "Another set of tags, such as Vibe or Energy."
+msgstr "Otro conjunto de etiquetas, como Vibe o Energía."
+
+#: crates/app/src/prefs/tags.rs
+msgid "No tags in this group yet: add them in the Info tab."
+msgstr "Aún no hay etiquetas en este grupo: agrégalas en la pestaña Info."
+
+#: crates/app/src/prefs/tags.rs
+msgid "Rename a tag and press Return: it changes on every track. A name the group has already merges the two."
+msgstr "Renombra una etiqueta y presiona Enter: cambia en todas las pistas. Un nombre que el grupo ya tiene combina las dos."
+
+#: crates/app/src/prefs/tags.rs
+msgid "Delete {}?"
+msgstr "¿Eliminar {}?"
+
+#: crates/app/src/prefs/tags.rs
+msgid "Or merge it"
+msgstr "O combínala"
+
+#: crates/app/src/prefs/vinyl.rs
+msgid "Timecode vinyl isn't part of this edition of openDJ."
+msgstr "El vinilo con timecode no es parte de esta edición de openDJ."
+
+#: crates/app/src/prefs/vinyl.rs
+msgid "Beta. Play tracks from a turntable or CDJ with a timecode record or CD (DVS). Connect it to a DVS mixer or an audio interface with phono or line inputs."
+msgstr "Beta. Reproduce pistas desde un tocadiscos o CDJ con un disco o CD de timecode (DVS). Conéctalo a un mixer DVS o a una interfaz de audio con entradas phono o de línea."
+
+#: crates/app/src/prefs/vinyl.rs
+msgid "The pair of input channels the turntable or CDJ is on."
+msgstr "El par de canales de entrada donde está el tocadiscos o CDJ."
+
+#: crates/app/src/prefs/vinyl.rs
+msgid "Vinyl control"
+msgstr "Control por vinilo"
+
+#: crates/app/src/prefs/vinyl.rs
+msgid "The record drives the deck: speed, direction and where the needle is."
+msgstr "El disco maneja el deck: velocidad, dirección y dónde está la aguja."
+
+#: crates/app/src/prefs/vinyl.rs
+msgid "Timecode"
+msgstr "Timecode"
+
+#: crates/app/src/prefs/vinyl.rs
+msgid "The control record or CD."
+msgstr "El disco o CD de control."
+
+#: crates/app/src/prefs/vinyl.rs
+msgid "Record speed"
+msgstr "Velocidad del disco"
+
+#: crates/app/src/prefs/vinyl.rs
+msgid "Line"
+msgstr "Línea"
+
+#: crates/app/src/prefs/vinyl.rs
+msgid "Phono"
+msgstr "Phono"
+
+#: crates/app/src/prefs/vinyl.rs
+msgid "Input level"
+msgstr "Nivel de entrada"
+
+#: crates/app/src/prefs/vinyl.rs
+msgid "Phono: the turntable goes straight into the interface. Line: a CDJ, or a mixer's or interface's phono preamp in between."
+msgstr "Phono: el tocadiscos va directo a la interfaz. Línea: un CDJ, o el preamplificador phono de un mixer o una interfaz en el medio."
+
+#: crates/app/src/prefs/vinyl.rs
+msgid "Absolute"
+msgstr "Absoluto"
+
+#: crates/app/src/prefs/vinyl.rs
+msgid "Relative"
+msgstr "Relativo"
+
+#: crates/app/src/prefs/vinyl.rs
+msgid "Constant"
+msgstr "Constante"
+
+#: crates/app/src/prefs/vinyl.rs
+msgid "Mode"
+msgstr "Modo"
+
+#: crates/app/src/prefs/vinyl.rs
+msgid "Absolute: the deck plays where the needle is. Relative: it follows the record's speed only, so loops and hot cues work. Constant: it keeps the record's speed; the needle can be lifted."
+msgstr "Absoluto: el deck suena donde está la aguja. Relativo: solo sigue la velocidad del disco, así funcionan los loops y hot cues. Constante: mantiene la velocidad del disco; se puede levantar la aguja."
+
+#: crates/app/src/prefs/vinyl.rs
+msgid "Cue point"
+msgstr "Punto de cue"
+
+#: crates/app/src/prefs/vinyl.rs
+msgid "Nearest hot cue"
+msgstr "Hot cue más cercano"
+
+#: crates/app/src/prefs/vinyl.rs
+msgid "Needle drop"
+msgstr "Caída de aguja"
+
+#: crates/app/src/prefs/vinyl.rs
+msgid "In relative mode, where dropping the needle takes the deck."
+msgstr "En modo relativo, a dónde lleva al deck dejar caer la aguja."
+
+#: crates/app/src/prefs/vinyl.rs
+msgid "Lead-in"
+msgstr "Surco de entrada"
+
+#: crates/app/src/prefs/vinyl.rs
+msgid "Record before the track starts: the needle there waits at the track's start."
+msgstr "El disco antes de que empiece la pista: ahí la aguja espera en el inicio de la pista."
+
+#: crates/app/src/prefs/vinyl.rs
+msgid "All decks"
+msgstr "Todos los decks"
+
+#: crates/app/src/prefs/vinyl.rs
+msgid "Set up for"
+msgstr "Configurar para"
+
+#: crates/app/src/prefs/vinyl.rs
+msgid "Picks each deck's input and level for a DVS mixer or interface."
+msgstr "Elige la entrada y el nivel de cada deck para un mixer o una interfaz DVS."
+
+#: crates/app/src/prefs/vinyl.rs
+msgid "Input boost"
+msgstr "Refuerzo de entrada"
+
+#: crates/app/src/prefs/vinyl.rs
+msgid "Raises quiet timecode before it is read."
+msgstr "Sube un timecode bajo antes de leerlo."
+
+#: crates/app/src/prefs.rs
+msgid "Effects"
+msgstr "Efectos"
+
+#: crates/app/src/prefs.rs
+msgid "Audio"
+msgstr "Audio"
+
+#: crates/app/src/prefs.rs
+msgid "Mixer"
+msgstr "Mixer"
+
+#: crates/app/src/prefs.rs
+msgid "Sources"
+msgstr "Fuentes"
+
+#: crates/app/src/prefs.rs
+msgid "Controllers"
+msgstr "Controladores"
+
+#: crates/app/src/prefs.rs
+msgid "Instruments & plugins"
+msgstr "Instrumentos y plugins"
+
+#: crates/app/src/prefs.rs
+msgid "Help & Privacy"
+msgstr "Ayuda y privacidad"
+
+#: crates/app/src/prefs.rs
+msgid "Music"
+msgstr "Música"
+
+#: crates/app/src/prefs.rs
+msgid "Gear"
+msgstr "Equipo"
+
+#: crates/app/src/prefs.rs
+msgid "Tempo and key"
+msgstr "Tempo y tonalidad"
+
+#: crates/app/src/prefs.rs
+msgid "Theme"
+msgstr "Tema"
+
+#: crates/app/src/prefs.rs
+msgid "General"
+msgstr "General"
+
+#: crates/app/src/prefs.rs
+msgid "Analysis"
+msgstr "Análisis"
+
+#: crates/app/src/prefs.rs
+msgid "Health"
+msgstr "Salud"
+
+#: crates/app/src/prefs.rs
+msgid "Devices"
+msgstr "Dispositivos"
+
+#: crates/app/src/prefs.rs
+msgid "MIDI clock"
+msgstr "Reloj MIDI"
+
+#: crates/app/src/prefs.rs
+msgid "Hardware"
+msgstr "Hardware"
+
+#: crates/app/src/prefs.rs
+msgid "The deck's effects switch off. Their beats and dry/wet stay as you set them."
+msgstr "Los efectos del deck se apagan. Sus beats y su dry/wet quedan como los dejaste."
+
+#: crates/app/src/prefs.rs
+msgid "EQ and filter"
+msgstr "EQ y filtro"
+
+#: crates/app/src/prefs.rs
+msgid "EQ, kills, filter and sculpt go back to the middle."
+msgstr "EQ, kills, filtro y esculpir vuelven al centro."
+
+#: crates/app/src/prefs.rs
+msgid "The gain knob goes back to 0 dB; auto gain still levels each track."
+msgstr "La perilla de gain vuelve a 0 dB; el gain automático sigue nivelando cada pista."
+
+#: crates/app/src/prefs.rs
+msgid "Tempo"
+msgstr "Tempo"
+
+#: crates/app/src/prefs.rs
+msgid "The tempo fader goes back to 0%. A synced deck still takes the tempo it follows."
+msgstr "El fader de tempo vuelve a 0%. Un deck sincronizado sigue tomando el tempo que sigue."
+
+#: crates/app/src/prefs.rs
+msgid "Internal"
+msgstr "Interno"
+
+#: crates/app/src/prefs.rs
+msgid "External: a hardware mixer (DJM, Xone, Rane) does the EQ, faders, crossfader and headphone cue. Each deck plays on its own output at full level, and openDJ's mixer, Automix and limiter are off."
+msgstr "Externo: un mixer físico (DJM, Xone, Rane) hace el EQ, los faders, el crossfader y el cue de audífonos. Cada deck suena por su propia salida a nivel completo, y el mixer, Automix y el limitador de openDJ están desactivados."
+
+#: crates/app/src/prefs.rs
+msgid "Wire each deck's channels to a mixer channel. A sampler without its own output plays on Deck 1's."
+msgstr "Conecta los canales de cada deck a un canal del mixer. Un sampler sin salida propia suena por la del Deck 1."
+
+#: crates/app/src/prefs.rs
+msgid "Pick a device for each deck and wire its channels to a mixer channel."
+msgstr "Elige un dispositivo para cada deck y conecta sus canales a un canal del mixer."
+
+#: crates/app/src/prefs.rs
+msgid "Clean"
+msgstr "Limpia"
+
+#: crates/app/src/prefs.rs
+msgid "Pre-fader"
+msgstr "Pre-fader"
+
+#: crates/app/src/prefs.rs
+msgid "Post-fader"
+msgstr "Post-fader"
+
+#: crates/app/src/prefs.rs
+msgid "Deck outputs"
+msgstr "Salidas de los decks"
+
+#: crates/app/src/prefs.rs
+msgid "Clean: before EQ, filter and deck FX, for your own effects in a DAW. Pre-fader: after them, before the channel fader and crossfader. Post-fader: what each deck adds to the master mix; together they add up to it."
+msgstr "Limpia: antes del EQ, el filtro y los FX del deck, para tus propios efectos en un DAW. Pre-fader: después de ellos, antes del fader de canal y el crossfader. Post-fader: lo que cada deck aporta a la mezcla master; juntas suman la mezcla."
+
+#: crates/app/src/prefs.rs
+msgid "Some deck outputs are on another device than the master, so they can drift apart by a few samples. Put them all on one device (or a macOS aggregate device) to record them in step."
+msgstr "Algunas salidas de deck están en un dispositivo distinto al del master, así que pueden desfasarse unas pocas muestras. Ponlas todas en un mismo dispositivo (o en un dispositivo agregado de macOS) para grabarlas a tiempo."
+
+#: crates/app/src/prefs.rs
+msgid "Recording input"
+msgstr "Entrada de grabación"
+
+#: crates/app/src/prefs.rs
+msgid "What recordings and broadcasts take: the master mix, or one Mixer channel as it comes in. With an external mixer, pick the channel its record out comes in on."
+msgstr "Qué toman las grabaciones y transmisiones: la mezcla master, o un canal del Mixer tal como entra. Con un mixer externo, elige el canal por donde entra su salida de grabación."
+
+#: crates/app/src/prefs.rs
+msgid "OSC"
+msgstr "OSC"
+
+#: crates/app/src/prefs.rs
+msgid "Lets TouchOSC, Open Stage Control, Resolume, TouchDesigner, QLab and other Open Sound Control apps press any button and move any fader, and follow what changes. /channel1/play 1 plays deck 1. See the user guide for every address."
+msgstr "Permite que TouchOSC, Open Stage Control, Resolume, TouchDesigner, QLab y otras apps de Open Sound Control presionen cualquier botón y muevan cualquier fader, y sigan lo que cambia. /channel1/play 1 reproduce el deck 1. La guía de usuario tiene todas las direcciones."
+
+#: crates/app/src/prefs.rs
+msgid "Port"
+msgstr "Puerto"
+
+#: crates/app/src/prefs.rs
+msgid "The UDP port openDJ listens on. 9000 at first."
+msgstr "El puerto UDP en el que openDJ escucha. 9000 al principio."
+
+#: crates/app/src/prefs.rs
+msgid "Send to"
+msgstr "Enviar a"
+
+#: crates/app/src/prefs.rs
+msgid "Only this computer"
+msgstr "Solo este equipo"
+
+#: crates/app/src/prefs.rs
+msgid "Off, tablets and other computers on your network can control openDJ too."
+msgstr "Desactivado, las tablets y otros equipos de tu red también pueden controlar openDJ."
+
+#: crates/app/src/prefs.rs
+msgid "Send only"
+msgstr "Solo enviar"
+
+#: crates/app/src/prefs.rs
+msgid "Ignores incoming controls, so other apps can follow openDJ but not change it. /subscribe still works."
+msgstr "Ignora los controles entrantes, así otras apps pueden seguir a openDJ pero no cambiarlo. /subscribe sigue funcionando."
+
+#: crates/app/src/prefs.rs
+msgid "When tags differ"
+msgstr "Cuando las etiquetas difieren"
+
+#: crates/app/src/prefs.rs
+msgid "Whose titles, ratings and colors a track keeps."
+msgstr "De quién son los títulos, valoraciones y colores que conserva una pista."
+
+#: crates/app/src/prefs.rs
+msgid "{} database"
+msgstr "Base de datos de {}"
+
+#: crates/app/src/prefs.rs
+msgid "{} has no lists to bring in, only tracks."
+msgstr "{} no tiene listas para traer, solo pistas."
+
+#: crates/app/src/prefs.rs
+msgid "Grids and cues you edit in openDJ stay either way. Import brings it in now. openDJ checks {}'s files each time it starts and brings in what changed; you can change these choices in Settings › Library."
+msgstr "Los grids y cues que edites en openDJ se conservan de todos modos. Importar la trae ahora. openDJ revisa los archivos de {} cada vez que se inicia y trae lo que cambió; puedes cambiar estas opciones en Ajustes › Biblioteca."
