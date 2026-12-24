@@ -28,8 +28,6 @@ use crate::track::{Hotcue, Track};
 /// Slots in the Phrases set (and pads in a bank).
 pub const SLOTS: usize = 8;
 
-/// Beats in a bar; the grid's bars start on every fourth beat from beat 0.
-const BAR: f64 = 4.0;
 /// How far before the music's end the Outro cue goes without an Outro.
 const OUTRO_FALLBACK_BARS: f64 = 16.0;
 
@@ -61,15 +59,16 @@ pub fn phrases_set(track: &Track, phrases: &[Phrase]) -> Vec<SmartCue> {
     if track.bpm <= 0.0 || track.duration <= 0.0 {
         return Vec::new();
     }
-    let bar_of = |seconds: f64| (track.beat_at(seconds) / BAR).round();
-    let at_bar = |bar: f64| track.seconds_at(bar * BAR);
+    let bar_beats = track.beats_per_bar();
+    let bar_of = |seconds: f64| (track.beat_at(seconds) / bar_beats).round();
+    let at_bar = |bar: f64| track.seconds_at(bar * bar_beats);
     let snap = |seconds: f64| at_bar(bar_of(seconds));
     let end_of = |i: usize| phrases.get(i + 1).map_or(track.duration, |p| p.start);
     let first_drop = phrases.iter().position(|p| p.kind == PhraseKind::Drop);
 
     let mut at: [Option<f64>; SLOTS] = [None; SLOTS];
     // 1 Start: the first bar line at or after the track's start.
-    let first_bar = (track.beat_at(0.0) / BAR - 1e-6).ceil();
+    let first_bar = (track.beat_at(0.0) / bar_beats - 1e-6).ceil();
     at[0] = Some(at_bar(first_bar));
     // 2 Intro end.
     if phrases.first().is_some_and(|p| p.kind == PhraseKind::Intro) {
@@ -120,7 +119,7 @@ pub fn phrases_set(track: &Track, phrases: &[Phrase]) -> Vec<SmartCue> {
     {
         Some((_, p)) => Some(p.start),
         None => {
-            let last_bar = (track.beat_at(track.duration) / BAR).floor();
+            let last_bar = (track.beat_at(track.duration) / bar_beats).floor();
             let bar = last_bar - OUTRO_FALLBACK_BARS;
             (bar > first_bar).then(|| at_bar(bar))
         }

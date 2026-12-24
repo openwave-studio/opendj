@@ -12,9 +12,11 @@ openDJ already finds phrases (Intro, Build, Drop, Chorus, Breakdown, Outro) on e
 
 ## What Changes
 
-- **Phrases, a new Automix length.** The mix starts on a phrase change of the outgoing track (its outro, or the last phrase start far enough from the end) and brings the incoming track in from the first bar of its intro, beatmatched, so the incoming track's first phrase change lands on a phrase change of the outgoing one. The mix lasts as long as the shorter of outgoing outro and incoming intro, 8 to 32 bars.
+- **Phrases, a new Automix length.** The mix starts on a phrase change of the outgoing track (its outro, or the last phrase start far enough from the end) and brings the incoming track in from the first bar of its intro, beatmatched, so the incoming track's first phrase change lands on a phrase change of the outgoing one. The mix lasts as many whole 8-bar phrases (8, 16, 24 or 32 bars) as fit before the outgoing sound ends, capped by the incoming intro.
 - **Imported points win.** A VirtualDJ or Traktor fade-out point on the outgoing track, and a start point on the incoming one, are used before detected phrases.
 - **Falls back quietly.** No phrases, a tempo out of the tempo fader's reach, or a track too short: the mix is 16 bars, or 15 s when the tempos can't be matched. The status line says which.
+- **Bars everywhere.** Every mix start (including the 12 s, 15 s and 30 s lengths and both fallbacks) and every incoming cue lands on a bar of its track's grid. Bar length follows the grid's meter (the median beats between downbeats, 4 when unknown), and phrase cuts use the track's measured period when one stands out, with the 8/16-bar prior and the music's phase otherwise.
+- **Vocals kept apart.** When cached vocal levels are available and the ordinary plan overlaps the tracks' lead vocals, the plan picks an instrumental tail into an instrumental head, else the longest vocal gap even under 8 bars, else a cut at a shared gap, and marks a stem-level duck only when no vocal-free point exists. A pair with no overlapping vocals keeps the ordinary plan.
 - **Bass swap on a phrase.** With Bass swap, the bass changes over at a phrase change inside the mix, not at its halfway point.
 - **The plan on screen.** The Automix shading on the deck overviews already shows where the mix starts and ends; it now follows the phrase points, and the status line reads "Mixing into <title> at the outro in 0:42".
 - **Phrase countdown on the deck**: builds the "Drop · 8 bars left" already specified in `add-phrase-analysis` (its task 1.5b), so a DJ mixing by hand sees the next change coming.
@@ -28,16 +30,16 @@ None.
 
 ### Modified Capabilities
 
-- `automix`: the Phrases length, imported points, fallbacks, bass swap on a phrase
+- `automix`: the Phrases length, bar-aligned starts and cues, vocal-aware points, meter-aware bars, imported points, fallbacks, bass swap on a phrase
 - `sync`: Phrase quantize, start on the leader's next phrase
 
 ## Out of Scope
 
 - An "Auto" style that picks Smooth, Filter, Bass swap or Cut from the phrases on each side, and energy-aware ordering: after energy per phrase (`add-phrase-analysis` 1.2b) and a benchmark against rekordbox phrases.
-- Stem-based transitions (vocals out before the incoming vocals come in): with `add-stem-fx-and-acapella`.
+- Stem-based transitions (vocals out before the incoming vocals come in): with `add-stem-fx-and-acapella`. The plan only marks a needed stem-level duck; it does not apply one yet.
 - Automix on decks 3 and 4.
-- Changing how phrases are found; that stays in `add-phrase-analysis`.
+- Changing how phrases are found: the measured period/phase work is #1777 (#1695, #1696, #1750, #1751); this change consumes it.
 
 ## Impact
 
-app `automix.rs` (length, mix plan), `remote.rs` (phone remote lengths), settings `automix_length` (new index at the end, so saved choices keep their meaning), engine sync/quantize (Phrase size, armed start), deck header in `deck.slint`, user guide `automix.md` and `decks.md` (Sync and quantize).
+app `automix.rs` (length, mix plan), `automix_phrases.rs` (plan, vocal-aware points, bar helper), `beat_counter.rs`, `browser/cues.rs`, `deck_display.rs`, `vocal_pass.rs`, settings `automix_length` (new index at the end, so saved choices keep their meaning), engine `key_changes.rs` and `smart_cues.rs` (meter-aware bars), user guide `automix.md` and `decks.md`. Planned later in this change: `remote.rs` (phone remote lengths), engine sync/quantize (Phrase size, armed start), deck header in `deck.slint`.

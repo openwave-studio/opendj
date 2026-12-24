@@ -16,9 +16,10 @@ use std::collections::HashMap;
 use std::sync::Arc;
 
 use opendj_control::{ControlHandle, ControlRegistry};
+use opendj_engine::track::Source;
 use opendj_engine::{deck_group, eq_group, quick_effect_group, Track, NUM_DECKS};
 
-use crate::automix_phrases::{self, Plan, Start};
+use crate::automix_phrases::{self, Plan, Start, Vocal};
 use crate::AppWindow;
 
 /// What Automix needs from the rest of the app: the Automix list and a way
@@ -279,8 +280,9 @@ pub struct AutoMix {
     /// Played tracks go back to the end of the list instead of coming off.
     repeat: bool,
     /// The Phrases length's plan for the playing track and the one
-    /// waiting, by the tracks' addresses, so phrases are found once.
-    plan: Option<((usize, usize), Option<Plan>)>,
+    /// waiting, by the tracks' addresses and whether their vocal levels
+    /// have arrived, so phrases and vocals are found once.
+    plan: Option<((usize, usize, usize), Option<Plan>)>,
     /// The mix length and style picked for the mix into a track, by its
     /// id, over the panel's (indices into [`LENGTHS`] and [`STYLES`]).
     overrides: HashMap<usize, (Option<usize>, Option<usize>)>,
@@ -335,6 +337,13 @@ fn sound_end(t: &Track) -> f64 {
 fn fmt_countdown(seconds: f64) -> String {
     let s = seconds.max(0.0).ceil() as u64;
     format!("{}:{:02}", s / 60, s % 60)
+}
+
+fn vocal_levels(t: &Track) -> Option<Arc<Vec<u8>>> {
+    let Source::File(path) = &t.source else {
+        return None;
+    };
+    crate::vocal_pass::levels(path)
 }
 
 impl AutoMix {
@@ -796,7 +805,11 @@ impl AutoMix {
         let start = self.planned_start(live, end - len - lead, tracks);
         let now = self.fade_now.pressed();
         let cut = now && std::mem::take(&mut self.cut_now);
-        let style = if cut { Style::Cut } else { style };
+        let style = if cut || self.current_plan().is_some_and(|p| p.vocal == Vocal::Cut) {
+            Style::Cut
+        } else {
+            style
+        };
         if !n.cued || !(now || pos >= start) {
             self.phase = Phase::Playing { live, next };
             return;
@@ -821,6 +834,21 @@ impl AutoMix {
                 self.length_for(live, tracks),
                 Length::Bars(_) | Length::Phrases
             ) && self.matchable(live, tracks);
+        let planned_in = (self.length_for(live, tracks) == Length::Phrases)
+            .then(|| self.current_plan().map(|p| p.in_start))
+            .flatten();
+        let to_start = if let Some(s) = planned_in {
+            if let Some(inc) = tracks[other].as_deref().filter(|t| t.duration > 0.0) {
+                if !self.decks[other].play.get_bool() {
+                    self.decks[other]
+                        .playposition
+                        .set((s / inc.duration).clamp(0.0, 1.0));
+                }
+            }
+            s
+        } else {
+            self.position(other, tracks)
+        };
         let swap = match (self.length_for(live, tracks), self.current_plan()) {
             (Length::Phrases, Some(p)) => p.swap.map_or(0.5, |s| {
                 ((s - start) / (end - start).max(1e-3)).clamp(0.1, 0.9)
@@ -838,7 +866,7 @@ impl AutoMix {
             style,
             start,
             end,
-            to_start: self.position(other, tracks),
+            to_start,
             xfade_from: x,
             saved_low: self.decks.each_ref().map(|d| d.eq_low.get()),
             saved_filter: self.decks.each_ref().map(|d| d.filter.get()),
@@ -866,9 +894,9 @@ impl AutoMix {
             (Length::Phrases, _) if self.current_plan().is_some() => {
                 self.current_plan().map_or(start, |p| p.start)
             }
-            (Length::Bars(_), Some(t)) if t.bpm > 0.0 => {
-                let bar = 4.0 * t.beat_length();
-                (t.first_beat + ((start - t.first_beat) / bar).floor() * bar).max(0.0)
+            (Length::Bars(_), Some(t)) if t.bpm > 0.0 => automix_phrases::bar_before(t, start),
+            (Length::Seconds(s), Some(t)) if s > 0.0 && t.bpm > 0.0 => {
+                automix_phrases::bar_before(t, start)
             }
             _ => start,
         }
@@ -968,7 +996,7 @@ impl AutoMix {
                             .map(|s| automix_phrases::in_point(t, &automix_phrases::of(t), s))
                     })
                 } else {
-                    sound_start(t)
+                    sound_start(t).map(|s| automix_phrases::bar_before(t, s))
                 };
                 if let Some(start) = start.filter(|_| t.duration > 0.0) {
                     let d = &self.decks[deck];
@@ -1091,7 +1119,8 @@ impl AutoMix {
             Length::Seconds(s) => s * self.decks[deck].speed().max(0.1),
             Length::Bars(n) => {
                 let beat = tracks[deck].as_deref().map_or(0.5, Track::beat_length);
-                n * 4.0 * beat
+                let bar = tracks[deck].as_deref().map_or(4.0, Track::beats_per_bar);
+                n * bar * beat
             }
             Length::Phrases => self.current_plan().map_or(0.0, |p| p.end - p.start),
         }
@@ -1148,12 +1177,16 @@ impl AutoMix {
             self.plan = None;
             return;
         };
-        let key = (Arc::as_ptr(out) as usize, Arc::as_ptr(inc) as usize);
+        let out_vocals = vocal_levels(out);
+        let inc_vocals = vocal_levels(inc);
+        let ready =
+            (if out_vocals.is_some() { 1 } else { 0 }) | (if inc_vocals.is_some() { 2 } else { 0 });
+        let key = (Arc::as_ptr(out) as usize, Arc::as_ptr(inc) as usize, ready);
         if self.plan.as_ref().is_some_and(|(k, _)| *k == key) {
             return;
         }
         let cue = self.position(1 - live, tracks);
-        let plan = automix_phrases::plan(
+        let plan = automix_phrases::plan_with_vocals(
             out,
             &automix_phrases::of(out),
             self.end_of(out),
@@ -1161,6 +1194,8 @@ impl AutoMix {
             &automix_phrases::of(inc),
             cue,
             host.pair_mix(out.id, inc.id),
+            out_vocals.as_deref().map(Vec::as_slice),
+            inc_vocals.as_deref().map(Vec::as_slice),
         );
         self.plan = Some((key, plan));
     }
@@ -1782,6 +1817,48 @@ mod tests {
         assert!(((b1 - b0) * 40.0 - 12.0).abs() < 0.1, "12 s from its cue");
         assert!(b0 < 0.1, "from its cue near the start: {b0}");
         assert!(spans[2..].iter().all(Option::is_none));
+    }
+
+    #[test]
+    fn seconds_and_fallback_mixes_start_on_a_bar() {
+        let mut r = Rig::new(vec![track(0, 40.0), track(1, 40.0)]);
+        let mut out = (*track(0, 40.0)).clone();
+        out.bpm = 120.0;
+        out.first_beat = 0.3;
+        out.grid = Default::default();
+        let out = Arc::new(out);
+        let mut inc = (*track(1, 40.0)).clone();
+        inc.bpm = 120.0;
+        inc.first_beat = 0.3;
+        inc.grid = Default::default();
+        let inc = Arc::new(inc);
+        let tracks = [Some(out.clone()), Some(inc), None, None];
+        for length in [1, 2, 3] {
+            r.automix.length = length;
+            let start = r.automix.planned_start(0, 7.3, &tracks);
+            let beat = out.beat_at(start) / out.beats_per_bar();
+            assert!(
+                (beat - beat.round()).abs() < 1e-6,
+                "{length}: {start} s, {beat} bars"
+            );
+        }
+        // The 16-bar fallback and the 15-second tempo-mismatch fallback.
+        r.automix.length = PHRASES;
+        let start = r.automix.planned_start(0, 7.3, &tracks);
+        let beat = out.beat_at(start) / out.beats_per_bar();
+        assert!((beat - beat.round()).abs() < 1e-6, "{start}");
+        let mut fast = (*track(1, 40.0)).clone();
+        fast.bpm = 190.0;
+        fast.first_beat = 0.3;
+        fast.grid = Default::default();
+        let tracks = [Some(out.clone()), Some(Arc::new(fast)), None, None];
+        let start = r.automix.planned_start(0, 7.3, &tracks);
+        let beat = out.beat_at(start) / out.beats_per_bar();
+        assert!((beat - beat.round()).abs() < 1e-6, "{start}");
+        // Incoming cues for non-Phrases mixes land on a bar.
+        let cue = automix_phrases::bar_before(&out, 7.1);
+        let beat = out.beat_at(cue) / out.beats_per_bar();
+        assert!((beat - beat.round()).abs() < 1e-6, "{cue}");
     }
 
     #[test]
