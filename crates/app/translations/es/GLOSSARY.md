@@ -52,6 +52,7 @@ other apps, and openDJ's own product names (openDJ, openDJ Studio).
 | Genre | Género | |
 | Headphones | Audífonos | To confirm with testers: "auriculares" in some countries. |
 | History | Historial | |
+| In Prep | En preparación | The stage; Inbox keeps its name. |
 | Input | Entrada | |
 | Key | Tonalidad | "Tono" where there is no room. |
 | Language | Idioma | |
@@ -64,6 +65,7 @@ other apps, and openDJ's own product names (openDJ, openDJ Studio).
 | Mute | Silenciar | |
 | Output | Salida | |
 | Phrase | Frase | |
+| Play Ready | Listas para tocar | The stage. |
 | Play | Reproducir | "Tocar" for what the DJ plays for the room (requests, "por tocar"). The PLAY button keeps its name. |
 | Queue | Cola | |
 | Rating | Valoración | |
@@ -78,6 +80,7 @@ other apps, and openDJ's own product names (openDJ, openDJ Studio).
 | Tag | Etiqueta | |
 | Theme | Tema | |
 | Title | Título | |
+| Tour | Recorrido | |
 | Track | Pista | To confirm with testers: "tema" and "track" are also common. |
 | Unload | Vaciar | Not "descargar", which is Download. |
 | Up Next | Siguientes | |

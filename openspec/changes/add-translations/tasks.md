@@ -32,7 +32,7 @@
 
 ## 6. Docs
 
-- [ ] 6.1 Starlight locales with Spanish at `/docs/es`, language picker, English fallback
+- [x] 6.1 Starlight locales with Spanish at `/docs/es`, language picker, English fallback
 - [ ] 6.2 Introduction, Install and the getting-started pages in Spanish
 - [ ] 6.3 The app's Help links open the page in the app's language where it exists
 
