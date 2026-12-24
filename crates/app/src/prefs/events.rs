@@ -494,6 +494,8 @@ impl Prefs {
                 crate::language::choose(index);
                 if let Some(app) = self.app.upgrade() {
                     show_page_names(&app.global::<Preferences>());
+                    // The Jam column's menus and kinds are made in Rust.
+                    crate::instruments::refresh(&app);
                 }
                 self.refresh();
             }

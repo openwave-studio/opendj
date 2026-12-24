@@ -44,6 +44,9 @@ pub struct Language {
     pub name: String,
     /// The share of its lines that are translated, 0 to 1.
     pub translated: f32,
+    /// Whether native speakers are still checking it: the file's
+    /// `X-Language-Status` header says `beta`.
+    pub beta: bool,
 }
 
 impl Language {
@@ -57,6 +60,7 @@ struct Catalog {
     code: &'static str,
     name: String,
     translated: f32,
+    beta: bool,
     rule: plural::Rule,
     /// (context, English) to the translated forms.
     lines: HashMap<(String, String), Vec<String>>,
@@ -78,6 +82,9 @@ impl Catalog {
                 name.to_string()
             },
             translated: done as f32 / total as f32,
+            beta: file
+                .header("X-Language-Status")
+                .eq_ignore_ascii_case("beta"),
             rule: plural::Rule::from_header(file.header("Plural-Forms")),
             lines: file
                 .entries
@@ -109,6 +116,7 @@ pub fn languages() -> Vec<Language> {
             code: c.code,
             name: c.name.clone(),
             translated: c.translated,
+            beta: c.beta,
         })
         .collect()
 }
@@ -373,6 +381,16 @@ mod tests {
             trn!("{} track in {}", "{} tracks in {}", 3, folder),
             "3 tracks in Inbox"
         );
+    }
+
+    #[test]
+    fn a_file_says_it_is_beta_in_its_header() {
+        let beta = Catalog::read(
+            "xx",
+            "msgid \"\"\nmsgstr \"\"\n\"X-Language-Status: beta\\n\"\n",
+        );
+        assert!(beta.beta);
+        assert!(!Catalog::read("xx", "msgid \"\"\nmsgstr \"\"\n\"Language: xx\\n\"\n").beta);
     }
 
     #[test]

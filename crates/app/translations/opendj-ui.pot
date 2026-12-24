@@ -551,6 +551,7 @@ msgid "Sound"
 msgstr ""
 
 #: crates/app/ui/deck_groove.slint
+#: crates/app/ui/session_sample.slint
 msgid "Pitch"
 msgstr ""
 
@@ -601,6 +602,7 @@ msgstr ""
 #: crates/app/ui/library_health.slint
 #: crates/app/src/browser/columns.rs
 #: crates/app/src/browser/filters.rs
+#: crates/app/src/instruments.rs
 #: crates/app/src/prefs/broadcasting.rs
 msgid "Genre"
 msgstr ""
@@ -618,6 +620,7 @@ msgid "Sequencer"
 msgstr ""
 
 #: crates/app/ui/deck_groove.slint
+#: crates/app/src/instruments.rs
 msgid "Synth"
 msgstr ""
 
@@ -1127,6 +1130,7 @@ msgid "From"
 msgstr ""
 
 #: crates/app/ui/deck_looper.slint
+#: crates/app/src/instruments.rs
 msgid "Instrument"
 msgstr ""
 
@@ -1229,6 +1233,7 @@ msgstr ""
 #: crates/app/ui/fxbar.slint
 #: crates/app/ui/instruments.slint
 #: crates/app/ui/stems_bar.slint
+#: crates/app/src/instruments.rs
 msgid "Drums"
 msgstr ""
 
@@ -1433,6 +1438,7 @@ msgstr ""
 
 #: crates/app/ui/deck_presets.slint
 #: crates/app/ui/room_eq.slint
+#: crates/app/src/instruments.rs
 msgid "Preset"
 msgstr ""
 
@@ -3198,6 +3204,7 @@ msgid "Picks"
 msgstr ""
 
 #: crates/app/ui/library_side.slint
+#: crates/app/ui/session_sample.slint
 #: crates/app/ui/sources.slint
 #: crates/app/src/browser/columns.rs
 #: crates/app/src/wave_look.rs
@@ -3205,6 +3212,7 @@ msgid "Length"
 msgstr ""
 
 #: crates/app/ui/library_side.slint
+#: crates/app/src/instruments.rs
 #: crates/app/src/prefs/pages.rs
 msgid "Style"
 msgstr ""
@@ -3956,6 +3964,7 @@ msgid "Web page"
 msgstr ""
 
 #: crates/app/ui/lyrics.slint
+#: crates/app/src/automix.rs
 #: crates/app/src/browser/usb.rs
 #: crates/app/src/main.rs
 msgid "Starting…"
@@ -4688,6 +4697,7 @@ msgid "Before"
 msgstr ""
 
 #: crates/app/ui/room_eq.slint
+#: crates/app/ui/session.slint
 msgid "After"
 msgstr ""
 
@@ -4793,11 +4803,19 @@ msgid "Cue in headphones"
 msgstr ""
 
 #: crates/app/ui/session.slint
-msgid "Record arm (coming)"
+msgid "Record arm"
 msgstr ""
 
 #: crates/app/ui/session.slint
 msgid "Solo"
+msgstr ""
+
+#: crates/app/ui/session.slint
+msgid "Plays the {}"
+msgstr ""
+
+#: crates/app/ui/session.slint
+msgid "Loading plug-ins"
 msgstr ""
 
 #: crates/app/ui/session.slint
@@ -4841,6 +4859,62 @@ msgstr ""
 
 #: crates/app/ui/session.slint
 msgid "Insert MIDI Track"
+msgstr ""
+
+#: crates/app/ui/session.slint
+msgid "Launch Settings…"
+msgstr ""
+
+#: crates/app/ui/session.slint
+msgid "Edit Sample"
+msgstr ""
+
+#: crates/app/ui/session.slint
+msgid "Double Loop"
+msgstr ""
+
+#: crates/app/ui/session.slint
+msgid "Insert Scene"
+msgstr ""
+
+#: crates/app/ui/session.slint
+msgid "Track Color"
+msgstr ""
+
+#: crates/app/ui/session.slint
+msgid "Launch"
+msgstr ""
+
+#: crates/app/ui/session.slint
+msgid "Legato"
+msgstr ""
+
+#: crates/app/ui/session.slint
+msgid "Follow"
+msgstr ""
+
+#: crates/app/ui/session.slint
+msgid "A"
+msgstr ""
+
+#: crates/app/ui/session.slint
+msgid "B"
+msgstr ""
+
+#: crates/app/ui/session.slint
+msgid "Launch Scene"
+msgstr ""
+
+#: crates/app/ui/session.slint
+msgid "No Color"
+msgstr ""
+
+#: crates/app/ui/session.slint
+msgid "Rename clip"
+msgstr ""
+
+#: crates/app/ui/session.slint
+msgid "Rename scene {}"
 msgstr ""
 
 #: crates/app/ui/session.slint
@@ -4934,6 +5008,62 @@ msgstr ""
 
 #: crates/app/ui/session.slint
 msgid "Not built yet"
+msgstr ""
+
+#: crates/app/ui/session_sample.slint
+msgid "Clip"
+msgstr ""
+
+#: crates/app/ui/session_sample.slint
+msgid "Start"
+msgstr ""
+
+#: crates/app/ui/session_sample.slint
+msgid "End"
+msgstr ""
+
+#: crates/app/ui/session_sample.slint
+msgid "Loop"
+msgstr ""
+
+#: crates/app/ui/session_sample.slint
+msgid "Position"
+msgstr ""
+
+#: crates/app/ui/session_sample.slint
+#: crates/app/src/prefs.rs
+msgid "Audio"
+msgstr ""
+
+#: crates/app/ui/session_sample.slint
+#: crates/app/src/browser/filters.rs
+msgid "BPM"
+msgstr ""
+
+#: crates/app/ui/session_sample.slint
+msgid "Halve the tempo"
+msgstr ""
+
+#: crates/app/ui/session_sample.slint
+msgid "Double the tempo"
+msgstr ""
+
+#: crates/app/ui/session_sample.slint
+msgid "Not warped"
+msgstr ""
+
+#: crates/app/ui/session_sample.slint
+#: crates/app/src/prefs/audio.rs
+#: crates/app/src/prefs.rs
+msgid "Gain"
+msgstr ""
+
+#: crates/app/ui/session_sample.slint
+msgid "Back to devices"
+msgstr ""
+
+#: crates/app/ui/session_sample.slint
+msgid "The file wasn't found"
 msgstr ""
 
 #: crates/app/ui/skins.slint
@@ -5311,6 +5441,7 @@ msgid "Cancel all"
 msgstr ""
 
 #: crates/app/ui/sources.slint
+#: crates/app/src/instruments.rs
 #: crates/app/src/prefs/broadcasting.rs
 #: crates/app/src/prefs/pages.rs
 msgid "Format"
@@ -6078,6 +6209,62 @@ msgstr ""
 msgid "It crashed while being looked at ({})."
 msgstr ""
 
+#: crates/app/src/automix.rs
+msgid "Automix needs openDJ's mixer: set Mixer to openDJ in Settings › Mixer."
+msgstr ""
+
+#: crates/app/src/automix.rs
+msgid "Add tracks to the Automix list first."
+msgstr ""
+
+#: crates/app/src/automix.rs
+msgid "Stopped: the deck was paused."
+msgstr ""
+
+#: crates/app/src/automix.rs
+msgid "The Automix list has finished."
+msgstr ""
+
+#: crates/app/src/automix.rs
+msgid "Loading the next track…"
+msgstr ""
+
+#: crates/app/src/automix.rs
+msgid "Last track. Add more to keep going."
+msgstr ""
+
+#: crates/app/src/automix.rs
+msgid "Mixing into {}"
+msgstr ""
+
+#: crates/app/src/automix.rs
+msgid "Mixing into {} in {}"
+msgstr ""
+
+#: crates/app/src/automix.rs
+msgid "Mixing into {} at the outro in {}"
+msgstr ""
+
+#: crates/app/src/automix.rs
+msgid "Mixing into {} on a phrase in {}"
+msgstr ""
+
+#: crates/app/src/automix.rs
+msgid "Mixing into {} at its mix point in {}"
+msgstr ""
+
+#: crates/app/src/automix.rs
+msgid "Mixing into {} as you mixed it before in {}"
+msgstr ""
+
+#: crates/app/src/automix.rs
+msgid "Mixing into {} (15 s: tempos too far apart) in {}"
+msgstr ""
+
+#: crates/app/src/automix.rs
+msgid "Mixing into {} (16 bars: no phrases) in {}"
+msgstr ""
+
 #: crates/app/src/backup.rs
 msgid "the library"
 msgstr ""
@@ -6489,10 +6676,6 @@ msgstr ""
 
 #: crates/app/src/browser/filters.rs
 msgid "Main genre"
-msgstr ""
-
-#: crates/app/src/browser/filters.rs
-msgid "BPM"
 msgstr ""
 
 #: crates/app/src/browser/filters.rs
@@ -7473,11 +7656,15 @@ msgid "Pick a recording in Mixed Sets first."
 msgstr ""
 
 #: crates/app/src/browser/recordings.rs
-msgid "No recording of this session in Mixed Sets."
+msgid "Couldn't open openDJ Studio: {}"
 msgstr ""
 
 #: crates/app/src/browser/recordings.rs
-msgid "Couldn't open openDJ Studio: {}"
+msgid "This list has no tracks to open in Studio."
+msgstr ""
+
+#: crates/app/src/browser/recordings.rs
+msgid "Couldn't hand the list to openDJ Studio: {}"
 msgstr ""
 
 #: crates/app/src/browser/recordings.rs
@@ -8219,6 +8406,69 @@ msgid "Choose an image"
 msgstr ""
 
 #: crates/app/src/instruments.rs
+msgid "Sampler"
+msgstr ""
+
+#: crates/app/src/instruments.rs
+msgctxt "instruments"
+msgid "Kind"
+msgstr ""
+
+#: crates/app/src/instruments.rs
+msgid "Maker"
+msgstr ""
+
+#: crates/app/src/instruments.rs
+msgid "Sound type"
+msgstr ""
+
+#: crates/app/src/instruments.rs
+msgid "Subtype"
+msgstr ""
+
+#: crates/app/src/instruments.rs
+msgid "Character"
+msgstr ""
+
+#: crates/app/src/instruments.rs
+msgid "Synths"
+msgstr ""
+
+#: crates/app/src/instruments.rs
+msgid "Keys and samplers"
+msgstr ""
+
+#: crates/app/src/instruments.rs
+msgid "Tools"
+msgstr ""
+
+#: crates/app/src/instruments.rs
+msgid "Pd patches"
+msgstr ""
+
+#: crates/app/src/instruments.rs
+#: crates/app/src/prefs/pages.rs
+msgid "Inputs"
+msgstr ""
+
+#: crates/app/src/instruments.rs
+msgid "Hardware synths"
+msgstr ""
+
+#: crates/app/src/instruments.rs
+msgctxt "effects"
+msgid "Built in"
+msgstr ""
+
+#: crates/app/src/instruments.rs
+msgid "Plug-ins"
+msgstr ""
+
+#: crates/app/src/instruments.rs
+msgid "Pd effects"
+msgstr ""
+
+#: crates/app/src/instruments.rs
 msgid "Built in"
 msgstr ""
 
@@ -8243,6 +8493,11 @@ msgid "Not plugged in"
 msgstr ""
 
 #: crates/app/src/instruments.rs
+#: crates/app/src/prefs/audio.rs
+msgid "Microphone"
+msgstr ""
+
+#: crates/app/src/instruments.rs
 msgid "No input picked"
 msgstr ""
 
@@ -8256,6 +8511,10 @@ msgstr ""
 
 #: crates/app/src/instruments.rs
 msgid "Rack preset"
+msgstr ""
+
+#: crates/app/src/instruments.rs
+msgid "MIDI effect"
 msgstr ""
 
 #: crates/app/src/instruments.rs
@@ -8300,6 +8559,10 @@ msgstr ""
 
 #: crates/app/src/language.rs
 msgid "{} (partial)"
+msgstr ""
+
+#: crates/app/src/language.rs
+msgid "{} (beta)"
 msgstr ""
 
 #: crates/app/src/lastfm.rs
@@ -8614,11 +8877,6 @@ msgid "Compacting…"
 msgstr ""
 
 #: crates/app/src/prefs/audio.rs
-#: crates/app/src/prefs.rs
-msgid "Gain"
-msgstr ""
-
-#: crates/app/src/prefs/audio.rs
 msgid "Auto gain"
 msgstr ""
 
@@ -8716,10 +8974,6 @@ msgstr ""
 
 #: crates/app/src/prefs/audio.rs
 msgid "{} · mono"
-msgstr ""
-
-#: crates/app/src/prefs/audio.rs
-msgid "Microphone"
 msgstr ""
 
 #: crates/app/src/prefs/audio.rs
@@ -9757,10 +10011,6 @@ msgid "Outputs"
 msgstr ""
 
 #: crates/app/src/prefs/pages.rs
-msgid "Inputs"
-msgstr ""
-
-#: crates/app/src/prefs/pages.rs
 msgid "Timing"
 msgstr ""
 
@@ -10585,10 +10835,6 @@ msgstr ""
 
 #: crates/app/src/prefs.rs
 msgid "Effects"
-msgstr ""
-
-#: crates/app/src/prefs.rs
-msgid "Audio"
 msgstr ""
 
 #: crates/app/src/prefs.rs

@@ -558,6 +558,7 @@ def new(lang, name):
         f"Language: {lang}\n"
         "Plural-Forms: nplurals=2; plural=(n != 1);\n"
         f"X-Language-Name: {name}\n"
+        "X-Language-Status: beta\n"
     )
     preamble = (
         f"# {name} translation of openDJ.\n"

@@ -47,8 +47,10 @@ GitHub's pencil button on the file does both in the browser.
    what the language calls itself: `scripts/translations.py new de "Deutsch"`.
    Without Python, copy `opendj-ui.pot` to
    `crates/app/translations/<lang>/LC_MESSAGES/opendj-ui.po` and add
-   `Language`, `Plural-Forms` and `X-Language-Name` lines to its header, as
-   in the Spanish file.
+   `Language`, `Plural-Forms`, `X-Language-Name` and `X-Language-Status: beta`
+   lines to its header, as in the Spanish file. With the status line,
+   Settings lists the language as "(beta)"; remove it once native speakers
+   have checked the translation.
 2. Check `Plural-Forms` in the header: it says how your language counts
    (the [gettext manual lists them](https://www.gnu.org/software/gettext/manual/html_node/Plural-forms.html)).
 3. Copy the Spanish `GLOSSARY.md` and decide the same questions for your
