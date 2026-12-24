@@ -803,6 +803,8 @@ fn library_command(command: &str) -> i32 {
 fn run(graphics: Rc<graphics::Choice>) -> Result<(), Box<dyn std::error::Error>> {
     // openDJ Lite: the folders picked in earlier runs, readable again.
     sandbox::open_saved();
+    // Before the start-up steps say anything.
+    language::start();
     // Before any thread starts: Beat This! takes a few cores, not all.
     opendj_engine::background::configure();
     // Windows wakes sleeping threads only every 15.6 ms unless asked for

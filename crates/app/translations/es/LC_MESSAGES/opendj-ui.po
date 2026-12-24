@@ -24,8 +24,8 @@ msgid "No settings match."
 msgstr "Ningún ajuste coincide."
 
 #: crates/app/src/language.rs
-msgid "System"
-msgstr "Sistema"
+msgid "Match system"
+msgstr "Igual que el sistema"
 
 #: crates/app/src/language.rs
 msgid "{} (partial)"
@@ -36,5 +36,5 @@ msgid "Language"
 msgstr "Idioma"
 
 #: crates/app/src/prefs/pages.rs
-msgid "The language of the interface. System follows your computer's language. Text with no translation yet shows in English."
-msgstr "El idioma de la interfaz. Sistema usa el idioma de tu equipo. El texto que aún no tiene traducción se muestra en inglés."
+msgid "The language of the interface. Match system follows your computer's language. Text with no translation yet shows in English."
+msgstr "El idioma de la interfaz. Igual que el sistema usa el idioma de tu equipo. El texto que aún no tiene traducción se muestra en inglés."

@@ -99,8 +99,12 @@ screen is marked for translation" in
 - `scripts/translations.py extract` collects the marked text into the
   template and brings every language file in step with it: new lines are
   added empty, lines no longer in the source are dropped, translations are
-  kept. It runs before a translation round and before a release; a pull
-  request that adds text doesn't need to run it.
+  kept. A line whose English was reworded keeps its translation, marked
+  `#, fuzzy` until a translator confirms it (fuzzy lines show in English).
+  It runs before a translation round and before a release; a pull request
+  that adds text doesn't need to run it. Release prep runs
+  `scripts/translations.py check --release`, which fails while the template
+  is behind the source.
 - `scripts/translations.py pseudo` writes a pseudo-language, `xx`, with
   every line accented and about 30% longer. Build and run with
   `OPENDJ_LANG=xx` to see which labels clip and which text isn't marked

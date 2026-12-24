@@ -42,7 +42,6 @@ other apps, and openDJ's own product names (openDJ, openDJ Studio).
 | Artist | Artista | |
 | Bar | Compás | |
 | Cancel | Cancelar | |
-| Collection | Colección | |
 | Controller | Controlador | |
 | Cover | Portada | |
 | Delete | Eliminar | Gone for good. |

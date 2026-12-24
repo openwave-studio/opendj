@@ -1,14 +1,14 @@
 ## ADDED Requirements
 
 ### Requirement: Interface language
-openDJ SHALL show its interface in the language picked in Settings › Appearance › Language, which SHALL offer System, English and every language bundled with the app under that language's own name. System SHALL follow the operating system's language and SHALL fall back to English when that language is not bundled. A line with no translation SHALL show in English. Changing the language SHALL change the screens without a restart, and the choice SHALL be saved. Words DJs use in English, and the names of controllers, effects, plugins and mapping controls, SHALL NOT be translated. Logs, the command line and the MCP server SHALL stay in English.
+openDJ SHALL show its interface in the language picked in Settings › Appearance › Theme › Language, which SHALL offer System, English and every language bundled with the app under that language's own name. System SHALL follow the operating system's language and SHALL fall back to English when that language is not bundled. A line with no translation SHALL show in English. Changing the language SHALL change the screens without a restart, and the choice SHALL be saved. Words DJs use in English, and the names of controllers, effects, plugins and mapping controls, SHALL NOT be translated. Logs, the command line and the MCP server SHALL stay in English.
 
 #### Scenario: Spanish system
 - **WHEN** the DJ opens openDJ for the first time on a computer set to Spanish
 - **THEN** the screens, menus and status lines show in Spanish, and CUE, SYNC and BPM read as before
 
 #### Scenario: Picking a language
-- **WHEN** the DJ picks English in Settings › Appearance › Language on that computer
+- **WHEN** the DJ picks English in Settings › Appearance › Theme › Language on that computer
 - **THEN** the screens switch to English at once and openDJ opens in English next time
 
 #### Scenario: A line not yet translated

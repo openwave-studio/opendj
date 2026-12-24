@@ -38,7 +38,7 @@ pub fn labels() -> Vec<String> {
     codes()
         .into_iter()
         .map(|code| match code {
-            i18n::SYSTEM => i18n::tr!("System"),
+            i18n::SYSTEM => i18n::tr!("Match system"),
             i18n::ENGLISH => "English".to_string(),
             code => match languages.iter().find(|l| l.code == code) {
                 Some(l) if l.partial() => i18n::tr!("{} (partial)", l.name),
@@ -53,6 +53,13 @@ pub fn labels() -> Vec<String> {
 pub fn chosen() -> usize {
     let saved = saved();
     codes().iter().position(|c| *c == saved).unwrap_or(0)
+}
+
+/// Picks the saved language for text made in Rust. Call first thing, so
+/// the start-up steps and anything said before the window exists are in
+/// it too; [`install`] then tells Slint.
+pub fn start() {
+    i18n::select(i18n::pick(&saved()));
 }
 
 /// Shows the saved language. Call once the window exists and before it

@@ -819,7 +819,7 @@ impl Prefs {
                             MENU,
                             &opendj_i18n::tr!("Language"),
                             &opendj_i18n::tr!(
-                                "The language of the interface. System follows your \
+                                "The language of the interface. Match system follows your \
                                  computer's language. Text with no translation yet shows \
                                  in English."
                             ),

@@ -10,8 +10,10 @@ file, crates/app/translations/<lang>/LC_MESSAGES/opendj-ui.po.
                                       the source and bring every language
                                       file in step with it: new lines added
                                       empty, lines gone from the source
-                                      dropped, translations kept. Run it
-                                      before translating and before a release
+                                      dropped, translations kept (a reworded
+                                      line keeps its translation, marked
+                                      fuzzy). Run it before translating and
+                                      before a release
     scripts/translations.py check     fail if a language file does not parse
                                       or a translation's {} holes differ from
                                       its English; print how much of each
@@ -19,6 +21,9 @@ file, crates/app/translations/<lang>/LC_MESSAGES/opendj-ui.po.
                                       lines are new since the last extract
                                       (never a failure: a pull request that
                                       adds text need not touch these files)
+    scripts/translations.py check --release
+                                      as check, and fail when the template is
+                                      behind the source: for release prep
     scripts/translations.py pseudo    write the pseudo-language "xx": every
                                       line accented and about 30% longer, for
                                       finding labels that clip. Not committed;
@@ -28,6 +33,7 @@ file, crates/app/translations/<lang>/LC_MESSAGES/opendj-ui.po.
                                       Name as the language calls itself)
 """
 
+import difflib
 import os
 import re
 import sys
@@ -383,7 +389,26 @@ def merged(path, messages):
         if t.plural:
             t.strings = (t.strings + [""] * forms)[:forms]
         entries.append(t)
+    carry_reworded(old, entries, set(messages))
     return header, entries
+
+
+def carry_reworded(old, entries, current):
+    """Keeps a translation whose English was reworded: the nearest new line
+    without one takes it, marked fuzzy for a translator to confirm, so a
+    fixed typo in the English doesn't throw the translation away."""
+    dropped = {e.msgid: e for e in old if e.key() not in current and e.translated()}
+    for t in entries:
+        if not dropped:
+            return
+        if any(t.strings):
+            continue
+        near = difflib.get_close_matches(t.msgid, list(dropped), n=1, cutoff=0.75)
+        if not near:
+            continue
+        e = dropped.pop(near[0])
+        if bool(e.plural) == bool(t.plural) and len(e.strings) == len(t.strings):
+            t.strings, t.comments, t.fuzzy = e.strings, e.comments, True
 
 
 def language_files():
@@ -428,7 +453,7 @@ def holes_match(english, translation):
     return len(got_plain) + len(got_numbered) == len(plain)
 
 
-def check():
+def check(release=False):
     failures = []
     summary = []
     messages = source_messages()
@@ -439,10 +464,14 @@ def check():
         known = set()
     new, gone = len(set(messages) - known), len(known - set(messages))
     if new or gone:
-        summary.append(
+        stale = (
             f"template: {new} new lines and {gone} gone since the last "
             "scripts/translations.py extract"
         )
+        # A pull request may leave the template behind, so two of them don't
+        # collide on it; a release may not, or Settings would call a
+        # language complete that isn't.
+        (failures if release else summary).append(stale)
     for path in language_files():
         rel = path.relative_to(ROOT)
         lang = path.parent.parent.name
@@ -543,6 +572,8 @@ def main(argv):
         extract()
     elif argv[1:] == ["check"]:
         check()
+    elif argv[1:] == ["check", "--release"]:
+        check(release=True)
     elif argv[1:] == ["pseudo"]:
         pseudo()
     elif len(argv) == 4 and argv[1] == "new":

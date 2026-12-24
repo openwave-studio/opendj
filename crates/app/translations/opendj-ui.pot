@@ -21,7 +21,7 @@ msgid "No settings match."
 msgstr ""
 
 #: crates/app/src/language.rs
-msgid "System"
+msgid "Match system"
 msgstr ""
 
 #: crates/app/src/language.rs
@@ -33,5 +33,5 @@ msgid "Language"
 msgstr ""
 
 #: crates/app/src/prefs/pages.rs
-msgid "The language of the interface. System follows your computer's language. Text with no translation yet shows in English."
+msgid "The language of the interface. Match system follows your computer's language. Text with no translation yet shows in English."
 msgstr ""
