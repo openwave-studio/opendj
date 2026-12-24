@@ -2134,7 +2134,7 @@ fn ui(
                 arrange_ui::clock(
                     controls
                         .timeline()
-                        .seconds_at(monitor.beat().max(0.0), tempo),
+                        .seconds_at(monitor.heard().max(0.0), tempo),
                 )
                 .into(),
             );
@@ -2155,7 +2155,7 @@ fn ui(
                     &mut view.borrow_mut(),
                     tempo,
                     monitor.playing(),
-                    monitor.beat(),
+                    monitor.heard(),
                     &|t| monitor.arranged(t),
                 );
             }
@@ -2163,7 +2163,8 @@ fn ui(
             w.set_main_level(meter(w.get_main_level(), ml));
             w.set_main_level_r(meter(w.get_main_level_r(), mr));
             w.set_main_peak(peak_db(w.get_main_peak(), ml.max(mr)));
-            let beat = monitor.beat();
+            // What is heard now, under delay compensation.
+            let beat = monitor.heard();
             let bar = (beat / engine::QUANTUM).floor();
             let in_bar = beat.rem_euclid(engine::QUANTUM).floor();
             w.set_position(format!("{}.{}", bar as i64 + 1, in_bar as i64 + 1).into());

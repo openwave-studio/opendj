@@ -489,6 +489,8 @@ pub struct Monitor {
     /// what every track is heard late by under delay compensation.
     latency: [AtomicU32; MAX_TRACKS],
     largest: AtomicU32,
+    /// The same wait in beats at the tempo now, as `f64` bits.
+    late: AtomicU64,
 }
 
 /// A peak, starting a new one.
@@ -515,6 +517,7 @@ impl Monitor {
             load: AtomicU32::new(0),
             latency: std::array::from_fn(|_| AtomicU32::new(0)),
             largest: AtomicU32::new(0),
+            late: AtomicU64::new(0),
         }
     }
 
@@ -533,6 +536,19 @@ impl Monitor {
 
     pub fn beat(&self) -> f64 {
         f64::from_bits(self.beat.load(Ordering::Relaxed))
+    }
+
+    /// Beats everything is heard late by under delay compensation (see
+    /// [`Monitor::compensated`]).
+    pub fn late_beats(&self) -> f64 {
+        f64::from_bits(self.late.load(Ordering::Relaxed))
+    }
+
+    /// The beat being heard now: [`Monitor::beat`] less the wait for the
+    /// track with the most latency. The playhead shows it, and notes
+    /// played live are recorded against it.
+    pub fn heard(&self) -> f64 {
+        self.beat() - self.late_beats()
     }
 
     pub fn tempo(&self) -> f64 {
@@ -1994,6 +2010,10 @@ impl Engine {
         self.monitor
             .largest
             .store(largest as u32, Ordering::Relaxed);
+        self.monitor.late.store(
+            (largest as f64 * beats_per_frame).to_bits(),
+            Ordering::Relaxed,
+        );
         for t in 0..self.columns.len() {
             let routing = self.columns[t].routing;
             // Notes going out over MIDI leave the track's own sound quiet,

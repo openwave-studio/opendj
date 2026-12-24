@@ -21,7 +21,7 @@ Steps marked (after Live export) wait for the open pull request that adds audio 
 - [ ] 2.4 Returns and sends, the cue bus, deck lanes and Ext outputs aligned; mixer lanes read late by the largest latency; tests: a send nulls, a drawn mute lands on its frame
 - [x] 2.5 Monitored tracks and their sends skip the delay
 - [ ] 2.6 Latency changes crossfade without clicks (device kit click test)
-- [ ] 2.7 MIDI clock, Push lights, playhead, Link phase and the place of recorded notes and takes moved to match (the metronome already waits); export, freeze and `--render` drop the leading frames
+- [ ] 2.7 MIDI clock, Push lights, Link phase and the place of recorded audio takes moved to match (the metronome, the playhead and recorded notes already are); export, freeze and `--render` drop the leading frames
 - [ ] 2.8 Sidechain keys aligned (after Live export)
 - [ ] 2.9 Session deck: tracks aligned with each other; compare leaving the total against the decks with delaying the decks' monitor path, then build the pick
 - [ ] 2.10 Bench in the device kit: cost per compensated track against the budget, no allocation
