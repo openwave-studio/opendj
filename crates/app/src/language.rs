@@ -85,3 +85,60 @@ fn apply(code: &str) {
         eprintln!("language {code}: {e:?}");
     }
 }
+
+/// The docs' address, and the languages they are written in besides
+/// English (the Starlight locales in website/docs/astro.config.mjs). A
+/// page not written in one yet shows there in English.
+const DOCS: &str = "https://opendj.app/docs";
+const DOCS_LOCALES: [&str; 1] = ["es"];
+
+/// A docs page's address in the interface's language, where the docs
+/// have it; any other address as it is.
+pub fn docs_url(url: &str) -> String {
+    docs_url_in(i18n::current(), url)
+}
+
+fn docs_url_in(lang: &str, url: &str) -> String {
+    let Some(rest) = url.strip_prefix(DOCS) else {
+        return url.to_string();
+    };
+    let page = rest.is_empty() || rest.starts_with(['/', '#']);
+    let there = rest
+        .strip_prefix('/')
+        .and_then(|r| r.strip_prefix(lang))
+        .is_some_and(|r| r.is_empty() || r.starts_with(['/', '#']));
+    if page && !there && DOCS_LOCALES.contains(&lang) {
+        format!("{DOCS}/{lang}{rest}")
+    } else {
+        url.to_string()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_docs_link_opens_in_the_interface_language() {
+        let es = |url| docs_url_in("es", url);
+        assert_eq!(
+            es("https://opendj.app/docs/guide/looping.html#loop-rolls"),
+            "https://opendj.app/docs/es/guide/looping.html#loop-rolls"
+        );
+        assert_eq!(es("https://opendj.app/docs"), "https://opendj.app/docs/es");
+        // Already there, another site, or a page that only sounds like it.
+        for url in [
+            "https://opendj.app/docs/es/guide/decks.html",
+            "https://opendj.app/docs/es",
+            "https://opendj.app/docsets",
+            "https://opendj.app/#download",
+            "https://example.org/docs/guide",
+        ] {
+            assert_eq!(es(url), url);
+        }
+        // English, and a language the docs aren't written in.
+        let page = "https://opendj.app/docs/guide/fx.html";
+        assert_eq!(docs_url_in("en", page), page);
+        assert_eq!(docs_url_in("pt_BR", page), page);
+    }
+}

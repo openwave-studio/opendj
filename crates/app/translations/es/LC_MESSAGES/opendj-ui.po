@@ -464,6 +464,7 @@ msgid "No effect"
 msgstr "Sin efecto"
 
 #: crates/app/ui/deck_groove.slint
+#: crates/app/ui/session.slint
 msgid "New track"
 msgstr "Nueva pista"
 
@@ -4847,6 +4848,10 @@ msgstr "Arrastra a un deck para reproducir la Session ahí"
 #: crates/app/ui/session.slint
 msgid "Stop all"
 msgstr "Detener todo"
+
+#: crates/app/ui/session.slint
+msgid "New MIDI track"
+msgstr "Nueva pista MIDI"
 
 #: crates/app/ui/session.slint
 msgctxt "menu"

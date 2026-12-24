@@ -992,6 +992,8 @@ fn authorize_url(client_id: &str, challenge: &str, state: &str) -> String {
 }
 
 pub fn open_in_browser(url: &str) -> bool {
+    // A docs page opens in the interface's language where there is one.
+    let url = &crate::language::docs_url(url);
     if cfg!(windows) {
         // `start` would cut the URL at its first "&".
         return std::process::Command::new("rundll32")
