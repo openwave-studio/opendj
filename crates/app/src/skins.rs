@@ -1438,6 +1438,35 @@ fn assets_line(s: &opendj_skin::Skin) -> Option<String> {
             names.join(", ")
         ));
     }
+    if !s.frames.is_empty() {
+        let names: Vec<&str> = s.frames.iter().map(|a| a.name.as_str()).collect();
+        parts.push(format!(
+            "{} ({})",
+            plural(s.frames.len(), "frame", "frames"),
+            names.join(", ")
+        ));
+    }
+    if !s.buttons.is_empty() {
+        // One per button, with its states: "button +on +pressed".
+        let mut faces: Vec<String> = Vec::new();
+        for b in opendj_skin::BUTTONS {
+            let has = |n: &str| s.buttons.iter().any(|a| a.name == n);
+            if !has(b) {
+                continue;
+            }
+            let states: Vec<String> = opendj_skin::BUTTON_STATES
+                .iter()
+                .filter(|st| has(&format!("{b}-{st}")))
+                .map(|st| format!(" +{st}"))
+                .collect();
+            faces.push(format!("{b}{}", states.concat()));
+        }
+        parts.push(format!(
+            "{} ({})",
+            plural(faces.len(), "button face", "button faces"),
+            faces.join(", ")
+        ));
+    }
     let mut fonts = Vec::new();
     if let Some(f) = &s.ui_font {
         fonts.push(format!("ui {f}"));
@@ -1531,6 +1560,20 @@ fn validate_command(target: &str) -> i32 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn validate_lists_frames_and_button_faces() {
+        let circuit = opendj_skin::bundled()
+            .into_iter()
+            .find(|s| s.id == "opendj.circuit")
+            .unwrap();
+        let line = assets_line(&circuit).unwrap();
+        assert!(line.contains("3 frames (deck, fx-slot, mixer)"), "{line}");
+        assert!(
+            line.contains("3 button faces (button +hover +on +pressed, pad +on, tab +on)"),
+            "{line}"
+        );
+    }
 
     #[test]
     fn one_skin_for_both_appearances_and_the_old_keys_move() {

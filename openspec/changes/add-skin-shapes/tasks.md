@@ -24,8 +24,9 @@
 
 ## 5. Sharing
 
-- [ ] 5.1 `opendj skin validate`, skin-wasm and the gallery list frames, button faces and canvases
-- [ ] 5.2 Skins guide, `website/skins/llms.md` and the Circuit sample cover shapes
+- [x] 5.1 `opendj skin validate`, skin-wasm and the gallery list frames and button faces; the gallery page draws faces, frames and button faces in each scheme
+- [x] 5.2 Skins guide, `website/skins/llms.md` and the Circuit sample cover faces, frames and button faces
+- [ ] 5.3 Validate, the gallery, the guide, `llms.md` and the Circuit sample cover deck canvases (with section 4)
 
 ## 6. Shaped window (later stage)
 
