@@ -897,11 +897,13 @@ export component ReviewCard inherits Rectangle {
                         text: HealthUi.card.title-marked;
                         default-color: Theme.text;
                         default-font-size: 20px;
+                        max-lines: 1;
                     }
                     if HealthUi.card.marked: StyledText {
                         text: HealthUi.card.artist-marked;
                         default-color: Theme.text-dim;
                         default-font-size: 14px;
+                        max-lines: 1;
                     }
                     Rectangle { height: 6px; }
                     HorizontalLayout {

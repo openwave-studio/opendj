@@ -202,14 +202,21 @@ fn words(s: &str) -> Vec<String> {
         .collect()
 }
 
-/// The words (lower case, two characters or more) that `texts`, a track's
-/// title and artist, share with `file`, the name a relink would point to.
+/// The words (lower case) that `texts`, a track's title and artist, share
+/// with `file`, the name a relink would point to. Words that say nothing
+/// about a match are left out: one or two letters, numbers (a track
+/// number, a year) and the commonest little words.
 pub fn shared_words(texts: &[&str], file: &str) -> std::collections::HashSet<String> {
     let of_file: std::collections::HashSet<String> = words(file).into_iter().collect();
     texts
         .iter()
         .flat_map(|t| words(t))
-        .filter(|w| w.chars().count() >= 2 && of_file.contains(w))
+        .filter(|w| {
+            w.chars().count() >= 3
+                && !w.chars().all(|c| c.is_numeric())
+                && !["the", "and", "feat", "with", "for"].contains(&w.as_str())
+                && of_file.contains(w)
+        })
         .collect()
 }
 
@@ -308,17 +315,17 @@ mod tests {
         };
         assert_eq!(
             marked(file),
-            "[Daft] [Punk]/03 - [around]_[the]_[world] (Radio Edit).mp3"
+            "[Daft] [Punk]/03 - [around]_the_[world] (Radio Edit).mp3"
         );
-        assert_eq!(marked("Around the World"), "[Around] [the] [World]");
-        // A word only one side has, and one-letter words, stay plain.
-        let shared = shared_words(&["A Day in the Life"], "a night in paris.flac");
+        assert_eq!(marked("Around the World"), "[Around] the [World]");
+        // A word only one side has stays plain, and so do little words and
+        // numbers both have: they don't tell a right match from a wrong one.
+        let shared = shared_words(&["03 A Day in the Life"], "03 a night in the life.flac");
         assert_eq!(
-            mark_words("A Day in the Life", &shared),
+            mark_words("03 A Day in the Life", &shared),
             vec![
-                ("A Day ".to_string(), false),
-                ("in".to_string(), true),
-                (" the Life".to_string(), false)
+                ("03 A Day in the ".to_string(), false),
+                ("Life".to_string(), true)
             ]
         );
         assert!(mark_words("", &shared).is_empty());

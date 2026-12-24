@@ -1962,7 +1962,10 @@ impl Browser {
                 let mark =
                     |text: &str| marked_markdown(&relocate::mark_words(text, &shared), &color);
                 (
-                    styled(&format!("**{}**", mark(t.title.trim())), &t.title),
+                    match t.title.trim() {
+                        "" => Default::default(),
+                        title => styled(&format!("**{}**", mark(title)), title),
+                    },
                     styled(&mark(&t.artist), &t.artist),
                     styled(
                         &format!(
