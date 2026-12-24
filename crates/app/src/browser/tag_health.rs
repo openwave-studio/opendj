@@ -415,7 +415,7 @@ impl Browser {
             .map(|(keep, others)| (keep, others.into_iter().collect()))
             .collect();
         let s = self.merge_names(set, merges, "tag roll-up");
-        self.health_status = format!("Rolled up {} spelled like another. {s}", names_word(n));
+        self.health_status = format!("Rolled up {} like another. {s}", names_word(n));
         self.refresh_health_ui();
     }
 }

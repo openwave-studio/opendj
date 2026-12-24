@@ -10,7 +10,7 @@ House
 	Melodic House & Techno
 	Bass House
 	Future House
-	Jackin House | Jackin
+	Jackin House
 	Soulful House
 	Lo-Fi House
 	Microhouse
@@ -82,10 +82,10 @@ Trance
 	Acid Trance
 	Classic Trance
 	Dream Trance
-	Psytrance | Psychedelic Trance | Psy
+	Psytrance | Psychedelic Trance
 		Dark Psytrance
 		Full On
-		Goa Trance | Goa
+		Goa Trance
 		Psybreaks
 		Psyprog
 		Suomisaundi
@@ -94,7 +94,7 @@ Trance
 	Vocal Trance
 Drum & Bass | DnB | D&B
 	Jungle
-	Liquid Drum & Bass | Liquid Funk | Liquid DnB | Liquid
+	Liquid Drum & Bass | Liquid Funk | Liquid DnB
 	Jump Up
 	Halftime Drum & Bass
 	Darkcore
@@ -135,9 +135,9 @@ Breakbeat
 	Nu Skool Breaks
 	Progressive Breaks
 Disco
-	Italo Disco | Italo
+	Italo Disco
 	Nu Disco | New Disco
-	Disco Edits | Edits
+	Disco Edits
 	Funky Disco
 	Cosmic Disco
 	Disco Polo
@@ -146,7 +146,7 @@ Disco
 	Boogie
 	Dance-Pop
 Downtempo
-	Chillout | Chill
+	Chillout
 	Lo-Fi
 	Organic Downtempo
 	Slow House
@@ -543,7 +543,7 @@ Hip Hop | Hip-Hop/Rap | Rap/Hip Hop
 	Lo-Fi Hip Hop
 	Phonk
 	Turntablism
-	Instrumental Hip Hop | Beats
+	Instrumental Hip Hop
 	Alternative Hip Hop
 	Avant-Garde Hip Hop
 	Chap Hop
@@ -599,7 +599,7 @@ Hip Hop | Hip-Hop/Rap | Rap/Hip Hop
 	Austrian Hip Hop
 	German Hip Hop
 Jazz
-	Jazz Fusion | Fusion
+	Jazz Fusion
 	Spiritual Jazz
 	Asian American Jazz
 	Avant-Garde Jazz
@@ -646,7 +646,7 @@ Jazz
 	Vocal Jazz
 	West Coast Gypsy Jazz
 	West Coast Jazz
-Children's Music | Kids Music | Children
+Children's Music | Kids Music
 	Kinderlieder
 Pop
 	Indie Pop
@@ -687,7 +687,7 @@ Pop
 	Wonky Pop
 R&B | RnB | Rhythm and Blues
 Rock
-	Indie Rock | Indie
+	Indie Rock
 	Alternative Rock | Alternative
 	Classic Rock
 	Psychedelic Rock
@@ -758,7 +758,7 @@ Reggae
 		2 Tone
 		Rocksteady
 Soundtrack
-	Film Score | Score | OST
+	Film Score | OST
 	Musical
 Singer-Songwriter
 	Cantautorato
@@ -863,7 +863,7 @@ Soul
 Dubstep
 	Brostep
 	Riddim
-	Deep Dubstep | 140
+	Deep Dubstep
 	Melodic Dubstep
 	Post-Dubstep
 Spoken Word
