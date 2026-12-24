@@ -339,13 +339,14 @@ impl Browser {
             .map(|(name, count)| GenreRow {
                 picked: page.picked.contains(&name),
                 alike: alike.contains(name.as_str()),
-                into: kept
-                    .get(name.as_str())
-                    .or_else(|| suggested.get(name.as_str()))
-                    .copied()
-                    .or_else(|| parts.get(name.as_str()).map(String::as_str))
-                    .unwrap_or_default()
-                    .into(),
+                // What the tab's own button would do to the name.
+                into: match page.show {
+                    NOT_KNOWN => suggested.get(name.as_str()).copied(),
+                    COMBINED => parts.get(name.as_str()).map(String::as_str),
+                    _ => kept.get(name.as_str()).copied(),
+                }
+                .unwrap_or_default()
+                .into(),
                 name: name.into(),
                 count: count as i32,
             })
@@ -376,7 +377,7 @@ impl Browser {
         ui.set_split_groups(ModelRc::new(VecModel::from(
             groups
                 .into_iter()
-                .map(|g| SharedString::from(g.1))
+                .map(|g| SharedString::from(short(&g.1)))
                 .collect::<Vec<_>>(),
         )));
         ui.set_tag_counts(ModelRc::new(VecModel::from(counts)));
@@ -652,6 +653,15 @@ impl Browser {
         let s = self.merge_names(set, merges, "tag roll-up");
         self.health_status = format!("Rolled up {} like another. {s}", names_word(n));
         self.refresh_health_ui();
+    }
+}
+
+/// A tag group's name cut to fit a button.
+fn short(name: &str) -> String {
+    if name.chars().count() > 18 {
+        name.chars().take(17).chain(['…']).collect()
+    } else {
+        name.to_string()
     }
 }
 

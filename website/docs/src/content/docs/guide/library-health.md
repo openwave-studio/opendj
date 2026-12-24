@@ -153,9 +153,9 @@ would change shows the spelling it would get.
   alone: merge them by hand if you want.
 - **Combined** (genres only) lists genres that hold several, such as
   `House / Techno` or `Disco, Funk`. **Split** keeps the first as the
-  track's genre. Pick a tag group under **Keep the others in** to add the
-  others to the track's tags there, beside the ones it has; with
-  **Nowhere** they are dropped. Groups that hold one tag a track aren't
+  track's genre. The button beside it says where the others go: pick a
+  tag group to add them to the track's tags there, beside the ones it has,
+  or **Drop the others**. Groups that hold one tag a track aren't
   offered. Split opens a table of every track's change first: untick what
   you don't want, then apply. A name that is one genre, such as `Drum &
   Bass`, is never split.
