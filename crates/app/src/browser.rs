@@ -377,6 +377,74 @@ struct Node {
     import_root: Option<String>,
 }
 
+/// What the tree calls its own rows. A row keeps its English name, which
+/// code and the saved open folders find it by, and shows the translation.
+/// The library crate's stage and Health names are listed here too, so
+/// they reach the language files.
+const BUILT_IN_NAMES: &[&str] = &[
+    opendj_i18n::tr_static!("All Tracks"),
+    opendj_i18n::tr_static!("Crates"),
+    opendj_i18n::tr_static!("Playlists"),
+    opendj_i18n::tr_static!("Imported"),
+    opendj_i18n::tr_static!("Smart Lists"),
+    opendj_i18n::tr_static!("My Lists"),
+    opendj_i18n::tr_static!("Intake"),
+    opendj_i18n::tr_static!("Wanted"),
+    opendj_i18n::tr_static!("Inbox"),
+    opendj_i18n::tr_static!("In Prep"),
+    opendj_i18n::tr_static!("Play Ready"),
+    opendj_i18n::tr_static!("All other stores"),
+    opendj_i18n::tr_static!("Overview"),
+    opendj_i18n::tr_static!("Organization"),
+    opendj_i18n::tr_static!("Tags"),
+    opendj_i18n::tr_static!("Lists"),
+    opendj_i18n::tr_static!("Ignored"),
+    opendj_i18n::tr_static!("Files"),
+    opendj_i18n::tr_static!("Location"),
+    opendj_i18n::tr_static!("Duplicates"),
+    opendj_i18n::tr_static!("Metadata"),
+    opendj_i18n::tr_static!("Prep"),
+    opendj_i18n::tr_static!("Not music"),
+    opendj_i18n::tr_static!("Strays"),
+    opendj_i18n::tr_static!("Outside folders"),
+    opendj_i18n::tr_static!("Not analyzed"),
+    opendj_i18n::tr_static!("Missing information"),
+    opendj_i18n::tr_static!("Low bitrate"),
+    opendj_i18n::tr_static!("Re-encoded"),
+    opendj_i18n::tr_static!("No cover"),
+    opendj_i18n::tr_static!("Unrated"),
+    opendj_i18n::tr_static!("Missing files"),
+    opendj_i18n::tr_static!("Long tracks"),
+    opendj_i18n::tr_static!("Junk in names"),
+    opendj_i18n::tr_static!("Album tags differ"),
+];
+
+impl Node {
+    /// The name as shown: translated for the tree's own rows, as typed for
+    /// the DJ's lists, folders and tags.
+    fn shown_name(&self) -> String {
+        let own = self.playlist.is_none()
+            && matches!(
+                self.contents,
+                Contents::All
+                    | Contents::Folder
+                    | Contents::Wanted
+                    | Contents::OtherStores
+                    | Contents::Stage(_)
+                    | Contents::Health(_)
+                    | Contents::Area(_)
+                    | Contents::Tags
+                    | Contents::Lists
+                    | Contents::Ignored
+            );
+        if own && BUILT_IN_NAMES.contains(&self.name.as_str()) {
+            opendj_i18n::translate(&self.name)
+        } else {
+            self.name.clone()
+        }
+    }
+}
+
 impl Node {
     fn new(name: impl Into<String>, depth: i32, kind: i32, contents: Contents) -> Self {
         Node {

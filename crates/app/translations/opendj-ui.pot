@@ -285,6 +285,7 @@ msgstr ""
 
 #: crates/app/ui/controller_editor.slint
 #: crates/app/ui/toppanels.slint
+#: crates/app/src/tour.rs
 msgid "Controller"
 msgstr ""
 
@@ -541,6 +542,7 @@ msgstr ""
 
 #: crates/app/ui/deck_groove.slint
 #: crates/app/src/prefs/instruments.rs
+#: crates/app/src/tour.rs
 msgid "Sound"
 msgstr ""
 
@@ -784,6 +786,8 @@ msgid "Tap a layer to record from the next bar, or CAPTURE the bars just heard. 
 msgstr ""
 
 #: crates/app/ui/deck_header.slint
+#: crates/app/src/tour.rs
+#: crates/app/src/tutorials.rs
 msgid "Press PLAY"
 msgstr ""
 
@@ -1865,6 +1869,7 @@ msgstr ""
 #: crates/app/ui/library_tree.slint
 #: crates/app/ui/preferences.slint
 #: crates/app/ui/sources.slint
+#: crates/app/src/tutorials.rs
 msgid "Search"
 msgstr ""
 
@@ -1888,6 +1893,7 @@ msgstr ""
 #: crates/app/ui/skins.slint
 #: crates/app/ui/tasks.slint
 #: crates/app/src/prefs/broadcasting.rs
+#: crates/app/src/tour.rs
 msgid "Done"
 msgstr ""
 
@@ -2285,6 +2291,8 @@ msgstr ""
 
 #: crates/app/ui/library.slint
 #: crates/app/ui/library_rail.slint
+#: crates/app/src/browser/tree.rs
+#: crates/app/src/browser.rs
 msgid "Files"
 msgstr ""
 
@@ -2294,12 +2302,14 @@ msgstr ""
 #: crates/app/ui/library_tree.slint
 #: crates/app/ui/pages.slint
 #: crates/app/ui/sources.slint
+#: crates/app/src/browser/tree.rs
 msgid "Albums"
 msgstr ""
 
 #: crates/app/ui/library.slint
 #: crates/app/ui/library_rail.slint
 #: crates/app/ui/library_tree.slint
+#: crates/app/src/browser/tree.rs
 msgid "Recordings"
 msgstr ""
 
@@ -2337,6 +2347,7 @@ msgstr[0] ""
 msgstr[1] ""
 
 #: crates/app/ui/library_health.slint
+#: crates/app/src/browser.rs
 msgid "Wanted"
 msgstr ""
 
@@ -2428,6 +2439,7 @@ msgstr ""
 #: crates/app/ui/preferences.slint
 #: crates/app/src/browser/columns.rs
 #: crates/app/src/browser/side_tabs.rs
+#: crates/app/src/browser.rs
 #: crates/app/src/prefs.rs
 msgid "Tags"
 msgstr ""
@@ -2479,6 +2491,7 @@ msgstr ""
 #: crates/app/ui/library_health.slint
 #: crates/app/ui/library_tree.slint
 #: crates/app/src/browser/side_tabs.rs
+#: crates/app/src/browser.rs
 #: crates/app/src/prefs/library.rs
 msgid "Lists"
 msgstr ""
@@ -2508,6 +2521,7 @@ msgid "Show copies"
 msgstr ""
 
 #: crates/app/ui/library_health.slint
+#: crates/app/src/browser.rs
 msgid "Overview"
 msgstr ""
 
@@ -3117,6 +3131,7 @@ msgid "Repeat"
 msgstr ""
 
 #: crates/app/ui/library_side.slint
+#: crates/app/src/tutorials.rs
 msgid "Mix now"
 msgstr ""
 
@@ -3996,6 +4011,7 @@ msgstr ""
 
 #: crates/app/ui/main_bars.slint
 #: crates/app/src/browser/columns.rs
+#: crates/app/src/browser.rs
 msgid "Prep"
 msgstr ""
 
@@ -4294,6 +4310,7 @@ msgstr ""
 
 #: crates/app/ui/preferences.slint
 #: crates/app/ui/tourmark.slint
+#: crates/app/src/tour.rs
 msgid "Next"
 msgstr ""
 
@@ -4785,6 +4802,7 @@ msgid "Use it"
 msgstr ""
 
 #: crates/app/ui/skins.slint
+#: crates/app/src/tour.rs
 msgid "Not now"
 msgstr ""
 
@@ -5841,10 +5859,12 @@ msgid "Composer"
 msgstr ""
 
 #: crates/app/src/browser/columns.rs
+#: crates/app/src/browser.rs
 msgid "Location"
 msgstr ""
 
 #: crates/app/src/browser/columns.rs
+#: crates/app/src/browser.rs
 msgid "Crates"
 msgstr ""
 
@@ -5943,6 +5963,114 @@ msgstr ""
 
 #: crates/app/src/browser/side_tabs.rs
 msgid "Played this session"
+msgstr ""
+
+#: crates/app/src/browser.rs
+msgid "All Tracks"
+msgstr ""
+
+#: crates/app/src/browser.rs
+msgid "Playlists"
+msgstr ""
+
+#: crates/app/src/browser.rs
+msgid "Imported"
+msgstr ""
+
+#: crates/app/src/browser.rs
+msgid "Smart Lists"
+msgstr ""
+
+#: crates/app/src/browser.rs
+msgid "My Lists"
+msgstr ""
+
+#: crates/app/src/browser.rs
+msgid "Intake"
+msgstr ""
+
+#: crates/app/src/browser.rs
+msgid "Inbox"
+msgstr ""
+
+#: crates/app/src/browser.rs
+msgid "In Prep"
+msgstr ""
+
+#: crates/app/src/browser.rs
+msgid "Play Ready"
+msgstr ""
+
+#: crates/app/src/browser.rs
+msgid "All other stores"
+msgstr ""
+
+#: crates/app/src/browser.rs
+msgid "Organization"
+msgstr ""
+
+#: crates/app/src/browser.rs
+msgid "Ignored"
+msgstr ""
+
+#: crates/app/src/browser.rs
+msgid "Duplicates"
+msgstr ""
+
+#: crates/app/src/browser.rs
+msgid "Metadata"
+msgstr ""
+
+#: crates/app/src/browser.rs
+msgid "Not music"
+msgstr ""
+
+#: crates/app/src/browser.rs
+msgid "Strays"
+msgstr ""
+
+#: crates/app/src/browser.rs
+msgid "Outside folders"
+msgstr ""
+
+#: crates/app/src/browser.rs
+msgid "Not analyzed"
+msgstr ""
+
+#: crates/app/src/browser.rs
+msgid "Missing information"
+msgstr ""
+
+#: crates/app/src/browser.rs
+msgid "Low bitrate"
+msgstr ""
+
+#: crates/app/src/browser.rs
+msgid "Re-encoded"
+msgstr ""
+
+#: crates/app/src/browser.rs
+msgid "No cover"
+msgstr ""
+
+#: crates/app/src/browser.rs
+msgid "Unrated"
+msgstr ""
+
+#: crates/app/src/browser.rs
+msgid "Missing files"
+msgstr ""
+
+#: crates/app/src/browser.rs
+msgid "Long tracks"
+msgstr ""
+
+#: crates/app/src/browser.rs
+msgid "Junk in names"
+msgstr ""
+
+#: crates/app/src/browser.rs
+msgid "Album tags differ"
 msgstr ""
 
 #: crates/app/src/language.rs
@@ -6059,6 +6187,7 @@ msgid "Linear"
 msgstr ""
 
 #: crates/app/src/prefs/audio.rs
+#: crates/app/src/tutorials.rs
 msgid "Scratch"
 msgstr ""
 
@@ -7873,4 +8002,694 @@ msgstr ""
 
 #: crates/app/src/prefs.rs
 msgid "Grids and cues you edit in openDJ stay either way. Import brings it in now. openDJ checks {}'s files each time it starts and brings in what changed; you can change these choices in Settings › Library."
+msgstr ""
+
+#: crates/app/src/tour.rs
+msgid "Your music"
+msgstr ""
+
+#: crates/app/src/tour.rs
+msgid "Your first mix"
+msgstr ""
+
+#: crates/app/src/tour.rs
+msgid "Load a track on deck A"
+msgstr ""
+
+#: crates/app/src/tour.rs
+msgid "Drag a track from the browser onto deck A, or load the first demo track."
+msgstr ""
+
+#: crates/app/src/tour.rs
+#: crates/app/src/tutorials.rs
+msgid "Load demo track"
+msgstr ""
+
+#: crates/app/src/tour.rs
+msgid "Deck A starts. Its fader is up, so it plays on the speakers."
+msgstr ""
+
+#: crates/app/src/tour.rs
+msgid "Press CUE"
+msgstr ""
+
+#: crates/app/src/tour.rs
+msgid "CUE jumps back to the cue point and stops. That's the start until you set your own: pause where you want it and press CUE."
+msgstr ""
+
+#: crates/app/src/tour.rs
+msgid "Press PLAY again"
+msgstr ""
+
+#: crates/app/src/tour.rs
+msgid "Let deck A play while you get the next track ready."
+msgstr ""
+
+#: crates/app/src/tour.rs
+msgid "Load the next track on deck B"
+msgstr ""
+
+#: crates/app/src/tour.rs
+msgid "Deck B's fader is down, so nobody hears it yet. Loading it also switches your headphones to deck B."
+msgstr ""
+
+#: crates/app/src/tour.rs
+msgid "Listen in your headphones"
+msgstr ""
+
+#: crates/app/src/tour.rs
+msgid "The headphones button under deck B's fader lights up when it loads; press it if it's off. Deck B now plays in your headphones only, so you can get it ready."
+msgstr ""
+
+#: crates/app/src/tour.rs
+msgid "Press SYNC on deck B"
+msgstr ""
+
+#: crates/app/src/tour.rs
+msgid "SYNC matches deck B's tempo and beats to deck A, so the two play in time."
+msgstr ""
+
+#: crates/app/src/tour.rs
+msgid "Turn deck B's LOW down"
+msgstr ""
+
+#: crates/app/src/tour.rs
+msgid "Turn its LOW knob all the way left. Without its bass, deck B's kick won't fight deck A's when it comes in."
+msgstr ""
+
+#: crates/app/src/tour.rs
+msgid "Start deck B"
+msgstr ""
+
+#: crates/app/src/tour.rs
+msgid "Press PLAY on deck B. It plays in time with deck A, in your headphones only."
+msgstr ""
+
+#: crates/app/src/tour.rs
+msgid "Bring deck B in"
+msgstr ""
+
+#: crates/app/src/tour.rs
+msgid "Slowly push deck B's fader up. Both tracks play now, deck B without its bass."
+msgstr ""
+
+#: crates/app/src/tour.rs
+#: crates/app/src/tutorials.rs
+msgid "Swap the bass"
+msgstr ""
+
+#: crates/app/src/tour.rs
+msgid "Turn deck A's LOW all the way down, then deck B's LOW back up to the middle. DJs call this a bass swap; it sounds best at the start of a phrase."
+msgstr ""
+
+#: crates/app/src/tour.rs
+msgid "Take deck A out"
+msgstr ""
+
+#: crates/app/src/tour.rs
+msgid "Pull deck A's fader down, or slide the crossfader all the way to deck B."
+msgstr ""
+
+#: crates/app/src/tour.rs
+msgid "That's a mix!"
+msgstr ""
+
+#: crates/app/src/tour.rs
+msgid "You went from one track to the next, in time and without a bump. Try it with your own music next. Help › Take the Tour runs it again."
+msgstr ""
+
+#: crates/app/src/tour.rs
+msgid "Welcome"
+msgstr ""
+
+#: crates/app/src/tour.rs
+msgid "Skip the lesson"
+msgstr ""
+
+#: crates/app/src/tour.rs
+msgid "Let's go"
+msgstr ""
+
+#: crates/app/src/tour.rs
+msgid "Start the lesson"
+msgstr ""
+
+#: crates/app/src/tour.rs
+msgid "Speakers and headphones, with a test tone."
+msgstr ""
+
+#: crates/app/src/tour.rs
+msgid "Check it's found and working."
+msgstr ""
+
+#: crates/app/src/tour.rs
+msgid "Music folders and libraries to import."
+msgstr ""
+
+#: crates/app/src/tour.rs
+msgid "Mix two demo tracks, step by step."
+msgstr ""
+
+#: crates/app/src/tour.rs
+msgid "✓ {} is working."
+msgstr ""
+
+#: crates/app/src/tour.rs
+msgid "STEP {} OF {}"
+msgstr ""
+
+#: crates/app/src/tour.rs
+msgid "Finish"
+msgstr ""
+
+#: crates/app/src/tour.rs
+msgid "Welcome to openDJ"
+msgstr ""
+
+#: crates/app/src/tour.rs
+msgid "A few quick steps to get you set up. Skip any of them; Help › Take the Tour runs it again."
+msgstr ""
+
+#: crates/app/src/tour.rs
+msgid "Where the master and headphones play."
+msgstr ""
+
+#: crates/app/src/tour.rs
+msgid "No controller plugged in. openDJ finds one whenever you plug it in."
+msgstr ""
+
+#: crates/app/src/tour.rs
+msgid "Found {}."
+msgstr ""
+
+#: crates/app/src/tour.rs
+msgid " and "
+msgstr ""
+
+#: crates/app/src/tour.rs
+msgid "Where your tracks are, and libraries to bring in."
+msgstr ""
+
+#: crates/app/src/tour.rs
+msgid "A short lesson on two demo tracks, in the 2-Deck layout. Each step waits for you, on screen or on your controller."
+msgstr ""
+
+#: crates/app/src/tutorials.rs
+msgid "Looping"
+msgstr ""
+
+#: crates/app/src/tutorials.rs
+msgid "Using FX"
+msgstr ""
+
+#: crates/app/src/tutorials.rs
+msgid "Filtering tracks"
+msgstr ""
+
+#: crates/app/src/tutorials.rs
+msgid "Automix"
+msgstr ""
+
+#: crates/app/src/tutorials.rs
+msgid "Have a track on deck A"
+msgstr ""
+
+#: crates/app/src/tutorials.rs
+msgid "Drag a track from the browser onto deck A, or load a demo track. If deck A already has one, this step is done."
+msgstr ""
+
+#: crates/app/src/tutorials.rs
+msgid "Deck A plays on the speakers."
+msgstr ""
+
+#: crates/app/src/tutorials.rs
+msgid "Open the guide"
+msgstr ""
+
+#: crates/app/src/tutorials.rs
+msgid "Loop 4 beats"
+msgstr ""
+
+#: crates/app/src/tutorials.rs
+msgid "Press the 4 in the LOOP box. Deck A repeats the 4 beats from where it is, in time, until you let go."
+msgstr ""
+
+#: crates/app/src/tutorials.rs
+msgid "Halve it"
+msgstr ""
+
+#: crates/app/src/tutorials.rs
+msgid "Press ‹ to halve the loop to 2 beats. Halving again and again makes a build-up."
+msgstr ""
+
+#: crates/app/src/tutorials.rs
+msgid "Double it back"
+msgstr ""
+
+#: crates/app/src/tutorials.rs
+msgid "Press › to double it back to 4 beats."
+msgstr ""
+
+#: crates/app/src/tutorials.rs
+msgid "Let go"
+msgstr ""
+
+#: crates/app/src/tutorials.rs
+msgid "Press the loop length again to leave the loop. The track plays on from there."
+msgstr ""
+
+#: crates/app/src/tutorials.rs
+msgid "Make your own loop"
+msgstr ""
+
+#: crates/app/src/tutorials.rs
+msgid "Press IN where the loop should start, then OUT where it should end. Any length works; with quantize on, both land on a beat."
+msgstr ""
+
+#: crates/app/src/tutorials.rs
+msgid "Save it on a pad"
+msgstr ""
+
+#: crates/app/src/tutorials.rs
+msgid "While it loops, press an empty pad on the HOT CUES page. The pad keeps the loop and shows a loop sign instead of a play mark."
+msgstr ""
+
+#: crates/app/src/tutorials.rs
+msgid "Show hot cues"
+msgstr ""
+
+#: crates/app/src/tutorials.rs
+msgid "Leave the loop"
+msgstr ""
+
+#: crates/app/src/tutorials.rs
+msgid "Press the loop length to let go of it again."
+msgstr ""
+
+#: crates/app/src/tutorials.rs
+msgid "Jump back into it"
+msgstr ""
+
+#: crates/app/src/tutorials.rs
+msgid "Press the loop's pad. Deck A jumps to the loop and plays it; press the pad once more to leave it."
+msgstr ""
+
+#: crates/app/src/tutorials.rs
+msgid "Hold a loop roll"
+msgstr ""
+
+#: crates/app/src/tutorials.rs
+msgid "On the LOOP ROLL page, hold a pad. It loops while you hold it; let go and the track carries on where it would have been, so you stay in time."
+msgstr ""
+
+#: crates/app/src/tutorials.rs
+msgid "Show loop rolls"
+msgstr ""
+
+#: crates/app/src/tutorials.rs
+msgid "That's looping"
+msgstr ""
+
+#: crates/app/src/tutorials.rs
+msgid "Loops by length, halved and doubled, your own with IN and OUT, kept on a pad, and rolls. The guide has the rest, such as loops on a controller."
+msgstr ""
+
+#: crates/app/src/tutorials.rs
+msgid "Show the FX bar"
+msgstr ""
+
+#: crates/app/src/tutorials.rs
+msgid "The FX button in the top bar shows the effects under the decks. Turn it on if the bar is hidden."
+msgstr ""
+
+#: crates/app/src/tutorials.rs
+msgid "Turn on an effect"
+msgstr ""
+
+#: crates/app/src/tutorials.rs
+msgid "Deck A's three effects sit on its side of the FX bar. Press ON on the second one."
+msgstr ""
+
+#: crates/app/src/tutorials.rs
+msgid "Turn up D/W"
+msgstr ""
+
+#: crates/app/src/tutorials.rs
+msgid "D/W is how much of the effect you hear, from none (D, dry) to all of it (W, wet). Turn it right."
+msgstr ""
+
+#: crates/app/src/tutorials.rs
+msgid "Change its length"
+msgstr ""
+
+#: crates/app/src/tutorials.rs
+msgid "Effects that follow the beat, such as echo, have a length in beats: try another with the arrows. Effects without one show a slider for their main setting instead."
+msgstr ""
+
+#: crates/app/src/tutorials.rs
+msgid "Try another effect"
+msgstr ""
+
+#: crates/app/src/tutorials.rs
+msgid "Click the effect's name for the list, or step through them with the arrows beside it."
+msgstr ""
+
+#: crates/app/src/tutorials.rs
+msgid "Turn it off"
+msgstr ""
+
+#: crates/app/src/tutorials.rs
+msgid "Press ON again. The effect's tail rings out, as on a mixer."
+msgstr ""
+
+#: crates/app/src/tutorials.rs
+msgid "Beat FX"
+msgstr ""
+
+#: crates/app/src/tutorials.rs
+msgid "The Beat FX in the middle plays on deck 1, deck 2 or both, as on a Pioneer mixer. Pick 1, then press its ON."
+msgstr ""
+
+#: crates/app/src/tutorials.rs
+msgid "Turn the Beat FX off"
+msgstr ""
+
+#: crates/app/src/tutorials.rs
+msgid "Press its ON again."
+msgstr ""
+
+#: crates/app/src/tutorials.rs
+msgid "Pick a Color FX"
+msgstr ""
+
+#: crates/app/src/tutorials.rs
+msgid "Right-click deck A's filter knob to pick what the knob plays. Pick Space."
+msgstr ""
+
+#: crates/app/src/tutorials.rs
+msgid "Turn the knob left"
+msgstr ""
+
+#: crates/app/src/tutorials.rs
+msgid "The knob's name now says which Color FX it plays. Turn it left: the effect grows the further you go."
+msgstr ""
+
+#: crates/app/src/tutorials.rs
+msgid "Now right"
+msgstr ""
+
+#: crates/app/src/tutorials.rs
+msgid "Turn it right past the middle. Each side plays the effect its own way."
+msgstr ""
+
+#: crates/app/src/tutorials.rs
+msgid "Back to the middle"
+msgstr ""
+
+#: crates/app/src/tutorials.rs
+msgid "In the middle the knob does nothing. Double-click it to snap it there."
+msgstr ""
+
+#: crates/app/src/tutorials.rs
+msgid "That's FX"
+msgstr ""
+
+#: crates/app/src/tutorials.rs
+msgid "Deck effects, the Beat FX and Color FX. The guide lists every effect and what its settings do."
+msgstr ""
+
+#: crates/app/src/tutorials.rs
+msgid "Type part of an artist or a title. The list narrows as you type. ⌘F (Ctrl+F) jumps here from anywhere."
+msgstr ""
+
+#: crates/app/src/tutorials.rs
+msgid "Clear it"
+msgstr ""
+
+#: crates/app/src/tutorials.rs
+msgid "Press Esc, or delete what you typed."
+msgstr ""
+
+#: crates/app/src/tutorials.rs
+msgid "Show the filter bar"
+msgstr ""
+
+#: crates/app/src/tutorials.rs
+msgid "This button shows the filter bar over the list. It lights up while a search or a filter narrows the list."
+msgstr ""
+
+#: crates/app/src/tutorials.rs
+msgid "Match the tempo"
+msgstr ""
+
+#: crates/app/src/tutorials.rs
+msgid "Click the BPM chip on the filter bar. The list keeps the tracks near deck A's tempo; its ▾ sets how near."
+msgstr ""
+
+#: crates/app/src/tutorials.rs
+msgid "Match the key"
+msgstr ""
+
+#: crates/app/src/tutorials.rs
+msgid "Click the Key chip. Now only tracks in a key that mixes with deck A are left, ready to go next."
+msgstr ""
+
+#: crates/app/src/tutorials.rs
+msgid "Filter by a field"
+msgstr ""
+
+#: crates/app/src/tutorials.rs
+msgid "Click a chip such as Genre and tick what to keep. + puts another field on the bar."
+msgstr ""
+
+#: crates/app/src/tutorials.rs
+msgid "Keep it as a smart playlist"
+msgstr ""
+
+#: crates/app/src/tutorials.rs
+msgid "Press Save and give it a name. A smart playlist fills itself: new tracks that match join it."
+msgstr ""
+
+#: crates/app/src/tutorials.rs
+msgid "Clear the filters"
+msgstr ""
+
+#: crates/app/src/tutorials.rs
+msgid "Back in your library, Clear on the filter bar lets every track back in."
+msgstr ""
+
+#: crates/app/src/tutorials.rs
+msgid "That's filtering"
+msgstr ""
+
+#: crates/app/src/tutorials.rs
+msgid "Search, tempo and key match, filter chips and smart playlists. The guide has the search words, such as bpm:120-126."
+msgstr ""
+
+#: crates/app/src/tutorials.rs
+msgid "Open Automix"
+msgstr ""
+
+#: crates/app/src/tutorials.rs
+msgid "The panel on the right holds the list Automix plays. Click its Queue tab."
+msgstr ""
+
+#: crates/app/src/tutorials.rs
+msgid "Queue three tracks"
+msgstr ""
+
+#: crates/app/src/tutorials.rs
+msgid "Drag tracks from the list into the Queue, or right-click a track and choose Add to Queue."
+msgstr ""
+
+#: crates/app/src/tutorials.rs
+msgid "Pick a length"
+msgstr ""
+
+#: crates/app/src/tutorials.rs
+msgid "How long each mix lasts, in seconds or bars. Step it to 16 bars with the arrows, or press it for the list."
+msgstr ""
+
+#: crates/app/src/tutorials.rs
+msgid "Pick a style"
+msgstr ""
+
+#: crates/app/src/tutorials.rs
+msgid "How the tracks blend: press Style until it says Bass swap. The next track comes in without its bass, then the two swap."
+msgstr ""
+
+#: crates/app/src/tutorials.rs
+msgid "Turn Automix on"
+msgstr ""
+
+#: crates/app/src/tutorials.rs
+msgid "Press the power button by its name. Automix plays the list, beatmatched, mixing each track into the next."
+msgstr ""
+
+#: crates/app/src/tutorials.rs
+msgid "Automix mixes near the end of each track. Press Mix now to start the next mix straight away."
+msgstr ""
+
+#: crates/app/src/tutorials.rs
+msgid "Take over"
+msgstr ""
+
+#: crates/app/src/tutorials.rs
+msgid "Turn Automix off and the decks are yours. What's playing keeps playing."
+msgstr ""
+
+#: crates/app/src/tutorials.rs
+msgid "That's Automix"
+msgstr ""
+
+#: crates/app/src/tutorials.rs
+msgid "A queue, its length and style, Mix now and taking over. The guide covers the rest of the list, such as ordering it by key."
+msgstr ""
+
+#: crates/app/src/tutorials.rs
+msgid "Load deck 1"
+msgstr ""
+
+#: crates/app/src/tutorials.rs
+msgid "Turn the browse knob in the middle to pick a track, then press LOAD on the left."
+msgstr ""
+
+#: crates/app/src/tutorials.rs
+msgid "PLAY/PAUSE"
+msgstr ""
+
+#: crates/app/src/tutorials.rs
+msgid "Press PLAY/PAUSE on the left deck. Its light blinks while paused."
+msgstr ""
+
+#: crates/app/src/tutorials.rs
+msgid "CUE"
+msgstr ""
+
+#: crates/app/src/tutorials.rs
+msgid "Press CUE: the deck jumps back to the cue point and stops. Then press PLAY/PAUSE again."
+msgstr ""
+
+#: crates/app/src/tutorials.rs
+msgid "Play again"
+msgstr ""
+
+#: crates/app/src/tutorials.rs
+msgid "Press PLAY/PAUSE and let deck 1 play."
+msgstr ""
+
+#: crates/app/src/tutorials.rs
+msgid "Touch the top of the left jog wheel and move it back and forth. Turning the outer ring instead nudges the tempo, to fix a drift."
+msgstr ""
+
+#: crates/app/src/tutorials.rs
+msgid "Load deck 2"
+msgstr ""
+
+#: crates/app/src/tutorials.rs
+msgid "Pick the next track with the browse knob and press LOAD on the right. Its channel fader is down, so nobody hears it yet."
+msgstr ""
+
+#: crates/app/src/tutorials.rs
+msgid "Headphones CUE"
+msgstr ""
+
+#: crates/app/src/tutorials.rs
+msgid "Press CUE above deck 2's channel fader to hear it in your headphones. The HEADPHONES MIXING knob blends it with the main mix."
+msgstr ""
+
+#: crates/app/src/tutorials.rs
+msgid "BEAT SYNC"
+msgstr ""
+
+#: crates/app/src/tutorials.rs
+msgid "Press BEAT SYNC on the right deck. Deck 2 takes deck 1's tempo and stays in time with it."
+msgstr ""
+
+#: crates/app/src/tutorials.rs
+msgid "Deck 2's LOW down"
+msgstr ""
+
+#: crates/app/src/tutorials.rs
+msgid "Turn LOW on channel 2 all the way left, so its bass waits."
+msgstr ""
+
+#: crates/app/src/tutorials.rs
+msgid "Start deck 2"
+msgstr ""
+
+#: crates/app/src/tutorials.rs
+msgid "Press PLAY/PAUSE on the right deck. It plays in time, in your headphones."
+msgstr ""
+
+#: crates/app/src/tutorials.rs
+msgid "Channel fader up"
+msgstr ""
+
+#: crates/app/src/tutorials.rs
+msgid "Push channel 2's fader slowly up. Both decks play now."
+msgstr ""
+
+#: crates/app/src/tutorials.rs
+msgid "Turn channel 1's LOW all the way down, then channel 2's back to the middle."
+msgstr ""
+
+#: crates/app/src/tutorials.rs
+msgid "Filter deck 1 away"
+msgstr ""
+
+#: crates/app/src/tutorials.rs
+msgid "Turn channel 1's CFX knob: left takes the highs away, right the lows. SHIFT + SMART CFX picks another Color FX for it."
+msgstr ""
+
+#: crates/app/src/tutorials.rs
+msgid "Deck 1 out"
+msgstr ""
+
+#: crates/app/src/tutorials.rs
+msgid "Pull channel 1's fader down, or slide the crossfader to the right."
+msgstr ""
+
+#: crates/app/src/tutorials.rs
+msgid "HOT CUE"
+msgstr ""
+
+#: crates/app/src/tutorials.rs
+msgid "Press HOT CUE above deck 2's pads, then an empty pad to set a hot cue. Press it again to jump back to it."
+msgstr ""
+
+#: crates/app/src/tutorials.rs
+msgid "BEAT LOOP"
+msgstr ""
+
+#: crates/app/src/tutorials.rs
+msgid "Hold SHIFT and press BEAT JUMP for BEAT LOOP, then press a pad: each loops a length, 1/4 beat on the first up to 32 on the last. Press it again to leave."
+msgstr ""
+
+#: crates/app/src/tutorials.rs
+msgid "SAMPLER"
+msgstr ""
+
+#: crates/app/src/tutorials.rs
+msgid "Press SAMPLER, then a pad to play a sound over the mix."
+msgstr ""
+
+#: crates/app/src/tutorials.rs
+msgid "BEAT FX SELECT picks the effect, CH SELECT the channel and the beat buttons its length. Press ON/OFF and turn LEVEL/DEPTH."
+msgstr ""
+
+#: crates/app/src/tutorials.rs
+msgid "Beat FX off"
+msgstr ""
+
+#: crates/app/src/tutorials.rs
+msgid "Press ON/OFF again."
+msgstr ""
+
+#: crates/app/src/tutorials.rs
+msgid "That's the DDJ-FLX4"
+msgstr ""
+
+#: crates/app/src/tutorials.rs
+msgid "A whole mix on the controller, with its pads and effects. The guide shows every button, with SHIFT."
 msgstr ""
