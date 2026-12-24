@@ -14,8 +14,8 @@
 
 ## 3. Genre filter
 
-- [ ] 3.1 `family:=` search term in `query.rs`; the Genre filter's list groups sub-genres under their parent and a parent row adds the term
-- [ ] 3.2 Update the filter bar guide page
+- [x] 3.1 `family:=` search term in `query.rs`; a Main genre chip on the filter bar adds it, and the Genre chip then lists that parent's genres
+- [x] 3.2 Update the filter bar guide page
 
 ## Workflow follow-up
 

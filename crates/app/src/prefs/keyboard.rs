@@ -1,6 +1,7 @@
 //! Settings › Keyboard: shortcuts and capturing a new key.
 
 use super::*;
+use opendj_i18n::{tr, tr_str};
 
 /// A shortcut's row on the Keyboard page.
 pub(super) fn shortcut_item(r: &shortcuts::Row) -> PrefItem {
@@ -12,7 +13,7 @@ pub(super) fn shortcut_item(r: &shortcuts::Row) -> PrefItem {
         choices: strings(&verbs),
         action: match (r.default, r.changed) {
             (true, true) => "Reset",
-            (true, false) => "Turn Off",
+            (true, false) => tr_str!("Turn Off"),
             (false, _) => "Remove",
         }
         .into(),
@@ -28,9 +29,9 @@ pub(super) fn shortcut_item(r: &shortcuts::Row) -> PrefItem {
 impl Prefs {
     pub(super) fn keyboard_page(&self) -> Vec<PrefItem> {
         let fixed = if cfg!(target_os = "macos") {
-            "Space plays or pauses the master deck, ⌘, opens Settings and Esc closes them; those stay as they are."
+            tr_str!("Space plays or pauses the master deck, ⌘, opens Settings and Esc closes them; those stay as they are.")
         } else {
-            "Space plays or pauses the master deck, Ctrl+, opens Settings and Esc closes them; those stay as they are."
+            tr_str!("Space plays or pauses the master deck, Ctrl+, opens Settings and Esc closes them; those stay as they are.")
         };
         let mut items = vec![
             item(

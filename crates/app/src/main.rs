@@ -245,7 +245,7 @@ fn install_audio_settings(app: &AppWindow, engine: Rc<AudioEngine>) {
                             role: Role::ALL.iter().position(|&x| x == role).unwrap_or(0) as i32,
                             name: name.into(),
                             device: 0,
-                            device_name: "None".into(),
+                            device_name: opendj_i18n::tr!("None").into(),
                             pair: 0,
                             pairs: pair_names(1),
                             single: true,
@@ -266,11 +266,11 @@ fn install_audio_settings(app: &AppWindow, engine: Rc<AudioEngine>) {
                             found.map_or(-1, |k| k as i32 + 2)
                         },
                         device_name: if r.device.is_empty() {
-                            "System default".into()
+                            opendj_i18n::tr!("System default").into()
                         } else if found.is_some() {
                             r.device.as_str().into()
                         } else {
-                            format!("{} (not connected)", r.device).into()
+                            opendj_i18n::tr!("{} (not connected)", r.device).into()
                         },
                         pair: r.pair as i32,
                         pairs: pair_names(pairs),
@@ -281,12 +281,12 @@ fn install_audio_settings(app: &AppWindow, engine: Rc<AudioEngine>) {
                 })
                 .collect();
             update_rows(&fixed_model, fixed);
-            let fixed_names: Vec<SharedString> = ["None", "System default"]
-                .into_iter()
-                .map(String::from)
-                .chain(devices.iter().map(|d| d.name.clone()))
-                .map(Into::into)
-                .collect();
+            let fixed_names: Vec<SharedString> =
+                [opendj_i18n::tr!("None"), opendj_i18n::tr!("System default")]
+                    .into_iter()
+                    .chain(devices.iter().map(|d| d.name.clone()))
+                    .map(Into::into)
+                    .collect();
             if fixed_names_model.iter().ne(fixed_names.iter().cloned()) {
                 fixed_names_model.set_vec(fixed_names);
             }
@@ -313,11 +313,11 @@ fn install_audio_settings(app: &AppWindow, engine: Rc<AudioEngine>) {
                             found.map_or(-1, |k| k as i32 + 1)
                         },
                         device_name: if r.device.is_empty() {
-                            "System default".into()
+                            opendj_i18n::tr!("System default").into()
                         } else if found.is_some() {
                             r.device.as_str().into()
                         } else {
-                            format!("{} (not connected)", r.device).into()
+                            opendj_i18n::tr!("{} (not connected)", r.device).into()
                         },
                         pair: r.pair as i32,
                         pairs: ModelRc::new(VecModel::from(
@@ -332,7 +332,7 @@ fn install_audio_settings(app: &AppWindow, engine: Rc<AudioEngine>) {
                     }
                 })
                 .collect();
-            let names: Vec<SharedString> = std::iter::once("System default".to_string())
+            let names: Vec<SharedString> = std::iter::once(opendj_i18n::tr!("System default"))
                 .chain(devices.iter().map(|d| d.name.clone()))
                 .map(Into::into)
                 .collect();

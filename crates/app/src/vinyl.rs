@@ -3,6 +3,7 @@
 //! [`opendj_engine::vinyl`]). The deck's timecode input itself is an input
 //! route ([`InputRole::Vinyl1`] to `Vinyl4`) among the other inputs.
 
+use opendj_i18n::tr_static;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::Duration;
 
@@ -41,7 +42,7 @@ pub const MIXERS: &[MixerPreset] = &[
         matches: &["sixty-eight", "sixty eight", "sl68"],
         firsts: &[0, 2, 4, 6],
         phono: false,
-        hint: "Set each channel's rear switch to PH for turntables or CD for CDJs.",
+        hint: tr_static!("Set each channel's rear switch to PH for turntables or CD for CDJs."),
     },
     // Xone:24C user guide: DVS PRO mode sends CH1 RCA to USB in 1/2, CH2 to 3/4.
     MixerPreset {
@@ -49,8 +50,10 @@ pub const MIXERS: &[MixerPreset] = &[
         matches: &["xone:24c", "xone 24c", "xone24c"],
         firsts: &[0, 2],
         phono: true,
-        hint: "Set the CH1 and CH2 USB switches to PH for turntables, LN for CDJs, \
-               and Input level to match.",
+        hint: tr_static!(
+            "Set the CH1 and CH2 USB switches to PH for turntables, LN for CDJs, \
+               and Input level to match."
+        ),
     },
     // Same guide, STREAM mode: CH1 to USB in 3/4, CH2 to 5/6.
     MixerPreset {
@@ -58,8 +61,10 @@ pub const MIXERS: &[MixerPreset] = &[
         matches: &["xone:24c", "xone 24c", "xone24c"],
         firsts: &[2, 4],
         phono: true,
-        hint: "Set the CH1 and CH2 USB switches to PH for turntables, LN for CDJs, \
-               and Input level to match.",
+        hint: tr_static!(
+            "Set the CH1 and CH2 USB switches to PH for turntables, LN for CDJs, \
+               and Input level to match."
+        ),
     },
     // DJM setting utility: USB channel outputs 1/2 and 3/4 carry CH1 and CH2
     // control tone.
@@ -68,32 +73,40 @@ pub const MIXERS: &[MixerPreset] = &[
         matches: &["djm-s11"],
         firsts: &[0, 2],
         phono: false,
-        hint: "In the DJM Setting Utility set USB outputs 1/2 and 3/4 to PHONO or CD \
-               control tone, and the channel selectors to USB.",
+        hint: tr_static!(
+            "In the DJM Setting Utility set USB outputs 1/2 and 3/4 to PHONO or CD \
+               control tone, and the channel selectors to USB."
+        ),
     },
     MixerPreset {
         name: "Pioneer DJ DJM-S9",
         matches: &["djm-s9"],
         firsts: &[0, 2],
         phono: false,
-        hint: "In the DJM Setting Utility set USB outputs 1/2 and 3/4 to PHONO or CD \
-               control tone, and the channel selectors to USB.",
+        hint: tr_static!(
+            "In the DJM Setting Utility set USB outputs 1/2 and 3/4 to PHONO or CD \
+               control tone, and the channel selectors to USB."
+        ),
     },
     MixerPreset {
         name: "Pioneer DJ DJM-250MK2",
         matches: &["djm-250mk2"],
         firsts: &[0, 2],
         phono: false,
-        hint: "In the DJM Setting Utility set USB outputs 1/2 and 3/4 to PHONO or CD \
-               control tone, and the channel selectors to USB.",
+        hint: tr_static!(
+            "In the DJM Setting Utility set USB outputs 1/2 and 3/4 to PHONO or CD \
+               control tone, and the channel selectors to USB."
+        ),
     },
     MixerPreset {
         name: "Pioneer DJ DJM-450",
         matches: &["djm-450"],
         firsts: &[0, 2],
         phono: false,
-        hint: "In the DJM Setting Utility set USB outputs 1/2 and 3/4 to PHONO or CD \
-               control tone, and the channel selectors to USB.",
+        hint: tr_static!(
+            "In the DJM Setting Utility set USB outputs 1/2 and 3/4 to PHONO or CD \
+               control tone, and the channel selectors to USB."
+        ),
     },
     // Traktor Audio 6 / 10: inputs A to D are stereo pairs in order.
     MixerPreset {
@@ -101,14 +114,14 @@ pub const MIXERS: &[MixerPreset] = &[
         matches: &["traktor audio 10"],
         firsts: &[0, 2, 4, 6],
         phono: false,
-        hint: "Set each input to Phono or Line in the Traktor Audio control panel.",
+        hint: tr_static!("Set each input to Phono or Line in the Traktor Audio control panel."),
     },
     MixerPreset {
         name: "Native Instruments Traktor Audio 6",
         matches: &["traktor audio 6"],
         firsts: &[0, 2],
         phono: false,
-        hint: "Set each input to Phono or Line in the Traktor Audio control panel.",
+        hint: tr_static!("Set each input to Phono or Line in the Traktor Audio control panel."),
     },
 ];
 

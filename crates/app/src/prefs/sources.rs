@@ -1,6 +1,7 @@
 //! Settings › Sources: where music comes from, and which sources the rail shows.
 
 use super::*;
+use opendj_i18n::tr;
 
 impl Prefs {
     /// Settings › Sources: the cache every source shares, then each source

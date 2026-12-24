@@ -12,6 +12,7 @@
 //! deck 1's one by one and the other decks from one press each. Ports the
 //! computer makes (macOS's Network Session) are never offered.
 
+use opendj_i18n::tr;
 use std::cell::RefCell;
 use std::collections::HashSet;
 use std::path::PathBuf;
@@ -320,13 +321,13 @@ impl Mapper {
         };
         let unmapped = self.unmapped();
         let text = match (&device, &self.armed, unmapped.first()) {
-            (None, _, Some(p)) => format!(
+            (None, _, Some(p)) => tr!(
                 "The {} has no mapping yet: the Mapping wizard makes one.",
                 short_port_name(p)
             ),
-            (None, _, None) => "Plug in a controller to map its controls.".to_string(),
-            (Some(d), None, _) => format!("Click a control on screen, then move one on the {d}."),
-            (Some(d), Some(_), _) => format!("Now press or move a control on the {d}."),
+            (None, _, None) => tr!("Plug in a controller to map its controls."),
+            (Some(d), None, _) => tr!("Click a control on screen, then move one on the {}.", d),
+            (Some(d), Some(_), _) => tr!("Now press or move a control on the {}.", d),
         };
         g.set_status(text.into());
     }
@@ -466,7 +467,7 @@ impl Mapper {
         self.last_heard = Some((port.to_string(), heard.midi, Instant::now()));
         let Some((_, file)) = self.ports().into_iter().find(|(p, _)| p == port) else {
             g.set_status(
-                format!(
+                tr!(
                     "The {} has no mapping to add to yet.",
                     short_port_name(port)
                 )
@@ -484,7 +485,7 @@ impl Mapper {
         if let Some((_, _, want)) = &walking {
             // The controller restarts with the new mapping first.
             if want.as_ref() != Some(&file) {
-                g.set_status("Starting the controller with the new mapping…".into());
+                g.set_status(tr!("Starting the controller with the new mapping…").into());
                 return;
             }
         }
@@ -497,7 +498,7 @@ impl Mapper {
                 .unwrap_or_else(|| opendj_controllers::view::message_text(status, number)),
         };
         let Some(mine) = self.own_for(&file) else {
-            g.set_status("Couldn't make a mapping of your own.".into());
+            g.set_status(tr!("Couldn't make a mapping of your own.").into());
             return;
         };
         if let Some(deck) = self.copies_deck() {

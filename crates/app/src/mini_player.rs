@@ -8,6 +8,7 @@
 //! from the main window into the mini player while it shows, and its
 //! buttons act as the Player bar's (see [`crate::transport`]).
 
+use opendj_i18n::tr;
 use std::cell::Cell;
 use std::rc::Rc;
 use std::time::Duration;
@@ -137,7 +138,7 @@ fn update(app: &AppWindow, m: &MiniPlayer) {
     m.set_track_title(if info.loaded {
         info.title.clone()
     } else {
-        "Nothing playing".into()
+        tr!("Nothing playing").into()
     });
     m.set_artist(if info.loaded {
         info.artist.clone()

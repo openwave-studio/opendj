@@ -3,6 +3,7 @@
 //! like another and names used once, and merging names into one. Genres
 //! are written to the files' tags too (see [`Browser::make_changes`]).
 
+use opendj_i18n::tr;
 use std::collections::{HashMap, HashSet};
 
 use opendj_library::cleanup::{Change, Field};
@@ -513,8 +514,8 @@ impl Browser {
         }
         let set = self.cleanup.tags.set;
         let n = picked.len();
-        let s = self.merge_names(set, vec![(into.clone(), picked)], "tag merge");
-        self.health_status = format!("Merged {} into \"{into}\". {s}", names_word(n));
+        let s = self.merge_names(set, vec![(into.clone(), picked)], &tr!("tag merge"));
+        self.health_status = tr!("Merged {} into \"{}\". {}", names_word(n), into, s);
         self.refresh_health_ui();
     }
 
@@ -650,8 +651,8 @@ impl Browser {
             .into_iter()
             .map(|(keep, others)| (keep, others.into_iter().collect()))
             .collect();
-        let s = self.merge_names(set, merges, "tag roll-up");
-        self.health_status = format!("Rolled up {} like another. {s}", names_word(n));
+        let s = self.merge_names(set, merges, &tr!("tag roll-up"));
+        self.health_status = tr!("Rolled up {} like another. {}", names_word(n), s);
         self.refresh_health_ui();
     }
 }
@@ -667,11 +668,7 @@ fn short(name: &str) -> String {
 
 /// "1 name" or "3 names".
 fn names_word(n: usize) -> String {
-    if n == 1 {
-        "1 name".into()
-    } else {
-        format!("{n} names")
-    }
+    opendj_i18n::trn!("{} name", "{} names", n)
 }
 
 #[cfg(test)]

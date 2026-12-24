@@ -1,6 +1,7 @@
 //! Settings › Library › Tags: tag groups and their tags.
 
 use super::*;
+use opendj_i18n::tr;
 
 impl Prefs {
     /// Settings › Library › Tags: the DJ's tag groups, to add, rename,
