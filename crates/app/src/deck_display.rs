@@ -3,6 +3,7 @@
 //! tempo and phrase labels.
 
 use super::*;
+use opendj_i18n::tr;
 
 /// How long an alert stays on screen.
 pub(crate) const ALERT_SECONDS: Duration = Duration::from_secs(8);
@@ -1311,9 +1312,9 @@ pub(crate) fn grid_source(from: &str) -> String {
     match from {
         "" | "analysis" => "Detected".into(),
         "user" => "Edited".into(),
-        "vdj" | "virtualdj" => "From VirtualDJ".into(),
-        "mixxx" => "From Mixxx".into(),
-        app => format!("From {app}"),
+        "vdj" | "virtualdj" => tr!("From VirtualDJ"),
+        "mixxx" => tr!("From Mixxx"),
+        app => tr!("From {}", app),
     }
 }
 

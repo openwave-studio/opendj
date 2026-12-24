@@ -29,6 +29,7 @@ pub mod checklist;
 pub mod cleanup;
 pub mod dupes;
 pub mod fix_names;
+pub mod genres;
 pub mod health;
 mod moves;
 pub mod pair_mixes;

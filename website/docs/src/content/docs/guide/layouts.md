@@ -199,10 +199,14 @@ as a mouse. Top to bottom:
 - **🎧** plays the track in your headphones, before its fader and mute, so
   you can hear a muted track before you bring it in. Main's 🎧 plays the
   whole Session there. Several can be on at once.
-- **●** arms the track for recording (greyed until recording into clips
-  comes), **S** solos it and **M** mutes it.
+- **●** arms an audio track: you hear its input while it plays no clip,
+  one track at a time. **S** solos it and **M** mutes it.
 - The **input**: a MIDI track plays your MIDI keyboards while it's the
-  picked track (**All MIDI**), or never (**No input**).
+  picked track (**All MIDI**), or never (**No input**). An audio track
+  takes one of openDJ's inputs, **Mic** or **Aux 1** to **Aux 8**, as it
+  comes in, before that input's own gain, EQ and effects. Pick an empty
+  slot on it and press record in the Session bar to record the input
+  into a clip, on the beat.
 - **A** and **B** send the track to the reverb and delay returns, and the
   **pan** bar places it left or right. Drag them sideways; double-click (or
   double-tap) resets them.
@@ -213,6 +217,28 @@ as a mouse. Top to bottom:
 
 When the Session panel is short, the input folds away first, then the
 sends; the fader never gets smaller.
+
+### Editing an audio clip
+
+Double-click an audio clip (or right-click it and choose **Edit Sample**)
+to open it under the grid, where the devices were. It is laid out as
+Ableton Live's Clip View:
+
+- **Start**, **End**, **Position** and **Length** are written as bars,
+  beats and sixteenths. Drag any of the three numbers up or down. Start is
+  where the clip plays from when you launch it; Position and Length are
+  the loop.
+- **Loop** switches the loop off, so the clip plays once to its End.
+- **BPM** is the file's tempo; **÷2** and **×2** fix a tempo read at
+  double or half.
+- **Gain** and **Pitch** (semitones, then cents) are dragged the same way;
+  double-click sets them back.
+- On the waveform, drag the bar above it to move the loop, its ends to
+  resize it, and the green flag to set Start. Drags snap to a grid that
+  follows the zoom; hold Alt (Option) to drag freely. Scroll to move
+  along the file, and hold Ctrl (Cmd) while scrolling to zoom.
+
+The close button at the top right goes back to the track's devices.
 
 ## Your layouts
 

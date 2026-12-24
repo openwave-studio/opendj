@@ -102,6 +102,9 @@ enum TextField {
     Title,
     Album,
     Genre,
+    /// The parent genre of the track's genre, by the genre table
+    /// (`family:=House` finds Deep House and Tech House too).
+    Family,
     Comment,
     Grouping,
     Tag,
@@ -316,6 +319,9 @@ pub struct Indexed {
     title: String,
     album: String,
     genre: String,
+    /// The parent genre the genre table gives the genre; empty when it
+    /// doesn't know it.
+    family: String,
     comment: String,
     grouping: String,
     tags: String,
@@ -334,6 +340,7 @@ impl Indexed {
             title: fold(&t.title),
             album: fold(&t.album),
             genre: fold(&t.genre),
+            family: crate::genres::known(&t.genre).map_or_else(String::new, |g| fold(g.parent)),
             comment: fold(&t.info.comment),
             grouping: fold(&t.info.grouping),
             tags: t
@@ -642,6 +649,7 @@ fn parse_test(word: &str) -> Option<Test> {
         "title" => Some(TextField::Title),
         "album" => Some(TextField::Album),
         "genre" => Some(TextField::Genre),
+        "family" => Some(TextField::Family),
         "comment" => Some(TextField::Comment),
         "grouping" => Some(TextField::Grouping),
         "tag" | "tags" | "label" => Some(TextField::Tag),
@@ -784,6 +792,7 @@ fn is_long_name(name: &str) -> bool {
             | "title"
             | "album"
             | "genre"
+            | "family"
             | "comment"
             | "grouping"
             | "tag"
@@ -982,6 +991,7 @@ impl Term {
                 TextField::Title => &text.title,
                 TextField::Album => &text.album,
                 TextField::Genre => &text.genre,
+                TextField::Family => &text.family,
                 TextField::Comment => &text.comment,
                 TextField::Grouping => &text.grouping,
                 TextField::Tag => &text.tags,
@@ -1539,6 +1549,23 @@ mod tests {
         assert_eq!(Query::parse("abc -frahn").loosened(), None);
         assert_eq!(loose("frahn says").len(), 1);
         assert!(loose("frahn moodymann").is_empty());
+    }
+
+    #[test]
+    fn family_finds_every_genre_under_a_parent() {
+        let mut lib = library();
+        for (t, genre) in lib
+            .iter_mut()
+            .zip(["House", "deep-house", "DnB", "Sunrise Set"])
+        {
+            t.genre = genre.into();
+        }
+        assert_eq!(find(&lib, "family:=House"), [1, 2]);
+        assert_eq!(find(&lib, "family:=\"Drum & Bass\""), [3]);
+        assert_eq!(find(&lib, "family:house"), [1, 2]);
+        assert_eq!(find(&lib, "-family:=House"), [3, 4]);
+        // A genre the table doesn't know has no family.
+        assert_eq!(find(&lib, "family:\"\""), [4]);
     }
 
     #[test]

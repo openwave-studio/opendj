@@ -485,8 +485,11 @@ It takes a skin's name in the Skins folder, a folder or a `.opendjskin`
 file, and prints one line per problem, `file:line: message`: an unknown or
 misspelt name, a renamed token (with its new name), a value that can't be
 read, text with contrast under 4.5:1 against what it sits on, a preview
-over 2 MB, or an icon with no built-in icon of its name or that openDJ
-refuses. These are warnings: the rest of the skin still applies. It exits
+over 2 MB, an icon with no built-in icon of its name or that openDJ
+refuses, or a frame or button face without a usable `data-slice` or with
+a colour name openDJ doesn't know. A last line lists what the skin brings
+(icons, control faces, frames, button faces with their states, fonts,
+layouts, pictures). These are warnings: the rest of the skin still applies. It exits
 with 1 only when the skin can't load at all (no `id`, `name`, `license` or
 `skin_api`, or files it can't read).
 
@@ -503,7 +506,10 @@ a copy of another app's.
 
 To list it in the gallery, sign in with GitHub and use **Share a skin** on
 [opendj.app/skins](https://opendj.app/skins/). The upload is checked like
-`opendj skin validate`: errors stop it, warnings show on its page. The
+`opendj skin validate`: errors stop it, warnings show on its page.
+The page also draws the skin's control faces, frames and button faces
+(each button with its hover, on and pressed faces) in the scheme picked
+under the preview, so people see its shapes before they get it. The
 gallery takes open licences only (CC0, CC BY, CC BY-SA, GPL, MIT, OFL) and
 original looks: a skin named after another DJ app isn't listed. The id in
 `skin.toml` is yours once uploaded. To publish a new version, raise

@@ -5,7 +5,7 @@
 //! where they are and the file names them; they load again on open.
 
 use crate::arrangement::Timeline;
-use crate::clip::{Sound, Track};
+use crate::clip::{Scene, Sound, Track};
 use crate::scale::Key;
 use serde::{Deserialize, Serialize};
 use std::path::Path;
@@ -29,6 +29,10 @@ pub struct SetFile {
     #[serde(default)]
     pub returns: Vec<(String, u32)>,
     pub tracks: Vec<Track>,
+    /// The scenes' names and colours, one per slot row (older files have
+    /// none: their rows are unnamed).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub scenes: Vec<Scene>,
     /// The Arrangement's tempo lane, locators and loop brace.
     #[serde(default, skip_serializing_if = "Timeline::is_empty")]
     pub timeline: Timeline,
@@ -47,6 +51,7 @@ impl SetFile {
             main_volume: crate::control::UNITY,
             returns: Vec::new(),
             tracks,
+            scenes: Vec::new(),
             timeline: Timeline::default(),
             decks: Vec::new(),
         }

@@ -8,15 +8,15 @@
 
 ## 2. Mark the screens' text
 
-- [ ] 2.1 Decks, mixer, FX bar, waveform panels and top bar
-- [ ] 2.2 Browser: rail, tree, track list, side panel, filters, menus, Health
-- [ ] 2.3 Settings pages
+- [x] 2.1 Decks, mixer, FX bar, waveform panels and top bar
+- [x] 2.2 Browser: rail, tree, track list, side panel, filters, menus, Health
+- [x] 2.3 Settings pages
 - [ ] 2.4 Dialogs, tours, welcome, tasks, export and the rest
-- [ ] 2.5 Jam, instruments, Groove Box, Session and plugin panels
+- [x] 2.5 Jam, instruments, Groove Box, Session and plugin panels
 
 ## 3. Mark text made in Rust
 
-- [ ] 3.1 Menus (`app_menu.rs`, the native Mac menu)
+- [x] 3.1 Menus (`app_menu.rs`, the native Mac menu)
 - [ ] 3.2 Status lines, dialogs and errors
 
 ## 4. Spanish
@@ -32,7 +32,7 @@
 
 ## 6. Docs
 
-- [ ] 6.1 Starlight locales with Spanish at `/docs/es`, language picker, English fallback
+- [x] 6.1 Starlight locales with Spanish at `/docs/es`, language picker, English fallback
 - [ ] 6.2 Introduction, Install and the getting-started pages in Spanish
 - [ ] 6.3 The app's Help links open the page in the app's language where it exists
 

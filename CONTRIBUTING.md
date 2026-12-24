@@ -20,6 +20,14 @@ SLINT_LIVE_PREVIEW=1 cargo run --profile fast --bin opendj --features slint/live
 
 Live preview is for layout and look: the interpreted UI runs slower than the compiled one, and a renamed property or callback needs a normal rebuild. Leave the feature out of `Cargo.toml`.
 
+## Planning a feature
+
+Bug fixes, typos and tooling or benchmark tweaks need only an issue. Features and behaviour changes are planned as an OpenSpec change before code is written.
+
+- **The change folder** `openspec/changes/<name>/` holds `proposal.md` (why, the release it is planned for, what changes, what is out of scope), `specs/<capability>/spec.md` (what a DJ sees and hears) and `tasks.md` (numbered checkbox steps). Use the `openspec-propose` skill or copy the shape of an existing change.
+- **List it in `openspec/roadmap.md`** under its release: `scripts/roadmap.py --check` (run in CI) fails if a change folder is missing. Edit the roadmap only to add a change or move it between releases; progress comes from `tasks.md`, which `scripts/roadmap.py` reads.
+- **Work from `tasks.md`**: tick the step in the PR that ships it. When every step is done, archive the change with `openspec archive <name>` so its requirements move to `openspec/specs/`.
+
 ## Pull requests
 
 - **Link the issue.** Every pull request body names the issue it works on:
@@ -29,7 +37,7 @@ Live preview is for layout and look: the interpreted UI runs slower than the com
 - **Set a milestone** on every PR and issue (v0.4, v0.5, …), following `openspec/roadmap.md`.
 - **Technical details only.** Issues, PR bodies, commit messages and comments describe the change, not who asked for it. Don't name people or write "X asked for this"; say "a user request" if the origin matters.
 - Keep a PR to one change. Pull requests are squash-merged.
-- **Enable auto-merge** (squash) when you open a PR that is ready, so it merges as soon as its required checks pass; leave it off only for a PR that waits on a decision or a test by hand. Keep an open PR current by merging `main` into it when `main` moves, and avoid stacking PRs on each other unless one really needs the other. (CI also runs on `merge_group`, ready for a merge queue if the repository moves to an organization, where GitHub offers one.)
+- **Enable auto-merge** (squash) when you open a PR that is ready, so it merges as soon as its required checks pass; leave it off only for a PR that waits on a decision or a test by hand. Keep an open PR current by merging `main` into it when `main` moves, and avoid stacking PRs on each other unless one really needs the other. (CI also runs on `merge_group`, ready for a merge queue; none is turned on yet.) A PR runs the app's own tests (`cargo test -p opendj`, about 20 minutes) only when it changes `crates/app`, `crates/ui`, the dependency versions or the bundled files; every PR still gets the app's clippy step, and the app's tests always run on `main`. If your change to another crate could alter what the app does, run `cargo test -p opendj` yourself or start CI for your branch from the Actions tab (Run workflow), which runs everything.
 - **A PR built on another PR** (only when it really needs it): once the first one is squash-merged, its commits are no longer in `main`, so merging `main` into the second branch conflicts on every line the first one touched. Replay only your own commits instead: `git rebase --onto origin/main <last commit of the first PR's branch> && git push --force-with-lease`.
 - **Lists everyone appends to** (`openspec/roadmap.md`, `supported-controls.txt`) merge with git's union driver (see `.gitattributes`), so a local `git merge origin/main` keeps both sides. Settings code goes in its section's file under `crates/app/src/prefs/`. Deck UI goes in its part's file (`crates/app/ui/deck_pads.slint`, `deck_header.slint`, `deck_instrument.slint` and the other `deck_*.slint` files); `deck.slint` keeps only the `Deck` component and re-exports what other screens (and `crates/tablet/ui`) import, so their imports stay as they are.
 - Before pushing, run `cargo fmt --all --check`, then `cargo clippy -p <crate> --all-targets -- -D warnings` and `cargo test -p <crate>` for the crates you changed. The app crate (`opendj`) builds the whole Slint UI, about 16.5 GB of memory: check it with `-j1`, and leave it out of workspace-wide runs (`--exclude opendj --exclude opendj-ui`). The full list is in [AGENTS.md](AGENTS.md#check-your-work).
@@ -59,7 +67,7 @@ These numbers say whether openDJ is good enough to ship. Audio and frame time co
 | Start | Window shown with 10,000 tracks | Under 2 s on a laptop (*proposed*) | Log time from start to first frame | Not measured |
 | Library | Search per keystroke at 30,000 tracks | Under 50 ms | `library-bench` | 18 to 50 ms (2026-12) |
 | Load | Track playable after load | Under 1 s; quick stems under 2 s | Log time from load to first audio and to stems ready | Not measured |
-| Analysis | Beat grids and phrases | No worse than main | `beat-bench`, `phrase-bench` | By hand per PR |
+| Analysis | Beat grids and phrases | No track worse than main | `beat-bench` CI job (rendered tracks + 30 GTZAN excerpts; fails if any grid gets worse); `phrase-bench` by hand | Grids in CI; phrases by hand per PR |
 | Stems | Quality, space, speed | Each stem's SDR no worse than main; under 50 MB per 6-minute track; at least 2x real time on a 4-core CPU and 10x on a Mac; frame time held while separating | `stem-bench` | About 65 MB a track; about 2.8x real time on 4 CPU cores (2026-12) |
 | Reliability | Sessions without a crash | 99.5% (*proposed*) | Usage counts, once they reach the server | Not live |
 | Code | fmt, clippy, cargo-deny, tests | All pass; a bug fix starts with a failing test | CI `test` and `dependencies` | In CI |
@@ -78,8 +86,24 @@ These numbers say whether openDJ is good enough to ship. Audio and frame time co
 
 ## Issues
 
-- Bugs and feature ideas: use the issue templates.
+- Bugs: use the issue templates. Feature ideas: start a thread in [Discussions › Ideas](https://github.com/openwave-studio/opendj/discussions/categories/ideas); an idea becomes an issue once it's accepted.
 - Tester calls (for example a controller we don't own) stay open until someone has tried the hardware.
+
+### Triage
+
+Every new issue and pull request from outside the team gets a first reply within a week. Bugs come first: crashes, lost data and regressions before everything else.
+
+A status label says whose turn it is:
+
+| Label | Meaning |
+| --- | --- |
+| `status: needs info` | Waiting on the reporter for details, a log or a retest. Closed after two weeks without a reply; answering later is welcome and reopens it. |
+| `status: research` | Maintainers are looking into it. |
+| `status: needs mockup` | A UI change: a mockup and a design decision come before code. |
+| `status: confirmed` | Reproduced or accepted, ready to work on. |
+| `status: approved` | Accepted; a PR is welcome or already open. |
+
+Issues fixed by a merged PR are closed with a note naming the PR and the release it ships in.
 
 ## Release notes
 

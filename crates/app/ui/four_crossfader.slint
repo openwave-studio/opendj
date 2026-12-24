@@ -93,7 +93,7 @@ export component FourCrossfader inherits Rectangle {
                 border-radius: Theme.corner(4px);
                 Text {
                     x: 10px;
-                    text: on ? "Disable crossfader" : "Enable crossfader";
+                    text: on ? @tr("Disable crossfader") : @tr("Enable crossfader");
                     color: Theme.text;
                     font-size: 11px;
                     font-weight: 600;
@@ -105,7 +105,7 @@ export component FourCrossfader inherits Rectangle {
             if automix: Text {
                 height: 22px;
                 x: 10px;
-                text: "Automix has it: turn it off to take over";
+                text: @tr("Automix has it: turn it off to take over");
                 color: Theme.automix;
                 font-size: 10px;
                 vertical-alignment: center;

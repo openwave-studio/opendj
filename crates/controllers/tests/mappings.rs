@@ -4425,3 +4425,143 @@ fn ddj_flx4_shift_pads_7_and_8_step_the_beat_jump_sizes() {
     // The other deck keeps its own sizes.
     assert_eq!(get(&reg, "[Channel2]", "beatjump_step"), 0.0);
 }
+
+/// Roland DJ-707M, with the messages of Roland's MIDI implementation chart
+/// (version 1.02).
+#[test]
+fn roland_dj_707m() {
+    let (reg, mut c) = load("Roland_DJ-707M.opendj-mapping");
+    let out = c.take_output();
+    assert!(
+        out.iter()
+            .any(|m| m[..] == [0xF0, 0x00, 0x20, 0x7F, 0x00, 0xF7]),
+        "init asks the controller for its state: {out:x?}"
+    );
+    settle(&mut c, 600);
+    let out = c.take_output();
+    assert!(
+        out.iter().any(|m| m[..] == [0xBF, 0x64, 0x00]),
+        "keep-alive: {out:x?}"
+    );
+
+    // Play on deck 1 and on deck 3 (channel 3).
+    c.receive(&[0x90, 0x00, 0x7F]);
+    c.receive(&[0x90, 0x00, 0x00]);
+    assert_eq!(get(&reg, "[Channel1]", "play"), 1.0);
+    c.receive(&[0x92, 0x00, 0x7F]);
+    c.receive(&[0x92, 0x00, 0x00]);
+    assert_eq!(get(&reg, "[Channel3]", "play"), 1.0);
+    assert_eq!(get(&reg, "[Channel2]", "play"), 0.0);
+
+    // Channel fader, 14-bit (CC 28 and 58).
+    sweep14(&mut c, 0xB1, 0x1C, 0x3A, 0x20);
+    let v = get(&reg, "[Channel2]", "volume");
+    assert!((v - 0.25).abs() < 0.02, "volume {v}");
+
+    // Headphone cue.
+    c.receive(&[0x91, 0x1B, 0x7F]);
+    c.receive(&[0x91, 0x1B, 0x00]);
+    assert_eq!(get(&reg, "[Channel2]", "pfl"), 1.0);
+
+    // Platter: with VINYL lit a touch scratches.
+    c.receive(&[0x90, 0x06, 0x7F]);
+    c.poll(Instant::now());
+    assert_eq!(get(&reg, "[Channel1]", "scratch2_enable"), 1.0);
+    let start = Instant::now();
+    for i in 0..20u64 {
+        c.receive(&[0xB0, 0x06, 0x48]);
+        c.poll(start + Duration::from_millis(i));
+    }
+    assert!(get(&reg, "[Channel1]", "scratch2") > 0.0);
+    c.receive(&[0x90, 0x06, 0x00]);
+    settle(&mut c, 500);
+    assert_eq!(get(&reg, "[Channel1]", "scratch2_enable"), 0.0);
+
+    // VINYL off: a touch no longer scratches and the light goes out.
+    c.take_output();
+    c.receive(&[0x90, 0x07, 0x7F]);
+    c.receive(&[0x90, 0x07, 0x00]);
+    let out = c.take_output();
+    assert!(
+        out.iter().any(|m| m[..] == [0x90, 0x07, 0x00]),
+        "VINYL light off: {out:x?}"
+    );
+    c.receive(&[0x90, 0x06, 0x7F]);
+    c.poll(Instant::now());
+    assert_eq!(get(&reg, "[Channel1]", "scratch2_enable"), 0.0);
+    c.receive(&[0x90, 0x06, 0x00]);
+
+    // SHIFT + VINYL is slip.
+    c.receive(&[0x9F, 0x00, 0x7F]);
+    c.receive(&[0x90, 0x07, 0x7F]);
+    c.receive(&[0x90, 0x07, 0x00]);
+    c.receive(&[0x9F, 0x00, 0x00]);
+    assert_eq!(get(&reg, "[Channel1]", "slip_enabled"), 1.0);
+
+    // RANGE steps the tempo range, SYNC OFF leaves sync.
+    let range = get(&reg, "[Channel1]", "rateRange");
+    c.receive(&[0x90, 0x0E, 0x7F]);
+    c.receive(&[0x90, 0x0E, 0x00]);
+    assert_ne!(get(&reg, "[Channel1]", "rateRange"), range);
+    reg.get("[Channel1]", "sync_enabled").unwrap().set(1.0);
+    c.receive(&[0x90, 0x03, 0x7F]);
+    c.receive(&[0x90, 0x03, 0x00]);
+    assert_eq!(get(&reg, "[Channel1]", "sync_enabled"), 0.0);
+
+    // Hot cue pad 1 on deck 2 (pads are on channel 6).
+    c.receive(&[0x95, 0x14, 0x7F]);
+    assert_eq!(get(&reg, "[Channel2]", "hotcue_1_activate"), 1.0);
+    c.receive(&[0x95, 0x14, 0x00]);
+    assert_eq!(get(&reg, "[Channel2]", "hotcue_1_activate"), 0.0);
+
+    // AUTO LOOP pad mode (note 3): pad 5 is a 2-beat loop.
+    c.receive(&[0x95, 0x03, 0x7F]);
+    c.receive(&[0x95, 0x03, 0x00]);
+    c.receive(&[0x95, 0x18, 0x7F]);
+    assert_eq!(get(&reg, "[Channel2]", "beatloop_2_toggle"), 1.0);
+    c.receive(&[0x95, 0x18, 0x00]);
+    assert_eq!(get(&reg, "[Channel2]", "hotcue_5_activate"), 0.0);
+
+    // MANUAL LOOP pad mode (note 5): pad 1 is loop in, pad 4 loop on/off.
+    c.receive(&[0x95, 0x05, 0x7F]);
+    c.receive(&[0x95, 0x05, 0x00]);
+    c.receive(&[0x95, 0x14, 0x7F]);
+    assert_eq!(get(&reg, "[Channel2]", "loop_in"), 1.0);
+    c.receive(&[0x95, 0x14, 0x00]);
+    c.receive(&[0x95, 0x17, 0x7F]);
+    c.receive(&[0x95, 0x17, 0x00]);
+    assert_eq!(get(&reg, "[Channel2]", "loop_enabled"), 1.0);
+
+    // SAMPLER pad mode (note 9): pad 1 plays sampler 1.
+    c.receive(&[0x95, 0x09, 0x7F]);
+    c.receive(&[0x95, 0x09, 0x00]);
+    c.receive(&[0x95, 0x14, 0x7F]);
+    assert_eq!(get(&reg, "[Channel2]", "loop_in"), 0.0);
+    c.receive(&[0x95, 0x14, 0x00]);
+
+    // Pads take a colour in every mode (note on, colour number).
+    let out = c.take_output();
+    assert!(
+        out.iter()
+            .any(|m| m.len() == 3 && m[0] == 0x95 && m[1] == 0x14 && m[2] != 0),
+        "pad 1 lit: {out:x?}"
+    );
+
+    // SELECT moves through the list, either way.
+    let moved = reg.free("[BrowseLibrary]", "move");
+    c.receive(&[0xBF, 0x00, 0x41]);
+    assert_eq!(moved.get(), 1.0);
+    c.receive(&[0xBF, 0x00, 0x3F]);
+    c.receive(&[0xBF, 0x00, 0x3F]);
+    assert_eq!(moved.get(), -1.0);
+
+    // FX 1 on channel 2.
+    c.receive(&[0x98, 0x06, 0x7F]);
+    c.receive(&[0x98, 0x06, 0x00]);
+    assert_eq!(
+        get(&reg, "[EffectRack1_EffectUnit1]", "group_[Channel2]_enable"),
+        1.0
+    );
+
+    assert_eq!(c.errors(), Vec::<String>::new());
+}

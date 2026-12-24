@@ -1,6 +1,7 @@
 //! Settings › Sources: where music comes from, and which sources the rail shows.
 
 use super::*;
+use opendj_i18n::tr;
 
 impl Prefs {
     /// Settings › Sources: the cache every source shares, then each source
@@ -28,7 +29,7 @@ impl Prefs {
             ..item(
                 "sources_cache_gb",
                 MENU,
-                "Cache for played tracks",
+                &tr!("Cache for played tracks"),
                 &format!(
                     "{} used by tracks played from your servers; the oldest go first. \
                          Manage under Collection › Storage clears them.",
@@ -70,7 +71,7 @@ impl Prefs {
         let mut items = Vec::new();
         // openDJ's own sources, then everything outside it, as in the
         // rail's "..." menu.
-        items.push(item("", HEADING, "BUILT-IN", ""));
+        items.push(item("", HEADING, &tr!("Built-in"), ""));
         for name in ["Library", "Files", "Albums", "Recordings", "Jam"] {
             if let Some(i) = place(name) {
                 items.push(row(i, name, 0, "", ""));
@@ -78,7 +79,7 @@ impl Prefs {
         }
         // Everything else in one section: the streaming services, the DJ's
         // own servers, free music (the stores come later) and add-ons.
-        items.push(item("", HEADING, "STREAMING", ""));
+        items.push(item("", HEADING, &tr!("Streaming"), ""));
         if crate::browser::STREAMING_ENABLED {
             for &(source, name, id) in crate::browser::STREAMS.iter() {
                 let signed_in = crate::spotify::Saved::load(&format!("{id}.json"))
@@ -109,7 +110,7 @@ impl Prefs {
                 items.push(PrefItem {
                     choices: strings(&[help]),
                     choices2: if signed_in && !addon {
-                        strings(&["Sign out"])
+                        strings(&[tr!("Sign out")])
                     } else {
                         Default::default()
                     },

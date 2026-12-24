@@ -5,6 +5,7 @@
 //! their own tab numbers, so the code can tell them apart; the tab bar
 //! shows one Lists tab with a picker that names which one is open.
 
+use opendj_i18n::tr;
 use slint::{ComponentHandle, ModelRc, SharedString, VecModel};
 
 use super::{Browser, COLLECTION};
@@ -206,7 +207,7 @@ impl Browser {
                 });
                 (name.unwrap_or_default(), at.map_or(-1, |i| i as i32 + 1))
             }
-            None => ("Pick a Playlist".to_string(), -1),
+            None => (tr!("Pick a Playlist"), -1),
         };
         ui.set_name(SharedString::from(name));
         ui.set_current(current);

@@ -2,6 +2,7 @@
 //! as the DJ sets them from the header (right-click to pick, drag an edge
 //! to resize, drag a heading to move it). Kept in settings as `columns`.
 
+use opendj_i18n::tr;
 use std::cell::RefCell;
 use std::cmp::Ordering;
 use std::rc::Rc;
@@ -113,51 +114,51 @@ pub fn all(names: &FieldNames) -> Vec<Def> {
         kind,
     };
     let mut out = vec![
-        d(COLOR, "Color", 30.0, false, COLOR_DOT),
-        d(RATING_ID, "Rating", 64.0, false, RATING),
-        d(TITLE_ID, "Title", 0.0, false, TITLE),
-        d(ARTIST, "Artist", 170.0, false, TEXT),
-        d(ALBUM, "Album", 150.0, false, TEXT),
-        d(REMIX, "Remix", 120.0, false, TEXT),
-        d(LENGTH, "Length", 60.0, true, TEXT),
-        d(BPM, "Bpm", 56.0, true, TEXT),
-        d(KEY_ID, "Key", 56.0, false, KEY),
-        d(GENRE, "Genre", 110.0, false, DIM),
-        d(GROUPING, "Grouping", 90.0, false, TEXT),
-        d(WAVE, "Waveform", 120.0, false, WAVEFORM),
-        d(ENERGY, "Energy", 56.0, true, TEXT),
-        d(SET_STAGE, "Set Stage", 76.0, false, TEXT),
+        d(COLOR, &tr!("Color"), 30.0, false, COLOR_DOT),
+        d(RATING_ID, &tr!("Rating"), 64.0, false, RATING),
+        d(TITLE_ID, &tr!("Title"), 0.0, false, TITLE),
+        d(ARTIST, &tr!("Artist"), 170.0, false, TEXT),
+        d(ALBUM, &tr!("Album"), 150.0, false, TEXT),
+        d(REMIX, &tr!("Remix"), 120.0, false, TEXT),
+        d(LENGTH, &tr!("Length"), 60.0, true, TEXT),
+        d(BPM, &tr!("Bpm"), 56.0, true, TEXT),
+        d(KEY_ID, &tr!("Key"), 56.0, false, KEY),
+        d(GENRE, &tr!("Genre"), 110.0, false, DIM),
+        d(GROUPING, &tr!("Grouping"), 90.0, false, TEXT),
+        d(WAVE, &tr!("Waveform"), 120.0, false, WAVEFORM),
+        d(ENERGY, &tr!("Energy"), 56.0, true, TEXT),
+        d(SET_STAGE, &tr!("Set Stage"), 76.0, false, TEXT),
     ];
     for (i, group) in names.tags.iter().enumerate() {
         out.push(d(TAGS + i as i32, &group.name, 140.0, false, TAG_WORDS));
     }
     out.extend([
-        d(YEAR, "Year", 48.0, true, DIM),
-        d(TRACK_NUMBER, "Track #", 52.0, true, DIM),
-        d(PREP, "Prep", 52.0, false, TEXT),
-        d(GRID, "Grid", 84.0, false, TEXT),
-        d(CUES, "Cues", 44.0, true, TEXT),
-        d(TAGGED, "Tags", 44.0, false, TEXT),
-        d(COVER, "Cover", 48.0, false, TEXT),
-        d(STEMS, "Stems", 60.0, false, DIM),
-        d(PLAYED, "Plays", 48.0, true, DIM),
-        d(ADDED, "Added", 86.0, false, DIM),
-        d(LAST_PLAYED, "Last Played", 86.0, false, DIM),
-        d(LABEL, "Label", 110.0, false, DIM),
-        d(COMPOSER, "Composer", 110.0, false, DIM),
-        d(COMMENT, "Comment", 160.0, false, DIM),
-        d(LOCATION, "Location", 200.0, false, DIM),
-        d(CRATES, "Crates", 160.0, false, TAG_WORDS),
+        d(YEAR, &tr!("Year"), 48.0, true, DIM),
+        d(TRACK_NUMBER, &tr!("Track #"), 52.0, true, DIM),
+        d(PREP, &tr!("Prep"), 52.0, false, TEXT),
+        d(GRID, &tr!("Grid"), 84.0, false, TEXT),
+        d(CUES, &tr!("Cues"), 44.0, true, TEXT),
+        d(TAGGED, &tr!("Tags"), 44.0, false, TEXT),
+        d(COVER, &tr!("Cover"), 48.0, false, TEXT),
+        d(STEMS, &tr!("Stems"), 60.0, false, DIM),
+        d(PLAYED, &tr!("Plays"), 48.0, true, DIM),
+        d(ADDED, &tr!("Added"), 86.0, false, DIM),
+        d(LAST_PLAYED, &tr!("Last Played"), 86.0, false, DIM),
+        d(LABEL, &tr!("Label"), 110.0, false, DIM),
+        d(COMPOSER, &tr!("Composer"), 110.0, false, DIM),
+        d(COMMENT, &tr!("Comment"), 160.0, false, DIM),
+        d(LOCATION, &tr!("Location"), 200.0, false, DIM),
+        d(CRATES, &tr!("Crates"), 160.0, false, TAG_WORDS),
         d(ORDER, "#", 34.0, true, DIM),
-        d(PLAYED_AT, "Played At", 70.0, false, DIM),
-        d(PROBLEM, "Problem", 190.0, false, TEXT),
-        d(FIX, "Fix", 260.0, false, DIM),
+        d(PLAYED_AT, &tr!("Played At"), 70.0, false, DIM),
+        d(PROBLEM, &tr!("Problem"), 190.0, false, TEXT),
+        d(FIX, &tr!("Fix"), 260.0, false, DIM),
     ]);
     // The checklist's columns, with the Prep layout.
     if crate::PREP_OFFERED {
         out.extend([
-            d(READY, "Ready", 52.0, true, TEXT),
-            d(SCORE, "Score", 48.0, true, TEXT),
+            d(READY, &tr!("Ready"), 52.0, true, TEXT),
+            d(SCORE, &tr!("Score"), 48.0, true, TEXT),
         ]);
     }
     out
@@ -182,12 +183,12 @@ pub fn menu_group(id: i32) -> i32 {
 /// longer one where the heading alone doesn't say what it is.
 pub fn menu_label(def: &Def) -> String {
     match def.id {
-        TAGGED => "Tagged".into(),
-        COVER => "Has Cover".into(),
-        READY => "Checklist Done".into(),
-        SCORE => "Prep Score".into(),
-        PROBLEM => "Health Problem".into(),
-        FIX => "Suggested Fix".into(),
+        TAGGED => tr!("Tagged"),
+        COVER => tr!("Has Cover"),
+        READY => tr!("Checklist Done"),
+        SCORE => tr!("Prep Score"),
+        PROBLEM => tr!("Health Problem"),
+        FIX => tr!("Suggested Fix"),
         _ => def.label.clone(),
     }
 }

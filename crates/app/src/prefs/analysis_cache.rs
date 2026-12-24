@@ -2,6 +2,7 @@
 
 use super::*;
 use opendj_engine::background;
+use opendj_i18n::tr;
 
 pub(crate) fn apply_analysis_cache_settings() {
     cache::set_compact_analysis(settings::flag("compact_analysis_cache", false));
@@ -26,7 +27,9 @@ impl AnalysisCache {
         let note = match result.try_recv() {
             Ok(note) => note,
             Err(mpsc::TryRecvError::Empty) => return false,
-            Err(mpsc::TryRecvError::Disconnected) => "The analysis task did not finish.".into(),
+            Err(mpsc::TryRecvError::Disconnected) => {
+                tr!("The analysis task did not finish.")
+            }
         };
         self.result = None;
         self.note = note;
@@ -35,16 +38,17 @@ impl AnalysisCache {
 
     pub(super) fn items(&self) -> Vec<PrefItem> {
         let compact = cache::compact_analysis_enabled();
-        let mut rows = vec![PrefItem {
-            choices: strings(&["Fast loading", "Save space"]),
+        let mut rows =
+            vec![PrefItem {
+            choices: strings(&[tr!("Fast loading"), tr!("Save space")]),
             chosen: i32::from(compact),
             ..item(
                 "compact_analysis_cache",
                 SEGMENTED,
-                "Analysis cache",
-                "Fast loading keeps the detailed waveform on disk. Save space keeps a small \
+                &tr!("Analysis cache"),
+                &tr!("Fast loading keeps the detailed waveform on disk. Save space keeps a small \
                      waveform and the musical results (about 85% less disk), and rebuilds the \
-                     detail in a second when a track loads.",
+                     detail in a second when a track loads."),
             )
         }];
         if compact {
@@ -60,14 +64,16 @@ impl AnalysisCache {
                 ..item(
                     "analysis_cache_compact",
                     BUTTON,
-                    "Compact existing",
-                    "Shrinks tracks analysed before. Tempos, grids, keys and stems stay; \
-                     the detail is rebuilt as each track loads. Stops while a deck plays.",
+                    &tr!("Compact existing"),
+                    &tr!(
+                        "Shrinks tracks analysed before. Tempos, grids, keys and stems stay; \
+                     the detail is rebuilt as each track loads. Stops while a deck plays."
+                    ),
                 )
             });
         }
         if !self.note.is_empty() {
-            rows.push(item("", NOTE, "Analysis cache result", &self.note));
+            rows.push(item("", NOTE, &tr!("Analysis cache result"), &self.note));
         }
         rows
     }
