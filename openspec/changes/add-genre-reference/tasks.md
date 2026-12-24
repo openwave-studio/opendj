@@ -8,9 +8,9 @@
 ## 2. Tags page
 
 - [x] 2.1 Genre twins by the table's key, each name showing the spelling Roll up gives it; Roll up keeps the most used spelling
-- [ ] 2.2 Not known tab with suggestions and Fix
-- [ ] 2.3 Combined tab and Split through the review table, the other genres added as tags in a picked tag group
-- [ ] 2.4 Update the Library Health guide page
+- [x] 2.2 Not known tab with suggestions and Fix
+- [x] 2.3 Combined tab and Split through the review table, the other genres added as tags in a picked tag group
+- [x] 2.4 Update the Library Health guide page
 
 ## 3. Genre filter
 

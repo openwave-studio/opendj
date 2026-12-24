@@ -6,7 +6,8 @@
 use opendj_i18n::tr;
 use std::collections::{HashMap, HashSet};
 
-use opendj_library::cleanup::Field;
+use opendj_library::cleanup::{Change, Field};
+use opendj_library::genres;
 use slint::{ComponentHandle, ModelRc, SharedString, VecModel};
 
 use super::cleanup::genre_key;
@@ -21,7 +22,20 @@ pub(super) enum TagSet {
     Group(i64),
 }
 
+/// The Show tab of genres the genre table doesn't know.
+const NOT_KNOWN: usize = 3;
+/// The Show tab of genres that hold several ("House / Techno").
+const COMBINED: usize = 4;
+
 impl TagSet {
+    /// How many Show tabs the set has.
+    fn tabs(self) -> usize {
+        match self {
+            TagSet::Genre => COMBINED + 1,
+            TagSet::Group(_) => 3,
+        }
+    }
+
     fn field(self) -> Field {
         match self {
             TagSet::Genre => Field::Genre,
@@ -45,9 +59,13 @@ impl TagSet {
 #[derive(Default)]
 pub(super) struct TagsPage {
     pub(super) set: TagSet,
-    /// 0 every name, 1 spelled like another, 2 used once.
+    /// 0 every name, 1 like another, 2 used once; for genres, 3 not known
+    /// and 4 combined.
     pub(super) show: usize,
     pub(super) picked: HashSet<String>,
+    /// The tag group Split adds a combined genre's other genres to; none
+    /// drops them.
+    pub(super) split_into: Option<i64>,
 }
 
 /// How a set is used.
@@ -87,10 +105,10 @@ impl TagStats {
             .collect();
         names.sort_by(|a, b| b.1.cmp(&a.1).then_with(|| a.0.cmp(&b.0)));
         let twins = if by_meaning {
-            opendj_library::genres::twins(&names)
+            genres::twins(&names)
         } else {
             // Case, spaces and punctuation only.
-            opendj_library::genres::twins_by(&names, genre_key)
+            genres::twins_by(&names, genre_key)
         };
         TagStats {
             tagged,
@@ -198,15 +216,65 @@ impl Browser {
             .sum()
     }
 
+    /// Genres the genre table doesn't know, with the spelling to give
+    /// each when a known genre is close. None for a tag group.
+    fn unknown_genres(&self, stats: &TagStats) -> Vec<genres::Unknown> {
+        match self.cleanup.tags.set {
+            TagSet::Genre => genres::unknown(&stats.names),
+            TagSet::Group(_) => Vec::new(),
+        }
+    }
+
+    /// Combined genres, each with the genre Split keeps and the others.
+    fn combined_genres(&self, stats: &TagStats) -> Vec<(String, String, Vec<String>)> {
+        match self.cleanup.tags.set {
+            TagSet::Genre => stats
+                .names
+                .iter()
+                .filter_map(|(n, _)| {
+                    let (first, others) = genres::split(&stats.names, n)?;
+                    Some((n.clone(), first, others))
+                })
+                .collect(),
+            TagSet::Group(_) => Vec::new(),
+        }
+    }
+
+    /// The tag groups Split can add the other genres to: those that hold
+    /// several tags a track.
+    fn split_groups(&self) -> Vec<(i64, String)> {
+        self.filter
+            .names
+            .tags
+            .iter()
+            .filter(|g| !g.single)
+            .map(|g| (g.id, g.name.clone()))
+            .collect()
+    }
+
     /// The names the page lists, A to Z, with their tracks.
     fn tag_rows(&self, stats: &TagStats) -> Vec<(String, usize)> {
         let alike = stats.alike();
+        let unknown: HashSet<String> = match self.cleanup.tags.show {
+            NOT_KNOWN => self
+                .unknown_genres(stats)
+                .into_iter()
+                .map(|u| u.name)
+                .collect(),
+            COMBINED => self
+                .combined_genres(stats)
+                .into_iter()
+                .map(|c| c.0)
+                .collect(),
+            _ => HashSet::new(),
+        };
         let mut rows: Vec<(String, usize)> = stats
             .names
             .iter()
             .filter(|(n, c)| match self.cleanup.tags.show {
                 1 => alike.contains(n.as_str()),
                 2 => *c == 1,
+                NOT_KNOWN | COMBINED => unknown.contains(n),
                 _ => true,
             })
             .cloned()
@@ -251,13 +319,35 @@ impl Browser {
         let stats = current.unwrap_or_else(|| self.tag_stats(TagSet::Genre));
         let alike = stats.alike();
         let kept = stats.kept();
+        let unknown = self.unknown_genres(&stats);
+        let suggested: HashMap<&str, &str> = unknown
+            .iter()
+            .filter_map(|u| Some((u.name.as_str(), u.suggestion.as_deref()?)))
+            .collect();
+        let combined = self.combined_genres(&stats);
+        let parts: HashMap<&str, String> = combined
+            .iter()
+            .map(|(n, first, others)| {
+                let all: Vec<&str> = std::iter::once(first.as_str())
+                    .chain(others.iter().map(String::as_str))
+                    .collect();
+                (n.as_str(), all.join(" + "))
+            })
+            .collect();
         let rows: Vec<GenreRow> = self
             .tag_rows(&stats)
             .into_iter()
             .map(|(name, count)| GenreRow {
                 picked: page.picked.contains(&name),
                 alike: alike.contains(name.as_str()),
-                into: kept.get(name.as_str()).copied().unwrap_or_default().into(),
+                // What the tab's own button would do to the name.
+                into: match page.show {
+                    NOT_KNOWN => suggested.get(name.as_str()).copied(),
+                    COMBINED => parts.get(name.as_str()).map(String::as_str),
+                    _ => kept.get(name.as_str()).copied(),
+                }
+                .unwrap_or_default()
+                .into(),
                 name: name.into(),
                 count: count as i32,
             })
@@ -265,11 +355,37 @@ impl Browser {
         ui.set_tag_groups(ModelRc::new(VecModel::from(cards)));
         ui.set_tag_group(at as i32);
         ui.set_tag_show(page.show as i32);
-        ui.set_tag_counts(ModelRc::new(VecModel::from(vec![
+        let mut counts = vec![
             stats.names.len() as i32,
             alike.len() as i32,
             stats.once() as i32,
-        ])));
+        ];
+        if page.set.tabs() > NOT_KNOWN {
+            counts.push(unknown.len() as i32);
+            counts.push(combined.len() as i32);
+        }
+        let groups = self.split_groups();
+        ui.set_splits(match page.show {
+            COMBINED => self.genres_to_split(&combined).len() as i32,
+            _ => 0,
+        });
+        ui.set_split_group(
+            groups
+                .iter()
+                .position(|g| Some(g.0) == page.split_into)
+                .map_or(0, |i| i as i32 + 1),
+        );
+        ui.set_split_groups(ModelRc::new(VecModel::from(
+            groups
+                .into_iter()
+                .map(|g| SharedString::from(short(&g.1)))
+                .collect::<Vec<_>>(),
+        )));
+        ui.set_tag_counts(ModelRc::new(VecModel::from(counts)));
+        ui.set_fixes(match page.show {
+            NOT_KNOWN => self.genre_fixes(&unknown).len() as i32,
+            _ => 0,
+        });
         ui.set_roll_ups(stats.to_roll_up() as i32);
         ui.set_genres(ModelRc::new(VecModel::from(rows)));
         ui.set_genres_picked(page.picked.len() as i32);
@@ -281,6 +397,7 @@ impl Browser {
             if set != self.cleanup.tags.set {
                 self.cleanup.tags = super::tag_health::TagsPage {
                     set,
+                    split_into: self.cleanup.tags.split_into,
                     ..Default::default()
                 };
                 self.set_into("");
@@ -290,7 +407,7 @@ impl Browser {
     }
 
     pub(super) fn show_tags(&mut self, show: usize) {
-        self.cleanup.tags.show = show.min(2);
+        self.cleanup.tags.show = show.min(self.cleanup.tags.set.tabs() - 1);
         self.refresh_cleanup_ui();
     }
 
@@ -402,6 +519,125 @@ impl Browser {
         self.refresh_health_ui();
     }
 
+    /// The unknown genres Fix would change, each with its new spelling:
+    /// the ticked ones when any are ticked, else all with a suggestion.
+    fn genre_fixes(&self, unknown: &[genres::Unknown]) -> Vec<(String, String)> {
+        let picked = &self.cleanup.tags.picked;
+        let all: Vec<(String, String)> = unknown
+            .iter()
+            .filter_map(|u| Some((u.name.clone(), u.suggestion.clone()?)))
+            .collect();
+        if all.iter().any(|f| picked.contains(&f.0)) {
+            all.into_iter().filter(|f| picked.contains(&f.0)).collect()
+        } else {
+            all
+        }
+    }
+
+    /// Gives unknown genres the known genre they were most likely meant
+    /// to be.
+    pub(super) fn fix_unknown_genres(&mut self) {
+        let set = self.cleanup.tags.set;
+        let stats = self.tag_stats(set);
+        let fixes = self.genre_fixes(&self.unknown_genres(&stats));
+        let n = fixes.len();
+        if n == 0 {
+            return;
+        }
+        let merges = fixes
+            .into_iter()
+            .map(|(name, into)| (into, HashSet::from([name])))
+            .collect();
+        let s = self.merge_names(set, merges, "genre fix");
+        self.health_status = format!("Fixed {}. {s}", names_word(n));
+        self.refresh_health_ui();
+    }
+
+    /// The combined genres Split would change: the ticked ones when any
+    /// are ticked, else all.
+    fn genres_to_split(
+        &self,
+        combined: &[(String, String, Vec<String>)],
+    ) -> Vec<(String, String, Vec<String>)> {
+        let picked = &self.cleanup.tags.picked;
+        if combined.iter().any(|c| picked.contains(&c.0)) {
+            combined
+                .iter()
+                .filter(|c| picked.contains(&c.0))
+                .cloned()
+                .collect()
+        } else {
+            combined.to_vec()
+        }
+    }
+
+    /// Picks where Split puts the other genres: 0 nowhere, then the tag
+    /// groups that hold several tags.
+    pub(super) fn pick_split_group(&mut self, i: usize) {
+        self.cleanup.tags.split_into = i
+            .checked_sub(1)
+            .and_then(|i| self.split_groups().get(i).map(|g| g.0));
+        self.refresh_cleanup_ui();
+    }
+
+    /// Opens the review table with each track of a combined genre given
+    /// its first genre, and the others added to the picked group's tags.
+    pub(super) fn split_genres(&mut self) {
+        let stats = self.tag_stats(TagSet::Genre);
+        let split = self.genres_to_split(&self.combined_genres(&stats));
+        let into = self
+            .cleanup
+            .tags
+            .split_into
+            .and_then(|g| self.split_groups().into_iter().find(|x| x.0 == g));
+        let mut changes = Vec::new();
+        for (i, t) in self.library.iter().enumerate() {
+            if !self.in_collection(t) {
+                continue;
+            }
+            let Some((_, first, others)) = split.iter().find(|c| c.0 == t.genre.trim()) else {
+                continue;
+            };
+            let note = match &into {
+                _ if others.is_empty() => String::new(),
+                Some((_, group)) => format!("{} to {group}", others.join(", ")),
+                None => format!("{} dropped", others.join(", ")),
+            };
+            changes.push((
+                i,
+                Change {
+                    field: Field::Genre,
+                    old: t.genre.clone(),
+                    new: first.clone(),
+                },
+                note,
+            ));
+            if let Some((g, _)) = &into {
+                // Added to the tags already there, never in their place.
+                let old: Vec<&str> = t.info.tags_in(*g).collect();
+                let mut new: Vec<&str> = old.clone();
+                for other in others {
+                    if !t.info.has_tag(*g, other) {
+                        new.push(other);
+                    }
+                }
+                if new.len() > old.len() {
+                    changes.push((
+                        i,
+                        Change {
+                            field: Field::Tag(*g),
+                            old: old.join(", "),
+                            new: new.join(", "),
+                        },
+                        "From its genre".to_string(),
+                    ));
+                }
+            }
+        }
+        self.cleanup.tags.picked.clear();
+        self.review_split(changes);
+    }
+
     /// Merges every name spelled like another into its most used spelling.
     pub(super) fn roll_up_tags(&mut self) {
         let set = self.cleanup.tags.set;
@@ -418,6 +654,15 @@ impl Browser {
         let s = self.merge_names(set, merges, &tr!("tag roll-up"));
         self.health_status = tr!("Rolled up {} like another. {}", names_word(n), s);
         self.refresh_health_ui();
+    }
+}
+
+/// A tag group's name cut to fit a button.
+fn short(name: &str) -> String {
+    if name.chars().count() > 18 {
+        name.chars().take(17).chain(['…']).collect()
+    } else {
+        name.to_string()
     }
 }
 

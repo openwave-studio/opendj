@@ -2450,7 +2450,15 @@ msgid "Tags"
 msgstr ""
 
 #: crates/app/ui/library_health.slint
-msgid "How your genres and tag groups are used. Pick one, then roll up the names that are alike (the same but for spelling, or the same genre written another way): each shows the spelling it would get. Or tick any names and merge them. Genres are written to the files' tags too."
+msgid "Genres openDJ has no record of, with the nearest one it knows. Fix gives them that; ones with no suggestion are left alone."
+msgstr ""
+
+#: crates/app/ui/library_health.slint
+msgid "Genres that hold several. Split keeps the first as the genre and shows each track's change before making it."
+msgstr ""
+
+#: crates/app/ui/library_health.slint
+msgid "How your genres and tag groups are used. Pick one, then roll up the names that are alike: each shows the spelling it would get. Or tick any names and merge them. Genres are written to the files' tags too."
 msgstr ""
 
 #: crates/app/ui/library_health.slint
@@ -2475,6 +2483,31 @@ msgstr ""
 
 #: crates/app/ui/library_health.slint
 msgid "Used once"
+msgstr ""
+
+#: crates/app/ui/library_health.slint
+msgid "Not known"
+msgstr ""
+
+#: crates/app/ui/library_health.slint
+msgid "Combined"
+msgstr ""
+
+#: crates/app/ui/library_health.slint
+#: crates/app/src/browser/health.rs
+msgid "Fix {}"
+msgstr ""
+
+#: crates/app/ui/library_health.slint
+msgid "Drop the others"
+msgstr ""
+
+#: crates/app/ui/library_health.slint
+msgid "Others to {}"
+msgstr ""
+
+#: crates/app/ui/library_health.slint
+msgid "Split {}…"
 msgstr ""
 
 #: crates/app/ui/library_health.slint
@@ -5892,6 +5925,10 @@ msgid "Fix names for {}"
 msgstr ""
 
 #: crates/app/src/browser/cleanup.rs
+msgid "Split genres for {}"
+msgstr ""
+
+#: crates/app/src/browser/cleanup.rs
 #: crates/app/src/browser/health.rs
 msgid "clean-up"
 msgstr ""
@@ -5910,6 +5947,10 @@ msgstr ""
 
 #: crates/app/src/browser/cleanup.rs
 msgid "fix names"
+msgstr ""
+
+#: crates/app/src/browser/cleanup.rs
+msgid "genre split"
 msgstr ""
 
 #: crates/app/src/browser/cleanup.rs
@@ -6699,10 +6740,6 @@ msgstr ""
 
 #: crates/app/src/browser/health.rs
 msgid "Relink {}"
-msgstr ""
-
-#: crates/app/src/browser/health.rs
-msgid "Fix {}"
 msgstr ""
 
 #: crates/app/src/browser/health.rs

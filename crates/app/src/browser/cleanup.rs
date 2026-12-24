@@ -106,6 +106,7 @@ enum Review {
     FileNames,
     AlbumTags,
     FixNames,
+    Split,
 }
 
 impl Review {
@@ -116,6 +117,7 @@ impl Review {
             Review::FileNames => tr!("From file names for {}", tracks),
             Review::AlbumTags => tr!("Album tags for {}", tracks),
             Review::FixNames => tr!("Fix names for {}", tracks),
+            Review::Split => tr!("Split genres for {}", tracks),
         }
     }
 
@@ -127,6 +129,7 @@ impl Review {
             Review::FileNames => tr!("file names"),
             Review::AlbumTags => tr!("album tags"),
             Review::FixNames => tr!("fix names"),
+            Review::Split => tr!("genre split"),
         }
     }
 }
@@ -382,6 +385,12 @@ impl Browser {
         ui.on_show_tags(move |i| w(&|b| b.show_tags(i.max(0) as usize)));
         let w = with.clone();
         ui.on_roll_up(move || w(&|b| b.roll_up_tags()));
+        let w = with.clone();
+        ui.on_fix_unknown(move || w(&|b| b.fix_unknown_genres()));
+        let w = with.clone();
+        ui.on_split(move || w(&|b| b.split_genres()));
+        let w = with.clone();
+        ui.on_pick_split_group(move |i| w(&|b| b.pick_split_group(i.max(0) as usize)));
     }
 
     pub(super) fn install_fix_names(
@@ -556,6 +565,22 @@ impl Browser {
         } else {
             String::new()
         }
+    }
+
+    /// Opens the review table with a combined genre's tracks: each change
+    /// with its track (an index into `library`) and a note on it.
+    pub(super) fn review_split(&mut self, changes: Vec<(usize, Change, String)>) {
+        self.cleanup.review = changes
+            .into_iter()
+            .map(|(index, change, note)| Pending {
+                index,
+                change,
+                on: true,
+                note,
+            })
+            .collect();
+        self.cleanup.kind = Review::Split;
+        self.refresh_cleanup_ui();
     }
 
     /// Shows the review table and the genres as things are now.

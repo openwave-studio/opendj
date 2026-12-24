@@ -2458,8 +2458,16 @@ msgid "Tags"
 msgstr "Etiquetas"
 
 #: crates/app/ui/library_health.slint
-msgid "How your genres and tag groups are used. Pick one, then roll up the names that are alike (the same but for spelling, or the same genre written another way): each shows the spelling it would get. Or tick any names and merge them. Genres are written to the files' tags too."
-msgstr "Cómo se usan tus géneros y grupos de etiquetas. Elige uno y agrupa los nombres parecidos (iguales salvo por cómo se escriben, o el mismo género escrito de otra forma): cada uno muestra cómo quedaría escrito. O marca los nombres que quieras y combínalos. Los géneros también se escriben en las etiquetas de los archivos."
+msgid "Genres openDJ has no record of, with the nearest one it knows. Fix gives them that; ones with no suggestion are left alone."
+msgstr "Géneros que openDJ no conoce, con el más cercano que sí conoce. Corregir les pone ese; los que no tienen sugerencia se dejan como están."
+
+#: crates/app/ui/library_health.slint
+msgid "Genres that hold several. Split keeps the first as the genre and shows each track's change before making it."
+msgstr "Géneros que contienen varios. Dividir deja el primero como género y muestra el cambio de cada pista antes de hacerlo."
+
+#: crates/app/ui/library_health.slint
+msgid "How your genres and tag groups are used. Pick one, then roll up the names that are alike: each shows the spelling it would get. Or tick any names and merge them. Genres are written to the files' tags too."
+msgstr "Cómo se usan tus géneros y grupos de etiquetas. Elige uno y agrupa los nombres parecidos: cada uno muestra cómo quedaría escrito. O marca los nombres que quieras y combínalos. Los géneros también se escriben en las etiquetas de los archivos."
 
 #: crates/app/ui/library_health.slint
 msgid "No tracks have one yet."
@@ -2484,6 +2492,31 @@ msgstr "Parecidos"
 #: crates/app/ui/library_health.slint
 msgid "Used once"
 msgstr "Usados una vez"
+
+#: crates/app/ui/library_health.slint
+msgid "Not known"
+msgstr "Desconocidos"
+
+#: crates/app/ui/library_health.slint
+msgid "Combined"
+msgstr "Combinados"
+
+#: crates/app/ui/library_health.slint
+#: crates/app/src/browser/health.rs
+msgid "Fix {}"
+msgstr "Corregir {}"
+
+#: crates/app/ui/library_health.slint
+msgid "Drop the others"
+msgstr "Quitar los demás"
+
+#: crates/app/ui/library_health.slint
+msgid "Others to {}"
+msgstr "Los demás a {}"
+
+#: crates/app/ui/library_health.slint
+msgid "Split {}…"
+msgstr "Dividir {}…"
 
 #: crates/app/ui/library_health.slint
 msgid "Roll up {}"
@@ -5900,6 +5933,10 @@ msgid "Fix names for {}"
 msgstr "Corregir nombres para {}"
 
 #: crates/app/src/browser/cleanup.rs
+msgid "Split genres for {}"
+msgstr "Dividir géneros para {}"
+
+#: crates/app/src/browser/cleanup.rs
 #: crates/app/src/browser/health.rs
 msgid "clean-up"
 msgstr "limpieza"
@@ -5919,6 +5956,10 @@ msgstr "etiquetas de álbum"
 #: crates/app/src/browser/cleanup.rs
 msgid "fix names"
 msgstr "corrección de nombres"
+
+#: crates/app/src/browser/cleanup.rs
+msgid "genre split"
+msgstr "división de géneros"
 
 #: crates/app/src/browser/cleanup.rs
 msgid "Nothing to clean up with the rules turned on in Settings › Library."
@@ -6708,10 +6749,6 @@ msgstr "Analizar {}"
 #: crates/app/src/browser/health.rs
 msgid "Relink {}"
 msgstr "Revincular {}"
-
-#: crates/app/src/browser/health.rs
-msgid "Fix {}"
-msgstr "Corregir {}"
 
 #: crates/app/src/browser/health.rs
 msgid "Review {}"
