@@ -1,8 +1,9 @@
 // Widgets bound to Mixxx controls by name, e.g. `ControlKnob { group: "[Channel1]"; key: "pregain"; }`.
 //
-// A widget resolves its name to an index once; reads go through `Controls.tick`,
-// which the app bumps whenever a control changes, so values refresh without
-// per-control wiring.
+// A widget resolves its name to an index once. In the desktop app a read
+// subscribes to that control (and `hardware` to controller pickup), so
+// tick never moves there; the tablet app bumps tick whenever any control
+// changes instead, which is why every read still passes it.
 import { ButtonFaces, ButtonFace, FaceArt } from "frames.slint";
 import { Theme } from "theme.slint";
 import { TourMark } from "tourmark.slint";

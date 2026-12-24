@@ -2982,6 +2982,48 @@ fn the_metronome_clicks_on_each_beat_of_the_grid() {
     }
 }
 
+#[test]
+fn the_metronome_can_click_on_bar_one_only_and_be_turned_down() {
+    let mut t = (*short_track(120.0, 4.0)).clone();
+    t.set_grid(BeatGrid::constant(120.0, 0.1));
+    let track = Arc::new(t);
+    let dry = render(&track, |_| {});
+    // The loudest the click gets over the dry deck, and how many start.
+    let clicks = |set: &dyn Fn(&ControlRegistry)| {
+        let wet = render(&track, |reg| {
+            reg.get("[Channel1]", "metronome").unwrap().set_bool(true);
+            set(reg);
+        });
+        let (mut count, mut quiet, mut peak) = (0, usize::MAX, 0.0f32);
+        for (w, d) in wet.chunks(2).zip(dry.chunks(2)) {
+            let c = (w[0] - d[0]).abs();
+            peak = peak.max(c);
+            if c > 0.01 {
+                if quiet > (0.1 * SR) as usize {
+                    count += 1;
+                }
+                quiet = 0;
+            } else {
+                quiet = quiet.saturating_add(1);
+            }
+        }
+        (count, peak)
+    };
+    let (all, full) = clicks(&|_| {});
+    assert_eq!(all, 4);
+    // Four beats, one bar: only the first clicks.
+    let (bars, _) = clicks(&|reg| {
+        reg.get("[Channel1]", "metronome_bars")
+            .unwrap()
+            .set_bool(true)
+    });
+    assert_eq!(bars, 1);
+    let (_, half) = clicks(&|reg| reg.get("[Channel1]", "metronome_level").unwrap().set(0.25));
+    assert!((half / full - 0.5).abs() < 0.05, "{half} of {full}");
+    let (none, _) = clicks(&|reg| reg.get("[Channel1]", "metronome_level").unwrap().set(0.0));
+    assert_eq!(none, 0);
+}
+
 fn rms_difference(a: &[f32], b: &[f32]) -> f32 {
     let e: f32 = a.iter().zip(b).map(|(x, y)| (x - y) * (x - y)).sum();
     (e / a.len() as f32).sqrt()

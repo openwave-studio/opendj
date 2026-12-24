@@ -733,37 +733,34 @@ PioneerDDJFLX4.tempoSliderLSB = function(channel, control, value, status, group)
 //
 // Beat Jump mode
 //
-// Note that when we increase/decrease the sizes on the pad buttons, we use the
-// value of the first pad (0x21) as an upper/lower limit beyond which we don't
-// allow further increasing/decreasing of all the values.
-//
 
 PioneerDDJFLX4.beatjumpPadPressed = function(_channel, control, value, _status, group) {
     if (value === 0) {
         return;
     }
-    engine.setValue(group, "beatjump_size", Math.abs(PioneerDDJFLX4.beatjumpSizeForPad[control]));
-    engine.setValue(group, "beatjump", PioneerDDJFLX4.beatjumpSizeForPad[control]);
+    // The deck's size step halves or doubles every pad, as on screen.
+    const size = PioneerDDJFLX4.beatjumpSizeForPad[control] * Math.pow(2, Math.round(engine.getValue(group, "beatjump_step")));
+    engine.setValue(group, "beatjump_size", Math.abs(size));
+    engine.setValue(group, "beatjump", size);
 };
 
-PioneerDDJFLX4.increaseBeatjumpSizes = function(_channel, control, value, _status, group) {
-    if (value === 0 || PioneerDDJFLX4.beatjumpSizeForPad[0x21] * 16 > 16) {
+// SHIFT + pad 8 and SHIFT + pad 7: every pad's jump doubled or halved, from
+// 4-32 beats down to 1/2-4 and up to 8-64 (the deck's beatjump_step, which
+// the pads on screen show).
+PioneerDDJFLX4.increaseBeatjumpSizes = function(_channel, _control, value, _status, group) {
+    const step = Math.round(engine.getValue(group, "beatjump_step"));
+    if (value === 0 || step >= 1) {
         return;
     }
-    Object.keys(PioneerDDJFLX4.beatjumpSizeForPad).forEach(function(pad) {
-        PioneerDDJFLX4.beatjumpSizeForPad[pad] = PioneerDDJFLX4.beatjumpSizeForPad[pad] * 16;
-    });
-    engine.setValue(group, "beatjump_size", PioneerDDJFLX4.beatjumpSizeForPad[0x21]);
+    engine.setValue(group, "beatjump_step", step + 1);
 };
 
-PioneerDDJFLX4.decreaseBeatjumpSizes = function(_channel, control, value, _status, group) {
-    if (value === 0 || PioneerDDJFLX4.beatjumpSizeForPad[0x21] / 16 < 1/16) {
+PioneerDDJFLX4.decreaseBeatjumpSizes = function(_channel, _control, value, _status, group) {
+    const step = Math.round(engine.getValue(group, "beatjump_step"));
+    if (value === 0 || step <= -3) {
         return;
     }
-    Object.keys(PioneerDDJFLX4.beatjumpSizeForPad).forEach(function(pad) {
-        PioneerDDJFLX4.beatjumpSizeForPad[pad] = PioneerDDJFLX4.beatjumpSizeForPad[pad] / 16;
-    });
-    engine.setValue(group, "beatjump_size", PioneerDDJFLX4.beatjumpSizeForPad[0x21]);
+    engine.setValue(group, "beatjump_step", step - 1);
 };
 
 //

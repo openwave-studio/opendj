@@ -479,9 +479,22 @@ impl Declick {
 
 /// The test tone at frame `n`: a 440 Hz beep, a quarter of full scale,
 /// 0.4 s on and 0.2 s off, faded in and out so it doesn't click.
+/// How a deck's metronome clicks during one buffer.
+#[derive(Clone, Copy)]
+struct Click {
+    /// Source frames a second, to find the beat under the play position.
+    source_rate: f64,
+    /// `metronome_level`.
+    level: f64,
+    /// `metronome_bars`.
+    bars: bool,
+}
+
 /// The metronome's next sample for deck `d`: a click as the play position
-/// passes each beat of its grid going forwards, higher on bar 1.
-fn metronome(d: &mut Deck, source_rate: f64, moving: bool, rate: f64) -> f32 {
+/// passes each beat of its grid going forwards, higher on bar 1; with
+/// `bars`, only on bar 1. `level` is its loudness, 0.5 the usual.
+fn metronome(d: &mut Deck, click: Click, moving: bool, rate: f64) -> f32 {
+    let source_rate = click.source_rate;
     const LENGTH: f64 = 0.05;
     let Some(track) = &d.track else {
         return 0.0;
@@ -496,7 +509,9 @@ fn metronome(d: &mut Deck, source_rate: f64, moving: bool, rate: f64) -> f32 {
     // Only a step to the next beat clicks: not a jump, a loop or reverse.
     if beat == d.metronome_beat + 1.0 {
         let bar_one = beat.rem_euclid(4.0) == 0.0;
-        d.click = Some((0, if bar_one { 1_760.0 } else { 1_320.0 }));
+        if bar_one || !click.bars {
+            d.click = Some((0, if bar_one { 1_760.0 } else { 1_320.0 }));
+        }
     }
     d.metronome_beat = beat;
     let Some((n, hz)) = d.click else {
@@ -509,7 +524,7 @@ fn metronome(d: &mut Deck, source_rate: f64, moving: bool, rate: f64) -> f32 {
     }
     d.click = Some((n + 1, hz));
     let env = (t / 0.001).min(1.0) * (-t * 80.0).exp();
-    (0.4 * env * (std::f64::consts::TAU * hz as f64 * t).sin()) as f32
+    (0.8 * click.level * env * (std::f64::consts::TAU * hz as f64 * t).sin()) as f32
 }
 
 fn test_tone(n: u64, rate: f64) -> f32 {
@@ -2660,7 +2675,7 @@ impl Engine {
             pfl: bool,
             /// The metronome is on and the deck has a grid: source frames
             /// per second, to find the beat at the play position.
-            metronome: Option<f64>,
+            metronome: Option<Click>,
             /// This buffer's audio is in the deck's `shifted` buffer.
             shifted: bool,
             /// The deck goes into or out of the time-stretcher this buffer.
@@ -3061,7 +3076,11 @@ impl Engine {
                 pfl: d.c.pfl.get_bool() && !external,
                 metronome: (d.c.metronome.get_bool()
                     && d.track.as_ref().is_some_and(|t| !t.grid.is_empty()))
-                .then_some(sr),
+                .then(|| Click {
+                    source_rate: sr,
+                    level: d.c.metronome_level.get(),
+                    bars: d.c.metronome_bars.get_bool(),
+                }),
             }
         });
         // Groove Boxes render their buffer first, on the beat of the
@@ -3494,8 +3513,8 @@ impl Engine {
                 }
                 deck_buf[i][f] = s;
                 click_buf[i][f] = 0.0;
-                if let Some(sr) = p.metronome {
-                    let c = metronome(d, sr, p.moving, out_rate);
+                if let Some(click) = p.metronome {
+                    let c = metronome(d, click, p.moving, out_rate);
                     click_buf[i][f] = c;
                 }
             }

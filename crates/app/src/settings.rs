@@ -732,6 +732,15 @@ pub fn set(key: &str, value: Value) {
     save(|v| v[key] = value);
 }
 
+/// Several keys in one write of the file.
+pub fn set_many<const N: usize>(values: [(&str, Value); N]) {
+    save(|v| {
+        for (key, value) in values {
+            v[key] = value;
+        }
+    });
+}
+
 fn wanted_sync_key(service: &str) -> String {
     format!("wanted_sync:{service}")
 }

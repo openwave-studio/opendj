@@ -153,6 +153,15 @@ track, looped for as long as it ran. When you turn **● Arr** off or stop
 the song, the takes land together, and one undo takes them all back out.
 Press **Back to Arrangement** to hear what you recorded.
 
+## If Studio closes unexpectedly
+
+While a set has changes you haven't saved, Studio keeps a recovery copy up to date in the background, a few seconds behind your edits. After a crash or a power cut, the next start asks **Recover** or **Discard** for each set left that way.
+
+- **Recover** opens the copy with everything marked as unsaved. Save it to keep it; nothing is written over your saved set until you do.
+- **Discard** opens Studio as usual. The copy is kept for 7 more days in `Recovery/Discarded` in openDJ's settings folder, then deleted.
+
+Saving, or closing with **Don't Save**, removes the copy. A plug-in's sound is recovered as it was when the set was last saved or opened, not with tweaks made since.
+
 ## Pair mixes
 
 **Save Pair Mixes** keeps each transition of the recording that you

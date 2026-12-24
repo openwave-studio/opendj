@@ -68,7 +68,14 @@ pub fn write(path: &Path, set: &SetFile) -> Result<(), String> {
     let mut temp = name.to_os_string();
     temp.push(".saving");
     let temp = path.with_file_name(temp);
-    std::fs::write(&temp, text).map_err(|e| format!("can't write {}: {e}", temp.display()))?;
+    // Flushed to the disk before the move, so a power cut can't leave an
+    // empty file under the set's name.
+    std::fs::File::create(&temp)
+        .and_then(|mut f| {
+            std::io::Write::write_all(&mut f, text.as_bytes())?;
+            f.sync_all()
+        })
+        .map_err(|e| format!("can't write {}: {e}", temp.display()))?;
     std::fs::rename(&temp, path).map_err(|e| {
         let _ = std::fs::remove_file(&temp);
         format!("can't save {}: {e}", path.display())
