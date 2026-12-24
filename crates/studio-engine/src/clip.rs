@@ -455,7 +455,7 @@ impl AudioClip {
     pub fn file_tempo(&self) -> Option<f64> {
         let (a, b) = (self.warp.first()?, self.warp.get(1)?);
         let seconds = b.1 - a.1;
-        (seconds > 1e-9).then(|| (b.0 - a.0) / seconds * 60.0)
+        (seconds > 1e-9).then_some((b.0 - a.0) / seconds * 60.0)
     }
 
     /// The clip beat at second `sec` of the file (the warp markers
