@@ -3084,18 +3084,30 @@ impl Engine {
             stretch.stop();
             c.audio_scene = Some(scene);
         }
-        let pos = (from - launched).max(0.0).rem_euclid(clip.beats);
-        let (sec, per) = a.seconds(a.start + pos, tempo);
+        let buf = &mut c.audio_buf[f0..f1];
+        buf.fill([0.0; 2]);
+        // From the start marker, then round the loop; a clip with its
+        // loop off is over at the loop's end.
+        let Some(beat) = a.heard(from - launched, clip.beats) else {
+            stretch.stop();
+            return;
+        };
+        let (sec, per) = a.seconds(beat, tempo);
         let (lo, _) = a.seconds(a.start, tempo);
         let (hi, _) = a.seconds(a.start + clip.beats, tempo);
         let speed = (per * tempo / 60.0).clamp(0.25, 4.0);
-        let buf = &mut c.audio_buf[f0..f1];
-        buf.fill([0.0; 2]);
-        let looping = Some((lo * rate, hi * rate));
+        let looping = (!a.once).then_some((lo * rate, hi * rate));
+        let transpose = 2f64.powf(a.pitch as f64 / 12.0);
+        // The frames left before a clip with its loop off ends.
+        let left = if a.once && beats_per_frame > 0.0 {
+            ((a.start + clip.beats - beat) / beats_per_frame).ceil() as usize
+        } else {
+            usize::MAX
+        };
         if a.vinyl {
             // As a record: the file's place every frame, its pitch with it.
             stretch.stop();
-            let at = |i: usize| a.place(a.start + pos + i as f64 * beats_per_frame) * rate;
+            let at = |i: usize| a.place(beat + i as f64 * beats_per_frame) * rate;
             match (audio, stream) {
                 (Some(d), _) => vinyl(d, at, buf),
                 (None, Some(s)) => {
@@ -3106,16 +3118,33 @@ impl Engine {
             }
         } else {
             match (audio, stream) {
-                (Some(d), _) => {
-                    stretch.render(d, sec * rate, speed, rate / self.rate, 1.0, looping, buf)
-                }
+                (Some(d), _) => stretch.render(
+                    d,
+                    sec * rate,
+                    speed,
+                    rate / self.rate,
+                    transpose,
+                    looping,
+                    buf,
+                ),
                 (None, Some(s)) => {
                     // The loader keeps the stretch from here on decoded.
                     s.play_from(sec * rate);
-                    stretch.render(s, sec * rate, speed, rate / self.rate, 1.0, looping, buf);
+                    stretch.render(
+                        s,
+                        sec * rate,
+                        speed,
+                        rate / self.rate,
+                        transpose,
+                        looping,
+                        buf,
+                    );
                 }
                 (None, None) => {}
             }
+        }
+        if left < buf.len() {
+            buf[left..].fill([0.0; 2]);
         }
         let n = buf.len();
         let ramp = FADE.min(n);
@@ -3248,9 +3277,14 @@ impl Engine {
             }
             let progress = match c.playing {
                 Some((s, at)) => match self.program.clip(t, s) {
-                    Some(clip) if clip.beats > 0.0 && beat >= at => {
-                        (((beat - at) / clip.beats).fract()) as f32
-                    }
+                    Some(clip) if clip.beats > 0.0 && beat >= at => match &clip.audio {
+                        // From its start marker, and at its end once its
+                        // loop is off.
+                        Some(a) => a
+                            .heard(beat - at, clip.beats)
+                            .map_or(1.0, |h| ((h - a.start) / clip.beats).clamp(0.0, 1.0) as f32),
+                        None => (((beat - at) / clip.beats).fract()) as f32,
+                    },
                     _ => 0.0,
                 },
                 None => -1.0,
@@ -3896,6 +3930,105 @@ mod tests {
         assert!(b[0].abs_diff((2.0 * fpb).round() as u64) <= 1, "{b:?}");
     }
 
+    /// An audio track with one clip: a file quiet (0.1) for its first
+    /// second and loud (0.5) for its second, two beats to the second.
+    fn quiet_then_loud() -> Vec<Track> {
+        let mut frames = vec![[0.1f32; 2]; 48_000];
+        frames.extend(vec![[0.5f32; 2]; 48_000]);
+        let mut clip = Clip::new("Take", 4.0, Vec::new());
+        clip.audio = Some(crate::clip::AudioClip {
+            path: "take.wav".into(),
+            stream: None,
+            data: Some(Arc::new(opendj_engine::track::Audio::from_frames(
+                48_000, frames,
+            ))),
+            warp: vec![(0.0, 0.0), (1.0, 0.5)],
+            start: 0.0,
+            gain: 1.0,
+            vinyl: false,
+            pitch: 0.0,
+            begin: None,
+            once: false,
+        });
+        let mut slots = vec![None; SCENES];
+        slots[0] = Some(clip);
+        vec![Track::new("Audio", Sound::Audio, slots)]
+    }
+
+    /// Plays `beats` and returns the loudest sample of the last half.
+    fn loudest_half(s: &mut Studio, beats: f64) -> f32 {
+        let blocks = (beats * frames_per_beat(120.0)) as usize / BLOCK;
+        let mut out = vec![[0.0f32; 2]; BLOCK];
+        let mut peak = 0.0f32;
+        for i in 0..blocks {
+            s.process(&mut out);
+            if i >= blocks / 2 {
+                peak = out.iter().fold(peak, |p, f| p.max(f[0].abs()));
+            }
+        }
+        peak
+    }
+
+    #[test]
+    fn an_audio_clip_starts_at_its_start_marker_then_loops() {
+        use crate::clip::AudioSet;
+        let mut set = quiet_then_loud();
+        let clip = set[0].slots[0].as_mut().unwrap();
+        // The start marker on beat 2, where the file turns loud.
+        assert!(clip.set_audio(AudioSet::Begin(2.0)));
+        let (mut s, mut r) = Studio::new(&set, RATE, 120.0);
+        r.commands.push(Command::Launch { track: 0, scene: 0 }).ok();
+        // (The track's fader is under 0 dB: loud is about 0.35.)
+        let p = loudest_half(&mut s, 1.5);
+        assert!(p > 0.25, "it starts in the loud half: {p}");
+        loudest_half(&mut s, 0.5);
+        // Round the loop: from its start, the quiet half.
+        let p = loudest_half(&mut s, 1.5);
+        assert!(p > 0.03 && p < 0.15, "then the loop's start: {p}");
+    }
+
+    #[test]
+    fn an_audio_clip_with_its_loop_off_plays_once() {
+        use crate::clip::AudioSet;
+        let mut set = quiet_then_loud();
+        let clip = set[0].slots[0].as_mut().unwrap();
+        assert!(clip.set_audio(AudioSet::Looped(false)));
+        assert!(!clip.set_audio(AudioSet::Looped(false)), "nothing changed");
+        let (mut s, mut r) = Studio::new(&set, RATE, 120.0);
+        r.commands.push(Command::Launch { track: 0, scene: 0 }).ok();
+        let p = loudest_half(&mut s, 3.5);
+        assert!(p > 0.25, "the loud half plays: {p}");
+        loudest_half(&mut s, 1.0);
+        assert_eq!(loudest_half(&mut s, 2.0), 0.0, "and nothing after its end");
+    }
+
+    #[test]
+    fn an_audio_clips_loop_and_markers_stay_in_the_file() {
+        use crate::clip::{AudioSet, MAX_PITCH};
+        let mut set = quiet_then_loud();
+        let clip = set[0].slots[0].as_mut().unwrap();
+        // The file is 4 beats long: a loop can't hang over its end.
+        clip.set_audio(AudioSet::Loop {
+            start: 3.0,
+            beats: 2.0,
+        });
+        let a = clip.audio.as_ref().unwrap();
+        assert_eq!((a.start, clip.beats), (2.0, 2.0));
+        // The start marker can sit before the loop, not after it.
+        clip.set_audio(AudioSet::Begin(1.0));
+        assert_eq!(clip.audio.as_ref().unwrap().begin, Some(1.0));
+        clip.set_audio(AudioSet::Begin(9.0));
+        assert!(clip.audio.as_ref().unwrap().begin() < 4.0);
+        clip.set_audio(AudioSet::Pitch(99.0));
+        assert_eq!(clip.audio.as_ref().unwrap().pitch, MAX_PITCH);
+        // Twice the tempo: the same file is twice as many beats.
+        assert_eq!(clip.audio.as_ref().unwrap().file_tempo(), Some(120.0));
+        clip.set_audio(AudioSet::Tempo(true));
+        let a = clip.audio.as_ref().unwrap();
+        assert_eq!(a.file_tempo(), Some(240.0));
+        assert_eq!(a.file_beats(), Some((0.0, 8.0)));
+    }
+
     #[test]
     fn toggle_gate_and_repeat() {
         let mut set = one_note_set();
@@ -4055,6 +4188,9 @@ mod tests {
             start: 0.0,
             gain: 1.0,
             vinyl: false,
+            pitch: 0.0,
+            begin: None,
+            once: false,
         });
         let mut slots = vec![None; SCENES];
         slots[0] = Some(clip);
@@ -5328,6 +5464,9 @@ mod tests {
             start: 0.0,
             gain: 1.0,
             vinyl: false,
+            pitch: 0.0,
+            begin: None,
+            once: false,
         });
         let mut p = Placed::new(2.0, 2.0, clip);
         p.fade_in = 1.0;
@@ -5372,6 +5511,9 @@ mod tests {
                 start: 0.0,
                 gain: 1.0,
                 vinyl: false,
+                pitch: 0.0,
+                begin: None,
+                once: false,
             });
             let mut t = Track::new(name, Sound::Audio, vec![None; SCENES]);
             t.arrangement = vec![Placed::new(0.0, 4.0, clip)];
@@ -5438,6 +5580,9 @@ mod tests {
             start: 0.0,
             gain: 1.0,
             vinyl: true,
+            pitch: 0.0,
+            begin: None,
+            once: false,
         });
         let mut t = Track::new("Deck 1", Sound::Audio, vec![None; SCENES]);
         t.arrangement = vec![Placed::new(0.0, 2.0, clip)];
@@ -5486,6 +5631,9 @@ mod tests {
             start: 0.0,
             gain: 1.0,
             vinyl: false,
+            pitch: 0.0,
+            begin: None,
+            once: false,
         });
         let mut t = Track::new("Set", Sound::Audio, vec![None; SCENES]);
         t.arrangement = vec![Placed::new(0.0, 140.0, clip)];

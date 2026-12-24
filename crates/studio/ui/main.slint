@@ -9,7 +9,9 @@ import { TracklistPanel, TlRow, ColRow, SongDrag, CheckPanel, CheckRow } from "t
 export { TlRow, ColRow, SongDrag, CheckRow }
 export { Theme }
 import { Piano, PianoRoll, PianoWindow, PianoRow, PianoNote, PianoGhost, PianoMark, PianoLegend, PianoLane, PianoMenuItem, ContextMenu } from "piano_roll.slint";
+import { Sample, SampleEditor, SampleLabel, SampleTime } from "sample_editor.slint";
 export { Piano, PianoWindow, PianoRow, PianoNote, PianoGhost, PianoMark, PianoLegend, PianoLane, PianoMenuItem }
+export { Sample, SampleLabel, SampleTime }
 
 // Slot states, as the audio thread reports them.
 export enum SlotState { empty, stopped, queued, playing, stopping }
@@ -2848,6 +2850,8 @@ export component AppWindow inherits Window {
     in property <int> rec-scene: -1;
     // The piano roll instead of the devices along the bottom, and its height.
     in-out property <bool> notes-shown;
+    // The sample editor shows in the bottom panel (an audio clip's view).
+    in-out property <bool> sample-shown;
     in-out property <length> panel-height: 390px;
     callback launch-scene(int);
     callback stop-track(int);
@@ -3055,7 +3059,14 @@ export component AppWindow inherits Window {
             }
             // Tab: the clip's notes or the track's devices.
             if event.text == Key.Tab && !event.modifiers.control && !event.modifiers.meta {
-                root.notes-shown = !root.notes-shown;
+                if root.sample-shown {
+                    root.sample-shown = false;
+                } else if !root.notes-shown && root.has-clip && root.track.audio {
+                    // An audio clip opens in the sample editor.
+                    root.open-notes(root.selected-track, root.selected-scene);
+                } else {
+                    root.notes-shown = !root.notes-shown;
+                }
                 return accept;
             }
             reject
@@ -3826,8 +3837,27 @@ export component AppWindow inherits Window {
                         PianoRoll { }
                     }
                 }
+                // ------------------------------------------ sample editor
+                if root.sample-shown && !root.notes-shown: Rectangle {
+                    height: root.panel-height;
+                    VerticalLayout {
+                        // Drag to make the panel taller or shorter.
+                        Rectangle {
+                            height: 4px;
+                            background: sample-resize.has-hover || sample-resize.pressed ? Theme.accent-dark : Theme.line;
+                            sample-resize := TouchArea {
+                                mouse-cursor: row-resize;
+                                moved => {
+                                    root.panel-height = clamp(root.panel-height - (self.mouse-y - self.pressed-y),
+                                        220px, max(220px, root.height - 300px));
+                                }
+                            }
+                        }
+                        SampleEditor { }
+                    }
+                }
                 // ------------------------------------------- device row
-                if !root.notes-shown: Rectangle {
+                if !root.notes-shown && !root.sample-shown: Rectangle {
                     height: 214px;
                     background: Theme.panel;
                     // Scrolls sideways when the chain is wider than the window.

@@ -361,6 +361,46 @@ pub struct AudioClip {
     /// scratch rebuilt from the track). Else time-stretched at its pitch.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub vinyl: bool,
+    /// Transposed by this many semitones (cents as the fraction), at the
+    /// same speed.
+    #[serde(default, skip_serializing_if = "is_zero_f32")]
+    pub pitch: f32,
+    /// The start marker, in clip beats: where a launch starts playing,
+    /// when that isn't the loop's start.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub begin: Option<f64>,
+    /// Loop off: plays to the loop's end once and is silent after.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub once: bool,
+}
+
+fn is_zero_f32(v: &f32) -> bool {
+    *v == 0.0
+}
+
+/// The shortest loop an audio clip keeps, in beats.
+pub const MIN_AUDIO_LOOP: f64 = 0.0625;
+/// How far an audio clip transposes, in semitones each way (as Live).
+pub const MAX_PITCH: f32 = 48.0;
+/// An audio clip's loudest gain: +24 dB (as Live).
+pub const MAX_CLIP_GAIN: f32 = 15.848_932;
+
+/// One change to an audio clip from its editor.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum AudioSet {
+    /// The loop brace: its start and length, in clip beats.
+    Loop { start: f64, beats: f64 },
+    /// The start marker, in clip beats.
+    Begin(f64),
+    /// Loop on or off.
+    Looped(bool),
+    /// Linear gain.
+    Gain(f32),
+    /// Semitones, cents as the fraction.
+    Pitch(f32),
+    /// The file's tempo read as twice (`true`) or half what it was: the
+    /// clip plays half or twice as fast (Live's ×2 and ÷2).
+    Tempo(bool),
 }
 
 impl AudioClip {
@@ -378,6 +418,66 @@ impl AudioClip {
                 a.1 + (b.1 - a.1) * f
             }
         }
+    }
+
+    /// The clip beat heard `elapsed` beats after a launch, for a loop
+    /// `beats` long: from the start marker up to the loop's end, then
+    /// round the loop; None once a clip with its loop off has ended.
+    pub fn heard(&self, elapsed: f64, beats: f64) -> Option<f64> {
+        let end = self.start + beats;
+        let at = self.begin.unwrap_or(self.start).min(end) + elapsed.max(0.0);
+        if at < end {
+            Some(at)
+        } else if self.once || beats <= 0.0 {
+            None
+        } else {
+            Some(self.start + (at - self.start).rem_euclid(beats))
+        }
+    }
+
+    /// The start marker: where a launch starts playing.
+    pub fn begin(&self) -> f64 {
+        self.begin.unwrap_or(self.start)
+    }
+
+    /// The file's tempo as its first two warp markers have it; None for
+    /// an unwarped clip.
+    pub fn file_tempo(&self) -> Option<f64> {
+        let (a, b) = (self.warp.first()?, self.warp.get(1)?);
+        let seconds = b.1 - a.1;
+        (seconds > 1e-9).then(|| (b.0 - a.0) / seconds * 60.0)
+    }
+
+    /// The clip beat at second `sec` of the file (the warp markers
+    /// extended past their ends); None for an unwarped clip, whose beats
+    /// follow the song's tempo.
+    pub fn beat_at(&self, sec: f64) -> Option<f64> {
+        let w = &self.warp;
+        if w.len() < 2 {
+            return None;
+        }
+        let i = w
+            .windows(2)
+            .position(|p| sec < p[1].1)
+            .unwrap_or(w.len() - 2);
+        let (a, b) = (w[i], w[i + 1]);
+        let per = (b.0 - a.0) / (b.1 - a.1).max(1e-9);
+        Some(a.0 + (sec - a.1) * per)
+    }
+
+    /// The file's length in seconds, when it is decoded or streamed.
+    pub fn file_seconds(&self) -> Option<f64> {
+        match (&self.data, &self.stream) {
+            (Some(d), _) => Some(d.len() as f64 / d.sample_rate as f64),
+            (None, Some(s)) => Some(s.len as f64 / s.sample_rate as f64),
+            (None, None) => None,
+        }
+    }
+
+    /// The clip beats the file covers: from its first sample to its last.
+    /// None for an unwarped clip or a file not read.
+    pub fn file_beats(&self) -> Option<(f64, f64)> {
+        Some((self.beat_at(0.0)?, self.beat_at(self.file_seconds()?)?))
     }
 
     /// The second in the file at clip beat `beat`, and seconds per beat
@@ -399,6 +499,52 @@ impl AudioClip {
 }
 
 impl Clip {
+    /// Makes one change to an audio clip, kept within the file and
+    /// Live's ranges; false for a note clip or a change that changes
+    /// nothing.
+    pub fn set_audio(&mut self, set: AudioSet) -> bool {
+        let Some(a) = self.audio.as_mut() else {
+            return false;
+        };
+        let before = (a.start, self.beats, a.begin, a.once, a.gain, a.pitch);
+        let file = a.file_beats();
+        match set {
+            AudioSet::Loop { start, beats } => {
+                let (lo, hi) = file.unwrap_or((0.0, f64::INFINITY));
+                let beats = beats.max(MIN_AUDIO_LOOP).min((hi - lo).max(MIN_AUDIO_LOOP));
+                let start = start.clamp(lo, (hi - beats).max(lo));
+                // The start marker stays where it is in the file, unless
+                // the loop moved past it.
+                let begin = a.begin().min(start + beats - MIN_AUDIO_LOOP);
+                a.begin = (begin != start).then_some(begin);
+                a.start = start;
+                self.beats = beats;
+            }
+            AudioSet::Begin(beat) => {
+                let lo = file.map_or(0.0, |f| f.0);
+                let beat = beat.clamp(lo, a.start + self.beats - MIN_AUDIO_LOOP);
+                a.begin = (beat != a.start).then_some(beat);
+            }
+            AudioSet::Looped(on) => a.once = !on,
+            AudioSet::Gain(g) => a.gain = g.clamp(0.0, MAX_CLIP_GAIN),
+            AudioSet::Pitch(p) => a.pitch = p.clamp(-MAX_PITCH, MAX_PITCH),
+            AudioSet::Tempo(double) => {
+                if a.warp.len() < 2 {
+                    return false;
+                }
+                // The markers keep their place in the file and move in
+                // beats, from the first one; the loop stays on its beats.
+                let k = if double { 2.0 } else { 0.5 };
+                let first = a.warp[0].0;
+                for m in &mut a.warp {
+                    m.0 = first + (m.0 - first) * k;
+                }
+            }
+        }
+        before != (a.start, self.beats, a.begin, a.once, a.gain, a.pitch)
+            || matches!(set, AudioSet::Tempo(_))
+    }
+
     pub fn new(name: &str, beats: f64, mut notes: Vec<Note>) -> Clip {
         notes.retain(|n| n.start >= 0.0 && n.start < beats && n.length > 0.0);
         notes.sort_by(|a, b| a.start.total_cmp(&b.start));

@@ -2550,6 +2550,7 @@ fn midi_clip(c: Node) -> Option<Clip> {
 fn audio_clip(c: Node, tempo: f64, folder: &Path) -> Option<Clip> {
     let name = value(c, "Name").unwrap_or("Audio").to_string();
     let warped = value(c, "IsWarped") != Some("false");
+    let looped = value(c, "Loop/LoopOn") != Some("false");
     let (start, length) = clip_loop(c);
     let file = at(c, "SampleRef/FileRef");
     let relative = file.and_then(|f| value(f, "RelativePath")).unwrap_or("");
@@ -2585,6 +2586,16 @@ fn audio_clip(c: Node, tempo: f64, folder: &Path) -> Option<Clip> {
         start,
         gain: number(c, "SampleVolume").unwrap_or(1.0) as f32,
         vinyl: false,
+        // Transpose and Detune (cents).
+        pitch: (number(c, "PitchCoarse").unwrap_or(0.0)
+            + number(c, "PitchFine").unwrap_or(0.0) / 100.0) as f32,
+        // The start marker, kept from the loop's start.
+        begin: looped
+            .then(|| number(c, "Loop/StartRelative"))
+            .flatten()
+            .filter(|r| warped && r.abs() > 1e-9)
+            .map(|r| start + r),
+        once: !looped,
     });
     Some(clip)
 }
@@ -3340,8 +3351,9 @@ mod tests {
         <ClipSlot Id="0"><ClipSlot><Value>
           <AudioClip Id="0" Time="0">
             <Name Value="Take 1" />
-            <Loop><LoopStart Value="0" /><LoopEnd Value="16" /><LoopOn Value="true" /></Loop>
+            <Loop><LoopStart Value="0" /><LoopEnd Value="16" /><StartRelative Value="4" /><LoopOn Value="true" /></Loop>
             <IsWarped Value="true" />
+            <PitchCoarse Value="-3" /><PitchFine Value="25" />
             <SampleVolume Value="0.5" />
             <SampleRef><FileRef><RelativePath Value="Samples/Recorded/take.wav" /><Path Value="/nowhere/take.wav" /></FileRef></SampleRef>
             <WarpMarkers><WarpMarker Id="0" SecTime="0" BeatTime="0" /><WarpMarker Id="1" SecTime="0.5" BeatTime="1" /></WarpMarkers>
@@ -3490,6 +3502,11 @@ mod tests {
         let take = mic.slots[0].as_ref().expect("a recording");
         let audio = take.audio.as_ref().unwrap();
         assert_eq!((take.beats, audio.gain), (16.0, 0.5));
+        // Its start marker, a bar into the loop, and its transposition.
+        assert_eq!(
+            (audio.begin, audio.pitch, audio.once),
+            (Some(4.0), -2.75, false)
+        );
         assert_eq!(audio.path, Path::new("/sets/Samples/Recorded/take.wav"));
         // Two beats a second, extended past the last marker.
         assert_eq!(audio.seconds(4.0, 99.5), (2.0, 0.5));

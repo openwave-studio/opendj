@@ -744,6 +744,9 @@ mod tests {
             start: 0.0,
             gain: 1.0,
             vinyl: false,
+            pitch: 0.0,
+            begin: None,
+            once: false,
         });
         let mut p = Placed::new(16.0, 16.0, clip);
         p.offset = 2.0;
@@ -950,6 +953,9 @@ mod tests {
             start: 0.0,
             gain: 1.0,
             vinyl: false,
+            pitch: 0.0,
+            begin: None,
+            once: false,
         });
         t.arrangement = vec![Placed::new(0.0, 1.0, clip)];
         let tracks = vec![t];

@@ -29,6 +29,7 @@ mod midi;
 mod peaks;
 mod piano;
 mod rack_ui;
+mod sample;
 mod samples;
 mod scanned;
 mod settings;
@@ -1075,11 +1076,21 @@ fn ui(
     }
     // The piano roll in the bottom panel (or its own window).
     let piano = piano::Ctx::new(controls.clone(), &window);
+    // The sample editor, in the same panel, for audio clips.
+    let sample = sample::Ctx::new(controls.clone(), &window);
     {
         let p = Rc::downgrade(&piano);
+        let e = Rc::downgrade(&sample);
+        let w = window.as_weak();
         window.on_open_notes(move |t, s| {
-            if let Some(p) = p.upgrade() {
-                p.open(t as usize, s as usize);
+            let (t, s) = (t as usize, s as usize);
+            if e.upgrade().is_some_and(|e| e.open(t, s)) {
+                return;
+            }
+            if let (Some(p), Some(w)) = (p.upgrade(), w.upgrade()) {
+                if p.open(t, s) {
+                    w.set_sample_shown(false);
+                }
             }
         });
     }
@@ -2429,6 +2440,11 @@ fn ui(
                         tracks.set_row_data(t, row);
                     }
                 }
+            }
+            // A note clip picked while the sample editor shows opens in
+            // the piano roll, in its place.
+            if let Some((t, s)) = sample.tick(changed) {
+                piano.open(t, s);
             }
             piano.tick(changed);
             if changed {

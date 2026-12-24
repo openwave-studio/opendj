@@ -571,6 +571,9 @@ mod tests {
             start: 0.0,
             gain: 1.0,
             vinyl: false,
+            pitch: 0.0,
+            begin: None,
+            once: false,
         });
         let mut t = Track::new("Tone", Sound::Audio, vec![]);
         t.arrangement = vec![Placed::new(0.0, 2.0, clip)];

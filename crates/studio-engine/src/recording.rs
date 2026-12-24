@@ -255,6 +255,9 @@ fn reference(audio: &Path, length: f64, tempo: f64, slots: usize) -> Track {
         start: 0.0,
         gain: 1.0,
         vinyl: false,
+        pitch: 0.0,
+        begin: None,
+        once: false,
     });
     let mut track = Track::new(REFERENCE, Sound::Audio, vec![None; slots]);
     track.color = Some(REFERENCE_COLOR);
@@ -416,6 +419,9 @@ fn placed(t: &SetTimeline, deck: usize, run: &Run, audio: &Path, tempo: f64) -> 
         start: loop_start,
         gain: 1.0,
         vinyl: false,
+        pitch: 0.0,
+        begin: None,
+        once: false,
     };
     match run.what {
         What::Play => {

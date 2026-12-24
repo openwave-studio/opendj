@@ -96,6 +96,9 @@
 - [ ] 4.2 Drag from openDJ's library; stems to tracks
 - [x] 4.3 Record an audio track's input into an empty Session slot: from the launch point to Fixed Length or the stop, written as a WAV to a Recorded folder beside the set, warped to the song's tempo; Auto monitoring keeps listening while it records
 - [ ] 4.4 Record into an audio slot on macOS with a real input, and check the recording lands on the beat
+- [x] 4.5 The sample editor, an audio clip's Clip View laid out as Live's: double-click (or Tab) opens it in the bottom panel; Start, End, Loop, Position and Length as bars.beats.sixteenths boxes to drag; the file's BPM with ÷2 and ×2, Gain and Pitch (semitones and cents); the waveform under a bar ruler with the loop brace and the start marker to drag (snapped to a grid that follows the zoom, Alt for free), scroll and zoom; a clip with its loop off plays once; the start marker, loop switch and pitch read from and written to Live sets
+- [ ] 4.6 In the sample editor: the Warp switch, warp markers to move, Reverse, and a clip with its loop off stopping its slot at its end
+- [ ] 4.7 The sample editor in openDJ's Session deck (`add-session-view`)
 
 ## 5. Shared transport
 

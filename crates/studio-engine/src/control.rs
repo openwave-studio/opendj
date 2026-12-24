@@ -1670,6 +1670,9 @@ impl Controls {
                     start: 0.0,
                     gain: 1.0,
                     vinyl: false,
+                    pitch: 0.0,
+                    begin: None,
+                    once: false,
                 });
                 *slot = Some(clip);
             }
@@ -2394,6 +2397,18 @@ impl Controls {
     /// Changes a slot's clip's launch settings as one undo step.
     pub fn set_launch(&self, track: usize, scene: usize, f: impl FnOnce(&mut Launch)) -> bool {
         self.edit_clip(track, scene, |c| f(&mut c.launch))
+    }
+
+    /// Makes one change to the audio clip in a slot from its editor (see
+    /// [`AudioSet`]), as one undo step with the changes just before it.
+    pub fn set_audio(&self, track: usize, scene: usize, set: crate::clip::AudioSet) -> bool {
+        let changes = self
+            .clip(track, scene)
+            .is_some_and(|mut c| c.set_audio(set));
+        changes
+            && self.edit_clip(track, scene, |c| {
+                c.set_audio(set);
+            })
     }
 
     /// Changes a slot's clip as one undo step; false for an empty slot.
@@ -3132,6 +3147,9 @@ mod tests {
                 start: 0.0,
                 gain: 1.0,
                 vinyl: false,
+                pitch: 0.0,
+                begin: None,
+                once: false,
             });
             Placed::new(0.0, length, clip)
         };
