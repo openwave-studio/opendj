@@ -98,7 +98,7 @@ recorrido, se ofrece una vez en un aviso bajo la barra superior.
 ## Tutoriales
 
 **Ayuda › Tutoriales** tiene lecciones prácticas cortas que funcionan igual,
-de unos minutos cada una: **Looping**, **Using FX**, **Filtering tracks**,
+de unos minutos cada una: **Loops**, **Usar FX**, **Filtrar pistas**,
 **Automix** y, con uno conectado, el **DDJ-FLX4**. Cada una marca los
 controles reales y espera a que los uses; la ✕ del aviso sale en cualquier
 paso y devuelve el diseño. Una ✓ marca las que terminaste, y el último aviso

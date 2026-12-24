@@ -3746,6 +3746,12 @@ msgid "Reload playlists"
 msgstr ""
 
 #: crates/app/ui/library_tree.slint
+#: crates/app/src/browser/columns.rs
+#: crates/app/src/browser.rs
+msgid "Crates"
+msgstr ""
+
+#: crates/app/ui/library_tree.slint
 msgid "Signed in as {}"
 msgstr ""
 
@@ -5864,11 +5870,6 @@ msgid "Location"
 msgstr ""
 
 #: crates/app/src/browser/columns.rs
-#: crates/app/src/browser.rs
-msgid "Crates"
-msgstr ""
-
-#: crates/app/src/browser/columns.rs
 msgid "Played At"
 msgstr ""
 
@@ -6011,6 +6012,14 @@ msgstr ""
 
 #: crates/app/src/browser.rs
 msgid "Ignored"
+msgstr ""
+
+#: crates/app/src/browser.rs
+msgid "Quarantine"
+msgstr ""
+
+#: crates/app/src/browser.rs
+msgid "All Albums"
 msgstr ""
 
 #: crates/app/src/browser.rs

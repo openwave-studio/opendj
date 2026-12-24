@@ -440,6 +440,8 @@ fn mixing(app: &AppWindow) -> bool {
     is_mixing(&app.get_automix_status())
 }
 
+// Reads the Automix status line, which is not marked for translation: when
+// it is, wait on the Automix state instead of these English words.
 fn is_mixing(status: &str) -> bool {
     let countdown = status.rsplit_once(" in ").is_some_and(|(_, t)| {
         t.split_once(':').is_some_and(|(m, s)| {

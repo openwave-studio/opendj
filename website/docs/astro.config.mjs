@@ -88,10 +88,12 @@ export default defineConfig({
             'guide/recorded-sets',
             {
               label: 'Controllers',
+              translations: { es: 'Controladores' },
               items: [{ label: 'Overview', slug: 'guide/controllers' }, 'guide/controllers/ddj-flx4'],
             },
             {
               label: 'Supported controllers',
+              translations: { es: 'Controladores compatibles' },
               collapsed: true,
               items: [{ label: 'All controllers', link: '/controllers' }, ...controllers],
             },
@@ -107,7 +109,7 @@ export default defineConfig({
           ],
         },
         { label: 'Developer guide', translations: { es: 'Guía para desarrolladores' }, items: ['dev/build', 'dev/mapping-format', 'dev/controller-mappings', 'dev/skin-tokens', 'dev/skin-icons', 'dev/translating'] },
-        { label: 'Specs', items: ['spec/controller-mappings'] },
+        { label: 'Specs', translations: { es: 'Especificaciones' }, items: ['spec/controller-mappings'] },
       ],
     }),
   ],

@@ -1162,7 +1162,7 @@ export component FolderTree inherits Rectangle {
                                 clicked => {
                                     // Playlists asks what to make.
                                     add-y = self.absolute-position.y - root.absolute-position.y + self.height;
-                                    if f.name != "Crates" {
+                                    if f.name != @tr("Crates") {
                                         add-menu.show();
                                     } else {
                                         crate-menu.show();

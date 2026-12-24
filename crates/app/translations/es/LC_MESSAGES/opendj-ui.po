@@ -3754,6 +3754,12 @@ msgid "Reload playlists"
 msgstr "Recargar playlists"
 
 #: crates/app/ui/library_tree.slint
+#: crates/app/src/browser/columns.rs
+#: crates/app/src/browser.rs
+msgid "Crates"
+msgstr "Crates"
+
+#: crates/app/ui/library_tree.slint
 msgid "Signed in as {}"
 msgstr "Sesión iniciada como {}"
 
@@ -5872,11 +5878,6 @@ msgid "Location"
 msgstr "Ubicación"
 
 #: crates/app/src/browser/columns.rs
-#: crates/app/src/browser.rs
-msgid "Crates"
-msgstr "Crates"
-
-#: crates/app/src/browser/columns.rs
 msgid "Played At"
 msgstr "Tocada a las"
 
@@ -5987,7 +5988,7 @@ msgstr "Importadas"
 
 #: crates/app/src/browser.rs
 msgid "Smart Lists"
-msgstr "Smart Playlists"
+msgstr "Smart Lists"
 
 #: crates/app/src/browser.rs
 msgid "My Lists"
@@ -5995,7 +5996,7 @@ msgstr "Mis listas"
 
 #: crates/app/src/browser.rs
 msgid "Intake"
-msgstr "Entrada"
+msgstr "Ingreso"
 
 #: crates/app/src/browser.rs
 msgid "Inbox"
@@ -6020,6 +6021,14 @@ msgstr "Organización"
 #: crates/app/src/browser.rs
 msgid "Ignored"
 msgstr "Ignoradas"
+
+#: crates/app/src/browser.rs
+msgid "Quarantine"
+msgstr "Cuarentena"
+
+#: crates/app/src/browser.rs
+msgid "All Albums"
+msgstr "Todos los álbumes"
 
 #: crates/app/src/browser.rs
 msgid "Duplicates"
@@ -8148,7 +8157,7 @@ msgstr "Altavoces y audífonos, con un tono de prueba."
 
 #: crates/app/src/tour.rs
 msgid "Check it's found and working."
-msgstr "Revisa que se encontró y funciona."
+msgstr "Comprueba que se detecta y funciona."
 
 #: crates/app/src/tour.rs
 msgid "Music folders and libraries to import."
@@ -8188,7 +8197,7 @@ msgstr "No hay un controlador conectado. openDJ lo encuentra cuando conectes uno
 
 #: crates/app/src/tour.rs
 msgid "Found {}."
-msgstr "Se encontró {}."
+msgstr "Encontrado: {}."
 
 #: crates/app/src/tour.rs
 msgid " and "
@@ -8308,7 +8317,7 @@ msgstr "Mantén un loop roll"
 
 #: crates/app/src/tutorials.rs
 msgid "On the LOOP ROLL page, hold a pad. It loops while you hold it; let go and the track carries on where it would have been, so you stay in time."
-msgstr "En la página LOOP ROLL, mantén presionado un pad. Hace el loop mientras lo mantienes; suéltalo y la pista sigue donde habría estado, así no pierdes el tiempo."
+msgstr "En la página LOOP ROLL, mantén presionado un pad. Hace el loop mientras lo mantienes; suéltalo y la pista sigue donde habría estado, así sigues a tiempo."
 
 #: crates/app/src/tutorials.rs
 msgid "Show loop rolls"
@@ -8392,7 +8401,7 @@ msgstr "Elige un Color FX"
 
 #: crates/app/src/tutorials.rs
 msgid "Right-click deck A's filter knob to pick what the knob plays. Pick Space."
-msgstr "Haz clic derecho en la perilla de filtro del deck A para elegir qué toca la perilla. Elige Space."
+msgstr "Haz clic derecho en la perilla de filtro del deck A para elegir qué efecto aplica la perilla. Elige Space."
 
 #: crates/app/src/tutorials.rs
 msgid "Turn the knob left"
@@ -8400,7 +8409,7 @@ msgstr "Gira la perilla a la izquierda"
 
 #: crates/app/src/tutorials.rs
 msgid "The knob's name now says which Color FX it plays. Turn it left: the effect grows the further you go."
-msgstr "El nombre de la perilla ahora dice qué Color FX toca. Gírala a la izquierda: el efecto crece cuanto más avanzas."
+msgstr "El nombre de la perilla ahora dice qué Color FX aplica. Gírala a la izquierda: el efecto crece cuanto más avanzas."
 
 #: crates/app/src/tutorials.rs
 msgid "Now right"
@@ -8408,7 +8417,7 @@ msgstr "Ahora a la derecha"
 
 #: crates/app/src/tutorials.rs
 msgid "Turn it right past the middle. Each side plays the effect its own way."
-msgstr "Gírala a la derecha, pasando el medio. Cada lado toca el efecto a su manera."
+msgstr "Gírala a la derecha, pasando el medio. Cada lado aplica el efecto a su manera."
 
 #: crates/app/src/tutorials.rs
 msgid "Back to the middle"
@@ -8460,7 +8469,7 @@ msgstr "Iguala la tonalidad"
 
 #: crates/app/src/tutorials.rs
 msgid "Click the Key chip. Now only tracks in a key that mixes with deck A are left, ready to go next."
-msgstr "Haz clic en Tono. Ahora solo quedan las pistas en una tonalidad que mezcla con el deck A, listas para seguir."
+msgstr "Haz clic en Key. Ahora solo quedan las pistas en una tonalidad que mezcla con el deck A, listas para seguir."
 
 #: crates/app/src/tutorials.rs
 msgid "Filter by a field"
@@ -8468,7 +8477,7 @@ msgstr "Filtra por un campo"
 
 #: crates/app/src/tutorials.rs
 msgid "Click a chip such as Genre and tick what to keep. + puts another field on the bar."
-msgstr "Haz clic en un filtro como Género y marca lo que quieres dejar. + pone otro campo en la barra."
+msgstr "Haz clic en un filtro como Genre y marca lo que quieres dejar. + pone otro campo en la barra."
 
 #: crates/app/src/tutorials.rs
 msgid "Keep it as a smart playlist"

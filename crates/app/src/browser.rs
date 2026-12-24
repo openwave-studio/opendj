@@ -399,6 +399,8 @@ const BUILT_IN_NAMES: &[&str] = &[
     opendj_i18n::tr_static!("Tags"),
     opendj_i18n::tr_static!("Lists"),
     opendj_i18n::tr_static!("Ignored"),
+    opendj_i18n::tr_static!("Quarantine"),
+    opendj_i18n::tr_static!("All Albums"),
     opendj_i18n::tr_static!("Files"),
     opendj_i18n::tr_static!("Location"),
     opendj_i18n::tr_static!("Duplicates"),
@@ -436,7 +438,9 @@ impl Node {
                     | Contents::Tags
                     | Contents::Lists
                     | Contents::Ignored
-            );
+                    | Contents::Quarantine
+            )
+            || (self.depth == 0 && matches!(self.contents, Contents::Under(_)));
         if own && BUILT_IN_NAMES.contains(&self.name.as_str()) {
             opendj_i18n::translate(&self.name)
         } else {

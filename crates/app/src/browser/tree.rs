@@ -644,9 +644,11 @@ impl Browser {
 
     /// What a node is called in full: a history set's own name ("Mon  2
     /// Nov 2026, 21:20") rather than its time on the tree.
+    /// Files and exports are named with it, so it stays as the tree keeps
+    /// it, untranslated.
     pub(super) fn node_title(&self, i: usize) -> String {
         let n = &self.nodes[i];
-        n.title.clone().unwrap_or_else(|| n.shown_name())
+        n.title.clone().unwrap_or_else(|| n.name.clone())
     }
 
     pub(super) fn has_children(&self, i: usize) -> bool {

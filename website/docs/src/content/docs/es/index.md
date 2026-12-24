@@ -20,25 +20,25 @@ La documentación tiene dos partes:
 :::note
 La traducción al español está en curso. Las páginas que aún no están
 traducidas se muestran en inglés. Si quieres ayudar, lee
-[Translating openDJ](../dev/translating.md).
+[Translating openDJ](dev/translating.md).
 :::
 
 ## Por dónde empezar
 
 - **¿Nuevo en openDJ?** [Instálalo](guide/install.md), agrega tu música en
-  [Your library](../guide/music.md) y luego aprende los
-  [decks y el mixer](../guide/decks.md).
-- **¿Vienes de VirtualDJ?** [Trae tu biblioteca](../guide/music.md#bringing-in-a-virtualdj-library):
+  [Your library](guide/music.md) y luego aprende los
+  [decks y el mixer](guide/decks.md).
+- **¿Vienes de VirtualDJ?** [Trae tu biblioteca](guide/music.md#bringing-in-a-virtualdj-library):
   cues, grids, listas e historial pasan a openDJ.
-- **¿Ordenando una biblioteca grande?** [Etapas](../guide/music.md#stages-inbox-in-prep-and-play-ready),
-  [crates y sets](../guide/music.md#crates-and-sets) y
-  [Salud de la biblioteca](../guide/library-health.md).
-- **Mezclar:** [Pads](../guide/pads.md), [Loops](../guide/looping.md),
-  [Efectos](../guide/fx.md), [Stems](../guide/stems.md) y
-  [Automix](../guide/automix.md).
-- **Tocar en vivo sobre la mezcla:** [Jam en un deck](../guide/decks.md#jam-on-a-deck)
-  y el [Groove Box](../guide/groove-box.md).
-- **¿Tienes un DDJ-FLX4?** Mira su [página](../guide/controllers/ddj-flx4.md).
+- **¿Ordenando una biblioteca grande?** [Etapas](guide/music.md#stages-inbox-in-prep-and-play-ready),
+  [crates y sets](guide/music.md#crates-and-sets) y
+  [Salud de la biblioteca](guide/library-health.md).
+- **Mezclar:** [Pads](guide/pads.md), [Loops](guide/looping.md),
+  [Efectos](guide/fx.md), [Stems](guide/stems.md) y
+  [Automix](guide/automix.md).
+- **Tocar en vivo sobre la mezcla:** [Jam en un deck](guide/decks.md#jam-on-a-deck)
+  y el [Groove Box](guide/groove-box.md).
+- **¿Tienes un DDJ-FLX4?** Mira su [página](guide/controllers/ddj-flx4.md).
 
 openDJ también tiene tutoriales cortos en el [sitio web](https://opendj.app/tutorials/).
 
