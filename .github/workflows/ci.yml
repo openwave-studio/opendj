@@ -2,13 +2,14 @@ name: CI
 
 # Pull requests run the Linux checks (format, clippy, tests), the dependency
 # check, and the macOS app build so each pull request can be tried on a Mac.
+# The app's own tests run on a pull request only when it changes the app,
+# its UI or what they are built from (the `app` filter below).
 # The Windows checks and the Windows app build run after a merge to main, or
 # for any branch from the Actions tab (Run workflow).
 # A merge queue (merge_group) would run the same Linux checks and the
 # dependency check on the pull request rebased on the latest main, skipping
-# the app builds, which run again after the merge. GitHub offers merge
-# queues only to repositories owned by an organization, so this waits for
-# that.
+# the app builds, which run again after the merge. No merge queue is turned
+# on yet.
 # Releases build every platform in release.yml.
 on:
   push:
@@ -32,6 +33,8 @@ jobs:
     outputs:
       code: ${{ (github.event_name != 'pull_request' && github.event_name != 'merge_group') || steps.filter.outputs.code == 'true' }}
       waveform: ${{ steps.filter.outputs.waveform == 'true' }}
+      # Whether to build and run the app's own tests (see the `app` step).
+      app: ${{ github.event_name != 'pull_request' || steps.app.outputs.app == 'true' }}
     steps:
       # The merge queue has no pull request to ask for its files, so it
       # compares the queued commit with the main it was rebased on.
@@ -54,6 +57,32 @@ jobs:
               - "!**/*.md"
             waveform:
               - "crates/waveform/**"
+      # The app's tests take about 20 minutes, most of it compiling the UI
+      # a second time. A pull request runs them only when it changes
+      # something they are built from or read: the app, its UI, the
+      # dependency versions, the bundled files or this workflow. Any other
+      # pull request still gets the app's clippy step, which catches a
+      # change in another crate that stops the app compiling. The app's
+      # tests always run on main, in a merge queue and for Run workflow, so
+      # a change in another crate that breaks one of them shows there.
+      - uses: dorny/paths-filter@v4
+        id: app
+        if: github.event_name == 'pull_request'
+        with:
+          filters: |
+            app:
+              - "crates/app/**"
+              - "crates/ui/**"
+              - "crates/skin/**"
+              - "crates/i18n/**"
+              - "res/**"
+              - "third_party/**"
+              - "Cargo.toml"
+              - "Cargo.lock"
+              - ".cargo/**"
+              - "rust-toolchain*"
+              - "website/docs/supported-controls.txt"
+              - ".github/workflows/ci.yml"
 
   test:
     needs: changes
@@ -135,6 +164,7 @@ jobs:
       # Includes the check that website/docs/supported-controls.txt matches
       # `opendj --list-controls` (control_list_tests in crates/app).
       - name: cargo test -p opendj
+        if: needs.changes.outputs.app == 'true'
         run: |
           echo $$ | sudo tee /sys/fs/cgroup/app-build/cgroup.procs
           cargo test -p opendj
