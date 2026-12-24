@@ -1072,7 +1072,7 @@ impl Prefs {
             "show_logs" => {
                 if let Some(dir) = crate::diagnostics::logs_dir() {
                     let _ = std::fs::create_dir_all(&dir);
-                    crate::files::reveal(&dir);
+                    crate::files::open_folder(&dir);
                 }
             }
             "add_tag_group" => {

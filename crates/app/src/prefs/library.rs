@@ -5,14 +5,14 @@ use super::*;
 use opendj_i18n::tr_str;
 
 impl Prefs {
-    /// The + or − under a list of folders, or a folder's reveal arrow. The
+    /// The + or − under a list of folders, or a folder's open arrow. The
     /// + opens the folder picker under the id the picked folder is handled by.
     pub(super) fn folder_list_pressed(&mut self, id: &str) -> bool {
         let Some((list, what)) = id.split_once('#') else {
             return false;
         };
         if let Some(path) = what.strip_prefix("reveal:") {
-            crate::files::reveal(Path::new(path));
+            crate::files::open_folder(Path::new(path));
             return true;
         }
         let remove = what
