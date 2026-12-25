@@ -312,7 +312,10 @@ fn key(deck: usize, t: &Track) -> Key {
 }
 
 fn playing(deck: usize, t: &Track) -> Playing {
-    let started = chrono::Local::now().to_rfc3339_opts(chrono::SecondsFormat::Secs, true);
+    let started = jiff::tz::Offset::UTC
+        .to_datetime(jiff::Timestamp::now())
+        .strftime("%Y-%m-%dT%H:%M:%SZ")
+        .to_string();
     let cover = t.cover.as_ref().and_then(|c| jpeg(c));
     Playing {
         key: key(deck, t),

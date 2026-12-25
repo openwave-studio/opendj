@@ -246,19 +246,23 @@ fn recording_started(audio: &Path) -> Option<i64> {
             let header: serde_json::Value = serde_json::from_str(&line).unwrap_or_default();
             if let Some(t) = header["started"]
                 .as_str()
-                .and_then(|s| chrono::DateTime::parse_from_rfc3339(s).ok())
+                .and_then(|s| s.parse::<jiff::Timestamp>().ok())
             {
-                return Some(t.timestamp());
+                return Some(t.as_second());
             }
         }
     }
     let stem = recording_stem(audio);
     let when = stem.strip_prefix("openDJ ")?.get(..16)?;
-    let naive = chrono::NaiveDateTime::parse_from_str(when, "%Y-%m-%d %H.%M").ok()?;
-    naive
-        .and_local_timezone(chrono::Local)
-        .earliest()
-        .map(|t| t.timestamp())
+    let dt = jiff::fmt::strtime::parse("%Y-%m-%d %H.%M", when)
+        .ok()?
+        .to_datetime()
+        .ok()?;
+    jiff::tz::TimeZone::system()
+        .to_ambiguous_timestamp(dt)
+        .compatible()
+        .ok()
+        .map(|t| t.as_second())
 }
 
 /// The recording's name without its extension or " (part N)".

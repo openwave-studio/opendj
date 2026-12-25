@@ -7,7 +7,7 @@ license.workspace = true
 
 [dependencies]
 base64 = "0.22"
-chrono = { version = "0.4.45", default-features = false, features = ["clock"] }
+jiff = "1.1.1"
 getrandom = "0.4"
 image = { version = "0.25", default-features = false, features = ["jpeg", "png"] }
 # Skin frames and button faces drawn to pixels for nine-slice stretching

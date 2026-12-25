@@ -415,10 +415,11 @@ pub(super) fn health_nodes() -> Vec<Node> {
 /// The Quarantine page's line on a track taken out: where its file is,
 /// and when it left.
 pub(super) fn removed_detail(r: &opendj_library::health::Removed, root: Option<&Path>) -> String {
-    let when = chrono::DateTime::from_timestamp(r.removed, 0)
-        .map(|t| {
-            t.with_timezone(&chrono::Local)
-                .format("%-d %b %Y")
+    let when = jiff::Timestamp::from_second(r.removed)
+        .map(|ts| {
+            jiff::tz::TimeZone::system()
+                .to_datetime(ts)
+                .strftime("%-d %b %Y")
                 .to_string()
         })
         .unwrap_or_default();
@@ -1248,7 +1249,7 @@ impl Browser {
         if plan.is_empty() {
             return tr!("Nothing to merge here.");
         }
-        let date = chrono::Local::now().format("%Y-%m-%d").to_string();
+        let date = jiff::ZonedDateTime::now().strftime("%Y-%m-%d").to_string();
         let quarantine = dupes::quarantine_dir(&self.folders, &date);
         let moving = settings::move_files();
         let Some(db) = &mut self.db else {
@@ -1351,7 +1352,7 @@ impl Browser {
     /// Takes tracks (by id) out of the collection, if `take_out`, and
     /// queues their files' moves to quarantine. Says what happened.
     fn quarantine_ids(&mut self, ids: Vec<usize>, take_out: bool) -> String {
-        let date = chrono::Local::now().format("%Y-%m-%d").to_string();
+        let date = jiff::ZonedDateTime::now().strftime("%Y-%m-%d").to_string();
         let Some(quarantine) = dupes::quarantine_dir(&self.folders, &date) else {
             return tr!("Set your Play Ready folder in Settings › Library to quarantine tracks.");
         };

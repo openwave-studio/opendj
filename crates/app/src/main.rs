@@ -2756,7 +2756,7 @@ fn run(graphics: Rc<graphics::Choice>) -> Result<(), Box<dyn std::error::Error>>
                 }
             }
             ui_load::lap("deck rows");
-            let clock = wall_clock::format(chrono::Local::now().time(), twenty_four_hour);
+            let clock = wall_clock::format(jiff::ZonedDateTime::now().time(), twenty_four_hour);
             if app.get_clock() != clock.as_str() {
                 app.set_clock(clock.into());
             }

@@ -828,7 +828,9 @@ pub fn install(app: &AppWindow, engine: Rc<AudioEngine>, reg: Arc<ControlRegistr
             .parent()
             .map(|d| d.join("Loops"))
             .unwrap_or_else(|| opendj_engine::recorder::default_dir().join("Loops"));
-        let now = chrono::Local::now().format("%Y-%m-%d %H.%M.%S").to_string();
+        let now = jiff::ZonedDateTime::now()
+            .strftime("%Y-%m-%d %H.%M.%S")
+            .to_string();
         let path = loop_path(&dir, which, bpm, &now);
         let weak = weak.clone();
         std::thread::spawn(move || {

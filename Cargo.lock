@@ -8296,10 +8296,10 @@ name = "opendj"
 version = "0.9.9-dev"
 dependencies = [
  "base64 0.22.1",
- "chrono",
  "getrandom 0.4.4",
  "hound",
  "image",
+ "jiff",
  "keyring",
  "libc",
  "md5",

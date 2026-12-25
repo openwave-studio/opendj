@@ -392,8 +392,7 @@ impl Browser {
             });
         }
         let ui = app.global::<PageUi>();
-        use chrono::Timelike;
-        ui.set_greeting(greeting(chrono::Local::now().hour()).into());
+        ui.set_greeting(greeting(jiff::ZonedDateTime::now().hour() as u32).into());
         ui.set_shelves(ModelRc::new(VecModel::from(shown)));
         self.pages.home = opens;
     }
