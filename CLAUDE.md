@@ -37,6 +37,7 @@ Run the ones that apply once the checks above pass and before marking the PR rea
 ## Where code lives (`crates/`)
 
 - `app`: the desktop app (Rust); `ui`: its Slint skin compiled to Rust (the `.slint` files are in `crates/app/ui`).
+- `app-core`: pure app logic shared by the desktop and tablet apps, kept UI-free.
 - `engine`: decks, mixer, output; `control`: named `[Group],key` controls everything talks through.
 - `library`: SQLite library; `export`: Pioneer and Engine DJ USB sticks.
 - `controllers`, `mapping`: MIDI/HID controllers and mapping files; `script`: openDJscript actions; `osc`, `remote`, `tablet`, `push`: other ways to control it.

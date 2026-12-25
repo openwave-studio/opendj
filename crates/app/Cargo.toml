@@ -23,6 +23,8 @@ opendj-script = { path = "../script" }
 opendj-skin = { path = "../skin" }
 opendj-i18n = { path = "../i18n" }
 opendj-engine = { path = "../engine" }
+# Pure app logic, UI-free so its tests don't build the generated Slint UI.
+opendj-app-core = { path = "../app-core" }
 # The Session: openDJ Studio's clips on a channel of their own, without
 # Ableton Link (it follows the master deck).
 opendj-studio-engine = { path = "../studio-engine", default-features = false }

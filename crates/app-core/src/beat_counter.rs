@@ -8,8 +8,8 @@
 //! from the phrase analysis; a track without phrases counts in phrases of
 //! eight bars from its first bar.
 
-use opendj_engine::{phrases, Track};
-use opendj_waveform::PhraseKind;
+use opendj_engine::phrases::{self, PhraseKind};
+use opendj_engine::Track;
 
 /// Bars in a phrase when the track has no phrase analysis.
 pub const DEFAULT_PHRASE_BARS: i64 = 8;
@@ -77,21 +77,7 @@ pub fn track_phrases(t: &Track) -> Vec<(f64, PhraseKind)> {
     } else {
         phrases::stored(t)
     };
-    found
-        .into_iter()
-        .map(|p| {
-            let kind = match p.kind {
-                phrases::PhraseKind::Intro => PhraseKind::Intro,
-                phrases::PhraseKind::Build => PhraseKind::Build,
-                phrases::PhraseKind::Drop => PhraseKind::Drop,
-                phrases::PhraseKind::Breakdown => PhraseKind::Breakdown,
-                phrases::PhraseKind::Outro => PhraseKind::Outro,
-                phrases::PhraseKind::Chorus => PhraseKind::Chorus,
-                phrases::PhraseKind::Verse => PhraseKind::Verse,
-            };
-            (p.start, kind)
-        })
-        .collect()
+    found.into_iter().map(|p| (p.start, p.kind)).collect()
 }
 
 /// The phrase kind as the counter names it, short enough for the header.
@@ -382,6 +368,39 @@ mod tests {
     fn no_phrase_kind_without_phrases() {
         let t = track(0.0);
         assert_eq!(count(&t, 3.0, &[]).unwrap().kind, None);
+    }
+
+    #[test]
+    fn stored_phrases_use_engine_phrase_kinds() {
+        use opendj_engine::phrases::PhraseKind as EnginePhraseKind;
+        use opendj_engine::track::{Marker, MarkerKind};
+        let mut t = track(0.0);
+        t.info.markers = vec![
+            Marker {
+                kind: MarkerKind::Phrase,
+                seconds: 8.0,
+                end: None,
+                name: "Breakdown".into(),
+                color: None,
+                detected: true,
+            },
+            Marker {
+                kind: MarkerKind::Phrase,
+                seconds: 0.0,
+                end: None,
+                name: "Intro".into(),
+                color: None,
+                detected: true,
+            },
+        ];
+        let found: Vec<(f64, EnginePhraseKind)> = track_phrases(&t);
+        assert_eq!(
+            found,
+            vec![
+                (0.0, EnginePhraseKind::Intro),
+                (8.0, EnginePhraseKind::Breakdown),
+            ]
+        );
     }
 
     #[test]

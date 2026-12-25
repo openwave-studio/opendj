@@ -17,17 +17,13 @@
 //! build.
 
 // The desktop's beat and phrase counter, shared as it is.
-#[allow(dead_code)]
-#[path = "../../app/src/beat_counter.rs"]
-mod beat_counter;
+pub(crate) use opendj_app_core::beat_counter;
 // The desktop's Automix, shared as it is: it mixes decks A and B through
 // the crossfader, from the tablet's own list (see `Queue`).
 #[allow(dead_code)]
 #[path = "../../app/src/automix.rs"]
 mod automix;
-#[allow(dead_code)]
-#[path = "../../app/src/automix_phrases.rs"]
-mod automix_phrases;
+pub(crate) use opendj_app_core::automix_phrases;
 mod cues;
 mod folder;
 mod library;
@@ -311,7 +307,7 @@ fn beat_count(
     track: &Track,
     seconds: f64,
     playing: bool,
-    phrases: &[(f64, opendj_waveform::PhraseKind)],
+    phrases: &[(f64, opendj_engine::phrases::PhraseKind)],
 ) -> BeatCount {
     let Some(c) = beat_counter::count(track, seconds, phrases) else {
         return BeatCount::default();
@@ -424,7 +420,7 @@ fn bind_controls(window: &AppWindow, registry: Arc<ControlRegistry>) -> impl Fn(
 }
 
 /// A track's phrases, earliest first, as the beat counter takes them.
-type Phrases = Vec<(f64, opendj_waveform::PhraseKind)>;
+type Phrases = Vec<(f64, opendj_engine::phrases::PhraseKind)>;
 
 /// The built-in effects, then the plugin ones, for the FX panel and the
 /// Pad FX pads: their names by `loaded_effect`, each one's second knob named, and the picker's

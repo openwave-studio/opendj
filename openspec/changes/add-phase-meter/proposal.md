@@ -28,5 +28,5 @@ Club players show a phase meter: how far a deck's beats are ahead of or behind t
 
 ## Impact
 
-- App: `crates/app/src/beat_counter.rs` (`phase()`: offset, whole beats and tempo direction against a reference deck); `crates/app/src/main.rs` (fills it per frame from the decks' play positions and tempo).
+- App: `crates/app-core/src/beat_counter.rs` (`phase()`: offset, whole beats and tempo direction against a reference deck); `crates/app/src/main.rs` (fills it per frame from the decks' play positions and tempo).
 - UI: `crates/app/ui/deck.slint` (`BeatCount` gains the phase fields; `BeatStrip`; `Header` and `Deck` take `beat-strip`); `crates/app/ui/main.slint` (2-Deck decks turn it on); `crates/app/ui/theme.slint` (phase colours).

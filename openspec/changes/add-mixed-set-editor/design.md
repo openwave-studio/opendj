@@ -15,7 +15,7 @@ Loops (loop on to loop off, with the bounds and the number of times round) and h
 
 For each transition: out point = where the incoming track became audible, given in the outgoing track's time, snapped to the nearest beat; in point = where the incoming track was when it became audible; length in bars and style found from the timeline model.
 
-`pair_mixes(out_track, in_track, out_seconds, in_seconds, bars, style, source, created)`, unique on (out_track, in_track); saving a newer mix of the same pair replaces the row. Automix's plan (`app/src/automix_phrases.rs`) looks it up first; then the tracks' own points (`markers` of kind `automix`, `fadeStart` / `realStart`); then phrases, as today. Learning never writes `markers`.
+`pair_mixes(out_track, in_track, out_seconds, in_seconds, bars, style, source, created)`, unique on (out_track, in_track); saving a newer mix of the same pair replaces the row. Automix's plan (`crates/app-core/src/automix_phrases.rs`) looks it up first; then the tracks' own points (`markers` of kind `automix`, `fadeStart` / `realStart`); then phrases, as today. Learning never writes `markers`.
 
 The transitions list has a tick per row (on for transitions of 4 bars or more, off for cuts) and a "Save pair mixes" button; a row whose pair already has a saved mix shows it, and saving replaces it.
 

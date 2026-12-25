@@ -468,7 +468,7 @@ fn stem_modes(d: &Deck) -> (bool, bool) {
 /// A track's phrases for the page: start and end in seconds, the name the
 /// phrase bar shows, the block's colour and the colour the counter names it
 /// in.
-fn phrases_json(phrases: &[(f64, opendj_waveform::PhraseKind)], duration: f64) -> Value {
+fn phrases_json(phrases: &[(f64, opendj_engine::phrases::PhraseKind)], duration: f64) -> Value {
     use crate::beat_counter::{bar_color, kind_color, kind_name};
     let hex = |c: u32| format!("#{c:06x}");
     Value::Array(
@@ -633,7 +633,7 @@ mod tests {
 
     #[test]
     fn phrases_run_to_the_next_and_the_last_to_the_end() {
-        use opendj_waveform::PhraseKind;
+        use opendj_engine::phrases::PhraseKind;
         let v = phrases_json(&[(0.0, PhraseKind::Intro), (30.0, PhraseKind::Drop)], 90.0);
         assert_eq!(v[0], json!([0.0, 30.0, "INTRO", "#245a78", "#5b9cc2"]));
         assert_eq!(v[1], json!([30.0, 90.0, "DROP", "#ca4b68", "#e0607d"]));

@@ -12,9 +12,9 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use opendj_control::{ControlHandle, ControlRegistry};
+use opendj_engine::phrases::PhraseKind;
 use opendj_engine::{LoadedTracks, Track, VisualPositions, NUM_DECKS};
 use opendj_osc::{OscMessage, OscType};
-use opendj_waveform::PhraseKind;
 
 use crate::beat_counter;
 
@@ -183,7 +183,7 @@ impl Follower {
             } else {
                 phrases
                     .get(count.phrase as usize - 1)
-                    .map_or("Phrase", |&(_, kind)| phrase_name(kind))
+                    .map_or("Phrase", |&(_, kind)| kind.name())
             };
             out.push(message(
                 "/phrase",
@@ -194,19 +194,6 @@ impl Follower {
             ));
         }
         out
-    }
-}
-
-/// The phrase name sent with `/phrase`.
-pub fn phrase_name(kind: PhraseKind) -> &'static str {
-    match kind {
-        PhraseKind::Intro => "Intro",
-        PhraseKind::Build => "Build",
-        PhraseKind::Drop => "Drop",
-        PhraseKind::Breakdown => "Breakdown",
-        PhraseKind::Outro => "Outro",
-        PhraseKind::Chorus => "Chorus",
-        PhraseKind::Verse => "Verse",
     }
 }
 

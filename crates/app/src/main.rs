@@ -29,8 +29,7 @@ use opendj_library::Library;
 use opendj_plugins::source::{QueryKind, SourceQuery};
 use opendj_waveform::{
     steady_grid, wgpu, Extras, Frame, GpuTrack, GridSection, KeyLabel, LiveLook, Mode, Palette,
-    PhraseKind, ScopeBackdrop, TempoLabel, WaveformRenderer, WaveformView, GRID_SECTIONS,
-    MAX_TEMPOS,
+    ScopeBackdrop, TempoLabel, WaveformRenderer, WaveformView, GRID_SECTIONS, MAX_TEMPOS,
 };
 use slint::{ComponentHandle, Model, ModelNotify, ModelRc, ModelTracker, SharedString, VecModel};
 use smooth::{FrameStats, FrameTimer, SmoothClock};
@@ -49,9 +48,9 @@ mod arturia;
 mod audio_plugins;
 mod automix;
 mod automix_order;
-mod automix_phrases;
+pub(crate) use opendj_app_core::automix_phrases;
 mod backup;
-mod beat_counter;
+pub(crate) use opendj_app_core::beat_counter;
 mod broadcast;
 mod browser;
 mod controller_audio;
