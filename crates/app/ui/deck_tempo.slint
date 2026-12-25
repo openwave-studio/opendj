@@ -166,6 +166,66 @@ export component TempoRangeRow inherits Rectangle {
     }
 }
 
+// The deck's tempo fader range ("±8%") under the fader, in a skin
+// layout with tempo = "edge-range": visible without opening the tempo
+// panel, and a click lists the ranges.
+component TempoRangeButton inherits Rectangle {
+    in property <string> group;
+    // The deck's range as shown, e.g. "8%".
+    in property <string> range;
+    // Open the list leftwards, towards the middle, for a deck on the right.
+    in property <bool> mirrored;
+    property <int> set-index: Controls.resolve(group, "rate_range_set");
+    property <float> current: Controls.value(Controls.resolve(group, "rateRange"), Controls.tick);
+    height: 16px;
+    min-width: label-row.preferred-width;
+    border-radius: Theme.corner(5px);
+    background: ta.has-hover ? Theme.pill-hover : transparent;
+    label-row := HorizontalLayout {
+        alignment: center;
+        padding-left: 5px;
+        padding-right: 5px;
+        spacing: 3px;
+        Text {
+            text: "±" + range;
+            color: ta.has-hover ? Theme.text : Theme.text-dim;
+            font-size: 10px;
+            font-family: Theme.number-font;
+            vertical-alignment: center;
+        }
+        VerticalLayout { alignment: center; TempoChevron { hover: ta.has-hover; } }
+    }
+    ta := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { list.show(); }
+    }
+    list := PopupWindow {
+        // Beside the tempo column, its bottom level with this button.
+        x: mirrored ? -96px - 8px : root.width + 8px;
+        y: root.height - (Controls.rate-ranges.length * 29px + 50px);
+        width: 96px;
+        close-policy: close-on-click-outside;
+        TitledList {
+            title: @tr("Range");
+            for option in Controls.rate-ranges: ink-row := ListRow {
+                selected: abs(root.current - option) < 0.0001;
+                clicked => {
+                    Controls.set-value(root.set-index, option);
+                    list.close();
+                }
+                Text {
+                    x: 10px;
+                    text: round(option * 100) + "%";
+                    color: ink-row.ink;
+                    font-size: 12px;
+                    font-family: Theme.number-font;
+                    vertical-alignment: center;
+                }
+            }
+        }
+    }
+}
+
 // A plain text button in the tempo panel (Reset, Undo): grey, white
 // with a faint fill under the pointer.
 component PanelTextButton inherits Rectangle {
@@ -526,6 +586,8 @@ export component Pitch inherits VerticalLayout {
     in property <bool> mirrored;
     // SYNC under the fader; off where it sits in the deck's bar.
     in property <bool> sync: true;
+    // The fader's range under it, with the fader kept clear of it.
+    in property <bool> show-range: false;
     property <int> keylock-index: Controls.resolve(group, "keylock");
     // The BPM is on the jog.
     width: 66px;
@@ -536,12 +598,13 @@ export component Pitch inherits VerticalLayout {
     Rectangle {
         vertical-stretch: 1;
         // The handle's half at each end reaches into the gaps above and
-        // below, so the fader runs as far up and down as the column allows.
+        // below, so the fader runs as far up and down as the column allows;
+        // less with the range button, so neither covers the other.
         ControlFader {
             x: (parent.width - self.width) / 2;
-            y: -6px;
+            y: show-range ? -2px : -6px;
             width: 48px;
-            height: parent.height + 12px;
+            height: parent.height + (show-range ? 4px : 12px);
             group: group;
             key: "rate";
             center-mark: true;
@@ -566,7 +629,8 @@ export component Pitch inherits VerticalLayout {
             notch: true;
         }
     }
-    Rectangle { height: 8px; }
+    if !show-range: Rectangle { height: 8px; }
+    if show-range: HorizontalLayout { alignment: center; TempoRangeButton { group: group; range: info.range; mirrored: mirrored; } }
     // A slim SYNC right under the fader, level with the middle of the
     // deck's bar (Play, CUE, the loop).
     if sync: HorizontalLayout {

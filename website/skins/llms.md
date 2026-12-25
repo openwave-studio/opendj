@@ -362,7 +362,8 @@ controls = "band.mic.show"
   (`small`, `medium`, `large`, `xl`); `slots` for `sampler` only (8 or 16).
 - `[deck]`: `pads` (`tiles`, `bars`), `pad-times` (true/false),
   `transport` (`buttons`, `rings`), `jog-bpm` (true/false), `tempo`
-  (`edge`, `beside-jog`, `hidden`), `header` (a list from `key-sync`,
+  (`edge`, `edge-range` (`edge` with the fader's range, ±8%, as a button
+  under it), `beside-jog`, `hidden`), `header` (a list from `key-sync`,
   `beat-sync`, `master`).
 - `[mixer] knobs`: a list from `trim`, `high`, `mid`, `low`, `filter`.
 - `[[option]]`: shown in Settings while the layout shows. `id`, `label`,
@@ -457,5 +458,5 @@ The sample skins that come with openDJ are complete, working examples:
 Ember, Paper, Nocturne and Mono are colours only. Circuit also has its own
 icons, a knob face and a numbers font. openDJ's gallery-only skins are at
 <https://github.com/openwave-studio/opendj/tree/main/website/skins/starter>:
-Moss and Tape have knob faces, Phosphor a numbers font and a layout. The full guide for people is at
+Moss and Tape have knob faces, Phosphor a numbers font and two layouts. The full guide for people is at
 <https://opendj.app/docs/guide/skins/>.
