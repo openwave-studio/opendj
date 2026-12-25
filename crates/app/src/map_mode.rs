@@ -80,7 +80,7 @@ struct Backup {
     file: String,
     /// The own mapping in use then; `None` when the original ran.
     own: Option<OwnMapping>,
-    at: chrono::DateTime<chrono::Local>,
+    at: jiff::ZonedDateTime,
 }
 
 /// Quick map under way.
@@ -973,7 +973,7 @@ impl Mapper {
         let Some(dir) = settings::own_mappings_dir() else {
             return;
         };
-        let at = chrono::Local::now();
+        let at = jiff::ZonedDateTime::now();
         self.backups = self
             .ports()
             .into_iter()
@@ -992,14 +992,18 @@ impl Mapper {
                         backups.join(format!("{}.json", m.id)),
                     );
                 }
-                Backup { file, own, at }
+                Backup {
+                    file,
+                    own,
+                    at: at.clone(),
+                }
             })
             .collect();
         if let Some(app) = self.app.upgrade() {
             let time = if self.backups.is_empty() {
                 String::new()
             } else {
-                at.format("%-I:%M %p").to_string()
+                at.strftime("%-I:%M %p").to_string()
             };
             app.global::<MapMode>().set_backup_time(time.into());
         }
@@ -1041,7 +1045,7 @@ impl Mapper {
         let when = self
             .backups
             .first()
-            .map(|b| b.at.format("%-I:%M %p").to_string())
+            .map(|b| b.at.strftime("%-I:%M %p").to_string())
             .unwrap_or_default();
         self.steps.clear();
         g.set_can_undo(false);

@@ -156,7 +156,7 @@ impl Browser {
         let w = with.clone();
         ui.on_set_played(move |i, on| {
             w(&|b| {
-                let now = chrono::Utc::now().timestamp();
+                let now = jiff::Timestamp::now().as_second();
                 // Its track played tonight: marking it not played sets that
                 // play aside for this request.
                 let tonight = b

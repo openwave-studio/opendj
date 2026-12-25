@@ -10,7 +10,6 @@ use opendj_i18n::tr;
 use std::collections::HashMap;
 use std::time::{Duration, Instant};
 
-use chrono::TimeZone;
 use opendj_control::{ControlHandle, ControlRegistry};
 use opendj_engine::{deck_group, NUM_DECKS};
 use slint::{ComponentHandle, ModelRc, SharedString, VecModel};
@@ -97,10 +96,14 @@ impl Played {
 
 /// A Unix time as the local time of day.
 fn clock_time(at: i64, twenty_four: bool) -> String {
-    chrono::Local
-        .timestamp_opt(at, 0)
-        .single()
-        .map(|t| wall_clock::format(t.time(), twenty_four))
+    jiff::Timestamp::from_second(at)
+        .ok()
+        .map(|ts| {
+            wall_clock::format(
+                jiff::tz::TimeZone::system().to_datetime(ts).time(),
+                twenty_four,
+            )
+        })
         .unwrap_or_default()
 }
 
@@ -285,11 +288,12 @@ mod tests {
 
     #[test]
     fn clock_times_follow_the_hour_setting() {
-        let at = chrono::Local
-            .with_ymd_and_hms(2026, 11, 15, 23, 41, 0)
-            .single()
+        let at = jiff::civil::date(2026, 11, 15)
+            .at(23, 41, 0, 0)
+            .to_zoned_datetime(jiff::tz::TimeZone::system())
             .unwrap()
-            .timestamp();
+            .timestamp()
+            .as_second();
         assert_eq!(clock_time(at, true), "23:41");
         assert_eq!(clock_time(at, false), "11:41 PM");
     }

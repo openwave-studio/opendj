@@ -234,8 +234,8 @@ impl Browser {
         }
         self.last_play = Some(now);
         if self.session.is_none() {
-            let name = chrono::Local::now()
-                .format("%a %e %b %Y, %H:%M")
+            let name = jiff::ZonedDateTime::now()
+                .strftime("%a %e %b %Y, %H:%M")
                 .to_string();
             match db.start_session(&name) {
                 Ok(s) => self.session = Some(s),

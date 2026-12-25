@@ -1,10 +1,10 @@
 //! The time of day in the MASTER pill: "21:48" or "9:48 PM", following the
 //! system's 12/24-hour setting where it can be read.
 
-use chrono::{NaiveTime, Timelike};
+use jiff::civil::Time;
 
 /// The time as the pill shows it.
-pub fn format(time: NaiveTime, twenty_four: bool) -> String {
+pub fn format(time: Time, twenty_four: bool) -> String {
     let (h, m) = (time.hour(), time.minute());
     if twenty_four {
         format!("{h:02}:{m:02}")
@@ -105,8 +105,8 @@ fn region_uses_24_hour(locale: &str) -> bool {
 mod tests {
     use super::*;
 
-    fn at(h: u32, m: u32) -> NaiveTime {
-        NaiveTime::from_hms_opt(h, m, 0).unwrap()
+    fn at(h: i8, m: i8) -> Time {
+        Time::new(h, m, 0, 0).unwrap()
     }
 
     #[test]

@@ -217,10 +217,13 @@ pub fn write(config: &Path, to: &Path) -> Result<Summary, String> {
             summary.mappings += 1;
         }
         zip.start_file(MANIFEST, deflate).map_err(|e| err(&e))?;
+        let now = jiff::ZonedDateTime::now();
+        let created = jiff::fmt::temporal::DateTimePrinter::new()
+            .timestamp_with_offset_to_string(&now.timestamp(), now.offset());
         let manifest = json!({
             "app": "openDJ",
             "version": env!("CARGO_PKG_VERSION"),
-            "created": chrono::Local::now().to_rfc3339(),
+            "created": created,
             // Paths in the library and settings are this system's own:
             // a restore elsewhere moves them (see `folder_moves`).
             "os": std::env::consts::OS,
@@ -259,7 +262,9 @@ fn free_name(dir: &Path, stem: &str) -> PathBuf {
 /// a hidden partial file so a half-written backup never shows.
 fn back_up_into(config: &Path, dir: &Path, prefix: &str) -> Result<PathBuf, String> {
     std::fs::create_dir_all(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
-    let stamp = chrono::Local::now().format("%Y-%m-%d %H%M").to_string();
+    let stamp = jiff::ZonedDateTime::now()
+        .strftime("%Y-%m-%d %H%M")
+        .to_string();
     let to = free_name(dir, &format!("{prefix}{stamp}"));
     let partial = dir.join(format!(
         ".{}.partial",
