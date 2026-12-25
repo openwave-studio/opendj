@@ -1962,6 +1962,7 @@ fn fill_scope(
         let x = ring[(*pos + i) % WAVE_SAMPLES];
         v.store(x.to_bits(), Ordering::Relaxed);
     }
+    view.written.fetch_add(buf.len() as u64, Ordering::Release);
 }
 
 /// What a deck playing one Session track shows in its instrument face's
@@ -2042,6 +2043,8 @@ pub struct InstrumentView {
     post: AtomicBool,
     /// The sample rate the samples come at, as `f32` bits.
     rate: AtomicU32,
+    /// Samples written so far, so a reader can tell which are new.
+    written: AtomicU64,
 }
 
 impl Default for InstrumentView {
@@ -2052,6 +2055,7 @@ impl Default for InstrumentView {
             wave: Box::new(std::array::from_fn(|_| AtomicU32::new(0))),
             post: AtomicBool::new(false),
             rate: AtomicU32::new(48_000f32.to_bits()),
+            written: AtomicU64::new(0),
         }
     }
 }
@@ -2092,6 +2096,34 @@ impl InstrumentView {
     pub fn spectrum(&self, points: usize) -> Vec<f32> {
         let rate = f32::from_bits(self.rate.load(Ordering::Relaxed));
         spectrum_of(&self.wave(), rate, points)
+    }
+
+    /// The sample rate [`InstrumentView::wave`] comes at.
+    pub fn rate(&self) -> f32 {
+        f32::from_bits(self.rate.load(Ordering::Relaxed))
+    }
+
+    /// How many samples have gone through [`InstrumentView::wave`] so
+    /// far: the difference from an earlier read is how many of its
+    /// newest are new since then.
+    pub fn written(&self) -> u64 {
+        self.written.load(Ordering::Acquire)
+    }
+
+    /// Plays `samples` into the view at `rate` with `held` notes, as the
+    /// audio thread would: for previews and tests of what shows it.
+    pub fn feed(&self, samples: &[f32], held: u128, rate: f32) {
+        let mut wave = self.wave();
+        let n = samples.len().min(WAVE_SAMPLES);
+        wave.drain(..n);
+        wave.extend_from_slice(&samples[samples.len() - n..]);
+        for (v, x) in self.wave.iter().zip(wave) {
+            v.store(x.to_bits(), Ordering::Relaxed);
+        }
+        self.rate.store(rate.to_bits(), Ordering::Relaxed);
+        self.set_held(held);
+        self.written
+            .fetch_add(samples.len() as u64, Ordering::Release);
     }
 
     /// Whether the scope follows the deck after its effects (true) or the

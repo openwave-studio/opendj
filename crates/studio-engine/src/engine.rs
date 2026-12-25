@@ -24,7 +24,7 @@
 //! slots' hand-over to their helper processes (shared memory and one byte
 //! down a pipe per block, as openDJ does).
 
-use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, AtomicU8, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, AtomicU8, AtomicUsize, Ordering};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
@@ -531,6 +531,14 @@ pub struct Monitor {
     surface_main_peaks: [AtomicU32; 2],
     /// Time spent rendering over the block's length, smoothed.
     load: AtomicU32,
+    /// The track a control surface shows the sound of (its scope and
+    /// live waveform), `usize::MAX` for none.
+    scope_track: AtomicUsize,
+    /// That track's latest [`SCOPE_LEN`] frames, mono, before its fader:
+    /// a ring the audio thread writes and the surface reads.
+    scope: Box<[AtomicU32]>,
+    /// Frames written to `scope` since it started.
+    scope_written: AtomicU64,
     /// The engine's sample rate.
     rate: AtomicU64,
     /// Each track's own latency, in frames, and the most of any track:
@@ -540,6 +548,9 @@ pub struct Monitor {
     /// The same wait in beats at the tempo now, as `f64` bits.
     late: AtomicU64,
 }
+
+/// Frames the scope ring holds: about 170 ms at 48 kHz.
+pub const SCOPE_LEN: usize = 8192;
 
 /// A peak, starting a new one.
 fn take(a: &AtomicU32) -> f32 {
@@ -565,6 +576,9 @@ impl Monitor {
             surface_peaks: std::array::from_fn(|_| [AtomicU32::new(0), AtomicU32::new(0)]),
             surface_main_peaks: [AtomicU32::new(0), AtomicU32::new(0)],
             load: AtomicU32::new(0),
+            scope_track: AtomicUsize::new(usize::MAX),
+            scope: (0..SCOPE_LEN).map(|_| AtomicU32::new(0)).collect(),
+            scope_written: AtomicU64::new(0),
             rate: AtomicU64::new(48_000f64.to_bits()),
             latency: std::array::from_fn(|_| AtomicU32::new(0)),
             largest: AtomicU32::new(0),
@@ -727,6 +741,53 @@ impl Monitor {
 
     pub fn set_load(&self, load: f32) {
         self.load.store(load.to_bits(), Ordering::Relaxed);
+    }
+
+    /// The track whose sound the scope ring holds.
+    pub fn scope_track(&self) -> Option<usize> {
+        match self.scope_track.load(Ordering::Relaxed) {
+            usize::MAX => None,
+            t => Some(t),
+        }
+    }
+
+    /// Starts (or stops, with None) filling the scope ring with `track`'s
+    /// sound.
+    pub fn set_scope_track(&self, track: Option<usize>) {
+        self.scope_track
+            .store(track.unwrap_or(usize::MAX), Ordering::Relaxed);
+    }
+
+    /// Adds one block of the watched track's sound to the ring (audio
+    /// thread).
+    fn write_scope(&self, frames: &[[f32; 2]]) {
+        let at = self.scope_written.load(Ordering::Relaxed);
+        for (i, f) in frames.iter().enumerate() {
+            let x = (f[0] + f[1]) * 0.5;
+            self.scope[(at as usize + i) % SCOPE_LEN].store(x.to_bits(), Ordering::Relaxed);
+        }
+        self.scope_written
+            .store(at + frames.len() as u64, Ordering::Release);
+    }
+
+    /// The frames written to the scope ring since `since` (a count from
+    /// [`Monitor::scope_written`]), at most the ring's length, appended to
+    /// `out`; returns the new count.
+    pub fn read_scope(&self, since: u64, out: &mut Vec<f32>) -> u64 {
+        let now = self.scope_written.load(Ordering::Acquire);
+        // Leave the block being written alone.
+        let from = since.max(now.saturating_sub(SCOPE_LEN as u64 - 1024));
+        for i in from..now {
+            out.push(f32::from_bits(
+                self.scope[i as usize % SCOPE_LEN].load(Ordering::Relaxed),
+            ));
+        }
+        now
+    }
+
+    /// Frames written to the scope ring so far.
+    pub fn scope_written(&self) -> u64 {
+        self.scope_written.load(Ordering::Acquire)
     }
 }
 
@@ -2570,6 +2631,11 @@ impl Engine {
                     x[1] += s[1] * MASTER * pr;
                 }
             }
+            // The track a control surface watches: its sound, before its
+            // fader, for Push's scope and live waveform.
+            if self.monitor.scope_track() == Some(t) {
+                self.monitor.write_scope(&self.scratch[..frames]);
+            }
             for (i, (o, s)) in out
                 .iter_mut()
                 .zip(self.scratch[..frames].iter())
@@ -4368,6 +4434,36 @@ mod tests {
         assert_eq!(ons, STAGES - 1);
         let c = &studio.engine.columns[0];
         assert_eq!(c.locked, 0, "the lock let go after stage 2");
+    }
+
+    #[test]
+    fn the_scope_ring_holds_the_watched_tracks_sound() {
+        let set = crate::clip::demo_set();
+        let (mut s, r) = Studio::new(&set, 48_000.0, 120.0);
+        let m = r.monitor.clone();
+        let c = crate::control::Controls::new(&set, &[0; 4], r.commands, r.monitor);
+        c.launch_scene(0);
+        let mut out = vec![[0.0; 2]; 512];
+        for _ in 0..20 {
+            s.process(&mut out);
+        }
+        // Nobody watching: nothing written.
+        assert_eq!(m.scope_written(), 0);
+        m.set_scope_track(Some(0));
+        for _ in 0..40 {
+            s.process(&mut out);
+        }
+        let mut got = Vec::new();
+        let n = m.read_scope(0, &mut got);
+        assert_eq!(n, 40 * 512);
+        // At most the ring's safe part, and the kicks are in it.
+        assert!(got.len() < SCOPE_LEN && got.len() > 4096, "{}", got.len());
+        assert!(got.iter().any(|x| x.abs() > 0.05));
+        // Read again: only what's new.
+        s.process(&mut out);
+        let mut more = Vec::new();
+        assert_eq!(m.read_scope(n, &mut more), n + 512);
+        assert_eq!(more.len(), 512);
     }
 
     #[test]

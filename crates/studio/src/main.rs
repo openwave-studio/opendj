@@ -1469,7 +1469,7 @@ fn ui(
 
     let trash = RefCell::new(remote.trash);
     let push_status: push::Status = Arc::new(Mutex::new(String::new()));
-    let push = push::start(controls.clone(), push_status.clone());
+    let push = push::start(controls.clone(), push_status.clone(), None);
 
     {
         let c = controls.clone();

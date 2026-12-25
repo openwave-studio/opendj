@@ -61,6 +61,8 @@ pub const SESSION: u8 = 51;
 pub const NOTE: u8 = 50;
 pub const DEVICE: u8 = 110;
 pub const MIX: u8 = 112;
+pub const CLIP: u8 = 113;
+pub const SETUP: u8 = 30;
 pub const PAGE_LEFT: u8 = 62;
 pub const PAGE_RIGHT: u8 = 63;
 pub const LEFT: u8 = 44;
@@ -268,6 +270,14 @@ pub struct Surface {
     dup_used: bool,
     /// The length Fixed Length turns on with, in bars.
     fixed_bars: u32,
+    /// Clip mode's zoom, scroll and view.
+    pub clip: crate::wave::ClipView,
+    /// The screen's larger text (Setup toggles it): stock-sized type in
+    /// place of the dense default.
+    pub larger_text: bool,
+    /// Whether there are DJ decks to show over the Session (openDJ, not
+    /// Studio).
+    pub has_decks: bool,
 }
 
 impl Default for Surface {
@@ -307,6 +317,9 @@ impl Surface {
             dup: None,
             dup_used: false,
             fixed_bars: 1,
+            clip: crate::wave::ClipView::default(),
+            larger_text: false,
+            has_decks: false,
         }
     }
 
@@ -360,6 +373,11 @@ impl Surface {
                     self.touched = Some(i);
                 } else if self.touched == Some(i) {
                     self.touched = None;
+                    // Letting go of Clip mode's scroll while the set plays:
+                    // back to the playhead.
+                    if self.mode == Mode::Clip && i == 1 && c.monitor.playing() {
+                        self.clip.offset = 0.0;
+                    }
                 }
             }
             0xB0 => {
@@ -525,6 +543,23 @@ impl Surface {
         if self.mode == Mode::Device && self.device_button(cc, c) {
             return;
         }
+        // Clip with decks: the first four buttons over the screen show a
+        // deck's waveform over the Session's; again, hide it.
+        if self.mode == Mode::Clip
+            && self.has_decks
+            && (UPPER_FIRST..UPPER_FIRST + crate::wave::DECKS as u8).contains(&cc)
+        {
+            let d = (cc - UPPER_FIRST) as usize;
+            self.clip.deck = (self.clip.deck != Some(d)).then_some(d);
+            return;
+        }
+        // Mix: the buttons over the screen pick the page.
+        if let (Mode::Mix(_), true) = (self.mode, (UPPER_FIRST..UPPER_FIRST + 8).contains(&cc)) {
+            if let Some(&(m, _)) = mode::MIX_PAGES.get((cc - UPPER_FIRST) as usize) {
+                self.mode = Mode::Mix(m);
+            }
+            return;
+        }
         let tracks = c.tracks().len();
         match cc {
             PLAY => c.toggle_play(),
@@ -558,6 +593,19 @@ impl Surface {
                 }
             }
             DEVICE => self.mode = Mode::Device,
+            // Setup: larger text on the screen, or back to dense.
+            SETUP => self.larger_text = !self.larger_text,
+            // Clip: the large waveform; again, split with the scope; again,
+            // the scope alone; again, back.
+            CLIP => {
+                use crate::wave::Style;
+                if self.mode != Mode::Clip {
+                    self.mode = Mode::Clip;
+                    self.clip.style = Style::Wave;
+                } else {
+                    self.clip.style = self.clip.style.next();
+                }
+            }
             MIX => {
                 // Again: the next mixer control.
                 self.mode = match self.mode {
@@ -776,6 +824,26 @@ impl Surface {
                 Led::solid(track_dim(t))
             };
             v.push((LOWER_FIRST + (t % 8) as u8, lower));
+            if self.mode == Mode::Clip && self.has_decks {
+                let i = t % 8;
+                let led = match i {
+                    i if self.clip.deck == Some(i) => Led::solid(WHITE),
+                    i if i < crate::wave::DECKS => Led::solid(SOFT),
+                    _ => Led::OFF,
+                };
+                v.push((UPPER_FIRST + i as u8, led));
+                continue;
+            }
+            if let Mode::Mix(now) = self.mode {
+                let i = t % 8;
+                let led = match mode::MIX_PAGES.get(i) {
+                    Some(&(m, _)) if m == now => Led::solid(WHITE),
+                    Some(_) => Led::solid(SOFT),
+                    None => Led::OFF,
+                };
+                v.push((UPPER_FIRST + i as u8, led));
+                continue;
+            }
             let playing = t < tracks && m.progress(t) >= 0.0;
             let upper = if !playing {
                 Led::OFF
@@ -815,6 +883,8 @@ impl Surface {
         v.push((SCALE, white(self.mode == Mode::Scales)));
         v.push((ACCENT, white(self.accent)));
         v.push((MIX, white(matches!(self.mode, Mode::Mix(_)))));
+        v.push((CLIP, white(self.mode == Mode::Clip)));
+        v.push((SETUP, white(self.larger_text)));
         v.push((SHIFT, white(self.shift)));
         let pages = matches!(self.mode, Mode::Mix(_) | Mode::Device);
         for cc in [PAGE_LEFT, PAGE_RIGHT] {
@@ -1181,10 +1251,11 @@ mod tests {
         s.input(&[0xB0, STOP, 0], &c);
         assert!(matches!(rx.pop(), Ok(Command::StopAll)));
         s.input(&[0xB0, SHIFT, 0], &c);
-        // In Mix mode the buttons over the screen stop their tracks.
+        // In Mix mode they pick the page, as on Live's Push: Pans.
         s.input(&[0xB0, MIX, 127], &c);
         s.input(&[0xB0, UPPER_FIRST + 1, 127], &c);
-        assert!(matches!(rx.pop(), Ok(Command::Stop(1))));
+        assert!(rx.pop().is_err());
+        assert_eq!(s.mode, Mode::Mix(Mix::Pan));
     }
 
     #[test]
