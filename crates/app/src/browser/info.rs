@@ -216,7 +216,7 @@ fn chips_field(tracks: &[&Track], group: i64, label: &str) -> InfoField {
     let id = Field::Tag(group).name();
     InfoField {
         chips: tag_chips::chip_model(tracks, group),
-        hint: "+ tag".into(),
+        hint: tr!("+ tag").into(),
         ..on(TAGS_TAB, field(&id, label, "", CHIPS))
     }
 }
@@ -1340,7 +1340,7 @@ impl Browser {
                 .iter()
                 .any(|t| writable(t).is_some() || opendj_library::row_id(t.id).is_some()),
         );
-        ui.set_title(format!("{} tracks", tracks.len()).into());
+        ui.set_title(opendj_i18n::trn!("1 track", "{0} tracks", tracks.len()).into());
         ui.set_artist(names_summary(tracks.iter().map(|t| t.artist.as_str())).into());
         let ratings: HashSet<u8> = tracks.iter().map(|t| t.rating).collect();
         ui.set_rating(if ratings.len() == 1 {

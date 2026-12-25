@@ -237,6 +237,7 @@ msgid "above"
 msgstr "sobre"
 
 #: crates/app/ui/controller_editor.slint
+#: crates/app/ui/grid_editor.slint
 #: crates/app/ui/sampler.slint
 msgid "Level"
 msgstr "Nivel"
@@ -1816,7 +1817,6 @@ msgid "Save as New Smart List"
 msgstr "Guardar como nueva Smart List"
 
 #: crates/app/ui/filters.slint
-#: crates/app/ui/grid_editor.slint
 #: crates/app/ui/instruments.slint
 #: crates/app/ui/library_side.slint
 #: crates/app/ui/library_side_tabs.slint
@@ -2057,8 +2057,43 @@ msgid "or right-click a track › Load on Deck"
 msgstr "o haz clic derecho en una pista › Cargar en deck"
 
 #: crates/app/ui/grid_editor.slint
+msgid "Metronome"
+msgstr "Metrónomo"
+
+#: crates/app/ui/grid_editor.slint
+msgid "Metronome off"
+msgstr "Apagar metrónomo"
+
+#: crates/app/ui/grid_editor.slint
+msgid "Metronome on"
+msgstr "Encender metrónomo"
+
+#: crates/app/ui/grid_editor.slint
+msgctxt "metronome"
+msgid "On"
+msgstr "Sí"
+
+#: crates/app/ui/grid_editor.slint
+msgctxt "metronome"
+msgid "Off"
+msgstr "No"
+
+#: crates/app/ui/grid_editor.slint
 msgid "Every beat"
 msgstr "Cada beat"
+
+#: crates/app/ui/grid_editor.slint
+#: crates/app/src/prefs/pages.rs
+msgid "Beats"
+msgstr "Beats"
+
+#: crates/app/ui/grid_editor.slint
+msgid "Bar 1 only"
+msgstr "Solo el tiempo 1"
+
+#: crates/app/ui/grid_editor.slint
+msgid "Bar 1"
+msgstr "Tiempo 1"
 
 #: crates/app/ui/grid_editor.slint
 msgid "Grid type"
@@ -2113,12 +2148,9 @@ msgid "Add tempo anchor"
 msgstr "Agregar anclaje de tempo"
 
 #: crates/app/ui/grid_editor.slint
-#: crates/app/ui/library_side_tabs.slint
-#: crates/app/src/prefs/broadcasting.rs
-#: crates/app/src/prefs/instruments.rs
-#: crates/app/src/prefs/tags.rs
+msgctxt "grid"
 msgid "Add"
-msgstr "Agregar"
+msgstr "Poner"
 
 #: crates/app/ui/grid_editor.slint
 msgid "Remove anchor"
@@ -2139,6 +2171,11 @@ msgstr "Beat en la línea de reproducción"
 #: crates/app/ui/grid_editor.slint
 msgid "No grid, for beatless tracks"
 msgstr "Sin grid, para pistas sin beat"
+
+#: crates/app/ui/grid_editor.slint
+msgctxt "grid"
+msgid "Clear"
+msgstr "Sacar"
 
 #: crates/app/ui/grid_editor.slint
 msgid "Nudge grid earlier"
@@ -3217,6 +3254,7 @@ msgid "Reset to default"
 msgstr "Restablecer"
 
 #: crates/app/ui/library_side.slint
+#: crates/app/src/browser/sidelist.rs
 msgid "Picks"
 msgstr "Sugerencias"
 
@@ -3252,6 +3290,7 @@ msgid "Keep Going"
 msgstr "Seguir"
 
 #: crates/app/ui/library_side.slint
+#: crates/app/src/browser/keep_going.rs
 #: crates/app/src/prefs/library.rs
 msgid "Everything"
 msgstr "Todo"
@@ -3413,6 +3452,13 @@ msgstr "Artista - Título"
 #: crates/app/ui/library_side_tabs.slint
 msgid "Who asked, the singer, when"
 msgstr "Quién la pidió, quién canta, cuándo"
+
+#: crates/app/ui/library_side_tabs.slint
+#: crates/app/src/prefs/broadcasting.rs
+#: crates/app/src/prefs/instruments.rs
+#: crates/app/src/prefs/tags.rs
+msgid "Add"
+msgstr "Agregar"
 
 #: crates/app/ui/library_side_tabs.slint
 msgctxt "requests"
@@ -4346,6 +4392,10 @@ msgid "NEXT · {}"
 msgstr "SIGUIENTE · {}"
 
 #: crates/app/ui/player.slint
+msgid "AUTOMIX OFF"
+msgstr "AUTOMIX APAGADO"
+
+#: crates/app/ui/player.slint
 msgid "In Favorites"
 msgstr "En Favoritos"
 
@@ -4691,6 +4741,7 @@ msgstr "Esperando un teléfono"
 #: crates/app/ui/room_eq.slint
 #: crates/app/ui/toppanels.slint
 #: crates/app/src/prefs/audio.rs
+#: crates/app/src/prefs/backups.rs
 #: crates/app/src/prefs/pages.rs
 #: crates/app/src/prefs/vinyl.rs
 #: crates/app/src/room_eq.rs
@@ -5557,7 +5608,7 @@ msgstr "En pausa"
 
 #: crates/app/ui/tasks.slint
 msgid "Do next"
-msgstr "Hacer después"
+msgstr "Hacer primero"
 
 #: crates/app/ui/tasks.slint
 msgid "and {} more"
@@ -7484,6 +7535,10 @@ msgid "Gain is a number of dB from -24 to +12."
 msgstr "La ganancia es un número de dB entre -24 y +12."
 
 #: crates/app/src/browser/info.rs
+msgid "+ tag"
+msgstr "+ etiqueta"
+
+#: crates/app/src/browser/info.rs
 #: crates/app/src/prefs/storage.rs
 #: crates/app/src/prefs.rs
 msgid "Analysis"
@@ -7537,6 +7592,14 @@ msgstr "No se pudo guardar en tu biblioteca: {}"
 #: crates/app/src/browser/info.rs
 msgid "Couldn't save the beat grid: {}"
 msgstr "No se pudo guardar el grid: {}"
+
+#: crates/app/src/browser/info.rs
+#: crates/app/src/browser/pages.rs
+#: crates/app/src/list_picker.rs
+msgid "1 track"
+msgid_plural "{0} tracks"
+msgstr[0] "1 pista"
+msgstr[1] "{0} pistas"
 
 #: crates/app/src/browser/info.rs
 msgid "edit"
@@ -7620,6 +7683,10 @@ msgstr "Abriendo {} en tu navegador…"
 #: crates/app/src/browser/install.rs
 msgid "Adding {} to the library…"
 msgstr "Agregando {} a la biblioteca…"
+
+#: crates/app/src/browser/keep_going.rs
+msgid "KEEP GOING · {}"
+msgstr "SEGUIR · {}"
 
 #: crates/app/src/browser/library_api.rs
 msgid "Put in order: {}"
@@ -7870,6 +7937,12 @@ msgstr "Falló la subida a Mixcloud: {}"
 msgid "Making the Mixcloud MP3… {}%"
 msgstr "Creando el MP3 para Mixcloud… {}%"
 
+#: crates/app/src/browser/pages.rs
+msgid "1 album"
+msgid_plural "{0} albums"
+msgstr[0] "1 álbum"
+msgstr[1] "{0} álbumes"
+
 #: crates/app/src/browser/played.rs
 msgid "On Do not play"
 msgstr "En No tocar"
@@ -8000,8 +8073,20 @@ msgid "Couldn't tidy \"{}\": {}"
 msgstr "No se pudo ordenar \"{}\": {}"
 
 #: crates/app/src/browser/sets.rs
+msgid "1 entry for tracks taken out of your library"
+msgid_plural "{0} entries for tracks taken out of your library"
+msgstr[0] "1 entrada de una pista que salió de tu biblioteca"
+msgstr[1] "{0} entradas de pistas que salieron de tu biblioteca"
+
+#: crates/app/src/browser/sets.rs
 msgid "Take out"
 msgstr "Sacar"
+
+#: crates/app/src/browser/sets.rs
+msgid "1 track listed more than once"
+msgid_plural "{0} tracks listed more than once"
+msgstr[0] "1 pista aparece más de una vez"
+msgstr[1] "{0} pistas aparecen más de una vez"
 
 #: crates/app/src/browser/sets.rs
 msgid "Keep the first"
@@ -9144,6 +9229,18 @@ msgstr "Todas las listas"
 msgid "Smart list"
 msgstr "Smart list"
 
+#: crates/app/src/list_picker.rs
+msgid "1 track, online"
+msgid_plural "{0} tracks, online only"
+msgstr[0] "1 pista, en línea"
+msgstr[1] "{0} pistas, solo en línea"
+
+#: crates/app/src/list_picker.rs
+msgid "{0} track, {1} online"
+msgid_plural "{0} tracks, {1} online"
+msgstr[0] "{0} pista, {1} en línea"
+msgstr[1] "{0} pistas, {1} en línea"
+
 #: crates/app/src/list_text.rs
 msgid "Small"
 msgstr "Pequeño"
@@ -9638,6 +9735,14 @@ msgstr "Respaldando…"
 #: crates/app/src/prefs/backups.rs
 msgid "Backups"
 msgstr "Respaldos"
+
+#: crates/app/src/prefs/backups.rs
+msgid "Daily"
+msgstr "Diario"
+
+#: crates/app/src/prefs/backups.rs
+msgid "Weekly"
+msgstr "Semanal"
 
 #: crates/app/src/prefs/backups.rs
 msgid "Back up"
@@ -10517,6 +10622,10 @@ msgid "What Library Health's \"Junk in names\" looks for. Clean up shows every c
 msgstr "Qué busca \"Basura en los nombres\" de Salud de la biblioteca. Limpiar muestra cada cambio antes de hacerlo."
 
 #: crates/app/src/prefs/library.rs
+msgid "Imports"
+msgstr "Importaciones"
+
+#: crates/app/src/prefs/library.rs
 msgid "Ready to bring in"
 msgstr "Lista para traer"
 
@@ -11013,10 +11122,6 @@ msgstr "Sync al reproducir"
 #: crates/app/src/prefs/pages.rs
 msgid "Pressing PLAY on a deck that isn't synced lines its beats up with the other deck once."
 msgstr "Presionar PLAY en un deck que no está sincronizado alinea sus beats con el otro deck una vez."
-
-#: crates/app/src/prefs/pages.rs
-msgid "Beats"
-msgstr "Beats"
 
 #: crates/app/src/prefs/pages.rs
 msgid "Beats and phrases"

@@ -337,7 +337,7 @@ export component PlayerBar inherits Rectangle {
                     text: mixing-into >= 0 ? @tr("MIXING") + (what != "" ? " · " + what : "")
                         : automix-next-in != "" ? @tr("NEXT IN {}", automix-next-in) + (what != "" ? " · " + what : "")
                         : automix-on ? (what != "" ? @tr("NEXT · {}", what) : "AUTOMIX")
-                        : "AUTOMIX OFF";
+                        : @tr("AUTOMIX OFF");
                     color: automix-on ? Theme.lilac-text : Theme.text-dim;
                     font-size: 11px;
                     font-weight: 600;

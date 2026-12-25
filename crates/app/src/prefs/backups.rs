@@ -32,7 +32,7 @@ impl Prefs {
         vec![
             item("backups", HEADING, &tr!("Backups"), ""),
             PrefItem {
-                choices: strings(&backup::EVERY_CHOICES),
+                choices: strings(&[tr!("Off"), tr!("Daily"), tr!("Weekly")]),
                 chosen: backup::every_choice() as i32,
                 ..item(
                     backup::EVERY_KEY,

@@ -152,7 +152,7 @@ impl Browser {
             .map(|p| p.name)
             .collect();
         let taken: Vec<&str> = taken.iter().map(String::as_str).collect();
-        let name = super::untaken_name("Picks", &taken);
+        let name = super::untaken_name(&opendj_i18n::tr!("Picks"), &taken);
         let made = db
             .create_top_playlist(&name)
             .and_then(|list| db.add_to_playlist(list, &ids).map(|_| list));
@@ -182,7 +182,7 @@ impl Browser {
         // The DJ's lists are only known while the collection's tree is up.
         if self.tree == COLLECTION {
             let mut choices = vec![
-                choice("Picks".into(), false, 0),
+                choice(opendj_i18n::tr!("Picks"), false, 0),
                 choice("PLAYLISTS".into(), true, -1),
             ];
             for (i, l) in self.menu_lists.iter().enumerate() {

@@ -350,7 +350,7 @@ impl Prefs {
         let found =
             |i: &dyn LibraryImport| settings::import_database(i).is_some_and(|d| d.exists());
         if self.adding_import {
-            let mut items = vec![back_row("Imports")];
+            let mut items = vec![back_row(&tr!("Imports"))];
             for (heading, want_found) in [("FOUND ON THIS COMPUTER", true), ("OTHER APPS", false)] {
                 let apps: Vec<_> = importers
                     .iter()
@@ -561,7 +561,7 @@ impl Prefs {
     pub(super) fn import_rows(&self, importer: &dyn LibraryImport) -> Vec<PrefItem> {
         let (id, title) = (importer.id(), importer.title());
         let on = settings::import_enabled(id);
-        let mut rows = vec![back_row("Imports")];
+        let mut rows = vec![back_row(&tr!("Imports"))];
         rows.push(PrefItem {
             on,
             chosen: i32::from(on),
