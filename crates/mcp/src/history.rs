@@ -7,7 +7,10 @@
 
 use std::collections::HashMap;
 
-use chrono::{Duration, Local, NaiveDate, TimeZone};
+use jiff::civil::Date;
+use jiff::fmt::strtime;
+use jiff::tz::TimeZone;
+use jiff::{Span, Timestamp};
 use opendj_engine::Track;
 use opendj_library::PlaylistKind;
 use serde_json::{json, Map, Value};
@@ -46,38 +49,46 @@ pub fn tools() -> Vec<Tool> {
 }
 
 /// The day a moment belongs to on the DJ's clock.
-fn day_of(at: i64) -> NaiveDate {
-    match Local.timestamp_opt(at - DAY_STARTS_AT, 0).single() {
-        Some(t) => t.date_naive(),
-        None => NaiveDate::default(),
+fn day_of(at: i64) -> Date {
+    match at
+        .checked_sub(DAY_STARTS_AT)
+        .and_then(|s| Timestamp::from_second(s).ok())
+    {
+        Some(ts) => TimeZone::system().to_datetime(ts).date(),
+        None => jiff::civil::date(1970, 1, 1),
     }
 }
 
-/// A list named by its date alone, as VirtualDJ names its history files.
-fn day_named(name: &str) -> Option<NaiveDate> {
-    let name = name.trim();
-    (name.len() == 10)
-        .then(|| NaiveDate::parse_from_str(name, "%Y-%m-%d").ok())
+fn parse_date(s: &str) -> Option<Date> {
+    (s.len() == 10)
+        .then(|| strtime::parse("%Y-%m-%d", s).ok()?.to_date().ok())
         .flatten()
 }
 
-fn time(at: i64) -> Option<String> {
-    Local
-        .timestamp_opt(at, 0)
-        .single()
-        .map(|t| t.format("%Y-%m-%d %H:%M").to_string())
+/// A list named by its date alone, as VirtualDJ names its history files.
+fn day_named(name: &str) -> Option<Date> {
+    parse_date(name.trim())
 }
 
-fn date_arg(a: &Map<String, Value>, k: &str) -> Result<Option<NaiveDate>> {
+fn time(at: i64) -> Option<String> {
+    Timestamp::from_second(at).ok().map(|ts| {
+        TimeZone::system()
+            .to_datetime(ts)
+            .strftime("%Y-%m-%d %H:%M")
+            .to_string()
+    })
+}
+
+fn date_arg(a: &Map<String, Value>, k: &str) -> Result<Option<Date>> {
     match a.get(k) {
         None | Some(Value::Null) => Ok(None),
         Some(v) => {
             let s = v
                 .as_str()
                 .ok_or_else(|| format!("`{k}` is a date, YYYY-MM-DD"))?;
-            NaiveDate::parse_from_str(s.trim(), "%Y-%m-%d")
+            parse_date(s.trim())
                 .map(Some)
-                .map_err(|_| format!("`{k}` is a date, YYYY-MM-DD, not {s}"))
+                .ok_or_else(|| format!("`{k}` is a date, YYYY-MM-DD, not {s}"))
         }
     }
 }
@@ -103,11 +114,17 @@ fn limit_arg(a: &Map<String, Value>, default: usize, max: usize) -> Result<usize
 }
 
 /// The days asked for, first and last, inclusive.
-fn range(a: &Map<String, Value>, today: NaiveDate) -> Result<(NaiveDate, NaiveDate)> {
+fn range(a: &Map<String, Value>, today: Date) -> Result<(Date, Date)> {
     let to = date_arg(a, "to")?.unwrap_or(today);
     let from = match date_arg(a, "from")? {
         Some(d) => d,
-        None => to - Duration::days(days_arg(a, 30)? - 1),
+        None => {
+            let back = Span::new()
+                .try_days(days_arg(a, 30)? - 1)
+                .map_err(|_| "`days` is out of range".to_string())?;
+            to.checked_sub(back)
+                .map_err(|_| "`days` is out of range".to_string())?
+        }
     };
     if from > to {
         return Err("`from` is after `to`".into());
@@ -119,7 +136,7 @@ fn range(a: &Map<String, Value>, today: NaiveDate) -> Result<(NaiveDate, NaiveDa
 struct Session {
     id: i64,
     name: String,
-    day: NaiveDate,
+    day: Date,
     /// When it started (Unix seconds).
     started: i64,
     imported: bool,
@@ -169,7 +186,7 @@ pub fn play_history(cx: &Ctx, a: &Map<String, Value>) -> Result<Value> {
     }
 }
 
-fn sets(cx: &Ctx, a: &Map<String, Value>, today: NaiveDate) -> Result<Value> {
+fn sets(cx: &Ctx, a: &Map<String, Value>, today: Date) -> Result<Value> {
     let (from, to) = range(a, today)?;
     let limit = limit_arg(a, 10, MAX_SETS)?;
     let all = cx.by_id()?;
@@ -193,8 +210,8 @@ fn sets(cx: &Ctx, a: &Map<String, Value>, today: NaiveDate) -> Result<Value> {
                 .collect();
             json!({
                 "id": s.id,
-                "day": s.day.format("%Y-%m-%d").to_string(),
-                "day_name": s.day.format("%a %-d %b %Y").to_string(),
+                "day": s.day.strftime("%Y-%m-%d").to_string(),
+                "day_name": s.day.strftime("%a %-d %b %Y").to_string(),
                 "name": clean(&s.name, NAME_LEN),
                 "started": time(s.started),
                 "imported": s.imported,
@@ -205,8 +222,8 @@ fn sets(cx: &Ctx, a: &Map<String, Value>, today: NaiveDate) -> Result<Value> {
         .collect();
     Ok(json!({
         "view": "sets",
-        "from": from.format("%Y-%m-%d").to_string(),
-        "to": to.format("%Y-%m-%d").to_string(),
+        "from": from.strftime("%Y-%m-%d").to_string(),
+        "to": to.strftime("%Y-%m-%d").to_string(),
         "total_sets": found.len(),
         "sets": sets,
     }))
@@ -218,7 +235,7 @@ fn candidates(cx: &Ctx, a: &Map<String, Value>) -> Result<HashMap<usize, Track>>
     Ok(search(cx, q)?.into_iter().map(|t| (t.id, t)).collect())
 }
 
-fn most_played(cx: &Ctx, a: &Map<String, Value>, today: NaiveDate) -> Result<Value> {
+fn most_played(cx: &Ctx, a: &Map<String, Value>, today: Date) -> Result<Value> {
     let (from, to) = range(a, today)?;
     let limit = limit_arg(a, 50, MAX_RESULTS)?;
     let tracks = candidates(cx, a)?;
@@ -242,8 +259,8 @@ fn most_played(cx: &Ctx, a: &Map<String, Value>, today: NaiveDate) -> Result<Val
     ranked.sort_by_key(|&(id, (n, last))| (std::cmp::Reverse(n), std::cmp::Reverse(last), id));
     Ok(json!({
         "view": "most_played",
-        "from": from.format("%Y-%m-%d").to_string(),
-        "to": to.format("%Y-%m-%d").to_string(),
+        "from": from.strftime("%Y-%m-%d").to_string(),
+        "to": to.strftime("%Y-%m-%d").to_string(),
         "sets": sets,
         "total": ranked.len(),
         "tracks": ranked.iter().take(limit).map(|&(id, (n, last))| {
@@ -296,15 +313,20 @@ fn not_played(cx: &Ctx, a: &Map<String, Value>) -> Result<Value> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use chrono::NaiveDateTime;
 
     fn at(text: &str) -> i64 {
-        let t = NaiveDateTime::parse_from_str(text, "%Y-%m-%d %H:%M").unwrap();
-        Local.from_local_datetime(&t).single().unwrap().timestamp()
+        let t = strtime::parse("%Y-%m-%d %H:%M", text)
+            .unwrap()
+            .to_datetime()
+            .unwrap();
+        t.to_zoned_datetime(TimeZone::system())
+            .unwrap()
+            .timestamp()
+            .as_second()
     }
 
-    fn date(text: &str) -> NaiveDate {
-        NaiveDate::parse_from_str(text, "%Y-%m-%d").unwrap()
+    fn date(text: &str) -> Date {
+        parse_date(text).unwrap()
     }
 
     #[test]
@@ -341,5 +363,14 @@ mod tests {
         )
         .is_err());
         assert!(range(&args(json!({"from": "28/11"})), today).is_err());
+        assert!(range(&args(json!({"days": 9_999_999})), today).is_err());
+        assert_eq!(
+            time(at("2026-11-29 21:05")),
+            Some("2026-11-29 21:05".into())
+        );
+        assert_eq!(
+            date("2026-11-30").strftime("%a %-d %b %Y").to_string(),
+            "Mon 30 Nov 2026"
+        );
     }
 }
