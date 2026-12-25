@@ -6,7 +6,7 @@
 # › Show) and change anything: a copy in your Skins folder wins.
 id = "opendj.circuit"
 name = "Circuit"
-version = "1.1.0"
+version = "1.2.0"
 author = "openDJ"
 description = "Graphite and lime, squared-off icons, notched knobs, chamfered panels and buttons, and Share Tech Mono readouts."
 # The skin's own files; the font keeps its licence, fonts/OFL.txt.

@@ -1646,16 +1646,15 @@ impl Editor {
             );
         } else if row.off {
             hint.push(if row.note.is_empty() {
-                "Kept from the import but not working yet.".to_string()
+                tr!("Kept from the import but not working yet.")
             } else {
-                format!("Not working yet: {}", row.note)
+                tr!("Not working yet: {}", row.note)
             });
         } else if script {
-            hint.push(
+            hint.push(tr!(
                 "The mapping's script runs this. A function chosen here replaces what the \
                  script does with this control (SHIFT too); the script keeps running the rest."
-                    .to_string(),
-            );
+            ));
         }
         if self.version.is_none() && !row.off {
             hint.push(format!(
@@ -1879,7 +1878,7 @@ impl Editor {
             match own::create(&dir, &self.my_name(), &base, None) {
                 Ok(m) => self.use_version(&base, Some(&m.id)),
                 Err(e) => {
-                    g.set_status(format!("Couldn't save the mapping: {e}").into());
+                    g.set_status(tr!("Couldn't save the mapping: {}", e).into());
                     return;
                 }
             }
@@ -1890,7 +1889,7 @@ impl Editor {
         };
         f(&mut mine.mapping, &row);
         if let Err(e) = own::save(&dir, &mine) {
-            g.set_status(format!("Couldn't save the mapping: {e}").into());
+            g.set_status(tr!("Couldn't save the mapping: {}", e).into());
             return;
         }
         self.versions(&base);
@@ -2068,7 +2067,7 @@ impl Editor {
             rows.push(EditorSetting {
                 id: "decks".into(),
                 label: tr_str!("Used with").into(),
-                detail: "This mapping has a layout for two decks and one for four.".into(),
+                detail: tr!("This mapping has a layout for two decks and one for four.").into(),
                 choices: strings(&["2 decks", "4 decks"]),
                 chosen: four as i32,
             });
@@ -2077,7 +2076,7 @@ impl Editor {
                 rows.push(EditorSetting {
                     id: "deck_order".into(),
                     label: tr_str!("Deck order").into(),
-                    detail: "Which deck each column of the controller is, from left to right."
+                    detail: tr!("Which deck each column of the controller is, from left to right.")
                         .into(),
                     choices: strings(&DECK_ORDERS.map(|(name, _)| name)),
                     chosen: DECK_ORDERS
@@ -2091,28 +2090,37 @@ impl Editor {
             rows.push(EditorSetting {
                 id: "takeover".into(),
                 label: tr_str!("Knobs and faders").into(),
-                detail: "After one moves on screen, Pick-up waits until the hardware reaches \
+                detail: tr!(
+                    "After one moves on screen, Pick-up waits until the hardware reaches \
                          it; Scale takes over at once and closes the gap as you move."
-                    .into(),
-                choices: strings(&[tr_str!("Pick-up"), tr_str!("Scale")]),
+                )
+                .into(),
+                choices: strings(&[
+                    tr_str!("Pick-up"),
+                    &opendj_i18n::tr_in!("takeover", "Scale"),
+                ]),
                 chosen: pickup::scale(&opendj_controllers::device_key(port)) as i32,
             });
             let feel = jog_feel::feel(&opendj_controllers::device_key(port));
             rows.push(EditorSetting {
                 id: "jog_bend".into(),
                 label: tr_str!("Pitch bend").into(),
-                detail: "How much turning a jog wheel's rim speeds the track up or slows \
+                detail: tr!(
+                    "How much turning a jog wheel's rim speeds the track up or slows \
                          it down. Fine suits small beatmatching nudges."
-                    .into(),
+                )
+                .into(),
                 choices: strings(&jog_feel::BEND_CHOICES),
                 chosen: feel.bend as i32,
             });
             rows.push(EditorSetting {
                 id: "jog_scratch".into(),
                 label: tr_str!("Scratch").into(),
-                detail: "How closely the track follows your hand on the platter. Tight \
+                detail: tr!(
+                    "How closely the track follows your hand on the platter. Tight \
                          answers quick cuts sooner; Loose is smoother on long pushes."
-                    .into(),
+                )
+                .into(),
                 choices: strings(&jog_feel::SCRATCH_CHOICES),
                 chosen: feel.scratch as i32,
             });
@@ -2168,7 +2176,7 @@ impl Editor {
             _ => return,
         }
         if let Err(e) = own::save(&dir, &mine) {
-            g.set_status(format!("Couldn't save the mapping: {e}").into());
+            g.set_status(tr!("Couldn't save the mapping: {}", e).into());
             return;
         }
         self.versions(&base);

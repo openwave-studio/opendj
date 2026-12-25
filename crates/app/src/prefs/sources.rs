@@ -86,7 +86,7 @@ impl Prefs {
                     .is_some_and(|s| !s.refresh_token.is_empty());
                 let addon = self.behind_services.contains(&id);
                 let (status, detail) = if addon {
-                    (1, "Through its add-on".to_string())
+                    (1, tr!("Through its add-on"))
                 } else if signed_in {
                     (1, tr_str!("Signed in").to_string())
                 } else {
@@ -95,16 +95,20 @@ impl Prefs {
                 // Nothing to open: the help sits behind ⓘ and Sign out on
                 // the row.
                 let help = if addon {
-                    format!(
-                        "An add-on signs in to {name} for you: sign in from {name} in the \
+                    tr!(
+                        "An add-on signs in to {} for you: sign in from {} in the \
                          rail. Your playlists and search show there, and a double-click, a \
-                         drag onto a deck or Download fetches a track into your Inbox."
+                         drag onto a deck or Download fetches a track into your Inbox.",
+                        name,
+                        name
                     )
                 } else {
-                    format!(
-                        "Sign in from {name} in the rail. Its playlists show there, and \
-                         tracks also in your library can be played. {name} is browse only: \
-                         nothing downloads and nothing is cached."
+                    tr!(
+                        "Sign in from {} in the rail. Its playlists show there, and \
+                         tracks also in your library can be played. {} is browse only: \
+                         nothing downloads and nothing is cached.",
+                        name,
+                        name
                     )
                 };
                 items.push(PrefItem {

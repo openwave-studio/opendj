@@ -436,19 +436,8 @@ fn chip_on(app: &AppWindow, kind: fn(i32) -> bool) -> bool {
 /// A mix under way: the status reads "Mixing into <title>", not the
 /// "Mixing into <title> in 0:12" countdown before one. (The crossfader
 /// moves as soon as Automix starts, so it can't tell.)
-fn mixing(app: &AppWindow) -> bool {
-    is_mixing(&app.get_automix_status())
-}
-
-// Reads the Automix status line, which is not marked for translation: when
-// it is, wait on the Automix state instead of these English words.
-fn is_mixing(status: &str) -> bool {
-    let countdown = status.rsplit_once(" in ").is_some_and(|(_, t)| {
-        t.split_once(':').is_some_and(|(m, s)| {
-            !m.is_empty() && s.len() == 2 && (m.to_owned() + s).bytes().all(|b| b.is_ascii_digit())
-        })
-    });
-    status.starts_with("Mixing into ") && !countdown
+fn mixing(_app: &AppWindow) -> bool {
+    crate::automix::mixing_shown()
 }
 
 fn filter_bar_shown(app: &AppWindow) -> bool {
@@ -924,14 +913,6 @@ pub const DDJ_FLX4: Lesson = Lesson {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn mix_now_waits_for_the_mix_not_the_countdown() {
-        assert!(is_mixing("Mixing into Sunrise"));
-        assert!(is_mixing("Mixing into Lost in Space"));
-        assert!(!is_mixing("Mixing into Sunrise in 0:12"));
-        assert!(!is_mixing("Starting…"));
-    }
 
     #[test]
     fn ids_are_unique_and_lessons_end_with_a_guide() {

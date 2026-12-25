@@ -454,8 +454,53 @@ controls = "band.mic.show"
 A layout only arranges parts openDJ already has, and holds no code. A
 misspelt or unknown name is a warning with its file and line, and the base
 layout fills in. Starting with **Shift** (safe start) skips skin layouts.
-The Circuit sample skin comes with one, Circuit Stage: copy it to see the
-file.
+The Circuit sample skin comes with two, Circuit Stage and Circuit Console:
+copy them to see the files.
+
+#### Deck canvas
+
+In a 2-Deck layout, `[deck.canvas]` places each deck's own parts freely on
+a picture of your own, like a hardware unit's faceplate. Draw the left
+deck, with the mixer on its right; the right-hand deck shows it flipped.
+
+```toml
+[deck.canvas]
+size = [800, 200]                # design units
+background = "canvas/deck.svg"   # optional
+
+[[deck.canvas.place]]
+part = "jog"
+at = [438, 4]                    # top-left corner
+size = [180, 150]
+
+[[deck.canvas.place]]
+part = "play"
+at = [532, 158]
+size = [88, 36]
+```
+
+- `size` is the canvas in design units. openDJ scales it to each deck at
+  the largest size that fits, keeping its shape, and centres it. A deck's
+  body is about four times as wide as it is tall, so a shape near
+  `[800, 200]` fills it without gaps at the sides.
+- `background` is an SVG in the skin. Like frames, its colours can name
+  tokens such as `var(--panel)` or `var(--accent)`, so it follows the
+  scheme showing.
+- Each `[[deck.canvas.place]]` puts one `part` at `at` with `size`, both in
+  design units. The parts are `jog`, `play`, `cue`, `sync`, `tempo`,
+  `pads`, `loop`, `bpm`, `key` and `time`; each works as it does on the
+  usual deck and lays itself out in the box it gets.
+- `mirror = false` keeps the right-hand deck the same way round.
+
+The deck's header, with its title and overview, stays above the canvas. A
+part you don't place is left off the deck (a controller still reaches it),
+so place everything a DJ needs. A part placed twice, an unknown part or a
+part reaching past the canvas is a warning; a part bigger than its box is
+cut off at its edge. Keep Play, CUE and SYNC big enough to hit in a dark
+booth. The right-hand deck flips the background too, so keep words and
+logos out of it or set `mirror = false`. Under a canvas, the `[deck]`
+styles `tempo` and `transport` do nothing. Only `base = "2-deck"` layouts
+take a canvas; 4-Deck keeps its strips.
 
 ### Making a skin with an AI assistant
 

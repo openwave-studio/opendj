@@ -190,7 +190,7 @@ fn parse_gain(text: &str) -> Result<Option<f32>, String> {
         .ok()
         .filter(|g| (-24.0..=12.0).contains(g))
         .map(Some)
-        .ok_or_else(|| "Gain is a number of dB from -24 to +12.".to_string())
+        .ok_or_else(|| tr!("Gain is a number of dB from -24 to +12."))
 }
 
 fn field(id: &str, label: &str, value: impl Into<SharedString>, kind: i32) -> InfoField {
@@ -216,7 +216,7 @@ fn chips_field(tracks: &[&Track], group: i64, label: &str) -> InfoField {
     let id = Field::Tag(group).name();
     InfoField {
         chips: tag_chips::chip_model(tracks, group),
-        hint: "+ tag".into(),
+        hint: tr!("+ tag").into(),
         ..on(TAGS_TAB, field(&id, label, "", CHIPS))
     }
 }
@@ -874,8 +874,7 @@ fn apply(t: &mut Track, id: &str, value: &str) -> Result<(), String> {
             t.info.disc_number = if v.is_empty() {
                 0
             } else {
-                v.parse()
-                    .map_err(|_| "Disc # is a whole number.".to_string())?
+                v.parse().map_err(|_| tr!("Disc # is a whole number."))?
             }
         }
         tag if tag.starts_with("tag") => match Field::from_name(tag) {
@@ -887,8 +886,7 @@ fn apply(t: &mut Track, id: &str, value: &str) -> Result<(), String> {
             t.info.track_number = if v.is_empty() {
                 0
             } else {
-                v.parse()
-                    .map_err(|_| "Track # is a whole number.".to_string())?
+                v.parse().map_err(|_| tr!("Track # is a whole number."))?
             }
         }
         "rating" => t.rating = v.parse::<u8>().unwrap_or(0).min(5),
@@ -1342,7 +1340,7 @@ impl Browser {
                 .iter()
                 .any(|t| writable(t).is_some() || opendj_library::row_id(t.id).is_some()),
         );
-        ui.set_title(format!("{} tracks", tracks.len()).into());
+        ui.set_title(opendj_i18n::trn!("1 track", "{0} tracks", tracks.len()).into());
         ui.set_artist(names_summary(tracks.iter().map(|t| t.artist.as_str())).into());
         let ratings: HashSet<u8> = tracks.iter().map(|t| t.rating).collect();
         ui.set_rating(if ratings.len() == 1 {
@@ -1515,18 +1513,17 @@ impl Browser {
             crate::settings::discogs_token(),
         );
         let Some(QueryFor { query, .. }) = query_for(&t, &key, &token) else {
-            let missing = match (blank(&t.artist), blank(&t.title)) {
-                (true, true) => "an artist and a title",
-                (true, false) => "an artist",
-                _ => "a title",
-            };
-            ui.set_status(
-                format!(
-                    "Needs {missing} to search by. Or add an AcoustID key in \
+            let needs = match (blank(&t.artist), blank(&t.title)) {
+                (true, true) => tr!(
+                    "Needs an artist and a title to search by. Or add an AcoustID key in \
                      Settings › Library to match by sound."
-                )
-                .into(),
-            );
+                ),
+                (true, false) => tr!("Needs an artist to search by. Or add an AcoustID key in \
+                     Settings › Library to match by sound."),
+                _ => tr!("Needs a title to search by. Or add an AcoustID key in \
+                     Settings › Library to match by sound."),
+            };
+            ui.set_status(needs.into());
             ui.set_status_ok(false);
             return;
         };
@@ -1590,22 +1587,30 @@ impl Browser {
         let (found, status) = match &result {
             Ok(f) => (
                 Some(f),
-                format!("Found on {} ({:.0}% sure).", f.source, f.score * 100.0),
+                tr!(
+                    "Found on {} ({}% sure).",
+                    f.source,
+                    (f.score * 100.0).round() as i64
+                ),
             ),
-            Err(Miss::NotFound) => (None, "Not found on MusicBrainz.".to_string()),
+            Err(Miss::NotFound) => (None, tr!("Not found on MusicBrainz.")),
             Err(Miss::Unreachable) => {
                 ui.set_status(
+                    tr!(
                     "Couldn't reach MusicBrainz or AcoustID. Check the connection and try again."
-                        .into(),
+                )
+                    .into(),
                 );
                 ui.set_status_ok(false);
                 return;
             }
             Err(Miss::BadKey) => {
                 ui.set_status(
-                    "AcoustID didn't accept the key in Settings › Library. It needs an \
+                    tr!(
+                        "AcoustID didn't accept the key in Settings › Library. It needs an \
                      application key (acoustid.org/new-application), not your user key."
-                        .into(),
+                    )
+                    .into(),
                 );
                 ui.set_status_ok(false);
                 return;
@@ -1710,9 +1715,12 @@ impl Browser {
     /// the cover dialog); it is read on the dialog's thread.
     fn load_cover_file(&mut self) {
         let tx = self.info.picked_tx.clone();
-        crate::prefs::choose_file("Choose a cover picture (JPEG or PNG)", move |path| {
-            let _ = tx.send(coverart::from_file(&path));
-        });
+        crate::prefs::choose_file(
+            tr_str!("Choose a cover picture (JPEG or PNG)"),
+            move |path| {
+                let _ = tx.send(coverart::from_file(&path));
+            },
+        );
     }
 
     /// Puts a picture picked with Load File… first in the cover dialog,
@@ -1758,12 +1766,14 @@ impl Browser {
     /// shows it everywhere the track is; Err says why it couldn't be.
     pub(super) fn keep_cover(&mut self, i: usize, data: &[u8]) -> Result<(), String> {
         let Some(t) = self.library.get(i).cloned() else {
-            return Err("The track is gone.".into());
+            return Err(tr!("The track is gone."));
         };
         let Some(path) = writable(&t) else {
-            return Err("The file isn't on this computer, so the cover can't be saved.".into());
+            return Err(tr!(
+                "The file isn't on this computer, so the cover can't be saved."
+            ));
         };
-        tags::write_cover(path, data).map_err(|e| format!("Couldn't save the cover: {e}"))?;
+        tags::write_cover(path, data).map_err(|e| tr!("Couldn't save the cover: {}", e))?;
         self.adopt(&[i]);
         let t = self.library[i].clone();
         if let Some(db) = &self.db {

@@ -19,14 +19,14 @@
 
 ## 4. Deck canvas
 
-- [ ] 4.1 `[deck.canvas]` in layout files: parse, check, schema
-- [ ] 4.2 The deck draws placed parts on the canvas background, mirrored for right-hand decks
+- [x] 4.1 `[deck.canvas]` in layout files: parse, check, schema
+- [x] 4.2 The deck draws placed parts on the canvas background, mirrored for right-hand decks
 
 ## 5. Sharing
 
 - [x] 5.1 `opendj skin validate`, skin-wasm and the gallery list frames and button faces; the gallery page draws faces, frames and button faces in each scheme
 - [x] 5.2 Skins guide, `website/skins/llms.md` and the Circuit sample cover faces, frames and button faces
-- [ ] 5.3 Validate, the gallery, the guide, `llms.md` and the Circuit sample cover deck canvases (with section 4)
+- [x] 5.3 Validate, the gallery, the guide, `llms.md` and the Circuit sample cover deck canvases (with section 4)
 
 ## 6. Shaped window (later stage)
 

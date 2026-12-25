@@ -2450,6 +2450,38 @@ fn ui(
             let Ok(to_track) = usize::try_from(to_track) else {
                 return;
             };
+            // After the last track, or an instrument on an audio track: a
+            // new track takes it, named after it.
+            let audio: Vec<bool> = c.tracks().iter().map(|t| t.audio()).collect();
+            let plays_notes = matches!(d.get_kind(), 0 | 2 | 5);
+            let to_track = match control::landing(&audio, to_track, plays_notes) {
+                control::Landing::Track(t) => {
+                    // A MIDI track still called MIDI takes the name of the
+                    // instrument it gets from the browser.
+                    let unnamed = c.tracks().get(t).is_some_and(|i| i.name == "MIDI");
+                    if unnamed && d.get_kind() == 0 && d.get_from_track() < 0 {
+                        c.set_track_name(t, d.get_label().as_str());
+                    }
+                    t
+                }
+                control::Landing::NewTrack { at, audio } => {
+                    let mut track = blank_track(audio);
+                    track.name = d.get_label().to_string();
+                    let Some(at) = p.add_track(at, track) else {
+                        return;
+                    };
+                    c.select_track(at);
+                    // The track it comes from may have moved along.
+                    if d.get_from_track() >= at as i32 {
+                        d.set_from_track(d.get_from_track() + 1);
+                    }
+                    d.set_to_place(-1);
+                    d.set_to_rack(-1);
+                    d.set_to_chain(-1);
+                    d.set_to_pad(-1);
+                    at
+                }
+            };
             // A plug-in from the browser: it starts in its own helper.
             let plugin = (d.get_from_track() < 0)
                 .then(|| usize::try_from(d.get_item() - PLUGIN_ITEMS - 1).ok())

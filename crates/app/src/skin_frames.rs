@@ -9,12 +9,14 @@ use std::cell::RefCell;
 use opendj_skin::Art;
 use slint::{ComponentHandle, Rgba8Pixel, SharedPixelBuffer};
 
-use crate::{AppWindow, ButtonFace, ButtonFaces, Frames, SkinArt};
+use crate::{AppWindow, ButtonFace, ButtonFaces, CanvasPart, DeckCanvas, Frames, SkinArt};
 
 thread_local! {
     /// What was drawn last (filled-in files and the scale), to skip
     /// unchanged work.
     static LAST: RefCell<(Vec<Art>, Vec<Art>, u32)> = const { RefCell::new((Vec::new(), Vec::new(), 0)) };
+    /// The deck canvas's background drawn last (filled in) and its scale.
+    static LAST_CANVAS: RefCell<(Option<Art>, u32, bool)> = const { RefCell::new((None, 0, true)) };
 }
 
 /// Pixels per SVG unit to draw at for a window scale factor.
@@ -141,7 +143,105 @@ pub fn scale_changed(app: &AppWindow) {
         if let Some((frames, buttons)) = redraw {
             apply(&app, frames, buttons, scale);
         }
+        let canvas = LAST_CANVAS.with_borrow(|l| {
+            (l.1 != scale)
+                .then(|| l.0.clone().map(|a| (a, l.2)))
+                .flatten()
+        });
+        if let Some((art, mirror)) = canvas {
+            draw_canvas(&app, art, scale, mirror);
+        }
     });
+}
+
+/// Uses a skin layout's deck canvas on the decks (`None`: their own
+/// layout): its parts, and its background with the scheme's colours.
+pub fn set_canvas(app: &AppWindow, canvas: Option<&opendj_skin::DeckCanvas>) {
+    let ui = app.global::<DeckCanvas>();
+    let Some(c) = canvas else {
+        ui.set_on(false);
+        ui.set_parts(slint::ModelRc::default());
+        set_canvas_art(app, None, true);
+        return;
+    };
+    ui.set_width(c.size.0);
+    ui.set_height(c.size.1);
+    ui.set_mirror(c.mirror);
+    let parts: Vec<CanvasPart> = c
+        .places
+        .iter()
+        .map(|p| CanvasPart {
+            part: p.part.as_str().into(),
+            x: p.at.0,
+            y: p.at.1,
+            w: p.size.0,
+            h: p.size.1,
+        })
+        .collect();
+    ui.set_parts(slint::ModelRc::new(slint::VecModel::from(parts)));
+    let accent = app.global::<crate::Theme>().get_accent();
+    let art = c.art.as_ref().map(|a| {
+        filled(
+            std::slice::from_ref(a),
+            &crate::skins::current_colors(),
+            accent,
+        )
+        .remove(0)
+    });
+    set_canvas_art(app, art, c.mirror);
+    ui.set_on(true);
+}
+
+/// Draws the canvas background when it changed (or clears it).
+fn set_canvas_art(app: &AppWindow, art: Option<Art>, mirror: bool) {
+    let scale = draw_scale(app.window().scale_factor());
+    if LAST_CANVAS.with_borrow(|l| l.0 == art && l.1 == scale && l.2 == mirror) {
+        return;
+    }
+    match art {
+        Some(a) => draw_canvas(app, a, scale, mirror),
+        None => {
+            let ui = app.global::<DeckCanvas>();
+            ui.set_background(slint::Image::default());
+            ui.set_background_flipped(slint::Image::default());
+            LAST_CANVAS.with_borrow_mut(|l| *l = (None, scale, mirror));
+        }
+    }
+}
+
+/// Draws a canvas background as it is and, for a mirrored canvas,
+/// flipped left to right. A big canvas draws at fewer pixels per unit to
+/// stay within what `draw` takes.
+fn draw_canvas(app: &AppWindow, art: Art, scale: u32, mirror: bool) {
+    let ui = app.global::<DeckCanvas>();
+    let most = art.size.0.max(art.size.1).max(1.0);
+    let fits = ((4096.0 / most).floor() as u32).clamp(1, scale);
+    let plain = draw(&art, fits).map(|d| d.art).unwrap_or_default();
+    let flipped = if mirror {
+        flip(&plain).unwrap_or_default()
+    } else {
+        slint::Image::default()
+    };
+    ui.set_background(plain);
+    ui.set_background_flipped(flipped);
+    LAST_CANVAS.with_borrow_mut(|l| *l = (Some(art), scale, mirror));
+}
+
+/// A picture flipped left to right.
+fn flip(image: &slint::Image) -> Option<slint::Image> {
+    let pixels = image.to_rgba8()?;
+    let w = pixels.width() as usize;
+    let mut out = SharedPixelBuffer::<Rgba8Pixel>::new(pixels.width(), pixels.height());
+    for (to, from) in out
+        .make_mut_slice()
+        .chunks_mut(w)
+        .zip(pixels.as_slice().chunks(w))
+    {
+        for (t, f) in to.iter_mut().zip(from.iter().rev()) {
+            *t = *f;
+        }
+    }
+    Some(slint::Image::from_rgba8(out))
 }
 
 /// Draws filled-in art at `scale` and puts it on the window.
@@ -231,5 +331,17 @@ mod tests {
             slice: [0.0; 4],
         };
         assert!(draw(&art, 2).is_none());
+    }
+
+    #[test]
+    fn a_canvas_background_flips_left_to_right() {
+        let mut px = SharedPixelBuffer::<Rgba8Pixel>::new(2, 1);
+        px.make_mut_slice()[0] = Rgba8Pixel::new(255, 0, 0, 255);
+        let f = flip(&slint::Image::from_rgba8(px))
+            .unwrap()
+            .to_rgba8()
+            .unwrap();
+        assert_eq!(f.as_slice()[0], Rgba8Pixel::new(0, 0, 0, 0));
+        assert_eq!(f.as_slice()[1], Rgba8Pixel::new(255, 0, 0, 255));
     }
 }

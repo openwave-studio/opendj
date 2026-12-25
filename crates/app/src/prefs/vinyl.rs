@@ -254,7 +254,7 @@ impl Prefs {
             },
         ];
         let state = if !wired {
-            "Pick an input to use vinyl control on this deck."
+            tr_str!("Pick an input to use vinyl control on this deck.")
         } else {
             status_text(status)
         };
@@ -350,7 +350,7 @@ impl Prefs {
     fn vinyl_set_up_for(&mut self, preset: &vinyl::MixerPreset) {
         let devices: Vec<String> = input_devices().into_iter().map(|d| d.name).collect();
         let Some(device) = vinyl::preset_device(preset, &devices).map(str::to_string) else {
-            self.vinyl_note = format!("Connect the {} first.", preset.name);
+            self.vinyl_note = tr!("Connect the {} first.", preset.name);
             self.refresh();
             return;
         };

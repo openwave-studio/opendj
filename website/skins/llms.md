@@ -372,8 +372,32 @@ controls = "band.mic.show"
   (switch), `deck.pads`, `deck.transport` or `deck.tempo` (choice). A
   choice's `choices` must be values that setting takes.
 
-There are no other keys: no pixel sizes, positions, new controls or code.
-Don't promise a look the keys above can't give.
+- `[deck.canvas]` (2-Deck only): places the deck's own parts freely on a
+  background, in design units that scale to each deck keeping their shape.
+  `size = [w, h]` (required), `background = "canvas/deck.svg"` (an SVG in
+  the skin; colours can be `var(--token)` as in frames), `mirror`
+  (default true: the right-hand deck is flipped). Then one
+  `[[deck.canvas.place]]` per part with `part`, `at = [x, y]` (top-left)
+  and `size = [w, h]`. Parts: `jog`, `play`, `cue`, `sync`, `tempo`,
+  `pads`, `loop`, `bpm`, `key`, `time`, each at most once. The header and
+  overview stay above the canvas. A part not placed is left off the deck,
+  so place every part a DJ needs. Draw the left deck (mixer on the right);
+  the right-hand deck flips the background too, so keep words out of it.
+  Keep Play, CUE and SYNC big enough to hit (about 32 px or more).
+
+```toml
+[deck.canvas]
+size = [800, 200]
+background = "canvas/deck.svg"
+
+[[deck.canvas.place]]
+part = "jog"
+at = [438, 4]
+size = [180, 150]
+```
+
+There are no other keys: no new controls or code. Don't promise a look
+the keys above can't give.
 
 ## Checking and installing
 

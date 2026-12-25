@@ -2,7 +2,7 @@
 //! rows, and refreshing the shown page.
 
 use super::*;
-use opendj_i18n::tr;
+use opendj_i18n::{tr, tr_str};
 
 impl Prefs {
     /// A page was opened or the search changed.
@@ -62,8 +62,18 @@ impl Prefs {
                 })
                 .filter(|item| item.kind != NOTE && item.kind != HEADING && !item.title.is_empty())
                 .filter(|item| {
-                    let text =
-                        format!("{} {} {}", item.title, item.detail, item.page_name).to_lowercase();
+                    // In another language, the English name of a setting
+                    // (as a guide or a video says it) finds it too.
+                    let english = |shown: &str| opendj_i18n::english(shown).unwrap_or_default();
+                    let text = format!(
+                        "{} {} {} {} {}",
+                        item.title,
+                        item.detail,
+                        item.page_name,
+                        english(&item.title),
+                        english(&item.detail)
+                    )
+                    .to_lowercase();
                     words.iter().all(|w| text.contains(w))
                 })
                 .collect()
@@ -134,7 +144,7 @@ impl Prefs {
                     NOTE,
                     "",
                     if heard.is_empty() {
-                        "Press a button or move a knob to check it's working."
+                        tr_str!("Press a button or move a knob to check it's working.")
                     } else {
                         heard
                     },
@@ -734,7 +744,10 @@ impl Prefs {
                             )
                         },
                         PrefItem {
-                            choices: strings(&[tr!("Center"), tr!("Left")]),
+                            choices: strings(&[
+                                opendj_i18n::tr_in!("needle", "Center"),
+                                tr!("Left"),
+                            ]),
                             chosen: wl::needle_left() as i32,
                             ..item(
                                 wl::NEEDLE_KEY,

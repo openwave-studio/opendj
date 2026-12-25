@@ -28,7 +28,7 @@
 
 ## 3. Adding to the Session
 
-- [ ] 3.1 Dragging instruments, presets and effects onto a track, slot or new track
+- [x] 3.1 Dragging instruments, presets and effects onto a track, slot or new track (the empty space after the last track; an instrument on an audio track gets a MIDI track beside it)
 - [ ] 3.2 A library track dropped on a slot: one warped clip from the first downbeat
 - [ ] 3.3 A deck's active loop or next 8 bars dragged onto a slot
 - [ ] 3.4 The clip loop editor: bracket, 1 to 32 bars or whole, nudge by bars, loop on or off

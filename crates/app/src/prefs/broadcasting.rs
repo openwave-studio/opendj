@@ -104,7 +104,7 @@ pub(super) fn now_playing_items() -> Vec<PrefItem> {
     items.push(folder_list(
         np::FOLDER,
         tr_str!("Files folder"),
-        "Where now-playing.txt and now-playing.json are kept, for a Text source in OBS.",
+        tr_str!("Where now-playing.txt and now-playing.json are kept, for a Text source in OBS."),
         &[np::folder()],
         true,
         false,
@@ -226,9 +226,9 @@ pub(super) fn lastfm_items() -> Vec<PrefItem> {
     let detail = if !status.is_empty() {
         status
     } else if signed_in {
-        format!("Signed in as {user}")
+        tr!("Signed in as {}", user)
     } else {
-        "Opens Last.fm in the browser to allow openDJ.".to_string()
+        tr!("Opens Last.fm in the browser to allow openDJ.")
     };
     items.push(PrefItem {
         action: if fm::signing_in() {
@@ -287,7 +287,7 @@ impl Prefs {
                 &if set_up {
                     format!("{}. Streams when you go on air.", s.summary())
                 } else {
-                    "Not set up yet: fill in its server.".to_string()
+                    tr!("Not set up yet: fill in its server.")
                 },
                 s.enabled,
             ));
@@ -327,7 +327,7 @@ impl Prefs {
             items.push(text(
                 "host",
                 tr_str!("Address"),
-                "The server's host name or IP address, such as radio.example.org.",
+                tr_str!("The server's host name or IP address, such as radio.example.org."),
                 &s.host,
             ));
             items.push(text("port", tr_str!("Port"), "", &s.port.to_string()));
@@ -335,7 +335,7 @@ impl Prefs {
                 items.push(text(
                     "mount",
                     tr_str!("Mount point"),
-                    "Where listeners find the stream, such as /live.",
+                    tr_str!("Where listeners find the stream, such as /live."),
                     &s.mount,
                 ));
                 items.push(text(
@@ -408,7 +408,7 @@ impl Prefs {
             items.push(text(
                 "stream_name",
                 tr_str!("Stream name"),
-                "Shown to listeners; the station's name when empty.",
+                tr_str!("Shown to listeners; the station's name when empty."),
                 &s.stream_name,
             ));
             items.push(text("genre", tr_str!("Genre"), "", &s.genre));
@@ -432,7 +432,7 @@ impl Prefs {
                     BUTTON,
                     &tr!("Test the connection"),
                     self.station_notes.get(&s.id).map_or(
-                        "Connects with these settings and hangs up, without going on air.",
+                        tr_str!("Connects with these settings and hangs up, without going on air."),
                         |n| n.as_str(),
                     ),
                 )
@@ -559,7 +559,7 @@ impl Prefs {
                 b.test(i, move |result| {
                     let note = match result {
                         Ok(()) => {
-                            "Connected: the server took the stream. Ready to go on air.".to_string()
+                            tr!("Connected: the server took the stream. Ready to go on air.")
                         }
                         Err(e) => e,
                     };

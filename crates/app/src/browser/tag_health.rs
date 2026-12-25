@@ -549,7 +549,7 @@ impl Browser {
             .map(|(name, into)| (into, HashSet::from([name])))
             .collect();
         let s = self.merge_names(set, merges, "genre fix");
-        self.health_status = format!("Fixed {}. {s}", names_word(n));
+        self.health_status = tr!("Fixed {}. {}", names_word(n), s);
         self.refresh_health_ui();
     }
 
@@ -629,7 +629,7 @@ impl Browser {
                             old: old.join(", "),
                             new: new.join(", "),
                         },
-                        "From its genre".to_string(),
+                        tr!("From its genre"),
                     ));
                 }
             }

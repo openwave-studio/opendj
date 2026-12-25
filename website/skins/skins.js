@@ -51,20 +51,32 @@
   const FACE_NAMES = { knob: "Knob", "fader-cap": "Fader cap", "crossfader-cap": "Crossfader cap", "jog-center": "Jog centre", "jog-ring": "Jog ring" };
   const BUTTON_NAMES = { button: "Button", pill: "Pill", pad: "Pad", play: "Play", cue: "CUE", sync: "SYNC", tab: "Tab" };
   const BUTTON_LABELS = { button: "IN", pill: "SYNC", pad: "1", play: "▶", cue: "CUE", sync: "SYNC", tab: "Hot cues" };
+  const PART_NAMES = { jog: "Jog", play: "▶", cue: "CUE", sync: "SYNC", tempo: "Tempo", pads: "Pads", loop: "Loop", bpm: "BPM", key: "Key", time: "Time" };
+  // A layout's deck canvas (add-skin-shapes 4): its background in the
+  // scheme's colours with a labelled box where each part goes.
+  const canvasPicture = (l, colors) => {
+    const c = l.canvas;
+    const k = 360 / c.size[0];
+    const bg = c.background ? `<img alt="" src="${shapeUrl(c.background, colors)}" style="width:100%;height:100%">` : "";
+    const parts = c.parts.map((p) => `<span class="sk-part" style="${esc(`left:${p.at[0] * k}px;top:${p.at[1] * k}px;width:${p.size[0] * k}px;height:${p.size[1] * k}px`)}">${esc(PART_NAMES[p.part] || p.part)}</span>`).join("");
+    return `<figure><div class="sk-canvas" style="${esc(`width:360px;height:${c.size[1] * k}px`)}">${bg}${parts}</div><figcaption>${esc(l.name)}${c.mirror ? ' <span class="muted">· flipped on the right-hand deck</span>' : ""}</figcaption></figure>`;
+  };
   const shapesBox = (a, colors) => {
     const sp = a?.shape_pictures;
-    if (!sp) return "";
-    const faces = Object.entries(sp.faces || {});
-    const frames = Object.entries(sp.frames || {});
-    const buttons = Object.entries(sp.buttons || {}).filter(([n]) => !/-(hover|on|pressed)$/.test(n));
-    if (!faces.length && !frames.length && !buttons.length) return "";
+    const canvases = (a?.layouts || []).filter((l) => l.canvas);
+    if (!sp && !canvases.length) return "";
+    const faces = Object.entries(sp?.faces || {});
+    const frames = Object.entries(sp?.frames || {});
+    const buttons = Object.entries(sp?.buttons || {}).filter(([n]) => !/-(hover|on|pressed)$/.test(n));
+    if (!faces.length && !frames.length && !buttons.length && !canvases.length) return "";
     const face = ([n, p]) => `<figure title="${esc(n)}"><img alt="" src="${shapeUrl(p, colors)}"><figcaption>${esc(FACE_NAMES[n] || n)}</figcaption></figure>`;
     const frame = ([n, p]) => `<figure>${sliced(p, colors, 132, 72)}<figcaption>${esc(FRAME_NAMES[n] || n)}</figcaption></figure>`;
     const states = (n) => ["", "-hover", "-on", "-pressed"].filter((st) => st === "" || sp.buttons[n + st]);
     const button = ([n]) => `<figure><div class="sk-states">${states(n).map((st) => `<span title="${esc(st ? st.slice(1) : "plain")}">${sliced(sp.buttons[n + st], colors, 56, 24, `<b style="color:${esc(st === "-on" && n !== "tab" ? onText(colors) : colors?.text || "#fff")}">${esc(BUTTON_LABELS[n] || n)}</b>`)}</span>`).join("")}</div><figcaption>${esc(BUTTON_NAMES[n] || n)}${states(n).length > 1 ? ` <span class="muted">${esc(states(n).map((x) => x.slice(1) || "plain").join(", "))}</span>` : ""}</figcaption></figure>`;
     return `${faces.length ? `<h5>Control faces</h5><div class="sk-icons">${faces.map(face).join("")}</div>` : ""}
       ${frames.length ? `<h5>Frames</h5><div class="sk-frames">${frames.map(frame).join("")}</div>` : ""}
-      ${buttons.length ? `<h5>Button faces</h5><div class="sk-buttons">${buttons.map(button).join("")}</div>` : ""}`;
+      ${buttons.length ? `<h5>Button faces</h5><div class="sk-buttons">${buttons.map(button).join("")}</div>` : ""}
+      ${canvases.length ? `<h5>Deck canvas</h5><div class="sk-frames">${canvases.map((l) => canvasPicture(l, colors)).join("")}</div>` : ""}`;
   };
   const page = document.body.dataset.page;
   const date = (iso) => (iso ? new Date(iso).toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" }) : "");
@@ -188,7 +200,7 @@
         <div class="sk-box"><h4>Base colors <span class="muted small" id="pal-name">${esc(first.name || "")}</span></h4><div class="pal" id="pal"></div></div>
         ${pics.length ? `<div class="sk-box"><h4>Icons <span class="muted small">${a.icons.length > pics.length ? `${pics.length} of ${a.icons.length}` : a.icons.length}</span></h4><div class="sk-icons">${pics.map(([n, svg]) => `<figure title="${esc(n)}"><img alt="" src="data:image/svg+xml,${esc(encodeURIComponent(svg))}"><figcaption>${esc(n)}</figcaption></figure>`).join("")}</div></div>` : ""}
         <div class="sk-box" id="shapes-box"${shapesBox(a, latest.schemes?.[0]?.shape_colors) ? "" : " hidden"}><h4>Shapes <span class="muted small" id="shapes-name"></span></h4><div id="shapes" class="sk-shapes"></div></div>
-        ${a?.layouts?.length ? `<div class="sk-box"><h4>Layouts</h4><ul class="sk-layouts">${a.layouts.map((l) => `<li><b>${esc(l.name)}</b> <span class="muted small">from ${esc(BASE_LAYOUTS[l.base] || l.base)}${l.options.length ? ` · options: ${esc(l.options.join(", "))}` : ""}</span></li>`).join("")}</ul></div>` : ""}
+        ${a?.layouts?.length ? `<div class="sk-box"><h4>Layouts</h4><ul class="sk-layouts">${a.layouts.map((l) => `<li><b>${esc(l.name)}</b> <span class="muted small">from ${esc(BASE_LAYOUTS[l.base] || l.base)}${l.canvas ? " · deck canvas" : ""}${l.options.length ? ` · options: ${esc(l.options.join(", "))}` : ""}</span></li>`).join("")}</ul></div>` : ""}
         <div class="sk-box"><h4>Checks</h4><ul class="checks">${checks.join("")}</ul></div>
         ${s.description ? `<div class="sk-box"><h4>About</h4><p>${esc(s.description)}</p></div>` : ""}
       </div>

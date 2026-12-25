@@ -381,10 +381,12 @@ impl Browser {
         ui.set_lookup_off(!lrclib::enabled());
         if !lrclib::enabled() {
             ui.set_find_note(
-                "Finding lyrics online is off. Turning it on sends the track's title, artist, \
+                tr!(
+                    "Finding lyrics online is off. Turning it on sends the track's title, artist, \
                  album and length to LRCLIB (lrclib.net) when you press Find. It's also in \
                  Settings › Library › Health."
-                    .into(),
+                )
+                .into(),
             );
             return;
         }
@@ -427,8 +429,9 @@ impl Browser {
                 self.lyrics.found = found;
             }
             Err(Miss::None) => ui.set_find_note("LRCLIB has no lyrics for this track.".into()),
-            Err(Miss::Offline) => ui
-                .set_find_note("Couldn't reach LRCLIB. Check the connection and try again.".into()),
+            Err(Miss::Offline) => ui.set_find_note(
+                tr!("Couldn't reach LRCLIB. Check the connection and try again.").into(),
+            ),
         }
     }
 
@@ -462,7 +465,7 @@ impl Browser {
             return;
         };
         if f.instrumental || f.text().trim().is_empty() {
-            ui.set_find_note("That one is marked instrumental: no words to save.".into());
+            ui.set_find_note(tr!("That one is marked instrumental: no words to save.").into());
             return;
         }
         match lyrics::save(&path, store().as_deref(), f.text()) {
@@ -473,7 +476,7 @@ impl Browser {
                 self.lyrics.shown = None;
                 self.poll_lyrics(&app, LYRICS_TAB);
             }
-            Err(e) => ui.set_find_note(format!("Couldn't save the lyrics: {e}").into()),
+            Err(e) => ui.set_find_note(tr!("Couldn't save the lyrics: {}", e).into()),
         }
     }
 

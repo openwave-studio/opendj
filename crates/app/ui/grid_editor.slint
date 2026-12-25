@@ -305,7 +305,7 @@ component BpmCell inherits Rectangle {
             reject
         }
     }
-    TipWatch { hovered: ta.has-hover && !input.has-focus; pressed: ta.pressed; title: "Edit BPM"; }
+    TipWatch { hovered: ta.has-hover && !input.has-focus; pressed: ta.pressed; title: @tr("Edit BPM"); }
 }
 
 // The metronome that checks the grid by ear (Prep): on or off, every beat
@@ -322,30 +322,30 @@ component ClickGroup inherits VerticalLayout {
     min-width: 150px;
     preferred-width: 0px;
     opacity: loaded ? 1 : 0.45;
-    GroupHead { title: "Metronome"; }
+    GroupHead { title: @tr("Metronome"); }
     HLine { }
     HorizontalLayout {
         vertical-stretch: 1;
         GridCell {
             lit: on;
-            tip: on ? "Metronome off" : "Metronome on";
+            tip: on ? @tr("Metronome off") : @tr("Metronome on");
             tip-key: "M";
             clicked => { Controls.set-value(on-index, on ? 0 : 1); }
-            CellText { text: on ? "On" : "Off"; color: on ? Theme.lilac-text : Theme.text; }
+            CellText { text: on ? @tr("metronome" => "On") : @tr("metronome" => "Off"); color: on ? Theme.lilac-text : Theme.text; }
         }
         VLine { }
         GridCell {
             lit: !bars;
-            tip: "Every beat";
+            tip: @tr("Every beat");
             clicked => { Controls.set-value(bars-index, 0); }
-            CellText { text: "Beats"; color: !bars ? Theme.lilac-text : Theme.text; }
+            CellText { text: @tr("Beats"); color: !bars ? Theme.lilac-text : Theme.text; }
         }
         VLine { }
         GridCell {
             lit: bars;
-            tip: "Bar 1 only";
+            tip: @tr("Bar 1 only");
             clicked => { Controls.set-value(bars-index, 1); }
-            CellText { text: "Bar 1"; color: bars ? Theme.lilac-text : Theme.text; }
+            CellText { text: @tr("Bar 1"); color: bars ? Theme.lilac-text : Theme.text; }
         }
     }
     HLine { }
@@ -358,7 +358,7 @@ component ClickGroup inherits VerticalLayout {
             padding-right: 6px;
             spacing: 6px;
             Text {
-                text: "Level";
+                text: @tr("Level");
                 color: Theme.text-dim;
                 font-size: 11px;
                 vertical-alignment: center;
@@ -491,7 +491,7 @@ export component GridEditorSide inherits HorizontalLayout {
         HLine { }
         HorizontalLayout {
             vertical-stretch: 1;
-            GridCell { group: group; key: "beats_section_add"; enabled: live; tip: @tr("Add tempo anchor"); CellText { text: @tr("Add"); } AnchorIcon { y: round((parent.height - self.height) / 1px / 2) * 1px; } }
+            GridCell { group: group; key: "beats_section_add"; enabled: live; tip: @tr("Add tempo anchor"); CellText { text: @tr("grid" => "Add"); } AnchorIcon { y: round((parent.height - self.height) / 1px / 2) * 1px; } }
             VLine { }
             GridCell { group: group; key: "beats_section_remove"; enabled: live && info.grid-sections > 1; tip: @tr("Remove anchor"); AnchorIcon { remove: true; opacity: info.grid-sections > 1 ? 1 : 0.4; y: round((parent.height - self.height) / 1px / 2) * 1px; } }
         }
@@ -517,7 +517,7 @@ export component GridEditorSide inherits HorizontalLayout {
             vertical-stretch: 1;
             GridCell { group: group; key: "beats_translate_curpos"; enabled: live; tip: @tr("Beat at play line"); CellText { text: @tr("Set"); } GridOneIcon { y: round((parent.height - self.height) / 1px / 2) * 1px; } }
             VLine { }
-            GridCell { group: group; key: "beats_clear"; enabled: live; tip: @tr("No grid, for beatless tracks"); CellText { text: @tr("Clear"); } }
+            GridCell { group: group; key: "beats_clear"; enabled: live; tip: @tr("No grid, for beatless tracks"); CellText { text: @tr("grid" => "Clear"); } }
         }
         HLine { }
         HorizontalLayout {

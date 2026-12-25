@@ -540,6 +540,10 @@ pub fn refresh(app: &AppWindow) {
         }
         None => crate::layout_bands::set_default(app),
     }
+    crate::skin_frames::set_canvas(
+        app,
+        showing.as_ref().and_then(|(_, l)| l.deck.canvas.as_ref()),
+    );
     crate::layout_bands::set_style(
         app,
         showing.as_ref().map(|(_, l)| &l.deck),

@@ -223,24 +223,18 @@ fn issue_text(i: &ListIssue) -> (String, &'static str) {
     let n = i.count;
     match i.kind {
         ListIssueKind::Removed => (
-            format!(
-                "{} for tracks taken out of your library",
-                if n == 1 {
-                    "1 entry".into()
-                } else {
-                    format!("{n} entries")
-                }
+            opendj_i18n::trn!(
+                "1 entry for tracks taken out of your library",
+                "{0} entries for tracks taken out of your library",
+                n
             ),
             tr_str!("Take out"),
         ),
         ListIssueKind::Twice => (
-            format!(
-                "{} listed more than once",
-                if n == 1 {
-                    "1 track".into()
-                } else {
-                    format!("{n} tracks")
-                }
+            opendj_i18n::trn!(
+                "1 track listed more than once",
+                "{0} tracks listed more than once",
+                n
             ),
             tr_str!("Keep the first"),
         ),

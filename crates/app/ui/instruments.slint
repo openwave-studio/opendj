@@ -1440,7 +1440,7 @@ export component JamColumn inherits Rectangle {
                 width: 128px;
                 spacing: 0px;
                 alignment: start;
-                JamHeading { text: "COLLECTIONS"; }
+                JamHeading { text: @tr("COLLECTIONS"); }
                 JamCategory {
                     category: 0;
                     label: @tr("Favorites");
@@ -1477,7 +1477,7 @@ export component JamColumn inherits Rectangle {
                     show-count: false;
                     clicked => { column-keys.focus(); InstrumentsUi.set-category(1); }
                 }
-                JamHeading { text: "LIBRARY"; }
+                JamHeading { text: @tr("LIBRARY"); }
                 JamCategory {
                     category: 2;
                     label: @tr("All");

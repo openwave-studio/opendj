@@ -36,7 +36,7 @@ traducidas se muestran en inglés. Si quieres ayudar, lee
 - **Mezclar:** [Pads](guide/pads.md), [Loops](guide/looping.md),
   [Efectos](guide/fx.md), [Stems](guide/stems.md) y
   [Automix](guide/automix.md).
-- **Tocar en vivo sobre la mezcla:** [Jam en un deck](guide/decks.md#jam-on-a-deck)
+- **Tocar en vivo sobre la mezcla:** [Jam en un deck](guide/decks.md#jam-en-un-deck)
   y el [Groove Box](guide/groove-box.md).
 - **¿Tienes un DDJ-FLX4?** Mira su [página](guide/controllers/ddj-flx4.md).
 

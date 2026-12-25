@@ -183,7 +183,7 @@ const BUNDLED: [&[(&str, &[u8])]; 6] = [
     sample!("nocturne": "skin.toml", "schemes/daybreak.toml", "schemes/high-contrast.toml", "schemes/nocturne.toml"),
     sample!("mono": "skin.toml", "schemes/mono-contrast.toml", "schemes/mono-light.toml", "schemes/mono.toml"),
     sample!("ink": "skin.toml", "schemes/ink.toml"),
-    sample!("circuit": "skin.toml", "buttons/button-hover.svg", "buttons/button-on.svg", "buttons/button-pressed.svg", "buttons/button.svg", "buttons/pad-on.svg", "buttons/pad.svg", "buttons/tab-on.svg", "buttons/tab.svg", "frames/deck.svg", "frames/fx-slot.svg", "frames/mixer.svg", "fonts/OFL.txt", "fonts/ShareTechMono-Regular.ttf", "icons/close.svg", "icons/deck-play.svg", "icons/eject.svg", "icons/folder.svg", "icons/headphones.svg", "icons/next.svg", "icons/pause.svg", "icons/play.svg", "icons/plus.svg", "icons/power.svg", "icons/previous.svg", "icons/search.svg", "icons/settings.svg", "icons/star-filled.svg", "icons/star.svg", "knobs/face.svg", "layouts/stage.toml", "schemes/circuit-light.toml", "schemes/circuit.toml"),
+    sample!("circuit": "skin.toml", "canvas/deck.svg", "buttons/button-hover.svg", "buttons/button-on.svg", "buttons/button-pressed.svg", "buttons/button.svg", "buttons/pad-on.svg", "buttons/pad.svg", "buttons/tab-on.svg", "buttons/tab.svg", "frames/deck.svg", "frames/fx-slot.svg", "frames/mixer.svg", "fonts/OFL.txt", "fonts/ShareTechMono-Regular.ttf", "icons/close.svg", "icons/deck-play.svg", "icons/eject.svg", "icons/folder.svg", "icons/headphones.svg", "icons/next.svg", "icons/pause.svg", "icons/play.svg", "icons/plus.svg", "icons/power.svg", "icons/previous.svg", "icons/search.svg", "icons/settings.svg", "icons/star-filled.svg", "icons/star.svg", "knobs/face.svg", "layouts/console.toml", "layouts/stage.toml", "schemes/circuit-light.toml", "schemes/circuit.toml"),
 ];
 
 /// The sample skins that come with openDJ (add-skin-format 2.7). Their
@@ -275,8 +275,11 @@ fn read_layouts(files: &Files, app: &str, warnings: &mut Vec<String>) -> Vec<cra
             }
         };
         match crate::parse_layout(&file, &text) {
-            Ok((l, w)) => {
+            Ok((mut l, w)) => {
                 warnings.extend(w);
+                if let Some(c) = l.deck.canvas.as_mut() {
+                    crate::canvas::read_background(c, &file, &|p| files.bytes(p), warnings);
+                }
                 if out.iter().any(|o| o.name == l.name) {
                     warnings.push(format!(
                         "{file}: another layout is already named \"{}\"; skipped",

@@ -8,6 +8,7 @@
 //! Files the collection already has are not read again: the browser shows
 //! what the library knows about them.
 
+use opendj_i18n::tr_str;
 use std::collections::{HashSet, VecDeque};
 use std::path::{Path, PathBuf};
 use std::sync::mpsc::{channel, Receiver, Sender, TryRecvError};
@@ -349,7 +350,7 @@ pub fn file_manager() -> &'static str {
     if cfg!(target_os = "macos") {
         "Finder"
     } else if cfg!(windows) {
-        "File Explorer"
+        tr_str!("File Explorer")
     } else {
         "file manager"
     }

@@ -65,6 +65,11 @@ thread_local! {
     static ICON_MAP: RefCell<Option<Vec<u16>>> = const { RefCell::new(None) };
 }
 
+/// The colours set last (Theme tokens in `opendj_skin::NAMES` order).
+pub fn current_colors() -> Vec<slint::Color> {
+    CURRENT.with_borrow(Clone::clone)
+}
+
 /// The colours just set, for Inspect.
 pub fn set_current(colors: &[slint::Color]) {
     CURRENT.with_borrow_mut(|c| *c = colors.to_vec());
@@ -1190,9 +1195,11 @@ pub fn install_ui(app: &AppWindow) {
     }
     if safe() {
         ui.set_note(
-            "Started with the built-in look (Shift held or --default-skin). \
+            tr!(
+                "Started with the built-in look (Shift held or --default-skin). \
              Your skins and tweaks are back at the next start."
-                .into(),
+            )
+            .into(),
         );
     }
     let weak = app.as_weak();
@@ -1489,7 +1496,24 @@ fn assets_line(s: &opendj_skin::Skin) -> Option<String> {
         parts.push(format!("fonts ({})", fonts.join(", ")));
     }
     if !s.layouts.is_empty() {
-        let names: Vec<&str> = s.layouts.iter().map(|l| l.name.as_str()).collect();
+        // A layout with a deck canvas says so: "Console with a deck canvas of 10 parts".
+        let names: Vec<String> = s
+            .layouts
+            .iter()
+            .map(|l| match &l.deck.canvas {
+                Some(c) => format!(
+                    "{} with a deck canvas of {}{}",
+                    l.name,
+                    plural(c.places.len(), "part", "parts"),
+                    if c.art.is_some() {
+                        " on a background"
+                    } else {
+                        ""
+                    }
+                ),
+                None => l.name.clone(),
+            })
+            .collect();
         parts.push(format!(
             "{} ({})",
             plural(s.layouts.len(), "layout", "layouts"),
@@ -1582,6 +1606,10 @@ mod tests {
         assert!(line.contains("3 frames (deck, fx-slot, mixer)"), "{line}");
         assert!(
             line.contains("3 button faces (button +hover +on +pressed, pad +on, tab +on)"),
+            "{line}"
+        );
+        assert!(
+            line.contains("Circuit Console with a deck canvas of 10 parts on a background"),
             "{line}"
         );
     }

@@ -218,6 +218,15 @@ as a mouse. Top to bottom:
 When the Session panel is short, the input folds away first, then the
 sends; the fader never gets smaller.
 
+### Adding instruments and effects
+
+Drag an instrument, a preset or an effect from the Jam list onto a track,
+anywhere on its column. An instrument takes the place of the one the track
+had, and a track still called MIDI takes the instrument's name. Dropped on
+the empty space after the last track, it gets a new track of its own.
+Audio tracks play recordings, so an instrument dropped on one gets a new
+MIDI track beside it instead. openDJ Studio's browser works the same way.
+
 ### Editing an audio clip
 
 Double-click an audio clip (or right-click it and choose **Edit Sample**)
