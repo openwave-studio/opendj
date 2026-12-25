@@ -155,13 +155,14 @@ pub fn refine_with_beats(
     let (mut beats, mut downbeats) = detect(audio)?;
     let raw = (beats.clone(), downbeats.clone());
     beatphase::check(audio, Some(&analysis.grid), &mut beats, &mut downbeats);
+    let start = beatphase::pickup(audio, Some(&analysis.grid), &mut beats, &mut downbeats);
     analysis.beats = beats;
     analysis.downbeats = downbeats.clone();
     analysis.neural_beats = true;
     let hint = hint.into();
     let measured = measure(Some(audio), &analysis.waveform, &analysis.beats, &downbeats);
     let meter = measured.meter;
-    fit(analysis, audio.duration(), hint.clone(), measured)?;
+    fit(analysis, audio.duration(), hint.clone(), measured, start)?;
     if analysis.grid_unsure && barphase::settle(audio, &analysis.grid, &mut downbeats) {
         let measured = Measured {
             downbeats: downbeats.clone(),
@@ -169,7 +170,13 @@ pub fn refine_with_beats(
             meter,
             phase_time: None,
         };
-        fit(analysis, audio.duration(), hint, measured)?;
+        fit(
+            analysis,
+            audio.duration(),
+            hint,
+            measured,
+            analysis.grid.start(),
+        )?;
     }
     Ok(raw)
 }
@@ -198,7 +205,8 @@ pub fn refit(
         meter,
         phase_time,
     };
-    fit(analysis, duration, hint.into(), measured)
+    let start = analysis.grid.start();
+    fit(analysis, duration, hint.into(), measured, start)
 }
 
 /// What fitting a grid needs to know about the meter and bar phase.
@@ -492,6 +500,7 @@ fn fit(
     duration: f64,
     hint: TempoHint,
     measured: Measured,
+    start: Option<f64>,
 ) -> Result<(), String> {
     if analysis.beats.is_empty() {
         return Err("no beats kept to fit a grid from".into());
@@ -517,6 +526,13 @@ fn fit(
             BeatGrid::constant(bpm, fitted.grid.markers()[0].seconds)
         }
         _ => fitted.grid,
+    };
+    let grid = match start {
+        Some(start) => {
+            let at = grid.seconds_at(grid.beat_at(start).round());
+            grid.starting_at(at)
+        }
+        None => grid,
     };
     let grid = grid.with_beats_per_bar(meter);
     let downbeats = align_downbeats(&grid, &measured.raw_downbeats);

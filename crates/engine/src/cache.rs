@@ -747,6 +747,9 @@ fn decode_native(data: &[u8]) -> Option<Analysis> {
     if meter >= 1.0 {
         grid = grid.with_beats_per_bar(meter);
     }
+    if !grid.is_empty() && first_beat > grid.first_beat() + 1e-6 {
+        grid = grid.starting_at(first_beat);
+    }
     Some(Analysis {
         waveform,
         key,
@@ -926,6 +929,15 @@ mod tests {
         assert_eq!(b.loudness, a.loudness);
         assert_eq!(b.waveform.levels, a.waveform.levels);
         assert_eq!(b.grid, a.grid);
+        // A grid that starts after a pickup keeps its first beat.
+        let picked = BeatGrid::constant(124.0, 0.75).starting_at(0.75);
+        a.grid = picked.clone();
+        a.first_beat = picked.first_beat();
+        let with_pickup = decode(&encode(&a, false)).unwrap();
+        assert_eq!(with_pickup.grid, picked);
+        assert_eq!(with_pickup.first_beat, picked.first_beat());
+        a.grid = b.grid.clone();
+        a.first_beat = b.first_beat;
         // A seven-beat meter survives the cache, and old flags without one
         // read as the default four beats a bar.
         a.grid = a.grid.clone().with_beats_per_bar(7.0);

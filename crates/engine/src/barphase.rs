@@ -115,7 +115,10 @@ fn changes(audio: &Audio, grid: &BeatGrid, span: usize) -> Vec<(i64, f64)> {
     if frames == 0 {
         return Vec::new();
     }
-    let first = grid.beat_at(0.0).ceil() as i64;
+    let first = grid.start().map_or_else(
+        || grid.beat_at(0.0).ceil(),
+        |start| grid.beat_at(start).ceil(),
+    ) as i64;
     let last = grid.beat_at(frames as f64 / RATE).floor() as i64;
     // Each beat's levels, as logs of mean squares: the low and high bands
     // as the beat starts (the kick and the hats or snare on it), the whole

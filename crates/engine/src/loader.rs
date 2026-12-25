@@ -9,7 +9,9 @@ use std::sync::mpsc::{Receiver, RecvTimeoutError};
 use std::sync::{Arc, Mutex, OnceLock};
 use std::time::{Duration, Instant};
 
-use crate::analysis::{analyse, detect_key, Analyser, Analysis, TempoHint};
+use crate::analysis::{
+    analyse, detect_key, start_after_quiet_pickup, Analyser, Analysis, TempoHint,
+};
 use crate::beats::BeatGrid;
 use crate::beats::GridEdit;
 use crate::beatthis;
@@ -929,7 +931,8 @@ fn load(shared: &Arc<Shared>, deck: usize, generation: u64, base: &Track) -> Res
                 c
             }
             (None, Some(a)) => {
-                let analysis = a.finish(analysis_hint(base));
+                let mut analysis = a.finish(analysis_hint(base));
+                start_after_quiet_pickup(&audio, &mut analysis);
                 if let Some(path) = path {
                     cache::store(path, &analysis);
                 }

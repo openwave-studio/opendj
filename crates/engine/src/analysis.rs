@@ -22,6 +22,7 @@ use std::sync::Arc;
 use rustfft::num_complex::Complex32;
 use rustfft::{Fft, FftPlanner};
 
+use crate::beatphase;
 use crate::beats::BeatGrid;
 use crate::drone;
 use crate::dsp::Isolator;
@@ -233,7 +234,24 @@ pub fn analyse(audio: &Audio, hint: impl Into<TempoHint>) -> Analysis {
     for chunk in audio.decoded_chunks() {
         a.feed(chunk);
     }
-    a.finish(hint)
+    let mut analysis = a.finish(hint);
+    start_after_quiet_pickup(audio, &mut analysis);
+    analysis
+}
+
+/// Moves a standard grid's start past a quiet lead-in when its first beat
+/// sits in it and the grid's phase already matches the music.
+pub(crate) fn start_after_quiet_pickup(audio: &Audio, analysis: &mut Analysis) {
+    let Some(start) = beatphase::standard_pickup(audio, &analysis.grid) else {
+        return;
+    };
+    let bpm = analysis.grid.bpm_at(start);
+    let meter = analysis.grid.beats_per_bar();
+    analysis.grid = BeatGrid::constant(bpm, start)
+        .with_beats_per_bar(meter)
+        .starting_at(start);
+    analysis.bpm = bpm;
+    analysis.first_beat = start;
 }
 
 /// The key of decoded `audio` by `detector`, for a track whose other
@@ -948,7 +966,8 @@ mod tests {
         for piece in frames[1000..].chunks(777) {
             a.feed(piece);
         }
-        let pieces = a.finish(None);
+        let mut pieces = a.finish(None);
+        start_after_quiet_pickup(&audio, &mut pieces);
         assert_eq!(pieces.bpm, whole.bpm);
         assert_eq!(pieces.first_beat, whole.first_beat);
         assert_eq!(pieces.waveform.levels, whole.waveform.levels);

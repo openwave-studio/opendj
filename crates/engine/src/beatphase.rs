@@ -12,7 +12,9 @@
 //! smaller margin is enough.
 //!
 //! This is the usual low-band onset measure from music information
-//! retrieval; the margins were set on openDJ's beat bench.
+//! retrieval; the margins were set on openDJ's beat bench. A track that
+//! opens with a quiet pickup first has its leading beats dropped and the
+//! beat phase taken from the first musical onset (see [`pickup`]).
 
 use crate::beats::BeatGrid;
 use crate::track::Audio;
@@ -26,6 +28,20 @@ const LOW_HZ: f32 = 100.0;
 const HIGH_HZ: f32 = 1500.0;
 /// How far (seconds) either side of a beat a rise counts as on it.
 const NEAR: f64 = 0.025;
+/// Share of the track's strongest rise a first onset needs before it counts
+/// as the music starting rather than the pickup.
+const ONSET_SHARE: f32 = 0.15;
+/// A pickup is leading beats this many periods or more before the first
+/// onset, and at most this many periods long.
+const PICKUP_MIN: f64 = 0.25;
+const PICKUP_MAX: f64 = 2.0;
+/// How far (as a fraction of a beat) beats may sit from an onset and still
+/// count as on it, and how close the raw beat and onset phases must be to
+/// leave them alone.
+const PHASE_NEAR: f64 = 0.1;
+const PHASE_CHANGE: f64 = 0.15;
+/// Periods of music after the first onset whose onsets pick its phase.
+const PICKUP_PHASE: f64 = 8.0;
 /// How long (frames) after a rise the low band must have fallen below
 /// `DECAY_SHARE` of its peak: a kick decays quickly, a bass note under it
 /// stays up.
@@ -60,6 +76,18 @@ pub struct Params {
     pub high_hz: f32,
     /// See `NEAR`.
     pub near: f64,
+    /// See `ONSET_SHARE`.
+    pub onset_share: f32,
+    /// See `PICKUP_MIN`.
+    pub pickup_min: f64,
+    /// See `PICKUP_MAX`.
+    pub pickup_max: f64,
+    /// See `PHASE_NEAR`.
+    pub phase_near: f64,
+    /// See `PHASE_CHANGE`.
+    pub phase_change: f64,
+    /// See `PICKUP_PHASE`.
+    pub pickup_phase: f64,
     /// See `DECAY`.
     pub decay: usize,
     /// See `DECAY_SHARE`.
@@ -85,6 +113,12 @@ impl Default for Params {
             low_hz: LOW_HZ,
             high_hz: HIGH_HZ,
             near: NEAR,
+            onset_share: ONSET_SHARE,
+            pickup_min: PICKUP_MIN,
+            pickup_max: PICKUP_MAX,
+            phase_near: PHASE_NEAR,
+            phase_change: PHASE_CHANGE,
+            pickup_phase: PICKUP_PHASE,
             decay: DECAY,
             decay_share: DECAY_SHARE,
             off_ratio: OFF_RATIO,
@@ -199,6 +233,191 @@ pub fn diagnose_with(
         bass_only,
         moved,
     }
+}
+
+/// Drops leading beats that sit in a quiet pickup and moves the rest onto
+/// the first musical onset's beat phase. Returns where the grid now starts,
+/// or None when the track does not open with a pickup.
+pub fn pickup(
+    audio: &Audio,
+    standard: Option<&BeatGrid>,
+    beats: &mut Vec<f64>,
+    downbeats: &mut Vec<f64>,
+) -> Option<f64> {
+    pickup_with(audio, standard, beats, downbeats, &Params::default())
+}
+
+/// [`pickup`] with custom knobs.
+pub fn pickup_with(
+    audio: &Audio,
+    standard: Option<&BeatGrid>,
+    beats: &mut Vec<f64>,
+    downbeats: &mut Vec<f64>,
+    params: &Params,
+) -> Option<f64> {
+    let period = period(beats)?;
+    let first = *beats.first()?;
+    let rise = full_rise(audio, params);
+    let peak = rise.iter().copied().fold(0f32, f32::max);
+    if peak <= 0.0 {
+        return None;
+    }
+    let onset_at = rise.iter().position(|&r| r >= params.onset_share * peak)?;
+    let rate = params.rate.max(1.0);
+    let onset = onset_at as f64 / rate;
+    // The standard detector already starting on the music means the track
+    // is not opening with a pickup beat.
+    if standard.is_some_and(|g| (g.first_beat() - onset).abs() <= period / 2.0) {
+        return None;
+    }
+    // Its grid already has a beat on the onset: its beat phase is the
+    // music's, so the earlier beats are a quiet intro, not a pickup.
+    if standard.is_some_and(|g| {
+        let beat = g.beat_at(onset);
+        (beat - beat.round()).abs() <= params.phase_near
+    }) {
+        return None;
+    }
+    let gap = onset - first;
+    if gap <= params.pickup_min * period || gap > params.pickup_max * period {
+        return None;
+    }
+    let end = (onset + params.pickup_phase * period).min(rise.len() as f64 / rate);
+    let local = best_phase(&rise, period, onset, end, params)?;
+    let on_grid = beats
+        .iter()
+        .copied()
+        .filter(|&b| b >= onset - params.phase_near * period)
+        .take(16);
+    let raw = raw_phase(on_grid, period)?;
+    let mut delta = (local - raw).rem_euclid(period);
+    if delta > period / 2.0 {
+        delta -= period;
+    }
+    let shifted = if delta.abs() > params.phase_change * period {
+        delta
+    } else {
+        0.0
+    };
+    let cutoff = onset - params.phase_near * period;
+    let start = beats.iter().map(|&b| b + shifted).find(|&t| t >= cutoff)?;
+    // The tracker has to place a beat on the first onset: a gap means its
+    // beat list skipped the music starting, and moving it would not help.
+    if (start - onset).abs() > period / 2.0 {
+        return None;
+    }
+    for t in beats.iter_mut().chain(downbeats.iter_mut()) {
+        *t += shifted;
+    }
+    beats.retain(|&t| t >= cutoff);
+    downbeats.retain(|&t| t >= cutoff);
+    if let Some(&downbeat) = downbeats.first() {
+        let off = ((downbeat - start) / period).round();
+        let shift = (-off).rem_euclid(4.0);
+        for t in downbeats.iter_mut() {
+            *t += shift * period;
+        }
+        downbeats.retain(|&t| t >= start - params.phase_near * period);
+    }
+    match downbeats.first_mut() {
+        Some(t) if (*t - start).abs() <= params.phase_near * period => *t = start,
+        _ => downbeats.insert(0, start),
+    }
+    if std::env::var_os("OPENDJ_BEATPHASE_DEBUG").is_some() {
+        eprintln!(
+            "beatphase: pickup onset {onset:.3} raw {raw:.3} local {local:.3} shift {shifted:.3} start {start:.3}"
+        );
+    }
+    Some(start)
+}
+
+/// Finds where a standard constant grid should start when its first beat
+/// sits in a quiet lead-in before the first musical beat. Returns the first
+/// grid beat at the onset when the grid's phase already matches the music,
+/// or None when the grid needs no trim or its phase is off.
+pub fn standard_pickup(audio: &Audio, grid: &BeatGrid) -> Option<f64> {
+    standard_pickup_with(audio, grid, &Params::default())
+}
+
+/// [`standard_pickup`] with custom knobs.
+pub fn standard_pickup_with(audio: &Audio, grid: &BeatGrid, params: &Params) -> Option<f64> {
+    if grid.is_empty() || grid.is_dynamic() || grid.start().is_some() {
+        return None;
+    }
+    let first = grid.first_beat();
+    let period = 60.0 / grid.bpm_at(first);
+    if !period.is_finite() || period <= 0.0 {
+        return None;
+    }
+    let rise = full_rise(audio, params);
+    let peak = rise.iter().copied().fold(0f32, f32::max);
+    if peak <= 0.0 {
+        return None;
+    }
+    let onset_at = rise.iter().position(|&r| r >= params.onset_share * peak)?;
+    let rate = params.rate.max(1.0);
+    let onset = onset_at as f64 / rate;
+    let gap = onset - first;
+    if gap <= params.pickup_min * period || gap > params.pickup_max * period {
+        return None;
+    }
+    // The first grid beat must itself be quiet, not an audible beat whose
+    // rise just missed the onset threshold.
+    let quiet = f64::from(params.onset_share) * f64::from(peak) * 0.5;
+    if rise_at(&rise, first, params) >= quiet {
+        return None;
+    }
+    let beat = grid.beat_at(onset);
+    if (beat - beat.round()).abs() > params.phase_near {
+        return None;
+    }
+    let raw = first.rem_euclid(period);
+    let end = (onset + params.pickup_phase * period).min(rise.len() as f64 / rate);
+    let local = best_phase(&rise, period, onset, end, params)?;
+    let mut delta = (local - raw).rem_euclid(period);
+    if delta > period / 2.0 {
+        delta -= period;
+    }
+    if delta.abs() > params.phase_change * period {
+        return None;
+    }
+    let start = grid.seconds_at(beat.round());
+    ((start - onset).abs() <= params.phase_near * period).then_some(start)
+}
+
+/// The phase a grid point best fits the rises from `from` to `to`.
+fn best_phase(rise: &[f32], period: f64, from: f64, to: f64, params: &Params) -> Option<f64> {
+    const STEPS: usize = 100;
+    let mut best = (-1.0f64, 0.0);
+    for k in 0..STEPS {
+        let phase = k as f64 / STEPS as f64 * period;
+        let mut sum = 0.0;
+        let mut t = phase + ((from - phase) / period).ceil() * period;
+        while t <= to {
+            sum += rise_at(rise, t, params);
+            t += period;
+        }
+        if sum > best.0 {
+            best = (sum, phase);
+        }
+    }
+    (best.0 > 0.0).then_some(best.1)
+}
+
+/// The beats' mean phase within a period (on the circle, so jitter near 0
+/// does not split).
+fn raw_phase(beats: impl Iterator<Item = f64>, period: f64) -> Option<f64> {
+    let (mut sx, mut sy, mut n) = (0.0, 0.0, 0usize);
+    for b in beats {
+        let a = std::f64::consts::TAU * (b / period);
+        sx += a.cos();
+        sy += a.sin();
+        n += 1;
+    }
+    if n == 0 {
+        return None;
+    }
+    Some(sy.atan2(sx).rem_euclid(std::f64::consts::TAU) / std::f64::consts::TAU * period)
 }
 
 /// Whether `beats` sit half a beat away from `grid`'s beats, throughout.
@@ -359,6 +578,28 @@ fn band_rises(audio: &Audio, params: &Params) -> (Vec<f32>, Vec<f32>) {
     (low, high)
 }
 
+/// How sharply the whole signal's level rises, [`RATE`] frames a second.
+fn full_rise(audio: &Audio, params: &Params) -> Vec<f32> {
+    let mut frames = Frames::new(audio.sample_rate, params.rate.max(1.0));
+    let mut level = Vec::new();
+    let mut sum = 0f32;
+    for chunk in audio.decoded_chunks() {
+        for f in chunk {
+            let x = (f[0] + f[1]) * 0.5;
+            sum += x * x;
+            if let Some(len) = frames.tick() {
+                level.push((sum / len as f32).sqrt());
+                sum = 0.0;
+            }
+        }
+    }
+    level
+        .windows(2)
+        .map(|w| (w[1] - w[0]).max(0.0))
+        .chain(std::iter::once(0.0))
+        .collect()
+}
+
 /// The strongest band rise within [`NEAR`] of `t`.
 fn rise_at(rise: &[f32], t: f64, params: &Params) -> f64 {
     let rate = params.rate.max(1.0);
@@ -448,6 +689,31 @@ mod tests {
         Audio::from_frames(SR, frames)
     }
 
+    /// A short quiet pickup sound, then a beat every `PERIOD` from `first`.
+    fn beats_from(first: f64, beats: usize) -> Audio {
+        use std::f32::consts::TAU;
+        let mut frames = vec![
+            [0f32; 2];
+            ((first + beats as f64 * PERIOD) * f64::from(SR)) as usize
+                + SR as usize
+        ];
+        add(&mut frames, 0.02, SR as usize / 8, |t| {
+            0.03 * (TAU * 220.0 * t).sin() * (-t * 20.0).exp()
+        });
+        for i in 0..beats {
+            add(
+                &mut frames,
+                first + i as f64 * PERIOD,
+                SR as usize / 10,
+                |t| {
+                    0.8 * (TAU * 55.0 * t).sin() * (-t * 30.0).exp()
+                        + 0.2 * (TAU * 1800.0 * t).sin() * (-t * 60.0).exp()
+                },
+            );
+        }
+        Audio::from_frames(SR, frames)
+    }
+
     fn grid(offset: f64) -> (Vec<f64>, Vec<f64>) {
         let beats: Vec<f64> = (0..BEATS).map(|i| i as f64 * PERIOD + offset).collect();
         let downbeats = beats.iter().step_by(4).copied().collect();
@@ -531,6 +797,86 @@ mod tests {
         assert!(d.bass_only, "high off {} on {}", d.high_off, d.high_on);
         assert!(!check(&audio, Some(&standard), &mut beats, &mut downbeats));
         assert_eq!(beats, before);
+    }
+
+    #[test]
+    fn a_pickup_before_the_first_beat_starts_the_grid_on_the_beat() {
+        let audio = beats_from(0.75, BEATS);
+        // A tracker that put its beats half a beat before the music, and
+        // one beat in the quiet pickup.
+        let (mut beats, mut downbeats) = grid(0.02);
+        let standard = BeatGrid::constant(120.0, 0.02);
+        let start = pickup(&audio, Some(&standard), &mut beats, &mut downbeats).unwrap();
+        assert_eq!(start, beats[0]);
+        let first = beats[0];
+        assert!((first - 0.75).abs() < 0.06, "first beat {first}");
+        let fitted = crate::gridfit::fit(&beats, Some(&downbeats), 120.0).unwrap();
+        let grid = fitted.grid.starting_at(start);
+        assert!((grid.first_beat() - first).abs() < 1e-9);
+        let bar_one = grid.seconds_at(0.0);
+        assert!((bar_one - first).abs() < 1e-6, "{bar_one}");
+        let beats_on = grid.beat_at(0.75);
+        assert!((beats_on - beats_on.round()).abs() < 0.1, "{beats_on}");
+    }
+
+    #[test]
+    fn a_first_beat_at_the_start_is_not_a_pickup() {
+        let audio = beats_from(0.0, BEATS);
+        let (mut beats, mut downbeats) = grid(0.0);
+        let before = beats.clone();
+        let standard = BeatGrid::constant(120.0, 0.0);
+        assert!(pickup(&audio, Some(&standard), &mut beats, &mut downbeats).is_none());
+        assert_eq!(beats, before);
+    }
+
+    #[test]
+    fn a_standard_grid_on_the_music_keeps_the_beats() {
+        let audio = beats_from(0.75, BEATS);
+        let (mut beats, mut downbeats) = grid(0.02);
+        let before = beats.clone();
+        let standard = BeatGrid::constant(120.0, 0.75).starting_at(0.75);
+        assert!(pickup(&audio, Some(&standard), &mut beats, &mut downbeats).is_none());
+        assert_eq!(beats, before);
+    }
+
+    #[test]
+    fn a_standard_grid_on_the_music_phase_keeps_early_quiet_beats() {
+        let audio = beats_from(0.75, BEATS);
+        // The standard grid starts a beat before the loud music but is
+        // already on its phase: the earlier beat is a quiet intro beat.
+        let (mut beats, mut downbeats) = grid(0.25);
+        let before = beats.clone();
+        let standard = BeatGrid::constant(120.0, 0.25);
+        assert!(pickup(&audio, Some(&standard), &mut beats, &mut downbeats).is_none());
+        assert_eq!(beats, before);
+    }
+
+    #[test]
+    fn a_standard_grid_on_a_quiet_first_beat_is_not_trimmed() {
+        let audio = crate::synth::render_with(128.0, 0.05, 5.0, 5);
+        let grid = BeatGrid::constant(128.0, 0.05);
+        assert_eq!(standard_pickup(&audio, &grid), None);
+    }
+
+    #[test]
+    fn a_standard_grid_starts_on_the_music_after_a_quiet_intro() {
+        let audio = beats_from(0.75, BEATS);
+        let grid = BeatGrid::constant(120.0, 0.25);
+        assert_eq!(standard_pickup(&audio, &grid), Some(0.75));
+    }
+
+    #[test]
+    fn a_standard_grid_on_an_offbeat_lead_in_is_left_alone() {
+        let audio = beats_from(0.75, BEATS);
+        let grid = BeatGrid::constant(120.0, 0.5);
+        assert_eq!(standard_pickup(&audio, &grid), None);
+    }
+
+    #[test]
+    fn a_standard_grid_already_on_the_music_is_left_alone() {
+        let audio = beats_from(0.25, BEATS);
+        let grid = BeatGrid::constant(120.0, 0.25);
+        assert_eq!(standard_pickup(&audio, &grid), None);
     }
 
     #[test]

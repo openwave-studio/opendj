@@ -137,10 +137,11 @@ fn grid_beats(grid: &BeatGrid, duration: f64) -> (Vec<f64>, Vec<f64>) {
         return (Vec::new(), Vec::new());
     }
     let meter = bar_beats(grid);
-    let (from, to) = (
-        grid.beat_at(0.0).ceil() as i64,
-        grid.beat_at(duration).floor() as i64,
-    );
+    let from = match grid.start() {
+        Some(start) => grid.beat_at(start).ceil() as i64,
+        None => grid.beat_at(0.0).ceil() as i64,
+    };
+    let to = grid.beat_at(duration).floor() as i64;
     let beats: Vec<(i64, f64)> = (from..=to)
         .map(|k| (k, grid.seconds_at(k as f64)))
         .collect();
@@ -533,6 +534,15 @@ mod tests {
     }
 
     #[test]
+    fn grid_beats_start_at_a_pickup_start() {
+        let grid = BeatGrid::constant(120.0, 0.75).starting_at(0.75);
+        let (beats, bars) = grid_beats(&grid, 3.0);
+        assert_eq!(beats.first().copied(), Some(0.75));
+        assert_eq!(bars.first().copied(), Some(0.75));
+        assert!(beats.iter().all(|&b| b >= 0.75));
+    }
+
+    #[test]
     fn bar_offset_wraps_to_the_nearest_bar_line() {
         let four = BeatGrid::constant(120.0, 0.0);
         assert_eq!(bar_offset(&four, &[1.5]), Some((1, 1.0)));
@@ -558,6 +568,22 @@ mod tests {
         assert_eq!(analysis.grid.beats_per_bar(), 4.0);
         let (_, bars) = grid_beats(&analysis.grid, track.audio.duration());
         let bar_f = metrics::f_measure(&track.downbeats, &bars, TOLERANCE).unwrap();
+        assert!(bar_f > 0.9, "bars F1 {bar_f}");
+        assert_eq!(
+            bar_offset(&analysis.grid, &track.downbeats).map(|o| o.0),
+            Some(0)
+        );
+    }
+
+    #[test]
+    fn quiet_start_standard_starts_bar_one_on_the_music() {
+        let rendered = render::render_all("quiet-start-130");
+        let track = &rendered[0];
+        let analysis = analysis::analyse(&track.audio, None);
+        let (beats, bars) = grid_beats(&analysis.grid, track.audio.duration());
+        let beat_f = metrics::f_measure(&track.beats, &beats, TOLERANCE).unwrap_or(0.0);
+        let bar_f = metrics::f_measure(&track.downbeats, &bars, TOLERANCE).unwrap_or(0.0);
+        assert!(beat_f > 0.9, "beats F1 {beat_f}");
         assert!(bar_f > 0.9, "bars F1 {bar_f}");
         assert_eq!(
             bar_offset(&analysis.grid, &track.downbeats).map(|o| o.0),
