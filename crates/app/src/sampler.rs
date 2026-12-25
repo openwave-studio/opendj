@@ -1013,10 +1013,10 @@ impl Sampler {
 
     fn show_pack(&self) {
         if let Some(folder) = self.pack_folder() {
-            crate::files::reveal(&folder);
+            crate::files::open_folder(&folder);
         } else if let Some(dir) = &self.dir {
             let _ = std::fs::create_dir_all(dir);
-            crate::files::reveal(dir);
+            crate::files::open_folder(dir);
         }
     }
 

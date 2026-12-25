@@ -107,7 +107,7 @@ impl Prefs {
         if index == 4 {
             self.storage_pending = None;
             if let Some(dir) = cache::cache_dir() {
-                crate::files::reveal(&dir);
+                crate::files::open_folder(&dir);
             }
         } else {
             self.storage_pending = Some(index);
