@@ -390,10 +390,21 @@ impl AnalysisQueue {
     }
 }
 
-/// A recording longer than this many seconds (20 minutes) is a set, a
-/// podcast or an audiobook rather than a track: Analyze All leaves it for
-/// last.
+/// A recording longer than this many seconds (20 minutes) is more a set
+/// than a track: Analyze All leaves it for last (and those over
+/// [`TOO_LONG`] out).
 const LONG: f64 = 20.0 * 60.0;
+
+/// A recording longer than this many seconds (30 minutes) is left out of
+/// Analyze All, as the Mixed Sets folder is: hours of many tempos and
+/// keys, or speech, that would hold the queue for a long time. Analyze
+/// Track still analyses one.
+const TOO_LONG: f64 = 30.0 * 60.0;
+
+/// Whether Analyze All takes `t`: not a recording over [`TOO_LONG`].
+pub fn in_analyze_all(t: &Track) -> bool {
+    t.duration <= TOO_LONG
+}
 
 /// `tracks` in their order, with the [`LONG`] ones after the others.
 fn long_last<'a>(tracks: impl Iterator<Item = &'a Arc<Track>>) -> Vec<&'a Arc<Track>> {
@@ -675,6 +686,15 @@ mod tests {
         ];
         let ids: Vec<usize> = long_last(tracks.iter()).iter().map(|t| t.id).collect();
         assert_eq!(ids, [1, 3, 5, 2, 4]);
+    }
+
+    #[test]
+    fn analyze_all_leaves_out_recordings_over_half_an_hour() {
+        assert!(in_analyze_all(&track(1, 6.0, false)));
+        assert!(in_analyze_all(&track(1, 30.0, false)));
+        assert!(!in_analyze_all(&track(1, 31.0, false)));
+        // A length not read yet is no reason to leave a track out.
+        assert!(in_analyze_all(&track(1, 0.0, false)));
     }
 
     #[test]

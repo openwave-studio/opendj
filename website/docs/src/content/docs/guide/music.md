@@ -419,7 +419,10 @@ list, folder or stage and choose **Analyze All**. **Analyze Track**
 analyses the tracks again from scratch in the background, one at a time:
 tempo, beat grid, key, loudness, mini waveform and phrases. **Analyze All**
 skips that work for tracks analysed before, which keep their analysis, so
-running it again on a folder only analyses what is new. A grid you edited
+running it again on a folder only analyses what is new. It leaves out
+recordings over 30 minutes (sets, podcasts, audiobooks), which would hold
+the queue for a long time: use **Analyze Track** on those you want
+analysed. A grid you edited
 and a key you typed in or got from the tags stay as they are. While it runs, each waiting
 track has a gray dot by its title (lilac and pulsing while it is being
 analysed), and the footer's ring shows how far along it is (see
