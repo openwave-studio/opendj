@@ -20,6 +20,38 @@ SLINT_LIVE_PREVIEW=1 cargo run --profile fast --bin opendj --features slint/live
 
 Live preview is for layout and look: the interpreted UI runs slower than the compiled one, and a renamed property or callback needs a normal rebuild. Leave the feature out of `Cargo.toml`.
 
+### Build speed (optional)
+
+Cargo keeps one `target/` directory per checkout, so fresh worktrees rebuild the large dependencies (`wgpu`, `burn`, audio crates). On a machine working in several worktrees, point them at one directory:
+
+```sh
+export CARGO_TARGET_DIR="$HOME/.cache/opendj-target"
+```
+
+Run one cargo command in a shared target directory at a time: Cargo locks it, and parallel builds wait or compete for memory. Switching profiles or features still rebuilds the affected crates.
+
+`cargo check` and `cargo clippy` skip code generation, so a separate opt-0 check profile does not speed them up. Keep the package `opt-level = 2` overrides in `Cargo.toml` for dev/test builds: the analysis tests are far too slow without them.
+
+If you compile the same crates repeatedly across cold or separate target directories, `sccache` can cache individual crate compilations. Use it with `CARGO_INCREMENTAL=0`: incremental compilations are not cached by default.
+
+```sh
+export RUSTC_WRAPPER=sccache
+export CARGO_INCREMENTAL=0
+sccache --show-stats
+```
+
+While `CARGO_INCREMENTAL=0` is set, the `fast` profile builds without incremental compilation too; unset it or open a new shell to go back.
+
+On Linux, `mold` or `lld` can also speed up linking by adding `-C link-arg=-fuse-ld=mold` (or `lld`) to `RUSTFLAGS`; install them from your distribution. They are Linux-only; macOS and Windows use their platform linkers.
+
+The generated Slint UI still needs about 16.5 GB when compiling the app or its tests. On a smaller machine, use `cargo check -p <crate>` for other crates; to reduce the generated UI's memory while checking the app locally, force no debug info and no incremental cache:
+
+```sh
+CARGO_INCREMENTAL=0 cargo --config 'profile.dev.package.opendj-ui.debug=0' check -p opendj -j1
+```
+
+The app's tests still need enough RAM or swap.
+
 ## Planning a feature
 
 Bug fixes, typos and tooling or benchmark tweaks need only an issue. Features and behaviour changes are planned as an OpenSpec change before code is written.
