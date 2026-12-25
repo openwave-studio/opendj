@@ -423,6 +423,18 @@ msgstr ""
 msgid "Unload deck"
 msgstr ""
 
+#: crates/app/ui/deck_canvas.slint
+#: crates/app/ui/session_sample.slint
+#: crates/app/src/browser/filters.rs
+msgid "BPM"
+msgstr ""
+
+#: crates/app/ui/deck_canvas.slint
+#: crates/app/ui/wave_height.slint
+#: crates/app/src/prefs/pages.rs
+msgid "Left"
+msgstr ""
+
 #: crates/app/ui/deck_fx.slint
 #: crates/app/ui/fxbar.slint
 msgid "Effect"
@@ -2315,7 +2327,15 @@ msgid "Reset favorites to the starting ones?"
 msgstr ""
 
 #: crates/app/ui/instruments.slint
+msgid "COLLECTIONS"
+msgstr ""
+
+#: crates/app/ui/instruments.slint
 msgid "Recent"
+msgstr ""
+
+#: crates/app/ui/instruments.slint
+msgid "LIBRARY"
 msgstr ""
 
 #: crates/app/ui/instruments.slint
@@ -5052,6 +5072,12 @@ msgid "Follows the master deck"
 msgstr ""
 
 #: crates/app/ui/session.slint
+#: crates/app/src/browser/columns.rs
+#: crates/app/src/browser/filters.rs
+msgid "Key"
+msgstr ""
+
+#: crates/app/ui/session.slint
 msgid "Play the Session"
 msgstr ""
 
@@ -5098,11 +5124,6 @@ msgstr ""
 #: crates/app/ui/session_sample.slint
 #: crates/app/src/prefs.rs
 msgid "Audio"
-msgstr ""
-
-#: crates/app/ui/session_sample.slint
-#: crates/app/src/browser/filters.rs
-msgid "BPM"
 msgstr ""
 
 #: crates/app/ui/session_sample.slint
@@ -5934,11 +5955,6 @@ msgid "Center"
 msgstr ""
 
 #: crates/app/ui/wave_height.slint
-#: crates/app/src/prefs/pages.rs
-msgid "Left"
-msgstr ""
-
-#: crates/app/ui/wave_height.slint
 msgid "PHRASES"
 msgstr ""
 
@@ -6699,11 +6715,6 @@ msgstr ""
 
 #: crates/app/src/browser/columns.rs
 msgid "Bpm"
-msgstr ""
-
-#: crates/app/src/browser/columns.rs
-#: crates/app/src/browser/filters.rs
-msgid "Key"
 msgstr ""
 
 #: crates/app/src/browser/columns.rs

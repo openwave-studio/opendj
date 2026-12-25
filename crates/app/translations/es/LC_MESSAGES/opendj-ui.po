@@ -427,6 +427,18 @@ msgstr "Vaciar banco {}"
 msgid "Unload deck"
 msgstr "Vaciar deck"
 
+#: crates/app/ui/deck_canvas.slint
+#: crates/app/ui/session_sample.slint
+#: crates/app/src/browser/filters.rs
+msgid "BPM"
+msgstr "BPM"
+
+#: crates/app/ui/deck_canvas.slint
+#: crates/app/ui/wave_height.slint
+#: crates/app/src/prefs/pages.rs
+msgid "Left"
+msgstr "Izquierda"
+
 #: crates/app/ui/deck_fx.slint
 #: crates/app/ui/fxbar.slint
 msgid "Effect"
@@ -2324,8 +2336,16 @@ msgid "Reset favorites to the starting ones?"
 msgstr "¿Restablecer los favoritos a los iniciales?"
 
 #: crates/app/ui/instruments.slint
+msgid "COLLECTIONS"
+msgstr "COLECCIONES"
+
+#: crates/app/ui/instruments.slint
 msgid "Recent"
 msgstr "Recientes"
+
+#: crates/app/ui/instruments.slint
+msgid "LIBRARY"
+msgstr "BIBLIOTECA"
 
 #: crates/app/ui/instruments.slint
 #: crates/app/src/prefs.rs
@@ -5061,6 +5081,12 @@ msgid "Follows the master deck"
 msgstr "Sigue al deck master"
 
 #: crates/app/ui/session.slint
+#: crates/app/src/browser/columns.rs
+#: crates/app/src/browser/filters.rs
+msgid "Key"
+msgstr "Tono"
+
+#: crates/app/ui/session.slint
 msgid "Play the Session"
 msgstr "Reproducir la Session"
 
@@ -5108,11 +5134,6 @@ msgstr "Posición"
 #: crates/app/src/prefs.rs
 msgid "Audio"
 msgstr "Audio"
-
-#: crates/app/ui/session_sample.slint
-#: crates/app/src/browser/filters.rs
-msgid "BPM"
-msgstr "BPM"
 
 #: crates/app/ui/session_sample.slint
 msgid "Halve the tempo"
@@ -5943,11 +5964,6 @@ msgid "Center"
 msgstr "Centro"
 
 #: crates/app/ui/wave_height.slint
-#: crates/app/src/prefs/pages.rs
-msgid "Left"
-msgstr "Izquierda"
-
-#: crates/app/ui/wave_height.slint
 msgid "PHRASES"
 msgstr "FRASES"
 
@@ -6709,11 +6725,6 @@ msgstr "Remix"
 #: crates/app/src/browser/columns.rs
 msgid "Bpm"
 msgstr "BPM"
-
-#: crates/app/src/browser/columns.rs
-#: crates/app/src/browser/filters.rs
-msgid "Key"
-msgstr "Tono"
 
 #: crates/app/src/browser/columns.rs
 #: crates/app/src/prefs.rs

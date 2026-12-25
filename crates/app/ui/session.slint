@@ -2870,7 +2870,7 @@ export component SessionBar inherits HorizontalLayout {
     VerticalLayout {
         alignment: center;
         key-box := BarBox {
-            label: "Key";
+            label: @tr("Key");
             value: SessionUi.key-text;
             menu: true;
             clicked => { key-menu.show(); }
