@@ -70,6 +70,7 @@ jobs:
       - uses: actions/checkout@v7
       - id: v
         env:
+          GH_TOKEN: ${{ github.token }}
           NIGHTLY: ${{ github.ref == 'refs/heads/main' && (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.nightly)) }}
         run: |
           cargo=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)
@@ -85,7 +86,11 @@ jobs:
             sha=$(git rev-parse --short HEAD)
             # The scheduled run skips a night without new commits on main;
             # a run by hand always builds.
-            last=$(git ls-remote origin refs/tags/nightly | cut -f1)
+            # The last nightly's commit is read from its release notes: the
+            # tag can lag a night behind (see the nightly job).
+            last=$(gh release view nightly --json body --jq .body 2>/dev/null \
+              | sed -n 's/.*(commit \([0-9a-f]\{40\}\),.*/\1/p' | head -1)
+            [ -n "$last" ] || last=$(git ls-remote origin refs/tags/nightly | cut -f1)
             if [ "$GITHUB_EVENT_NAME" = schedule ] && [ "$last" = "$GITHUB_SHA" ]; then
               echo "Nightly is already at $sha."
               echo "skip=true" >> "$GITHUB_OUTPUT"
@@ -620,8 +625,9 @@ jobs:
 
   nightly:
     # Replaces the "nightly" pre-release with this build: the tag moves to
-    # this commit, then the old release is deleted and made again, so the
-    # page only ever holds one set of downloads.
+    # this commit when GitHub allows it (see Publish), then the old release
+    # is deleted and made again, so the page only ever holds one set of
+    # downloads.
     # Waits for openDJ Lite too, but publishes without it if it failed.
     if: >-
       !cancelled() && needs.version.outputs.nightly == 'true' && needs.version.outputs.skip != 'true'
@@ -667,15 +673,25 @@ jobs:
               echo "**openDJ Lite** (openDJ-Lite-…-macos.zip) is the Mac App Store edition, for testing: the same app with the Store's sandbox on and only what the Store allows."
             fi
           } > notes.md
-          # Move the tag before touching the release, so a refused push
-          # leaves the last nightly up. The job's token has no workflows
+          # Move the tag to this commit. The job's token has no workflows
           # permission, so GitHub refuses a tag on a commit whose
-          # .github/workflows differ from main's: when main changes them
-          # during the build, this night is skipped and the next run
-          # publishes.
+          # .github/workflows differ from main's, which happens whenever
+          # main changes them during the hours this build takes. The
+          # downloads are still good, so they are published under the tag
+          # as it stands and the notes say so; the next night that isn't
+          # refused moves the tag. Only GitHub's own "Source code" links
+          # follow the tag.
           if ! git push --force origin "$GITHUB_SHA:refs/tags/nightly"; then
-            echo "::error::GitHub refused to move the nightly tag to $GITHUB_SHA (likely main's workflow files changed since this commit). The last nightly is still up; run the workflow again on main."
-            exit 1
+            tagged=$(git ls-remote origin refs/tags/nightly | cut -f1)
+            if [ -z "$tagged" ]; then
+              echo "::error::GitHub refused to create the nightly tag at $GITHUB_SHA, and there is no nightly tag to publish under."
+              exit 1
+            fi
+            echo "::warning::GitHub refused to move the nightly tag to $GITHUB_SHA (main's workflow files changed since this commit). Publishing under the tag as it stands, at $tagged."
+            {
+              echo
+              echo "The \`nightly\` tag and the \"Source code\" links below are still at ${tagged:0:7}; the downloads are built from ${GITHUB_SHA:0:7}."
+            } >> notes.md
           fi
           gh release delete nightly --yes 2>/dev/null || true
           gh release create nightly dist/* \

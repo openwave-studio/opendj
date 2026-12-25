@@ -1,0 +1,80 @@
+name: macOS app
+
+# Builds openDJ.app for Apple Silicon and attaches it to the run, so the app
+# can be tried without installing Rust.
+#
+# ci.yml calls this after a merge to main and for runs by hand. On a pull
+# request it runs only with the `mac-build` label: when the label is added,
+# and on every push while it is there. Without the label a pull request gets
+# no Mac build: one takes hours on one of the few Mac runners the project
+# gets at a time, and a build for every pull request kept the nightly's Mac
+# builds waiting until GitHub cancelled them.
+on:
+  workflow_call:
+  pull_request:
+    types: [opened, synchronize, reopened, labeled]
+
+permissions:
+  contents: read
+
+jobs:
+  macos-app:
+    # Signed with the project's Developer ID where the secret is there (not
+    # on forks' pull requests), not notarized: macOS remembers privacy
+    # permissions (Downloads, external drives, Apple Music…) by that
+    # signature, so they carry over from one test build to the next and to
+    # releases; an ad-hoc signature is new in every build and asks for them
+    # all again.
+    if: >-
+      github.event_name != 'pull_request'
+      || (contains(github.event.pull_request.labels.*.name, 'mac-build')
+          && (github.event.action != 'labeled' || github.event.label.name == 'mac-build'))
+    runs-on: macos-15
+    # A new push to a labelled pull request cancels the build for the push
+    # before it.
+    concurrency:
+      group: macos-app-${{ github.event_name == 'pull_request' && github.event.pull_request.number || github.run_id }}
+      cancel-in-progress: true
+    # GitHub is short of Apple Silicon runners at times, and a job no runner
+    # picks up within 15 minutes is cancelled ("not acquired by Runner"),
+    # which failed the whole run on main. The job still shows red when it
+    # fails, but no longer fails the run; release.yml builds the shipped app.
+    continue-on-error: true
+    env:
+      MACOS_CERTIFICATE: ${{ secrets.MACOS_CERTIFICATE }}
+      MACOS_CERTIFICATE_PASSWORD: ${{ secrets.MACOS_CERTIFICATE_PASSWORD }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+      # With the experimental Pure Data support, so patches can be tried
+      # from this build (task 1.7 of the add-pd-rack change).
+      - run: cargo build --release -p opendj -p opendj-plugin-host -p opendj-studio --features opendj/pd,opendj-plugin-host/pd
+      # openDJ Lite (the sandboxed Mac App Store build): its macOS-only
+      # code (sandbox.rs) only compiles here.
+      - run: cargo check --release -p opendj --features lite
+      # The version in Cargo.toml (what the app reports in Settings), with
+      # the commit as the build, so About openDJ says which build this is.
+      - name: Import signing certificate
+        if: env.MACOS_CERTIFICATE != ''
+        run: |
+          keychain="$RUNNER_TEMP/signing.keychain-db"
+          password=$(openssl rand -base64 24)
+          echo "$MACOS_CERTIFICATE" | base64 --decode > "$RUNNER_TEMP/cert.p12"
+          security create-keychain -p "$password" "$keychain"
+          security set-keychain-settings -lut 21600 "$keychain"
+          security unlock-keychain -p "$password" "$keychain"
+          security import "$RUNNER_TEMP/cert.p12" -k "$keychain" \
+            -P "$MACOS_CERTIFICATE_PASSWORD" -T /usr/bin/codesign
+          security set-key-partition-list -S apple-tool:,apple: -s -k "$password" "$keychain"
+          security list-keychains -d user -s "$keychain" $(security list-keychains -d user | tr -d '"')
+          rm "$RUNNER_TEMP/cert.p12"
+          echo "MACOS_SIGN_IDENTITY=Developer ID Application" >> "$GITHUB_ENV"
+      - run: scripts/bundle-macos.sh target/release/opendj "" "test build $(git rev-parse --short HEAD)"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: opendj-macos
+          path: dist/opendj-macos.zip
+          retention-days: 7

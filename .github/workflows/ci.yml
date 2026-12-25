@@ -1,7 +1,9 @@
 name: CI
 
-# Pull requests run the Linux checks (format, clippy, tests), the dependency
-# check, and the macOS app build so each pull request can be tried on a Mac.
+# Pull requests run the Linux checks (format, clippy, tests) and the dependency
+# check. The macOS app build runs after a merge to main, and on a pull request
+# that carries the `mac-build` label (macos-app.yml), so it can be tried on a
+# Mac.
 # The app's own tests run on a pull request only when it changes the app,
 # its UI or what they are built from (the `app` filter below).
 # The Windows checks and the Windows app build run after a merge to main, or
@@ -389,59 +391,15 @@ jobs:
           '
 
   macos-app:
-    # Builds openDJ.app for Apple Silicon and attaches it to the run, so the
-    # app can be tried without installing Rust. Signed with the project's
-    # Developer ID where the secret is there (not on forks' pull requests),
-    # not notarized: macOS remembers privacy permissions (Downloads, external
-    # drives, Apple Music…) by that signature, so they carry over from one
-    # test build to the next and to releases; an ad-hoc signature is new in
-    # every build and asks for them all again.
+    # openDJ.app for Apple Silicon, attached to the run (macos-app.yml), after
+    # a merge to main or a run by hand. A pull request gets one only when it
+    # carries the `mac-build` label, straight from macos-app.yml: a build
+    # takes hours on one of the few Mac runners the project gets at a time,
+    # and one for every pull request left none for the nightly.
     needs: changes
-    if: needs.changes.outputs.code == 'true' && github.event_name != 'merge_group'
-    runs-on: macos-15
-    # GitHub is short of Apple Silicon runners at times, and a job no runner
-    # picks up within 15 minutes is cancelled ("not acquired by Runner"),
-    # which failed the whole run on main. The job still shows red when it
-    # fails, but no longer fails the run; release.yml builds the shipped app.
-    continue-on-error: true
-    env:
-      MACOS_CERTIFICATE: ${{ secrets.MACOS_CERTIFICATE }}
-      MACOS_CERTIFICATE_PASSWORD: ${{ secrets.MACOS_CERTIFICATE_PASSWORD }}
-    steps:
-      - uses: actions/checkout@v7
-      - uses: dtolnay/rust-toolchain@stable
-      - uses: Swatinem/rust-cache@v2
-        with:
-          save-if: ${{ github.ref == 'refs/heads/main' }}
-      # With the experimental Pure Data support, so patches can be tried
-      # from this build (task 1.7 of the add-pd-rack change).
-      - run: cargo build --release -p opendj -p opendj-plugin-host -p opendj-studio --features opendj/pd,opendj-plugin-host/pd
-      # openDJ Lite (the sandboxed Mac App Store build): its macOS-only
-      # code (sandbox.rs) only compiles here.
-      - run: cargo check --release -p opendj --features lite
-      # The version in Cargo.toml (what the app reports in Settings), with
-      # the commit as the build, so About openDJ says which build this is.
-      - name: Import signing certificate
-        if: env.MACOS_CERTIFICATE != ''
-        run: |
-          keychain="$RUNNER_TEMP/signing.keychain-db"
-          password=$(openssl rand -base64 24)
-          echo "$MACOS_CERTIFICATE" | base64 --decode > "$RUNNER_TEMP/cert.p12"
-          security create-keychain -p "$password" "$keychain"
-          security set-keychain-settings -lut 21600 "$keychain"
-          security unlock-keychain -p "$password" "$keychain"
-          security import "$RUNNER_TEMP/cert.p12" -k "$keychain" \
-            -P "$MACOS_CERTIFICATE_PASSWORD" -T /usr/bin/codesign
-          security set-key-partition-list -S apple-tool:,apple: -s -k "$password" "$keychain"
-          security list-keychains -d user -s "$keychain" $(security list-keychains -d user | tr -d '"')
-          rm "$RUNNER_TEMP/cert.p12"
-          echo "MACOS_SIGN_IDENTITY=Developer ID Application" >> "$GITHUB_ENV"
-      - run: scripts/bundle-macos.sh target/release/opendj "" "test build $(git rev-parse --short HEAD)"
-      - uses: actions/upload-artifact@v7
-        with:
-          name: opendj-macos
-          path: dist/opendj-macos.zip
-          retention-days: 7
+    if: needs.changes.outputs.code == 'true' && github.event_name != 'merge_group' && github.event_name != 'pull_request'
+    uses: ./.github/workflows/macos-app.yml
+    secrets: inherit
 
   windows-app:
     if: github.event_name != 'pull_request' && github.event_name != 'merge_group'
