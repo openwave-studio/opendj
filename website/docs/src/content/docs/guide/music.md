@@ -312,6 +312,10 @@ Tempos are kept within **BPM range** (**Settings › Library › Analysis**, 60 
 BPM unless you change it): a faster reading is halved, a slower one
 doubled.
 
+Bars follow the grid's meter, including odd meters such as 5 or 7 beats:
+the beat counter, phrase bars and waveform bar lines and numbers all count
+the same bars.
+
 ### Grid modes
 
 Each track's grid follows its tempo in one of three ways:

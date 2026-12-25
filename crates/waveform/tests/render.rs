@@ -7,8 +7,9 @@
 use std::sync::Arc;
 
 use opendj_waveform::{
-    steady_grid, wgpu, Extras, Frame, GpuTrack, KeyLabel, MemoryMark, Mode, Palette, PhraseKind,
-    Quality, StemLayout, StemRole, Style, TempoLabel, WaveformRenderer, WaveformView,
+    steady_grid, wgpu, Extras, Frame, GpuTrack, GridSection, KeyLabel, MemoryMark, Mode, Palette,
+    PhraseKind, Quality, StemLayout, StemRole, Style, TempoLabel, WaveformRenderer, WaveformView,
+    GRID_SECTIONS,
 };
 
 /// Builds the coarser levels the way the analyser does (peaks by maximum;
@@ -249,6 +250,197 @@ fn draws_beat_grid() {
     );
 }
 
+/// Seven-beat and five-beat grids draw bar lines at their meter and number
+/// them as the bar counter does; an unknown or invalid meter draws like
+/// four beats.
+#[test]
+fn draws_odd_meter_bars_and_numbers() {
+    let Some((device, queue)) = gpu() else {
+        eprintln!("no GPU adapter; skipping");
+        return;
+    };
+    let renderer = WaveformRenderer::new(&device, &queue);
+    let track = Arc::new(GpuTrack::new(
+        &device,
+        &queue,
+        &renderer,
+        1,
+        &levels(vec![[0; 8]; 200_000]),
+        1000.0,
+    ));
+    let (w, h) = (640u32, 64u32);
+    let draw = |play: f64, meter: f64, first_bar_beat: f64| -> Vec<u8> {
+        let mut grid = [None; GRID_SECTIONS];
+        // Half a pixel late, so the lines fall on pixel centres (as in
+        // `draws_beat_grid`).
+        grid[0] = Some(GridSection {
+            seconds: 0.5 * 8.0 / 640.0,
+            bpm: 120.0,
+            beats_per_bar: meter,
+            beat: 0.0,
+        });
+        let mut view = WaveformView::new(&device, Mode::Scrolling, w, h);
+        view.set_track(&device, &renderer, Some(&track));
+        let frame = Frame {
+            play_seconds: play,
+            visible_seconds: 8.0,
+            duration: 200.0,
+            first_bar_beat,
+            grid,
+            cue: None,
+            loop_range: None,
+            loop_marking: None,
+            hotcues: [None; 16],
+            memory: Vec::new(),
+            slip: None,
+            gain: 1.0,
+            tempos: Vec::new(),
+            keys: Vec::new(),
+            phrases: Vec::new(),
+        };
+        view.render(&device, &queue, &renderer, Some(&frame), 1.0);
+        read_back(&device, &queue, &view)
+    };
+    let line_count = |data: &[u8]| -> usize {
+        let row = &data[(w * 4 * 2) as usize..(w * 4 * 3) as usize];
+        let amber: Vec<usize> = (0..w as usize)
+            .filter(|&x| row[x * 4] > 150 && row[x * 4 + 2] < 120)
+            .collect();
+        let mut lines = 0;
+        for (i, x) in amber.iter().enumerate() {
+            if i == 0 || *x > amber[i - 1] + 1 {
+                lines += 1;
+            }
+        }
+        lines
+    };
+
+    // 8 s at 120 bpm is 16 beats: at play 40.25 s (beat 80.5) two seven-beat
+    // bars fall in view (beats 77 and 84) and three five-beat bars (75, 80,
+    // 85).
+    assert_eq!(line_count(&draw(40.25, 7.0, 0.0)), 2);
+    assert_eq!(line_count(&draw(40.25, 5.0, 0.0)), 3);
+
+    // Bar 22 is at beat 147 (73.5 s) on a seven-beat grid, beat 105 (52.5 s)
+    // on a five-beat grid and beat 84 (42 s) on a four-beat grid; all land
+    // at x = 480 in these views.
+    let crop = |data: &[u8]| -> Vec<[u8; 3]> {
+        (0..24u32)
+            .flat_map(|y| {
+                (480..512u32).map(move |x| {
+                    let i = ((y * w + x) * 4) as usize;
+                    [data[i], data[i + 1], data[i + 2]]
+                })
+            })
+            .collect()
+    };
+    let has_number = |data: &[u8]| {
+        (4..20u32).any(|y| {
+            (482..510u32).any(|x| {
+                let i = ((y * w + x) * 4) as usize;
+                data[i] > 180 && data[i + 1] > 180 && data[i + 2] > 180
+            })
+        })
+    };
+    let four = draw(40.0, 4.0, 0.0);
+    let seven = draw(71.5, 7.0, 0.0);
+    let five = draw(50.5, 5.0, 0.0);
+    assert_eq!(crop(&seven), crop(&four), "bar 22 differs on a 7-beat grid");
+    assert_eq!(crop(&five), crop(&four), "bar 22 differs on a 5-beat grid");
+    assert!(has_number(&seven), "no seven-beat bar number drawn");
+    assert!(has_number(&five), "no five-beat bar number drawn");
+
+    // Unknown and invalid meters fall back to four beats.
+    assert_eq!(draw(40.0, 0.0, 0.0), four, "unknown meter is 4/4");
+    assert_eq!(draw(40.0, f64::NAN, 0.0), four, "NaN meter is 4/4");
+    assert_eq!(draw(40.0, 4.5, 0.0), four, "fractional meter is 4/4");
+
+    // A non-zero first bar: bar 2 on a seven-beat grid (first bar at beat 7,
+    // bar 2 at beat 14) numbers and draws like bar 2 on a four-beat grid
+    // (first bar at beat 4, bar 2 at beat 8).
+    let seven_restarted = draw(5.00625, 7.0, 7.0);
+    let four_restarted = draw(2.00625, 4.0, 4.0);
+    assert_eq!(
+        crop(&seven_restarted),
+        crop(&four_restarted),
+        "restarted bar numbering differs from 4/4"
+    );
+}
+
+/// A meter change between grid sections uses each section's own meter.
+#[test]
+fn draws_meter_change_between_grid_sections() {
+    let Some((device, queue)) = gpu() else {
+        eprintln!("no GPU adapter; skipping");
+        return;
+    };
+    let renderer = WaveformRenderer::new(&device, &queue);
+    let track = Arc::new(GpuTrack::new(
+        &device,
+        &queue,
+        &renderer,
+        1,
+        &levels(vec![[0; 8]; 200_000]),
+        1000.0,
+    ));
+    let (w, h) = (640u32, 64u32);
+    let mut view = WaveformView::new(&device, Mode::Scrolling, w, h);
+    view.set_track(&device, &renderer, Some(&track));
+    // 16 s visible at 120 bpm at play 31 s: section 0 (0..60 beats) is
+    // seven-beat, section 1 (from beat 60) is five-beat. Bars fall at beats
+    // 49, 56, 60, 65, 70 and 75, i.e. x 60, 200, 280, 380, 480 and 580.
+    let half_pixel = 0.5 * 16.0 / 640.0;
+    let mut grid = [None; GRID_SECTIONS];
+    grid[0] = Some(GridSection {
+        seconds: half_pixel,
+        bpm: 120.0,
+        beats_per_bar: 7.0,
+        beat: 0.0,
+    });
+    grid[1] = Some(GridSection {
+        seconds: 30.0 + half_pixel,
+        bpm: 120.0,
+        beats_per_bar: 5.0,
+        beat: 60.0,
+    });
+    let frame = Frame {
+        play_seconds: 31.0,
+        visible_seconds: 16.0,
+        duration: 200.0,
+        first_bar_beat: 0.0,
+        grid,
+        cue: None,
+        loop_range: None,
+        loop_marking: None,
+        hotcues: [None; 16],
+        memory: Vec::new(),
+        slip: None,
+        gain: 1.0,
+        tempos: Vec::new(),
+        keys: Vec::new(),
+        phrases: Vec::new(),
+    };
+    view.render(&device, &queue, &renderer, Some(&frame), 1.0);
+    let data = read_back(&device, &queue, &view);
+    let row = &data[(w * 4 * 2) as usize..(w * 4 * 3) as usize];
+    let amber: Vec<usize> = (0..w as usize)
+        .filter(|&x| row[x * 4] > 150 && row[x * 4 + 2] < 120)
+        .collect();
+    let starts: Vec<usize> = amber
+        .iter()
+        .enumerate()
+        .filter_map(|(i, &x)| (i == 0 || x > amber[i - 1] + 1).then_some(x))
+        .collect();
+    let expected = [60usize, 200, 280, 380, 480, 580];
+    assert_eq!(starts.len(), expected.len(), "bar lines at {starts:?}");
+    for (got, want) in starts.iter().zip(expected) {
+        assert!(
+            (*got as i32 - want as i32).abs() <= 1,
+            "bar line at {got}, expected {want} (all: {starts:?})"
+        );
+    }
+}
+
 /// Zoomed right out, a drifting grid's sections past the first four still
 /// draw at their own tempo: the view holds every section in it.
 #[test]
@@ -273,9 +465,10 @@ fn draws_every_tempo_section_in_a_wide_view() {
     let mut draw = |late: f64| {
         let mut grid = [None; opendj_waveform::GRID_SECTIONS];
         for (k, g) in grid.iter_mut().take(8).enumerate() {
-            *g = Some(opendj_waveform::GridSection {
+            *g = Some(GridSection {
                 seconds: 8.0 * k as f64,
                 bpm: if k < 4 { 120.0 } else { late },
+                beats_per_bar: 4.0,
                 beat: 16.0 * k as f64,
             });
         }
