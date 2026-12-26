@@ -1061,7 +1061,7 @@ pub fn install_ui(app: &AppWindow) {
     ui.on_show_folder(|| {
         if let Some(d) = dir() {
             let _ = std::fs::create_dir_all(&d);
-            crate::files::reveal(&d);
+            crate::files::open_folder(&d);
         }
     });
     ui.on_reveal(|id| {
