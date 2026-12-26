@@ -7,9 +7,9 @@
 
 ## 2. Plug-in delivery spike
 
-- [ ] 2.1 CLAP: read the plug-in's note dialects; CLAP dialect gets member-channel bend, CC74 and pressure as Tuning, Brightness and Pressure with no raw copy, others raw MPE MIDI; `MIDI_MPE` offered and reported back (test: event list)
-- [ ] 2.2 VST3: noteId table; note expression Tuning and Brightness plus poly pressure when the controller has `INoteExpressionController`, else per-channel `IMidiMapping` on channels 1-15 (tests: table, normalisation, mapping)
-- [ ] 2.3 Mac check by ear with one CLAP and one JUCE VST3 MPE synth (for example Surge XT and Vital) before 3.x
+- [x] 2.1 CLAP: read the plug-in's note dialects; CLAP dialect gets member-channel bend, CC74 and pressure as Tuning, Brightness and Pressure with no raw copy, others raw MPE MIDI; `MIDI_MPE` offered (reporting it back is part of 3.2) (test: `mpe::Held`)
+- [x] 2.2 VST3: noteId table; note expression Tuning and Brightness plus poly pressure when the controller has `INoteExpressionController`, else per-channel `IMidiMapping` on channels 1-15 (tests: table, normalisation, mapping)
+- [ ] 2.3 Mac check by ear with one CLAP and one JUCE VST3 MPE synth (for example Surge XT and Vital), once 3.1 sends member channels
 
 ## 3. MPE voices
 

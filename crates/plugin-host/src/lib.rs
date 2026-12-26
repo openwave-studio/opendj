@@ -29,6 +29,7 @@ pub mod descriptor;
 pub mod display;
 pub mod effects;
 pub mod fm;
+pub mod mpe;
 #[cfg(feature = "pd")]
 pub mod pd;
 #[cfg(feature = "pd")]
