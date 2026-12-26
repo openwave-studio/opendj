@@ -898,6 +898,8 @@ struct Column {
     live: Vec<(u8, f32)>,
     /// The keys held live, by pitch: what per-note expression moves.
     keys_held: u128,
+    /// How many presses hold each pitch (two fingers on one pad).
+    presses: [u8; 128],
     /// The channel expression last sent to the instrument (without MPE, a
     /// lone held key's moves go out as channel messages).
     sent: Expression,
@@ -988,6 +990,7 @@ fn column(i: usize, t: &Track, audible: bool, rate: f64) -> Column {
         events_end: None,
         live: Vec::with_capacity(MAX_LIVE),
         keys_held: 0,
+        presses: [0; 128],
         sent: Expression::REST,
         fx_beat: 0.0,
         deck: None,
@@ -1143,9 +1146,16 @@ impl Column {
     }
 
     fn push_midi(&mut self, m: Midi) {
-        if self.midi.len() < MAX_MIDI {
+        self.try_push_midi(m);
+    }
+
+    /// Whether there was room for `m`.
+    fn try_push_midi(&mut self, m: Midi) -> bool {
+        let room = self.midi.len() < MAX_MIDI;
+        if room {
             self.midi.push(m);
         }
+        room
     }
 
     /// Sends the channel messages that take the instrument from what it
@@ -1157,31 +1167,32 @@ impl Column {
         e: Expression,
         mut midi_out: Option<&mut rtrb::Producer<MidiOut>>,
     ) {
-        let before = self.sent;
-        self.sent = e;
-        let mut msgs = [[0u8; 3]; 3];
-        let mut n = 0;
-        let bend = bend_bytes(e.bend, CHANNEL_BEND_RANGE);
-        if bend != bend_bytes(before.bend, CHANNEL_BEND_RANGE) {
-            msgs[n] = [0xE0, bend[0], bend[1]];
-            n += 1;
-        }
-        if seven_bit(e.slide) != seven_bit(before.slide) {
-            msgs[n] = [0xB0, 74, seven_bit(e.slide)];
-            n += 1;
-        }
-        if seven_bit(e.pressure) != seven_bit(before.pressure) {
-            msgs[n] = [0xD0, seven_bit(e.pressure), 0];
-            n += 1;
-        }
-        for &data in &msgs[..n] {
-            if self.routing.midi_out {
-                if let Some(q) = midi_out.as_deref_mut() {
-                    let _ = q.push(MidiOut { track, data });
-                }
-            } else if self.plugin_instrument() {
-                self.push_midi(Midi { frame: 0, data });
+        let mut send = |c: &mut Column, data: [u8; 3]| -> bool {
+            if c.routing.midi_out {
+                midi_out
+                    .as_deref_mut()
+                    .is_some_and(|q| q.push(MidiOut { track, data }).is_ok())
+            } else if c.plugin_instrument() {
+                c.try_push_midi(Midi { frame: 0, data })
+            } else {
+                true
             }
+        };
+        // Each value counts as sent only once it went out, so one a full
+        // queue dropped goes again with the next change.
+        let bend = bend_bytes(e.bend, CHANNEL_BEND_RANGE);
+        if bend != bend_bytes(self.sent.bend, CHANNEL_BEND_RANGE)
+            && send(self, [0xE0, bend[0], bend[1]])
+        {
+            self.sent.bend = e.bend;
+        }
+        let slide = seven_bit(e.slide);
+        if slide != seven_bit(self.sent.slide) && send(self, [0xB0, 74, slide]) {
+            self.sent.slide = e.slide;
+        }
+        let pressure = seven_bit(e.pressure);
+        if pressure != seven_bit(self.sent.pressure) && send(self, [0xD0, pressure, 0]) {
+            self.sent.pressure = e.pressure;
         }
     }
 }
@@ -1623,8 +1634,6 @@ impl Engine {
         &self.ext[..(frames * self.out_channels).min(self.ext.len())]
     }
 
-    /// Plays a note on a track: out over MIDI, on a plug-in instrument or
-    /// on the built-in sound.
     /// Takes up the moves of held notes since the last block. Without MPE
     /// they reach the instrument as channel messages, while the track
     /// holds one key (two keys would bend together).
@@ -1644,25 +1653,37 @@ impl Engine {
         }
     }
 
+    /// Plays a note on a track: out over MIDI, on a plug-in instrument or
+    /// on the built-in sound.
     fn play_note(&mut self, track: usize, pitch: u8, velocity: f32) {
         let Some(c) = self.columns.get_mut(track) else {
             return;
         };
         let v = (velocity.min(1.0) * 127.0).round() as u8;
-        let key = 1u128 << (pitch & 0x7F);
+        let p = usize::from(pitch & 0x7F);
+        let before = c.keys_held.count_ones();
         if velocity > 0.0 {
-            c.keys_held |= key;
-        } else if c.keys_held & key != 0 {
-            c.keys_held &= !key;
-            // The last key let go: the next note starts unbent.
-            if c.keys_held == 0 && c.sent != Expression::REST {
-                c.send_channel_expression(track, Expression::REST, self.midi_out.as_mut());
+            c.presses[p] = c.presses[p].saturating_add(1);
+            c.keys_held |= 1 << p;
+        } else if c.presses[p] > 0 {
+            c.presses[p] -= 1;
+            if c.presses[p] == 0 {
+                c.keys_held &= !(1 << p);
             }
         }
-        if velocity > 0.0 {
-            // A new press starts at rest, whatever an earlier finger on
-            // the same pitch left.
-            self.monitor.expression.set(track, pitch, Expression::REST);
+        // The channel follows the lone held key: at rest with none or
+        // several (before a second note starts, so it doesn't start bent),
+        // the remaining key's own moves when one is left.
+        let now = c.keys_held.count_ones();
+        if now != before {
+            let e = if now == 1 {
+                self.monitor
+                    .expression
+                    .get(track, c.keys_held.trailing_zeros() as u8)
+            } else {
+                Expression::REST
+            };
+            c.send_channel_expression(track, e, self.midi_out.as_mut());
         }
         if c.midi_effects() {
             // Through the MIDI effects with the track's next block.
@@ -4646,16 +4667,30 @@ mod tests {
         // Only what changed goes out.
         r.monitor.expression.set(0, 60, moved(-2.0));
         assert_eq!(block(&mut studio, &mut r), [[0xE0, 0, 0]]);
-        // A second key: the channel would bend both, so it waits.
+        // A second key: the channel goes to rest before it starts, and
+        // moves wait while two keys would bend together.
         r.commands.push(note(64, 0.8)).ok();
-        block(&mut studio, &mut r);
+        let sent = block(&mut studio, &mut r);
+        let rest = sent.iter().position(|m| *m == [0xE0, 0, 64]);
+        let on = sent.iter().position(|m| *m == [0x90, 64, 102]);
+        assert!(rest.is_some() && rest < on, "{sent:?}");
         r.monitor.expression.set(0, 60, moved(0.5));
-        assert!(block(&mut studio, &mut r)
-            .iter()
-            .all(|m| m[0] & 0xF0 == 0x90));
-        // Both let go: the channel goes back to rest for the next note.
-        r.commands.push(note(64, 0.0)).ok();
+        r.monitor.expression.set(0, 64, moved(-1.0));
+        assert_eq!(block(&mut studio, &mut r), Vec::<[u8; 3]>::new());
+        // 60 let go: the channel takes 64's own moves.
         r.commands.push(note(60, 0.0)).ok();
+        let sent = block(&mut studio, &mut r);
+        assert!(sent.contains(&[0xE0, 0, 32]), "{sent:?}");
+        // Two presses of one pitch: one release keeps it held.
+        r.commands.push(note(64, 0.8)).ok();
+        r.commands.push(note(64, 0.0)).ok();
+        block(&mut studio, &mut r);
+        r.monitor.expression.set(0, 64, moved(0.0));
+        assert!(block(&mut studio, &mut r).contains(&[0xE0, 0, 64]));
+        // The last let go: the channel goes back to rest for the next note.
+        r.monitor.expression.set(0, 64, moved(1.0));
+        block(&mut studio, &mut r);
+        r.commands.push(note(64, 0.0)).ok();
         let sent = block(&mut studio, &mut r);
         assert!(sent.contains(&[0xE0, 0, 64]), "{sent:?}");
         assert!(sent.contains(&[0xB0, 74, 64]), "{sent:?}");
