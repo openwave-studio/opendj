@@ -939,6 +939,7 @@ mod tests {
         use crate::devices::{Settings, UtilitySettings};
         use crate::rack::{Kind, RackSettings};
         let utility = DeviceInfo {
+            mpe: false,
             name: "Utility".into(),
             kind: "Built-in".into(),
             on: true,
@@ -951,6 +952,7 @@ mod tests {
         set[0].devices = vec![
             utility,
             DeviceInfo {
+                mpe: false,
                 name: "Audio Effect Rack".into(),
                 kind: "Built-in".into(),
                 on: true,
@@ -1242,6 +1244,7 @@ mod tests {
         }
         let mut set = crate::clip::demo_set();
         set[0].devices = vec![DeviceInfo {
+            mpe: false,
             name: "Pigments".into(),
             kind: "VST3".into(),
             on: true,

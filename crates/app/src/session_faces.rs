@@ -551,6 +551,7 @@ fn fresh_rack(part: usize) -> DeviceInfo {
         }
     }
     DeviceInfo {
+        mpe: false,
         name: SCALE_CHORD_ARP.into(),
         kind: "Built-in".into(),
         on: true,

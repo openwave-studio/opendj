@@ -2542,7 +2542,7 @@ fn ui(
                         let Some((name, s)) = devices::catalog().into_iter().nth(i) else {
                             return;
                         };
-                        rack_ui::Source::New(Box::new(clip::DeviceInfo {
+                        rack_ui::Source::New(Box::new(clip::DeviceInfo { mpe: false,
                             name: name.into(),
                             kind: "Built-in".into(),
                             on: true,
@@ -2583,7 +2583,7 @@ fn ui(
                 };
                 // Into a rack's chain: a new Simpler there.
                 if let Some(at) = to_rack {
-                    let device = clip::DeviceInfo {
+                    let device = clip::DeviceInfo { mpe: false,
                         name: path
                             .file_stem()
                             .map_or("Simpler".into(), |n| n.to_string_lossy().to_string()),
@@ -2664,7 +2664,7 @@ fn ui(
                     .map_or("Simpler".into(), |n| n.to_string_lossy().to_string());
                 s.path = Some(path);
                 s.sample = Some(sample);
-                let device = clip::DeviceInfo {
+                let device = clip::DeviceInfo { mpe: false,
                     name,
                     kind: "Built-in".into(),
                     on: true,

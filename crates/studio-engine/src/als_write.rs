@@ -712,6 +712,7 @@ mod tests {
         let mut t = Track::new("Deck 1", Sound::Audio, vec![]);
         t.arrangement = vec![placed];
         t.devices.push(DeviceInfo {
+            mpe: false,
             name: "DJ Mixer".into(),
             kind: "Built-in".into(),
             on: true,

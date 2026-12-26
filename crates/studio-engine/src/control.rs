@@ -977,6 +977,35 @@ impl Controls {
             .unwrap_or(false)
     }
 
+    /// Whether a track's device plays in MPE.
+    pub fn device_mpe(&self, track: usize, device: usize) -> bool {
+        self.chains
+            .lock()
+            .ok()
+            .and_then(|c| c.get(track)?.get(device).map(|d| d.mpe))
+            .unwrap_or(false)
+    }
+
+    /// Plays a track's plug-in instrument in MPE (each live note on its own
+    /// MIDI channel, so it bends on its own) or not. Built-in instruments
+    /// don't take it yet.
+    pub fn set_device_mpe(&self, track: usize, device: usize, on: bool) {
+        let Ok(mut all) = self.chains.lock() else {
+            return;
+        };
+        let plugin_instrument = |d: &DeviceInfo| d.plugin.as_ref().is_some_and(|p| p.instrument);
+        if let Some(d) = all
+            .get_mut(track)
+            .and_then(|t| t.get_mut(device))
+            .filter(|d| plugin_instrument(d))
+        {
+            d.mpe = on;
+            self.send(Command::Mpe { track, device, on });
+            drop(all);
+            self.bump();
+        }
+    }
+
     /// A built-in device's settings as they are now.
     pub fn builtin(&self, track: usize, device: usize) -> Option<Settings> {
         self.chains
@@ -3159,6 +3188,7 @@ mod tests {
         let mut set = crate::clip::demo_set();
         set[0].slots[7] = None;
         set[1].devices = vec![crate::clip::DeviceInfo {
+            mpe: false,
             name: "Limiter".into(),
             kind: "Built-in".into(),
             on: true,
