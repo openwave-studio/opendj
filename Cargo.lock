@@ -8307,6 +8307,7 @@ dependencies = [
  "objc2 0.6.5",
  "objc2-app-kit 0.3.2",
  "objc2-foundation 0.3.2",
+ "opendj-app-core",
  "opendj-broadcast",
  "opendj-control",
  "opendj-controllers",
@@ -8347,6 +8348,14 @@ dependencies = [
  "write-fonts",
  "x11-dl",
  "zip 9.9.0",
+]
+
+[[package]]
+name = "opendj-app-core"
+version = "0.9.9-dev"
+dependencies = [
+ "opendj-engine",
+ "opendj-waveform",
 ]
 
 [[package]]
@@ -8698,6 +8707,7 @@ dependencies = [
  "objc2-foundation 0.3.2",
  "objc2-ui-kit 0.3.2",
  "objc2-uniform-type-identifiers 0.3.2",
+ "opendj-app-core",
  "opendj-control",
  "opendj-controllers",
  "opendj-engine",
