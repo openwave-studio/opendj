@@ -2,7 +2,7 @@
 //! (see `methods.rs`), against reference phrases.
 //!
 //!     cargo run --release -p phrase-bench -- LIBRARY [--limit N] [--csv] [--tracks] [--both-grids]
-//!     cargo run --release -p phrase-bench -- --dir DIR [--tracks] [--both-grids] [--sweep]
+//!     cargo run --release -p phrase-bench -- --dir DIR [--tracks] [--both-grids] [--phase N] [--sweep]
 //!
 //! LIBRARY is openDJ's `library.sqlite` (on macOS in
 //! `~/Library/Application Support/openDJ`): every track there with phrases
@@ -24,14 +24,20 @@
 //!   rekordbox's Chorus, Build as Up, Breakdown as Down or Bridge).
 //!
 //! Interior cuts (all but the first phrase) are also reported on the 4-bar
-//! and 8-bar lines, counted on the printed 1-based bars. Bars count from the
-//! track's first whole bar, the bar the waveform and the phrase counter call
-//! bar 1; a grid whose first beat sits before or after the track does not
-//! shift them. `--both-grids` analyses each track on the standard analysis
-//! grid and on the Beat This! grid and reports how many cuts agree within one
-//! bar of the standard grid.
+//! and 8-bar phrase-period lines, counted on the printed 1-based bars. Bars
+//! use the grid's inferred beats per bar (reported in the track summary)
+//! and count from the track's first whole bar, the bar the waveform and the
+//! phrase counter call bar 1; a grid whose first beat sits before or after
+//! the track does not shift them. `--both-grids` analyses each track on the
+//! standard analysis grid and on the Beat This! grid and reports how many
+//! cuts agree within one bar of the standard grid.
 //!
-//! `--sweep` also tries openDJ's fit over a grid of its settings.
+//! `--phase N` pins the detector's phrase phase (a cut's bar index within
+//! the measured phrase period) instead of estimating it from the music.
+//! The track summary prints the measured phrase period, its confidence and
+//! top candidate periods, or `none (8/16 fallback)` when none stands out.
+//! `--sweep` also tries openDJ's fit over a grid of its settings, including
+//! each phase up to 32 bars when none is pinned.
 //! Beat This! refines each grid, as in the app, when its models are in
 //! `OPENDJ_MODELS`; `--dsp-grid` keeps the standard analysis's grid, and
 //! `--own-grid` ignores the grid a reference file gives.
@@ -63,6 +69,7 @@ struct Options {
     csv: bool,
     tracks: bool,
     both_grids: bool,
+    phase: Option<usize>,
     sweep: bool,
 }
 
@@ -74,6 +81,7 @@ fn options() -> Result<Options, String> {
         csv: false,
         tracks: false,
         both_grids: false,
+        phase: None,
         sweep: false,
     };
     let mut args = std::env::args().skip(1);
@@ -88,6 +96,13 @@ fn options() -> Result<Options, String> {
             "--csv" => o.csv = true,
             "--tracks" => o.tracks = true,
             "--both-grids" => o.both_grids = true,
+            "--phase" => {
+                let p: usize = args
+                    .next()
+                    .and_then(|n| n.parse().ok())
+                    .ok_or("--phase needs a whole number")?;
+                o.phase = Some(p);
+            }
             "--dsp-grid" => DSP_GRID.store(true, std::sync::atomic::Ordering::Relaxed),
             "--own-grid" => OWN_GRID.store(true, std::sync::atomic::Ordering::Relaxed),
             "--sweep" => o.sweep = true,
@@ -235,9 +250,10 @@ fn grid_share_text((on4, on8, n): (usize, usize, usize)) -> String {
 /// Count cuts that agree within one bar on `grid`, matching one to one:
 /// (matched, base cuts, other cuts). `a` and `b` are interior cuts in seconds.
 fn agree_within_one_bar(grid: &BeatGrid, a: &[f64], b: &[f64]) -> (usize, usize, usize) {
+    let bar = grid.beats_per_bar();
     let bars = |cuts: &[f64]| -> Vec<f64> {
         cuts.iter()
-            .map(|&seconds| grid.beat_at(seconds) / 4.0)
+            .map(|&seconds| grid.beat_at(seconds) / bar)
             .collect()
     };
     let (a, b) = (bars(a), bars(b));
@@ -245,22 +261,28 @@ fn agree_within_one_bar(grid: &BeatGrid, a: &[f64], b: &[f64]) -> (usize, usize,
 }
 
 /// The detector's interior cuts for a track, in seconds.
-fn cut_seconds(f: &phrases::BarFeatures) -> Vec<f64> {
-    phrases::detect_bars(f, &Params::default())
-        .iter()
-        .skip(1)
-        .map(|p| p.start)
-        .collect()
+fn cut_seconds(f: &phrases::BarFeatures, phase: Option<usize>) -> Vec<f64> {
+    phrases::detect_bars(
+        f,
+        &Params {
+            phase,
+            ..Params::default()
+        },
+    )
+    .iter()
+    .skip(1)
+    .map(|p| p.start)
+    .collect()
 }
 
 /// Two-grid comparison for a track pair (standard, Beat This!).
-fn compare_grids(dsp: &Track, beat: &Track) -> Option<(usize, usize, usize)> {
+fn compare_grids(dsp: &Track, beat: &Track, phase: Option<usize>) -> Option<(usize, usize, usize)> {
     let (fa, fb) = (phrases::bar_features(dsp)?, phrases::bar_features(beat)?);
     let grid = dsp.beat_grid();
     Some(agree_within_one_bar(
         &grid,
-        &cut_seconds(&fa),
-        &cut_seconds(&fb),
+        &cut_seconds(&fa, phase),
+        &cut_seconds(&fb, phase),
     ))
 }
 
@@ -380,7 +402,8 @@ fn from_library(o: &Options) -> Vec<Case> {
                 continue;
             }
         };
-        let bar = |s: f64| t.beat_at(s) / 4.0;
+        let meter = t.beats_per_bar();
+        let bar = |s: f64| t.beat_at(s) / meter;
         let mut truth: Bars = t
             .info
             .markers
@@ -485,7 +508,7 @@ fn from_dir(dir: &Path, limit: usize, both_grids: bool) -> Vec<Case> {
                         .map(|(x, f)| {
                             (
                                 if x <= -1.0 {
-                                    track.beat_at(-1.0 - x) / 4.0
+                                    track.beat_at(-1.0 - x) / track.beats_per_bar()
                                 } else {
                                     x
                                 },
@@ -512,16 +535,17 @@ fn from_dir(dir: &Path, limit: usize, both_grids: bool) -> Vec<Case> {
 /// The grid's bar (0-based) of the detector's bar 0: the first whole bar at
 /// or after the track's start, which the app and the detector call bar 1.
 fn first_bar(t: &Track, f: &phrases::BarFeatures) -> f64 {
-    (t.beat_at(f.starts[0]) / 4.0).round()
+    (t.beat_at(f.starts[0]) / t.beats_per_bar()).round()
 }
 
 /// Phrases in the track's bars, 0-based from its first whole bar (the
 /// detector's bar 0). The first phrase starts at 0 s, in the pickup before
 /// that bar when the track opens off it, and is bar 1 too.
 fn to_bars(t: &Track, first: f64, p: &[Phrase]) -> Bars {
+    let meter = t.beats_per_bar();
     p.iter()
         .map(|p| {
-            let bar = (t.beat_at(p.start) / 4.0 - first).max(0.0);
+            let bar = (t.beat_at(p.start) / meter - first).max(0.0);
             (bar, ours_family(p.kind))
         })
         .collect()
@@ -550,7 +574,7 @@ impl Score {
         self.sec_truth += ts.len();
         self.sec_found += os.len();
         self.sec_hit1 += hits(&ts, &os, 1.0);
-        let end = t.beat_at(t.duration) / 4.0 - first;
+        let end = t.beat_at(t.duration) / t.beats_per_bar() - first;
         self.agree_bars += agreement(truth, ours, end);
         self.bars += end.floor();
         let (ti, to) = edges(truth);
@@ -607,10 +631,10 @@ fn main() {
                 eprintln!("{e}");
             }
             eprintln!(
-                "usage: phrase-bench LIBRARY.sqlite [--limit N] [--csv] [--tracks] [--both-grids]"
+                "usage: phrase-bench LIBRARY.sqlite [--limit N] [--csv] [--tracks] [--both-grids] [--phase N]"
             );
             eprintln!(
-                "       phrase-bench --dir DIR [--limit N] [--tracks] [--both-grids] [--sweep]"
+                "       phrase-bench --dir DIR [--limit N] [--tracks] [--both-grids] [--phase N] [--sweep]"
             );
             std::process::exit(2);
         }
@@ -619,7 +643,7 @@ fn main() {
         Some(d) => from_dir(d, o.limit, o.both_grids),
         None => from_library(&o),
     };
-    let methods = methods::all();
+    let methods = methods::all(o.phase);
     let feats: Vec<_> = cases
         .iter()
         .map(|c| phrases::bar_features(&c.track))
@@ -643,9 +667,10 @@ fn main() {
         let truth = c.truth.as_ref().map(|b| to_track_bars(b, first));
         if o.tracks || c.truth.is_none() || o.both_grids {
             println!(
-                "\n{}  ({:.2} BPM, first beat {:.3} s, {} bars)",
+                "\n{}  ({:.2} BPM, {:.0} beats/bar, first beat {:.3} s, {} bars)",
                 c.name,
                 c.track.bpm,
+                c.track.beats_per_bar(),
                 c.track.first_beat,
                 f.levels.len()
             );
@@ -659,6 +684,10 @@ fn main() {
                     .take(5)
                     .map(|(b, v)| (b + 1, (v * 100.0).round() / 100.0))
                     .collect::<Vec<_>>()
+            );
+            println!(
+                "  phrase period: {}",
+                period_line(&phrases::period_estimate(f))
             );
             if let Some(t) = &truth {
                 println!("  {:<18} {}", "reference", show(t));
@@ -703,7 +732,7 @@ fn main() {
             }
         }
         if let Some((dsp, beat)) = &c.grids {
-            if let Some((matched, base, other)) = compare_grids(dsp, beat) {
+            if let Some((matched, base, other)) = compare_grids(dsp, beat, o.phase) {
                 cross.0 += matched;
                 cross.1 += base;
                 cross.2 += other;
@@ -746,40 +775,48 @@ fn main() {
         eprintln!("{}", s.row(name));
     }
     if o.sweep {
-        eprintln!("\nsweep of openDJ's fit (per_section, novelty_weight, not_eight, snap)");
+        eprintln!("\nsweep of openDJ's fit (per_section, novelty_weight, not_eight, snap, phase)");
         eprintln!("{HEADER}");
         let mut rows: Vec<(f64, String)> = Vec::new();
+        let phases: Vec<Option<usize>> = match o.phase {
+            Some(p) => vec![Some(p)],
+            None => std::iter::once(None).chain((0..32).map(Some)).collect(),
+        };
         for per in [0.6f32, 0.9, 1.2, 1.6, 2.2, 3.0] {
             for nw in [0.0f32, 2.0, 4.0, 8.0] {
                 for ne in [0.2f32, 0.4, 0.8] {
                     for snap in [true, false] {
-                        let p = Params {
-                            per_section: per,
-                            novelty_weight: nw,
-                            not_eight: ne,
-                            snap,
-                            ..Params::default()
-                        };
-                        let mut s = Score::default();
-                        for (c, f) in cases.iter().zip(&feats) {
-                            if let (Some(f), Some(truth)) = (f, &c.truth) {
-                                let first = first_bar(&c.track, f);
-                                s.add(
-                                    &c.track,
-                                    first,
-                                    &to_track_bars(truth, first),
-                                    &to_bars(&c.track, first, &phrases::detect_bars(f, &p)),
-                                );
+                        for &phase in &phases {
+                            let p = Params {
+                                per_section: per,
+                                novelty_weight: nw,
+                                not_eight: ne,
+                                snap,
+                                phase,
+                                ..Params::default()
+                            };
+                            let mut s = Score::default();
+                            for (c, f) in cases.iter().zip(&feats) {
+                                if let (Some(f), Some(truth)) = (f, &c.truth) {
+                                    let first = first_bar(&c.track, f);
+                                    s.add(
+                                        &c.track,
+                                        first,
+                                        &to_track_bars(truth, first),
+                                        &to_bars(&c.track, first, &phrases::detect_bars(f, &p)),
+                                    );
+                                }
                             }
+                            let key = s.f(s.hit1);
+                            rows.push((
+                                key,
+                                s.row(&format!(
+                                    "{per}/{nw}/{ne}/{}/{}",
+                                    if snap { "snap" } else { "-" },
+                                    phase.map_or_else(|| "est".to_string(), |p| format!("p{p}"))
+                                )),
+                            ));
                         }
-                        let key = s.f(s.hit1);
-                        rows.push((
-                            key,
-                            s.row(&format!(
-                                "{per}/{nw}/{ne}/{}",
-                                if snap { "snap" } else { "-" }
-                            )),
-                        ));
                     }
                 }
             }
@@ -789,6 +826,30 @@ fn main() {
             eprintln!("{r}");
         }
     }
+}
+
+/// The measured phrase period line: chosen period or explicit fallback,
+/// confidence, and top candidate periods, with no track names or IDs.
+fn period_line(e: &phrases::PeriodEstimate) -> String {
+    let chosen = e.period.map_or_else(
+        || "none (8/16 fallback)".to_string(),
+        |p| format!("{p} bars"),
+    );
+    let candidates: Vec<String> = e
+        .candidates
+        .iter()
+        .take(4)
+        .map(|c| format!("{} ({:.2})", c.period, c.score))
+        .collect();
+    format!(
+        "{chosen}; confidence {:.2}; candidates: {}",
+        e.confidence,
+        if candidates.is_empty() {
+            "none".to_string()
+        } else {
+            candidates.join(", ")
+        }
+    )
 }
 
 /// Phrases as "1 Intro, 17 Up, …" (bars from 1).
@@ -813,6 +874,33 @@ mod tests {
         assert_eq!(hits(&truth, &[20.0], 4.0), 1);
         let (p, r, f) = f1(2, 3, 4);
         assert!((p - 0.5).abs() < 1e-9 && (r - 2.0 / 3.0).abs() < 1e-9 && f > 0.5);
+    }
+
+    #[test]
+    fn period_line_shows_fallback_or_chosen_candidates() {
+        let chosen = phrases::PeriodEstimate {
+            period: Some(12),
+            confidence: 0.93,
+            candidates: vec![
+                phrases::PeriodCandidate {
+                    period: 12,
+                    score: 0.93,
+                },
+                phrases::PeriodCandidate {
+                    period: 4,
+                    score: 0.11,
+                },
+            ],
+        };
+        assert_eq!(
+            period_line(&chosen),
+            "12 bars; confidence 0.93; candidates: 12 (0.93), 4 (0.11)"
+        );
+        let none = phrases::PeriodEstimate::none();
+        assert_eq!(
+            period_line(&none),
+            "none (8/16 fallback); confidence 0.00; candidates: none"
+        );
     }
 
     #[test]
@@ -914,6 +1002,55 @@ mod tests {
                 [1, 5, 9],
                 "reference on first beat {first_beat}"
             );
+        }
+    }
+
+    #[test]
+    fn bars_use_the_inferred_meter() {
+        // 120 BPM: five beats a bar is 2.5 s. 20 s is bar 8, 22.5 s bar 9.
+        let grid = BeatGrid::constant(120.0, 0.0).with_beats_per_bar(5.0);
+        assert_eq!(agree_within_one_bar(&grid, &[20.0], &[22.5]), (1, 1, 1));
+        for meter in [5.0, 7.0] {
+            let bar = meter * 60.0 / 120.0;
+            let mut t = Track {
+                id: 0,
+                artist: String::new(),
+                title: String::new(),
+                album: String::new(),
+                genre: String::new(),
+                rating: 0,
+                bpm: 120.0,
+                key: String::new(),
+                duration: 20.0 * bar,
+                first_beat: 0.0,
+                grid: Default::default(),
+                source: Source::File(PathBuf::new()),
+                waveform: Arc::new(Waveform {
+                    bins_per_second: 10.0,
+                    levels: vec![vec![[0u8; 8]; (20.0 * bar * 10.0) as usize]],
+                    ..Waveform::default()
+                }),
+                audio: None,
+                cover: None,
+                info: Default::default(),
+            };
+            t.set_grid(BeatGrid::constant(120.0, 0.0).with_beats_per_bar(meter));
+            let f = phrases::bar_features(&t).expect("bars");
+            let first = first_bar(&t, &f);
+            assert_eq!(first, 0.0, "meter {meter}");
+            let phrases = vec![
+                Phrase {
+                    start: 0.0,
+                    kind: PhraseKind::Intro,
+                    energy: 0,
+                },
+                Phrase {
+                    start: f.starts[4],
+                    kind: PhraseKind::Chorus,
+                    energy: 0,
+                },
+            ];
+            assert_eq!(to_bars(&t, first, &phrases)[1].0, 4.0, "meter {meter}");
         }
     }
 

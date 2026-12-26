@@ -48,12 +48,13 @@ pub fn detect(track: &Track) -> Vec<KeyPart> {
         return Vec::new();
     }
     // Bars as the waveform and phrases count them, from the first bar line.
-    let first = (track.beat_at(0.0) / 4.0 - 1e-6).ceil() * 4.0;
+    let bar_beats = track.beats_per_bar();
+    let first = (track.beat_at(0.0) / bar_beats - 1e-6).ceil() * bar_beats;
     let mut starts = Vec::new();
     let mut bars = Vec::new();
     loop {
-        let beat = first + 4.0 * starts.len() as f64;
-        let (a, b) = (track.seconds_at(beat), track.seconds_at(beat + 4.0));
+        let beat = first + bar_beats * starts.len() as f64;
+        let (a, b) = (track.seconds_at(beat), track.seconds_at(beat + bar_beats));
         if b > track.duration + 1e-6 || b <= a {
             break;
         }
@@ -71,7 +72,7 @@ pub fn detect(track: &Track) -> Vec<KeyPart> {
     if runs.len() < 2 {
         return Vec::new();
     }
-    let bar_len = 240.0 / track.bpm;
+    let bar_len = track.beat_length_at(0.0) * bar_beats;
     let phrase_starts = phrase_starts(track);
     runs.iter()
         .enumerate()

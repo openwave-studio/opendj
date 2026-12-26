@@ -14,7 +14,7 @@ use crate::track::Audio;
 /// Bars in the full 5/4 and 7/8 fixtures.
 pub const BARS: usize = 32;
 /// Bars in each section before the arrangement changes.
-const SECTION_BARS: usize = 8;
+pub const SECTION_BARS: usize = 8;
 
 /// A rendered synthetic track and the ground truth it was built from.
 pub struct Fixture {
@@ -49,7 +49,12 @@ pub fn all() -> Vec<Fixture> {
 /// A deterministic track in `meter` beats per bar at `bpm`, `bars` bars
 /// long, with its known beat and downbeat times.
 pub fn odd_meter(meter: usize, bpm: f64, bars: usize) -> Fixture {
-    assert!(meter >= 2 && bpm > 0.0 && bars > 0);
+    odd_meter_sections(meter, bpm, bars, SECTION_BARS)
+}
+
+/// The same, with the arrangement changing every `section_bars` bars.
+pub fn odd_meter_sections(meter: usize, bpm: f64, bars: usize, section_bars: usize) -> Fixture {
+    assert!(meter >= 2 && bpm > 0.0 && bars > 0 && section_bars > 0);
     let sr = f64::from(SYNTH_RATE);
     let srf = SYNTH_RATE as f32;
     let name = match meter {
@@ -95,7 +100,7 @@ pub fn odd_meter(meter: usize, bpm: f64, bars: usize) -> Fixture {
         let in_beat = beats - beat_index as f64;
         let since = ((in_beat * beat_samples) as usize).min(beat_n - 1);
         let bar_index = beat_index.div_euclid(meter as i64).max(0) as usize;
-        let sec = (bar_index / SECTION_BARS) % 4;
+        let sec = (bar_index / section_bars) % 4;
         let in_bar = beat_index.rem_euclid(meter as i64) as usize;
         if sec != section {
             section = sec;

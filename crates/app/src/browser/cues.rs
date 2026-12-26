@@ -164,9 +164,10 @@ fn detail(t: Option<&Track>, c: &Hotcue) -> String {
             None => String::new(),
         };
     };
+    let bar_beats = t.beats_per_bar();
     match c.end {
         Some(end) => {
-            let bars = (t.beat_at(end) - t.beat_at(c.seconds)) / 4.0;
+            let bars = (t.beat_at(end) - t.beat_at(c.seconds)) / bar_beats;
             let bars = (bars * 4.0).round() / 4.0;
             if bars == 1.0 {
                 "1 bar".into()
@@ -176,7 +177,7 @@ fn detail(t: Option<&Track>, c: &Hotcue) -> String {
         }
         None => {
             let beat = t.beat_at(c.seconds) - crate::beat_counter::first_bar_beat(t);
-            let bar = (beat / 4.0 + 1e-6).floor() as i64 + 1;
+            let bar = (beat / bar_beats + 1e-6).floor() as i64 + 1;
             if bar < 1 {
                 "before bar 1".into()
             } else {
