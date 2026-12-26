@@ -1,4 +1,4 @@
-//! Settings › Appearance › Waveforms › Before the first beat: Full, Dimmed
+//! Settings › Appearance › Waveforms › Grid before first beat: Full, Dimmed
 //! or Hidden.
 //!
 //! On a track whose beat grid starts after a quiet pickup (see

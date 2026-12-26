@@ -8,7 +8,7 @@ Since #1722, a track that opens with a quiet pickup gets a beat grid that starts
 
 ## What Changes
 
-- **Settings › Appearance › Waveform gets a "Before the first beat" row: Full, Dimmed or Hidden.** Dimmed is the default.
+- **Settings › Appearance › Waveform gets a "Grid before first beat" row: Full, Dimmed or Hidden.** Dimmed is the default.
 - **Dimmed** draws the beat lines, bar lines and bar numbers before a pickup track's first beat at about a third of their strength. **Full** draws them like the rest, as today; **Hidden** leaves them out.
 - Only tracks whose grid starts after a pickup change. Every other track, a live deck and a grid being edited draw every line in full.
 - The user guide's waveform section explains the row.

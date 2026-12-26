@@ -774,11 +774,12 @@ impl Prefs {
                             ..item(
                                 li::KEY,
                                 SEGMENTED,
-                                &tr!("Before the first beat"),
-                                &tr!("How the large waveforms draw the beat lines before a \
-                                     track's first beat, when it opens with a quiet pickup. \
-                                     Dimmed shows where the music starts and keeps the bars \
-                                     for setting cues in the lead-in."),
+                                &tr!("Grid before first beat"),
+                                &tr!("How the large waveforms draw the beat and bar lines \
+                                     before the first beat of a track that opens with a quiet \
+                                     intro. Dimmed shows where the beat starts and keeps the \
+                                     bars for setting cues in the intro. Other tracks, and a \
+                                     grid being edited, always draw every line."),
                             )
                         });
                     }

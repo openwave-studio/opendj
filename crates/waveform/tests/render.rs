@@ -294,11 +294,19 @@ fn dims_beat_lines_before_a_pickup() {
         let data = read_back(&device, &queue, &view);
         let row = &data[(w * 4 * 2) as usize..(w * 4 * 3) as usize];
         let red = |from: u32, to: u32| (from..to).map(|x| row[x as usize * 4]).max().unwrap();
-        (red(0, 296), red(304, w))
+        (red(0, 296), red(296, 304), red(304, w))
     };
-    let (full_before, full_after) = brightest(None);
-    let (dim_before, dim_after) = brightest(Some((40.0, 0.35)));
-    let (hidden_before, hidden_after) = brightest(Some((40.0, 0.0)));
+    let (full_before, full_first, full_after) = brightest(None);
+    let (dim_before, dim_first, dim_after) = brightest(Some((40.0, 0.35)));
+    let (hidden_before, hidden_first, hidden_after) = brightest(Some((40.0, 0.0)));
+    assert_eq!(dim_first, full_first, "the first beat's line in full");
+    assert_eq!(hidden_first, full_first, "the first beat's line in full");
+    // A tempo edit can leave the first beat a few ms off the grid start.
+    let (_, nudged_first, _) = brightest(Some((40.003, 0.0)));
+    assert_eq!(
+        nudged_first, full_first,
+        "a first beat just before the start"
+    );
     assert_eq!(
         dim_after, full_after,
         "lines after the first beat unchanged"

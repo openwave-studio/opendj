@@ -750,8 +750,9 @@ fn bar_number(x: f32, y: f32, k: f32, sec: u32) -> f32 {
     let at = start + m * beat_len;
     // The first section's bars run back to the start of the track; later
     // ones begin at their section.
-    // Before a pickup's first beat, at the lead-in strength.
-    let fade = select(1.0, p.grid_lead.y, at < p.grid_lead.x - 0.001 * beat_len);
+    // Before a pickup's first beat, at the lead-in strength. Half a beat
+    // of slack: a tempo edit can leave the first beat a little off it.
+    let fade = select(1.0, p.grid_lead.y, at < p.grid_lead.x - 0.5 * beat_len);
     if (fade <= 0.0 || at < 0.0 || (at >= f32(p.num_bins) && p.live == 0u) || (sec > 0u && at < start - 0.001 * beat_len)) {
         return 0.0;
     }
@@ -1370,8 +1371,9 @@ fn fs_main(@builtin(position) frag: vec4<f32>) -> @location(0) vec4<f32> {
         // The first section's beats run back to the start of the track.
         if (sec > 0u || grid_start(sec) + n * beat_len >= 0.0) {
             // Bar lines a little wider while the grid is edited; before a
-            // pickup's first beat, at the lead-in strength.
-            let lead = select(1.0, p.grid_lead.y, bx_bin < p.grid_lead.x - 0.001 * beat_len);
+            // pickup's first beat (half a beat of slack, as for the bar
+            // numbers), at the lead-in strength.
+            let lead = select(1.0, p.grid_lead.y, bx_bin < p.grid_lead.x - 0.5 * beat_len);
             let a = line(x, bx, select(0.5, 0.9, is_bar && p.grid_edit == 1u) * k) * lead;
             if (is_bar) { bar_a = a; } else { beat_a = a; }
         }
