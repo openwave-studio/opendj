@@ -398,11 +398,13 @@ impl Trace {
 
 /// The leading deck's beat grid moved onto a live deck's window, so the live
 /// part's beats line up with it. The leader is at beat `beat` (beat 0 a bar
-/// line), at `bpm` as its grid says there, playing at `speed` times that;
-/// the live deck's play line is `play_seconds` into its window.
+/// line), with `beats_per_bar` beats a bar, at `bpm` as its grid says there,
+/// playing at `speed` times that; the live deck's play line is
+/// `play_seconds` into its window.
 pub fn leader_grid(
     bpm: f64,
     beat: f64,
+    beats_per_bar: f64,
     speed: f64,
     play_seconds: f64,
 ) -> [Option<GridSection>; GRID_SECTIONS] {
@@ -412,6 +414,7 @@ pub fn leader_grid(
         g[0] = Some(GridSection {
             seconds: play_seconds - beat * 60.0 / bpm,
             bpm,
+            beats_per_bar,
             beat: 0.0,
         });
     }
@@ -428,6 +431,7 @@ pub fn track_grid(
     leader_grid(
         leader.bpm_at(seconds),
         leader.beat_at(seconds),
+        leader.beats_per_bar(),
         speed,
         play_seconds,
     )
@@ -559,15 +563,28 @@ mod tests {
     #[test]
     fn the_leaders_beats_line_up_on_the_live_deck() {
         // The leader is on beat 20, a bar line: so is the live play line.
-        let g = leader_grid(120.0, 20.0, 1.0, 8.192)[0].unwrap();
+        let g = leader_grid(120.0, 20.0, 4.0, 1.0, 8.192)[0].unwrap();
         assert_eq!(g.bpm, 120.0);
+        assert_eq!(g.beats_per_bar, 4.0);
         let beats_at_play = (8.192 - g.seconds) * g.bpm / 60.0;
         assert!((beats_at_play - 20.0).abs() < 1e-9);
         // Sped up, the beats come faster.
-        let fast = leader_grid(120.0, 20.0, 1.08, 8.192)[0].unwrap();
+        let fast = leader_grid(120.0, 20.0, 4.0, 1.08, 8.192)[0].unwrap();
         assert!((fast.bpm - 129.6).abs() < 1e-9);
         // No tempo, no grid.
-        assert!(leader_grid(0.0, 20.0, 1.0, 8.192)[0].is_none());
+        assert!(leader_grid(0.0, 20.0, 4.0, 1.0, 8.192)[0].is_none());
+    }
+
+    #[test]
+    fn tracks_the_leaders_meter() {
+        let mut t = (*opendj_engine::sample_library()[0]).clone();
+        t.bpm = 120.0;
+        t.first_beat = 0.0;
+        t.grid = Default::default();
+        t.duration = 600.0;
+        t.set_grid(t.beat_grid().with_beats_per_bar(7.0));
+        let g = track_grid(&t, 8.0, 1.0, 8.192)[0].unwrap();
+        assert_eq!(g.beats_per_bar, 7.0);
     }
 
     fn bit(n: u8) -> u128 {

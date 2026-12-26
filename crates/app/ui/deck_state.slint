@@ -104,7 +104,9 @@ export struct BeatCount {
     // A track with a tempo is loaded and the counter is on.
     shown: bool,
     playing: bool,
-    // The beat in the bar, 0 to 3 (0 the downbeat).
+    // Beats in the bar (the grid's meter).
+    bar-beats: int,
+    // The beat in the bar, 0 to bar-beats - 1 (0 the downbeat).
     beat: int,
     // The bar in its group of four, 0 to 3, from the phrase's start.
     bar: int,
