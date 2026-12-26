@@ -2556,6 +2556,23 @@ impl Controls {
         }
     }
 
+    /// Moves a note held on `track` (the `pitch` [`Controls::note`]
+    /// started): `bend` in semitones from its pitch, `slide` and
+    /// `pressure` 0..1. Safe from any thread and as often as a finger
+    /// moves: only the latest values reach the next block. A track without
+    /// MPE moves its instrument's channel while it holds one key.
+    pub fn note_expression(&self, track: usize, pitch: u8, bend: f32, slide: f32, pressure: f32) {
+        self.monitor.expression.set(
+            track,
+            pitch,
+            crate::expression::Expression {
+                bend,
+                slide,
+                pressure,
+            },
+        );
+    }
+
     // ------------------------------------------------------- selection
 
     pub fn selected_track(&self) -> usize {

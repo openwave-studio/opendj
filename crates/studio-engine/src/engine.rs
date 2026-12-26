@@ -38,6 +38,7 @@ use crate::clip::{
     AudioTo, Clip, FollowAction, Io, LaunchMode, Lock, Monitoring, Sound, Track, LAUNCH_GRIDS,
     MAX_PITCH, MAX_SCENES, MAX_TRACKS,
 };
+use crate::expression::{bend_bytes, seven_bit, Expression, Expressions, CHANNEL_BEND_RANGE};
 use crate::sound::{self, Drums, Instrument, Synth, PARAMS};
 use opendj_engine::keyshift::KeyShifter;
 
@@ -556,6 +557,9 @@ pub struct Monitor {
     largest: AtomicU32,
     /// The same wait in beats at the tempo now, as `f64` bits.
     late: AtomicU64,
+    /// Held notes' moves (bend, slide, pressure), set from outside and
+    /// read by the audio thread each block.
+    pub(crate) expression: Expressions,
 }
 
 /// A peak, starting a new one.
@@ -586,6 +590,7 @@ impl Monitor {
             latency: std::array::from_fn(|_| AtomicU32::new(0)),
             largest: AtomicU32::new(0),
             late: AtomicU64::new(0),
+            expression: Expressions::default(),
         }
     }
 
@@ -891,6 +896,11 @@ struct Column {
     events_end: Option<f64>,
     /// Notes played live, waiting for the track's MIDI effects.
     live: Vec<(u8, f32)>,
+    /// The keys held live, by pitch: what per-note expression moves.
+    keys_held: u128,
+    /// The channel expression last sent to the instrument (without MPE, a
+    /// lone held key's moves go out as channel messages).
+    sent: Expression,
     /// The MIDI effects' clock: the beat the next block starts on. It runs
     /// on while the transport is stopped, so an arpeggio plays from the
     /// keys.
@@ -977,6 +987,8 @@ fn column(i: usize, t: &Track, audible: bool, rate: f64) -> Column {
         routing: Routing::from(&t.io),
         events_end: None,
         live: Vec::with_capacity(MAX_LIVE),
+        keys_held: 0,
+        sent: Expression::REST,
         fx_beat: 0.0,
         deck: None,
         deck_to: None,
@@ -1133,6 +1145,43 @@ impl Column {
     fn push_midi(&mut self, m: Midi) {
         if self.midi.len() < MAX_MIDI {
             self.midi.push(m);
+        }
+    }
+
+    /// Sends the channel messages that take the instrument from what it
+    /// was last sent to `e`: pitch bend, CC74 and channel pressure on
+    /// channel 1, only those that changed.
+    fn send_channel_expression(
+        &mut self,
+        track: usize,
+        e: Expression,
+        mut midi_out: Option<&mut rtrb::Producer<MidiOut>>,
+    ) {
+        let before = self.sent;
+        self.sent = e;
+        let mut msgs = [[0u8; 3]; 3];
+        let mut n = 0;
+        let bend = bend_bytes(e.bend, CHANNEL_BEND_RANGE);
+        if bend != bend_bytes(before.bend, CHANNEL_BEND_RANGE) {
+            msgs[n] = [0xE0, bend[0], bend[1]];
+            n += 1;
+        }
+        if seven_bit(e.slide) != seven_bit(before.slide) {
+            msgs[n] = [0xB0, 74, seven_bit(e.slide)];
+            n += 1;
+        }
+        if seven_bit(e.pressure) != seven_bit(before.pressure) {
+            msgs[n] = [0xD0, seven_bit(e.pressure), 0];
+            n += 1;
+        }
+        for &data in &msgs[..n] {
+            if self.routing.midi_out {
+                if let Some(q) = midi_out.as_deref_mut() {
+                    let _ = q.push(MidiOut { track, data });
+                }
+            } else if self.plugin_instrument() {
+                self.push_midi(Midi { frame: 0, data });
+            }
         }
     }
 }
@@ -1480,6 +1529,10 @@ impl Engine {
     /// Keeps what's kept by track number in step after a track came in at
     /// `at` (`insert`) or left from there: fades and chain edits waiting.
     fn tracks_moved(&mut self, at: usize, insert: bool) {
+        // Moves wait by track number: those of the tracks that moved go.
+        for t in at..MAX_TRACKS {
+            self.monitor.expression.clear(t);
+        }
         self.fade_out = shift_bits(
             self.fade_out & !(if insert { 0 } else { bit(at) }),
             at,
@@ -1572,11 +1625,45 @@ impl Engine {
 
     /// Plays a note on a track: out over MIDI, on a plug-in instrument or
     /// on the built-in sound.
+    /// Takes up the moves of held notes since the last block. Without MPE
+    /// they reach the instrument as channel messages, while the track
+    /// holds one key (two keys would bend together).
+    pub(crate) fn take_expression(&mut self) {
+        let monitor = self.monitor.clone();
+        for (t, c) in self.columns.iter_mut().enumerate() {
+            let held = c.keys_held;
+            let mut latest = None;
+            monitor.expression.take(t, |pitch, e| {
+                if held.count_ones() == 1 && held & (1u128 << (pitch & 0x7F)) != 0 {
+                    latest = Some(e);
+                }
+            });
+            if let Some(e) = latest {
+                c.send_channel_expression(t, e, self.midi_out.as_mut());
+            }
+        }
+    }
+
     fn play_note(&mut self, track: usize, pitch: u8, velocity: f32) {
         let Some(c) = self.columns.get_mut(track) else {
             return;
         };
         let v = (velocity.min(1.0) * 127.0).round() as u8;
+        let key = 1u128 << (pitch & 0x7F);
+        if velocity > 0.0 {
+            c.keys_held |= key;
+        } else if c.keys_held & key != 0 {
+            c.keys_held &= !key;
+            // The last key let go: the next note starts unbent.
+            if c.keys_held == 0 && c.sent != Expression::REST {
+                c.send_channel_expression(track, Expression::REST, self.midi_out.as_mut());
+            }
+        }
+        if velocity > 0.0 {
+            // A new press starts at rest, whatever an earlier finger on
+            // the same pitch left.
+            self.monitor.expression.set(track, pitch, Expression::REST);
+        }
         if c.midi_effects() {
             // Through the MIDI effects with the track's next block.
             if c.live.len() < MAX_LIVE {
@@ -3759,6 +3846,7 @@ impl Studio {
                 None => {}
             }
         }
+        self.engine.take_expression();
         if linked.is_none() && self.engine.playing() {
             let beat = self.clock.beat_now();
             if let Some(bpm) = self.engine.tempo_at(beat) {
@@ -4525,6 +4613,53 @@ mod tests {
                 .any(|m| m.track == 0 && m.data == [0x90, 60, 127]),
             "{sent:?}"
         );
+    }
+
+    #[test]
+    fn a_lone_held_key_bends_its_channel_and_two_keys_dont() {
+        use crate::expression::Expression;
+        let mut set = one_note_set();
+        set[0].io.midi_to = Some(("Synth".into(), 1));
+        let (mut studio, mut r) = Studio::new(&set, 48_000.0, 120.0);
+        let mut out = vec![[0.0f32; 2]; BLOCK];
+        let mut block = |studio: &mut Studio, r: &mut Remote| -> Vec<[u8; 3]> {
+            studio.process(&mut out);
+            std::iter::from_fn(|| r.midi_out.pop().ok())
+                .map(|m| m.data)
+                .collect()
+        };
+        let note = |pitch, velocity| Command::Note {
+            track: 0,
+            pitch,
+            velocity,
+        };
+        let moved = |bend| Expression {
+            bend,
+            slide: 0.75,
+            pressure: 0.5,
+        };
+        r.commands.push(note(60, 0.8)).ok();
+        block(&mut studio, &mut r);
+        r.monitor.expression.set(0, 60, moved(1.0));
+        let sent = block(&mut studio, &mut r);
+        assert_eq!(sent, [[0xE0, 0, 96], [0xB0, 74, 95], [0xD0, 64, 0]]);
+        // Only what changed goes out.
+        r.monitor.expression.set(0, 60, moved(-2.0));
+        assert_eq!(block(&mut studio, &mut r), [[0xE0, 0, 0]]);
+        // A second key: the channel would bend both, so it waits.
+        r.commands.push(note(64, 0.8)).ok();
+        block(&mut studio, &mut r);
+        r.monitor.expression.set(0, 60, moved(0.5));
+        assert!(block(&mut studio, &mut r)
+            .iter()
+            .all(|m| m[0] & 0xF0 == 0x90));
+        // Both let go: the channel goes back to rest for the next note.
+        r.commands.push(note(64, 0.0)).ok();
+        r.commands.push(note(60, 0.0)).ok();
+        let sent = block(&mut studio, &mut r);
+        assert!(sent.contains(&[0xE0, 0, 64]), "{sent:?}");
+        assert!(sent.contains(&[0xB0, 74, 64]), "{sent:?}");
+        assert!(sent.contains(&[0xD0, 0, 0]), "{sent:?}");
     }
 
     /// The plug-in helper, built once next to the test binary.

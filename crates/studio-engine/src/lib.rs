@@ -24,6 +24,7 @@ pub mod drift;
 pub mod drum_sampler;
 pub mod drum_synth;
 pub mod engine;
+pub mod expression;
 pub mod fm_synth;
 pub mod freeze;
 pub mod fx;
