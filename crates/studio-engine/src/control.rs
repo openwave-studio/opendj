@@ -408,7 +408,7 @@ impl Controls {
             params,
             selected_track: AtomicUsize::new(0),
             selected_scene: AtomicI32::new(-1),
-            quantize: AtomicU8::new(0),
+            quantize: AtomicU8::new(Quantize::BAR.index() as u8),
             key: Mutex::new(Key::default()),
             io: Mutex::new(set.iter().map(|t| t.io.clone()).collect()),
             chains: Mutex::new(set.iter().map(|t| t.devices.clone()).collect()),
@@ -2525,25 +2525,22 @@ impl Controls {
     }
 
     pub fn quantize(&self) -> Quantize {
-        match self.quantize.load(Ordering::Relaxed) {
-            1 => Quantize::Beat,
-            2 => Quantize::Off,
-            _ => Quantize::Bar,
+        Quantize::from_index(usize::from(self.quantize.load(Ordering::Relaxed)))
+    }
+
+    /// Sets the global launch quantization.
+    pub fn set_quantize(&self, q: Quantize) {
+        if q == self.quantize() {
+            return;
         }
+        self.quantize.store(q.index() as u8, Ordering::Relaxed);
+        self.send(Command::Quantize(q));
+        self.bump();
     }
 
     pub fn next_quantize(&self) -> Quantize {
         let q = self.quantize().next();
-        self.quantize.store(
-            match q {
-                Quantize::Bar => 0,
-                Quantize::Beat => 1,
-                Quantize::Off => 2,
-            },
-            Ordering::Relaxed,
-        );
-        self.send(Command::Quantize(q));
-        self.bump();
+        self.set_quantize(q);
         q
     }
 

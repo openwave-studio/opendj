@@ -412,6 +412,8 @@ struct Doc {
     path: Option<PathBuf>,
     key: Option<scale::Key>,
     main_volume: Option<f32>,
+    /// Its global launch quantization (none: 1 Bar).
+    quantize: Option<Quantize>,
     /// The scenes' names and colours (none: unnamed rows).
     scenes: Vec<clip::Scene>,
 }
@@ -423,6 +425,7 @@ impl Doc {
             path,
             key: None,
             main_volume: None,
+            quantize: None,
             scenes: Vec::new(),
         }
     }
@@ -504,6 +507,7 @@ fn studio_opened(set: set_file::SetFile, name: String, path: Option<&Path>) -> O
             path: path.map(Path::to_path_buf),
             key: Some(set.key),
             main_volume: Some(set.main_volume),
+            quantize: Some(Quantize::from_index(usize::from(set.quantize))),
             scenes: set.scenes,
         },
     }
@@ -649,6 +653,7 @@ fn open_set(path: &Path) -> Result<Opened, String> {
         note,
         doc: Doc {
             scenes: set.scene_list,
+            quantize: Some(set.quantize),
             ..Doc::new(name, None)
         },
         timeline: Default::default(),
@@ -939,7 +944,15 @@ fn ui(
     window.set_palette(ModelRc::new(VecModel::from(
         als::PALETTE.iter().map(|&c| color(c)).collect::<Vec<_>>(),
     )));
-    window.set_quantize(Quantize::Bar.label().into());
+    if let Some(q) = doc.quantize {
+        controls.set_quantize(q);
+    }
+    window.set_quantize(controls.quantize().label().into());
+    window.set_quantize_options(ModelRc::new(VecModel::from(
+        Quantize::all()
+            .map(|q| SharedString::from(q.label()))
+            .collect::<Vec<_>>(),
+    )));
     if let Some(key) = doc.key {
         controls.edit_key(|k| *k = key);
     }
@@ -1756,12 +1769,8 @@ fn ui(
         });
         let c = controls.clone();
         window.on_pick_quantize(move |i| {
-            let want = ["None", "1/4", "1 Bar"].get(i as usize).copied();
-            for _ in 0..3 {
-                if Some(c.quantize().label()) == want {
-                    break;
-                }
-                c.next_quantize();
+            if let Ok(i) = usize::try_from(i) {
+                c.set_quantize(Quantize::from_index(i));
             }
         });
         let c = controls.clone();
@@ -2997,6 +3006,7 @@ fn set_now(c: &Controls, returns: &[(String, u32)]) -> set_file::SetFile {
         tempo: c.monitor.tempo(),
         key: c.key(),
         main_volume: c.main_volume(),
+        quantize: c.quantize().index() as u8,
         returns: returns.to_vec(),
         tracks: c.snapshot(),
         scenes: c.scenes(),

@@ -32,6 +32,10 @@ pub struct SetFile {
     pub key: Key,
     /// The Main fader (0..1).
     pub main_volume: f32,
+    /// The global launch quantization, by its place in Live's list
+    /// ([`crate::clip::LAUNCH_GRIDS`]); older files have none: 1 Bar.
+    #[serde(default = "bar")]
+    pub quantize: u8,
     /// The return tracks' names and colours.
     #[serde(default)]
     pub returns: Vec<(String, u32)>,
@@ -49,6 +53,10 @@ pub struct SetFile {
     pub decks: Vec<u32>,
 }
 
+fn bar() -> u8 {
+    crate::engine::Quantize::BAR.index() as u8
+}
+
 impl SetFile {
     pub fn new(tracks: Vec<Track>, tempo: f64) -> SetFile {
         SetFile {
@@ -56,6 +64,7 @@ impl SetFile {
             tempo,
             key: Key::default(),
             main_volume: crate::control::UNITY,
+            quantize: bar(),
             returns: Vec::new(),
             tracks,
             scenes: Vec::new(),
@@ -237,6 +246,7 @@ mod tests {
         });
         let mut set = SetFile::new(tracks, 128.5);
         set.key.root = 2;
+        set.quantize = 11;
         set.returns = vec![("A Reverb".into(), 0x112233)];
         let dir = std::env::temp_dir().join(format!("odset-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
@@ -247,6 +257,7 @@ mod tests {
 
         assert_eq!(back.tempo, 128.5);
         assert_eq!(back.key.root, 2);
+        assert_eq!(back.quantize, 11);
         assert_eq!(back.returns, set.returns);
         assert_eq!(back.tracks.len(), set.tracks.len());
         for (a, b) in set.tracks.iter().zip(&back.tracks) {
@@ -272,6 +283,15 @@ mod tests {
                 }
             }
         }
+    }
+
+    #[test]
+    fn an_older_set_launches_on_the_bar() {
+        let set = SetFile::new(Vec::new(), 120.0);
+        let mut text: serde_json::Value = serde_json::to_value(&set).unwrap();
+        text.as_object_mut().unwrap().remove("quantize");
+        let back = from_str(&text.to_string()).unwrap();
+        assert_eq!(back.quantize, crate::engine::Quantize::BAR.index() as u8);
     }
 
     #[test]

@@ -21,6 +21,7 @@
 - [x] 2.9 The face's preset box lists and loads the track instrument's presets
 - [x] 2.10 An instrument dropped from the Jam tree on a deck comes in as a new Session MIDI track that deck shows
 - [x] 2.11 A rack in the Session's device bar shows its macros (which can be hidden) and the devices in it, each folded to a strip or open to its knobs on its own
+- [x] 2.12 The Session bar's global launch quantize offers Live's whole list (None, 8 Bars to 1/32, triplets), is saved with the Session, comes in from Live sets, and is `[Session1],launch_quantize` for controllers and the phone remote
 
 ## 3. Wording
 

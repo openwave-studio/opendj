@@ -1033,6 +1033,7 @@ impl Engine {
         let live_wave_rx = live_wave_rx.try_into().ok();
         let inputs = std::array::from_fn(|i| Input::new(registry, i, sample_rate));
         let face_scales = crate::inputs::create_session_faces(registry);
+        crate::inputs::create_session_controls(registry);
         let ducker = Ducker::new(registry, sample_rate);
         crate::midi_clock::create_controls(registry);
         (

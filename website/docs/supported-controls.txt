@@ -7782,6 +7782,7 @@
 [Session1],VuMeterR
 [Session1],enabled
 [Session1],input_configured
+[Session1],launch_quantize
 [Session1],main_mix
 [Session1],master
 [Session1],mute

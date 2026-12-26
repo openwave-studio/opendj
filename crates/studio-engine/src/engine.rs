@@ -35,8 +35,8 @@ use crate::arrangement::{Arranged, Lane, Target, Timeline};
 #[cfg(test)]
 use crate::clip::TRACKS;
 use crate::clip::{
-    AudioTo, Clip, FollowAction, Io, LaunchMode, Lock, Monitoring, Sound, Track, MAX_PITCH,
-    MAX_SCENES, MAX_TRACKS,
+    AudioTo, Clip, FollowAction, Io, LaunchMode, Lock, Monitoring, Sound, Track, LAUNCH_GRIDS,
+    MAX_PITCH, MAX_SCENES, MAX_TRACKS,
 };
 use crate::sound::{self, Drums, Instrument, Synth, PARAMS};
 use opendj_engine::keyshift::KeyShifter;
@@ -44,37 +44,54 @@ use opendj_engine::keyshift::KeyShifter;
 /// Beats in a bar; also the Link quantum, so bars line up with openDJ's.
 pub const QUANTUM: f64 = 4.0;
 
-/// Where launches wait for.
+/// Where launches wait for: the Session's global launch quantization, one
+/// of [`LAUNCH_GRIDS`] by its place in Live's list (also Live's
+/// `GlobalQuantisation` number): 0 None, 1 8 Bars, ... 4 1 Bar, ... 13 1/32.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Quantize {
-    Bar,
-    Beat,
-    Off,
-}
+pub struct Quantize(u8);
 
 impl Quantize {
+    pub const OFF: Quantize = Quantize(0);
+    pub const BAR: Quantize = Quantize(4);
+    pub const BEAT: Quantize = Quantize(7);
+
+    /// The choice at `index` in [`LAUNCH_GRIDS`]; 1 Bar past its end.
+    pub fn from_index(index: usize) -> Quantize {
+        if index < LAUNCH_GRIDS.len() {
+            Quantize(index as u8)
+        } else {
+            Quantize::BAR
+        }
+    }
+
+    /// Its place in [`LAUNCH_GRIDS`].
+    pub fn index(self) -> usize {
+        usize::from(self.0)
+    }
+
+    /// Every choice, in Live's order.
+    pub fn all() -> impl Iterator<Item = Quantize> {
+        (0..LAUNCH_GRIDS.len()).map(Quantize::from_index)
+    }
+
     pub fn label(self) -> &'static str {
-        match self {
-            Quantize::Bar => "1 Bar",
-            Quantize::Beat => "1/4",
-            Quantize::Off => "None",
-        }
+        LAUNCH_GRIDS[self.index()].1
     }
 
+    /// The next choice in the list, None after 1/32.
     pub fn next(self) -> Quantize {
-        match self {
-            Quantize::Bar => Quantize::Beat,
-            Quantize::Beat => Quantize::Off,
-            Quantize::Off => Quantize::Bar,
-        }
+        Quantize::from_index((self.index() + 1) % LAUNCH_GRIDS.len())
     }
 
-    fn grid(self) -> f64 {
-        match self {
-            Quantize::Bar => QUANTUM,
-            Quantize::Beat => 1.0,
-            Quantize::Off => 0.0,
-        }
+    /// The grid in beats; 0 for None.
+    pub fn grid(self) -> f64 {
+        LAUNCH_GRIDS[self.index()].0
+    }
+}
+
+impl Default for Quantize {
+    fn default() -> Quantize {
+        Quantize::BAR
     }
 }
 
@@ -1378,7 +1395,7 @@ impl Engine {
             shown_scenes: std::cell::Cell::new(0),
             program: Program::compile(tracks),
             columns,
-            quantize: Quantize::Bar,
+            quantize: Quantize::BAR,
             playing: false,
             last_end: None,
             events: Vec::with_capacity(MAX_EVENTS),
@@ -3887,11 +3904,26 @@ mod tests {
 
     #[test]
     fn launch_points() {
-        assert_eq!(next_launch(5.5, Quantize::Bar), 8.0);
-        assert_eq!(next_launch(8.0, Quantize::Bar), 8.0);
-        assert_eq!(next_launch(8.0 + 1e-12, Quantize::Bar), 8.0);
-        assert_eq!(next_launch(5.5, Quantize::Beat), 6.0);
-        assert_eq!(next_launch(5.5, Quantize::Off), 5.5);
+        assert_eq!(next_launch(5.5, Quantize::BAR), 8.0);
+        assert_eq!(next_launch(8.0, Quantize::BAR), 8.0);
+        assert_eq!(next_launch(8.0 + 1e-12, Quantize::BAR), 8.0);
+        assert_eq!(next_launch(5.5, Quantize::BEAT), 6.0);
+        assert_eq!(next_launch(5.5, Quantize::OFF), 5.5);
+        // Live's whole list: two bars, a triplet eighth.
+        assert_eq!(next_launch(5.5, Quantize::from_index(3)), 8.0);
+        assert!((next_launch(0.4, Quantize::from_index(10)) - 2.0 / 3.0).abs() < 1e-9);
+    }
+
+    #[test]
+    fn global_quantize_counts_as_live_does() {
+        let labels: Vec<_> = Quantize::all().map(Quantize::label).collect();
+        assert_eq!(labels.len(), 14);
+        assert_eq!(labels[0], "None");
+        assert_eq!(Quantize::BAR.label(), "1 Bar");
+        assert_eq!(Quantize::BEAT.label(), "1/4");
+        assert_eq!(labels[13], "1/32");
+        assert_eq!(Quantize::from_index(99), Quantize::BAR);
+        assert_eq!(Quantize::from_index(13).next(), Quantize::OFF);
     }
 
     #[test]
