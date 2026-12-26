@@ -411,6 +411,9 @@ struct Params {
     grid_beat: [[f32; 4]; GRID_SECTIONS / 4],
     grid_index: [[f32; 4]; GRID_SECTIONS / 4],
     grid_bar: [[f32; 4]; GRID_SECTIONS / 4],
+    /// Beats before a track's first beat (a pickup): where it is (x, in
+    /// slices) and how strongly their lines draw (y, 1 in full).
+    grid_lead: [f32; 4],
     /// The text atlas: cell width and height, the digits' advance and
     /// height, in atlas pixels.
     digit: [f32; 4],
@@ -1124,6 +1127,8 @@ pub struct WaveformView {
     live: bool,
     /// Draws the grid louder (see [`WaveformView::set_grid_edit`]).
     grid_edit: bool,
+    /// Beat lines before a pickup (see [`WaveformView::set_lead_in`]).
+    lead_in: Option<(f64, f32)>,
     /// Lanes of marks over the waveform (see [`WaveformView::set_lanes`]).
     lanes: Option<Lanes>,
     /// A live instrument deck's look and scope (see
@@ -1202,6 +1207,7 @@ impl WaveformView {
             empty,
             live: false,
             grid_edit: false,
+            lead_in: None,
             lanes: None,
             live_look: LiveLook::Track,
             scope: None,
@@ -1277,6 +1283,13 @@ impl WaveformView {
     /// Draws the beat grid louder, for editing it (scrolling only).
     pub fn set_grid_edit(&mut self, on: bool) {
         self.grid_edit = on;
+    }
+
+    /// A track whose beat grid starts after a pickup: its beat and bar
+    /// lines before `seconds` draw at `strength` (0 hides them, 1 draws
+    /// them in full); none draws every line in full. Scrolling only.
+    pub fn set_lead_in(&mut self, lead_in: Option<(f64, f32)>) {
+        self.lead_in = lead_in;
     }
 
     pub fn set_live(&mut self, live: bool) {
@@ -1433,6 +1446,7 @@ impl WaveformView {
             grid_beat: [[0.0; 4]; GRID_SECTIONS / 4],
             grid_index: [[0.0; 4]; GRID_SECTIONS / 4],
             grid_bar: [[0.0; 4]; GRID_SECTIONS / 4],
+            grid_lead: [0.0, 1.0, 0.0, 0.0],
             digit: renderer.digits.metrics,
             level_offset: track.map_or([[0; 4]; 4], |t| t.level_offset),
             level_len: track.map_or([[0; 4]; 4], |t| t.level_len),
@@ -1561,6 +1575,9 @@ impl WaveformView {
                 params.grid_bar[r][c] =
                     ((section.beat - f.first_bar_beat) / 4.0).floor() as f32 + 1.0;
                 params.grid_count = k as u32 + 1;
+            }
+            if let Some((seconds, strength)) = self.lead_in {
+                params.grid_lead = [to_bin(seconds), strength.clamp(0.0, 1.0), 0.0, 0.0];
             }
             params.cue_bin = f.cue.map(to_bin).unwrap_or(-1.0);
             if let Some((a, b)) = f.loop_range {

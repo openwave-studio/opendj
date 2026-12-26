@@ -170,6 +170,7 @@ mod usage;
 mod vinyl;
 mod vocal_pass;
 mod wall_clock;
+mod wave_lead_in;
 mod wave_look;
 mod wave_quality;
 mod wave_samples;
@@ -1106,6 +1107,7 @@ fn run(graphics: Rc<graphics::Choice>) -> Result<(), Box<dyn std::error::Error>>
         quit_prompt::load();
         wave_look::load();
         wave_quality::load();
+        wave_lead_in::load();
         wave_look::install(&app);
         let app_weak = app.as_weak();
         vocal_pass::start(move || {

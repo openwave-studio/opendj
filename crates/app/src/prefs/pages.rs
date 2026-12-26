@@ -765,6 +765,24 @@ impl Prefs {
                         ),
                     ]);
                     {
+                        use crate::wave_lead_in as li;
+                        items.push(PrefItem {
+                            choices: strings(
+                                &li::LABELS.map(|l| opendj_i18n::translate_here("lead-in", l)),
+                            ),
+                            chosen: li::choice() as i32,
+                            ..item(
+                                li::KEY,
+                                SEGMENTED,
+                                &tr!("Before the first beat"),
+                                &tr!("How the large waveforms draw the beat lines before a \
+                                     track's first beat, when it opens with a quiet pickup. \
+                                     Dimmed shows where the music starts and keeps the bars \
+                                     for setting cues in the lead-in."),
+                            )
+                        });
+                    }
+                    {
                         use crate::wave_quality as wq;
                         items.push(PrefItem {
                             choices: strings(

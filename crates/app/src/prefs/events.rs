@@ -543,6 +543,12 @@ impl Prefs {
                     }
                 }
             }
+            crate::wave_lead_in::KEY => {
+                crate::wave_lead_in::choose(index);
+                if let Some(app) = self.app.upgrade() {
+                    app.window().request_redraw();
+                }
+            }
             crate::wave_quality::KEY => {
                 crate::wave_quality::choose(index);
                 if let Some(app) = self.app.upgrade() {

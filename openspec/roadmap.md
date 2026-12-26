@@ -166,6 +166,7 @@ Released so far: v0.1.0 and v0.2.0 (2026-10-15, 2026-10-20) and v0.3.0 (prepared
 - [add-four-deck-grid](changes/add-four-deck-grid/proposal.md) (4-Deck Grid: four equal decks in two rows, each with its own waveform, a tempo column, hot cues and SYNC, a mixer per row and the crossfader between the rows; a user request after a review of 4-deck layouts, issue #1760, 2026-12-15)
 - [add-translations](changes/add-translations/proposal.md) (the app in other languages: text marked for translation, one gettext file per language bundled into the app, a Language setting that follows the system, Spanish first with DJ terms kept in English, a pseudo-language fit check, a Translating page and the first docs pages in Spanish; a user request, issues #1851 and #1852, 2026-12-24)
 - [add-genre-reference](changes/add-genre-reference/proposal.md) (a genre table shipped with the app, with parent genres and other spellings: Library Health's Tags page finds genres that mean the same ("Drum & Bass", "DnB"), lists unknown genres with the nearest known one and splits combined genres; a Main genre filter finds every genre under a parent; a user request, issue #1871, 2026-12-24)
+- [add-lead-in-beat-lines](changes/add-lead-in-beat-lines/proposal.md) (on a track whose grid starts after a quiet pickup, the beat and bar lines before its first beat draw Full, Dimmed or Hidden, Dimmed at first, from Settings › Appearance › Waveform; a user request after mockups, issue #1921, 2026-12-26)
 
 ## v1.0 · Ready for any DJ switching over
 

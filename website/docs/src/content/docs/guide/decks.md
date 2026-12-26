@@ -107,6 +107,14 @@ picked in the menu.
 large waveform taller or shorter as you turn its gain knob.
 The overview keeps its height.
 
+**Settings › Appearance › Waveform › Before the first beat** is for
+tracks that open with a quiet sound before the music, whose beat grid
+starts at the first beat after it. **Dimmed**, at first, draws the beat and
+bar lines before that beat faintly: you see where the music starts and
+still have the bars to set a cue or loop in the lead-in. **Full** draws them
+like the rest; **Hidden** leaves them out. Other tracks always draw every
+line, and so does a grid you are editing.
+
 **Settings › Appearance › Waveform › Quality** is **Auto** at first. **Low**
 draws less, for computers whose waveforms stutter (most often ones drawing
 without a working graphics card):
