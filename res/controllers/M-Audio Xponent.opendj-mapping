@@ -1,0 +1,1279 @@
+{
+  "format": "opendj-mapping",
+  "version": 2,
+  "name": "M-Audio Xponent",
+  "author": "openDJ",
+  "description": "openDJ's own mapping for the M-Audio Torq Xponent over its class-compliant USB MIDI port (no M-Audio driver needed). Set the bank switch on the front to A.\n\nEach side is a deck. The wheel bends the tempo; with TOUCH lit, touching its top scratches. SHIFT and the wheel moves through the library, SHIFT + LOCK loads the track, SHIFT + the arrows go back and open a folder. QuickCue 1-5 are hot cues (SHIFT deletes). The arrows jump 4 beats, LOCK is key lock, + and − change the key (SHIFT resets it). Loop 1, 2, 4 and 8 loop that many beats (SHIFT: rolls of 1/8 to 1 beat), LOOP IN and LOOP OUT set a loop by hand (SHIFT halves and doubles it). The seek buttons jump 4 beats while held (SHIFT: start and end). X brakes and − spins back while held. Deck knobs 1-3 are the deck's three effects with ON under each (SHIFT: next effect); knob 4 is the filter (SHIFT: effects mix) and its button turns the filter on. G mutes the channel, H, M and L kill the EQ bands, and TRANSFORM brings the deck in while the crossfader is on the other side. In MIDI mode the trackpad's buttons load decks 1 and 2 and the pad sets the two effect units' mix.",
+  "licence": "GPL-2.0-or-later",
+  "device": "M-Audio Xponent",
+  "controller": {
+    "category": "decks",
+    "name": "M-Audio Xponent",
+    "ports": [
+      "Xponent"
+    ],
+    "layout": "m-audio-xponent"
+  },
+  "scripts": [
+    {
+      "file": "M-Audio-Xponent-scripts.js",
+      "prefix": "MAudioXponent"
+    }
+  ],
+  "modifiers": {
+    "shift1": {
+      "type": "hold",
+      "control": "deck1.shift",
+      "label": "SHIFT 1"
+    },
+    "vinyl1": {
+      "type": "toggle",
+      "control": "deck1.vinyl",
+      "default": 1,
+      "label": "TOUCH 1"
+    },
+    "shift2": {
+      "type": "hold",
+      "control": "deck2.shift",
+      "label": "SHIFT 2"
+    },
+    "vinyl2": {
+      "type": "toggle",
+      "control": "deck2.vinyl",
+      "default": 1,
+      "label": "TOUCH 2"
+    }
+  },
+  "rows": [
+    {
+      "control": "deck1.play",
+      "name": "PLAY 1",
+      "script": "deck 1 play_pause"
+    },
+    {
+      "control": "deck1.play",
+      "name": "BACK TO START 1",
+      "if": "shift1",
+      "script": "deck 1 goto_start"
+    },
+    {
+      "control": "deck1.cue",
+      "name": "CUE 1",
+      "bind": "[Channel1],cue_default"
+    },
+    {
+      "midi": "80 23",
+      "name": "CUE 1 RELEASE",
+      "bind": "[Channel1],cue_default"
+    },
+    {
+      "control": "deck1.sync",
+      "name": "SYNC 1",
+      "script": "deck 1 sync"
+    },
+    {
+      "control": "deck1.sync",
+      "name": "TEMPO RESET 1",
+      "if": "shift1",
+      "script": "deck 1 pitch_zero"
+    },
+    {
+      "control": "deck1.seek.back",
+      "name": "SEEK BACK 1",
+      "script": "deck 1 jump -4",
+      "repeat": "120 ms"
+    },
+    {
+      "control": "deck1.seek.back",
+      "name": "TO START 1",
+      "if": "shift1",
+      "script": "deck 1 goto_start"
+    },
+    {
+      "control": "deck1.seek.forward",
+      "name": "SEEK FORWARD 1",
+      "script": "deck 1 jump 4",
+      "repeat": "120 ms"
+    },
+    {
+      "control": "deck1.seek.forward",
+      "name": "TO END 1",
+      "if": "shift1",
+      "script": "deck 1 press 'end'"
+    },
+    {
+      "control": "deck1.tempo",
+      "name": "PITCH 1",
+      "bind": "[Channel1],rate"
+    },
+    {
+      "control": "deck1.bend.down",
+      "name": "PITCH BEND − 1",
+      "bind": "[Channel1],rate_temp_down"
+    },
+    {
+      "control": "deck1.bend.up",
+      "name": "PITCH BEND + 1",
+      "bind": "[Channel1],rate_temp_up"
+    },
+    {
+      "midi": "80 10",
+      "name": "PITCH BEND − 1 RELEASE",
+      "bind": "[Channel1],rate_temp_down"
+    },
+    {
+      "midi": "80 11",
+      "name": "PITCH BEND + 1 RELEASE",
+      "bind": "[Channel1],rate_temp_up"
+    },
+    {
+      "control": "deck1.jog",
+      "name": "SCRATCH WHEEL 1",
+      "js": "MAudioXponent.wheel",
+      "group": "[Channel1]"
+    },
+    {
+      "control": "deck1.jog",
+      "name": "BROWSE 1",
+      "if": "shift1",
+      "js": "MAudioXponent.browse",
+      "group": "[Channel1]"
+    },
+    {
+      "control": "deck1.jog.touch",
+      "name": "WHEEL TOUCH 1",
+      "if": "vinyl1",
+      "js": "MAudioXponent.touch",
+      "group": "[Channel1]"
+    },
+    {
+      "midi": "80 16",
+      "name": "WHEEL LET GO 1",
+      "js": "MAudioXponent.touch",
+      "group": "[Channel1]"
+    },
+    {
+      "control": "deck1.x",
+      "name": "BRAKE 1",
+      "js": "MAudioXponent.brake",
+      "group": "[Channel1]"
+    },
+    {
+      "midi": "80 12",
+      "name": "BRAKE 1 RELEASE",
+      "js": "MAudioXponent.brake",
+      "group": "[Channel1]"
+    },
+    {
+      "control": "deck1.minus",
+      "name": "SPINBACK 1",
+      "js": "MAudioXponent.spinback",
+      "group": "[Channel1]"
+    },
+    {
+      "midi": "80 13",
+      "name": "SPINBACK 1 RELEASE",
+      "js": "MAudioXponent.spinback",
+      "group": "[Channel1]"
+    },
+    {
+      "control": "deck1.pad1",
+      "name": "QUICKCUE 1 DECK 1",
+      "script": "deck 1 hot_cue 1"
+    },
+    {
+      "control": "deck1.pad1",
+      "name": "DELETE QUICKCUE 1 DECK 1",
+      "if": "shift1",
+      "script": "deck 1 press 'hotcue_1_clear'"
+    },
+    {
+      "control": "deck1.pad2",
+      "name": "QUICKCUE 2 DECK 1",
+      "script": "deck 1 hot_cue 2"
+    },
+    {
+      "control": "deck1.pad2",
+      "name": "DELETE QUICKCUE 2 DECK 1",
+      "if": "shift1",
+      "script": "deck 1 press 'hotcue_2_clear'"
+    },
+    {
+      "control": "deck1.pad3",
+      "name": "QUICKCUE 3 DECK 1",
+      "script": "deck 1 hot_cue 3"
+    },
+    {
+      "control": "deck1.pad3",
+      "name": "DELETE QUICKCUE 3 DECK 1",
+      "if": "shift1",
+      "script": "deck 1 press 'hotcue_3_clear'"
+    },
+    {
+      "control": "deck1.pad4",
+      "name": "QUICKCUE 4 DECK 1",
+      "script": "deck 1 hot_cue 4"
+    },
+    {
+      "control": "deck1.pad4",
+      "name": "DELETE QUICKCUE 4 DECK 1",
+      "if": "shift1",
+      "script": "deck 1 press 'hotcue_4_clear'"
+    },
+    {
+      "control": "deck1.pad5",
+      "name": "QUICKCUE 5 DECK 1",
+      "script": "deck 1 hot_cue 5"
+    },
+    {
+      "control": "deck1.pad5",
+      "name": "DELETE QUICKCUE 5 DECK 1",
+      "if": "shift1",
+      "script": "deck 1 press 'hotcue_5_clear'"
+    },
+    {
+      "control": "deck1.offset.back",
+      "name": "JUMP BACK 1",
+      "script": "deck 1 jump -4"
+    },
+    {
+      "control": "deck1.offset.back",
+      "name": "BROWSE BACK 1",
+      "if": "shift1",
+      "bind": "[Browse],back"
+    },
+    {
+      "control": "deck1.offset.forward",
+      "name": "JUMP FORWARD 1",
+      "script": "deck 1 jump 4"
+    },
+    {
+      "control": "deck1.offset.forward",
+      "name": "BROWSE OPEN 1",
+      "if": "shift1",
+      "bind": "[Browse],enter"
+    },
+    {
+      "control": "deck1.keylock",
+      "name": "KEY LOCK 1",
+      "script": "deck 1 key_lock"
+    },
+    {
+      "control": "deck1.keylock",
+      "name": "LOAD 1",
+      "if": "shift1",
+      "bind": "[Browse],load_deck1"
+    },
+    {
+      "control": "deck1.key.up",
+      "name": "KEY UP 1",
+      "bind": "[Channel1],pitch_up"
+    },
+    {
+      "control": "deck1.key.up",
+      "name": "KEY RESET 1",
+      "if": "shift1",
+      "bind": "[Channel1],reset_key"
+    },
+    {
+      "control": "deck1.key.down",
+      "name": "KEY DOWN 1",
+      "bind": "[Channel1],pitch_down"
+    },
+    {
+      "control": "deck1.key.down",
+      "name": "KEY RESET 1",
+      "if": "shift1",
+      "bind": "[Channel1],reset_key"
+    },
+    {
+      "control": "deck1.loop1",
+      "name": "LOOP 1 DECK 1",
+      "script": "deck 1 loop 1"
+    },
+    {
+      "control": "deck1.loop1",
+      "name": "ROLL 0.125 DECK 1",
+      "if": "shift1",
+      "bind": "[Channel1],beatlooproll_0.125_activate"
+    },
+    {
+      "midi": "80 25",
+      "name": "ROLL 0.125 DECK 1 RELEASE",
+      "bind": "[Channel1],beatlooproll_0.125_activate"
+    },
+    {
+      "control": "deck1.loop2",
+      "name": "LOOP 2 DECK 1",
+      "script": "deck 1 loop 2"
+    },
+    {
+      "control": "deck1.loop2",
+      "name": "ROLL 0.25 DECK 1",
+      "if": "shift1",
+      "bind": "[Channel1],beatlooproll_0.25_activate"
+    },
+    {
+      "midi": "80 26",
+      "name": "ROLL 0.25 DECK 1 RELEASE",
+      "bind": "[Channel1],beatlooproll_0.25_activate"
+    },
+    {
+      "control": "deck1.loop4",
+      "name": "LOOP 4 DECK 1",
+      "script": "deck 1 loop 4"
+    },
+    {
+      "control": "deck1.loop4",
+      "name": "ROLL 0.5 DECK 1",
+      "if": "shift1",
+      "bind": "[Channel1],beatlooproll_0.5_activate"
+    },
+    {
+      "midi": "80 27",
+      "name": "ROLL 0.5 DECK 1 RELEASE",
+      "bind": "[Channel1],beatlooproll_0.5_activate"
+    },
+    {
+      "control": "deck1.loop8",
+      "name": "LOOP 8 DECK 1",
+      "script": "deck 1 loop 8"
+    },
+    {
+      "control": "deck1.loop8",
+      "name": "ROLL 1 DECK 1",
+      "if": "shift1",
+      "bind": "[Channel1],beatlooproll_1_activate"
+    },
+    {
+      "midi": "80 28",
+      "name": "ROLL 1 DECK 1 RELEASE",
+      "bind": "[Channel1],beatlooproll_1_activate"
+    },
+    {
+      "control": "deck1.loop.in",
+      "name": "LOOP IN 1",
+      "script": "deck 1 loop_in"
+    },
+    {
+      "control": "deck1.loop.in",
+      "name": "LOOP HALVE 1",
+      "if": "shift1",
+      "script": "deck 1 loop_half"
+    },
+    {
+      "control": "deck1.loop.out",
+      "name": "LOOP OUT 1",
+      "script": "deck 1 loop_out"
+    },
+    {
+      "control": "deck1.loop.out",
+      "name": "LOOP DOUBLE 1",
+      "if": "shift1",
+      "script": "deck 1 loop_double"
+    },
+    {
+      "control": "deck1.loop.auto",
+      "name": "LOOP ON/OFF 1",
+      "script": "deck 1 reloop"
+    },
+    {
+      "control": "deck1.fx.knob1",
+      "name": "FX 1 DECK 1",
+      "bind": "[EffectRack1_EffectUnit1_Effect1],meta"
+    },
+    {
+      "control": "deck1.fx.button1",
+      "name": "FX 1 ON DECK 1",
+      "script": "toggle '[EffectRack1_EffectUnit1_Effect1],enabled'"
+    },
+    {
+      "control": "deck1.fx.button1",
+      "name": "FX 1 NEXT DECK 1",
+      "if": "shift1",
+      "script": "press '[EffectRack1_EffectUnit1_Effect1],next_effect'"
+    },
+    {
+      "control": "deck1.fx.knob2",
+      "name": "FX 2 DECK 1",
+      "bind": "[EffectRack1_EffectUnit1_Effect2],meta"
+    },
+    {
+      "control": "deck1.fx.button2",
+      "name": "FX 2 ON DECK 1",
+      "script": "toggle '[EffectRack1_EffectUnit1_Effect2],enabled'"
+    },
+    {
+      "control": "deck1.fx.button2",
+      "name": "FX 2 NEXT DECK 1",
+      "if": "shift1",
+      "script": "press '[EffectRack1_EffectUnit1_Effect2],next_effect'"
+    },
+    {
+      "control": "deck1.fx.knob3",
+      "name": "FX 3 DECK 1",
+      "bind": "[EffectRack1_EffectUnit1_Effect3],meta"
+    },
+    {
+      "control": "deck1.fx.button3",
+      "name": "FX 3 ON DECK 1",
+      "script": "toggle '[EffectRack1_EffectUnit1_Effect3],enabled'"
+    },
+    {
+      "control": "deck1.fx.button3",
+      "name": "FX 3 NEXT DECK 1",
+      "if": "shift1",
+      "script": "press '[EffectRack1_EffectUnit1_Effect3],next_effect'"
+    },
+    {
+      "control": "deck1.fx.knob4",
+      "name": "FILTER 1",
+      "bind": "[QuickEffectRack1_[Channel1]],super1"
+    },
+    {
+      "control": "deck1.fx.knob4",
+      "name": "FX MIX 1",
+      "if": "shift1",
+      "bind": "[EffectRack1_EffectUnit1],mix"
+    },
+    {
+      "control": "deck1.fx.button4",
+      "name": "FILTER ON 1",
+      "script": "toggle '[QuickEffectRack1_[Channel1]],enabled'"
+    },
+    {
+      "control": "mixer.ch1.gain",
+      "name": "GAIN 1",
+      "bind": "[Channel1],pregain"
+    },
+    {
+      "control": "mixer.ch1.mute",
+      "name": "MUTE 1",
+      "script": "toggle '[Channel1],mute'"
+    },
+    {
+      "control": "mixer.ch1.eq.high",
+      "name": "HIGH 1",
+      "bind": "[EqualizerRack1_[Channel1]_Effect1],parameter3"
+    },
+    {
+      "control": "mixer.ch1.kill.high",
+      "name": "HIGH KILL 1",
+      "script": "toggle '[EqualizerRack1_[Channel1]_Effect1],button_parameter3'"
+    },
+    {
+      "control": "mixer.ch1.eq.mid",
+      "name": "MID 1",
+      "bind": "[EqualizerRack1_[Channel1]_Effect1],parameter2"
+    },
+    {
+      "control": "mixer.ch1.kill.mid",
+      "name": "MID KILL 1",
+      "script": "toggle '[EqualizerRack1_[Channel1]_Effect1],button_parameter2'"
+    },
+    {
+      "control": "mixer.ch1.eq.low",
+      "name": "LOW 1",
+      "bind": "[EqualizerRack1_[Channel1]_Effect1],parameter1"
+    },
+    {
+      "control": "mixer.ch1.kill.low",
+      "name": "LOW KILL 1",
+      "script": "toggle '[EqualizerRack1_[Channel1]_Effect1],button_parameter1'"
+    },
+    {
+      "control": "mixer.ch1.volume",
+      "name": "VOLUME 1",
+      "bind": "[Channel1],volume"
+    },
+    {
+      "control": "mixer.ch1.punch",
+      "name": "TRANSFORM 1",
+      "js": "MAudioXponent.punch",
+      "group": "[Channel1]"
+    },
+    {
+      "midi": "80 07",
+      "name": "TRANSFORM 1 RELEASE",
+      "js": "MAudioXponent.punch",
+      "group": "[Channel1]"
+    },
+    {
+      "control": "mixer.ch1.cue",
+      "name": "PFL 1",
+      "script": "deck 1 pfl"
+    },
+    {
+      "control": "deck2.play",
+      "name": "PLAY 2",
+      "script": "deck 2 play_pause"
+    },
+    {
+      "control": "deck2.play",
+      "name": "BACK TO START 2",
+      "if": "shift2",
+      "script": "deck 2 goto_start"
+    },
+    {
+      "control": "deck2.cue",
+      "name": "CUE 2",
+      "bind": "[Channel2],cue_default"
+    },
+    {
+      "midi": "81 23",
+      "name": "CUE 2 RELEASE",
+      "bind": "[Channel2],cue_default"
+    },
+    {
+      "control": "deck2.sync",
+      "name": "SYNC 2",
+      "script": "deck 2 sync"
+    },
+    {
+      "control": "deck2.sync",
+      "name": "TEMPO RESET 2",
+      "if": "shift2",
+      "script": "deck 2 pitch_zero"
+    },
+    {
+      "control": "deck2.seek.back",
+      "name": "SEEK BACK 2",
+      "script": "deck 2 jump -4",
+      "repeat": "120 ms"
+    },
+    {
+      "control": "deck2.seek.back",
+      "name": "TO START 2",
+      "if": "shift2",
+      "script": "deck 2 goto_start"
+    },
+    {
+      "control": "deck2.seek.forward",
+      "name": "SEEK FORWARD 2",
+      "script": "deck 2 jump 4",
+      "repeat": "120 ms"
+    },
+    {
+      "control": "deck2.seek.forward",
+      "name": "TO END 2",
+      "if": "shift2",
+      "script": "deck 2 press 'end'"
+    },
+    {
+      "control": "deck2.tempo",
+      "name": "PITCH 2",
+      "bind": "[Channel2],rate"
+    },
+    {
+      "control": "deck2.bend.down",
+      "name": "PITCH BEND − 2",
+      "bind": "[Channel2],rate_temp_down"
+    },
+    {
+      "control": "deck2.bend.up",
+      "name": "PITCH BEND + 2",
+      "bind": "[Channel2],rate_temp_up"
+    },
+    {
+      "midi": "81 10",
+      "name": "PITCH BEND − 2 RELEASE",
+      "bind": "[Channel2],rate_temp_down"
+    },
+    {
+      "midi": "81 11",
+      "name": "PITCH BEND + 2 RELEASE",
+      "bind": "[Channel2],rate_temp_up"
+    },
+    {
+      "control": "deck2.jog",
+      "name": "SCRATCH WHEEL 2",
+      "js": "MAudioXponent.wheel",
+      "group": "[Channel2]"
+    },
+    {
+      "control": "deck2.jog",
+      "name": "BROWSE 2",
+      "if": "shift2",
+      "js": "MAudioXponent.browse",
+      "group": "[Channel2]"
+    },
+    {
+      "control": "deck2.jog.touch",
+      "name": "WHEEL TOUCH 2",
+      "if": "vinyl2",
+      "js": "MAudioXponent.touch",
+      "group": "[Channel2]"
+    },
+    {
+      "midi": "81 16",
+      "name": "WHEEL LET GO 2",
+      "js": "MAudioXponent.touch",
+      "group": "[Channel2]"
+    },
+    {
+      "control": "deck2.x",
+      "name": "BRAKE 2",
+      "js": "MAudioXponent.brake",
+      "group": "[Channel2]"
+    },
+    {
+      "midi": "81 12",
+      "name": "BRAKE 2 RELEASE",
+      "js": "MAudioXponent.brake",
+      "group": "[Channel2]"
+    },
+    {
+      "control": "deck2.minus",
+      "name": "SPINBACK 2",
+      "js": "MAudioXponent.spinback",
+      "group": "[Channel2]"
+    },
+    {
+      "midi": "81 13",
+      "name": "SPINBACK 2 RELEASE",
+      "js": "MAudioXponent.spinback",
+      "group": "[Channel2]"
+    },
+    {
+      "control": "deck2.pad1",
+      "name": "QUICKCUE 1 DECK 2",
+      "script": "deck 2 hot_cue 1"
+    },
+    {
+      "control": "deck2.pad1",
+      "name": "DELETE QUICKCUE 1 DECK 2",
+      "if": "shift2",
+      "script": "deck 2 press 'hotcue_1_clear'"
+    },
+    {
+      "control": "deck2.pad2",
+      "name": "QUICKCUE 2 DECK 2",
+      "script": "deck 2 hot_cue 2"
+    },
+    {
+      "control": "deck2.pad2",
+      "name": "DELETE QUICKCUE 2 DECK 2",
+      "if": "shift2",
+      "script": "deck 2 press 'hotcue_2_clear'"
+    },
+    {
+      "control": "deck2.pad3",
+      "name": "QUICKCUE 3 DECK 2",
+      "script": "deck 2 hot_cue 3"
+    },
+    {
+      "control": "deck2.pad3",
+      "name": "DELETE QUICKCUE 3 DECK 2",
+      "if": "shift2",
+      "script": "deck 2 press 'hotcue_3_clear'"
+    },
+    {
+      "control": "deck2.pad4",
+      "name": "QUICKCUE 4 DECK 2",
+      "script": "deck 2 hot_cue 4"
+    },
+    {
+      "control": "deck2.pad4",
+      "name": "DELETE QUICKCUE 4 DECK 2",
+      "if": "shift2",
+      "script": "deck 2 press 'hotcue_4_clear'"
+    },
+    {
+      "control": "deck2.pad5",
+      "name": "QUICKCUE 5 DECK 2",
+      "script": "deck 2 hot_cue 5"
+    },
+    {
+      "control": "deck2.pad5",
+      "name": "DELETE QUICKCUE 5 DECK 2",
+      "if": "shift2",
+      "script": "deck 2 press 'hotcue_5_clear'"
+    },
+    {
+      "control": "deck2.offset.back",
+      "name": "JUMP BACK 2",
+      "script": "deck 2 jump -4"
+    },
+    {
+      "control": "deck2.offset.back",
+      "name": "BROWSE BACK 2",
+      "if": "shift2",
+      "bind": "[Browse],back"
+    },
+    {
+      "control": "deck2.offset.forward",
+      "name": "JUMP FORWARD 2",
+      "script": "deck 2 jump 4"
+    },
+    {
+      "control": "deck2.offset.forward",
+      "name": "BROWSE OPEN 2",
+      "if": "shift2",
+      "bind": "[Browse],enter"
+    },
+    {
+      "control": "deck2.keylock",
+      "name": "KEY LOCK 2",
+      "script": "deck 2 key_lock"
+    },
+    {
+      "control": "deck2.keylock",
+      "name": "LOAD 2",
+      "if": "shift2",
+      "bind": "[Browse],load_deck2"
+    },
+    {
+      "control": "deck2.key.up",
+      "name": "KEY UP 2",
+      "bind": "[Channel2],pitch_up"
+    },
+    {
+      "control": "deck2.key.up",
+      "name": "KEY RESET 2",
+      "if": "shift2",
+      "bind": "[Channel2],reset_key"
+    },
+    {
+      "control": "deck2.key.down",
+      "name": "KEY DOWN 2",
+      "bind": "[Channel2],pitch_down"
+    },
+    {
+      "control": "deck2.key.down",
+      "name": "KEY RESET 2",
+      "if": "shift2",
+      "bind": "[Channel2],reset_key"
+    },
+    {
+      "control": "deck2.loop1",
+      "name": "LOOP 1 DECK 2",
+      "script": "deck 2 loop 1"
+    },
+    {
+      "control": "deck2.loop1",
+      "name": "ROLL 0.125 DECK 2",
+      "if": "shift2",
+      "bind": "[Channel2],beatlooproll_0.125_activate"
+    },
+    {
+      "midi": "81 25",
+      "name": "ROLL 0.125 DECK 2 RELEASE",
+      "bind": "[Channel2],beatlooproll_0.125_activate"
+    },
+    {
+      "control": "deck2.loop2",
+      "name": "LOOP 2 DECK 2",
+      "script": "deck 2 loop 2"
+    },
+    {
+      "control": "deck2.loop2",
+      "name": "ROLL 0.25 DECK 2",
+      "if": "shift2",
+      "bind": "[Channel2],beatlooproll_0.25_activate"
+    },
+    {
+      "midi": "81 26",
+      "name": "ROLL 0.25 DECK 2 RELEASE",
+      "bind": "[Channel2],beatlooproll_0.25_activate"
+    },
+    {
+      "control": "deck2.loop4",
+      "name": "LOOP 4 DECK 2",
+      "script": "deck 2 loop 4"
+    },
+    {
+      "control": "deck2.loop4",
+      "name": "ROLL 0.5 DECK 2",
+      "if": "shift2",
+      "bind": "[Channel2],beatlooproll_0.5_activate"
+    },
+    {
+      "midi": "81 27",
+      "name": "ROLL 0.5 DECK 2 RELEASE",
+      "bind": "[Channel2],beatlooproll_0.5_activate"
+    },
+    {
+      "control": "deck2.loop8",
+      "name": "LOOP 8 DECK 2",
+      "script": "deck 2 loop 8"
+    },
+    {
+      "control": "deck2.loop8",
+      "name": "ROLL 1 DECK 2",
+      "if": "shift2",
+      "bind": "[Channel2],beatlooproll_1_activate"
+    },
+    {
+      "midi": "81 28",
+      "name": "ROLL 1 DECK 2 RELEASE",
+      "bind": "[Channel2],beatlooproll_1_activate"
+    },
+    {
+      "control": "deck2.loop.in",
+      "name": "LOOP IN 2",
+      "script": "deck 2 loop_in"
+    },
+    {
+      "control": "deck2.loop.in",
+      "name": "LOOP HALVE 2",
+      "if": "shift2",
+      "script": "deck 2 loop_half"
+    },
+    {
+      "control": "deck2.loop.out",
+      "name": "LOOP OUT 2",
+      "script": "deck 2 loop_out"
+    },
+    {
+      "control": "deck2.loop.out",
+      "name": "LOOP DOUBLE 2",
+      "if": "shift2",
+      "script": "deck 2 loop_double"
+    },
+    {
+      "control": "deck2.loop.auto",
+      "name": "LOOP ON/OFF 2",
+      "script": "deck 2 reloop"
+    },
+    {
+      "control": "deck2.fx.knob1",
+      "name": "FX 1 DECK 2",
+      "bind": "[EffectRack1_EffectUnit2_Effect1],meta"
+    },
+    {
+      "control": "deck2.fx.button1",
+      "name": "FX 1 ON DECK 2",
+      "script": "toggle '[EffectRack1_EffectUnit2_Effect1],enabled'"
+    },
+    {
+      "control": "deck2.fx.button1",
+      "name": "FX 1 NEXT DECK 2",
+      "if": "shift2",
+      "script": "press '[EffectRack1_EffectUnit2_Effect1],next_effect'"
+    },
+    {
+      "control": "deck2.fx.knob2",
+      "name": "FX 2 DECK 2",
+      "bind": "[EffectRack1_EffectUnit2_Effect2],meta"
+    },
+    {
+      "control": "deck2.fx.button2",
+      "name": "FX 2 ON DECK 2",
+      "script": "toggle '[EffectRack1_EffectUnit2_Effect2],enabled'"
+    },
+    {
+      "control": "deck2.fx.button2",
+      "name": "FX 2 NEXT DECK 2",
+      "if": "shift2",
+      "script": "press '[EffectRack1_EffectUnit2_Effect2],next_effect'"
+    },
+    {
+      "control": "deck2.fx.knob3",
+      "name": "FX 3 DECK 2",
+      "bind": "[EffectRack1_EffectUnit2_Effect3],meta"
+    },
+    {
+      "control": "deck2.fx.button3",
+      "name": "FX 3 ON DECK 2",
+      "script": "toggle '[EffectRack1_EffectUnit2_Effect3],enabled'"
+    },
+    {
+      "control": "deck2.fx.button3",
+      "name": "FX 3 NEXT DECK 2",
+      "if": "shift2",
+      "script": "press '[EffectRack1_EffectUnit2_Effect3],next_effect'"
+    },
+    {
+      "control": "deck2.fx.knob4",
+      "name": "FILTER 2",
+      "bind": "[QuickEffectRack1_[Channel2]],super1"
+    },
+    {
+      "control": "deck2.fx.knob4",
+      "name": "FX MIX 2",
+      "if": "shift2",
+      "bind": "[EffectRack1_EffectUnit2],mix"
+    },
+    {
+      "control": "deck2.fx.button4",
+      "name": "FILTER ON 2",
+      "script": "toggle '[QuickEffectRack1_[Channel2]],enabled'"
+    },
+    {
+      "control": "mixer.ch2.gain",
+      "name": "GAIN 2",
+      "bind": "[Channel2],pregain"
+    },
+    {
+      "control": "mixer.ch2.mute",
+      "name": "MUTE 2",
+      "script": "toggle '[Channel2],mute'"
+    },
+    {
+      "control": "mixer.ch2.eq.high",
+      "name": "HIGH 2",
+      "bind": "[EqualizerRack1_[Channel2]_Effect1],parameter3"
+    },
+    {
+      "control": "mixer.ch2.kill.high",
+      "name": "HIGH KILL 2",
+      "script": "toggle '[EqualizerRack1_[Channel2]_Effect1],button_parameter3'"
+    },
+    {
+      "control": "mixer.ch2.eq.mid",
+      "name": "MID 2",
+      "bind": "[EqualizerRack1_[Channel2]_Effect1],parameter2"
+    },
+    {
+      "control": "mixer.ch2.kill.mid",
+      "name": "MID KILL 2",
+      "script": "toggle '[EqualizerRack1_[Channel2]_Effect1],button_parameter2'"
+    },
+    {
+      "control": "mixer.ch2.eq.low",
+      "name": "LOW 2",
+      "bind": "[EqualizerRack1_[Channel2]_Effect1],parameter1"
+    },
+    {
+      "control": "mixer.ch2.kill.low",
+      "name": "LOW KILL 2",
+      "script": "toggle '[EqualizerRack1_[Channel2]_Effect1],button_parameter1'"
+    },
+    {
+      "control": "mixer.ch2.volume",
+      "name": "VOLUME 2",
+      "bind": "[Channel2],volume"
+    },
+    {
+      "control": "mixer.ch2.punch",
+      "name": "TRANSFORM 2",
+      "js": "MAudioXponent.punch",
+      "group": "[Channel2]"
+    },
+    {
+      "midi": "81 07",
+      "name": "TRANSFORM 2 RELEASE",
+      "js": "MAudioXponent.punch",
+      "group": "[Channel2]"
+    },
+    {
+      "control": "mixer.ch2.cue",
+      "name": "PFL 2",
+      "script": "deck 2 pfl"
+    },
+    {
+      "control": "mixer.xfader",
+      "name": "CROSSFADER",
+      "bind": "[Master],crossfader"
+    },
+    {
+      "control": "mixer.phones.mix",
+      "name": "CUE MIX",
+      "bind": "[Master],headMix"
+    },
+    {
+      "control": "touchpad.x",
+      "name": "TRACKPAD X: FX 1 MIX",
+      "bind": "[EffectRack1_EffectUnit1],mix"
+    },
+    {
+      "control": "touchpad.y",
+      "name": "TRACKPAD Y: FX 2 MIX",
+      "bind": "[EffectRack1_EffectUnit2],mix"
+    },
+    {
+      "control": "touchpad.left",
+      "name": "LOAD 1",
+      "bind": "[Browse],load_deck1"
+    },
+    {
+      "control": "touchpad.right",
+      "name": "LOAD 2",
+      "bind": "[Browse],load_deck2"
+    }
+  ],
+  "lights": [
+    {
+      "control": "deck1.pad1",
+      "name": "QUICKCUE 1 DECK 1",
+      "script": "(deck 1 hot_cue 1 ? on : off)"
+    },
+    {
+      "control": "deck1.pad2",
+      "name": "QUICKCUE 2 DECK 1",
+      "script": "(deck 1 hot_cue 2 ? on : off)"
+    },
+    {
+      "control": "deck1.pad3",
+      "name": "QUICKCUE 3 DECK 1",
+      "script": "(deck 1 hot_cue 3 ? on : off)"
+    },
+    {
+      "control": "deck1.pad4",
+      "name": "QUICKCUE 4 DECK 1",
+      "script": "(deck 1 hot_cue 4 ? on : off)"
+    },
+    {
+      "control": "deck1.pad5",
+      "name": "QUICKCUE 5 DECK 1",
+      "script": "(deck 1 hot_cue 5 ? on : off)"
+    },
+    {
+      "control": "deck1.loop1",
+      "name": "LOOP 1 DECK 1",
+      "script": "(deck 1 get 'beatloop_1_enabled' ? on : off)"
+    },
+    {
+      "control": "deck1.loop2",
+      "name": "LOOP 2 DECK 1",
+      "script": "(deck 1 get 'beatloop_2_enabled' ? on : off)"
+    },
+    {
+      "control": "deck1.loop4",
+      "name": "LOOP 4 DECK 1",
+      "script": "(deck 1 get 'beatloop_4_enabled' ? on : off)"
+    },
+    {
+      "control": "deck1.loop8",
+      "name": "LOOP 8 DECK 1",
+      "script": "(deck 1 get 'beatloop_8_enabled' ? on : off)"
+    },
+    {
+      "control": "deck1.fx.button1",
+      "name": "FX 1 ON DECK 1",
+      "script": "(get '[EffectRack1_EffectUnit1_Effect1],enabled' ? on : off)"
+    },
+    {
+      "control": "deck1.fx.button2",
+      "name": "FX 2 ON DECK 1",
+      "script": "(get '[EffectRack1_EffectUnit1_Effect2],enabled' ? on : off)"
+    },
+    {
+      "control": "deck1.fx.button3",
+      "name": "FX 3 ON DECK 1",
+      "script": "(get '[EffectRack1_EffectUnit1_Effect3],enabled' ? on : off)"
+    },
+    {
+      "control": "deck1.fx.button4",
+      "name": "FILTER ON 1",
+      "script": "(get '[QuickEffectRack1_[Channel1]],enabled' ? on : off)"
+    },
+    {
+      "control": "mixer.ch1.mute",
+      "name": "MUTE 1",
+      "script": "(deck 1 get 'mute' ? on : off)"
+    },
+    {
+      "control": "mixer.ch1.kill.high",
+      "name": "HIGH KILL 1",
+      "script": "(get '[EqualizerRack1_[Channel1]_Effect1],button_parameter3' ? on : off)"
+    },
+    {
+      "control": "mixer.ch1.kill.mid",
+      "name": "MID KILL 1",
+      "script": "(get '[EqualizerRack1_[Channel1]_Effect1],button_parameter2' ? on : off)"
+    },
+    {
+      "control": "mixer.ch1.kill.low",
+      "name": "LOW KILL 1",
+      "script": "(get '[EqualizerRack1_[Channel1]_Effect1],button_parameter1' ? on : off)"
+    },
+    {
+      "control": "mixer.ch1.cue",
+      "name": "PFL 1",
+      "script": "(deck 1 get 'pfl' ? on : off)"
+    },
+    {
+      "control": "deck1.play",
+      "name": "PLAY 1",
+      "script": "(deck 1 play ? on : off)"
+    },
+    {
+      "control": "deck1.cue",
+      "name": "CUE 1",
+      "bind": "[Channel1],cue_indicator",
+      "min": 0.5,
+      "max": 1.0,
+      "on_value": 127,
+      "off_value": 0
+    },
+    {
+      "control": "deck1.sync",
+      "name": "SYNC 1",
+      "script": "(deck 1 sync ? on : off)"
+    },
+    {
+      "control": "deck1.keylock",
+      "name": "KEY LOCK 1",
+      "script": "(deck 1 get 'keylock' ? on : off)"
+    },
+    {
+      "control": "deck1.loop.auto",
+      "name": "LOOP ON/OFF 1",
+      "script": "(deck 1 loop ? on : off)"
+    },
+    {
+      "control": "deck1.shift",
+      "name": "SHIFT 1",
+      "script": "(var 'shift1' ? on : off)"
+    },
+    {
+      "control": "deck1.vinyl",
+      "name": "TOUCH 1",
+      "script": "(var 'vinyl1' ? on : off)"
+    },
+    {
+      "control": "mixer.ch1.meter",
+      "name": "LEVEL 1",
+      "bind": "[Channel1],vu_meter",
+      "show": "value"
+    },
+    {
+      "control": "deck1.progress",
+      "name": "PROGRESS 1",
+      "bind": "[Channel1],playposition",
+      "show": "value"
+    },
+    {
+      "control": "deck2.pad1",
+      "name": "QUICKCUE 1 DECK 2",
+      "script": "(deck 2 hot_cue 1 ? on : off)"
+    },
+    {
+      "control": "deck2.pad2",
+      "name": "QUICKCUE 2 DECK 2",
+      "script": "(deck 2 hot_cue 2 ? on : off)"
+    },
+    {
+      "control": "deck2.pad3",
+      "name": "QUICKCUE 3 DECK 2",
+      "script": "(deck 2 hot_cue 3 ? on : off)"
+    },
+    {
+      "control": "deck2.pad4",
+      "name": "QUICKCUE 4 DECK 2",
+      "script": "(deck 2 hot_cue 4 ? on : off)"
+    },
+    {
+      "control": "deck2.pad5",
+      "name": "QUICKCUE 5 DECK 2",
+      "script": "(deck 2 hot_cue 5 ? on : off)"
+    },
+    {
+      "control": "deck2.loop1",
+      "name": "LOOP 1 DECK 2",
+      "script": "(deck 2 get 'beatloop_1_enabled' ? on : off)"
+    },
+    {
+      "control": "deck2.loop2",
+      "name": "LOOP 2 DECK 2",
+      "script": "(deck 2 get 'beatloop_2_enabled' ? on : off)"
+    },
+    {
+      "control": "deck2.loop4",
+      "name": "LOOP 4 DECK 2",
+      "script": "(deck 2 get 'beatloop_4_enabled' ? on : off)"
+    },
+    {
+      "control": "deck2.loop8",
+      "name": "LOOP 8 DECK 2",
+      "script": "(deck 2 get 'beatloop_8_enabled' ? on : off)"
+    },
+    {
+      "control": "deck2.fx.button1",
+      "name": "FX 1 ON DECK 2",
+      "script": "(get '[EffectRack1_EffectUnit2_Effect1],enabled' ? on : off)"
+    },
+    {
+      "control": "deck2.fx.button2",
+      "name": "FX 2 ON DECK 2",
+      "script": "(get '[EffectRack1_EffectUnit2_Effect2],enabled' ? on : off)"
+    },
+    {
+      "control": "deck2.fx.button3",
+      "name": "FX 3 ON DECK 2",
+      "script": "(get '[EffectRack1_EffectUnit2_Effect3],enabled' ? on : off)"
+    },
+    {
+      "control": "deck2.fx.button4",
+      "name": "FILTER ON 2",
+      "script": "(get '[QuickEffectRack1_[Channel2]],enabled' ? on : off)"
+    },
+    {
+      "control": "mixer.ch2.mute",
+      "name": "MUTE 2",
+      "script": "(deck 2 get 'mute' ? on : off)"
+    },
+    {
+      "control": "mixer.ch2.kill.high",
+      "name": "HIGH KILL 2",
+      "script": "(get '[EqualizerRack1_[Channel2]_Effect1],button_parameter3' ? on : off)"
+    },
+    {
+      "control": "mixer.ch2.kill.mid",
+      "name": "MID KILL 2",
+      "script": "(get '[EqualizerRack1_[Channel2]_Effect1],button_parameter2' ? on : off)"
+    },
+    {
+      "control": "mixer.ch2.kill.low",
+      "name": "LOW KILL 2",
+      "script": "(get '[EqualizerRack1_[Channel2]_Effect1],button_parameter1' ? on : off)"
+    },
+    {
+      "control": "mixer.ch2.cue",
+      "name": "PFL 2",
+      "script": "(deck 2 get 'pfl' ? on : off)"
+    },
+    {
+      "control": "deck2.play",
+      "name": "PLAY 2",
+      "script": "(deck 2 play ? on : off)"
+    },
+    {
+      "control": "deck2.cue",
+      "name": "CUE 2",
+      "bind": "[Channel2],cue_indicator",
+      "min": 0.5,
+      "max": 1.0,
+      "on_value": 127,
+      "off_value": 0
+    },
+    {
+      "control": "deck2.sync",
+      "name": "SYNC 2",
+      "script": "(deck 2 sync ? on : off)"
+    },
+    {
+      "control": "deck2.keylock",
+      "name": "KEY LOCK 2",
+      "script": "(deck 2 get 'keylock' ? on : off)"
+    },
+    {
+      "control": "deck2.loop.auto",
+      "name": "LOOP ON/OFF 2",
+      "script": "(deck 2 loop ? on : off)"
+    },
+    {
+      "control": "deck2.shift",
+      "name": "SHIFT 2",
+      "script": "(var 'shift2' ? on : off)"
+    },
+    {
+      "control": "deck2.vinyl",
+      "name": "TOUCH 2",
+      "script": "(var 'vinyl2' ? on : off)"
+    },
+    {
+      "control": "mixer.ch2.meter",
+      "name": "LEVEL 2",
+      "bind": "[Channel2],vu_meter",
+      "show": "value"
+    },
+    {
+      "control": "deck2.progress",
+      "name": "PROGRESS 2",
+      "bind": "[Channel2],playposition",
+      "show": "value"
+    }
+  ]
+}

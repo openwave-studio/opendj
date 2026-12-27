@@ -3711,6 +3711,193 @@ fn hercules_mix_ultra_neural_mix_and_pads() {
     c.shutdown();
 }
 
+/// M-Audio Torq Xponent (openDJ's own mapping): transport, the wheels with
+/// and without TOUCH, both SHIFT buttons, loops, the mixer and the lights.
+#[test]
+fn m_audio_xponent() {
+    let (reg, mut c) = load("M-Audio Xponent.opendj-mapping");
+    settle(&mut c, 50);
+    let press = |c: &mut Controller, s: u8, n: u8| {
+        c.receive(&[s, n, 0x7F]);
+        c.receive(&[s - 0x10, n, 0x00]);
+    };
+    let set = |g: &str, k: &str, v: f64| reg.get(g, k).unwrap().set(v);
+    set("[Channel1]", "track_loaded", 1.0);
+    set("[Channel2]", "track_loaded", 1.0);
+
+    // PLAY, CUE and SYNC, a deck a MIDI channel.
+    press(&mut c, 0x90, 0x24);
+    assert_eq!(get(&reg, "[Channel1]", "play"), 1.0, "{:?}", c.errors());
+    assert_eq!(get(&reg, "[Channel2]", "play"), 0.0);
+    press(&mut c, 0x91, 0x02);
+    assert_eq!(get(&reg, "[Channel2]", "sync_enabled"), 1.0);
+    c.receive(&[0x91, 0x23, 0x7F]);
+    assert_eq!(get(&reg, "[Channel2]", "cue_default"), 1.0);
+    c.receive(&[0x81, 0x23, 0x00]);
+    assert_eq!(get(&reg, "[Channel2]", "cue_default"), 0.0);
+
+    // Mixer: volume, EQ, kills, the crossfader on channel 3.
+    c.receive(&[0xB0, 0x07, 0x7F]);
+    c.receive(&[0xB0, 0x07, 0x00]);
+    assert!(get(&reg, "[Channel1]", "volume") < 0.05);
+    let low = reg
+        .get("[EqualizerRack1_[Channel2]_Effect1]", "parameter1")
+        .unwrap();
+    c.receive(&[0xB1, 0x08, 0x7F]);
+    c.receive(&[0xB1, 0x08, 0x00]);
+    assert_eq!(low.get_parameter(), 0.0);
+    press(&mut c, 0x91, 0x0A);
+    assert_eq!(
+        get(
+            &reg,
+            "[EqualizerRack1_[Channel2]_Effect1]",
+            "button_parameter3"
+        ),
+        1.0
+    );
+    c.receive(&[0xB2, 0x07, 0x7F]);
+    assert!(get(&reg, "[Master]", "crossfader") > 0.95);
+
+    // TRANSFORM on deck 1 with the crossfader on deck 2: the middle while
+    // held, back after.
+    c.receive(&[0x90, 0x07, 0x7F]);
+    assert_eq!(get(&reg, "[Master]", "crossfader"), 0.0);
+    c.receive(&[0x80, 0x07, 0x00]);
+    assert!(get(&reg, "[Master]", "crossfader") > 0.95);
+
+    // The pitch slider is a pitch bend message.
+    c.receive(&[0xE0, 0x00, 0x00]);
+    c.receive(&[0xE0, 0x7F, 0x7F]);
+    let fast = get(&reg, "[Channel1]", "rate");
+    c.receive(&[0xE0, 0x00, 0x00]);
+    let slow = get(&reg, "[Channel1]", "rate");
+    assert!(slow < -0.9 && fast > 0.9, "rate {slow} {fast}");
+
+    // The wheel: TOUCH starts lit, so a touch scratches; let go and it
+    // bends.
+    c.receive(&[0x91, 0x16, 0x7F]);
+    c.receive(&[0xB1, 0x16, 0x45]);
+    assert_eq!(get(&reg, "[Channel2]", "scratch2_enable"), 1.0);
+    c.receive(&[0x81, 0x16, 0x00]);
+    settle(&mut c, 600);
+    assert_eq!(get(&reg, "[Channel2]", "scratch2_enable"), 0.0);
+    // With TOUCH off a touch does nothing and the wheel bends.
+    press(&mut c, 0x91, 0x15);
+    c.receive(&[0x91, 0x16, 0x7F]);
+    assert_eq!(get(&reg, "[Channel2]", "scratch2_enable"), 0.0);
+    let jog = reg.get("[Channel2]", "jog").unwrap();
+    let before = jog.version();
+    c.receive(&[0xB1, 0x16, 0x48]);
+    assert_ne!(jog.version(), before);
+    c.receive(&[0x81, 0x16, 0x00]);
+
+    // SHIFT (each deck has one) + the wheel moves through the library, a
+    // line every 12 steps, and leaves the deck alone.
+    let moved = reg.free("[BrowseLibrary]", "move");
+    let before = jog.version();
+    c.receive(&[0x91, 0x2C, 0x7F]);
+    for _ in 0..12 {
+        c.receive(&[0xB1, 0x16, 0x41]);
+    }
+    assert_eq!(moved.get(), 1.0);
+    assert_eq!(jog.version(), before);
+    // SHIFT + LOCK loads the deck, and key lock stays as it was.
+    let load = reg.free("[BrowseLibrary]", "load_deck2");
+    let v = load.version();
+    press(&mut c, 0x91, 0x1E);
+    assert_ne!(load.version(), v);
+    assert_eq!(get(&reg, "[Channel2]", "keylock"), 0.0);
+    c.receive(&[0x81, 0x2C, 0x00]);
+    press(&mut c, 0x91, 0x1E);
+    assert_eq!(get(&reg, "[Channel2]", "keylock"), 1.0);
+
+    // Loop 4 on deck 1; SHIFT + LOOP 8 is a roll while held.
+    let loop4 = reg.get("[Channel1]", "beatloop_4_toggle").unwrap();
+    let v = loop4.version();
+    press(&mut c, 0x90, 0x27);
+    assert_ne!(loop4.version(), v, "{:?}", c.errors());
+    c.receive(&[0x90, 0x2C, 0x7F]);
+    c.receive(&[0x90, 0x28, 0x7F]);
+    assert_eq!(get(&reg, "[Channel1]", "beatlooproll_1_activate"), 1.0);
+    c.receive(&[0x80, 0x28, 0x00]);
+    assert_eq!(get(&reg, "[Channel1]", "beatlooproll_1_activate"), 0.0);
+    c.receive(&[0x80, 0x2C, 0x00]);
+
+    // Deck knob 4 is the filter, with SHIFT the effect unit's mix.
+    let filter = reg.get("[QuickEffectRack1_[Channel1]]", "super1").unwrap();
+    let mix = reg.get("[EffectRack1_EffectUnit1]", "mix").unwrap();
+    c.receive(&[0xB0, 0x0F, 0x00]);
+    c.receive(&[0xB0, 0x0F, 0x7F]);
+    assert!(filter.get_parameter() > 0.95);
+    c.receive(&[0x90, 0x2C, 0x7F]);
+    c.receive(&[0xB0, 0x0F, 0x7F]);
+    c.receive(&[0xB0, 0x0F, 0x00]);
+    c.receive(&[0x80, 0x2C, 0x00]);
+    assert!(mix.get_parameter() < 0.05, "mix {}", mix.get_parameter());
+    assert!(filter.get_parameter() > 0.95);
+
+    // Lights, as each was sent last: PLAY 1, SYNC 2, LOCK 2 and TOUCH 1 are
+    // lit, TOUCH 2 isn't, and the meters follow the level and the play
+    // position.
+    set("[Channel1]", "vu_meter", 1.0);
+    set("[Channel2]", "playposition", 0.5);
+    // Lights are asked again by the clock the wheel's settle ran ahead.
+    settle(&mut c, 800);
+    let out = c.take_output();
+    let last = |status: u8, number: u8| {
+        out.iter()
+            .rev()
+            .find(|o| o.len() == 3 && o[0] == status && o[1] == number)
+            .map(|o| o[2])
+    };
+    assert_eq!(last(0x90, 0x24), Some(0x7F), "PLAY 1: {out:02X?}");
+    assert_eq!(last(0x91, 0x24), Some(0x00), "PLAY 2");
+    assert_eq!(last(0x91, 0x02), Some(0x7F), "SYNC 2");
+    assert_eq!(last(0x91, 0x1E), Some(0x7F), "LOCK 2");
+    assert_eq!(last(0x90, 0x15), Some(0x7F), "TOUCH 1");
+    assert_eq!(last(0x91, 0x15), Some(0x00), "TOUCH 2");
+    assert_eq!(last(0x90, 0x2C), Some(0x00), "SHIFT 1");
+    assert_eq!(last(0xB3, 0x12), Some(0x7F), "level 1");
+    assert!(matches!(last(0xB3, 0x15), Some(0x3F | 0x40)), "progress 2");
+
+    // Held, a seek button keeps jumping (the engine takes each jump and
+    // puts the control back to 0).
+    let jump = reg.get("[Channel1]", "beatjump").unwrap();
+    c.receive(&[0x90, 0x22, 0x7F]);
+    assert_eq!(jump.get(), 4.0);
+    jump.set(0.0);
+    // Past the clock the settles above ran ahead, then the 400 ms before a
+    // held button repeats.
+    settle(&mut c, 2600);
+    c.receive(&[0x80, 0x22, 0x00]);
+    assert_eq!(jump.get(), 4.0, "seek repeats");
+
+    // Every message the Xponent sends runs cleanly, with and without SHIFT.
+    for shift in [false, true] {
+        for ch in 0..2u8 {
+            if shift {
+                c.receive(&[0x90 | ch, 0x2C, 0x7F]);
+            }
+            for note in (0x02..=0x2B).filter(|n| *n != 0x15) {
+                press(&mut c, 0x90 | ch, note);
+            }
+            for cc in [0x07, 0x08, 0x09, 0x0A, 0x0B, 0x0C, 0x0D, 0x0E, 0x0F, 0x16] {
+                c.receive(&[0xB0 | ch, cc, 0x41]);
+            }
+            c.receive(&[0xE0 | ch, 0x00, 0x40]);
+            c.receive(&[0x80 | ch, 0x2C, 0x00]);
+        }
+        for cc in [0x07, 0x08, 0x09, 0x0D] {
+            c.receive(&[0xB2, cc, 0x41]);
+        }
+        press(&mut c, 0x92, 0x00);
+        press(&mut c, 0x92, 0x01);
+    }
+    settle(&mut c, 50);
+    assert_eq!(c.errors(), Vec::<String>::new());
+    c.shutdown();
+}
+
 /// Reloop Mixtour and Mixtour Pro (notes from djay Pro's built-in mappings):
 /// every message runs cleanly.
 #[test]

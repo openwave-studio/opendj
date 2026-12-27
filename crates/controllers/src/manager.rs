@@ -1800,6 +1800,14 @@ mod tests {
                 "Hercules_DJControl_Inpulse_500.opendj-mapping",
             ),
             ("DJCONTROL MIX", "Hercules DJControl MIX.opendj-mapping"),
+            // Class-compliant, with no M-Audio driver: macOS and Windows
+            // name its port after the device, ALSA adds the rest.
+            ("Xponent", "M-Audio Xponent.opendj-mapping"),
+            ("Xponent Port 1", "M-Audio Xponent.opendj-mapping"),
+            (
+                "Xponent:Xponent MIDI 1 24:0",
+                "M-Audio Xponent.opendj-mapping",
+            ),
             (
                 "DJControl Mix Ultra",
                 "Hercules DJControl Mix Ultra.opendj-mapping",
