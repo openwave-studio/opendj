@@ -462,6 +462,7 @@ mod tests {
 
     fn device(settings: Settings) -> DeviceInfo {
         DeviceInfo {
+            mpe: false,
             name: "Device".into(),
             kind: "Built-in".into(),
             on: true,

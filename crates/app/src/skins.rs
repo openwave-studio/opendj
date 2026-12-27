@@ -1603,7 +1603,10 @@ mod tests {
             .find(|s| s.id == "opendj.circuit")
             .unwrap();
         let line = assets_line(&circuit).unwrap();
-        assert!(line.contains("3 frames (deck, fx-slot, mixer)"), "{line}");
+        assert!(
+            line.contains("4 frames (deck, fx-slot, mixer, window)"),
+            "{line}"
+        );
         assert!(
             line.contains("3 button faces (button +hover +on +pressed, pad +on, tab +on)"),
             "{line}"

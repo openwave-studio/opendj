@@ -60,7 +60,7 @@ import { UsbExport, UsbExportDialog } from "usb_export.slint";
 import { QuitDialog, QuitPrompt } from "quit.slint";
 import { InspectOverlay, SkinInspect } from "skins.slint";
 import { PictureClip, SkinPicture } from "skin_picture.slint";
-import { Frames, PanelFrame } from "frames.slint";
+import { Frames, NineSlice, PanelFrame } from "frames.slint";
 import { SlotSwapDialog } from "slot_swap.slint";
 export { QuitPrompt }
 import { StatsDialog, StatsPrompt } from "stats_consent.slint";
@@ -113,17 +113,21 @@ export component AppWindow inherits Window {
     icon: @image-url("icons/opendj.svg");
     preferred-width: 1680px;
     preferred-height: 1050px;
-    min-width: 1280px;
-    min-height: 720px;
+    min-width: 1280px + Frames.window-left + Frames.window-right;
+    min-height: 720px + Frames.window-top + Frames.window-bottom;
+    // The room inside a skin's window outline (the whole window without one).
+    property <length> inner-width: root.width - Frames.window-left - Frames.window-right;
+    property <length> inner-height: root.height - Frames.window-top - Frames.window-bottom;
     // Map mode's table column: always beside everything else, so nothing
     // it maps is covered.
     property <length> map-column-width: 420px;
     property <bool> map-docked: MapMode.active && MapMode.column-open;
     // Below the narrowest the app lays out at, the rest of the app is
     // drawn smaller beside the column.
-    property <float> map-scale: map-docked && root.width - map-column-width < 1280px
-        ? (root.width - map-column-width) / 1280px : 1.0;
-    background: Theme.n-000000;
+    property <float> map-scale: map-docked && inner-width - map-column-width < 1280px
+        ? (inner-width - map-column-width) / 1280px : 1.0;
+    // See-through outside a skin's window outline (macOS).
+    background: Frames.window-shaped ? transparent : Theme.n-000000;
     default-font-family: Theme.font-family;
 
     in property <[DeckInfo]> decks: [{}, {}, {}, {}];
@@ -613,6 +617,17 @@ export component AppWindow inherits Window {
     changed playing-3 => { playing-changed(2); }
     changed playing-4 => { playing-changed(3); }
 
+    // A skin's window outline, with the window's own black inside it.
+    // The panels sit inside it; dialogs and Settings still cover the
+    // whole window.
+    if Frames.window-shaped: NineSlice { frame: Frames.window; width: root.width; height: root.height; }
+    if Frames.window-shaped: Rectangle {
+        x: Frames.window-left;
+        y: Frames.window-top;
+        width: root.width - Frames.window-left - Frames.window-right;
+        height: root.height - Frames.window-top - Frames.window-bottom;
+        background: Theme.n-000000;
+    }
     // Shortcuts no focused field took: ⌘, opens settings (Ctrl+, on
     // Linux; Slint reads ⌘ as control on macOS), Esc closes them, and the
     // space bar pauses or resumes the master deck. Any other key goes to
@@ -820,11 +835,12 @@ export component AppWindow inherits Window {
         // Map mode's column takes the right side; the rest of the app
         // lays out beside it, scaled down to fit when the window is too
         // narrow for both, so the column never covers any of it.
+        // A skin's window outline (Frames.window-*) takes its edges.
         Rectangle {
-            x: 0px;
-            y: 0px;
-            width: map-docked ? (parent.width - map-column-width) / map-scale : parent.width;
-            height: parent.height / map-scale;
+            x: Frames.window-left;
+            y: Frames.window-top;
+            width: (map-docked ? (inner-width - map-column-width) / map-scale : inner-width);
+            height: inner-height / map-scale;
             transform-origin: { x: 0px, y: 0px };
             transform-scale: map-scale;
             // The window's rows ("bands"), placed top to bottom in the

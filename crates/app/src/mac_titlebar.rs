@@ -22,22 +22,39 @@ const LEFT: f64 = 14.0;
 /// Space from one traffic light to the next, in points.
 const STEP: f64 = 20.0;
 
-/// Centres the traffic lights in a title bar `height` points tall.
-pub fn center_traffic_lights(window: &Window, height: f64) {
-    let Ok(handle) = window.window_handle() else {
-        return;
-    };
+/// The window's NSWindow, through winit's AppKit handle.
+fn ns_window_of(window: &Window) -> Option<Retained<NSWindow>> {
+    let handle = window.window_handle().ok()?;
     let RawWindowHandle::AppKit(handle) = handle.as_raw() else {
-        return;
+        return None;
     };
     // SAFETY: winit's AppKit handle is the window's content NSView, which
     // lives as long as the window, and this runs on the main thread.
     let view: Retained<NSView> =
-        match unsafe { Retained::retain(handle.ns_view.as_ptr().cast::<NSView>()) } {
-            Some(v) => v,
-            None => return,
-        };
-    let Some(ns_window) = view.window() else {
+        unsafe { Retained::retain(handle.ns_view.as_ptr().cast::<NSView>()) }?;
+    view.window()
+}
+
+/// Turns the system's window shadow on or off: off under a skin's
+/// window outline (add-skin-shapes 6), whose see-through corners the
+/// square shadow would show.
+pub fn set_shadow(window: &Window, on: bool) {
+    let Some(ns_window) = ns_window_of(window) else {
+        return;
+    };
+    if ns_window.hasShadow() != on {
+        ns_window.setHasShadow(on);
+        // A see-through window lets clicks on its clear corners through to
+        // what's behind unless told outright to keep them: the whole
+        // rectangle stays the app's.
+        ns_window.setIgnoresMouseEvents(false);
+    }
+}
+
+/// Centres the traffic lights in a title bar `height` points tall, `left`
+/// points further in than usual (a skin's window outline).
+pub fn center_traffic_lights(window: &Window, height: f64, left: f64) {
+    let Some(ns_window) = ns_window_of(window) else {
         return;
     };
     hide_title_bar(&ns_window);
@@ -62,14 +79,14 @@ pub fn center_traffic_lights(window: &Window, height: f64) {
     // in the title bar, so across the whole width it took drags meant for
     // the app's controls (the master knob). The rest of the app's bar
     // moves the window by itself (`drag-window` in main.slint).
-    frame.size.width = LEFT + STEP * 3.0 + 8.0;
+    frame.size.width = left + LEFT + STEP * 3.0 + 8.0;
     frame.origin.y = ns_window.frame().size.height - height;
     container.setFrame(frame);
     let button_height = close.frame().size.height;
     for (i, button) in buttons.iter().enumerate() {
         if let Some(button) = button {
             button.setFrameOrigin(NSPoint::new(
-                LEFT + STEP * i as f64,
+                left + LEFT + STEP * i as f64,
                 ((height - button_height) / 2.0).round(),
             ));
         }

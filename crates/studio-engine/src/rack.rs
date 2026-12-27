@@ -478,6 +478,7 @@ pub fn scale_chord_arp() -> RackSettings {
             .map(|(_, s)| s)
             .expect("a MIDI effect in the catalog");
         DeviceInfo {
+            mpe: false,
             name: name.into(),
             kind: "Built-in".into(),
             on: true,
@@ -1299,6 +1300,7 @@ pub fn put_sample(
         None => b.devices.insert(
             0,
             DeviceInfo {
+                mpe: false,
                 name: "Simpler".into(),
                 kind: "Built-in".into(),
                 on: true,
@@ -1347,6 +1349,7 @@ pub fn drum_rack(kit: &crate::clip::Kit) -> RackSettings {
         rack.branches.push(Branch {
             name: p.name.clone(),
             devices: vec![DeviceInfo {
+                mpe: false,
                 name: "Simpler".into(),
                 kind: "Built-in".into(),
                 on: true,
@@ -1386,6 +1389,7 @@ mod tests {
 
     fn simpler(freq: f32, mode: u8) -> DeviceInfo {
         DeviceInfo {
+            mpe: false,
             name: "Simpler".into(),
             kind: "Built-in".into(),
             on: true,
@@ -1403,6 +1407,7 @@ mod tests {
 
     fn utility(gain: f32) -> DeviceInfo {
         DeviceInfo {
+            mpe: false,
             name: "Utility".into(),
             kind: "Built-in".into(),
             on: true,
@@ -1668,6 +1673,7 @@ mod tests {
 
     fn midi(name: &str, m: crate::midifx::MidiSettings) -> DeviceInfo {
         DeviceInfo {
+            mpe: false,
             name: name.into(),
             kind: "Built-in".into(),
             on: true,
@@ -1842,6 +1848,7 @@ mod tests {
     #[test]
     fn plugins_go_in_chains_where_their_kind_fits() {
         let plugin = |instrument: bool| DeviceInfo {
+            mpe: false,
             name: "Plug".into(),
             kind: "VST3".into(),
             on: true,

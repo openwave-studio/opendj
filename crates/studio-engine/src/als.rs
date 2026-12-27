@@ -20,6 +20,8 @@ use crate::clip::{
 /// What the studio takes from a Live set.
 pub struct LiveSet {
     pub tempo: f64,
+    /// The set's global launch quantization.
+    pub quantize: crate::engine::Quantize,
     pub tracks: Vec<Track>,
     /// Return tracks: name and colour.
     pub returns: Vec<(String, u32)>,
@@ -122,6 +124,9 @@ pub fn parse(text: &str, folder: &Path) -> Result<LiveSet, String> {
     let tempo = main
         .and_then(|m| number(m, "DeviceChain/Mixer/Tempo/Manual"))
         .unwrap_or(120.0);
+    let quantize = number(set, "GlobalQuantisation").map_or_else(Default::default, |q| {
+        crate::engine::Quantize::from_index(q.max(0.0) as usize)
+    });
     let scene_list: Vec<Scene> = child(set, "Scenes").map_or_else(
         || vec![Scene::default(); SCENES],
         |s| {
@@ -180,6 +185,7 @@ pub fn parse(text: &str, folder: &Path) -> Result<LiveSet, String> {
     }
     Ok(LiveSet {
         tempo,
+        quantize,
         tracks,
         returns,
         scenes,
@@ -431,6 +437,7 @@ fn device(d: Node) -> DeviceInfo {
             |p| p.name.clone(),
         );
         return DeviceInfo {
+            mpe: false,
             name,
             kind: kind.into(),
             on,
@@ -482,6 +489,7 @@ fn device(d: Node) -> DeviceInfo {
         other => other,
     };
     DeviceInfo {
+        mpe: false,
         name: match user {
             Some(u) if u != live => format!("{u} ({live})"),
             _ => live.to_string(),
@@ -1807,6 +1815,7 @@ fn impulse(d: Node) -> crate::rack::RackSettings {
             ..Default::default()
         };
         let mut devices = vec![DeviceInfo {
+            mpe: false,
             name: "Simpler".into(),
             kind: "Built-in".into(),
             on: true,
@@ -1815,6 +1824,7 @@ fn impulse(d: Node) -> crate::rack::RackSettings {
         }];
         if flag(&format!("DecaySatOn.{i}")) {
             devices.push(DeviceInfo {
+                mpe: false,
                 name: "Saturator".into(),
                 kind: "Built-in".into(),
                 on: true,
@@ -3431,6 +3441,7 @@ mod tests {
 </Tracks>
 <MainTrack><DeviceChain><Mixer><Tempo><Manual Value="99.5" /></Tempo></Mixer></DeviceChain></MainTrack>
 <Scenes><Scene Id="0"><Name Value="Intro" /><Color Value="-1" /></Scene><Scene Id="1"><Name Value="" /><Color Value="12" /></Scene></Scenes>
+<GlobalQuantisation Value="6" />
 </LiveSet>
 </Ableton>"#;
 
@@ -3468,6 +3479,7 @@ mod tests {
     fn reads_tracks_clips_and_devices() {
         let set = parse(SET, Path::new("/sets")).expect("parses");
         assert_eq!(set.tempo, 99.5);
+        assert_eq!(set.quantize.label(), "1/2T");
         assert_eq!(set.scenes, 2);
         assert_eq!(set.returns, vec![("A-Reverb".to_string(), 0xB677C6)]);
         let [mic, kit] = &set.tracks[..] else {

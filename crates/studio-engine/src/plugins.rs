@@ -251,6 +251,7 @@ impl Plugins {
                 let (name, s) = crate::devices::catalog().into_iter().nth(i)?;
                 (
                     DeviceInfo {
+                        mpe: false,
                         name: name.into(),
                         kind: "Built-in".into(),
                         on: true,
@@ -379,7 +380,10 @@ impl Plugins {
                     Ok((conn, h, substitute)) => {
                         e.substitute = substitute;
                         let on = plugins.controls.device_on(e.track, e.device);
-                        let slot = Box::new(PluginSlot::new(e.device, p.instrument, on, conn));
+                        let mpe = plugins.controls.device_mpe(e.track, e.device);
+                        let slot = Box::new(
+                            PluginSlot::new(e.device, p.instrument, on, conn).with_mpe(mpe),
+                        );
                         plugins.controls.send(match e.inner {
                             Some((branch, inner)) => Command::AttachInner {
                                 track: e.track,
@@ -1063,6 +1067,7 @@ mod tests {
                 .nth(catalog_place(name))
                 .unwrap();
             DeviceInfo {
+                mpe: false,
                 name: name.into(),
                 kind: "Built-in".into(),
                 on: true,

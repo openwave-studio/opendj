@@ -49,9 +49,9 @@ mod arturia;
 mod audio_plugins;
 mod automix;
 mod automix_order;
-mod automix_phrases;
+pub(crate) use opendj_app_core::automix_phrases;
 mod backup;
-mod beat_counter;
+pub(crate) use opendj_app_core::beat_counter;
 mod broadcast;
 mod browser;
 mod controller_audio;
@@ -1002,9 +1002,9 @@ fn run(graphics: Rc<graphics::Choice>) -> Result<(), Box<dyn std::error::Error>>
                     event,
                     WindowEvent::CursorMoved { .. } | WindowEvent::RedrawRequested
                 ) {
-                    window.with_winit_window(|w| {
-                        mac_titlebar::center_traffic_lights(w, TOP_BAR_HEIGHT)
-                    });
+                    if let Some(app) = theme_app.upgrade() {
+                        skin_frames::place_traffic_lights(&app);
+                    }
                 }
             }
             EventResult::Propagate

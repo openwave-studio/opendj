@@ -865,6 +865,7 @@ mod tests {
         let (mut tracks, mut t) = set();
         for tr in tracks.iter_mut() {
             tr.devices.push(crate::clip::DeviceInfo {
+                mpe: false,
                 name: "DJ Mixer".into(),
                 kind: "Built-in".into(),
                 on: true,

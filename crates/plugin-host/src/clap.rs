@@ -22,7 +22,8 @@ use clack_extensions::gui::{
 use clack_extensions::latency::{HostLatency, HostLatencyImpl, PluginLatency};
 use clack_extensions::log::{HostLog, HostLogImpl, LogSeverity};
 use clack_extensions::note_ports::{
-    HostNotePorts, HostNotePortsImpl, NoteDialects, NotePortRescanFlags,
+    HostNotePorts, HostNotePortsImpl, NoteDialects, NotePortInfoBuffer, NotePortRescanFlags,
+    PluginNotePorts,
 };
 use clack_extensions::params::{
     HostParams, HostParamsImplMainThread, HostParamsImplShared, ParamClearFlags, ParamInfoBuffer,
@@ -405,7 +406,7 @@ impl HostAudioPortsImpl for HostMain {
 
 impl HostNotePortsImpl for HostMain {
     fn supported_dialects(&self) -> NoteDialects {
-        NoteDialects::CLAP | NoteDialects::MIDI
+        NoteDialects::CLAP | NoteDialects::MIDI | NoteDialects::MIDI_MPE
     }
     fn rescan(&self, _flags: NotePortRescanFlags) {}
 }
@@ -883,6 +884,16 @@ pub fn load(
     };
     let in_layout = layout(true);
     let out_layout = layout(false);
+    // Whether it takes CLAP's own note events: then a note's own MPE
+    // moves reach it as note expressions, not as MIDI.
+    let clap_notes = handle
+        .get_extension::<PluginNotePorts>()
+        .filter(|n| n.count(&handle, true) > 0)
+        .and_then(|n| {
+            n.get(&handle, 0, true, &mut NotePortInfoBuffer::new())
+                .map(|i| i.supported_dialects.contains(NoteDialects::CLAP))
+        })
+        .unwrap_or(false);
 
     // Its first parameters, as the slot's parameters: the DJ's picks, then
     // those on its remote controls pages, in the pages' order (what its
@@ -957,12 +968,14 @@ pub fn load(
         out_ports: AudioPorts::with_capacity(out_layout.iter().sum(), out_layout.len()),
         in_layout,
         out_layout,
-        events: EventBuffer::with_capacity(MAX_PARAMS + MAX_EVENTS + 4),
+        events: EventBuffer::with_capacity(EVENT_ROOM + MAX_EVENTS + 4),
         out_events: EventBuffer::with_capacity(64),
         midi_out: Vec::with_capacity(MAX_EVENTS),
         ids: params.iter().map(|(id, _)| *id).collect(),
         sent: params.iter().map(|(_, p)| p.value as f32).collect(),
         steady: 0,
+        clap_notes,
+        held: Default::default(),
     };
     Ok(Loaded {
         effect: Box::new(effect),
@@ -984,6 +997,10 @@ pub fn load(
     })
 }
 
+/// Events a block's buffer holds: the parameters, the notes and their
+/// moves, with room for a few moves per note.
+const EVENT_ROOM: usize = MAX_PARAMS + MAX_EVENTS * 4;
+
 struct ClapEffect {
     processor: PluginAudioProcessor<Host>,
     /// Every channel of every input port, in port order; the deck's audio
@@ -1004,6 +1021,10 @@ struct ClapEffect {
     /// The values last sent to the plugin.
     sent: Vec<f32>,
     steady: u64,
+    /// It takes CLAP note events: a note's own MPE moves reach it as note
+    /// expressions.
+    clap_notes: bool,
+    held: crate::mpe::Held,
 }
 
 fn transport_event(t: &Transport) -> TransportEvent {
@@ -1105,12 +1126,52 @@ impl Effect for ClapEffect {
         // so a plug-in that reads both hears the same.
         for n in notes {
             let pckn = |ch: u8, key: u8| Pckn::new(0u16, ch as u16, key as u16, Match::All);
+            self.held.note(n);
+            // Never grows here (the audio thread): a chord's moves on one
+            // channel could fill it.
+            let room = |events: &EventBuffer| (events.len() as usize) < EVENT_ROOM;
+            let expression = |mv: crate::mpe::Move| {
+                use crate::mpe::Move;
+                match mv {
+                    Move::Tuning(v) => (NoteExpressionType::Tuning, v),
+                    Move::Brightness(v) => (NoteExpressionType::Brightness, v),
+                    Move::Pressure(v) => (NoteExpressionType::Pressure, v),
+                }
+            };
             if let Some((ch, key, vel)) = n.as_note_on() {
                 self.events
                     .push(&NoteOnEvent::new(n.frame, pckn(ch, key), vel as f64));
+                // The moves its channel had before it started.
+                if self.clap_notes {
+                    for mv in self.held.starting(ch) {
+                        if room(&self.events) {
+                            let (kind, value) = expression(mv);
+                            self.events.push(&NoteExpressionEvent::new(
+                                n.frame,
+                                pckn(ch, key),
+                                kind,
+                                value,
+                            ));
+                        }
+                    }
+                }
             } else if let Some((ch, key)) = n.as_note_off() {
                 self.events
                     .push(&NoteOffEvent::new(n.frame, pckn(ch, key), 0.0));
+            } else if let Some((ch, mv)) = self.held.member_move(n).filter(|_| self.clap_notes) {
+                // Each of the channel's notes moves on its own; the MIDI
+                // isn't passed as well, or Tuning and bend would add up.
+                let (kind, value) = expression(mv);
+                for key in self.held.keys(ch) {
+                    if room(&self.events) {
+                        self.events.push(&NoteExpressionEvent::new(
+                            n.frame,
+                            pckn(ch, key),
+                            kind,
+                            value,
+                        ));
+                    }
+                }
             } else {
                 if n.data[0] & 0xf0 == 0xa0 {
                     self.events.push(&NoteExpressionEvent::new(

@@ -126,6 +126,7 @@ pub fn from_timeline(t: &SetTimeline, audio: &Path, scratches: bool, slots: usiz
         let mut mixer = DjMixerSettings::default();
         let lanes = mixer_lanes(t, deck, &beat, &mut mixer);
         track.devices.push(DeviceInfo {
+            mpe: false,
             name: "DJ Mixer".into(),
             kind: "Built-in".into(),
             on: true,
@@ -137,6 +138,7 @@ pub fn from_timeline(t: &SetTimeline, audio: &Path, scratches: bool, slots: usiz
         for (n, (fx, lanes)) in fx_devices(t, deck, &beat).into_iter().enumerate() {
             let device = track.devices.len();
             track.devices.push(DeviceInfo {
+                mpe: false,
                 name: format!("DJ FX {}", n + 1),
                 kind: "Built-in".into(),
                 on: true,

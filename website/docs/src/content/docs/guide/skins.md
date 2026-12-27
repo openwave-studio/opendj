@@ -317,6 +317,7 @@ four (top, right, bottom, left).
 | `frames/top-bar.svg` | the top bar |
 | `frames/library.svg` | an edge round the library, drawn over it |
 | `frames/waveform.svg` | an edge round the waveforms, drawn over them |
+| `frames/window.svg` | the window's own outline, on macOS (see below) |
 | `buttons/button.svg` | plain buttons |
 | `buttons/pill.svg` | lit pills (SYNC's look and the like) |
 | `buttons/pad.svg` | performance pads |
@@ -336,6 +337,20 @@ face with white or near-black text (whichever reads on your `selection`
 colour), so give `-on` a `var(--selection)` fill; the deck's own colour
 on lit buttons (CUE, SYNC) gives way to the face for now.
 Circuit's chamfered panels and buttons are an example.
+
+#### Window outline
+
+On macOS, `frames/window.svg` gives the whole window its shape. The
+window turns see-through outside the picture, the app sits inside its
+unstretched edges (`data-slice`), and the system's square shadow goes.
+Keep the edges thin, as the panels give up that much room on every side
+(openDJ draws edges thicker than 16 at 16), and fill the shape with an
+opaque colour such as `var(--background)`; anything left see-through
+shows the desktop. Clicks in the see-through corners still land on
+openDJ. Dialogs and Settings cover the whole window, and in full screen
+the window goes back to its usual square. The DJ can switch it off under **Adjust
+skin › Window outline**, and other systems keep their usual window.
+Circuit's chamfered corners are an example.
 
 ### Background and logo
 
