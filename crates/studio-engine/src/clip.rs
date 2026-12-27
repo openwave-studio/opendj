@@ -654,6 +654,10 @@ pub struct DeviceInfo {
     pub plugin: Option<PluginRef>,
     /// The studio's own device that plays it, with the set's settings.
     pub builtin: Option<crate::devices::Settings>,
+    /// An instrument played in MPE: each live note on its own MIDI
+    /// channel, so it bends on its own.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub mpe: bool,
 }
 
 /// Which plug-in a device is, and the sound it was saved with.

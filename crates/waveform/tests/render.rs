@@ -249,6 +249,78 @@ fn draws_beat_grid() {
     );
 }
 
+/// A track that opens with a pickup draws its beat lines before the first
+/// beat at the lead-in strength: in full, dimmed or not at all.
+#[test]
+fn dims_beat_lines_before_a_pickup() {
+    let Some((device, queue)) = gpu() else {
+        eprintln!("no GPU adapter; skipping");
+        return;
+    };
+    let renderer = WaveformRenderer::new(&device, &queue);
+    let track = Arc::new(GpuTrack::new(
+        &device,
+        &queue,
+        &renderer,
+        1,
+        &levels(vec![[0; 8]; 200_000]),
+        1000.0,
+    ));
+    let (w, h) = (640u32, 32u32);
+    let mut view = WaveformView::new(&device, Mode::Scrolling, w, h);
+    view.set_track(&device, &renderer, Some(&track));
+    // 8 s across, the play line (40.25 s) in the middle: the first beat at
+    // 40 s is x 300.
+    let mut brightest = |lead_in: Option<(f64, f32)>| {
+        view.set_lead_in(lead_in);
+        let frame = Frame {
+            play_seconds: 40.25,
+            visible_seconds: 8.0,
+            duration: 200.0,
+            first_bar_beat: 0.0,
+            grid: steady_grid(120.0, 40.0),
+            cue: None,
+            loop_range: None,
+            loop_marking: None,
+            hotcues: [None; 16],
+            memory: Vec::new(),
+            slip: None,
+            gain: 1.0,
+            tempos: Vec::new(),
+            keys: Vec::new(),
+            phrases: Vec::new(),
+        };
+        view.render(&device, &queue, &renderer, Some(&frame), 1.0);
+        let data = read_back(&device, &queue, &view);
+        let row = &data[(w * 4 * 2) as usize..(w * 4 * 3) as usize];
+        let red = |from: u32, to: u32| (from..to).map(|x| row[x as usize * 4]).max().unwrap();
+        (red(0, 296), red(296, 304), red(304, w))
+    };
+    let (full_before, full_first, full_after) = brightest(None);
+    let (dim_before, dim_first, dim_after) = brightest(Some((40.0, 0.35)));
+    let (hidden_before, hidden_first, hidden_after) = brightest(Some((40.0, 0.0)));
+    assert_eq!(dim_first, full_first, "the first beat's line in full");
+    assert_eq!(hidden_first, full_first, "the first beat's line in full");
+    // A tempo edit can leave the first beat a few ms off the grid start.
+    let (_, nudged_first, _) = brightest(Some((40.003, 0.0)));
+    assert_eq!(
+        nudged_first, full_first,
+        "a first beat just before the start"
+    );
+    assert_eq!(
+        dim_after, full_after,
+        "lines after the first beat unchanged"
+    );
+    assert_eq!(
+        hidden_after, full_after,
+        "lines after the first beat unchanged"
+    );
+    assert!(
+        dim_before < full_before && dim_before > hidden_before,
+        "dimmed between full and hidden: {full_before} {dim_before} {hidden_before}"
+    );
+}
+
 /// Zoomed right out, a drifting grid's sections past the first four still
 /// draw at their own tempo: the view holds every section in it.
 #[test]

@@ -1355,6 +1355,30 @@ impl FaceScale {
 }
 
 /// Makes each deck's [`session_face_group`].
+/// `[Session1],launch_quantize`: the Session's global launch
+/// quantization, by its place in Live's list: 0 None, 1 8 Bars, 2 4 Bars,
+/// 3 2 Bars, 4 1 Bar (the default), 5 1/2, 6 1/2T, 7 1/4, 8 1/4T, 9 1/8,
+/// 10 1/8T, 11 1/16, 12 1/16T, 13 1/32. The app keeps it and the open
+/// Session's in step, so a controller or the phone remote can read and set
+/// it.
+pub const LAUNCH_QUANTIZE: &str = "launch_quantize";
+/// The default, 1 Bar.
+pub const LAUNCH_QUANTIZE_BAR: f64 = 4.0;
+/// The last choice, 1/32.
+pub const LAUNCH_QUANTIZE_LAST: f64 = 13.0;
+
+/// The Session's own controls (besides its channel's).
+pub(crate) fn create_session_controls(reg: &ControlRegistry) {
+    reg.create(
+        input_group(SESSION),
+        LAUNCH_QUANTIZE,
+        LAUNCH_QUANTIZE_BAR,
+        0.0,
+        LAUNCH_QUANTIZE_LAST,
+        Behavior::Free,
+    );
+}
+
 pub(crate) fn create_session_faces(reg: &ControlRegistry) -> Vec<FaceScale> {
     (0..crate::NUM_DECKS)
         .map(|d| {

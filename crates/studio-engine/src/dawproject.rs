@@ -708,6 +708,7 @@ mod tests {
         keys.volume = Some(UNITY);
         keys.sends = [0.5, 0.0];
         keys.devices = vec![crate::clip::DeviceInfo {
+            mpe: false,
             name: "Pigments".into(),
             kind: "VST3".into(),
             on: true,

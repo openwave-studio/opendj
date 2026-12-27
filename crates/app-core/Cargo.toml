@@ -1,0 +1,12 @@
+[package]
+name = "opendj-app-core"
+description = "Pure app logic shared by the desktop and tablet apps, kept UI-free"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish = false
+
+[dependencies]
+# Without Whisper: the tablet pulls the engine in through this crate too.
+opendj-engine = { path = "../engine", default-features = false }
+opendj-waveform = { path = "../waveform" }

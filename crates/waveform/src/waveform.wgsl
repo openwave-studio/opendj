@@ -31,6 +31,7 @@ struct Params {
     grid_beat: array<vec4<f32>, 16>,  // its beat length in slices
     grid_index: array<vec4<f32>, 16>, // its first beat's place in the bar (0 = bar line)
     grid_bar: array<vec4<f32>, 16>,   // the number of the bar its first beat is in (1 = the first)
+    grid_lead: vec4<f32>,             // a pickup: lines before bin x draw at strength y (1 = in full)
     digit: vec4<f32>,                  // text atlas: cell width, cell height, the digits' advance and height
     level_offset: array<vec4<u32>, 4>, // first texel of each level
     level_len: array<vec4<u32>, 4>,    // slices in each level
@@ -749,7 +750,10 @@ fn bar_number(x: f32, y: f32, k: f32, sec: u32) -> f32 {
     let at = start + m * beat_len;
     // The first section's bars run back to the start of the track; later
     // ones begin at their section.
-    if (at < 0.0 || (at >= f32(p.num_bins) && p.live == 0u) || (sec > 0u && at < start - 0.001 * beat_len)) {
+    // Before a pickup's first beat, at the lead-in strength. Half a beat
+    // of slack: a tempo edit can leave the first beat a little off it.
+    let fade = select(1.0, p.grid_lead.y, at < p.grid_lead.x - 0.5 * beat_len);
+    if (fade <= 0.0 || at < 0.0 || (at >= f32(p.num_bins) && p.live == 0u) || (sec > 0u && at < start - 0.001 * beat_len)) {
         return 0.0;
     }
     let bar = i32(grid_bar(sec)) + (i32(m) + index) / 4;
@@ -779,7 +783,7 @@ fn bar_number(x: f32, y: f32, k: f32, sec: u32) -> f32 {
     let field = textureSampleLevel(digits_atlas, digits_sampler, uv, 0.0).r;
     // The field's distance from the edge, in screen pixels.
     let dist = (field - 0.5) * 2.0 * p.spread / s;
-    return clamp(dist + 0.5, 0.0, 1.0);
+    return fade * clamp(dist + 0.5, 0.0, 1.0);
 }
 
 // Coverage of pixel (x, y) by the name of phrase kind `kind`, 8 points
@@ -1360,13 +1364,17 @@ fn fs_main(@builtin(position) frag: vec4<f32>) -> @location(0) vec4<f32> {
     var bar_a = 0.0;
     if (beats_visible && in_grid) {
         let n = round((bin - grid_start(sec)) / beat_len);
-        let bx = bin_x(grid_start(sec) + n * beat_len);
+        let bx_bin = grid_start(sec) + n * beat_len;
+        let bx = bin_x(bx_bin);
         let in_bar = ((i32(n) + i32(grid_index(sec))) % 4 + 4) % 4;
         let is_bar = in_bar == 0;
         // The first section's beats run back to the start of the track.
         if (sec > 0u || grid_start(sec) + n * beat_len >= 0.0) {
-            // Bar lines a little wider while the grid is edited.
-            let a = line(x, bx, select(0.5, 0.9, is_bar && p.grid_edit == 1u) * k);
+            // Bar lines a little wider while the grid is edited; before a
+            // pickup's first beat (half a beat of slack, as for the bar
+            // numbers), at the lead-in strength.
+            let lead = select(1.0, p.grid_lead.y, bx_bin < p.grid_lead.x - 0.5 * beat_len);
+            let a = line(x, bx, select(0.5, 0.9, is_bar && p.grid_edit == 1u) * k) * lead;
             if (is_bar) { bar_a = a; } else { beat_a = a; }
         }
         if (p.grid_edit == 1u) {

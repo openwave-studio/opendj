@@ -953,6 +953,12 @@ impl Gpu {
             let h = &decks.0[d];
             let grid_edit = (h.beats_edit.get_bool() || prep_deck) && !h.bpmlock.get_bool();
             self.scrolling[d].set_grid_edit(grid_edit);
+            // Before a pickup's first beat: Full, Dimmed or Hidden.
+            let pickup = tracks[d].as_ref().and_then(|t| t.grid.start());
+            self.scrolling[d].set_lead_in(crate::wave_lead_in::lead_in(
+                pickup.filter(|_| window.is_none()),
+                grid_edit,
+            ));
             if window.is_none() {
                 self.scrolling[d].set_lanes(None);
             }

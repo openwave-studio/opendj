@@ -22,13 +22,13 @@
 //! openDJ Studio.
 
 use opendj_i18n::{tr, tr_str};
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use std::sync::Arc;
 use std::time::Duration;
 
-use opendj_control::ControlRegistry;
+use opendj_control::{ControlHandle, ControlRegistry};
 use opendj_engine::AudioEngine;
 use opendj_studio_engine::als;
 use opendj_studio_engine::clip::{Clip, MidiFrom, Scene, Sound, Track, MAX_SCENES, SCENES};
@@ -65,6 +65,8 @@ struct Opened {
     returns: bool,
     /// The main fader (0..1).
     main_volume: f32,
+    /// The global launch quantization.
+    quantize: Quantize,
     /// The files each track misses (recordings and samples), by path.
     missing: Vec<Vec<String>>,
     /// Decks 1 to 4 and the track each plays (1 + its number, 0 none).
@@ -149,6 +151,7 @@ impl Running {
         }
         let mut file = SetFile::new(tracks, c.monitor.tempo());
         file.main_volume = c.main_volume();
+        file.quantize = c.quantize().index() as u8;
         file.scenes = c.scenes();
         file.decks = self.decks.saved(self.tracks);
         file.returns = self
@@ -1451,6 +1454,7 @@ pub fn new_session(app: &AppWindow) {
             note: String::new(),
             returns: true,
             main_volume: UNITY,
+            quantize: Quantize::BAR,
             missing: Vec::new(),
             decks: Vec::new(),
         },
@@ -1543,6 +1547,7 @@ fn read(path: &Path, rate: f64) -> Result<Opened, String> {
         note: notes.join(" · "),
         returns: false,
         main_volume: UNITY,
+        quantize: set.quantize,
         missing,
         decks: Vec::new(),
     })
@@ -1625,6 +1630,7 @@ fn read_session(path: &Path, rate: f64) -> Result<Opened, String> {
         note: notes.join(" · "),
         returns: !file.returns.is_empty(),
         main_volume: file.main_volume,
+        quantize: Quantize::from_index(usize::from(file.quantize)),
         missing,
         decks: file.decks,
     })
@@ -1805,6 +1811,7 @@ fn start(app: &AppWindow, opened: Opened, rate: f64) {
         note,
         returns,
         main_volume,
+        quantize,
         missing,
         decks,
     } = opened;
@@ -1844,6 +1851,10 @@ fn start(app: &AppWindow, opened: Opened, rate: f64) {
     ));
     // The set's main fader, from the first block.
     controls.set_main_volume(main_volume);
+    controls.set_quantize(quantize);
+    if let Some(q) = launch_quantize(&registry) {
+        q.set(quantize.index() as f64);
+    }
     if !scene_list.is_empty() {
         controls.set_scenes(scene_list);
     }
@@ -2234,6 +2245,7 @@ fn tick(app: &AppWindow) {
             )
             .into(),
         );
+        follow_quantize(&c);
         ui.set_quantize_text(c.quantize().label().into());
         let [ml, mr] = m.take_main_peaks();
         ui.set_main_level(meter(ui.get_main_level(), ml));
@@ -2248,7 +2260,7 @@ fn install_bar(ui: &SessionUi) {
     let strings = |v: Vec<SharedString>| ModelRc::new(VecModel::from(v));
     ui.set_key_roots(strings(NOTE_NAMES.iter().map(|&n| n.into()).collect()));
     ui.set_key_scales(strings(SCALES.iter().map(|s| s.name.into()).collect()));
-    ui.set_quantize_options(strings(QUANTIZE.iter().map(|q| q.label().into()).collect()));
+    ui.set_quantize_options(strings(Quantize::all().map(|q| q.label().into()).collect()));
     ui.on_transport_play(|| with_running(|r| r.controls.set_playing(true)));
     ui.on_transport_stop(|| {
         with_running(|r| {
@@ -2273,23 +2285,58 @@ fn install_bar(ui: &SessionUi) {
         })
     });
     ui.on_pick_quantize(|index| {
-        let Some(&want) = usize::try_from(index).ok().and_then(|i| QUANTIZE.get(i)) else {
+        let Ok(index) = usize::try_from(index) else {
             return;
         };
-        with_running(|r| {
-            // The engine steps through its choices; step to the one picked.
-            for _ in 0..QUANTIZE.len() {
-                if r.controls.quantize() == want {
-                    break;
-                }
-                r.controls.next_quantize();
-            }
-        })
+        let q = Quantize::from_index(index);
+        if let Some(control) = ENGINE.with(|e| {
+            e.borrow()
+                .as_ref()
+                .and_then(|(_, reg)| launch_quantize(reg))
+        }) {
+            control.set(q.index() as f64);
+        }
+        with_running(|r| r.controls.set_quantize(q));
     });
 }
 
-/// Launch quantize's choices, in the menu's order.
-const QUANTIZE: [Quantize; 3] = [Quantize::Bar, Quantize::Beat, Quantize::Off];
+/// `[Session1],launch_quantize`, which controllers and the phone remote
+/// read and set.
+fn launch_quantize(registry: &ControlRegistry) -> Option<ControlHandle> {
+    registry.get(
+        opendj_engine::inputs::input_group(opendj_engine::inputs::SESSION),
+        opendj_engine::inputs::LAUNCH_QUANTIZE,
+    )
+}
+
+/// Keeps the Session's launch quantization and `[Session1],launch_quantize`
+/// in step: a change on the control (a controller or the phone remote)
+/// goes to the Session, a change in the Session (its bar or Push) to the
+/// control.
+fn follow_quantize(c: &Controls) {
+    thread_local! {
+        /// The value both had after the last tick.
+        static SEEN: Cell<usize> = const { Cell::new(usize::MAX) };
+    }
+    let Some(control) = ENGINE.with(|e| {
+        e.borrow()
+            .as_ref()
+            .and_then(|(_, reg)| launch_quantize(reg))
+    }) else {
+        return;
+    };
+    let wanted = control.get().round().max(0.0) as usize;
+    let seen = SEEN.with(Cell::get);
+    let mut now = c.quantize();
+    if wanted != seen && Quantize::from_index(wanted).index() == wanted {
+        c.set_quantize(Quantize::from_index(wanted));
+        now = c.quantize();
+    }
+    if wanted != now.index() {
+        control.set(now.index() as f64);
+    }
+    SEEN.with(|s| s.set(now.index()));
+}
 
 /// Where `beat` is as bar.beat.sixteenth, counted from 1 in 4/4.
 fn position_text(beat: f64) -> String {

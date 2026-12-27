@@ -35,46 +35,64 @@ use crate::arrangement::{Arranged, Lane, Target, Timeline};
 #[cfg(test)]
 use crate::clip::TRACKS;
 use crate::clip::{
-    AudioTo, Clip, FollowAction, Io, LaunchMode, Lock, Monitoring, Sound, Track, MAX_PITCH,
-    MAX_SCENES, MAX_TRACKS,
+    AudioTo, Clip, FollowAction, Io, LaunchMode, Lock, Monitoring, Sound, Track, LAUNCH_GRIDS,
+    MAX_PITCH, MAX_SCENES, MAX_TRACKS,
 };
+use crate::expression::{bend_bytes, seven_bit, Expression, Expressions, CHANNEL_BEND_RANGE};
 use crate::sound::{self, Drums, Instrument, Synth, PARAMS};
 use opendj_engine::keyshift::KeyShifter;
 
 /// Beats in a bar; also the Link quantum, so bars line up with openDJ's.
 pub const QUANTUM: f64 = 4.0;
 
-/// Where launches wait for.
+/// Where launches wait for: the Session's global launch quantization, one
+/// of [`LAUNCH_GRIDS`] by its place in Live's list (also Live's
+/// `GlobalQuantisation` number): 0 None, 1 8 Bars, ... 4 1 Bar, ... 13 1/32.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Quantize {
-    Bar,
-    Beat,
-    Off,
-}
+pub struct Quantize(u8);
 
 impl Quantize {
+    pub const OFF: Quantize = Quantize(0);
+    pub const BAR: Quantize = Quantize(4);
+    pub const BEAT: Quantize = Quantize(7);
+
+    /// The choice at `index` in [`LAUNCH_GRIDS`]; 1 Bar past its end.
+    pub fn from_index(index: usize) -> Quantize {
+        if index < LAUNCH_GRIDS.len() {
+            Quantize(index as u8)
+        } else {
+            Quantize::BAR
+        }
+    }
+
+    /// Its place in [`LAUNCH_GRIDS`].
+    pub fn index(self) -> usize {
+        usize::from(self.0)
+    }
+
+    /// Every choice, in Live's order.
+    pub fn all() -> impl Iterator<Item = Quantize> {
+        (0..LAUNCH_GRIDS.len()).map(Quantize::from_index)
+    }
+
     pub fn label(self) -> &'static str {
-        match self {
-            Quantize::Bar => "1 Bar",
-            Quantize::Beat => "1/4",
-            Quantize::Off => "None",
-        }
+        LAUNCH_GRIDS[self.index()].1
     }
 
+    /// The next choice in the list, None after 1/32.
     pub fn next(self) -> Quantize {
-        match self {
-            Quantize::Bar => Quantize::Beat,
-            Quantize::Beat => Quantize::Off,
-            Quantize::Off => Quantize::Bar,
-        }
+        Quantize::from_index((self.index() + 1) % LAUNCH_GRIDS.len())
     }
 
-    fn grid(self) -> f64 {
-        match self {
-            Quantize::Bar => QUANTUM,
-            Quantize::Beat => 1.0,
-            Quantize::Off => 0.0,
-        }
+    /// The grid in beats; 0 for None.
+    pub fn grid(self) -> f64 {
+        LAUNCH_GRIDS[self.index()].0
+    }
+}
+
+impl Default for Quantize {
+    fn default() -> Quantize {
+        Quantize::BAR
     }
 }
 
@@ -303,6 +321,13 @@ pub enum Command {
         to_track: usize,
         to: usize,
     },
+    /// Plays a track's instrument (by its place in the chain) in MPE or
+    /// not.
+    Mpe {
+        track: usize,
+        device: usize,
+        on: bool,
+    },
     /// Switches a track's device (by its place in the chain) on or off.
     Bypass {
         track: usize,
@@ -391,6 +416,11 @@ pub struct PluginSlot {
     /// Plays the track's notes in place of the built-in sound.
     instrument: bool,
     on: bool,
+    /// Plays live notes in MPE (an instrument only).
+    mpe: bool,
+    /// The MPE zone it was told of; a new slot (a restarted plug-in) is
+    /// told again.
+    zone: bool,
     kind: SlotKind,
 }
 
@@ -399,14 +429,52 @@ enum SlotKind {
     Builtin(crate::devices::Device),
 }
 
+/// Member channels of the MPE lower zone: 2 to 16.
+const MEMBERS: usize = 15;
+/// The bend range on a member channel, in semitones either way.
+const MEMBER_BEND_RANGE: f32 = 48.0;
+
+/// A live note on an MPE member channel.
+#[derive(Clone, Copy, Debug, PartialEq)]
+struct Voice {
+    /// Its pitch; [`Voice::NONE`] when the channel is free.
+    pitch: u8,
+    /// When it started or (free) ended, by the track's voice clock.
+    since: u32,
+    /// What its channel was last sent.
+    sent: Expression,
+}
+
+impl Voice {
+    const NONE: u8 = 255;
+    const FREE: Voice = Voice {
+        pitch: Voice::NONE,
+        since: 0,
+        sent: Expression::REST,
+    };
+}
+
 impl PluginSlot {
     pub fn new(device: usize, instrument: bool, on: bool, conn: Connection) -> PluginSlot {
         PluginSlot {
             device,
             instrument,
             on,
+            mpe: false,
+            zone: false,
             kind: SlotKind::Plugin(conn),
         }
+    }
+
+    /// Whether it plays live notes in MPE: a plug-in instrument with it on.
+    fn plays_mpe(&self) -> bool {
+        self.mpe && self.instrument && matches!(self.kind, SlotKind::Plugin(_))
+    }
+
+    /// The same slot, playing live notes in MPE or not.
+    pub fn with_mpe(mut self, mpe: bool) -> PluginSlot {
+        self.mpe = mpe;
+        self
     }
 
     /// Its plug-in's connection, if it is a plug-in.
@@ -427,6 +495,8 @@ impl PluginSlot {
             device,
             instrument: d.plays_notes(),
             on,
+            mpe: false,
+            zone: false,
             kind: SlotKind::Builtin(d),
         }
     }
@@ -489,6 +559,11 @@ const MAX_EDITS: usize = 32;
 const MAX_SLOTS: usize = 16;
 /// Note events a plug-in instrument gets per block.
 const MAX_MIDI: usize = 256;
+/// What expression leaves free for notes in a plug-in's block (which
+/// takes `shm::MAX_EVENTS`).
+const NOTE_ROOM: usize = 40;
+/// The most MIDI events a plug-in instrument takes in one block.
+const PLUGIN_EVENTS: usize = opendj_plugin_host::shm::MAX_EVENTS;
 
 /// A slot as the UI shows it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -539,6 +614,9 @@ pub struct Monitor {
     largest: AtomicU32,
     /// The same wait in beats at the tempo now, as `f64` bits.
     late: AtomicU64,
+    /// Held notes' moves (bend, slide, pressure), set from outside and
+    /// read by the audio thread each block.
+    pub(crate) expression: Expressions,
 }
 
 /// A peak, starting a new one.
@@ -569,6 +647,7 @@ impl Monitor {
             latency: std::array::from_fn(|_| AtomicU32::new(0)),
             largest: AtomicU32::new(0),
             late: AtomicU64::new(0),
+            expression: Expressions::default(),
         }
     }
 
@@ -874,6 +953,19 @@ struct Column {
     events_end: Option<f64>,
     /// Notes played live, waiting for the track's MIDI effects.
     live: Vec<(u8, f32)>,
+    /// The keys held live, by pitch: what per-note expression moves.
+    keys_held: u128,
+    /// How many presses hold each pitch (two fingers on one pad).
+    presses: [u8; 128],
+    /// With MPE, the live notes on member channels 2 to 16.
+    voices: [Voice; MEMBERS],
+    /// Counts note starts and ends, for the voices' ages.
+    voice_clock: u32,
+    /// Whether live keys play on member channels now ([`Column::live_mpe`]).
+    on_members: bool,
+    /// The channel expression last sent to the instrument (without MPE, a
+    /// lone held key's moves go out as channel messages).
+    sent: Expression,
     /// The MIDI effects' clock: the beat the next block starts on. It runs
     /// on while the transport is stopped, so an arpeggio plays from the
     /// keys.
@@ -960,6 +1052,12 @@ fn column(i: usize, t: &Track, audible: bool, rate: f64) -> Column {
         routing: Routing::from(&t.io),
         events_end: None,
         live: Vec::with_capacity(MAX_LIVE),
+        keys_held: 0,
+        presses: [0; 128],
+        voices: [Voice::FREE; MEMBERS],
+        voice_clock: 0,
+        on_members: false,
+        sent: Expression::REST,
         fx_beat: 0.0,
         deck: None,
         deck_to: None,
@@ -1114,8 +1212,236 @@ impl Column {
     }
 
     fn push_midi(&mut self, m: Midi) {
-        if self.midi.len() < MAX_MIDI {
+        self.try_push_midi(m);
+    }
+
+    /// Whether there was room for `m`.
+    fn try_push_midi(&mut self, m: Midi) -> bool {
+        let room = self.midi.len() < MAX_MIDI;
+        if room {
             self.midi.push(m);
+        }
+        room
+    }
+
+    /// Queues an expression value: as a note when `urgent`.
+    fn push_expression(&mut self, urgent: bool, m: Midi) -> bool {
+        if urgent {
+            self.try_push_midi(m)
+        } else {
+            self.try_push_expression(m)
+        }
+    }
+
+    /// Queues an expression value, leaving room for notes: when the block
+    /// is busy, expression is what waits, never a note.
+    fn try_push_expression(&mut self, m: Midi) -> bool {
+        self.midi.len() + NOTE_ROOM < PLUGIN_EVENTS && self.try_push_midi(m)
+    }
+
+    /// Whether live notes play in MPE: a plug-in instrument with MPE on,
+    /// not sent to a MIDI To port.
+    fn mpe(&self) -> bool {
+        !self.routing.midi_out && self.slots.iter().any(|s| s.plays_mpe())
+    }
+
+    /// Whether live keys go on member channels: MPE, and no MIDI effects
+    /// between the keys and the instrument (until they carry the source).
+    /// When that changes, the notes the other way are ended, so none
+    /// sticks; the zone is told first.
+    fn live_mpe(&mut self) -> bool {
+        self.tell_zone();
+        let now = self.mpe() && !self.midi_effects();
+        if now != self.on_members {
+            if now {
+                // Held keys sounded on channel 1: end them there.
+                let mut held = self.keys_held;
+                while held != 0 {
+                    let p = held.trailing_zeros() as u8;
+                    held &= held - 1;
+                    self.push_midi(Midi::note_off(0, 0, p));
+                }
+            } else {
+                self.release_voices(0);
+            }
+            self.on_members = now;
+        }
+        now
+    }
+
+    /// Tells a plug-in instrument whose MPE changed (or that just came up)
+    /// of its zone: the MPE Configuration Message on channel 1, with 15
+    /// member channels or none.
+    fn tell_zone(&mut self) {
+        let Some(i) = self
+            .slots
+            .iter()
+            .position(|s| s.instrument && matches!(s.kind, SlotKind::Plugin(_)))
+        else {
+            return;
+        };
+        let slot = &self.slots[i];
+        let want = slot.mpe && !self.routing.midi_out;
+        if slot.zone == want || self.midi.len() + 6 > PLUGIN_EVENTS {
+            return;
+        }
+        if !want {
+            self.release_voices(0);
+        }
+        // Channel 1 at rest (its bend would move every note of the zone),
+        // and the member channels as a new instrument has them.
+        for data in [[0xE0, 0, 64], [0xB0, 74, 64], [0xD0, 0, 0]] {
+            self.push_midi(Midi { frame: 0, data });
+        }
+        self.sent = Expression::REST;
+        if want {
+            self.voices = [Voice::FREE; MEMBERS];
+        }
+        let members = if want { MEMBERS as u8 } else { 0 };
+        for data in opendj_plugin_host::mpe::configuration(members) {
+            self.push_midi(Midi { frame: 0, data });
+        }
+        self.slots[i].zone = want;
+    }
+
+    /// Starts `pitch` on a member channel: the one free longest, else the
+    /// oldest note's (which ends). The channel starts as `e`.
+    fn voice_on(&mut self, pitch: u8, velocity: u8, e: Expression) {
+        self.voice_clock = self.voice_clock.wrapping_add(1);
+        let now = self.voice_clock;
+        let age = |v: &Voice| now.wrapping_sub(v.since);
+        let i = match self.voices.iter().position(|v| v.pitch == pitch) {
+            // Pressed again before it ended: the same channel.
+            Some(i) => i,
+            None => {
+                // Ties (never used yet) go to the lowest channel.
+                let key = |i: usize| (age(&self.voices[i]), std::cmp::Reverse(i));
+                let free = (0..MEMBERS)
+                    .filter(|&i| self.voices[i].pitch == Voice::NONE)
+                    .max_by_key(|&i| key(i));
+                free.unwrap_or_else(|| (0..MEMBERS).max_by_key(|&i| key(i)).unwrap_or(0))
+            }
+        };
+        let ch = i as u8 + 1;
+        let old = self.voices[i].pitch;
+        if old != Voice::NONE {
+            // A stolen note, or the same pitch pressed again (retriggered,
+            // so a note on never stacks).
+            self.push_midi(Midi::note_off(0, ch, old));
+        }
+        // The clean start goes like a note: never late.
+        self.member_expression(i, e, true);
+        self.push_midi(Midi::note_on(0, ch, pitch, velocity.max(1)));
+        self.voices[i].pitch = pitch;
+        self.voices[i].since = now;
+    }
+
+    /// Ends `pitch`'s note and frees its channel. A key that started
+    /// before MPE did ends on channel 1.
+    fn voice_off(&mut self, pitch: u8) {
+        match self.voices.iter().position(|v| v.pitch == pitch) {
+            Some(i) => {
+                self.push_midi(Midi::note_off(0, i as u8 + 1, pitch));
+                self.voice_clock = self.voice_clock.wrapping_add(1);
+                self.voices[i].pitch = Voice::NONE;
+                self.voices[i].since = self.voice_clock;
+            }
+            None => self.push_midi(Midi::note_off(0, 0, pitch)),
+        }
+    }
+
+    /// Ends every member channel's note (all notes off), at `frame`.
+    fn release_voices(&mut self, frame: u32) {
+        for i in 0..MEMBERS {
+            let p = self.voices[i].pitch;
+            if p != Voice::NONE {
+                self.push_midi(Midi::note_off(frame, i as u8 + 1, p));
+                self.voice_clock = self.voice_clock.wrapping_add(1);
+                self.voices[i].pitch = Voice::NONE;
+                self.voices[i].since = self.voice_clock;
+            }
+        }
+    }
+
+    /// Sends member channel `i` what takes it from what it was last sent
+    /// to `e`: pitch bend (±48), CC74 and channel pressure, only those that
+    /// changed and only once they went.
+    fn member_expression(&mut self, i: usize, e: Expression, urgent: bool) {
+        let ch = i as u8 + 1;
+        let before = self.voices[i].sent;
+        let bend = bend_bytes(e.bend, MEMBER_BEND_RANGE);
+        if bend != bend_bytes(before.bend, MEMBER_BEND_RANGE)
+            && self.push_expression(
+                urgent,
+                Midi {
+                    frame: 0,
+                    data: [0xE0 | ch, bend[0], bend[1]],
+                },
+            )
+        {
+            self.voices[i].sent.bend = e.bend;
+        }
+        let slide = seven_bit(e.slide);
+        if slide != seven_bit(before.slide)
+            && self.push_expression(
+                urgent,
+                Midi {
+                    frame: 0,
+                    data: [0xB0 | ch, 74, slide],
+                },
+            )
+        {
+            self.voices[i].sent.slide = e.slide;
+        }
+        let pressure = seven_bit(e.pressure);
+        if pressure != seven_bit(before.pressure)
+            && self.push_expression(
+                urgent,
+                Midi {
+                    frame: 0,
+                    data: [0xD0 | ch, pressure, 0],
+                },
+            )
+        {
+            self.voices[i].sent.pressure = e.pressure;
+        }
+    }
+
+    /// Sends the channel messages that take the instrument from what it
+    /// was last sent to `e`: pitch bend, CC74 and channel pressure on
+    /// channel 1, only those that changed.
+    fn send_channel_expression(
+        &mut self,
+        track: usize,
+        e: Expression,
+        mut midi_out: Option<&mut rtrb::Producer<MidiOut>>,
+    ) {
+        let mut send = |c: &mut Column, data: [u8; 3]| -> bool {
+            if c.routing.midi_out {
+                midi_out
+                    .as_deref_mut()
+                    .is_some_and(|q| q.push(MidiOut { track, data }).is_ok())
+            } else if c.plugin_instrument() {
+                c.try_push_expression(Midi { frame: 0, data })
+            } else {
+                true
+            }
+        };
+        // Each value counts as sent only once it went out, so one a full
+        // queue dropped goes again with the next change.
+        let bend = bend_bytes(e.bend, CHANNEL_BEND_RANGE);
+        if bend != bend_bytes(self.sent.bend, CHANNEL_BEND_RANGE)
+            && send(self, [0xE0, bend[0], bend[1]])
+        {
+            self.sent.bend = e.bend;
+        }
+        let slide = seven_bit(e.slide);
+        if slide != seven_bit(self.sent.slide) && send(self, [0xB0, 74, slide]) {
+            self.sent.slide = e.slide;
+        }
+        let pressure = seven_bit(e.pressure);
+        if pressure != seven_bit(self.sent.pressure) && send(self, [0xD0, pressure, 0]) {
+            self.sent.pressure = e.pressure;
         }
     }
 }
@@ -1378,7 +1704,7 @@ impl Engine {
             shown_scenes: std::cell::Cell::new(0),
             program: Program::compile(tracks),
             columns,
-            quantize: Quantize::Bar,
+            quantize: Quantize::BAR,
             playing: false,
             last_end: None,
             events: Vec::with_capacity(MAX_EVENTS),
@@ -1463,6 +1789,10 @@ impl Engine {
     /// Keeps what's kept by track number in step after a track came in at
     /// `at` (`insert`) or left from there: fades and chain edits waiting.
     fn tracks_moved(&mut self, at: usize, insert: bool) {
+        // Moves wait by track number: those of the tracks that moved go.
+        for t in at..MAX_TRACKS {
+            self.monitor.expression.clear(t);
+        }
         self.fade_out = shift_bits(
             self.fade_out & !(if insert { 0 } else { bit(at) }),
             at,
@@ -1553,6 +1883,38 @@ impl Engine {
         &self.ext[..(frames * self.out_channels).min(self.ext.len())]
     }
 
+    /// Takes up the moves of held notes since the last block. Without MPE
+    /// they reach the instrument as channel messages, while the track
+    /// holds one key (two keys would bend together).
+    pub(crate) fn take_expression(&mut self) {
+        let monitor = self.monitor.clone();
+        for (t, c) in self.columns.iter_mut().enumerate() {
+            if c.live_mpe() {
+                // Each note's channel moves on its own. Every playing voice
+                // is checked against what its channel was sent, so a value
+                // dropped for room goes next block.
+                monitor.expression.take(t, |_, _| {});
+                for i in 0..MEMBERS {
+                    let pitch = c.voices[i].pitch;
+                    if pitch != Voice::NONE {
+                        c.member_expression(i, monitor.expression.get(t, pitch), false);
+                    }
+                }
+                continue;
+            }
+            let held = c.keys_held;
+            let mut latest = None;
+            monitor.expression.take(t, |pitch, e| {
+                if held.count_ones() == 1 && held & (1u128 << (pitch & 0x7F)) != 0 {
+                    latest = Some(e);
+                }
+            });
+            if let Some(e) = latest {
+                c.send_channel_expression(t, e, self.midi_out.as_mut());
+            }
+        }
+    }
+
     /// Plays a note on a track: out over MIDI, on a plug-in instrument or
     /// on the built-in sound.
     fn play_note(&mut self, track: usize, pitch: u8, velocity: f32) {
@@ -1560,6 +1922,32 @@ impl Engine {
             return;
         };
         let v = (velocity.min(1.0) * 127.0).round() as u8;
+        let p = usize::from(pitch & 0x7F);
+        let before = c.keys_held.count_ones();
+        if velocity > 0.0 {
+            c.presses[p] = c.presses[p].saturating_add(1);
+            c.keys_held |= 1 << p;
+        } else if c.presses[p] > 0 {
+            c.presses[p] -= 1;
+            if c.presses[p] == 0 {
+                c.keys_held &= !(1 << p);
+            }
+        }
+        // The channel follows the lone held key: at rest with none or
+        // several (before a second note starts, so it doesn't start bent),
+        // the remaining key's own moves when one is left.
+        let now = c.keys_held.count_ones();
+        let mpe = c.live_mpe();
+        if now != before && !mpe {
+            let e = if now == 1 {
+                self.monitor
+                    .expression
+                    .get(track, c.keys_held.trailing_zeros() as u8)
+            } else {
+                Expression::REST
+            };
+            c.send_channel_expression(track, e, self.midi_out.as_mut());
+        }
         if c.midi_effects() {
             // Through the MIDI effects with the track's next block.
             if c.live.len() < MAX_LIVE {
@@ -1573,6 +1961,13 @@ impl Engine {
                     [0x80, pitch, 0]
                 };
                 let _ = q.push(MidiOut { track, data });
+            }
+        } else if mpe {
+            if v > 0 {
+                let e = self.monitor.expression.get(track, pitch);
+                c.voice_on(pitch, v, e);
+            } else if c.presses[p] == 0 {
+                c.voice_off(pitch);
             }
         } else if c.plugin_instrument() {
             c.push_midi(if v > 0 {
@@ -1707,6 +2102,7 @@ impl Engine {
                         c.pending = None;
                         c.held_len = 0;
                         c.instrument.all_off();
+                        c.release_voices(0);
                         c.unlock();
                     }
                     Some(ClockChange::Stop)
@@ -1951,6 +2347,16 @@ impl Engine {
                 });
                 None
             }
+            Command::Mpe { track, device, on } => {
+                if let Some(c) = self.columns.get_mut(track) {
+                    for s in c.slots.iter_mut().filter(|s| s.device == device) {
+                        // Built-in instruments read one bend for all their
+                        // notes, so they stay out until they bend per voice.
+                        s.mpe = on && s.instrument && matches!(s.kind, SlotKind::Plugin(_));
+                    }
+                }
+                None
+            }
             Command::Bypass { track, device, on } => {
                 if let Some(c) = self.columns.get_mut(track) {
                     for s in c.slots.iter_mut().filter(|s| s.device == device) {
@@ -1980,6 +2386,7 @@ impl Engine {
                     c.routing = routing;
                     if routing.midi_out && !was {
                         c.instrument.all_off();
+                        c.release_voices(0);
                         c.push_midi(Midi {
                             frame: 0,
                             data: [0xB0, 123, 0],
@@ -2426,11 +2833,14 @@ impl Engine {
                             ((v * 127.0).round() as u8).max(1),
                         )),
                         Kind::Off(p) => col.push_midi(Midi::note_off(f, 0, p)),
-                        // All notes off.
-                        Kind::AllOff => col.push_midi(Midi {
-                            frame: f,
-                            data: [0xB0, 123, 0],
-                        }),
+                        // All notes off, and the member channels' notes.
+                        Kind::AllOff => {
+                            col.push_midi(Midi {
+                                frame: f,
+                                data: [0xB0, 123, 0],
+                            });
+                            col.release_voices(f);
+                        }
                         _ => {}
                     }
                 }
@@ -3742,6 +4152,7 @@ impl Studio {
                 None => {}
             }
         }
+        self.engine.take_expression();
         if linked.is_none() && self.engine.playing() {
             let beat = self.clock.beat_now();
             if let Some(bpm) = self.engine.tempo_at(beat) {
@@ -3887,11 +4298,26 @@ mod tests {
 
     #[test]
     fn launch_points() {
-        assert_eq!(next_launch(5.5, Quantize::Bar), 8.0);
-        assert_eq!(next_launch(8.0, Quantize::Bar), 8.0);
-        assert_eq!(next_launch(8.0 + 1e-12, Quantize::Bar), 8.0);
-        assert_eq!(next_launch(5.5, Quantize::Beat), 6.0);
-        assert_eq!(next_launch(5.5, Quantize::Off), 5.5);
+        assert_eq!(next_launch(5.5, Quantize::BAR), 8.0);
+        assert_eq!(next_launch(8.0, Quantize::BAR), 8.0);
+        assert_eq!(next_launch(8.0 + 1e-12, Quantize::BAR), 8.0);
+        assert_eq!(next_launch(5.5, Quantize::BEAT), 6.0);
+        assert_eq!(next_launch(5.5, Quantize::OFF), 5.5);
+        // Live's whole list: two bars, a triplet eighth.
+        assert_eq!(next_launch(5.5, Quantize::from_index(3)), 8.0);
+        assert!((next_launch(0.4, Quantize::from_index(10)) - 2.0 / 3.0).abs() < 1e-9);
+    }
+
+    #[test]
+    fn global_quantize_counts_as_live_does() {
+        let labels: Vec<_> = Quantize::all().map(Quantize::label).collect();
+        assert_eq!(labels.len(), 14);
+        assert_eq!(labels[0], "None");
+        assert_eq!(Quantize::BAR.label(), "1 Bar");
+        assert_eq!(Quantize::BEAT.label(), "1/4");
+        assert_eq!(labels[13], "1/32");
+        assert_eq!(Quantize::from_index(99), Quantize::BAR);
+        assert_eq!(Quantize::from_index(13).next(), Quantize::OFF);
     }
 
     #[test]
@@ -3920,6 +4346,7 @@ mod tests {
         set[0].io.midi_to = Some(("Synth".into(), 0));
         set[0].io.audio_in = Some((0, false));
         set[0].devices = vec![crate::clip::DeviceInfo {
+            mpe: false,
             name: "External Instrument".into(),
             kind: "Live".into(),
             on: true,
@@ -4495,6 +4922,125 @@ mod tests {
         );
     }
 
+    #[test]
+    fn a_lone_held_key_bends_its_channel_and_two_keys_dont() {
+        use crate::expression::Expression;
+        let mut set = one_note_set();
+        set[0].io.midi_to = Some(("Synth".into(), 1));
+        let (mut studio, mut r) = Studio::new(&set, 48_000.0, 120.0);
+        let mut out = vec![[0.0f32; 2]; BLOCK];
+        let mut block = |studio: &mut Studio, r: &mut Remote| -> Vec<[u8; 3]> {
+            studio.process(&mut out);
+            std::iter::from_fn(|| r.midi_out.pop().ok())
+                .map(|m| m.data)
+                .collect()
+        };
+        let note = |pitch, velocity| Command::Note {
+            track: 0,
+            pitch,
+            velocity,
+        };
+        let moved = |bend| Expression {
+            bend,
+            slide: 0.75,
+            pressure: 0.5,
+        };
+        r.commands.push(note(60, 0.8)).ok();
+        block(&mut studio, &mut r);
+        r.monitor.expression.set(0, 60, moved(1.0));
+        let sent = block(&mut studio, &mut r);
+        assert_eq!(sent, [[0xE0, 0, 96], [0xB0, 74, 95], [0xD0, 64, 0]]);
+        // Only what changed goes out.
+        r.monitor.expression.set(0, 60, moved(-2.0));
+        assert_eq!(block(&mut studio, &mut r), [[0xE0, 0, 0]]);
+        // A second key: the channel goes to rest before it starts, and
+        // moves wait while two keys would bend together.
+        r.commands.push(note(64, 0.8)).ok();
+        let sent = block(&mut studio, &mut r);
+        let rest = sent.iter().position(|m| *m == [0xE0, 0, 64]);
+        let on = sent.iter().position(|m| *m == [0x90, 64, 102]);
+        assert!(rest.is_some() && rest < on, "{sent:?}");
+        r.monitor.expression.set(0, 60, moved(0.5));
+        r.monitor.expression.set(0, 64, moved(-1.0));
+        assert_eq!(block(&mut studio, &mut r), Vec::<[u8; 3]>::new());
+        // 60 let go: the channel takes 64's own moves.
+        r.commands.push(note(60, 0.0)).ok();
+        let sent = block(&mut studio, &mut r);
+        assert!(sent.contains(&[0xE0, 0, 32]), "{sent:?}");
+        // Two presses of one pitch: one release keeps it held.
+        r.commands.push(note(64, 0.8)).ok();
+        r.commands.push(note(64, 0.0)).ok();
+        block(&mut studio, &mut r);
+        r.monitor.expression.set(0, 64, moved(0.0));
+        assert!(block(&mut studio, &mut r).contains(&[0xE0, 0, 64]));
+        // The last let go: the channel goes back to rest for the next note.
+        r.monitor.expression.set(0, 64, moved(1.0));
+        block(&mut studio, &mut r);
+        r.commands.push(note(64, 0.0)).ok();
+        let sent = block(&mut studio, &mut r);
+        assert!(sent.contains(&[0xE0, 0, 64]), "{sent:?}");
+        assert!(sent.contains(&[0xB0, 74, 64]), "{sent:?}");
+        assert!(sent.contains(&[0xD0, 0, 0]), "{sent:?}");
+    }
+
+    #[test]
+    fn mpe_voices_take_their_own_channels_and_end_clean() {
+        let set = one_note_set();
+        let mut c = column(0, &set[0], true, 48_000.0);
+        let bent = Expression {
+            bend: 1.0,
+            slide: 0.5,
+            pressure: 0.0,
+        };
+        // Each note its own channel, starting as its expression.
+        c.voice_on(60, 100, bent);
+        c.voice_on(64, 100, Expression::REST);
+        let data: Vec<[u8; 3]> = c.midi.iter().map(|m| m.data).collect();
+        // ±48: one semitone is 8192 / 48 up.
+        let up = bend_bytes(1.0, 48.0);
+        assert_eq!(
+            data,
+            [[0xE1, up[0], up[1]], [0x91, 60, 100], [0x92, 64, 100]]
+        );
+        c.midi.clear();
+        // 60 ends; the next note takes the channel free longest (3), not
+        // 60's, and 60's channel stays bent until a note there starts.
+        c.voice_off(60);
+        c.voice_on(67, 90, Expression::REST);
+        let data: Vec<[u8; 3]> = c.midi.iter().map(|m| m.data).collect();
+        assert_eq!(data, [[0x81, 60, 0], [0x93, 67, 90]]);
+        // All 15 busy: the oldest note is stolen.
+        c.midi.clear();
+        for p in 0..14 {
+            c.voice_on(70 + p, 80, Expression::REST);
+        }
+        let offs: Vec<[u8; 3]> = c
+            .midi
+            .iter()
+            .map(|m| m.data)
+            .filter(|d| d[0] & 0xF0 == 0x80)
+            .collect();
+        assert_eq!(offs, [[0x82, 64, 0]], "64 was the oldest still held");
+        let mut channels: Vec<u8> = c.voices.iter().map(|v| v.pitch).collect();
+        channels.sort();
+        channels.dedup();
+        assert_eq!(channels.len(), MEMBERS, "no two notes share a channel");
+        // A reused channel starts clean: 60's bent channel 2 went to the
+        // 13th of those notes (82), which reset the bend first.
+        let ch2: Vec<[u8; 3]> = c
+            .midi
+            .iter()
+            .map(|m| m.data)
+            .filter(|d| d[0] & 0x0F == 1)
+            .collect();
+        assert_eq!(ch2, [[0xE1, 0, 64], [0x91, 82, 80]]);
+        c.midi.clear();
+        c.voice_off(67);
+        c.release_voices(0);
+        assert!(c.voices.iter().all(|v| v.pitch == Voice::NONE));
+        assert_eq!(c.midi.len(), MEMBERS, "a note off on every channel");
+    }
+
     /// The plug-in helper, built once next to the test binary.
     fn helper() -> std::path::PathBuf {
         static PATH: std::sync::OnceLock<std::path::PathBuf> = std::sync::OnceLock::new();
@@ -4547,10 +5093,55 @@ mod tests {
     }
 
     #[test]
+    fn mpe_tells_the_instrument_its_zone_and_no_note_sticks_when_it_changes() {
+        let set = one_note_set();
+        let mut c = column(0, &set[0], true, 48_000.0);
+        let (synth, _h) = slot("test-synth", 0, true);
+        c.slots.push(synth);
+        let data = |c: &mut Column| -> Vec<[u8; 3]> { c.midi.drain(..).map(|m| m.data).collect() };
+        let rest = [[0xE0, 0, 64], [0xB0, 74, 64], [0xD0, 0, 0]];
+        // 60 held on channel 1, then MPE turns on: 60 ends there, and the
+        // zone (15 members) is told once, with channel 1 at rest.
+        c.keys_held = 1 << 60;
+        assert!(!c.live_mpe());
+        c.slots[0].mpe = true;
+        assert!(c.live_mpe());
+        assert!(c.live_mpe());
+        let mut want = rest.to_vec();
+        want.extend(opendj_plugin_host::mpe::configuration(15));
+        want.push([0x80, 60, 0]);
+        assert_eq!(data(&mut c), want);
+        // Its release finds no voice and ends on channel 1 again (harmless).
+        c.voice_off(60);
+        assert_eq!(data(&mut c), [[0x80, 60, 0]]);
+        // Two MPE notes; the same pitch pressed again retriggers.
+        c.voice_on(60, 100, Expression::REST);
+        c.voice_on(62, 100, Expression::REST);
+        c.voice_on(62, 90, Expression::REST);
+        assert_eq!(
+            data(&mut c),
+            [
+                [0x91, 60, 100],
+                [0x92, 62, 100],
+                [0x82, 62, 0],
+                [0x92, 62, 90]
+            ]
+        );
+        // MPE off mid-note: its notes end on their channels, the zone closes.
+        c.slots[0].mpe = false;
+        assert!(!c.live_mpe());
+        let mut want = vec![[0x81, 60, 0], [0x82, 62, 0]];
+        want.extend(rest);
+        want.extend(opendj_plugin_host::mpe::configuration(0));
+        assert_eq!(data(&mut c), want);
+    }
+
+    #[test]
     fn what_a_plugin_sends_goes_to_the_midi_to_port() {
         let mut set = one_note_set();
         set[0].io.midi_to = Some(("Synth".into(), 0));
         set[0].devices = vec![crate::clip::DeviceInfo {
+            mpe: false,
             name: "Arp".into(),
             kind: "Test".into(),
             on: true,
@@ -4596,6 +5187,7 @@ mod tests {
         // A device list with plug-ins, so the track gets plug-in buffers.
         set[0].devices = vec![
             crate::clip::DeviceInfo {
+                mpe: false,
                 name: "Synth".into(),
                 kind: "Test".into(),
                 on: true,
@@ -4659,6 +5251,7 @@ mod tests {
         use crate::rack::{Branch, Kind, RackSettings};
         let mut set = one_note_set();
         let synth = crate::clip::DeviceInfo {
+            mpe: false,
             name: "Synth".into(),
             kind: "Test".into(),
             on: true,
@@ -4937,6 +5530,7 @@ mod tests {
         use crate::rack::{Branch, Kind, RackSettings};
         let mut set = one_note_set();
         let synth = crate::clip::DeviceInfo {
+            mpe: false,
             name: "Synth".into(),
             kind: "Test".into(),
             on: true,
@@ -5011,6 +5605,7 @@ mod tests {
 
     fn builtin(name: &str, on: bool, s: crate::devices::Settings) -> crate::clip::DeviceInfo {
         crate::clip::DeviceInfo {
+            mpe: false,
             name: name.into(),
             kind: "Built-in".into(),
             on,
@@ -5814,6 +6409,7 @@ mod tests {
             // The bass listens to the kick, which comes after it.
             let mut bass = steady("bass", 0.1);
             bass.devices.push(DeviceInfo {
+                mpe: false,
                 name: "Compressor".into(),
                 kind: "Built-in".into(),
                 on: true,

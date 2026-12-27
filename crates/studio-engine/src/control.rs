@@ -408,7 +408,7 @@ impl Controls {
             params,
             selected_track: AtomicUsize::new(0),
             selected_scene: AtomicI32::new(-1),
-            quantize: AtomicU8::new(0),
+            quantize: AtomicU8::new(Quantize::BAR.index() as u8),
             key: Mutex::new(Key::default()),
             io: Mutex::new(set.iter().map(|t| t.io.clone()).collect()),
             chains: Mutex::new(set.iter().map(|t| t.devices.clone()).collect()),
@@ -975,6 +975,35 @@ impl Controls {
             .ok()
             .and_then(|c| c.get(track)?.get(device).map(|d| d.on))
             .unwrap_or(false)
+    }
+
+    /// Whether a track's device plays in MPE.
+    pub fn device_mpe(&self, track: usize, device: usize) -> bool {
+        self.chains
+            .lock()
+            .ok()
+            .and_then(|c| c.get(track)?.get(device).map(|d| d.mpe))
+            .unwrap_or(false)
+    }
+
+    /// Plays a track's plug-in instrument in MPE (each live note on its own
+    /// MIDI channel, so it bends on its own) or not. Built-in instruments
+    /// don't take it yet.
+    pub fn set_device_mpe(&self, track: usize, device: usize, on: bool) {
+        let Ok(mut all) = self.chains.lock() else {
+            return;
+        };
+        let plugin_instrument = |d: &DeviceInfo| d.plugin.as_ref().is_some_and(|p| p.instrument);
+        if let Some(d) = all
+            .get_mut(track)
+            .and_then(|t| t.get_mut(device))
+            .filter(|d| plugin_instrument(d))
+        {
+            d.mpe = on;
+            self.send(Command::Mpe { track, device, on });
+            drop(all);
+            self.bump();
+        }
     }
 
     /// A built-in device's settings as they are now.
@@ -2525,31 +2554,36 @@ impl Controls {
     }
 
     pub fn quantize(&self) -> Quantize {
-        match self.quantize.load(Ordering::Relaxed) {
-            1 => Quantize::Beat,
-            2 => Quantize::Off,
-            _ => Quantize::Bar,
+        Quantize::from_index(usize::from(self.quantize.load(Ordering::Relaxed)))
+    }
+
+    /// Sets the global launch quantization.
+    pub fn set_quantize(&self, q: Quantize) {
+        if q == self.quantize() {
+            return;
         }
+        self.quantize.store(q.index() as u8, Ordering::Relaxed);
+        self.send(Command::Quantize(q));
+        self.bump();
     }
 
     pub fn next_quantize(&self) -> Quantize {
         let q = self.quantize().next();
-        self.quantize.store(
-            match q {
-                Quantize::Bar => 0,
-                Quantize::Beat => 1,
-                Quantize::Off => 2,
-            },
-            Ordering::Relaxed,
-        );
-        self.send(Command::Quantize(q));
-        self.bump();
+        self.set_quantize(q);
         q
     }
 
     /// Plays `pitch` on `track`'s instrument now; velocity 0 ends it.
     pub fn note(&self, track: usize, pitch: u8, velocity: f32) {
         if track < self.tracks().len() {
+            if velocity > 0.0 {
+                // A new press starts at rest, whatever an earlier finger
+                // on the same pitch left; set before the note goes, so a
+                // move right after it isn't overwritten.
+                self.monitor
+                    .expression
+                    .set(track, pitch, crate::expression::Expression::REST);
+            }
             self.send(Command::Note {
                 track,
                 pitch,
@@ -2557,6 +2591,26 @@ impl Controls {
             });
             self.record_note(track, pitch, velocity);
         }
+    }
+
+    /// Moves a note held on `track` (the `pitch` [`Controls::note`]
+    /// started): `bend` in semitones from its pitch, `slide` and
+    /// `pressure` 0..1. Safe from any thread and as often as a finger
+    /// moves: only the latest values reach the next block. A track without
+    /// MPE moves its instrument's channel while it holds one key.
+    pub fn note_expression(&self, track: usize, pitch: u8, bend: f32, slide: f32, pressure: f32) {
+        if track >= self.tracks().len() {
+            return;
+        }
+        self.monitor.expression.set(
+            track,
+            pitch,
+            crate::expression::Expression {
+                bend,
+                slide,
+                pressure,
+            },
+        );
     }
 
     // ------------------------------------------------------- selection
@@ -3134,6 +3188,7 @@ mod tests {
         let mut set = crate::clip::demo_set();
         set[0].slots[7] = None;
         set[1].devices = vec![crate::clip::DeviceInfo {
+            mpe: false,
             name: "Limiter".into(),
             kind: "Built-in".into(),
             on: true,
