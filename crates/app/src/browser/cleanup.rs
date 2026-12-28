@@ -8,7 +8,9 @@ use std::collections::{BTreeMap, HashMap, HashSet};
 use std::sync::mpsc::{channel, Receiver};
 use std::sync::Arc;
 
-use opendj_engine::{tags, Track};
+use std::path::PathBuf;
+
+use opendj_engine::{tags, Source, Track};
 use opendj_library::cleanup::{self, Change, Field, Logged};
 use opendj_library::genres::twin_key;
 use opendj_library::health::{self, says_nothing, Check};
@@ -70,6 +72,9 @@ struct Pending {
     /// Where the new value came from, such as "MusicBrainz 92%"; empty
     /// for the clean-up rules.
     note: String,
+    /// For a file-rename row: the file's old and new paths. `change` then
+    /// holds the old and new file names and its field is unused.
+    rename: Option<(PathBuf, PathBuf)>,
 }
 
 /// A look-up at least this sure ticks its changes to empty fields.
@@ -349,8 +354,13 @@ impl Browser {
         let w = with.clone();
         ui.on_toggle(move |row| {
             w(&|b| {
+                let mut tag = false;
                 if let Some(p) = b.cleanup.review.get_mut(row.max(0) as usize) {
                     p.on = !p.on;
+                    tag = p.rename.is_none();
+                }
+                if tag {
+                    b.sync_cleanup_renames();
                 }
                 b.refresh_cleanup_ui();
             })
@@ -361,6 +371,7 @@ impl Browser {
                 for p in &mut b.cleanup.review {
                     p.on = on;
                 }
+                b.sync_cleanup_renames();
                 b.refresh_cleanup_ui();
             })
         });
@@ -450,6 +461,7 @@ impl Browser {
                         change,
                         on: true,
                         note: String::new(),
+                        rename: None,
                     })
             })
             .collect())
@@ -526,10 +538,12 @@ impl Browser {
                         change,
                         on: true,
                         note: String::new(),
+                        rename: None,
                     })
             })
             .collect();
         self.cleanup.kind = Review::CleanUp;
+        self.sync_cleanup_renames();
         self.refresh_cleanup_ui();
         if self.cleanup.review.is_empty() {
             tr!("Nothing to clean up with the rules turned on in Settings › Library.")
@@ -555,6 +569,7 @@ impl Browser {
                     },
                     on: true,
                     note: tr!("Most of its album"),
+                    rename: None,
                 })
             })
             .collect();
@@ -577,10 +592,92 @@ impl Browser {
                 change,
                 on: true,
                 note,
+                rename: None,
             })
             .collect();
         self.cleanup.kind = Review::Split;
         self.refresh_cleanup_ui();
+    }
+
+    /// Rebuilds the file-rename preview rows for Clean up from the ticked
+    /// tag changes, skipping tracks without a clean name and collisions.
+    fn sync_cleanup_renames(&mut self) {
+        let previous: HashMap<usize, bool> = self
+            .cleanup
+            .review
+            .iter()
+            .filter(|p| p.rename.is_some())
+            .map(|p| (p.index, p.on))
+            .collect();
+        self.cleanup.review.retain(|p| p.rename.is_none());
+        if self.cleanup.kind != Review::CleanUp || !settings::cleanup_rename_files() {
+            return;
+        }
+        let mut order = Vec::new();
+        let mut edits: HashMap<usize, Vec<(Field, String)>> = HashMap::new();
+        for p in &self.cleanup.review {
+            let list = edits.entry(p.index).or_insert_with(|| {
+                order.push(p.index);
+                Vec::new()
+            });
+            if p.on {
+                list.push((p.change.field, p.change.new.clone()));
+            }
+        }
+        let pending: HashSet<usize> = self
+            .db
+            .as_ref()
+            .and_then(|db| db.pending_moves().ok())
+            .unwrap_or_default()
+            .into_iter()
+            .map(|m| m.track)
+            .collect();
+        let mut planned = HashSet::new();
+        let mut rows = Vec::new();
+        for index in order {
+            let Some(current) = self.library.get(index) else {
+                continue;
+            };
+            if is_browsed(current) || pending.contains(&current.id) {
+                continue;
+            }
+            let mut t = (**current).clone();
+            for (field, value) in edits.get(&index).into_iter().flatten() {
+                field.set(&mut t, value.clone());
+            }
+            let Some(path) = writable(&t) else {
+                continue;
+            };
+            let Some(name) = opendj_library::stages::clean_name(&t, path) else {
+                continue;
+            };
+            let to = path.with_file_name(&name);
+            if to == path || to.exists() {
+                continue;
+            }
+            if self.path_index.get(&to).is_some_and(|&i| i != index) {
+                continue;
+            }
+            if !planned.insert(to.clone()) {
+                continue;
+            }
+            let old = path
+                .file_name()
+                .map(|n| n.to_string_lossy().into_owned())
+                .unwrap_or_default();
+            rows.push(Pending {
+                index,
+                change: Change {
+                    field: Field::Title,
+                    old,
+                    new: name,
+                },
+                on: previous.get(&index).copied().unwrap_or(true),
+                note: tr!("File name"),
+                rename: Some((path.to_path_buf(), to)),
+            });
+        }
+        self.cleanup.review.extend(rows);
     }
 
     /// Shows the review table and the genres as things are now.
@@ -598,9 +695,14 @@ impl Browser {
                 if !p.note.is_empty() {
                     track += &format!(" · {}", p.note);
                 }
+                let field = if p.rename.is_some() {
+                    tr!("File")
+                } else {
+                    p.change.field.label().to_string()
+                };
                 CleanupRow {
                     track: track.into(),
-                    field: p.change.field.label().as_ref().into(),
+                    field: field.into(),
                     old: p.change.old.clone().into(),
                     new: p.change.new.clone().into(),
                     on: p.on,
@@ -626,16 +728,151 @@ impl Browser {
     /// Makes the ticked changes in the review table.
     fn apply_review(&mut self) {
         let review = std::mem::take(&mut self.cleanup.review);
-        let changes: Vec<(usize, Field, String)> = review
-            .into_iter()
-            .filter(|p| p.on)
-            .map(|p| (p.index, p.change.field, p.change.new))
-            .collect();
+        let mut changes = Vec::new();
+        let mut renames = Vec::new();
+        for p in review.into_iter().filter(|p| p.on) {
+            if let Some((from, to)) = p.rename {
+                renames.push((p.index, from, to));
+            } else {
+                changes.push((p.index, p.change.field, p.change.new));
+            }
+        }
         let what = self.cleanup.kind.what();
-        self.health_status = self.make_changes(changes, &what);
+        let had_tags = !changes.is_empty();
+        let prior_tags = self.undo.as_ref().and_then(|u| u.changes);
+        let mut touched: HashSet<usize> = changes.iter().map(|c| c.0).collect();
+        touched.extend(renames.iter().map(|r| r.0));
+        let mut status = if had_tags {
+            self.make_changes(changes, &what)
+        } else {
+            String::new()
+        };
+        let tag_applied = self.undo.as_ref().and_then(|u| u.changes) != prior_tags;
+        let (renamed, skipped, batch) = self.apply_cleanup_renames(renames);
+        if renamed > 0 || skipped > 0 {
+            let mut part = Vec::new();
+            if renamed > 0 {
+                part.push(tr!("Renamed {}.", tracks(renamed)));
+            }
+            if skipped > 0 {
+                part.push(tr!("{} couldn't be renamed.", tracks(skipped)));
+            }
+            let part = part.join(" ");
+            if status.is_empty() {
+                status = part;
+            } else {
+                status.push(' ');
+                status.push_str(&part);
+            }
+        }
+        if status.is_empty() {
+            status = tr!("Nothing changed.");
+        }
+        if let Some(batch) = batch {
+            let text = tr!("Undo {} ({})", what, tracks(touched.len()));
+            if tag_applied {
+                if let Some(undo) = &mut self.undo {
+                    undo.batch = Some(batch);
+                    undo.text = text;
+                }
+            } else {
+                self.undo = Some(Undo {
+                    batch: Some(batch),
+                    text,
+                    restore: Vec::new(),
+                    changes: None,
+                    relinked: Vec::new(),
+                    lists: Vec::new(),
+                });
+            }
+        }
+        self.health_status = status;
         self.refresh_cleanup_ui();
         self.refresh_tree();
         self.refresh_rows();
+    }
+
+    /// Renames the files of `renames`, skipping collisions and missing
+    /// files. Returns how many renamed, how many were skipped, and the
+    /// library file-move batch for Undo.
+    fn apply_cleanup_renames(
+        &mut self,
+        renames: Vec<(usize, PathBuf, PathBuf)>,
+    ) -> (usize, usize, Option<i64>) {
+        if renames.is_empty() {
+            return (0, 0, None);
+        }
+        let mut planned = HashSet::new();
+        let mut valid = Vec::new();
+        let mut skipped = 0;
+        for (index, from, to) in renames {
+            let Some(t) = self.library.get(index) else {
+                skipped += 1;
+                continue;
+            };
+            let Some(current) = file_path(t) else {
+                skipped += 1;
+                continue;
+            };
+            if current != from
+                || to == from
+                || to.exists()
+                || self.path_index.get(&to).is_some_and(|&i| i != index)
+                || !planned.insert(to.clone())
+            {
+                skipped += 1;
+                continue;
+            }
+            valid.push((index, from, to));
+        }
+        if valid.is_empty() {
+            return (0, skipped, None);
+        }
+        let changes: Vec<(usize, PathBuf)> = valid
+            .iter()
+            .map(|(i, _, to)| (self.library[*i].id, to.clone()))
+            .collect();
+        let (batch, failed) = match &mut self.db {
+            Some(db) => {
+                let batch = match db.rename_files(&changes) {
+                    Ok(b) => b,
+                    Err(e) => {
+                        eprintln!("can't queue the renames: {e}");
+                        return (0, skipped + valid.len(), None);
+                    }
+                };
+                let failed: HashSet<PathBuf> = match db.apply_batch(batch) {
+                    Ok(r) => r.failed.into_iter().map(|(p, _)| p).collect(),
+                    Err(e) => {
+                        eprintln!("can't rename the files: {e}");
+                        return (0, skipped + valid.len(), None);
+                    }
+                };
+                (batch, failed)
+            }
+            None => return (0, skipped + valid.len(), None),
+        };
+        let mut moved = 0;
+        for (index, from, to) in valid {
+            if failed.contains(&from) {
+                skipped += 1;
+                continue;
+            }
+            self.path_index.remove(&from);
+            self.path_index.insert(to.clone(), index);
+            let mut t = (*self.library[index]).clone();
+            t.source = Source::File(to);
+            self.indexed[index] = Indexed::new(&t);
+            self.library[index] = Arc::new(t);
+            moved += 1;
+        }
+        if moved == 0 {
+            if let Some(db) = &mut self.db {
+                let _ = db.undo_batch(batch);
+            }
+            return (0, skipped, None);
+        }
+        (moved, skipped, Some(batch))
     }
 
     /// Sets fields of tracks (indices into `library`), in the library and
@@ -904,6 +1141,7 @@ impl Browser {
                     change,
                     on: true,
                     note: tr_str!("File name").into(),
+                    rename: None,
                 })
             })
             .collect();
@@ -986,12 +1224,14 @@ impl Browser {
                 change,
                 on,
                 note: format!("{} {:.0}%", f.source, f.score * 100.0),
+                rename: None,
             }));
             review.extend(from_name.into_iter().map(|change| Pending {
                 index: i,
                 change,
                 on: true,
                 note: tr!("File name"),
+                rename: None,
             }));
         }
         // Not found online: the file name is still worth offering.
@@ -1012,6 +1252,7 @@ impl Browser {
                         change,
                         on: true,
                         note: tr!("File name, not found online"),
+                        rename: None,
                     }),
             );
         }

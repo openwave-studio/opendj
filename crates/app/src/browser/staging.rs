@@ -255,10 +255,15 @@ impl Browser {
         }
         if let Some(batch) = undo.changes {
             self.undo_tag_changes(batch);
-            return;
+            if undo.batch.is_none() && undo.restore.is_empty() && undo.relinked.is_empty() {
+                return;
+            }
         }
         if !undo.relinked.is_empty() {
             self.unlink(&undo.relinked);
+            return;
+        }
+        if undo.batch.is_none() && undo.restore.is_empty() {
             return;
         }
         let Some(db) = &mut self.db else { return };

@@ -1,7 +1,7 @@
-//! Clean-up: rules that tidy the names in a track's tags (track numbers,
-//! web sites, "(Official Video)", underscores, a remix or a featured
-//! artist in the title), and a log of every change made to tags in a
-//! batch, so the batch can be taken back.
+//! Clean-up: rules that tidy a track's tags (track numbers, web sites,
+//! video/download-site junk, underscores, a remix or a featured artist in
+//! the title, download-site categories), and a log of every change made to
+//! tags in a batch, so the batch can be taken back.
 //!
 //! The rules only suggest: the DJ looks at each change before it is
 //! written to the library and the file.
@@ -41,9 +41,11 @@ pub struct Rules {
     pub numbers: bool,
     /// "www.site.com" and "site.net" go.
     pub sites: bool,
-    /// "(Official Video)", "[HD]", "(Free Download)" and the like go.
+    /// "(Official Video)", "[HD]", "(Free Download)", download-site text
+    /// and categories go.
     pub junk: bool,
-    /// Underscores become spaces; double spaces become one.
+    /// Underscores become spaces (all-caps stylised names stay); double
+    /// spaces become one.
     pub underscores: bool,
     /// "Title (X Remix)" moves the remix to its own field.
     pub remix: bool,
@@ -85,14 +87,14 @@ impl Rules {
         ),
         (
             "cleanup_junk",
-            "Video words",
-            "\"(Official Video)\", \"[HD]\", \"(Free Download)\" and the like go.",
+            "Download-site junk",
+            "\"(Official Video)\", \"[HD]\", \"(Free Download)\", download-site text and categories go.",
             true,
         ),
         (
             "cleanup_underscores",
             "Underscores and spaces",
-            "Underscores become spaces, and double spaces one.",
+            "Underscores become spaces, and double spaces one. All-caps stylised names stay.",
             true,
         ),
         (
@@ -246,7 +248,7 @@ pub struct Change {
     pub new: String,
 }
 
-/// What the rules would change in `t`'s names; nothing when they're clean.
+/// What the rules would change in `t`'s tags; nothing when they're clean.
 pub fn changes(t: &Track, rules: &Rules) -> Vec<Change> {
     let mut artist = tidy(&t.artist, rules);
     let mut title = tidy(&t.title, rules);
@@ -254,18 +256,15 @@ pub fn changes(t: &Track, rules: &Rules) -> Vec<Change> {
     let mut album = tidy(&t.album, rules);
     if rules.numbers {
         title = without_number(&title);
-        title = without_artist(&title, &artist);
+        if let Some((new_artist, rest)) = take_artist_prefix(&title, &artist, rules) {
+            artist = new_artist;
+            title = rest;
+        }
     }
     if rules.feat {
         if let Some((rest, guest)) = split_feat(&title) {
             title = rest;
-            if !artist.to_lowercase().contains(&guest.to_lowercase()) {
-                artist = if artist.is_empty() {
-                    guest
-                } else {
-                    format!("{artist} feat. {guest}")
-                };
-            }
+            artist = with_guest(&artist, &guest);
         }
     }
     if rules.remix {
@@ -283,6 +282,11 @@ pub fn changes(t: &Track, rules: &Rules) -> Vec<Change> {
             *s = title_case(s);
         }
     }
+    let genre = if rules.junk && is_download_genre(&tidy(&t.genre, rules)) {
+        String::new()
+    } else {
+        t.genre.clone()
+    };
     // A rule never empties a name.
     let pick = |new: String, old: &str| if new.is_empty() { old.to_string() } else { new };
     let after = [
@@ -290,6 +294,7 @@ pub fn changes(t: &Track, rules: &Rules) -> Vec<Change> {
         (Field::Title, pick(title, &t.title)),
         (Field::Remix, remix),
         (Field::Album, pick(album, &t.album)),
+        (Field::Genre, genre),
     ];
     after
         .into_iter()
@@ -305,7 +310,7 @@ pub fn changes(t: &Track, rules: &Rules) -> Vec<Change> {
 }
 
 /// Brackets and the words in them that are never part of a name.
-const JUNK: [&str; 22] = [
+const JUNK: [&str; 26] = [
     "official video",
     "official music video",
     "official audio",
@@ -318,6 +323,7 @@ const JUNK: [&str; 22] = [
     "lyric video",
     "lyrics video",
     "lyrics",
+    "lyric",
     "video",
     "audio",
     "visualizer",
@@ -326,9 +332,52 @@ const JUNK: [&str; 22] = [
     "4k",
     "free download",
     "free dl",
+    "free release",
+    "copyright free music",
+    "free music",
     "clip officiel",
     "videoclip",
 ];
+
+/// Download-site categories that say nothing about a track's genre.
+const DOWNLOAD_GENRES: [&str; 16] = [
+    "film & animation",
+    "autos & vehicles",
+    "music",
+    "pets & animals",
+    "sports",
+    "travel & events",
+    "gaming",
+    "people & blogs",
+    "comedy",
+    "entertainment",
+    "news & politics",
+    "howto & style",
+    "education",
+    "science & technology",
+    "nonprofits & activism",
+    "shows",
+];
+
+/// Whether `genre` is one of the download-site categories.
+fn is_download_genre(genre: &str) -> bool {
+    let g = genre.trim().to_lowercase();
+    DOWNLOAD_GENRES.contains(&g.as_str())
+}
+
+/// `artist` with `guest` added as a featured artist, once.
+fn with_guest(artist: &str, guest: &str) -> String {
+    if artist.to_lowercase().contains(&guest.to_lowercase()) {
+        artist.to_string()
+    } else if artist.is_empty() {
+        guest.to_string()
+    } else {
+        format!("{artist} feat. {guest}")
+    }
+}
+
+/// The separator between an artist prefix and the title.
+const ARTIST_SEPS: [&str; 2] = [" - ", " – "];
 
 /// Endings that make a word a web site.
 const SITES: [&str; 18] = [
@@ -339,7 +388,10 @@ const SITES: [&str; 18] = [
 /// `s` with the rules that work on any name applied.
 fn tidy(s: &str, rules: &Rules) -> String {
     let mut s = s.to_string();
-    if rules.underscores {
+    // An all-caps name with underscores (NAME_WITH_UNDERSCORE) is stylised,
+    // not words joined by underscores.
+    let stylised = s.contains('_') && !s.chars().any(char::is_lowercase);
+    if rules.underscores && !stylised {
         s = s.replace('_', " ");
     }
     if rules.sites {
@@ -350,7 +402,9 @@ fn tidy(s: &str, rules: &Rules) -> String {
             .join(" ");
     }
     if rules.junk {
-        s = without_brackets(&s, |inner| JUNK.contains(&inner.to_lowercase().as_str()));
+        s = without_pipes(&s);
+        s = without_brackets(&s, junk_bracket);
+        s = without_trailing_junk(&s);
     }
     // Brackets the other rules emptied.
     s = without_brackets(&s, |inner| inner.trim().is_empty());
@@ -368,6 +422,75 @@ fn tidy(s: &str, rules: &Rules) -> String {
         s = t.trim().to_string();
     }
     s
+}
+
+/// Whether a bracket's words are video/download-site junk, even with extra
+/// words around them (`(Official 4K Video)`, `[Monstercat Lyric Video]`), or
+/// a channel/label tag ending in "music" (`[Zyzz music]`).
+fn junk_bracket(inner: &str) -> bool {
+    let lower = inner.to_lowercase();
+    let words: Vec<&str> = lower
+        .split(|c: char| !c.is_alphanumeric())
+        .filter(|w| !w.is_empty())
+        .collect();
+    if words.last() == Some(&"music") {
+        return true;
+    }
+    JUNK.iter().any(|phrase| {
+        let phrase: Vec<&str> = phrase.split(' ').collect();
+        words.windows(phrase.len()).any(|w| w == phrase.as_slice())
+    })
+}
+
+/// `s` before its first download-site pipe segment.
+fn without_pipes(s: &str) -> String {
+    match s.split_once('|') {
+        Some((front, _)) if !front.trim().is_empty() => front.trim_end().to_string(),
+        _ => s.to_string(),
+    }
+}
+
+/// `s` without video words or download-site phrases trailing at its end.
+fn without_trailing_junk(s: &str) -> String {
+    let tail = |s: &str| {
+        s.trim_end_matches(|c: char| {
+            c.is_whitespace() || matches!(c, '!' | '.' | ',' | '?' | ':' | ';' | '-' | '–' | '—')
+        })
+        .to_string()
+    };
+    let mut s = s.trim().to_string();
+    loop {
+        let candidate = tail(&s);
+        let Some(rest) = strip_junk_suffix(&candidate) else {
+            break;
+        };
+        s = tail(rest);
+        if s.is_empty() {
+            break;
+        }
+    }
+    s
+}
+
+/// `s` without one junk phrase at its end, when a word boundary precedes it.
+fn strip_junk_suffix(s: &str) -> Option<&str> {
+    for phrase in JUNK {
+        let Some(start) = s.len().checked_sub(phrase.len()) else {
+            continue;
+        };
+        if !s.is_char_boundary(start) || !s[start..].eq_ignore_ascii_case(phrase) {
+            continue;
+        }
+        let boundary = start == 0
+            || !s[..start]
+                .chars()
+                .next_back()
+                .is_some_and(char::is_alphanumeric);
+        if boundary {
+            return Some(&s[..start]);
+        }
+    }
+    None
 }
 
 /// Whether a word is a web address: "www.x", or a name ending in ".com"
@@ -444,20 +567,32 @@ fn without_number(title: &str) -> String {
     }
 }
 
-/// A title without the artist in front of it: "Lane 8 - Fingerprint" by
-/// Lane 8 is "Fingerprint".
-fn without_artist(title: &str, artist: &str) -> String {
-    if artist.is_empty() {
-        return title.to_string();
+/// The title without an artist prefix that matches `artist`: "Lane 8 -
+/// Fingerprint" by Lane 8 is "Fingerprint". A prefix matching the artist
+/// plus a featured guest also gives the artist that guest.
+fn take_artist_prefix(title: &str, artist: &str, rules: &Rules) -> Option<(String, String)> {
+    if artist.trim().is_empty() {
+        return None;
     }
-    for sep in [" - ", " – "] {
+    for sep in ARTIST_SEPS {
         if let Some((front, rest)) = title.split_once(sep) {
-            if front.trim().eq_ignore_ascii_case(artist.trim()) && !rest.trim().is_empty() {
-                return rest.trim().to_string();
+            let (front, rest) = (front.trim(), rest.trim());
+            if front.is_empty() || rest.is_empty() {
+                continue;
+            }
+            if front.eq_ignore_ascii_case(artist.trim()) {
+                return Some((artist.to_string(), rest.to_string()));
+            }
+            if rules.feat {
+                if let Some((base, guest)) = split_feat(front) {
+                    if base.trim().eq_ignore_ascii_case(artist.trim()) {
+                        return Some((with_guest(artist, &guest), rest.to_string()));
+                    }
+                }
             }
         }
     }
-    title.to_string()
+    None
 }
 
 /// "Title (feat. X)" or "Title ft. X": the title and the guest.
@@ -470,15 +605,28 @@ fn split_feat(title: &str) -> Option<(String, String)> {
             } else {
                 format!("{open}{word}")
             };
-            let Some(start) = lower.find(&needle) else {
+            // An unbracketed feat. before an artist separator belongs to
+            // the artist prefix, not the title (e.g. "Artist feat. Guest -
+            // Track" when the artist tag is a channel name).
+            let search_from = if open.is_empty() {
+                first_separator_end(&lower)
+            } else {
+                0
+            };
+            let Some(rel) = lower[search_from..].find(&needle) else {
                 continue;
             };
+            let start = search_from + rel;
             let from = start + needle.len();
             let (guest, end) = if open.is_empty() {
-                // Up to a bracket that follows, if any.
-                let end = title[from..]
-                    .find(['(', '['])
-                    .map_or(title.len(), |e| from + e);
+                // Up to a bracket or separator that follows, if any.
+                let mut end = title[from..].find(['(', '[']).unwrap_or(title.len() - from);
+                for sep in ARTIST_SEPS {
+                    if let Some(i) = title[from..].find(sep) {
+                        end = end.min(i);
+                    }
+                }
+                let end = from + end;
                 (&title[from..end], end)
             } else {
                 let close = if open == "(" { ')' } else { ']' };
@@ -495,6 +643,16 @@ fn split_feat(title: &str) -> Option<(String, String)> {
         }
     }
     None
+}
+
+/// Where the title after an artist separator starts, or 0 without one.
+fn first_separator_end(title: &str) -> usize {
+    for sep in ARTIST_SEPS {
+        if let Some(i) = title.find(sep) {
+            return i + sep.len();
+        }
+    }
+    0
 }
 
 /// Words that end a remix's name.
@@ -701,6 +859,107 @@ mod tests {
         let mut odd = named("X", "Song (Y Remix)");
         odd.info.remix = "Z Remix".into();
         assert!(changes(&odd, &r).is_empty());
+    }
+
+    #[test]
+    fn artist_prefix_and_feat_work_together() {
+        let r = Rules::default();
+        // The tag is a channel name, not the artist in the title: leave the
+        // artist prefix alone and don't split its feat. as if it were a title.
+        let t = after(
+            &named(
+                "Channel",
+                "Artist feat. Guest - Track (Official Music Video)",
+            ),
+            &r,
+        );
+        assert_eq!(
+            (t.artist.as_str(), t.title.as_str()),
+            ("Channel", "Artist feat. Guest - Track")
+        );
+        // When the artist tag matches the prefix, take the prefix off and
+        // move its featured artist to the artist field.
+        let t = after(
+            &named(
+                "Artist",
+                "Artist feat. Guest - Track (Official Music Video)",
+            ),
+            &r,
+        );
+        assert_eq!(
+            (t.artist.as_str(), t.title.as_str()),
+            ("Artist feat. Guest", "Track")
+        );
+        // Prefix, guest in the title and remix all work together.
+        let t = after(
+            &named("Lane 8", "Lane 8 - Road (feat. Arctic Lake) [Extended Mix]"),
+            &r,
+        );
+        assert_eq!(
+            (t.artist.as_str(), t.title.as_str(), t.info.remix.as_str()),
+            ("Lane 8 feat. Arctic Lake", "Road", "Extended Mix")
+        );
+    }
+
+    #[test]
+    fn removes_download_junk_brackets_and_trailing_text() {
+        let r = Rules::default();
+        for (raw, clean) in [
+            ("Track (Official 4K Video)", "Track"),
+            ("Track [Monstercat Lyric Video]", "Track"),
+            ("Track [Monstercat Official Music Video]", "Track"),
+            ("Track [Free Release]", "Track"),
+            ("Track [Zyzz music]", "Track"),
+            ("Track (Official Music Video)", "Track"),
+            ("Track Free Download", "Track"),
+            ("Track - LYRICS!", "Track"),
+        ] {
+            assert_eq!(after(&named("X", raw), &r).title, clean, "{raw}");
+        }
+        let t = after(
+            &named(
+                "Artist",
+                "Artist - Track (feat. X) | Trap | NCS - Copyright Free Music",
+            ),
+            &r,
+        );
+        assert_eq!(
+            (t.artist.as_str(), t.title.as_str()),
+            ("Artist feat. X", "Track")
+        );
+    }
+
+    #[test]
+    fn underscores_in_stylised_names_stay() {
+        let r = Rules::default();
+        let t = after(&named("NAME_WITH_UNDERSCORE", "TITLE_WITH_UNDERSCORE"), &r);
+        assert_eq!(
+            (t.artist.as_str(), t.title.as_str()),
+            ("NAME_WITH_UNDERSCORE", "TITLE_WITH_UNDERSCORE")
+        );
+        assert_eq!(after(&named("X", "bicep_glue"), &r).title, "bicep glue");
+    }
+
+    #[test]
+    fn clears_download_genres() {
+        let r = Rules::default();
+        for genre in ["Music", "People & Blogs", "Film & Animation"] {
+            let mut t = named("X", "Track");
+            t.genre = genre.into();
+            let cleaned = after(&t, &r);
+            assert_eq!(cleaned.genre, "", "{genre}");
+            assert!(changes(&t, &r).iter().any(|c| c.field == Field::Genre));
+        }
+        let mut house = named("X", "Track");
+        house.genre = "House".into();
+        assert!(changes(&house, &r).is_empty());
+        let mut music = named("X", "Track");
+        music.genre = "Music".into();
+        let off = Rules {
+            junk: false,
+            ..Rules::default()
+        };
+        assert!(changes(&music, &off).is_empty());
     }
 
     #[test]
