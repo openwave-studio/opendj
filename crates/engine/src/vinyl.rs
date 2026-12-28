@@ -341,6 +341,11 @@ impl Vinyl {
             && !self.passthrough.get_bool()
     }
 
+    /// The operator has selected passthrough, even if a feed is not yet attached.
+    pub(crate) fn passthrough_enabled(&self) -> bool {
+        self.passthrough.get_bool()
+    }
+
     /// The input's audio for this buffer, while the deck plays it through
     /// (`passthrough`): what [`Vinyl::decode`] read.
     pub(crate) fn passing(&self) -> Option<&[[f32; 2]]> {

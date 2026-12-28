@@ -49,6 +49,12 @@ pub enum Command {
     /// Puts a track on a deck. Its audio may still be decoding, and its tempo
     /// and first beat may be unknown until [`Command::Analysed`] follows.
     Load { deck: usize, track: Arc<Track> },
+    /// Safe live-preparation load, rechecked at the audio commit boundary.
+    LoadStopped {
+        deck: usize,
+        track: Arc<Track>,
+        receipt: crate::loader::StoppedLoad,
+    },
     /// The same track (same audio) with its analysis done: tempo, first beat
     /// and exact length. Ignored if the deck has moved on to another track.
     Analysed { deck: usize, track: Arc<Track> },
@@ -60,6 +66,14 @@ pub enum Command {
 pub enum Returned {
     /// A track the engine has finished with, to be freed off the audio thread.
     Done(Arc<Track>),
+    /// Commit acknowledgement (ordered before any later eject) for the loader.
+    StoppedCommitted {
+        deck: usize,
+        track: Arc<Track>,
+        receipt: crate::loader::StoppedLoad,
+    },
+    /// Release a rejected receipt off the real-time thread.
+    StoppedRejected(crate::loader::StoppedLoad),
     /// A track ejected from `deck` (`[ChannelN],eject`).
     Ejected { deck: usize, track: Arc<Track> },
     /// A beat grid change asked for on `deck`, at `seconds` into `track`.
@@ -92,7 +106,7 @@ impl EngineInput {
     pub fn collect_garbage(&mut self) -> Vec<Returned> {
         let mut out = Vec::new();
         while let Ok(r) = self.returned.pop() {
-            if !matches!(r, Returned::Done(_)) {
+            if !matches!(r, Returned::Done(_) | Returned::StoppedRejected(_)) {
                 out.push(r);
             }
         }
@@ -719,6 +733,7 @@ pub struct Engine {
     looper_supply: Option<crate::looper::LooperSupply>,
     commands: rtrb::Consumer<Command>,
     returned: rtrb::Producer<Returned>,
+    deferred_stopped_load: Option<Command>,
     master_vu: [f32; 2],
     master_peak_hold: [f32; 2],
     master_gain: f32,
@@ -1104,6 +1119,7 @@ impl Engine {
                 looper_supply: Some(looper_supply),
                 commands,
                 returned,
+                deferred_stopped_load: None,
                 master_vu: [0.0; 2],
                 master_peak_hold: [0.0; 2],
                 master_gain: 1.0,
@@ -1221,8 +1237,99 @@ impl Engine {
         self.sampler_input.take()
     }
 
+    /// MCP staging is stricter than normal loading: a paused deck may
+    /// still produce audio or own a Remix/live route, and a just-released
+    /// transport can still have unconsumed input/movement this buffer.
+    fn live_load_idle(&self, deck: usize) -> bool {
+        self.decks.get(deck).is_some_and(|d| {
+            !d.c.play.get_bool()
+                && !d.c.cue_default.get_bool()
+                && !d.c.cue_play.get_bool()
+                && !d.c.play_next.get_bool()
+                && !d.c.seek_hold.get_bool()
+                && !d.c.scrub_enable.get_bool()
+                && !d.c.eject.get_bool()
+                && d.previewing.is_none()
+                && d.hotcue_hold.is_none()
+                && d.pending_hotcue.is_none()
+                && !d.vinyl.active()
+                && !d.vinyl.passthrough_enabled()
+                && !d.stem_fx.ringing()
+                && d.c.sync_leader.get().round() != 2.0
+                && !d.nudging()
+                && d.scratch_pending == 0.0
+                && d.velocity == 0.0
+                && !d.was_playing
+                && d.c.jog.get() == 0.0
+                && d.c.jog_bend.get() == 0.0
+                && d.c.jog_search.get() == 0.0
+                && d.c.jog_scratch.get() == 0.0
+                && d.live_input() == 0
+                && self.live_seen[deck] == 0
+                && !self.grooves[deck].c.enabled.get_bool()
+                && !self.groove_seen[deck]
+                && !self.loopers.loopers[deck].c.enabled.get_bool()
+                && !self.looper_seen[deck]
+        }) && !self.master.autodj_enabled.get_bool()
+            && !self.master.external_mixer.get_bool()
+            // Remix can use another deck's grid or the main clock. Until
+            // dependency-safe staging is implemented, leave every Remix alone.
+            && !self.remix_controls.iter().any(|r| r.enabled.get_bool())
+            && !self.remix_seen.contains(&true)
+            && self.sync_pinned != Some(deck)
+            && !(self.sync_leader == Some(deck)
+                && (0..NUM_DECKS).any(|k| {
+                    k != deck && self.decks[k].c.play.get_bool()
+                        && (self.decks[k].following || self.decks[k].c.sync_enabled.get_bool())
+                }))
+            // Without a playing BPM deck, MAIN and INPUT effects use deck 0's
+            // clock. A new track may retime their audio even while stopped.
+            && !(deck == 0
+                && !self.decks.iter().any(|d| d.c.play.get_bool()
+                    && d.track.as_ref().is_some_and(|t| t.bpm > 0.0))
+                && self.fx.shared_clock_in_use())
+    }
+
     fn apply_commands(&mut self) {
-        while let Ok(cmd) = self.commands.pop() {
+        while let Some(cmd) = self
+            .deferred_stopped_load
+            .take()
+            .or_else(|| self.commands.pop().ok())
+        {
+            // A stopped load needs space for its receipt and displaced track.
+            // Preserve command order and defer instead of freeing these on RT.
+            if matches!(&cmd, Command::LoadStopped { .. }) && self.returned.slots() < 2 {
+                self.deferred_stopped_load = Some(cmd);
+                break;
+            }
+            let (cmd, receipt) = match cmd {
+                Command::LoadStopped {
+                    deck,
+                    track,
+                    receipt,
+                } => {
+                    if !self.live_load_idle(deck) || !receipt.claim() {
+                        receipt.cancel();
+                        let _ = self.returned.push(Returned::Done(track));
+                        let _ = self.returned.push(Returned::StoppedRejected(receipt));
+                        continue;
+                    }
+                    // Recheck actual deck state after the atomic claim, before
+                    // touching any deck/mixer controls. A manual operation that
+                    // raced the first check is not overwritten.
+                    if !self.live_load_idle(deck)
+                        || !receipt.transport_current()
+                        || !receipt.current_generation()
+                    {
+                        receipt.reject_claim();
+                        let _ = self.returned.push(Returned::Done(track));
+                        let _ = self.returned.push(Returned::StoppedRejected(receipt));
+                        continue;
+                    }
+                    (Command::Load { deck, track }, Some(receipt))
+                }
+                cmd => (cmd, None),
+            };
             match cmd {
                 Command::Load { deck, track } => {
                     // The tempo a playing deck follows from this one, kept
@@ -1242,7 +1349,9 @@ impl Engine {
                     self.decks[deck].c.live_input.set(0.0);
                     self.live_seen[deck] = 0;
                     let d = &mut self.decks[deck];
-                    d.c.play.set_bool(false);
+                    if receipt.is_none() {
+                        d.c.play.set_bool(false);
+                    }
                     d.expected_pos = None;
                     d.declick = None;
                     d.c.duration.set(track.duration);
@@ -1310,11 +1419,13 @@ impl Engine {
                         lane.gains = [0.0; MAX_STEMS];
                         lane.shifter.stop();
                     }
-                    if reset_fx {
+                    if reset_fx && receipt.is_none() {
                         let playing = std::array::from_fn(|k| self.decks[k].c.play.get_bool());
                         self.fx.reset_deck(deck, playing);
                     }
-                    self.fx.release_pad_fx(deck);
+                    if receipt.is_none() {
+                        self.fx.release_pad_fx(deck);
+                    }
                     let d = &mut self.decks[deck];
                     // Hot cues and saved loops from the library.
                     for cue in &track.info.hotcues {
@@ -1373,13 +1484,24 @@ impl Engine {
                     // The headphones follow the deck the DJ just loaded, as
                     // VirtualDJ's pflOnSelect does. The cue never reaches
                     // the master, so this can't touch what the room hears.
-                    if self.master.pfl_on_load.get_bool() && !self.master.autodj_enabled.get_bool()
+                    if receipt.is_none()
+                        && self.master.pfl_on_load.get_bool()
+                        && !self.master.autodj_enabled.get_bool()
                     {
                         for (k, d) in self.decks.iter().enumerate() {
                             d.c.pfl.set_bool(k == deck);
                         }
                     }
+                    if let Some(receipt) = receipt {
+                        receipt.commit();
+                        let _ = self.returned.push(Returned::StoppedCommitted {
+                            deck,
+                            track,
+                            receipt,
+                        });
+                    }
                 }
+                Command::LoadStopped { .. } => unreachable!(),
                 Command::Analysed { deck, track } => {
                     let d = &mut self.decks[deck];
                     let same = match (&d.audio, &track.audio) {

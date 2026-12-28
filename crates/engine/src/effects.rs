@@ -2953,6 +2953,34 @@ impl EffectRack {
         }
     }
 
+    /// MAIN and INPUT effects use the shared clock, including fading tails.
+    /// Also inspect current native routes before their next prepare pass: a
+    /// just-enabled effect or pending Beat FX channel select is not idle.
+    pub(crate) fn shared_clock_in_use(&self) -> bool {
+        self.fx_release.get_bool()
+            || self.release_stage.mode.is_some()
+            || (0..NUM_EFFECT_UNITS).any(|u| {
+                if self.active[u][MAIN..].contains(&true) {
+                    return true;
+                }
+                let unit = &self.units[u];
+                if !unit.enabled.get_bool() {
+                    return false;
+                }
+                let pending_main = unit.route.as_ref().is_some_and(|route| {
+                    route.version() != unit.route_seen
+                        && route_targets(route.get()).is_some_and(|on| on[MAIN])
+                });
+                (MAIN..TARGETS).any(|target| {
+                    (unit.routes[target].get_bool() || (target == MAIN && pending_main))
+                        && (0..EFFECTS_PER_UNIT).any(|slot| {
+                            self.index[u][slot][target].is_some()
+                                && self.slots[u][slot].enabled.get_bool()
+                        })
+                })
+            })
+    }
+
     /// The stem lanes `deck`'s effect slots work on this buffer, a bit per
     /// lane of [`STEM_LANES`]: the deck renders these apart (see
     /// [`EffectRack::lane_mut`]).

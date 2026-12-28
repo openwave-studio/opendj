@@ -58,6 +58,8 @@ pub mod kits;
 pub mod latch;
 pub mod latency;
 pub mod link;
+mod live_guard;
+mod live_receipt;
 pub mod live_wave;
 pub mod loader;
 pub mod looper;
@@ -201,6 +203,7 @@ pub struct AudioEngine {
     registry: Arc<ControlRegistry>,
     alerts: Alerts,
     requests: Sender<loader::LoadRequest>,
+    stopped_loads: RefCell<[Option<(usize, loader::StoppedLoad)>; NUM_DECKS]>,
     loaded: LoadedTracks,
     visual: Arc<VisualPositions>,
     output: RefCell<output::Outputs>,
@@ -364,16 +367,17 @@ impl AudioEngine {
         let (requests, rx) = mpsc::channel();
         let alerts = Alerts::default();
         {
-            let (loaded, alerts) = (loaded.clone(), alerts.clone());
+            let (loaded, alerts, recorder) = (loaded.clone(), alerts.clone(), recorder.clone());
             std::thread::Builder::new()
                 .name("track-loader".into())
-                .spawn(move || loader::run(rx, input, loaded, alerts))
+                .spawn(move || loader::run_with_recorder(rx, input, loaded, alerts, Some(recorder)))
                 .expect("spawn track loader");
         }
         Self {
             registry,
             alerts,
             requests,
+            stopped_loads: RefCell::new(Default::default()),
             loaded,
             visual,
             output: RefCell::new(output),
@@ -913,14 +917,93 @@ impl AudioEngine {
         }
         // The deck shows the track's name and tags from now on, before its
         // file is even opened.
+        if let Some((_, receipt)) = self
+            .stopped_loads
+            .borrow()
+            .get(deck)
+            .and_then(Option::as_ref)
+        {
+            receipt.cancel();
+        }
         loader::ask(deck, &track);
         let _ = self.requests.send(loader::LoadRequest {
             deck,
             track: track.clone(),
+            stopped: None,
         });
         self.recorder.track_loaded(deck, &track);
         self.prepare_hq_stems_auto(&track, true);
         true
+    }
+
+    /// Stage an existing file without the regular load-to-playing-deck
+    /// override. A stopped-deck receipt is authoritative only after callback
+    /// commit and publication. A manually reclaimed deck wins.
+    pub fn load_track_stopped(
+        &self,
+        deck: usize,
+        track: Arc<Track>,
+    ) -> Result<loader::StoppedLoad, &'static str> {
+        if deck >= NUM_DECKS
+            || !matches!(&track.source, Source::File(_))
+            || track.info.missing
+            || track.protection().is_some()
+        {
+            return Err("Choose an available local library file and deck.");
+        }
+        let group = deck_group(deck);
+        if self
+            .registry
+            .get(&group, "play")
+            .is_none_or(|c| c.get_bool())
+            || loader::asked(deck).is_some()
+        {
+            return Err("The deck is playing or already loading.");
+        }
+        let mut pending = self.stopped_loads.borrow_mut();
+        if pending[deck]
+            .as_ref()
+            .is_some_and(|(_, r)| !r.state().terminal() || r.preparation_active())
+        {
+            return Err("A stopped-deck load or its background preparation is still pending.");
+        }
+        let receipt = loader::StoppedLoad::new();
+        if !live_guard::bind_transport(&receipt, &self.registry, deck) {
+            return Err("The deck's transport or native route is not idle.");
+        }
+        if !receipt.begin_preparation() {
+            return Err("The stopped-deck preparation was cancelled.");
+        }
+        let track_id = track.id;
+        if self
+            .requests
+            .send(loader::LoadRequest {
+                deck,
+                track,
+                stopped: Some(receipt.clone()),
+            })
+            .is_err()
+        {
+            receipt.cancel();
+            receipt.finish_preparation();
+            return Err("The track loader is unavailable.");
+        }
+        pending[deck] = Some((track_id, receipt.clone()));
+        Ok(receipt)
+    }
+
+    /// The engine owns the last stopped-deck receipt, independent of an MCP
+    /// listener's lifetime. A reconnect cannot describe an unresolved load
+    /// as ready simply because its previous client disappeared.
+    pub fn stopped_load_status(
+        &self,
+        deck: usize,
+    ) -> Option<(usize, loader::StoppedLoadState, bool)> {
+        self.stopped_loads
+            .borrow()
+            .get(deck)?
+            .as_ref()
+            .map(|(id, receipt)| (*id, receipt.state(), receipt.preparation_active()))
     }
 
     /// Records the master mix; see [`recorder`].

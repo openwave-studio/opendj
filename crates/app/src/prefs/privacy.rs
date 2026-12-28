@@ -8,6 +8,7 @@ use opendj_i18n::{tr, tr_str};
 const SHOW_USAGE: &str = "usage_show";
 /// Opens opendj.app.
 const OPEN_WEBSITE: &str = "open_website";
+const LIVE_MCP: &str = "live_mcp_session";
 
 /// The row under usage stats that shows or hides the next send. A button
 /// row draws its button only with a label in `action`.
@@ -110,6 +111,16 @@ impl Prefs {
                 crate::usage::enabled(),
             ),
         ];
+        if !crate::edition::LITE {
+            if let Some(app) = self.app.upgrade() {
+                let ui = app.global::<opendj_ui::LiveMcpUi>();
+                items.push(switch(LIVE_MCP, &tr!("Live MCP for this session"), &tr!("Allow a local assistant to read decks and stage local files on stopped decks. Right-click the MCP light for connection details; click it to disconnect."), ui.get_running()));
+                let error = ui.get_error();
+                if !error.is_empty() {
+                    items.push(item("", NOTE, "", error.as_str()));
+                }
+            }
+        }
         if !crate::usage::allowed() {
             items.push(item(
                 "",
@@ -124,6 +135,20 @@ impl Prefs {
             }
         }
         items
+    }
+
+    /// Session-only: never send this switch through persistent settings.
+    pub(super) fn privacy_toggled(&mut self, id: &str, on: bool) -> bool {
+        if id != LIVE_MCP {
+            return false;
+        }
+        if !crate::edition::LITE {
+            if let Some(app) = self.app.upgrade() {
+                app.global::<opendj_ui::LiveMcpUi>().invoke_set_enabled(on);
+            }
+        }
+        self.refresh();
+        true
     }
 
     /// A press on Settings › Privacy; true when it was one.

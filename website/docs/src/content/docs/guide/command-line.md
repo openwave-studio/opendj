@@ -143,5 +143,42 @@ haven't I played in three months?".
   yes to a big change.
 - **Check bulk changes.** Ask the assistant for a dry run first; it sees
   how many tracks would change.
-- **Decks are out of reach.** Nothing here can load, play or stop a deck,
-  even during a set.
+- **The library tools cannot touch decks.** `opendj mcp` cannot load, play
+  or stop a deck, even during a set. Live deck preparation is separate and
+  off unless you turn it on in the running desktop app.
+
+## Live deck preparation (desktop)
+
+In the full desktop app, turn on **Live MCP for this session** in Settings
+under Help & Privacy. The MCP light appears in the top bar. Right-click it
+to see the URL and private bearer for your chosen local assistant. Configure
+that client for streamable HTTP using the displayed settings. The URL is on
+`127.0.0.1`; do not share the bearer, paste it into a public chat or save it
+in a shared project. The service is not available in openDJ Lite. It does not
+turn itself on at the next launch.
+
+- `deck_state` reads the four decks' current library IDs, transport, readiness,
+  cue/position and any live load receipt.
+- `deck_load` takes a deck number (1–4) and an existing local-library track ID
+  from the library tools. It stages a file only on an available stopped deck;
+  streaming, playing, moving/scratched, live input or instrument routes,
+  vinyl passthrough, ringing stem effects and pinned sync leaders are refused.
+  Staging also pauses while any Remix is active, or while the main/input
+  effects depend on the stopped first deck's fallback clock. A manual
+  transport or route change invalidates pending preparation, and MCP loading
+  does not reset shared effects. Poll `deck_state`, not another
+  load: `pending`, `committing` and `publishing` are not completion. A
+  `committed` receipt confirms native commit and publication; `rejected` or
+  `superseded` is not a successful current load. Receipts belong to the engine
+  and survive a listener reconnect; use the current deck ID as well as the
+  last load receipt when checking a result.
+
+This first slice does not play, sync, set levels, run scripts or operate a
+playing deck. Click the MCP light to switch off live access and cancel any
+unclaimed load; a callback already committing cannot be rolled back, and a
+background decode may finish even though its cancelled load cannot commit.
+The receipt exposes `preparation_active`; a new MCP load on that deck waits
+until the previous worker has returned. The
+light distinguishes enabled service from an active authenticated request.
+It is not a persistent pairing. A fresh enable creates a new token. If a
+request times out, check the actual deck state before making another request.

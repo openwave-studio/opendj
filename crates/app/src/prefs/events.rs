@@ -6,6 +6,9 @@ use opendj_i18n::{tr, tr_str};
 
 impl Prefs {
     pub(super) fn toggled(&mut self, id: &str, on: bool) {
+        if self.privacy_toggled(id, on) {
+            return;
+        }
         if self.vinyl_toggled(id, on) {
             return;
         }

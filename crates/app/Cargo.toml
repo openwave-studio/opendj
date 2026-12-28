@@ -9,6 +9,7 @@ license.workspace = true
 base64 = "0.22"
 jiff = "1.1.1"
 getrandom = "0.4"
+httparse = "1.10"
 image = { version = "0.25", default-features = false, features = ["jpeg", "png"] }
 # Skin frames and button faces drawn to pixels for nine-slice stretching
 # (skin_frames.rs); the same resvg Slint draws SVGs with.

@@ -6,6 +6,9 @@ use crate::synth;
 use crate::track::Hotcue;
 use crate::AVAILABLE_EFFECTS;
 use crate::KEYBOARD_SEMITONES;
+include!("live_mcp_tests.rs");
+include!("live_on_air_tests.rs");
+include!("live_tail_route_tests.rs");
 
 const SR: f64 = 48_000.0;
 

@@ -1,0 +1,47 @@
+import { ViewSegment } from "controls.slint";
+import { Theme } from "theme.slint";
+
+export global LiveMcpUi {
+    in property <bool> running;
+    in property <bool> connected;
+    in property <string> client-config;
+    in property <string> error;
+    callback set-enabled(bool);
+}
+
+// Settings is the only enable path; the visible top-bar light is a cutoff.
+export component LiveMcpButton inherits ViewSegment {
+    lit: LiveMcpUi.connected;
+    tip: LiveMcpUi.connected ? @tr("Live MCP request; click to disconnect") : @tr("Live MCP enabled; click to disconnect");
+    clicked => { LiveMcpUi.set-enabled(false); }
+    right-clicked => { if LiveMcpUi.running { panel.show(); } }
+    VerticalLayout {
+        alignment: center;
+        Text {
+            text: @tr("MCP");
+            color: LiveMcpUi.connected ? Theme.play-lit : Theme.lilac;
+            font-size: 11px;
+        }
+    }
+    panel := PopupWindow {
+        x: root.width - self.width;
+        y: 42px;
+        width: 440px;
+        height: 112px;
+        Rectangle {
+            background: Theme.panel;
+            VerticalLayout {
+                padding: 12px;
+                spacing: 8px;
+                Text { text: @tr("Private session token: share only with your chosen local assistant."); color: Theme.text; }
+                TextInput {
+                    text: LiveMcpUi.client-config;
+                    read-only: true;
+                    wrap: char-wrap;
+                    color: Theme.text;
+                    font-size: 12px;
+                }
+            }
+        }
+    }
+}

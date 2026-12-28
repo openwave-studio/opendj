@@ -71,6 +71,7 @@ import { Tour, TourSetup, TourSetupDialog, TourTip, TourOffer } from "tour.slint
 import { MapMode } from "mapmark.slint";
 import { MapColumn, MapColumnTab } from "mapcolumn.slint";
 import { RemoteButton, RemoteUi, RemoteDevice } from "remote.slint";
+import { LiveMcpButton, LiveMcpUi } from "live_mcp.slint";
 import { ControllerEditor, ControllerEditorOverlay, FunctionPicker, EditorRow, EditorPart, EditorPanel, EditorOption, EditorSetting } from "controller_editor.slint";
 
 export { SourceUi, SourceTab, SearchItem, FoundRow, QueueLine, StatusLine } from "sources.slint";
@@ -94,6 +95,7 @@ export { NowPlayingUi } from "nowplaying.slint";
 export { PlayerKaraoke } from "karaoke.slint";
 export { KaraokeWindow } from "karaoke.slint";
 export { RemoteUi, RemoteDevice }
+export { LiveMcpUi }
 export { MixerMode, InputSettings, InputRow }
 export { BroadcastState, BroadcastStation }
 export { RemixUi }
@@ -996,6 +998,8 @@ export component AppWindow inherits Window {
                             // Lite has no remote or mic (the sandbox allows neither
                             // a server nor audio input), so only recording.
                             SegmentPill {
+                                if !Edition.lite && LiveMcpUi.running: LiveMcpButton { }
+                                if !Edition.lite && LiveMcpUi.running: SegmentLine { }
                                 if !Edition.lite: RemoteButton { }
                                 if !Edition.lite && (!player || recording): SegmentLine { }
                                 if !Edition.lite && !player: MicButton { }

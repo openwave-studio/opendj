@@ -23,6 +23,8 @@ use crate::engine::{Command, EngineInput, Returned};
 use crate::gridfit::GridMode;
 use crate::key;
 use crate::key_changes;
+use crate::live_receipt::State;
+pub use crate::live_receipt::{State as StoppedLoadState, StoppedLoad};
 use crate::phrases;
 use crate::scan;
 use crate::separation;
@@ -354,6 +356,7 @@ fn with_grid(t: &mut Track, base: &Track, analysis: &Analysis) {
 pub(crate) struct LoadRequest {
     pub deck: usize,
     pub track: Arc<Track>,
+    pub stopped: Option<StoppedLoad>,
 }
 
 /// What the loading threads share.
@@ -361,8 +364,11 @@ struct Shared {
     input: Mutex<EngineInput>,
     loaded: LoadedTracks,
     /// Counts load requests per deck; a load that is no longer the latest stops.
-    generation: [AtomicU64; NUM_DECKS],
+    generation: [Arc<AtomicU64>; NUM_DECKS],
+    // UI publication generations, ordered by the engine-input mutex.
+    published_generation: [AtomicU64; NUM_DECKS],
     alerts: crate::Alerts,
+    recorder: Option<crate::Recorder>,
 }
 
 /// Whether two copies of a track share their audio, i.e. are the same load.
@@ -374,30 +380,82 @@ fn same_load(a: &Track, b: &Track) -> bool {
 }
 
 impl Shared {
-    fn send(&self, cmd: Command) {
-        Self::send_locked(&mut self.input.lock().unwrap(), cmd, &self.loaded);
+    fn load_stopped(&self, req: &LoadRequest, generation: u64, receipt: &StoppedLoad) {
+        if !receipt.bind_generation(self.generation[req.deck].clone(), generation)
+            || !receipt.transport_current()
+        {
+            receipt.cancel();
+            return;
+        }
+        let Ok(track) = prepare(&req.track) else {
+            receipt.cancel();
+            return;
+        };
+        if !track.duration.is_finite() || track.duration <= 0.0 || track.protection().is_some() {
+            receipt.cancel();
+            return;
+        }
+        {
+            let mut input = self.input.lock().unwrap();
+            if !self.is_latest(req.deck, generation)
+                || receipt.state() != State::Pending
+                || !receipt.transport_current()
+            {
+                receipt.cancel();
+                return;
+            }
+            if input
+                .send(Command::LoadStopped {
+                    deck: req.deck,
+                    track: Arc::new(track),
+                    receipt: receipt.clone(),
+                })
+                .is_err()
+            {
+                receipt.cancel();
+                return;
+            }
+        }
+        // Never hold the engine-input mutex waiting for a callback. Only an
+        // unclaimed request may time out. Committed publication arrives in
+        // the ordered return queue; a claimed callback is not rolled back.
+        let deadline = Instant::now() + Duration::from_secs(1);
+        while receipt.state() == State::Pending {
+            if Instant::now() >= deadline
+                || !receipt.current_generation()
+                || !receipt.transport_current()
+            {
+                receipt.cancel();
+                break;
+            }
+            std::thread::sleep(Duration::from_millis(2));
+        }
     }
 
-    fn send_locked(input: &mut EngineInput, mut cmd: Command, loaded: &LoadedTracks) {
+    fn send(&self, cmd: Command) {
+        self.send_locked(&mut self.input.lock().unwrap(), cmd);
+    }
+
+    fn send_locked(&self, input: &mut EngineInput, mut cmd: Command) {
         // The queue only fills if the audio callback has stalled; wait it out.
         while let Err(c) = input.send(cmd) {
             cmd = c;
             std::thread::sleep(Duration::from_millis(5));
-            Self::collect_locked(input, loaded);
+            self.collect_locked(input);
         }
     }
 
     /// Frees tracks the engine is done with, and takes ejected tracks off the
     /// list the UI shows (unless a newer track has already replaced them).
     fn collect(&self) {
-        Self::collect_locked(&mut self.input.lock().unwrap(), &self.loaded);
+        self.collect_locked(&mut self.input.lock().unwrap());
     }
 
-    fn collect_locked(input: &mut EngineInput, loaded: &LoadedTracks) {
+    fn collect_locked(&self, input: &mut EngineInput) {
         for r in input.collect_garbage() {
             match r {
                 Returned::Ejected { deck, track } => {
-                    let mut l = loaded.write().unwrap();
+                    let mut l = self.loaded.write().unwrap();
                     if l[deck].as_ref().is_some_and(|t| same_load(t, &track)) {
                         l[deck] = None;
                     }
@@ -408,11 +466,36 @@ impl Shared {
                     edit,
                     seconds,
                 } => {
-                    if let Some(t) = edit_grid(loaded, deck, &track, edit, seconds) {
-                        Self::send_locked(input, Command::Regrid { deck, track: t }, loaded);
+                    if let Some(t) = edit_grid(&self.loaded, deck, &track, edit, seconds) {
+                        self.send_locked(input, Command::Regrid { deck, track: t });
                     }
                 }
-                Returned::Done(_) => {}
+                Returned::StoppedCommitted {
+                    deck,
+                    track,
+                    receipt,
+                } => {
+                    let mut published = false;
+                    if let Some(generation) = receipt.generation() {
+                        // The callback really changed the deck. Publish in order
+                        // unless a newer load has already been published. An eject
+                        // after this event will clear the same track normally.
+                        if self.published_generation[deck].load(Ordering::Acquire) <= generation {
+                            self.loaded.write().unwrap()[deck] = Some(track.clone());
+                            self.published_generation[deck].store(generation, Ordering::Release);
+                            published = true;
+                        }
+                    }
+                    let current = published && receipt.current_generation();
+                    if receipt.publish(current) && current {
+                        if let Some(recorder) = &self.recorder {
+                            // Only one successful publication transition can
+                            // emit the actual load into recording metadata.
+                            recorder.track_loaded(deck, &track);
+                        }
+                    }
+                }
+                Returned::Done(_) | Returned::StoppedRejected(_) => {}
             }
         }
     }
@@ -426,7 +509,8 @@ impl Shared {
             return false;
         }
         self.loaded.write().unwrap()[deck] = Some(track.clone());
-        Self::send_locked(&mut input, Command::Load { deck, track }, &self.loaded);
+        self.published_generation[deck].store(generation, Ordering::Release);
+        self.send_locked(&mut input, Command::Load { deck, track });
         true
     }
 
@@ -701,17 +785,30 @@ pub(crate) fn load_stems(
     Ok(())
 }
 
+#[cfg(test)]
 pub(crate) fn run(
     requests: Receiver<LoadRequest>,
     input: EngineInput,
     loaded: LoadedTracks,
     alerts: crate::Alerts,
 ) {
+    run_with_recorder(requests, input, loaded, alerts, None);
+}
+
+pub(crate) fn run_with_recorder(
+    requests: Receiver<LoadRequest>,
+    input: EngineInput,
+    loaded: LoadedTracks,
+    alerts: crate::Alerts,
+    recorder: Option<crate::Recorder>,
+) {
     let shared = Arc::new(Shared {
         input: Mutex::new(input),
         loaded,
         generation: Default::default(),
+        published_generation: Default::default(),
         alerts,
+        recorder,
     });
     loop {
         shared.collect();
@@ -724,11 +821,24 @@ pub(crate) fn run(
         let generation = shared.generation[req.deck].fetch_add(1, Ordering::AcqRel) + 1;
         let shared = shared.clone();
         let loading = Loading::start();
+        let stopped = req.stopped.clone();
         // One thread per load, so loading one deck never waits for another.
         let spawned = std::thread::Builder::new()
             .name(format!("load-deck-{}", req.deck + 1))
             .spawn(move || {
                 let _loading = loading;
+                if let Some(receipt) = &req.stopped {
+                    struct Preparation<'a>(&'a StoppedLoad);
+                    impl Drop for Preparation<'_> {
+                        fn drop(&mut self) {
+                            self.0.cancel();
+                            self.0.finish_preparation();
+                        }
+                    }
+                    let _preparation = Preparation(receipt);
+                    shared.load_stopped(&req, generation, receipt);
+                    return;
+                }
                 // Not on the deck after all (an error, a newer load, even a
                 // panic): the deck stops showing it as on its way.
                 struct Answer<'a>(usize, &'a Track);
@@ -753,6 +863,10 @@ pub(crate) fn run(
                 }
             });
         if let Err(e) = spawned {
+            if let Some(receipt) = stopped {
+                receipt.cancel();
+                receipt.finish_preparation();
+            }
             eprintln!("could not start loading a track: {e}");
         }
     }
@@ -1060,6 +1174,8 @@ mod tests {
     use crate::key::Key;
     use opendj_control::ControlRegistry;
     use std::sync::mpsc;
+    include!("live_loader_tests.rs");
+    include!("live_bound_loader_cases.rs");
 
     #[test]
     fn a_locked_grid_takes_no_edits_but_unlocking() {
@@ -1249,6 +1365,7 @@ mod tests {
             .send(LoadRequest {
                 deck: 0,
                 track: track.clone(),
+                stopped: None,
             })
             .unwrap();
         let mut first = None;
@@ -1265,7 +1382,13 @@ mod tests {
         assert_eq!(cue.get(), analysed.first_beat);
 
         // Loaded again: the cached tempo and waveform come with it.
-        requests.send(LoadRequest { deck: 0, track }).unwrap();
+        requests
+            .send(LoadRequest {
+                deck: 0,
+                track,
+                stopped: None,
+            })
+            .unwrap();
         run_until(&mut engine, || {
             deck(&loaded).is_some_and(|t| {
                 !Arc::ptr_eq(t.audio.as_ref().unwrap(), analysed.audio.as_ref().unwrap())
@@ -1348,6 +1471,7 @@ mod tests {
             .send(LoadRequest {
                 deck: n,
                 track: track.clone(),
+                stopped: None,
             })
             .unwrap();
         run_until(&mut engine, || loaded.read().unwrap()[n].is_some());
