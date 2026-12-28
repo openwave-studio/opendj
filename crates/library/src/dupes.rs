@@ -314,6 +314,9 @@ const SOUND_SKIP: usize = 20;
 const SOUND_ITEMS: usize = 400;
 /// Items shared by more tracks than this say nothing (silence, a tone).
 const SOUND_COMMON: usize = 12;
+/// How much of a fingerprint [`same_sound`] looks at: the rest can be
+/// dropped before it is kept for comparing.
+pub const SOUND_KEPT: usize = SOUND_SKIP + SOUND_ITEMS;
 
 /// Pairs of tracks that sound the same, from their Chromaprint
 /// fingerprints (by track id): many of their fingerprint items are equal,

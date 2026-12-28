@@ -1471,7 +1471,7 @@ impl Browser {
         };
         let ignored = db.health_ignored().unwrap_or_default();
         let saved = db.covers().unwrap_or_default();
-        let saved_sounds = db.sounds().unwrap_or_default();
+        let mut saved_sounds = db.sounds().unwrap_or_default();
         let mut cutoffs = Vec::new();
         let tracks: Vec<&Track> = self
             .library
@@ -1538,11 +1538,11 @@ impl Browser {
             .filter(|t| self.in_collection(t) && !t.info.missing)
         {
             let Some(path) = file_path(t) else { continue };
-            match saved_sounds.get(&t.id) {
+            match saved_sounds.get_mut(&t.id) {
                 // Listened to before cutoffs were measured: listen again.
                 Some(s) if s.mtime == cover_scan::mtime(path) && s.cutoff.is_some() => {
                     if !s.print.is_empty() {
-                        sounds.insert(t.id, s.print.clone());
+                        sounds.insert(t.id, std::mem::take(&mut s.print));
                     }
                     cutoffs.extend(s.cutoff.map(|hz| (t.id, hz)));
                 }
