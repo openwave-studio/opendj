@@ -348,9 +348,18 @@ pub fn same_sound(prints: &HashMap<usize, Vec<u32>>) -> Vec<(usize, usize)> {
     let mut out: Vec<(usize, usize)> = shared
         .into_iter()
         .filter(|&((a, b), n)| {
-            let (pa, pb) = (sample(&prints[&a]), sample(&prints[&b]));
-            let fewer = pa.len().min(pb.len());
-            fewer >= 50 && n * 5 >= fewer && close_prints(&pa, &pb)
+            // Most pairs share an item or two by chance: count first, and
+            // only line up the prints of pairs that share enough.
+            let len = |id: usize| {
+                prints[&id]
+                    .len()
+                    .saturating_sub(SOUND_SKIP)
+                    .min(SOUND_ITEMS)
+            };
+            let fewer = len(a).min(len(b));
+            fewer >= 50
+                && n * 5 >= fewer
+                && close_prints(&sample(&prints[&a]), &sample(&prints[&b]))
         })
         .map(|(pair, _)| pair)
         .collect();
