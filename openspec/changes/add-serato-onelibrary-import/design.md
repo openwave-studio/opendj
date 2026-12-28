@@ -18,7 +18,7 @@ Serato DJ Pro 4.0 moved its library into SQLite, and Serato DJ Lite uses the sam
 | Beat grid | each file's `Serato BeatGrid` tag | file tags |
 | Auto gain, BPM | `Serato Autotags` | file tags (gain only; BPM comes from the grid) |
 
-External drives keep their own `_Serato_` folder at the drive root for the tracks on that drive; tracks there appear in `master.sqlite` too when the drive was connected (to confirm). Windows paths (`%USERPROFILE%\Music\_Serato_`, Serato's app-data folder) are to be confirmed on a Windows install before that path is turned on.
+External drives keep their own `_Serato_` folder at the drive root for the tracks on that drive; tracks there appear in `master.sqlite` too when the drive was connected (to confirm). On Windows, confirmed on a Serato DJ Pro 5.2 install, `master.sqlite` is in `%LOCALAPPDATA%\Serato\Library`, and the older files are in `%USERPROFILE%\Music\_Serato_` and in `_Serato_` at each music drive's root.
 
 The table layout of `master.sqlite` isn't published; it is mapped below. Where `master.sqlite` can't be opened or its layout isn't recognised (a newer Serato), the importer falls back to `database V2` and the `.crate` files, which every Serato 4 and 5 still writes, says so on the preview line, and skips History.
 

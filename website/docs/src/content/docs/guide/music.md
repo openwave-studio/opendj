@@ -670,10 +670,10 @@ lists as streamed tracks, with their artist, title and length.
 
 **Import from Serato DJ** works the same way for Serato DJ Pro and Serato
 DJ Lite 4 and 5. openDJ reads a copy of Serato's library, `master.sqlite`
-in `Library/Application Support/Serato/Library` in your home folder, so
-Serato can stay open and its library is never changed. A library from
-Serato 3 or older needs opening once in Serato 4 or 5 first, which brings
-it up to date.
+in `Library/Application Support/Serato/Library` in your home folder on a
+Mac or `AppData\Local\Serato\Library` on Windows, so Serato can stay open
+and its library is never changed. A library from Serato 3 or older needs
+opening once in Serato 4 or 5 first, which brings it up to date.
 
 Each track keeps its tags, BPM, key, rating, color, play count and the date
 it was added. Hot cues 1 to 8 (with their names and the colors Serato
@@ -683,6 +683,10 @@ same ones Serato reads. Crates come in with their sub-crates in folders,
 smart crates (off at first) as the tracks they last held, and each History
 session as a day of history. Tracks streamed from Spotify, TIDAL and other
 services show in their lists as streamed tracks.
+
+Connect the drives your music is on before you import: tracks on a drive that
+isn't connected are left out, also from crates and History. On Windows,
+tracks on network drives are left out too.
 
 When `master.sqlite` can't be read, openDJ reads the older files Serato
 still writes when it quits: `database V2` and the crates in `Music/_Serato_`

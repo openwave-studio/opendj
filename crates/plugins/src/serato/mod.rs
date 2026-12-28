@@ -27,6 +27,7 @@ mod colours;
 pub mod dbv2;
 pub mod library;
 pub mod markers2;
+mod paths;
 pub mod tags;
 
 /// Serato keeps 8 hot cues and, apart from them, 8 saved loops; the loops
@@ -58,7 +59,11 @@ impl LibraryImport for Serato {
     }
 
     fn missing_hint(&self) -> &str {
-        "Serato DJ 4 or newer keeps its library in master.sqlite, in Library/Application Support/Serato/Library in your home folder. Open your library once in Serato DJ 4 or 5 first."
+        if cfg!(windows) {
+            "Serato DJ 4 or newer keeps its library in master.sqlite, in AppData\\Local\\Serato\\Library in your home folder. Open your library once in Serato DJ 4 or 5 first."
+        } else {
+            "Serato DJ 4 or newer keeps its library in master.sqlite, in Library/Application Support/Serato/Library in your home folder. Open your library once in Serato DJ 4 or 5 first."
+        }
     }
 
     fn parts(&self) -> Vec<ImportPart> {
@@ -109,6 +114,20 @@ impl LibraryImport for Serato {
         }
     }
 
+    fn lists(
+        &self,
+        database: &Path,
+        groups: &[&str],
+    ) -> Result<Vec<opendj_engine::import::ImportedList>, String> {
+        if let Some(dirs) = older_files(database) {
+            return dbv2::lists(&dirs, groups);
+        }
+        library::lists(database, groups).or_else(|e| match fallback() {
+            Some(dirs) => dbv2::lists(&dirs, groups),
+            None => Err(e),
+        })
+    }
+
     fn read(&self, database: &Path, groups: &[&str]) -> Result<ImportedLibrary, String> {
         let lib = match older_files(database) {
             Some(dirs) => dbv2::read(&dirs, groups, Path::exists)?,
@@ -132,7 +151,11 @@ impl LibraryImport for Serato {
 
 /// `~/Music/_Serato_`, where Serato keeps its older library files.
 fn home_serato() -> Option<std::path::PathBuf> {
-    Some(opendj_engine::paths::home_dir()?.join("Music/_Serato_"))
+    Some(
+        opendj_engine::paths::home_dir()?
+            .join("Music")
+            .join("_Serato_"),
+    )
 }
 
 /// The `_Serato_` folders to read when the DJ chose a `database V2`
@@ -146,10 +169,10 @@ fn older_files(database: &Path) -> Option<Vec<std::path::PathBuf>> {
 
 /// The `_Serato_` folders to read when `master.sqlite` can't be.
 fn fallback() -> Option<Vec<std::path::PathBuf>> {
-    let home = home_serato()?;
-    home.join("database V2")
-        .is_file()
-        .then(|| dbv2::folders(&home))
+    let dirs = dbv2::folders(&home_serato()?);
+    dirs.iter()
+        .any(|d| d.join("database V2").is_file())
+        .then_some(dirs)
 }
 
 /// What Serato keeps in one file's tags, on Serato's timeline.
@@ -282,6 +305,57 @@ pub(crate) fn base64(text: &[u8]) -> Option<Vec<u8>> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A drive coming or going must not count as a change to the library:
+    /// the import would run again without that drive's tracks and take
+    /// their crates and history out.
+    #[test]
+    fn stamp_follows_only_the_chosen_library() {
+        for path in ["/dj/master.sqlite", "/dj/_Serato_/database V2"] {
+            let path = Path::new(path);
+            assert_eq!(Serato.stamp(path), crate::mixxx::sqlite_stamp(path));
+        }
+    }
+
+    #[test]
+    fn lists_reads_crates_and_history_without_touching_audio_files() {
+        let path = library::tests::library("lists-only");
+        let lists = Serato
+            .lists(&path, &[library::CRATES, library::SMART, library::HISTORY])
+            .unwrap();
+        let _ = std::fs::remove_file(&path);
+        let summary: Vec<(&str, usize, usize)> = lists
+            .iter()
+            .map(|l| {
+                let streamed = l.entries.iter().filter(|e| e.streamed.is_some()).count();
+                (l.name.as_str(), l.entries.len(), streamed)
+            })
+            .collect();
+        assert_eq!(
+            summary,
+            [
+                ("House", 2, 0),
+                ("Deep", 1, 0),
+                ("Warm up", 2, 1),
+                ("Smart", 1, 0),
+                ("2026-11-18", 2, 1),
+                ("2026-11-21", 1, 0),
+            ]
+        );
+        // `read`'s lists name their files; these only count them.
+        let mut entries = lists.iter().flat_map(|l| &l.entries);
+        assert!(entries.all(|e| e.path.as_os_str().is_empty()));
+    }
+
+    #[test]
+    fn missing_hint_matches_platform() {
+        let hint = Serato.missing_hint();
+        if cfg!(windows) {
+            assert!(hint.contains(r"AppData\Local\Serato\Library"), "{hint}");
+        } else {
+            assert!(hint.contains("Library/Application Support"), "{hint}");
+        }
+    }
 
     #[test]
     fn base64_takes_what_serato_writes() {
