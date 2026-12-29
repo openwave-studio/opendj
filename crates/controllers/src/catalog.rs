@@ -284,6 +284,7 @@ fn deck_function(key: &str, target: &str) -> Function {
     }
     let (c, n): (&'static str, &str) = match key {
         "play" => ("Transport", "Play / pause"),
+        "play_armed" => ("Transport", "Armed for the next phrase"),
         "play_stutter" => ("Transport", "Stutter play"),
         "stop" => ("Transport", "Stop"),
         "start" => ("Transport", "Jump to start"),

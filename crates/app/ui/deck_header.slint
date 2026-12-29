@@ -670,6 +670,8 @@ export component Header inherits Rectangle {
     property <int> groove-kit: Controls.value(Controls.resolve(groove-group, "kit"), Controls.tick);
     property <float> groove-bpm: Controls.value(Controls.resolve(groove-group, "bpm"), Controls.tick);
     property <bool> playing: Controls.value(Controls.resolve(group, "play"), Controls.tick) > 0;
+    // Armed on the Phrase quantize size: waits for the leader's next phrase.
+    property <bool> armed: Controls.value(Controls.resolve(group, "play_armed"), Controls.tick) > 0;
     property <bool> groove-following: Controls.value(Controls.resolve(groove-group, "following"), Controls.tick) > 0;
     // Timecode vinyl drives the deck: its mode (0 absolute, 1 relative,
     // 2 constant) shows as a chip by the title, bright while the record
@@ -771,6 +773,25 @@ export component Header inherits Rectangle {
                     HorizontalLayout {
                         spacing: 8px;
                         Text { text: groove ? "Groove Box" : looper ? @tr("Looper") : live > 0 ? live-name : info.loaded || info.fetching ? info.title : @tr("Empty deck"); color: Theme.text; font-size: compact ? 14px : 18px; font-weight: 500; overflow: elide; }
+                        // PLAY armed on Phrase: it starts on the leader's next phrase change.
+                        if armed && info.loaded && live == 0 && !groove && !looper: VerticalLayout {
+                            alignment: center;
+                            Rectangle {
+                                height: armed-text.preferred-height + 4px;
+                                width: armed-text.preferred-width + 14px;
+                                border-radius: self.height / 2;
+                                border-width: 1px;
+                                border-color: Theme.accent;
+                                background: Controls.fast-blink ? Theme.accent.with-alpha(0.38) : Theme.accent.with-alpha(0.12);
+                                armed-text := Text {
+                                    text: compact ? @tr("ARMED") : @tr("PLAY ARMED · next phrase");
+                                    color: Theme.text;
+                                    font-size: compact ? 9px : 10px;
+                                    font-weight: 700;
+                                    letter-spacing: 0.3px;
+                                }
+                            }
+                        }
                         // Loaded a track already played tonight: a lilac note for a few seconds.
                         if played-note != "" && info.loaded && live == 0 && !groove && !looper: VerticalLayout {
                             alignment: center;
