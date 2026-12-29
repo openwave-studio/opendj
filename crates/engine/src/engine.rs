@@ -215,7 +215,7 @@ fn live_balance(pan: f32) -> [f32; 2] {
 /// right). Shapes: 0 smooth, constant power as in Mixxx's default curve; 1
 /// linear, dipping in the middle; 2 scratch, both full until the last
 /// `cut_in` of travel (a share of it: 0.02 is 2%), where a side cuts out.
-pub(crate) fn xfader_gains(x: f32, shape: u8, cut_in: f32) -> [f32; 2] {
+pub fn xfader_gains(x: f32, shape: u8, cut_in: f32) -> [f32; 2] {
     let t = (x.clamp(-1.0, 1.0) + 1.0) * 0.5;
     match shape {
         1 => [1.0 - t, t],

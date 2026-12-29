@@ -628,6 +628,29 @@ export component LayoutPill inherits Rectangle {
     }
 }
 
+// Shows or hides the Mix Visualizer in the waveform band: stacked mix
+// share of every deck, lit while it shows.
+export component MixButton inherits ViewSegment {
+    in-out property <bool> on;
+    callback changed-to(on: bool);
+    lit: on;
+    tip: @tr("Mix");
+    clicked => {
+        on = !on;
+        changed-to(on);
+    }
+    pad: 8px;
+    VerticalLayout {
+        alignment: center;
+        Image {
+            width: 16px;
+            height: 12px;
+            source: Icons.mix-vis;
+            colorize: root.ink;
+        }
+    }
+}
+
 // Shows or hides the large scrolling waveforms above the decks: a
 // waveform icon, lit while they show. Hidden, the room goes to the browser.
 // The caret (or a right-click) opens their height and look.

@@ -1,0 +1,211 @@
+// Mix Visualizer: stacked mix-share bands on a black well, per-deck
+// percents, and a beat tracker while two decks are heard.
+import { Theme } from "theme.slint";
+
+export struct MixVisTrack {
+    percent: int,
+    artist: string,
+    title: string,
+    // Beats in a bar (3, 4, …); 0 when the deck has no meter to draw.
+    beats: int,
+    // Meter written `n/4` from the beatgrid; empty when `beats` is 0.
+    meter: string,
+}
+
+export global MixVisUi {
+    in-out property <bool> shown;
+    callback toggled(on: bool);
+    // 2 or 4: how many columns the layout shows.
+    in property <int> decks: 2;
+    in property <[MixVisTrack]> tracks: [{}, {}, {}, {}];
+    // Beat in the bar, 0 to that deck's `beats`; updated every frame
+    // without rebuilding the track columns.
+    in property <[float]> phases: [0, 0, 0, 0];
+    in property <bool> beats-shown;
+    in property <int> beat-rows;
+    in property <[string]> past: ["", "", "", ""];
+    in property <[string]> future: ["", "", "", ""];
+    in property <string> dividers;
+    in property <float> playhead: 0.4;
+    in property <float> view-w: 1000;
+    in property <float> view-h: 160;
+    callback resized(w: float, h: float);
+}
+
+// Inward triangle at the playhead's top (`dir` 1) or bottom (-1).
+component PlayheadCap inherits Path {
+    in property <int> dir;
+    width: 12px;
+    height: 8px;
+    viewbox-width: 12;
+    viewbox-height: 8;
+    fill: Theme.mix-vis-playhead;
+    commands: dir > 0
+        ? "M 0 0 L 12 0 L 6 8 Z"
+        : "M 0 8 L 12 8 L 6 0 Z";
+}
+
+component MixBand inherits Path {
+    in property <string> band;
+    in property <color> fill-color;
+    width: 100%;
+    height: 100%;
+    viewbox-width: MixVisUi.view-w;
+    viewbox-height: MixVisUi.view-h;
+    commands: root.band;
+    fill: fill-color;
+    stroke: transparent;
+    visible: band != "";
+}
+
+component MixArea inherits Rectangle {
+    background: Theme.mix-vis-bg;
+    clip: true;
+    init => { MixVisUi.resized(self.width / 1px, self.height / 1px); }
+    changed width => { MixVisUi.resized(self.width / 1px, self.height / 1px); }
+    changed height => { MixVisUi.resized(self.width / 1px, self.height / 1px); }
+    for d in MixVisUi.decks: MixBand {
+        band: MixVisUi.future[d];
+        fill-color: Theme.mix-vis-dim(d);
+    }
+    for d in MixVisUi.decks: MixBand {
+        band: MixVisUi.past[d];
+        fill-color: Theme.mix-vis-color(d);
+    }
+    if MixVisUi.dividers != "": Path {
+        width: 100%;
+        height: 100%;
+        viewbox-width: MixVisUi.view-w;
+        viewbox-height: MixVisUi.view-h;
+        commands: MixVisUi.dividers;
+        fill: transparent;
+        stroke: Theme.mix-vis-bg;
+        stroke-width: 2.5px;
+    }
+    play := Rectangle {
+        x: parent.width * MixVisUi.playhead - self.width / 2;
+        width: 2px;
+        height: parent.height;
+        background: Theme.mix-vis-playhead;
+    }
+    PlayheadCap {
+        dir: 1;
+        x: play.x + play.width / 2 - self.width / 2;
+        y: 0px;
+    }
+    PlayheadCap {
+        dir: -1;
+        x: play.x + play.width / 2 - self.width / 2;
+        y: parent.height - self.height;
+    }
+}
+
+component MixColumn inherits VerticalLayout {
+    in property <int> deck;
+    in property <MixVisTrack> track;
+    alignment: center;
+    spacing: 2px;
+    Text {
+        text: track.percent + "%";
+        color: track.percent > 0 ? Theme.mix-vis-ink(deck) : Theme.mix-vis-zero;
+        font-family: Theme.number-font;
+        font-size: MixVisUi.decks > 2 ? 28px : 36px;
+        font-weight: 700;
+        horizontal-alignment: center;
+    }
+    Text {
+        text: track.artist;
+        color: Theme.mix-vis-playhead;
+        font-size: 14px;
+        font-weight: 700;
+        horizontal-alignment: center;
+        overflow: elide;
+    }
+    Text {
+        text: track.title;
+        color: Theme.mix-vis-zero;
+        font-size: 12px;
+        font-weight: 400;
+        horizontal-alignment: center;
+        overflow: elide;
+    }
+}
+
+component BeatRow inherits HorizontalLayout {
+    in property <int> deck;
+    in property <MixVisTrack> track;
+    spacing: 12px;
+    height: 26px;
+    Text {
+        width: 32px;
+        text: track.meter;
+        color: Theme.mix-vis-zero;
+        font-family: Theme.number-font;
+        font-size: 12px;
+        font-weight: 600;
+        vertical-alignment: center;
+        horizontal-alignment: right;
+    }
+    line := Rectangle {
+        height: 26px;
+        horizontal-stretch: 1;
+        Rectangle {
+            y: (parent.height - self.height) / 2;
+            height: 1px;
+            background: Theme.mix-vis-zero;
+        }
+        property <int> n: max(track.beats, 1);
+        for i in n: Rectangle {
+            x: line.width * (i + 0.5) / n - self.width / 2;
+            y: (parent.height - self.height) / 2;
+            width: 5px;
+            height: 5px;
+            border-radius: self.width / 2;
+            background: Theme.mix-vis-zero;
+        }
+        Rectangle {
+            x: line.width * (Math.mod(MixVisUi.phases[deck], n) + 0.5) / n - self.width / 2;
+            y: (parent.height - self.height) / 2;
+            width: 7px;
+            height: 7px;
+            border-radius: self.width / 2;
+            background: Theme.mix-vis-ink(deck);
+        }
+    }
+}
+
+export component MixVisualizer inherits VerticalLayout {
+    spacing: 0px;
+    // Labels need 78px under a 72px well. On 4-Deck Grid the parent may
+    // be shorter than that; hide chrome rather than overflow the library.
+    property <bool> readout: self.height >= 150px;
+    property <bool> tracker: MixVisUi.beats-shown && MixVisUi.beat-rows > 0
+        && self.height >= 150px + MixVisUi.beat-rows * 26px + 12px;
+    MixArea { vertical-stretch: 1; min-height: 0px; }
+    if readout: HorizontalLayout {
+        height: 78px;
+        padding-left: 16px;
+        padding-right: 16px;
+        padding-top: 10px;
+        alignment: stretch;
+        for d in MixVisUi.decks: MixColumn {
+            deck: d;
+            track: MixVisUi.tracks[d];
+            horizontal-stretch: 1;
+        }
+    }
+    if tracker: VerticalLayout {
+        height: MixVisUi.beat-rows * 26px + 12px;
+        padding-left: 24px;
+        padding-right: 40px;
+        padding-top: 4px;
+        padding-bottom: 8px;
+        spacing: 0px;
+        for d in MixVisUi.decks: BeatRow {
+            deck: d;
+            track: MixVisUi.tracks[d];
+            visible: MixVisUi.tracks[d].percent > 0 && MixVisUi.tracks[d].beats > 0;
+            height: (MixVisUi.tracks[d].percent > 0 && MixVisUi.tracks[d].beats > 0) ? 26px : 0px;
+        }
+    }
+}

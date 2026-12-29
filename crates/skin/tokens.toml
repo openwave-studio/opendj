@@ -292,6 +292,70 @@ light = "#1a7f37"
 dark = "#ffd60a"
 light = "#b88a00"
 
+# Mix Visualizer bands: always-on-black jewel / studio tones (never neon
+# yellow, cyan or pink). Live fills are deep burnt amber, ocean teal/cobalt,
+# crimson burgundy-rose and studio violet; upcoming fills are the same hues
+# at much lower luminance; inks are matching tints for percents and beat dots.
+[mix-vis-bg]
+dark = "#000000"
+light = "#000000"
+
+[mix-vis-zero]
+dark = "#6e6e74"
+light = "#6e6e74"
+
+[mix-vis-playhead]
+dark = "#f4f4f5"
+light = "#f4f4f5"
+
+[mix-vis-1]
+dark = "#c07024"
+light = "#c07024"
+
+[mix-vis-1-dim]
+dark = "#1c1006"
+light = "#1c1006"
+
+[mix-vis-1-ink]
+dark = "#e0b46a"
+light = "#e0b46a"
+
+[mix-vis-2]
+dark = "#15586c"
+light = "#15586c"
+
+[mix-vis-2-dim]
+dark = "#061218"
+light = "#061218"
+
+[mix-vis-2-ink]
+dark = "#7aa6ae"
+light = "#7aa6ae"
+
+[mix-vis-3]
+dark = "#7e2c3c"
+light = "#7e2c3c"
+
+[mix-vis-3-dim]
+dark = "#14080c"
+light = "#14080c"
+
+[mix-vis-3-ink]
+dark = "#d09098"
+light = "#d09098"
+
+[mix-vis-4]
+dark = "#4a3568"
+light = "#4a3568"
+
+[mix-vis-4-dim]
+dark = "#0e0a16"
+light = "#0e0a16"
+
+[mix-vis-4-ink]
+dark = "#b094c4"
+light = "#b094c4"
+
 [mic]
 dark = "#ff9f0a"
 light = "#c05600"

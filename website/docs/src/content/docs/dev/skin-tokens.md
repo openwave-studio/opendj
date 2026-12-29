@@ -110,6 +110,21 @@ line like `#:schema https://opendj.app/schema/skin/1/scheme.json`.
 | `deck2` | `deck-2` | `#ff453a` | `#d70015` |
 | `deck3` | `deck-3` | `#30d158` | `#1a7f37` |
 | `deck4` | `deck-4` | `#ffd60a` | `#b88a00` |
+| `mix-vis-bg` |  | `#000000` | `#000000` |
+| `mix-vis-zero` |  | `#6e6e74` | `#6e6e74` |
+| `mix-vis-playhead` |  | `#f4f4f5` | `#f4f4f5` |
+| `mix-vis-1` |  | `#c07024` | `#c07024` |
+| `mix-vis-1-dim` |  | `#1c1006` | `#1c1006` |
+| `mix-vis-1-ink` |  | `#e0b46a` | `#e0b46a` |
+| `mix-vis-2` |  | `#15586c` | `#15586c` |
+| `mix-vis-2-dim` |  | `#061218` | `#061218` |
+| `mix-vis-2-ink` |  | `#7aa6ae` | `#7aa6ae` |
+| `mix-vis-3` |  | `#7e2c3c` | `#7e2c3c` |
+| `mix-vis-3-dim` |  | `#14080c` | `#14080c` |
+| `mix-vis-3-ink` |  | `#d09098` | `#d09098` |
+| `mix-vis-4` |  | `#4a3568` | `#4a3568` |
+| `mix-vis-4-dim` |  | `#0e0a16` | `#0e0a16` |
+| `mix-vis-4-ink` |  | `#b094c4` | `#b094c4` |
 | `mic` |  | `#ff9f0a` | `#c05600` |
 | `task-paused` |  | `mic` | `mic` |
 | `task-done` |  | `stage-ready` | `stage-ready` |

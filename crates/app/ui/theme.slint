@@ -192,6 +192,22 @@ export global Theme {
     in property <color> deck2: #ff453a;
     in property <color> deck3: #30d158;
     in property <color> deck4: #ffd60a;
+    // Mix Visualizer: jewel-tone bands on a black well.
+    in property <color> mix-vis-bg: #000000;
+    in property <color> mix-vis-zero: #6e6e74;
+    in property <color> mix-vis-playhead: #f4f4f5;
+    in property <color> mix-vis-1: #c07024;
+    in property <color> mix-vis-1-dim: #1c1006;
+    in property <color> mix-vis-1-ink: #e0b46a;
+    in property <color> mix-vis-2: #15586c;
+    in property <color> mix-vis-2-dim: #061218;
+    in property <color> mix-vis-2-ink: #7aa6ae;
+    in property <color> mix-vis-3: #7e2c3c;
+    in property <color> mix-vis-3-dim: #14080c;
+    in property <color> mix-vis-3-ink: #d09098;
+    in property <color> mix-vis-4: #4a3568;
+    in property <color> mix-vis-4-dim: #0e0a16;
+    in property <color> mix-vis-4-ink: #b094c4;
     // The microphone while it is on: amber, apart from the red of REC.
     in property <color> mic: #ff9f0a;
     // Background tasks (the footer ring and its panel): amber while paused,
@@ -430,6 +446,17 @@ export global Theme {
 
     public pure function deck-color(deck: int) -> color {
         deck == 0 ? root.deck1 : deck == 1 ? root.deck2 : deck == 2 ? root.deck3 : root.deck4
+    }
+
+    // Mix Visualizer: live fill, upcoming fill, and percent / beat ink.
+    public pure function mix-vis-color(deck: int) -> color {
+        deck == 0 ? root.mix-vis-1 : deck == 1 ? root.mix-vis-2 : deck == 2 ? root.mix-vis-3 : root.mix-vis-4
+    }
+    public pure function mix-vis-dim(deck: int) -> color {
+        deck == 0 ? root.mix-vis-1-dim : deck == 1 ? root.mix-vis-2-dim : deck == 2 ? root.mix-vis-3-dim : root.mix-vis-4-dim
+    }
+    public pure function mix-vis-ink(deck: int) -> color {
+        deck == 0 ? root.mix-vis-1-ink : deck == 1 ? root.mix-vis-2-ink : deck == 2 ? root.mix-vis-3-ink : root.mix-vis-4-ink
     }
 
     // Settings › Appearance › Library › Key color: 0 Accent (keys white,

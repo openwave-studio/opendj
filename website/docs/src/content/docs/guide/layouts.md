@@ -98,7 +98,12 @@ The menu at the top left of the window switches layouts:
   **Order** puts Up Next in order (shuffle, BPM, harmonic and so on). The
   large waveforms and the FX bar are hidden in Player.
 - **2-Deck** shows the full decks, with jogs, tempo faders, pads and loops,
-  and the mixer between them (see [Decks and mixer](decks.md)).
+  and the mixer between them (see [Decks and mixer](decks.md)). The top
+  bar's **Mix** button (beside WAVEFORMS) opens a Mix Visualizer in the
+  waveform band: each deck as a stacked band of its share of the mix,
+  recent mix to the left of a playhead and the coming mix to the right,
+  with percents and a beat tracker under it. WAVEFORMS comes back when Mix
+  is off. Mix is not offered in Player or Prep.
 - **2-Deck Basic** shows two lighter decks without jogs or tempo faders, the
   slim mixer between them and the pads and loops in a bar under them
   (**PADS** shows or hides it, **JOG** adds a jog to each deck). It is off
@@ -116,7 +121,8 @@ The menu at the top left of the window switches layouts:
   moves a deck to the other side. Click a deck's tempo for key lock,
   quantize, a tempo reset and the fader's range. The pads come next, under
   each strip. With **WAVEFORMS** lit in the top bar, the four large waveforms
-  are stacked above the decks in the same order.
+  are stacked above the decks in the same order. **Mix** (beside WAVEFORMS)
+  shows all four decks as stacked mix-share bands instead.
   A [Groove Box](groove-box.md) deck shows its step grid only in 2-Deck.
 - **4-Deck Compact** keeps decks 1 and 2 as the full 2-Deck decks either
   side of the mixer and puts decks 3 and 4 under them as slim decks: the
@@ -124,7 +130,8 @@ The menu at the top left of the window switches layouts:
   the key, the time, a thin overview and the deck's bar, with
   PLAY and CUE by the mixer. It suits sets with two main decks and two for
   acapellas, loops or tools. The four large waveforms are stacked above the
-  decks in the order 3, 1, 2, 4. Right-click the crossfader to pick the
+  decks in the order 3, 1, 2, 4. **Mix** shows all four as stacked mix-share
+  bands, as in 4-Deck. Right-click the crossfader to pick the
   mixer: **2+2** (the 2-Deck mixer for decks 1 and 2, and a short one with
   GAIN, fader and headphone cue for decks 3 and 4) or **4** (four equal
   channel strips, 3 1 | 2 4). The FX bar keeps its 2-Deck widths, with a
@@ -132,7 +139,8 @@ The menu at the top left of the window switches layouts:
   It is off at first: switch it on with the layout menu's pencil.
 - **4-Deck Grid** shows four equal decks in two rows, 1 and 2 over 3 and
   4, each with its own scrolling waveform over its overview (no waveforms
-  above the decks). A deck has its cover, title, time, BPM and key along
+  above the decks). **Mix** still opens a four-deck stacked mix above the
+  grid, sized from leftover height so the library still fits. A deck has its cover, title, time, BPM and key along
   the top with its number in its colour, the tempo menu, tempo fader and
   key lock on its right, and PLAY, CUE, the loop, Instrumental |
   Acapella, four hot cues and **SYNC** along its foot. Each row's two

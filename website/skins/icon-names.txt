@@ -156,6 +156,7 @@ microphone	30x30	one-colour
 microphone-stand	12x16	one-colour
 midi-fx	12x12	one-colour
 mini-player	20x20	one-colour
+mix-vis	16x12	one-colour
 mixcloud	30x30	one-colour
 mixed-set	18x18	one-colour
 mixer	30x30	one-colour

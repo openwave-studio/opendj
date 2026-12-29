@@ -1316,6 +1316,53 @@ impl AutoMix {
         !matches!(self.phase, Phase::Off)
     }
 
+    /// What the Mix Visualizer should draw on the upcoming side.
+    pub fn schedule(
+        &self,
+        tracks: &[Option<Arc<Track>>; NUM_DECKS],
+    ) -> opendj_app_core::mix_visual::MixSchedule {
+        use opendj_app_core::mix_visual::MixSchedule;
+        match &self.phase {
+            Phase::Off => MixSchedule::default(),
+            Phase::Mixing(m) => {
+                let speed = self.decks[m.from].speed().max(0.1);
+                let span = (m.end - m.start).max(1e-3);
+                let left = (m.end - self.position(m.from, tracks)).max(0.0);
+                MixSchedule {
+                    active: true,
+                    mixing: true,
+                    from: m.from,
+                    to: m.to,
+                    progress: m.progress as f32,
+                    until_start: 0.0,
+                    duration: (span / speed) as f32,
+                    remaining: (left / speed) as f32,
+                }
+            }
+            Phase::Playing {
+                live,
+                next: Some(Next { cued: true, .. }),
+            } => {
+                let speed = self.decks[*live].speed().max(0.1);
+                let span = self.length_on(*live, tracks);
+                MixSchedule {
+                    active: true,
+                    mixing: false,
+                    from: *live,
+                    to: 1 - *live,
+                    until_start: self.seconds_to_mix(tracks).unwrap_or(0.0) as f32,
+                    duration: (span / speed) as f32,
+                    ..MixSchedule::default()
+                }
+            }
+            _ => MixSchedule {
+                active: self.is_on(),
+                from: self.live_deck().unwrap_or(0),
+                ..MixSchedule::default()
+            },
+        }
+    }
+
     /// The mix length shown, as an index into [`LENGTHS`]: an album shows
     /// as the 0 s length it plays with.
     pub fn shown_length(&self) -> usize {

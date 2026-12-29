@@ -155,6 +155,7 @@ pub const ICON_NAMES: &[&str] = &[
     "microphone-stand",
     "midi-fx",
     "mini-player",
+    "mix-vis",
     "mixcloud",
     "mixed-set",
     "mixer",
@@ -895,6 +896,10 @@ macro_rules! set_icon {
                 i.set_mini_player($image);
                 true
             }
+            "mix-vis" => {
+                i.set_mix_vis($image);
+                true
+            }
             "mixcloud" => {
                 i.set_mixcloud($image);
                 true
@@ -1539,6 +1544,7 @@ macro_rules! get_icon {
             "microphone-stand" => Some(i.get_microphone_stand()),
             "midi-fx" => Some(i.get_midi_fx()),
             "mini-player" => Some(i.get_mini_player()),
+            "mix-vis" => Some(i.get_mix_vis()),
             "mixcloud" => Some(i.get_mixcloud()),
             "mixed-set" => Some(i.get_mixed_set()),
             "mixer" => Some(i.get_mixer()),

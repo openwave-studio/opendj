@@ -8,3 +8,4 @@
 
 pub mod automix_phrases;
 pub mod beat_counter;
+pub mod mix_visual;

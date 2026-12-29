@@ -103,6 +103,7 @@ mod map_mode;
 mod media_controls;
 mod midi_clock;
 mod mini_player;
+mod mix_visual;
 mod mixcloud;
 mod mixcloud_upload;
 mod mixer_keeper;
@@ -1904,6 +1905,7 @@ fn run(graphics: Rc<graphics::Choice>) -> Result<(), Box<dyn std::error::Error>>
     let decks = Rc::new(Decks::new(&registry));
     let loaded = engine.loaded_tracks();
     let visual = engine.visual_positions();
+    let mix_vis = mix_visual::install(&app, &registry);
 
     // An instrument deck's large waveform: its view (Wave, Knobs or Notes,
     // the button at its top right steps through them), and from its
@@ -2008,6 +2010,8 @@ fn run(graphics: Rc<graphics::Choice>) -> Result<(), Box<dyn std::error::Error>>
         let app_weak = app.as_weak();
         let decks = decks.clone();
         let loaded = loaded.clone();
+        let mix_vis = mix_vis.clone();
+        let automix = automix.clone();
         let ui_tick = ui_tick.clone();
         let mut live = engine.take_live_waves().map(live_trace::LiveTraces::new);
         let instruments: Vec<_> = (0..instrument_slots::SLOTS)
@@ -2086,6 +2090,15 @@ fn run(graphics: Rc<graphics::Choice>) -> Result<(), Box<dyn std::error::Error>>
                     let tracks = loaded.read().unwrap().clone();
                     let start = Instant::now();
                     gpu.render(&app, &decks, &tracks, &visual);
+                    mix_visual::frame(
+                        &app,
+                        &mut mix_vis.borrow_mut(),
+                        &decks,
+                        &tracks,
+                        &visual,
+                        &automix,
+                        Instant::now(),
+                    );
                     let Gpu {
                         frame_stats,
                         frame_timer,
