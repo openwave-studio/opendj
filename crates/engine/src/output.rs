@@ -1642,28 +1642,54 @@ impl Outputs {
             &self.health,
             move |data: &mut [f32]| {
                 let start = Instant::now();
-                let frames = data.len() / channels;
-                if mix.len() < frames * width {
-                    mix.resize(frames * width, 0.0);
-                }
-                let mix = &mut mix[..frames * width];
+                let frames_total = data.len() / channels;
+                let max_frames = chunk_max_frames(mix.len(), width);
                 match engine.try_lock() {
-                    Ok(mut e) => e.process(mix, width),
-                    Err(_) => mix.fill(0.0),
-                }
-                for (out, m) in data.chunks_exact_mut(channels).zip(mix.chunks_exact(width)) {
-                    write_pairs(out, m, &pairs);
-                    for (tx, sources) in &mut feeds {
-                        if tx.slots() >= sources.len() * 2 {
-                            for &s in sources.iter() {
-                                let _ = tx.push(m[2 * s]);
-                                let _ = tx.push(m[2 * s + 1]);
+                    Ok(mut e) => {
+                        for data_chunk in data.chunks_mut(max_frames * channels) {
+                            let frames = data_chunk.len() / channels;
+                            let mix_chunk = &mut mix[..frames * width];
+                            e.process(mix_chunk, width);
+                            for (out, m) in data_chunk
+                                .chunks_exact_mut(channels)
+                                .zip(mix_chunk.chunks_exact(width))
+                            {
+                                write_pairs(out, m, &pairs);
+                                for (tx, sources) in &mut feeds {
+                                    if tx.slots() >= sources.len() * 2 {
+                                        for &s in sources.iter() {
+                                            let _ = tx.push(m[2 * s]);
+                                            let _ = tx.push(m[2 * s + 1]);
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    Err(_) => {
+                        for data_chunk in data.chunks_mut(max_frames * channels) {
+                            let frames = data_chunk.len() / channels;
+                            let mix_chunk = &mut mix[..frames * width];
+                            mix_chunk.fill(0.0);
+                            for (out, m) in data_chunk
+                                .chunks_exact_mut(channels)
+                                .zip(mix_chunk.chunks_exact(width))
+                            {
+                                write_pairs(out, m, &pairs);
+                                for (tx, sources) in &mut feeds {
+                                    if tx.slots() >= sources.len() * 2 {
+                                        for &s in sources.iter() {
+                                            let _ = tx.push(m[2 * s]);
+                                            let _ = tx.push(m[2 * s + 1]);
+                                        }
+                                    }
+                                }
                             }
                         }
                     }
                 }
-                if frames > 0 {
-                    meter.measure(start, frames as f64 / rate);
+                if frames_total > 0 {
+                    meter.measure(start, frames_total as f64 / rate);
                 }
             },
         )?);
@@ -1721,6 +1747,15 @@ impl Outputs {
             thread: Some(thread),
         }
     }
+}
+
+/// Frames per callback iteration that fit in a preallocated scratch buffer.
+/// Keeps RT callbacks allocation-free when a device delivers oversized buffers.
+fn chunk_max_frames(scratch_samples: usize, stride: usize) -> usize {
+    if stride == 0 {
+        return scratch_samples.max(1);
+    }
+    (scratch_samples / stride).max(1)
 }
 
 /// The buffer size to ask `config`'s device for: `frames` within its range.
@@ -1950,15 +1985,14 @@ where
                 ..config.config()
             },
             move |data: &[T], _| {
-                if scratch.len() < data.len() {
-                    // Rare: a device delivering more than asked for.
-                    scratch.resize(data.len(), 0.0);
+                let max_samples = chunk_max_frames(scratch.len(), channels) * channels;
+                for data_chunk in data.chunks(max_samples.max(channels)) {
+                    let buf = &mut scratch[..data_chunk.len()];
+                    for (s, d) in buf.iter_mut().zip(data_chunk) {
+                        *s = <f32 as FromSample<T>>::from_sample_(*d);
+                    }
+                    take(buf);
                 }
-                let buf = &mut scratch[..data.len()];
-                for (s, d) in buf.iter_mut().zip(data) {
-                    *s = <f32 as FromSample<T>>::from_sample_(*d);
-                }
-                take(buf);
             },
             error,
             None,
@@ -2055,13 +2089,13 @@ where
                 ..config.config()
             },
             move |data: &mut [T], _| {
-                if scratch.len() < data.len() {
-                    scratch.resize(data.len(), 0.0);
-                }
-                let buf = &mut scratch[..data.len()];
-                fill(buf);
-                for (d, s) in data.iter_mut().zip(buf.iter()) {
-                    *d = T::from_sample(*s);
+                let max_samples = chunk_max_frames(scratch.len(), channels) * channels;
+                for data_chunk in data.chunks_mut(max_samples.max(channels)) {
+                    let buf = &mut scratch[..data_chunk.len()];
+                    fill(buf);
+                    for (d, s) in data_chunk.iter_mut().zip(buf.iter()) {
+                        *d = T::from_sample(*s);
+                    }
                 }
             },
             error,
@@ -2348,5 +2382,103 @@ mod tests {
         assert!(health.lost.load(Ordering::Acquire));
         health.stream_error(&ErrorKind::RealtimeDenied.into());
         assert!(health.realtime_denied.load(Ordering::Relaxed));
+    }
+
+    #[test]
+    fn chunk_max_frames_uses_scratch_capacity() {
+        assert_eq!(chunk_max_frames(16_384 * 2, 2), 16_384);
+        assert_eq!(chunk_max_frames(16_384 * 2, 4), 8_192);
+        assert_eq!(chunk_max_frames(0, 2), 1);
+        assert_eq!(chunk_max_frames(10, 0), 10);
+    }
+
+    #[test]
+    fn chunked_output_matches_single_shot_for_oversized_buffer() {
+        let channels = 2usize;
+        let width = 2usize;
+        let scratch_frames = 16_384usize;
+        let total_frames = scratch_frames + 37; // > 16_384 frames (and > 16_384 * width samples)
+        assert!(total_frames * width > scratch_frames * width);
+        let mut scratch = vec![0.0f32; scratch_frames * channels];
+
+        let mut single = vec![0.0f32; total_frames * channels];
+        let mut reference = vec![0.0f32; total_frames * channels];
+        for (i, s) in reference.iter_mut().enumerate() {
+            *s = (i as f32) * 0.001;
+        }
+        // single-shot reference (what old resize path would effectively do)
+        for (d, s) in single.iter_mut().zip(reference.iter()) {
+            *d = *s * 2.0;
+        }
+
+        let mut chunked = vec![0.0f32; total_frames * channels];
+        let max_samples = chunk_max_frames(scratch.len(), channels) * channels;
+        let mut produced = 0usize;
+        let scratch_cap = scratch.capacity();
+        let scratch_ptr = scratch.as_ptr();
+        for data_chunk in chunked.chunks_mut(max_samples) {
+            let buf = &mut scratch[..data_chunk.len()];
+            for (i, s) in buf.iter_mut().enumerate() {
+                *s = ((produced + i) as f32) * 0.001;
+            }
+            for s in buf.iter_mut() {
+                *s *= 2.0;
+            }
+            for (d, s) in data_chunk.iter_mut().zip(buf.iter()) {
+                *d = *s;
+            }
+            produced += data_chunk.len();
+        }
+
+        assert_eq!(produced, total_frames * channels);
+        assert_eq!(chunked, single);
+        assert_eq!(scratch.len(), scratch_frames * channels);
+        assert_eq!(
+            scratch.capacity(),
+            scratch_cap,
+            "chunk loop must not reallocate scratch"
+        );
+        assert_eq!(
+            scratch.as_ptr(),
+            scratch_ptr,
+            "chunk loop must not move scratch"
+        );
+    }
+
+    #[test]
+    fn chunked_input_matches_single_shot_for_oversized_buffer() {
+        let channels = 2usize;
+        let scratch_frames = 16_384usize;
+        let total_frames = scratch_frames + 123;
+        let mut scratch = vec![0.0f32; scratch_frames * channels];
+        let input: Vec<f32> = (0..total_frames * channels).map(|i| i as f32).collect();
+
+        let mut single = Vec::with_capacity(input.len());
+        single.extend(input.iter().copied());
+
+        let mut chunked = Vec::with_capacity(input.len());
+        let max_samples = chunk_max_frames(scratch.len(), channels) * channels;
+        let scratch_cap = scratch.capacity();
+        let scratch_ptr = scratch.as_ptr();
+        for data_chunk in input.chunks(max_samples) {
+            let buf = &mut scratch[..data_chunk.len()];
+            for (dst, src) in buf.iter_mut().zip(data_chunk.iter()) {
+                *dst = *src;
+            }
+            chunked.extend_from_slice(buf);
+        }
+
+        assert_eq!(chunked, single);
+        assert_eq!(scratch.len(), scratch_frames * channels);
+        assert_eq!(
+            scratch.capacity(),
+            scratch_cap,
+            "chunk loop must not reallocate scratch"
+        );
+        assert_eq!(
+            scratch.as_ptr(),
+            scratch_ptr,
+            "chunk loop must not move scratch"
+        );
     }
 }
