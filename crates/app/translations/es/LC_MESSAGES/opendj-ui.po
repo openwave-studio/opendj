@@ -13,6 +13,10 @@ msgstr ""
 "X-Language-Status: beta\n"
 
 #: crates/app/ui/accent.slint
+msgid "Skin's accent"
+msgstr "Acento del skin"
+
+#: crates/app/ui/accent.slint
 msgid "Pick a color"
 msgstr "Elige un color"
 

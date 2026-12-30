@@ -31,6 +31,10 @@ Tempo, Vinyl.
 
 The stages keep their names too: Inbox, In Prep, Play Ready.
 
+Kept as well, as Brazilian DJs and producers use them: Bitrate, Bypass,
+Clip, Gate, Insert, Limiter, Loudness, Offset, Overlay, Pack, Preset, Rig,
+Sculpt, Send, Timecode, Trim.
+
 Also kept: names of controllers, effects, plugins, file formats, stores and
 other apps, and openDJ's own product names (openDJ, openDJ Studio).
 
@@ -67,7 +71,7 @@ other apps, and openDJ's own product names (openDJ, openDJ Studio).
 | Lyrics | Letra | |
 | Mapping | Mapeamento | |
 | Missing files | Arquivos ausentes | |
-| Mix | Mixagem, mixar | |
+| Mix | Mixagem, mixar | "Mix" as the short noun ("mix master", "ponto de mix"). |
 | Output | Saída | |
 | Phone | Celular | |
 | Phrase | Frase | |
@@ -81,7 +85,7 @@ other apps, and openDJ's own product names (openDJ, openDJ Studio).
 | Search | Buscar | |
 | Settings | Ajustes | |
 | Shortcut | Atalho | |
-| Sign in, Sign out | Entrar, Sair | |
+| Sign in, Sign out | Entrar, Sair | "Login" for the noun. |
 | Source | Fonte | |
 | Speakers | Caixas de som | |
 | Stage | Etapa | |

@@ -9,6 +9,10 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 
 #: crates/app/ui/accent.slint
+msgid "Skin's accent"
+msgstr ""
+
+#: crates/app/ui/accent.slint
 msgid "Pick a color"
 msgstr ""
 
