@@ -2137,7 +2137,7 @@ msgstr "Dobro do tempo"
 
 #: crates/app/ui/grid_editor.slint
 msgid "Downbeat"
-msgstr "Primeiro tempo"
+msgstr "Compasso 1"
 
 #: crates/app/ui/grid_editor.slint
 msgid "Bar 1 at play line"
