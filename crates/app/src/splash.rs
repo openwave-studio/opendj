@@ -223,12 +223,21 @@ impl Splash {
 
     /// Closes the splash `delay` after the main window's event loop starts,
     /// so the main window has drawn by then, and not before it has been up
-    /// for [`MIN_SHOWN`]. Keep the timer returned until it has fired.
+    /// for [`MIN_SHOWN`]; a click on it closes it sooner. Keep the timer
+    /// returned until it has fired.
     pub fn close_after(self, delay: Duration) -> Timer {
         self.window.set_progress(1.0);
         self.window
             .set_status(opendj_i18n::tr_in!("state", "Ready").into());
         self.window.set_detail("".into());
+        // The main window is up from here, so a click closes the splash
+        // rather than leaving it over the window for the rest of MIN_SHOWN.
+        let weak = self.window.as_weak();
+        self.window.on_dismiss(move || {
+            if let Some(w) = weak.upgrade() {
+                let _ = w.hide();
+            }
+        });
         let delay = close_delay(self.opened.elapsed(), delay);
         let timer = Timer::default();
         let mut splash = Some(self);
