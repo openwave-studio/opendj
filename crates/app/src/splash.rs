@@ -29,6 +29,14 @@ pub const KEY: &str = "splash_screen";
 /// never draws (hidden, or on a screen that's off) can't hold startup up.
 const PAINT_WAIT: Duration = Duration::from_millis(150);
 
+/// The longest [`Splash::open`] waits for the splash's first frame. On
+/// macOS a new window gets no frame until the system has put it on screen,
+/// which takes a few turns of the event loop, and Slint keeps the window
+/// see-through until that frame: with only [`PAINT_WAIT`] per step the
+/// splash stayed unseen for most of startup and showed for a moment at
+/// its end (#1988). Elsewhere the first frame comes at once.
+const FIRST_PAINT_WAIT: Duration = Duration::from_millis(1500);
+
 /// The shortest time the splash stays up, so a quick start still shows it
 /// long enough to read rather than as a flash.
 const MIN_SHOWN: Duration = Duration::from_millis(7000);
@@ -41,11 +49,10 @@ fn close_delay(shown_for: Duration, delay: Duration) -> Duration {
 }
 
 /// How long the splash has been on screen at `now`: since its first frame
-/// was drawn, not since it was opened. The window is only made, and its
-/// graphics started, inside the first steps' short runs of the event
-/// loop, so its first frame can come well after [`Splash::open`]; counted
-/// from the open, the splash would close that much before [`MIN_SHOWN`].
-/// Not drawn yet is no time at all.
+/// was drawn, not since it was opened. Its first frame can come well
+/// after [`Splash::open`] (see [`FIRST_PAINT_WAIT`]); counted from the
+/// open, the splash would close that much before [`MIN_SHOWN`]. Not drawn
+/// yet is no time at all.
 fn shown_for(first_frame: Option<Instant>, now: Instant) -> Duration {
     first_frame.map_or(Duration::ZERO, |at| now.saturating_duration_since(at))
 }
@@ -209,13 +216,40 @@ impl Splash {
             .map_err(|e| eprintln!("splash screen: {e}"))
             .ok()?;
         center(&window);
-        Some(Splash {
+        let splash = Splash {
             window,
             waiting,
             timeout: Timer::default(),
             opened: Instant::now(),
             first_frame,
-        })
+        };
+        // On screen before startup goes on, so its steps can be read.
+        splash.wait_for_frame(FIRST_PAINT_WAIT);
+        if splash.first_frame.get().is_none() {
+            eprintln!(
+                "splash screen: no frame in {} ms",
+                FIRST_PAINT_WAIT.as_millis()
+            );
+        }
+        Some(splash)
+    }
+
+    /// Runs the event loop until the splash has drawn a frame, `longest`
+    /// at most.
+    fn wait_for_frame(&self, longest: Duration) {
+        self.window.window().request_redraw();
+        self.waiting.set(true);
+        let waiting = self.waiting.clone();
+        self.timeout.start(TimerMode::SingleShot, longest, move || {
+            if waiting.replace(false) {
+                let _ = slint::quit_event_loop();
+            }
+        });
+        if let Err(e) = slint::run_event_loop() {
+            eprintln!("splash screen: {e}");
+        }
+        self.waiting.set(false);
+        self.timeout.stop();
     }
 
     /// Shows the step openDJ is starting on, with `detail` (what it found,
@@ -225,20 +259,7 @@ impl Splash {
         self.window.set_status(status.into());
         self.window.set_detail(detail.into());
         self.window.set_progress(progress);
-        self.window.window().request_redraw();
-        self.waiting.set(true);
-        let waiting = self.waiting.clone();
-        self.timeout
-            .start(TimerMode::SingleShot, PAINT_WAIT, move || {
-                if waiting.replace(false) {
-                    let _ = slint::quit_event_loop();
-                }
-            });
-        if let Err(e) = slint::run_event_loop() {
-            eprintln!("splash screen: {e}");
-        }
-        self.waiting.set(false);
-        self.timeout.stop();
+        self.wait_for_frame(PAINT_WAIT);
     }
 
     /// Closes the splash `delay` after the main window's event loop starts,
