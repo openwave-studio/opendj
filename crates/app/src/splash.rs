@@ -296,7 +296,7 @@ mod tests {
             close_delay(Duration::from_millis(300), draw),
             MIN_SHOWN - Duration::from_millis(300)
         );
-        assert_eq!(close_delay(Duration::from_secs(5), draw), draw);
+        assert_eq!(close_delay(MIN_SHOWN + Duration::from_secs(1), draw), draw);
         assert_eq!(
             close_delay(MIN_SHOWN - Duration::from_millis(100), draw),
             draw
