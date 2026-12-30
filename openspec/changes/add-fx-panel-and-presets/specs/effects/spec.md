@@ -12,7 +12,7 @@ deck FX and in the Beat FX.
 
 #### Scenario: Reaching a hidden setting
 - **WHEN** the DJ opens the panel of a slot with Echo loaded
-- **THEN** Time, Feedback, Ping Pong and Send are shown with their values, and Low Cut, Hi Cut and Freeze as switches
+- **THEN** Time, Feedback and Ping Pong are shown with their values, Send as the D/W control, and Low Cut, Hi Cut and Freeze as switches
 
 #### Scenario: A switch left on
 - **WHEN** Freeze is on and the panel is closed
@@ -23,8 +23,8 @@ deck FX and in the Beat FX.
 - **THEN** every slot with Echo shows Feedback as its main control, also after a restart
 
 ### Requirement: Effect presets
-The DJ SHALL be able to save a loaded effect's settings (its parameters,
-switches, length and band) under a name and load them again in any slot,
+The DJ SHALL be able to save a loaded effect's settings (its parameters
+other than the one D/W drives, its switches, length and band) under a name and load them again in any slot,
 from the panel and from the effect list. A preset SHALL NOT change the
 slot's D/W, on/off state or routing. A slot whose settings equal a
 preset's SHALL show the preset's name after the effect's. Presets SHALL be
@@ -51,9 +51,23 @@ change SHALL reach the plugin on every deck the unit is sent to.
 
 ### Requirement: Slots remembered
 Each slot's effect, settings, switches and length SHALL be restored when
-openDJ starts again. A plugin effect SHALL be found again by its identity,
+openDJ starts again; the deck FX defaults apply only until a slot has been
+changed. A plugin effect SHALL be found again by its identity,
 and a slot whose plugin is gone SHALL start empty.
 
 #### Scenario: Restart
 - **WHEN** the DJ quits with Tape Echo at a changed Wow in deck 1's second slot and starts openDJ again
 - **THEN** that slot holds Tape Echo with the same Wow
+
+## MODIFIED Requirements
+
+### Requirement: Deck FX defaults
+Each deck's own unit (units 1 to 4) SHALL start with Reverb, Echo and Gate in its three slots the first time openDJ runs, and after that with what each slot last held.
+
+#### Scenario: Fresh start
+- **WHEN** openDJ starts for the first time
+- **THEN** each deck's FX show Reverb, Echo and Gate, all off
+
+#### Scenario: Later start
+- **WHEN** the DJ replaced Gate with Flanger in deck 1's unit and starts openDJ again
+- **THEN** that slot shows Flanger, off

@@ -27,9 +27,12 @@ on hover).
   one is open at a time.
 - Header: effect name, "Deck 1 · FX 2", preset pill, SAVE.
 - Knobs: one `ArcKnob` per `parameterK` with the name from
-  `parameter_names` and a value text. The setting D/W drives (`link` in
-  effects.rs) is shown as a knob too and moves with D/W: the panel shows
-  everything in one place, and there is still only one control behind it.
+  `parameter_names` and a value text. A setting D/W drives (`link`, and
+  `link_beat_fx` on the Beat FX, in effects.rs) is not a knob of its own:
+  the panel shows it as "D/W" with the setting's name under it, the same
+  control as on the cell. The engine says which settings are linked for
+  the slot (`linked_parameters`, a bit mask indicator per slot, Beat FX
+  aware), so the panel never guesses.
 - A beat-synced effect's length is shown as the same `BeatChooser`, not a
   knob.
 - Switches: chips with full names, from `num_button_parameters`.
@@ -42,30 +45,47 @@ on hover).
 
 Per effect kind (not per slot), saved in settings as
 `fx_main_control: { "Echo": 2 }`. Default is today's (`beats` when the
-effect has a length, else `EffectList.slider-params`). The cell draws a
+effect has a length, else `EffectList.slider-params`). Settings D/W
+drives are not offered. The cell draws a
 `ParamSlider` for a chosen setting. The engine is unchanged: the cell only
 picks which `parameterK` it draws.
 
 ## Presets
 
-- A preset: effect name, `parameter1..4` (0..1), switches, `beats`,
-  `band`. Not D/W, enabled, stem or routing: those are how it is being
-  played, not the sound. Loading a preset therefore never changes how loud
-  the effect is in the mix at that moment beyond what its settings do.
-- File: one JSON file per preset in `<config>/FX presets/<Effect>/<name>.json`
-  with a `"format": 1` field; bundled ones are compiled in and read-only
+- A preset: the effect's stable id (the `Kind` name, not the display name,
+  so a renamed effect keeps its presets), the parameters D/W does not
+  drive (0..1), switches, `band`, and `beats` for an effect with a length
+  (then its time parameter is left out: `beats` sets it). Not D/W,
+  enabled, stem or routing: those are how it is being played, not the
+  sound. A linked setting keeps following D/W, so loading a preset never
+  changes how much of the effect is in the mix.
+- Comparison ("is the slot on preset X") ignores the linked settings and,
+  for an effect with a length, compares `beats` only.
+- File: one JSON file per preset in `<config>/FX presets/<effect id>/<name>.json`
+  with a `"format": 1` field; a file with a newer format or an unknown
+  effect is listed nowhere and left untouched; bundled ones are compiled in and read-only
   (Save on one makes a copy). Names are unique per effect. The reader lives
-  in `app-core` (pure, tested) so the tablet can use it later.
-- The engine stays preset-free: the app sets the slot's controls. To avoid
-  a click, the app sets them in one tick; the effects already smooth their
-  parameters. Loading a preset on an effect of another kind loads that
-  effect first (`loaded_effect`), then the settings on the next tick, since
-  loading an effect resets its settings to defaults.
+  in `app-core` (pure, tested; it gains serde/serde_json, already in the
+  workspace) so the tablet can use it later. A test checks every bundled
+  preset against `MANIFESTS`.
+- The engine stays preset-free: the app sets the slot's controls,
+  parameters first, then `beats`. The effects already smooth their
+  parameters.
+- Loading an effect resets its settings on the audio thread when it first
+  sees the new kind, so settings written right after `loaded_effect` would
+  be lost. Each slot gets a `load_count` indicator the engine raises once
+  the reset is done; the app writes a preset's (or a remembered slot's)
+  settings only after it has seen the count move. Tested in `engine`
+  without audio.
 - "Is the slot on preset X" is worked out by comparing the slot's values
   with the preset's (to 1/1000), not stored, so moving a knob away and back
   shows the name again and nothing can go stale.
-- Two per-slot controls for controllers: `[..._EffectK],next_preset` and
-  `prev_preset` (push), handled in the app like other app-side controls.
+- Per-slot controls registered in `SlotControls` beside `next_effect`, so
+  mappings, OSC and MCP see them: `next_effect_preset`, `prev_effect_preset`
+  (push) and `loaded_effect_preset` (index, -1 for none), named after the
+  unit-level `next_chain_preset` / `prev_chain_preset` /
+  `loaded_chain_preset` stubs that issue #1671 will fill. The app acts on
+  them.
 
 ## Plugin effects
 
@@ -74,10 +94,16 @@ picks which `parameterK` it draws.
   reports every parameter (`info.params`) and page names for instruments.
 - The engine's slot controls stay at four (controllers and the tablet rely
   on them). The panel talks to the plugin host directly for the rest:
-  `PluginHost::effect_parameters(unit, slot)` (id, name, value text) and
-  `set_effect_parameter(unit, slot, id, value)`, sent to every copy of the
-  plugin (one per routed deck), off the audio thread as instrument
-  parameters are.
+  `PluginHost::effect_parameters(unit, slot)` (index, name, value text)
+  and `set_effect_parameter(unit, slot, index, value)`. Once attached, the
+  audio thread owns a copy's connection, so the setter goes through the
+  host-thread path the plugin client already has for parameters by index
+  (`plugin-host` client), to every copy of the plugin (one per routed
+  deck). `ParamFollow` keeps owning the first four (`parameter1..4`); the
+  panel's knobs for those four are the slot's controls.
+- A copy started later (a deck routed to the unit while the plugin is
+  loaded) takes its state from a sounding sibling copy, not from the kept
+  file, so all copies sound the same.
 - Choose knobs stores eight parameter ids per plugin key
   (`fx_plugin_knobs`), as instrument macros do; page 1 is those, later
   pages the plugin's own order.
@@ -88,16 +114,21 @@ picks which `parameterK` it draws.
 
 ## Slots remembered
 
-`fx_slots` in settings: per unit and slot the effect (by name or plugin
-key, not by number, so a changed plugin list does not load the wrong
-one), parameters, switches, beats, band. Saved a moment after the last
-change, restored before the audio starts. A plugin's state is already
-kept (`kept_sound`).
+`fx_slots` in settings: per unit and slot the effect (by stable id or
+plugin key, not by number, so a changed plugin list does not load the
+wrong one) and, for built-in effects, what a preset holds. For a plugin
+slot only the key: its sound comes back from the kept state
+(`kept_sound`, per plugin key), which already wins over the slot's knobs
+when a plugin starts. Saved a moment after the last change; restored
+through the same `load_count` hand-over as a preset, since the first
+audio block would otherwise reset the settings. The "Deck FX defaults"
+requirement becomes the first-run state.
 
 ## Steps
 
-Three PRs that each stand alone: the panel for built-in effects (1), then
-presets and remembered slots (2), then plugins (3).
+PRs that each stand alone: the engine's `linked_parameters` and
+`load_count` with tests (0), the panel for built-in effects (1), presets
+(2), remembered slots (3), then plugins (4).
 
 ## Risks
 
