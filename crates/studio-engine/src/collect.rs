@@ -543,7 +543,11 @@ mod tests {
 
     #[test]
     fn every_way_a_set_names_a_file_is_found() {
-        let set = full_set(&|name| PathBuf::from("/samples").join(name));
+        // One string with forward slashes, not `join`: on Windows `join` puts
+        // a backslash before the name, and the count of "/samples/" in the
+        // saved set below would find nothing.
+        let at = |name: &str| PathBuf::from(format!("/samples/{name}"));
+        let set = full_set(&at);
         let found = files(&set).unwrap();
         for name in [
             "slot.wav",
@@ -552,10 +556,7 @@ mod tests {
             "frozen-source.wav",
             "pad.wav",
         ] {
-            assert!(
-                found.contains(&PathBuf::from("/samples").join(name)),
-                "{name} missed"
-            );
+            assert!(found.contains(&at(name)), "{name} missed");
         }
         // The devices that name files (Simpler, the amp, the cabinet, …).
         assert!(found.len() > 5, "no device's file found: {found:?}");

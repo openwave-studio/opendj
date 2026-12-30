@@ -107,6 +107,15 @@
       "github": "asb2m10/dexed"
     },
     {
+      "name": "Bespoke Synth",
+      "category": "synths",
+      "summary": "Modular synth for patching live while the music plays.",
+      "licence": "GPL-3.0",
+      "platforms": "Mac, Windows, Linux",
+      "url": "https://www.bespokesynth.com",
+      "github": "BespokeSynth/BespokeSynth"
+    },
+    {
       "name": "Pure Data",
       "category": "code",
       "summary": "Visual patching for sound. Runs openDJ's Pd effects.",

@@ -197,7 +197,7 @@ mod cursor {
             GetCursorPos(&mut p) != 0 && ScreenToClient(handle.hwnd.get() as _, &mut p) != 0
         };
         let scale = window.scale_factor();
-        ok.then(|| (p.x as f64 / scale, p.y as f64 / scale))
+        ok.then_some((p.x as f64 / scale, p.y as f64 / scale))
     }
 }
 
