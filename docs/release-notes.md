@@ -26,6 +26,7 @@ openDJ 0.9.9 is another test release on the way to 1.0. The app speaks Spanish a
 - **4-Deck**: the strips are cleaned up, and there are two new layouts, 4-Deck Compact and 4-Deck Grid. The mouse reaches the High, Mid and Low knobs again.
 - **Controller Mode**: Settings › Decks › Auto reset on load › Controller Mode. With Follow, a loaded track takes the position of your controller's gain, EQ, filter and tempo instead of resetting on screen, so a knob never feels dead after a load. Reset keeps the old behaviour.
 - **Smart Cues button**: each deck's Smart Cues button acts on its own deck.
+- **PLAY brake and spin-up**: Settings › Decks can make PLAY slow a deck to a stop like a turntable (0.5, 1 or 2 s) and bring it up to speed on start. Off by default; CUE and hot cues still act at once.
 - **No click on stop**: pausing fades the sound out over a few milliseconds instead of cutting it.
 - **Faders**: click on a fader's track to jump to that level.
 - **Prep**: type a BPM, the metronome has its own group, loading always replaces the track, and beat jump sizes step up and down.
