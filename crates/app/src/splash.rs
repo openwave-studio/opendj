@@ -253,8 +253,13 @@ impl Splash {
         // The main window is up from here, so a click closes the splash
         // rather than leaving it over the window for the rest of MIN_SHOWN.
         let weak = self.window.as_weak();
+        let opened = self.opened;
         self.window.on_dismiss(move || {
             if let Some(w) = weak.upgrade() {
+                eprintln!(
+                    "splash screen: closed by a click {} ms after it opened",
+                    opened.elapsed().as_millis()
+                );
                 let _ = w.hide();
             }
         });
@@ -272,6 +277,10 @@ impl Splash {
         let mut splash = Some(self);
         timer.start(TimerMode::SingleShot, delay, move || {
             if let Some(s) = splash.take() {
+                eprintln!(
+                    "splash screen: closed {} ms after it opened",
+                    s.opened.elapsed().as_millis()
+                );
                 let _ = s.window.hide();
             }
         });
