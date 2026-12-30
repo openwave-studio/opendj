@@ -350,7 +350,11 @@ fn lite_ddj_flx4() {
 
 /// openDJ's own mappings Lite leaves out, and why. Any other mapping of
 /// openDJ's own must be on Lite's list, so a new one isn't forgotten.
-const LEFT_OUT: [(&str, &str); 16] = [
+const LEFT_OUT: [(&str, &str); 17] = [
+    (
+        "M-Audio Xponent.opendj-mapping",
+        "its MIDI messages were read from Mixxx's old Xponent mappings",
+    ),
     (
         "Akai APC Key 25 mk2.opendj-mapping",
         "plays the instrument deck, which Lite hides",

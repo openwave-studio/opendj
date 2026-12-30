@@ -2,7 +2,10 @@
 //! under it. A DJ's night runs past midnight, so a day starts at 6:00, and
 //! a set ends when nothing has played for an hour.
 
-use chrono::{Duration, Local, NaiveDate, TimeZone};
+use jiff::civil::Date;
+use jiff::fmt::strtime;
+use jiff::tz::TimeZone;
+use jiff::{Span, Timestamp};
 use opendj_i18n::tr_str;
 
 /// Plays before this time of day (seconds after midnight) count to the
@@ -22,21 +25,24 @@ pub fn now() -> i64 {
 
 /// The day a moment belongs to, on the DJ's clock: a set at 01:30 is part
 /// of the night before.
-pub fn day_of(at: i64) -> NaiveDate {
-    match Local.timestamp_opt(at - DAY_STARTS_AT, 0).single() {
-        Some(t) => t.date_naive(),
-        None => NaiveDate::default(),
+pub fn day_of(at: i64) -> Date {
+    match at
+        .checked_sub(DAY_STARTS_AT)
+        .and_then(|s| Timestamp::from_second(s).ok())
+    {
+        Some(ts) => TimeZone::system().to_datetime(ts).date(),
+        None => jiff::civil::date(1970, 1, 1),
     }
 }
 
 /// The day a list named only by its date is from ("2026-11-04", as
 /// VirtualDJ names its history files).
-pub fn day_named(name: &str) -> Option<NaiveDate> {
+pub fn day_named(name: &str) -> Option<Date> {
     let name = name.trim();
     if name.len() != 10 {
         return None;
     }
-    NaiveDate::parse_from_str(name, "%Y-%m-%d").ok()
+    strtime::parse("%Y-%m-%d", name).ok()?.to_date().ok()
 }
 
 /// Whether a play at `now` starts a new set after one at `last`: an hour
@@ -47,22 +53,21 @@ pub fn new_set(last: i64, now: i64) -> bool {
 
 /// A day row's name: "Today", "Yesterday", else "Wed 4 Nov", with the year
 /// when it isn't this year's.
-pub fn day_label(day: NaiveDate, today: NaiveDate) -> String {
-    use chrono::Datelike;
+pub fn day_label(day: Date, today: Date) -> String {
     if day == today {
         tr_str!("Today").into()
-    } else if Some(day) == today.checked_sub_signed(Duration::days(1)) {
+    } else if today.checked_sub(Span::new().days(1)).ok() == Some(day) {
         tr_str!("Yesterday").into()
     } else if day.year() == today.year() {
-        day.format("%a %-d %b").to_string()
+        day.strftime("%a %-d %b").to_string()
     } else {
-        day.format("%a %-d %b %Y").to_string()
+        day.strftime("%a %-d %b %Y").to_string()
     }
 }
 
 /// A day in full, over its tracks: "Wed 4 Nov 2026".
-pub fn day_title(day: NaiveDate) -> String {
-    day.format("%a %-d %b %Y").to_string()
+pub fn day_title(day: Date) -> String {
+    day.strftime("%a %-d %b %Y").to_string()
 }
 
 /// A history session, as the tree gets it from the library.
@@ -89,7 +94,7 @@ pub struct Set {
 /// A day with its sets, oldest first.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Day {
-    pub date: NaiveDate,
+    pub date: Date,
     pub sets: Vec<Set>,
 }
 
@@ -103,7 +108,7 @@ impl Day {
 /// they were played. A list named by its date alone (a whole day brought
 /// in from VirtualDJ) goes under that day, after the day's own sets.
 pub fn by_day(sessions: &[Session]) -> Vec<Day> {
-    let mut keyed: Vec<(NaiveDate, i64, i64, Set)> = sessions
+    let mut keyed: Vec<(Date, i64, i64, Set)> = sessions
         .iter()
         .map(|s| {
             let named = day_named(s.name);
@@ -144,16 +149,21 @@ pub fn by_day(sessions: &[Session]) -> Vec<Day> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use chrono::NaiveDateTime;
 
     /// Unix seconds at a time on the local clock.
     fn at(text: &str) -> i64 {
-        let t = NaiveDateTime::parse_from_str(text, "%Y-%m-%d %H:%M").unwrap();
-        Local.from_local_datetime(&t).single().unwrap().timestamp()
+        let t = strtime::parse("%Y-%m-%d %H:%M", text)
+            .unwrap()
+            .to_datetime()
+            .unwrap();
+        t.to_zoned_datetime(TimeZone::system())
+            .unwrap()
+            .timestamp()
+            .as_second()
     }
 
-    fn date(text: &str) -> NaiveDate {
-        NaiveDate::parse_from_str(text, "%Y-%m-%d").unwrap()
+    fn date(text: &str) -> Date {
+        day_named(text).unwrap()
     }
 
     #[test]
@@ -224,7 +234,7 @@ mod tests {
             ),
             s(6, "Thu  5 Nov 2026, 12:55", at("2026-11-05 12:55"), None, 1),
         ]);
-        let ids: Vec<(NaiveDate, Vec<i64>)> = days
+        let ids: Vec<(Date, Vec<i64>)> = days
             .iter()
             .map(|d| (d.date, d.sets.iter().map(|s| s.id).collect()))
             .collect();

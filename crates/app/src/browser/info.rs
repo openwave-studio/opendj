@@ -157,9 +157,11 @@ fn size_text(bytes: u64) -> String {
 
 /// A Unix time as a local date, "19 Oct 2026".
 fn date_text(at: i64) -> String {
-    use chrono::TimeZone;
-    match chrono::Local.timestamp_opt(at, 0).single() {
-        Some(t) if at > 0 => t.format("%-d %b %Y").to_string(),
+    match jiff::Timestamp::from_second(at) {
+        Ok(ts) if at > 0 => jiff::tz::TimeZone::system()
+            .to_datetime(ts)
+            .strftime("%-d %b %Y")
+            .to_string(),
         _ => String::new(),
     }
 }

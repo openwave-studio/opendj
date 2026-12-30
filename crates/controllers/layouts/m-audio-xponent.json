@@ -1,0 +1,1377 @@
+{
+ "file": "M-Audio Xponent.opendj-mapping",
+ "width": 1600,
+ "height": 760,
+ "panels": [
+  [
+   0,
+   0,
+   1600,
+   760,
+   20
+  ],
+  [
+   600,
+   0,
+   400,
+   760,
+   0
+  ]
+ ],
+ "controls": [
+  {
+   "id": "l-sync",
+   "label": "SYNC",
+   "kind": "button",
+   "round": false,
+   "x": 30,
+   "y": 200,
+   "w": 60,
+   "h": 32,
+   "midi": [
+    "90 02"
+   ]
+  },
+  {
+   "id": "l-tempo",
+   "label": "PITCH",
+   "kind": "fader",
+   "round": false,
+   "x": 30,
+   "y": 250,
+   "w": 60,
+   "h": 300,
+   "midi": [
+    "E0 00"
+   ]
+  },
+  {
+   "id": "l-bend-down",
+   "label": "PITCH BEND −",
+   "kind": "button",
+   "round": false,
+   "x": 28,
+   "y": 575,
+   "w": 30,
+   "h": 30,
+   "midi": [
+    "90 10"
+   ]
+  },
+  {
+   "id": "l-bend-up",
+   "label": "PITCH BEND +",
+   "kind": "button",
+   "round": false,
+   "x": 62,
+   "y": 575,
+   "w": 30,
+   "h": 30,
+   "midi": [
+    "90 11"
+   ]
+  },
+  {
+   "id": "l-fx-knob1",
+   "label": "DECK KNOB 1",
+   "kind": "knob",
+   "round": true,
+   "x": 130,
+   "y": 36,
+   "w": 56,
+   "h": 56,
+   "midi": [
+    "B0 0C"
+   ]
+  },
+  {
+   "id": "l-fx-button1",
+   "label": "DECK BUTTON 1",
+   "kind": "button",
+   "round": false,
+   "x": 130,
+   "y": 100,
+   "w": 56,
+   "h": 24,
+   "midi": [
+    "90 0C"
+   ]
+  },
+  {
+   "id": "l-fx-knob2",
+   "label": "DECK KNOB 2",
+   "kind": "knob",
+   "round": true,
+   "x": 230,
+   "y": 36,
+   "w": 56,
+   "h": 56,
+   "midi": [
+    "B0 0D"
+   ]
+  },
+  {
+   "id": "l-fx-button2",
+   "label": "DECK BUTTON 2",
+   "kind": "button",
+   "round": false,
+   "x": 230,
+   "y": 100,
+   "w": 56,
+   "h": 24,
+   "midi": [
+    "90 0D"
+   ]
+  },
+  {
+   "id": "l-fx-knob3",
+   "label": "DECK KNOB 3",
+   "kind": "knob",
+   "round": true,
+   "x": 330,
+   "y": 36,
+   "w": 56,
+   "h": 56,
+   "midi": [
+    "B0 0E"
+   ]
+  },
+  {
+   "id": "l-fx-button3",
+   "label": "DECK BUTTON 3",
+   "kind": "button",
+   "round": false,
+   "x": 330,
+   "y": 100,
+   "w": 56,
+   "h": 24,
+   "midi": [
+    "90 0E"
+   ]
+  },
+  {
+   "id": "l-fx-knob4",
+   "label": "DECK KNOB 4",
+   "kind": "knob",
+   "round": true,
+   "x": 430,
+   "y": 36,
+   "w": 56,
+   "h": 56,
+   "midi": [
+    "B0 0F"
+   ]
+  },
+  {
+   "id": "l-fx-button4",
+   "label": "DECK BUTTON 4",
+   "kind": "button",
+   "round": false,
+   "x": 430,
+   "y": 100,
+   "w": 56,
+   "h": 24,
+   "midi": [
+    "90 0F"
+   ]
+  },
+  {
+   "id": "l-x",
+   "label": "X",
+   "kind": "button",
+   "round": false,
+   "x": 120,
+   "y": 180,
+   "w": 52,
+   "h": 52,
+   "midi": [
+    "90 12"
+   ]
+  },
+  {
+   "id": "l-minus",
+   "label": "−",
+   "kind": "button",
+   "round": false,
+   "x": 120,
+   "y": 244,
+   "w": 52,
+   "h": 52,
+   "midi": [
+    "90 13"
+   ]
+  },
+  {
+   "id": "l-vinyl",
+   "label": "TOUCH",
+   "kind": "button",
+   "round": true,
+   "x": 500,
+   "y": 180,
+   "w": 44,
+   "h": 44,
+   "midi": [
+    "90 15"
+   ]
+  },
+  {
+   "id": "l-pfl",
+   "label": "PFL",
+   "kind": "button",
+   "round": true,
+   "x": 500,
+   "y": 244,
+   "w": 44,
+   "h": 44,
+   "midi": [
+    "90 14"
+   ]
+  },
+  {
+   "id": "l-jog",
+   "label": "SCRATCH WHEEL",
+   "kind": "jog",
+   "round": true,
+   "x": 190,
+   "y": 180,
+   "w": 300,
+   "h": 300,
+   "midi": [
+    "Turn|B0 16",
+    "Touch|90 16"
+   ]
+  },
+  {
+   "id": "l-pad1",
+   "label": "QUICKCUE 1",
+   "kind": "button",
+   "round": false,
+   "x": 130,
+   "y": 500,
+   "w": 70,
+   "h": 32,
+   "midi": [
+    "90 17"
+   ]
+  },
+  {
+   "id": "l-pad2",
+   "label": "QUICKCUE 2",
+   "kind": "button",
+   "round": false,
+   "x": 212,
+   "y": 500,
+   "w": 70,
+   "h": 32,
+   "midi": [
+    "90 18"
+   ]
+  },
+  {
+   "id": "l-pad3",
+   "label": "QUICKCUE 3",
+   "kind": "button",
+   "round": false,
+   "x": 294,
+   "y": 500,
+   "w": 70,
+   "h": 32,
+   "midi": [
+    "90 19"
+   ]
+  },
+  {
+   "id": "l-pad4",
+   "label": "QUICKCUE 4",
+   "kind": "button",
+   "round": false,
+   "x": 376,
+   "y": 500,
+   "w": 70,
+   "h": 32,
+   "midi": [
+    "90 1A"
+   ]
+  },
+  {
+   "id": "l-pad5",
+   "label": "QUICKCUE 5",
+   "kind": "button",
+   "round": false,
+   "x": 458,
+   "y": 500,
+   "w": 70,
+   "h": 32,
+   "midi": [
+    "90 1B"
+   ]
+  },
+  {
+   "id": "l-offset-back",
+   "label": "◀",
+   "kind": "button",
+   "round": false,
+   "x": 130,
+   "y": 545,
+   "w": 70,
+   "h": 32,
+   "midi": [
+    "90 1C"
+   ]
+  },
+  {
+   "id": "l-offset-forward",
+   "label": "▶",
+   "kind": "button",
+   "round": false,
+   "x": 212,
+   "y": 545,
+   "w": 70,
+   "h": 32,
+   "midi": [
+    "90 1D"
+   ]
+  },
+  {
+   "id": "l-keylock",
+   "label": "LOCK",
+   "kind": "button",
+   "round": false,
+   "x": 294,
+   "y": 545,
+   "w": 70,
+   "h": 32,
+   "midi": [
+    "90 1E"
+   ]
+  },
+  {
+   "id": "l-key-up",
+   "label": "+",
+   "kind": "button",
+   "round": false,
+   "x": 376,
+   "y": 545,
+   "w": 70,
+   "h": 32,
+   "midi": [
+    "90 1F"
+   ]
+  },
+  {
+   "id": "l-key-down",
+   "label": "−",
+   "kind": "button",
+   "round": false,
+   "x": 458,
+   "y": 545,
+   "w": 70,
+   "h": 32,
+   "midi": [
+    "90 20"
+   ]
+  },
+  {
+   "id": "l-loop1",
+   "label": "LOOP 1",
+   "kind": "button",
+   "round": false,
+   "x": 130,
+   "y": 600,
+   "w": 46,
+   "h": 30,
+   "midi": [
+    "90 25"
+   ]
+  },
+  {
+   "id": "l-loop2",
+   "label": "LOOP 2",
+   "kind": "button",
+   "round": false,
+   "x": 182,
+   "y": 600,
+   "w": 46,
+   "h": 30,
+   "midi": [
+    "90 26"
+   ]
+  },
+  {
+   "id": "l-loop4",
+   "label": "LOOP 4",
+   "kind": "button",
+   "round": false,
+   "x": 234,
+   "y": 600,
+   "w": 46,
+   "h": 30,
+   "midi": [
+    "90 27"
+   ]
+  },
+  {
+   "id": "l-loop8",
+   "label": "LOOP 8",
+   "kind": "button",
+   "round": false,
+   "x": 286,
+   "y": 600,
+   "w": 46,
+   "h": 30,
+   "midi": [
+    "90 28"
+   ]
+  },
+  {
+   "id": "l-loop-in",
+   "label": "LOOP IN",
+   "kind": "button",
+   "round": false,
+   "x": 350,
+   "y": 600,
+   "w": 56,
+   "h": 30,
+   "midi": [
+    "90 29"
+   ]
+  },
+  {
+   "id": "l-loop-auto",
+   "label": "LOOP",
+   "kind": "button",
+   "round": false,
+   "x": 412,
+   "y": 600,
+   "w": 56,
+   "h": 30,
+   "midi": [
+    "90 2A"
+   ]
+  },
+  {
+   "id": "l-loop-out",
+   "label": "LOOP OUT",
+   "kind": "button",
+   "round": false,
+   "x": 474,
+   "y": 600,
+   "w": 56,
+   "h": 30,
+   "midi": [
+    "90 2B"
+   ]
+  },
+  {
+   "id": "l-shift",
+   "label": "SHIFT",
+   "kind": "button",
+   "round": false,
+   "x": 130,
+   "y": 660,
+   "w": 60,
+   "h": 40,
+   "midi": [
+    "90 2C"
+   ]
+  },
+  {
+   "id": "l-seek-back",
+   "label": "SEEK ◀◀",
+   "kind": "button",
+   "round": false,
+   "x": 210,
+   "y": 660,
+   "w": 56,
+   "h": 40,
+   "midi": [
+    "90 21"
+   ]
+  },
+  {
+   "id": "l-seek-forward",
+   "label": "SEEK ▶▶",
+   "kind": "button",
+   "round": false,
+   "x": 272,
+   "y": 660,
+   "w": 56,
+   "h": 40,
+   "midi": [
+    "90 22"
+   ]
+  },
+  {
+   "id": "l-cue",
+   "label": "CUE",
+   "kind": "button",
+   "round": false,
+   "x": 350,
+   "y": 655,
+   "w": 90,
+   "h": 50,
+   "midi": [
+    "90 23"
+   ]
+  },
+  {
+   "id": "l-play",
+   "label": "PLAY/PAUSE",
+   "kind": "button",
+   "round": false,
+   "x": 450,
+   "y": 655,
+   "w": 90,
+   "h": 50,
+   "midi": [
+    "90 24"
+   ]
+  },
+  {
+   "id": "l-gain",
+   "label": "GAIN",
+   "kind": "knob",
+   "round": true,
+   "x": 612,
+   "y": 50,
+   "w": 52,
+   "h": 52,
+   "midi": [
+    "B0 0B"
+   ]
+  },
+  {
+   "id": "l-gain-button",
+   "label": "G",
+   "kind": "button",
+   "round": false,
+   "x": 670,
+   "y": 62,
+   "w": 34,
+   "h": 28,
+   "midi": [
+    "90 0B"
+   ]
+  },
+  {
+   "id": "l-hi",
+   "label": "HIGH",
+   "kind": "knob",
+   "round": true,
+   "x": 612,
+   "y": 135,
+   "w": 52,
+   "h": 52,
+   "midi": [
+    "B0 0A"
+   ]
+  },
+  {
+   "id": "l-hi-button",
+   "label": "H",
+   "kind": "button",
+   "round": false,
+   "x": 670,
+   "y": 147,
+   "w": 34,
+   "h": 28,
+   "midi": [
+    "90 0A"
+   ]
+  },
+  {
+   "id": "l-mid",
+   "label": "MID",
+   "kind": "knob",
+   "round": true,
+   "x": 612,
+   "y": 220,
+   "w": 52,
+   "h": 52,
+   "midi": [
+    "B0 09"
+   ]
+  },
+  {
+   "id": "l-mid-button",
+   "label": "M",
+   "kind": "button",
+   "round": false,
+   "x": 670,
+   "y": 232,
+   "w": 34,
+   "h": 28,
+   "midi": [
+    "90 09"
+   ]
+  },
+  {
+   "id": "l-low",
+   "label": "LOW",
+   "kind": "knob",
+   "round": true,
+   "x": 612,
+   "y": 305,
+   "w": 52,
+   "h": 52,
+   "midi": [
+    "B0 08"
+   ]
+  },
+  {
+   "id": "l-low-button",
+   "label": "L",
+   "kind": "button",
+   "round": false,
+   "x": 670,
+   "y": 317,
+   "w": 34,
+   "h": 28,
+   "midi": [
+    "90 08"
+   ]
+  },
+  {
+   "id": "l-volume",
+   "label": "VOLUME",
+   "kind": "fader",
+   "round": false,
+   "x": 625,
+   "y": 420,
+   "w": 70,
+   "h": 230,
+   "midi": [
+    "B0 07"
+   ]
+  },
+  {
+   "id": "l-punch",
+   "label": "TRANSFORM",
+   "kind": "button",
+   "round": false,
+   "x": 625,
+   "y": 672,
+   "w": 70,
+   "h": 30,
+   "midi": [
+    "90 07"
+   ]
+  },
+  {
+   "id": "r-sync",
+   "label": "SYNC",
+   "kind": "button",
+   "round": false,
+   "x": 1510,
+   "y": 200,
+   "w": 60,
+   "h": 32,
+   "midi": [
+    "91 02"
+   ]
+  },
+  {
+   "id": "r-tempo",
+   "label": "PITCH",
+   "kind": "fader",
+   "round": false,
+   "x": 1510,
+   "y": 250,
+   "w": 60,
+   "h": 300,
+   "midi": [
+    "E1 00"
+   ]
+  },
+  {
+   "id": "r-bend-down",
+   "label": "PITCH BEND −",
+   "kind": "button",
+   "round": false,
+   "x": 1508,
+   "y": 575,
+   "w": 30,
+   "h": 30,
+   "midi": [
+    "91 10"
+   ]
+  },
+  {
+   "id": "r-bend-up",
+   "label": "PITCH BEND +",
+   "kind": "button",
+   "round": false,
+   "x": 1542,
+   "y": 575,
+   "w": 30,
+   "h": 30,
+   "midi": [
+    "91 11"
+   ]
+  },
+  {
+   "id": "r-fx-knob1",
+   "label": "DECK KNOB 1",
+   "kind": "knob",
+   "round": true,
+   "x": 1060,
+   "y": 36,
+   "w": 56,
+   "h": 56,
+   "midi": [
+    "B1 0C"
+   ]
+  },
+  {
+   "id": "r-fx-button1",
+   "label": "DECK BUTTON 1",
+   "kind": "button",
+   "round": false,
+   "x": 1060,
+   "y": 100,
+   "w": 56,
+   "h": 24,
+   "midi": [
+    "91 0C"
+   ]
+  },
+  {
+   "id": "r-fx-knob2",
+   "label": "DECK KNOB 2",
+   "kind": "knob",
+   "round": true,
+   "x": 1160,
+   "y": 36,
+   "w": 56,
+   "h": 56,
+   "midi": [
+    "B1 0D"
+   ]
+  },
+  {
+   "id": "r-fx-button2",
+   "label": "DECK BUTTON 2",
+   "kind": "button",
+   "round": false,
+   "x": 1160,
+   "y": 100,
+   "w": 56,
+   "h": 24,
+   "midi": [
+    "91 0D"
+   ]
+  },
+  {
+   "id": "r-fx-knob3",
+   "label": "DECK KNOB 3",
+   "kind": "knob",
+   "round": true,
+   "x": 1260,
+   "y": 36,
+   "w": 56,
+   "h": 56,
+   "midi": [
+    "B1 0E"
+   ]
+  },
+  {
+   "id": "r-fx-button3",
+   "label": "DECK BUTTON 3",
+   "kind": "button",
+   "round": false,
+   "x": 1260,
+   "y": 100,
+   "w": 56,
+   "h": 24,
+   "midi": [
+    "91 0E"
+   ]
+  },
+  {
+   "id": "r-fx-knob4",
+   "label": "DECK KNOB 4",
+   "kind": "knob",
+   "round": true,
+   "x": 1360,
+   "y": 36,
+   "w": 56,
+   "h": 56,
+   "midi": [
+    "B1 0F"
+   ]
+  },
+  {
+   "id": "r-fx-button4",
+   "label": "DECK BUTTON 4",
+   "kind": "button",
+   "round": false,
+   "x": 1360,
+   "y": 100,
+   "w": 56,
+   "h": 24,
+   "midi": [
+    "91 0F"
+   ]
+  },
+  {
+   "id": "r-x",
+   "label": "X",
+   "kind": "button",
+   "round": false,
+   "x": 1428,
+   "y": 180,
+   "w": 52,
+   "h": 52,
+   "midi": [
+    "91 12"
+   ]
+  },
+  {
+   "id": "r-minus",
+   "label": "−",
+   "kind": "button",
+   "round": false,
+   "x": 1428,
+   "y": 244,
+   "w": 52,
+   "h": 52,
+   "midi": [
+    "91 13"
+   ]
+  },
+  {
+   "id": "r-vinyl",
+   "label": "TOUCH",
+   "kind": "button",
+   "round": true,
+   "x": 1056,
+   "y": 180,
+   "w": 44,
+   "h": 44,
+   "midi": [
+    "91 15"
+   ]
+  },
+  {
+   "id": "r-pfl",
+   "label": "PFL",
+   "kind": "button",
+   "round": true,
+   "x": 1056,
+   "y": 244,
+   "w": 44,
+   "h": 44,
+   "midi": [
+    "91 14"
+   ]
+  },
+  {
+   "id": "r-jog",
+   "label": "SCRATCH WHEEL",
+   "kind": "jog",
+   "round": true,
+   "x": 1110,
+   "y": 180,
+   "w": 300,
+   "h": 300,
+   "midi": [
+    "Turn|B1 16",
+    "Touch|91 16"
+   ]
+  },
+  {
+   "id": "r-pad1",
+   "label": "QUICKCUE 1",
+   "kind": "button",
+   "round": false,
+   "x": 1060,
+   "y": 500,
+   "w": 70,
+   "h": 32,
+   "midi": [
+    "91 17"
+   ]
+  },
+  {
+   "id": "r-pad2",
+   "label": "QUICKCUE 2",
+   "kind": "button",
+   "round": false,
+   "x": 1142,
+   "y": 500,
+   "w": 70,
+   "h": 32,
+   "midi": [
+    "91 18"
+   ]
+  },
+  {
+   "id": "r-pad3",
+   "label": "QUICKCUE 3",
+   "kind": "button",
+   "round": false,
+   "x": 1224,
+   "y": 500,
+   "w": 70,
+   "h": 32,
+   "midi": [
+    "91 19"
+   ]
+  },
+  {
+   "id": "r-pad4",
+   "label": "QUICKCUE 4",
+   "kind": "button",
+   "round": false,
+   "x": 1306,
+   "y": 500,
+   "w": 70,
+   "h": 32,
+   "midi": [
+    "91 1A"
+   ]
+  },
+  {
+   "id": "r-pad5",
+   "label": "QUICKCUE 5",
+   "kind": "button",
+   "round": false,
+   "x": 1388,
+   "y": 500,
+   "w": 70,
+   "h": 32,
+   "midi": [
+    "91 1B"
+   ]
+  },
+  {
+   "id": "r-offset-back",
+   "label": "◀",
+   "kind": "button",
+   "round": false,
+   "x": 1060,
+   "y": 545,
+   "w": 70,
+   "h": 32,
+   "midi": [
+    "91 1C"
+   ]
+  },
+  {
+   "id": "r-offset-forward",
+   "label": "▶",
+   "kind": "button",
+   "round": false,
+   "x": 1142,
+   "y": 545,
+   "w": 70,
+   "h": 32,
+   "midi": [
+    "91 1D"
+   ]
+  },
+  {
+   "id": "r-keylock",
+   "label": "LOCK",
+   "kind": "button",
+   "round": false,
+   "x": 1224,
+   "y": 545,
+   "w": 70,
+   "h": 32,
+   "midi": [
+    "91 1E"
+   ]
+  },
+  {
+   "id": "r-key-up",
+   "label": "+",
+   "kind": "button",
+   "round": false,
+   "x": 1306,
+   "y": 545,
+   "w": 70,
+   "h": 32,
+   "midi": [
+    "91 1F"
+   ]
+  },
+  {
+   "id": "r-key-down",
+   "label": "−",
+   "kind": "button",
+   "round": false,
+   "x": 1388,
+   "y": 545,
+   "w": 70,
+   "h": 32,
+   "midi": [
+    "91 20"
+   ]
+  },
+  {
+   "id": "r-loop1",
+   "label": "LOOP 1",
+   "kind": "button",
+   "round": false,
+   "x": 1060,
+   "y": 600,
+   "w": 46,
+   "h": 30,
+   "midi": [
+    "91 25"
+   ]
+  },
+  {
+   "id": "r-loop2",
+   "label": "LOOP 2",
+   "kind": "button",
+   "round": false,
+   "x": 1112,
+   "y": 600,
+   "w": 46,
+   "h": 30,
+   "midi": [
+    "91 26"
+   ]
+  },
+  {
+   "id": "r-loop4",
+   "label": "LOOP 4",
+   "kind": "button",
+   "round": false,
+   "x": 1164,
+   "y": 600,
+   "w": 46,
+   "h": 30,
+   "midi": [
+    "91 27"
+   ]
+  },
+  {
+   "id": "r-loop8",
+   "label": "LOOP 8",
+   "kind": "button",
+   "round": false,
+   "x": 1216,
+   "y": 600,
+   "w": 46,
+   "h": 30,
+   "midi": [
+    "91 28"
+   ]
+  },
+  {
+   "id": "r-loop-in",
+   "label": "LOOP IN",
+   "kind": "button",
+   "round": false,
+   "x": 1280,
+   "y": 600,
+   "w": 56,
+   "h": 30,
+   "midi": [
+    "91 29"
+   ]
+  },
+  {
+   "id": "r-loop-auto",
+   "label": "LOOP",
+   "kind": "button",
+   "round": false,
+   "x": 1342,
+   "y": 600,
+   "w": 56,
+   "h": 30,
+   "midi": [
+    "91 2A"
+   ]
+  },
+  {
+   "id": "r-loop-out",
+   "label": "LOOP OUT",
+   "kind": "button",
+   "round": false,
+   "x": 1404,
+   "y": 600,
+   "w": 56,
+   "h": 30,
+   "midi": [
+    "91 2B"
+   ]
+  },
+  {
+   "id": "r-shift",
+   "label": "SHIFT",
+   "kind": "button",
+   "round": false,
+   "x": 1060,
+   "y": 660,
+   "w": 60,
+   "h": 40,
+   "midi": [
+    "91 2C"
+   ]
+  },
+  {
+   "id": "r-seek-back",
+   "label": "SEEK ◀◀",
+   "kind": "button",
+   "round": false,
+   "x": 1140,
+   "y": 660,
+   "w": 56,
+   "h": 40,
+   "midi": [
+    "91 21"
+   ]
+  },
+  {
+   "id": "r-seek-forward",
+   "label": "SEEK ▶▶",
+   "kind": "button",
+   "round": false,
+   "x": 1202,
+   "y": 660,
+   "w": 56,
+   "h": 40,
+   "midi": [
+    "91 22"
+   ]
+  },
+  {
+   "id": "r-cue",
+   "label": "CUE",
+   "kind": "button",
+   "round": false,
+   "x": 1280,
+   "y": 655,
+   "w": 90,
+   "h": 50,
+   "midi": [
+    "91 23"
+   ]
+  },
+  {
+   "id": "r-play",
+   "label": "PLAY/PAUSE",
+   "kind": "button",
+   "round": false,
+   "x": 1380,
+   "y": 655,
+   "w": 90,
+   "h": 50,
+   "midi": [
+    "91 24"
+   ]
+  },
+  {
+   "id": "r-gain",
+   "label": "GAIN",
+   "kind": "knob",
+   "round": true,
+   "x": 936,
+   "y": 50,
+   "w": 52,
+   "h": 52,
+   "midi": [
+    "B1 0B"
+   ]
+  },
+  {
+   "id": "r-gain-button",
+   "label": "G",
+   "kind": "button",
+   "round": false,
+   "x": 896,
+   "y": 62,
+   "w": 34,
+   "h": 28,
+   "midi": [
+    "91 0B"
+   ]
+  },
+  {
+   "id": "r-hi",
+   "label": "HIGH",
+   "kind": "knob",
+   "round": true,
+   "x": 936,
+   "y": 135,
+   "w": 52,
+   "h": 52,
+   "midi": [
+    "B1 0A"
+   ]
+  },
+  {
+   "id": "r-hi-button",
+   "label": "H",
+   "kind": "button",
+   "round": false,
+   "x": 896,
+   "y": 147,
+   "w": 34,
+   "h": 28,
+   "midi": [
+    "91 0A"
+   ]
+  },
+  {
+   "id": "r-mid",
+   "label": "MID",
+   "kind": "knob",
+   "round": true,
+   "x": 936,
+   "y": 220,
+   "w": 52,
+   "h": 52,
+   "midi": [
+    "B1 09"
+   ]
+  },
+  {
+   "id": "r-mid-button",
+   "label": "M",
+   "kind": "button",
+   "round": false,
+   "x": 896,
+   "y": 232,
+   "w": 34,
+   "h": 28,
+   "midi": [
+    "91 09"
+   ]
+  },
+  {
+   "id": "r-low",
+   "label": "LOW",
+   "kind": "knob",
+   "round": true,
+   "x": 936,
+   "y": 305,
+   "w": 52,
+   "h": 52,
+   "midi": [
+    "B1 08"
+   ]
+  },
+  {
+   "id": "r-low-button",
+   "label": "L",
+   "kind": "button",
+   "round": false,
+   "x": 896,
+   "y": 317,
+   "w": 34,
+   "h": 28,
+   "midi": [
+    "91 08"
+   ]
+  },
+  {
+   "id": "r-volume",
+   "label": "VOLUME",
+   "kind": "fader",
+   "round": false,
+   "x": 905,
+   "y": 420,
+   "w": 70,
+   "h": 230,
+   "midi": [
+    "B1 07"
+   ]
+  },
+  {
+   "id": "r-punch",
+   "label": "TRANSFORM",
+   "kind": "button",
+   "round": false,
+   "x": 905,
+   "y": 672,
+   "w": 70,
+   "h": 30,
+   "midi": [
+    "91 07"
+   ]
+  },
+  {
+   "id": "touchpad-x",
+   "label": "TRACKPAD X",
+   "kind": "fader",
+   "round": false,
+   "x": 745,
+   "y": 130,
+   "w": 110,
+   "h": 40,
+   "midi": [
+    "B2 09"
+   ]
+  },
+  {
+   "id": "touchpad-y",
+   "label": "TRACKPAD Y",
+   "kind": "fader",
+   "round": false,
+   "x": 745,
+   "y": 172,
+   "w": 110,
+   "h": 40,
+   "midi": [
+    "B2 08"
+   ]
+  },
+  {
+   "id": "touchpad-left",
+   "label": "LEFT MOUSE BUTTON",
+   "kind": "button",
+   "round": false,
+   "x": 745,
+   "y": 218,
+   "w": 52,
+   "h": 24,
+   "midi": [
+    "92 00"
+   ]
+  },
+  {
+   "id": "touchpad-right",
+   "label": "RIGHT MOUSE BUTTON",
+   "kind": "button",
+   "round": false,
+   "x": 803,
+   "y": 218,
+   "w": 52,
+   "h": 24,
+   "midi": [
+    "92 01"
+   ]
+  },
+  {
+   "id": "phones-mix",
+   "label": "CUE",
+   "kind": "knob",
+   "round": true,
+   "x": 774,
+   "y": 300,
+   "w": 52,
+   "h": 52,
+   "midi": [
+    "B2 0D"
+   ]
+  },
+  {
+   "id": "xfader",
+   "label": "CROSSFADER",
+   "kind": "fader",
+   "round": false,
+   "x": 700,
+   "y": 690,
+   "w": 200,
+   "h": 50,
+   "midi": [
+    "B2 07"
+   ]
+  }
+ ]
+}

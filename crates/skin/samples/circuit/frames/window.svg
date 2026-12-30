@@ -1,0 +1,1 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" data-slice="8"><path d="M7 0.75 H31.25 V25 L25 31.25 H0.75 V7 Z" fill="var(--background)" stroke="var(--line)" stroke-width="1.5"/><path d="M0.75 8 V7 L7 0.75 H8" fill="none" stroke="var(--accent)" stroke-width="1.5"/><path d="M31.25 24 V25 L25 31.25 H24" fill="none" stroke="var(--accent)" stroke-width="1.5"/></svg>

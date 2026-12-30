@@ -9,8 +9,8 @@
 /// frames are the panel's fill, drawn under its controls; the library and
 /// waveform frames are drawn over them as an edge, since rows and waves
 /// keep their own solid fill (leave the middle of those empty).
-pub const FRAMES: [&str; 7] = [
-    "deck", "mixer", "fx-slot", "card", "library", "top-bar", "waveform",
+pub const FRAMES: [&str; 8] = [
+    "deck", "mixer", "fx-slot", "card", "library", "top-bar", "waveform", "window",
 ];
 
 /// Frames drawn over their panel rather than under it.
@@ -121,6 +121,22 @@ pub fn slice_of(svg: &[u8]) -> Result<Option<[f32; 4]>, String> {
         return Err(format!("data-slice=\"{value}\" has a negative edge"));
     }
     Ok(Some(s))
+}
+
+/// The most room a window outline's edges take, in its units (logical
+/// pixels): the app draws thicker edges at this size.
+pub const WINDOW_EDGE_MAX: f32 = 16.0;
+
+/// A warning when a skin's window outline has edges thicker than openDJ
+/// draws them.
+pub(crate) fn window_warning(frames: &[Art]) -> Option<String> {
+    let w = frames.iter().find(|a| a.name == "window")?;
+    let most = w.slice.iter().copied().fold(0.0, f32::max);
+    (most > WINDOW_EDGE_MAX).then(|| {
+        format!(
+            "frames/window.svg:1: data-slice edges past {WINDOW_EDGE_MAX} are drawn at {WINDOW_EDGE_MAX}; keep the outline thin, the app gives up that much room on each side"
+        )
+    })
 }
 
 /// Reads `frames/` or `buttons/` (by `dir`) through `list` and `bytes`,
@@ -338,5 +354,19 @@ mod tests {
         assert_eq!(names, ["button-on", "button"]);
         // A lone state is flagged when the skin loads (pack.rs).
         assert!(warnings[0].starts_with("buttons/button-lit.svg: not a button face"));
+    }
+
+    #[test]
+    fn a_thick_window_outline_warns() {
+        let art = |slice: [f32; 4]| Art {
+            name: "window".into(),
+            bytes: Vec::new(),
+            size: (64.0, 64.0),
+            slice,
+        };
+        assert!(window_warning(&[art([8.0; 4])]).is_none());
+        assert!(window_warning(&[art([8.0, 8.0, 24.0, 8.0])])
+            .unwrap()
+            .contains("drawn at 16"));
     }
 }

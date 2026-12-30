@@ -115,6 +115,45 @@ impl Library {
         Ok(batch)
     }
 
+    /// Renames tracks' files without changing their stage, as one batch
+    /// that [`Library::undo_batch`] can take back. The moves apply at once
+    /// with [`Library::apply_batch`].
+    pub fn rename_files(&mut self, changes: &[(usize, PathBuf)]) -> Result<i64, Error> {
+        let tx = self.db.transaction()?;
+        let batch: i64 = tx.query_row(
+            "SELECT COALESCE(MAX(batch), 0) + 1 FROM file_moves",
+            [],
+            |r| r.get(0),
+        )?;
+        {
+            let mut find = tx.prepare("SELECT path, stage FROM tracks WHERE id = ?1")?;
+            let mut log = tx.prepare(
+                "INSERT INTO file_moves (batch, track_id, from_path, to_path, from_stage, to_stage, queued)
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
+            )?;
+            for (track, to) in changes {
+                let Some(row) = row_id(*track) else { continue };
+                let Some((path, stage)): Option<(String, String)> = find
+                    .query_row([row], |r| Ok((r.get(0)?, r.get(1)?)))
+                    .optional()?
+                else {
+                    continue;
+                };
+                log.execute(params![
+                    batch,
+                    row,
+                    path,
+                    path_text(to),
+                    stage,
+                    stage,
+                    now()
+                ])?;
+            }
+        }
+        tx.commit()?;
+        Ok(batch)
+    }
+
     /// The file moves waiting to be made, oldest first.
     pub fn pending_moves(&self) -> Result<Vec<FileMove>, Error> {
         self.moves("done IS NULL AND undone IS NULL AND from_path != to_path ORDER BY id")
@@ -484,6 +523,34 @@ mod tests {
         lib.undo_batch(batch).unwrap();
         assert!(a.exists() && b.exists());
         assert_eq!(stages(&lib)[0], ("inbox".to_string(), a.clone()));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn renaming_files_keeps_the_stage_and_can_be_undone() {
+        let dir = std::env::temp_dir().join(format!("opendj-rename-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let old = dir.join("01_old.mp3");
+        std::fs::write(&old, b"audio").unwrap();
+        let (mut lib, ids) = library_with(&[&old]);
+        lib.change_stage(
+            &[Change {
+                track: ids[0],
+                to: None,
+            }],
+            Stage::Triage,
+        )
+        .unwrap();
+        let to = dir.join("Artist - Title.mp3");
+        let batch = lib.rename_files(&[(ids[0], to.clone())]).unwrap();
+        let report = lib.apply_batch(batch).unwrap();
+        assert_eq!((report.moved, report.failed.len()), (1, 0));
+        assert!(to.exists() && !old.exists());
+        assert_eq!(stages(&lib), [("triage".to_string(), to.clone())]);
+        lib.undo_batch(batch).unwrap();
+        assert!(old.exists() && !to.exists());
+        assert_eq!(stages(&lib), [("triage".to_string(), old.clone())]);
         let _ = std::fs::remove_dir_all(&dir);
     }
 

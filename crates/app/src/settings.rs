@@ -1112,6 +1112,14 @@ pub fn cleanup_rules() -> opendj_library::cleanup::Rules {
     opendj_library::cleanup::Rules::from(flag)
 }
 
+/// Whether applying Clean up also renames files from their cleaned tags.
+/// Off by default, so filenames with an external ID or suffix keep them.
+pub const CLEANUP_RENAME_FILES: &str = "cleanup_rename_files";
+
+pub fn cleanup_rename_files() -> bool {
+    flag(CLEANUP_RENAME_FILES, false)
+}
+
 pub fn rename_to_triage() -> bool {
     flag(RENAME_TO_TRIAGE, true)
 }

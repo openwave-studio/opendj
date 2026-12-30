@@ -164,14 +164,9 @@ export component DeckStrip inherits Rectangle {
                 }
                 for place in 4: Rectangle {
                     horizontal-stretch: 1;
-                    SideKnob { width: parent.width; height: parent.height; deck: deck; place: [2, 1, 0, 3][place]; size: 36px; cfx-menu-left: false; }
-                    if place < 3: TouchArea {
-                        pointer-event(e) => {
-                            if e.button == PointerEventButton.right && e.kind == PointerEventKind.down {
-                                modes.show();
-                            }
-                        }
-                    }
+                    // The knob passes its right-click on: a TouchArea over it
+                    // would take the drag and hover too (#1924).
+                    SideKnob { width: parent.width; height: parent.height; deck: deck; place: [2, 1, 0, 3][place]; size: 36px; cfx-menu-left: false; band-right-clicked => { modes.show(); } }
                 }
             }
             modes := ModeList { x: 8px; y: 8px; }

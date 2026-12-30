@@ -30,4 +30,4 @@
 
 ## 6. Shaped window (later stage)
 
-- [ ] 6.1 See-through window with `frames/window.svg` on macOS, behind a setting
+- [x] 6.1 See-through window with `frames/window.svg` on macOS, behind a setting

@@ -423,12 +423,12 @@ impl Layout {
 /// asked for.
 pub fn cell(id: i32, t: &Track, camelot: bool) -> String {
     let i = &t.info;
-    let date = |at: i64| {
-        use chrono::TimeZone;
-        match chrono::Local.timestamp_opt(at, 0).single() {
-            Some(d) if at > 0 => d.format("%Y-%m-%d").to_string(),
-            _ => String::new(),
-        }
+    let date = |at: i64| match jiff::Timestamp::from_second(at) {
+        Ok(ts) if at > 0 => jiff::tz::TimeZone::system()
+            .to_datetime(ts)
+            .strftime("%Y-%m-%d")
+            .to_string(),
+        _ => String::new(),
     };
     let number = |n: u32| if n > 0 { n.to_string() } else { String::new() };
     match id {
@@ -601,9 +601,11 @@ pub struct InList {
 
 /// A play's time as the DJ's clock showed it, e.g. "23:41".
 pub fn time_of_day(at: i64) -> String {
-    use chrono::TimeZone;
-    match chrono::Local.timestamp_opt(at, 0).single() {
-        Some(d) if at > 0 => d.format("%H:%M").to_string(),
+    match jiff::Timestamp::from_second(at) {
+        Ok(ts) if at > 0 => jiff::tz::TimeZone::system()
+            .to_datetime(ts)
+            .strftime("%H:%M")
+            .to_string(),
         _ => String::new(),
     }
 }

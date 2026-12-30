@@ -66,4 +66,4 @@ Parts are named from a fixed list: `jog`, `play`, `cue`, `sync`, `tempo`, `pads`
 
 ## Shaped window (later stage)
 
-The window becomes transparent and borderless, `frames/window.svg` draws its outline and the system shadow is dropped. Clicks outside the shape still land on the window (hit testing stays rectangular). macOS first; elsewhere the setting is hidden. Safe start and a setting turn it off.
+The window becomes see-through outside `frames/window.svg`, which draws its outline stretched in nine slices; the panels sit inside the outline's slice edges (16 px at most, and the window's minimum size grows by them), dialogs and Settings still cover the whole window, and the system shadow is dropped. Full screen drops the outline. The macOS window keeps its hidden title bar and traffic lights (moved inside the outline) rather than going borderless, so moving, resizing and full screen work as before. Clicks outside the shape still land on the window (hit testing stays rectangular). macOS first; elsewhere the setting is hidden (`OPENDJ_SHAPED_WINDOW=1` shows the outline for testing). Safe start and the Adjust skin › Window outline switch turn it off.

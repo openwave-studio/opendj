@@ -313,7 +313,8 @@ in the Controller Editor and a guide page:
 - **Reloop:** Mixtour, Mixtour Pro, Ready, Buddy, Mixon 4, Mixon 8 Pro, Beatpad, Beatpad 2, Beatmix, Beatmix 2/4, Terminal Mix 2/4, Mixage, Elite, Digital Jockey 2, Jockey 3 ME, RP-8000 and RP-8000 MK2.
 - **Akai Professional:** APC Key 25 mk2 and APC mini mk2, for the instrument
   deck and Groove Box.
-- **Others:** Allen & Heath Xone:K2 and DJ TechTools Midi Fighter Twister.
+- **Others:** Allen & Heath Xone:K2, DJ TechTools Midi Fighter Twister and
+  M-Audio Torq Xponent.
 
 The DDJ-REV1 and DDJ-REV7 are coming.
 [Supported controllers](../controllers/index.md#popular-controllers) has

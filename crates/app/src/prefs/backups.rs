@@ -11,13 +11,14 @@ impl Prefs {
         let last = dir
             .as_deref()
             .and_then(backup::last_backup)
-            .map(|t| {
-                let t: chrono::DateTime<chrono::Local> = t.into();
-                let today = chrono::Local::now().date_naive();
-                if t.date_naive() == today {
-                    tr!("Last backup today at {}", t.format("%H:%M"))
+            .and_then(|t| jiff::Timestamp::try_from(t).ok())
+            .map(|ts| {
+                let t = jiff::ZonedDateTime::new(ts, jiff::tz::TimeZone::system());
+                let today = jiff::ZonedDateTime::now().date();
+                if t.date() == today {
+                    tr!("Last backup today at {}", t.strftime("%H:%M"))
                 } else {
-                    tr!("Last backup {}", t.format("%b %-d at %H:%M"))
+                    tr!("Last backup {}", t.strftime("%b %-d at %H:%M"))
                 }
             })
             .unwrap_or_else(|| tr_str!("No backups yet").into());

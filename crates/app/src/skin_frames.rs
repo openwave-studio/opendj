@@ -154,6 +154,68 @@ pub fn scale_changed(app: &AppWindow) {
     });
 }
 
+/// The setting that turns a skin's window outline off (on unless set).
+const WINDOW_KEY: &str = "skin_window_shape";
+
+/// Whether this platform can show a see-through window: macOS, or any
+/// with `OPENDJ_SHAPED_WINDOW=1` to look at the outline while testing.
+pub fn window_shape_offered() -> bool {
+    cfg!(target_os = "macos") || std::env::var("OPENDJ_SHAPED_WINDOW").is_ok_and(|v| v == "1")
+}
+
+/// The DJ's switch for a skin's window outline.
+pub fn window_shape_on() -> bool {
+    crate::settings::read(|v| v[WINDOW_KEY].as_bool()).unwrap_or(true)
+}
+
+pub fn set_window_shape_on(on: bool) {
+    crate::settings::set(WINDOW_KEY, serde_json::json!(on));
+}
+
+/// Lets the skin's window outline show (or not) and puts the window's
+/// own parts around it: the traffic lights inside the outline and no
+/// system shadow under a shaped window.
+pub fn apply_window_shape(app: &AppWindow) {
+    place_traffic_lights(app);
+}
+
+/// The outline shows unless the window fills the screen (full screen
+/// has no desktop to show through).
+fn window_allowed(full_screen: bool) -> bool {
+    window_shape_offered() && window_shape_on() && !full_screen
+}
+
+/// The traffic lights centred in the top bar, inside a window outline
+/// when there is one (macOS), after anything that may have moved them;
+/// also turns the outline off in full screen and back on after.
+pub fn place_traffic_lights(app: &AppWindow) {
+    let f = app.global::<Frames>();
+    #[cfg(target_os = "macos")]
+    {
+        use slint::winit_030::WinitWindowAccessor;
+        let full = app
+            .window()
+            .with_winit_window(|w| w.fullscreen().is_some())
+            .unwrap_or(false);
+        f.set_window_allowed(window_allowed(full));
+        let shaped = f.get_window_shaped();
+        // Slint's logical pixels are AppKit points times the DJ's
+        // interface scale.
+        let k = crate::ui_scale::STEPS[crate::ui_scale::step()] as f64;
+        let (top, left) = (f.get_window_top() as f64, f.get_window_left() as f64);
+        app.window().with_winit_window(|w| {
+            crate::mac_titlebar::set_shadow(w, !shaped);
+            crate::mac_titlebar::center_traffic_lights(
+                w,
+                (crate::TOP_BAR_HEIGHT + 2.0 * top) * k,
+                left * k,
+            );
+        });
+    }
+    #[cfg(not(target_os = "macos"))]
+    f.set_window_allowed(window_allowed(false));
+}
+
 /// Uses a skin layout's deck canvas on the decks (`None`: their own
 /// layout): its parts, and its background with the scheme's colours.
 pub fn set_canvas(app: &AppWindow, canvas: Option<&opendj_skin::DeckCanvas>) {
@@ -260,6 +322,7 @@ fn apply(app: &AppWindow, frames: Vec<Art>, buttons: Vec<Art>, scale: u32) {
     f.set_top_bar(frame("top-bar"));
     f.set_library(frame("library"));
     f.set_waveform(frame("waveform"));
+    f.set_window(frame("window"));
     let b = app.global::<ButtonFaces>();
     let face = |name: &str| -> ButtonFace {
         let Some(plain) = pick(&buttons, name) else {

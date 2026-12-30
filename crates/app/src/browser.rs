@@ -290,7 +290,8 @@ fn default_hidden_sources() -> Vec<String> {
 /// A source's tree while another source is shown.
 /// What the track menu's undo line takes back.
 struct Undo {
-    /// The batch of stage changes and file moves in the library.
+    /// The batch of stage changes, clean-up file renames or file moves in
+    /// the library.
     batch: Option<i64>,
     /// What the line says.
     text: String,

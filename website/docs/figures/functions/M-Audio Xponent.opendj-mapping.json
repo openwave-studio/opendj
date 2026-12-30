@@ -1,0 +1,691 @@
+{
+  "file": "M-Audio Xponent.opendj-mapping",
+  "parts": {
+    "l-bend-down": {
+      "normal": [
+        "Nudge slower"
+      ]
+    },
+    "l-bend-up": {
+      "normal": [
+        "Nudge faster"
+      ]
+    },
+    "l-cue": {
+      "normal": [
+        "Cue"
+      ]
+    },
+    "l-fx-button1": {
+      "SHIFT1": [
+        "FX 1 Effect 1 next"
+      ],
+      "normal": [
+        "FX 1 Effect 1 on"
+      ]
+    },
+    "l-fx-button2": {
+      "SHIFT1": [
+        "FX 1 Effect 2 next"
+      ],
+      "normal": [
+        "FX 1 Effect 2 on"
+      ]
+    },
+    "l-fx-button3": {
+      "SHIFT1": [
+        "FX 1 Effect 3 next"
+      ],
+      "normal": [
+        "FX 1 Effect 3 on"
+      ]
+    },
+    "l-fx-button4": {
+      "normal": [
+        "Filter on"
+      ]
+    },
+    "l-fx-knob1": {
+      "normal": [
+        "FX 1 Effect 1 knob"
+      ]
+    },
+    "l-fx-knob2": {
+      "normal": [
+        "FX 1 Effect 2 knob"
+      ]
+    },
+    "l-fx-knob3": {
+      "normal": [
+        "FX 1 Effect 3 knob"
+      ]
+    },
+    "l-fx-knob4": {
+      "SHIFT1": [
+        "FX 1 Wet / dry"
+      ],
+      "normal": [
+        "Filter"
+      ]
+    },
+    "l-gain": {
+      "normal": [
+        "Gain"
+      ]
+    },
+    "l-gain-button": {
+      "normal": [
+        "Mute"
+      ]
+    },
+    "l-hi": {
+      "normal": [
+        "High EQ"
+      ]
+    },
+    "l-hi-button": {
+      "normal": [
+        "Kill high"
+      ]
+    },
+    "l-jog": {
+      "Touch + VINYL1": [
+        "Touch"
+      ],
+      "Turn": [
+        "Jog nudge"
+      ],
+      "Turn + SHIFT1": [
+        "Jog nudge"
+      ]
+    },
+    "l-key-down": {
+      "SHIFT1": [
+        "Reset key"
+      ],
+      "normal": [
+        "Key down"
+      ]
+    },
+    "l-key-up": {
+      "SHIFT1": [
+        "Reset key"
+      ],
+      "normal": [
+        "Key up"
+      ]
+    },
+    "l-keylock": {
+      "SHIFT1": [
+        "Load to deck 1"
+      ],
+      "normal": [
+        "Key lock"
+      ]
+    },
+    "l-loop-auto": {
+      "normal": [
+        "Reloop"
+      ]
+    },
+    "l-loop-in": {
+      "SHIFT1": [
+        "Loop half"
+      ],
+      "normal": [
+        "Loop in"
+      ]
+    },
+    "l-loop-out": {
+      "SHIFT1": [
+        "Double loop"
+      ],
+      "normal": [
+        "Loop out"
+      ]
+    },
+    "l-loop1": {
+      "SHIFT1": [
+        "Loop roll 1/8 beat"
+      ],
+      "normal": [
+        "Loop 1 beat"
+      ]
+    },
+    "l-loop2": {
+      "SHIFT1": [
+        "Loop roll 1/4 beat"
+      ],
+      "normal": [
+        "Loop 2 beats"
+      ]
+    },
+    "l-loop4": {
+      "SHIFT1": [
+        "Loop roll 1/2 beat"
+      ],
+      "normal": [
+        "Loop 4 beats"
+      ]
+    },
+    "l-loop8": {
+      "SHIFT1": [
+        "Loop roll 1 beat"
+      ],
+      "normal": [
+        "Loop 8 beats"
+      ]
+    },
+    "l-low": {
+      "normal": [
+        "Low EQ"
+      ]
+    },
+    "l-low-button": {
+      "normal": [
+        "Kill low"
+      ]
+    },
+    "l-mid": {
+      "normal": [
+        "Mid EQ"
+      ]
+    },
+    "l-mid-button": {
+      "normal": [
+        "Kill mid"
+      ]
+    },
+    "l-minus": {
+      "normal": [
+        "Scratch",
+        "Scratch (platter touch)"
+      ]
+    },
+    "l-offset-back": {
+      "SHIFT1": [
+        "Back"
+      ],
+      "normal": [
+        "Beat jump"
+      ]
+    },
+    "l-offset-forward": {
+      "SHIFT1": [
+        "Open"
+      ],
+      "normal": [
+        "Beat jump"
+      ]
+    },
+    "l-pad1": {
+      "SHIFT1": [
+        "Clear hot cue 1"
+      ],
+      "normal": [
+        "Hot cue 1"
+      ]
+    },
+    "l-pad2": {
+      "SHIFT1": [
+        "Clear hot cue 2"
+      ],
+      "normal": [
+        "Hot cue 2"
+      ]
+    },
+    "l-pad3": {
+      "SHIFT1": [
+        "Clear hot cue 3"
+      ],
+      "normal": [
+        "Hot cue 3"
+      ]
+    },
+    "l-pad4": {
+      "SHIFT1": [
+        "Clear hot cue 4"
+      ],
+      "normal": [
+        "Hot cue 4"
+      ]
+    },
+    "l-pad5": {
+      "SHIFT1": [
+        "Clear hot cue 5"
+      ],
+      "normal": [
+        "Hot cue 5"
+      ]
+    },
+    "l-pfl": {
+      "normal": [
+        "Headphone cue"
+      ]
+    },
+    "l-play": {
+      "SHIFT1": [
+        "Goto start"
+      ],
+      "normal": [
+        "Play pause"
+      ]
+    },
+    "l-punch": {
+      "normal": [
+        "Punch"
+      ]
+    },
+    "l-seek-back": {
+      "SHIFT1": [
+        "Goto start"
+      ],
+      "normal": [
+        "Beat jump"
+      ]
+    },
+    "l-seek-forward": {
+      "SHIFT1": [
+        "Jump to end"
+      ],
+      "normal": [
+        "Beat jump"
+      ]
+    },
+    "l-shift": {
+      "Release": [
+        "Set var shift1 0"
+      ],
+      "normal": [
+        "Set var shift1 1"
+      ]
+    },
+    "l-sync": {
+      "SHIFT1": [
+        "Pitch zero"
+      ],
+      "normal": [
+        "Sync"
+      ]
+    },
+    "l-tempo": {
+      "normal": [
+        "Tempo"
+      ]
+    },
+    "l-vinyl": {
+      "normal": [
+        "Toggle var vinyl1"
+      ]
+    },
+    "l-volume": {
+      "normal": [
+        "Channel fader"
+      ]
+    },
+    "l-x": {
+      "normal": [
+        "Scratch",
+        "Scratch (platter touch)"
+      ]
+    },
+    "phones-mix": {
+      "normal": [
+        "Headphone mix"
+      ]
+    },
+    "r-bend-down": {
+      "normal": [
+        "Nudge slower"
+      ]
+    },
+    "r-bend-up": {
+      "normal": [
+        "Nudge faster"
+      ]
+    },
+    "r-cue": {
+      "normal": [
+        "Cue"
+      ]
+    },
+    "r-fx-button1": {
+      "SHIFT2": [
+        "FX 2 Effect 1 next"
+      ],
+      "normal": [
+        "FX 2 Effect 1 on"
+      ]
+    },
+    "r-fx-button2": {
+      "SHIFT2": [
+        "FX 2 Effect 2 next"
+      ],
+      "normal": [
+        "FX 2 Effect 2 on"
+      ]
+    },
+    "r-fx-button3": {
+      "SHIFT2": [
+        "FX 2 Effect 3 next"
+      ],
+      "normal": [
+        "FX 2 Effect 3 on"
+      ]
+    },
+    "r-fx-button4": {
+      "normal": [
+        "Filter on"
+      ]
+    },
+    "r-fx-knob1": {
+      "normal": [
+        "FX 2 Effect 1 knob"
+      ]
+    },
+    "r-fx-knob2": {
+      "normal": [
+        "FX 2 Effect 2 knob"
+      ]
+    },
+    "r-fx-knob3": {
+      "normal": [
+        "FX 2 Effect 3 knob"
+      ]
+    },
+    "r-fx-knob4": {
+      "SHIFT2": [
+        "FX 2 Wet / dry"
+      ],
+      "normal": [
+        "Filter"
+      ]
+    },
+    "r-gain": {
+      "normal": [
+        "Gain"
+      ]
+    },
+    "r-gain-button": {
+      "normal": [
+        "Mute"
+      ]
+    },
+    "r-hi": {
+      "normal": [
+        "High EQ"
+      ]
+    },
+    "r-hi-button": {
+      "normal": [
+        "Kill high"
+      ]
+    },
+    "r-jog": {
+      "Touch + VINYL2": [
+        "Touch"
+      ],
+      "Turn": [
+        "Jog nudge"
+      ],
+      "Turn + SHIFT2": [
+        "Jog nudge"
+      ]
+    },
+    "r-key-down": {
+      "SHIFT2": [
+        "Reset key"
+      ],
+      "normal": [
+        "Key down"
+      ]
+    },
+    "r-key-up": {
+      "SHIFT2": [
+        "Reset key"
+      ],
+      "normal": [
+        "Key up"
+      ]
+    },
+    "r-keylock": {
+      "SHIFT2": [
+        "Load to deck 2"
+      ],
+      "normal": [
+        "Key lock"
+      ]
+    },
+    "r-loop-auto": {
+      "normal": [
+        "Reloop"
+      ]
+    },
+    "r-loop-in": {
+      "SHIFT2": [
+        "Loop half"
+      ],
+      "normal": [
+        "Loop in"
+      ]
+    },
+    "r-loop-out": {
+      "SHIFT2": [
+        "Double loop"
+      ],
+      "normal": [
+        "Loop out"
+      ]
+    },
+    "r-loop1": {
+      "SHIFT2": [
+        "Loop roll 1/8 beat"
+      ],
+      "normal": [
+        "Loop 1 beat"
+      ]
+    },
+    "r-loop2": {
+      "SHIFT2": [
+        "Loop roll 1/4 beat"
+      ],
+      "normal": [
+        "Loop 2 beats"
+      ]
+    },
+    "r-loop4": {
+      "SHIFT2": [
+        "Loop roll 1/2 beat"
+      ],
+      "normal": [
+        "Loop 4 beats"
+      ]
+    },
+    "r-loop8": {
+      "SHIFT2": [
+        "Loop roll 1 beat"
+      ],
+      "normal": [
+        "Loop 8 beats"
+      ]
+    },
+    "r-low": {
+      "normal": [
+        "Low EQ"
+      ]
+    },
+    "r-low-button": {
+      "normal": [
+        "Kill low"
+      ]
+    },
+    "r-mid": {
+      "normal": [
+        "Mid EQ"
+      ]
+    },
+    "r-mid-button": {
+      "normal": [
+        "Kill mid"
+      ]
+    },
+    "r-minus": {
+      "normal": [
+        "Scratch",
+        "Scratch (platter touch)"
+      ]
+    },
+    "r-offset-back": {
+      "SHIFT2": [
+        "Back"
+      ],
+      "normal": [
+        "Beat jump"
+      ]
+    },
+    "r-offset-forward": {
+      "SHIFT2": [
+        "Open"
+      ],
+      "normal": [
+        "Beat jump"
+      ]
+    },
+    "r-pad1": {
+      "SHIFT2": [
+        "Clear hot cue 1"
+      ],
+      "normal": [
+        "Hot cue 1"
+      ]
+    },
+    "r-pad2": {
+      "SHIFT2": [
+        "Clear hot cue 2"
+      ],
+      "normal": [
+        "Hot cue 2"
+      ]
+    },
+    "r-pad3": {
+      "SHIFT2": [
+        "Clear hot cue 3"
+      ],
+      "normal": [
+        "Hot cue 3"
+      ]
+    },
+    "r-pad4": {
+      "SHIFT2": [
+        "Clear hot cue 4"
+      ],
+      "normal": [
+        "Hot cue 4"
+      ]
+    },
+    "r-pad5": {
+      "SHIFT2": [
+        "Clear hot cue 5"
+      ],
+      "normal": [
+        "Hot cue 5"
+      ]
+    },
+    "r-pfl": {
+      "normal": [
+        "Headphone cue"
+      ]
+    },
+    "r-play": {
+      "SHIFT2": [
+        "Goto start"
+      ],
+      "normal": [
+        "Play pause"
+      ]
+    },
+    "r-punch": {
+      "normal": [
+        "Punch"
+      ]
+    },
+    "r-seek-back": {
+      "SHIFT2": [
+        "Goto start"
+      ],
+      "normal": [
+        "Beat jump"
+      ]
+    },
+    "r-seek-forward": {
+      "SHIFT2": [
+        "Jump to end"
+      ],
+      "normal": [
+        "Beat jump"
+      ]
+    },
+    "r-shift": {
+      "Release": [
+        "Set var shift2 0"
+      ],
+      "normal": [
+        "Set var shift2 1"
+      ]
+    },
+    "r-sync": {
+      "SHIFT2": [
+        "Pitch zero"
+      ],
+      "normal": [
+        "Sync"
+      ]
+    },
+    "r-tempo": {
+      "normal": [
+        "Tempo"
+      ]
+    },
+    "r-vinyl": {
+      "normal": [
+        "Toggle var vinyl2"
+      ]
+    },
+    "r-volume": {
+      "normal": [
+        "Channel fader"
+      ]
+    },
+    "r-x": {
+      "normal": [
+        "Scratch",
+        "Scratch (platter touch)"
+      ]
+    },
+    "touchpad-left": {
+      "normal": [
+        "Load to deck 1"
+      ]
+    },
+    "touchpad-right": {
+      "normal": [
+        "Load to deck 2"
+      ]
+    },
+    "touchpad-x": {
+      "normal": [
+        "FX 1 Wet / dry"
+      ]
+    },
+    "touchpad-y": {
+      "normal": [
+        "FX 2 Wet / dry"
+      ]
+    },
+    "xfader": {
+      "normal": [
+        "Crossfader"
+      ]
+    }
+  }
+}

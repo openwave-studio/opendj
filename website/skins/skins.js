@@ -47,7 +47,7 @@
     const value = Math.max(...m.slice(1).map((h) => parseInt(h, 16))) / 255;
     return value < 0.7 ? "#fff" : "rgba(0,0,0,0.82)";
   };
-  const FRAME_NAMES = { deck: "Deck", mixer: "Mixer", "fx-slot": "FX slot", card: "Settings card", "top-bar": "Top bar", library: "Library edge", waveform: "Waveform edge" };
+  const FRAME_NAMES = { window: "Window", deck: "Deck", mixer: "Mixer", "fx-slot": "FX slot", card: "Settings card", "top-bar": "Top bar", library: "Library edge", waveform: "Waveform edge" };
   const FACE_NAMES = { knob: "Knob", "fader-cap": "Fader cap", "crossfader-cap": "Crossfader cap", "jog-center": "Jog centre", "jog-ring": "Jog ring" };
   const BUTTON_NAMES = { button: "Button", pill: "Pill", pad: "Pad", play: "Play", cue: "CUE", sync: "SYNC", tab: "Tab" };
   const BUTTON_LABELS = { button: "IN", pill: "SYNC", pad: "1", play: "▶", cue: "CUE", sync: "SYNC", tab: "Hot cues" };

@@ -300,6 +300,17 @@ impl Prefs {
         for (key, name, about, default) in opendj_library::cleanup::Rules::ALL {
             items.push(switch(key, name, about, settings::flag(key, default)));
         }
+        items.push(switch(
+            settings::CLEANUP_RENAME_FILES,
+            &tr!("Rename files"),
+            &tr!(
+                "When applying Clean up, also rename files to \"Artist - Title (Remix).ext\" from \
+                 the cleaned tags. Off by default, so filenames with an external ID or suffix keep \
+                 them. Shown in the review table; collisions and tracks without artist and title \
+                 are skipped. Separate from the stage-move Rename files setting under Stages."
+            ),
+            settings::cleanup_rename_files(),
+        ));
         items
     }
 

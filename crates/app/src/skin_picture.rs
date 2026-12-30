@@ -159,6 +159,14 @@ pub fn refresh_ui(app: &AppWindow) {
     ui.set_picture_fit(index(FIT.iter().position(|(_, x)| *x == fit)));
     ui.set_picture_dim(w.as_ref().map_or(0.35, |w| w.dim));
     ui.set_picture_blur(w.as_ref().map_or(0.2, |w| w.blur));
+    ui.set_skin_has_window(
+        crate::skin_frames::window_shape_offered()
+            && crate::skins::active_art(light)
+                .0
+                .iter()
+                .any(|a| a.name == "window"),
+    );
+    ui.set_window_shape(crate::skin_frames::window_shape_on());
     let l = pref(LOGO_KEY);
     ui.set_skin_has_logo(crate::skins::skin_logo(light).is_some());
     ui.set_logo_use(Use::from(&l).index());
@@ -288,6 +296,13 @@ pub fn install_ui(app: &AppWindow) {
         });
     }
     ui.on_logo_own(choose(LOGO_KEY, tr_str!("Choose a logo (SVG or PNG)")));
+    {
+        let redo = redo.clone();
+        ui.on_window_shape_toggled(move |on| {
+            crate::skin_frames::set_window_shape_on(on);
+            redo();
+        });
+    }
     ui.on_logo_show(move |place, on| {
         let place = place.to_string();
         save_pref(LOGO_KEY, |m| {
