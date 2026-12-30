@@ -1,153 +1,123 @@
 ## Highlights
 
-![openDJ 0.9.8](https://raw.githubusercontent.com/openwave-studio/opendj/main/docs/screenshot.jpg)
+![openDJ 0.9.9](https://raw.githubusercontent.com/openwave-studio/opendj/main/docs/screenshot.jpg)
 
-- 🎨 **Skins**: pick a skin for openDJ, tweak it, or get one from the new gallery at opendj.app/skins.
-- 💿 **Timecode vinyl (preview) and Serato DJ import**: play decks from Serato, Traktor or MixVibes control records, and bring your Serato library over.
-- 🎸 **An instrument on every deck**: each deck plays its own plug-in, synth or guitar, with a built-in amp and openDJ FM.
+- 🌎 **openDJ in Spanish and Brazilian Portuguese (beta)**: pick a language in Settings › Appearance › Theme; the guide's main pages are in Spanish too.
+- 🎛️ **Effects on one stem, and Trails**: put an effect on only the vocal, melody, bass or drums, and let echo and reverb tails ring on after you cut the fader.
+- 4️⃣ **New 4-Deck layouts**: cleaner 4-Deck strips, plus 4-Deck Compact and 4-Deck Grid.
 
 [Download](https://opendj.app/download/) · [Discord](https://discord.gg/Q628RYTCy) · [Full notes below](#whats-new)
 
 ---
 
-openDJ 0.9.8 is another test release on the way to 1.0. Skins change openDJ's colors, icons, fonts, knobs and even where its rows sit, and there's a gallery to get more. Timecode vinyl arrives as a preview, and Serato DJ 4 and 5 libraries import with their cues, loops and grids. Every deck can play its own instrument, a guitar gets a deck with an amp and two loopers, and openDJ FM is a built-in FM synth. A Live Bar shows everything that plays out of sight. Memory cues show on the decks, the side panel gets tabs, waveforms have a Quality setting for slower computers, and every bundled controller mapping now uses the open version 2 format.
+**This is a release candidate for 0.9.9.** It is here so the changes below get tried on more computers and controllers before the release. openDJ 0.9.8 doesn't offer it as an update; download it from this page. When 0.9.9 comes out, this build offers it by itself. Please report what you find on [GitHub](https://github.com/openwave-studio/opendj/issues) or [Discord](https://discord.gg/Q628RYTCy).
+
+openDJ 0.9.9 is another test release on the way to 1.0. The app speaks Spanish and Brazilian Portuguese, effects can work on a single stem and ring on after a fader cut, and 4-Deck gets two new layouts. Key detection is new, beat grids handle pickups and odd meters, high-quality stems run much faster on computers without a strong graphics card, and skins can change backgrounds, frames, button faces and where a deck's parts sit.
 
 ## What's new
 
+**Languages**
+
+- **Spanish and Brazilian Portuguese (beta)**: Settings › Appearance › Theme › Language switches the whole app: screens, Settings, menus, the tour, errors and the library. DJ words such as CUE, SYNC and BPM stay as DJs say them. Corrections are welcome in the translation issues on GitHub.
+- **Guide in Spanish**: Decks, Loops, Your library, Music and Install at opendj.app/docs/es, and Help opens them when the app is in Spanish.
+
 **Decks and mixer**
 
-- **Memory cues on the decks**: memory cues and saved loops from rekordbox, Traktor, Mixxx, djay or the Cues tab show on the scrolling and overview waveforms, and can be called from the deck.
-- **Hot cue names on the pads**: a pad shows its cue's name instead of its time when it has one (Smart Cues read "Intro", "Drop"...). Right-click a pad to rename it.
-- **Smart Cues bank menu**: right-click the Smart Cues button to save, fill empty pads, sort or clear the bank. Track menu › Save Smart Cues keeps them on many tracks at once.
-- **Deck details**: a square Smart Cues key, a ☰ menu in the pads corner for Quantize, grid sizes and Matching, a narrower jog right-click menu with Vinyl and Slip chips and a compact Edit BPM, and the deck bar in the same order on both decks.
-- **PLAY during a CUE preview keeps playing**: holding CUE and pressing PLAY now latches playback, as on CDJs.
-- **Paused hot cues: Hold to preview**: Settings › Decks › Paused hot cues can make a pad on a paused deck play only while held and return to its cue on release, like a sampler. Tap to play stays the default.
-- **Live Bar**: a row over the library shows every deck, Session or instrument still playing out of sight, so switching layout never stops sound without you seeing it. A deck can also play the Session mix or one Session track.
-- **Mixer**: the 2-Deck's HI / MID / LOW / FILTER knobs run the full height beside the crossfader, evenly spaced.
-- **Top bar**: the view pill reads Stems | Grid | FX | Wave ▾.
-- **Stems bar**: each stem's level slider sits under its button, the bar fits and stays centred down to a 1280 px window, and Acapella and Instrumental live only on the deck's bar.
-- **Stems: Drums** and Drum echo now take out the whole kit, not just the kick's low end.
-- **Key color**: Settings › Appearance › Library › Key color shows keys in the accent or in Camelot wheel colors in the track list.
-
-**Waveforms**
-
-- **Quality setting**: Settings › Appearance › Waveform › Quality is Auto, High or Low. Low draws a lighter waveform at up to 60 Hz for computers without a strong GPU; Auto steps down by itself if frames are missed.
-- **Faster drawing**: each waveform column is worked out once per frame instead of once per pixel.
-- **Smoother on 120 Hz screens**: when the window can't keep up, waveforms move every other refresh in even steps instead of stuttering.
-- **Follow EQ**: switch on EQ in the Wave panel, and each deck's large waveform shrinks the bands you turn down or kill, over a faint grey outline of the full shape. Off by default; overviews are unchanged.
-- **Mono** keeps its tint instead of washing out to white.
-- **Lyrics on the waveforms**: a cyan bar under every sung part at any zoom, and whole words near the play line. Time Words now starts each word on the voice.
-
-**Skins**
-
-- **Settings › Appearance › Skins**: pick a skin, see installed skins, Make a copy, and **My tweaks** for your own changes over any skin (brightness, contrast, tint and single colors).
-- A new sample skin, **Mono** (plain greys, with Mono Light and Mono High Contrast), comes with openDJ, and five more openDJ skins (Moss, Glacier, Tape, Phosphor, Sakura) are in the skin gallery.
-- **Get skins**: browse and install skins from **opendj.app/skins** inside Settings, or from an `opendj://skin` link. Nothing is fetched until you press Show skins.
-- Skins can change colors, waveform band colors, icons, fonts, and the faces of knobs, faders and the jog. Skin layouts can move the window's rows and pick deck parts (ring transport, tempo beside the jog, labelled sync buttons) with options in Settings.
-- While a skin is in use, the layout menu keeps the built-in names and opens the skin's own version of each layout; a **Skin / Standard** switch at the foot of the menu goes back to openDJ's layouts and keeps the skin's look. Phrase names stay readable on light schemes.
-- **Inspect skin** shows which color setting draws what's under the pointer, and openDJ starts with the built-in look if a skin fails.
-- For skin makers: `opendj skin validate`, sample skins, a user guide, an icon reference, and instructions for AI assistants at opendj.app/skins/llms.md.
-
-**Timecode vinyl (DVS, preview)**
-
-- **Settings › Audio › Vinyl**: per deck, pick the timecode input, format (all 14 Serato, Traktor and MixVibes records and CDs), 33/45, Line or Phono, and Absolute, Relative or Internal mode, with a signal scope and status. Decks show a mode badge.
-- Lead-in, relative cueing, the end of the record and passthrough behave as DJs expect from other DVS software.
-
-**Library and imports**
-
-- **Import from Serato DJ** 4 and 5 (Settings › Library › Import): tracks, crates, History, and the cues, loops, colors and grids Serato keeps in each file. Older installs fall back to Serato's database V2 and crate files.
-- **Import options per app**: the Import tab lists the imports you set up; **Add import…** opens a page per app to choose which parts come in (tracks, hot cues, memory cues, loops, grids, phrases, colors, ratings and plays) and whether it keeps in sync or imports once.
-- **Imported grids**: only grids locked in Mixxx come in locked. Track menu › Grid › **Use openDJ's Grid** analyses afresh, editing a grid unlocks it, and grids can move by half a beat.
-- **Better beat grids**: grids no longer land half a beat off the kick, a steady kick stays one steady tempo, a slowly drifting track gets one BPM, and bar 1 follows section changes.
-- **Side panel tabs**: Queue (was Automix), Lists, Info and Tags, plus Match, Tonight, Notes, Requests and Lyrics from the + chooser.
-- **Prep stages in Library Health**: Wanted, Inbox and In Prep moved out of the Library tree to Intake in Library Health, with To Prep / To Play Ready buttons. A Stage chip on the filter bar narrows any list and stays set between runs, and the track menu's stage moves are under Prepare.
-- **Drop tracks on a folder** in the library tree to make a new playlist (or crate) there. Deleting a folder asks again.
-- **Library browser tidy-up**: text fields keep the cursor in view; × clears the search and Esc returns to the list; the track menu groups less-used items under Edit, Prepare and Go to, and its side menus open at their line; the column menu is grouped and can hide artwork; ratings clear with ×; tag boxes work from the keyboard; the comment wraps; Grouping is a plain field.
-- **Info › Look up online** shows each step as it runs, and says when an AcoustID key is refused.
-- **Compact analysis cache** (opt-in, Settings › Library): stores less per track and rebuilds the detailed waveform on load (thanks to @topanthyago).
-- A track dropped from Finder shows at once.
-
-**Instruments, Jam and Session**
-
-- **One instrument per deck**: each deck can play its own plug-in, hardware synth or guitar at the same time, and each keyboard plays the instrument on the deck it follows.
-- **Guitar deck**: a guitar from an audio input with amp captures (`.nam`), a cabinet impulse response, tone stack, gate, tuner, octave and a LOOP page with two loops. Amp and Cab are also devices on Session and Studio tracks.
-- **openDJ FM**: a built-in six-operator FM synth with eight macros and an ALGO view on the deck.
-- **OPEN** on a plug-in instrument opens its own window. **Map Macros** opens inside the deck: drag any parameter onto a macro slot, with live values on every row.
-- **Session tracks on decks**: Show on Deck from a Session track's menu, with a deck badge. A Session track on a deck uses the instrument deck's own face: scope, knobs, octave and SCALE / CHORD / ARP tiles that drive the track's MIDI Effect Rack. Drag an instrument from the Jam tree onto a deck and it comes in as a new Session track that the deck plays.
-- **Session**: a bar with tempo, key, quantize and transport over the Session; a touch-sized mixer strip with a cue per track.
-- **Jam column**: a category column, saved Sessions, narrower rows with an orange ! for what's missing, filter menus as small buttons, and Arturia presets only under the instrument that plays them.
-- Loading a preset no longer freezes the window while a plug-in starts, and presets past number 999 drop on decks.
-- The step sequencer's lane tabs can be switched while it plays.
-
-**openDJ Studio (preview)**
-
-- **Freeze tracks** and **comp take lanes** in the Arrangement.
-- **Export DAWproject** opens your Arrangement in Bitwig Studio, Studio One or Cubase.
-- **Deck effects** come along when a recording opens, and **Export Audio** renders the Arrangement.
-- **MIDI Effect Racks** with a Scale · Chord · Arp rack, and a built-in **Wavetable** instrument that Live's Wavetable tracks open on.
-- Studio follows skins.
+- **4-Deck**: the strips are cleaned up, and there are two new layouts, 4-Deck Compact and 4-Deck Grid. The mouse reaches the High, Mid and Low knobs again.
+- **Controller Mode**: Settings › Decks › Auto reset on load › Controller Mode. With Follow, a loaded track takes the position of your controller's gain, EQ, filter and tempo instead of resetting on screen, so a knob never feels dead after a load. Reset keeps the old behaviour.
+- **Smart Cues button**: each deck's Smart Cues button acts on its own deck.
+- **No click on stop**: pausing fades the sound out over a few milliseconds instead of cutting it.
+- **Faders**: click on a fader's track to jump to that level.
+- **Prep**: type a BPM, the metronome has its own group, loading always replaces the track, and beat jump sizes step up and down.
+- **Blocked loads**: a shorter alert when a playing deck refuses a load; the deck badge keeps its color when selected.
+- **Sync**: a seek made in the same instant as beat sync snapping in is no longer lost.
 
 **Effects**
 
-- **Four new effects** in every FX slot and the Beat FX: **Stretch** (falls behind the beat and snaps back; also a Remix deck lever), **Shepard** (an endless rising or falling sweep), **Reverse Echo** and **Multi Tap**. The effect list is grouped.
-- **Build FX**: Reverb, Spiral and Echo Up/Down, one-knob risers and fallers. They, Reverse Echo and Multi Tap ring out when the Beat FX switches off.
-- **More new effects**: Pan, Helix, Slip Roll, Pitch Echo and Robot, plus Jet as a Color FX.
-- **Low Cut, Hi Cut and Freeze** switches (LC / HC / FZ) on the echoes (Echo, Tape Echo, Filter Echo, Multi Tap, Reverse Echo, Pitch Echo), on the FX bar's second row.
-- **Sweep the other way**: Flanger, Phaser and Shepard can sweep in reverse. Click the beat length to show a minus, or send negative beats from a controller.
-- The **Resonator** no longer rings far louder than in-key music.
-- **Beat FX Echo** sounds like the echo DJs know from club gear: each repeat drops about 3 dB instead of 7, repeats are brighter, and switching Echo, Tape Echo, Filter Echo, Spiral, Reverb or Hall off lets its tail ring out for 20 beats.
+- **Effects on one stem**: FX slots on Vocal, Melody, Bass or Drums, so an echo can catch only the voice.
+- **Trails**: effect units can sit after the fader, so their tails ring on after you cut it.
+
+**Beat grids and keys**
+
+- **New key detection**: a new small neural detector, Compact, is the default, and reading the audio for it is faster. Tracks already analysed get their key detected again once.
+- **Pickups**: a grid starts after a pickup instead of on it, and the beat lines before the first beat are dimmed (Settings › Appearance › Waveform).
+- **Odd meters**: openDJ measures a track's meter and counts bars in 3/4, 6/8 and others.
+- **Tighter grids**: beat phase is measured at 200 frames a second with a kick guard.
+- **Energy and Set Stage**: two new library columns, energy from 1 to 10 and the part of a set a track suits.
+
+**Stems**
+
+- **High-quality stems without a strong graphics card**: on the CPU, HTDemucs now runs as an ONNX model: about twice as fast as the music plays in our test, where it took twelve times the track's length before.
+- **Muted stems stay silent**: a separation error no longer leaves faint noise while stems are muted.
+- **Analyze All** uses half the cores for beat detection, leaves the longest files for last, skips recordings over 30 minutes and shows the time left.
+
+**Library**
+
+- **Library Health**: flags re-encoded files (fake lossless, upscaled MP3s), cleans download-site tags, can rename files, and no longer freezes the window while it looks for duplicates in a big library.
+- **Genres**: a genre table on the Tags page finds genre twins by meaning, with Not known and Combined tabs, and `family:=` searches or filters by main genre.
+- **Relink review**: the words a missing track shares with the file found are colored.
+- **Backups**: a backup made on Windows restores on Mac or Linux and the other way round.
+- **Mixxx 2.6**: its search terms, rating and grid lock controls, and Lancelot keys.
+- **Lyrics**: Transcribe shows for tracks with no lyrics.
+- **Settings**: folder arrows open the folder itself.
+
+**Skins**
+
+- **Backgrounds and logos**: a skin can set a background picture and a logo, shown in empty jogs; both are in Adjust skin.
+- **Frames and button faces**: skins can draw panel frames, button faces and control faces that follow the color scheme, and a window outline on macOS.
+- **Deck canvas**: a skin can place a deck's parts on a background of its own.
+- The gallery and `opendj skin validate` show all of these.
+
+**Instruments, Jam and Session**
+
+- **MPE**: per-note bend, slide and pressure reach CLAP and VST3 plug-ins, with an MPE switch on the instrument's device card.
+- **Session**: launch quantize offers Live's whole list, racks show the devices in them, a Session track's plug-in presets show on its deck face, and devices drop anywhere on a track or on empty space for a new track.
+- Fixed: a key's release goes where its note went, and a quick tap through MIDI effects ends after it starts.
+
+**openDJ Studio (preview)**
+
+- **Ableton Live set export**: export a set as a `.als`, treat lists as mixes, and record into the Arrangement.
+- **Collect All and Save**, and export of stems and formats.
+- **Crash recovery** for unsaved sets, first steps of **delay compensation**, and a loopback latency check.
+- `opendj plugins check` tests your plug-ins from the command line.
 
 **Controllers**
 
-- **Every bundled mapping uses format version 2**: the 72 supported mappings, the Beta ones the HID mappings, the XDJ-RX3 and the XDJ-AZ were each converted and checked message by message against the original. `opendj mapping convert` now turns plain script handlers into simple rows, and the format is published as the open **mapping standard 2.0** at opendj.app/make/mapping-standard for other apps to use.
-- **Settings › Controllers**: a card per kind of controller, plain rows with a green Connected light and one Configure button. The Controller Editor has a Kind menu.
-- The window says when a controller switches what it browses (for example "DDJ-FLX4 now browses Instrument presets").
-- Hand-checked device files for the DDJ-FLX4 and Midi Fighter Twister, and set-up messages on connect and disconnect for assignable controllers.
-- **Instant Doubles**: a controller can copy one deck's track, position, tempo and key onto another (the Traktor Kontrol S3, S4 MK3 and Denon SC Live 4 mappings already ask for it).
-- **DDJ-FLX4 (Stems & Pad FX)**: a second, Beta FLX4 mapping (thanks to ElHanko) with stem mute, isolate and volume on SHIFT, Pad FX slots, Instant Doubles on a double-press of LOAD and four hot cue banks. The standard FLX4 mapping stays the default.
-- **Control-click on macOS** opens right-click menus everywhere.
-- **XDJ-RX3** (Beta, version 2 mapping): CUE/LOOP CALL calls memory cues, MEMORY and DELETE save and remove them, SEARCH, BEAT FX TIME, the X-PAD, MASTER CUE and AUX work. HEADPHONES MIXING works again on the XDJ-RX, AERO, R1, AZ, OPUS-QUAD and Anima.
-- **Play through the controller**: the first time a controller with its own sound card connects, openDJ asks to play the master on its outputs 1-2 and the headphones on 3-4.
-- **New Beta mappings**: Novation **Launch Control XL 3** (24 encoders on three macro pages with value lights and a screen showing the touched parameter) and **Launchpad X** (hot cues, loops and rolls, samplers and transport). Mappings can now drive screens, page-following macro knobs and value lights.
+- **New (Beta)**: Roland DJ-707M and M-Audio Torq Xponent.
+- **DDJ-FLX4**: matched to AlphaTheta's official MIDI list (SHIFT LEDs, Beat FX routing, 14-bit LEVEL/DEPTH, deck 2 meter).
+- **DDJ-400**: the platter lets go promptly after scratching, and a mode button shows its pad page on screen.
+- **Mapping spec 2.1**: repeat, encoder acceleration, velocity, pressure and curves; beat-synced blink, wait in scripts and MIDI clock to controllers; pixel screens.
+- Fixes from Mixxx 2.6 in the controller scripts that came from Mixxx.
+- **DVS (preview)**: mixer presets and a Timecode vinyl guide page.
 
-**Streaming partners**
+**Waveforms and speed**
 
-- **Protected streams**: tracks a streaming add-on lends to be heard only are never recorded, broadcast, looped, sampled or cached while loaded, and protected add-ons stream them in memory. Their search results play with ▶ Play instead of downloading, and a deck holding one shows a lock. This is groundwork for streaming partners.
-
-**Look and feel**
-
-- **Splash screen**: the openDJ logo, the version and each startup step show while openDJ opens. Turn it off in Settings › Appearance › Theme. About openDJ shows the same card.
-- **One tooltip style**: a short one-line chip under the control, with its shortcut, on the same timing everywhere. ⓘ explanations also show on hover.
-- **Keeps running when the GPU resets** (driver reset, sleep, display change) by restarting the window's graphics instead of quitting.
-- Short UI freezes when a USB MIDI device drops off are gone.
-- The Background tasks row "Sound check" is now **Health: duplicates**.
-- Settings › Audio › Devices rows no longer flicker on hover.
+- **Lighter drawing**: deck waveforms are sent to the graphics card in one batch, and the window redraws only the controls that changed instead of everything on each meter move.
 
 **Windows**
 
-- **HQ stems on the CPU** when the only GPU is built in, so integrated AMD and Intel graphics no longer reset during separation.
+- **ASIO**: if a driver brought openDJ down as it opened, the next start uses the system's output and says so, instead of crashing again.
 
 **macOS**
 
-- Test builds are signed with the Developer ID, so permissions are kept between builds.
+- Releases are signed as before; nightlies say which build they are in About openDJ.
 
 **Linux**
 
-- **ARM64 downloads (experimental)**: `.deb`, `.rpm`, AppImage and tarball for Asahi Linux on Apple Silicon Macs, Raspberry Pi 5 and ARM laptops. Reports welcome in issue #1554.
+- Clicks no longer move the window after a window move on Wayland.
+- Transcribing lyrics works on older processors (whisper.cpp is built for a generic CPU).
 
 **Phone remote and iPad**
 
-- **Remote Deck page** catches up with the 2-Deck: phrase counter and bar, key shift and KEY match, the flush pad block with 16 hot cues, the tempo column, and the app's waveform look, drawn faster.
-- The phone remote answers only devices on your local network, and repeated wrong pairing codes lock out for longer.
-- The iPad app gets a mixer between the decks, FX cards, stems, Automix and the desktop's library from its newest backup, plays through controllers at another sample rate, and no longer crashes at launch.
-
-**openDJ Lite (Mac App Store)**
-
-- Every layout and the Session, openDJ's own mappings for the Xone:K2 and 61 DJ controllers, audio inputs for hardware synths, Audio Units out of process, and files dragged in from Finder that still play after a restart.
+- **Session page** in the phone and iPad remote.
+- **openDJ Mobile (in development)**: a first-run welcome and Settings page, playing without a controller, and AUv3 plug-ins on iOS.
 
 **Website and install**
 
-- A new opendj.app: home, Download, Questions, Community, Make and an apps directory, and a **community mapping directory** on the Gear pages.
+- A new home page in the splash screen's look, a one-file AI brief for writing controller mappings, and Bespoke Synth in the open-source apps directory.
+- The splash screen stays up long enough to read.
+
+**Thanks** to everyone who sent code for this release: HectarPeitar, zfgf11, kubamus, dmitrii-galantsev, Zacxxx and parthkhxndelwal, and to everyone who reported bugs and tested nightlies.
 
 ## Install
 
@@ -183,6 +153,7 @@ Add your music folders in Settings › Library, or let the guided tour do it the
 - USB export for Pioneer and Engine DJ players is experimental.
 - Room EQ has no Isolator or booth EQ knobs yet.
 - One Remix deck at a time.
-- openDJ Studio is a preview. Recorded sets open in its Arrangement; the .als export comes later.
+- openDJ Studio is a preview.
+- Spanish and Brazilian Portuguese are new: some lines may still be in English or read oddly.
 - DVS (timecode vinyl) is a preview: it decodes every Serato, Traktor and MixVibes timecode, but has only been tried with test recordings so far.
 - Skins are new: the skin format may still change before 1.0.
