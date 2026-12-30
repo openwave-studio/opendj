@@ -469,19 +469,6 @@ pub fn set_open_folders(keys: &[String]) {
     save(|v| v["open_folders"] = json!(keys));
 }
 
-/// The lists under the library tree's Pinned heading: their ids in the
-/// library, in the order the DJ gave them.
-pub fn pinned_lists() -> Vec<i64> {
-    load()["pinned_lists"]
-        .as_array()
-        .map(|a| a.iter().filter_map(Value::as_i64).collect())
-        .unwrap_or_default()
-}
-
-pub fn set_pinned_lists(ids: &[i64]) {
-    save(|v| v["pinned_lists"] = json!(ids));
-}
-
 /// Whether the Pinned heading is folded; it starts open.
 pub fn pinned_closed() -> bool {
     load()["pinned_closed"].as_bool().unwrap_or(false)

@@ -85,9 +85,38 @@ pub(super) fn placed(pins: &[i64], moved: &[i64], target: Option<i64>, after: bo
 }
 
 impl Browser {
-    /// Reads the pins as saved.
+    /// Reads the pins from the library, which drops a deleted list's.
     pub(super) fn load_pins(&mut self) {
-        self.pins = crate::settings::pinned_lists();
+        self.pins = self
+            .db
+            .as_ref()
+            .and_then(|db| db.pinned_lists().ok())
+            .unwrap_or_default();
+    }
+
+    fn save_pins(&self) {
+        if let Some(db) = &self.db {
+            if let Err(e) = db.set_pinned_lists(&self.pins) {
+                eprintln!("can't save the pinned lists: {e}");
+            }
+        }
+    }
+
+    /// The tree row node `node` shows at, where it lives rather than
+    /// under Pinned. A node can be on two rows, so look rows up here (or
+    /// with [`Browser::current_row`]) and never by a search of
+    /// `visible_nodes`.
+    pub(super) fn tree_row(&self, node: usize) -> Option<usize> {
+        self.visible_nodes
+            .iter()
+            .enumerate()
+            .find(|&(row, &n)| n == node && !self.pin_rows.contains(&row))
+            .map(|(row, _)| row)
+    }
+
+    /// Whether tree rows `a` and `b` are both under Pinned or both not.
+    pub(super) fn same_side(&self, a: usize, b: usize) -> bool {
+        self.pin_rows.contains(&a) == self.pin_rows.contains(&b)
     }
 
     /// The tree row the selection shows at: under Pinned when it was
@@ -108,7 +137,7 @@ impl Browser {
 
     /// Whether tree row `row` is one of the pinned lists themselves (not
     /// the heading, nor a list inside a pinned folder).
-    fn pin_at(&self, row: usize) -> Option<i64> {
+    pub(super) fn pin_at(&self, row: usize) -> Option<i64> {
         (self.pin_rows.contains(&row) && self.row_depths.get(row) == Some(&1))
             .then(|| self.playlist_at(row))
             .flatten()
@@ -128,23 +157,6 @@ impl Browser {
         Some((Some(id), !matches!(zone, DropZone::Before)))
     }
 
-    /// Forgets the pins of lists that are gone, so a list made later
-    /// under a freed id doesn't turn up pinned. Left alone when the
-    /// lists can't be read.
-    pub(super) fn prune_pins(&mut self) {
-        if self.pins.is_empty() {
-            return;
-        }
-        let Some(Ok(lists)) = self.db.as_ref().map(|db| db.playlists()) else {
-            return;
-        };
-        let before = self.pins.len();
-        self.pins.retain(|p| lists.iter().any(|l| l.id == *p));
-        if self.pins.len() != before {
-            crate::settings::set_pinned_lists(&self.pins);
-        }
-    }
-
     /// Whether lists `ids` can be pinned or moved among the pins.
     pub(super) fn accepts_pins(&self, ids: &[i64]) -> bool {
         !ids.is_empty()
@@ -162,29 +174,29 @@ impl Browser {
             return;
         }
         self.pins = placed(&self.pins, ids, target, after);
-        crate::settings::set_pinned_lists(&self.pins);
+        self.save_pins();
         crate::settings::set_pinned_closed(false);
         self.reload_tree(None);
     }
 
     /// Pins the list at tree row `row` (every picked list, when it is one
-    /// of several picked), or unpins it when it is pinned.
+    /// of several picked), or unpins it (and them) when it is pinned.
     pub(super) fn toggle_pin_at(&mut self, row: usize) {
         let Some(id) = self.playlist_at(row) else {
             return;
         };
+        let mut ids = self.lists_at(row);
+        if ids.is_empty() {
+            // An imported list: not one that moves, but it pins.
+            ids.push(id);
+        }
         if self.pins.contains(&id) {
-            self.pins.retain(|p| *p != id);
-            crate::settings::set_pinned_lists(&self.pins);
+            self.pins.retain(|p| !ids.contains(p));
+            self.save_pins();
             // The selection stays on the list, where it lives.
             self.via_pin = false;
             self.reload_tree(None);
             return;
-        }
-        let mut ids = self.lists_at(row);
-        if ids.is_empty() {
-            // An imported list: not one that drags, but it pins.
-            ids.push(id);
         }
         self.pin_lists(&ids, None, false);
     }

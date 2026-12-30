@@ -488,7 +488,7 @@ export component FolderTree inherits Rectangle {
                     folder-menu.close();
                 }
             }
-            if source == 0 && tab == 0 && menu-pinned-row: MenuLine {
+            if source == 0 && tab == 0 && menu-pinned-row && menu-kind != 18: MenuLine {
                 text: @tr("Show in Tree");
                 clicked => {
                     LibraryEdit.show-in-tree(menu-index);
@@ -1000,7 +1000,7 @@ export component FolderTree inherits Rectangle {
                     // The DJ's own lists and folders drag onto a folder, or a
                     // heading, to move there.
                     DragArea {
-                        enabled: f.editable && tab == 0 && source == 0;
+                        enabled: (f.editable || (f.pinned-row && f.pin == 2 && f.depth == 1)) && tab == 0 && source == 0;
                         data: LibraryEdit.list-payload(i);
                         allow-copy: true;
                         ta := TouchArea {

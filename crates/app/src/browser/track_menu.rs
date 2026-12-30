@@ -245,7 +245,7 @@ impl Browser {
                 .nodes
                 .iter()
                 .position(|n| n.playlist == Some(id))
-                .and_then(|n| self.visible_nodes.iter().position(|&v| v == n));
+                .and_then(|n| self.tree_row(n));
             if let (Some(row), Some(app)) = (row, self.app.upgrade()) {
                 app.global::<LibraryEdit>().set_name_row(row as i32);
             }

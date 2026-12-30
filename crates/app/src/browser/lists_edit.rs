@@ -14,6 +14,10 @@ impl Browser {
         if !self.saved() || self.tree != COLLECTION || self.history_tab || self.health_view {
             return -1;
         }
+        // Made from a pinned folder's menu, it is named there.
+        if let Ok(row) = usize::try_from(at) {
+            self.via_pin = self.pin_rows.contains(&row);
+        }
         let parent = usize::try_from(at)
             .ok()
             .and_then(|row| self.visible_nodes.get(row))
@@ -197,6 +201,7 @@ impl Browser {
                 continue;
             }
             let name = match n.kind {
+                KIND_SECTION if pins::is_heading(n) => continue,
                 KIND_SECTION => tr!("Top of {}", n.name),
                 KIND_FOLDER if n.playlist.is_some() => n.name.clone(),
                 _ => continue,
@@ -283,7 +288,8 @@ impl Browser {
     /// (in tree order) when it is one of several picked, else its own.
     pub(super) fn lists_at(&self, row: usize) -> Vec<i64> {
         let Some(id) = self.own_list_at(row) else {
-            return Vec::new();
+            // An imported list under Pinned still drags, to order the pins.
+            return self.pin_at(row).into_iter().collect();
         };
         if self.list_picks.len() < 2 || !self.list_picks.contains(&id) {
             return vec![id];
@@ -309,7 +315,9 @@ impl Browser {
             }
         }
         if range {
-            let from = current.unwrap_or(row);
+            // A range stays on one side: Pinned shows lists from all over
+            // the tree, so one that crossed into it would pick them all.
+            let from = current.filter(|&c| self.same_side(c, row)).unwrap_or(row);
             for r in from.min(row)..=from.max(row) {
                 if let Some(l) = self.own_list_at(r) {
                     if !self.list_picks.contains(&l) {
@@ -629,10 +637,7 @@ impl Browser {
                 };
                 self.drop_tracks_on_list(data, list, moving);
                 self.reload_tree(Some(list));
-                self.visible_nodes
-                    .iter()
-                    .position(|&n| self.nodes[n].playlist == Some(list))
-                    .map_or(-1, |p| p as i32)
+                self.current_row().map_or(-1, |p| p as i32)
             }
             _ => -1,
         }

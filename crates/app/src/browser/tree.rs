@@ -297,7 +297,6 @@ impl Browser {
     /// the library from outside: read tracks, tags and lists again, so
     /// nothing saves over the change from the copy held here.
     pub fn changed_outside(&mut self) {
-        self.load_pins();
         self.reload_library();
         self.reload_tree(None);
         self.refresh_rows_keeping_current();
@@ -316,7 +315,7 @@ impl Browser {
         }
         let selected = select.or_else(|| self.nodes.get(self.current_node)?.playlist);
         let name = self.nodes.get(self.current_node).map(|n| n.name.clone());
-        self.prune_pins();
+        self.load_pins();
         self.nodes = self.collection_tree();
         self.current_node = selected
             .and_then(|id| self.nodes.iter().position(|n| n.playlist == Some(id)))
@@ -327,9 +326,8 @@ impl Browser {
             })
             .unwrap_or_else(|| self.first_node(self.history_tab));
         // A list picked under Pinned stays picked there while it is shown
-        // there; a list made, moved or shown by name is picked in the tree.
+        // there.
         self.via_pin = self.via_pin
-            && select.is_none()
             && pins::rows(&self.nodes, &self.pins)
                 .iter()
                 .any(|&(i, _)| i == self.current_node);

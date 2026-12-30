@@ -23,7 +23,7 @@ impl Browser {
             nodes,
             visible_nodes: Vec::new(),
             row_depths: Vec::new(),
-            pins: crate::settings::pinned_lists(),
+            pins: Vec::new(),
             pin_rows: 0..0,
             via_pin: false,
             current_node: 0,

@@ -1,6 +1,6 @@
 # Proposal
 
-Planned for: **v0.9.9 · More test releases before 1.0** (a user request, 2026-12-30)
+Planned for: **v0.9.9 · More test releases before 1.0** (a user request, 2026-12-30, issue #1976)
 
 ## Why
 
@@ -9,11 +9,12 @@ The library tree is one long list: All Tracks, then Crates, Playlists and Import
 ## What Changes
 
 - A **Pinned** heading in the library tree, between All Tracks and Crates. It is there only while something is pinned, and it folds like the other headings.
-- Any crate, playlist, smart playlist or folder can be pinned, the DJ's own or an imported one: **Pin** on its right-click menu, or a drag onto the Pinned heading. A pinned row is the same list, shown a second time: it keeps its place in the tree, and selecting, renaming, deleting or dropping tracks on either row is one and the same.
+- Any crate, playlist, smart playlist or folder can be pinned, the DJ's own or an imported one: **Pin** on its right-click menu, or a drag onto the Pinned heading. A pinned row is the same list, shown a second time: it keeps its place in the tree, and selecting, renaming, deleting or dropping tracks on either row is one and the same. An imported list pins from its menu.
 - A pinned folder opens in place under Pinned, with its lists and folders inside it.
-- Pins keep the order the DJ gives them: a pinned row dragged above or below another pinned row moves there. New pins go last.
+- Pins keep the order the DJ gives them: a pinned row dragged above or below another pinned row moves there. New pins go last. A list dropped on a pinned row is pinned beside it and never moved into it, so ordering pins can't refile a list by a slip; the rows inside an open pinned folder take ordinary moves.
+- The Pinned heading, selected, lists the tracks of every pinned list.
 - **Unpin** on the menu of a pinned row (and of the list's own row), and **Show in Tree** on a pinned row, which selects the list where it lives with the folders above it open.
-- A list that is deleted leaves Pinned with it.
+- A list that is deleted leaves Pinned with it. An imported list stays pinned when its app is imported again, found by its place in that app's folders.
 
 ## Capabilities
 
@@ -29,4 +30,4 @@ The library tree is one long list: All Tracks, then Crates, Playlists and Import
 
 ## Impact
 
-app `browser/tree.rs` (the Pinned heading and its rows are a second showing of the tree's own nodes, so nothing that reads the tree sees a list twice), new `browser/pins.rs` (pin, unpin, order, Show in Tree), `settings.rs` (`pinned_lists`, the lists' ids in order, carried by backups with the other settings), ui `library_tree.slint` and `library_state.slint` (menu lines, no + on the heading). User guide: Browser.
+app `browser/tree.rs` (the Pinned heading and its rows are a second showing of the tree's own nodes, so nothing that reads the tree sees a list twice), new `browser/pins.rs` (pin, unpin, order, Show in Tree), library `pins.rs` and a `pinned_lists` table (list id and position, gone with the list by `ON DELETE CASCADE`, schema version 16; in the library rather than the settings because list ids are reused after a delete and the library can be restored or changed without the settings), `import_lists` (pins of an import carried over its lists being made again), `settings.rs` (`pinned_closed`), ui `library_tree.slint` and `library_state.slint` (menu lines, no + on the heading). User guide: Browser.

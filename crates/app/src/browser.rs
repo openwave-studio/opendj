@@ -693,7 +693,10 @@ pub struct Browser {
     catalog: catalog::CatalogState,
     library: Vec<Arc<Track>>,
     nodes: Vec<Node>,
-    /// Indices into `nodes` of the rows currently shown in the tree.
+    /// Indices into `nodes` of the rows currently shown in the tree. A
+    /// pinned list's node is on two rows, under Pinned and where it lives:
+    /// find a node's row with `current_row` or `tree_row`, never by a
+    /// search here.
     visible_nodes: Vec<usize>,
     /// The depth each shown row is drawn at: its node's, except under
     /// Pinned, where a pinned list sits at the first level.
