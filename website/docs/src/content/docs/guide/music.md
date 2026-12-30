@@ -776,6 +776,21 @@ library.
   import keeps bringing in tracks, cues and grids but no more lists.
   Turning the import off and on again brings its lists back.
 
+### Pinned
+
+To keep the lists you reach for most one click away, right-click a crate,
+a playlist, a smart playlist or a folder and choose **Pin**, or drag it
+onto the **Pinned** heading. It then also shows under **Pinned**, between
+All Tracks and Crates, and stays where it lives in the tree. The heading
+is there while something is pinned.
+
+A pinned row is the list itself: select it, drop tracks on it or rename
+it there, and it is the same as doing so in the tree. A pinned folder
+opens in place, with its lists inside. Drag a pinned row above or below
+another to put your pins in order. **Unpin** on the menu takes a list out
+of Pinned, and **Show in Tree** takes you to where it lives. Imported
+lists can be pinned too.
+
 Everything starts closed, and the tree remembers which folders you left
 open. Drag tracks onto a crate or playlist to add them. Or right-click tracks and point at **Add to playlist**: a
 panel opens beside the menu with the lists you added to most recently at

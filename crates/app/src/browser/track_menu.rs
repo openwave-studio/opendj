@@ -178,6 +178,7 @@ impl Browser {
             return;
         };
         self.current_node = n;
+        self.via_pin = false;
         let mut depth = self.nodes[n].depth;
         for i in (0..n).rev() {
             if self.nodes[i].depth < depth {

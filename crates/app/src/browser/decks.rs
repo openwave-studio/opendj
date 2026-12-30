@@ -478,11 +478,7 @@ impl Browser {
         if take(&self.lib.toggle_folder) > 0.0 {
             if app.global::<StoreUi>().get_source() == INSTRUMENTS {
                 // Jam's column has no folders to open.
-            } else if let Some(row) = self
-                .visible_nodes
-                .iter()
-                .position(|&n| n == self.current_node)
-            {
+            } else if let Some(row) = self.current_row() {
                 self.toggle_folder_row(row);
             }
         }

@@ -44,6 +44,12 @@ export struct Folder {
     top: float,
     // One of several lists picked with shift- or ⌘-click, to move together.
     picked: bool,
+    // Whether its menu offers Pin (1) or, as it is pinned, Unpin (2);
+    // 0 for what can't be pinned.
+    pin: int,
+    // Shown under Pinned (or the Pinned heading itself): the list's second
+    // row, whose menu offers Show in Tree.
+    pinned-row: bool,
 }
 
 // A cue on a row's mini waveform: where it is (0 to 1 along the track),
@@ -543,6 +549,11 @@ export global LibraryEdit {
     callback move-list-to(index: int, target: int);
     // Shows the list at tree row `index` in the Playlist tab.
     callback show-in-sidelist(index: int);
+    // Pins the list or folder at tree row `index` under Pinned, or unpins it.
+    callback toggle-pin(index: int);
+    // Selects the list at tree row `index`, a row under Pinned, where it
+    // lives in the tree.
+    callback show-in-tree(index: int);
     // Shift-click (`range`) or ⌘-click (Ctrl-click) on tree row `index`:
     // picks the lists from the current one to it, or adds or drops it.
     callback pick-lists(index: int, range: bool);

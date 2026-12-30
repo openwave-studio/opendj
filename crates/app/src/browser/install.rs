@@ -22,6 +22,10 @@ impl Browser {
             library: Vec::new(),
             nodes,
             visible_nodes: Vec::new(),
+            row_depths: Vec::new(),
+            pins: crate::settings::pinned_lists(),
+            pin_rows: 0..0,
+            via_pin: false,
             current_node: 0,
             search: String::new(),
             sort_column: 1,
@@ -878,12 +882,20 @@ impl Browser {
             };
             weak.upgrade()
                 .and_then(|b| {
-                    b.try_borrow()
-                        .ok()
-                        .map(|b| b.lists_move(&ids, i as usize, zone))
+                    b.try_borrow().ok().map(|b| {
+                        // On Pinned or beside a pinned list: pin it there.
+                        match b.pin_drop(i.max(0) as usize, zone) {
+                            Some(_) => b.accepts_pins(&ids),
+                            None => b.lists_move(&ids, i as usize, zone),
+                        }
+                    })
                 })
                 .unwrap_or(false)
         });
+        let w = with.clone();
+        edit.on_toggle_pin(move |i| w(&|b| b.toggle_pin_at(i.max(0) as usize)));
+        let w = with.clone();
+        edit.on_show_in_tree(move |i| w(&|b| b.show_in_tree(i.max(0) as usize)));
         let w = with.clone();
         edit.on_drop_list(move |i, data, zone| {
             w(&|b| {
@@ -892,7 +904,10 @@ impl Browser {
                     b.visible_nodes.get(i.max(0) as usize),
                     DropZone::from_ui(zone),
                 ) {
-                    b.move_lists_to_node(&ids, at, zone);
+                    match b.pin_drop(i.max(0) as usize, zone) {
+                        Some((target, after)) => b.pin_lists(&ids, target, after),
+                        None => b.move_lists_to_node(&ids, at, zone),
+                    }
                 }
             })
         });

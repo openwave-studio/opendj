@@ -68,10 +68,7 @@ impl Browser {
         match made {
             Ok(id) => {
                 self.reload_tree(Some(id));
-                self.visible_nodes
-                    .iter()
-                    .position(|&n| n == self.current_node)
-                    .map_or(-1, |p| p as i32)
+                self.current_row().map_or(-1, |p| p as i32)
             }
             Err(e) => {
                 eprintln!("can't make a list: {e}");
@@ -305,10 +302,7 @@ impl Browser {
         let Some(id) = self.own_list_at(row) else {
             return;
         };
-        let current = self
-            .visible_nodes
-            .iter()
-            .position(|&n| n == self.current_node);
+        let current = self.current_row();
         if self.list_picks.is_empty() {
             if let Some(own) = current.and_then(|c| self.own_list_at(c)) {
                 self.list_picks.push(own);

@@ -61,6 +61,7 @@ mod navigation;
 mod pages;
 mod panels;
 mod picks;
+mod pins;
 mod played;
 mod playlist_files;
 mod prep;
@@ -387,6 +388,7 @@ const BUILT_IN_NAMES: &[&str] = &[
     opendj_i18n::tr_static!("Crates"),
     opendj_i18n::tr_static!("Playlists"),
     opendj_i18n::tr_static!("Imported"),
+    opendj_i18n::tr_static!("Pinned"),
     opendj_i18n::tr_static!("Smart Lists"),
     opendj_i18n::tr_static!("My Lists"),
     opendj_i18n::tr_static!("Intake"),
@@ -693,6 +695,15 @@ pub struct Browser {
     nodes: Vec<Node>,
     /// Indices into `nodes` of the rows currently shown in the tree.
     visible_nodes: Vec<usize>,
+    /// The depth each shown row is drawn at: its node's, except under
+    /// Pinned, where a pinned list sits at the first level.
+    row_depths: Vec<i32>,
+    /// The lists under Pinned, in order (see `pins`), and which of the
+    /// shown rows are theirs.
+    pins: Vec<i64>,
+    pin_rows: std::ops::Range<usize>,
+    /// The selection was picked under Pinned, so it is highlighted there.
+    via_pin: bool,
     current_node: usize,
     search: String,
     sort_column: i32,
