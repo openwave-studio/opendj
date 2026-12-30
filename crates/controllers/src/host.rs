@@ -914,7 +914,7 @@ impl Host {
                 if let Some(old) = st.moved.as_ref().filter(|old| **old != k) {
                     pickup::forget(old, &self.name);
                 }
-                pickup::note(&k, p, &self.name);
+                pickup::note(h, p, &self.name);
             }
             st.moved = Some(k);
         }
@@ -997,7 +997,7 @@ impl Host {
                 continue;
             }
             pickup::forget(&old, &self.name);
-            pickup::note(&k, p, &self.name);
+            pickup::note(&h, p, &self.name);
             st.moved = Some(k);
         }
     }
