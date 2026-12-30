@@ -979,6 +979,11 @@ impl Engine {
             slice_held: None,
             freeze: None,
             was_playing: false,
+            ramp: 1.0,
+            braking: false,
+            rest_pos: 0.0,
+            smooth_start: false,
+            instant_start: false,
             cue_edge: Edge::default(),
             cup_edge: Edge::default(),
             zero_edge: Edge::default(),
@@ -2740,8 +2745,10 @@ impl Engine {
             /// (see [`StemLane`]): those stems are left out of `stems`.
             lanes: [Option<([f32; MAX_STEMS], [f32; MAX_STEMS])>; LANES],
         }
+        let sync_on_play = self.master.sync_on_play.get_bool();
         let plans: [Plan; NUM_DECKS] = std::array::from_fn(|i| {
             let d = &mut self.decks[i];
+            d.instant_start = sync_on_play || d.c.sync_enabled.get_bool();
             let sr = d.source_rate();
             let eq_to = std::array::from_fn(|k| {
                 if external {
@@ -2795,7 +2802,9 @@ impl Engine {
                 d.c.scratch2_enable.get_bool() || d.c.scrub_enable.get_bool() || d.vinyl.active();
             // Holding the overview cuts the sound at once instead of winding
             // down through what the deck was playing.
-            let from = if d.c.seek_hold.get_bool() || (playing != d.was_playing && !held) {
+            let from = if d.c.seek_hold.get_bool()
+                || (playing != d.was_playing && !held && !d.smooth_start)
+            {
                 target
             } else {
                 d.velocity
@@ -2806,7 +2815,9 @@ impl Engine {
                 && !playing
                 && !held
                 && !d.c.seek_hold.get_bool()
-                && d.velocity != 0.0;
+                && d.velocity != 0.0
+                // A PLAY brake slows the sound down to silence instead.
+                && target == 0.0;
             d.was_playing = playing;
             // Key lock and key shifts go through the time-stretcher while
             // playing forwards, nudges and pitch bends included; scratching,
@@ -2821,7 +2832,10 @@ impl Engine {
                 && target > 0.0
                 && from.max(target) <= MAX_RATE
                 && !held
-                && d.c.rate_search.get() == 0.0;
+                && d.c.rate_search.get() == 0.0
+                // A PLAY brake or spin-up drops and raises the pitch, as a
+                // record's motor does, whatever key lock says.
+                && d.ramp >= 1.0;
             let at_normal_speed = (from - 1.0).abs() < 1e-6 && (target - 1.0).abs() < 1e-6;
             let needed = semitones.abs() > 1e-3 || (keylock && !at_normal_speed);
             d.shift_idle = if needed || !d.shifter.is_active() {

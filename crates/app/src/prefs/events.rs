@@ -590,6 +590,18 @@ impl Prefs {
                 settings::set("hotcue_mode", json!(mode));
                 self.each_deck("hotcue_mode", mode);
             }
+            "brake_time" | "spinup_time" => {
+                let times = if id == "brake_time" {
+                    &BRAKE_TIMES
+                } else {
+                    &SPINUP_TIMES
+                };
+                let Some(&time) = times.get(index) else {
+                    return;
+                };
+                settings::set(id, json!(time));
+                self.each_deck(id, time);
+            }
             "tempo_direction" => {
                 settings::set("tempo_up_faster", json!(index == 1));
                 self.each_deck("rate_dir", rate_dir());
