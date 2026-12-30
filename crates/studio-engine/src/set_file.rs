@@ -218,6 +218,8 @@ mod tests {
         tracks[1].sends = [0.25, 0.5];
         tracks[1].params = Some([0.1; crate::sound::PARAMS]);
         tracks[2].devices.push(crate::clip::DeviceInfo {
+            // Played in MPE; older sets (no `mpe`) read as off.
+            mpe: true,
             name: "Synth".into(),
             kind: "CLAP".into(),
             on: true,
@@ -238,6 +240,7 @@ mod tests {
             .find(|(_, s)| matches!(s, Settings::Rack(_)))
             .expect("a rack in the catalog");
         tracks[3].devices.push(crate::clip::DeviceInfo {
+            mpe: false,
             name: name.into(),
             kind: "Built-in".into(),
             on: true,

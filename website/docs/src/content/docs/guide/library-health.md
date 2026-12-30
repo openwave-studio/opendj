@@ -74,7 +74,7 @@ opens the quarantine folder.
 | Missing information | No artist, title, album, year or genre, or one that says nothing, like "Unknown Artist", "Untitled" or "Track 01" | Look up online (see [Online lookup](#online-lookup)); Fill from file name… (`Artist - Title.mp3`, shown in the review table before anything is written). The page says what the flagged tracks lack, such as "80 no genre, 12 no artist or title" |
 | Low bitrate | Compressed files under 192 kb/s, which can sound dull on a big system | None yet: replace them with a better copy |
 | Re-encoded | Files that promise more than they hold: a lossless file (FLAC, WAV, AIFF, ALAC) whose sound stops below 19.5 kHz, or an MP3 or AAC of 256 kb/s or more whose sound stops below 17 kHz. They were made from a low-bitrate copy, so they sound like it. Each row says where its sound stops. openDJ measures this while it listens to your files for duplicates, in the background; files already listened to are listened to once more | None yet: replace them with a real lossless or 320 kb/s copy, or keep one that sounds fine (old recordings and some masters roll off early) |
-| Junk in names | Track numbers, web sites, "(Official Video)", underscores, or a remix or guest in the title | Clean up… (see [Clean-up](#clean-up)), Look up online |
+| Junk in names | Track numbers, web sites, "(Official Video)" and other download-site text, underscores, or a remix or guest in the title | Clean up… (see [Clean-up](#clean-up)), Look up online |
 | No cover | No picture in the file's tags or its folder | Find covers online, or one by one from the track's info panel |
 | Unrated | No stars; never counts against the score | Rate them in the list |
 | Missing files | The file isn't where your library expects it | Relink the sure ones relinks a file found under the same name in your stage folders and music folders, when there is only one; Look in a folder… searches a folder you pick (another drive, a backup) and relinks the files it finds for sure; Find file… for one track; Move to Wanted puts the track on the Wanted list with a store search, to buy again, and takes it out of your library; Remove from library |
@@ -114,15 +114,26 @@ or the track menu takes the whole batch back.
 |---|---|
 | Track numbers | `03 - Road` becomes `Road`; `Lane 8 - Fingerprint` by Lane 8 becomes `Fingerprint` |
 | Web sites | `Glue www.free-mp3.com` becomes `Glue` |
-| Video words | `Awake (Official Video) [HD]` becomes `Awake` |
-| Underscores and spaces | `bicep_glue` becomes `bicep glue` |
+| Download-site junk | `Awake (Official Video) [HD]` becomes `Awake`; `Track [Monstercat Lyric Video]`, trailing `Free Download`, `- LYRICS!` and pipe-separated download-site text go; download-site categories such as `People & Blogs` are cleared from Genre |
+| Underscores and spaces | `bicep_glue` becomes `bicep glue`; an all-caps stylised name such as `NAME_WITH_UNDERSCORE` stays |
 | Remix to its field | `Bodhi Mandala (Drumspyder Remix)` puts `Drumspyder Remix` in Remix |
-| Featured artists | `Road (feat. Arctic Lake)` by Lane 8 becomes `Road` by `Lane 8 feat. Arctic Lake` |
+| Featured artists | `Road (feat. Arctic Lake)` by Lane 8 becomes `Road` by `Lane 8 feat. Arctic Lake`; an artist prefix matching the artist tag works with this and remix extraction |
 | Title Case (off) | `CARBON BASED LIFEFORMS` becomes `Carbon Based Lifeforms` |
 
 Each rule can be turned off in Settings › Library › Health, under
 Clean-up. Titles that start with a number, such as `99 Luftballons`, stay
 as they are.
+
+**Rename files** under Settings › Library › Health › Clean-up is off by
+default. When it is on, **Apply** also renames each file to
+`Artist - Title (Remix).ext` from the cleaned tags, and the review table
+previews each filename change. Collisions, cloud-only files and tracks
+without an artist and title are skipped, and the library's paths follow
+the files. Because the new name comes from the tags, an external ID or
+suffix in the old filename is dropped when this is on; leave it off to
+keep such filenames. It is separate from **Rename files** under
+Settings › Library › Stages, which only renames when a track moves from
+Inbox to In Prep.
 
 ## Tags
 

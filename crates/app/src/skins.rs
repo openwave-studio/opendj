@@ -1061,7 +1061,7 @@ pub fn install_ui(app: &AppWindow) {
     ui.on_show_folder(|| {
         if let Some(d) = dir() {
             let _ = std::fs::create_dir_all(&d);
-            crate::files::reveal(&d);
+            crate::files::open_folder(&d);
         }
     });
     ui.on_reveal(|id| {
@@ -1603,7 +1603,10 @@ mod tests {
             .find(|s| s.id == "opendj.circuit")
             .unwrap();
         let line = assets_line(&circuit).unwrap();
-        assert!(line.contains("3 frames (deck, fx-slot, mixer)"), "{line}");
+        assert!(
+            line.contains("4 frames (deck, fx-slot, mixer, window)"),
+            "{line}"
+        );
         assert!(
             line.contains("3 button faces (button +hover +on +pressed, pad +on, tab +on)"),
             "{line}"

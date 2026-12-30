@@ -3,7 +3,9 @@
 //! tempo and phrase labels.
 
 use super::*;
+use opendj_engine::phrases::PhraseKind;
 use opendj_i18n::tr;
+use opendj_waveform::PhraseKind as WaveformPhraseKind;
 
 /// How long an alert stays on screen.
 pub(crate) const ALERT_SECONDS: Duration = Duration::from_secs(8);
@@ -394,7 +396,7 @@ impl Decks {
             memory: crate::deck_memory::get(deck, t.id),
             slip: Some(h.slip_position.get()).filter(|&s| s >= 0.0),
             gain: wave_look::gain_scale(h.pregain.get()),
-            phrases,
+            phrases: waveform_phrases(&phrases),
             tempos: Vec::new(),
             keys: Vec::new(),
         }
@@ -451,8 +453,29 @@ pub(crate) fn same_deck_info(old: &DeckInfo, new: &DeckInfo) -> bool {
     lists_same && covers_same && rest(old) == rest(new)
 }
 
-/// Where each phrase starts and its kind, as the waveforms draw them.
+/// Where each phrase starts and its kind, as the counter and overview draw them.
 pub(crate) type Phrases = Vec<(f64, PhraseKind)>;
+
+/// The waveform shader's phrase kind, converted at the waveform boundary.
+fn waveform_kind(kind: PhraseKind) -> WaveformPhraseKind {
+    match kind {
+        PhraseKind::Intro => WaveformPhraseKind::Intro,
+        PhraseKind::Build => WaveformPhraseKind::Build,
+        PhraseKind::Drop => WaveformPhraseKind::Drop,
+        PhraseKind::Breakdown => WaveformPhraseKind::Breakdown,
+        PhraseKind::Outro => WaveformPhraseKind::Outro,
+        PhraseKind::Chorus => WaveformPhraseKind::Chorus,
+        PhraseKind::Verse => WaveformPhraseKind::Verse,
+    }
+}
+
+/// Phrases with their kinds as the waveform shader draws them.
+fn waveform_phrases(phrases: &[(f64, PhraseKind)]) -> Vec<(f64, WaveformPhraseKind)> {
+    phrases
+        .iter()
+        .map(|&(start, kind)| (start, waveform_kind(kind)))
+        .collect()
+}
 
 /// A track's tempo labels: where each is and its tempo (see
 /// `BeatGrid::tempo_labels`).
@@ -558,7 +581,7 @@ impl Gpu {
         });
         let phrases = match lead {
             Some((t, l, seconds)) if flags => {
-                let found = self.phrases(l, t);
+                let found = waveform_phrases(&self.phrases(l, t));
                 live_trace::track_phrases(t, seconds, lead_speed(l), w.play_seconds, &found)
             }
             _ => Vec::new(),
@@ -837,7 +860,7 @@ impl Gpu {
             };
             self.beat_count(app, d, track, play_seconds, speed != 0.0, &phrases, phase);
             let flags = if show_flags {
-                phrases.clone()
+                waveform_phrases(&phrases)
             } else {
                 Vec::new()
             };

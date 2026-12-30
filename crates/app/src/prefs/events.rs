@@ -1062,7 +1062,7 @@ impl Prefs {
                 let _ = std::fs::create_dir_all(&dir);
                 match self.recorder.file().filter(|f| f.exists()) {
                     Some(file) => crate::files::reveal(&file),
-                    None => crate::files::reveal(&dir),
+                    None => crate::files::open_folder(&dir),
                 };
             }
             "rescan" => {

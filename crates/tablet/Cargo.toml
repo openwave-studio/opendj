@@ -17,13 +17,13 @@ opendj-controllers = { path = "../controllers" }
 opendj-i18n = { path = "../i18n" }
 # Without Whisper: word-timed lyrics aren't part of the iPad build.
 opendj-engine = { path = "../engine", default-features = false }
+# Pure app logic shared with the desktop (Automix phrase plans, beat counter).
+opendj-app-core = { path = "../app-core" }
 # Audio plugins (AUv3 on iPadOS), run inside the app (see src/plugins.rs).
 opendj-plugin-host = { path = "../plugin-host", default-features = false }
 # The Mac's library, read from one of its backups (see src/shared.rs).
 opendj-library = { path = "../library" }
 zip = { version = "9", default-features = false, features = ["deflate"] }
-# The phrase kinds of the desktop's beat counter, which the decks share.
-opendj-waveform = { path = "../waveform" }
 # Hot cues kept between launches (see src/cues.rs).
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"

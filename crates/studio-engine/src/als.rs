@@ -437,6 +437,7 @@ fn device(d: Node) -> DeviceInfo {
             |p| p.name.clone(),
         );
         return DeviceInfo {
+            mpe: false,
             name,
             kind: kind.into(),
             on,
@@ -488,6 +489,7 @@ fn device(d: Node) -> DeviceInfo {
         other => other,
     };
     DeviceInfo {
+        mpe: false,
         name: match user {
             Some(u) if u != live => format!("{u} ({live})"),
             _ => live.to_string(),
@@ -1813,6 +1815,7 @@ fn impulse(d: Node) -> crate::rack::RackSettings {
             ..Default::default()
         };
         let mut devices = vec![DeviceInfo {
+            mpe: false,
             name: "Simpler".into(),
             kind: "Built-in".into(),
             on: true,
@@ -1821,6 +1824,7 @@ fn impulse(d: Node) -> crate::rack::RackSettings {
         }];
         if flag(&format!("DecaySatOn.{i}")) {
             devices.push(DeviceInfo {
+                mpe: false,
                 name: "Saturator".into(),
                 kind: "Built-in".into(),
                 on: true,

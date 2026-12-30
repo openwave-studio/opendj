@@ -31,6 +31,7 @@ pub fn from_json(v: &Value) -> Vec<DeviceInfo> {
                 _ => return None,
             };
             Some(DeviceInfo {
+                mpe: false,
                 name: t.name.clone(),
                 kind: t.format.into(),
                 on: true,

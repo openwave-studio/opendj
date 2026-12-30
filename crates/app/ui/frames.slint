@@ -26,6 +26,18 @@ export global Frames {
     // own solid fill.
     in property <SkinArt> library;
     in property <SkinArt> waveform;
+    // The window's outline (add-skin-shapes 6): the app sits inside its
+    // unstretched edges and the window is see-through outside the shape.
+    // Only where the platform allows it and the DJ left it on.
+    in property <SkinArt> window;
+    in property <bool> window-allowed: false;
+    out property <bool> window-shaped: window-allowed && window.art.width > 0;
+    // How far in from each side the app sits: 16 px at most, so the
+    // layouts keep their room.
+    out property <length> window-top: window-shaped ? min(16px, window.top * 1px / max(window.scale, 0.01)) : 0px;
+    out property <length> window-right: window-shaped ? min(16px, window.right * 1px / max(window.scale, 0.01)) : 0px;
+    out property <length> window-bottom: window-shaped ? min(16px, window.bottom * 1px / max(window.scale, 0.01)) : 0px;
+    out property <length> window-left: window-shaped ? min(16px, window.left * 1px / max(window.scale, 0.01)) : 0px;
 }
 
 // A button's faces: plain, under the pointer, lit and held down. Rust

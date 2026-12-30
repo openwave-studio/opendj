@@ -291,6 +291,7 @@ and validate warns.
 | --- | --- | --- |
 | `frames/deck.svg`, `frames/mixer.svg`, `frames/fx-slot.svg`, `frames/card.svg`, `frames/top-bar.svg` | panel fills, under the controls | fill the middle with `var(--panel)`; keep edges thin so controls near them stay clear |
 | `frames/library.svg`, `frames/waveform.svg` | edges over the library and waveforms | transparent middle; never fill it |
+| `frames/window.svg` | the window's outline (macOS only; the app sits inside its slice edges and the window is see-through outside the shape) | edges 6 to 10 units; opaque fill such as `var(--background)` |
 | `buttons/button.svg`, `pill`, `pad`, `play`, `cue`, `sync`, `tab` | button faces under the label | small (about 28×22); add `-hover`, `-on`, `-pressed` files for states; make `-on` clearly lit (e.g. `var(--selection)` fill, `var(--accent)` edge) |
 
 Example `buttons/button-on.svg`:

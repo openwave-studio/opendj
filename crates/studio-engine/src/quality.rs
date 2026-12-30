@@ -120,6 +120,7 @@ fn fresh(name: &str) -> Settings {
 
 fn info(name: &str, s: Settings) -> crate::clip::DeviceInfo {
     crate::clip::DeviceInfo {
+        mpe: false,
         name: name.into(),
         kind: "Built-in".into(),
         on: true,

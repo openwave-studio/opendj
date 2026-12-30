@@ -41,7 +41,7 @@ pub fn install() {
             thread.name().unwrap_or("unnamed"),
             Backtrace::force_capture(),
         );
-        let stamp = chrono::Local::now().format("%Y-%m-%d-%H%M%S");
+        let stamp = jiff::ZonedDateTime::now().strftime("%Y-%m-%d-%H%M%S");
         let path = dir.join(format!("crash-{stamp}.txt"));
         if let Ok(mut file) = std::fs::File::create(&path) {
             let _ = file.write_all(report.as_bytes());
@@ -188,7 +188,7 @@ mod native_crash {
                 describe(code),
                 Backtrace::force_capture(),
             );
-            let stamp = chrono::Local::now().format("%Y-%m-%d-%H%M%S");
+            let stamp = jiff::ZonedDateTime::now().strftime("%Y-%m-%d-%H%M%S");
             let path = dir.join(format!("crash-{stamp}.txt"));
             if let Ok(mut file) = std::fs::File::create(&path) {
                 let _ = file.write_all(report.as_bytes());

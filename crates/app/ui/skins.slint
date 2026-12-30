@@ -162,6 +162,11 @@ export global SkinsUi {
     callback logo-own();
     // `place` is "jog" or "deck-art".
     callback logo-show(place: string, on: bool);
+    // The skin draws the window's outline (frames/window.svg) and this
+    // platform can show it; and whether the DJ left it on.
+    in property <bool> skin-has-window;
+    in property <bool> window-shape: true;
+    callback window-shape-toggled(on: bool);
     callback open-tweaks();
     // Closes Settings and starts Inspect skin.
     callback inspect();
@@ -637,6 +642,15 @@ component AdjustSkin inherits VerticalLayout {
             chosen: o.chosen;
             title: o.label;
             picked(i) => { SkinsUi.layout-option(o.id, o.choices[i]); }
+        }
+        Rectangle { horizontal-stretch: 1; }
+    }
+    if SkinsUi.skin-has-window: SectionLabel { text: "WINDOW"; }
+    if SkinsUi.skin-has-window: TweakRow {
+        label: @tr("Window outline");
+        VerticalLayout {
+            alignment: center;
+            Switch { on: SkinsUi.window-shape; toggled(on) => { SkinsUi.window-shape-toggled(on); } }
         }
         Rectangle { horizontal-stretch: 1; }
     }

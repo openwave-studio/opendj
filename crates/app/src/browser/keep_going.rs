@@ -236,7 +236,7 @@ impl Browser {
         }
         self.keep_going.after = Some(end);
         let members = self.pool_members();
-        let now = chrono::Utc::now().timestamp();
+        let now = jiff::Timestamp::now().as_second();
         let queued: HashSet<usize> = self.side[0].iter().copied().collect();
         let k = &self.keep_going;
         let members: Vec<usize> = members

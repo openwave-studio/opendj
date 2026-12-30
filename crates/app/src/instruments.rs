@@ -151,6 +151,7 @@ pub fn track_device(item: i32) -> Option<DeviceInfo> {
             .into_iter()
             .find(|(n, _)| *n == name)?;
         Some(DeviceInfo {
+            mpe: false,
             name: name.into(),
             kind: "Built-in".into(),
             on: true,
@@ -211,6 +212,7 @@ fn plugin_device(
         _ => return None,
     };
     Some(DeviceInfo {
+        mpe: false,
         name: name.into(),
         kind: format.into(),
         on: true,

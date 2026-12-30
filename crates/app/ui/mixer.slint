@@ -735,6 +735,9 @@ export component SideKnob inherits Rectangle {
     in property <bool> cfx-menu-left: deck == 1;
     // Condensed capital labels (the 2-Deck mixer).
     in property <bool> caps: false;
+    // A right click on a High, Mid or Low knob, in any mode (the filter
+    // knob's own right-click picks its Color FX).
+    callback band-right-clicked();
     property <string> ch: "[Channel" + (deck + 1) + "]";
     property <string> eq: "[EqualizerRack1_" + ch + "_Effect1]";
     property <string> sculpt: "[Sculpt_" + ch + "]";
@@ -767,6 +770,8 @@ export component SideKnob inherits Rectangle {
             right-clicked => {
                 if place == 3 {
                     cfx-menu.open();
+                } else {
+                    root.band-right-clicked();
                 }
             }
         }
@@ -775,6 +780,7 @@ export component SideKnob inherits Rectangle {
             caps: caps;
             group: stem;
             key: "volume";
+            right-clicked => { if place != 3 { root.band-right-clicked(); } }
             label: [@tr("Hi-hat"), @tr("Vocal"), @tr("Kick"), @tr("Bass")][place];
             origin: 0;
             look: 4;
@@ -786,6 +792,7 @@ export component SideKnob inherits Rectangle {
             caps: caps;
             group: sculpt;
             key: ["lpf", "freq", "gain", "hpf"][place];
+            right-clicked => { if place != 3 { root.band-right-clicked(); } }
             label: ["LPF", @tr("Freq"), @tr("Cut/Boost"), "HPF"][place];
             origin: [1, 0.5, 0.5, 0][place];
             look: place == 1 || place == 2 ? 1 : 2;

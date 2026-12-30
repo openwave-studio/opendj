@@ -101,7 +101,7 @@ fn listen(t: &Track, at: Option<i64>) -> Value {
 }
 
 fn now() -> i64 {
-    chrono::Utc::now().timestamp()
+    jiff::Timestamp::now().as_second()
 }
 
 /// The track heard now, and how long it has been.

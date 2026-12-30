@@ -28,12 +28,13 @@ use vst3::Steinberg::Vst::{
     Event__type0, IAudioProcessor, IAudioProcessorTrait, IComponent, IComponentHandler,
     IComponentHandlerTrait, IComponentTrait, IConnectionPoint, IConnectionPointTrait,
     IEditController, IEditControllerTrait, IEventList, IEventListTrait, IHostApplication,
-    IHostApplicationTrait, IMidiMapping, IMidiMappingTrait, IParamValueQueue,
-    IParamValueQueueTrait, IParameterChanges, IParameterChangesTrait, MediaTypes_, NoteOffEvent,
-    NoteOnEvent, ParamID, ParamValue, ParameterInfo, ParameterInfo_::ParameterFlags_,
-    PolyPressureEvent, ProcessContext, ProcessContext_::StatesAndFlags_, ProcessData,
-    ProcessModes_, ProcessSetup, RestartFlags_, SpeakerArr, SpeakerArrangement, String128,
-    SymbolicSampleSizes_,
+    IHostApplicationTrait, IMidiMapping, IMidiMappingTrait, INoteExpressionController,
+    INoteExpressionControllerTrait, IParamValueQueue, IParamValueQueueTrait, IParameterChanges,
+    IParameterChangesTrait, MediaTypes_, NoteExpressionTypeIDs_, NoteExpressionTypeInfo,
+    NoteExpressionValueEvent, NoteOffEvent, NoteOnEvent, ParamID, ParamValue, ParameterInfo,
+    ParameterInfo_::ParameterFlags_, PolyPressureEvent, ProcessContext,
+    ProcessContext_::StatesAndFlags_, ProcessData, ProcessModes_, ProcessSetup, RestartFlags_,
+    SpeakerArr, SpeakerArrangement, String128, SymbolicSampleSizes_,
 };
 use vst3::Steinberg::{
     kInvalidArgument, kResultFalse, kResultOk, kResultTrue, tresult, FUnknown, IBStream,
@@ -49,6 +50,7 @@ use vst3::{Class, ComPtr, ComWrapper, Interface};
 use crate::client::Transport;
 use crate::descriptor::{features, Descriptor, AUDIO_MODULE};
 use crate::effects::{arrange, EditorSize, Effect, Info, Loaded, MainThread, Param, ParentWindow};
+use crate::mpe::Move;
 use crate::presets::{pack_states, unpack_states};
 use crate::shm::{Midi, CHANNELS, MAX_EVENTS, MAX_PARAMS};
 
@@ -499,6 +501,14 @@ impl IParameterChangesTrait for Changes {
 /// allocates.
 struct Events {
     list: RefCell<Vec<Event>>,
+    /// The note expressions the plug-in takes: Tuning, and Brightness.
+    /// With Tuning, a note's own MPE moves reach it as those (CC74 only
+    /// with Brightness too), not through [`MidiMap`].
+    note_expressions: Cell<(bool, bool)>,
+    held: Cell<crate::mpe::Held>,
+    /// Which of the last block's messages became note expressions, by
+    /// place, so [`MidiMap`] leaves them alone.
+    taken: Cell<u128>,
 }
 
 unsafe impl Send for Events {}
@@ -508,10 +518,58 @@ impl Class for Events {
     type Interfaces = (IEventList,);
 }
 
+/// A note's id: its channel and key, the same from on to off.
+fn note_id(ch: u8, key: u8) -> i32 {
+    i32::from(ch & 15) * 128 + i32::from(key & 127)
+}
+
+/// A member channel's move as the VST3 event for one of its notes: Tuning
+/// and Brightness as note expression values, pressure as poly pressure.
+fn move_event(frame: u32, ch: u8, key: u8, mv: Move) -> Event {
+    // SAFETY: an all-zero Event is a valid (empty) event.
+    let mut e: Event = unsafe { std::mem::zeroed() };
+    e.sampleOffset = frame as i32;
+    let expression = |type_id, value| {
+        let mut e = e;
+        e.r#type = EventTypes_::kNoteExpressionValueEvent as u16;
+        e.__field0 = Event__type0 {
+            noteExpressionValue: NoteExpressionValueEvent {
+                typeId: type_id,
+                noteId: note_id(ch, key),
+                value,
+            },
+        };
+        e
+    };
+    match mv {
+        // 0.5 is none, 0 and 1 are 120 semitones down and up.
+        Move::Tuning(st) => expression(
+            NoteExpressionTypeIDs_::kTuningTypeID,
+            (0.5 + st / 240.0).clamp(0.0, 1.0),
+        ),
+        Move::Brightness(v) => expression(NoteExpressionTypeIDs_::kBrightnessTypeID, v),
+        Move::Pressure(p) => {
+            e.r#type = EventTypes_::kPolyPressureEvent as u16;
+            e.__field0 = Event__type0 {
+                polyPressure: PolyPressureEvent {
+                    channel: i16::from(ch),
+                    pitch: i16::from(key),
+                    pressure: p as f32,
+                    noteId: note_id(ch, key),
+                },
+            };
+            e
+        }
+    }
+}
+
 impl Events {
     fn new() -> Self {
         Self {
             list: RefCell::new(Vec::with_capacity(MAX_EVENTS)),
+            note_expressions: Cell::new((false, false)),
+            held: Cell::new(Default::default()),
+            taken: Cell::new(0),
         }
     }
 
@@ -521,10 +579,25 @@ impl Events {
     fn set(&self, notes: &[Midi]) {
         let mut list = self.list.borrow_mut();
         list.clear();
-        for n in notes.iter().take(MAX_EVENTS) {
+        let mut held = self.held.get();
+        let mut taken = 0u128;
+        let id = note_id;
+        for (i, n) in notes.iter().take(MAX_EVENTS).enumerate() {
+            held.note(n);
             // SAFETY: an all-zero Event is a valid (empty) event.
             let mut e: Event = unsafe { std::mem::zeroed() };
             e.sampleOffset = n.frame as i32;
+            let (tuning, brightness) = self.note_expressions.get();
+            let takes = |mv: &Move| tuning && (brightness || !matches!(mv, Move::Brightness(_)));
+            if let Some((ch, mv)) = held.member_move(n).filter(|(_, mv)| takes(mv)) {
+                taken |= 1 << i;
+                for key in held.keys(ch) {
+                    if list.len() < list.capacity() {
+                        list.push(move_event(n.frame, ch, key, mv));
+                    }
+                }
+                continue;
+            }
             if let Some((ch, key, vel)) = n.as_note_on() {
                 e.r#type = EventTypes_::kNoteOnEvent as u16;
                 e.__field0 = Event__type0 {
@@ -534,9 +607,19 @@ impl Events {
                         tuning: 0.0,
                         velocity: vel,
                         length: 0,
-                        noteId: -1,
+                        noteId: id(ch, key),
                     },
                 };
+                // The moves its channel had before it started.
+                if list.len() < list.capacity() {
+                    list.push(e);
+                }
+                for mv in held.starting(ch).filter(|mv| takes(mv)) {
+                    if list.len() < list.capacity() {
+                        list.push(move_event(n.frame, ch, key, mv));
+                    }
+                }
+                continue;
             } else if let Some((ch, key)) = n.as_note_off() {
                 e.r#type = EventTypes_::kNoteOffEvent as u16;
                 e.__field0 = Event__type0 {
@@ -544,7 +627,7 @@ impl Events {
                         channel: ch as i16,
                         pitch: key as i16,
                         velocity: 0.0,
-                        noteId: -1,
+                        noteId: id(ch, key),
                         tuning: 0.0,
                     },
                 };
@@ -555,14 +638,26 @@ impl Events {
                         channel: (n.data[0] & 15) as i16,
                         pitch: n.data[1] as i16,
                         pressure: n.data[2] as f32 / 127.0,
-                        noteId: -1,
+                        noteId: id(n.data[0] & 15, n.data[1]),
                     },
                 };
             } else {
                 continue;
             }
-            list.push(e);
+            // Never grows here (the audio thread): a chord's moves can
+            // fill it.
+            if list.len() < list.capacity() {
+                list.push(e);
+            }
         }
+        self.held.set(held);
+        self.taken.set(taken);
+    }
+
+    /// Whether the last [`Events::set`] took `notes[i]` as a note
+    /// expression.
+    fn took(&self, i: usize) -> bool {
+        i < 128 && self.taken.get() & (1 << i) != 0
     }
 }
 
@@ -1216,6 +1311,10 @@ pub fn load(
         }
 
         let listed = arrange(&mut params, &[], picks);
+        let events = Events::new();
+        events
+            .note_expressions
+            .set(note_expressions(controller.as_ref()));
 
         let effect = Vst3Effect {
             processor: Send2(processor),
@@ -1225,7 +1324,7 @@ pub fn load(
             changes: ComWrapper::new(Changes::new(MAX_PARAMS + EDITS + MAX_EVENTS)),
             edits: edits.clone(),
             out_changes: ComWrapper::new(Changes::new(64)),
-            events: ComWrapper::new(Events::new()),
+            events: ComWrapper::new(events),
             out_events: ComWrapper::new(Events::new()),
             midi_out: Vec::with_capacity(MAX_EVENTS),
             has_input,
@@ -1265,14 +1364,40 @@ pub fn load(
     }
 }
 
+/// Whether the plug-in takes a note's Tuning, and its Brightness, as note
+/// expressions on its first event bus (a member channel's, where MPE
+/// notes play).
+///
+/// # Safety
+/// `controller` must be a live edit controller.
+unsafe fn note_expressions(controller: Option<&ComPtr<IEditController>>) -> (bool, bool) {
+    let Some(nec) = controller.and_then(|c| c.cast::<INoteExpressionController>()) else {
+        return (false, false);
+    };
+    let mut found = (false, false);
+    for i in 0..nec.getNoteExpressionCount(0, 1).clamp(0, 256) {
+        let mut info: NoteExpressionTypeInfo = std::mem::zeroed();
+        if ok(nec.getNoteExpressionInfo(0, 1, i, &mut info)) {
+            found.0 |= info.typeId == NoteExpressionTypeIDs_::kTuningTypeID;
+            found.1 |= info.typeId == NoteExpressionTypeIDs_::kBrightnessTypeID;
+        }
+    }
+    found
+}
+
 /// Which parameter a MIDI controller, channel pressure or pitch bend moves,
-/// as the plug-in's IMidiMapping says (on its first event bus, channel 1),
-/// read once when it loads.
+/// as the plug-in's IMidiMapping says (on its first event bus), read once
+/// when it loads. Each channel has its own: an MPE plug-in without note
+/// expressions (most JUCE ones) maps a member channel's bend, CC74 and
+/// pressure to that channel's voice.
 struct MidiMap {
-    /// By VST3 controller number: 0-127 the CCs, 128 channel pressure, 129
-    /// pitch bend.
+    /// By channel, then VST3 controller number: 0-127 the CCs, 128 channel
+    /// pressure, 129 pitch bend.
     ids: Vec<Option<ParamID>>,
 }
+
+/// Controller numbers per channel in [`MidiMap::ids`].
+const CONTROLLERS: usize = PITCH_BEND + 1;
 
 /// VST3's controller numbers past the CCs.
 const AFTERTOUCH: usize = 128;
@@ -1283,11 +1408,12 @@ impl MidiMap {
     /// `controller` must be a live edit controller.
     unsafe fn read(controller: Option<&ComPtr<IEditController>>) -> MidiMap {
         let mapping = controller.and_then(|c| c.cast::<IMidiMapping>());
-        let ids = (0..=PITCH_BEND)
-            .map(|n| {
+        let ids = (0..16 * CONTROLLERS)
+            .map(|i| {
                 let m = mapping.as_ref()?;
+                let (ch, n) = (i / CONTROLLERS, i % CONTROLLERS);
                 let mut id: ParamID = 0;
-                ok(m.getMidiControllerAssignment(0, 0, n as i16, &mut id)).then_some(id)
+                ok(m.getMidiControllerAssignment(0, ch as i16, n as i16, &mut id)).then_some(id)
             })
             .collect();
         MidiMap { ids }
@@ -1303,7 +1429,11 @@ impl MidiMap {
             0xe0 => (PITCH_BEND, ((b as u16) << 7 | a as u16) as f64 / 16383.0),
             _ => return None,
         };
-        Some((self.ids.get(number).copied().flatten()?, value))
+        // A channel the plug-in maps nothing on goes by channel 1's, as
+        // most non-MPE plug-ins answer only for it.
+        let at = usize::from(status & 15) * CONTROLLERS + number;
+        let id = self.ids.get(at).copied().flatten();
+        Some((id.or(self.ids.get(number).copied().flatten())?, value))
     }
 }
 
@@ -1373,11 +1503,16 @@ impl Effect for Vst3Effect {
                     self.changes.push(id, value);
                 }
             }
-            for (id, value) in notes.iter().filter_map(|n| self.midi_map.change(n)) {
+            self.events.set(notes);
+            let changes = notes
+                .iter()
+                .enumerate()
+                .filter(|&(i, _)| !self.events.took(i))
+                .filter_map(|(_, n)| self.midi_map.change(n));
+            for (id, value) in changes {
                 self.changes.set(id, value);
             }
             self.out_changes.clear();
-            self.events.set(notes);
             self.out_events.set(&[]);
             for (ch, data) in input.iter().enumerate() {
                 self.input[ch][..frames].copy_from_slice(data);
@@ -1466,7 +1601,7 @@ mod tests {
 
     #[test]
     fn controllers_pressure_and_bend_move_the_mapped_parameters() {
-        let mut ids = vec![None; PITCH_BEND + 1];
+        let mut ids = vec![None; 16 * CONTROLLERS];
         ids[1] = Some(11);
         ids[AFTERTOUCH] = Some(12);
         ids[PITCH_BEND] = Some(13);
@@ -1494,6 +1629,78 @@ mod tests {
         // SAFETY: the type says which field is set.
         let p = unsafe { list[0].__field0.polyPressure };
         assert_eq!((p.channel, p.pitch, p.pressure), (1, 60, 1.0));
+    }
+
+    #[test]
+    fn member_channel_moves_become_note_expressions() {
+        let events = Events::new();
+        events.note_expressions.set((true, false));
+        let m = |data| Midi { frame: 0, data };
+        let [c0, c1, c2] = crate::mpe::configuration(15).map(m);
+        events.set(&[
+            c0,
+            c1,
+            c2,
+            // Before its note: the note takes it up as it starts.
+            m([0xE2, 0, 96]),
+            Midi::note_on(0, 2, 60, 100),
+            Midi::note_on(0, 2, 64, 100),
+            m([0xD2, 127, 0]),
+            m([0xE0, 0, 96]),
+            m([0xB2, 74, 127]),
+        ]);
+        let list = events.list.borrow();
+        // 60 and its first Tuning, 64 and its Tuning, pressure for each;
+        // channel 1's bend, and CC74 without Brightness, stay for the MIDI
+        // mapping.
+        assert_eq!(list.len(), 6);
+        // SAFETY: the type says which field is set.
+        unsafe {
+            assert_eq!(list[0].__field0.noteOn.noteId, 2 * 128 + 60);
+            let t = list[1].__field0.noteExpressionValue;
+            assert_eq!(
+                list[1].r#type,
+                EventTypes_::kNoteExpressionValueEvent as u16
+            );
+            assert_eq!(t.typeId, NoteExpressionTypeIDs_::kTuningTypeID);
+            assert_eq!(t.noteId, 2 * 128 + 60);
+            assert!((t.value - 0.6).abs() < 1e-9, "24 semitones up of 120");
+            assert_eq!(list[3].__field0.noteExpressionValue.noteId, 2 * 128 + 64);
+            let p = list[4].__field0.polyPressure;
+            assert_eq!((p.noteId, p.pressure), (2 * 128 + 60, 1.0));
+        }
+        assert!(events.took(3) && events.took(6));
+        assert!(!events.took(4) && !events.took(7) && !events.took(8));
+    }
+
+    #[test]
+    fn without_a_zone_or_note_expressions_channels_use_the_mapping() {
+        let events = Events::new();
+        events.note_expressions.set((true, true));
+        let bend = Midi {
+            frame: 0,
+            data: [0xE2, 0, 96],
+        };
+        events.set(&[Midi::note_on(0, 2, 60, 100), bend]);
+        assert!(!events.took(1), "no MPE zone set up");
+        let mut ids = vec![None; 16 * CONTROLLERS];
+        ids[2 * CONTROLLERS + PITCH_BEND] = Some(7);
+        ids[1] = Some(11);
+        let map = MidiMap { ids };
+        assert_eq!(map.change(&bend).map(|c| c.0), Some(7));
+        assert_eq!(
+            map.change(&Midi {
+                frame: 0,
+                data: [0xE0, 0, 64]
+            }),
+            None
+        );
+        // A channel with no mapping of its own goes by channel 1's.
+        let cc = Midi {
+            frame: 0,
+            data: [0xB3, 1, 127],
+        };
+        assert_eq!(map.change(&cc), Some((11, 1.0)));
     }
 
     #[test]

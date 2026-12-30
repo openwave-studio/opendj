@@ -246,7 +246,9 @@ mod tests {
         let circuit = skins.iter().find(|s| s.id == "opendj.circuit").unwrap();
         assert!(circuit.icons.len() >= 10, "{:?}", circuit.icons.len());
         assert_eq!(circuit.faces.len(), 1);
-        assert_eq!(circuit.frames.len(), 3);
+        assert_eq!(circuit.frames.len(), 4);
+        let window = circuit.frames.iter().find(|a| a.name == "window").unwrap();
+        assert_eq!(window.slice, [8.0; 4]);
         assert_eq!(circuit.buttons.len(), 8);
         assert_eq!(circuit.number_font.as_deref(), Some("Share Tech Mono"));
         assert_eq!(circuit.fonts.len(), 1);
