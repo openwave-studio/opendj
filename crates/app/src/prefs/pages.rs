@@ -502,7 +502,7 @@ impl Prefs {
                             "auto_reset_follow",
                             SEGMENTED,
                             &tr!("Controller Mode"),
-                            &tr!("What a reset does to gain, EQ, filter and tempo when your controller has a                              knob or fader for them. Follow takes the knob's position, so it works at once.                              Reset goes back to the middle, and the knob waits until you turn it through                              that point."),
+                            &tr!("What a reset does to gain, EQ, filter and tempo when your controller has a knob or fader for them. Follow takes the knob's position, so it works at once. Reset goes back to normal on screen, and the knob waits until you turn it through that point."),
                         )
                     });
                 }

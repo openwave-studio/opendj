@@ -198,7 +198,10 @@ impl ControlHandle {
     /// Notes where the hardware for this control sits, or `None` once it
     /// is no longer known (the controller left, or moved to another deck).
     pub fn set_hardware_parameter(&self, parameter: Option<f64>) {
-        let bits = parameter.map_or(NO_HARDWARE, |p| p.clamp(0.0, 1.0).to_bits());
+        // A script can write anything, a NaN included: that is no position.
+        let bits = parameter
+            .filter(|p| p.is_finite())
+            .map_or(NO_HARDWARE, |p| p.clamp(0.0, 1.0).to_bits());
         self.0.hardware.store(bits, Ordering::Relaxed);
     }
 
@@ -436,6 +439,9 @@ mod tests {
         assert_eq!(c.get(), 0.5);
         c.set_or_follow_hardware(0.5, true);
         assert_eq!(c.get(), 0.25);
+        c.set_hardware_parameter(Some(f64::NAN));
+        assert_eq!(c.hardware_parameter(), None);
+        c.set_hardware_parameter(Some(0.25));
         c.set_hardware_parameter(None);
         assert_eq!(c.hardware_parameter(), None);
         c.set_or_follow_hardware(0.5, true);
