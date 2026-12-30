@@ -25,7 +25,7 @@ on hover).
 - One `PopupWindow` component (`fx_panel.slint`), 330 px wide, under the
   cell, kept inside the window. It closes on a click outside or Esc. Only
   one is open at a time.
-- Header: effect name, "Deck 1 · FX 2", preset pill, SAVE.
+- Header: effect name, "Deck 1 · FX 2" (or "Beat FX"), preset pill, SAVE.
 - Knobs: one `ArcKnob` per `parameterK` with the name from
   `parameter_names` and a value text. A setting D/W drives (`link`, and
   `link_beat_fx` on the Beat FX, in effects.rs) is not a knob of its own:
@@ -123,6 +123,24 @@ when a plugin starts. Saved a moment after the last change; restored
 through the same `load_count` hand-over as a preset, since the first
 audio block would otherwise reset the settings. The "Deck FX defaults"
 requirement becomes the first-run state.
+
+## With add-beat-fx-targets
+
+Both changes edit `fxbar.slint` and the `effects` spec, in different
+places: that one the Beat FX header, line and section (target chips,
+hiding the section) and the unit headers; this one `FxControls`' second
+row and a new panel file. They touch no requirement in common and
+neither needs the other first; the second to land merges main.
+
+- Where Beat FX is hidden (no controller with a Beat FX section), its
+  panel is simply not reachable; nothing here shows the section.
+- The panel's header says "Beat FX" for that unit, not "Deck 1 · FX 1",
+  as that change titles its plugin windows.
+- `fx_slots` holds what a slot is loaded with; where a unit is sent stays
+  in that change's own settings. Neither stores the other's part, and a
+  preset never changes a send.
+- A Beat FX plugin can have up to five copies there (four decks and the
+  main mix); "every copy" above covers them.
 
 ## Steps
 
