@@ -18,6 +18,9 @@ export component SplashWindow inherits Window {
     // "0.9.8", and the badge beside it ("" for none).
     in property <string> version;
     in property <string> badge;
+    // About, on a nightly: which one ("Build 2026-12-29 · abc1234"), shown
+    // small under the version. "" for none.
+    in property <string> build;
     // How far startup has got, 0 to 1.
     in property <float> progress;
     // Shown as About openDJ rather than at start.
@@ -104,6 +107,19 @@ export component SplashWindow inherits Window {
                 font-weight: 600;
             }
         }
+    }
+
+    if root.about && root.build != "": Text {
+        x: 32px;
+        y: parent.height - 27px;
+        width: parent.width - 64px;
+        height: 14px;
+        text: root.build;
+        color: #9c97b3;
+        font-size: 11px;
+        font-weight: 500;
+        horizontal-alignment: right;
+        vertical-alignment: center;
     }
 
     // The progress line along the bottom edge.

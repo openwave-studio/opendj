@@ -31,7 +31,7 @@ const PAINT_WAIT: Duration = Duration::from_millis(150);
 
 /// The shortest time the splash stays up, so a quick start still shows it
 /// long enough to read rather than as a flash.
-const MIN_SHOWN: Duration = Duration::from_millis(3500);
+const MIN_SHOWN: Duration = Duration::from_millis(7000);
 
 /// How long the splash waits to close after the main window's event loop
 /// starts: `delay` for the main window to draw, longer if the splash has
@@ -60,6 +60,27 @@ fn version_and_badge(version: &str, nightly: bool, lite: bool) -> (String, &'sta
         ""
     };
     (number.to_string(), badge)
+}
+
+/// Which nightly this is, for About openDJ: "0.9.9-nightly.20261229.abc1234"
+/// (the nightly's name, from release.yml) is "Build 2026-12-29 · abc1234".
+/// Empty for any other build.
+fn nightly_build(name: &str) -> String {
+    let Some((_, rest)) = name.split_once("-nightly.") else {
+        return String::new();
+    };
+    let Some((date, commit)) = rest.split_once('.') else {
+        return String::new();
+    };
+    if date.len() != 8 || !date.bytes().all(|b| b.is_ascii_digit()) || commit.is_empty() {
+        return String::new();
+    }
+    format!(
+        "Build {}-{}-{} · {commit}",
+        &date[..4],
+        &date[4..6],
+        &date[6..]
+    )
 }
 
 /// Bottom left of About openDJ.
@@ -98,6 +119,7 @@ pub fn show_about() {
             };
             window.set_about(true);
             window.set_status(CREDITS.into());
+            window.set_build(nightly_build(option_env!("OPENDJ_BUILD").unwrap_or("")).into());
             window.on_dismiss(|| {
                 // Dropped after this callback returns, not inside it.
                 slint::Timer::single_shot(Duration::ZERO, || {
@@ -255,7 +277,7 @@ fn center(window: &SplashWindow) {
 
 #[cfg(test)]
 mod tests {
-    use super::{close_delay, tracks, version_and_badge, MIN_SHOWN};
+    use super::{close_delay, nightly_build, tracks, version_and_badge, MIN_SHOWN};
     use std::time::Duration;
 
     #[test]
@@ -286,6 +308,18 @@ mod tests {
             version_and_badge("0.9.8-dev", true, false),
             ("0.9.8".into(), "Nightly")
         );
+    }
+
+    #[test]
+    fn about_names_the_nightly_by_date_and_commit() {
+        assert_eq!(
+            nightly_build("0.9.9-nightly.20261229.abc1234"),
+            "Build 2026-12-29 · abc1234"
+        );
+        assert_eq!(nightly_build("0.9.9"), "");
+        assert_eq!(nightly_build("0.9.9-dev"), "");
+        assert_eq!(nightly_build(""), "");
+        assert_eq!(nightly_build("0.9.9-nightly.1229.abc1234"), "");
     }
 
     #[test]
