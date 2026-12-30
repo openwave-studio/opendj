@@ -224,7 +224,7 @@ impl Browser {
             covers_found: Vec::new(),
             covers_shown: std::time::Instant::now(),
             sound_scan: crate::sound_scan::SoundScan::start(),
-            sound_match: crate::sound_match::SoundMatch::start(),
+            sounds: HashMap::new(),
             alike: Vec::new(),
             sounds_new: 0,
             health_status: String::new(),

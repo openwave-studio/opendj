@@ -145,7 +145,6 @@ mod skin_picture;
 mod skins;
 mod sleep_timer;
 mod smooth;
-mod sound_match;
 mod sound_scan;
 mod soundcloud;
 mod sources;
