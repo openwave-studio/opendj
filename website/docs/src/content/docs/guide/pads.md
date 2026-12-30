@@ -116,7 +116,7 @@ part.
 Press the **Smart Cues** button (a sparkle) in a deck's bar in 2-Deck to
 place them for the track on that deck; press it again to take off the ones
 you haven't kept. The other decks stay as they are. To get them on every
-track as it loads, turn on **Settings › Decks › Smart Cues on every track**;
+track as it loads, turn on **Settings › Decks › Smart Cues › On every track**;
 a deck's button then takes them off for the track it holds. The same page
 sets the **Bank** (B by default, so pads 1–8 stay yours) and the **Number
 of cues**. Your own cues
@@ -126,7 +126,8 @@ when the Smart cues are taken off.
 
 Smart cues are not saved on their own. Move, delete, rename or recolor any
 one of them, or press **K** in Prep, and the whole set is saved as your own
-cues. Own cues the set covered are then kept as memory cues.
+cues. Prep and 4-Deck have no Smart Cues button, so they show the set only
+with **On every track** on. Own cues the set covered are then kept as memory cues.
 
 Right-click the Smart Cues button for the bank menu, which works on the bank
 the pads show:

@@ -641,13 +641,12 @@ impl Prefs {
                     let on = crate::browser::smart_cues_chosen().is_some();
                     items.push(switch(
                         "smart_cues",
-                        &tr!("Smart Cues on every track"),
+                        &tr!("On every track"),
                         &tr!(
                             "Every track gets Smart cues when it loads: hot cues placed from its \
-                         phrases (Start, Intro end, All in, Build, Drop, Break, Drop 2 and \
-                         Outro), always on the same pads. With this off, a deck's Smart Cues \
-                         button places them for the track on that deck. Your own cues stay. \
-                         Smart cues aren't saved until you change one."
+                             phrases (Start, Intro end, All in, Build, Drop, Break, Drop 2 and \
+                             Outro), always on the same pads. Your own cues stay. Smart cues \
+                             aren't saved until you change one."
                         ),
                         on,
                     ));
@@ -686,8 +685,8 @@ impl Prefs {
                                 &tr!("Hide own cues"),
                                 &tr!(
                                     "Smart cues take every pad of their bank. Your own cues there \
-                                 come back when Smart Cues are off, and become memory cues if \
-                                 you keep the Smart cues."
+                                 come back when the Smart cues are taken off, and become memory \
+                                 cues if you keep the Smart cues."
                                 ),
                                 settings::flag("smart_cues_hide", false),
                             ),

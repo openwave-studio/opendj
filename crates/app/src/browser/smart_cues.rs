@@ -208,9 +208,16 @@ impl Browser {
         w.smart_on = Some(wanted_for(w).is_none());
     }
 
-    /// Whether each deck's Smart Cues button is lit.
+    /// Whether each deck's Smart Cues button is lit: only with a library
+    /// track on the deck, the one the button can act on.
     pub(super) fn smart_lit(&self) -> Vec<bool> {
-        self.watch.iter().map(|w| wanted_for(w).is_some()).collect()
+        self.watch
+            .iter()
+            .zip(&self.loaded)
+            .map(|(w, loaded)| {
+                loaded.is_some() && w.track.map(|(id, _)| id) == *loaded && wanted_for(w).is_some()
+            })
+            .collect()
     }
 
     /// The Smart Cues bank menu on deck `deck`, for the bank it shows:
