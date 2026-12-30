@@ -641,13 +641,19 @@ impl Prefs {
                     let on = crate::browser::smart_cues_chosen().is_some();
                     items.push(switch(
                         "smart_cues",
-                        &tr!("Smart Cues"),
-                        &tr!("Hot cues placed from each track's phrases when it loads: Start, Intro \
-                         end, All in, Build, Drop, Break, Drop 2 and Outro, always on the same \
-                         pads. Your own cues stay. Smart cues aren't saved until you change one."),
+                        &tr!("Smart Cues on every track"),
+                        &tr!(
+                            "Every track gets Smart cues when it loads: hot cues placed from its \
+                         phrases (Start, Intro end, All in, Build, Drop, Break, Drop 2 and \
+                         Outro), always on the same pads. With this off, a deck's Smart Cues \
+                         button places them for the track on that deck. Your own cues stay. \
+                         Smart cues aren't saved until you change one."
+                        ),
                         on,
                     ));
-                    if on {
+                    // The bank, count and hide choices also place the set a
+                    // deck's button shows, so they show with the switch off.
+                    {
                         items.extend([
                             PrefItem {
                                 choices: strings(&[tr!("Bank A"), tr!("Bank B")]),
