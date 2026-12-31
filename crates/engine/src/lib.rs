@@ -114,9 +114,9 @@ pub use controls::{
 };
 pub use effects::{
     color_fx_name, effect_name, parameter_defaults, parameter_names, plugin_index, spectrum_of,
-    step_effect, InstrumentView, NoteInput, PluginLink, SoloEffect, AVAILABLE_EFFECTS, COLOR_FX,
-    DEFAULT_EFFECTS, EFFECT_MENU_ORDER, MAX_BUTTON_PARAMETERS, MAX_PARAMETERS, MAX_PLUGINS,
-    PLUGIN_BASE, SCOPE_BINS, SCOPE_SAMPLES,
+    step_effect, time_parameter_index, InstrumentView, NoteInput, PluginLink, SoloEffect,
+    AVAILABLE_EFFECTS, COLOR_FX, DEFAULT_EFFECTS, EFFECT_MENU_ORDER, MAX_BUTTON_PARAMETERS,
+    MAX_PARAMETERS, MAX_PLUGINS, PLUGIN_BASE, SCOPE_BINS, SCOPE_SAMPLES,
 };
 /// The Remix deck's effect and scene names, as its controls number them.
 pub mod remix {

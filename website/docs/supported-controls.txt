@@ -2025,6 +2025,8 @@
 [EffectRack1_EffectUnit10_Effect1],clear
 [EffectRack1_EffectUnit10_Effect1],effect_selector
 [EffectRack1_EffectUnit10_Effect1],enabled
+[EffectRack1_EffectUnit10_Effect1],linked_parameters
+[EffectRack1_EffectUnit10_Effect1],load_count
 [EffectRack1_EffectUnit10_Effect1],loaded
 [EffectRack1_EffectUnit10_Effect1],loaded_effect
 [EffectRack1_EffectUnit10_Effect1],meta
@@ -2048,6 +2050,8 @@
 [EffectRack1_EffectUnit10_Effect2],clear
 [EffectRack1_EffectUnit10_Effect2],effect_selector
 [EffectRack1_EffectUnit10_Effect2],enabled
+[EffectRack1_EffectUnit10_Effect2],linked_parameters
+[EffectRack1_EffectUnit10_Effect2],load_count
 [EffectRack1_EffectUnit10_Effect2],loaded
 [EffectRack1_EffectUnit10_Effect2],loaded_effect
 [EffectRack1_EffectUnit10_Effect2],meta
@@ -2071,6 +2075,8 @@
 [EffectRack1_EffectUnit10_Effect3],clear
 [EffectRack1_EffectUnit10_Effect3],effect_selector
 [EffectRack1_EffectUnit10_Effect3],enabled
+[EffectRack1_EffectUnit10_Effect3],linked_parameters
+[EffectRack1_EffectUnit10_Effect3],load_count
 [EffectRack1_EffectUnit10_Effect3],loaded
 [EffectRack1_EffectUnit10_Effect3],loaded_effect
 [EffectRack1_EffectUnit10_Effect3],meta
@@ -2134,6 +2140,8 @@
 [EffectRack1_EffectUnit1_Effect1],clear
 [EffectRack1_EffectUnit1_Effect1],effect_selector
 [EffectRack1_EffectUnit1_Effect1],enabled
+[EffectRack1_EffectUnit1_Effect1],linked_parameters
+[EffectRack1_EffectUnit1_Effect1],load_count
 [EffectRack1_EffectUnit1_Effect1],loaded
 [EffectRack1_EffectUnit1_Effect1],loaded_effect
 [EffectRack1_EffectUnit1_Effect1],meta
@@ -2157,6 +2165,8 @@
 [EffectRack1_EffectUnit1_Effect2],clear
 [EffectRack1_EffectUnit1_Effect2],effect_selector
 [EffectRack1_EffectUnit1_Effect2],enabled
+[EffectRack1_EffectUnit1_Effect2],linked_parameters
+[EffectRack1_EffectUnit1_Effect2],load_count
 [EffectRack1_EffectUnit1_Effect2],loaded
 [EffectRack1_EffectUnit1_Effect2],loaded_effect
 [EffectRack1_EffectUnit1_Effect2],meta
@@ -2180,6 +2190,8 @@
 [EffectRack1_EffectUnit1_Effect3],clear
 [EffectRack1_EffectUnit1_Effect3],effect_selector
 [EffectRack1_EffectUnit1_Effect3],enabled
+[EffectRack1_EffectUnit1_Effect3],linked_parameters
+[EffectRack1_EffectUnit1_Effect3],load_count
 [EffectRack1_EffectUnit1_Effect3],loaded
 [EffectRack1_EffectUnit1_Effect3],loaded_effect
 [EffectRack1_EffectUnit1_Effect3],meta
@@ -2243,6 +2255,8 @@
 [EffectRack1_EffectUnit2_Effect1],clear
 [EffectRack1_EffectUnit2_Effect1],effect_selector
 [EffectRack1_EffectUnit2_Effect1],enabled
+[EffectRack1_EffectUnit2_Effect1],linked_parameters
+[EffectRack1_EffectUnit2_Effect1],load_count
 [EffectRack1_EffectUnit2_Effect1],loaded
 [EffectRack1_EffectUnit2_Effect1],loaded_effect
 [EffectRack1_EffectUnit2_Effect1],meta
@@ -2266,6 +2280,8 @@
 [EffectRack1_EffectUnit2_Effect2],clear
 [EffectRack1_EffectUnit2_Effect2],effect_selector
 [EffectRack1_EffectUnit2_Effect2],enabled
+[EffectRack1_EffectUnit2_Effect2],linked_parameters
+[EffectRack1_EffectUnit2_Effect2],load_count
 [EffectRack1_EffectUnit2_Effect2],loaded
 [EffectRack1_EffectUnit2_Effect2],loaded_effect
 [EffectRack1_EffectUnit2_Effect2],meta
@@ -2289,6 +2305,8 @@
 [EffectRack1_EffectUnit2_Effect3],clear
 [EffectRack1_EffectUnit2_Effect3],effect_selector
 [EffectRack1_EffectUnit2_Effect3],enabled
+[EffectRack1_EffectUnit2_Effect3],linked_parameters
+[EffectRack1_EffectUnit2_Effect3],load_count
 [EffectRack1_EffectUnit2_Effect3],loaded
 [EffectRack1_EffectUnit2_Effect3],loaded_effect
 [EffectRack1_EffectUnit2_Effect3],meta
@@ -2352,6 +2370,8 @@
 [EffectRack1_EffectUnit3_Effect1],clear
 [EffectRack1_EffectUnit3_Effect1],effect_selector
 [EffectRack1_EffectUnit3_Effect1],enabled
+[EffectRack1_EffectUnit3_Effect1],linked_parameters
+[EffectRack1_EffectUnit3_Effect1],load_count
 [EffectRack1_EffectUnit3_Effect1],loaded
 [EffectRack1_EffectUnit3_Effect1],loaded_effect
 [EffectRack1_EffectUnit3_Effect1],meta
@@ -2375,6 +2395,8 @@
 [EffectRack1_EffectUnit3_Effect2],clear
 [EffectRack1_EffectUnit3_Effect2],effect_selector
 [EffectRack1_EffectUnit3_Effect2],enabled
+[EffectRack1_EffectUnit3_Effect2],linked_parameters
+[EffectRack1_EffectUnit3_Effect2],load_count
 [EffectRack1_EffectUnit3_Effect2],loaded
 [EffectRack1_EffectUnit3_Effect2],loaded_effect
 [EffectRack1_EffectUnit3_Effect2],meta
@@ -2398,6 +2420,8 @@
 [EffectRack1_EffectUnit3_Effect3],clear
 [EffectRack1_EffectUnit3_Effect3],effect_selector
 [EffectRack1_EffectUnit3_Effect3],enabled
+[EffectRack1_EffectUnit3_Effect3],linked_parameters
+[EffectRack1_EffectUnit3_Effect3],load_count
 [EffectRack1_EffectUnit3_Effect3],loaded
 [EffectRack1_EffectUnit3_Effect3],loaded_effect
 [EffectRack1_EffectUnit3_Effect3],meta
@@ -2461,6 +2485,8 @@
 [EffectRack1_EffectUnit4_Effect1],clear
 [EffectRack1_EffectUnit4_Effect1],effect_selector
 [EffectRack1_EffectUnit4_Effect1],enabled
+[EffectRack1_EffectUnit4_Effect1],linked_parameters
+[EffectRack1_EffectUnit4_Effect1],load_count
 [EffectRack1_EffectUnit4_Effect1],loaded
 [EffectRack1_EffectUnit4_Effect1],loaded_effect
 [EffectRack1_EffectUnit4_Effect1],meta
@@ -2484,6 +2510,8 @@
 [EffectRack1_EffectUnit4_Effect2],clear
 [EffectRack1_EffectUnit4_Effect2],effect_selector
 [EffectRack1_EffectUnit4_Effect2],enabled
+[EffectRack1_EffectUnit4_Effect2],linked_parameters
+[EffectRack1_EffectUnit4_Effect2],load_count
 [EffectRack1_EffectUnit4_Effect2],loaded
 [EffectRack1_EffectUnit4_Effect2],loaded_effect
 [EffectRack1_EffectUnit4_Effect2],meta
@@ -2507,6 +2535,8 @@
 [EffectRack1_EffectUnit4_Effect3],clear
 [EffectRack1_EffectUnit4_Effect3],effect_selector
 [EffectRack1_EffectUnit4_Effect3],enabled
+[EffectRack1_EffectUnit4_Effect3],linked_parameters
+[EffectRack1_EffectUnit4_Effect3],load_count
 [EffectRack1_EffectUnit4_Effect3],loaded
 [EffectRack1_EffectUnit4_Effect3],loaded_effect
 [EffectRack1_EffectUnit4_Effect3],meta
@@ -2571,6 +2601,8 @@
 [EffectRack1_EffectUnit5_Effect1],clear
 [EffectRack1_EffectUnit5_Effect1],effect_selector
 [EffectRack1_EffectUnit5_Effect1],enabled
+[EffectRack1_EffectUnit5_Effect1],linked_parameters
+[EffectRack1_EffectUnit5_Effect1],load_count
 [EffectRack1_EffectUnit5_Effect1],loaded
 [EffectRack1_EffectUnit5_Effect1],loaded_effect
 [EffectRack1_EffectUnit5_Effect1],meta
@@ -2594,6 +2626,8 @@
 [EffectRack1_EffectUnit5_Effect2],clear
 [EffectRack1_EffectUnit5_Effect2],effect_selector
 [EffectRack1_EffectUnit5_Effect2],enabled
+[EffectRack1_EffectUnit5_Effect2],linked_parameters
+[EffectRack1_EffectUnit5_Effect2],load_count
 [EffectRack1_EffectUnit5_Effect2],loaded
 [EffectRack1_EffectUnit5_Effect2],loaded_effect
 [EffectRack1_EffectUnit5_Effect2],meta
@@ -2617,6 +2651,8 @@
 [EffectRack1_EffectUnit5_Effect3],clear
 [EffectRack1_EffectUnit5_Effect3],effect_selector
 [EffectRack1_EffectUnit5_Effect3],enabled
+[EffectRack1_EffectUnit5_Effect3],linked_parameters
+[EffectRack1_EffectUnit5_Effect3],load_count
 [EffectRack1_EffectUnit5_Effect3],loaded
 [EffectRack1_EffectUnit5_Effect3],loaded_effect
 [EffectRack1_EffectUnit5_Effect3],meta
@@ -2680,6 +2716,8 @@
 [EffectRack1_EffectUnit6_Effect1],clear
 [EffectRack1_EffectUnit6_Effect1],effect_selector
 [EffectRack1_EffectUnit6_Effect1],enabled
+[EffectRack1_EffectUnit6_Effect1],linked_parameters
+[EffectRack1_EffectUnit6_Effect1],load_count
 [EffectRack1_EffectUnit6_Effect1],loaded
 [EffectRack1_EffectUnit6_Effect1],loaded_effect
 [EffectRack1_EffectUnit6_Effect1],meta
@@ -2703,6 +2741,8 @@
 [EffectRack1_EffectUnit6_Effect2],clear
 [EffectRack1_EffectUnit6_Effect2],effect_selector
 [EffectRack1_EffectUnit6_Effect2],enabled
+[EffectRack1_EffectUnit6_Effect2],linked_parameters
+[EffectRack1_EffectUnit6_Effect2],load_count
 [EffectRack1_EffectUnit6_Effect2],loaded
 [EffectRack1_EffectUnit6_Effect2],loaded_effect
 [EffectRack1_EffectUnit6_Effect2],meta
@@ -2726,6 +2766,8 @@
 [EffectRack1_EffectUnit6_Effect3],clear
 [EffectRack1_EffectUnit6_Effect3],effect_selector
 [EffectRack1_EffectUnit6_Effect3],enabled
+[EffectRack1_EffectUnit6_Effect3],linked_parameters
+[EffectRack1_EffectUnit6_Effect3],load_count
 [EffectRack1_EffectUnit6_Effect3],loaded
 [EffectRack1_EffectUnit6_Effect3],loaded_effect
 [EffectRack1_EffectUnit6_Effect3],meta
@@ -2789,6 +2831,8 @@
 [EffectRack1_EffectUnit7_Effect1],clear
 [EffectRack1_EffectUnit7_Effect1],effect_selector
 [EffectRack1_EffectUnit7_Effect1],enabled
+[EffectRack1_EffectUnit7_Effect1],linked_parameters
+[EffectRack1_EffectUnit7_Effect1],load_count
 [EffectRack1_EffectUnit7_Effect1],loaded
 [EffectRack1_EffectUnit7_Effect1],loaded_effect
 [EffectRack1_EffectUnit7_Effect1],meta
@@ -2812,6 +2856,8 @@
 [EffectRack1_EffectUnit7_Effect2],clear
 [EffectRack1_EffectUnit7_Effect2],effect_selector
 [EffectRack1_EffectUnit7_Effect2],enabled
+[EffectRack1_EffectUnit7_Effect2],linked_parameters
+[EffectRack1_EffectUnit7_Effect2],load_count
 [EffectRack1_EffectUnit7_Effect2],loaded
 [EffectRack1_EffectUnit7_Effect2],loaded_effect
 [EffectRack1_EffectUnit7_Effect2],meta
@@ -2835,6 +2881,8 @@
 [EffectRack1_EffectUnit7_Effect3],clear
 [EffectRack1_EffectUnit7_Effect3],effect_selector
 [EffectRack1_EffectUnit7_Effect3],enabled
+[EffectRack1_EffectUnit7_Effect3],linked_parameters
+[EffectRack1_EffectUnit7_Effect3],load_count
 [EffectRack1_EffectUnit7_Effect3],loaded
 [EffectRack1_EffectUnit7_Effect3],loaded_effect
 [EffectRack1_EffectUnit7_Effect3],meta
@@ -2898,6 +2946,8 @@
 [EffectRack1_EffectUnit8_Effect1],clear
 [EffectRack1_EffectUnit8_Effect1],effect_selector
 [EffectRack1_EffectUnit8_Effect1],enabled
+[EffectRack1_EffectUnit8_Effect1],linked_parameters
+[EffectRack1_EffectUnit8_Effect1],load_count
 [EffectRack1_EffectUnit8_Effect1],loaded
 [EffectRack1_EffectUnit8_Effect1],loaded_effect
 [EffectRack1_EffectUnit8_Effect1],meta
@@ -2921,6 +2971,8 @@
 [EffectRack1_EffectUnit8_Effect2],clear
 [EffectRack1_EffectUnit8_Effect2],effect_selector
 [EffectRack1_EffectUnit8_Effect2],enabled
+[EffectRack1_EffectUnit8_Effect2],linked_parameters
+[EffectRack1_EffectUnit8_Effect2],load_count
 [EffectRack1_EffectUnit8_Effect2],loaded
 [EffectRack1_EffectUnit8_Effect2],loaded_effect
 [EffectRack1_EffectUnit8_Effect2],meta
@@ -2944,6 +2996,8 @@
 [EffectRack1_EffectUnit8_Effect3],clear
 [EffectRack1_EffectUnit8_Effect3],effect_selector
 [EffectRack1_EffectUnit8_Effect3],enabled
+[EffectRack1_EffectUnit8_Effect3],linked_parameters
+[EffectRack1_EffectUnit8_Effect3],load_count
 [EffectRack1_EffectUnit8_Effect3],loaded
 [EffectRack1_EffectUnit8_Effect3],loaded_effect
 [EffectRack1_EffectUnit8_Effect3],meta
@@ -3007,6 +3061,8 @@
 [EffectRack1_EffectUnit9_Effect1],clear
 [EffectRack1_EffectUnit9_Effect1],effect_selector
 [EffectRack1_EffectUnit9_Effect1],enabled
+[EffectRack1_EffectUnit9_Effect1],linked_parameters
+[EffectRack1_EffectUnit9_Effect1],load_count
 [EffectRack1_EffectUnit9_Effect1],loaded
 [EffectRack1_EffectUnit9_Effect1],loaded_effect
 [EffectRack1_EffectUnit9_Effect1],meta
@@ -3030,6 +3086,8 @@
 [EffectRack1_EffectUnit9_Effect2],clear
 [EffectRack1_EffectUnit9_Effect2],effect_selector
 [EffectRack1_EffectUnit9_Effect2],enabled
+[EffectRack1_EffectUnit9_Effect2],linked_parameters
+[EffectRack1_EffectUnit9_Effect2],load_count
 [EffectRack1_EffectUnit9_Effect2],loaded
 [EffectRack1_EffectUnit9_Effect2],loaded_effect
 [EffectRack1_EffectUnit9_Effect2],meta
@@ -3053,6 +3111,8 @@
 [EffectRack1_EffectUnit9_Effect3],clear
 [EffectRack1_EffectUnit9_Effect3],effect_selector
 [EffectRack1_EffectUnit9_Effect3],enabled
+[EffectRack1_EffectUnit9_Effect3],linked_parameters
+[EffectRack1_EffectUnit9_Effect3],load_count
 [EffectRack1_EffectUnit9_Effect3],loaded
 [EffectRack1_EffectUnit9_Effect3],loaded_effect
 [EffectRack1_EffectUnit9_Effect3],meta

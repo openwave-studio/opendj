@@ -174,6 +174,14 @@ pub fn parameter_names(loaded_effect: f64) -> &'static [&'static str] {
     Kind::from_loaded(loaded_effect).map_or(&[], |k| MANIFESTS[k as usize].names)
 }
 
+/// The parameter (from 0) the loaded effect's length in beats sets, for an
+/// effect that has one: a screen shows it as the beat switch, not a knob.
+pub fn time_parameter_index(loaded_effect: f64) -> Option<usize> {
+    Kind::from_loaded(loaded_effect)
+        .and_then(time_parameter)
+        .map(|t| t.0)
+}
+
 /// An effect's parameters as they start (0..1), in [`parameter_names`]
 /// order.
 pub fn parameter_defaults(loaded_effect: f64) -> &'static [f64] {
@@ -942,7 +950,11 @@ impl SlotControls {
         let mut s = Self {
             buttons,
             num_buttons,
-            linked: reg.indicator(g, "linked_parameters", f64::from((1u8 << MAX_PARAMETERS) - 1)),
+            linked: reg.indicator(
+                g,
+                "linked_parameters",
+                f64::from((1u8 << MAX_PARAMETERS) - 1),
+            ),
             load_count: reg.indicator(g, "load_count", f64::MAX),
             beat_fx: unit == BEAT_FX_UNIT,
             enabled: reg.toggle(g, "enabled"),

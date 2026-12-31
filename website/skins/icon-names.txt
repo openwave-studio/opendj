@@ -232,6 +232,7 @@ share	16x16	one-colour
 side-panel	18x18	one-colour
 sleep	18x18	one-colour
 sleep-fill	18x18	one-colour
+sliders	16x16	one-colour
 smart-cues	16x16	one-colour
 speaker	20x18	one-colour
 speaker-loud	14x12	one-colour
