@@ -921,8 +921,14 @@ struct SlotControls {
     /// as D/W, and a preset leaves them alone.
     linked: ControlHandle,
     /// `load_count`: goes up by one each time a newly loaded effect's
-    /// settings have been set to their defaults, so whoever loads an effect
-    /// and then sets its parameters knows when they will stick.
+    /// settings, switches and length have been set to where they start, so
+    /// whoever loads a built-in effect and then sets its parameters knows
+    /// when they will stick. It does not move when `loaded_effect` is
+    /// written with the effect the slot already holds, and a controller's
+    /// step can land on another effect than the one asked for: check
+    /// `loaded_effect` before writing. A plugin's knobs are set again by
+    /// the plugin host once it has loaded, so the count says nothing about
+    /// those.
     load_count: ControlHandle,
 }
 
@@ -1043,6 +1049,8 @@ impl SlotControls {
 
         let kind = Kind::from_loaded(self.loaded_effect.get());
         let plugin = plugin_index(self.loaded_effect.get()).map(|p| p as u16);
+        // Counted last, once every setting below is where it starts.
+        let mut loaded_now = false;
         if plugin != self.plugin {
             // The plugin host sets the knobs to the plugin's own values
             // once it has loaded it; until then they sit in the middle.
@@ -1056,7 +1064,7 @@ impl SlotControls {
                 self.beats.set(0.0);
                 self.beats_seen = 0.0;
                 self.linked.set(0.0);
-                self.load_count.set(self.load_count.get() + 1.0);
+                loaded_now = true;
             }
         }
         if kind != self.kind || (kind.is_none() && plugin.is_none() && self.loaded.get_bool()) {
@@ -1095,9 +1103,7 @@ impl SlotControls {
             self.meta_seen = f64::NAN;
             self.linked
                 .set(kind.map_or(0.0, |k| f64::from(linked_mask(k, self.beat_fx))));
-            if plugin.is_none() {
-                self.load_count.set(self.load_count.get() + 1.0);
-            }
+            loaded_now = true;
         }
         let meta = self.meta.get();
         if meta != self.meta_seen {
@@ -1161,6 +1167,9 @@ impl SlotControls {
                 self.beats.set(-now);
                 self.beats_seen = -now;
             }
+        }
+        if loaded_now {
+            self.load_count.set(self.load_count.get() + 1.0);
         }
         kind
     }
@@ -5318,9 +5327,16 @@ mod tests {
         slot.update();
         assert_eq!(c("load_count").get(), loads + 1.0);
         assert_eq!(c("linked_parameters").get(), 2.0);
-        // Emptied: nothing is linked.
-        c("loaded_effect").set(0.0);
-        slot.update();
+        // The count moves with the length already in place.
+        assert_eq!(c("beats").get(), DEFAULT_BEATS);
+        // Emptied: nothing is linked. Every change counts once, plugins too.
+        let mut loads = loads + 1.0;
+        for effect in [0, PLUGIN_BASE, PLUGIN_BASE + 1, 1, PLUGIN_BASE, 0, 2, 0] {
+            c("loaded_effect").set(effect as f64);
+            slot.update();
+            loads += 1.0;
+            assert_eq!(c("load_count").get(), loads, "after loading {effect}");
+        }
         assert_eq!(c("linked_parameters").get(), 0.0);
         // The Beat FX's knob also drives an echo's Feedback.
         let mut beat = SlotControls::create(&reg, BEAT_FX_UNIT, 0);

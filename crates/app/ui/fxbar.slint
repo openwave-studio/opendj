@@ -493,7 +493,16 @@ component FxControls inherits HorizontalLayout {
     property <string> param-name: loaded >= 1 && loaded <= EffectList.slider-labels.length ? EffectList.slider-labels[loaded - 1] : "";
     // On deck: a setting chosen in the panel takes the place of the beats
     // or the usual slider.
-    property <int> chosen: !plugin && loaded >= 1 && loaded <= EffectList.main-params.length ? EffectList.main-params[loaded - 1] : -1;
+    property <int> saved-main: !plugin && loaded >= 1 && loaded <= EffectList.main-params.length ? EffectList.main-params[loaded - 1] : -1;
+    // The choice is kept per effect; a setting this slot's D/W drives (the
+    // Beat FX's drives more than a deck's) is not shown a second time.
+    property <int> linked: Controls.value(Controls.resolve(fx, "linked_parameters"), Controls.tick);
+    property <int> chosen: saved-main >= 0 && Math.mod(Math.floor(linked / Math.pow(2, saved-main)), 2) < 1 ? saved-main : -1;
+    // The sliders icon has something to show: the pointer is on the slot,
+    // or a switch is on.
+    // A small window: the D and W beside the ring make way for the icon.
+    property <bool> tight: LibraryEdit.window-width > 0 && LibraryEdit.window-width < 1340px;
+    property <bool> wants-icon: has-effect && !plugin && (hovered || switch-on);
     property <string> chosen-name: chosen >= 0 && loaded <= EffectList.param-names.length && chosen < EffectList.param-names[loaded - 1].length ? EffectList.param-names[loaded - 1][chosen] : "";
     property <bool> shows-beats: chosen < 0 && beats > 0;
     property <int> slider: chosen >= 0 ? chosen : beats <= 0 ? param : -1;
@@ -532,7 +541,8 @@ component FxControls inherits HorizontalLayout {
     main := Rectangle {
         // The main control's width, and the room left between it and D/W.
         // It gives up a little width so the icon fits beside it.
-        property <length> used: shows-beats ? min(max(self.width - 24px, 62px), 84px) : slider >= 0 ? min(max(self.width - 24px, 50px), 110px) : 0px;
+        property <length> used: shows-beats ? min(self.width >= 82px ? self.width - 22px : self.width, 84px)
+            : slider >= 0 ? min(self.width >= 72px ? self.width - 22px : self.width, 110px) : 0px;
         horizontal-stretch: 1;
         // Wide enough for the beat switch's arrows either side of "1/16".
         min-width: shows-beats ? 62px : 50px;
@@ -542,7 +552,7 @@ component FxControls inherits HorizontalLayout {
         if slider >= 0: MapMark { width: main.used; height: parent.height; key: root.fx + ",parameter" + (slider + 1); }
         // The sliders icon, centred in that room; left out where a row is
         // too narrow for it (a right-click on the name still opens the panel).
-        if has-effect && !plugin && main.width - main.used >= 20px && (root.hovered || root.switch-on): Rectangle {
+        if wants-icon && main.width - main.used >= 18px: Rectangle {
             x: main.used + (main.width - main.used - self.width) / 2;
             y: (parent.height - self.height) / 2;
             width: min(22px, main.width - main.used);
@@ -583,7 +593,7 @@ component FxControls inherits HorizontalLayout {
         // D and W either side of the ring, in the label grey.
         HorizontalLayout {
             spacing: 2px;
-            Text { text: "D"; color: Theme.n-6e6e73; font-size: 8.5px; font-weight: 700; vertical-alignment: center; }
+            if !root.tight: Text { text: "D"; color: Theme.n-6e6e73; font-size: 8.5px; font-weight: 700; vertical-alignment: center; }
             Rectangle {
                 width: root.with-name ? 20px : 24px;
                 height: self.width;
@@ -591,7 +601,7 @@ component FxControls inherits HorizontalLayout {
                 MapMark { key: root.fx + ",meta"; }
                 TourMark { id: root.fx + ",meta"; }
             }
-            Text { text: "W"; color: Theme.n-6e6e73; font-size: 8.5px; font-weight: 700; vertical-alignment: center; }
+            if !root.tight: Text { text: "W"; color: Theme.n-6e6e73; font-size: 8.5px; font-weight: 700; vertical-alignment: center; }
         }
     }
 }

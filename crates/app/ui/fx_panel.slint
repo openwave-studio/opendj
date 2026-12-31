@@ -16,6 +16,8 @@ import { ArcKnob, PlainButton, StepperPill, SwitchPill } from "pills.slint";
 export component BeatChooser inherits StepperPill {
     in property <int> index;
     in property <bool> signed;
+    // Off inside a popup, which covers the tooltip layer.
+    in property <bool> tips: true;
     property <float> raw: Controls.value(index, Controls.tick);
     property <float> beats: abs(raw);
     prev-enabled: beats > 1 / 16;
@@ -41,7 +43,7 @@ export component BeatChooser inherits StepperPill {
                 }
             }
         }
-        TipWatch { hovered: beat-hover.has-hover; pressed: beat-hover.pressed; title: root.signed ? @tr("Beat length · click: direction") : @tr("Beat length"); }
+        if root.tips: TipWatch { hovered: beat-hover.has-hover; pressed: beat-hover.pressed; title: root.signed ? @tr("Beat length · click: direction") : @tr("Beat length"); }
     }
 }
 
@@ -52,6 +54,8 @@ export component DwKnob inherits Rectangle {
     in property <length> size: 24px;
     // Its name, for the tooltip.
     in property <string> name: "Dry/wet";
+    // Off inside a popup, which covers the tooltip layer.
+    in property <bool> tips: true;
     property <float> param: Controls.parameter(index, Controls.tick);
     property <float> drag-start;
     property <float> hardware: Controls.hardware(index, Controls.tick);
@@ -75,7 +79,7 @@ export component DwKnob inherits Rectangle {
             accept
         }
     }
-    TipWatch { hovered: ta.has-hover; pressed: ta.pressed; title: root.name; }
+    if root.tips: TipWatch { hovered: ta.has-hover; pressed: ta.pressed; title: root.name; }
 }
 
 // One setting in the panel: its control over its name and its value.
@@ -100,6 +104,7 @@ component PanelSetting inherits VerticalLayout {
     Text {
         text: root.value;
         color: Theme.text;
+        font-family: Theme.number-font;
         font-size: 10.5px;
         font-weight: 500;
         horizontal-alignment: center;
@@ -145,7 +150,10 @@ export component FxPanel inherits Rectangle {
     // On deck: the slot's main control. Its usual one is the length, or
     // the slider the FX bar gives the effect.
     property <int> usual: has-length ? time : builtin && loaded <= EffectList.slider-params.length ? EffectList.slider-params[loaded - 1] : -1;
-    property <int> main: builtin && loaded <= EffectList.main-params.length ? EffectList.main-params[loaded - 1] : -1;
+    property <int> saved-main: builtin && loaded <= EffectList.main-params.length ? EffectList.main-params[loaded - 1] : -1;
+    // The choice is kept per effect, and the Beat FX's D/W drives settings
+    // a deck's does not: one D/W drives here is not a choice in this slot.
+    property <int> main: saved-main >= 0 && !is-linked(saved-main) ? saved-main : -1;
     pure function is-linked(k: int) -> bool {
         Math.mod(Math.floor(linked / Math.pow(2, k)), 2) >= 1
     }
@@ -202,12 +210,12 @@ export component FxPanel inherits Rectangle {
                 if has-length && k == time: PanelSetting {
                     name: name;
                     lit: main < 0;
-                    BeatChooser { width: 66px; index: beats-index; signed: root.signed; }
+                    BeatChooser { width: 66px; index: beats-index; signed: root.signed; tips: false; }
                 }
                 if !(has-length && k == time) && k == first-linked: PanelSetting {
                     name: "D/W";
                     value: Math.round(Controls.parameter(meta-index, Controls.tick) * 100) + "%";
-                    DwKnob { index: meta-index; tint: root.tint; size: 34px; name: name; }
+                    DwKnob { index: meta-index; tint: root.tint; size: 34px; tips: false; }
                     MapMark { key: root.fx + ",meta"; }
                 }
                 if !(has-length && k == time) && !is-linked(k): PanelSetting {
@@ -215,7 +223,7 @@ export component FxPanel inherits Rectangle {
                     name: name;
                     lit: main == k || (main < 0 && usual == k);
                     value: Math.round(Controls.parameter(self.index, Controls.tick) * 100) + "%";
-                    DwKnob { index: parent.index; tint: root.tint; size: 34px; name: name; }
+                    DwKnob { index: parent.index; tint: root.tint; size: 34px; tips: false; }
                     MapMark { key: root.fx + ",parameter" + (k + 1); }
                 }
             }
@@ -227,23 +235,27 @@ export component FxPanel inherits Rectangle {
             PanelSwitch { fx: root.fx; number: 2; text: @tr("Hi Cut"); }
             PanelSwitch { fx: root.fx; number: 3; text: @tr("Freeze"); }
         }
+        // Which setting the slot shows beside D/W, for this effect.
+        if next-choice(-1) >= 0: HorizontalLayout {
+            alignment: start;
+            spacing: 8px;
+                Text {
+                    text: @tr("On deck");
+                    color: Theme.text-dim;
+                    font-size: 11px;
+                    vertical-alignment: center;
+                }
+                on-deck := SwitchPill {
+                    on: false;
+                    font-size: 11px;
+                    height: 22px;
+                    text: main >= 0 && main < names.length ? names[main] : usual >= 0 && usual < names.length ? names[usual] : @tr("None");
+                    clicked => { EffectList.set-main(loaded, next-choice(main)); }
+                }
+        }
         Rectangle { height: 1px; background: Theme.border; }
         HorizontalLayout {
             spacing: 8px;
-            if next-choice(-1) >= 0: Text {
-                text: @tr("On deck");
-                color: Theme.text-dim;
-                font-size: 11px;
-                vertical-alignment: center;
-            }
-            if next-choice(-1) >= 0: on-deck := SwitchPill {
-                on: false;
-                font-size: 11px;
-                height: 22px;
-                text: main >= 0 && main < names.length ? names[main] : usual >= 0 && usual < names.length ? names[usual] : @tr("None");
-                clicked => { EffectList.set-main(loaded, next-choice(main)); }
-                TipWatch { hovered: on-deck.hovered; pressed: on-deck.pressed; title: @tr("Control shown on the deck"); }
-            }
             Rectangle { horizontal-stretch: 1; }
             if names.length > 0: PlainButton {
                 text: @tr("Reset");
