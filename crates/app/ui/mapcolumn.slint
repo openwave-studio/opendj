@@ -4,6 +4,7 @@
 // sorted by channel; the chips pick a target, the switch the SHIFT layer.
 // A row under the pointer lights its control on screen and the other way
 // round; × takes a mapping away.
+import { Pulse } from "pulse.slint";
 import { Theme } from "theme.slint";
 import { MapMode, MapEntry } from "mapmark.slint";
 import { SearchField } from "preferences.slint";
@@ -137,7 +138,7 @@ component MapRow inherits Rectangle {
     property <bool> chosen: MapMode.selected == index;
     height: 30px;
     background: chosen ? Theme.accent.with-alpha(0.32) : lit || ta.has-hover ? Theme.selection
-        : entry.fresh ? Theme.lilac.with-alpha(0.28 + 0.14 * sin(animation-tick() / 300ms * 1rad))
+        : entry.fresh ? Theme.lilac.with-alpha(0.28 + 0.14 * sin(Pulse.now / 300ms * 1rad))
         : mod(index, 2) == 0 ? Theme.row : Theme.row-alt;
     ta := TouchArea {
         mouse-cursor: pointer;

@@ -1,4 +1,5 @@
 // The track list: header cells, album grid, catalog results and rows.
+import { Pulse } from "pulse.slint";
 import { BrowserFocus, BrowserPane } from "browser_focus.slint";
 import { LineEdit } from "line_edit.slint";
 import { ListView, ScrollView } from "scroll.slint";
@@ -1204,7 +1205,7 @@ export component TrackList inherits Rectangle {
                             height: 7px;
                             border-radius: Theme.corner(3.5px);
                             background: r.analysing == 2 ? (selected ? Theme.on-row-selection : Theme.lilac) : Theme.text-dim;
-                            opacity: r.analysing == 2 ? 0.35 + 0.65 * abs(sin(animation-tick() / 1ms * 0.25deg)) : 0.6;
+                            opacity: r.analysing == 2 ? 0.35 + 0.65 * abs(sin(Pulse.now / 1ms * 0.25deg)) : 0.6;
                         }
                         // A Spotify track that isn't in the collection: a hollow green ring.
                         if r.missing: Text {
@@ -1338,7 +1339,7 @@ export component TrackList inherits Rectangle {
                                 height: parent.height;
                                 border-radius: Theme.corner(3px);
                                 background: r.fetch-failed ? Theme.c-ff9f0a : selected ? Theme.on-row-selection : Theme.lilac;
-                                opacity: r.fetch-failed || r.fetch > 0 ? 1 : 0.4 + 0.6 * abs(sin(animation-tick() / 1ms * 0.25deg));
+                                opacity: r.fetch-failed || r.fetch > 0 ? 1 : 0.4 + 0.6 * abs(sin(Pulse.now / 1ms * 0.25deg));
                             }
                         }
                         // Not analysed yet: a faint dashed line in the wave's place.

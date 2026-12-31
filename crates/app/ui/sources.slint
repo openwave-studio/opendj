@@ -1,5 +1,6 @@
 // Sources that come from add-ons (see sources.rs): saved searches on the
 // left, a search box over the list, and results with a download for each.
+import { Pulse } from "pulse.slint";
 import { LineEdit } from "line_edit.slint";
 import { ListView } from "scroll.slint";
 import { Theme, EdgeLine, CloseIcon } from "theme.slint";
@@ -382,7 +383,7 @@ export component SearchesPanel inherits Rectangle {
                             height: 8px;
                             border-radius: Theme.corner(4px);
                             background: Theme.accent;
-                            opacity: 0.35 + 0.65 * abs(sin(animation-tick() / 1ms * 0.25deg));
+                            opacity: 0.35 + 0.65 * abs(sin(Pulse.now / 1ms * 0.25deg));
                         }
                         if !s.busy: KindIcon { kind: s.kind; }
                     }
