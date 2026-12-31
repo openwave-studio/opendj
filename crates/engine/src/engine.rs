@@ -979,6 +979,11 @@ impl Engine {
             slice_held: None,
             freeze: None,
             was_playing: false,
+            ramp: 1.0,
+            braking: false,
+            rest_pos: 0.0,
+            smooth_start: false,
+            instant_start: false,
             cue_edge: Edge::default(),
             cup_edge: Edge::default(),
             zero_edge: Edge::default(),
@@ -1305,6 +1310,10 @@ impl Engine {
                     d.c.hotcue_focus.set(-1.0);
                     let [reset_fx, reset_eq, reset_gain, reset_tempo] =
                         self.master.auto_reset.each_ref().map(|c| c.get_bool());
+                    // What is reset takes its knob's or fader's position
+                    // where a controller has one, so the hardware and the
+                    // screen agree and nothing waits to be picked up.
+                    let follow = self.master.auto_reset_follow.get_bool();
                     // The track's own gain, set in its info; auto gain levels
                     // it on top.
                     if let Some(db) = track.info.gain_db {
@@ -1312,17 +1321,17 @@ impl Engine {
                             .set(10f64.powf(db as f64 / 20.0).clamp(0.0, 4.0));
                         d.track_gain = true;
                     } else if d.track_gain || reset_gain {
-                        d.c.pregain.set(1.0);
+                        d.c.pregain.set_or_follow_hardware(1.0, follow);
                         d.track_gain = false;
                     }
                     if reset_eq {
                         for (eq, kill) in d.c.eq.iter().zip(&d.c.eq_kill) {
-                            eq.set(1.0);
+                            eq.set_or_follow_hardware(1.0, follow);
                             kill.set_bool(false);
                         }
-                        d.c.filter.set(0.5);
+                        d.c.filter.set_or_follow_hardware(0.5, follow);
                         for (c, v) in d.c.sculpt.iter().zip(SCULPT_DEFAULTS) {
-                            c.set(v);
+                            c.set_or_follow_hardware(v, follow);
                         }
                     }
                     // The stems pads belong to the track they were pressed
@@ -1338,7 +1347,7 @@ impl Engine {
                         s.mute.set_bool(false);
                         s.fx.set_bool(false);
                         if reset_eq {
-                            s.volume.set(1.0);
+                            s.volume.set_or_follow_hardware(1.0, follow);
                         }
                     }
                     d.stem_fx.clear();
@@ -1395,7 +1404,7 @@ impl Engine {
                     // playing deck follows (below).
                     if reset_tempo && !d.c.rate.is_locked() {
                         d.c.rate_reset.set_bool(false);
-                        d.c.rate.set(0.0);
+                        d.c.rate.set_or_follow_hardware(0.0, follow);
                     }
                     if let Some(held) = held_bpm.filter(|_| track.bpm > 0.0) {
                         // At the held tempo, or half or double it, whichever
@@ -2740,8 +2749,10 @@ impl Engine {
             /// (see [`StemLane`]): those stems are left out of `stems`.
             lanes: [Option<([f32; MAX_STEMS], [f32; MAX_STEMS])>; LANES],
         }
+        let sync_on_play = self.master.sync_on_play.get_bool();
         let plans: [Plan; NUM_DECKS] = std::array::from_fn(|i| {
             let d = &mut self.decks[i];
+            d.instant_start = sync_on_play || d.c.sync_enabled.get_bool();
             let sr = d.source_rate();
             let eq_to = std::array::from_fn(|k| {
                 if external {
@@ -2795,7 +2806,9 @@ impl Engine {
                 d.c.scratch2_enable.get_bool() || d.c.scrub_enable.get_bool() || d.vinyl.active();
             // Holding the overview cuts the sound at once instead of winding
             // down through what the deck was playing.
-            let from = if d.c.seek_hold.get_bool() || (playing != d.was_playing && !held) {
+            let from = if d.c.seek_hold.get_bool()
+                || (playing != d.was_playing && !held && !d.smooth_start)
+            {
                 target
             } else {
                 d.velocity
@@ -2806,7 +2819,9 @@ impl Engine {
                 && !playing
                 && !held
                 && !d.c.seek_hold.get_bool()
-                && d.velocity != 0.0;
+                && d.velocity != 0.0
+                // A PLAY brake slows the sound down to silence instead.
+                && target == 0.0;
             d.was_playing = playing;
             // Key lock and key shifts go through the time-stretcher while
             // playing forwards, nudges and pitch bends included; scratching,
@@ -2821,7 +2836,10 @@ impl Engine {
                 && target > 0.0
                 && from.max(target) <= MAX_RATE
                 && !held
-                && d.c.rate_search.get() == 0.0;
+                && d.c.rate_search.get() == 0.0
+                // A PLAY brake or spin-up drops and raises the pitch, as a
+                // record's motor does, whatever key lock says.
+                && d.ramp >= 1.0;
             let at_normal_speed = (from - 1.0).abs() < 1e-6 && (target - 1.0).abs() < 1e-6;
             let needed = semitones.abs() > 1e-3 || (keylock && !at_normal_speed);
             d.shift_idle = if needed || !d.shifter.is_active() {

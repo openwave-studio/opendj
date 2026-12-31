@@ -703,6 +703,9 @@ pub(crate) struct DevRow {
     kind: String,
     on: bool,
     plugin: bool,
+    /// A plug-in instrument: whether it plays in MPE (`None` for other
+    /// devices).
+    mpe: Option<bool>,
     /// The file an Amp or Cab plays (empty for other devices).
     file: String,
     note: String,
@@ -850,6 +853,11 @@ pub(crate) fn device_rows(
                 kind: info.kind.clone(),
                 on: info.on,
                 plugin: info.plugin.is_some(),
+                mpe: info
+                    .plugin
+                    .as_ref()
+                    .is_some_and(|p| p.instrument)
+                    .then_some(info.mpe),
                 file,
                 note,
                 knobs,
@@ -920,6 +928,8 @@ pub(crate) fn show_rows(
         kind: r.kind.as_str().into(),
         on: r.on,
         plugin: r.plugin,
+        mpe_able: r.mpe.is_some(),
+        mpe: r.mpe == Some(true),
         file: r.file.as_str().into(),
         note: r.note.as_str().into(),
         knobs: ModelRc::from(m.knobs.clone()),
@@ -963,6 +973,7 @@ pub(crate) fn show_rows(
                 r.kind.clone(),
                 r.on,
                 r.plugin,
+                r.mpe,
                 r.file.clone(),
                 r.note.clone(),
                 r.rack,
@@ -1003,6 +1014,23 @@ impl Running {
         self.shown_devices = rows;
         self.device_track = Some(t);
     }
+}
+
+/// Sets knob `k` of track `t`'s device `d` (0..1), as the device bar's
+/// knobs do: for the remote, which may play another track than the bar's.
+pub(crate) fn set_knob(t: usize, d: usize, k: usize, value: f32) {
+    with_running(|r| {
+        if t >= r.tracks {
+            return;
+        }
+        if let Some(b) = r.controls.builtin(t, d) {
+            if let Some(p) = b.params().get(k) {
+                r.controls.set_device_param(t, d, k, p.at_norm(value));
+            }
+        } else {
+            r.controls.set_plugin_knob(t, d, k, value);
+        }
+    })
 }
 
 /// Runs `f` on the device bar's track and device `device`.
@@ -1112,6 +1140,7 @@ fn pick_device_file(t: usize, d: usize, settings: Settings) {
 /// Hooks the device bar up.
 fn install_device_bar(ui: &SessionUi) {
     ui.on_device_on(|d, on| on_device(d, |r, t, d| r.controls.set_device_on(t, d, on)));
+    ui.on_device_mpe(|d, on| on_device(d, |r, t, d| r.controls.set_device_mpe(t, d, on)));
     ui.on_device_remove(|d| {
         on_device(d, |r, t, d| {
             r.plugins.remove(t, d);
@@ -1202,7 +1231,7 @@ fn install_device_bar(ui: &SessionUi) {
 
 /// Runs a track menu action on track `track`; a new track goes after it.
 /// Tracks come and go while the set plays.
-fn track_action(app: &AppWindow, track: i32, action: &str) {
+pub(crate) fn track_action(app: &AppWindow, track: i32, action: &str) {
     let Ok(t) = usize::try_from(track) else {
         return;
     };
@@ -2048,8 +2077,10 @@ fn tick(app: &AppWindow) {
     if RUNNING.with(|r| r.borrow().is_none()) {
         set_keys(None);
         release_keys();
+        crate::remote_session::share(None);
     }
     with_running(|r| {
+        crate::remote_session::share(Some(&r.controls));
         // Edits the audio thread let go of are freed here.
         while r.trash.pop().is_ok() {}
         while r.midi_out.pop().is_ok() {}
@@ -2415,6 +2446,7 @@ fn close() {
     // After the channel let go of the feed, so its last block isn't waited
     // on; dropping the thread joins it.
     RUNNING.with(|r| r.borrow_mut().take());
+    crate::remote_session::share(None);
 }
 
 /// Clears the grid after [`close`].

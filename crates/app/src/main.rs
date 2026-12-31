@@ -124,6 +124,7 @@ mod quick_search;
 mod quit_prompt;
 mod remote;
 mod remote_deck;
+mod remote_session;
 mod room_eq;
 mod sample_store;
 mod sampler;
@@ -2158,20 +2159,6 @@ fn run(graphics: Rc<graphics::Choice>) -> Result<(), Box<dyn std::error::Error>>
                 }
                 _ => {}
             })?;
-    }
-
-    // Smart Cues on or off, from the 2-Deck deck bar.
-    {
-        let smart = app.global::<SmartCuesUi>();
-        smart.set_on(browser::smart_cues_chosen().is_some());
-        let weak = app.as_weak();
-        smart.on_toggle(move || {
-            let on = !settings::flag("smart_cues", false);
-            settings::set("smart_cues", serde_json::json!(on));
-            if let Some(app) = weak.upgrade() {
-                app.global::<SmartCuesUi>().set_on(on);
-            }
-        });
     }
 
     // The overview's tooltip: the phrase under the pointer.

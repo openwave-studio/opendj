@@ -485,6 +485,25 @@ in grey.
 A deck playing in a shifted key shows a filled tag beside its key: orange
 **+1** or **+2** when shifted up, blue **−1** or **−2** when shifted down.
 
+## PLAY brake and spin-up
+
+On a turntable, stopping the motor lets the record slow down with its pitch
+falling, and starting it brings the record back up to speed. In **Settings ›
+Decks**:
+
+- **PLAY brake** (Off, 0.5 s, 1 s or 2 s): PLAY on a playing deck slows it to a
+  stop over that time. The pitch falls with the speed, even with key lock on.
+- **PLAY spin-up** (Off, 0.25 s, 0.5 s or 1 s): PLAY on a stopped deck brings it
+  up to speed over that time.
+
+Both are off to start. Only PLAY brakes and spins up: CUE, hot cues, jumps and
+the end of the track still stop and start at once, and CUE during a brake goes
+back to the cue point. A synced deck starts at full speed so it lands on the
+beat. This isn't the Brake pad effect: it changes what PLAY itself does.
+Pressing PLAY while the deck is still slowing down speeds it up again from
+there, and touching the jog to scratch ends the brake. A controller mapping can set the times for one deck with
+`[ChannelN],brake_time` and `[ChannelN],spinup_time`, in seconds.
+
 ## Auto reset on load
 
 Loading a track puts its deck back to normal, so the last track's settings
@@ -499,6 +518,20 @@ of these can be switched off (all are on to start):
   info sets one). Auto gain still levels each track.
 - **Tempo**: the tempo fader goes back to 0%, so the track starts at its own
   BPM. A synced deck still takes the tempo it follows.
+
+A knob or fader on a controller can't move back by itself. **Controller
+Mode**, in the same place, says what a reset does to gain, EQ, filter and
+tempo when your controller has one for them:
+
+- **Follow** (to start): the control takes the knob's or fader's position, so
+  it works the moment you touch it and the screen shows what your hands set.
+  Controls your controller doesn't have still reset.
+- **Reset**: the control goes back to normal on screen, and the knob does
+  nothing until you turn it through that point. A small mark on the screen
+  shows where the knob sits meanwhile.
+
+openDJ knows where a knob sits once it has moved since the controller was
+plugged in; until then it resets.
 
 ## Asking before quitting
 

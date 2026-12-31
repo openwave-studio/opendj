@@ -667,6 +667,11 @@ struct CueWatch {
     /// The Smart Cues settings `smart` was placed with;
     /// None before they were placed or while Smart Cues are off.
     smart_for: Option<smart_cues::Placing>,
+    /// What the DJ chose for this track with the deck's Smart Cues button:
+    /// shown or not; None follows the "On every track" setting. Off once
+    /// the set is kept, as nothing unsaved is left to show. It lasts until
+    /// another track is on the deck (loading the same track again keeps it).
+    smart_on: Option<bool>,
     /// Seconds played since it was loaded, and whether that was recorded.
     played: f64,
     recorded: bool,
@@ -802,6 +807,9 @@ pub struct Browser {
     db: Option<Library>,
     /// Where each track id is in `library`.
     index_of: HashMap<usize, usize>,
+    /// Tracks (by id) background analysis found no energy to measure in,
+    /// until they are written down (see `staging::unmeasurable`).
+    unmeasured: Vec<usize>,
     /// The decks' tracks as [`Browser::learn_analysis`] last saw them: one
     /// still here unchanged holds nothing new, even if the library's copy
     /// has moved on since (an import, a sync), so it isn't saved back.

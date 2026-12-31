@@ -459,6 +459,28 @@ impl Prefs {
                                  plays from the hot cue and keeps playing. A playing deck always jumps."),
                             )
                         },
+                        PrefItem {
+                            choices: strings(&[tr!("Off"), tr!("0.5 s"), tr!("1 s"), tr!("2 s")]),
+                            chosen: chosen_time(&BRAKE_TIMES, "brake_time"),
+                            ..item(
+                                "brake_time",
+                                SEGMENTED,
+                                &tr!("PLAY brake"),
+                                &tr!("PLAY slows the deck to a stop over this time, its pitch falling like a \
+                                 turntable switched off. CUE, hot cues and jumps still stop at once."),
+                            )
+                        },
+                        PrefItem {
+                            choices: strings(&[tr!("Off"), tr!("0.25 s"), tr!("0.5 s"), tr!("1 s")]),
+                            chosen: chosen_time(&SPINUP_TIMES, "spinup_time"),
+                            ..item(
+                                "spinup_time",
+                                SEGMENTED,
+                                &tr!("PLAY spin-up"),
+                                &tr!("PLAY brings a stopped deck up to speed over this time, as a turntable \
+                                 does. A synced deck starts at full speed to stay on the beat."),
+                            )
+                        },
                         switch(
                             "quantize",
                             &tr!("Quantize"),
@@ -495,6 +517,16 @@ impl Prefs {
                             settings::flag(id, true),
                         )
                     }));
+                    items.push(PrefItem {
+                        choices: strings(&[tr!("Reset"), tr!("Follow")]),
+                        chosen: settings::flag("auto_reset_follow", true) as i32,
+                        ..item(
+                            "auto_reset_follow",
+                            SEGMENTED,
+                            &tr!("Controller Mode"),
+                            &tr!("What a reset does to gain, EQ, filter and tempo when your controller has a knob or fader for them. Follow takes the knob's position, so it works at once. Reset goes back to normal on screen, and the knob waits until you turn it through that point."),
+                        )
+                    });
                 }
                 if shows(1) {
                     let camelot = app.global::<KeyNotation>().get_camelot();
@@ -641,13 +673,18 @@ impl Prefs {
                     let on = crate::browser::smart_cues_chosen().is_some();
                     items.push(switch(
                         "smart_cues",
-                        &tr!("Smart Cues"),
-                        &tr!("Hot cues placed from each track's phrases when it loads: Start, Intro \
-                         end, All in, Build, Drop, Break, Drop 2 and Outro, always on the same \
-                         pads. Your own cues stay. Smart cues aren't saved until you change one."),
+                        &tr!("On every track"),
+                        &tr!(
+                            "Every track gets Smart cues when it loads: hot cues placed from its \
+                             phrases (Start, Intro end, All in, Build, Drop, Break, Drop 2 and \
+                             Outro), always on the same pads. Your own cues stay. Smart cues \
+                             aren't saved until you change one."
+                        ),
                         on,
                     ));
-                    if on {
+                    // The bank, count and hide choices also place the set a
+                    // deck's button shows, so they show with the switch off.
+                    {
                         items.extend([
                             PrefItem {
                                 choices: strings(&[tr!("Bank A"), tr!("Bank B")]),
@@ -680,8 +717,8 @@ impl Prefs {
                                 &tr!("Hide own cues"),
                                 &tr!(
                                     "Smart cues take every pad of their bank. Your own cues there \
-                                 come back when Smart Cues are off, and become memory cues if \
-                                 you keep the Smart cues."
+                                 come back when the Smart cues are taken off, and become memory \
+                                 cues if you keep the Smart cues."
                                 ),
                                 settings::flag("smart_cues_hide", false),
                             ),
@@ -999,4 +1036,13 @@ impl Prefs {
             .map(|(name, _)| opendj_i18n::translate_here("tab", name))
             .collect()
     }
+}
+
+/// Which of `times` the saved setting `id` is, Off when it is none of them.
+fn chosen_time(times: &[f64], id: &str) -> i32 {
+    let t = settings::number(id, 0.0);
+    times
+        .iter()
+        .position(|&x| (x - t).abs() < 1e-6)
+        .unwrap_or(0) as i32
 }
