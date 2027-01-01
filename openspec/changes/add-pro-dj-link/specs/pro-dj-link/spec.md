@@ -5,14 +5,14 @@ Letting openDJ work next to Pioneer CDJs, XDJs and DJM mixers on a Pro DJ Link n
 ## ADDED Requirements
 
 ### Requirement: Off until switched on
-Pro DJ Link SHALL be off at first and marked Beta. With it off, openDJ SHALL open no Pro DJ Link socket.
+Pro DJ Link SHALL be off at first and marked Beta. With it off, openDJ SHALL open no Pro DJ Link socket. openDJ Lite and the tablet app SHALL not include Pro DJ Link.
 
 #### Scenario: First launch
 - **WHEN** openDJ starts for the first time on a network with CDJs
 - **THEN** openDJ sends nothing on ports 50000 to 50002 and the players do not list it
 
 ### Requirement: Watch
-With Pro DJ Link on, openDJ SHALL list every player and mixer on the chosen interface with its model, number, play state, tempo, master and on-air flags and loaded track, without sending anything unless it has joined (Follow, Lead or show tools). Where a player's dbserver answers, the list SHALL show the track's title, artist and artwork; where it refuses, the track id.
+With Pro DJ Link on, openDJ SHALL join the network as a virtual player and list every player and mixer on the chosen interface with its model, number, play state, tempo, master and on-air flags and loaded track. Where a player's dbserver answers, the list SHALL show the track's title, artist and artwork; where it refuses, the track id.
 
 #### Scenario: Two CDJs
 - **WHEN** two CDJs are on the network and one plays a track
@@ -21,6 +21,13 @@ With Pro DJ Link on, openDJ SHALL list every player and mixer on the chosen inte
 #### Scenario: Beats for visuals
 - **WHEN** OSC is on and a CDJ is tempo master and playing
 - **THEN** OSC `/beat` messages follow that CDJ's beats
+
+### Requirement: Listen only
+With Listen only chosen, openDJ SHALL send nothing on the network and SHALL list the players it hears with their model and number, and the beats and tempo they broadcast. Follow, Lead, show tools and Link Export SHALL be unavailable, and Settings SHALL say why.
+
+#### Scenario: Silent on the network
+- **WHEN** Listen only is on and two CDJs play
+- **THEN** both are listed with their tempo, openDJ sends no packet, and the players do not list openDJ
 
 ### Requirement: Player number
 When openDJ joins the network with the number set to Auto it SHALL take the lowest free player number from 5 upward, after listening for 5 seconds, and SHALL never take 1 to 4. The DJ SHALL be able to set a number from 1 to 4 by hand; openDJ SHALL then claim it as a player does and SHALL give it up, and say so, when another device already holds it.
@@ -49,7 +56,7 @@ With Lead allowed, openDJ's master deck SHALL be able to become the network's te
 - **THEN** the request is cancelled and openDJ does not claim master
 
 ### Requirement: Visible to show tools
-While joined, openDJ SHALL announce each playing deck's state in its status and beats, and SHALL answer metadata queries for its loaded tracks with title, artist, album, BPM, key, duration, artwork and beat grid, and SHALL send each playing deck's position. Requests it does not support SHALL get an empty answer, not an error.
+While joined, openDJ SHALL announce each playing deck's state in its status and beats, and SHALL answer metadata queries for its loaded tracks with title, artist, album, BPM, key, duration, artwork and beat grid. Requests it does not support SHALL get an empty answer, not an error.
 
 #### Scenario: Lighting follows openDJ
 - **WHEN** a show tool that follows CDJs is on the network and openDJ plays a track
@@ -63,7 +70,7 @@ openDJ SHALL read the on-air flags a DJM on the network sends and show them in t
 - **THEN** player 2 shows as off air in the players list
 
 ### Requirement: Link Export
-With Share library on, players on the network SHALL be able to browse the lists the DJ shared by artist, album, track, key, playlist and history, and load a track from openDJ with its beat grid, hot cues, memory cues, loops, waveforms and artwork, without a USB stick. Sharing SHALL be off at first, SHALL read the audio files where they are without copying them, and SHALL never change a file or the library. With it off, openDJ SHALL serve no files and answer no library menus.
+With Share library on, players on the network SHALL be able to browse the lists the DJ shared by artist, album, track, key, playlist and history, and load a track from openDJ with its beat grid, hot cues, memory cues, loops, waveforms and artwork, without a USB stick. Sharing SHALL be off at first, SHALL read the audio files where they are without copying them, and SHALL never change a file or the library. With it off, openDJ SHALL serve no files and answer no library menus. While sharing, openDJ SHALL serve only the chosen interface's network.
 
 #### Scenario: CDJ loads from openDJ
 - **WHEN** Share library is on with one playlist shared and a DJ browses openDJ from a CDJ

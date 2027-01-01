@@ -1,6 +1,6 @@
 # Proposal
 
-Planned for: **v0.9** (2026-11-13, a user request after a Pro DJ Link review; issue #674)
+Planned for: **v1.0** (moved 2026-11-20; first written 2026-11-13, a user request after a Pro DJ Link review; issue #674)
 
 ## Why
 
@@ -11,10 +11,10 @@ The protocol is unpublished but well analysed ([djl-analysis](https://djl-analys
 ## What Changes
 
 - **Settings › Controllers › Pro DJ Link**, off by default: a switch, the network interface, the player number (auto picks 5 or above; 1 to 4 by hand), Lead allowed, and a list of players and mixers found with their model, number and what they have loaded. Marked Beta.
-- **Watch:** with the switch on, openDJ listens without sending anything: every CDJ's loaded track (title, artist, artwork, from its dbserver where it answers), tempo, pitch, play state, master and on-air flags, and beats. The tempo master's beats drive OSC `/beat`; each player's track drives OSC `/deck/N/track`-style events under `/prodjlink/N/...`, the now-playing feed (as an option) and History (tracks played on the players are logged as such).
-- **Follow:** `[Master],sync_leader_source` gains **Pro DJ Link**. Decks with SYNC on follow the network's tempo master in tempo, beat and bar, smoothed the way MIDI clock in is. openDJ joins as a virtual player for this (status and keep-alives) so players treat it as linked, using a number they don't need.
+- **Watch:** with the switch on, openDJ joins the network as a virtual player (players send their status only to devices that have joined) and shows every CDJ's loaded track (title, artist, artwork, from its dbserver where it answers), tempo, pitch, play state, master and on-air flags, and beats. A **Listen only** option sends nothing and shows what players broadcast: who is there, beats and tempo. The tempo master's beats drive OSC `/beat`; each player's track drives events under `/prodjlink/N/...` and the now-playing feed (as an option).
+- **Follow:** `[Master],sync_leader_source` gains **Pro DJ Link**. Decks with SYNC on follow the network's tempo master in tempo, beat and bar: tempo from the master's status, phase from its beat packets.
 - **Lead:** with Lead allowed, openDJ's master deck can become the network's tempo master and CDJs set to SYNC follow it. openDJ takes the role only through the hand-off the players use (request, accept, successor named in status) and hands it back the same way, so there are never two masters.
-- **Show tools:** openDJ answers metadata queries for its own decks' tracks (title, artist, album, BPM, key, artwork, duration, beat grid) on a small dbserver and sends each playing deck's position, so tools that follow CDJs show openDJ's tracks too.
+- **Show tools:** openDJ answers metadata queries for its own decks' tracks (title, artist, album, BPM, key, artwork, duration, beat grid) on a small dbserver so tools that follow CDJs show openDJ's tracks too.
 - **DJM:** on-air flags from a DJM mixer are read and shown in the players list.
 - **Link Export (last step, behind a gate):** players browse openDJ's library over the network and load its tracks with openDJ's grids, cues, loops and waveforms, with no USB stick. It serves what the USB export writes. It is not started until a stick exported by openDJ has played on a real player (add-pioneer-usb-export tasks 3.1 and 3.2).
 
@@ -33,6 +33,9 @@ The protocol is unpublished but well analysed ([djl-analysis](https://djl-analys
 - DJM fader start (dropped 2026-11-19: nobody to test it).
 - Driving a CDJ as a control surface, and anything else that needs openDJ to log in to a player as rekordbox's performance mode does.
 - Cue and grid changes written back from players, and CDJ play history read from sticks.
+- History rows for tracks played on the players: History holds library tracks only, so this needs a library migration and its own change.
+- CDJ-3000 absolute position packets for show tools, until the packet has been captured from a physical CDJ-3000.
+- openDJ Lite (the Mac App Store build) and the tablet app: the code taken from FreeDJ-3000 is GPL without the app-store permission in `NOTICE`, so the whole feature is left out of them, as Ableton Link and DVS are.
 - Loading a track from a CDJ's USB or SD into an openDJ deck.
 - Taking a player number from 1 to 4 without the DJ choosing it, or a number assigned by a mixer's channel port.
 - StagelinQ (Denon), TCNet (ShowKontrol), and any bridging between protocols beyond following one leader.
@@ -40,12 +43,12 @@ The protocol is unpublished but well analysed ([djl-analysis](https://djl-analys
 
 ## Difficulty
 
-**Medium for steps 1 to 4: about 10 working days, four PRs** (rig and Watch, Follow, Lead, show tools), down from the first estimate because the packet and dbserver code is taken from FreeDJ-3000 with its tests. **Large for Link Export: 2 to 3 weeks**, one or two PRs, after its gate. Watch and Follow are the same smoothing MIDI clock in already has. Lead is a small state machine but the riskiest part, because a wrong hand-off leaves two masters on a live network; Deckbench's DJS-1000 findings and its scenarios cover it. The network loop (sockets, timers, who is master) is written for openDJ's engine; FreeDJ-3000's is tied to its app and is only a reference.
+**Medium for steps 1 to 4: about 10 working days, seven small PRs** (the copied code alone, the test rig, Watch with Settings, events, Follow, Lead, show tools), down from the first estimate because the packet and dbserver code is taken from FreeDJ-3000 with its tests. **Large for Link Export: 2 to 3 weeks**, one or two PRs, after its gate. Watch and Follow are the same smoothing MIDI clock in already has. Lead is a small state machine but the riskiest part, because a wrong hand-off leaves two masters on a live network; Deckbench's DJS-1000 findings and its scenarios cover it. The network loop (sockets, timers, who is master) is written for openDJ's engine; FreeDJ-3000's is tied to its app and is only a reference.
 
 ## Performance
 
-Everything runs on a Pro DJ Link thread of its own, with nothing new on the audio thread beyond reading one more leader snapshot through the lock-free path Link and MIDI clock in already use. Status goes out every 200 ms, beats once a beat; that is a few packets a second. With the switch off, no socket is opened.
+Everything runs on a Pro DJ Link thread of its own, with nothing new on the audio thread beyond reading one more leader snapshot from atomics, as MIDI clock in's is read. Status goes out every 200 ms, beats once a beat; that is a few packets a second. With the switch off, no socket is opened.
 
 ## Impact
 
-new `crates/prodjlink` (opendj-prodjlink: packet codec, dbserver client and server and, for Link Export, the NFS server, taken from FreeDJ-3000 at a pinned commit with its copyright notices; openDJ's own network loop on top), `NOTICE` and the About credits (FreeDJ-3000, Deep Symmetry's protocol analysis), export (Link Export serves its output), engine (`LeaderSource::ProDjLink`, leader snapshot), osc (events from players), remote (now-playing option), library (History rows for player tracks), app (Settings › Controllers › Pro DJ Link, leader choice), controls `[ProDjLink],enabled`, `[ProDjLink],lead`, supported-controls.txt, CI (Deckbench integration tests on Linux), user guide (Pro DJ Link page). Research: the doc "Pro DJ Link for openDJ" in the project notes.
+new `crates/prodjlink` (opendj-prodjlink: packet codec, dbserver client and server and, for Link Export, the NFS server, taken from FreeDJ-3000 at a pinned commit with its copyright notices; openDJ's own network loop on top), `NOTICE` and the About credits (FreeDJ-3000, Deep Symmetry's protocol analysis), export (Link Export serves its output), engine (`LeaderSource::ProDjLink` and one more leader snapshot slot; the engine does not depend on `opendj-prodjlink`), osc (events from players), remote (now-playing option), app (an optional dependency, off in `lite`; (Settings › Controllers › Pro DJ Link, leader choice), new dependency `socket2` and `if-addrs` in one more crate (both MIT or Apache-2.0), controls `[ProDjLink],enabled`, `[ProDjLink],lead`, supported-controls.txt, CI (Deckbench integration tests on Linux), user guide (Pro DJ Link page). Research: the doc "Pro DJ Link for openDJ" in the project notes.
