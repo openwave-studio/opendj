@@ -7,7 +7,7 @@ use opendj_timecode::{Format, Generator, Lookup};
 
 use super::*;
 use crate::vinyl::{
-    build_decoder, VinylSetup, CUEING_CUE, CUEING_HOTCUE, MODE_CONSTANT, MODE_RELATIVE,
+    build_decoder, VinylSetup, CUEING_CUE, CUEING_HOTCUE, CUEING_OFF, MODE_CONSTANT, MODE_RELATIVE,
     STATUS_NO_SIGNAL, STATUS_OFF, STATUS_OK, STATUS_SPEED,
 };
 
@@ -322,20 +322,63 @@ fn a_needle_skip_leaves_the_track_where_it_is_in_relative_mode() {
 
 #[test]
 fn a_needle_put_down_elsewhere_moves_nothing_in_relative_mode() {
+    // Lifted for a second, and down again: close by, further on, and a
+    // whole turn on, which with the needle down would be a skip.
+    for ms in [300.0, 700.0, 1800.0, -1800.0] {
+        let (reg, mut engine, _input, mut tt) = rig();
+        set(&reg, "vinylcontrol_mode", MODE_RELATIVE as f64);
+        spin(&mut engine, &mut tt, 1.0);
+        tt.lifted = true;
+        spin(&mut engine, &mut tt, 1.0);
+        let before = engine.decks[0].seconds();
+        tt.lifted = false;
+        tt.generator
+            .set_position_ms(tt.generator.position_ms() + ms);
+        spin(&mut engine, &mut tt, 3.0);
+        let off = against(&engine, before, 3.0);
+        assert!(off.abs() < 0.05, "{ms} ms on: {off}");
+        assert!((engine.decks[0].velocity - 1.0).abs() < 0.001);
+    }
+}
+
+#[test]
+fn a_beat_jump_is_not_pulled_back_to_the_record_in_relative_mode() {
+    // Without needle-drop cueing and with it: a jump on the deck is not a
+    // needle drop.
+    for cueing in [CUEING_OFF, CUEING_CUE] {
+        let (reg, mut engine, _input, mut tt) = rig();
+        set(&reg, "vinylcontrol_mode", MODE_RELATIVE as f64);
+        set(&reg, "vinylcontrol_cueing", cueing as f64);
+        set(&reg, "cue_point", 50.0);
+        spin(&mut engine, &mut tt, 1.0);
+        for (seconds, played) in [(0.3, 3.0), (5.0, 6.0)] {
+            let before = engine.decks[0].seconds();
+            engine.decks[0].jump(seconds);
+            spin(&mut engine, &mut tt, 3.0);
+            let off = against(&engine, before, 3.0) - seconds;
+            assert!(off.abs() < 0.02, "cueing {cueing}, {played}: {off}");
+            assert!((engine.decks[0].velocity - 1.0).abs() < 0.001);
+        }
+    }
+}
+
+#[test]
+fn what_a_scratch_lost_is_made_up_without_a_change_of_pitch() {
     let (reg, mut engine, _input, mut tt) = rig();
     set(&reg, "vinylcontrol_mode", MODE_RELATIVE as f64);
     spin(&mut engine, &mut tt, 1.0);
-    // Lifted for a second, and down again 0.7 s further on.
-    tt.lifted = true;
-    spin(&mut engine, &mut tt, 1.0);
-    let before = engine.decks[0].seconds();
-    tt.lifted = false;
-    tt.generator
-        .set_position_ms(tt.generator.position_ms() + 700.0);
-    spin(&mut engine, &mut tt, 3.0);
-    let off = against(&engine, before, 3.0);
-    assert!(off.abs() < 0.05, "{off}");
-    assert!((engine.decks[0].velocity - 1.0).abs() < 0.005);
+    // The deck 100 ms behind its record, as after a long scratch.
+    let ahead = engine.decks[0].seconds() - tt.seconds();
+    engine.decks[0].pos -= 0.1 * engine.decks[0].source_rate();
+    let mut fastest = 0.0f64;
+    for _ in 0..150 {
+        spin(&mut engine, &mut tt, 0.1);
+        fastest = fastest.max(engine.decks[0].velocity);
+    }
+    // At most 1 % fast, and back on the record in the end.
+    assert!(fastest > 1.005 && fastest < 1.0105, "fastest {fastest}");
+    let off = engine.decks[0].seconds() - tt.seconds() - ahead;
+    assert!(off.abs() < 0.005, "{off}");
 }
 
 #[test]

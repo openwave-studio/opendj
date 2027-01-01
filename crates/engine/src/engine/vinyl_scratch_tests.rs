@@ -109,7 +109,13 @@ fn drift(hand: Hand, seconds: f64, relative: bool) -> f64 {
         play(&mut engine, &mut tt, 2.0);
         let ahead = engine.decks[0].seconds() - tt.seconds();
         scratch(&mut engine, &mut tt, hand, seconds);
-        play(&mut engine, &mut tt, 2.0);
+        // In relative mode, half a second after the hand lets go the tune
+        // is at the record's speed to within 1 %, whatever is still being
+        // made up. Absolute mode pulls onto the record faster.
+        play(&mut engine, &mut tt, 0.5);
+        let speed = engine.decks[0].velocity;
+        assert!(!relative || (speed - 1.0).abs() < 0.0105, "speed {speed}");
+        play(&mut engine, &mut tt, 1.5);
         assert_eq!(control(&reg, "vinylcontrol_mode"), mode);
         assert_eq!(control(&reg, "vinylcontrol_status"), STATUS_OK);
         let off = engine.decks[0].seconds() - tt.seconds() - ahead;
