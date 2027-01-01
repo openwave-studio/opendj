@@ -25,6 +25,12 @@ pub struct Generator {
     pub zero_ratio: f32,
     /// Level of white noise added, full scale 1.0.
     pub noise: f32,
+    /// Whether the level follows the record's speed, as a cartridge's does:
+    /// `level` at normal speed, half of it at half speed, nothing from a
+    /// record held still. Off, the level is the same at any speed.
+    pub cartridge: bool,
+    /// The speed of the frame being rendered.
+    speed: f64,
     rng: u64,
 }
 
@@ -47,6 +53,8 @@ impl Generator {
             level: 0.5,
             zero_ratio: 0.6,
             noise: 0.0,
+            cartridge: false,
+            speed: 1.0,
             rng: 0x9E37_79B9_7F4A_7C15,
         }
     }
@@ -65,6 +73,7 @@ impl Generator {
     /// speed (negative plays backwards).
     pub fn render(&mut self, speed: f64, out: &mut [f32]) {
         let step = speed * self.def.resolution as f64 / self.sample_rate;
+        self.speed = speed;
         for frame in out.as_chunks_mut::<2>().0 {
             self.cycles += step;
             let (primary, secondary) = self.sample();
@@ -112,10 +121,12 @@ impl Generator {
         } else {
             self.zero_ratio as f64
         };
-        (
-            (primary * level) as f32 * self.level,
-            secondary as f32 * self.level,
-        )
+        let needle = if self.cartridge {
+            self.level * self.speed.abs() as f32
+        } else {
+            self.level
+        };
+        ((primary * level) as f32 * needle, secondary as f32 * needle)
     }
 
     /// The bit at cycle `n`: the newest bit of the register at that

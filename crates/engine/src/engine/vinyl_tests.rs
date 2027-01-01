@@ -11,18 +11,18 @@ use crate::vinyl::{
     STATUS_NO_SIGNAL, STATUS_OFF, STATUS_OK, STATUS_SPEED,
 };
 
-const SR: f64 = 48_000.0;
-const BUFFER: usize = 512;
+pub(super) const SR: f64 = 48_000.0;
+pub(super) const BUFFER: usize = 512;
 
 /// A turntable: a generator playing Serato CV02 side A into deck 1's
 /// timecode input.
-struct Turntable {
-    generator: Generator,
-    tx: rtrb::Producer<f32>,
+pub(super) struct Turntable {
+    pub(super) generator: Generator,
+    pub(super) tx: rtrb::Producer<f32>,
     /// The record's speed, in multiples of normal speed.
-    speed: f64,
+    pub(super) speed: f64,
     /// The needle is up: silence.
-    lifted: bool,
+    pub(super) lifted: bool,
 }
 
 impl Turntable {
@@ -37,7 +37,7 @@ impl Turntable {
         }
     }
 
-    fn seconds(&self) -> f64 {
+    pub(super) fn seconds(&self) -> f64 {
         self.generator.position_ms() / 1000.0
     }
 }
@@ -46,12 +46,14 @@ impl Turntable {
 /// it, with vinyl control on.
 /// Boxed so the large engine stays off the test thread's stack, as in
 /// `setup` in `tests.rs`.
-fn rig() -> (Arc<ControlRegistry>, Box<Engine>, EngineInput, Turntable) {
+pub(super) fn rig() -> (Arc<ControlRegistry>, Box<Engine>, EngineInput, Turntable) {
     rig_with(0.0)
 }
 
 /// [`rig`] with `lead_in` seconds of record before the track.
-fn rig_with(lead_in: f64) -> (Arc<ControlRegistry>, Box<Engine>, EngineInput, Turntable) {
+pub(super) fn rig_with(
+    lead_in: f64,
+) -> (Arc<ControlRegistry>, Box<Engine>, EngineInput, Turntable) {
     let reg = ControlRegistry::new();
     let (mut engine, mut input) = Engine::new(&reg, SR);
     let seconds = 60.0;
@@ -106,11 +108,11 @@ fn spin(engine: &mut Engine, turntable: &mut Turntable, seconds: f64) {
     }
 }
 
-fn control(reg: &ControlRegistry, item: &str) -> f64 {
+pub(super) fn control(reg: &ControlRegistry, item: &str) -> f64 {
     reg.get("[Channel1]", item).unwrap().get()
 }
 
-fn set(reg: &ControlRegistry, item: &str, value: f64) {
+pub(super) fn set(reg: &ControlRegistry, item: &str, value: f64) {
     reg.get("[Channel1]", item).unwrap().set(value);
 }
 

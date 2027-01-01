@@ -4217,4 +4217,6 @@ impl DryChain {
 #[cfg(test)]
 mod tests;
 #[cfg(all(test, feature = "dvs", not(feature = "no-dvs")))]
+mod vinyl_scratch_tests;
+#[cfg(all(test, feature = "dvs", not(feature = "no-dvs")))]
 mod vinyl_tests;
