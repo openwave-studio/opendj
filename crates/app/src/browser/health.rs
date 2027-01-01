@@ -17,11 +17,12 @@ use opendj_library::relocate::{self, Lookup};
 use opendj_library::stages::Stage;
 use slint::{ComponentHandle, ModelRc, SharedString, VecModel};
 
+use super::columns::{COVER, FIX, PROBLEM, READY};
 use super::{
     file_path, is_browsed, staging, Browser, Contents, Node, Undo, KIND_AREA, KIND_HEALTH,
     KIND_HEALTH_SECTION, KIND_IGNORED,
 };
-use crate::cover_scan;
+use crate::file_facts::{FileReader, KeptFacts};
 use crate::{
     settings, HealthArea, HealthCard, HealthChip, HealthHold, HealthLine, HealthReview,
     HealthStage, HealthStep, HealthUi,
@@ -29,6 +30,26 @@ use crate::{
 
 /// The word the "Tag as mix" fix adds to a track's first tag field.
 const MIX_TAG: &str = "mix";
+
+/// The track `f` is about, unless it is gone or has another file by now:
+/// the library may have been loaded again since its files were asked about.
+fn still_its_file<'a>(
+    library: &'a [Arc<Track>],
+    index_of: &HashMap<usize, usize>,
+    f: &KeptFacts,
+) -> Option<&'a Arc<Track>> {
+    let t = &library[*index_of.get(&f.id)?];
+    (!t.info.missing && file_path(t) == Some(f.path.as_path())).then_some(t)
+}
+
+/// The file of the track with id `id`.
+fn file_of<'a>(
+    library: &'a [Arc<Track>],
+    index_of: &HashMap<usize, usize>,
+    id: usize,
+) -> Option<&'a Path> {
+    index_of.get(&id).and_then(|&i| file_path(&library[i]))
+}
 
 /// A fix a check offers.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -1462,103 +1483,125 @@ impl Browser {
         self.chosen_tracks(first as usize, last.max(first) as usize)
     }
 
-    /// Works out the checks' facts from the library as it is now, and looks
-    /// for covers in files not looked at since they last changed.
+    /// Works out the checks' facts from the library as it is now. Those
+    /// about its files stay until [`Browser::poll_file_facts`] hears which
+    /// files are still the same.
     pub(super) fn refresh_health(&mut self) {
         let Some(db) = &self.db else {
             self.health = Facts::default();
             return;
         };
         let ignored = db.health_ignored().unwrap_or_default();
-        let saved = db.covers().unwrap_or_default();
-        let mut saved_sounds = db.sounds().unwrap_or_default();
-        let mut cutoffs = Vec::new();
         let tracks: Vec<&Track> = self
             .library
             .iter()
             .filter(|t| self.in_collection(t))
             .map(|t| &**t)
             .collect();
-        let mut covers = HashMap::new();
-        let mut bitrates = Vec::new();
-        let mut look = Vec::new();
-        for t in &tracks {
-            let Some(path) = file_path(t) else { continue };
-            if t.info.missing {
-                continue;
-            }
-            match saved.get(&t.id) {
-                // Looked at before bitrates were: look again.
-                Some(found)
-                    if found.mtime == cover_scan::mtime(path) && found.bitrate.is_some() =>
-                {
-                    covers.insert(t.id, found.cover);
-                    bitrates.extend(found.bitrate.map(|b| (t.id, b)));
-                }
-                _ => look.push((t.id, path.to_path_buf(), t.album.clone())),
-            }
-        }
         let mut folders = settings::music_folders();
         folders.extend(self.folders.all().into_iter().map(Path::to_path_buf));
         folders.extend(self.mixed_sets.clone());
         let mut facts = Facts::new(
             tracks.iter().copied(),
             ignored,
-            covers,
+            HashMap::new(),
             self.folders.is_set(),
         )
+        .with_files_of(std::mem::take(&mut self.health))
         .with_folders(folders)
         .with_rules(settings::cleanup_rules());
         if let Some(albums) = &self.folders.albums {
             facts = facts.with_albums(albums, tracks.iter().copied());
         }
-        for (id, kbps) in bitrates {
-            facts.set_bitrate(id, kbps);
+        let mut files = Vec::new();
+        for t in &tracks {
+            if t.info.missing {
+                facts.set_file(t.id, None, None);
+            } else if let Some(path) = file_path(t) {
+                files.push((t.id, path.to_path_buf()));
+            }
         }
         self.health = facts;
         self.removed = db.removed_count().unwrap_or(0);
-        let music = |b: &Self, id: usize| {
-            b.index_of.get(&id).is_some_and(|&i| {
-                !b.health
-                    .finds(Check::NotMusic, &b.library[i], &HashSet::new())
-            })
-        };
-        for (id, path, album) in look {
-            if music(self, id) && !cover_scan::offloaded(&path) {
-                self.cover_scan.add(id, &path, &album);
-            }
-        }
-        // Fingerprints: those made since the file last changed are kept,
-        // the others are made again in the background.
-        let mut sounds = HashMap::new();
-        let mut listen = Vec::new();
-        for t in self
-            .library
-            .iter()
-            .filter(|t| self.in_collection(t) && !t.info.missing)
-        {
-            let Some(path) = file_path(t) else { continue };
-            match saved_sounds.get_mut(&t.id) {
-                // Listened to before cutoffs were measured: listen again.
-                Some(s) if s.mtime == cover_scan::mtime(path) && s.cutoff.is_some() => {
-                    if !s.print.is_empty() {
-                        sounds.insert(t.id, std::mem::take(&mut s.print));
-                    }
-                    cutoffs.extend(s.cutoff.map(|hz| (t.id, hz)));
+        if let Some(path) = &self.library_path {
+            let reader = self
+                .file_reader
+                .get_or_insert_with(|| FileReader::start(path.clone()));
+            reader.ask(files);
+            for (id, look) in &self.covers_found {
+                if let Some(path) = file_of(&self.library, &self.index_of, *id) {
+                    reader.found_look(*id, path, *look);
                 }
-                _ => listen.push((t.id, path.to_path_buf())),
             }
         }
-        for (id, hz) in cutoffs {
-            self.health.set_cutoff(id, hz);
-        }
-        for (id, path) in listen {
-            if music(self, id) && !cover_scan::offloaded(&path) {
-                self.sound_scan.add(id, &path);
+    }
+
+    /// Whether the files' facts are still on their way.
+    fn reading_files(&self) -> bool {
+        self.file_reader.as_ref().is_some_and(FileReader::busy)
+    }
+
+    /// How many tracks' files nothing is known about.
+    fn unknown_files(&self) -> usize {
+        let unknown = |t: &&Arc<Track>| {
+            self.in_collection(t)
+                && !t.info.missing
+                && file_path(t).is_some()
+                && !self.health.cover_known(t.id)
+        };
+        self.library.iter().filter(unknown).count()
+    }
+
+    /// Takes in which files are still as they were when they were looked at
+    /// and listened to, and does so again in the background with the others.
+    pub fn poll_file_facts(&mut self) {
+        let files = match self.file_reader.as_mut().map(FileReader::take) {
+            None | Some(Ok(None)) => return,
+            Some(Ok(Some(files))) => files,
+            Some(Err(())) => {
+                // Once per library load. After that the facts stay as they are.
+                self.file_reader = None;
+                if std::mem::replace(&mut self.file_reader_retried, true) {
+                    eprintln!("reading the files' facts stopped again: left until the next load");
+                } else {
+                    eprintln!("reading the files' facts stopped: starting again");
+                    self.refresh_health();
+                }
+                return;
             }
+        };
+        let (mut news, mut prints) = (false, HashMap::new());
+        for f in files {
+            let Some(t) = still_its_file(&self.library, &self.index_of, &f) else {
+                continue;
+            };
+            let cutoff = f.sound.as_ref().and_then(|s| s.cutoff);
+            news |= self.health.set_file(f.id, f.look, cutoff);
+            if !f.offloaded && !self.health.finds(Check::NotMusic, t, &HashSet::new()) {
+                if f.look.is_none() {
+                    self.cover_scan.add(f.id, &f.path, &t.album);
+                }
+                if f.sound.is_none() {
+                    self.sound_scan.add(f.id, &f.path);
+                }
+            }
+            prints.extend(f.sound.map(|s| (f.id, s.print)).filter(|p| !p.1.is_empty()));
         }
         // Compared on their own thread; the pairs come in at poll_sounds.
-        self.sound_match.set_all(sounds);
+        self.sound_match.set_all(prints);
+        if news {
+            self.refresh_tree();
+            // Other lists only for a column that shows these facts.
+            let ids = self.columns.ids();
+            if matches!(self.current_shown(), Some(Contents::Health(Some(_))))
+                || (!self.shows_store_rows()
+                    && [COVER, READY, PROBLEM, FIX].iter().any(|c| ids.contains(c)))
+            {
+                self.refresh_rows_keeping_current();
+            }
+        } else if self.health_view {
+            self.refresh_health_ui();
+        }
     }
 
     /// Takes in the fingerprints made since last time, and the copies found
@@ -1567,6 +1610,13 @@ impl Browser {
     pub fn poll_sounds(&mut self) {
         let found = self.sound_scan.take();
         if !found.is_empty() {
+            if let Some(reader) = &mut self.file_reader {
+                for (id, sound) in &found {
+                    if let Some(path) = file_of(&self.library, &self.index_of, *id) {
+                        reader.found_sound(*id, path, sound);
+                    }
+                }
+            }
             if let Some(db) = &mut self.db {
                 if let Err(e) = db.save_sounds(&found) {
                     eprintln!("can't save fingerprints: {e}");
@@ -1588,7 +1638,14 @@ impl Browser {
                 self.sound_match.compare();
             }
         }
-        let Some(alike) = self.sound_match.take() else {
+        let alike = self.sound_match.take();
+        // Pairs found before the files' facts are in are let go: they may
+        // rest on the fingerprint of a file its track no longer has, and all
+        // are sent again once the facts are.
+        if self.reading_files() {
+            return;
+        }
+        let Some(alike) = alike else {
             return;
         };
         if alike == self.alike {
@@ -1624,6 +1681,10 @@ impl Browser {
     pub fn poll_covers(&mut self) {
         let found = self.cover_scan.take();
         for (id, look) in &found {
+            let path = file_of(&self.library, &self.index_of, *id);
+            if let (Some(reader), Some(path)) = (&mut self.file_reader, path) {
+                reader.found_look(*id, path, *look);
+            }
             self.health.set_cover(*id, look.cover);
             if let Some(kbps) = look.bitrate {
                 self.health.set_bitrate(*id, kbps);
@@ -1840,7 +1901,18 @@ impl Browser {
         ui.set_total(total as i32);
         ui.set_clean(clean as i32);
         let now = percent(clean, total);
-        ui.set_clean_percent(now);
+        // Nothing is called clean before the files have been read, or if
+        // that failed.
+        let unknown = match &self.file_reader {
+            Some(reader) if !reader.busy() => 0,
+            _ => self.unknown_files(),
+        };
+        ui.set_looking(if unknown > 0 {
+            tr!("Still looking in {}.", tracks(unknown)).into()
+        } else {
+            SharedString::new()
+        });
+        ui.set_clean_percent(if unknown > 0 { -1 } else { now });
         let staged: usize = by_stage.iter().sum();
         let stage_rows: Vec<HealthStage> = if self.folders.is_set() {
             stages
@@ -2217,16 +2289,7 @@ impl Browser {
                 }
             }
             Check::NoCover => {
-                let unknown = self
-                    .library
-                    .iter()
-                    .filter(|t| {
-                        self.in_collection(t)
-                            && !t.info.missing
-                            && file_path(t).is_some()
-                            && !self.health.cover_known(t.id)
-                    })
-                    .count();
+                let unknown = self.unknown_files();
                 if unknown > 0 {
                     tr!("Still looking in {}.", tracks(unknown))
                 } else {
@@ -3005,5 +3068,37 @@ mod tests {
         let found = audio_files(std::slice::from_ref(&dir));
         assert_eq!(found, [dir.join("a/b/Song.MP3")]);
         std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn an_old_answer_counts_only_for_tracks_with_the_same_file() {
+        let track = |id, path: &str, missing| {
+            let mut t = (*opendj_engine::synth::sample_library()[0]).clone();
+            (t.id, t.source) = (id, opendj_engine::Source::File(path.into()));
+            t.info.missing = missing;
+            Arc::new(t)
+        };
+        let library = [
+            track(1, "a", false),
+            track(2, "moved", false),
+            track(3, "c", true),
+        ];
+        let index_of = HashMap::from([(1, 0), (2, 1), (3, 2)]);
+        let found = |id, path: &str| {
+            let f = KeptFacts {
+                id,
+                path: path.into(),
+                time: 0,
+                look: None,
+                sound: None,
+                offloaded: false,
+            };
+            still_its_file(&library, &index_of, &f).map(|t| t.id)
+        };
+        let answer = [(1, "a"), (2, "b"), (3, "c"), (4, "d")];
+        assert_eq!(
+            answer.map(|(id, p)| found(id, p)),
+            [Some(1), None, None, None]
+        );
     }
 }
