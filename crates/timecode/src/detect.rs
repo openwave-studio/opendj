@@ -152,50 +152,90 @@ fn levels(frames: &[f32]) -> ([f64; 2], f64) {
     )
 }
 
-/// The carrier's frequency in Hz: the louder side's upward zero crossings.
-fn carrier(frames: &[f32], sample_rate: u32, side: usize) -> f64 {
-    let mut mean = 0.0f64;
-    let frames = frames.as_chunks::<2>().0;
-    for f in frames {
-        mean += f[side] as f64;
-    }
-    mean /= frames.len().max(1) as f64;
-    let mut crossings = 0usize;
-    let mut below = true;
-    for f in frames {
-        let v = f[side] as f64 - mean;
-        if below && v > 0.0 {
-            crossings += 1;
+/// The carrier's frequency in Hz, from the time between `side`'s upward
+/// swings (`rms` is its level). A swing counts once the signal has been
+/// well under zero and is well over it, so noise adds none, and the usual
+/// time between swings is taken, so silence before the needle lands or a
+/// burst of noise doesn't move it.
+fn carrier(frames: &[f32], sample_rate: u32, side: usize, rms: f64) -> f64 {
+    let high = (0.3 * rms) as f32;
+    let mut periods = Vec::new();
+    let mut last = None;
+    let mut armed = false;
+    for (i, f) in frames.as_chunks::<2>().0.iter().enumerate() {
+        let v = f[side];
+        if v < -high {
+            armed = true;
+        } else if armed && v > high {
+            armed = false;
+            if let Some(last) = last {
+                periods.push((i - last) as u32);
+            }
+            last = Some(i);
         }
-        below = v <= 0.0;
     }
-    crossings as f64 * sample_rate as f64 / frames.len().max(1) as f64
+    if periods.is_empty() {
+        return 0.0;
+    }
+    let mut sorted = periods.clone();
+    sorted.sort_unstable();
+    let usual = sorted[sorted.len() / 2] as f64;
+    // Whole samples are too coarse at 44.1 kHz: average the swings that
+    // took about the usual time.
+    let (mut sum, mut n) = (0.0, 0.0);
+    for p in periods {
+        let p = p as f64;
+        if (p - usual).abs() <= 0.25 * usual {
+            sum += p;
+            n += 1.0;
+        }
+    }
+    sample_rate as f64 * n / sum
 }
 
+/// How often [`reads`] looks at the position, in seconds, and how far a
+/// position may be from the line the others are on, in milliseconds.
+const LOOK: f64 = 0.05;
+const ON_LINE: f64 = 40.0;
+
 /// Decodes `frames` as `format` at `speed` through `wiring`; the speed read,
-/// if a position was read that moved forward with it.
+/// if positions were read that moved forward with it.
 fn reads(frames: &[f32], lookup: &Arc<Lookup>, settings: Settings, wiring: Wiring) -> Option<f64> {
     let mut decoder = Decoder::new(lookup.clone(), settings);
     let frames = frames.as_chunks::<2>().0;
-    // The position two thirds of the way in, and at the end.
-    let mark = frames.len() * 2 / 3;
-    let mut at_mark = None;
+    // The positions over the second half, by when the decoder has settled.
+    // A worn record drops a position now and then: half of them will do.
+    let every = ((LOOK * settings.sample_rate as f64) as usize).max(1);
+    let mut looks = 0usize;
+    let mut seen = Vec::new();
     for (i, f) in frames.iter().enumerate() {
         let (l, r) = wiring.apply(f[0], f[1]);
         decoder.submit_frame(l, r);
-        if i == mark {
-            at_mark = decoder.position().map(|p| p.ms as f64 + p.age * 1000.0);
+        if i >= frames.len() / 2 && (i % every == 0 || i + 1 == frames.len()) {
+            looks += 1;
+            if let Some(p) = decoder.position() {
+                let at = i as f64 / settings.sample_rate as f64;
+                seen.push((at, p.ms as f64 + p.age * 1000.0));
+            }
         }
     }
     let pitch = decoder.pitch();
-    let end = decoder.position()?;
-    let end = end.ms as f64 + end.age * 1000.0;
-    let moved = (end - at_mark?) / 1000.0;
-    let played = (frames.len() - mark) as f64 / settings.sample_rate as f64;
-    // The position went on by what the speed says: a wrong code reads
-    // positions all over the record.
-    let follows = (moved - played * pitch).abs() < 0.1 * played;
-    (PITCH.contains(&pitch) && follows).then_some(pitch)
+    if !PITCH.contains(&pitch) || seen.len() * 2 < looks {
+        return None;
+    }
+    // Where the record would have been at the start, by each position: a
+    // wrong code reads positions all over the record.
+    let mut starts: Vec<f64> = seen
+        .iter()
+        .map(|(at, ms)| ms - at * 1000.0 * pitch)
+        .collect();
+    starts.sort_unstable_by(f64::total_cmp);
+    let usual = starts[starts.len() / 2];
+    let on_line = starts
+        .iter()
+        .filter(|s| (*s - usual).abs() < ON_LINE)
+        .count();
+    (on_line * 2 >= looks).then_some(pitch)
 }
 
 /// Works out what `frames` (interleaved stereo at `sample_rate`, at least
@@ -223,7 +263,8 @@ pub fn detect(
         }));
     }
     let phono = loud < PHONO;
-    let hz = carrier(frames, sample_rate, (rms[1] > rms[0]) as usize);
+    let side = (rms[1] > rms[0]) as usize;
+    let hz = carrier(frames, sample_rate, side, rms[side]);
     let mut best: Option<Detection> = None;
     for format in Format::ALL {
         for speed in [RecordSpeed::Rpm33, RecordSpeed::Rpm45] {
@@ -240,13 +281,19 @@ pub fn detect(
                     break;
                 }
                 if let Some(pitch) = reads(frames, &table, settings, wiring) {
-                    best = Some(Detection {
+                    let found = Detection {
                         format,
                         speed,
                         phono,
                         wiring,
                         pitch,
-                    });
+                    };
+                    if wiring.is_straight() {
+                        // Nothing reads better: the other tables needn't
+                        // be built.
+                        return Ok(found);
+                    }
+                    best = Some(found);
                     break;
                 }
             }

@@ -34,7 +34,8 @@ recorded timecode so far. Tell us how it works with your setup in
 4. Otherwise, for each deck pick the **Deck**, then its **Input**: the pair
    of input channels its turntable or CDJ is on. Turn **Vinyl control** on.
 5. Play the record forward and press **Detect**. After about two seconds it
-   sets **Timecode**, **Record speed** and **Input level** for the deck. If
+   sets **Timecode**, **Record speed** and **Input level** for the deck, and
+   the status line under the switch says what it found. If
    left and right are swapped, or one side is wired backward, openDJ reads
    the record anyway and tells you, so you can fix the cables later. It also
    says when the input is too loud or one side is weak.

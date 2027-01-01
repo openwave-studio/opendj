@@ -3,7 +3,7 @@
 
 use std::time::{Duration, Instant};
 
-use opendj_engine::vinyl::{detect, heard};
+use opendj_engine::vinyl::{detect, forget, heard};
 use opendj_engine::{AudioEngine, VinylFault, VinylFound};
 use opendj_i18n::{tr, tr_str};
 
@@ -43,18 +43,18 @@ pub(super) type Found = (usize, Result<VinylFound, VinylFault>);
 /// What Detect says when it found no timecode.
 fn fault_text(fault: VinylFault) -> String {
     match fault {
-        VinylFault::NoSignal => {
-            tr!("No signal. Lower the needle onto a playing record and try again.")
-        }
-        VinylFault::TooLoud => tr!("Too loud. Switch the input to Line, or turn its gain down."),
+        VinylFault::NoSignal => tr!("No signal. Play the record or CD and try again."),
+        VinylFault::TooLoud => tr!(
+            "Too loud. Set the mixer or interface input to Line, or lower its gain or Input boost."
+        ),
         VinylFault::WeakLeft => {
-            tr!("The left side is weak. Check the headshell wires, cartridge pins and plug.")
+            tr!("The left side is weak. Check the cable, then the headshell wires.")
         }
         VinylFault::WeakRight => {
-            tr!("The right side is weak. Check the headshell wires, cartridge pins and plug.")
+            tr!("The right side is weak. Check the cable, then the headshell wires.")
         }
         VinylFault::Unknown => {
-            tr!("No timecode found. Play the record forward at normal speed and try again.")
+            tr!("No timecode found. Play the record or CD forward at normal speed and try again.")
         }
     }
 }
@@ -62,11 +62,16 @@ fn fault_text(fault: VinylFault) -> String {
 /// What Detect says it found: the record (`name`, as the Timecode menu
 /// shows it), its speed and any cable fault.
 fn found_text(name: &str, found: &VinylFound) -> String {
-    let mut text = tr!(
-        "Found {} at {}.",
-        name,
-        if found.rpm45 { "45" } else { "33" }
-    );
+    // A CD has no 33 or 45.
+    let mut text = if found.timecode.ends_with("_cd") {
+        tr!("Found {}.", name)
+    } else {
+        tr!(
+            "Found {} at {} rpm.",
+            name,
+            if found.rpm45 { "45" } else { "33" }
+        )
+    };
     if found.swapped {
         text.push(' ');
         text.push_str(&tr!(
@@ -164,10 +169,6 @@ impl Prefs {
         let wired = input > 0;
         let status = self.vinyl_statuses()[deck];
         let boost = settings::number(BOOST_KEY, 0.0);
-        let listening = self
-            .vinyl_listening
-            .as_ref()
-            .is_some_and(|l| l.deck == deck);
         let mut items =
             vec![
             item(
@@ -203,17 +204,18 @@ impl Prefs {
                 )
             },
             PrefItem {
-                action: if listening {
-                    ""
-                } else {
+                // No button without an input, or while a deck is listened to.
+                action: if wired && self.vinyl_listening.is_none() {
                     tr_str!("Detect")
+                } else {
+                    ""
                 }
                 .into(),
                 ..item(
                     "vinyl_detect",
                     BUTTON,
                     &tr!("Record and cables"),
-                    &tr!("Detect listens for about two seconds, then sets Timecode, Record                      speed and Input level for this deck. Play the record forward                      meanwhile."),
+                    &tr!("Sets Timecode, Record speed and Input level from the playing record."),
                 )
             },
             PrefItem {
@@ -339,6 +341,10 @@ impl Prefs {
         };
         let note = if self.vinyl_note.is_empty() {
             state.to_string()
+        } else if self.vinyl_alone {
+            // Detect listening or naming a fault: the deck's state would
+            // only say it twice or say otherwise.
+            self.vinyl_note.clone()
         } else {
             format!("{state} {}", self.vinyl_note)
         };
@@ -354,6 +360,7 @@ impl Prefs {
     pub(super) fn vinyl_picked(&mut self, id: &str, index: usize) -> bool {
         let deck = self.vinyl_deck.min(NUM_DECKS - 1);
         let mut v = vinyl::load(deck);
+        self.vinyl_alone = false;
         match id {
             "vinyl_deck" => {
                 self.vinyl_deck = index.min(NUM_DECKS - 1);
@@ -433,6 +440,7 @@ impl Prefs {
         let devices: Vec<String> = input_devices().into_iter().map(|d| d.name).collect();
         let Some(device) = vinyl::preset_device(preset, &devices).map(str::to_string) else {
             self.vinyl_note = tr!("Connect the {} first.", preset.name);
+            self.vinyl_alone = false;
             self.refresh();
             return;
         };
@@ -474,6 +482,7 @@ impl Prefs {
     }
 
     fn vinyl_apply(&mut self, deck: usize) {
+        self.vinyl_alone = false;
         self.vinyl_note = match (self.inputs.vinyl)(deck) {
             Ok(()) => String::new(),
             Err(e) => format!("{e}."),
@@ -495,7 +504,8 @@ impl Prefs {
                 since: Instant::now(),
                 heard: false,
             });
-            self.vinyl_note = tr!("Listening… Play the record forward.");
+            self.vinyl_note = tr!("Listening… Play the record or CD forward.");
+            self.vinyl_alone = true;
             self.refresh();
         }
         true
@@ -512,10 +522,13 @@ impl Prefs {
                     let (deck, rate) = (l.deck, l.rate);
                     let tx = self.vinyl_found_tx.clone();
                     std::thread::spawn(move || {
+                        // Another deck may be playing to the room.
+                        opendj_engine::background::lower_priority();
                         let _ = tx.send((deck, detect(&frames, rate)));
                     });
                 } else if l.since.elapsed() > LISTEN_MOST {
                     // Nothing came in: the input isn't running.
+                    forget(l.deck);
                     let _ = self
                         .vinyl_found_tx
                         .send((l.deck, Err(VinylFault::NoSignal)));
@@ -527,7 +540,7 @@ impl Prefs {
             return false;
         };
         self.vinyl_listening = None;
-        let note = match found {
+        let note = match &found {
             Ok(found) => {
                 let mut v = vinyl::load(deck);
                 v.timecode = found.timecode.clone();
@@ -540,17 +553,18 @@ impl Prefs {
                     .iter()
                     .find(|t| t.0 == found.timecode)
                     .map_or(found.timecode.as_str(), |t| t.1);
-                let text = found_text(name, &found);
+                let text = found_text(name, found);
                 match (self.inputs.vinyl)(deck) {
                     Ok(()) => text,
                     Err(e) => format!("{text} {e}."),
                 }
             }
-            Err(fault) => fault_text(fault),
+            Err(fault) => fault_text(*fault),
         };
         // Said on the deck it was for, if that is still the one shown.
         if deck == self.vinyl_deck.min(NUM_DECKS - 1) {
             self.vinyl_note = note;
+            self.vinyl_alone = found.is_err();
         }
         true
     }

@@ -930,6 +930,8 @@ pub struct Prefs {
     vinyl_shown: [f64; NUM_DECKS],
     /// Detect is listening to this deck's input, since then.
     vinyl_listening: Option<vinyl::Listening>,
+    /// `vinyl_note` is shown without the deck's state in front of it.
+    vinyl_alone: bool,
     /// What Detect found on a deck, from the thread that worked it out.
     vinyl_found_tx: Sender<vinyl::Found>,
     vinyl_found_rx: Receiver<vinyl::Found>,
@@ -1055,6 +1057,7 @@ impl Prefs {
             vinyl_note: String::new(),
             vinyl_shown: [0.0; NUM_DECKS],
             vinyl_listening: None,
+            vinyl_alone: false,
             vinyl_found_tx,
             vinyl_found_rx,
         }));

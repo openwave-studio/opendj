@@ -256,7 +256,13 @@ struct Heard {
     samples: std::sync::OnceLock<Box<[AtomicU32]>>,
     /// Samples wanted; 0 when nothing is.
     wanted: AtomicUsize,
+    /// Counts [`listen`]'s requests, from 1.
+    request: AtomicUsize,
+    /// The audio thread's own: the request it is filling, how far, and the
+    /// last one it filled.
+    filling: AtomicUsize,
     filled: AtomicUsize,
+    done: AtomicUsize,
 }
 
 impl Heard {
@@ -264,17 +270,31 @@ impl Heard {
         Self {
             samples: std::sync::OnceLock::new(),
             wanted: AtomicUsize::new(0),
+            request: AtomicUsize::new(0),
+            filling: AtomicUsize::new(0),
             filled: AtomicUsize::new(0),
+            done: AtomicUsize::new(0),
         }
     }
 
-    /// Audio thread: keeps `frames` while more are wanted.
+    /// Audio thread: keeps `frames` while more are wanted. Only this side
+    /// counts what is filled, so a [`listen`] in the middle of it starts
+    /// the next buffer from nothing.
     fn push(&self, frames: impl Iterator<Item = [f32; 2]>) {
         let wanted = self.wanted.load(Ordering::Acquire);
-        let mut at = self.filled.load(Ordering::Relaxed);
-        if at >= wanted {
+        if wanted == 0 {
             return;
         }
+        let request = self.request.load(Ordering::Acquire);
+        if self.done.load(Ordering::Relaxed) == request {
+            return;
+        }
+        let mut at = if self.filling.load(Ordering::Relaxed) == request {
+            self.filled.load(Ordering::Relaxed)
+        } else {
+            self.filling.store(request, Ordering::Relaxed);
+            0
+        };
         let Some(samples) = self.samples.get() else {
             return;
         };
@@ -286,7 +306,10 @@ impl Heard {
             samples[at + 1].store(r.to_bits(), Ordering::Relaxed);
             at += 2;
         }
-        self.filled.store(at, Ordering::Release);
+        self.filled.store(at, Ordering::Relaxed);
+        if at + 2 > wanted {
+            self.done.store(request, Ordering::Release);
+        }
     }
 }
 
@@ -300,9 +323,16 @@ pub fn listen(deck: usize, frames: usize) {
     h.wanted.store(0, Ordering::Release);
     h.samples
         .get_or_init(|| (0..HEARD_MOST).map(|_| AtomicU32::new(0)).collect());
-    h.filled.store(0, Ordering::Release);
     h.wanted
-        .store((frames * 2).min(HEARD_MOST), Ordering::Release);
+        .store((frames * 2).clamp(2, HEARD_MOST), Ordering::Release);
+    h.request.fetch_add(1, Ordering::AcqRel);
+}
+
+/// Stops keeping deck `deck`'s input: nobody waits for it any more.
+pub fn forget(deck: usize) {
+    HEARD[deck.min(NUM_DECKS - 1)]
+        .wanted
+        .store(0, Ordering::Release);
 }
 
 /// What [`listen`] asked for, interleaved, once all of it has come in; it
@@ -310,7 +340,7 @@ pub fn listen(deck: usize, frames: usize) {
 pub fn heard(deck: usize) -> Option<Vec<f32>> {
     let h = &HEARD[deck.min(NUM_DECKS - 1)];
     let wanted = h.wanted.load(Ordering::Acquire);
-    if wanted == 0 || h.filled.load(Ordering::Acquire) < wanted {
+    if wanted == 0 || h.done.load(Ordering::Acquire) != h.request.load(Ordering::Acquire) {
         return None;
     }
     let samples = h.samples.get()?;
@@ -322,26 +352,34 @@ pub fn heard(deck: usize) -> Option<Vec<f32>> {
     Some(out)
 }
 
-/// The lookup table of `format`, built once and shared.
+/// The lookup tables built so far.
+#[cfg(all(feature = "dvs", not(feature = "no-dvs")))]
+fn lookups() -> std::sync::MutexGuard<'static, Vec<std::sync::Arc<opendj_timecode::Lookup>>> {
+    use std::sync::{Arc, Mutex, OnceLock, PoisonError};
+
+    static LOOKUPS: OnceLock<Mutex<Vec<Arc<opendj_timecode::Lookup>>>> = OnceLock::new();
+    LOOKUPS
+        .get_or_init(Default::default)
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner)
+}
+
+/// The lookup table of `format`, built once and shared. It is built
+/// without holding the others up.
 #[cfg(all(feature = "dvs", not(feature = "no-dvs")))]
 fn lookup(
     format: opendj_timecode::Format,
 ) -> Result<std::sync::Arc<opendj_timecode::Lookup>, String> {
-    use std::sync::{Arc, Mutex, OnceLock};
-
-    use opendj_timecode::Lookup;
-
-    static LOOKUPS: OnceLock<Mutex<Vec<Arc<Lookup>>>> = OnceLock::new();
-    let mut cache = LOOKUPS
-        .get_or_init(Default::default)
-        .lock()
-        .map_err(|_| "Timecode tables unavailable".to_string())?;
+    if let Some(l) = lookups().iter().find(|l| l.format() == format) {
+        return Ok(l.clone());
+    }
+    let built = std::sync::Arc::new(opendj_timecode::Lookup::build(format));
+    let mut cache = lookups();
     Ok(match cache.iter().find(|l| l.format() == format) {
         Some(l) => l.clone(),
         None => {
-            let l = Arc::new(Lookup::build(format));
-            cache.push(l.clone());
-            l
+            cache.push(built.clone());
+            built
         }
     })
 }
@@ -349,15 +387,26 @@ fn lookup(
 /// Works out what timecode `frames` carry (interleaved stereo at
 /// `sample_rate`, from [`heard`]: a second or more of a record playing
 /// forwards near normal speed): the record, 33 or 45, phono or line level,
-/// and swapped or reversed cables. Takes tens of milliseconds and
-/// allocates: not for the audio or the UI thread.
+/// and swapped or reversed cables. A record is found in tens of
+/// milliseconds; finding none tries every code and can take seconds, with
+/// tables built on the way (they are dropped after, but for the ones
+/// decks already use). For a low-priority thread, never the audio or the
+/// UI thread.
 #[cfg(all(feature = "dvs", not(feature = "no-dvs")))]
 pub fn detect(frames: &[f32], sample_rate: u32) -> Result<VinylFound, VinylFault> {
-    use opendj_timecode::{Fault, RecordSpeed, Side};
+    use std::sync::Arc;
 
+    use opendj_timecode::{Fault, Lookup, RecordSpeed, Side};
+
+    let mut own: Vec<Arc<Lookup>> = Vec::new();
     let found = opendj_timecode::detect(frames, sample_rate, |format| {
-        lookup(format)
-            .unwrap_or_else(|_| std::sync::Arc::new(opendj_timecode::Lookup::build(format)))
+        if let Some(l) = own.iter().find(|l| l.format() == format) {
+            return l.clone();
+        }
+        let shared = lookups().iter().find(|l| l.format() == format).cloned();
+        let l = shared.unwrap_or_else(|| Arc::new(Lookup::build(format)));
+        own.push(l.clone());
+        l
     });
     match found {
         Ok(d) => Ok(VinylFound {

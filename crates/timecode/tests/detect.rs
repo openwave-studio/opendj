@@ -1,6 +1,6 @@
 //! Finding the record, its speed and cable faults from generated timecode.
 
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 
 use opendj_timecode::{
     detect, Decoder, Fault, Format, Generator, Lookup, RecordSpeed, Settings, Side, Wiring,
@@ -8,16 +8,32 @@ use opendj_timecode::{
 
 const RATE: u32 = 48_000;
 
+/// Each format's table, built once for all the tests.
+fn table(format: Format) -> Arc<Lookup> {
+    static TABLES: Mutex<Vec<Arc<Lookup>>> = Mutex::new(Vec::new());
+    let mut tables = TABLES.lock().unwrap_or_else(|e| e.into_inner());
+    if let Some(t) = tables.iter().find(|t| t.format() == format) {
+        return t.clone();
+    }
+    let t = Arc::new(Lookup::build(format));
+    tables.push(t.clone());
+    t
+}
+
 /// A second and a half of `format` at `speed` times normal speed, as it
-/// comes off the record.
-fn record(format: Format, speed: f64, level: f32) -> Vec<f32> {
-    let mut tone = Generator::new(Arc::new(Lookup::build(format)), RATE);
+/// comes off the record, at `rate` with `noise` times its level of noise.
+fn record_at(format: Format, speed: f64, level: f32, rate: u32, noise: f32) -> Vec<f32> {
+    let mut tone = Generator::new(table(format), rate);
     tone.set_position_ms(60_000.0);
     tone.level = level;
-    tone.noise = level * 0.01;
-    let mut out = vec![0.0f32; 2 * RATE as usize * 3 / 2];
+    tone.noise = level * noise;
+    let mut out = vec![0.0f32; 2 * rate as usize * 3 / 2];
     tone.render(speed, &mut out);
     out
+}
+
+fn record(format: Format, speed: f64, level: f32) -> Vec<f32> {
+    record_at(format, speed, level, RATE, 0.01)
 }
 
 /// `frames` as they arrive through crossed cables, with the left or the
@@ -36,7 +52,7 @@ fn through(frames: &mut [f32], swapped: bool, left: bool, right: bool) {
 }
 
 fn find(frames: &[f32]) -> Result<opendj_timecode::Detection, Fault> {
-    detect(frames, RATE, |f| Arc::new(Lookup::build(f)))
+    detect(frames, RATE, table)
 }
 
 /// The formats the generator renders, but for the MixVibes 7-inch, which
@@ -134,4 +150,52 @@ fn level_faults_are_named() {
         .map(|i| ((i / 2) as f32 * 0.03).sin() * 0.3)
         .collect();
     assert_eq!(find(&music), Err(Fault::Unknown));
+}
+
+#[test]
+fn a_noisy_record_is_found_at_every_sample_rate() {
+    // As much noise as the decoder itself still reads a position through:
+    // at 96 kHz and up it loses it sooner (noise in every sample).
+    for (rate, noise) in [
+        (44_100, 0.05),
+        (44_100, 0.1),
+        (48_000, 0.1),
+        (96_000, 0.05),
+        (192_000, 0.02),
+    ] {
+        for format in [Format::SeratoA, Format::TraktorA] {
+            let frames = record_at(format, 1.0, 0.5, rate, noise);
+            let found = detect(&frames, rate, table)
+                .unwrap_or_else(|e| panic!("{format:?} {rate} {noise}: {e:?}"));
+            assert_eq!(
+                (found.format, found.speed, found.wiring),
+                (format, RecordSpeed::Rpm33, Wiring::STRAIGHT),
+                "{format:?} {rate} {noise}"
+            );
+        }
+    }
+}
+
+#[test]
+fn a_needle_lowered_late_is_still_found() {
+    // Nothing for the first 0.3 s, then the record.
+    let mut frames = record(Format::SeratoA, 1.0, 0.5);
+    frames[..2 * RATE as usize * 3 / 10].fill(0.0);
+    let found = find(&frames).expect("found");
+    assert_eq!(found.format, Format::SeratoA);
+    assert_eq!(found.wiring, Wiring::STRAIGHT);
+}
+
+#[test]
+fn a_plain_tone_at_a_carrier_s_pitch_is_no_timecode() {
+    // The two sides a quarter turn apart, as a record's are, but no code.
+    for hz in [1000.0, 2000.0] {
+        let frames: Vec<f32> = (0..RATE as usize * 3 / 2)
+            .flat_map(|i| {
+                let t = i as f64 / RATE as f64 * hz * std::f64::consts::TAU;
+                [0.4 * t.sin() as f32, 0.4 * t.cos() as f32]
+            })
+            .collect();
+        assert_eq!(find(&frames), Err(Fault::Unknown), "{hz}");
+    }
 }
