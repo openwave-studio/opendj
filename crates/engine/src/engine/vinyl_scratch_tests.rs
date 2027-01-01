@@ -9,21 +9,19 @@
 //! track as before the strokes plus the time played. What it is off by is
 //! the drift.
 //!
-//! The bounds are what the decoder and follower do today on this signal,
-//! with room to spare, so a change that makes drift worse fails here and
-//! one that makes it better can tighten them. A generated signal is
+//! The bound is some ten times what the decoder and follower do today on
+//! this signal, so a change that makes drift worse fails here. A generated signal is
 //! cleaner than a record: these say nothing about a real turntable.
 
 use super::vinyl_tests::{control, rig, set, Turntable, BUFFER, SR};
 use super::*;
 use crate::vinyl::{MODE_RELATIVE, STATUS_OK};
 
-/// The most relative mode may drift over each stroke, in seconds. The
-/// worst measured were 29, 27, 73 and 143 ms.
-const BABY: f64 = 0.045;
-const FAST: f64 = 0.045;
-const SLOW: f64 = 0.11;
-const HOLD: f64 = 0.215;
+/// The most either mode may be off by after a stroke, in seconds. Before
+/// relative mode made up lost motion from the record's position it was off
+/// by 29, 27, 73 and 143 ms over the four strokes; both modes now measure
+/// under 1 ms.
+const MOST: f64 = 0.01;
 
 /// Frames the hand's speed is held for: 1.3 ms.
 const STEP: usize = 64;
@@ -111,7 +109,13 @@ fn drift(hand: Hand, seconds: f64, relative: bool) -> f64 {
         play(&mut engine, &mut tt, 2.0);
         let ahead = engine.decks[0].seconds() - tt.seconds();
         scratch(&mut engine, &mut tt, hand, seconds);
-        play(&mut engine, &mut tt, 2.0);
+        // In relative mode, half a second after the hand lets go the tune
+        // is at the record's speed to within 1 %, whatever is still being
+        // made up. Absolute mode pulls onto the record faster.
+        play(&mut engine, &mut tt, 0.5);
+        let speed = engine.decks[0].velocity;
+        assert!(!relative || (speed - 1.0).abs() < 0.0105, "speed {speed}");
+        play(&mut engine, &mut tt, 1.5);
         assert_eq!(control(&reg, "vinylcontrol_mode"), mode);
         assert_eq!(control(&reg, "vinylcontrol_status"), STATUS_OK);
         let off = engine.decks[0].seconds() - tt.seconds() - ahead;
@@ -121,32 +125,30 @@ fn drift(hand: Hand, seconds: f64, relative: bool) -> f64 {
     worst
 }
 
-/// Every stroke with its name, the seconds to play it for (whole cycles to
-/// within a buffer, so the record ends about where it began; the drift is
-/// counted from where it does end) and the most relative mode may drift
-/// over them, in seconds: about one and a half times the worst measured
-/// on 2027-01-01 over [`STARTS`].
-const STROKES: [(&str, Hand, f64, f64); 4] = [
-    ("baby", baby, 15.0, BABY),
-    ("fast", fast, 15.0, FAST),
-    ("slow drag", slow_drag, 16.5, SLOW),
-    ("hold", hold, 15.0, HOLD),
+/// Every stroke with its name and the seconds to play it for: whole cycles
+/// to within a buffer, so the record ends about where it began. The drift
+/// is counted from where it does end.
+const STROKES: [(&str, Hand, f64); 4] = [
+    ("baby", baby, 15.0),
+    ("fast", fast, 15.0),
+    ("slow drag", slow_drag, 16.5),
+    ("hold", hold, 15.0),
 ];
 
 #[test]
 fn absolute_mode_comes_back_to_the_record_after_scratching() {
-    for (name, hand, seconds, _) in STROKES {
+    for (name, hand, seconds) in STROKES {
         let off = drift(hand, seconds, false);
         eprintln!("absolute, {name}: {:.1} ms", off * 1000.0);
-        assert!(off < 0.03, "{name}: {off}");
+        assert!(off < MOST, "{name}: {off}");
     }
 }
 
 #[test]
-fn relative_mode_drift_after_scratching_stays_within_todays() {
-    for (name, hand, seconds, most) in STROKES {
+fn relative_mode_keeps_the_sticker_through_scratching() {
+    for (name, hand, seconds) in STROKES {
         let off = drift(hand, seconds, true);
         eprintln!("relative, {name}: {:.1} ms", off * 1000.0);
-        assert!(off < most, "{name}: {off}");
+        assert!(off < MOST, "{name}: {off}");
     }
 }

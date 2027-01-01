@@ -50,7 +50,9 @@ recorded timecode so far. Tell us how it works with your setup in
   the track.
 - **Relative**: the deck follows the record's speed and direction only, so
   loops, hot cues and beat jumps work. With **Needle drop** on, dropping the
-  needle jumps to the cue point or to the nearest hot cue.
+  needle jumps to the cue point or to the nearest hot cue. A sound stays
+  under the sticker you marked it with through scratches, and a needle that
+  skips a groove leaves the track where it is.
 - **Constant**: the deck keeps playing at the record's last speed, so the
   needle can be lifted. openDJ switches to it on its own near the end of
   the record, and back to relative when the needle is dropped again.
