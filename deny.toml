@@ -19,6 +19,7 @@ ignore = [
     { id = "RUSTSEC-2026-0724", reason = "zbus before 6.9: a D-Bus peer can stop our client connection (Linux accessibility via slint on zbus 5, keyring secret-service on zbus 4); the fix is zbus 6.9 only, which neither stack supports yet" },
     { id = "RUSTSEC-2026-0740", reason = "zbus 4 via keyring secret-service (Linux): a D-Bus message can drop the connection or use up memory; no 4.x fix, the zbus 5 copy is on 5.19.2" },
     { id = "RUSTSEC-2026-0741", reason = "zvariant 4 via keyring secret-service (Linux): untrusted D-Bus data can use up memory or panic; no 4.x fix, the zvariant 5 copy is on 5.15.2" },
+    { id = "RUSTSEC-2026-0752", reason = "zbus 4 via keyring secret-service (Linux): a deadlock in D-Bus services that register objects while answering calls; we are only a client there, and there is no 4.x fix; the zbus 5 copy is on 5.19.3" },
     { id = "RUSTSEC-2026-0459", reason = "bundled SQLite before 3.54: needs a crafted database and -wal pair opened locally; the fix (libsqlite3-sys 0.39) is blocked by rbox pinning =0.38 and diesel <0.39" },
 ]
 
