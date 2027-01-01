@@ -669,6 +669,11 @@ struct CueWatch {
     /// The Smart Cues settings `smart` was placed with;
     /// None before they were placed or while Smart Cues are off.
     smart_for: Option<smart_cues::Placing>,
+    /// What the DJ chose for this track with the deck's Smart Cues button:
+    /// shown or not; None follows the "On every track" setting. Off once
+    /// the set is kept, as nothing unsaved is left to show. It lasts until
+    /// another track is on the deck (loading the same track again keeps it).
+    smart_on: Option<bool>,
     /// Seconds played since it was loaded, and whether that was recorded.
     played: f64,
     recorded: bool,
@@ -816,6 +821,9 @@ pub struct Browser {
     db: Option<Library>,
     /// Where each track id is in `library`.
     index_of: HashMap<usize, usize>,
+    /// Tracks (by id) background analysis found no energy to measure in,
+    /// until they are written down (see `staging::unmeasurable`).
+    unmeasured: Vec<usize>,
     /// The decks' tracks as [`Browser::learn_analysis`] last saw them: one
     /// still here unchanged holds nothing new, even if the library's copy
     /// has moved on since (an import, a sync), so it isn't saved back.
@@ -966,6 +974,12 @@ pub struct Browser {
     places: opendj_library::set_stage::Places,
     places_from: u64,
     places_scale: Option<opendj_library::set_stage::EnergyScale>,
+    /// Reads which files are still as they were when the checks looked, and
+    /// the library it reads.
+    file_reader: Option<crate::file_facts::FileReader>,
+    library_path: Option<PathBuf>,
+    /// Whether it was started again since the library was loaded.
+    file_reader_retried: bool,
     /// Looks for covers in the background, for the "No cover" check.
     cover_scan: CoverScan,
     /// Covers and bitrates found and not yet saved or shown.
@@ -974,11 +988,11 @@ pub struct Browser {
     covers_shown: std::time::Instant,
     /// Makes audio fingerprints, for copies found by their sound.
     sound_scan: crate::sound_scan::SoundScan,
-    /// Each track's audio fingerprint, by id.
-    sounds: HashMap<usize, Vec<u32>>,
+    /// Compares the fingerprints, for tracks that sound the same.
+    sound_match: crate::sound_match::SoundMatch,
     /// Pairs of tracks (ids, smaller first) that sound the same.
     alike: Vec<(usize, usize)>,
-    /// Fingerprints taken in since `alike` was worked out.
+    /// Fingerprints taken in since they were last compared.
     sounds_new: usize,
     /// What the last Library Health fix did.
     health_status: String,

@@ -139,6 +139,12 @@ pub(crate) struct DeckControls {
     /// keeps playing; 1 (`HOTCUE_MODE_HOLD`) plays only while held, then goes
     /// back to the cue and stops. A playing deck always jumps.
     pub(crate) hotcue_mode: ControlHandle,
+    /// Seconds PLAY takes to stop the deck, slowing it like a record whose
+    /// motor is switched off (`brake_time`), and to bring it up to speed
+    /// (`spinup_time`). 0, the default, stops and starts at once. CUE, a
+    /// jump and the track's end always stop at once.
+    pub(crate) brake_time: ControlHandle,
+    pub(crate) spinup_time: ControlHandle,
     pub(crate) sync_enabled: ControlHandle,
     pub(crate) rate: ControlHandle,
     pub(crate) rate_range: ControlHandle,
@@ -492,6 +498,8 @@ impl DeckControls {
             cue_point: reg.indicator(g, "cue_point", 3600.0),
             cue_mode: reg.create(g, "cue_mode", 1.0, 0.0, 5.0, Behavior::Free),
             hotcue_mode: reg.create(g, "hotcue_mode", 0.0, 0.0, 1.0, Behavior::Free),
+            brake_time: reg.create(g, "brake_time", 0.0, 0.0, 10.0, Behavior::Free),
+            spinup_time: reg.create(g, "spinup_time", 0.0, 0.0, 10.0, Behavior::Free),
             sync_enabled: reg.toggle(g, "sync_enabled"),
             rate: reg.create(g, "rate", 0.0, -1.0, 1.0, Behavior::Linear),
             rate_range: reg.create(g, "rateRange", 0.08, 0.01, 1.0, Behavior::Linear),
@@ -910,6 +918,10 @@ pub(crate) struct MasterControls {
     /// sculpt), auto_reset_gain (the gain knob) and auto_reset_tempo (the
     /// tempo fader back to 0%). All on to start.
     pub(crate) auto_reset: [ControlHandle; 4],
+    /// `[Controls] auto_reset_follow`: a control with a knob or fader on a
+    /// controller takes the hardware's position on load instead of the
+    /// reset value, so the hardware never has to pick it up. On to start.
+    pub(crate) auto_reset_follow: ControlHandle,
     /// `[Controls] pfl_on_load`: loading a track cues its deck in the
     /// headphones and takes the other decks out of the cue. On to start;
     /// automix loads leave the cue alone.
@@ -1069,6 +1081,11 @@ pub(crate) fn create_global_controls(reg: &ControlRegistry) -> MasterControls {
             c.set_bool(true);
             c
         }),
+        auto_reset_follow: {
+            let c = reg.toggle("[Controls]", "auto_reset_follow");
+            c.set_bool(true);
+            c
+        },
         pfl_on_load: {
             let c = reg.toggle("[Controls]", "pfl_on_load");
             c.set_bool(true);

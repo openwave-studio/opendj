@@ -534,11 +534,7 @@ pub fn default_path(dir: &Path) -> PathBuf {
 /// not exist yet), while other connections may be using it: WAL mode lets
 /// this read a snapshot. The copy is a single file, without a WAL.
 pub fn snapshot(from: &Path, to: &Path) -> Result<(), Error> {
-    let db = Connection::open_with_flags(
-        from,
-        rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY | rusqlite::OpenFlags::SQLITE_OPEN_NO_MUTEX,
-    )?;
-    db.busy_timeout(std::time::Duration::from_secs(5))?;
+    let db = Library::open_read_only(from)?.db;
     db.execute("VACUUM INTO ?1", [to.to_string_lossy()])?;
     Ok(())
 }
@@ -553,6 +549,18 @@ impl Library {
             let _ = std::fs::create_dir_all(dir);
         }
         Self::setup(Connection::open(path)?)
+    }
+
+    /// Opens the library at `path`, which must be there and up to date, only
+    /// to read it: unlike [`Library::open`] this writes and migrates nothing,
+    /// and in WAL mode it neither waits for a writer nor holds one up.
+    pub fn open_read_only(path: &Path) -> Result<Self, Error> {
+        let db = Connection::open_with_flags(
+            path,
+            rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY | rusqlite::OpenFlags::SQLITE_OPEN_NO_MUTEX,
+        )?;
+        db.busy_timeout(std::time::Duration::from_secs(5))?;
+        Ok(Library { db })
     }
 
     /// A library that lives only in memory, for tests.
@@ -1237,6 +1245,26 @@ impl Library {
                 (!grid.is_empty()).then(|| grid.to_text()),
                 key_source,
                 track.info.grid_unsure,
+                track.info.energy,
+                track.info.lufs,
+                track.info.loudness_range
+            ],
+        )?;
+        Ok(())
+    }
+
+    /// Stores the energy, loudness and loudness range analysis measured
+    /// for a track, and nothing else of it: its tempo, grid and key stay
+    /// as the library has them. One not measured keeps the stored one.
+    pub fn save_measures(&self, id: usize, track: &Track) -> Result<(), Error> {
+        let Some(row) = row_id(id) else { return Ok(()) };
+        self.db.execute(
+            "UPDATE tracks SET energy = COALESCE(?2, energy),
+                    lufs = COALESCE(?3, lufs),
+                    loudness_range = COALESCE(?4, loudness_range)
+             WHERE id = ?1",
+            params![
+                row,
                 track.info.energy,
                 track.info.lufs,
                 track.info.loudness_range
@@ -4061,6 +4089,33 @@ mod tests {
     }
 
     #[test]
+    fn measures_are_saved_without_touching_the_grid() {
+        let mut lib = Library::in_memory().unwrap();
+        lib.sync(&[file_track("/m/a.mp3", "A")]).unwrap();
+        let mut a = lib.tracks(|_| true).unwrap().remove(0);
+        a.set_grid(BeatGrid::constant(126.0, 0.1));
+        lib.save_analysis(a.id, &a).unwrap();
+        // A result queued before that grid was found: an older grid, and
+        // the energy measured since.
+        let mut stale = a.clone();
+        stale.set_grid(BeatGrid::constant(126.0, 0.3));
+        stale.key = "1A".into();
+        stale.info.energy = Some(0.6);
+        stale.info.lufs = Some(-9.5);
+        stale.info.loudness_range = Some(4.0);
+        lib.save_measures(stale.id, &stale).unwrap();
+        let t = lib.tracks(|_| true).unwrap().remove(0);
+        assert_eq!(t.info.energy, Some(0.6));
+        assert_eq!(t.info.lufs, Some(-9.5));
+        assert_eq!(t.info.loudness_range, Some(4.0));
+        assert_eq!(t.grid, BeatGrid::constant(126.0, 0.1));
+        assert_eq!(t.key, a.key);
+        // Nothing measured takes nothing away.
+        lib.save_measures(a.id, &a).unwrap();
+        assert_eq!(lib.tracks(|_| true).unwrap()[0].info.energy, Some(0.6));
+    }
+
+    #[test]
     fn grids_lock_and_go_back_to_the_analysed_one() {
         let mut lib = Library::in_memory().unwrap();
         lib.sync(&[file_track("/m/a.mp3", "A")]).unwrap();
@@ -4177,6 +4232,25 @@ mod tests {
         .unwrap();
         tx.commit().unwrap();
         assert_eq!(found(&lib), [Some(false), Some(false)]);
+    }
+
+    #[test]
+    fn a_read_only_library_reads_while_another_connection_writes() {
+        let path = std::env::temp_dir().join(format!("opendj-read-{}.db", std::process::id()));
+        let _ = std::fs::remove_file(&path);
+        assert!(Library::open_read_only(&path).is_err() && !path.exists());
+        let app = Library::open(&path).unwrap();
+        app.db.execute_batch("BEGIN IMMEDIATE").unwrap();
+        app.set_meta("a", "1").unwrap();
+        let reader = Library::open_read_only(&path).unwrap();
+        assert!(reader.covers().unwrap().is_empty() && reader.meta("a").is_none());
+        // A read under way doesn't keep the app from saving.
+        reader.db.execute_batch("BEGIN").unwrap();
+        reader.covers().unwrap();
+        app.db.execute_batch("COMMIT").unwrap();
+        assert!(reader.set_meta("a", "2").is_err());
+        drop((reader, app));
+        std::fs::remove_file(&path).unwrap();
     }
 
     #[test]

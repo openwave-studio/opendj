@@ -63,6 +63,7 @@ mod diagnostics;
 mod dupe_scan;
 mod edition;
 mod file_drop;
+mod file_facts;
 mod files;
 mod fm_algo;
 mod frame_pace;
@@ -124,6 +125,7 @@ mod quick_search;
 mod quit_prompt;
 mod remote;
 mod remote_deck;
+mod remote_session;
 mod room_eq;
 mod sample_store;
 mod sampler;
@@ -145,6 +147,7 @@ mod skin_picture;
 mod skins;
 mod sleep_timer;
 mod smooth;
+mod sound_match;
 mod sound_scan;
 mod soundcloud;
 mod sources;
@@ -2159,20 +2162,6 @@ fn run(graphics: Rc<graphics::Choice>) -> Result<(), Box<dyn std::error::Error>>
             })?;
     }
 
-    // Smart Cues on or off, from the 2-Deck deck bar.
-    {
-        let smart = app.global::<SmartCuesUi>();
-        smart.set_on(browser::smart_cues_chosen().is_some());
-        let weak = app.as_weak();
-        smart.on_toggle(move || {
-            let on = !settings::flag("smart_cues", false);
-            settings::set("smart_cues", serde_json::json!(on));
-            if let Some(app) = weak.upgrade() {
-                app.global::<SmartCuesUi>().set_on(on);
-            }
-        });
-    }
-
     // The overview's tooltip: the phrase under the pointer.
     {
         let gpu = gpu.clone();
@@ -2579,6 +2568,8 @@ fn run(graphics: Rc<graphics::Choice>) -> Result<(), Box<dyn std::error::Error>>
             ui_load::lap("browser.poll_inbox_albums");
             browser.borrow_mut().poll_rekordbox_xml();
             ui_load::lap("browser.poll_rekordbox_xml");
+            browser.borrow_mut().poll_file_facts();
+            ui_load::lap("browser.poll_file_facts");
             browser.borrow_mut().poll_covers();
             ui_load::lap("browser.poll_covers");
             browser.borrow_mut().poll_sounds();
