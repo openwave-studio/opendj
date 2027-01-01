@@ -181,7 +181,7 @@ Released so far: v0.1.0 and v0.2.0 (2026-10-15, 2026-10-20) and v0.3.0 (prepared
 - [add-slip-everywhere](changes/add-slip-everywhere/proposal.md) (slip for scratch, loops, hot cues, reverse and pause and the ghost playhead came early in add-slip-vinyl-and-bend; beat jumps, pad FX and slicer remain)
 - [add-super-library](changes/add-super-library/proposal.md)
 - [add-user-manual](changes/add-user-manual/proposal.md)
-- [add-pro-dj-link](changes/add-pro-dj-link/proposal.md) (Pro DJ Link: watch CDJs, follow and lead their tempo, be seen by show tools, read a DJM; tested with Deckbench as there is no player to test on; serving the library to CDJs comes later; a user request after a protocol review, issue #674, 2026-11-13; moved to v1.0 2026-11-20)
+- [add-pro-dj-link](changes/add-pro-dj-link/proposal.md) (Pro DJ Link: watch CDJs, follow and lead their tempo, be seen by show tools, then Link Export of the library to CDJs once a USB export has played on a player; built on FreeDJ-3000's GPL-2.0-or-later protocol code and tested with Deckbench as there is no player to test on; revised 2027-01-01; a user request after a protocol review, issue #674, 2026-11-13; moved to v1.0 2026-11-20)
 - [add-flx10-jog-screens](changes/add-flx10-jog-screens/proposal.md) (waveforms on the DDJ-FLX10's jog screens over USB HID, from the protocol Veezuhz and Loui1979 worked out; scripts get the deck waveform; needs an FLX10 tester; a user request, issue #850, 2026-11-18; rest moved to v1.0 2026-11-20)
 - [add-ableton-set-export](changes/add-ableton-set-export/proposal.md) (History sets, lists and recordings as Ableton Live sets: warped clips, tempo, markers, then a full rebuild with automation from the control log; moved from v1.0 2026-11-06; moved to v0.9 2026-11-17; rest moved to v1.0 2026-11-20; steps 1 to 3 moved into add-opendj-studio 2026-11-29, which writes the Live set from its Arrangement)
 - [add-stores-and-purchasing](changes/add-stores-and-purchasing/proposal.md) (stores and purchasing in one change: add-on repositories in Settings › Add-ons, Bandcamp and Shopping sources switched on, Buy… on any track without a file, Odesli links, Match to Wanted…, more inbox folders, Just bought, Bandcamp collection sync, more artist-direct stores, the Beatport cart if partner access is granted; replaces enable-stores-and-purchase-inbox, add-bandcamp-collection-sync, add-find-and-buy, add-artist-direct-stores and add-addon-repositories and takes the unbuilt steps of add-buy-from-wanted; a user request, 2026-11-12; moved to v0.9 2026-11-17; moved to v1.0 2026-11-20)
@@ -247,7 +247,6 @@ Released so far: v0.1.0 and v0.2.0 (2026-10-15, 2026-10-20) and v0.3.0 (prepared
 ## Much later (no change yet)
 
 - DMX lighting from phrases and cues.
-- Pro DJ Link library serving to CDJs (after add-pro-dj-link and a USB export tried on a player).
 
 ## Decided against, or dropped for now
 
