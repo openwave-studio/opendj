@@ -832,7 +832,11 @@ impl Prefs {
             self.refresh();
             return;
         }
-        if self.broadcast_pressed(id) || self.backup_pressed(id) || self.privacy_pressed(id) {
+        if self.broadcast_pressed(id)
+            || self.backup_pressed(id)
+            || self.privacy_pressed(id)
+            || self.vinyl_pressed(id)
+        {
             return;
         }
         if id == "audio_devices_refresh" {

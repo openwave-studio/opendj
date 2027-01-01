@@ -1,7 +1,10 @@
 //! Settings › Audio › Vinyl: timecode vinyl (DVS), one deck at a time. Its
 //! timecode input, the record, and how the record drives the deck.
 
-use opendj_engine::AudioEngine;
+use std::time::{Duration, Instant};
+
+use opendj_engine::vinyl::{detect, heard};
+use opendj_engine::{AudioEngine, VinylFault, VinylFound};
 use opendj_i18n::{tr, tr_str};
 
 use super::*;
@@ -19,6 +22,64 @@ pub(super) const BOOST_KEY: &str = "vinyl_boost_db";
 /// `[VinylControl],gain` for a boost of `db`.
 pub(super) fn boost_gain(db: f64) -> f64 {
     10f64.powf(db / 20.0)
+}
+
+/// How long Detect waits for its stretch of input before it says there is
+/// no signal: the input isn't running.
+const LISTEN_MOST: Duration = Duration::from_secs(4);
+
+/// Detect listening to a deck's input.
+pub(super) struct Listening {
+    deck: usize,
+    rate: u32,
+    since: Instant,
+    /// The input was heard and is being worked out.
+    heard: bool,
+}
+
+/// What Detect found on a deck.
+pub(super) type Found = (usize, Result<VinylFound, VinylFault>);
+
+/// What Detect says when it found no timecode.
+fn fault_text(fault: VinylFault) -> String {
+    match fault {
+        VinylFault::NoSignal => {
+            tr!("No signal. Lower the needle onto a playing record and try again.")
+        }
+        VinylFault::TooLoud => tr!("Too loud. Switch the input to Line, or turn its gain down."),
+        VinylFault::WeakLeft => {
+            tr!("The left side is weak. Check the headshell wires, cartridge pins and plug.")
+        }
+        VinylFault::WeakRight => {
+            tr!("The right side is weak. Check the headshell wires, cartridge pins and plug.")
+        }
+        VinylFault::Unknown => {
+            tr!("No timecode found. Play the record forward at normal speed and try again.")
+        }
+    }
+}
+
+/// What Detect says it found: the record (`name`, as the Timecode menu
+/// shows it), its speed and any cable fault.
+fn found_text(name: &str, found: &VinylFound) -> String {
+    let mut text = tr!(
+        "Found {} at {}.",
+        name,
+        if found.rpm45 { "45" } else { "33" }
+    );
+    if found.swapped {
+        text.push(' ');
+        text.push_str(&tr!(
+            "Left and right are swapped. openDJ corrects it, but check the cables."
+        ));
+    }
+    if found.reversed {
+        text.push(' ');
+        text.push_str(&tr!(
+            "One side is wired backward. openDJ corrects it, but check the headshell wires."
+        ));
+    }
+    text
 }
 
 /// What `vinylcontrol_status` says, for the row under the settings.
@@ -103,6 +164,10 @@ impl Prefs {
         let wired = input > 0;
         let status = self.vinyl_statuses()[deck];
         let boost = settings::number(BOOST_KEY, 0.0);
+        let listening = self
+            .vinyl_listening
+            .as_ref()
+            .is_some_and(|l| l.deck == deck);
         let mut items =
             vec![
             item(
@@ -135,6 +200,20 @@ impl Prefs {
                     SWITCH,
                     &tr!("Vinyl control"),
                     &tr!("The record drives the deck: speed, direction and where the needle is."),
+                )
+            },
+            PrefItem {
+                action: if listening {
+                    ""
+                } else {
+                    tr_str!("Detect")
+                }
+                .into(),
+                ..item(
+                    "vinyl_detect",
+                    BUTTON,
+                    &tr!("Record and cables"),
+                    &tr!("Detect listens for about two seconds, then sets Timecode, Record                      speed and Input level for this deck. Play the record forward                      meanwhile."),
                 )
             },
             PrefItem {
@@ -300,6 +379,9 @@ impl Prefs {
                 }
                 settings::set_audio_setup(&setup);
                 (self.inputs.changed)();
+                // Other cables: what Detect put right no longer holds.
+                v.swapped = false;
+                v.reversed = false;
             }
             "vinyl_timecode" => {
                 let Some((name, _)) = AudioEngine::vinyl_timecodes().get(index).copied() else {
@@ -400,10 +482,84 @@ impl Prefs {
         self.refresh();
     }
 
+    /// The Detect button; true if it was it.
+    pub(super) fn vinyl_pressed(&mut self, id: &str) -> bool {
+        if id != "vinyl_detect" {
+            return false;
+        }
+        if self.vinyl_listening.is_none() {
+            let deck = self.vinyl_deck.min(NUM_DECKS - 1);
+            self.vinyl_listening = Some(Listening {
+                deck,
+                rate: (self.inputs.vinyl_listen)(deck),
+                since: Instant::now(),
+                heard: false,
+            });
+            self.vinyl_note = tr!("Listening… Play the record forward.");
+            self.refresh();
+        }
+        true
+    }
+
+    /// Takes Detect a step on: hands what was heard to a thread to work
+    /// out, and sets the deck up as found. True if the tab has to be
+    /// filled again.
+    fn vinyl_detect_poll(&mut self) -> bool {
+        if let Some(l) = &mut self.vinyl_listening {
+            if !l.heard {
+                if let Some(frames) = heard(l.deck) {
+                    l.heard = true;
+                    let (deck, rate) = (l.deck, l.rate);
+                    let tx = self.vinyl_found_tx.clone();
+                    std::thread::spawn(move || {
+                        let _ = tx.send((deck, detect(&frames, rate)));
+                    });
+                } else if l.since.elapsed() > LISTEN_MOST {
+                    // Nothing came in: the input isn't running.
+                    let _ = self
+                        .vinyl_found_tx
+                        .send((l.deck, Err(VinylFault::NoSignal)));
+                    l.heard = true;
+                }
+            }
+        }
+        let Ok((deck, found)) = self.vinyl_found_rx.try_recv() else {
+            return false;
+        };
+        self.vinyl_listening = None;
+        let note = match found {
+            Ok(found) => {
+                let mut v = vinyl::load(deck);
+                v.timecode = found.timecode.clone();
+                v.rpm45 = found.rpm45;
+                v.phono = found.phono;
+                v.swapped = found.swapped;
+                v.reversed = found.reversed;
+                vinyl::save(deck, &v);
+                let name = AudioEngine::vinyl_timecodes()
+                    .iter()
+                    .find(|t| t.0 == found.timecode)
+                    .map_or(found.timecode.as_str(), |t| t.1);
+                let text = found_text(name, &found);
+                match (self.inputs.vinyl)(deck) {
+                    Ok(()) => text,
+                    Err(e) => format!("{text} {e}."),
+                }
+            }
+            Err(fault) => fault_text(fault),
+        };
+        // Said on the deck it was for, if that is still the one shown.
+        if deck == self.vinyl_deck.min(NUM_DECKS - 1) {
+            self.vinyl_note = note;
+        }
+        true
+    }
+
     /// Fills the Vinyl tab again when a deck's status changed while it shows.
     pub(super) fn vinyl_poll(&mut self) {
+        let detected = self.vinyl_detect_poll();
         let statuses = self.vinyl_statuses();
-        if statuses == self.vinyl_shown {
+        if statuses == self.vinyl_shown && !detected {
             return;
         }
         self.vinyl_shown = statuses;

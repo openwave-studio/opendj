@@ -1799,6 +1799,10 @@ fn run(graphics: Rc<graphics::Choice>) -> Result<(), Box<dyn std::error::Error>>
                     )
                 })
             },
+            vinyl_listen: {
+                let engine = engine.clone();
+                Box::new(move |deck| engine.vinyl_listen(deck))
+            },
         },
         audio_plugins.clone(),
         broadcast.clone(),
