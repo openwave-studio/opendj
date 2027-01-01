@@ -207,6 +207,179 @@ pub struct VinylSetup {
     /// Seconds of the record before the track starts (Mixxx's lead-in
     /// time): the needle there holds the deck at the track's start.
     pub lead_in: f64,
+    /// The input's left and right are swapped, and put right before the
+    /// timecode is read (see [`detect`]).
+    pub swapped: bool,
+    /// One side of the input has its two wires the wrong way round, and
+    /// is put right.
+    pub reversed: bool,
+}
+
+/// What [`detect`] found on a timecode input: the fields of
+/// [`VinylSetup`] that read it.
+#[derive(Clone, Debug, PartialEq)]
+pub struct VinylFound {
+    pub timecode: String,
+    pub rpm45: bool,
+    pub phono: bool,
+    pub swapped: bool,
+    pub reversed: bool,
+    /// The record's speed while it was heard, 1.0 being normal.
+    pub pitch: f64,
+}
+
+/// Why [`detect`] found no timecode.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum VinylFault {
+    /// Nothing on the input: the needle is up, the record is still, or
+    /// nothing is plugged in.
+    NoSignal,
+    /// The signal's tops are cut off: a line-level source on a phono
+    /// input, or too much gain.
+    TooLoud,
+    /// The left side is much quieter than the right: a loose wire or plug.
+    WeakLeft,
+    /// The same for the right side.
+    WeakRight,
+    /// A signal, but no timecode this build reads, or the record isn't
+    /// playing forwards near normal speed.
+    Unknown,
+}
+
+/// The longest a deck's input is kept for [`detect`], in samples: 1.5 s of
+/// stereo at 192 kHz.
+const HEARD_MOST: usize = 576_000;
+
+/// A stretch of a deck's timecode input, kept for [`detect`]. Filled on the
+/// audio thread without waiting, once [`listen`] asks.
+struct Heard {
+    samples: std::sync::OnceLock<Box<[AtomicU32]>>,
+    /// Samples wanted; 0 when nothing is.
+    wanted: AtomicUsize,
+    filled: AtomicUsize,
+}
+
+impl Heard {
+    const fn new() -> Self {
+        Self {
+            samples: std::sync::OnceLock::new(),
+            wanted: AtomicUsize::new(0),
+            filled: AtomicUsize::new(0),
+        }
+    }
+
+    /// Audio thread: keeps `frames` while more are wanted.
+    fn push(&self, frames: impl Iterator<Item = [f32; 2]>) {
+        let wanted = self.wanted.load(Ordering::Acquire);
+        let mut at = self.filled.load(Ordering::Relaxed);
+        if at >= wanted {
+            return;
+        }
+        let Some(samples) = self.samples.get() else {
+            return;
+        };
+        for [l, r] in frames {
+            if at + 2 > wanted {
+                break;
+            }
+            samples[at].store(l.to_bits(), Ordering::Relaxed);
+            samples[at + 1].store(r.to_bits(), Ordering::Relaxed);
+            at += 2;
+        }
+        self.filled.store(at, Ordering::Release);
+    }
+}
+
+static HEARD: [Heard; NUM_DECKS] = [const { Heard::new() }; NUM_DECKS];
+
+/// Starts keeping the next `frames` frames of deck `deck`'s timecode input
+/// (with `[VinylControl],gain` applied, cable faults not put right), for
+/// [`heard`] to hand over. Not for the audio thread.
+pub fn listen(deck: usize, frames: usize) {
+    let h = &HEARD[deck.min(NUM_DECKS - 1)];
+    h.wanted.store(0, Ordering::Release);
+    h.samples
+        .get_or_init(|| (0..HEARD_MOST).map(|_| AtomicU32::new(0)).collect());
+    h.filled.store(0, Ordering::Release);
+    h.wanted
+        .store((frames * 2).min(HEARD_MOST), Ordering::Release);
+}
+
+/// What [`listen`] asked for, interleaved, once all of it has come in; it
+/// is handed over once.
+pub fn heard(deck: usize) -> Option<Vec<f32>> {
+    let h = &HEARD[deck.min(NUM_DECKS - 1)];
+    let wanted = h.wanted.load(Ordering::Acquire);
+    if wanted == 0 || h.filled.load(Ordering::Acquire) < wanted {
+        return None;
+    }
+    let samples = h.samples.get()?;
+    let out = samples[..wanted]
+        .iter()
+        .map(|s| f32::from_bits(s.load(Ordering::Relaxed)))
+        .collect();
+    h.wanted.store(0, Ordering::Release);
+    Some(out)
+}
+
+/// The lookup table of `format`, built once and shared.
+#[cfg(all(feature = "dvs", not(feature = "no-dvs")))]
+fn lookup(
+    format: opendj_timecode::Format,
+) -> Result<std::sync::Arc<opendj_timecode::Lookup>, String> {
+    use std::sync::{Arc, Mutex, OnceLock};
+
+    use opendj_timecode::Lookup;
+
+    static LOOKUPS: OnceLock<Mutex<Vec<Arc<Lookup>>>> = OnceLock::new();
+    let mut cache = LOOKUPS
+        .get_or_init(Default::default)
+        .lock()
+        .map_err(|_| "Timecode tables unavailable".to_string())?;
+    Ok(match cache.iter().find(|l| l.format() == format) {
+        Some(l) => l.clone(),
+        None => {
+            let l = Arc::new(Lookup::build(format));
+            cache.push(l.clone());
+            l
+        }
+    })
+}
+
+/// Works out what timecode `frames` carry (interleaved stereo at
+/// `sample_rate`, from [`heard`]: a second or more of a record playing
+/// forwards near normal speed): the record, 33 or 45, phono or line level,
+/// and swapped or reversed cables. Takes tens of milliseconds and
+/// allocates: not for the audio or the UI thread.
+#[cfg(all(feature = "dvs", not(feature = "no-dvs")))]
+pub fn detect(frames: &[f32], sample_rate: u32) -> Result<VinylFound, VinylFault> {
+    use opendj_timecode::{Fault, RecordSpeed, Side};
+
+    let found = opendj_timecode::detect(frames, sample_rate, |format| {
+        lookup(format)
+            .unwrap_or_else(|_| std::sync::Arc::new(opendj_timecode::Lookup::build(format)))
+    });
+    match found {
+        Ok(d) => Ok(VinylFound {
+            timecode: d.format.name().to_string(),
+            rpm45: d.speed == RecordSpeed::Rpm45,
+            phono: d.phono,
+            swapped: d.wiring.swapped,
+            reversed: d.wiring.reversed,
+            pitch: d.pitch,
+        }),
+        Err(Fault::NoSignal) => Err(VinylFault::NoSignal),
+        Err(Fault::TooLoud) => Err(VinylFault::TooLoud),
+        Err(Fault::Weak(Side::Left)) => Err(VinylFault::WeakLeft),
+        Err(Fault::Weak(Side::Right)) => Err(VinylFault::WeakRight),
+        Err(Fault::Unknown) => Err(VinylFault::Unknown),
+    }
+}
+
+/// openDJ Lite reads no timecode.
+#[cfg(any(feature = "no-dvs", not(feature = "dvs")))]
+pub fn detect(_: &[f32], _: u32) -> Result<VinylFound, VinylFault> {
+    Err(VinylFault::Unknown)
 }
 
 /// The timecode names this build can read, for settings to offer; none in
@@ -229,27 +402,11 @@ pub fn timecodes() -> Vec<(&'static str, &'static str)> {
 /// lookup table is built once per timecode (10 to 100 ms) and shared.
 #[cfg(all(feature = "dvs", not(feature = "no-dvs")))]
 pub(crate) fn build_decoder(setup: &VinylSetup, sample_rate: f64) -> Result<Box<Decoder>, String> {
-    use std::sync::{Arc, Mutex, OnceLock};
+    use opendj_timecode::{Format, RecordSpeed, Settings, Wiring};
 
-    use opendj_timecode::{Format, Lookup, RecordSpeed, Settings};
-
-    static LOOKUPS: OnceLock<Mutex<Vec<Arc<Lookup>>>> = OnceLock::new();
     let format = Format::from_name(&setup.timecode)
         .ok_or_else(|| format!("Unknown timecode {}", setup.timecode))?;
-    let lookup = {
-        let mut cache = LOOKUPS
-            .get_or_init(Default::default)
-            .lock()
-            .map_err(|_| "Timecode tables unavailable".to_string())?;
-        match cache.iter().find(|l| l.format() == format) {
-            Some(l) => l.clone(),
-            None => {
-                let l = Arc::new(Lookup::build(format));
-                cache.push(l.clone());
-                l
-            }
-        }
-    };
+    let lookup = lookup(format)?;
     let mut settings = Settings::new(sample_rate.round() as u32);
     settings.speed = if setup.rpm45 {
         RecordSpeed::Rpm45
@@ -257,6 +414,10 @@ pub(crate) fn build_decoder(setup: &VinylSetup, sample_rate: f64) -> Result<Box<
         RecordSpeed::Rpm33
     };
     settings.phono = setup.phono;
+    settings.wiring = Wiring {
+        swapped: setup.swapped,
+        reversed: setup.reversed,
+    };
     Ok(Box::new(Decoder::new(lookup, settings)))
 }
 
@@ -390,6 +551,7 @@ impl Sticker {
 /// One deck's timecode: its controls, decoder and input.
 pub(crate) struct Vinyl {
     scope: &'static VinylScope,
+    heard: &'static Heard,
     enabled: ControlHandle,
     mode: ControlHandle,
     cueing: ControlHandle,
@@ -421,6 +583,7 @@ impl Vinyl {
         let g = g.as_str();
         Self {
             scope: scope(deck),
+            heard: &HEARD[deck.min(NUM_DECKS - 1)],
             enabled: reg.create(g, "vinylcontrol_enabled", 0.0, 0.0, 1.0, Behavior::Toggle),
             mode: reg.create(g, "vinylcontrol_mode", 0.0, 0.0, 2.0, Behavior::Free),
             cueing: reg.create(g, "vinylcontrol_cueing", 0.0, 0.0, 2.0, Behavior::Free),
@@ -497,6 +660,7 @@ impl Vinyl {
             out[n..].fill([0.0; 2]);
             let heard = out[..n].iter().map(|f| [f[0] * gain, f[1] * gain]);
             self.scope.push(heard.clone());
+            self.heard.push(heard.clone());
             if let Some(decoder) = &mut self.decoder {
                 for [l, r] in heard {
                     decoder.submit_frame(l, r);
@@ -514,6 +678,7 @@ impl Vinyl {
             // The scope only shows the newest frames.
             self.scope
                 .push(heard.clone().skip((n / 2).saturating_sub(SCOPE_FRAMES)));
+            self.heard.push(heard.clone());
             if let Some(decoder) = &mut self.decoder {
                 for [l, r] in heard {
                     decoder.submit_frame(l, r);

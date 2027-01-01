@@ -73,6 +73,8 @@ pub(super) fn rig_with(
         rpm45: false,
         phono: false,
         lead_in,
+        swapped: false,
+        reversed: false,
     };
     assert!(engine
         .set_vinyl_decoder(0, Some(build_decoder(&setup, SR).unwrap()), lead_in)
@@ -392,4 +394,64 @@ fn a_seek_is_not_pulled_back_to_the_record_in_relative_mode() {
     let at = engine.decks[0].seconds();
     assert!((at - 33.0).abs() < 0.05, "deck {at}");
     assert!((engine.decks[0].velocity - 1.0).abs() < 0.005);
+}
+
+/// Plays the record for `seconds` through crossed cables, at `speed`.
+fn spin_crossed(engine: &mut Engine, tt: &mut Turntable, speed: f64, seconds: f64) {
+    let mut out = vec![0.0f32; BUFFER * 2];
+    let mut buf = vec![0.0f32; BUFFER * 2];
+    for _ in 0..(seconds * SR / BUFFER as f64).ceil() as usize {
+        tt.generator.render(speed, &mut buf);
+        for f in buf.as_chunks::<2>().0 {
+            let _ = tt.tx.push(f[1]);
+            let _ = tt.tx.push(f[0]);
+        }
+        engine.process(&mut out, 2);
+    }
+}
+
+#[test]
+fn the_record_and_swapped_cables_are_found_from_the_input() {
+    // On deck 4, which no other test gives an input: what is heard is kept
+    // per deck for the whole program.
+    const DECK: usize = 3;
+    let (_reg, mut engine, _input, mut tt) = rig();
+    let (tx, rx) = rtrb::RingBuffer::new(48_000);
+    let feed = InputFeed {
+        rx,
+        period: Arc::new(AtomicUsize::new(BUFFER)),
+        queued: Arc::default(),
+    };
+    assert!(engine.set_vinyl_feed(DECK, Some(feed)).is_none());
+    tt.tx = tx;
+    crate::vinyl::listen(DECK, SR as usize * 3 / 2);
+    assert!(crate::vinyl::heard(DECK).is_none());
+    // The turntable at +3 % on its pitch fader.
+    spin_crossed(&mut engine, &mut tt, 1.03, 1.6);
+    let heard = crate::vinyl::heard(DECK).expect("heard");
+    assert_eq!(heard.len(), SR as usize * 3);
+    // Handed over once.
+    assert!(crate::vinyl::heard(DECK).is_none());
+    let found = crate::vinyl::detect(&heard, SR as u32).expect("found");
+    assert_eq!(found.timecode, "serato_2a");
+    assert!(found.swapped && !found.reversed && !found.rpm45 && !found.phono);
+    assert!((found.pitch - 1.03).abs() < 0.01, "{}", found.pitch);
+}
+
+#[test]
+fn set_up_for_swapped_cables_the_deck_follows_the_record() {
+    let (_reg, mut engine, _input, mut tt) = rig();
+    let setup = VinylSetup {
+        timecode: "serato_2a".into(),
+        rpm45: false,
+        phono: false,
+        lead_in: 0.0,
+        swapped: true,
+        reversed: false,
+    };
+    drop(engine.set_vinyl_decoder(0, Some(build_decoder(&setup, SR).unwrap()), 0.0));
+    spin_crossed(&mut engine, &mut tt, 1.03, 2.0);
+    let d = &engine.decks[0];
+    assert!((d.velocity - 1.03).abs() < 0.01, "speed {}", d.velocity);
+    assert!((d.seconds() - tt.seconds()).abs() < 0.03);
 }

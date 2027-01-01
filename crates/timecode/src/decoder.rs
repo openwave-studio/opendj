@@ -14,6 +14,7 @@
 use std::f64::consts::PI;
 use std::sync::Arc;
 
+use crate::detect::Wiring;
 use crate::filters::{savgol_window_size, Differentiator, Ewma, Ring, Rms, Rumble, SavGol};
 use crate::format::{Definition, SWITCH_PHASE, SWITCH_POLARITY, SWITCH_PRIMARY, TRAKTOR_MK2};
 use crate::lut::{fwd, rev, Lookup};
@@ -74,6 +75,8 @@ pub struct Settings {
     /// 36 dB quieter) rather than line level (a CDJ, or a preamp).
     pub phono: bool,
     pub filter: SpeedFilter,
+    /// The cable faults to undo on every frame before it is read.
+    pub wiring: Wiring,
 }
 
 impl Settings {
@@ -83,6 +86,7 @@ impl Settings {
             speed: RecordSpeed::Rpm33,
             phono: false,
             filter: SpeedFilter::Kalman,
+            wiring: Wiring::STRAIGHT,
         }
     }
 }
@@ -274,6 +278,7 @@ enum Filter {
 /// Decodes one deck's timecode signal.
 #[derive(Clone)]
 pub struct Decoder {
+    wiring: Wiring,
     lookup: Arc<Lookup>,
     def: Definition,
     speed: f64,
@@ -333,6 +338,7 @@ impl Decoder {
             )),
         };
         Decoder {
+            wiring: settings.wiring,
             primary: Channel::new(&def, speed, sample_rate),
             secondary: Channel::new(&def, speed, sample_rate),
             lookup,
@@ -371,20 +377,31 @@ impl Decoder {
     /// Decodes interleaved stereo frames of 16-bit samples.
     pub fn submit_i16(&mut self, pcm: &[i16]) {
         for frame in pcm.as_chunks::<2>().0 {
-            self.process_frame((frame[0] as i32) << 16, (frame[1] as i32) << 16);
+            let (left, right) = ((frame[0] as i32) << 16, (frame[1] as i32) << 16);
+            let left = if self.wiring.reversed {
+                left.saturating_neg()
+            } else {
+                left
+            };
+            if self.wiring.swapped {
+                self.process_frame(right, left);
+            } else {
+                self.process_frame(left, right);
+            }
         }
     }
 
     /// Decodes interleaved stereo frames of float samples (full scale ±1.0).
     pub fn submit_f32(&mut self, pcm: &[f32]) {
         for frame in pcm.as_chunks::<2>().0 {
-            self.process_frame(to_i32(frame[0]), to_i32(frame[1]));
+            self.submit_frame(frame[0], frame[1]);
         }
     }
 
     /// Decodes one frame from separate left and right channels.
     #[inline]
     pub fn submit_frame(&mut self, left: f32, right: f32) {
+        let (left, right) = self.wiring.apply(left, right);
         self.process_frame(to_i32(left), to_i32(right));
     }
 

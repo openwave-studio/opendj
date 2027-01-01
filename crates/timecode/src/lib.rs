@@ -41,6 +41,7 @@
 //! the GNU General Public License, version 3 only.
 
 mod decoder;
+mod detect;
 mod filters;
 mod format;
 mod generator;
@@ -48,6 +49,7 @@ mod lut;
 mod pitch;
 
 pub use decoder::{Decoder, Position, RecordSpeed, Settings, SpeedFilter};
+pub use detect::{detect, Detection, Fault, Side, Wiring};
 pub use format::Format;
 pub use generator::Generator;
 pub use lut::Lookup;
