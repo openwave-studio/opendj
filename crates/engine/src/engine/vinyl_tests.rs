@@ -296,3 +296,57 @@ fn passthrough_plays_the_input_and_drives_nothing() {
     assert_eq!(control(&reg, "vinylcontrol_status"), STATUS_OFF);
     assert_eq!(control(&reg, "play"), 0.0);
 }
+
+/// Relative mode, playing: how far the deck is into the track, less the
+/// seconds played since `since`.
+fn against(engine: &Engine, since: f64, played: f64) -> f64 {
+    engine.decks[0].seconds() - since - played
+}
+
+#[test]
+fn a_needle_skip_leaves_the_track_where_it_is_in_relative_mode() {
+    let (reg, mut engine, _input, mut tt) = rig();
+    set(&reg, "vinylcontrol_mode", MODE_RELATIVE as f64);
+    spin(&mut engine, &mut tt, 1.0);
+    let before = engine.decks[0].seconds();
+    // One turn of the record on, then two back, with nothing lifted.
+    for (n, turns) in [(1.0, 1.0), (2.0, -2.0)] {
+        tt.generator
+            .set_position_ms(tt.generator.position_ms() + turns * 1800.0);
+        spin(&mut engine, &mut tt, 3.0);
+        let off = against(&engine, before, n * 3.0);
+        assert!(off.abs() < 0.02, "after {turns} turns: {off}");
+        assert!((engine.decks[0].velocity - 1.0).abs() < 0.005);
+    }
+}
+
+#[test]
+fn a_needle_put_down_elsewhere_moves_nothing_in_relative_mode() {
+    let (reg, mut engine, _input, mut tt) = rig();
+    set(&reg, "vinylcontrol_mode", MODE_RELATIVE as f64);
+    spin(&mut engine, &mut tt, 1.0);
+    // Lifted for a second, and down again 0.7 s further on.
+    tt.lifted = true;
+    spin(&mut engine, &mut tt, 1.0);
+    let before = engine.decks[0].seconds();
+    tt.lifted = false;
+    tt.generator
+        .set_position_ms(tt.generator.position_ms() + 700.0);
+    spin(&mut engine, &mut tt, 3.0);
+    let off = against(&engine, before, 3.0);
+    assert!(off.abs() < 0.05, "{off}");
+    assert!((engine.decks[0].velocity - 1.0).abs() < 0.005);
+}
+
+#[test]
+fn a_seek_is_not_pulled_back_to_the_record_in_relative_mode() {
+    let (reg, mut engine, _input, mut tt) = rig();
+    set(&reg, "vinylcontrol_mode", MODE_RELATIVE as f64);
+    spin(&mut engine, &mut tt, 1.0);
+    // Halfway through the minute-long track.
+    set(&reg, "playposition", 0.5);
+    spin(&mut engine, &mut tt, 3.0);
+    let at = engine.decks[0].seconds();
+    assert!((at - 33.0).abs() < 0.05, "deck {at}");
+    assert!((engine.decks[0].velocity - 1.0).abs() < 0.005);
+}

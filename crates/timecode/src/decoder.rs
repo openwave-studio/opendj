@@ -413,6 +413,12 @@ impl Decoder {
         }
     }
 
+    /// Seconds of [`Decoder::position`] in one turn of a record: what a
+    /// needle that skips a groove jumps by.
+    pub fn turn_seconds(&self) -> f64 {
+        1.8 / self.speed
+    }
+
     /// The last position worth trusting before the label, in milliseconds.
     pub fn safe_ms(&self) -> i32 {
         self.cycles_to_ms(self.def.safe)
