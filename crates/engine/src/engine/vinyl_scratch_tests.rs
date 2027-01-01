@@ -3,7 +3,8 @@
 //!
 //! A hand moves the record through strokes that end where they began, with
 //! the needle's level following the record's speed as a cartridge's does
-//! (a slow drag is quiet, a held record silent) and some surface noise.
+//! (a slow drag is quiet, a held record silent; the needle alone, without
+//! the bass a phono stage gives back) and some surface noise.
 //! Afterwards the record plays on, and the deck should be as far into the
 //! track as before the strokes plus the time played. What it is off by is
 //! the drift.
@@ -13,9 +14,16 @@
 //! one that makes it better can tighten them. A generated signal is
 //! cleaner than a record: these say nothing about a real turntable.
 
-use super::vinyl_tests::{rig, set, Turntable, BUFFER, SR};
+use super::vinyl_tests::{control, rig, set, Turntable, BUFFER, SR};
 use super::*;
-use crate::vinyl::MODE_RELATIVE;
+use crate::vinyl::{MODE_RELATIVE, STATUS_OK};
+
+/// The most relative mode may drift over each stroke, in seconds. The
+/// worst measured were 29, 27, 73 and 143 ms.
+const BABY: f64 = 0.045;
+const FAST: f64 = 0.045;
+const SLOW: f64 = 0.11;
+const HOLD: f64 = 0.215;
 
 /// Frames the hand's speed is held for: 1.3 ms.
 const STEP: usize = 64;
@@ -79,38 +87,58 @@ fn play(engine: &mut Engine, tt: &mut Turntable, seconds: f64) {
     scratch(engine, tt, |_| 1.0, seconds);
 }
 
-/// Seconds the deck is off by after `seconds` of `hand`, with
-/// the record playing before and after. `relative` picks the mode.
+/// Where the needle starts, in milliseconds. The drift of one run turns on
+/// where in the carrier each stroke turns round, so every stroke is played
+/// from each of these and the worst counts.
+const STARTS: [f64; 3] = [10_000.0, 10_000.37, 23_456.7];
+
+/// The most the deck is off by, in seconds, after `seconds` of `hand` with
+/// the record playing before and after, over [`STARTS`]. `relative` picks
+/// the mode, which the deck must still be in at the end, reading the
+/// record's position.
 fn drift(hand: Hand, seconds: f64, relative: bool) -> f64 {
-    let (reg, mut engine, _input, mut tt) = rig();
-    tt.generator.cartridge = true;
-    tt.generator.noise = 0.003;
-    if relative {
-        set(&reg, "vinylcontrol_mode", MODE_RELATIVE as f64);
+    let mode = if relative { MODE_RELATIVE as f64 } else { 0.0 };
+    let mut worst = 0.0f64;
+    for start in STARTS {
+        let (reg, mut engine, _input, mut tt) = rig();
+        tt.generator.set_position_ms(start);
+        tt.generator.cartridge = true;
+        // The fastest stroke, at three times the speed, stays under full
+        // scale.
+        tt.generator.level = 0.3;
+        tt.generator.noise = 0.003;
+        set(&reg, "vinylcontrol_mode", mode);
+        play(&mut engine, &mut tt, 2.0);
+        let ahead = engine.decks[0].seconds() - tt.seconds();
+        scratch(&mut engine, &mut tt, hand, seconds);
+        play(&mut engine, &mut tt, 2.0);
+        assert_eq!(control(&reg, "vinylcontrol_mode"), mode);
+        assert_eq!(control(&reg, "vinylcontrol_status"), STATUS_OK);
+        let off = engine.decks[0].seconds() - tt.seconds() - ahead;
+        eprintln!("  from {start} ms: {:+.1} ms", off * 1000.0);
+        worst = worst.max(off.abs());
     }
-    play(&mut engine, &mut tt, 2.0);
-    let ahead = engine.decks[0].seconds() - tt.seconds();
-    scratch(&mut engine, &mut tt, hand, seconds);
-    play(&mut engine, &mut tt, 2.0);
-    engine.decks[0].seconds() - tt.seconds() - ahead
+    worst
 }
 
-/// Every stroke with its name, the seconds to play it for (whole cycles, so
-/// the record ends where it began) and the most relative mode may drift
-/// over them, in seconds. Measured 2027-01-01: 4, 35, 74 and 117 ms.
+/// Every stroke with its name, the seconds to play it for (whole cycles to
+/// within a buffer, so the record ends about where it began; the drift is
+/// counted from where it does end) and the most relative mode may drift
+/// over them, in seconds: about one and a half times the worst measured
+/// on 2027-01-01 over [`STARTS`].
 const STROKES: [(&str, Hand, f64, f64); 4] = [
-    ("baby", baby, 15.0, 0.015),
-    ("fast", fast, 15.0, 0.06),
-    ("slow drag", slow_drag, 16.5, 0.11),
-    ("hold", hold, 15.0, 0.17),
+    ("baby", baby, 15.0, BABY),
+    ("fast", fast, 15.0, FAST),
+    ("slow drag", slow_drag, 16.5, SLOW),
+    ("hold", hold, 15.0, HOLD),
 ];
 
 #[test]
 fn absolute_mode_comes_back_to_the_record_after_scratching() {
     for (name, hand, seconds, _) in STROKES {
         let off = drift(hand, seconds, false);
-        eprintln!("absolute, {name}: {:+.1} ms", off * 1000.0);
-        assert!(off.abs() < 0.03, "{name}: {off}");
+        eprintln!("absolute, {name}: {:.1} ms", off * 1000.0);
+        assert!(off < 0.03, "{name}: {off}");
     }
 }
 
@@ -118,7 +146,7 @@ fn absolute_mode_comes_back_to_the_record_after_scratching() {
 fn relative_mode_drift_after_scratching_stays_within_todays() {
     for (name, hand, seconds, most) in STROKES {
         let off = drift(hand, seconds, true);
-        eprintln!("relative, {name}: {:+.1} ms", off * 1000.0);
-        assert!(off.abs() < most, "{name}: {off}");
+        eprintln!("relative, {name}: {:.1} ms", off * 1000.0);
+        assert!(off < most, "{name}: {off}");
     }
 }

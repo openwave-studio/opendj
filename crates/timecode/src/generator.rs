@@ -27,7 +27,9 @@ pub struct Generator {
     pub noise: f32,
     /// Whether the level follows the record's speed, as a cartridge's does:
     /// `level` at normal speed, half of it at half speed, nothing from a
-    /// record held still. Off, the level is the same at any speed.
+    /// record held still, and cut off at full scale as an input would.
+    /// This is the needle alone: a phono stage's bass lift gives some of a
+    /// slow record's level back. Off, the level is the same at any speed.
     pub cartridge: bool,
     /// The speed of the frame being rendered.
     speed: f64,
@@ -82,8 +84,8 @@ impl Generator {
             } else {
                 (secondary, primary)
             };
-            frame[0] = l + self.next_noise();
-            frame[1] = r + self.next_noise();
+            frame[0] = (l + self.next_noise()).clamp(-1.0, 1.0);
+            frame[1] = (r + self.next_noise()).clamp(-1.0, 1.0);
         }
     }
 
