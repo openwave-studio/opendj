@@ -4760,3 +4760,115 @@ fn roland_dj_707m() {
 
     assert_eq!(c.errors(), Vec::<String>::new());
 }
+
+/// DDJ-SB: the EQ knobs drive the deck's equalizer, FX1-1 to FX2-3 turn
+/// their effect on and off, and BROWSE press and BACK move through the
+/// library (issue #2002).
+#[test]
+fn ddj_sb_eq_fx_buttons_and_browsing() {
+    let (reg, mut c) = load("Pioneer-DDJ-SB.opendj-mapping");
+    settle(&mut c, 50);
+    let press = |c: &mut Controller, s: u8, n: u8| {
+        c.receive(&[s, n, 0x7F]);
+        c.receive(&[s, n, 0x00]);
+    };
+
+    // EQ LOW, MID and HI of deck 1, and HI of deck 2: MSB, then LSB.
+    let eq = |ch: u8, p: u8| {
+        reg.get(
+            &format!("[EqualizerRack1_[Channel{ch}]_Effect1]"),
+            &format!("parameter{p}"),
+        )
+        .unwrap()
+        .get()
+    };
+    // Turned a step at a time from the middle, past soft takeover.
+    let turn = |c: &mut Controller, status: u8, cc: u8, to: u8| {
+        let steps: Vec<u8> = if to < 64 {
+            (to..=64).rev().collect()
+        } else {
+            (64..=to).collect()
+        };
+        for v in steps {
+            c.receive(&[status, cc, v]);
+            c.receive(&[status, cc + 0x20, 0]);
+        }
+    };
+    for (cc, p) in [(0x0F, 1), (0x0B, 2), (0x07, 3)] {
+        let middle = eq(1, p);
+        turn(&mut c, 0xB0, cc, 0);
+        let bottom = eq(1, p);
+        assert!(
+            bottom < middle,
+            "deck 1 EQ parameter{p}: {bottom} from {middle}"
+        );
+        turn(&mut c, 0xB0, cc, 127);
+        assert!(
+            eq(1, p) > middle,
+            "deck 1 EQ parameter{p} turned up: {}",
+            eq(1, p)
+        );
+    }
+    let middle = eq(2, 3);
+    turn(&mut c, 0xB1, 0x07, 0);
+    assert!(eq(2, 3) < middle, "deck 2 EQ HI");
+
+    // FX ON buttons: one press on, the next off.
+    for (status, unit) in [(0x94, 1), (0x95, 2)] {
+        for (note, fx) in [(0x47, 1), (0x48, 2), (0x49, 3)] {
+            let on = || {
+                reg.get(
+                    &format!("[EffectRack1_EffectUnit{unit}_Effect{fx}]"),
+                    "enabled",
+                )
+                .unwrap()
+                .get()
+            };
+            press(&mut c, status, note);
+            assert_eq!(on(), 1.0, "FX{unit}-{fx} on");
+            press(&mut c, status, note);
+            assert_eq!(on(), 0.0, "FX{unit}-{fx} off");
+        }
+    }
+
+    // Each FX knob sets its own effect's depth: FX1-1 and FX1-2 were
+    // not heard at all.
+    for (cc, fx) in [(0x02, 1), (0x04, 2), (0x06, 3)] {
+        // From the bottom a step at a time, so pick-up lets it through.
+        for v in 0..=127u8 {
+            c.receive(&[0xB4, cc, v]);
+            c.receive(&[0xB4, cc + 0x20, v]);
+        }
+        let meta = || {
+            reg.get(&format!("[EffectRack1_EffectUnit1_Effect{fx}]"), "meta")
+                .unwrap()
+                .get()
+        };
+        assert!(
+            (meta() - 1.0).abs() < 1e-6,
+            "FX1-{fx} knob at the top: {}",
+            meta()
+        );
+    }
+
+    // BROWSE turns, BROWSE press opens the picked item, BACK goes back.
+    let moved = reg.free("[BrowseLibrary]", "move");
+    c.receive(&[0xB6, 0x40, 0x01]);
+    assert_eq!(moved.get(), 1.0);
+    press(&mut c, 0x96, 0x41);
+    assert_eq!(get(&reg, "[BrowseLibrary]", "enter"), 1.0);
+    press(&mut c, 0x96, 0x65);
+    assert_eq!(get(&reg, "[BrowseLibrary]", "back"), 1.0);
+
+    // With SHIFT held the TEMPO slider sends B0 05+25: it still moves the
+    // tempo instead of going dead.
+    for v in (0..=64u8).rev() {
+        c.receive(&[0xB0, 0x05, v]);
+        c.receive(&[0xB0, 0x25, 0]);
+    }
+    let rate = get(&reg, "[Channel1]", "rate");
+    assert!(rate > 0.9, "SHIFT + TEMPO at the top: rate {rate}");
+
+    assert_eq!(c.errors(), Vec::<String>::new());
+    c.shutdown();
+}

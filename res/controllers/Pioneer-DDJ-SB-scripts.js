@@ -221,9 +221,9 @@ PioneerDDJSB.setDeckSoftTakeover = function (channel, isUnbinding) {
     engine.softTakeover(channel, "volume", !isUnbinding);
     engine.softTakeover(channel, "rate", !isUnbinding);
     engine.softTakeover(channel, "pregain", !isUnbinding);
-    engine.softTakeover(channel, "filterHigh", !isUnbinding);
-    engine.softTakeover(channel, "filterMid", !isUnbinding);
-    engine.softTakeover(channel, "filterLow", !isUnbinding);
+    engine.softTakeover("[EqualizerRack1_" + channel + "_Effect1]", "parameter3", !isUnbinding);
+    engine.softTakeover("[EqualizerRack1_" + channel + "_Effect1]", "parameter2", !isUnbinding);
+    engine.softTakeover("[EqualizerRack1_" + channel + "_Effect1]", "parameter1", !isUnbinding);
     engine.softTakeover("[QuickEffectRack1_" + channel + "]", "super1", !isUnbinding);
 };
 
@@ -314,10 +314,12 @@ PioneerDDJSB.filterHighKnobMSB = function (channel, control, value, status, grou
 
 PioneerDDJSB.filterHighKnobLSB = function (channel, control, value, status, group) {
     var fullValue = (PioneerDDJSB.highResMSB[group].filterHigh << 7) + value;
-    engine.setValue(
-        PioneerDDJSB.deckSwitchTable[group],
-        'filterHigh',
-        script.absoluteNonLin(fullValue, 0.0, 1.0, 4.0, 0, 0x3FFF)
+    // The EQ knob drives the deck's equalizer; Mixxx's old 'filterHigh'
+    // deck control is not the EQ in openDJ.
+    engine.setParameter(
+        '[EqualizerRack1_' + PioneerDDJSB.deckSwitchTable[group] + '_Effect1]',
+        'parameter3',
+        fullValue / 0x3FFF
     );
 };
 
@@ -327,11 +329,13 @@ PioneerDDJSB.filterMidKnobMSB = function (channel, control, value, status, group
 
 PioneerDDJSB.filterMidKnobLSB = function (channel, control, value, status, group) {
     var fullValue = (PioneerDDJSB.highResMSB[group].filterMid << 7) + value;
-    engine.setValue(
-        PioneerDDJSB.deckSwitchTable[group],
-        'filterMid',
-        script.absoluteNonLin(fullValue, 0.0, 1.0, 4.0, 0, 0x3FFF))
-    ;
+    // The EQ knob drives the deck's equalizer; Mixxx's old 'filterMid'
+    // deck control is not the EQ in openDJ.
+    engine.setParameter(
+        '[EqualizerRack1_' + PioneerDDJSB.deckSwitchTable[group] + '_Effect1]',
+        'parameter2',
+        fullValue / 0x3FFF
+    );
 };
 
 PioneerDDJSB.filterLowKnobMSB = function (channel, control, value, status, group) {
@@ -340,10 +344,12 @@ PioneerDDJSB.filterLowKnobMSB = function (channel, control, value, status, group
 
 PioneerDDJSB.filterLowKnobLSB = function (channel, control, value, status, group) {
     var fullValue = (PioneerDDJSB.highResMSB[group].filterLow << 7) + value;
-    engine.setValue(
-        PioneerDDJSB.deckSwitchTable[group],
-        'filterLow',
-        script.absoluteNonLin(fullValue, 0.0, 1.0, 4.0, 0, 0x3FFF)
+    // The EQ knob drives the deck's equalizer; Mixxx's old 'filterLow'
+    // deck control is not the EQ in openDJ.
+    engine.setParameter(
+        '[EqualizerRack1_' + PioneerDDJSB.deckSwitchTable[group] + '_Effect1]',
+        'parameter1',
+        fullValue / 0x3FFF
     );
 };
 

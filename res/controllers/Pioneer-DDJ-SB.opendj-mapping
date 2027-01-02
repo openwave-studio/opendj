@@ -8,7 +8,8 @@
   "controller": {
     "name": "Pioneer DDJ-SB",
     "ports": [
-      "PIONEER"
+      "DDJ-SB MIDI",
+      "PIONEER DDJ-SB"
     ],
     "category": "decks"
   },
@@ -131,7 +132,7 @@
       "bind": "[EffectRack1_EffectUnit2],prev_chain"
     },
     {
-      "control": "back_2",
+      "control": "back.shift",
       "bind": "[PreviewDeck1],play"
     },
     {
@@ -155,7 +156,8 @@
     },
     {
       "control": "back",
-      "bind": "[Skin],show_maximized_library"
+      "bind": "[Browse],back",
+      "description": "BACK - press - close the folder, or go back from the tracks to the folders"
     },
     {
       "control": "deck2.fx2.shift",
@@ -423,8 +425,11 @@
     },
     {
       "control": "deck1.fx3",
-      "js": "PioneerDDJSB.fxButton",
-      "group": "[EffectRack1_EffectUnit1]"
+      "bind": "[EffectRack1_EffectUnit1_Effect3],enabled",
+      "options": [
+        "button"
+      ],
+      "description": "FX1-3 ON - press - turn effect 3 of FX unit 1 on or off"
     },
     {
       "control": "deck1.pad4.hot_cue_5_8_shift",
@@ -435,13 +440,19 @@
     },
     {
       "control": "deck2.fx3",
-      "js": "PioneerDDJSB.fxButton",
-      "group": "[EffectRack1_EffectUnit2]"
+      "bind": "[EffectRack1_EffectUnit2_Effect3],enabled",
+      "options": [
+        "button"
+      ],
+      "description": "FX2-3 ON - press - turn effect 3 of FX unit 2 on or off"
     },
     {
       "control": "deck1.fx2",
-      "js": "PioneerDDJSB.fxButton",
-      "group": "[EffectRack1_EffectUnit1]"
+      "bind": "[EffectRack1_EffectUnit1_Effect2],enabled",
+      "options": [
+        "button"
+      ],
+      "description": "FX1-2 ON - press - turn effect 2 of FX unit 1 on or off"
     },
     {
       "control": "deck2.pad4.hot_cue_5_8_shift",
@@ -459,13 +470,19 @@
     },
     {
       "control": "deck2.fx2",
-      "js": "PioneerDDJSB.fxButton",
-      "group": "[EffectRack1_EffectUnit2]"
+      "bind": "[EffectRack1_EffectUnit2_Effect2],enabled",
+      "options": [
+        "button"
+      ],
+      "description": "FX2-2 ON - press - turn effect 2 of FX unit 2 on or off"
     },
     {
       "control": "deck1.fx1",
-      "js": "PioneerDDJSB.fxButton",
-      "group": "[EffectRack1_EffectUnit1]"
+      "bind": "[EffectRack1_EffectUnit1_Effect1],enabled",
+      "options": [
+        "button"
+      ],
+      "description": "FX1-1 ON - press - turn effect 1 of FX unit 1 on or off"
     },
     {
       "control": "deck2.pad3.hot_cue_5_8_shift",
@@ -483,8 +500,11 @@
     },
     {
       "control": "deck2.fx1",
-      "js": "PioneerDDJSB.fxButton",
-      "group": "[EffectRack1_EffectUnit2]"
+      "bind": "[EffectRack1_EffectUnit2_Effect1],enabled",
+      "options": [
+        "button"
+      ],
+      "description": "FX2-1 ON - press - turn effect 1 of FX unit 2 on or off"
     },
     {
       "control": "deck2.pad2.hot_cue_5_8_shift",
@@ -523,6 +543,11 @@
       "group": "[Channel1]"
     },
     {
+      "control": "deck2.shift",
+      "js": "PioneerDDJSB.shiftButton",
+      "group": "[Channel2]"
+    },
+    {
       "control": "browse.knob.shift",
       "js": "PioneerDDJSB.shiftedRotarySelector",
       "group": "[Playlist]"
@@ -535,7 +560,7 @@
       ]
     },
     {
-      "control": "browse.knob.shift_2",
+      "control": "browse.knob.shift_press",
       "js": "PioneerDDJSB.rotarySelectorShiftedClick",
       "group": "[Playlist]"
     },
@@ -554,8 +579,9 @@
       ]
     },
     {
-      "control": "browse.knob_2",
-      "bind": "[PreviewDeck1],LoadSelectedTrackAndPlay"
+      "control": "browse.knob.press",
+      "bind": "[Browse],enter",
+      "description": "BROWSE - press - open the folder or list, or go on to its tracks"
     },
     {
       "control": "deck2.pad3.hot_cue_5_8",
@@ -684,8 +710,22 @@
       ]
     },
     {
+      "control": "deck1.pad3.manual_loop_shift",
+      "bind": "[Channel1],loop_halve",
+      "options": [
+        "button"
+      ]
+    },
+    {
       "control": "deck2.pad4.manual_loop_shift",
       "bind": "[Channel2],loop_double",
+      "options": [
+        "button"
+      ]
+    },
+    {
+      "control": "deck2.pad3.manual_loop_shift",
+      "bind": "[Channel2],loop_halve",
       "options": [
         "button"
       ]
@@ -737,8 +777,11 @@
     },
     {
       "control": "browse.knob",
-      "js": "PioneerDDJSB.rotarySelector",
-      "group": "[Playlist]"
+      "bind": "[Browse],move",
+      "options": [
+        "selectknob"
+      ],
+      "description": "BROWSE - rotate - move through the tracks or the folders"
     },
     {
       "control": "deck2.pad3.manual_loop",
@@ -1040,11 +1083,6 @@
       "group": "[Channel1]"
     },
     {
-      "control": "deck1.fxlevel_4",
-      "js": "PioneerDDJSB.fxKnobLSB",
-      "group": "[EffectRack1_EffectUnit1]"
-    },
-    {
       "control": "deck2.pad2.hot_cue_shift",
       "bind": "[Channel2],hotcue_2_clear",
       "options": [
@@ -1067,11 +1105,6 @@
       "control": "deck1.jog",
       "js": "PioneerDDJSB.jogRingTick",
       "group": "[Channel1]"
-    },
-    {
-      "control": "deck2.fxlevel_4",
-      "js": "PioneerDDJSB.fxKnobLSB",
-      "group": "[EffectRack1_EffectUnit2]"
     },
     {
       "control": "deck2.pad1.hot_cue_shift",
@@ -1226,14 +1259,34 @@
       "group": "[Channel2]"
     },
     {
-      "control": "deck1.fxlevel_2",
-      "js": "PioneerDDJSB.fxKnobMSB",
-      "group": "[EffectRack1_EffectUnit1]"
+      "control": "deck1.fx1_knob",
+      "bind": "[EffectRack1_EffectUnit1_Effect1],meta",
+      "description": "FX1-1 - rotate - depth of effect 1 of FX unit 1"
     },
     {
-      "control": "deck2.fxlevel_2",
-      "js": "PioneerDDJSB.fxKnobMSB",
-      "group": "[EffectRack1_EffectUnit2]"
+      "control": "deck1.fx2_knob",
+      "bind": "[EffectRack1_EffectUnit1_Effect2],meta",
+      "description": "FX1-2 - rotate - depth of effect 2 of FX unit 1"
+    },
+    {
+      "control": "deck1.fx3_knob",
+      "bind": "[EffectRack1_EffectUnit1_Effect3],meta",
+      "description": "FX1-3 - rotate - depth of effect 3 of FX unit 1"
+    },
+    {
+      "control": "deck2.fx1_knob",
+      "bind": "[EffectRack1_EffectUnit2_Effect1],meta",
+      "description": "FX2-1 - rotate - depth of effect 1 of FX unit 2"
+    },
+    {
+      "control": "deck2.fx2_knob",
+      "bind": "[EffectRack1_EffectUnit2_Effect2],meta",
+      "description": "FX2-2 - rotate - depth of effect 2 of FX unit 2"
+    },
+    {
+      "control": "deck2.fx3_knob",
+      "bind": "[EffectRack1_EffectUnit2_Effect3],meta",
+      "description": "FX2-3 - rotate - depth of effect 3 of FX unit 2"
     },
     {
       "midi": "B0 00",
@@ -1241,8 +1294,28 @@
       "group": "[Channel1]"
     },
     {
+      "midi": "B0 05",
+      "js": "PioneerDDJSB.tempoSliderMSB",
+      "group": "[Channel1]"
+    },
+    {
+      "midi": "B0 25",
+      "js": "PioneerDDJSB.tempoSliderLSB",
+      "group": "[Channel1]"
+    },
+    {
       "midi": "B1 00",
       "js": "PioneerDDJSB.tempoSliderMSB",
+      "group": "[Channel2]"
+    },
+    {
+      "midi": "B1 05",
+      "js": "PioneerDDJSB.tempoSliderMSB",
+      "group": "[Channel2]"
+    },
+    {
+      "midi": "B1 25",
+      "js": "PioneerDDJSB.tempoSliderLSB",
       "group": "[Channel2]"
     },
     {
