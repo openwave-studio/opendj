@@ -903,7 +903,7 @@ mod tests {
 
     #[test]
     fn no_short_phrases() {
-        for seed in 0..4 {
+        let check = |seed| {
             let (t, bar) = analysed(128.0, 96, seed);
             let p = detect(&t);
             assert!(p.len() <= 8, "{p:?}");
@@ -911,7 +911,14 @@ mod tests {
             for (ph, end) in p.iter().zip(ends) {
                 assert!(end - ph.start >= 4.0 * bar - 0.05, "{p:?}");
             }
-        }
+        };
+        // Four long tracks to analyse: side by side, a failing one fails
+        // the test.
+        std::thread::scope(|scope| {
+            for seed in 0..4 {
+                scope.spawn(move || check(seed));
+            }
+        });
     }
 
     #[test]

@@ -1,6 +1,8 @@
 //! The Controller Editor's view of three common controllers: script-driven
 //! controls get their meaning from the sandbox probe.
 
+mod common;
+
 use opendj_control::ControlRegistry;
 use opendj_controllers::default_mappings_dir;
 use opendj_controllers::view::{build, MappingView};
@@ -111,8 +113,10 @@ fn ddj_sb3_shift_layers() {
 /// script errors.
 #[test]
 fn looked_after_mappings_read_cleanly() {
-    for c in opendj_controllers::support::all() {
-        let Some(file) = c.file else { continue };
+    let files = opendj_controllers::support::all()
+        .into_iter()
+        .filter_map(|c| c.file);
+    common::each(files, |file| {
         let v = view(&file);
         let hid = opendj_controllers::mapping::is_hid_file(
             &opendj_controllers::default_mappings_dir()
@@ -121,7 +125,7 @@ fn looked_after_mappings_read_cleanly() {
         );
         // HID mappings are all script: one without a picture has no rows.
         if hid && v.layout.is_none() {
-            continue;
+            return;
         }
         assert!(!v.rows.is_empty(), "{file}");
         // HID mappings are all script: their picture says what each control
@@ -141,11 +145,11 @@ fn looked_after_mappings_read_cleanly() {
                     p.id
                 );
             }
-            continue;
+            return;
         }
         let failed: Vec<&String> = v.notes.iter().filter(|n| n.contains("failed")).collect();
         assert!(failed.is_empty(), "{file}: {failed:?}");
-    }
+    });
 }
 
 /// A HID controller's picture lists what each control does, in Traktor's
