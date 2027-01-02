@@ -1717,6 +1717,14 @@ mod tests {
         };
         for (port, file) in [
             ("DDJ-FLX4", "Pioneer-DDJ-FLX4.opendj-mapping"),
+            // The DDJ-SB only takes its own ports, not every Pioneer's.
+            ("DDJ-SB MIDI", "Pioneer-DDJ-SB.opendj-mapping"),
+            ("PIONEER DDJ-SB", "Pioneer-DDJ-SB.opendj-mapping"),
+            ("DDJ-SB2", "Pioneer-DDJ-SB2.opendj-mapping"),
+            ("PIONEER DDJ-SB2", "Pioneer-DDJ-SB2.opendj-mapping"),
+            ("DDJ-SB3", "Pioneer-DDJ-SB3.opendj-mapping"),
+            ("PIONEER DDJ-SB3", "Pioneer-DDJ-SB3.opendj-mapping"),
+            ("PIONEER DDJ-SR", "Pioneer DDJ-SR.opendj-mapping"),
             (
                 "DDJ-FLX4:DDJ-FLX4 MIDI 1 24:0",
                 "Pioneer-DDJ-FLX4.opendj-mapping",
