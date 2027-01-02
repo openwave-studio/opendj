@@ -1,7 +1,7 @@
 ## ADDED Requirements
 
 ### Requirement: Pro DJ Link as sync leader
-The sync leader choice (`[Master],sync_leader_source`) SHALL also offer **Pro DJ Link** while Pro DJ Link is switched on. With it chosen, decks with SYNC on SHALL follow the network's tempo master in tempo, beat and bar. When there is no tempo master on the network, synced decks SHALL keep the last tempo.
+The sync leader choice (`[Master],sync_leader_source`) SHALL also offer **Pro DJ Link** while Pro DJ Link is switched on. With it chosen, decks with SYNC on SHALL follow the network's tempo master in tempo, beat and bar, taking tempo from the master's status and phase from its beats. When there is no tempo master on the network, synced decks SHALL keep the last tempo.
 
 #### Scenario: CDJ leads
 - **WHEN** Pro DJ Link is chosen and the tempo master CDJ plays at 126 BPM
