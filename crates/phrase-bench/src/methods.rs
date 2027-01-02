@@ -430,7 +430,7 @@ fn block_score(ssm: &[Vec<f64>], start: usize, len: usize, bands: usize) -> f64 
 fn cbm_penalty(len: usize) -> f64 {
     if len == 8 {
         0.0
-    } else if len % 4 == 0 {
+    } else if len.is_multiple_of(4) {
         0.25
     } else if len.is_multiple_of(2) {
         0.5
