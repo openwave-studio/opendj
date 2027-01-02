@@ -1,7 +1,15 @@
 ## ADDED Requirements
 
 ### Requirement: Phrases
-Analysis SHALL split a track with a beat grid into phrases of whole bars, each labelled Intro, Build, Drop, Chorus, Verse, Breakdown or Outro with an energy level from 1 to 10 (relative to the rest of the track), and store them with the track. Cuts SHALL follow changes of harmony (the chroma kept with each analysis) as well as changes of loudness per band. Phrases from an import SHALL be kept and not replaced by detected ones. A grid edit SHALL re-derive detected phrases so they stay on bar lines.
+Analysis SHALL split a track with a beat grid into phrases of whole bars, each labelled Intro, Build, Drop, Chorus, Verse, Breakdown or Outro with an energy level from 1 to 10 (relative to the rest of the track), and store them with the track. Cuts SHALL stay on bar lines, estimate the phrase phase from the music (with an override for tests and the bench), and prefer the measured phrase period with an explicit 8/16-bar fallback when none stands out. Cuts SHALL follow changes of harmony (the chroma kept with each analysis) as well as changes of loudness and kick per band; strongly supported off-phase boundaries and 4-bar middle sections MAY split a phrase. A long trailing Outro SHALL need quiet, wind-down sections as evidence; length alone SHALL NOT make one. Phrases from an import SHALL be kept and not replaced by detected ones. A grid edit SHALL re-derive detected phrases so they stay on bar lines.
+
+#### Scenario: Phrase phase and measured period
+- **WHEN** a track's sections change every 12 bars on a phase other than bar 1
+- **THEN** the measured phrase period is 12 bars and its cuts follow that phase and those boundaries, except where strong boundary evidence allows an off-phase cut
+
+#### Scenario: Long Outro needs evidence
+- **WHEN** a track has a long trailing run of ordinary sections after its last strong section, with no quiet wind-down
+- **THEN** that run is not labelled as a long Outro
 
 #### Scenario: Intro found
 - **WHEN** a house track with a 32-bar intro is analysed

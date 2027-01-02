@@ -2,8 +2,8 @@
 //! (see `methods.rs`), against reference phrases.
 //!
 //!     cargo run --release -p phrase-bench -- LIBRARY [--limit N] [--csv] [--tracks] [--both-grids]
-//!     cargo run --release -p phrase-bench -- --dir DIR [--tracks] [--both-grids] [--sweep]
-//!     cargo run --release -p phrase-bench -- --raveform RAVEFORM --dir AUDIO_DIR [--limit N] [--tracks] [--both-grids]
+//!     cargo run --release -p phrase-bench -- --dir DIR [--tracks] [--both-grids] [--phase N] [--sweep]
+//!     cargo run --release -p phrase-bench -- --raveform RAVEFORM --dir AUDIO_DIR [--limit N] [--tracks] [--both-grids] [--phase N]
 //!
 //! LIBRARY is openDJ's `library.sqlite` (on macOS in
 //! `~/Library/Application Support/openDJ`): every track there with phrases
@@ -25,14 +25,22 @@
 //!   rekordbox's Chorus, Build as Up, Breakdown as Down or Bridge).
 //!
 //! Interior cuts (all but the first phrase) are also reported on the 4-bar
-//! and 8-bar lines, counted on the printed 1-based bars. Bars count from the
-//! track's first whole bar, the bar the waveform and the phrase counter call
-//! bar 1; a grid whose first beat sits before or after the track does not
-//! shift them. `--both-grids` analyses each track on the standard analysis
-//! grid and on the Beat This! grid and reports how many cuts agree within one
-//! bar of the standard grid.
+//! and 8-bar phrase-period lines, counted on the printed 1-based bars, and
+//! on the detector's own phrase grid and phase (`on phase`, the measured
+//! period or 4-bar fallback). Bars use the grid's inferred beats per bar
+//! (reported in the track summary) and count from the track's first whole
+//! bar, the bar the waveform and the phrase counter call bar 1; a grid
+//! whose first beat sits before or after the track does not shift them.
+//! `--both-grids` analyses each track on the standard analysis grid and on
+//! the Beat This! grid and reports how many cuts agree within one bar of the
+//! standard grid.
 //!
-//! `--sweep` also tries openDJ's fit over a grid of its settings.
+//! `--phase N` pins the detector's phrase phase (a cut's bar index within
+//! the measured phrase period) instead of estimating it from the music.
+//! The track summary prints the measured phrase period, its confidence and
+//! top candidate periods, or `none (8/16 fallback)` when none stands out.
+//! `--sweep` also tries openDJ's fit over a grid of its settings, including
+//! each phase up to 32 bars when none is pinned.
 //! Beat This! refines each grid, as in the app, when its models are in
 //! `OPENDJ_MODELS`; `--dsp-grid` keeps the standard analysis's grid, and
 //! `--own-grid` ignores the grid a reference file gives.
@@ -73,6 +81,7 @@ struct Options {
     csv: bool,
     tracks: bool,
     both_grids: bool,
+    phase: Option<usize>,
     sweep: bool,
 }
 
@@ -85,6 +94,7 @@ fn options() -> Result<Options, String> {
         csv: false,
         tracks: false,
         both_grids: false,
+        phase: None,
         sweep: false,
     };
     let mut args = std::env::args().skip(1);
@@ -99,6 +109,13 @@ fn options() -> Result<Options, String> {
             "--csv" => o.csv = true,
             "--tracks" => o.tracks = true,
             "--both-grids" => o.both_grids = true,
+            "--phase" => {
+                let p: usize = args
+                    .next()
+                    .and_then(|n| n.parse().ok())
+                    .ok_or("--phase needs a whole number")?;
+                o.phase = Some(p);
+            }
             "--dsp-grid" => DSP_GRID.store(true, std::sync::atomic::Ordering::Relaxed),
             "--own-grid" => OWN_GRID.store(true, std::sync::atomic::Ordering::Relaxed),
             "--sweep" => o.sweep = true,
@@ -190,6 +207,7 @@ struct Score {
     hit4: usize,
     on4: usize,
     on8: usize,
+    on_phase: usize,
     /// The same, with neighbours of one family merged on both sides.
     sec_truth: usize,
     sec_found: usize,
@@ -239,6 +257,16 @@ fn grid_counts(b: &Bars) -> (usize, usize, usize) {
     (on(4), on(8), cs.len())
 }
 
+/// Interior cuts on the detector's phrase grid and phase.
+fn on_phase_count(b: &Bars, (grid, phase): (usize, usize)) -> usize {
+    let grid = grid.max(1) as i64;
+    let phase = phase as i64 % grid;
+    cuts(b)
+        .iter()
+        .filter(|&&bar| (printed_bar(bar) - 1).rem_euclid(grid) == phase)
+        .count()
+}
+
 fn percent(part: usize, whole: usize) -> f64 {
     if whole == 0 {
         0.0
@@ -251,11 +279,12 @@ fn share_cell(part: usize, whole: usize) -> String {
     format!("{part}/{whole} ({:.0}%)", percent(part, whole))
 }
 
-fn grid_share_text((on4, on8, n): (usize, usize, usize)) -> String {
+fn grid_share_text((on4, on8, n): (usize, usize, usize), on_phase: usize) -> String {
     format!(
-        "on 4-bar {} on 8-bar {}",
+        "on 4-bar {} on 8-bar {} on phase {}",
         share_cell(on4, n),
-        share_cell(on8, n)
+        share_cell(on8, n),
+        share_cell(on_phase, n)
     )
 }
 
@@ -273,22 +302,28 @@ fn agree_within_one_bar(grid: &BeatGrid, a: &[f64], b: &[f64]) -> (usize, usize,
 }
 
 /// The detector's interior cuts for a track, in seconds.
-fn cut_seconds(f: &phrases::BarFeatures) -> Vec<f64> {
-    phrases::detect_bars(f, &Params::default())
-        .iter()
-        .skip(1)
-        .map(|p| p.start)
-        .collect()
+fn cut_seconds(f: &phrases::BarFeatures, phase: Option<usize>) -> Vec<f64> {
+    phrases::detect_bars(
+        f,
+        &Params {
+            phase,
+            ..Params::default()
+        },
+    )
+    .iter()
+    .skip(1)
+    .map(|p| p.start)
+    .collect()
 }
 
 /// Two-grid comparison for a track pair (standard, Beat This!).
-fn compare_grids(dsp: &Track, beat: &Track) -> Option<(usize, usize, usize)> {
+fn compare_grids(dsp: &Track, beat: &Track, phase: Option<usize>) -> Option<(usize, usize, usize)> {
     let (fa, fb) = (phrases::bar_features(dsp)?, phrases::bar_features(beat)?);
     let grid = dsp.beat_grid();
     Some(agree_within_one_bar(
         &grid,
-        &cut_seconds(&fa),
-        &cut_seconds(&fb),
+        &cut_seconds(&fa, phase),
+        &cut_seconds(&fb, phase),
     ))
 }
 
@@ -807,7 +842,14 @@ fn to_track_bars(bars: &Bars, first: f64) -> Bars {
 }
 
 impl Score {
-    fn add(&mut self, t: &Track, first: f64, truth: &Bars, ours: &Bars) {
+    fn add(
+        &mut self,
+        t: &Track,
+        first: f64,
+        truth: &Bars,
+        ours: &Bars,
+        grid_phase: (usize, usize),
+    ) {
         let (tc, oc) = (cuts(truth), cuts(ours));
         self.truth += tc.len();
         self.found += oc.len();
@@ -817,6 +859,7 @@ impl Score {
         let (on4, on8, _) = grid_counts(ours);
         self.on4 += on4;
         self.on8 += on8;
+        self.on_phase += on_phase_count(ours, grid_phase);
         let (truth_merged, ours_merged) = (merged(truth), merged(ours));
         let (ts, os) = (cuts(&truth_merged), cuts(&ours_merged));
         self.sec_truth += ts.len();
@@ -840,7 +883,7 @@ impl Score {
     fn row(&mut self, name: &str) -> String {
         let (p, r, _) = f1(self.hit1, self.truth, self.found);
         format!(
-            "{:<20} {:>5.0}% {:>5.0}% {:>5.0}% {:>5.0}% {:>5.0}% {:>8.0}% {:>6.0}% {:>6.0}% {:>6.0}% {:>7.1} {:>7.1}",
+            "{:<20} {:>5.0}% {:>5.0}% {:>5.0}% {:>5.0}% {:>5.0}% {:>8.0}% {:>6.0}% {:>6.0}% {:>6.0}% {:>7.0}% {:>7.1} {:>7.1}",
             name,
             100.0 * self.f(self.hit0),
             100.0 * p,
@@ -851,6 +894,7 @@ impl Score {
             100.0 * self.agree_bars / self.bars.max(1.0),
             percent(self.on4, self.found),
             percent(self.on8, self.found),
+            percent(self.on_phase, self.found),
             median(&mut self.intro_err),
             median(&mut self.outro_err),
         )
@@ -858,7 +902,7 @@ impl Score {
 }
 
 const HEADER: &str =
-    "method               F1@0   P@1    R@1   F1@1   F1@4  sect.F1@1  labels   on4%   on8%  intro±  outro±";
+    "method               F1@0   P@1    R@1   F1@1   F1@4  sect.F1@1  labels   on4%   on8% onPhase%  intro±  outro±";
 
 /// Neighbours of the same family as one section.
 fn merged(b: &Bars) -> Bars {
@@ -879,13 +923,13 @@ fn main() {
                 eprintln!("{e}");
             }
             eprintln!(
-                "usage: phrase-bench LIBRARY.sqlite [--limit N] [--csv] [--tracks] [--both-grids]"
+                "usage: phrase-bench LIBRARY.sqlite [--limit N] [--csv] [--tracks] [--both-grids] [--phase N]"
             );
             eprintln!(
-                "       phrase-bench --dir DIR [--limit N] [--tracks] [--both-grids] [--sweep]"
+                "       phrase-bench --dir DIR [--limit N] [--tracks] [--both-grids] [--phase N] [--sweep]"
             );
             eprintln!(
-                "       phrase-bench --raveform RAVEFORM --dir DIR [--limit N] [--tracks] [--both-grids]"
+                "       phrase-bench --raveform RAVEFORM --dir DIR [--limit N] [--tracks] [--both-grids] [--phase N]"
             );
             std::process::exit(2);
         }
@@ -895,23 +939,38 @@ fn main() {
         (None, Some(d)) => from_dir(d, o.limit, o.both_grids),
         _ => from_library(&o),
     };
-    let methods = methods::all();
+    let methods = methods::all(o.phase);
     let feats: Vec<_> = cases
         .iter()
         .map(|c| phrases::bar_features(&c.track))
         .collect();
+    let grids: Vec<_> = feats
+        .iter()
+        .map(|f| {
+            f.as_ref().map(|f| {
+                phrases::phrase_grid(
+                    f,
+                    &Params {
+                        phase: o.phase,
+                        ..Params::default()
+                    },
+                )
+            })
+        })
+        .collect();
     let mut scores: Vec<Score> = methods.iter().map(|_| Score::default()).collect();
-    let mut grid_totals = vec![(0usize, 0usize, 0usize); methods.len()];
+    let mut grid_totals = vec![(0usize, 0usize, 0usize, 0usize); methods.len()];
     let mut counted = 0usize;
     let mut cross = (0usize, 0usize, 0usize, 0usize);
     if o.csv {
-        println!("track,method,truth_cuts,found_cuts,hit_0,hit_1bar,hit_4bar,label_agree,intro_err,outro_err,on_4bar,on_8bar");
+        println!("track,method,truth_cuts,found_cuts,hit_0,hit_1bar,hit_4bar,label_agree,intro_err,outro_err,on_4bar,on_8bar,on_phase");
     }
-    for (c, f) in cases.iter().zip(&feats) {
-        let Some(f) = f else {
+    for ((c, f), grid_phase) in cases.iter().zip(&feats).zip(&grids) {
+        let (Some(f), Some(grid_phase)) = (f, grid_phase) else {
             eprintln!("no bars for {}", c.name);
             continue;
         };
+        let grid_phase = *grid_phase;
         counted += 1;
         // The grid's bar 1 can sit before or after the track's first bar;
         // move the reference and the cuts to the bars the detector indexes.
@@ -919,9 +978,10 @@ fn main() {
         let truth = c.truth.as_ref().map(|b| to_track_bars(b, first));
         if o.tracks || c.truth.is_none() || o.both_grids {
             println!(
-                "\n{}  ({:.2} BPM, first beat {:.3} s, {} bars)",
+                "\n{}  ({:.2} BPM, {:.0} beats/bar, first beat {:.3} s, {} bars)",
                 c.name,
                 c.track.bpm,
+                c.track.beats_per_bar(),
                 c.track.first_beat,
                 f.levels.len()
             );
@@ -936,6 +996,11 @@ fn main() {
                     .map(|(b, v)| (b + 1, (v * 100.0).round() / 100.0))
                     .collect::<Vec<_>>()
             );
+            println!(
+                "  phrase period: {}",
+                period_line(&phrases::period_estimate(f))
+            );
+            println!("  phrase grid: {}-bar phase {}", grid_phase.0, grid_phase.1);
             if let Some(t) = &truth {
                 println!("  {:<18} {}", "reference", show(t));
             }
@@ -943,24 +1008,26 @@ fn main() {
         for (i, ((name, m), score)) in methods.iter().zip(scores.iter_mut()).enumerate() {
             let ours = to_bars(&c.track, first, &m(f));
             let counts = grid_counts(&ours);
+            let on_phase = on_phase_count(&ours, grid_phase);
             grid_totals[i].0 += counts.0;
             grid_totals[i].1 += counts.1;
             grid_totals[i].2 += counts.2;
+            grid_totals[i].3 += on_phase;
             if o.tracks || c.truth.is_none() {
                 println!(
                     "  {:<18} {}  | {}",
                     name,
                     show(&ours),
-                    grid_share_text(counts)
+                    grid_share_text(counts, on_phase)
                 );
             }
             if let Some(truth) = &truth {
                 if o.csv {
                     let mut one = Score::default();
-                    one.add(&c.track, first, truth, &ours);
+                    one.add(&c.track, first, truth, &ours, grid_phase);
                     let fmt = |v: &[f64]| v.first().map_or(String::new(), |v| format!("{v:.1}"));
                     println!(
-                        "\"{}\",{},{},{},{},{},{},{:.2},{},{},{:.2},{:.2}",
+                        "\"{}\",{},{},{},{},{},{},{:.2},{},{},{:.2},{:.2},{:.2}",
                         c.name.replace('"', "'"),
                         name,
                         one.truth,
@@ -972,14 +1039,15 @@ fn main() {
                         fmt(&one.intro_err),
                         fmt(&one.outro_err),
                         one.on4 as f64 / one.found.max(1) as f64,
-                        one.on8 as f64 / one.found.max(1) as f64
+                        one.on8 as f64 / one.found.max(1) as f64,
+                        one.on_phase as f64 / one.found.max(1) as f64
                     );
                 }
-                score.add(&c.track, first, truth, &ours);
+                score.add(&c.track, first, truth, &ours, grid_phase);
             }
         }
         if let Some((dsp, beat)) = &c.grids {
-            if let Some((matched, base, other)) = compare_grids(dsp, beat) {
+            if let Some((matched, base, other)) = compare_grids(dsp, beat, o.phase) {
                 cross.0 += matched;
                 cross.1 += base;
                 cross.2 += other;
@@ -1001,13 +1069,17 @@ fn main() {
     if scored == 0 {
         if counted > 0 {
             println!("\ngrid alignment, interior cuts:");
-            println!("{:<20} {:>18} {:>18}", "method", "on 4-bar", "on 8-bar");
-            for ((name, _), &(on4, on8, n)) in methods.iter().zip(&grid_totals) {
+            println!(
+                "{:<20} {:>18} {:>18} {:>18}",
+                "method", "on 4-bar", "on 8-bar", "on phase"
+            );
+            for ((name, _), &(on4, on8, n, on_phase)) in methods.iter().zip(&grid_totals) {
                 println!(
-                    "{:<20} {:>18} {:>18}",
+                    "{:<20} {:>18} {:>18} {:>18}",
                     name,
                     share_cell(on4, n),
-                    share_cell(on8, n)
+                    share_cell(on8, n),
+                    share_cell(on_phase, n)
                 );
             }
         }
@@ -1022,40 +1094,55 @@ fn main() {
         eprintln!("{}", s.row(name));
     }
     if o.sweep {
-        eprintln!("\nsweep of openDJ's fit (per_section, novelty_weight, not_eight, snap)");
+        eprintln!("\nsweep of openDJ's fit (per_section, novelty_weight, not_eight, snap, phase)");
         eprintln!("{HEADER}");
         let mut rows: Vec<(f64, String)> = Vec::new();
+        let phases: Vec<Option<usize>> = match o.phase {
+            Some(p) => vec![Some(p)],
+            None => std::iter::once(None).chain((0..32).map(Some)).collect(),
+        };
         for per in [0.6f32, 0.9, 1.2, 1.6, 2.2, 3.0] {
             for nw in [0.0f32, 2.0, 4.0, 8.0] {
                 for ne in [0.2f32, 0.4, 0.8] {
                     for snap in [true, false] {
-                        let p = Params {
-                            per_section: per,
-                            novelty_weight: nw,
-                            not_eight: ne,
-                            snap,
-                            ..Params::default()
-                        };
-                        let mut s = Score::default();
-                        for (c, f) in cases.iter().zip(&feats) {
-                            if let (Some(f), Some(truth)) = (f, &c.truth) {
-                                let first = first_bar(&c.track, f);
-                                s.add(
-                                    &c.track,
-                                    first,
-                                    &to_track_bars(truth, first),
-                                    &to_bars(&c.track, first, &phrases::detect_bars(f, &p)),
-                                );
+                        for &phase in &phases {
+                            let p = Params {
+                                per_section: per,
+                                novelty_weight: nw,
+                                not_eight: ne,
+                                snap,
+                                phase,
+                                ..Params::default()
+                            };
+                            let mut s = Score::default();
+                            for ((c, f), grid_phase) in cases.iter().zip(&feats).zip(&grids) {
+                                if let (Some(f), Some(truth), Some(grid_phase)) =
+                                    (f, &c.truth, grid_phase)
+                                {
+                                    let first = first_bar(&c.track, f);
+                                    let grid_phase = (
+                                        grid_phase.0,
+                                        phase.map_or(grid_phase.1, |p| p % grid_phase.0),
+                                    );
+                                    s.add(
+                                        &c.track,
+                                        first,
+                                        &to_track_bars(truth, first),
+                                        &to_bars(&c.track, first, &phrases::detect_bars(f, &p)),
+                                        grid_phase,
+                                    );
+                                }
                             }
+                            let key = s.f(s.hit1);
+                            rows.push((
+                                key,
+                                s.row(&format!(
+                                    "{per}/{nw}/{ne}/{}/{}",
+                                    if snap { "snap" } else { "-" },
+                                    phase.map_or_else(|| "est".to_string(), |p| format!("p{p}"))
+                                )),
+                            ));
                         }
-                        let key = s.f(s.hit1);
-                        rows.push((
-                            key,
-                            s.row(&format!(
-                                "{per}/{nw}/{ne}/{}",
-                                if snap { "snap" } else { "-" }
-                            )),
-                        ));
                     }
                 }
             }
@@ -1065,6 +1152,30 @@ fn main() {
             eprintln!("{r}");
         }
     }
+}
+
+/// The measured phrase period line: chosen period or explicit fallback,
+/// confidence, and top candidate periods, with no track names or IDs.
+fn period_line(e: &phrases::PeriodEstimate) -> String {
+    let chosen = e.period.map_or_else(
+        || "none (8/16 fallback)".to_string(),
+        |p| format!("{p} bars"),
+    );
+    let candidates: Vec<String> = e
+        .candidates
+        .iter()
+        .take(4)
+        .map(|c| format!("{} ({:.2})", c.period, c.score))
+        .collect();
+    format!(
+        "{chosen}; confidence {:.2}; candidates: {}",
+        e.confidence,
+        if candidates.is_empty() {
+            "none".to_string()
+        } else {
+            candidates.join(", ")
+        }
+    )
 }
 
 /// Phrases as "1 Intro, 17 Up, …" (bars from 1).
@@ -1092,6 +1203,33 @@ mod tests {
     }
 
     #[test]
+    fn period_line_shows_fallback_or_chosen_candidates() {
+        let chosen = phrases::PeriodEstimate {
+            period: Some(12),
+            confidence: 0.93,
+            candidates: vec![
+                phrases::PeriodCandidate {
+                    period: 12,
+                    score: 0.93,
+                },
+                phrases::PeriodCandidate {
+                    period: 4,
+                    score: 0.11,
+                },
+            ],
+        };
+        assert_eq!(
+            period_line(&chosen),
+            "12 bars; confidence 0.93; candidates: 12 (0.93), 4 (0.11)"
+        );
+        let none = phrases::PeriodEstimate::none();
+        assert_eq!(
+            period_line(&none),
+            "none (8/16 fallback); confidence 0.00; candidates: none"
+        );
+    }
+
+    #[test]
     fn grid_shares_count_interior_cuts_on_printed_bars() {
         // Track 1 from #1690: printed cuts 1, 25, 53, 69, 84 -> 3/4 and 1/4.
         let bars: Bars = vec![
@@ -1115,6 +1253,20 @@ mod tests {
         // Counted on the rounded printed bar, as `show` prints it.
         let bars: Bars = vec![(0.0, Family::Intro), (3.6, Family::Chorus)];
         assert_eq!(grid_counts(&bars), (1, 0, 1));
+    }
+
+    #[test]
+    fn phase_alignment_uses_the_detector_grid_and_phase() {
+        let bars: Bars = vec![
+            (0.0, Family::Intro),
+            (1.0, Family::Chorus),
+            (9.0, Family::Down),
+            (12.0, Family::Outro),
+        ];
+        assert_eq!(on_phase_count(&bars, (8, 1)), 2);
+        assert_eq!(on_phase_count(&bars, (8, 4)), 1);
+        assert_eq!(on_phase_count(&bars, (4, 1)), 2);
+        assert_eq!(on_phase_count(&bars, (4, 0)), 1);
     }
 
     #[test]

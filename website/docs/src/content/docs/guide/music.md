@@ -445,10 +445,14 @@ bars: intro, build (up), drop (peak), chorus (main groove), verse, break
 and outro. Each deck's overview shows them as a bar under the minute dots:
 deep blue for the intro and outro, violet for a build, rose for a drop,
 green for a chorus, gold for a verse and tangerine for a break. Phrases
-are 8 to 32 bars long, so a short fill never gets one of its own.
-openDJ listens for changes in the bass, the level and the chords, so a
-new part starts where the music changes even when it doesn't get louder,
-and it matches parts that come back: a second verse is a verse too. They are saved in your
+are 4 to 32 bars long, though 8 and 16 bars are preferred; a 4-bar middle
+phrase is kept only when the music changes strongly around it, so an
+ordinary short fill never gets one of its own. openDJ measures the track's
+phrase period where the music gives one (falling back to 8- and 16-bar
+phrases) and estimates the phrase phase from the music. It listens for
+changes in the bass, the level and the chords, so a new part starts where
+the music changes even when it doesn't get louder, and it matches parts
+that come back: a second verse is a verse too. They are saved in your
 library with the track, and move with the grid when you edit it.
 
 Rest the pointer on a deck's overview to see the phrase under it: its
