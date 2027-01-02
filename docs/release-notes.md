@@ -45,6 +45,7 @@ openDJ 0.9.9 is another test release on the way to 1.0. The app speaks Spanish a
 - **Odd meters**: openDJ measures a track's meter and counts bars in 3/4, 6/8 and others.
 - **Tighter grids**: beat phase is measured at 200 frames a second with a kick guard.
 - **Energy and Set Stage**: two new library columns, energy from 1 to 10 and the part of a set a track suits.
+- **Phrases**: sections are found from where the music really changes (harmony, level and kick), so phrase marks and Automix's mix points land on the section changes more often.
 
 **Stems**
 
