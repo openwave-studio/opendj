@@ -1784,6 +1784,11 @@ mod tests {
         use crate::loader::prepare;
 
         const SR: f64 = 48_000.0;
+        // The same track every round: analysed once, a copy for each.
+        let mut t = (*crate::synth::sample_library()[0]).clone();
+        t.title = "Test \"Tone\"".into();
+        t.artist = "Someone".into();
+        let prepared = prepare(&t).unwrap();
         for (format, bits) in [
             (RecordFormat::Wav, 24),
             (RecordFormat::Wav, 16),
@@ -1806,10 +1811,7 @@ mod tests {
                 format,
                 bits,
             });
-            let mut t = (*crate::synth::sample_library()[0]).clone();
-            t.title = "Test \"Tone\"".into();
-            t.artist = "Someone".into();
-            let track = Arc::new(prepare(&t).unwrap());
+            let track = Arc::new(prepared.clone());
 
             let file = rec.start().unwrap();
             assert_eq!(reg.get("[Recording]", "status").unwrap().get(), 2.0);

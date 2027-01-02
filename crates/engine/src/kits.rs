@@ -19,7 +19,7 @@
 //! sounds of their own after them, for a row to switch to.
 
 use std::f32::consts::TAU;
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 
 use mi_plaits_dsp::drums::{
     analog_bass_drum::AnalogBassDrum, analog_snare_drum::AnalogSnareDrum, hihat,
@@ -115,7 +115,24 @@ pub fn parse_steps(steps: &str) -> u32 {
         .fold(0, |bits, (i, _)| bits | 1 << i)
 }
 
-pub fn build(rate: f64) -> Vec<Kit> {
+/// The kits at `rate`. Synthesising them takes a moment, so the last set
+/// made is kept: an engine rebuilt at the same rate (a device change, or
+/// each test's own engine) shares it instead of making it again.
+/// Takes a lock and may synthesise: never call it from the audio callback.
+pub fn build(rate: f64) -> Arc<[Kit]> {
+    static LAST: Mutex<Option<(u64, Arc<[Kit]>)>> = Mutex::new(None);
+    let mut last = LAST.lock().unwrap_or_else(|e| e.into_inner());
+    match &*last {
+        Some((at, kits)) if *at == rate.to_bits() => kits.clone(),
+        _ => {
+            let kits: Arc<[Kit]> = synthesise(rate).into();
+            *last = Some((rate.to_bits(), kits.clone()));
+            kits
+        }
+    }
+}
+
+fn synthesise(rate: f64) -> Vec<Kit> {
     let sr = rate as f32;
     KITS.iter()
         .enumerate()
@@ -604,7 +621,7 @@ mod tests {
     fn every_kit_has_its_sounds_short_and_in_range() {
         let kits = build(48_000.0);
         assert_eq!(kits.len(), KITS.len());
-        for kit in &kits {
+        for kit in kits.iter() {
             assert!(kit.sounds.len() <= MAX_SOUNDS, "{}", kit.name);
             for (role, s) in ROLES.iter().zip(&kit.sounds) {
                 assert_eq!(*role, s.name, "{} plays the roles in order", kit.name);
@@ -627,7 +644,7 @@ mod tests {
 
     #[test]
     fn every_kick_rings_at_a_low_note() {
-        for kit in build(48_000.0) {
+        for kit in build(48_000.0).iter() {
             let hz = kit.sounds[0].pitch;
             assert!((30.0..120.0).contains(&hz), "{} kick at {hz} Hz", kit.name);
         }

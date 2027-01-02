@@ -353,7 +353,7 @@ mod tests {
             roll_rate2: reg.create(g, "roll_rate2", 0.0, 0.0, 8.0, Behavior::Free),
             pad_bank: reg.create(g, "pad_bank", 0.0, 0.0, 5.0, Behavior::Free),
         };
-        let kits: Arc<[Kit]> = crate::kits::build(SR).into();
+        let kits: Arc<[Kit]> = crate::kits::build(SR);
         (reg, c, Pads::new(SR, kits))
     }
 

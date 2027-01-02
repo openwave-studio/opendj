@@ -30,3 +30,23 @@ A deck set to timecode SHALL follow the speed, direction and position of the vin
 #### Scenario: Mixer preset
 - **WHEN** a DVS mixer from the list is connected and picked under Set up for
 - **THEN** each deck it has takes its timecode from that mixer's input pair for that deck, with vinyl control on
+
+#### Scenario: Scratching in relative mode
+- **WHEN** a record is scratched in relative mode and then played on
+- **THEN** the track is where it would be had the record only played, as the motion lost in the strokes is made up from the record's position
+
+#### Scenario: Needle skip in relative mode
+- **WHEN** the needle skips a groove in relative mode
+- **THEN** the track plays on from where it was
+
+#### Scenario: Timecode found by itself
+- **WHEN** vinyl control is switched on with a record turning
+- **THEN** the deck finds which timecode is on it and whether it turns at 33 or 45, and reads it through swapped or reversed cables
+
+#### Scenario: Wrong input level
+- **WHEN** a timecode input is so loud that it clips, or one of its sides is much quieter than the other
+- **THEN** the Vinyl tab says which, and what to check
+
+#### Scenario: Wireless signal lost
+- **WHEN** a deck set to a wireless source loses its signal mid-track
+- **THEN** the deck plays on at the speed it had and says the signal is lost

@@ -246,6 +246,7 @@ impl Deck {
     }
 
     pub(super) fn set_seconds(&mut self, seconds: f64) {
+        self.vinyl.deck_jumped();
         let Some(t) = &self.track else { return };
         let s = seconds.clamp(0.0, t.duration);
         self.pos = s * self.source_rate();

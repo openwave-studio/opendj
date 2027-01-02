@@ -11,6 +11,7 @@ Serato, Traktor, rekordbox and VirtualDJ all play digital files from timecode vi
 - Control a deck from Serato, Traktor, rekordbox, MixVibes or djay timecode vinyl or CDs through an audio interface's inputs.
 - Decode with a Rust port of the xwax timecoder (GPL-3.0-only crate `opendj-timecode`) inside the audio callback, and follow the record's position, not only its speed.
 - Mixxx `vinylcontrol_*` controls, so DVS mixer mappings work.
+- Relative mode heals the drift scratching leaves, the timecode, speed and cable faults are found without settings, and a wireless source that drops out leaves the deck playing.
 
 ## Capabilities
 
