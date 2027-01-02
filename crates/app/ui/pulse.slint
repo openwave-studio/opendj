@@ -1,0 +1,17 @@
+// Time for slow pulses and spinners, stepped 25 times a second, and the
+// blinks, which change only when they flip.
+//
+// A binding that reads `animation-tick()` makes Slint redraw the whole
+// window at every refresh of the display (120 times a second on a
+// ProMotion screen) while it shows. These are set from the app's UI tick
+// instead, so while a deck plays they change inside a paced frame and add
+// no frame of their own, and while none shows nothing redraws for them.
+// Another window with its own globals (the tablet app's) must set these
+// from its own tick to show a pulse; the tablet shows none yet.
+export global Pulse {
+    in property <duration> now;
+    // The Record dot: off 500 ms of every 1.4 s.
+    in property <bool> record-off;
+    // The ON AIR mast: off 400 ms of every second.
+    in property <bool> air-off;
+}

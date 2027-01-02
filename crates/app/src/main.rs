@@ -119,6 +119,7 @@ mod plugin_display;
 mod prefs;
 mod prep_click;
 mod presets;
+mod pulse;
 mod put_back;
 mod quality;
 mod quick_search;
@@ -2024,6 +2025,11 @@ fn run(graphics: Rc<graphics::Choice>) -> Result<(), Box<dyn std::error::Error>>
         let mut paging = paging::Paging::new(&registry);
         // When the last frame started drawing, for paced frames.
         let frame_started = std::cell::Cell::new(None::<Instant>);
+        // The one paced frame waiting to be drawn. Every frame drawn while a
+        // deck moves asks for the next, so without this a frame drawn in
+        // between (a hover, a meter, an animation) started a second chain
+        // of paced frames, and the window drew at every refresh again.
+        let paced = slint::Timer::default();
         app.window()
             .set_rendering_notifier(move |state, api| match (state, api) {
                 (
@@ -2144,10 +2150,12 @@ fn run(graphics: Rc<graphics::Choice>) -> Result<(), Box<dyn std::error::Error>>
                         .get()
                         .and_then(|last| frame_pace::next_frame_in(last, now, refresh, low));
                     match wait {
+                        // One is already on its way.
+                        Some(_) if paced.running() => {}
                         Some(wait) => {
                             let app_weak = app_weak.clone();
                             let ui_tick = ui_tick.clone();
-                            slint::Timer::single_shot(wait, move || {
+                            paced.start(slint::TimerMode::SingleShot, wait, move || {
                                 frame_pace::tick_from_frame(Instant::now());
                                 run_ui_tick(&ui_tick);
                                 if let Some(app) = app_weak.upgrade() {
@@ -2339,6 +2347,7 @@ fn run(graphics: Rc<graphics::Choice>) -> Result<(), Box<dyn std::error::Error>>
     let quitting_controllers = controllers.clone();
     {
         let app_weak = app.as_weak();
+        let started = Instant::now();
         let tick: Box<dyn FnMut()> = Box::new(move || {
             let Some(app) = app_weak.upgrade() else {
                 return;
@@ -2748,6 +2757,7 @@ fn run(graphics: Rc<graphics::Choice>) -> Result<(), Box<dyn std::error::Error>>
                 }
             }
             ui_load::lap("deck rows");
+            pulse::set(&app, started.elapsed());
             let clock = wall_clock::format(jiff::ZonedDateTime::now().time(), twenty_four_hour);
             if app.get_clock() != clock.as_str() {
                 app.set_clock(clock.into());
