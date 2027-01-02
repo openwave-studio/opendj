@@ -91,6 +91,10 @@ mod light_edit;
 mod links;
 mod list_picker;
 mod list_text;
+#[cfg(not(feature = "lite"))]
+mod live_http;
+#[cfg(not(feature = "lite"))]
+mod live_mcp;
 mod live_trace;
 mod lookup;
 mod lost_release;
@@ -1363,6 +1367,8 @@ fn run(graphics: Rc<graphics::Choice>) -> Result<(), Box<dyn std::error::Error>>
     // The phone remote: REMOTE in the top bar.
     let remote = Rc::new(RefCell::new(remote::Remote::new(&registry)));
     remote::Remote::install(&remote, &app);
+    #[cfg(not(feature = "lite"))]
+    let _live_mcp = live_mcp::install(&app, browser.clone(), engine.clone(), registry.clone());
 
     // Keyboard shortcuts, each an openDJscript line.
     {

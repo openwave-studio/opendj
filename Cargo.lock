@@ -8298,6 +8298,7 @@ dependencies = [
  "base64 0.22.1",
  "getrandom 0.4.4",
  "hound",
+ "httparse",
  "image",
  "jiff",
  "keyring",
