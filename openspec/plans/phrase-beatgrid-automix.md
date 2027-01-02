@@ -1,0 +1,171 @@
+# Plan: phrasing, beat detection and Automix
+
+Recorded 2026-12-17. Next steps after the open phrase / grid / Automix pull
+requests. This is a working plan, not an OpenSpec change: the remaining tasks
+are still owned by `add-phrase-analysis`, `add-phrase-aware-automix` and
+`improve-beatgrids`, or by the issues named below. Turn an item into its own
+change when its scope is settled.
+
+## Already in flight
+
+- **#1775** — grid meter and odd-meter bars (`BeatGrid::beats_per_bar`, meter
+  inference, cache compatibility).
+- **#1777** — phrase phase and measured period, cuts on boundary evidence
+  (Fixes #1695, #1696, #1750, #1751; Part of #1692). Stacked on #1775.
+- **#1778** — phrase-aware Automix: whole-phrase lengths, vocal-aware plans,
+  bar-aligned starts and incoming cues, meter-aware bars (Fixes #1697, #1698;
+  Part of #1692). Stacked on #1777 and #1775.
+- **#1722** — grid starts after a pickup; **#1773** — exact 200 fps beat-phase
+  frames and kick guard; **#1772** — keep a pending seek when beat sync snaps.
+- **#1781** — Phrase quantize size and armed PLAY (`add-phrase-aware-automix`
+  2.2; Part of #425): Phrase is `quantize_beats` 0 in the SYNC and pads
+  popovers; PLAY on a paused synced deck arms until the leader's next phrase
+  change (8-bar grid fallback), starts in phase, and cancels on PLAY/CUE,
+  sync/quantize changes, leader stop or any manual move. Adds `play_armed` for
+  the header chip, fast-blinking PLAY and phone remote; the loader detects
+  phrases on analysed tracks and grid edits. Ticked 2.1, 2.2, 3.2 and 1.5b;
+  docs `guide/decks.md` and `supported-controls.txt`.
+- **#1780** — waveform bar lines, numbering and bar spacing follow the grid
+  meter (`Fixes #1776`). Stacked on #1775 and #1701 (phrase-bench gallery).
+
+Phrase countdown already appears in the deck header through
+`crates/app/src/beat_counter.rs` and `crates/app/ui/deck_header.slint`; check
+`add-phrase-analysis` 1.5b and `add-phrase-aware-automix` 2.1 before treating
+the countdown as unbuilt. Both are now verified and ticked.
+
+## Open gaps
+
+1. **Edit phrase sections and set hot cues from sections (#1757).**
+   Right-click a section on the overview to move a start, split, remove, change
+   the label or reset to detected; save the edits as the DJ's own phrases so
+   overview, Automix and Smart Cues use them and re-analysis keeps them. Also
+   set one hot cue per section, replacing earlier section cues and moving other
+   cues on needed pads to memory cues. Library action for selected tracks.
+   Overlaps Smart Cues (#1387); touches app UI.
+
+2. **Measure before tuning more.**
+   - **#1752** (done) phrasing spot-check on the nine neutral recordings after
+     #1750–#1751; it closed the phrasing check tracked in #1725 (5/4 internal
+     beats and 7/8 downbeats confirmed; phrase cuts follow the sections).
+     Results are in the Done section.
+   - **#1719** local-only Raveform benchmark for phrase cuts, with no data or
+     audio committed.
+   - **#1175 / #1176** `beat-bench` for beat-grid before/after numbers, if
+     grid work continues. It is an existing old open PR, not a new crate.
+   Do not retune phrase weights without these baselines. A visual check is
+   useful; `phrase-bench`'s `render_waveforms` gallery already covers bar
+   meters, so extend it rather than adding a second viewer unless interactive
+   audio playback or a reference-grid overlay is needed.
+
+3. **Structure labels and song sections (#1495, plan PR #1496).**
+   The layer-5 direction: fifteen section kinds in song and energy families
+   plus Trim, vocal share picking the family, rename-by-right-click, imports
+   mapped to the closest kind. Larger detector change; only after the
+   measurement loop in item 2.
+
+## Checklist (recommended order)
+
+- [x] **#1776** — waveform draws bar lines and numbers from the grid meter;
+      smallest item, finishes the odd-meter pipeline, no new tuning data needed.
+      Acceptance: 4/4 pixel-identical, before/after renders on odd-meter tracks,
+      `frame_bench` shows no regression. Implemented in PR #1780 (stacked on
+      #1775 and #1701, awaiting merge).
+- [x] **#1752** — measure phrasing on real material once #1751 lands:
+      spot-check the nine neutral recordings; no audio, annotations, titles or
+      IDs committed. Results are in the Done section.
+- [ ] **#1719** — run the local-only Raveform benchmark; no audio,
+      annotations, titles or IDs committed.
+- [ ] **Beat-grid baseline (#1175 / #1176)** — finish or replace the open
+      beat-bench PR, or record why it is not needed before the next grid change.
+- [ ] **#1757** — edit phrase sections from the overview and set hot cues from
+      sections; user-visible correction path, feeds Automix and Smart Cues.
+- [x] **Phrase quantize / armed PLAY** (`add-phrase-aware-automix` 2.2) —
+      engine test, SYNC popover, deck header blinking state, user guide;
+      shipped as PR #1781 (Part of #425).
+- [ ] **#1495 structure labels** — decide on the fifteen-kind plan PR #1496
+      only after the measurement loop above.
+
+## Done
+
+- **Phrasing spot-check and aggregate (#1752).** Re-ran `phrase-bench`,
+  `odd_meter_check` and `render_waveforms` (the latter two from #1701/#1780)
+  on the nine private neutral recordings (four steady 5/4, three steady
+  seven-beat, two mixed-meter) on the #1777 detector. Phrase period stayed
+  `none (8/16 fallback)` on 9/9 before and after; interior cuts changed on
+  all nine (32 -> 44, all on bar lines):
+
+  | Group | Phrase period before -> after | Interior cuts before -> after | On 4-bar | On 8-bar |
+  |---|---|---|---|---|
+  | steady 5/4 | none x4 -> none x4 | 16 -> 21 | 10/16 (62%) -> 8/21 (38%) | 3/16 (19%) -> 2/21 (10%) |
+  | steady seven-beat | none x3 -> none x3 | 9 -> 14 | 0/9 -> 0/14 | 0/9 -> 0/14 |
+  | mixed-meter | none x2 -> none x2 | 7 -> 9 | 0/7 -> 2/9 (22%) | 0/7 -> 0/9 |
+  | all nine | none 9/9 -> none 9/9 | 32 -> 44 | 10/32 (31%) -> 10/44 (23%) | 3/32 (9%) -> 2/44 (5%) |
+
+  On the nine recordings the corrected grids measure: steady 5/4 all 5
+  beats/bar (on-grid median 76%, beat offset 15 ms, 100% downbeats on one
+  phase, unsure 1/4); steady seven-beat all 7 (91%, 12 ms, 100%, unsure
+  0/3); mixed-meter 7 and 12 (52%, 52 ms, 100%, unsure 1/2). Synthetic
+  fixtures still infer 5/4 and 7/8 as 5 and 7 beats per bar with 0 ms beat
+  offset, one downbeat phase, no duplicates, unsure false and an 8-bar
+  measured phrase period. The spot-check on the neutral worksheet confirmed
+  5/4 internal beat alignment and preserved 7/8 downbeats; phrase cuts follow
+  the actual sections, including the mixed-meter boundary one bar off the
+  4-bar phase. The lower on-4-bar share is expected: the old hard-locked 4-bar
+  phase put cuts on four-bar lines without matching the sections, while the
+  new cuts follow boundary evidence and stay on bar lines. Aggregate recorded
+  on #1692; the private spot-check page and gallery are transient, under
+  `/tmp/odd-meter-check`, and no audio, annotations, titles or IDs are
+  committed. Documents changed: this plan only (docs-only; no crate checks).
+
+- **Phrase quantize and armed PLAY (#1781, Part of #425).** Phrase is a new
+  quantize size (`quantize_beats` 0) in the SYNC and pads popovers; cues, loops
+  and jumps treat it as a bar. With quantize on and Phrase picked, PLAY on a
+  paused synced deck arms it until the leader's next phrase change (or the
+  leader grid's next 8-bar line when it has no phrases), then starts it in
+  phase. PLAY, CUE, leaving sync, changing quantize/size, stopping the leader,
+  seeking/hot cues/jog/scrub/reverse, or loading/analysing/grid-editing the
+  track cancels it. Adds `play_armed` for the deck header chip, fast-blinking
+  PLAY, PlayButton tooltip and phone remote armed state; controller LEDs keep
+  the paused blink.
+  Decisions: `quantize_beats` 0 means Phrase; the loader detects phrases on
+  analysed tracks and grid edits so the audio thread reads starts from the
+  loaded track; the armed start happens on the buffer where the leader reaches
+  the target beat, phase-locked by `land_in_phase` (same granularity as pending
+  quantized hot cues).
+  Documents changed: `website/docs/src/content/docs/guide/decks.md`,
+  `website/docs/supported-controls.txt`,
+  `openspec/changes/add-phrase-aware-automix/tasks.md` (2.1, 2.2, 3.2),
+  `openspec/changes/add-phrase-analysis/tasks.md` (1.5b).
+
+- **Waveform bars follow the grid meter (#1776, PR #1780).** `GridSection`
+  carries `beats_per_bar` and `Params` packs a per-section `grid_meter` uniform;
+  invalid or unknown meters become whole beats in 1..=16, else 4 (matching
+  `Track::beats_per_bar`). Shader bar lines, bar numbering and bar spacing use
+  the section's meter, leaving 4/4 arithmetic unchanged. Tests cover 7- and
+  5-beat bars and numbers, unknown/invalid fallback, non-zero first bar and a
+  meter change between sections; `render_waveforms` uses
+  `Track::beats_per_bar()` / `Track::first_bar_beat()` and shows beats/bar in
+  the gallery metadata. App wiring: `beat_counter.rs`, `deck_display.rs`,
+  `live_trace.rs`, `main.rs` and `browser/cues.rs`. Docs: `guide/music.md`,
+  `guide/decks.md`, `CONTRIBUTING.md`, `CLAUDE.md`. Waiting on #1775 and #1701
+  to merge.
+
+Housekeeping:
+
+- [x] Verify `add-phrase-analysis` 1.5b and `add-phrase-aware-automix` 2.1
+      countdown tasks against `beat_counter.rs` / `deck_header.slint`; tick or
+      close them.
+- [ ] When an item starts, move its steps into its owning change's `tasks.md`
+      (or a new change's) and tick them there in the same PR that ships them.
+
+## Working rules
+
+- One change per PR. Link its issue (`Fixes #N` / `Part of #N`) and set the
+  milestone from `openspec/roadmap.md`; technical wording only.
+- Tick shipped steps in the owning change's `tasks.md` in the same PR. Do not
+  write progress in `roadmap.md`.
+- Keep new work out of `crates/app` and `crates/ui` when possible: the Slint
+  UI crate needs about 16.5 GB to build. Use `cargo check -p <crate>` while
+  iterating and the `fast` profile for the app.
+- Never commit private audio, annotations, track titles or track IDs; Raveform
+  data and derived sidecars stay outside the repository.

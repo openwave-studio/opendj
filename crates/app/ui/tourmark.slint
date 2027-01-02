@@ -6,6 +6,7 @@
 // tour points at it and tells Tour where it is, so the tip can sit beside
 // it. Kept apart from tour.slint so the widgets can use it without the
 // settings rows it imports.
+import { Pulse } from "pulse.slint";
 import { Theme } from "theme.slint";
 
 export global Tour {
@@ -79,7 +80,7 @@ export component TourMark inherits Rectangle {
         border-width: 2px;
         border-color: Tour.done ? Theme.f-4cd07d : Theme.lilac;
         // A slow pulse, so the eye finds it.
-        opacity: 0.6 + 0.4 * sin(animation-tick() / 1ms * 0.25deg);
+        opacity: 0.6 + 0.4 * sin(Pulse.now / 1ms * 0.25deg);
         drop-shadow-blur: glow ? 10px : 0px;
         drop-shadow-color: Theme.lilac-text.with-alpha(0.6);
         init => { Tour.place(self.absolute-position.x, self.absolute-position.y, self.width, self.height); }

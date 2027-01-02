@@ -1,6 +1,7 @@
 // The main window's top and footer bar buttons: mic, map bar, record, on
 // air, layout chooser and pill, waveforms, FX, slots, pads, jogs, master
 // and clock pills.
+import { Pulse } from "pulse.slint";
 import { Theme } from "theme.slint";
 import { ListRow, TitledList } from "pills.slint";
 import { GridEditIcon, GridEditorUi, StemsUi } from "grid_editor.slint";
@@ -154,7 +155,7 @@ export component RecordButton inherits ViewSegment {
             border-radius: Theme.corner(4.5px);
             background: on ? Theme.danger : root.ink;
             // A slow blink while recording; dim while it can't record.
-            opacity: (on && mod(animation-tick() / 1ms, 1400) > 900) || (locked && !on) ? 0.35 : 1.0;
+            opacity: (on && Pulse.record-off) || (locked && !on) ? 0.35 : 1.0;
         }
     }
     if on: Text {
@@ -194,7 +195,7 @@ export component OnAirButton inherits Rectangle {
             width: 16px;
             height: 16px;
             y: (parent.height - self.height) / 2;
-            opacity: on && status != 2 && mod(animation-tick() / 1ms, 1000) > 600 ? 0.4 : 1.0;
+            opacity: on && status != 2 && Pulse.air-off ? 0.4 : 1.0;
             source: Icons.on-air;
             colorize: on ? light : Theme.text-dim;
         }

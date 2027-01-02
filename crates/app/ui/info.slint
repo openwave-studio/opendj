@@ -1,6 +1,7 @@
 // The side panel's Info tab: the track selected in the library (or on a
 // deck), its tags and the library's own fields, editable in place, with a
 // preview player for the headphones and a cover art search.
+import { Pulse } from "pulse.slint";
 import { Theme, EdgeLine, CloseIcon } from "theme.slint";
 import { FieldInput } from "line_edit.slint";
 import { TipWatch } from "controls.slint";
@@ -904,7 +905,7 @@ component Spinner inherits Rectangle {
         stroke-line-cap: round;
         fill: transparent;
         commands: "M 8 2 A 6 6 0 1 1 2 8";
-        transform-rotation: mod(animation-tick() / 1ms, 900) / 900 * 360deg;
+        transform-rotation: mod(Pulse.now / 1ms, 900) / 900 * 360deg;
     }
 }
 
