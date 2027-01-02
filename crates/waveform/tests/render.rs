@@ -349,6 +349,7 @@ fn draws_every_tempo_section_in_a_wide_view() {
             *g = Some(opendj_waveform::GridSection {
                 seconds: 8.0 * k as f64,
                 bpm: if k < 4 { 120.0 } else { late },
+                beats_per_bar: 4.0,
                 beat: 16.0 * k as f64,
             });
         }
@@ -2786,4 +2787,3 @@ fn draws_meter_change_between_grid_sections() {
         );
     }
 }
-
