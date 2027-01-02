@@ -33,6 +33,7 @@ pub mod genres;
 pub mod health;
 mod moves;
 pub mod pair_mixes;
+mod pins;
 pub mod playlist_files;
 pub mod portable;
 pub mod query;
@@ -66,7 +67,7 @@ pub const ID_BASE: usize = 1_000_000;
 /// 15 added `tracks.energy`, `lufs` and `loudness_range`.
 /// 12 takes off the wanted list the streamed tracks imports used to put
 /// there: only the DJ puts tracks on it now.
-const VERSION: i32 = 15;
+const VERSION: i32 = 16;
 
 /// The `source` of grids, keys and markers found by this app's analysis.
 const ANALYSIS: &str = "analysis";
@@ -138,6 +139,11 @@ CREATE TABLE IF NOT EXISTS playlists (
     kind INTEGER NOT NULL DEFAULT 0,
     position INTEGER NOT NULL DEFAULT 0,
     created INTEGER NOT NULL DEFAULT 0
+);
+-- The lists and folders kept under the tree's Pinned heading, in order.
+CREATE TABLE IF NOT EXISTS pinned_lists (
+    playlist_id INTEGER PRIMARY KEY REFERENCES playlists(id) ON DELETE CASCADE,
+    position INTEGER NOT NULL
 );
 CREATE TABLE IF NOT EXISTS playlist_tracks (
     playlist_id INTEGER NOT NULL REFERENCES playlists(id) ON DELETE CASCADE,
@@ -2901,6 +2907,21 @@ fn set_details(tx: &Connection, id: i64, info: &LibraryInfo, overwrite: bool) ->
 /// in place of those brought in last time. History sessions go to the
 /// history tab, as the DJ's own do.
 fn import_lists(
+    tx: &rusqlite::Transaction,
+    source: &str,
+    title: &str,
+    lists: &[ImportedList],
+    want_streamed: bool,
+    report: &mut SyncReport,
+) -> Result<(), Error> {
+    // The import's lists are made again under new ids: its pinned lists
+    // stay pinned, found again by where they sit in the import.
+    let pinned = pins::of_source(tx, source)?;
+    remake_lists(tx, source, title, lists, want_streamed, report)?;
+    pins::restore(tx, source, &pinned)
+}
+
+fn remake_lists(
     tx: &rusqlite::Transaction,
     source: &str,
     title: &str,

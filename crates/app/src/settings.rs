@@ -469,6 +469,15 @@ pub fn set_open_folders(keys: &[String]) {
     save(|v| v["open_folders"] = json!(keys));
 }
 
+/// Whether the Pinned heading is folded; it starts open.
+pub fn pinned_closed() -> bool {
+    load()["pinned_closed"].as_bool().unwrap_or(false)
+}
+
+pub fn set_pinned_closed(closed: bool) {
+    save(|v| v["pinned_closed"] = json!(closed));
+}
+
 /// The DJ's Discogs personal access token, which lets the cover search
 /// look on Discogs; empty for none.
 pub fn discogs_token() -> String {

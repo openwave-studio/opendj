@@ -780,8 +780,8 @@ library.
   import keeps bringing in tracks, cues and grids but no more lists.
   Turning the import off and on again brings its lists back.
 
-Everything starts closed, and the tree remembers which folders you left
-open. Drag tracks onto a crate or playlist to add them. Or right-click tracks and point at **Add to playlist**: a
+Everything but Pinned starts closed, and the tree remembers which folders
+you left open. Drag tracks onto a crate or playlist to add them. Or right-click tracks and point at **Add to playlist**: a
 panel opens beside the menu with the lists you added to most recently at
 the top. Type to find one, or pick **New crate** to make one with the
 tracks in it. **Show in playlist** lists the crates and playlists a track
@@ -809,6 +809,24 @@ A track can be in as many crates as you like, and the **Crates** column
 (right-click a heading) shows which ones it is in. Search with
 `crate:yoga` for tracks in a crate with "yoga" in its name, `crate:=yoga`
 for that crate only, and `crate:""` for tracks in no crate yet.
+
+### Pinned
+
+To keep the lists you reach for most one click away, right-click a crate,
+a playlist, a smart playlist or a folder and choose **Pin**, or drag it
+onto the **Pinned** heading. It then also shows under **Pinned**, between
+All Tracks and Crates, and stays where it lives in the tree. The heading
+is there while something is pinned.
+
+A pinned row is the list itself: select it, drop tracks on it or rename
+it there, and it is the same as doing so in the tree. A pinned folder
+opens in place, with its lists inside. Drag a pinned row above or below
+another to put your pins in order; a list dropped on a pinned row is
+pinned beside it, never moved into it. **Unpin** on the menu takes a list
+out of Pinned, and **Show in Tree** takes you to where it lives. Imported
+lists pin from their menu, and stay pinned when their app is imported
+again. Click the **Pinned** heading itself to see the tracks of every
+pinned list together.
 
 ### The side panel
 

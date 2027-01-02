@@ -99,10 +99,7 @@ impl Browser {
                         let current = rows.iter().position(|&(_, &n)| n == self.current_node);
                         tree_navigation::step_row(current, rows.len(), delta).map(|i| rows[i].0)
                     } else {
-                        let current = self
-                            .visible_nodes
-                            .iter()
-                            .position(|&n| n == self.current_node);
+                        let current = self.current_row();
                         tree_navigation::step_row(current, self.visible_nodes.len(), delta)
                     };
                     if let Some(row) = row {

@@ -53,6 +53,10 @@ impl Browser {
             for n in nodes.iter_mut().filter(|n| !n.history) {
                 n.expanded = open.contains(&Self::node_key(n));
             }
+            // Pinned starts open: it is there to be one click away.
+            if let Some(n) = nodes.iter_mut().find(|n| pins::is_heading(n)) {
+                n.expanded = !crate::settings::pinned_closed();
+            }
         }
         nodes
     }
@@ -178,6 +182,15 @@ impl Browser {
                 n
             }));
         }
+        // Pinned, while one of the lists pinned is still there: its rows
+        // are these same nodes shown again (see `pins`), so the heading
+        // is all it adds. The line under All Tracks moves up to it.
+        if !pins::rows(&sections, &self.pins).is_empty() {
+            sections[0].separator = false;
+            let mut pinned = Node::new(pins::PINNED, 0, KIND_SECTION, Contents::Folder);
+            pinned.separator = true;
+            tree.push(pinned);
+        }
         tree.extend(sections);
         tree.extend(self.history_nodes(&playlists, &sessions));
         tree
@@ -302,6 +315,7 @@ impl Browser {
         }
         let selected = select.or_else(|| self.nodes.get(self.current_node)?.playlist);
         let name = self.nodes.get(self.current_node).map(|n| n.name.clone());
+        self.load_pins();
         self.nodes = self.collection_tree();
         self.current_node = selected
             .and_then(|id| self.nodes.iter().position(|n| n.playlist == Some(id)))
@@ -311,12 +325,21 @@ impl Browser {
                     .position(|n| Some(&n.name) == name.as_ref() && n.history == self.history_tab)
             })
             .unwrap_or_else(|| self.first_node(self.history_tab));
-        // Open the folders above the selection.
-        let mut depth = self.nodes.get(self.current_node).map_or(0, |n| n.depth);
-        for i in (0..self.current_node).rev() {
-            if self.nodes[i].depth < depth {
-                self.nodes[i].expanded = true;
-                depth = self.nodes[i].depth;
+        // A list picked under Pinned stays picked there while it is shown
+        // there.
+        self.via_pin = self.via_pin
+            && pins::rows(&self.nodes, &self.pins)
+                .iter()
+                .any(|&(i, _)| i == self.current_node);
+        // Open the folders above the selection, unless it shows under
+        // Pinned, which needs none of them open.
+        if !self.via_pin {
+            let mut depth = self.nodes.get(self.current_node).map_or(0, |n| n.depth);
+            for i in (0..self.current_node).rev() {
+                if self.nodes[i].depth < depth {
+                    self.nodes[i].expanded = true;
+                    depth = self.nodes[i].depth;
+                }
             }
         }
         self.sync_rules();
@@ -329,6 +352,7 @@ impl Browser {
             return;
         };
         self.park_view();
+        self.via_pin = self.pin_rows.contains(&row);
         // Health headings open their first check on click. Directional
         // navigation skips the headings so that moving up never gets stuck.
         let n = if self.nodes[n].kind == KIND_HEALTH_SECTION {
@@ -366,6 +390,18 @@ impl Browser {
         let Some(&n) = self.visible_nodes.get(row) else {
             return;
         };
+        // Pinned folds without a node under it: its rows are other nodes'.
+        if pins::is_heading(&self.nodes[n]) {
+            let open = !self.nodes[n].expanded;
+            self.nodes[n].expanded = open;
+            crate::settings::set_pinned_closed(!open);
+            if !open && self.via_pin {
+                self.select_folder_row(row, false);
+                return;
+            }
+            self.refresh_tree();
+            return;
+        }
         if !self.nodes[n].lazy && !self.has_children(n) {
             return;
         }
@@ -397,15 +433,10 @@ impl Browser {
         let Some(direction) = Direction::from_code(code) else {
             return;
         };
-        let rows: Vec<Row> = self
-            .visible_nodes
-            .iter()
-            .map(|&i| self.navigation_row(i))
+        let rows: Vec<Row> = (0..self.visible_nodes.len())
+            .map(|row| self.shown_row(row))
             .collect();
-        let current = self
-            .visible_nodes
-            .iter()
-            .position(|&n| n == self.current_node);
+        let current = self.current_row();
         if let Some(app) = self.app.upgrade() {
             app.set_folders_focused(true);
         }
@@ -446,12 +477,32 @@ impl Browser {
         }
     }
 
+    /// Tree row `row` as the arrow keys move over it: its node, at the
+    /// depth it is drawn at.
+    pub(super) fn shown_row(&self, row: usize) -> Row {
+        let i = self.visible_nodes[row];
+        Row {
+            depth: self
+                .row_depths
+                .get(row)
+                .copied()
+                .unwrap_or(self.nodes[i].depth),
+            ..self.navigation_row(i)
+        }
+    }
+
     pub(super) fn navigation_row(&self, i: usize) -> Row {
         let n = &self.nodes[i];
         Row {
             depth: n.depth,
             children: if n.lazy {
                 1
+            } else if pins::is_heading(n) {
+                if n.expanded {
+                    2
+                } else {
+                    1
+                }
             } else if !self.has_children(i) {
                 0
             } else if n.expanded {
@@ -464,6 +515,8 @@ impl Browser {
 
     pub(super) fn refresh_tree(&mut self) {
         self.visible_nodes.clear();
+        self.row_depths.clear();
+        self.pin_rows = 0..0;
         let mut hidden_below: Option<i32> = None;
         for (i, n) in self.nodes.iter().enumerate() {
             if n.history != self.history_tab {
@@ -476,8 +529,18 @@ impl Browser {
                 hidden_below = None;
             }
             self.visible_nodes.push(i);
+            self.row_depths.push(n.depth);
             if !n.expanded && self.has_children(i) {
                 hidden_below = Some(n.depth);
+            }
+            // Under Pinned, the pinned lists: their own nodes, shown again.
+            if pins::is_heading(n) && n.expanded {
+                let start = self.visible_nodes.len();
+                for (node, depth) in pins::rows(&self.nodes, &self.pins) {
+                    self.visible_nodes.push(node);
+                    self.row_depths.push(depth);
+                }
+                self.pin_rows = start..self.visible_nodes.len();
             }
         }
         let mut top = 0.0;
@@ -487,6 +550,7 @@ impl Browser {
         } else {
             0
         };
+        let can_pin = self.saved() && self.tree == COLLECTION && !self.health_view;
         // Every check's count at once, while the checks are shown.
         let is_check = |&i: &usize| matches!(self.nodes[i].contents, Contents::Health(Some(_)));
         let found = if self.visible_nodes.iter().any(is_check) {
@@ -497,14 +561,26 @@ impl Browser {
         let folders: Vec<Folder> = self
             .visible_nodes
             .iter()
-            .map(|&i| {
+            .enumerate()
+            .map(|(row, &i)| {
                 let n = &self.nodes[i];
                 let row_top = top;
                 top += if n.separator { 45.0 } else { 34.0 };
                 Folder {
                     name: n.shown_name().into(),
-                    depth: n.depth,
+                    depth: self.row_depths[row],
                     children: self.navigation_row(i).children,
+                    pin: match n.playlist {
+                        Some(id) if can_pin && pins::pinnable(n) => {
+                            if self.pins.contains(&id) {
+                                2
+                            } else {
+                                1
+                            }
+                        }
+                        _ => 0,
+                    },
+                    pinned_row: self.pin_rows.contains(&row) || pins::is_heading(n),
                     top: row_top,
                     kind: n.kind,
                     editable: n.playlist.is_some() && !n.history && !n.locked,
@@ -610,12 +686,7 @@ impl Browser {
             self.refresh_stage_ui(&edit);
             self.refresh_health_ui();
             app.set_folders(ModelRc::new(VecModel::from(folders)));
-            let current = self
-                .visible_nodes
-                .iter()
-                .position(|&n| n == self.current_node)
-                .map(|p| p as i32)
-                .unwrap_or(-1);
+            let current = self.current_row().map(|p| p as i32).unwrap_or(-1);
             app.set_current_folder(current);
             // File › Export works on the list picked here, as its menu does.
             let node = self.nodes.get(self.current_node).filter(|_| current >= 0);

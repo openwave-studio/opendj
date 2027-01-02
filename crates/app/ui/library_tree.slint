@@ -304,6 +304,8 @@ export component FolderTree inherits Rectangle {
     property <bool> menu-locked;
     property <bool> menu-adoptable;
     property <bool> menu-bundle;
+    property <int> menu-pin;
+    property <bool> menu-pinned-row;
     property <int> menu-color;
     property <int> menu-icon;
     property <length> menu-y;
@@ -479,6 +481,20 @@ export component FolderTree inherits Rectangle {
                 }
             }
             if source == 0 && menu-locked: MenuSeparator {}
+            if source == 0 && tab == 0 && menu-pin > 0: MenuLine {
+                text: menu-pin == 2 ? @tr("Unpin") : @tr("Pin");
+                clicked => {
+                    LibraryEdit.toggle-pin(menu-index);
+                    folder-menu.close();
+                }
+            }
+            if source == 0 && tab == 0 && menu-pinned-row && menu-kind != 18: MenuLine {
+                text: @tr("Show in Tree");
+                clicked => {
+                    LibraryEdit.show-in-tree(menu-index);
+                    folder-menu.close();
+                }
+            }
             if source == 0 && tab == 0 && menu-kind == 2: MenuLine {
                 text: @tr("Show in Lists Tab");
                 clicked => {
@@ -984,7 +1000,7 @@ export component FolderTree inherits Rectangle {
                     // The DJ's own lists and folders drag onto a folder, or a
                     // heading, to move there.
                     DragArea {
-                        enabled: f.editable && tab == 0 && source == 0;
+                        enabled: (f.editable || (f.pinned-row && f.pin == 2 && f.depth == 1)) && tab == 0 && source == 0;
                         data: LibraryEdit.list-payload(i);
                         allow-copy: true;
                         ta := TouchArea {
@@ -1002,7 +1018,7 @@ export component FolderTree inherits Rectangle {
                                     shift-click = e.modifiers.shift;
                                     cmd-click = e.modifiers.control;
                                 }
-                                if (((f.editable || f.analysable || f.adoptable || f.bundle || source == 1 || StoreUi.stream(source)) && tab == 0) || (tab == 1 && f.kind == 5)) && e.button == PointerEventButton.right && e.kind == PointerEventKind.down {
+                                if (((f.editable || f.analysable || f.adoptable || f.bundle || f.pin > 0 || source == 1 || StoreUi.stream(source)) && tab == 0) || (tab == 1 && f.kind == 5)) && e.button == PointerEventButton.right && e.kind == PointerEventKind.down {
                                     menu-index = i;
                                     menu-name = f.name;
                                     menu-kind = f.kind;
@@ -1010,6 +1026,8 @@ export component FolderTree inherits Rectangle {
                                     menu-locked = f.locked;
                                     menu-adoptable = f.adoptable;
                                     menu-bundle = f.bundle;
+                                    menu-pin = f.pin;
+                                    menu-pinned-row = f.pinned-row;
                                     menu-color = f.color;
                                     menu-icon = f.icon;
                                     menu-analysable = f.analysable && (source == 0 || source == 9 || source == 10);
@@ -1028,7 +1046,8 @@ export component FolderTree inherits Rectangle {
                             drag-moved(i, f.children == 1, row.y + cell.y + e.position.y + tree-list.content-y, tree-list.visible-height);
                             if LibraryEdit.is-list-drag(e.data) {
                                 cell.zone = f.kind == 18 ? 1
-                                    : f.kind == 1 ? (e.position.y < 10px ? 0 : e.position.y > 24px ? 2 : 1)
+                                    // A pinned list takes no list into it: a drop there puts the pins in order.
+                                    : f.kind == 1 && !(f.pinned-row && f.depth == 1) ? (e.position.y < 10px ? 0 : e.position.y > 24px ? 2 : 1)
                                     : (e.position.y < 17px ? 0 : 2);
                                 return LibraryEdit.accepts-list-move(i, e.data, cell.zone) ? DragAction.copy : DragAction.none;
                             }
@@ -1067,7 +1086,7 @@ export component FolderTree inherits Rectangle {
                     }
                     // The insertion line, at the level the list lands in.
                     if list-over && zone != 1: Rectangle {
-                        x: 4px + f.depth * 16px + (zone == 2 && f.kind == 1 && f.children == 2 ? 16px : 0px);
+                        x: 4px + f.depth * 16px + (zone == 2 && f.kind == 1 && f.children == 2 && !(f.pinned-row && f.depth == 1) ? 16px : 0px);
                         y: zone == 0 ? -1px : parent.height - 1px;
                         width: parent.width - self.x - 4px;
                         height: 2px;
@@ -1161,7 +1180,7 @@ export component FolderTree inherits Rectangle {
                         }
                         if f.locked && i != naming-row: Rectangle { width: 4px; }
                         // New crate, or a new folder in Playlists.
-                        if f.kind == 18 && tab == 0 && !f.locked: Rectangle {
+                        if f.kind == 18 && tab == 0 && !f.locked && !f.pinned-row: Rectangle {
                             width: 26px;
                             Text { text: "+"; color: pta.has-hover ? Theme.lilac-text : (i == current ? Theme.on-row-selection : Theme.text); font-size: 20px; vertical-alignment: center; }
                             pta := TouchArea {

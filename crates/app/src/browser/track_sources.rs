@@ -224,6 +224,21 @@ impl Browser {
         let node = &self.nodes[i];
         let mut ids = Vec::new();
         let mut seen = HashSet::new();
+        // The Pinned heading: every pinned list's tracks.
+        if pins::is_heading(node) {
+            for &id in &self.pins {
+                let pinned = self
+                    .nodes
+                    .iter()
+                    .position(|n| n.playlist == Some(id) && pins::pinnable(n));
+                for t in pinned.map(|j| self.node_tracks(j)).unwrap_or_default() {
+                    if seen.insert(t) {
+                        ids.push(t);
+                    }
+                }
+            }
+            return ids;
+        }
         for j in i + 1..self.nodes.len() {
             let n = &self.nodes[j];
             if n.depth <= node.depth || n.history != node.history {

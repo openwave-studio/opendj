@@ -18,10 +18,7 @@ impl Browser {
                 self.filter.clear_all();
                 self.refresh_filter_ui();
                 self.reload_tree(Some(id));
-                self.visible_nodes
-                    .iter()
-                    .position(|&n| n == self.current_node)
-                    .map_or(-1, |p| p as i32)
+                self.current_row().map_or(-1, |p| p as i32)
             }
             Err(e) => {
                 eprintln!("can't save the smart list: {e}");
@@ -111,10 +108,7 @@ impl Browser {
         match made {
             Ok(copy) => {
                 self.reload_tree(Some(copy));
-                self.visible_nodes
-                    .iter()
-                    .position(|&n| n == self.current_node)
-                    .map_or(-1, |p| p as i32)
+                self.current_row().map_or(-1, |p| p as i32)
             }
             Err(e) => {
                 eprintln!("can't copy the smart list: {e}");
