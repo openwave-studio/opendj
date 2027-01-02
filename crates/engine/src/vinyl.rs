@@ -12,9 +12,12 @@
 //!   the record's position while it plays, with a jump for a needle drop.
 //!   A loop, or a jump made on the deck (a hot cue, a seek) while it plays,
 //!   switches to relative, as the record can't follow them.
-//! - **Relative:** the deck follows the record's speed only. A needle drop
-//!   goes to the cue point or the nearest hot cue, with
-//!   `vinylcontrol_cueing` 1 or 2, else nowhere.
+//! - **Relative:** the deck follows the record's speed, from wherever it
+//!   is in the track. A needle drop goes to the cue point or the nearest
+//!   hot cue, with `vinylcontrol_cueing` 1 or 2, else nowhere. The speed
+//!   read through a scratch loses a little of the record's motion each
+//!   stroke, so the record's position is used to make that up
+//!   ([`Sticker`]): a sound stays under the sticker that marks it.
 //! - **Constant:** the deck keeps the speed the record had, with `play`
 //!   starting and stopping it. Absolute mode turns to constant near the end
 //!   of the record, so the needle can go back to the start, and relative
@@ -81,6 +84,35 @@ const JUMP_SECONDS: f64 = 0.5;
 const PULL_SECONDS: f64 = 0.25;
 /// The most the pull adds to or takes from the speed.
 const MAX_PULL: f64 = 0.1;
+/// Relative mode: the most of the record's own speed that making up lost
+/// motion adds or takes. While the record plays that is 1 %, a sixth of a
+/// semitone, reached only from 20 ms off ([`HEAL_SECONDS`]), so a tune is
+/// not heard to change pitch. Under a hand no pitch is steady, and a
+/// stroke's loss is made up within the next one; above [`HEAL_FASTEST`]
+/// times normal speed (a spin) the position read trails the record, and
+/// nothing is made up.
+const HEAL: f64 = 0.01;
+const HEAL_SECONDS: f64 = 2.0;
+const HEAL_SCRATCHING: f64 = 0.1;
+const HEAL_FASTEST: f64 = 2.5;
+/// A hand is on the record while its speed is further from normal than a
+/// pitch fader takes it, or changes by more than this a second, and for
+/// [`HAND_SECONDS`] after.
+const HAND_SPEEDS: std::ops::Range<f64> = 0.5..1.5;
+const HAND_CHANGE: f64 = 2.0;
+const HAND_SECONDS: f64 = 0.3;
+/// After that silence, a position this far from where the deck expects it,
+/// in seconds, is a needle put down elsewhere. A held record comes back
+/// within what picking its speed up again loses: up to 110 ms in the
+/// scratch tests.
+const LIFT_MOVED: f64 = 0.2;
+/// Seconds without a signal after which the needle may have been lifted
+/// rather than the record held still.
+const LIFT_SECONDS: f64 = 0.3;
+/// How close to a whole number of turns a jump of the needle is to count
+/// as a skip, in seconds, and the most turns a skip jumps.
+const SKIP_SECONDS: f64 = 0.05;
+const SKIP_TURNS: f64 = 2.0;
 /// Speeds at which the record counts as turning, and as stopped again:
 /// `play` follows the record.
 const MOVING: f64 = 0.05;
@@ -259,6 +291,102 @@ pub(crate) enum Follow {
     Cue { record: f64, speed: f64, cueing: u8 },
 }
 
+/// Relative mode's hold on where the track is against the record, so that
+/// a sound stays under its sticker.
+///
+/// While the record's position reads, the deck should stay as far from it
+/// as when the needle came down. What it is off by since is motion the
+/// speed reading lost (a stroke's turnaround, a drag too slow to hear),
+/// and is made up. A needle that lands somewhere else starts over from
+/// there, and one that skips whole turns moves nothing: the track plays
+/// on from where the hand put it.
+#[derive(Clone, Copy, Debug, Default)]
+struct Sticker {
+    /// The record's position less the deck's, in seconds, as it should
+    /// stay; none until a position reads.
+    offset: Option<f64>,
+    /// What the deck was behind by when the position last read.
+    behind: f64,
+    /// The record's speed last buffer, and the seconds a hand still counts
+    /// as on it.
+    pitch: f64,
+    hand: f64,
+    /// Seconds without a signal since then.
+    quiet: f64,
+    /// The next position read counts as a needle drop: vinyl control was
+    /// off or in constant mode.
+    fresh: bool,
+}
+
+/// What [`Sticker::read`] found.
+struct Read {
+    /// Seconds the deck is behind where it should be (negative: ahead).
+    behind: f64,
+    /// The needle came down somewhere else.
+    landed: bool,
+}
+
+impl Sticker {
+    /// Starts over at the next position read, as a needle drop if `fresh`.
+    fn forget(&mut self, fresh: bool) {
+        self.offset = None;
+        self.fresh = fresh;
+    }
+
+    /// Takes the record at `at` seconds with the deck at `deck`, a `turn`
+    /// of the record being that many seconds.
+    fn read(&mut self, at: f64, deck: f64, turn: f64) -> Read {
+        let offset = at - deck;
+        let lifted = self.quiet >= LIFT_SECONDS;
+        self.quiet = 0.0;
+        let Some(kept) = self.offset else {
+            self.offset = Some(offset);
+            self.behind = 0.0;
+            return Read {
+                behind: 0.0,
+                landed: std::mem::take(&mut self.fresh),
+            };
+        };
+        let behind = offset - kept;
+        // What came at once, since the position last read. The deck goes
+        // at the speed read in between, so this is what that speed missed.
+        let step = behind - self.behind;
+        // Silence, then the record somewhere else: the needle was lifted.
+        // A record held still is as silent, and comes back where it was.
+        // Without the silence, too far at once to be lost motion: the
+        // needle slid, or was put elsewhere quickly.
+        let landed = step.abs() > if lifted { LIFT_MOVED } else { JUMP_SECONDS };
+        // A skip: whole turns and nothing else, with the needle down.
+        let turns = (step / turn).round();
+        if !lifted && turns != 0.0 && turns.abs() <= SKIP_TURNS {
+            let rest = step - turns * turn;
+            if rest.abs() < SKIP_SECONDS {
+                self.offset = Some(kept + turns * turn);
+                self.behind = behind - turns * turn;
+                return Read {
+                    behind: self.behind,
+                    landed: false,
+                };
+            }
+        }
+        // Landed elsewhere, or so far off by now that making it up would
+        // take the track off its speed for too long: hold from here.
+        if landed || behind.abs() > JUMP_SECONDS {
+            self.offset = Some(offset);
+            self.behind = 0.0;
+            return Read {
+                behind: 0.0,
+                landed,
+            };
+        }
+        self.behind = behind;
+        Read {
+            behind,
+            landed: false,
+        }
+    }
+}
+
 /// One deck's timecode: its controls, decoder and input.
 pub(crate) struct Vinyl {
     scope: &'static VinylScope,
@@ -274,9 +402,9 @@ pub(crate) struct Vinyl {
     /// Passthrough's queue and this buffer's audio from the input.
     queue: Queue,
     pass: Vec<[f32; 2]>,
-    /// Where the record was last buffer and the speed it went at, to see
-    /// the needle jump.
-    last: Option<(f64, f64)>,
+    /// Seconds of record in one turn.
+    turn: f64,
+    sticker: Sticker,
     /// The mode last buffer, to see it change.
     last_mode: u8,
     /// Constant mode: the speed the deck keeps.
@@ -304,7 +432,11 @@ impl Vinyl {
             lead_in: 0.0,
             queue: Queue::default(),
             pass: vec![[0.0; 2]; max_frames],
-            last: None,
+            turn: 1.8,
+            sticker: Sticker {
+                fresh: true,
+                ..Sticker::default()
+            },
             last_mode: MODE_ABSOLUTE,
             constant: 0.0,
             at_end: false,
@@ -327,7 +459,8 @@ impl Vinyl {
         decoder: Option<Box<Decoder>>,
         lead_in: f64,
     ) -> Option<Box<Decoder>> {
-        self.last = None;
+        self.sticker.forget(true);
+        self.turn = decoder.as_ref().map_or(1.8, |d| d.turn_seconds());
         self.lead_in = lead_in.max(0.0);
         std::mem::replace(&mut self.decoder, decoder)
     }
@@ -406,11 +539,20 @@ impl Vinyl {
 
     /// The deck did something the record can't follow (a jump on the
     /// deck while it plays, a loop): absolute mode turns relative, as in
-    /// Mixxx. A jump also isn't a needle drop.
+    /// Mixxx. A jump also isn't a needle drop, and relative mode holds the
+    /// track to the record from where the jump went.
     pub(crate) fn deck_moved(&mut self, playing: bool) {
+        self.deck_jumped();
         if self.active() && self.mode() == MODE_ABSOLUTE && playing {
             self.mode.set(MODE_RELATIVE as f64);
         }
+    }
+
+    /// The deck was put somewhere else in the track (a beat jump, a slip
+    /// release, a sync snap, a load): relative mode holds the track to the
+    /// record from there.
+    pub(crate) fn deck_jumped(&mut self) {
+        self.sticker.offset = None;
     }
 
     fn mode(&self) -> u8 {
@@ -422,7 +564,7 @@ impl Vinyl {
     pub(crate) fn follow(&mut self, deck: DeckState, dt: f64) -> Follow {
         if !self.active() {
             self.status.set(STATUS_OFF);
-            self.last = None;
+            self.sticker.forget(true);
             self.moving = false;
             self.at_end = false;
             return Follow::Off;
@@ -471,25 +613,20 @@ impl Vinyl {
             STATUS_SPEED
         });
         if mode == MODE_CONSTANT {
-            self.last = None;
+            self.sticker.forget(true);
             return Follow::Speed(if deck.playing { self.constant } else { 0.0 });
         }
         if lifted {
-            self.last = None;
+            self.sticker.quiet += dt;
             return Follow::Speed(0.0);
         }
         let Some((at, _)) = record else {
-            self.last = None;
             return Follow::Speed(pitch);
         };
         let at = at - self.lead_in;
-        // Whether the needle landed somewhere else since last buffer.
-        let dropped = self
-            .last
-            .replace((at, pitch))
-            .is_none_or(|(was, speed)| (at - (was + speed * dt)).abs() > JUMP_SECONDS);
         // In the lead-in: wait at the track's start.
         if at < 0.0 {
+            self.sticker.forget(false);
             return if deck.seconds > 1e-3 {
                 Follow::Jump(0.0, 0.0)
             } else {
@@ -497,17 +634,45 @@ impl Vinyl {
             };
         }
         if mode == MODE_RELATIVE {
+            // A loop, or the deck against either end of the track, can't
+            // go where the record does: hold to it again afterwards.
+            let stuck = deck.looping || deck.seconds <= 0.0 || deck.seconds >= deck.duration;
+            if stuck {
+                self.sticker.forget(false);
+            }
+            let read = self.sticker.read(at, deck.seconds, self.turn);
             let cueing = self.cueing.get().round() as u8;
-            return if dropped && cueing != CUEING_OFF {
-                Follow::Cue {
+            if read.landed && cueing != CUEING_OFF {
+                // The deck goes to a cue: hold to the record from there.
+                self.sticker.forget(false);
+                return Follow::Cue {
                     record: at,
                     speed: pitch,
                     cueing,
-                }
+                };
+            }
+            if stuck || dt <= 0.0 {
+                return Follow::Speed(pitch);
+            }
+            let change = (pitch - self.sticker.pitch).abs() / dt;
+            self.sticker.pitch = pitch;
+            if decoder.scratching() || !HAND_SPEEDS.contains(&pitch) || change > HAND_CHANGE {
+                self.sticker.hand = HAND_SECONDS;
             } else {
-                Follow::Speed(pitch)
+                self.sticker.hand = (self.sticker.hand - dt).max(0.0);
+            }
+            let heal = if pitch.abs() > HEAL_FASTEST {
+                0.0
+            } else if self.sticker.hand > 0.0 {
+                let most = pitch.abs() * HEAL_SCRATCHING;
+                (read.behind / PULL_SECONDS).clamp(-most, most)
+            } else {
+                let most = pitch.abs() * HEAL;
+                (read.behind / HEAL_SECONDS).clamp(-most, most)
             };
+            return Follow::Speed(pitch + heal);
         }
+        self.sticker.forget(false);
         // Past the track's end the deck waits there.
         if at >= deck.duration {
             return Follow::Speed(0.0);
@@ -561,6 +726,9 @@ mod stand_in {
             match *self {}
         }
         pub(crate) fn level_db(&self) -> f64 {
+            match *self {}
+        }
+        pub(crate) fn turn_seconds(&self) -> f64 {
             match *self {}
         }
         pub(crate) fn scratching(&self) -> bool {

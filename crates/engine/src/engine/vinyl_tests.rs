@@ -7,22 +7,22 @@ use opendj_timecode::{Format, Generator, Lookup};
 
 use super::*;
 use crate::vinyl::{
-    build_decoder, VinylSetup, CUEING_CUE, CUEING_HOTCUE, MODE_CONSTANT, MODE_RELATIVE,
+    build_decoder, VinylSetup, CUEING_CUE, CUEING_HOTCUE, CUEING_OFF, MODE_CONSTANT, MODE_RELATIVE,
     STATUS_NO_SIGNAL, STATUS_OFF, STATUS_OK, STATUS_SPEED,
 };
 
-const SR: f64 = 48_000.0;
-const BUFFER: usize = 512;
+pub(super) const SR: f64 = 48_000.0;
+pub(super) const BUFFER: usize = 512;
 
 /// A turntable: a generator playing Serato CV02 side A into deck 1's
 /// timecode input.
-struct Turntable {
-    generator: Generator,
-    tx: rtrb::Producer<f32>,
+pub(super) struct Turntable {
+    pub(super) generator: Generator,
+    pub(super) tx: rtrb::Producer<f32>,
     /// The record's speed, in multiples of normal speed.
-    speed: f64,
+    pub(super) speed: f64,
     /// The needle is up: silence.
-    lifted: bool,
+    pub(super) lifted: bool,
 }
 
 impl Turntable {
@@ -37,7 +37,7 @@ impl Turntable {
         }
     }
 
-    fn seconds(&self) -> f64 {
+    pub(super) fn seconds(&self) -> f64 {
         self.generator.position_ms() / 1000.0
     }
 }
@@ -46,12 +46,14 @@ impl Turntable {
 /// it, with vinyl control on.
 /// Boxed so the large engine stays off the test thread's stack, as in
 /// `setup` in `tests.rs`.
-fn rig() -> (Arc<ControlRegistry>, Box<Engine>, EngineInput, Turntable) {
+pub(super) fn rig() -> (Arc<ControlRegistry>, Box<Engine>, EngineInput, Turntable) {
     rig_with(0.0)
 }
 
 /// [`rig`] with `lead_in` seconds of record before the track.
-fn rig_with(lead_in: f64) -> (Arc<ControlRegistry>, Box<Engine>, EngineInput, Turntable) {
+pub(super) fn rig_with(
+    lead_in: f64,
+) -> (Arc<ControlRegistry>, Box<Engine>, EngineInput, Turntable) {
     let reg = ControlRegistry::new();
     let (mut engine, mut input) = Engine::new(&reg, SR);
     let seconds = 60.0;
@@ -106,11 +108,11 @@ fn spin(engine: &mut Engine, turntable: &mut Turntable, seconds: f64) {
     }
 }
 
-fn control(reg: &ControlRegistry, item: &str) -> f64 {
+pub(super) fn control(reg: &ControlRegistry, item: &str) -> f64 {
     reg.get("[Channel1]", item).unwrap().get()
 }
 
-fn set(reg: &ControlRegistry, item: &str, value: f64) {
+pub(super) fn set(reg: &ControlRegistry, item: &str, value: f64) {
     reg.get("[Channel1]", item).unwrap().set(value);
 }
 
@@ -293,4 +295,101 @@ fn passthrough_plays_the_input_and_drives_nothing() {
     assert!(peak > 0.1, "peak {peak}");
     assert_eq!(control(&reg, "vinylcontrol_status"), STATUS_OFF);
     assert_eq!(control(&reg, "play"), 0.0);
+}
+
+/// Relative mode, playing: how far the deck is into the track, less the
+/// seconds played since `since`.
+fn against(engine: &Engine, since: f64, played: f64) -> f64 {
+    engine.decks[0].seconds() - since - played
+}
+
+#[test]
+fn a_needle_skip_leaves_the_track_where_it_is_in_relative_mode() {
+    let (reg, mut engine, _input, mut tt) = rig();
+    set(&reg, "vinylcontrol_mode", MODE_RELATIVE as f64);
+    spin(&mut engine, &mut tt, 1.0);
+    let before = engine.decks[0].seconds();
+    // One turn of the record on, then two back, with nothing lifted.
+    for (n, turns) in [(1.0, 1.0), (2.0, -2.0)] {
+        tt.generator
+            .set_position_ms(tt.generator.position_ms() + turns * 1800.0);
+        spin(&mut engine, &mut tt, 3.0);
+        let off = against(&engine, before, n * 3.0);
+        assert!(off.abs() < 0.02, "after {turns} turns: {off}");
+        assert!((engine.decks[0].velocity - 1.0).abs() < 0.005);
+    }
+}
+
+#[test]
+fn a_needle_put_down_elsewhere_moves_nothing_in_relative_mode() {
+    // Lifted for a second, and down again: close by, further on, and a
+    // whole turn on, which with the needle down would be a skip.
+    for ms in [300.0, 700.0, 1800.0, -1800.0] {
+        let (reg, mut engine, _input, mut tt) = rig();
+        set(&reg, "vinylcontrol_mode", MODE_RELATIVE as f64);
+        spin(&mut engine, &mut tt, 1.0);
+        tt.lifted = true;
+        spin(&mut engine, &mut tt, 1.0);
+        let before = engine.decks[0].seconds();
+        tt.lifted = false;
+        tt.generator
+            .set_position_ms(tt.generator.position_ms() + ms);
+        spin(&mut engine, &mut tt, 3.0);
+        let off = against(&engine, before, 3.0);
+        assert!(off.abs() < 0.05, "{ms} ms on: {off}");
+        assert!((engine.decks[0].velocity - 1.0).abs() < 0.001);
+    }
+}
+
+#[test]
+fn a_beat_jump_is_not_pulled_back_to_the_record_in_relative_mode() {
+    // Without needle-drop cueing and with it: a jump on the deck is not a
+    // needle drop.
+    for cueing in [CUEING_OFF, CUEING_CUE] {
+        let (reg, mut engine, _input, mut tt) = rig();
+        set(&reg, "vinylcontrol_mode", MODE_RELATIVE as f64);
+        set(&reg, "vinylcontrol_cueing", cueing as f64);
+        set(&reg, "cue_point", 50.0);
+        spin(&mut engine, &mut tt, 1.0);
+        for (seconds, played) in [(0.3, 3.0), (5.0, 6.0)] {
+            let before = engine.decks[0].seconds();
+            engine.decks[0].jump(seconds);
+            spin(&mut engine, &mut tt, 3.0);
+            let off = against(&engine, before, 3.0) - seconds;
+            assert!(off.abs() < 0.02, "cueing {cueing}, {played}: {off}");
+            assert!((engine.decks[0].velocity - 1.0).abs() < 0.001);
+        }
+    }
+}
+
+#[test]
+fn what_a_scratch_lost_is_made_up_without_a_change_of_pitch() {
+    let (reg, mut engine, _input, mut tt) = rig();
+    set(&reg, "vinylcontrol_mode", MODE_RELATIVE as f64);
+    spin(&mut engine, &mut tt, 1.0);
+    // The deck 100 ms behind its record, as after a long scratch.
+    let ahead = engine.decks[0].seconds() - tt.seconds();
+    engine.decks[0].pos -= 0.1 * engine.decks[0].source_rate();
+    let mut fastest = 0.0f64;
+    for _ in 0..150 {
+        spin(&mut engine, &mut tt, 0.1);
+        fastest = fastest.max(engine.decks[0].velocity);
+    }
+    // At most 1 % fast, and back on the record in the end.
+    assert!(fastest > 1.005 && fastest < 1.0105, "fastest {fastest}");
+    let off = engine.decks[0].seconds() - tt.seconds() - ahead;
+    assert!(off.abs() < 0.005, "{off}");
+}
+
+#[test]
+fn a_seek_is_not_pulled_back_to_the_record_in_relative_mode() {
+    let (reg, mut engine, _input, mut tt) = rig();
+    set(&reg, "vinylcontrol_mode", MODE_RELATIVE as f64);
+    spin(&mut engine, &mut tt, 1.0);
+    // Halfway through the minute-long track.
+    set(&reg, "playposition", 0.5);
+    spin(&mut engine, &mut tt, 3.0);
+    let at = engine.decks[0].seconds();
+    assert!((at - 33.0).abs() < 0.05, "deck {at}");
+    assert!((engine.decks[0].velocity - 1.0).abs() < 0.005);
 }

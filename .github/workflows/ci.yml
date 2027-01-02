@@ -6,6 +6,8 @@ name: CI
 # Mac.
 # The app's own tests run on a pull request only when it changes the app,
 # its UI or what they are built from (the `app` filter below).
+# The other crates' tests run on a pull request only for the crates it can
+# affect (scripts/affected.py).
 # The Windows checks and the Windows app build run after a merge to main, or
 # for any branch from the Actions tab (Run workflow).
 # A merge queue (merge_group) would run the same Linux checks and the
@@ -100,7 +102,12 @@ jobs:
       # and the cache smaller than full debug info.
       CARGO_PROFILE_DEV_DEBUG: line-tables-only
     steps:
+      # Two commits deep: a pull request is checked out as its merge into
+      # main, and the test step below compares that with main to find the
+      # crates the pull request can affect.
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 2
       - name: Install system libraries
         # mesa-vulkan-drivers provides lavapipe, a software Vulkan driver, so the
         # waveform shader test runs on CI machines without a GPU. cmake and
@@ -156,10 +163,18 @@ jobs:
       # too ("lost communication", no log). In the fence the overflow swaps
       # inside the cgroup, and a test that runs away with memory is killed
       # there with its log kept.
+      # A pull request runs the tests of the crates it can affect: the ones
+      # it changes, the ones that depend on them and the ones that read
+      # their files (scripts/affected.py; anything it can't place runs
+      # everything). Main, a merge queue and Run workflow run every crate's.
       - name: cargo test --workspace --exclude opendj --exclude opendj-ui
         run: |
           echo $$ | sudo tee /sys/fs/cgroup/app-build/cgroup.procs
-          cargo test --workspace --exclude opendj --exclude opendj-ui
+          if [ "$GITHUB_EVENT_NAME" = pull_request ]; then
+            python3 scripts/affected.py --explain --test HEAD^1 HEAD
+          else
+            cargo test --workspace --exclude opendj --exclude opendj-ui
+          fi
       # Pure Data patches in the plugin helper (experimental, off by default):
       # libpd builds from source with CMake.
       - run: cargo clippy -p opendj-plugin-host --features pd --all-targets -- -D warnings

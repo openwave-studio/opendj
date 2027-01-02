@@ -1375,7 +1375,7 @@ mod tests {
 
     fn groove_box() -> (Arc<ControlRegistry>, GrooveBox) {
         let reg = Arc::new(ControlRegistry::default());
-        let kits: Arc<[Kit]> = kits::build(RATE).into();
+        let kits: Arc<[Kit]> = kits::build(RATE);
         let g = GrooveBox::new(&reg, 0, kits, RATE);
         (reg, g)
     }

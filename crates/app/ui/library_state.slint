@@ -745,9 +745,8 @@ export global FilesUi {
 export struct HealthCard {
     title: string,
     about: string,
-    // Tracks it finds; -1 while it is still looking.
-    count: int,
-    // More on what it found, e.g. "29 without artist or title".
+    // More on what it found, e.g. "29 without artist or title"; only for
+    // the check listed.
     detail: string,
     fixes: [string],
     // How many things the bar's fix buttons count, in the same order:
@@ -840,7 +839,9 @@ export global HealthUi {
     // the stages, and each section's checks.
     in property <int> total;
     in property <int> clean;
+    // -1 while the files are still being read; `looking` says so then.
     in property <int> clean-percent: 100;
+    in property <string> looking;
     in property <[HealthHold]> holds;
     in property <[HealthStage]> stages;
     // Tracks in a stage, and on the Wanted list (drawn to the same scale).

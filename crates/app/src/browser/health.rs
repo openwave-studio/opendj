@@ -17,11 +17,12 @@ use opendj_library::relocate::{self, Lookup};
 use opendj_library::stages::Stage;
 use slint::{ComponentHandle, ModelRc, SharedString, VecModel};
 
+use super::columns::{COVER, FIX, PROBLEM, READY};
 use super::{
     file_path, is_browsed, staging, Browser, Contents, Node, Undo, KIND_AREA, KIND_HEALTH,
     KIND_HEALTH_SECTION, KIND_IGNORED,
 };
-use crate::cover_scan;
+use crate::file_facts::{FileReader, KeptFacts};
 use crate::{
     settings, HealthArea, HealthCard, HealthChip, HealthHold, HealthLine, HealthReview,
     HealthStage, HealthStep, HealthUi,
@@ -29,6 +30,26 @@ use crate::{
 
 /// The word the "Tag as mix" fix adds to a track's first tag field.
 const MIX_TAG: &str = "mix";
+
+/// The track `f` is about, unless it is gone or has another file by now:
+/// the library may have been loaded again since its files were asked about.
+fn still_its_file<'a>(
+    library: &'a [Arc<Track>],
+    index_of: &HashMap<usize, usize>,
+    f: &KeptFacts,
+) -> Option<&'a Arc<Track>> {
+    let t = &library[*index_of.get(&f.id)?];
+    (!t.info.missing && file_path(t) == Some(f.path.as_path())).then_some(t)
+}
+
+/// The file of the track with id `id`.
+fn file_of<'a>(
+    library: &'a [Arc<Track>],
+    index_of: &HashMap<usize, usize>,
+    id: usize,
+) -> Option<&'a Path> {
+    index_of.get(&id).and_then(|&i| file_path(&library[i]))
+}
 
 /// A fix a check offers.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -456,6 +477,54 @@ impl QuarantineFix {
     }
 }
 
+/// The stages the Overview counts, in order.
+const STAGES: [Stage; 3] = [Stage::Inbox, Stage::Triage, Stage::Collection];
+
+/// What the checks find in a set of tracks, counted in one go.
+#[derive(Debug, Default, PartialEq)]
+pub(super) struct Counts {
+    pub(super) total: usize,
+    /// Tracks no check that finds problems flags.
+    pub(super) clean: usize,
+    /// Tracks each check finds, by `Check as usize`.
+    pub(super) found: [usize; Check::ALL.len()],
+    /// Those of them it alone keeps from clean.
+    pub(super) only: [usize; Check::ALL.len()],
+    /// Tracks at each of `STAGES`.
+    by_stage: [usize; STAGES.len()],
+}
+
+impl Counts {
+    fn new<'a>(
+        tracks: impl Iterator<Item = &'a Track>,
+        facts: &Facts,
+        duplicates: &HashSet<usize>,
+    ) -> Self {
+        let mut counts = Counts::default();
+        for t in tracks {
+            let (mut problems, mut last) = (0, 0);
+            for c in Check::ALL {
+                if facts.finds(c, t, duplicates) {
+                    counts.found[c as usize] += 1;
+                    if c.area().problem() {
+                        (problems, last) = (problems + 1, c as usize);
+                    }
+                }
+            }
+            counts.total += 1;
+            if let Some(s) = STAGES.iter().position(|s| t.info.stage == s.name()) {
+                counts.by_stage[s] += 1;
+            }
+            match problems {
+                0 => counts.clean += 1,
+                1 => counts.only[last] += 1,
+                _ => {}
+            }
+        }
+        counts
+    }
+}
+
 /// "86%" of `part` in `whole`, rounded down so 99.6% isn't "100%".
 fn percent(part: usize, whole: usize) -> i32 {
     (part * 100).checked_div(whole).map_or(100, |p| p as i32)
@@ -639,11 +708,6 @@ impl Browser {
         self.nodes
             .get(self.current_node)
             .map(|n| self.resolved(&n.contents))
-    }
-
-    /// How a check stands (see [`CheckState`]).
-    pub(super) fn check_state(&self, check: Check) -> CheckState {
-        check_state(check, self.health_count(check))
     }
 
     /// Selects a check's node, with all its tracks listed.
@@ -1462,103 +1526,125 @@ impl Browser {
         self.chosen_tracks(first as usize, last.max(first) as usize)
     }
 
-    /// Works out the checks' facts from the library as it is now, and looks
-    /// for covers in files not looked at since they last changed.
+    /// Works out the checks' facts from the library as it is now. Those
+    /// about its files stay until [`Browser::poll_file_facts`] hears which
+    /// files are still the same.
     pub(super) fn refresh_health(&mut self) {
         let Some(db) = &self.db else {
             self.health = Facts::default();
             return;
         };
         let ignored = db.health_ignored().unwrap_or_default();
-        let saved = db.covers().unwrap_or_default();
-        let mut saved_sounds = db.sounds().unwrap_or_default();
-        let mut cutoffs = Vec::new();
         let tracks: Vec<&Track> = self
             .library
             .iter()
             .filter(|t| self.in_collection(t))
             .map(|t| &**t)
             .collect();
-        let mut covers = HashMap::new();
-        let mut bitrates = Vec::new();
-        let mut look = Vec::new();
-        for t in &tracks {
-            let Some(path) = file_path(t) else { continue };
-            if t.info.missing {
-                continue;
-            }
-            match saved.get(&t.id) {
-                // Looked at before bitrates were: look again.
-                Some(found)
-                    if found.mtime == cover_scan::mtime(path) && found.bitrate.is_some() =>
-                {
-                    covers.insert(t.id, found.cover);
-                    bitrates.extend(found.bitrate.map(|b| (t.id, b)));
-                }
-                _ => look.push((t.id, path.to_path_buf(), t.album.clone())),
-            }
-        }
         let mut folders = settings::music_folders();
         folders.extend(self.folders.all().into_iter().map(Path::to_path_buf));
         folders.extend(self.mixed_sets.clone());
         let mut facts = Facts::new(
             tracks.iter().copied(),
             ignored,
-            covers,
+            HashMap::new(),
             self.folders.is_set(),
         )
+        .with_files_of(std::mem::take(&mut self.health))
         .with_folders(folders)
         .with_rules(settings::cleanup_rules());
         if let Some(albums) = &self.folders.albums {
             facts = facts.with_albums(albums, tracks.iter().copied());
         }
-        for (id, kbps) in bitrates {
-            facts.set_bitrate(id, kbps);
+        let mut files = Vec::new();
+        for t in &tracks {
+            if t.info.missing {
+                facts.set_file(t.id, None, None);
+            } else if let Some(path) = file_path(t) {
+                files.push((t.id, path.to_path_buf()));
+            }
         }
         self.health = facts;
         self.removed = db.removed_count().unwrap_or(0);
-        let music = |b: &Self, id: usize| {
-            b.index_of.get(&id).is_some_and(|&i| {
-                !b.health
-                    .finds(Check::NotMusic, &b.library[i], &HashSet::new())
-            })
-        };
-        for (id, path, album) in look {
-            if music(self, id) && !cover_scan::offloaded(&path) {
-                self.cover_scan.add(id, &path, &album);
-            }
-        }
-        // Fingerprints: those made since the file last changed are kept,
-        // the others are made again in the background.
-        let mut sounds = HashMap::new();
-        let mut listen = Vec::new();
-        for t in self
-            .library
-            .iter()
-            .filter(|t| self.in_collection(t) && !t.info.missing)
-        {
-            let Some(path) = file_path(t) else { continue };
-            match saved_sounds.get_mut(&t.id) {
-                // Listened to before cutoffs were measured: listen again.
-                Some(s) if s.mtime == cover_scan::mtime(path) && s.cutoff.is_some() => {
-                    if !s.print.is_empty() {
-                        sounds.insert(t.id, std::mem::take(&mut s.print));
-                    }
-                    cutoffs.extend(s.cutoff.map(|hz| (t.id, hz)));
+        if let Some(path) = &self.library_path {
+            let reader = self
+                .file_reader
+                .get_or_insert_with(|| FileReader::start(path.clone()));
+            reader.ask(files);
+            for (id, look) in &self.covers_found {
+                if let Some(path) = file_of(&self.library, &self.index_of, *id) {
+                    reader.found_look(*id, path, *look);
                 }
-                _ => listen.push((t.id, path.to_path_buf())),
             }
         }
-        for (id, hz) in cutoffs {
-            self.health.set_cutoff(id, hz);
-        }
-        for (id, path) in listen {
-            if music(self, id) && !cover_scan::offloaded(&path) {
-                self.sound_scan.add(id, &path);
+    }
+
+    /// Whether the files' facts are still on their way.
+    fn reading_files(&self) -> bool {
+        self.file_reader.as_ref().is_some_and(FileReader::busy)
+    }
+
+    /// How many tracks' files nothing is known about.
+    fn unknown_files(&self) -> usize {
+        let unknown = |t: &&Arc<Track>| {
+            self.in_collection(t)
+                && !t.info.missing
+                && file_path(t).is_some()
+                && !self.health.cover_known(t.id)
+        };
+        self.library.iter().filter(unknown).count()
+    }
+
+    /// Takes in which files are still as they were when they were looked at
+    /// and listened to, and does so again in the background with the others.
+    pub fn poll_file_facts(&mut self) {
+        let files = match self.file_reader.as_mut().map(FileReader::take) {
+            None | Some(Ok(None)) => return,
+            Some(Ok(Some(files))) => files,
+            Some(Err(())) => {
+                // Once per library load. After that the facts stay as they are.
+                self.file_reader = None;
+                if std::mem::replace(&mut self.file_reader_retried, true) {
+                    eprintln!("reading the files' facts stopped again: left until the next load");
+                } else {
+                    eprintln!("reading the files' facts stopped: starting again");
+                    self.refresh_health();
+                }
+                return;
             }
+        };
+        let (mut news, mut prints) = (false, HashMap::new());
+        for f in files {
+            let Some(t) = still_its_file(&self.library, &self.index_of, &f) else {
+                continue;
+            };
+            let cutoff = f.sound.as_ref().and_then(|s| s.cutoff);
+            news |= self.health.set_file(f.id, f.look, cutoff);
+            if !f.offloaded && !self.health.finds(Check::NotMusic, t, &HashSet::new()) {
+                if f.look.is_none() {
+                    self.cover_scan.add(f.id, &f.path, &t.album);
+                }
+                if f.sound.is_none() {
+                    self.sound_scan.add(f.id, &f.path);
+                }
+            }
+            prints.extend(f.sound.map(|s| (f.id, s.print)).filter(|p| !p.1.is_empty()));
         }
         // Compared on their own thread; the pairs come in at poll_sounds.
-        self.sound_match.set_all(sounds);
+        self.sound_match.set_all(prints);
+        if news {
+            self.refresh_tree();
+            // Other lists only for a column that shows these facts.
+            let ids = self.columns.ids();
+            if matches!(self.current_shown(), Some(Contents::Health(Some(_))))
+                || (!self.shows_store_rows()
+                    && [COVER, READY, PROBLEM, FIX].iter().any(|c| ids.contains(c)))
+            {
+                self.refresh_rows_keeping_current();
+            }
+        } else if self.health_view {
+            self.refresh_health_ui();
+        }
     }
 
     /// Takes in the fingerprints made since last time, and the copies found
@@ -1567,6 +1653,13 @@ impl Browser {
     pub fn poll_sounds(&mut self) {
         let found = self.sound_scan.take();
         if !found.is_empty() {
+            if let Some(reader) = &mut self.file_reader {
+                for (id, sound) in &found {
+                    if let Some(path) = file_of(&self.library, &self.index_of, *id) {
+                        reader.found_sound(*id, path, sound);
+                    }
+                }
+            }
             if let Some(db) = &mut self.db {
                 if let Err(e) = db.save_sounds(&found) {
                     eprintln!("can't save fingerprints: {e}");
@@ -1588,7 +1681,14 @@ impl Browser {
                 self.sound_match.compare();
             }
         }
-        let Some(alike) = self.sound_match.take() else {
+        let alike = self.sound_match.take();
+        // Pairs found before the files' facts are in are let go: they may
+        // rest on the fingerprint of a file its track no longer has, and all
+        // are sent again once the facts are.
+        if self.reading_files() {
+            return;
+        }
+        let Some(alike) = alike else {
             return;
         };
         if alike == self.alike {
@@ -1600,6 +1700,12 @@ impl Browser {
         if self.dupe_view().is_some() {
             self.refresh_rows_keeping_current();
         }
+    }
+
+    /// What every check finds in the collection.
+    pub(super) fn health_counts(&self) -> Counts {
+        let tracks = self.library.iter().filter(|t| self.in_collection(t));
+        Counts::new(tracks.map(|t| &**t), &self.health, &self.duplicates)
     }
 
     /// How many tracks `check` finds.
@@ -1624,6 +1730,10 @@ impl Browser {
     pub fn poll_covers(&mut self) {
         let found = self.cover_scan.take();
         for (id, look) in &found {
+            let path = file_of(&self.library, &self.index_of, *id);
+            if let (Some(reader), Some(path)) = (&mut self.file_reader, path) {
+                reader.found_look(*id, path, *look);
+            }
             self.health.set_cover(*id, look.cover);
             if let Some(kbps) = look.bitrate {
                 self.health.set_bitrate(*id, kbps);
@@ -1682,7 +1792,11 @@ impl Browser {
         let ui = app.global::<HealthUi>();
         let current = self.nodes.get(self.current_node).map(|n| &n.contents);
         let on = self.saved() && self.tree == super::COLLECTION && !self.history_tab;
-        ui.set_overview(on && matches!(current, Some(Contents::Health(None))));
+        // Counting takes long in a large library, so only what is shown is
+        // counted: the Overview's numbers and the listed check's detail. Both
+        // are only put on screen here, together with their numbers.
+        let overview = on && matches!(current, Some(Contents::Health(None)));
+        ui.set_overview(overview);
         let listed = self.listed_check().filter(|_| on);
         let check = listed.and_then(|c| Check::ALL.iter().position(|&x| x == c));
         // The Ignored node's bar is the card after the checks'.
@@ -1717,14 +1831,15 @@ impl Browser {
                 let fixes: Vec<SharedString> =
                     offered.into_iter().map(|f| f.label().into()).collect();
                 let case = case.filter(|_| c == Check::Duplicate);
+                let detail = if Some(c) == listed {
+                    self.health_detail(c)
+                } else {
+                    String::new()
+                };
                 HealthCard {
                     title: c.title().into(),
                     about: case.map_or(c.about(), Case::about).into(),
-                    count: case.map_or_else(
-                        || self.health_count(c),
-                        |case| self.dupe_tracks(Some(case)).len(),
-                    ) as i32,
-                    detail: self.health_detail(c).into(),
+                    detail: detail.into(),
                     fixes: ModelRc::new(VecModel::from(fixes)),
                     counts: ModelRc::new(VecModel::from(counts)),
                     menu_fixes: ModelRc::new(VecModel::from(menu)),
@@ -1736,7 +1851,6 @@ impl Browser {
         cards.push(HealthCard {
             title: "Ignored".into(),
             about: tr!("Tracks you pressed I on in a review: each check leaves them alone. Bring back any that should be flagged again.").into(),
-            count: self.ignored_tracks().len() as i32,
             detail: SharedString::new(),
             fixes: ModelRc::new(VecModel::from(fixes)),
             counts: ModelRc::default(),
@@ -1760,7 +1874,6 @@ impl Browser {
         cards.push(HealthCard {
             title: "Quarantine".into(),
             about: tr!("Tracks taken out of your library: merged copies, quarantined and removed tracks. Bring back puts one back; a file in quarantine goes to In Prep. Files still in your folders can move to quarantine, out of the way.").into(),
-            count: self.removed as i32,
             detail: SharedString::new(),
             fixes: ModelRc::new(VecModel::from(fixes)),
             counts: ModelRc::new(VecModel::from(counts)),
@@ -1774,11 +1887,6 @@ impl Browser {
             cards.push(HealthCard {
                 title: stage.title().into(),
                 about: intake_about(stage).into(),
-                count: self
-                    .library
-                    .iter()
-                    .filter(|t| !t.info.missing && self.at_stage(t, stage))
-                    .count() as i32,
                 detail: SharedString::new(),
                 fixes: ModelRc::new(VecModel::from(fixes)),
                 counts: ModelRc::default(),
@@ -1796,7 +1904,12 @@ impl Browser {
         ui.set_lists(self.list_health_text().into());
         ui.set_quarantine_exists(self.quarantine_root().is_some_and(|d| d.is_dir()));
         ui.set_can_quarantine(self.saved() && self.quarantine_root().is_some());
-        self.refresh_dashboard(&ui);
+        if overview {
+            // Its copies' files are read from here on, before Duplicates is
+            // opened.
+            self.dupe_groups();
+            self.refresh_dashboard(&ui);
+        }
         self.refresh_health_page(&ui);
         self.refresh_review(&ui);
         self.refresh_cleanup_ui();
@@ -1806,44 +1919,32 @@ impl Browser {
     /// The Overview's numbers: the stages, how much is clean and what
     /// holds it back, and a tile per check.
     fn refresh_dashboard(&self, ui: &HealthUi) {
-        let stages = [Stage::Inbox, Stage::Triage, Stage::Collection];
         let order = checks_in_order();
-        let mut by_stage = [0usize; 3];
-        let (mut total, mut clean) = (0, 0);
-        // Tracks each check finds, and those it alone keeps from clean.
-        let mut found = vec![0usize; order.len()];
-        let mut only = vec![0usize; order.len()];
-        for t in self.library.iter().filter(|t| self.in_collection(t)) {
-            let finds: Vec<bool> = order
-                .iter()
-                .map(|&c| self.health.finds(c, t, &self.duplicates))
-                .collect();
-            let problems: Vec<usize> = order
-                .iter()
-                .zip(&finds)
-                .enumerate()
-                .filter(|(_, (c, &f))| f && c.area().problem())
-                .map(|(i, _)| i)
-                .collect();
-            for (n, &f) in found.iter_mut().zip(&finds) {
-                *n += usize::from(f);
-            }
-            if let [one] = problems[..] {
-                only[one] += 1;
-            }
-            total += 1;
-            clean += usize::from(problems.is_empty());
-            if let Some(s) = stages.iter().position(|s| t.info.stage == s.name()) {
-                by_stage[s] += 1;
-            }
-        }
+        let Counts {
+            total,
+            clean,
+            found,
+            only,
+            by_stage,
+        } = self.health_counts();
         ui.set_total(total as i32);
         ui.set_clean(clean as i32);
         let now = percent(clean, total);
-        ui.set_clean_percent(now);
+        // Nothing is called clean before the files have been read, or if
+        // that failed.
+        let unknown = match &self.file_reader {
+            Some(reader) if !reader.busy() => 0,
+            _ => self.unknown_files(),
+        };
+        ui.set_looking(if unknown > 0 {
+            tr!("Still looking in {}.", tracks(unknown)).into()
+        } else {
+            SharedString::new()
+        });
+        ui.set_clean_percent(if unknown > 0 { -1 } else { now });
         let staged: usize = by_stage.iter().sum();
         let stage_rows: Vec<HealthStage> = if self.folders.is_set() {
-            stages
+            STAGES
                 .iter()
                 .zip(by_stage)
                 .map(|(stage, n)| HealthStage {
@@ -1862,9 +1963,9 @@ impl Browser {
         // What holds the score back, the biggest first.
         let mut holds: Vec<HealthHold> = order
             .iter()
-            .enumerate()
+            .map(|&c| (c as usize, c))
             .filter(|(i, c)| c.area().problem() && found[*i] > 0)
-            .map(|(i, &c)| HealthHold {
+            .map(|(i, c)| HealthHold {
                 title: c.title().into(),
                 count: found[i] as i32,
                 gain: (percent(clean + only[i], total) - now).max(0),
@@ -1874,8 +1975,7 @@ impl Browser {
             .collect();
         holds.sort_by_key(|h| std::cmp::Reverse(h.count));
         ui.set_holds(ModelRc::new(VecModel::from(holds)));
-        let counts: Vec<(Check, usize)> =
-            order.iter().copied().zip(found.iter().copied()).collect();
+        let counts: Vec<(Check, usize)> = order.iter().map(|&c| (c, found[c as usize])).collect();
         let start = start_check(&counts);
         let sections: Vec<HealthArea> = Area::ALL
             .iter()
@@ -2217,16 +2317,7 @@ impl Browser {
                 }
             }
             Check::NoCover => {
-                let unknown = self
-                    .library
-                    .iter()
-                    .filter(|t| {
-                        self.in_collection(t)
-                            && !t.info.missing
-                            && file_path(t).is_some()
-                            && !self.health.cover_known(t.id)
-                    })
-                    .count();
+                let unknown = self.unknown_files();
                 if unknown > 0 {
                     tr!("Still looking in {}.", tracks(unknown))
                 } else {
@@ -2234,22 +2325,13 @@ impl Browser {
                 }
             }
             Check::Duplicate => {
-                // Grouping reads the files, so only once it's looked at.
-                let on_page = matches!(
-                    self.nodes.get(self.current_node).map(|n| &n.contents),
-                    Some(Contents::Health(None))
-                ) || self.dupe_view().is_some();
-                let groups = if on_page {
-                    Some(self.dupe_groups())
-                } else {
-                    self.dupe_groups.get().map(Vec::as_slice)
-                };
+                let groups = self.dupe_groups();
                 if self.dupe_scan.busy() {
                     return tr!("Reading the copies' files…");
                 }
-                let Some(groups) = groups.filter(|g| !g.is_empty()) else {
+                if groups.is_empty() {
                     return String::new();
-                };
+                }
                 let count = |m: Match| groups.iter().filter(|g| g.matched == m).count();
                 let (sure, likely, versions) = (
                     count(Match::Sure),
@@ -2936,7 +3018,82 @@ fn styled(markdown: &str, plain: &str) -> slint::StyledText {
 
 #[cfg(test)]
 mod tests {
+    use super::super::BROWSED_BASE;
     use super::*;
+
+    #[test]
+    fn counting_at_once_finds_what_each_check_finds() {
+        // Tracks with nothing wrong, then one to trip each check, then some
+        // that several checks, or none for good reason, find.
+        let mut library: Vec<Track> = (0..20)
+            .map(|n| {
+                let mut t = (*opendj_engine::synth::sample_library()[0]).clone();
+                t.id = opendj_library::ID_BASE + n;
+                t.source = opendj_engine::Source::File(format!("/m/a{n}/{n}.mp3").into());
+                (t.title, t.artist) = (format!("Song {n}"), "Someone".into());
+                (t.album, t.genre) = ("Nights".into(), "House".into());
+                (t.bpm, t.key, t.rating, t.duration) = (124.0, "Am".into(), 3, 300.0);
+                (t.info.year, t.info.stage) = ("2020".into(), "collection".into());
+                t
+            })
+            .collect();
+        let id = |n: usize| opendj_library::ID_BASE + n;
+        library[1].genre = "Audiobook".into();
+        library[2].info.stage = String::new();
+        library[3].source = opendj_engine::Source::File("/other/3.mp3".into());
+        library[5].bpm = 0.0;
+        library[6].artist = String::new();
+        library[9].title = "Song (Official Video)".into();
+        library[10].source = opendj_engine::Source::File("/m/albums/Real/10.mp3".into());
+        // The album's other track has another tag, first in name order.
+        library[0].source = opendj_engine::Source::File("/m/albums/Real/0.mp3".into());
+        library[0].album = "Aaa".into();
+        library[12].rating = 0;
+        library[13].info.missing = true;
+        library[14].duration = 3000.0;
+        // Several at once, ignored, only shown in Files, missing and junk.
+        (library[15].rating, library[15].bpm) = (0, 0.0);
+        library[15].title = "Song (Official Video)".into();
+        library[16].title = "Song (Official Video)".into();
+        library[17].id = BROWSED_BASE;
+        library[17].bpm = 0.0;
+        library[18].info.missing = true;
+        library[18].title = "Song (Official Video)".into();
+        library[19].genre = "Audiobook".into();
+        library[19].rating = 0;
+        let ignored = HashMap::from([
+            (Check::Junk, HashSet::from([id(16)])),
+            (Check::NotMusic, HashSet::from([id(19)])),
+        ]);
+        let mut facts = Facts::new(&library, ignored, HashMap::from([(id(11), false)]), true)
+            .with_folders(vec!["/m".into()])
+            .with_rules(Default::default())
+            .with_albums(Path::new("/m/albums"), &library);
+        facts.set_bitrate(id(7), 96);
+        facts.set_bitrate(id(8), 320);
+        facts.set_cutoff(id(8), 15_000.0);
+        let duplicates = HashSet::from([id(0), id(4), id(15), BROWSED_BASE]);
+
+        let collection = || library.iter().filter(|t| !is_browsed(t));
+        let counts = Counts::new(collection(), &facts, &duplicates);
+        // As they were counted before: check by check, and track by track.
+        let finds = |c: Check, t: &Track| facts.finds(c, t, &duplicates);
+        for c in Check::ALL {
+            let found = collection().filter(|t| finds(c, t)).count();
+            assert!(found > 0, "no track for {c:?}");
+            assert_eq!(counts.found[c as usize], found, "{c:?}");
+            let only = collection().filter(|t| {
+                let mut problems = Check::ALL.into_iter().filter(|c| c.area().problem());
+                finds(c, t) && c.area().problem() && problems.all(|o| o == c || !finds(o, t))
+            });
+            assert_eq!(counts.only[c as usize], only.count(), "{c:?} alone");
+        }
+        let clean = collection().filter(|t| !facts.has_problem(t, &duplicates));
+        assert_eq!((counts.total, counts.clean), (19, clean.count()));
+        // All but the one without a stage.
+        assert_eq!(counts.by_stage, [0, 0, 18]);
+        assert!(counts.clean > 0 && counts.only.iter().any(|&n| n > 0));
+    }
 
     #[test]
     fn a_file_name_survives_as_markdown_with_its_shared_words_colored() {
@@ -3005,5 +3162,37 @@ mod tests {
         let found = audio_files(std::slice::from_ref(&dir));
         assert_eq!(found, [dir.join("a/b/Song.MP3")]);
         std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn an_old_answer_counts_only_for_tracks_with_the_same_file() {
+        let track = |id, path: &str, missing| {
+            let mut t = (*opendj_engine::synth::sample_library()[0]).clone();
+            (t.id, t.source) = (id, opendj_engine::Source::File(path.into()));
+            t.info.missing = missing;
+            Arc::new(t)
+        };
+        let library = [
+            track(1, "a", false),
+            track(2, "moved", false),
+            track(3, "c", true),
+        ];
+        let index_of = HashMap::from([(1, 0), (2, 1), (3, 2)]);
+        let found = |id, path: &str| {
+            let f = KeptFacts {
+                id,
+                path: path.into(),
+                time: 0,
+                look: None,
+                sound: None,
+                offloaded: false,
+            };
+            still_its_file(&library, &index_of, &f).map(|t| t.id)
+        };
+        let answer = [(1, "a"), (2, "b"), (3, "c"), (4, "d")];
+        assert_eq!(
+            answer.map(|(id, p)| found(id, p)),
+            [Some(1), None, None, None]
+        );
     }
 }

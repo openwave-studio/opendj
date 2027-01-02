@@ -2,6 +2,8 @@
 //! against the real engine controls, feeding them MIDI as the hardware would,
 //! and checks that every bundled mapping loads.
 
+mod common;
+
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
@@ -928,7 +930,7 @@ fn every_bundled_mapping_loads_and_takes_its_messages() {
         files.len(),
         "every mapping is listed"
     );
-    for path in files {
+    common::each(files, |path| {
         let mapping = Mapping::load(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
         for s in &mapping.scripts {
             assert!(
@@ -954,7 +956,7 @@ fn every_bundled_mapping_loads_and_takes_its_messages() {
         }
         settle(&mut c, 100);
         c.shutdown();
-    }
+    });
 }
 
 /// A one-off mapping with its own script, in a fresh folder.
@@ -1286,17 +1288,18 @@ fn ddj_flx4_pads_follow_the_tabs() {
 /// The controllers openDJ looks after start without script errors.
 #[test]
 fn looked_after_mappings_start_cleanly() {
-    for c in opendj_controllers::support::all() {
-        // HID mappings need a device to answer them: see tests/hid.rs.
-        let dir = default_mappings_dir().unwrap();
-        let hid = |f: &String| opendj_controllers::mapping::is_hid_file(&dir.join(f));
-        if let Some(file) = c.file.filter(|f| !hid(f)) {
-            let (_reg, mut c) = load(&file);
-            settle(&mut c, 50);
-            assert_eq!(c.errors(), Vec::<String>::new(), "{file}");
-            c.shutdown();
-        }
-    }
+    // HID mappings need a device to answer them: see tests/hid.rs.
+    let dir = default_mappings_dir().unwrap();
+    let hid = |f: &String| opendj_controllers::mapping::is_hid_file(&dir.join(f));
+    let files = opendj_controllers::support::all()
+        .into_iter()
+        .filter_map(|c| c.file.filter(|f| !hid(f)));
+    common::each(files, |file| {
+        let (_reg, mut c) = load(&file);
+        settle(&mut c, 50);
+        assert_eq!(c.errors(), Vec::<String>::new(), "{file}");
+        c.shutdown();
+    });
 }
 
 /// The Mixtrack Platinum FX's jog wheel screens get the deck's BPM and
